@@ -136,3 +136,15 @@ subprojects {
 }
 
 tasks.register<Delete>("clean") { delete(rootProject.layout.buildDirectory) }
+
+
+// Keep assertion details visible in CI logs; test reports may be unavailable if a runner stops early.
+tasks.withType<org.gradle.api.tasks.testing.Test>().configureEach {
+  testLogging {
+    events("failed")
+    exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+    showCauses = true
+    showExceptions = true
+    showStackTraces = true
+  }
+}
