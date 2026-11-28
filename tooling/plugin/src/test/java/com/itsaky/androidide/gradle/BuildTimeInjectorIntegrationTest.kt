@@ -35,7 +35,7 @@ import org.junit.rules.TemporaryFolder
 import java.io.File
 
 private fun computeLocalServerName(group: String?, name: String): String =
-    IdeDebuggerInitScriptPlugin.computeLocalServerName(group, name)
+    IdeDebuggerInitScriptPlugin().computeLocalServerName(group, name)
 
 class BuildTimeInjectorIntegrationTest {
 
