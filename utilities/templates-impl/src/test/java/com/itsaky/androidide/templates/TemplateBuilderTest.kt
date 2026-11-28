@@ -71,15 +71,12 @@ class TemplateBuilderTest {
 
       parameters.apply {
         assertThat(this).isNotEmpty()
-        assertThat(this).hasSize(6)
+        assertThat(this).hasSize(11)
         assertParameterTypes {
           when (it) {
-            0 -> StringParameter::class
-            1 -> StringParameter::class
-            2 -> StringParameter::class
-            3 -> EnumParameter::class
-            4 -> EnumParameter::class
-            5 -> BooleanParameter::class
+            0, 1, 2 -> StringParameter::class
+            3, 4, 8, 10 -> EnumParameter::class
+            5, 6, 7, 9 -> BooleanParameter::class
             else -> throw IndexOutOfBoundsException("index $it")
           }
         }
@@ -87,15 +84,12 @@ class TemplateBuilderTest {
 
       widgets.apply {
         assertThat(this).isNotEmpty()
-        assertThat(this).hasSize(6)
+        assertThat(this).hasSize(11)
         assertWidgetTypes {
           when (it) {
-            0 -> TextFieldWidget::class
-            1 -> TextFieldWidget::class
-            2 -> TextFieldWidget::class
-            3 -> SpinnerWidget::class
-            4 -> SpinnerWidget::class
-            5 -> CheckBoxWidget::class
+            0, 1, 2 -> TextFieldWidget::class
+            3, 4, 8, 10 -> SpinnerWidget::class
+            5, 6, 7, 9 -> SwitchWidget::class
             else -> throw IndexOutOfBoundsException("index $it")
           }
         }
