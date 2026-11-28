@@ -12,6 +12,7 @@ package com.itsaky.androidide.debugger.adapter;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotEquals;
+import androidx.annotation.NonNull;
 import androidx.test.core.app.ApplicationProvider;
 import com.zerostudio.debugger.api.VariableInfo;
 import org.junit.Test;
@@ -135,7 +136,7 @@ public class VariablesAdapterTest {
                                         @NonNull String type,
                                         @NonNull String value) {
         // VariableInfo 构造函数参数顺序: slot, objectId, name, typeSignature, value, isPrimitive, ?, ?
-        return new VariableInfo(0, 0L, name, type, value, isPrimitive(type), 0, true);
+        return new VariableInfo(0L, type, name, type, value, isPrimitive(type), 0, true);
     }
 
     private static boolean isPrimitive(@NonNull String typeSig) {
