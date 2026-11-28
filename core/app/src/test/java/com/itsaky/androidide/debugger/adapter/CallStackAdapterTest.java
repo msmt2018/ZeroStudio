@@ -12,6 +12,7 @@ package com.itsaky.androidide.debugger.adapter;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
+import androidx.annotation.NonNull;
 import androidx.test.core.app.ApplicationProvider;
 import com.zerostudio.debugger.api.StackFrameInfo;
 import com.zerostudio.debugger.api.VariableInfo;
