@@ -158,7 +158,7 @@ class DexRuntime private constructor(
             dexFiles: List<File>,
         ): ClassLoader {
             // 优先使用 InMemoryDexClassLoader (API 26+): 完全跳过 dex2oat, 即时加载.
-            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O_MR1) {
                 val buffers = dexFiles.map { dexFile ->
                     FileInputStream(dexFile).use { fis ->
                         val bytes = fis.readBytes()

@@ -2,12 +2,12 @@ package android.zero.studio.layouteditor.editor.palette.widgets;
 
 import android.content.Context;
 import android.graphics.Canvas;
-import android.widget.ImageView;
+import androidx.appcompat.widget.AppCompatImageView;
 
 import android.zero.studio.layouteditor.utils.Constants;
 import android.zero.studio.layouteditor.utils.Utils;
 
-public class ImageViewDesign extends ImageView {
+public class ImageViewDesign extends AppCompatImageView {
 
     private boolean drawStrokeEnabled;
     private boolean isBlueprint;
