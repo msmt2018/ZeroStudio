@@ -1,5 +1,10 @@
 name: Build Android APK
 
+# Only the newest main-branch build should consume runners; a newer push supersedes older runs.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 on:
   push:
     branches:
