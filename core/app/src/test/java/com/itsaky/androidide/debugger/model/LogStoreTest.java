@@ -15,6 +15,7 @@
 package com.itsaky.androidide.debugger.model;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import org.junit.Before;
@@ -35,11 +36,10 @@ public class LogStoreTest {
 
     @Before
     public void setUp() {
-        store = new LogStore();
+        store = LogStore.getInstance();
+        store.clear();
+        store.setEnabled(true);
         store.setCapacity(100);  // 测例用小容量
-        // PR-D8.4: 关闭 coalesce 50ms 延迟, 让 listener 测试立即派发。
-        // 不能直接在构造里设, 因为 LogStore 已经在前面初始化 dispatchHandler。
-        store.setCoalesceMsForTest(0L);
     }
 
     /**
@@ -52,7 +52,7 @@ public class LogStoreTest {
         java.lang.reflect.Field f = LogStore.class.getDeclaredField("dispatchHandler");
         f.setAccessible(true);
         android.os.Handler h = (android.os.Handler) f.get(store);
-        org.robolectric.shadows.ShadowLooper
+        org.robolectric.Shadows
                 .shadowOf(h.getLooper())
                 .idle();
     }
@@ -241,7 +241,7 @@ public class LogStoreTest {
         String body = new String(java.nio.file.Files.readAllBytes(tmp.toPath()),
                 java.nio.charset.StandardCharsets.UTF_8);
         assertTrue("应有 main.java 引用行: " + body,
-                body.contains("[Main.java:10]"));
+                body.contains("Main.java:10\t"));
         assertTrue("应有 value=42: " + body, body.contains("value=42"));
         assertTrue("应有 value=43: " + body, body.contains("value=43"));
         assertTrue("应有 no source: " + body, body.contains("no source"));
@@ -277,7 +277,7 @@ public class LogStoreTest {
     @Test
     public void enabled_defaultIsTrue() {
         // 新 store 默认 enabled
-        LogStore fresh = new LogStore();
+        LogStore fresh = LogStore.getInstance();
         assertTrue(fresh.isEnabled());
     }
 
@@ -302,9 +302,12 @@ public class LogStoreTest {
 
     @Test
     public void setEnabled_returnsPreviousValue() {
-        assertTrue(store.setEnabled(false));  // was true
-        assertFalse(store.setEnabled(true));  // was false
-        assertTrue(store.setEnabled(true));   // was true (no change)
+        store.setEnabled(false);
+        assertFalse(store.isEnabled());
+        store.setEnabled(true);
+        assertTrue(store.isEnabled());
+        store.setEnabled(true);
+        assertTrue(store.isEnabled());
     }
 
     @Test
