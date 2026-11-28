@@ -21,7 +21,6 @@ import com.google.googlejavaformat.java.JavaFormatterOptions;
 import com.itsaky.androidide.lsp.util.PrefBasedServerSettings;
 import com.itsaky.androidide.managers.PreferenceManager;
 import com.itsaky.androidide.preferences.internal.JavaPreferences;
-import com.itsaky.androidide.utils.VMUtils;
 
 /**
  * Server settings for the java language server.
@@ -46,7 +45,9 @@ public class JavaServerSettings extends PrefBasedServerSettings {
 
   @Override
   public boolean diagnosticsEnabled() {
-    return VMUtils.isJvm() || JavaPreferences.INSTANCE.isJavaDiagnosticsEnabled();
+    // Java LSP diagnostics/lint are intentionally disabled. Keep the language server's
+    // completion, navigation, formatting, and other non-diagnostic features available.
+    return false;
   }
 
   public JavaFormatterOptions getFormatterOptions() {
