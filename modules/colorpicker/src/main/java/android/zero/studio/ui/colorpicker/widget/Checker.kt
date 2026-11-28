@@ -37,8 +37,7 @@ private fun CheckeredBox(
  */
 fun Modifier.drawChecker(shape: Shape, size: DpSize = DpSize.Unspecified) =
     this.clip(shape)
-        .then(
-            drawWithCache {
+        .drawWithCache {
               this.onDrawBehind {
                 val width = this.size.width
                 val height = this.size.height
@@ -66,4 +65,3 @@ fun Modifier.drawChecker(shape: Shape, size: DpSize = DpSize.Unspecified) =
                 }
               }
             }
-        )
