@@ -126,24 +126,25 @@ data class DiffItemSaver (
         languageScope.value = newScope
 
         // if new language scope is invalid, release then return
-        return if(isLanguageScopeInvalid(newScope)) null else true
+        if (isLanguageScopeInvalid(newScope)) {
+            releaseInvalidLanguageScope()
+            return null
+        }
+        return true
     }
 
 
-    private fun isLanguageScopeInvalid(languageScope: PLScope) : Boolean {
-        if(PLScope.scopeTypeInvalid(languageScope)) {
-            // clean
+    private fun isLanguageScopeInvalid(languageScope: PLScope): Boolean =
+        PLScope.scopeTypeInvalid(languageScope)
 
-            // remove cached styles
-            operateStylesMapWithWriteLock { it.clear() }
-
-            // release highlighter
-            hunks.forEachBetter { it.hunkSyntaxHighlighter.release() }
-
-            return true
-        }
-
-        return false
+    /**
+     * Releases TextMate language instances when a user changes the scope from the UI.
+     * Background analysis only checks validity and clears cached styles; it must not
+     * destroy language instances while an analysis job may still be using them.
+     */
+    private fun releaseInvalidLanguageScope() {
+        operateStylesMapWithWriteLock { it.clear() }
+        hunks.forEachBetter { it.hunkSyntaxHighlighter.release() }
     }
 
 
@@ -164,7 +165,8 @@ data class DiffItemSaver (
         val languageScope = getAndUpdateScopeIfIsAuto(fileName())
 
         // check language scope valid or not
-        if(isLanguageScopeInvalid(languageScope)) {
+        if (isLanguageScopeInvalid(languageScope)) {
+            operateStylesMapWithWriteLock { it.clear() }
             return
         }
 
