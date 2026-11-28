@@ -34,6 +34,17 @@ public class LogStoreTest {
 
     private LogStore store;
 
+    private static LogStore newStore() {
+        try {
+            java.lang.reflect.Constructor<LogStore> constructor =
+                    LogStore.class.getDeclaredConstructor();
+            constructor.setAccessible(true);
+            return constructor.newInstance();
+        } catch (ReflectiveOperationException error) {
+            throw new AssertionError("Unable to create isolated LogStore test instance", error);
+        }
+    }
+
     @Before
     public void setUp() {
         store = LogStore.getInstance();
