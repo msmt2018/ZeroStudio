@@ -83,14 +83,29 @@ class PackageMigrationTests(unittest.TestCase):
             self.assertTrue(plan.blocking)
             self.assertEqual(binary.read_bytes(), payload)
 
-    def test_binary_package_filename_can_be_renamed_without_payload_changes(self):
+    def test_shared_library_is_completely_excluded(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             binary = root / f"lib_{OLD_UNDERSCORE}.so"
-            binary.write_bytes(b"\x7fELF\x00")
-            plan = migrate.build_plan(root, OLD, NEW, False)
+            payload = b"\x7fELF\x00" + OLD.encode("ascii")
+            binary.write_bytes(payload)
+            plan = migrate.build_plan(root, OLD, NEW, True)
             self.assertFalse(plan.blocking)
-            self.assertTrue(any(src == binary.name for src, _ in plan.file_moves))
+            self.assertEqual(plan.files, [])
+            self.assertEqual(plan.file_moves, [])
+            self.assertEqual(binary.read_bytes(), payload)
+
+    def test_build_directories_are_always_excluded(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            build_dir = root / "feature" / "build" / OLD_SLASH
+            build_dir.mkdir(parents=True)
+            source = build_dir / f"Generated-{OLD}.kt"
+            source.write_text(f"package {OLD}", encoding="utf-8")
+            plan = migrate.build_plan(root, OLD, NEW, True)
+            self.assertEqual(plan.files, [])
+            self.assertEqual(plan.path_moves, [])
+            self.assertEqual(plan.file_moves, [])
 
     def test_migration_tool_directory_is_included(self):
         with tempfile.TemporaryDirectory() as temp:
