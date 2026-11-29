@@ -20,7 +20,7 @@ ksp = "2.3.4"
 kotlin-coroutines = "1.11.0"
 kotlinxSerializationJson = "1.8.1"
 kotlinx-datetime = "0.8.0"
-kotlinMarkdown = "0.7.3"
+kotlinMarkdown = "0.7.18"
 markdown-rikka = "66a56dffca"
 kotlin-coroutines-core = "1.11.0"
 
