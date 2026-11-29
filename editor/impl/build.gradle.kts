@@ -100,9 +100,6 @@ dependencies {
   implementation("com.squareup.okhttp3:okhttp:4.12.0")
   implementation("com.squareup.okio:okio:3.9.0")
 
-  implementation(libs.common.org.eclipse.lsp4j)
-  implementation(libs.common.lsp4j.jsonrpc)
-
   implementation(libs.androidx.annotation)
   implementation(libs.androidx.appcompat)
   implementation(libs.androidx.constraintlayout)
@@ -117,17 +114,12 @@ dependencies {
   implementation(projects.annotation.annotations)
   implementation(projects.core.actions)
   implementation(projects.core.common)
-  implementation(projects.core.lspApi)
   implementation(projects.core.resources)
   implementation(projects.editor.lexers)
   implementation(projects.event.eventbusAndroid)
   implementation(projects.event.eventbusEvents)
-  implementation(projects.java.lsp)
   implementation(projects.utilities.shared)
-  implementation(projects.xml.lsp)
-  implementation(projects.lsp.kotlin)
   implementation(projects.lsp.toml)
-  // implementation(projects.lsp.clangd)
 
   testImplementation(libs.tests.junit)
   testImplementation(libs.tests.google.truth)
