@@ -61,10 +61,6 @@ import com.zerostudio.idea.eventbus.events.editor.DocumentSaveEvent
 import com.zerostudio.idea.eventbus.events.file.FileRenameEvent
 import com.zerostudio.idea.eventbus.events.preferences.PreferenceChangeEvent
 import com.zerostudio.idea.interfaces.IEditorHandler
-import com.zerostudio.idea.lsp.kotlin.ui.events.LspEventBus
-import com.zerostudio.idea.lsp.kotlin.ui.events.LspInstallRequestEvent
-import com.zerostudio.idea.lsp.kotlin.ui.LspInstallerDialog
-import com.zerostudio.idea.lsp.kotlin.KotlinLspIntegration
 import com.zerostudio.idea.models.FileExtension
 import com.zerostudio.idea.models.OpenedFile
 import com.zerostudio.idea.models.OpenedFilesCache
@@ -99,8 +95,6 @@ open class EditorHandlerActivity : ProjectHandlerActivity(), IEditorHandler,
   com.zerostudio.idea.debugger.menu.DebuggerActionMenuProvider.Host {
 
   protected val isOpenedFilesSaved = AtomicBoolean(false)
-  private var kotlinLspInstallDialog: androidx.appcompat.app.AlertDialog? = null
-  private var kotlinLspInstallCollectorJob: Job? = null
   private var openedFilesCacheWriteJob: Job? = null
   private var lastOpenedFilesCacheSignature: String? = null
 
@@ -321,7 +315,6 @@ open class EditorHandlerActivity : ProjectHandlerActivity(), IEditorHandler,
 
   override fun onStart() {
     super.onStart()
-    startKotlinLspInstallDialogCollector()
 
     try {
       editorViewModel.getOrReadOpenedFilesCache(this::onReadOpenedFilesCache)
@@ -332,39 +325,7 @@ open class EditorHandlerActivity : ProjectHandlerActivity(), IEditorHandler,
   }
 
   override fun onStop() {
-    kotlinLspInstallCollectorJob?.cancel()
-    kotlinLspInstallCollectorJob = null
-    kotlinLspInstallDialog?.dismiss()
-    kotlinLspInstallDialog = null
     super.onStop()
-  }
-
-  private fun startKotlinLspInstallDialogCollector() {
-    if (kotlinLspInstallCollectorJob?.isActive == true) return
-
-    kotlinLspInstallCollectorJob = lifecycleScope.launch {
-      LspEventBus.installRequests.collect { request -> showKotlinLspInstallerDialog(request) }
-    }
-  }
-
-  private fun showKotlinLspInstallerDialog(request: LspInstallRequestEvent) {
-    kotlinLspInstallDialog?.dismiss()
-
-    val composeView =
-        ComposeView(this).apply {
-          setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
-          setContent {
-            LspInstallerDialog(request = request) {
-              kotlinLspInstallDialog?.dismiss()
-              kotlinLspInstallDialog = null
-            }
-          }
-        }
-
-    kotlinLspInstallDialog =
-        newMaterialDialogBuilder(this).setCancelable(false).setView(composeView).create().also {
-          it.show()
-        }
   }
 
   private fun onReadOpenedFilesCache(cache: OpenedFilesCache?) {
@@ -545,10 +506,6 @@ open class EditorHandlerActivity : ProjectHandlerActivity(), IEditorHandler,
     val position = editorViewModel.getOpenedFileCount()
 
     log.info("Opening file at index {} file:{}", position, file)
-    if (isKotlinSourceFile(file)) {
-      KotlinLspIntegration.setup(this)
-    }
-
     val editor = CodeEditorView(this, file, selection!!)
     editor.layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT)
 
@@ -1155,7 +1112,7 @@ open class EditorHandlerActivity : ProjectHandlerActivity(), IEditorHandler,
   override fun getOpenedFiles() =
       editorViewModel.getOpenedFiles().mapNotNull {
         val editor = getEditorForFile(it)?.editor ?: return@mapNotNull null
-        OpenedFile(it.absolutePath, editor.cursorLSPRange)
+        OpenedFile(it.absolutePath, editor.cursorRange)
       }
 
   private fun notifyFilesUnsaved(unsavedEditors: List<CodeEditorView?>, invokeAfter: Runnable) {
