@@ -27,9 +27,6 @@ android { namespace = "${BuildConfig.packageName}.editor.api" }
 dependencies {
   api(libs.androidide.ts)
 
-  api(projects.core.lspApi)
-  api(projects.core.lspModels)
-
   implementation(projects.core.common)
   implementation(projects.logging.logger)
 }
