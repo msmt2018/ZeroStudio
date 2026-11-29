@@ -284,7 +284,6 @@ constructor(
 
     _actionsMenu = null
     _file = null
-    fileVersion = 0
     markUnmodified()
 
     editorFeatures.editor = null
