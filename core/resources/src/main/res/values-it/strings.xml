@@ -84,8 +84,7 @@ Puoi anche inviare suggerimenti alla nostra email.</string>
     <string name="msg_finding_definition">Trovare la definizione…</string>
     <string name="msg_no_definition">Definizione non trovata</string>
     <string name="msg_no_references">Nessun riferimento trovato</string>
-    <string name="view_diags">Diagnostica</string>
-    <string name="title_installation_failed">Installazione fallita</string>
+<string name="title_installation_failed">Installazione fallita</string>
     <string name="msg_picked_isnt_dir">Il file selezionato non è una directory!</string>
     <string name="please_wait">Attendere un momento…</string>
     <string name="title_unsupported_device">Dispositivo non supportato</string>
@@ -461,8 +460,7 @@ Sei sicuro di voler eliminare le cache?</string>
     <string name="msg_emptyview_applogs">Esegui la variante di debug della tua applicazione per visualizzarne i log qui.</string>
     <string name="msg_logsender_disabled">LogSender è disabilitato. Puoi abilitarlo nelle preferenze.</string>
     <string name="msg_emptyview_idelogs">I log dall\'IDE sono mostrati qui.</string>
-    <string name="msg_emptyview_diagnostics">Apri un file per mostrare i suoi risultati diagnostici</string>
-    <string name="msg_emptyview_buildoutput">Costruisci l\'applicazione o esegui un\'attività per vedere qui il risultato della compilazione.</string>
+<string name="msg_emptyview_buildoutput">Costruisci l\'applicazione o esegui un\'attività per vedere qui il risultato della compilazione.</string>
     <string name="msg_codeaction_failed">Impossibile eseguire l\'azione sul codice</string>
     <string name="idepref_devOptions_enableLogsender_title">Abilita LogSender</string>
     <string name="idepref_devOptions_enableLogsender_summary">Quando disabilitato, i log delle applicazioni non verranno mostrati in ZeroStudio</string>
@@ -723,14 +721,11 @@ Sei sicuro di voler eliminare le cache?</string>
     <string
           name="widget_viewflipper"
           translatable="false">ViewFlipper</string>
-    <string name="idepref_kotlin_lsp_settings">Kotlin LSP</string>
-    <string name="idepref_kotlin_lazy_compilation">Lazy compilation</string>
-    <string name="idepref_kotlin_inlay_hints">Inlay hints</string>
-    <string name="idepref_kotlin_type_hints">Type hints</string>
+<string name="idepref_kotlin_lazy_compilation">Lazy compilation</string>
+<string name="idepref_kotlin_type_hints">Type hints</string>
     <string name="idepref_kotlin_parameter_hints">Parameter hints</string>
     <string name="idepref_kotlin_chained_hints">Chained hints</string>
-    <string name="idepref_kotlin_diagnostics">Diagnostics</string>
-    <string name="idepref_kotlin_remove_unused_imports">Remove unused imports</string>
+<string name="idepref_kotlin_remove_unused_imports">Remove unused imports</string>
     <string name="idepref_tree_auto_expand_single_child_title">Auto expand single-child folders in tree</string>
     <string name="idepref_tree_auto_expand_single_child_summary">Automatically expands folder chains until a branch with multiple items is reached.</string>
     <string name="idepref_tree_remember_state_title">Remember tree expanded state</string>
