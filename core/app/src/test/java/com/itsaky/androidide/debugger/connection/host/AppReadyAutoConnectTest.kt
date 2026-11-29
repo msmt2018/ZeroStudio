@@ -275,16 +275,16 @@ class AppReadyAutoConnectTest {
         assertEquals("release", h.variant)
     }
 
-    // ---- 10. DefaultAutoConnectListener 总是选 AidlSocket ----
+    // ---- 10. DefaultAutoConnectListener 默认选择 UsbLan ----
 
     @Test
-    fun `DefaultAutoConnectListener picks AidlSocket`() {
+    fun `DefaultAutoConnectListener picks UsbLan`() {
         val l = DefaultAutoConnectListener()
         val t = l.pickConnectionType(
             "com.example",
             AutoConnectHint(jdwpPort = 5005, localSocketName = "x", variant = "debug"),
         )
-        assertEquals(ConnectionType.AidlSocket, t)
+        assertEquals(ConnectionType.UsbLan, t)
     }
 
     // ---- 11. 多 activeByPkg 清理: 多个 pkg 失败后, activeByPkg 都被清空 ----
