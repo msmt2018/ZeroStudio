@@ -495,7 +495,7 @@ xml-javax-stream = { module = "zerostudio:javax-stream", version = "1.0" }
 tests-junit = { module = "junit:junit", version.ref = "junit" }
 tests-junit-jupiter = { module = "org.junit.jupiter:junit-jupiter", version.ref = "junit-jupiter" }
 tests-junit-platformLauncher = { module = "org.junit.platform:junit-platform-launcher" }
-tests-google-truth = { module = "com.google.truth:truth", version = "1.4.4" }
+tests-google-truth = { module = "com.google.truth:truth", version = "1.4.5" }
 tests-robolectric = { module = "org.robolectric:robolectric", version = "4.18.1" }
 tests-androidx-test-core = { module = "androidx.test:core", version = "1.5.0" }
 tests-androidx-test-runner = { module = "androidx.test:runner", version = "1.5.2" }
