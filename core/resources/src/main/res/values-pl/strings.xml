@@ -84,8 +84,7 @@ Możesz także wysyłać sugestie na nasz adres e-mail.</string>
     <string name="msg_finding_definition">Znajdowanie definicji…</string>
     <string name="msg_no_definition">Definicja nie znaleziona</string>
     <string name="msg_no_references">Nie znaleziono żadnych odniesień</string>
-    <string name="view_diags">Diagnostyka</string>
-    <string name="title_installation_failed">Instalacja nie powiodła się</string>
+<string name="title_installation_failed">Instalacja nie powiodła się</string>
     <string name="msg_picked_isnt_dir">Wybrany plik nie jest katalogiem!</string>
     <string name="please_wait">Proszę chwilę zaczekać…</string>
     <string name="title_unsupported_device">Urządzenie nieobsługiwane</string>
@@ -461,8 +460,7 @@ Czy na pewno chcesz usunąć cache?</string>
     <string name="msg_emptyview_applogs">Uruchom wariant debugowania swojej aplikacji, aby wyświetlić jej logi tutaj.</string>
     <string name="msg_logsender_disabled">LogSender jest wyłączony. Możesz go włączyć w preferencjach.</string>
     <string name="msg_emptyview_idelogs">Dzienniki z IDE są tutaj wyświetlane.</string>
-    <string name="msg_emptyview_diagnostics">Otwórz plik, aby wyświetlić jego wyniki diagnostyczne</string>
-    <string name="msg_emptyview_buildoutput">Zbuduj aplikację lub uruchom zadanie, aby zobaczyć jego wynik kompilacji tutaj.</string>
+<string name="msg_emptyview_buildoutput">Zbuduj aplikację lub uruchom zadanie, aby zobaczyć jego wynik kompilacji tutaj.</string>
     <string name="msg_codeaction_failed">Nie udało się wykonać akcji kodu</string>
     <string name="idepref_devOptions_enableLogsender_title">Włącz LogSender</string>
     <string name="idepref_devOptions_enableLogsender_summary">Gdy wyłączone, logi z aplikacji nie będą wyświetlane w ZeroStudio</string>
@@ -722,14 +720,11 @@ Czy na pewno chcesz usunąć cache?</string>
     <string
           name="widget_viewflipper"
           translatable="false">ViewFlipper</string>
-    <string name="idepref_kotlin_lsp_settings">Kotlin LSP</string>
-    <string name="idepref_kotlin_lazy_compilation">Lazy compilation</string>
-    <string name="idepref_kotlin_inlay_hints">Inlay hints</string>
-    <string name="idepref_kotlin_type_hints">Type hints</string>
+<string name="idepref_kotlin_lazy_compilation">Lazy compilation</string>
+<string name="idepref_kotlin_type_hints">Type hints</string>
     <string name="idepref_kotlin_parameter_hints">Parameter hints</string>
     <string name="idepref_kotlin_chained_hints">Chained hints</string>
-    <string name="idepref_kotlin_diagnostics">Diagnostics</string>
-    <string name="idepref_kotlin_remove_unused_imports">Remove unused imports</string>
+<string name="idepref_kotlin_remove_unused_imports">Remove unused imports</string>
     <string name="idepref_tree_auto_expand_single_child_title">Auto expand single-child folders in tree</string>
     <string name="idepref_tree_auto_expand_single_child_summary">Automatically expands folder chains until a branch with multiple items is reached.</string>
     <string name="idepref_tree_remember_state_title">Remember tree expanded state</string>
