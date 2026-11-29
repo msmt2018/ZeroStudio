@@ -227,7 +227,12 @@ class TemplateGenerationRegressionTest {
     }
   }
 
-  private fun assertChaquopyProject(\n      name: String,\n      language: Language,\n      useKts: Boolean,\n      useToml: Boolean = true,\n  ) {
+  private fun assertChaquopyProject(
+      name: String,
+      language: Language,
+      useKts: Boolean,
+      useToml: Boolean = true,
+  ) {
     val project = generatedProject(name, language, useKts)
     val appBuild = generatedModuleBuildText(project, "app", useKts)
     val rootAndCatalog = generatedBuildText(project, useKts)
