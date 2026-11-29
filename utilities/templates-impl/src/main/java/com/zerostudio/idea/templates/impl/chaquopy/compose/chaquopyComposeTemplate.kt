@@ -7,6 +7,7 @@ import com.zerostudio.idea.templates.projectLanguageParameter
 import com.zerostudio.idea.templates.base.modules.android.defaultAppModule
 import com.zerostudio.idea.templates.impl.R
 import com.zerostudio.idea.templates.impl.base.createRecipe
+import com.zerostudio.idea.templates.impl.base.emptyThemesAndColors
 import com.zerostudio.idea.templates.impl.base.writeMainActivity
 import com.zerostudio.idea.templates.impl.baseProjectImpl
 import com.zerostudio.idea.templates.impl.chaquopy.base.ChaquopyTemplateSpec
@@ -27,6 +28,7 @@ fun chaquopyComposeDemoProject(): ProjectTemplate =
       defaultAppModule {
         isComposeModule = true
         recipe = createRecipe {
+          res { emptyThemesAndColors() }
           sources { writeMainActivity(this, ::mainActivityKt, javaSrc = { "" }) }
           writeChaquopyTemplate(
               ChaquopyTemplateSpec(
