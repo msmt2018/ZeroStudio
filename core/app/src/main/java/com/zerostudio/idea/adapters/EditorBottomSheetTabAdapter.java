@@ -23,7 +23,6 @@ import androidx.collection.LongSparseArray;
 import androidx.fragment.app.Fragment;
 import androidx.fragment.app.FragmentActivity;
 import androidx.viewpager2.adapter.FragmentStateAdapter;
-import com.zerostudio.idea.fragments.DiagnosticsListFragment;
 import com.zerostudio.idea.fragments.SearchResultFragment;
 import com.zerostudio.idea.debugger.fragment.BreakpointListFragment;
 import com.zerostudio.idea.debugger.fragment.VariablesFragment;
@@ -173,11 +172,6 @@ public class EditorBottomSheetTabAdapter extends FragmentStateAdapter {
   @Nullable
   public LogpointFragment getLogpointFragment() {
     return findFragmentByClass(LogpointFragment.class);
-  }
-
-  @Nullable
-  public DiagnosticsListFragment getDiagnosticsFragment() {
-    return findFragmentByClass(DiagnosticsListFragment.class);
   }
 
   @Nullable
