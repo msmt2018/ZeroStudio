@@ -39,13 +39,15 @@ import android.os.Bundle
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import com.chaquo.python.Python
+import com.chaquo.python.android.AndroidPlatform
 
 class MainActivity : AppCompatActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
     setContentView(R.layout.activity_main)
 
-    Python.start(AndroidPlatform(this))\n    val message = Python.getInstance().getModule("main").callAttr("get_message", "XML Demo").toString()
+    Python.start(AndroidPlatform(this))
+    val message = Python.getInstance().getModule("main").callAttr("get_message", "XML Demo").toString()
     findViewById<TextView>(R.id.message).text = message
   }
 }
@@ -65,7 +67,8 @@ public class MainActivity extends AppCompatActivity {
     super.onCreate(savedInstanceState);
     setContentView(R.layout.activity_main);
 
-    Python.start(new AndroidPlatform(this));\n    String message = Python.getInstance().getModule("main").callAttr("get_message", "XML Demo").toString();
+    Python.start(new AndroidPlatform(this));
+    String message = Python.getInstance().getModule("main").callAttr("get_message", "XML Demo").toString();
     ((TextView) findViewById(R.id.message)).setText(message);
   }
 }
