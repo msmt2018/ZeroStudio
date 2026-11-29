@@ -15,7 +15,7 @@
  *   along with AndroidIDE.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-package com.itsaky.androidide.actions.build
+package com.zerostudio.idea.actions.build
 
 import android.view.MenuItem
 import org.junit.Assert.assertEquals
@@ -27,8 +27,8 @@ import org.junit.Test
  * - 静态元数据 (id / location)
  * - showAsAction 标志
  *
- * 涉及 [com.itsaky.androidide.debugger.DebuggerController] /
- * [com.itsaky.androidide.projects.IProjectManager] 的运行时分支
+ * 涉及 [com.zerostudio.idea.debugger.DebuggerController] /
+ * [com.zerostudio.idea.projects.IProjectManager] 的运行时分支
  * 留给 instrumented / 集成测试。
  *
  * @author android_zero

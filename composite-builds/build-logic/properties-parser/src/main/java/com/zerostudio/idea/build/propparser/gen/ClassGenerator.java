@@ -23,20 +23,20 @@
  * questions.
  */
 
-package com.itsaky.androidide.build.propparser.gen;
+package com.zerostudio.idea.build.propparser.gen;
 
 import static java.util.stream.Collectors.toList;
 
-import com.itsaky.androidide.build.propparser.parser.Message;
-import com.itsaky.androidide.build.propparser.parser.MessageFile;
-import com.itsaky.androidide.build.propparser.parser.MessageInfo;
-import com.itsaky.androidide.build.propparser.parser.MessageLine;
-import com.itsaky.androidide.build.propparser.parser.MessageType;
-import com.itsaky.androidide.build.propparser.parser.MessageType.CompoundType;
-import com.itsaky.androidide.build.propparser.parser.MessageType.CustomType;
-import com.itsaky.androidide.build.propparser.parser.MessageType.SimpleType;
-import com.itsaky.androidide.build.propparser.parser.MessageType.UnionType;
-import com.itsaky.androidide.build.propparser.parser.MessageType.Visitor;
+import com.zerostudio.idea.build.propparser.parser.Message;
+import com.zerostudio.idea.build.propparser.parser.MessageFile;
+import com.zerostudio.idea.build.propparser.parser.MessageInfo;
+import com.zerostudio.idea.build.propparser.parser.MessageLine;
+import com.zerostudio.idea.build.propparser.parser.MessageType;
+import com.zerostudio.idea.build.propparser.parser.MessageType.CompoundType;
+import com.zerostudio.idea.build.propparser.parser.MessageType.CustomType;
+import com.zerostudio.idea.build.propparser.parser.MessageType.SimpleType;
+import com.zerostudio.idea.build.propparser.parser.MessageType.UnionType;
+import com.zerostudio.idea.build.propparser.parser.MessageType.Visitor;
 import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.FileWriter;

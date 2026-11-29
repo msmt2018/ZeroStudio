@@ -15,15 +15,15 @@
  *   along with AndroidIDE.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-package com.itsaky.androidide.actions.build
+package com.zerostudio.idea.actions.build
 
 import android.content.Context
 import android.view.MenuItem
 import androidx.core.content.ContextCompat
-import com.itsaky.androidide.actions.ActionData
-import com.itsaky.androidide.actions.BaseBuildAction
-import com.itsaky.androidide.resources.R
-import com.itsaky.androidide.resources.R.string
+import com.zerostudio.idea.actions.ActionData
+import com.zerostudio.idea.actions.BaseBuildAction
+import com.zerostudio.idea.resources.R
+import com.zerostudio.idea.resources.R.string
 
 /**
  * Triggers a project sync request.

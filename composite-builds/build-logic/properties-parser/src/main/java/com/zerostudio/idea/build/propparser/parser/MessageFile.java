@@ -23,7 +23,7 @@
  * questions.
  */
 
-package com.itsaky.androidide.build.propparser.parser;
+package com.zerostudio.idea.build.propparser.parser;
 
 import java.io.File;
 import java.io.IOException;

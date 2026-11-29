@@ -15,32 +15,32 @@
  *   along with AndroidIDE.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-package com.itsaky.androidide.actions.build
+package com.zerostudio.idea.actions.build
 
 import android.content.Context
 import android.graphics.ColorFilter
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffColorFilter
 import androidx.core.content.ContextCompat
-import com.itsaky.androidide.R.string
-import com.itsaky.androidide.actions.ActionData
-import com.itsaky.androidide.actions.BaseBuildAction
-import com.itsaky.androidide.actions.getContext
-import com.itsaky.androidide.actions.markInvisible
-import com.itsaky.androidide.actions.openApplicationModuleChooser
-import com.itsaky.androidide.activities.editor.EditorHandlerActivity
-import com.itsaky.androidide.lookup.Lookup
-import com.itsaky.androidide.models.ApkMetadata
-import com.itsaky.androidide.preferences.internal.BuildPreferences
-import com.itsaky.androidide.projects.android.AndroidModule
-import com.itsaky.androidide.projects.builder.BuildService
-import com.itsaky.androidide.resources.R
-import com.itsaky.androidide.tooling.api.messages.result.TaskExecutionResult
-import com.itsaky.androidide.tooling.api.models.BasicAndroidVariantMetadata
-import com.itsaky.androidide.utils.ApkInstaller
-import com.itsaky.androidide.utils.InstallationResultHandler
-import com.itsaky.androidide.utils.flashError
-import com.itsaky.androidide.utils.resolveAttr
+import com.zerostudio.idea.R.string
+import com.zerostudio.idea.actions.ActionData
+import com.zerostudio.idea.actions.BaseBuildAction
+import com.zerostudio.idea.actions.getContext
+import com.zerostudio.idea.actions.markInvisible
+import com.zerostudio.idea.actions.openApplicationModuleChooser
+import com.zerostudio.idea.activities.editor.EditorHandlerActivity
+import com.zerostudio.idea.lookup.Lookup
+import com.zerostudio.idea.models.ApkMetadata
+import com.zerostudio.idea.preferences.internal.BuildPreferences
+import com.zerostudio.idea.projects.android.AndroidModule
+import com.zerostudio.idea.projects.builder.BuildService
+import com.zerostudio.idea.resources.R
+import com.zerostudio.idea.tooling.api.messages.result.TaskExecutionResult
+import com.zerostudio.idea.tooling.api.models.BasicAndroidVariantMetadata
+import com.zerostudio.idea.utils.ApkInstaller
+import com.zerostudio.idea.utils.InstallationResultHandler
+import com.zerostudio.idea.utils.flashError
+import com.zerostudio.idea.utils.resolveAttr
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -192,7 +192,7 @@ class QuickRunWithCancellationAction(context: Context, override val order: Int) 
     log.info("Sending build cancellation request...")
     val builder = Lookup.getDefault().lookup(BuildService.KEY_BUILD_SERVICE)
     if (builder?.isToolingServerStarted() != true) {
-      flashError(com.itsaky.androidide.projects.R.string.msg_tooling_server_unavailable)
+      flashError(com.zerostudio.idea.projects.R.string.msg_tooling_server_unavailable)
       return false
     }
 

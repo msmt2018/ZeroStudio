@@ -15,16 +15,16 @@
  *   along with AndroidIDE.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-package com.itsaky.androidide.actions.build
+package com.zerostudio.idea.actions.build
 
 import android.content.Context
 import androidx.core.content.ContextCompat
-import com.itsaky.androidide.actions.ActionData
-import com.itsaky.androidide.actions.BaseBuildAction
-import com.itsaky.androidide.activities.editor.EditorHandlerActivity
-import com.itsaky.androidide.fragments.RunTasksDialogFragment
-import com.itsaky.androidide.preferences.internal.EditorPreferences
-import com.itsaky.androidide.resources.R
+import com.zerostudio.idea.actions.ActionData
+import com.zerostudio.idea.actions.BaseBuildAction
+import com.zerostudio.idea.activities.editor.EditorHandlerActivity
+import com.zerostudio.idea.fragments.RunTasksDialogFragment
+import com.zerostudio.idea.preferences.internal.EditorPreferences
+import com.zerostudio.idea.resources.R
 
 /**
  * @author Akash Yadav
@@ -44,7 +44,7 @@ class RunTasksAction(context: Context, override val order: Int) : BaseBuildActio
    *
    * @param data The context data for the action.
    * @return The [RunTasksDialogFragment] instance to be shown.
-   * @see com.itsaky.androidide.actions.ActionItem.execAction
+   * @see com.zerostudio.idea.actions.ActionItem.execAction
    * @see IEditorHandler.saveAll
    */
   override suspend fun execAction(data: ActionData): Any {

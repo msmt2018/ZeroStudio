@@ -15,7 +15,7 @@
  *   along with AndroidIDE.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-package com.itsaky.androidide.actions.build
+package com.zerostudio.idea.actions.build
 
 import android.content.Context
 import android.graphics.ColorFilter
@@ -23,20 +23,20 @@ import android.graphics.PorterDuff
 import android.graphics.PorterDuffColorFilter
 import android.view.MenuItem
 import androidx.core.content.ContextCompat
-import com.itsaky.androidide.R
-import com.itsaky.androidide.actions.ActionData
-import com.itsaky.androidide.actions.BaseBuildAction
-import com.itsaky.androidide.actions.getContext
-import com.itsaky.androidide.actions.markInvisible
-import com.itsaky.androidide.debugger.DebugSessionLauncher
-import com.itsaky.androidide.debugger.DebuggerController
-import com.itsaky.androidide.projects.IProjectManager
-import com.itsaky.androidide.projects.android.androidAppProjects
-import com.itsaky.androidide.projects.android.AndroidModule
-import com.itsaky.androidide.tooling.api.models.BasicAndroidVariantMetadata
-import com.itsaky.androidide.utils.flashError
-import com.itsaky.androidide.utils.flashInfo
-import com.itsaky.androidide.utils.resolveAttr
+import com.zerostudio.idea.R
+import com.zerostudio.idea.actions.ActionData
+import com.zerostudio.idea.actions.BaseBuildAction
+import com.zerostudio.idea.actions.getContext
+import com.zerostudio.idea.actions.markInvisible
+import com.zerostudio.idea.debugger.DebugSessionLauncher
+import com.zerostudio.idea.debugger.DebuggerController
+import com.zerostudio.idea.projects.IProjectManager
+import com.zerostudio.idea.projects.android.androidAppProjects
+import com.zerostudio.idea.projects.android.AndroidModule
+import com.zerostudio.idea.tooling.api.models.BasicAndroidVariantMetadata
+import com.zerostudio.idea.utils.flashError
+import com.zerostudio.idea.utils.flashInfo
+import com.zerostudio.idea.utils.resolveAttr
 import java.io.File
 
 /**
@@ -45,14 +45,14 @@ import java.io.File
  * 作为最显眼的入口点，提供一键 build → install → launch → JDWP-attach
  * 的能力。点击后：
  *
- *  1. [com.itsaky.androidide.actions.openApplicationModuleChooser] 选 module
- *  2. [com.itsaky.androidide.projects.builder.BuildService.executeTasks] 跑 assembleDebug
- *  3. [com.itsaky.androidide.utils.ApkInstaller.installApk] 安装 APK
- *  4. [com.itsaky.androidide.utils.IntentUtils.launchApp] 启动 App
- *  5. [com.itsaky.androidide.debugger.JdwpPortResolver] poll 目标 App 的 JDWP 端口
+ *  1. [com.zerostudio.idea.actions.openApplicationModuleChooser] 选 module
+ *  2. [com.zerostudio.idea.projects.builder.BuildService.executeTasks] 跑 assembleDebug
+ *  3. [com.zerostudio.idea.utils.ApkInstaller.installApk] 安装 APK
+ *  4. [com.zerostudio.idea.utils.IntentUtils.launchApp] 启动 App
+ *  5. [com.zerostudio.idea.debugger.JdwpPortResolver] poll 目标 App 的 JDWP 端口
  *  6. [DebuggerController.connect] 建立 JDWP 链路
  *
- * 与已有的 [com.itsaky.androidide.debugger.menu.DebuggerActionMenuProvider] 不同：
+ * 与已有的 [com.zerostudio.idea.debugger.menu.DebuggerActionMenuProvider] 不同：
  * DebuggerActionMenuProvider 注入到 Toolbar ActionMode（overflow 菜单），
  * 负责细粒度的运行控制/单步/视图；本类作为 EDITOR_TOOLBAR 顶层 icon，**最
  * 大化可视性**——任何打开的项目都能看到。
@@ -66,7 +66,7 @@ class DebugProjectAction(context: Context, override val order: Int) : BaseBuildA
     override val id: String = "ide.editor.build.debugProject"
 
     /**
-     * PR-D1: 必须在 UI 线程执行 —— 会通过 [com.itsaky.androidide.activities.editor.BaseEditorActivity.invalidateOptionsMenu]
+     * PR-D1: 必须在 UI 线程执行 —— 会通过 [com.zerostudio.idea.activities.editor.BaseEditorActivity.invalidateOptionsMenu]
      * 让按钮 label/icon 立即更新。
      */
     override var requiresUIThread: Boolean = true

@@ -3,14 +3,14 @@
 A repository-wide, format-agnostic migration utility for moving every known reference to the former AndroidIDE package namespace into the approved ZeroStudio namespace.
 
 - Destination namespace: `com.zerostudio.idea`
-- Legacy source namespaces: `com.itsaky.androidide` and `android.zero.studio`. Both migrate to `com.zerostudio.idea` by default.
+- Legacy source namespaces: `com.zerostudio.idea` and `com.zerostudio.idea`. Both migrate to `com.zerostudio.idea` by default.
 
 The migration covers file contents, directory components, filenames, workflow definitions, build logic, scripts, tests, documentation, templates, resources, native sources and generated outputs.
 
 ## Coverage
 
 1. **All textual files, regardless of extension.** UTF-8 and BOM-marked UTF-16 are supported. There is no source-extension allowlist.
-2. **Multiple legacy namespaces.** Both `com.itsaky.androidide` and `android.zero.studio` are migrated to `com.zerostudio.idea` by default. The `--also-old` option can add further legacy package names.
+2. **Multiple legacy namespaces.** Both `com.zerostudio.idea` and `com.zerostudio.idea` are migrated to `com.zerostudio.idea` by default. The `--also-old` option can add further legacy package names.
 3. **Known representations.** Dotted package names, slash paths, JNI underscores, hyphenated names, escaped dots, C++/Rust namespace separators, URL-encoded forms and Java Unicode-escaped dots are rewritten.
 4. **Safe package-directory merge.** If the destination package directory already exists, source entries are merged recursively without overwriting. Any same-path file or file/directory type collision blocks the migration. Empty Python `__pycache__` directories are always excluded, including generated-file scans.
 5. **Directory and filename migration.** Matching package path segments and package-bearing filename components are renamed, including nested paths and the migration tool, tests, README and workflow themselves.

@@ -27,7 +27,7 @@ import org.gradle.api.JavaVersion
 object BuildConfig {
 
   /** AndroidIDE's package name. */
-  const val packageName = "com.itsaky.androidide"
+  const val packageName = "com.zerostudio.idea"
 
   /** The compile SDK version. */
   const val compileSdk = 37
@@ -89,7 +89,7 @@ object BuildConfig {
    * The minimum Android Gradle Plugin version which is supported by AndroidIDE. */
   const val AGP_VERSION_MINIMUM = "7.2.0"
 
-  /** com.itsaky.androidide.plugins.tasks.GradleWrapperGeneratorTask */
+  /** com.zerostudio.idea.plugins.tasks.GradleWrapperGeneratorTask */
   /** The gradle/wrapper/gradle-wrapper.properties used to create the Android project template */
   private const val GRADLE_wrapper_VERSION = "7.4.2"
   /*git ci
@@ -108,12 +108,12 @@ object BuildConfig {
   /* The Sonatype release repository.*/
   const val SONATYPE_PUBLIC_REPO = "https://repo1.maven.org/maven2"
 
-  /** com.itsaky.androidide.plugins.tasks.internal.WrapperDefaults */
+  /** com.zerostudio.idea.plugins.tasks.internal.WrapperDefaults */
   const val SCRIPT_PATH = "gradlew"
 
   const val JAR_FILE_PATH = "gradle/wrapper/gradle-wrapper.jar"
 
-  /** com.itsaky.androidide.plugins.TerminalBootstrapPackagesPlugin */
+  /** com.zerostudio.idea.plugins.TerminalBootstrapPackagesPlugin */
   /*arm32 abi*/
   const val ABI_ARM32 = "arm"
   /*arm64 abi*/
