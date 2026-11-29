@@ -19,9 +19,6 @@ package com.zerostudio.idea.editor.language.treesitter
 
 import android.content.Context
 import com.zerostudio.idea.editor.language.treesitter.TreeSitterLanguage.Factory
-import com.zerostudio.idea.lsp.api.ILanguageServer
-import com.zerostudio.idea.lsp.api.ILanguageServerRegistry
-import com.zerostudio.idea.lsp.servers.toml.TomlServer
 import com.zerostudio.idea.treesitter.toml.TSLanguageToml
 import io.github.rosemoe.sora.lang.Language.INTERRUPTION_LEVEL_STRONG
 import io.github.rosemoe.sora.util.MyCharacter
