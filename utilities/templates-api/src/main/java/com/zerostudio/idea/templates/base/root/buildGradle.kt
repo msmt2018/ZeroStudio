@@ -32,7 +32,8 @@ plugins {
     alias(libs.plugins.android.library) apply false
     ${if (data.language == Language.Kotlin) "alias(libs.plugins.kotlin.android) apply false" else ""}
     ${if (hasCompose) "alias(libs.plugins.kotlin.compose) apply false" else ""}
-    ${if (hasChaquopy) "alias(libs.plugins.chaquopy) apply false" else ""}\n    ${if (hasBaselineProfile) "alias(libs.plugins.baselineprofile) apply false" else ""}
+    ${if (hasChaquopy) "alias(libs.plugins.chaquopy) apply false" else ""}
+    ${if (hasBaselineProfile) "alias(libs.plugins.baselineprofile) apply false" else ""}
 }
 
 tasks.register<Delete>("clean") {
@@ -58,7 +59,7 @@ tasks.register<Delete>("clean") {
   }
 }
 
-internal fun ProjectTemplateBuilder.buildGradleSrcGroovy(hasCompose: Boolean = false, hasChaquopy: Boolean = false): String {
+internal fun ProjectTemplateBuilder.buildGradleSrcGroovy(hasCompose: Boolean = false, hasChaquopy: Boolean = false, hasBaselineProfile: Boolean = false): String {
   if (data.useToml) {
     return """
 // Top-level build file where you can add configuration options common to all sub-projects/modules.
