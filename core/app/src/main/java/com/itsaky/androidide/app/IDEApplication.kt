@@ -67,6 +67,7 @@ import org.greenrobot.eventbus.ThreadMode
 import org.koin.android.ext.koin.androidContext
 import org.koin.android.ext.koin.androidLogger
 import org.koin.androidx.workmanager.koin.workManagerFactory
+import org.koin.core.context.GlobalContext
 import org.koin.core.context.startKoin
 import org.slf4j.LoggerFactory
 
@@ -128,11 +129,15 @@ class IDEApplication : TermuxApplication() {
     // (RouteFragment -> RikkahubTheme -> rememberUserSettingsState) 第一次
     // 访问 Koin 就会抛 "KoinApplication has not been started"。
     // 把 startKoin 直接放在这里, 用 chatai 模块的 4 个 module 装配。
-    startKoin {
-      androidLogger()
-      androidContext(this@IDEApplication)
-      workManagerFactory()
-      modules(appModule, viewModelModule, dataSourceModule, repositoryModule)
+    // Robolectric creates a fresh Application instance for multiple tests while the
+    // process-wide Koin GlobalContext survives between them. Avoid starting Koin twice.
+    if (GlobalContext.getOrNull() == null) {
+      startKoin {
+        androidLogger()
+        androidContext(this@IDEApplication)
+        workManagerFactory()
+        modules(appModule, viewModelModule, dataSourceModule, repositoryModule)
+      }
     }
 
     // 初始化 QuickJS 原生库。
@@ -142,7 +147,10 @@ class IDEApplication : TermuxApplication() {
     // 原本这行在 RikkaHubApp.onCreate() 中, 但 RikkaHubApp 未注册到 manifest
     // (manifest 里只有 IDEApplication), 所以这条初始化链路被漏掉了。
     // 放在 startKoin 之后、其他业务初始化之前执行。
-    QuickJSLoader.init()
+    // QuickJS native binaries are not loaded in the local JVM/Robolectric test runtime.
+    if (android.os.Build.FINGERPRINT != "robolectric") {
+      QuickJSLoader.init()
+    }
 
     uncaughtExceptionHandler = Thread.getDefaultUncaughtExceptionHandler()
     Thread.setDefaultUncaughtExceptionHandler { thread, th -> handleCrash(thread, th) }
