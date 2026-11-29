@@ -3,7 +3,7 @@ package com.zerostudio.idea.templates.impl.chaquopy.base
 import com.zerostudio.idea.templates.base.AndroidModuleTemplateBuilder
 import java.io.File
 
-private const val CHAQUOPY_VERSION = "17.0.0"
+private const val CHAQUOPY_VERSION = "17.2.0"
 
 enum class ChaquopyUiKind {
   Xml,
@@ -23,6 +23,7 @@ data class ChaquopyTemplateSpec(
  * subsequently replaces that file.
  */
 internal fun AndroidModuleTemplateBuilder.writeChaquopyTemplate(spec: ChaquopyTemplateSpec) {
+  projectBuilder?.enableChaquopySupport()
   when (spec.uiKind) {
     ChaquopyUiKind.Xml -> Unit
     ChaquopyUiKind.Compose -> {
@@ -52,7 +53,27 @@ internal fun AndroidModuleTemplateBuilder.writeChaquopyTemplate(spec: ChaquopyTe
     check(gradle.contains("plugins {")) {
       "Generated app Gradle file does not contain a plugins block: $appGradleFile"
     }
-    val updatedGradle = gradle.replaceFirst("plugins {", "plugins {\n    $pluginLine")
+    var updatedGradle = gradle.replaceFirst("plugins {", "plugins {\n    $pluginLine")
+
+    val minSdkPattern = Regex("""(?m)^(\s*)minSdk(\s*=\s*|\s+)(\d+)""")
+    val minSdkMatch = minSdkPattern.find(updatedGradle)
+        ?: error("Generated app Gradle file has no minSdk declaration")
+    if (minSdkMatch.groupValues[3].toInt() < 24) {
+      updatedGradle = updatedGradle.replaceRange(
+          minSdkMatch.range,
+          minSdkMatch.groupValues[1] + "minSdk" + minSdkMatch.groupValues[2] + "24",
+      )
+    }
+
+    val abiBlock = if (useKts) {
+      """ndk { abiFilters += listOf("arm64-v8a", "x86_64") }"""
+    } else {
+      """ndk { abiFilters "arm64-v8a", "x86_64" }"""
+    }
+    val defaultConfigMatch = Regex("""(?m)^(\s*)defaultConfig\s*\{""").find(updatedGradle)
+        ?: error("Generated app Gradle file has no defaultConfig block")
+    val insertAt = defaultConfigMatch.range.last + 1
+    updatedGradle = updatedGradle.substring(0, insertAt) + "\n        " + abiBlock + updatedGradle.substring(insertAt)
     val chaquopyConfig =
         if (useKts) {
           """
@@ -60,7 +81,7 @@ internal fun AndroidModuleTemplateBuilder.writeChaquopyTemplate(spec: ChaquopyTe
           chaquopy {
             defaultConfig {
               pip {
-                install("six")
+                version = "3.13"
               }
             }
           }
@@ -71,7 +92,7 @@ internal fun AndroidModuleTemplateBuilder.writeChaquopyTemplate(spec: ChaquopyTe
           chaquopy {
             defaultConfig {
               pip {
-                install "six"
+                version = "3.13"
               }
             }
           }
