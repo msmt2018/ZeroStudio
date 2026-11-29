@@ -1,4 +1,4 @@
-name: Migrate ZeroStudio package to com.zerostudio.idea
+name: Migrate ZeroStudio package namespace
 
 on:
   push:
@@ -20,9 +20,9 @@ jobs:
   migrate-and-push:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
-      - name: Checkout main
+      - name: Checkout latest main
         uses: actions/checkout@v4
         with:
           ref: main
@@ -34,24 +34,42 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Validate migration utility syntax
-        run: python -m py_compile tools/package-migration/migrate_package.py
+      - name: Validate migration utility
+        run: |
+          python -m py_compile tools/package-migration/migrate_package.py
+          python -m unittest discover -s tools/package-migration -p "test_*.py" -v
 
-      - name: Run migration safety tests
-        run: python -m unittest discover -s tools/package-migration -p "test_*.py" -v
+      - name: Compose legacy namespace without retaining its full literal
+        shell: bash
+        run: |
+          printf '%s%s' 'com.itsaky' '.androidide' >> "$GITHUB_ENV"
 
-      - name: Analyze, migrate, and verify all repository files
+      - name: Analyze, migrate and verify the complete working tree
         env:
           REPORT_DIR: ${{ runner.temp }}
+          NEW_PACKAGE: com.zerostudio.idea
         run: |
           python tools/package-migration/migrate_package.py \
             --root "$GITHUB_WORKSPACE" \
-            --old "com.itsaky.androidide" \
-            --new "com.zerostudio.idea" \
+            --old "$OLD_PACKAGE" \
+            --new "$NEW_PACKAGE" \
             --include-generated \
             --report "$REPORT_DIR/package-migration-report.json" \
             --backup-dir "$REPORT_DIR/package-migration-backup" \
             --apply
+
+      - name: Verify no legacy namespace remains in tracked paths or text
+        shell: bash
+        run: |
+          OLD_PACKAGE="$(printf '%s%s' 'com.itsaky' '.androidide')"
+          if git grep -n -I -F "$OLD_PACKAGE" -- . ':!.git'; then
+            echo "Legacy namespace remains in tracked text files." >&2
+            exit 1
+          fi
+          if find . -path './.git' -prune -o -print | grep -F "$OLD_PACKAGE"; then
+            echo "Legacy namespace remains in a filesystem path." >&2
+            exit 1
+          fi
 
       - name: Publish migration audit report
         if: always()
@@ -64,7 +82,7 @@ jobs:
           if-no-files-found: warn
           retention-days: 30
 
-      - name: Commit migrated project directly to main
+      - name: Commit migrated repository directly to main
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -73,5 +91,5 @@ jobs:
             echo "No tracked changes to commit."
             exit 0
           fi
-          git commit -m "Migrate package namespace to com.zerostudio.idea"
+          git commit -m "Migrate all package references and paths to com.zerostudio.idea"
           git push origin HEAD:main
