@@ -158,12 +158,21 @@ def transform_relative_path(relative: Path, old: str, new: str,
     return Path(*parts)
 
 
+def _is_excluded_directory(current: Path, name: str, include_generated: bool) -> bool:
+    if name in NEVER_SCAN_DIRS or name == "__pycache__":
+        return True
+    if name == "build":
+        # Gradle output directories are excluded, but a real source package may
+        # itself be named "build" (for example src/main/java/.../actions/build).
+        return "src" not in current.parts
+    return not include_generated and name in GENERATED_DIRS
+
+
 def iter_files(root: Path, include_generated: bool) -> Iterable[Path]:
     for current, dirs, files in os.walk(root, topdown=True, followlinks=False):
         dirs[:] = sorted(
             d for d in dirs
-            if d not in ALWAYS_EXCLUDED_DIRS
-            and (include_generated or d not in GENERATED_DIRS)
+            if not _is_excluded_directory(Path(current), d, include_generated)
             and not (Path(current) / d).is_symlink()
         )
         for name in sorted(files):
@@ -221,8 +230,7 @@ def build_plan(root: Path, old: str, new: str, include_generated: bool,
     for current, dirs, _ in os.walk(root, topdown=True, followlinks=False):
         dirs[:] = [
             d for d in dirs
-            if d not in ALWAYS_EXCLUDED_DIRS
-            and (include_generated or d not in GENERATED_DIRS)
+            if not _is_excluded_directory(Path(current), d, include_generated)
             and not (Path(current) / d).is_symlink()
         ]
         for name in dirs:
