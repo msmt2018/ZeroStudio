@@ -95,7 +95,7 @@
   <string name="app_logs">Programmanyň Gündelikleri</string>
   <string name="ide_logs">IDE Gündelikleri</string>
 
-  <!-- LSP, Diagnostics & Completions -->
+
   <string name="get_started">Başlalyň!</string>
   <string name="msg_cannot_perform_fix">Çalt düzediş amala aşyryp bolmady</string>
   <string name="msg_performing_actions">Kod hereketi amala aşyrylýar…</string>
@@ -108,8 +108,7 @@
 
   <!-- Build Tools Installation -->
   <string name="msg_no_references">Salgy tapylmady</string>
-  <string name="view_diags">Diagnostika</string>
-  <string name="title_installation_failed">Gurnama başa barmady</string>
+<string name="title_installation_failed">Gurnama başa barmady</string>
   <string name="msg_picked_isnt_dir">Saýlanan faýl papka däl!</string>
   <string name="please_wait">Haýyş 1 minut garaşyň…</string>
 
@@ -556,7 +555,6 @@
 <string name="msg_emptyview_applogs">Programmanyň ýazgylaryny görmek üçin programmanyň düzediş görnüşini işlediň.</string>
 <string name="msg_logsender_disabled">LogSender öçürilen. Ony saýlamalarda işledip bilersiňiz.</string>
 <string name="msg_emptyview_idelogs">IDE-den ýazgylar şu ýerde görkezilýär.</string>
-<string name="msg_emptyview_diagnostics">Diagnostika netijelerini görkezmek üçin faýly açyň</string>
 <string name="msg_emptyview_buildoutput">Gurnama çykarylyşyny görmek üçin programmany gurýaň ýa-da ýumuşy işlediň.</string>
 <string name="msg_codeaction_failed">Kod hereketini ýerine ýetirmek başartmady</string>
 <string name="idepref_devOptions_enableLogsender_title">LogSender-i işlediň</string>
@@ -654,14 +652,11 @@
     <string
           name="template_cpp"
           translatable="false">Basic Native C++</string>
-    <string name="idepref_kotlin_lsp_settings">Kotlin LSP</string>
-    <string name="idepref_kotlin_lazy_compilation">Lazy compilation</string>
-    <string name="idepref_kotlin_inlay_hints">Inlay hints</string>
-    <string name="idepref_kotlin_type_hints">Type hints</string>
+<string name="idepref_kotlin_lazy_compilation">Lazy compilation</string>
+<string name="idepref_kotlin_type_hints">Type hints</string>
     <string name="idepref_kotlin_parameter_hints">Parameter hints</string>
     <string name="idepref_kotlin_chained_hints">Chained hints</string>
-    <string name="idepref_kotlin_diagnostics">Diagnostics</string>
-    <string name="idepref_kotlin_remove_unused_imports">Remove unused imports</string>
+<string name="idepref_kotlin_remove_unused_imports">Remove unused imports</string>
     <string name="idepref_tree_auto_expand_single_child_title">Auto expand single-child folders in tree</string>
     <string name="idepref_tree_auto_expand_single_child_summary">Automatically expands folder chains until a branch with multiple items is reached.</string>
     <string name="idepref_tree_remember_state_title">Remember tree expanded state</string>
