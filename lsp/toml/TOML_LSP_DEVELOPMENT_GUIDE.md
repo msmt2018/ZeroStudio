@@ -42,7 +42,7 @@
 | `lsp/toml/TomlLexer.flex` | IntelliJ 风格词法规则源文件 | 规则覆盖基础 Token；需要和实际打包的 `libs/toml.jar` 生成物核对 |
 | `lsp/toml/TomlParser.bnf` | IntelliJ 风格语法规则源文件 | 定义 Table、Array、InlineTable、KeyValue 等语法；需要验证生成解析器与该文件同步 |
 | `lsp/toml/libs/toml.jar` | LSP 使用的解析/词法类依赖 | 当前 TokenMapping 和 Lexer 直接依赖它；需记录来源、版本、许可证和可复现构建方式 |
-| `editor/tree-sitter-ndk/toml` | Tree-sitter TOML Native parser/scanner 与 JNI 包装 | 编辑器 TreeSitterLanguage 使用的解析基础 |
+| Maven Central `io.github.msmt2018:tree-sitter-toml` | 已发布的 Tree-sitter TOML 语法包 | 由编辑器依赖远程语言包，不再从本仓库构建本地 NDK 模块 |
 | `editor/impl/.../treesitter/TomlLanguage.kt` | 将 Tree-sitter TOML 接入编辑器并关联 TomlServer | LSP 与编辑器语言类型通过 `toml` ID 关联 |
 | `editor/lexers/src/main/antlr/toml` | ANTLR TOML Lexer/Parser 语法 | 与 Tree-sitter、Flex/BNF 并存，必须明确用途，避免作为第四套业务语义来源 |
 | `language-lexer/toml/.../TomlAnalyzer.kt` | Sora 增量词法高亮 | 旧/独立编辑器路径的词法高亮实现 |
@@ -341,7 +341,7 @@ TomlServer (ILanguageServer adapter)
 3. 在语义索引建立前，限制或暂时关闭不安全 Rename；当前全文词串替换有误改风险。
 4. 明确 `didChange` 的同步模式，不能默认最后一个 change 一定是全文文本。
 5. 合并 `SemanticHighlighting` 和 `TomlSemanticTokens` 的重复实现。
-6. 明确 Tree-sitter、ANTLR、Flex/BNF、`toml.jar` 的职责与来源；不要继续引入第五套解析逻辑。
+6. 明确 Maven Central Tree-sitter TOML 语法包、ANTLR、Flex/BNF、`toml.jar` 的职责与来源；不要继续引入第五套解析逻辑。
 7. 为每项已有功能补充行为测试，不能仅以“方法已实现”作为完成标准。
 
 ## 10. 完成标准
@@ -372,8 +372,6 @@ TOML LSP 不以接口数量作为完成度，而以以下条件作为验收：
 - `lsp/toml/TomlLexer.flex`
 - `lsp/toml/TomlParser.bnf`
 - `lsp/toml/libs/toml.jar`
-- `editor/tree-sitter-ndk/toml/src/main/cpp/parser.c`
-- `editor/tree-sitter-ndk/toml/src/main/cpp/scanner.c`
 - `editor/impl/src/main/java/com/zerostudio/idea/editor/language/treesitter/TomlLanguage.kt`
 - `editor/lexers/src/main/antlr/toml/TomlLexer.g4`
 - `editor/lexers/src/main/antlr/toml/TomlParser.g4`
