@@ -102,8 +102,8 @@ class PackageMigrationTests(unittest.TestCase):
             target_dir.mkdir(parents=True)
             source_file = source_dir / "Legacy.kt"
             target_file = target_dir / "Existing.kt"
-            source_file.write_text(f"package {alias}\\n", encoding="utf-8")
-            target_file.write_text(f"package {NEW}.existing\\n", encoding="utf-8")
+            source_file.write_text(f"package {alias}\n", encoding="utf-8")
+            target_file.write_text(f"package {NEW}.existing\n", encoding="utf-8")
             plan = migrate.build_plan(root, OLD, NEW, False, (alias,))
             self.assertFalse(plan.blocking)
             migrate.apply_plan(plan, root / ".package-migration-backup")
@@ -120,8 +120,8 @@ class PackageMigrationTests(unittest.TestCase):
             target_dir = root / "src/main/java/com/zerostudio/idea"
             source_dir.mkdir(parents=True)
             target_dir.mkdir(parents=True)
-            (source_dir / "Same.kt").write_text(f"package {alias}\\n", encoding="utf-8")
-            (target_dir / "Same.kt").write_text("keep\\n", encoding="utf-8")
+            (source_dir / "Same.kt").write_text(f"package {alias}\n", encoding="utf-8")
+            (target_dir / "Same.kt").write_text("keep\n", encoding="utf-8")
             plan = migrate.build_plan(root, OLD, NEW, False, (alias,))
             self.assertTrue(plan.blocking)
             self.assertTrue((target_dir / "Same.kt").is_file())
@@ -132,7 +132,7 @@ class PackageMigrationTests(unittest.TestCase):
             cache = root / "tools/package-migration/__pycache__"
             cache.mkdir(parents=True)
             artifact = cache / "migrate_package.cpython-312.pyc"
-            artifact.write_bytes(b"\\x00" + b"android.zero.studio")
+            artifact.write_bytes(b"\x00" + b"android.zero.studio")
             plan = migrate.build_plan(root, OLD, NEW, True, ("android.zero.studio",))
             self.assertFalse(plan.blocking)
             self.assertEqual(plan.files, [])
