@@ -92,6 +92,10 @@ class ProjectTemplateBuilder :
     hasBaselineProfileModules = true
   }
 
+  fun enableChaquopySupport() {
+    hasChaquopyModules = true
+  }
+
   /**
    * Get the asset path for base root project template.
    *
@@ -118,8 +122,8 @@ class ProjectTemplateBuilder :
     val shouldIncludeCompose =
         hasComposeModules || composeMarkerFile.exists() || composeDetectedByScan
 
-    return if (data.useKts) buildGradleSrcKts(shouldIncludeCompose)
-    else buildGradleSrcGroovy(shouldIncludeCompose)
+    return if (data.useKts) buildGradleSrcKts(shouldIncludeCompose, hasChaquopyModules)
+    else buildGradleSrcGroovy(shouldIncludeCompose, hasChaquopyModules)
   }
 
   /** Check if any modules in the project use Compose by scanning the project structure */
