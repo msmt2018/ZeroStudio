@@ -186,8 +186,8 @@ internal inline fun <ResultT> TSQueryCursor.doSafeExecQueryCursor(
     setMatchLimit(matchLimit)
   }
 
-  // 升级：当调用方提供 cancelChecker 时，使用 tree-sitter 0.27 的 execWithOptions
-  // (ts_query_cursor_exec_with_options) 注册进度回调，使单次 nextMatch() 内部也可被取消。
+  // 当调用方提供 cancelChecker 时，使用 TSQueryCursor.ProgressCallback
+  // 注册进度回调，使单次 nextMatch() 内部也可被取消。
   // 这解决了全树查询（如代码块分析）在超大文件上单次迭代无法中断导致的 ANR 风险。
   // cancelChecker 为 null 时退化为普通 exec，保持原有行为与性能（避免逐行高亮路径的 JNI GlobalRef 开销）。
   if (cancelChecker != null) {
