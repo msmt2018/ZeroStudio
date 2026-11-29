@@ -1,12 +1,6 @@
 name: Migrate ZeroStudio package namespace
 
 on:
-  push:
-    branches:
-      - main
-    paths:
-      - "tools/package-migration/**"
-      - ".github/workflows/package-migration-tool.yml"
   workflow_dispatch:
 
 permissions:
