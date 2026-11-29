@@ -77,7 +77,7 @@
   <string name="reset">Redefinir</string>
   <string name="app_logs">Logs do aplicativo</string>
   <string name="ide_logs">Logs da IDE</string>
-  <!-- LSP, Diagnostics & Completions -->
+
   <string name="get_started">Vamos começar</string>
   <string name="msg_cannot_perform_fix">Não foi possível realizar a correção rápida</string>
   <string name="msg_performing_actions">Executando ação de código…</string>
@@ -89,8 +89,7 @@
   <string name="msg_no_definition">Definição não encontrada</string>
   <!-- Build Tools Installation -->
   <string name="msg_no_references">Nenhuma referência encontrada</string>
-  <string name="view_diags">Diagnósticos</string>
-  <string name="title_installation_failed">Falha na instalação</string>
+<string name="title_installation_failed">Falha na instalação</string>
   <string name="msg_picked_isnt_dir">O arquivo escolhido não é um diretório!</string>
   <string name="please_wait">Por favor aguarde um momento …</string>
   <!-- Project Builder -->
@@ -466,8 +465,7 @@
   <string name="msg_emptyview_applogs">Execute a variante de depuração do seu aplicativo para ver os logs aqui.</string>
   <string name="msg_logsender_disabled">LogSender está desativado. Você pode ativá-lo nas configurações.</string>
   <string name="msg_emptyview_idelogs">Os logs da IDE são exibidos aqui.</string>
-  <string name="msg_emptyview_diagnostics">Abra um arquivo para exibir os resultados do diagnóstico</string>
-  <string name="msg_emptyview_buildoutput">"Construa o aplicativo ou execute uma tarefa para ver sua saída de compilação aqui. "</string>
+<string name="msg_emptyview_buildoutput">"Construa o aplicativo ou execute uma tarefa para ver sua saída de compilação aqui. "</string>
   <string name="msg_codeaction_failed">Falha ao executar a ação de código</string>
   <string name="idepref_devOptions_enableLogsender_title">Ativar LogSender</string>
   <string name="idepref_devOptions_enableLogsender_summary">Quando desativado, os logs do aplicativo não serão exibidos no ZeroStudio</string>
@@ -735,14 +733,11 @@
     <string
           name="widget_viewflipper"
           translatable="false">ViewFlipper</string>
-    <string name="idepref_kotlin_lsp_settings">Kotlin LSP</string>
-    <string name="idepref_kotlin_lazy_compilation">Lazy compilation</string>
-    <string name="idepref_kotlin_inlay_hints">Inlay hints</string>
-    <string name="idepref_kotlin_type_hints">Type hints</string>
+<string name="idepref_kotlin_lazy_compilation">Lazy compilation</string>
+<string name="idepref_kotlin_type_hints">Type hints</string>
     <string name="idepref_kotlin_parameter_hints">Parameter hints</string>
     <string name="idepref_kotlin_chained_hints">Chained hints</string>
-    <string name="idepref_kotlin_diagnostics">Diagnostics</string>
-    <string name="idepref_kotlin_remove_unused_imports">Remove unused imports</string>
+<string name="idepref_kotlin_remove_unused_imports">Remove unused imports</string>
     <string name="idepref_tree_auto_expand_single_child_title">Auto expand single-child folders in tree</string>
     <string name="idepref_tree_auto_expand_single_child_summary">Automatically expands folder chains until a branch with multiple items is reached.</string>
     <string name="idepref_tree_remember_state_title">Remember tree expanded state</string>
