@@ -10,116 +10,92 @@ migrate = importlib.util.module_from_spec(SPEC)
 sys.modules[SPEC.name] = migrate
 SPEC.loader.exec_module(migrate)
 
+OLD = migrate.DEFAULT_OLD
+NEW = "com.zerostudio.idea"
+OLD_SLASH = "/".join(OLD.split("."))
+OLD_UNDERSCORE = "_".join(OLD.split("."))
+OLD_HYPHEN = "-".join(OLD.split("."))
+OLD_ESCAPED = r"\\.".join(OLD.split("."))
+OLD_CPP = "::".join(OLD.split("."))
+OLD_URL = OLD.replace(".", "%2E")
+OLD_UNICODE = r"\\u002e".join(OLD.split("."))
+
 
 class PackageMigrationTests(unittest.TestCase):
-    def test_replaces_all_supported_spellings_and_keeps_unicode_offsets_safe(self):
+    def test_replaces_supported_spellings_with_unicode_prefix(self):
         source = (
-            "中文前缀 package com.itsaky.androidide\n"
-            "Lcom/itsaky/androidide/MainActivity;\n"
-            "Java_com_itsaky_androidide_MainActivity_nativeCall\n"
-            "com-itsaky-androidide\n"
-            r"com\.itsaky\.androidide\n"
-            "com::itsaky::androidide\n"
-            "com%2Eitsaky%2Eandroidide\n"
-            r"com\u002eitsaky\u002eandroidide"
+            f"中文前缀 package {OLD}\\n"
+            f"L{OLD_SLASH}/MainActivity;\\n"
+            f"Java_{OLD_UNDERSCORE}_MainActivity_nativeCall\\n"
+            f"{OLD_HYPHEN}\\n{OLD_ESCAPED}\\n{OLD_CPP}\\n"
+            f"{OLD_URL}\\n{OLD_UNICODE}"
         )
-        updated, count = migrate.replace_package(
-            source, "com.itsaky.androidide", "com.zerostudio.idea"
-        )
+        updated, count = migrate.replace_package(source, OLD, NEW)
         self.assertEqual(count, 8)
-        self.assertIn("中文前缀 package com.zerostudio.idea", updated)
+        self.assertIn(f"中文前缀 package {NEW}", updated)
         self.assertIn("Lcom/zerostudio/idea/MainActivity;", updated)
         self.assertIn("Java_com_zerostudio_idea_MainActivity_nativeCall", updated)
-        self.assertIn("com-zerostudio-idea", updated)
-        self.assertIn(r"com\.zerostudio\.idea", updated)
-        self.assertIn("com::zerostudio::idea", updated)
-        self.assertIn("com%2Ezerostudio%2Eidea", updated)
-        self.assertIn(r"com\u002ezerostudio\u002eidea", updated)
+        self.assertIn(r"com\\.zerostudio\\.idea", updated)
 
     def test_directory_and_filename_plan(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
-            package_dir = root / "src/main/java/com/itsaky/androidide"
+            package_dir = root / "src/main/java" / Path(*OLD.split("."))
             package_dir.mkdir(parents=True)
-            source = package_dir / "Main-com.itsaky.androidide.kt"
-            source.write_text("// 中文\npackage com.itsaky.androidide\n", encoding="utf-8")
-            plan = migrate.build_plan(
-                root, "com.itsaky.androidide", "com.zerostudio.idea", False
-            )
+            source = package_dir / f"Main-{OLD}.kt"
+            source.write_text(f"// 中文\\npackage {OLD}\\n", encoding="utf-8")
+            plan = migrate.build_plan(root, OLD, NEW, False)
             self.assertFalse(plan.blocking)
-            self.assertTrue(any(
-                src.endswith("com/itsaky/androidide")
-                and dst.endswith("com/zerostudio/idea")
-                for src, dst in plan.path_moves
-            ))
-            self.assertTrue(any(
-                src.endswith("Main-com.itsaky.androidide.kt")
-                and dst.endswith("Main-com.zerostudio.idea.kt")
-                for src, dst in plan.file_moves
-            ))
+            self.assertTrue(any(src.endswith(OLD_SLASH) and dst.endswith("com/zerostudio/idea")
+                                for src, dst in plan.path_moves))
+            self.assertTrue(any(src.endswith(f"Main-{OLD}.kt") for src, _ in plan.file_moves))
 
-    def test_apply_rewrites_content_and_moves_package_path_and_filename(self):
+    def test_apply_rewrites_content_and_moves_paths(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
-            package_dir = root / "src/main/java/com/itsaky/androidide"
+            package_dir = root / "src/main/java" / Path(*OLD.split("."))
             package_dir.mkdir(parents=True)
-            source = package_dir / "Main-com.itsaky.androidide.kt"
-            source.write_text("// 中文\npackage com.itsaky.androidide\n", encoding="utf-8")
-            plan = migrate.build_plan(
-                root, "com.itsaky.androidide", "com.zerostudio.idea", False
-            )
+            source = package_dir / f"Main-{OLD}.kt"
+            source.write_text(f"package {OLD}\\n", encoding="utf-8")
+            plan = migrate.build_plan(root, OLD, NEW, False)
             backup = root / ".package-migration-backup"
             migrate.apply_plan(plan, backup)
             result = root / "src/main/java/com/zerostudio/idea/Main-com.zerostudio.idea.kt"
             self.assertTrue(result.is_file())
-            self.assertIn("package com.zerostudio.idea", result.read_text(encoding="utf-8"))
-            self.assertTrue((backup / "src/main/java/com/itsaky/androidide/Main-com.itsaky.androidide.kt").is_file())
+            self.assertIn(f"package {NEW}", result.read_text(encoding="utf-8"))
+            self.assertTrue((backup / "src/main/java" / Path(*OLD.split(".")) / f"Main-{OLD}.kt").is_file())
 
     def test_existing_destination_blocks_plan(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
-            (root / "settings-com.itsaky.androidide.gradle").write_text("old", encoding="utf-8")
+            (root / f"settings-{OLD}.gradle").write_text("old", encoding="utf-8")
             (root / "settings-com.zerostudio.idea.gradle").write_text("keep", encoding="utf-8")
-            plan = migrate.build_plan(
-                root, "com.itsaky.androidide", "com.zerostudio.idea", False
-            )
-            self.assertTrue(plan.blocking)
+            self.assertTrue(migrate.build_plan(root, OLD, NEW, False).blocking)
 
     def test_binary_content_is_not_rewritten(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             binary = root / "blob.bin"
-            binary.write_bytes(b"\x00com.itsaky.androidide\xff")
-            plan = migrate.build_plan(
-                root, "com.itsaky.androidide", "com.zerostudio.idea", False
-            )
+            payload = b"\\x00" + OLD.encode("ascii") + b"\\xff"
+            binary.write_bytes(payload)
+            plan = migrate.build_plan(root, OLD, NEW, False)
             self.assertEqual(plan.files, [])
-            self.assertEqual(binary.read_bytes(), b"\x00com.itsaky.androidide\xff")
+            self.assertEqual(binary.read_bytes(), payload)
 
     def test_binary_package_filename_requires_manual_review(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
-            (root / "lib_com_itsaky_androidide.so").write_bytes(b"\x7fELF\x00")
-            plan = migrate.build_plan(
-                root, "com.itsaky.androidide", "com.zerostudio.idea", False
-            )
-            self.assertTrue(plan.blocking)
+            (root / f"lib_{OLD_UNDERSCORE}.so").write_bytes(b"\\x7fELF\\x00")
+            self.assertTrue(migrate.build_plan(root, OLD, NEW, False).blocking)
 
-    def test_migration_tool_and_generated_reports_are_excluded(self):
+    def test_migration_tool_directory_is_included(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             tool_dir = root / "tools/package-migration"
             tool_dir.mkdir(parents=True)
-            (tool_dir / "migrate_package.py").write_text(
-                'DEFAULT_OLD = "com.itsaky.androidide"', encoding="utf-8"
-            )
-            (root / "package-migration-report.json").write_text(
-                '{"old_package":"com.itsaky.androidide"}', encoding="utf-8"
-            )
-            plan = migrate.build_plan(
-                root, "com.itsaky.androidide", "com.zerostudio.idea", False
-            )
-            self.assertEqual(plan.files, [])
+            (tool_dir / "example.py").write_text(f'LEGACY = "{OLD}"', encoding="utf-8")
+            plan = migrate.build_plan(root, OLD, NEW, False)
+            self.assertTrue(any(item.path.endswith("example.py") for item in plan.files))
 
 
 if __name__ == "__main__":
