@@ -17,7 +17,7 @@
             app:cardElevation="4dp"
             app:cardUseCompatPadding="true">
 
-            <android.zero.studio.layouteditor.views.ColorView
+            <com.zerostudio.idea.layouteditor.views.ColorView
                 android:id="@+id/color_preview"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent" />

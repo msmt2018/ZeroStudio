@@ -9,7 +9,7 @@ plugins {
 }
 
 extensions.configure<LibraryExtension> {
-    namespace = "android.zero.studio.termux"
+    namespace = "com.zerostudio.idea.termux"
 
     defaultConfig {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"

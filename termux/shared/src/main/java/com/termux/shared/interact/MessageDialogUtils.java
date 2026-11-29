@@ -11,7 +11,7 @@ import android.widget.Button;
 import android.widget.TextView;
 
 import com.termux.shared.R;
-import com.itsaky.androidide.resources.R.string;
+import com.zerostudio.idea.resources.R.string;
 
 
 import com.termux.shared.logger.Logger;

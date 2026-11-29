@@ -1,4 +1,4 @@
-package com.itsaky.androidide.lsp.java.partial;
+package com.zerostudio.idea.lsp.java.partial;
 
 public class PartialReparserTest_template {
   public static void main(String[] args) {

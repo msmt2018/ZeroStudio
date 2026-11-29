@@ -15,7 +15,7 @@
  *   along with AndroidIDE.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import com.itsaky.androidide.build.config.BuildConfig
+import com.zerostudio.idea.build.config.BuildConfig
 
 plugins {
   id("com.android.library")

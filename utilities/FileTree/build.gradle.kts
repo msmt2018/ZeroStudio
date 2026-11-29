@@ -1,4 +1,4 @@
-import com.itsaky.androidide.build.config.BuildConfig
+import com.zerostudio.idea.build.config.BuildConfig
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
 
@@ -8,7 +8,7 @@ plugins {
 }
 
 android {
-  namespace = "android.zero.studio.view.filetree"
+  namespace = "com.zerostudio.idea.view.filetree"
 
   defaultConfig {
 

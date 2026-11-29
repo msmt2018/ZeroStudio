@@ -26,7 +26,7 @@ modules/zero-onboarding-guide/
 ├── build.gradle.kts
 ├── src/main/
 │   ├── AndroidManifest.xml
-│   ├── kotlin/com/itsaky/androidide/onboarding/
+│   ├── kotlin/com/zerostudio/idea/onboarding/
 │   │   ├── OnboardingGuide.kt              # API 门面 + DSL
 │   │   ├── OnboardingController.kt         # 状态机 + 持久化集成
 │   │   ├── OnboardingOverlay.kt            # 根容器 (集成三维度高亮 + Auto 定位)

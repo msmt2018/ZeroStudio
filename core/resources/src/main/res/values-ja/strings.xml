@@ -3,7 +3,7 @@
     <string name="msg_data_file_tree">データファイルツリー</string>
     <string name="select_directory_prompt">マウントするディレクトリを選択</string>
     <string name="select_directory_button">目次を選択する</string>
-    <string name="error_loading_directory">ディレクトリを読み込めません。もう一度選択してください（com.itsaky.androidide/data ディレクトリを選択してください）。</string>
+    <string name="error_loading_directory">ディレクトリを読み込めません。もう一度選択してください（com.zerostudio.idea/data ディレクトリを選択してください）。</string>
     <string name="select_directory_button_text">ディレクトリを選択</string>
     <string name="msg_activity_not_found">Activity のコンテキストを取得できません。</string>
     <string name="msg_unsupported_characters">ファイル名にサポートされていない文字が含まれています：%s</string>

@@ -1,7 +1,7 @@
-package com.itsaky.androidide.testing.android.rules
+package com.zerostudio.idea.testing.android.rules
 
-import com.itsaky.androidide.db.IRealmProvider
-import com.itsaky.androidide.testing.android.util.NoOpStatement
+import com.zerostudio.idea.db.IRealmProvider
+import com.zerostudio.idea.testing.android.util.NoOpStatement
 import io.realm.Realm
 import io.realm.log.LogLevel
 import io.realm.log.RealmLog

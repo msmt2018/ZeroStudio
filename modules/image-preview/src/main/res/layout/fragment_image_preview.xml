@@ -7,7 +7,7 @@
      android:background="@android:color/black">
 
      <!-- Custom View -->
-     <android.zero.studio.images.preview.ui.ThorVGImageView
+     <com.zerostudio.idea.images.preview.ui.ThorVGImageView
           android:id="@+id/preview_view"
           android:layout_width="match_parent"
           android:layout_height="match_parent" />

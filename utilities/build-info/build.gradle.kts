@@ -1,14 +1,14 @@
 import com.android.SdkConstants
-import com.itsaky.androidide.build.config.AGP_VERSION_MINIMUM
-import com.itsaky.androidide.build.config.BuildConfig
-import com.itsaky.androidide.build.config.CI
-import com.itsaky.androidide.build.config.FDroidConfig
-import com.itsaky.androidide.build.config.ProjectConfig
-import com.itsaky.androidide.build.config.VersionUtils
-import com.itsaky.androidide.build.config.downloadVersion
-import com.itsaky.androidide.build.config.publishingVersion
-import com.itsaky.androidide.build.config.replaceContents
-import com.itsaky.androidide.build.config.simpleVersionName
+import com.zerostudio.idea.build.config.AGP_VERSION_MINIMUM
+import com.zerostudio.idea.build.config.BuildConfig
+import com.zerostudio.idea.build.config.CI
+import com.zerostudio.idea.build.config.FDroidConfig
+import com.zerostudio.idea.build.config.ProjectConfig
+import com.zerostudio.idea.build.config.VersionUtils
+import com.zerostudio.idea.build.config.downloadVersion
+import com.zerostudio.idea.build.config.publishingVersion
+import com.zerostudio.idea.build.config.replaceContents
+import com.zerostudio.idea.build.config.simpleVersionName
 
 // import org.jetbrains.kotlin.incremental.createDirectory
 
@@ -28,7 +28,7 @@ sourceSets { getByName("main").java.srcDir(buildInfoGenDir) }
 
 // 将弃用的 tasks.create 替换为推荐的 tasks.register
 tasks.register("generateBuildInfo") {
-  val buildInfoPath = "com/itsaky/androidide/buildinfo/BuildInfo.java"
+  val buildInfoPath = "com/zerostudio/idea/buildinfo/BuildInfo.java"
   val buildInfo = buildInfoGenDir.get().file(buildInfoPath)
   val buildInfoIn = project.file("src/main/java/${buildInfoPath}.in")
 

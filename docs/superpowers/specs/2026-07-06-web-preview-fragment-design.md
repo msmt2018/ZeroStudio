@@ -59,7 +59,7 @@ modules/web-preview/                    # 新建 library 模块 (纯逻辑)
         ├── DevToolsFrontendLoader.kt   # DevTools 前端 URL 构造
         └── LocalSocketForwarder.kt     # unix socket → localhost TCP
 
-core/app/src/main/java/com/itsaky/androidide/fragments/editor/web/
+core/app/src/main/java/com/zerostudio/idea/fragments/editor/web/
 └── WebPreviewFragment.kt               # Fragment (UI 组装, 用 FrostedComponents)
 ```
 

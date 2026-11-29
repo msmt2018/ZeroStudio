@@ -99,7 +99,7 @@ data class AdbResult(val exitCode: Int, val stdout: String, val stderr: String =
 ### DefaultAdbRunner
 
 * adb binary 路径按顺序尝试: `ANDROID_ADB_PATH` -> `IDE_ADB_PATH` ->
-  `/data/data/com.itsaky.androidide/files/usr/bin/adb` -> `/system/bin/adb` ->
+  `/data/data/com.zerostudio.idea/files/usr/bin/adb` -> `/system/bin/adb` ->
   `adb` (PATH 兜底)
 * `ProcessBuilder` + 2 个守护线程 (stdout / stderr) + `waitFor` + `CountDownLatch`
 * `timeoutMs` 超时 -> `destroyForcibly` + 抛 IOException
@@ -125,25 +125,25 @@ data class AdbResult(val exitCode: Int, val stdout: String, val stderr: String =
 ## 文件清单
 
 ### 新增
-- `core/app/src/main/java/com/itsaky/androidide/debugger/connection/adb/AdbRunner.kt`
+- `core/app/src/main/java/com/zerostudio/idea/debugger/connection/adb/AdbRunner.kt`
   - `AdbResult` data class
   - `AdbRunner` interface + `DefaultAdbRunner` + `FakeAdbRunner`
-- `core/app/src/main/java/com/itsaky/androidide/debugger/connection/impl/InnetVmAdbConnection.kt`
+- `core/app/src/main/java/com/zerostudio/idea/debugger/connection/impl/InnetVmAdbConnection.kt`
   - 替换原 stub, 实现 resolve/connect/attach/detach/release
-- `core/app/src/test/java/com/itsaky/androidide/debugger/connection/adb/AdbRunnerTest.kt`
+- `core/app/src/test/java/com/zerostudio/idea/debugger/connection/adb/AdbRunnerTest.kt`
   - 测 FakeAdbRunner 的 matcher + callHistory + runOnSerial
-- `core/app/src/test/java/com/itsaky/androidide/debugger/connection/impl/InnetVmAdbConnectionTest.kt`
+- `core/app/src/test/java/com/zerostudio/idea/debugger/connection/impl/InnetVmAdbConnectionTest.kt`
   - 测 InnetVmAdbConnection 的状态机 + adb 命令序列
 
 ### 修改
-- `core/app/src/main/java/com/itsaky/androidide/debugger/connection/impl/InnetVmSocksConnection.kt`
+- `core/app/src/main/java/com/zerostudio/idea/debugger/connection/impl/InnetVmSocksConnection.kt`
   - 修复 `cfg.host` / `cfg.port` -> `cfg.socksHost` / `cfg.socksPort` (编译错)
-- `core/app/src/test/java/com/itsaky/androidide/debugger/connection/impl/InnetVmSocksConnectionTest.kt`
+- `core/app/src/test/java/com/zerostudio/idea/debugger/connection/impl/InnetVmSocksConnectionTest.kt`
   - 同步修复 InnetSocksConfig 构造参数名
 
 ## 依赖
 
-无新增外部依赖。`com.itsaky.androidide.utils.ILogger` 沿用既有导入。
+无新增外部依赖。`com.zerostudio.idea.utils.ILogger` 沿用既有导入。
 
 ## 已知限制 / 后续
 

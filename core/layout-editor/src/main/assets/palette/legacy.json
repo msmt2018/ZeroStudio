@@ -1,7 +1,7 @@
 [
     {
         "name": "GridLayout",
-        "className": "android.zero.studio.layouteditor.editor.palette.legacy.GridLayoutDesign",
+        "className": "com.zerostudio.idea.layouteditor.editor.palette.legacy.GridLayoutDesign",
         "iconName": "ic_palette_grid_layout",
         "defaultAttributes": {
             "android:layout_width":"match_parent"
@@ -9,7 +9,7 @@
     },
     {
         "name": "ListView",
-        "className": "android.zero.studio.layouteditor.editor.palette.legacy.ListViewDesign",
+        "className": "com.zerostudio.idea.layouteditor.editor.palette.legacy.ListViewDesign",
         "iconName": "ic_palette_list_view",
         "defaultAttributes": {
             "android:layout_width":"match_parent",
@@ -18,7 +18,7 @@
     },
     {
         "name": "TabHost",
-        "className": "android.zero.studio.layouteditor.editor.palette.legacy.TabHostDesign",
+        "className": "com.zerostudio.idea.layouteditor.editor.palette.legacy.TabHostDesign",
         "iconName": "ic_palette_tab_host",
         "defaultAttributes": {
             "android:layout_width":"match_parent"
@@ -26,7 +26,7 @@
     },
     {
         "name": "GridView",
-        "className": "android.zero.studio.layouteditor.editor.palette.legacy.GridViewDesign",
+        "className": "com.zerostudio.idea.layouteditor.editor.palette.legacy.GridViewDesign",
         "iconName": "ic_palette_grid_view",
         "defaultAttributes": {
             "android:layout_width":"match_parent",

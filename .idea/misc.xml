@@ -3,7 +3,7 @@
     <option name="perGrammarGenerationSettings">
       <list>
         <PerGrammarGenerationSettings>
-          <option name="fileName" value="$PROJECT_DIR$/lexers/src/main/java/com/itsaky/androidide/lexers/xml/XMLParser.g4" />
+          <option name="fileName" value="$PROJECT_DIR$/lexers/src/main/java/com/zerostudio/idea/lexers/xml/XMLParser.g4" />
           <option name="autoGen" value="true" />
           <option name="outputDir" value="D:\Projects\AndroidStudioProjects\AndroidIDE\lexers\src\main\java" />
           <option name="libDir" value="" />
@@ -13,7 +13,7 @@
           <option name="generateVisitor" value="true" />
         </PerGrammarGenerationSettings>
         <PerGrammarGenerationSettings>
-          <option name="fileName" value="$PROJECT_DIR$/lexers/src/main/java/com/itsaky/androidide/lexers/java/JavaLexer.g4" />
+          <option name="fileName" value="$PROJECT_DIR$/lexers/src/main/java/com/zerostudio/idea/lexers/java/JavaLexer.g4" />
           <option name="autoGen" value="true" />
           <option name="outputDir" value="" />
           <option name="libDir" value="" />

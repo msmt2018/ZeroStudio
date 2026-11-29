@@ -15,8 +15,8 @@
  *   along with AndroidIDE.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import com.itsaky.androidide.build.config.BuildConfig
-import com.itsaky.androidide.plugins.LexerGeneratorPlugin
+import com.zerostudio.idea.build.config.BuildConfig
+import com.zerostudio.idea.plugins.LexerGeneratorPlugin
 
 plugins {
   id("java-library")

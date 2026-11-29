@@ -10,7 +10,7 @@
 
 ### 1.1 现状
 
-`core/app/src/main/java/com/itsaky/androidide/fragments/debugger/DeviceConnectionBottomSheet.kt`
+`core/app/src/main/java/com/zerostudio/idea/fragments/debugger/DeviceConnectionBottomSheet.kt`
 当前是 JDWP-only 的 BottomSheet：仅做 JDWP 端点探测 + 一个禁止 adb 命令的本地控制台。所有
 ADB / Root / Shizuku / OTG / 无线调试入口已被移除。
 
@@ -446,7 +446,7 @@ data class ChannelStatus(
 ### 9.1 core:app 新建
 
 ```
-core/app/src/main/java/com/itsaky/androidide/
+core/app/src/main/java/com/zerostudio/idea/
 ├── fragments/debugger/
 │   ├── DeviceConnectionBottomSheet.kt          # 重写（入口）
 │   ├── PairingOwnDeviceFragment.kt             # 新建（全屏）

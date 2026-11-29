@@ -15,9 +15,9 @@
  *   along with AndroidIDE.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-package android.zero.studio.lsp.clangd
+package com.zerostudio.idea.lsp.clangd
 
-import com.itsaky.androidide.lsp.util.PrefBasedServerSettings
+import com.zerostudio.idea.lsp.util.PrefBasedServerSettings
 
 /**
  * Clangd 语言服务器配置管理器。

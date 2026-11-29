@@ -3,7 +3,7 @@
      <string name="msg_data_file_tree">資料檔案樹</string>
      <string name="select_directory_prompt">選擇要掛載的目錄</string>
      <string name="select_directory_button">選擇目錄</string>
-     <string name="error_loading_directory">無法加載目錄，請重新選擇它（請選擇 com.itsaky.androidide/data 目錄）。</string>
+     <string name="error_loading_directory">無法加載目錄，請重新選擇它（請選擇 com.zerostudio.idea/data 目錄）。</string>
      <string name="select_directory_button_text">選擇目錄</string>
      <string name="msg_activity_not_found">無法取得 Activity 上下文。</string>
      <string name="msg_unsupported_characters">檔案名稱含有不支援的字元：%s</string>

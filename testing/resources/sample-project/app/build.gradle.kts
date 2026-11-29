@@ -1,11 +1,11 @@
 plugins { id("com.android.application") }
 
 android {
-  namespace = "com.itsaky.androidide.template.Java.kts"
+  namespace = "com.zerostudio.idea.template.Java.kts"
   compileSdk = 33
 
   defaultConfig {
-    applicationId = "com.itsaky.androidide.template.Java.kts"
+    applicationId = "com.zerostudio.idea.template.Java.kts"
     minSdk = 21
     targetSdk = 33
     versionCode = 1

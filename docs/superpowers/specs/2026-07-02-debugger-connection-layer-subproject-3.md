@@ -93,7 +93,7 @@ reverse-connect + JDWP 握手)。本项目里直接复用 `AidlSocketConnection`
 ## 4. ShizukuConnection 真实实现结构
 
 ```
-core/app/src/main/java/com/itsaky/androidide/debugger/connection/
+core/app/src/main/java/com/zerostudio/idea/debugger/connection/
   shizuku/
     ShizukuProbe.kt              # Shizuku 状态探测 (binder 拿到没 + 是否授权)
     ShizukuBinderClient.kt       # 调 IShizukuService.newProcess / checkSelfPermission 等
@@ -135,7 +135,7 @@ core/app/src/main/java/com/itsaky/androidide/debugger/connection/
 ### 8.1 文件清单
 
 ```
-core/app/src/main/java/com/itsaky/androidide/debugger/connection/
+core/app/src/main/java/com/zerostudio/idea/debugger/connection/
   shizuku/
     ShizukuProbe.kt
     ShizukuBinderClient.kt

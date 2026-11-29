@@ -38,7 +38,7 @@
         android:background="@drawable/item_preview_border"
         android:minHeight="100dp">
 
-        <com.itsaky.androidide.compose.preview.ui.BoundedComposeView
+        <com.zerostudio.idea.compose.preview.ui.BoundedComposeView
             android:id="@+id/composePreview"
             android:layout_width="match_parent"
             android:layout_height="wrap_content" />

@@ -233,6 +233,7 @@ public class TextIOActivity extends AppCompatActivity {
     }
 
     @Override
+    @SuppressLint("MissingSuperCall") // Back is intentionally intercepted to confirm edited text.
     public void onBackPressed() {
         confirm();
     }

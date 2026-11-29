@@ -15,10 +15,10 @@
  *   along with AndroidIDE.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-package android.zero.studio.lsp.clangd
+package com.zerostudio.idea.lsp.clangd
 
-import com.itsaky.androidide.eventbus.events.Event
-import com.itsaky.androidide.lsp.models.DiagnosticResult
+import com.zerostudio.idea.eventbus.events.Event
+import com.zerostudio.idea.lsp.models.DiagnosticResult
 
 /**
  * Clangd 代码诊断事件。

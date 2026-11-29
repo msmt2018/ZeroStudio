@@ -6,7 +6,7 @@
 <string name="msg_data_file_tree">डेटा फ़ाइल ट्री</string>
 <string name="select_directory_prompt">माउंट करने के लिए एक डायरेक्टरी चुनें</string>
 <string name="select_directory_button">डायरेक्टरी चुनें</string>
-<string name="error_loading_directory">डायरेक्टरी लोड नहीं हो सकी, कृपया इसे फिर से चुनें (कृपया com.itsaky.androidide/data डायरेक्टरी चुनें)।</string>
+<string name="error_loading_directory">डायरेक्टरी लोड नहीं हो सकी, कृपया इसे फिर से चुनें (कृपया com.zerostudio.idea/data डायरेक्टरी चुनें)।</string>
 <string name="select_directory_button_text">डायरेक्टरी चुनें</string>
 
 <!-- NewFileOrFolderAction 所需的字符串 -->

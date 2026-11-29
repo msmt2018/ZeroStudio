@@ -124,7 +124,7 @@ flowchart BT
 
 | 模块 | 主要职责 | 关键源码 / 对外边界 |
 |---|---|---|
-| tooling/events | Gradle 操作事件的数据类型：Start、Progress、Finish、Status，以及 Task、Configuration、Download、Transform、WorkItem 事件 | tooling/events/src/main/java/com/itsaky/androidide/tooling/events |
+| tooling/events | Gradle 操作事件的数据类型：Start、Progress、Finish、Status，以及 Task、Configuration、Download、Transform、WorkItem 事件 | tooling/events/src/main/java/com/zerostudio/idea/tooling/events |
 | tooling/builder-model-impl | 将 AGP builder-model 接口/对象转换为 IDE 可控、可序列化的 Default* 模型实现 | tooling/builder-model-impl/.../builder/model |
 | tooling/model | Tooling API 对外的项目模型契约：IProject、IGradleProject、IAndroidProject、IJavaProject、ProjectMetadata、Variant Metadata、GradleTask 等 | tooling/model/.../tooling/api |
 | tooling/api | RPC 双方接口、请求参数和结果、JSON-RPC Launcher、Gson 多态序列化、File 序列化 | IToolingApiClient、IToolingApiServer、ToolingApiLauncher、messages |
@@ -176,7 +176,7 @@ flowchart TD
 
 关键事实：
 
-- tooling/impl/build.gradle.kts 的 Shadow JAR 主类是 com.itsaky.androidide.tooling.impl.Main。
+- tooling/impl/build.gradle.kts 的 Shadow JAR 主类是 com.zerostudio.idea.tooling.impl.Main。
 - copyJar 将 *-all.jar 复制/重命名为 tooling-api-all.jar。
 - core/app 应用 AndroidIDEAssetsPlugin；它在 Android variant 上注册 copyToolingApiJar 任务，并将该 JAR 加入生成 assets。
 - ToolsManager.ensureToolingApiReady() 从 APK assets 的 data/common/tooling-api-all.jar 解压到 Environment.TOOLING_API_JAR；解压后验证 JarFile，再原子移动到目标路径。
@@ -664,47 +664,47 @@ flowchart LR
 
 ### Android app / Service / 项目工作区
 
-- core/app/src/main/java/com/itsaky/androidide/activities/editor/ProjectHandlerActivity.kt
-- core/app/src/main/java/com/itsaky/androidide/services/builder/GradleBuildService.kt
-- core/app/src/main/java/com/itsaky/androidide/services/builder/ToolingServerRunner.kt
-- core/app/src/main/java/com/itsaky/androidide/services/builder/GradleBuildServiceConnnection.kt
-- core/app/src/main/java/com/itsaky/androidide/services/builder/GradleServiceBinder.kt
-- core/projects/src/main/java/com/itsaky/androidide/projects/builder/BuildService.kt
-- core/projects/src/main/java/com/itsaky/androidide/projects/internal/ProjectManagerImpl.kt
-- core/projects/src/main/java/com/itsaky/androidide/projects/internal/WorkspaceModelBuilder.kt
-- core/projects/src/main/java/com/itsaky/androidide/projects/internal/WorkspaceImpl.kt
-- core/projects/src/main/java/com/itsaky/androidide/projects/android/AndroidModule.kt
+- core/app/src/main/java/com/zerostudio/idea/activities/editor/ProjectHandlerActivity.kt
+- core/app/src/main/java/com/zerostudio/idea/services/builder/GradleBuildService.kt
+- core/app/src/main/java/com/zerostudio/idea/services/builder/ToolingServerRunner.kt
+- core/app/src/main/java/com/zerostudio/idea/services/builder/GradleBuildServiceConnnection.kt
+- core/app/src/main/java/com/zerostudio/idea/services/builder/GradleServiceBinder.kt
+- core/projects/src/main/java/com/zerostudio/idea/projects/builder/BuildService.kt
+- core/projects/src/main/java/com/zerostudio/idea/projects/internal/ProjectManagerImpl.kt
+- core/projects/src/main/java/com/zerostudio/idea/projects/internal/WorkspaceModelBuilder.kt
+- core/projects/src/main/java/com/zerostudio/idea/projects/internal/WorkspaceImpl.kt
+- core/projects/src/main/java/com/zerostudio/idea/projects/android/AndroidModule.kt
 
 ### Tooling protocol / model / runtime
 
-- tooling/api/src/main/java/com/itsaky/androidide/tooling/api/IToolingApiClient.kt
-- tooling/api/src/main/java/com/itsaky/androidide/tooling/api/IToolingApiServer.kt
-- tooling/api/src/main/java/com/itsaky/androidide/tooling/api/util/ToolingApiLauncher.kt
-- tooling/api/src/main/java/com/itsaky/androidide/tooling/api/messages/InitializeProjectParams.kt
-- tooling/api/src/main/java/com/itsaky/androidide/tooling/api/messages/AndroidInitializationParams.kt
-- tooling/api/src/main/java/com/itsaky/androidide/tooling/api/messages/ExecutionRequest.kt
-- tooling/impl/src/main/java/com/itsaky/androidide/tooling/impl/Main.kt
-- tooling/impl/src/main/java/com/itsaky/androidide/tooling/impl/ToolingApiServerImpl.kt
-- tooling/impl/src/main/java/com/itsaky/androidide/tooling/impl/internal/ProjectImpl.kt
-- tooling/impl/src/main/java/com/itsaky/androidide/tooling/impl/internal/AndroidProjectImpl.kt
-- tooling/impl/src/main/java/com/itsaky/androidide/tooling/impl/sync/RootModelBuilder.kt
-- tooling/impl/src/main/java/com/itsaky/androidide/tooling/impl/sync/AndroidProjectModelBuilder.kt
-- tooling/impl/src/main/java/com/itsaky/androidide/tooling/impl/sync/ModuleProjectModelBuilder.kt
-- tooling/model/src/main/java/com/itsaky/androidide/tooling/api/IAndroidProject.kt
-- tooling/builder-model-impl/src/main/java/com/itsaky/androidide/builder/model
+- tooling/api/src/main/java/com/zerostudio/idea/tooling/api/IToolingApiClient.kt
+- tooling/api/src/main/java/com/zerostudio/idea/tooling/api/IToolingApiServer.kt
+- tooling/api/src/main/java/com/zerostudio/idea/tooling/api/util/ToolingApiLauncher.kt
+- tooling/api/src/main/java/com/zerostudio/idea/tooling/api/messages/InitializeProjectParams.kt
+- tooling/api/src/main/java/com/zerostudio/idea/tooling/api/messages/AndroidInitializationParams.kt
+- tooling/api/src/main/java/com/zerostudio/idea/tooling/api/messages/ExecutionRequest.kt
+- tooling/impl/src/main/java/com/zerostudio/idea/tooling/impl/Main.kt
+- tooling/impl/src/main/java/com/zerostudio/idea/tooling/impl/ToolingApiServerImpl.kt
+- tooling/impl/src/main/java/com/zerostudio/idea/tooling/impl/internal/ProjectImpl.kt
+- tooling/impl/src/main/java/com/zerostudio/idea/tooling/impl/internal/AndroidProjectImpl.kt
+- tooling/impl/src/main/java/com/zerostudio/idea/tooling/impl/sync/RootModelBuilder.kt
+- tooling/impl/src/main/java/com/zerostudio/idea/tooling/impl/sync/AndroidProjectModelBuilder.kt
+- tooling/impl/src/main/java/com/zerostudio/idea/tooling/impl/sync/ModuleProjectModelBuilder.kt
+- tooling/model/src/main/java/com/zerostudio/idea/tooling/api/IAndroidProject.kt
+- tooling/builder-model-impl/src/main/java/com/zerostudio/idea/builder/model
 
 ### Gradle plugin / AGP variant injection / packaging
 
-- tooling/plugin/src/main/java/com/itsaky/androidide/gradle/AndroidIDEInitScriptPlugin.kt
-- tooling/plugin/src/main/java/com/itsaky/androidide/gradle/AndroidIDEGradlePlugin.kt
-- tooling/plugin/src/main/java/com/itsaky/androidide/gradle/LogSenderPlugin.kt
-- tooling/plugin/src/main/java/com/itsaky/androidide/gradle/IdeLogInitScriptPlugin.kt
-- tooling/plugin/src/main/java/com/itsaky/androidide/gradle/IdeDebuggerInitScriptPlugin.kt
-- tooling/plugin-config/src/main/java/com/itsaky/androidide/tooling/api
-- composite-builds/build-logic/plugins/src/main/java/com/itsaky/androidide/plugins/AndroidIDEAssetsPlugin.kt
-- composite-builds/build-logic/plugins/src/main/java/com/itsaky/androidide/plugins/tasks/GenerateInitScriptTask.kt
-- core/common/src/main/java/com/itsaky/androidide/managers/ToolsManager.java
-- core/common/src/main/java/com/itsaky/androidide/utils/Environment.java
+- tooling/plugin/src/main/java/com/zerostudio/idea/gradle/AndroidIDEInitScriptPlugin.kt
+- tooling/plugin/src/main/java/com/zerostudio/idea/gradle/AndroidIDEGradlePlugin.kt
+- tooling/plugin/src/main/java/com/zerostudio/idea/gradle/LogSenderPlugin.kt
+- tooling/plugin/src/main/java/com/zerostudio/idea/gradle/IdeLogInitScriptPlugin.kt
+- tooling/plugin/src/main/java/com/zerostudio/idea/gradle/IdeDebuggerInitScriptPlugin.kt
+- tooling/plugin-config/src/main/java/com/zerostudio/idea/tooling/api
+- composite-builds/build-logic/plugins/src/main/java/com/zerostudio/idea/plugins/AndroidIDEAssetsPlugin.kt
+- composite-builds/build-logic/plugins/src/main/java/com/zerostudio/idea/plugins/tasks/GenerateInitScriptTask.kt
+- core/common/src/main/java/com/zerostudio/idea/managers/ToolsManager.java
+- core/common/src/main/java/com/zerostudio/idea/utils/Environment.java
 
 ### Gradle module wiring
 

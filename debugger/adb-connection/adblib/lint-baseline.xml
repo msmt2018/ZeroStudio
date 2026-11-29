@@ -7,7 +7,7 @@
         errorLine1="  KeyPairGenerator rsaKeyPg = KeyPairGenerator.getInstance(&quot;RSA&quot;);"
         errorLine2="                                               ~~~~~~~~~~~">
         <location
-            file="src/main/java/android/zero/studio/adblib/AdbCrypto.java"
+            file="src/main/java/com/zerostudio/idea/adblib/AdbCrypto.java"
             line="189"
             column="48"/>
     </issue>

@@ -23,8 +23,9 @@ pluginManagement {
   includeBuild("../build-logic")
 
   repositories {
-    gradlePluginPortal()
     google()
+    maven("https://maven-central.storage-download.googleapis.com/maven2/")
+    gradlePluginPortal()
     mavenCentral()
   }
 }
@@ -32,6 +33,7 @@ pluginManagement {
 dependencyResolutionManagement {
   repositories {
     google()
+    maven("https://maven-central.storage-download.googleapis.com/maven2/")
     mavenCentral()
   }
 

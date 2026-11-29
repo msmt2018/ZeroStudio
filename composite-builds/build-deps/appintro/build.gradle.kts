@@ -4,7 +4,7 @@ import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
 
 plugins {
   id("com.android.library")
-  id("com.itsaky.androidide.build")
+  id("com.zerostudio.idea.build")
 }
 
 extensions.configure<LibraryExtension> {

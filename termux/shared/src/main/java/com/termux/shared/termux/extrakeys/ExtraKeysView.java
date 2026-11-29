@@ -33,8 +33,8 @@ import androidx.annotation.Nullable;
 
 import com.google.android.material.button.MaterialButton;
 import com.termux.shared.R;
-import com.itsaky.androidide.resources.R.string;
-import com.itsaky.androidide.resources.R.attr;
+import com.zerostudio.idea.resources.R.string;
+import com.zerostudio.idea.resources.R.attr;
 import com.termux.shared.termux.terminal.io.TerminalExtraKeys;
 import com.termux.shared.theme.ThemeUtils;
 

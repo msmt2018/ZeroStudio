@@ -27,7 +27,7 @@
         </com.google.android.material.appbar.AppBarLayout>
         
         <!-- Code Editor -->
-        <com.itsaky.androidide.editor.ui.IDEEditor
+        <com.zerostudio.idea.editor.ui.IDEEditor
             android:id="@+id/codeEditor"
             android:layout_width="match_parent"
             android:layout_height="match_parent"

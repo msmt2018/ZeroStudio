@@ -17,13 +17,13 @@
 
 @file:Suppress("UnstableApiUsage")
 
-import com.itsaky.androidide.build.config.BuildConfig
-import com.itsaky.androidide.build.config.FDroidConfig
-import com.itsaky.androidide.build.config.publishingVersion
-import com.itsaky.androidide.plugins.AndroidIDEPlugin
-import com.itsaky.androidide.plugins.conf.configureAndroidModule
-import com.itsaky.androidide.plugins.conf.configureJavaModule
-import com.itsaky.androidide.plugins.conf.configureMavenPublish
+import com.zerostudio.idea.build.config.BuildConfig
+import com.zerostudio.idea.build.config.FDroidConfig
+import com.zerostudio.idea.build.config.publishingVersion
+import com.zerostudio.idea.plugins.AndroidIDEPlugin
+import com.zerostudio.idea.plugins.conf.configureAndroidModule
+import com.zerostudio.idea.plugins.conf.configureJavaModule
+import com.zerostudio.idea.plugins.conf.configureMavenPublish
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
 import org.gradle.api.artifacts.VersionCatalogsExtension
@@ -72,8 +72,6 @@ val kotlinCompilerVersion =
 buildscript {
   repositories {
     google()
-    // Prefer the Google-hosted Maven Central mirror to avoid CI rate limits.
-    maven("https://maven-central.storage-download.googleapis.com/maven2/")
     mavenCentral()
     gradlePluginPortal()
   }
@@ -84,7 +82,7 @@ buildscript {
   }
 }
 
-// Root project has 'com.itsaky.androidide' as the group ID
+// Root project has 'com.zerostudio.idea' as the group ID
 project.group = BuildConfig.packageName
 
 subprojects {
@@ -103,7 +101,19 @@ subprojects {
 
   project.version = rootProject.version
 
+  // 将 Maven 上的 android-tree-sitter / annotations 工件替换为本地项目模块。
+  // Maven 语法包（如 tree-sitter-java:4.3.2）的 POM 声明了对 android-tree-sitter:4.3.2 的
+  // compile-scope 传递依赖，该 Maven 旧工件不包含本地新增的 TSQueryProgressCallback /
+  // execWithOptions 等 API，会遮蔽本地模块的新类导致编译失败。
+  // 通过 dependencySubstitution 将所有对 Maven 工件的引用（含传递依赖）重定向到本地项目。
   configurations.all {
+    resolutionStrategy.dependencySubstitution {
+      substitute(module("com.zerostudio.idea.treesitter:android-tree-sitter"))
+        .using(project(":editor:tree-sitter-ndk:android-tree-sitter"))
+      substitute(module("com.zerostudio.idea.treesitter:annotations"))
+        .using(project(":editor:tree-sitter-ndk:annotations"))
+    }
+
     // Keep kotlin-metadata-jvm aligned with the active Kotlin compiler to avoid metadata parser skew.
     resolutionStrategy.force("org.jetbrains.kotlin:kotlin-metadata-jvm:$kotlinCompilerVersion")
   }
@@ -126,3 +136,15 @@ subprojects {
 }
 
 tasks.register<Delete>("clean") { delete(rootProject.layout.buildDirectory) }
+
+
+// Keep assertion details visible in CI logs; test reports may be unavailable if a runner stops early.
+tasks.withType<org.gradle.api.tasks.testing.Test>().configureEach {
+  testLogging {
+    events("failed")
+    exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+    showCauses = true
+    showExceptions = true
+    showStackTraces = true
+  }
+}

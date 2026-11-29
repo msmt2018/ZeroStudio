@@ -72,7 +72,7 @@
   <string name="error_termux_prefix_dir_path_not_accessible">ZeroStudio programmasynyň $PREFIX direktoriýasyna %1$s programmasy tarapyndan elýeterli däl.
         Munuň sebäbi ZeroStudio programmasyny gurnamadyk ýa-da sazlamadyk bolmagyňyz ýa-da
         ZeroStudio programmasy we %1$s programmasy iki dürli çeşmeden iki programmany hem gurnamagy başardygyňyz sebäpli dürli APK gollarynyň bolmagy mümkin.
-        Şeýle hem ZeroStudio $PREFIX direktoriýasy "/data/data/com.itsaky.androidide/files/usr" ýok ýa-da okamak,
+        Şeýle hem ZeroStudio $PREFIX direktoriýasy "/data/data/com.zerostudio.idea/files/usr" ýok ýa-da okamak,
         ýazmak we ýerine ýetirmek ygtyýarlyklary ýok bolmagy mümkin.</string>
 
 

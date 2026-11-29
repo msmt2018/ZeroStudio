@@ -3,7 +3,7 @@
 # ================= 配置区域 =================
 # 只需填入最基础的点分包名
 OLD_BASE="com.termux"
-NEW_BASE="com.itsaky.androidide"
+NEW_BASE="com.zerostudio.idea"
 # ============================================
 
 # 自动推导各种变体 (点、路径、下划线、横杠)

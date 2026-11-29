@@ -146,7 +146,7 @@ Thanks to all the developers who have contributed to this project.
 
 
 ## Contact Us
-- [Telegram channel](https://t.me/android_zero_studio)
+- [Telegram channel](https://t.me/com_zerostudio_idea)
 - [Telegram issues](https://t.me/zerostudio_issues)
 - [Tencent QQ group](https://qm.qq.com/q/FjC6t6XSsU)
 
@@ -154,7 +154,7 @@ Thanks to all the developers who have contributed to this project.
   <a href="https://github.com/msmt2018/ZeroStudio/issues/new?labels=bug&template=BUG.yml&title=%5BBug%5D%3A+">Report a bug</a> &nbsp; &#8226; &nbsp;
   <a href="https://github.com/msmt2018/ZeroStudio/issues/new?labels=feature&template=FEATURE.yml&title=%5BFeature%5D%3A+">Request a feature</a> &nbsp; &#8226; &nbsp;
   <!-- <a href="https://qm.qq.com/q/FjC6t6XSsU">Join the QQ group</a> -->
-  <!-- <a href="https://t.me/android_zero_studio">Join us on Telegram</a> -->
+  <!-- <a href="https://t.me/com_zerostudio_idea">Join us on Telegram</a> -->
 </p>
 
 

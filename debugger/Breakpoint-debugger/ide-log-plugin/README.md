@@ -63,8 +63,8 @@ val port = bundle?.getInt("port") ?: -1
 
 本模块通过两个 Gradle init-script 插件注入到用户项目的 debug variant:
 
-- [`IdeLogInitScriptPlugin`](../../../tooling/plugin/src/main/java/com/itsaky/androidide/gradle/IdeLogInitScriptPlugin.kt) — 注入 `ide-log-plugin` AAR
-- [`IdeDebuggerInitScriptPlugin`](../../../tooling/plugin/src/main/java/com/itsaky/androidide/gradle/IdeDebuggerInitScriptPlugin.kt) — 注入 `ide-log-plugin` + `ide-debugger-host` AAR + manifest placeholder
+- [`IdeLogInitScriptPlugin`](../../../tooling/plugin/src/main/java/com/zerostudio/idea/gradle/IdeLogInitScriptPlugin.kt) — 注入 `ide-log-plugin` AAR
+- [`IdeDebuggerInitScriptPlugin`](../../../tooling/plugin/src/main/java/com/zerostudio/idea/gradle/IdeDebuggerInitScriptPlugin.kt) — 注入 `ide-log-plugin` + `ide-debugger-host` AAR + manifest placeholder
 
 仅 debuggable variant 会被注入,release variant 不受影响。
 

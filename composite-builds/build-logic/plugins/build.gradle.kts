@@ -22,6 +22,7 @@ plugins { `kotlin-dsl` }
 
 repositories {
   google()
+  maven("https://maven-central.storage-download.googleapis.com/maven2/")
   gradlePluginPortal()
   mavenCentral()
 }
@@ -46,25 +47,25 @@ dependencies {
 
 gradlePlugin {
   plugins {
-    create("com.itsaky.androidide.android-sdk") {
-      id = "com.itsaky.androidide.android-sdk"
-      implementationClass = "com.itsaky.androidide.plugins.AndroidSdkConventionPlugin"
+    create("com.zerostudio.idea.android-sdk") {
+      id = "com.zerostudio.idea.android-sdk"
+      implementationClass = "com.zerostudio.idea.plugins.AndroidSdkConventionPlugin"
     }
-    create("com.itsaky.androidide.build") {
-      id = "com.itsaky.androidide.build"
-      implementationClass = "com.itsaky.androidide.plugins.AndroidIDEPlugin"
+    create("com.zerostudio.idea.build") {
+      id = "com.zerostudio.idea.build"
+      implementationClass = "com.zerostudio.idea.plugins.AndroidIDEPlugin"
     }
-    create("com.itsaky.androidide.core-app") {
-      id = "com.itsaky.androidide.core-app"
-      implementationClass = "com.itsaky.androidide.plugins.AndroidIDECoreAppPlugin"
+    create("com.zerostudio.idea.core-app") {
+      id = "com.zerostudio.idea.core-app"
+      implementationClass = "com.zerostudio.idea.plugins.AndroidIDECoreAppPlugin"
     }
-    create("com.itsaky.androidide.build.propsparser") {
-      id = "com.itsaky.androidide.build.propsparser"
-      implementationClass = "com.itsaky.androidide.plugins.PropertiesParserPlugin"
+    create("com.zerostudio.idea.build.propsparser") {
+      id = "com.zerostudio.idea.build.propsparser"
+      implementationClass = "com.zerostudio.idea.plugins.PropertiesParserPlugin"
     }
-    create("com.itsaky.androidide.build.lexergenerator") {
-      id = "com.itsaky.androidide.build.lexergenerator"
-      implementationClass = "com.itsaky.androidide.plugins.LexerGeneratorPlugin"
+    create("com.zerostudio.idea.build.lexergenerator") {
+      id = "com.zerostudio.idea.build.lexergenerator"
+      implementationClass = "com.zerostudio.idea.plugins.LexerGeneratorPlugin"
     }
   }
 }

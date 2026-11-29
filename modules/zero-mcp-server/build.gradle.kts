@@ -5,7 +5,7 @@ plugins {
 }
 
 android {
-  namespace = "android.zero.studio.chatai.server.mcp"
+  namespace = "com.zerostudio.idea.chatai.server.mcp"
 
   defaultConfig {
 
@@ -68,6 +68,8 @@ dependencies {
 
   implementation(projects.editor.api)
   implementation(projects.editor.impl)
+  implementation(projects.editor.editorLsp)
+
   implementation(projects.termux.shared)
   implementation(projects.termux.shell)
 

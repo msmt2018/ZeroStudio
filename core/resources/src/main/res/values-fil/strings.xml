@@ -43,7 +43,7 @@
      <string name="msg_data_file_tree">Data file tree</string>
      <string name="select_directory_prompt">Select a directory to mount</string>
      <string name="select_directory_button">Select the table of contents</string>
-     <string name="error_loading_directory">Unable to load directory, please select it again (please select the com.itsaky.androidide/data directory).</string>
+     <string name="error_loading_directory">Unable to load directory, please select it again (please select the com.zerostudio.idea/data directory).</string>
      <string name="select_directory_button_text">Select Directory</string>
 
      <!-- NewFileOrFolderAction 所需的字符串 -->

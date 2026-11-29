@@ -28,7 +28,7 @@ ide-debugger-host/
 ├── build.gradle.kts
 ├── consumer-rules.pro       (keep HostAttachAgent / HostPluginService)
 ├── src/main/AndroidManifest.xml (空 manifest, 零权限)
-└── src/main/java/com/itsaky/androidide/zerostudio/ide/debugger/host/
+└── src/main/java/com/zerostudio/idea/zerostudio/ide/debugger/host/
     ├── HostAttachAgent.kt      - 主入口 + 字节桥
     ├── HostPluginService.kt    - Shizuku user service 实现
     └── HostSocksServer.kt      - 抽象 + TCP SOCKS5 server
@@ -73,7 +73,7 @@ RFC 1928 SOCKS5 server, 把所有 CONNECT 转到 `localabstract:jdwp`:
 
 ### BreakpointInjectionCodeGen (IDE 端)
 
-`core/app/src/main/java/com/itsaky/androidide/debugger/connection/host/BreakpointInjectionCodeGen.kt`
+`core/app/src/main/java/com/zerostudio/idea/debugger/connection/host/BreakpointInjectionCodeGen.kt`
 
 给定 (target, breakpoints, jdwpPath) 生成一段 Kotlin 源文件, 包含:
 
@@ -95,7 +95,7 @@ RFC 1928 SOCKS5 server, 把所有 CONNECT 转到 `localabstract:jdwp`:
 
 ## 测试
 
-`core/app/src/test/java/com/itsaky/androidide/debugger/connection/host/BreakpointInjectionCodeGenTest.kt`:
+`core/app/src/test/java/com/zerostudio/idea/debugger/connection/host/BreakpointInjectionCodeGenTest.kt`:
 
 - 生成代码非空, 包含 package / class / 函数标记
 - 多个断点都正确生成
@@ -147,7 +147,7 @@ fun openJdwpSocket(hostPid: Int, suBin: String, timeoutMs: Long): Socket {
     // 2) su -c app_process ... HostAttachAgent <localSockName>
     val cmd = listOf(suBin, "-c",
         "app_process -Djava.class.path=$hostJarPath /system/bin " +
-        "com.itsaky.androidide.zerostudio.ide.debugger.host.HostAttachAgent $localSockName")
+        "com.zerostudio.idea.zerostudio.ide.debugger.host.HostAttachAgent $localSockName")
     val proc = ProcessBuilder(cmd).start()
     // 3) accept + 走 JDWP
     val sock = lss.accept()  // Socket 包装 LocalSocket
@@ -161,11 +161,11 @@ fun openJdwpSocket(hostPid: Int, suBin: String, timeoutMs: Long): Socket {
 - `ide-debugger-host/build.gradle.kts`
 - `ide-debugger-host/consumer-rules.pro`
 - `ide-debugger-host/src/main/AndroidManifest.xml`
-- `ide-debugger-host/src/main/java/com/itsaky/androidide/zerostudio/ide/debugger/host/HostAttachAgent.kt`
-- `ide-debugger-host/src/main/java/com/itsaky/androidide/zerostudio/ide/debugger/host/HostPluginService.kt`
-- `ide-debugger-host/src/main/java/com/itsaky/androidide/zerostudio/ide/debugger/host/HostSocksServer.kt`
-- `core/app/src/main/java/com/itsaky/androidide/debugger/connection/host/BreakpointInjectionCodeGen.kt`
-- `core/app/src/test/java/com/itsaky/androidide/debugger/connection/host/BreakpointInjectionCodeGenTest.kt`
+- `ide-debugger-host/src/main/java/com/zerostudio/idea/zerostudio/ide/debugger/host/HostAttachAgent.kt`
+- `ide-debugger-host/src/main/java/com/zerostudio/idea/zerostudio/ide/debugger/host/HostPluginService.kt`
+- `ide-debugger-host/src/main/java/com/zerostudio/idea/zerostudio/ide/debugger/host/HostSocksServer.kt`
+- `core/app/src/main/java/com/zerostudio/idea/debugger/connection/host/BreakpointInjectionCodeGen.kt`
+- `core/app/src/test/java/com/zerostudio/idea/debugger/connection/host/BreakpointInjectionCodeGenTest.kt`
 - `docs/superpowers/specs/2026-07-02-debugger-connection-layer-subproject-8.md`
 
 ### 修改

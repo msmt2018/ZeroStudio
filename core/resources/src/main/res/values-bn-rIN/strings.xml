@@ -5,7 +5,7 @@
 <string name="msg_data_file_tree">ডেটা ফাইল ট্রি</string>
 <string name="select_directory_prompt">মাউন্ট করার জন্য একটি ডিরেক্টরি নির্বাচন করুন</string>
 <string name="select_directory_button">ডিরেক্টরি নির্বাচন করুন</string>
-<string name="error_loading_directory">ডিরেক্টরি লোড করা যাচ্ছে না, অনুগ্রহ করে এটি আবার নির্বাচন করুন (অনুগ্রহ করে com.itsaky.androidide/data ডিরেক্টরিটি নির্বাচন করুন)।</string>
+<string name="error_loading_directory">ডিরেক্টরি লোড করা যাচ্ছে না, অনুগ্রহ করে এটি আবার নির্বাচন করুন (অনুগ্রহ করে com.zerostudio.idea/data ডিরেক্টরিটি নির্বাচন করুন)।</string>
 <string name="select_directory_button_text">ডিরেক্টরি নির্বাচন করুন</string>
 
 <!-- NewFileOrFolderAction 所需的字符串 -->
@@ -341,7 +341,7 @@
   <string name="xml_formatting_options">XML ফর্ম্যাটিং অপশনগুলি</string>
   <string name="xml_formatting_options_summary">XML ফর্ম্যাটার কনফিগার করুন</string>
   <string name="idepref_customFont_title">কাস্টম ফন্ট ব্যবহার করুন</string>
-  <string name="idepref_customFont_summary">সক্রিয় থাকলে, \"/data/data/com.itsaky.androidide/files/home/.androidide/ui/font.ttf\" ফাইলটিকে এডিটর-এর ফন্ট হিসেবে ব্যবহার করা হবে।</string>
+  <string name="idepref_customFont_summary">সক্রিয় থাকলে, \"/data/data/com.zerostudio.idea/files/home/.androidide/ui/font.ttf\" ফাইলটিকে এডিটর-এর ফন্ট হিসেবে ব্যবহার করা হবে।</string>
   <string name="msg_installing_apk">APK ইনস্টল করা হচ্ছে...</string>
   <string name="msg_action_open_application">তুমি কি অ্যাপ্লিকেশনটি খুলতে চাও?</string>
   <string name="title_gradle_service_notification_channel">ZeroStudio Gradle build পরিষেবা</string>

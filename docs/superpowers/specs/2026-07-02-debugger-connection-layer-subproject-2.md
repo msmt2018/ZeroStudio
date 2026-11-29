@@ -65,7 +65,7 @@ IDE 端                                          Host 端
 ### 3.2 关键文件
 
 ```
-core/app/src/main/java/com/itsaky/androidide/debugger/connection/
+core/app/src/main/java/com/zerostudio/idea/debugger/connection/
   ├── aidl/
   │   ├── AidlJdwpProtocol.kt      # 握手 + VM.Version 助手
   │   ├── AidlHostLauncher.kt      # startActivity + intent extra
@@ -124,7 +124,7 @@ stubs 全部抛 `UnsupportedOperationException`。子项目 2 实现完后，
 ### 8.1 文件清单
 
 ```
-core/app/src/main/java/com/itsaky/androidide/debugger/connection/
+core/app/src/main/java/com/zerostudio/idea/debugger/connection/
   aidl/
     AidlJdwpProtocol.kt      # 握手 + VM.Version (object, 纯 Kotlin)
     AidlHostLauncher.kt      # startActivity + intent extra (interface + IntentHostLauncher + Fake)
@@ -136,7 +136,7 @@ ide-debugger/src/main/java/com/zerostudio/debugger/jdwp/JdwpClient.java
                               # connect(Socket,...) 里 setTcpNoDelay 包 try/catch,
                               # 兼容未来 LocalSocket 路径
 
-core/app/src/test/java/com/itsaky/androidide/debugger/connection/
+core/app/src/test/java/com/zerostudio/idea/debugger/connection/
   aidl/AidlJdwpProtocolTest.kt
   impl/AidlSocketConnectionTest.kt
 ```

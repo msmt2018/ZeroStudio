@@ -52,7 +52,7 @@ InnetVmSocks 完全不依赖 Shizuku, 是平行方案。 用户在偏好里手�
 ### 7.1 文件清单
 
 ```
-core/app/src/main/java/com/itsaky/androidide/debugger/connection/
+core/app/src/main/java/com/zerostudio/idea/debugger/connection/
   socks5/
     Socks5Client.kt                # 通用 SOCKS5 客户端 (RFC 1928)
   shizuku/

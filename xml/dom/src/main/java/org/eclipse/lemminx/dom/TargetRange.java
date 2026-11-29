@@ -10,7 +10,7 @@
  */
 package org.eclipse.lemminx.dom;
 
-import com.itsaky.androidide.models.Range;
+import com.zerostudio.idea.models.Range;
 
 /** Target range API. */
 public interface TargetRange {

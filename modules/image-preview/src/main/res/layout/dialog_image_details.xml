@@ -79,7 +79,7 @@
                android:layout_width="wrap_content"
                android:layout_height="wrap_content" />
 
-          <android.zero.studio.images.preview.ui.HistogramView
+          <com.zerostudio.idea.images.preview.ui.HistogramView
                android:id="@+id/histogram_view"
                android:layout_width="match_parent"
                android:layout_height="150dp"

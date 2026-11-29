@@ -9,9 +9,9 @@
 
 ### 1.1 现状
 
-- 编辑器预览 tab 系统由三层组成：`FragmentTabRegistry`（注册表）+ `EditorFragmentTabRegistrar`（注册器）+ `EditorFragmentTabManager`（运行时生命周期），位于 [core/app/.../fragments/editor/](file:///workspace/core/app/src/main/java/com/itsaky/androidide/fragments/editor/) 与 [core/app/.../utils/EditorFragmentTabRegistrar.kt](file:///workspace/core/app/src/main/java/com/itsaky/androidide/utils/EditorFragmentTabRegistrar.kt)
+- 编辑器预览 tab 系统由三层组成：`FragmentTabRegistry`（注册表）+ `EditorFragmentTabRegistrar`（注册器）+ `EditorFragmentTabManager`（运行时生命周期），位于 [core/app/.../fragments/editor/](file:///workspace/core/app/src/main/java/com/zerostudio/idea/fragments/editor/) 与 [core/app/.../utils/EditorFragmentTabRegistrar.kt](file:///workspace/core/app/src/main/java/com/zerostudio/idea/utils/EditorFragmentTabRegistrar.kt)
 - 当前已注册 3 个 tab：Markdown (order=100)、Image (order=110)、Universal (order=120)
-- [FileValidator.kt](file:///workspace/core/common/src/main/java/com/itsaky/androidide/file/FileValidator.kt) 已实现 `isAudio(file)` / `isVideo(file)`（通过 `MediaExtractor` 嗅探容器轨道），但**未接入预览路由**
+- [FileValidator.kt](file:///workspace/core/common/src/main/java/com/zerostudio/idea/file/FileValidator.kt) 已实现 `isAudio(file)` / `isVideo(file)`（通过 `MediaExtractor` 嗅探容器轨道），但**未接入预览路由**
 - FileExtension 枚举已为音频 14 种扩展名、视频 15 种扩展名定义了图标（`ic_file_type_music` / `ic_file_type_video`），但点击后只走默认文本编辑器
 - 项目已有 Haze 库（`dev.chrisbanes.haze:2.0.0-alpha03`）并在 chatai 与 onboarding 模块验证过 frosted glass 实现
 - 项目已有 `material-icons-extended:1.7.8` 图标库
@@ -37,7 +37,7 @@
 参照现有 `ImagePreviewFragment` 模式，所有代码放在 `core/app` 内，不新建 modules/。理由：与现有 fragment 系统、Action 系统、资源系统紧密集成，避免跨模块依赖协调。
 
 ```
-core/app/src/main/java/com/itsaky/androidide/fragments/editor/
+core/app/src/main/java/com/zerostudio/idea/fragments/editor/
 ├── audio/
 │   ├── AudioPreviewFragment.kt        # 主 fragment (ComposeView + MaterialTheme)
 │   ├── AudioPlaybackController.kt     # Media3 ExoPlayer 封装 (StateFlow 暴露状态)
@@ -54,7 +54,7 @@ core/app/src/main/java/com/itsaky/androidide/fragments/editor/
 │   └── VideoSubtitleController.kt     # 字幕轨道选择 + 渲染
 └── (现有 image/ markdown/ 不变)
 
-core/app/src/main/java/com/itsaky/androidide/ui/compose/
+core/app/src/main/java/com/zerostudio/idea/ui/compose/
 └── LocalDarkMode.kt                   # CompositionLocal<Boolean> + 提供者
 ```
 
@@ -94,7 +94,7 @@ fun ProvideDarkMode(content: @Composable () -> Unit) {
 
 ### 2.3 磨砂玻璃控件实现
 
-基于 Haze 库（已在 [core/chatai/app/.../ChatInput.kt](file:///workspace/core/chatai/app/src/main/java/me/rerere/rikkahub/ui/components/ai/ChatInput.kt) 验证）与 onboarding 模块的 [FrostedGlass.kt](file:///workspace/modules/zero-onboarding-guide/src/main/kotlin/com/itsaky/androidide/onboarding/effects/FrostedGlass.kt) 范式。
+基于 Haze 库（已在 [core/chatai/app/.../ChatInput.kt](file:///workspace/core/chatai/app/src/main/java/me/rerere/rikkahub/ui/components/ai/ChatInput.kt) 验证）与 onboarding 模块的 [FrostedGlass.kt](file:///workspace/modules/zero-onboarding-guide/src/main/kotlin/com/zerostudio/idea/onboarding/effects/FrostedGlass.kt) 范式。
 
 ```kotlin
 @Composable
@@ -389,7 +389,7 @@ class VideoSubtitleController {
 
 ### 5.1 EditorFragmentTabRegistrar
 
-在 [EditorFragmentTabRegistrar.kt](file:///workspace/core/app/src/main/java/com/itsaky/androidide/utils/EditorFragmentTabRegistrar.kt) `registerAll()` 末尾新增：
+在 [EditorFragmentTabRegistrar.kt](file:///workspace/core/app/src/main/java/com/zerostudio/idea/utils/EditorFragmentTabRegistrar.kt) `registerAll()` 末尾新增：
 
 ```kotlin
 registerAudioPreview()    // order=130
@@ -404,15 +404,15 @@ const val VIDEO_PREVIEW = "video_preview"
 
 ### 5.2 Action 系统
 
-在 [EditorActivityActions.kt](file:///workspace/core/app/src/main/java/com/itsaky/androidide/utils/EditorActivityActions.kt) 注册：
+在 [EditorActivityActions.kt](file:///workspace/core/app/src/main/java/com/zerostudio/idea/utils/EditorActivityActions.kt) 注册：
 - `AudioPreviewAction` (id `ide.editor.audioPreview`, icon `ic_file_type_music`)
 - `VideoPreviewAction` (id `ide.editor.videoPreview`, icon `ic_file_type_video`)
 
-参照 [ImagePreviewAction.kt](file:///workspace/core/app/src/main/java/com/itsaky/androidide/actions/etc/image/ImagePreviewAction.kt) 模式：`prepare` 检查 `SUPPORTED_FORMATS.contains(extension)`，`postExec` 调用 `fragmentTabManager.openFileTab(...)`。
+参照 [ImagePreviewAction.kt](file:///workspace/core/app/src/main/java/com/zerostudio/idea/actions/etc/image/ImagePreviewAction.kt) 模式：`prepare` 检查 `SUPPORTED_FORMATS.contains(extension)`，`postExec` 调用 `fragmentTabManager.openFileTab(...)`。
 
 ### 5.3 FileTreeActionHandler 路由
 
-在 [FileTreeActionHandler.kt](file:///workspace/core/app/src/main/java/com/itsaky/androidide/handlers/FileTreeActionHandler.kt) `onFileClicked` 中，参照 image 路由（line 102），新增：
+在 [FileTreeActionHandler.kt](file:///workspace/core/app/src/main/java/com/zerostudio/idea/handlers/FileTreeActionHandler.kt) `onFileClicked` 中，参照 image 路由（line 102），新增：
 
 ```kotlin
 if (FileValidator.isAudio(file)) {

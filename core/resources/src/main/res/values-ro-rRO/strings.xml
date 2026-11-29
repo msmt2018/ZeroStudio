@@ -5,7 +5,7 @@
 <string name="msg_data_file_tree">Arborescență fișiere de date</string>
 <string name="select_directory_prompt">Selectați un director pentru a-l monta</string>
 <string name="select_directory_button">Selectați directorul</string>
-<string name="error_loading_directory">Nu s-a putut încărca directorul, vă rugăm să-l selectați din nou (vă rugăm să selectați directorul com.itsaky.androidide/data).</string>
+<string name="error_loading_directory">Nu s-a putut încărca directorul, vă rugăm să-l selectați din nou (vă rugăm să selectați directorul com.zerostudio.idea/data).</string>
 <string name="select_directory_button_text">Selectare Director</string>
 
 <!-- NewFileOrFolderAction 所需的字符串 -->
@@ -340,7 +340,7 @@
   <string name="xml_formatting_options">XML opțiune de formatares</string>
   <string name="xml_formatting_options_summary">Configurarea formatterului XML</string>
   <string name="idepref_customFont_title">Folosește fontul particularizat</string>
-  <string name="idepref_customFont_summary">Dacă este activat, fișierul din \"/data/data/com.itsaky.androidide/files/home/.androidide/ui/font.ttf\" va fi folosit ca font în Editor.</string>
+  <string name="idepref_customFont_summary">Dacă este activat, fișierul din \"/data/data/com.zerostudio.idea/files/home/.androidide/ui/font.ttf\" va fi folosit ca font în Editor.</string>
   <string name="msg_installing_apk">Instalez APK…</string>
   <string name="msg_action_open_application">Doriți să deschideți aplicația?</string>
   <string name="title_gradle_service_notification_channel">ZeroStudio Gradle build service</string>

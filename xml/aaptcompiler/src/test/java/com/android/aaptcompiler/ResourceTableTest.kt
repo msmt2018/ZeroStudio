@@ -8,7 +8,7 @@ import com.android.aaptcompiler.android.ResTableConfig
 import com.android.aaptcompiler.android.ResValue
 import com.android.aaptcompiler.android.ResValue.DataType.INT_BOOLEAN
 import com.google.common.truth.Truth
-import com.itsaky.androidide.layoutlib.resources.ResourceVisibility
+import com.zerostudio.idea.layoutlib.resources.ResourceVisibility
 import org.junit.Test
 
 internal fun getValue(

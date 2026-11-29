@@ -17,7 +17,7 @@ import androidx.core.content.ContextCompat;
 
 import com.google.common.base.Strings;
 import com.termux.shared.R;
-import com.itsaky.androidide.resources.R.color;
+import com.zerostudio.idea.resources.R.color;
 import com.termux.shared.theme.ThemeUtils;
 
 import org.commonmark.ext.gfm.strikethrough.Strikethrough;

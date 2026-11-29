@@ -6,13 +6,10 @@ pluginManagement {
   includeBuild("composite-builds/build-logic") { name = "build-logic" }
 
   repositories {
-    gradlePluginPortal()
     google()
-    // Use Maven Central's canonical endpoint explicitly before mirror fallbacks.
     maven("https://maven-central.storage-download.googleapis.com/maven2/")
-    maven("https://repo.maven.apache.org/maven2/") {
-      name = "MavenCentralDirect"
-    }
+    gradlePluginPortal()
+    mavenCentral()
     mavenLocal()
     maven("https://cache-redirector.jetbrains.com/kotlin.bintray.com/kotlin-plugin")
     maven("https://jitpack.io")
@@ -62,7 +59,7 @@ dependencyResolutionManagement {
       this.name = build
       dependencySubstitution {
         for (module in modules) {
-          substitute(module("com.itsaky.androidide.build:${module}"))
+          substitute(module("com.zerostudio.idea.build:${module}"))
             .using(project(":${module}"))
         }
         
@@ -73,12 +70,8 @@ dependencyResolutionManagement {
   repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
   repositories {
     google()
-    // Resolve Maven Central artifacts from its canonical endpoint first;
-    // keep independent mirrors as fallbacks for transient CDN failures.
     maven("https://maven-central.storage-download.googleapis.com/maven2/")
-    maven("https://repo.maven.apache.org/maven2/") {
-      name = "MavenCentralDirect"
-    }
+    mavenCentral()
     mavenLocal()
     maven("https://jitpack.io")
     maven("https://repo1.maven.org/maven2/")
@@ -93,12 +86,8 @@ dependencyResolutionManagement {
 val skipNyx = System.getenv("ZEROSTUDIO_SKIP_NYX") == "true"
 
 buildscript {
-  repositories {
-    maven("https://maven-central.storage-download.googleapis.com/maven2/")
-    maven("https://repo.maven.apache.org/maven2/") {
-      name = "MavenCentralDirect"
-    }
-  }
+  repositories { maven("https://maven-central.storage-download.googleapis.com/maven2/")
+    mavenCentral() }
   dependencies {
     if (System.getenv("ZEROSTUDIO_SKIP_NYX") != "true") classpath("com.mooltiverse.oss.nyx:gradle:2.5.2")
   }
@@ -192,6 +181,19 @@ include(
     ":editor:api",
     ":editor:impl",
     ":editor:lexers",
+    ":editor:treesitter",
+    ":editor:editor-lsp",
+    
+    ":editor:tree-sitter-ndk:android-tree-sitter",
+    ":editor:tree-sitter-ndk:annotation-processors",
+    ":editor:tree-sitter-ndk:annotations",
+    ":editor:tree-sitter-ndk:tree-sitter-jnilibs",
+    ":editor:tree-sitter-ndk:toml",
+    ":editor:tree-sitter-ndk:cmake",
+    ":editor:tree-sitter-ndk:yaml",
+    ":editor:tree-sitter-ndk:aidl",
+    ":editor:tree-sitter-ndk:cpp",
+
     ":event:eventbus",
     ":event:eventbus-android",
     ":event:eventbus-events",
@@ -200,7 +202,7 @@ include(
     ":debugger:Breakpoint-debugger:ide-debugger",
     ":debugger:Breakpoint-debugger:ide-debugger-host",
     ":debugger:Breakpoint-debugger:ide-log-plugin",
-    ":editor:ide-language",
+    ":debugger:ide-language",
     ":debugger:Breakpoint-debugger:logwire",
     ":debugger:Breakpoint-debugger:library",
 
@@ -260,6 +262,7 @@ include(
     ":modules:kotlinc",
     ":modules:mt-data-files-provider",
     ":modules:soraLanguageMonarch",
+    ":modules:soraLanguageTreesitter",
     ":modules:soraOnigurumaNative",
     ":modules:thinkmap-treeview",
     ":modules:zero-Symbol-input-view",

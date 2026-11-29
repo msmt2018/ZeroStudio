@@ -15,7 +15,7 @@
 - [ ] 手机端: 项目根 `build.gradle.kts` 加上 BuildTimeInjector 插件:
       ```kotlin
       plugins {
-          id("com.itsaky.androidide.gradle.ide-debugger") version "1.0.0"
+          id("com.zerostudio.idea.gradle.ide-debugger") version "1.0.0"
       }
       ```
 - [ ] 手机端: `gradle.properties` 加上 (可空):
@@ -33,7 +33,7 @@
       ```bash
       find app/build/generated/source/ide_debugger -name "IdeDebuggerBootstrap.kt"
       ```
-      应输出 `app/build/generated/source/ide_debugger/debug/kotlin/com/itsaky/androidide/zerostudio/ide/debugger/host/generated/IdeDebuggerBootstrap.kt`
+      应输出 `app/build/generated/source/ide_debugger/debug/kotlin/com/zerostudio/idea/zerostudio/ide/debugger/host/generated/IdeDebuggerBootstrap.kt`
 - [ ] 打开该 .kt 文件, 验证 4 段结构:
       - [ ] `IDE_DEBUGGER_VERSION` = IDE 端 `BuildInfo.VERSION_NAME`
       - [ ] `LOCAL_SERVER_NAME` = `ide-debug-bridge-{group}-{name}` (跟 Manifest placeholder 同步)

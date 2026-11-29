@@ -1,17 +1,18 @@
 name: Build Android APK
 
+# Only the newest main-branch build should consume runners; a newer push supersedes older runs.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 on:
   push:
-    branches:
-      - main
-      - cleanup/remove-treesitter-format-provider-editor-lsp
-  pull_request:
     branches:
       - main
   workflow_dispatch:
     inputs:
       build_type:
-        description: 'Choose the compilation type (assembleDebug or assembleRelease)'
+        description: 'Default APK build when no custom Gradle command is supplied'
         required: true
         default: 'assemble'
         type: choice
@@ -19,6 +20,16 @@ on:
           - assemble
           - assembleDebug
           - assembleRelease
+      gradle_command:
+        description: 'Optional custom Gradle tasks and arguments (overrides build_type), e.g. :core:app:assembleDebug or :java:lsp:testDebugUnitTest --tests com.example.MyTest'
+        required: false
+        default: ''
+        type: string
+      verification_gradle_command:
+        description: 'Optional exact Gradle task(s) to run in the tests job instead of the full verification suite, e.g. :core:git:lintDebug'
+        required: false
+        default: ''
+        type: string
 
 jobs:
   build:
@@ -123,12 +134,27 @@ jobs:
 
           # export CMAKE_BUILD_PARALLEL_LEVEL=2
           CMAKE_BUILD_PARALLEL_LEVEL: "2"
+          # Read workflow_dispatch input through the environment, never interpolate
+          # user text directly into the shell script.
+          CUSTOM_GRADLE_COMMAND: ${{ inputs.gradle_command }}
+          BUILD_TYPE: ${{ inputs.build_type || 'assemble' }}
         run: |
-          # 使用 --max-workers=2 限制模块并发；保留完整 Gradle 输出供失败诊断。
+          # Keep the full Gradle output for post-failure diagnosis.
           set -o pipefail
-          BUILD_TYPE='${{ github.event.inputs.build_type || 'assemble' }}'
-          echo "Building APK variant: $BUILD_TYPE"
-          ./gradlew "$BUILD_TYPE" --build-cache --max-workers=2 --console=plain 2>&1 | tee build-apk-gradle.log
+          if [[ -n "${CUSTOM_GRADLE_COMMAND//[[:space:]]/}" ]]; then
+            # Accept a whitespace-separated Gradle task/argument list. This is
+            # intentionally a Gradle command field, not an arbitrary shell script.
+            read -r -a GRADLE_ARGS <<< "$CUSTOM_GRADLE_COMMAND"
+            if [[ ${#GRADLE_ARGS[@]} -eq 0 ]]; then
+              echo "Custom Gradle command contains no tasks or arguments." >&2
+              exit 2
+            fi
+            echo "Running custom Gradle command: ${GRADLE_ARGS[*]}"
+          else
+            GRADLE_ARGS=("$BUILD_TYPE")
+            echo "Running default APK build type: $BUILD_TYPE"
+          fi
+          ./gradlew "${GRADLE_ARGS[@]}" --build-cache --max-workers=2 --console=plain 2>&1 | tee build-apk-gradle.log
 
       - name: Upload APK build diagnostic log
         if: always()
@@ -140,7 +166,7 @@ jobs:
           retention-days: 7
 
       - name: Upload app-arm64-v8a-release.apk
-        if: github.event_name == 'push' || github.event.inputs.build_type == 'assembleRelease' || github.event.inputs.build_type == 'assemble'
+        if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.gradle_command == '' && (inputs.build_type == 'assembleRelease' || inputs.build_type == 'assemble'))
         uses: actions/upload-artifact@v4
         with:
           name: app-arm64-v8a-release.apk
@@ -148,7 +174,7 @@ jobs:
           compression-level: 0
 
       - name: Upload app-armeabi-v7a-release.apk
-        if: github.event_name == 'push' || github.event.inputs.build_type == 'assembleRelease' || github.event.inputs.build_type == 'assemble'
+        if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.gradle_command == '' && (inputs.build_type == 'assembleRelease' || inputs.build_type == 'assemble'))
         uses: actions/upload-artifact@v4
         with:
           name: app-armeabi-v7a-release.apk
@@ -156,7 +182,7 @@ jobs:
           compression-level: 0
 
       - name: Upload app-x86_64-release.apk
-        if: github.event_name == 'push' || github.event.inputs.build_type == 'assembleRelease' || github.event.inputs.build_type == 'assemble'
+        if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.gradle_command == '' && (inputs.build_type == 'assembleRelease' || inputs.build_type == 'assemble'))
         uses: actions/upload-artifact@v4
         with:
           name: app-x86_64-release.apk
@@ -164,7 +190,7 @@ jobs:
           compression-level: 0
 
       - name: Upload app-arm64-v8a-debug.apk
-        if: github.event_name == 'push' || github.event.inputs.build_type == 'assembleDebug' || github.event.inputs.build_type == 'assemble'
+        if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.gradle_command == '' && (inputs.build_type == 'assembleDebug' || inputs.build_type == 'assemble'))
         uses: actions/upload-artifact@v4
         with:
           name: app-arm64-v8a-debug.apk
@@ -172,7 +198,7 @@ jobs:
           compression-level: 0
 
       - name: Upload app-armeabi-v7a-debug.apk
-        if: github.event_name == 'push' || github.event.inputs.build_type == 'assembleDebug' || github.event.inputs.build_type == 'assemble'
+        if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.gradle_command == '' && (inputs.build_type == 'assembleDebug' || inputs.build_type == 'assemble'))
         uses: actions/upload-artifact@v4
         with:
           name: app-armeabi-v7a-debug.apk
@@ -180,7 +206,7 @@ jobs:
           compression-level: 0
 
       - name: Upload app-x86_64-debug.apk
-        if: github.event_name == 'push' || github.event.inputs.build_type == 'assembleDebug' || github.event.inputs.build_type == 'assemble'
+        if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.gradle_command == '' && (inputs.build_type == 'assembleDebug' || inputs.build_type == 'assemble'))
         uses: actions/upload-artifact@v4
         with:
           name: app-x86_64-debug.apk
@@ -188,7 +214,10 @@ jobs:
           compression-level: 0
 
   # Verification is a separate job node and starts only after the APK job succeeds.
+  # A custom workflow_dispatch Gradle command is a focused task run. Do not
+  # follow it with the repository-wide verification suite.
   tests:
+    if: github.event_name != 'workflow_dispatch' || inputs.gradle_command == ''
     needs: build
     runs-on: ubuntu-24.04
     timeout-minutes: 180
@@ -209,30 +238,6 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y git zip unzip protobuf-compiler python3 python3-pip wget curl
 
-      # The web module's preBuild invokes pnpm run build. Recreate the exact
-      # Node/Bun toolchain used by the APK job before any Android test task.
-      - name: Setup Bun for web UI tests
-        uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: latest
-
-      - name: Setup Node.js for web UI tests
-        uses: actions/setup-node@v4
-        with:
-          node-version: "22"
-
-      - name: Install pnpm for web UI tests
-        run: |
-          npm install --global pnpm
-          pnpm --version
-
-      - name: Install web UI dependencies for test build
-        working-directory: core/chatai/web-ui
-        run: bun install --frozen-lockfile
-
-      # Keep test verification focused on executable tests. Repository-wide
-      # Android lint currently contains unrelated baseline violations; those
-      # must not be conflated with JVM/unit-test failures.
       # Run the repository build and lint tasks on the same JDK as the APK job.
       - name: Configure JDK 21 for project tests
         uses: actions/setup-java@v4
@@ -262,33 +267,38 @@ jobs:
         with:
           gradle-version: "9.6.0"
 
+      # :core:chatai:web:buildWebUi invokes pnpm from its Gradle Exec task.
+      # The tests job must provision the same Node toolchain and lockfile-based
+      # dependencies as the APK job before running project-wide Gradle checks.
+      - name: Setup Node.js for web-ui Gradle tasks
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install pnpm for web-ui Gradle tasks
+        run: |
+          npm install --global pnpm
+          pnpm --version
+
+      - name: Install web-ui dependencies for Gradle verification
+        working-directory: core/chatai/web-ui
+        run: pnpm install --frozen-lockfile
+
       - name: Install Android SDK, NDK and CMake
         run: |
           SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           yes | "$SDKMANAGER" --licenses
-          # The Tooling API test fixture still targets compileSdk 31 and
-          # explicitly requests Build Tools 31.0.0. Install both alongside
-          # the app's API 37.1 toolchain so Robolectric/LSP integration tests
-          # can build their isolated fixture project.
-          "$SDKMANAGER" --install "platforms;android-31" "build-tools;31.0.0" "platforms;android-37.1" "build-tools;37.0.0" "ndk;$NDK_VERSION" "cmake;3.22.1" "cmake;3.31.1"
-          test -f "$ANDROID_HOME/platforms/android-31/android.jar"
-          test -f "$ANDROID_HOME/build-tools/31.0.0/source.properties"
+          "$SDKMANAGER" --install "platforms;android-37.1" "build-tools;37.0.0" "ndk;$NDK_VERSION" "cmake;3.22.1" "cmake;3.31.1"
           test -f "$ANDROID_HOME/ndk/$NDK_VERSION/source.properties"
           grep -F "Pkg.Revision = $NDK_VERSION" "$ANDROID_HOME/ndk/$NDK_VERSION/source.properties"
           test -f "$ANDROID_HOME/platforms/android-37.1/android.jar"
 
-      - name: Configure SDK-managed CMake 3.31.1
-        shell: bash
+      - name: Install CMake 3.31.1 via pip
         run: |
-          # CMake 3.31.1 was installed by sdkmanager in the preceding step.
-          # Reuse that verified SDK package instead of downloading a second
-          # 27 MB wheel from PyPI (which caused intermittent read timeouts).
-          CMAKE_DIR="$ANDROID_HOME/cmake/3.31.1"
-          test -x "$CMAKE_DIR/bin/cmake"
-          "$CMAKE_DIR/bin/cmake" --version | tee /tmp/zerostudio-cmake-version.txt
-          grep -F "cmake version 3.31.1" /tmp/zerostudio-cmake-version.txt
-          echo "cmake.dir=$CMAKE_DIR" >> local.properties
-          echo "$CMAKE_DIR/bin" >> "$GITHUB_PATH"
+          sudo pip3 install cmake==3.31.1 --break-system-packages
+          CMAKE_DATA_DIR=$(python3 -c "import cmake, os; print(os.path.join(os.path.dirname(cmake.__file__), 'data'))")
+          echo "cmake.dir=$CMAKE_DATA_DIR" >> local.properties
+          cmake --version
           protoc --version
           python3 --version
 
@@ -298,146 +308,77 @@ jobs:
           find core/git/src/main/jniLibs -name "*.so" -type f | sort
 
       - name: Grant wrapper execution permission
-        id: prepare_test_environment
         run: chmod +x ./gradlew
 
-      # Use Google's Maven Central mirror for CI test resolution. GitHub-hosted
-      # runners can receive HTTP 429 from repo.maven.apache.org; rewrite only
-      # Maven Central endpoints and keep every dependency/version unchanged.
-      # Also allow Gradle 9.6 test tasks with no discoverable tests in legacy
-      # modules to complete without treating that condition as a test failure.
-      - name: Prepare resilient Gradle test configuration
-        shell: bash
+      - name: Run JVM unit tests and Gradle verification
+        env:
+          VERIFICATION_GRADLE_COMMAND: ${{ inputs.verification_gradle_command }}
         run: |
-          cat > ci-gradle-init.gradle <<'EOF'
-          def redirectMavenCentral = { repositories ->
-            repositories.withType(org.gradle.api.artifacts.repositories.MavenArtifactRepository).configureEach { repository ->
-              def repositoryUrl = repository.url.toString()
-              if (repositoryUrl == 'https://repo.maven.apache.org/maven2/' ||
-                  repositoryUrl == 'https://repo1.maven.org/maven2/') {
-                repository.url = uri('https://maven-central.storage-download.googleapis.com/maven2/')
-              }
+          set -o pipefail
+          if [[ -n "${VERIFICATION_GRADLE_COMMAND//[[:space:]]/}" ]]; then
+            read -r -a GRADLE_ARGS <<< "$VERIFICATION_GRADLE_COMMAND"
+            if [[ ${#GRADLE_ARGS[@]} -eq 0 ]]; then
+              echo "Custom verification Gradle command contains no tasks or arguments." >&2
+              exit 2
+            fi
+            echo "Running selected verification Gradle command: ${GRADLE_ARGS[*]}"
+            ./gradlew "${GRADLE_ARGS[@]}" --no-daemon --max-workers=2 --console=plain
+          else
+            set +e
+            status=0
+            run_gradle() {
+              echo "::group::Running: $*"
+              "$@"
+              result=$?
+              echo "::endgroup::"
+              if [ "$result" -ne 0 ]; then status=1; fi
             }
-          }
-
-          // Settings-level repositories resolve most Android test dependencies;
-          // rewriting only Project.repositories leaves the central endpoint active.
-          gradle.settingsEvaluated { settings ->
-            redirectMavenCentral(settings.pluginManagement.repositories)
-            redirectMavenCentral(settings.dependencyResolutionManagement.repositories)
-          }
-
-          gradle.projectsEvaluated {
-            allprojects {
-              redirectMavenCentral(repositories)
-              redirectMavenCentral(buildscript.repositories)
-              tasks.withType(org.gradle.api.tasks.testing.Test).configureEach {
-                failOnNoDiscoveredTests = false
-              }
-            }
-          }
-          EOF
-
-          # ToolingApiTestLauncher forks a separate JVM and starts its own
-          # Gradle 7.3.3 process. A command-line -I init script on the parent
-          # Gradle invocation is NOT inherited by that process. Install the
-          # repository rewrite as a user-level init script so every Gradle
-          # process in this job (including the forked Tooling API fixture)
-          # uses the same Maven Central mirror and test-task policy.
-          GRADLE_INIT_DIR="${GRADLE_USER_HOME:-$HOME/.gradle}/init.d"
-          mkdir -p "$GRADLE_INIT_DIR"
-          cp ci-gradle-init.gradle "$GRADLE_INIT_DIR/zerostudio-ci-init.gradle"
-          test -s "$GRADLE_INIT_DIR/zerostudio-ci-init.gradle"
-
-      # Keep each Gradle verification in its own step. This prevents a long
-      # composite build from hiding the last completed task in one huge log.
-      # continue-on-error lets the remaining suites run; the final gate below
-      # still fails the job if any suite fails.
-      - name: Run main project JVM unit tests and verification
-        id: main_jvm_tests
-        if: ${{ always() && steps.prepare_test_environment.outcome == 'success' }}
-        continue-on-error: true
-        run: |
-          mkdir -p ci-logs
-          set -o pipefail
-          ./gradlew --no-daemon --max-workers=2 --continue --stacktrace --console=plain testDebugUnitTest testReleaseUnitTest 2>&1 | tee ci-logs/main-jvm-tests.log
-
-      - name: Run build-deps JVM tests and verification
-        id: build_deps_tests
-        if: ${{ always() && steps.prepare_test_environment.outcome == 'success' }}
-        continue-on-error: true
-        run: |
-          mkdir -p ci-logs
-          set -o pipefail
-          ./gradlew -p composite-builds/build-deps --no-daemon --max-workers=2 --continue --stacktrace --console=plain test 2>&1 | tee ci-logs/build-deps-tests.log
-
-      - name: Run build-logic JVM tests and verification
-        id: build_logic_tests
-        if: ${{ always() && steps.prepare_test_environment.outcome == 'success' }}
-        continue-on-error: true
-        run: |
-          mkdir -p ci-logs
-          set -o pipefail
-          ./gradlew -p composite-builds/build-logic --no-daemon --max-workers=2 --continue --stacktrace --console=plain test 2>&1 | tee ci-logs/build-logic-tests.log
+            # The lifecycle 'check' task already includes the applicable unit-test and
+            # lint verification tasks. Do not list 'test' and variant-specific test
+            # tasks again: that schedules the same test suites multiple times.
+            run_gradle ./gradlew --no-daemon --max-workers=2 --continue --stacktrace check -x signMavenPublication
+            run_gradle ./gradlew -p composite-builds/build-deps --no-daemon --max-workers=2 --continue --stacktrace check -x signMavenPublication
+            run_gradle ./gradlew -p composite-builds/build-logic --no-daemon --max-workers=2 --continue --stacktrace check -x signMavenPublication
+            exit "$status"
+          fi
 
       - name: Run Android instrumentation tests
-        id: instrumentation_tests
-        if: ${{ always() && steps.prepare_test_environment.outcome == 'success' }}
-        continue-on-error: true
         uses: reactivecircus/android-emulator-runner@v2
-        env:
-          # This runner image does not expose KVM to the emulator action.
-          # Explicitly opt in to the emulator's supported TCG software mode.
-          ANDROID_I_WANT_MY_TCG: "yes"
         with:
           api-level: 35
           target: google_apis
           arch: x86_64
           profile: pixel_6
           disable-animations: true
-          emulator-boot-timeout: 1800
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: |
-            bash -o pipefail -c 'mkdir -p ci-logs; ./gradlew --no-daemon --max-workers=2 --continue --stacktrace --console=plain connectedCheck connectedDebugAndroidTest connectedReleaseAndroidTest 2>&1 | tee ci-logs/android-instrumentation-tests.log'
+            set +e
+            status=0
+            run_gradle() {
+              echo "::group::Instrumentation: $*"
+              "$@"
+              result=$?
+              echo "::endgroup::"
+              if [ "$result" -ne 0 ]; then status=1; fi
+            }
+            # Instrumentation tests belong to the main Android application build.
+            # build-deps is a dependency composite build, not a second app test target.
+            run_gradle ./gradlew --no-daemon --max-workers=2 --continue connectedCheck connectedDebugAndroidTest connectedReleaseAndroidTest
+            exit "$status"
 
-      - name: Upload test reports and diagnostic logs
-        id: upload_test_reports
+      - name: Upload test reports
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: zerostudio-test-reports
           path: |
-            ci-logs/**
             **/build/test-results/**
             **/build/reports/tests/**
             **/build/reports/androidTests/**
+            **/build/reports/lint-results*.html
+            **/build/reports/lint-results*.sarif
+            **/build/intermediates/lint_intermediate_text_report/**
             **/build/outputs/androidTest-results/**
             **/build/outputs/connected_android_test_additional_output/**
           if-no-files-found: warn
           retention-days: 14
-
-      # This is the single authoritative failure gate. It runs after diagnostics
-      # have been uploaded, so failures remain visible without suppressing later suites.
-      - name: Summarize verification results
-        if: always()
-        env:
-          MAIN_JVM_TESTS: ${{ steps.main_jvm_tests.outcome }}
-          BUILD_DEPS_TESTS: ${{ steps.build_deps_tests.outcome }}
-          BUILD_LOGIC_TESTS: ${{ steps.build_logic_tests.outcome }}
-          INSTRUMENTATION_TESTS: ${{ steps.instrumentation_tests.outcome }}
-        run: |
-          status=0
-          for entry in \
-            "main JVM tests:$MAIN_JVM_TESTS" \
-            "build-deps tests:$BUILD_DEPS_TESTS" \
-            "build-logic tests:$BUILD_LOGIC_TESTS" \
-            "Android instrumentation tests:$INSTRUMENTATION_TESTS"; do
-            name="${entry%%:*}"
-            outcome="${entry#*:}"
-            echo "$name => $outcome"
-            if [ "$outcome" != "success" ]; then
-              echo "::error title=Verification failed::$name finished with outcome '$outcome'"
-              status=1
-            fi
-          done
-          exit "$status"

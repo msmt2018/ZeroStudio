@@ -15,7 +15,7 @@
  *   along with AndroidIDE.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import com.itsaky.androidide.build.config.BuildConfig
+import com.zerostudio.idea.build.config.BuildConfig
 
 plugins {
   id("com.android.library")
@@ -43,6 +43,8 @@ dependencies {
   kapt(projects.annotation.processors)
   kapt(libs.google.auto.service)
 
+  implementation(projects.editor.treeSitterNdk.androidTreeSitter)
+  implementation(libs.androidide.ts.java)
   implementation(libs.androidx.annotation)
   implementation(libs.androidx.appcompat)
   api(libs.common.editor)

@@ -1,4 +1,4 @@
-import com.itsaky.androidide.build.config.BuildConfig
+import com.zerostudio.idea.build.config.BuildConfig
 plugins {
     alias(libs.plugins.android.library)
     // id 'maven-publish'

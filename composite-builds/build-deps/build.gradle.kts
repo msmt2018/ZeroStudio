@@ -23,12 +23,12 @@ plugins {
   alias(libs.plugins.android.application) apply false
   alias(libs.plugins.android.library) apply false
   alias(libs.plugins.kotlin.android) apply false
-  id("com.itsaky.androidide.android-sdk") apply false
+  id("com.zerostudio.idea.android-sdk") apply false
 }
 
 subprojects {
   plugins.withId("com.android.library") {
-    apply(plugin = "com.itsaky.androidide.android-sdk")
+    apply(plugin = "com.zerostudio.idea.android-sdk")
 
     extensions.configure<LibraryExtension> {
       compileOptions {

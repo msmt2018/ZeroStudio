@@ -19,7 +19,7 @@ import com.android.build.api.dsl.LibraryExtension
 
 plugins {
   id("com.android.library")
-  id("com.itsaky.androidide.build")
+  id("com.zerostudio.idea.build")
 }
 
 extensions.configure<LibraryExtension> {

@@ -15,9 +15,9 @@
  *   along with AndroidIDE.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-package android.zero.studio.lsp.clangd
+package com.zerostudio.idea.lsp.clangd
 
-import com.itsaky.androidide.lsp.api.ILanguageServerRegistry
+import com.zerostudio.idea.lsp.api.ILanguageServerRegistry
 
 /**
  * Clangd 扩展注册器。

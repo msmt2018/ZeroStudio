@@ -1,4 +1,4 @@
-import com.itsaky.androidide.build.config.BuildConfig
+import com.zerostudio.idea.build.config.BuildConfig
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
 
@@ -10,7 +10,7 @@ plugins {
 }
 
 android {
-  namespace = "android.zero.studio.layouteditor"
+  namespace = "com.zerostudio.idea.layouteditor"
 
   defaultConfig { minSdk = BuildConfig.minSdk }
 

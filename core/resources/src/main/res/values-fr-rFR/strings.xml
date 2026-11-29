@@ -5,7 +5,7 @@
 <string name="msg_data_file_tree">Arborescence des fichiers de données</string>
 <string name="select_directory_prompt">Sélectionnez un répertoire à monter</string>
 <string name="select_directory_button">Sélectionner le répertoire</string>
-<string name="error_loading_directory">Impossible de charger le répertoire, veuillez le sélectionner à nouveau (veuillez sélectionner le répertoire com.itsaky.androidide/data).</string>
+<string name="error_loading_directory">Impossible de charger le répertoire, veuillez le sélectionner à nouveau (veuillez sélectionner le répertoire com.zerostudio.idea/data).</string>
 <string name="select_directory_button_text">Sélectionner un répertoire</string>
 
 <!-- NewFileOrFolderAction 所需的字符串 -->
@@ -341,7 +341,7 @@ Dernier projet ouvert : \n%s</string>
   <string name="xml_formatting_options">XML formatting options</string>
   <string name="xml_formatting_options_summary">Configurer le formateur XML</string>
   <string name="idepref_customFont_title">Use custom font</string>
-  <string name="idepref_customFont_summary">Si activé le font : \"/data/data/com.itsaky.androidide/files/home/.androidide/ui/font.ttf\" sera utilisé comme font d\'éditeur par défaut.</string>
+  <string name="idepref_customFont_summary">Si activé le font : \"/data/data/com.zerostudio.idea/files/home/.androidide/ui/font.ttf\" sera utilisé comme font d\'éditeur par défaut.</string>
   <string name="msg_installing_apk">Installation de l\'application...</string>
   <string name="msg_action_open_application">Voulez-vous ouvrir l\'application ?</string>
   <string name="title_gradle_service_notification_channel">Gradle Build Service d\'ZeroStudio</string>

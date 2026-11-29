@@ -3,7 +3,7 @@
     <string name="msg_data_file_tree">Drzewo plików danych</string>
     <string name="select_directory_prompt">Wybierz katalog do zamontowania</string>
     <string name="select_directory_button">Wybierz spis treści</string>
-    <string name="error_loading_directory">Nie można załadować katalogu, proszę wybrać go ponownie (proszę wybrać katalog com.itsaky.androidide/data).</string>
+    <string name="error_loading_directory">Nie można załadować katalogu, proszę wybrać go ponownie (proszę wybrać katalog com.zerostudio.idea/data).</string>
     <string name="select_directory_button_text">Wybierz katalog</string>
     <string name="msg_activity_not_found">Nie można uzyskać kontekstu Activity.</string>
     <string name="msg_unsupported_characters">Nazwa pliku zawiera niedozwolone znaki: %s</string>

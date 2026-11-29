@@ -1,4 +1,4 @@
-package com.itsaky.androidide.lsp.java.test;
+package com.zerostudio.idea.lsp.java.test;
 
 import java.util.*;
 

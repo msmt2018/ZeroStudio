@@ -14,7 +14,7 @@ import com.android.aaptcompiler.Value
 import com.android.aaptcompiler.Visibility
 import com.android.aaptcompiler.parseResourceName
 import com.google.common.truth.Truth
-import com.itsaky.androidide.layoutlib.resources.ResourceVisibility
+import com.zerostudio.idea.layoutlib.resources.ResourceVisibility
 import java.io.File
 
 fun parseNameOrFail(name: String): ResourceName {

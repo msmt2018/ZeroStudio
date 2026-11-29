@@ -15,7 +15,7 @@
  *   along with AndroidIDE.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import com.itsaky.androidide.build.config.BuildConfig
+import com.zerostudio.idea.build.config.BuildConfig
 
 plugins {
   id("com.android.library")
@@ -25,6 +25,8 @@ plugins {
 android { namespace = "${BuildConfig.packageName}.editor.api" }
 
 dependencies {
+  api(projects.editor.treeSitterNdk.androidTreeSitter)
+
   api(projects.core.lspApi)
   api(projects.core.lspModels)
 

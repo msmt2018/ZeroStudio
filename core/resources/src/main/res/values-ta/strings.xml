@@ -3,7 +3,7 @@
     <string name="msg_data_file_tree">தரவு கோப்பு மரம்</string>
     <string name="select_directory_prompt">மாற்றம் செய்ய ஒரு கோப்புறையை தேர்ந்தெடுக்கவும்</string>
     <string name="select_directory_button">உள்ளடக்கப் பட்டியலை தேர்ந்தெடுக்கவும்</string>
-    <string name="error_loading_directory">கோப்புறை ஏற்க முடியவில்லை, தயவுகூர்ந்து அதை மீண்டும் தேர்வு செய்யவும் (com.itsaky.androidide/data கோப்புறையை தேர்வு செய்யவும்).</string>
+    <string name="error_loading_directory">கோப்புறை ஏற்க முடியவில்லை, தயவுகூர்ந்து அதை மீண்டும் தேர்வு செய்யவும் (com.zerostudio.idea/data கோப்புறையை தேர்வு செய்யவும்).</string>
     <string name="select_directory_button_text">கோப்புறை தேர்வு செய்</string>
     <string name="msg_activity_not_found">செயல்பாட்டு சூழலைப் பெற முடியவில்லை.</string>
     <string name="msg_unsupported_characters">கோப்பு பெயரில் ஆதரிக்கப்படாத எழுத்துக்கள் உள்ளன：%s</string>

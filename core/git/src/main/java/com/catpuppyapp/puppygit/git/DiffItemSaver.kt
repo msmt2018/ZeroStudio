@@ -1,6 +1,5 @@
 package com.catpuppyapp.puppygit.git
 
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.ui.text.SpanStyle
 import com.catpuppyapp.puppygit.constants.Cons
 import com.catpuppyapp.puppygit.constants.StrCons
@@ -9,7 +8,6 @@ import com.catpuppyapp.puppygit.msg.OneTimeToast
 import com.catpuppyapp.puppygit.settings.SettingsUtil
 import com.catpuppyapp.puppygit.style.MyStyleKt
 import com.catpuppyapp.puppygit.syntaxhighlight.base.PLScope
-import com.catpuppyapp.puppygit.syntaxhighlight.base.PLTheme
 import com.catpuppyapp.puppygit.syntaxhighlight.hunk.HunkSyntaxHighlighter
 import com.catpuppyapp.puppygit.syntaxhighlight.hunk.LineStylePart
 import com.catpuppyapp.puppygit.utils.compare.CmpUtil
@@ -99,7 +97,7 @@ data class DiffItemSaver (
     // styles
     private val stylesMapLock: ReentrantReadWriteLock = ReentrantReadWriteLock(),
     // {PuppyLine.key: StylesResult}
-    private val stylesMap: MutableMap<String, List<LineStylePart>> = mutableStateMapOf(),
+    private val stylesMap: MutableMap<String, List<LineStylePart>> = mutableMapOf(),
 
     internal val languageScope:Box<PLScope> = if(SettingsUtil.isDiffSyntaxHighlightEnabled()) Box(PLScope.AUTO) else Box(PLScope.NONE)
 
@@ -128,24 +126,25 @@ data class DiffItemSaver (
         languageScope.value = newScope
 
         // if new language scope is invalid, release then return
-        return if(isLanguageScopeInvalid(newScope)) null else true
+        if (isLanguageScopeInvalid(newScope)) {
+            releaseInvalidLanguageScope()
+            return null
+        }
+        return true
     }
 
 
-    private fun isLanguageScopeInvalid(languageScope: PLScope) : Boolean {
-        if(PLScope.scopeTypeInvalid(languageScope)) {
-            // clean
+    private fun isLanguageScopeInvalid(languageScope: PLScope): Boolean =
+        PLScope.scopeTypeInvalid(languageScope)
 
-            // remove cached styles
-            operateStylesMapWithWriteLock { it.clear() }
-
-            // release highlighter
-            hunks.forEachBetter { it.hunkSyntaxHighlighter.release() }
-
-            return true
-        }
-
-        return false
+    /**
+     * Releases TextMate language instances when a user changes the scope from the UI.
+     * Background analysis only checks validity and clears cached styles; it must not
+     * destroy language instances while an analysis job may still be using them.
+     */
+    private fun releaseInvalidLanguageScope() {
+        operateStylesMapWithWriteLock { it.clear() }
+        hunks.forEachBetter { it.hunkSyntaxHighlighter.release() }
     }
 
 
@@ -162,13 +161,12 @@ data class DiffItemSaver (
             return
         }
 
-        // set theme first
-        PLTheme.updateThemeByAppTheme()
         // get language scope of file
         val languageScope = getAndUpdateScopeIfIsAuto(fileName())
 
         // check language scope valid or not
-        if(isLanguageScopeInvalid(languageScope)) {
+        if (isLanguageScopeInvalid(languageScope)) {
+            operateStylesMapWithWriteLock { it.clear() }
             return
         }
 

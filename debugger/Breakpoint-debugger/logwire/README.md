@@ -50,7 +50,7 @@ ZeroStudio 的日志流传输协议库。定义了 IDE 端与宿主端之间传�
 ## 目录结构
 
 ```
-src/main/java/com/itsaky/androidide/logwire/
+src/main/java/com/zerostudio/idea/logwire/
 ├── WireConstants.java    协议常量 (magic / version / 类型 / 级别) + BE 读写工具
 ├── Handshake.java        握手 payload (protocolVersion / pid / pkg / sessionId)
 ├── FrameCodec.java       帧编解码 (magic + type + length + payload 的读写)

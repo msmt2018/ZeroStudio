@@ -12,8 +12,8 @@
  */
 package org.eclipse.lemminx.utils;
 
-import com.itsaky.androidide.models.Position;
-import com.itsaky.androidide.models.Range;
+import com.zerostudio.idea.models.Position;
+import com.zerostudio.idea.models.Range;
 
 import java.util.List;
 import java.util.function.Predicate;

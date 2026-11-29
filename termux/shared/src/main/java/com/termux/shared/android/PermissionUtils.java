@@ -21,7 +21,7 @@ import androidx.core.content.ContextCompat;
 
 import com.google.common.base.Joiner;
 import com.termux.shared.R;
-import com.itsaky.androidide.resources.R.string;
+import com.zerostudio.idea.resources.R.string;
 import com.termux.shared.file.FileUtils;
 import com.termux.shared.logger.Logger;
 import com.termux.shared.errors.Error;

@@ -21,8 +21,8 @@ import com.android.aaptcompiler.ResourceFile.Type.ProtoXml
 import com.android.aaptcompiler.ResourceFile.Type.Unknown
 import com.android.aaptcompiler.proto.serializeTableToPb
 import com.android.utils.FileUtils
-import com.itsaky.androidide.layoutlib.resources.ResourceType
-import com.itsaky.androidide.layoutlib.resources.ResourceVisibility
+import com.zerostudio.idea.layoutlib.resources.ResourceType
+import com.zerostudio.idea.layoutlib.resources.ResourceVisibility
 import java.io.File
 
 private const val VALUES_DIRECTORY_PREFIX = "values"

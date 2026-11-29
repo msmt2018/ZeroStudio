@@ -5,7 +5,7 @@
 <string name="msg_data_file_tree">Pohon file data</string>
 <string name="select_directory_prompt">Pilih direktori untuk dipasang</string>
 <string name="select_directory_button">Pilih Direktori</string>
-<string name="error_loading_directory">Tidak dapat memuat direktori, silakan pilih lagi (pilih direktori com.itsaky.androidide/data).</string>
+<string name="error_loading_directory">Tidak dapat memuat direktori, silakan pilih lagi (pilih direktori com.zerostudio.idea/data).</string>
 <string name="select_directory_button_text">Pilih Direktori</string>
 
 <!-- NewFileOrFolderAction 所需的字符串 -->
@@ -340,7 +340,7 @@
   <string name="xml_formatting_options">Opsi pemformatan XML</string>
   <string name="xml_formatting_options_summary">Konfigurasikan pemformatan XML</string>
   <string name="idepref_customFont_title">Gunakan custom font</string>
-  <string name="idepref_customFont_summary">Jika diaktifkan, file di \"/data/data/com.itsaky.androidide/files/home/.androidide/ui/font.ttf\" akan digunakan sebagai font Editor.</string>
+  <string name="idepref_customFont_summary">Jika diaktifkan, file di \"/data/data/com.zerostudio.idea/files/home/.androidide/ui/font.ttf\" akan digunakan sebagai font Editor.</string>
   <string name="msg_installing_apk">Menginstal APK...</string>
   <string name="msg_action_open_application">Apakah Anda ingin membuka aplikasi?</string>
   <string name="title_gradle_service_notification_channel">Layanan Build Gradle ZeroStudio</string>

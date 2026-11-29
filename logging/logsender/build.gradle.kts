@@ -2,8 +2,8 @@
  *  This file is part of AndroidIDE.
  */
 
-import com.itsaky.androidide.build.config.BuildConfig
-import com.itsaky.androidide.plugins.NoDesugarPlugin
+import com.zerostudio.idea.build.config.BuildConfig
+import com.zerostudio.idea.plugins.NoDesugarPlugin
 
 plugins { id("com.android.library") }
 

@@ -15,11 +15,11 @@
  *   along with AndroidIDE.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-package android.zero.studio.lsp.clangd
+package com.zerostudio.idea.lsp.clangd
 
-import com.itsaky.androidide.lsp.api.ILanguageClient
-import com.itsaky.androidide.lsp.models.*
-import com.itsaky.androidide.models.Location
+import com.zerostudio.idea.lsp.api.ILanguageClient
+import com.zerostudio.idea.lsp.models.*
+import com.zerostudio.idea.models.Location
 import org.greenrobot.eventbus.EventBus
 import java.io.File
 

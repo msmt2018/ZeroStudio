@@ -15,6 +15,7 @@
   <uses-permission android:name="android.permission.WAKE_LOCK" />
   <uses-permission android:name="android.permission.VIBRATE" />
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
   <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
   <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
   <uses-permission android:name="android.permission.READ_LOGS" />
@@ -40,7 +41,7 @@
       android:configChanges="orientation|screenSize|smallestScreenSize|density|screenLayout|keyboard|keyboardHidden|navigation"
       android:exported="true"
       android:launchMode="singleTask"
-      android:name="android.zero.studio.termux.TermuxActivity"
+      android:name="com.zerostudio.idea.termux.TermuxActivity"
       android:resizeableActivity="true" />
 
     <activity
@@ -85,11 +86,16 @@
       android:name=".app.TermuxService" />
     <service
       android:exported="false"
-      android:name="android.zero.studio.termux.TermuxService" />
+      android:name="com.zerostudio.idea.termux.TermuxService"
+      android:foregroundServiceType="specialUse">
+      <property
+        android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+        android:value="Run interactive terminal sessions and long-running user commands" />
+    </service>
     <activity
       android:excludeFromRecents="true"
       android:exported="false"
-      android:name="android.zero.studio.termux.api.file.FileReceiverActivity"
+      android:name="com.zerostudio.idea.termux.api.file.FileReceiverActivity"
       android:noHistory="true"
       android:resizeableActivity="true"
       android:taskAffinity="${TERMUX_PACKAGE_NAME}.filereceiver" />

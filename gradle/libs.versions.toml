@@ -145,6 +145,7 @@ fernFlowerVersion = "243.22562.218"
 matrix = "2.1.0"
 
 #语法解析分析
+tree-sitter = "4.3.2"
 antlr4 = "4.13.1"
 
 # ANR watchdog
@@ -210,27 +211,36 @@ junit-jupiter = "5.10.2"
 
 [libraries]
 # Dependencies in composite build
-composite-appintro = { module = "com.itsaky.androidide.build:appintro" }
-composite-fuzzysearch = { module = "com.itsaky.androidide.build:fuzzysearch" }
-composite-googleJavaFormat = { module = "com.itsaky.androidide.build:google-java-format" }
-composite-javaCompiler = { module = "com.itsaky.androidide.build:java-compiler" }
-composite-javac = { module = "com.itsaky.androidide.build:javac" }
-composite-jdkCompiler = { module = "com.itsaky.androidide.build:jdk-compiler" }
-composite-jdkJdeps = { module = "com.itsaky.androidide.build:jdk-jdeps" }
-composite-javapoet = { module = "com.itsaky.androidide.build:javapoet" }
-composite-jaxp = { module = "com.itsaky.androidide.build:jaxp" }
-composite-jdt = { module = "com.itsaky.androidide.build:jdt" }
-composite-layoutlibApi = { module = "com.itsaky.androidide.build:layoutlib-api" }
-composite-composePullrefresh = { module = "com.itsaky.androidide.build:compose-pullrefresh" }
-common-editor = { module = "com.itsaky.androidide.build:editor" }
-common-soraLanguageTextmate = { module = "com.itsaky.androidide.build:soraLanguageTextmate" }
-composite-java-stubsb = { module = "com.itsaky.androidide.build:java-stubsb" }
-composite-javacb = { module = "com.itsaky.androidide.build:javacb" }
-composite-javapoetb = { module = "com.itsaky.androidide.build:javapoetb" }
-composite-jaxpb-jaxp-internal = { module = "com.itsaky.androidide.build:jaxpb-jaxp-internal" }
-composite-jaxpb-xml = { module = "com.itsaky.androidide.build:jaxpb-xml" }
+composite-appintro = { module = "com.zerostudio.idea.build:appintro" }
+composite-fuzzysearch = { module = "com.zerostudio.idea.build:fuzzysearch" }
+composite-googleJavaFormat = { module = "com.zerostudio.idea.build:google-java-format" }
+composite-javaCompiler = { module = "com.zerostudio.idea.build:java-compiler" }
+composite-javac = { module = "com.zerostudio.idea.build:javac" }
+composite-jdkCompiler = { module = "com.zerostudio.idea.build:jdk-compiler" }
+composite-jdkJdeps = { module = "com.zerostudio.idea.build:jdk-jdeps" }
+composite-javapoet = { module = "com.zerostudio.idea.build:javapoet" }
+composite-jaxp = { module = "com.zerostudio.idea.build:jaxp" }
+composite-jdt = { module = "com.zerostudio.idea.build:jdt" }
+composite-layoutlibApi = { module = "com.zerostudio.idea.build:layoutlib-api" }
+composite-composePullrefresh = { module = "com.zerostudio.idea.build:compose-pullrefresh" }
+common-editor = { module = "com.zerostudio.idea.build:editor" }
+common-soraLanguageTextmate = { module = "com.zerostudio.idea.build:soraLanguageTextmate" }
+composite-java-stubsb = { module = "com.zerostudio.idea.build:java-stubsb" }
+composite-javacb = { module = "com.zerostudio.idea.build:javacb" }
+composite-javapoetb = { module = "com.zerostudio.idea.build:javapoetb" }
+composite-jaxpb-jaxp-internal = { module = "com.zerostudio.idea.build:jaxpb-jaxp-internal" }
+composite-jaxpb-xml = { module = "com.zerostudio.idea.build:jaxpb-xml" }
 
 # AndroidIDE
+androidide-ts = { module = "com.zerostudio.idea.treesitter:android-tree-sitter", version.ref = "tree-sitter" }
+androidide-ts-java = { module = "com.zerostudio.idea.treesitter:tree-sitter-java", version.ref = "tree-sitter" }
+androidide-ts-json = { module = "com.zerostudio.idea.treesitter:tree-sitter-json", version.ref = "tree-sitter" }
+androidide-ts-kotlin = { module = "com.zerostudio.idea.treesitter:tree-sitter-kotlin", version.ref = "tree-sitter" }
+androidide-ts-log = { module = "com.zerostudio.idea.treesitter:tree-sitter-log", version.ref = "tree-sitter" }
+androidide-ts-xml = { module = "com.zerostudio.idea.treesitter:tree-sitter-xml", version.ref = "tree-sitter" }
+androidide-ts-c = { module = "com.zerostudio.idea.treesitter:tree-sitter-c", version.ref = "tree-sitter" }
+androidide-ts-cpp = { module = "com.zerostudio.idea.treesitter:tree-sitter-cpp", version.ref = "tree-sitter" }
+androidide-ts-python = { module = "com.zerostudio.idea.treesitter:tree-sitter-python", version.ref = "tree-sitter" }
 
 # Common
 common-bcrypt = { group = "at.favre.lib", name = "bcrypt", version.ref = "bcrypt" }
@@ -572,6 +582,7 @@ sqlite-vector = { module = "ai.sqlite:vector", version.ref = "sqlite-vector" }
 floatingx = { module = "io.github.petterpx:floatingx", version.ref = "floatingx" }
 floatingx-compose = { module = "io.github.petterpx:floatingx-compose", version.ref = "floatingx" }
 huge-icons = { group = "com.github.rikkahub", name = "hugeicons-compose", version.ref = "huge-icons" }
+com-github-fwcd-ktfmt = { module = "com.github.fwcd.ktfmt:ktfmt", version = "b5d31d1" }
 anrwatchdog = { module = "com.github.anrwatchdog:anrwatchdog", version.ref = "anrwatchdog" }
 # libsu: com.topjohnwu 的 root shell 库, Java 包名 com.topjohnwu.superuser (历史遗留)
 # - Shell.setDefaultBuilder() 配置全局 Builder (FLAG_REDIRECT_STDERR / setCommands(suBin))

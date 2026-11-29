@@ -4,7 +4,7 @@ import com.android.aapt.Resources
 import com.android.aaptcompiler.AaptResourceType.RAW
 import com.android.aaptcompiler.android.ResValue
 import com.google.common.truth.Truth.assertThat
-import com.itsaky.androidide.layoutlib.resources.ResourceVisibility
+import com.zerostudio.idea.layoutlib.resources.ResourceVisibility
 import org.junit.Assert.assertThrows
 import org.junit.Before
 import org.junit.Test
