@@ -84,8 +84,7 @@
     <string name="msg_finding_definition">നിർവചനത്തെ കണ്ടെത്തുന്നു…</string>
     <string name="msg_no_definition">നിർവചനമില്ല</string>
     <string name="msg_no_references">എന്തെങ്കിലും റഫറൻസുകൾ കണ്ടെത്തിയില്ല</string>
-    <string name="view_diags">ഡയഗ്നോസ്റിക്സ്</string>
-    <string name="title_installation_failed">ഇൻസ്റ്റാളേഷൻ thấtൂർണ്ണമായി</string>
+<string name="title_installation_failed">ഇൻസ്റ്റാളേഷൻ thấtൂർണ്ണമായി</string>
     <string name="msg_picked_isnt_dir">തിരഞ്ഞെടുത്ത ഫയൽ ഒരു ഡയറക്ടറിയല്ല!</string>
     <string name="please_wait">ദയവായി ഒരു നിമിഷം കാത്തിരിക്കുക…</string>
     <string name="title_unsupported_device"> ഡിസൈസ് പിന്തുണFormatting ഇല്ല</string>
@@ -461,8 +460,7 @@
     <string name="msg_emptyview_applogs">നിങ്ങളുടെ അപ്ലിക്കേഷൻ ഡിബഗ് വേരിയന്റ് പ്രവർത്തിപ്പിച്ച് ഇതിലെ ലോഗുകൾ കാണുക.</string>
     <string name="msg_logsender_disabled">ലോഗ്‌സെണ്ടർ ഡിസേബിൾ ചെയ്തിട്ടുണ്ട്. നിങ്ങളുടെ ഇഷ്ടാനുസൃതി നിഗമനങ്ങളിൽ ഇത് പ്രാപ്തമാക്കാൻ കഴിയും.</string>
     <string name="msg_emptyview_idelogs">IDE-യിൽ നിന്നുള്ള ലോഗുകൾ ഇവിടെ കാണിക്കപ്പെടുന്നു.</string>
-    <string name="msg_emptyview_diagnostics">ഫയൽ തുറന്ന് അതിന്റെ രോഗവിവര ഫലങ്ങൾ കാണിക്കുക</string>
-    <string name="msg_emptyview_buildoutput">അപ്ലിക്കേഷൻ നിർമ്മിക്കുക അല്ലെങ്കിൽ ഒരു ടാസ്‌ക് പ്രവർത്തിപ്പിച്ച് ഇവിടെ അതിന്റെ ബിൽഡ് ഔട്ട്പുട്ട് കാണുക.</string>
+<string name="msg_emptyview_buildoutput">അപ്ലിക്കേഷൻ നിർമ്മിക്കുക അല്ലെങ്കിൽ ഒരു ടാസ്‌ക് പ്രവർത്തിപ്പിച്ച് ഇവിടെ അതിന്റെ ബിൽഡ് ഔട്ട്പുട്ട് കാണുക.</string>
     <string name="msg_codeaction_failed">കോഡ് നടപടി നടത്താൻ പരാജയപ്പെട്ടു</string>
     <string name="idepref_devOptions_enableLogsender_title">ലോഗ്‌സെൻഡർ സജീവമാക്കുക</string>
     <string name="idepref_devOptions_enableLogsender_summary">അസാധാരണപ്പെടുത്തുമ്പോൾ, ആപ്ലിക്കേഷനുകളിലെ ലോഗുകൾ ZeroStudio-യിൽ കാണിച്ചിടത്തില്ല</string>
@@ -722,14 +720,11 @@
     <string
           name="widget_viewflipper"
           translatable="false">ViewFlipper</string>
-    <string name="idepref_kotlin_lsp_settings">Kotlin LSP</string>
-    <string name="idepref_kotlin_lazy_compilation">Lazy compilation</string>
-    <string name="idepref_kotlin_inlay_hints">Inlay hints</string>
-    <string name="idepref_kotlin_type_hints">Type hints</string>
+<string name="idepref_kotlin_lazy_compilation">Lazy compilation</string>
+<string name="idepref_kotlin_type_hints">Type hints</string>
     <string name="idepref_kotlin_parameter_hints">Parameter hints</string>
     <string name="idepref_kotlin_chained_hints">Chained hints</string>
-    <string name="idepref_kotlin_diagnostics">Diagnostics</string>
-    <string name="idepref_kotlin_remove_unused_imports">Remove unused imports</string>
+<string name="idepref_kotlin_remove_unused_imports">Remove unused imports</string>
     <string name="idepref_tree_auto_expand_single_child_title">Auto expand single-child folders in tree</string>
     <string name="idepref_tree_auto_expand_single_child_summary">Automatically expands folder chains until a branch with multiple items is reached.</string>
     <string name="idepref_tree_remember_state_title">Remember tree expanded state</string>
