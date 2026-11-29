@@ -93,7 +93,7 @@ class TemplateGenerationRegressionTest {
         val activity = generatedActivity(project, language, useKts).readText()
         val application = generatedSource(project, language, useKts, "MyApplication").readText()
         val manifest = File(project, "app/src/main/AndroidManifest.xml").readText()
-        val build = generatedBuildText(project, useKts)
+        val build = generatedBuildText(project, useKts) + generatedModuleBuildText(project, "app", useKts)
 
         assertThat(activity).contains("LithoView")
         assertThat(application).contains("SoLoader.init")
@@ -114,7 +114,7 @@ class TemplateGenerationRegressionTest {
     for (useKts in listOf(false, true)) {
       val project = generatedProject(name, Kotlin, useKts)
       val activity = generatedActivity(project, Kotlin, useKts).readText()
-      val build = generatedBuildText(project, useKts)
+      val build = generatedBuildText(project, useKts) + generatedModuleBuildText(project, "app", useKts)
 
       assertThat(activity).contains("AndroidView")
       assertThat(activity).contains("LithoView")
@@ -136,7 +136,7 @@ class TemplateGenerationRegressionTest {
         val project = generatedProject(name, language, useKts)
         val appBuild = generatedModuleBuildText(project, "app", useKts)
         val profileBuild = generatedModuleBuildText(project, "baselineprofile", useKts)
-        val build = generatedBuildText(project, useKts)
+        val build = generatedBuildText(project, useKts) + appBuild + profileBuild
         val profilePackage = packagePath(language, useKts) + "/baselineprofile"
         val generator = File(
             project,
@@ -185,7 +185,7 @@ class TemplateGenerationRegressionTest {
     assertThat(appBuild).contains("x86_64")
     assertThat(appBuild).contains("version = \"3.13\"")
     assertThat(
-        Regex("""(?m)^[ \\t]*minSdk[ \\t]*=?[ \\t]*24[ \\t]*$""")
+        Regex("""(?m)^[ \t]*minSdk[ \t]*=?[ \t]*24[ \t]*$""")
             .containsMatchIn(appBuild)
     ).isTrue()
     assertThat(rootAndCatalog).contains("com.chaquo.python")
