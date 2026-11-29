@@ -22,7 +22,7 @@ plugins {
 plugins {
     id("com.android.test") version "${projectData.version.gradlePlugin}"
     id("org.jetbrains.kotlin.android") version "${projectData.version.kotlin}"
-    id("androidx.baselineprofile") version "1.2.4"
+    id("androidx.baselineprofile") version "1.5.0"
 }
 """
       }
@@ -40,11 +40,11 @@ dependencies {
       } else {
         """
 dependencies {
-    implementation("androidx.benchmark:benchmark-macro-junit4:1.2.4")
+    implementation("androidx.benchmark:benchmark-macro-junit4:1.5.0")
     implementation("androidx.test.ext:junit:1.1.5")
     implementation("androidx.test.espresso:espresso-core:3.5.1")
     implementation("androidx.test.uiautomator:uiautomator:2.2.0")
-    implementation("androidx.profileinstaller:profileinstaller:1.3.1")
+    implementation("androidx.profileinstaller:profileinstaller:1.4.1")
 }
 """
       }
@@ -60,11 +60,6 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
-    testOptions {
-        managedDevices {
-            // 在此列出要在 CI 上运行的设备
-        }
-    }
 }
 
 baselineProfile {
