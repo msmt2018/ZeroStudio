@@ -28,10 +28,13 @@ import androidx.annotation.WorkerThread;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 public final class AppReadySignalWatcher {
 
-    private static final String TAG = "AppReadySignalWatcher";
+    private static final Logger LOGGER =
+            Logger.getLogger(AppReadySignalWatcher.class.getName());
 
     /** logcat tag that the DebuggerBootstrapProvider logs to. */
     public static final String SIGNAL_TAG = "ZeroStudioDebug";
@@ -72,7 +75,7 @@ public final class AppReadySignalWatcher {
             }
             @Override
             public void onReaderError(@NonNull Throwable t) {
-                Log.w(TAG, "logcat reader error: " + t.getMessage());
+                LOGGER.log(Level.WARNING, "logcat reader error", t);
             }
         });
         this.reader = r;
