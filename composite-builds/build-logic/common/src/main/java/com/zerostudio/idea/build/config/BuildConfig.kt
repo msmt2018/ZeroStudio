@@ -1,4 +1,4 @@
-package com.itsaky.androidide.build.config /*
+package com.zerostudio.idea.build.config /*
                                             *  This file is part of AndroidIDE.
                                             *
                                             *  AndroidIDE is free software: you can redistribute it and/or modify
@@ -20,7 +20,7 @@ import org.gradle.api.JavaVersion
 /**
  * Build configuration for the IDE.
  *
- * import com.itsaky.androidide.build.config.BuildConfig
+ * import com.zerostudio.idea.build.config.BuildConfig
  *
  * @author Akash Yadav
  */
@@ -85,7 +85,7 @@ object BuildConfig {
   const val ABI_X86_AAPT2_CHECKSUMS =
       "2faeb6491190022c2fe33be4a6393413293bf9066fe82224a3f32f3621ca26c9"
 
-  /*com.itsaky.androidide.build.config.config.kt
+  /*com.zerostudio.idea.build.config.config.kt
    * The minimum Android Gradle Plugin version which is supported by AndroidIDE. */
   const val AGP_VERSION_MINIMUM = "7.2.0"
 
@@ -93,7 +93,7 @@ object BuildConfig {
   /** The gradle/wrapper/gradle-wrapper.properties used to create the Android project template */
   private const val GRADLE_wrapper_VERSION = "7.4.2"
   /*git ci
-   *com.itsaky.androidide.build.config.ProjectConfig*/
+   *com.zerostudio.idea.build.config.ProjectConfig*/
   const val REPO_HOST = "github.com"
   const val REPO_OWNER = "msmt2018"
   const val REPO_NAME = "ZeroStudio"
