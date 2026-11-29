@@ -54,9 +54,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.res.stringResource
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
-import com.zerostudio.idea.activities.editor.ProjectHandlerActivity
 import com.zerostudio.idea.lookup.Lookup
-import com.zerostudio.idea.lsp.IDELanguageClientImpl
 import com.zerostudio.idea.monitor.EditorHotClassStat
 import com.zerostudio.idea.monitor.EditorPssBreakdownStat
 import com.zerostudio.idea.monitor.EditorProcessApmMonitor
@@ -151,8 +149,6 @@ class EditorProcessApmFragment : Fragment() {
 
   private fun runInAppSelfCleanup() {
     viewLifecycleOwner.lifecycleScope.launch {
-      (activity as? ProjectHandlerActivity)?.stopLanguageServers()
-      IDELanguageClientImpl.shutdown()
       (Lookup.getDefault().lookup(BuildService.KEY_BUILD_SERVICE) as? BuildService)
           ?.cleanupIdleResources("apm-menu-self-clean")
       Runtime.getRuntime().gc()

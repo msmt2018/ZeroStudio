@@ -62,22 +62,16 @@ import com.zerostudio.idea.R
 import com.zerostudio.idea.R.string
 import com.zerostudio.idea.actions.ActionItem.Location.EDITOR_FILE_TABS
 import com.zerostudio.idea.actions.menu.EditorLineOperations
-import com.zerostudio.idea.adapters.DiagnosticsAdapter
 import com.zerostudio.idea.adapters.SearchListAdapter
 import com.zerostudio.idea.app.EdgeToEdgeIDEActivity
 import com.zerostudio.idea.databinding.ActivityEditorBinding
 import com.zerostudio.idea.databinding.ContentEditorBinding
-import com.zerostudio.idea.databinding.LayoutDiagnosticInfoBinding
 import com.zerostudio.idea.events.InstallationResultEvent
 import com.zerostudio.idea.fragments.SearchResultFragment
 import com.zerostudio.idea.fragments.sidebar.EditorSidebarFragment
 import com.zerostudio.idea.fragments.sidebar.FileTreeFragment
 import com.zerostudio.idea.handlers.EditorActivityLifecyclerObserver
-import com.zerostudio.idea.handlers.LspHandler.registerLanguageServers
-import com.zerostudio.idea.interfaces.DiagnosticClickListener
 import com.zerostudio.idea.lookup.Lookup
-import com.zerostudio.idea.lsp.models.DiagnosticItem
-import com.zerostudio.idea.models.DiagnosticGroup
 import com.zerostudio.idea.models.OpenedFile
 import com.zerostudio.idea.models.Range
 import com.zerostudio.idea.models.SearchResult
@@ -127,10 +121,9 @@ import org.slf4j.LoggerFactory
  */
 @Suppress("MemberVisibilityCanBePrivate")
 abstract class BaseEditorActivity :
-    EdgeToEdgeIDEActivity(), TabLayout.OnTabSelectedListener, DiagnosticClickListener {
+    EdgeToEdgeIDEActivity(), TabLayout.OnTabSelectedListener {
 
   protected val mLifecycleObserver = EditorActivityLifecyclerObserver()
-  protected var diagnosticInfoBinding: LayoutDiagnosticInfoBinding? = null
   protected var filesTreeFragment: FileTreeFragment? = null
   // 改为每次都从 view 实时读取, 不要缓存. EditorBottomSheet 在 onFinishInflate
   // 时会把默认的 BottomSheetBehavior 替换为 SymbolInputAwareBottomSheetBehavior;
@@ -347,7 +340,6 @@ abstract class BaseEditorActivity :
 
   override fun bindLayout(): View {
     this._binding = ActivityEditorBinding.inflate(layoutInflater)
-    this.diagnosticInfoBinding = this.content.diagnosticInfo
     return this.binding.root
   }
 
@@ -445,7 +437,6 @@ abstract class BaseEditorActivity :
       if (!isDestroying && !isFinishing) super.invalidateOptionsMenu()
     }
 
-    registerLanguageServers(this)
 
     if (savedInstanceState != null && savedInstanceState.containsKey(KEY_PROJECT_PATH)) {
       IProjectManager.getInstance().openProject(savedInstanceState.getString(KEY_PROJECT_PATH)!!)
@@ -461,8 +452,7 @@ abstract class BaseEditorActivity :
       content.tabs.addOnTabSelectedListener(this)
       setupViews()
       setupContainers()
-      setupDiagnosticInfo()
-      setupMemUsageChart()
+        setupMemUsageChart()
       watchMemory()
     }
   }
@@ -640,20 +630,6 @@ abstract class BaseEditorActivity :
     createMenu(this, tab.view, EDITOR_FILE_TABS, true).show()
   }
 
-  override fun onGroupClick(group: DiagnosticGroup?) {
-    if (isDestroying || _binding == null) return
-    if (group?.file?.exists() == true && FileUtils.isUtf8(group.file)) {
-      doOpenFile(group.file, null)
-      hideBottomSheet()
-    }
-  }
-
-  override fun onDiagnosticClick(file: File, diagnostic: DiagnosticItem) {
-    if (isDestroying || _binding == null) return
-    doOpenFile(file, diagnostic.range)
-    hideBottomSheet()
-  }
-
   open fun handleSearchResults(map: Map<File, List<SearchResult>>?) {
     if (isDestroying || _binding == null) return
     val results = map ?: emptyMap()
@@ -676,11 +652,6 @@ abstract class BaseEditorActivity :
   open fun setSearchResultAdapter(adapter: SearchListAdapter) {
     if (isDestroying || _binding == null) return
     content.bottomSheet.setSearchResultAdapter(adapter)
-  }
-
-  open fun setDiagnosticsAdapter(adapter: DiagnosticsAdapter) {
-    if (isDestroying || _binding == null) return
-    content.bottomSheet.setDiagnosticsAdapter(adapter)
   }
 
   open fun hideBottomSheet() {
@@ -711,11 +682,6 @@ abstract class BaseEditorActivity :
     if (isDestroying || _binding == null) return
     content.bottomSheet.tryExpandSheetFromControl()
     content.bottomSheet.selectTabByFragmentClass(fragmentClass)
-  }
-
-  open fun handleDiagnosticsResultVisibility(errorVisible: Boolean) {
-    if (isDestroying || _binding == null) return
-    content.bottomSheet.handleDiagnosticsResultVisibility(errorVisible)
   }
 
   open fun handleSearchResultVisibility(errorVisible: Boolean) {
@@ -987,20 +953,8 @@ abstract class BaseEditorActivity :
     }
   }
 
-  private fun setupDiagnosticInfo() {
-    if (diagnosticInfoBinding == null) return
-    val gd = GradientDrawable()
-    gd.shape = GradientDrawable.RECTANGLE
-    gd.setColor(-0xdededf)
-    gd.setStroke(1, -0x1)
-    gd.cornerRadius = 8f
-    diagnosticInfoBinding?.root?.background = gd
-    diagnosticInfoBinding?.root?.visibility = View.GONE
-  }
-
   private fun setupContainers() {
     if (_binding == null) return
-    handleDiagnosticsResultVisibility(true)
     handleSearchResultVisibility(true)
   }
 

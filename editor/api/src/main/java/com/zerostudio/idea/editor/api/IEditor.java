@@ -96,14 +96,14 @@ public interface IEditor {
    *
    * @return The {@link Range} of the cursor.
    */
-  Range getCursorLSPRange();
+  Range getCursorRange();
   
   /**
    * Get the cursor's position in the form of {@link Position}.
    *
    * @return The {@link Position} of the cursor.
    */
-  Position getCursorLSPPosition();
+  Position getCursorPosition();
   
   /**
    * Validates the range if it is invalid and returns a valid range.

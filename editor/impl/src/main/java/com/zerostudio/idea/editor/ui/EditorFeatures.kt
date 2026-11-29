@@ -88,14 +88,14 @@ class EditorFeatures(var editor: IDEEditor? = null) : IEditor {
     }
   }
 
-  override fun getCursorLSPRange(): Range =
+  override fun getCursorRange(): Range =
       withEditor {
         val end =
             cursor.right().let { Position(line = it.line, column = it.column, index = it.index) }
-        return@withEditor Range(cursorLSPPosition, end)
+        return@withEditor Range(cursorPosition, end)
       } ?: Range.NONE
 
-  override fun getCursorLSPPosition(): Position =
+  override fun getCursorPosition(): Position =
       withEditor {
         return@withEditor cursor.left().let {
           Position(line = it.line, column = it.column, index = it.index)

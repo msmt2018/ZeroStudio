@@ -28,9 +28,7 @@ import androidx.annotation.StringRes
 import com.blankj.utilcode.util.FileUtils
 import com.blankj.utilcode.util.SizeUtils
 import com.zerostudio.idea.editor.R.string
-import com.zerostudio.idea.editor.adapters.CompletionListAdapter
 import com.zerostudio.idea.editor.api.IEditor
-import com.zerostudio.idea.editor.api.ILspEditor
 import com.zerostudio.idea.editor.language.IDELanguage
 import com.zerostudio.idea.editor.language.cpp.CppLanguage
 import com.zerostudio.idea.editor.language.groovy.GroovyLanguage
@@ -43,43 +41,11 @@ import com.zerostudio.idea.editor.snippets.FileVariableResolver
 import com.zerostudio.idea.editor.snippets.WorkspaceVariableResolver
 import com.zerostudio.idea.editor.ui.gutter.BreakpointGutterDelegate
 import com.zerostudio.idea.editor.ui.gutter.BreakpointGutterStates
-import com.zerostudio.idea.eventbus.events.editor.ChangeType
 import com.zerostudio.idea.eventbus.events.editor.ColorSchemeInvalidatedEvent
-import com.zerostudio.idea.eventbus.events.editor.DocumentChangeEvent
-import com.zerostudio.idea.eventbus.events.editor.DocumentCloseEvent
-import com.zerostudio.idea.eventbus.events.editor.DocumentOpenEvent
-import com.zerostudio.idea.eventbus.events.editor.DocumentSaveEvent
-import com.zerostudio.idea.eventbus.events.editor.DocumentSelectedEvent
-import com.zerostudio.idea.flashbar.Flashbar
-import com.zerostudio.idea.lsp.api.ILanguageClient
-import com.zerostudio.idea.lsp.api.ILanguageServer
-import com.zerostudio.idea.lsp.java.utils.CancelChecker
-import com.zerostudio.idea.lsp.models.CodeActionItem
-import com.zerostudio.idea.lsp.models.Command
-import com.zerostudio.idea.lsp.models.ExecuteCommandParams
-import com.zerostudio.idea.lsp.models.DefinitionParams
-import com.zerostudio.idea.lsp.models.DefinitionResult
-import com.zerostudio.idea.lsp.models.ExpandSelectionParams
-import com.zerostudio.idea.lsp.models.ReferenceParams
-import com.zerostudio.idea.lsp.models.ReferenceResult
-import com.zerostudio.idea.lsp.models.ShowDocumentParams
-import com.zerostudio.idea.lsp.models.SignatureHelp
-import com.zerostudio.idea.lsp.models.SignatureHelpParams
-import com.zerostudio.idea.lsp.models.WorkspaceEdit
-import com.zerostudio.idea.models.Position
-import com.zerostudio.idea.models.Range
 import com.zerostudio.idea.preferences.internal.EditorPreferences
-import com.zerostudio.idea.progress.ICancelChecker
 import com.zerostudio.idea.syntax.colorschemes.DynamicColorScheme
 import com.zerostudio.idea.syntax.colorschemes.SchemeAndroidIDE
-import com.zerostudio.idea.tasks.JobCancelChecker
 import com.zerostudio.idea.tasks.cancelIfActive
-import com.zerostudio.idea.tasks.launchAsyncWithProgress
-import com.zerostudio.idea.utils.DocumentUtils
-import com.zerostudio.idea.utils.flashError
-import com.zerostudio.idea.utils.flashInfo
-import io.github.rosemoe.sora.event.ContentChangeEvent
-import io.github.rosemoe.sora.event.SelectionChangeEvent
 import io.github.rosemoe.sora.lang.EmptyLanguage
 import io.github.rosemoe.sora.lang.Language
 import io.github.rosemoe.sora.text.UndoManager
@@ -87,7 +53,6 @@ import io.github.rosemoe.sora.widget.CodeEditor
 import io.github.rosemoe.sora.widget.EditorRenderer
 import io.github.rosemoe.sora.widget.EditorSearcher
 import io.github.rosemoe.sora.widget.IDEEditorSearcher
-import io.github.rosemoe.sora.widget.component.EditorAutoCompletion
 import io.github.rosemoe.sora.widget.component.EditorBuiltinComponent
 import io.github.rosemoe.sora.widget.component.EditorTextActionWindow
 import java.io.File
@@ -121,7 +86,7 @@ constructor(
     defStyleAttr: Int = 0,
     defStyleRes: Int = 0,
     private val editorFeatures: EditorFeatures = EditorFeatures(),
-) : CodeEditor(context, attrs, defStyleAttr, defStyleRes), IEditor by editorFeatures, ILspEditor {
+) : CodeEditor(context, attrs, defStyleAttr, defStyleRes), IEditor by editorFeatures {
 
   /**
    * A callback interface to notify the host (usually an Activity) about file modification status
@@ -136,15 +101,10 @@ constructor(
   @Suppress("PropertyName") internal var _file: File? = null
 
   private var _actionsMenu: EditorActionsMenu? = null
-  private var _signatureHelpWindow: SignatureHelpWindow? = null
-  private var _diagnosticWindow: DiagnosticWindow? = null
-  private var fileVersion = 0
 
   private var mLastSaveHistoryIndex: Int = 0
   private var mUndoManagerField: Field? = null
 
-  @Volatile private var selectionEventVersion = 0L
-  private var selectionChangeJob: Job? = null
 
   // ---- 断点列渲染委托 ----
   // 由 core/app 的 BreakpointGutterManager 设置, 桥接断点数据到 IDEEditorRenderer。
@@ -231,95 +191,21 @@ constructor(
     return firstRow + (y / rowHeight).toInt()
   }
 
-  private fun processSelectionChange() {
-    // Safe check for language client before accessing
-    val client = languageClient
-    if (client == null || isReleased) return
-
-    val cursor = this.cursor ?: return
-
-    if (cursor.isSelected || _signatureHelpWindow?.isShowing == true) {
-      return
-    }
-    diagnosticWindow.showDiagnostic(
-        languageClient?.getDiagnosticAt(file, cursor.leftLine, cursor.leftColumn)
-    )
-
-    // Simple hover tooltip: request hover from server and show as a transient flashbar
-    val server = languageServer ?: return
-    val f = file ?: return
-    val pos = cursorLSPPosition
-    editorScope.launch(Dispatchers.Default) {
-      val content =
-          safeGet("hover request") {
-            val params = DefinitionParams(f.toPath(), pos, JobCancelChecker())
-            server.hover(params)
-          }
-      content ?: return@launch
-      val text = content.value
-      if (text.isNullOrBlank()) return@launch
-      withContext(Dispatchers.Main) {
-        // Show brief tooltip using Flashbar
-        com.zerostudio.idea.utils.dismissFlashbar()
-        (context as? android.app.Activity)?.flashInfo(text)
-      }
-    }
-  }
-
-  private fun scheduleSelectionChangeProcessing() {
-    selectionEventVersion++
-    if (selectionChangeJob?.isActive == true) return
-    selectionChangeJob =
-        editorScope.launch(Dispatchers.Main.immediate) {
-          var observedVersion = selectionEventVersion
-          while (isActive) {
-            delay(SELECTION_CHANGE_DELAY)
-            if (isReleased) break
-            val latestVersion = selectionEventVersion
-            if (latestVersion != observedVersion) {
-              observedVersion = latestVersion
-              continue
-            }
-            processSelectionChange()
-            break
-          }
-        }
-  }
-
   /**
    * The [CoroutineScope] for the editor. All the jobs in this scope are cancelled when the editor
    * is released.
    */
   val editorScope = CoroutineScope(Dispatchers.Default + CoroutineName("IDEEditor"))
 
-  protected val eventDispatcher = EditorEventDispatcher()
 
   private var setupTsLanguageJob: Job? = null
-  private var sigHelpCancelChecker: ICancelChecker? = null
 
-  var languageServer: ILanguageServer? = null
-    private set
-
-  var languageClient: ILanguageClient? = null
-    private set
 
   /** Whether the cursor position change animation is enabled for the editor. */
   var isEnsurePosAnimEnabled = true
 
   /** The text searcher for the editor. */
   lateinit var searcher: IDEEditorSearcher
-
-  /** The signature help window for the editor. */
-  val signatureHelpWindow: SignatureHelpWindow
-    get() {
-      return _signatureHelpWindow ?: SignatureHelpWindow(this).also { _signatureHelpWindow = it }
-    }
-
-  /** The diagnostic window for the editor. */
-  val diagnosticWindow: DiagnosticWindow
-    get() {
-      return _diagnosticWindow ?: DiagnosticWindow(this).also { _diagnosticWindow = it }
-    }
 
   companion object {
 
@@ -343,8 +229,6 @@ constructor(
   init {
     run {
       editorFeatures.editor = this
-      eventDispatcher.editor = this
-      eventDispatcher.init(editorScope)
       initEditor()
     }
   }
@@ -356,211 +240,9 @@ constructor(
     }
 
     this._file = file
-    file?.also { dispatchDocumentOpenEvent() }
-  }
-
-  override fun setLanguageServer(server: ILanguageServer?) {
-    if (isReleased) {
-      return
-    }
-    this.languageServer = server
-    server?.also {
-      this.languageClient = it.client
-      snippetController.apply {
-        fileVariableResolver = FileVariableResolver(this@IDEEditor)
-        workspaceVariableResolver = WorkspaceVariableResolver()
-      }
-    }
-  }
-
-  override fun setLanguageClient(client: ILanguageClient?) {
-    if (isReleased) {
-      return
-    }
-    this.languageClient = client
-  }
-
-  override fun executeCommand(command: Command?) {
-    if (isReleased) {
-      return
-    }
-    if (command == null) {
-      log.warn("Cannot execute command in editor. Command is null.")
-      return
-    }
-
-    log.info(String.format("Executing command '%s' for completion item.", command.title))
-    when (command.command) {
-      Command.TRIGGER_COMPLETION -> {
-        val completion = getComponent(EditorAutoCompletion::class.java)
-        completion.requireCompletion()
-      }
-
-      Command.TRIGGER_PARAMETER_HINTS -> signatureHelp()
-      Command.FORMAT_CODE -> formatCodeAsync()
-      else -> executeServerCommand(command)
-    }
-  }
-
-  private fun executeServerCommand(command: Command) {
-    val languageServer = this.languageServer
-    if (languageServer == null) {
-      log.warn(
-          "Cannot execute LSP command '{}'. No language server is attached to the editor.",
-          command.command,
-      )
-      return
-    }
-
-    editorScope.launch(Dispatchers.Default) {
-      val params = ExecuteCommandParams(command.command, command.arguments)
-      val result =
-          safeGet("workspace/executeCommand '${command.command}'") {
-            languageServer.executeCommand(params)
-          }
-
-      withContext(Dispatchers.Main) {
-        handleExecuteCommandResult(command, result)
-      }
-    }
-  }
-
-  private fun handleExecuteCommandResult(command: Command, result: Any?) {
-    if (isReleased || result == null) {
-      return
-    }
-
-    val client = languageClient ?: languageServer?.client
-    when (result) {
-      is WorkspaceEdit -> {
-        if (client?.applyWorkspaceEdit(result) != true) {
-          log.warn(
-              "workspace/executeCommand '{}' returned a WorkspaceEdit that the client did not apply.",
-              command.command,
-          )
-        }
-      }
-
-      is CodeActionItem -> client?.performCodeAction(result)
-      else -> log.debug(
-          "workspace/executeCommand '{}' completed with result type '{}'.",
-          command.command,
-          result::class.java.name,
-      )
-    }
-  }
-
-  override fun signatureHelp() {
-    if (isReleased) {
-      return
-    }
-    val languageServer = this.languageServer ?: return
-    val file = this.file ?: return
-
-    // Check if client is available
-    this.languageClient ?: return
-
-    sigHelpCancelChecker?.also { it.cancel() }
-
-    val cancelChecker = JobCancelChecker().also { this.sigHelpCancelChecker = it }
-
-    editorScope
-        .launch(Dispatchers.Default) {
-          cancelChecker.job = coroutineContext[Job]
-
-          // [FIXED] Removed the `content = text` parameter which caused the compilation error.
-          // SignatureHelpParams usually expects (path, position, cancelChecker).
-          val help =
-              safeGet("signature help request") {
-                val params =
-                    SignatureHelpParams(
-                        file = file.toPath(),
-                        position = cursorLSPPosition,
-                        content = text,
-                        cancelChecker = cancelChecker,
-                    )
-                languageServer.signatureHelp(params)
-              }
-
-          withContext(Dispatchers.Main) { showSignatureHelp(help) }
-        }
-        .logError("signature help request")
-  }
-
-  override fun showSignatureHelp(help: SignatureHelp?) {
-    if (isReleased) {
-      return
-    }
-    signatureHelpWindow.setupAndDisplay(help)
-  }
-
-  override fun findDefinition() {
-    if (isReleased) {
-      return
-    }
-    val languageServer = this.languageServer ?: return
-    val file = file ?: return
-
-    launchCancellableAsyncWithProgress(string.msg_finding_definition) { _, cancelChecker ->
-          val result =
-              safeGet("definition request") {
-                val params = DefinitionParams(file.toPath(), cursorLSPPosition, cancelChecker)
-                languageServer.findDefinition(params)
-              }
-
-          onFindDefinitionResult(result)
-        }
-        ?.logError("definition request")
-  }
-
-  override fun findReferences() {
-    if (isReleased) {
-      return
-    }
-    val languageServer = this.languageServer ?: return
-    val file = file ?: return
-
-    launchCancellableAsyncWithProgress(string.msg_finding_references) { _, cancelChecker ->
-          val result =
-              safeGet("references request") {
-                val params = ReferenceParams(file.toPath(), cursorLSPPosition, true, cancelChecker)
-                languageServer.findReferences(params)
-              }
-
-          onFindReferencesResult(result)
-        }
-        ?.logError("references request")
-  }
-
-  override fun expandSelection() {
-    if (isReleased) {
-      return
-    }
-    val languageServer = this.languageServer ?: return
-    val file = file ?: return
-
-    launchCancellableAsyncWithProgress(string.please_wait) { _, _ ->
-          val initialRange = cursorLSPRange
-          val result =
-              safeGet("expand selection request") {
-                val params = ExpandSelectionParams(file.toPath(), initialRange)
-                languageServer.expandSelection(params)
-              } ?: initialRange
-
-          withContext(Dispatchers.Main) { setSelection(result) }
-        }
-        ?.logError("expand selection request")
   }
 
   override fun ensureWindowsDismissed() {
-    if (_diagnosticWindow?.isShowing == true) {
-      _diagnosticWindow?.dismiss()
-    }
-
-    if (_signatureHelpWindow?.isShowing == true) {
-      _signatureHelpWindow?.dismiss()
-    }
-
     if (_actionsMenu?.isShowing == true) {
       _actionsMenu?.dismiss()
     }
@@ -599,23 +281,11 @@ constructor(
     _actionsMenu?.destroy()
 
     _actionsMenu = null
-    _signatureHelpWindow = null
-    _diagnosticWindow = null
-
-    languageServer = null
-    languageClient = null
-
     _file = null
-    fileVersion = 0
     markUnmodified()
 
     editorFeatures.editor = null
-    eventDispatcher.editor = null
 
-    eventDispatcher.destroy()
-
-    selectionChangeJob?.cancel()
-    selectionChangeJob = null
 
     setupTsLanguageJob?.cancel(CancellationException("Editor is releasing resources."))
 
@@ -685,26 +355,6 @@ constructor(
     }
   }
 
-  /** Analyze the opened file and publish the diagnostics result. */
-  open fun analyze() {
-    if (isReleased) {
-      return
-    }
-    if (editorLanguage !is IDELanguage) {
-      return
-    }
-
-    val languageServer = languageServer ?: return
-    val file = file ?: return
-
-    editorScope
-        .launch {
-          val result = safeGet("LSP file analysis") { languageServer.analyze(file.toPath()) }
-          languageClient?.publishDiagnostics(result)
-        }
-        .logError("LSP file analysis")
-  }
-
   fun markUnmodified() {
     if (isReleased || text == null) {
       return
@@ -736,37 +386,13 @@ constructor(
           return
         }
 
-    dispatchDocumentCloseEvent()
 
     _actionsMenu?.unsubscribeEvents()
-    selectionChangeJob?.cancel()
-    selectionChangeJob = null
 
     ensureWindowsDismissed()
   }
 
   /** Called when this editor is selected and visible to the user. */
-  open fun onEditorSelected() {
-    if (isReleased) {
-      return
-    }
-
-    file ?: return
-    dispatchDocumentSelectedEvent()
-  }
-
-  /** Dispatches the [DocumentSaveEvent] for this editor. */
-  open fun dispatchDocumentSaveEvent() {
-    markUnmodified()
-    if (isReleased) {
-      return
-    }
-    if (file == null) {
-      return
-    }
-    eventDispatcher.dispatch(DocumentSaveEvent(file!!.toPath()))
-  }
-
   /**
    * Called when the color scheme has been invalidated. This usually happens when the user reloads
    * the color schemes.
@@ -911,44 +537,12 @@ constructor(
     val backgroundColor = getSystemBackgroundColor()
     setBackgroundColor(backgroundColor)
 
-    val window = EditorCompletionWindow(this)
-    window.setAdapter(CompletionListAdapter())
-    replaceComponent(EditorAutoCompletion::class.java, window)
-
     getComponent(EditorTextActionWindow::class.java).isEnabled = false
 
     // [Performance] Cache render nodes for long lines to avoid lag on huge files
     props.cacheRenderNodeForLongLines = true
     // [Feature] Enable fast deletion of empty lines
     props.deleteEmptyLineFast = true
-
-    subscribeEvent(ContentChangeEvent::class.java) { event, _ ->
-      if (isReleased) {
-        return@subscribeEvent
-      }
-
-      // Notify UI about modification
-      (context as? ModificationCallback)?.onFileModified(this.file)
-
-      file ?: return@subscribeEvent
-
-      editorScope.launch {
-        dispatchDocumentChangeEvent(event)
-        checkForSignatureHelp(event)
-      }
-    }
-
-    subscribeEvent(SelectionChangeEvent::class.java) { _, _ ->
-      if (isReleased) {
-        return@subscribeEvent
-      }
-
-      if (_diagnosticWindow?.isShowing == true) {
-        _diagnosticWindow?.dismiss()
-      }
-
-      scheduleSelectionChangeProcessing()
-    }
 
     registerToEventBusIfNeeded()
   }
@@ -1003,235 +597,6 @@ constructor(
     } catch (e: Exception) {
       log.error("Failed to get value of 'stackPointer' from UndoManager", e)
       -1
-    }
-  }
-
-  private inline fun launchCancellableAsyncWithProgress(
-      @StringRes message: Int,
-      crossinline action:
-          suspend CoroutineScope.(flashbar: Flashbar, cancelChecker: ICancelChecker) -> Unit,
-  ): Job? {
-    if (isReleased) {
-      return null
-    }
-
-    return editorScope.launchAsyncWithProgress(
-        configureFlashbar = { builder, cancelChecker ->
-          configureFlashbar(builder, message, cancelChecker)
-        },
-        action = action,
-    )
-  }
-
-  protected open suspend fun onFindDefinitionResult(
-      result: DefinitionResult?,
-  ) =
-      withContext(Dispatchers.Main) {
-        if (isReleased) {
-          return@withContext
-        }
-
-        val client = languageClient
-        if (client == null) {
-          log.error("No language client found to handle the definitions result")
-          return@withContext
-        }
-
-        if (result == null) {
-          // Log warning but maybe not flash error to user to avoid spam if it just didn't find
-          // anything
-          log.warn("Definitions result from language server was null")
-          flashError(string.msg_no_definition)
-          return@withContext
-        }
-
-        val locations = result.locations
-        if (locations.isEmpty()) {
-          log.info("No definitions found")
-          flashError(string.msg_no_definition)
-          return@withContext
-        }
-
-        if (locations.size != 1) {
-          client.showLocations(locations)
-          return@withContext
-        }
-
-        val (file1, range) = locations[0]
-        val currentFile = file
-        if (currentFile != null && DocumentUtils.isSameFile(file1, currentFile.toPath())) {
-          setSelection(range)
-          return@withContext
-        }
-
-        client.showDocument(ShowDocumentParams(file1, range))
-      }
-
-  protected open suspend fun onFindReferencesResult(result: ReferenceResult?) =
-      withContext(Dispatchers.Main) {
-        if (isReleased) {
-          return@withContext
-        }
-
-        val client = languageClient
-        if (client == null) {
-          log.error("No language client found to handle the references result")
-          return@withContext
-        }
-
-        if (result == null) {
-          log.warn("References result from language server was null")
-          flashError(string.msg_no_references)
-          return@withContext
-        }
-
-        val locations = result.locations
-        if (locations.isEmpty()) {
-          log.info("No references found")
-          flashError(string.msg_no_references)
-          return@withContext
-        }
-
-        if (locations.size == 1) {
-          val (file1, range) = locations[0]
-          val currentFile = file
-          if (currentFile != null && DocumentUtils.isSameFile(file1, currentFile.toPath())) {
-            setSelection(range)
-            return@withContext
-          }
-        }
-
-        client.showLocations(locations)
-      }
-
-  protected open fun dispatchDocumentOpenEvent() {
-    if (isReleased) {
-      return
-    }
-
-    val file = this.file ?: return
-
-    this.fileVersion = 0
-
-    val openEvent = DocumentOpenEvent(file.toPath(), text.toString(), fileVersion)
-
-    eventDispatcher.dispatch(openEvent)
-  }
-
-  protected open fun dispatchDocumentChangeEvent(event: ContentChangeEvent) {
-    if (isReleased) {
-      return
-    }
-
-    val file = file?.toPath() ?: return
-    var type = ChangeType.INSERT
-    if (event.action == ContentChangeEvent.ACTION_DELETE) {
-      type = ChangeType.DELETE
-    } else if (event.action == ContentChangeEvent.ACTION_SET_NEW_TEXT) {
-      type = ChangeType.NEW_TEXT
-    }
-    var changeDelta = if (type == ChangeType.NEW_TEXT) 0 else event.changedText.length
-    if (type == ChangeType.DELETE) {
-      changeDelta = -changeDelta
-    }
-    val start = event.changeStart
-    val end = event.changeEnd
-    val changeRange =
-        Range(
-            Position(start.line, start.column, start.index),
-            Position(end.line, end.column, end.index),
-        )
-    val changedText = event.changedText.toString()
-    val changeEvent =
-        DocumentChangeEvent(
-            file,
-            changedText,
-            text.toString(),
-            ++fileVersion,
-            type,
-            changeDelta,
-            changeRange,
-        )
-
-    eventDispatcher.dispatch(changeEvent)
-  }
-
-  protected open fun dispatchDocumentSelectedEvent() {
-    if (isReleased) {
-      return
-    }
-    val file = file ?: return
-    eventDispatcher.dispatch(DocumentSelectedEvent(file.toPath()))
-  }
-
-  protected open fun dispatchDocumentCloseEvent() {
-    if (isReleased) {
-      return
-    }
-    val file = file ?: return
-
-    eventDispatcher.dispatch(DocumentCloseEvent(file.toPath(), cursorLSPRange))
-  }
-
-  /**
-   * Checks if the content change event should trigger signature help. Signature help trigger
-   * characters are :
-   * * `'('` (parentheses)
-   * * `','` (comma)
-   *
-   * @param event The content change event.
-   */
-  private fun checkForSignatureHelp(event: ContentChangeEvent) {
-    if (isReleased) {
-      return
-    }
-    if (languageServer == null) {
-      return
-    }
-    val changeLength = event.changedText.length
-    if (event.action != ContentChangeEvent.ACTION_INSERT || changeLength < 1 || changeLength > 2) {
-      // change length will be 1 if ',' is inserted
-      // changeLength will be 2 as '(' and ')' are inserted at the same time
-      return
-    }
-
-    val ch = event.changedText[0]
-    if (ch == '(' || ch == ',') {
-      signatureHelp()
-    }
-  }
-
-  private fun configureFlashbar(
-      builder: Flashbar.Builder,
-      @StringRes message: Int,
-      cancelChecker: ICancelChecker,
-  ) {
-    builder.message(message).primaryActionText(android.R.string.cancel).primaryActionTapListener {
-        bar: Flashbar ->
-      cancelChecker.cancel()
-      bar.dismiss()
-    }
-  }
-
-  private inline fun <T> safeGet(name: String, action: () -> T): T? {
-    return try {
-      action()
-    } catch (err: Throwable) {
-      logError(err, name)
-      null
-    }
-  }
-
-  private fun Job.logError(action: String): Job = apply {
-    invokeOnCompletion { err -> logError(err, action) }
-  }
-
-  private fun logError(err: Throwable?, action: String) {
-    err ?: return
-    if (CancelChecker.isCancelled(err)) {
-      log.warn("{} has been cancelled", action)
-    } else {
-      log.error("{} failed", action)
     }
   }
 

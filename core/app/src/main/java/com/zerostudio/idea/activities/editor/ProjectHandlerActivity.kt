@@ -34,11 +34,7 @@ import com.zerostudio.idea.databinding.LayoutSearchProjectBinding
 import com.zerostudio.idea.flashbar.Flashbar
 import com.zerostudio.idea.fragments.sheets.ProgressSheet
 import com.zerostudio.idea.handlers.EditorBuildEventListener
-import com.zerostudio.idea.handlers.LspHandler.connectClient
-import com.zerostudio.idea.handlers.LspHandler.destroyLanguageServers
 import com.zerostudio.idea.lookup.Lookup
-import com.zerostudio.idea.lsp.IDELanguageClientImpl
-import com.zerostudio.idea.lsp.java.utils.CancelChecker
 import com.zerostudio.idea.preferences.internal.GeneralPreferences
 import com.zerostudio.idea.projects.GradleProject
 import com.zerostudio.idea.projects.builder.BuildService
@@ -186,19 +182,7 @@ abstract class ProjectHandlerActivity : BaseEditorActivity() {
       closeProject(false)
     }
 
-    if (IDELanguageClientImpl.isInitialized()) {
-      IDELanguageClientImpl.shutdown()
-    }
-
     super.preDestroy()
-
-    if (isDestroying) {
-      try {
-        stopLanguageServers()
-      } catch (err: Exception) {
-        log.error("Failed to stop editor services.")
-      }
-    }
 
     try {
       unbindService(buildServiceConnection)
@@ -299,7 +283,6 @@ abstract class ProjectHandlerActivity : BaseEditorActivity() {
       log.error("Gradle build service doesn't exist or the IDE is not allowed to access it.")
     }
 
-    initLspClient()
   }
 
   /**
@@ -373,9 +356,6 @@ abstract class ProjectHandlerActivity : BaseEditorActivity() {
       log.error("GradleProject directory does not exist. Cannot initialize project")
       return
     }
-
-    // 尽量在工程初始化流程最早阶段拉起 Kotlin LSP，避免等待 Gradle model 完成后才启动。
-    com.zerostudio.idea.lsp.kotlin.KotlinLspIntegration.setup(this@ProjectHandlerActivity)
 
     if (editorViewModel.isInitializing) {
       log.warn("Project initialization already in progress. Skipping duplicate request.")
@@ -463,14 +443,6 @@ abstract class ProjectHandlerActivity : BaseEditorActivity() {
     // Release reference to server listener in order to prevent memory leak
     (Lookup.getDefault().lookup(BuildService.KEY_BUILD_SERVICE) as? GradleBuildService?)
         ?.setServerListener(null)
-  }
-
-  fun stopLanguageServers() {
-    try {
-      destroyLanguageServers(isChangingConfigurations)
-    } catch (err: Throwable) {
-      log.error("Unable to stop editor services. Please report this issue.", err)
-    }
   }
 
   protected fun onGradleBuildServiceConnected(service: GradleBuildService) {
@@ -884,13 +856,6 @@ abstract class ProjectHandlerActivity : BaseEditorActivity() {
       closeProject(true)
     }
     builder.show()
-  }
-
-  private fun initLspClient() {
-    if (!IDELanguageClientImpl.isInitialized()) {
-      IDELanguageClientImpl.initialize(this as EditorHandlerActivity)
-    }
-    connectClient(IDELanguageClientImpl.getInstance())
   }
 
   open fun getProgressSheet(msg: Int): ProgressSheet? {

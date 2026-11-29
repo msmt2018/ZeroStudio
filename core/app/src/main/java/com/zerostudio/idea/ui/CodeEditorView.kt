@@ -37,26 +37,9 @@ import com.zerostudio.idea.editor.databinding.LayoutCodeEditorBinding
 import com.zerostudio.idea.editor.ui.EditorSearchLayout
 import com.zerostudio.idea.editor.ui.IDEEditor
 import com.zerostudio.idea.editor.ui.IDEEditor.Companion.createInputTypeFlags
-import com.zerostudio.idea.editor.ui.cleanupCompletionTooltips
-import com.zerostudio.idea.editor.ui.cleanupHoverTooltips
-import com.zerostudio.idea.editor.ui.clearDiagnostics
-import com.zerostudio.idea.editor.ui.initCompletionTooltips
-import com.zerostudio.idea.editor.ui.initDiagnosticHandling
-import com.zerostudio.idea.editor.ui.initHoverTooltips
-import com.zerostudio.idea.editor.ui.updateEditorDiagnostics
 import com.zerostudio.idea.editor.utils.ContentReadWrite.readContent
 import com.zerostudio.idea.editor.utils.ContentReadWrite.writeTo
 import com.zerostudio.idea.eventbus.events.preferences.PreferenceChangeEvent
-import com.zerostudio.idea.lsp.IDELanguageClientImpl
-import com.zerostudio.idea.lsp.api.ILanguageServer
-import com.zerostudio.idea.lsp.api.ILanguageServerRegistry
-import com.zerostudio.idea.lsp.java.JavaLanguageServer
-import com.zerostudio.idea.lsp.kotlin.KotlinLanguageServerImpl
-import com.zerostudio.idea.lsp.models.DiagnosticResult
-import com.zerostudio.idea.lsp.models.DocumentDiagnosticParams
-import com.zerostudio.idea.lsp.models.DocumentDiagnosticReportKind
-import com.zerostudio.idea.lsp.servers.toml.TomlServer
-import com.zerostudio.idea.lsp.xml.XMLLanguageServer
 import com.zerostudio.idea.models.Range
 import com.zerostudio.idea.preferences.internal.EditorPreferences
 import com.zerostudio.idea.syntax.colorschemes.SchemeAndroidIDE
@@ -89,7 +72,6 @@ import org.greenrobot.eventbus.Subscribe
 import org.greenrobot.eventbus.ThreadMode
 import org.slf4j.LoggerFactory
 
-import com.zerostudio.idea.lsp.clangd.ClangdLanguageServer
 
 /**
  * A view that handles opened code editor.
@@ -124,7 +106,6 @@ class CodeEditorView(context: Context, file: File, selection: Range) :
   private val searchLayout: EditorSearchLayout
     get() = checkNotNull(_searchLayout) { "Search layout has been destroyed" }
 
-  private var analysisJob: Job? = null
   private var isKeyboardVisible = false
   private var imeBottomInset = 0
   private var bottomBarHeight = 0
@@ -336,18 +317,6 @@ class CodeEditorView(context: Context, file: File, selection: Range) :
 
     readFileAndApplySelection(file, selection)
 
-    setupContentChangeListener()
-  }
-
-  private fun setupContentChangeListener() {
-    binding.editor.subscribeEvent(io.github.rosemoe.sora.event.ContentChangeEvent::class.java) {
-        event: io.github.rosemoe.sora.event.ContentChangeEvent,
-        _: Any? ->
-      val editorFile = binding.editor.file
-      if (editorFile != null && (editorFile.extension == "kt" || editorFile.extension == "kts")) {
-        startDiagnosticAnalysis(editorFile)
-      }
-    }
   }
 
   /**
@@ -402,15 +371,6 @@ class CodeEditorView(context: Context, file: File, selection: Range) :
   }
 
   /** Called when the editor has been selected and is visible to the user. */
-  fun onEditorSelected() {
-    _binding?.editor?.also {
-      if (IDELanguageClientImpl.isInitialized()) {
-        it.setLanguageClient(IDELanguageClientImpl.getInstance())
-      }
-      it.onEditorSelected()
-    } ?: run { log.warn("onEditorSelected() called but no editor instance is available") }
-  }
-
   /** Begins search mode and shows the [search layout][EditorSearchLayout]. */
   fun beginSearch() {
     if (_binding == null || _searchLayout == null) {
@@ -479,42 +439,6 @@ class CodeEditorView(context: Context, file: File, selection: Range) :
     return true
   }
 
-  private fun startDiagnosticAnalysis(file: File) {
-    // Cancel previous analysis
-    analysisJob?.cancel()
-
-    analysisJob = codeEditorScope.launch {
-      // Wait a bit for typing to finish
-      delay(500)
-
-      val editor = _binding?.editor ?: return@launch
-      val languageServer = editor.languageServer
-
-      if (languageServer != null) {
-        try {
-          val diagnostics =
-              if (languageServer.supportsDocumentDiagnostics()) {
-                val report =
-                    languageServer.documentDiagnostics(
-                        DocumentDiagnosticParams(file = file.toPath()))
-                if (report != null && report.kind == DocumentDiagnosticReportKind.FULL) {
-                  report.diagnostics
-                } else {
-                  emptyList()
-                }
-              } else {
-                val result = languageServer.analyze(file.toPath())
-                if (result != DiagnosticResult.NO_UPDATE) result.diagnostics else emptyList()
-              }
-
-          withContext(Dispatchers.Main) { editor.updateEditorDiagnostics(diagnostics) }
-        } catch (e: Exception) {
-          log.error("Failed to analyze file for diagnostics", e)
-        }
-      }
-    }
-  }
-
   private fun updateReadWriteProgress(progress: Int) {
     val binding = this.binding
     runOnUiThread {
@@ -575,50 +499,15 @@ class CodeEditorView(context: Context, file: File, selection: Range) :
   }
 
   private fun postRead(file: File) {
-    binding.editor.setupLanguage(file)
-    val languageServer = createLanguageServer(file)
-    binding.editor.setLanguageServer(languageServer)
-
-    if (IDELanguageClientImpl.isInitialized()) {
-      binding.editor.setLanguageClient(IDELanguageClientImpl.getInstance())
-    }
-
-    // File must be set only after setting the language server
-    // This will make sure that textDocument/didOpen is sent
     binding.editor.setFile(file)
-
-    // Initialize diagnostic handling for Kotlin files
-    if (file.extension == "kt" || file.extension == "kts") {
-      binding.editor.initDiagnosticHandling()
-      startDiagnosticAnalysis(file)
-    }
-    binding.editor.initCompletionTooltips()
+    binding.editor.setupLanguage(file)
     // if (LspUtils.isHoverEnabled() == true) {
-    binding.editor.initHoverTooltips()
     // }
 
     // do not pass this editor instance
     // symbol input must be updated for the current editor
     (context as? BaseEditorActivity?)?.refreshSymbolInput()
     (context as? Activity?)?.invalidateOptionsMenu()
-  }
-
-  private fun createLanguageServer(file: File): ILanguageServer? {
-    if (!file.isFile) {
-      return null
-    }
-
-    val serverID: String =
-        when (file.extension) {
-          "java" -> JavaLanguageServer.SERVER_ID
-          "xml" -> XMLLanguageServer.SERVER_ID
-          "kt",
-          "kts" -> KotlinLanguageServerImpl.SERVER_ID
-          "toml" -> TomlServer.SERVER_ID
-          "c", "C", "cpp", "Cpp", "cPp", "cpP", "CPp", "CpP", "cPP", "CPP", "cc", "Cc", "cC", "CC", "cxx", "Cxx", "cXx", "cxX", "CXX", "CxX", "cXX", "CPar", "c++", "C++", "h", "H", "hpp", "Hpp", "hPp", "hpP", "HPp", "HpP", "hPP", "HPP", "hxx", "Hxx", "in" ,"hXx", "hxX", "HXX", "HxX", "hXX", "HXX", "hh", "Hh", "hH", "HH", "m", "M", "mm", "Mm", "mM", "MM" -> ClangdLanguageServer.SERVER_ID
-          else -> return null
-        }
-    return ILanguageServerRegistry.getDefault().getServer(serverID)
   }
 
   private fun configureEditorIfNeeded() {
@@ -797,14 +686,10 @@ class CodeEditorView(context: Context, file: File, selection: Range) :
   }
 
   override fun close() {
-    analysisJob?.cancel()
     codeEditorScope.cancelIfActive("Cancellation was requested")
     _binding?.editor?.apply {
       CursorHistoryManager.removeTracker(this)
-      clearDiagnostics()
-      cleanupCompletionTooltips()
       // if (LspUtils.isHoverEnabled() == true) {
-      cleanupHoverTooltips()
       // }
       notifyClose()
       release()

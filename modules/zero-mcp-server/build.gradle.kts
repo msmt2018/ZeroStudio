@@ -64,7 +64,6 @@ dependencies {
   implementation(projects.core.common)
   implementation(projects.core.projects)
   implementation(projects.core.actions)
-  implementation(projects.core.lspApi)
 
   implementation(projects.editor.api)
   implementation(projects.editor.impl)
