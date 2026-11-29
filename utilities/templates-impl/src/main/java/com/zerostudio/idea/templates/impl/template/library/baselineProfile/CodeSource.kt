@@ -59,7 +59,6 @@ class BaselineProfileGenerator {
  */
 internal fun AndroidModuleTemplateBuilder.startupBenchmarksSrc(applicationId: String): String {
   val pkg = data.packageName
-  val appId = "androidx.baselineprofile.generated.reserved"
   return """
 package $pkg
 
