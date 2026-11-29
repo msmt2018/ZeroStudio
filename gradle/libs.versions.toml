@@ -146,7 +146,7 @@ matrix = "2.1.0"
 
 #语法解析分析
 tree-sitter = "20261128-37d9447"
-antlr4 = "4.13.1"
+antlr4 = "4.13.2"
 
 # ANR watchdog
 anrwatchdog = "1.4.0"
