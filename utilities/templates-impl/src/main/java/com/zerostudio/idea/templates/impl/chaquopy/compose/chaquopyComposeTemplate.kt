@@ -1,7 +1,9 @@
 package com.zerostudio.idea.templates.impl.chaquopy.compose
 
 import com.zerostudio.idea.resources.R.string
-import com.zerostudio.idea.templates.Language\nimport com.zerostudio.idea.templates.ProjectTemplate\nimport com.zerostudio.idea.templates.projectLanguageParameter
+import com.zerostudio.idea.templates.Language
+import com.zerostudio.idea.templates.ProjectTemplate
+import com.zerostudio.idea.templates.projectLanguageParameter
 import com.zerostudio.idea.templates.base.modules.android.defaultAppModule
 import com.zerostudio.idea.templates.impl.R
 import com.zerostudio.idea.templates.impl.base.createRecipe
@@ -11,12 +13,19 @@ import com.zerostudio.idea.templates.impl.chaquopy.base.ChaquopyTemplateSpec
 import com.zerostudio.idea.templates.impl.chaquopy.base.ChaquopyUiKind
 import com.zerostudio.idea.templates.impl.chaquopy.base.writeChaquopyTemplate
 
-fun chaquopyComposeDemoProject(): ProjectTemplate =\n    baseProjectImpl(\n        language = projectLanguageParameter {\n          default = Language.Kotlin\n          filter = { it == Language.Kotlin }\n        },\n    ) {
+fun chaquopyComposeDemoProject(): ProjectTemplate =
+    baseProjectImpl(
+        language = projectLanguageParameter {
+          default = Language.Kotlin
+          filter = { it == Language.Kotlin }
+        },
+    ) {
   templateName = R.string.template_chaquopy_compose
   thumb = R.drawable.template_compose_empty_activity
   description = string.title_template_description_chaquopy_compose
 
   defaultAppModule {
+    isComposeModule = true
     recipe = createRecipe {
       sources { writeMainActivity(this, ::mainActivityKt, ::mainActivityJava) }
       writeChaquopyTemplate(
@@ -43,12 +52,14 @@ import androidx.compose.material3.Text
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import com.chaquo.python.Python
+import com.chaquo.python.android.AndroidPlatform
 
 class MainActivity : AppCompatActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
 
-    Python.start(AndroidPlatform(this))\n    val message = Python.getInstance().getModule("main").callAttr("get_message", "Compose Demo").toString()
+    Python.start(AndroidPlatform(this))
+    val message = Python.getInstance().getModule("main").callAttr("get_message", "Compose Demo").toString()
 
     setContent {
       MaterialTheme {
