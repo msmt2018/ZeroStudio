@@ -24,7 +24,6 @@ import com.zerostudio.idea.editor.language.treesitter.TreeSitterLanguage.Factory
 import com.zerostudio.idea.editor.language.utils.CommonSymbolPairs
 import com.zerostudio.idea.treesitter.kotlin.TSLanguageKotlin
 import io.github.rosemoe.sora.lang.Language.INTERRUPTION_LEVEL_STRONG
-import io.github.rosemoe.sora.util.MyCharacter
 import io.github.rosemoe.sora.widget.SymbolPairMatch
 
 /**
@@ -39,13 +38,6 @@ open class KotlinLanguage(context: Context) :
     @JvmField val FACTORY = Factory { KotlinLanguage(it) }
     const val TS_TYPE_KT = "kt"
     const val TS_TYPE_KTS = "kts"
-  }
-
-  override val languageServer: ILanguageServer?
-    get() = ILanguageServerRegistry.getDefault().getServer(KotlinLanguageServerImpl.SERVER_ID)
-
-  override fun checkIsCompletionChar(c: Char): Boolean {
-    return MyCharacter.isJavaIdentifierPart(c) || c == '.'
   }
 
   override fun getInterruptionLevel(): Int {

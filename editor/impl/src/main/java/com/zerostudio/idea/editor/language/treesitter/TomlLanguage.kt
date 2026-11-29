@@ -21,7 +21,6 @@ import android.content.Context
 import com.zerostudio.idea.editor.language.treesitter.TreeSitterLanguage.Factory
 import com.zerostudio.idea.treesitter.toml.TSLanguageToml
 import io.github.rosemoe.sora.lang.Language.INTERRUPTION_LEVEL_STRONG
-import io.github.rosemoe.sora.util.MyCharacter
 import io.github.rosemoe.sora.widget.SymbolPairMatch
 
 /**
@@ -31,9 +30,6 @@ import io.github.rosemoe.sora.widget.SymbolPairMatch
  */
 class TomlLanguage(context: Context) :
     TreeSitterLanguage(context, lang = TSLanguageToml.getInstance(), langType = TOML_TYPE) {
-
-  override val languageServer: ILanguageServer?
-    get() = ILanguageServerRegistry.getDefault().getServer(TomlServer.SERVER_ID)
 
   companion object {
 
@@ -48,10 +44,6 @@ class TomlLanguage(context: Context) :
       putPair('[', SymbolPairMatch.SymbolPair("[", "]"))
       putPair('{', SymbolPairMatch.SymbolPair("{", "}"))
     }
-  }
-
-  override fun checkIsCompletionChar(c: Char): Boolean {
-    return MyCharacter.isJavaIdentifierPart(c) || c == '[' || c == '.' || c == '"'
   }
 
   override fun getInterruptionLevel(): Int {

@@ -21,7 +21,6 @@ import android.content.Context
 import com.zerostudio.idea.editor.language.treesitter.TreeSitterLanguage.Factory
 import com.zerostudio.idea.treesitter.xml.TSLanguageXml
 import io.github.rosemoe.sora.lang.Language.INTERRUPTION_LEVEL_STRONG
-import io.github.rosemoe.sora.util.MyCharacter
 
 /**
  * Tree Sitter language XML language.
@@ -30,9 +29,6 @@ import io.github.rosemoe.sora.util.MyCharacter
  */
 class XMLLanguage(context: Context) :
     TreeSitterLanguage(context, lang = TSLanguageXml.getInstance(), langType = TS_TYPE) {
-
-  override val languageServer: ILanguageServer?
-    get() = ILanguageServerRegistry.getDefault().getServer(XMLLanguageServer.SERVER_ID)
 
   companion object {
 
@@ -46,10 +42,6 @@ class XMLLanguage(context: Context) :
     // ".plist", ".fxml", ".jnlp", ".wsdl", ".tld", ".dtml", ".rng",
     // ".rss", ".atom", ".xul", ".mxml", ".iml",".ant",".form", ".jrxml"
     @JvmField val FACTORY = Factory { XMLLanguage(it) }
-  }
-
-  override fun checkIsCompletionChar(c: Char): Boolean {
-    return MyCharacter.isJavaIdentifierPart(c) || c == '<' || c == '/'
   }
 
   override fun getInterruptionLevel(): Int {
