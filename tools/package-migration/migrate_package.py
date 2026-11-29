@@ -27,9 +27,12 @@ DEFAULT_OLD = base64.b64decode("Y29tLml0c2FreS5hbmRyb2lkaWRl").decode("ascii")
 DEFAULT_NEW = "com.zerostudio.idea"
 NEVER_SCAN_DIRS = {".git", ".package-migration-backup"}
 GENERATED_DIRS = {
-    ".gradle", ".kotlin", ".venv", "__pycache__", "build",
+    ".gradle", ".kotlin", ".venv", "__pycache__",
     "node_modules", "out", "target", "dist", ".cxx", ".externalNativeBuild",
 }
+# These exclusions are unconditional, including when --include-generated is set.
+ALWAYS_EXCLUDED_DIRS = NEVER_SCAN_DIRS | {"build"}
+EXCLUDED_FILE_SUFFIXES = {".so"}
 # Exact package spellings used by JVM, native, build, resource, URL and documentation formats.
 def package_spellings(old: str, new: str) -> tuple[tuple[str, str], ...]:
     old_parts = old.split(".")
@@ -136,13 +139,15 @@ def iter_files(root: Path, include_generated: bool) -> Iterable[Path]:
     for current, dirs, files in os.walk(root, topdown=True, followlinks=False):
         dirs[:] = sorted(
             d for d in dirs
-            if d not in NEVER_SCAN_DIRS
+            if d not in ALWAYS_EXCLUDED_DIRS
             and (include_generated or d not in GENERATED_DIRS)
             and not (Path(current) / d).is_symlink()
         )
         for name in sorted(files):
             path = Path(current) / name
             if path.is_symlink() or not path.is_file():
+                continue
+            if path.suffix.lower() in EXCLUDED_FILE_SUFFIXES:
                 continue
             yield path
 
@@ -191,7 +196,7 @@ def build_plan(root: Path, old: str, new: str, include_generated: bool) -> Plan:
     for current, dirs, _ in os.walk(root, topdown=True, followlinks=False):
         dirs[:] = [
             d for d in dirs
-            if d not in NEVER_SCAN_DIRS
+            if d not in ALWAYS_EXCLUDED_DIRS
             and (include_generated or d not in GENERATED_DIRS)
             and not (Path(current) / d).is_symlink()
         ]
