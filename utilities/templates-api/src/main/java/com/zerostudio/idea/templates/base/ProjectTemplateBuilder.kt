@@ -230,6 +230,9 @@ class ProjectTemplateBuilder :
     }
 
     if (hasBaselineProfileModules) {
+      // Baseline profile source is Kotlin even when the app module uses Java.
+      plugins["kotlin-android"] =
+          "{ id = \"org.jetbrains.kotlin.android\", version.ref = \"kotlin\" }"
       // android-test 插件沿用 agp 版本
       plugins["android-test"] = "{ id = \"com.android.test\", version.ref = \"agp\" }"
       plugins["baselineprofile"] =
