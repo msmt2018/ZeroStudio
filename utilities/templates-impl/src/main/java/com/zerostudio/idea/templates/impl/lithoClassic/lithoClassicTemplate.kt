@@ -4,7 +4,6 @@ import com.zerostudio.idea.resources.R.string
 import com.zerostudio.idea.templates.Language
 import com.zerostudio.idea.templates.ProjectTemplate
 import com.zerostudio.idea.templates.base.AndroidModuleTemplateBuilder
-import com.zerostudio.idea.templates.base.lithoClassicDependencies
 import com.zerostudio.idea.templates.base.modules.android.defaultAppModule
 import com.zerostudio.idea.templates.base.util.AndroidModuleResManager.ResourceType.LAYOUT
 import com.zerostudio.idea.templates.base.util.SourceWriter
@@ -25,7 +24,9 @@ fun lithoClassicProject(): ProjectTemplate = baseProjectImpl {
       configure(APPLICATION_ATTR) { androidAttribute("name", ".MyApplication") }
     }
     recipe = createRecipe {
-      lithoClassicDependencies()
+      addDependency("com.facebook.litho", "litho-core", "0.50.2")
+      addDependency("com.facebook.litho", "litho-widget", "0.50.2")
+      addDependency("com.facebook.soloader", "soloader", "0.10.5")
 
       sources { writeLithoClassicSources(this) }
 
