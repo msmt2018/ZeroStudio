@@ -41,7 +41,7 @@ jobs:
           PYTHONDONTWRITEBYTECODE=1 python -B tools/package-migration/migrate_package.py \
             --root "$GITHUB_WORKSPACE" \
             --new "$NEW_PACKAGE" \
-            --also-old "android.zero.studio" \
+            --also-old "android.zero"".studio" \
             --include-generated \
             --report "$REPORT_DIR/package-migration-report.json" \
             --backup-dir "$REPORT_DIR/package-migration-backup" \
