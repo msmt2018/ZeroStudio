@@ -208,6 +208,12 @@ public class BreakpointListAdapter extends RecyclerView.Adapter<BreakpointListAd
             case LOG:       return R.string.debugger_bp_state_logpoint;
             case DISABLED:  return R.string.debugger_bp_state_disabled;
             case HIT:       return R.string.debugger_bp_state_hit;
+            // Extended breakpoint kinds reuse the closest existing localized label.
+            case EXCEPTION: return R.string.debugger_bp_state_invalid;
+            case FIELD_WATCHPOINT: return R.string.debugger_bp_state_verified;
+            case METHOD: return R.string.debugger_bp_state_condition;
+            case DEPENDENT: return R.string.debugger_bp_state_condition;
+            case TEMPORARY: return R.string.debugger_bp_state_normal;
             default:        return 0;
         }
     }
