@@ -13,10 +13,11 @@ The migration covers file contents, directory components, filenames, workflow de
 2. **Known representations.** Dotted package names, slash paths, JNI underscores, hyphenated names, escaped dots, C++/Rust namespace separators, URL-encoded forms and Java Unicode-escaped dots are rewritten.
 3. **Directory and filename migration.** Matching package path segments and package-bearing filename components are renamed, including nested paths and the migration tool, tests, README and workflow themselves.
 4. **Generated files.** The workflow enables generated-output scanning, but every directory named `build` is unconditionally excluded at any depth. Other generated/cache directories follow the `--include-generated` setting.
-5. **Shared-library exclusion.** Every file whose suffix is `.so` (case-insensitive) is completely ignored: no content read, binary scan, filename rename or migration blocking issue.
-6. **Other binary safety.** Other binary/unsupported-encoding files are never patched. A recognizable legacy package byte sequence in such a file blocks migration and requires rebuilding or manual review.
-7. **Repository metadata.** Git's internal `.git` directory is excluded because it is not a working-tree source tree. Backups and audit reports are stored outside the checkout by the workflow.
-8. **No self-exclusion.** The migration utility, its tests, README and workflow are part of the scan; only the explicit `.git`, backup, `build/` and `.so` exclusions apply.
+5. **Media/document exclusion.** Image, video and document files are completely ignored by extension, including common raster/vector image formats, video containers, PDF, Microsoft Office, OpenDocument, RTF and EPUB. Excluded files are not opened, scanned, rewritten, renamed or treated as blocking binary issues.
+6. **Shared-library exclusion.** Every file whose suffix is `.so` (case-insensitive) is completely ignored: no content read, binary scan, filename rename or migration blocking issue.
+7. **Other binary safety.** Other binary/unsupported-encoding files are never patched. A recognizable legacy package byte sequence in such a file blocks migration and requires rebuilding or manual review.
+8. **Repository metadata.** Git's internal `.git` directory is excluded because it is not a working-tree source tree. Backups and audit reports are stored outside the checkout by the workflow.
+9. **No self-exclusion.** The migration utility, its tests, README and workflow are part of the scan; only the explicit `.git`, backup, `build/`, `.so`, media and document exclusions apply.
 
 ## Safety model
 
@@ -48,7 +49,7 @@ The default audit report is written outside the checkout so it cannot become a f
 
 1. checks Python syntax;
 2. runs migration safety tests;
-3. scans and migrates all eligible working-tree files and directory/file names, including other generated outputs and the migration machinery itself, while always excluding every `build/` directory and `.so` file;
+3. scans and migrates all eligible working-tree files and directory/file names, including other generated outputs and the migration machinery itself, while always excluding every `build/` directory, `.so` file, image, video and document artifact;
 4. verifies no recognized legacy references remain;
 5. uploads the audit report;
 6. commits and pushes the migration directly to `main`.
