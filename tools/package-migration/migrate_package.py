@@ -193,7 +193,7 @@ def build_plan(root: Path, old: str, new: str, include_generated: bool) -> Plan:
             if d not in NEVER_SCAN_DIRS
             and (include_generated or d not in GENERATED_DIRS)
             and not (Path(current) / d).is_symlink()
-        ]]
+        ]
         for name in dirs:
             rel = (Path(current) / name).relative_to(root)
             if transform_relative_path(rel, old, new) != rel:
