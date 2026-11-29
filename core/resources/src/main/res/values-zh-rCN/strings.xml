@@ -396,7 +396,7 @@
      <string name="reset">重置</string>
      <string name="app_logs">应用日志</string>
      <string name="ide_logs">IDE 日志</string>
-     <!-- LSP, Diagnostics & Completions -->
+
      <string name="get_started">开始使用</string>
      <string name="msg_cannot_perform_fix">无法执行快速修复</string>
      <string name="msg_performing_actions">正在执行快速修复…</string>
@@ -408,8 +408,7 @@
      <string name="msg_no_definition">没有找到定义</string>
      <!-- Build Tools Installation -->
      <string name="msg_no_references">没有找到引用</string>
-     <string name="view_diags">诊断信息</string>
-     <string name="title_installation_failed">安装失败</string>
+<string name="title_installation_failed">安装失败</string>
      <string name="msg_picked_isnt_dir">所选文件不是目录！</string>
      <string name="please_wait">请稍等片刻…</string>
      <!-- Project Builder -->
@@ -785,8 +784,7 @@
      <string name="msg_emptyview_applogs">运行应用的 debug 变体以在此处查看其日志。</string>
      <string name="msg_logsender_disabled">LogSender 已禁用。您可以在设置中启用它。</string>
      <string name="msg_emptyview_idelogs">IDE 中的日志显示在这里。</string>
-     <string name="msg_emptyview_diagnostics">打开文件以显示其诊断结果</string>
-     <string name="msg_emptyview_buildoutput">"构建应用或运行任务以在此处查看其构建输出。"</string>
+<string name="msg_emptyview_buildoutput">"构建应用或运行任务以在此处查看其构建输出。"</string>
      <string name="msg_codeaction_failed">无法执行代码操作</string>
      <string name="idepref_devOptions_enableLogsender_title">启用 LogSender</string>
      <string name="idepref_devOptions_enableLogsender_summary">禁用后，应用的日志将不会显示在 ZeroStudio 中</string>
@@ -1073,14 +1071,11 @@ SHA256：%9$s</string>
     <string
           name="widget_viewflipper"
           translatable="false">ViewFlipper</string>
-    <string name="idepref_kotlin_lsp_settings">Kotlin 语言服务器</string>
-    <string name="idepref_kotlin_lazy_compilation">惰性编译</string>
-    <string name="idepref_kotlin_inlay_hints">内嵌提示</string>
-    <string name="idepref_kotlin_type_hints">类型提示</string>
+<string name="idepref_kotlin_lazy_compilation">惰性编译</string>
+<string name="idepref_kotlin_type_hints">类型提示</string>
     <string name="idepref_kotlin_parameter_hints">参数提示</string>
     <string name="idepref_kotlin_chained_hints">链式提示</string>
-    <string name="idepref_kotlin_diagnostics">诊断</string>
-    <string name="idepref_kotlin_remove_unused_imports">移除未使用的导入</string>
+<string name="idepref_kotlin_remove_unused_imports">移除未使用的导入</string>
     <string name="idepref_tree_auto_expand_single_child_title">在树中自动展开仅有单个子项的文件夹</string>
     <string name="idepref_tree_auto_expand_single_child_summary">自动展开文件夹链，直到出现包含多个子项的分支。</string>
     <string name="idepref_tree_remember_state_title">记住树的展开状态</string>
