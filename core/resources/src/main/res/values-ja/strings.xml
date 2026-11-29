@@ -84,8 +84,7 @@
     <string name="msg_finding_definition">定義を探しています…</string>
     <string name="msg_no_definition">定義が見つかりません</string>
     <string name="msg_no_references">参照が見つかりません</string>
-    <string name="view_diags">診断</string>
-    <string name="title_installation_failed">インストールに失敗しました</string>
+<string name="title_installation_failed">インストールに失敗しました</string>
     <string name="msg_picked_isnt_dir">選択したファイルはディレクトリではありません！</string>
     <string name="please_wait">少々お待ちください…</string>
     <string name="title_unsupported_device">デバイスはサポートされていません</string>
@@ -460,8 +459,7 @@
     <string name="msg_emptyview_applogs">ここでアプリケーションのデバッグバリアントを実行して、そのログを表示してください。</string>
     <string name="msg_logsender_disabled">LogSenderは無効になっています。設定で有効にできます。</string>
     <string name="msg_emptyview_idelogs">IDE のログはここに表示されます。</string>
-    <string name="msg_emptyview_diagnostics">ファイルを開いてその診断結果を表示する</string>
-    <string name="msg_emptyview_buildoutput">アプリケーションをビルドするか、タスクを実行して、ここにビルド出力を表示します。</string>
+<string name="msg_emptyview_buildoutput">アプリケーションをビルドするか、タスクを実行して、ここにビルド出力を表示します。</string>
     <string name="msg_codeaction_failed">コードアクションの実行に失敗しました</string>
     <string name="idepref_devOptions_enableLogsender_title">LogSenderを有効にする</string>
     <string name="idepref_devOptions_enableLogsender_summary">無効にすると、アプリケーションからのログはZeroStudioに表示されません</string>
@@ -721,14 +719,11 @@
     <string
           name="widget_viewflipper"
           translatable="false">ViewFlipper</string>
-    <string name="idepref_kotlin_lsp_settings">Kotlin LSP</string>
-    <string name="idepref_kotlin_lazy_compilation">Lazy compilation</string>
-    <string name="idepref_kotlin_inlay_hints">Inlay hints</string>
-    <string name="idepref_kotlin_type_hints">Type hints</string>
+<string name="idepref_kotlin_lazy_compilation">Lazy compilation</string>
+<string name="idepref_kotlin_type_hints">Type hints</string>
     <string name="idepref_kotlin_parameter_hints">Parameter hints</string>
     <string name="idepref_kotlin_chained_hints">Chained hints</string>
-    <string name="idepref_kotlin_diagnostics">Diagnostics</string>
-    <string name="idepref_kotlin_remove_unused_imports">Remove unused imports</string>
+<string name="idepref_kotlin_remove_unused_imports">Remove unused imports</string>
     <string name="idepref_tree_auto_expand_single_child_title">Auto expand single-child folders in tree</string>
     <string name="idepref_tree_auto_expand_single_child_summary">Automatically expands folder chains until a branch with multiple items is reached.</string>
     <string name="idepref_tree_remember_state_title">Remember tree expanded state</string>
