@@ -23,7 +23,7 @@ import com.zerostudio.idea.templates.base.ProjectTemplateBuilder
 private const val compose_kotlinExtraPlugin = "org.jetbrains.kotlin.plugin.compose"
 
 /** @author android_zero (优化：支持 TOML Version Catalogs 语法动态生成) */
-internal fun ProjectTemplateBuilder.buildGradleSrcKts(hasCompose: Boolean = false): String {
+internal fun ProjectTemplateBuilder.buildGradleSrcKts(hasCompose: Boolean = false, hasChaquopy: Boolean = false): String {
   if (data.useToml) {
     return """
 // Top-level build file where you can add configuration options common to all sub-projects/modules.
@@ -32,6 +32,7 @@ plugins {
     alias(libs.plugins.android.library) apply false
     ${if (data.language == Language.Kotlin) "alias(libs.plugins.kotlin.android) apply false" else ""}
     ${if (hasCompose) "alias(libs.plugins.kotlin.compose) apply false" else ""}
+    ${if (hasChaquopy) "alias(libs.plugins.chaquopy) apply false" else ""}
 }
 
 tasks.register<Delete>("clean") {
@@ -45,7 +46,8 @@ tasks.register<Delete>("clean") {
 plugins {
     id("com.android.application") version "${data.version.gradlePlugin}" apply false
     id("com.android.library") version "${data.version.gradlePlugin}" apply false
-    ${ktPluginKts(hasCompose)}     
+    ${ktPluginKts(hasCompose)}
+    ${if (hasChaquopy) """id("com.chaquo.python") version "17.2.0" apply false""" else ""}
 }
 
 tasks.register<Delete>("clean") {
@@ -56,7 +58,7 @@ tasks.register<Delete>("clean") {
   }
 }
 
-internal fun ProjectTemplateBuilder.buildGradleSrcGroovy(hasCompose: Boolean = false): String {
+internal fun ProjectTemplateBuilder.buildGradleSrcGroovy(hasCompose: Boolean = false, hasChaquopy: Boolean = false): String {
   if (data.useToml) {
     return """
 // Top-level build file where you can add configuration options common to all sub-projects/modules.
@@ -65,6 +67,7 @@ plugins {
     alias libs.plugins.android.library apply false
     ${if (data.language == Language.Kotlin) "alias libs.plugins.kotlin.android apply false" else ""}
     ${if (hasCompose) "alias libs.plugins.kotlin.compose apply false" else ""}
+    ${if (hasChaquopy) "alias libs.plugins.chaquopy apply false" else ""}
 }
 
 task clean(type: Delete) {
@@ -78,7 +81,8 @@ task clean(type: Delete) {
 plugins {
     id 'com.android.application' version '${data.version.gradlePlugin}' apply false
     id 'com.android.library' version '${data.version.gradlePlugin}' apply false
-    ${ktPluginGroovy(hasCompose)}     
+    ${ktPluginGroovy(hasCompose)}
+    ${if (hasChaquopy) "id 'com.chaquo.python' version '17.2.0' apply false" else ""}
 }
 
 task clean(type: Delete) {
