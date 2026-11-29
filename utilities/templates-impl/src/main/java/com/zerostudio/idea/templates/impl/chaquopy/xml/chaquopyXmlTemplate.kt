@@ -6,6 +6,7 @@ import com.zerostudio.idea.templates.base.modules.android.defaultAppModule
 import com.zerostudio.idea.templates.base.util.AndroidModuleResManager.ResourceType.LAYOUT
 import com.zerostudio.idea.templates.impl.R
 import com.zerostudio.idea.templates.impl.base.createRecipe
+import com.zerostudio.idea.templates.impl.base.emptyThemesAndColors
 import com.zerostudio.idea.templates.impl.base.writeMainActivity
 import com.zerostudio.idea.templates.impl.baseProjectImpl
 import com.zerostudio.idea.templates.impl.chaquopy.base.ChaquopyTemplateSpec
@@ -20,7 +21,10 @@ fun chaquopyXmlDemoProject(): ProjectTemplate = baseProjectImpl {
   defaultAppModule {
     recipe = createRecipe {
       sources { writeMainActivity(this, ::mainActivityKt, ::mainActivityJava) }
-      res { writeXmlResource("activity_main", LAYOUT, source = ::activityMainXml) }
+      res {
+        writeXmlResource("activity_main", LAYOUT, source = ::activityMainXml)
+        emptyThemesAndColors()
+      }
       writeChaquopyTemplate(
           ChaquopyTemplateSpec(
               uiKind = ChaquopyUiKind.Xml,
