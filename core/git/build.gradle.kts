@@ -171,7 +171,6 @@ dependencies {
   implementation(libs.common.editor)
   implementation(projects.modules.soraLanguageMonarch)
   implementation(libs.common.soraLanguageTextmate)
-  // implementation(projects.modules.soraLanguageTreesitter)
   implementation(projects.modules.soraOnigurumaNative)
 
   coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5") // 脱糖
