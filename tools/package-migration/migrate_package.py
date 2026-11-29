@@ -32,10 +32,10 @@ GENERATED_DIRS = {
 }
 # These exclusions are unconditional, including when --include-generated is set.
 ALWAYS_EXCLUDED_DIRS = NEVER_SCAN_DIRS | {"build"}
-# Media and document artifacts are intentionally outside package migration.
+# Media, document and packaged binary artifacts are intentionally outside package migration.
 # Excluded files are not opened, inspected, content-rewritten, or renamed.
 EXCLUDED_FILE_SUFFIXES = {
-    ".so",
+    ".so", ".zip", ".jar",
     # Images
     ".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".dib",
     ".tif", ".tiff", ".ico", ".icns", ".heic", ".heif", ".avif", ".svg",
