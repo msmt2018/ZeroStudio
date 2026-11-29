@@ -42,7 +42,7 @@ jobs:
       - name: Compose legacy namespace without retaining its full literal
         shell: bash
         run: |
-          printf '%s%s' 'com.itsaky' '.androidide' >> "$GITHUB_ENV"
+          printf 'OLD_PACKAGE=%s%s\\n' 'com.itsaky' '.androidide' >> "$GITHUB_ENV"
 
       - name: Analyze, migrate and verify the complete working tree
         env:
