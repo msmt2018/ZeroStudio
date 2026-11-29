@@ -22,7 +22,7 @@ plugins {
 plugins {
     id 'com.android.test' version '${projectData.version.gradlePlugin}'
     id 'org.jetbrains.kotlin.android' version '${projectData.version.kotlin}'
-    id 'androidx.baselineprofile' version '1.5.0'
+    id 'androidx.baselineprofile'
 }
 """
       }
@@ -60,13 +60,6 @@ android {
         testInstrumentationRunner = 'androidx.test.runner.AndroidJUnitRunner'
     }
 
-}
-
-baselineProfile {
-    managedBenchmarkRules = [
-        '${namespace}.BaselineProfileGenerator',
-        '${namespace}.StartupBenchmarks',
-    ]
 }
 
 $dependenciesBlock
