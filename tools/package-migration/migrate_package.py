@@ -22,7 +22,7 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Iterable
 
-DEFAULT_OLD = "com.itsaky.androidide"
+DEFAULT_OLD = "com.itsaky" + ".androidide"
 DEFAULT_NEW = "com.zerostudio.idea"
 NEVER_SCAN_DIRS = {".git", ".package-migration-backup"}
 GENERATED_DIRS = {
@@ -135,14 +135,12 @@ def iter_files(root: Path, include_generated: bool) -> Iterable[Path]:
     for current, dirs, files in os.walk(root, topdown=True, followlinks=False):
         dirs[:] = sorted(
             d for d in dirs
-            if (d not in NEVER_SCAN_DIRS and (include_generated or d not in GENERATED_DIRS))
+            if d not in NEVER_SCAN_DIRS
+            and (include_generated or d not in GENERATED_DIRS)
             and not (Path(current) / d).is_symlink()
-            and (Path(current).relative_to(root) / d) != Path("tools/package-migration")
         )
         for name in sorted(files):
             path = Path(current) / name
-            if name.startswith("package-migration-report") and name.endswith(".json"):
-                continue
             if path.is_symlink() or not path.is_file():
                 continue
             yield path
@@ -195,9 +193,12 @@ def build_plan(root: Path, old: str, new: str, include_generated: bool) -> Plan:
     # Include matching directory paths, but move only outermost matching roots.
     matching_dirs: list[Path] = []
     for current, dirs, _ in os.walk(root, topdown=True, followlinks=False):
-        dirs[:] = [d for d in dirs if (include_generated or d not in EXCLUDED_DIRS)
-                   and not (Path(current) / d).is_symlink()
-                   and (Path(current).relative_to(root) / d) != Path("tools/package-migration")]
+        dirs[:] = [
+            d for d in dirs
+            if d not in NEVER_SCAN_DIRS
+            and (include_generated or d not in GENERATED_DIRS)
+            and not (Path(current) / d).is_symlink()
+        ]]
         for name in dirs:
             rel = (Path(current) / name).relative_to(root)
             if transform_relative_path(rel, old, new) != rel:
