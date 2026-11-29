@@ -18,9 +18,9 @@ data class ChaquopyTemplateSpec(
 )
 
 /**
- * Adds Chaquopy to the generated app module after the normal module finalizer has
- * produced its Gradle file. Writing build.gradle during the recipe is too early:
- * commonPostRecipe() would overwrite it immediately afterwards.
+ * Adds Chaquopy after the regular app-module Gradle script has been generated.
+ * Saving app/build.gradle inside the recipe is incorrect because commonPostRecipe
+ * subsequently replaces that file.
  */
 internal fun AndroidModuleTemplateBuilder.writeChaquopyTemplate(spec: ChaquopyTemplateSpec) {
   when (spec.uiKind) {
@@ -38,22 +38,23 @@ internal fun AndroidModuleTemplateBuilder.writeChaquopyTemplate(spec: ChaquopyTe
   }
 
   val appGradleFile = buildGradleFile()
+  val useKts = data.useKts
   postRecipe = commonPostRecipe {
     copyDefaultRes()
 
-    var gradle = appGradleFile.readText()
-    val chaquopyPlugin =
-        if (data.useKts) {
-          """id("com.chaquo.python") version "$CHAQUOPY_VERSION""""
+    val gradle = appGradleFile.readText()
+    val pluginLine =
+        if (useKts) {
+          "id(\"com.chaquo.python\") version \"$CHAQUOPY_VERSION\""
         } else {
-          """id 'com.chaquo.python' version '$CHAQUOPY_VERSION'"""
+          "id 'com.chaquo.python' version '$CHAQUOPY_VERSION'"
         }
     check(gradle.contains("plugins {")) {
       "Generated app Gradle file does not contain a plugins block: $appGradleFile"
     }
-    gradle = gradle.replaceFirst("plugins {", "plugins {\n    $chaquopyPlugin")
+    val updatedGradle = gradle.replaceFirst("plugins {", "plugins {\n    $pluginLine")
     val chaquopyConfig =
-        if (data.useKts) {
+        if (useKts) {
           """
           
           chaquopy {
@@ -76,7 +77,7 @@ internal fun AndroidModuleTemplateBuilder.writeChaquopyTemplate(spec: ChaquopyTe
           }
           """
         }
-    save(gradle.trimEnd() + chaquopyConfig, appGradleFile)
+    save(updatedGradle.trimEnd() + chaquopyConfig, appGradleFile)
   }
 
   val pythonDir = File(data.projectDir, "src/main/python")
