@@ -1,4 +1,4 @@
-package com.itsaky.androidide.build.config
+package com.zerostudio.idea.build.config
 
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -111,7 +111,7 @@ val Project.isFDroidBuild: Boolean
     if (!FDroidConfig.hasRead) {
       FDroidConfig.load(this)
     }
-    return com.itsaky.androidide.build.config.FDroidConfig.isFDroidBuild
+    return com.zerostudio.idea.build.config.FDroidConfig.isFDroidBuild
   }
 
 // val Project.simpleVersionName: String
