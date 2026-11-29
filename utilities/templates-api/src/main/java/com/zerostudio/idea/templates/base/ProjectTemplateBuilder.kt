@@ -228,6 +228,12 @@ class ProjectTemplateBuilder :
       plugins["kotlin-android"] =
           "{ id = \"org.jetbrains.kotlin.android\", version.ref = \"kotlin\" }"
     }
+    if (hasChaquopyModules) {
+      versions["chaquopy"] = "17.2.0"
+      plugins["chaquopy"] =
+          "{ id = \"com.chaquo.python\", version.ref = \"chaquopy\" }"
+    }
+
     if (hasComposeModules) {
       plugins["kotlin-compose"] =
           "{ id = \"org.jetbrains.kotlin.plugin.compose\", version.ref = \"kotlin\" }"
