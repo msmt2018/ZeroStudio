@@ -8,7 +8,7 @@ import com.zerostudio.idea.templates.base.AndroidModuleTemplateBuilder
  * 该文件是 androidx.baselineprofile 插件生成基线性能文件的核心入口。
  * 默认使用 application 变体 + `CompilationMode.DEFAULT` + `StartupMode.COLD`。
  */
-internal fun AndroidModuleTemplateBuilder.baselineProfileGeneratorSrc(): String {
+internal fun AndroidModuleTemplateBuilder.baselineProfileGeneratorSrc(applicationId: String): String {
   val pkg = data.packageName
   val appId = "androidx.baselineprofile.generated.reserved"
   return """
@@ -39,7 +39,7 @@ class BaselineProfileGenerator {
     fun generate() {
         // 此处填写被测 app 包名（applicationId）
         rule.collect(
-            packageName = "$appId",
+            packageName = "$applicationId",
             maxIterations = 5,
             stableIterations = 3,
         ) {
@@ -58,7 +58,7 @@ class BaselineProfileGenerator {
  *
  * 通过 `androidx.benchmark.macro.junit4` 提供启动性能指标采集。
  */
-internal fun AndroidModuleTemplateBuilder.startupBenchmarksSrc(): String {
+internal fun AndroidModuleTemplateBuilder.startupBenchmarksSrc(applicationId: String): String {
   val pkg = data.packageName
   val appId = "androidx.baselineprofile.generated.reserved"
   return """
