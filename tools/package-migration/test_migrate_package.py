@@ -133,7 +133,7 @@ class PackageMigrationTests(unittest.TestCase):
             originals = {}
             for suffix in suffixes:
                 path = root / f"archive-{OLD}{suffix}"
-                payload = b"PK\\x03\\x04\\x00" + OLD.encode("ascii")
+                payload = b"PK\x03\x04\x00" + OLD.encode("ascii")
                 path.write_bytes(payload)
                 originals[path] = payload
             plan = migrate.build_plan(root, OLD, NEW, True)
