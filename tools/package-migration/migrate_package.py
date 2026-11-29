@@ -262,7 +262,7 @@ def build_plan(root: Path, old: str, new: str, include_generated: bool,
             for entry in source_path.rglob("*"):
                 relative_entry = entry.relative_to(source_path)
                 target_entry = target / relative_entry
-                if target_entry.exists() and not (entry.is_dir() and target_entry.is_dir()):
+                if target_entry.exists() and not (entry.is_dir() and not entry.is_symlink() and target_entry.is_dir() and not target_entry.is_symlink()):
                     issues.append(Issue(
                         str(entry.relative_to(root)),
                         f"目录合并存在文件/类型冲突：{target_entry.relative_to(root)}", True,
@@ -305,7 +305,7 @@ def _merge_or_move_directory(source: Path, destination: Path,
         raise RuntimeError(f"目录合并目标类型冲突：{destination}")
     for child in sorted(source.iterdir(), key=lambda item: item.name):
         target = destination / child.name
-        if child.is_dir():
+        if child.is_dir() and not child.is_symlink():
             _merge_or_move_directory(child, target, moved)
         else:
             if target.exists():
