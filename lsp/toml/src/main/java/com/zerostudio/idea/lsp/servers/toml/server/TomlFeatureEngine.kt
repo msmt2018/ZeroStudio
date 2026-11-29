@@ -1,7 +1,5 @@
 package com.zerostudio.idea.lsp.servers.toml.server
 
-import com.zerostudio.idea.lsp.models.*
-import com.zerostudio.idea.models.Location
 import com.zerostudio.idea.models.Position
 import com.zerostudio.idea.models.Range
 import java.nio.file.Path
@@ -48,12 +46,12 @@ object TomlFeatureEngine {
      * 提供代码补全建议。
      * @param content 文档内容。
      * @param params 补全请求参数。
-     * @return 包含补全项的 [CompletionResult]。
+     * @return 包含补全项的 [TomlCompletionItemList]。
      */
-    fun completion(content: String, params: CompletionParams): CompletionResult {
+    fun completion(content: String, params: TomlCompletionParams): CompletionResult {
         val prefix = params.prefix?.ifBlank { inferPrefix(content, params.position) } ?: inferPrefix(content, params.position)
         
-        val items = mutableListOf<CompletionItem>()
+        val items = mutableListOf<TomlCompletionItem>()
         
         // 1. 补全布尔值
         if ("true".startsWith(prefix, ignoreCase = true)) items.add(createKeywordItem("true", prefix))
@@ -70,18 +68,13 @@ object TomlFeatureEngine {
             .filter { it.startsWith(prefix, ignoreCase = true) && it != prefix }
             .forEach { key ->
                 items.add(
-                    CompletionItem(
-                        ideLabel = key,
+                    TomlCompletionItem(
+                        label = key,
                         detail = "Existing Key",
                         insertText = key,
-                        insertTextFormat = InsertTextFormat.PLAIN_TEXT,
-                        sortText = key,
-                        command = null,
-                        completionKind = CompletionItemKind.PROPERTY,
-                        matchLevel = CompletionItem.matchLevel(key, prefix),
-                        additionalTextEdits = emptyList(),
-                        data = null
-                    )
+                                                                                                kind = TomlCompletionKind.PROPERTY,
+                        matchLevel = completionMatchLevel(key, prefix),
+                                                                    )
                 )
             }
 
@@ -93,7 +86,7 @@ object TomlFeatureEngine {
      * @param content 文档内容。
      * @param file 当前文件路径。
      * @param position 光标位置。
-     * @return 包含定义位置的 [DefinitionResult]。
+     * @return 包含定义位置的 [List<TomlLocation>]。
      */
     fun definition(content: String, file: Path, position: Position): DefinitionResult {
         val word = getWordAt(content, position)?.first ?: return DefinitionResult(emptyList())
@@ -102,7 +95,7 @@ object TomlFeatureEngine {
         val locations = content.lines().mapIndexedNotNull { index, line ->
             if (!defRegex.containsMatchIn(line)) return@mapIndexedNotNull null
             val start = line.indexOf(word).coerceAtLeast(0)
-            Location(file, Range(Position(index, start), Position(index, start + word.length)))
+            TomlLocation(file, Range(Position(index, start), Position(index, start + word.length)))
         }
 
         return DefinitionResult(locations)
@@ -132,19 +125,19 @@ object TomlFeatureEngine {
      * @param newName 新名称。
      * @return 包含所有文本编辑操作的 [WorkspaceEdit]。
      */
-    fun rename(content: String, file: Path, position: Position, newName: String): WorkspaceEdit {
-        val edits = highlight(content, position).map { TextEdit(it, newName) }
-        return WorkspaceEdit(listOf(DocumentChange(file, edits)))
+    fun rename(content: String, file: Path, position: Position, newName: String): TomlWorkspaceEdit {
+        val edits = highlight(content, position).map { TomlTextEdit(it, newName) }
+        return TomlWorkspaceEdit(file, edits)
     }
 
     /**
      * 提供文档大纲（符号列表），用于在侧边栏或符号跳转功能中显示。
      * @param content 文档内容。
-     * @return 包含文档结构的 [DocumentSymbolsResult]。
+     * @return 包含文档结构的 [List<TomlDocumentSymbol>]。
      */
     fun documentSymbols(content: String): DocumentSymbolsResult {
-        val symbols = mutableListOf<DocumentSymbol>()
-        var currentTable: DocumentSymbol? = null
+        val symbols = mutableListOf<TomlDocumentSymbol>()
+        var currentTable: TomlDocumentSymbol? = null
         var currentChildren = mutableListOf<DocumentSymbol>()
 
         content.lines().forEachIndexed { lineIndex, line ->
@@ -154,10 +147,10 @@ object TomlFeatureEngine {
                 currentTable?.let { symbols.add(it.copy(children = currentChildren.toList())) }
                 
                 // 开始一个新的 table
-                currentTable = DocumentSymbol(
+                currentTable = TomlDocumentSymbol(
                     name = table.groupValues[1],
                     detail = "Table",
-                    kind = SymbolKind.Namespace,
+                    kind = TomlSymbolKind.NAMESPACE,
                     range = Range(Position(lineIndex, 0), Position(lineIndex, line.length)),
                     selectionRange = Range(Position(lineIndex, line.indexOf('[') + 1), Position(lineIndex, line.lastIndexOf(']'))),
                 )
@@ -170,7 +163,7 @@ object TomlFeatureEngine {
             val keySymbol = DocumentSymbol(
                 name = key,
                 detail = "Key",
-                kind = SymbolKind.Property,
+                kind = TomlSymbolKind.PROPERTY,
                 range = Range(Position(lineIndex, 0), Position(lineIndex, line.length)),
                 selectionRange = Range(Position(lineIndex, line.indexOf(key)), Position(lineIndex, line.indexOf(key) + key.length)),
             )
@@ -193,14 +186,14 @@ object TomlFeatureEngine {
      * @param content 文档内容。
      * @return 包含所有可折叠范围的列表。
      */
-    fun foldingRanges(content: String): List<FoldingRange> {
+    fun foldingRanges(content: String): List<TomlFoldingRange> {
         val lines = content.lines()
-        val sections = mutableListOf<FoldingRange>()
+        val sections = mutableListOf<TomlFoldingRange>()
         var start = -1
         lines.forEachIndexed { i, line ->
             if (tableRegex.matches(line)) {
                 if (start != -1 && i - 1 > start) {
-                    sections += FoldingRange(startLine = start, endLine = i - 1)
+                    sections += TomlFoldingRange(startLine = start, endLine = i - 1)
                 }
                 start = i
             }
@@ -217,10 +210,10 @@ object TomlFeatureEngine {
      * @param file 当前文件路径。
      * @return 包含所有链接的列表。
      */
-    fun documentLinks(content: String, file: Path): List<DocumentLink> {
+    fun documentLinks(content: String, file: Path): List<TomlDocumentLink> {
         return content.lines().flatMapIndexed { lineIndex, line ->
             linkRegex.findAll(line).map { m ->
-                DocumentLink(
+                TomlDocumentLink(
                     range = Range(Position(lineIndex, m.range.first), Position(lineIndex, m.range.last + 1)),
                     target = m.value,
                     tooltip = "Open link"
@@ -234,19 +227,19 @@ object TomlFeatureEngine {
      * @param content 文档内容。
      * @return 包含格式化编辑操作的 [CodeFormatResult]。
      */
-    fun format(content: String): CodeFormatResult {
+    fun format(content: String): List<TomlIndexedTextEdit> {
         val kvSafeRegex = Regex("^([a-zA-Z0-9_.-]+)\\s*=\\s*(.*)$")
-        val edits = mutableListOf<IndexedTextEdit>()
+        val edits = mutableListOf<TomlIndexedTextEdit>()
 
         content.lines().forEachIndexed { lineIndex, raw ->
             val trimmed = raw.trimEnd()
             val formatted = kvSafeRegex.find(trimmed)?.let { "    ${it.groupValues[1]} = ${it.groupValues[2]}" } ?: trimmed
             if (formatted != raw) {
-                edits += IndexedTextEdit(start = lineIndex, end = lineIndex, newText = formatted)
+                edits += TomlIndexedTextEdit(start = lineIndex, end = lineIndex, newText = formatted)
             }
         }
 
-        return CodeFormatResult(isIndexed = true, indexedTextEdits = edits)
+        return edits
     }
 
     /**
@@ -256,8 +249,8 @@ object TomlFeatureEngine {
      * @param position 光标位置。
      * @return 包含文档或信息的 [MarkupContent]。
      */
-    fun hover(content: String, file: Path, position: Position): MarkupContent {
-        val word = getWordAt(content, position)?.first ?: return MarkupContent()
+    fun hover(content: String, file: Path, position: Position): String {
+        val word = getWordAt(content, position)?.first ?: return ""
         return TomlDocumentation.forSymbol(word, file)
     }
     
@@ -278,15 +271,14 @@ object TomlFeatureEngine {
     /**
      * 创建一个用于关键字的 [CompletionItem]。
      */
-    private fun createKeywordItem(keyword: String, prefix: String) = CompletionItem(
+    private fun createKeywordItem(keyword: String, prefix: String) = TomlCompletionItem(
         ideLabel = keyword,
         detail = "Keyword",
         insertText = keyword,
         insertTextFormat = InsertTextFormat.PLAIN_TEXT,
-        sortText = keyword,
-        command = null,
-        completionKind = CompletionItemKind.KEYWORD,
-        matchLevel = CompletionItem.matchLevel(keyword, prefix),
+                command = null,
+        kind = TomlCompletionKind.KEYWORD,
+        matchLevel = completionMatchLevel(keyword, prefix),
         additionalTextEdits = emptyList(),
         data = null
     )
