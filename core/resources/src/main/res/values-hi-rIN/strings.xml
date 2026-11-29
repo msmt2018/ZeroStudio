@@ -78,7 +78,7 @@
   <string name="reset">रिसेट</string>
   <string name="app_logs">एप लॉग्स</string>
   <string name="ide_logs">IDE लॉग्स</string>
-  <!-- LSP, Diagnostics & Completions -->
+
   <string name="get_started">प्रारंभ करें</string>
   <string name="msg_cannot_perform_fix">कोड क्रिया करने में असमर्थ</string>
   <string name="msg_performing_actions">सुधार कर रहे है…</string>
@@ -90,8 +90,7 @@
   <string name="msg_no_definition">परिभाषा नहीं मिली</string>
   <!-- Build Tools Installation -->
   <string name="msg_no_references">कोई सन्दर्भ नहीं मिला</string>
-  <string name="view_diags">विश्लेषण</string>
-  <string name="title_installation_failed">इंस्टॉल करने में विफल रहा</string>
+<string name="title_installation_failed">इंस्टॉल करने में विफल रहा</string>
   <string name="msg_picked_isnt_dir">चुनी गई फ़ाइल एक डायरेक्टरी नहीं है!</string>
   <string name="please_wait">कृपया कुछ क्षण प्रतीक्षा करें…</string>
   <!-- Project Builder -->
@@ -467,8 +466,7 @@
   <string name="msg_emptyview_applogs">अपने एप्लिकेशन के लॉग यहां देखने के लिए उसका डिबग संस्करण चलाएँ।</string>
   <string name="msg_logsender_disabled">लॉगसेंडर अक्षम है. आप इसे प्रेफरेन्सेस में सक्षम कर सकते हैं.</string>
   <string name="msg_emptyview_idelogs">आईडीई के लॉग यहां दिखाए जाते हैं।</string>
-  <string name="msg_emptyview_diagnostics">इसके निदान परिणाम दिखाने के लिए एक फ़ाइल खोलें</string>
-  <string name="msg_emptyview_buildoutput">"यहां बिल्ड आउटपुट देखने के लिए एप्लिकेशन बनाएं या कोई कार्य चलाएं।"</string>
+<string name="msg_emptyview_buildoutput">"यहां बिल्ड आउटपुट देखने के लिए एप्लिकेशन बनाएं या कोई कार्य चलाएं।"</string>
   <string name="msg_codeaction_failed">कोड कार्रवाई करने में विफल</string>
   <string name="idepref_devOptions_enableLogsender_title">LogSender सक्षम करें</string>
   <string name="idepref_devOptions_enableLogsender_summary">अक्षम होने पर, एप्लिकेशन के लॉग ZeroStudio में नहीं दिखाए जाएंगे</string>
@@ -736,14 +734,11 @@
     <string
           name="widget_viewflipper"
           translatable="false">ViewFlipper</string>
-    <string name="idepref_kotlin_lsp_settings">Kotlin LSP</string>
-    <string name="idepref_kotlin_lazy_compilation">Lazy compilation</string>
-    <string name="idepref_kotlin_inlay_hints">Inlay hints</string>
-    <string name="idepref_kotlin_type_hints">Type hints</string>
+<string name="idepref_kotlin_lazy_compilation">Lazy compilation</string>
+<string name="idepref_kotlin_type_hints">Type hints</string>
     <string name="idepref_kotlin_parameter_hints">Parameter hints</string>
     <string name="idepref_kotlin_chained_hints">Chained hints</string>
-    <string name="idepref_kotlin_diagnostics">Diagnostics</string>
-    <string name="idepref_kotlin_remove_unused_imports">Remove unused imports</string>
+<string name="idepref_kotlin_remove_unused_imports">Remove unused imports</string>
     <string name="idepref_tree_auto_expand_single_child_title">Auto expand single-child folders in tree</string>
     <string name="idepref_tree_auto_expand_single_child_summary">Automatically expands folder chains until a branch with multiple items is reached.</string>
     <string name="idepref_tree_remember_state_title">Remember tree expanded state</string>
