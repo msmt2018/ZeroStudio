@@ -177,7 +177,7 @@ class TemplateGenerationRegressionTest {
 
       assertThat(moduleName).isNotNull()
       assertThat(manifest).contains("android.app.lib_name")
-      assertThat(manifest).contains("android:value=\\"$moduleName\\"")
+      assertThat(manifest).contains("android:value=\"$moduleName\"")
       assertThat(build).contains("ndkBuild")
       assertThat(build).contains("Android.mk")
       assertThat(generatedActivity(project, Kotlin, useKts).isFile).isTrue()
