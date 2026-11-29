@@ -191,7 +191,7 @@ kotlinMetadataJvm = "2.4.21"
 nayukiQR = "1.8.0"
 # shapeindicators 已移除: 所有版本 (1.0.0~2.1.1) 均要求 SDK 37, 与 AGP 8.13 不兼容
 # shapeindicators = "2.1.1"
-aboutlibraries = "11.3.0"  # 降级: 15.x 需要 AGP 9 + SDK 37, 11.3.0 兼容 SDK 35
+aboutlibraries = "11.6.3"  # 降级: 15.x 需要 AGP 9 + SDK 37, 11.3.0 兼容 SDK 35
 securityCrypto = "1.1.0"
 shizuku = "13.1.5"
 
