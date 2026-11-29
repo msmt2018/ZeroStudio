@@ -47,7 +47,6 @@ import com.google.android.material.tabs.TabLayout.OnTabSelectedListener
 import com.google.android.material.tabs.TabLayout.Tab
 import com.google.android.material.tabs.TabLayoutMediator
 import com.zerostudio.idea.R
-import com.zerostudio.idea.adapters.DiagnosticsAdapter
 import com.zerostudio.idea.adapters.EditorBottomSheetTabAdapter
 import com.zerostudio.idea.adapters.SearchListAdapter
 import com.zerostudio.idea.databinding.LayoutEditorBottomSheetBinding
@@ -1035,16 +1034,8 @@ class EditorBottomSheet @JvmOverloads constructor(
     pagerAdapter.buildOutputFragment?.clearOutput()
   }
 
-  fun handleDiagnosticsResultVisibility(errorVisible: Boolean) {
-    runOnUiThread { pagerAdapter.diagnosticsFragment?.isEmpty = errorVisible }
-  }
-
   fun handleSearchResultVisibility(errorVisible: Boolean) {
     runOnUiThread { pagerAdapter.searchResultFragment?.isEmpty = errorVisible }
-  }
-
-  fun setDiagnosticsAdapter(adapter: DiagnosticsAdapter) {
-    runOnUiThread { pagerAdapter.diagnosticsFragment?.setAdapter(adapter) }
   }
 
   fun setSearchResultAdapter(adapter: SearchListAdapter) {
