@@ -126,6 +126,25 @@ class PackageMigrationTests(unittest.TestCase):
                 self.assertEqual(path.read_bytes(), payload)
 
 
+    def test_zip_and_jar_archives_are_completely_excluded(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            suffixes = [".ZIP", ".jar"]
+            originals = {}
+            for suffix in suffixes:
+                path = root / f"archive-{OLD}{suffix}"
+                payload = b"PK\\x03\\x04\\x00" + OLD.encode("ascii")
+                path.write_bytes(payload)
+                originals[path] = payload
+            plan = migrate.build_plan(root, OLD, NEW, True)
+            self.assertFalse(plan.blocking)
+            self.assertEqual(plan.files, [])
+            self.assertEqual(plan.path_moves, [])
+            self.assertEqual(plan.file_moves, [])
+            for path, payload in originals.items():
+                self.assertTrue(path.exists())
+                self.assertEqual(path.read_bytes(), payload)
+
     def test_migration_tool_directory_is_included(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
