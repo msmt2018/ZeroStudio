@@ -30,8 +30,8 @@ jobs:
 
       - name: Validate migration utility
         run: |
-          python -m py_compile tools/package-migration/migrate_package.py
-          python -m unittest discover -s tools/package-migration -p "test_*.py" -v
+          python -c "import ast, pathlib; ast.parse(pathlib.Path('tools/package-migration/migrate_package.py').read_text(encoding='utf-8'))"
+          PYTHONDONTWRITEBYTECODE=1 python -B -m unittest discover -s tools/package-migration -p "test_*.py" -v
 
       - name: Analyze, migrate and verify the complete working tree
         env:
