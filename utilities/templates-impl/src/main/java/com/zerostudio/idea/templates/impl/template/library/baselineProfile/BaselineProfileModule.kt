@@ -18,9 +18,9 @@ import com.zerostudio.idea.templates.base.util.moduleNameToDir
  * [com.zerostudio.idea.templates.base.ProjectTemplateBuilder.generateToml].
  */
 private const val BENCHMARK_MACRO_JUNIT4_VERSION = "1.5.0"
-private const val ANDROIDX_JUNIT_VERSION = "1.1.5"
-private const val ESPRESSO_CORE_VERSION = "3.5.1"
-private const val UIAUTOMATOR_VERSION = "2.2.0"
+private const val ANDROIDX_JUNIT_VERSION = "1.3.0"
+private const val ESPRESSO_CORE_VERSION = "3.7.0"
+private const val UIAUTOMATOR_VERSION = "2.3.0"
 private const val PROFILEINSTALLER_VERSION = "1.4.1"
 
 /**
