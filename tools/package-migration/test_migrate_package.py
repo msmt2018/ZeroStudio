@@ -92,6 +92,54 @@ class PackageMigrationTests(unittest.TestCase):
             self.assertIn(f"package {NEW}", result.read_text(encoding="utf-8"))
             self.assertTrue((backup / "src/main/java" / Path(*OLD.split(".")) / f"Main-{OLD}.kt").is_file())
 
+    def test_existing_package_directory_is_safely_merged(self):
+        alias = "android.zero.studio"
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            source_dir = root / "src/main/java" / Path(*alias.split("."))
+            target_dir = root / "src/main/java/com/zerostudio/idea"
+            source_dir.mkdir(parents=True)
+            target_dir.mkdir(parents=True)
+            source_file = source_dir / "Legacy.kt"
+            target_file = target_dir / "Existing.kt"
+            source_file.write_text(f"package {alias}\\n", encoding="utf-8")
+            target_file.write_text(f"package {NEW}.existing\\n", encoding="utf-8")
+            plan = migrate.build_plan(root, OLD, NEW, False, (alias,))
+            self.assertFalse(plan.blocking)
+            migrate.apply_plan(plan, root / ".package-migration-backup")
+            self.assertFalse(source_dir.exists())
+            self.assertTrue((target_dir / "Legacy.kt").is_file())
+            self.assertTrue(target_file.is_file())
+            self.assertIn(f"package {NEW}", (target_dir / "Legacy.kt").read_text(encoding="utf-8"))
+
+    def test_existing_package_directory_file_collision_blocks_plan(self):
+        alias = "android.zero.studio"
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            source_dir = root / "src/main/java" / Path(*alias.split("."))
+            target_dir = root / "src/main/java/com/zerostudio/idea"
+            source_dir.mkdir(parents=True)
+            target_dir.mkdir(parents=True)
+            (source_dir / "Same.kt").write_text(f"package {alias}\\n", encoding="utf-8")
+            (target_dir / "Same.kt").write_text("keep\\n", encoding="utf-8")
+            plan = migrate.build_plan(root, OLD, NEW, False, (alias,))
+            self.assertTrue(plan.blocking)
+            self.assertTrue((target_dir / "Same.kt").is_file())
+
+    def test_python_cache_directories_are_always_excluded(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            cache = root / "tools/package-migration/__pycache__"
+            cache.mkdir(parents=True)
+            artifact = cache / "migrate_package.cpython-312.pyc"
+            artifact.write_bytes(b"\\x00" + b"android.zero.studio")
+            plan = migrate.build_plan(root, OLD, NEW, True, ("android.zero.studio",))
+            self.assertFalse(plan.blocking)
+            self.assertEqual(plan.files, [])
+            self.assertEqual(plan.path_moves, [])
+            self.assertEqual(plan.file_moves, [])
+            self.assertTrue(artifact.exists())
+
     def test_existing_destination_blocks_plan(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
