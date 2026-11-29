@@ -57,7 +57,7 @@ import com.chaquo.python.android.AndroidPlatform
 class MainActivity : AppCompatActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
-    Python.start(AndroidPlatform(this))
+    if (!Python.isStarted()) Python.start(AndroidPlatform(this))
     val message = Python.getInstance().getModule("main").callAttr("get_message", "Compose Demo").toString()
 
     setContent {
