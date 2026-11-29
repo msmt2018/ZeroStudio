@@ -50,11 +50,6 @@ import com.zerostudio.idea.actions.FillMenuParams
 import com.zerostudio.idea.editor.R.layout
 import com.zerostudio.idea.editor.databinding.LayoutPopupMenuItemBinding
 import com.zerostudio.idea.editor.ui.EditorActionsMenu.ActionsListAdapter.VH
-import com.zerostudio.idea.lsp.api.ILanguageServerRegistry
-import com.zerostudio.idea.lsp.java.JavaLanguageServer
-import com.zerostudio.idea.lsp.kotlin.KotlinLanguageServerImpl
-import com.zerostudio.idea.lsp.models.DiagnosticItem
-import com.zerostudio.idea.lsp.xml.XMLLanguageServer
 import com.zerostudio.idea.resources.R
 import com.zerostudio.idea.utils.resolveAttr
 import io.github.rosemoe.sora.event.HandleStateChangeEvent
@@ -372,34 +367,11 @@ open class EditorActionsMenu(val editor: IDEEditor) :
     data.put(
         CodeEditor::class.java,
         editor,
-    ) // For LSP actions, as they cannot access IDEEditor class
-    data.put(File::class.java, editor.file)
-    data.put(DiagnosticItem::class.java, getDiagnosticAtCursor())
-    data.put(com.zerostudio.idea.models.Range::class.java, editor.cursorLSPRange)
-    data.put(
-        JavaLanguageServer::class.java,
-        ILanguageServerRegistry.getDefault().getServer(JavaLanguageServer.SERVER_ID)
-            as? JavaLanguageServer?,
     )
-    data.put(
-        XMLLanguageServer::class.java,
-        ILanguageServerRegistry.getDefault().getServer(XMLLanguageServer.SERVER_ID)
-            as? XMLLanguageServer?,
-    )
-    data.put(
-        KotlinLanguageServerImpl::class.java,
-        ILanguageServerRegistry.getDefault().getServer(KotlinLanguageServerImpl.SERVER_ID)
-            as? KotlinLanguageServerImpl?,
-    )
-    return data
+    data.put(File::class.java, editor.file)return data
   }
 
   protected open fun getMenu(): Menu = menu
-
-  private fun getDiagnosticAtCursor(): DiagnosticItem? {
-    val start = editor.cursorLSPRange.start
-    return editor.languageClient?.getDiagnosticAt(editor.file, start.line, start.column)
-  }
 
   override fun onExec(action: ActionItem, result: Any) {
     if (action !is EditorActionItem || action.dismissOnAction()) {

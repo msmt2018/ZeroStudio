@@ -663,7 +663,7 @@ class CodeEditorView(context: Context, file: File, selection: Range) :
 
   /** Notifies the editor that its content has been saved. */
   private fun notifySaved() {
-    binding.editor.dispatchDocumentSaveEvent()
+    binding.editor.markUnmodified()
   }
 
   override fun onAttachedToWindow() {

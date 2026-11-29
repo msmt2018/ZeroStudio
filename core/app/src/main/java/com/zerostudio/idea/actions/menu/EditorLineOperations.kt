@@ -858,11 +858,11 @@ object EditorLineOperations {
     val nodeToExpandFrom: TSNode
     if (stack.isEmpty()) {
       if (editor.cursor.isSelected) {
-        currentRange = editor.cursorLSPRange
+        currentRange = editor.cursorRange
       } else {
         editor.selectCurrentWord()
         if (!editor.cursor.isSelected) return false
-        currentRange = editor.cursorLSPRange
+        currentRange = editor.cursorRange
       }
       val startByte = editor.text.getCharIndex(currentRange.start) * 2
       val endByte = editor.text.getCharIndex(currentRange.end) * 2
@@ -957,7 +957,7 @@ object EditorLineOperations {
 
       if (editor.cursor.isSelected) {
         selectionRange =
-            (editor as? IDEEditor)?.cursorLSPRange
+            (editor as? IDEEditor)?.cursorRange
                 ?: Range(
                     Position(editor.cursor.leftLine, editor.cursor.leftColumn),
                     Position(editor.cursor.rightLine, editor.cursor.rightColumn),

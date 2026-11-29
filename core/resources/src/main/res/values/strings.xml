@@ -148,7 +148,6 @@
      <string name="editor_tab_watches">Watches</string>
      <string name="editor_tab_logpoint">Logpoints</string>
 
-     <!-- LSP, Diagnostics & Completions -->
      <string name="get_started">Get started</string>
      <string name="msg_cannot_perform_fix">Unable to perform quick fix</string>
      <string name="msg_performing_actions">Performing code action…</string>
@@ -161,7 +160,6 @@
 
      <!-- Build Tools Installation -->
      <string name="msg_no_references">No references found</string>
-     <string name="view_diags">Diagnostics</string>
      <string name="view_apm_panel">APM Panel</string>
      <string name="title_installation_failed">Installation failed</string>
      <string name="msg_picked_isnt_dir">Picked file is not a directory!</string>
@@ -732,7 +730,6 @@
      <string name="msg_emptyview_applogs">Run the debug variant of your application to view its logs here.</string>
      <string name="msg_logsender_disabled">LogSender is disabled. You can enable it in preferences.</string>
      <string name="msg_emptyview_idelogs">Logs from the IDE are shown here.</string>
-     <string name="msg_emptyview_diagnostics">Open a file to show its diagnostic results</string>
      <string name="msg_emptyview_buildoutput">"Build the application or run a task to see its build output here. "</string>
      <string name="msg_codeaction_failed">Failed to perform code action</string>
      <string name="idepref_devOptions_enableLogsender_title">Enable LogSender</string>
@@ -807,13 +804,9 @@
 <string name="idepref_jdkVersion_summary">Currently selected: %1$s (requires restart if changed)</string>
 
 
-     <string name="idepref_kotlin_lsp_settings">Kotlin LSP</string>
-     <string name="idepref_kotlin_lazy_compilation">Lazy compilation</string>
-     <string name="idepref_kotlin_inlay_hints">Inlay hints</string>
      <string name="idepref_kotlin_type_hints">Type hints</string>
      <string name="idepref_kotlin_parameter_hints">Parameter hints</string>
      <string name="idepref_kotlin_chained_hints">Chained hints</string>
-     <string name="idepref_kotlin_diagnostics">Diagnostics</string>
      <string name="idepref_kotlin_remove_unused_imports">Remove unused imports</string>
     <string name="idepref_tree_auto_expand_single_child_title">Auto expand single-child folders in tree</string>
     <string name="idepref_tree_auto_expand_single_child_summary">Automatically expands folder chains until a branch with multiple items is reached.</string>
