@@ -17,11 +17,11 @@ import com.zerostudio.idea.templates.base.util.moduleNameToDir
  * The `baselineprofile` plugin version itself is written by
  * [com.zerostudio.idea.templates.base.ProjectTemplateBuilder.generateToml].
  */
-private const val BENCHMARK_MACRO_JUNIT4_VERSION = "1.2.4"
+private const val BENCHMARK_MACRO_JUNIT4_VERSION = "1.5.0"
 private const val ANDROIDX_JUNIT_VERSION = "1.1.5"
 private const val ESPRESSO_CORE_VERSION = "3.5.1"
 private const val UIAUTOMATOR_VERSION = "2.2.0"
-private const val PROFILEINSTALLER_VERSION = "1.3.1"
+private const val PROFILEINSTALLER_VERSION = "1.4.1"
 
 /**
  * Adds a `:baselineprofile` library module to the project.
@@ -132,14 +132,6 @@ internal inline fun ProjectTemplateBuilder.addBaselineProfileModule(
             versionRefName = "uiautomator",
         ),
     )
-    addDependency(
-        parseDependency(
-            "androidx.profileinstaller:profileinstaller:$PROFILEINSTALLER_VERSION",
-            tomlAlias = "androidx-profileinstaller",
-            versionRefName = "profileinstaller",
-        ),
-    )
-
-    block()
+block()
   }
 }
