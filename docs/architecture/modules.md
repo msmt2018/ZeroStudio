@@ -105,7 +105,6 @@ ADB、Fastboot、调试器和日志能力应各自保持协议实现、连接会
 - `:modules:kotlinc`
 - `:modules:mt-data-files-provider`
 - `:modules:soraLanguageMonarch`
-- `:modules:soraLanguageTreesitter`
 - `:modules:soraOnigurumaNative`
 - `:modules:thinkmap-treeview`
 - `:modules:zero-Symbol-input-view`
