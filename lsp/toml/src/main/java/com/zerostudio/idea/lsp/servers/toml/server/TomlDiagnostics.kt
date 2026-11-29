@@ -1,95 +1,84 @@
 package com.zerostudio.idea.lsp.servers.toml.server
 
-import com.zerostudio.idea.lsp.models.DiagnosticItem
-import com.zerostudio.idea.lsp.models.DiagnosticResult
-import com.zerostudio.idea.lsp.models.DiagnosticSeverity
 import com.zerostudio.idea.models.Position
 import com.zerostudio.idea.models.Range
 import java.nio.file.Path
 
-/**
- * TOML 轻量级诊断服务。
- * 提供基本的 TOML 语法检查，例如：
- * - 键值对是否包含 '='
- * - 是否存在重复的键
- * - 键或值是否缺失
- *
- * @author android_zero
- */
+/** Lightweight TOML syntax diagnostics independent of the generic LSP model module. */
 object TomlDiagnostics {
-
-    fun compute(file: Path, content: String): DiagnosticResult {
-        if (content.isBlank()) return DiagnosticResult.NO_UPDATE
-
-        val diagnostics = mutableListOf<DiagnosticItem>()
-        val lines = content.lines()
+    fun compute(file: Path, content: String): List<TomlDiagnostic> {
+        if (content.isBlank()) return emptyList()
+        val diagnostics = mutableListOf<TomlDiagnostic>()
         val definedKeys = mutableSetOf<String>()
         var currentTablePrefix = ""
 
-        lines.forEachIndexed { lineIndex, rawLine ->
+        content.lines().forEachIndexed { lineIndex, rawLine ->
             val line = rawLine.trim()
             if (line.isEmpty() || line.startsWith("#")) return@forEachIndexed
 
-            // 表头检查
             if (line.startsWith("[")) {
                 if (line.endsWith("]")) {
                     val tableName = line.substring(1, line.length - 1).trim()
-                    if (tableName.startsWith("[")) { // 表数组 [[...]]
-                        currentTablePrefix = tableName.substring(1, tableName.length - 1).trim() + "."
+                    currentTablePrefix = if (tableName.startsWith("[")) {
+                        tableName.substring(1, tableName.length - 1).trim() + "."
                     } else {
-                        currentTablePrefix = "$tableName."
+                        "$tableName."
                     }
-                    definedKeys.clear() // 进入新表，清空当前作用域的键
+                    definedKeys.clear()
                 } else {
-                     diagnostics.add(
-                        DiagnosticItem(
-                            message = "Unclosed table header. Expected ']'",
-                            code = "toml.unclosed.table",
-                            range = Range(Position(lineIndex, rawLine.indexOf('[')), Position(lineIndex, rawLine.length)),
-                            source = "toml",
-                            severity = DiagnosticSeverity.ERROR
-                        )
+                    diagnostics += createDiagnostic(
+                        lineIndex,
+                        rawLine,
+                        "Unclosed table header. Expected ']'",
+                        "toml.unclosed.table",
+                        TomlDiagnosticSeverity.ERROR,
+                        rawLine.indexOf('[').coerceAtLeast(0),
                     )
                 }
                 return@forEachIndexed
             }
-            
-            // 键值对检查
-            val eqCount = rawLine.count { it == '=' }
-            if (eqCount == 0) {
-                diagnostics.add(createDiagnostic(lineIndex, rawLine, "Expected '=' in key-value pair", "toml.missing.equals", DiagnosticSeverity.ERROR))
-            } else if (eqCount > 1) {
-                diagnostics.add(createDiagnostic(lineIndex, rawLine, "Multiple '=' characters in a key-value pair are not allowed", "toml.too.many.equals", DiagnosticSeverity.WARNING))
+
+            val equalsCount = rawLine.count { it == '=' }
+            if (equalsCount == 0) {
+                diagnostics += createDiagnostic(lineIndex, rawLine, "Expected '=' in key-value pair", "toml.missing.equals", TomlDiagnosticSeverity.ERROR)
+            } else if (equalsCount > 1) {
+                diagnostics += createDiagnostic(lineIndex, rawLine, "Multiple '=' characters in a key-value pair are not allowed", "toml.too.many.equals", TomlDiagnosticSeverity.WARNING)
             } else {
-                val idx = rawLine.indexOf('=')
-                val key = rawLine.substring(0, idx).trim()
-                val value = rawLine.substring(idx + 1).trim()
+                val equalsIndex = rawLine.indexOf('=')
+                val key = rawLine.substring(0, equalsIndex).trim()
+                val value = rawLine.substring(equalsIndex + 1).trim()
 
                 if (key.isBlank()) {
-                    diagnostics.add(createDiagnostic(lineIndex, rawLine, "Missing key before '='", "toml.missing.key", DiagnosticSeverity.ERROR, idx, 1))
+                    diagnostics += createDiagnostic(lineIndex, rawLine, "Missing key before '='", "toml.missing.key", TomlDiagnosticSeverity.ERROR, equalsIndex, 1)
                 } else {
                     val fullKey = if (currentTablePrefix.isEmpty()) key else "$currentTablePrefix$key"
                     if (!definedKeys.add(fullKey)) {
-                         diagnostics.add(createDiagnostic(lineIndex, rawLine, "Duplicate key '$key'", "toml.duplicate.key", DiagnosticSeverity.ERROR, 0, key.length))
+                        diagnostics += createDiagnostic(lineIndex, rawLine, "Duplicate key '$key'", "toml.duplicate.key", TomlDiagnosticSeverity.ERROR, 0, key.length)
                     }
                 }
-
                 if (value.isBlank()) {
-                    diagnostics.add(createDiagnostic(lineIndex, rawLine, "Missing value after '='", "toml.missing.value", DiagnosticSeverity.ERROR, idx, 1))
+                    diagnostics += createDiagnostic(lineIndex, rawLine, "Missing value after '='", "toml.missing.value", TomlDiagnosticSeverity.ERROR, equalsIndex, 1)
                 }
             }
         }
+        return diagnostics
+    }
 
-        return if (diagnostics.isEmpty()) DiagnosticResult.NO_UPDATE else DiagnosticResult(file, diagnostics)
-    }
-    
-    private fun createDiagnostic(line: Int, lineText: String, message: String, code: String, severity: DiagnosticSeverity, startCol: Int = 0, length: Int = lineText.length): DiagnosticItem {
-        return DiagnosticItem(
-            message = message,
-            code = code,
-            range = Range(Position(line, startCol), Position(line, startCol + length)),
-            source = "toml",
-            severity = severity
-        )
-    }
+    private fun createDiagnostic(
+        line: Int,
+        lineText: String,
+        message: String,
+        code: String,
+        severity: TomlDiagnosticSeverity,
+        startColumn: Int = 0,
+        length: Int = lineText.length,
+    ) = TomlDiagnostic(
+        message = message,
+        code = code,
+        range = Range(
+            Position(line, startColumn.coerceIn(0, lineText.length)),
+            Position(line, (startColumn + length).coerceIn(0, lineText.length)),
+        ),
+        severity = severity,
+    )
 }

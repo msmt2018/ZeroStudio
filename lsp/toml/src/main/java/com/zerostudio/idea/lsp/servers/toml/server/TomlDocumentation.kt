@@ -1,7 +1,5 @@
 package com.zerostudio.idea.lsp.servers.toml.server
 
-import com.zerostudio.idea.lsp.models.MarkupContent
-import com.zerostudio.idea.lsp.models.MarkupKind
 import java.nio.file.Path
 
 /**
@@ -58,13 +56,13 @@ object TomlDocumentation {
             """.trimIndent()
     )
 
-    fun forSymbol(symbol: String, file: Path): MarkupContent {
+    fun forSymbol(symbol: String, file: Path): String {
         val doc = if (file.endsWith("libs.versions.toml")) {
             gradleVersionsDocs[symbol] ?: generalDocs[symbol]
         } else {
             generalDocs[symbol]
         } ?: "TOML symbol: `$symbol`"
 
-        return MarkupContent(doc, MarkupKind.MARKDOWN)
+        return doc
     }
 }
