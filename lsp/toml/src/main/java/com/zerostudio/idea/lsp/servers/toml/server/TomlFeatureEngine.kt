@@ -5,281 +5,181 @@ import com.zerostudio.idea.models.Range
 import java.nio.file.Path
 import java.util.regex.Pattern
 
-/**
- * TOML 特性引擎。
- *
- * 这是 TOML 语言服务器的核心逻辑所在，负责处理除文档管理和语义高亮之外的所有功能请求，
- * 包括代码补全、定义跳转、查找引用、重命名、文档符号、悬停提示等。
- * 所有操作都基于从 [TomlDocumentCache] 获取的纯文本内容，通过正则表达式和文本分析实现。
- *
- * @author android_zero
- */
+/** Standalone TOML analysis features; no generic language-server protocol dependency. */
 object TomlFeatureEngine {
-
-    // 匹配裸键或带引号的键的一部分
     private val wordRegex = Regex("[a-zA-Z0-9_\\.-]+")
-    // 匹配表头，如 [table] 或 [[array.of.tables]]
     private val tableRegex = Regex("^\\s*\\[(.*?)\\]\\s*$")
-    // 匹配键值对的键部分
     private val kvRegex = Regex("^\\s*([a-zA-Z0-9_.-]+)\\s*=.*$")
-    // 匹配 URL 链接
-    private val linkRegex = Regex("https?://[^\\s'\"]+")
+    private val linkRegex = Regex("https?://[^\\s'\\"]+")
 
-    /**
-     * 获取在给定位置的单词及其范围。
-     * @param content 文档全文内容。
-     * @param position 光标所在的位置。
-     * @return 一个三元组，包含(单词, 起始列, 结束列)，如果未找到则返回 null。
-     */
     private fun getWordAt(content: String, position: Position): Triple<String, Int, Int>? {
         val lines = content.lines()
         if (position.line !in lines.indices) return null
         val line = lines[position.line]
-        if (position.column < 0 || position.column > line.length) return null
-
+        if (position.column !in 0..line.length) return null
         return wordRegex.findAll(line).firstOrNull {
             position.column >= it.range.first && position.column <= it.range.last + 1
         }?.let { Triple(it.value, it.range.first, it.range.last + 1) }
     }
 
-    /**
-     * 提供代码补全建议。
-     * @param content 文档内容。
-     * @param params 补全请求参数。
-     * @return 包含补全项的 [TomlCompletionItemList]。
-     */
-    fun completion(content: String, params: TomlCompletionParams): CompletionResult {
-        val prefix = params.prefix?.ifBlank { inferPrefix(content, params.position) } ?: inferPrefix(content, params.position)
-        
+    fun completion(content: String, params: TomlCompletionParams): List<TomlCompletionItem> {
+        val prefix = params.prefix?.ifBlank { inferPrefix(content, params.position) }
+            ?: inferPrefix(content, params.position)
         val items = mutableListOf<TomlCompletionItem>()
-        
-        // 1. 补全布尔值
-        if ("true".startsWith(prefix, ignoreCase = true)) items.add(createKeywordItem("true", prefix))
-        if ("false".startsWith(prefix, ignoreCase = true)) items.add(createKeywordItem("false", prefix))
+        if ("true".startsWith(prefix, ignoreCase = true)) items += createKeywordItem("true", prefix)
+        if ("false".startsWith(prefix, ignoreCase = true)) items += createKeywordItem("false", prefix)
 
-        // 2. 补全文档中已有的键
         val keys = mutableSetOf<String>()
         content.lineSequence().forEach { line ->
-            kvRegex.find(line)?.groupValues?.getOrNull(1)?.let { keys.add(it) }
-            tableRegex.find(line)?.groupValues?.getOrNull(1)?.let { keys.add(it) }
+            kvRegex.find(line)?.groupValues?.getOrNull(1)?.let(keys::add)
+            tableRegex.find(line)?.groupValues?.getOrNull(1)?.let(keys::add)
         }
-
         keys.asSequence()
             .filter { it.startsWith(prefix, ignoreCase = true) && it != prefix }
             .forEach { key ->
-                items.add(
-                    TomlCompletionItem(
-                        label = key,
-                        detail = "Existing Key",
-                        insertText = key,
-                                                                                                kind = TomlCompletionKind.PROPERTY,
-                        matchLevel = completionMatchLevel(key, prefix),
-                                                                    )
+                items += TomlCompletionItem(
+                    label = key,
+                    detail = "Existing Key",
+                    insertText = key,
+                    kind = TomlCompletionKind.PROPERTY,
+                    matchLevel = completionMatchLevel(key, prefix),
                 )
             }
-
-        return CompletionResult(items)
+        return items
     }
 
-    /**
-     * 查找符号的定义。对于 TOML，我们将键的首次声明视为其定义。
-     * @param content 文档内容。
-     * @param file 当前文件路径。
-     * @param position 光标位置。
-     * @return 包含定义位置的 [List<TomlLocation>]。
-     */
-    fun definition(content: String, file: Path, position: Position): DefinitionResult {
-        val word = getWordAt(content, position)?.first ?: return DefinitionResult(emptyList())
+    fun definition(content: String, file: Path, position: Position): List<TomlLocation> {
+        val word = getWordAt(content, position)?.first ?: return emptyList()
         val defRegex = Regex("^\\s*${Pattern.quote(word)}\\s*=")
-
-        val locations = content.lines().mapIndexedNotNull { index, line ->
+        return content.lines().mapIndexedNotNull { index, line ->
             if (!defRegex.containsMatchIn(line)) return@mapIndexedNotNull null
             val start = line.indexOf(word).coerceAtLeast(0)
             TomlLocation(file, Range(Position(index, start), Position(index, start + word.length)))
         }
-
-        return DefinitionResult(locations)
     }
 
-    /**
-     * 高亮显示文档中所有与光标下符号匹配的实例。
-     * @param content 文档内容。
-     * @param position 光标位置。
-     * @return 包含所有匹配项范围的列表。
-     */
     fun highlight(content: String, position: Position): List<Range> {
         val word = getWordAt(content, position)?.first ?: return emptyList()
         return content.lines().flatMapIndexed { lineIndex, line ->
-            wordRegex.findAll(line).mapNotNull { m ->
-                if (m.value != word) return@mapNotNull null
-                Range(Position(lineIndex, m.range.first), Position(lineIndex, m.range.last + 1))
+            wordRegex.findAll(line).mapNotNull { match ->
+                if (match.value != word) return@mapNotNull null
+                Range(Position(lineIndex, match.range.first), Position(lineIndex, match.range.last + 1))
             }.toList()
         }
     }
 
-    /**
-     * 重命名符号。通过查找所有出现的地方并生成替换编辑来实现。
-     * @param content 文档内容。
-     * @param file 当前文件路径。
-     * @param position 光标位置。
-     * @param newName 新名称。
-     * @return 包含所有文本编辑操作的 [WorkspaceEdit]。
-     */
     fun rename(content: String, file: Path, position: Position, newName: String): TomlWorkspaceEdit {
         val edits = highlight(content, position).map { TomlTextEdit(it, newName) }
         return TomlWorkspaceEdit(file, edits)
     }
 
-    /**
-     * 提供文档大纲（符号列表），用于在侧边栏或符号跳转功能中显示。
-     * @param content 文档内容。
-     * @return 包含文档结构的 [List<TomlDocumentSymbol>]。
-     */
-    fun documentSymbols(content: String): DocumentSymbolsResult {
+    fun documentSymbols(content: String): List<TomlDocumentSymbol> {
         val symbols = mutableListOf<TomlDocumentSymbol>()
         var currentTable: TomlDocumentSymbol? = null
-        var currentChildren = mutableListOf<DocumentSymbol>()
+        var currentChildren = mutableListOf<TomlDocumentSymbol>()
 
         content.lines().forEachIndexed { lineIndex, line ->
             val table = tableRegex.find(line)
             if (table != null) {
-                // 上一个 table 结束，将其与子节点一同添加到总列表中
-                currentTable?.let { symbols.add(it.copy(children = currentChildren.toList())) }
-                
-                // 开始一个新的 table
+                currentTable?.let { symbols += it.copy(children = currentChildren.toList()) }
                 currentTable = TomlDocumentSymbol(
                     name = table.groupValues[1],
                     detail = "Table",
                     kind = TomlSymbolKind.NAMESPACE,
                     range = Range(Position(lineIndex, 0), Position(lineIndex, line.length)),
-                    selectionRange = Range(Position(lineIndex, line.indexOf('[') + 1), Position(lineIndex, line.lastIndexOf(']'))),
+                    selectionRange = Range(
+                        Position(lineIndex, line.indexOf('[') + 1),
+                        Position(lineIndex, line.lastIndexOf(']')),
+                    ),
                 )
                 currentChildren = mutableListOf()
                 return@forEachIndexed
             }
 
-            val kv = kvRegex.find(line) ?: return@forEachIndexed
-            val key = kv.groupValues[1]
-            val keySymbol = DocumentSymbol(
+            val key = kvRegex.find(line)?.groupValues?.getOrNull(1) ?: return@forEachIndexed
+            val keyStart = line.indexOf(key).coerceAtLeast(0)
+            val keySymbol = TomlDocumentSymbol(
                 name = key,
                 detail = "Key",
                 kind = TomlSymbolKind.PROPERTY,
                 range = Range(Position(lineIndex, 0), Position(lineIndex, line.length)),
-                selectionRange = Range(Position(lineIndex, line.indexOf(key)), Position(lineIndex, line.indexOf(key) + key.length)),
+                selectionRange = Range(
+                    Position(lineIndex, keyStart),
+                    Position(lineIndex, keyStart + key.length),
+                ),
             )
-            
-            // 将键添加到当前 table 或根级
-            if (currentTable != null) {
-                currentChildren.add(keySymbol)
-            } else {
-                symbols.add(keySymbol)
-            }
+            if (currentTable != null) currentChildren += keySymbol else symbols += keySymbol
         }
 
-        // 添加最后一个 table
-        currentTable?.let { symbols.add(it.copy(children = currentChildren.toList())) }
-        return DocumentSymbolsResult(symbols = symbols)
+        currentTable?.let { symbols += it.copy(children = currentChildren.toList()) }
+        return symbols
     }
-    
-    /**
-     * 提供可折叠区域，主要用于折叠整个 table。
-     * @param content 文档内容。
-     * @return 包含所有可折叠范围的列表。
-     */
+
     fun foldingRanges(content: String): List<TomlFoldingRange> {
         val lines = content.lines()
-        val sections = mutableListOf<TomlFoldingRange>()
+        val ranges = mutableListOf<TomlFoldingRange>()
         var start = -1
-        lines.forEachIndexed { i, line ->
+        lines.forEachIndexed { index, line ->
             if (tableRegex.matches(line)) {
-                if (start != -1 && i - 1 > start) {
-                    sections += TomlFoldingRange(startLine = start, endLine = i - 1)
+                if (start != -1 && index - 1 > start) {
+                    ranges += TomlFoldingRange(startLine = start, endLine = index - 1)
                 }
-                start = i
+                start = index
             }
         }
         if (start != -1 && lines.lastIndex > start) {
-            sections += FoldingRange(startLine = start, endLine = lines.lastIndex)
+            ranges += TomlFoldingRange(startLine = start, endLine = lines.lastIndex)
         }
-        return sections
+        return ranges
     }
-    
-    /**
-     * 查找并返回文档中的链接。
-     * @param content 文档内容。
-     * @param file 当前文件路径。
-     * @return 包含所有链接的列表。
-     */
-    fun documentLinks(content: String, file: Path): List<TomlDocumentLink> {
-        return content.lines().flatMapIndexed { lineIndex, line ->
-            linkRegex.findAll(line).map { m ->
+
+    fun documentLinks(content: String, file: Path): List<TomlDocumentLink> =
+        content.lines().flatMapIndexed { lineIndex, line ->
+            linkRegex.findAll(line).map { match ->
                 TomlDocumentLink(
-                    range = Range(Position(lineIndex, m.range.first), Position(lineIndex, m.range.last + 1)),
-                    target = m.value,
-                    tooltip = "Open link"
+                    range = Range(
+                        Position(lineIndex, match.range.first),
+                        Position(lineIndex, match.range.last + 1),
+                    ),
+                    target = match.value,
+                    tooltip = "Open link",
                 )
             }.toList()
         }
-    }
-    
-    /**
-     * 格式化文档。一个简单的实现，确保键值对之间有空格。
-     * @param content 文档内容。
-     * @return 包含格式化编辑操作的 [CodeFormatResult]。
-     */
+
     fun format(content: String): List<TomlIndexedTextEdit> {
         val kvSafeRegex = Regex("^([a-zA-Z0-9_.-]+)\\s*=\\s*(.*)$")
         val edits = mutableListOf<TomlIndexedTextEdit>()
-
         content.lines().forEachIndexed { lineIndex, raw ->
             val trimmed = raw.trimEnd()
-            val formatted = kvSafeRegex.find(trimmed)?.let { "    ${it.groupValues[1]} = ${it.groupValues[2]}" } ?: trimmed
+            val formatted = kvSafeRegex.find(trimmed)?.let {
+                "    ${it.groupValues[1]} = ${it.groupValues[2]}"
+            } ?: trimmed
             if (formatted != raw) {
                 edits += TomlIndexedTextEdit(start = lineIndex, end = lineIndex, newText = formatted)
             }
         }
-
         return edits
     }
 
-    /**
-     * 提供悬停信息。
-     * @param content 文档内容。
-     * @param file 当前文件路径。
-     * @param position 光标位置。
-     * @return 包含文档或信息的 [MarkupContent]。
-     */
     fun hover(content: String, file: Path, position: Position): String {
         val word = getWordAt(content, position)?.first ?: return ""
         return TomlDocumentation.forSymbol(word, file)
     }
-    
-    /**
-     * 根据光标位置推断补全前缀。
-     * 这是为了在 `CompletionParams` 没有提供前缀时进行补充。
-     */
+
     private fun inferPrefix(content: String, position: Position): String {
         val lines = content.lines()
         if (position.line !in lines.indices) return ""
         val line = lines[position.line]
         val end = position.column.coerceIn(0, line.length)
-        val sub = line.substring(0, end)
-        // 查找光标前最后一个单词作为前缀
-        return wordRegex.findAll(sub).lastOrNull()?.value ?: ""
+        return wordRegex.findAll(line.substring(0, end)).lastOrNull()?.value ?: ""
     }
 
-    /**
-     * 创建一个用于关键字的 [CompletionItem]。
-     */
     private fun createKeywordItem(keyword: String, prefix: String) = TomlCompletionItem(
-        ideLabel = keyword,
+        label = keyword,
         detail = "Keyword",
         insertText = keyword,
-        insertTextFormat = InsertTextFormat.PLAIN_TEXT,
-                command = null,
         kind = TomlCompletionKind.KEYWORD,
         matchLevel = completionMatchLevel(keyword, prefix),
-        additionalTextEdits = emptyList(),
-        data = null
     )
 }
