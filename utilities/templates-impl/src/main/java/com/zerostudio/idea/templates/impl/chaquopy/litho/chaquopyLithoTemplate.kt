@@ -46,7 +46,7 @@ class MainActivity : AppCompatActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
     SoLoader.init(this, false)
-    Python.start(AndroidPlatform(this))
+    if (!Python.isStarted()) Python.start(AndroidPlatform(this))
     val message = Python.getInstance().getModule("main").callAttr("get_message", "Litho Demo").toString()
     val component = Text.create(ComponentContext(this)).text(message).textSizeDip(24f).build()
     setContentView(LithoView.create(this, component))
@@ -71,7 +71,7 @@ public class MainActivity extends AppCompatActivity {
   protected void onCreate(Bundle savedInstanceState) {
     super.onCreate(savedInstanceState);
     SoLoader.init(this, false);
-    Python.start(new AndroidPlatform(this));
+    if (!Python.isStarted()) Python.start(new AndroidPlatform(this));
     String message = Python.getInstance().getModule("main").callAttr("get_message", "Litho Demo").toString();
     ComponentContext componentContext = new ComponentContext(this);
     LithoView lithoView = LithoView.create(this, Text.create(componentContext).text(message).textSizeDip(24f).build());
