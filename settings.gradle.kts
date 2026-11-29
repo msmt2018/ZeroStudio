@@ -182,15 +182,6 @@ include(
     ":editor:impl",
     ":editor:lexers",
     
-    ":editor:tree-sitter-ndk:android-tree-sitter",
-    ":editor:tree-sitter-ndk:annotation-processors",
-    ":editor:tree-sitter-ndk:annotations",
-    ":editor:tree-sitter-ndk:tree-sitter-jnilibs",
-    ":editor:tree-sitter-ndk:toml",
-    ":editor:tree-sitter-ndk:cmake",
-    ":editor:tree-sitter-ndk:yaml",
-    ":editor:tree-sitter-ndk:aidl",
-    ":editor:tree-sitter-ndk:cpp",
 
     ":event:eventbus",
     ":event:eventbus-android",
