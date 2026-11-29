@@ -58,6 +58,5 @@ dependencies {
   testImplementation("org.conscrypt:conscrypt-openjdk:2.5.2")
   androidTestImplementation(projects.core.common)
   androidTestImplementation(projects.core.indexingApi)
-  androidTestImplementation(projects.java.lsp)
   androidTestImplementation(projects.utilities.shared)
 }
