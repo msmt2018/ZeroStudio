@@ -64,6 +64,10 @@ class InnetVmAdbConnectionTest {
             if (connectOk) AdbResult(0, "connected to 127.0.0.1:5555")
             else AdbResult(1, "", "cannot connect")
         }
+        fake.respond(FakeAdbRunner.contains("devices")) { _ ->
+            val deviceSerial = serial?.takeIf { it.isNotBlank() } ?: "127.0.0.1:5555"
+            AdbResult(0, "List of devices attached\\n${deviceSerial}\\tdevice\\n")
+        }
         // adb shell pidof
         fake.respond(FakeAdbRunner.contains("pidof")) { _ ->
             if (hostPid > 0) AdbResult(0, hostPid.toString())
@@ -114,7 +118,7 @@ class InnetVmAdbConnectionTest {
             val r = conn.resolve()
             assertTrue("resolve should succeed: ${r.exceptionOrNull()?.message}", r.isSuccess)
             val info = r.getOrNull()!!
-            assertEquals("adb-forward", info.transportKind)
+            assertEquals("adb-forward-vm", info.transportKind)
             assertEquals(ConnectionState.Connecting, conn.state.value)
         } finally {
             ss.close()
@@ -242,7 +246,7 @@ class InnetVmAdbConnectionTest {
             try { adbSs.accept().use { } } catch (_: Throwable) { }
         }
 
-        val fake = fakeAdb(connectOk = true, hostPid = 999, forwardOk = true)
+        val fake = fakeAdb(connectOk = true, hostPid = 999, forwardOk = true, serial = "emulator-5554")
         val conn = InnetVmAdbConnection(
             target = target,
             settings = makeSettings(adbPort = adbSs.localPort, adbSerial = "emulator-5554"),
