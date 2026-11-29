@@ -37,16 +37,16 @@ class PackageMigrationTests(unittest.TestCase):
         self.assertIn("Java_com_zerostudio_idea_MainActivity_nativeCall", updated)
         self.assertIn(r"com\.zerostudio\.idea", updated)
 
-    def test_additional_com_zerostudio_idea_alias_is_rewritten(self):
-        alias = "com.zerostudio.idea"
+    def test_additional_android_zero_studio_alias_is_rewritten(self):
+        alias = "android.zero.studio"
         alias_slash = alias.replace(".", "/")
         source = f"package {alias}\n{alias_slash}/MainActivity;\n{alias.replace('.', '_')}"
         updated, count = migrate.replace_package(source, OLD, NEW, (alias,))
         self.assertEqual(count, 3)
         self.assertEqual(updated, f"package {NEW}\ncom/zerostudio/idea/MainActivity;\ncom_zerostudio_idea")
 
-    def test_additional_alias_directory_and_filename_plan(self):
-        alias = "com.zerostudio.idea"
+    def test_android_zero_studio_alias_directory_and_filename_plan(self):
+        alias = "android.zero.studio"
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             package_dir = root / "src/main/java" / Path(*alias.split("."))
@@ -93,7 +93,7 @@ class PackageMigrationTests(unittest.TestCase):
             self.assertTrue((backup / "src/main/java" / Path(*OLD.split(".")) / f"Main-{OLD}.kt").is_file())
 
     def test_existing_package_directory_is_safely_merged(self):
-        alias = "com.zerostudio.idea"
+        alias = "android.zero.studio"
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             source_dir = root / "src/main/java" / Path(*alias.split("."))
@@ -113,7 +113,7 @@ class PackageMigrationTests(unittest.TestCase):
             self.assertIn(f"package {NEW}", (target_dir / "Legacy.kt").read_text(encoding="utf-8"))
 
     def test_existing_package_directory_file_collision_blocks_plan(self):
-        alias = "com.zerostudio.idea"
+        alias = "android.zero.studio"
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             source_dir = root / "src/main/java" / Path(*alias.split("."))
