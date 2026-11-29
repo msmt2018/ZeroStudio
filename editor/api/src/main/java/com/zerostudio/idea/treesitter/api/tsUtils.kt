@@ -21,7 +21,6 @@ import com.zerostudio.idea.treesitter.TSNode
 import com.zerostudio.idea.treesitter.TSQuery
 import com.zerostudio.idea.treesitter.TSQueryCursor
 import com.zerostudio.idea.treesitter.TSQueryMatch
-import com.zerostudio.idea.treesitter.TSQueryProgressCallback
 import com.zerostudio.idea.treesitter.TSTree
 import org.slf4j.LoggerFactory
 
@@ -192,7 +191,7 @@ internal inline fun <ResultT> TSQueryCursor.doSafeExecQueryCursor(
   // 这解决了全树查询（如代码块分析）在超大文件上单次迭代无法中断导致的 ANR 风险。
   // cancelChecker 为 null 时退化为普通 exec，保持原有行为与性能（避免逐行高亮路径的 JNI GlobalRef 开销）。
   if (cancelChecker != null) {
-    execWithOptions(query, node, TSQueryProgressCallback { cancelChecker() })
+    exec(query, node, TSQueryCursor.ProgressCallback { _ -> cancelChecker() })
   } else {
     exec(query, node)
   }
