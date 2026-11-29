@@ -95,8 +95,7 @@
     <string name="msg_finding_definition">در حال یافتن تعریف…</string>
     <string name="msg_no_definition">تعریف یافت نشد</string>
     <string name="msg_no_references">هیچ مرجعی یافت نشد</string>
-    <string name="view_diags">تشخیص‌ها</string>
-    <string name="title_installation_failed">نصب انجام نشد</string>
+<string name="title_installation_failed">نصب انجام نشد</string>
     <string name="msg_picked_isnt_dir">فایل انتخاب‌شده یک پوشه نیست!</string>
     <string name="please_wait">لطفاً چند لحظه صبر کنید…</string>
     <string name="title_unsupported_device">دستگاه پشتیبانی نمی‌شود</string>
@@ -472,8 +471,7 @@
     <string name="msg_emptyview_applogs">نسخه دیباگ برنامه خود را اجرا کنید تا لاگ‌های آن را اینجا مشاهده کنید.</string>
     <string name="msg_logsender_disabled">LogSender غیرفعال است. شما می‌توانید آن را در تنظیمات فعال کنید.</string>
     <string name="msg_emptyview_idelogs">لاگ‌های IDE در اینجا نمایش داده می‌شوند.</string>
-    <string name="msg_emptyview_diagnostics">یک فایل را باز کنید تا نتایج تشخیصی آن را نشان دهد</string>
-    <string name="msg_emptyview_buildoutput">برنامه را بسازید یا یک وظیفه را اجرا کنید تا خروجی ساخت آن را اینجا ببینید.</string>
+<string name="msg_emptyview_buildoutput">برنامه را بسازید یا یک وظیفه را اجرا کنید تا خروجی ساخت آن را اینجا ببینید.</string>
     <string name="msg_codeaction_failed">انجام عملیات کد با شکست مواجه شد</string>
     <string name="idepref_devOptions_enableLogsender_title">فعالسازی LogSender</string>
     <string name="idepref_devOptions_enableLogsender_summary">هنگامی که غیرفعال باشد، لاگ‌های برنامه‌ها در ZeroStudio نمایش داده نخواهند شد</string>
@@ -723,14 +721,11 @@
     <string
           name="widget_viewflipper"
           translatable="false">ViewFlipper</string>
-    <string name="idepref_kotlin_lsp_settings">Kotlin LSP</string>
-    <string name="idepref_kotlin_lazy_compilation">Lazy compilation</string>
-    <string name="idepref_kotlin_inlay_hints">Inlay hints</string>
-    <string name="idepref_kotlin_type_hints">Type hints</string>
+<string name="idepref_kotlin_lazy_compilation">Lazy compilation</string>
+<string name="idepref_kotlin_type_hints">Type hints</string>
     <string name="idepref_kotlin_parameter_hints">Parameter hints</string>
     <string name="idepref_kotlin_chained_hints">Chained hints</string>
-    <string name="idepref_kotlin_diagnostics">Diagnostics</string>
-    <string name="idepref_kotlin_remove_unused_imports">Remove unused imports</string>
+<string name="idepref_kotlin_remove_unused_imports">Remove unused imports</string>
     <string name="idepref_tree_auto_expand_single_child_title">Auto expand single-child folders in tree</string>
     <string name="idepref_tree_auto_expand_single_child_summary">Automatically expands folder chains until a branch with multiple items is reached.</string>
     <string name="idepref_tree_remember_state_title">Remember tree expanded state</string>
