@@ -10,7 +10,8 @@ The migration covers file contents, directory components, filenames, workflow de
 ## Coverage
 
 1. **All textual files, regardless of extension.** UTF-8 and BOM-marked UTF-16 are supported. There is no source-extension allowlist.
-2. **Multiple legacy namespaces.** Both `com.itsaky.androidide` and `android.zero.studio` are migrated to `com.zerostudio.idea` by default. The `--also-old` option can add further legacy package names.\n3. **Known representations.** Dotted package names, slash paths, JNI underscores, hyphenated names, escaped dots, C++/Rust namespace separators, URL-encoded forms and Java Unicode-escaped dots are rewritten.
+2. **Multiple legacy namespaces.** Both `com.itsaky.androidide` and `android.zero.studio` are migrated to `com.zerostudio.idea` by default. The `--also-old` option can add further legacy package names.
+3. **Known representations.** Dotted package names, slash paths, JNI underscores, hyphenated names, escaped dots, C++/Rust namespace separators, URL-encoded forms and Java Unicode-escaped dots are rewritten.
 4. **Directory and filename migration.** Matching package path segments and package-bearing filename components are renamed, including nested paths and the migration tool, tests, README and workflow themselves.
 5. **Generated files.** The workflow enables generated-output scanning, but every directory named `build` is unconditionally excluded at any depth. Other generated/cache directories follow the `--include-generated` setting.
 6. **Media/document exclusion.** Image, video and document files are completely ignored by extension, including common raster/vector image formats, video containers, PDF, Microsoft Office, OpenDocument, RTF and EPUB. Excluded files are not opened, scanned, rewritten, renamed or treated as blocking binary issues.
