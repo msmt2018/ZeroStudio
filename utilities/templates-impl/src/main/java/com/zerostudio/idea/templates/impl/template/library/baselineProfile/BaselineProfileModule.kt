@@ -52,6 +52,8 @@ internal inline fun ProjectTemplateBuilder.addBaselineProfileModule(
           projectDir = projectData.moduleNameToDir(name),
           type = ModuleType.AndroidLibrary,
           language = Language.Kotlin,
+          useKts = projectData.useKts,
+          useToml = projectData.useToml,
           minSdk = Sdk.Lollipop,
           // 与 project 一致：
           ndkVersion = projectData.ndkVersion,
@@ -92,7 +94,7 @@ internal inline fun ProjectTemplateBuilder.addBaselineProfileModule(
             source = { baselineProfileGeneratorSrc(projectData.packageName) },
         )
         writeKtSrc(
-            "androidx.baselineprofile.generated.reserved",
+            data.packageName,
             "StartupBenchmarks",
             source = { startupBenchmarksSrc(projectData.packageName) },
         )
