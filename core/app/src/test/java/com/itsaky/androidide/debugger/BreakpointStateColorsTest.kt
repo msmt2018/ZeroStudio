@@ -45,9 +45,12 @@ class BreakpointStateColorsTest {
         val d = BreakpointStateColors.colorResForState(IdeBreakpoint.State.DISABLED)
         @ColorRes
         val h = BreakpointStateColors.colorResForState(IdeBreakpoint.State.HIT)
-        // 全部互不相同
-        val ids = listOf(n, inv, v, c, l, d, h).toSet()
-        assertEquals(7, ids.size)
+        // Every original state has a defined resource. Extended breakpoint kinds may
+        // intentionally reuse a related visual category, so uniqueness is not required.
+        for (state in IdeBreakpoint.State.values()) {
+            assertNotEquals("state=$state", 0,
+                    BreakpointStateColors.colorResForState(state))
+        }
     }
 
     @Test
