@@ -27,6 +27,7 @@ import com.zerostudio.idea.templates.impl.lithoClassic.lithoClassicProject
 import com.zerostudio.idea.templates.impl.lithoCompose.lithoComposeProject
 import com.zerostudio.idea.templates.impl.nativeTemplate.imguiActivityProject.imguiActivityProject
 import com.zerostudio.idea.templates.impl.template.library.baselineProfile.baselineProfileLibraryProject
+import com.zerostudio.idea.utils.Environment
 import java.io.File
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -50,6 +51,36 @@ class TemplateGenerationRegressionTest {
         val project = generatedProject(name, language, useKts)
         assertThat(File(project, "app/src/main/res/layout/activity_main.xml").isFile).isTrue()
       }
+    }
+  }
+
+  @Test
+  fun `Chaquopy XML template supports both DSLs without a version catalog`() {
+    mockPrefManager()
+    Environment.PROJECTS_DIR = testProjectsDir
+
+    for (useKts in listOf(false, true)) {
+      val suffix = if (useKts) "WithKts" else "WithoutKts"
+      val projectName = "ChaquopyNoTomlRegressionGradleProjectKotlin$suffix"
+      File(testProjectsDir, projectName).apply { if (exists()) deleteRecursively() }
+
+      val template = chaquopyXmlDemoProject()
+      mockTemplateDatas(useKts)
+      try {
+        template.setupRootProjectParams(
+            name = projectName,
+            packageName = "com.zerostudio.idea.template.kotlin" + if (useKts) ".kts" else "",
+            language = Kotlin,
+        )
+        (template.parameters[5] as BooleanParameter).setValue(useKts)
+        (template.parameters[6] as BooleanParameter).setValue(false)
+        template.executeRecipe()
+      } finally {
+        unmockTemplateDatas()
+      }
+
+      assertChaquopyProject("ChaquopyNoTomlRegression", Kotlin, useKts)
+      assertThat(File(testProjectsDir, projectName, "gradle/libs.versions.toml").exists()).isFalse()
     }
   }
 
