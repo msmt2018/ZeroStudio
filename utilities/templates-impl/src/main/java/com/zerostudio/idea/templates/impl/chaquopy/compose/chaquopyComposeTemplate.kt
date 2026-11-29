@@ -26,6 +26,7 @@ fun chaquopyComposeDemoProject(): ProjectTemplate =
       description = string.title_template_description_chaquopy_compose
 
       defaultAppModule {
+        projectBuilder?.enableChaquopySupport()
         isComposeModule = true
         recipe = createRecipe {
           res { emptyThemesAndColors() }
