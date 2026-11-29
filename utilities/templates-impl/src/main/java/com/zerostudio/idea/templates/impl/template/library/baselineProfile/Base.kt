@@ -3,6 +3,7 @@ package com.zerostudio.idea.templates.impl.template.library.baselineProfile
 import com.zerostudio.idea.templates.ProjectTemplate
 import com.zerostudio.idea.templates.ProjectVersionData
 import com.zerostudio.idea.templates.base.modules.android.defaultAppModule
+import com.zerostudio.idea.templates.base.util.AndroidManifestBuilder.ConfigurationType.APPLICATION_ATTR
 import com.zerostudio.idea.templates.impl.R
 import com.zerostudio.idea.templates.impl.base.createRecipe
 import com.zerostudio.idea.templates.impl.baseProjectImpl
@@ -28,7 +29,39 @@ fun baselineProfileLibraryProject(): ProjectTemplate =
 
       // 默认 :app 模块
       defaultAppModule {
-        // 使用默认空白应用模块
+        addDependency("androidx.profileinstaller", "profileinstaller", "1.4.1")
+        postRecipe = commonPostRecipe {
+          copyDefaultRes()
+          manifest {
+            configure(APPLICATION_ATTR) {
+              androidAttribute("dataExtractionRules", "@xml/data_extraction_rules")
+              androidAttribute("fullBackupContent", "@xml/backup_rules")
+            }
+          }
+
+          val appGradle = buildGradleFile()
+          val source = appGradle.readText()
+          val profilePlugin =
+              if (data.useToml) {
+                if (data.useKts) "alias(libs.plugins.baselineprofile)"
+                else "alias libs.plugins.baselineprofile"
+              } else {
+                if (data.useKts) "id(\"androidx.baselineprofile\")"
+                else "id 'androidx.baselineprofile'"
+              }
+          val withPlugin = source.replaceFirst("plugins {", "plugins {\n    $profilePlugin")
+          val profileDependency =
+              if (data.useKts) "baselineProfile(project(\":baselineprofile\"))"
+              else "baselineProfile project(\":baselineprofile\")"
+          val dependenciesBlock = Regex("(?m)^dependencies\\s*\\{")
+          check(dependenciesBlock.containsMatchIn(withPlugin)) {
+            "Generated app Gradle file has no dependencies block"
+          }
+          val updated = withPlugin.replaceFirst(dependenciesBlock) { match ->
+            match.value + "\n    " + profileDependency
+          }
+          save(updated, appGradle)
+        }
       }
 
       // 新增 :baselineprofile 模块（包含完整的依赖、清单与 DSL 生成）
