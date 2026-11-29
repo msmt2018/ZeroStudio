@@ -14,10 +14,11 @@ The migration covers file contents, directory components, filenames, workflow de
 3. **Directory and filename migration.** Matching package path segments and package-bearing filename components are renamed, including nested paths and the migration tool, tests, README and workflow themselves.
 4. **Generated files.** The workflow enables generated-output scanning, but every directory named `build` is unconditionally excluded at any depth. Other generated/cache directories follow the `--include-generated` setting.
 5. **Media/document exclusion.** Image, video and document files are completely ignored by extension, including common raster/vector image formats, video containers, PDF, Microsoft Office, OpenDocument, RTF and EPUB. Excluded files are not opened, scanned, rewritten, renamed or treated as blocking binary issues.
-6. **Shared-library exclusion.** Every file whose suffix is `.so` (case-insensitive) is completely ignored: no content read, binary scan, filename rename or migration blocking issue.
-7. **Other binary safety.** Other binary/unsupported-encoding files are never patched. A recognizable legacy package byte sequence in such a file blocks migration and requires rebuilding or manual review.
-8. **Repository metadata.** Git's internal `.git` directory is excluded because it is not a working-tree source tree. Backups and audit reports are stored outside the checkout by the workflow.
-9. **No self-exclusion.** The migration utility, its tests, README and workflow are part of the scan; only the explicit `.git`, backup, `build/`, `.so`, media and document exclusions apply.
+6. **Packaged archive exclusion.** `.zip` and `.jar` archives are completely ignored, including archive filenames containing the old namespace. Their binary payloads are not opened, scanned or rewritten, and stale package strings inside prebuilt/vendor archives do not block source migration.
+7. **Shared-library exclusion.** Every file whose suffix is `.so` (case-insensitive) is completely ignored: no content read, binary scan, filename rename or migration blocking issue.
+8. **Other binary safety.** Other binary/unsupported-encoding files are never patched. A recognizable legacy package byte sequence in such a file blocks migration and requires rebuilding or manual review.
+9. **Repository metadata.** Git's internal `.git` directory is excluded because it is not a working-tree source tree. Backups and audit reports are stored outside the checkout by the workflow.
+10. **No self-exclusion.** The migration utility, its tests, README and workflow are part of the scan; only the explicit `.git`, backup, `build/`, `.so`, `.zip`, `.jar`, media and document exclusions apply.
 
 ## Safety model
 
@@ -45,11 +46,11 @@ The default audit report is written outside the checkout so it cannot become a f
 
 ## Workflow
 
-`.github/workflows/package-migration-tool.yml` runs on relevant pushes to `main` and supports manual dispatch. It:
+`.github/workflows/package-migration-tool.yml` is triggered manually through `workflow_dispatch` only; pushes to `main` never start this migration. It:
 
 1. checks Python syntax;
 2. runs migration safety tests;
-3. scans and migrates all eligible working-tree files and directory/file names, including other generated outputs and the migration machinery itself, while always excluding every `build/` directory, `.so` file, image, video and document artifact;
+3. scans and migrates all eligible working-tree files and directory/file names, including other generated outputs and the migration machinery itself, while always excluding every `build/` directory, `.so`, `.zip` and `.jar` file, image, video and document artifact;
 4. verifies no recognized legacy references remain;
 5. uploads the audit report;
 6. commits and pushes the migration directly to `main`.
