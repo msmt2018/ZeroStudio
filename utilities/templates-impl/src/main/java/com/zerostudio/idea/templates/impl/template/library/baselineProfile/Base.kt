@@ -1,10 +1,13 @@
 package com.zerostudio.idea.templates.impl.template.library.baselineProfile
 
 import com.zerostudio.idea.templates.ProjectTemplate
+import com.zerostudio.idea.templates.base.AndroidModuleTemplateBuilder
 import com.zerostudio.idea.templates.base.modules.android.defaultAppModule
 import com.zerostudio.idea.templates.base.util.AndroidManifestBuilder.ConfigurationType.APPLICATION_ATTR
 import com.zerostudio.idea.templates.impl.R
 import com.zerostudio.idea.templates.impl.base.createRecipe
+import com.zerostudio.idea.templates.impl.base.emptyThemesAndColors
+import com.zerostudio.idea.templates.impl.base.writeMainActivity
 import com.zerostudio.idea.templates.impl.baseProjectImpl
 
 /**
@@ -23,6 +26,10 @@ fun baselineProfileLibraryProject(): ProjectTemplate =
 
       // 默认 :app 模块
       defaultAppModule {
+        recipe = createRecipe {
+          sources { writeMainActivity(this, ::mainActivityKt, ::mainActivityJava) }
+          res { emptyThemesAndColors() }
+        }
         addDependency("androidx.profileinstaller", "profileinstaller", "1.4.1")
         postRecipe = commonPostRecipe {
           copyDefaultRes()
@@ -61,3 +68,41 @@ fun baselineProfileLibraryProject(): ProjectTemplate =
       // 新增 :baselineprofile 模块（包含完整的依赖、清单与 DSL 生成）
       addBaselineProfileModule()
     }
+
+
+private fun AndroidModuleTemplateBuilder.mainActivityKt() =
+    """package ${data.packageName}
+
+import android.os.Bundle
+import android.widget.TextView
+import androidx.appcompat.app.AppCompatActivity
+
+class MainActivity : AppCompatActivity() {
+  override fun onCreate(savedInstanceState: Bundle?) {
+    super.onCreate(savedInstanceState)
+    setContentView(TextView(this).apply {
+      text = "Baseline Profile sample app"
+      textSize = 20f
+    })
+  }
+}
+"""
+
+private fun AndroidModuleTemplateBuilder.mainActivityJava() =
+    """package ${data.packageName};
+
+import android.os.Bundle;
+import android.widget.TextView;
+import androidx.appcompat.app.AppCompatActivity;
+
+public class MainActivity extends AppCompatActivity {
+  @Override
+  protected void onCreate(Bundle savedInstanceState) {
+    super.onCreate(savedInstanceState);
+    TextView content = new TextView(this);
+    content.setText("Baseline Profile sample app");
+    content.setTextSize(20f);
+    setContentView(content);
+  }
+}
+"""
