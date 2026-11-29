@@ -89,12 +89,12 @@ internal inline fun ProjectTemplateBuilder.addBaselineProfileModule(
         writeKtSrc(
             data.packageName,
             "BaselineProfileGenerator",
-            source = { baselineProfileGeneratorSrc() },
+            source = { baselineProfileGeneratorSrc(projectData.packageName) },
         )
         writeKtSrc(
             "androidx.baselineprofile.generated.reserved",
             "StartupBenchmarks",
-            source = { startupBenchmarksSrc() },
+            source = { startupBenchmarksSrc(projectData.packageName) },
         )
       }
     }
