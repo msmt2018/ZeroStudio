@@ -193,7 +193,7 @@ nayukiQR = "1.8.0"
 # shapeindicators = "2.1.1"
 aboutlibraries = "11.3.0"  # 降级: 15.x 需要 AGP 9 + SDK 37, 11.3.0 兼容 SDK 35
 securityCrypto = "1.1.0"
-shizuku = "13.1.0"
+shizuku = "13.1.5"
 
 # root/build.gradle.kts > plugins || Classpaths
 maven-publish-plugin = "0.29.0"
