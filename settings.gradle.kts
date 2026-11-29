@@ -81,6 +81,9 @@ dependencyResolutionManagement {
     google()
     maven("https://maven-central.storage-download.googleapis.com/maven2/")
     mavenCentral()
+    // Termux AM Library (com.termux:termux-am-library:v2.0.0) is published on SciJava.
+    // This must be in dependencyResolutionManagement, not only pluginManagement.
+    maven("https://maven.scijava.org/content/repositories/public/")
     mavenLocal()
     // Only resolve com.github.* coordinates from JitPack.
     maven("https://jitpack.io") {
