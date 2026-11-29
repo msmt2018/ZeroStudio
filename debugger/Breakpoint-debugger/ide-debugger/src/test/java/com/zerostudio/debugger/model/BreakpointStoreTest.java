@@ -135,7 +135,7 @@ public class BreakpointStoreTest {
         store.setOneShot(1L, true);
         store.setOneShot(2L, true);
 
-        store.removeOneShots(new SuspendInfo());
+        store.removeOneShots(SuspendInfo.empty());
 
         // a 已验证 → 移除
         assertNull(store.get(1L));
@@ -149,7 +149,7 @@ public class BreakpointStoreTest {
     @Test
     public void removeOneShotsWithNoOneShotsIsNoop() {
         store.add(newBp(1L, "Foo.java", 1));
-        store.removeOneShots(new SuspendInfo());
+        store.removeOneShots(SuspendInfo.empty());
         assertNotNull(store.get(1L));
     }
 
