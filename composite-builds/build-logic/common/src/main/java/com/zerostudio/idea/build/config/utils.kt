@@ -15,7 +15,7 @@
  *   along with AndroidIDE.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-package com.itsaky.androidide.build.config
+package com.zerostudio.idea.build.config
 
 import java.io.File
 
