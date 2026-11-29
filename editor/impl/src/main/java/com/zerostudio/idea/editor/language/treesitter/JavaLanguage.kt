@@ -24,7 +24,6 @@ import com.zerostudio.idea.editor.language.treesitter.TreeSitterLanguage.Factory
 import com.zerostudio.idea.editor.language.utils.CommonSymbolPairs
 import com.zerostudio.idea.treesitter.java.TSLanguageJava
 import io.github.rosemoe.sora.lang.Language.INTERRUPTION_LEVEL_SLIGHT
-import io.github.rosemoe.sora.util.MyCharacter
 import io.github.rosemoe.sora.widget.SymbolPairMatch
 
 /**
@@ -40,13 +39,6 @@ class JavaLanguage(context: Context) :
     const val TS_TYPE = "java"
 
     @JvmField val FACTORY = Factory { JavaLanguage(it) }
-  }
-
-  override val languageServer: ILanguageServer?
-    get() = ILanguageServerRegistry.getDefault().getServer(JavaLanguageServer.SERVER_ID)
-
-  override fun checkIsCompletionChar(c: Char): Boolean {
-    return MyCharacter.isJavaIdentifierPart(c) || c == '.'
   }
 
   override fun getInterruptionLevel(): Int {
