@@ -48,7 +48,7 @@ internal inline fun ProjectTemplateBuilder.addBaselineProfileModule(
           name = name,
           appName = null,
           // baselineprofile 模块的 namespace 与 app 共享一个 packageName（保持一致，便于生成器中引用）
-          packageName = "androidx.baselineprofile.generated.reserved",
+          packageName = "${projectData.packageName}.baselineprofile",
           projectDir = projectData.moduleNameToDir(name),
           type = ModuleType.AndroidLibrary,
           language = Language.Kotlin,
@@ -80,14 +80,14 @@ internal inline fun ProjectTemplateBuilder.addBaselineProfileModule(
 
       // 2) 写入模块级 build.gradle[.kts]
       executor.save(
-          if (data.useKts) baselineProfileKtDsl() else baselineProfileGroovyDsl(),
+          if (data.useKts) baselineProfileKtDsl(projectData) else baselineProfileGroovyDsl(projectData),
           buildGradleFile(),
       )
 
       // 3) 生成源代码：BaselineProfileGenerator / StartupBenchmarks
       sources {
         writeKtSrc(
-            "androidx.baselineprofile.generated.reserved",
+            data.packageName,
             "BaselineProfileGenerator",
             source = { baselineProfileGeneratorSrc() },
         )
