@@ -10,7 +10,6 @@ import com.zerostudio.idea.templates.base.AndroidModuleTemplateBuilder
  */
 internal fun AndroidModuleTemplateBuilder.baselineProfileGeneratorSrc(applicationId: String): String {
   val pkg = data.packageName
-  val appId = "androidx.baselineprofile.generated.reserved"
   return """
 package $pkg
 
@@ -103,7 +102,7 @@ class StartupBenchmarks {
         baselineProfileMode: BaselineProfileMode = BaselineProfileMode.Disable,
     ) {
         rule.measureRepeated(
-            packageName = "$appId",
+            packageName = "$applicationId",
             metrics = listOf(StartupTimingMetric()),
             compilationMode = compilationMode,
             startupMode = startupMode,
