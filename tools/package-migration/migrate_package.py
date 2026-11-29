@@ -32,7 +32,22 @@ GENERATED_DIRS = {
 }
 # These exclusions are unconditional, including when --include-generated is set.
 ALWAYS_EXCLUDED_DIRS = NEVER_SCAN_DIRS | {"build"}
-EXCLUDED_FILE_SUFFIXES = {".so"}
+# Media and document artifacts are intentionally outside package migration.
+# Excluded files are not opened, inspected, content-rewritten, or renamed.
+EXCLUDED_FILE_SUFFIXES = {
+    ".so",
+    # Images
+    ".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".dib",
+    ".tif", ".tiff", ".ico", ".icns", ".heic", ".heif", ".avif", ".svg",
+    # Videos
+    ".mp4", ".m4v", ".mkv", ".mov", ".avi", ".webm", ".flv",
+    ".wmv", ".mpeg", ".mpg", ".mpe", ".3gp", ".3g2", ".ts", ".mts", ".m2ts",
+    # Documents and e-books
+    ".pdf", ".doc", ".docx", ".docm", ".dot", ".dotx", ".odt", ".ott",
+    ".rtf", ".pages", ".xls", ".xlsx", ".xlsm", ".xlt", ".xltx", ".ods",
+    ".ots", ".ppt", ".pptx", ".pptm", ".pps", ".ppsx", ".odp", ".otp",
+    ".epub",
+}
 # Exact package spellings used by JVM, native, build, resource, URL and documentation formats.
 def package_spellings(old: str, new: str) -> tuple[tuple[str, str], ...]:
     old_parts = old.split(".")
