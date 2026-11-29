@@ -24,13 +24,8 @@
 - `:editor:api`：编辑器对外契约。
 - `:editor:impl`：编辑器核心实现。
 - `:editor:lexers`：词法分析器与相关语言支持。
-- `:editor:treesitter`：Tree-sitter 编辑器侧集成。
-- `:editor:editor-lsp`：编辑器与语言服务的适配层。
-- `:editor:tree-sitter-ndk:android-tree-sitter`：Android Tree-sitter Native/JNI 核心适配。
-- `:editor:tree-sitter-ndk:annotations`、`:annotation-processors`、`:tree-sitter-jnilibs`：注解、处理器和 Native 库分发支持。
-- `:editor:tree-sitter-ndk:<language>`：语言语法模块，例如 toml、cmake、yaml、aidl、cpp。
 
-约束：语言模块不应直接依赖具体编辑器页面；编辑器 UI 不应直接操作 Tree-sitter Native 指针或内部对象。
+约束：Tree-sitter 运行时与语言语法通过 Maven Central 发布的 `io.github.msmt2018` artifacts 提供；仓库不再维护本地 Tree-sitter NDK 源码模块。编辑器 UI 不应直接操作 Native 指针或内部对象。
 
 ### 语言服务
 
