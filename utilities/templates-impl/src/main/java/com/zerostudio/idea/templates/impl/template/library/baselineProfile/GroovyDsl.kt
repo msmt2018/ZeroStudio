@@ -20,8 +20,8 @@ plugins {
       } else {
         """
 plugins {
-    id 'com.android.test' version '\${projectData.version.gradlePlugin}'
-    id 'org.jetbrains.kotlin.android' version '\${projectData.version.kotlin}'
+    id 'com.android.test' version '${projectData.version.gradlePlugin}'
+    id 'org.jetbrains.kotlin.android' version '${projectData.version.kotlin}'
     id 'androidx.baselineprofile' version '1.2.4'
 }
 """
@@ -49,11 +49,11 @@ dependencies {
 """
       }
   return """
-\$pluginsBlock
+$pluginsBlock
 
 android {
-    namespace = '\$namespace'
-    compileSdk = \$compileSdk
+    namespace = '$namespace'
+    compileSdk = $compileSdk
     targetProjectPath = ':app'
 
     defaultConfig {
@@ -69,12 +69,12 @@ android {
 
 baselineProfile {
     managedBenchmarkRules = [
-        '\${namespace}.BaselineProfileGenerator',
-        '\${namespace}.StartupBenchmarks',
+        '${namespace}.BaselineProfileGenerator',
+        '${namespace}.StartupBenchmarks',
     ]
 }
 
-\$dependenciesBlock
+$dependenciesBlock
 """
       .trimIndent()
 }
