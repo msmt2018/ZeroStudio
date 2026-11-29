@@ -285,7 +285,6 @@ androidide-ts-starlark = { module = "io.github.msmt2018:tree-sitter-starlark", v
 androidide-ts-svelte = { module = "io.github.msmt2018:tree-sitter-svelte", version.ref = "tree-sitter" }
 androidide-ts-swift = { module = "io.github.msmt2018:tree-sitter-swift", version.ref = "tree-sitter" }
 androidide-ts-toml = { module = "io.github.msmt2018:tree-sitter-toml", version.ref = "tree-sitter" }
-androidide-ts-tsh = { module = "io.github.msmt2018:tree-sitter-tsh", version.ref = "tree-sitter" }
 androidide-ts-typescript = { module = "io.github.msmt2018:tree-sitter-typescript", version.ref = "tree-sitter" }
 androidide-ts-vue = { module = "io.github.msmt2018:tree-sitter-vue", version.ref = "tree-sitter" }
 androidide-ts-xml = { module = "io.github.msmt2018:tree-sitter-xml", version.ref = "tree-sitter" }
