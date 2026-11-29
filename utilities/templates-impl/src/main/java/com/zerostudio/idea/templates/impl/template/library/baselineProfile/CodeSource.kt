@@ -34,16 +34,12 @@ class BaselineProfileGenerator {
 
     @Test
     fun generate() {
-        // 此处填写被测 app 包名（applicationId）
         rule.collect(
             packageName = "$applicationId",
             maxIterations = 5,
             stableIterations = 3,
         ) {
-            // 在这里驱动被测 app 完成关键用户旅程
-            // 此处仅示例启动到主页：
-            val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
-            device.pressHome()
+            startActivityAndWait()
         }
     }
 }
