@@ -6,7 +6,7 @@ import com.zerostudio.idea.templates.base.AndroidModuleTemplateBuilder
 import com.zerostudio.idea.templates.base.lithoClassicDependencies
 import com.zerostudio.idea.templates.base.modules.android.defaultAppModule
 import com.zerostudio.idea.templates.base.util.AndroidModuleResManager.ResourceType.LAYOUT
-import com.zerostudio.idea.templates.base.util.SourceWriter
+import com.zerostudio.idea.templates.base.util.SourceWriter\nimport com.zerostudio.idea.templates.base.util.AndroidManifestBuilder.ConfigurationType.APPLICATION_ATTR
 import com.zerostudio.idea.templates.impl.R
 import com.zerostudio.idea.templates.impl.base.createRecipe
 import com.zerostudio.idea.templates.impl.base.emptyThemesAndColors
