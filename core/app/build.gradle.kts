@@ -268,7 +268,6 @@ dependencies {
   implementation(projects.editor.impl)
   implementation(projects.editor.lexers)
   implementation(projects.java.javacServices)
-  implementation(projects.lsp.toml)
   implementation(projects.logging.idestats)
   implementation(projects.logging.logsender)
   implementation(projects.termux.view)
