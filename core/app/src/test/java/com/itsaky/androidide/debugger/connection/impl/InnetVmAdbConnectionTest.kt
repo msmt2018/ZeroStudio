@@ -66,7 +66,7 @@ class InnetVmAdbConnectionTest {
         }
         fake.respond(FakeAdbRunner.contains("devices")) { _ ->
             val deviceSerial = serial?.takeIf { it.isNotBlank() } ?: "127.0.0.1:5555"
-            AdbResult(0, "List of devices attached\\n${deviceSerial}\\tdevice\\n")
+            AdbResult(0, "List of devices attached\n${deviceSerial}\tdevice\n")
         }
         // adb shell pidof
         fake.respond(FakeAdbRunner.contains("pidof")) { _ ->
