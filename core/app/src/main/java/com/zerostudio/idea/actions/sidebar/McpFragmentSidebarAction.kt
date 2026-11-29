@@ -1,7 +1,7 @@
 package com.zerostudio.idea.actions.sidebar
 
 import android.content.Context
-import android.zero.studio.chatai.server.mcp.McpFragment
+import com.zerostudio.idea.chatai.server.mcp.McpFragment
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
 import com.zerostudio.idea.R

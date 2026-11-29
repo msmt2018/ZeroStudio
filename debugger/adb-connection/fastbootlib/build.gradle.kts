@@ -4,7 +4,7 @@ plugins {
 }
 
 android {
-    namespace = "android.zero.studio.fastboot"
+    namespace = "com.zerostudio.idea.fastboot"
 
     defaultConfig {
     }

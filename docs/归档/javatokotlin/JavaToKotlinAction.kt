@@ -1,7 +1,7 @@
 package com.zerostudio.idea.actions.code.javatokotlin
 
 import android.content.Context
-import android.zero.studio.kotlin.analysis.symbolic.J2kConverterHelper
+import com.zerostudio.idea.kotlin.analysis.symbolic.J2kConverterHelper
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope

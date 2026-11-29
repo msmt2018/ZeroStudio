@@ -8,7 +8,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
-import android.zero.studio.ui.colorpicker.dialog.ColorPickerRingDiamondHEXDialog
+import com.zerostudio.idea.ui.colorpicker.dialog.ColorPickerRingDiamondHEXDialog
 import com.zerostudio.idea.actions.ActionData
 import com.zerostudio.idea.actions.ActionItem
 import com.zerostudio.idea.actions.BaseEditorAction

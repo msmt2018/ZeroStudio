@@ -10,7 +10,7 @@ plugins {
 }
 
 android {
-  namespace = "android.zero.studio.layouteditor"
+  namespace = "com.zerostudio.idea.layouteditor"
 
   defaultConfig { minSdk = BuildConfig.minSdk }
 

@@ -18,8 +18,8 @@
 package com.zerostudio.idea.handlers
 
 import android.content.Context
-import android.zero.studio.view.filetree.interfaces.FileObject
-import android.zero.studio.view.filetree.model.Node
+import com.zerostudio.idea.view.filetree.interfaces.FileObject
+import com.zerostudio.idea.view.filetree.model.Node
 import androidx.core.view.GravityCompat
 import com.zerostudio.idea.actions.ActionData
 import com.zerostudio.idea.actions.ActionItem.Location.EDITOR_FILE_TREE

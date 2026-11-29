@@ -22,7 +22,7 @@ static lsp::ClangdServer* g_clangdServer = nullptr;
 // ============================================================================
 
 extern "C" JNIEXPORT jstring JNICALL
-Java_android_zero_studio_lsp_clangd_ClangdNativeBridge_getClangVersion(
+Java_com_zerostudio_idea_lsp_clangd_ClangdNativeBridge_getClangVersion(
         JNIEnv* env, jclass /*clazz*/) {
     const char* version = "LLVM 17 (runtime libs bundled)";
     LOGI("getClangVersion: %s", version);
@@ -34,7 +34,7 @@ Java_android_zero_studio_lsp_clangd_ClangdNativeBridge_getClangVersion(
 // ============================================================================
 
 extern "C" JNIEXPORT jstring JNICALL
-Java_android_zero_studio_lsp_clangd_ClangdNativeBridge_syntaxCheck(
+Java_com_zerostudio_idea_lsp_clangd_ClangdNativeBridge_syntaxCheck(
         JNIEnv* env, jclass /*clazz*/,
         jstring jSysroot, jstring jSrc, jstring jTarget, jboolean jIsCxx) {
 
@@ -58,7 +58,7 @@ Java_android_zero_studio_lsp_clangd_ClangdNativeBridge_syntaxCheck(
 }
 
 extern "C" JNIEXPORT jstring JNICALL
-Java_android_zero_studio_lsp_clangd_ClangdNativeBridge_emitObj(
+Java_com_zerostudio_idea_lsp_clangd_ClangdNativeBridge_emitObj(
         JNIEnv* env, jclass /*clazz*/,
         jstring jSysroot, jstring jSrc, jstring jObjOut, jstring jTarget,
         jboolean jIsCxx, jobjectArray jFlags, jobjectArray jIncludeDirs) {
@@ -90,7 +90,7 @@ Java_android_zero_studio_lsp_clangd_ClangdNativeBridge_emitObj(
 // ============================================================================
 
 extern "C" JNIEXPORT jstring JNICALL
-Java_android_zero_studio_lsp_clangd_ClangdNativeBridge_linkExe(
+Java_com_zerostudio_idea_lsp_clangd_ClangdNativeBridge_linkExe(
         JNIEnv* env, jclass /*clazz*/,
         jstring jSysroot, jstring jObj, jstring jOut, jstring jTarget, jboolean jIsCxx) {
 
@@ -116,7 +116,7 @@ Java_android_zero_studio_lsp_clangd_ClangdNativeBridge_linkExe(
 }
 
 extern "C" JNIEXPORT jstring JNICALL
-Java_android_zero_studio_lsp_clangd_ClangdNativeBridge_linkExeMany(
+Java_com_zerostudio_idea_lsp_clangd_ClangdNativeBridge_linkExeMany(
         JNIEnv* env, jclass /*clazz*/,
         jstring jSysroot, jobjectArray jObjs, jstring jOut, jstring jTarget,
         jboolean jIsCxx, jobjectArray jLibDirs, jobjectArray jLibs) {
@@ -145,7 +145,7 @@ Java_android_zero_studio_lsp_clangd_ClangdNativeBridge_linkExeMany(
 }
 
 extern "C" JNIEXPORT jstring JNICALL
-Java_android_zero_studio_lsp_clangd_ClangdNativeBridge_linkSo(
+Java_com_zerostudio_idea_lsp_clangd_ClangdNativeBridge_linkSo(
         JNIEnv* env, jclass /*clazz*/,
         jstring jSysroot, jstring jObj, jstring jOutSo, jstring jTarget, jboolean jIsCxx) {
 
@@ -171,7 +171,7 @@ Java_android_zero_studio_lsp_clangd_ClangdNativeBridge_linkSo(
 }
 
 extern "C" JNIEXPORT jstring JNICALL
-Java_android_zero_studio_lsp_clangd_ClangdNativeBridge_linkSoMany(
+Java_com_zerostudio_idea_lsp_clangd_ClangdNativeBridge_linkSoMany(
         JNIEnv* env, jclass /*clazz*/,
         jstring jSysroot, jobjectArray jObjs, jstring jOutSo, jstring jTarget,
         jboolean jIsCxx, jobjectArray jLibDirs, jobjectArray jLibs) {
@@ -204,7 +204,7 @@ Java_android_zero_studio_lsp_clangd_ClangdNativeBridge_linkSoMany(
 // ============================================================================
 
 extern "C" JNIEXPORT jint JNICALL
-Java_android_zero_studio_lsp_clangd_ClangdNativeBridge_runShared(
+Java_com_zerostudio_idea_lsp_clangd_ClangdNativeBridge_runShared(
         JNIEnv* env, jclass /*clazz*/, jstring jSoPath, jstring jSym) {
 
     std::string soPath = utils::jstringToUtf8(env, jSoPath);
@@ -214,7 +214,7 @@ Java_android_zero_studio_lsp_clangd_ClangdNativeBridge_runShared(
 }
 
 extern "C" JNIEXPORT jobject JNICALL
-Java_android_zero_studio_lsp_clangd_ClangdNativeBridge_runSharedIsolated(
+Java_com_zerostudio_idea_lsp_clangd_ClangdNativeBridge_runSharedIsolated(
         JNIEnv* env, jclass /*clazz*/,
         jstring jSoPath, jstring jSym, jint jTimeoutMs) {
 
@@ -224,7 +224,7 @@ Java_android_zero_studio_lsp_clangd_ClangdNativeBridge_runSharedIsolated(
 
     auto result = runner::runIsolated(soPath, symbolName, timeoutMs);
 
-    jclass resultClass = env->FindClass("android/zero/studio/lsp/clangd/core/nativebridge/RunExecutionResult");
+    jclass resultClass = env->FindClass("com/zerostudio/idea/lsp/clangd/core/nativebridge/RunExecutionResult");
     if (!resultClass) {
         return nullptr;
     }
@@ -244,7 +244,7 @@ Java_android_zero_studio_lsp_clangd_ClangdNativeBridge_runSharedIsolated(
 // ============================================================================
 
 extern "C" JNIEXPORT jstring JNICALL
-Java_android_zero_studio_lsp_clangd_ClangdNativeBridge_startClangd(
+Java_com_zerostudio_idea_lsp_clangd_ClangdNativeBridge_startClangd(
         JNIEnv* env, jclass /*clazz*/, jstring jLibPath, jobjectArray jArgs) {
 
     std::string libPath = utils::jstringToUtf8(env, jLibPath);
@@ -262,7 +262,7 @@ Java_android_zero_studio_lsp_clangd_ClangdNativeBridge_startClangd(
 }
 
 extern "C" JNIEXPORT void JNICALL
-Java_android_zero_studio_lsp_clangd_ClangdNativeBridge_stopClangd(
+Java_com_zerostudio_idea_lsp_clangd_ClangdNativeBridge_stopClangd(
         JNIEnv* /*env*/, jclass /*clazz*/) {
 
     if (g_clangdServer) {
@@ -273,7 +273,7 @@ Java_android_zero_studio_lsp_clangd_ClangdNativeBridge_stopClangd(
 }
 
 extern "C" JNIEXPORT jboolean JNICALL
-Java_android_zero_studio_lsp_clangd_ClangdNativeBridge_isClangdRunning(
+Java_com_zerostudio_idea_lsp_clangd_ClangdNativeBridge_isClangdRunning(
         JNIEnv* /*env*/, jclass /*clazz*/) {
 
     if (g_clangdServer && g_clangdServer->isRunning()) {
@@ -283,7 +283,7 @@ Java_android_zero_studio_lsp_clangd_ClangdNativeBridge_isClangdRunning(
 }
 
 extern "C" JNIEXPORT jint JNICALL
-Java_android_zero_studio_lsp_clangd_ClangdNativeBridge_writeToClangd(
+Java_com_zerostudio_idea_lsp_clangd_ClangdNativeBridge_writeToClangd(
         JNIEnv* env, jclass /*clazz*/, jbyteArray jData) {
 
     if (!g_clangdServer) {
@@ -308,7 +308,7 @@ Java_android_zero_studio_lsp_clangd_ClangdNativeBridge_writeToClangd(
 }
 
 extern "C" JNIEXPORT jbyteArray JNICALL
-Java_android_zero_studio_lsp_clangd_ClangdNativeBridge_readFromClangd(
+Java_com_zerostudio_idea_lsp_clangd_ClangdNativeBridge_readFromClangd(
         JNIEnv* env, jclass /*clazz*/, jint maxBytes) {
 
     if (!g_clangdServer) {
@@ -329,7 +329,7 @@ Java_android_zero_studio_lsp_clangd_ClangdNativeBridge_readFromClangd(
 }
 
 extern "C" JNIEXPORT jbyteArray JNICALL
-Java_android_zero_studio_lsp_clangd_ClangdNativeBridge_readFromClangdWithTimeout(
+Java_com_zerostudio_idea_lsp_clangd_ClangdNativeBridge_readFromClangdWithTimeout(
         JNIEnv* env, jclass /*clazz*/, jint maxBytes, jint timeoutMs) {
 
     if (!g_clangdServer) {

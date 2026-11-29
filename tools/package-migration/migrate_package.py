@@ -25,7 +25,7 @@ from typing import Iterable
 
 DEFAULT_OLD = base64.b64decode("Y29tLml0c2FreS5hbmRyb2lkaWRl").decode("ascii")
 DEFAULT_NEW = "com.zerostudio.idea"
-DEFAULT_ADDITIONAL_OLD = ("android.zero.studio",)
+DEFAULT_ADDITIONAL_OLD = ("com.zerostudio.idea",)
 NEVER_SCAN_DIRS = {".git", ".package-migration-backup"}
 GENERATED_DIRS = {
     ".gradle", ".kotlin", ".venv", "__pycache__",

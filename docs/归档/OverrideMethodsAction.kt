@@ -1,7 +1,7 @@
 package com.zerostudio.idea.actions.code
 
 import android.content.Context
-import android.zero.studio.kotlin.analysis.symbolic.*
+import com.zerostudio.idea.kotlin.analysis.symbolic.*
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
 import com.zerostudio.idea.actions.ActionData

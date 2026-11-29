@@ -89,7 +89,7 @@ import org.greenrobot.eventbus.Subscribe
 import org.greenrobot.eventbus.ThreadMode
 import org.slf4j.LoggerFactory
 
-import android.zero.studio.lsp.clangd.ClangdLanguageServer
+import com.zerostudio.idea.lsp.clangd.ClangdLanguageServer
 
 /**
  * A view that handles opened code editor.

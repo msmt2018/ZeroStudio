@@ -1,17 +1,17 @@
 # Terminal Session Tabs ProGuard Rules
 
 # Keep tab-related classes
--keep class android.zero.studio.termux.view.** { *; }
--keepclassmembers class android.zero.studio.termux.view.** { *; }
+-keep class com.zerostudio.idea.termux.view.** { *; }
+-keepclassmembers class com.zerostudio.idea.termux.view.** { *; }
 
 # Keep data classes
--keep class android.zero.studio.termux.view.TerminalSessionTab { *; }
+-keep class com.zerostudio.idea.termux.view.TerminalSessionTab { *; }
 
 # Keep listener interfaces
--keep interface android.zero.studio.termux.view.TerminalTabEventListener { *; }
+-keep interface com.zerostudio.idea.termux.view.TerminalTabEventListener { *; }
 
 # Keep view holders
--keep class android.zero.studio.termux.view.TerminalSessionTabAdapter$** { *; }
+-keep class com.zerostudio.idea.termux.view.TerminalSessionTabAdapter$** { *; }
 
 # Material Design
 -keep class com.google.android.material.** { *; }

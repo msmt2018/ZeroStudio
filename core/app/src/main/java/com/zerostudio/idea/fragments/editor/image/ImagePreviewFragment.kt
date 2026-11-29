@@ -86,7 +86,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.fragment.app.Fragment
 import android.graphics.BitmapFactory
-import android.zero.studio.layouteditor.vectormaster.VectorMasterDrawable
+import com.zerostudio.idea.layouteditor.vectormaster.VectorMasterDrawable
 import androidx.annotation.RequiresApi
 import coil3.ImageLoader
 import coil3.asDrawable

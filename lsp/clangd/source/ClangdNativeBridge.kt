@@ -15,7 +15,7 @@
  *   along with AndroidIDE.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-package android.zero.studio.lsp.clangd
+package com.zerostudio.idea.lsp.clangd
 
 /**
  * Clangd LSP 底层 JNI 桥接层。

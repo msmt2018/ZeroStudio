@@ -4,7 +4,7 @@ plugins {
 }
 
 android {
-    namespace = "android.zero.studio.editor.language.toml"
+    namespace = "com.zerostudio.idea.editor.language.toml"
 
     defaultConfig {
     }

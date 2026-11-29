@@ -29,9 +29,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
-import android.zero.studio.shell.otg_adb_shell.domain.model.OtgState
-import android.zero.studio.shell.wifi_adb_shell.domain.model.WifiAdbConnection
-import android.zero.studio.shell.wifi_adb_shell.domain.model.WifiAdbState
+import com.zerostudio.idea.shell.otg_adb_shell.domain.model.OtgState
+import com.zerostudio.idea.shell.wifi_adb_shell.domain.model.WifiAdbConnection
+import com.zerostudio.idea.shell.wifi_adb_shell.domain.model.WifiAdbState
 import com.zerostudio.idea.ui.theme.deviceconnection.DcChannel
 import com.zerostudio.idea.ui.theme.deviceconnection.deviceConnectionColors
 

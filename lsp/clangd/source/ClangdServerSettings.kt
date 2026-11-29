@@ -15,7 +15,7 @@
  *   along with AndroidIDE.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-package android.zero.studio.lsp.clangd
+package com.zerostudio.idea.lsp.clangd
 
 import com.zerostudio.idea.lsp.util.PrefBasedServerSettings
 

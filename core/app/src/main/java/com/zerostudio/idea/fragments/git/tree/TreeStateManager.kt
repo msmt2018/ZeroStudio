@@ -1,6 +1,6 @@
 package com.zerostudio.idea.fragments.git.tree
 
-import android.zero.studio.view.filetree.widget.FileTree
+import com.zerostudio.idea.view.filetree.widget.FileTree
 import java.util.Stack
 
 /**

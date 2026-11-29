@@ -6,11 +6,11 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
-import android.zero.studio.view.filetree.interfaces.FileClickListener
-import android.zero.studio.view.filetree.interfaces.FileItemTrailingProvider
-import android.zero.studio.view.filetree.interfaces.FileObject
-import android.zero.studio.view.filetree.model.Node
-import android.zero.studio.view.filetree.widget.FileTree
+import com.zerostudio.idea.view.filetree.interfaces.FileClickListener
+import com.zerostudio.idea.view.filetree.interfaces.FileItemTrailingProvider
+import com.zerostudio.idea.view.filetree.interfaces.FileObject
+import com.zerostudio.idea.view.filetree.model.Node
+import com.zerostudio.idea.view.filetree.widget.FileTree
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column

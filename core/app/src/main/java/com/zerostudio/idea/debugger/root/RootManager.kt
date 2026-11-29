@@ -1,7 +1,7 @@
 package com.zerostudio.idea.debugger.root
 
-import android.zero.studio.shell.common.domain.model.OutputLine
-import android.zero.studio.shell.common.domain.repository.ShellRepository
+import com.zerostudio.idea.shell.common.domain.model.OutputLine
+import com.zerostudio.idea.shell.common.domain.repository.ShellRepository
 import com.topjohnwu.superuser.Shell
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow

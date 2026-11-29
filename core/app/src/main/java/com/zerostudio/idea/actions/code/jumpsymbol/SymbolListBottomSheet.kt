@@ -10,8 +10,8 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.TextView
-import android.zero.studio.symbol.SymbolInfo
-import android.zero.studio.symbol.SymbolType
+import com.zerostudio.idea.symbol.SymbolInfo
+import com.zerostudio.idea.symbol.SymbolType
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment

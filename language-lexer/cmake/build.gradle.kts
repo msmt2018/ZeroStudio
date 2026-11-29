@@ -4,7 +4,7 @@ plugins {
 }
 
 android {
-  namespace = "android.zero.studio.editor.language.cmake"
+  namespace = "com.zerostudio.idea.editor.language.cmake"
   defaultConfig { minSdk = 26 }
   compileOptions {
     sourceCompatibility = JavaVersion.VERSION_17

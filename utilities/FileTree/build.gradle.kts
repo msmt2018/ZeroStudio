@@ -8,7 +8,7 @@ plugins {
 }
 
 android {
-  namespace = "android.zero.studio.view.filetree"
+  namespace = "com.zerostudio.idea.view.filetree"
 
   defaultConfig {
 

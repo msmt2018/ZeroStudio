@@ -4,7 +4,7 @@ plugins {
 }
 
 android {
-  namespace = "android.zero.studio.editor.language.json5"
+  namespace = "com.zerostudio.idea.editor.language.json5"
   defaultConfig { minSdk = 26 }
   compileOptions {
     sourceCompatibility = JavaVersion.VERSION_17

@@ -8,7 +8,7 @@ plugins {
 }
 
 android {
-    namespace = "android.zero.studio.settingsdsl"
+    namespace = "com.zerostudio.idea.settingsdsl"
 
     defaultConfig {
     }

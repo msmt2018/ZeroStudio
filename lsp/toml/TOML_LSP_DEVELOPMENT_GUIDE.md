@@ -377,8 +377,8 @@ TOML LSP 不以接口数量作为完成度，而以以下条件作为验收：
 - `editor/impl/src/main/java/com/zerostudio/idea/editor/language/treesitter/TomlLanguage.kt`
 - `editor/lexers/src/main/antlr/toml/TomlLexer.g4`
 - `editor/lexers/src/main/antlr/toml/TomlParser.g4`
-- `language-lexer/toml/src/main/java/android/zero/studio/editor/language/toml/TomlAnalyzer.kt`
-- `language-lexer/toml/src/main/java/android/zero/studio/editor/language/toml/TomlAutoComplete.kt`
-- `language-lexer/toml/src/main/java/android/zero/studio/editor/language/toml/TomlLanguageImpl.kt`
+- `language-lexer/toml/src/main/java/com/zerostudio/idea/editor/language/toml/TomlAnalyzer.kt`
+- `language-lexer/toml/src/main/java/com/zerostudio/idea/editor/language/toml/TomlAutoComplete.kt`
+- `language-lexer/toml/src/main/java/com/zerostudio/idea/editor/language/toml/TomlLanguageImpl.kt`
 
 **本评估结论：** 当前模块适合作为 TOML LSP 的初始骨架，不应直接视为成熟语言服务器。后续开发必须从解析器与文档同步底层开始，再向诊断、语义模型、补全/导航、Schema 和生态 Provider 逐层推进。

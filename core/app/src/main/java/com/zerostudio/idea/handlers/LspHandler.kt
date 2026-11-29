@@ -24,7 +24,7 @@ import com.zerostudio.idea.lsp.java.JavaLanguageServer
 import com.zerostudio.idea.lsp.kotlin.KotlinLanguageServerImpl
 import com.zerostudio.idea.lsp.servers.toml.TomlServer
 import com.zerostudio.idea.lsp.xml.XMLLanguageServer
-import android.zero.studio.lsp.clangd.ClangdLanguageServer
+import com.zerostudio.idea.lsp.clangd.ClangdLanguageServer
 /** @author Akash Yadav */
 object LspHandler {
 

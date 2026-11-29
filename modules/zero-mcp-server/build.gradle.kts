@@ -5,7 +5,7 @@ plugins {
 }
 
 android {
-  namespace = "android.zero.studio.chatai.server.mcp"
+  namespace = "com.zerostudio.idea.chatai.server.mcp"
 
   defaultConfig {
 

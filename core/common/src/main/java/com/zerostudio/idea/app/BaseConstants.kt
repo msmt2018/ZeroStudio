@@ -6,7 +6,7 @@ class BaseConstants {
   companion object {
     const val NOTIFICATION_GRADLE_BUILD_SERVICE = "17571"
     const val TELEGRAM_GROUP_URL = "https://t.me/zerostudioide"
-    const val TELEGRAM_CHANNEL_URL = "https://t.me/android_zero_studio"
+    const val TELEGRAM_CHANNEL_URL = "https://t.me/com_zerostudio_idea"
     const val SPONSOR_URL = "${BuildInfo.PROJECT_SITE}/donate"
     const val DOCS_URL = "https://docs.androidide.com"
     const val CONTRIBUTOR_GUIDE_URL =

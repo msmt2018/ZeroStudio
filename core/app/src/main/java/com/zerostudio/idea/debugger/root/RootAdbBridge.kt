@@ -1,13 +1,13 @@
 package com.zerostudio.idea.debugger.root
 
 import android.content.Context
-import android.zero.studio.adblib.AdbBase64
-import android.zero.studio.adblib.AdbConnection
-import android.zero.studio.adblib.AdbCrypto
-import android.zero.studio.adblib.AdbStream
-import android.zero.studio.adblib.TcpChannel
-import android.zero.studio.shell.common.domain.model.OutputLine
-import android.zero.studio.shell.otg_adb_shell.domain.repository.OtgRepository
+import com.zerostudio.idea.adblib.AdbBase64
+import com.zerostudio.idea.adblib.AdbConnection
+import com.zerostudio.idea.adblib.AdbCrypto
+import com.zerostudio.idea.adblib.AdbStream
+import com.zerostudio.idea.adblib.TcpChannel
+import com.zerostudio.idea.shell.common.domain.model.OutputLine
+import com.zerostudio.idea.shell.otg_adb_shell.domain.repository.OtgRepository
 import android.util.Base64
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow

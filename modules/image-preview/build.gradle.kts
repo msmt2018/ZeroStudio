@@ -5,7 +5,7 @@ plugins {
 }
 
 android {
-  namespace = "android.zero.studio.images.preview"
+  namespace = "com.zerostudio.idea.images.preview"
   defaultConfig {
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 

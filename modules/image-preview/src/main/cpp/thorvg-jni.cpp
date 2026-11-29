@@ -57,7 +57,7 @@ struct TvgContext {
  * Should be called once when the library is loaded.
  */
 extern "C" JNIEXPORT void JNICALL
-Java_android_zero_studio_images_preview_ThorVG_nativeInit(JNIEnv* env, jclass clazz) {
+Java_com_zerostudio_idea_images_preview_ThorVG_nativeInit(JNIEnv* env, jclass clazz) {
     // Initialize ThorVG with Software Engine. 0 threads means auto-detect.
     if (tvg::Initializer::init(0) != tvg::Result::Success) {
         LOGE("Failed to initialize ThorVG engine");
@@ -70,7 +70,7 @@ Java_android_zero_studio_images_preview_ThorVG_nativeInit(JNIEnv* env, jclass cl
  * @brief Global termination of the ThorVG engine.
  */
 extern "C" JNIEXPORT void JNICALL
-Java_android_zero_studio_images_preview_ThorVG_nativeTerm(JNIEnv* env, jclass clazz) {
+Java_com_zerostudio_idea_images_preview_ThorVG_nativeTerm(JNIEnv* env, jclass clazz) {
     tvg::Initializer::term();
     LOGI("ThorVG engine terminated");
 }
@@ -80,7 +80,7 @@ Java_android_zero_studio_images_preview_ThorVG_nativeTerm(JNIEnv* env, jclass cl
  * @return jlong Pointer to the newly created TvgContext.
  */
 extern "C" JNIEXPORT jlong JNICALL
-Java_android_zero_studio_images_preview_ThorVG_nativeCreate(JNIEnv* env, jobject thiz) {
+Java_com_zerostudio_idea_images_preview_ThorVG_nativeCreate(JNIEnv* env, jobject thiz) {
     auto* ctx = new TvgContext();
     return reinterpret_cast<jlong>(ctx);
 }
@@ -90,7 +90,7 @@ Java_android_zero_studio_images_preview_ThorVG_nativeCreate(JNIEnv* env, jobject
  * @param handle The native pointer returned by nativeCreate.
  */
 extern "C" JNIEXPORT void JNICALL
-Java_android_zero_studio_images_preview_ThorVG_nativeDestroy(JNIEnv* env, jobject thiz, jlong handle) {
+Java_com_zerostudio_idea_images_preview_ThorVG_nativeDestroy(JNIEnv* env, jobject thiz, jlong handle) {
     auto* ctx = reinterpret_cast<TvgContext*>(handle);
     if (ctx) {
         delete ctx;
@@ -108,7 +108,7 @@ Java_android_zero_studio_images_preview_ThorVG_nativeDestroy(JNIEnv* env, jobjec
  * @return jboolean True if loaded successfully, False otherwise.
  */
 extern "C" JNIEXPORT jboolean JNICALL
-Java_android_zero_studio_images_preview_ThorVG_nativeLoad(JNIEnv* env, jobject thiz, jlong handle, jstring path) {
+Java_com_zerostudio_idea_images_preview_ThorVG_nativeLoad(JNIEnv* env, jobject thiz, jlong handle, jstring path) {
     auto* ctx = reinterpret_cast<TvgContext*>(handle);
     if (!ctx) return JNI_FALSE;
 
@@ -184,7 +184,7 @@ Java_android_zero_studio_images_preview_ThorVG_nativeLoad(JNIEnv* env, jobject t
  * @return jboolean True on success.
  */
 extern "C" JNIEXPORT jboolean JNICALL
-Java_android_zero_studio_images_preview_ThorVG_nativeRender(JNIEnv* env, jobject thiz, jlong handle, jobject bitmap, jint bgColor) {
+Java_com_zerostudio_idea_images_preview_ThorVG_nativeRender(JNIEnv* env, jobject thiz, jlong handle, jobject bitmap, jint bgColor) {
     auto* ctx = reinterpret_cast<TvgContext*>(handle);
     if (!ctx || ctx->picture == nullptr) return JNI_FALSE;
 
@@ -294,7 +294,7 @@ Java_android_zero_studio_images_preview_ThorVG_nativeRender(JNIEnv* env, jobject
  * @param progress Progress 0.0 ~ 1.0 (or frame number if > 1.0, but ThorVG API uses totalFrame)
  */
 extern "C" JNIEXPORT jboolean JNICALL
-Java_android_zero_studio_images_preview_ThorVG_nativeSeek(JNIEnv* env, jobject thiz, jlong handle, jfloat progress) {
+Java_com_zerostudio_idea_images_preview_ThorVG_nativeSeek(JNIEnv* env, jobject thiz, jlong handle, jfloat progress) {
     auto* ctx = reinterpret_cast<TvgContext*>(handle);
     if (!ctx || !ctx->isAnimation || !ctx->animation) return JNI_FALSE;
 
@@ -312,7 +312,7 @@ Java_android_zero_studio_images_preview_ThorVG_nativeSeek(JNIEnv* env, jobject t
  * @return float array: [width, height, totalFrames, duration]
  */
 extern "C" JNIEXPORT jfloatArray JNICALL
-Java_android_zero_studio_images_preview_ThorVG_nativeGetInfo(JNIEnv* env, jobject thiz, jlong handle) {
+Java_com_zerostudio_idea_images_preview_ThorVG_nativeGetInfo(JNIEnv* env, jobject thiz, jlong handle) {
     auto* ctx = reinterpret_cast<TvgContext*>(handle);
     if (!ctx) return nullptr;
 
@@ -340,7 +340,7 @@ Java_android_zero_studio_images_preview_ThorVG_nativeGetInfo(JNIEnv* env, jobjec
  *         Structure: [Red[0..255], Green[0..255], Blue[0..255], Luma[0..255]]
  */
 extern "C" JNIEXPORT jintArray JNICALL
-Java_android_zero_studio_images_preview_ThorVG_nativeGetHistogram(JNIEnv* env, jobject thiz, jobject bitmap) {
+Java_com_zerostudio_idea_images_preview_ThorVG_nativeGetHistogram(JNIEnv* env, jobject thiz, jobject bitmap) {
     AndroidBitmapInfo info;
     if (AndroidBitmap_getInfo(env, bitmap, &info) < 0) return nullptr;
     if (info.format != ANDROID_BITMAP_FORMAT_RGBA_8888) return nullptr;

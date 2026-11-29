@@ -168,7 +168,7 @@
                android:value="true" />
           <!-- lsp language Server  ## start -->
           <!-- <service -->
-          <!-- android:name="android.zero.studio.lsp.servers.workspace.WorkspaceSymbolService" -->
+          <!-- android:name="com.zerostudio.idea.lsp.servers.workspace.WorkspaceSymbolService" -->
           <!-- android:enabled="true" -->
           <!-- android:exported="false" -->
           <!-- android:process=":lsp_workspace_symbol"> -->

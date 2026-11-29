@@ -18,8 +18,8 @@
 package com.zerostudio.idea.actions.filetree
 
 import android.content.Context
-import android.zero.studio.view.filetree.interfaces.FileObject
-import android.zero.studio.view.filetree.model.Node
+import com.zerostudio.idea.view.filetree.interfaces.FileObject
+import com.zerostudio.idea.view.filetree.model.Node
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.core.content.ContextCompat

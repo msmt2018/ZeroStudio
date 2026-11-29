@@ -1,7 +1,7 @@
 [
     {
         "name": "LinearLayout (H)",
-        "className": "android.zero.studio.layouteditor.editor.palette.layouts.LinearLayoutDesign",
+        "className": "com.zerostudio.idea.layouteditor.editor.palette.layouts.LinearLayoutDesign",
         "iconName": "ic_palette_linear_layout_horz",
         "defaultAttributes": {
             "android:layout_width": "match_parent",
@@ -11,7 +11,7 @@
     },
     {
         "name": "LinearLayout (V)",
-        "className": "android.zero.studio.layouteditor.editor.palette.layouts.LinearLayoutDesign",
+        "className": "com.zerostudio.idea.layouteditor.editor.palette.layouts.LinearLayoutDesign",
         "iconName": "ic_palette_linear_layout_vert",
         "defaultAttributes": {
             "android:layout_height": "match_parent",
@@ -21,7 +21,7 @@
     },
     {
         "name": "ScrollView (unable to scroll in the editor)",
-        "className": "android.zero.studio.layouteditor.editor.palette.containers.ScrollViewDesign",
+        "className": "com.zerostudio.idea.layouteditor.editor.palette.containers.ScrollViewDesign",
         "iconName": "ic_palette_scroll_view",
         "defaultAttributes": {
             "android:layout_height": "match_parent",
@@ -31,7 +31,7 @@
     },
   {
         "name": "HorizontalScrollView (unable to scroll in the editor)",
-        "className": "android.zero.studio.layouteditor.editor.palette.containers.ScrollViewDesign",
+        "className": "com.zerostudio.idea.layouteditor.editor.palette.containers.ScrollViewDesign",
         "iconName": "ic_palette_scroll_view",
         "defaultAttributes": {
             "android:layout_height": "match_parent",
@@ -41,7 +41,7 @@
     },
     {
         "name": "TextView",
-        "className": "android.zero.studio.layouteditor.editor.palette.text.TextViewDesign",
+        "className": "com.zerostudio.idea.layouteditor.editor.palette.text.TextViewDesign",
         "iconName": "ic_palette_text_view",
         "defaultAttributes": {
             "android:text": "TextView"
@@ -49,7 +49,7 @@
     },
     {
         "name": "Button",
-        "className": "android.zero.studio.layouteditor.editor.palette.buttons.ButtonDesign",
+        "className": "com.zerostudio.idea.layouteditor.editor.palette.buttons.ButtonDesign",
         "iconName": "ic_palette_button",
         "defaultAttributes": {
             "android:text": "Button"
@@ -57,7 +57,7 @@
     },
     {
         "name": "ImageView",
-        "className": "android.zero.studio.layouteditor.editor.palette.widgets.ImageViewDesign",
+        "className": "com.zerostudio.idea.layouteditor.editor.palette.widgets.ImageViewDesign",
         "iconName": "ic_palette_image_view",
         "defaultAttributes": {
             "android:layout_width": "48dp",
@@ -67,7 +67,7 @@
     },
     {
         "name": "Switch",
-        "className": "android.zero.studio.layouteditor.editor.palette.buttons.SwitchDesign",
+        "className": "com.zerostudio.idea.layouteditor.editor.palette.buttons.SwitchDesign",
         "iconName": "ic_palette_switch",
         "defaultAttributes": {
             "android:text": "Switch"
@@ -75,7 +75,7 @@
     },
     {
         "name": "RecyclerView",
-        "className": "android.zero.studio.layouteditor.editor.palette.containers.RecyclerViewDesign",
+        "className": "com.zerostudio.idea.layouteditor.editor.palette.containers.RecyclerViewDesign",
         "iconName": "ic_palette_recycler_view",
         "defaultAttributes": {
             "android:layout_width":"match_parent",

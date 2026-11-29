@@ -8,7 +8,7 @@
                 AdbConnectionService (WiFi ADB 连接保活)
     - ContentProvider: ShizukuProvider (接收 Shizuku server 下发的 binder)
 
-  注意: 包名已在源码中重命名为 android.zero.studio.*, 所以服务类路径相应调整。
+  注意: 包名已在源码中重命名为 com.zerostudio.idea.*, 所以服务类路径相应调整。
   ${applicationId} 占位符由消费方 app 模块的实际 applicationId 替换。
 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
@@ -54,7 +54,7 @@
         <!-- ============ WiFi ADB 自配对服务 (前台服务保活) ============ -->
         <!-- 用于在后台维持 mDNS 广播, 让其他设备可以发现并配对本机 -->
         <service
-            android:name="android.zero.studio.shell.wifi_adb_shell.service.SelfPairingService"
+            android:name="com.zerostudio.idea.shell.wifi_adb_shell.service.SelfPairingService"
             android:enabled="true"
             android:exported="false"
             android:foregroundServiceType="connectedDevice"
@@ -63,7 +63,7 @@
         <!-- ============ WiFi ADB 连接保活服务 ============ -->
         <!-- 用于在后台维持已建立的 WiFi ADB 连接, 防止系统回收 -->
         <service
-            android:name="android.zero.studio.shell.wifi_adb_shell.service.AdbConnectionService"
+            android:name="com.zerostudio.idea.shell.wifi_adb_shell.service.AdbConnectionService"
             android:enabled="true"
             android:exported="false"
             android:foregroundServiceType="connectedDevice" />

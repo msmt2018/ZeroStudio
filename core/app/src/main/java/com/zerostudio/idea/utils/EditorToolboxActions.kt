@@ -2,7 +2,7 @@ package com.zerostudio.idea.utils
 
 import android.content.Context
 import android.studio.zero.regular.expression.preview.RegexPreviewFragment
-import android.zero.studio.chatai.server.mcp.McpFragment
+import com.zerostudio.idea.chatai.server.mcp.McpFragment
 import com.zerostudio.idea.fragments.output.EditorProcessApmFragment
 import com.zerostudio.idea.fragments.toolbox.EditorToolboxEntry
 import com.zerostudio.idea.fragments.toolbox.EditorToolboxRegistry

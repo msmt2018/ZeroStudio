@@ -22,7 +22,7 @@ import android.content.pm.PackageInstaller.SessionCallback
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
-import android.zero.studio.widget.editor.symbolinput.SymbolManagerActivity
+import com.zerostudio.idea.widget.editor.symbolinput.SymbolManagerActivity
 import android.os.Process
 import android.text.SpannableStringBuilder
 import android.text.Spanned

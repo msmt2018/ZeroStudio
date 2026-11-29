@@ -3,7 +3,7 @@ plugins {
 }
 
 android {
-    namespace = "android.zero.studio.adblib"
+    namespace = "com.zerostudio.idea.adblib"
 
     defaultConfig {
     }

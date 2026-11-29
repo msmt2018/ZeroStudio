@@ -17,7 +17,7 @@
 
 package com.zerostudio.idea.viewmodel
 
-import android.zero.studio.view.filetree.widget.FileTree
+import com.zerostudio.idea.view.filetree.widget.FileTree
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.ViewModel
 import com.zerostudio.idea.tasks.executeAsync

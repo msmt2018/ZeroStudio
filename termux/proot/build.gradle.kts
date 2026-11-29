@@ -3,7 +3,7 @@ plugins {
 }
 
 android {
-    namespace = "android.zero.studio"
+    namespace = "com.zerostudio.idea"
     defaultConfig {
         minSdk = 26
 

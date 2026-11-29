@@ -1,10 +1,10 @@
 package com.zerostudio.idea.debugger.connection.status
 
-import android.zero.studio.shell.local_adb_shell.data.shizuku.ShizukuPermissionHandler
-import android.zero.studio.shell.otg_adb_shell.domain.model.OtgConnection
-import android.zero.studio.shell.otg_adb_shell.domain.model.OtgState
-import android.zero.studio.shell.wifi_adb_shell.domain.model.WifiAdbConnection
-import android.zero.studio.shell.wifi_adb_shell.domain.model.WifiAdbState
+import com.zerostudio.idea.shell.local_adb_shell.data.shizuku.ShizukuPermissionHandler
+import com.zerostudio.idea.shell.otg_adb_shell.domain.model.OtgConnection
+import com.zerostudio.idea.shell.otg_adb_shell.domain.model.OtgState
+import com.zerostudio.idea.shell.wifi_adb_shell.domain.model.WifiAdbConnection
+import com.zerostudio.idea.shell.wifi_adb_shell.domain.model.WifiAdbState
 import com.zerostudio.idea.debugger.root.RootAdbBridge
 import com.zerostudio.idea.debugger.root.RootManager
 import com.zerostudio.idea.debugger.root.RootState

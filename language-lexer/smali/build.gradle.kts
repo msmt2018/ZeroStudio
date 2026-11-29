@@ -4,7 +4,7 @@ plugins {
 }
 
 android {
-    namespace = "android.zero.studio.editor.language.smali"
+    namespace = "com.zerostudio.idea.editor.language.smali"
 
     defaultConfig {
     }

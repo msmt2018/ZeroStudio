@@ -1,8 +1,8 @@
 package com.zerostudio.idea.actions.code.jumpsymbol
 
 import android.content.Context
-import android.zero.studio.symbol.SymbolInfo
-import android.zero.studio.symbol.SymbolType
+import com.zerostudio.idea.symbol.SymbolInfo
+import com.zerostudio.idea.symbol.SymbolType
 import com.zerostudio.idea.editor.language.treesitter.TreeSitterLanguageProvider
 import com.zerostudio.idea.lexers.java20.Java20Lexer
 import com.zerostudio.idea.lexers.java20.Java20Parser

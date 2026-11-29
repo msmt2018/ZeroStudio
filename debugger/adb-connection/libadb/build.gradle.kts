@@ -4,11 +4,11 @@ plugins {
     alias(libs.plugins.android.library)
 }
 
-group = "android.zero.studio"
+group = "com.zerostudio.idea"
 version = "3.1.0"
 
 android {
-    namespace = "android.zero.studio.adb"
+    namespace = "com.zerostudio.idea.adb"
 
     defaultConfig {
         aarMetadata {

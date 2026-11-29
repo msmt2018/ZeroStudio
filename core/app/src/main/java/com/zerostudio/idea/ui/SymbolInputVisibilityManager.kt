@@ -18,7 +18,7 @@
 package com.zerostudio.idea.ui
 
 import android.view.View
-import android.zero.studio.widget.editor.symbolinput.AdvancedSymbolInputView
+import com.zerostudio.idea.widget.editor.symbolinput.AdvancedSymbolInputView
 import java.lang.ref.WeakReference
 
 /**

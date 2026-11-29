@@ -196,7 +196,7 @@
 ## Tooling API 9.5.1 源码使用约束
 
 - 服务端与客户端升级开发必须优先查阅并对齐以下源码路径：
-  - `gradle/libs/android/zero/studio/gradle/gradle-tooling-api/9.5.1/gradle-tooling-api-9.5.1-sources/org/gradle`
+  - `gradle/libs/com/zerostudio/idea/gradle/gradle-tooling-api/9.5.1/gradle-tooling-api-9.5.1-sources/org/gradle`
 - 所有新能力/新接口接入前，先进行 API 对照：
   1. 查 `org/gradle/tooling/**` 与 `org/gradle/tooling/events/**` 对应入口；
   2. 明确可用版本与兼容边界；

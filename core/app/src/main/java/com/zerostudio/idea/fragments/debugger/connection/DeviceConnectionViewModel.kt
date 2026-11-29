@@ -1,14 +1,14 @@
 package com.zerostudio.idea.fragments.debugger.connection
 
-import android.zero.studio.shell.common.domain.repository.ShellRepository
-import android.zero.studio.shell.otg_adb_shell.domain.model.OtgConnection
-import android.zero.studio.shell.otg_adb_shell.domain.model.OtgState
-import android.zero.studio.shell.otg_adb_shell.domain.repository.OtgRepository
-import android.zero.studio.shell.wifi_adb_shell.data.repository.WifiAdbRepositoryImpl.ConnectionListener
-import android.zero.studio.shell.wifi_adb_shell.domain.model.WifiAdbConnection
-import android.zero.studio.shell.wifi_adb_shell.domain.model.WifiAdbDevice
-import android.zero.studio.shell.wifi_adb_shell.domain.model.WifiAdbState
-import android.zero.studio.shell.wifi_adb_shell.domain.repository.WifiAdbRepository
+import com.zerostudio.idea.shell.common.domain.repository.ShellRepository
+import com.zerostudio.idea.shell.otg_adb_shell.domain.model.OtgConnection
+import com.zerostudio.idea.shell.otg_adb_shell.domain.model.OtgState
+import com.zerostudio.idea.shell.otg_adb_shell.domain.repository.OtgRepository
+import com.zerostudio.idea.shell.wifi_adb_shell.data.repository.WifiAdbRepositoryImpl.ConnectionListener
+import com.zerostudio.idea.shell.wifi_adb_shell.domain.model.WifiAdbConnection
+import com.zerostudio.idea.shell.wifi_adb_shell.domain.model.WifiAdbDevice
+import com.zerostudio.idea.shell.wifi_adb_shell.domain.model.WifiAdbState
+import com.zerostudio.idea.shell.wifi_adb_shell.domain.repository.WifiAdbRepository
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.zerostudio.idea.debugger.connection.status.ChannelStatus

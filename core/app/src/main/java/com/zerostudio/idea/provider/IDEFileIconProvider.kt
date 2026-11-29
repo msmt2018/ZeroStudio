@@ -3,10 +3,10 @@ package com.zerostudio.idea.provider
 import android.content.Context
 import android.content.res.Configuration
 import android.graphics.drawable.Drawable
-import android.zero.studio.view.filetree.interfaces.FileIconProvider
-import android.zero.studio.view.filetree.interfaces.FileObject
-import android.zero.studio.view.filetree.model.Node
-import android.zero.studio.view.filetree.provider.file
+import com.zerostudio.idea.view.filetree.interfaces.FileIconProvider
+import com.zerostudio.idea.view.filetree.interfaces.FileObject
+import com.zerostudio.idea.view.filetree.model.Node
+import com.zerostudio.idea.view.filetree.provider.file
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.drawable.DrawableCompat
 import com.zerostudio.idea.R
@@ -55,7 +55,7 @@ class IDEFileIconProvider(private val context: Context) : FileIconProvider {
 
   companion object {
     fun extractNativeFile(fileObj: FileObject): File? {
-      // 支持 android.zero.studio.view.filetree 的原生 file 以及 DataTree 里的自定义虚拟类
+      // 支持 com.zerostudio.idea.view.filetree 的原生 file 以及 DataTree 里的自定义虚拟类
       if (fileObj is file) return fileObj.getNativeFile()
       if (fileObj is File) return fileObj
       // 通过反射或路径降级提取

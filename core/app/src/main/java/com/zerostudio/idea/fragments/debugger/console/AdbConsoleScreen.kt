@@ -1,7 +1,7 @@
 package com.zerostudio.idea.fragments.debugger.console
 
-import android.zero.studio.commandexamples.data.local.model.CommandEntity
-import android.zero.studio.shell.common.domain.model.OutputLine
+import com.zerostudio.idea.commandexamples.data.local.model.CommandEntity
+import com.zerostudio.idea.shell.common.domain.model.OutputLine
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
