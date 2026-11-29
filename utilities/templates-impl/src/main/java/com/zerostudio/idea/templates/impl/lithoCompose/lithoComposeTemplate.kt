@@ -5,14 +5,20 @@ import com.zerostudio.idea.templates.Language
 import com.zerostudio.idea.templates.ProjectTemplate
 import com.zerostudio.idea.templates.base.AndroidModuleTemplateBuilder
 import com.zerostudio.idea.templates.base.composeDependencies
-import com.zerostudio.idea.templates.base.lithoClassicDependencies
 import com.zerostudio.idea.templates.base.modules.android.defaultAppModule
 import com.zerostudio.idea.templates.impl.R
 import com.zerostudio.idea.templates.impl.base.createRecipe
 import com.zerostudio.idea.templates.impl.base.writeMainActivity
+import com.zerostudio.idea.templates.projectLanguageParameter
 import com.zerostudio.idea.templates.impl.baseProjectImpl
 
-fun lithoComposeProject(): ProjectTemplate = baseProjectImpl {
+fun lithoComposeProject(): ProjectTemplate =
+    baseProjectImpl(
+        language = projectLanguageParameter {
+          default = Language.Kotlin
+          filter = { it == Language.Kotlin }
+        },
+    ) {
   templateName = string.template_litho_compose
   thumb = R.drawable.template_compose_empty_activity
   description = string.title_template_description_litho_compose
@@ -21,7 +27,9 @@ fun lithoComposeProject(): ProjectTemplate = baseProjectImpl {
     recipe = createRecipe {
       require(data.language == Language.Kotlin)
       composeDependencies()
-      lithoClassicDependencies()
+      addDependency("com.facebook.litho", "litho-core", "0.50.2")
+      addDependency("com.facebook.litho", "litho-widget", "0.50.2")
+      addDependency("com.facebook.soloader", "soloader", "0.10.5")
       sources { writeMainActivity(this, ::composeMainActivityKt, javaSrc = { "" }) }
     }
   }
@@ -34,6 +42,7 @@ package ${data.packageName}
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -57,7 +66,8 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun Demo() {
   Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-    AndroidView(factory = { context ->
+    Column(modifier = Modifier.fillMaxSize()) {
+      AndroidView(modifier = Modifier.weight(1f), factory = { context ->
       val c = ComponentContext(context)
       LithoView.create(
         context,
@@ -66,8 +76,9 @@ fun Demo() {
           .textSizeDip(28f)
           .build(),
       )
-    })
-    Text("Compose host + Litho view ready")
+      })
+      Text("Compose host + Litho view ready")
+    }
   }
 }
 """
