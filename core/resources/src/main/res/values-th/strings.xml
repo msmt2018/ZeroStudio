@@ -14,7 +14,7 @@
     <string name="msg_data_file_tree">โครงสร้างแฟ้มข้อมูล</string>
     <string name="select_directory_prompt">เลือกไดเรกทอรีเพื่อติดตั้ง</string>
     <string name="select_directory_button">เลือกสารบัญ</string>
-    <string name="error_loading_directory">ไม่สามารถโหลดไดเรกทอรีได้ กรุณาเลือกใหม่ (กรุณาเลือกไดเรกทอรี com.itsaky.androidide/data)</string>
+    <string name="error_loading_directory">ไม่สามารถโหลดไดเรกทอรีได้ กรุณาเลือกใหม่ (กรุณาเลือกไดเรกทอรี com.zerostudio.idea/data)</string>
     <string name="select_directory_button_text">เลือกโฟลเดอร์</string>
     <string name="msg_activity_not_found">ไม่สามารถรับบริบทของกิจกรรมได้</string>
     <string name="msg_unsupported_characters">ชื่อไฟล์มีอักขระที่ไม่รองรับ: %s</string>

@@ -1,11 +1,11 @@
 package android.zero.studio.lsp.clangd
 
-import com.itsaky.androidide.lsp.api.ILanguageClient
-import com.itsaky.androidide.lsp.api.ILanguageServer
-import com.itsaky.androidide.lsp.api.IServerSettings
-import com.itsaky.androidide.lsp.models.*
-import com.itsaky.androidide.models.Range
-import com.itsaky.androidide.projects.IWorkspace
+import com.zerostudio.idea.lsp.api.ILanguageClient
+import com.zerostudio.idea.lsp.api.ILanguageServer
+import com.zerostudio.idea.lsp.api.IServerSettings
+import com.zerostudio.idea.lsp.models.*
+import com.zerostudio.idea.models.Range
+import com.zerostudio.idea.projects.IWorkspace
 import java.nio.file.Path
 import java.util.concurrent.TimeUnit
 import org.json.JSONArray

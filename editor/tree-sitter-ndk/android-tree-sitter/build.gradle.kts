@@ -22,7 +22,7 @@ plugins {
 description = "Android Java bindings for Tree Sitter."
 
 android {
-  namespace = "com.itsaky.androidide.treesitter"
+  namespace = "com.zerostudio.idea.treesitter"
 
   defaultConfig {
     // 将 consumer-rules.pro 合并到消费者（TinaIDE app）的 R8 规则中。

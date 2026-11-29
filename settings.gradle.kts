@@ -59,7 +59,7 @@ dependencyResolutionManagement {
       this.name = build
       dependencySubstitution {
         for (module in modules) {
-          substitute(module("com.itsaky.androidide.build:${module}"))
+          substitute(module("com.zerostudio.idea.build:${module}"))
             .using(project(":${module}"))
         }
         

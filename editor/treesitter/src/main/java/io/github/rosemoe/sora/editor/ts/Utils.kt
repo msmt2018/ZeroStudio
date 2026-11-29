@@ -21,9 +21,9 @@
  */
 package io.github.rosemoe.sora.editor.ts
 
-import com.itsaky.androidide.treesitter.TSPoint
-import com.itsaky.androidide.treesitter.TSQuery
-import com.itsaky.androidide.treesitter.TSQueryError
+import com.zerostudio.idea.treesitter.TSPoint
+import com.zerostudio.idea.treesitter.TSQuery
+import com.zerostudio.idea.treesitter.TSQueryError
 import io.github.rosemoe.sora.text.CharPosition
 
 /** Convert a [CharPosition] object to a [TSPoint] object */

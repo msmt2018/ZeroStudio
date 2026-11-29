@@ -66,10 +66,10 @@ ide-debugger 包含 JDWP client、packet codec/reader、Debugger facade、Breakp
 
 ### 4.2 core/app 既有调试器和连接层
 
-- core/app/src/main/java/com/itsaky/androidide/debugger
-- core/app/src/main/java/com/itsaky/androidide/debugger/connection
-- core/app/src/main/java/com/itsaky/androidide/debugger/connection/host
-- core/app/src/main/java/com/itsaky/androidide/debugger/connection/impl
+- core/app/src/main/java/com/zerostudio/idea/debugger
+- core/app/src/main/java/com/zerostudio/idea/debugger/connection
+- core/app/src/main/java/com/zerostudio/idea/debugger/connection/host
+- core/app/src/main/java/com/zerostudio/idea/debugger/connection/impl
 
 包括 DebuggerController、DebugSessionLauncher、JdwpPortResolver、ShizukuBridge、RunAsBridge、AutoAttachManager、ConnectionBackedDebugger、HostBridgeServer 和各连接实现。
 
@@ -297,15 +297,15 @@ BreakpointInjectionCodeGen 描述生成宿主 Kotlin 代码，在宿主内自行
 - debugger/Breakpoint-debugger/ide-debugger/src/main/java/com/zerostudio/debugger/api/Breakpoint.java
 - debugger/Breakpoint-debugger/ide-debugger/src/main/java/com/zerostudio/debugger/api/SuspendInfo.java
 - debugger/Breakpoint-debugger/ide-debugger/src/main/java/com/zerostudio/debugger/model/SourceLocator.java
-- debugger/Breakpoint-debugger/ide-debugger-host/src/main/java/com/itsaky/androidide/zerostudio/ide/debugger/host/HostAttachAgent.kt
-- debugger/Breakpoint-debugger/ide-debugger-host/src/main/java/com/itsaky/androidide/zerostudio/ide/debugger/host/HostAttachAgentBootstrap.java
-- core/app/src/main/java/com/itsaky/androidide/debugger/connection/IDebugConnection.kt
-- core/app/src/main/java/com/itsaky/androidide/debugger/connection/ConnectionBackedDebugger.kt
-- core/app/src/main/java/com/itsaky/androidide/debugger/connection/host/HostBridgeServer.kt
-- core/app/src/main/java/com/itsaky/androidide/debugger/connection/host/BreakpointInjectionCodeGen.kt
-- core/app/src/main/java/com/itsaky/androidide/debugger/connection/impl/RootConnection.kt
-- core/app/src/main/java/com/itsaky/androidide/debugger/connection/impl/ShizukuConnection.kt
-- core/app/src/main/java/com/itsaky/androidide/debugger/connection/impl/AdbForwardConnection.kt
+- debugger/Breakpoint-debugger/ide-debugger-host/src/main/java/com/zerostudio/idea/zerostudio/ide/debugger/host/HostAttachAgent.kt
+- debugger/Breakpoint-debugger/ide-debugger-host/src/main/java/com/zerostudio/idea/zerostudio/ide/debugger/host/HostAttachAgentBootstrap.java
+- core/app/src/main/java/com/zerostudio/idea/debugger/connection/IDebugConnection.kt
+- core/app/src/main/java/com/zerostudio/idea/debugger/connection/ConnectionBackedDebugger.kt
+- core/app/src/main/java/com/zerostudio/idea/debugger/connection/host/HostBridgeServer.kt
+- core/app/src/main/java/com/zerostudio/idea/debugger/connection/host/BreakpointInjectionCodeGen.kt
+- core/app/src/main/java/com/zerostudio/idea/debugger/connection/impl/RootConnection.kt
+- core/app/src/main/java/com/zerostudio/idea/debugger/connection/impl/ShizukuConnection.kt
+- core/app/src/main/java/com/zerostudio/idea/debugger/connection/impl/AdbForwardConnection.kt
 
 ### 对照资料
 - JetBrains IntelliJ Community: https://github.com/JetBrains/intellij-community/tree/master/java/debugger

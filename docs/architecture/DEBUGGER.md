@@ -140,11 +140,11 @@ sequenceDiagram
 
 | 模块 | 路径 | 角色 |
 |------|------|------|
-| `core/app` | `core/app/src/main/java/com/itsaky/androidide/debugger/` | IDE 端 — UI/launcher/attach |
+| `core/app` | `core/app/src/main/java/com/zerostudio/idea/debugger/` | IDE 端 — UI/launcher/attach |
 | `ide-debugger` | `ide-debugger/src/main/java/com/zerostudio/debugger/` | IDE 端 — JDWP client + SourceLocator |
-| `utilities/logwire` | `utilities/logwire/src/main/java/com/itsaky/androidide/logwire/` | 协议 — 帧编解码 + 客户端骨架 |
+| `utilities/logwire` | `utilities/logwire/src/main/java/com/zerostudio/idea/logwire/` | 协议 — 帧编解码 + 客户端骨架 |
 | `ide-log-plugin` | `ide-log-plugin/src/main/java/com/zerostudio/logplugin/` | 目标端 — JDWP server + log capture |
-| `tooling/plugin` | `tooling/plugin/src/main/java/com/itsaky/androidide/gradle/` | 构建端 — AGP 注入 |
+| `tooling/plugin` | `tooling/plugin/src/main/java/com/zerostudio/idea/gradle/` | 构建端 — AGP 注入 |
 
 ## 6. 线程模型
 

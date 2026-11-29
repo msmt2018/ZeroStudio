@@ -1,8 +1,8 @@
 package android.zero.studio.editor.language.toml
 
 import android.os.Bundle
-import com.itsaky.androidide.editor.language.IDELanguage
-import com.itsaky.androidide.editor.language.utils.CommonSymbolPairs
+import com.zerostudio.idea.editor.language.IDELanguage
+import com.zerostudio.idea.editor.language.utils.CommonSymbolPairs
 import io.github.rosemoe.sora.lang.analysis.AnalyzeManager
 import io.github.rosemoe.sora.lang.completion.CompletionCancelledException
 import io.github.rosemoe.sora.lang.completion.CompletionPublisher

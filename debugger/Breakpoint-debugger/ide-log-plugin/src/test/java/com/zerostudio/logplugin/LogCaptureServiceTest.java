@@ -17,7 +17,7 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
-import com.itsaky.androidide.logwire.LogPayload;
+import com.zerostudio.idea.logwire.LogPayload;
 import com.zerostudio.logplugin.api.LogLevel;
 import com.zerostudio.logplugin.api.LogTransportType;
 import com.zerostudio.logplugin.bootstrap.DebuggerBootstrapProvider;

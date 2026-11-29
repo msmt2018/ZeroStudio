@@ -5,7 +5,7 @@
 <string name="msg_data_file_tree">Daten-Dateibaum</string>
 <string name="select_directory_prompt">Wählen Sie ein Verzeichnis zum Einbinden aus</string>
 <string name="select_directory_button">Verzeichnis auswählen</string>
-<string name="error_loading_directory">Verzeichnis konnte nicht geladen werden, bitte wählen Sie es erneut aus (bitte wählen Sie das Verzeichnis com.itsaky.androidide/data aus).</string>
+<string name="error_loading_directory">Verzeichnis konnte nicht geladen werden, bitte wählen Sie es erneut aus (bitte wählen Sie das Verzeichnis com.zerostudio.idea/data aus).</string>
 <string name="select_directory_button_text">Verzeichnis auswählen</string>
 
 <!-- NewFileOrFolderAction 所需的字符串 -->
@@ -340,7 +340,7 @@
   <string name="xml_formatting_options">XML-Formatierungsoptionen</string>
   <string name="xml_formatting_options_summary">XML-Formatierer konfigurieren</string>
   <string name="idepref_customFont_title">Eigene Schriftart verwenden</string>
-  <string name="idepref_customFont_summary">Wenn aktiviert, wird die Datei unter \"/data/data/com.itsaky.androidide/files/home/.androidide/ui/font.ttf\" als Editor Schriftart verwendet.</string>
+  <string name="idepref_customFont_summary">Wenn aktiviert, wird die Datei unter \"/data/data/com.zerostudio.idea/files/home/.androidide/ui/font.ttf\" als Editor Schriftart verwendet.</string>
   <string name="msg_installing_apk">Installiere APK...</string>
   <string name="msg_action_open_application">Möchtest du die Applikation öffnen?</string>
   <string name="title_gradle_service_notification_channel">ZeroStudio Gradle-Build-Service</string>

@@ -53,9 +53,9 @@ static std::mutex g_logger_mutex;
 static std::unordered_map<jlong, jobject> g_logger_refs;
 
 // 缓存的 Java 类/方法/字段
-static jclass g_logger_class = nullptr;        // com/itsaky/androidide/treesitter/TSLogger
+static jclass g_logger_class = nullptr;        // com/zerostudio/idea/treesitter/TSLogger
 static jmethodID g_logger_log_method = nullptr; // TSLogger.log(TSLogType, String)
-static jclass g_logtype_class = nullptr;       // com/itsaky/androidide/treesitter/TSLogType
+static jclass g_logtype_class = nullptr;       // com/zerostudio/idea/treesitter/TSLogType
 static jobject g_logtype_parse = nullptr;      // TSLogType.PARSE (GlobalRef)
 static jobject g_logtype_lex = nullptr;        // TSLogType.LEX   (GlobalRef)
 static bool g_logger_cache_inited = false;
@@ -72,7 +72,7 @@ static void ensure_logger_cache(JNIEnv *env) {
   g_logger_cache_inited = true;
 
   // TSLogger 接口类
-  jclass logger_local = env->FindClass("com/itsaky/androidide/treesitter/TSLogger");
+  jclass logger_local = env->FindClass("com/zerostudio/idea/treesitter/TSLogger");
   if (logger_local == nullptr) {
     LOGE("TSParser", "Failed to find TSLogger class");
     env->ExceptionClear();
@@ -81,7 +81,7 @@ static void ensure_logger_cache(JNIEnv *env) {
   g_logger_class = (jclass) env->NewGlobalRef(logger_local);
   env->DeleteLocalRef(logger_local);
   g_logger_log_method = env->GetMethodID(g_logger_class, "log",
-                                         "(Lcom/itsaky/androidide/treesitter/TSLogType;Ljava/lang/String;)V");
+                                         "(Lcom/zerostudio/idea/treesitter/TSLogType;Ljava/lang/String;)V");
   if (g_logger_log_method == nullptr) {
     LOGE("TSParser", "Failed to find TSLogger.log method");
     env->ExceptionClear();
@@ -89,7 +89,7 @@ static void ensure_logger_cache(JNIEnv *env) {
   }
 
   // TSLogType 枚举类 + PARSE/LEX 静态字段
-  jclass logtype_local = env->FindClass("com/itsaky/androidide/treesitter/TSLogType");
+  jclass logtype_local = env->FindClass("com/zerostudio/idea/treesitter/TSLogType");
   if (logtype_local == nullptr) {
     LOGE("TSParser", "Failed to find TSLogType class");
     env->ExceptionClear();
@@ -99,9 +99,9 @@ static void ensure_logger_cache(JNIEnv *env) {
   env->DeleteLocalRef(logtype_local);
 
   jfieldID parse_field = env->GetStaticFieldID(g_logtype_class, "PARSE",
-                                               "Lcom/itsaky/androidide/treesitter/TSLogType;");
+                                               "Lcom/zerostudio/idea/treesitter/TSLogType;");
   jfieldID lex_field = env->GetStaticFieldID(g_logtype_class, "LEX",
-                                             "Lcom/itsaky/androidide/treesitter/TSLogType;");
+                                             "Lcom/zerostudio/idea/treesitter/TSLogType;");
   if (parse_field == nullptr || lex_field == nullptr) {
     LOGE("TSParser", "Failed to find TSLogType enum constants");
     env->ExceptionClear();

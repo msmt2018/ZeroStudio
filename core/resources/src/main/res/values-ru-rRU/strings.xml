@@ -5,7 +5,7 @@
 <string name="msg_data_file_tree">Дерево файлов данных</string>
 <string name="select_directory_prompt">Выберите каталог для монтирования</string>
 <string name="select_directory_button">Выбрать каталог</string>
-<string name="error_loading_directory">Не удалось загрузить каталог, выберите его еще раз (пожалуйста, выберите каталог com.itsaky.androidide/data).</string>
+<string name="error_loading_directory">Не удалось загрузить каталог, выберите его еще раз (пожалуйста, выберите каталог com.zerostudio.idea/data).</string>
 <string name="select_directory_button_text">Выбрать каталог</string>
 
 <!-- NewFileOrFolderAction 所需的字符串 -->
@@ -340,7 +340,7 @@
   <string name="xml_formatting_options">Настройки форматирования XML</string>
   <string name="xml_formatting_options_summary">Настройте форматтер XML</string>
   <string name="idepref_customFont_title">Использовать сторонний шрифт</string>
-  <string name="idepref_customFont_summary">Если активно, файл \"/data/data/com.itsaky.androidide/files/home/.androidide/ui/font.ttf\" будет использован в качестве шрифта редактора.</string>
+  <string name="idepref_customFont_summary">Если активно, файл \"/data/data/com.zerostudio.idea/files/home/.androidide/ui/font.ttf\" будет использован в качестве шрифта редактора.</string>
   <string name="msg_installing_apk">Установка APK...</string>
   <string name="msg_action_open_application">Хотите открыть установленное приложение?</string>
   <string name="title_gradle_service_notification_channel">Служба сборки ZeroStudio Gradle</string>

@@ -136,7 +136,7 @@ placeholder, 因为 AGP merge 时会查这个 map。
 - BUILD_TIMESTAMP_MS 反映参数 (数字正确)
 - PREHEAT_BREAKPOINTS 默认空: `emptyList()`
 - PREHEAT_BREAKPOINTS 非空: 1 元素 + 2 元素, verify `BreakpointLocation(...)` 出现在输出
-- 包名正确: `package com.itsaky.androidide.zerostudio.ide.debugger.host.generated`
+- 包名正确: `package com.zerostudio.idea.zerostudio.ide.debugger.host.generated`
 - 转义 ideVersion 含 `"`: `"1.2.3\"beta\""`
 - 转义 localServerName 含 `$`: `"\$test"`
 - 转义 sourceFile 含 `\`: `"Foo\\Bar.kt"`

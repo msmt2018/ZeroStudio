@@ -1,7 +1,7 @@
 # ZeroStudio 断点调试器不可用原因调查报告
 
 > 日期：2026-08-06
-> 范围：`debugger/Breakpoint-debugger`、`core/app/src/main/java/com/itsaky/androidide/debugger/connection`、宿主侧 `ide-debugger-host`。
+> 范围：`debugger/Breakpoint-debugger`、`core/app/src/main/java/com/zerostudio/idea/debugger/connection`、宿主侧 `ide-debugger-host`。
 
 ## 1. 官方标准基线
 

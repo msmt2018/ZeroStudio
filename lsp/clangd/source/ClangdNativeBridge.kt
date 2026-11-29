@@ -38,7 +38,7 @@ package android.zero.studio.lsp.clangd
  * 
  * 上下文与父类关系：
  * 作为单例对象 (Object) 存在，不继承其他类。它是整个 C/C++ 语言服务器在 Android/Java 层的唯一入口点。
- * 此类返回的均为原生类型或 JSON 字符串，由上层 [ILanguageServer] 实现类反序列化为 `com.itsaky.androidide.lsp.models.*` 对象。
+ * 此类返回的均为原生类型或 JSON 字符串，由上层 [ILanguageServer] 实现类反序列化为 `com.zerostudio.idea.lsp.models.*` 对象。
  *
  * @author android_zero
  */

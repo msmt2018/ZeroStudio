@@ -2,11 +2,11 @@ package android.zero.studio.editor.language.smali.ast
 
 import android.zero.studio.symbol.SymbolInfo
 import android.zero.studio.symbol.SymbolType
-import com.itsaky.androidide.lexers.smali.SmaliBaseVisitor
-import com.itsaky.androidide.lexers.smali.SmaliParser
+import com.zerostudio.idea.lexers.smali.SmaliBaseVisitor
+import com.zerostudio.idea.lexers.smali.SmaliParser
 import org.antlr.v4.runtime.CharStreams
 import org.antlr.v4.runtime.CommonTokenStream
-import com.itsaky.androidide.lexers.smali.SmaliLexer
+import com.zerostudio.idea.lexers.smali.SmaliLexer
 
 object SmaliSymbolResolver {
 

@@ -18,7 +18,7 @@ import androidx.annotation.RequiresApi;
 
 import com.termux.shared.R;
 import com.termux.shared.data.DataUtils;
-import com.itsaky.androidide.resources.R.string;
+import com.zerostudio.idea.resources.R.string;
 import com.termux.shared.interact.MessageDialogUtils;
 import com.termux.shared.logger.Logger;
 import com.termux.shared.reflection.ReflectionUtils;

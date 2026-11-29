@@ -13,7 +13,7 @@ import java.util.List;
 /**
  * Tree-Sitter-backed high-fidelity parser for C and C++.
  *
- * <p>This class is the bridge between the {@code com.itsaky.androidide.treesitter}
+ * <p>This class is the bridge between the {@code com.zerostudio.idea.treesitter}
  * JNI runtime and the {@link ParsedFile} data model. It walks the tree
  * produced by Tree-Sitter and lifts declarations and references into our
  * model.

@@ -22,7 +22,7 @@
 package io.github.rosemoe.sora.editor.ts
 
 import androidx.collection.MutableIntLongMap
-import com.itsaky.androidide.treesitter.TSQuery
+import com.zerostudio.idea.treesitter.TSQuery
 import io.github.rosemoe.sora.lang.styling.TextStyle
 import io.github.rosemoe.sora.widget.schemes.EditorColorScheme
 

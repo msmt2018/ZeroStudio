@@ -15,175 +15,175 @@
 #endif
 #endif
 
-#ifndef _Included_com_itsaky_androidide_treesitter_TSQuery__Native_METHODS
-#define _Included_com_itsaky_androidide_treesitter_TSQuery__Native_METHODS
+#ifndef _Included_com_zerostudio_idea_treesitter_TSQuery__Native_METHODS
+#define _Included_com_zerostudio_idea_treesitter_TSQuery__Native_METHODS
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSQuery.Native
+ * Class:     com.zerostudio.idea.treesitter.TSQuery.Native
  * Method:    newQuery
- * Signature: (Lcom/itsaky/androidide/treesitter/TSQuery;JLjava/lang/String;)J
+ * Signature: (Lcom/zerostudio/idea/treesitter/TSQuery;JLjava/lang/String;)J
  */
-JNIEXPORT jlong JNICALL Java_com_itsaky_androidide_treesitter_TSQuery_00024Native_newQuery
+JNIEXPORT jlong JNICALL Java_com_zerostudio_idea_treesitter_TSQuery_00024Native_newQuery
   (JNIEnv *env, jclass clazz, jobject, jlong, jstring);
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSQuery.Native
+ * Class:     com.zerostudio.idea.treesitter.TSQuery.Native
  * Method:    delete
  * Signature: (J)V
  */
-JNIEXPORT void JNICALL Java_com_itsaky_androidide_treesitter_TSQuery_00024Native_delete
+JNIEXPORT void JNICALL Java_com_zerostudio_idea_treesitter_TSQuery_00024Native_delete
   (JNIEnv *env, jclass clazz, jlong);
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSQuery.Native
+ * Class:     com.zerostudio.idea.treesitter.TSQuery.Native
  * Method:    captureCount
  * Signature: (J)I
  */
-JNIEXPORT jint JNICALL Java_com_itsaky_androidide_treesitter_TSQuery_00024Native_captureCount
+JNIEXPORT jint JNICALL Java_com_zerostudio_idea_treesitter_TSQuery_00024Native_captureCount
   (JNIEnv *env, jclass clazz, jlong);
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSQuery.Native
+ * Class:     com.zerostudio.idea.treesitter.TSQuery.Native
  * Method:    patternCount
  * Signature: (J)I
  */
-JNIEXPORT jint JNICALL Java_com_itsaky_androidide_treesitter_TSQuery_00024Native_patternCount
+JNIEXPORT jint JNICALL Java_com_zerostudio_idea_treesitter_TSQuery_00024Native_patternCount
   (JNIEnv *env, jclass clazz, jlong);
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSQuery.Native
+ * Class:     com.zerostudio.idea.treesitter.TSQuery.Native
  * Method:    stringCount
  * Signature: (J)I
  */
-JNIEXPORT jint JNICALL Java_com_itsaky_androidide_treesitter_TSQuery_00024Native_stringCount
+JNIEXPORT jint JNICALL Java_com_zerostudio_idea_treesitter_TSQuery_00024Native_stringCount
   (JNIEnv *env, jclass clazz, jlong);
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSQuery.Native
+ * Class:     com.zerostudio.idea.treesitter.TSQuery.Native
  * Method:    startByteForPattern
  * Signature: (JI)I
  */
-JNIEXPORT jint JNICALL Java_com_itsaky_androidide_treesitter_TSQuery_00024Native_startByteForPattern
+JNIEXPORT jint JNICALL Java_com_zerostudio_idea_treesitter_TSQuery_00024Native_startByteForPattern
   (JNIEnv *env, jclass clazz, jlong, jint);
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSQuery.Native
+ * Class:     com.zerostudio.idea.treesitter.TSQuery.Native
  * Method:    predicatesForPattern
- * Signature: (JI)[Lcom/itsaky/androidide/treesitter/TSQueryPredicateStep;
+ * Signature: (JI)[Lcom/zerostudio/idea/treesitter/TSQueryPredicateStep;
  */
-JNIEXPORT jobjectArray JNICALL Java_com_itsaky_androidide_treesitter_TSQuery_00024Native_predicatesForPattern
+JNIEXPORT jobjectArray JNICALL Java_com_zerostudio_idea_treesitter_TSQuery_00024Native_predicatesForPattern
   (JNIEnv *env, jclass clazz, jlong, jint);
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSQuery.Native
+ * Class:     com.zerostudio.idea.treesitter.TSQuery.Native
  * Method:    patternRooted
  * Signature: (JI)Z
  */
-JNIEXPORT jboolean JNICALL Java_com_itsaky_androidide_treesitter_TSQuery_00024Native_patternRooted
+JNIEXPORT jboolean JNICALL Java_com_zerostudio_idea_treesitter_TSQuery_00024Native_patternRooted
   (JNIEnv *env, jclass clazz, jlong, jint);
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSQuery.Native
+ * Class:     com.zerostudio.idea.treesitter.TSQuery.Native
  * Method:    patternNonLocal
  * Signature: (JI)Z
  */
-JNIEXPORT jboolean JNICALL Java_com_itsaky_androidide_treesitter_TSQuery_00024Native_patternNonLocal
+JNIEXPORT jboolean JNICALL Java_com_zerostudio_idea_treesitter_TSQuery_00024Native_patternNonLocal
   (JNIEnv *env, jclass clazz, jlong, jint);
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSQuery.Native
+ * Class:     com.zerostudio.idea.treesitter.TSQuery.Native
  * Method:    patternGuaranteedAtStep
  * Signature: (JI)Z
  */
-JNIEXPORT jboolean JNICALL Java_com_itsaky_androidide_treesitter_TSQuery_00024Native_patternGuaranteedAtStep
+JNIEXPORT jboolean JNICALL Java_com_zerostudio_idea_treesitter_TSQuery_00024Native_patternGuaranteedAtStep
   (JNIEnv *env, jclass clazz, jlong, jint);
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSQuery.Native
+ * Class:     com.zerostudio.idea.treesitter.TSQuery.Native
  * Method:    captureNameForId
  * Signature: (JI)Ljava/lang/String;
  */
-JNIEXPORT jstring JNICALL Java_com_itsaky_androidide_treesitter_TSQuery_00024Native_captureNameForId
+JNIEXPORT jstring JNICALL Java_com_zerostudio_idea_treesitter_TSQuery_00024Native_captureNameForId
   (JNIEnv *env, jclass clazz, jlong, jint);
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSQuery.Native
+ * Class:     com.zerostudio.idea.treesitter.TSQuery.Native
  * Method:    stringValueForId
  * Signature: (JI)Ljava/lang/String;
  */
-JNIEXPORT jstring JNICALL Java_com_itsaky_androidide_treesitter_TSQuery_00024Native_stringValueForId
+JNIEXPORT jstring JNICALL Java_com_zerostudio_idea_treesitter_TSQuery_00024Native_stringValueForId
   (JNIEnv *env, jclass clazz, jlong, jint);
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSQuery.Native
+ * Class:     com.zerostudio.idea.treesitter.TSQuery.Native
  * Method:    captureQuantifierForId
  * Signature: (JII)I
  */
-JNIEXPORT jint JNICALL Java_com_itsaky_androidide_treesitter_TSQuery_00024Native_captureQuantifierForId
+JNIEXPORT jint JNICALL Java_com_zerostudio_idea_treesitter_TSQuery_00024Native_captureQuantifierForId
   (JNIEnv *env, jclass clazz, jlong, jint, jint);
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSQuery.Native
+ * Class:     com.zerostudio.idea.treesitter.TSQuery.Native
  * Method:    copy
  * Signature: (J)J
  */
-JNIEXPORT jlong JNICALL Java_com_itsaky_androidide_treesitter_TSQuery_00024Native_copy
+JNIEXPORT jlong JNICALL Java_com_zerostudio_idea_treesitter_TSQuery_00024Native_copy
   (JNIEnv *env, jclass clazz, jlong);
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSQuery.Native
+ * Class:     com.zerostudio.idea.treesitter.TSQuery.Native
  * Method:    endByteForPattern
  * Signature: (JI)I
  */
-JNIEXPORT jint JNICALL Java_com_itsaky_androidide_treesitter_TSQuery_00024Native_endByteForPattern
+JNIEXPORT jint JNICALL Java_com_zerostudio_idea_treesitter_TSQuery_00024Native_endByteForPattern
   (JNIEnv *env, jclass clazz, jlong, jint);
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSQuery.Native
+ * Class:     com.zerostudio.idea.treesitter.TSQuery.Native
  * Method:    disablePattern
  * Signature: (JI)V
  */
-JNIEXPORT void JNICALL Java_com_itsaky_androidide_treesitter_TSQuery_00024Native_disablePattern
+JNIEXPORT void JNICALL Java_com_zerostudio_idea_treesitter_TSQuery_00024Native_disablePattern
   (JNIEnv *env, jclass clazz, jlong, jint);
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSQuery.Native
+ * Class:     com.zerostudio.idea.treesitter.TSQuery.Native
  * Method:    disableCapture
  * Signature: (J[BI)V
  */
-JNIEXPORT void JNICALL Java_com_itsaky_androidide_treesitter_TSQuery_00024Native_disableCapture
+JNIEXPORT void JNICALL Java_com_zerostudio_idea_treesitter_TSQuery_00024Native_disableCapture
   (JNIEnv *env, jclass clazz, jlong, jbyteArray, jint);
 
 #ifdef __cplusplus
 }
 #endif
 
-#ifndef _Included_com_itsaky_androidide_treesitter_TSQuery__Native_METHOD_SIGNATURES
-#define _Included_com_itsaky_androidide_treesitter_TSQuery__Native_METHOD_SIGNATURES
+#ifndef _Included_com_zerostudio_idea_treesitter_TSQuery__Native_METHOD_SIGNATURES
+#define _Included_com_zerostudio_idea_treesitter_TSQuery__Native_METHOD_SIGNATURES
 
-// Index of method newQuery of class com.itsaky.androidide.treesitter.TSQuery.Native in _TSQuery_Native_METHODS array
+// Index of method newQuery of class com.zerostudio.idea.treesitter.TSQuery.Native in _TSQuery_Native_METHODS array
 #define TSQuery_Native_newQuery__ARR_IDX 0
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSQuery.Native
+ * Class:     com.zerostudio.idea.treesitter.TSQuery.Native
  * Method:    newQuery
- * Signature: (Lcom/itsaky/androidide/treesitter/TSQuery;JLjava/lang/String;)J
+ * Signature: (Lcom/zerostudio/idea/treesitter/TSQuery;JLjava/lang/String;)J
  */
 static JNINativeMethod TSQuery_Native_newQuery= {
     .name = "newQuery",
-    .signature = "(Lcom/itsaky/androidide/treesitter/TSQuery;JLjava/lang/String;)J",
+    .signature = "(Lcom/zerostudio/idea/treesitter/TSQuery;JLjava/lang/String;)J",
     .fnPtr = nullptr
 };
 
-// Index of method delete of class com.itsaky.androidide.treesitter.TSQuery.Native in _TSQuery_Native_METHODS array
+// Index of method delete of class com.zerostudio.idea.treesitter.TSQuery.Native in _TSQuery_Native_METHODS array
 #define TSQuery_Native_delete__ARR_IDX 1
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSQuery.Native
+ * Class:     com.zerostudio.idea.treesitter.TSQuery.Native
  * Method:    delete
  * Signature: (J)V
  */
@@ -193,11 +193,11 @@ static JNINativeMethod TSQuery_Native_delete= {
     .fnPtr = nullptr
 };
 
-// Index of method captureCount of class com.itsaky.androidide.treesitter.TSQuery.Native in _TSQuery_Native_METHODS array
+// Index of method captureCount of class com.zerostudio.idea.treesitter.TSQuery.Native in _TSQuery_Native_METHODS array
 #define TSQuery_Native_captureCount__ARR_IDX 2
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSQuery.Native
+ * Class:     com.zerostudio.idea.treesitter.TSQuery.Native
  * Method:    captureCount
  * Signature: (J)I
  */
@@ -207,11 +207,11 @@ static JNINativeMethod TSQuery_Native_captureCount= {
     .fnPtr = nullptr
 };
 
-// Index of method patternCount of class com.itsaky.androidide.treesitter.TSQuery.Native in _TSQuery_Native_METHODS array
+// Index of method patternCount of class com.zerostudio.idea.treesitter.TSQuery.Native in _TSQuery_Native_METHODS array
 #define TSQuery_Native_patternCount__ARR_IDX 3
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSQuery.Native
+ * Class:     com.zerostudio.idea.treesitter.TSQuery.Native
  * Method:    patternCount
  * Signature: (J)I
  */
@@ -221,11 +221,11 @@ static JNINativeMethod TSQuery_Native_patternCount= {
     .fnPtr = nullptr
 };
 
-// Index of method stringCount of class com.itsaky.androidide.treesitter.TSQuery.Native in _TSQuery_Native_METHODS array
+// Index of method stringCount of class com.zerostudio.idea.treesitter.TSQuery.Native in _TSQuery_Native_METHODS array
 #define TSQuery_Native_stringCount__ARR_IDX 4
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSQuery.Native
+ * Class:     com.zerostudio.idea.treesitter.TSQuery.Native
  * Method:    stringCount
  * Signature: (J)I
  */
@@ -235,11 +235,11 @@ static JNINativeMethod TSQuery_Native_stringCount= {
     .fnPtr = nullptr
 };
 
-// Index of method startByteForPattern of class com.itsaky.androidide.treesitter.TSQuery.Native in _TSQuery_Native_METHODS array
+// Index of method startByteForPattern of class com.zerostudio.idea.treesitter.TSQuery.Native in _TSQuery_Native_METHODS array
 #define TSQuery_Native_startByteForPattern__ARR_IDX 5
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSQuery.Native
+ * Class:     com.zerostudio.idea.treesitter.TSQuery.Native
  * Method:    startByteForPattern
  * Signature: (JI)I
  */
@@ -249,25 +249,25 @@ static JNINativeMethod TSQuery_Native_startByteForPattern= {
     .fnPtr = nullptr
 };
 
-// Index of method predicatesForPattern of class com.itsaky.androidide.treesitter.TSQuery.Native in _TSQuery_Native_METHODS array
+// Index of method predicatesForPattern of class com.zerostudio.idea.treesitter.TSQuery.Native in _TSQuery_Native_METHODS array
 #define TSQuery_Native_predicatesForPattern__ARR_IDX 6
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSQuery.Native
+ * Class:     com.zerostudio.idea.treesitter.TSQuery.Native
  * Method:    predicatesForPattern
- * Signature: (JI)[Lcom/itsaky/androidide/treesitter/TSQueryPredicateStep;
+ * Signature: (JI)[Lcom/zerostudio/idea/treesitter/TSQueryPredicateStep;
  */
 static JNINativeMethod TSQuery_Native_predicatesForPattern= {
     .name = "predicatesForPattern",
-    .signature = "(JI)[Lcom/itsaky/androidide/treesitter/TSQueryPredicateStep;",
+    .signature = "(JI)[Lcom/zerostudio/idea/treesitter/TSQueryPredicateStep;",
     .fnPtr = nullptr
 };
 
-// Index of method patternRooted of class com.itsaky.androidide.treesitter.TSQuery.Native in _TSQuery_Native_METHODS array
+// Index of method patternRooted of class com.zerostudio.idea.treesitter.TSQuery.Native in _TSQuery_Native_METHODS array
 #define TSQuery_Native_patternRooted__ARR_IDX 7
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSQuery.Native
+ * Class:     com.zerostudio.idea.treesitter.TSQuery.Native
  * Method:    patternRooted
  * Signature: (JI)Z
  */
@@ -277,11 +277,11 @@ static JNINativeMethod TSQuery_Native_patternRooted= {
     .fnPtr = nullptr
 };
 
-// Index of method patternNonLocal of class com.itsaky.androidide.treesitter.TSQuery.Native in _TSQuery_Native_METHODS array
+// Index of method patternNonLocal of class com.zerostudio.idea.treesitter.TSQuery.Native in _TSQuery_Native_METHODS array
 #define TSQuery_Native_patternNonLocal__ARR_IDX 8
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSQuery.Native
+ * Class:     com.zerostudio.idea.treesitter.TSQuery.Native
  * Method:    patternNonLocal
  * Signature: (JI)Z
  */
@@ -291,11 +291,11 @@ static JNINativeMethod TSQuery_Native_patternNonLocal= {
     .fnPtr = nullptr
 };
 
-// Index of method patternGuaranteedAtStep of class com.itsaky.androidide.treesitter.TSQuery.Native in _TSQuery_Native_METHODS array
+// Index of method patternGuaranteedAtStep of class com.zerostudio.idea.treesitter.TSQuery.Native in _TSQuery_Native_METHODS array
 #define TSQuery_Native_patternGuaranteedAtStep__ARR_IDX 9
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSQuery.Native
+ * Class:     com.zerostudio.idea.treesitter.TSQuery.Native
  * Method:    patternGuaranteedAtStep
  * Signature: (JI)Z
  */
@@ -305,11 +305,11 @@ static JNINativeMethod TSQuery_Native_patternGuaranteedAtStep= {
     .fnPtr = nullptr
 };
 
-// Index of method captureNameForId of class com.itsaky.androidide.treesitter.TSQuery.Native in _TSQuery_Native_METHODS array
+// Index of method captureNameForId of class com.zerostudio.idea.treesitter.TSQuery.Native in _TSQuery_Native_METHODS array
 #define TSQuery_Native_captureNameForId__ARR_IDX 10
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSQuery.Native
+ * Class:     com.zerostudio.idea.treesitter.TSQuery.Native
  * Method:    captureNameForId
  * Signature: (JI)Ljava/lang/String;
  */
@@ -319,11 +319,11 @@ static JNINativeMethod TSQuery_Native_captureNameForId= {
     .fnPtr = nullptr
 };
 
-// Index of method stringValueForId of class com.itsaky.androidide.treesitter.TSQuery.Native in _TSQuery_Native_METHODS array
+// Index of method stringValueForId of class com.zerostudio.idea.treesitter.TSQuery.Native in _TSQuery_Native_METHODS array
 #define TSQuery_Native_stringValueForId__ARR_IDX 11
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSQuery.Native
+ * Class:     com.zerostudio.idea.treesitter.TSQuery.Native
  * Method:    stringValueForId
  * Signature: (JI)Ljava/lang/String;
  */
@@ -333,11 +333,11 @@ static JNINativeMethod TSQuery_Native_stringValueForId= {
     .fnPtr = nullptr
 };
 
-// Index of method captureQuantifierForId of class com.itsaky.androidide.treesitter.TSQuery.Native in _TSQuery_Native_METHODS array
+// Index of method captureQuantifierForId of class com.zerostudio.idea.treesitter.TSQuery.Native in _TSQuery_Native_METHODS array
 #define TSQuery_Native_captureQuantifierForId__ARR_IDX 12
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSQuery.Native
+ * Class:     com.zerostudio.idea.treesitter.TSQuery.Native
  * Method:    captureQuantifierForId
  * Signature: (JII)I
  */
@@ -347,11 +347,11 @@ static JNINativeMethod TSQuery_Native_captureQuantifierForId= {
     .fnPtr = nullptr
 };
 
-// Index of method copy of class com.itsaky.androidide.treesitter.TSQuery.Native in _TSQuery_Native_METHODS array
+// Index of method copy of class com.zerostudio.idea.treesitter.TSQuery.Native in _TSQuery_Native_METHODS array
 #define TSQuery_Native_copy__ARR_IDX 13
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSQuery.Native
+ * Class:     com.zerostudio.idea.treesitter.TSQuery.Native
  * Method:    copy
  * Signature: (J)J
  */
@@ -361,11 +361,11 @@ static JNINativeMethod TSQuery_Native_copy= {
     .fnPtr = nullptr
 };
 
-// Index of method endByteForPattern of class com.itsaky.androidide.treesitter.TSQuery.Native in _TSQuery_Native_METHODS array
+// Index of method endByteForPattern of class com.zerostudio.idea.treesitter.TSQuery.Native in _TSQuery_Native_METHODS array
 #define TSQuery_Native_endByteForPattern__ARR_IDX 14
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSQuery.Native
+ * Class:     com.zerostudio.idea.treesitter.TSQuery.Native
  * Method:    endByteForPattern
  * Signature: (JI)I
  */
@@ -375,11 +375,11 @@ static JNINativeMethod TSQuery_Native_endByteForPattern= {
     .fnPtr = nullptr
 };
 
-// Index of method disablePattern of class com.itsaky.androidide.treesitter.TSQuery.Native in _TSQuery_Native_METHODS array
+// Index of method disablePattern of class com.zerostudio.idea.treesitter.TSQuery.Native in _TSQuery_Native_METHODS array
 #define TSQuery_Native_disablePattern__ARR_IDX 15
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSQuery.Native
+ * Class:     com.zerostudio.idea.treesitter.TSQuery.Native
  * Method:    disablePattern
  * Signature: (JI)V
  */
@@ -389,11 +389,11 @@ static JNINativeMethod TSQuery_Native_disablePattern= {
     .fnPtr = nullptr
 };
 
-// Index of method disableCapture of class com.itsaky.androidide.treesitter.TSQuery.Native in _TSQuery_Native_METHODS array
+// Index of method disableCapture of class com.zerostudio.idea.treesitter.TSQuery.Native in _TSQuery_Native_METHODS array
 #define TSQuery_Native_disableCapture__ARR_IDX 16
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSQuery.Native
+ * Class:     com.zerostudio.idea.treesitter.TSQuery.Native
  * Method:    disableCapture
  * Signature: (J[BI)V
  */
@@ -406,12 +406,12 @@ static JNINativeMethod TSQuery_Native_disableCapture= {
 
 // This function is called in order to set the actual
 // implementations of the native methods defined in class
-// com/itsaky/androidide/treesitter/TSQuery$Native
+// com/zerostudio/idea/treesitter/TSQuery$Native
 void TSQuery_Native__SetJniMethods(JNINativeMethod *methods, int count);
 
 // Number of elements in _TSQuery_Native_METHODS
 #define _TSQuery_Native_METHOD_COUNT 17
-// All native methods in class com/itsaky/androidide/treesitter/TSQuery$Native
+// All native methods in class com/zerostudio/idea/treesitter/TSQuery$Native
 #define TSQuery_Native_DefMethodsArray \
     JNINativeMethod _TSQuery_Native_METHODS[] = { \
         TSQuery_Native_newQuery, \
@@ -445,7 +445,7 @@ void TSQuery_Native__SetJniMethods(JNINativeMethod *methods, int count);
 #endif
 
 
-// Registers the native methods of class com/itsaky/androidide/treesitter/TSQuery$Native with the given JNIEnv
+// Registers the native methods of class com/zerostudio/idea/treesitter/TSQuery$Native with the given JNIEnv
 #define TSQuery_Native_AutoRegisterNatives(_env) \
     int _TSQuery_Native_rc; \
     TSQuery_Native__SetJniMethods(&_TSQuery_Native_METHODS[0], _TSQuery_Native_METHOD_COUNT); \
@@ -454,14 +454,14 @@ void TSQuery_Native__SetJniMethods(JNINativeMethod *methods, int count);
         JNINativeMethod mth = *(_TSQuery_Native_METHODS + i); \
         LOGD(LOG_TAG, "Register native method: '%s', '%s', '%p'", mth.name, mth.signature, mth.fnPtr); } \
     } \
-    jclass _TSQuery_Native_class = _env->FindClass("com/itsaky/androidide/treesitter/TSQuery$Native"); \
+    jclass _TSQuery_Native_class = _env->FindClass("com/zerostudio/idea/treesitter/TSQuery$Native"); \
     if (_TSQuery_Native_class == NULL) { \
-        LOGE(LOG_TAG, "Failed to find class com/itsaky/androidide/treesitter/TSQuery$Native"); \
+        LOGE(LOG_TAG, "Failed to find class com/zerostudio/idea/treesitter/TSQuery$Native"); \
         return JNI_ERR; \
     } \
     _TSQuery_Native_rc = _env->RegisterNatives(_TSQuery_Native_class, _TSQuery_Native_METHODS, _TSQuery_Native_METHOD_COUNT); \
     if (_TSQuery_Native_rc != JNI_OK) { \
-        LOGE(LOG_TAG, "Failed to register native methods for class 'com/itsaky/androidide/treesitter/TSQuery$Native'. Result: %d", _TSQuery_Native_rc); \
+        LOGE(LOG_TAG, "Failed to register native methods for class 'com/zerostudio/idea/treesitter/TSQuery$Native'. Result: %d", _TSQuery_Native_rc); \
         return _TSQuery_Native_rc; \
     }\
 

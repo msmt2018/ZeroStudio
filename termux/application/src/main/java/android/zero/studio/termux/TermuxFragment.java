@@ -46,8 +46,8 @@ import java.util.Optional;
 
 import android.zero.studio.termux.app.BaseIDEFragment;
 import com.google.android.material.bottomsheet.BottomSheetBehavior;
-import com.itsaky.androidide.ui.EdgeSnapBubbleView;
-import com.itsaky.androidide.projects.IProjectManager;
+import com.zerostudio.idea.ui.EdgeSnapBubbleView;
+import com.zerostudio.idea.projects.IProjectManager;
 import com.termux.R;
 import com.termux.app.activities.HelpActivity;
 import android.zero.studio.termux.ui.theme.TerminalThemeManager;

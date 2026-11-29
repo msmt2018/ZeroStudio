@@ -1,4 +1,4 @@
-package com.itsaky.androidide.test;
+package com.zerostudio.idea.test;
 
 import java.util.function.Consumer;
 

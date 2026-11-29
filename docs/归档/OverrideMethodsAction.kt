@@ -1,17 +1,17 @@
-package com.itsaky.androidide.actions.code
+package com.zerostudio.idea.actions.code
 
 import android.content.Context
 import android.zero.studio.kotlin.analysis.symbolic.*
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
-import com.itsaky.androidide.actions.ActionData
-import com.itsaky.androidide.actions.EditorRelatedAction
-import com.itsaky.androidide.actions.requireContext
-import com.itsaky.androidide.projects.IProjectManager
-import com.itsaky.androidide.projects.ModuleProject
-import com.itsaky.androidide.resources.R
-import com.itsaky.androidide.tasks.launchAsyncWithProgress
-import com.itsaky.androidide.utils.DialogUtils
+import com.zerostudio.idea.actions.ActionData
+import com.zerostudio.idea.actions.EditorRelatedAction
+import com.zerostudio.idea.actions.requireContext
+import com.zerostudio.idea.projects.IProjectManager
+import com.zerostudio.idea.projects.ModuleProject
+import com.zerostudio.idea.resources.R
+import com.zerostudio.idea.tasks.launchAsyncWithProgress
+import com.zerostudio.idea.utils.DialogUtils
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext

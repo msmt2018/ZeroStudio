@@ -14,7 +14,7 @@ import android.view.WindowManager;
 import android.widget.PopupWindow;
 
 import com.termux.view.R;
-import com.itsaky.androidide.resources.R.drawable;
+import com.zerostudio.idea.resources.R.drawable;
 import com.termux.view.TerminalView;
 import com.termux.view.support.PopupWindowCompatGingerbread;
 

@@ -23,13 +23,13 @@
 4.调整PreviewLayoutAction：调整PreviewLayoutAction为新版布局编辑器，将旧版布局编辑器完全归档删除。重做新版布局编辑器部分源码以便于适配IDE运行时环境
 5.DataFileTreeFragment (重构版)
  * 不需要任何挂载操作，直接访问应用程序的内部私有数据目录。
- * 它可以像 Root 权限一样管理自己的数据目录 (/data/data/com.itsaky.androidide/) 以及外部私有目录。
+ * 它可以像 Root 权限一样管理自己的数据目录 (/data/data/com.zerostudio.idea/) 以及外部私有目录。
  6.为文件列表非特定图标的文件类型设置attr主题颜色
  
  
 ## Removals or remove
 
-1.启动界面：移除com.itsaky.androidide.fragments.onboarding.StatisticsFragment，并设置默认false。
+1.启动界面：移除com.zerostudio.idea.fragments.onboarding.StatisticsFragment，并设置默认false。
             这个fragment已经毫无用处，所以需要移除。
 2.移除设置>开发者选项>匿名数据收集：全部移除，这个功能毫无用处
 

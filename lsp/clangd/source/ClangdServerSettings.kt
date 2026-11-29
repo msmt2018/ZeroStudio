@@ -17,7 +17,7 @@
 
 package android.zero.studio.lsp.clangd
 
-import com.itsaky.androidide.lsp.util.PrefBasedServerSettings
+import com.zerostudio.idea.lsp.util.PrefBasedServerSettings
 
 /**
  * Clangd 语言服务器配置管理器。

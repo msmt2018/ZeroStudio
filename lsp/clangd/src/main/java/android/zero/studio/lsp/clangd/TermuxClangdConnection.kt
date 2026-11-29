@@ -1,6 +1,6 @@
 package android.zero.studio.lsp.clangd
 
-import com.itsaky.androidide.utils.Environment
+import com.zerostudio.idea.utils.Environment
 import java.io.File
 import java.io.InputStream
 import java.io.InterruptedIOException

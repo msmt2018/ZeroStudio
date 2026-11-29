@@ -1,6 +1,6 @@
 package rikka.shizuku.server;
 
-import com.itsaky.androidide.buildinfo.BuildInfo;
+import com.zerostudio.idea.buildinfo.BuildInfo;
 
 /**
  * @author Akash Yadav

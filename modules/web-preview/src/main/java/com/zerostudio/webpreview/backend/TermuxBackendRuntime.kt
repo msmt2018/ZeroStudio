@@ -18,8 +18,8 @@
 package com.zerostudio.webpreview.backend
 
 import android.content.Context
-import com.itsaky.androidide.utils.executioncommand.FireAndForgetRunner
-import com.itsaky.androidide.utils.executioncommand.TermuxCommand
+import com.zerostudio.idea.utils.executioncommand.FireAndForgetRunner
+import com.zerostudio.idea.utils.executioncommand.TermuxCommand
 import com.termux.shared.shell.command.ExecutionCommand
 import com.termux.shared.shell.command.runner.app.AppShell
 import com.termux.shared.termux.TermuxConstants
@@ -53,7 +53,7 @@ class TermuxBackendRuntime(private val context: Context) : BackendRuntime {
     /**
      * 检查 Termux 环境是否就绪。
      *
-     * 判断标准: Termux HOME 目录存在 (`/data/data/com.itsaky.androidide/files/home`)。
+     * 判断标准: Termux HOME 目录存在 (`/data/data/com.zerostudio.idea/files/home`)。
      * 具体运行时 (node/python/php) 是否安装由调用方在启动前自行检查。
      */
     override fun isAvailable(): Boolean {

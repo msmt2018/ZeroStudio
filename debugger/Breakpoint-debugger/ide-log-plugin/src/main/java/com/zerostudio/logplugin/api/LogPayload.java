@@ -2,7 +2,7 @@
  *  ZeroStudio IDE - ide-log-plugin
  *
  *  Phase C4: a single log payload as it travels on the wire.
- *  Mirrors the [com.itsaky.androidide.logwire.LogPayload] but
+ *  Mirrors the [com.zerostudio.idea.logwire.LogPayload] but
  *  uses the host plugin's own API surface so the JdwpServer
  *  doesn't need to import utilities/logwire directly.
  */
@@ -36,14 +36,14 @@ public final class LogPayload {
 
     /** Convert to the wire-protocol representation. */
     @NonNull
-    public com.itsaky.androidide.logwire.LogPayload toWire() {
-        return new com.itsaky.androidide.logwire.LogPayload(
+    public com.zerostudio.idea.logwire.LogPayload toWire() {
+        return new com.zerostudio.idea.logwire.LogPayload(
                 level, timestampMs, threadId, tag, message, throwable);
     }
 
     /** Read from the wire format. */
     @NonNull
-    public static LogPayload fromWire(@NonNull com.itsaky.androidide.logwire.LogPayload wire) {
+    public static LogPayload fromWire(@NonNull com.zerostudio.idea.logwire.LogPayload wire) {
         return new LogPayload(
                 wire.level, wire.timestampMs,
                 wire.threadId, wire.tag, wire.message, wire.throwable);

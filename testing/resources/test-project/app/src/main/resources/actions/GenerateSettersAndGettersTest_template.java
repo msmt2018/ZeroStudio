@@ -1,4 +1,4 @@
-package com.itsaky.androidide.test;
+package com.zerostudio.idea.test;
 
 public class GenerateSettersAndGettersTest_template {
 

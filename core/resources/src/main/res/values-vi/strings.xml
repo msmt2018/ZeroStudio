@@ -3,7 +3,7 @@
     <string name="msg_data_file_tree">Cây tệp dữ liệu</string>
     <string name="select_directory_prompt">Chọn một thư mục để gắn</string>
     <string name="select_directory_button">Chọn mục lục</string>
-    <string name="error_loading_directory">Không thể tải thư mục, vui lòng chọn lại (vui lòng chọn thư mục com.itsaky.androidide/data).</string>
+    <string name="error_loading_directory">Không thể tải thư mục, vui lòng chọn lại (vui lòng chọn thư mục com.zerostudio.idea/data).</string>
     <string name="select_directory_button_text">Chọn Thư mục</string>
     <string name="msg_activity_not_found">Không thể lấy ngữ cảnh Activity.</string>
     <string name="msg_unsupported_characters">Tên tệp chứa các ký tự không được hỗ trợ: %s</string>

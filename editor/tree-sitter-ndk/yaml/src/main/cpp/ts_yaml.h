@@ -16,33 +16,33 @@
 #endif
 #endif
 
-#ifndef _Included_com_itsaky_androidide_treesitter_yaml_TSLanguageYaml__Native_METHODS
-#define _Included_com_itsaky_androidide_treesitter_yaml_TSLanguageYaml__Native_METHODS
+#ifndef _Included_com_zerostudio_idea_treesitter_yaml_TSLanguageYaml__Native_METHODS
+#define _Included_com_zerostudio_idea_treesitter_yaml_TSLanguageYaml__Native_METHODS
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
 /*
- * Class:     com.itsaky.androidide.treesitter.yaml.TSLanguageYaml.Native
+ * Class:     com.zerostudio.idea.treesitter.yaml.TSLanguageYaml.Native
  * Method:    getInstance
  * Signature: ()J
  */
-JNIEXPORT jlong JNICALL Java_com_itsaky_androidide_treesitter_yaml_TSLanguageYaml_00024Native_getInstance
+JNIEXPORT jlong JNICALL Java_com_zerostudio_idea_treesitter_yaml_TSLanguageYaml_00024Native_getInstance
   (JNIEnv *env, jclass clazz);
 
 #ifdef __cplusplus
 }
 #endif
 
-#ifndef _Included_com_itsaky_androidide_treesitter_yaml_TSLanguageYaml__Native_METHOD_SIGNATURES
-#define _Included_com_itsaky_androidide_treesitter_yaml_TSLanguageYaml__Native_METHOD_SIGNATURES
+#ifndef _Included_com_zerostudio_idea_treesitter_yaml_TSLanguageYaml__Native_METHOD_SIGNATURES
+#define _Included_com_zerostudio_idea_treesitter_yaml_TSLanguageYaml__Native_METHOD_SIGNATURES
 
-// Index of method getInstance of class com.itsaky.androidide.treesitter.yaml.TSLanguageYaml.Native in _TSLanguageYaml_Native_METHODS array
+// Index of method getInstance of class com.zerostudio.idea.treesitter.yaml.TSLanguageYaml.Native in _TSLanguageYaml_Native_METHODS array
 #define TSLanguageYaml_Native_getInstance__ARR_IDX 0
 
 /*
- * Class:     com.itsaky.androidide.treesitter.yaml.TSLanguageYaml.Native
+ * Class:     com.zerostudio.idea.treesitter.yaml.TSLanguageYaml.Native
  * Method:    getInstance
  * Signature: ()J
  */
@@ -55,12 +55,12 @@ static JNINativeMethod TSLanguageYaml_Native_getInstance= {
 
 // This function is called in order to set the actual
 // implementations of the native methods defined in class 
-// com/itsaky/androidide/treesitter/yaml/TSLanguageYaml$Native
+// com/zerostudio/idea/treesitter/yaml/TSLanguageYaml$Native
 void TSLanguageYaml_Native_SetJniMethods(JNINativeMethod *methods, int count);
 
 // Number of elements in _TSLanguageYaml_Native_METHODS
 #define _TSLanguageYaml_Native_METHOD_COUNT 1
-// All native methods in class com/itsaky/androidide/treesitter/yaml/TSLanguageYaml$Native
+// All native methods in class com/zerostudio/idea/treesitter/yaml/TSLanguageYaml$Native
 #define TSLanguageYaml_Native_DefMethodsArray \
     JNINativeMethod _TSLanguageYaml_Native_METHODS[] = { \
         TSLanguageYaml_Native_getInstance, \
@@ -78,7 +78,7 @@ void TSLanguageYaml_Native_SetJniMethods(JNINativeMethod *methods, int count);
 #endif
 
 
-// Registers the native methods of class com/itsaky/androidide/treesitter/yaml/TSLanguageYaml$Native with the given JNIEnv
+// Registers the native methods of class com/zerostudio/idea/treesitter/yaml/TSLanguageYaml$Native with the given JNIEnv
 #define TSLanguageYaml_Native_AutoRegisterNatives(_env) \
     int _TSLanguageYaml_Native_rc; \
     TSLanguageYaml_Native_SetJniMethods(&_TSLanguageYaml_Native_METHODS[0], _TSLanguageYaml_Native_METHOD_COUNT); \
@@ -87,14 +87,14 @@ void TSLanguageYaml_Native_SetJniMethods(JNINativeMethod *methods, int count);
         JNINativeMethod mth = *(_TSLanguageYaml_Native_METHODS + i); \
         LOGD(LOG_TAG, "Register native method: '%s', '%s', '%p'", mth.name, mth.signature, mth.fnPtr); } \
     } \
-    jclass _TSLanguageYaml_Native_class = _env->FindClass("com/itsaky/androidide/treesitter/yaml/TSLanguageYaml$Native"); \
+    jclass _TSLanguageYaml_Native_class = _env->FindClass("com/zerostudio/idea/treesitter/yaml/TSLanguageYaml$Native"); \
     if (_TSLanguageYaml_Native_class == NULL) { \
-        LOGE(LOG_TAG, "Failed to find class com/itsaky/androidide/treesitter/yaml/TSLanguageYaml$Native"); \
+        LOGE(LOG_TAG, "Failed to find class com/zerostudio/idea/treesitter/yaml/TSLanguageYaml$Native"); \
         return JNI_ERR; \
     } \
     _TSLanguageYaml_Native_rc = _env->RegisterNatives(_TSLanguageYaml_Native_class, _TSLanguageYaml_Native_METHODS, _TSLanguageYaml_Native_METHOD_COUNT); \
     if (_TSLanguageYaml_Native_rc != JNI_OK) { \
-        LOGE(LOG_TAG, "Failed to register native methods for class 'com/itsaky/androidide/treesitter/yaml/TSLanguageYaml$Native'. Result: %d", _TSLanguageYaml_Native_rc); \
+        LOGE(LOG_TAG, "Failed to register native methods for class 'com/zerostudio/idea/treesitter/yaml/TSLanguageYaml$Native'. Result: %d", _TSLanguageYaml_Native_rc); \
         return _TSLanguageYaml_Native_rc; \
     }\
 

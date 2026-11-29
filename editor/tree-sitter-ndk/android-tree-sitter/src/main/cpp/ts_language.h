@@ -15,177 +15,177 @@
 #endif
 #endif
 
-#ifndef _Included_com_itsaky_androidide_treesitter_TSLanguage__Native_METHODS
-#define _Included_com_itsaky_androidide_treesitter_TSLanguage__Native_METHODS
+#ifndef _Included_com_zerostudio_idea_treesitter_TSLanguage__Native_METHODS
+#define _Included_com_zerostudio_idea_treesitter_TSLanguage__Native_METHODS
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSLanguage.Native
+ * Class:     com.zerostudio.idea.treesitter.TSLanguage.Native
  * Method:    symCount
  * Signature: (J)I
  */
-JNIEXPORT jint JNICALL Java_com_itsaky_androidide_treesitter_TSLanguage_00024Native_symCount
+JNIEXPORT jint JNICALL Java_com_zerostudio_idea_treesitter_TSLanguage_00024Native_symCount
   (JNIEnv *env, jclass clazz, jlong);
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSLanguage.Native
+ * Class:     com.zerostudio.idea.treesitter.TSLanguage.Native
  * Method:    fldCount
  * Signature: (J)I
  */
-JNIEXPORT jint JNICALL Java_com_itsaky_androidide_treesitter_TSLanguage_00024Native_fldCount
+JNIEXPORT jint JNICALL Java_com_zerostudio_idea_treesitter_TSLanguage_00024Native_fldCount
   (JNIEnv *env, jclass clazz, jlong);
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSLanguage.Native
+ * Class:     com.zerostudio.idea.treesitter.TSLanguage.Native
  * Method:    symForName
  * Signature: (J[BIZ)I
  */
-JNIEXPORT jint JNICALL Java_com_itsaky_androidide_treesitter_TSLanguage_00024Native_symForName
+JNIEXPORT jint JNICALL Java_com_zerostudio_idea_treesitter_TSLanguage_00024Native_symForName
   (JNIEnv *env, jclass clazz, jlong, jbyteArray, jint, jboolean);
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSLanguage.Native
+ * Class:     com.zerostudio.idea.treesitter.TSLanguage.Native
  * Method:    symName
  * Signature: (JI)Ljava/lang/String;
  */
-JNIEXPORT jstring JNICALL Java_com_itsaky_androidide_treesitter_TSLanguage_00024Native_symName
+JNIEXPORT jstring JNICALL Java_com_zerostudio_idea_treesitter_TSLanguage_00024Native_symName
   (JNIEnv *env, jclass clazz, jlong, jint);
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSLanguage.Native
+ * Class:     com.zerostudio.idea.treesitter.TSLanguage.Native
  * Method:    fldNameForId
  * Signature: (JI)Ljava/lang/String;
  */
-JNIEXPORT jstring JNICALL Java_com_itsaky_androidide_treesitter_TSLanguage_00024Native_fldNameForId
+JNIEXPORT jstring JNICALL Java_com_zerostudio_idea_treesitter_TSLanguage_00024Native_fldNameForId
   (JNIEnv *env, jclass clazz, jlong, jint);
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSLanguage.Native
+ * Class:     com.zerostudio.idea.treesitter.TSLanguage.Native
  * Method:    fldIdForName
  * Signature: (J[BI)I
  */
-JNIEXPORT jint JNICALL Java_com_itsaky_androidide_treesitter_TSLanguage_00024Native_fldIdForName
+JNIEXPORT jint JNICALL Java_com_zerostudio_idea_treesitter_TSLanguage_00024Native_fldIdForName
   (JNIEnv *env, jclass clazz, jlong, jbyteArray, jint);
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSLanguage.Native
+ * Class:     com.zerostudio.idea.treesitter.TSLanguage.Native
  * Method:    symType
  * Signature: (JI)I
  */
-JNIEXPORT jint JNICALL Java_com_itsaky_androidide_treesitter_TSLanguage_00024Native_symType
+JNIEXPORT jint JNICALL Java_com_zerostudio_idea_treesitter_TSLanguage_00024Native_symType
   (JNIEnv *env, jclass clazz, jlong, jint);
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSLanguage.Native
+ * Class:     com.zerostudio.idea.treesitter.TSLanguage.Native
  * Method:    langVer
  * Signature: (J)I
  */
-JNIEXPORT jint JNICALL Java_com_itsaky_androidide_treesitter_TSLanguage_00024Native_langVer
+JNIEXPORT jint JNICALL Java_com_zerostudio_idea_treesitter_TSLanguage_00024Native_langVer
   (JNIEnv *env, jclass clazz, jlong);
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSLanguage.Native
+ * Class:     com.zerostudio.idea.treesitter.TSLanguage.Native
  * Method:    loadLanguage
  * Signature: (Ljava/lang/String;Ljava/lang/String;)[J
  */
-JNIEXPORT jlongArray JNICALL Java_com_itsaky_androidide_treesitter_TSLanguage_00024Native_loadLanguage
+JNIEXPORT jlongArray JNICALL Java_com_zerostudio_idea_treesitter_TSLanguage_00024Native_loadLanguage
   (JNIEnv *env, jclass clazz, jstring, jstring);
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSLanguage.Native
+ * Class:     com.zerostudio.idea.treesitter.TSLanguage.Native
  * Method:    dlclose
  * Signature: (J)V
  */
-JNIEXPORT void JNICALL Java_com_itsaky_androidide_treesitter_TSLanguage_00024Native_dlclose
+JNIEXPORT void JNICALL Java_com_zerostudio_idea_treesitter_TSLanguage_00024Native_dlclose
   (JNIEnv *env, jclass clazz, jlong);
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSLanguage.Native
+ * Class:     com.zerostudio.idea.treesitter.TSLanguage.Native
  * Method:    stateCount
  * Signature: (J)I
  */
-JNIEXPORT jint JNICALL Java_com_itsaky_androidide_treesitter_TSLanguage_00024Native_stateCount
+JNIEXPORT jint JNICALL Java_com_zerostudio_idea_treesitter_TSLanguage_00024Native_stateCount
   (JNIEnv *env, jclass clazz, jlong);
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSLanguage.Native
+ * Class:     com.zerostudio.idea.treesitter.TSLanguage.Native
  * Method:    nextState
  * Signature: (JSS)S
  */
-JNIEXPORT jshort JNICALL Java_com_itsaky_androidide_treesitter_TSLanguage_00024Native_nextState
+JNIEXPORT jshort JNICALL Java_com_zerostudio_idea_treesitter_TSLanguage_00024Native_nextState
   (JNIEnv *env, jclass clazz, jlong, jshort, jshort);
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSLanguage.Native
+ * Class:     com.zerostudio.idea.treesitter.TSLanguage.Native
  * Method:    name
  * Signature: (J)Ljava/lang/String;
  */
-JNIEXPORT jstring JNICALL Java_com_itsaky_androidide_treesitter_TSLanguage_00024Native_name
+JNIEXPORT jstring JNICALL Java_com_zerostudio_idea_treesitter_TSLanguage_00024Native_name
   (JNIEnv *env, jclass clazz, jlong);
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSLanguage.Native
+ * Class:     com.zerostudio.idea.treesitter.TSLanguage.Native
  * Method:    metadata
  * Signature: (J)[I
  */
-JNIEXPORT jintArray JNICALL Java_com_itsaky_androidide_treesitter_TSLanguage_00024Native_metadata
+JNIEXPORT jintArray JNICALL Java_com_zerostudio_idea_treesitter_TSLanguage_00024Native_metadata
   (JNIEnv *env, jclass clazz, jlong);
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSLanguage.Native
+ * Class:     com.zerostudio.idea.treesitter.TSLanguage.Native
  * Method:    supertypes
  * Signature: (J)[I
  */
-JNIEXPORT jintArray JNICALL Java_com_itsaky_androidide_treesitter_TSLanguage_00024Native_supertypes
+JNIEXPORT jintArray JNICALL Java_com_zerostudio_idea_treesitter_TSLanguage_00024Native_supertypes
   (JNIEnv *env, jclass clazz, jlong);
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSLanguage.Native
+ * Class:     com.zerostudio.idea.treesitter.TSLanguage.Native
  * Method:    subtypes
  * Signature: (JI)[I
  */
-JNIEXPORT jintArray JNICALL Java_com_itsaky_androidide_treesitter_TSLanguage_00024Native_subtypes
+JNIEXPORT jintArray JNICALL Java_com_zerostudio_idea_treesitter_TSLanguage_00024Native_subtypes
   (JNIEnv *env, jclass clazz, jlong, jint);
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSLanguage.Native
+ * Class:     com.zerostudio.idea.treesitter.TSLanguage.Native
  * Method:    isWasm
  * Signature: (J)Z
  */
-JNIEXPORT jboolean JNICALL Java_com_itsaky_androidide_treesitter_TSLanguage_00024Native_isWasm
+JNIEXPORT jboolean JNICALL Java_com_zerostudio_idea_treesitter_TSLanguage_00024Native_isWasm
   (JNIEnv *env, jclass clazz, jlong);
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSLanguage.Native
+ * Class:     com.zerostudio.idea.treesitter.TSLanguage.Native
  * Method:    copy
  * Signature: (J)J
  */
-JNIEXPORT jlong JNICALL Java_com_itsaky_androidide_treesitter_TSLanguage_00024Native_copy
+JNIEXPORT jlong JNICALL Java_com_zerostudio_idea_treesitter_TSLanguage_00024Native_copy
   (JNIEnv *env, jclass clazz, jlong);
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSLanguage.Native
+ * Class:     com.zerostudio.idea.treesitter.TSLanguage.Native
  * Method:    delete
  * Signature: (J)V
  */
-JNIEXPORT void JNICALL Java_com_itsaky_androidide_treesitter_TSLanguage_00024Native_delete
+JNIEXPORT void JNICALL Java_com_zerostudio_idea_treesitter_TSLanguage_00024Native_delete
   (JNIEnv *env, jclass clazz, jlong);
 
 #ifdef __cplusplus
 }
 #endif
 
-#ifndef _Included_com_itsaky_androidide_treesitter_TSLanguage__Native_METHOD_SIGNATURES
-#define _Included_com_itsaky_androidide_treesitter_TSLanguage__Native_METHOD_SIGNATURES
+#ifndef _Included_com_zerostudio_idea_treesitter_TSLanguage__Native_METHOD_SIGNATURES
+#define _Included_com_zerostudio_idea_treesitter_TSLanguage__Native_METHOD_SIGNATURES
 
-// Index of method symCount of class com.itsaky.androidide.treesitter.TSLanguage.Native in _TSLanguage_Native_METHODS array
+// Index of method symCount of class com.zerostudio.idea.treesitter.TSLanguage.Native in _TSLanguage_Native_METHODS array
 #define TSLanguage_Native_symCount__ARR_IDX 0
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSLanguage.Native
+ * Class:     com.zerostudio.idea.treesitter.TSLanguage.Native
  * Method:    symCount
  * Signature: (J)I
  */
@@ -195,11 +195,11 @@ static JNINativeMethod TSLanguage_Native_symCount= {
     .fnPtr = nullptr
 };
 
-// Index of method fldCount of class com.itsaky.androidide.treesitter.TSLanguage.Native in _TSLanguage_Native_METHODS array
+// Index of method fldCount of class com.zerostudio.idea.treesitter.TSLanguage.Native in _TSLanguage_Native_METHODS array
 #define TSLanguage_Native_fldCount__ARR_IDX 1
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSLanguage.Native
+ * Class:     com.zerostudio.idea.treesitter.TSLanguage.Native
  * Method:    fldCount
  * Signature: (J)I
  */
@@ -209,11 +209,11 @@ static JNINativeMethod TSLanguage_Native_fldCount= {
     .fnPtr = nullptr
 };
 
-// Index of method symForName of class com.itsaky.androidide.treesitter.TSLanguage.Native in _TSLanguage_Native_METHODS array
+// Index of method symForName of class com.zerostudio.idea.treesitter.TSLanguage.Native in _TSLanguage_Native_METHODS array
 #define TSLanguage_Native_symForName__ARR_IDX 2
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSLanguage.Native
+ * Class:     com.zerostudio.idea.treesitter.TSLanguage.Native
  * Method:    symForName
  * Signature: (J[BIZ)I
  */
@@ -223,11 +223,11 @@ static JNINativeMethod TSLanguage_Native_symForName= {
     .fnPtr = nullptr
 };
 
-// Index of method symName of class com.itsaky.androidide.treesitter.TSLanguage.Native in _TSLanguage_Native_METHODS array
+// Index of method symName of class com.zerostudio.idea.treesitter.TSLanguage.Native in _TSLanguage_Native_METHODS array
 #define TSLanguage_Native_symName__ARR_IDX 3
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSLanguage.Native
+ * Class:     com.zerostudio.idea.treesitter.TSLanguage.Native
  * Method:    symName
  * Signature: (JI)Ljava/lang/String;
  */
@@ -237,11 +237,11 @@ static JNINativeMethod TSLanguage_Native_symName= {
     .fnPtr = nullptr
 };
 
-// Index of method fldNameForId of class com.itsaky.androidide.treesitter.TSLanguage.Native in _TSLanguage_Native_METHODS array
+// Index of method fldNameForId of class com.zerostudio.idea.treesitter.TSLanguage.Native in _TSLanguage_Native_METHODS array
 #define TSLanguage_Native_fldNameForId__ARR_IDX 4
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSLanguage.Native
+ * Class:     com.zerostudio.idea.treesitter.TSLanguage.Native
  * Method:    fldNameForId
  * Signature: (JI)Ljava/lang/String;
  */
@@ -251,11 +251,11 @@ static JNINativeMethod TSLanguage_Native_fldNameForId= {
     .fnPtr = nullptr
 };
 
-// Index of method fldIdForName of class com.itsaky.androidide.treesitter.TSLanguage.Native in _TSLanguage_Native_METHODS array
+// Index of method fldIdForName of class com.zerostudio.idea.treesitter.TSLanguage.Native in _TSLanguage_Native_METHODS array
 #define TSLanguage_Native_fldIdForName__ARR_IDX 5
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSLanguage.Native
+ * Class:     com.zerostudio.idea.treesitter.TSLanguage.Native
  * Method:    fldIdForName
  * Signature: (J[BI)I
  */
@@ -265,11 +265,11 @@ static JNINativeMethod TSLanguage_Native_fldIdForName= {
     .fnPtr = nullptr
 };
 
-// Index of method symType of class com.itsaky.androidide.treesitter.TSLanguage.Native in _TSLanguage_Native_METHODS array
+// Index of method symType of class com.zerostudio.idea.treesitter.TSLanguage.Native in _TSLanguage_Native_METHODS array
 #define TSLanguage_Native_symType__ARR_IDX 6
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSLanguage.Native
+ * Class:     com.zerostudio.idea.treesitter.TSLanguage.Native
  * Method:    symType
  * Signature: (JI)I
  */
@@ -279,11 +279,11 @@ static JNINativeMethod TSLanguage_Native_symType= {
     .fnPtr = nullptr
 };
 
-// Index of method langVer of class com.itsaky.androidide.treesitter.TSLanguage.Native in _TSLanguage_Native_METHODS array
+// Index of method langVer of class com.zerostudio.idea.treesitter.TSLanguage.Native in _TSLanguage_Native_METHODS array
 #define TSLanguage_Native_langVer__ARR_IDX 7
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSLanguage.Native
+ * Class:     com.zerostudio.idea.treesitter.TSLanguage.Native
  * Method:    langVer
  * Signature: (J)I
  */
@@ -293,11 +293,11 @@ static JNINativeMethod TSLanguage_Native_langVer= {
     .fnPtr = nullptr
 };
 
-// Index of method loadLanguage of class com.itsaky.androidide.treesitter.TSLanguage.Native in _TSLanguage_Native_METHODS array
+// Index of method loadLanguage of class com.zerostudio.idea.treesitter.TSLanguage.Native in _TSLanguage_Native_METHODS array
 #define TSLanguage_Native_loadLanguage__ARR_IDX 8
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSLanguage.Native
+ * Class:     com.zerostudio.idea.treesitter.TSLanguage.Native
  * Method:    loadLanguage
  * Signature: (Ljava/lang/String;Ljava/lang/String;)[J
  */
@@ -307,11 +307,11 @@ static JNINativeMethod TSLanguage_Native_loadLanguage= {
     .fnPtr = nullptr
 };
 
-// Index of method dlclose of class com.itsaky.androidide.treesitter.TSLanguage.Native in _TSLanguage_Native_METHODS array
+// Index of method dlclose of class com.zerostudio.idea.treesitter.TSLanguage.Native in _TSLanguage_Native_METHODS array
 #define TSLanguage_Native_dlclose__ARR_IDX 9
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSLanguage.Native
+ * Class:     com.zerostudio.idea.treesitter.TSLanguage.Native
  * Method:    dlclose
  * Signature: (J)V
  */
@@ -321,11 +321,11 @@ static JNINativeMethod TSLanguage_Native_dlclose= {
     .fnPtr = nullptr
 };
 
-// Index of method stateCount of class com.itsaky.androidide.treesitter.TSLanguage.Native in _TSLanguage_Native_METHODS array
+// Index of method stateCount of class com.zerostudio.idea.treesitter.TSLanguage.Native in _TSLanguage_Native_METHODS array
 #define TSLanguage_Native_stateCount__ARR_IDX 10
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSLanguage.Native
+ * Class:     com.zerostudio.idea.treesitter.TSLanguage.Native
  * Method:    stateCount
  * Signature: (J)I
  */
@@ -335,11 +335,11 @@ static JNINativeMethod TSLanguage_Native_stateCount= {
     .fnPtr = nullptr
 };
 
-// Index of method nextState of class com.itsaky.androidide.treesitter.TSLanguage.Native in _TSLanguage_Native_METHODS array
+// Index of method nextState of class com.zerostudio.idea.treesitter.TSLanguage.Native in _TSLanguage_Native_METHODS array
 #define TSLanguage_Native_nextState__ARR_IDX 11
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSLanguage.Native
+ * Class:     com.zerostudio.idea.treesitter.TSLanguage.Native
  * Method:    nextState
  * Signature: (JSS)S
  */
@@ -349,11 +349,11 @@ static JNINativeMethod TSLanguage_Native_nextState= {
     .fnPtr = nullptr
 };
 
-// Index of method name of class com.itsaky.androidide.treesitter.TSLanguage.Native in _TSLanguage_Native_METHODS array
+// Index of method name of class com.zerostudio.idea.treesitter.TSLanguage.Native in _TSLanguage_Native_METHODS array
 #define TSLanguage_Native_name__ARR_IDX 12
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSLanguage.Native
+ * Class:     com.zerostudio.idea.treesitter.TSLanguage.Native
  * Method:    name
  * Signature: (J)Ljava/lang/String;
  */
@@ -363,11 +363,11 @@ static JNINativeMethod TSLanguage_Native_name= {
     .fnPtr = nullptr
 };
 
-// Index of method metadata of class com.itsaky.androidide.treesitter.TSLanguage.Native in _TSLanguage_Native_METHODS array
+// Index of method metadata of class com.zerostudio.idea.treesitter.TSLanguage.Native in _TSLanguage_Native_METHODS array
 #define TSLanguage_Native_metadata__ARR_IDX 13
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSLanguage.Native
+ * Class:     com.zerostudio.idea.treesitter.TSLanguage.Native
  * Method:    metadata
  * Signature: (J)[I
  */
@@ -377,11 +377,11 @@ static JNINativeMethod TSLanguage_Native_metadata= {
     .fnPtr = nullptr
 };
 
-// Index of method supertypes of class com.itsaky.androidide.treesitter.TSLanguage.Native in _TSLanguage_Native_METHODS array
+// Index of method supertypes of class com.zerostudio.idea.treesitter.TSLanguage.Native in _TSLanguage_Native_METHODS array
 #define TSLanguage_Native_supertypes__ARR_IDX 14
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSLanguage.Native
+ * Class:     com.zerostudio.idea.treesitter.TSLanguage.Native
  * Method:    supertypes
  * Signature: (J)[I
  */
@@ -391,11 +391,11 @@ static JNINativeMethod TSLanguage_Native_supertypes= {
     .fnPtr = nullptr
 };
 
-// Index of method subtypes of class com.itsaky.androidide.treesitter.TSLanguage.Native in _TSLanguage_Native_METHODS array
+// Index of method subtypes of class com.zerostudio.idea.treesitter.TSLanguage.Native in _TSLanguage_Native_METHODS array
 #define TSLanguage_Native_subtypes__ARR_IDX 15
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSLanguage.Native
+ * Class:     com.zerostudio.idea.treesitter.TSLanguage.Native
  * Method:    subtypes
  * Signature: (JI)[I
  */
@@ -405,11 +405,11 @@ static JNINativeMethod TSLanguage_Native_subtypes= {
     .fnPtr = nullptr
 };
 
-// Index of method isWasm of class com.itsaky.androidide.treesitter.TSLanguage.Native in _TSLanguage_Native_METHODS array
+// Index of method isWasm of class com.zerostudio.idea.treesitter.TSLanguage.Native in _TSLanguage_Native_METHODS array
 #define TSLanguage_Native_isWasm__ARR_IDX 16
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSLanguage.Native
+ * Class:     com.zerostudio.idea.treesitter.TSLanguage.Native
  * Method:    isWasm
  * Signature: (J)Z
  */
@@ -419,11 +419,11 @@ static JNINativeMethod TSLanguage_Native_isWasm= {
     .fnPtr = nullptr
 };
 
-// Index of method copy of class com.itsaky.androidide.treesitter.TSLanguage.Native in _TSLanguage_Native_METHODS array
+// Index of method copy of class com.zerostudio.idea.treesitter.TSLanguage.Native in _TSLanguage_Native_METHODS array
 #define TSLanguage_Native_copy__ARR_IDX 17
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSLanguage.Native
+ * Class:     com.zerostudio.idea.treesitter.TSLanguage.Native
  * Method:    copy
  * Signature: (J)J
  */
@@ -433,11 +433,11 @@ static JNINativeMethod TSLanguage_Native_copy= {
     .fnPtr = nullptr
 };
 
-// Index of method delete of class com.itsaky.androidide.treesitter.TSLanguage.Native in _TSLanguage_Native_METHODS array
+// Index of method delete of class com.zerostudio.idea.treesitter.TSLanguage.Native in _TSLanguage_Native_METHODS array
 #define TSLanguage_Native_delete__ARR_IDX 18
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSLanguage.Native
+ * Class:     com.zerostudio.idea.treesitter.TSLanguage.Native
  * Method:    delete
  * Signature: (J)V
  */
@@ -450,12 +450,12 @@ static JNINativeMethod TSLanguage_Native_delete= {
 
 // This function is called in order to set the actual
 // implementations of the native methods defined in class
-// com/itsaky/androidide/treesitter/TSLanguage$Native
+// com/zerostudio/idea/treesitter/TSLanguage$Native
 void TSLanguage_Native__SetJniMethods(JNINativeMethod *methods, int count);
 
 // Number of elements in _TSLanguage_Native_METHODS
 #define _TSLanguage_Native_METHOD_COUNT 19
-// All native methods in class com/itsaky/androidide/treesitter/TSLanguage$Native
+// All native methods in class com/zerostudio/idea/treesitter/TSLanguage$Native
 #define TSLanguage_Native_DefMethodsArray \
     JNINativeMethod _TSLanguage_Native_METHODS[] = { \
         TSLanguage_Native_symCount, \
@@ -491,7 +491,7 @@ void TSLanguage_Native__SetJniMethods(JNINativeMethod *methods, int count);
 #endif
 
 
-// Registers the native methods of class com/itsaky/androidide/treesitter/TSLanguage$Native with the given JNIEnv
+// Registers the native methods of class com/zerostudio/idea/treesitter/TSLanguage$Native with the given JNIEnv
 #define TSLanguage_Native_AutoRegisterNatives(_env) \
     int _TSLanguage_Native_rc; \
     TSLanguage_Native__SetJniMethods(&_TSLanguage_Native_METHODS[0], _TSLanguage_Native_METHOD_COUNT); \
@@ -500,14 +500,14 @@ void TSLanguage_Native__SetJniMethods(JNINativeMethod *methods, int count);
         JNINativeMethod mth = *(_TSLanguage_Native_METHODS + i); \
         LOGD(LOG_TAG, "Register native method: '%s', '%s', '%p'", mth.name, mth.signature, mth.fnPtr); } \
     } \
-    jclass _TSLanguage_Native_class = _env->FindClass("com/itsaky/androidide/treesitter/TSLanguage$Native"); \
+    jclass _TSLanguage_Native_class = _env->FindClass("com/zerostudio/idea/treesitter/TSLanguage$Native"); \
     if (_TSLanguage_Native_class == NULL) { \
-        LOGE(LOG_TAG, "Failed to find class com/itsaky/androidide/treesitter/TSLanguage$Native"); \
+        LOGE(LOG_TAG, "Failed to find class com/zerostudio/idea/treesitter/TSLanguage$Native"); \
         return JNI_ERR; \
     } \
     _TSLanguage_Native_rc = _env->RegisterNatives(_TSLanguage_Native_class, _TSLanguage_Native_METHODS, _TSLanguage_Native_METHOD_COUNT); \
     if (_TSLanguage_Native_rc != JNI_OK) { \
-        LOGE(LOG_TAG, "Failed to register native methods for class 'com/itsaky/androidide/treesitter/TSLanguage$Native'. Result: %d", _TSLanguage_Native_rc); \
+        LOGE(LOG_TAG, "Failed to register native methods for class 'com/zerostudio/idea/treesitter/TSLanguage$Native'. Result: %d", _TSLanguage_Native_rc); \
         return _TSLanguage_Native_rc; \
     }\
 

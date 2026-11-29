@@ -1,7 +1,7 @@
 package android.zero.studio.editor.language.cmake.ast
 
-import com.itsaky.androidide.lexers.cmake.CMakeLexer
-import com.itsaky.androidide.lexers.cmake.CMakeParser
+import com.zerostudio.idea.lexers.cmake.CMakeLexer
+import com.zerostudio.idea.lexers.cmake.CMakeParser
 import org.antlr.v4.runtime.CharStreams
 import org.antlr.v4.runtime.CommonTokenStream
 import org.antlr.v4.runtime.ParserRuleContext

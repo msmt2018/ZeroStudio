@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="com.itsaky.androidide.zerostudio.ide.debugger.host">
+    package="com.zerostudio.idea.zerostudio.ide.debugger.host">
 
     <!--
         ide-debugger-host: 不需要任何权限, host 进程内运行, 通过 JDWP
@@ -20,7 +20,7 @@
               - meta-data ide_local_server_name: 注入 IDE LocalServerSocket 名字
         -->
         <provider
-            android:name="com.itsaky.androidide.zerostudio.ide.debugger.host.HostAttachAgentBootstrap"
+            android:name="com.zerostudio.idea.zerostudio.ide.debugger.host.HostAttachAgentBootstrap"
             android:authorities="com.zerostudio.host.attachagent"
             android:exported="false"
             android:initOrder="100">

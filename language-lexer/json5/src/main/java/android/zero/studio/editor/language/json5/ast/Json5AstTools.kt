@@ -1,7 +1,7 @@
 package android.zero.studio.editor.language.json5.ast
 
-import com.itsaky.androidide.lexers.json5.JSON5Lexer
-import com.itsaky.androidide.lexers.json5.JSON5Parser
+import com.zerostudio.idea.lexers.json5.JSON5Lexer
+import com.zerostudio.idea.lexers.json5.JSON5Parser
 import org.antlr.v4.runtime.CharStreams
 import org.antlr.v4.runtime.CommonTokenStream
 import org.antlr.v4.runtime.ParserRuleContext

@@ -122,7 +122,7 @@ class AdvancedSymbolInputView @JvmOverloads constructor(
      *
      * 通过设置 visibility = GONE 让 floating_header_area 收缩, BottomSheet
      * peekHeight 随之减小, 预览 fragment 底部不再被符号栏遮挡。
-     * 由 [com.itsaky.androidide.ui.SymbolInputVisibilityManager] 在进入预览
+     * 由 [com.zerostudio.idea.ui.SymbolInputVisibilityManager] 在进入预览
      * fragment 时调用。
      */
     fun hideForPreview() {

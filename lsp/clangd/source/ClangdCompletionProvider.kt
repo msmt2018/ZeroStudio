@@ -17,11 +17,11 @@
 
 package android.zero.studio.lsp.clangd
 
-import com.itsaky.androidide.lsp.api.AbstractServiceProvider
-import com.itsaky.androidide.lsp.api.ICompletionProvider
-import com.itsaky.androidide.lsp.api.ILanguageServerRegistry
-import com.itsaky.androidide.lsp.models.CompletionParams
-import com.itsaky.androidide.lsp.models.CompletionResult
+import com.zerostudio.idea.lsp.api.AbstractServiceProvider
+import com.zerostudio.idea.lsp.api.ICompletionProvider
+import com.zerostudio.idea.lsp.api.ILanguageServerRegistry
+import com.zerostudio.idea.lsp.models.CompletionParams
+import com.zerostudio.idea.lsp.models.CompletionResult
 import java.nio.file.Path
 
 /**

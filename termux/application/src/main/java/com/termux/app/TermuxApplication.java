@@ -11,7 +11,7 @@ import com.termux.shared.termux.shell.TermuxShellManager;
 import com.termux.shared.termux.shell.am.TermuxAmSocketServer;
 import com.termux.shared.termux.shell.command.environment.TermuxShellEnvironment;
 import com.termux.shared.termux.theme.TermuxThemeUtils;
-import com.itsaky.androidide.app.BaseApplication;
+import com.zerostudio.idea.app.BaseApplication;
 
 
 public class TermuxApplication extends BaseApplication {

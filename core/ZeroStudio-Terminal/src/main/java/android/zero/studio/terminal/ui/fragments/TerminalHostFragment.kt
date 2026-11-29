@@ -59,7 +59,7 @@ import kotlinx.coroutines.launch
  *     需要协程的自建 scope, 需要 window 的用 [LocalView]。宿主 Activity 类型无要求。
  *
  * 此 Fragment 既可被 [android.zero.studio.termux.ui.activities.terminal.MainActivity]
- * (空壳) 承载, 也可被 IDE 的 [com.itsaky.androidide.activities.editor.EditorActivityKt]
+ * (空壳) 承载, 也可被 IDE 的 [com.zerostudio.idea.activities.editor.EditorActivityKt]
  * 通过 sidebar action 嵌入。
  *
  * @author android_zero

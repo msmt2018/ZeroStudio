@@ -21,7 +21,7 @@
  */
 package io.github.rosemoe.sora.editor.ts.predicate
 
-import com.itsaky.androidide.treesitter.TSNode
+import com.zerostudio.idea.treesitter.TSNode
 
 data class TsSyntheticCapture(
     val captureName: String,

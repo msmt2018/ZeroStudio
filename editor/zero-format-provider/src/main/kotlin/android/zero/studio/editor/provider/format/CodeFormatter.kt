@@ -1,4 +1,4 @@
-package com.itsaky.androidide.formatprovider
+package com.zerostudio.idea.formatprovider
 
 /** An interface for language-specific code formatters. */
 interface CodeFormatter {

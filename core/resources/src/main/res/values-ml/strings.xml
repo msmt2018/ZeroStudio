@@ -3,7 +3,7 @@
     <string name="msg_data_file_tree">ഡേറ്റ ഫയൽ ട്രീ</string>
     <string name="select_directory_prompt">മൗണ്ട് ചെയ്യാനായി ഒരു ഡയറക്ടറി തിരഞ്ഞെടുക്കുക</string>
     <string name="select_directory_button">ടേബിള്‍ ഓഫ് കോണ്‍റന്റ്സ് തിരഞ്ഞെടുക്കുക</string>
-    <string name="error_loading_directory">ഡയറക്ടറിയെ ലോഡ് ചെയ്യാൻ കഴിയുന്നില്ല, ദയവായി അതിനെ വീണ്ടും തിരഞ്ഞെടുക്കുക (ദയവായി com.itsaky.androidide/data ഡയറക്ടറിയെ തിരഞ്ഞെടുക്കുക).</string>
+    <string name="error_loading_directory">ഡയറക്ടറിയെ ലോഡ് ചെയ്യാൻ കഴിയുന്നില്ല, ദയവായി അതിനെ വീണ്ടും തിരഞ്ഞെടുക്കുക (ദയവായി com.zerostudio.idea/data ഡയറക്ടറിയെ തിരഞ്ഞെടുക്കുക).</string>
     <string name="select_directory_button_text">ഡയറക്ടറി തിരഞ്ഞെടുക്കുക</string>
     <string name="msg_activity_not_found">ആക്ടിവിറ്റി കോൺടെക്സ്റ്റ് നേടാനാകുന്നില്ല.</string>
     <string name="msg_unsupported_characters">ഫയൽ പേരിൽ പിന്തുണക്കപ്പെടാത്ത അക്ഷരങ്ങൾ ഉൾപ്പെടുത്തിയിട്ടുണ്ട്：%s</string>

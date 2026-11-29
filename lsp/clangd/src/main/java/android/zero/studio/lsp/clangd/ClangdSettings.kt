@@ -1,6 +1,6 @@
 package android.zero.studio.lsp.clangd
 
-import com.itsaky.androidide.lsp.util.PrefBasedServerSettings
+import com.zerostudio.idea.lsp.util.PrefBasedServerSettings
 import java.io.File
 
 data class ClangdSettings(

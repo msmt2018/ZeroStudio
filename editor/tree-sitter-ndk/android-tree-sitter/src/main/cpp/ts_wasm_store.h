@@ -15,57 +15,57 @@
 #endif
 #endif
 
-#ifndef _Included_com_itsaky_androidide_treesitter_TSWasmStore__Native_METHODS
-#define _Included_com_itsaky_androidide_treesitter_TSWasmStore__Native_METHODS
+#ifndef _Included_com_zerostudio_idea_treesitter_TSWasmStore__Native_METHODS
+#define _Included_com_zerostudio_idea_treesitter_TSWasmStore__Native_METHODS
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSWasmStore.Native
+ * Class:     com.zerostudio.idea.treesitter.TSWasmStore.Native
  * Method:    newStore
  * Signature: ()J
  */
-JNIEXPORT jlong JNICALL Java_com_itsaky_androidide_treesitter_TSWasmStore_00024Native_newStore
+JNIEXPORT jlong JNICALL Java_com_zerostudio_idea_treesitter_TSWasmStore_00024Native_newStore
   (JNIEnv *env, jclass clazz);
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSWasmStore.Native
+ * Class:     com.zerostudio.idea.treesitter.TSWasmStore.Native
  * Method:    delete
  * Signature: (J)V
  */
-JNIEXPORT void JNICALL Java_com_itsaky_androidide_treesitter_TSWasmStore_00024Native_delete
+JNIEXPORT void JNICALL Java_com_zerostudio_idea_treesitter_TSWasmStore_00024Native_delete
   (JNIEnv *env, jclass clazz, jlong);
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSWasmStore.Native
+ * Class:     com.zerostudio.idea.treesitter.TSWasmStore.Native
  * Method:    loadLanguage
  * Signature: (JLjava/lang/String;[BI)J
  */
-JNIEXPORT jlong JNICALL Java_com_itsaky_androidide_treesitter_TSWasmStore_00024Native_loadLanguage
+JNIEXPORT jlong JNICALL Java_com_zerostudio_idea_treesitter_TSWasmStore_00024Native_loadLanguage
   (JNIEnv *env, jclass clazz, jlong, jstring, jbyteArray, jint);
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSWasmStore.Native
+ * Class:     com.zerostudio.idea.treesitter.TSWasmStore.Native
  * Method:    languageCount
  * Signature: (J)I
  */
-JNIEXPORT jint JNICALL Java_com_itsaky_androidide_treesitter_TSWasmStore_00024Native_languageCount
+JNIEXPORT jint JNICALL Java_com_zerostudio_idea_treesitter_TSWasmStore_00024Native_languageCount
   (JNIEnv *env, jclass clazz, jlong);
 
 #ifdef __cplusplus
 }
 #endif
 
-#ifndef _Included_com_itsaky_androidide_treesitter_TSWasmStore__Native_METHOD_SIGNATURES
-#define _Included_com_itsaky_androidide_treesitter_TSWasmStore__Native_METHOD_SIGNATURES
+#ifndef _Included_com_zerostudio_idea_treesitter_TSWasmStore__Native_METHOD_SIGNATURES
+#define _Included_com_zerostudio_idea_treesitter_TSWasmStore__Native_METHOD_SIGNATURES
 
-// Index of method newStore of class com.itsaky.androidide.treesitter.TSWasmStore.Native in _TSWasmStore_Native_METHODS array
+// Index of method newStore of class com.zerostudio.idea.treesitter.TSWasmStore.Native in _TSWasmStore_Native_METHODS array
 #define TSWasmStore_Native_newStore__ARR_IDX 0
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSWasmStore.Native
+ * Class:     com.zerostudio.idea.treesitter.TSWasmStore.Native
  * Method:    newStore
  * Signature: ()J
  */
@@ -75,11 +75,11 @@ static JNINativeMethod TSWasmStore_Native_newStore= {
     .fnPtr = nullptr
 };
 
-// Index of method delete of class com.itsaky.androidide.treesitter.TSWasmStore.Native in _TSWasmStore_Native_METHODS array
+// Index of method delete of class com.zerostudio.idea.treesitter.TSWasmStore.Native in _TSWasmStore_Native_METHODS array
 #define TSWasmStore_Native_delete__ARR_IDX 1
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSWasmStore.Native
+ * Class:     com.zerostudio.idea.treesitter.TSWasmStore.Native
  * Method:    delete
  * Signature: (J)V
  */
@@ -89,11 +89,11 @@ static JNINativeMethod TSWasmStore_Native_delete= {
     .fnPtr = nullptr
 };
 
-// Index of method loadLanguage of class com.itsaky.androidide.treesitter.TSWasmStore.Native in _TSWasmStore_Native_METHODS array
+// Index of method loadLanguage of class com.zerostudio.idea.treesitter.TSWasmStore.Native in _TSWasmStore_Native_METHODS array
 #define TSWasmStore_Native_loadLanguage__ARR_IDX 2
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSWasmStore.Native
+ * Class:     com.zerostudio.idea.treesitter.TSWasmStore.Native
  * Method:    loadLanguage
  * Signature: (JLjava/lang/String;[BI)J
  */
@@ -103,11 +103,11 @@ static JNINativeMethod TSWasmStore_Native_loadLanguage= {
     .fnPtr = nullptr
 };
 
-// Index of method languageCount of class com.itsaky.androidide.treesitter.TSWasmStore.Native in _TSWasmStore_Native_METHODS array
+// Index of method languageCount of class com.zerostudio.idea.treesitter.TSWasmStore.Native in _TSWasmStore_Native_METHODS array
 #define TSWasmStore_Native_languageCount__ARR_IDX 3
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSWasmStore.Native
+ * Class:     com.zerostudio.idea.treesitter.TSWasmStore.Native
  * Method:    languageCount
  * Signature: (J)I
  */
@@ -120,12 +120,12 @@ static JNINativeMethod TSWasmStore_Native_languageCount= {
 
 // This function is called in order to set the actual
 // implementations of the native methods defined in class
-// com/itsaky/androidide/treesitter/TSWasmStore$Native
+// com/zerostudio/idea/treesitter/TSWasmStore$Native
 void TSWasmStore_Native__SetJniMethods(JNINativeMethod *methods, int count);
 
 // Number of elements in _TSWasmStore_Native_METHODS
 #define _TSWasmStore_Native_METHOD_COUNT 4
-// All native methods in class com/itsaky/androidide/treesitter/TSWasmStore$Native
+// All native methods in class com/zerostudio/idea/treesitter/TSWasmStore$Native
 #define TSWasmStore_Native_DefMethodsArray \
     JNINativeMethod _TSWasmStore_Native_METHODS[] = { \
         TSWasmStore_Native_newStore, \
@@ -146,7 +146,7 @@ void TSWasmStore_Native__SetJniMethods(JNINativeMethod *methods, int count);
 #endif
 
 
-// Registers the native methods of class com/itsaky/androidide/treesitter/TSWasmStore$Native with the given JNIEnv
+// Registers the native methods of class com/zerostudio/idea/treesitter/TSWasmStore$Native with the given JNIEnv
 #define TSWasmStore_Native_AutoRegisterNatives(_env) \
     int _TSWasmStore_Native_rc; \
     TSWasmStore_Native__SetJniMethods(&_TSWasmStore_Native_METHODS[0], _TSWasmStore_Native_METHOD_COUNT); \
@@ -155,14 +155,14 @@ void TSWasmStore_Native__SetJniMethods(JNINativeMethod *methods, int count);
         JNINativeMethod mth = *(_TSWasmStore_Native_METHODS + i); \
         LOGD(LOG_TAG, "Register native method: '%s', '%s', '%p'", mth.name, mth.signature, mth.fnPtr); } \
     } \
-    jclass _TSWasmStore_Native_class = _env->FindClass("com/itsaky/androidide/treesitter/TSWasmStore$Native"); \
+    jclass _TSWasmStore_Native_class = _env->FindClass("com/zerostudio/idea/treesitter/TSWasmStore$Native"); \
     if (_TSWasmStore_Native_class == NULL) { \
-        LOGE(LOG_TAG, "Failed to find class com/itsaky/androidide/treesitter/TSWasmStore$Native"); \
+        LOGE(LOG_TAG, "Failed to find class com/zerostudio/idea/treesitter/TSWasmStore$Native"); \
         return JNI_ERR; \
     } \
     _TSWasmStore_Native_rc = _env->RegisterNatives(_TSWasmStore_Native_class, _TSWasmStore_Native_METHODS, _TSWasmStore_Native_METHOD_COUNT); \
     if (_TSWasmStore_Native_rc != JNI_OK) { \
-        LOGE(LOG_TAG, "Failed to register native methods for class 'com/itsaky/androidide/treesitter/TSWasmStore$Native'. Result: %d", _TSWasmStore_Native_rc); \
+        LOGE(LOG_TAG, "Failed to register native methods for class 'com/zerostudio/idea/treesitter/TSWasmStore$Native'. Result: %d", _TSWasmStore_Native_rc); \
         return _TSWasmStore_Native_rc; \
     }\
 

@@ -21,11 +21,11 @@
  */
 package io.github.rosemoe.sora.editor.ts
 
-import com.itsaky.androidide.treesitter.TSNode
-import com.itsaky.androidide.treesitter.TSQueryCapture
-import com.itsaky.androidide.treesitter.TSQueryCursor
-import com.itsaky.androidide.treesitter.TSTree
-import com.itsaky.androidide.treesitter.string.UTF16String
+import com.zerostudio.idea.treesitter.TSNode
+import com.zerostudio.idea.treesitter.TSQueryCapture
+import com.zerostudio.idea.treesitter.TSQueryCursor
+import com.zerostudio.idea.treesitter.TSTree
+import com.zerostudio.idea.treesitter.string.UTF16String
 import java.util.Stack
 
 /**

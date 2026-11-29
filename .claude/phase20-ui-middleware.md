@@ -64,7 +64,7 @@ SourceNameMapper (统一接口, IDE 调用层)
 
 ## 2. BreakpointColumnView (新 widget) — P-UI-4
 
-> 目录: `core/app/src/main/java/com/itsaky/androidide/debugger/view/BreakpointColumnView.java`
+> 目录: `core/app/src/main/java/com/zerostudio/idea/debugger/view/BreakpointColumnView.java`
 > **完全镜像 sora-editor `EditorRenderer` 的行控件设计**:跟随滚动 + 缩放 + 字体 + 缩放比例 + 行间距,只是不画行数字,只画断点状态。
 
 ### 2.1 同步来源
@@ -92,7 +92,7 @@ SourceNameMapper (统一接口, IDE 调用层)
 
 ### 3.1 断点类型选择弹窗 (新)
 
-文件: `core/app/src/main/java/com/itsaky/androidide/debugger/view/BreakpointTypePickerDialog.java`
+文件: `core/app/src/main/java/com/zerostudio/idea/debugger/view/BreakpointTypePickerDialog.java`
 布局: `core/app/src/main/res/layout/dialog_breakpoint_type_picker.xml`
 
 - 用 `Dialog` + `WindowManager.LayoutParams.FLAG_BLUR_BEHIND` (API 31+);
@@ -102,7 +102,7 @@ SourceNameMapper (统一接口, IDE 调用层)
 
 ### 3.2 断点详细设置弹窗 (新)
 
-文件: `core/app/src/main/java/com/itsaky/androidide/debugger/view/BreakpointDetailDialog.java`
+文件: `core/app/src/main/java/com/zerostudio/idea/debugger/view/BreakpointDetailDialog.java`
 布局: `core/app/src/main/res/layout/dialog_breakpoint_detail.xml`
 
 - 同上背景, 内容按所选类型动态切换:

@@ -1,7 +1,7 @@
 package android.zero.studio.editor.language.html.ast
 
-import com.itsaky.androidide.lexers.html.HTMLLexer
-import com.itsaky.androidide.lexers.html.HTMLParser
+import com.zerostudio.idea.lexers.html.HTMLLexer
+import com.zerostudio.idea.lexers.html.HTMLParser
 import org.antlr.v4.runtime.CharStreams
 import org.antlr.v4.runtime.CommonTokenStream
 import org.antlr.v4.runtime.ParserRuleContext

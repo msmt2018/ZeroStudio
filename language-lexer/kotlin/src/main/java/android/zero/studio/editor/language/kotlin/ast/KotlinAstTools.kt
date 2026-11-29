@@ -1,7 +1,7 @@
 package android.zero.studio.editor.language.kotlin.ast
 
-import com.itsaky.androidide.lexers.kotlin2.KotlinLexer
-import com.itsaky.androidide.lexers.kotlin2.KotlinParser
+import com.zerostudio.idea.lexers.kotlin2.KotlinLexer
+import com.zerostudio.idea.lexers.kotlin2.KotlinParser
 import org.antlr.v4.runtime.CharStreams
 import org.antlr.v4.runtime.CommonTokenStream
 import org.antlr.v4.runtime.ParserRuleContext

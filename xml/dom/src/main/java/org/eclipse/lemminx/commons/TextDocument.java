@@ -9,8 +9,8 @@
  */
 package org.eclipse.lemminx.commons;
 
-import com.itsaky.androidide.models.Position;
-import com.itsaky.androidide.models.Range;
+import com.zerostudio.idea.models.Position;
+import com.zerostudio.idea.models.Range;
 
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;

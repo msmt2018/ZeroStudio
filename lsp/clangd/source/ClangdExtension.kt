@@ -17,7 +17,7 @@
 
 package android.zero.studio.lsp.clangd
 
-import com.itsaky.androidide.lsp.api.ILanguageServerRegistry
+import com.zerostudio.idea.lsp.api.ILanguageServerRegistry
 
 /**
  * Clangd 扩展注册器。

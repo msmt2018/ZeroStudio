@@ -15,9 +15,9 @@
  *   along with AndroidIDE.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import com.itsaky.androidide.build.config.AGP_VERSION_MINIMUM
-import com.itsaky.androidide.build.config.BuildConfig
-import com.itsaky.androidide.build.config.ProjectConfig
+import com.zerostudio.idea.build.config.AGP_VERSION_MINIMUM
+import com.zerostudio.idea.build.config.BuildConfig
+import com.zerostudio.idea.build.config.ProjectConfig
 
 plugins {
   id("java-gradle-plugin")

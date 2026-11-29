@@ -15,161 +15,161 @@
 #endif
 #endif
 
-#ifndef _Included_com_itsaky_androidide_treesitter_TSParser__Native_METHODS
-#define _Included_com_itsaky_androidide_treesitter_TSParser__Native_METHODS
+#ifndef _Included_com_zerostudio_idea_treesitter_TSParser__Native_METHODS
+#define _Included_com_zerostudio_idea_treesitter_TSParser__Native_METHODS
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSParser.Native
+ * Class:     com.zerostudio.idea.treesitter.TSParser.Native
  * Method:    newParser
  * Signature: ()J
  */
-JNIEXPORT jlong JNICALL Java_com_itsaky_androidide_treesitter_TSParser_00024Native_newParser
+JNIEXPORT jlong JNICALL Java_com_zerostudio_idea_treesitter_TSParser_00024Native_newParser
   (JNIEnv *env, jclass clazz);
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSParser.Native
+ * Class:     com.zerostudio.idea.treesitter.TSParser.Native
  * Method:    delete
  * Signature: (J)V
  */
-JNIEXPORT void JNICALL Java_com_itsaky_androidide_treesitter_TSParser_00024Native_delete
+JNIEXPORT void JNICALL Java_com_zerostudio_idea_treesitter_TSParser_00024Native_delete
   (JNIEnv *env, jclass clazz, jlong);
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSParser.Native
+ * Class:     com.zerostudio.idea.treesitter.TSParser.Native
  * Method:    setLanguage
  * Signature: (JJ)Z
  */
-JNIEXPORT jboolean JNICALL Java_com_itsaky_androidide_treesitter_TSParser_00024Native_setLanguage
+JNIEXPORT jboolean JNICALL Java_com_zerostudio_idea_treesitter_TSParser_00024Native_setLanguage
   (JNIEnv *env, jclass clazz, jlong, jlong);
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSParser.Native
+ * Class:     com.zerostudio.idea.treesitter.TSParser.Native
  * Method:    getLanguage
  * Signature: (J)J
  */
-JNIEXPORT jlong JNICALL Java_com_itsaky_androidide_treesitter_TSParser_00024Native_getLanguage
+JNIEXPORT jlong JNICALL Java_com_zerostudio_idea_treesitter_TSParser_00024Native_getLanguage
   (JNIEnv *env, jclass clazz, jlong);
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSParser.Native
+ * Class:     com.zerostudio.idea.treesitter.TSParser.Native
  * Method:    reset
  * Signature: (J)V
  */
-JNIEXPORT void JNICALL Java_com_itsaky_androidide_treesitter_TSParser_00024Native_reset
+JNIEXPORT void JNICALL Java_com_zerostudio_idea_treesitter_TSParser_00024Native_reset
   (JNIEnv *env, jclass clazz, jlong);
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSParser.Native
+ * Class:     com.zerostudio.idea.treesitter.TSParser.Native
  * Method:    setTimeout
  * Signature: (JJ)V
  */
-JNIEXPORT void JNICALL Java_com_itsaky_androidide_treesitter_TSParser_00024Native_setTimeout
+JNIEXPORT void JNICALL Java_com_zerostudio_idea_treesitter_TSParser_00024Native_setTimeout
   (JNIEnv *env, jclass clazz, jlong, jlong);
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSParser.Native
+ * Class:     com.zerostudio.idea.treesitter.TSParser.Native
  * Method:    getTimeout
  * Signature: (J)J
  */
-JNIEXPORT jlong JNICALL Java_com_itsaky_androidide_treesitter_TSParser_00024Native_getTimeout
+JNIEXPORT jlong JNICALL Java_com_zerostudio_idea_treesitter_TSParser_00024Native_getTimeout
   (JNIEnv *env, jclass clazz, jlong);
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSParser.Native
+ * Class:     com.zerostudio.idea.treesitter.TSParser.Native
  * Method:    setIncludedRanges
- * Signature: (J[Lcom/itsaky/androidide/treesitter/TSRange;)Z
+ * Signature: (J[Lcom/zerostudio/idea/treesitter/TSRange;)Z
  */
-JNIEXPORT jboolean JNICALL Java_com_itsaky_androidide_treesitter_TSParser_00024Native_setIncludedRanges
+JNIEXPORT jboolean JNICALL Java_com_zerostudio_idea_treesitter_TSParser_00024Native_setIncludedRanges
   (JNIEnv *env, jclass clazz, jlong, jobjectArray);
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSParser.Native
+ * Class:     com.zerostudio.idea.treesitter.TSParser.Native
  * Method:    getIncludedRanges
- * Signature: (J)[Lcom/itsaky/androidide/treesitter/TSRange;
+ * Signature: (J)[Lcom/zerostudio/idea/treesitter/TSRange;
  */
-JNIEXPORT jobjectArray JNICALL Java_com_itsaky_androidide_treesitter_TSParser_00024Native_getIncludedRanges
+JNIEXPORT jobjectArray JNICALL Java_com_zerostudio_idea_treesitter_TSParser_00024Native_getIncludedRanges
   (JNIEnv *env, jclass clazz, jlong);
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSParser.Native
+ * Class:     com.zerostudio.idea.treesitter.TSParser.Native
  * Method:    parse
  * Signature: (JJJ)J
  */
-JNIEXPORT jlong JNICALL Java_com_itsaky_androidide_treesitter_TSParser_00024Native_parse
+JNIEXPORT jlong JNICALL Java_com_zerostudio_idea_treesitter_TSParser_00024Native_parse
   (JNIEnv *env, jclass clazz, jlong, jlong, jlong);
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSParser.Native
+ * Class:     com.zerostudio.idea.treesitter.TSParser.Native
  * Method:    parseUtf8Bytes
  * Signature: (JJ[B)J
  */
-JNIEXPORT jlong JNICALL Java_com_itsaky_androidide_treesitter_TSParser_00024Native_parseUtf8Bytes
+JNIEXPORT jlong JNICALL Java_com_zerostudio_idea_treesitter_TSParser_00024Native_parseUtf8Bytes
   (JNIEnv *env, jclass clazz, jlong, jlong, jbyteArray);
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSParser.Native
+ * Class:     com.zerostudio.idea.treesitter.TSParser.Native
  * Method:    requestCancellation
  * Signature: (J)Z
  */
-JNIEXPORT jboolean JNICALL Java_com_itsaky_androidide_treesitter_TSParser_00024Native_requestCancellation
+JNIEXPORT jboolean JNICALL Java_com_zerostudio_idea_treesitter_TSParser_00024Native_requestCancellation
   (JNIEnv *env, jclass clazz, jlong);
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSParser.Native
+ * Class:     com.zerostudio.idea.treesitter.TSParser.Native
  * Method:    setWasmStore
  * Signature: (JJ)V
  */
-JNIEXPORT void JNICALL Java_com_itsaky_androidide_treesitter_TSParser_00024Native_setWasmStore
+JNIEXPORT void JNICALL Java_com_zerostudio_idea_treesitter_TSParser_00024Native_setWasmStore
   (JNIEnv *env, jclass clazz, jlong, jlong);
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSParser.Native
+ * Class:     com.zerostudio.idea.treesitter.TSParser.Native
  * Method:    takeWasmStore
  * Signature: (J)J
  */
-JNIEXPORT jlong JNICALL Java_com_itsaky_androidide_treesitter_TSParser_00024Native_takeWasmStore
+JNIEXPORT jlong JNICALL Java_com_zerostudio_idea_treesitter_TSParser_00024Native_takeWasmStore
   (JNIEnv *env, jclass clazz, jlong);
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSParser.Native
+ * Class:     com.zerostudio.idea.treesitter.TSParser.Native
  * Method:    printDotGraphs
  * Signature: (JI)V
  */
-JNIEXPORT void JNICALL Java_com_itsaky_androidide_treesitter_TSParser_00024Native_printDotGraphs
+JNIEXPORT void JNICALL Java_com_zerostudio_idea_treesitter_TSParser_00024Native_printDotGraphs
   (JNIEnv *env, jclass clazz, jlong, jint);
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSParser.Native
+ * Class:     com.zerostudio.idea.treesitter.TSParser.Native
  * Method:    setLogger
- * Signature: (JLcom/itsaky/androidide/treesitter/TSLogger;)V
+ * Signature: (JLcom/zerostudio/idea/treesitter/TSLogger;)V
  */
-JNIEXPORT void JNICALL Java_com_itsaky_androidide_treesitter_TSParser_00024Native_setLogger
+JNIEXPORT void JNICALL Java_com_zerostudio_idea_treesitter_TSParser_00024Native_setLogger
   (JNIEnv *env, jclass clazz, jlong, jobject);
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSParser.Native
+ * Class:     com.zerostudio.idea.treesitter.TSParser.Native
  * Method:    getLogger
- * Signature: (J)Lcom/itsaky/androidide/treesitter/TSLogger;
+ * Signature: (J)Lcom/zerostudio/idea/treesitter/TSLogger;
  */
-JNIEXPORT jobject JNICALL Java_com_itsaky_androidide_treesitter_TSParser_00024Native_getLogger
+JNIEXPORT jobject JNICALL Java_com_zerostudio_idea_treesitter_TSParser_00024Native_getLogger
   (JNIEnv *env, jclass clazz, jlong);
 
 #ifdef __cplusplus
 }
 #endif
 
-#ifndef _Included_com_itsaky_androidide_treesitter_TSParser__Native_METHOD_SIGNATURES
-#define _Included_com_itsaky_androidide_treesitter_TSParser__Native_METHOD_SIGNATURES
+#ifndef _Included_com_zerostudio_idea_treesitter_TSParser__Native_METHOD_SIGNATURES
+#define _Included_com_zerostudio_idea_treesitter_TSParser__Native_METHOD_SIGNATURES
 
-// Index of method newParser of class com.itsaky.androidide.treesitter.TSParser.Native in _TSParser_Native_METHODS array
+// Index of method newParser of class com.zerostudio.idea.treesitter.TSParser.Native in _TSParser_Native_METHODS array
 #define TSParser_Native_newParser__ARR_IDX 0
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSParser.Native
+ * Class:     com.zerostudio.idea.treesitter.TSParser.Native
  * Method:    newParser
  * Signature: ()J
  */
@@ -179,11 +179,11 @@ static JNINativeMethod TSParser_Native_newParser= {
     .fnPtr = nullptr
 };
 
-// Index of method delete of class com.itsaky.androidide.treesitter.TSParser.Native in _TSParser_Native_METHODS array
+// Index of method delete of class com.zerostudio.idea.treesitter.TSParser.Native in _TSParser_Native_METHODS array
 #define TSParser_Native_delete__ARR_IDX 1
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSParser.Native
+ * Class:     com.zerostudio.idea.treesitter.TSParser.Native
  * Method:    delete
  * Signature: (J)V
  */
@@ -193,11 +193,11 @@ static JNINativeMethod TSParser_Native_delete= {
     .fnPtr = nullptr
 };
 
-// Index of method setLanguage of class com.itsaky.androidide.treesitter.TSParser.Native in _TSParser_Native_METHODS array
+// Index of method setLanguage of class com.zerostudio.idea.treesitter.TSParser.Native in _TSParser_Native_METHODS array
 #define TSParser_Native_setLanguage__ARR_IDX 2
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSParser.Native
+ * Class:     com.zerostudio.idea.treesitter.TSParser.Native
  * Method:    setLanguage
  * Signature: (JJ)Z
  */
@@ -207,11 +207,11 @@ static JNINativeMethod TSParser_Native_setLanguage= {
     .fnPtr = nullptr
 };
 
-// Index of method getLanguage of class com.itsaky.androidide.treesitter.TSParser.Native in _TSParser_Native_METHODS array
+// Index of method getLanguage of class com.zerostudio.idea.treesitter.TSParser.Native in _TSParser_Native_METHODS array
 #define TSParser_Native_getLanguage__ARR_IDX 3
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSParser.Native
+ * Class:     com.zerostudio.idea.treesitter.TSParser.Native
  * Method:    getLanguage
  * Signature: (J)J
  */
@@ -221,11 +221,11 @@ static JNINativeMethod TSParser_Native_getLanguage= {
     .fnPtr = nullptr
 };
 
-// Index of method reset of class com.itsaky.androidide.treesitter.TSParser.Native in _TSParser_Native_METHODS array
+// Index of method reset of class com.zerostudio.idea.treesitter.TSParser.Native in _TSParser_Native_METHODS array
 #define TSParser_Native_reset__ARR_IDX 4
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSParser.Native
+ * Class:     com.zerostudio.idea.treesitter.TSParser.Native
  * Method:    reset
  * Signature: (J)V
  */
@@ -235,11 +235,11 @@ static JNINativeMethod TSParser_Native_reset= {
     .fnPtr = nullptr
 };
 
-// Index of method setTimeout of class com.itsaky.androidide.treesitter.TSParser.Native in _TSParser_Native_METHODS array
+// Index of method setTimeout of class com.zerostudio.idea.treesitter.TSParser.Native in _TSParser_Native_METHODS array
 #define TSParser_Native_setTimeout__ARR_IDX 5
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSParser.Native
+ * Class:     com.zerostudio.idea.treesitter.TSParser.Native
  * Method:    setTimeout
  * Signature: (JJ)V
  */
@@ -249,11 +249,11 @@ static JNINativeMethod TSParser_Native_setTimeout= {
     .fnPtr = nullptr
 };
 
-// Index of method getTimeout of class com.itsaky.androidide.treesitter.TSParser.Native in _TSParser_Native_METHODS array
+// Index of method getTimeout of class com.zerostudio.idea.treesitter.TSParser.Native in _TSParser_Native_METHODS array
 #define TSParser_Native_getTimeout__ARR_IDX 6
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSParser.Native
+ * Class:     com.zerostudio.idea.treesitter.TSParser.Native
  * Method:    getTimeout
  * Signature: (J)J
  */
@@ -263,39 +263,39 @@ static JNINativeMethod TSParser_Native_getTimeout= {
     .fnPtr = nullptr
 };
 
-// Index of method setIncludedRanges of class com.itsaky.androidide.treesitter.TSParser.Native in _TSParser_Native_METHODS array
+// Index of method setIncludedRanges of class com.zerostudio.idea.treesitter.TSParser.Native in _TSParser_Native_METHODS array
 #define TSParser_Native_setIncludedRanges__ARR_IDX 7
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSParser.Native
+ * Class:     com.zerostudio.idea.treesitter.TSParser.Native
  * Method:    setIncludedRanges
- * Signature: (J[Lcom/itsaky/androidide/treesitter/TSRange;)Z
+ * Signature: (J[Lcom/zerostudio/idea/treesitter/TSRange;)Z
  */
 static JNINativeMethod TSParser_Native_setIncludedRanges= {
     .name = "setIncludedRanges",
-    .signature = "(J[Lcom/itsaky/androidide/treesitter/TSRange;)Z",
+    .signature = "(J[Lcom/zerostudio/idea/treesitter/TSRange;)Z",
     .fnPtr = nullptr
 };
 
-// Index of method getIncludedRanges of class com.itsaky.androidide.treesitter.TSParser.Native in _TSParser_Native_METHODS array
+// Index of method getIncludedRanges of class com.zerostudio.idea.treesitter.TSParser.Native in _TSParser_Native_METHODS array
 #define TSParser_Native_getIncludedRanges__ARR_IDX 8
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSParser.Native
+ * Class:     com.zerostudio.idea.treesitter.TSParser.Native
  * Method:    getIncludedRanges
- * Signature: (J)[Lcom/itsaky/androidide/treesitter/TSRange;
+ * Signature: (J)[Lcom/zerostudio/idea/treesitter/TSRange;
  */
 static JNINativeMethod TSParser_Native_getIncludedRanges= {
     .name = "getIncludedRanges",
-    .signature = "(J)[Lcom/itsaky/androidide/treesitter/TSRange;",
+    .signature = "(J)[Lcom/zerostudio/idea/treesitter/TSRange;",
     .fnPtr = nullptr
 };
 
-// Index of method parse of class com.itsaky.androidide.treesitter.TSParser.Native in _TSParser_Native_METHODS array
+// Index of method parse of class com.zerostudio.idea.treesitter.TSParser.Native in _TSParser_Native_METHODS array
 #define TSParser_Native_parse__ARR_IDX 9
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSParser.Native
+ * Class:     com.zerostudio.idea.treesitter.TSParser.Native
  * Method:    parse
  * Signature: (JJJ)J
  */
@@ -305,11 +305,11 @@ static JNINativeMethod TSParser_Native_parse= {
     .fnPtr = nullptr
 };
 
-// Index of method parseUtf8Bytes of class com.itsaky.androidide.treesitter.TSParser.Native in _TSParser_Native_METHODS array
+// Index of method parseUtf8Bytes of class com.zerostudio.idea.treesitter.TSParser.Native in _TSParser_Native_METHODS array
 #define TSParser_Native_parseUtf8Bytes__ARR_IDX 10
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSParser.Native
+ * Class:     com.zerostudio.idea.treesitter.TSParser.Native
  * Method:    parseUtf8Bytes
  * Signature: (JJ[B)J
  */
@@ -319,11 +319,11 @@ static JNINativeMethod TSParser_Native_parseUtf8Bytes= {
     .fnPtr = nullptr
 };
 
-// Index of method requestCancellation of class com.itsaky.androidide.treesitter.TSParser.Native in _TSParser_Native_METHODS array
+// Index of method requestCancellation of class com.zerostudio.idea.treesitter.TSParser.Native in _TSParser_Native_METHODS array
 #define TSParser_Native_requestCancellation__ARR_IDX 11
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSParser.Native
+ * Class:     com.zerostudio.idea.treesitter.TSParser.Native
  * Method:    requestCancellation
  * Signature: (J)Z
  */
@@ -333,11 +333,11 @@ static JNINativeMethod TSParser_Native_requestCancellation= {
     .fnPtr = nullptr
 };
 
-// Index of method setWasmStore of class com.itsaky.androidide.treesitter.TSParser.Native in _TSParser_Native_METHODS array
+// Index of method setWasmStore of class com.zerostudio.idea.treesitter.TSParser.Native in _TSParser_Native_METHODS array
 #define TSParser_Native_setWasmStore__ARR_IDX 12
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSParser.Native
+ * Class:     com.zerostudio.idea.treesitter.TSParser.Native
  * Method:    setWasmStore
  * Signature: (JJ)V
  */
@@ -347,11 +347,11 @@ static JNINativeMethod TSParser_Native_setWasmStore= {
     .fnPtr = nullptr
 };
 
-// Index of method takeWasmStore of class com.itsaky.androidide.treesitter.TSParser.Native in _TSParser_Native_METHODS array
+// Index of method takeWasmStore of class com.zerostudio.idea.treesitter.TSParser.Native in _TSParser_Native_METHODS array
 #define TSParser_Native_takeWasmStore__ARR_IDX 13
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSParser.Native
+ * Class:     com.zerostudio.idea.treesitter.TSParser.Native
  * Method:    takeWasmStore
  * Signature: (J)J
  */
@@ -361,11 +361,11 @@ static JNINativeMethod TSParser_Native_takeWasmStore= {
     .fnPtr = nullptr
 };
 
-// Index of method printDotGraphs of class com.itsaky.androidide.treesitter.TSParser.Native in _TSParser_Native_METHODS array
+// Index of method printDotGraphs of class com.zerostudio.idea.treesitter.TSParser.Native in _TSParser_Native_METHODS array
 #define TSParser_Native_printDotGraphs__ARR_IDX 14
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSParser.Native
+ * Class:     com.zerostudio.idea.treesitter.TSParser.Native
  * Method:    printDotGraphs
  * Signature: (JI)V
  */
@@ -375,43 +375,43 @@ static JNINativeMethod TSParser_Native_printDotGraphs= {
     .fnPtr = nullptr
 };
 
-// Index of method setLogger of class com.itsaky.androidide.treesitter.TSParser.Native in _TSParser_Native_METHODS array
+// Index of method setLogger of class com.zerostudio.idea.treesitter.TSParser.Native in _TSParser_Native_METHODS array
 #define TSParser_Native_setLogger__ARR_IDX 15
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSParser.Native
+ * Class:     com.zerostudio.idea.treesitter.TSParser.Native
  * Method:    setLogger
- * Signature: (JLcom/itsaky/androidide/treesitter/TSLogger;)V
+ * Signature: (JLcom/zerostudio/idea/treesitter/TSLogger;)V
  */
 static JNINativeMethod TSParser_Native_setLogger= {
     .name = "setLogger",
-    .signature = "(JLcom/itsaky/androidide/treesitter/TSLogger;)V",
+    .signature = "(JLcom/zerostudio/idea/treesitter/TSLogger;)V",
     .fnPtr = nullptr
 };
 
-// Index of method getLogger of class com.itsaky.androidide.treesitter.TSParser.Native in _TSParser_Native_METHODS array
+// Index of method getLogger of class com.zerostudio.idea.treesitter.TSParser.Native in _TSParser_Native_METHODS array
 #define TSParser_Native_getLogger__ARR_IDX 16
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSParser.Native
+ * Class:     com.zerostudio.idea.treesitter.TSParser.Native
  * Method:    getLogger
- * Signature: (J)Lcom/itsaky/androidide/treesitter/TSLogger;
+ * Signature: (J)Lcom/zerostudio/idea/treesitter/TSLogger;
  */
 static JNINativeMethod TSParser_Native_getLogger= {
     .name = "getLogger",
-    .signature = "(J)Lcom/itsaky/androidide/treesitter/TSLogger;",
+    .signature = "(J)Lcom/zerostudio/idea/treesitter/TSLogger;",
     .fnPtr = nullptr
 };
 
 
 // This function is called in order to set the actual
 // implementations of the native methods defined in class
-// com/itsaky/androidide/treesitter/TSParser$Native
+// com/zerostudio/idea/treesitter/TSParser$Native
 void TSParser_Native__SetJniMethods(JNINativeMethod *methods, int count);
 
 // Number of elements in _TSParser_Native_METHODS
 #define _TSParser_Native_METHOD_COUNT 17
-// All native methods in class com/itsaky/androidide/treesitter/TSParser$Native
+// All native methods in class com/zerostudio/idea/treesitter/TSParser$Native
 #define TSParser_Native_DefMethodsArray \
     JNINativeMethod _TSParser_Native_METHODS[] = { \
         TSParser_Native_newParser, \
@@ -445,7 +445,7 @@ void TSParser_Native__SetJniMethods(JNINativeMethod *methods, int count);
 #endif
 
 
-// Registers the native methods of class com/itsaky/androidide/treesitter/TSParser$Native with the given JNIEnv
+// Registers the native methods of class com/zerostudio/idea/treesitter/TSParser$Native with the given JNIEnv
 #define TSParser_Native_AutoRegisterNatives(_env) \
     int _TSParser_Native_rc; \
     TSParser_Native__SetJniMethods(&_TSParser_Native_METHODS[0], _TSParser_Native_METHOD_COUNT); \
@@ -454,14 +454,14 @@ void TSParser_Native__SetJniMethods(JNINativeMethod *methods, int count);
         JNINativeMethod mth = *(_TSParser_Native_METHODS + i); \
         LOGD(LOG_TAG, "Register native method: '%s', '%s', '%p'", mth.name, mth.signature, mth.fnPtr); } \
     } \
-    jclass _TSParser_Native_class = _env->FindClass("com/itsaky/androidide/treesitter/TSParser$Native"); \
+    jclass _TSParser_Native_class = _env->FindClass("com/zerostudio/idea/treesitter/TSParser$Native"); \
     if (_TSParser_Native_class == NULL) { \
-        LOGE(LOG_TAG, "Failed to find class com/itsaky/androidide/treesitter/TSParser$Native"); \
+        LOGE(LOG_TAG, "Failed to find class com/zerostudio/idea/treesitter/TSParser$Native"); \
         return JNI_ERR; \
     } \
     _TSParser_Native_rc = _env->RegisterNatives(_TSParser_Native_class, _TSParser_Native_METHODS, _TSParser_Native_METHOD_COUNT); \
     if (_TSParser_Native_rc != JNI_OK) { \
-        LOGE(LOG_TAG, "Failed to register native methods for class 'com/itsaky/androidide/treesitter/TSParser$Native'. Result: %d", _TSParser_Native_rc); \
+        LOGE(LOG_TAG, "Failed to register native methods for class 'com/zerostudio/idea/treesitter/TSParser$Native'. Result: %d", _TSParser_Native_rc); \
         return _TSParser_Native_rc; \
     }\
 

@@ -15,89 +15,89 @@
 #endif
 #endif
 
-#ifndef _Included_com_itsaky_androidide_treesitter_TSLookaheadIterator__Native_METHODS
-#define _Included_com_itsaky_androidide_treesitter_TSLookaheadIterator__Native_METHODS
+#ifndef _Included_com_zerostudio_idea_treesitter_TSLookaheadIterator__Native_METHODS
+#define _Included_com_zerostudio_idea_treesitter_TSLookaheadIterator__Native_METHODS
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSLookaheadIterator.Native
+ * Class:     com.zerostudio.idea.treesitter.TSLookaheadIterator.Native
  * Method:    newIterator
  * Signature: (JS)J
  */
-JNIEXPORT jlong JNICALL Java_com_itsaky_androidide_treesitter_TSLookaheadIterator_00024Native_newIterator
+JNIEXPORT jlong JNICALL Java_com_zerostudio_idea_treesitter_TSLookaheadIterator_00024Native_newIterator
   (JNIEnv *env, jclass clazz, jlong, jshort);
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSLookaheadIterator.Native
+ * Class:     com.zerostudio.idea.treesitter.TSLookaheadIterator.Native
  * Method:    delete
  * Signature: (J)V
  */
-JNIEXPORT void JNICALL Java_com_itsaky_androidide_treesitter_TSLookaheadIterator_00024Native_delete
+JNIEXPORT void JNICALL Java_com_zerostudio_idea_treesitter_TSLookaheadIterator_00024Native_delete
   (JNIEnv *env, jclass clazz, jlong);
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSLookaheadIterator.Native
+ * Class:     com.zerostudio.idea.treesitter.TSLookaheadIterator.Native
  * Method:    next
  * Signature: (J)Z
  */
-JNIEXPORT jboolean JNICALL Java_com_itsaky_androidide_treesitter_TSLookaheadIterator_00024Native_next
+JNIEXPORT jboolean JNICALL Java_com_zerostudio_idea_treesitter_TSLookaheadIterator_00024Native_next
   (JNIEnv *env, jclass clazz, jlong);
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSLookaheadIterator.Native
+ * Class:     com.zerostudio.idea.treesitter.TSLookaheadIterator.Native
  * Method:    currentSymbol
  * Signature: (J)S
  */
-JNIEXPORT jshort JNICALL Java_com_itsaky_androidide_treesitter_TSLookaheadIterator_00024Native_currentSymbol
+JNIEXPORT jshort JNICALL Java_com_zerostudio_idea_treesitter_TSLookaheadIterator_00024Native_currentSymbol
   (JNIEnv *env, jclass clazz, jlong);
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSLookaheadIterator.Native
+ * Class:     com.zerostudio.idea.treesitter.TSLookaheadIterator.Native
  * Method:    currentSymbolName
  * Signature: (J)Ljava/lang/String;
  */
-JNIEXPORT jstring JNICALL Java_com_itsaky_androidide_treesitter_TSLookaheadIterator_00024Native_currentSymbolName
+JNIEXPORT jstring JNICALL Java_com_zerostudio_idea_treesitter_TSLookaheadIterator_00024Native_currentSymbolName
   (JNIEnv *env, jclass clazz, jlong);
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSLookaheadIterator.Native
+ * Class:     com.zerostudio.idea.treesitter.TSLookaheadIterator.Native
  * Method:    resetState
  * Signature: (JS)Z
  */
-JNIEXPORT jboolean JNICALL Java_com_itsaky_androidide_treesitter_TSLookaheadIterator_00024Native_resetState
+JNIEXPORT jboolean JNICALL Java_com_zerostudio_idea_treesitter_TSLookaheadIterator_00024Native_resetState
   (JNIEnv *env, jclass clazz, jlong, jshort);
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSLookaheadIterator.Native
+ * Class:     com.zerostudio.idea.treesitter.TSLookaheadIterator.Native
  * Method:    reset
  * Signature: (JJS)Z
  */
-JNIEXPORT jboolean JNICALL Java_com_itsaky_androidide_treesitter_TSLookaheadIterator_00024Native_reset
+JNIEXPORT jboolean JNICALL Java_com_zerostudio_idea_treesitter_TSLookaheadIterator_00024Native_reset
   (JNIEnv *env, jclass clazz, jlong, jlong, jshort);
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSLookaheadIterator.Native
+ * Class:     com.zerostudio.idea.treesitter.TSLookaheadIterator.Native
  * Method:    language
  * Signature: (J)J
  */
-JNIEXPORT jlong JNICALL Java_com_itsaky_androidide_treesitter_TSLookaheadIterator_00024Native_language
+JNIEXPORT jlong JNICALL Java_com_zerostudio_idea_treesitter_TSLookaheadIterator_00024Native_language
   (JNIEnv *env, jclass clazz, jlong);
 
 #ifdef __cplusplus
 }
 #endif
 
-#ifndef _Included_com_itsaky_androidide_treesitter_TSLookaheadIterator__Native_METHOD_SIGNATURES
-#define _Included_com_itsaky_androidide_treesitter_TSLookaheadIterator__Native_METHOD_SIGNATURES
+#ifndef _Included_com_zerostudio_idea_treesitter_TSLookaheadIterator__Native_METHOD_SIGNATURES
+#define _Included_com_zerostudio_idea_treesitter_TSLookaheadIterator__Native_METHOD_SIGNATURES
 
-// Index of method newIterator of class com.itsaky.androidide.treesitter.TSLookaheadIterator.Native in _TSLookaheadIterator_Native_METHODS array
+// Index of method newIterator of class com.zerostudio.idea.treesitter.TSLookaheadIterator.Native in _TSLookaheadIterator_Native_METHODS array
 #define TSLookaheadIterator_Native_newIterator__ARR_IDX 0
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSLookaheadIterator.Native
+ * Class:     com.zerostudio.idea.treesitter.TSLookaheadIterator.Native
  * Method:    newIterator
  * Signature: (JS)J
  */
@@ -107,11 +107,11 @@ static JNINativeMethod TSLookaheadIterator_Native_newIterator= {
     .fnPtr = nullptr
 };
 
-// Index of method delete of class com.itsaky.androidide.treesitter.TSLookaheadIterator.Native in _TSLookaheadIterator_Native_METHODS array
+// Index of method delete of class com.zerostudio.idea.treesitter.TSLookaheadIterator.Native in _TSLookaheadIterator_Native_METHODS array
 #define TSLookaheadIterator_Native_delete__ARR_IDX 1
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSLookaheadIterator.Native
+ * Class:     com.zerostudio.idea.treesitter.TSLookaheadIterator.Native
  * Method:    delete
  * Signature: (J)V
  */
@@ -121,11 +121,11 @@ static JNINativeMethod TSLookaheadIterator_Native_delete= {
     .fnPtr = nullptr
 };
 
-// Index of method next of class com.itsaky.androidide.treesitter.TSLookaheadIterator.Native in _TSLookaheadIterator_Native_METHODS array
+// Index of method next of class com.zerostudio.idea.treesitter.TSLookaheadIterator.Native in _TSLookaheadIterator_Native_METHODS array
 #define TSLookaheadIterator_Native_next__ARR_IDX 2
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSLookaheadIterator.Native
+ * Class:     com.zerostudio.idea.treesitter.TSLookaheadIterator.Native
  * Method:    next
  * Signature: (J)Z
  */
@@ -135,11 +135,11 @@ static JNINativeMethod TSLookaheadIterator_Native_next= {
     .fnPtr = nullptr
 };
 
-// Index of method currentSymbol of class com.itsaky.androidide.treesitter.TSLookaheadIterator.Native in _TSLookaheadIterator_Native_METHODS array
+// Index of method currentSymbol of class com.zerostudio.idea.treesitter.TSLookaheadIterator.Native in _TSLookaheadIterator_Native_METHODS array
 #define TSLookaheadIterator_Native_currentSymbol__ARR_IDX 3
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSLookaheadIterator.Native
+ * Class:     com.zerostudio.idea.treesitter.TSLookaheadIterator.Native
  * Method:    currentSymbol
  * Signature: (J)S
  */
@@ -149,11 +149,11 @@ static JNINativeMethod TSLookaheadIterator_Native_currentSymbol= {
     .fnPtr = nullptr
 };
 
-// Index of method currentSymbolName of class com.itsaky.androidide.treesitter.TSLookaheadIterator.Native in _TSLookaheadIterator_Native_METHODS array
+// Index of method currentSymbolName of class com.zerostudio.idea.treesitter.TSLookaheadIterator.Native in _TSLookaheadIterator_Native_METHODS array
 #define TSLookaheadIterator_Native_currentSymbolName__ARR_IDX 4
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSLookaheadIterator.Native
+ * Class:     com.zerostudio.idea.treesitter.TSLookaheadIterator.Native
  * Method:    currentSymbolName
  * Signature: (J)Ljava/lang/String;
  */
@@ -163,11 +163,11 @@ static JNINativeMethod TSLookaheadIterator_Native_currentSymbolName= {
     .fnPtr = nullptr
 };
 
-// Index of method resetState of class com.itsaky.androidide.treesitter.TSLookaheadIterator.Native in _TSLookaheadIterator_Native_METHODS array
+// Index of method resetState of class com.zerostudio.idea.treesitter.TSLookaheadIterator.Native in _TSLookaheadIterator_Native_METHODS array
 #define TSLookaheadIterator_Native_resetState__ARR_IDX 5
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSLookaheadIterator.Native
+ * Class:     com.zerostudio.idea.treesitter.TSLookaheadIterator.Native
  * Method:    resetState
  * Signature: (JS)Z
  */
@@ -177,11 +177,11 @@ static JNINativeMethod TSLookaheadIterator_Native_resetState= {
     .fnPtr = nullptr
 };
 
-// Index of method reset of class com.itsaky.androidide.treesitter.TSLookaheadIterator.Native in _TSLookaheadIterator_Native_METHODS array
+// Index of method reset of class com.zerostudio.idea.treesitter.TSLookaheadIterator.Native in _TSLookaheadIterator_Native_METHODS array
 #define TSLookaheadIterator_Native_reset__ARR_IDX 6
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSLookaheadIterator.Native
+ * Class:     com.zerostudio.idea.treesitter.TSLookaheadIterator.Native
  * Method:    reset
  * Signature: (JJS)Z
  */
@@ -191,11 +191,11 @@ static JNINativeMethod TSLookaheadIterator_Native_reset= {
     .fnPtr = nullptr
 };
 
-// Index of method language of class com.itsaky.androidide.treesitter.TSLookaheadIterator.Native in _TSLookaheadIterator_Native_METHODS array
+// Index of method language of class com.zerostudio.idea.treesitter.TSLookaheadIterator.Native in _TSLookaheadIterator_Native_METHODS array
 #define TSLookaheadIterator_Native_language__ARR_IDX 7
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSLookaheadIterator.Native
+ * Class:     com.zerostudio.idea.treesitter.TSLookaheadIterator.Native
  * Method:    language
  * Signature: (J)J
  */
@@ -208,12 +208,12 @@ static JNINativeMethod TSLookaheadIterator_Native_language= {
 
 // This function is called in order to set the actual
 // implementations of the native methods defined in class
-// com/itsaky/androidide/treesitter/TSLookaheadIterator$Native
+// com/zerostudio/idea/treesitter/TSLookaheadIterator$Native
 void TSLookaheadIterator_Native__SetJniMethods(JNINativeMethod *methods, int count);
 
 // Number of elements in _TSLookaheadIterator_Native_METHODS
 #define _TSLookaheadIterator_Native_METHOD_COUNT 8
-// All native methods in class com/itsaky/androidide/treesitter/TSLookaheadIterator$Native
+// All native methods in class com/zerostudio/idea/treesitter/TSLookaheadIterator$Native
 #define TSLookaheadIterator_Native_DefMethodsArray \
     JNINativeMethod _TSLookaheadIterator_Native_METHODS[] = { \
         TSLookaheadIterator_Native_newIterator, \
@@ -238,7 +238,7 @@ void TSLookaheadIterator_Native__SetJniMethods(JNINativeMethod *methods, int cou
 #endif
 
 
-// Registers the native methods of class com/itsaky/androidide/treesitter/TSLookaheadIterator$Native with the given JNIEnv
+// Registers the native methods of class com/zerostudio/idea/treesitter/TSLookaheadIterator$Native with the given JNIEnv
 #define TSLookaheadIterator_Native_AutoRegisterNatives(_env) \
     int _TSLookaheadIterator_Native_rc; \
     TSLookaheadIterator_Native__SetJniMethods(&_TSLookaheadIterator_Native_METHODS[0], _TSLookaheadIterator_Native_METHOD_COUNT); \
@@ -247,14 +247,14 @@ void TSLookaheadIterator_Native__SetJniMethods(JNINativeMethod *methods, int cou
         JNINativeMethod mth = *(_TSLookaheadIterator_Native_METHODS + i); \
         LOGD(LOG_TAG, "Register native method: '%s', '%s', '%p'", mth.name, mth.signature, mth.fnPtr); } \
     } \
-    jclass _TSLookaheadIterator_Native_class = _env->FindClass("com/itsaky/androidide/treesitter/TSLookaheadIterator$Native"); \
+    jclass _TSLookaheadIterator_Native_class = _env->FindClass("com/zerostudio/idea/treesitter/TSLookaheadIterator$Native"); \
     if (_TSLookaheadIterator_Native_class == NULL) { \
-        LOGE(LOG_TAG, "Failed to find class com/itsaky/androidide/treesitter/TSLookaheadIterator$Native"); \
+        LOGE(LOG_TAG, "Failed to find class com/zerostudio/idea/treesitter/TSLookaheadIterator$Native"); \
         return JNI_ERR; \
     } \
     _TSLookaheadIterator_Native_rc = _env->RegisterNatives(_TSLookaheadIterator_Native_class, _TSLookaheadIterator_Native_METHODS, _TSLookaheadIterator_Native_METHOD_COUNT); \
     if (_TSLookaheadIterator_Native_rc != JNI_OK) { \
-        LOGE(LOG_TAG, "Failed to register native methods for class 'com/itsaky/androidide/treesitter/TSLookaheadIterator$Native'. Result: %d", _TSLookaheadIterator_Native_rc); \
+        LOGE(LOG_TAG, "Failed to register native methods for class 'com/zerostudio/idea/treesitter/TSLookaheadIterator$Native'. Result: %d", _TSLookaheadIterator_Native_rc); \
         return _TSLookaheadIterator_Native_rc; \
     }\
 

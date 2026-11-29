@@ -1,9 +1,9 @@
 package android.zero.studio.lsp.clangd
 
-import com.itsaky.androidide.lsp.models.*
-import com.itsaky.androidide.models.Location
-import com.itsaky.androidide.models.Position
-import com.itsaky.androidide.models.Range
+import com.zerostudio.idea.lsp.models.*
+import com.zerostudio.idea.models.Location
+import com.zerostudio.idea.models.Position
+import com.zerostudio.idea.models.Range
 import java.net.URI
 import java.nio.file.Path
 import java.nio.file.Paths

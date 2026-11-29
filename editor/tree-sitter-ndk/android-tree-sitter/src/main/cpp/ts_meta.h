@@ -15,41 +15,41 @@
 #endif
 #endif
 
-#ifndef _Included_com_itsaky_androidide_treesitter_TreeSitter__Native_METHODS
-#define _Included_com_itsaky_androidide_treesitter_TreeSitter__Native_METHODS
+#ifndef _Included_com_zerostudio_idea_treesitter_TreeSitter__Native_METHODS
+#define _Included_com_zerostudio_idea_treesitter_TreeSitter__Native_METHODS
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TreeSitter.Native
+ * Class:     com.zerostudio.idea.treesitter.TreeSitter.Native
  * Method:    getLanguageVersion
  * Signature: ()I
  */
-JNIEXPORT jint JNICALL Java_com_itsaky_androidide_treesitter_TreeSitter_00024Native_getLanguageVersion
+JNIEXPORT jint JNICALL Java_com_zerostudio_idea_treesitter_TreeSitter_00024Native_getLanguageVersion
   (JNIEnv *env, jclass clazz);
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TreeSitter.Native
+ * Class:     com.zerostudio.idea.treesitter.TreeSitter.Native
  * Method:    getMinimumCompatibleLanguageVersion
  * Signature: ()I
  */
-JNIEXPORT jint JNICALL Java_com_itsaky_androidide_treesitter_TreeSitter_00024Native_getMinimumCompatibleLanguageVersion
+JNIEXPORT jint JNICALL Java_com_zerostudio_idea_treesitter_TreeSitter_00024Native_getMinimumCompatibleLanguageVersion
   (JNIEnv *env, jclass clazz);
 
 #ifdef __cplusplus
 }
 #endif
 
-#ifndef _Included_com_itsaky_androidide_treesitter_TreeSitter__Native_METHOD_SIGNATURES
-#define _Included_com_itsaky_androidide_treesitter_TreeSitter__Native_METHOD_SIGNATURES
+#ifndef _Included_com_zerostudio_idea_treesitter_TreeSitter__Native_METHOD_SIGNATURES
+#define _Included_com_zerostudio_idea_treesitter_TreeSitter__Native_METHOD_SIGNATURES
 
-// Index of method getLanguageVersion of class com.itsaky.androidide.treesitter.TreeSitter.Native in _TreeSitter_Native_METHODS array
+// Index of method getLanguageVersion of class com.zerostudio.idea.treesitter.TreeSitter.Native in _TreeSitter_Native_METHODS array
 #define TreeSitter_Native_getLanguageVersion__ARR_IDX 0
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TreeSitter.Native
+ * Class:     com.zerostudio.idea.treesitter.TreeSitter.Native
  * Method:    getLanguageVersion
  * Signature: ()I
  */
@@ -59,11 +59,11 @@ static JNINativeMethod TreeSitter_Native_getLanguageVersion= {
     .fnPtr = nullptr
 };
 
-// Index of method getMinimumCompatibleLanguageVersion of class com.itsaky.androidide.treesitter.TreeSitter.Native in _TreeSitter_Native_METHODS array
+// Index of method getMinimumCompatibleLanguageVersion of class com.zerostudio.idea.treesitter.TreeSitter.Native in _TreeSitter_Native_METHODS array
 #define TreeSitter_Native_getMinimumCompatibleLanguageVersion__ARR_IDX 1
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TreeSitter.Native
+ * Class:     com.zerostudio.idea.treesitter.TreeSitter.Native
  * Method:    getMinimumCompatibleLanguageVersion
  * Signature: ()I
  */
@@ -76,12 +76,12 @@ static JNINativeMethod TreeSitter_Native_getMinimumCompatibleLanguageVersion= {
 
 // This function is called in order to set the actual
 // implementations of the native methods defined in class
-// com/itsaky/androidide/treesitter/TreeSitter$Native
+// com/zerostudio/idea/treesitter/TreeSitter$Native
 void TreeSitter_Native__SetJniMethods(JNINativeMethod *methods, int count);
 
 // Number of elements in _TreeSitter_Native_METHODS
 #define _TreeSitter_Native_METHOD_COUNT 2
-// All native methods in class com/itsaky/androidide/treesitter/TreeSitter$Native
+// All native methods in class com/zerostudio/idea/treesitter/TreeSitter$Native
 #define TreeSitter_Native_DefMethodsArray \
     JNINativeMethod _TreeSitter_Native_METHODS[] = { \
         TreeSitter_Native_getLanguageVersion, \
@@ -100,7 +100,7 @@ void TreeSitter_Native__SetJniMethods(JNINativeMethod *methods, int count);
 #endif
 
 
-// Registers the native methods of class com/itsaky/androidide/treesitter/TreeSitter$Native with the given JNIEnv
+// Registers the native methods of class com/zerostudio/idea/treesitter/TreeSitter$Native with the given JNIEnv
 #define TreeSitter_Native_AutoRegisterNatives(_env) \
     int _TreeSitter_Native_rc; \
     TreeSitter_Native__SetJniMethods(&_TreeSitter_Native_METHODS[0], _TreeSitter_Native_METHOD_COUNT); \
@@ -109,14 +109,14 @@ void TreeSitter_Native__SetJniMethods(JNINativeMethod *methods, int count);
         JNINativeMethod mth = *(_TreeSitter_Native_METHODS + i); \
         LOGD(LOG_TAG, "Register native method: '%s', '%s', '%p'", mth.name, mth.signature, mth.fnPtr); } \
     } \
-    jclass _TreeSitter_Native_class = _env->FindClass("com/itsaky/androidide/treesitter/TreeSitter$Native"); \
+    jclass _TreeSitter_Native_class = _env->FindClass("com/zerostudio/idea/treesitter/TreeSitter$Native"); \
     if (_TreeSitter_Native_class == NULL) { \
-        LOGE(LOG_TAG, "Failed to find class com/itsaky/androidide/treesitter/TreeSitter$Native"); \
+        LOGE(LOG_TAG, "Failed to find class com/zerostudio/idea/treesitter/TreeSitter$Native"); \
         return JNI_ERR; \
     } \
     _TreeSitter_Native_rc = _env->RegisterNatives(_TreeSitter_Native_class, _TreeSitter_Native_METHODS, _TreeSitter_Native_METHOD_COUNT); \
     if (_TreeSitter_Native_rc != JNI_OK) { \
-        LOGE(LOG_TAG, "Failed to register native methods for class 'com/itsaky/androidide/treesitter/TreeSitter$Native'. Result: %d", _TreeSitter_Native_rc); \
+        LOGE(LOG_TAG, "Failed to register native methods for class 'com/zerostudio/idea/treesitter/TreeSitter$Native'. Result: %d", _TreeSitter_Native_rc); \
         return _TreeSitter_Native_rc; \
     }\
 

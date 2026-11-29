@@ -5,7 +5,7 @@
 <string name="msg_data_file_tree">Árvore de arquivos de dados</string>
 <string name="select_directory_prompt">Selecione um diretório para montar</string>
 <string name="select_directory_button">Selecionar diretório</string>
-<string name="error_loading_directory">Não foi possível carregar o diretório, selecione-o novamente (selecione o diretório com.itsaky.androidide/data).</string>
+<string name="error_loading_directory">Não foi possível carregar o diretório, selecione-o novamente (selecione o diretório com.zerostudio.idea/data).</string>
 <string name="select_directory_button_text">Selecionar Diretório</string>
 
 <!-- NewFileOrFolderAction 所需的字符串 -->
@@ -340,7 +340,7 @@
   <string name="xml_formatting_options">Opções de formatação XML</string>
   <string name="xml_formatting_options_summary">Configurar o formatador de XML</string>
   <string name="idepref_customFont_title">Usar fonte personalizada</string>
-  <string name="idepref_customFont_summary">Se ativado, o arquivo em \"/data/data/com.itsaky.androidide/files/home/.androidide/ui/font.ttf\" será usado como fonte do Editor.</string>
+  <string name="idepref_customFont_summary">Se ativado, o arquivo em \"/data/data/com.zerostudio.idea/files/home/.androidide/ui/font.ttf\" será usado como fonte do Editor.</string>
   <string name="msg_installing_apk">Instalando APK...</string>
   <string name="msg_action_open_application">Deseja abrir o aplicativo?</string>
   <string name="title_gradle_service_notification_channel">Serviço de compilação Gradle do ZeroStudio</string>

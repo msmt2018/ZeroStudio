@@ -14,7 +14,7 @@
      <uses-permission android:name="android.permission.WAKE_LOCK" />
 
      <permission
-          android:name="com.itsaky.androidide.permission.BIND_LOG_SERVICE"
+          android:name="com.zerostudio.idea.permission.BIND_LOG_SERVICE"
           android:protectionLevel="normal" />
 
      <application
@@ -46,7 +46,7 @@
                android:name=".activities.CrashHandlerActivity"
                android:windowSoftInputMode="stateAlwaysHidden">
                <intent-filter>
-                    <action android:name="com.itsaky.androidide.REPORT_CRASH" />
+                    <action android:name="com.zerostudio.idea.REPORT_CRASH" />
                     <category android:name="android.intent.category.DEFAULT" />
                </intent-filter>
           </activity>
@@ -113,7 +113,7 @@
                android:name=".services.InstallationResultReceiver"
                tools:ignore="ExportedReceiver">
                <intent-filter>
-                    <action android:name="com.itsaky.androidide.installer.INSTALL_PACKAGE" />
+                    <action android:name="com.zerostudio.idea.installer.INSTALL_PACKAGE" />
                </intent-filter>
           </receiver>
 
@@ -125,9 +125,9 @@
           <service
                android:exported="true"
                android:name=".services.log.LogReceiverService"
-               android:permission="com.itsaky.androidide.permission.BIND_LOG_SERVICE">
+               android:permission="com.zerostudio.idea.permission.BIND_LOG_SERVICE">
                <intent-filter>
-                    <action android:name="com.itsaky.androidide.LOG_SERVICE_ACTION" />
+                    <action android:name="com.zerostudio.idea.LOG_SERVICE_ACTION" />
                </intent-filter>
           </service>
           <service
@@ -156,7 +156,7 @@
                android:foregroundServiceType="mediaPlayback">
                <intent-filter>
                     <action android:name="androidx.media3.session.MediaSessionService" />
-                    <action android:name="com.itsaky.androidide.audio.START_PLAYBACK" />
+                    <action android:name="com.zerostudio.idea.audio.START_PLAYBACK" />
                </intent-filter>
           </service>
 
@@ -174,7 +174,7 @@
           <!-- android:process=":lsp_workspace_symbol"> -->
           <!-- <intent-filter> -->
           <!-- <action -->
-          <!-- android:name="com.itsaky.androidide.lsp.SERVICE_ACTION_android-ide-workspace-symbol-lsp" /> -->
+          <!-- android:name="com.zerostudio.idea.lsp.SERVICE_ACTION_android-ide-workspace-symbol-lsp" /> -->
           <!-- </intent-filter> -->
           <!-- </service> -->
 

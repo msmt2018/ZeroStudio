@@ -7,7 +7,7 @@
  */
 package com.zerostudio.logplugin.api;
 
-import com.itsaky.androidide.logwire.WireConstants;
+import com.zerostudio.idea.logwire.WireConstants;
 
 /** Log levels exposed for host-side use; values mirror android.util.Log. */
 public final class LogLevel {
@@ -23,6 +23,6 @@ public final class LogLevel {
     }
 
     public static char letter(byte level) {
-        return com.itsaky.androidide.logwire.LogLevel.letter(level);
+        return com.zerostudio.idea.logwire.LogLevel.letter(level);
     }
 }

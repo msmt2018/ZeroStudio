@@ -77,7 +77,7 @@
             app:behavior_hideable="false"
             app:behavior_peekHeight="18dp">
 
-            <com.itsaky.androidide.ui.EdgeSnapBubbleView
+            <com.zerostudio.idea.ui.EdgeSnapBubbleView
                 android:id="@+id/terminal_toolbar_gesture_bubble"
                 android:layout_width="match_parent"
                 android:layout_height="24dp"

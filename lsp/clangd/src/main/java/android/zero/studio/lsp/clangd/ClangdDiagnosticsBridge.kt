@@ -1,8 +1,8 @@
 package android.zero.studio.lsp.clangd
 
-import com.itsaky.androidide.lsp.api.ILanguageClient
-import com.itsaky.androidide.lsp.models.DiagnosticItem
-import com.itsaky.androidide.lsp.models.DiagnosticResult
+import com.zerostudio.idea.lsp.api.ILanguageClient
+import com.zerostudio.idea.lsp.models.DiagnosticItem
+import com.zerostudio.idea.lsp.models.DiagnosticResult
 import java.nio.file.Path
 import org.json.JSONObject
 

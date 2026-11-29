@@ -1,7 +1,7 @@
 package android.zero.studio.lsp.clangd
 
-import com.itsaky.androidide.lsp.models.*
-import com.itsaky.androidide.models.Range
+import com.zerostudio.idea.lsp.models.*
+import com.zerostudio.idea.models.Range
 import java.nio.file.Path
 import java.util.concurrent.TimeUnit
 import org.json.JSONArray

@@ -3,7 +3,7 @@
     <string name="msg_data_file_tree">Albero dei file dei dati</string>
     <string name="select_directory_prompt">Seleziona una directory da montare</string>
     <string name="select_directory_button">Seleziona il sommario</string>
-    <string name="error_loading_directory">Impossibile caricare la directory, selezionala di nuovo (seleziona la directory com.itsaky.androidide/data).</string>
+    <string name="error_loading_directory">Impossibile caricare la directory, selezionala di nuovo (seleziona la directory com.zerostudio.idea/data).</string>
     <string name="select_directory_button_text">Seleziona directory</string>
     <string name="msg_activity_not_found">Impossibile ottenere il contesto dell\'Activity.</string>
     <string name="msg_unsupported_characters">Il nome del file contiene caratteri non supportati: %s</string>

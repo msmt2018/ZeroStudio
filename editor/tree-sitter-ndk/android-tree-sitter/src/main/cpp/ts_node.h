@@ -15,369 +15,369 @@
 #endif
 #endif
 
-#ifndef _Included_com_itsaky_androidide_treesitter_TSNode__Native_METHODS
-#define _Included_com_itsaky_androidide_treesitter_TSNode__Native_METHODS
+#ifndef _Included_com_zerostudio_idea_treesitter_TSNode__Native_METHODS
+#define _Included_com_zerostudio_idea_treesitter_TSNode__Native_METHODS
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSNode.Native
+ * Class:     com.zerostudio.idea.treesitter.TSNode.Native
  * Method:    canAccess
  * Signature: (J)Z
  */
-JNIEXPORT jboolean JNICALL Java_com_itsaky_androidide_treesitter_TSNode_00024Native_canAccess
+JNIEXPORT jboolean JNICALL Java_com_zerostudio_idea_treesitter_TSNode_00024Native_canAccess
   (JNIEnv *env, jclass clazz, jlong);
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSNode.Native
+ * Class:     com.zerostudio.idea.treesitter.TSNode.Native
  * Method:    getParent
- * Signature: (Lcom/itsaky/androidide/treesitter/TSNode;)Lcom/itsaky/androidide/treesitter/TSNode;
+ * Signature: (Lcom/zerostudio/idea/treesitter/TSNode;)Lcom/zerostudio/idea/treesitter/TSNode;
  */
-JNIEXPORT jobject JNICALL Java_com_itsaky_androidide_treesitter_TSNode_00024Native_getParent
+JNIEXPORT jobject JNICALL Java_com_zerostudio_idea_treesitter_TSNode_00024Native_getParent
   (JNIEnv *env, jclass clazz, jobject);
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSNode.Native
+ * Class:     com.zerostudio.idea.treesitter.TSNode.Native
  * Method:    childWithDescendant
- * Signature: (Lcom/itsaky/androidide/treesitter/TSNode;Lcom/itsaky/androidide/treesitter/TSNode;)Lcom/itsaky/androidide/treesitter/TSNode;
+ * Signature: (Lcom/zerostudio/idea/treesitter/TSNode;Lcom/zerostudio/idea/treesitter/TSNode;)Lcom/zerostudio/idea/treesitter/TSNode;
  */
-JNIEXPORT jobject JNICALL Java_com_itsaky_androidide_treesitter_TSNode_00024Native_childWithDescendant
+JNIEXPORT jobject JNICALL Java_com_zerostudio_idea_treesitter_TSNode_00024Native_childWithDescendant
   (JNIEnv *env, jclass clazz, jobject, jobject);
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSNode.Native
+ * Class:     com.zerostudio.idea.treesitter.TSNode.Native
  * Method:    getChildAt
- * Signature: (Lcom/itsaky/androidide/treesitter/TSNode;I)Lcom/itsaky/androidide/treesitter/TSNode;
+ * Signature: (Lcom/zerostudio/idea/treesitter/TSNode;I)Lcom/zerostudio/idea/treesitter/TSNode;
  */
-JNIEXPORT jobject JNICALL Java_com_itsaky_androidide_treesitter_TSNode_00024Native_getChildAt
+JNIEXPORT jobject JNICALL Java_com_zerostudio_idea_treesitter_TSNode_00024Native_getChildAt
   (JNIEnv *env, jclass clazz, jobject, jint);
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSNode.Native
+ * Class:     com.zerostudio.idea.treesitter.TSNode.Native
  * Method:    getNamedChildAt
- * Signature: (Lcom/itsaky/androidide/treesitter/TSNode;I)Lcom/itsaky/androidide/treesitter/TSNode;
+ * Signature: (Lcom/zerostudio/idea/treesitter/TSNode;I)Lcom/zerostudio/idea/treesitter/TSNode;
  */
-JNIEXPORT jobject JNICALL Java_com_itsaky_androidide_treesitter_TSNode_00024Native_getNamedChildAt
+JNIEXPORT jobject JNICALL Java_com_zerostudio_idea_treesitter_TSNode_00024Native_getNamedChildAt
   (JNIEnv *env, jclass clazz, jobject, jint);
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSNode.Native
+ * Class:     com.zerostudio.idea.treesitter.TSNode.Native
  * Method:    getChildByFieldName
- * Signature: (Lcom/itsaky/androidide/treesitter/TSNode;[BI)Lcom/itsaky/androidide/treesitter/TSNode;
+ * Signature: (Lcom/zerostudio/idea/treesitter/TSNode;[BI)Lcom/zerostudio/idea/treesitter/TSNode;
  */
-JNIEXPORT jobject JNICALL Java_com_itsaky_androidide_treesitter_TSNode_00024Native_getChildByFieldName
+JNIEXPORT jobject JNICALL Java_com_zerostudio_idea_treesitter_TSNode_00024Native_getChildByFieldName
   (JNIEnv *env, jclass clazz, jobject, jbyteArray, jint);
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSNode.Native
+ * Class:     com.zerostudio.idea.treesitter.TSNode.Native
  * Method:    getFieldNameForChild
- * Signature: (Lcom/itsaky/androidide/treesitter/TSNode;I)Ljava/lang/String;
+ * Signature: (Lcom/zerostudio/idea/treesitter/TSNode;I)Ljava/lang/String;
  */
-JNIEXPORT jstring JNICALL Java_com_itsaky_androidide_treesitter_TSNode_00024Native_getFieldNameForChild
+JNIEXPORT jstring JNICALL Java_com_zerostudio_idea_treesitter_TSNode_00024Native_getFieldNameForChild
   (JNIEnv *env, jclass clazz, jobject, jint);
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSNode.Native
+ * Class:     com.zerostudio.idea.treesitter.TSNode.Native
  * Method:    fieldNameForNamedChild
- * Signature: (Lcom/itsaky/androidide/treesitter/TSNode;I)Ljava/lang/String;
+ * Signature: (Lcom/zerostudio/idea/treesitter/TSNode;I)Ljava/lang/String;
  */
-JNIEXPORT jstring JNICALL Java_com_itsaky_androidide_treesitter_TSNode_00024Native_fieldNameForNamedChild
+JNIEXPORT jstring JNICALL Java_com_zerostudio_idea_treesitter_TSNode_00024Native_fieldNameForNamedChild
   (JNIEnv *env, jclass clazz, jobject, jint);
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSNode.Native
+ * Class:     com.zerostudio.idea.treesitter.TSNode.Native
  * Method:    getChildByFieldId
- * Signature: (Lcom/itsaky/androidide/treesitter/TSNode;I)Lcom/itsaky/androidide/treesitter/TSNode;
+ * Signature: (Lcom/zerostudio/idea/treesitter/TSNode;I)Lcom/zerostudio/idea/treesitter/TSNode;
  */
-JNIEXPORT jobject JNICALL Java_com_itsaky_androidide_treesitter_TSNode_00024Native_getChildByFieldId
+JNIEXPORT jobject JNICALL Java_com_zerostudio_idea_treesitter_TSNode_00024Native_getChildByFieldId
   (JNIEnv *env, jclass clazz, jobject, jint);
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSNode.Native
+ * Class:     com.zerostudio.idea.treesitter.TSNode.Native
  * Method:    getNextSibling
- * Signature: (Lcom/itsaky/androidide/treesitter/TSNode;)Lcom/itsaky/androidide/treesitter/TSNode;
+ * Signature: (Lcom/zerostudio/idea/treesitter/TSNode;)Lcom/zerostudio/idea/treesitter/TSNode;
  */
-JNIEXPORT jobject JNICALL Java_com_itsaky_androidide_treesitter_TSNode_00024Native_getNextSibling
+JNIEXPORT jobject JNICALL Java_com_zerostudio_idea_treesitter_TSNode_00024Native_getNextSibling
   (JNIEnv *env, jclass clazz, jobject);
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSNode.Native
+ * Class:     com.zerostudio.idea.treesitter.TSNode.Native
  * Method:    getPreviousSibling
- * Signature: (Lcom/itsaky/androidide/treesitter/TSNode;)Lcom/itsaky/androidide/treesitter/TSNode;
+ * Signature: (Lcom/zerostudio/idea/treesitter/TSNode;)Lcom/zerostudio/idea/treesitter/TSNode;
  */
-JNIEXPORT jobject JNICALL Java_com_itsaky_androidide_treesitter_TSNode_00024Native_getPreviousSibling
+JNIEXPORT jobject JNICALL Java_com_zerostudio_idea_treesitter_TSNode_00024Native_getPreviousSibling
   (JNIEnv *env, jclass clazz, jobject);
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSNode.Native
+ * Class:     com.zerostudio.idea.treesitter.TSNode.Native
  * Method:    getNextNamedSibling
- * Signature: (Lcom/itsaky/androidide/treesitter/TSNode;)Lcom/itsaky/androidide/treesitter/TSNode;
+ * Signature: (Lcom/zerostudio/idea/treesitter/TSNode;)Lcom/zerostudio/idea/treesitter/TSNode;
  */
-JNIEXPORT jobject JNICALL Java_com_itsaky_androidide_treesitter_TSNode_00024Native_getNextNamedSibling
+JNIEXPORT jobject JNICALL Java_com_zerostudio_idea_treesitter_TSNode_00024Native_getNextNamedSibling
   (JNIEnv *env, jclass clazz, jobject);
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSNode.Native
+ * Class:     com.zerostudio.idea.treesitter.TSNode.Native
  * Method:    getPreviousNamedSibling
- * Signature: (Lcom/itsaky/androidide/treesitter/TSNode;)Lcom/itsaky/androidide/treesitter/TSNode;
+ * Signature: (Lcom/zerostudio/idea/treesitter/TSNode;)Lcom/zerostudio/idea/treesitter/TSNode;
  */
-JNIEXPORT jobject JNICALL Java_com_itsaky_androidide_treesitter_TSNode_00024Native_getPreviousNamedSibling
+JNIEXPORT jobject JNICALL Java_com_zerostudio_idea_treesitter_TSNode_00024Native_getPreviousNamedSibling
   (JNIEnv *env, jclass clazz, jobject);
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSNode.Native
+ * Class:     com.zerostudio.idea.treesitter.TSNode.Native
  * Method:    getFirstChildForByte
- * Signature: (Lcom/itsaky/androidide/treesitter/TSNode;I)Lcom/itsaky/androidide/treesitter/TSNode;
+ * Signature: (Lcom/zerostudio/idea/treesitter/TSNode;I)Lcom/zerostudio/idea/treesitter/TSNode;
  */
-JNIEXPORT jobject JNICALL Java_com_itsaky_androidide_treesitter_TSNode_00024Native_getFirstChildForByte
+JNIEXPORT jobject JNICALL Java_com_zerostudio_idea_treesitter_TSNode_00024Native_getFirstChildForByte
   (JNIEnv *env, jclass clazz, jobject, jint);
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSNode.Native
+ * Class:     com.zerostudio.idea.treesitter.TSNode.Native
  * Method:    getFirstNamedChildForByte
- * Signature: (Lcom/itsaky/androidide/treesitter/TSNode;I)Lcom/itsaky/androidide/treesitter/TSNode;
+ * Signature: (Lcom/zerostudio/idea/treesitter/TSNode;I)Lcom/zerostudio/idea/treesitter/TSNode;
  */
-JNIEXPORT jobject JNICALL Java_com_itsaky_androidide_treesitter_TSNode_00024Native_getFirstNamedChildForByte
+JNIEXPORT jobject JNICALL Java_com_zerostudio_idea_treesitter_TSNode_00024Native_getFirstNamedChildForByte
   (JNIEnv *env, jclass clazz, jobject, jint);
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSNode.Native
+ * Class:     com.zerostudio.idea.treesitter.TSNode.Native
  * Method:    getDescendantForByteRange
- * Signature: (Lcom/itsaky/androidide/treesitter/TSNode;II)Lcom/itsaky/androidide/treesitter/TSNode;
+ * Signature: (Lcom/zerostudio/idea/treesitter/TSNode;II)Lcom/zerostudio/idea/treesitter/TSNode;
  */
-JNIEXPORT jobject JNICALL Java_com_itsaky_androidide_treesitter_TSNode_00024Native_getDescendantForByteRange
+JNIEXPORT jobject JNICALL Java_com_zerostudio_idea_treesitter_TSNode_00024Native_getDescendantForByteRange
   (JNIEnv *env, jclass clazz, jobject, jint, jint);
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSNode.Native
+ * Class:     com.zerostudio.idea.treesitter.TSNode.Native
  * Method:    getDescendantForPointRange
- * Signature: (Lcom/itsaky/androidide/treesitter/TSNode;Lcom/itsaky/androidide/treesitter/TSPoint;Lcom/itsaky/androidide/treesitter/TSPoint;)Lcom/itsaky/androidide/treesitter/TSNode;
+ * Signature: (Lcom/zerostudio/idea/treesitter/TSNode;Lcom/zerostudio/idea/treesitter/TSPoint;Lcom/zerostudio/idea/treesitter/TSPoint;)Lcom/zerostudio/idea/treesitter/TSNode;
  */
-JNIEXPORT jobject JNICALL Java_com_itsaky_androidide_treesitter_TSNode_00024Native_getDescendantForPointRange
+JNIEXPORT jobject JNICALL Java_com_zerostudio_idea_treesitter_TSNode_00024Native_getDescendantForPointRange
   (JNIEnv *env, jclass clazz, jobject, jobject, jobject);
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSNode.Native
+ * Class:     com.zerostudio.idea.treesitter.TSNode.Native
  * Method:    getNamedDescendantForByteRange
- * Signature: (Lcom/itsaky/androidide/treesitter/TSNode;II)Lcom/itsaky/androidide/treesitter/TSNode;
+ * Signature: (Lcom/zerostudio/idea/treesitter/TSNode;II)Lcom/zerostudio/idea/treesitter/TSNode;
  */
-JNIEXPORT jobject JNICALL Java_com_itsaky_androidide_treesitter_TSNode_00024Native_getNamedDescendantForByteRange
+JNIEXPORT jobject JNICALL Java_com_zerostudio_idea_treesitter_TSNode_00024Native_getNamedDescendantForByteRange
   (JNIEnv *env, jclass clazz, jobject, jint, jint);
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSNode.Native
+ * Class:     com.zerostudio.idea.treesitter.TSNode.Native
  * Method:    getNamedDescendantForPointRange
- * Signature: (Lcom/itsaky/androidide/treesitter/TSNode;Lcom/itsaky/androidide/treesitter/TSPoint;Lcom/itsaky/androidide/treesitter/TSPoint;)Lcom/itsaky/androidide/treesitter/TSNode;
+ * Signature: (Lcom/zerostudio/idea/treesitter/TSNode;Lcom/zerostudio/idea/treesitter/TSPoint;Lcom/zerostudio/idea/treesitter/TSPoint;)Lcom/zerostudio/idea/treesitter/TSNode;
  */
-JNIEXPORT jobject JNICALL Java_com_itsaky_androidide_treesitter_TSNode_00024Native_getNamedDescendantForPointRange
+JNIEXPORT jobject JNICALL Java_com_zerostudio_idea_treesitter_TSNode_00024Native_getNamedDescendantForPointRange
   (JNIEnv *env, jclass clazz, jobject, jobject, jobject);
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSNode.Native
+ * Class:     com.zerostudio.idea.treesitter.TSNode.Native
  * Method:    isEqualTo
- * Signature: (Lcom/itsaky/androidide/treesitter/TSNode;Lcom/itsaky/androidide/treesitter/TSNode;)Z
+ * Signature: (Lcom/zerostudio/idea/treesitter/TSNode;Lcom/zerostudio/idea/treesitter/TSNode;)Z
  */
-JNIEXPORT jboolean JNICALL Java_com_itsaky_androidide_treesitter_TSNode_00024Native_isEqualTo
+JNIEXPORT jboolean JNICALL Java_com_zerostudio_idea_treesitter_TSNode_00024Native_isEqualTo
   (JNIEnv *env, jclass clazz, jobject, jobject);
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSNode.Native
+ * Class:     com.zerostudio.idea.treesitter.TSNode.Native
  * Method:    getChildCount
- * Signature: (Lcom/itsaky/androidide/treesitter/TSNode;)I
+ * Signature: (Lcom/zerostudio/idea/treesitter/TSNode;)I
  */
-JNIEXPORT jint JNICALL Java_com_itsaky_androidide_treesitter_TSNode_00024Native_getChildCount
+JNIEXPORT jint JNICALL Java_com_zerostudio_idea_treesitter_TSNode_00024Native_getChildCount
   (JNIEnv *env, jclass clazz, jobject);
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSNode.Native
+ * Class:     com.zerostudio.idea.treesitter.TSNode.Native
  * Method:    getNamedChildCount
- * Signature: (Lcom/itsaky/androidide/treesitter/TSNode;)I
+ * Signature: (Lcom/zerostudio/idea/treesitter/TSNode;)I
  */
-JNIEXPORT jint JNICALL Java_com_itsaky_androidide_treesitter_TSNode_00024Native_getNamedChildCount
+JNIEXPORT jint JNICALL Java_com_zerostudio_idea_treesitter_TSNode_00024Native_getNamedChildCount
   (JNIEnv *env, jclass clazz, jobject);
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSNode.Native
+ * Class:     com.zerostudio.idea.treesitter.TSNode.Native
  * Method:    getNodeString
- * Signature: (Lcom/itsaky/androidide/treesitter/TSNode;)Ljava/lang/String;
+ * Signature: (Lcom/zerostudio/idea/treesitter/TSNode;)Ljava/lang/String;
  */
-JNIEXPORT jstring JNICALL Java_com_itsaky_androidide_treesitter_TSNode_00024Native_getNodeString
+JNIEXPORT jstring JNICALL Java_com_zerostudio_idea_treesitter_TSNode_00024Native_getNodeString
   (JNIEnv *env, jclass clazz, jobject);
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSNode.Native
+ * Class:     com.zerostudio.idea.treesitter.TSNode.Native
  * Method:    getStartByte
- * Signature: (Lcom/itsaky/androidide/treesitter/TSNode;)I
+ * Signature: (Lcom/zerostudio/idea/treesitter/TSNode;)I
  */
-JNIEXPORT jint JNICALL Java_com_itsaky_androidide_treesitter_TSNode_00024Native_getStartByte
+JNIEXPORT jint JNICALL Java_com_zerostudio_idea_treesitter_TSNode_00024Native_getStartByte
   (JNIEnv *env, jclass clazz, jobject);
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSNode.Native
+ * Class:     com.zerostudio.idea.treesitter.TSNode.Native
  * Method:    getEndByte
- * Signature: (Lcom/itsaky/androidide/treesitter/TSNode;)I
+ * Signature: (Lcom/zerostudio/idea/treesitter/TSNode;)I
  */
-JNIEXPORT jint JNICALL Java_com_itsaky_androidide_treesitter_TSNode_00024Native_getEndByte
+JNIEXPORT jint JNICALL Java_com_zerostudio_idea_treesitter_TSNode_00024Native_getEndByte
   (JNIEnv *env, jclass clazz, jobject);
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSNode.Native
+ * Class:     com.zerostudio.idea.treesitter.TSNode.Native
  * Method:    getStartPoint
- * Signature: (Lcom/itsaky/androidide/treesitter/TSNode;)Lcom/itsaky/androidide/treesitter/TSPoint;
+ * Signature: (Lcom/zerostudio/idea/treesitter/TSNode;)Lcom/zerostudio/idea/treesitter/TSPoint;
  */
-JNIEXPORT jobject JNICALL Java_com_itsaky_androidide_treesitter_TSNode_00024Native_getStartPoint
+JNIEXPORT jobject JNICALL Java_com_zerostudio_idea_treesitter_TSNode_00024Native_getStartPoint
   (JNIEnv *env, jclass clazz, jobject);
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSNode.Native
+ * Class:     com.zerostudio.idea.treesitter.TSNode.Native
  * Method:    getEndPoint
- * Signature: (Lcom/itsaky/androidide/treesitter/TSNode;)Lcom/itsaky/androidide/treesitter/TSPoint;
+ * Signature: (Lcom/zerostudio/idea/treesitter/TSNode;)Lcom/zerostudio/idea/treesitter/TSPoint;
  */
-JNIEXPORT jobject JNICALL Java_com_itsaky_androidide_treesitter_TSNode_00024Native_getEndPoint
+JNIEXPORT jobject JNICALL Java_com_zerostudio_idea_treesitter_TSNode_00024Native_getEndPoint
   (JNIEnv *env, jclass clazz, jobject);
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSNode.Native
+ * Class:     com.zerostudio.idea.treesitter.TSNode.Native
  * Method:    getType
- * Signature: (Lcom/itsaky/androidide/treesitter/TSNode;)Ljava/lang/String;
+ * Signature: (Lcom/zerostudio/idea/treesitter/TSNode;)Ljava/lang/String;
  */
-JNIEXPORT jstring JNICALL Java_com_itsaky_androidide_treesitter_TSNode_00024Native_getType
+JNIEXPORT jstring JNICALL Java_com_zerostudio_idea_treesitter_TSNode_00024Native_getType
   (JNIEnv *env, jclass clazz, jobject);
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSNode.Native
+ * Class:     com.zerostudio.idea.treesitter.TSNode.Native
  * Method:    getSymbol
- * Signature: (Lcom/itsaky/androidide/treesitter/TSNode;)S
+ * Signature: (Lcom/zerostudio/idea/treesitter/TSNode;)S
  */
-JNIEXPORT jshort JNICALL Java_com_itsaky_androidide_treesitter_TSNode_00024Native_getSymbol
+JNIEXPORT jshort JNICALL Java_com_zerostudio_idea_treesitter_TSNode_00024Native_getSymbol
   (JNIEnv *env, jclass clazz, jobject);
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSNode.Native
+ * Class:     com.zerostudio.idea.treesitter.TSNode.Native
  * Method:    getGrammarSymbol
- * Signature: (Lcom/itsaky/androidide/treesitter/TSNode;)S
+ * Signature: (Lcom/zerostudio/idea/treesitter/TSNode;)S
  */
-JNIEXPORT jshort JNICALL Java_com_itsaky_androidide_treesitter_TSNode_00024Native_getGrammarSymbol
+JNIEXPORT jshort JNICALL Java_com_zerostudio_idea_treesitter_TSNode_00024Native_getGrammarSymbol
   (JNIEnv *env, jclass clazz, jobject);
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSNode.Native
+ * Class:     com.zerostudio.idea.treesitter.TSNode.Native
  * Method:    isNull
- * Signature: (Lcom/itsaky/androidide/treesitter/TSNode;)Z
+ * Signature: (Lcom/zerostudio/idea/treesitter/TSNode;)Z
  */
-JNIEXPORT jboolean JNICALL Java_com_itsaky_androidide_treesitter_TSNode_00024Native_isNull
+JNIEXPORT jboolean JNICALL Java_com_zerostudio_idea_treesitter_TSNode_00024Native_isNull
   (JNIEnv *env, jclass clazz, jobject);
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSNode.Native
+ * Class:     com.zerostudio.idea.treesitter.TSNode.Native
  * Method:    isNamed
- * Signature: (Lcom/itsaky/androidide/treesitter/TSNode;)Z
+ * Signature: (Lcom/zerostudio/idea/treesitter/TSNode;)Z
  */
-JNIEXPORT jboolean JNICALL Java_com_itsaky_androidide_treesitter_TSNode_00024Native_isNamed
+JNIEXPORT jboolean JNICALL Java_com_zerostudio_idea_treesitter_TSNode_00024Native_isNamed
   (JNIEnv *env, jclass clazz, jobject);
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSNode.Native
+ * Class:     com.zerostudio.idea.treesitter.TSNode.Native
  * Method:    isExtra
- * Signature: (Lcom/itsaky/androidide/treesitter/TSNode;)Z
+ * Signature: (Lcom/zerostudio/idea/treesitter/TSNode;)Z
  */
-JNIEXPORT jboolean JNICALL Java_com_itsaky_androidide_treesitter_TSNode_00024Native_isExtra
+JNIEXPORT jboolean JNICALL Java_com_zerostudio_idea_treesitter_TSNode_00024Native_isExtra
   (JNIEnv *env, jclass clazz, jobject);
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSNode.Native
+ * Class:     com.zerostudio.idea.treesitter.TSNode.Native
  * Method:    isMissing
- * Signature: (Lcom/itsaky/androidide/treesitter/TSNode;)Z
+ * Signature: (Lcom/zerostudio/idea/treesitter/TSNode;)Z
  */
-JNIEXPORT jboolean JNICALL Java_com_itsaky_androidide_treesitter_TSNode_00024Native_isMissing
+JNIEXPORT jboolean JNICALL Java_com_zerostudio_idea_treesitter_TSNode_00024Native_isMissing
   (JNIEnv *env, jclass clazz, jobject);
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSNode.Native
+ * Class:     com.zerostudio.idea.treesitter.TSNode.Native
  * Method:    hasChanges
- * Signature: (Lcom/itsaky/androidide/treesitter/TSNode;)Z
+ * Signature: (Lcom/zerostudio/idea/treesitter/TSNode;)Z
  */
-JNIEXPORT jboolean JNICALL Java_com_itsaky_androidide_treesitter_TSNode_00024Native_hasChanges
+JNIEXPORT jboolean JNICALL Java_com_zerostudio_idea_treesitter_TSNode_00024Native_hasChanges
   (JNIEnv *env, jclass clazz, jobject);
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSNode.Native
+ * Class:     com.zerostudio.idea.treesitter.TSNode.Native
  * Method:    hasErrors
- * Signature: (Lcom/itsaky/androidide/treesitter/TSNode;)Z
+ * Signature: (Lcom/zerostudio/idea/treesitter/TSNode;)Z
  */
-JNIEXPORT jboolean JNICALL Java_com_itsaky_androidide_treesitter_TSNode_00024Native_hasErrors
+JNIEXPORT jboolean JNICALL Java_com_zerostudio_idea_treesitter_TSNode_00024Native_hasErrors
   (JNIEnv *env, jclass clazz, jobject);
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSNode.Native
+ * Class:     com.zerostudio.idea.treesitter.TSNode.Native
  * Method:    isError
- * Signature: (Lcom/itsaky/androidide/treesitter/TSNode;)Z
+ * Signature: (Lcom/zerostudio/idea/treesitter/TSNode;)Z
  */
-JNIEXPORT jboolean JNICALL Java_com_itsaky_androidide_treesitter_TSNode_00024Native_isError
+JNIEXPORT jboolean JNICALL Java_com_zerostudio_idea_treesitter_TSNode_00024Native_isError
   (JNIEnv *env, jclass clazz, jobject);
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSNode.Native
+ * Class:     com.zerostudio.idea.treesitter.TSNode.Native
  * Method:    getParseState
- * Signature: (Lcom/itsaky/androidide/treesitter/TSNode;)S
+ * Signature: (Lcom/zerostudio/idea/treesitter/TSNode;)S
  */
-JNIEXPORT jshort JNICALL Java_com_itsaky_androidide_treesitter_TSNode_00024Native_getParseState
+JNIEXPORT jshort JNICALL Java_com_zerostudio_idea_treesitter_TSNode_00024Native_getParseState
   (JNIEnv *env, jclass clazz, jobject);
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSNode.Native
+ * Class:     com.zerostudio.idea.treesitter.TSNode.Native
  * Method:    edit
- * Signature: (Lcom/itsaky/androidide/treesitter/TSNode;Lcom/itsaky/androidide/treesitter/TSInputEdit;)V
+ * Signature: (Lcom/zerostudio/idea/treesitter/TSNode;Lcom/zerostudio/idea/treesitter/TSInputEdit;)V
  */
-JNIEXPORT void JNICALL Java_com_itsaky_androidide_treesitter_TSNode_00024Native_edit
+JNIEXPORT void JNICALL Java_com_zerostudio_idea_treesitter_TSNode_00024Native_edit
   (JNIEnv *env, jclass clazz, jobject, jobject);
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSNode.Native
+ * Class:     com.zerostudio.idea.treesitter.TSNode.Native
  * Method:    getNextParseState
- * Signature: (Lcom/itsaky/androidide/treesitter/TSNode;)S
+ * Signature: (Lcom/zerostudio/idea/treesitter/TSNode;)S
  */
-JNIEXPORT jshort JNICALL Java_com_itsaky_androidide_treesitter_TSNode_00024Native_getNextParseState
+JNIEXPORT jshort JNICALL Java_com_zerostudio_idea_treesitter_TSNode_00024Native_getNextParseState
   (JNIEnv *env, jclass clazz, jobject);
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSNode.Native
+ * Class:     com.zerostudio.idea.treesitter.TSNode.Native
  * Method:    getDescendantCount
- * Signature: (Lcom/itsaky/androidide/treesitter/TSNode;)I
+ * Signature: (Lcom/zerostudio/idea/treesitter/TSNode;)I
  */
-JNIEXPORT jint JNICALL Java_com_itsaky_androidide_treesitter_TSNode_00024Native_getDescendantCount
+JNIEXPORT jint JNICALL Java_com_zerostudio_idea_treesitter_TSNode_00024Native_getDescendantCount
   (JNIEnv *env, jclass clazz, jobject);
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSNode.Native
+ * Class:     com.zerostudio.idea.treesitter.TSNode.Native
  * Method:    getGrammarType
- * Signature: (Lcom/itsaky/androidide/treesitter/TSNode;)Ljava/lang/String;
+ * Signature: (Lcom/zerostudio/idea/treesitter/TSNode;)Ljava/lang/String;
  */
-JNIEXPORT jstring JNICALL Java_com_itsaky_androidide_treesitter_TSNode_00024Native_getGrammarType
+JNIEXPORT jstring JNICALL Java_com_zerostudio_idea_treesitter_TSNode_00024Native_getGrammarType
   (JNIEnv *env, jclass clazz, jobject);
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSNode.Native
+ * Class:     com.zerostudio.idea.treesitter.TSNode.Native
  * Method:    getLanguage
- * Signature: (Lcom/itsaky/androidide/treesitter/TSNode;)J
+ * Signature: (Lcom/zerostudio/idea/treesitter/TSNode;)J
  */
-JNIEXPORT jlong JNICALL Java_com_itsaky_androidide_treesitter_TSNode_00024Native_getLanguage
+JNIEXPORT jlong JNICALL Java_com_zerostudio_idea_treesitter_TSNode_00024Native_getLanguage
   (JNIEnv *env, jclass clazz, jobject);
 
 #ifdef __cplusplus
 }
 #endif
 
-#ifndef _Included_com_itsaky_androidide_treesitter_TSNode__Native_METHOD_SIGNATURES
-#define _Included_com_itsaky_androidide_treesitter_TSNode__Native_METHOD_SIGNATURES
+#ifndef _Included_com_zerostudio_idea_treesitter_TSNode__Native_METHOD_SIGNATURES
+#define _Included_com_zerostudio_idea_treesitter_TSNode__Native_METHOD_SIGNATURES
 
-// Index of method canAccess of class com.itsaky.androidide.treesitter.TSNode.Native in _TSNode_Native_METHODS array
+// Index of method canAccess of class com.zerostudio.idea.treesitter.TSNode.Native in _TSNode_Native_METHODS array
 #define TSNode_Native_canAccess__ARR_IDX 0
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSNode.Native
+ * Class:     com.zerostudio.idea.treesitter.TSNode.Native
  * Method:    canAccess
  * Signature: (J)Z
  */
@@ -387,603 +387,603 @@ static JNINativeMethod TSNode_Native_canAccess= {
     .fnPtr = nullptr
 };
 
-// Index of method getParent of class com.itsaky.androidide.treesitter.TSNode.Native in _TSNode_Native_METHODS array
+// Index of method getParent of class com.zerostudio.idea.treesitter.TSNode.Native in _TSNode_Native_METHODS array
 #define TSNode_Native_getParent__ARR_IDX 1
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSNode.Native
+ * Class:     com.zerostudio.idea.treesitter.TSNode.Native
  * Method:    getParent
- * Signature: (Lcom/itsaky/androidide/treesitter/TSNode;)Lcom/itsaky/androidide/treesitter/TSNode;
+ * Signature: (Lcom/zerostudio/idea/treesitter/TSNode;)Lcom/zerostudio/idea/treesitter/TSNode;
  */
 static JNINativeMethod TSNode_Native_getParent= {
     .name = "getParent",
-    .signature = "(Lcom/itsaky/androidide/treesitter/TSNode;)Lcom/itsaky/androidide/treesitter/TSNode;",
+    .signature = "(Lcom/zerostudio/idea/treesitter/TSNode;)Lcom/zerostudio/idea/treesitter/TSNode;",
     .fnPtr = nullptr
 };
 
-// Index of method childWithDescendant of class com.itsaky.androidide.treesitter.TSNode.Native in _TSNode_Native_METHODS array
+// Index of method childWithDescendant of class com.zerostudio.idea.treesitter.TSNode.Native in _TSNode_Native_METHODS array
 #define TSNode_Native_childWithDescendant__ARR_IDX 2
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSNode.Native
+ * Class:     com.zerostudio.idea.treesitter.TSNode.Native
  * Method:    childWithDescendant
- * Signature: (Lcom/itsaky/androidide/treesitter/TSNode;Lcom/itsaky/androidide/treesitter/TSNode;)Lcom/itsaky/androidide/treesitter/TSNode;
+ * Signature: (Lcom/zerostudio/idea/treesitter/TSNode;Lcom/zerostudio/idea/treesitter/TSNode;)Lcom/zerostudio/idea/treesitter/TSNode;
  */
 static JNINativeMethod TSNode_Native_childWithDescendant= {
     .name = "childWithDescendant",
-    .signature = "(Lcom/itsaky/androidide/treesitter/TSNode;Lcom/itsaky/androidide/treesitter/TSNode;)Lcom/itsaky/androidide/treesitter/TSNode;",
+    .signature = "(Lcom/zerostudio/idea/treesitter/TSNode;Lcom/zerostudio/idea/treesitter/TSNode;)Lcom/zerostudio/idea/treesitter/TSNode;",
     .fnPtr = nullptr
 };
 
-// Index of method getChildAt of class com.itsaky.androidide.treesitter.TSNode.Native in _TSNode_Native_METHODS array
+// Index of method getChildAt of class com.zerostudio.idea.treesitter.TSNode.Native in _TSNode_Native_METHODS array
 #define TSNode_Native_getChildAt__ARR_IDX 3
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSNode.Native
+ * Class:     com.zerostudio.idea.treesitter.TSNode.Native
  * Method:    getChildAt
- * Signature: (Lcom/itsaky/androidide/treesitter/TSNode;I)Lcom/itsaky/androidide/treesitter/TSNode;
+ * Signature: (Lcom/zerostudio/idea/treesitter/TSNode;I)Lcom/zerostudio/idea/treesitter/TSNode;
  */
 static JNINativeMethod TSNode_Native_getChildAt= {
     .name = "getChildAt",
-    .signature = "(Lcom/itsaky/androidide/treesitter/TSNode;I)Lcom/itsaky/androidide/treesitter/TSNode;",
+    .signature = "(Lcom/zerostudio/idea/treesitter/TSNode;I)Lcom/zerostudio/idea/treesitter/TSNode;",
     .fnPtr = nullptr
 };
 
-// Index of method getNamedChildAt of class com.itsaky.androidide.treesitter.TSNode.Native in _TSNode_Native_METHODS array
+// Index of method getNamedChildAt of class com.zerostudio.idea.treesitter.TSNode.Native in _TSNode_Native_METHODS array
 #define TSNode_Native_getNamedChildAt__ARR_IDX 4
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSNode.Native
+ * Class:     com.zerostudio.idea.treesitter.TSNode.Native
  * Method:    getNamedChildAt
- * Signature: (Lcom/itsaky/androidide/treesitter/TSNode;I)Lcom/itsaky/androidide/treesitter/TSNode;
+ * Signature: (Lcom/zerostudio/idea/treesitter/TSNode;I)Lcom/zerostudio/idea/treesitter/TSNode;
  */
 static JNINativeMethod TSNode_Native_getNamedChildAt= {
     .name = "getNamedChildAt",
-    .signature = "(Lcom/itsaky/androidide/treesitter/TSNode;I)Lcom/itsaky/androidide/treesitter/TSNode;",
+    .signature = "(Lcom/zerostudio/idea/treesitter/TSNode;I)Lcom/zerostudio/idea/treesitter/TSNode;",
     .fnPtr = nullptr
 };
 
-// Index of method getChildByFieldName of class com.itsaky.androidide.treesitter.TSNode.Native in _TSNode_Native_METHODS array
+// Index of method getChildByFieldName of class com.zerostudio.idea.treesitter.TSNode.Native in _TSNode_Native_METHODS array
 #define TSNode_Native_getChildByFieldName__ARR_IDX 5
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSNode.Native
+ * Class:     com.zerostudio.idea.treesitter.TSNode.Native
  * Method:    getChildByFieldName
- * Signature: (Lcom/itsaky/androidide/treesitter/TSNode;[BI)Lcom/itsaky/androidide/treesitter/TSNode;
+ * Signature: (Lcom/zerostudio/idea/treesitter/TSNode;[BI)Lcom/zerostudio/idea/treesitter/TSNode;
  */
 static JNINativeMethod TSNode_Native_getChildByFieldName= {
     .name = "getChildByFieldName",
-    .signature = "(Lcom/itsaky/androidide/treesitter/TSNode;[BI)Lcom/itsaky/androidide/treesitter/TSNode;",
+    .signature = "(Lcom/zerostudio/idea/treesitter/TSNode;[BI)Lcom/zerostudio/idea/treesitter/TSNode;",
     .fnPtr = nullptr
 };
 
-// Index of method getFieldNameForChild of class com.itsaky.androidide.treesitter.TSNode.Native in _TSNode_Native_METHODS array
+// Index of method getFieldNameForChild of class com.zerostudio.idea.treesitter.TSNode.Native in _TSNode_Native_METHODS array
 #define TSNode_Native_getFieldNameForChild__ARR_IDX 6
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSNode.Native
+ * Class:     com.zerostudio.idea.treesitter.TSNode.Native
  * Method:    getFieldNameForChild
- * Signature: (Lcom/itsaky/androidide/treesitter/TSNode;I)Ljava/lang/String;
+ * Signature: (Lcom/zerostudio/idea/treesitter/TSNode;I)Ljava/lang/String;
  */
 static JNINativeMethod TSNode_Native_getFieldNameForChild= {
     .name = "getFieldNameForChild",
-    .signature = "(Lcom/itsaky/androidide/treesitter/TSNode;I)Ljava/lang/String;",
+    .signature = "(Lcom/zerostudio/idea/treesitter/TSNode;I)Ljava/lang/String;",
     .fnPtr = nullptr
 };
 
-// Index of method fieldNameForNamedChild of class com.itsaky.androidide.treesitter.TSNode.Native in _TSNode_Native_METHODS array
+// Index of method fieldNameForNamedChild of class com.zerostudio.idea.treesitter.TSNode.Native in _TSNode_Native_METHODS array
 #define TSNode_Native_fieldNameForNamedChild__ARR_IDX 7
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSNode.Native
+ * Class:     com.zerostudio.idea.treesitter.TSNode.Native
  * Method:    fieldNameForNamedChild
- * Signature: (Lcom/itsaky/androidide/treesitter/TSNode;I)Ljava/lang/String;
+ * Signature: (Lcom/zerostudio/idea/treesitter/TSNode;I)Ljava/lang/String;
  */
 static JNINativeMethod TSNode_Native_fieldNameForNamedChild= {
     .name = "fieldNameForNamedChild",
-    .signature = "(Lcom/itsaky/androidide/treesitter/TSNode;I)Ljava/lang/String;",
+    .signature = "(Lcom/zerostudio/idea/treesitter/TSNode;I)Ljava/lang/String;",
     .fnPtr = nullptr
 };
 
-// Index of method getChildByFieldId of class com.itsaky.androidide.treesitter.TSNode.Native in _TSNode_Native_METHODS array
+// Index of method getChildByFieldId of class com.zerostudio.idea.treesitter.TSNode.Native in _TSNode_Native_METHODS array
 #define TSNode_Native_getChildByFieldId__ARR_IDX 8
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSNode.Native
+ * Class:     com.zerostudio.idea.treesitter.TSNode.Native
  * Method:    getChildByFieldId
- * Signature: (Lcom/itsaky/androidide/treesitter/TSNode;I)Lcom/itsaky/androidide/treesitter/TSNode;
+ * Signature: (Lcom/zerostudio/idea/treesitter/TSNode;I)Lcom/zerostudio/idea/treesitter/TSNode;
  */
 static JNINativeMethod TSNode_Native_getChildByFieldId= {
     .name = "getChildByFieldId",
-    .signature = "(Lcom/itsaky/androidide/treesitter/TSNode;I)Lcom/itsaky/androidide/treesitter/TSNode;",
+    .signature = "(Lcom/zerostudio/idea/treesitter/TSNode;I)Lcom/zerostudio/idea/treesitter/TSNode;",
     .fnPtr = nullptr
 };
 
-// Index of method getNextSibling of class com.itsaky.androidide.treesitter.TSNode.Native in _TSNode_Native_METHODS array
+// Index of method getNextSibling of class com.zerostudio.idea.treesitter.TSNode.Native in _TSNode_Native_METHODS array
 #define TSNode_Native_getNextSibling__ARR_IDX 9
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSNode.Native
+ * Class:     com.zerostudio.idea.treesitter.TSNode.Native
  * Method:    getNextSibling
- * Signature: (Lcom/itsaky/androidide/treesitter/TSNode;)Lcom/itsaky/androidide/treesitter/TSNode;
+ * Signature: (Lcom/zerostudio/idea/treesitter/TSNode;)Lcom/zerostudio/idea/treesitter/TSNode;
  */
 static JNINativeMethod TSNode_Native_getNextSibling= {
     .name = "getNextSibling",
-    .signature = "(Lcom/itsaky/androidide/treesitter/TSNode;)Lcom/itsaky/androidide/treesitter/TSNode;",
+    .signature = "(Lcom/zerostudio/idea/treesitter/TSNode;)Lcom/zerostudio/idea/treesitter/TSNode;",
     .fnPtr = nullptr
 };
 
-// Index of method getPreviousSibling of class com.itsaky.androidide.treesitter.TSNode.Native in _TSNode_Native_METHODS array
+// Index of method getPreviousSibling of class com.zerostudio.idea.treesitter.TSNode.Native in _TSNode_Native_METHODS array
 #define TSNode_Native_getPreviousSibling__ARR_IDX 10
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSNode.Native
+ * Class:     com.zerostudio.idea.treesitter.TSNode.Native
  * Method:    getPreviousSibling
- * Signature: (Lcom/itsaky/androidide/treesitter/TSNode;)Lcom/itsaky/androidide/treesitter/TSNode;
+ * Signature: (Lcom/zerostudio/idea/treesitter/TSNode;)Lcom/zerostudio/idea/treesitter/TSNode;
  */
 static JNINativeMethod TSNode_Native_getPreviousSibling= {
     .name = "getPreviousSibling",
-    .signature = "(Lcom/itsaky/androidide/treesitter/TSNode;)Lcom/itsaky/androidide/treesitter/TSNode;",
+    .signature = "(Lcom/zerostudio/idea/treesitter/TSNode;)Lcom/zerostudio/idea/treesitter/TSNode;",
     .fnPtr = nullptr
 };
 
-// Index of method getNextNamedSibling of class com.itsaky.androidide.treesitter.TSNode.Native in _TSNode_Native_METHODS array
+// Index of method getNextNamedSibling of class com.zerostudio.idea.treesitter.TSNode.Native in _TSNode_Native_METHODS array
 #define TSNode_Native_getNextNamedSibling__ARR_IDX 11
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSNode.Native
+ * Class:     com.zerostudio.idea.treesitter.TSNode.Native
  * Method:    getNextNamedSibling
- * Signature: (Lcom/itsaky/androidide/treesitter/TSNode;)Lcom/itsaky/androidide/treesitter/TSNode;
+ * Signature: (Lcom/zerostudio/idea/treesitter/TSNode;)Lcom/zerostudio/idea/treesitter/TSNode;
  */
 static JNINativeMethod TSNode_Native_getNextNamedSibling= {
     .name = "getNextNamedSibling",
-    .signature = "(Lcom/itsaky/androidide/treesitter/TSNode;)Lcom/itsaky/androidide/treesitter/TSNode;",
+    .signature = "(Lcom/zerostudio/idea/treesitter/TSNode;)Lcom/zerostudio/idea/treesitter/TSNode;",
     .fnPtr = nullptr
 };
 
-// Index of method getPreviousNamedSibling of class com.itsaky.androidide.treesitter.TSNode.Native in _TSNode_Native_METHODS array
+// Index of method getPreviousNamedSibling of class com.zerostudio.idea.treesitter.TSNode.Native in _TSNode_Native_METHODS array
 #define TSNode_Native_getPreviousNamedSibling__ARR_IDX 12
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSNode.Native
+ * Class:     com.zerostudio.idea.treesitter.TSNode.Native
  * Method:    getPreviousNamedSibling
- * Signature: (Lcom/itsaky/androidide/treesitter/TSNode;)Lcom/itsaky/androidide/treesitter/TSNode;
+ * Signature: (Lcom/zerostudio/idea/treesitter/TSNode;)Lcom/zerostudio/idea/treesitter/TSNode;
  */
 static JNINativeMethod TSNode_Native_getPreviousNamedSibling= {
     .name = "getPreviousNamedSibling",
-    .signature = "(Lcom/itsaky/androidide/treesitter/TSNode;)Lcom/itsaky/androidide/treesitter/TSNode;",
+    .signature = "(Lcom/zerostudio/idea/treesitter/TSNode;)Lcom/zerostudio/idea/treesitter/TSNode;",
     .fnPtr = nullptr
 };
 
-// Index of method getFirstChildForByte of class com.itsaky.androidide.treesitter.TSNode.Native in _TSNode_Native_METHODS array
+// Index of method getFirstChildForByte of class com.zerostudio.idea.treesitter.TSNode.Native in _TSNode_Native_METHODS array
 #define TSNode_Native_getFirstChildForByte__ARR_IDX 13
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSNode.Native
+ * Class:     com.zerostudio.idea.treesitter.TSNode.Native
  * Method:    getFirstChildForByte
- * Signature: (Lcom/itsaky/androidide/treesitter/TSNode;I)Lcom/itsaky/androidide/treesitter/TSNode;
+ * Signature: (Lcom/zerostudio/idea/treesitter/TSNode;I)Lcom/zerostudio/idea/treesitter/TSNode;
  */
 static JNINativeMethod TSNode_Native_getFirstChildForByte= {
     .name = "getFirstChildForByte",
-    .signature = "(Lcom/itsaky/androidide/treesitter/TSNode;I)Lcom/itsaky/androidide/treesitter/TSNode;",
+    .signature = "(Lcom/zerostudio/idea/treesitter/TSNode;I)Lcom/zerostudio/idea/treesitter/TSNode;",
     .fnPtr = nullptr
 };
 
-// Index of method getFirstNamedChildForByte of class com.itsaky.androidide.treesitter.TSNode.Native in _TSNode_Native_METHODS array
+// Index of method getFirstNamedChildForByte of class com.zerostudio.idea.treesitter.TSNode.Native in _TSNode_Native_METHODS array
 #define TSNode_Native_getFirstNamedChildForByte__ARR_IDX 14
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSNode.Native
+ * Class:     com.zerostudio.idea.treesitter.TSNode.Native
  * Method:    getFirstNamedChildForByte
- * Signature: (Lcom/itsaky/androidide/treesitter/TSNode;I)Lcom/itsaky/androidide/treesitter/TSNode;
+ * Signature: (Lcom/zerostudio/idea/treesitter/TSNode;I)Lcom/zerostudio/idea/treesitter/TSNode;
  */
 static JNINativeMethod TSNode_Native_getFirstNamedChildForByte= {
     .name = "getFirstNamedChildForByte",
-    .signature = "(Lcom/itsaky/androidide/treesitter/TSNode;I)Lcom/itsaky/androidide/treesitter/TSNode;",
+    .signature = "(Lcom/zerostudio/idea/treesitter/TSNode;I)Lcom/zerostudio/idea/treesitter/TSNode;",
     .fnPtr = nullptr
 };
 
-// Index of method getDescendantForByteRange of class com.itsaky.androidide.treesitter.TSNode.Native in _TSNode_Native_METHODS array
+// Index of method getDescendantForByteRange of class com.zerostudio.idea.treesitter.TSNode.Native in _TSNode_Native_METHODS array
 #define TSNode_Native_getDescendantForByteRange__ARR_IDX 15
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSNode.Native
+ * Class:     com.zerostudio.idea.treesitter.TSNode.Native
  * Method:    getDescendantForByteRange
- * Signature: (Lcom/itsaky/androidide/treesitter/TSNode;II)Lcom/itsaky/androidide/treesitter/TSNode;
+ * Signature: (Lcom/zerostudio/idea/treesitter/TSNode;II)Lcom/zerostudio/idea/treesitter/TSNode;
  */
 static JNINativeMethod TSNode_Native_getDescendantForByteRange= {
     .name = "getDescendantForByteRange",
-    .signature = "(Lcom/itsaky/androidide/treesitter/TSNode;II)Lcom/itsaky/androidide/treesitter/TSNode;",
+    .signature = "(Lcom/zerostudio/idea/treesitter/TSNode;II)Lcom/zerostudio/idea/treesitter/TSNode;",
     .fnPtr = nullptr
 };
 
-// Index of method getDescendantForPointRange of class com.itsaky.androidide.treesitter.TSNode.Native in _TSNode_Native_METHODS array
+// Index of method getDescendantForPointRange of class com.zerostudio.idea.treesitter.TSNode.Native in _TSNode_Native_METHODS array
 #define TSNode_Native_getDescendantForPointRange__ARR_IDX 16
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSNode.Native
+ * Class:     com.zerostudio.idea.treesitter.TSNode.Native
  * Method:    getDescendantForPointRange
- * Signature: (Lcom/itsaky/androidide/treesitter/TSNode;Lcom/itsaky/androidide/treesitter/TSPoint;Lcom/itsaky/androidide/treesitter/TSPoint;)Lcom/itsaky/androidide/treesitter/TSNode;
+ * Signature: (Lcom/zerostudio/idea/treesitter/TSNode;Lcom/zerostudio/idea/treesitter/TSPoint;Lcom/zerostudio/idea/treesitter/TSPoint;)Lcom/zerostudio/idea/treesitter/TSNode;
  */
 static JNINativeMethod TSNode_Native_getDescendantForPointRange= {
     .name = "getDescendantForPointRange",
-    .signature = "(Lcom/itsaky/androidide/treesitter/TSNode;Lcom/itsaky/androidide/treesitter/TSPoint;Lcom/itsaky/androidide/treesitter/TSPoint;)Lcom/itsaky/androidide/treesitter/TSNode;",
+    .signature = "(Lcom/zerostudio/idea/treesitter/TSNode;Lcom/zerostudio/idea/treesitter/TSPoint;Lcom/zerostudio/idea/treesitter/TSPoint;)Lcom/zerostudio/idea/treesitter/TSNode;",
     .fnPtr = nullptr
 };
 
-// Index of method getNamedDescendantForByteRange of class com.itsaky.androidide.treesitter.TSNode.Native in _TSNode_Native_METHODS array
+// Index of method getNamedDescendantForByteRange of class com.zerostudio.idea.treesitter.TSNode.Native in _TSNode_Native_METHODS array
 #define TSNode_Native_getNamedDescendantForByteRange__ARR_IDX 17
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSNode.Native
+ * Class:     com.zerostudio.idea.treesitter.TSNode.Native
  * Method:    getNamedDescendantForByteRange
- * Signature: (Lcom/itsaky/androidide/treesitter/TSNode;II)Lcom/itsaky/androidide/treesitter/TSNode;
+ * Signature: (Lcom/zerostudio/idea/treesitter/TSNode;II)Lcom/zerostudio/idea/treesitter/TSNode;
  */
 static JNINativeMethod TSNode_Native_getNamedDescendantForByteRange= {
     .name = "getNamedDescendantForByteRange",
-    .signature = "(Lcom/itsaky/androidide/treesitter/TSNode;II)Lcom/itsaky/androidide/treesitter/TSNode;",
+    .signature = "(Lcom/zerostudio/idea/treesitter/TSNode;II)Lcom/zerostudio/idea/treesitter/TSNode;",
     .fnPtr = nullptr
 };
 
-// Index of method getNamedDescendantForPointRange of class com.itsaky.androidide.treesitter.TSNode.Native in _TSNode_Native_METHODS array
+// Index of method getNamedDescendantForPointRange of class com.zerostudio.idea.treesitter.TSNode.Native in _TSNode_Native_METHODS array
 #define TSNode_Native_getNamedDescendantForPointRange__ARR_IDX 18
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSNode.Native
+ * Class:     com.zerostudio.idea.treesitter.TSNode.Native
  * Method:    getNamedDescendantForPointRange
- * Signature: (Lcom/itsaky/androidide/treesitter/TSNode;Lcom/itsaky/androidide/treesitter/TSPoint;Lcom/itsaky/androidide/treesitter/TSPoint;)Lcom/itsaky/androidide/treesitter/TSNode;
+ * Signature: (Lcom/zerostudio/idea/treesitter/TSNode;Lcom/zerostudio/idea/treesitter/TSPoint;Lcom/zerostudio/idea/treesitter/TSPoint;)Lcom/zerostudio/idea/treesitter/TSNode;
  */
 static JNINativeMethod TSNode_Native_getNamedDescendantForPointRange= {
     .name = "getNamedDescendantForPointRange",
-    .signature = "(Lcom/itsaky/androidide/treesitter/TSNode;Lcom/itsaky/androidide/treesitter/TSPoint;Lcom/itsaky/androidide/treesitter/TSPoint;)Lcom/itsaky/androidide/treesitter/TSNode;",
+    .signature = "(Lcom/zerostudio/idea/treesitter/TSNode;Lcom/zerostudio/idea/treesitter/TSPoint;Lcom/zerostudio/idea/treesitter/TSPoint;)Lcom/zerostudio/idea/treesitter/TSNode;",
     .fnPtr = nullptr
 };
 
-// Index of method isEqualTo of class com.itsaky.androidide.treesitter.TSNode.Native in _TSNode_Native_METHODS array
+// Index of method isEqualTo of class com.zerostudio.idea.treesitter.TSNode.Native in _TSNode_Native_METHODS array
 #define TSNode_Native_isEqualTo__ARR_IDX 19
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSNode.Native
+ * Class:     com.zerostudio.idea.treesitter.TSNode.Native
  * Method:    isEqualTo
- * Signature: (Lcom/itsaky/androidide/treesitter/TSNode;Lcom/itsaky/androidide/treesitter/TSNode;)Z
+ * Signature: (Lcom/zerostudio/idea/treesitter/TSNode;Lcom/zerostudio/idea/treesitter/TSNode;)Z
  */
 static JNINativeMethod TSNode_Native_isEqualTo= {
     .name = "isEqualTo",
-    .signature = "(Lcom/itsaky/androidide/treesitter/TSNode;Lcom/itsaky/androidide/treesitter/TSNode;)Z",
+    .signature = "(Lcom/zerostudio/idea/treesitter/TSNode;Lcom/zerostudio/idea/treesitter/TSNode;)Z",
     .fnPtr = nullptr
 };
 
-// Index of method getChildCount of class com.itsaky.androidide.treesitter.TSNode.Native in _TSNode_Native_METHODS array
+// Index of method getChildCount of class com.zerostudio.idea.treesitter.TSNode.Native in _TSNode_Native_METHODS array
 #define TSNode_Native_getChildCount__ARR_IDX 20
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSNode.Native
+ * Class:     com.zerostudio.idea.treesitter.TSNode.Native
  * Method:    getChildCount
- * Signature: (Lcom/itsaky/androidide/treesitter/TSNode;)I
+ * Signature: (Lcom/zerostudio/idea/treesitter/TSNode;)I
  */
 static JNINativeMethod TSNode_Native_getChildCount= {
     .name = "getChildCount",
-    .signature = "(Lcom/itsaky/androidide/treesitter/TSNode;)I",
+    .signature = "(Lcom/zerostudio/idea/treesitter/TSNode;)I",
     .fnPtr = nullptr
 };
 
-// Index of method getNamedChildCount of class com.itsaky.androidide.treesitter.TSNode.Native in _TSNode_Native_METHODS array
+// Index of method getNamedChildCount of class com.zerostudio.idea.treesitter.TSNode.Native in _TSNode_Native_METHODS array
 #define TSNode_Native_getNamedChildCount__ARR_IDX 21
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSNode.Native
+ * Class:     com.zerostudio.idea.treesitter.TSNode.Native
  * Method:    getNamedChildCount
- * Signature: (Lcom/itsaky/androidide/treesitter/TSNode;)I
+ * Signature: (Lcom/zerostudio/idea/treesitter/TSNode;)I
  */
 static JNINativeMethod TSNode_Native_getNamedChildCount= {
     .name = "getNamedChildCount",
-    .signature = "(Lcom/itsaky/androidide/treesitter/TSNode;)I",
+    .signature = "(Lcom/zerostudio/idea/treesitter/TSNode;)I",
     .fnPtr = nullptr
 };
 
-// Index of method getNodeString of class com.itsaky.androidide.treesitter.TSNode.Native in _TSNode_Native_METHODS array
+// Index of method getNodeString of class com.zerostudio.idea.treesitter.TSNode.Native in _TSNode_Native_METHODS array
 #define TSNode_Native_getNodeString__ARR_IDX 22
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSNode.Native
+ * Class:     com.zerostudio.idea.treesitter.TSNode.Native
  * Method:    getNodeString
- * Signature: (Lcom/itsaky/androidide/treesitter/TSNode;)Ljava/lang/String;
+ * Signature: (Lcom/zerostudio/idea/treesitter/TSNode;)Ljava/lang/String;
  */
 static JNINativeMethod TSNode_Native_getNodeString= {
     .name = "getNodeString",
-    .signature = "(Lcom/itsaky/androidide/treesitter/TSNode;)Ljava/lang/String;",
+    .signature = "(Lcom/zerostudio/idea/treesitter/TSNode;)Ljava/lang/String;",
     .fnPtr = nullptr
 };
 
-// Index of method getStartByte of class com.itsaky.androidide.treesitter.TSNode.Native in _TSNode_Native_METHODS array
+// Index of method getStartByte of class com.zerostudio.idea.treesitter.TSNode.Native in _TSNode_Native_METHODS array
 #define TSNode_Native_getStartByte__ARR_IDX 23
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSNode.Native
+ * Class:     com.zerostudio.idea.treesitter.TSNode.Native
  * Method:    getStartByte
- * Signature: (Lcom/itsaky/androidide/treesitter/TSNode;)I
+ * Signature: (Lcom/zerostudio/idea/treesitter/TSNode;)I
  */
 static JNINativeMethod TSNode_Native_getStartByte= {
     .name = "getStartByte",
-    .signature = "(Lcom/itsaky/androidide/treesitter/TSNode;)I",
+    .signature = "(Lcom/zerostudio/idea/treesitter/TSNode;)I",
     .fnPtr = nullptr
 };
 
-// Index of method getEndByte of class com.itsaky.androidide.treesitter.TSNode.Native in _TSNode_Native_METHODS array
+// Index of method getEndByte of class com.zerostudio.idea.treesitter.TSNode.Native in _TSNode_Native_METHODS array
 #define TSNode_Native_getEndByte__ARR_IDX 24
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSNode.Native
+ * Class:     com.zerostudio.idea.treesitter.TSNode.Native
  * Method:    getEndByte
- * Signature: (Lcom/itsaky/androidide/treesitter/TSNode;)I
+ * Signature: (Lcom/zerostudio/idea/treesitter/TSNode;)I
  */
 static JNINativeMethod TSNode_Native_getEndByte= {
     .name = "getEndByte",
-    .signature = "(Lcom/itsaky/androidide/treesitter/TSNode;)I",
+    .signature = "(Lcom/zerostudio/idea/treesitter/TSNode;)I",
     .fnPtr = nullptr
 };
 
-// Index of method getStartPoint of class com.itsaky.androidide.treesitter.TSNode.Native in _TSNode_Native_METHODS array
+// Index of method getStartPoint of class com.zerostudio.idea.treesitter.TSNode.Native in _TSNode_Native_METHODS array
 #define TSNode_Native_getStartPoint__ARR_IDX 25
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSNode.Native
+ * Class:     com.zerostudio.idea.treesitter.TSNode.Native
  * Method:    getStartPoint
- * Signature: (Lcom/itsaky/androidide/treesitter/TSNode;)Lcom/itsaky/androidide/treesitter/TSPoint;
+ * Signature: (Lcom/zerostudio/idea/treesitter/TSNode;)Lcom/zerostudio/idea/treesitter/TSPoint;
  */
 static JNINativeMethod TSNode_Native_getStartPoint= {
     .name = "getStartPoint",
-    .signature = "(Lcom/itsaky/androidide/treesitter/TSNode;)Lcom/itsaky/androidide/treesitter/TSPoint;",
+    .signature = "(Lcom/zerostudio/idea/treesitter/TSNode;)Lcom/zerostudio/idea/treesitter/TSPoint;",
     .fnPtr = nullptr
 };
 
-// Index of method getEndPoint of class com.itsaky.androidide.treesitter.TSNode.Native in _TSNode_Native_METHODS array
+// Index of method getEndPoint of class com.zerostudio.idea.treesitter.TSNode.Native in _TSNode_Native_METHODS array
 #define TSNode_Native_getEndPoint__ARR_IDX 26
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSNode.Native
+ * Class:     com.zerostudio.idea.treesitter.TSNode.Native
  * Method:    getEndPoint
- * Signature: (Lcom/itsaky/androidide/treesitter/TSNode;)Lcom/itsaky/androidide/treesitter/TSPoint;
+ * Signature: (Lcom/zerostudio/idea/treesitter/TSNode;)Lcom/zerostudio/idea/treesitter/TSPoint;
  */
 static JNINativeMethod TSNode_Native_getEndPoint= {
     .name = "getEndPoint",
-    .signature = "(Lcom/itsaky/androidide/treesitter/TSNode;)Lcom/itsaky/androidide/treesitter/TSPoint;",
+    .signature = "(Lcom/zerostudio/idea/treesitter/TSNode;)Lcom/zerostudio/idea/treesitter/TSPoint;",
     .fnPtr = nullptr
 };
 
-// Index of method getType of class com.itsaky.androidide.treesitter.TSNode.Native in _TSNode_Native_METHODS array
+// Index of method getType of class com.zerostudio.idea.treesitter.TSNode.Native in _TSNode_Native_METHODS array
 #define TSNode_Native_getType__ARR_IDX 27
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSNode.Native
+ * Class:     com.zerostudio.idea.treesitter.TSNode.Native
  * Method:    getType
- * Signature: (Lcom/itsaky/androidide/treesitter/TSNode;)Ljava/lang/String;
+ * Signature: (Lcom/zerostudio/idea/treesitter/TSNode;)Ljava/lang/String;
  */
 static JNINativeMethod TSNode_Native_getType= {
     .name = "getType",
-    .signature = "(Lcom/itsaky/androidide/treesitter/TSNode;)Ljava/lang/String;",
+    .signature = "(Lcom/zerostudio/idea/treesitter/TSNode;)Ljava/lang/String;",
     .fnPtr = nullptr
 };
 
-// Index of method getSymbol of class com.itsaky.androidide.treesitter.TSNode.Native in _TSNode_Native_METHODS array
+// Index of method getSymbol of class com.zerostudio.idea.treesitter.TSNode.Native in _TSNode_Native_METHODS array
 #define TSNode_Native_getSymbol__ARR_IDX 28
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSNode.Native
+ * Class:     com.zerostudio.idea.treesitter.TSNode.Native
  * Method:    getSymbol
- * Signature: (Lcom/itsaky/androidide/treesitter/TSNode;)S
+ * Signature: (Lcom/zerostudio/idea/treesitter/TSNode;)S
  */
 static JNINativeMethod TSNode_Native_getSymbol= {
     .name = "getSymbol",
-    .signature = "(Lcom/itsaky/androidide/treesitter/TSNode;)S",
+    .signature = "(Lcom/zerostudio/idea/treesitter/TSNode;)S",
     .fnPtr = nullptr
 };
 
-// Index of method getGrammarSymbol of class com.itsaky.androidide.treesitter.TSNode.Native in _TSNode_Native_METHODS array
+// Index of method getGrammarSymbol of class com.zerostudio.idea.treesitter.TSNode.Native in _TSNode_Native_METHODS array
 #define TSNode_Native_getGrammarSymbol__ARR_IDX 29
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSNode.Native
+ * Class:     com.zerostudio.idea.treesitter.TSNode.Native
  * Method:    getGrammarSymbol
- * Signature: (Lcom/itsaky/androidide/treesitter/TSNode;)S
+ * Signature: (Lcom/zerostudio/idea/treesitter/TSNode;)S
  */
 static JNINativeMethod TSNode_Native_getGrammarSymbol= {
     .name = "getGrammarSymbol",
-    .signature = "(Lcom/itsaky/androidide/treesitter/TSNode;)S",
+    .signature = "(Lcom/zerostudio/idea/treesitter/TSNode;)S",
     .fnPtr = nullptr
 };
 
-// Index of method isNull of class com.itsaky.androidide.treesitter.TSNode.Native in _TSNode_Native_METHODS array
+// Index of method isNull of class com.zerostudio.idea.treesitter.TSNode.Native in _TSNode_Native_METHODS array
 #define TSNode_Native_isNull__ARR_IDX 30
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSNode.Native
+ * Class:     com.zerostudio.idea.treesitter.TSNode.Native
  * Method:    isNull
- * Signature: (Lcom/itsaky/androidide/treesitter/TSNode;)Z
+ * Signature: (Lcom/zerostudio/idea/treesitter/TSNode;)Z
  */
 static JNINativeMethod TSNode_Native_isNull= {
     .name = "isNull",
-    .signature = "(Lcom/itsaky/androidide/treesitter/TSNode;)Z",
+    .signature = "(Lcom/zerostudio/idea/treesitter/TSNode;)Z",
     .fnPtr = nullptr
 };
 
-// Index of method isNamed of class com.itsaky.androidide.treesitter.TSNode.Native in _TSNode_Native_METHODS array
+// Index of method isNamed of class com.zerostudio.idea.treesitter.TSNode.Native in _TSNode_Native_METHODS array
 #define TSNode_Native_isNamed__ARR_IDX 31
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSNode.Native
+ * Class:     com.zerostudio.idea.treesitter.TSNode.Native
  * Method:    isNamed
- * Signature: (Lcom/itsaky/androidide/treesitter/TSNode;)Z
+ * Signature: (Lcom/zerostudio/idea/treesitter/TSNode;)Z
  */
 static JNINativeMethod TSNode_Native_isNamed= {
     .name = "isNamed",
-    .signature = "(Lcom/itsaky/androidide/treesitter/TSNode;)Z",
+    .signature = "(Lcom/zerostudio/idea/treesitter/TSNode;)Z",
     .fnPtr = nullptr
 };
 
-// Index of method isExtra of class com.itsaky.androidide.treesitter.TSNode.Native in _TSNode_Native_METHODS array
+// Index of method isExtra of class com.zerostudio.idea.treesitter.TSNode.Native in _TSNode_Native_METHODS array
 #define TSNode_Native_isExtra__ARR_IDX 32
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSNode.Native
+ * Class:     com.zerostudio.idea.treesitter.TSNode.Native
  * Method:    isExtra
- * Signature: (Lcom/itsaky/androidide/treesitter/TSNode;)Z
+ * Signature: (Lcom/zerostudio/idea/treesitter/TSNode;)Z
  */
 static JNINativeMethod TSNode_Native_isExtra= {
     .name = "isExtra",
-    .signature = "(Lcom/itsaky/androidide/treesitter/TSNode;)Z",
+    .signature = "(Lcom/zerostudio/idea/treesitter/TSNode;)Z",
     .fnPtr = nullptr
 };
 
-// Index of method isMissing of class com.itsaky.androidide.treesitter.TSNode.Native in _TSNode_Native_METHODS array
+// Index of method isMissing of class com.zerostudio.idea.treesitter.TSNode.Native in _TSNode_Native_METHODS array
 #define TSNode_Native_isMissing__ARR_IDX 33
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSNode.Native
+ * Class:     com.zerostudio.idea.treesitter.TSNode.Native
  * Method:    isMissing
- * Signature: (Lcom/itsaky/androidide/treesitter/TSNode;)Z
+ * Signature: (Lcom/zerostudio/idea/treesitter/TSNode;)Z
  */
 static JNINativeMethod TSNode_Native_isMissing= {
     .name = "isMissing",
-    .signature = "(Lcom/itsaky/androidide/treesitter/TSNode;)Z",
+    .signature = "(Lcom/zerostudio/idea/treesitter/TSNode;)Z",
     .fnPtr = nullptr
 };
 
-// Index of method hasChanges of class com.itsaky.androidide.treesitter.TSNode.Native in _TSNode_Native_METHODS array
+// Index of method hasChanges of class com.zerostudio.idea.treesitter.TSNode.Native in _TSNode_Native_METHODS array
 #define TSNode_Native_hasChanges__ARR_IDX 34
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSNode.Native
+ * Class:     com.zerostudio.idea.treesitter.TSNode.Native
  * Method:    hasChanges
- * Signature: (Lcom/itsaky/androidide/treesitter/TSNode;)Z
+ * Signature: (Lcom/zerostudio/idea/treesitter/TSNode;)Z
  */
 static JNINativeMethod TSNode_Native_hasChanges= {
     .name = "hasChanges",
-    .signature = "(Lcom/itsaky/androidide/treesitter/TSNode;)Z",
+    .signature = "(Lcom/zerostudio/idea/treesitter/TSNode;)Z",
     .fnPtr = nullptr
 };
 
-// Index of method hasErrors of class com.itsaky.androidide.treesitter.TSNode.Native in _TSNode_Native_METHODS array
+// Index of method hasErrors of class com.zerostudio.idea.treesitter.TSNode.Native in _TSNode_Native_METHODS array
 #define TSNode_Native_hasErrors__ARR_IDX 35
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSNode.Native
+ * Class:     com.zerostudio.idea.treesitter.TSNode.Native
  * Method:    hasErrors
- * Signature: (Lcom/itsaky/androidide/treesitter/TSNode;)Z
+ * Signature: (Lcom/zerostudio/idea/treesitter/TSNode;)Z
  */
 static JNINativeMethod TSNode_Native_hasErrors= {
     .name = "hasErrors",
-    .signature = "(Lcom/itsaky/androidide/treesitter/TSNode;)Z",
+    .signature = "(Lcom/zerostudio/idea/treesitter/TSNode;)Z",
     .fnPtr = nullptr
 };
 
-// Index of method isError of class com.itsaky.androidide.treesitter.TSNode.Native in _TSNode_Native_METHODS array
+// Index of method isError of class com.zerostudio.idea.treesitter.TSNode.Native in _TSNode_Native_METHODS array
 #define TSNode_Native_isError__ARR_IDX 36
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSNode.Native
+ * Class:     com.zerostudio.idea.treesitter.TSNode.Native
  * Method:    isError
- * Signature: (Lcom/itsaky/androidide/treesitter/TSNode;)Z
+ * Signature: (Lcom/zerostudio/idea/treesitter/TSNode;)Z
  */
 static JNINativeMethod TSNode_Native_isError= {
     .name = "isError",
-    .signature = "(Lcom/itsaky/androidide/treesitter/TSNode;)Z",
+    .signature = "(Lcom/zerostudio/idea/treesitter/TSNode;)Z",
     .fnPtr = nullptr
 };
 
-// Index of method getParseState of class com.itsaky.androidide.treesitter.TSNode.Native in _TSNode_Native_METHODS array
+// Index of method getParseState of class com.zerostudio.idea.treesitter.TSNode.Native in _TSNode_Native_METHODS array
 #define TSNode_Native_getParseState__ARR_IDX 37
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSNode.Native
+ * Class:     com.zerostudio.idea.treesitter.TSNode.Native
  * Method:    getParseState
- * Signature: (Lcom/itsaky/androidide/treesitter/TSNode;)S
+ * Signature: (Lcom/zerostudio/idea/treesitter/TSNode;)S
  */
 static JNINativeMethod TSNode_Native_getParseState= {
     .name = "getParseState",
-    .signature = "(Lcom/itsaky/androidide/treesitter/TSNode;)S",
+    .signature = "(Lcom/zerostudio/idea/treesitter/TSNode;)S",
     .fnPtr = nullptr
 };
 
-// Index of method edit of class com.itsaky.androidide.treesitter.TSNode.Native in _TSNode_Native_METHODS array
+// Index of method edit of class com.zerostudio.idea.treesitter.TSNode.Native in _TSNode_Native_METHODS array
 #define TSNode_Native_edit__ARR_IDX 38
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSNode.Native
+ * Class:     com.zerostudio.idea.treesitter.TSNode.Native
  * Method:    edit
- * Signature: (Lcom/itsaky/androidide/treesitter/TSNode;Lcom/itsaky/androidide/treesitter/TSInputEdit;)V
+ * Signature: (Lcom/zerostudio/idea/treesitter/TSNode;Lcom/zerostudio/idea/treesitter/TSInputEdit;)V
  */
 static JNINativeMethod TSNode_Native_edit= {
     .name = "edit",
-    .signature = "(Lcom/itsaky/androidide/treesitter/TSNode;Lcom/itsaky/androidide/treesitter/TSInputEdit;)V",
+    .signature = "(Lcom/zerostudio/idea/treesitter/TSNode;Lcom/zerostudio/idea/treesitter/TSInputEdit;)V",
     .fnPtr = nullptr
 };
 
-// Index of method getNextParseState of class com.itsaky.androidide.treesitter.TSNode.Native in _TSNode_Native_METHODS array
+// Index of method getNextParseState of class com.zerostudio.idea.treesitter.TSNode.Native in _TSNode_Native_METHODS array
 #define TSNode_Native_getNextParseState__ARR_IDX 39
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSNode.Native
+ * Class:     com.zerostudio.idea.treesitter.TSNode.Native
  * Method:    getNextParseState
- * Signature: (Lcom/itsaky/androidide/treesitter/TSNode;)S
+ * Signature: (Lcom/zerostudio/idea/treesitter/TSNode;)S
  */
 static JNINativeMethod TSNode_Native_getNextParseState= {
     .name = "getNextParseState",
-    .signature = "(Lcom/itsaky/androidide/treesitter/TSNode;)S",
+    .signature = "(Lcom/zerostudio/idea/treesitter/TSNode;)S",
     .fnPtr = nullptr
 };
 
-// Index of method getDescendantCount of class com.itsaky.androidide.treesitter.TSNode.Native in _TSNode_Native_METHODS array
+// Index of method getDescendantCount of class com.zerostudio.idea.treesitter.TSNode.Native in _TSNode_Native_METHODS array
 #define TSNode_Native_getDescendantCount__ARR_IDX 40
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSNode.Native
+ * Class:     com.zerostudio.idea.treesitter.TSNode.Native
  * Method:    getDescendantCount
- * Signature: (Lcom/itsaky/androidide/treesitter/TSNode;)I
+ * Signature: (Lcom/zerostudio/idea/treesitter/TSNode;)I
  */
 static JNINativeMethod TSNode_Native_getDescendantCount= {
     .name = "getDescendantCount",
-    .signature = "(Lcom/itsaky/androidide/treesitter/TSNode;)I",
+    .signature = "(Lcom/zerostudio/idea/treesitter/TSNode;)I",
     .fnPtr = nullptr
 };
 
-// Index of method getGrammarType of class com.itsaky.androidide.treesitter.TSNode.Native in _TSNode_Native_METHODS array
+// Index of method getGrammarType of class com.zerostudio.idea.treesitter.TSNode.Native in _TSNode_Native_METHODS array
 #define TSNode_Native_getGrammarType__ARR_IDX 41
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSNode.Native
+ * Class:     com.zerostudio.idea.treesitter.TSNode.Native
  * Method:    getGrammarType
- * Signature: (Lcom/itsaky/androidide/treesitter/TSNode;)Ljava/lang/String;
+ * Signature: (Lcom/zerostudio/idea/treesitter/TSNode;)Ljava/lang/String;
  */
 static JNINativeMethod TSNode_Native_getGrammarType= {
     .name = "getGrammarType",
-    .signature = "(Lcom/itsaky/androidide/treesitter/TSNode;)Ljava/lang/String;",
+    .signature = "(Lcom/zerostudio/idea/treesitter/TSNode;)Ljava/lang/String;",
     .fnPtr = nullptr
 };
 
-// Index of method getLanguage of class com.itsaky.androidide.treesitter.TSNode.Native in _TSNode_Native_METHODS array
+// Index of method getLanguage of class com.zerostudio.idea.treesitter.TSNode.Native in _TSNode_Native_METHODS array
 #define TSNode_Native_getLanguage__ARR_IDX 42
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSNode.Native
+ * Class:     com.zerostudio.idea.treesitter.TSNode.Native
  * Method:    getLanguage
- * Signature: (Lcom/itsaky/androidide/treesitter/TSNode;)J
+ * Signature: (Lcom/zerostudio/idea/treesitter/TSNode;)J
  */
 static JNINativeMethod TSNode_Native_getLanguage= {
     .name = "getLanguage",
-    .signature = "(Lcom/itsaky/androidide/treesitter/TSNode;)J",
+    .signature = "(Lcom/zerostudio/idea/treesitter/TSNode;)J",
     .fnPtr = nullptr
 };
 
 
 // This function is called in order to set the actual
 // implementations of the native methods defined in class
-// com/itsaky/androidide/treesitter/TSNode$Native
+// com/zerostudio/idea/treesitter/TSNode$Native
 void TSNode_Native__SetJniMethods(JNINativeMethod *methods, int count);
 
 // Number of elements in _TSNode_Native_METHODS
 #define _TSNode_Native_METHOD_COUNT 43
-// All native methods in class com/itsaky/androidide/treesitter/TSNode$Native
+// All native methods in class com/zerostudio/idea/treesitter/TSNode$Native
 #define TSNode_Native_DefMethodsArray \
     JNINativeMethod _TSNode_Native_METHODS[] = { \
         TSNode_Native_canAccess, \
@@ -1043,7 +1043,7 @@ void TSNode_Native__SetJniMethods(JNINativeMethod *methods, int count);
 #endif
 
 
-// Registers the native methods of class com/itsaky/androidide/treesitter/TSNode$Native with the given JNIEnv
+// Registers the native methods of class com/zerostudio/idea/treesitter/TSNode$Native with the given JNIEnv
 #define TSNode_Native_AutoRegisterNatives(_env) \
     int _TSNode_Native_rc; \
     TSNode_Native__SetJniMethods(&_TSNode_Native_METHODS[0], _TSNode_Native_METHOD_COUNT); \
@@ -1052,14 +1052,14 @@ void TSNode_Native__SetJniMethods(JNINativeMethod *methods, int count);
         JNINativeMethod mth = *(_TSNode_Native_METHODS + i); \
         LOGD(LOG_TAG, "Register native method: '%s', '%s', '%p'", mth.name, mth.signature, mth.fnPtr); } \
     } \
-    jclass _TSNode_Native_class = _env->FindClass("com/itsaky/androidide/treesitter/TSNode$Native"); \
+    jclass _TSNode_Native_class = _env->FindClass("com/zerostudio/idea/treesitter/TSNode$Native"); \
     if (_TSNode_Native_class == NULL) { \
-        LOGE(LOG_TAG, "Failed to find class com/itsaky/androidide/treesitter/TSNode$Native"); \
+        LOGE(LOG_TAG, "Failed to find class com/zerostudio/idea/treesitter/TSNode$Native"); \
         return JNI_ERR; \
     } \
     _TSNode_Native_rc = _env->RegisterNatives(_TSNode_Native_class, _TSNode_Native_METHODS, _TSNode_Native_METHOD_COUNT); \
     if (_TSNode_Native_rc != JNI_OK) { \
-        LOGE(LOG_TAG, "Failed to register native methods for class 'com/itsaky/androidide/treesitter/TSNode$Native'. Result: %d", _TSNode_Native_rc); \
+        LOGE(LOG_TAG, "Failed to register native methods for class 'com/zerostudio/idea/treesitter/TSNode$Native'. Result: %d", _TSNode_Native_rc); \
         return _TSNode_Native_rc; \
     }\
 

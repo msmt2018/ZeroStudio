@@ -1,7 +1,7 @@
 package android.zero.studio.editor.language.protobuf3.ast
 
-import com.itsaky.androidide.lexers.protobuf3.Protobuf3Lexer
-import com.itsaky.androidide.lexers.protobuf3.Protobuf3Parser
+import com.zerostudio.idea.lexers.protobuf3.Protobuf3Lexer
+import com.zerostudio.idea.lexers.protobuf3.Protobuf3Parser
 import org.antlr.v4.runtime.CharStreams
 import org.antlr.v4.runtime.CommonTokenStream
 import org.antlr.v4.runtime.ParserRuleContext

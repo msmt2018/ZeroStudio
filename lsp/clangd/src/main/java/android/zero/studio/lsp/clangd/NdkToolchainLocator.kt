@@ -1,7 +1,7 @@
 package android.zero.studio.lsp.clangd
 
 import android.os.Build
-import com.itsaky.androidide.utils.Environment
+import com.zerostudio.idea.utils.Environment
 import java.io.File
 
 /** Resolves Android NDK clang toolchains from ANDROID_HOME/ANDROID_NDK_HOME. */

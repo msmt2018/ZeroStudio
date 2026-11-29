@@ -1,6 +1,6 @@
 package moe.shizuku.manager
 
-import com.itsaky.androidide.app.BaseApplication
+import com.zerostudio.idea.app.BaseApplication
 import java.io.File
 
 object ShizukuStarter {

@@ -17,12 +17,12 @@
 
 package android.zero.studio.lsp.clangd
 
-import com.itsaky.androidide.lsp.api.ILanguageClient
-import com.itsaky.androidide.lsp.models.DiagnosticItem
-import com.itsaky.androidide.lsp.models.DiagnosticResult
-import com.itsaky.androidide.lsp.models.DiagnosticSeverity
-import com.itsaky.androidide.models.Position
-import com.itsaky.androidide.models.Range
+import com.zerostudio.idea.lsp.api.ILanguageClient
+import com.zerostudio.idea.lsp.models.DiagnosticItem
+import com.zerostudio.idea.lsp.models.DiagnosticResult
+import com.zerostudio.idea.lsp.models.DiagnosticSeverity
+import com.zerostudio.idea.models.Position
+import com.zerostudio.idea.models.Range
 import org.json.JSONArray
 import org.json.JSONObject
 import java.nio.file.Paths

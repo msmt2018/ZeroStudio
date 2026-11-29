@@ -14,7 +14,7 @@
     <string name="msg_data_file_tree">درخت فایل داده</string>
     <string name="select_directory_prompt">یک پوشه برای نصب انتخاب کنید</string>
     <string name="select_directory_button">فهرست مطالب را انتخاب کنید</string>
-    <string name="error_loading_directory">قادر به بارگذاری پوشه نیست، لطفاً دوباره آن را انتخاب کنید (لطفاً پوشه com.itsaky.androidide/data را انتخاب کنید).</string>
+    <string name="error_loading_directory">قادر به بارگذاری پوشه نیست، لطفاً دوباره آن را انتخاب کنید (لطفاً پوشه com.zerostudio.idea/data را انتخاب کنید).</string>
     <string name="select_directory_button_text">انتخاب پوشه</string>
     <string name="msg_activity_not_found">نمی‌توان زمینه Activity را دریافت کرد.</string>
     <string name="msg_unsupported_characters">نام پرونده شامل کاراکترهای پشتیبانی نشده است: %s</string>

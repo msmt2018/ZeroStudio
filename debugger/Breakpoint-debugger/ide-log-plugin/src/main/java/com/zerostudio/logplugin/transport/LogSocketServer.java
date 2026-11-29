@@ -15,8 +15,8 @@ import android.util.Log;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import com.itsaky.androidide.logwire.LogPayload;
-import com.itsaky.androidide.logwire.WireConstants;
+import com.zerostudio.idea.logwire.LogPayload;
+import com.zerostudio.idea.logwire.WireConstants;
 import com.zerostudio.logplugin.util.LogBuffer;
 
 import java.io.BufferedOutputStream;

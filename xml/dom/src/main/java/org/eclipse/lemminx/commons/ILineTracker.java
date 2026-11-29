@@ -13,7 +13,7 @@
  *******************************************************************************/
 package org.eclipse.lemminx.commons;
 
-import com.itsaky.androidide.models.Position;
+import com.zerostudio.idea.models.Position;
 
 /**
  * A line tracker maps character positions to line numbers and vice versa. Initially the line

@@ -24,7 +24,7 @@
 
 ### 2.1 Application 在进入编辑器前已经执行的工作
 
-文件：`core/app/src/main/java/com/itsaky/androidide/app/IDEApplication.kt`
+文件：`core/app/src/main/java/com/zerostudio/idea/app/IDEApplication.kt`
 
 `onCreate()` 中可确认以下工作：
 
@@ -44,8 +44,8 @@
 入口：
 
 - `core/app/src/main/AndroidManifest.xml`：声明 `.activities.editor.EditorActivityKt`。
-- `core/app/src/main/java/com/itsaky/androidide/activities/editor/EditorActivityKt.kt`：`EditorActivityKt` 继承 `EditorHandlerActivity`，并使用 `@AndroidEntryPoint`。
-- `core/app/src/main/java/com/itsaky/androidide/activities/editor/BaseEditorActivity.kt`：`bindLayout()` 调用 `ActivityEditorBinding.inflate(layoutInflater)`，创建完整编辑器布局视图树。
+- `core/app/src/main/java/com/zerostudio/idea/activities/editor/EditorActivityKt.kt`：`EditorActivityKt` 继承 `EditorHandlerActivity`，并使用 `@AndroidEntryPoint`。
+- `core/app/src/main/java/com/zerostudio/idea/activities/editor/BaseEditorActivity.kt`：`bindLayout()` 调用 `ActivityEditorBinding.inflate(layoutInflater)`，创建完整编辑器布局视图树。
 
 `BaseEditorActivity.onCreate()` 还会：
 
@@ -58,7 +58,7 @@
 
 ### 2.3 语言服务注册与 Kotlin LSP 启动
 
-文件：`core/app/src/main/java/com/itsaky/androidide/handlers/LspHandler.kt`
+文件：`core/app/src/main/java/com/zerostudio/idea/handlers/LspHandler.kt`
 
 `registerLanguageServers()` 会向注册表注册：
 
@@ -69,9 +69,9 @@
 
 Kotlin LSP 在该函数中没有直接启动；源码注释说明它由 `KotlinLspIntegration` 在工作区/类路径准备后启动。
 
-但文件 `core/app/src/main/java/com/itsaky/androidide/activities/editor/ProjectHandlerActivity.kt` 的 `initializeProject()` 会在项目初始化早期主动执行 `KotlinLspIntegration.setup()`。此外，打开 Kotlin/KTS 文件时，`EditorHandlerActivity.openFileAndGetIndex()` 也会调用该方法。
+但文件 `core/app/src/main/java/com/zerostudio/idea/activities/editor/ProjectHandlerActivity.kt` 的 `initializeProject()` 会在项目初始化早期主动执行 `KotlinLspIntegration.setup()`。此外，打开 Kotlin/KTS 文件时，`EditorHandlerActivity.openFileAndGetIndex()` 也会调用该方法。
 
-文件 `lsp/kotlin/src/main/java/com/itsaky/androidide/lsp/kotlin/KotlinLspIntegration.kt` 显示该方法会：
+文件 `lsp/kotlin/src/main/java/com/zerostudio/idea/lsp/kotlin/KotlinLspIntegration.kt` 显示该方法会：
 
 - 初始化 Kotlin 文档同步处理器；
 - 创建 `KotlinServerProcessManager`；
@@ -83,7 +83,7 @@ Kotlin LSP 在该函数中没有直接启动；源码注释说明它由 `KotlinL
 
 ### 2.4 最近打开文件恢复：最值得先验证的峰值来源
 
-文件：`core/app/src/main/java/com/itsaky/androidide/activities/editor/EditorHandlerActivity.kt`
+文件：`core/app/src/main/java/com/zerostudio/idea/activities/editor/EditorHandlerActivity.kt`
 
 `onStart()` 会调用：
 
@@ -99,7 +99,7 @@ cache.allFiles.forEach { file -> openFile(File(file.filePath), file.selection) }
 
 每次打开新文件，`openFileAndGetIndex()` 都会创建新的 `CodeEditorView(this, file, selection)`，将其加入 `editorContainer`，并加入一个文件 Tab。
 
-文件：`core/app/src/main/java/com/itsaky/androidide/ui/CodeEditorView.kt`
+文件：`core/app/src/main/java/com/zerostudio/idea/ui/CodeEditorView.kt`
 
 每个 `CodeEditorView` 的初始化会创建：
 
@@ -117,7 +117,7 @@ cache.allFiles.forEach { file -> openFile(File(file.filePath), file.selection) }
 
 ### 2.5 Tree-sitter Native 加载
 
-文件：`core/app/src/main/java/com/itsaky/androidide/activities/editor/EditorHandlerActivity.kt`
+文件：`core/app/src/main/java/com/zerostudio/idea/activities/editor/EditorHandlerActivity.kt`
 
 `onCreate()` 在注册 Tree-sitter 语言后启动后台任务：
 
@@ -128,13 +128,13 @@ executeAsync {
 }
 ```
 
-文件：`core/app/src/main/java/com/itsaky/androidide/ui/CodeEditorView.kt`
+文件：`core/app/src/main/java/com/zerostudio/idea/ui/CodeEditorView.kt`
 
 `ensureTreeSitterLoaded()` 最终调用 `TreeSitter.loadLibrary()`。这会把 Tree-sitter Native 库加载进 IDE 进程。应通过 Native Heap、PSS、映射区域和 heapprofd 验证其真实成本；不能把 APK 中 Native 库文件大小等同于运行时 RAM 占用。
 
 ### 2.6 Gradle Build Service 与 IDE 进程内存的边界
 
-文件：`core/app/src/main/java/com/itsaky/androidide/activities/editor/ProjectHandlerActivity.kt`
+文件：`core/app/src/main/java/com/zerostudio/idea/activities/editor/ProjectHandlerActivity.kt`
 
 编辑器 `onCreate()` 会调用 `startServices()`，通过 `bindService(Intent(this, GradleBuildService::class.java), ..., BIND_AUTO_CREATE or BIND_IMPORTANT)` 绑定服务。随后服务连接时才可能启动 Tooling Server。
 
@@ -164,7 +164,7 @@ Manifest 中的 `GradleBuildService` 没有声明独立的 `android:process`，�
 将包名替换为实际 applicationId：
 
 ```bash
-PKG=com.itsaky.androidide
+PKG=com.zerostudio.idea
 adb shell am force-stop "$PKG"
 adb shell monkey -p "$PKG" 1
 ```

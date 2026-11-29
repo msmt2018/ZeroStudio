@@ -10,7 +10,7 @@ import androidx.annotation.NonNull;
 
 import com.google.common.base.Joiner;
 import com.termux.shared.R;
-import com.itsaky.androidide.resources.R.string;
+import com.zerostudio.idea.resources.R.string;
 import com.termux.shared.data.DataUtils;
 import com.termux.shared.logger.Logger;
 import com.termux.shared.markdown.MarkdownUtils;

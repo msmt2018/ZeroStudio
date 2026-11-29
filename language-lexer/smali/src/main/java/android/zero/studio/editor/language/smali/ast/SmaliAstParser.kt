@@ -1,7 +1,7 @@
 package android.zero.studio.editor.language.smali.ast
 
-import com.itsaky.androidide.lexers.smali.SmaliLexer
-import com.itsaky.androidide.lexers.smali.SmaliParser
+import com.zerostudio.idea.lexers.smali.SmaliLexer
+import com.zerostudio.idea.lexers.smali.SmaliParser
 import org.antlr.v4.runtime.CharStreams
 import org.antlr.v4.runtime.CommonTokenStream
 import org.antlr.v4.runtime.ParserRuleContext

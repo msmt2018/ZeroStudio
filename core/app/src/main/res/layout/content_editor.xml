@@ -35,7 +35,7 @@
           android:fitsSystemWindows="false"
           app:layout_behavior="com.google.android.material.appbar.AppBarLayout$Behavior">
 
-          <com.itsaky.androidide.ui.ExtendedMenuToolbar
+          <com.zerostudio.idea.ui.ExtendedMenuToolbar
                android:id="@+id/editor_toolbar"
                android:layout_width="match_parent"
                android:layout_height="@dimen/editor_toolbar_height"
@@ -113,7 +113,7 @@
 
      </ViewFlipper>
      
-     <com.itsaky.androidide.ui.EditorBottomSheet
+     <com.zerostudio.idea.ui.EditorBottomSheet
           android:id="@+id/bottom_sheet"
           android:layout_width="match_parent"
           android:layout_height="match_parent"

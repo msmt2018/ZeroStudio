@@ -77,7 +77,7 @@ public final class TreeSitterAvailability {
         // System.loadLibrary requires a class from the same package as the
         // JNI registration; the class is in the tree-sitter-ndk module.
         try {
-            Class.forName("com.itsaky.androidide.treesitter.TSLanguage");
+            Class.forName("com.zerostudio.idea.treesitter.TSLanguage");
             // Probe the grammar libraries explicitly.
             System.loadLibrary("tree-sitter");
             System.loadLibrary("tree-sitter-c");

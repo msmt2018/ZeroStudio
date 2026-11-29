@@ -53,7 +53,7 @@
 ### 2.1 走 ISocksControl binder transact 协议传 port (Phase 12y)
 
 **协议设计** (不走 .aidl 编译, 沙箱无 gradle 不能验):
-- Interface token: `com.itsaky.androidide.zerostudio.ide.debugger.host.IdeShizukuSocksUserService.ISocksControl`
+- Interface token: `com.zerostudio.idea.zerostudio.ide.debugger.host.IdeShizukuSocksUserService.ISocksControl`
 - 3 个 transact code:
   - `CODE_SET_SOCKS_PORT (1)`: 设 SOCKS5 server 监听端口 (0 = OS 选随机), reply 写 int actualPort
   - `CODE_GET_SOCKS_PORT (2)`: 取 SOCKS5 server actual port (没启返 -1)
@@ -61,7 +61,7 @@
 
 ### 2.2 IDE 端新增 SocksControlTransact 类
 
-文件: `core/app/src/main/java/com/itsaky/androidide/debugger/connection/shizuku/SocksControlTransact.kt`
+文件: `core/app/src/main/java/com/zerostudio/idea/debugger/connection/shizuku/SocksControlTransact.kt`
 
 - `setSocksPort(binder, requestedPort)`: 走 transact 协议, 返 host 端 actual port
 - `getSocksPort(binder)`: 诊断用, 取 actual port
@@ -69,7 +69,7 @@
 
 ### 2.3 IDE 端 ShizukuConnection 修改
 
-文件: `core/app/src/main/java/com/itsaky/androidide/debugger/connection/impl/ShizukuConnection.kt`
+文件: `core/app/src/main/java/com/zerostudio/idea/debugger/connection/impl/ShizukuConnection.kt`
 
 - import `SocksControlTransact` + `android.os.IBinder`
 - 加字段:
@@ -88,7 +88,7 @@
 
 ### 2.4 host 端 IdeShizukuSocksUserService 修改
 
-文件: `ide-debugger-host/src/main/java/com/itsaky/androidide/zerostudio/ide/debugger/host/IdeShizukuSocksUserService.kt`
+文件: `ide-debugger-host/src/main/java/com/zerostudio/idea/zerostudio/ide/debugger/host/IdeShizukuSocksUserService.kt`
 
 - onBind 改返 `socksControlBinder` (替代 noopBinder)
 - 新增 `socksControlBinder: IBinder` 内部类 (Binder 子类), override onTransact 处理 3 个 code

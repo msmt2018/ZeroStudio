@@ -2,12 +2,12 @@ package com.android.aaptcompiler
 
 import androidx.collection.mutableIntObjectMapOf
 import com.android.aapt.Resources
-import com.itsaky.androidide.layoutlib.resources.ResourceVisibility
-import com.itsaky.androidide.xml.res.IResourceEntry
-import com.itsaky.androidide.xml.res.IResourceGroup
-import com.itsaky.androidide.xml.res.IResourceTable
-import com.itsaky.androidide.xml.res.IResourceTablePackage
-import com.itsaky.androidide.xml.res.ISearchResult
+import com.zerostudio.idea.layoutlib.resources.ResourceVisibility
+import com.zerostudio.idea.xml.res.IResourceEntry
+import com.zerostudio.idea.xml.res.IResourceGroup
+import com.zerostudio.idea.xml.res.IResourceTable
+import com.zerostudio.idea.xml.res.IResourceTablePackage
+import com.zerostudio.idea.xml.res.ISearchResult
 import java.io.File
 import java.util.SortedMap
 import java.util.TreeMap

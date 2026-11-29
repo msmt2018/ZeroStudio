@@ -6,7 +6,7 @@
     <string name="msg_data_file_tree">شجرة ملفات البيانات</string>
     <string name="select_directory_prompt">حدد مجلداً للوصول إليه</string>
     <string name="select_directory_button">تحديد المجلد</string>
-    <string name="error_loading_directory">تعذر تحميل المجلد، يرجى تحديده مرة أخرى (يرجى تحديد مجلد com.itsaky.androidide/data).</string>
+    <string name="error_loading_directory">تعذر تحميل المجلد، يرجى تحديده مرة أخرى (يرجى تحديد مجلد com.zerostudio.idea/data).</string>
     <string name="select_directory_button_text">تحديد المجلد</string>
 
     <!-- NewFileOrFolderAction 所需的字符串 -->
@@ -341,7 +341,7 @@
   <string name="xml_formatting_options">خيارات تنسيق XML</string>
   <string name="xml_formatting_options_summary">تهيئة تنسيق XML</string>
   <string name="idepref_customFont_title">استخدام خط مخصص</string>
-  <string name="idepref_customFont_summary">في حالة التمكين، سيتم استخدام الملف الموجود على \"/data/com.itsaky.androidide/files/home/.androidide/ui/font.ttf\" كخط محرر.</string>
+  <string name="idepref_customFont_summary">في حالة التمكين، سيتم استخدام الملف الموجود على \"/data/com.zerostudio.idea/files/home/.androidide/ui/font.ttf\" كخط محرر.</string>
   <string name="msg_installing_apk">تثبيت APK...</string>
   <string name="msg_action_open_application">هل تريد فتح التطبيق؟</string>
   <string name="title_gradle_service_notification_channel">خدمة بناء ZeroStudio</string>

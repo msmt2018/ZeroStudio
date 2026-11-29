@@ -21,9 +21,9 @@
  */
 package io.github.rosemoe.sora.editor.ts.predicate.builtin
 
-import com.itsaky.androidide.treesitter.TSQuery
-import com.itsaky.androidide.treesitter.TSQueryMatch
-import com.itsaky.androidide.treesitter.TSQueryPredicateStep
+import com.zerostudio.idea.treesitter.TSQuery
+import com.zerostudio.idea.treesitter.TSQueryMatch
+import com.zerostudio.idea.treesitter.TSQueryPredicateStep
 import io.github.rosemoe.sora.editor.ts.predicate.PredicateResult
 import io.github.rosemoe.sora.editor.ts.predicate.TsClientPredicateStep
 import io.github.rosemoe.sora.editor.ts.predicate.TsPredicate

@@ -21,10 +21,10 @@
  */
 package io.github.rosemoe.sora.editor.ts
 
-import com.itsaky.androidide.treesitter.TSQueryCursor
-import com.itsaky.androidide.treesitter.TSTree
-import com.itsaky.androidide.treesitter.api.TreeSitterQueryCapture
-import com.itsaky.androidide.treesitter.api.safeExecQueryCursor
+import com.zerostudio.idea.treesitter.TSQueryCursor
+import com.zerostudio.idea.treesitter.TSTree
+import com.zerostudio.idea.treesitter.api.TreeSitterQueryCapture
+import com.zerostudio.idea.treesitter.api.safeExecQueryCursor
 import io.github.rosemoe.sora.lang.brackets.BracketsProvider
 import io.github.rosemoe.sora.lang.brackets.PairedBracket
 import io.github.rosemoe.sora.text.Content

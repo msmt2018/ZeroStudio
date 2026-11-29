@@ -1,7 +1,7 @@
 package android.zero.studio.symbol
 
 import androidx.annotation.DrawableRes
-import com.itsaky.androidide.resources.R
+import com.zerostudio.idea.resources.R
 
 /**
  * 表示代码中的一个符号（类、方法、变量、导入等）

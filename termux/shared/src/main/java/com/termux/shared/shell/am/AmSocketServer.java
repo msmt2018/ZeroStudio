@@ -9,7 +9,7 @@ import androidx.annotation.Nullable;
 
 import com.termux.am.Am;
 import com.termux.shared.R;
-import com.itsaky.androidide.resources.R.string;
+import com.zerostudio.idea.resources.R.string;
 import com.termux.shared.android.PackageUtils;
 import com.termux.shared.android.PermissionUtils;
 import com.termux.shared.errors.Error;

@@ -41,7 +41,7 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 # 期望: install 成功, 没 "INSTALL_FAILED" 错误
 
 # 4. ContentProvider 触发 HELLO
-adb shell am start -n com.itsaky.androidide.zerostudio/.MainActivity
+adb shell am start -n com.zerostudio.idea.zerostudio/.MainActivity
 # ContentProvider onCreate 自动跑, ContentProvider attach 到 host app
 # 看 logcat: "HELLO pkg=... pid=... process=... sdk=... buildVersion=..."
 ```

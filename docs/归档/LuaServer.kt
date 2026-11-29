@@ -15,12 +15,12 @@
  *   along with AndroidIDE.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-package com.itsaky.androidide.lsp.servers
+package com.zerostudio.idea.lsp.servers
 
 import android.content.Context
-import com.itsaky.androidide.lsp.BaseLspServer
-import com.itsaky.androidide.lsp.core.LspConnectionFactory
-import com.itsaky.androidide.lsp.util.Logger
+import com.zerostudio.idea.lsp.BaseLspServer
+import com.zerostudio.idea.lsp.core.LspConnectionFactory
+import com.zerostudio.idea.lsp.util.Logger
 import com.tang.vscode.LuaLanguageClient
 import com.tang.vscode.LuaLanguageServer
 import io.github.rosemoe.sora.lsp.client.connection.StreamConnectionProvider

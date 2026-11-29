@@ -11,7 +11,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.shared.R;
-import com.itsaky.androidide.resources.R.string;
+import com.zerostudio.idea.resources.R.string;
 import com.google.android.material.R.attr;
 import com.termux.shared.activities.ReportActivity;
 import com.termux.shared.file.FileUtils;

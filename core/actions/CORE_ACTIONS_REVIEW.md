@@ -48,7 +48,7 @@
 
 ### P1 — Registry 监听器集合不是线程安全的
 
-文件：`core/actions/src/main/java/com/itsaky/androidide/actions/internal/DefaultActionsRegistry.kt`
+文件：`core/actions/src/main/java/com/zerostudio/idea/actions/internal/DefaultActionsRegistry.kt`
 
 当前：
 
@@ -68,7 +68,7 @@ Action map 使用并发容器，但 listeners 使用普通 `HashSet`。注册、
 
 ### P1 — Registry 单例初始化不安全
 
-文件：`core/actions/src/main/java/com/itsaky/androidide/actions/ActionsRegistry.kt`
+文件：`core/actions/src/main/java/com/zerostudio/idea/actions/ActionsRegistry.kt`
 
 当前 `getInstance()` 使用普通 nullable 字段和非同步判空初始化。多线程首次调用可能重复创建实例。
 

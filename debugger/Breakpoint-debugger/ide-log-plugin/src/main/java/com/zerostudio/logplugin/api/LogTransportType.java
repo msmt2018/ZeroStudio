@@ -10,9 +10,9 @@ package com.zerostudio.logplugin.api;
 
 public enum LogTransportType {
     /** Stream over a TCP socket. The default. */
-    TCP(com.itsaky.androidide.logwire.WireConstants.TRANSPORT_TCP),
+    TCP(com.zerostudio.idea.logwire.WireConstants.TRANSPORT_TCP),
     /** Append to a file in the app's external files dir. */
-    FILE(com.itsaky.androidide.logwire.WireConstants.TRANSPORT_FILE);
+    FILE(com.zerostudio.idea.logwire.WireConstants.TRANSPORT_FILE);
 
     public final byte wire;
 

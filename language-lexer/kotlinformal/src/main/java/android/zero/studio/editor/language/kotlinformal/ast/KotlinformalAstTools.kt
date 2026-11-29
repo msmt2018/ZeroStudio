@@ -1,7 +1,7 @@
 package android.zero.studio.editor.language.kotlinformal.ast
 
-import com.itsaky.androidide.lexers.kotlinformal.KotlinLexer
-import com.itsaky.androidide.lexers.kotlinformal.KotlinParser
+import com.zerostudio.idea.lexers.kotlinformal.KotlinLexer
+import com.zerostudio.idea.lexers.kotlinformal.KotlinParser
 import org.antlr.v4.runtime.CharStreams
 import org.antlr.v4.runtime.CommonTokenStream
 import org.antlr.v4.runtime.ParserRuleContext

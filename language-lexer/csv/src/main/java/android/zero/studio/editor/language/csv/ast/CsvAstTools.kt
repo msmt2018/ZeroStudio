@@ -1,7 +1,7 @@
 package android.zero.studio.editor.language.csv.ast
 
-import com.itsaky.androidide.lexers.csv.CSVLexer
-import com.itsaky.androidide.lexers.csv.CSVParser
+import com.zerostudio.idea.lexers.csv.CSVLexer
+import com.zerostudio.idea.lexers.csv.CSVParser
 import org.antlr.v4.runtime.CharStreams
 import org.antlr.v4.runtime.CommonTokenStream
 import org.antlr.v4.runtime.ParserRuleContext

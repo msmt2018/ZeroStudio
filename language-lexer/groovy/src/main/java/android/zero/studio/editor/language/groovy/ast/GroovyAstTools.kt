@@ -1,6 +1,6 @@
 package android.zero.studio.editor.language.groovy.ast
 
-import com.itsaky.androidide.lexers.groovy.GroovyLexer
+import com.zerostudio.idea.lexers.groovy.GroovyLexer
 import org.antlr.v4.runtime.CharStreams
 
 object GroovyAstTools {

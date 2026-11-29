@@ -40,7 +40,7 @@
           android:clipChildren="false">
 
           <!-- 顶部手势气泡控制区 -->
-          <com.itsaky.androidide.ui.EdgeSnapBubbleView
+          <com.zerostudio.idea.ui.EdgeSnapBubbleView
                android:id="@+id/page_switch_gesture_bubble"
                android:layout_width="match_parent"
                android:layout_height="24dp"

@@ -43,7 +43,7 @@
      <string name="msg_data_file_tree">Data file tree</string>
      <string name="select_directory_prompt">Select a directory to mount</string>
      <string name="select_directory_button">Select the table of contents</string>
-     <string name="error_loading_directory">Unable to load directory, please select it again (please select the com.itsaky.androidide/data directory).</string>
+     <string name="error_loading_directory">Unable to load directory, please select it again (please select the com.zerostudio.idea/data directory).</string>
      <string name="select_directory_button_text">Select Directory</string>
 
      <!-- NewFileOrFolderAction 所需的字符串 -->
@@ -956,7 +956,7 @@
 
   <!--
     OdSdkToolInstallFragment onboarding screen — see
-    core/app/src/main/java/com/itsaky/androidide/fragments/onboarding/OdSdkToolInstallFragment.kt.
+    core/app/src/main/java/com/zerostudio/idea/fragments/onboarding/OdSdkToolInstallFragment.kt.
     All Chinese / English hardcoded strings in that file are migrated here.
   -->
   <string name="od_sdk_step_environment">STEP  •  ENVIRONMENT</string>

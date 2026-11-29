@@ -35,7 +35,7 @@
 
 ### 9a. IDE 端 HostBridgeServer (LocalServerSocket 管理)
 
-新文件: `core/app/src/main/java/com/itsaky/androidide/debugger/connection/host/HostBridgeServer.kt`
+新文件: `core/app/src/main/java/com/zerostudio/idea/debugger/connection/host/HostBridgeServer.kt`
 
 - 在 IDE 启动时 bind 一个 `LocalServerSocket`, 名字固定
   (e.g. `ide-debug-bridge-{uid}`), 通过 system property / SharedPreferences
@@ -46,7 +46,7 @@
 
 ### 9b. IDE 端 AppReadyAutoConnect
 
-新文件: `core/app/src/main/java/com/itsaky/androidide/debugger/AppReadyAutoConnect.java`
+新文件: `core/app/src/main/java/com/zerostudio/idea/debugger/AppReadyAutoConnect.java`
 
 - 订阅 `AppReadySignalWatcher`, 监听 logcat "READY" 信号
 - 同时订阅 `HostBridgeServer.onHostConnected`
@@ -73,19 +73,19 @@
 
 ### 9d. IdeDebuggerInitScriptPlugin 扩展
 
-修改: `tooling/plugin/src/main/java/com/itsaky/androidide/gradle/IdeDebuggerInitScriptPlugin.kt`
+修改: `tooling/plugin/src/main/java/com/zerostudio/idea/gradle/IdeDebuggerInitScriptPlugin.kt`
 
 新增:
 1) `ide-debugger-host` AAR 注入 (从 Maven coord 拉取, 加到 runtimeClasspath)
 2) Manifest placeholder:
    - `ide_local_server_name` = `ide-debug-bridge-{project.group}-{project.name}`
      (固定但 per-project 避免冲突)
-   - `host_attach_agent_class` = `com.itsaky.androidide.zerostudio.ide.debugger.host.HostAttachAgent`
+   - `host_attach_agent_class` = `com.zerostudio.idea.zerostudio.ide.debugger.host.HostAttachAgent`
 3) 给 host 端 `applicationVariants.all` 注入 `manifestPlaceholders["ide_local_server_name"]`
 
 ### 9e. AidlSocketConnection 走 HostBridgeServer (可选)
 
-修改: `core/app/src/main/java/com/itsaky/androidide/debugger/connection/impl/AidlSocketConnection.kt`
+修改: `core/app/src/main/java/com/zerostudio/idea/debugger/connection/impl/AidlSocketConnection.kt`
 
 AIDL+Socket 默认实现保持 TCP `ServerSocket` 路径 (基于 Intent extra 传端口),
 **新增 overload** `attachViaLocalBridge(localSocketName)` 走 LocalServerSocket:

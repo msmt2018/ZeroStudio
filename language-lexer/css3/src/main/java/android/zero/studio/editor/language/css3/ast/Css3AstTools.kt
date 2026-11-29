@@ -1,7 +1,7 @@
 package android.zero.studio.editor.language.css3.ast
 
-import com.itsaky.androidide.lexers.css3.css3Lexer
-import com.itsaky.androidide.lexers.css3.css3Parser
+import com.zerostudio.idea.lexers.css3.css3Lexer
+import com.zerostudio.idea.lexers.css3.css3Parser
 import org.antlr.v4.runtime.CharStreams
 import org.antlr.v4.runtime.CommonTokenStream
 import org.antlr.v4.runtime.ParserRuleContext

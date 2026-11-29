@@ -1,10 +1,10 @@
 package android.zero.studio.editor.language.toml
 
-import com.itsaky.androidide.editor.language.incremental.BaseIncrementalAnalyzeManager
-import com.itsaky.androidide.editor.language.incremental.IncrementalToken
-import com.itsaky.androidide.editor.language.incremental.LineState
-import com.itsaky.androidide.lexers.toml.TomlLexer
-import com.itsaky.androidide.syntax.colorschemes.SchemeAndroidIDE
+import com.zerostudio.idea.editor.language.incremental.BaseIncrementalAnalyzeManager
+import com.zerostudio.idea.editor.language.incremental.IncrementalToken
+import com.zerostudio.idea.editor.language.incremental.LineState
+import com.zerostudio.idea.lexers.toml.TomlLexer
+import com.zerostudio.idea.syntax.colorschemes.SchemeAndroidIDE
 import io.github.rosemoe.sora.lang.analysis.IncrementalAnalyzeManager.LineTokenizeResult
 import io.github.rosemoe.sora.lang.styling.Span
 import io.github.rosemoe.sora.lang.styling.SpanFactory

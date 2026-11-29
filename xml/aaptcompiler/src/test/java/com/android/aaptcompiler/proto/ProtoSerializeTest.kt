@@ -43,7 +43,7 @@ import com.android.aaptcompiler.tryParseFloat
 import com.android.aaptcompiler.tryParseInt
 import com.android.aaptcompiler.tryParseNullOrEmpty
 import com.google.common.truth.Truth
-import com.itsaky.androidide.layoutlib.resources.ResourceVisibility
+import com.zerostudio.idea.layoutlib.resources.ResourceVisibility
 import java.nio.ByteBuffer
 import org.junit.Test
 

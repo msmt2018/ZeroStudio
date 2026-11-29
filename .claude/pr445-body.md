@@ -216,7 +216,7 @@ onBind 启 `HostSocksServer.startOnTcp()`, companion 暴露 `CLASS_NAME` FQN。
 ### Phase 12b - Shizuku InHostPlugin ComponentName 用错包名 (commit 4dde9e3f)
 
 `ShizukuConnection.attachViaInHostPlugin/Socks` 之前构造 ComponentName 写
-死 `"com.itsaky.androidide"` (IDE 包), 但 Shizuku 13+ 在 host 进程内反射
+死 `"com.zerostudio.idea"` (IDE 包), 但 Shizuku 13+ 在 host 进程内反射
 加载 user service class — host 进程 classpath 根本没有 IDE 包的 class。
 修复: 改用 `target.packageName` (host 进程的包名) + host 模块里的 FQN
 (`HostPluginService` / `IdeShizukuSocksUserService`)。
@@ -605,7 +605,7 @@ compile 成功).
 **修法**: 加 `"ide-debugger-host" -> "ide-debugger-host-1.0.0.aar"` case,
 跟 `ide-log-plugin` 一致 (本地 aar 优先, 远端 fallback)。
 
-效果: host app build 在 IDE 端本地 aar 存在时**直接走本地** (`/data/data/com.itsaky.androidide/files/home/.androidide/plugin/logger/ide-debugger-host-1.0.0.aar`),
+效果: host app build 在 IDE 端本地 aar 存在时**直接走本地** (`/data/data/com.zerostudio.idea/files/home/.androidide/plugin/logger/ide-debugger-host-1.0.0.aar`),
 远端 Maven fallback 仅在本地没装时走。
 
 ## 新增/修改文件 (Phase 12o)
@@ -1433,7 +1433,7 @@ thread 改 `isDaemon = true`, 跟 host 进程生命周期对齐。
 #### ISocksControl 协议 (不走 .aidl 编译)
 
 ```
-DESCRIPTOR = "com.itsaky.androidide.zerostudio.ide.debugger.host.IdeShizukuSocksUserService.ISocksControl"
+DESCRIPTOR = "com.zerostudio.idea.zerostudio.ide.debugger.host.IdeShizukuSocksUserService.ISocksControl"
 
 CODE_SET_SOCKS_PORT (1): 设 SOCKS5 server 监听端口 (0 = OS 选随机), reply 写 int actualPort
 CODE_GET_SOCKS_PORT (2): 取 SOCKS5 server actual port (没启返 -1)
@@ -2297,7 +2297,7 @@ resolver ?: ShizukuSubPathResolver(
             } else {
                 val probeComponent = android.content.ComponentName(
                     hostPkg,
-                    "com.itsaky.androidide.zerostudio.ide.debugger.host.IdeShizukuSocksUserService",
+                    "com.zerostudio.idea.zerostudio.ide.debugger.host.IdeShizukuSocksUserService",
                 )
                 probeHostPluginUsable(
                     componentName = probeComponent,

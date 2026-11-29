@@ -1,7 +1,7 @@
 package android.zero.studio.lsp.clangd
 
-import com.itsaky.androidide.lsp.api.ILanguageClient
-import com.itsaky.androidide.lsp.models.*
+import com.zerostudio.idea.lsp.api.ILanguageClient
+import com.zerostudio.idea.lsp.models.*
 import java.nio.file.Path
 import org.json.JSONObject
 

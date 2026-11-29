@@ -34,7 +34,7 @@ Root 方案的速度最快 (不走虚拟化, 直连 host), 但需要 root。
 ## 4. RootConnection 真实实现结构
 
 ```
-core/app/src/main/java/com/itsaky/androidide/debugger/connection/
+core/app/src/main/java/com/zerostudio/idea/debugger/connection/
   root/
     RootProbe.kt                  # 探测 su 是否可用
     RootClient.kt                 # 走 su -c 起 root 进程 (找 pid + open JDWP)
@@ -62,7 +62,7 @@ core/app/src/main/java/com/itsaky/androidide/debugger/connection/
 ### 7.1 文件清单
 
 ```
-core/app/src/main/java/com/itsaky/androidide/debugger/connection/
+core/app/src/main/java/com/zerostudio/idea/debugger/connection/
   root/
     RootProbe.kt
     RootClient.kt

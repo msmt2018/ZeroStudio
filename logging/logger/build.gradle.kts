@@ -15,7 +15,7 @@
  *   along with AndroidIDE.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import com.itsaky.androidide.plugins.NoDesugarPlugin
+import com.zerostudio.idea.plugins.NoDesugarPlugin
 
 @Suppress("JavaPluginLanguageLevel") plugins { id("java-library") }
 

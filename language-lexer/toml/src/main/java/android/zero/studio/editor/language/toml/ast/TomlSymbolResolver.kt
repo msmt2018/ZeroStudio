@@ -2,9 +2,9 @@ package android.zero.studio.editor.language.toml.ast
 
 import android.zero.studio.symbol.SymbolInfo
 import android.zero.studio.symbol.SymbolType
-import com.itsaky.androidide.lexers.toml.TomlLexer
-import com.itsaky.androidide.lexers.toml.TomlParser
-import com.itsaky.androidide.lexers.toml.TomlParserBaseVisitor
+import com.zerostudio.idea.lexers.toml.TomlLexer
+import com.zerostudio.idea.lexers.toml.TomlParser
+import com.zerostudio.idea.lexers.toml.TomlParserBaseVisitor
 import org.antlr.v4.runtime.CharStreams
 import org.antlr.v4.runtime.CommonTokenStream
 import org.antlr.v4.runtime.tree.ParseTree

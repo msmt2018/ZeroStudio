@@ -5,83 +5,83 @@
 # JNI native code directly accesses Java fields by name, so they must not be renamed.
 
 # Keep all tree-sitter classes and their members
--keep class com.itsaky.androidide.treesitter.** { *; }
+-keep class com.zerostudio.idea.treesitter.** { *; }
 
 # Keep all native methods
--keepclasseswithmembernames class com.itsaky.androidide.treesitter.** {
+-keepclasseswithmembernames class com.zerostudio.idea.treesitter.** {
     native <methods>;
 }
 
 # TSNode - JNI directly accesses these fields by name
--keepclassmembers class com.itsaky.androidide.treesitter.TSNode {
+-keepclassmembers class com.zerostudio.idea.treesitter.TSNode {
     protected int context0;
     protected int context1;
     protected int context2;
     protected int context3;
     protected long id;
     protected long tree;
-    protected com.itsaky.androidide.treesitter.TSTree mTree;
+    protected com.zerostudio.idea.treesitter.TSTree mTree;
 }
 
 # TSNode$Native - inner class with native methods
--keep class com.itsaky.androidide.treesitter.TSNode$Native { *; }
+-keep class com.zerostudio.idea.treesitter.TSNode$Native { *; }
 
 # TSNativeObject - base class for native objects
--keepclassmembers class com.itsaky.androidide.treesitter.TSNativeObject {
+-keepclassmembers class com.zerostudio.idea.treesitter.TSNativeObject {
     protected final java.util.concurrent.atomic.AtomicLong pointer;
 }
 
 # TSTree - JNI accesses pointer field
--keepclassmembers class com.itsaky.androidide.treesitter.TSTree {
+-keepclassmembers class com.zerostudio.idea.treesitter.TSTree {
     <fields>;
 }
 
 # TSParser - JNI accesses pointer field
--keepclassmembers class com.itsaky.androidide.treesitter.TSParser {
+-keepclassmembers class com.zerostudio.idea.treesitter.TSParser {
     <fields>;
 }
 
 # TSQuery - JNI accesses pointer field
--keepclassmembers class com.itsaky.androidide.treesitter.TSQuery {
+-keepclassmembers class com.zerostudio.idea.treesitter.TSQuery {
     <fields>;
 }
 
 # TSQueryCursor - JNI accesses pointer field
--keepclassmembers class com.itsaky.androidide.treesitter.TSQueryCursor {
+-keepclassmembers class com.zerostudio.idea.treesitter.TSQueryCursor {
     <fields>;
 }
 
 # TSLanguage - JNI accesses pointer field
--keepclassmembers class com.itsaky.androidide.treesitter.TSLanguage {
+-keepclassmembers class com.zerostudio.idea.treesitter.TSLanguage {
     <fields>;
 }
 
 # TSTreeCursor - JNI accesses fields
--keepclassmembers class com.itsaky.androidide.treesitter.TSTreeCursor {
+-keepclassmembers class com.zerostudio.idea.treesitter.TSTreeCursor {
     <fields>;
 }
 
 # Keep all inner Native classes (they contain JNI method declarations)
--keep class com.itsaky.androidide.treesitter.**$Native { *; }
+-keep class com.zerostudio.idea.treesitter.**$Native { *; }
 
 # Keep factory classes used by reflection
--keep class com.itsaky.androidide.treesitter.DefaultObjectFactory { *; }
--keep class com.itsaky.androidide.treesitter.internal.NativeObjectFactory { *; }
--keep class com.itsaky.androidide.treesitter.util.TSObjectFactoryProvider { *; }
+-keep class com.zerostudio.idea.treesitter.DefaultObjectFactory { *; }
+-keep class com.zerostudio.idea.treesitter.internal.NativeObjectFactory { *; }
+-keep class com.zerostudio.idea.treesitter.util.TSObjectFactoryProvider { *; }
 
 # Keep data classes that may be created by JNI
--keep class com.itsaky.androidide.treesitter.TSPoint { *; }
--keep class com.itsaky.androidide.treesitter.TSRange { *; }
--keep class com.itsaky.androidide.treesitter.TSInputEdit { *; }
--keep class com.itsaky.androidide.treesitter.TSQueryCapture { *; }
--keep class com.itsaky.androidide.treesitter.TSQueryMatch { *; }
--keep class com.itsaky.androidide.treesitter.TSQueryPredicateStep { *; }
+-keep class com.zerostudio.idea.treesitter.TSPoint { *; }
+-keep class com.zerostudio.idea.treesitter.TSRange { *; }
+-keep class com.zerostudio.idea.treesitter.TSInputEdit { *; }
+-keep class com.zerostudio.idea.treesitter.TSQueryCapture { *; }
+-keep class com.zerostudio.idea.treesitter.TSQueryMatch { *; }
+-keep class com.zerostudio.idea.treesitter.TSQueryPredicateStep { *; }
 
 # Keep enums
--keepclassmembers enum com.itsaky.androidide.treesitter.** {
+-keepclassmembers enum com.zerostudio.idea.treesitter.** {
     public static **[] values();
     public static ** valueOf(java.lang.String);
 }
 
 # Don't warn about missing classes
--dontwarn com.itsaky.androidide.treesitter.**
+-dontwarn com.zerostudio.idea.treesitter.**

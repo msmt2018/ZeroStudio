@@ -47,7 +47,7 @@ static std::mutex g_qc_progress_mutex;
 static std::unordered_map<jlong, jobject> g_qc_progress_refs;
 
 // 缓存的 Java 类/方法
-static jclass g_qc_callback_class = nullptr;        // com/itsaky/androidide/treesitter/TSQueryProgressCallback
+static jclass g_qc_callback_class = nullptr;        // com/zerostudio/idea/treesitter/TSQueryProgressCallback
 static jmethodID g_qc_should_cancel_method = nullptr; // shouldCancel(I)Z
 static bool g_qc_cache_inited = false;
 
@@ -55,7 +55,7 @@ static void ensure_qc_progress_cache(JNIEnv *env) {
   if (g_qc_cache_inited) {
     return;
   }
-  jclass callback_local = env->FindClass("com/itsaky/androidide/treesitter/TSQueryProgressCallback");
+  jclass callback_local = env->FindClass("com/zerostudio/idea/treesitter/TSQueryProgressCallback");
   if (callback_local == nullptr) {
     env->ExceptionClear();
     return;

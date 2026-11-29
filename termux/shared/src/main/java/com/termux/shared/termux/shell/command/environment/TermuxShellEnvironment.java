@@ -1,6 +1,6 @@
 package com.termux.shared.termux.shell.command.environment;
 
-import static com.itsaky.androidide.utils.Environment.ANDROID_HOME;
+import static com.zerostudio.idea.utils.Environment.ANDROID_HOME;
 
 import android.content.Context;
 
@@ -16,7 +16,7 @@ import com.termux.shared.shell.command.environment.ShellCommandShellEnvironment;
 import com.termux.shared.termux.TermuxBootstrap;
 import com.termux.shared.termux.TermuxConstants;
 import com.termux.shared.termux.shell.TermuxShellUtils;
-import com.itsaky.androidide.utils.Environment;
+import com.zerostudio.idea.utils.Environment;
 
 import java.io.File;
 import java.nio.charset.Charset;

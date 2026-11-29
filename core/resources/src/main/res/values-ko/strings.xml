@@ -3,7 +3,7 @@
     <string name="msg_data_file_tree">데이터 파일 트리</string>
     <string name="select_directory_prompt">마운트할 디렉터리를 선택하세요</string>
     <string name="select_directory_button">목차를 선택하세요</string>
-    <string name="error_loading_directory">디렉터리를 불러올 수 없습니다. 다시 선택해 주세요 (com.itsaky.androidide/data 디렉터리를 선택해 주세요).</string>
+    <string name="error_loading_directory">디렉터리를 불러올 수 없습니다. 다시 선택해 주세요 (com.zerostudio.idea/data 디렉터리를 선택해 주세요).</string>
     <string name="select_directory_button_text">디렉토리 선택</string>
     <string name="msg_activity_not_found">Activity 컨텍스트를 가져올 수 없습니다.</string>
     <string name="msg_unsupported_characters">파일 이름에 지원되지 않는 문자가 포함되어 있습니다: %s</string>

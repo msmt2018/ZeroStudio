@@ -18,12 +18,12 @@ ZeroStudio 的宿主端 Android Debug Runtime (ADRT)。运行在 **宿主应用�
 
 | 类 | 职责 |
 | --- | --- |
-| [`HostAttachAgentBootstrap`](src/main/java/com/itsaky/androidide/zerostudio/ide/debugger/host/HostAttachAgentBootstrap.java) | ContentProvider,宿主 app 启动时自启动反连线程。读 manifest placeholder `ide_local_server_name`,反连 IDE,发 HELLO 协议头,建立字节桥 |
-| [`HostAttachAgent`](src/main/java/com/itsaky/androidide/zerostudio/ide/debugger/host/HostAttachAgent.kt) | 命令行入口 (经 `app_process` 启动),Shizuku / Root 路径用。提供 `connectToIdeLocalServer` / `openLocalAbstractJdwpSocket` / `bridgeBytes` |
-| [`HostAttachAgentBridge`](src/main/java/com/itsaky/androidide/zerostudio/ide/debugger/host/HostAttachAgentBridge.java) | Java 版双向字节桥 (CountDownLatch 同步) |
-| [`HostPluginService`](src/main/java/com/itsaky/androidide/zerostudio/ide/debugger/host/HostPluginService.kt) | Shizuku user service 形式,在 Shizuku InHostPlugin 子路径中运行 |
-| [`HostSocksServer`](src/main/java/com/itsaky/androidide/zerostudio/ide/debugger/host/HostSocksServer.kt) | SOCKS5 代理服务器 (RFC 1928),把宿主 JDWP socket 暴露为 SOCKS5 目标 |
-| [`IdeShizukuSocksUserService`](src/main/java/com/itsaky/androidide/zerostudio/ide/debugger/host/IdeShizukuSocksUserService.kt) | Shizuku Socks 子路径的 user service |
+| [`HostAttachAgentBootstrap`](src/main/java/com/zerostudio/idea/zerostudio/ide/debugger/host/HostAttachAgentBootstrap.java) | ContentProvider,宿主 app 启动时自启动反连线程。读 manifest placeholder `ide_local_server_name`,反连 IDE,发 HELLO 协议头,建立字节桥 |
+| [`HostAttachAgent`](src/main/java/com/zerostudio/idea/zerostudio/ide/debugger/host/HostAttachAgent.kt) | 命令行入口 (经 `app_process` 启动),Shizuku / Root 路径用。提供 `connectToIdeLocalServer` / `openLocalAbstractJdwpSocket` / `bridgeBytes` |
+| [`HostAttachAgentBridge`](src/main/java/com/zerostudio/idea/zerostudio/ide/debugger/host/HostAttachAgentBridge.java) | Java 版双向字节桥 (CountDownLatch 同步) |
+| [`HostPluginService`](src/main/java/com/zerostudio/idea/zerostudio/ide/debugger/host/HostPluginService.kt) | Shizuku user service 形式,在 Shizuku InHostPlugin 子路径中运行 |
+| [`HostSocksServer`](src/main/java/com/zerostudio/idea/zerostudio/ide/debugger/host/HostSocksServer.kt) | SOCKS5 代理服务器 (RFC 1928),把宿主 JDWP socket 暴露为 SOCKS5 目标 |
+| [`IdeShizukuSocksUserService`](src/main/java/com/zerostudio/idea/zerostudio/ide/debugger/host/IdeShizukuSocksUserService.kt) | Shizuku Socks 子路径的 user service |
 
 ## HELLO 协议
 
@@ -33,7 +33,7 @@ ZeroStudio 的宿主端 Android Debug Runtime (ADRT)。运行在 **宿主应用�
 HELLO pkg=<packageName> pid=<pid> process=<processName> sdk=<sdkInt> buildVersion=<v>
 ```
 
-IDE 端 [`HostBridgeServer`](../../core/app/src/main/java/com/itsaky/androidide/debugger/connection/host/HostBridgeServer.kt)
+IDE 端 [`HostBridgeServer`](../../core/app/src/main/java/com/zerostudio/idea/debugger/connection/host/HostBridgeServer.kt)
 解析后触发 `AppReadyAutoConnect` 自动 attach。
 
 ## AndroidManifest
@@ -42,7 +42,7 @@ IDE 端 [`HostBridgeServer`](../../core/app/src/main/java/com/itsaky/androidide/
 
 ```xml
 <provider
-    android:name="com.itsaky.androidide.zerostudio.ide.debugger.host.HostAttachAgentBootstrap"
+    android:name="com.zerostudio.idea.zerostudio.ide.debugger.host.HostAttachAgentBootstrap"
     android:authorities="com.zerostudio.host.attachagent"
     android:exported="false"
     android:initOrder="100">
@@ -52,7 +52,7 @@ IDE 端 [`HostBridgeServer`](../../core/app/src/main/java/com/itsaky/androidide/
 </provider>
 ```
 
-`${ideLocalServerName}` 由 [`IdeDebuggerInitScriptPlugin`](../../tooling/plugin/src/main/java/com/itsaky/androidide/gradle/IdeDebuggerInitScriptPlugin.kt)
+`${ideLocalServerName}` 由 [`IdeDebuggerInitScriptPlugin`](../../tooling/plugin/src/main/java/com/zerostudio/idea/gradle/IdeDebuggerInitScriptPlugin.kt)
 在 build time 注入为固定常量 `ide-debug-bridge`。
 
 ## 注入机制

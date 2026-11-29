@@ -99,20 +99,20 @@ Idle -> Resolving -> Connecting -> Handshaking -> Attached -> Closed
 ## 文件清单
 
 ### 新增
-- `core/app/src/main/java/com/itsaky/androidide/debugger/connection/impl/AdbForwardConnection.kt`
+- `core/app/src/main/java/com/zerostudio/idea/debugger/connection/impl/AdbForwardConnection.kt`
   - 抽象基类, 包含所有共享的 resolve/connect/attach/detach/release
-- `core/app/src/test/java/com/itsaky/androidide/debugger/connection/impl/UsbLanConnectionTest.kt`
+- `core/app/src/test/java/com/zerostudio/idea/debugger/connection/impl/UsbLanConnectionTest.kt`
   - 测 UsbLanConnection 的状态机 + adb devices 验证 + serial 过滤
 
 ### 修改
-- `core/app/src/main/java/com/itsaky/androidide/debugger/connection/impl/InnetVmAdbConnection.kt`
+- `core/app/src/main/java/com/zerostudio/idea/debugger/connection/impl/InnetVmAdbConnection.kt`
   - 重构为 AdbForwardConnection 的子类, 移出重复逻辑, 只保留 adb connect 前置检查
-- `core/app/src/main/java/com/itsaky/androidide/debugger/connection/impl/UsbLanConnection.kt`
+- `core/app/src/main/java/com/zerostudio/idea/debugger/connection/impl/UsbLanConnection.kt`
   - 从 stub 重写为 AdbForwardConnection 子类, 走 adb devices 前置检查
 
 ## 依赖
 
-无新增外部依赖。`com.itsaky.androidide.utils.ILogger` 沿用既有导入。
+无新增外部依赖。`com.zerostudio.idea.utils.ILogger` 沿用既有导入。
 `AdbRunner` 沿用子项目 6 引入的接口。
 
 ## 已知限制 / 后续

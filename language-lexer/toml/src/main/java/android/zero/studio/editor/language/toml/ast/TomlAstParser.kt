@@ -1,7 +1,7 @@
 package android.zero.studio.editor.language.toml.ast
 
-import com.itsaky.androidide.lexers.toml.TomlLexer
-import com.itsaky.androidide.lexers.toml.TomlParser
+import com.zerostudio.idea.lexers.toml.TomlLexer
+import com.zerostudio.idea.lexers.toml.TomlParser
 import org.antlr.v4.runtime.CharStreams
 import org.antlr.v4.runtime.CommonTokenStream
 import org.antlr.v4.runtime.ParserRuleContext

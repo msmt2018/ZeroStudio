@@ -4,12 +4,12 @@ import android.content.Context
 import android.os.Parcel
 import android.os.Parcelable
 import androidx.preference.Preference
-import com.itsaky.androidide.app.BaseApplication
-import com.itsaky.androidide.lsp.clangd.R
-import com.itsaky.androidide.preferences.IPreference
-import com.itsaky.androidide.preferences.IPreferenceScreen
-import com.itsaky.androidide.preferences.PreferenceChoices
-import com.itsaky.androidide.preferences.SingleChoicePreference
+import com.zerostudio.idea.app.BaseApplication
+import com.zerostudio.idea.lsp.clangd.R
+import com.zerostudio.idea.preferences.IPreference
+import com.zerostudio.idea.preferences.IPreferenceScreen
+import com.zerostudio.idea.preferences.PreferenceChoices
+import com.zerostudio.idea.preferences.SingleChoicePreference
 
 object ClangdPreferences : IPreferenceScreen() {
   override val key: String = "screen_clangd_preferences"

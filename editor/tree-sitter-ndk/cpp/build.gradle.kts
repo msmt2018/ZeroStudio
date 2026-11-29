@@ -1,7 +1,7 @@
 plugins { id("com.android.library") }
 
 android {
-  namespace = "com.itsaky.androidide.treesitter.cpp"
+  namespace = "com.zerostudio.idea.treesitter.cpp"
 
   defaultConfig {
     ndk { abiFilters.addAll(listOf("arm64-v8a", "armeabi-v7a", "x86_64", "x86")) }

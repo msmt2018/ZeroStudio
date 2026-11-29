@@ -17,13 +17,13 @@
 
 package io.github.rosemoe.sora.editor.ts
 
-import com.itsaky.androidide.treesitter.TSInputEdit
-import com.itsaky.androidide.treesitter.TSQueryCursor
-import com.itsaky.androidide.treesitter.TSTree
-import com.itsaky.androidide.treesitter.api.TreeSitterInputEdit
-import com.itsaky.androidide.treesitter.api.TreeSitterQueryCapture
-import com.itsaky.androidide.treesitter.api.safeExecQueryCursor
-import com.itsaky.androidide.treesitter.string.UTF16String
+import com.zerostudio.idea.treesitter.TSInputEdit
+import com.zerostudio.idea.treesitter.TSQueryCursor
+import com.zerostudio.idea.treesitter.TSTree
+import com.zerostudio.idea.treesitter.api.TreeSitterInputEdit
+import com.zerostudio.idea.treesitter.api.TreeSitterQueryCapture
+import com.zerostudio.idea.treesitter.api.safeExecQueryCursor
+import com.zerostudio.idea.treesitter.string.UTF16String
 import io.github.rosemoe.sora.data.ObjectAllocator
 import io.github.rosemoe.sora.editor.ts.spans.TsSpanFactory
 import io.github.rosemoe.sora.lang.analysis.StyleReceiver

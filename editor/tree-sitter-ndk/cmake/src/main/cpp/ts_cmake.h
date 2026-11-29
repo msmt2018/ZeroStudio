@@ -16,33 +16,33 @@
 #endif
 #endif
 
-#ifndef _Included_com_itsaky_androidide_treesitter_cmake_TSLanguageCmake__Native_METHODS
-#define _Included_com_itsaky_androidide_treesitter_cmake_TSLanguageCmake__Native_METHODS
+#ifndef _Included_com_zerostudio_idea_treesitter_cmake_TSLanguageCmake__Native_METHODS
+#define _Included_com_zerostudio_idea_treesitter_cmake_TSLanguageCmake__Native_METHODS
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
 /*
- * Class:     com.itsaky.androidide.treesitter.cmake.TSLanguageCmake.Native
+ * Class:     com.zerostudio.idea.treesitter.cmake.TSLanguageCmake.Native
  * Method:    getInstance
  * Signature: ()J
  */
-JNIEXPORT jlong JNICALL Java_com_itsaky_androidide_treesitter_cmake_TSLanguageCmake_00024Native_getInstance
+JNIEXPORT jlong JNICALL Java_com_zerostudio_idea_treesitter_cmake_TSLanguageCmake_00024Native_getInstance
   (JNIEnv *env, jclass clazz);
 
 #ifdef __cplusplus
 }
 #endif
 
-#ifndef _Included_com_itsaky_androidide_treesitter_cmake_TSLanguageCmake__Native_METHOD_SIGNATURES
-#define _Included_com_itsaky_androidide_treesitter_cmake_TSLanguageCmake__Native_METHOD_SIGNATURES
+#ifndef _Included_com_zerostudio_idea_treesitter_cmake_TSLanguageCmake__Native_METHOD_SIGNATURES
+#define _Included_com_zerostudio_idea_treesitter_cmake_TSLanguageCmake__Native_METHOD_SIGNATURES
 
-// Index of method getInstance of class com.itsaky.androidide.treesitter.cmake.TSLanguageCmake.Native in _TSLanguageCmake_Native_METHODS array
+// Index of method getInstance of class com.zerostudio.idea.treesitter.cmake.TSLanguageCmake.Native in _TSLanguageCmake_Native_METHODS array
 #define TSLanguageCmake_Native_getInstance__ARR_IDX 0
 
 /*
- * Class:     com.itsaky.androidide.treesitter.cmake.TSLanguageCmake.Native
+ * Class:     com.zerostudio.idea.treesitter.cmake.TSLanguageCmake.Native
  * Method:    getInstance
  * Signature: ()J
  */
@@ -55,12 +55,12 @@ static JNINativeMethod TSLanguageCmake_Native_getInstance= {
 
 // This function is called in order to set the actual
 // implementations of the native methods defined in class 
-// com/itsaky/androidide/treesitter/cmake/TSLanguageCmake$Native
+// com/zerostudio/idea/treesitter/cmake/TSLanguageCmake$Native
 void TSLanguageCmake_Native_SetJniMethods(JNINativeMethod *methods, int count);
 
 // Number of elements in _TSLanguageCmake_Native_METHODS
 #define _TSLanguageCmake_Native_METHOD_COUNT 1
-// All native methods in class com/itsaky/androidide/treesitter/cmake/TSLanguageCmake$Native
+// All native methods in class com/zerostudio/idea/treesitter/cmake/TSLanguageCmake$Native
 #define TSLanguageCmake_Native_DefMethodsArray \
     JNINativeMethod _TSLanguageCmake_Native_METHODS[] = { \
         TSLanguageCmake_Native_getInstance, \
@@ -78,7 +78,7 @@ void TSLanguageCmake_Native_SetJniMethods(JNINativeMethod *methods, int count);
 #endif
 
 
-// Registers the native methods of class com/itsaky/androidide/treesitter/cmake/TSLanguageCmake$Native with the given JNIEnv
+// Registers the native methods of class com/zerostudio/idea/treesitter/cmake/TSLanguageCmake$Native with the given JNIEnv
 #define TSLanguageCmake_Native_AutoRegisterNatives(_env) \
     int _TSLanguageCmake_Native_rc; \
     TSLanguageCmake_Native_SetJniMethods(&_TSLanguageCmake_Native_METHODS[0], _TSLanguageCmake_Native_METHOD_COUNT); \
@@ -87,14 +87,14 @@ void TSLanguageCmake_Native_SetJniMethods(JNINativeMethod *methods, int count);
         JNINativeMethod mth = *(_TSLanguageCmake_Native_METHODS + i); \
         LOGD(LOG_TAG, "Register native method: '%s', '%s', '%p'", mth.name, mth.signature, mth.fnPtr); } \
     } \
-    jclass _TSLanguageCmake_Native_class = _env->FindClass("com/itsaky/androidide/treesitter/cmake/TSLanguageCmake$Native"); \
+    jclass _TSLanguageCmake_Native_class = _env->FindClass("com/zerostudio/idea/treesitter/cmake/TSLanguageCmake$Native"); \
     if (_TSLanguageCmake_Native_class == NULL) { \
-        LOGE(LOG_TAG, "Failed to find class com/itsaky/androidide/treesitter/cmake/TSLanguageCmake$Native"); \
+        LOGE(LOG_TAG, "Failed to find class com/zerostudio/idea/treesitter/cmake/TSLanguageCmake$Native"); \
         return JNI_ERR; \
     } \
     _TSLanguageCmake_Native_rc = _env->RegisterNatives(_TSLanguageCmake_Native_class, _TSLanguageCmake_Native_METHODS, _TSLanguageCmake_Native_METHOD_COUNT); \
     if (_TSLanguageCmake_Native_rc != JNI_OK) { \
-        LOGE(LOG_TAG, "Failed to register native methods for class 'com/itsaky/androidide/treesitter/cmake/TSLanguageCmake$Native'. Result: %d", _TSLanguageCmake_Native_rc); \
+        LOGE(LOG_TAG, "Failed to register native methods for class 'com/zerostudio/idea/treesitter/cmake/TSLanguageCmake$Native'. Result: %d", _TSLanguageCmake_Native_rc); \
         return _TSLanguageCmake_Native_rc; \
     }\
 

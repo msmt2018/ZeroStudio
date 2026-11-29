@@ -17,11 +17,11 @@
 
 package android.zero.studio.lsp.clangd
 
-import com.itsaky.androidide.lsp.api.ILanguageServerRegistry
-import com.itsaky.androidide.lsp.models.DidChangeTextDocumentParams
-import com.itsaky.androidide.lsp.models.DidCloseTextDocumentParams
-import com.itsaky.androidide.lsp.models.DidOpenTextDocumentParams
-import com.itsaky.androidide.lsp.models.TextDocumentContentChangeEvent
+import com.zerostudio.idea.lsp.api.ILanguageServerRegistry
+import com.zerostudio.idea.lsp.models.DidChangeTextDocumentParams
+import com.zerostudio.idea.lsp.models.DidCloseTextDocumentParams
+import com.zerostudio.idea.lsp.models.DidOpenTextDocumentParams
+import com.zerostudio.idea.lsp.models.TextDocumentContentChangeEvent
 import io.github.rosemoe.sora.event.ContentChangeEvent
 import io.github.rosemoe.sora.event.SubscriptionReceipt
 import io.github.rosemoe.sora.widget.CodeEditor

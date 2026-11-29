@@ -17,13 +17,13 @@
 
 package io.github.rosemoe.sora.editor.ts
 
-import com.itsaky.androidide.treesitter.TSLanguage
-import com.itsaky.androidide.treesitter.TSParser
-import com.itsaky.androidide.treesitter.TSPoint
-import com.itsaky.androidide.treesitter.TSRange
-import com.itsaky.androidide.treesitter.TSTree
-import com.itsaky.androidide.treesitter.string.UTF16String
-import com.itsaky.androidide.treesitter.string.UTF16StringFactory
+import com.zerostudio.idea.treesitter.TSLanguage
+import com.zerostudio.idea.treesitter.TSParser
+import com.zerostudio.idea.treesitter.TSPoint
+import com.zerostudio.idea.treesitter.TSRange
+import com.zerostudio.idea.treesitter.TSTree
+import com.zerostudio.idea.treesitter.string.UTF16String
+import com.zerostudio.idea.treesitter.string.UTF16StringFactory
 
 /**
  * A text document which maintains a [TSTree] and the associated [UTF16String].

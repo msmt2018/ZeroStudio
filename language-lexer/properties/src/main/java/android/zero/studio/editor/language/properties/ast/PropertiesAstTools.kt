@@ -1,7 +1,7 @@
 package android.zero.studio.editor.language.properties.ast
 
-import com.itsaky.androidide.lexers.properties.PropertiesLexer
-import com.itsaky.androidide.lexers.properties.PropertiesParser
+import com.zerostudio.idea.lexers.properties.PropertiesLexer
+import com.zerostudio.idea.lexers.properties.PropertiesParser
 import org.antlr.v4.runtime.CharStreams
 import org.antlr.v4.runtime.CommonTokenStream
 import org.antlr.v4.runtime.ParserRuleContext

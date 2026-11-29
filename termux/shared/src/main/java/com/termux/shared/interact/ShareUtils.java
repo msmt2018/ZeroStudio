@@ -14,7 +14,7 @@ import android.os.Environment;
 import androidx.appcompat.app.AppCompatActivity;
 
 import com.termux.shared.R;
-import com.itsaky.androidide.resources.R.string;
+import com.zerostudio.idea.resources.R.string;
 import com.termux.shared.data.DataUtils;
 import com.termux.shared.data.IntentUtils;
 import com.termux.shared.file.FileUtils;

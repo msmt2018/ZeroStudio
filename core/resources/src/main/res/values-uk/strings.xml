@@ -3,7 +3,7 @@
     <string name="msg_data_file_tree">Дерево файлових даних</string>
     <string name="select_directory_prompt">Виберіть каталог для монтування</string>
     <string name="select_directory_button">Виберіть зміст</string>
-    <string name="error_loading_directory">Неможливо завантажити каталог, будь ласка, виберіть його знову (будь ласка, виберіть каталог com.itsaky.androidide/data).</string>
+    <string name="error_loading_directory">Неможливо завантажити каталог, будь ласка, виберіть його знову (будь ласка, виберіть каталог com.zerostudio.idea/data).</string>
     <string name="select_directory_button_text">Вибрати каталог</string>
     <string name="msg_activity_not_found">Не вдалося отримати контекст Activity.</string>
     <string name="msg_unsupported_characters">Назва файлу містить невідомі символи: %s</string>

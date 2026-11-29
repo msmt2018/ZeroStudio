@@ -21,10 +21,10 @@
  */
 package io.github.rosemoe.sora.editor.ts.predicate.builtin
 
-import com.itsaky.androidide.treesitter.TSQuery
-import com.itsaky.androidide.treesitter.TSQueryMatch
-import com.itsaky.androidide.treesitter.TSQueryPredicateStep.Type
-import com.itsaky.androidide.treesitter.string.UTF16String
+import com.zerostudio.idea.treesitter.TSQuery
+import com.zerostudio.idea.treesitter.TSQueryMatch
+import com.zerostudio.idea.treesitter.TSQueryPredicateStep.Type
+import com.zerostudio.idea.treesitter.string.UTF16String
 import io.github.rosemoe.sora.editor.ts.predicate.TsClientPredicateStep
 import io.github.rosemoe.sora.text.Content
 

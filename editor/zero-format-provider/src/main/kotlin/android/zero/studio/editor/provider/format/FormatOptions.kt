@@ -1,4 +1,4 @@
-package com.itsaky.androidide.formatprovider
+package com.zerostudio.idea.formatprovider
 
 /*
  *用于定义格式化的风格样式，缩进距离等

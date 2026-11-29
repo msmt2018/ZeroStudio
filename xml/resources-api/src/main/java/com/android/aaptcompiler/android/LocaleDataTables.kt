@@ -1,6 +1,6 @@
 package com.android.aaptcompiler.android
 
-import com.itsaky.androidide.utils.intByteMapOf
+import com.zerostudio.idea.utils.intByteMapOf
 
 internal val SCRIPT_CODES =
     arrayOf(

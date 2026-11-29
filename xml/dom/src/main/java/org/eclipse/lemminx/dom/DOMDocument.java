@@ -17,8 +17,8 @@
  */
 package org.eclipse.lemminx.dom;
 
-import com.itsaky.androidide.models.Position;
-import com.itsaky.androidide.models.Range;
+import com.zerostudio.idea.models.Position;
+import com.zerostudio.idea.models.Range;
 
 import java.net.URI;
 import java.net.URISyntaxException;

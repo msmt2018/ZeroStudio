@@ -21,6 +21,6 @@
  */
 package io.github.rosemoe.sora.editor.ts.predicate
 
-import com.itsaky.androidide.treesitter.TSQueryPredicateStep
+import com.zerostudio.idea.treesitter.TSQueryPredicateStep
 
 data class TsClientPredicateStep(val predicateType: TSQueryPredicateStep.Type, val content: String)

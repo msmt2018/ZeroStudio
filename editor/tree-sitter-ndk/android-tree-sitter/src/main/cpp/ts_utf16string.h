@@ -15,177 +15,177 @@
 #endif
 #endif
 
-#ifndef _Included_com_itsaky_androidide_treesitter_string_UTF16String__Native_METHODS
-#define _Included_com_itsaky_androidide_treesitter_string_UTF16String__Native_METHODS
+#ifndef _Included_com_zerostudio_idea_treesitter_string_UTF16String__Native_METHODS
+#define _Included_com_zerostudio_idea_treesitter_string_UTF16String__Native_METHODS
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
 /*
- * Class:     com.itsaky.androidide.treesitter.string.UTF16String.Native
+ * Class:     com.zerostudio.idea.treesitter.string.UTF16String.Native
  * Method:    byteAt
  * Signature: (JI)B
  */
-JNIEXPORT jbyte JNICALL Java_com_itsaky_androidide_treesitter_string_UTF16String_00024Native_byteAt
+JNIEXPORT jbyte JNICALL Java_com_zerostudio_idea_treesitter_string_UTF16String_00024Native_byteAt
   (JNIEnv *env, jclass clazz, jlong pointer, jint index);
 
 /*
- * Class:     com.itsaky.androidide.treesitter.string.UTF16String.Native
+ * Class:     com.zerostudio.idea.treesitter.string.UTF16String.Native
  * Method:    setByteAt
  * Signature: (JIB)V
  */
-JNIEXPORT void JNICALL Java_com_itsaky_androidide_treesitter_string_UTF16String_00024Native_setByteAt
+JNIEXPORT void JNICALL Java_com_zerostudio_idea_treesitter_string_UTF16String_00024Native_setByteAt
   (JNIEnv *env, jclass clazz, jlong pointer, jint index, jbyte b);
 
 /*
- * Class:     com.itsaky.androidide.treesitter.string.UTF16String.Native
+ * Class:     com.zerostudio.idea.treesitter.string.UTF16String.Native
  * Method:    chatAt
  * Signature: (JI)C
  */
-JNIEXPORT jchar JNICALL Java_com_itsaky_androidide_treesitter_string_UTF16String_00024Native_chatAt
+JNIEXPORT jchar JNICALL Java_com_zerostudio_idea_treesitter_string_UTF16String_00024Native_chatAt
   (JNIEnv *env, jclass clazz, jlong pointer, jint index);
 
 /*
- * Class:     com.itsaky.androidide.treesitter.string.UTF16String.Native
+ * Class:     com.zerostudio.idea.treesitter.string.UTF16String.Native
  * Method:    setCharAt
  * Signature: (JIC)V
  */
-JNIEXPORT void JNICALL Java_com_itsaky_androidide_treesitter_string_UTF16String_00024Native_setCharAt
+JNIEXPORT void JNICALL Java_com_zerostudio_idea_treesitter_string_UTF16String_00024Native_setCharAt
   (JNIEnv *env, jclass clazz, jlong pointer, jint index, jchar c);
 
 /*
- * Class:     com.itsaky.androidide.treesitter.string.UTF16String.Native
+ * Class:     com.zerostudio.idea.treesitter.string.UTF16String.Native
  * Method:    append
  * Signature: (JLjava/lang/String;)V
  */
-JNIEXPORT void JNICALL Java_com_itsaky_androidide_treesitter_string_UTF16String_00024Native_append
+JNIEXPORT void JNICALL Java_com_zerostudio_idea_treesitter_string_UTF16String_00024Native_append
   (JNIEnv *env, jclass clazz, jlong pointer, jstring str);
 
 /*
- * Class:     com.itsaky.androidide.treesitter.string.UTF16String.Native
+ * Class:     com.zerostudio.idea.treesitter.string.UTF16String.Native
  * Method:    appendPart
  * Signature: (JLjava/lang/String;II)V
  */
-JNIEXPORT void JNICALL Java_com_itsaky_androidide_treesitter_string_UTF16String_00024Native_appendPart
+JNIEXPORT void JNICALL Java_com_zerostudio_idea_treesitter_string_UTF16String_00024Native_appendPart
   (JNIEnv *env, jclass clazz, jlong pointer, jstring str, jint fromIndex, jint len);
 
 /*
- * Class:     com.itsaky.androidide.treesitter.string.UTF16String.Native
+ * Class:     com.zerostudio.idea.treesitter.string.UTF16String.Native
  * Method:    insert
  * Signature: (JLjava/lang/String;I)V
  */
-JNIEXPORT void JNICALL Java_com_itsaky_androidide_treesitter_string_UTF16String_00024Native_insert
+JNIEXPORT void JNICALL Java_com_zerostudio_idea_treesitter_string_UTF16String_00024Native_insert
   (JNIEnv *env, jclass clazz, jlong pointer, jstring str, jint index);
 
 /*
- * Class:     com.itsaky.androidide.treesitter.string.UTF16String.Native
+ * Class:     com.zerostudio.idea.treesitter.string.UTF16String.Native
  * Method:    deleteChars
  * Signature: (JII)V
  */
-JNIEXPORT void JNICALL Java_com_itsaky_androidide_treesitter_string_UTF16String_00024Native_deleteChars
+JNIEXPORT void JNICALL Java_com_zerostudio_idea_treesitter_string_UTF16String_00024Native_deleteChars
   (JNIEnv *env, jclass clazz, jlong pointer, jint start, jint end);
 
 /*
- * Class:     com.itsaky.androidide.treesitter.string.UTF16String.Native
+ * Class:     com.zerostudio.idea.treesitter.string.UTF16String.Native
  * Method:    deleteBytes
  * Signature: (JII)V
  */
-JNIEXPORT void JNICALL Java_com_itsaky_androidide_treesitter_string_UTF16String_00024Native_deleteBytes
+JNIEXPORT void JNICALL Java_com_zerostudio_idea_treesitter_string_UTF16String_00024Native_deleteBytes
   (JNIEnv *env, jclass clazz, jlong pointer, jint start, jint end);
 
 /*
- * Class:     com.itsaky.androidide.treesitter.string.UTF16String.Native
+ * Class:     com.zerostudio.idea.treesitter.string.UTF16String.Native
  * Method:    replaceChars
  * Signature: (JIILjava/lang/String;)V
  */
-JNIEXPORT void JNICALL Java_com_itsaky_androidide_treesitter_string_UTF16String_00024Native_replaceChars
+JNIEXPORT void JNICALL Java_com_zerostudio_idea_treesitter_string_UTF16String_00024Native_replaceChars
   (JNIEnv *env, jclass clazz, jlong pointer, jint start, jint end, jstring str);
 
 /*
- * Class:     com.itsaky.androidide.treesitter.string.UTF16String.Native
+ * Class:     com.zerostudio.idea.treesitter.string.UTF16String.Native
  * Method:    replaceBytes
  * Signature: (JIILjava/lang/String;)V
  */
-JNIEXPORT void JNICALL Java_com_itsaky_androidide_treesitter_string_UTF16String_00024Native_replaceBytes
+JNIEXPORT void JNICALL Java_com_zerostudio_idea_treesitter_string_UTF16String_00024Native_replaceBytes
   (JNIEnv *env, jclass clazz, jlong pointer, jint start, jint end, jstring str);
 
 /*
- * Class:     com.itsaky.androidide.treesitter.string.UTF16String.Native
+ * Class:     com.zerostudio.idea.treesitter.string.UTF16String.Native
  * Method:    substring_chars
  * Signature: (JII)J
  */
-JNIEXPORT jlong JNICALL Java_com_itsaky_androidide_treesitter_string_UTF16String_00024Native_substring_1chars
+JNIEXPORT jlong JNICALL Java_com_zerostudio_idea_treesitter_string_UTF16String_00024Native_substring_1chars
   (JNIEnv *env, jclass clazz, jlong pointer, jint start, jint end);
 
 /*
- * Class:     com.itsaky.androidide.treesitter.string.UTF16String.Native
+ * Class:     com.zerostudio.idea.treesitter.string.UTF16String.Native
  * Method:    substring_bytes
  * Signature: (JII)J
  */
-JNIEXPORT jlong JNICALL Java_com_itsaky_androidide_treesitter_string_UTF16String_00024Native_substring_1bytes
+JNIEXPORT jlong JNICALL Java_com_zerostudio_idea_treesitter_string_UTF16String_00024Native_substring_1bytes
   (JNIEnv *env, jclass clazz, jlong pointer, jint start, jint end);
 
 /*
- * Class:     com.itsaky.androidide.treesitter.string.UTF16String.Native
+ * Class:     com.zerostudio.idea.treesitter.string.UTF16String.Native
  * Method:    subjstring_chars
  * Signature: (JII)Ljava/lang/String;
  */
-JNIEXPORT jstring JNICALL Java_com_itsaky_androidide_treesitter_string_UTF16String_00024Native_subjstring_1chars
+JNIEXPORT jstring JNICALL Java_com_zerostudio_idea_treesitter_string_UTF16String_00024Native_subjstring_1chars
   (JNIEnv *env, jclass clazz, jlong pointer, jint start, jint end);
 
 /*
- * Class:     com.itsaky.androidide.treesitter.string.UTF16String.Native
+ * Class:     com.zerostudio.idea.treesitter.string.UTF16String.Native
  * Method:    subjstring_bytes
  * Signature: (JII)Ljava/lang/String;
  */
-JNIEXPORT jstring JNICALL Java_com_itsaky_androidide_treesitter_string_UTF16String_00024Native_subjstring_1bytes
+JNIEXPORT jstring JNICALL Java_com_zerostudio_idea_treesitter_string_UTF16String_00024Native_subjstring_1bytes
   (JNIEnv *env, jclass clazz, jlong pointer, jint start, jint end);
 
 /*
- * Class:     com.itsaky.androidide.treesitter.string.UTF16String.Native
+ * Class:     com.zerostudio.idea.treesitter.string.UTF16String.Native
  * Method:    toString
  * Signature: (J)Ljava/lang/String;
  */
-JNIEXPORT jstring JNICALL Java_com_itsaky_androidide_treesitter_string_UTF16String_00024Native_toString
+JNIEXPORT jstring JNICALL Java_com_zerostudio_idea_treesitter_string_UTF16String_00024Native_toString
   (JNIEnv *env, jclass clazz, jlong pointer);
 
 /*
- * Class:     com.itsaky.androidide.treesitter.string.UTF16String.Native
+ * Class:     com.zerostudio.idea.treesitter.string.UTF16String.Native
  * Method:    length
  * Signature: (J)I
  */
-JNIEXPORT jint JNICALL Java_com_itsaky_androidide_treesitter_string_UTF16String_00024Native_length
+JNIEXPORT jint JNICALL Java_com_zerostudio_idea_treesitter_string_UTF16String_00024Native_length
   (JNIEnv *env, jclass clazz, jlong pointer);
 
 /*
- * Class:     com.itsaky.androidide.treesitter.string.UTF16String.Native
+ * Class:     com.zerostudio.idea.treesitter.string.UTF16String.Native
  * Method:    byteLength
  * Signature: (J)I
  */
-JNIEXPORT jint JNICALL Java_com_itsaky_androidide_treesitter_string_UTF16String_00024Native_byteLength
+JNIEXPORT jint JNICALL Java_com_zerostudio_idea_treesitter_string_UTF16String_00024Native_byteLength
   (JNIEnv *env, jclass clazz, jlong pointer);
 
 /*
- * Class:     com.itsaky.androidide.treesitter.string.UTF16String.Native
+ * Class:     com.zerostudio.idea.treesitter.string.UTF16String.Native
  * Method:    erase
  * Signature: (J)V
  */
-JNIEXPORT void JNICALL Java_com_itsaky_androidide_treesitter_string_UTF16String_00024Native_erase
+JNIEXPORT void JNICALL Java_com_zerostudio_idea_treesitter_string_UTF16String_00024Native_erase
   (JNIEnv *env, jclass clazz, jlong pointer);
 
 #ifdef __cplusplus
 }
 #endif
 
-#ifndef _Included_com_itsaky_androidide_treesitter_string_UTF16String__Native_METHOD_SIGNATURES
-#define _Included_com_itsaky_androidide_treesitter_string_UTF16String__Native_METHOD_SIGNATURES
+#ifndef _Included_com_zerostudio_idea_treesitter_string_UTF16String__Native_METHOD_SIGNATURES
+#define _Included_com_zerostudio_idea_treesitter_string_UTF16String__Native_METHOD_SIGNATURES
 
-// Index of method byteAt of class com.itsaky.androidide.treesitter.string.UTF16String.Native in _UTF16String_Native_METHODS array
+// Index of method byteAt of class com.zerostudio.idea.treesitter.string.UTF16String.Native in _UTF16String_Native_METHODS array
 #define UTF16String_Native_byteAt__ARR_IDX 0
 
 /*
- * Class:     com.itsaky.androidide.treesitter.string.UTF16String.Native
+ * Class:     com.zerostudio.idea.treesitter.string.UTF16String.Native
  * Method:    byteAt
  * Signature: (JI)B
  */
@@ -195,11 +195,11 @@ static JNINativeMethod UTF16String_Native_byteAt= {
     .fnPtr = nullptr
 };
 
-// Index of method setByteAt of class com.itsaky.androidide.treesitter.string.UTF16String.Native in _UTF16String_Native_METHODS array
+// Index of method setByteAt of class com.zerostudio.idea.treesitter.string.UTF16String.Native in _UTF16String_Native_METHODS array
 #define UTF16String_Native_setByteAt__ARR_IDX 1
 
 /*
- * Class:     com.itsaky.androidide.treesitter.string.UTF16String.Native
+ * Class:     com.zerostudio.idea.treesitter.string.UTF16String.Native
  * Method:    setByteAt
  * Signature: (JIB)V
  */
@@ -209,11 +209,11 @@ static JNINativeMethod UTF16String_Native_setByteAt= {
     .fnPtr = nullptr
 };
 
-// Index of method chatAt of class com.itsaky.androidide.treesitter.string.UTF16String.Native in _UTF16String_Native_METHODS array
+// Index of method chatAt of class com.zerostudio.idea.treesitter.string.UTF16String.Native in _UTF16String_Native_METHODS array
 #define UTF16String_Native_chatAt__ARR_IDX 2
 
 /*
- * Class:     com.itsaky.androidide.treesitter.string.UTF16String.Native
+ * Class:     com.zerostudio.idea.treesitter.string.UTF16String.Native
  * Method:    chatAt
  * Signature: (JI)C
  */
@@ -223,11 +223,11 @@ static JNINativeMethod UTF16String_Native_chatAt= {
     .fnPtr = nullptr
 };
 
-// Index of method setCharAt of class com.itsaky.androidide.treesitter.string.UTF16String.Native in _UTF16String_Native_METHODS array
+// Index of method setCharAt of class com.zerostudio.idea.treesitter.string.UTF16String.Native in _UTF16String_Native_METHODS array
 #define UTF16String_Native_setCharAt__ARR_IDX 3
 
 /*
- * Class:     com.itsaky.androidide.treesitter.string.UTF16String.Native
+ * Class:     com.zerostudio.idea.treesitter.string.UTF16String.Native
  * Method:    setCharAt
  * Signature: (JIC)V
  */
@@ -237,11 +237,11 @@ static JNINativeMethod UTF16String_Native_setCharAt= {
     .fnPtr = nullptr
 };
 
-// Index of method append of class com.itsaky.androidide.treesitter.string.UTF16String.Native in _UTF16String_Native_METHODS array
+// Index of method append of class com.zerostudio.idea.treesitter.string.UTF16String.Native in _UTF16String_Native_METHODS array
 #define UTF16String_Native_append__ARR_IDX 4
 
 /*
- * Class:     com.itsaky.androidide.treesitter.string.UTF16String.Native
+ * Class:     com.zerostudio.idea.treesitter.string.UTF16String.Native
  * Method:    append
  * Signature: (JLjava/lang/String;)V
  */
@@ -251,11 +251,11 @@ static JNINativeMethod UTF16String_Native_append= {
     .fnPtr = nullptr
 };
 
-// Index of method appendPart of class com.itsaky.androidide.treesitter.string.UTF16String.Native in _UTF16String_Native_METHODS array
+// Index of method appendPart of class com.zerostudio.idea.treesitter.string.UTF16String.Native in _UTF16String_Native_METHODS array
 #define UTF16String_Native_appendPart__ARR_IDX 5
 
 /*
- * Class:     com.itsaky.androidide.treesitter.string.UTF16String.Native
+ * Class:     com.zerostudio.idea.treesitter.string.UTF16String.Native
  * Method:    appendPart
  * Signature: (JLjava/lang/String;II)V
  */
@@ -265,11 +265,11 @@ static JNINativeMethod UTF16String_Native_appendPart= {
     .fnPtr = nullptr
 };
 
-// Index of method insert of class com.itsaky.androidide.treesitter.string.UTF16String.Native in _UTF16String_Native_METHODS array
+// Index of method insert of class com.zerostudio.idea.treesitter.string.UTF16String.Native in _UTF16String_Native_METHODS array
 #define UTF16String_Native_insert__ARR_IDX 6
 
 /*
- * Class:     com.itsaky.androidide.treesitter.string.UTF16String.Native
+ * Class:     com.zerostudio.idea.treesitter.string.UTF16String.Native
  * Method:    insert
  * Signature: (JLjava/lang/String;I)V
  */
@@ -279,11 +279,11 @@ static JNINativeMethod UTF16String_Native_insert= {
     .fnPtr = nullptr
 };
 
-// Index of method deleteChars of class com.itsaky.androidide.treesitter.string.UTF16String.Native in _UTF16String_Native_METHODS array
+// Index of method deleteChars of class com.zerostudio.idea.treesitter.string.UTF16String.Native in _UTF16String_Native_METHODS array
 #define UTF16String_Native_deleteChars__ARR_IDX 7
 
 /*
- * Class:     com.itsaky.androidide.treesitter.string.UTF16String.Native
+ * Class:     com.zerostudio.idea.treesitter.string.UTF16String.Native
  * Method:    deleteChars
  * Signature: (JII)V
  */
@@ -293,11 +293,11 @@ static JNINativeMethod UTF16String_Native_deleteChars= {
     .fnPtr = nullptr
 };
 
-// Index of method deleteBytes of class com.itsaky.androidide.treesitter.string.UTF16String.Native in _UTF16String_Native_METHODS array
+// Index of method deleteBytes of class com.zerostudio.idea.treesitter.string.UTF16String.Native in _UTF16String_Native_METHODS array
 #define UTF16String_Native_deleteBytes__ARR_IDX 8
 
 /*
- * Class:     com.itsaky.androidide.treesitter.string.UTF16String.Native
+ * Class:     com.zerostudio.idea.treesitter.string.UTF16String.Native
  * Method:    deleteBytes
  * Signature: (JII)V
  */
@@ -307,11 +307,11 @@ static JNINativeMethod UTF16String_Native_deleteBytes= {
     .fnPtr = nullptr
 };
 
-// Index of method replaceChars of class com.itsaky.androidide.treesitter.string.UTF16String.Native in _UTF16String_Native_METHODS array
+// Index of method replaceChars of class com.zerostudio.idea.treesitter.string.UTF16String.Native in _UTF16String_Native_METHODS array
 #define UTF16String_Native_replaceChars__ARR_IDX 9
 
 /*
- * Class:     com.itsaky.androidide.treesitter.string.UTF16String.Native
+ * Class:     com.zerostudio.idea.treesitter.string.UTF16String.Native
  * Method:    replaceChars
  * Signature: (JIILjava/lang/String;)V
  */
@@ -321,11 +321,11 @@ static JNINativeMethod UTF16String_Native_replaceChars= {
     .fnPtr = nullptr
 };
 
-// Index of method replaceBytes of class com.itsaky.androidide.treesitter.string.UTF16String.Native in _UTF16String_Native_METHODS array
+// Index of method replaceBytes of class com.zerostudio.idea.treesitter.string.UTF16String.Native in _UTF16String_Native_METHODS array
 #define UTF16String_Native_replaceBytes__ARR_IDX 10
 
 /*
- * Class:     com.itsaky.androidide.treesitter.string.UTF16String.Native
+ * Class:     com.zerostudio.idea.treesitter.string.UTF16String.Native
  * Method:    replaceBytes
  * Signature: (JIILjava/lang/String;)V
  */
@@ -335,11 +335,11 @@ static JNINativeMethod UTF16String_Native_replaceBytes= {
     .fnPtr = nullptr
 };
 
-// Index of method substring_chars of class com.itsaky.androidide.treesitter.string.UTF16String.Native in _UTF16String_Native_METHODS array
+// Index of method substring_chars of class com.zerostudio.idea.treesitter.string.UTF16String.Native in _UTF16String_Native_METHODS array
 #define UTF16String_Native_substring_chars__ARR_IDX 11
 
 /*
- * Class:     com.itsaky.androidide.treesitter.string.UTF16String.Native
+ * Class:     com.zerostudio.idea.treesitter.string.UTF16String.Native
  * Method:    substring_chars
  * Signature: (JII)J
  */
@@ -349,11 +349,11 @@ static JNINativeMethod UTF16String_Native_substring_chars= {
     .fnPtr = nullptr
 };
 
-// Index of method substring_bytes of class com.itsaky.androidide.treesitter.string.UTF16String.Native in _UTF16String_Native_METHODS array
+// Index of method substring_bytes of class com.zerostudio.idea.treesitter.string.UTF16String.Native in _UTF16String_Native_METHODS array
 #define UTF16String_Native_substring_bytes__ARR_IDX 12
 
 /*
- * Class:     com.itsaky.androidide.treesitter.string.UTF16String.Native
+ * Class:     com.zerostudio.idea.treesitter.string.UTF16String.Native
  * Method:    substring_bytes
  * Signature: (JII)J
  */
@@ -363,11 +363,11 @@ static JNINativeMethod UTF16String_Native_substring_bytes= {
     .fnPtr = nullptr
 };
 
-// Index of method subjstring_chars of class com.itsaky.androidide.treesitter.string.UTF16String.Native in _UTF16String_Native_METHODS array
+// Index of method subjstring_chars of class com.zerostudio.idea.treesitter.string.UTF16String.Native in _UTF16String_Native_METHODS array
 #define UTF16String_Native_subjstring_chars__ARR_IDX 13
 
 /*
- * Class:     com.itsaky.androidide.treesitter.string.UTF16String.Native
+ * Class:     com.zerostudio.idea.treesitter.string.UTF16String.Native
  * Method:    subjstring_chars
  * Signature: (JII)Ljava/lang/String;
  */
@@ -377,11 +377,11 @@ static JNINativeMethod UTF16String_Native_subjstring_chars= {
     .fnPtr = nullptr
 };
 
-// Index of method subjstring_bytes of class com.itsaky.androidide.treesitter.string.UTF16String.Native in _UTF16String_Native_METHODS array
+// Index of method subjstring_bytes of class com.zerostudio.idea.treesitter.string.UTF16String.Native in _UTF16String_Native_METHODS array
 #define UTF16String_Native_subjstring_bytes__ARR_IDX 14
 
 /*
- * Class:     com.itsaky.androidide.treesitter.string.UTF16String.Native
+ * Class:     com.zerostudio.idea.treesitter.string.UTF16String.Native
  * Method:    subjstring_bytes
  * Signature: (JII)Ljava/lang/String;
  */
@@ -391,11 +391,11 @@ static JNINativeMethod UTF16String_Native_subjstring_bytes= {
     .fnPtr = nullptr
 };
 
-// Index of method toString of class com.itsaky.androidide.treesitter.string.UTF16String.Native in _UTF16String_Native_METHODS array
+// Index of method toString of class com.zerostudio.idea.treesitter.string.UTF16String.Native in _UTF16String_Native_METHODS array
 #define UTF16String_Native_toString__ARR_IDX 15
 
 /*
- * Class:     com.itsaky.androidide.treesitter.string.UTF16String.Native
+ * Class:     com.zerostudio.idea.treesitter.string.UTF16String.Native
  * Method:    toString
  * Signature: (J)Ljava/lang/String;
  */
@@ -405,11 +405,11 @@ static JNINativeMethod UTF16String_Native_toString= {
     .fnPtr = nullptr
 };
 
-// Index of method length of class com.itsaky.androidide.treesitter.string.UTF16String.Native in _UTF16String_Native_METHODS array
+// Index of method length of class com.zerostudio.idea.treesitter.string.UTF16String.Native in _UTF16String_Native_METHODS array
 #define UTF16String_Native_length__ARR_IDX 16
 
 /*
- * Class:     com.itsaky.androidide.treesitter.string.UTF16String.Native
+ * Class:     com.zerostudio.idea.treesitter.string.UTF16String.Native
  * Method:    length
  * Signature: (J)I
  */
@@ -419,11 +419,11 @@ static JNINativeMethod UTF16String_Native_length= {
     .fnPtr = nullptr
 };
 
-// Index of method byteLength of class com.itsaky.androidide.treesitter.string.UTF16String.Native in _UTF16String_Native_METHODS array
+// Index of method byteLength of class com.zerostudio.idea.treesitter.string.UTF16String.Native in _UTF16String_Native_METHODS array
 #define UTF16String_Native_byteLength__ARR_IDX 17
 
 /*
- * Class:     com.itsaky.androidide.treesitter.string.UTF16String.Native
+ * Class:     com.zerostudio.idea.treesitter.string.UTF16String.Native
  * Method:    byteLength
  * Signature: (J)I
  */
@@ -433,11 +433,11 @@ static JNINativeMethod UTF16String_Native_byteLength= {
     .fnPtr = nullptr
 };
 
-// Index of method erase of class com.itsaky.androidide.treesitter.string.UTF16String.Native in _UTF16String_Native_METHODS array
+// Index of method erase of class com.zerostudio.idea.treesitter.string.UTF16String.Native in _UTF16String_Native_METHODS array
 #define UTF16String_Native_erase__ARR_IDX 18
 
 /*
- * Class:     com.itsaky.androidide.treesitter.string.UTF16String.Native
+ * Class:     com.zerostudio.idea.treesitter.string.UTF16String.Native
  * Method:    erase
  * Signature: (J)V
  */
@@ -450,12 +450,12 @@ static JNINativeMethod UTF16String_Native_erase= {
 
 // This function is called in order to set the actual
 // implementations of the native methods defined in class
-// com/itsaky/androidide/treesitter/string/UTF16String$Native
+// com/zerostudio/idea/treesitter/string/UTF16String$Native
 void UTF16String_Native__SetJniMethods(JNINativeMethod *methods, int count);
 
 // Number of elements in _UTF16String_Native_METHODS
 #define _UTF16String_Native_METHOD_COUNT 19
-// All native methods in class com/itsaky/androidide/treesitter/string/UTF16String$Native
+// All native methods in class com/zerostudio/idea/treesitter/string/UTF16String$Native
 #define UTF16String_Native_DefMethodsArray \
     JNINativeMethod _UTF16String_Native_METHODS[] = { \
         UTF16String_Native_byteAt, \
@@ -491,7 +491,7 @@ void UTF16String_Native__SetJniMethods(JNINativeMethod *methods, int count);
 #endif
 
 
-// Registers the native methods of class com/itsaky/androidide/treesitter/string/UTF16String$Native with the given JNIEnv
+// Registers the native methods of class com/zerostudio/idea/treesitter/string/UTF16String$Native with the given JNIEnv
 #define UTF16String_Native_AutoRegisterNatives(_env) \
     int _UTF16String_Native_rc; \
     UTF16String_Native__SetJniMethods(&_UTF16String_Native_METHODS[0], _UTF16String_Native_METHOD_COUNT); \
@@ -500,14 +500,14 @@ void UTF16String_Native__SetJniMethods(JNINativeMethod *methods, int count);
         JNINativeMethod mth = *(_UTF16String_Native_METHODS + i); \
         LOGD(LOG_TAG, "Register native method: '%s', '%s', '%p'", mth.name, mth.signature, mth.fnPtr); } \
     } \
-    jclass _UTF16String_Native_class = _env->FindClass("com/itsaky/androidide/treesitter/string/UTF16String$Native"); \
+    jclass _UTF16String_Native_class = _env->FindClass("com/zerostudio/idea/treesitter/string/UTF16String$Native"); \
     if (_UTF16String_Native_class == NULL) { \
-        LOGE(LOG_TAG, "Failed to find class com/itsaky/androidide/treesitter/string/UTF16String$Native"); \
+        LOGE(LOG_TAG, "Failed to find class com/zerostudio/idea/treesitter/string/UTF16String$Native"); \
         return JNI_ERR; \
     } \
     _UTF16String_Native_rc = _env->RegisterNatives(_UTF16String_Native_class, _UTF16String_Native_METHODS, _UTF16String_Native_METHOD_COUNT); \
     if (_UTF16String_Native_rc != JNI_OK) { \
-        LOGE(LOG_TAG, "Failed to register native methods for class 'com/itsaky/androidide/treesitter/string/UTF16String$Native'. Result: %d", _UTF16String_Native_rc); \
+        LOGE(LOG_TAG, "Failed to register native methods for class 'com/zerostudio/idea/treesitter/string/UTF16String$Native'. Result: %d", _UTF16String_Native_rc); \
         return _UTF16String_Native_rc; \
     }\
 

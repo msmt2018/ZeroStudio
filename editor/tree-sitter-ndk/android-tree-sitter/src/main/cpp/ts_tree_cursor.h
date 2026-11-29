@@ -15,177 +15,177 @@
 #endif
 #endif
 
-#ifndef _Included_com_itsaky_androidide_treesitter_TSTreeCursor__Native_METHODS
-#define _Included_com_itsaky_androidide_treesitter_TSTreeCursor__Native_METHODS
+#ifndef _Included_com_zerostudio_idea_treesitter_TSTreeCursor__Native_METHODS
+#define _Included_com_zerostudio_idea_treesitter_TSTreeCursor__Native_METHODS
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSTreeCursor.Native
+ * Class:     com.zerostudio.idea.treesitter.TSTreeCursor.Native
  * Method:    copy
  * Signature: (J)J
  */
-JNIEXPORT jlong JNICALL Java_com_itsaky_androidide_treesitter_TSTreeCursor_00024Native_copy
+JNIEXPORT jlong JNICALL Java_com_zerostudio_idea_treesitter_TSTreeCursor_00024Native_copy
   (JNIEnv *env, jclass clazz, jlong);
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSTreeCursor.Native
+ * Class:     com.zerostudio.idea.treesitter.TSTreeCursor.Native
  * Method:    currentDescendantIndex
  * Signature: (J)I
  */
-JNIEXPORT jint JNICALL Java_com_itsaky_androidide_treesitter_TSTreeCursor_00024Native_currentDescendantIndex
+JNIEXPORT jint JNICALL Java_com_zerostudio_idea_treesitter_TSTreeCursor_00024Native_currentDescendantIndex
   (JNIEnv *env, jclass clazz, jlong);
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSTreeCursor.Native
+ * Class:     com.zerostudio.idea.treesitter.TSTreeCursor.Native
  * Method:    currentFieldId
  * Signature: (J)S
  */
-JNIEXPORT jshort JNICALL Java_com_itsaky_androidide_treesitter_TSTreeCursor_00024Native_currentFieldId
+JNIEXPORT jshort JNICALL Java_com_zerostudio_idea_treesitter_TSTreeCursor_00024Native_currentFieldId
   (JNIEnv *env, jclass clazz, jlong);
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSTreeCursor.Native
+ * Class:     com.zerostudio.idea.treesitter.TSTreeCursor.Native
  * Method:    currentFieldName
  * Signature: (J)Ljava/lang/String;
  */
-JNIEXPORT jstring JNICALL Java_com_itsaky_androidide_treesitter_TSTreeCursor_00024Native_currentFieldName
+JNIEXPORT jstring JNICALL Java_com_zerostudio_idea_treesitter_TSTreeCursor_00024Native_currentFieldName
   (JNIEnv *env, jclass clazz, jlong);
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSTreeCursor.Native
+ * Class:     com.zerostudio.idea.treesitter.TSTreeCursor.Native
  * Method:    currentNode
- * Signature: (J)Lcom/itsaky/androidide/treesitter/TSNode;
+ * Signature: (J)Lcom/zerostudio/idea/treesitter/TSNode;
  */
-JNIEXPORT jobject JNICALL Java_com_itsaky_androidide_treesitter_TSTreeCursor_00024Native_currentNode
+JNIEXPORT jobject JNICALL Java_com_zerostudio_idea_treesitter_TSTreeCursor_00024Native_currentNode
   (JNIEnv *env, jclass clazz, jlong);
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSTreeCursor.Native
+ * Class:     com.zerostudio.idea.treesitter.TSTreeCursor.Native
  * Method:    currentTreeCursorNode
- * Signature: (J)Lcom/itsaky/androidide/treesitter/TSTreeCursorNode;
+ * Signature: (J)Lcom/zerostudio/idea/treesitter/TSTreeCursorNode;
  */
-JNIEXPORT jobject JNICALL Java_com_itsaky_androidide_treesitter_TSTreeCursor_00024Native_currentTreeCursorNode
+JNIEXPORT jobject JNICALL Java_com_zerostudio_idea_treesitter_TSTreeCursor_00024Native_currentTreeCursorNode
   (JNIEnv *env, jclass clazz, jlong);
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSTreeCursor.Native
+ * Class:     com.zerostudio.idea.treesitter.TSTreeCursor.Native
  * Method:    delete
  * Signature: (J)V
  */
-JNIEXPORT void JNICALL Java_com_itsaky_androidide_treesitter_TSTreeCursor_00024Native_delete
+JNIEXPORT void JNICALL Java_com_zerostudio_idea_treesitter_TSTreeCursor_00024Native_delete
   (JNIEnv *env, jclass clazz, jlong);
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSTreeCursor.Native
+ * Class:     com.zerostudio.idea.treesitter.TSTreeCursor.Native
  * Method:    depth
  * Signature: (J)I
  */
-JNIEXPORT jint JNICALL Java_com_itsaky_androidide_treesitter_TSTreeCursor_00024Native_depth
+JNIEXPORT jint JNICALL Java_com_zerostudio_idea_treesitter_TSTreeCursor_00024Native_depth
   (JNIEnv *env, jclass clazz, jlong);
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSTreeCursor.Native
+ * Class:     com.zerostudio.idea.treesitter.TSTreeCursor.Native
  * Method:    gotoDescendant
  * Signature: (JI)V
  */
-JNIEXPORT void JNICALL Java_com_itsaky_androidide_treesitter_TSTreeCursor_00024Native_gotoDescendant
+JNIEXPORT void JNICALL Java_com_zerostudio_idea_treesitter_TSTreeCursor_00024Native_gotoDescendant
   (JNIEnv *env, jclass clazz, jlong, jint);
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSTreeCursor.Native
+ * Class:     com.zerostudio.idea.treesitter.TSTreeCursor.Native
  * Method:    gotoFirstChild
  * Signature: (J)Z
  */
-JNIEXPORT jboolean JNICALL Java_com_itsaky_androidide_treesitter_TSTreeCursor_00024Native_gotoFirstChild
+JNIEXPORT jboolean JNICALL Java_com_zerostudio_idea_treesitter_TSTreeCursor_00024Native_gotoFirstChild
   (JNIEnv *env, jclass clazz, jlong);
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSTreeCursor.Native
+ * Class:     com.zerostudio.idea.treesitter.TSTreeCursor.Native
  * Method:    gotoFirstChildForByte
  * Signature: (JI)J
  */
-JNIEXPORT jlong JNICALL Java_com_itsaky_androidide_treesitter_TSTreeCursor_00024Native_gotoFirstChildForByte
+JNIEXPORT jlong JNICALL Java_com_zerostudio_idea_treesitter_TSTreeCursor_00024Native_gotoFirstChildForByte
   (JNIEnv *env, jclass clazz, jlong, jint);
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSTreeCursor.Native
+ * Class:     com.zerostudio.idea.treesitter.TSTreeCursor.Native
  * Method:    gotoFirstChildForPoint
- * Signature: (JLcom/itsaky/androidide/treesitter/TSPoint;)J
+ * Signature: (JLcom/zerostudio/idea/treesitter/TSPoint;)J
  */
-JNIEXPORT jlong JNICALL Java_com_itsaky_androidide_treesitter_TSTreeCursor_00024Native_gotoFirstChildForPoint
+JNIEXPORT jlong JNICALL Java_com_zerostudio_idea_treesitter_TSTreeCursor_00024Native_gotoFirstChildForPoint
   (JNIEnv *env, jclass clazz, jlong, jobject);
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSTreeCursor.Native
+ * Class:     com.zerostudio.idea.treesitter.TSTreeCursor.Native
  * Method:    gotoLastChild
  * Signature: (J)Z
  */
-JNIEXPORT jboolean JNICALL Java_com_itsaky_androidide_treesitter_TSTreeCursor_00024Native_gotoLastChild
+JNIEXPORT jboolean JNICALL Java_com_zerostudio_idea_treesitter_TSTreeCursor_00024Native_gotoLastChild
   (JNIEnv *env, jclass clazz, jlong);
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSTreeCursor.Native
+ * Class:     com.zerostudio.idea.treesitter.TSTreeCursor.Native
  * Method:    gotoNextSibling
  * Signature: (J)Z
  */
-JNIEXPORT jboolean JNICALL Java_com_itsaky_androidide_treesitter_TSTreeCursor_00024Native_gotoNextSibling
+JNIEXPORT jboolean JNICALL Java_com_zerostudio_idea_treesitter_TSTreeCursor_00024Native_gotoNextSibling
   (JNIEnv *env, jclass clazz, jlong);
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSTreeCursor.Native
+ * Class:     com.zerostudio.idea.treesitter.TSTreeCursor.Native
  * Method:    gotoParent
  * Signature: (J)Z
  */
-JNIEXPORT jboolean JNICALL Java_com_itsaky_androidide_treesitter_TSTreeCursor_00024Native_gotoParent
+JNIEXPORT jboolean JNICALL Java_com_zerostudio_idea_treesitter_TSTreeCursor_00024Native_gotoParent
   (JNIEnv *env, jclass clazz, jlong);
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSTreeCursor.Native
+ * Class:     com.zerostudio.idea.treesitter.TSTreeCursor.Native
  * Method:    gotoPreviousSibling
  * Signature: (J)Z
  */
-JNIEXPORT jboolean JNICALL Java_com_itsaky_androidide_treesitter_TSTreeCursor_00024Native_gotoPreviousSibling
+JNIEXPORT jboolean JNICALL Java_com_zerostudio_idea_treesitter_TSTreeCursor_00024Native_gotoPreviousSibling
   (JNIEnv *env, jclass clazz, jlong);
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSTreeCursor.Native
+ * Class:     com.zerostudio.idea.treesitter.TSTreeCursor.Native
  * Method:    newCursor
- * Signature: (Lcom/itsaky/androidide/treesitter/TSNode;)J
+ * Signature: (Lcom/zerostudio/idea/treesitter/TSNode;)J
  */
-JNIEXPORT jlong JNICALL Java_com_itsaky_androidide_treesitter_TSTreeCursor_00024Native_newCursor
+JNIEXPORT jlong JNICALL Java_com_zerostudio_idea_treesitter_TSTreeCursor_00024Native_newCursor
   (JNIEnv *env, jclass clazz, jobject);
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSTreeCursor.Native
+ * Class:     com.zerostudio.idea.treesitter.TSTreeCursor.Native
  * Method:    reset
- * Signature: (JLcom/itsaky/androidide/treesitter/TSNode;)V
+ * Signature: (JLcom/zerostudio/idea/treesitter/TSNode;)V
  */
-JNIEXPORT void JNICALL Java_com_itsaky_androidide_treesitter_TSTreeCursor_00024Native_reset
+JNIEXPORT void JNICALL Java_com_zerostudio_idea_treesitter_TSTreeCursor_00024Native_reset
   (JNIEnv *env, jclass clazz, jlong, jobject);
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSTreeCursor.Native
+ * Class:     com.zerostudio.idea.treesitter.TSTreeCursor.Native
  * Method:    resetTo
  * Signature: (JJ)V
  */
-JNIEXPORT void JNICALL Java_com_itsaky_androidide_treesitter_TSTreeCursor_00024Native_resetTo
+JNIEXPORT void JNICALL Java_com_zerostudio_idea_treesitter_TSTreeCursor_00024Native_resetTo
   (JNIEnv *env, jclass clazz, jlong, jlong);
 
 #ifdef __cplusplus
 }
 #endif
 
-#ifndef _Included_com_itsaky_androidide_treesitter_TSTreeCursor__Native_METHOD_SIGNATURES
-#define _Included_com_itsaky_androidide_treesitter_TSTreeCursor__Native_METHOD_SIGNATURES
+#ifndef _Included_com_zerostudio_idea_treesitter_TSTreeCursor__Native_METHOD_SIGNATURES
+#define _Included_com_zerostudio_idea_treesitter_TSTreeCursor__Native_METHOD_SIGNATURES
 
-// Index of method copy of class com.itsaky.androidide.treesitter.TSTreeCursor.Native in _TSTreeCursor_Native_METHODS array
+// Index of method copy of class com.zerostudio.idea.treesitter.TSTreeCursor.Native in _TSTreeCursor_Native_METHODS array
 #define TSTreeCursor_Native_copy__ARR_IDX 0
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSTreeCursor.Native
+ * Class:     com.zerostudio.idea.treesitter.TSTreeCursor.Native
  * Method:    copy
  * Signature: (J)J
  */
@@ -195,11 +195,11 @@ static JNINativeMethod TSTreeCursor_Native_copy= {
     .fnPtr = nullptr
 };
 
-// Index of method currentDescendantIndex of class com.itsaky.androidide.treesitter.TSTreeCursor.Native in _TSTreeCursor_Native_METHODS array
+// Index of method currentDescendantIndex of class com.zerostudio.idea.treesitter.TSTreeCursor.Native in _TSTreeCursor_Native_METHODS array
 #define TSTreeCursor_Native_currentDescendantIndex__ARR_IDX 1
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSTreeCursor.Native
+ * Class:     com.zerostudio.idea.treesitter.TSTreeCursor.Native
  * Method:    currentDescendantIndex
  * Signature: (J)I
  */
@@ -209,11 +209,11 @@ static JNINativeMethod TSTreeCursor_Native_currentDescendantIndex= {
     .fnPtr = nullptr
 };
 
-// Index of method currentFieldId of class com.itsaky.androidide.treesitter.TSTreeCursor.Native in _TSTreeCursor_Native_METHODS array
+// Index of method currentFieldId of class com.zerostudio.idea.treesitter.TSTreeCursor.Native in _TSTreeCursor_Native_METHODS array
 #define TSTreeCursor_Native_currentFieldId__ARR_IDX 2
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSTreeCursor.Native
+ * Class:     com.zerostudio.idea.treesitter.TSTreeCursor.Native
  * Method:    currentFieldId
  * Signature: (J)S
  */
@@ -223,11 +223,11 @@ static JNINativeMethod TSTreeCursor_Native_currentFieldId= {
     .fnPtr = nullptr
 };
 
-// Index of method currentFieldName of class com.itsaky.androidide.treesitter.TSTreeCursor.Native in _TSTreeCursor_Native_METHODS array
+// Index of method currentFieldName of class com.zerostudio.idea.treesitter.TSTreeCursor.Native in _TSTreeCursor_Native_METHODS array
 #define TSTreeCursor_Native_currentFieldName__ARR_IDX 3
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSTreeCursor.Native
+ * Class:     com.zerostudio.idea.treesitter.TSTreeCursor.Native
  * Method:    currentFieldName
  * Signature: (J)Ljava/lang/String;
  */
@@ -237,39 +237,39 @@ static JNINativeMethod TSTreeCursor_Native_currentFieldName= {
     .fnPtr = nullptr
 };
 
-// Index of method currentNode of class com.itsaky.androidide.treesitter.TSTreeCursor.Native in _TSTreeCursor_Native_METHODS array
+// Index of method currentNode of class com.zerostudio.idea.treesitter.TSTreeCursor.Native in _TSTreeCursor_Native_METHODS array
 #define TSTreeCursor_Native_currentNode__ARR_IDX 4
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSTreeCursor.Native
+ * Class:     com.zerostudio.idea.treesitter.TSTreeCursor.Native
  * Method:    currentNode
- * Signature: (J)Lcom/itsaky/androidide/treesitter/TSNode;
+ * Signature: (J)Lcom/zerostudio/idea/treesitter/TSNode;
  */
 static JNINativeMethod TSTreeCursor_Native_currentNode= {
     .name = "currentNode",
-    .signature = "(J)Lcom/itsaky/androidide/treesitter/TSNode;",
+    .signature = "(J)Lcom/zerostudio/idea/treesitter/TSNode;",
     .fnPtr = nullptr
 };
 
-// Index of method currentTreeCursorNode of class com.itsaky.androidide.treesitter.TSTreeCursor.Native in _TSTreeCursor_Native_METHODS array
+// Index of method currentTreeCursorNode of class com.zerostudio.idea.treesitter.TSTreeCursor.Native in _TSTreeCursor_Native_METHODS array
 #define TSTreeCursor_Native_currentTreeCursorNode__ARR_IDX 5
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSTreeCursor.Native
+ * Class:     com.zerostudio.idea.treesitter.TSTreeCursor.Native
  * Method:    currentTreeCursorNode
- * Signature: (J)Lcom/itsaky/androidide/treesitter/TSTreeCursorNode;
+ * Signature: (J)Lcom/zerostudio/idea/treesitter/TSTreeCursorNode;
  */
 static JNINativeMethod TSTreeCursor_Native_currentTreeCursorNode= {
     .name = "currentTreeCursorNode",
-    .signature = "(J)Lcom/itsaky/androidide/treesitter/TSTreeCursorNode;",
+    .signature = "(J)Lcom/zerostudio/idea/treesitter/TSTreeCursorNode;",
     .fnPtr = nullptr
 };
 
-// Index of method delete of class com.itsaky.androidide.treesitter.TSTreeCursor.Native in _TSTreeCursor_Native_METHODS array
+// Index of method delete of class com.zerostudio.idea.treesitter.TSTreeCursor.Native in _TSTreeCursor_Native_METHODS array
 #define TSTreeCursor_Native_delete__ARR_IDX 6
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSTreeCursor.Native
+ * Class:     com.zerostudio.idea.treesitter.TSTreeCursor.Native
  * Method:    delete
  * Signature: (J)V
  */
@@ -279,11 +279,11 @@ static JNINativeMethod TSTreeCursor_Native_delete= {
     .fnPtr = nullptr
 };
 
-// Index of method depth of class com.itsaky.androidide.treesitter.TSTreeCursor.Native in _TSTreeCursor_Native_METHODS array
+// Index of method depth of class com.zerostudio.idea.treesitter.TSTreeCursor.Native in _TSTreeCursor_Native_METHODS array
 #define TSTreeCursor_Native_depth__ARR_IDX 7
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSTreeCursor.Native
+ * Class:     com.zerostudio.idea.treesitter.TSTreeCursor.Native
  * Method:    depth
  * Signature: (J)I
  */
@@ -293,11 +293,11 @@ static JNINativeMethod TSTreeCursor_Native_depth= {
     .fnPtr = nullptr
 };
 
-// Index of method gotoDescendant of class com.itsaky.androidide.treesitter.TSTreeCursor.Native in _TSTreeCursor_Native_METHODS array
+// Index of method gotoDescendant of class com.zerostudio.idea.treesitter.TSTreeCursor.Native in _TSTreeCursor_Native_METHODS array
 #define TSTreeCursor_Native_gotoDescendant__ARR_IDX 8
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSTreeCursor.Native
+ * Class:     com.zerostudio.idea.treesitter.TSTreeCursor.Native
  * Method:    gotoDescendant
  * Signature: (JI)V
  */
@@ -307,11 +307,11 @@ static JNINativeMethod TSTreeCursor_Native_gotoDescendant= {
     .fnPtr = nullptr
 };
 
-// Index of method gotoFirstChild of class com.itsaky.androidide.treesitter.TSTreeCursor.Native in _TSTreeCursor_Native_METHODS array
+// Index of method gotoFirstChild of class com.zerostudio.idea.treesitter.TSTreeCursor.Native in _TSTreeCursor_Native_METHODS array
 #define TSTreeCursor_Native_gotoFirstChild__ARR_IDX 9
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSTreeCursor.Native
+ * Class:     com.zerostudio.idea.treesitter.TSTreeCursor.Native
  * Method:    gotoFirstChild
  * Signature: (J)Z
  */
@@ -321,11 +321,11 @@ static JNINativeMethod TSTreeCursor_Native_gotoFirstChild= {
     .fnPtr = nullptr
 };
 
-// Index of method gotoFirstChildForByte of class com.itsaky.androidide.treesitter.TSTreeCursor.Native in _TSTreeCursor_Native_METHODS array
+// Index of method gotoFirstChildForByte of class com.zerostudio.idea.treesitter.TSTreeCursor.Native in _TSTreeCursor_Native_METHODS array
 #define TSTreeCursor_Native_gotoFirstChildForByte__ARR_IDX 10
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSTreeCursor.Native
+ * Class:     com.zerostudio.idea.treesitter.TSTreeCursor.Native
  * Method:    gotoFirstChildForByte
  * Signature: (JI)J
  */
@@ -335,25 +335,25 @@ static JNINativeMethod TSTreeCursor_Native_gotoFirstChildForByte= {
     .fnPtr = nullptr
 };
 
-// Index of method gotoFirstChildForPoint of class com.itsaky.androidide.treesitter.TSTreeCursor.Native in _TSTreeCursor_Native_METHODS array
+// Index of method gotoFirstChildForPoint of class com.zerostudio.idea.treesitter.TSTreeCursor.Native in _TSTreeCursor_Native_METHODS array
 #define TSTreeCursor_Native_gotoFirstChildForPoint__ARR_IDX 11
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSTreeCursor.Native
+ * Class:     com.zerostudio.idea.treesitter.TSTreeCursor.Native
  * Method:    gotoFirstChildForPoint
- * Signature: (JLcom/itsaky/androidide/treesitter/TSPoint;)J
+ * Signature: (JLcom/zerostudio/idea/treesitter/TSPoint;)J
  */
 static JNINativeMethod TSTreeCursor_Native_gotoFirstChildForPoint= {
     .name = "gotoFirstChildForPoint",
-    .signature = "(JLcom/itsaky/androidide/treesitter/TSPoint;)J",
+    .signature = "(JLcom/zerostudio/idea/treesitter/TSPoint;)J",
     .fnPtr = nullptr
 };
 
-// Index of method gotoLastChild of class com.itsaky.androidide.treesitter.TSTreeCursor.Native in _TSTreeCursor_Native_METHODS array
+// Index of method gotoLastChild of class com.zerostudio.idea.treesitter.TSTreeCursor.Native in _TSTreeCursor_Native_METHODS array
 #define TSTreeCursor_Native_gotoLastChild__ARR_IDX 12
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSTreeCursor.Native
+ * Class:     com.zerostudio.idea.treesitter.TSTreeCursor.Native
  * Method:    gotoLastChild
  * Signature: (J)Z
  */
@@ -363,11 +363,11 @@ static JNINativeMethod TSTreeCursor_Native_gotoLastChild= {
     .fnPtr = nullptr
 };
 
-// Index of method gotoNextSibling of class com.itsaky.androidide.treesitter.TSTreeCursor.Native in _TSTreeCursor_Native_METHODS array
+// Index of method gotoNextSibling of class com.zerostudio.idea.treesitter.TSTreeCursor.Native in _TSTreeCursor_Native_METHODS array
 #define TSTreeCursor_Native_gotoNextSibling__ARR_IDX 13
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSTreeCursor.Native
+ * Class:     com.zerostudio.idea.treesitter.TSTreeCursor.Native
  * Method:    gotoNextSibling
  * Signature: (J)Z
  */
@@ -377,11 +377,11 @@ static JNINativeMethod TSTreeCursor_Native_gotoNextSibling= {
     .fnPtr = nullptr
 };
 
-// Index of method gotoParent of class com.itsaky.androidide.treesitter.TSTreeCursor.Native in _TSTreeCursor_Native_METHODS array
+// Index of method gotoParent of class com.zerostudio.idea.treesitter.TSTreeCursor.Native in _TSTreeCursor_Native_METHODS array
 #define TSTreeCursor_Native_gotoParent__ARR_IDX 14
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSTreeCursor.Native
+ * Class:     com.zerostudio.idea.treesitter.TSTreeCursor.Native
  * Method:    gotoParent
  * Signature: (J)Z
  */
@@ -391,11 +391,11 @@ static JNINativeMethod TSTreeCursor_Native_gotoParent= {
     .fnPtr = nullptr
 };
 
-// Index of method gotoPreviousSibling of class com.itsaky.androidide.treesitter.TSTreeCursor.Native in _TSTreeCursor_Native_METHODS array
+// Index of method gotoPreviousSibling of class com.zerostudio.idea.treesitter.TSTreeCursor.Native in _TSTreeCursor_Native_METHODS array
 #define TSTreeCursor_Native_gotoPreviousSibling__ARR_IDX 15
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSTreeCursor.Native
+ * Class:     com.zerostudio.idea.treesitter.TSTreeCursor.Native
  * Method:    gotoPreviousSibling
  * Signature: (J)Z
  */
@@ -405,39 +405,39 @@ static JNINativeMethod TSTreeCursor_Native_gotoPreviousSibling= {
     .fnPtr = nullptr
 };
 
-// Index of method newCursor of class com.itsaky.androidide.treesitter.TSTreeCursor.Native in _TSTreeCursor_Native_METHODS array
+// Index of method newCursor of class com.zerostudio.idea.treesitter.TSTreeCursor.Native in _TSTreeCursor_Native_METHODS array
 #define TSTreeCursor_Native_newCursor__ARR_IDX 16
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSTreeCursor.Native
+ * Class:     com.zerostudio.idea.treesitter.TSTreeCursor.Native
  * Method:    newCursor
- * Signature: (Lcom/itsaky/androidide/treesitter/TSNode;)J
+ * Signature: (Lcom/zerostudio/idea/treesitter/TSNode;)J
  */
 static JNINativeMethod TSTreeCursor_Native_newCursor= {
     .name = "newCursor",
-    .signature = "(Lcom/itsaky/androidide/treesitter/TSNode;)J",
+    .signature = "(Lcom/zerostudio/idea/treesitter/TSNode;)J",
     .fnPtr = nullptr
 };
 
-// Index of method reset of class com.itsaky.androidide.treesitter.TSTreeCursor.Native in _TSTreeCursor_Native_METHODS array
+// Index of method reset of class com.zerostudio.idea.treesitter.TSTreeCursor.Native in _TSTreeCursor_Native_METHODS array
 #define TSTreeCursor_Native_reset__ARR_IDX 17
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSTreeCursor.Native
+ * Class:     com.zerostudio.idea.treesitter.TSTreeCursor.Native
  * Method:    reset
- * Signature: (JLcom/itsaky/androidide/treesitter/TSNode;)V
+ * Signature: (JLcom/zerostudio/idea/treesitter/TSNode;)V
  */
 static JNINativeMethod TSTreeCursor_Native_reset= {
     .name = "reset",
-    .signature = "(JLcom/itsaky/androidide/treesitter/TSNode;)V",
+    .signature = "(JLcom/zerostudio/idea/treesitter/TSNode;)V",
     .fnPtr = nullptr
 };
 
-// Index of method resetTo of class com.itsaky.androidide.treesitter.TSTreeCursor.Native in _TSTreeCursor_Native_METHODS array
+// Index of method resetTo of class com.zerostudio.idea.treesitter.TSTreeCursor.Native in _TSTreeCursor_Native_METHODS array
 #define TSTreeCursor_Native_resetTo__ARR_IDX 18
 
 /*
- * Class:     com.itsaky.androidide.treesitter.TSTreeCursor.Native
+ * Class:     com.zerostudio.idea.treesitter.TSTreeCursor.Native
  * Method:    resetTo
  * Signature: (JJ)V
  */
@@ -450,12 +450,12 @@ static JNINativeMethod TSTreeCursor_Native_resetTo= {
 
 // This function is called in order to set the actual
 // implementations of the native methods defined in class
-// com/itsaky/androidide/treesitter/TSTreeCursor$Native
+// com/zerostudio/idea/treesitter/TSTreeCursor$Native
 void TSTreeCursor_Native__SetJniMethods(JNINativeMethod *methods, int count);
 
 // Number of elements in _TSTreeCursor_Native_METHODS
 #define _TSTreeCursor_Native_METHOD_COUNT 19
-// All native methods in class com/itsaky/androidide/treesitter/TSTreeCursor$Native
+// All native methods in class com/zerostudio/idea/treesitter/TSTreeCursor$Native
 #define TSTreeCursor_Native_DefMethodsArray \
     JNINativeMethod _TSTreeCursor_Native_METHODS[] = { \
         TSTreeCursor_Native_copy, \
@@ -491,7 +491,7 @@ void TSTreeCursor_Native__SetJniMethods(JNINativeMethod *methods, int count);
 #endif
 
 
-// Registers the native methods of class com/itsaky/androidide/treesitter/TSTreeCursor$Native with the given JNIEnv
+// Registers the native methods of class com/zerostudio/idea/treesitter/TSTreeCursor$Native with the given JNIEnv
 #define TSTreeCursor_Native_AutoRegisterNatives(_env) \
     int _TSTreeCursor_Native_rc; \
     TSTreeCursor_Native__SetJniMethods(&_TSTreeCursor_Native_METHODS[0], _TSTreeCursor_Native_METHOD_COUNT); \
@@ -500,14 +500,14 @@ void TSTreeCursor_Native__SetJniMethods(JNINativeMethod *methods, int count);
         JNINativeMethod mth = *(_TSTreeCursor_Native_METHODS + i); \
         LOGD(LOG_TAG, "Register native method: '%s', '%s', '%p'", mth.name, mth.signature, mth.fnPtr); } \
     } \
-    jclass _TSTreeCursor_Native_class = _env->FindClass("com/itsaky/androidide/treesitter/TSTreeCursor$Native"); \
+    jclass _TSTreeCursor_Native_class = _env->FindClass("com/zerostudio/idea/treesitter/TSTreeCursor$Native"); \
     if (_TSTreeCursor_Native_class == NULL) { \
-        LOGE(LOG_TAG, "Failed to find class com/itsaky/androidide/treesitter/TSTreeCursor$Native"); \
+        LOGE(LOG_TAG, "Failed to find class com/zerostudio/idea/treesitter/TSTreeCursor$Native"); \
         return JNI_ERR; \
     } \
     _TSTreeCursor_Native_rc = _env->RegisterNatives(_TSTreeCursor_Native_class, _TSTreeCursor_Native_METHODS, _TSTreeCursor_Native_METHOD_COUNT); \
     if (_TSTreeCursor_Native_rc != JNI_OK) { \
-        LOGE(LOG_TAG, "Failed to register native methods for class 'com/itsaky/androidide/treesitter/TSTreeCursor$Native'. Result: %d", _TSTreeCursor_Native_rc); \
+        LOGE(LOG_TAG, "Failed to register native methods for class 'com/zerostudio/idea/treesitter/TSTreeCursor$Native'. Result: %d", _TSTreeCursor_Native_rc); \
         return _TSTreeCursor_Native_rc; \
     }\
 

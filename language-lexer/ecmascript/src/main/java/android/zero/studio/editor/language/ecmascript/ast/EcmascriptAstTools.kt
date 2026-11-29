@@ -1,7 +1,7 @@
 package android.zero.studio.editor.language.ecmascript.ast
 
-import com.itsaky.androidide.lexers.ecmascript.ECMAScriptLexer
-import com.itsaky.androidide.lexers.ecmascript.ECMAScriptParser
+import com.zerostudio.idea.lexers.ecmascript.ECMAScriptLexer
+import com.zerostudio.idea.lexers.ecmascript.ECMAScriptParser
 import org.antlr.v4.runtime.CharStreams
 import org.antlr.v4.runtime.CommonTokenStream
 import org.antlr.v4.runtime.ParserRuleContext

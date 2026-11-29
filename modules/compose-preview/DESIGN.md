@@ -79,7 +79,7 @@ modules/compose-preview/
 └── src/main/
     ├── AndroidManifest.xml
     ├── res/                                  # 布局 / drawable / menu
-    └── java/com/itsaky/androidide/compose/preview/
+    └── java/com/zerostudio/idea/compose/preview/
         ├── ComposePreviewActivity.kt              # 入口 (全 Compose UI, 顶栏 + DeviceFrame)
         ├── ComposePreviewFragment.kt              # 兼容入口 (ComposeView based)
         ├── ComposePreviewViewModel.kt             # 状态机 (StateFlow)

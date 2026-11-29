@@ -141,7 +141,7 @@ class DevToolsBridge(
     // ── 内部: 找 DevTools socket ─────────────────────────────
 
     /**
-     * 找到本进程 (com.itsaky.androidide) 的 DevTools abstract socket 名。
+     * 找到本进程 (com.zerostudio.idea) 的 DevTools abstract socket 名。
      *
      * <p>
      * WebView 在 abstract namespace 暴露 socket, 形如:

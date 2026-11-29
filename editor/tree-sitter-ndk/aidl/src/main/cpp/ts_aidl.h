@@ -15,33 +15,33 @@
 #endif
 #endif
 
-#ifndef _Included_com_itsaky_androidide_treesitter_aidl_TSLanguageAidl__Native_METHODS
-#define _Included_com_itsaky_androidide_treesitter_aidl_TSLanguageAidl__Native_METHODS
+#ifndef _Included_com_zerostudio_idea_treesitter_aidl_TSLanguageAidl__Native_METHODS
+#define _Included_com_zerostudio_idea_treesitter_aidl_TSLanguageAidl__Native_METHODS
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
 /*
- * Class:     com.itsaky.androidide.treesitter.aidl.TSLanguageAidl.Native
+ * Class:     com.zerostudio.idea.treesitter.aidl.TSLanguageAidl.Native
  * Method:    getInstance
  * Signature: ()J
  */
-JNIEXPORT jlong JNICALL Java_com_itsaky_androidide_treesitter_aidl_TSLanguageAidl_00024Native_getInstance
+JNIEXPORT jlong JNICALL Java_com_zerostudio_idea_treesitter_aidl_TSLanguageAidl_00024Native_getInstance
   (JNIEnv *env, jclass clazz);
 
 #ifdef __cplusplus
 }
 #endif
 
-#ifndef _Included_com_itsaky_androidide_treesitter_aidl_TSLanguageAidl__Native_METHOD_SIGNATURES
-#define _Included_com_itsaky_androidide_treesitter_aidl_TSLanguageAidl__Native_METHOD_SIGNATURES
+#ifndef _Included_com_zerostudio_idea_treesitter_aidl_TSLanguageAidl__Native_METHOD_SIGNATURES
+#define _Included_com_zerostudio_idea_treesitter_aidl_TSLanguageAidl__Native_METHOD_SIGNATURES
 
-// Index of method getInstance of class com.itsaky.androidide.treesitter.aidl.TSLanguageAidl.Native in _TSLanguageAidl_Native_METHODS array
+// Index of method getInstance of class com.zerostudio.idea.treesitter.aidl.TSLanguageAidl.Native in _TSLanguageAidl_Native_METHODS array
 #define TSLanguageAidl_Native_getInstance__ARR_IDX 0
 
 /*
- * Class:     com.itsaky.androidide.treesitter.aidl.TSLanguageAidl.Native
+ * Class:     com.zerostudio.idea.treesitter.aidl.TSLanguageAidl.Native
  * Method:    getInstance
  * Signature: ()J
  */
@@ -54,12 +54,12 @@ static JNINativeMethod TSLanguageAidl_Native_getInstance= {
 
 // This function is called in order to set the actual
 // implementations of the native methods defined in class 
-// com/itsaky/androidide/treesitter/aidl/TSLanguageAidl$Native
+// com/zerostudio/idea/treesitter/aidl/TSLanguageAidl$Native
 void TSLanguageAidl_Native_SetJniMethods(JNINativeMethod *methods, int count);
 
 // Number of elements in _TSLanguageAidl_Native_METHODS
 #define _TSLanguageAidl_Native_METHOD_COUNT 1
-// All native methods in class com/itsaky/androidide/treesitter/aidl/TSLanguageAidl$Native
+// All native methods in class com/zerostudio/idea/treesitter/aidl/TSLanguageAidl$Native
 #define TSLanguageAidl_Native_DefMethodsArray \
     JNINativeMethod _TSLanguageAidl_Native_METHODS[] = { \
         TSLanguageAidl_Native_getInstance, \
@@ -77,7 +77,7 @@ void TSLanguageAidl_Native_SetJniMethods(JNINativeMethod *methods, int count);
 #endif
 
 
-// Registers the native methods of class com/itsaky/androidide/treesitter/aidl/TSLanguageAidl$Native with the given JNIEnv
+// Registers the native methods of class com/zerostudio/idea/treesitter/aidl/TSLanguageAidl$Native with the given JNIEnv
 #define TSLanguageAidl_Native_AutoRegisterNatives(_env) \
     int _TSLanguageAidl_Native_rc; \
     TSLanguageAidl_Native_SetJniMethods(&_TSLanguageAidl_Native_METHODS[0], _TSLanguageAidl_Native_METHOD_COUNT); \
@@ -86,14 +86,14 @@ void TSLanguageAidl_Native_SetJniMethods(JNINativeMethod *methods, int count);
         JNINativeMethod mth = *(_TSLanguageAidl_Native_METHODS + i); \
         LOGD(LOG_TAG, "Register native method: '%s', '%s', '%p'", mth.name, mth.signature, mth.fnPtr); } \
     } \
-    jclass _TSLanguageAidl_Native_class = _env->FindClass("com/itsaky/androidide/treesitter/aidl/TSLanguageAidl$Native"); \
+    jclass _TSLanguageAidl_Native_class = _env->FindClass("com/zerostudio/idea/treesitter/aidl/TSLanguageAidl$Native"); \
     if (_TSLanguageAidl_Native_class == NULL) { \
-        LOGE(LOG_TAG, "Failed to find class com/itsaky/androidide/treesitter/aidl/TSLanguageAidl$Native"); \
+        LOGE(LOG_TAG, "Failed to find class com/zerostudio/idea/treesitter/aidl/TSLanguageAidl$Native"); \
         return JNI_ERR; \
     } \
     _TSLanguageAidl_Native_rc = _env->RegisterNatives(_TSLanguageAidl_Native_class, _TSLanguageAidl_Native_METHODS, _TSLanguageAidl_Native_METHOD_COUNT); \
     if (_TSLanguageAidl_Native_rc != JNI_OK) { \
-        LOGE(LOG_TAG, "Failed to register native methods for class 'com/itsaky/androidide/treesitter/aidl/TSLanguageAidl$Native'. Result: %d", _TSLanguageAidl_Native_rc); \
+        LOGE(LOG_TAG, "Failed to register native methods for class 'com/zerostudio/idea/treesitter/aidl/TSLanguageAidl$Native'. Result: %d", _TSLanguageAidl_Native_rc); \
         return _TSLanguageAidl_Native_rc; \
     }\
 
