@@ -16,10 +16,10 @@ protobufVersion = "4.33.0"
 
 # Kotlin相关
 kotlin = "2.4.21"
-ksp = "2.3.4"
+ksp = "2.3.14"
 kotlin-coroutines = "1.11.0"
-kotlinxSerializationJson = "1.8.1"
-kotlinx-datetime = "0.8.0"
+kotlinxSerializationJson = "1.13.0"
+kotlinx-datetime = "0.8.0-0.6.x-compat"
 kotlinMarkdown = "0.7.18"
 markdown-rikka = "66a56dffca"
 kotlin-coroutines-core = "1.11.0"
