@@ -1,7 +1,7 @@
 package com.zerostudio.idea.templates.impl.chaquopy.compose
 
 import com.zerostudio.idea.resources.R.string
-import com.zerostudio.idea.templates.ProjectTemplate
+import com.zerostudio.idea.templates.Language\nimport com.zerostudio.idea.templates.ProjectTemplate\nimport com.zerostudio.idea.templates.projectLanguageParameter
 import com.zerostudio.idea.templates.base.modules.android.defaultAppModule
 import com.zerostudio.idea.templates.impl.R
 import com.zerostudio.idea.templates.impl.base.createRecipe
@@ -11,7 +11,7 @@ import com.zerostudio.idea.templates.impl.chaquopy.base.ChaquopyTemplateSpec
 import com.zerostudio.idea.templates.impl.chaquopy.base.ChaquopyUiKind
 import com.zerostudio.idea.templates.impl.chaquopy.base.writeChaquopyTemplate
 
-fun chaquopyComposeDemoProject(): ProjectTemplate = baseProjectImpl {
+fun chaquopyComposeDemoProject(): ProjectTemplate =\n    baseProjectImpl(\n        language = projectLanguageParameter {\n          default = Language.Kotlin\n          filter = { it == Language.Kotlin }\n        },\n    ) {
   templateName = R.string.template_chaquopy_compose
   thumb = R.drawable.template_compose_empty_activity
   description = string.title_template_description_chaquopy_compose
