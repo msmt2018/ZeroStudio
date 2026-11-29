@@ -26,7 +26,6 @@ import com.zerostudio.idea.templates.impl.R
 import com.zerostudio.idea.templates.impl.base.createRecipe
 import com.zerostudio.idea.templates.impl.baseProjectImpl
 import com.zerostudio.idea.templates.projectNdkVersionParameter
-import com.zerostudio.idea.templates.useCmakeParameter
 import com.zerostudio.idea.templates.useNdkParameter
 import java.io.File
 
@@ -39,16 +38,16 @@ fun imguiActivityProject(): ProjectTemplate =
     baseProjectImpl(
         useNdk = useNdkParameter { default = true },
         ndkVersion = projectNdkVersionParameter { default = NdkVersion.R29C },
-        useCmake = useCmakeParameter { default = false },
     ) {
       templateName = R.string.title_template_native_build_imgui
       thumb = R.drawable.template_ndk_native_imgui
 
+      var nativeLibraryName = "ImGuiExample"
       defaultAppModuleWithNdk(addAndroidX = false) {
         postRecipe = commonPostRecipe {
           copyDefaultRes()
           // 使用ImGui 专用的 AndroidManifest.xml
-          save(imguiManifestXml(data.packageName, "MainActivity"), manifestFile())
+          save(imguiManifestXml(data.packageName, "MainActivity", nativeLibraryName), manifestFile())
         }
 
         recipe = createRecipe {
@@ -63,6 +62,7 @@ fun imguiActivityProject(): ProjectTemplate =
               dialogTitle = "Extracting NDK Sources",
               dialogMessage = "Please wait while the ImGui NDK sources are being extracted...",
           )
+          nativeLibraryName = normalizeNdkBuildDirectory(mainDir)
 
           val activityClass = "MainActivity"
           sources {
@@ -197,6 +197,7 @@ public final class ${activityClass} extends NativeActivity {
 internal fun AndroidModuleTemplateBuilder.imguiManifestXml(
     packageName: String,
     activityClass: String,
+    nativeLibraryName: String,
 ) =
     """
 <?xml version='1.0' encoding='utf-8'?>
@@ -216,7 +217,7 @@ internal fun AndroidModuleTemplateBuilder.imguiManifestXml(
                android:theme="@android:style/Theme.NoTitleBar.Fullscreen">
                <meta-data
                     android:name="android.app.lib_name"
-                    android:value="ImGuiExample" />
+                    android:value="$nativeLibraryName" />
                <intent-filter>
                     <action android:name="android.intent.action.MAIN" />
                     <category android:name="android.intent.category.LAUNCHER" />
@@ -229,3 +230,52 @@ internal fun AndroidModuleTemplateBuilder.imguiManifestXml(
 </manifest>
 """
         .trimIndent()
+
+
+/**
+ * The NDK archive has existed with different top-level directory prefixes.
+ * Normalize it to the exact path consumed by NdkModuleTemplateBuilder:
+ * app/src/main/jni/Android.mk.
+ */
+private fun normalizeNdkBuildDirectory(mainDir: File): String {
+  val androidMk =
+      mainDir.walkTopDown().firstOrNull { it.isFile && it.name.equals("Android.mk", ignoreCase = true) }
+          ?: error("ImGui NDK archive is missing Android.mk")
+
+  val targetJniDir = File(mainDir, "jni")
+  val sourceJniDir = androidMk.parentFile
+  checkNotNull(sourceJniDir) { "Android.mk has no parent directory" }
+
+  if (sourceJniDir.canonicalFile != targetJniDir.canonicalFile) {
+    targetJniDir.mkdirs()
+    if (sourceJniDir.canonicalFile == mainDir.canonicalFile) {
+      mainDir.listFiles().orEmpty().filter { it != targetJniDir }.forEach { source ->
+        val destination = File(targetJniDir, source.name)
+        if (source.isDirectory) source.copyRecursively(destination, overwrite = true)
+        else source.copyTo(destination, overwrite = true)
+        source.deleteRecursively()
+      }
+    } else {
+      sourceJniDir.copyRecursively(targetJniDir, overwrite = true)
+      sourceJniDir.deleteRecursively()
+      var parent = sourceJniDir.parentFile
+      while (parent != null && parent != mainDir && parent.listFiles().isNullOrEmpty()) {
+        val next = parent.parentFile
+        parent.delete()
+        parent = next
+      }
+    }
+  }
+
+  val normalizedAndroidMk = File(targetJniDir, "Android.mk")
+  check(normalizedAndroidMk.isFile) {
+    "ImGui NDK archive did not produce app/src/main/jni/Android.mk"
+  }
+  val moduleName =
+      Regex("(?m)^\\s*LOCAL_MODULE\\s*:?=\\s*([A-Za-z0-9_]+)")
+          .find(normalizedAndroidMk.readText())
+          ?.groupValues
+          ?.get(1)
+          ?: error("ImGui Android.mk does not declare LOCAL_MODULE")
+  return moduleName
+}
