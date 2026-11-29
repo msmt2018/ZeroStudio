@@ -1,6 +1,6 @@
 package com.zerostudio.idea.templates.impl.lithoClassic
 
-import com.zerostudio.idea.templates.Language\nimport com.zerostudio.idea.templates.base.AndroidModuleTemplateBuilder
+import com.zerostudio.idea.templates.base.AndroidModuleTemplateBuilder
 
 internal fun AndroidModuleTemplateBuilder.appKt() =
     """
