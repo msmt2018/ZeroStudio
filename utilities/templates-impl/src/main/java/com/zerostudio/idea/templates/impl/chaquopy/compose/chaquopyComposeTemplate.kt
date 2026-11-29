@@ -48,7 +48,7 @@ class MainActivity : AppCompatActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
 
-    val message = Python.getInstance().getModule("main").callAttr("get_message", "Compose Demo").toString()
+    Python.start(AndroidPlatform(this))\n    val message = Python.getInstance().getModule("main").callAttr("get_message", "Compose Demo").toString()
 
     setContent {
       MaterialTheme {
