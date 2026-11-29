@@ -15,27 +15,27 @@ NEW = "com.zerostudio.idea"
 OLD_SLASH = "/".join(OLD.split("."))
 OLD_UNDERSCORE = "_".join(OLD.split("."))
 OLD_HYPHEN = "-".join(OLD.split("."))
-OLD_ESCAPED = r"\\.".join(OLD.split("."))
+OLD_ESCAPED = r"\.".join(OLD.split("."))
 OLD_CPP = "::".join(OLD.split("."))
 OLD_URL = OLD.replace(".", "%2E")
-OLD_UNICODE = r"\\u002e".join(OLD.split("."))
+OLD_UNICODE = r"\u002e".join(OLD.split("."))
 
 
 class PackageMigrationTests(unittest.TestCase):
     def test_replaces_supported_spellings_with_unicode_prefix(self):
         source = (
-            f"中文前缀 package {OLD}\\n"
-            f"L{OLD_SLASH}/MainActivity;\\n"
-            f"Java_{OLD_UNDERSCORE}_MainActivity_nativeCall\\n"
-            f"{OLD_HYPHEN}\\n{OLD_ESCAPED}\\n{OLD_CPP}\\n"
-            f"{OLD_URL}\\n{OLD_UNICODE}"
+            f"中文前缀 package {OLD}\n"
+            f"L{OLD_SLASH}/MainActivity;\n"
+            f"Java_{OLD_UNDERSCORE}_MainActivity_nativeCall\n"
+            f"{OLD_HYPHEN}\n{OLD_ESCAPED}\n{OLD_CPP}\n"
+            f"{OLD_URL}\n{OLD_UNICODE}"
         )
         updated, count = migrate.replace_package(source, OLD, NEW)
         self.assertEqual(count, 8)
         self.assertIn(f"中文前缀 package {NEW}", updated)
         self.assertIn("Lcom/zerostudio/idea/MainActivity;", updated)
         self.assertIn("Java_com_zerostudio_idea_MainActivity_nativeCall", updated)
-        self.assertIn(r"com\\.zerostudio\\.idea", updated)
+        self.assertIn(r"com\.zerostudio\.idea", updated)
 
     def test_directory_and_filename_plan(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -43,7 +43,7 @@ class PackageMigrationTests(unittest.TestCase):
             package_dir = root / "src/main/java" / Path(*OLD.split("."))
             package_dir.mkdir(parents=True)
             source = package_dir / f"Main-{OLD}.kt"
-            source.write_text(f"// 中文\\npackage {OLD}\\n", encoding="utf-8")
+            source.write_text(f"// 中文\npackage {OLD}\n", encoding="utf-8")
             plan = migrate.build_plan(root, OLD, NEW, False)
             self.assertFalse(plan.blocking)
             self.assertTrue(any(src.endswith(OLD_SLASH) and dst.endswith("com/zerostudio/idea")
@@ -56,7 +56,7 @@ class PackageMigrationTests(unittest.TestCase):
             package_dir = root / "src/main/java" / Path(*OLD.split("."))
             package_dir.mkdir(parents=True)
             source = package_dir / f"Main-{OLD}.kt"
-            source.write_text(f"package {OLD}\\n", encoding="utf-8")
+            source.write_text(f"package {OLD}\n", encoding="utf-8")
             plan = migrate.build_plan(root, OLD, NEW, False)
             backup = root / ".package-migration-backup"
             migrate.apply_plan(plan, backup)
@@ -76,17 +76,21 @@ class PackageMigrationTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             binary = root / "blob.bin"
-            payload = b"\\x00" + OLD.encode("ascii") + b"\\xff"
+            payload = b"\x00" + OLD.encode("ascii") + b"\xff"
             binary.write_bytes(payload)
             plan = migrate.build_plan(root, OLD, NEW, False)
             self.assertEqual(plan.files, [])
+            self.assertTrue(plan.blocking)
             self.assertEqual(binary.read_bytes(), payload)
 
-    def test_binary_package_filename_requires_manual_review(self):
+    def test_binary_package_filename_can_be_renamed_without_payload_changes(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
-            (root / f"lib_{OLD_UNDERSCORE}.so").write_bytes(b"\\x7fELF\\x00")
-            self.assertTrue(migrate.build_plan(root, OLD, NEW, False).blocking)
+            binary = root / f"lib_{OLD_UNDERSCORE}.so"
+            binary.write_bytes(b"\x7fELF\x00")
+            plan = migrate.build_plan(root, OLD, NEW, False)
+            self.assertFalse(plan.blocking)
+            self.assertTrue(any(src == binary.name for src, _ in plan.file_moves))
 
     def test_migration_tool_directory_is_included(self):
         with tempfile.TemporaryDirectory() as temp:
