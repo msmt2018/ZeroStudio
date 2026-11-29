@@ -28,7 +28,6 @@ import androidx.annotation.StringRes
 import com.blankj.utilcode.util.FileUtils
 import com.blankj.utilcode.util.SizeUtils
 import com.zerostudio.idea.editor.R.string
-import com.zerostudio.idea.editor.adapters.CompletionListAdapter
 import com.zerostudio.idea.editor.api.IEditor
 import com.zerostudio.idea.editor.language.IDELanguage
 import com.zerostudio.idea.editor.language.cpp.CppLanguage
@@ -54,7 +53,6 @@ import io.github.rosemoe.sora.widget.CodeEditor
 import io.github.rosemoe.sora.widget.EditorRenderer
 import io.github.rosemoe.sora.widget.EditorSearcher
 import io.github.rosemoe.sora.widget.IDEEditorSearcher
-import io.github.rosemoe.sora.widget.component.EditorAutoCompletion
 import io.github.rosemoe.sora.widget.component.EditorBuiltinComponent
 import io.github.rosemoe.sora.widget.component.EditorTextActionWindow
 import java.io.File
@@ -538,10 +536,6 @@ constructor(
     inputType = createInputTypeFlags()
     val backgroundColor = getSystemBackgroundColor()
     setBackgroundColor(backgroundColor)
-
-    val window = EditorCompletionWindow(this)
-    window.setAdapter(CompletionListAdapter())
-    replaceComponent(EditorAutoCompletion::class.java, window)
 
     getComponent(EditorTextActionWindow::class.java).isEnabled = false
 
