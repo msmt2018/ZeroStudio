@@ -654,11 +654,6 @@ abstract class BaseEditorActivity :
     content.bottomSheet.setSearchResultAdapter(adapter)
   }
 
-  open fun setDiagnosticsAdapter(adapter: DiagnosticsAdapter) {
-    if (isDestroying || _binding == null) return
-    content.bottomSheet.setDiagnosticsAdapter(adapter)
-  }
-
   open fun hideBottomSheet() {
     if (isDestroying || _binding == null) return
     content.bottomSheet.forceCollapse()
@@ -687,11 +682,6 @@ abstract class BaseEditorActivity :
     if (isDestroying || _binding == null) return
     content.bottomSheet.tryExpandSheetFromControl()
     content.bottomSheet.selectTabByFragmentClass(fragmentClass)
-  }
-
-  open fun handleDiagnosticsResultVisibility(errorVisible: Boolean) {
-    if (isDestroying || _binding == null) return
-    content.bottomSheet.handleDiagnosticsResultVisibility(errorVisible)
   }
 
   open fun handleSearchResultVisibility(errorVisible: Boolean) {
