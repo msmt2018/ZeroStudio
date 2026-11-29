@@ -44,7 +44,6 @@ import com.zerostudio.idea.editor.ui.initHoverTooltips
 import com.zerostudio.idea.editor.utils.ContentReadWrite.readContent
 import com.zerostudio.idea.editor.utils.ContentReadWrite.writeTo
 import com.zerostudio.idea.eventbus.events.preferences.PreferenceChangeEvent
-import com.zerostudio.idea.lsp.api.ILanguageServerRegistry
 import com.zerostudio.idea.models.Range
 import com.zerostudio.idea.preferences.internal.EditorPreferences
 import com.zerostudio.idea.syntax.colorschemes.SchemeAndroidIDE
@@ -111,7 +110,6 @@ class CodeEditorView(context: Context, file: File, selection: Range) :
   private val searchLayout: EditorSearchLayout
     get() = checkNotNull(_searchLayout) { "Search layout has been destroyed" }
 
-  private var analysisJob: Job? = null
   private var isKeyboardVisible = false
   private var imeBottomInset = 0
   private var bottomBarHeight = 0
@@ -323,18 +321,6 @@ class CodeEditorView(context: Context, file: File, selection: Range) :
 
     readFileAndApplySelection(file, selection)
 
-    setupContentChangeListener()
-  }
-
-  private fun setupContentChangeListener() {
-    binding.editor.subscribeEvent(io.github.rosemoe.sora.event.ContentChangeEvent::class.java) {
-        event: io.github.rosemoe.sora.event.ContentChangeEvent,
-        _: Any? ->
-      val editorFile = binding.editor.file
-      if (editorFile != null && (editorFile.extension == "kt" || editorFile.extension == "kts")) {
-        startDiagnosticAnalysis(editorFile)
-      }
-    }
   }
 
   /**
@@ -389,11 +375,6 @@ class CodeEditorView(context: Context, file: File, selection: Range) :
   }
 
   /** Called when the editor has been selected and is visible to the user. */
-  fun onEditorSelected() {
-    _binding?.editor?.also {
-    } ?: run { log.warn("onEditorSelected() called but no editor instance is available") }
-  }
-
   /** Begins search mode and shows the [search layout][EditorSearchLayout]. */
   fun beginSearch() {
     if (_binding == null || _searchLayout == null) {
