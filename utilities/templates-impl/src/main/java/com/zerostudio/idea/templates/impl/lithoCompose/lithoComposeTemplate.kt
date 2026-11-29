@@ -8,6 +8,7 @@ import com.zerostudio.idea.templates.base.composeDependencies
 import com.zerostudio.idea.templates.base.modules.android.defaultAppModule
 import com.zerostudio.idea.templates.impl.R
 import com.zerostudio.idea.templates.impl.base.createRecipe
+import com.zerostudio.idea.templates.impl.base.emptyThemesAndColors
 import com.zerostudio.idea.templates.impl.base.writeMainActivity
 import com.zerostudio.idea.templates.projectLanguageParameter
 import com.zerostudio.idea.templates.impl.baseProjectImpl
@@ -30,6 +31,8 @@ fun lithoComposeProject(): ProjectTemplate =
       addDependency("com.facebook.litho", "litho-core", "0.50.2")
       addDependency("com.facebook.litho", "litho-widget", "0.50.2")
       addDependency("com.facebook.soloader", "soloader", "0.10.5")
+      addDependency("com.google.android.material", "material", "1.13.0")
+      res { emptyThemesAndColors() }
       sources { writeMainActivity(this, ::composeMainActivityKt, javaSrc = { "" }) }
     }
   }
