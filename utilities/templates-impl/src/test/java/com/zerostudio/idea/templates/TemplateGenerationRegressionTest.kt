@@ -25,6 +25,7 @@ import com.zerostudio.idea.templates.impl.chaquopy.litho.chaquopyLithoDemoProjec
 import com.zerostudio.idea.templates.impl.chaquopy.xml.chaquopyXmlDemoProject
 import com.zerostudio.idea.templates.impl.lithoClassic.lithoClassicProject
 import com.zerostudio.idea.templates.impl.lithoCompose.lithoComposeProject
+import com.zerostudio.idea.templates.impl.nativeTemplate.imguiActivityProject.imguiActivityProject
 import com.zerostudio.idea.templates.impl.template.library.baselineProfile.baselineProfileLibraryProject
 import java.io.File
 import org.junit.Test
@@ -123,6 +124,32 @@ class TemplateGenerationRegressionTest {
       assertThat(build).contains("0.50.2")
       assertThat(build).contains("com.google.android.material")
       assertThat(File(project, "app/src/main/res/values/themes.xml").isFile).isTrue()
+    }
+  }
+
+  @Test
+  fun `ImGui template extracts Android.mk into the NDK build directory`() {
+    val name = "ImguiStructureRegression"
+    testTemplate(name, languages = arrayOf(Kotlin)) { imguiActivityProject() }
+
+    for (useKts in listOf(false, true)) {
+      val project = generatedProject(name, Kotlin, useKts)
+      val androidMk = File(project, "app/src/main/jni/Android.mk")
+      val manifest = File(project, "app/src/main/AndroidManifest.xml").readText()
+      val build = generatedModuleBuildText(project, "app", useKts)
+      val moduleName =
+          Regex("""(?m)^\\s*LOCAL_MODULE\\s*:?=\\s*([A-Za-z0-9_]+)""")
+              .find(androidMk.readText())
+              ?.groupValues
+              ?.get(1)
+
+      assertThat(androidMk.isFile).isTrue()
+      assertThat(moduleName).isNotNull()
+      assertThat(manifest).contains("android.app.lib_name")
+      assertThat(manifest).contains("android:value=\\"$moduleName\\"")
+      assertThat(build).contains("ndkBuild")
+      assertThat(build).contains("Android.mk")
+      assertThat(generatedActivity(project, Kotlin, useKts).isFile).isTrue()
     }
   }
 
