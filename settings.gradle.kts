@@ -156,8 +156,6 @@ include(
     ":core:common",
     ":core:indexing-api",
     ":core:indexing-core",
-    ":core:lsp-api",
-    ":core:lsp-models",
     ":core:projects",
     ":core:resources",
     ":core:git",
@@ -213,12 +211,7 @@ include(
     ":debugger:Breakpoint-debugger:library",
 
     ":java:javac-services",
-    ":java:lsp",
-    ":lsp:kotlin",
     ":lsp:toml",
-    ":lsp:clangd",
-    // ":lsp:smali",
-    // ":lsp:groovy",
     ":logging:idestats",
     ":logging:logger",
     ":logging:logsender",
@@ -231,7 +224,6 @@ include(
     ":testing:benchmarks",
     ":testing:commonTest",
     ":testing:gradleToolingTest",
-    ":testing:lspTest",
     ":testing:unitTest",
     
     ":tooling:api",
@@ -256,7 +248,6 @@ include(
     // ":utilities:xml-inflater", //归档
     ":xml:aaptcompiler",
     ":xml:dom",
-    ":xml:lsp",
     ":xml:resources-api",
     ":xml:utils",
     ":xml:vectormaster",
