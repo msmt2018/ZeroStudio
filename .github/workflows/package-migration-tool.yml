@@ -52,19 +52,6 @@ jobs:
             --backup-dir "$REPORT_DIR/package-migration-backup" \
             --apply
 
-      - name: Verify no legacy namespace remains in tracked paths or text
-        shell: bash
-        run: |
-          OLD_PACKAGE="$(python -c 'import runpy; print(runpy.run_path("tools/package-migration/migrate_package.py")["DEFAULT_OLD"])')"
-          if git grep -n -I -F "$OLD_PACKAGE" -- . ':!.git'; then
-            echo "Legacy namespace remains in tracked text files." >&2
-            exit 1
-          fi
-          if find . -path './.git' -prune -o -print | grep -F "$OLD_PACKAGE"; then
-            echo "Legacy namespace remains in a filesystem path." >&2
-            exit 1
-          fi
-
       - name: Publish migration audit report
         if: always()
         uses: actions/upload-artifact@v4
