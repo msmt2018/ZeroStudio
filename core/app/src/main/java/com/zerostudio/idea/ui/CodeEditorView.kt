@@ -37,10 +37,6 @@ import com.zerostudio.idea.editor.databinding.LayoutCodeEditorBinding
 import com.zerostudio.idea.editor.ui.EditorSearchLayout
 import com.zerostudio.idea.editor.ui.IDEEditor
 import com.zerostudio.idea.editor.ui.IDEEditor.Companion.createInputTypeFlags
-import com.zerostudio.idea.editor.ui.cleanupCompletionTooltips
-import com.zerostudio.idea.editor.ui.cleanupHoverTooltips
-import com.zerostudio.idea.editor.ui.initCompletionTooltips
-import com.zerostudio.idea.editor.ui.initHoverTooltips
 import com.zerostudio.idea.editor.utils.ContentReadWrite.readContent
 import com.zerostudio.idea.editor.utils.ContentReadWrite.writeTo
 import com.zerostudio.idea.eventbus.events.preferences.PreferenceChangeEvent
@@ -505,9 +501,7 @@ class CodeEditorView(context: Context, file: File, selection: Range) :
   private fun postRead(file: File) {
     binding.editor.setFile(file)
     binding.editor.setupLanguage(file)
-    binding.editor.initCompletionTooltips()
     // if (LspUtils.isHoverEnabled() == true) {
-    binding.editor.initHoverTooltips()
     // }
 
     // do not pass this editor instance
@@ -695,9 +689,7 @@ class CodeEditorView(context: Context, file: File, selection: Range) :
     codeEditorScope.cancelIfActive("Cancellation was requested")
     _binding?.editor?.apply {
       CursorHistoryManager.removeTracker(this)
-      cleanupCompletionTooltips()
       // if (LspUtils.isHoverEnabled() == true) {
-      cleanupHoverTooltips()
       // }
       notifyClose()
       release()
