@@ -32,7 +32,7 @@ GENERATED_DIRS = {
     "node_modules", "out", "target", "dist", ".cxx", ".externalNativeBuild",
 }
 # These exclusions are unconditional, including when --include-generated is set.
-ALWAYS_EXCLUDED_DIRS = NEVER_SCAN_DIRS | {"build"}
+ALWAYS_EXCLUDED_DIRS = NEVER_SCAN_DIRS | {"build", "__pycache__"}
 # Media, document and packaged binary artifacts are intentionally outside package migration.
 # Excluded files are not opened, inspected, content-rewritten, or renamed.
 EXCLUDED_FILE_SUFFIXES = {
@@ -253,10 +253,26 @@ def build_plan(root: Path, old: str, new: str, include_generated: bool,
             target = root / item.destination
             if target.exists() and item.destination not in planned_sources:
                 issues.append(Issue(item.path, f"目标文件已存在：{item.destination}", True))
-    for source, destination in path_moves + file_moves:
+    for source, destination in path_moves:
+        source_path, target = root / source, root / destination
+        if not target.exists() or destination == source:
+            continue
+        if source_path.is_dir() and target.is_dir():
+            # Existing package roots may be merged, but never overwrite a colliding entry.
+            for entry in source_path.rglob("*"):
+                relative_entry = entry.relative_to(source_path)
+                target_entry = target / relative_entry
+                if target_entry.exists() and not (entry.is_dir() and target_entry.is_dir()):
+                    issues.append(Issue(
+                        str(entry.relative_to(root)),
+                        f"目录合并存在文件/类型冲突：{target_entry.relative_to(root)}", True,
+                    ))
+        else:
+            issues.append(Issue(source, f"目标路径已存在且不能合并：{destination}", True))
+    for source, destination in file_moves:
         target = root / destination
         if target.exists() and destination != source:
-            issues.append(Issue(source, f"目标路径已存在：{destination}", True))
+            issues.append(Issue(source, f"目标文件路径已存在：{destination}", True))
 
     return Plan(str(root), old, new, files, path_moves, file_moves, issues, additional_old)
 
@@ -276,6 +292,27 @@ def write_report(plan: Plan, report: Path) -> None:
         "replacement_count": sum(item.replacements for item in plan.files),
     }
     report.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+
+def _merge_or_move_directory(source: Path, destination: Path,
+                              moved: list[tuple[Path, Path]]) -> None:
+    if not destination.exists():
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        os.rename(source, destination)
+        moved.append((source, destination))
+        return
+    if not source.is_dir() or not destination.is_dir():
+        raise RuntimeError(f"目录合并目标类型冲突：{destination}")
+    for child in sorted(source.iterdir(), key=lambda item: item.name):
+        target = destination / child.name
+        if child.is_dir():
+            _merge_or_move_directory(child, target, moved)
+        else:
+            if target.exists():
+                raise RuntimeError(f"目录合并文件冲突：{target}")
+            os.rename(child, target)
+            moved.append((child, target))
+    source.rmdir()
 
 
 def apply_plan(plan: Plan, backup_dir: Path) -> None:
@@ -323,10 +360,7 @@ def apply_plan(plan: Plan, backup_dir: Path) -> None:
             if not source.exists():
                 continue
             destination.parent.mkdir(parents=True, exist_ok=True)
-            if destination.exists():
-                raise RuntimeError(f"目录目标在执行期间出现冲突：{destination_rel}")
-            os.rename(source, destination)
-            moved.append((source, destination))
+            _merge_or_move_directory(source, destination, moved)
 
         # Rename package-bearing filenames after their containing directories moved.
         for source_rel, destination_rel in plan.file_moves:
