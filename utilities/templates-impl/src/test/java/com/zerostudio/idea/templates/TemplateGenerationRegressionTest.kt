@@ -80,7 +80,7 @@ class TemplateGenerationRegressionTest {
       }
 
       assertChaquopyProject("ChaquopyNoTomlRegression", Kotlin, useKts)
-      assertThat(File(testProjectsDir, projectName, "gradle/libs.versions.toml").exists()).isFalse()
+      assertThat(File(File(testProjectsDir, projectName), "gradle/libs.versions.toml").exists()).isFalse()
     }
   }
 
