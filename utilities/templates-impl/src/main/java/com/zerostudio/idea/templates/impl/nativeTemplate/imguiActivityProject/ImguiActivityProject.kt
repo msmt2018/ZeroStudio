@@ -36,7 +36,7 @@ import java.io.File
  */
 fun imguiActivityProject(): ProjectTemplate =
     baseProjectImpl(
-        useNdk = useNdkParameter { default = true },
+        useNdk = useNdkParameter { default = true }.apply { isVisible = false },
         ndkVersion = projectNdkVersionParameter { default = NdkVersion.R29C },
     ) {
       templateName = R.string.title_template_native_build_imgui
