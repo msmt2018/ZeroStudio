@@ -85,7 +85,6 @@ dependencies {
   api(treeSitterCatalog.findLibrary("androidide-ts-svelte").get())
   api(treeSitterCatalog.findLibrary("androidide-ts-swift").get())
   api(treeSitterCatalog.findLibrary("androidide-ts-toml").get())
-  api(treeSitterCatalog.findLibrary("androidide-ts-tsh").get())
   api(treeSitterCatalog.findLibrary("androidide-ts-typescript").get())
   api(treeSitterCatalog.findLibrary("androidide-ts-vue").get())
   api(treeSitterCatalog.findLibrary("androidide-ts-xml").get())
