@@ -21,7 +21,6 @@
 
 package com.itsaky.androidide.debugger;
 
-import android.util.Log;
 import androidx.annotation.AnyThread;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -104,7 +103,6 @@ public final class AppReadySignalWatcher {
             return;
         }
         if (port <= 0) return;
-        Log.i(TAG, "app-ready signal: pkg=" + pkg + " jdwp=" + port);
         Listener l = listener;
         if (l != null) l.onAppReady(pkg, port, build);
     }
