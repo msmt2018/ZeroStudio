@@ -106,6 +106,25 @@ class PackageMigrationTests(unittest.TestCase):
             self.assertEqual(plan.files, [])
             self.assertEqual(plan.path_moves, [])
             self.assertEqual(plan.file_moves, [])
+    def test_image_video_and_document_files_are_completely_excluded(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            suffixes = [".PNG", ".mp4", ".webm", ".pdf", ".docx", ".xlsx", ".pptx", ".odt"]
+            originals = {}
+            for suffix in suffixes:
+                path = root / f"asset-{OLD}{suffix}"
+                payload = b"\x00BINARY\xff" + OLD.encode("ascii")
+                path.write_bytes(payload)
+                originals[path] = payload
+            plan = migrate.build_plan(root, OLD, NEW, True)
+            self.assertFalse(plan.blocking)
+            self.assertEqual(plan.files, [])
+            self.assertEqual(plan.path_moves, [])
+            self.assertEqual(plan.file_moves, [])
+            for path, payload in originals.items():
+                self.assertTrue(path.exists())
+                self.assertEqual(path.read_bytes(), payload)
+
 
     def test_migration_tool_directory_is_included(self):
         with tempfile.TemporaryDirectory() as temp:
