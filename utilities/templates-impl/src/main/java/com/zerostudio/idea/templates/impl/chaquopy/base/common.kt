@@ -3,8 +3,6 @@ package com.zerostudio.idea.templates.impl.chaquopy.base
 import com.zerostudio.idea.templates.base.AndroidModuleTemplateBuilder
 import java.io.File
 
-private const val CHAQUOPY_VERSION = "17.2.0"
-
 enum class ChaquopyUiKind {
   Xml,
   Compose,
