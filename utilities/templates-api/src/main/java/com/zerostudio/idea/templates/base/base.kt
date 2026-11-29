@@ -197,10 +197,16 @@ inline fun baseProject(
         }
 
         ndkVersion.isVisible = useNdk.default
-        cmakeVersion.isVisible = useCmake.default
+        cmakeVersion.isVisible = useNdk.default && useCmake.default
 
-        useNdk.observe { ndkParam -> ndkVersion.isVisible = ndkParam.value }
-        useCmake.observe { cmakeParam -> cmakeVersion.isVisible = cmakeParam.value }
+        useNdk.observe { ndkParam ->
+          val nativeEnabled = ndkParam.value
+          ndkVersion.isVisible = nativeEnabled
+          cmakeVersion.isVisible = nativeEnabled && useCmake.value
+        }
+        useCmake.observe { cmakeParam ->
+          cmakeVersion.isVisible = useNdk.value && cmakeParam.value
+        }
 
         widgets(
             TextFieldWidget(projectName),
@@ -215,17 +221,6 @@ inline fun baseProject(
             SwitchWidget(useCmake),
             SpinnerWidget(cmakeVersion),
         )
-
-        ndkVersion.isVisible = useNdk.default
-        cmakeVersion.isVisible = useNdk.default
-
-        // 监听复选框状态改变
-        useNdk.observe { ndkParam ->
-          val isNativeEnabled = ndkParam.value
-          // 当勾选 NDK 时显示，取消勾选时隐藏（监听器会自动更新UI）
-          ndkVersion.isVisible = isNativeEnabled
-          cmakeVersion.isVisible = isNativeEnabled
-        }
 
         saveLastSaveLocation(context, saveLocation.value)
 
