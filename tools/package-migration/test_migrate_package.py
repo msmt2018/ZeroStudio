@@ -37,6 +37,33 @@ class PackageMigrationTests(unittest.TestCase):
         self.assertIn("Java_com_zerostudio_idea_MainActivity_nativeCall", updated)
         self.assertIn(r"com\.zerostudio\.idea", updated)
 
+    def test_additional_android_zero_studio_alias_is_rewritten(self):
+        alias = "android.zero.studio"
+        alias_slash = alias.replace(".", "/")
+        source = f"package {alias}\\n{alias_slash}/MainActivity;\\n{alias.replace('.', '_')}"
+        updated, count = migrate.replace_package(source, OLD, NEW, (alias,))
+        self.assertEqual(count, 3)
+        self.assertEqual(updated, f"package {NEW}\\ncom/zerostudio/idea/MainActivity;\\ncom_zerostudio_idea")
+
+    def test_additional_alias_directory_and_filename_plan(self):
+        alias = "android.zero.studio"
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            package_dir = root / "src/main/java" / Path(*alias.split("."))
+            package_dir.mkdir(parents=True)
+            source = package_dir / f"Main-{alias}.kt"
+            source.write_text(f"package {alias}\\n", encoding="utf-8")
+            plan = migrate.build_plan(root, OLD, NEW, False, (alias,))
+            self.assertFalse(plan.blocking)
+            self.assertTrue(any(src.endswith(alias.replace(".", "/")) and dst.endswith("com/zerostudio/idea")
+                                for src, dst in plan.path_moves))
+            self.assertTrue(any(src.endswith(f"Main-{alias}.kt") for src, _ in plan.file_moves))
+            backup = root / ".package-migration-backup"
+            migrate.apply_plan(plan, backup)
+            result = root / "src/main/java/com/zerostudio/idea/Main-com.zerostudio.idea.kt"
+            self.assertTrue(result.is_file())
+            self.assertIn(f"package {NEW}", result.read_text(encoding="utf-8"))
+
     def test_directory_and_filename_plan(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
