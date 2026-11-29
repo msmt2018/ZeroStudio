@@ -57,6 +57,7 @@ class InnetVmAdbConnectionTest {
         hostPid: Int = 12345,
         forwardOk: Boolean = true,
         serial: String? = null,
+        adbPort: Int = 5555,
     ): FakeAdbRunner {
         val fake = FakeAdbRunner()
         // adb connect
@@ -65,7 +66,7 @@ class InnetVmAdbConnectionTest {
             else AdbResult(1, "", "cannot connect")
         }
         fake.respond(FakeAdbRunner.contains("devices")) { _ ->
-            val deviceSerial = serial?.takeIf { it.isNotBlank() } ?: "127.0.0.1:5555"
+            val deviceSerial = serial?.takeIf { it.isNotBlank() } ?: "127.0.0.1:$adbPort"
             AdbResult(0, "List of devices attached\n${deviceSerial}\tdevice\n")
         }
         // adb shell pidof
@@ -186,7 +187,7 @@ class InnetVmAdbConnectionTest {
             try { adbSs.accept().use { } } catch (_: Throwable) { }
         }
 
-        val fake = fakeAdb(connectOk = true, hostPid = 12345, forwardOk = true)
+        val fake = fakeAdb(connectOk = true, hostPid = 12345, forwardOk = true, adbPort = adbSs.localPort)
         val conn = InnetVmAdbConnection(
             target = target,
             settings = makeSettings(adbPort = adbSs.localPort),
@@ -246,7 +247,7 @@ class InnetVmAdbConnectionTest {
             try { adbSs.accept().use { } } catch (_: Throwable) { }
         }
 
-        val fake = fakeAdb(connectOk = true, hostPid = 999, forwardOk = true, serial = "emulator-5554")
+        val fake = fakeAdb(connectOk = true, hostPid = 999, forwardOk = true, serial = "emulator-5554", adbPort = adbSs.localPort)
         val conn = InnetVmAdbConnection(
             target = target,
             settings = makeSettings(adbPort = adbSs.localPort, adbSerial = "emulator-5554"),
@@ -273,7 +274,7 @@ class InnetVmAdbConnectionTest {
             try { adbSs.accept().use { } } catch (_: Throwable) { }
         }
 
-        val fake = fakeAdb(connectOk = true, hostPid = 7777, forwardOk = true)
+        val fake = fakeAdb(connectOk = true, hostPid = 7777, forwardOk = true, adbPort = adbSs.localPort)
         val conn = InnetVmAdbConnection(
             target = target,
             settings = makeSettings(adbPort = adbSs.localPort),
