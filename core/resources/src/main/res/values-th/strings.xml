@@ -95,8 +95,7 @@
     <string name="msg_finding_definition">กำลังหาคำจำกัดความ…</string>
     <string name="msg_no_definition">ไม่พบคำนิยาม</string>
     <string name="msg_no_references">ไม่พบเอกสารอ้างอิง</string>
-    <string name="view_diags">การวินิจฉัย</string>
-    <string name="title_installation_failed">การติดตั้งล้มเหลว</string>
+<string name="title_installation_failed">การติดตั้งล้มเหลว</string>
     <string name="msg_picked_isnt_dir">ไฟล์ที่เลือกไม่ใช่ไดเร็กทอรี!</string>
     <string name="please_wait">โปรดรอสักครู่…</string>
     <string name="title_unsupported_device">อุปกรณ์ไม่รองรับ</string>
@@ -472,8 +471,7 @@
     <string name="msg_emptyview_applogs">เรียกใช้เวอร์ชันทดสอบดีบักของแอปพลิเคชันของคุณเพื่อดูบันทึกที่นี่</string>
     <string name="msg_logsender_disabled">การส่งบันทึกถูกปิดอยู่ คุณสามารถเปิดใช้งานได้ในการตั้งค่า</string>
     <string name="msg_emptyview_idelogs">บันทึกจาก IDE จะแสดงที่นี่</string>
-    <string name="msg_emptyview_diagnostics">เปิดไฟล์เพื่อแสดงผลการวินิจฉัยของมัน</string>
-    <string name="msg_emptyview_buildoutput">สร้างแอปพลิเคชันหรือเรียกใช้งานเพื่อตรวจสอบผลลัพธ์การสร้างที่นี่</string>
+<string name="msg_emptyview_buildoutput">สร้างแอปพลิเคชันหรือเรียกใช้งานเพื่อตรวจสอบผลลัพธ์การสร้างที่นี่</string>
     <string name="msg_codeaction_failed">ไม่สามารถดำเนินการโค้ดได้</string>
     <string name="idepref_devOptions_enableLogsender_title">เปิดใช้งาน LogSender</string>
     <string name="idepref_devOptions_enableLogsender_summary">เมื่อปิด การบันทึกจากแอปพลิเคชันจะไม่ถูกแสดงใน ZeroStudio</string>
@@ -724,14 +722,11 @@
     <string
           name="widget_viewflipper"
           translatable="false">ViewFlipper</string>
-    <string name="idepref_kotlin_lsp_settings">Kotlin LSP</string>
-    <string name="idepref_kotlin_lazy_compilation">Lazy compilation</string>
-    <string name="idepref_kotlin_inlay_hints">Inlay hints</string>
-    <string name="idepref_kotlin_type_hints">Type hints</string>
+<string name="idepref_kotlin_lazy_compilation">Lazy compilation</string>
+<string name="idepref_kotlin_type_hints">Type hints</string>
     <string name="idepref_kotlin_parameter_hints">Parameter hints</string>
     <string name="idepref_kotlin_chained_hints">Chained hints</string>
-    <string name="idepref_kotlin_diagnostics">Diagnostics</string>
-    <string name="idepref_kotlin_remove_unused_imports">Remove unused imports</string>
+<string name="idepref_kotlin_remove_unused_imports">Remove unused imports</string>
     <string name="idepref_tree_auto_expand_single_child_title">Auto expand single-child folders in tree</string>
     <string name="idepref_tree_auto_expand_single_child_summary">Automatically expands folder chains until a branch with multiple items is reached.</string>
     <string name="idepref_tree_remember_state_title">Remember tree expanded state</string>

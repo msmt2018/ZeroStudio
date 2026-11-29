@@ -77,7 +77,7 @@
   <string name="reset">Sıfırla</string>
   <string name="app_logs">Uygulama günlükleri</string>
   <string name="ide_logs">IDE günlükleri</string>
-  <!-- LSP, Diagnostics & Completions -->
+
   <string name="get_started">Başla</string>
   <string name="msg_cannot_perform_fix">Hızlı düzeltme gerçekleştirilemiyor</string>
   <string name="msg_performing_actions">Kod eylemi gerçekleştiriliyor…</string>
@@ -89,8 +89,7 @@
   <string name="msg_no_definition">Tanım bulunamadı</string>
   <!-- Build Tools Installation -->
   <string name="msg_no_references">Referanslar bulunamadı</string>
-  <string name="view_diags">Teşhisler</string>
-  <string name="title_installation_failed">Kurulum başarısız</string>
+<string name="title_installation_failed">Kurulum başarısız</string>
   <string name="msg_picked_isnt_dir">Seçilen dosya bir dizin değil!</string>
   <string name="please_wait">1 dakika bekleyin…</string>
   <!-- Project Builder -->
@@ -466,8 +465,7 @@
   <string name="msg_emptyview_applogs">Uygulamanızın günlüklerini burada görüntülemek için debug varyantını çalıştırın.</string>
   <string name="msg_logsender_disabled">LogSender devre dışı. Ayarlardan etkinleştirebilirsiniz.</string>
   <string name="msg_emptyview_idelogs">IDE\'den günlükler burada görünür.</string>
-  <string name="msg_emptyview_diagnostics">Bir dosyanın analiz raporlarını görmek için dosyayı açın</string>
-  <string name="msg_emptyview_buildoutput">"İnşa çıktısını burada görmek için uygulamayı inşa edin ya da bir görev çalıştırın. "</string>
+<string name="msg_emptyview_buildoutput">"İnşa çıktısını burada görmek için uygulamayı inşa edin ya da bir görev çalıştırın. "</string>
   <string name="msg_codeaction_failed">Kod eylemi gerçekleştirilemedi</string>
   <string name="idepref_devOptions_enableLogsender_title">LogSender\'ı Etkinleştir</string>
   <string name="idepref_devOptions_enableLogsender_summary">Devre dışı bırakıldığında, uygulamalardan gelen loglar ZeroStudio de görüntülenmeyecek</string>
@@ -735,14 +733,11 @@
     <string
           name="widget_viewflipper"
           translatable="false">ViewFlipper</string>
-    <string name="idepref_kotlin_lsp_settings">Kotlin LSP</string>
-    <string name="idepref_kotlin_lazy_compilation">Lazy compilation</string>
-    <string name="idepref_kotlin_inlay_hints">Inlay hints</string>
-    <string name="idepref_kotlin_type_hints">Type hints</string>
+<string name="idepref_kotlin_lazy_compilation">Lazy compilation</string>
+<string name="idepref_kotlin_type_hints">Type hints</string>
     <string name="idepref_kotlin_parameter_hints">Parameter hints</string>
     <string name="idepref_kotlin_chained_hints">Chained hints</string>
-    <string name="idepref_kotlin_diagnostics">Diagnostics</string>
-    <string name="idepref_kotlin_remove_unused_imports">Remove unused imports</string>
+<string name="idepref_kotlin_remove_unused_imports">Remove unused imports</string>
     <string name="idepref_tree_auto_expand_single_child_title">Auto expand single-child folders in tree</string>
     <string name="idepref_tree_auto_expand_single_child_summary">Automatically expands folder chains until a branch with multiple items is reached.</string>
     <string name="idepref_tree_remember_state_title">Remember tree expanded state</string>

@@ -77,7 +77,7 @@
   <string name="reset">Setel ulang</string>
   <string name="app_logs">Log App</string>
   <string name="ide_logs">Log IDE</string>
-  <!-- LSP, Diagnostics & Completions -->
+
   <string name="get_started">Memulai</string>
   <string name="msg_cannot_perform_fix">Tidak dapat menampilkan perbaikan cepat (QuickFix)</string>
   <string name="msg_performing_actions">Menampilkan perbaikan&#8230;</string>
@@ -89,8 +89,7 @@
   <string name="msg_no_definition">Definisi tidak ditemukan</string>
   <!-- Build Tools Installation -->
   <string name="msg_no_references">Referensi tidak ditemukan</string>
-  <string name="view_diags">Diagnosis</string>
-  <string name="title_installation_failed">Instalasi gagal</string>
+<string name="title_installation_failed">Instalasi gagal</string>
   <string name="msg_picked_isnt_dir">Jalur yang dipilih bukanlah direktori!</string>
   <string name="please_wait">Mohon tunggu sebentar &#8230;</string>
   <!-- Project Builder -->
@@ -466,8 +465,7 @@
   <string name="msg_emptyview_applogs">Jalankan varian debug aplikasi Anda untuk melihat lognya di sini.</string>
   <string name="msg_logsender_disabled">LogSender dinonaktifkan. Anda dapat mengaktifkannya di preferensi.</string>
   <string name="msg_emptyview_idelogs">Log dari IDE ditampilkan di sini.</string>
-  <string name="msg_emptyview_diagnostics">Buka file untuk menampilkan hasil diagnosisnya</string>
-  <string name="msg_emptyview_buildoutput">"Buat aplikasi atau jalankan tugas untuk melihat hasil pembuatannya di sini. "</string>
+<string name="msg_emptyview_buildoutput">"Buat aplikasi atau jalankan tugas untuk melihat hasil pembuatannya di sini. "</string>
   <string name="msg_codeaction_failed">Gagal melakukan tindakan kode</string>
   <string name="idepref_devOptions_enableLogsender_title">Aktifkan LogSender</string>
   <string name="idepref_devOptions_enableLogsender_summary">Saat dinonaktifkan, log dari aplikasi tidak akan ditampilkan di ZeroStudio</string>
@@ -735,14 +733,11 @@
     <string
           name="widget_viewflipper"
           translatable="false">ViewFlipper</string>
-    <string name="idepref_kotlin_lsp_settings">Kotlin LSP</string>
-    <string name="idepref_kotlin_lazy_compilation">Lazy compilation</string>
-    <string name="idepref_kotlin_inlay_hints">Inlay hints</string>
-    <string name="idepref_kotlin_type_hints">Type hints</string>
+<string name="idepref_kotlin_lazy_compilation">Lazy compilation</string>
+<string name="idepref_kotlin_type_hints">Type hints</string>
     <string name="idepref_kotlin_parameter_hints">Parameter hints</string>
     <string name="idepref_kotlin_chained_hints">Chained hints</string>
-    <string name="idepref_kotlin_diagnostics">Diagnostics</string>
-    <string name="idepref_kotlin_remove_unused_imports">Remove unused imports</string>
+<string name="idepref_kotlin_remove_unused_imports">Remove unused imports</string>
     <string name="idepref_tree_auto_expand_single_child_title">Auto expand single-child folders in tree</string>
     <string name="idepref_tree_auto_expand_single_child_summary">Automatically expands folder chains until a branch with multiple items is reached.</string>
     <string name="idepref_tree_remember_state_title">Remember tree expanded state</string>

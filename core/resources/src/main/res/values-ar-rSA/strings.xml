@@ -78,7 +78,7 @@
   <string name="reset">إعادة تعيين</string>
   <string name="app_logs">سجلات التطبيق</string>
   <string name="ide_logs">سجلات IDE</string>
-  <!-- LSP, Diagnostics & Completions -->
+
   <string name="get_started">البدء</string>
   <string name="msg_cannot_perform_fix">غير قادر على إجراء إصلاح سريع</string>
   <string name="msg_performing_actions">تنفيذ إجراء الكود…</string>
@@ -90,8 +90,7 @@
   <string name="msg_no_definition">التعريف غير موجود</string>
   <!-- Build Tools Installation -->
   <string name="msg_no_references">لم يتم العثور على مراجع</string>
-  <string name="view_diags">التشخيصات</string>
-  <string name="title_installation_failed">فشل التثبيت</string>
+<string name="title_installation_failed">فشل التثبيت</string>
   <string name="msg_picked_isnt_dir">الملف المأخوذ ليس مجلدا!</string>
   <string name="please_wait">رجاءا انتظر لحظة…</string>
   <!-- Project Builder -->
@@ -467,8 +466,7 @@
   <string name="msg_emptyview_applogs">قم بتشغيل النسخة التصحيحية (debug) من تطبيقك لعرض السجلات هنا.</string>
   <string name="msg_logsender_disabled">تم تعطيل إرسال السجل. يمكنك تمكينه في الخيارات.</string>
   <string name="msg_emptyview_idelogs">تظهر سجلات من بيئة التطوير المتكاملة هنا.</string>
-  <string name="msg_emptyview_diagnostics">افتح ملف لعرض نتائج التشخيص الخاصة به</string>
-  <string name="msg_emptyview_buildoutput">"قم ببناء التطبيق أو تشغيل مهمة لرؤية نتائج بنائه هنا. "</string>
+<string name="msg_emptyview_buildoutput">"قم ببناء التطبيق أو تشغيل مهمة لرؤية نتائج بنائه هنا. "</string>
   <string name="msg_codeaction_failed">فشلت في تنفيذ الإجراء.</string>
   <string name="idepref_devOptions_enableLogsender_title">تمكين مرسل السجلات.</string>
   <string name="idepref_devOptions_enableLogsender_summary">عند التعطيل، لن يتم عرض سجلات التطبيقات في ZeroStudio.</string>
@@ -736,14 +734,11 @@
     <string
           name="widget_viewflipper"
           translatable="false">ViewFlipper</string>
-    <string name="idepref_kotlin_lsp_settings">Kotlin LSP</string>
-    <string name="idepref_kotlin_lazy_compilation">Lazy compilation</string>
-    <string name="idepref_kotlin_inlay_hints">Inlay hints</string>
-    <string name="idepref_kotlin_type_hints">Type hints</string>
+<string name="idepref_kotlin_lazy_compilation">Lazy compilation</string>
+<string name="idepref_kotlin_type_hints">Type hints</string>
     <string name="idepref_kotlin_parameter_hints">Parameter hints</string>
     <string name="idepref_kotlin_chained_hints">Chained hints</string>
-    <string name="idepref_kotlin_diagnostics">Diagnostics</string>
-    <string name="idepref_kotlin_remove_unused_imports">Remove unused imports</string>
+<string name="idepref_kotlin_remove_unused_imports">Remove unused imports</string>
     <string name="idepref_tree_auto_expand_single_child_title">Auto expand single-child folders in tree</string>
     <string name="idepref_tree_auto_expand_single_child_summary">Automatically expands folder chains until a branch with multiple items is reached.</string>
     <string name="idepref_tree_remember_state_title">Remember tree expanded state</string>

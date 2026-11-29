@@ -84,8 +84,7 @@
     <string name="msg_finding_definition">வரையறையை கண்டறிதல்…</string>
     <string name="msg_no_definition">வரையறை காணப்படவில்லை</string>
     <string name="msg_no_references">குறிப்புகள் எதுவும் காணப்படவில்லை</string>
-    <string name="view_diags">உறுப்புணர்வு</string>
-    <string name="title_installation_failed">நெருக்கடியுடன் நிறுவல் தோல்வியடைந்தது</string>
+<string name="title_installation_failed">நெருக்கடியுடன் நிறுவல் தோல்வியடைந்தது</string>
     <string name="msg_picked_isnt_dir">தேர்ந்த கோப்பு ஒரு அடைவு இல்லை!</string>
     <string name="please_wait">ஒரு நிமிடம் காத்திருக்கவும்…</string>
     <string name="title_unsupported_device">சாதனம் ஆதரிக்கப்படவில்லை</string>
@@ -461,8 +460,7 @@
     <string name="msg_emptyview_applogs">உங்கள் செயலியின் டிபக் வகை ரன்னிங் செய்து அதன் லாக்களை இங்கே பார்க்கவும்.</string>
     <string name="msg_logsender_disabled">லாக் சென்டர் இயல்பாக இல்லை. நீங்கள் அதை விருப்பங்களில் இயக்கலாம்.</string>
     <string name="msg_emptyview_idelogs">IDE இல் இருந்து பதிவுகள் இங்கே காட்டுப்படுகிறது.</string>
-    <string name="msg_emptyview_diagnostics">ஒரு கோப்பை திறந்து அதன் நிபுண கருத்துகளைக் காண்பிக்கவும்</string>
-    <string name="msg_emptyview_buildoutput">செயலியை கட்டமைக்க அல்லது ஒரு பணியை இயக்கி அதை உருவாக்கிய வெளியீட்டை இங்கே பார்க்கவும்.</string>
+<string name="msg_emptyview_buildoutput">செயலியை கட்டமைக்க அல்லது ஒரு பணியை இயக்கி அதை உருவாக்கிய வெளியீட்டை இங்கே பார்க்கவும்.</string>
     <string name="msg_codeaction_failed">கோட் செயல்பாட்டை செய்ய தோல்வியடைந்தது</string>
     <string name="idepref_devOptions_enableLogsender_title">லாக் சென்டர் செயல்படுத்தவும்</string>
     <string name="idepref_devOptions_enableLogsender_summary">முடக்கப்பட்டால், பயன்பாடுகளைச் சேர்ந்த பதிவு குறிப்புகள் ZeroStudio-யில் காட்டப்பட மாட்டும்</string>
@@ -722,14 +720,11 @@
     <string
           name="widget_viewflipper"
           translatable="false">ViewFlipper</string>
-    <string name="idepref_kotlin_lsp_settings">Kotlin LSP</string>
-    <string name="idepref_kotlin_lazy_compilation">Lazy compilation</string>
-    <string name="idepref_kotlin_inlay_hints">Inlay hints</string>
-    <string name="idepref_kotlin_type_hints">Type hints</string>
+<string name="idepref_kotlin_lazy_compilation">Lazy compilation</string>
+<string name="idepref_kotlin_type_hints">Type hints</string>
     <string name="idepref_kotlin_parameter_hints">Parameter hints</string>
     <string name="idepref_kotlin_chained_hints">Chained hints</string>
-    <string name="idepref_kotlin_diagnostics">Diagnostics</string>
-    <string name="idepref_kotlin_remove_unused_imports">Remove unused imports</string>
+<string name="idepref_kotlin_remove_unused_imports">Remove unused imports</string>
     <string name="idepref_tree_auto_expand_single_child_title">Auto expand single-child folders in tree</string>
     <string name="idepref_tree_auto_expand_single_child_summary">Automatically expands folder chains until a branch with multiple items is reached.</string>
     <string name="idepref_tree_remember_state_title">Remember tree expanded state</string>
