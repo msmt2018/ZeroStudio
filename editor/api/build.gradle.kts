@@ -25,7 +25,7 @@ plugins {
 android { namespace = "${BuildConfig.packageName}.editor.api" }
 
 dependencies {
-  api(projects.editor.treeSitterNdk.androidTreeSitter)
+  api(libs.androidide.ts)
 
   api(projects.core.lspApi)
   api(projects.core.lspModels)
