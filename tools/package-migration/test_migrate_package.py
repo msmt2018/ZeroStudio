@@ -170,6 +170,32 @@ class PackageMigrationTests(unittest.TestCase):
             self.assertEqual(plan.file_moves, [])
             self.assertEqual(binary.read_bytes(), payload)
 
+    def test_source_package_named_build_is_scanned(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            package_dir = root / "src/main/java/com/itsaky/androidide/actions/build"
+            package_dir.mkdir(parents=True)
+            source = package_dir / "RunTasksAction.kt"
+            source.write_text(
+                f"package {OLD}.actions.build\\nimport {OLD}.actions.ActionData\\n",
+                encoding="utf-8",
+            )
+            plan = migrate.build_plan(root, OLD, NEW, False)
+            self.assertFalse(plan.blocking)
+            self.assertTrue(any(item.path.endswith("RunTasksAction.kt") for item in plan.files))
+            migrate.apply_plan(plan, root / ".package-migration-backup")
+            migrated = root / "src/main/java/com/zerostudio/idea/actions/build/RunTasksAction.kt"
+            self.assertTrue(migrated.is_file())
+            self.assertIn(f"package {NEW}.actions.build", migrated.read_text(encoding="utf-8"))
+
+    def test_default_additional_alias_is_android_zero_studio(self):
+        self.assertEqual(migrate.DEFAULT_ADDITIONAL_OLD, ("android.zero.studio",))
+        updated, count = migrate.replace_package(
+            "package android.zero.studio\\n", OLD, NEW, migrate.DEFAULT_ADDITIONAL_OLD
+        )
+        self.assertEqual(count, 1)
+        self.assertEqual(updated, f"package {NEW}\\n")
+
     def test_build_directories_are_always_excluded(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
