@@ -196,12 +196,15 @@ inline fun baseProject(
           it.setValue(getNewProjectName(saveLocation.value, projectName.value))
         }
 
+        val useCmakeToggleVisible = useCmake.isVisible
         ndkVersion.isVisible = useNdk.default
+        useCmake.isVisible = useNdk.default && useCmakeToggleVisible
         cmakeVersion.isVisible = useNdk.default && useCmake.default
 
         useNdk.observe { ndkParam ->
           val nativeEnabled = ndkParam.value
           ndkVersion.isVisible = nativeEnabled
+          useCmake.isVisible = nativeEnabled && useCmakeToggleVisible
           cmakeVersion.isVisible = nativeEnabled && useCmake.value
         }
         useCmake.observe { cmakeParam ->
