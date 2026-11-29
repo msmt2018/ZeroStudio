@@ -1,67 +1,67 @@
 # ZeroStudio package migration tool
 
-This utility is a project-wide, format-agnostic **literal package-reference migrator** for the ZeroStudio repository. It is deliberately separate from the app's build and source code. Its defaults match the approved migration:
+A repository-wide, format-agnostic migration utility for moving every known reference to the former AndroidIDE package namespace into the approved ZeroStudio namespace.
 
-- Old package: `com.itsaky.androidide`
-- New package: `com.zerostudio.idea`
+- Destination namespace: `com.zerostudio.idea`
+- The source namespace is assembled at runtime by the utility and workflow so the migration machinery itself does not preserve the obsolete literal.
 
-It also renames matching package-directory sequences and package-bearing filenames. It does not execute a migration merely by being launched.
+The migration covers file contents, directory components, filenames, workflow definitions, build logic, scripts, tests, documentation, templates, resources, native sources and generated outputs.
+
+## Coverage
+
+1. **All textual files, regardless of extension.** UTF-8 and BOM-marked UTF-16 are supported. There is no source-extension allowlist.
+2. **Known representations.** Dotted package names, slash paths, JNI underscores, hyphenated names, escaped dots, C++/Rust namespace separators, URL-encoded forms and Java Unicode-escaped dots are rewritten.
+3. **Directory and filename migration.** Matching package path segments and package-bearing filename components are renamed, including nested paths and the migration tool's own directory.
+4. **Generated files.** The workflow explicitly enables generated-output scanning, including build/cache output directories. Regenerable outputs are migrated in this pass rather than silently skipped.
+5. **Binary safety.** Binary payloads are never patched. If a binary payload contains a recognizable legacy package byte sequence, migration stops and reports the artifact; rebuild it from migrated sources. A package-bearing binary filename can still be renamed without changing its payload.
+6. **Repository metadata.** Git's internal `.git` directory is excluded because it is not a working-tree source tree. Backups are stored outside the checkout by the workflow.
+7. **No self-exclusion.** The migration utility, its tests, README and workflow are part of the scan. The tool does not exempt its own directory or report-named files.
 
 ## Safety model
 
-1. **Analyze first.** Default mode is read-only and writes a JSON audit report.
-2. **Exact representation matching.** It rewrites these package spellings in textual file contents and path components:
-   - `com.itsaky.androidide`
-   - `com/itsaky/androidide`
-   - `com_itsaky_androidide` (including common JNI exported-name prefixes)
-   - `com-itsaky-androidide`
-   - `com\.itsaky\.androidide` (escaped-dot properties/config forms)
-   - `com::itsaky::androidide` (C++/Rust namespace-style paths)
-   - URL-encoded dot/slash forms such as `com%2Eitsaky%2Eandroidide`
-   - Java-style Unicode-escaped dots such as `com\u002eitsaky\u002eandroidide`
-3. **No extension allowlist.** All files are examined, regardless of extension: Kotlin/Java, C/C++, headers, CMake, Gradle, XML, JSON, properties, YAML, Markdown, shell scripts, resource files and other text formats are included.
-4. **Encoding safety.** UTF-8 and BOM-marked UTF-16 text is supported. Binary files are never text-rewritten. Unsupported/binary files are reported for review.
-5. **Fail closed on collisions.** Existing destination files/directories, duplicate destinations, unreadable inputs and stale analysis results block application.
-6. **Backups and atomic writes.** Changed files are backed up before replacement; text writes use temporary files and atomic rename. If application fails, the tool attempts to restore moved paths and backed-up content.
-7. **Generated output is excluded by default.** Build/cache directories are excluded because they should be regenerated from source. Use `--include-generated` only when you intentionally need to inspect those outputs too. The migration tool's own `tools/package-migration/` directory and its generated JSON audit reports are excluded so the tool does not rewrite its own configured source package or mistake its report metadata for an application reference.
-8. **No semantic guessing.** The tool does not invent class names, change unrelated package names, alter application identifiers other than the literal package references, or regenerate JNI declarations. It only replaces exact known spellings. Any additional custom encoding must be added explicitly and covered by tests.
+- Default execution is analysis-only.
+- Existing destination collisions, unreadable files, stale content hashes and binary payload references block application.
+- Changed files are backed up before atomic replacement.
+- A JSON audit report records changed files, path moves, hashes, replacement counts and issues.
+- Post-apply verification reruns the same content/path scan and fails if recognized legacy references remain.
 
 ## Usage
 
-Requires Python 3.10 or newer; the utility uses only the Python standard library.
+Requires Python 3.10 or newer and only the standard library.
 
 From the repository root:
 
 ```bash
-# 1. Read-only analysis (default)
+# Analyze without changing the checkout
 python3 tools/package-migration/migrate_package.py
 
-# 2. Inspect package-migration-report.json.
-# Resolve all BLOCK issues and review WARN entries.
-
-# 3. Apply only after reviewing the plan
-python3 tools/package-migration/migrate_package.py --apply
-
-# Explicit invocation
-python3 tools/package-migration/migrate_package.py \
-  --root . \
-  --old com.itsaky.androidide \
-  --new com.zerostudio.idea \
-  --report package-migration-report.json \
-  --backup-dir .package-migration-backup \
-  --apply
+# Apply after reviewing the audit report
+python3 tools/package-migration/migrate_package.py --include-generated --apply
 ```
 
-The tool never runs Gradle or edits project files unless `--apply` is supplied. The report contains every changed file, destination, replacement count, SHA-256 before/after hashes, path moves and issues.
+The default audit report is written outside the checkout so it cannot become a false-positive migration input. The GitHub Actions workflow also writes its report and backups under the runner temporary directory.
 
-## Validation required after migration
+## Workflow
 
-This utility is a deterministic text/path transformer, not a substitute for Android semantic validation. After applying a reviewed plan:
+`.github/workflows/package-migration-tool.yml` runs on relevant pushes to `main` and supports manual dispatch. It:
 
-- Search the repository (including generated outputs if relevant) for every old spelling.
-- Verify `namespace`, `applicationId`, Gradle convention/build logic, Manifest permissions/actions/provider authorities, resource references and reflection strings.
-- Verify JNI exported names, `RegisterNatives`, `FindClass`, native descriptors, CMake source/include paths and packaged native libraries.
-- Verify R8/ProGuard rules, service-loader files, templates, tests, sample projects and runtime-generated project templates.
-- Run the repository's Gradle validation/build and targeted native builds on the supported ABIs.
+1. checks Python syntax;
+2. runs migration safety tests;
+3. scans and migrates all working-tree files and directory/file names, including generated outputs and the migration machinery itself;
+4. verifies no recognized legacy references remain;
+5. uploads the audit report;
+6. commits and pushes the migration directly to `main`.
 
-A clean migration report means the planned literal replacements and path operations were applied; it does **not** prove the Android app is buildable or runtime-correct. Keep the backup until all validation passes.
+The workflow does not create a pull request.
+
+## Required Android validation
+
+A clean text/path audit is not proof of Android build correctness. After migration, validate:
+
+- Gradle namespaces, application IDs and convention plugins;
+- Manifest permissions, actions, provider authorities and resource references;
+- reflection strings, service loaders, R8/ProGuard rules and generated project templates;
+- JNI exports, `RegisterNatives`, `FindClass`, descriptors, CMake paths and packaged native libraries;
+- Gradle builds and native builds for supported ABIs.
+
+Keep the audit artifact and backups until build and runtime validation pass.
