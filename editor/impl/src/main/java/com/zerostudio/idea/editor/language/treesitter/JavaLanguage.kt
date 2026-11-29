@@ -22,9 +22,6 @@ import com.zerostudio.idea.editor.language.newline.TSBracketsHandler
 import com.zerostudio.idea.editor.language.newline.TSCStyleBracketsHandler
 import com.zerostudio.idea.editor.language.treesitter.TreeSitterLanguage.Factory
 import com.zerostudio.idea.editor.language.utils.CommonSymbolPairs
-import com.zerostudio.idea.lsp.api.ILanguageServer
-import com.zerostudio.idea.lsp.api.ILanguageServerRegistry
-import com.zerostudio.idea.lsp.java.JavaLanguageServer
 import com.zerostudio.idea.treesitter.java.TSLanguageJava
 import io.github.rosemoe.sora.lang.Language.INTERRUPTION_LEVEL_SLIGHT
 import io.github.rosemoe.sora.util.MyCharacter
