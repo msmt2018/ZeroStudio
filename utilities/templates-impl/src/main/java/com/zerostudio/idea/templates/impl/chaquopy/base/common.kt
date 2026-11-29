@@ -46,9 +46,9 @@ internal fun AndroidModuleTemplateBuilder.writeChaquopyTemplate(spec: ChaquopyTe
     val gradle = appGradleFile.readText()
     val pluginLine =
         if (useKts) {
-          "id(\"com.chaquo.python\") version \"$CHAQUOPY_VERSION\""
+          "id(\"com.chaquo.python\")"
         } else {
-          "id 'com.chaquo.python' version '$CHAQUOPY_VERSION'"
+          "id 'com.chaquo.python'"
         }
     check(gradle.contains("plugins {")) {
       "Generated app Gradle file does not contain a plugins block: $appGradleFile"
@@ -80,9 +80,7 @@ internal fun AndroidModuleTemplateBuilder.writeChaquopyTemplate(spec: ChaquopyTe
           
           chaquopy {
             defaultConfig {
-              pip {
-                version = "3.13"
-              }
+              version = "3.13"
             }
           }
           """
@@ -91,9 +89,7 @@ internal fun AndroidModuleTemplateBuilder.writeChaquopyTemplate(spec: ChaquopyTe
           
           chaquopy {
             defaultConfig {
-              pip {
-                version = "3.13"
-              }
+              version = "3.13"
             }
           }
           """
