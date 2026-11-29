@@ -1,0 +1,77 @@
+name: Migrate ZeroStudio package to com.zerostudio.idea
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "tools/package-migration/**"
+      - ".github/workflows/package-migration-tool.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: zerostudio-package-migration-main
+  cancel-in-progress: false
+
+jobs:
+  migrate-and-push:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Validate migration utility syntax
+        run: python -m py_compile tools/package-migration/migrate_package.py
+
+      - name: Run migration safety tests
+        run: python -m unittest discover -s tools/package-migration -p "test_*.py" -v
+
+      - name: Analyze, migrate, and verify all repository files
+        env:
+          REPORT_DIR: ${{ runner.temp }}
+        run: |
+          python tools/package-migration/migrate_package.py \
+            --root "$GITHUB_WORKSPACE" \
+            --old "com.itsaky.androidide" \
+            --new "com.zerostudio.idea" \
+            --include-generated \
+            --report "$REPORT_DIR/package-migration-report.json" \
+            --backup-dir "$REPORT_DIR/package-migration-backup" \
+            --apply
+
+      - name: Publish migration audit report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: zerostudio-package-migration-audit
+          path: |
+            ${{ runner.temp }}/package-migration-report.json
+            ${{ runner.temp }}/package-migration-report-verification.json
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Commit migrated project directly to main
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "No tracked changes to commit."
+            exit 0
+          fi
+          git commit -m "Migrate package namespace to com.zerostudio.idea"
+          git push origin HEAD:main
