@@ -15,14 +15,12 @@ pluginManagement {
     // JitPack artifacts use the com.github.* namespace. Keep io.github.msmt2018
     // dependencies on Maven Central so unpublished Central coordinates do not fall
     // through to JitPack and surface misleading 401 responses.
-    // JitPack artifacts use the com.github.* namespace. Keep io.github.msmt2018
-    // dependencies on Maven Central so unpublished Central coordinates do not fall
-    // through to JitPack and surface misleading 401 responses.
+    // Only resolve com.github.* coordinates from JitPack.
     maven("https://jitpack.io") {
       content {
         includeGroupByRegex("com\\.github\\..*")
       }
-    } {
+    }
       content {
         includeGroupByRegex("com\\.github\\..*")
       }
