@@ -39,11 +39,6 @@ jobs:
           python -m py_compile tools/package-migration/migrate_package.py
           python -m unittest discover -s tools/package-migration -p "test_*.py" -v
 
-      - name: Compose legacy namespace without retaining its full literal
-        shell: bash
-        run: |
-          printf 'OLD_PACKAGE=%s%s\n' 'com.itsaky' '.androidide' >> "$GITHUB_ENV"
-
       - name: Analyze, migrate and verify the complete working tree
         env:
           REPORT_DIR: ${{ runner.temp }}
@@ -51,7 +46,6 @@ jobs:
         run: |
           python tools/package-migration/migrate_package.py \
             --root "$GITHUB_WORKSPACE" \
-            --old "$OLD_PACKAGE" \
             --new "$NEW_PACKAGE" \
             --include-generated \
             --report "$REPORT_DIR/package-migration-report.json" \
@@ -61,7 +55,7 @@ jobs:
       - name: Verify no legacy namespace remains in tracked paths or text
         shell: bash
         run: |
-          OLD_PACKAGE="$(printf '%s%s' 'com.itsaky' '.androidide')"
+          OLD_PACKAGE="$(python -c 'import runpy; print(runpy.run_path("tools/package-migration/migrate_package.py")["DEFAULT_OLD"])')"
           if git grep -n -I -F "$OLD_PACKAGE" -- . ':!.git'; then
             echo "Legacy namespace remains in tracked text files." >&2
             exit 1
