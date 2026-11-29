@@ -1,6 +1,7 @@
 package com.zerostudio.idea.templates.impl.lithoClassic
 
 import com.zerostudio.idea.resources.R.string
+import com.zerostudio.idea.templates.Language
 import com.zerostudio.idea.templates.ProjectTemplate
 import com.zerostudio.idea.templates.base.AndroidModuleTemplateBuilder
 import com.zerostudio.idea.templates.base.lithoClassicDependencies
@@ -37,7 +38,10 @@ fun lithoClassicProject(): ProjectTemplate = baseProjectImpl {
 private fun AndroidModuleTemplateBuilder.writeLithoClassicSources(writer: SourceWriter) {
   writeMainActivity(writer, ::mainActivityKt, ::mainActivityJava)
   writer.apply {
-    writeKtSrc(data.packageName, "MyApplication", source = { appKt() })
-    writeJavaSrc(data.packageName, "MyApplication", source = { appJava() })
+    if (data.language == Language.Kotlin) {
+      writeKtSrc(data.packageName, "MyApplication", source = { appKt() })
+    } else {
+      writeJavaSrc(data.packageName, "MyApplication", source = { appJava() })
+    }
   }
 }
