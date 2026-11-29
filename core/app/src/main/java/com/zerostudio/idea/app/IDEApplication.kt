@@ -223,10 +223,9 @@ class IDEApplication : BaseApplication() {
   }
 
   /**
-   * Initializes the Termux shared runtime without depending on the removed
-   * :termux:application Android Library. Terminal UI and session lifecycle are
-   * owned by :core:ZeroStudio-Terminal; only shared shell/environment services
-   * are initialized here.
+   * Initializes the Termux shared runtime services required by ZeroStudio's
+   * terminal integration. Terminal UI and session lifecycle are owned by
+   * :core:ZeroStudio-Terminal; this class initializes shared shell/environment services.
    */
   private fun initializeTermuxRuntime() {
     val context = applicationContext
@@ -377,7 +376,7 @@ class IDEApplication : BaseApplication() {
 
   companion object {
     private val log = LoggerFactory.getLogger(IDEApplication::class.java)
-    private const val TERMUX_LOG_TAG = "TermuxApplication"
+    private const val TERMUX_LOG_TAG = "ZeroStudio-Terminal"
 
     @JvmStatic
     lateinit var instance: IDEApplication
