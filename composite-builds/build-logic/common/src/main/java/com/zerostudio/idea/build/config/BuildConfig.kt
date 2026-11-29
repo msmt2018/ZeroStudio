@@ -113,24 +113,5 @@ object BuildConfig {
 
   const val JAR_FILE_PATH = "gradle/wrapper/gradle-wrapper.jar"
 
-  /** com.zerostudio.idea.plugins.TerminalBootstrapPackagesPlugin */
-  /*arm32 abi*/
-  const val ABI_ARM32 = "arm"
-  /*arm64 abi*/
-  const val ABI_ARMEABI_AARCH32 = "aarch32"
-  const val ABI_ARMEABI_AARCH64 = "aarch64"
-  /** terminal bootstrap download file arm64 abi check sha256 hash */
-  const val BOOTSTRAP_PACKAGES_ABI_ARMEABI_AARCH64 =
-      "d10fa952769b07b3d0babf6e155aacf58e5d441bb0ed87d4f9e8e54b73575180"
-  /** terminal bootstrap download file arm32 abi check sha256 hash */
-  const val BOOTSTRAP_PACKAGES_ABI_ARM32 =
-      "0c87c46b5a3ca04035f831d6271b9ef241ce55bc26f6ec1539017901853e3c9e"
-  /** terminal bootstrap download file x86_64 abi check sha256 hash */
-  const val BOOTSTRAP_PACKAGES_ABI_X86_64 =
-      "00dcbe6c8f8bf09a996128789cf54e2586bb07a05d4cb2f217c18af592e466b0"
-  /** The terminal bootstrap file download URL */
-  const val PACKAGES_DOWNLOAD_URL =
-      "https://github.com/msmt2017/termux-packages-zero/releases/download/bootstrap-%1\$s/bootstrap-%2\$s.zip"
-  /** terminal bootstrap package files version */
-  const val BOOTSTRAP_PACKAGES_VERSION = "03.03.2025"
+
 }

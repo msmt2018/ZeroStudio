@@ -78,7 +78,7 @@ Native Runtime
 | Tree-sitter Native | `:editor:tree-sitter-ndk:*` | Tree-sitter JNI/Native 及语言模块 |
 | 语言服务 | `:java:lsp`、`:lsp:kotlin`、`:lsp:toml`、`:lsp:clangd` | 各语言服务适配 |
 | 构建与工具链 | `:tooling:*`、`:java:javac-services`、`:xml:aaptcompiler` | Gradle/构建工具模型与执行支持 |
-| 终端 | `:core:ZeroStudio-Terminal`、`:termux:*` | 终端、Shell 与环境集成 |
+| 终端 | `:core:ZeroStudio-Terminal`、`:termux:view`、`:termux:emulator`、`:termux:shared`、`:termux:shell`、`:termux:proot` | 终端 UI、会话、Shell 与环境集成 |
 | Git | `:core:git` | Git 能力集成，当前来源项目为 PuppyGit |
 | AI | `:core:chatai:*` | AI 领域功能、应用、文档、搜索、语音和工作区等 |
 | 调试与设备 | `:debugger:*`、`:modules:shizuku:*` | 调试、日志、ADB/设备能力 |

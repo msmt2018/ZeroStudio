@@ -28,7 +28,7 @@
 
 `onCreate()` 中可确认以下工作：
 
-- 继承 `TermuxApplication` 并执行 `super.onCreate()`，然后设置 Termux 的全局 Application 引用。
+- 继承 `BaseApplication` 并执行 `super.onCreate()`；Termux shared runtime 由 `IDEApplication` 直接初始化，然后设置终端模块的全局 Application 引用。
 - 通过 `startKoin { ... }` 装配 ChatAI 的 `appModule`、`viewModelModule`、`dataSourceModule`、`repositoryModule`。
 - 无条件调用 `QuickJSLoader.init()`，加载 ChatAI 使用的 QuickJS Native 库。
 - 安装多个 EventBus 索引并注册 Application 事件订阅者。

@@ -46,7 +46,15 @@ import com.zerostudio.idea.ui.themes.IDETheme
 import com.zerostudio.idea.ui.themes.IThemeManager
 import com.zerostudio.idea.utils.RecyclableObjectPool
 import com.zerostudio.idea.utils.flashError
-import com.termux.app.TermuxApplication
+import com.termux.shared.logger.Logger
+import com.termux.shared.termux.TermuxConstants
+import com.termux.shared.termux.file.TermuxFileUtils
+import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences
+import com.termux.shared.termux.settings.properties.TermuxAppSharedProperties
+import com.termux.shared.termux.shell.TermuxShellManager
+import com.termux.shared.termux.shell.am.TermuxAmSocketServer
+import com.termux.shared.termux.shell.command.environment.TermuxShellEnvironment
+import com.termux.shared.termux.theme.TermuxThemeUtils
 import com.whl.quickjs.android.QuickJSLoader
 import com.zerostudio.idea.termux.libcommons.application as termuxApplication
 import com.zerostudio.idea.termux.resources.Res as TermuxRes
@@ -82,7 +90,7 @@ import org.slf4j.LoggerFactory
  * @author android_zero
  */
 @HiltAndroidApp
-class IDEApplication : TermuxApplication() {
+class IDEApplication : BaseApplication() {
 
   private var uncaughtExceptionHandler: UncaughtExceptionHandler? = null
   private var ideLogcatReader: IDELogcatReader? = null
@@ -105,6 +113,7 @@ class IDEApplication : TermuxApplication() {
 
     instance = this
     super.onCreate()
+    initializeTermuxRuntime()
 
     // 初始化 ZeroStudio-Terminal 模块的全局 Application 引用。
     // 该模块的 libcommons.application 和 resources.Res.application 两个全局变量
@@ -214,6 +223,56 @@ class IDEApplication : TermuxApplication() {
   }
 
   /**
+   * Initializes the Termux shared runtime without depending on the removed
+   * :termux:application Android Library. Terminal UI and session lifecycle are
+   * owned by :core:ZeroStudio-Terminal; only shared shell/environment services
+   * are initialized here.
+   */
+  private fun initializeTermuxRuntime() {
+    val context = applicationContext
+
+    Logger.setDefaultLogTag(TermuxConstants.TERMUX_APP_NAME)
+    Logger.logDebug("Starting Application")
+
+    TermuxAppSharedPreferences.build(context)?.let { preferences ->
+      preferences.setLogLevel(null, preferences.logLevel)
+    }
+
+    val properties = TermuxAppSharedProperties.init(context)
+    TermuxShellManager.init(context)
+    TermuxThemeUtils.setAppNightMode(properties.nightMode)
+
+    val filesDirectoryError =
+        TermuxFileUtils.isTermuxFilesDirectoryAccessible(this, true, true)
+    val isTermuxFilesDirectoryAccessible = filesDirectoryError == null
+
+    if (isTermuxFilesDirectoryAccessible) {
+      Logger.logInfo(TERMUX_LOG_TAG, "Termux files directory is accessible")
+
+      val appsDirectoryError = TermuxFileUtils.isAppsTermuxAppDirectoryAccessible(true, true)
+      if (appsDirectoryError != null) {
+        Logger.logErrorExtended(
+            TERMUX_LOG_TAG,
+            "Create apps/termux-app directory failed\n$appsDirectoryError",
+        )
+        return
+      }
+
+      TermuxAmSocketServer.setupTermuxAmSocketServer(context)
+    } else {
+      Logger.logErrorExtended(
+          TERMUX_LOG_TAG,
+          "Termux files directory is not accessible\n$filesDirectoryError",
+      )
+    }
+
+    TermuxShellEnvironment.init(this)
+    if (isTermuxFilesDirectoryAccessible) {
+      TermuxShellEnvironment.writeEnvironmentToFile(this)
+    }
+  }
+
+  /**
    * Reads the saved locale key and applies it globally to prevent the system from resetting the app
    * language to the device default on cold start.
    */
@@ -318,6 +377,7 @@ class IDEApplication : TermuxApplication() {
 
   companion object {
     private val log = LoggerFactory.getLogger(IDEApplication::class.java)
+    private const val TERMUX_LOG_TAG = "TermuxApplication"
 
     @JvmStatic
     lateinit var instance: IDEApplication

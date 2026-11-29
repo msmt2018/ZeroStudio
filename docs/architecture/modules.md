@@ -54,7 +54,7 @@
 
 ### 终端与环境
 
-- `:termux:application`、`:termux:emulator`、`:termux:shared`、`:termux:view`、`:termux:shell`、`:termux:proot`：Termux 相关集成模块。
+- `:termux:emulator`、`:termux:shared`、`:termux:view`、`:termux:shell`、`:termux:proot`：Termux 底层运行时与组件；终端 UI/会话由 `:core:ZeroStudio-Terminal` 提供。
 - 终端领域需要明确 Shell 会话、进程、PTY、文件系统、环境变量和终止信号的边界。
 
 ### AI 能力
