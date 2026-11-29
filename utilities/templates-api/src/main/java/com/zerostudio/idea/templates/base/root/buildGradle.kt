@@ -48,7 +48,8 @@ plugins {
     id("com.android.application") version "${data.version.gradlePlugin}" apply false
     id("com.android.library") version "${data.version.gradlePlugin}" apply false
     ${ktPluginKts(hasCompose)}
-    ${if (hasChaquopy) """id("com.chaquo.python") version "17.2.0" apply false""" else ""}\n    ${if (hasBaselineProfile) """id("androidx.baselineprofile") version "1.5.0" apply false""" else ""}
+    ${if (hasChaquopy) """id("com.chaquo.python") version "17.2.0" apply false""" else ""}
+    ${if (hasBaselineProfile) """id("androidx.baselineprofile") version "1.5.0" apply false""" else ""}
 }
 
 tasks.register<Delete>("clean") {
@@ -68,7 +69,8 @@ plugins {
     alias libs.plugins.android.library apply false
     ${if (data.language == Language.Kotlin) "alias libs.plugins.kotlin.android apply false" else ""}
     ${if (hasCompose) "alias libs.plugins.kotlin.compose apply false" else ""}
-    ${if (hasChaquopy) "alias libs.plugins.chaquopy apply false" else ""}\n    ${if (hasBaselineProfile) "alias libs.plugins.baselineprofile apply false" else ""}
+    ${if (hasChaquopy) "alias libs.plugins.chaquopy apply false" else ""}
+    ${if (hasBaselineProfile) "alias libs.plugins.baselineprofile apply false" else ""}
 }
 
 task clean(type: Delete) {
@@ -83,7 +85,8 @@ plugins {
     id 'com.android.application' version '${data.version.gradlePlugin}' apply false
     id 'com.android.library' version '${data.version.gradlePlugin}' apply false
     ${ktPluginGroovy(hasCompose)}
-    ${if (hasChaquopy) "id 'com.chaquo.python' version '17.2.0' apply false" else ""}\n    ${if (hasBaselineProfile) "id 'androidx.baselineprofile' version '1.5.0' apply false" else ""}
+    ${if (hasChaquopy) "id 'com.chaquo.python' version '17.2.0' apply false" else ""}
+    ${if (hasBaselineProfile) "id 'androidx.baselineprofile' version '1.5.0' apply false" else ""}
 }
 
 task clean(type: Delete) {
