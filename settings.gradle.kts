@@ -10,6 +10,8 @@ pluginManagement {
     maven("https://maven-central.storage-download.googleapis.com/maven2/")
     gradlePluginPortal()
     mavenCentral()
+    // SciJava hosts the upstream Termux Activity Manager library (v2.0.0).
+    maven("https://maven.scijava.org/content/repositories/public/")
     mavenLocal()
     maven("https://cache-redirector.jetbrains.com/kotlin.bintray.com/kotlin-plugin")
     // JitPack artifacts use the com.github.* namespace. Keep io.github.msmt2018
