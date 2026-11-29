@@ -40,10 +40,10 @@ class PackageMigrationTests(unittest.TestCase):
     def test_additional_android_zero_studio_alias_is_rewritten(self):
         alias = "android.zero.studio"
         alias_slash = alias.replace(".", "/")
-        source = f"package {alias}\\n{alias_slash}/MainActivity;\\n{alias.replace('.', '_')}"
+        source = f"package {alias}\n{alias_slash}/MainActivity;\n{alias.replace('.', '_')}"
         updated, count = migrate.replace_package(source, OLD, NEW, (alias,))
         self.assertEqual(count, 3)
-        self.assertEqual(updated, f"package {NEW}\\ncom/zerostudio/idea/MainActivity;\\ncom_zerostudio_idea")
+        self.assertEqual(updated, f"package {NEW}\ncom/zerostudio/idea/MainActivity;\ncom_zerostudio_idea")
 
     def test_additional_alias_directory_and_filename_plan(self):
         alias = "android.zero.studio"
@@ -52,7 +52,7 @@ class PackageMigrationTests(unittest.TestCase):
             package_dir = root / "src/main/java" / Path(*alias.split("."))
             package_dir.mkdir(parents=True)
             source = package_dir / f"Main-{alias}.kt"
-            source.write_text(f"package {alias}\\n", encoding="utf-8")
+            source.write_text(f"package {alias}\n", encoding="utf-8")
             plan = migrate.build_plan(root, OLD, NEW, False, (alias,))
             self.assertFalse(plan.blocking)
             self.assertTrue(any(src.endswith(alias.replace(".", "/")) and dst.endswith("com/zerostudio/idea")
