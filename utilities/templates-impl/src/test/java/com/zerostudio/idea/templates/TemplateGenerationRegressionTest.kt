@@ -137,13 +137,13 @@ class TemplateGenerationRegressionTest {
       val androidMk = File(project, "app/src/main/jni/Android.mk")
       val manifest = File(project, "app/src/main/AndroidManifest.xml").readText()
       val build = generatedModuleBuildText(project, "app", useKts)
+      assertThat(androidMk.isFile).isTrue()
       val moduleName =
           Regex("""(?m)^\s*LOCAL_MODULE\s*:?=\s*([A-Za-z0-9_]+)""")
               .find(androidMk.readText())
               ?.groupValues
               ?.get(1)
 
-      assertThat(androidMk.isFile).isTrue()
       assertThat(moduleName).isNotNull()
       assertThat(manifest).contains("android.app.lib_name")
       assertThat(manifest).contains("android:value=\\"$moduleName\\"")
