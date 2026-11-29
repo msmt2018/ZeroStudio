@@ -3,18 +3,18 @@
 A repository-wide, format-agnostic migration utility for moving every known reference to the former AndroidIDE package namespace into the approved ZeroStudio namespace.
 
 - Destination namespace: `com.zerostudio.idea`
-- Legacy source namespaces: `com.zerostudio.idea` and `com.zerostudio.idea` (the former is assembled at runtime by the utility so the migration machinery itself does not preserve that obsolete literal). Both migrate to `com.zerostudio.idea` by default.
+- Legacy source namespaces: `com.itsaky.androidide` and `android.zero.studio`. Both migrate to `com.zerostudio.idea` by default.
 
 The migration covers file contents, directory components, filenames, workflow definitions, build logic, scripts, tests, documentation, templates, resources, native sources and generated outputs.
 
 ## Coverage
 
 1. **All textual files, regardless of extension.** UTF-8 and BOM-marked UTF-16 are supported. There is no source-extension allowlist.
-2. **Multiple legacy namespaces.** Both `com.zerostudio.idea` and `com.zerostudio.idea` are migrated to `com.zerostudio.idea` by default. The `--also-old` option can add further legacy package names.
+2. **Multiple legacy namespaces.** Both `com.itsaky.androidide` and `android.zero.studio` are migrated to `com.zerostudio.idea` by default. The `--also-old` option can add further legacy package names.
 3. **Known representations.** Dotted package names, slash paths, JNI underscores, hyphenated names, escaped dots, C++/Rust namespace separators, URL-encoded forms and Java Unicode-escaped dots are rewritten.
 4. **Safe package-directory merge.** If the destination package directory already exists, source entries are merged recursively without overwriting. Any same-path file or file/directory type collision blocks the migration. Empty Python `__pycache__` directories are always excluded, including generated-file scans.
 5. **Directory and filename migration.** Matching package path segments and package-bearing filename components are renamed, including nested paths and the migration tool, tests, README and workflow themselves.
-6. **Generated files.** The workflow enables generated-output scanning, but every directory named `build` is unconditionally excluded at any depth. Other generated/cache directories follow the `--include-generated` setting.
+6. **Generated files.** The workflow enables generated-output scanning, but Gradle output directories named `build` are excluded. A source package directory named `build` beneath a `src/` tree remains included (for example, `src/main/java/.../actions/build`). Other generated/cache directories follow the `--include-generated` setting.
 7. **Media/document exclusion.** Image, video and document files are completely ignored by extension, including common raster/vector image formats, video containers, PDF, Microsoft Office, OpenDocument, RTF and EPUB. Excluded files are not opened, scanned, rewritten, renamed or treated as blocking binary issues.
 8. **Packaged archive exclusion.** `.zip` and `.jar` archives are completely ignored, including archive filenames containing the old namespace. Their binary payloads are not opened, scanned or rewritten, and stale package strings inside prebuilt/vendor archives do not block source migration.
 9. **Shared-library exclusion.** Every file whose suffix is `.so` (case-insensitive) is completely ignored: no content read, binary scan, filename rename or migration blocking issue.
@@ -52,7 +52,7 @@ The default audit report is written outside the checkout so it cannot become a f
 
 1. checks Python syntax;
 2. runs migration safety tests;
-3. scans and migrates all eligible working-tree files and directory/file names, including other generated outputs and the migration machinery itself, while always excluding every `build/` directory, `.so`, `.zip` and `.jar` file, image, video and document artifact;
+3. scans and migrates all eligible working-tree files and directory/file names, including other generated outputs and the migration machinery itself, while always excluding Gradle output `build/` directories, `.so`, `.zip` and `.jar` file, image, video and document artifact;
 4. verifies no recognized legacy references remain;
 5. uploads the audit report;
 6. commits and pushes the migration directly to `main`.
