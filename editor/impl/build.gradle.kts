@@ -32,7 +32,7 @@ dependencies {
   ksp(projects.annotation.processorsKsp)
   kapt(projects.annotation.processors)
 
-  api(projects.editor.treeSitterNdk.androidTreeSitter)
+  api(libs.androidide.ts)
   api(libs.androidide.ts.java)
   api(libs.androidide.ts.json)
   api(libs.androidide.ts.kotlin)
@@ -46,7 +46,6 @@ dependencies {
   api(libs.common.editor)
 
   api(projects.editor.api)
-  api(projects.editor.treesitter)
 
   implementation(libs.common.editor)
 
@@ -55,7 +54,6 @@ dependencies {
 
   implementation(libs.common.org.eclipse.lsp4j)
   implementation(libs.common.lsp4j.jsonrpc)
-  implementation(projects.editor.editorLsp)
 
   implementation(libs.androidx.annotation)
   implementation(libs.androidx.appcompat)
@@ -84,22 +82,22 @@ dependencies {
   // implementation(projects.lsp.clangd)
 
   // tree sitter
-  api(projects.editor.treeSitterNdk.toml)
-  api(projects.editor.treeSitterNdk.cmake)
+  api(libs.androidide.ts.toml)
+  api(libs.androidide.ts.cmake)
   // api(projects.editor.treeSitterNdk.reStructuredText)
   // api(projects.editor.treeSitterNdk.markdown)
-  api(projects.editor.treeSitterNdk.yaml)
+  api(libs.androidide.ts.yaml)
   // api(projects.editor.treeSitterNdk.sqlite)
   // api(projects.editor.treeSitterNdk.sql)
   // api(projects.editor.treeSitterNdk.plsql)
   // api(projects.editor.treeSitterNdk.googleSqlBigquery)
   // api(projects.editor.treeSitterNdk.bash)
-  api(projects.editor.treeSitterNdk.aidl)
+  api(libs.androidide.ts.aidl)
   // api(projects.editor.treeSitterNdk.proto)
   // api(projects.editor.treeSitterNdk.smali)
   // api(projects.editor.treeSitterNdk.php)
   // api(projects.editor.treeSitterNdk.typeScript)
-  api(projects.editor.treeSitterNdk.cpp)
+  api(libs.androidide.ts.cpp)
   // api(projects.editor.treeSitterNdk.css)
   // api(projects.editor.treeSitterNdk.go)
   // api(projects.editor.treeSitterNdk.javascript)
@@ -117,7 +115,6 @@ dependencies {
   // api(projects.editor.treeSitterNdk.assemblyLanguage.masm)
   // api(projects.editor.treeSitterNdk.assemblyLanguage.nasm)
 
-  implementation(projects.editor.treeSitterNdk.treeSitterJnilibs)
 
   testImplementation(libs.tests.junit)
   testImplementation(libs.tests.google.truth)
