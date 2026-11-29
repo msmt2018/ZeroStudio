@@ -390,7 +390,8 @@ def main() -> int:
     write_report(plan, report)
 
     print(f"项目：{root}")
-    print(f"包名：{args.old} -> {args.new}")
+    source_packages = (args.old, *args.also_old)
+    print(f"包名：{'、'.join(source_packages)} -> {args.new}")
     print(f"待修改文本文件：{len(plan.files)}")
     print(f"文本替换总数：{sum(item.replacements for item in plan.files)}")
     print(f"待迁移目录：{len(plan.path_moves)}")
