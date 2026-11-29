@@ -79,7 +79,7 @@ class TemplateGenerationRegressionTest {
         unmockTemplateDatas()
       }
 
-      assertChaquopyProject("ChaquopyNoTomlRegression", Kotlin, useKts)
+      assertChaquopyProject("ChaquopyNoTomlRegression", Kotlin, useKts, useToml = false)
       assertThat(File(File(testProjectsDir, projectName), "gradle/libs.versions.toml").exists()).isFalse()
     }
   }
@@ -227,12 +227,14 @@ class TemplateGenerationRegressionTest {
     }
   }
 
-  private fun assertChaquopyProject(name: String, language: Language, useKts: Boolean) {
+  private fun assertChaquopyProject(\n      name: String,\n      language: Language,\n      useKts: Boolean,\n      useToml: Boolean = true,\n  ) {
     val project = generatedProject(name, language, useKts)
     val appBuild = generatedModuleBuildText(project, "app", useKts)
     val rootAndCatalog = generatedBuildText(project, useKts)
     val python = File(project, "app/src/main/python/main.py")
+    val catalog = File(project, "gradle/libs.versions.toml")
 
+    assertThat(catalog.isFile).isEqualTo(useToml)
     assertThat(generatedActivity(project, language, useKts).isFile).isTrue()
     assertThat(python.isFile).isTrue()
     assertThat(python.readText()).contains("def get_message")
