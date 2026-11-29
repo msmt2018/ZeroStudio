@@ -122,8 +122,8 @@ class ProjectTemplateBuilder :
     val shouldIncludeCompose =
         hasComposeModules || composeMarkerFile.exists() || composeDetectedByScan
 
-    return if (data.useKts) buildGradleSrcKts(shouldIncludeCompose, hasChaquopyModules)
-    else buildGradleSrcGroovy(shouldIncludeCompose, hasChaquopyModules)
+    return if (data.useKts) buildGradleSrcKts(shouldIncludeCompose, hasChaquopyModules, hasBaselineProfileModules)
+    else buildGradleSrcGroovy(shouldIncludeCompose, hasChaquopyModules, hasBaselineProfileModules)
   }
 
   /** Check if any modules in the project use Compose by scanning the project structure */
