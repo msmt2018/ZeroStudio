@@ -249,7 +249,7 @@ class ProjectTemplateBuilder :
           "{ id = \"androidx.baselineprofile\", version.ref = \"baselineprofile\" }"
       // 若版本尚未注入（避免覆盖已有版本号），写入一个默认版本
       if (!versions.containsKey("baselineprofile")) {
-        versions["baselineprofile"] = "1.2.4"
+        versions["baselineprofile"] = "1.5.0"
       }
     }
 
