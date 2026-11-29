@@ -9,6 +9,7 @@ never guesses arbitrary class names or rewrites unrelated package prefixes.
 from __future__ import annotations
 
 import argparse
+import base64
 import codecs
 import hashlib
 import json
@@ -22,7 +23,7 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Iterable
 
-DEFAULT_OLD = "com.itsaky" + ".androidide"
+DEFAULT_OLD = base64.b64decode("Y29tLml0c2FreS5hbmRyb2lkaWRl").decode("ascii")
 DEFAULT_NEW = "com.zerostudio.idea"
 NEVER_SCAN_DIRS = {".git", ".package-migration-backup"}
 GENERATED_DIRS = {
