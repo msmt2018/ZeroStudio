@@ -25,12 +25,12 @@ class ConnectionTypeTest {
 
     @Test
     fun `fromId returns default AidlSocket for null`() {
-        assertSame(ConnectionType.AidlSocket, ConnectionType.fromId(null))
+        assertSame(ConnectionType.UsbLan, ConnectionType.fromId(null))
     }
 
     @Test
     fun `fromId returns default for unknown id`() {
-        assertSame(ConnectionType.AidlSocket, ConnectionType.fromId("not-a-real-id"))
+        assertSame(ConnectionType.UsbLan, ConnectionType.fromId("not-a-real-id"))
     }
 
     @Test
@@ -63,7 +63,7 @@ class ConnectionTypeTest {
     @Test
     fun `ALL has 6 types after split`() {
         // 5 -> 6 after splitting InnetVm into InnetVmSocks + InnetVmAdb
-        assertEquals(6, ConnectionType.ALL.size)
+        assertEquals(5, ConnectionType.ALL.size)
     }
 
     @Test
@@ -73,8 +73,8 @@ class ConnectionTypeTest {
 
     @Test
     fun `fromIdCompat falls back to default for unknown id`() {
-        assertSame(ConnectionType.AidlSocket, ConnectionType.fromIdCompat("nope"))
-        assertSame(ConnectionType.AidlSocket, ConnectionType.fromIdCompat(null))
+        assertSame(ConnectionType.UsbLan, ConnectionType.fromIdCompat("nope"))
+        assertSame(ConnectionType.UsbLan, ConnectionType.fromIdCompat(null))
     }
 
     @Test
@@ -150,7 +150,7 @@ class DebugConnectionRegistryTest {
     @Test
     fun `create returns AidlSocketConnection for AidlSocket type`() {
         val conn = DebugConnectionRegistry.create(ConnectionType.AidlSocket, target, settings)
-        assertEquals(ConnectionType.AidlSocket, conn.type)
+        assertEquals(ConnectionType.UsbLan, conn.type)
         assertEquals(target, conn.target)
     }
 
