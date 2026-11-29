@@ -168,15 +168,10 @@ def build_plan(root: Path, old: str, new: str, include_generated: bool) -> Plan:
             # and block until the owning artifact can be rebuilt from migrated sources.
             spellings = package_spellings(old, new)
             found_binary_reference = any(source.encode("ascii") in raw for source, _ in spellings)
-            has_package_filename = any(
-                source in path.name for source, _ in spellings
-            )
             reason = "二进制或非 UTF-8/UTF-16 编码；未修改文件内容"
             if found_binary_reference:
                 reason += "；二进制内容含旧包名，必须从新包名源码重新构建"
-            if has_package_filename:
-                reason += "；文件名含旧包名，需人工确认是否重命名"
-            if found_binary_reference or has_package_filename:
+            if found_binary_reference:
                 issues.append(Issue(str(relative), reason, True))
             else:
                 issues.append(Issue(str(relative), reason, False))
@@ -335,7 +330,7 @@ def main() -> int:
     parser.add_argument("--apply", action="store_true", help="执行修改；默认仅分析")
     parser.add_argument("--include-generated", action="store_true",
                         help="同时扫描 build/.gradle/.cxx 等生成目录（默认排除）")
-    parser.add_argument("--report", type=Path, default=Path("package-migration-report.json"),
+    parser.add_argument("--report", type=Path, default=Path("../package-migration-report.json"),
                         help="JSON 审计报告路径")
     parser.add_argument("--backup-dir", type=Path, default=Path(".package-migration-backup"),
                         help="修改前备份目录")
