@@ -368,18 +368,10 @@ open class EditorActionsMenu(val editor: IDEEditor) :
         CodeEditor::class.java,
         editor,
     )
-    data.put(File::class.java, editor.file)
-    data.put(DiagnosticItem::class.java, getDiagnosticAtCursor())
-    data.put(com.zerostudio.idea.models.Range::class.java, editor.cursorLSPRange)
-return data
+    data.put(File::class.java, editor.file)return data
   }
 
   protected open fun getMenu(): Menu = menu
-
-  private fun getDiagnosticAtCursor(): DiagnosticItem? {
-    val start = editor.cursorLSPRange.start
-    return editor.languageClient?.getDiagnosticAt(editor.file, start.line, start.column)
-  }
 
   override fun onExec(action: ActionItem, result: Any) {
     if (action !is EditorActionItem || action.dismissOnAction()) {
