@@ -12,6 +12,7 @@ SPEC.loader.exec_module(migrate)
 
 OLD = migrate.DEFAULT_OLD
 NEW = "com.zerostudio.idea"
+LEGACY_ALIAS = "android.zero" + ".studio"
 OLD_SLASH = "/".join(OLD.split("."))
 OLD_UNDERSCORE = "_".join(OLD.split("."))
 OLD_HYPHEN = "-".join(OLD.split("."))
@@ -37,16 +38,16 @@ class PackageMigrationTests(unittest.TestCase):
         self.assertIn("Java_com_zerostudio_idea_MainActivity_nativeCall", updated)
         self.assertIn(r"com\.zerostudio\.idea", updated)
 
-    def test_additional_android_zero_studio_alias_is_rewritten(self):
-        alias = "android.zero.studio"
+    def test_additional_legacy_alias_is_rewritten(self):
+        alias = LEGACY_ALIAS
         alias_slash = alias.replace(".", "/")
         source = f"package {alias}\n{alias_slash}/MainActivity;\n{alias.replace('.', '_')}"
         updated, count = migrate.replace_package(source, OLD, NEW, (alias,))
         self.assertEqual(count, 3)
         self.assertEqual(updated, f"package {NEW}\ncom/zerostudio/idea/MainActivity;\ncom_zerostudio_idea")
 
-    def test_android_zero_studio_alias_directory_and_filename_plan(self):
-        alias = "android.zero.studio"
+    def test_legacy_alias_directory_and_filename_plan(self):
+        alias = LEGACY_ALIAS
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             package_dir = root / "src/main/java" / Path(*alias.split("."))
@@ -93,7 +94,7 @@ class PackageMigrationTests(unittest.TestCase):
             self.assertTrue((backup / "src/main/java" / Path(*OLD.split(".")) / f"Main-{OLD}.kt").is_file())
 
     def test_existing_package_directory_is_safely_merged(self):
-        alias = "android.zero.studio"
+        alias = LEGACY_ALIAS
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             source_dir = root / "src/main/java" / Path(*alias.split("."))
@@ -113,7 +114,7 @@ class PackageMigrationTests(unittest.TestCase):
             self.assertIn(f"package {NEW}", (target_dir / "Legacy.kt").read_text(encoding="utf-8"))
 
     def test_existing_package_directory_file_collision_blocks_plan(self):
-        alias = "android.zero.studio"
+        alias = LEGACY_ALIAS
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             source_dir = root / "src/main/java" / Path(*alias.split("."))
@@ -173,7 +174,7 @@ class PackageMigrationTests(unittest.TestCase):
     def test_source_package_named_build_is_scanned(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
-            package_dir = root / "src/main/java/com/itsaky/androidide/actions/build"
+            package_dir = root / "src/main/java" / Path(*OLD.split(".")) / "actions/build"
             package_dir.mkdir(parents=True)
             source = package_dir / "RunTasksAction.kt"
             source.write_text(
@@ -188,10 +189,10 @@ class PackageMigrationTests(unittest.TestCase):
             self.assertTrue(migrated.is_file())
             self.assertIn(f"package {NEW}.actions.build", migrated.read_text(encoding="utf-8"))
 
-    def test_default_additional_alias_is_android_zero_studio(self):
-        self.assertEqual(migrate.DEFAULT_ADDITIONAL_OLD, ("android.zero.studio",))
+    def test_default_additional_legacy_alias(self):
+        self.assertEqual(migrate.DEFAULT_ADDITIONAL_OLD, (LEGACY_ALIAS,))
         updated, count = migrate.replace_package(
-            "package android.zero.studio\n", OLD, NEW, migrate.DEFAULT_ADDITIONAL_OLD
+            f"package {LEGACY_ALIAS}\n", OLD, NEW, migrate.DEFAULT_ADDITIONAL_OLD
         )
         self.assertEqual(count, 1)
         self.assertEqual(updated, f"package {NEW}\n")
