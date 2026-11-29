@@ -19,6 +19,7 @@ fun chaquopyXmlDemoProject(): ProjectTemplate = baseProjectImpl {
   description = string.title_template_description_chaquopy_xml
 
   defaultAppModule {
+    projectBuilder?.enableChaquopySupport()
     recipe = createRecipe {
       sources { writeMainActivity(this, ::mainActivityKt, ::mainActivityJava) }
       res {
