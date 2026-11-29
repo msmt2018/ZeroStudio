@@ -66,10 +66,6 @@ public class EditorBottomSheetTabAdapter extends FragmentStateAdapter {
     this.fragments.add(new Tab(fragmentActivity.getString(R.string.ide_logs),
         IDELogFragment.class, ++index));
 
-    //诊断
-     this.fragments.add(new Tab(fragmentActivity.getString(R.string.view_diags),
-         DiagnosticsListFragment.class,++index));
-
    //搜索结果
      this.fragments.add(
         new Tab(
