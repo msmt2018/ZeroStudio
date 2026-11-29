@@ -145,7 +145,7 @@ fernFlowerVersion = "243.22562.218"
 matrix = "2.1.0"
 
 #语法解析分析
-tree-sitter = "4.3.2"
+tree-sitter = "20261128-37d9447"
 antlr4 = "4.13.1"
 
 # ANR watchdog
@@ -231,16 +231,20 @@ composite-javapoetb = { module = "com.zerostudio.idea.build:javapoetb" }
 composite-jaxpb-jaxp-internal = { module = "com.zerostudio.idea.build:jaxpb-jaxp-internal" }
 composite-jaxpb-xml = { module = "com.zerostudio.idea.build:jaxpb-xml" }
 
-# AndroidIDE
-androidide-ts = { module = "com.zerostudio.idea.treesitter:android-tree-sitter", version.ref = "tree-sitter" }
-androidide-ts-java = { module = "com.zerostudio.idea.treesitter:tree-sitter-java", version.ref = "tree-sitter" }
-androidide-ts-json = { module = "com.zerostudio.idea.treesitter:tree-sitter-json", version.ref = "tree-sitter" }
-androidide-ts-kotlin = { module = "com.zerostudio.idea.treesitter:tree-sitter-kotlin", version.ref = "tree-sitter" }
-androidide-ts-log = { module = "com.zerostudio.idea.treesitter:tree-sitter-log", version.ref = "tree-sitter" }
-androidide-ts-xml = { module = "com.zerostudio.idea.treesitter:tree-sitter-xml", version.ref = "tree-sitter" }
-androidide-ts-c = { module = "com.zerostudio.idea.treesitter:tree-sitter-c", version.ref = "tree-sitter" }
-androidide-ts-cpp = { module = "com.zerostudio.idea.treesitter:tree-sitter-cpp", version.ref = "tree-sitter" }
-androidide-ts-python = { module = "com.zerostudio.idea.treesitter:tree-sitter-python", version.ref = "tree-sitter" }
+# Android Tree-sitter (Maven Central: io.github.msmt2018)
+androidide-ts = { module = "io.github.msmt2018:android-tree-sitter", version.ref = "tree-sitter" }
+androidide-ts-java = { module = "io.github.msmt2018:tree-sitter-java", version.ref = "tree-sitter" }
+androidide-ts-json = { module = "io.github.msmt2018:tree-sitter-json", version.ref = "tree-sitter" }
+androidide-ts-kotlin = { module = "io.github.msmt2018:tree-sitter-kotlin", version.ref = "tree-sitter" }
+androidide-ts-log = { module = "io.github.msmt2018:tree-sitter-logcat", version.ref = "tree-sitter" }
+androidide-ts-xml = { module = "io.github.msmt2018:tree-sitter-xml", version.ref = "tree-sitter" }
+androidide-ts-c = { module = "io.github.msmt2018:tree-sitter-c", version.ref = "tree-sitter" }
+androidide-ts-cpp = { module = "io.github.msmt2018:tree-sitter-cpp", version.ref = "tree-sitter" }
+androidide-ts-python = { module = "io.github.msmt2018:tree-sitter-python", version.ref = "tree-sitter" }
+androidide-ts-toml = { module = "io.github.msmt2018:tree-sitter-toml", version.ref = "tree-sitter" }
+androidide-ts-cmake = { module = "io.github.msmt2018:tree-sitter-cmake", version.ref = "tree-sitter" }
+androidide-ts-yaml = { module = "io.github.msmt2018:tree-sitter-yaml", version.ref = "tree-sitter" }
+androidide-ts-aidl = { module = "io.github.msmt2018:tree-sitter-aidl", version.ref = "tree-sitter" }
 
 # Common
 common-bcrypt = { group = "at.favre.lib", name = "bcrypt", version.ref = "bcrypt" }
