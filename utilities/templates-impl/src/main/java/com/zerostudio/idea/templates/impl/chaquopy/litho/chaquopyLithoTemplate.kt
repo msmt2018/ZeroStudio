@@ -34,16 +34,22 @@ private fun com.zerostudio.idea.templates.base.AndroidModuleTemplateBuilder.main
     """package ${data.packageName}
 
 import android.os.Bundle
-import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import com.chaquo.python.Python
+import com.chaquo.python.android.AndroidPlatform
+import com.facebook.litho.ComponentContext
+import com.facebook.litho.LithoView
+import com.facebook.litho.widget.Text
+import com.facebook.soloader.SoLoader
 
 class MainActivity : AppCompatActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
-
-    Python.start(AndroidPlatform(this))\n    val message = Python.getInstance().getModule("main").callAttr("get_message", "Litho Demo").toString()
-    setContentView(TextView(this).apply { text = message })
+    SoLoader.init(this, false)
+    Python.start(AndroidPlatform(this))
+    val message = Python.getInstance().getModule("main").callAttr("get_message", "Litho Demo").toString()
+    val component = Text.create(ComponentContext(this)).text(message).textSizeDip(24f).build()
+    setContentView(LithoView.create(this, component))
   }
 }
 """
@@ -52,17 +58,24 @@ private fun com.zerostudio.idea.templates.base.AndroidModuleTemplateBuilder.main
     """package ${data.packageName};
 
 import android.os.Bundle;
-import android.widget.TextView;
 import androidx.appcompat.app.AppCompatActivity;
 import com.chaquo.python.Python;
+import com.chaquo.python.android.AndroidPlatform;
+import com.facebook.litho.ComponentContext;
+import com.facebook.litho.LithoView;
+import com.facebook.litho.widget.Text;
+import com.facebook.soloader.SoLoader;
 
 public class MainActivity extends AppCompatActivity {
   @Override
   protected void onCreate(Bundle savedInstanceState) {
     super.onCreate(savedInstanceState);
-    TextView textView = new TextView(this);
-    textView.setText(Python.getInstance().getModule("main").callAttr("get_message", "Litho Demo").toString());
-    setContentView(textView);
+    SoLoader.init(this, false);
+    Python.start(new AndroidPlatform(this));
+    String message = Python.getInstance().getModule("main").callAttr("get_message", "Litho Demo").toString();
+    ComponentContext componentContext = new ComponentContext(this);
+    LithoView lithoView = LithoView.create(this, Text.create(componentContext).text(message).textSizeDip(24f).build());
+    setContentView(lithoView);
   }
 }
 """
