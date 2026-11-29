@@ -25,6 +25,7 @@ from typing import Iterable
 
 DEFAULT_OLD = base64.b64decode("Y29tLml0c2FreS5hbmRyb2lkaWRl").decode("ascii")
 DEFAULT_NEW = "com.zerostudio.idea"
+DEFAULT_ADDITIONAL_OLD = ("android.zero.studio",)
 NEVER_SCAN_DIRS = {".git", ".package-migration-backup"}
 GENERATED_DIRS = {
     ".gradle", ".kotlin", ".venv", "__pycache__",
@@ -95,6 +96,7 @@ class Plan:
     path_moves: list[tuple[str, str]]
     file_moves: list[tuple[str, str]]
     issues: list[Issue]
+    additional_old_packages: tuple[str, ...] = ()
 
     @property
     def blocking(self) -> bool:
@@ -124,29 +126,35 @@ def decode_text(data: bytes) -> tuple[str, str] | None:
         return None
 
 
-def replace_package(text: str, old: str, new: str) -> tuple[str, int]:
+def replace_package(text: str, old: str, new: str, additional_old: Iterable[str] = ()) -> tuple[str, int]:
     # Longest-first prevents a shorter spelling from consuming a longer one.
     count = 0
-    for source, target in sorted(package_spellings(old, new), key=lambda item: len(item[0]), reverse=True):
+    aliases = tuple(dict.fromkeys((old, *additional_old)))
+    replacements = [pair for alias in aliases for pair in package_spellings(alias, new)]
+    for source, target in sorted(replacements, key=lambda item: len(item[0]), reverse=True):
         text, n = re.subn(re.escape(source), lambda _m, value=target: value, text)
         count += n
     return text, count
 
-def transform_relative_path(relative: Path, old: str, new: str) -> Path:
-    old_parts = old.split(".")
-    new_parts = new.split(".")
+
+def transform_relative_path(relative: Path, old: str, new: str,
+                            additional_old: Iterable[str] = ()) -> Path:
     parts = list(relative.parts)
-    i = 0
-    while i < len(parts):
-        if parts[i:i + len(old_parts)] == old_parts:
-            parts[i:i + len(old_parts)] = new_parts
-            i += len(new_parts)
-        else:
-            component = parts[i]
-            for source, target in package_spellings(old, new):
-                component = component.replace(source, target)
-            parts[i] = component
-            i += 1
+    aliases = tuple(dict.fromkeys((old, *additional_old)))
+    for alias in aliases:
+        old_parts = alias.split(".")
+        new_parts = new.split(".")
+        i = 0
+        while i < len(parts):
+            if parts[i:i + len(old_parts)] == old_parts:
+                parts[i:i + len(old_parts)] = new_parts
+                i += len(new_parts)
+            else:
+                component = parts[i]
+                for source, target in package_spellings(alias, new):
+                    component = component.replace(source, target)
+                parts[i] = component
+                i += 1
     return Path(*parts)
 
 
@@ -167,7 +175,9 @@ def iter_files(root: Path, include_generated: bool) -> Iterable[Path]:
             yield path
 
 
-def build_plan(root: Path, old: str, new: str, include_generated: bool) -> Plan:
+def build_plan(root: Path, old: str, new: str, include_generated: bool,
+               additional_old: Iterable[str] = ()) -> Plan:
+    additional_old = tuple(dict.fromkeys(alias for alias in additional_old if alias != old))
     root = root.resolve()
     files: list[FileChange] = []
     issues: list[Issue] = []
@@ -175,7 +185,7 @@ def build_plan(root: Path, old: str, new: str, include_generated: bool) -> Plan:
 
     for path in iter_files(root, include_generated):
         relative = path.relative_to(root)
-        destination_rel = transform_relative_path(relative, old, new)
+        destination_rel = transform_relative_path(relative, old, new, additional_old)
         if destination_rel != relative:
             path_candidates.append((relative, destination_rel))
         try:
@@ -187,7 +197,7 @@ def build_plan(root: Path, old: str, new: str, include_generated: bool) -> Plan:
         if decoded is None:
             # Never patch compiled/binary payloads in-place. Detect package byte strings
             # and block until the owning artifact can be rebuilt from migrated sources.
-            spellings = package_spellings(old, new)
+            spellings = (pair for alias in (old, *additional_old) for pair in package_spellings(alias, new))
             found_binary_reference = any(source.encode("ascii") in raw for source, _ in spellings)
             reason = "二进制或非 UTF-8/UTF-16 编码；未修改文件内容"
             if found_binary_reference:
@@ -198,7 +208,7 @@ def build_plan(root: Path, old: str, new: str, include_generated: bool) -> Plan:
                 issues.append(Issue(str(relative), reason, False))
             continue
         text, encoding = decoded
-        updated, count = replace_package(text, old, new)
+        updated, count = replace_package(text, old, new, additional_old)
         if count:
             new_bytes = updated.encode(encoding)
             files.append(FileChange(
@@ -217,7 +227,7 @@ def build_plan(root: Path, old: str, new: str, include_generated: bool) -> Plan:
         ]
         for name in dirs:
             rel = (Path(current) / name).relative_to(root)
-            if transform_relative_path(rel, old, new) != rel:
+            if transform_relative_path(rel, old, new, additional_old) != rel:
                 matching_dirs.append(rel)
 
     matching_set = set(matching_dirs)
@@ -225,7 +235,7 @@ def build_plan(root: Path, old: str, new: str, include_generated: bool) -> Plan:
     for rel in sorted(matching_dirs, key=lambda p: (len(p.parts), str(p))):
         if not any(Path(*rel.parts[:i]) in matching_set for i in range(1, len(rel.parts))):
             top_dirs.append(rel)
-    path_moves = [(str(rel), str(transform_relative_path(rel, old, new))) for rel in top_dirs]
+    path_moves = [(str(rel), str(transform_relative_path(rel, old, new, additional_old))) for rel in top_dirs]
     file_moves = [
         (str(source), str(destination))
         for source, destination in path_candidates
@@ -248,7 +258,7 @@ def build_plan(root: Path, old: str, new: str, include_generated: bool) -> Plan:
         if target.exists() and destination != source:
             issues.append(Issue(source, f"目标路径已存在：{destination}", True))
 
-    return Plan(str(root), old, new, files, path_moves, file_moves, issues)
+    return Plan(str(root), old, new, files, path_moves, file_moves, issues, additional_old)
 
 
 def write_report(plan: Plan, report: Path) -> None:
@@ -257,6 +267,7 @@ def write_report(plan: Plan, report: Path) -> None:
         "root": plan.root,
         "old_package": plan.old_package,
         "new_package": plan.new_package,
+        "additional_old_packages": list(plan.additional_old_packages),
         "file_changes": [asdict(item) for item in plan.files],
         "path_moves": [{"source": a, "destination": b} for a, b in plan.path_moves],
         "file_moves": [{"source": a, "destination": b} for a, b in plan.file_moves],
@@ -288,7 +299,7 @@ def apply_plan(plan: Plan, backup_dir: Path) -> None:
             if decoded is None:
                 raise RuntimeError(f"文件编码发生变化：{item.path}")
             text, encoding = decoded
-            updated, count = replace_package(text, plan.old_package, plan.new_package)
+            updated, count = replace_package(text, plan.old_package, plan.new_package, plan.additional_old_packages)
             new_bytes = updated.encode(encoding)
             if count != item.replacements or sha256(new_bytes) != item.after_sha256:
                 raise RuntimeError(f"重算结果与迁移计划不一致：{item.path}")
@@ -321,7 +332,7 @@ def apply_plan(plan: Plan, backup_dir: Path) -> None:
         for source_rel, destination_rel in plan.file_moves:
             source_path = Path(source_rel)
             destination_path = Path(destination_rel)
-            mapped_parent = transform_relative_path(source_path.parent, plan.old_package, plan.new_package)
+            mapped_parent = transform_relative_path(source_path.parent, plan.old_package, plan.new_package, plan.additional_old_packages)
             current = root / mapped_parent / source_path.name
             desired = root / destination_path
             if current.exists() and current != desired:
@@ -348,6 +359,8 @@ def main() -> int:
     parser.add_argument("--root", type=Path, default=Path.cwd(), help="项目根目录")
     parser.add_argument("--old", default=DEFAULT_OLD, help="旧基础包名")
     parser.add_argument("--new", default=DEFAULT_NEW, help="新基础包名")
+    parser.add_argument("--also-old", action="append", default=list(DEFAULT_ADDITIONAL_OLD),
+                        help="额外需要迁移的旧包名；可重复指定")
     parser.add_argument("--apply", action="store_true", help="执行修改；默认仅分析")
     parser.add_argument("--include-generated", action="store_true",
                         help="同时扫描 build/.gradle/.cxx 等生成目录（默认排除）")
@@ -363,11 +376,16 @@ def main() -> int:
         parser.error("--new 必须是合法的点分包名")
     if args.old == args.new:
         parser.error("--old 与 --new 不能相同")
+    for alias in args.also_old:
+        if not re.fullmatch(r"[A-Za-z_$][A-Za-z0-9_$]*(?:\.[A-Za-z_$][A-Za-z0-9_$]*)+", alias):
+            parser.error(f"--also-old 不是合法的点分包名：{alias}")
+        if alias == args.new:
+            parser.error("--also-old 不能与 --new 相同")
 
     root = args.root.resolve()
     if not root.is_dir():
         parser.error(f"项目根目录不存在：{root}")
-    plan = build_plan(root, args.old, args.new, args.include_generated)
+    plan = build_plan(root, args.old, args.new, args.include_generated, args.also_old)
     report = args.report if args.report.is_absolute() else root / args.report
     write_report(plan, report)
 
@@ -393,7 +411,7 @@ def main() -> int:
         print(f"迁移失败并已尝试回滚：{exc}", file=sys.stderr)
         return 1
     print(f"迁移完成。原始文件备份位于：{backup}")
-    verification = build_plan(root, args.old, args.new, args.include_generated)
+    verification = build_plan(root, args.old, args.new, args.include_generated, args.also_old)
     verification_report = report.with_name(report.stem + "-verification.json")
     write_report(verification, verification_report)
     residuals = bool(verification.files or verification.path_moves or verification.file_moves)
