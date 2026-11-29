@@ -18,6 +18,7 @@ fun chaquopyLithoDemoProject(): ProjectTemplate = baseProjectImpl {
   description = string.title_template_description_chaquopy_litho
 
   defaultAppModule {
+    projectBuilder?.enableChaquopySupport()
     recipe = createRecipe {
       res { emptyThemesAndColors() }
       sources { writeMainActivity(this, ::mainActivityKt, ::mainActivityJava) }
