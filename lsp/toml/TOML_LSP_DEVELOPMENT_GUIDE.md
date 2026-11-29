@@ -42,7 +42,7 @@
 | `lsp/toml/TomlLexer.flex` | IntelliJ 风格词法规则源文件 | 规则覆盖基础 Token；需要和实际打包的 `libs/toml.jar` 生成物核对 |
 | `lsp/toml/TomlParser.bnf` | IntelliJ 风格语法规则源文件 | 定义 Table、Array、InlineTable、KeyValue 等语法；需要验证生成解析器与该文件同步 |
 | `lsp/toml/libs/toml.jar` | LSP 使用的解析/词法类依赖 | 当前 TokenMapping 和 Lexer 直接依赖它；需记录来源、版本、许可证和可复现构建方式 |
-| Maven Central `io.github.msmt2018:tree-sitter-toml` | 已发布的 Tree-sitter TOML 语法包 | 由编辑器依赖远程语言包，不再从本仓库构建本地 NDK 模块 |
+| Maven Central `io.github.msmt2018:tree-sitter-toml` | 已发布的 Tree-sitter TOML 语法包 | 由编辑器依赖已发布的语言包 |
 | `editor/impl/.../treesitter/TomlLanguage.kt` | 将 Tree-sitter TOML 接入编辑器并关联 TomlServer | LSP 与编辑器语言类型通过 `toml` ID 关联 |
 | `editor/lexers/src/main/antlr/toml` | ANTLR TOML Lexer/Parser 语法 | 与 Tree-sitter、Flex/BNF 并存，必须明确用途，避免作为第四套业务语义来源 |
 | `language-lexer/toml/.../TomlAnalyzer.kt` | Sora 增量词法高亮 | 旧/独立编辑器路径的词法高亮实现 |

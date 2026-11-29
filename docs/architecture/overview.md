@@ -75,7 +75,7 @@ Native Runtime
 | 核心基础 | `:core:common`、`:core:actions`、`:core:resources` | 通用能力、动作契约和资源能力 |
 | 项目系统 | `:core:projects` | 项目模型与项目相关功能 |
 | 编辑器 | `:editor:api`、`:editor:impl`、`:editor:lexers`、`:modules:soraLanguageTreesitter` | 编辑器接口、实现、词法分析与 Tree-sitter 语言集成 |
-| Tree-sitter Runtime | Maven Central `io.github.msmt2018` artifacts | Android Tree-sitter JNI Runtime 与语言语法包通过已发布依赖提供，不在仓库内保留本地 NDK 模块 |
+| Tree-sitter Runtime | Maven Central `io.github.msmt2018` artifacts | Android Tree-sitter JNI Runtime 与语言语法包通过已发布依赖提供 |
 | 语言服务 | `:java:lsp`、`:lsp:kotlin`、`:lsp:toml`、`:lsp:clangd` | 各语言服务适配 |
 | 构建与工具链 | `:tooling:*`、`:java:javac-services`、`:xml:aaptcompiler` | Gradle/构建工具模型与执行支持 |
 | 终端 | `:core:ZeroStudio-Terminal`、`:termux:view`、`:termux:emulator`、`:termux:shared`、`:termux:shell`、`:termux:proot` | 终端 UI、会话、Shell 与环境集成 |

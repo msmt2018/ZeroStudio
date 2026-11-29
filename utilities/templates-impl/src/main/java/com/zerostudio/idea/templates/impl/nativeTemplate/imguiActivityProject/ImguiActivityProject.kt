@@ -26,6 +26,7 @@ import com.zerostudio.idea.templates.impl.R
 import com.zerostudio.idea.templates.impl.base.createRecipe
 import com.zerostudio.idea.templates.impl.baseProjectImpl
 import com.zerostudio.idea.templates.projectNdkVersionParameter
+import com.zerostudio.idea.templates.useCmakeParameter
 import com.zerostudio.idea.templates.useNdkParameter
 import java.io.File
 
@@ -37,6 +38,8 @@ import java.io.File
 fun imguiActivityProject(): ProjectTemplate =
     baseProjectImpl(
         useNdk = useNdkParameter { default = true }.apply { isVisible = false },
+        // This archive contains Android.mk/Application.mk, not CMakeLists.txt.
+        useCmake = useCmakeParameter { default = false }.apply { isVisible = false },
         ndkVersion = projectNdkVersionParameter { default = NdkVersion.R29C },
     ) {
       templateName = R.string.title_template_native_build_imgui

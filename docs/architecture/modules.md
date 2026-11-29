@@ -25,7 +25,7 @@
 - `:editor:impl`：编辑器核心实现。
 - `:editor:lexers`：词法分析器与相关语言支持。
 
-约束：Tree-sitter 运行时与语言语法通过 Maven Central 发布的 `io.github.msmt2018` artifacts 提供；仓库不再维护本地 Tree-sitter NDK 源码模块。编辑器 UI 不应直接操作 Native 指针或内部对象。
+约束：Tree-sitter 运行时与语言语法通过 Maven Central 发布的 `io.github.msmt2018` artifacts 提供。编辑器 UI 不应直接操作 Native 指针或内部对象。
 
 ### 语言服务
 

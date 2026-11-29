@@ -53,7 +53,7 @@ internal fun AndroidModuleTemplateBuilder.writeChaquopyTemplate(spec: ChaquopyTe
     }
     var updatedGradle = gradle.replaceFirst("plugins {", "plugins {\n    $pluginLine")
 
-    val minSdkPattern = Regex("""(?m)^(\s*)minSdk(\s*=\s*|\s+)(\d+)""")
+    val minSdkPattern = Regex("""(?m)^([ \t]*)minSdk([ \t]*=[ \t]*|[ \t]+)(\d+)""")
     val minSdkMatch = minSdkPattern.find(updatedGradle)
         ?: error("Generated app Gradle file has no minSdk declaration")
     if (minSdkMatch.groupValues[3].toInt() < 24) {
@@ -68,7 +68,7 @@ internal fun AndroidModuleTemplateBuilder.writeChaquopyTemplate(spec: ChaquopyTe
     } else {
       """ndk { abiFilters "arm64-v8a", "x86_64" }"""
     }
-    val defaultConfigMatch = Regex("""(?m)^(\s*)defaultConfig\s*\{""").find(updatedGradle)
+    val defaultConfigMatch = Regex("""(?m)^([ \t]*)defaultConfig[ \t]*\{""").find(updatedGradle)
         ?: error("Generated app Gradle file has no defaultConfig block")
     val insertAt = defaultConfigMatch.range.last + 1
     updatedGradle = updatedGradle.substring(0, insertAt) + "\n        " + abiBlock + updatedGradle.substring(insertAt)

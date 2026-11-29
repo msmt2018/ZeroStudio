@@ -12,7 +12,14 @@ pluginManagement {
     mavenCentral()
     mavenLocal()
     maven("https://cache-redirector.jetbrains.com/kotlin.bintray.com/kotlin-plugin")
-    maven("https://jitpack.io")
+    // JitPack artifacts use the com.github.* namespace. Keep io.github.msmt2018
+    // dependencies on Maven Central so unpublished Central coordinates do not fall
+    // through to JitPack and surface misleading 401 responses.
+    maven("https://jitpack.io") {
+      content {
+        includeGroupByRegex("com\\.github\\..*")
+      }
+    }
     maven("https://repo1.maven.org/maven2/")
     maven("https://repo.itextsupport.com/android")
     maven(url = "https://repo.gradle.org/gradle/libs-releases/")
@@ -73,7 +80,12 @@ dependencyResolutionManagement {
     maven("https://maven-central.storage-download.googleapis.com/maven2/")
     mavenCentral()
     mavenLocal()
-    maven("https://jitpack.io")
+    // Only resolve com.github.* coordinates from JitPack.
+    maven("https://jitpack.io") {
+      content {
+        includeGroupByRegex("com\\.github\\..*")
+      }
+    }
     maven("https://repo1.maven.org/maven2/")
     maven("https://repo.itextsupport.com/android")
     maven(url = "https://repo.gradle.org/gradle/libs-releases/")

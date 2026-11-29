@@ -31,6 +31,7 @@ import com.zerostudio.idea.templates.impl.bottomNavActivity.bottomNavActivityPro
 import com.zerostudio.idea.templates.impl.composeActivity.composeActivityProject
 import com.zerostudio.idea.templates.impl.emptyActivity.emptyActivityProject
 import com.zerostudio.idea.templates.impl.navDrawerActivity.navDrawerActivityProject
+import com.zerostudio.idea.templates.impl.nativeTemplate.imguiActivityProject.imguiActivityProject
 import com.zerostudio.idea.templates.impl.noActivity.noActivityProject
 import com.zerostudio.idea.templates.impl.noAndroidXActivity.noAndroidXActivityProject
 import com.zerostudio.idea.templates.impl.tabbedActivity.tabbedActivityProject
@@ -163,6 +164,21 @@ class TemplateBuilderTest {
   @Test
   fun `test tabbed activity project`() {
     testTemplate("TabbedActivity") { tabbedActivityProject() }
+  }
+
+  @Test
+  fun `test ImGui template pins legacy NDK build mode`() {
+    val template = testTemplate("ImguiNdkBuild", generate = false) { imguiActivityProject() }
+
+    val useNdk = template.parameters[7] as BooleanParameter
+    val useCmake = template.parameters[9] as BooleanParameter
+    val cmakeVersion = template.parameters[10] as EnumParameter<*>
+
+    assertThat(useNdk.value).isTrue()
+    assertThat(useNdk.isVisible).isFalse()
+    assertThat(useCmake.value).isFalse()
+    assertThat(useCmake.isVisible).isFalse()
+    assertThat(cmakeVersion.isVisible).isFalse()
   }
 
   @Test
