@@ -340,7 +340,7 @@ commons-text = { module = "org.apache.commons:commons-text", version.ref = "comm
 common-org-apache-commons-compress = { module = "org.apache.commons:commons-compress", version.ref = "org-apache-compress" }
 common-org-tukaani-tarxzip = { module = "org.tukaani:xz", version.ref = "org-tukaani-tarxz" }
 common-org-jruby-joni = { module = "org.jruby.joni:joni" , version.ref = "jrubyJoni" }
-common-org-jruby-jcodings = { module = "org.jruby.jcodings:jcodings", version = "1.0.63" }
+common-org-jruby-jcodings = { module = "org.jruby.jcodings:jcodings", version = "1.0.67" }
 common-monarch-code = { module = "io.github.dingyi222666.monarch:monarch", version = "1.0.3" }
 common-monarch-language-pack = { module = "io.github.dingyi222666.monarch:monarch-language-pack", version = "1.0.2" }
 common-monarch-json = { module = "io.github.dingyi222666.monarch:monarch-json-loader", version = "1.0.2" }
