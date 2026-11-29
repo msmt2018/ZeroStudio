@@ -1,6 +1,6 @@
 package com.zerostudio.idea.templates.impl.template.library.baselineProfile
 
-import com.zerostudio.idea.templates.base.AndroidModuleTemplateBuilder
+import com.zerostudio.idea.templates.ProjectTemplateData\nimport com.zerostudio.idea.templates.base.AndroidModuleTemplateBuilder
 
 /**
  * 生成 `:baselineprofile` 模块的 `build.gradle.kts`。
@@ -14,7 +14,7 @@ import com.zerostudio.idea.templates.base.AndroidModuleTemplateBuilder
  * 注意：Groovy 版本见 [baselineProfileGroovyDsl]（在 GroovyDsl.kt 中）。
  * 两侧字段必须保持同步；如果修改本文件，请同步修改 GroovyDsl.kt。
  */
-internal fun AndroidModuleTemplateBuilder.baselineProfileKtDsl(): String {
+internal fun AndroidModuleTemplateBuilder.baselineProfileKtDsl(projectData: ProjectTemplateData): String {
   val namespace = data.packageName
   val compileSdk = data.versions.compileSdk.api
   val target = ":app"
