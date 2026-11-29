@@ -1,6 +1,7 @@
 package com.zerostudio.idea.templates.impl.chaquopy.base
 
 import com.zerostudio.idea.templates.base.AndroidModuleTemplateBuilder
+import com.zerostudio.idea.templates.base.composeDependencies
 import java.io.File
 
 enum class ChaquopyUiKind {
@@ -26,8 +27,7 @@ internal fun AndroidModuleTemplateBuilder.writeChaquopyTemplate(spec: ChaquopyTe
     ChaquopyUiKind.Xml -> Unit
     ChaquopyUiKind.Compose -> {
       isComposeModule = true
-      addDependency("androidx.activity", "activity-compose", "1.10.1")
-      addDependency("androidx.compose.material3", "material3", "1.3.2")
+      composeDependencies()
     }
     ChaquopyUiKind.Litho -> {
       addDependency("com.facebook.litho", "litho-core", "0.50.2")
