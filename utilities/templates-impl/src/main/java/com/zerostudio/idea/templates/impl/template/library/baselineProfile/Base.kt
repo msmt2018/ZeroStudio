@@ -1,7 +1,6 @@
 package com.zerostudio.idea.templates.impl.template.library.baselineProfile
 
 import com.zerostudio.idea.templates.ProjectTemplate
-import com.zerostudio.idea.templates.ProjectVersionData
 import com.zerostudio.idea.templates.base.modules.android.defaultAppModule
 import com.zerostudio.idea.templates.base.util.AndroidManifestBuilder.ConfigurationType.APPLICATION_ATTR
 import com.zerostudio.idea.templates.impl.R
@@ -17,12 +16,7 @@ import com.zerostudio.idea.templates.impl.baseProjectImpl
  * 并写入 `libs.versions.toml` 中的相关依赖与插件。
  */
 fun baselineProfileLibraryProject(): ProjectTemplate =
-    baseProjectImpl(
-        projectVersionData = ProjectVersionData(
-            gradlePlugin = "9.3.0-alpha06",
-            kotlin = "2.2.10",
-        ),
-    ) {
+    baseProjectImpl {
       templateName = R.string.template_baseline_profile
       thumb = R.drawable.ic_bolt_boost
       description = R.string.title_template_description_baseline_profile
