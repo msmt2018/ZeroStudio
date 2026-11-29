@@ -25,9 +25,9 @@ markdown-rikka = "66a56dffca"
 kotlin-coroutines-core = "1.11.0"
 
 # Compose
-composeBom = "2026.05.00"
+composeBom = "2026.11.01"
 activityCompose = "1.13.0"
-navigationCompose = "2.9.8"
+navigationCompose = "2.10.2"
 androidxCompose-livedata = "1.7.0"
 compose-compiler = "1.5.15"
 material3 = "1.5.0-alpha17"
@@ -35,40 +35,40 @@ materialIconsCore = "1.7.8"
 accompanistSystemuicontroller = "0.36.0"
 
 # androidx相关
-androidxCore = "1.7.1"
+androidxCore = "1.11.0"
 androidx-vectordrawable = "1.2.0"
-androidx-navigation = "2.7.7"
-androidx-work = "2.11.2"
+androidx-navigation = "2.10.2"
+androidx-work = "2.12.0"
 androidx-espresso = "3.7.0"
-androidxCoreKtx = "1.16.0"
-androidxCoreSplashscreen = "1.0.1"
+androidxCoreKtx = "1.19.1"
+androidxCoreSplashscreen = "1.2.0"
 androidxDocumentfile = "1.1.0"
 androidDesugarJdkLibs = "2.1.5"
-androidx-lifecycle = "2.10.0"
-androidxViewpager = "1.0.0"
-androidx-room = "2.8.4"
-androidx-benchmark = "1.2.4"
-androidx-benchmark-junit4 = "1.2.4"
-androidConstraintlayout = "2.2.1"
-androidRecyclerview = "1.3.2"
+androidx-lifecycle = "2.11.1"
+androidxViewpager = "1.1.0"
+androidx-room = "2.8.5"
+androidx-benchmark = "1.5.0"
+androidx-benchmark-junit4 = "1.5.0"
+androidConstraintlayout = "2.2.2"
+androidRecyclerview = "1.4.0"
 activityKtx = "1.10.1"
-lifecycleViewmodelKtx = "2.9.2"
-androidxUiautomator = "2.3.0"
+lifecycleViewmodelKtx = "2.11.1"
+androidxUiautomator = "2.4.1"
 browser = "1.10.0"
-media3 = "1.10.0"
-cameraCore = "1.6.1"
-paging = "3.5.0"
-androidxWebkit = "1.17.0-alpha03"
+media3 = "1.11.1"
+cameraCore = "1.7.0"
+paging = "3.5.3"
+androidxWebkit = "1.18.0"
 nav2 = "2.9.8"
 nav3Core = "1.1.1"
 profileinstaller = "1.4.1"
-lifecycleRuntimeKtx = "2.10.0"
+lifecycleRuntimeKtx = "2.11.1"
 material3AdaptiveNav3 = "1.3.0-alpha09"
 nav3Material = "1.0.0-SNAPSHOT"
-lifecycleViewmodelNav3 = "2.10.0"
-datastore = "1.2.1"
-benchmarkMacroJunit4 = "1.4.1"
-baselineprofile = "1.4.1"
+lifecycleViewmodelNav3 = "2.11.1"
+datastore = "1.3.0"
+benchmarkMacroJunit4 = "1.5.0"
+baselineprofile = "1.5.0"
 multidexVersion = "2.0.1"
 
 # Google相关
@@ -103,7 +103,7 @@ org-apache-compress = "1.26.0"
 org-tukaani-tarxz = "1.9"
 commonsIo = "2.19.0"
 commonUtilcodex = "1.31.1"
-paletteKtx = "1.0.0"
+paletteKtx = "1.1.0"
 preferenceKtx = "1.2.1"
 zoomage = "1.3.1"
 colorpickerview = "2.3.0"
@@ -184,7 +184,7 @@ sun-security-android = "1.1"
 # 根 build.gradle.kts 中的 resolutionStrategy.force(kotlin-metadata-jvm:2.4.21)
 # 作为双重保险保留 (防止传递依赖把版本拉偏)。
 hilt = "2.58"
-hiltExt = "1.2.0"
+hiltExt = "1.4.0"
 # 显式强制 kotlin-metadata-jvm 版本 (Dagger 2.57+ unshaded 后可作为普通依赖覆盖)
 # 必须与项目 Kotlin 版本 (2.4.21) 对齐, 才能读取 metadata 2.2.0
 kotlinMetadataJvm = "2.4.21"
@@ -359,30 +359,30 @@ guava-listenablefuture = { module = "com.google.guava:listenablefuture", version
 androidx-annotation = { module = "androidx.annotation:annotation", version.ref = "androidxCore" }
 androidx-appcompat = { module = "androidx.appcompat:appcompat", version.ref = "androidxCore" }
 androidx-cardview = { module = "androidx.cardview:cardview", version = "1.0.0" }
-androidx-collection = { module = "androidx.collection:collection", version = "1.4.0" }
+androidx-collection = { module = "androidx.collection:collection", version = "1.7.0" }
 androidx-constraintlayout = { module = "androidx.constraintlayout:constraintlayout", version.ref = "androidConstraintlayout" }
-androidx-coordinatorlayout = { module = "androidx.coordinatorlayout:coordinatorlayout", version = "1.2.0" }
+androidx-coordinatorlayout = { module = "androidx.coordinatorlayout:coordinatorlayout", version = "1.3.0" }
 androidx-drawer = { module = "androidx.drawerlayout:drawerlayout", version = "1.2.0" }
-androidx-grid = { module = "androidx.gridlayout:gridlayout", version = "1.0.0" }
+androidx-grid = { module = "androidx.gridlayout:gridlayout", version = "1.1.0" }
 androidx-preference = { module = "androidx.preference:preference", version = "1.2.1" }
 androidx-recyclerview = { module = "androidx.recyclerview:recyclerview", version.ref = "androidRecyclerview" }
 androidx-vectors = { module = "androidx.vectordrawable:vectordrawable", version.ref = "androidx-vectordrawable" }
 androidx-animated_vectors = { module = "androidx.vectordrawable:vectordrawable-animated", version.ref = "androidx-vectordrawable" }
 androidx-core = { module = "androidx.core:core", version.ref = "androidxCoreKtx" }
 androidx-core-ktx = { module = "androidx.core:core-ktx", version.ref = "androidxCoreKtx" }
-androidx-fragment_ktx = { module = "androidx.fragment:fragment-ktx", version = "1.6.2" }
+androidx-fragment_ktx = { module = "androidx.fragment:fragment-ktx", version = "1.9.1" }
 androidx-libDesugaring = { module = "com.android.tools:desugar_jdk_libs", version.ref = "androidDesugarJdkLibs" }
 androidx-splashscreen = { module = "androidx.core:core-splashscreen", version.ref = "androidxCoreSplashscreen" }
-androidx-transition = { module = "androidx.transition:transition-ktx", version = "1.5.0" }
+androidx-transition = { module = "androidx.transition:transition-ktx", version = "1.7.2" }
 androidx-nav-fragment = { module = "androidx.navigation:navigation-fragment-ktx", version.ref = "androidx-navigation" }
 androidx-nav-ui = { module = "androidx.navigation:navigation-ui-ktx", version.ref = "androidx-navigation" }
 androidx-navigation-fragment = { module = "androidx.navigation:navigation-fragment", version.ref = "androidx-navigation" }
 androidx-navigation-ui = { module = "androidx.navigation:navigation-ui", version.ref = "androidx-navigation" }
-androidx-tracing = { module = "androidx.tracing:tracing", version = "1.2.0" }
-androidx-tracing-ktx = { module = "androidx.tracing:tracing-ktx", version = "1.2.0" }
+androidx-tracing = { module = "androidx.tracing:tracing", version = "1.3.0" }
+androidx-tracing-ktx = { module = "androidx.tracing:tracing-ktx", version = "1.3.0" }
 androidx-viewpager = { module = "androidx.viewpager:viewpager", version.ref = "androidxViewpager" }
 androidx-viewpager2 = { module = "androidx.viewpager2:viewpager2", version.ref = "androidxViewpager" }
-androidx-window-v1alpha9 = { module = "androidx.window:window", version = "1.0.0-alpha09" }
+androidx-window-v1alpha9 = { module = "androidx.window:window", version = "1.5.1" }
 androidx-work = { module = "androidx.work:work-runtime", version.ref = "androidx-work" }
 androidx-work-ktx = { module = "androidx.work:work-runtime-ktx", version.ref = "androidx-work" }
 androidx-documentfile = { group = "androidx.documentfile", name = "documentfile", version.ref = "androidxDocumentfile" }
@@ -497,9 +497,9 @@ tests-junit-jupiter = { module = "org.junit.jupiter:junit-jupiter", version.ref 
 tests-junit-platformLauncher = { module = "org.junit.platform:junit-platform-launcher" }
 tests-google-truth = { module = "com.google.truth:truth", version = "1.4.5" }
 tests-robolectric = { module = "org.robolectric:robolectric", version = "4.18.1" }
-tests-androidx-test-core = { module = "androidx.test:core", version = "1.5.0" }
-tests-androidx-test-runner = { module = "androidx.test:runner", version = "1.5.2" }
-tests-androidx-test-rules = { module = "androidx.test:rules", version = "1.5.0" }
+tests-androidx-test-core = { module = "androidx.test:core", version = "1.7.0" }
+tests-androidx-test-runner = { module = "androidx.test:runner", version = "1.7.0" }
+tests-androidx-test-rules = { module = "androidx.test:rules", version = "1.7.0" }
 tests-androidx-junit = { module = "androidx.test.ext:junit", version.ref = "androidxTestExtJunit" }
 tests-androidx-work-testing = { module = "androidx.work:work-testing", version.ref = "androidx-work" }
 tests-androidx-espresso-core = { module = "androidx.test.espresso:espresso-core", version.ref = "androidx-espresso" }
