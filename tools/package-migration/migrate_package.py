@@ -31,8 +31,6 @@ GENERATED_DIRS = {
     ".gradle", ".kotlin", ".venv", "__pycache__",
     "node_modules", "out", "target", "dist", ".cxx", ".externalNativeBuild",
 }
-# These exclusions are unconditional, including when --include-generated is set.
-ALWAYS_EXCLUDED_DIRS = NEVER_SCAN_DIRS | {"build", "__pycache__"}
 # Media, document and packaged binary artifacts are intentionally outside package migration.
 # Excluded files are not opened, inspected, content-rewritten, or renamed.
 EXCLUDED_FILE_SUFFIXES = {
