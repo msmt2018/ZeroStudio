@@ -177,7 +177,7 @@ class PackageMigrationTests(unittest.TestCase):
             package_dir.mkdir(parents=True)
             source = package_dir / "RunTasksAction.kt"
             source.write_text(
-                f"package {OLD}.actions.build\\nimport {OLD}.actions.ActionData\\n",
+                f"package {OLD}.actions.build\nimport {OLD}.actions.ActionData\n",
                 encoding="utf-8",
             )
             plan = migrate.build_plan(root, OLD, NEW, False)
@@ -191,10 +191,10 @@ class PackageMigrationTests(unittest.TestCase):
     def test_default_additional_alias_is_android_zero_studio(self):
         self.assertEqual(migrate.DEFAULT_ADDITIONAL_OLD, ("android.zero.studio",))
         updated, count = migrate.replace_package(
-            "package android.zero.studio\\n", OLD, NEW, migrate.DEFAULT_ADDITIONAL_OLD
+            "package android.zero.studio\n", OLD, NEW, migrate.DEFAULT_ADDITIONAL_OLD
         )
         self.assertEqual(count, 1)
-        self.assertEqual(updated, f"package {NEW}\\n")
+        self.assertEqual(updated, f"package {NEW}\n")
 
     def test_build_directories_are_always_excluded(self):
         with tempfile.TemporaryDirectory() as temp:
