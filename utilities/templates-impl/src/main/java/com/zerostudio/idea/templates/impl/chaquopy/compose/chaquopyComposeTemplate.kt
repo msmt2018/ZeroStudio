@@ -20,24 +20,24 @@ fun chaquopyComposeDemoProject(): ProjectTemplate =
           filter = { it == Language.Kotlin }
         },
     ) {
-  templateName = R.string.template_chaquopy_compose
-  thumb = R.drawable.template_compose_empty_activity
-  description = string.title_template_description_chaquopy_compose
+      templateName = R.string.template_chaquopy_compose
+      thumb = R.drawable.template_compose_empty_activity
+      description = string.title_template_description_chaquopy_compose
 
-  defaultAppModule {
-    isComposeModule = true
-    recipe = createRecipe {
-      sources { writeMainActivity(this, ::mainActivityKt, ::mainActivityJava) }
-      writeChaquopyTemplate(
-          ChaquopyTemplateSpec(
-              uiKind = ChaquopyUiKind.Compose,
-              pythonModuleName = "main",
-              pythonMessageArgument = "Compose Demo",
+      defaultAppModule {
+        isComposeModule = true
+        recipe = createRecipe {
+          sources { writeMainActivity(this, ::mainActivityKt, javaSrc = { "" }) }
+          writeChaquopyTemplate(
+              ChaquopyTemplateSpec(
+                  uiKind = ChaquopyUiKind.Compose,
+                  pythonModuleName = "main",
+                  pythonMessageArgument = "Compose Demo",
+              )
           )
-      )
+        }
+      }
     }
-  }
-}
 
 private fun com.zerostudio.idea.templates.base.AndroidModuleTemplateBuilder.mainActivityKt() =
     """package ${data.packageName}
@@ -57,7 +57,6 @@ import com.chaquo.python.android.AndroidPlatform
 class MainActivity : AppCompatActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
-
     Python.start(AndroidPlatform(this))
     val message = Python.getInstance().getModule("main").callAttr("get_message", "Compose Demo").toString()
 
@@ -68,25 +67,6 @@ class MainActivity : AppCompatActivity() {
         }
       }
     }
-  }
-}
-"""
-
-private fun com.zerostudio.idea.templates.base.AndroidModuleTemplateBuilder.mainActivityJava() =
-    """package ${data.packageName};
-
-import android.os.Bundle;
-import android.widget.TextView;
-import androidx.appcompat.app.AppCompatActivity;
-import com.chaquo.python.Python;
-
-public class MainActivity extends AppCompatActivity {
-  @Override
-  protected void onCreate(Bundle savedInstanceState) {
-    super.onCreate(savedInstanceState);
-    TextView textView = new TextView(this);
-    textView.setText(Python.getInstance().getModule("main").callAttr("get_message", "Compose Java host").toString());
-    setContentView(textView);
   }
 }
 """
