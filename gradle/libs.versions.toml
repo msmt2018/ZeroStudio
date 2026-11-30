@@ -351,7 +351,7 @@ common-org-nanohttpd = { module = "org.nanohttpd:nanohttpd", version.ref = "orgN
 common-com-squareup-javapoet = { module = "com.squareup:javapoet", version = "1.13.0" }
 common-net-ltgt-gradle-incap = { module = "net.ltgt.gradle.incap:incap", version.ref = "incap" }
 common-net-ltgt-gradle-incap-processor = { module = "net.ltgt.gradle.incap:incap-processor", version.ref = "incap" }
-common-asm = { module = "org.ow2.asm:asm", version = "9.7.1" }
+common-asm = { module = "org.ow2.asm:asm", version = "9.11.1" }
 guava-listenablefuture = { module = "com.google.guava:listenablefuture", version = "9999.0-empty-to-avoid-conflict-with-guava" }
 
 # AndroidX 相关sdk
