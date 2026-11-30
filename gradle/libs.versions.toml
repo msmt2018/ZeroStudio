@@ -159,7 +159,7 @@ libsu = "6.0.0"
 # - bcprov-jdk15to18: BouncyCastle, TLS 加密用
 # - spake2-android: SPAKE2 配对协议 (WiFi ADB Pairing)
 # - sun-security-android: sun.security 替代实现 (libadb 需要)
-bcprov-jdk15to18 = "1.85"
+bcprov-jdk15to18 = "1.87"
 spake2-android = "-SNAPSHOT"
 sun-security-android = "1.1"
 
