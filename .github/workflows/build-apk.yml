@@ -10,6 +10,12 @@ on:
   push:
     branches:
       - main
+  pull_request:
+    branches:
+      - main
+    paths:
+      - gradle/libs.versions.toml
+      - renovate.json
   workflow_dispatch:
     inputs:
       build_type:
@@ -366,6 +372,30 @@ jobs:
             # build-deps is a dependency composite build, not a second app test target.
             run_gradle ./gradlew --no-daemon --max-workers=2 --continue connectedCheck connectedDebugAndroidTest connectedReleaseAndroidTest
             exit "$status"
+
+
+  # SDK dependency updates are grouped into one Renovate PR. Merge only after
+  # both the APK build and the complete verification job have succeeded.
+  merge-sdk-updates:
+    name: Automatically merge verified SDK library updates
+    if: >-
+      github.event_name == 'pull_request' &&
+      startsWith(github.head_ref, 'renovate/') &&
+      contains(github.event.pull_request.labels.*.name, 'sdk-library')
+    needs:
+      - build
+      - tests
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Merge the verified SDK update pull request
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          gh pr merge "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --squash --delete-branch
 
       - name: Upload test reports
         if: always()
