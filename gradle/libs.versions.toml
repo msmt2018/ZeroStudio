@@ -10,7 +10,7 @@ aaptCompiler = "8.13.0"
 androidToolsCommon = "31.4.1"
 androidToolsCommonB = "31.2.2"
 jetbrainsAnnotations = "24.1.0"
-checkerFramework = "3.49.5"
+checkerFramework = "3.55.1"
 # proto 相关
 protobufVersion = "4.33.0"
 
