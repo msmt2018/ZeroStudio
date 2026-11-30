@@ -9,10 +9,10 @@ aapt2-proto = "8.3.0-10880808"
 aaptCompiler = "8.13.0"
 androidToolsCommon = "31.13.2"
 androidToolsCommonB = "31.13.2"
-jetbrainsAnnotations = "24.1.0"
-checkerFramework = "3.55.1"
+jetbrainsAnnotations = "26.1.0"
+checkerFramework = "4.4.0"
 # proto 相关
-protobufVersion = "4.33.0"
+protobufVersion = "4.36.2"
 
 # Kotlin相关
 kotlin = "2.4.21"
@@ -86,7 +86,7 @@ barcodeScanning = "17.3.0"
 
 # common
 soraEditor = "0.23.6"
-lottie-animation = "6.6.10"
+lottie-animation = "6.7.1"
 io-markwon = "4.6.2"
 koin-bom = "4.2.2"
 retrofit = "3.0.0"
@@ -94,11 +94,11 @@ iorealm = "10.19.0"
 slf4j-api = "2.0.20"
 jrubyJoni = "2.2.12"
 orgEclipseJdtAnnotation = "2.4.100"
-snakeyamlEngine = "2.10"
+snakeyamlEngine = "3.2"
 bcrypt = "0.10.2"
-lsp4jVersion = "0.24.0"
-exposedVersion = "0.61.0"
-jmhVersion = "1.20"
+lsp4jVersion = "1.0.0"
+exposedVersion = "1.6.1"
+jmhVersion = "1.37"
 org-apache-compress = "1.28.0"
 org-tukaani-tarxz = "1.12"
 commonsIo = "2.22.0"
@@ -108,10 +108,10 @@ preferenceKtx = "1.2.1"
 zoomage = "1.3.1"
 colorpickerview = "2.3.0"
 commonsText = "1.15.0"
-logback = "1.5.34"
-io-ktor = "3.2.3"
+logback = "1.6.8"
+io-ktor = "3.6.2"
 glide = "4.16.0"
-io-coil = "3.4.0"
+io-coil = "3.6.3"
 leakcanary = "2.14"
 jsoup = "1.24.1"
 dav4jvm = "main-SNAPSHOT"
@@ -119,8 +119,8 @@ dom4j = "2.2.0"
 jlatexmath = "1.5"
 ucrop = "2.2.11"
 sonner = "0.4.0"
-sonner-dokar = "0.3.9"
-okhttp = "5.3.2"
+sonner-dokar = "0.5.0"
+okhttp = "5.5.1"
 mcp = "0.16.0"
 pebble = "4.2.0"
 quickjs = "3.2.3"
@@ -139,8 +139,8 @@ huge-icons = "1.5"
 jmdns = "3.6.5"
 slf4j-android = "1.7.36"
 sqlite-android = "-SNAPSHOT"
-sqlite-vector = "0.9.95"
-floatingx = "2.3.7"
+sqlite-vector = "1.2.0"
+floatingx = "3.0.0"
 fernFlowerVersion = "243.22562.218"
 matrix = "2.1.0"
 
@@ -183,7 +183,7 @@ sun-security-android = "1.1"
 #                 metadata 2.2.0)。这是同时满足两项约束的最佳版本。
 # 根 build.gradle.kts 中的 resolutionStrategy.force(kotlin-metadata-jvm:2.4.21)
 # 作为双重保险保留 (防止传递依赖把版本拉偏)。
-hilt = "2.58"
+hilt = "2.60.1"
 hiltExt = "1.4.0"
 # 显式强制 kotlin-metadata-jvm 版本 (Dagger 2.57+ unshaded 后可作为普通依赖覆盖)
 # 必须与项目 Kotlin 版本 (2.4.21) 对齐, 才能读取 metadata 2.2.0
@@ -191,7 +191,7 @@ kotlinMetadataJvm = "2.4.21"
 nayukiQR = "1.8.0"
 # shapeindicators 已移除: 所有版本 (1.0.0~2.1.1) 均要求 SDK 37, 与 AGP 8.13 不兼容
 # shapeindicators = "2.1.1"
-aboutlibraries = "11.6.3"  # 降级: 15.x 需要 AGP 9 + SDK 37, 11.3.0 兼容 SDK 35
+aboutlibraries = "15.3.0"  # 降级: 15.x 需要 AGP 9 + SDK 37, 11.3.0 兼容 SDK 35
 securityCrypto = "1.1.0"
 shizuku = "13.1.5"
 
@@ -206,7 +206,7 @@ com-github-Juniversalchardet = "2.5.0"
 junit = "4.13.2"
 androidxTestExtJunit = "1.3.0"
 espressoCore = "3.7.0"
-junit-jupiter = "5.14.5"
+junit-jupiter = "6.1.3"
 
 
 [libraries]
@@ -315,7 +315,7 @@ common-leakcanary = { module = "com.squareup.leakcanary:leakcanary-android", ver
 common-retrofit = { module = "com.squareup.retrofit2:retrofit", version.ref = "retrofit" }
 retrofit-serialization-json = { group = "com.squareup.retrofit2", name = "converter-kotlinx-serialization", version.ref = "retrofit" }
 common-retrofit-gson = { module = "com.squareup.retrofit2:converter-gson", version.ref = "retrofit" }
-common-hiddenApiBypass = { module = "org.lsposed.hiddenapibypass:hiddenapibypass", version = "4.3" }
+common-hiddenApiBypass = { module = "org.lsposed.hiddenapibypass:hiddenapibypass", version = "6.2" }
 common-termuxAmLib = { module = "com.termux:termux-am-library", version = "v2.0.0" }
 common-charts = { module = "com.github.AppDevNext:AndroidChart", version = "3.1.0.31" }
 common-realm-android-library = { group = "io.realm", name = "realm-android-library", version.ref = "iorealm" }
@@ -377,8 +377,8 @@ androidx-nav-fragment = { module = "androidx.navigation:navigation-fragment-ktx"
 androidx-nav-ui = { module = "androidx.navigation:navigation-ui-ktx", version.ref = "androidx-navigation" }
 androidx-navigation-fragment = { module = "androidx.navigation:navigation-fragment", version.ref = "androidx-navigation" }
 androidx-navigation-ui = { module = "androidx.navigation:navigation-ui", version.ref = "androidx-navigation" }
-androidx-tracing = { module = "androidx.tracing:tracing", version = "1.3.0" }
-androidx-tracing-ktx = { module = "androidx.tracing:tracing-ktx", version = "1.3.0" }
+androidx-tracing = { module = "androidx.tracing:tracing", version = "2.0.5" }
+androidx-tracing-ktx = { module = "androidx.tracing:tracing-ktx", version = "2.0.5" }
 androidx-viewpager = { module = "androidx.viewpager:viewpager", version.ref = "androidxViewpager" }
 androidx-viewpager2 = { module = "androidx.viewpager2:viewpager2", version.ref = "androidxViewpager" }
 androidx-window-v1alpha9 = { module = "androidx.window:window", version = "1.5.1" }
@@ -451,7 +451,7 @@ google-auto-value-ap = { module = "com.google.auto.value:auto-value", version = 
 google-auto-service-annotations = { module = "com.google.auto.service:auto-service-annotations", version = "1.1.1" }
 google-auto-service = { module = "com.google.auto.service:auto-service", version = "1.1.1" }
 google-protobuf = { module = "com.google.protobuf:protobuf-javalite", version.ref = "protobufVersion" }
-google-java-format = { module = "com.google.googlejavaformat:google-java-format", version = "1.37.0" }
+google-java-format = { module = "com.google.googlejavaformat:google-java-format", version = "2.0.0" }
 google-flexbox = { module = "com.google.android.flexbox:flexbox", version = "3.0.0" }
 google-findbugs-jsr305 = { group = "com.google.code.findbugs", name = "jsr305", version.ref = "google-findbugsJsr305" }
 com-google-google-accompanist-pager = { group = "com.google.accompanist", name = "accompanist-pager", version.ref = "google-accompanist-pager" }
@@ -462,7 +462,7 @@ firebase-crashlytics = { group = "com.google.firebase", name = "firebase-crashly
 firebase-config = { group = "com.google.firebase", name = "firebase-config" }
 zxing-core = { group = "com.google.zxing", name = "core", version.ref = "zxing" }
 barcode-scanning = { module = "com.google.mlkit:barcode-scanning", version.ref = "barcodeScanning" }
-com-google-protobuf-java-util = {group = "com.google.protobuf", name = "protobuf-java-util", version = "3.18.2"}
+com-google-protobuf-java-util = {group = "com.google.protobuf", name = "protobuf-java-util", version = "4.36.2"}
 
 # AAPT2
 aapt2-common = { module = "com.android.tools:common", version.ref = "androidToolsCommon" }
@@ -487,7 +487,7 @@ xml-xercesImpl = { module = "xerces:xercesImpl", version = "2.12.2" }
 xml-apis = { module = "xml-apis:xml-apis", version = "2.0.2" }
 xml-remark = { module = "com.kotcrab.remark:remark", version = "1.2.0" }
 xml-resolver = { module = "xml-resolver:xml-resolver", version = "1.2" }
-xml-jb-annotations = { module = "org.jetbrains:annotations", version = "24.1.0" }
+xml-jb-annotations = { module = "org.jetbrains:annotations", version = "26.1.0" }
 xml-javax-stream = { module = "zerostudio:javax-stream", version = "1.0" }
 
 # Tests
@@ -504,7 +504,7 @@ tests-androidx-work-testing = { module = "androidx.work:work-testing", version.r
 tests-androidx-espresso-core = { module = "androidx.test.espresso:espresso-core", version.ref = "androidx-espresso" }
 tests-androidx-espresso-contrib = { module = "androidx.test.espresso:espresso-contrib", version.ref = "androidx-espresso" }
 tests-androidx-uiautomator = { module = "androidx.test.uiautomator:uiautomator", version.ref = "androidxUiautomator" }
-tests-mockito-kotlin = { module = "org.mockito.kotlin:mockito-kotlin", version = "5.4.0" }
+tests-mockito-kotlin = { module = "org.mockito.kotlin:mockito-kotlin", version = "6.4.0" }
 tests-mockk = { module = "io.mockk:mockk", version = "1.14.12" }
 tests-barista = { module = "com.adevinta.android:barista", version = "4.3.0" }
 tests-conscrypt-openjdk = { module = "org.conscrypt:conscrypt-openjdk", version = "2.10.0" }
@@ -742,7 +742,7 @@ firebase-crashlytics = { id = "com.google.firebase.crashlytics", version.ref = "
 kotlin-android = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }
 kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
 org-jetbrains-kotlin-plugin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
-org-jetbrains-kotlin-compose = { id = "org.jetbrains.compose", version = "1.11.0" }
+org-jetbrains-kotlin-compose = { id = "org.jetbrains.compose", version = "1.12.2" }
 org-jetbrains-kotlin-plugin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
 
 # github
@@ -755,6 +755,6 @@ aboutlibraries = { id = "com.mikepenz.aboutlibraries.plugin", version.ref = "abo
 
 # other
 maven-publish = { id = "com.vanniktech.maven.publish.base", version.ref = "maven-publish-plugin" }
-com-jaredsburrows-license = { id = "com.jaredsburrows.license", version = "0.8.42" }
-gradle-publish = { id = "com.gradle.plugin-publish", version = "1.2.1" }
+com-jaredsburrows-license = { id = "com.jaredsburrows.license", version = "0.9.91" }
+gradle-publish = { id = "com.gradle.plugin-publish", version = "2.2.1" }
 realm-gradle-plugin = { id = "io.realm:realm-gradle-plugin", version.ref = "iorealm" }
