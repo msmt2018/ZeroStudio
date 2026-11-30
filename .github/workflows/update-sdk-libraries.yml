@@ -31,7 +31,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Run Renovate for the single grouped Gradle SDK update branch
+      - name: Run Renovate for the grouped Gradle SDK update branches
         uses: renovatebot/github-action@v46.3.14
         with:
           configurationFile: renovate.json
