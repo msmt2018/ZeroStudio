@@ -55,7 +55,6 @@ dependencyResolutionManagement {
                   "layoutlib-api",
                   "logback-core",
                   "editor",
-                  "compose-pullrefresh",
                   
                   "soraLanguageTextmate",
                   // "kotlinc",
