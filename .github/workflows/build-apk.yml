@@ -1,9 +1,10 @@
 name: Build Android APK
 
-# Only the newest main-branch build should consume runners; a newer push supersedes older runs.
+# Serialize main-branch builds without cancelling the active build on every Renovate push.
+# GitHub keeps one running and one newest pending run per group; newer pending runs replace older pending runs.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 on:
   push:
