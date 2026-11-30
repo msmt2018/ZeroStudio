@@ -53,7 +53,6 @@ include(
   ":jdt",
   ":layoutlib-api",
   ":logback-core",
-  ":compose-pullrefresh",
     "soraLanguageTextmate",
   ":editor",
   
