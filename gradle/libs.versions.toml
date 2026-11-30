@@ -36,6 +36,7 @@ accompanistSystemuicontroller = "0.36.0"
 
 # androidx相关
 androidxCore = "1.11.0"
+androidxAppcompat = "1.8.0"
 androidx-vectordrawable = "1.2.0"
 androidx-navigation = "2.10.2"
 androidx-work = "2.12.0"
@@ -356,7 +357,7 @@ guava-listenablefuture = { module = "com.google.guava:listenablefuture", version
 
 # AndroidX 相关sdk
 androidx-annotation = { module = "androidx.annotation:annotation", version.ref = "androidxCore" }
-androidx-appcompat = { module = "androidx.appcompat:appcompat", version.ref = "androidxCore" }
+androidx-appcompat = { module = "androidx.appcompat:appcompat", version.ref = "androidxAppcompat" }
 androidx-cardview = { module = "androidx.cardview:cardview", version = "1.0.0" }
 androidx-collection = { module = "androidx.collection:collection", version = "1.7.0" }
 androidx-constraintlayout = { module = "androidx.constraintlayout:constraintlayout", version.ref = "androidConstraintlayout" }
