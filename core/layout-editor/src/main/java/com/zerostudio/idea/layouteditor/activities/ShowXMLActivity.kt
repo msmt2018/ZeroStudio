@@ -8,14 +8,6 @@ import com.zerostudio.idea.layouteditor.databinding.ActivityShowXMLBinding
 import com.zerostudio.idea.layouteditor.utils.SBUtils.Companion.make
 import androidx.core.content.res.ResourcesCompat
 import com.blankj.utilcode.util.ClipboardUtils
-import io.github.rosemoe.sora.langs.textmate.TextMateColorScheme
-import io.github.rosemoe.sora.langs.textmate.TextMateLanguage
-import io.github.rosemoe.sora.langs.textmate.registry.FileProviderRegistry
-import io.github.rosemoe.sora.langs.textmate.registry.GrammarRegistry
-import io.github.rosemoe.sora.langs.textmate.registry.ThemeRegistry
-import io.github.rosemoe.sora.langs.textmate.registry.model.ThemeModel
-import io.github.rosemoe.sora.langs.textmate.registry.provider.AssetsFileResolver
-import org.eclipse.tm4e.core.registry.IThemeSource
 
 class ShowXMLActivity : BaseActivity() {
   private var binding: ActivityShowXMLBinding? = null
@@ -36,19 +28,7 @@ class ShowXMLActivity : BaseActivity() {
       typefaceLineNumber = jetBrainsMono()
       isEditable = false
     }
-    try {
-      loadDefaultThemes()
-      ThemeRegistry.getInstance().setTheme("darcula")
-      loadDefaultLanguages()
-
-      ensureTextmateTheme()
-
-      val editor = binding!!.editor
-      val language = TextMateLanguage.create("text.xml", true)
-      editor.setEditorLanguage(language)
-    } catch (e: Exception) {
-      e.printStackTrace()
-    }
+    // XML preview is read-only plain text.
 
     binding!!.fab.setOnClickListener {
       ClipboardUtils.copyText(binding!!.editor.text.toString())
@@ -74,42 +54,6 @@ class ShowXMLActivity : BaseActivity() {
   override fun onDestroy() {
     binding = null
     super.onDestroy()
-  }
-
-  @Throws(Exception::class)
-  private fun loadDefaultThemes() {
-    // add assets file provider
-    FileProviderRegistry.getInstance()
-        .addFileProvider(AssetsFileResolver(applicationContext.assets))
-
-    val themeRegistry = ThemeRegistry.getInstance()
-    val path = "editor/textmate/darcula.json"
-    themeRegistry.loadTheme(
-        ThemeModel(
-            IThemeSource.fromInputStream(
-                FileProviderRegistry.getInstance().tryGetInputStream(path),
-                path,
-                null,
-            ),
-            "darcula",
-        )
-    )
-
-    themeRegistry.setTheme("darcula")
-  }
-
-  private fun loadDefaultLanguages() {
-    GrammarRegistry.getInstance().loadGrammars("editor/textmate/languages.json")
-  }
-
-  @Throws(Exception::class)
-  private fun ensureTextmateTheme() {
-    val editor = binding!!.editor
-    var editorColorScheme = editor.colorScheme
-    if (editorColorScheme !is TextMateColorScheme) {
-      editorColorScheme = TextMateColorScheme.create(ThemeRegistry.getInstance())
-      editor.colorScheme = editorColorScheme
-    }
   }
 
   private fun jetBrainsMono(): Typeface? {

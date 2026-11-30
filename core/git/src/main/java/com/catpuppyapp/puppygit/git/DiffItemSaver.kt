@@ -138,7 +138,7 @@ data class DiffItemSaver (
         PLScope.scopeTypeInvalid(languageScope)
 
     /**
-     * Releases TextMate language instances when a user changes the scope from the UI.
+     * Releases cached syntax-highlighting state when a user changes the scope from the UI.
      * Background analysis only checks validity and clears cached styles; it must not
      * destroy language instances while an analysis job may still be using them.
      */
