@@ -24,7 +24,6 @@ import com.vanniktech.maven.publish.GradlePlugin
 import com.vanniktech.maven.publish.JavaLibrary
 import com.vanniktech.maven.publish.JavadocJar
 import com.vanniktech.maven.publish.MavenPublishBaseExtension
-import com.vanniktech.maven.publish.SonatypeHost.Companion.S01
 import java.io.File
 import org.gradle.api.GradleException
 import org.gradle.api.Project
@@ -103,7 +102,7 @@ fun Project.configureMavenPublish() {
     }
 
     coordinates(project.group.toString(), project.name, project.publishingVersion)
-    publishToMavenCentral(host = S01)
+    publishToMavenCentral()
     signAllPublications()
 
     if (plugins.hasPlugin("com.android.library")) {
