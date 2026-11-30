@@ -169,7 +169,6 @@ dependencies {
   // implementation("androidx.compose.material:material-pull-refresh:1.6.1")
   implementation(projects.core.resources)
   implementation(libs.common.editor)
-  implementation(libs.common.soraLanguageTextmate)
   implementation(projects.modules.soraOnigurumaNative)
 
   coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5") // 脱糖

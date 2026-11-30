@@ -86,7 +86,6 @@ zxing = "3.5.4"
 barcodeScanning = "17.3.0"
 
 # common
-soraEditor = "0.23.6"
 lottie-animation = "6.7.1"
 io-markwon = "4.6.2"
 koin-bom = "4.2.2"
@@ -224,7 +223,6 @@ composite-jaxp = { module = "com.zerostudio.idea.build:jaxp" }
 composite-jdt = { module = "com.zerostudio.idea.build:jdt" }
 composite-layoutlibApi = { module = "com.zerostudio.idea.build:layoutlib-api" }
 common-editor = { module = "com.zerostudio.idea.build:editor" }
-common-soraLanguageTextmate = { module = "io.github.Rosemoe.sora-editor:language-textmate", version.ref = "soraEditor" }
 composite-java-stubsb = { module = "com.zerostudio.idea.build:java-stubsb" }
 composite-javacb = { module = "com.zerostudio.idea.build:javacb" }
 composite-javapoetb = { module = "com.zerostudio.idea.build:javapoetb" }
@@ -322,7 +320,6 @@ common-charts = { module = "com.github.AppDevNext:AndroidChart", version = "3.1.
 common-realm-android-library = { group = "io.realm", name = "realm-android-library", version.ref = "iorealm" }
 
 #编辑器相关
-common-soraeditor-language-textmate = { module = "io.github.Rosemoe.sora-editor:language-textmate", version.ref = "soraEditor" }
 common-com-airbnb-android-lottie = { module = "com.airbnb.android:lottie", version.ref = "lottie-animation" }
 
 # Markwon
