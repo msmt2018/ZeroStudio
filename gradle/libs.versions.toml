@@ -224,7 +224,7 @@ composite-jaxp = { module = "com.zerostudio.idea.build:jaxp" }
 composite-jdt = { module = "com.zerostudio.idea.build:jdt" }
 composite-layoutlibApi = { module = "com.zerostudio.idea.build:layoutlib-api" }
 common-editor = { module = "com.zerostudio.idea.build:editor" }
-common-soraLanguageTextmate = { module = "io.github.rosemoe:language-textmate", version.ref = "soraEditor" }
+common-soraLanguageTextmate = { module = "io.github.Rosemoe.sora-editor:language-textmate", version.ref = "soraEditor" }
 composite-java-stubsb = { module = "com.zerostudio.idea.build:java-stubsb" }
 composite-javacb = { module = "com.zerostudio.idea.build:javacb" }
 composite-javapoetb = { module = "com.zerostudio.idea.build:javapoetb" }
