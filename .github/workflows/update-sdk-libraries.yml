@@ -7,7 +7,7 @@ on:
       - renovate.json
       - gradle/libs.versions.toml
   schedule:
-    # Weekly dependency discovery; Renovate opens reviewable PRs.
+    # Weekly discovery; all Gradle SDK updates are grouped into one Renovate branch.
     - cron: "17 3 * * 1"
   workflow_dispatch:
 
@@ -31,7 +31,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Run Renovate for the central Gradle version catalog
+      - name: Run Renovate for the single grouped Gradle SDK update branch
         uses: renovatebot/github-action@v46.3.14
         with:
           configurationFile: renovate.json
