@@ -14,8 +14,8 @@
     "sdk-library"
   ],
   "osvVulnerabilityAlerts": true,
-  "prConcurrentLimit": 1,
-  "prHourlyLimit": 1,
+  "prConcurrentLimit": 7,
+  "prHourlyLimit": 7,
   "separateMajorMinor": false,
   "rangeStrategy": "replace",
   "packageRules": [
@@ -23,18 +23,42 @@
       "matchManagers": [
         "gradle"
       ],
-      "groupName": "All Gradle SDK libraries",
-      "groupSlug": "all-gradle-sdk-libraries"
+      "groupName": "Other Gradle SDK libraries",
+      "groupSlug": "other-gradle-sdk-libraries"
     },
     {
-      "matchPackagePrefixes": [
-        "androidx."
+      "groupName": "Kotlin & KSP",
+      "matchPackageNames": [
+        "/^org\\.jetbrains\\.kotlin/",
+        "/^com\\.google\\.devtools\\.ksp/"
+      ]
+    },
+    {
+      "matchPackageNames": [
+        "androidx.{/,}**"
       ],
       "registryUrls": [
         "https://dl.google.com/dl/android/maven2/"
       ]
     },
     {
+      "groupName": "Jetpack Compose",
+      "matchPackageNames": [
+        "/^androidx\\.compose\\./",
+        "/^androidx\\.activity:/",
+        "/^androidx\\.navigation3:/"
+      ]
+    },
+    {
+      "groupName": "Android Gradle Plugin",
+      "matchPackageNames": [
+        "com.android.tools.build:gradle",
+        "com.android.tools.build:gradle-api",
+        "com.android.tools.build:builder"
+      ]
+    },
+    {
+      "groupName": "Google Maven",
       "matchPackageNames": [
         "/^com\\.android\\.tools:/",
         "/^com\\.google\\.android\\./",
@@ -46,8 +70,9 @@
       ]
     },
     {
-      "matchPackagePrefixes": [
-        "com.github."
+      "groupName": "JitPack",
+      "matchPackageNames": [
+        "com.github.{/,}**"
       ],
       "registryUrls": [
         "https://jitpack.io"
@@ -61,5 +86,5 @@
   "ignoreDeps": [
     "com.vanniktech:gradle-maven-publish-plugin"
   ],
-  "branchConcurrentLimit": 1
+  "branchConcurrentLimit": 7
 }
