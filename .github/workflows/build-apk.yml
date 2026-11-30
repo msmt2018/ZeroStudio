@@ -374,6 +374,23 @@ jobs:
             exit "$status"
 
 
+      - name: Upload test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: zerostudio-test-reports
+          path: |
+            **/build/test-results/**
+            **/build/reports/tests/**
+            **/build/reports/androidTests/**
+            **/build/reports/lint-results*.html
+            **/build/reports/lint-results*.sarif
+            **/build/intermediates/lint_intermediate_text_report/**
+            **/build/outputs/androidTest-results/**
+            **/build/outputs/connected_android_test_additional_output/**
+          if-no-files-found: warn
+          retention-days: 14
+
   # SDK dependency updates are grouped into one Renovate PR. Merge only after
   # both the APK build and the complete verification job have succeeded.
   merge-sdk-updates:
@@ -396,20 +413,3 @@ jobs:
           PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
           gh pr merge "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --squash --delete-branch
-
-      - name: Upload test reports
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: zerostudio-test-reports
-          path: |
-            **/build/test-results/**
-            **/build/reports/tests/**
-            **/build/reports/androidTests/**
-            **/build/reports/lint-results*.html
-            **/build/reports/lint-results*.sarif
-            **/build/intermediates/lint_intermediate_text_report/**
-            **/build/outputs/androidTest-results/**
-            **/build/outputs/connected_android_test_additional_output/**
-          if-no-files-found: warn
-          retention-days: 14
