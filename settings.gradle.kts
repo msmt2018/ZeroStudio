@@ -56,7 +56,6 @@ dependencyResolutionManagement {
                   "logback-core",
                   "editor",
                   
-                  "soraLanguageTextmate",
                   // "kotlinc",
 
               ),
