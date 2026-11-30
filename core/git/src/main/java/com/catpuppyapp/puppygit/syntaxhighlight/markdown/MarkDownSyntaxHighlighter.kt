@@ -4,7 +4,7 @@ import androidx.compose.ui.text.AnnotatedString
 
 /**
  * Markdown preview text adapter.
- * TextMate grammar analysis is removed; original text is delivered unchanged.
+ * grammar-based grammar analysis is removed; original text is delivered unchanged.
  */
 class MarkDownSyntaxHighlighter(
     val text: String,

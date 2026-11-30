@@ -7,7 +7,7 @@ import com.catpuppyapp.puppygit.msg.OneTimeToast
 import com.catpuppyapp.puppygit.syntaxhighlight.base.PLScope
 
 /**
- * Diff hunk adapter. TextMate grammar analysis is removed; normal diff line
+ * Diff hunk adapter. grammar-based grammar analysis is removed; normal diff line
  * styling (added, deleted and context) remains active.
  */
 class HunkSyntaxHighlighter(val hunk: PuppyHunkAndLines) {

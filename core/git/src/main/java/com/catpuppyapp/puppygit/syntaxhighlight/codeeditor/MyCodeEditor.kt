@@ -298,7 +298,7 @@ class MyCodeEditor(
         editorState: TextEditorState,
         plScope: PLScope,
     ) {
-        // No TextMate grammar provider is installed. Clear stale spans and
+        // No grammar-based grammar provider is installed. Clear stale spans and
         // retain scope bookkeeping while rendering the original editor text.
         languageScope = plScope
         release()
@@ -344,7 +344,7 @@ class MyCodeEditor(
 //            old.destroy()
 //        }
 //
-//        myLang = lang
+
 //        this.diagnostics = null
 //
 //        // Setup new one
