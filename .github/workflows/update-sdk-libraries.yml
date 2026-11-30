@@ -6,6 +6,7 @@ on:
     paths:
       - renovate.json
       - gradle/libs.versions.toml
+      - .github/workflows/update-sdk-libraries.yml
   schedule:
     # Weekly discovery; all Gradle SDK updates are grouped into one Renovate branch.
     - cron: "17 3 * * 1"
