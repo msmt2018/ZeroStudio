@@ -242,7 +242,7 @@ constructor(
     this._file = file
   }
 
-  override fun ensureWindowsDismissed() {
+  fun ensureWindowsDismissed() {
     if (_actionsMenu?.isShowing == true) {
       _actionsMenu?.dismiss()
     }
