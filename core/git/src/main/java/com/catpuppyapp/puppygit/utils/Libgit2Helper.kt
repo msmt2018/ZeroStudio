@@ -1,6 +1,7 @@
 package com.catpuppyapp.puppygit.utils
 
 import android.content.Context
+import android.os.Environment
 import com.catpuppyapp.puppygit.constants.Cons
 import com.catpuppyapp.puppygit.constants.SpecialCredential
 import com.catpuppyapp.puppygit.data.entity.CredentialEntity
@@ -5039,7 +5040,7 @@ object Libgit2Helper {
     }
 
     //参数是git仓库下任意路径，可以用这个方法来判断指定目录是否是一个git仓库，是就返回仓库引用，否则返回null
-    fun findRepoByPath(underGitRepoPath:String, cellingDir:String = FsUtils.getExternalStorageRootPathNoEndsWithSeparator()) :Repository? {
+    fun findRepoByPath(underGitRepoPath:String, cellingDir:String = Environment.getExternalStorageDirectory().canonicalPath) :Repository? {
         //最后一个参数是用系统分隔符(linux 是 :, windows可能是 ;)分隔的目录列表，搜索如果遇到上限目录就会停止
         try {  // 如果找到，返回仓库引用，否则返回null
 
