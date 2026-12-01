@@ -15,3 +15,18 @@
 ## Preserved ZeroStudio integration
 
 This is a selective upstream sync, not a wholesale replacement of PuppyGit's application module. ZeroStudio-specific Compose host/runtime initialization, library manifest/build configuration, native-library availability handling, editor integration, and the deliberate removal of TextMate integration are retained.
+
+## Application source synchronization
+
+The following upstream application changes were reviewed and selectively adapted to the library module:
+
+- Recent-file filtering now refreshes after recent-file queries and removes deleted entries from the filtered list in `EditorInnerPage.kt`.
+- The editor recent-file limit documentation is aligned with the actual file-history limit in `settings/Editor.kt`.
+- Changelog text and locale string updates were synchronized where they do not depend on the standalone PuppyGit application shell.
+- `DiffItemSaver.kt` keeps the ZeroStudio Compose-observable style cache and releases cached styles/highlighters when a syntax scope becomes invalid.
+
+## Compatibility boundaries
+
+- Keep the current three-argument `AnalyzeManager.insert/delete` contract. Style receivers continue to be bound by ZeroStudio's existing style-update dispatcher; do not add unsupported parameters to the editor API.
+- Do not restore PuppyGit's TextMate integration (`TextMateUtil`, `TextMateLanguage`, TextMate assets or theme registry). ZeroStudio intentionally removed that integration and uses its own editor/Tree-sitter path.
+- Preserve ZeroStudio's `core/git/build.gradle.kts`, CMake/prebuilt-library handling, JNI loader behavior, Compose host initialization, and editor integration instead of copying the standalone app configuration.
