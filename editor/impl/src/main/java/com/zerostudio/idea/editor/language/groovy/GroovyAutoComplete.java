@@ -18,9 +18,8 @@ package com.zerostudio.idea.editor.language.groovy;
 
 import android.os.Bundle;
 import com.blankj.utilcode.util.StringUtils;
-import com.zerostudio.idea.lsp.models.CompletionItem;
-import com.zerostudio.idea.lsp.models.CompletionItemKind;
-import com.zerostudio.idea.lsp.models.InsertTextFormat;
+import io.github.rosemoe.sora.lang.completion.CompletionItemKind;
+import io.github.rosemoe.sora.lang.completion.SimpleCompletionItem;
 import io.github.rosemoe.sora.lang.completion.CompletionHelper;
 import io.github.rosemoe.sora.lang.completion.CompletionPublisher;
 import io.github.rosemoe.sora.text.CharPosition;
@@ -357,38 +356,31 @@ public class GroovyAutoComplete {
       if (!artifact.toLowerCase(Locale.ROOT).startsWith(prefix.toLowerCase(Locale.ROOT))) {
         continue;
       }
-      final var completionItem = createCompletionItem(artifact);
-      completionItem.setMatchLevel(CompletionItem.matchLevel(artifact, prefix));
-      publisher.addItem(completionItem);
+      publisher.addItem(createCompletionItem(artifact, prefix.length()));
     }
 
     for (String config : CONFIGURATIONS) {
       if (!config.toLowerCase(Locale.ROOT).startsWith(prefix.toLowerCase(Locale.ROOT))) {
         continue;
       }
-      final var completionItem = createCompletionItem(config);
-      completionItem.setMatchLevel(CompletionItem.matchLevel(config, prefix));
-      publisher.addItem(completionItem);
+      publisher.addItem(createCompletionItem(config, prefix.length()));
     }
 
     for (String other : OTHERS) {
       if (!other.toLowerCase(Locale.ROOT).startsWith(prefix.toLowerCase(Locale.ROOT))) {
         continue;
       }
-      final var completionItem = createCompletionItem(other);
-      completionItem.setMatchLevel(CompletionItem.matchLevel(other, prefix));
-      publisher.addItem(completionItem);
+      publisher.addItem(createCompletionItem(other, prefix.length()));
     }
   }
 
-  private CompletionItem createCompletionItem(String itemLabel) {
-    CompletionItem item = new CompletionItem();
-    item.setIdeLabel(itemLabel);
-    item.setDetail("");
-    item.setInsertText(itemLabel);
-    item.setIdeSortText("0" + itemLabel);
-    item.setInsertTextFormat(InsertTextFormat.PLAIN_TEXT);
-    item.setCompletionKind(CompletionItemKind.NONE);
+  private SimpleCompletionItem createCompletionItem(String itemLabel, int prefixLength) {
+    SimpleCompletionItem item =
+        new SimpleCompletionItem(itemLabel, "", prefixLength, itemLabel);
+    item.kind(CompletionItemKind.Text);
+    item.detail = "";
+    item.sortText = "0" + itemLabel;
+    item.filterText = itemLabel;
     return item;
   }
 }
