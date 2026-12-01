@@ -3,7 +3,7 @@ agp = "9.5.0"
 
 #构建系统  >  可以从此获得com.android.tools.build版本信息和source.jar 和javadoc.jar :https://maven.google.com/web/m_index.html?q=aapt#com.android.tools.build
 agp-tooling = "9.3.0-alpha06"
-gradle-tooling = "9.5.1"  #从这里获得最新版本资讯：https://repo.gradle.org/ui/native/libs-releases/org/gradle/gradle-tooling-api/
+gradle-tooling = "9.6.0"  #从这里获得最新版本资讯：https://repo.gradle.org/ui/native/libs-releases/org/gradle/gradle-tooling-api/
 # aapt2
 aapt2-proto = "8.3.0-10880808"
 aaptCompiler = "8.13.0"
