@@ -51,7 +51,7 @@ import org.slf4j.LoggerFactory
  *   indent.lua</a>
  * @author Akash Yadav
  */
-internal class TreeSitterIndentProvider(
+internal class TreeSitterIndentProvider internal constructor(
     private val languageSpec: TreeSitterLanguageSpec,
     private val analyzer: TsAnalyzeWorker,
     private val indentSize: Int,
