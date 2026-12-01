@@ -29,7 +29,7 @@ export android_target_abi=21
 
 # 源码版本
 LIBSSH2_VERSION="1.11.1"
-OPENSSL_VERSION="4.0.0"
+OPENSSL_VERSION="4.0.1"
 LIBGIT2_VERSION="1.9.7"
 
 # ---------- 路径推导 ----------
