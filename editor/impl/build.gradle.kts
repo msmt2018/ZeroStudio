@@ -107,6 +107,7 @@ dependencies {
   implementation(libs.androidx.tracing.ktx)
 
   implementation(libs.common.utilcode)
+  implementation(libs.google.gson)
   implementation(libs.composite.jdt)
 
   implementation(libs.google.material)
@@ -114,10 +115,12 @@ dependencies {
   implementation(projects.annotation.annotations)
   implementation(projects.core.actions)
   implementation(projects.core.common)
+  implementation(projects.core.projects)
   implementation(projects.core.resources)
   implementation(projects.editor.lexers)
   implementation(projects.event.eventbusAndroid)
   implementation(projects.event.eventbusEvents)
+  implementation(projects.utilities.preferences)
   implementation(projects.utilities.shared)
 
   testImplementation(libs.tests.junit)
