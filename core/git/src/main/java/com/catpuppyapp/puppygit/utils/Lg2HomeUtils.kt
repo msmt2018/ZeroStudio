@@ -1,182 +1,134 @@
 package com.catpuppyapp.puppygit.utils
 
 import android.content.Context
+import android.util.Log
 import com.catpuppyapp.puppygit.jni.SshCert
-import com.catpuppyapp.puppygit.play.pro.R
+import com.zerostudio.idea.git.R
 import com.github.git24j.core.Libgit2
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import java.io.File
 
-private const val TAG = "Lg2HomeUtils"
-
+/**
+ * Manages libgit2's home directory and SSH known-hosts files.
+ *
+ * No UI, Activity, Compose state, or application singleton is required.
+ */
 object Lg2HomeUtils {
-//    private val inited = mutableStateOf(false)
-    private const val sshKnownHostsLatestVer = 2 // app bundle known hosts file version
+    private const val TAG = "Lg2HomeUtils"
+    private const val SSH_KNOWN_HOSTS_VERSION = 2
+    private const val HOME_DIR_NAME = "lg2home"
+    private const val SSH_DIR_NAME = ".ssh"
+    private const val KNOWN_HOSTS_FILE_NAME = "known_hosts"
+    private const val KNOWN_HOSTS_VERSION_FILE_NAME = "version_known_hosts"
+    private const val USER_KNOWN_HOSTS_FILE_NAME = "user_known_hosts"
 
-    private const val libgit2HomeDirName = "lg2home"
-    private const val sshDirName = ".ssh"
-    private const val sshKnownHostsFileName = "known_hosts" // app bundle known hosts file
-    private const val sshKnownHostsVersionFileName = "version_known_hosts" // storage version of the file
-    private val known_hostsRawId = R.raw.known_hosts
+    private val lock = Any()
+    private val userKnownHostItems = linkedSetOf<SshCert>()
 
+    @Volatile private var lg2Home: File? = null
+    @Volatile private var sshDir: File? = null
+    @Volatile private var knownHostsFile: File? = null
+    @Volatile private var knownHostsVersionFile: File? = null
+    @Volatile private var userKnownHostsFile: File? = null
 
-    private lateinit var lg2Home: File
-    private lateinit var sshDir: File
-    private lateinit var knownHostsFile:File
-    private lateinit var knownHostsVersionFile:File
+    @Synchronized
+    fun init(homeBaseDirPath: File, appContext: Context) {
+        val home = File(homeBaseDirPath, HOME_DIR_NAME)
+        val ssh = File(home, SSH_DIR_NAME)
+        check(ssh.exists() || ssh.mkdirs()) { "Unable to create SSH directory: $ssh" }
 
+        lg2Home = home
+        sshDir = ssh
+        knownHostsFile = File(ssh, KNOWN_HOSTS_FILE_NAME)
+        knownHostsVersionFile = File(ssh, KNOWN_HOSTS_VERSION_FILE_NAME)
+        userKnownHostsFile = File(ssh, USER_KNOWN_HOSTS_FILE_NAME)
 
-    // user's known_hosts user difference format with well-known know_hosts file, each line is a `SshCert.toDbString()`
-    private const val userSshKnownHostsFileName = "user_known_hosts"  // users known hosts file
-    private lateinit var userKnownHostsFile:File
-    private val userKnownHostItems:MutableSet<SshCert> = mutableSetOf()
-    private val userKnownHostsFileLock:Mutex = Mutex()
-
-    fun init(homeBaseDirPath:File, appContext: Context) {
-//        if(inited.value.not()) {
-//            inited.value = true
-
-        lg2Home=createDirIfNonexists(homeBaseDirPath, libgit2HomeDirName)
-        sshDir=createDirIfNonexists(lg2Home, sshDirName)
-        knownHostsFile = File(sshDir.canonicalPath, sshKnownHostsFileName)
-        knownHostsVersionFile = File(sshDir.canonicalPath, sshKnownHostsVersionFileName)
-        userKnownHostsFile = File(sshDir.canonicalPath, userSshKnownHostsFileName)
-
-        createKnownHostsIfNonExists(appContext)
-
-        // make ssh can find the known_hosts file
-        Libgit2.optsGitOptSetHomedir(lg2Home.canonicalPath)
-
-        // init user's know host file
-        createUserKnownHostsIfNonExists()
-        readItemFromUserKnownHostsFile()
-
-//        }
+        createBundledKnownHostsIfNeeded(appContext)
+        Libgit2.optsGitOptSetHomedir(home.canonicalPath)
+        createUserKnownHostsIfNeeded()
+        readUserKnownHosts()
     }
-    
-    fun getLg2Home():File {
-        if(lg2Home.exists().not()) {
-            lg2Home.mkdirs()
+
+    fun getLg2Home(): File {
+        val home = checkNotNull(lg2Home) { "Lg2HomeUtils.init() must be called first" }
+        if (!home.exists()) check(home.mkdirs()) { "Unable to create libgit2 home: $home" }
+        return home
+    }
+
+    private fun createBundledKnownHostsIfNeeded(context: Context) {
+        val file = checkNotNull(knownHostsFile)
+        val versionFile = checkNotNull(knownHostsVersionFile)
+        val storedVersion = versionFile.takeIf(File::isFile)
+            ?.readText()
+            ?.trim()
+            ?.toIntOrNull()
+
+        if (storedVersion == SSH_KNOWN_HOSTS_VERSION && file.isFile) return
+
+        file.parentFile?.let { parent ->
+            check(parent.exists() || parent.mkdirs()) { "Unable to create SSH directory: $parent" }
         }
-
-        return lg2Home
-    }
-
-    
-    private fun createKnownHostsIfNonExists(appContext: Context) {
-        val verFromFile = readIntVersionFromFile(knownHostsVersionFile)
-        if(verFromFile == sshKnownHostsLatestVer && knownHostsFile.exists()) {
-            return
+        versionFile.delete()
+        context.resources.openRawResource(R.raw.known_hosts).use { input ->
+            file.outputStream().buffered().use { output -> input.copyTo(output) }
         }
-
-        knownHostsFile.parentFile?.mkdirs()
-        knownHostsFile.createNewFile()
-
-        //从app res读取内容到文件
-        FsUtils.copy(appContext.resources.openRawResource(known_hostsRawId), knownHostsFile.outputStream())
-
-        writeIntVersionToFile(knownHostsVersionFile, sshKnownHostsLatestVer)
+        check(file.isFile) { "Bundled known_hosts file was not created" }
+        versionFile.writeText(SSH_KNOWN_HOSTS_VERSION.toString())
     }
 
-    private fun createUserKnownHostsIfNonExists() {
-        if(userKnownHostsFile.exists()) {
-            return
+    private fun createUserKnownHostsIfNeeded() {
+        val file = checkNotNull(userKnownHostsFile)
+        file.parentFile?.let { parent ->
+            check(parent.exists() || parent.mkdirs()) { "Unable to create SSH directory: $parent" }
         }
-
-        // non-exists, create new file
-        userKnownHostsFile.parentFile?.mkdirs()
-        userKnownHostsFile.createNewFile()
-        userKnownHostItems.clear()
+        if (!file.exists()) file.createNewFile()
     }
 
-    private fun readItemFromUserKnownHostsFile(){
-        doJobThenOffLoading {
-            userKnownHostsFileLock.withLock {
-                userKnownHostItems.clear()
+    private fun readUserKnownHosts() {
+        val file = checkNotNull(userKnownHostsFile)
+        synchronized(lock) {
+            userKnownHostItems.clear()
+            if (!file.isFile) return
+            file.useLines { lines ->
+                lines.filter(String::isNotBlank)
+                    .mapNotNull(SshCert::parseDbString)
+                    .forEach(userKnownHostItems::add)
+            }
+        }
+    }
 
-                val f = getUserKnownHostsFile()
-                f.bufferedReader().use {
-                    while(true) {
-                        val line = it.readLine() ?: break
-                        if(line.isBlank()) {
-                            continue
-                        }
+    fun resetUserKnownHostFile() {
+        val file = checkNotNull(userKnownHostsFile) { "Lg2HomeUtils.init() must be called first" }
+        synchronized(lock) {
+            file.writeText("")
+            userKnownHostItems.clear()
+        }
+    }
 
-                        val sshCert = SshCert.parseDbString(line)
-//                        if(sshCert!=null && userKnownHostItems.contains(sshCert).not()) { // for list
-                        if(sshCert != null) {  // for set
-                            userKnownHostItems.add(sshCert)
-                        }
-                    }
+    fun getUserKnownHostsFileItems(): Set<SshCert> =
+        synchronized(lock) { userKnownHostItems.toSet() }
+
+    fun itemInUserKnownHostsFile(item: SshCert): Boolean =
+        synchronized(lock) { item in userKnownHostItems }
+
+    fun addItemToUserKnownHostsFile(item: SshCert) {
+        val file = checkNotNull(userKnownHostsFile) { "Lg2HomeUtils.init() must be called first" }
+        synchronized(lock) {
+            if (!userKnownHostItems.add(item)) return
+            val temporary = File(file.parentFile, "${file.name}.tmp")
+            try {
+                temporary.bufferedWriter().use { writer ->
+                    userKnownHostItems.forEach { writer.append(it.toDbString()).append('\n') }
                 }
-            }
-
-            MyLog.d(TAG, "read user SshCertList from file: size=${userKnownHostItems.size} items=$userKnownHostItems")
-
-        }
-    }
-
-    private fun resetKnownHostFile(appContext: Context){
-        knownHostsFile.delete()
-        createKnownHostsIfNonExists(appContext)
-    }
-
-    fun resetUserKnownHostFile(){
-        doJobThenOffLoading {
-            userKnownHostsFileLock.withLock {
-                userKnownHostsFile.delete()
-                createUserKnownHostsIfNonExists()
-            }
-        }
-    }
-
-//    private fun getKnownHostsFile(appContext: Context):File {
-//        createKnownHostsIfNonExists(appContext)
-//
-//        return knownHostsFile
-//    }
-
-    private fun getUserKnownHostsFile():File {
-        return userKnownHostsFile
-    }
-    
-    fun getUserKnownHostsFileItems():Set<SshCert> {
-        return userKnownHostItems.toSet()
-    }
-
-    fun itemInUserKnownHostsFile(item:SshCert):Boolean{
-        val set = getUserKnownHostsFileItems()
-        val contained = set.contains(item)
-
-        MyLog.d(TAG, "sshCert already contained: $contained, sshCertNeedCheck=$item, allCertCount=${set.size}, allCert=$set")
-
-        return contained
-    }
-
-    private fun writeItemsToUserKnownHostsFile() {
-        // if you want to clear the file, use reset
-        if(userKnownHostItems.isEmpty()) {
-            resetUserKnownHostFile()
-            return
-        }
-
-        doJobThenOffLoading {
-            userKnownHostsFileLock.withLock {
-                userKnownHostsFile.outputStream().bufferedWriter().use { writer->
-                    userKnownHostItems.forEach {
-                        writer.write("${it.toDbString()}\n")
-                    }
+                if (!temporary.renameTo(file)) {
+                    file.writeText(temporary.readText())
+                    temporary.delete()
                 }
+            } catch (error: Exception) {
+                userKnownHostItems.remove(item)
+                temporary.delete()
+                Log.e(TAG, "Unable to persist SSH known-host entry", error)
+                throw error
             }
-        }
-    }
-
-    fun addItemToUserKnownHostsFile(item:SshCert) {
-        // for `Set`, add success, return true, else return false, if true, should write to file
-        if(userKnownHostItems.add(item)) {
-            // user's rules, shouldn't over 1000, so just write all, no need randam access or append to file
-            writeItemsToUserKnownHostsFile()
         }
     }
 }
