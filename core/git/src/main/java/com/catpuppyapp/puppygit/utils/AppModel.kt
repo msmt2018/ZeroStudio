@@ -15,7 +15,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.vectorResource
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.rememberNavController
-import com.catpuppyapp.puppygit.syntaxhighlight.base.TextMateUtil
 import com.catpuppyapp.puppygit.constants.Cons
 import com.catpuppyapp.puppygit.constants.StorageDirCons
 import com.catpuppyapp.puppygit.data.AppContainer
@@ -27,7 +26,7 @@ import com.catpuppyapp.puppygit.dev.lfsTestPassed
 import com.catpuppyapp.puppygit.jni.LibLoader
 import com.catpuppyapp.puppygit.jni.LibgitTwo
 import com.catpuppyapp.puppygit.notification.util.NotifyUtil
-import com.catpuppyapp.puppygit.play.pro.BuildConfig
+import androidx.core.content.pm.PackageInfoCompat
 import com.catpuppyapp.puppygit.play.pro.R
 import com.catpuppyapp.puppygit.screen.shared.SharedState
 import com.catpuppyapp.puppygit.service.HttpService
@@ -67,7 +66,8 @@ object AppModel {
 //    private val inited_2 = mutableStateOf(false)
 //        private val inited_3 = mutableStateOf(false)
 
-    const val appPackageName = BuildConfig.APPLICATION_ID
+    val appPackageName: String
+        get() = realAppContext.packageName
 
     /**
      * 加密凭据用到的主密码，若为空且设置项中的主密码hash不为空，将弹窗请求用户输入主密码，若用户拒绝，将无法使用凭据
@@ -667,8 +667,6 @@ object AppModel {
         }
 
 
-        // init text mate theme and grammers
-        TextMateUtil.doInit(applicationContext)
 
         //初始化与谷歌play的连接，查询支付信息之类的
         //            Billing.init(AppModel.appContext)
@@ -716,12 +714,14 @@ object AppModel {
         return ImageVector.vectorResource(R.drawable.icon_monochrome)
     }
 
-    fun getAppVersionCode():Int {
-        return BuildConfig.VERSION_CODE
+    fun getAppVersionCode(): Int {
+        val packageInfo = realAppContext.packageManager.getPackageInfo(realAppContext.packageName, 0)
+        return PackageInfoCompat.getLongVersionCode(packageInfo).toInt()
     }
 
-    fun getAppVersionName():String {
-        return BuildConfig.VERSION_NAME
+    fun getAppVersionName(): String {
+        val packageInfo = realAppContext.packageManager.getPackageInfo(realAppContext.packageName, 0)
+        return packageInfo.versionName.orEmpty()
     }
 
     fun getAppVersionNameAndCode():String {
