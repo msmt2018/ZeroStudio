@@ -55,6 +55,10 @@ class ProjectTemplateBuilder :
   var hasBaselineProfileModules = false
     private set
 
+  // Flag to track if any modules use the Chaquopy plugin
+  var hasChaquopyModules = false
+    private set
+
   @PublishedApi internal val defModuleTemplate: ModuleTemplate? = null
 
   @PublishedApi internal val modules = mutableListOf<ModuleTemplate>()
