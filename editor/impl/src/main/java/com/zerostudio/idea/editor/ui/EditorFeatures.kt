@@ -88,7 +88,7 @@ class EditorFeatures(var editor: IDEEditor? = null) : IEditor {
     }
   }
 
-  override fun getCursorRange(): Range =
+  override fun getSelectionRange(): Range =
       withEditor {
         val end =
             cursor.right().let { Position(line = it.line, column = it.column, index = it.index) }
