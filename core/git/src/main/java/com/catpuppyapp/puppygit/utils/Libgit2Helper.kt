@@ -40,7 +40,7 @@ import com.catpuppyapp.puppygit.jni.SaveBlobRet
 import com.catpuppyapp.puppygit.jni.SaveBlobRetCode
 import com.catpuppyapp.puppygit.jni.SshAskUserUnknownHostRequest
 import com.catpuppyapp.puppygit.play.pro.R
-import com.catpuppyapp.puppygit.screen.functions.KnownHostRequestStateMan
+import com.catpuppyapp.puppygit.jni.SshKnownHostRequestQueue
 import com.catpuppyapp.puppygit.settings.AppSettings
 import com.catpuppyapp.puppygit.settings.SettingsUtil
 import com.catpuppyapp.puppygit.syntaxhighlight.base.PLScope
@@ -3049,7 +3049,7 @@ object Libgit2Helper {
                     MyLog.d(TAG, "unknown `SshCert` request review: $sshCert")
 
                     doJobThenOffLoading {
-                        KnownHostRequestStateMan.addToList(
+                        SshKnownHostRequestQueue.add(
                             SshAskUserUnknownHostRequest(
                                 sshCert
                             )
