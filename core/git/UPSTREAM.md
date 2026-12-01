@@ -8,6 +8,8 @@
 ## Synchronized files
 
 - libgit2 1.9.7 headers: `src/main/jni/include/git2/common.h`, `version.h`
+- Native dependency versions: OpenSSL `4.0.1`, libssh2 `1.11.1`, libgit2 `1.9.7` (matching PuppyGit upstream `00657bd0ec6513b15ecc43e24676d0966464d97e`).
+- Android native build scripts use ZeroStudio NDK `29.0.14206865` and CMake `3.31.1`.
 - Git24j/JNI leak and error-handling fixes: `j_mappers.c`, `j_odb.c`, `ppgit_libgit_two.c`
 - Native build script: `lib_build_scripts/build_native_libs.sh` now builds libgit2 `1.9.7`, matching the checked-in headers.
 - TLS trust store: `src/main/res/raw/cert_bundle_pem` and `CertMan.currentVersion = 15`.
