@@ -43,12 +43,13 @@ internal inline fun ProjectTemplateBuilder.addBaselineProfileModule(
 ) {
   // 提前收集项目级参数，用于模块数据
   val projectData = data
+  val appPackageName = defModule.packageName
   val moduleData =
       ModuleTemplateData(
           name = name,
           appName = null,
           // baselineprofile 模块的 namespace 与 app 共享一个 packageName（保持一致，便于生成器中引用）
-          packageName = "${projectData.packageName}.baselineprofile",
+          packageName = "$appPackageName.baselineprofile",
           projectDir = projectData.moduleNameToDir(name),
           type = ModuleType.AndroidLibrary,
           language = Language.Kotlin,
@@ -91,12 +92,12 @@ internal inline fun ProjectTemplateBuilder.addBaselineProfileModule(
         writeKtSrc(
             data.packageName,
             "BaselineProfileGenerator",
-            source = { baselineProfileGeneratorSrc(projectData.packageName) },
+            source = { baselineProfileGeneratorSrc(appPackageName) },
         )
         writeKtSrc(
             data.packageName,
             "StartupBenchmarks",
-            source = { startupBenchmarksSrc(projectData.packageName) },
+            source = { startupBenchmarksSrc(appPackageName) },
         )
       }
     }
