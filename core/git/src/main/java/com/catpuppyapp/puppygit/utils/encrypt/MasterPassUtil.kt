@@ -7,8 +7,7 @@ import com.catpuppyapp.puppygit.utils.AppModel
 import com.catpuppyapp.puppygit.utils.HashUtil
 import com.catpuppyapp.puppygit.utils.MyLog
 import com.catpuppyapp.puppygit.utils.pref.PrefMan
-import io.ktor.util.decodeBase64String
-import io.ktor.util.encodeBase64
+import java.util.Base64
 
 object MasterPassUtil {
     private const val TAG = "MasterPassUtil"
@@ -25,7 +24,7 @@ object MasterPassUtil {
             return masterPass
         }
 
-        return masterPass.encodeBase64()
+        return Base64.getEncoder().encodeToString(masterPass.toByteArray(Charsets.UTF_8))
     }
 
     private fun decode(masterPassEncoded:String):String {
@@ -34,7 +33,7 @@ object MasterPassUtil {
             return masterPassEncoded
         }
 
-        return masterPassEncoded.decodeBase64String()
+        return String(Base64.getDecoder().decode(masterPassEncoded), Charsets.UTF_8)
     }
 
     /**
