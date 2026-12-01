@@ -5,8 +5,12 @@ import kotlin.concurrent.thread
 object LfsUtil {
     private const val TAG = "LfsUtil"
 
+    private fun lfsExecutable() = File(AppModel.realAppContext.applicationInfo.nativeLibraryDir, "libgitlfs.so")
+
+    private fun lfsWorkingDirectory() = File(AppModel.realAppContext.filesDir, "bin").apply { mkdirs() }
+
     fun makeGitLfsBinExecutable() {
-        val file = File(FsUtils.getLfsBinPath())
+        val file = lfsExecutable()
         MyLog.d(TAG, "file can execute: ${file.canExecute()}")
         if(!file.canExecute()) {
             val chmodProcess = Runtime.getRuntime().exec(arrayOf("chmod", "+x", file.canonicalPath))
@@ -15,15 +19,15 @@ object LfsUtil {
     }
 
     fun test() {
-        val process = ProcessBuilder(FsUtils.getLfsBinPath(), "--version")
-            .directory(FsUtils.getInnerFilesBinDir())
+        val process = ProcessBuilder(lfsExecutable().canonicalPath, "--version")
+            .directory(lfsWorkingDirectory())
             .start()
         readProcessOutput(process, "test")
     }
 
     fun runGitLfs(repoPath: String) {
         try {
-            val process = ProcessBuilder(FsUtils.getLfsBinPath(), "fetch")
+            val process = ProcessBuilder(lfsExecutable().canonicalPath, "fetch")
                 .directory(File(repoPath))
                 // 注意：这里不要加 redirectErrorStream 了
                 .start()
