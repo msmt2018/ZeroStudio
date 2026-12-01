@@ -19,7 +19,9 @@ import com.catpuppyapp.puppygit.etc.RepoPendingTask
 import com.catpuppyapp.puppygit.etc.Ret
 import com.catpuppyapp.puppygit.git.BranchNameAndTypeDto
 import com.catpuppyapp.puppygit.git.CommitDto
-import com.catpuppyapp.puppygit.git.DiffItemSaver
+import com.catpuppyapp.puppygit.git.GitDiffItem
+import com.catpuppyapp.puppygit.git.GitDiffHunkAndLines
+import com.catpuppyapp.puppygit.git.GitDiffLine
 import com.catpuppyapp.puppygit.git.DrawCommitNode
 import com.catpuppyapp.puppygit.git.FileHistoryDto
 import com.catpuppyapp.puppygit.git.IgnoreItem
@@ -43,7 +45,6 @@ import com.catpuppyapp.puppygit.play.pro.R
 import com.catpuppyapp.puppygit.jni.SshKnownHostRequestQueue
 import com.catpuppyapp.puppygit.settings.AppSettings
 import com.catpuppyapp.puppygit.settings.SettingsUtil
-import com.catpuppyapp.puppygit.syntaxhighlight.base.PLScope
 import com.catpuppyapp.puppygit.template.CommitMsgTemplateUtil
 import com.catpuppyapp.puppygit.utils.cache.CommitCache
 import com.catpuppyapp.puppygit.utils.pref.PrefMan
@@ -531,7 +532,7 @@ object Libgit2Helper {
         }
     }
 
-    //废弃，改用 DiffItemSaver 内部的 getLines()
+    //废弃，改用 GitDiffItem model
     //diff item会把行拼在一起只显示一个行号，不太好，处理一下
     //参数说明：lineStartNum就是diffitem的行号，实际上是连续行的起始行号；originType就是 + - 这类代表添加删除行的符号；content就是diffItem的content
     //举例：输入 12、+、 ["line1content","line2content","line3content"]，返回["+12:line1content", "+13:line2content","+14:line3content"]
@@ -1538,12 +1539,11 @@ object Libgit2Helper {
         checkChannelSizeLimit:Long,  // only work when `loadChannel` is not null
         // loadChannelLock:Mutex?,
 
-        languageScope: PLScope = PLScope.AUTO
-    ):DiffItemSaver{
+    ):GitDiffItem{
         val funName = "getSingleDiffItem"
         MyLog.d(TAG, "#$funName(): relativePathUnderRepo=${relativePathUnderRepo}, fromTo=${fromTo}")
 
-        val diffItem = DiffItemSaver(relativePathUnderRepo = relativePathUnderRepo, fromTo = fromTo, languageScope = Box(languageScope))
+        val diffItem = GitDiffItem(relativePathUnderRepo = relativePathUnderRepo, fromTo = fromTo)
 
         val options = Diff.Options.create()
 
@@ -1682,7 +1682,7 @@ object Libgit2Helper {
             val hunkInfo = patch.getHunk(i) ?:continue
             val hunk = hunkInfo.hunk
             val lineCnt = hunkInfo.lines
-            val hunkAndLines = PuppyHunkAndLines(diffItem)
+            val hunkAndLines = GitDiffHunkAndLines(diffItem)
             hunkAndLines.hunk.header = hunk.header
 
 //                    libgit2 1.7.1 ，经过测试，我发现其计算的header长度不对，该在 @@结束，
@@ -1717,7 +1717,7 @@ object Libgit2Helper {
 
                 val line = patch.getLineInHunk(i, j)?:continue
 
-                val pLine = PuppyLine()
+                val pLine = GitDiffLine()
                 //先检查文件大小是否超了
                 pLine.contentLen = line.contentLen
                 contentLenSum+=pLine.contentLen
@@ -1793,7 +1793,7 @@ object Libgit2Helper {
 
                 //20240618新增：实现增量diff相关代码
                 //20250608更新：优化添加和删除行的默认匹配策略，不再简单根据行号匹配
-                hunkAndLines.addLine(pLine, diffItem.changeType)
+                hunkAndLines.addLine(pLine)
             }
         }
 
