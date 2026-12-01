@@ -16,8 +16,8 @@ import com.catpuppyapp.puppygit.utils.AppModel
 private const val hahaNoteLink = "https://github.com/catpuppyapp/HahaNote-Release"
 
 private val changelog = """
-- update bundled certs
-- 更新内置证书
+- update tls cert
+- 更新tls证书
 """.trimIndent()
 
 

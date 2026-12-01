@@ -1,4 +1,5 @@
 <resources>
+    <string name="app_name">PuppyGit</string>
     <string name="menu">القائمة</string>
     <string name="close">إغلاق</string>
     <string name="back">رجوع</string>

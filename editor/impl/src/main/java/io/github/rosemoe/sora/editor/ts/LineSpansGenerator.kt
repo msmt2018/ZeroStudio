@@ -47,7 +47,7 @@ import com.zerostudio.idea.treesitter.TSQueryCursor
 import com.zerostudio.idea.treesitter.TSTree
 import com.zerostudio.idea.treesitter.api.TreeSitterQueryCapture
 import com.zerostudio.idea.treesitter.api.safeExecQueryCursor
-import com.zerostudio.idea.utils.ILogger
+import org.slf4j.LoggerFactory
 import io.github.rosemoe.sora.editor.ts.spans.TsSpanFactory
 import io.github.rosemoe.sora.lang.styling.Span
 import io.github.rosemoe.sora.lang.styling.Spans
@@ -73,7 +73,7 @@ class LineSpansGenerator(
   companion object {
 
     const val CACHE_THRESHOLD = 60
-    private val log = ILogger.newInstance("LineSpansGenerator")
+    private val log = LoggerFactory.getLogger("LineSpansGenerator")
   }
 
   private val caches = mutableListOf<SpanCache>()

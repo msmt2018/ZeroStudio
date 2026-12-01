@@ -21,6 +21,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 import com.catpuppyapp.puppygit.play.pro.R
 import com.catpuppyapp.puppygit.activity.findActivity
+import com.catpuppyapp.puppygit.syntaxhighlight.base.TextMateUtil
 import com.catpuppyapp.puppygit.utils.MyLog
 import com.catpuppyapp.puppygit.utils.pref.PrefMan
 import com.catpuppyapp.puppygit.utils.pref.PrefUtil
@@ -168,6 +169,8 @@ fun PuppyGitAndroidTheme(
     }
 
     // update text mate theme to avoid forget set it before syntax highlight analyze,
+    //   then set theme before analyze or not, will all be fine
+    TextMateUtil.updateTheme(Theme.inDarkTheme)
 
     // actually idk code at below for what purpose, it is bundled when I created the project
     val view = LocalView.current

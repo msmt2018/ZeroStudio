@@ -1,9 +1,12 @@
 package com.catpuppyapp.puppygit.syntaxhighlight.codeeditor
 
 import android.content.Context
+import android.os.Bundle
 import androidx.annotation.WorkerThread
 import androidx.compose.runtime.MutableState
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
 import com.catpuppyapp.puppygit.constants.LineBreak
 import com.catpuppyapp.puppygit.constants.StrCons
 import com.catpuppyapp.puppygit.dto.UndoStack
@@ -13,6 +16,8 @@ import com.catpuppyapp.puppygit.screen.shared.FilePath
 import com.catpuppyapp.puppygit.screen.shared.FuckSafFile
 import com.catpuppyapp.puppygit.settings.SettingsUtil
 import com.catpuppyapp.puppygit.syntaxhighlight.base.PLScope
+import com.catpuppyapp.puppygit.syntaxhighlight.base.PLTheme
+import com.catpuppyapp.puppygit.syntaxhighlight.base.TextMateUtil
 import com.catpuppyapp.puppygit.ui.theme.Theme
 import com.catpuppyapp.puppygit.utils.AppModel
 import com.catpuppyapp.puppygit.utils.Msg
@@ -27,6 +32,9 @@ import io.github.rosemoe.sora.lang.Language
 import io.github.rosemoe.sora.lang.analysis.StyleReceiver
 import io.github.rosemoe.sora.lang.styling.Span
 import io.github.rosemoe.sora.lang.styling.Styles
+import io.github.rosemoe.sora.langs.textmate.TextMateLanguage
+import io.github.rosemoe.sora.text.Content
+import io.github.rosemoe.sora.text.ContentReference
 import io.ktor.util.collections.ConcurrentMap
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
@@ -78,7 +86,7 @@ class MyCodeEditor(
     var languageScope: PLScope = PLScope.NONE
         private set
 
-    var myLang: Language? = null
+    var myLang: TextMateLanguage? = null
 
     //{fieldsId: syntaxHighlightId: AnnotatedString}
     // a fieldsId+syntaxHighlightId can located a AnnotatedString
@@ -248,15 +256,14 @@ class MyCodeEditor(
                 //   不对，好像还是无法解决哪个styles的结果和哪个editor state实例关联的问题。。。。。。。
                 val receiver = genNewStyleDelegate(targetEditorState)
                 try {
-                    language?.analyzeManager?.setReceiver(receiver)
-                    stylesUpdateRequest.act(receiver)
+                    TextMateUtil.setReceiverThenDoAct(language, receiver, stylesUpdateRequest.act)
 
                     if(AppModel.devModeOn) {
                         MyLog.i(TAG, "send syntax highlight analyze request for fieldsId: ${targetEditorState?.fieldsId}")
                     }
                 }catch (e: Exception) {
                     // maybe will got NPE, if language changed to null by a new analyze
-                    MyLog.e(TAG, "#sendUpdateStylesRequest() err: apply language analysis receiver err: targetFieldsId=${receiver.editorState?.fieldsId}, err=${e.stackTraceToString()}")
+                    MyLog.e(TAG, "#sendUpdateStylesRequest() err: call `TextMateUtil.setReceiverThenDoAct()` err: targetFieldsId=${receiver.editorState?.fieldsId}, err=${e.stackTraceToString()}")
 
                 }
             }
@@ -298,30 +305,103 @@ class MyCodeEditor(
         editorState: TextEditorState,
         plScope: PLScope,
     ) {
-        // No grammar-based grammar provider is installed. Clear stale spans and
-        // retain scope bookkeeping while rendering the original editor text.
+        val scopeChanged = plScope != languageScope
         languageScope = plScope
-        release()
+
+        // no highlights or not supported
+//        if(SettingsUtil.isEditorSyntaxHighlightEnabled().not() || PLScope.scopeInvalid(plScope.scope)) {
+        if(PLScope.scopeInvalid(plScope.scope)) {
+            release()
+            return
+        }
+
+        // invalid state, maybe just created, but never used
+        if(editorState.fieldsId.isBlank()) {
+            return
+        }
+
+
+
+        // has cached
+        // 检查是否有cached styles，有则直接应用
+        if(scopeChanged) {
+            release()
+        } else {
+            val cachedStyles = obtainCachedStyles(editorState)
+            if(cachedStyles != null) {
+                // 会在 style receiver收到之后立刻apply，所以这里正常不需要再apply了，但内部会检测，如果已经applied，则不会重复applied，所以这里调用也无妨
+                doJobThenOffLoading {
+                    editorState.applySyntaxHighlighting(cachedStyles)
+                }
+                return
+            }
+        }
+
+
+
+        // do analyze
+        //执行分析
+        // 用editorState.getAllText()获取已\n结尾的文件，这里不要直接读取文件，避免 /r/n，可能导致解析出的索引与editor state实际使用的不匹配
+        val text = editorState.getAllText()
+        // even text is empty, still need create language object
+//        if(text.isEmpty()) {
+//            return
+//        }
+
+//        println("text: $text")
+
+        // if no bug, should not trigger full syntax analyze many times
+        MyLog.i(TAG, "will run full syntax highlighting analyze (at $TAG)")
+
+        PLTheme.updateThemeByAppTheme()
+
+
+//            clearStylesChannel()
+//            sendUpdateStylesRequest(StylesUpdateRequest(ignoreThis = true, editorState, {}))
+//            sendUpdateStylesRequest(StylesUpdateRequest(ignoreThis = false, editorState, {}))
+
+
+
+        // Destroy old one
+        cleanOldLanguage()
+
+
+        // run new analyze
+        val autoComplete = false
+        val lang = TextMateLanguage.create(plScope.scope, autoComplete)
+        myLang = lang
+
+        //BEGIN: don't enable these lines, may cause parse err
+        // x wrong) whatever, we don't use it's indent enter pressed feature
+        // x 理解错了好像) 这些值用来计算缩进的，也可能会按回车有关，比如回车时自动补全注释星号，但我这里不用，所以无所谓，能关则关，减少执行无意义操作
+//            lang.isAutoCompleteEnabled = false  // enable this is fine, and can avoid store identifiers for auto complete (reduce mem use and improve performance), but, already disabled it when create Language, so don't need disable again at here
+//            lang.tabSize = 0  // enable this maybe will cause err when open git config file or other file which have tab size not equals to 0 spaces? I am not sure.
+        //END: don't enable these lines, may cause parse err
+
+        // must set receiver, then do act, else the result will sent to unrelated editor state
+        sendUpdateStylesRequest(
+            stylesUpdateRequest = StylesUpdateRequest(
+                ignoreThis = false,
+                targetEditorState = editorState,
+                act = { styleReceiver -> lang.analyzeManager.reset(ContentReference(Content(text)), Bundle(), styleReceiver) }
+            ),
+            language = lang
+        )
+//            sendUpdateStylesRequest(StylesUpdateRequest(ignoreThis = false, editorState, {}))
+
+//            it.setEditorLanguage(lang)
+//            it.setText(text)
     }
 
     private fun cleanOldLanguage() {
         latestStyles = null
-        val old = myLang
+        val old: Language? = myLang
         myLang = null
-        if (old != null) {
-            old.getFormatter().apply {
-                setReceiver(null)
-                destroy()
-            }
-            old.getAnalyzeManager().apply {
-                setReceiver(null)
-                destroy()
-            }
-            old.destroy()
-        }
+
+        TextMateUtil.cleanLanguage(old)
     }
 
-    //    private fun clearStylesChannel() {
+//    private fun clearStylesChannel() {
 ////        stylesRequestLock.withLock {
 //////            while (stylesUpdateRequestChannel.tryReceive().isSuccess) {}
 ////        }
@@ -344,7 +424,7 @@ class MyCodeEditor(
 //            old.destroy()
 //        }
 //
-
+//        myLang = lang
 //        this.diagnostics = null
 //
 //        // Setup new one
@@ -476,8 +556,17 @@ class MyCodeEditor(
         }
     }
 
-    fun generateAnnotatedStringForLine(textFieldState: MyTextFieldState, spans: List<Span>): AnnotatedString =
-        AnnotatedString(textFieldState.value.text)
+    fun generateAnnotatedStringForLine(textFieldState: MyTextFieldState, spans:List<Span>): AnnotatedString {
+        val rawText = textFieldState.value.text
+
+        return buildAnnotatedString {
+            TextMateUtil.forEachSpanResult(rawText, spans) { start, end, style ->
+                withStyle(style) {
+                    append(rawText.substring(start, end))
+                }
+            }
+        }
+    }
 
 }
 

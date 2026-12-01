@@ -1,4 +1,5 @@
 <resources>
+    <string name="app_name">PuppyGit</string>
     <string name="menu">Меню</string>
     <string name="close">Закрыть</string>
     <string name="back">Назад</string>

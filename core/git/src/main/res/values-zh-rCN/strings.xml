@@ -1,4 +1,5 @@
 <resources>
+    <string name="app_name">小狗Git</string>
     <string name="menu">菜单</string>
     <string name="close">关闭</string>
     <string name="back">返回</string>

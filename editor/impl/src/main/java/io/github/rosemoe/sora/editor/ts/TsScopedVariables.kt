@@ -32,7 +32,7 @@ import com.zerostudio.idea.treesitter.api.TreeSitterNode
 import com.zerostudio.idea.treesitter.api.TreeSitterQueryCapture
 import com.zerostudio.idea.treesitter.api.safeExecQueryCursor
 import com.zerostudio.idea.treesitter.string.UTF16String
-import com.zerostudio.idea.utils.ILogger
+import org.slf4j.LoggerFactory
 import java.util.Stack
 
 private typealias TSNodeIndices = Pair<Int, Int>
@@ -56,7 +56,7 @@ class TsScopedVariables(tree: TSTree, text: UTF16String, val spec: TsLanguageSpe
 
   companion object {
 
-    private val log = ILogger.newInstance("TsScopedVariables")
+    private val log = LoggerFactory.getLogger("TsScopedVariables")
   }
 
   init {

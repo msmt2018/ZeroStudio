@@ -15,6 +15,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.vectorResource
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.rememberNavController
+import com.catpuppyapp.puppygit.syntaxhighlight.base.TextMateUtil
 import com.catpuppyapp.puppygit.constants.Cons
 import com.catpuppyapp.puppygit.constants.StorageDirCons
 import com.catpuppyapp.puppygit.data.AppContainer
@@ -51,10 +52,7 @@ import com.github.git24j.core.Libgit2
 import io.ktor.util.collections.ConcurrentMap
 import kotlinx.coroutines.runBlocking
 import java.io.File
-import java.time.LocalDate
 import java.time.ZoneOffset
-import java.time.format.DateTimeFormatter
-import kotlinx.coroutines.runBlocking
 
 private const val TAG ="AppModel"
 
@@ -69,7 +67,7 @@ object AppModel {
 //    private val inited_2 = mutableStateOf(false)
 //        private val inited_3 = mutableStateOf(false)
 
-  const val appPackageName = BuildConfig.LIBRARY_PACKAGE_NAME
+    const val appPackageName = BuildConfig.APPLICATION_ID
 
     /**
      * 加密凭据用到的主密码，若为空且设置项中的主密码hash不为空，将弹窗请求用户输入主密码，若用户拒绝，将无法使用凭据
@@ -199,11 +197,7 @@ object AppModel {
     private lateinit var logDir: File
     private lateinit var submoduleDotGitBackupDir: File
 
-  /** Helper function to get the current date in YYYYMMDD format. */
-  fun getCurrentDateVersion(): String {
-    val dateFormatter = DateTimeFormatter.ofPattern("yyyyMMdd")
-    return LocalDate.now().format(dateFormatter)
-  }
+
 
     //外部不应该直接获取此文件，此文件应通过DebugModeManager的setOn/Off方法维护
 //    private lateinit var debugModeFlagFile:File
@@ -673,6 +667,8 @@ object AppModel {
         }
 
 
+        // init text mate theme and grammers
+        TextMateUtil.doInit(applicationContext)
 
         //初始化与谷歌play的连接，查询支付信息之类的
         //            Billing.init(AppModel.appContext)
@@ -720,13 +716,13 @@ object AppModel {
         return ImageVector.vectorResource(R.drawable.icon_monochrome)
     }
 
-  fun getAppVersionCode(): Int {
-    return getCurrentDateVersion().toInt()
-  }
+    fun getAppVersionCode():Int {
+        return BuildConfig.VERSION_CODE
+    }
 
-  fun getAppVersionName(): String {
-    return getCurrentDateVersion()
-  }
+    fun getAppVersionName():String {
+        return BuildConfig.VERSION_NAME
+    }
 
     fun getAppVersionNameAndCode():String {
         return getAppVersionName()+"v"+getAppVersionCode()
@@ -1042,173 +1038,6 @@ object AppModel {
 //        runBlocking{AppModel.init_2()}
         reloadTimeZone(AppSettings())
         AppModel.init_3()
-    }
-
-    /**
-     * AndroidIDE 专用初始化 — 使用真实 app 路径 (非 Composable)。
-     *
-     * 与 [init_forPreview] 的区别:
-     * - 路径使用 AndroidIDE app 真实目录 (externalFilesDir 等), 而非假路径 /test_android_preview
-     * - 不调用 [init_3] (navController/scrollBehavior 由调用方 Composable 设置)
-     * - 不调用 [init_2] (SettingsUtil/CertMan 等, 可按需后续补)
-     *
-     * 调用方应在 Composable 中:
-     * 1. 先调本方法 (或通过 [PuppyGitIntegration.ensureReadyForAndroidIDE])
-     * 2. 再用 `rememberNavController()` 设置 `AppModel.navController`
-     * 3. 用 `TopAppBarDefaults.enterAlwaysScrollBehavior()` 设置 `AppModel.homeTopBarScrollBehavior`
-     *
-     * @param realAppContext AndroidIDE app context (fragment.requireContext() 或 activity)
-     */
-    fun init_forAndroidIDE(realAppContext: Context) {
-        // dbContainer
-        AppModel.dbContainer = AppDataContainer(realAppContext)
-
-        AppModel.devModeOn = PrefUtil.getDevMode(realAppContext)
-        AppModel.realAppContext = realAppContext
-        AppModel.masterPassword.value = MasterPassUtil.get(realAppContext)
-
-        // 真实路径 (复用 init_1 的路径辅助函数)
-        val externalFilesDir = getExternalFilesIfErrGetInnerIfStillErrThrowException(realAppContext)
-        val externalCacheDir = getExternalCacheDirIfErrGetInnerIfStillErrThrowException(realAppContext)
-        val innerDataDir = getInnerDataDirOrThrowException(realAppContext)
-        AppModel.externalFilesDir = externalFilesDir
-        AppModel.externalCacheDir = externalCacheDir
-        AppModel.innerDataDir = innerDataDir
-        AppModel.innerCacheDir = getInnerCacheDirOrNull(realAppContext)
-        AppModel.externalDataDir = getExternalDataDirOrNull(realAppContext)
-
-        // repo 和 app 数据目录
-        AppModel.allRepoParentDir = createDirIfNonexists(externalFilesDir, Cons.defaultAllRepoParentDirName)
-        StorageDirCons.DefaultStorageDir.puppyGitRepos.fullPath = AppModel.allRepoParentDir.canonicalPath
-        AppModel.appDataUnderAllReposDir = createDirIfNonexists(AppModel.allRepoParentDir, Cons.defalutPuppyGitDataUnderAllReposDirName)
-        AppModel.logDir = createDirIfNonexists(AppModel.appDataUnderAllReposDir, Cons.defaultLogDirName)
-
-        // 证书目录
-        AppModel.certBundleDir = createDirIfNonexists(AppModel.appDataUnderAllReposDir, CertMan.defaultCertBundleDirName)
-        AppModel.certUserDir = createDirIfNonexists(AppModel.appDataUnderAllReposDir, CertMan.defaultCertUserDirName)
-
-        // 其他工作目录
-        AppModel.fileSnapshotDir = createDirIfNonexists(AppModel.appDataUnderAllReposDir, Cons.defaultFileSnapshotDirName)
-        AppModel.editCacheDir = createDirIfNonexists(AppModel.appDataUnderAllReposDir, Cons.defaultEditCacheDirName)
-        AppModel.patchDir = createDirIfNonexists(AppModel.appDataUnderAllReposDir, Cons.defaultPatchDirName)
-        AppModel.settingsDir = createDirIfNonexists(AppModel.appDataUnderAllReposDir, Cons.defaultSettingsDirName)
-        AppModel.submoduleDotGitBackupDir = createDirIfNonexists(AppModel.appDataUnderAllReposDir, Cons.defaultSubmoduleDotGitFileBakDirName)
-
-        AppModel.exitApp = {}
-
-        reloadTimeZone(AppSettings())
-        // 注意: 不调用 init_3() — navController/scrollBehavior 由 Composable 调用方设置
-    }
-
-    /**
-     * AndroidIDE 专用第二阶段初始化 (异步) — 补充 [init_forAndroidIDE] 未完成的
-     * SettingsUtil/CertMan/Lg2HomeUtils 等运行时基础设施初始化。
-     *
-     * 必须在 [init_forAndroidIDE] 之后调用。因 [SettingsUtil.init] 是 suspend,
-     * 本函数为 suspend, 调用方需在协程中调用 (例如 Fragment.lifecycleScope.launch)。
-     *
-     * 幂等: 内部用 [init2ForAndroidIDEDone] 保证只执行一次。
-     *
-     * 与 puppygit 原生 [init_2] 的区别:
-     * - 不做密码迁移 (已废弃)
-     * - 不做旧设置迁移 (AndroidIDE 首次接入, 无历史数据)
-     */
-    private val init2ForAndroidIDEDone = java.util.concurrent.atomic.AtomicBoolean(false)
-
-    suspend fun init_2_forAndroidIDE() {
-        if (init2ForAndroidIDEDone.get()) return
-        val funName = "init_2_forAndroidIDE"
-        // realAppContext 是 lateinit, 由 init_forAndroidIDE 设置;
-        // 本函数在 ensureReadyForAndroidIDE 之后调用, 此处一定已初始化
-        if (!this::realAppContext.isInitialized) {
-            MyLog.w(TAG, "#$funName skipped: realAppContext not initialized (init_forAndroidIDE not called?)")
-            return
-        }
-        val applicationContext = AppModel.realAppContext
-
-        val settingsSaveDir = AppModel.getOrCreateSettingsDir()
-
-        // 1. SettingsUtil (suspend) — 必须先于其他 init, 因后续 init 依赖 settings 快照
-        try {
-            SettingsUtil.init(settingsSaveDir, useBak = false)
-        } catch (e: Exception) {
-            MyLog.e(TAG, "#$funName init SettingsUtil err: ${e.stackTraceToString()}")
-        }
-
-        val settings = SettingsUtil.getSettingsSnapshot()
-        reloadTimeZone(settings)
-
-        // 2. CertMan — 加载 TLS 证书 (HTTPS clone/fetch/push 必需)
-        try {
-            CertMan.init(applicationContext, AppModel.certBundleDir, AppModel.certUserDir)
-        } catch (e: Exception) {
-            MyLog.e(TAG, "#$funName init CertMan err: ${e.stackTraceToString()}")
-        }
-
-        // 3. Lg2HomeUtils — 初始化 know_hosts (SSH 操作必需)
-        try {
-            Lg2HomeUtils.init(AppModel.appDataUnderAllReposDir, applicationContext)
-        } catch (e: Exception) {
-            MyLog.e(TAG, "#$funName init Lg2HomeUtils err: ${e.stackTraceToString()}")
-        }
-
-        // 4. DevFeature 状态
-        try {
-            DevFeature.singleDiff.state.value = settings.devSettings.singleDiffOn
-            DevFeature.treatNoWordMatchAsNoMatchedForDiff.state.value = settings.devSettings.treatNoWordMatchAsNoMatchedForDiff
-            DevFeature.degradeMatchByWordsToMatchByCharsIfNonMatched.state.value = settings.devSettings.degradeMatchByWordsToMatchByCharsIfNonMatched
-            DevFeature.showMatchedAllAtDiff.state.value = settings.devSettings.showMatchedAllAtDiff
-            DevFeature.legacyChangeListLoadMethod.state.value = settings.devSettings.legacyChangeListLoadMethod
-        } catch (e: Exception) {
-            MyLog.e(TAG, "#$funName init DevFeature err: ${e.stackTraceToString()}")
-        }
-
-        // 5. EditCache
-        try {
-            EditCache.init(
-                enableCache = settings.editor.editCacheEnable,
-                cacheDir = AppModel.getOrCreateEditCacheDir(),
-                keepInDays = settings.editor.editCacheKeepInDays
-            )
-        } catch (e: Exception) {
-            MyLog.e(TAG, "#$funName init EditCache err: ${e.stackTraceToString()}")
-        }
-
-        // 6. SnapshotUtil
-        try {
-            SnapshotUtil.init(
-                enableContentSnapshotForEditorInitValue = settings.editor.enableContentSnapshot || File(AppModel.appDataUnderAllReposDir, FlagFileName.enableContentSnapshot).exists(),
-                enableFileSnapshotForEditorInitValue = settings.editor.enableFileSnapshot || File(AppModel.appDataUnderAllReposDir, FlagFileName.enableFileSnapshot).exists(),
-                enableFileSnapshotForDiffInitValue = settings.diff.createSnapShotForOriginFileBeforeSave
-            )
-        } catch (e: Exception) {
-            MyLog.e(TAG, "#$funName init SnapshotUtil err: ${e.stackTraceToString()}")
-        }
-
-        // 7. FileOpenHistoryMan
-        try {
-            FileOpenHistoryMan.init(
-                saveDir = settingsSaveDir,
-                limit = settings.editor.fileOpenHistoryLimit,
-                requireClearOldSettingsEditedHistory = false
-            )
-        } catch (e: Exception) {
-            MyLog.e(TAG, "#$funName init FileOpenHistoryMan err: ${e.stackTraceToString()}")
-        }
-
-        // 8. StoragePathsMan
-        try {
-            StoragePathsMan.init(
-                saveDir = settingsSaveDir,
-                oldSettingsStoragePaths = null,
-                oldSettingsLastSelectedPath = null
-            )
-        } catch (e: Exception) {
-            MyLog.e(TAG, "#$funName init StoragePathsMan err: ${e.stackTraceToString()}")
-        }
-
-        init2ForAndroidIDEDone.set(true)
-        MyLog.d(TAG, "#$funName done")
     }
 
 

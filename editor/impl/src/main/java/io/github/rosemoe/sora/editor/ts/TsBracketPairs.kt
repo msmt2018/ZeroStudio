@@ -28,7 +28,7 @@ import com.zerostudio.idea.treesitter.TSQueryCursor
 import com.zerostudio.idea.treesitter.TSTree
 import com.zerostudio.idea.treesitter.api.TreeSitterQueryCapture
 import com.zerostudio.idea.treesitter.api.safeExecQueryCursor
-import com.zerostudio.idea.utils.ILogger
+import org.slf4j.LoggerFactory
 import io.github.rosemoe.sora.lang.brackets.BracketsProvider
 import io.github.rosemoe.sora.lang.brackets.PairedBracket
 import io.github.rosemoe.sora.text.Content
@@ -39,7 +39,7 @@ class TsBracketPairs(private val tree: TSTree, private val languageSpec: TsLangu
 
   companion object {
 
-    private val log = ILogger.newInstance("TsBracketPairs")
+    private val log = LoggerFactory.getLogger("TsBracketPairs")
 
     val OPEN_NAME = "editor.brackets.open"
     val CLOSE_NAME = "editor.brackets.close"

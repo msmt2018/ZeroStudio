@@ -26,7 +26,7 @@ import com.zerostudio.idea.treesitter.api.TreeSitterInputEdit
 import com.zerostudio.idea.treesitter.api.TreeSitterQueryCapture
 import com.zerostudio.idea.treesitter.api.safeExecQueryCursor
 import com.zerostudio.idea.treesitter.string.UTF16StringFactory
-import com.zerostudio.idea.utils.ILogger
+import org.slf4j.LoggerFactory
 import io.github.rosemoe.sora.data.ObjectAllocator
 import io.github.rosemoe.sora.editor.ts.spans.TsSpanFactory
 import io.github.rosemoe.sora.lang.analysis.StyleReceiver
@@ -60,7 +60,7 @@ internal class TsAnalyzeWorker(
 
   companion object {
 
-    private val log = ILogger.newInstance("TsAnalyzeWorker")
+    private val log = LoggerFactory.getLogger("TsAnalyzeWorker")
   }
 
   var stylesReceiver: StyleReceiver? = null
