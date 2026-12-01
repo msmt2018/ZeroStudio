@@ -84,7 +84,7 @@ export ANDROID_HOME=$build_root/android-sdk
 export CMAKE_VERSION=3.31.1
 export CMAKE_PATH=$ANDROID_HOME/cmake/$CMAKE_VERSION/bin/cmake
 $CMAKE_PATH --version
-export NDK_VERSION=26.3.11579264
+export NDK_VERSION=29.0.14206865
 export ANDROID_NDK_ROOT=$ANDROID_HOME/ndk/$NDK_VERSION
 export ANDROID_TOOLCHAIN_ROOT=$ANDROID_NDK_ROOT/toolchains/llvm/prebuilt/linux-x86_64
 export PATH=$ANDROID_TOOLCHAIN_ROOT/bin:$PATH
