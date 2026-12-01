@@ -39,11 +39,9 @@ import com.catpuppyapp.puppygit.utils.cache.Cache
 import com.catpuppyapp.puppygit.utils.cache.CommitCache
 import com.catpuppyapp.puppygit.utils.cert.CertMan
 import com.catpuppyapp.puppygit.utils.encrypt.MasterPassUtil
-import com.catpuppyapp.puppygit.utils.fileopenhistory.FileOpenHistoryMan
 import com.catpuppyapp.puppygit.utils.pref.PrefMan
 import com.catpuppyapp.puppygit.utils.pref.PrefUtil
 import com.catpuppyapp.puppygit.utils.saf.SafUtil
-import com.catpuppyapp.puppygit.utils.snapshot.SnapshotUtil
 import com.catpuppyapp.puppygit.utils.storagepaths.StoragePathsMan
 import com.catpuppyapp.puppygit.utils.time.TimeZoneMode
 import com.catpuppyapp.puppygit.utils.time.TimeZoneUtil
@@ -529,47 +527,6 @@ object AppModel {
         //           // val settingsSaveDir = AppModel.getOrCreateSettingsDir()
 
 
-
-        //初始化EditCache
-        try {
-            //当设置项中启用功能时，进一步检查是否存在disable文件，不存在则启用，否则禁用，这样做是为了方便在实现设置页面前进行测试，直接把功能设为开启，然后通过创建删除disable文件控制实际是否开启，测试很方便
-            EditCache.init(
-                enableCache = settings.editor.editCacheEnable,
-                cacheDir = AppModel.getOrCreateEditCacheDir(),
-                keepInDays = settings.editor.editCacheKeepInDays
-            )
-        }catch (e:Exception) {
-            MyLog.e(TAG, "#$funName init EditCache err: "+e.stackTraceToString())
-        }
-
-
-
-        //初始化SnapshotUtil，例如是否启用文件快照和内容快照之类的
-        try {
-            SnapshotUtil.init(
-                enableContentSnapshotForEditorInitValue = settings.editor.enableContentSnapshot || File(AppModel.appDataUnderAllReposDir, FlagFileName.enableContentSnapshot).exists(),
-                enableFileSnapshotForEditorInitValue = settings.editor.enableFileSnapshot || File(AppModel.appDataUnderAllReposDir, FlagFileName.enableFileSnapshot).exists(),
-                enableFileSnapshotForDiffInitValue = settings.diff.createSnapShotForOriginFileBeforeSave
-            )
-        }catch (e:Exception) {
-            MyLog.e(TAG, "#$funName init SnapshotUtil err: "+e.stackTraceToString())
-        }
-
-        try {
-            //clear old settings
-            //                val limit = settings.editor.fileOpenHistoryLimit
-            //                val requireClearSettingsEditedHistory = settings.editor.filesLastEditPosition.isNotEmpty()
-            //                FileOpenHistoryMan.init(limit, requireClearSettingsEditedHistory)
-
-            // no migrate, because settings will move to user-visible puppygit-data dir
-            FileOpenHistoryMan.init(
-                saveDir = settingsSaveDir,
-                limit = settings.editor.fileOpenHistoryLimit,
-                requireClearOldSettingsEditedHistory = false
-            )
-        }catch (e:Exception) {
-            MyLog.e(TAG, "#$funName init FileOpenHistoryMan err: "+e.stackTraceToString())
-        }
 
         try {
             //migrate old settings
