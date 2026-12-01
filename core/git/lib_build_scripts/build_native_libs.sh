@@ -142,6 +142,25 @@ download_src() {
     rm -rf "$build_src/openssl-cmake"
     mv "$build_src/openssl-cmake-${OPENSSL_VERSION}" "$build_src/openssl-cmake"
 
+    # ZeroStudio passes the already extracted OpenSSL source via OPENSSL_SOURCE.
+    # openssl-cmake 4.0.0 nevertheless includes cmake/GetCPM.cmake unconditionally,
+    # which downloads CPM.cmake from GitHub even when no package fetch is needed.
+    # This breaks CI when GitHub returns HTTP errors. Remove only that bootstrap
+    # include; FetchOpenSSL.cmake uses the local source path and never calls CPMAddPackage.
+    local openssl_cmake_lists="$build_src/openssl-cmake/CMakeLists.txt"
+    if [ ! -f "$openssl_cmake_lists" ]; then
+        echo "ERROR: openssl-cmake CMakeLists.txt not found: $openssl_cmake_lists" >&2
+        return 1
+    fi
+    if grep -Fqx 'include(cmake/GetCPM.cmake)' "$openssl_cmake_lists"; then
+        sed -i '/^include(cmake\/GetCPM.cmake)$/d' "$openssl_cmake_lists"
+        echo "Disabled unused CPM bootstrap; OpenSSL source is supplied locally."
+    fi
+    if grep -Fq 'include(cmake/GetCPM.cmake)' "$openssl_cmake_lists"; then
+        echo "ERROR: failed to disable unnecessary CPM bootstrap." >&2
+        return 1
+    fi
+
     echo "Extracting libgit2..."
     tar -xzf "$build_src/libgit2-${LIBGIT2_VERSION}.tar.gz" -C "$build_src"
     rm -rf "$build_src/libgit2"
