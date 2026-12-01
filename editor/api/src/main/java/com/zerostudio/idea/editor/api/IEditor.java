@@ -96,7 +96,7 @@ public interface IEditor {
    *
    * @return The {@link Range} of the cursor.
    */
-  Range getCursorRange();
+  Range getSelectionRange();
   
   /**
    * Get the cursor's position in the form of {@link Position}.
