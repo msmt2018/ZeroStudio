@@ -77,6 +77,9 @@ buildscript {
   }
   dependencies {
     classpath(libs.kotlin.gradle.plugin)
+    // AboutLibraries 15.3.0 resolves Maven parent POMs with Plexus XML pull APIs.
+    // Keep the parser visible to its plugin classloader when resolving library metadata.
+    classpath("org.codehaus.plexus:plexus-utils:3.6.1")
     classpath(libs.nav.safe.args.gradle.plugin)
     classpath("io.realm:realm-gradle-plugin:${libs.versions.iorealm.get()}")
   }
