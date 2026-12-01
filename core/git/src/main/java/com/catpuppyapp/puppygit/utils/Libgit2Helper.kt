@@ -24,8 +24,6 @@ import com.catpuppyapp.puppygit.git.GitDiffLine
 import com.catpuppyapp.puppygit.git.FileHistoryDto
 import com.catpuppyapp.puppygit.git.IgnoreItem
 import com.catpuppyapp.puppygit.git.PatchFile
-import com.catpuppyapp.puppygit.git.PuppyHunkAndLines
-import com.catpuppyapp.puppygit.git.PuppyLine
 import com.catpuppyapp.puppygit.git.PushFailedItem
 import com.catpuppyapp.puppygit.git.ReflogEntryDto
 import com.catpuppyapp.puppygit.git.RemoteAndCredentials
