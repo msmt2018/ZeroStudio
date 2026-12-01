@@ -80,6 +80,15 @@ class ProjectTemplateBuilder :
   }
 
   /**
+   * Returns the data configured for the project's default application module.
+   *
+   * This is public so template implementations in separate modules can derive
+   * generated module namespaces from the app module without accessing internals.
+   */
+  val defaultModuleData: ModuleTemplateData
+    get() = checkNotNull(_defModule) { "Default module template data not set" }
+
+  /**
    * Enable Compose support for the project. This will add the Compose Compiler plugin to the root
    * build.gradle
    */
