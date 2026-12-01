@@ -161,7 +161,7 @@ jobs:
             GRADLE_ARGS=("$BUILD_TYPE")
             echo "Running default APK build type: $BUILD_TYPE"
           fi
-          ./gradlew "${GRADLE_ARGS[@]}" --build-cache --max-workers=2 --console=plain 2>&1 | tee build-apk-gradle.log
+          ./gradlew "${GRADLE_ARGS[@]}" --build-cache --max-workers=2 --stacktrace --console=plain 2>&1 | tee build-apk-gradle.log
 
       - name: Upload APK build diagnostic log
         if: always()
