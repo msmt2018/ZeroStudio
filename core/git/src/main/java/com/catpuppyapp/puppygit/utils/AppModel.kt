@@ -531,14 +531,6 @@ object AppModel {
                 MyLog.e(TAG, "#$funName del expired log files err: "+e.stackTraceToString())
             }
 
-            //删除过期的编辑缓存文件
-            try {
-                EditCache.delExpiredFiles()
-            }catch (e:Exception) {
-                MyLog.e(TAG, "#$funName del expired edit cache files err: "+e.stackTraceToString())
-            }
-
-
         }
 
 
