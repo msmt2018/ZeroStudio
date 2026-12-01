@@ -421,7 +421,7 @@ object AppModel {
         // init lfs
         if(lfsTestPassed && PrefUtil.getGlobalGitConfigLfsEnabled(realAppContext)) {
             try {
-                LibgitTwo.registerLfsFilter(FsUtils.getLfsBinPath())
+                LibgitTwo.registerLfsFilter(File(realAppContext.applicationInfo.nativeLibraryDir, "libgitlfs.so").canonicalPath)
             }catch (e: Exception) {
                 Msg.requireShowLongDuration("register lfs filter failed: ${e.localizedMessage}")
                 MyLog.e(TAG, "register lfs filter failed: ${e.stackTraceToString()}")
@@ -605,9 +605,7 @@ object AppModel {
 
             //删除过期的快照文件
             try {
-                val snapshotKeepInDays = settings.snapshotKeepInDays
-                val snapshotSaveFolder = AppModel.getOrCreateFileSnapshotDir()
-                FsUtils.delFilesOverKeepInDays(snapshotKeepInDays, snapshotSaveFolder, "snapshot folder")
+                // File snapshots belonged to the removed PuppyGit editor layer.
 
                 //                 //   AppModel.getOrCreateFileSnapshotDir()  // is delete expired files, is not del the folder, so no need call this make sure folder exist
             }catch (e:Exception) {
