@@ -96,6 +96,8 @@ dependencies {
   api(projects.editor.api)
 
   implementation(libs.common.editor)
+  implementation(libs.common.kotlin.coroutines.android)
+  implementation(projects.logging.logger)
 
   implementation("com.squareup.okhttp3:okhttp:4.12.0")
   implementation("com.squareup.okio:okio:3.9.0")

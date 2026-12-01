@@ -44,7 +44,7 @@ class YamlLanguage(context: Context) :
    * Determines whether the given character should trigger code completion. CMake identifiers
    * typically consist of letters, numbers, and underscores.
    */
-  override fun checkIsCompletionChar(c: Char): Boolean {
+  fun checkIsCompletionChar(c: Char): Boolean {
     return MyCharacter.isJavaIdentifierPart(c) || c == '_' || c == '-'
   }
 

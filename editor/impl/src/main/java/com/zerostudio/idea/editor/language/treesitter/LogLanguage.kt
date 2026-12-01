@@ -19,7 +19,7 @@ package com.zerostudio.idea.editor.language.treesitter
 
 import android.content.Context
 import com.zerostudio.idea.editor.language.treesitter.TreeSitterLanguage.Factory
-import com.zerostudio.idea.treesitter.log.TSLanguageLog
+import com.zerostudio.idea.treesitter.logcat.TSLanguageLogcat
 
 /**
  * Tree Sitter language implementation for logs.
@@ -27,7 +27,7 @@ import com.zerostudio.idea.treesitter.log.TSLanguageLog
  * @author Akash Yadav
  */
 class LogLanguage(context: Context) :
-    TreeSitterLanguage(context, TSLanguageLog.getInstance(), TS_TYPE) {
+    TreeSitterLanguage(context, TSLanguageLogcat.getInstance(), TS_TYPE) {
 
   companion object {
 

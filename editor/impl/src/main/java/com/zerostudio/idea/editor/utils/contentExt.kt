@@ -119,5 +119,5 @@ fun Content.getLastNodeAtLine(node: TSNode, line: Int, col: Int = Int.MIN_VALUE)
 /** Returns the smallest syntax-tree node containing the requested UTF-16 source position. */
 private fun TSNode.getNodeAt(line: Int, column: Int): TSNode? {
   val point = TSPoint.create(line, column)
-  return descendant(point, point)
+  return getDescendantForPointRange(point, point)
 }

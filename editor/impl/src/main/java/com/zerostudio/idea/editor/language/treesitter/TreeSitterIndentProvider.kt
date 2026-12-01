@@ -95,44 +95,39 @@ class TreeSitterIndentProvider(
       return defaultIndents
     }
 
-    val document = analyzer.document
-    TSParser.create().use { parser ->
-      parser.language = document.parser.language
-      // 升级：接入 tree-sitter 0.27 parser setTimeout，缩进计算在用户交互（如回车）时触发，
-      // 设较短超时防止大文档卡顿；超时 parseString 返回 null → 返回默认缩进（安全降级）。
-      parser.setTimeout(2_000_000L) // 2s
+    val document = analyzer.snapshotDocument() ?: return defaultIndents
+    document.use { snapshot ->
+      TSParser.create().use { parser ->
+        parser.language = snapshot.language
+        // 缩进计算由独立 parser 执行，避免与高亮 worker 的 parser 争用。
+        parser.setTimeout(2_000_000L) // 2s
 
-      var closeTree = true
-      val tree =
-          if (content.documentVersion == document.version) {
-            // avoid converting the content to string if not really needed
-            log.info("Re-using cached tree from document version {}", document.version)
-            closeTree = false
-            document.tree
-          } else {
-            log.info(
-                "Re-parsing content for indentation as document version {} does not match version {}",
-                document.version,
-                content.documentVersion,
-            )
-
-            (document.tree?.copy() ?: return defaultIndents).use { copiedTree ->
-              parser.parseString(copiedTree, content.toString())
+        val tree =
+            if (content.documentVersion == snapshot.version) {
+              log.info("Re-using cached tree snapshot from document version {}", snapshot.version)
+              snapshot.tree
+            } else {
+              log.info(
+                  "Re-parsing content for indentation as document version {} does not match version {}",
+                  snapshot.version,
+                  content.documentVersion,
+              )
+              parser.parseString(snapshot.tree, content.toString())
             }
-          }
 
-      if (tree == null) {
-        log.info("Parsed tree is null, returning default indent: {}", default)
-        return defaultIndents
-      }
-
-      try {
-        return computeIndents(tree, content, positions, defaultIndents).also { indents ->
-          log.debug("Computed indents: {}", indents.joinToString(","))
+        if (tree == null) {
+          log.info("Parsed tree is null, returning default indent: {}", default)
+          return defaultIndents
         }
-      } finally {
-        if (closeTree) {
-          tree.close()
+
+        try {
+          return computeIndents(tree, content, positions, defaultIndents).also { indents ->
+            log.debug("Computed indents: {}", indents.joinToString(","))
+          }
+        } finally {
+          if (tree !== snapshot.tree) {
+            tree.close()
+          }
         }
       }
     }
