@@ -1,13 +1,13 @@
 package com.catpuppyapp.puppygit.utils.cache
 
 import com.catpuppyapp.puppygit.utils.getShortUUID
-import io.ktor.util.collections.ConcurrentMap
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 // `open` make it inheritable
 open class CacheStoreImpl(
-    private val storage:MutableMap<String, Any?> = ConcurrentMap(),
+    private val storage:MutableMap<String, Any?> = ConcurrentHashMap(),
     private val lock: Mutex = Mutex()
 ):CacheStore {
 //    private val storage:MutableMap<String, Any?> = _storage
