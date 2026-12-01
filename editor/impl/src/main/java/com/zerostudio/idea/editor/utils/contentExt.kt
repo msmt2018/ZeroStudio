@@ -18,8 +18,8 @@
 package com.zerostudio.idea.editor.utils
 
 import com.zerostudio.idea.treesitter.TSNode
+import com.zerostudio.idea.treesitter.TSPoint
 import com.zerostudio.idea.treesitter.TSTree
-import com.zerostudio.idea.treesitter.getNodeAt
 import io.github.rosemoe.sora.text.Content
 import io.github.rosemoe.sora.text.TextUtils
 import io.github.rosemoe.sora.util.IntPair
@@ -114,4 +114,10 @@ fun Content.getLastNodeAtLine(node: TSNode, line: Int, col: Int = Int.MIN_VALUE)
 
   // we need the byte offset in the line, so we need to multiply the char offset by 2 (shl 1)
   return node.getNodeAt(line, column)
+}
+
+/** Returns the smallest syntax-tree node containing the requested UTF-16 source position. */
+private fun TSNode.getNodeAt(line: Int, column: Int): TSNode? {
+  val point = TSPoint.create(line, column)
+  return descendant(point, point)
 }
