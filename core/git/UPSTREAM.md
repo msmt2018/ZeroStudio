@@ -1,6 +1,6 @@
 # PuppyGit upstream synchronization
 
-- Upstream repository: https://github.com/msmt2018/PuppyGit
+- Upstream repository: https://github.com/catpuppyapp/PuppyGit
 - Upstream branch: `main`
 - Synced upstream revision: `00657bd0ec6513b15ecc43e24676d0966464d97e`
 - Upstream release metadata: `1.1.5.10` / versionCode `136` (application-only metadata is not copied into this library module).
