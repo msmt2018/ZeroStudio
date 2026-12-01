@@ -111,4 +111,5 @@ dependencies {
   implementation(projects.core.resources)
   implementation(projects.logging.logger)
   implementation(projects.core.projects)
+  implementation(projects.utilities.lookup)
 }
