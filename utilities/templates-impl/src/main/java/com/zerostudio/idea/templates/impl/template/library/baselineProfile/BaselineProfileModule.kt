@@ -43,7 +43,7 @@ internal inline fun ProjectTemplateBuilder.addBaselineProfileModule(
 ) {
   // 提前收集项目级参数，用于模块数据
   val projectData = data
-  val appPackageName = defModule.packageName
+  val appPackageName = defaultModuleData.packageName
   val moduleData =
       ModuleTemplateData(
           name = name,
