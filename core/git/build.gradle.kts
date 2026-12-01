@@ -107,13 +107,6 @@ dependencies {
   implementation("org.snakeyaml:snakeyaml-engine:2.10")
 
   // PuppyGit markdown rendering and file-preview UI dependencies were removed.
-  // ktor for http server (git pull/push api)
-  val ktorVersion = "3.2.2"
-  implementation("io.ktor:ktor-server-core:$ktorVersion")
-  implementation("io.ktor:ktor-server-netty:$ktorVersion")
-  implementation("io.ktor:ktor-serialization-kotlinx-json:$ktorVersion")
-  implementation("io.ktor:ktor-server-content-negotiation:$ktorVersion")
-
   implementation("at.favre.lib:bcrypt:0.10.2")
   implementation("androidx.documentfile:documentfile:1.1.0")
   val lifecycleVersion = "2.9.2"
