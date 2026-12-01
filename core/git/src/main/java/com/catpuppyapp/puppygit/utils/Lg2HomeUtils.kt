@@ -3,7 +3,7 @@ package com.catpuppyapp.puppygit.utils
 import android.content.Context
 import android.util.Log
 import com.catpuppyapp.puppygit.jni.SshCert
-import com.zerostudio.idea.git.R
+import com.catpuppyapp.puppygit.play.pro.R
 import com.github.git24j.core.Libgit2
 import java.io.File
 
