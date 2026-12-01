@@ -315,7 +315,6 @@ common-retrofit = { module = "com.squareup.retrofit2:retrofit", version.ref = "r
 retrofit-serialization-json = { group = "com.squareup.retrofit2", name = "converter-kotlinx-serialization", version.ref = "retrofit" }
 common-retrofit-gson = { module = "com.squareup.retrofit2:converter-gson", version.ref = "retrofit" }
 common-hiddenApiBypass = { module = "org.lsposed.hiddenapibypass:hiddenapibypass", version = "6.2" }
-common-termuxAmLib = { module = "com.termux:termux-am-library", version = "v2.0.0" }
 common-charts = { module = "com.github.AppDevNext:AndroidChart", version = "3.1.0.31" }
 common-realm-android-library = { group = "io.realm", name = "realm-android-library", version.ref = "iorealm" }
 

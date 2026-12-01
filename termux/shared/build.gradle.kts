@@ -42,7 +42,6 @@ dependencies {
   // be looked into
   // noinspection GradleDependency
   implementation(libs.common.io)
-  implementation(libs.common.termuxAmLib)
 
   implementation(projects.core.common)
   implementation(projects.core.resources)
