@@ -36,7 +36,7 @@ export TOOLS=$build_root/tools
 export ANDROID_CMD_TOOLS=$TOOLS/android-cmdline-tools
 export ANDROID_HOME=$build_root/android-sdk
 export CMAKE_VERSION=3.31.1
-export NDK_VERSION=26.3.11579264
+export NDK_VERSION=29.0.14206865
 # 创建目标目录以及依赖目录，虽然后面会删一下cmd tools目录，但这个创建依然是有意义的，意义在于创建依赖目录，所以即使后面会删除cmd tools目录，这条命令也依然应该保留
 mkdir -p $ANDROID_CMD_TOOLS
 mkdir -p $ANDROID_HOME
