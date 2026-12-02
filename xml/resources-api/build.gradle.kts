@@ -27,7 +27,7 @@ plugins {
 android { namespace = "${BuildConfig.packageName}.xml.resapi" }
 
 protobuf {
-  protoc { artifact = "com.google.protobuf:protoc:4.27.0" }
+  protoc { artifact = "com.google.protobuf:protoc:${libs.versions.protobufVersion.get()}" }
 
   generateProtoTasks { all().forEach { it.builtins { id("java") { option("lite") } } } }
 }
