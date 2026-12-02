@@ -23,6 +23,7 @@ import com.zerostudio.idea.actions.ActionData
 import com.zerostudio.idea.actions.ActionItem
 import com.zerostudio.idea.actions.ActionStyle
 import com.zerostudio.idea.actions.EditorRelatedAction
+import com.zerostudio.idea.actions.menu.EditorLineOperations
 import com.zerostudio.idea.resources.R
 
 /**
