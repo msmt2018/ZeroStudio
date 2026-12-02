@@ -24,6 +24,7 @@
   <string name="ktfmt_downloading_msg">Downloading ktfmt formatter…</string>
   <string name="ktfmt_install_success">ktfmt formatter installed successfully.</string>
   <string name="ktfmt_install_failed">Unable to install ktfmt formatter.</string>
+  <string name="ktfmt_formatted_msg">Kotlin source formatted successfully.</string>
   <string name="ktfmt_format_mode_title">Formatting input mode</string>
   <string name="ktfmt_style_title">Formatting style</string>
   <string name="ktfmt_keep_imports_title">Keep imports</string>
