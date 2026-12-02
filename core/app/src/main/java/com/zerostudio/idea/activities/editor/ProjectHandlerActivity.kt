@@ -408,7 +408,7 @@ abstract class ProjectHandlerActivity : BaseEditorActivity() {
       releaseServerListener()
 
       if (result == null || !result.isSuccessful || error != null) {
-        if (!CancelChecker.isCancelled(error)) {
+        if (!error.isCancellationFailure()) {
           log.error("An error occurred initializing the project with Tooling API", error)
         }
 
