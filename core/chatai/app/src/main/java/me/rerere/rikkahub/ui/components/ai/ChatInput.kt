@@ -75,7 +75,7 @@ import androidx.compose.ui.window.DialogProperties
 import com.dokar.sonner.ToastType
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.HazeInput
-import dev.chrisbanes.haze.blur.HazeMaterials
+import dev.chrisbanes.haze.blur.materials.HazeMaterials
 import dev.chrisbanes.haze.blur.hazeBlur
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.collectLatest
