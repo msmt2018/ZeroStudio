@@ -35,7 +35,6 @@ import com.zerostudio.idea.fragments.output.IDELogFragment;
 import com.zerostudio.idea.fragments.toolbox.EditorToolboxFragment;
 // import com.zerostudio.idea.app.MatrixApmPanelFragment;
 import com.zerostudio.idea.BuildConfig;
-import com.zerostudio.idea.termux.TermuxFragment;
 import com.zerostudio.idea.resources.R;
 import com.zerostudio.idea.utils.EditorToolboxActions;
 import java.util.ArrayList;
