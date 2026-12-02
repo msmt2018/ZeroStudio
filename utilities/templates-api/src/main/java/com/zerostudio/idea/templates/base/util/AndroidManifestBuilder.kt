@@ -36,8 +36,6 @@ import com.zerostudio.idea.templates.base.util.AndroidManifestBuilder.Configurat
 import com.zerostudio.idea.templates.base.util.AndroidManifestBuilder.ConfigurationType.MANIFEST_CONTENT
 import com.zerostudio.idea.xml.permissions.Permission
 import java.io.File
-import org.eclipse.lemminx.dom.builder.IndentedXmlBuilder
-import org.eclipse.lemminx.dom.builder.IndentedXmlConfigurator
 
 /**
  * Builder for building `AndroidManifest.xml` file for an Android module.

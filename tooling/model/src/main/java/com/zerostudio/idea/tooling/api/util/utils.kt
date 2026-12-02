@@ -20,10 +20,9 @@ package com.zerostudio.idea.tooling.api.util
 import com.android.builder.model.v2.ide.LibraryType.ANDROID_LIBRARY
 import com.zerostudio.idea.builder.model.DefaultLibrary
 import com.zerostudio.idea.builder.model.UNKNOWN_PACKAGE
-import com.zerostudio.idea.tooling.api.IAndroidProject
 import java.io.File
-import org.eclipse.lemminx.dom.DOMParser
-import org.eclipse.lemminx.uriresolver.URIResolverExtensionManager
+import javax.xml.XMLConstants
+import javax.xml.parsers.DocumentBuilderFactory
 
 /**
  * Find the package name for this library. If this library is not an [ANDROID_LIBRARY] or if error
@@ -50,16 +49,20 @@ fun DefaultLibrary.findPackageName(): String {
   return this.packageName
 }
 
-/** Extracts package name from the given `AndroidManifest.xml` file. */
+/** Extracts the package name from an Android manifest without resolving external entities. */
 fun extractPackageName(manifestFile: File): String? {
-  val content = manifestFile.readText()
-  val document =
-      DOMParser.getInstance()
-          .parse(content, IAndroidProject.ANDROID_NAMESPACE, URIResolverExtensionManager())
-  val manifest = document.children.first { it.nodeName == "manifest" } ?: return null
-  val packageAttr = manifest.attributes.getNamedItem("package")
-  if (packageAttr != null) {
-    return packageAttr.nodeValue
-  }
-  return null
+  return runCatching {
+    val factory = DocumentBuilderFactory.newInstance().apply {
+      isNamespaceAware = true
+      isXIncludeAware = false
+      isExpandEntityReferences = false
+      setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true)
+      setFeature("http://apache.org/xml/features/disallow-doctype-decl", true)
+      setFeature("http://xml.org/sax/features/external-general-entities", false)
+      setFeature("http://xml.org/sax/features/external-parameter-entities", false)
+    }
+    val root = factory.newDocumentBuilder().parse(manifestFile).documentElement
+    if (root == null || root.tagName != "manifest") null
+    else root.getAttribute("package").takeIf(String::isNotBlank)
+  }.getOrNull()
 }

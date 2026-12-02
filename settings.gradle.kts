@@ -245,7 +245,6 @@ include(
     // ":utilities:uidesigner",  //已经完全归档
     // ":utilities:xml-inflater", //归档
     ":xml:aaptcompiler",
-    ":xml:dom",
     ":xml:resources-api",
     ":xml:utils",
     ":xml:vectormaster",

@@ -15,13 +15,9 @@
  *   along with AndroidIDE.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-package org.eclipse.lemminx.dom.builder
+package com.zerostudio.idea.preferences.internal
 
-/**
- * Behavior for empty elements.
- *
- * @author Akash Yadav
- */
+/** Formatting behavior for empty XML elements. */
 enum class EmptyElements {
   Expand,
   Collapse,
