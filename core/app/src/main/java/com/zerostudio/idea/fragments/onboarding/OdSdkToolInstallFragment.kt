@@ -115,7 +115,6 @@ import com.zerostudio.idea.utils.Environment
 import com.zerostudio.idea.utils.executioncommand.TermuxCommand
 import com.zerostudio.idea.utils.flashError
 import com.zerostudio.idea.utils.getConnectionInfo
-import com.termux.app.TermuxInstaller
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
@@ -388,10 +387,8 @@ class OdSdkToolInstallFragment : Fragment(), SlidePolicy {
             installOffline = installOffline,
             onClick = {
               val activity = requireActivity()
-              TermuxInstaller.setupBootstrapIfNeeded(activity) {
-                activity.runOnUiThread {
-                  if (installOffline) showOfflineDialog = true else showActionDialog = true
-                }
+              activity.runOnUiThread {
+                if (installOffline) showOfflineDialog = true else showActionDialog = true
               }
             },
         )
