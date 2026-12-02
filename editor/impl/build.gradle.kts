@@ -115,6 +115,7 @@ dependencies {
   implementation(libs.google.material)
 
   implementation(projects.annotation.annotations)
+  kapt(projects.annotation.processors)
   implementation(projects.core.actions)
   implementation(projects.core.common)
   implementation(projects.core.projects)
