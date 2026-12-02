@@ -26,7 +26,6 @@ dependencies {
   implementation(libs.composite.jaxp)
 
   implementation(libs.common.jsoup)
-  implementation(libs.common.lsp4j.jsonrpc)
   implementation(libs.google.guava)
   implementation(libs.google.gson)
   implementation(libs.xml.remark)
