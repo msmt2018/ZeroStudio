@@ -43,6 +43,7 @@ class ExpandSelectionAction(context: Context, override val order: Int) : EditorR
   }
 
   override suspend fun execAction(data: ActionData): Any {
-    return data.getEditor()?.expandSelection() ?: false
+    val editor = data.getEditor() ?: return false
+    return EditorLineOperations.expandSelection(editor)
   }
 }
