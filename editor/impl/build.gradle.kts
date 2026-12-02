@@ -95,7 +95,6 @@ dependencies {
 
   api(projects.editor.api)
 
-  implementation(libs.common.editor)
   implementation(libs.common.kotlin.coroutines.android)
   implementation(projects.logging.logger)
 
