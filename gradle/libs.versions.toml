@@ -483,8 +483,6 @@ logging-logback-classic = { module = "ch.qos.logback:logback-classic", version.r
 # XML
 xml-xercesImpl = { module = "xerces:xercesImpl", version = "2.12.2" }
 xml-apis = { module = "xml-apis:xml-apis", version = "2.0.2" }
-xml-remark = { module = "com.kotcrab.remark:remark", version = "1.2.0" }
-xml-resolver = { module = "xml-resolver:xml-resolver", version = "1.2" }
 xml-jb-annotations = { module = "org.jetbrains:annotations", version = "26.1.0" }
 xml-javax-stream = { module = "zerostudio:javax-stream", version = "1.0" }
 
