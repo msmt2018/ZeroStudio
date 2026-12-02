@@ -129,7 +129,7 @@ class EditorBuildEventListener : GradleBuildService.EventListener {
     val editorView = act.getCurrentEditor()
     if (editorView != null) {
       val editor = editorView.editor
-      editor?.analyze()
+      editor?.invalidate()
     }
   }
 
