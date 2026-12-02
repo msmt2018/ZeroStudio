@@ -35,9 +35,6 @@ import com.zerostudio.idea.editor.schemes.IDEColorSchemeProvider
 import com.zerostudio.idea.eventbus.events.preferences.PreferenceChangeEvent
 import com.zerostudio.idea.events.AppEventsIndex
 import com.zerostudio.idea.events.EditorEventsIndex
-import com.zerostudio.idea.events.LspApiEventsIndex
-import com.zerostudio.idea.events.LspJavaEventsIndex
-import com.zerostudio.idea.events.LspKotlinEventsIndex
 import com.zerostudio.idea.preferences.internal.DevOpsPreferences
 import com.zerostudio.idea.preferences.internal.GeneralPreferences
 import com.zerostudio.idea.resources.localization.LocaleProvider
@@ -185,9 +182,6 @@ class IDEApplication : BaseApplication() {
     EventBus.builder()
         .addIndex(AppEventsIndex())
         .addIndex(EditorEventsIndex())
-        .addIndex(LspApiEventsIndex())
-        .addIndex(LspJavaEventsIndex())
-        .addIndex(LspKotlinEventsIndex())
         .installDefaultEventBus(true)
 
     EventBus.getDefault().register(this)
