@@ -102,7 +102,7 @@ object PuppyGitIntegration {
   fun ensureReadyForAndroidIDE(context: Context) {
     if (inited.get()) return
     ensureNativeLoaded()
-    AppModel.init_forAndroidIDE(context)
+    AppModel.init_1(realAppContext = context.applicationContext, exitApp = {}, initActivity = false)
     inited.set(true)
   }
 
@@ -122,6 +122,6 @@ object PuppyGitIntegration {
    */
   suspend fun ensureReadyForAndroidIDEAsync() {
     if (!inited.get()) return  // 第一阶段未完成, 无法继续
-    AppModel.init_2_forAndroidIDE()
+    AppModel.init_2()
   }
 }
