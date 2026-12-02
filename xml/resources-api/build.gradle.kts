@@ -32,7 +32,9 @@ protobuf {
     all().forEach { task ->
       task.builtins {
         create("java") { option("lite") }
-        create("kotlin") { option("lite") }
+        // Kotlin generated DSL code is layered on the Java message classes; lite is
+        // selected on the Java builtin above, so the Kotlin builtin needs no option.
+        create("kotlin")
       }
     }
   }
