@@ -18,4 +18,18 @@
 <resources>
   <!--  Required by F-Droid-->
   <string name="app_name" translatable="false">ZeroStudio</string>
+  <!-- ktfmt formatter and preference labels -->
+  <string name="format_ktfmt_settings">Format Kotlin with ktfmt</string>
+  <string name="format_ktfmt_settings_desc">Configure Kotlin source formatting.</string>
+  <string name="ktfmt_downloading_msg">Downloading ktfmt formatter…</string>
+  <string name="ktfmt_install_success">ktfmt formatter installed successfully.</string>
+  <string name="ktfmt_install_failed">Unable to install ktfmt formatter.</string>
+  <string name="ktfmt_format_mode_title">Formatting input mode</string>
+  <string name="ktfmt_style_title">Formatting style</string>
+  <string name="ktfmt_keep_imports_title">Keep imports</string>
+  <string name="ktfmt_keep_imports_desc">Preserve the existing import statements.</string>
+  <string name="ktfmt_editorconfig_title">Use EditorConfig</string>
+  <string name="ktfmt_editorconfig_desc">Read formatting settings from the project EditorConfig file.</string>
+  <string name="ktfmt_quiet_title">Quiet mode</string>
+  <string name="ktfmt_quiet_desc">Suppress non-essential formatter output.</string>
 </resources>
