@@ -862,7 +862,7 @@ object EditorLineOperations {
       } else {
         editor.selectCurrentWord()
         if (!editor.cursor.isSelected) return false
-        currentRange = editor.cursorRange
+        currentRange = editor.cursorRange.toLspRange()
       }
       val startByte = editor.text.getCharIndex(currentRange.start) * 2
       val endByte = editor.text.getCharIndex(currentRange.end) * 2
