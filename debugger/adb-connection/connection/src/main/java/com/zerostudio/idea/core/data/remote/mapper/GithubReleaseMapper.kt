@@ -1,6 +1,6 @@
 package com.zerostudio.idea.core.data.remote.mapper
 
-import com.zerostudio.idea.BuildConfig
+import com.zerostudio.idea.adb.connection.BuildConfig
 import com.zerostudio.idea.core.data.remote.dto.GithubReleaseDto
 import com.zerostudio.idea.core.domain.model.GithubRelease
 import com.zerostudio.idea.core.domain.model.GithubReleaseType

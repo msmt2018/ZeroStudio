@@ -4,7 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.compose.runtime.Stable
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
-import com.zerostudio.idea.BuildConfig
+import com.zerostudio.idea.adb.connection.BuildConfig
 import com.zerostudio.idea.core.domain.model.DownloadState
 import com.zerostudio.idea.core.domain.usecase.DownloadApkUseCase
 import com.zerostudio.idea.settings.data.SettingsKeys

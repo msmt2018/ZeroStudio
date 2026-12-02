@@ -12,6 +12,7 @@
  *   - Hilt DI 模块: DatabaseModule / NetworkModule / RepositoryModule / ShellModule
  */
 
+import com.zerostudio.idea.build.config.BuildConfig
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
 
@@ -27,11 +28,11 @@ plugins {
 }
 
 android {
-    namespace = "com.zerostudio.idea"
+    namespace = "com.zerostudio.idea.adb.connection"
 
 
     defaultConfig {
-        minSdk = 26  
+        minSdk = BuildConfig.minSdk  
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -81,7 +82,7 @@ android {
     }
 
     testOptions {
-        targetSdk = 36
+        targetSdk = BuildConfig.targetSdk
     }
 
     lint {

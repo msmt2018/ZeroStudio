@@ -3,7 +3,7 @@ package com.zerostudio.idea.settings.data.repository
 import android.content.Context
 import com.mikepenz.aboutlibraries.Libs
 import com.mikepenz.aboutlibraries.util.withJson
-import com.zerostudio.idea.R
+import com.zerostudio.idea.adb.connection.R
 import com.zerostudio.idea.settings.domain.model.LibraryItem
 import com.zerostudio.idea.settings.domain.repository.LicensesRepository
 import kotlinx.coroutines.Dispatchers

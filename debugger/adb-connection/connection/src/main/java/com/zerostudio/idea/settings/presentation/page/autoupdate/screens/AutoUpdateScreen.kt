@@ -39,7 +39,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
-import com.zerostudio.idea.BuildConfig
+import com.zerostudio.idea.adb.connection.BuildConfig
 import com.zerostudio.idea.R
 import com.zerostudio.idea.core.common.LocalDialogManager
 import com.zerostudio.idea.core.common.LocalSettings

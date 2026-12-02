@@ -1,6 +1,6 @@
 package com.zerostudio.idea.core.domain.model
 
-import com.zerostudio.idea.R
+import com.zerostudio.idea.adb.connection.R
 
 enum class PaletteStyle(val displayNameResId: Int) {
     TONAL_SPOT(R.string.palette_tonal_spot),

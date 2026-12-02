@@ -46,7 +46,7 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
-import com.zerostudio.idea.BuildConfig
+import com.zerostudio.idea.adb.connection.BuildConfig
 import com.zerostudio.idea.R
 import com.zerostudio.idea.core.common.LocalSettings
 import com.zerostudio.idea.core.common.constants.UrlConst

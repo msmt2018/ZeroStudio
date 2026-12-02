@@ -12,7 +12,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
-import com.zerostudio.idea.R
+import com.zerostudio.idea.adb.connection.R
 
 @SuppressLint("UseCompatLoadingForDrawables")
 @Composable

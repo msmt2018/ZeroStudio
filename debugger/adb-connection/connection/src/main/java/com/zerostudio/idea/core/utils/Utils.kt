@@ -9,7 +9,7 @@ import android.content.ContextWrapper
 import android.content.Intent
 import android.provider.Settings
 import androidx.core.net.toUri
-import com.zerostudio.idea.R
+import com.zerostudio.idea.adb.connection.R
 import com.zerostudio.idea.core.domain.model.SharedTextHolder
 import com.zerostudio.idea.core.presentation.utils.ToastUtils
 
