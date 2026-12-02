@@ -448,6 +448,7 @@ google-auto-value-ap = { module = "com.google.auto.value:auto-value", version = 
 google-auto-service-annotations = { module = "com.google.auto.service:auto-service-annotations", version = "1.1.1" }
 google-auto-service = { module = "com.google.auto.service:auto-service", version = "1.1.1" }
 google-protobuf = { module = "com.google.protobuf:protobuf-javalite", version.ref = "protobufVersion" }
+google-protobuf-kotlin-lite = { module = "com.google.protobuf:protobuf-kotlin-lite", version.ref = "protobufVersion" }
 google-java-format = { module = "com.google.googlejavaformat:google-java-format", version = "2.0.0" }
 google-flexbox = { module = "com.google.android.flexbox:flexbox", version = "3.0.0" }
 google-findbugs-jsr305 = { group = "com.google.code.findbugs", name = "jsr305", version.ref = "google-findbugsJsr305" }
