@@ -15,7 +15,6 @@
  *   along with AndroidIDE.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import com.google.protobuf.gradle.id
 import com.zerostudio.idea.build.config.BuildConfig
 
 plugins {
