@@ -205,8 +205,9 @@ abstract class BaseEditorActivity :
     if (isDestroying || _binding == null) return@MemoryUsageListener
     memoryUsage.forEachValue { proc ->
       _binding?.memUsageView?.chart?.apply {
+        val chartData = data ?: return@apply
         val dataset =
-            (data.getDataSetByIndex(pidToDatasetIdxMap[proc.pid]) as LineDataSet?)
+            (chartData.getDataSetByIndex(pidToDatasetIdxMap[proc.pid]) as LineDataSet?)
                 ?: run {
                   log.error("No dataset found for process: {}: {}", proc.pid, proc.pname)
                   return@forEachValue
@@ -218,7 +219,7 @@ abstract class BaseEditorActivity :
 
         dataset.label = "%s - %.2fMB".format(proc.pname, dataset.entries.last().y)
         dataset.notifyDataSetChanged()
-        data.notifyDataChanged()
+        chartData.notifyDataChanged()
         notifyDataSetChanged()
         invalidate()
       }
