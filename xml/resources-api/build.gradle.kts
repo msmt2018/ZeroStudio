@@ -29,13 +29,21 @@ android { namespace = "${BuildConfig.packageName}.xml.resapi" }
 protobuf {
   protoc { artifact = "com.google.protobuf:protoc:${libs.versions.protobufVersion.get()}" }
 
-  generateProtoTasks { all().forEach { it.builtins { id("java") { option("lite") } } } }
+  generateProtoTasks {
+    all().forEach { task ->
+      task.builtins {
+        create("java") { option("lite") }
+        create("kotlin") { option("lite") }
+      }
+    }
+  }
 }
 
 dependencies {
   api(libs.aapt2.annotations)
   api(libs.aapt2.common)
   api(libs.google.protobuf)
+  api(libs.google.protobuf.kotlin.lite)
 
   api(libs.composite.layoutlibApi)
   api(libs.composite.jaxp)
