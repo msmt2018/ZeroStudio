@@ -596,8 +596,6 @@ jlatexmath-font-greek = { module = "com.github.rikkahub.jlatexmath-android:jlate
 jlatexmath-font-cyrillic = { module = "com.github.rikkahub.jlatexmath-android:jlatexmath-font-cyrillic", version.ref = "jlatexmath" }
 
 # lsp4j 语言服务器
-xmlLsp-org-eclipse-lemminx = { module = "org.eclipse.lemminx:org.eclipse.lemminx", version = "0.31.0" }
-
 
 
 # 其它sdk
