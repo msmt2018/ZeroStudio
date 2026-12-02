@@ -7,7 +7,7 @@ plugins {
 }
 
 android {
-  namespace = "android.studio.layouteditor.vectormaster"
+  namespace = "com.zerostudio.idea.layouteditor.vectormaster"
 
   defaultConfig { minSdk = 26 }
 
