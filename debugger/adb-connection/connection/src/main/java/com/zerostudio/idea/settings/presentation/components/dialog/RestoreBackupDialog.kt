@@ -16,7 +16,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import com.zerostudio.idea.R
+import com.zerostudio.idea.adb.connection.R
 import com.zerostudio.idea.core.presentation.components.buttongroup.OverflowButtonGroup
 import com.zerostudio.idea.core.presentation.components.text.AutoResizeableText
 import com.zerostudio.idea.core.presentation.model.ButtonConfigDefaults

@@ -38,7 +38,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.hilt.navigation.compose.hiltViewModel
-import com.zerostudio.idea.R
+import com.zerostudio.idea.adb.connection.R
 import com.zerostudio.idea.core.common.LocalAnimatedContentScope
 import com.zerostudio.idea.core.common.LocalSharedTransitionScope
 import com.zerostudio.idea.core.common.constants.DEV_EMAIL

@@ -37,7 +37,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.zerostudio.idea.R
+import com.zerostudio.idea.adb.connection.R
 import com.zerostudio.idea.core.presentation.components.dialog.DialogContainer
 import com.zerostudio.idea.core.presentation.components.haptic.withHaptic
 import com.zerostudio.idea.core.presentation.components.text.AutoResizeableText

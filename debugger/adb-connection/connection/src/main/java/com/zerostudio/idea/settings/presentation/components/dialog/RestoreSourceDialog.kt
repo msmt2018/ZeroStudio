@@ -24,7 +24,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import com.zerostudio.idea.R
+import com.zerostudio.idea.adb.connection.R
 import com.zerostudio.idea.core.presentation.components.card.BottomCornerRoundedCard
 import com.zerostudio.idea.core.presentation.components.card.TopCornerRoundedCard
 import com.zerostudio.idea.core.presentation.components.haptic.withHaptic

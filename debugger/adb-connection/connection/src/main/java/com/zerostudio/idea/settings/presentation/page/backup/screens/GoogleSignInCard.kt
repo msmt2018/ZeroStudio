@@ -42,7 +42,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.SubcomposeAsyncImage
-import com.zerostudio.idea.R
+import com.zerostudio.idea.adb.connection.R
 import com.zerostudio.idea.core.presentation.components.card.CustomCard
 import com.zerostudio.idea.core.presentation.components.haptic.withHaptic
 import com.zerostudio.idea.core.presentation.components.text.AutoResizeableText

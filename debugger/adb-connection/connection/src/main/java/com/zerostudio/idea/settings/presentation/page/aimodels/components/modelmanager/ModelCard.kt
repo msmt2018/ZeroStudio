@@ -43,7 +43,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.zerostudio.idea.R
+import com.zerostudio.idea.adb.connection.R
 import com.zerostudio.idea.ai.presentation.model.DownloadProgress
 import com.zerostudio.idea.ai.presentation.model.ModelCardState
 import com.zerostudio.idea.ai.presentation.viewmodel.AiModelManagerViewModel.ModelUiState

@@ -12,7 +12,7 @@ import android.os.IBinder
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import dagger.hilt.android.AndroidEntryPoint
-import com.zerostudio.idea.R
+import com.zerostudio.idea.adb.connection.R
 import com.zerostudio.idea.ai.domain.repository.AiModelRepository
 import com.zerostudio.idea.ai.presentation.model.DownloadProgress
 import kotlinx.coroutines.CoroutineScope

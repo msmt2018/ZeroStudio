@@ -73,7 +73,7 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
-import com.zerostudio.idea.R
+import com.zerostudio.idea.adb.connection.R
 import com.zerostudio.idea.commandexamples.data.local.source.preloadedCommands
 import com.zerostudio.idea.commandexamples.presentation.component.bottomsheet.CommandsFilterBottomSheet
 import com.zerostudio.idea.commandexamples.presentation.component.card.CommandExampleCard

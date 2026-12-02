@@ -97,7 +97,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.zerostudio.idea.R
+import com.zerostudio.idea.adb.connection.R
 import com.zerostudio.idea.core.common.LocalWeakHaptic
 import com.zerostudio.idea.core.presentation.components.haptic.withHaptic
 import com.zerostudio.idea.core.presentation.components.svg.DynamicColorImageVectors

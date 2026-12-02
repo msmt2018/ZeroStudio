@@ -117,7 +117,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import androidx.core.net.toUri
 import androidx.hilt.navigation.compose.hiltViewModel
-import com.zerostudio.idea.R
+import com.zerostudio.idea.adb.connection.R
 import com.zerostudio.idea.ai.presentation.components.bottomsheet.AiAnalysisBottomSheet
 import com.zerostudio.idea.ai.presentation.components.button.AnalyzeButton
 import com.zerostudio.idea.ai.presentation.viewmodel.AiAnalysisViewModel

@@ -52,7 +52,7 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
-import com.zerostudio.idea.R
+import com.zerostudio.idea.adb.connection.R
 import com.zerostudio.idea.core.common.LocalWeakHaptic
 import com.zerostudio.idea.core.presentation.components.button.BackButton
 import com.zerostudio.idea.core.presentation.components.navigation.FloatingNavPill

@@ -34,7 +34,7 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.zerostudio.idea.R
+import com.zerostudio.idea.adb.connection.R
 import com.zerostudio.idea.commandexamples.presentation.component.chip.LabelChip
 import com.zerostudio.idea.core.common.LocalSettings
 import com.zerostudio.idea.core.presentation.components.buttongroup.OverflowButtonGroup
