@@ -193,6 +193,14 @@ dependencies {
   implementation(libs.google.auto.service.annotations)
   implementation(libs.google.gson)
   implementation(libs.google.guava)
+  // Bytecode decompilers are app features, not shared core/common API dependencies.
+  implementation(libs.com.jetbrains.intellij.java.decompiler)
+  implementation(libs.google.baksmali)
+  implementation(libs.google.smali)
+  implementation(libs.google.smali.dexlib2)
+  implementation(libs.google.smali.util)
+  implementation(libs.org.jetbrains.fernflower)
+  implementation(libs.org.bitbucket.mstrobel.procyon.compilertools)
 
   // AndroidX
   implementation(libs.androidx.splashscreen)
