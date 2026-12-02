@@ -9,7 +9,6 @@ import android.content.Intent
 import androidx.core.app.NotificationCompat
 import androidx.core.app.RemoteInput
 import com.zerostudio.idea.adb.connection.R
-import com.zerostudio.idea.activities.MainActivity
 
 /**
  * Helper class for managing notifications during own device pairing flow.
@@ -136,11 +135,16 @@ class SelfPairingNotificationHelper(private val context: Context) {
     }
 
     private fun createSuccessNotification(): Notification {
-        val openAppIntent = Intent(context, MainActivity::class.java)
-        val openAppPendingIntent = PendingIntent.getActivity(
-            context, 3, openAppIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
+        val openAppPendingIntent = context.packageManager
+            .getLaunchIntentForPackage(context.packageName)
+            ?.let { launchIntent ->
+                PendingIntent.getActivity(
+                    context,
+                    3,
+                    launchIntent,
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                )
+            }
 
         return NotificationCompat.Builder(context, CHANNEL_ID)
             .setContentTitle(context.getString(R.string.self_pair_success))

@@ -9,7 +9,7 @@ import androidx.compose.material.icons.rounded.Downloading
 import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.TextFields
 import androidx.compose.material.icons.rounded.UnfoldMoreDouble
-import com.zerostudio.idea.R
+import com.zerostudio.idea.adb.connection.R
 import com.zerostudio.idea.core.domain.model.TerminalFontStyle
 import com.zerostudio.idea.core.presentation.components.floaters.FloatingIconsBackground
 import com.zerostudio.idea.navigation.NavRoutes

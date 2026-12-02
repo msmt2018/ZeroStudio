@@ -17,7 +17,7 @@ import com.zerostudio.idea.adblib.AdbConnection
 import com.zerostudio.idea.adblib.AdbCrypto
 import com.zerostudio.idea.adblib.AdbStream
 import com.zerostudio.idea.adblib.UsbChannel
-import com.zerostudio.idea.R
+import com.zerostudio.idea.adb.connection.R
 import com.zerostudio.idea.shell.common.domain.model.OutputLine
 import com.zerostudio.idea.shell.otg_adb_shell.domain.model.OtgConnection
 import com.zerostudio.idea.shell.otg_adb_shell.domain.model.OtgState

@@ -13,7 +13,7 @@ import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
 import dagger.hilt.android.EntryPointAccessors
 import dagger.hilt.components.SingletonComponent
-import com.zerostudio.idea.R
+import com.zerostudio.idea.adb.connection.R
 import com.zerostudio.idea.shell.wifi_adb_shell.utils.WirelessDebuggingUtils
 import com.zerostudio.idea.shell.common.data.adb.AdbConnectionManager
 import com.zerostudio.idea.shell.wifi_adb_shell.data.repository.WifiAdbRepositoryImpl

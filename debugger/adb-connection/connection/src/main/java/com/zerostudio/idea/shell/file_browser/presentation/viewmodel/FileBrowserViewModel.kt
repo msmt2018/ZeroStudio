@@ -18,7 +18,7 @@ import com.zerostudio.idea.shell.file_browser.domain.model.PendingPasteItem
 import com.zerostudio.idea.shell.file_browser.domain.model.PendingPasteOperation
 import com.zerostudio.idea.shell.file_browser.domain.model.RemoteFile
 import com.zerostudio.idea.shell.file_browser.domain.repository.FileBrowserRepository
-import com.zerostudio.idea.R
+import com.zerostudio.idea.adb.connection.R
 import com.zerostudio.idea.shell.file_browser.presentation.model.FileBrowserEvent
 import com.zerostudio.idea.shell.file_browser.presentation.model.FileBrowserState
 import com.zerostudio.idea.shell.otg_adb_shell.domain.model.OtgConnection

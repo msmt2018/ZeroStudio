@@ -6,8 +6,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import androidx.core.app.NotificationCompat
-import com.zerostudio.idea.R
-import com.zerostudio.idea.activities.MainActivity
+import com.zerostudio.idea.adb.connection.R
 import com.zerostudio.idea.qstiles.domain.model.TileErrorType
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -46,7 +45,7 @@ class TileNotificationHelper @Inject constructor(
     /**
      * Posts a failure notification for [tileName].
      * All failure notifications are grouped under [GROUP_KEY] to prevent spam.
-     * Tapping opens [MainActivity] for the user to review logs.
+     * Tapping opens the application launcher activity so the user can review logs.
      */
     fun notifyFailure(
         tileName: String,
@@ -62,15 +61,17 @@ class TileNotificationHelper @Inject constructor(
             TileErrorType.NONE -> return
         }
 
-        val openIntent = Intent(context, MainActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-        }
-        val pendingIntent = PendingIntent.getActivity(
-            context,
-            notificationId,
-            openIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
+        val pendingIntent = context.packageManager
+            .getLaunchIntentForPackage(context.packageName)
+            ?.let { launchIntent ->
+                launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                PendingIntent.getActivity(
+                    context,
+                    notificationId,
+                    launchIntent,
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                )
+            }
 
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_adb)

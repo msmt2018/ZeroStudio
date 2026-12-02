@@ -1,7 +1,7 @@
 package com.zerostudio.idea.settings.presentation.provider
 
 import androidx.appcompat.app.AppCompatDelegate
-import com.zerostudio.idea.R
+import com.zerostudio.idea.adb.connection.R
 import com.zerostudio.idea.core.domain.model.GithubReleaseType
 import com.zerostudio.idea.core.domain.model.LocalAdbWorkingMode
 import com.zerostudio.idea.core.domain.model.SortType

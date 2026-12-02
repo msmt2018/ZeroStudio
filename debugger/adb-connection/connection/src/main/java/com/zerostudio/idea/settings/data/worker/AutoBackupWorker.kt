@@ -13,7 +13,7 @@ import androidx.work.ForegroundInfo
 import androidx.work.WorkerParameters
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
-import com.zerostudio.idea.R
+import com.zerostudio.idea.adb.connection.R
 import com.zerostudio.idea.settings.data.SettingsKeys
 import com.zerostudio.idea.settings.domain.model.BackupType
 import com.zerostudio.idea.settings.domain.repository.BackupAndRestoreRepository

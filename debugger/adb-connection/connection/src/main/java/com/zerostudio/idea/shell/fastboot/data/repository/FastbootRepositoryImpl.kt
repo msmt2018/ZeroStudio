@@ -12,7 +12,7 @@ import android.net.Uri
 import android.os.Build
 import android.util.Log
 import androidx.core.content.ContextCompat
-import com.zerostudio.idea.R
+import com.zerostudio.idea.adb.connection.R
 import com.zerostudio.idea.shell.fastboot.domain.model.FastbootCommandResult
 import com.zerostudio.idea.shell.fastboot.domain.model.FastbootConnection
 import com.zerostudio.idea.shell.fastboot.domain.model.FastbootDeviceInfo
