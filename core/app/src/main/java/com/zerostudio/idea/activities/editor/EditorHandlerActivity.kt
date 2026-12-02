@@ -1112,7 +1112,14 @@ open class EditorHandlerActivity : ProjectHandlerActivity(), IEditorHandler,
   override fun getOpenedFiles() =
       editorViewModel.getOpenedFiles().mapNotNull {
         val editor = getEditorForFile(it)?.editor ?: return@mapNotNull null
-        OpenedFile(it.absolutePath, editor.cursorRange)
+        val cursorRange = editor.cursorRange
+        OpenedFile(
+            it.absolutePath,
+            Range(
+                com.zerostudio.idea.models.Position(cursorRange.start.line, cursorRange.start.column),
+                com.zerostudio.idea.models.Position(cursorRange.end.line, cursorRange.end.column),
+            ),
+        )
       }
 
   private fun notifyFilesUnsaved(unsavedEditors: List<CodeEditorView?>, invokeAfter: Runnable) {
