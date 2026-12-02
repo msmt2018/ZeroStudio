@@ -526,12 +526,13 @@ abstract class BaseEditorActivity :
     binding.memUsageView.chart.setBackgroundColor(bgColor)
 
     binding.memUsageView.chart.apply {
-      data = LineData(*datasets)
+      val chartData = LineData(*datasets)
+      data = chartData
       axisRight.textColor = textColor
       axisLeft.textColor = textColor
       legend.textColor = textColor
 
-      data.setValueTextColor(textColor)
+      chartData.setValueTextColor(textColor)
       setBackgroundColor(bgColor)
       setGridBackgroundColor(bgColor)
       notifyDataSetChanged()
