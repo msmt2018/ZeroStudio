@@ -86,7 +86,7 @@ android {
     }
 
     lint {
-        targetSdk = 36
+        targetSdk = BuildConfig.targetSdk
         abortOnError = false
     }
 
