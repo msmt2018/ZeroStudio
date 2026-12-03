@@ -10,7 +10,7 @@ object TomlFeatureEngine {
     private val wordRegex = Regex("[a-zA-Z0-9_\\.-]+")
     private val tableRegex = Regex("^\\s*\\[(.*?)\\]\\s*$")
     private val kvRegex = Regex("^\\s*([a-zA-Z0-9_.-]+)\\s*=.*$")
-    private val linkRegex = Regex("https?://[^\\s'\\"]+")
+    private val linkRegex = Regex("""https?://[^\s'"]+""")
 
     private fun getWordAt(content: String, position: Position): Triple<String, Int, Int>? {
         val lines = content.lines()
