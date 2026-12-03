@@ -231,7 +231,7 @@ jobs:
     env:
       NDK_VERSION: "29.0.14206865"
       ZEROSTUDIO_SKIP_NYX: "true"
-      GRADLE_OPTS: "-Dorg.gradle.jvmargs='-Xmx5g -XX:MaxMetaspaceSize=1g' -Dorg.gradle.daemon=false"
+      GRADLE_OPTS: "-Dorg.gradle.jvmargs='-Xmx5g -XX:MaxMetaspaceSize=1g'"
       CMAKE_BUILD_PARALLEL_LEVEL: "2"
     steps:
       - name: Checkout the exact commit that produced the APK
@@ -334,7 +334,7 @@ jobs:
               exit 2
             fi
             echo "Running selected verification Gradle command: ${GRADLE_ARGS[*]}"
-            ./gradlew "${GRADLE_ARGS[@]}" --no-daemon --max-workers=2 --stacktrace --console=plain 2>&1 | tee gradle-verification.log
+            ./gradlew "${GRADLE_ARGS[@]}" --max-workers=2 --stacktrace --console=plain 2>&1 | tee gradle-verification.log
           else
             status=0
             run_gradle() {
@@ -351,12 +351,12 @@ jobs:
                 tail -n 200 "$logfile"
               fi
             }
-            # Keep the three verification roots isolated in separate log files.
+            # Reuse the Gradle daemon across verification roots; keep separate logs.
             # This preserves the full failure output even when the combined Actions
             # job log reaches GitHub's display/download size limit.
-            run_gradle main-check ./gradlew --no-daemon --max-workers=2 --continue --stacktrace check -x signMavenPublication
-            run_gradle build-deps-check ./gradlew -p composite-builds/build-deps --no-daemon --max-workers=2 --continue --stacktrace check -x signMavenPublication
-            run_gradle build-logic-check ./gradlew -p composite-builds/build-logic --no-daemon --max-workers=2 --continue --stacktrace check -x signMavenPublication
+            run_gradle main-check ./gradlew --max-workers=2 --continue --stacktrace check -x signMavenPublication
+            run_gradle build-deps-check ./gradlew -p composite-builds/build-deps --max-workers=2 --continue --stacktrace check -x signMavenPublication
+            run_gradle build-logic-check ./gradlew -p composite-builds/build-logic --max-workers=2 --continue --stacktrace check -x signMavenPublication
             exit "$status"
           fi
 
@@ -393,7 +393,7 @@ jobs:
             }
             # Instrumentation tests belong to the main Android application build.
             # build-deps is a dependency composite build, not a second app test target.
-            run_gradle ./gradlew --no-daemon --max-workers=2 --continue connectedCheck connectedDebugAndroidTest connectedReleaseAndroidTest
+            run_gradle ./gradlew --max-workers=2 --continue connectedCheck connectedDebugAndroidTest connectedReleaseAndroidTest
             exit "$status"
 
 
