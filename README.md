@@ -145,6 +145,20 @@ Thanks to all the developers who have contributed to this project.
 </details>
 
 
+## Support ZeroStudio
+
+If ZeroStudio is useful to you, you can support its continued development through either of the following platforms:
+
+<p align="center">
+  <a href="https://ko-fi.com/android_zero">
+    <img src="https://img.shields.io/badge/Ko--fi-Support%20on%20Ko--fi-FF5E5B?logo=ko-fi&logoColor=white" alt="Support ZeroStudio on Ko-fi">
+  </a>
+  &nbsp;
+  <a href="https://paypal.me/ZeroStudioIdea">
+    <img src="https://img.shields.io/badge/PayPal-Support%20via%20PayPal-00457C?logo=paypal&logoColor=white" alt="Support ZeroStudio via PayPal">
+  </a>
+</p>
+
 ## Contact Us
 - [Telegram channel](https://t.me/com_zerostudio_idea)
 - [Telegram issues](https://t.me/zerostudio_issues)
