@@ -33,7 +33,7 @@ on:
         default: ''
         type: string
       verification_gradle_command:
-        description: 'Optional exact Gradle task(s) to run in the tests job instead of the full verification suite, e.g. :core:git:lintDebug'
+        description: 'Optional exact Gradle task(s) to run in the tests job instead of the default unit-test suite, e.g. :core:git:lintDebug'
         required: false
         default: ''
         type: string
@@ -245,7 +245,11 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y git zip unzip protobuf-compiler python3 python3-pip wget curl
 
-      # Run the repository build and lint tasks on the same JDK as the APK job.
+      # Run project unit tests on the same JDK as the APK job. The repository-wide
+      # `check` lifecycle also invokes Android Lint analysis for every module and
+      # test variant; that adds a large amount of repeated static analysis to this
+      # test job. Run unit-test task selectors here and invoke lint explicitly via
+      # verification_gradle_command when a lint pass is required.
       - name: Configure JDK 21 for project tests
         uses: actions/setup-java@v4
         with:
@@ -351,12 +355,15 @@ jobs:
                 tail -n 200 "$logfile"
               fi
             }
-            # Reuse the Gradle daemon across verification roots; keep separate logs.
-            # This preserves the full failure output even when the combined Actions
-            # job log reaches GitHub's display/download size limit.
-            run_gradle main-check ./gradlew --max-workers=2 --continue --stacktrace check -x signMavenPublication
-            run_gradle build-deps-check ./gradlew -p composite-builds/build-deps --max-workers=2 --continue --stacktrace check -x signMavenPublication
-            run_gradle build-logic-check ./gradlew -p composite-builds/build-logic --max-workers=2 --continue --stacktrace check -x signMavenPublication
+            # Reuse the Gradle daemon across verification roots and keep separate logs.
+            # Avoid the root `check` lifecycle here: it fans out Android Lint analysis
+            # across every module and test variant, which is not a unit-test task.
+            # `test` covers JVM modules; `testDebugUnitTest` covers Android modules.
+            # Composite builds remain independently verified because Gradle does not
+            # include their `check` tasks in the root build's task graph.
+            run_gradle main-unit-tests ./gradlew --max-workers=2 --stacktrace test testDebugUnitTest -x signMavenPublication
+            run_gradle build-deps-check ./gradlew -p composite-builds/build-deps --max-workers=2 --stacktrace check -x signMavenPublication
+            run_gradle build-logic-check ./gradlew -p composite-builds/build-logic --max-workers=2 --stacktrace check -x signMavenPublication
             exit "$status"
           fi
 
@@ -367,8 +374,7 @@ jobs:
           name: zerostudio-verification-diagnostic-logs
           path: |
             native-test-dependencies.log
-            gradle-*-check.log
-            gradle-verification.log
+            gradle-*.log
           if-no-files-found: warn
           retention-days: 14
 
@@ -393,7 +399,7 @@ jobs:
             }
             # Instrumentation tests belong to the main Android application build.
             # build-deps is a dependency composite build, not a second app test target.
-            run_gradle ./gradlew --max-workers=2 --continue connectedCheck
+            run_gradle ./gradlew --max-workers=2 connectedCheck
             exit "$status"
 
 
