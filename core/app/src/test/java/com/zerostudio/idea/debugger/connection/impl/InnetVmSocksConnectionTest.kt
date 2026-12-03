@@ -92,6 +92,9 @@ class InnetVmSocksConnectionTest {
         val hostThread = thread(name = "fake-socks-and-jdwp", isDaemon = true) {
             try {
                 hostStarted.await()
+                // resolve() performs a TCP reachability probe first; consume and close
+                // that probe socket before accepting the real SOCKS5 attach connection.
+                ss.accept().use { }
                 val client = ss.accept()
                 client.use { c ->
                     val cIn = DataInputStream(c.getInputStream())
