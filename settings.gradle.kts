@@ -194,6 +194,7 @@ include(
     ":editor:api",
     ":editor:impl",
     ":editor:lexers",
+    ":editor:ide-language",
     
 
     ":event:eventbus",
