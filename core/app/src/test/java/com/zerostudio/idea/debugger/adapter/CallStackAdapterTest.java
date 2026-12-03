@@ -11,6 +11,8 @@
 package com.zerostudio.idea.debugger.adapter;
 
 import static org.junit.Assert.assertEquals;
+import androidx.recyclerview.widget.AsyncDifferConfig;
+import java.util.concurrent.Executor;
 import static org.junit.Assert.assertTrue;
 import androidx.annotation.NonNull;
 import androidx.test.core.app.ApplicationProvider;
@@ -51,7 +53,7 @@ public class CallStackAdapterTest {
 
     @Test
     public void submit_recordsCurrentFrame() {
-        CallStackAdapter adapter = new CallStackAdapter();
+        CallStackAdapter adapter = new CallStackAdapter(synchronousConfig());
         StackFrameInfo f1 = makeFrame(1L, "foo", "Foo.java", 10);
         StackFrameInfo f2 = makeFrame(2L, "bar", "Bar.java", 20);
         adapter.submit(Arrays.asList(f1, f2), 2L);
@@ -62,14 +64,14 @@ public class CallStackAdapterTest {
 
     @Test
     public void submit_emptyList() {
-        CallStackAdapter adapter = new CallStackAdapter();
+        CallStackAdapter adapter = new CallStackAdapter(synchronousConfig());
         adapter.submit(Collections.<StackFrameInfo>emptyList(), -1L);
         assertEquals(0, adapter.getItemCount());
     }
 
     @Test
     public void submit_replacesList() {
-        CallStackAdapter adapter = new CallStackAdapter();
+        CallStackAdapter adapter = new CallStackAdapter(synchronousConfig());
         StackFrameInfo f1 = makeFrame(1L, "foo", "Foo.java", 10);
         StackFrameInfo f2 = makeFrame(2L, "bar", "Bar.java", 20);
         adapter.submit(Arrays.asList(f1, f2), 1L);
@@ -81,7 +83,7 @@ public class CallStackAdapterTest {
 
     @Test
     public void getItemId_stableAcrossSubmits() {
-        CallStackAdapter adapter = new CallStackAdapter();
+        CallStackAdapter adapter = new CallStackAdapter(synchronousConfig());
         StackFrameInfo f1 = makeFrame(1L, "foo", "Foo.java", 10);
         StackFrameInfo f2 = makeFrame(2L, "bar", "Bar.java", 20);
         adapter.submit(Arrays.asList(f1, f2), 1L);
@@ -99,7 +101,7 @@ public class CallStackAdapterTest {
 
     @Test
     public void setListener_doesNotThrow() {
-        CallStackAdapter adapter = new CallStackAdapter();
+        CallStackAdapter adapter = new CallStackAdapter(synchronousConfig());
         adapter.setListener(new CallStackAdapter.Listener() {
             @Override
             public void onFramePicked(@NonNull StackFrameInfo frame) {}
@@ -109,7 +111,7 @@ public class CallStackAdapterTest {
 
     @Test
     public void frameIdsAreUnique() {
-        CallStackAdapter adapter = new CallStackAdapter();
+        CallStackAdapter adapter = new CallStackAdapter(synchronousConfig());
         StackFrameInfo f1 = makeFrame(1L, "a", "A.java", 1);
         StackFrameInfo f2 = makeFrame(2L, "b", "B.java", 2);
         StackFrameInfo f3 = makeFrame(3L, "c", "C.java", 3);
@@ -120,6 +122,14 @@ public class CallStackAdapterTest {
         assertTrue(id0 != id1);
         assertTrue(id1 != id2);
         assertTrue(id0 != id2);
+    }
+
+    private static AsyncDifferConfig<StackFrameInfo> synchronousConfig() {
+        Executor direct = Runnable::run;
+        return new AsyncDifferConfig.Builder<StackFrameInfo>(CallStackAdapter.DIFF)
+                .setBackgroundThreadExecutor(direct)
+                .setMainThreadExecutor(direct)
+                .build();
     }
 
     @NonNull
