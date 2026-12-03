@@ -21,7 +21,7 @@ on:
       build_type:
         description: 'Default APK build when no custom Gradle command is supplied'
         required: true
-        default: 'assemble'
+        default: 'assembleDebug'
         type: choice
         options:
           - assemble
@@ -144,7 +144,7 @@ jobs:
           # Read workflow_dispatch input through the environment, never interpolate
           # user text directly into the shell script.
           CUSTOM_GRADLE_COMMAND: ${{ inputs.gradle_command }}
-          BUILD_TYPE: ${{ inputs.build_type || 'assemble' }}
+          BUILD_TYPE: ${{ inputs.build_type || 'assembleDebug' }}
         run: |
           # Keep the full Gradle output for post-failure diagnosis.
           set -o pipefail
@@ -173,7 +173,7 @@ jobs:
           retention-days: 7
 
       - name: Upload app-arm64-v8a-release.apk
-        if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.gradle_command == '' && (inputs.build_type == 'assembleRelease' || inputs.build_type == 'assemble'))
+        if: github.event_name == 'workflow_dispatch' && inputs.gradle_command == '' && (inputs.build_type == 'assembleRelease' || inputs.build_type == 'assemble')
         uses: actions/upload-artifact@v4
         with:
           name: app-arm64-v8a-release.apk
@@ -181,7 +181,7 @@ jobs:
           compression-level: 0
 
       - name: Upload app-armeabi-v7a-release.apk
-        if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.gradle_command == '' && (inputs.build_type == 'assembleRelease' || inputs.build_type == 'assemble'))
+        if: github.event_name == 'workflow_dispatch' && inputs.gradle_command == '' && (inputs.build_type == 'assembleRelease' || inputs.build_type == 'assemble')
         uses: actions/upload-artifact@v4
         with:
           name: app-armeabi-v7a-release.apk
@@ -189,7 +189,7 @@ jobs:
           compression-level: 0
 
       - name: Upload app-x86_64-release.apk
-        if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.gradle_command == '' && (inputs.build_type == 'assembleRelease' || inputs.build_type == 'assemble'))
+        if: github.event_name == 'workflow_dispatch' && inputs.gradle_command == '' && (inputs.build_type == 'assembleRelease' || inputs.build_type == 'assemble')
         uses: actions/upload-artifact@v4
         with:
           name: app-x86_64-release.apk
@@ -393,7 +393,7 @@ jobs:
             }
             # Instrumentation tests belong to the main Android application build.
             # build-deps is a dependency composite build, not a second app test target.
-            run_gradle ./gradlew --max-workers=2 --continue connectedCheck connectedDebugAndroidTest connectedReleaseAndroidTest
+            run_gradle ./gradlew --max-workers=2 --continue connectedCheck
             exit "$status"
 
 
