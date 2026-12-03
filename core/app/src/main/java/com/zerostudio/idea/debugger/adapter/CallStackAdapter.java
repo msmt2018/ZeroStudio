@@ -14,6 +14,7 @@ import android.view.ViewGroup;
 import android.widget.TextView;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.recyclerview.widget.AsyncDifferConfig;
 import androidx.recyclerview.widget.DiffUtil;
 import androidx.recyclerview.widget.ListAdapter;
 import androidx.recyclerview.widget.RecyclerView;
@@ -28,7 +29,7 @@ public class CallStackAdapter extends ListAdapter<StackFrameInfo, CallStackAdapt
         void onFramePicked(@NonNull StackFrameInfo frame);
     }
 
-    private static final DiffUtil.ItemCallback<StackFrameInfo> DIFF =
+    static final DiffUtil.ItemCallback<StackFrameInfo> DIFF =
             new DiffUtil.ItemCallback<StackFrameInfo>() {
                 @Override
                 public boolean areItemsTheSame(@NonNull StackFrameInfo a, @NonNull StackFrameInfo b) {
@@ -47,6 +48,11 @@ public class CallStackAdapter extends ListAdapter<StackFrameInfo, CallStackAdapt
 
     public CallStackAdapter() {
         super(DIFF);
+        setHasStableIds(true);
+    }
+
+    CallStackAdapter(@NonNull AsyncDifferConfig<StackFrameInfo> config) {
+        super(config);
         setHasStableIds(true);
     }
 
