@@ -227,7 +227,8 @@ class InnetVmSocksConnectionTest {
         vmName: String,
     ): ByteArray {
         val payload = java.io.ByteArrayOutputStream()
-        payload.write(0); payload.write(0)
+        // VM.Version payload begins with the description string; the reply error code
+        // belongs to the JDWP packet header, not the payload.
         writeString(payload, description)
         writeInt(payload, jdwpMajor)
         writeInt(payload, jdwpMinor)
@@ -235,11 +236,12 @@ class InnetVmSocksConnectionTest {
         writeString(payload, vmName)
         val data = payload.toByteArray()
         val out = java.io.ByteArrayOutputStream()
-        writeInt(out, data.size)
+        // JDWP reply header: 11 bytes + payload, flags=reply, errorCode=NONE.
+        writeInt(out, 11 + data.size)
         writeInt(out, cmdId)
         out.write(0x80)
-        out.write(0x01)
-        out.write(0x01)
+        out.write(0x00)
+        out.write(0x00)
         out.write(data)
         return out.toByteArray()
     }
