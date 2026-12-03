@@ -11,6 +11,8 @@
 package com.zerostudio.idea.debugger.adapter;
 
 import static org.junit.Assert.assertEquals;
+import androidx.recyclerview.widget.AsyncDifferConfig;
+import java.util.concurrent.Executor;
 import static org.junit.Assert.assertNotEquals;
 import androidx.annotation.NonNull;
 import androidx.test.core.app.ApplicationProvider;
@@ -76,7 +78,7 @@ public class VariablesAdapterTest {
 
     @Test
     public void getItemId_sameNameAndType_sameId() {
-        VariablesAdapter adapter = new VariablesAdapter();
+        VariablesAdapter adapter = new VariablesAdapter(synchronousConfig());
         VariableInfo a = makeVar("x", "I", "1");
         VariableInfo b = makeVar("x", "I", "2"); // value 不同
         adapter.submit(java.util.Arrays.asList(a, b));
@@ -96,7 +98,7 @@ public class VariablesAdapterTest {
 
     @Test
     public void setListener_doesNotThrow() {
-        VariablesAdapter adapter = new VariablesAdapter();
+        VariablesAdapter adapter = new VariablesAdapter(synchronousConfig());
         adapter.setListener(new VariablesAdapter.Listener() {
             @Override
             public void onItemClick(@NonNull VariableInfo variable) {}
@@ -109,26 +111,34 @@ public class VariablesAdapterTest {
 
     @Test
     public void setHighlighted_doesNotThrow() {
-        VariablesAdapter adapter = new VariablesAdapter();
+        VariablesAdapter adapter = new VariablesAdapter(synchronousConfig());
         adapter.setHighlighted(42L);
         adapter.setHighlighted(-1L);
     }
 
     @Test
     public void submit_emptyList() {
-        VariablesAdapter adapter = new VariablesAdapter();
+        VariablesAdapter adapter = new VariablesAdapter(synchronousConfig());
         adapter.submit(java.util.Collections.<VariableInfo>emptyList());
         assertEquals(0, adapter.getItemCount());
     }
 
     @Test
     public void submit_multipleItems() {
-        VariablesAdapter adapter = new VariablesAdapter();
+        VariablesAdapter adapter = new VariablesAdapter(synchronousConfig());
         adapter.submit(java.util.Arrays.asList(
                 makeVar("x", "I", "1"),
                 makeVar("y", "I", "2"),
                 makeVar("z", "Ljava/lang/String;", "hello")));
         assertEquals(3, adapter.getItemCount());
+    }
+
+    private static AsyncDifferConfig<VariableInfo> synchronousConfig() {
+        Executor direct = Runnable::run;
+        return new AsyncDifferConfig.Builder<VariableInfo>(VariablesAdapter.DIFF)
+                .setBackgroundThreadExecutor(direct)
+                .setMainThreadExecutor(direct)
+                .build();
     }
 
     @NonNull
