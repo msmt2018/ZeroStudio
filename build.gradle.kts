@@ -72,6 +72,9 @@ val kotlinCompilerVersion =
 buildscript {
   repositories {
     google()
+    // Maven Central is rate-limiting GitHub-hosted runners (HTTP 429).
+    // Use Google's Maven Central mirror before falling back to the canonical endpoint.
+    maven("https://maven-central.storage-download.googleapis.com/maven2/")
     mavenCentral()
     gradlePluginPortal()
   }
