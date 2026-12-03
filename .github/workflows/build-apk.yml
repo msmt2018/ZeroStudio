@@ -220,12 +220,12 @@ jobs:
           path: core/app/build/outputs/apk/debug/app-x86_64-debug.apk
           compression-level: 0
 
-  # Verification is a separate job node and starts only after the APK job succeeds.
+  # Verification runs independently from APK assembly because it checks the same
+  # commit and does not consume APK outputs. This lets both expensive jobs run in parallel.
   # A custom workflow_dispatch Gradle command is a focused task run. Do not
   # follow it with the repository-wide verification suite.
   tests:
     if: github.event_name != 'workflow_dispatch' || inputs.gradle_command == ''
-    needs: build
     runs-on: ubuntu-24.04
     timeout-minutes: 180
     env:
