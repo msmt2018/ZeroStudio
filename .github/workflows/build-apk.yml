@@ -311,7 +311,12 @@ jobs:
 
       - name: Build required native test dependencies
         run: |
-          bash core/git/lib_build_scripts/build_native_libs.sh
+          set -o pipefail
+          bash core/git/lib_build_scripts/build_native_libs.sh > native-test-dependencies.log 2>&1 || {
+            status=$?
+            tail -n 200 native-test-dependencies.log
+            exit "$status"
+          }
           find core/git/src/main/jniLibs -name "*.so" -type f | sort
 
       - name: Grant wrapper execution permission
@@ -329,25 +334,43 @@ jobs:
               exit 2
             fi
             echo "Running selected verification Gradle command: ${GRADLE_ARGS[*]}"
-            ./gradlew "${GRADLE_ARGS[@]}" --no-daemon --max-workers=2 --console=plain
+            ./gradlew "${GRADLE_ARGS[@]}" --no-daemon --max-workers=2 --stacktrace --console=plain 2>&1 | tee gradle-verification.log
           else
-            set +e
             status=0
             run_gradle() {
-              echo "::group::Running: $*"
-              "$@"
-              result=$?
+              name="$1"
+              shift
+              logfile="gradle-${name}.log"
+              echo "::group::Running ${name}: $*"
+              "$@" 2>&1 | tee "$logfile"
+              result=${PIPESTATUS[0]}
               echo "::endgroup::"
-              if [ "$result" -ne 0 ]; then status=1; fi
+              if [ "$result" -ne 0 ]; then
+                status=1
+                echo "::error::Gradle verification stage '${name}' failed (exit ${result}). Last 200 log lines:"
+                tail -n 200 "$logfile"
+              fi
             }
-            # The lifecycle 'check' task already includes the applicable unit-test and
-            # lint verification tasks. Do not list 'test' and variant-specific test
-            # tasks again: that schedules the same test suites multiple times.
-            run_gradle ./gradlew --no-daemon --max-workers=2 --continue --stacktrace check -x signMavenPublication
-            run_gradle ./gradlew -p composite-builds/build-deps --no-daemon --max-workers=2 --continue --stacktrace check -x signMavenPublication
-            run_gradle ./gradlew -p composite-builds/build-logic --no-daemon --max-workers=2 --continue --stacktrace check -x signMavenPublication
+            # Keep the three verification roots isolated in separate log files.
+            # This preserves the full failure output even when the combined Actions
+            # job log reaches GitHub's display/download size limit.
+            run_gradle main-check ./gradlew --no-daemon --max-workers=2 --continue --stacktrace check -x signMavenPublication
+            run_gradle build-deps-check ./gradlew -p composite-builds/build-deps --no-daemon --max-workers=2 --continue --stacktrace check -x signMavenPublication
+            run_gradle build-logic-check ./gradlew -p composite-builds/build-logic --no-daemon --max-workers=2 --continue --stacktrace check -x signMavenPublication
             exit "$status"
           fi
+
+      - name: Upload verification diagnostic logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: zerostudio-verification-diagnostic-logs
+          path: |
+            native-test-dependencies.log
+            gradle-*-check.log
+            gradle-verification.log
+          if-no-files-found: warn
+          retention-days: 14
 
       - name: Run Android instrumentation tests
         uses: reactivecircus/android-emulator-runner@v2
