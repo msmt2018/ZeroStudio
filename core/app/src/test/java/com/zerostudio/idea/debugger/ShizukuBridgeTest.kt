@@ -28,7 +28,7 @@ class ShizukuBridgeTest {
         // Robolectric + our test classpath 不包含 shizuku-api AAR,
         // 所以 isApiAvailable 必须返回 false (这是预期的 — 表示 IDE 在
         // 当前测试环境下不会尝试反射 shizuku).
-        val bridge = ShizukuBridge(context)
+        val bridge = ShizukuBridge(context, false)
         assertFalse("shizuku-api not on test classpath",
             bridge.isApiAvailable())
     }
