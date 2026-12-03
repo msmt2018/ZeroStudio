@@ -15,6 +15,7 @@ import android.view.ViewGroup;
 import android.widget.TextView;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.recyclerview.widget.AsyncDifferConfig;
 import androidx.recyclerview.widget.DiffUtil;
 import androidx.recyclerview.widget.ListAdapter;
 import androidx.recyclerview.widget.RecyclerView;
@@ -31,7 +32,7 @@ public class VariablesAdapter extends ListAdapter<VariableInfo, VariablesAdapter
         void onVariableLongClick(@NonNull VariableInfo variable);
     }
 
-    private static final DiffUtil.ItemCallback<VariableInfo> DIFF =
+    static final DiffUtil.ItemCallback<VariableInfo> DIFF =
             new DiffUtil.ItemCallback<VariableInfo>() {
                 @Override
                 public boolean areItemsTheSame(@NonNull VariableInfo a, @NonNull VariableInfo b) {
@@ -49,6 +50,11 @@ public class VariablesAdapter extends ListAdapter<VariableInfo, VariablesAdapter
 
     public VariablesAdapter() {
         super(DIFF);
+        setHasStableIds(true);
+    }
+
+    VariablesAdapter(@NonNull AsyncDifferConfig<VariableInfo> config) {
+        super(config);
         setHasStableIds(true);
     }
 
@@ -150,6 +156,16 @@ public class VariablesAdapter extends ListAdapter<VariableInfo, VariablesAdapter
                 String s = sig.substring(1, sig.length() - 1);
                 int slash = s.lastIndexOf('/');
                 if (slash >= 0) s = s.substring(slash + 1);
+                int innerClass = s.lastIndexOf('
+                return s;
+            }
+            case '[': return sig + " (array)";
+            default: return sig;
+        }
+    }
+}
+);
+                if (innerClass >= 0) s = s.substring(innerClass + 1);
                 return s;
             }
             case '[': return sig + " (array)";
