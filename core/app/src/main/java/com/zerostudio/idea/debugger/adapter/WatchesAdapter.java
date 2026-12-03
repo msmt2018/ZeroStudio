@@ -21,6 +21,7 @@ import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.recyclerview.widget.AsyncDifferConfig;
 import androidx.recyclerview.widget.DiffUtil;
 import androidx.recyclerview.widget.ListAdapter;
 import androidx.recyclerview.widget.RecyclerView;
@@ -67,7 +68,7 @@ public class WatchesAdapter extends ListAdapter<WatchesAdapter.WatchEntry, Watch
         default void onItemClick(int position, @NonNull String expr) {}
     }
 
-    private static final DiffUtil.ItemCallback<WatchEntry> DIFF =
+    static final DiffUtil.ItemCallback<WatchEntry> DIFF =
             new DiffUtil.ItemCallback<WatchEntry>() {
                 @Override
                 public boolean areItemsTheSame(@NonNull WatchEntry a, @NonNull WatchEntry b) {
@@ -83,6 +84,11 @@ public class WatchesAdapter extends ListAdapter<WatchesAdapter.WatchEntry, Watch
 
     public WatchesAdapter() {
         super(DIFF);
+        setHasStableIds(true);
+    }
+
+    WatchesAdapter(@NonNull AsyncDifferConfig<WatchEntry> config) {
+        super(config);
         setHasStableIds(true);
     }
 
