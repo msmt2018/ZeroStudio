@@ -46,8 +46,12 @@ public final class ShizukuBridge {
     private final boolean apiAvailable;
 
     public ShizukuBridge(@NonNull Context context) {
+        this(context, detectApiClass());
+    }
+
+    ShizukuBridge(@NonNull Context context, boolean apiAvailable) {
         this.appContext = context.getApplicationContext();
-        this.apiAvailable = detectApiClass();
+        this.apiAvailable = apiAvailable;
     }
 
     /**
