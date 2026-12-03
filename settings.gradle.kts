@@ -210,7 +210,6 @@ include(
     ":debugger:Breakpoint-debugger:library",
 
     ":java:javac-services",
-    ":lsp:toml",
     ":logging:idestats",
     ":logging:logger",
     ":logging:logsender",
