@@ -11,6 +11,8 @@
 package com.zerostudio.idea.debugger.adapter;
 
 import static org.junit.Assert.assertEquals;
+import androidx.recyclerview.widget.AsyncDifferConfig;
+import java.util.concurrent.Executor;
 import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertTrue;
 import androidx.annotation.NonNull;
@@ -59,7 +61,7 @@ public class WatchesAdapterTest {
 
     @Test
     public void submit_preservesExistingValues() {
-        WatchesAdapter adapter = new WatchesAdapter();
+        WatchesAdapter adapter = new WatchesAdapter(synchronousConfig());
         adapter.submit(Arrays.asList("x", "y"));
         adapter.setValues(new String[]{"1", "2"});
         // 再 submit 时已有的 value 应保留
@@ -73,7 +75,7 @@ public class WatchesAdapterTest {
 
     @Test
     public void submit_emptyList_clears() {
-        WatchesAdapter adapter = new WatchesAdapter();
+        WatchesAdapter adapter = new WatchesAdapter(synchronousConfig());
         adapter.submit(Arrays.asList("x", "y"));
         adapter.submit(Collections.<String>emptyList());
         assertEquals(0, adapter.getItemCount());
@@ -81,7 +83,7 @@ public class WatchesAdapterTest {
 
     @Test
     public void setValues_lengthTruncated() {
-        WatchesAdapter adapter = new WatchesAdapter();
+        WatchesAdapter adapter = new WatchesAdapter(synchronousConfig());
         adapter.submit(Arrays.asList("a", "b", "c"));
         // setValues 长度 < entry 数: 多的位置 value 留旧值还是变空? 看实现: 多于 current 的 values 被截断, 少于的补空
         adapter.setValues(new String[]{"1"});
@@ -93,7 +95,7 @@ public class WatchesAdapterTest {
 
     @Test
     public void setValues_lengthPaddedWithEmpty() {
-        WatchesAdapter adapter = new WatchesAdapter();
+        WatchesAdapter adapter = new WatchesAdapter(synchronousConfig());
         adapter.submit(Arrays.asList("a"));
         // setValues 长度 > entry 数: 超出 current 的部分被忽略
         adapter.setValues(new String[]{"1", "2", "3"});
@@ -103,7 +105,7 @@ public class WatchesAdapterTest {
 
     @Test
     public void setListener_doesNotThrow() {
-        WatchesAdapter adapter = new WatchesAdapter();
+        WatchesAdapter adapter = new WatchesAdapter(synchronousConfig());
         adapter.setListener(new WatchesAdapter.Listener() {
             @Override
             public void onItemLongClick(int position, @NonNull String expr) {}
@@ -113,7 +115,7 @@ public class WatchesAdapterTest {
 
     @Test
     public void getItemId_stableAcrossSubmits() {
-        WatchesAdapter adapter = new WatchesAdapter();
+        WatchesAdapter adapter = new WatchesAdapter(synchronousConfig());
         adapter.submit(Arrays.asList("x", "y"));
         long id0 = adapter.getItemId(0);
         long id1 = adapter.getItemId(1);
@@ -123,6 +125,14 @@ public class WatchesAdapterTest {
         assertEquals(id1, adapter.getItemId(1));
         // x 和 y 的 id 不相等
         assertTrue(id0 != id1);
+    }
+
+    private static AsyncDifferConfig<WatchEntry> synchronousConfig() {
+        Executor direct = Runnable::run;
+        return new AsyncDifferConfig.Builder<WatchEntry>(WatchesAdapter.DIFF)
+                .setBackgroundThreadExecutor(direct)
+                .setMainThreadExecutor(direct)
+                .build();
     }
 
     @SuppressWarnings("unused")
