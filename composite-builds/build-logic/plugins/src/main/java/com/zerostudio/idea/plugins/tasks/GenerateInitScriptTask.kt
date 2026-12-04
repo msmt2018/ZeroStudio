@@ -58,8 +58,7 @@ abstract class GenerateInitScriptTask : DefaultTask() {
 
                     dependencies {
                         // The Gradle init plugins live in tooling/plugin. Keep the
-                        // host app AAR and support libraries as flatDir files so
-                        // IdeLogInitScriptPlugin can inject them into debuggable variants.
+                        // plugin-config is loaded as a companion classpath dependency.
                         classpath name: "androidide-plugin"
                         classpath name: "plugin-config"
                     }

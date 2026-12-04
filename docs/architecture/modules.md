@@ -72,17 +72,10 @@ AI 功能应将模型提供商、会话/消息模型、工具调用、网络访�
 - `:debugger:adb-connection:fastbootlib`
 - `:debugger:adb-connection:connection`
 - `:debugger:adb-connection:settings-dsl`
-- `:debugger:Breakpoint-debugger:library`
-- `:debugger:Breakpoint-debugger:ide-debugger`
-- `:debugger:Breakpoint-debugger:ide-debugger-host`
-- `:debugger:Breakpoint-debugger:ide-log-plugin`
-- `:debugger:Breakpoint-debugger:logwire`
-- `:debugger:ide-decompiler`
-- `:debugger:ide-language`
 
 ADB、Fastboot、调试器和日志能力应各自保持协议实现、连接会话、领域状态和 UI 分离。连接凭据和配对密钥不得暴露给展示层。
 
-调试器模块的目标边界、SDK 选型与上游项目清单见 [断点调试器目标架构](../../debugger/DEBUGGER_TARGET_ARCHITECTURE.md) 和 [SDK/依赖/源码总目录](../../debugger/DEBUGGER_SDK_AND_SOURCE_CATALOG.md)。特别注意：仓库内 `:debugger:adb-connection:adblib` 是当前项目已有模块名，不等同于 Google Maven 的 `com.android.tools.adblib`。
+`:debugger:adb-connection:*` 保留为独立的 ADB/设备连接工具链；断点调试器与 JDWP 实现模块已从当前 Gradle 工程移除。
 
 ### XML、事件、日志与工具模块
 

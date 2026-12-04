@@ -91,8 +91,7 @@ import org.greenrobot.eventbus.ThreadMode
  * @author Akash Yadav
  * @author android_zero
  */
-open class EditorHandlerActivity : ProjectHandlerActivity(), IEditorHandler,
-  com.zerostudio.idea.debugger.menu.DebuggerActionMenuProvider.Host {
+open class EditorHandlerActivity : ProjectHandlerActivity(), IEditorHandler {
 
   protected val isOpenedFilesSaved = AtomicBoolean(false)
   private var openedFilesCacheWriteJob: Job? = null
@@ -156,16 +155,6 @@ open class EditorHandlerActivity : ProjectHandlerActivity(), IEditorHandler,
   override fun onCreate(savedInstanceState: Bundle?) {
     mBuildEventListener.setActivity(this)
     super.onCreate(savedInstanceState)
-
-    // PR-D4: 挂载调试器 Action 菜单。
-    // 4 个子菜单 (运行控制 / 单步 / 断点 / 视图) 会被 MenuProvider 添加到
-    // Activity 的 toolbar (与 Build/Run/Debug 等 EDITOR_TOOLBAR action 并列)
-    // 以及 bottom ActionMode 中。`addMenuProvider` 是 androidx.core 提供的
-    // 菜单挂载点,只需一行就能让菜单在 toolbar + overflow + ActionMode 三个
-    // 出现位置都可见。
-    addMenuProvider(
-        com.zerostudio.idea.debugger.menu.DebuggerActionMenuProvider(this),
-    )
 
     fragmentTabManager = EditorFragmentTabManager(
       activity = this,
@@ -426,14 +415,6 @@ open class EditorHandlerActivity : ProjectHandlerActivity(), IEditorHandler,
       getEditorAtIndex(editorViewModel.getCurrentFileIndex())
     } else null
   }
-
-  /**
-   * PR-D4: 实现 [com.zerostudio.idea.debugger.menu.DebuggerActionMenuProvider.Host]
-   * 接口。`Activity` 本身已经是 `Context` 子类,直接 `return this` 即可;
-   * 调试器菜单中的 `flashInfo(...)` 等调用会把它转成 `Activity` 用作
-   * 扩展函数 receiver。
-   */
-  override fun requireContext(): Context = this
 
   override fun getEditorAtIndex(index: Int): CodeEditorView? {
     return _binding?.content?.editorContainer?.getChildAt(index) as CodeEditorView?
