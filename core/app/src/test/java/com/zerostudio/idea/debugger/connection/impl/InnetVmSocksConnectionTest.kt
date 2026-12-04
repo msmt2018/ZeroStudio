@@ -29,6 +29,7 @@ import java.net.InetSocketAddress
 import java.net.ServerSocket
 import java.net.Socket
 import java.nio.charset.StandardCharsets
+import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 
 @RunWith(JUnit4::class)
@@ -83,6 +84,7 @@ class InnetVmSocksConnectionTest {
     fun `full flow resolve connect attach transitions to Attached`() = runBlocking {
         // 起一个真 ServerSocket 当 SOCKS5 server, 收到握手后转发
         val ss = ServerSocket()
+        ss.soTimeout = 10_000
         ss.bind(InetSocketAddress(InetAddress.getByName("127.0.0.1"), 0))
         val port = ss.localPort
 
@@ -158,8 +160,13 @@ class InnetVmSocksConnectionTest {
         val r2 = conn.connect()
         assertTrue(r2.isSuccess)
         val r3 = conn.attach()
-        hostFinished.await()
+        // Assert the client result before waiting for the fake server. If attach fails
+        // early, the server may still be blocked reading the next protocol frame.
         assertTrue("attach should succeed: ${r3.exceptionOrNull()?.message}", r3.isSuccess)
+        assertTrue(
+            "fake SOCKS/JDWP server did not finish within 10 seconds",
+            hostFinished.await(10, TimeUnit.SECONDS),
+        )
 
         val state = conn.state.value
         assertTrue("state should be Attached, was $state", state is ConnectionState.Attached)
@@ -227,7 +234,8 @@ class InnetVmSocksConnectionTest {
         vmName: String,
     ): ByteArray {
         val payload = java.io.ByteArrayOutputStream()
-        payload.write(0); payload.write(0)
+        // VM.Version payload begins with the description string; the reply error code
+        // belongs to the JDWP packet header, not the payload.
         writeString(payload, description)
         writeInt(payload, jdwpMajor)
         writeInt(payload, jdwpMinor)
@@ -235,11 +243,12 @@ class InnetVmSocksConnectionTest {
         writeString(payload, vmName)
         val data = payload.toByteArray()
         val out = java.io.ByteArrayOutputStream()
-        writeInt(out, data.size)
+        // JDWP reply header: 11 bytes + payload, flags=reply, errorCode=NONE.
+        writeInt(out, 11 + data.size)
         writeInt(out, cmdId)
         out.write(0x80)
-        out.write(0x01)
-        out.write(0x01)
+        out.write(0x00)
+        out.write(0x00)
         out.write(data)
         return out.toByteArray()
     }
