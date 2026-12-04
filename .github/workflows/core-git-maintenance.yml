@@ -72,8 +72,28 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p core/git/src/main/res/raw
-          curl --fail --location --retry 3 "https://raw.githubusercontent.com/$UPSTREAM_REPO/$UPSTREAM_REF/app/src/main/res/raw/cert_bundle_pem" -o core/git/src/main/res/raw/cert_bundle_pem
-          curl --fail --location --retry 3 "https://raw.githubusercontent.com/$UPSTREAM_REPO/$UPSTREAM_REF/app/src/main/res/raw/known_hosts" -o core/git/src/main/res/raw/known_hosts
+          curl --fail --location --retry 3 "https://raw.githubusercontent.com/$UPSTREAM_REPO/$UPSTREAM_REF/app/src/main/res/raw/cert_bundle_pem" -o "$RUNNER_TEMP/upstream-cert-bundle.pem"
+          curl --fail --location --retry 3 "https://raw.githubusercontent.com/$UPSTREAM_REPO/$UPSTREAM_REF/app/src/main/res/raw/known_hosts" -o "$RUNNER_TEMP/upstream-known-hosts"
+          if ! cmp -s "$RUNNER_TEMP/upstream-cert-bundle.pem" core/git/src/main/res/raw/cert_bundle_pem; then
+            cp "$RUNNER_TEMP/upstream-cert-bundle.pem" core/git/src/main/res/raw/cert_bundle_pem
+            python3 - <<'PY'
+          import re
+          from pathlib import Path
+          files = list(Path("core/git/src/main/java").rglob("CertMan.kt"))
+          if len(files) != 1:
+              raise SystemExit(f"Expected one CertMan.kt, found {len(files)}")
+          path = files[0]
+          text = path.read_text()
+          match = re.search(r"(?m)^(\s*const val currentVersion\s*=\s*)(\d+)(\s*)$", text)
+          if not match:
+              raise SystemExit("CertMan.currentVersion was not found")
+          text = text[:match.start()] + match.group(1) + str(int(match.group(2)) + 1) + match.group(3) + text[match.end():]
+          path.write_text(text)
+          PY
+          fi
+          if ! cmp -s "$RUNNER_TEMP/upstream-known-hosts" core/git/src/main/res/raw/known_hosts; then
+            cp "$RUNNER_TEMP/upstream-known-hosts" core/git/src/main/res/raw/known_hosts
+          fi
 
       - name: Verify GitHub SSH host keys
         shell: bash
@@ -161,6 +181,14 @@ jobs:
           for script in core/git/lib_build_scripts/build_native_libs.sh core/git/lib_build_scripts/2_downloadsrc.sh; do
             sed -i -E "s|^OPENSSL_CMAKE_URL=.*$|OPENSSL_CMAKE_URL=\"https://github.com/jimmy-park/openssl-cmake/archive/refs/tags/$OPENSSL_CMAKE_VERSION.tar.gz\"|" "$script"
           done
+          sed -i -E "s/^\\| libgit2 \\| [^|]+ \\|$/| libgit2 | $LIBGIT2_VERSION |/" core/git/UPSTREAM.md
+          sed -i -E "s/^\\| libssh2 \\| [^|]+ \\|$/| libssh2 | $LIBSSH2_VERSION |/" core/git/UPSTREAM.md
+          sed -i -E "s/^\\| OpenSSL \\| [^|]+ \\|$/| OpenSSL | $OPENSSL_VERSION |/" core/git/UPSTREAM.md
+          if grep -q "^| openssl-cmake |" core/git/UPSTREAM.md; then
+            sed -i -E "s/^\\| openssl-cmake \\| [^|]+ \\|$/| openssl-cmake | $OPENSSL_CMAKE_VERSION |/" core/git/UPSTREAM.md
+          else
+            sed -i "/^| OpenSSL |/a | openssl-cmake | $OPENSSL_CMAKE_VERSION |" core/git/UPSTREAM.md
+          fi
 
       - name: Build native libraries for all supported ABIs
         shell: bash
