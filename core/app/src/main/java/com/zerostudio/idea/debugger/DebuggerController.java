@@ -44,6 +44,8 @@ public final class DebuggerController
     public static DebuggerController getInstance() { return INSTANCE; }
 
     @Nullable private Debugger debugger;
+    /** Keeps the transport owner alive until disconnect/stop releases it. */
+    @Nullable private volatile com.zerostudio.idea.debugger.connection.ConnectionBackedDebugger connectionAdapter;
     @Nullable private com.zerostudio.idea.activities.editor.BaseEditorActivity attachedActivity;
     /** JDWP thread id of the currently paused thread (used by stepOver/Into/Out). */
     private long pausedAtThreadId = -1L;
@@ -234,10 +236,12 @@ public final class DebuggerController
 
                 // Kotlin Result 在 Java 中无法直接调用 isSuccess/getOrNull/exceptionOrNull,
                 // runConnectVia 失败时会抛 RuntimeException, 用 try-catch 捕获。
+                com.zerostudio.idea.debugger.connection.ConnectionBackedDebugger adapter =
+                        new com.zerostudio.idea.debugger.connection.ConnectionBackedDebugger(conn);
                 com.zerostudio.idea.debugger.connection.AttachInfo info;
                 try {
                     info = com.zerostudio.idea.debugger.connection.DebugConnectionKotlinBridge
-                            .runConnectVia(conn);
+                            .runConnectVia(adapter);
                 } catch (Throwable connectErr) {
                     ILogger.ROOT.warn(TAG + ": connectVia failed: "
                             + (connectErr == null ? "unknown" : connectErr.getMessage()));
@@ -250,10 +254,9 @@ public final class DebuggerController
                     });
                     return;
                 }
-                com.zerostudio.idea.debugger.connection.ConnectionBackedDebugger adapter =
-                        new com.zerostudio.idea.debugger.connection.ConnectionBackedDebugger(conn);
                 com.zerostudio.debugger.api.Debugger newDbg = adapter.getDebugger();
                 if (newDbg != null) {
+                    this.connectionAdapter = adapter;
                     this.debugger = newDbg;
                     newDbg.addListener(this);
                     subscribeLogpointBus(newDbg);
@@ -283,8 +286,24 @@ public final class DebuggerController
     }
 
     public void disconnect() {
-        if (debugger == null) return;
-        try { debugger.disconnect(); } catch (Throwable ignored) {}
+        if (debugger == null && connectionAdapter == null) return;
+        com.zerostudio.idea.debugger.connection.ConnectionBackedDebugger adapter =
+                connectionAdapter;
+        connectionAdapter = null;
+        if (adapter != null) {
+            // Connection detach/release may perform blocking IO; keep it off the UI thread.
+            bgExecutor().execute(() -> {
+                try {
+                    com.zerostudio.idea.debugger.connection.DebugConnectionKotlinBridge
+                            .runShutdown(adapter);
+                } catch (Throwable t) {
+                    ILogger.ROOT.warn(TAG + ": connection shutdown failed: " + t.getMessage());
+                }
+            });
+        } else if (debugger != null) {
+            try { debugger.disconnect(); } catch (Throwable ignored) {}
+        }
+        debugger = null;
         LogWireClient client = logWireClient;
         if (client != null) client.close();
         logWireClient = null;
@@ -325,11 +344,19 @@ public final class DebuggerController
             if (pkg != null && !pkg.isEmpty()) {
                 forceStopped = forceStopPackage(pkg);
             }
-            // 3) 断开 JDWP。
+            // 3) Release the exact connection/transport owner, not only the JDWP facade.
+            com.zerostudio.idea.debugger.connection.ConnectionBackedDebugger adapter =
+                    connectionAdapter;
+            connectionAdapter = null;
             try {
-                if (debugger != null) debugger.disconnect();
+                if (adapter != null) {
+                    com.zerostudio.idea.debugger.connection.DebugConnectionKotlinBridge
+                            .runShutdown(adapter);
+                } else if (debugger != null) {
+                    debugger.disconnect();
+                }
             } catch (Throwable ignored) {}
-            // 4) 通知 UI。
+            // 4) 通知 UI.
             final boolean ok = forceStopped;
             postMain(() -> {
                 if (attachedActivity != null) {
