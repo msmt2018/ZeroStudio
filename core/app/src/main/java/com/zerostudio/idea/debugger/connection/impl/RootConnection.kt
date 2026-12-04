@@ -234,9 +234,9 @@ class RootConnection(
     override fun attachedTransport(): JdwpTransport {
         val active = stream ?: error("not attached")
         return JdwpTransport.fromStreams(
-            input = active.input,
-            output = active.output,
-            closeable = java.io.Closeable { active.close() },
+            active.input,
+            active.output,
+            java.io.Closeable { active.close() },
         )
     }
 
