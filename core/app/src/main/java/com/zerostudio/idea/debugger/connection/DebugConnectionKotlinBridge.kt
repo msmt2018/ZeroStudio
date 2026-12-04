@@ -27,8 +27,18 @@ object DebugConnectionKotlinBridge {
     @Throws(RuntimeException::class)
     fun runConnectVia(
         conn: IDebugConnection,
+    ): AttachInfo = runConnectVia(ConnectionBackedDebugger(conn))
+
+    /**
+     * Run and retain the same adapter instance so Java callers can obtain its
+     * Debugger and later shut down the exact connection/session that was opened.
+     */
+    @JvmStatic
+    @Throws(RuntimeException::class)
+    fun runConnectVia(
+        adapter: ConnectionBackedDebugger,
     ): AttachInfo {
-        val result: Result<AttachInfo> = runBlocking { ConnectionBackedDebugger(conn).run() }
+        val result: Result<AttachInfo> = runBlocking { adapter.run() }
         return result.getOrThrow()
     }
 
@@ -39,4 +49,9 @@ object DebugConnectionKotlinBridge {
     fun runShutdown(
         conn: IDebugConnection,
     ) = runBlocking { ConnectionBackedDebugger(conn).shutdown() }
+
+    @JvmStatic
+    fun runShutdown(
+        adapter: ConnectionBackedDebugger,
+    ) = runBlocking { adapter.shutdown() }
 }
