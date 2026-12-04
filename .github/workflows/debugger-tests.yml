@@ -8,6 +8,7 @@ on:
       - debugger/Breakpoint-debugger/ide-debugger/**
       - debugger/DEBUGGER_PROTOCOL_AND_TEST_STRATEGY.md
       - core/app/src/main/java/com/zerostudio/idea/debugger/connection/**
+      - core/app/src/main/java/com/zerostudio/idea/debugger/DebuggerController.java
       - core/app/src/test/java/com/zerostudio/idea/debugger/connection/**
       - .github/workflows/debugger-tests.yml
   workflow_dispatch:
