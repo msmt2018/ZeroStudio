@@ -6,14 +6,8 @@ plugins {
   alias(libs.plugins.android.library)
   id("org.jetbrains.kotlin.android")
   id("kotlin-parcelize")
-  id("com.google.devtools.ksp")
-  id("androidx.room")
   id("org.jetbrains.kotlin.plugin.serialization")
 }
-
-val dbSchemaLocation = "$projectDir/schemas"
-
-room { schemaDirectory(dbSchemaLocation) }
 
 val anyAbi = "arm64-v8a"
 val prebuiltNativeLibsAvailable =
@@ -39,7 +33,7 @@ android {
 
   namespace = packageName
   defaultConfig {
-    buildConfigField("String", "FILE_PROVIDIER_AUTHORITY", "\"$packageName.file_provider\"")
+    buildConfigField("String", "FILE_PROVIDIER_AUTHORITY", "\\"$packageName.file_provider\\"")
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     vectorDrawables { useSupportLibrary = true }
     ndk { abiFilters += listOf("arm64-v8a", "x86_64", "armeabi-v7a") }
@@ -116,12 +110,9 @@ kotlin { jvmToolchain(17) }
 
 tasks.withType<KotlinCompile>().configureEach {
   dependsOn(stageGitEngineSources)
+  compilerOptions { jvmTarget.set(JvmTarget.JVM_17) }
 }
 
 tasks.withType<JavaCompile>().configureEach {
   dependsOn(stageGitEngineSources)
-}
-
-tasks.withType<KotlinCompile>().configureEach {
-  compilerOptions { jvmTarget.set(JvmTarget.JVM_17) }
 }
