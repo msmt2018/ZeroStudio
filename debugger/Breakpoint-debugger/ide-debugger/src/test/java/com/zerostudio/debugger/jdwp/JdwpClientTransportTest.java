@@ -97,6 +97,65 @@ public class JdwpClientTransportTest {
         }
     }
 
+    @Test
+    public void adoptsPreNegotiatedStreamWithoutSendingAnotherHandshake() throws Exception {
+        PipedInputStream clientInput = new PipedInputStream(64 * 1024);
+        PipedOutputStream serverOutput = new PipedOutputStream(clientInput);
+        PipedInputStream serverInput = new PipedInputStream(64 * 1024);
+        PipedOutputStream clientOutput = new PipedOutputStream(serverInput);
+        Closeable owner = () -> {
+            try { clientInput.close(); } catch (IOException ignored) { }
+            try { clientOutput.close(); } catch (IOException ignored) { }
+            try { serverInput.close(); } catch (IOException ignored) { }
+            try { serverOutput.close(); } catch (IOException ignored) { }
+        };
+        JdwpTransport transport =
+                JdwpTransport.fromStreams(clientInput, clientOutput, owner);
+
+        CountDownLatch serverFinished = new CountDownLatch(1);
+        Throwable[] serverFailure = new Throwable[1];
+        Thread server = new Thread(() -> {
+            try {
+                DataInputStream in = new DataInputStream(serverInput);
+                DataOutputStream out = new DataOutputStream(serverOutput);
+                byte[] header = new byte[11];
+                in.readFully(header);
+                assertEquals(11, readInt(header, 0));
+                int commandId = readInt(header, 4);
+                assertEquals(1, header[9] & 0xff);
+                assertEquals(2, header[10] & 0xff);
+
+                byte[] reply = new byte[11];
+                writeInt(reply, 0, reply.length);
+                writeInt(reply, 4, commandId);
+                reply[8] = (byte) 0x80;
+                out.write(reply);
+                out.flush();
+            } catch (Throwable t) {
+                serverFailure[0] = t;
+            } finally {
+                serverFinished.countDown();
+            }
+        }, "jdwp-pre-negotiated-test-server");
+        server.setDaemon(true);
+        server.start();
+
+        JdwpClient client = new JdwpClient();
+        try {
+            client.connectPreHandshaken(transport);
+            JdwpPacket response =
+                    client.sendCommand((byte) 1, (byte) 2, new byte[0], 2_000L);
+            assertTrue(response.isReply());
+            assertEquals(0, response.errorCode());
+            assertTrue(serverFinished.await(2, TimeUnit.SECONDS));
+            if (serverFailure[0] != null) {
+                throw new AssertionError("fake JDWP server failed", serverFailure[0]);
+            }
+        } finally {
+            client.close();
+        }
+    }
+
     private static int readInt(byte[] bytes, int offset) {
         return ((bytes[offset] & 0xff) << 24)
                 | ((bytes[offset + 1] & 0xff) << 16)
