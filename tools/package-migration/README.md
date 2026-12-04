@@ -48,16 +48,24 @@ The default audit report is written outside the checkout so it cannot become a f
 
 ## Workflow
 
-`.github/workflows/package-migration-tool.yml` is triggered manually through `workflow_dispatch` only; pushes to `main` never start this migration. It:
+`.github/workflows/package-migration-tool.yml` is triggered manually through `workflow_dispatch`. Select the branch containing the workflow when starting the run. The selected branch is checked out and receives the migration commit.
 
-1. checks Python syntax;
-2. runs migration safety tests;
-3. scans and migrates all eligible working-tree files and directory/file names, including other generated outputs and the migration machinery itself, while always excluding Gradle output `build/` directories, `.so`, `.zip` and `.jar` file, image, video and document artifact;
-4. verifies no recognized legacy references remain;
-5. uploads the audit report;
-6. commits and pushes the migration directly to `main`.
+The workflow inputs allow the same migration utility to target either the complete repository or one module:
 
-The workflow does not create a pull request.
+- `migration_root`: repository-relative scan root; use `.` for the complete repository.
+- `old_package`: legacy package namespace to replace.
+- `new_package`: destination package namespace.
+- `additional_old_package`: optional extra legacy namespace; leave empty when migrating only the primary package.
+
+For the Core Git module package migration, run the workflow with:
+
+- Branch: `refactor/core-git-core-only`
+- `migration_root`: `core/git`
+- `old_package`: `com.catpuppyapp.puppygit`
+- `new_package`: `com.zerostudio.idea.git`
+- `additional_old_package`: empty
+
+The workflow validates the migration utility, runs its safety tests, scans and migrates the selected source tree, verifies recognized package/path leftovers, uploads the audit report, and commits the result to the selected branch. Reports and backups are stored under the runner temporary directory. It does not create a pull request.
 
 ## Required Android validation
 
