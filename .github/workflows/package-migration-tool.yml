@@ -11,17 +11,15 @@ on:
       old_package:
         description: Legacy package namespace to replace
         required: true
-        default: com.itsaky.androidide
         type: string
       new_package:
         description: Destination package namespace
         required: true
-        default: com.zerostudio.idea
         type: string
       additional_old_package:
         description: Optional additional legacy package namespace
         required: false
-        default: android.zero.studio
+        default: ""
         type: string
 
 permissions:
@@ -38,8 +36,8 @@ jobs:
     env:
       TARGET_BRANCH: ${{ github.ref_name }}
       MIGRATION_PATH: ${{ inputs.migration_root || '.' }}
-      OLD_PACKAGE: ${{ inputs.old_package || 'com.itsaky.androidide' }}
-      NEW_PACKAGE: ${{ inputs.new_package || 'com.zerostudio.idea' }}
+      OLD_PACKAGE: ${{ inputs.old_package }}
+      NEW_PACKAGE: ${{ inputs.new_package }}
       ADDITIONAL_OLD_PACKAGE: ${{ inputs.additional_old_package }}
     steps:
       - name: Checkout target branch
@@ -56,8 +54,8 @@ jobs:
 
       - name: Validate migration utility
         run: |
-          python -c "import ast, pathlib; ast.parse(pathlib.Path('tools/package-migration/migrate_package.py').read_text(encoding='utf-8'))"
-          PYTHONDONTWRITEBYTECODE=1 python -B -m unittest discover -s tools/package-migration -p "test_*.py" -v
+          python -c "import ast, pathlib; ast.parse(pathlib.Path('script/package-migration/migrate_package.py').read_text(encoding='utf-8'))"
+          PYTHONDONTWRITEBYTECODE=1 python -B -m unittest discover -s script/package-migration -p "test_*.py" -v
 
       - name: Analyze, migrate and verify selected source tree
         env:
@@ -71,11 +69,12 @@ jobs:
             *) echo "Migration root must stay inside the checked-out repository." >&2; exit 1 ;;
           esac
           test -d "$MIGRATION_ROOT"
+          test -n "$OLD_PACKAGE"
+          test -n "$NEW_PACKAGE"
           args=(
             --root "$MIGRATION_ROOT"
             --old "$OLD_PACKAGE"
             --new "$NEW_PACKAGE"
-            --no-default-additional-old
             --include-generated
             --report "$REPORT_DIR/package-migration-report.json"
             --backup-dir "$REPORT_DIR/package-migration-backup"
@@ -84,7 +83,7 @@ jobs:
           if [[ -n "$ADDITIONAL_OLD_PACKAGE" ]]; then
             args+=(--also-old "$ADDITIONAL_OLD_PACKAGE")
           fi
-          PYTHONDONTWRITEBYTECODE=1 python -B tools/package-migration/migrate_package.py "${args[@]}"
+          PYTHONDONTWRITEBYTECODE=1 python -B script/package-migration/migrate_package.py "${args[@]}"
 
       - name: Publish migration audit report
         if: always()
