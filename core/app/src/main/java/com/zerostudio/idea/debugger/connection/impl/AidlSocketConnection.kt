@@ -317,7 +317,8 @@ class AidlSocketConnection(
             info = info,
             ok = ls != null && ins != null,
             failureMsg = "attachLocalBridge returned but local bridge socket/stream is missing",
-            onAttached = { startReadLoopFromStream(ins!!) },
+            // JdwpClient owns the stream after attach; no competing reader loop.
+            onAttached = { /* no connection-layer reader */ },
         )
     }
 
