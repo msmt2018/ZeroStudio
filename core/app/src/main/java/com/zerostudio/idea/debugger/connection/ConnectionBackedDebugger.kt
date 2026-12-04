@@ -62,11 +62,13 @@ class ConnectionBackedDebugger(
         }
         val attachInfo = attachResult.getOrThrow()
 
-        // 4) 取 Socket, 桥接到 JdwpClient
+        // 4) Transfer the already-negotiated byte stream to the JDWP engine.
+        // attach() currently performs the single handshake + VM.Version probe;
+        // the engine adopts the same stream without sending a second handshake.
         try {
-            val socket = connection.attachedSocket()
+            val transport = connection.attachedTransport()
             val client = JdwpClient()
-            client.connect(socket, "", 0)
+            client.connectPreHandshaken(transport)
             debugger = Debugger.forClient(client)
             log.info("ConnectionBackedDebugger attached: ${connection.type} pid=${attachInfo.pid}")
         } catch (uoe: UnsupportedOperationException) {
