@@ -11,7 +11,7 @@
 <!-- Latest release -->
 <img src="https://img.shields.io/github/v/release/ZeroStudioOfficial/ZeroStudio?include_prereleases&amp;label=latest%20release" alt="Latest release">
 <!-- Build and test -->
-<img src="https://github.com/ZeroStudioOfficial/ZeroStudio/actions/workflows/build.yml/badge.svg" alt="Builds and tests">
+<a href="https://github.com/msmt2018/ZeroStudio/actions/workflows/build-apk.yml"><img src="https://github.com/msmt2018/ZeroStudio/actions/workflows/build-apk.yml/badge.svg?branch=main" alt="Build Android APK"></a>
 <!-- CodeFactor -->
 <a href="https://www.codefactor.io/repository/github/msmt2018/zerostudio"><img src="https://www.codefactor.io/repository/github/msmt2018/zerostudio/badge" alt="CodeFactor"></a>
 <!-- Crowdin -->
