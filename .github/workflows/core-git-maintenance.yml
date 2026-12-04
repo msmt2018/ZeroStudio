@@ -181,11 +181,11 @@ jobs:
           for script in core/git/lib_build_scripts/build_native_libs.sh core/git/lib_build_scripts/2_downloadsrc.sh; do
             sed -i -E "s|^OPENSSL_CMAKE_URL=.*$|OPENSSL_CMAKE_URL=\"https://github.com/jimmy-park/openssl-cmake/archive/refs/tags/$OPENSSL_CMAKE_VERSION.tar.gz\"|" "$script"
           done
-          sed -i -E "s/^\\| libgit2 \\| [^|]+ \\|$/| libgit2 | $LIBGIT2_VERSION |/" core/git/UPSTREAM.md
-          sed -i -E "s/^\\| libssh2 \\| [^|]+ \\|$/| libssh2 | $LIBSSH2_VERSION |/" core/git/UPSTREAM.md
-          sed -i -E "s/^\\| OpenSSL \\| [^|]+ \\|$/| OpenSSL | $OPENSSL_VERSION |/" core/git/UPSTREAM.md
+          sed -i -E "s/^[|] libgit2 [|] [^|]+ [|]$/| libgit2 | $LIBGIT2_VERSION |/" core/git/UPSTREAM.md
+          sed -i -E "s/^[|] libssh2 [|] [^|]+ [|]$/| libssh2 | $LIBSSH2_VERSION |/" core/git/UPSTREAM.md
+          sed -i -E "s/^[|] OpenSSL [|] [^|]+ [|]$/| OpenSSL | $OPENSSL_VERSION |/" core/git/UPSTREAM.md
           if grep -q "^| openssl-cmake |" core/git/UPSTREAM.md; then
-            sed -i -E "s/^\\| openssl-cmake \\| [^|]+ \\|$/| openssl-cmake | $OPENSSL_CMAKE_VERSION |/" core/git/UPSTREAM.md
+            sed -i -E "s/^[|] openssl-cmake [|] [^|]+ [|]$/| openssl-cmake | $OPENSSL_CMAKE_VERSION |/" core/git/UPSTREAM.md
           else
             sed -i "/^| OpenSSL |/a | openssl-cmake | $OPENSSL_CMAKE_VERSION |" core/git/UPSTREAM.md
           fi
