@@ -27,6 +27,8 @@ The exporter writes the mail-format patch series to `core/git/patch/generated/`.
 
 The exporter deliberately excludes `core/git/patch/**` from its source diff. This prevents the generated patch files and this README from recursively appearing inside the patch series. GitHub's commit API may omit large-file and binary patch bodies, so do not substitute API-generated partial patches for this complete local export.
 
+The `Export Core Git Patch Series` GitHub Actions workflow runs on relevant changes to this README/exporter on `refactor/core-git-core-only`, and can also be started manually from the Actions page. It uploads the verified series as an artifact and commits generated `*.patch` files back to this branch.
+
 ## Apply patches
 
 From a clean checkout at the declared baseline:
