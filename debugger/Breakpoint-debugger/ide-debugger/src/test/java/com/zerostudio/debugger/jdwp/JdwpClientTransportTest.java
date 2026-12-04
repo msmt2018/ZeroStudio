@@ -63,14 +63,12 @@ public class JdwpClientTransportTest {
                 // A reply packet has the same 11-byte header shape and a
                 // two-byte zero error code. Build it independently of the
                 // production packet encoder.
-                byte[] reply = new byte[13];
+                byte[] reply = new byte[11];
                 writeInt(reply, 0, reply.length);
                 writeInt(reply, 4, commandId);
                 reply[8] = (byte) 0x80;
                 reply[9] = 0;
                 reply[10] = 0;
-                reply[11] = 0;
-                reply[12] = 0;
                 out.write(reply);
                 out.flush();
             } catch (Throwable t) {
@@ -89,6 +87,7 @@ public class JdwpClientTransportTest {
                     client.sendCommand((byte) 1, (byte) 1, new byte[0], 2_000L);
             assertTrue(response.isReply());
             assertEquals(0, response.errorCode());
+            assertEquals(0, response.data.length);
             assertTrue(serverFinished.await(2, TimeUnit.SECONDS));
             if (serverFailure[0] != null) {
                 throw new AssertionError("fake JDWP server failed", serverFailure[0]);
