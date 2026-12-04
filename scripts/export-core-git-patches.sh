@@ -48,5 +48,8 @@ cleanup() {
 trap cleanup EXIT
 
 git worktree add --detach "$tmp_worktree" "$BASE_COMMIT" >/dev/null
+# git am preserves author metadata but needs an explicit committer identity in CI.
+git -C "$tmp_worktree" config user.name "ZeroStudio Patch Verification"
+git -C "$tmp_worktree" config user.email "patch-verification@zerostudio.invalid"
 git -C "$tmp_worktree" am --3way "${patches[@]}" >/dev/null
 echo "Exported and verified ${#patches[@]} core/git patches in: $OUTPUT_DIR"
