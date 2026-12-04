@@ -6,9 +6,9 @@
  *    [length:int32][id:int32][flags:uint8][commandSet:uint8][command:uint8]
  *      ... command data ...
  *
- *  The "flags" byte is set to 0x80 in reply packets; in command packets it
- *  is 0x00. The id is unique within a session: command packets and their
- *  matching reply share an id.
+ *  The length is the total packet size, including the four-byte length field.
+ *  For replies, the final two header bytes contain the error code; data begins
+ *  after that code. The flags byte is 0x80 for replies and 0x00 for commands.
  */
 
 package com.zerostudio.debugger.jdwp;
