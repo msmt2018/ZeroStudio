@@ -1,0 +1,21 @@
+Breakpoint: Inline.kt:25 - tests.Inline.start()
+====== Local Variables ==================================================
+
+Breakpoint: Inline.kt:30 - tests.Inline.start()
+====== Local Variables ==================================================
+0  [26-32]    [5-39]    : this_$iv                      : tests.Inline
+1  [26-32]    [6-39]    : i$iv                          : int
+2  [26-32]    [8-39]    : s$iv                          : java.lang.String
+3  [30-32]    [9-39]    : $i$f$foo                      : int
+
+Breakpoint: Inline.kt:35 - tests.Inline.start()
+====== Local Variables ==================================================
+0  [26-32]    [5-39]    : this_$iv                      : tests.Inline
+1  [26-32]    [6-39]    : i$iv                          : int
+2  [26-32]    [8-39]    : s$iv                          : java.lang.String
+3  [30-32]    [9-39]    : $i$f$foo                      : int
+4  [31-36]    [14-38]   : i$iv$iv                       : int
+5  [31-36]    [33-38]   : s$iv$iv                       : java.lang.String
+6  [31-36]    [34-38]   : this_$iv$iv                   : tests.Inline
+7  [35-36]    [35-38]   : $i$f$bar                      : int
+

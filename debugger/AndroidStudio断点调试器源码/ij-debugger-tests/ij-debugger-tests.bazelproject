@@ -1,0 +1,23 @@
+directories:
+  prebuilts/tools/linux-x86_64/art
+  tools/adt/idea/ij-debugger-tests
+  tools/idea/plugins/kotlin/jvm-debugger
+  tools/adt/idea/debuggers
+  tools/adt/idea/android-kotlin
+  tools/idea/platform/testFramework/bootstrap
+  tools/base/bazel
+
+targets:
+  //tools/adt/idea/ij-debugger-tests/lib:art-attacher
+  //tools/adt/idea/ij-debugger-tests/lib:expected-failures-interceptor
+  //tools/adt/idea/ij-debugger-tests/lib:bazel-runner
+  @tools_idea//platform/testFramework/bootstrap:tools-testsBootstrap
+  @tools_idea//plugins/kotlin/jvm-debugger/testFramework:testFramework_test_lib
+
+additional_languages:
+  kotlin
+  python
+
+# Unused but required
+android_sdk_platform: android-36
+

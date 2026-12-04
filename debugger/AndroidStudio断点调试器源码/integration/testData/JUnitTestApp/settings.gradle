@@ -1,0 +1,16 @@
+/* //uncomment when opening it outside E2E test
+pluginManagement {
+  repositories {
+    google()
+    mavenCentral()
+    gradlePluginPortal()
+  }
+}
+dependencyResolutionManagement {
+  repositories {
+    google()
+    mavenCentral()
+  }
+}*/
+rootProject.name = "JUnitTestApp"
+include ':app'

@@ -1,0 +1,68 @@
+/*
+ * Copyright (C) 2022 The Android Open Source Project
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.android.tools.idea.adblib
+
+import com.android.adblib.AdbSession
+import com.android.adblib.tools.debugging.impl.JdwpProcessSessionFinder
+import com.android.adblib.tools.debugging.impl.addJdwpProcessSessionFinder
+import com.intellij.openapi.Disposable
+import com.intellij.openapi.project.Project
+
+/** The production implementation of [AdbLibService] */
+internal class AdbLibServiceImpl(project: Project) : AdbLibService, Disposable {
+
+  init {
+    AdbLibApplicationService.instance.registerProject(project)
+  }
+
+  override val session = createProjectSession()
+
+  override fun dispose() {
+    session.close()
+  }
+
+  companion object {
+    private fun createProjectSession(): AdbSession {
+      // re-use host from application service
+      val host = AdbLibApplicationService.instance.session.host
+
+      // TODO: Configure a channel provider to look for ADB from project settings
+      val channelProvider = AdbLibApplicationService.instance.channelProvider
+
+      return AdbSession.createChildSession(
+          parentSession = AdbLibApplicationService.instance.session,
+          host = host,
+          channelProvider = channelProvider,
+        )
+        .also { projectSession ->
+          // Ensure all JDWP connections are delegated to the application session
+          projectSession.addJdwpProcessSessionFinder(ProjectSessionFinder(projectSession))
+        }
+    }
+
+    class ProjectSessionFinder(private val projectSession: AdbSession) : JdwpProcessSessionFinder {
+      override fun findDelegateSession(forSession: AdbSession): AdbSession {
+        return if (projectSession === forSession) {
+          // Until we properly support one Android SDK per project, delegate to the
+          // application level AdbSession for JDWP processes and connections.
+          AdbLibApplicationService.instance.session
+        } else {
+          forSession
+        }
+      }
+    }
+  }
+}

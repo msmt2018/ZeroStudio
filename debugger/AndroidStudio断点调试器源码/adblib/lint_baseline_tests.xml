@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<issues format="6" by="lint 8.8.0-dev" type="baseline" client="" dependencies="true" name="" variant="all" version="8.8.0-dev">
+
+    <issue
+        id="StopShip"
+        message="`TODO` call found; points to code which must be fixed prior to release"
+        errorLine1="        TODO(&quot;This test class is for wrapping AdbSessionHost only.  &quot; +"
+        errorLine2="        ^">
+        <location
+            file="test/src/com/android/adblib/testingutils/TestingAdbSession.kt"
+            line="55"
+            column="9"/>
+    </issue>
+
+</issues>
