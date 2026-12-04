@@ -33,7 +33,7 @@ android {
 
   namespace = packageName
   defaultConfig {
-    buildConfigField("String", "FILE_PROVIDIER_AUTHORITY", "\\"$packageName.file_provider\\"")
+    buildConfigField("String", "FILE_PROVIDIER_AUTHORITY", "\"$packageName.file_provider\"")
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     vectorDrawables { useSupportLibrary = true }
     ndk { abiFilters += listOf("arm64-v8a", "x86_64", "armeabi-v7a") }
