@@ -539,9 +539,9 @@ class ShizukuConnection(
         val local = localSocket
         if (local != null) {
             return JdwpTransport.fromStreams(
-                input = local.inputStream,
-                output = local.outputStream,
-                closeable = java.io.Closeable { local.close() },
+                local.inputStream,
+                local.outputStream,
+                java.io.Closeable { local.close() },
             )
         }
         val active = socket ?: error("not attached")
