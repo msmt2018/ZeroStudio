@@ -120,7 +120,7 @@ class AidlJdwpProtocolTest {
     }
 
     @Test
-    fun `performHandshakeAndVersionProbe times out when VM.Version reply never arrives`() {
+    fun `performHandshakeAndVersionProbe times out when VM Version reply never arrives`() {
         val clientInput = PipedInputStream(4096)
         val serverOutput = PipedOutputStream(clientInput)
         val serverInput = PipedInputStream(4096)
