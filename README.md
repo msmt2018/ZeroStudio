@@ -159,7 +159,7 @@ If ZeroStudio is useful to you, you can support its continued development throug
   </a>
   &nbsp;
   <a href="https://afdian.com/a/ZeroStudio">
-    <img src="https://github.com/user-attachments/assets/60c59404-c544-49ec-8511-407e8bd2f53d" alt="爱发电" height="28">
+    <img src="./.github/afdian.svg" alt="爱发电" height="28">
   </a>
 </p>
 
