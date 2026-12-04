@@ -1,0 +1,24 @@
+plugins {
+    id 'com.android.application' version '9.4.0'
+}
+
+android {
+    compileSdk 33
+    buildToolsVersion "37.0.0"
+    defaultConfig {
+        namespace = "com.example.minapp"
+        minSdk 26
+        targetSdk 33
+    }
+
+    compileOptions {
+      sourceCompatibility JavaVersion.VERSION_17
+      targetCompatibility JavaVersion.VERSION_17
+    }
+
+    kotlin {
+      compilerOptions {
+        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
+      }
+    }
+}

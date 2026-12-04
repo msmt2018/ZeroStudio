@@ -1,0 +1,16 @@
+plugins {
+    id 'com.android.application' version '9.4.0'
+}
+
+android {
+    compileSdk 33
+    defaultConfig {
+        namespace = "com.example.languagehighlighting"
+        minSdk 26
+    }
+    kotlin {
+      compilerOptions {
+        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
+      }
+    }
+}
