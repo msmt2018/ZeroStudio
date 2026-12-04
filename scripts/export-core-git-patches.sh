@@ -11,7 +11,7 @@ cd "$REPO_ROOT"
 
 BASE_COMMIT="${BASE_COMMIT:-4fbb943510b6bfe979ccbc6d294e7b243a4eec3a}"
 TARGET_REF="${TARGET_REF:-HEAD}"
-OUTPUT_DIR="${OUTPUT_DIR:-$REPO_ROOT/patches/core-git-upstream/generated}"
+OUTPUT_DIR="${OUTPUT_DIR:-$REPO_ROOT/core/git/patch/generated}"
 
 git rev-parse --verify "$BASE_COMMIT^{commit}" >/dev/null
 git rev-parse --verify "$TARGET_REF^{commit}" >/dev/null
@@ -30,7 +30,7 @@ git format-patch \
   --no-signature \
   --output-directory "$OUTPUT_DIR" \
   "$BASE_COMMIT..$TARGET_REF" \
-  -- core/git
+  -- core/git ':(exclude)core/git/patch/**'
 
 shopt -s nullglob
 patches=("$OUTPUT_DIR"/*.patch)
