@@ -43,7 +43,6 @@ for name in sorted(files):
     if updated != data:
         path.write_bytes(updated)
 
-# The Android library namespace is the stable package root, not the old app namespace suffix.
 gradle = Path("core/git/build.gradle.kts")
 text = gradle.read_text()
 text = text.replace(
@@ -52,7 +51,6 @@ text = text.replace(
 )
 gradle.write_text(text)
 
-# Keep the JNI shared-object identity ZeroStudio-owned.
 cmake = Path("core/git/CMakeLists.txt")
 text = cmake.read_text().replace("project(puppygit C)", "project(zerostudiogit C)")
 cmake.write_text(text)
@@ -63,7 +61,6 @@ if not loader.exists():
 text = loader.read_text().replace('System.loadLibrary("puppygit")', 'System.loadLibrary("zerostudiogit")')
 loader.write_text(text)
 
-# Rename only build-workspace labels, not user-visible or persisted PuppyGit data.
 for path in Path("core/git/lib_build_scripts").glob("*.sh"):
     text = path.read_text()
     text = text.replace("puppylibsbuild", "zerostudiogitbuild")
@@ -71,28 +68,37 @@ for path in Path("core/git/lib_build_scripts").glob("*.sh"):
     path.write_text(text)
 PY
 
-move_package_tree() {
-  local source="$1"
-  local destination="$2"
-  if [[ -d "$source" ]]; then
-    mkdir -p "$(dirname "$destination")"
-    if [[ -e "$destination" ]]; then
-      echo "Refusing to merge into existing package tree: $destination" >&2
-      exit 4
-    fi
-    git mv "$source" "$destination"
+# Move package trees explicitly. Avoid positional-parameter helper functions so
+# nounset cannot abort the migration when a source tree is already absent.
+if [[ -d core/git/src/main/java/com/catpuppyapp/puppygit ]]; then
+  destination=core/git/src/main/java/com/zerostudio/idea/git
+  if [[ -e "$destination" ]]; then
+    echo "Refusing to merge into existing package tree: $destination" >&2
+    exit 4
   fi
-}
+  mkdir -p "$(dirname "$destination")"
+  git mv core/git/src/main/java/com/catpuppyapp/puppygit "$destination"
+fi
 
-move_package_tree \
-  core/git/src/main/java/com/catpuppyapp/puppygit \
-  core/git/src/main/java/com/zerostudio/idea/git
-move_package_tree \
-  core/git/src/test/java/com/catpuppyapp/puppygit \
-  core/git/src/test/java/com/zerostudio/idea/git
-move_package_tree \
-  core/git/schemas/com.catpuppyapp.puppygit.data.AppDatabase \
-  core/git/schemas/com.zerostudio.idea.git.data.AppDatabase
+if [[ -d core/git/src/test/java/com/catpuppyapp/puppygit ]]; then
+  destination=core/git/src/test/java/com/zerostudio/idea/git
+  if [[ -e "$destination" ]]; then
+    echo "Refusing to merge into existing package tree: $destination" >&2
+    exit 4
+  fi
+  mkdir -p "$(dirname "$destination")"
+  git mv core/git/src/test/java/com/catpuppyapp/puppygit "$destination"
+fi
+
+if [[ -d core/git/schemas/com.catpuppyapp.puppygit.data.AppDatabase ]]; then
+  destination=core/git/schemas/com.zerostudio.idea.git.data.AppDatabase
+  if [[ -e "$destination" ]]; then
+    echo "Refusing to merge into existing schema tree: $destination" >&2
+    exit 4
+  fi
+  mkdir -p "$(dirname "$destination")"
+  git mv core/git/schemas/com.catpuppyapp.puppygit.data.AppDatabase "$destination"
+fi
 
 if git grep -n -I -e 'com.catpuppyapp.puppygit' -e 'com.zerostudio.idea.git.play.pro' -- '*.kt' '*.java' '*.kts' '*.xml' '*.pro' '*.c' '*.h' '*.json'; then
   echo "Old Java/Kotlin package identifier remains in tracked source/configuration." >&2
