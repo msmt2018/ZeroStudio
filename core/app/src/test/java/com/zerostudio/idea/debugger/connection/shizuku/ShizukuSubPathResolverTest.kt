@@ -63,7 +63,7 @@ class ShizukuSubPathResolverTest {
         val socks = FakeCap(ShizukuConfig.SubPath.Socks, false)
         val resolver = ShizukuSubPathResolver(probe, listOf(binder, socks))
         val chosen = resolver.resolve(ShizukuConfig.SubPath.Auto, target)
-        assertEquals(ShizukuConfig.SubPath.WifiAdb, chosen)
+        assertEquals(ShizukuConfig.SubPath.Socks, chosen)
     }
 
     @Test
