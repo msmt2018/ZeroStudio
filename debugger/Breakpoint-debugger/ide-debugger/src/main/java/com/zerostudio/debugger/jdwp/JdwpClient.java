@@ -60,6 +60,7 @@ public class JdwpClient {
             new CopyOnWriteArrayList<>();
 
     @Nullable private Socket socket;
+    private boolean reconnectable;
     private final AtomicBoolean sessionClosed = new AtomicBoolean(true);
     @Nullable private JdwpTransport transport;
     @Nullable private DataOutputStream out;
@@ -137,6 +138,7 @@ public class JdwpClient {
             throw e;
         }
         this.socket = socket;
+        this.reconnectable = socket != null;
         this.transport = transport;
         sessionClosed.set(false);
         this.host = host;
@@ -364,7 +366,7 @@ public class JdwpClient {
     }
 
     private void scheduleReconnect() {
-        if (!reconnectEnabled || socket == null || host == null || host.isEmpty() || port <= 0) return;
+        if (!reconnectEnabled || !reconnectable || host == null || host.isEmpty() || port <= 0) return;
         ensureReconnectExecutor();
         long delay = reconnectInitialDelayMs;
         for (int i = 0; i < reconnectAttempts && delay < reconnectMaxDelayMs; i++) {
