@@ -1,0 +1,100 @@
+<svg xmlns="http://www.w3.org/2000/svg"
+     xmlns:se="http://svg-edit.googlecode.com"
+     se:swatches="W3siaWQiOiJBMEI4OUJDNC05OTQxLTQ1NjYtQUVCNy01RDQ2RThFMUU5RkUiLCJuYW1lIjoiIzU1NTU1NSIsImhleCI6IiM1NTU1NTUifSx7ImlkIjoiMkNFQzc0MTYtQ0Y4Qi00MUUwLTk0NDktNDJGRTVBNDZEOTk5IiwibmFtZSI6IiNGRjVFNUIiLCJoZXgiOiIjRkY1RTVCIn0seyJpZCI6IkVCM0ZGQTQyLTcxQkMtNEIwQS05Mjk5LUEyNjcyMjQxOEYwOSIsIm5hbWUiOiIjOTQ2Q0U2IiwiaGV4IjoiIzk0NkNFNiJ9XQ=="
+     width="155"
+     height="20"
+     aria-label="afdian: Support on afdian">
+     <title>afdian: Support on afdian</title>
+     <filter id="c">
+          <feGaussianBlur stdDeviation="16" />
+     </filter>
+     <linearGradient
+          id="b"
+          x2="0"
+          y2="100%">
+          <stop
+               offset="0"
+               stop-color="#bbb"
+               stop-opacity=".1" />
+          <stop
+               offset="1"
+               stop-opacity=".1" />
+     </linearGradient>
+     <clipPath id="a">
+          <rect
+               width="155"
+               height="20"
+               rx="3" />
+     </clipPath>
+     <se:title>Layer 1</se:title>
+     <g clip-path="url(#a)">
+          <path
+               se:fill-swatch="A0B89BC4-9941-4566-AEB7-5D46E8E1E9FE"
+               fill="#555"
+               d="M0 0h54v20H0z" />
+          <path
+               se:fill-swatch="EB3FFA42-71BC-4B0A-9299-A26722418F09"
+               fill="#946ce6"
+               d="M54 0h101v20H54z" />
+          <path
+               fill="url(#b)"
+               d="M0 0h155v20H0z" />
+     </g>
+     <g
+          fill="#fff"
+          font-family="Verdana,Geneva,DejaVu Sans,sans-serif"
+          font-size="110"
+          text-anchor="middle"
+          text-rendering="geometricPrecision">
+          <g
+               fill="#010101"
+               aria-hidden="true"
+               data-name="阴影">
+               <text
+                    x="380.387"
+                    y="148.345"
+                    fill-opacity=".8"
+                    filter="url(#c)"
+                    textLength="270"
+                    transform="scale(.1)">afdian</text>
+               <text
+                    x="380.387"
+                    y="148.345"
+                    fill-opacity=".3"
+                    textLength="270"
+                    transform="scale(.1)">afdian</text>
+          </g>
+          <text
+               x="380.387"
+               y="138.345"
+               textLength="270"
+               transform="scale(.1)">afdian</text>
+          <g
+               fill="#010101"
+               aria-hidden="true">
+               <text
+                    x="1050.387"
+                    y="148.345"
+                    fill-opacity=".8"
+                    filter="url(#c)"
+                    textLength="910"
+                    transform="scale(.1)">Support on afdian</text>
+               <text
+                    x="1050.387"
+                    y="148.345"
+                    fill-opacity=".3"
+                    textLength="910"
+                    transform="scale(.1)">Support on afdian</text>
+          </g>
+          <text
+               x="1050.387"
+               y="138.345"
+               textLength="910"
+               transform="scale(.1)">Support on afdian</text>
+     </g>
+     <path
+          se:stroke-swatch="EB3FFA42-71BC-4B0A-9299-A26722418F09"
+          stroke="#946ce6"
+          d="M9.317 11.671a.424.424 0 1 0 0 .849.424.424 0 0 0 0-.849m4.003 1.276a.425.425 0 1 0 0 .849.425.425 0 0 0 0-.85m6.285 1.075c-.141.071-.345.075-.533.01-.127-.045-.264-.087-.4-.129-.254-.078-.676-.206-.756-.304a.4.4 0 1 0-.638.48.8.8 0 0 0 .164.157c-.61.846-3.29 2.53-7.08 1.7-1.708-.373-2.857-1.056-3.325-1.974-.337-.662-.26-1.344-.1-1.715.464-.965 3.814-3.188 5.952-4.446a.4.4 0 0 0 .14-.549c-.11-.19-.366-.266-.546-.141-.172.1-.759.45-1.507.925-.253-.17-.69-.38-1.392-.45-1.111-.11-3.68-.602-4.51-.953-.594-.252-1.944-.919-1.644-1.67.068-.174.394-.458 1.1-.728a6.4 6.4 0 0 1 1.492-.368l-.159.077c-.48.233-1.005.495-1.356.804-.026-.016-.053-.033-.07-.051a.394.394 0 0 0-.565-.013.4.4 0 0 0-.012.566c.142.15.352.261.62.347l.03.01c.93.287 2.586.252 4.92.159 1.007-.04 1.957-.077 2.749-.062 2.627.053 4.603 1.1 6.037 3.202.882 1.29.564 2.563.06 3.668a1 1 0 0 1-.173-.166.404.404 0 0 0-.561-.064.4.4 0 0 0-.065.562c.082.102.498.582 1.014.542l.028-.002c.015-.002.031 0 .048-.002.353-.064.574-.047.781.083.275.173.41.277.383.363-.016.054-.057.093-.126.132M8.711 9.565l-.236.172a1.2 1.2 0 0 1-.182-.24c.092-.027.247.006.418.068m11.022 3.258a1.4 1.4 0 0 0-.606-.202c.473-1.155.774-2.667-.251-4.168-1.569-2.299-3.817-3.493-6.681-3.55-.817-.016-1.779.022-2.796.063-1.182.047-2.755.108-3.825.02.214-.116.44-.228.637-.323.753-.366 1.345-.652 1.149-1.158-.103-.296-.41-.45-.912-.462-1.06-.024-3.35.59-3.761 1.624-.232.583-.27 1.707 2.076 2.701.965.41 3.691.91 4.744 1.014.297.029.524.089.696.153a56 56 0 0 0-.737.497c-.432-.246-1.138-.537-1.666-.177a.7.7 0 0 0-.325.574c-.008.288.167.57.363.798-.776.62-1.404 1.222-1.627 1.685-.248.57-.35 1.502.115 2.412.588 1.155 1.888 1.96 3.864 2.393 2.585.565 4.816.057 6.293-.722.822-.433 1.405-.95 1.689-1.412l.266.085c.126.038.253.077.371.118.39.136.823.118 1.156-.05l.019-.01a1.02 1.02 0 0 0 .51-.6c.214-.69-.394-1.072-.761-1.303"
+          data-name="afdian-512px" />
+</svg>
