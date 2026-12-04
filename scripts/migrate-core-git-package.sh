@@ -39,6 +39,7 @@ for name in sorted(files):
     updated = data
     for old, new in replacements:
         updated = updated.replace(old, new)
+    updated = updated.replace(b"com.zerostudio.idea.git.play.pro", b"com.zerostudio.idea.git")
     if updated != data:
         path.write_bytes(updated)
 
@@ -93,7 +94,7 @@ move_package_tree \
   core/git/schemas/com.catpuppyapp.puppygit.data.AppDatabase \
   core/git/schemas/com.zerostudio.idea.git.data.AppDatabase
 
-if git grep -n -I -e 'com.catpuppyapp.puppygit' -- '*.kt' '*.java' '*.kts' '*.xml' '*.pro' '*.c' '*.h' '*.json'; then
+if git grep -n -I -e 'com.catpuppyapp.puppygit' -e 'com.zerostudio.idea.git.play.pro' -- '*.kt' '*.java' '*.kts' '*.xml' '*.pro' '*.c' '*.h' '*.json'; then
   echo "Old Java/Kotlin package identifier remains in tracked source/configuration." >&2
   exit 5
 fi
