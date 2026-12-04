@@ -21,6 +21,10 @@ import java.io.DataInputStream
 import java.io.DataOutputStream
 import java.io.IOException
 import java.net.Socket
+import java.net.SocketTimeoutException
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
 import java.nio.charset.StandardCharsets
 
 /**
@@ -205,10 +209,12 @@ object AidlJdwpProtocol {
     fun performHandshakeAndVersionProbe(
         socket: Socket,
         commandId: Int = 1,
+        timeoutMs: Long = 10_000L,
     ): VmVersionInfo = performHandshakeAndVersionProbe(
         output = socket.getOutputStream(),
         input = socket.getInputStream(),
         commandId = commandId,
+        timeoutMs = timeoutMs,
     )
 
     /**
@@ -220,18 +226,67 @@ object AidlJdwpProtocol {
         output: java.io.OutputStream,
         input: java.io.InputStream,
         commandId: Int = 1,
+        timeoutMs: Long = 10_000L,
+    ): VmVersionInfo {
+        require(timeoutMs > 0L) { "timeoutMs must be positive" }
+        val completed = CountDownLatch(1)
+        val result = AtomicReference<VmVersionInfo?>()
+        val failure = AtomicReference<Throwable?>()
+        val worker = Thread({
+            try {
+                result.set(performHandshakeAndVersionProbeBlocking(output, input, commandId))
+            } catch (t: Throwable) {
+                failure.set(t)
+            } finally {
+                completed.countDown()
+            }
+        }, "jdwp-version-probe")
+        worker.isDaemon = true
+        worker.start()
+
+        try {
+            if (!completed.await(timeoutMs, TimeUnit.MILLISECONDS)) {
+                // Closing either side of a socket/pipe is the cancellation
+                // signal for a blocked read. The owning connection also closes
+                // its transport in its failure path.
+                runCatching { input.close() }
+                runCatching { output.close() }
+                worker.interrupt()
+                throw SocketTimeoutException(
+                    "JDWP handshake/VM.Version probe timed out after ${timeoutMs}ms"
+                )
+            }
+        } catch (e: InterruptedException) {
+            Thread.currentThread().interrupt()
+            runCatching { input.close() }
+            runCatching { output.close() }
+            worker.interrupt()
+            throw IOException("Interrupted during JDWP handshake/VM.Version probe", e)
+        }
+
+        val error = failure.get()
+        if (error != null) {
+            if (error is IOException) throw error
+            throw IOException("JDWP handshake/VM.Version probe failed", error)
+        }
+        return result.get() ?: throw IOException("JDWP VM.Version probe returned no result")
+    }
+
+    @Throws(IOException::class)
+    private fun performHandshakeAndVersionProbeBlocking(
+        output: java.io.OutputStream,
+        input: java.io.InputStream,
+        commandId: Int,
     ): VmVersionInfo {
         val out = DataOutputStream(output)
         val ins = DataInputStream(input)
-        // 1. 写 handshake
         writeHandshake(out)
         out.flush()
-        // 2. 读 handshake 校验
         readAndVerifyHandshake(ins)
-        // 3. 写 VM.Version
         out.write(buildVmVersionCommand(commandId))
         out.flush()
-        // 4. Read the total packet length, including the four-byte length field.
+
+        // The length field is the total packet length, including itself.
         val packetLength = ins.readInt()
         if (packetLength < 11 || packetLength > 16 * 1024 * 1024) {
             throw IOException("Invalid VM.Version reply packet length: $packetLength")
