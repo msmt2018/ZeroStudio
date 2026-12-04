@@ -1,0 +1,262 @@
+name: Core Git Maintenance
+
+on:
+  workflow_dispatch:
+    inputs:
+      maintenance_branch:
+        description: Branch receiving reviewed core/git maintenance updates
+        required: true
+        default: maintenance/core-git
+        type: string
+      base_branch:
+        description: Branch used only when the maintenance branch does not exist yet
+        required: true
+        default: refactor/core-git-core-only
+        type: string
+  schedule:
+    - cron: "23 4 * * 1"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: core-git-maintenance
+  cancel-in-progress: false
+
+jobs:
+  update-and-validate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    env:
+      UPSTREAM_REPO: catpuppyapp/PuppyGit
+      UPSTREAM_REF: main
+      MAINTENANCE_BRANCH: ${{ inputs.maintenance_branch || 'maintenance/core-git' }}
+      BASE_BRANCH: ${{ inputs.base_branch || 'refactor/core-git-core-only' }}
+      ANDROID_NDK_VERSION: 29.0.14206865
+      ANDROID_CMAKE_VERSION: 3.31.1
+    steps:
+      - name: Checkout base branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.base_branch || 'refactor/core-git-core-only' }}
+          fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Prepare maintenance branch
+        shell: bash
+        run: |
+          set -euo pipefail
+          if git ls-remote --exit-code --heads origin "$MAINTENANCE_BRANCH" >/dev/null 2>&1; then
+            git fetch origin "$MAINTENANCE_BRANCH"
+            git switch --force-create "$MAINTENANCE_BRANCH" "origin/$MAINTENANCE_BRANCH"
+          else
+            git switch --create "$MAINTENANCE_BRANCH"
+          fi
+
+      - name: Install Android native toolchain
+        uses: android-actions/setup-android@v3
+
+      - name: Install JDK and SDK packages
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: gradle
+      - name: Install NDK and CMake
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdkmanager "ndk;$ANDROID_NDK_VERSION" "cmake;$ANDROID_CMAKE_VERSION"
+          yes | sdkmanager --licenses >/dev/null || true
+
+      - name: Sync upstream CA bundle and known_hosts
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p core/git/src/main/res/raw
+          curl --fail --location --retry 3 \
+            "https://raw.githubusercontent.com/$UPSTREAM_REPO/$UPSTREAM_REF/app/src/main/res/raw/cert_bundle_pem" \
+            -o core/git/src/main/res/raw/cert_bundle_pem
+          curl --fail --location --retry 3 \
+            "https://raw.githubusercontent.com/$UPSTREAM_REPO/$UPSTREAM_REF/app/src/main/res/raw/known_hosts" \
+            -o core/git/src/main/res/raw/known_hosts
+
+      - name: Verify GitHub SSH host keys against GitHub Meta API
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --location https://api.github.com/meta -o "$RUNNER_TEMP/github-meta.json"
+          ssh-keyscan -T 15 github.com 2>/dev/null | sort -u > "$RUNNER_TEMP/github-live-hostkeys"
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+
+          meta = json.loads(Path("$RUNNER_TEMP/github-meta.json").read_text())
+          trusted = set()
+          for entry in meta.get("ssh_keys", []):
+              parts = entry.split()
+              if len(parts) >= 2:
+                  trusted.add((parts[0], parts[1]))
+          if not trusted:
+              raise SystemExit("GitHub Meta API returned no SSH host keys")
+
+          def parse_known_hosts(path):
+              found = set()
+              for raw in Path(path).read_text().splitlines():
+                  line = raw.strip()
+                  if not line or line.startswith("#"):
+                      continue
+                  fields = line.split()
+                  if len(fields) >= 3 and "github.com" in fields[0].split(","):
+                      found.add((fields[1], fields[2]))
+              return found
+
+          upstream = parse_known_hosts("core/git/src/main/res/raw/known_hosts")
+          if not upstream:
+              raise SystemExit("Upstream known_hosts contains no github.com host keys")
+          if not upstream.issubset(trusted):
+              raise SystemExit("Upstream known_hosts contains a GitHub host key not listed by GitHub Meta API")
+
+          live = set()
+          for line in Path("$RUNNER_TEMP/github-live-hostkeys").read_text().splitlines():
+              fields = line.split()
+              if len(fields) >= 3:
+                  live.add((fields[1], fields[2]))
+          if not live:
+              raise SystemExit("ssh-keyscan returned no GitHub host keys")
+          if not live.issubset(trusted):
+              raise SystemExit("Live GitHub SSH host key does not match GitHub Meta API")
+          print(f"Verified {len(upstream)} upstream known_hosts key(s) and {len(live)} live key(s).")
+          PY
+
+      - name: Check latest stable native dependency releases
+        id: versions
+        shell: bash
+        run: |
+          set -euo pipefail
+          latest_tag() {
+            local repo="$1"
+            local tag
+            tag="$(curl --fail --silent --show-error --location \
+              "https://api.github.com/repos/$repo/releases/latest" | jq -r '.tag_name // empty')"
+            if [[ -z "$tag" ]]; then
+              echo "No stable GitHub release found for $repo" >&2
+              return 1
+            fi
+            printf '%s' "$tag"
+          }
+          LIBGIT2_TAG="$(latest_tag libgit2/libgit2)"
+          LIBSSH2_TAG="$(latest_tag libssh2/libssh2)"
+          OPENSSL_TAG="$(latest_tag openssl/openssl)"
+          OPENSSL_CMAKE_TAG="$(latest_tag jimmy-park/openssl-cmake)"
+          LIBGIT2_VERSION="${LIBGIT2_TAG#v}"
+          LIBSSH2_VERSION="${LIBSSH2_TAG#libssh2-}"
+          OPENSSL_VERSION="${OPENSSL_TAG#openssl-}"
+          OPENSSL_CMAKE_VERSION="${OPENSSL_CMAKE_TAG#v}"
+          {
+            echo "libgit2=$LIBGIT2_VERSION"
+            echo "libssh2=$LIBSSH2_VERSION"
+            echo "openssl=$OPENSSL_VERSION"
+            echo "openssl_cmake=$OPENSSL_CMAKE_VERSION"
+          } | tee core/git/native-dependencies.versions
+          echo "libgit2=$LIBGIT2_VERSION" >> "$GITHUB_OUTPUT"
+          echo "libssh2=$LIBSSH2_VERSION" >> "$GITHUB_OUTPUT"
+          echo "openssl=$OPENSSL_VERSION" >> "$GITHUB_OUTPUT"
+          echo "openssl_cmake=$OPENSSL_CMAKE_VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Update native source version pins
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import os, re
+          from pathlib import Path
+          versions = {
+              "LIBGIT2_VERSION": os.environ["LIBGIT2_VERSION"],
+              "LIBSSH2_VERSION": os.environ["LIBSSH2_VERSION"],
+              "OPENSSL_VERSION": os.environ["OPENSSL_VERSION"],
+          }
+          targets = [
+              Path("core/git/lib_build_scripts/build_native_libs.sh"),
+              Path("core/git/lib_build_scripts/2_downloadsrc.sh"),
+              Path("core/git/lib_build_scripts/3_buildlibs.sh"),
+          ]
+          for path in targets:
+              text = path.read_text()
+              for key, value in versions.items():
+                  text, count = re.subn(
+                      rf'^{key}="[^"]+"$',
+                      f'{key}="{value}"',
+                      text,
+                      count=1,
+                      flags=re.MULTILINE,
+                  )
+                  if count != 1:
+                      raise SystemExit(f"Expected exactly one {key} pin in {path}, found {count}")
+              text = re.sub(
+                  r'OPENSSL_CMAKE_URL="https://github.com/jimmy-park/openssl-cmake/archive/refs/tags/[^"]+\\.tar\\.gz"',
+                  f'OPENSSL_CMAKE_URL="https://github.com/jimmy-park/openssl-cmake/archive/refs/tags/{os.environ["OPENSSL_CMAKE_VERSION"]}.tar.gz"',
+                  text,
+              )
+              path.write_text(text)
+          PY
+        env:
+          LIBGIT2_VERSION: ${{ steps.versions.outputs.libgit2 }}
+          LIBSSH2_VERSION: ${{ steps.versions.outputs.libssh2 }}
+          OPENSSL_VERSION: ${{ steps.versions.outputs.openssl }}
+          OPENSSL_CMAKE_VERSION: ${{ steps.versions.outputs.openssl_cmake }}
+
+      - name: Build native libraries for all supported ABIs
+        shell: bash
+        run: |
+          set -euo pipefail
+          export ANDROID_HOME="$ANDROID_SDK_ROOT"
+          bash core/git/lib_build_scripts/build_native_libs.sh
+
+      - name: Build core Git Android library
+        shell: bash
+        run: |
+          set -euo pipefail
+          chmod +x ./gradlew
+          ./gradlew --no-daemon :core:git:assembleDebug :core:git:testDebugUnitTest
+
+      - name: Record upstream synchronization metadata
+        shell: bash
+        run: |
+          set -euo pipefail
+          UPSTREAM_SHA="$(git ls-remote "https://github.com/$UPSTREAM_REPO.git" "refs/heads/$UPSTREAM_REF" | awk '{print $1}')"
+          test -n "$UPSTREAM_SHA"
+          python3 - "$UPSTREAM_SHA" <<'PY'
+          import re, sys
+          from pathlib import Path
+          path = Path("core/git/UPSTREAM.md")
+          text = path.read_text()
+          sha = sys.argv[1]
+          text, count = re.subn(
+              r'(?m)^- Synced upstream revision: `[0-9a-f]{40}`$',
+              f'- Synced upstream revision: `{sha}`',
+              text,
+              count=1,
+          )
+          if count != 1:
+              raise SystemExit("Could not update synced upstream revision in UPSTREAM.md")
+          path.write_text(text)
+          PY
+
+      - name: Commit and push maintenance updates
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add core/git/src/main/res/raw/cert_bundle_pem core/git/src/main/res/raw/known_hosts \
+            core/git/lib_build_scripts/build_native_libs.sh \
+            core/git/lib_build_scripts/2_downloadsrc.sh \
+            core/git/lib_build_scripts/3_buildlibs.sh \
+            core/git/native-dependencies.versions core/git/UPSTREAM.md
+          if git diff --cached --quiet; then
+            echo "No core/git maintenance changes."
+            exit 0
+          fi
+          git commit -m "chore(core:git): update upstream security assets and native dependencies"
+          git push origin "HEAD:$MAINTENANCE_BRANCH"
