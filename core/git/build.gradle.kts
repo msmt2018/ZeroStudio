@@ -4,7 +4,6 @@ import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
 
 plugins {
   alias(libs.plugins.android.library)
-  // id("com.android.application")
   id("org.jetbrains.kotlin.android")
   id("kotlin-parcelize")
   id("com.google.devtools.ksp")
@@ -16,12 +15,6 @@ val dbSchemaLocation = "$projectDir/schemas"
 
 room { schemaDirectory(dbSchemaLocation) }
 
-// 这个模块通过 CMake IMPORTED 链接 prebuilt 的 libgit2/libcrypto/libssh2/libssl。
-// 仓库里只放 .gitkeep,真正的 .so 不在 VCS 里。一旦缺失,ninja 在 buildCMake 时
-// 会直接 FAILED 报 "missing and no known rule to make it"。
-// 当任意 ABI 的 prebuilt 不存在时,跳过 externalNativeBuild,
-// 让 Kotlin/Java 能编译;代价是运行时 JNI (ZeroStudioGit/git2j) 加载失败,
-// 调用相关 API 会抛 UnsatisfiedLinkError,见 LibLoader 的注释。
 val anyAbi = "arm64-v8a"
 val prebuiltNativeLibsAvailable =
     file("src/main/jniLibs/$anyAbi/libgit2.so").exists()
@@ -31,9 +24,7 @@ android {
 
   namespace = packageName
   defaultConfig {
-    //versionName = "1.1.5.5"
     buildConfigField("String", "FILE_PROVIDIER_AUTHORITY", "\"$packageName.file_provider\"")
-
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     vectorDrawables { useSupportLibrary = true }
     ndk { abiFilters += listOf("arm64-v8a", "x86_64", "armeabi-v7a") }
@@ -41,10 +32,7 @@ android {
     if (prebuiltNativeLibsAvailable) {
       externalNativeBuild {
         cmake {
-          arguments +=
-              listOf(
-                  "-DANDROID_STL=none"
-              ) // none = 用于禁止NDK的任何C++标准库（STL（std::string、std::vector、std::map、std::algorithm 等 STL））
+          arguments += listOf("-DANDROID_STL=none")
         }
       }
     }
@@ -60,14 +48,30 @@ android {
   } else {
     logger.warn(
         "core:git prebuilt native libs not found at src/main/jniLibs/*/libgit2.so; " +
-            "skipping externalNativeBuild. The ZeroStudioGit/git2j JNI will fail to load at runtime."
+            "skipping externalNativeBuild. JNI calls will fail to load at runtime."
     )
+  }
+
+  // The upstream PuppyGit checkout contains its application implementation in the
+  // same source tree as the Git engine. Compile only the engine boundary here:
+  // Git24j bindings, ZeroStudio's JNI bridge, and the two UI-independent trust-store
+  // adapters. App screens, Compose state, editor/file-manager helpers, repositories,
+  // notifications, and PuppyGit application services remain outside core:git.
+  sourceSets {
+    getByName("main") {
+      java {
+        setSrcDirs(listOf("src/main/java"))
+        include("com/github/git24j/**")
+        include("com/zerostudio/idea/git/jni/**")
+        include("com/zerostudio/idea/git/utils/Lg2HomeUtils.kt")
+        include("com/zerostudio/idea/git/utils/cert/CertMan.kt")
+        include("com/zerostudio/idea/git/etc/CertSaver.kt")
+      }
+    }
   }
 
   buildTypes {
     release {
-      // isminifyenabled = false
-      // isShrinkResources = true
       proguardFiles(
           getDefaultProguardFile("proguard-android-optimize.txt"),
           "proguard-rules.pro",
@@ -77,7 +81,6 @@ android {
   }
   compileOptions {
     isCoreLibraryDesugaringEnabled = true
-
     sourceCompatibility = JavaVersion.VERSION_17
     targetCompatibility = JavaVersion.VERSION_17
   }
@@ -96,39 +99,10 @@ android {
 }
 
 dependencies {
-
-  // file encoding detector
-  implementation("com.github.albfernandez:juniversalchardet:2.5.0")
-  implementation("org.eclipse.jdt:org.eclipse.jdt.annotation:2.3.100")
-  implementation("org.jruby.joni:joni:2.2.6")
-  implementation("com.google.code.gson:gson:2.13.1")
-  implementation("org.snakeyaml:snakeyaml-engine:2.10")
-
-  implementation("at.favre.lib:bcrypt:0.10.2")
-  implementation("androidx.documentfile:documentfile:1.1.0")
-  val lifecycleVersion = "2.9.2"
-  // Retained temporarily pending source-level usage audit; Compose lifecycle integration is removed.
-  implementation("androidx.lifecycle:lifecycle-runtime-ktx:$lifecycleVersion")
-  // room start
-  val room_version = "2.7.2"
-  implementation("androidx.room:room-runtime:$room_version")
-  annotationProcessor("androidx.room:room-compiler:$room_version")
-  // To use Kotlin Symbol Processing (KSP)
-  ksp("androidx.room:room-compiler:$room_version")
-  // optional - Kotlin Extensions and Coroutines support for Room
-  implementation("androidx.room:room-ktx:$room_version")
-  // room end
-
-  // javax NonNull annotation for git24j
   implementation("com.google.code.findbugs:jsr305:3.0.2")
-  implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.9.0")
-
   implementation("androidx.core:core-ktx:1.16.0")
-  // Activity Result contracts are used by the remaining Android storage adapter.
-  implementation("androidx.activity:activity-ktx:1.10.1")
-  // No editor, syntax highlighting, theme, or Compose UI dependency: presentation belongs to core/app.
-
-  coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5") // 脱糖
+  implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.10.2")
+  coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
   testImplementation(libs.tests.junit)
   androidTestImplementation("androidx.test.ext:junit:1.2.1")
 }
