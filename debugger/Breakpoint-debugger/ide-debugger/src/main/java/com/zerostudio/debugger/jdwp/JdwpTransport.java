@@ -43,6 +43,16 @@ public final class JdwpTransport implements Closeable {
                 socket.getInputStream(), socket.getOutputStream(), socket, socket);
     }
 
+    /** Internal compatibility helper for APIs whose constructors cannot throw IOException. */
+    @NonNull
+    static JdwpTransport fromSocketUnchecked(@NonNull Socket socket) {
+        try {
+            return fromSocket(socket);
+        } catch (IOException e) {
+            throw new IllegalArgumentException("Unable to obtain JDWP socket streams", e);
+        }
+    }
+
     /**
      * Wrap a non-Socket channel such as Android LocalSocket, a root process
      * pipe, or an explicitly transferred file descriptor.
