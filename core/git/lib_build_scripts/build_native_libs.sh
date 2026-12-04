@@ -29,7 +29,8 @@ export android_target_abi=21
 
 # 源码版本
 LIBSSH2_VERSION="1.11.1"
-OPENSSL_VERSION="4.0.1"
+OPENSSL_VERSION="4.1.1"
+OPENSSL_CMAKE_VERSION="4.1.0"
 LIBGIT2_VERSION="1.9.7"
 
 # ---------- 路径推导 ----------
@@ -113,7 +114,7 @@ download_src() {
     OPENSSL_URL="https://github.com/openssl/openssl/releases/download/openssl-${OPENSSL_VERSION}/openssl-${OPENSSL_VERSION}.tar.gz"
     LIBGIT2_URL="https://github.com/libgit2/libgit2/archive/refs/tags/v${LIBGIT2_VERSION}.tar.gz"
     LIBSSH2_URL="https://github.com/libssh2/libssh2/releases/download/libssh2-${LIBSSH2_VERSION}/libssh2-${LIBSSH2_VERSION}.tar.gz"
-    OPENSSL_CMAKE_URL="https://github.com/jimmy-park/openssl-cmake/archive/refs/tags/${OPENSSL_VERSION}.tar.gz"
+    OPENSSL_CMAKE_URL="https://github.com/jimmy-park/openssl-cmake/archive/refs/tags/${OPENSSL_CMAKE_VERSION}.tar.gz"
 
     echo "Downloading libssh2..."
     curl -L -o "$build_src/libssh2-${LIBSSH2_VERSION}.tar.gz" "$LIBSSH2_URL"
@@ -125,7 +126,7 @@ download_src() {
     curl -L -o "$build_src/libgit2-${LIBGIT2_VERSION}.tar.gz" "$LIBGIT2_URL"
 
     echo "Downloading openssl-cmake..."
-    curl -L -o "$build_src/openssl-cmake-${OPENSSL_VERSION}.tar.gz" "$OPENSSL_CMAKE_URL"
+    curl -L -o "$build_src/openssl-cmake-${OPENSSL_CMAKE_VERSION}.tar.gz" "$OPENSSL_CMAKE_URL"
 
     echo "Extracting libssh2..."
     tar -xzf "$build_src/libssh2-${LIBSSH2_VERSION}.tar.gz" -C "$build_src"
@@ -140,10 +141,10 @@ download_src() {
     echo "Extracting openssl-cmake..."
     tar -xzf "$build_src/openssl-cmake-${OPENSSL_VERSION}.tar.gz" -C "$build_src"
     rm -rf "$build_src/openssl-cmake"
-    mv "$build_src/openssl-cmake-${OPENSSL_VERSION}" "$build_src/openssl-cmake"
+    mv "$build_src/openssl-cmake-${OPENSSL_CMAKE_VERSION}" "$build_src/openssl-cmake"
 
     # ZeroStudio passes the already extracted OpenSSL source via OPENSSL_SOURCE.
-    # openssl-cmake 4.0.0 nevertheless includes cmake/GetCPM.cmake unconditionally,
+    # Some openssl-cmake releases include the CPM bootstrap unconditionally,
     # which downloads CPM.cmake from GitHub even when no package fetch is needed.
     # This breaks CI when GitHub returns HTTP errors. Remove only that bootstrap
     # include; FetchOpenSSL.cmake uses the local source path and never calls CPMAddPackage.
