@@ -5,7 +5,7 @@
  *    - encode / decode 一对往返 (round-trip)
  *    - 头字段 4 字节 length / 4 字节 id / 1 字节 flags /
  *      1 字节 commandSet / 1 字节 command
- *    - 长度计算正确 (length = HEADER_SIZE - 4 + data.length)
+ *    - 长度计算正确 (length = HEADER_SIZE + data.length; includes the length field)
  *    - 空 data 也能正常编码/解码
  *    - 过大长度 (>= 16 MiB) 触发 IOException
  *    - 过短长度 (< 7) 触发 IOException
@@ -45,10 +45,10 @@ public class JdwpPacketCodecTest {
         byte[] encoded = JdwpPacketCodec.encode(p);
         // 4 字节 length + 4 字节 id + 1 字节 flags + 1 字节 cs + 1 字节 cmd + 5 字节 data
         assertEquals(11 + 5, encoded.length);
-        // length = HEADER_SIZE - 4 + 5 = 11 - 4 + 5 = 12
+        // JDWP length includes all 11 header bytes plus payload.
         int length = ((encoded[0] & 0xff) << 24) | ((encoded[1] & 0xff) << 16)
                 | ((encoded[2] & 0xff) << 8) | (encoded[3] & 0xff);
-        assertEquals(12, length);
+        assertEquals(16, length);
     }
 
     @Test
@@ -100,12 +100,30 @@ public class JdwpPacketCodecTest {
     @Test
     public void replyWithErrorCodeReportsError() {
         // 错误码 = 0x1234 (大端)
-        byte[] data = new byte[]{0x12, 0x34};
         JdwpPacket p = new JdwpPacket(7, JdwpPacket.FLAG_REPLY,
-                (byte) 0x40, (byte) 0x01, data);
+                (byte) 0x12, (byte) 0x34, new byte[0]);
         assertTrue(p.isReply());
         assertTrue(p.isError());
         assertEquals(0x1234, p.errorCode());
+    }
+
+    @Test
+    public void replyErrorCodeIsHeaderAndPayloadStartsAfterIt() throws IOException {
+        JdwpPacket reply = new JdwpPacket(9, JdwpPacket.FLAG_REPLY,
+                (byte) 0x12, (byte) 0x34, new byte[]{0x55, 0x66});
+        byte[] encoded = JdwpPacketCodec.encode(reply);
+        assertEquals(13, encoded.length);
+        assertEquals(13, ((encoded[0] & 0xff) << 24)
+                | ((encoded[1] & 0xff) << 16)
+                | ((encoded[2] & 0xff) << 8)
+                | (encoded[3] & 0xff));
+
+        JdwpPacket decoded = JdwpPacketCodec.decode(
+                new DataInputStream(new ByteArrayInputStream(encoded)));
+        assertTrue(decoded.isReply());
+        assertTrue(decoded.isError());
+        assertEquals(0x1234, decoded.errorCode());
+        assertArrayEquals(new byte[]{0x55, 0x66}, decoded.data);
     }
 
     @Test
@@ -125,15 +143,15 @@ public class JdwpPacketCodecTest {
     public void shortReplyIsNotError() {
         JdwpPacket p = new JdwpPacket(1, JdwpPacket.FLAG_REPLY,
                 (byte) 0, (byte) 0, new byte[]{0x00});
-        // 长度 < 2 时 errorCode() 返回 0
+        // Error code is encoded in the two reply-header bytes, not the payload.
         assertFalse(p.isError());
         assertEquals(0, p.errorCode());
     }
 
     @Test
     public void decodeRejectsTooShortLength() {
-        // length 字段为 6,小于最小 7
-        byte[] header = new byte[]{0, 0, 0, 6};
+        // JDWP packets have an 11-byte minimum total length.
+        byte[] header = new byte[]{0, 0, 0, 10};
         try {
             JdwpPacketCodec.decode(new DataInputStream(new ByteArrayInputStream(header)));
             fail("Expected IOException for too-short length");
@@ -189,9 +207,9 @@ public class JdwpPacketCodecTest {
 
     @Test
     public void encodeDecodesBoundaryLength() throws IOException {
-        // 测试 length 字段边界: 0x00000007 最小合法
+        // 测试 length 字段边界: 0x0000000B (11) 最小合法
         byte[] encoded = new byte[]{
-                0, 0, 0, 7,           // length = 7
+                0, 0, 0, 11,          // length = 11
                 0, 0, 0, 1,           // id = 1
                 0,                    // flags = 0
                 1,                    // commandSet
