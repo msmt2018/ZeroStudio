@@ -8,7 +8,7 @@
  *    - 长度计算正确 (length = HEADER_SIZE + data.length; includes the length field)
  *    - 空 data 也能正常编码/解码
  *    - 过大长度 (>= 16 MiB) 触发 IOException
- *    - 过短长度 (< 7) 触发 IOException
+ *    - 过短长度 (< 11) 触发 IOException
  *    - EOF 在 length 字段处触发 IOException
  *    - writeTo 写入 DataOutputStream 后通过 decode 还原
  *    - JdwpPacket.isReply / isError / errorCode 行为
@@ -88,7 +88,7 @@ public class JdwpPacketCodecTest {
     @Test
     public void encodeReplyFlagBit() {
         JdwpPacket p = new JdwpPacket(42, JdwpPacket.FLAG_REPLY, (byte) 0, (byte) 0,
-                new byte[]{0, 0});
+                new byte[0]);
         byte[] encoded = JdwpPacketCodec.encode(p);
         // flags 是第 5 个字节 (0-indexed: 4)
         assertEquals((byte) 0x80, encoded[8]);
@@ -140,7 +140,7 @@ public class JdwpPacketCodecTest {
     }
 
     @Test
-    public void shortReplyIsNotError() {
+    public void replyPayloadDoesNotAffectErrorCode() {
         JdwpPacket p = new JdwpPacket(1, JdwpPacket.FLAG_REPLY,
                 (byte) 0, (byte) 0, new byte[]{0x00});
         // Error code is encoded in the two reply-header bytes, not the payload.
