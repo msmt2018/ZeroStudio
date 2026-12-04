@@ -27,6 +27,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
+import java.io.FilterInputStream;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.junit.runners.JUnit4;
@@ -49,6 +50,57 @@ public class JdwpPacketCodecTest {
         int length = ((encoded[0] & 0xff) << 24) | ((encoded[1] & 0xff) << 16)
                 | ((encoded[2] & 0xff) << 8) | (encoded[3] & 0xff);
         assertEquals(16, length);
+    }
+
+    @Test
+    public void commandEncodingMatchesJDWPWireBytes() {
+        JdwpPacket command = new JdwpPacket.Builder()
+                .id(0x01020304)
+                .commandSet((byte) 1)
+                .command((byte) 1)
+                .data(new byte[0])
+                .build();
+        assertArrayEquals(new byte[]{
+                0, 0, 0, 11,       // total packet length, including this field
+                1, 2, 3, 4,        // packet id
+                0,                 // command flags
+                1, 1               // VirtualMachine.Version
+        }, JdwpPacketCodec.encode(command));
+    }
+
+    @Test
+    public void decodeHandlesFragmentedInput() throws IOException {
+        JdwpPacket command = new JdwpPacket.Builder()
+                .id(77)
+                .commandSet((byte) 1)
+                .command((byte) 1)
+                .data(new byte[]{9, 8, 7})
+                .build();
+        byte[] encoded = JdwpPacketCodec.encode(command);
+        DataInputStream fragmented = new DataInputStream(new FilterInputStream(
+                new ByteArrayInputStream(encoded)) {
+            @Override
+            public int read(byte[] bytes, int offset, int length) throws IOException {
+                return super.read(bytes, offset, Math.min(length, 1));
+            }
+        });
+        JdwpPacket decoded = JdwpPacketCodec.decode(fragmented);
+        assertEquals(77, decoded.id);
+        assertArrayEquals(new byte[]{9, 8, 7}, decoded.data);
+    }
+
+    @Test
+    public void decodeConsumesExactlyOnePacketFromConcatenatedStream() throws IOException {
+        JdwpPacket first = new JdwpPacket.Builder().id(1)
+                .commandSet((byte) 1).command((byte) 1).build();
+        JdwpPacket second = new JdwpPacket.Builder().id(2)
+                .commandSet((byte) 1).command((byte) 2).build();
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        bytes.write(JdwpPacketCodec.encode(first));
+        bytes.write(JdwpPacketCodec.encode(second));
+        DataInputStream in = new DataInputStream(new ByteArrayInputStream(bytes.toByteArray()));
+        assertEquals(1, JdwpPacketCodec.decode(in).id);
+        assertEquals(2, JdwpPacketCodec.decode(in).id);
     }
 
     @Test
