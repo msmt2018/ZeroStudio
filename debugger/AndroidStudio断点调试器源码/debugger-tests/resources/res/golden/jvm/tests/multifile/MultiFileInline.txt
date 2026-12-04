@@ -1,0 +1,31 @@
+Breakpoint: File1.kt:24 - tests.multifile.MultiFileInline.start()
+====== Local Variables ==================================================
+0  [26-26]    [2-48]    : i$iv                          : int
+1  [23-26]    [4-48]    : $i$f$function1                : int
+2  [24-26]    [7-48]    : s$iv                          : java.lang.String
+
+Breakpoint: File2.kt:24 - tests.multifile.MultiFileInline.start()
+====== Local Variables ==================================================
+0  [26-26]    [2-48]    : i$iv                          : int
+1  [23-26]    [4-48]    : $i$f$function1                : int
+2  [24-26]    [7-48]    : s$iv                          : java.lang.String
+3  [25-26]    [15-47]   : i$iv$iv                       : int
+4  [25-26]    [15-47]   : s$iv$iv                       : java.lang.String
+5  [23-26]    [18-47]   : $i$f$function2                : int
+6  [24-26]    [21-47]   : x$iv$iv                       : int
+
+Breakpoint: MultiFileInline.kt:30 - tests.multifile.MultiFileInline.start()
+====== Local Variables ==================================================
+0  [26-26]    [2-48]    : i$iv                          : int
+1  [23-26]    [4-48]    : $i$f$function1                : int
+2  [24-26]    [7-48]    : s$iv                          : java.lang.String
+3  [25-26]    [15-47]   : i$iv$iv                       : int
+4  [25-26]    [15-47]   : s$iv$iv                       : java.lang.String
+5  [23-26]    [18-47]   : $i$f$function2                : int
+6  [24-26]    [21-47]   : x$iv$iv                       : int
+7  [25-31]    [40-46]   : this_$iv$iv$iv                : tests.multifile.MultiFileInline
+8  [25-31]    [40-46]   : i$iv$iv$iv                    : int
+9  [25-31]    [40-46]   : s$iv$iv$iv                    : java.lang.String
+10 [25-31]    [40-46]   : x$iv$iv$iv                    : int
+11 [30-31]    [43-46]   : $i$f$file0                    : int
+

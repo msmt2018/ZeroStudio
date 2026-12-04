@@ -1,0 +1,91 @@
+/*
+ * Copyright (C) 2023 The Android Open Source Project
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.android.tools.idea.run.deployment.liveedit
+
+import com.android.tools.idea.flags.StudioFlags
+import com.android.tools.idea.run.deployment.liveedit.analysis.leir.IrClass
+import com.intellij.psi.PsiErrorElement
+import com.intellij.psi.util.descendantsOfType
+import java.util.LinkedList
+import kotlin.metadata.jvm.KotlinClassMetadata
+import kotlin.metadata.jvm.Metadata
+import org.jetbrains.kotlin.analysis.api.KaExperimentalApi
+import org.jetbrains.kotlin.analysis.api.KaIdeApi
+import org.jetbrains.kotlin.analysis.api.components.KaCompilationOptionsBuilder
+import org.jetbrains.kotlin.config.LanguageVersionSettings
+import org.jetbrains.kotlin.idea.base.psi.getLineNumber
+import org.jetbrains.kotlin.psi.KtFile
+
+internal fun parseMetadata(clazz: IrClass): KotlinClassMetadata? {
+  // See https://kotlinlang.org/docs/metadata-jvm.html#extract-metadata-from-bytecode
+  val annotation = clazz.annotations.singleOrNull { it.desc == "Lkotlin/Metadata;" }?.values ?: return null
+  @Suppress("UNCHECKED_CAST")
+  val metadata =
+    Metadata(
+      kind = annotation["k"] as Int,
+      metadataVersion = (annotation["mv"] as List<Int>?)?.toIntArray(),
+      data1 = (annotation["d1"] as List<String>?)?.toTypedArray(),
+      data2 = (annotation["d2"] as List<String>?)?.toTypedArray(),
+      extraString = annotation["xs"] as String?,
+      packageName = annotation["pn"] as String?,
+      extraInt = annotation["xi"] as Int?,
+    )
+  return KotlinClassMetadata.readLenient(metadata)
+}
+
+internal fun validatePsiDiff(inputs: Collection<LiveEditCompilerInput>, file: KtFile) {
+  val oldState = inputs.first().oldState // All these should be the same; they all refer to the same file. This will get refactored.
+  val newState = getPsiValidationState(file)
+  val errors = validatePsiChanges(oldState, newState)
+  if (errors.isNotEmpty()) {
+    throw errors[0]
+  }
+}
+
+internal fun List<KtFile>.checkPsiErrorElement() {
+  var errors = LinkedList<CompilerErrorSource>()
+  forEach { file ->
+    file.descendantsOfType<PsiErrorElement>().forEach() { error ->
+      var message = error.errorDescription
+      var file = error.containingFile
+      var lineNumber = error.getLineNumber()
+      errors.add(CompilerErrorSource("ERROR", message, file, lineNumber))
+    }
+  }
+
+  if (errors.isNotEmpty()) {
+    throw LiveEditUpdateException.compilationError(errors)
+  }
+}
+
+@OptIn(KaExperimentalApi::class, KaIdeApi::class)
+fun KaCompilationOptionsBuilder.setOptions(languageVersionSettings: LanguageVersionSettings) {
+  languageVersionSettings(languageVersionSettings)
+
+  // Needed so we can diff changes to method parameters and parameter annotations.
+  jvmGenerateParameterMetadata(true)
+
+  when (StudioFlags.CLOSURE_SCHEME.get()!!) {
+    StudioFlags.ClosureScheme.CLASS -> {
+      jvmUseInvokeDynamicForSamConversions(false)
+      jvmUseInvokeDynamicForLambdas(false)
+    }
+    StudioFlags.ClosureScheme.INDY -> {
+      jvmUseInvokeDynamicForSamConversions(true)
+      jvmUseInvokeDynamicForLambdas(true)
+    }
+  }
+}

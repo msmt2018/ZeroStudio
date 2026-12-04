@@ -1,0 +1,497 @@
+/*
+ * Copyright (C) 2017 The Android Open Source Project
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.android.tools.idea.adb;
+
+import static com.android.ddmlib.AndroidDebugBridge.DEFAULT_START_ADB_TIMEOUT_MILLIS;
+import static com.android.tools.idea.flags.StudioFlags.ADBLIB_MIGRATION_DDMLIB_ADB_DELEGATE_USAGE_TRACKER;
+import static com.android.tools.idea.flags.StudioFlags.ADBLIB_MIGRATION_DDMLIB_IDEVICE_USAGE_TRACKER;
+import static com.android.tools.idea.flags.StudioFlags.JDWP_SCACHE;
+import static com.google.common.util.concurrent.Futures.immediateFuture;
+
+import com.android.adblib.AdbSession;
+import com.android.adblib.CoroutineScopeCache;
+import com.android.annotations.concurrency.WorkerThread;
+import com.android.ddmlib.AdbDelegateUsageTracker;
+import com.android.ddmlib.AdbInitOptions;
+import com.android.ddmlib.AndroidDebugBridge;
+import com.android.ddmlib.DdmPreferences;
+import com.android.ddmlib.IDevice;
+import com.android.ddmlib.IDeviceUsageTracker;
+import com.android.ddmlib.Log;
+import com.android.ddmlib.TimeoutRemainder;
+import com.android.tools.idea.adblib.AdbLibApplicationService;
+import com.android.tools.idea.flags.StudioFlags;
+import com.google.common.io.Files;
+import com.google.common.util.concurrent.Futures;
+import com.google.common.util.concurrent.ListenableFuture;
+import com.google.common.util.concurrent.ListeningExecutorService;
+import com.google.common.util.concurrent.MoreExecutors;
+import com.intellij.openapi.Disposable;
+import com.intellij.openapi.application.ApplicationManager;
+import com.intellij.openapi.components.Service;
+import com.intellij.openapi.diagnostic.Logger;
+import com.intellij.openapi.project.Project;
+import com.intellij.openapi.util.SystemInfoRt;
+import com.intellij.util.concurrency.SequentialTaskExecutor;
+import java.io.File;
+import java.io.FileNotFoundException;
+import java.lang.reflect.Method;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.TestOnly;
+
+/**
+ * {@link AdbService} is the main entry point to initializing and obtaining the {@link AndroidDebugBridge}.
+ *
+ * <p>Actions that require a handle to the debug bridge should invoke {@link #getDebugBridge(File)} to obtain the debug bridge.
+ * This bridge is only valid at the time it is obtained, and could go stale in the future.
+ *
+ * <p>Components that need to keep a handle to the bridge for longer durations (such as tool windows that monitor device state) should do so
+ * by first invoking {@link #getDebugBridge(File)} to obtain the bridge, and implementing
+ * {@link AndroidDebugBridge.IDebugBridgeChangeListener} to ensure that they get updates to the status of the bridge.
+ */
+@Service
+public final class AdbService implements Disposable {
+  @TestOnly
+  public static boolean disabled = false;
+
+  private static final Logger LOG = Logger.getInstance(AdbService.class);
+
+  /**
+   * Default timeout to use when calling {@link #terminateDdmlib()}. This ensures
+   * that the call terminates even if ADB hangs unexpectedly, as terminating ADB
+   * should never take more than a few seconds if ADB is responsive.
+   */
+  private static final long ADB_TERMINATE_TIMEOUT_MILLIS = TimeUnit.SECONDS.toMillis(10);
+
+  /**
+   * Main sequential executor to guarantee atomicity and ordering of critical operations in this class.
+   * The main purpose is to avoid explicit locking and race conditions accessing {@link AndroidDebugBridge}.
+   */
+  private final @NotNull ListeningExecutorService mySequentialExecutor = MoreExecutors.listeningDecorator(
+    SequentialTaskExecutor.createSequentialApplicationPoolExecutor("AdbService Executor"));
+
+  /**
+   * Underlying implementation of AdbService.
+   */
+  private final @NotNull AdbService.Implementation myImplementation = new Implementation();
+
+  /**
+   * Tracks whether ADB_MDNS_OPENSCREEN env. variable can be used when starting ADB.
+   * <p>
+   * This is required because some version of ADB crash at startup when ADB_MDNS_OPENSCREEN env variable is set.
+   * We detect this pattern and prevent ADB_MDNS_OPENSCREEN to be set on the next ADB restart.
+   */
+  private boolean myAllowMdnsOpenscreen = true;
+
+  private final @NotNull MyDeviceChangeListener myDeviceChangeListener = new MyDeviceChangeListener();
+
+  private final @NotNull MyAdbOptionsListener myAdbOptionsListener = new MyAdbOptionsListener();
+
+  private void logDeviceConnectionStatus(@NotNull IDevice device) {
+    if (device.isOnline()) {
+      LOG.info(String.format("Device [%s] has come online", device.getSerialNumber()));
+    } else {
+      LOG.info(String.format("Device [%s] is offline (device state is `%s`)", device.getSerialNumber(), device.getState()));
+    }
+  }
+
+  public static AdbService getInstance() {
+    return ApplicationManager.getApplication().getService(AdbService.class);
+  }
+
+  /**
+   * Given the path to the ADB command, asynchronously returns a connected {@link AndroidDebugBridge}
+   * via a {@link ListenableFuture}.
+   *
+   * <p>If ADB has not been started yet, or has been in an error state, a new ADB server
+   * is started and fully initialized (i.e. {@link AndroidDebugBridge#isConnected()} is {@code true})
+   * before the future completes.
+   *
+   * <p>If ADB was previously started and is in good state, the future returns the previous started adb,
+   * i.e only the very first call is expensive and requires a round-trip to another thread.
+   *
+   * <p>The returned future always completes within the {@link AndroidDebugBridge#DEFAULT_START_ADB_TIMEOUT_MILLIS} timeout.
+   * <p>The returned future will contain an exception if ADB cannot be successfully be initialized within the timeout.
+   * <p>The returned future may be cancelled in case of concurrent ADB termination or object disposal.
+   *
+   * @param adb The full path to the ADB command.
+   */
+  public @NotNull ListenableFuture<AndroidDebugBridge> getDebugBridge(@NotNull File adb) {
+    if (disabled) {
+      return immediateFuture(null);
+    }
+    return mySequentialExecutor.submit(() -> myImplementation.getAndroidDebugBridge(adb));
+  }
+
+  /**
+   * Asynchronously returns a connected {@link AndroidDebugBridge}
+   * via a {@link ListenableFuture}.
+   *
+   * <p>If ADB has not been started yet, or has been in an error state, a new ADB server
+   * is started and fully initialized (i.e. {@link AndroidDebugBridge#isConnected()} is {@code true})
+   * before the future completes.
+   *
+   * <p>If ADB was previously started and is in good state, the future returns the previous started adb,
+   * i.e only the very first call is expensive and requires a round-trip to another thread.
+   *
+   * <p>The returned future always completes within the {@link AndroidDebugBridge#DEFAULT_START_ADB_TIMEOUT_MILLIS} timeout.
+   * <p>The returned future will contain an exception if ADB cannot be successfully be initialized within the timeout.
+   * <p>The returned future may be cancelled in case of concurrent ADB termination or object disposal.
+   *
+   * @param project A {@link Project} that is used to find the ADB executable file.
+   */
+  public @NotNull ListenableFuture<AndroidDebugBridge> getDebugBridge(@NotNull Project project) {
+    File adbFile = AdbFileProvider.fromProject(project).get();
+    if (adbFile == null) {
+      LOG.warn("The path to the ADB command is not available");
+      return Futures.immediateFailedFuture(new FileNotFoundException("The path to the ADB command is not available"));
+    }
+    return getDebugBridge(adbFile);
+  }
+
+  /**
+   * Terminates ADB synchronously with a predetermined timeout.
+   *
+   * @throws TimeoutException when termination did not complete in {@link #ADB_TERMINATE_TIMEOUT_MILLIS} milliseconds
+   */
+  public void terminateDdmlib() throws TimeoutException {
+    if (disabled) {
+      return;
+    }
+    try {
+      mySequentialExecutor.submit(myImplementation::terminate).get(ADB_TERMINATE_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS);
+    }
+    catch (InterruptedException | ExecutionException e) {
+      LOG.warn("Failed to terminate ADB", e);
+    }
+  }
+
+  /**
+   * Do not call this method directly. Should only be called by {@link com.intellij.openapi.components.ComponentManager}
+   * when Android Studio shuts down.
+   */
+  @Override
+  public void dispose() {
+    LOG.info("Disposing AdbService");
+    AndroidDebugBridge.removeDeviceChangeListener(myDeviceChangeListener);
+    AdbOptionsService.getInstance().removeListener(myAdbOptionsListener);
+    try {
+      mySequentialExecutor.submit(() -> {
+        myImplementation.dispose();
+        mySequentialExecutor.shutdownNow();
+      }).get(ADB_TERMINATE_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS);
+    }
+    catch (TimeoutException e) {
+      LOG.warn("Failed to dispose AdbService within specified timeout", e);
+      return;
+    }
+    catch (InterruptedException | ExecutionException e) {
+      LOG.warn("Error while disposing AdbService");
+      return;
+    }
+
+    try {
+      if (!mySequentialExecutor.awaitTermination(ADB_TERMINATE_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS)) {
+        LOG.warn("Failed to shut down executor within specified timeout.");
+      }
+    }
+    catch (InterruptedException e) {
+      LOG.warn("Executor shutdown interrupted.", e);
+    }
+  }
+
+  private AdbService() {
+    // Synchronize ddmlib log level with the corresponding IDEA log level
+    String defaultLogLevel = AdbLogOutput.SystemLogRedirecter.getLogger().isTraceEnabled()
+                             ? Log.LogLevel.VERBOSE.getStringValue()
+                             : AdbLogOutput.SystemLogRedirecter.getLogger().isDebugEnabled()
+                               ? Log.LogLevel.DEBUG.getStringValue()
+                               : Log.LogLevel.INFO.getStringValue();
+    DdmPreferences.setLogLevel(defaultLogLevel);
+
+    Log.addLogger(new AdbLogOutput.SystemLogRedirecter());
+
+    AdbOptionsService.getInstance().addListener(myAdbOptionsListener);
+    AndroidDebugBridge.addDeviceChangeListener(myDeviceChangeListener);
+
+    StudioAdbLibJdwpTracerFactory.install(AdbLibApplicationService.getInstance().getSession(), () -> {
+      // The tracer is enabled in the Adblib factory only if SCache is *not* enabled.
+      // If SCache is enabled, the SCache wrapper takes care of tracing, because it is the only
+      // component that has access to the "journaling" (i.e. emulated) JDWP traffic.
+      return StudioFlags.JDWP_TRACER.get() && !JDWP_SCACHE.get();
+    });
+    StudioAdbLibSCacheJdwpSessionPipelineFactory.install(AdbLibApplicationService.getInstance().getSession());
+  }
+
+  private static @NotNull AdbInitOptions getAdbInitOptions() {
+    AdbInitOptions.Builder options = AdbInitOptions.builder();
+
+    // There are three cases.
+    // 1. If ADB_LIBUSB is not set, adb server will choose the backend (preferred)
+    // 2. If ADB_LIBUSB == 1 -> libusb backend
+    // 3. If ADB_LIBUSB == 0 -> native backend
+    switch (AdbOptionsService.getInstance().getAdbServerUsbBackend() ) {
+      case LIBUSB -> options.withEnv("ADB_LIBUSB", "1");
+      case NATIVE -> options.withEnv("ADB_LIBUSB", "0");
+      case DEFAULT -> {}
+    }
+
+    if (getInstance().myAllowMdnsOpenscreen) {
+      // Enables Open Screen mDNS implementation in ADB host.
+      // See https://android-review.googlesource.com/c/platform/packages/modules/adb/+/1549744
+      switch (AdbOptionsService.getInstance().getAdbServerMdnsBackend()) {
+        case OPENSCREEN -> options.withEnv("ADB_MDNS_OPENSCREEN", "1");
+        case DISABLED -> options.withEnv("ADB_MDNS", "0");
+        case DEFAULT -> {
+        }
+      }
+    }
+
+    switch (AdbOptionsService.getInstance().getAdbServerBurstMode()) {
+      case ENABLED ->  options.withEnv("ADB_BURST_MODE", "1");
+      case DISABLED ->  options.withEnv("ADB_BURST_MODE", "0");
+      case DEFAULT -> {}
+    }
+
+    setUpAdbServerTraceLogs(options);
+
+    getInstance().myAllowMdnsOpenscreen = true;
+    if (ApplicationManager.getApplication() == null || ApplicationManager.getApplication().isUnitTestMode()) {
+      // adb accesses $HOME/.android, which isn't allowed when running in the bazel sandbox
+      //noinspection UnstableApiUsage
+      options.withEnv("HOME", Files.createTempDir().getAbsolutePath());
+    }
+    if (AdbOptionsService.getInstance().shouldUseUserManagedAdb()) {
+      options.enableUserManagedAdbMode(AdbOptionsService.getInstance().getUserManagedAdbPort());
+    }
+    options.setIDeviceUsageTracker(ADBLIB_MIGRATION_DDMLIB_IDEVICE_USAGE_TRACKER.get() ?
+                                   getIDeviceUsageTracker() :
+                                   null);
+    if (ADBLIB_MIGRATION_DDMLIB_ADB_DELEGATE_USAGE_TRACKER.get()) {
+      options.setAdbDelegateUsageTracker(getAdbDelegateUsageTracker());
+    }
+    return options.build();
+  }
+
+  private static void setUpAdbServerTraceLogs(AdbInitOptions.Builder initOptions) {
+    AdbOptionsService adbOptions = AdbOptionsService.getInstance();
+    if (StudioFlags.ADB_HOST_LOGS_ENABLED.get()) {
+      initOptions.withEnv("ADB_TRACE", adbOptions.getAdbServerLogLevel().getEnabledTags());
+    }
+    else {
+      setUpAdbServerTraceLogsFromServerLogEnabled(adbOptions, initOptions);
+    }
+  }
+
+  private static void setUpAdbServerTraceLogsFromServerLogEnabled(AdbOptionsService adbOptions, AdbInitOptions.Builder initOptions) {
+    if (adbOptions.getAdbServerLogsEnabled()) {
+      initOptions.withEnv("ADB_TRACE", AdbServerLogLevel.FULL.getEnabledTags());
+    }
+    else {
+      initOptions.withEnv("ADB_TRACE", AdbServerLogLevel.DISABLED.getEnabledTags());
+    }
+  }
+
+  @NotNull
+  private static final CoroutineScopeCache.Key<IDeviceUsageTracker> IDEVICE_TRACKER_USAGE_KEY =
+    new CoroutineScopeCache.Key<>("IDevice usage tracker for ddmlib compatibility");
+
+  @NotNull
+  private static IDeviceUsageTracker getIDeviceUsageTracker() {
+    AdbSession session = AdbLibApplicationService.getInstance().getSession();
+    return session.getCache().getOrPut(IDEVICE_TRACKER_USAGE_KEY, () -> IDeviceUsageTrackerImpl.Companion.forAdblibIDeviceWrapper(session));
+  }
+
+
+  @NotNull
+  private static final CoroutineScopeCache.Key<AdbDelegateUsageTracker> ADB_DELEGATE_USAGE_TRACKER_KEY =
+    new CoroutineScopeCache.Key<>("AdbDelegateUsageTracker for AndroidDebugBridge migration to adblib");
+
+  @NotNull
+  private static AdbDelegateUsageTracker getAdbDelegateUsageTracker() {
+    AdbSession session = AdbLibApplicationService.getInstance().getSession();
+    return session.getCache()
+      .getOrPut(ADB_DELEGATE_USAGE_TRACKER_KEY, () -> AdbDelegateUsageTrackerImpl.Companion.forAdbLibAndroidDebugBridge(session));
+  }
+
+  /**
+   * An inner class that deals with encapsulating ADB initialization data, as well as starting/stopping ADB.
+   * This class deliberately does not synchronize as the parent class ensures all calls are serialized through a sequential executor.
+   */
+  private static class Implementation {
+    /**
+     * The full path to the ADB command. The path is platform dependent (i.e. it ends with ".exe" on the Windows platform).
+     */
+    private @Nullable File myAdbExecutableFile = null;
+
+    /**
+     * Creates an {@link Implementation} if there is no valid existing instance, or creates a new instance if existing instance uses
+     * a different adb executable file.
+     *
+     * @param adb file location of ADB
+     */
+    @WorkerThread
+    private @Nullable AndroidDebugBridge getAndroidDebugBridge(@NotNull File adb) {
+      AndroidDebugBridge bridge = AndroidDebugBridge.getBridge();
+      if (bridge == null || !bridge.isConnected()) {
+        try {
+          bridge = createBridge(adb);
+        }
+        catch (Exception e) {
+          LOG.warn("Error creating adb", e);
+        }
+      }
+
+      return bridge;
+    }
+
+    @WorkerThread
+    public void terminate() {
+      LOG.info("Terminating ADB connection");
+      if (!AndroidDebugBridge.disconnectBridge(ADB_TERMINATE_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS)) {
+        LOG.warn("`ADB.disconnectBridge` did not complete within specified timeout. adb server may still be running");
+      }
+
+      // Even though `AndroidDebugBridge.disconnectBridge` might have failed to stop Adb Server we
+      // still call `terminate` method as `AndroidDebugBridge` is now unusable and the caller should be
+      // able to call `AdbService.createBridge` in an attempt to recreate it.
+      AndroidDebugBridge.terminate();
+      LOG.info("ADB connection successfully terminated");
+    }
+
+    /**
+     * Shuts down {@link AndroidDebugBridge} when Android Studio exits.
+     *
+     * <p>On macOS (when not in user-managed server mode), macOS 15+ revokes Local Network (mDNS)
+     * access from an orphaned {@code adb} server once Android Studio exits. Stop the {@code adb}
+     * server via {@link #terminate()} so the next session starts a fresh, unblocked server.
+     *
+     * <p>Otherwise (Windows, Linux, or manually managed servers), shut down
+     * {@link AndroidDebugBridge} without calling {@link AndroidDebugBridge#disconnectBridge},
+     * leaving the {@code adb} server running.
+     */
+    @WorkerThread
+    public void dispose() {
+      // TODO(b/585049728): Revert stopping adb on macOS once the fix in adb ships and is widely adopted.
+      if (SystemInfoRt.isMac) {
+        LOG.info("Stopping ADB server on IDE shutdown");
+        terminate();
+      }
+      LOG.info("Disposing ADB bridge");
+      AndroidDebugBridge.terminate();
+    }
+
+    @WorkerThread
+    private @NotNull AndroidDebugBridge createBridge(@NotNull File adb) throws Exception {
+      terminate();
+      if (ApplicationManager.getApplication().isUnitTestMode()) {
+        // AndroidDebugBridge creates MonitorThreads which will be leaked in unit tests
+        // TODO (b/292518457): remove when MonitorThread is no longer created.
+        try {
+          Class<?> c = Class.forName("com.intellij.testFramework.common.ThreadLeakTracker");
+          Method method = c.getDeclaredMethod("longRunningThreadCreated", Disposable.class, String[].class);
+          method.invoke(null, ApplicationManager.getApplication(), new String[] { "Monitor" });
+        } catch (Exception exception) {
+          LOG.warn("Failed to register Monitor thread as long-running, leaks may be coming.", exception);
+        }
+      }
+
+      TimeoutRemainder rem = new TimeoutRemainder(DEFAULT_START_ADB_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS);
+      LOG.info("Initializing adb using: " + adb.getAbsolutePath());
+
+      AndroidDebugBridge bridge;
+      AdbLogOutput.ToStringLogger toStringLogger = new AdbLogOutput.ToStringLogger();
+      Log.addLogger(toStringLogger);
+      try {
+        AndroidDebugBridge.init(getAdbInitOptions());
+        bridge = AndroidDebugBridge.createBridge(adb.getPath(), false, rem.getRemainingNanos(), TimeUnit.MILLISECONDS);
+
+        if (bridge == null) {
+          throw new Exception("Unable to start adb server: " + toStringLogger.getOutput());
+        }
+
+        while (!bridge.isConnected()) {
+          if (rem.getRemainingNanos() <= 0) {
+            throw new Exception("Timed out attempting to connect to adb: " + toStringLogger.getOutput());
+          }
+          try {
+            TimeUnit.MILLISECONDS.sleep(200);
+          }
+          catch (InterruptedException e) {
+            // if cancelled, don't wait for connection and return immediately
+            throw new Exception("Timed out attempting to connect to adb: " + toStringLogger.getOutput());
+          }
+        }
+
+        myAdbExecutableFile = adb;
+        LOG.info("Successfully connected to adb");
+        return bridge;
+      }
+      finally {
+        Log.removeLogger(toStringLogger);
+      }
+    }
+
+    @WorkerThread
+    private void optionsChanged() {
+      if (myAdbExecutableFile == null) {
+        return;
+      }
+
+      LOG.info("Terminating adb server");
+      terminate();
+
+      LOG.info("Restart adb server");
+      getAndroidDebugBridge(myAdbExecutableFile);
+    }
+  }
+
+  private class MyDeviceChangeListener implements AndroidDebugBridge.IDeviceChangeListener {
+    @Override
+    public void deviceConnected(@NotNull IDevice device) {
+      logDeviceConnectionStatus(device);
+    }
+
+    @Override
+    public void deviceDisconnected(@NotNull IDevice device) {
+      logDeviceConnectionStatus(device);
+    }
+
+    @Override
+    public void deviceChanged(@NotNull IDevice device, int changeMask) {
+      if ((changeMask & IDevice.CHANGE_STATE) != 0) {
+        logDeviceConnectionStatus(device);
+      }
+    }
+  }
+
+  private class MyAdbOptionsListener implements AdbOptionsService.AdbOptionsListener {
+    /**
+     * Queues an options changed notification on EXECUTOR. Only called by {@link AdbOptionsService}.
+     */
+    @Override
+    public void optionsChanged() {
+      if (disabled) {
+        return;
+      }
+      mySequentialExecutor.execute(myImplementation::optionsChanged);
+    }
+  }
+}

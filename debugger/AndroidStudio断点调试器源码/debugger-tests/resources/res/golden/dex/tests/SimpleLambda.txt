@@ -1,0 +1,6 @@
+Breakpoint: SimpleLambda.kt:32 - tests.SimpleLambda.start$lambda$0(int, java.lang.String)
+====== Local Variables ==================================================
+3  [30-33]    [0-26]    : $i1                           : int
+4  [30-33]    [0-26]    : s                             : java.lang.String
+0  [31-33]    [6-26]    : i3                            : int
+
