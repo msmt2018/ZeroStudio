@@ -466,16 +466,20 @@ public class JdwpClient {
         private boolean done;
         private final Object lock = new Object();
 
-        synchronized void complete(JdwpPacket p) {
-            this.reply = p;
-            this.done = true;
-            notifyAll();
+        void complete(JdwpPacket p) {
+            synchronized (lock) {
+                this.reply = p;
+                this.done = true;
+                lock.notifyAll();
+            }
         }
 
-        synchronized void fail(IOException e) {
-            this.failure = e;
-            this.done = true;
-            notifyAll();
+        void fail(IOException e) {
+            synchronized (lock) {
+                this.failure = e;
+                this.done = true;
+                lock.notifyAll();
+            }
         }
 
         JdwpPacket await() throws IOException {
