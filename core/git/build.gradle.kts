@@ -19,6 +19,21 @@ val anyAbi = "arm64-v8a"
 val prebuiltNativeLibsAvailable =
     file("src/main/jniLibs/$anyAbi/libgit2.so").exists()
 
+val gitEngineSourcesDir = layout.buildDirectory.dir("generated/source/gitEngine/main")
+
+// The upstream PuppyGit checkout keeps application and engine code in one tree.
+// Stage only the engine boundary so app/UI sources cannot leak into this library.
+val stageGitEngineSources by tasks.registering(Sync::class) {
+  from("src/main/java") {
+    include("com/github/git24j/**")
+    include("com/zerostudio/idea/git/jni/**")
+    include("com/zerostudio/idea/git/utils/Lg2HomeUtils.kt")
+    include("com/zerostudio/idea/git/utils/cert/CertMan.kt")
+    include("com/zerostudio/idea/git/etc/CertSaver.kt")
+  }
+  into(gitEngineSourcesDir)
+}
+
 android {
   val packageName = "com.catpuppyapp.puppygit.play.pro"
 
@@ -52,21 +67,11 @@ android {
     )
   }
 
-  // The upstream PuppyGit checkout contains its application implementation in the
-  // same source tree as the Git engine. Compile only the engine boundary here:
-  // Git24j bindings, ZeroStudio's JNI bridge, and the two UI-independent trust-store
-  // adapters. App screens, Compose state, editor/file-manager helpers, repositories,
-  // notifications, and PuppyGit application services remain outside core:git.
+  // Compile only the staged Git engine sources. Android's Java source-set DSL in
+  // the current AGP version does not expose include() on AndroidSourceDirectorySet.
   sourceSets {
     getByName("main") {
-      java {
-        setSrcDirs(listOf("src/main/java"))
-        include("com/github/git24j/**")
-        include("com/zerostudio/idea/git/jni/**")
-        include("com/zerostudio/idea/git/utils/Lg2HomeUtils.kt")
-        include("com/zerostudio/idea/git/utils/cert/CertMan.kt")
-        include("com/zerostudio/idea/git/etc/CertSaver.kt")
-      }
+      java.setSrcDirs(listOf(gitEngineSourcesDir))
     }
   }
 
@@ -108,6 +113,14 @@ dependencies {
 }
 
 kotlin { jvmToolchain(17) }
+
+tasks.withType<KotlinCompile>().configureEach {
+  dependsOn(stageGitEngineSources)
+}
+
+tasks.withType<JavaCompile>().configureEach {
+  dependsOn(stageGitEngineSources)
+}
 
 tasks.withType<KotlinCompile>().configureEach {
   compilerOptions { jvmTarget.set(JvmTarget.JVM_17) }
