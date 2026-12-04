@@ -493,13 +493,6 @@ open class EditorHandlerActivity : ProjectHandlerActivity(), IEditorHandler {
     content.editorContainer.addView(editor)
     content.tabs.addTab(content.tabs.newTab().apply { tag = editorTabId(file) })
 
-    // PR-D4: 把 BreakpointGutterManager 挂到 CodeEditor 上,点击行号 gutter
-    // 弹出 BreakpointTypePicker 让用户选择"普通/条件/日志点"3 种断点类型。
-    // 这是在 PR-2 引入 BreakpointGutterManager 后一直没有补上的 hook:
-    // 之前只有 attach()/detach() API 暴露给外部,但实际没有人调用,
-    // 所以 onBreakpointClick / onBreakpointLongClick 永远收不到事件。
-    attachBreakpointGutter(editor, file)
-
     editorViewModel.addFile(file)
     editorViewModel.setCurrentFile(position, file)
 
@@ -507,94 +500,6 @@ open class EditorHandlerActivity : ProjectHandlerActivity(), IEditorHandler {
     // onFileLoaded(editor, file)
 
     return position
-  }
-
-  /**
-   * Phase 23 续: 这是当前唯一的 attach 入口 (之前有一份 1-arg `attachBreakpointGutter(editor)`
-   * 在 line 617 是 PR-D6 留的, 跟这里签名不同导致两版并存并互相覆盖 listener — 修后保留
-   * 这一份 (2-arg view, file), openFile 入口只调一次。
-   *
-   * <p>这一行 hook 是修复"点击行号后断点类型选择弹窗不响应"的根本 —
-   * 之前 manager 内部已经有事件分发链路 (`setOnActionListener → sidebar → click`),
-   * 但 `setOnActionListener` 一直没人调用,事件链路在第一站就断了。
-   */
-
-  /** PR-D6: 长按已有断点弹上下文菜单 (toggle / 编辑条件 / 编辑日志 / 删除) */
-  private fun showBreakpointContextMenu(bp: com.zerostudio.idea.debugger.model.IdeBreakpoint) {
-    val mgr = com.zerostudio.idea.debugger.model.BreakpointManager.getInstance()
-    val items = arrayOf<CharSequence>(
-        getString(com.zerostudio.idea.R.string.debugger_action_toggle_bp),
-        getString(com.zerostudio.idea.R.string.debugger_action_edit_condition),
-        getString(com.zerostudio.idea.R.string.debugger_action_edit_log),
-        getString(com.zerostudio.idea.R.string.debugger_action_bp_delete)
-    )
-    androidx.appcompat.app.AlertDialog.Builder(this)
-        .setTitle("断点 @ ${bp.file.substringAfterLast('/')}:${bp.line}")
-        .setItems(items) { _, which ->
-            when (which) {
-                0 -> mgr.setEnabled(bp.id, !bp.isActive())
-                1 -> promptCondition(File(bp.file), bp.line, bp.condition)
-                2 -> promptLogMessage(File(bp.file), bp.line, bp.logMessage)
-                3 -> mgr.remove(bp.id)
-            }
-        }
-        .setNegativeButton(com.zerostudio.idea.R.string.debugger_bcd_btn_cancel, null)
-        .show()
-  }
-
-  /** PR-D6: 让用户输入条件表达式。 */
-  private fun promptCondition(file: File, line: Int, current: String? = null) {
-    val input = android.widget.EditText(this)
-    input.setText(current ?: "")
-    input.hint = "i > 0 && !done"
-    androidx.appcompat.app.AlertDialog.Builder(this)
-        .setTitle(com.zerostudio.idea.R.string.debugger_bcd_condition_label)
-        .setView(input)
-        .setPositiveButton(com.zerostudio.idea.R.string.debugger_bcd_btn_save) { _, _ ->
-            val expr = input.text.toString().trim()
-            if (expr.isNotEmpty()) {
-                val bm = com.zerostudio.idea.debugger.model.BreakpointManager.getInstance()
-                val bp = bm.findAt(file.absolutePath, line)
-                if (bp != null) {
-                    // 用 manager 的 setCondition 触发 reinstallOnDebugger
-                    // (直接 bp.setCondition 只改状态,JDWP 端不会更新)
-                    bm.setCondition(bp.id, expr)
-                } else {
-                    val newBp = com.zerostudio.idea.debugger.model.IdeBreakpoint(
-                        file.absolutePath, line)
-                    newBp.setCondition(expr)
-                    bm.add(newBp)
-                }
-            }
-        }
-        .setNegativeButton(com.zerostudio.idea.R.string.debugger_bcd_btn_cancel, null)
-        .show()
-  }
-
-  /** PR-D6: 让用户输入日志消息表达式。 */
-  private fun promptLogMessage(file: File, line: Int, current: String? = null) {
-    val input = android.widget.EditText(this)
-    input.setText(current ?: "")
-    input.hint = "\"x=\" + x"
-    androidx.appcompat.app.AlertDialog.Builder(this)
-        .setTitle(com.zerostudio.idea.R.string.debugger_bcd_log_label)
-        .setView(input)
-        .setPositiveButton(com.zerostudio.idea.R.string.debugger_bcd_btn_save) { _, _ ->
-            val expr = input.text.toString().trim()
-            val bm = com.zerostudio.idea.debugger.model.BreakpointManager.getInstance()
-            val bp = bm.findAt(file.absolutePath, line)
-            if (bp != null) {
-                // 走 manager 触发 reinstallOnDebugger
-                bm.setLogMessage(bp.id, expr)
-            } else if (expr.isNotEmpty()) {
-                val newBp = com.zerostudio.idea.debugger.model.IdeBreakpoint(
-                    file.absolutePath, line)
-                newBp.setLogMessage(expr)
-                bm.add(newBp)
-            }
-        }
-        .setNegativeButton(com.zerostudio.idea.R.string.debugger_bcd_btn_cancel, null)
-        .show()
   }
 
   private fun isKotlinSourceFile(file: File): Boolean {
@@ -608,88 +513,6 @@ open class EditorHandlerActivity : ProjectHandlerActivity(), IEditorHandler {
       if (file == editor?.file) return editor
     }
     return null
-  }
-
-  /**
-   * PR-D4: 把 [com.zerostudio.idea.debugger.view.BreakpointGutterManager]
-   * 挂到刚打开的 [CodeEditorView] 上,并注册一个 [BreakpointGutterManager.OnBreakpointActionListener]
-   * 用于在用户点击行号 gutter 时弹 [com.zerostudio.idea.debugger.view.BreakpointTypePicker]。
-   *
-   * <p>这一行 hook 是修复"点击行号后断点类型选择弹窗不响应"的根本 —
-   * 之前 manager 内部已经有事件分发链路 (`setActionListener → sidebar → click`),
-   * 但 `setActionListener` 一直没人调用,事件链路在第一站就断了。
-   */
-  private fun attachBreakpointGutter(
-    view: CodeEditorView,
-    file: File,
-  ) {
-    val codeEditor = view.editor ?: return
-    val gutter =
-        com.zerostudio.idea.debugger.view.BreakpointGutterManager.attach(
-            codeEditor,
-            file.absolutePath,
-        )
-    // 修 Phase 23 续: 之前调 setActionListener 是错的, BreakpointGutterManager 实际
-    // 暴露的是 setOnActionListener。修对之后 listener 才会被 manager 记录,事件
-    // 链路才能跑通 (之前事件永远断在第一站)。
-    //
-    // Phase 23 续: listener 接口也升级到 3 方法版本 (onAddBreakpoint /
-    // onEditBreakpoint / onBreakpointLongClick), BreakpointGutterManager 内部
-    // 走统一接口 — 旧版 2 方法 (onBreakpointClick / onBreakpointLongClick) 不
-    // 再被调用。
-    gutter.setOnActionListener(
-        object : com.zerostudio.idea.debugger.view.BreakpointGutterManager
-            .OnBreakpointActionListener {
-          override fun onAddBreakpoint(
-              f: String,
-              line: Int,
-              entry: com.zerostudio.idea.debugger.model.BreakpointTypeCatalog.Entry,
-              x: Float,
-              y: Float,
-          ) {
-            // 用户在 gutter 点空白行,想加新断点。
-            //   1) LINE fast path:直接 toggle (即时反馈, 无 dialog)
-            //   2) BROWSER 拦截: needsInjector 入口 (DOM/XHR/EVENT) 暂未接 frida/xposed
-            //   3) 其它: 弹 BreakpointDetailDialog (Phase 22 引入的高斯模糊磨砂配置面板)
-            val bm = com.zerostudio.idea.debugger.model.BreakpointManager.getInstance()
-            if (entry === com.zerostudio.idea.debugger.model.BreakpointTypeCatalog.ENTRY_LINE) {
-              bm.toggle(f, line)
-              return
-            }
-            if (entry.category == com.zerostudio.idea.debugger.model.BreakpointTypeCatalog.Category.BROWSER) {
-              com.zerostudio.idea.utils.flashInfo(
-                  "BROWSER 断点需要 frida/xposed 注入器, 暂未接入")
-              return
-            }
-            com.zerostudio.idea.debugger.view.BreakpointDetailDialog.showForNew(
-                this@EditorHandlerActivity, f, line, entry, null) {}
-          }
-
-          override fun onEditBreakpoint(
-              bp: com.zerostudio.idea.debugger.model.IdeBreakpoint,
-              x: Float,
-              y: Float,
-          ) {
-            // 短按已有断点 → 弹完整配置面板 (跟 Phase 22 一致)
-            com.zerostudio.idea.debugger.view.BreakpointDetailDialog.showForExisting(
-                this@EditorHandlerActivity, bp.id) {}
-          }
-
-          override fun onBreakpointLongClick(
-              bp: com.zerostudio.idea.debugger.model.IdeBreakpoint,
-              x: Float,
-              y: Float,
-          ) {
-            // 长按已有断点 → 弹 BreakpointConditionDialog (Phase 23 续, "从 gutter 快速编辑"
-            // 的最短路径)。支持 enable / 条件 / 日志 / 命中次数 / 高级 kind / dependent / 等。
-            com.zerostudio.idea.debugger.BreakpointConditionDialog.showDialog(
-                supportFragmentManager,
-                bp.id,
-            )
-          }
-        }
-    )
-    gutter.show()
   }
 
   override fun findIndexOfEditorByFile(file: File?): Int {
@@ -871,25 +694,9 @@ open class EditorHandlerActivity : ProjectHandlerActivity(), IEditorHandler {
       .firstOrNull { it.tag == expectedTag }
 
     editorViewModel.removeFile(index)
-    // PR-D4: 在 editorContainer.removeViewAt 之前先取一次 CodeEditorView,
-    // removeViewAt 之后 index 位置已被"下一个 editor"接管, getEditorAtIndex
-    // 拿到的就不是被关闭的 editor 了。拿到 CodeEditor 引用后立即 detach
-    // BreakpointGutterManager,避免侧边栏继续占用屏幕 + 事件订阅命中已
-    // 销毁的 view。
-    val closingEditor = getEditorAtIndex(index)
-    val closingCodeEditor = closingEditor?.editor
     content.apply {
       tabToRemove?.let { tabs.removeTab(it) }
-      // PR-D6: 关闭前先取 CodeEditor,detach 断点侧边栏(并取消 Sora 事件订阅),
-      // 避免侧边栏继续占用已销毁 view + NPE。
-      val closingEditor = getEditorAtIndex(index)
-      closingEditor?.editor?.let { codeEditor ->
-        com.zerostudio.idea.debugger.view.BreakpointGutterManager.detach(codeEditor)
-      }
       editorContainer.removeViewAt(index)
-    }
-    if (closingCodeEditor != null) {
-      com.zerostudio.idea.debugger.view.BreakpointGutterManager.detach(closingCodeEditor)
     }
 
     editorViewModel.areFilesModified = hasUnsavedFiles()
@@ -1001,14 +808,6 @@ open class EditorHandlerActivity : ProjectHandlerActivity(), IEditorHandler {
     editorViewModel.removeAllFiles()
     fragmentTabManager?.closeAllTabs()
     content.apply {
-      // PR-D6: 在 removeAllViews 之前 detach 所有已注册的断点侧边栏
-      // + 取消它们的 Sora 事件订阅,避免 NPE / 内存泄漏。
-      for (i in 0 until editorContainer.childCount) {
-        val ed = editorContainer.getChildAt(i) as? CodeEditorView
-        ed?.editor?.let { codeEditor ->
-          com.zerostudio.idea.debugger.view.BreakpointGutterManager.detach(codeEditor)
-        }
-      }
       tabs.removeAllTabs()
       tabs.requestLayout()
       editorContainer.removeAllViews()
