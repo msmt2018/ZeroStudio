@@ -3,11 +3,6 @@ name: Migrate ZeroStudio package namespace
 on:
   workflow_dispatch:
     inputs:
-      target_branch:
-        description: Branch to migrate and update
-        required: true
-        default: main
-        type: string
       migration_root:
         description: Repository-relative directory to scan (use . for the whole repository)
         required: true
@@ -33,7 +28,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: zerostudio-package-migration-${{ inputs.target_branch || github.ref_name }}
+  group: zerostudio-package-migration-${{ github.ref_name }}
   cancel-in-progress: false
 
 jobs:
@@ -41,7 +36,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     env:
-      TARGET_BRANCH: ${{ inputs.target_branch || github.ref_name }}
+      TARGET_BRANCH: ${{ github.ref_name }}
       MIGRATION_PATH: ${{ inputs.migration_root || '.' }}
       OLD_PACKAGE: ${{ inputs.old_package || 'com.itsaky.androidide' }}
       NEW_PACKAGE: ${{ inputs.new_package || 'com.zerostudio.idea' }}
@@ -50,7 +45,7 @@ jobs:
       - name: Checkout target branch
         uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.target_branch || github.ref_name }}
+          ref: ${{ github.ref_name }}
           fetch-depth: 0
           token: ${{ secrets.GITHUB_TOKEN }}
 
