@@ -219,9 +219,3 @@ ZeroStudio's original code is licensed under the **GNU Affero General Public Lic
 Third-party components retain their respective upstream licenses, copyright notices, and attribution requirements. The project-wide AGPL-3.0-only license does not replace or alter those independent third-party terms.
 
 Any violations of the applicable license terms can be reported by opening an issue or contacting the project maintainers.
-
-<p align="center">
-  <a href="https://afdian.com/a/ZeroStudio">
-    <img src="https://github.com/user-attachments/assets/60c59404-c544-49ec-8511-407e8bd2f53d" alt="爱发电" height="28">
-  </a>
-</p>
