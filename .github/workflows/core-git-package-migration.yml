@@ -44,7 +44,14 @@ jobs:
           distribution: temurin
           java-version: "17"
           cache: gradle
-      - uses: android-actions/setup-android@v3
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          # The legacy standalone "tools" package is no longer published.
+          # Install platform-tools here; NDK and CMake are installed below.
+          packages: platform-tools
+
       - name: Install NDK and CMake
         shell: bash
         run: |
