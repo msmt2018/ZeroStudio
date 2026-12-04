@@ -392,9 +392,9 @@ class AidlSocketConnection(
         val local = localBridgeSocket
         if (local != null) {
             return JdwpTransport.fromStreams(
-                input = local.inputStream,
-                output = local.outputStream,
-                closeable = java.io.Closeable { local.close() },
+                local.inputStream,
+                local.outputStream,
+                java.io.Closeable { local.close() },
             )
         }
         val socket = clientSocket ?: error("not attached")
