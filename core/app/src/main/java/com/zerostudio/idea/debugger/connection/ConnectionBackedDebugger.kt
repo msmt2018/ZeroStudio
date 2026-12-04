@@ -46,19 +46,25 @@ class ConnectionBackedDebugger(
         // 1) resolve
         val resolveResult = connection.resolve()
         if (resolveResult.isFailure) {
-            return Result.failure(resolveResult.exceptionOrNull()!!)
+            val error = resolveResult.exceptionOrNull()!!
+            cleanupFailedAttach()
+            return Result.failure(error)
         }
 
         // 2) connect
         val connectResult = connection.connect()
         if (connectResult.isFailure) {
-            return Result.failure(connectResult.exceptionOrNull()!!)
+            val error = connectResult.exceptionOrNull()!!
+            cleanupFailedAttach()
+            return Result.failure(error)
         }
 
         // 3) attach
         val attachResult = connection.attach()
         if (attachResult.isFailure) {
-            return Result.failure(attachResult.exceptionOrNull()!!)
+            val error = attachResult.exceptionOrNull()!!
+            cleanupFailedAttach()
+            return Result.failure(error)
         }
         val attachInfo = attachResult.getOrThrow()
 
@@ -88,6 +94,11 @@ class ConnectionBackedDebugger(
         }
 
         return Result.success(attachInfo)
+    }
+
+    private suspend fun cleanupFailedAttach() {
+        runCatching { connection.detach() }
+        runCatching { connection.release() }
     }
 
     /**
