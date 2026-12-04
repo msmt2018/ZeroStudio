@@ -301,9 +301,21 @@ build_for_arch() {
 
 # ---------- 主流程 ----------
 
-# 1. 下载源码 (如果还没下载)
-if [ ! -d "$build_src/openssl" ] || [ ! -d "$build_src/libssh2" ] || [ ! -d "$build_src/libgit2" ] || [ ! -d "$build_src/openssl-cmake" ]; then
+# 1. 下载源码。版本戳用于识别缓存目录是否仍对应当前依赖版本。
+SOURCE_VERSION_STAMP="$build_src/.zerostudio-native-dependency-versions"
+EXPECTED_SOURCE_VERSIONS="$(printf 'libgit2=%s\nlibssh2=%s\nopenssl=%s\nopenssl-cmake=%s' \
+    "$LIBGIT2_VERSION" "$LIBSSH2_VERSION" "$OPENSSL_VERSION" "$OPENSSL_CMAKE_VERSION")"
+
+if [ ! -f "$SOURCE_VERSION_STAMP" ] \
+    || [ "$(cat "$SOURCE_VERSION_STAMP")" != "$EXPECTED_SOURCE_VERSIONS" ] \
+    || [ ! -d "$build_src/openssl" ] \
+    || [ ! -d "$build_src/libssh2" ] \
+    || [ ! -d "$build_src/libgit2" ] \
+    || [ ! -d "$build_src/openssl-cmake" ]; then
+    echo "Native dependency versions changed or source cache is incomplete; refreshing sources."
+    rm -rf "$build_src/openssl" "$build_src/libssh2" "$build_src/libgit2" "$build_src/openssl-cmake"
     download_src
+    printf '%s\n' "$EXPECTED_SOURCE_VERSIONS" > "$SOURCE_VERSION_STAMP"
 fi
 
 # 2. 设置可复现构建的时间戳 (openssl 依赖此变量)
