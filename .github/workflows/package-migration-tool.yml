@@ -30,15 +30,15 @@ jobs:
 
       - name: Validate migration utility
         run: |
-          python -c "import ast, pathlib; ast.parse(pathlib.Path('scripts/package-migration/migrate_package.py').read_text(encoding='utf-8'))"
-          PYTHONDONTWRITEBYTECODE=1 python -B -m unittest discover -s scripts/package-migration -p "test_*.py" -v
+          python -c "import ast, pathlib; ast.parse(pathlib.Path('tools/package-migration/migrate_package.py').read_text(encoding='utf-8'))"
+          PYTHONDONTWRITEBYTECODE=1 python -B -m unittest discover -s tools/package-migration -p "test_*.py" -v
 
       - name: Analyze, migrate and verify the complete working tree
         env:
           REPORT_DIR: ${{ runner.temp }}
           NEW_PACKAGE: com.zerostudio.idea
         run: |
-          PYTHONDONTWRITEBYTECODE=1 python -B scripts/package-migration/migrate_package.py \
+          PYTHONDONTWRITEBYTECODE=1 python -B tools/package-migration/migrate_package.py \
             --root "$GITHUB_WORKSPACE" \
             --new "$NEW_PACKAGE" \
             --also-old "android.zero"".studio" \
