@@ -47,9 +47,9 @@ mv openssl-${OPENSSL_VERSION} openssl
 
 
 echo "Extracting openssl cmake..."
-tar -xzf "$build_src/openssl-cmake-${OPENSSL_VERSION}.tar.gz" -C "$build_src"
+tar -xzf "$build_src/openssl-cmake-${OPENSSL_CMAKE_VERSION}.tar.gz" -C "$build_src"
 rm -rf openssl-cmake
-mv openssl-cmake-${OPENSSL_VERSION} openssl-cmake
+mv openssl-cmake-${OPENSSL_CMAKE_VERSION} openssl-cmake
 
 
 echo "Extracting libgit2..."
