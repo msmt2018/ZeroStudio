@@ -1,11 +1,10 @@
 package com.catpuppyapp.puppygit.git
 
-import com.catpuppyapp.puppygit.utils.Libgit2Helper
-
 /**
  * UI-independent Git commit metadata.
  *
- * Localized labels, graph layout, row rendering, and editor navigation are host-app concerns.
+ * Localized labels, display formatting, graph layout, row rendering, and editor
+ * navigation belong to the host application.
  */
 data class CommitDto(
     var oidStr: String = "",
@@ -27,31 +26,13 @@ data class CommitDto(
     var tagShortNameList: MutableList<String> = mutableListOf(),
     var originTimeInSecs: Long = 0L,
 ) {
+    /** A merge commit has more than one parent. */
     fun isMerged(): Boolean = parentOidStrList.size > 1
 
     fun authorAndCommitterAreSame(): Boolean =
         author == committerUsername && email == committerEmail
 
-    private var cachedOneLineMsg: String? = null
-    private var cachedBranchNames: String? = null
-    private var cachedTagNames: String? = null
-    private var cachedParentShortIds: String? = null
-
-    fun getCachedOneLineMsg(): String =
-        cachedOneLineMsg ?: Libgit2Helper.zipOneLineMsg(msg).also { cachedOneLineMsg = it }
-
-    fun cachedBranchShortNameList(): String =
-        cachedBranchNames ?: branchShortNameList.joinToString().also { cachedBranchNames = it }
-
-    fun cachedTagShortNameList(): String =
-        cachedTagNames ?: tagShortNameList.joinToString().also { cachedTagNames = it }
-
-    fun cachedParentShortOidStrList(): String =
-        cachedParentShortIds ?: parentShortOidStrList.joinToString().also { cachedParentShortIds = it }
-
-    fun getFormattedAuthorInfo(): String =
-        Libgit2Helper.getFormattedUsernameAndEmail(author, email)
-
-    fun getFormattedCommitterInfo(): String =
-        Libgit2Helper.getFormattedUsernameAndEmail(committerUsername, committerEmail)
+    /** First commit-message line without a trailing carriage return. */
+    val firstLineMessage: String
+        get() = msg.lineSequence().firstOrNull()?.removeSuffix("\r").orEmpty()
 }
