@@ -59,7 +59,6 @@ public class JdwpClient {
     private final CopyOnWriteArrayList<ConnectionListener> connectionListeners =
             new CopyOnWriteArrayList<>();
 
-    @Nullable private Socket socket;
     private boolean reconnectable;
     private final AtomicBoolean sessionClosed = new AtomicBoolean(true);
     @Nullable private JdwpTransport transport;
@@ -87,20 +86,17 @@ public class JdwpClient {
     }
 
     /**
-     * Use a Socket that has already been connected by an external layer
-     * (e.g. {@code IDebugConnection.attachedSocket()} from the
-     * connection abstraction). The Socket is NOT closed by this method on
-     * failure; the caller owns it.
+     * Use a Socket that has already been connected by an external layer.
+     * Ownership transfers to this client: the socket is closed if the
+     * handshake fails or when this client disconnects.
      *
      * <p>This is the integration point between the new connection layer
      * (sub-project 1) and the existing JDWP client. The host/port params
      * are used only for logging and {@link #host()}/{@link #port()}
      * accessors; pass empty/0 if unknown.
      *
-     * <p>{@code setTcpNoDelay} is best-effort: if the underlying socket
-     * does not support it (e.g. Android {@code LocalSocket} passed through
-     * a {@code Socket} adapter, or some test fakes), the call is logged
-     * and ignored rather than aborting the connection.
+     * <p>{@code setTcpNoDelay} is best-effort. Non-Socket Android transports
+     * should use the {@link JdwpTransport} overload instead.
      */
     public void connect(@NonNull Socket socket, @Nullable String host, int port)
             throws IOException {
@@ -137,7 +133,6 @@ public class JdwpClient {
             try { transport.close(); } catch (IOException ignored) { }
             throw e;
         }
-        this.socket = socket;
         this.reconnectable = socket != null;
         this.transport = transport;
         sessionClosed.set(false);
@@ -278,7 +273,6 @@ public class JdwpClient {
         } catch (IOException ignored) {
         }
         transport = null;
-        socket = null;
         out = null;
         reader = null;
         // Fail all pending futures.
