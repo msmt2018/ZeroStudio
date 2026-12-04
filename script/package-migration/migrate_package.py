@@ -414,7 +414,7 @@ def main() -> int:
         parser.error("--old 与 --new 不能相同")
     additional_old = list(args.also_old or [])
     for alias in additional_old:
-        if not re.fullmatch(r"[A-Za-z_$][A-Za-z0-9_$]*(?:\\.[A-Za-z_$][A-Za-z0-9_$]*)+", alias):
+        if not re.fullmatch(r"[A-Za-z_$][A-Za-z0-9_$]*(?:\.[A-Za-z_$][A-Za-z0-9_$]*)+", alias):
             parser.error(f"--also-old 不是合法的点分包名：{alias}")
         if alias == args.new:
             parser.error("--also-old 不能与 --new 相同")
