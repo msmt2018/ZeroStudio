@@ -156,15 +156,7 @@ public class VariablesAdapter extends ListAdapter<VariableInfo, VariablesAdapter
                 String s = sig.substring(1, sig.length() - 1);
                 int slash = s.lastIndexOf('/');
                 if (slash >= 0) s = s.substring(slash + 1);
-                int innerClass = s.lastIndexOf('
-                return s;
-            }
-            case '[': return sig + " (array)";
-            default: return sig;
-        }
-    }
-}
-);
+                int innerClass = s.lastIndexOf('$');
                 if (innerClass >= 0) s = s.substring(innerClass + 1);
                 return s;
             }
