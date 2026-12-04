@@ -47,7 +47,7 @@ public class LogStoreTest {
 
     @Before
     public void setUp() {
-        store = LogStore.getInstance();
+        store = newStore();
         store.clear();
         store.setEnabled(true);
         store.setCapacity(100);  // 测例用小容量
