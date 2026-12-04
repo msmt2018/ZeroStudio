@@ -69,7 +69,6 @@ public class JdwpPacketReader {
         } catch (IOException e) {
             if (running.get()) Log.w(TAG, "Reader loop ended", e);
         } finally {
-            running.set(false);
             listener.onDisconnect();
         }
     }
