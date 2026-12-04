@@ -11,11 +11,12 @@
 |---|---:|
 | libgit2 | 1.9.7 |
 | libssh2 | 1.11.1 |
-| OpenSSL | 4.0.1 |
+| OpenSSL | 4.1.1 |
+| openssl-cmake | 4.1.0 |
 | Android NDK | 29.0.14206865 |
 | CMake | 3.31.1 |
 
-The native dependency source versions, checked-in libgit2 headers, and native build scripts must remain synchronized. Do not silently downgrade a dependency to an older PuppyGit snapshot.
+The native dependency source versions, checked-in libgit2 headers, and native build scripts must remain synchronized. Do not silently downgrade a dependency to an older PuppyGit snapshot. Run `python3 scripts/update-core-git-dependencies.py` to query the latest stable GitHub releases and update the native source pins in both build scripts and this table. Use `--check` for a read-only check. Android NDK and CMake toolchain versions are intentionally managed separately and are not changed by this updater.
 
 ## Preserved core assets and interfaces
 
