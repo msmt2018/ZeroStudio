@@ -399,8 +399,10 @@ def main() -> int:
     parser.add_argument("--root", type=Path, default=Path.cwd(), help="项目根目录")
     parser.add_argument("--old", default=DEFAULT_OLD, help="旧基础包名")
     parser.add_argument("--new", default=DEFAULT_NEW, help="新基础包名")
-    parser.add_argument("--also-old", action="append", default=list(DEFAULT_ADDITIONAL_OLD),
+    parser.add_argument("--also-old", action="append", default=None,
                         help="额外需要迁移的旧包名；可重复指定")
+    parser.add_argument("--no-default-additional-old", action="store_true",
+                        help="不使用默认的额外旧包名，仅迁移 --old 指定的包名")
     parser.add_argument("--apply", action="store_true", help="执行修改；默认仅分析")
     parser.add_argument("--include-generated", action="store_true",
                         help="同时扫描 build/.gradle/.cxx 等生成目录（默认排除）")
@@ -416,8 +418,10 @@ def main() -> int:
         parser.error("--new 必须是合法的点分包名")
     if args.old == args.new:
         parser.error("--old 与 --new 不能相同")
-    for alias in args.also_old:
-        if not re.fullmatch(r"[A-Za-z_$][A-Za-z0-9_$]*(?:\.[A-Za-z_$][A-Za-z0-9_$]*)+", alias):
+    additional_old = [] if args.no_default_additional_old else list(DEFAULT_ADDITIONAL_OLD)
+    additional_old.extend(args.also_old or [])
+    for alias in additional_old:
+        if not re.fullmatch(r"[A-Za-z_$][A-Za-z0-9_$]*(?:\\.[A-Za-z_$][A-Za-z0-9_$]*)+", alias):
             parser.error(f"--also-old 不是合法的点分包名：{alias}")
         if alias == args.new:
             parser.error("--also-old 不能与 --new 相同")
@@ -425,12 +429,12 @@ def main() -> int:
     root = args.root.resolve()
     if not root.is_dir():
         parser.error(f"项目根目录不存在：{root}")
-    plan = build_plan(root, args.old, args.new, args.include_generated, args.also_old)
+    plan = build_plan(root, args.old, args.new, args.include_generated, additional_old)
     report = args.report if args.report.is_absolute() else root / args.report
     write_report(plan, report)
 
     print(f"项目：{root}")
-    source_packages = (args.old, *args.also_old)
+    source_packages = (args.old, *additional_old)
     print(f"包名：{'、'.join(source_packages)} -> {args.new}")
     print(f"待修改文本文件：{len(plan.files)}")
     print(f"文本替换总数：{sum(item.replacements for item in plan.files)}")
@@ -452,7 +456,7 @@ def main() -> int:
         print(f"迁移失败并已尝试回滚：{exc}", file=sys.stderr)
         return 1
     print(f"迁移完成。原始文件备份位于：{backup}")
-    verification = build_plan(root, args.old, args.new, args.include_generated, args.also_old)
+    verification = build_plan(root, args.old, args.new, args.include_generated, additional_old)
     verification_report = report.with_name(report.stem + "-verification.json")
     write_report(verification, verification_report)
     residuals = bool(verification.files or verification.path_moves or verification.file_moves)
