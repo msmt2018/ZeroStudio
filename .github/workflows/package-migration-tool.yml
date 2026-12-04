@@ -54,8 +54,8 @@ jobs:
 
       - name: Validate migration utility
         run: |
-          python -c "import ast, pathlib; ast.parse(pathlib.Path('script/package-migration/migrate_package.py').read_text(encoding='utf-8'))"
-          PYTHONDONTWRITEBYTECODE=1 python -B -m unittest discover -s script/package-migration -p "test_*.py" -v
+          python -c "import ast, pathlib; ast.parse(pathlib.Path('scripts/package-migration/migrate_package.py').read_text(encoding='utf-8'))"
+          PYTHONDONTWRITEBYTECODE=1 python -B -m unittest discover -s scripts/package-migration -p "test_*.py" -v
 
       - name: Analyze, migrate and verify selected source tree
         env:
@@ -83,7 +83,7 @@ jobs:
           if [[ -n "$ADDITIONAL_OLD_PACKAGE" ]]; then
             args+=(--also-old "$ADDITIONAL_OLD_PACKAGE")
           fi
-          PYTHONDONTWRITEBYTECODE=1 python -B script/package-migration/migrate_package.py "${args[@]}"
+          PYTHONDONTWRITEBYTECODE=1 python -B scripts/package-migration/migrate_package.py "${args[@]}"
 
       - name: Publish migration audit report
         if: always()
