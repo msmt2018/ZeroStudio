@@ -21,14 +21,13 @@ public final class JdwpPacketCodec {
 
     @NonNull
     public static byte[] encode(@NonNull JdwpPacket p) {
-        int payloadLength = JdwpPacket.HEADER_SIZE - 4 + p.data.length;
-        // The length field is the number of bytes following the length
-        // field itself.
-        byte[] out = new byte[4 + payloadLength];
-        out[0] = (byte) ((payloadLength >>> 24) & 0xff);
-        out[1] = (byte) ((payloadLength >>> 16) & 0xff);
-        out[2] = (byte) ((payloadLength >>> 8) & 0xff);
-        out[3] = (byte) (payloadLength & 0xff);
+        int packetLength = JdwpPacket.HEADER_SIZE + p.data.length;
+        // JDWP length includes the four-byte length field itself.
+        byte[] out = new byte[packetLength];
+        out[0] = (byte) ((packetLength >>> 24) & 0xff);
+        out[1] = (byte) ((packetLength >>> 16) & 0xff);
+        out[2] = (byte) ((packetLength >>> 8) & 0xff);
+        out[3] = (byte) (packetLength & 0xff);
         out[4] = (byte) ((p.id >>> 24) & 0xff);
         out[5] = (byte) ((p.id >>> 16) & 0xff);
         out[6] = (byte) ((p.id >>> 8) & 0xff);
@@ -50,13 +49,13 @@ public final class JdwpPacketCodec {
             throw new IOException("EOF reading packet length");
         }
         int length = (b1 << 24) | (b2 << 16) | (b3 << 8) | b4;
-        if (length < 7) {
+        if (length < JdwpPacket.HEADER_SIZE) {
             throw new IOException("Packet too short: " + length);
         }
         if (length > 16 * 1024 * 1024) {
             throw new IOException("Packet too large: " + length);
         }
-        byte[] rest = new byte[length];
+        byte[] rest = new byte[length - 4];
         in.readFully(rest);
         int id = ((rest[0] & 0xff) << 24) | ((rest[1] & 0xff) << 16)
                 | ((rest[2] & 0xff) << 8) | (rest[3] & 0xff);
