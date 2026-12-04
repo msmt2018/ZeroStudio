@@ -23,7 +23,6 @@ import android.util.Log;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import java.io.BufferedOutputStream;
-import java.io.Closeable;
 import java.io.DataOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -31,13 +30,17 @@ import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.net.InetSocketAddress;
 import java.net.Socket;
+import java.net.SocketTimeoutException;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 
 // Note: this class is no longer `final` so unit tests can subclass it
 // (see `FakeJdwpClient` in src/test). The class is still safe to extend
@@ -57,6 +60,7 @@ public class JdwpClient {
             new CopyOnWriteArrayList<>();
 
     @Nullable private Socket socket;
+    private final AtomicBoolean sessionClosed = new AtomicBoolean(true);
     @Nullable private JdwpTransport transport;
     @Nullable private DataOutputStream out;
     @Nullable private JdwpPacketReader reader;
@@ -127,13 +131,14 @@ public class JdwpClient {
             @NonNull String host,
             int port) throws IOException {
         try {
-            performHandshake(transport.inputStream(), transport.outputStream());
+            performHandshake(transport);
         } catch (IOException e) {
             try { transport.close(); } catch (IOException ignored) { }
             throw e;
         }
         this.socket = socket;
         this.transport = transport;
+        sessionClosed.set(false);
         this.host = host;
         this.port = port;
         this.out = new DataOutputStream(new BufferedOutputStream(transport.outputStream()));
@@ -142,21 +147,50 @@ public class JdwpClient {
         notifyConnected();
     }
 
-    private void performHandshake(InputStream input, OutputStream output) throws IOException {
-        output.write(HANDSHAKE_BYTES);
-        output.flush();
-        byte[] expected = new byte[HANDSHAKE_BYTES.length];
-        int read = 0;
-        while (read < expected.length) {
-            int n = input.read(expected, read, expected.length - read);
-            if (n < 0) throw new IOException("EOF during handshake");
-            read += n;
-        }
-        for (int i = 0; i < HANDSHAKE_BYTES.length; i++) {
-            if (expected[i] != HANDSHAKE_BYTES[i]) {
-                throw new IOException("Bad handshake response");
+    private void performHandshake(@NonNull JdwpTransport transport) throws IOException {
+        CountDownLatch completed = new CountDownLatch(1);
+        AtomicReference<IOException> failure = new AtomicReference<>();
+        Thread handshake = new Thread(() -> {
+            try {
+                OutputStream output = transport.outputStream();
+                InputStream input = transport.inputStream();
+                output.write(HANDSHAKE_BYTES);
+                output.flush();
+                byte[] expected = new byte[HANDSHAKE_BYTES.length];
+                int read = 0;
+                while (read < expected.length) {
+                    int n = input.read(expected, read, expected.length - read);
+                    if (n < 0) throw new IOException("EOF during handshake");
+                    read += n;
+                }
+                for (int i = 0; i < HANDSHAKE_BYTES.length; i++) {
+                    if (expected[i] != HANDSHAKE_BYTES[i]) {
+                        throw new IOException("Bad handshake response");
+                    }
+                }
+            } catch (IOException e) {
+                failure.set(e);
+            } finally {
+                completed.countDown();
             }
+        }, "jdwp-handshake");
+        handshake.setDaemon(true);
+        handshake.start();
+
+        try {
+            if (!completed.await(HANDSHAKE_TIMEOUT_MS, TimeUnit.MILLISECONDS)) {
+                try { transport.close(); } catch (IOException ignored) { }
+                handshake.interrupt();
+                throw new SocketTimeoutException(
+                        "JDWP handshake timed out after " + HANDSHAKE_TIMEOUT_MS + " ms");
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            try { transport.close(); } catch (IOException ignored) { }
+            throw new IOException("Interrupted during JDWP handshake", e);
         }
+        IOException error = failure.get();
+        if (error != null) throw error;
     }
 
     /**
@@ -230,6 +264,7 @@ public class JdwpClient {
     /** Close the connection. */
     public void close() {
         cancelReconnect();
+        if (!sessionClosed.compareAndSet(false, true)) return;
         try {
             if (reader != null) {
                 reader.stop();
@@ -329,7 +364,7 @@ public class JdwpClient {
     }
 
     private void scheduleReconnect() {
-        if (!reconnectEnabled || host == null) return;
+        if (!reconnectEnabled || socket == null || host == null || host.isEmpty() || port <= 0) return;
         ensureReconnectExecutor();
         long delay = reconnectInitialDelayMs;
         for (int i = 0; i < reconnectAttempts && delay < reconnectMaxDelayMs; i++) {
