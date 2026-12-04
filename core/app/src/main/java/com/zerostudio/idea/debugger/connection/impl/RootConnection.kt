@@ -30,6 +30,7 @@ import com.zerostudio.idea.debugger.connection.ConnectionType
 import com.zerostudio.idea.debugger.connection.DebugConnectionSettings
 import com.zerostudio.idea.debugger.connection.DebugTarget
 import com.zerostudio.idea.debugger.connection.ResolveInfo
+import com.zerostudio.debugger.jdwp.JdwpTransport
 import com.zerostudio.idea.debugger.connection.aidl.AidlJdwpProtocol
 import com.zerostudio.idea.debugger.connection.root.RootClient
 import com.zerostudio.idea.debugger.connection.root.RootProbe
@@ -183,7 +184,8 @@ class RootConnection(
             info = info,
             ok = stream != null && ins != null && output != null,
             failureMsg = "attach returned but root jdwp stream is missing",
-            onAttached = { startReadLoopFromStream(ins!!) },
+            // The JDWP engine takes exclusive ownership of this stream.
+            onAttached = { /* no connection-layer reader */ },
         )
     }
 
@@ -224,9 +226,17 @@ class RootConnection(
     override fun receiveJdwp(): Flow<ByteArray> = incoming.asSharedFlow()
 
     override fun attachedSocket(): Socket {
-        // Root 路径下走 InputStream/OutputStream, 不返回 java.net.Socket
         throw UnsupportedOperationException(
-            "RootConnection: attachedSocket() not available; use sendJdwp()/receiveJdwp() flow API"
+            "RootConnection uses a process stream; call attachedTransport()"
+        )
+    }
+
+    override fun attachedTransport(): JdwpTransport {
+        val active = stream ?: error("not attached")
+        return JdwpTransport.fromStreams(
+            input = active.input,
+            output = active.output,
+            closeable = java.io.Closeable { active.close() },
         )
     }
 
