@@ -15,7 +15,7 @@
 <!-- CodeFactor -->
 <img src="https://www.codefactor.io/repository/github/ZeroStudioofficial/ZeroStudio/badge/main" alt="CodeFactor">
 <!-- Crowdin -->
-<a href="https://crowdin.com/project/ZeroStudio"><img src="https://badges.crowdin.net/ZeroStudio/localized.svg" alt="Crowdin"></a>
+[![Crowdin](https://badges.crowdin.net/zerosrudio/localized.svg)](https://crowdin.com)
 <!-- License -->
 <img src="https://img.shields.io/badge/License-AGPL--3.0--only-blue.svg" alt="License"></p>
 
