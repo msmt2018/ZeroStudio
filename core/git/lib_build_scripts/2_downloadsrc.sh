@@ -1,7 +1,8 @@
 #!/bin/bash
 # set version and download link, make sure download file is tar.gz, else need edit the uncompress command
 LIBSSH2_VERSION="1.11.1"
-OPENSSL_VERSION="4.0.1"
+OPENSSL_VERSION="4.1.1"
+OPENSSL_CMAKE_VERSION="4.1.0"
 LIBGIT2_VERSION="1.9.7"
 
 
@@ -14,7 +15,7 @@ cd $build_src
 OPENSSL_URL="https://github.com/openssl/openssl/releases/download/openssl-${OPENSSL_VERSION}/openssl-${OPENSSL_VERSION}.tar.gz"
 LIBGIT2_URL="https://github.com/libgit2/libgit2/archive/refs/tags/v${LIBGIT2_VERSION}.tar.gz"
 LIBSSH2_URL="https://github.com/libssh2/libssh2/releases/download/libssh2-${LIBSSH2_VERSION}/libssh2-${LIBSSH2_VERSION}.tar.gz"
-OPENSSL_CMAKE_URL="https://github.com/jimmy-park/openssl-cmake/archive/refs/tags/${OPENSSL_VERSION}.tar.gz"
+OPENSSL_CMAKE_URL="https://github.com/jimmy-park/openssl-cmake/archive/refs/tags/${OPENSSL_CMAKE_VERSION}.tar.gz"
 
 
 
@@ -30,7 +31,7 @@ echo "Downloading libgit2..."
 curl -L -o "$build_src/libgit2-${LIBGIT2_VERSION}.tar.gz" "$LIBGIT2_URL"
 
 echo "Downloading openssl cmake..."
-curl -L -o "$build_src/openssl-cmake-${OPENSSL_VERSION}.tar.gz" "$OPENSSL_CMAKE_URL"
+curl -L -o "$build_src/openssl-cmake-${OPENSSL_CMAKE_VERSION}.tar.gz" "$OPENSSL_CMAKE_URL"
 
 # extract
 echo "Extracting libssh2..."
