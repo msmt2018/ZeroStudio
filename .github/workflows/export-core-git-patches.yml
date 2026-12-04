@@ -37,7 +37,9 @@ jobs:
           set -euo pipefail
           bash scripts/export-core-git-patches.sh
           test -n "$(find core/git/patch/generated -maxdepth 1 -type f -name '*.patch' -print -quit)"
-          git diff --check
+          # Patch files intentionally preserve source whitespace from the commits.
+          # Check only regular working-tree changes, excluding generated patch payloads.
+          git diff --check -- . ':(exclude)core/git/patch/generated/*.patch'
 
       - name: Upload generated patch series
         uses: actions/upload-artifact@v4
@@ -58,6 +60,7 @@ jobs:
             echo "Generated patch series is already up to date."
             exit 0
           fi
-          git diff --cached --check
+          # Do not lint patch payloads: trailing whitespace can be meaningful patch content.
+          git diff --cached --check -- . ':(exclude)core/git/patch/generated/*.patch'
           git commit -m "build(core:git): add reproducible patch series"
           git push origin HEAD:refactor/core-git-core-only
