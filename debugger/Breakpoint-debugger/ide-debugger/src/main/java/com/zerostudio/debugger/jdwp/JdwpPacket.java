@@ -45,23 +45,16 @@ public final class JdwpPacket {
     }
 
     public boolean isError() {
-        // A reply packet has a 2-byte error code at the start of data when
-        // an error is signalled (errorCode != 0).
-        if (!isReply()) {
-            return false;
-        }
-        if (data.length < 2) {
-            return false;
-        }
-        int error = ((data[0] & 0xff) << 8) | (data[1] & 0xff);
-        return error != 0;
+        return isReply() && errorCode() != 0;
     }
 
+    /**
+     * Reply packets encode the two-byte error code in the commandSet/command
+     * header positions. The payload in data starts after those two bytes.
+     */
     public int errorCode() {
-        if (!isReply() || data.length < 2) {
-            return 0;
-        }
-        return ((data[0] & 0xff) << 8) | (data[1] & 0xff);
+        if (!isReply()) return 0;
+        return ((commandSet & 0xff) << 8) | (command & 0xff);
     }
 
     /** Builder for command packets. */
