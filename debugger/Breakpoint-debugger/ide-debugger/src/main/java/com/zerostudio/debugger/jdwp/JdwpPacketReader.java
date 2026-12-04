@@ -24,8 +24,7 @@ public class JdwpPacketReader {
     private Thread thread;
 
     /** Compatibility constructor for Socket-based callers. */
-    public JdwpPacketReader(@NonNull Socket socket, @NonNull Listener listener)
-    {
+    public JdwpPacketReader(@NonNull Socket socket, @NonNull Listener listener) {
         this(JdwpTransport.fromSocketUnchecked(socket), listener);
     }
 
