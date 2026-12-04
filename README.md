@@ -157,6 +157,10 @@ If ZeroStudio is useful to you, you can support its continued development throug
   <a href="https://paypal.me/ZeroStudioIdea">
     <img src="https://img.shields.io/badge/PayPal-Support%20via%20PayPal-00457C?logo=paypal&logoColor=white" alt="Support ZeroStudio via PayPal">
   </a>
+  &nbsp;
+  <a href="https://afdian.com/a/ZeroStudio">
+    <img src="https://cdn.simpleicons.org/afdian/946CE6" alt="爱发电" height="28">
+  </a>
 </p>
 
 ## Contact Us
