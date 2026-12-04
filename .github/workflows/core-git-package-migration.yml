@@ -6,6 +6,7 @@ on:
       - refactor/core-git-core-only
     paths:
       - scripts/migrate-core-git-package.sh
+      - core/git/build.gradle.kts
       - .github/workflows/core-git-package-migration.yml
   workflow_dispatch:
     inputs:
@@ -48,8 +49,6 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
         with:
-          # The legacy standalone "tools" package is no longer published.
-          # Install platform-tools here; NDK and CMake are installed below.
           packages: platform-tools
 
       - name: Install NDK and CMake
@@ -59,7 +58,7 @@ jobs:
           sdkmanager "ndk;$ANDROID_NDK_VERSION" "cmake;$ANDROID_CMAKE_VERSION"
           yes | sdkmanager --licenses >/dev/null || true
 
-      - name: Migrate package, Room schema paths, and JNI identity
+      - name: Migrate package and JNI identity
         shell: bash
         run: |
           set -euo pipefail
@@ -73,7 +72,7 @@ jobs:
           export ANDROID_HOME="$ANDROID_SDK_ROOT"
           bash core/git/lib_build_scripts/build_native_libs.sh
 
-      - name: Build and test the migrated Git library
+      - name: Build and test the migrated Git engine
         shell: bash
         run: |
           set -euo pipefail
