@@ -21,6 +21,10 @@ import java.io.DataInputStream
 import java.io.DataOutputStream
 import java.io.IOException
 import java.net.Socket
+import java.net.SocketTimeoutException
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
 import java.nio.charset.StandardCharsets
 
 /**
@@ -92,7 +96,7 @@ object AidlJdwpProtocol {
     /**
      * 构造一个 VM.Version 命令包 (raw 字节),包头:
      *   [length:int32][id:int32][flags:uint8][commandSet:uint8][command:uint8]
-     * 长度字段是"包头之后的数据长度",对 VM.Version 来说就是 0。
+     * 长度字段是完整数据包总长度 (包含 4 字节 length 字段),无 payload 时为 11。
      *
      * @param id 命令 id,任意大于 0 的整数;调用方自己负责唯一
      */
@@ -147,7 +151,7 @@ object AidlJdwpProtocol {
      * 解析 VM.Version 响应包 (含 11 字节 header),返回 description /
      * jdwpMajor / jdwpMinor / vmVersion / vmName。
      *
-     * <p>协议: 先 2 字节 errorCode (这里必须为 0),接着:
+     * <p>协议: reply header 的最后 2 字节是 errorCode (这里必须为 0); payload 从第 11 字节开始:
      * <ul>
      *   <li>string description (4 字节 length + utf-8 bytes)</li>
      *   <li>int jdwpMajor (4 字节)</li>
@@ -165,17 +169,20 @@ object AidlJdwpProtocol {
         if (flags != 0x80) {
             throw IOException("VM.Version reply: flags=$flags (expected 0x80 reply flag)")
         }
-        // [0..3] length, [4..7] id, [8] flags, [9] cmdSet, [10] cmd
-        // data 区域: errorCode(2) + payload
-        if (packetBytes.size < 13) {
-            throw IOException("VM.Version reply: missing errorCode")
+        // JDWP reply header: length[0..3], id[4..7], flags[8],
+        // errorCode[9..10], then the command payload from byte 11.
+        val packetLength = readInt(packetBytes, 0)
+        if (packetLength != packetBytes.size) {
+            throw IOException(
+                "VM.Version reply: length field=$packetLength but received ${packetBytes.size} bytes"
+            )
         }
-        val errorCode = ((packetBytes[11].toInt() and 0xff) shl 8) or
-                (packetBytes[12].toInt() and 0xff)
+        val errorCode = ((packetBytes[9].toInt() and 0xff) shl 8) or
+                (packetBytes[10].toInt() and 0xff)
         if (errorCode != 0) {
             throw IOException("VM.Version reply: errorCode=$errorCode")
         }
-        var cursor = 13
+        var cursor = 11
         val description = readJdwpString(packetBytes, cursor).also { cursor = it.nextCursor }
         val jdwpMajor = readInt(packetBytes, cursor); cursor += 4
         val jdwpMinor = readInt(packetBytes, cursor); cursor += 4
@@ -202,10 +209,12 @@ object AidlJdwpProtocol {
     fun performHandshakeAndVersionProbe(
         socket: Socket,
         commandId: Int = 1,
+        timeoutMs: Long = 10_000L,
     ): VmVersionInfo = performHandshakeAndVersionProbe(
         output = socket.getOutputStream(),
         input = socket.getInputStream(),
         commandId = commandId,
+        timeoutMs = timeoutMs,
     )
 
     /**
@@ -217,28 +226,81 @@ object AidlJdwpProtocol {
         output: java.io.OutputStream,
         input: java.io.InputStream,
         commandId: Int = 1,
+        timeoutMs: Long = 10_000L,
+    ): VmVersionInfo {
+        require(timeoutMs > 0L) { "timeoutMs must be positive" }
+        val completed = CountDownLatch(1)
+        val result = AtomicReference<VmVersionInfo?>()
+        val failure = AtomicReference<Throwable?>()
+        val worker = Thread({
+            try {
+                result.set(performHandshakeAndVersionProbeBlocking(output, input, commandId))
+            } catch (t: Throwable) {
+                failure.set(t)
+            } finally {
+                completed.countDown()
+            }
+        }, "jdwp-version-probe")
+        worker.isDaemon = true
+        worker.start()
+
+        try {
+            if (!completed.await(timeoutMs, TimeUnit.MILLISECONDS)) {
+                // Closing either side of a socket/pipe is the cancellation
+                // signal for a blocked read. The owning connection also closes
+                // its transport in its failure path.
+                runCatching { input.close() }
+                runCatching { output.close() }
+                worker.interrupt()
+                throw SocketTimeoutException(
+                    "JDWP handshake/VM.Version probe timed out after ${timeoutMs}ms"
+                )
+            }
+        } catch (e: InterruptedException) {
+            Thread.currentThread().interrupt()
+            runCatching { input.close() }
+            runCatching { output.close() }
+            worker.interrupt()
+            throw IOException("Interrupted during JDWP handshake/VM.Version probe", e)
+        }
+
+        val error = failure.get()
+        if (error != null) {
+            if (error is IOException) throw error
+            throw IOException("JDWP handshake/VM.Version probe failed", error)
+        }
+        return result.get() ?: throw IOException("JDWP VM.Version probe returned no result")
+    }
+
+    @Throws(IOException::class)
+    private fun performHandshakeAndVersionProbeBlocking(
+        output: java.io.OutputStream,
+        input: java.io.InputStream,
+        commandId: Int,
     ): VmVersionInfo {
         val out = DataOutputStream(output)
         val ins = DataInputStream(input)
-        // 1. 写 handshake
         writeHandshake(out)
         out.flush()
-        // 2. 读 handshake 校验
         readAndVerifyHandshake(ins)
-        // 3. 写 VM.Version
         out.write(buildVmVersionCommand(commandId))
         out.flush()
-        // 4. 读响应包
-        val header = ByteArray(11)
-        ins.readFully(header)
-        val payloadLength = readInt(header, 0)
-        val payload = ByteArray(payloadLength)
-        if (payloadLength > 0) {
-            ins.readFully(payload)
+
+        // The length field is the total packet length, including itself.
+        val packetLength = ins.readInt()
+        if (packetLength < 11 || packetLength > 16 * 1024 * 1024) {
+            throw IOException("Invalid VM.Version reply packet length: $packetLength")
         }
-        val fullPacket = ByteArray(11 + payloadLength)
-        System.arraycopy(header, 0, fullPacket, 0, 11)
-        System.arraycopy(payload, 0, fullPacket, 11, payloadLength)
+        val fullPacket = ByteArray(packetLength)
+        fullPacket[0] = (packetLength ushr 24).toByte()
+        fullPacket[1] = (packetLength ushr 16).toByte()
+        fullPacket[2] = (packetLength ushr 8).toByte()
+        fullPacket[3] = packetLength.toByte()
+        ins.readFully(fullPacket, 4, packetLength - 4)
+        val replyId = readInt(fullPacket, 4)
+        if (replyId != commandId) {
+            throw IOException("VM.Version reply id=$replyId does not match command id=$commandId")
+        }
         return parseVmVersionReply(fullPacket)
     }
 

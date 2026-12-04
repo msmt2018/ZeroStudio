@@ -36,8 +36,8 @@ class ConnectionBackedDebugger(
         private set
 
     /**
-     * 走完 resolve -> connect -> attach,然后用 attachedSocket() 构造
-     * 一个新的 JdwpClient 并喂给 Debugger。
+     * 走完 resolve -> connect -> attach,然后将 attachedTransport() 交给
+     * JdwpClient,由唯一 reader/writer 接管 JDWP 会话。
      *
      * @return AttachInfo on success
      * @throws IllegalStateException 任何阶段失败 (state 会切到 Closed(error))
@@ -46,27 +46,35 @@ class ConnectionBackedDebugger(
         // 1) resolve
         val resolveResult = connection.resolve()
         if (resolveResult.isFailure) {
-            return Result.failure(resolveResult.exceptionOrNull()!!)
+            val error = resolveResult.exceptionOrNull()!!
+            cleanupFailedAttach()
+            return Result.failure(error)
         }
 
         // 2) connect
         val connectResult = connection.connect()
         if (connectResult.isFailure) {
-            return Result.failure(connectResult.exceptionOrNull()!!)
+            val error = connectResult.exceptionOrNull()!!
+            cleanupFailedAttach()
+            return Result.failure(error)
         }
 
         // 3) attach
         val attachResult = connection.attach()
         if (attachResult.isFailure) {
-            return Result.failure(attachResult.exceptionOrNull()!!)
+            val error = attachResult.exceptionOrNull()!!
+            cleanupFailedAttach()
+            return Result.failure(error)
         }
         val attachInfo = attachResult.getOrThrow()
 
-        // 4) 取 Socket, 桥接到 JdwpClient
+        // 4) Transfer the already-negotiated byte stream to the JDWP engine.
+        // attach() currently performs the single handshake + VM.Version probe;
+        // the engine adopts the same stream without sending a second handshake.
         try {
-            val socket = connection.attachedSocket()
+            val transport = connection.attachedTransport()
             val client = JdwpClient()
-            client.connect(socket, "", 0)
+            client.connectPreHandshaken(transport)
             debugger = Debugger.forClient(client)
             log.info("ConnectionBackedDebugger attached: ${connection.type} pid=${attachInfo.pid}")
         } catch (uoe: UnsupportedOperationException) {
@@ -86,6 +94,11 @@ class ConnectionBackedDebugger(
         }
 
         return Result.success(attachInfo)
+    }
+
+    private suspend fun cleanupFailedAttach() {
+        runCatching { connection.detach() }
+        runCatching { connection.release() }
     }
 
     /**

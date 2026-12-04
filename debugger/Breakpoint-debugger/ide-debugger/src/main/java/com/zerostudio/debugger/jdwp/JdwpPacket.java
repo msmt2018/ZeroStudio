@@ -6,9 +6,9 @@
  *    [length:int32][id:int32][flags:uint8][commandSet:uint8][command:uint8]
  *      ... command data ...
  *
- *  The "flags" byte is set to 0x80 in reply packets; in command packets it
- *  is 0x00. The id is unique within a session: command packets and their
- *  matching reply share an id.
+ *  The length is the total packet size, including the four-byte length field.
+ *  For replies, the final two header bytes contain the error code; data begins
+ *  after that code. The flags byte is 0x80 for replies and 0x00 for commands.
  */
 
 package com.zerostudio.debugger.jdwp;
@@ -45,23 +45,16 @@ public final class JdwpPacket {
     }
 
     public boolean isError() {
-        // A reply packet has a 2-byte error code at the start of data when
-        // an error is signalled (errorCode != 0).
-        if (!isReply()) {
-            return false;
-        }
-        if (data.length < 2) {
-            return false;
-        }
-        int error = ((data[0] & 0xff) << 8) | (data[1] & 0xff);
-        return error != 0;
+        return isReply() && errorCode() != 0;
     }
 
+    /**
+     * Reply packets encode the two-byte error code in the commandSet/command
+     * header positions. The payload in data starts after those two bytes.
+     */
     public int errorCode() {
-        if (!isReply() || data.length < 2) {
-            return 0;
-        }
-        return ((data[0] & 0xff) << 8) | (data[1] & 0xff);
+        if (!isReply()) return 0;
+        return ((commandSet & 0xff) << 8) | (command & 0xff);
     }
 
     /** Builder for command packets. */

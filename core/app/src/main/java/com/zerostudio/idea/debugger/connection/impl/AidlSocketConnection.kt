@@ -35,6 +35,7 @@ import com.zerostudio.idea.debugger.connection.ConnectionType
 import com.zerostudio.idea.debugger.connection.DebugConnectionSettings
 import com.zerostudio.idea.debugger.connection.DebugTarget
 import com.zerostudio.idea.debugger.connection.ResolveInfo
+import com.zerostudio.debugger.jdwp.JdwpTransport
 import com.zerostudio.idea.debugger.connection.aidl.AidlHostLauncher
 import com.zerostudio.idea.debugger.connection.aidl.AidlJdwpProtocol
 import com.zerostudio.idea.debugger.connection.aidl.AidlProcessProbe
@@ -316,7 +317,8 @@ class AidlSocketConnection(
             info = info,
             ok = ls != null && ins != null,
             failureMsg = "attachLocalBridge returned but local bridge socket/stream is missing",
-            onAttached = { startReadLoopFromStream(ins!!) },
+            // JdwpClient owns the stream after attach; no competing reader loop.
+            onAttached = { /* no connection-layer reader */ },
         )
     }
 
@@ -385,6 +387,19 @@ class AidlSocketConnection(
     override fun receiveJdwp(): Flow<ByteArray> = incoming.asSharedFlow()
 
     // ---- 集成钩子:ConnectionBackedDebugger 用 ----
+
+    override fun attachedTransport(): JdwpTransport {
+        val local = localBridgeSocket
+        if (local != null) {
+            return JdwpTransport.fromStreams(
+                local.inputStream,
+                local.outputStream,
+                java.io.Closeable { local.close() },
+            )
+        }
+        val socket = clientSocket ?: error("not attached")
+        return JdwpTransport.fromSocket(socket)
+    }
 
     override fun attachedSocket(): Socket {
         // 子项目 9e: LocalBridge 路径下没有 java.net.Socket

@@ -140,19 +140,19 @@ public class FakeJdwpClient extends JdwpClient {
     /** 构造一个错误码为 0 的成功响应包,负载为 [payload]。 */
     @NonNull
     public static JdwpPacket okReply(@NonNull byte[] payload) {
-        byte[] data = new byte[2 + payload.length];
-        data[0] = 0;
-        data[1] = 0;
-        System.arraycopy(payload, 0, data, 2, payload.length);
-        return new JdwpPacket(0, JdwpPacket.FLAG_REPLY, (byte) 0, (byte) 0, data);
+        // JdwpPacket stores reply errorCode in commandSet/command header slots;
+        // data contains only the command-specific reply payload.
+        return new JdwpPacket(0, JdwpPacket.FLAG_REPLY, (byte) 0, (byte) 0, payload);
     }
 
     /** 构造一个错误响应包,JDWP 错误码为 [errorCode]。 */
     @NonNull
     public static JdwpPacket errorReply(short errorCode) {
-        byte[] data = new byte[2];
-        data[0] = (byte) ((errorCode >>> 8) & 0xff);
-        data[1] = (byte) (errorCode & 0xff);
-        return new JdwpPacket(0, JdwpPacket.FLAG_REPLY, (byte) 0, (byte) 0, data);
+        return new JdwpPacket(
+                0,
+                JdwpPacket.FLAG_REPLY,
+                (byte) ((errorCode >>> 8) & 0xff),
+                (byte) (errorCode & 0xff),
+                new byte[0]);
     }
 }

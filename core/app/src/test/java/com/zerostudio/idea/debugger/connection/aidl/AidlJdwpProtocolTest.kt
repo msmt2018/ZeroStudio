@@ -26,6 +26,8 @@ import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.ServerSocket
 import java.net.Socket
+import java.net.SocketTimeoutException
+import java.util.concurrent.TimeUnit
 import java.nio.charset.StandardCharsets
 import kotlin.concurrent.thread
 
@@ -118,6 +120,55 @@ class AidlJdwpProtocolTest {
     }
 
     @Test
+    fun `performHandshakeAndVersionProbe times out when VM.Version reply never arrives`() {
+        val clientInput = PipedInputStream(4096)
+        val serverOutput = PipedOutputStream(clientInput)
+        val serverInput = PipedInputStream(4096)
+        val clientOutput = PipedOutputStream(serverInput)
+        val releaseServer = java.util.concurrent.CountDownLatch(1)
+        val serverFinished = java.util.concurrent.CountDownLatch(1)
+
+        val server = thread(name = "jdwp-stalled-version-server", isDaemon = true) {
+            try {
+                val input = DataInputStream(serverInput)
+                val output = DataOutputStream(serverOutput)
+                AidlJdwpProtocol.readAndVerifyHandshake(input)
+                AidlJdwpProtocol.writeHandshake(output)
+                output.flush()
+                val command = ByteArray(11)
+                input.readFully(command)
+                releaseServer.await()
+            } finally {
+                serverFinished.countDown()
+            }
+        }
+
+        try {
+            val started = System.nanoTime()
+            try {
+                AidlJdwpProtocol.performHandshakeAndVersionProbe(
+                    output = clientOutput,
+                    input = clientInput,
+                    commandId = 3,
+                    timeoutMs = 150L,
+                )
+                fail("expected bounded VM.Version timeout")
+            } catch (e: SocketTimeoutException) {
+                assertTrue(e.message!!.contains("timed out"))
+            }
+            val elapsedMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started)
+            assertTrue("timeout should be bounded, elapsed=${elapsedMs}ms", elapsedMs < 2_000L)
+        } finally {
+            releaseServer.countDown()
+            runCatching { clientInput.close() }
+            runCatching { clientOutput.close() }
+            runCatching { serverInput.close() }
+            runCatching { serverOutput.close() }
+        }
+        assertTrue(serverFinished.await(2, TimeUnit.SECONDS))
+    }
+
+    @Test
     fun `writeHandshake and readAndVerifyHandshake roundtrip over piped streams`() {
         val pipeOut = PipedOutputStream()
         val pipeIn = PipedInputStream(pipeOut)
@@ -202,7 +253,7 @@ class AidlJdwpProtocolTest {
         }
     }
 
-    // ---- 内部辅助: 构造一个 VM.Version 响应包(11 字节 header + 2 字节 errorCode + payload) ----
+    // ---- 构造标准 JDWP VM.Version reply (11-byte header + VM.Version payload) ----
 
     private fun buildVmVersionReplyPacket(
         cmdId: Int,
@@ -214,9 +265,8 @@ class AidlJdwpProtocolTest {
         forceErrorCode: Int = 0,
     ): ByteArray {
         val payload = ByteArrayOutputStream()
-        // errorCode = 0 (or override)
-        payload.write((forceErrorCode ushr 8) and 0xff)
-        payload.write(forceErrorCode and 0xff)
+        // Reply payload begins immediately after the 11-byte JDWP header.
+        // The two-byte error code is part of that header, not the payload.
         // description string
         writeJdwpString(payload, description)
         // jdwpMajor / jdwpMinor
@@ -228,15 +278,15 @@ class AidlJdwpProtocolTest {
 
         val data = payload.toByteArray()
         val out = ByteArrayOutputStream()
-        // length = 2 (errorCode) + 4+descLen + 4 + 4 + 4+vmVerLen + 4+vmNameLen = data.size
-        writeInt(out, data.size)
+        // JDWP reply length is the complete packet size, including length.
+        writeInt(out, 11 + data.size)
         // id
         writeInt(out, cmdId)
         // flags = 0x80 (reply)
         out.write(0x80)
-        // commandSet = 1, command = 1
-        out.write(0x01)
-        out.write(0x01)
+        // Reply errorCode occupies the final two bytes of the 11-byte header.
+        out.write((forceErrorCode ushr 8) and 0xff)
+        out.write(forceErrorCode and 0xff)
         out.write(data)
         return out.toByteArray()
     }

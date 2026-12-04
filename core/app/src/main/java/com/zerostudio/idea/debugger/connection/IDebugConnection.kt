@@ -5,7 +5,8 @@
  *
  *  生命周期: Idle -> Resolving -> Connecting -> Handshaking -> Attached -> Closed -> Idle
  *
- *  字节流: attach 成功后,sendJdwp/receiveJdwp 收发 JDWP 帧。
+ *  字节流: attach 成功后,优先通过 attachedTransport() 将原始双向流独占交给 JDWP 引擎。
+ *  sendJdwp/receiveJdwp 仅保留为旧式分块 API,不得与 attachedTransport() 并发使用。
  *
  *  错误处理: 任意阶段失败都会把 state 切到 Closed(error),
  *            UI 据此显示"重试"按钮(单方案内重试, 不跨方案降级)。
@@ -18,6 +19,7 @@ package com.zerostudio.idea.debugger.connection
 
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
+import com.zerostudio.debugger.jdwp.JdwpTransport
 import java.net.Socket
 
 interface IDebugConnection {
@@ -72,14 +74,19 @@ interface IDebugConnection {
     // -------- 集成钩子(给 ConnectionBackedDebugger 用) --------
 
     /**
-     * Attached 状态时返回用于 JDWP 通信的底层 Socket。
-     * 默认抛 UnsupportedOperationException,只有真正用 socket 作为传输
-     * (AIDL Socket / Shizuku C / Root / InnetVmAdb / UsbLan) 的实现才
-     * override。
-     *
-     * <p>返回的 Socket 由 IDebugConnection 拥有,调 detach()/release() 时
-     * 负责关闭。调用方不得自行 close。
+     * Legacy Socket accessor. New debugger integrations should use attachedTransport().
+     * Implementations backed by LocalSocket or process streams cannot provide a Socket.
      */
     fun attachedSocket(): Socket =
         throw UnsupportedOperationException("attachedSocket not supported for $type")
+
+    /**
+     * Transfers the attached bidirectional byte stream to the JDWP engine.
+     * Implementations backed by non-Socket transports (LocalSocket/root pipes)
+     * must override this method. Once transferred, the engine is the only
+     * reader/writer; connection-layer receive loops must not consume the stream.
+     */
+    fun attachedTransport(): JdwpTransport =
+        JdwpTransport.fromSocket(attachedSocket())
+
 }
