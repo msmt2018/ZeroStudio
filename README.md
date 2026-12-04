@@ -12,10 +12,8 @@
 <img src="https://img.shields.io/github/v/release/ZeroStudioOfficial/ZeroStudio?include_prereleases&amp;label=latest%20release" alt="Latest release">
 <!-- Build and test -->
 <img src="https://github.com/ZeroStudioOfficial/ZeroStudio/actions/workflows/build.yml/badge.svg" alt="Builds and tests">
-<!-- CodeFactor -->
-<img src="https://www.codefactor.io/repository/github/ZeroStudioofficial/ZeroStudio/badge/main" alt="CodeFactor">
 <!-- Crowdin -->
-[![Crowdin](https://badges.crowdin.net/zerosrudio/localized.svg)](https://crowdin.com)
+<a href="https://crowdin.com"><img src="https://badges.crowdin.net/zerosrudio/localized.svg" alt="Crowdin"></a>
 <!-- License -->
 <img src="https://img.shields.io/badge/License-AGPL--3.0--only-blue.svg" alt="License"></p>
 
