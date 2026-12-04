@@ -209,9 +209,9 @@ Do not copy desktop transport assumptions unchanged. ZeroStudio runs on Android,
 The current source tree has both debugger/Breakpoint-debugger/ide-debugger and the older core/app/.../debugger/connection implementation. The migration must establish one owner for JDWP protocol semantics.
 
 Known defects from the source audit and current code:
-- IDebugConnection requires attachedSocket(), so Root streams and Shizuku LocalSocket cannot be consumed by ConnectionBackedDebugger.
-- ConnectionBackedDebugger calls JdwpClient.connect(socket) after the connection implementations already perform handshake and VM.Version. That creates a second handshake on the same stream.
-- JdwpPacketReader and JdwpClient are Socket-only despite existing Root and Shizuku stream paths.
+- The legacy attachedSocket() API remains for compatibility; new integration uses attachedTransport() for Socket, LocalSocket and Root streams.
+- ConnectionBackedDebugger now adopts the already-negotiated transport without sending a second handshake. The current adapters still perform the first handshake and VM.Version probe; moving that negotiation into the JDWP engine remains Phase 2.
+- JdwpPacketReader and JdwpClient now accept stream transports instead of requiring java.net.Socket.
 - AdbForwardConnection must bind the forward to the selected PID and must not rely on a package-only single-PID shortcut for multi-process apps.
 - HostAttachAgent must not hard-code localabstract:jdwp; it must target a verified endpoint for the selected process.
 - HELLO/control negotiation must not share a socket with raw JDWP bytes unless the handoff protocol has explicit framing and a single reader owner.
@@ -223,13 +223,15 @@ Known defects from the source audit and current code:
 ### Phase 1 — transport-neutral JDWP engine
 - Add a stream/FD-neutral transport contract to ide-debugger.
 - Make JdwpPacketReader and JdwpClient consume that contract; keep Socket as one adapter.
-- Add engine tests for socket and non-socket streams.
+- Expose attachedTransport() from IDebugConnection; Socket, LocalSocket and Root process streams now hand off to the engine.
+- Ensure the connection layer does not run a competing reader after handoff.
+- Add engine tests for socket, non-socket streams and pre-negotiated transport adoption.
 - Merge gate: all engine unit tests pass; no Android authorization dependency in JVM tests.
 
 ### Phase 2 — single JDWP session owner
-- Move handshake and Version/IDSizes/capability negotiation into the JDWP engine.
-- Change every connection implementation's attach stage to acquire and return a raw stream only.
-- Remove duplicate connection-layer JDWP readers/probes and duplicate host-side JDWP clients.
+- Move handshake and Version/IDSizes/capability negotiation fully into the JDWP engine.
+- Change every connection implementation's attach stage to acquire and return a raw stream only; today it still performs the initial handshake and Version probe before handing off.
+- Remove connection-layer protocol probes and duplicate host-side JDWP clients; keep AIDL/Binder strictly in the control plane.
 - Merge gate: one handshake per attach, one reader per stream, detach leaves target alive.
 
 ### Phase 3 — ADB golden path
