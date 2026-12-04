@@ -109,7 +109,7 @@ public class JdwpClient {
             Log.d(TAG, "setTcpNoDelay not supported by socket: " + t.getMessage());
         }
         connectInternal(JdwpTransport.fromSocket(socket), socket,
-                host == null ? "" : host, port);
+                host == null ? "" : host, port, true);
     }
 
     /**
@@ -119,7 +119,17 @@ public class JdwpClient {
      */
     public void connect(@NonNull JdwpTransport transport, @Nullable String host, int port)
             throws IOException {
-        connectInternal(transport, null, host == null ? "" : host, port);
+        connectInternal(transport, null, host == null ? "" : host, port, true);
+    }
+
+    /**
+     * Adopt a transport after the connection provider has already completed
+     * the JDWP handshake and VM.Version probe. This compatibility bridge keeps
+     * exactly one reader/writer owner on the stream while the next migration
+     * moves initial negotiation fully into the engine.
+     */
+    public void connectPreHandshaken(@NonNull JdwpTransport transport) throws IOException {
+        connectInternal(transport, null, "", 0, false);
     }
 
     private void connectInternal(
@@ -127,11 +137,23 @@ public class JdwpClient {
             @Nullable Socket socket,
             @NonNull String host,
             int port) throws IOException {
-        try {
-            performHandshake(transport);
-        } catch (IOException e) {
-            try { transport.close(); } catch (IOException ignored) { }
-            throw e;
+        connectInternal(transport, socket, host, port, true);
+    }
+
+    private void connectInternal(
+            @NonNull JdwpTransport transport,
+            @Nullable Socket socket,
+            @NonNull String host,
+            int port,
+            boolean performHandshake) throws IOException {
+        if (!transport.isOpen()) throw new IOException("JDWP transport is already closed");
+        if (performHandshake) {
+            try {
+                performHandshake(transport);
+            } catch (IOException e) {
+                try { transport.close(); } catch (IOException ignored) { }
+                throw e;
+            }
         }
         this.reconnectable = socket != null;
         this.transport = transport;
