@@ -24,7 +24,7 @@ jobs:
     timeout-minutes: 45
     env:
       ZEROSTUDIO_SKIP_NYX: "true"
-      GRADLE_OPTS: "-Dorg.gradle.jvmargs=-Xmx4g\ -XX:MaxMetaspaceSize=1g"
+      GRADLE_OPTS: "-Dorg.gradle.jvmargs='-Xmx4g -XX:MaxMetaspaceSize=1g'"
 
     steps:
       - name: Checkout source
