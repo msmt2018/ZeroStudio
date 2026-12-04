@@ -1,11 +1,8 @@
 package com.catpuppyapp.puppygit.dto
 
-import android.content.Context
 import androidx.room.Ignore
 import com.catpuppyapp.puppygit.constants.Cons
 import com.catpuppyapp.puppygit.constants.SpecialCredential
-import com.catpuppyapp.puppygit.play.pro.R
-import com.catpuppyapp.puppygit.utils.AppModel
 
 /*
     select rem.remoteName as remoteName, rem.id as remoteId,
