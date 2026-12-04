@@ -26,6 +26,7 @@ import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.ServerSocket
 import java.net.Socket
+import java.net.SocketTimeoutException
 import java.nio.charset.StandardCharsets
 import kotlin.concurrent.thread
 
@@ -115,6 +116,55 @@ class AidlJdwpProtocolTest {
         } catch (e: IOException) {
             assertTrue(e.message!!.contains("errorCode"))
         }
+    }
+
+    @Test
+    fun `performHandshakeAndVersionProbe times out when VM.Version reply never arrives`() {
+        val clientInput = PipedInputStream(4096)
+        val serverOutput = PipedOutputStream(clientInput)
+        val serverInput = PipedInputStream(4096)
+        val clientOutput = PipedOutputStream(serverInput)
+        val releaseServer = java.util.concurrent.CountDownLatch(1)
+        val serverFinished = java.util.concurrent.CountDownLatch(1)
+
+        val server = thread(name = "jdwp-stalled-version-server", isDaemon = true) {
+            try {
+                val input = DataInputStream(serverInput)
+                val output = DataOutputStream(serverOutput)
+                AidlJdwpProtocol.readAndVerifyHandshake(input)
+                AidlJdwpProtocol.writeHandshake(output)
+                output.flush()
+                val command = ByteArray(11)
+                input.readFully(command)
+                releaseServer.await()
+            } finally {
+                serverFinished.countDown()
+            }
+        }
+
+        try {
+            val started = System.nanoTime()
+            try {
+                AidlJdwpProtocol.performHandshakeAndVersionProbe(
+                    output = clientOutput,
+                    input = clientInput,
+                    commandId = 3,
+                    timeoutMs = 150L,
+                )
+                fail("expected bounded VM.Version timeout")
+            } catch (e: SocketTimeoutException) {
+                assertTrue(e.message!!.contains("timed out"))
+            }
+            val elapsedMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started)
+            assertTrue("timeout should be bounded, elapsed=${elapsedMs}ms", elapsedMs < 2_000L)
+        } finally {
+            releaseServer.countDown()
+            runCatching { clientInput.close() }
+            runCatching { clientOutput.close() }
+            runCatching { serverInput.close() }
+            runCatching { serverOutput.close() }
+        }
+        assertTrue(serverFinished.await(2, TimeUnit.SECONDS))
     }
 
     @Test
