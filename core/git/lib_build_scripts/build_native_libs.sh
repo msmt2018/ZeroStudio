@@ -139,7 +139,7 @@ download_src() {
     mv "$build_src/openssl-${OPENSSL_VERSION}" "$build_src/openssl"
 
     echo "Extracting openssl-cmake..."
-    tar -xzf "$build_src/openssl-cmake-${OPENSSL_VERSION}.tar.gz" -C "$build_src"
+    tar -xzf "$build_src/openssl-cmake-${OPENSSL_CMAKE_VERSION}.tar.gz" -C "$build_src"
     rm -rf "$build_src/openssl-cmake"
     mv "$build_src/openssl-cmake-${OPENSSL_CMAKE_VERSION}" "$build_src/openssl-cmake"
 
