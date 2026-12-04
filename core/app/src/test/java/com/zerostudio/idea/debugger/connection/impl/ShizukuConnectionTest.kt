@@ -625,8 +625,6 @@ class ShizukuConnectionTest {
         vmName: String,
     ): ByteArray {
         val payload = java.io.ByteArrayOutputStream()
-        payload.write(0)
-        payload.write(0)
         writeString(payload, description)
         writeInt(payload, jdwpMajor)
         writeInt(payload, jdwpMinor)
@@ -634,11 +632,12 @@ class ShizukuConnectionTest {
         writeString(payload, vmName)
         val data = payload.toByteArray()
         val out = java.io.ByteArrayOutputStream()
-        writeInt(out, data.size)
+        // JDWP reply length is the complete packet size, including the 11-byte header.
+        writeInt(out, 11 + data.size)
         writeInt(out, cmdId)
-        out.write(0x80)
-        out.write(0x01)
-        out.write(0x01)
+        out.write(0x80) // reply flag
+        out.write(0x00) // errorCode high byte
+        out.write(0x00) // errorCode low byte
         out.write(data)
         return out.toByteArray()
     }
