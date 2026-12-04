@@ -147,7 +147,7 @@ object AidlJdwpProtocol {
      * 解析 VM.Version 响应包 (含 11 字节 header),返回 description /
      * jdwpMajor / jdwpMinor / vmVersion / vmName。
      *
-     * <p>协议: 先 2 字节 errorCode (这里必须为 0),接着:
+     * <p>协议: reply header 的最后 2 字节是 errorCode (这里必须为 0); payload 从第 11 字节开始:
      * <ul>
      *   <li>string description (4 字节 length + utf-8 bytes)</li>
      *   <li>int jdwpMajor (4 字节)</li>
