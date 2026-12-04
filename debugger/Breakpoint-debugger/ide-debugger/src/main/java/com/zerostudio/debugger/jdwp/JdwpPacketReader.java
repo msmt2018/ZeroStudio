@@ -25,8 +25,8 @@ public class JdwpPacketReader {
 
     /** Compatibility constructor for Socket-based callers. */
     public JdwpPacketReader(@NonNull Socket socket, @NonNull Listener listener)
-            throws IOException {
-        this(JdwpTransport.fromSocket(socket), listener);
+    {
+        this(JdwpTransport.fromSocketUnchecked(socket), listener);
     }
 
     public JdwpPacketReader(@NonNull JdwpTransport transport, @NonNull Listener listener) {
