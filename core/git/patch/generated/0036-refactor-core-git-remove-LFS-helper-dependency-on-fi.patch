@@ -1,0 +1,47 @@
+From ff48d1b089367bc8db17ad745472aa1b177d7b60 Mon Sep 17 00:00:00 2001
+From: android_zero <31156953+msmt2018@users.noreply.github.com>
+Date: Wed, 2 Dec 2026 03:00:46 +0800
+Subject: [PATCH 36/49] refactor(core:git): remove LFS helper dependency on
+ file-manager utility
+
+---
+ .../java/com/catpuppyapp/puppygit/utils/LfsUtil.kt   | 12 ++++++++----
+ 1 file changed, 8 insertions(+), 4 deletions(-)
+
+diff --git a/core/git/src/main/java/com/catpuppyapp/puppygit/utils/LfsUtil.kt b/core/git/src/main/java/com/catpuppyapp/puppygit/utils/LfsUtil.kt
+index ec76bfafbe7b2d64bac90254c9056c19b78a14c1..f2bd9c7d553becfee679ff5ae4761ee249244e87 100644
+--- a/core/git/src/main/java/com/catpuppyapp/puppygit/utils/LfsUtil.kt
++++ b/core/git/src/main/java/com/catpuppyapp/puppygit/utils/LfsUtil.kt
+@@ -5,8 +5,12 @@ import kotlin.concurrent.thread
+ object LfsUtil {
+     private const val TAG = "LfsUtil"
+ 
++    private fun lfsExecutable() = File(AppModel.realAppContext.applicationInfo.nativeLibraryDir, "libgitlfs.so")
++
++    private fun lfsWorkingDirectory() = File(AppModel.realAppContext.filesDir, "bin").apply { mkdirs() }
++
+     fun makeGitLfsBinExecutable() {
+-        val file = File(FsUtils.getLfsBinPath())
++        val file = lfsExecutable()
+         MyLog.d(TAG, "file can execute: ${file.canExecute()}")
+         if(!file.canExecute()) {
+             val chmodProcess = Runtime.getRuntime().exec(arrayOf("chmod", "+x", file.canonicalPath))
+@@ -15,15 +19,15 @@ object LfsUtil {
+     }
+ 
+     fun test() {
+-        val process = ProcessBuilder(FsUtils.getLfsBinPath(), "--version")
+-            .directory(FsUtils.getInnerFilesBinDir())
++        val process = ProcessBuilder(lfsExecutable().canonicalPath, "--version")
++            .directory(lfsWorkingDirectory())
+             .start()
+         readProcessOutput(process, "test")
+     }
+ 
+     fun runGitLfs(repoPath: String) {
+         try {
+-            val process = ProcessBuilder(FsUtils.getLfsBinPath(), "fetch")
++            val process = ProcessBuilder(lfsExecutable().canonicalPath, "fetch")
+                 .directory(File(repoPath))
+                 // 注意：这里不要加 redirectErrorStream 了
+                 .start()

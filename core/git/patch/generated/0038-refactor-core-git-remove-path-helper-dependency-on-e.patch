@@ -1,0 +1,23 @@
+From 6410c1a1e2a2b32ce01ffb9ea37915d5e9b4b87f Mon Sep 17 00:00:00 2001
+From: android_zero <31156953+msmt2018@users.noreply.github.com>
+Date: Wed, 2 Dec 2026 03:01:04 +0800
+Subject: [PATCH 38/49] refactor(core:git): remove path helper dependency on
+ editor filesystem utility
+
+---
+ core/git/src/main/java/com/catpuppyapp/puppygit/utils/Utils.kt | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/core/git/src/main/java/com/catpuppyapp/puppygit/utils/Utils.kt b/core/git/src/main/java/com/catpuppyapp/puppygit/utils/Utils.kt
+index 60898a6263f1c14a89f91c998e6f05d3b1e625d9..c1ca7a81f89e5317ff0a728884f809d2530deb09 100644
+--- a/core/git/src/main/java/com/catpuppyapp/puppygit/utils/Utils.kt
++++ b/core/git/src/main/java/com/catpuppyapp/puppygit/utils/Utils.kt
+@@ -512,7 +512,7 @@ fun isSizeOverLimit(size:Long, limitMax:Long):Boolean {
+  * 适用于 "/"开头的绝对路径和非"/"开头的相对路径
+  */
+ fun getFileNameFromCanonicalPath(path:String) : String {
+-    return runCatching { FsUtils.splitParentAndName(path).second }.getOrDefault("")
++    return runCatching { File(path).name }.getOrDefault("")
+ }
+ 
+ 

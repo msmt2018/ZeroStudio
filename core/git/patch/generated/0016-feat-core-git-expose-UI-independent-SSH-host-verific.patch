@@ -1,0 +1,48 @@
+From f5e01e9635629a24078903f46ba3b89ee30ee5b0 Mon Sep 17 00:00:00 2001
+From: android_zero <31156953+msmt2018@users.noreply.github.com>
+Date: Wed, 2 Dec 2026 02:51:42 +0800
+Subject: [PATCH 16/49] feat(core:git): expose UI-independent SSH host
+ verification queue
+
+---
+ .../puppygit/jni/SshKnownHostRequestQueue.kt  | 31 +++++++++++++++++++
+ 1 file changed, 31 insertions(+)
+ create mode 100644 core/git/src/main/java/com/catpuppyapp/puppygit/jni/SshKnownHostRequestQueue.kt
+
+diff --git a/core/git/src/main/java/com/catpuppyapp/puppygit/jni/SshKnownHostRequestQueue.kt b/core/git/src/main/java/com/catpuppyapp/puppygit/jni/SshKnownHostRequestQueue.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..8bb9eabcb097ec6eae8594aa585605d2f5b45df8
+--- /dev/null
++++ b/core/git/src/main/java/com/catpuppyapp/puppygit/jni/SshKnownHostRequestQueue.kt
+@@ -0,0 +1,31 @@
++package com.catpuppyapp.puppygit.jni
++
++import kotlinx.coroutines.sync.Mutex
++import kotlinx.coroutines.sync.withLock
++
++/**
++ * Thread-safe queue of SSH host keys awaiting an explicit trust decision from the host app.
++ *
++ * The Git core only queues and exposes requests. Rendering a confirmation dialog and
++ * returning the user's decision remain responsibilities of the host application.
++ */
++object SshKnownHostRequestQueue {
++    private val mutex = Mutex()
++    private val requests = ArrayDeque<SshAskUserUnknownHostRequest>()
++
++    suspend fun add(request: SshAskUserUnknownHostRequest) {
++        mutex.withLock { requests.addLast(request) }
++    }
++
++    suspend fun poll(): SshAskUserUnknownHostRequest? =
++        mutex.withLock { requests.removeFirstOrNull() }
++
++    suspend fun drain(): List<SshAskUserUnknownHostRequest> =
++        mutex.withLock {
++            buildList {
++                while (requests.isNotEmpty()) add(requests.removeFirst())
++            }
++        }
++
++    suspend fun pendingCount(): Int = mutex.withLock { requests.size }
++}

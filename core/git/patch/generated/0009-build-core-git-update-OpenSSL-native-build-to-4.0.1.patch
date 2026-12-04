@@ -1,0 +1,22 @@
+From a7ce7d08e90b35c3f8b32b748e51fa82708873db Mon Sep 17 00:00:00 2001
+From: android_zero <31156953+msmt2018@users.noreply.github.com>
+Date: Wed, 2 Dec 2026 02:46:30 +0800
+Subject: [PATCH 09/49] build(core:git): update OpenSSL native build to 4.0.1
+
+---
+ core/git/lib_build_scripts/build_native_libs.sh | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/core/git/lib_build_scripts/build_native_libs.sh b/core/git/lib_build_scripts/build_native_libs.sh
+index 447e95f52585aff7e7e2a0754028a0b9b221b0a7..0ba22325a9ad2dbe47fc56a1c61d1dead50d75ad 100644
+--- a/core/git/lib_build_scripts/build_native_libs.sh
++++ b/core/git/lib_build_scripts/build_native_libs.sh
+@@ -29,7 +29,7 @@ export android_target_abi=21
+ 
+ # 源码版本
+ LIBSSH2_VERSION="1.11.1"
+-OPENSSL_VERSION="4.0.0"
++OPENSSL_VERSION="4.0.1"
+ LIBGIT2_VERSION="1.9.7"
+ 
+ # ---------- 路径推导 ----------

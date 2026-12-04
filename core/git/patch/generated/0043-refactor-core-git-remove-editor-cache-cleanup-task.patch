@@ -1,0 +1,28 @@
+From 25f000c9eb89604fd7bdc42dca56d523ee924051 Mon Sep 17 00:00:00 2001
+From: android_zero <31156953+msmt2018@users.noreply.github.com>
+Date: Wed, 2 Dec 2026 03:02:05 +0800
+Subject: [PATCH 43/49] refactor(core:git): remove editor cache cleanup task
+
+---
+ .../main/java/com/catpuppyapp/puppygit/utils/AppModel.kt  | 8 --------
+ 1 file changed, 8 deletions(-)
+
+diff --git a/core/git/src/main/java/com/catpuppyapp/puppygit/utils/AppModel.kt b/core/git/src/main/java/com/catpuppyapp/puppygit/utils/AppModel.kt
+index 765492f0c70a250f3ffe9cb373f00bfa9a64dafd..aa66fff2afccf9b084586e188ddf842d3e49d770 100644
+--- a/core/git/src/main/java/com/catpuppyapp/puppygit/utils/AppModel.kt
++++ b/core/git/src/main/java/com/catpuppyapp/puppygit/utils/AppModel.kt
+@@ -531,14 +531,6 @@ object AppModel {
+                 MyLog.e(TAG, "#$funName del expired log files err: "+e.stackTraceToString())
+             }
+ 
+-            //删除过期的编辑缓存文件
+-            try {
+-                EditCache.delExpiredFiles()
+-            }catch (e:Exception) {
+-                MyLog.e(TAG, "#$funName del expired edit cache files err: "+e.stackTraceToString())
+-            }
+-
+-
+         }
+ 
+ 

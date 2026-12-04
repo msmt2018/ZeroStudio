@@ -1,0 +1,319 @@
+From e90bbcb134dc63d758ba8e19284ed4d2b6b99eb1 Mon Sep 17 00:00:00 2001
+From: android_zero <31156953+msmt2018@users.noreply.github.com>
+Date: Fri, 4 Dec 2026 03:33:00 +0800
+Subject: [PATCH 44/49] refactor(core:git): remove unused app and editor
+ helpers
+
+---
+ .../puppygit/utils/BroadcastUtil.kt           | 23 -----
+ .../catpuppyapp/puppygit/utils/ContextUtil.kt | 53 -----------
+ .../catpuppyapp/puppygit/utils/EditCache.kt   | 83 ------------------
+ .../catpuppyapp/puppygit/utils/MsgQueue.kt    | 24 -----
+ .../catpuppyapp/puppygit/utils/StateHelper.kt | 87 -------------------
+ 5 files changed, 270 deletions(-)
+ delete mode 100644 core/git/src/main/java/com/catpuppyapp/puppygit/utils/BroadcastUtil.kt
+ delete mode 100644 core/git/src/main/java/com/catpuppyapp/puppygit/utils/ContextUtil.kt
+ delete mode 100644 core/git/src/main/java/com/catpuppyapp/puppygit/utils/EditCache.kt
+ delete mode 100644 core/git/src/main/java/com/catpuppyapp/puppygit/utils/MsgQueue.kt
+ delete mode 100644 core/git/src/main/java/com/catpuppyapp/puppygit/utils/StateHelper.kt
+
+diff --git a/core/git/src/main/java/com/catpuppyapp/puppygit/utils/BroadcastUtil.kt b/core/git/src/main/java/com/catpuppyapp/puppygit/utils/BroadcastUtil.kt
+deleted file mode 100644
+index 8bd0a62288c212681dc18c478db3da9a162b6efa..0000000000000000000000000000000000000000
+--- a/core/git/src/main/java/com/catpuppyapp/puppygit/utils/BroadcastUtil.kt
++++ /dev/null
+@@ -1,23 +0,0 @@
+-package com.catpuppyapp.puppygit.utils
+-
+-import android.content.Context
+-import android.content.Intent
+-import java.io.Serializable
+-
+-
+-object BroadcastUtil {
+-    private const val TAG = "BroadcastUtil"
+-
+-    private fun sendMsg(ctx: Context, action: String, what: Int, content: Serializable) {
+-        try {
+-            val intent = Intent()
+-            intent.action = action
+-            intent.`package` = AppModel.appPackageName
+-            intent.putExtra("key", what)
+-            intent.putExtra("content", content)
+-            ctx.sendBroadcast(intent)
+-        } catch (e: Exception) {
+-            MyLog.e(TAG, "#sendMsg: ${e.stackTraceToString()}")
+-        }
+-    }
+-}
+diff --git a/core/git/src/main/java/com/catpuppyapp/puppygit/utils/ContextUtil.kt b/core/git/src/main/java/com/catpuppyapp/puppygit/utils/ContextUtil.kt
+deleted file mode 100644
+index 5e6fe4c45ddc3e72a898f4dba4aa6bfcc81fcef3..0000000000000000000000000000000000000000
+--- a/core/git/src/main/java/com/catpuppyapp/puppygit/utils/ContextUtil.kt
++++ /dev/null
+@@ -1,53 +0,0 @@
+-package com.catpuppyapp.puppygit.utils
+-
+-import android.content.Context
+-import java.util.Locale
+-
+-object ContextUtil {
+-    private const val TAG = "ContextUtil"
+-
+-    fun getLocalizedContext(newBase: Context):Context {
+-        try {
+-            // check language
+-            val languageCode = LanguageUtil.getLangCode(newBase)
+-            if(LanguageUtil.isAuto(languageCode)) {
+-                // here should run faster as possible, throw Exception is bad for running speed
+-//               // throw RuntimeException("found unsupported lang in config, will try auto detect language")
+-
+-                // auto detected or unsupported language
+-                return createDefaultContextForUnsupportedLanguage(newBase)
+-            }
+-
+-
+-            // found supported language
+-            return createContextByLanguageCode(languageCode, newBase)
+-        }catch (e:Exception) {
+-            MyLog.e(TAG, "#getLocalizedContext err: ${e.localizedMessage}")
+-
+-            // auto detected or unsupported language
+-            return newBase
+-        }
+-
+-    }
+-
+-    private fun createContextByLanguageCode(languageCode: String, baseContext: Context): Context {
+-        // split language codes, e.g. split "zh-rCN" to "zh" and "CN"
+-        val (language, country) = LanguageUtil.splitLanguageCode(languageCode)
+-        val locale = if (country.isBlank()) Locale(language) else Locale(language, country)
+-        return setLocalForContext(locale, baseContext)
+-    }
+-
+-    private fun createDefaultContextForUnsupportedLanguage(baseContext: Context): Context {
+-        //这个api不受`Activity#attachBaseContext()`影响，总是获取系统默认Locale
+-        val systemDefaultLocal = Locale.getDefault()
+-        return setLocalForContext(systemDefaultLocal, baseContext)
+-    }
+-
+-    private fun setLocalForContext(locale: Locale, baseContext:Context):Context {
+-        Locale.setDefault(locale)
+-        val config = baseContext.resources.configuration
+-        config.setLocale(locale)
+-        config.setLayoutDirection(locale)
+-        return baseContext.createConfigurationContext(config)
+-    }
+-}
+diff --git a/core/git/src/main/java/com/catpuppyapp/puppygit/utils/EditCache.kt b/core/git/src/main/java/com/catpuppyapp/puppygit/utils/EditCache.kt
+deleted file mode 100644
+index 48f7dd9e683ad6a40c4c63bdef88d3a2538819c8..0000000000000000000000000000000000000000
+--- a/core/git/src/main/java/com/catpuppyapp/puppygit/utils/EditCache.kt
++++ /dev/null
+@@ -1,83 +0,0 @@
+-package com.catpuppyapp.puppygit.utils
+-
+-import androidx.compose.runtime.mutableStateOf
+-import com.catpuppyapp.puppygit.utils.base.DateNamedFileWriter
+-import java.io.File
+-import java.time.LocalDateTime
+-
+-private const val TAG = "EditCache"
+-
+-object EditCache: DateNamedFileWriter(
+-    logTagOfSubClass = TAG,
+-    fileNameTag = "EditCache",
+-) {
+-
+-    private var enable = true  //是否启用EditCache。（这的赋值只是初始值，实际会在init方法里更新此值，那个值才是真正有效的，而init的值与设置项对应条目关联）
+-
+-
+-    private var isInited = false
+-
+-    //用来检测是否重复，若重复则只存第一个
+-    private var lastSavedText = mutableStateOf("")
+-
+-    /**
+-     * 此函数可重复调用
+-     */
+-    fun init(enableCache:Boolean, cacheDir:File, keepInDays: Int=fileKeepDays) {
+-        try {
+-            //这两个变量删除过期文件需要用，所以无论是否启用cache，都初始化这两个变量
+-            super.init(cacheDir, keepInDays)
+-
+-            //只有启用cache才有必要初始化writer，否则根本不会写入文件，自然也不需要初始化writer
+-            //及时禁用也不终止writer协程，不过调用write将不会执行操作
+-            enable = enableCache
+-            if(enableCache) {
+-                isInited=true
+-                startWriter()
+-            }else {
+-                //禁用cache的情况下，不会初始化writer，所以初始化flag应该为假，然后写入的时候会因为未init而不执行写入
+-                isInited = false
+-            }
+-        }catch (e:Exception) {
+-            isInited=false
+-
+-            MyLog.e(TAG, "#init err: "+e.stackTraceToString())
+-
+-        }
+-    }
+-
+-
+-    /**
+-     * @param text  要写入的内容
+-     */
+-    fun writeToFile(text: String) {
+-        //只有 启用 且 完成初始化 才 缓存输入
+-        if(!enable || !isInited) {
+-            return
+-        }
+-
+-        doJob job@{
+-            try {
+-                //删掉尾部空白字符，开头空白字符不要删，因为开头有可能是缩进，但末尾的空白字符毫无意义，可删
+-                val text = text.trimEnd()
+-
+-                //若内容为空 或 和上次写入内容相同 则 跳过
+-                if (text.isBlank() || text == lastSavedText.value) {
+-                    return@job
+-                }
+-
+-                lastSavedText.value = text
+-
+-                //初始化完毕并且启用cache，则写入内容到cache
+-                val nowTimestamp = contentTimestampFormatter.format(LocalDateTime.now())
+-                val needWriteMessage = "-------- $nowTimestamp :\n$text"
+-
+-                sendMsgToWriter(nowTimestamp, needWriteMessage)
+-
+-            } catch (e: Exception) {
+-                MyLog.e(TAG, "#writeToFile err: "+e.stackTraceToString())
+-            }
+-        }
+-    }
+-
+-}
+diff --git a/core/git/src/main/java/com/catpuppyapp/puppygit/utils/MsgQueue.kt b/core/git/src/main/java/com/catpuppyapp/puppygit/utils/MsgQueue.kt
+deleted file mode 100644
+index 545eccc03a690f183cea1a1dcc80dd4acd2b5565..0000000000000000000000000000000000000000
+--- a/core/git/src/main/java/com/catpuppyapp/puppygit/utils/MsgQueue.kt
++++ /dev/null
+@@ -1,24 +0,0 @@
+-package com.catpuppyapp.puppygit.utils
+-
+-//class MsgQueue {
+-//    companion object {
+-//        val storage = ConcurrentLinkedQueue<String>()
+-//
+-//        //这个代码需要放到SideEffect里，这样每次重组时才会执行
+-//        fun showAndClearAllMsg() {
+-////            println("msgqueue size:"+storage.size)
+-//            val appContext = AppModel.activityContext
+-//
+-//            while (true) {
+-////            println("msgqueue value:"+storage.peek())
+-//                val m = storage.poll() ?: break
+-//                showToast(appContext, m)
+-//            }
+-//        }
+-//
+-//        fun addToTail(msg:String) {
+-//            storage.offer(msg)
+-//        }
+-//
+-//    }
+-//}
+diff --git a/core/git/src/main/java/com/catpuppyapp/puppygit/utils/StateHelper.kt b/core/git/src/main/java/com/catpuppyapp/puppygit/utils/StateHelper.kt
+deleted file mode 100644
+index 4f04357358fe99a7c841fe93cbbb9f20879cb99b..0000000000000000000000000000000000000000
+--- a/core/git/src/main/java/com/catpuppyapp/puppygit/utils/StateHelper.kt
++++ /dev/null
+@@ -1,87 +0,0 @@
+-package com.catpuppyapp.puppygit.utils
+-
+-import androidx.compose.runtime.MutableState
+-import com.catpuppyapp.puppygit.utils.cache.Cache
+-
+-/**
+- * 这个类的作用是为某些字符串state关联外部数据，目前20240428仅用于为needRefresh状态变量附带数据，实际上过度设计了，根本没必要整这么复杂
+- */
+-
+-private val storage = Cache
+-
+-enum class StateRequestType {
+-    invalid,
+-
+-    //强制重新加载数据，就算有能恢复的数据也不使用，一般用来加载更多的那种列表上，例如 CommitListScreen
+-    forceReload,
+-
+-    //cl页面，刷新页面携带了仓库id，以检查当前仓库和请求刷新页面的仓库是不是同一个仓库，若切换过页面，就可能不同
+-    withRepoId,
+-
+-    //diff页面切换条目后跳转到列表顶部
+-    requireGoToTop,
+-
+-    /**
+-     * 从diff页面返回到changelist(index to worktree)，请求执行提交所有
+-     * 提交index和worktree的修改
+-     */
+-    indexToWorkTree_CommitAll,
+-
+-    /**
+-     * 从diff页面返回到changelist(index to worktree)，请求执行提交所有
+-     * 仅提交index修改
+-     */
+-    headToIndex_CommitAll,
+-
+-    /**
+-     * 导入仓库后，跳转到对应仓库。
+-     * 此request type携带的data为跳转所需的数据
+-     */
+-    jumpAfterImport,
+-
+-    /**
+-     * go to parent dir of a full path and scroll to let it visible
+-     */
+-    goToParentAndScrollToItem,
+-}
+-
+-//改变值触发执行刷新页面的代码
+-fun changeStateTriggerRefreshPage(needRefresh: MutableState<String>, requestType:StateRequestType = StateRequestType.invalid, data:Any? =null, newStateValue: String = getShortUUID()) {
+-    setStateWithRequestData(state = needRefresh, requestType=requestType, data = data, newStateValue = newStateValue)
+-}
+-
+-fun setStateWithRequestData(state: MutableState<String>, requestType:StateRequestType = StateRequestType.invalid, data:Any? =null, newStateValue:String = getShortUUID()) {
+-    if(requestType != StateRequestType.invalid) {
+-        storage.set(newStateValue, Pair(requestType, data))
+-    }
+-
+-    state.value = newStateValue
+-}
+-
+-
+-/**
+- * 注意：携带数据的refresh state变量，初始值建议使用非空随机常量，避免覆盖其他页面的请求参数或cache里同名key（一般不会发生，因为只有改变量值时才有可能携带数据然后往cache里存东西，初始值不存）
+- */
+-fun<T> getRequestDataByState(stateValue:String, getThenDel:Boolean = true):Pair<StateRequestType, T?> {
+-    //这样不行，不能保证每个请求只执行一次
+-    if(stateValue.isBlank()) {
+-        return Pair(StateRequestType.invalid, null)
+-    }
+-
+-    val requestTypeAndData = if(getThenDel) {
+-        storage.getByTypeThenDel<Pair<StateRequestType, T?>>(stateValue)
+-    } else {
+-        storage.getByType<Pair<StateRequestType, T?>>(stateValue)
+-    }
+-
+-    return requestTypeAndData ?: Pair(StateRequestType.invalid, null)
+-}
+-
+-fun delRequestDataByState(stateValue:String) {
+-    //这样不行，不能保证每个请求只执行一次
+-    if(stateValue.isBlank()) {
+-        return
+-    }
+-
+-    storage.del(stateValue)
+-}

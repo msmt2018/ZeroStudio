@@ -1,0 +1,64 @@
+From df26a0a7f7705cc21a6f5281cb3e77fa7026b75d Mon Sep 17 00:00:00 2001
+From: android_zero <31156953+msmt2018@users.noreply.github.com>
+Date: Fri, 4 Dec 2026 21:00:15 +0800
+Subject: [PATCH 47/49] refactor(core/git): remove presentation helpers from
+ commit model
+
+---
+ .../com/catpuppyapp/puppygit/git/CommitDto.kt | 31 ++++---------------
+ 1 file changed, 6 insertions(+), 25 deletions(-)
+
+diff --git a/core/git/src/main/java/com/catpuppyapp/puppygit/git/CommitDto.kt b/core/git/src/main/java/com/catpuppyapp/puppygit/git/CommitDto.kt
+index 61160d0d9b1f34d327bf91bab63d1b3ae2185df8..cbf8d78c5253433894bacc5c993b31cfefaa8e26 100644
+--- a/core/git/src/main/java/com/catpuppyapp/puppygit/git/CommitDto.kt
++++ b/core/git/src/main/java/com/catpuppyapp/puppygit/git/CommitDto.kt
+@@ -1,11 +1,10 @@
+ package com.catpuppyapp.puppygit.git
+ 
+-import com.catpuppyapp.puppygit.utils.Libgit2Helper
+-
+ /**
+  * UI-independent Git commit metadata.
+  *
+- * Localized labels, graph layout, row rendering, and editor navigation are host-app concerns.
++ * Localized labels, display formatting, graph layout, row rendering, and editor
++ * navigation belong to the host application.
+  */
+ data class CommitDto(
+     var oidStr: String = "",
+@@ -27,31 +26,13 @@ data class CommitDto(
+     var tagShortNameList: MutableList<String> = mutableListOf(),
+     var originTimeInSecs: Long = 0L,
+ ) {
++    /** A merge commit has more than one parent. */
+     fun isMerged(): Boolean = parentOidStrList.size > 1
+ 
+     fun authorAndCommitterAreSame(): Boolean =
+         author == committerUsername && email == committerEmail
+ 
+-    private var cachedOneLineMsg: String? = null
+-    private var cachedBranchNames: String? = null
+-    private var cachedTagNames: String? = null
+-    private var cachedParentShortIds: String? = null
+-
+-    fun getCachedOneLineMsg(): String =
+-        cachedOneLineMsg ?: Libgit2Helper.zipOneLineMsg(msg).also { cachedOneLineMsg = it }
+-
+-    fun cachedBranchShortNameList(): String =
+-        cachedBranchNames ?: branchShortNameList.joinToString().also { cachedBranchNames = it }
+-
+-    fun cachedTagShortNameList(): String =
+-        cachedTagNames ?: tagShortNameList.joinToString().also { cachedTagNames = it }
+-
+-    fun cachedParentShortOidStrList(): String =
+-        cachedParentShortIds ?: parentShortOidStrList.joinToString().also { cachedParentShortIds = it }
+-
+-    fun getFormattedAuthorInfo(): String =
+-        Libgit2Helper.getFormattedUsernameAndEmail(author, email)
+-
+-    fun getFormattedCommitterInfo(): String =
+-        Libgit2Helper.getFormattedUsernameAndEmail(committerUsername, committerEmail)
++    /** First commit-message line without a trailing carriage return. */
++    val firstLineMessage: String
++        get() = msg.lineSequence().firstOrNull()?.removeSuffix("\r").orEmpty()
+ }

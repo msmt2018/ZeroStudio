@@ -1,0 +1,22 @@
+From 637a0526a726694daf965a370dbc8fbce233fb92 Mon Sep 17 00:00:00 2001
+From: android_zero <31156953+msmt2018@users.noreply.github.com>
+Date: Wed, 2 Dec 2026 02:46:20 +0800
+Subject: [PATCH 06/49] build(core:git): align legacy installer with NDK r29
+
+---
+ core/git/lib_build_scripts/1_installrequire.sh | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/core/git/lib_build_scripts/1_installrequire.sh b/core/git/lib_build_scripts/1_installrequire.sh
+index 442d1d77d9799dbca89e5313edf9df0174d8b140..74e4f5b706a4a91af35154be7b428d55dad5befc 100644
+--- a/core/git/lib_build_scripts/1_installrequire.sh
++++ b/core/git/lib_build_scripts/1_installrequire.sh
+@@ -36,7 +36,7 @@ export TOOLS=$build_root/tools
+ export ANDROID_CMD_TOOLS=$TOOLS/android-cmdline-tools
+ export ANDROID_HOME=$build_root/android-sdk
+ export CMAKE_VERSION=3.31.1
+-export NDK_VERSION=26.3.11579264
++export NDK_VERSION=29.0.14206865
+ # 创建目标目录以及依赖目录，虽然后面会删一下cmd tools目录，但这个创建依然是有意义的，意义在于创建依赖目录，所以即使后面会删除cmd tools目录，这条命令也依然应该保留
+ mkdir -p $ANDROID_CMD_TOOLS
+ mkdir -p $ANDROID_HOME
