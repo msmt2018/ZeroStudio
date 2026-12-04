@@ -25,6 +25,7 @@ import com.zerostudio.idea.debugger.connection.ConnectionType
 import com.zerostudio.idea.debugger.connection.DebugConnectionSettings
 import com.zerostudio.idea.debugger.connection.DebugTarget
 import com.zerostudio.idea.debugger.connection.ResolveInfo
+import com.zerostudio.debugger.jdwp.JdwpTransport
 import com.zerostudio.idea.debugger.connection.ShizukuConfig
 import com.zerostudio.idea.debugger.connection.aidl.AidlJdwpProtocol
 import com.zerostudio.idea.debugger.connection.shizuku.DefaultShizukuFdTransporter
@@ -533,6 +534,19 @@ class ShizukuConnection(
     }
 
     override fun receiveJdwp(): Flow<ByteArray> = incoming.asSharedFlow()
+
+    override fun attachedTransport(): JdwpTransport {
+        val local = localSocket
+        if (local != null) {
+            return JdwpTransport.fromStreams(
+                input = local.inputStream,
+                output = local.outputStream,
+                closeable = java.io.Closeable { local.close() },
+            )
+        }
+        val active = socket ?: error("not attached")
+        return JdwpTransport.fromSocket(active)
+    }
 
     override fun attachedSocket(): Socket {
         val sock = socket ?: error("not attached (or attached via LocalSocket)")
