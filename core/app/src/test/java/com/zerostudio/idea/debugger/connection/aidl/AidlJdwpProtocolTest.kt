@@ -202,7 +202,7 @@ class AidlJdwpProtocolTest {
         }
     }
 
-    // ---- 内部辅助: 构造一个 VM.Version 响应包(11 字节 header + 2 字节 errorCode + payload) ----
+    // ---- 构造标准 JDWP VM.Version reply (11-byte header + VM.Version payload) ----
 
     private fun buildVmVersionReplyPacket(
         cmdId: Int,
@@ -214,9 +214,8 @@ class AidlJdwpProtocolTest {
         forceErrorCode: Int = 0,
     ): ByteArray {
         val payload = ByteArrayOutputStream()
-        // errorCode = 0 (or override)
-        payload.write((forceErrorCode ushr 8) and 0xff)
-        payload.write(forceErrorCode and 0xff)
+        // Reply payload begins immediately after the 11-byte JDWP header.
+        // The two-byte error code is part of that header, not the payload.
         // description string
         writeJdwpString(payload, description)
         // jdwpMajor / jdwpMinor
@@ -228,15 +227,15 @@ class AidlJdwpProtocolTest {
 
         val data = payload.toByteArray()
         val out = ByteArrayOutputStream()
-        // length = 2 (errorCode) + 4+descLen + 4 + 4 + 4+vmVerLen + 4+vmNameLen = data.size
-        writeInt(out, data.size)
+        // JDWP reply length is the complete packet size, including length.
+        writeInt(out, 11 + data.size)
         // id
         writeInt(out, cmdId)
         // flags = 0x80 (reply)
         out.write(0x80)
-        // commandSet = 1, command = 1
-        out.write(0x01)
-        out.write(0x01)
+        // Reply errorCode occupies the final two bytes of the 11-byte header.
+        out.write((forceErrorCode ushr 8) and 0xff)
+        out.write(forceErrorCode and 0xff)
         out.write(data)
         return out.toByteArray()
     }
