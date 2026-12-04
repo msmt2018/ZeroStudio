@@ -18,6 +18,8 @@ package com.zerostudio.idea.debugger.connection
 
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
+import com.zerostudio.debugger.jdwp.JdwpTransport
+import java.io.IOException
 import java.net.Socket
 
 interface IDebugConnection {
@@ -82,4 +84,14 @@ interface IDebugConnection {
      */
     fun attachedSocket(): Socket =
         throw UnsupportedOperationException("attachedSocket not supported for $type")
+
+    /**
+     * Transfers the attached bidirectional byte stream to the JDWP engine.
+     * Implementations backed by non-Socket transports (LocalSocket/root pipes)
+     * must override this method. Once transferred, the engine is the only
+     * reader/writer; connection-layer receive loops must not consume the stream.
+     */
+    fun attachedTransport(): JdwpTransport =
+        JdwpTransport.fromSocket(attachedSocket())
+
 }
