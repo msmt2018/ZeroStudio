@@ -293,11 +293,13 @@ class RootConnectionTest {
     @Test
     fun `sendJdwp writes to output stream after attach`() = runBlocking {
         val probe = FakeRootProbe(shouldSucceed = true)
-        val pipeOut = PipedOutputStream()
-        val pipeIn = PipedInputStream(pipeOut)
+        val ideToHost = PipedOutputStream()
+        val hostToIde = PipedInputStream()
+        val hostInput = PipedInputStream(ideToHost)
+        val hostOutput = PipedOutputStream(hostToIde)
         val stream = RootJdwpStream(
-            input = pipeIn,
-            output = pipeOut,
+            input = hostToIde,
+            output = ideToHost,
             onClose = {},
         )
         val client = FakeRootClient(pidResult = 12345, streamResult = stream)
@@ -308,10 +310,11 @@ class RootConnectionTest {
             rootClient = client,
         )
         // 喂一个空 VM.Version 响应让 attach 成功
+        var hostError: Throwable? = null
         val hostThread = Thread({
             try {
-                val cIn = DataInputStream(pipeIn)
-                val cOut = DataOutputStream(pipeOut)
+                val cIn = DataInputStream(hostInput)
+                val cOut = DataOutputStream(hostOutput)
                 AidlJdwpProtocol.readAndVerifyHandshake(cIn)
                 AidlJdwpProtocol.writeHandshake(cOut)
                 cOut.flush()
@@ -331,7 +334,9 @@ class RootConnectionTest {
                 cIn.readFully(payload)
                 assertEquals(0x01.toByte(), payload[0])
                 assertEquals(0x02.toByte(), payload[1])
-            } catch (_: Throwable) { }
+            } catch (t: Throwable) {
+                hostError = t
+            }
         }, "fake-root-host-send").apply { isDaemon = true; start() }
 
         try {
@@ -340,6 +345,8 @@ class RootConnectionTest {
             conn.attach()
             conn.sendJdwp(byteArrayOf(0x01, 0x02, 0x03, 0x04, 0x05))
             hostThread.join(3_000L)
+            assertTrue("fake host thread should finish", !hostThread.isAlive)
+            if (hostError != null) throw AssertionError("fake root host failed", hostError)
         } finally {
             conn.release()
         }
@@ -357,7 +364,7 @@ class RootConnectionTest {
             fail("expected UnsupportedOperationException")
         } catch (e: UnsupportedOperationException) {
             assertNotNull(e.message)
-            assertTrue(e.message!!.contains("InputStream"))
+            assertTrue(e.message!!.contains("process stream"))
         }
     }
 

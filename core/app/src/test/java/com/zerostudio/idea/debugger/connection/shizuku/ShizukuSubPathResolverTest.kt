@@ -31,7 +31,7 @@ class ShizukuSubPathResolverTest {
     }
 
     @Test
-    fun `Auto with Shizuku not running returns WifiAdb directly`() {
+    fun `Auto with Shizuku not running returns Socks fallback`() {
         val probe = FakeShizukuProbe(
             status = ShizukuStatus(false, false, -1, -1, "not running"),
         )
@@ -40,7 +40,7 @@ class ShizukuSubPathResolverTest {
             FakeCap(ShizukuConfig.SubPath.Socks, true),
         ))
         val chosen = resolver.resolve(ShizukuConfig.SubPath.Auto, target)
-        assertEquals(ShizukuConfig.SubPath.WifiAdb, chosen)
+        assertEquals(ShizukuConfig.SubPath.Socks, chosen)
     }
 
     @Test
@@ -57,7 +57,7 @@ class ShizukuSubPathResolverTest {
     }
 
     @Test
-    fun `Auto falls back to WifiAdb when none usable`() {
+    fun `Auto falls back to Socks when none usable`() {
         val probe = FakeShizukuProbe()
         val binder = FakeCap(ShizukuConfig.SubPath.Binder, false)
         val socks = FakeCap(ShizukuConfig.SubPath.Socks, false)

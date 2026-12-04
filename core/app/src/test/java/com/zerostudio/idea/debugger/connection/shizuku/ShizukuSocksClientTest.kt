@@ -84,7 +84,9 @@ class ShizukuSocksClientTest {
         assertEquals(127, (receivedRequest[4].toInt() and 0xff))
         assertEquals(0, (receivedRequest[5].toInt() and 0xff))
         assertEquals(0, (receivedRequest[6].toInt() and 0xff))
-        assertEquals(80, (receivedRequest[7].toInt() and 0xff))
+        assertEquals(1, (receivedRequest[7].toInt() and 0xff))
+        assertEquals(0, (receivedRequest[8].toInt() and 0xff))
+        assertEquals(80, (receivedRequest[9].toInt() and 0xff))
 
         assertTrue(sock.isConnected)
         sock.close()

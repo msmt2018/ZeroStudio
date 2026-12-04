@@ -189,7 +189,7 @@ class ShizukuConnectionTest {
     // ---- connect: 4 个子路径的 connect 阶段行为 ----
 
     @Test
-    fun `connect on Binder subPath succeeds with no-op and transitions to Handshaking`() = runBlocking {
+    fun `connect rejects disabled Binder subPath`() = runBlocking {
         val probe = FakeShizukuProbe()
         val conn = ShizukuConnection(
             target = target,
@@ -201,9 +201,9 @@ class ShizukuConnectionTest {
 
         conn.resolve()
         val cr = conn.connect()
-        // Binder 路径 connect 阶段不做事, 应该成功
-        assertTrue("connect on Binder should succeed: ${cr.exceptionOrNull()?.message}", cr.isSuccess)
-        assertEquals(ConnectionState.Handshaking, conn.state.value)
+        assertTrue("disabled Binder path should fail", cr.isFailure)
+        assertTrue(cr.exceptionOrNull()?.message.orEmpty().contains("disabled"))
+        assertTrue(conn.state.value is ConnectionState.Closed)
     }
 
     @Test
@@ -332,6 +332,12 @@ class ShizukuConnectionTest {
             val probe = FakeShizukuProbe()
             val mockBinder = mockk<android.os.IBinder>(relaxed = true)
             every { mockBinder.pingBinder() } returns true
+            every { mockBinder.transact(any(), any(), any(), any()) } answers {
+                val reply = thirdArg<android.os.Parcel>()
+                reply.writeNoException()
+                reply.writeInt(proxyPort)
+                true
+            }
             val fakeBinder = FakeShizukuBinderClient(pingResult = true, bindUserServiceResult = mockBinder)
             val conn = ShizukuConnection(
                 target = target,
@@ -368,7 +374,7 @@ class ShizukuConnectionTest {
     }
 
     @Test
-    fun `attach on Socks subPath fails with clear error when socksPort is 0`() = runBlocking {
+    fun `attach on Socks subPath rejects out-of-range port with clear error`() = runBlocking {
         // 已知限制: 默认 socksPort=0, attach 阶段应抛清晰错误提示用户配 port
         val probe = FakeShizukuProbe()
         val mockBinder = mockk<android.os.IBinder>(relaxed = true)
@@ -379,7 +385,7 @@ class ShizukuConnectionTest {
             settings = baseSettings.copy(
                 shizuku = baseSettings.shizuku.copy(
                     subPath = ShizukuConfig.SubPath.Socks,
-                    socksPort = 0,  // 默认未配置
+                    socksPort = 65536,  // 超出 TCP 端口范围
                 ),
             ),
             probe = probe,
@@ -390,11 +396,11 @@ class ShizukuConnectionTest {
         conn.resolve()
         conn.connect()
         val ar = conn.attach()
-        assertTrue("attach should fail when socksPort = 0", ar.isFailure)
+        assertTrue("attach should fail when socksPort is out of range", ar.isFailure)
         val msg = ar.exceptionOrNull()?.message ?: ""
         assertTrue(
             "error message should mention socksPort configuration: $msg",
-            msg.contains("socksPort") && msg.contains("not configured"),
+            msg.contains("socksPort invalid") && msg.contains("65536"),
         )
     }
 
@@ -477,7 +483,7 @@ class ShizukuConnectionTest {
     // ---- attach: Binder 路径 (走 InHostPlugin 同款实装) ----
 
     @Test
-    fun `attach on Binder subPath reuses InHostPlugin implementation`() = runBlocking {
+    fun `attach rejects disabled Binder subPath without binding user service`() = runBlocking {
         val probe = FakeShizukuProbe()
         val mockBinder = mockk<android.os.IBinder>(relaxed = true)
         every { mockBinder.pingBinder() } returns true
@@ -493,11 +499,11 @@ class ShizukuConnectionTest {
 
         conn.resolve()
         val cr = conn.connect()
-        assertTrue("connect should succeed (no-op for Binder): ${cr.exceptionOrNull()?.message}", cr.isSuccess)
-        assertEquals(ConnectionState.Handshaking, conn.state.value)
-        // attach 阶段: 走 InHostPlugin 实现, 会调 bindUserService
-        conn.attach()
-        assertEquals(1, fakeBinder.bindUserServiceCallCount)
+        assertTrue("disabled Binder connect should fail", cr.isFailure)
+        val ar = conn.attach()
+        assertTrue("disabled Binder attach should fail", ar.isFailure)
+        assertTrue(ar.exceptionOrNull()?.message.orEmpty().contains("disabled"))
+        assertEquals(0, fakeBinder.bindUserServiceCallCount)
     }
 
     // ---- 状态机 + 错误分类 ----

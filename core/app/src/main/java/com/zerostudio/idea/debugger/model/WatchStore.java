@@ -58,6 +58,7 @@ public final class WatchStore {
     }
 
     public synchronized void add(@NonNull String expr) {
+        ensureLoaded();
         String t = expr.trim();
         if (t.isEmpty()) return;
         if (watches.contains(t)) return;
@@ -66,6 +67,7 @@ public final class WatchStore {
     }
 
     public synchronized void remove(int index) {
+        ensureLoaded();
         if (index < 0 || index >= watches.size()) return;
         watches.remove(index);
         saveAsync();
@@ -79,6 +81,7 @@ public final class WatchStore {
      * 调整 index,避免列表里出现两个一样的 watch。
      */
     public synchronized void set(int index, @NonNull String expr) {
+        ensureLoaded();
         if (index < 0 || index >= watches.size()) return;
         String t = expr.trim();
         if (t.isEmpty()) return;
@@ -93,6 +96,7 @@ public final class WatchStore {
     }
 
     public synchronized void clear() {
+        ensureLoaded();
         watches.clear();
         saveAsync();
     }
