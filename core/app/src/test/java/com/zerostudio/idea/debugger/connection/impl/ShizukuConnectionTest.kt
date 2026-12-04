@@ -336,6 +336,7 @@ class ShizukuConnectionTest {
                 val reply = thirdArg<android.os.Parcel>()
                 reply.writeNoException()
                 reply.writeInt(proxyPort)
+                reply.setDataPosition(0)
                 true
             }
             val fakeBinder = FakeShizukuBinderClient(pingResult = true, bindUserServiceResult = mockBinder)
