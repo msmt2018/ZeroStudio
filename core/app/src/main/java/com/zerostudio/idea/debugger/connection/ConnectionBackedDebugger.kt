@@ -36,8 +36,8 @@ class ConnectionBackedDebugger(
         private set
 
     /**
-     * 走完 resolve -> connect -> attach,然后用 attachedSocket() 构造
-     * 一个新的 JdwpClient 并喂给 Debugger。
+     * 走完 resolve -> connect -> attach,然后将 attachedTransport() 交给
+     * JdwpClient,由唯一 reader/writer 接管 JDWP 会话。
      *
      * @return AttachInfo on success
      * @throws IllegalStateException 任何阶段失败 (state 会切到 Closed(error))
