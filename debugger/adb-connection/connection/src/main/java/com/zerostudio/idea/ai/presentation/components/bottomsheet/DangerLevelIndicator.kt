@@ -26,7 +26,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.zerostudio.idea.R
+import com.zerostudio.idea.adb.connection.R
 import com.zerostudio.idea.ai.domain.model.DangerLevel
 
 /**

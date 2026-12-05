@@ -130,7 +130,7 @@ flowchart BT
 | tooling/api | RPC 双方接口、请求参数和结果、JSON-RPC Launcher、Gson 多态序列化、File 序列化 | IToolingApiClient、IToolingApiServer、ToolingApiLauncher、messages |
 | tooling/impl | 独立 JVM 服务端入口、ToolingApiServerImpl、GradleConnector、BuildAction、AGP/Java/Gradle 模型抓取、进度转发、日志转发 | Main.kt、ToolingApiServerImpl.kt、sync、internal、progress |
 | tooling/plugin-config | 插件侧共享配置和常量，例如 LogSenderConfig / ToolingConfig | tooling/plugin-config/.../tooling/api |
-| tooling/plugin | 注入用户工程的 Gradle 插件：Init Script 插件、AndroidIDEGradlePlugin、LogSender、IDE Log / Debugger runtime 注入 | AndroidIDEInitScriptPlugin.kt、AndroidIDEGradlePlugin.kt、LogSenderPlugin.kt、IdeLogInitScriptPlugin.kt、IdeDebuggerInitScriptPlugin.kt |
+| tooling/plugin | 注入用户工程的 Gradle 插件：Init Script 插件、AndroidIDEGradlePlugin、LogSender | AndroidIDEInitScriptPlugin.kt、AndroidIDEGradlePlugin.kt、LogSenderPlugin.kt |
 | tooling/reapi | 仓库中另有 ReAPI Go 源码目录；当前 settings.gradle.kts 没有将其 include 为 Gradle 子项目 | tooling/reapi |
 
 ### 2.3 编译依赖方向（按 build.gradle.kts）
@@ -562,8 +562,6 @@ flowchart TD
   PROJECTS["rootProject + subprojects"]
   IDEPLUGIN["AndroidIDEGradlePlugin : Plugin<Project>"]
   LOGSENDER["LogSenderPlugin"]
-  IDELOG["IdeLogInitScriptPlugin"]
-  DEBUGGER["IdeDebuggerInitScriptPlugin"]
   AGP["ApplicationAndroidComponentsExtension"]
   TARGET["debuggable Android application variants"]
 
@@ -578,11 +576,7 @@ flowchart TD
   INITPLUGIN --> PROJECTS
   PROJECTS --> IDEPLUGIN
   IDEPLUGIN --> LOGSENDER
-  IDEPLUGIN --> IDELOG
-  IDEPLUGIN --> DEBUGGER
   LOGSENDER --> AGP
-  IDELOG --> AGP
-  DEBUGGER --> AGP
   AGP --> TARGET
 ```
 
@@ -590,10 +584,8 @@ flowchart TD
 
 - GenerateInitScriptTask：生成 data/common/androidide.init.gradle。脚本的 initscript classpath 加载 androidide-plugin 和 plugin-config，然后 apply AndroidIDEInitScriptPlugin。
 - AndroidIDEInitScriptPlugin（Plugin<Gradle>）：初始化 UTF-8；配置 pluginManagement / dependencyResolutionManagement / buildscript repositories；在 projectsLoaded 后对 rootProject 和 subprojects 应用 BuildInfo.PACKAGE_NAME 对应的 AndroidIDEGradlePlugin。
-- AndroidIDEGradlePlugin（Plugin<Project>）：检查 PROPERTY_LOGSENDER_ENABLED；只对 com.android.application 项目应用 LogSenderPlugin、IdeLogInitScriptPlugin、IdeDebuggerInitScriptPlugin。
+- AndroidIDEGradlePlugin（Plugin<Project>）：检查 PROPERTY_LOGSENDER_ENABLED；只对 com.android.application 项目应用 LogSenderPlugin。
 - LogSenderPlugin：通过 ApplicationAndroidComponentsExtension.beforeVariants/onVariants 找 debuggable variants，并添加 logsender runtime dependency。
-- IdeLogInitScriptPlugin：对 debuggable Android application variant 注入 ide-log-plugin AAR。
-- IdeDebuggerInitScriptPlugin：对 debuggable Android application variant 注入 ide-log-plugin / ide-debugger-host runtime artifact，写入 Manifest placeholders，并注册 IdeDebuggerBootstrap.kt 生成任务及编译依赖。
 
 ### 8.3 AGP API 在此处的作用
 
@@ -603,7 +595,6 @@ flowchart TD
 - onVariants：针对已创建 variant 注册配置。
 - variant runtime configuration：把 runtime AAR 依赖加入目标 variant。
 - Manifest placeholder：向目标 app manifest 合并链路提供占位符。
-- generated source：生成 IDE debugger bootstrap Kotlin 源码，并将生成目录接入对应 source set/编译任务。
 
 这属于“构建目标工程时修改 AGP variant 配置”的扩展点；与同步时通过 BuildController 读取 AGP Tooling Models 是两种不同的 AGP 集成方式。
 
@@ -698,8 +689,6 @@ flowchart LR
 - tooling/plugin/src/main/java/com/zerostudio/idea/gradle/AndroidIDEInitScriptPlugin.kt
 - tooling/plugin/src/main/java/com/zerostudio/idea/gradle/AndroidIDEGradlePlugin.kt
 - tooling/plugin/src/main/java/com/zerostudio/idea/gradle/LogSenderPlugin.kt
-- tooling/plugin/src/main/java/com/zerostudio/idea/gradle/IdeLogInitScriptPlugin.kt
-- tooling/plugin/src/main/java/com/zerostudio/idea/gradle/IdeDebuggerInitScriptPlugin.kt
 - tooling/plugin-config/src/main/java/com/zerostudio/idea/tooling/api
 - composite-builds/build-logic/plugins/src/main/java/com/zerostudio/idea/plugins/AndroidIDEAssetsPlugin.kt
 - composite-builds/build-logic/plugins/src/main/java/com/zerostudio/idea/plugins/tasks/GenerateInitScriptTask.kt

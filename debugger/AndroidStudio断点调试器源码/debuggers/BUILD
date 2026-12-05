@@ -1,0 +1,105 @@
+load("//tools/base/bazel:bazel.bzl", "iml_module")
+load("//tools/base/bazel:jvm_import.bzl", "jvm_import")
+
+# managed by go/iml_to_build
+iml_module(
+    name = "intellij.android.debuggers",
+    srcs = ["src"],
+    iml_files = ["intellij.android.debuggers.iml"],
+    lint_baseline = "lint_baseline.xml",
+    # do not sort: must match IML order
+    resources = [
+        "resources",
+        "testResources",
+    ],
+    visibility = ["//visibility:public"],
+    # do not sort: must match IML order
+    deps = [
+        "@intellij//:intellij-sdk",
+        "@intellij//:intellij.kotlin.jvm.debugger.base.util",
+        "@intellij//:intellij.kotlin.jvm.debugger.core",
+        "@intellij//:intellij.kotlin.jvm.debugger.coroutines",
+        "@intellij//:intellij.platform.debugger",
+        "@intellij//:intellij.platform.debugger.impl",
+        "@intellij//:com.intellij.java",
+        "//tools/adt/idea/android:intellij.android.core",
+        "//tools/adt/idea/deploy:intellij.android.deploy",
+        "//tools/adt/idea/android-adb:intellij.android.adb",
+        "//tools/adt/idea/android-common:intellij.android.common",
+        "//tools/base/flags:studio.android.sdktools.flags",
+        "@intellij//:org.jetbrains.kotlin",
+        "//tools/adt/idea/debuggers:libjava_sites",
+        "//tools/adt/idea/.idea/libraries:studio-analytics-proto",
+        "//tools/analytics-library/tracker:analytics-tracker",
+        "@intellij//:com.intellij.platform.images",
+        "//tools/base/lint:studio.android.sdktools.lint-api",
+        "//tools/adt/idea/execution/common:intellij.android.execution.common",
+        "//tools/adt/idea/render-resources:intellij.android.render-resources",
+        "//tools/adt/idea/analytics",
+        "//tools/base/kexter:studio.android.sdktools.kexter",
+        "//tools/adt/idea/project-system:intellij.android.projectSystem",
+        "//tools/base/zipflinger:studio.android.sdktools.zipflinger",
+        "//tools/adt/idea/.idea/libraries:r8",
+        "//tools/base/deploy/deployer:studio.android.sdktools.deployer",
+        "//tools/adt/idea/.idea/libraries:studio-proto",
+        "@intellij//:intellij.java",
+        "@intellij//:intellij.java.debugger",
+        "@intellij//:intellij.java.debugger.impl",
+        "@intellij//:intellij.java.execution",
+        "@intellij//:intellij.platform.debugger.impl.shared",
+        "@intellij//:intellij.libraries.kotlinc.symbol.light.classes",
+        "@intellij//:intellij.kotlin.base.codeInsight",
+    ],
+)
+
+# managed by go/iml_to_build
+iml_module(
+    name = "intellij.android.debuggers.tests",
+    iml_files = ["intellij.android.debuggers.tests.iml"],
+    test_class = "com.android.tools.idea.debuggers.DebuggersTestSuite",
+    # keep sorted
+    test_data = [
+        "//prebuilts/studio/sdk:platforms/android-30",
+        "//prebuilts/studio/sdk:platforms/latest",
+        "//prebuilts/studio/sdk:sources",
+        "//tools/adt/idea/android/testData",
+    ],
+    # do not sort: must match IML order
+    test_deps = [
+        "//tools/adt/idea/.idea/libraries:junit4",
+        "//tools/adt/idea/.idea/libraries:kotlin-test",
+        "//tools/adt/idea/debuggers:intellij.android.debuggers",
+        "//tools/base/testutils:studio.android.sdktools.testutils",
+        "//tools/adt/idea/adt-testutils:intellij.android.adt.testutils",
+        "//tools/adt/idea/android-common:intellij.android.common",
+        "//tools/adt/idea/android:intellij.android.core",
+        "//tools/adt/idea/deploy:intellij.android.deploy",
+        "//tools/adt/idea/.idea/libraries:mockito",
+        "//tools/adt/idea/.idea/libraries:truth",
+        "//tools/base/lint:studio.android.sdktools.lint-api",
+        "//tools/base/flags:studio.android.sdktools.flags",
+        "//tools/adt/idea/execution/common:intellij.android.execution.common",
+        "//tools/adt/idea/.idea/libraries:mockito-kotlin",
+        "//tools/base/flags:studio.android.sdktools.flags.tests",
+        "//tools/base/repository:studio.android.sdktools.repository.tests",
+        "@intellij//:intellij.platform.debugger",
+    ],
+    test_friends = ["//tools/adt/idea/debuggers:intellij.android.debuggers"],
+    test_srcs = ["testSrc"],
+    visibility = ["//visibility:public"],
+    # do not sort: must match IML order
+    deps = [
+        "@intellij//:intellij-sdk",
+        "@intellij//:com.intellij.java",
+        "//tools/adt/idea/android-test-framework:intellij.android.testFramework",
+        "@intellij//:intellij.java.debugger",
+        "@intellij//:intellij.java.debugger.impl",
+    ],
+)
+
+# managed by go/iml_to_build
+jvm_import(
+    name = "libjava_sites",
+    jars = ["//tools/base/deploy/sites:libjava_sites.jar"],
+    visibility = ["//visibility:public"],
+)

@@ -301,10 +301,8 @@ class GradleBuildService :
 
     val initScript = File(tmpDir, "ide-logger-init.gradle")
     try {
-      // 先确保 ~/.androidide/plugin/logger/ 下的几个 AAR 已经从
-      // debugger-library.zip 里解压出来 — init script 写的是固定
-      // 文件名(name: 'logsender' / 'ide-log-plugin-1.0.0' / 'ide-debugger'),
-      // 必须保证这些文件存在,否则 flatDir 解析失败整个 build 挂掉。
+      // Ensure logger-runtime.zip has unpacked the logsender AAR and tooling plugin JARs
+      // before the generated init script resolves its flatDir dependencies.
       ensureLoggerPluginArtifacts()
 
       // 【修复】AGP 8.x 用 `implementation files('.../*.aar')` 时偶尔只入 dex
@@ -342,25 +340,7 @@ class GradleBuildService :
                     if (plugins.hasPlugin('com.android.application') ||
                         plugins.hasPlugin('com.android.library')) {
 
-                        android {
-                            compileOptions {
-                                coreLibraryDesugaringEnabled = true
-                            }
-                            // ide-debugger-host AAR 的 AndroidManifest 声明了
-                            // ideLocalServerName placeholder. 新版 AAR 在库构建时
-                            // 已用 defaultConfig.manifestPlaceholders 提供了默认值
-                            // "ide-debug-bridge", 但如果用户设备上缓存了旧版 AAR
-                            // (没有默认值), 这里再注入一次作为兜底, 避免:
-                            //   "requires a placeholder substitution but no value
-                            //    for <ideLocalServerName> is provided"
-                            defaultConfig {
-                                manifestPlaceholders = [
-                                    ideLocalServerName: "ide-debug-bridge"
-                                ]
-                            }
-                        }
-
-                        dependencies {
+dependencies {
                             // 旧 AIDL 日志转发链 (LogSender + LogSenderInstaller +
                             // LogSenderService)。Bug fix: 之前这个 AAR 没被注入
                             // 任何宿主 App,导致 AppLogFragment 完全收不到 host 日志。
@@ -369,14 +349,7 @@ class GradleBuildService :
                             // 才能解析到 logsender.aar。否则报:
                             //   "Could not find :logsender:. Searched in: .../logsender.jar"
                             implementation name: 'logsender', ext: 'aar'
-                            // 新 JDWP/LogCapture 链 (PR-1 之后)。
-                            implementation name: 'ide-log-plugin-1.0.0', ext: 'aar'
-                            // 断点调试器宿主端反连桥 (HostAttachAgentBootstrap)。
-                            // ide-debugger (IDE 端引擎) 不注入宿主 app — 那是 IDE
-                            // 进程内运行的代码, 通过 IdeDebuggerInitScriptPlugin 控制。
-                            implementation name: 'ide-debugger-host', ext: 'aar'
-                            coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.0.4'
-                        }
+}
                     }
                 }
             }
@@ -400,7 +373,7 @@ class GradleBuildService :
   }
 
   /**
-   * Copies and expands the bundled logger/debugger runtime archive from APK assets.
+   * Copies and expands the bundled logger runtime archive from APK assets.
    *
    * 实际写到 `~/.androidide/plugin/logger/` 的 AAR/JAR 列表见
    * [createLoggerInitScript] — 那里的 `flatDir` + `name: '...'` 是
@@ -409,8 +382,6 @@ class GradleBuildService :
   private fun ensureLoggerPluginArtifacts() {
     val artifacts =
             arrayOf(
-                "ide-log-plugin-1.0.0.aar",
-                "ide-debugger-host.aar",
                 "logsender.aar",
                 "androidide-plugin.jar",
                 "plugin-config.jar",
@@ -421,16 +392,16 @@ class GradleBuildService :
     }
 
     try {
-      BaseApplication.getBaseInstance().assets.open("data/common/debugger-library.zip").use { input ->
-        extractDebuggerLibrary(input, pluginDir)
+      BaseApplication.getBaseInstance().assets.open("data/common/logger-runtime.zip").use { input ->
+        extractLoggerRuntime(input, pluginDir)
       }
-      log.info("Extracted debugger runtime library into {}", pluginDir.absolutePath)
+      log.info("Extracted logger runtime into {}", pluginDir.absolutePath)
     } catch (e: Throwable) {
       log.warn("Debugger runtime library archive is missing from assets", e)
     }
   }
 
-  private fun extractDebuggerLibrary(input: InputStream, pluginDir: File) {
+  private fun extractLoggerRuntime(input: InputStream, pluginDir: File) {
     ZipInputStream(input.buffered()).use { zip ->
       while (true) {
         val entry = zip.nextEntry ?: break
@@ -439,7 +410,7 @@ class GradleBuildService :
           val out = File(pluginDir, entry.name).canonicalFile
           val canonicalPluginDir = pluginDir.canonicalFile
           if (!out.path.startsWith(canonicalPluginDir.path + File.separator)) {
-            log.warn("Skipping unsafe debugger runtime archive entry {}", entry.name)
+            log.warn("Skipping unsafe logger runtime archive entry {}", entry.name)
             continue
           }
           out.parentFile?.mkdirs()

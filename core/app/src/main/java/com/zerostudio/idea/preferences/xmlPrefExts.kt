@@ -22,7 +22,7 @@ import com.zerostudio.idea.preferences.internal.XmlPreferences
 import com.zerostudio.idea.resources.R.string
 import kotlinx.parcelize.IgnoredOnParcel
 import kotlinx.parcelize.Parcelize
-import org.eclipse.lemminx.dom.builder.EmptyElements
+import com.zerostudio.idea.preferences.internal.EmptyElements
 
 @Parcelize
 class XMLPreferencesScreen(

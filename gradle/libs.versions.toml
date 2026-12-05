@@ -448,6 +448,7 @@ google-auto-value-ap = { module = "com.google.auto.value:auto-value", version = 
 google-auto-service-annotations = { module = "com.google.auto.service:auto-service-annotations", version = "1.1.1" }
 google-auto-service = { module = "com.google.auto.service:auto-service", version = "1.1.1" }
 google-protobuf = { module = "com.google.protobuf:protobuf-javalite", version.ref = "protobufVersion" }
+google-protobuf-kotlin-lite = { module = "com.google.protobuf:protobuf-kotlin-lite", version.ref = "protobufVersion" }
 google-java-format = { module = "com.google.googlejavaformat:google-java-format", version = "2.0.0" }
 google-flexbox = { module = "com.google.android.flexbox:flexbox", version = "3.0.0" }
 google-findbugs-jsr305 = { group = "com.google.code.findbugs", name = "jsr305", version.ref = "google-findbugsJsr305" }
@@ -482,8 +483,6 @@ logging-logback-classic = { module = "ch.qos.logback:logback-classic", version.r
 # XML
 xml-xercesImpl = { module = "xerces:xercesImpl", version = "2.12.2" }
 xml-apis = { module = "xml-apis:xml-apis", version = "2.0.2" }
-xml-remark = { module = "com.kotcrab.remark:remark", version = "1.2.0" }
-xml-resolver = { module = "xml-resolver:xml-resolver", version = "1.2" }
 xml-jb-annotations = { module = "org.jetbrains:annotations", version = "26.1.0" }
 xml-javax-stream = { module = "zerostudio:javax-stream", version = "1.0" }
 
@@ -595,9 +594,6 @@ dav4jvm = { module = "com.github.bitfireAT:dav4jvm", version.ref = "dav4jvm" }
 jlatexmath = { module = "com.github.rikkahub.jlatexmath-android:jlatexmath", version.ref = "jlatexmath" }
 jlatexmath-font-greek = { module = "com.github.rikkahub.jlatexmath-android:jlatexmath-font-greek", version.ref = "jlatexmath" }
 jlatexmath-font-cyrillic = { module = "com.github.rikkahub.jlatexmath-android:jlatexmath-font-cyrillic", version.ref = "jlatexmath" }
-
-# lsp4j 语言服务器
-xmlLsp-org-eclipse-lemminx = { module = "org.eclipse.lemminx:org.eclipse.lemminx", version = "0.31.0" }
 
 
 

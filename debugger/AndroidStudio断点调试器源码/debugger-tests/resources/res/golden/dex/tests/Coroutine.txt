@@ -1,0 +1,13 @@
+Breakpoint: Coroutine.kt:33 - tests.Coroutine$start$1.invokeSuspend(java.lang.Object)
+====== This Object ======================================================
+Interfaces:
+  kotlin.jvm.functions.Function2
+Superclass:
+  kotlin.coroutines.jvm.internal.SuspendLambda
+Fields:
+  $i1       : int
+  label     : int
+====== Local Variables ==================================================
+4  [30-34]    [0-49]    : $result                       : java.lang.Object
+0  [32-34]    [20-49]   : i3                            : int
+

@@ -8,7 +8,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import com.zerostudio.idea.R
+import com.zerostudio.idea.adb.connection.R
 import com.zerostudio.idea.core.presentation.components.buttongroup.OverflowButtonGroup
 import com.zerostudio.idea.core.presentation.components.dialog.DialogContainer
 import com.zerostudio.idea.core.presentation.components.text.AutoResizeableText

@@ -25,7 +25,6 @@ import android.os.Bundle
 import android.view.View
 import androidx.localbroadcastmanager.content.LocalBroadcastManager
 import com.zerostudio.idea.R
-import com.zerostudio.idea.debugger.DebuggerController
 import com.zerostudio.idea.preferences.internal.DevOpsPreferences
 import com.zerostudio.idea.services.log.ConnectionObserverParams
 import com.zerostudio.idea.services.log.LogReceiverImpl
@@ -46,7 +45,6 @@ class AppLogFragment : LogViewFragment() {
 
   private var logServiceConnection: LogReceiverServiceConnection? = null
   private var logReceiverImpl: LogReceiverImpl? = null
-  private val debuggerLogConsumer = DebuggerController.AppLogConsumer { appendLog(it) }
 
   private val logServiceConnectionObserver =
       object : BroadcastReceiver() {
@@ -104,13 +102,11 @@ class AppLogFragment : LogViewFragment() {
 
     registerLogConnectionObserver()
     bindToLogReceiver()
-    DebuggerController.getInstance().addAppLogConsumer(debuggerLogConsumer)
   }
 
   override fun onDestroyView() {
     super.onDestroyView()
     unregisterLogConnectionObserver()
-    DebuggerController.getInstance().removeAppLogConsumer(debuggerLogConsumer)
 
     if (isBoundToLogReceiver.get()) {
       unbindFromLogReceiver()

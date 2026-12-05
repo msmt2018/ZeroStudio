@@ -17,7 +17,7 @@
 
 package com.zerostudio.idea.templates.base.modules.android
 
-import org.eclipse.lemminx.dom.builder.IndentedXmlConfigurator
+import com.zerostudio.idea.templates.base.util.IndentedXmlConfigurator
 
 /**
  * Model for activities declared in [AndroidManifestBuilder].

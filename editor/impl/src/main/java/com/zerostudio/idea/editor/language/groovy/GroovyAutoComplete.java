@@ -356,33 +356,31 @@ public class GroovyAutoComplete {
       if (!artifact.toLowerCase(Locale.ROOT).startsWith(prefix.toLowerCase(Locale.ROOT))) {
         continue;
       }
-      final var completionItem = createCompletionItem(artifact, prefix.length());
-      publisher.addItem(completionItem);
+      publisher.addItem(createCompletionItem(artifact, prefix.length()));
     }
 
     for (String config : CONFIGURATIONS) {
       if (!config.toLowerCase(Locale.ROOT).startsWith(prefix.toLowerCase(Locale.ROOT))) {
         continue;
       }
-      final var completionItem = createCompletionItem(config, prefix.length());
-      publisher.addItem(completionItem);
+      publisher.addItem(createCompletionItem(config, prefix.length()));
     }
 
     for (String other : OTHERS) {
       if (!other.toLowerCase(Locale.ROOT).startsWith(prefix.toLowerCase(Locale.ROOT))) {
         continue;
       }
-      final var completionItem = createCompletionItem(other, prefix.length());
-      publisher.addItem(completionItem);
+      publisher.addItem(createCompletionItem(other, prefix.length()));
     }
   }
 
   private SimpleCompletionItem createCompletionItem(String itemLabel, int prefixLength) {
-    SimpleCompletionItem item = new SimpleCompletionItem(itemLabel, prefixLength, itemLabel);
+    SimpleCompletionItem item =
+        new SimpleCompletionItem(itemLabel, "", prefixLength, itemLabel);
+    item.kind(CompletionItemKind.Text);
     item.detail = "";
     item.sortText = "0" + itemLabel;
     item.filterText = itemLabel;
-    item.kind(CompletionItemKind.Text);
     return item;
   }
 }

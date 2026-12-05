@@ -205,8 +205,9 @@ abstract class BaseEditorActivity :
     if (isDestroying || _binding == null) return@MemoryUsageListener
     memoryUsage.forEachValue { proc ->
       _binding?.memUsageView?.chart?.apply {
+        val chartData = data ?: return@apply
         val dataset =
-            (data.getDataSetByIndex(pidToDatasetIdxMap[proc.pid]) as LineDataSet?)
+            (chartData.getDataSetByIndex(pidToDatasetIdxMap[proc.pid]) as LineDataSet?)
                 ?: run {
                   log.error("No dataset found for process: {}: {}", proc.pid, proc.pname)
                   return@forEachValue
@@ -218,7 +219,7 @@ abstract class BaseEditorActivity :
 
         dataset.label = "%s - %.2fMB".format(proc.pname, dataset.entries.last().y)
         dataset.notifyDataSetChanged()
-        data.notifyDataChanged()
+        chartData.notifyDataChanged()
         notifyDataSetChanged()
         invalidate()
       }
@@ -525,12 +526,13 @@ abstract class BaseEditorActivity :
     binding.memUsageView.chart.setBackgroundColor(bgColor)
 
     binding.memUsageView.chart.apply {
-      data = LineData(*datasets)
+      val chartData = LineData(*datasets)
+      data = chartData
       axisRight.textColor = textColor
       axisLeft.textColor = textColor
       legend.textColor = textColor
 
-      data.setValueTextColor(textColor)
+      chartData.setValueTextColor(textColor)
       setBackgroundColor(bgColor)
       setGridBackgroundColor(bgColor)
       notifyDataSetChanged()
@@ -671,17 +673,6 @@ abstract class BaseEditorActivity :
     if (index >= 0 && index < content.bottomSheet.binding.tabs.tabCount) {
       content.bottomSheet.binding.tabs.getTabAt(index)?.select()
     }
-  }
-
-  /**
-   * PR-D4: 调试器在 suspend / logpoint 事件里要自动切到某个 fragment tab
-   * 时调用。先把抽屉展开,再选中目标 Fragment 对应的 tab。
-   * 这个方法会在所有派生 Activity(例如 EditorHandlerActivity)里也可见。
-   */
-  open fun openDebuggerTab(fragmentClass: Class<out androidx.fragment.app.Fragment>) {
-    if (isDestroying || _binding == null) return
-    content.bottomSheet.tryExpandSheetFromControl()
-    content.bottomSheet.selectTabByFragmentClass(fragmentClass)
   }
 
   open fun handleSearchResultVisibility(errorVisible: Boolean) {

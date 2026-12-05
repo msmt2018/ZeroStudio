@@ -1,7 +1,7 @@
 package com.zerostudio.idea.settings.domain.usecase
 
 import android.content.Context
-import com.zerostudio.idea.R
+import com.zerostudio.idea.adb.connection.R
 import com.zerostudio.idea.settings.data.source.VersionToChangelogs
 import com.zerostudio.idea.settings.data.source.versionToChangelogsMap
 import com.zerostudio.idea.settings.domain.model.ChangelogItem

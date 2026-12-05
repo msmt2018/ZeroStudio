@@ -54,7 +54,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import com.zerostudio.idea.R
+import com.zerostudio.idea.adb.connection.R
 import com.zerostudio.idea.core.common.constants.SHIZUKU_PACKAGE_NAME
 import com.zerostudio.idea.core.common.constants.UrlConst
 import com.zerostudio.idea.core.domain.model.LocalAdbWorkingMode

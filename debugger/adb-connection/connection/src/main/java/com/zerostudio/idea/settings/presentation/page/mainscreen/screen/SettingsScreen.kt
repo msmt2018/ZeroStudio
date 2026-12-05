@@ -44,7 +44,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.hilt.navigation.compose.hiltViewModel
-import com.zerostudio.idea.R
+import com.zerostudio.idea.adb.connection.R
 import com.zerostudio.idea.core.common.LocalSettings
 import com.zerostudio.idea.core.presentation.components.button.BackButton
 import com.zerostudio.idea.core.presentation.components.floaters.FloatingIconsBackground

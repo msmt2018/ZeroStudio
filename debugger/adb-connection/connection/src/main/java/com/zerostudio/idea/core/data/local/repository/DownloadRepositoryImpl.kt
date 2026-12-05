@@ -4,7 +4,7 @@ import android.app.DownloadManager
 import android.content.Context
 import android.net.Uri
 import androidx.core.net.toUri
-import com.zerostudio.idea.R
+import com.zerostudio.idea.adb.connection.R
 import com.zerostudio.idea.core.domain.model.DownloadState
 import com.zerostudio.idea.core.domain.repository.DownloadRepository
 import com.zerostudio.idea.core.utils.isNetworkAvailable

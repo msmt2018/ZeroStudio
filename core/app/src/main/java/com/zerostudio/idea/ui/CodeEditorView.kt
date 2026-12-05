@@ -371,6 +371,13 @@ class CodeEditorView(context: Context, file: File, selection: Range) :
   }
 
   /** Called when the editor has been selected and is visible to the user. */
+  fun onEditorSelected() {
+    bindBottomBarHeightListener()
+    editor?.let { currentEditor ->
+      currentEditor.post { adjustCursorLineForObscuredArea(currentEditor) }
+    }
+  }
+
   /** Begins search mode and shows the [search layout][EditorSearchLayout]. */
   fun beginSearch() {
     if (_binding == null || _searchLayout == null) {

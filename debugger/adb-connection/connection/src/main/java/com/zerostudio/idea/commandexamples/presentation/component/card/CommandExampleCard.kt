@@ -74,7 +74,7 @@ import com.airbnb.lottie.compose.animateLottieCompositionAsState
 import com.airbnb.lottie.compose.rememberLottieComposition
 import com.airbnb.lottie.compose.rememberLottieDynamicProperties
 import com.airbnb.lottie.compose.rememberLottieDynamicProperty
-import com.zerostudio.idea.R
+import com.zerostudio.idea.adb.connection.R
 import com.zerostudio.idea.commandexamples.presentation.component.row.Labels
 import com.zerostudio.idea.commandexamples.presentation.viewmodel.CommandExamplesViewModel
 import com.zerostudio.idea.core.common.LocalDialogManager

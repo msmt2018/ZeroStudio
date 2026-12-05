@@ -408,7 +408,7 @@ abstract class ProjectHandlerActivity : BaseEditorActivity() {
       releaseServerListener()
 
       if (result == null || !result.isSuccessful || error != null) {
-        if (!CancelChecker.isCancelled(error)) {
+        if (!error.isCancellationFailure()) {
           log.error("An error occurred initializing the project with Tooling API", error)
         }
 
@@ -870,4 +870,18 @@ abstract class ProjectHandlerActivity : BaseEditorActivity() {
 
     return mSearchingProgress
   }
+}
+
+
+/** Returns true when a Gradle tooling failure is caused by cancellation. */
+private fun Throwable?.isCancellationFailure(): Boolean {
+  var current = this
+  while (current != null) {
+    if (current is java.util.concurrent.CancellationException ||
+        current.javaClass.simpleName.contains("cancel", ignoreCase = true)) {
+      return true
+    }
+    current = current.cause
+  }
+  return false
 }

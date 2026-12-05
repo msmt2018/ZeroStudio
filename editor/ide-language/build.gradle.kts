@@ -17,8 +17,6 @@ android {
 }
 
 dependencies {
-    api(project(":debugger:ide-decompiler"))
-
     // JavaParserFacade directly instantiates JavaParser at runtime.
     // Keep the parser on the runtime classpath and align it with the
     // repository's JavaParser 3.27.1 version.

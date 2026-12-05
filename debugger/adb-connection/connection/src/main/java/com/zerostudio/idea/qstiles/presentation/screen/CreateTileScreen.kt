@@ -74,7 +74,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
-import com.zerostudio.idea.R
+import com.zerostudio.idea.adb.connection.R
 import com.zerostudio.idea.core.common.LocalDarkMode
 import com.zerostudio.idea.core.common.LocalWeakHaptic
 import com.zerostudio.idea.core.presentation.components.card.CustomCard

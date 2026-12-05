@@ -180,19 +180,17 @@ dependencies {
   // 让我们从 raw .xml 文件 (在 drawable/ 或 res/ 之外) 也能渲染 vector.
   implementation(projects.xml.vectormaster)
 
-  // === Image Preview Fragment: Coil 3.x ===
-  // - coil-core: 核心解码器
-  // - coil-svg: SVG 矢量图解码 (AndroidSVG decoder)
-  // - coil-gif: GIF 动图解码
-  // 三个加起来约 400KB, 比 Glide 小, 支持本地文件 + 多种矢量 / 动图格式.
-  // XML 矢量图走 xml/vectormaster (VectorMasterDrawable) 解析, 不经 Coil.
-  implementation(libs.io.coil.core)
-  implementation(libs.io.coil.svg)
-  implementation(libs.io.coil.gif)
-
   implementation(libs.google.auto.service.annotations)
   implementation(libs.google.gson)
   implementation(libs.google.guava)
+  // Bytecode decompilers are app features, not shared core/common API dependencies.
+  implementation(libs.com.jetbrains.intellij.java.decompiler)
+  implementation(libs.google.baksmali)
+  implementation(libs.google.smali)
+  implementation(libs.google.smali.dexlib2)
+  implementation(libs.google.smali.util)
+  implementation(libs.org.jetbrains.fernflower)
+  implementation(libs.org.bitbucket.mstrobel.procyon.compilertools)
 
   // AndroidX
   implementation(libs.androidx.splashscreen)
@@ -262,7 +260,6 @@ dependencies {
   implementation(projects.core.indexingCore)
   implementation(projects.core.projects)
   implementation(projects.core.resources)
-  implementation(projects.debugger.breakpointDebugger.library)
   implementation(projects.modules.zeroMcpServer)
   implementation(projects.modules.zeroOnboardingGuide)
   implementation(projects.editor.impl)
@@ -280,7 +277,6 @@ dependencies {
   implementation(projects.tooling.api)
  
   implementation(projects.tooling.pluginConfig)
-  implementation(projects.debugger.breakpointDebugger.logwire)
   implementation(projects.utilities.buildInfo)
   implementation(projects.utilities.lookup)
   implementation(projects.utilities.flashbar)
@@ -293,9 +289,6 @@ dependencies {
   implementation(projects.event.eventbusAndroid)
   implementation(projects.event.eventbusEvents)
   implementation(projects.event.eventbus)
-  implementation(projects.event.eventbusAndroid)
-  implementation(projects.event.eventbusEvents)
-  implementation(projects.debugger.breakpointDebugger.ideDebugger)
   implementation(projects.modules.mtDataFilesProvider)
   implementation(projects.modules.deviceCompat)
   implementation(projects.modules.zeroSymbolInputView)

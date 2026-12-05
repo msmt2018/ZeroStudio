@@ -24,7 +24,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
-import com.zerostudio.idea.R
+import com.zerostudio.idea.adb.connection.R
 import com.zerostudio.idea.ai.domain.model.AiModel
 import com.zerostudio.idea.ai.presentation.viewmodel.AiModelManagerViewModel
 import com.zerostudio.idea.settings.presentation.components.scaffold.SettingsScaffold

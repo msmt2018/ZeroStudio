@@ -199,7 +199,6 @@
 }
 
 # Used in preferences
--keep enum org.eclipse.lemminx.dom.builder.EmptyElements { *; }
 -keep enum com.zerostudio.idea.xml.permissions.Permission { *; }
 
 # Lots of native methods in tree-sitter

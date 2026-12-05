@@ -11,7 +11,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
-import com.zerostudio.idea.R
+import com.zerostudio.idea.adb.connection.R
 import com.zerostudio.idea.commandexamples.data.local.model.CommandEntity
 import com.zerostudio.idea.commandexamples.domain.repository.CommandRepository
 import com.zerostudio.idea.core.domain.model.SaveProgress

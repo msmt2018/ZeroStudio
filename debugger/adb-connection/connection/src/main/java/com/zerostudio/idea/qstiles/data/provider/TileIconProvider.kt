@@ -1,6 +1,6 @@
 package com.zerostudio.idea.qstiles.data.provider
 
-import com.zerostudio.idea.R
+import com.zerostudio.idea.adb.connection.R
 import com.zerostudio.idea.qstiles.data.model.TileIcon
 
 object TileIconProvider {

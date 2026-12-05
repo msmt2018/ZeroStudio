@@ -38,7 +38,7 @@ import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.unit.sp
 import androidx.core.net.toUri
 import androidx.hilt.navigation.compose.hiltViewModel
-import com.zerostudio.idea.R
+import com.zerostudio.idea.adb.connection.R
 import com.zerostudio.idea.core.common.constants.DEV_EMAIL
 import com.zerostudio.idea.core.presentation.components.card.CustomCard
 import com.zerostudio.idea.core.presentation.components.haptic.withHaptic

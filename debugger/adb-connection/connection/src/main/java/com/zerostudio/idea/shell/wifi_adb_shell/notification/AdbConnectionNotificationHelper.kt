@@ -7,8 +7,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import androidx.core.app.NotificationCompat
-import com.zerostudio.idea.R
-import com.zerostudio.idea.activities.MainActivity
+import com.zerostudio.idea.adb.connection.R
 import com.zerostudio.idea.shell.wifi_adb_shell.service.AdbConnectionService
 
 /**
@@ -41,11 +40,16 @@ class AdbConnectionNotificationHelper(private val context: Context) {
     }
 
     fun createNotification(): Notification {
-        val openAppIntent = Intent(context, MainActivity::class.java)
-        val openAppPendingIntent = PendingIntent.getActivity(
-            context, 0, openAppIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
+        val openAppPendingIntent = context.packageManager
+            .getLaunchIntentForPackage(context.packageName)
+            ?.let { launchIntent ->
+                PendingIntent.getActivity(
+                    context,
+                    0,
+                    launchIntent,
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                )
+            }
 
         val disconnectIntent = Intent(context, AdbConnectionService::class.java).apply {
             action = ACTION_DISCONNECT

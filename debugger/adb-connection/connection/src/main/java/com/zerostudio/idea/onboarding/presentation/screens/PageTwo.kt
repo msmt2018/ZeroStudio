@@ -34,7 +34,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.zerostudio.idea.R
+import com.zerostudio.idea.adb.connection.R
 import com.zerostudio.idea.core.presentation.components.text.AutoResizeableText
 import com.zerostudio.idea.onboarding.presentation.component.item.DisclaimerItemLayout
 import com.zerostudio.idea.onboarding.presentation.component.shape.DecorativeShape

@@ -7,7 +7,7 @@ plugins {
 }
 
 android {
-  namespace = "android.studio.layouteditor.vectormaster"
+  namespace = "com.zerostudio.idea.layouteditor.vectormaster"
 
   defaultConfig { minSdk = 26 }
 
@@ -24,7 +24,8 @@ android {
   }
 }
 
-kotlin { jvmToolchain(17) }
+// CI and the main project build use JDK 21. Keep the bytecode target at Java 17 below.
+kotlin { jvmToolchain(21) }
 
 tasks.withType<KotlinCompile>().configureEach { compilerOptions.jvmTarget.set(JvmTarget.JVM_17) }
 

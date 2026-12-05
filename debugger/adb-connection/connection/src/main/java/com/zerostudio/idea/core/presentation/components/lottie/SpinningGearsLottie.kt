@@ -14,7 +14,7 @@ import com.airbnb.lottie.compose.rememberLottieAnimatable
 import com.airbnb.lottie.compose.rememberLottieComposition
 import com.airbnb.lottie.compose.rememberLottieDynamicProperties
 import com.airbnb.lottie.compose.rememberLottieDynamicProperty
-import com.zerostudio.idea.R
+import com.zerostudio.idea.adb.connection.R
 
 @Composable
 fun SpinningGearsLottie(modifier: Modifier = Modifier) {

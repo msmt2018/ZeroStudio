@@ -85,26 +85,26 @@ class AndroidIDEAssetsPlugin : Plugin<Project> {
             GenerateInitScriptTask::outputDir,
         )
 
-        val copyDebuggerLibrary =
+        val copyLoggerRuntime =
             tasks.register(
-                "copy${variantNameCapitalized}DebuggerLibraryToAssets",
+                "copy${variantNameCapitalized}LoggerRuntimeToAssets",
                 AddFileToAssetsTask::class.java,
             ) {
-              val debuggerLibraryPath = ":debugger:Breakpoint-debugger:library"
-              val debuggerLibrary =
-                  checkNotNull(rootProject.findProject(debuggerLibraryPath)) {
-                    "Cannot find required debugger runtime library module: '$debuggerLibraryPath'"
+              val loggerRuntimePath = ":logging:logger-bundle"
+              val loggerRuntime =
+                  checkNotNull(rootProject.findProject(loggerRuntimePath)) {
+                    "Cannot find required logger runtime bundle module: '$loggerRuntimePath'"
                   }
               val packageTask =
-                  debuggerLibrary.tasks.named("packageDebuggerLibrary", Zip::class.java)
+                  loggerRuntime.tasks.named("packageLoggerRuntime", Zip::class.java)
               dependsOn(packageTask)
               inputFile.set(packageTask.flatMap { it.archiveFile })
-              fileName.set("debugger-library.zip")
+              fileName.set("logger-runtime.zip")
               baseAssetsPath.set("data/common")
             }
 
         variant.sources.assets?.addGeneratedSourceDirectory(
-            copyDebuggerLibrary,
+            copyLoggerRuntime,
             AddFileToAssetsTask::outputDirectory,
         )
 

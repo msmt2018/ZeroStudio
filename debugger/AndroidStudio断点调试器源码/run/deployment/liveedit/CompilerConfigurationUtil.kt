@@ -1,0 +1,65 @@
+/*
+ * Copyright (C) 2022 The Android Open Source Project
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.android.tools.idea.run.deployment.liveedit
+
+import com.android.tools.idea.flags.StudioFlags
+import com.android.tools.idea.util.findAndroidModule
+import com.intellij.openapi.module.Module
+import com.intellij.openapi.module.ModuleUtilCore
+import org.jetbrains.kotlin.analysis.api.KaExperimentalApi
+import org.jetbrains.kotlin.analysis.api.components.KaCompilationOptionsBuilder
+import org.jetbrains.kotlin.cli.common.arguments.CommonCompilerArgumentsConfigurator
+import org.jetbrains.kotlin.cli.common.arguments.K2JVMCompilerArguments
+import org.jetbrains.kotlin.cli.common.arguments.K2MetadataCompilerArguments
+import org.jetbrains.kotlin.cli.common.arguments.parseCommandLineArguments
+import org.jetbrains.kotlin.cli.common.arguments.toLanguageVersionSettings
+import org.jetbrains.kotlin.idea.base.projectStructure.languageVersionSettings
+import org.jetbrains.kotlin.idea.base.util.module
+import org.jetbrains.kotlin.idea.facet.KotlinFacet
+import org.jetbrains.kotlin.psi.KtFile
+
+@OptIn(KaExperimentalApi::class)
+fun KaCompilationOptionsBuilder.configureCompilerOptions(module: Module, file: KtFile) {
+  if (file.module != module && ModuleUtilCore.findModuleForFile(file) != module) {
+    // *Note*: currently all 3 callers satisfy this condition and [module] parameter is going to be removed once both compose previews and
+    // live edit migration to build system specific extension points is completed.
+    error("$file must belong to $module")
+  }
+
+  val targetModule = module.findAndroidModule() ?: module
+  val moduleNameFromFacet =
+    KotlinFacet.get(targetModule)?.let { kotlinFacet ->
+      when (val compilerArguments = kotlinFacet.configuration.settings.compilerArguments) {
+        is K2JVMCompilerArguments -> compilerArguments.moduleName
+        is K2MetadataCompilerArguments -> compilerArguments.moduleName
+        else -> null
+      }
+    }
+  moduleName(moduleNameFromFacet ?: targetModule.name)
+
+  // This flag was created mostly for experimental Live Edit for ASwB. We should no longer be relying it
+  // once we can fetch flags from QuerySync
+  //
+  // see ApplicationLiveEditServices.getKotlinCompilerConfiguration which current not implemented on the Blaze side.
+  if (StudioFlags.COMPOSE_DEPLOY_LIVE_EDIT_COMPILER_FLAGS.get().isNotEmpty()) {
+    val flags = StudioFlags.COMPOSE_DEPLOY_LIVE_EDIT_COMPILER_FLAGS.get().split(" ")
+    val mainKotlinCompilerOptions = parseCommandLineArguments<K2JVMCompilerArguments>(flags)
+    val languageSettings = mainKotlinCompilerOptions.toLanguageVersionSettings(CommonCompilerArgumentsConfigurator.Reporter.DoNothing)
+    setOptions(languageSettings)
+  } else {
+    setOptions(if (targetModule != module) targetModule.languageVersionSettings else file.languageVersionSettings)
+  }
+}

@@ -29,8 +29,8 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.zerostudio.idea.BuildConfig
-import com.zerostudio.idea.R
+import com.zerostudio.idea.adb.connection.BuildConfig
+import com.zerostudio.idea.adb.connection.R
 import com.zerostudio.idea.core.presentation.components.card.CustomCard
 import com.zerostudio.idea.core.presentation.components.dialog.DialogContainer
 import com.zerostudio.idea.core.presentation.components.haptic.withHaptic

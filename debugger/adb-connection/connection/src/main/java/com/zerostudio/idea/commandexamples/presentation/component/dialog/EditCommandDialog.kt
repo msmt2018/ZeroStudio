@@ -20,7 +20,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
-import com.zerostudio.idea.R
+import com.zerostudio.idea.adb.connection.R
 import com.zerostudio.idea.commandexamples.presentation.component.row.Labels
 import com.zerostudio.idea.commandexamples.presentation.model.CmdScreenInputFieldState
 import com.zerostudio.idea.commandexamples.presentation.viewmodel.CommandExamplesViewModel

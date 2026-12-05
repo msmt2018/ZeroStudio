@@ -1,6 +1,6 @@
 package com.zerostudio.idea.settings.presentation.provider
 
-import com.zerostudio.idea.R
+import com.zerostudio.idea.adb.connection.R
 import com.zerostudio.idea.qstiles.domain.model.TileExecutionMode
 import com.zerostudio.idea.settings.presentation.model.ButtonGroupOptions
 

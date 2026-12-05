@@ -29,9 +29,8 @@
 
 ### 语言服务
 
-- `:java:lsp`：Java 语言服务相关实现。
 - `:java:javac-services`：Java 编译器服务支持。
-- `:lsp:kotlin`、`:lsp:toml`、`:lsp:clangd`：对应语言服务模块。
+- `:lsp:toml`：TOML 语言服务模块。
 
 语言服务应通过 `:core:lsp-api`、`:core:lsp-models` 或明确的适配 API 与编辑器交互。进程启动、协议读写、请求取消和资源关闭必须有明确所有权。
 
@@ -43,7 +42,6 @@
 - `:tooling:impl`：工具链实现。
 - `:tooling:plugin`、`:tooling:plugin-config`：插件接入与配置。
 - `:tooling:builder-model-impl`：构建模型实现。
-- `:xml:aaptcompiler`：AAPT 资源编译相关能力。
 
 构建逻辑应隔离 Gradle Tooling API、进程执行和 UI。UI 只消费构建状态与结果，不直接持有 Gradle 内部实现对象。
 
@@ -74,21 +72,22 @@ AI 功能应将模型提供商、会话/消息模型、工具调用、网络访�
 - `:debugger:adb-connection:fastbootlib`
 - `:debugger:adb-connection:connection`
 - `:debugger:adb-connection:settings-dsl`
-- `:debugger:Breakpoint-debugger:library`
-- `:debugger:Breakpoint-debugger:ide-debugger`
-- `:debugger:Breakpoint-debugger:ide-debugger-host`
-- `:debugger:Breakpoint-debugger:ide-log-plugin`
-- `:debugger:Breakpoint-debugger:logwire`
-- `:debugger:ide-decompiler`
-- `:debugger:ide-language`
 
 ADB、Fastboot、调试器和日志能力应各自保持协议实现、连接会话、领域状态和 UI 分离。连接凭据和配对密钥不得暴露给展示层。
 
-调试器模块的目标边界、SDK 选型与上游项目清单见 [断点调试器目标架构](../../debugger/DEBUGGER_TARGET_ARCHITECTURE.md) 和 [SDK/依赖/源码总目录](../../debugger/DEBUGGER_SDK_AND_SOURCE_CATALOG.md)。特别注意：仓库内 `:debugger:adb-connection:adblib` 是当前项目已有模块名，不等同于 Google Maven 的 `com.android.tools.adblib`。
+`:debugger:adb-connection:*` 保留为独立的 ADB/设备连接工具链；断点调试器与 JDWP 实现模块已从当前 Gradle 工程移除。
 
 ### XML、事件、日志与工具模块
 
-- `:xml:dom`、`:xml:lsp`、`:xml:resources-api`、`:xml:utils`、`:xml:vectormaster`：XML 与资源处理能力。
+当前 `settings.gradle.kts` 中实际 include 的 XML 模块为：
+
+- `:xml:resources-api`：AAPT 资源协议及 Protobuf Java Lite/Kotlin Lite 生成代码和运行时 API。
+- `:xml:aaptcompiler`：AAPT 资源编译相关能力。
+- `:xml:utils`：XML/资源处理辅助能力。
+- `:xml:vectormaster`：Android Vector Drawable 解析与绘制实现。
+
+`:xml:dom` 与 `:xml:lsp` 当前不在 Gradle include 列表中，不应继续作为可构建模块列入模块地图；如果后续重新引入，必须先完成 Android 运行时兼容性审计、依赖边界设计和独立构建验证。
+
 - `:event:eventbus`、`:event:eventbus-android`、`:event:eventbus-events`：事件基础设施。
 - `:logging:idestats`、`:logging:logger`、`:logging:logsender`：日志和统计。
 - `:utilities:*`：共享工具、偏好设置、模板、树结构和框架 Stub 等基础模块。

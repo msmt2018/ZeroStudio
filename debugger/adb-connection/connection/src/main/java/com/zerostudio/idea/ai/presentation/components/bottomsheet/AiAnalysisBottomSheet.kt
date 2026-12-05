@@ -22,7 +22,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.zerostudio.idea.R
+import com.zerostudio.idea.adb.connection.R
 import com.zerostudio.idea.ai.domain.model.AnalysisStatus
 import com.zerostudio.idea.ai.domain.model.CorrectionSuggestion
 import com.zerostudio.idea.ai.presentation.model.AiAnalysisUiState

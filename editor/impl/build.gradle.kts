@@ -95,7 +95,6 @@ dependencies {
 
   api(projects.editor.api)
 
-  implementation(libs.common.editor)
   implementation(libs.common.kotlin.coroutines.android)
   implementation(projects.logging.logger)
 
@@ -115,6 +114,7 @@ dependencies {
   implementation(libs.google.material)
 
   implementation(projects.annotation.annotations)
+  kapt(projects.annotation.processors)
   implementation(projects.core.actions)
   implementation(projects.core.common)
   implementation(projects.core.projects)

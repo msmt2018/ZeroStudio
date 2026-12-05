@@ -2,7 +2,7 @@ package com.zerostudio.idea.settings.domain.model
 
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
-import com.zerostudio.idea.R
+import com.zerostudio.idea.adb.connection.R
 
 enum class AppFont(val id: Int, val labelResId: Int) {
     SYSTEM(0, R.string.system_font) {

@@ -988,22 +988,6 @@ class EditorBottomSheet @JvmOverloads constructor(
     }.getOrDefault(false)
   }
 
-  /**
-   * PR-D7: 调试时用户期望看到断点/变量/调用栈/日志点等调试器 UI。
-   * 当前 sheet 只有 LogpointFragment 注册了 tab;展开 + 切到该 tab。
-   * 调用方应确保 [com.zerostudio.idea.debugger.DebuggerController]
-   * 实际连上了 / 暂停了,否则只是空 logpoint 列表。
-   */
-  fun openDebuggerTab() {
-    if (!selectTabByFragmentClass(com.zerostudio.idea.debugger.fragment.LogpointFragment::class.java)) {
-      // 找不到 tab,什么都不做,不要强行 expand 一个空 sheet
-      return
-    }
-    if (canExpandSheet()) {
-      behavior.state = BottomSheetBehavior.STATE_HALF_EXPANDED
-    }
-  }
-
   fun suspendHeaderExpandFor(durationMs: Long) {
     headerExpandEnabled = false
     binding.root.removeCallbacks(resumeHeaderExpandRunnable)

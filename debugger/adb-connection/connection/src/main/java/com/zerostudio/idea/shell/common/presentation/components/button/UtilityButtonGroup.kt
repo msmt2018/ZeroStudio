@@ -36,7 +36,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
-import com.zerostudio.idea.R
+import com.zerostudio.idea.adb.connection.R
 import com.zerostudio.idea.core.common.LocalSettings
 import com.zerostudio.idea.core.presentation.components.buttongroup.OverflowButtonGroup
 import com.zerostudio.idea.core.presentation.components.haptic.withHaptic

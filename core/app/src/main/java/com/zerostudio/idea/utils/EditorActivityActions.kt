@@ -39,7 +39,6 @@ import com.zerostudio.idea.actions.editor.SystemTextMenuAction
 import com.zerostudio.idea.actions.etc.DisconnectLogSendersAction
 import com.zerostudio.idea.actions.etc.FindActionMenu
 import com.zerostudio.idea.actions.etc.LaunchAppAction
-import com.zerostudio.idea.actions.etc.OpenDeviceConnectionAction
 import com.zerostudio.idea.actions.etc.PreviewComposeAction
 import com.zerostudio.idea.actions.etc.PreviewLayoutAction
 import com.zerostudio.idea.actions.etc.ReloadColorSchemesAction
@@ -118,7 +117,6 @@ class EditorActivityActions {
       registry.registerAction(ReloadColorSchemesAction(context, order++))
       registry.registerAction(DisconnectLogSendersAction(context, order++))
       registry.registerAction(LaunchAppAction(context, order++))
-      registry.registerAction(OpenDeviceConnectionAction(context, order++))
       registry.registerAction(ColorQueryToolbarAction(context, order++))
 
       // editor text actions

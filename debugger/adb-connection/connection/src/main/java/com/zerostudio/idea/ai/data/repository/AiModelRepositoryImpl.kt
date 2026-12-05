@@ -3,7 +3,7 @@
 import android.content.Context
 import android.util.Log
 import dagger.hilt.android.qualifiers.ApplicationContext
-import com.zerostudio.idea.R
+import com.zerostudio.idea.adb.connection.R
 import com.zerostudio.idea.ai.data.local.model.ModelRegistry
 import com.zerostudio.idea.ai.domain.model.AiModel
 import com.zerostudio.idea.ai.domain.repository.AiModelRepository

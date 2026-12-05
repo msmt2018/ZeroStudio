@@ -31,7 +31,6 @@ dependencies {
   api(libs.google.gson)
 
   api(projects.tooling.builderModelImpl)
-  api(projects.xml.dom)
 
   implementation(libs.common.jkotlin)
 

@@ -23,8 +23,6 @@ import com.zerostudio.idea.templates.SrcSet.Main
 import com.zerostudio.idea.templates.base.AndroidModuleTemplateBuilder
 import com.zerostudio.idea.templates.base.util.AndroidModuleResManager.ResourceType.VALUES
 import java.io.File
-import org.eclipse.lemminx.dom.builder.IndentedXmlBuilder
-import org.eclipse.lemminx.dom.builder.XmlBuilder
 
 /**
  * Handles creation of XML files in an Android module template.

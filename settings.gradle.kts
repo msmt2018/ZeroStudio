@@ -171,7 +171,6 @@ include(
     ":core:chatai:workspace",
     ":core:chatai:material3",
 
-    ":debugger:Breakpoint-debugger:library",
 
     // ADB 连接管理模块 (复刻自 debugger/android-adb-shell 参考工程的 adblib/libadb/fastbootlib)
     // - adblib: Cameron Gutman 的 ADB 协议 Java 实现 (OTG/USB ADB 用)
@@ -194,25 +193,18 @@ include(
     ":editor:api",
     ":editor:impl",
     ":editor:lexers",
+    ":editor:ide-language",
     
 
     ":event:eventbus",
     ":event:eventbus-android",
     ":event:eventbus-events",
 
-    ":debugger:ide-decompiler",
-    ":debugger:Breakpoint-debugger:ide-debugger",
-    ":debugger:Breakpoint-debugger:ide-debugger-host",
-    ":debugger:Breakpoint-debugger:ide-log-plugin",
-    ":debugger:ide-language",
-    ":debugger:Breakpoint-debugger:logwire",
-    ":debugger:Breakpoint-debugger:library",
-
     ":java:javac-services",
-    ":lsp:toml",
     ":logging:idestats",
     ":logging:logger",
     ":logging:logsender",
+    ":logging:logger-bundle",
     ":termux:emulator",
     ":termux:shared",
     ":termux:view",
@@ -245,7 +237,6 @@ include(
     // ":utilities:uidesigner",  //已经完全归档
     // ":utilities:xml-inflater", //归档
     ":xml:aaptcompiler",
-    ":xml:dom",
     ":xml:resources-api",
     ":xml:utils",
     ":xml:vectormaster",

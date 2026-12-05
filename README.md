@@ -145,6 +145,24 @@ Thanks to all the developers who have contributed to this project.
 </details>
 
 
+## Support ZeroStudio
+
+If ZeroStudio is useful to you, you can support its continued development through either of the following platforms:
+
+<p align="center">
+  <a href="https://ko-fi.com/android_zero">
+    <img src="https://img.shields.io/badge/Ko--fi-Support%20on%20Ko--fi-FF5E5B?logo=ko-fi&logoColor=white" alt="Support ZeroStudio on Ko-fi">
+  </a>
+  &nbsp;
+  <a href="https://paypal.me/ZeroStudioIdea">
+    <img src="https://img.shields.io/badge/PayPal-Support%20via%20PayPal-00457C?logo=paypal&logoColor=white" alt="Support ZeroStudio via PayPal">
+  </a>
+  &nbsp;
+  <a href="https://afdian.com/a/ZeroStudio">
+    <img src="./.github/afdian.svg" alt="爱发电" height="28">
+  </a>
+</p>
+
 ## Contact Us
 - [Telegram channel](https://t.me/com_zerostudio_idea)
 - [Telegram issues](https://t.me/zerostudio_issues)
@@ -201,8 +219,3 @@ ZeroStudio's original code is licensed under the **GNU Affero General Public Lic
 Third-party components retain their respective upstream licenses, copyright notices, and attribution requirements. The project-wide AGPL-3.0-only license does not replace or alter those independent third-party terms.
 
 Any violations of the applicable license terms can be reported by opening an issue or contacting the project maintainers.
-
-
-
-
-

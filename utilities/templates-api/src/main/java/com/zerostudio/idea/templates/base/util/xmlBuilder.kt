@@ -17,35 +17,120 @@
 
 package com.zerostudio.idea.templates.base.util
 
-import org.eclipse.lemminx.dom.builder.XmlBuilder
+/** Minimal XML writer for project-template generation. */
+open class XmlBuilder {
+  protected val xml = StringBuilder()
 
-/**
- * Creates a new element in the [XmlBuilder] with the given [name]. The [configure] function is used
- * to configure everything inside the element and then the element is automatically closed.
- */
-inline fun XmlBuilder.createElement(
-    name: String,
-    closeStartTag: Boolean = false,
-    selfClose: Boolean = false,
-    crossinline configure: XmlBuilder.() -> Unit,
-) {
-  startElement(name, closeStartTag)
-  configure()
-  if (selfClose) {
-    selfCloseElement()
-  } else {
-    endElement(name)
+  open fun startElement(name: String, close: Boolean = false): XmlBuilder {
+    xml.append('<').append(name)
+    if (close) closeStartElement()
+    return this
+  }
+
+  open fun endElement(name: String): XmlBuilder {
+    xml.append("</").append(name).append('>')
+    return this
+  }
+
+  open fun closeStartElement(): XmlBuilder {
+    xml.append('>')
+    return this
+  }
+
+  open fun selfCloseElement(): XmlBuilder {
+    xml.append("/>")
+    return this
+  }
+
+  open fun addSingleAttribute(name: String, value: String): XmlBuilder {
+    xml.append(' ')
+      .append(name)
+      .append("=\"")
+      .append(value.replace("&", "&amp;").replace("\"", "&quot;").replace("<", "&lt;"))
+      .append('"')
+    return this
+  }
+
+  open fun androidAttribute(name: String, value: String): XmlBuilder =
+    addSingleAttribute("android:$name", value)
+
+  open fun append(value: String): XmlBuilder {
+    xml.append(value)
+    return this
+  }
+
+  open fun append(value: Char): XmlBuilder {
+    xml.append(value)
+    return this
+  }
+
+  open fun linefeed(): XmlBuilder {
+    xml.append('\n')
+    return this
+  }
+
+  open fun indent(level: Int): XmlBuilder {
+    repeat(level.coerceAtLeast(0)) { xml.append("  ") }
+    return this
+  }
+
+  override fun toString(): String = xml.toString()
+}
+
+/** XML writer that optionally formats nested elements on separate indented lines. */
+class IndentedXmlBuilder(private val autoIndent: Boolean = false) : XmlBuilder() {
+  private var indentLevel = 0
+
+  override fun startElement(name: String, close: Boolean): XmlBuilder {
+    if (autoIndent && xml.isNotEmpty()) {
+      linefeed()
+      indent(indentLevel)
+    }
+    super.startElement(name, close)
+    indentLevel++
+    return this
+  }
+
+  override fun endElement(name: String): XmlBuilder {
+    indentLevel = (indentLevel - 1).coerceAtLeast(0)
+    if (autoIndent) {
+      linefeed()
+      indent(indentLevel)
+    }
+    return super.endElement(name)
+  }
+
+  override fun selfCloseElement(): XmlBuilder {
+    indentLevel = (indentLevel - 1).coerceAtLeast(0)
+    return super.selfCloseElement()
+  }
+
+  override fun addSingleAttribute(name: String, value: String): XmlBuilder {
+    if (autoIndent) {
+      linefeed()
+      indent(indentLevel)
+    }
+    return super.addSingleAttribute(name, value)
   }
 }
 
-/**
- * Adds a new `<string>` resource entry to this [XmlBuilder].
- *
- * @param name The name of the string resource.
- * @param value The value of the XML resource.
- */
+typealias IndentedXmlConfigurator = XmlBuilder.() -> Unit
+
+/** Creates an element, configures it, and closes it. */
+inline fun XmlBuilder.createElement(
+  name: String,
+  closeStartTag: Boolean = false,
+  selfClose: Boolean = false,
+  crossinline configure: XmlBuilder.() -> Unit,
+) {
+  startElement(name, closeStartTag)
+  configure()
+  if (selfClose) selfCloseElement() else endElement(name)
+}
+
+/** Adds a string resource entry. */
 fun XmlBuilder.stringRes(name: String, value: String, indent: Boolean = true) {
-  indent(1)
+  if (indent) indent(1)
   createElement("string") {
     addSingleAttribute("name", name)
     closeStartElement()
@@ -54,12 +139,8 @@ fun XmlBuilder.stringRes(name: String, value: String, indent: Boolean = true) {
   linefeed()
 }
 
-/** Get the generated XML string from the [XmlBuilder] with XML declaration prepended. */
-fun XmlBuilder.withXmlDecl(): String {
-  return toString().withXmlDecl()
-}
+/** Returns XML with a declaration prepended. */
+fun XmlBuilder.withXmlDecl(): String = toString().withXmlDecl()
 
-/** Prepends XML declaration to this string. */
-fun String.withXmlDecl(): String {
-  return "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n${this}"
-}
+/** Prepends an XML declaration. */
+fun String.withXmlDecl(): String = "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n$this"

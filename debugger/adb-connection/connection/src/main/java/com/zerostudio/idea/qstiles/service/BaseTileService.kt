@@ -5,7 +5,7 @@ import android.os.Build
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
 import dagger.hilt.android.AndroidEntryPoint
-import com.zerostudio.idea.R
+import com.zerostudio.idea.adb.connection.R
 import com.zerostudio.idea.qstiles.data.provider.TileIconProvider
 import com.zerostudio.idea.qstiles.domain.executor.TileExecutionManager
 import com.zerostudio.idea.qstiles.domain.model.TileActiveState

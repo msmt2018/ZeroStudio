@@ -23,6 +23,7 @@ import com.zerostudio.idea.actions.ActionData
 import com.zerostudio.idea.actions.ActionItem
 import com.zerostudio.idea.actions.ActionStyle
 import com.zerostudio.idea.actions.EditorRelatedAction
+import com.zerostudio.idea.actions.menu.EditorLineOperations
 import com.zerostudio.idea.resources.R
 
 /**
@@ -43,6 +44,7 @@ class ExpandSelectionAction(context: Context, override val order: Int) : EditorR
   }
 
   override suspend fun execAction(data: ActionData): Any {
-    return data.getEditor()?.expandSelection() ?: false
+    val editor = data.getEditor() ?: return false
+    return EditorLineOperations.expandSelection(editor)
   }
 }

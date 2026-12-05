@@ -8,7 +8,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
-import com.zerostudio.idea.R
+import com.zerostudio.idea.adb.connection.R
 import com.zerostudio.idea.navigation.NavRoutes
 import com.zerostudio.idea.qstiles.data.model.TileIcon
 import com.zerostudio.idea.qstiles.data.provider.TileComponentManager

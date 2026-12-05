@@ -24,18 +24,12 @@ import androidx.fragment.app.Fragment;
 import androidx.fragment.app.FragmentActivity;
 import androidx.viewpager2.adapter.FragmentStateAdapter;
 import com.zerostudio.idea.fragments.SearchResultFragment;
-import com.zerostudio.idea.debugger.fragment.BreakpointListFragment;
-import com.zerostudio.idea.debugger.fragment.VariablesFragment;
-import com.zerostudio.idea.debugger.fragment.CallStackFragment;
-import com.zerostudio.idea.debugger.fragment.WatchesFragment;
-import com.zerostudio.idea.debugger.fragment.LogpointFragment;
 import com.zerostudio.idea.fragments.output.AppLogFragment;
 import com.zerostudio.idea.fragments.output.BuildOutputFragment;
 import com.zerostudio.idea.fragments.output.IDELogFragment;
 import com.zerostudio.idea.fragments.toolbox.EditorToolboxFragment;
 // import com.zerostudio.idea.app.MatrixApmPanelFragment;
 import com.zerostudio.idea.BuildConfig;
-import com.zerostudio.idea.termux.TermuxFragment;
 import com.zerostudio.idea.resources.R;
 import com.zerostudio.idea.utils.EditorToolboxActions;
 import java.util.ArrayList;
@@ -76,20 +70,7 @@ public class EditorBottomSheetTabAdapter extends FragmentStateAdapter {
     this.fragments.add(new Tab(fragmentActivity.getString(R.string.title_editor_toolbox),
         EditorToolboxFragment.class, ++index));
 
-    // PR-D4: 断点调试器相关页面注册到 IDE 底部抽屉,与 Build/IDE/App
-    // Logs 等日志/构建输出并列,便于用户在调试时直接查看。
-    // 注册顺序:Breakpoints(列表入口) → Variables → Call Stack → Watches
-    //         → Logpoints(日志点输出)。
-    this.fragments.add(new Tab(fragmentActivity.getString(R.string.editor_tab_breakpoints),
-        BreakpointListFragment.class, ++index));
-    this.fragments.add(new Tab(fragmentActivity.getString(R.string.editor_tab_variables),
-        VariablesFragment.class, ++index));
-    this.fragments.add(new Tab(fragmentActivity.getString(R.string.editor_tab_callstack),
-        CallStackFragment.class, ++index));
-    this.fragments.add(new Tab(fragmentActivity.getString(R.string.editor_tab_watches),
-        WatchesFragment.class, ++index));
-    this.fragments.add(new Tab(fragmentActivity.getString(R.string.editor_tab_logpoint),
-        LogpointFragment.class, ++index));
+
   }
 
   public Fragment getFragmentAtIndex(int index) {
@@ -162,12 +143,6 @@ public class EditorBottomSheetTabAdapter extends FragmentStateAdapter {
   @Nullable
   public AppLogFragment getLogFragment() {
     return findFragmentByClass(AppLogFragment.class);
-  }
-
-  /** PR-D6: 取出 LogpointFragment (日志点输出) 句柄。 */
-  @Nullable
-  public LogpointFragment getLogpointFragment() {
-    return findFragmentByClass(LogpointFragment.class);
   }
 
   @Nullable

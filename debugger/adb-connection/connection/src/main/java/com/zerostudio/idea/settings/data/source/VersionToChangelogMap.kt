@@ -1,6 +1,6 @@
 package com.zerostudio.idea.settings.data.source
 
-import com.zerostudio.idea.R
+import com.zerostudio.idea.adb.connection.R
 
 data class VersionToChangelogs(
     val version: String,

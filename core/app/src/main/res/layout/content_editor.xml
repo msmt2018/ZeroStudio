@@ -149,11 +149,6 @@
           android:layout_marginEnd="16dp"
           android:layout_marginBottom="92dp" />
 
-     <!-- 悬浮诊断信息 -->
-     <include
-          android:id="@+id/diagnosticInfo"
-          layout="@layout/layout_diagnostic_info" />
-
      <!--
        操作引导浮层宿主 (Onboarding overlay host).
 

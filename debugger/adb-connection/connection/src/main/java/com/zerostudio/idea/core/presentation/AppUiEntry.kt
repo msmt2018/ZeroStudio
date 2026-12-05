@@ -16,8 +16,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.hilt.navigation.compose.hiltViewModel
-import com.zerostudio.idea.BuildConfig
-import com.zerostudio.idea.R
+import com.zerostudio.idea.adb.connection.BuildConfig
+import com.zerostudio.idea.adb.connection.R
 import com.zerostudio.idea.core.common.LocalSettings
 import com.zerostudio.idea.core.common.LocalSharedTransitionScope
 import com.zerostudio.idea.core.presentation.components.bottomsheet.ChangelogBottomSheet
