@@ -75,6 +75,15 @@ class ProjectTemplateBuilder :
    *
    * @param data The module template data to use.
    */
+  /**
+   * Returns the template data for the default application module.
+   *
+   * Exposes the default module's configuration to project-template extensions without
+   * leaking the builder's internal storage property.
+   */
+  val defaultModuleData: ModuleTemplateData
+    get() = defModule
+
   fun setDefaultModuleData(data: ModuleTemplateData) {
     _defModule = data
   }
