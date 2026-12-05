@@ -145,12 +145,6 @@ public class EditorBottomSheetTabAdapter extends FragmentStateAdapter {
     return findFragmentByClass(AppLogFragment.class);
   }
 
-  /** PR-D6: 取出 LogpointFragment (日志点输出) 句柄。 */
-  @Nullable
-  public LogpointFragment getLogpointFragment() {
-    return findFragmentByClass(LogpointFragment.class);
-  }
-
   @Nullable
   public SearchResultFragment getSearchResultFragment() {
     return findFragmentByClass(SearchResultFragment.class);
