@@ -7,14 +7,14 @@ Subject: [PATCH 28/49] refactor(core:git): remove Ktor Base64 dependency
  .../catpuppyapp/puppygit/utils/encrypt/MasterPassUtil.kt   | 7 +++----
  1 file changed, 3 insertions(+), 4 deletions(-)
 
-diff --git a/core/git/src/main/java/com/catpuppyapp/puppygit/utils/encrypt/MasterPassUtil.kt b/core/git/src/main/java/com/catpuppyapp/puppygit/utils/encrypt/MasterPassUtil.kt
+diff --git a/core/git/src/main/java/com/zerostudio/idea/git/utils/encrypt/MasterPassUtil.kt b/core/git/src/main/java/com/zerostudio/idea/git/utils/encrypt/MasterPassUtil.kt
 index d52b9c3d3c594fb613c80666a5e9a952c8b22a89..aecee954d929a07c62eb57e28f249ab6811e4516 100644
---- a/core/git/src/main/java/com/catpuppyapp/puppygit/utils/encrypt/MasterPassUtil.kt
-+++ b/core/git/src/main/java/com/catpuppyapp/puppygit/utils/encrypt/MasterPassUtil.kt
-@@ -7,8 +7,7 @@ import com.catpuppyapp.puppygit.utils.AppModel
- import com.catpuppyapp.puppygit.utils.HashUtil
- import com.catpuppyapp.puppygit.utils.MyLog
- import com.catpuppyapp.puppygit.utils.pref.PrefMan
+--- a/core/git/src/main/java/com/zerostudio/idea/git/utils/encrypt/MasterPassUtil.kt
++++ b/core/git/src/main/java/com/zerostudio/idea/git/utils/encrypt/MasterPassUtil.kt
+@@ -7,8 +7,7 @@ import com.zerostudio.idea.git.utils.AppModel
+ import com.zerostudio.idea.git.utils.HashUtil
+ import com.zerostudio.idea.git.utils.MyLog
+ import com.zerostudio.idea.git.utils.pref.PrefMan
 -import io.ktor.util.decodeBase64String
 -import io.ktor.util.encodeBase64
 +import java.util.Base64

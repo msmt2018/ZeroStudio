@@ -5,17 +5,17 @@ Subject: [PATCH 47/49] refactor(core/git): remove presentation helpers from
  commit model
 
 ---
- .../com/catpuppyapp/puppygit/git/CommitDto.kt | 31 ++++---------------
+ .../com/zerostudio/idea/git/git/CommitDto.kt | 31 ++++---------------
  1 file changed, 6 insertions(+), 25 deletions(-)
 
-diff --git a/core/git/src/main/java/com/catpuppyapp/puppygit/git/CommitDto.kt b/core/git/src/main/java/com/catpuppyapp/puppygit/git/CommitDto.kt
+diff --git a/core/git/src/main/java/com/zerostudio/idea/git/git/CommitDto.kt b/core/git/src/main/java/com/zerostudio/idea/git/git/CommitDto.kt
 index 61160d0d9b1f34d327bf91bab63d1b3ae2185df8..cbf8d78c5253433894bacc5c993b31cfefaa8e26 100644
---- a/core/git/src/main/java/com/catpuppyapp/puppygit/git/CommitDto.kt
-+++ b/core/git/src/main/java/com/catpuppyapp/puppygit/git/CommitDto.kt
+--- a/core/git/src/main/java/com/zerostudio/idea/git/git/CommitDto.kt
++++ b/core/git/src/main/java/com/zerostudio/idea/git/git/CommitDto.kt
 @@ -1,11 +1,10 @@
- package com.catpuppyapp.puppygit.git
+ package com.zerostudio.idea.git.git
  
--import com.catpuppyapp.puppygit.utils.Libgit2Helper
+-import com.zerostudio.idea.git.utils.Libgit2Helper
 -
  /**
   * UI-independent Git commit metadata.

@@ -71,45 +71,45 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import com.catpuppyapp.puppygit.compose.ConfirmDialog
-import com.catpuppyapp.puppygit.compose.ConfirmDialog2
-import com.catpuppyapp.puppygit.compose.CopyScrollableColumn
-import com.catpuppyapp.puppygit.compose.DefaultPaddingRow
-import com.catpuppyapp.puppygit.compose.DepthTextField
-import com.catpuppyapp.puppygit.compose.InternalFileChooser
-import com.catpuppyapp.puppygit.compose.MyHorizontalDivider
-import com.catpuppyapp.puppygit.compose.MySelectionContainer
-import com.catpuppyapp.puppygit.compose.PasswordTextFiled
-import com.catpuppyapp.puppygit.compose.SingleSelectList
-import com.catpuppyapp.puppygit.compose.SingleSelection
-import com.catpuppyapp.puppygit.compose.TokenInsteadOfPasswordHint
-import com.catpuppyapp.puppygit.constants.Cons
-import com.catpuppyapp.puppygit.constants.SpecialCredential
-import com.catpuppyapp.puppygit.data.entity.CredentialEntity
-import com.catpuppyapp.puppygit.data.entity.RepoEntity
-import com.catpuppyapp.puppygit.dev.dev_EnableUnTestedFeature
-import com.catpuppyapp.puppygit.dev.shallowAndSingleBranchTestPassed
-import com.catpuppyapp.puppygit.dto.NameAndPath
-import com.catpuppyapp.puppygit.dto.NameAndPathType
-import com.catpuppyapp.puppygit.play.pro.R
-import com.catpuppyapp.puppygit.screen.shared.SharedState
-import com.catpuppyapp.puppygit.style.MyStyleKt
-import com.catpuppyapp.puppygit.ui.theme.Theme
-import com.catpuppyapp.puppygit.user.UserUtil
-import com.catpuppyapp.puppygit.utils.AppModel
-import com.catpuppyapp.puppygit.utils.FsUtils
-import com.catpuppyapp.puppygit.utils.Libgit2Helper
-import com.catpuppyapp.puppygit.utils.Msg
-import com.catpuppyapp.puppygit.utils.MyLog
-import com.catpuppyapp.puppygit.utils.boolToDbInt
-import com.catpuppyapp.puppygit.utils.cache.Cache
-import com.catpuppyapp.puppygit.utils.dbIntToBool
-import com.catpuppyapp.puppygit.utils.doJobThenOffLoading
-import com.catpuppyapp.puppygit.utils.filterAndMap
-import com.catpuppyapp.puppygit.utils.getRepoNameFromGitUrl
-import com.catpuppyapp.puppygit.utils.isPathExists
-import com.catpuppyapp.puppygit.utils.state.mutableCustomStateListOf
-import com.catpuppyapp.puppygit.utils.state.mutableCustomStateOf
+import com.zerostudio.idea.git.compose.ConfirmDialog
+import com.zerostudio.idea.git.compose.ConfirmDialog2
+import com.zerostudio.idea.git.compose.CopyScrollableColumn
+import com.zerostudio.idea.git.compose.DefaultPaddingRow
+import com.zerostudio.idea.git.compose.DepthTextField
+import com.zerostudio.idea.git.compose.InternalFileChooser
+import com.zerostudio.idea.git.compose.MyHorizontalDivider
+import com.zerostudio.idea.git.compose.MySelectionContainer
+import com.zerostudio.idea.git.compose.PasswordTextFiled
+import com.zerostudio.idea.git.compose.SingleSelectList
+import com.zerostudio.idea.git.compose.SingleSelection
+import com.zerostudio.idea.git.compose.TokenInsteadOfPasswordHint
+import com.zerostudio.idea.git.constants.Cons
+import com.zerostudio.idea.git.constants.SpecialCredential
+import com.zerostudio.idea.git.data.entity.CredentialEntity
+import com.zerostudio.idea.git.data.entity.RepoEntity
+import com.zerostudio.idea.git.dev.dev_EnableUnTestedFeature
+import com.zerostudio.idea.git.dev.shallowAndSingleBranchTestPassed
+import com.zerostudio.idea.git.dto.NameAndPath
+import com.zerostudio.idea.git.dto.NameAndPathType
+import com.zerostudio.idea.git.R
+import com.zerostudio.idea.git.screen.shared.SharedState
+import com.zerostudio.idea.git.style.MyStyleKt
+import com.zerostudio.idea.git.ui.theme.Theme
+import com.zerostudio.idea.git.user.UserUtil
+import com.zerostudio.idea.git.utils.AppModel
+import com.zerostudio.idea.git.utils.FsUtils
+import com.zerostudio.idea.git.utils.Libgit2Helper
+import com.zerostudio.idea.git.utils.Msg
+import com.zerostudio.idea.git.utils.MyLog
+import com.zerostudio.idea.git.utils.boolToDbInt
+import com.zerostudio.idea.git.utils.cache.Cache
+import com.zerostudio.idea.git.utils.dbIntToBool
+import com.zerostudio.idea.git.utils.doJobThenOffLoading
+import com.zerostudio.idea.git.utils.filterAndMap
+import com.zerostudio.idea.git.utils.getRepoNameFromGitUrl
+import com.zerostudio.idea.git.utils.isPathExists
+import com.zerostudio.idea.git.utils.state.mutableCustomStateListOf
+import com.zerostudio.idea.git.utils.state.mutableCustomStateOf
 import com.github.git24j.core.Clone
 import com.github.git24j.core.Remote
 import com.google.android.material.bottomsheet.BottomSheetBehavior
@@ -570,7 +570,7 @@ private fun CloneScreenContent(
           Libgit2Helper.updateRepoInfo(
               repoForSave,
               requireQueryParentInfo = true,
-              settings = com.catpuppyapp.puppygit.settings.SettingsUtil.getSettingsSnapshot(),
+              settings = com.zerostudio.idea.git.settings.SettingsUtil.getSettingsSnapshot(),
           )
 
           // Save to DB (Create Remote, Update Repo)

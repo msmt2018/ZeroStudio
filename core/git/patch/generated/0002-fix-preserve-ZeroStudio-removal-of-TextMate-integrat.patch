@@ -13,18 +13,18 @@ Subject: [PATCH 02/49] fix: preserve ZeroStudio removal of TextMate
  .../catpuppyapp/puppygit/ui/theme/Theme.kt    |   3 -
  6 files changed, 43 insertions(+), 337 deletions(-)
 
-diff --git a/core/git/src/main/java/com/catpuppyapp/puppygit/git/DiffItemSaver.kt b/core/git/src/main/java/com/catpuppyapp/puppygit/git/DiffItemSaver.kt
+diff --git a/core/git/src/main/java/com/zerostudio/idea/git/git/DiffItemSaver.kt b/core/git/src/main/java/com/zerostudio/idea/git/git/DiffItemSaver.kt
 index f5ef77d519493d9357bb9eaf8319fa470c9fe0b3..3927f6b4ed8c949ccccca3d179bb17a67032b1c6 100644
---- a/core/git/src/main/java/com/catpuppyapp/puppygit/git/DiffItemSaver.kt
-+++ b/core/git/src/main/java/com/catpuppyapp/puppygit/git/DiffItemSaver.kt
-@@ -9,7 +9,6 @@ import com.catpuppyapp.puppygit.msg.OneTimeToast
- import com.catpuppyapp.puppygit.settings.SettingsUtil
- import com.catpuppyapp.puppygit.style.MyStyleKt
- import com.catpuppyapp.puppygit.syntaxhighlight.base.PLScope
--import com.catpuppyapp.puppygit.syntaxhighlight.base.PLTheme
- import com.catpuppyapp.puppygit.syntaxhighlight.hunk.HunkSyntaxHighlighter
- import com.catpuppyapp.puppygit.syntaxhighlight.hunk.LineStylePart
- import com.catpuppyapp.puppygit.utils.compare.CmpUtil
+--- a/core/git/src/main/java/com/zerostudio/idea/git/git/DiffItemSaver.kt
++++ b/core/git/src/main/java/com/zerostudio/idea/git/git/DiffItemSaver.kt
+@@ -9,7 +9,6 @@ import com.zerostudio.idea.git.msg.OneTimeToast
+ import com.zerostudio.idea.git.settings.SettingsUtil
+ import com.zerostudio.idea.git.style.MyStyleKt
+ import com.zerostudio.idea.git.syntaxhighlight.base.PLScope
+-import com.zerostudio.idea.git.syntaxhighlight.base.PLTheme
+ import com.zerostudio.idea.git.syntaxhighlight.hunk.HunkSyntaxHighlighter
+ import com.zerostudio.idea.git.syntaxhighlight.hunk.LineStylePart
+ import com.zerostudio.idea.git.utils.compare.CmpUtil
 @@ -162,8 +161,6 @@ data class DiffItemSaver (
              return
          }
@@ -34,15 +34,15 @@ index f5ef77d519493d9357bb9eaf8319fa470c9fe0b3..3927f6b4ed8c949ccccca3d179bb17a6
          // get language scope of file
          val languageScope = getAndUpdateScopeIfIsAuto(fileName())
  
-diff --git a/core/git/src/main/java/com/catpuppyapp/puppygit/syntaxhighlight/base/PLTheme.kt b/core/git/src/main/java/com/catpuppyapp/puppygit/syntaxhighlight/base/PLTheme.kt
+diff --git a/core/git/src/main/java/com/zerostudio/idea/git/syntaxhighlight/base/PLTheme.kt b/core/git/src/main/java/com/zerostudio/idea/git/syntaxhighlight/base/PLTheme.kt
 index 2f9a1c4bc8493a5c96a4e561979b5998a8e3a45e..555896ffbae9a303a5747588ac094f8f0c7d80b1 100644
---- a/core/git/src/main/java/com/catpuppyapp/puppygit/syntaxhighlight/base/PLTheme.kt
-+++ b/core/git/src/main/java/com/catpuppyapp/puppygit/syntaxhighlight/base/PLTheme.kt
+--- a/core/git/src/main/java/com/zerostudio/idea/git/syntaxhighlight/base/PLTheme.kt
++++ b/core/git/src/main/java/com/zerostudio/idea/git/syntaxhighlight/base/PLTheme.kt
 @@ -1,44 +1,10 @@
- package com.catpuppyapp.puppygit.syntaxhighlight.base
+ package com.zerostudio.idea.git.syntaxhighlight.base
  
  import androidx.compose.ui.graphics.Color
--import com.catpuppyapp.puppygit.ui.theme.Theme
+-import com.zerostudio.idea.git.ui.theme.Theme
 -import io.github.rosemoe.sora.langs.textmate.registry.ThemeRegistry
  
 +/** Background colors used by diff and file-editor surfaces. */
@@ -85,12 +85,12 @@ index 2f9a1c4bc8493a5c96a4e561979b5998a8e3a45e..555896ffbae9a303a5747588ac094f8f
 -
 +    fun getBackground(inDarkTheme: Boolean) = if (inDarkTheme) BG_DARK else BG_LIGHT
  }
-diff --git a/core/git/src/main/java/com/catpuppyapp/puppygit/syntaxhighlight/codeeditor/MyCodeEditor.kt b/core/git/src/main/java/com/catpuppyapp/puppygit/syntaxhighlight/codeeditor/MyCodeEditor.kt
+diff --git a/core/git/src/main/java/com/zerostudio/idea/git/syntaxhighlight/codeeditor/MyCodeEditor.kt b/core/git/src/main/java/com/zerostudio/idea/git/syntaxhighlight/codeeditor/MyCodeEditor.kt
 index 8f462ac04cc0a9bce3c567c96b72c2b0274150cc..d7442e1352331ab1b029cfb4264d3d84e0d28c3c 100644
---- a/core/git/src/main/java/com/catpuppyapp/puppygit/syntaxhighlight/codeeditor/MyCodeEditor.kt
-+++ b/core/git/src/main/java/com/catpuppyapp/puppygit/syntaxhighlight/codeeditor/MyCodeEditor.kt
+--- a/core/git/src/main/java/com/zerostudio/idea/git/syntaxhighlight/codeeditor/MyCodeEditor.kt
++++ b/core/git/src/main/java/com/zerostudio/idea/git/syntaxhighlight/codeeditor/MyCodeEditor.kt
 @@ -1,12 +1,9 @@
- package com.catpuppyapp.puppygit.syntaxhighlight.codeeditor
+ package com.zerostudio.idea.git.syntaxhighlight.codeeditor
  
  import android.content.Context
 -import android.os.Bundle
@@ -99,18 +99,18 @@ index 8f462ac04cc0a9bce3c567c96b72c2b0274150cc..d7442e1352331ab1b029cfb4264d3d84
  import androidx.compose.ui.text.AnnotatedString
 -import androidx.compose.ui.text.buildAnnotatedString
 -import androidx.compose.ui.text.withStyle
- import com.catpuppyapp.puppygit.constants.LineBreak
- import com.catpuppyapp.puppygit.constants.StrCons
- import com.catpuppyapp.puppygit.dto.UndoStack
-@@ -16,8 +13,6 @@ import com.catpuppyapp.puppygit.screen.shared.FilePath
- import com.catpuppyapp.puppygit.screen.shared.FuckSafFile
- import com.catpuppyapp.puppygit.settings.SettingsUtil
- import com.catpuppyapp.puppygit.syntaxhighlight.base.PLScope
--import com.catpuppyapp.puppygit.syntaxhighlight.base.PLTheme
--import com.catpuppyapp.puppygit.syntaxhighlight.base.TextMateUtil
- import com.catpuppyapp.puppygit.ui.theme.Theme
- import com.catpuppyapp.puppygit.utils.AppModel
- import com.catpuppyapp.puppygit.utils.Msg
+ import com.zerostudio.idea.git.constants.LineBreak
+ import com.zerostudio.idea.git.constants.StrCons
+ import com.zerostudio.idea.git.dto.UndoStack
+@@ -16,8 +13,6 @@ import com.zerostudio.idea.git.screen.shared.FilePath
+ import com.zerostudio.idea.git.screen.shared.FuckSafFile
+ import com.zerostudio.idea.git.settings.SettingsUtil
+ import com.zerostudio.idea.git.syntaxhighlight.base.PLScope
+-import com.zerostudio.idea.git.syntaxhighlight.base.PLTheme
+-import com.zerostudio.idea.git.syntaxhighlight.base.TextMateUtil
+ import com.zerostudio.idea.git.ui.theme.Theme
+ import com.zerostudio.idea.git.utils.AppModel
+ import com.zerostudio.idea.git.utils.Msg
 @@ -32,9 +27,6 @@ import io.github.rosemoe.sora.lang.Language
  import io.github.rosemoe.sora.lang.analysis.StyleReceiver
  import io.github.rosemoe.sora.lang.styling.Span
@@ -297,25 +297,25 @@ index 8f462ac04cc0a9bce3c567c96b72c2b0274150cc..d7442e1352331ab1b029cfb4264d3d84
  
  }
  
-diff --git a/core/git/src/main/java/com/catpuppyapp/puppygit/syntaxhighlight/hunk/HunkSyntaxHighlighter.kt b/core/git/src/main/java/com/catpuppyapp/puppygit/syntaxhighlight/hunk/HunkSyntaxHighlighter.kt
+diff --git a/core/git/src/main/java/com/zerostudio/idea/git/syntaxhighlight/hunk/HunkSyntaxHighlighter.kt b/core/git/src/main/java/com/zerostudio/idea/git/syntaxhighlight/hunk/HunkSyntaxHighlighter.kt
 index f94853344a872782c281acc8ed6fa732fcba222e..615e64f8abad925fe8bd563c7929db8336c01ca0 100644
---- a/core/git/src/main/java/com/catpuppyapp/puppygit/syntaxhighlight/hunk/HunkSyntaxHighlighter.kt
-+++ b/core/git/src/main/java/com/catpuppyapp/puppygit/syntaxhighlight/hunk/HunkSyntaxHighlighter.kt
+--- a/core/git/src/main/java/com/zerostudio/idea/git/syntaxhighlight/hunk/HunkSyntaxHighlighter.kt
++++ b/core/git/src/main/java/com/zerostudio/idea/git/syntaxhighlight/hunk/HunkSyntaxHighlighter.kt
 @@ -1,123 +1,22 @@
- package com.catpuppyapp.puppygit.syntaxhighlight.hunk
+ package com.zerostudio.idea.git.syntaxhighlight.hunk
  
 -import android.content.Context
 -import android.os.Bundle
  import androidx.annotation.WorkerThread
  import androidx.compose.ui.text.SpanStyle
- import com.catpuppyapp.puppygit.git.PuppyHunkAndLines
- import com.catpuppyapp.puppygit.msg.OneTimeToast
- import com.catpuppyapp.puppygit.syntaxhighlight.base.PLScope
--import com.catpuppyapp.puppygit.syntaxhighlight.base.TextMateUtil
--import com.catpuppyapp.puppygit.utils.AppModel
--import com.catpuppyapp.puppygit.utils.MyLog
--import com.catpuppyapp.puppygit.utils.doJobThenOffLoading
--import com.catpuppyapp.puppygit.utils.forEachIndexedBetter
+ import com.zerostudio.idea.git.git.PuppyHunkAndLines
+ import com.zerostudio.idea.git.msg.OneTimeToast
+ import com.zerostudio.idea.git.syntaxhighlight.base.PLScope
+-import com.zerostudio.idea.git.syntaxhighlight.base.TextMateUtil
+-import com.zerostudio.idea.git.utils.AppModel
+-import com.zerostudio.idea.git.utils.MyLog
+-import com.zerostudio.idea.git.utils.doJobThenOffLoading
+-import com.zerostudio.idea.git.utils.forEachIndexedBetter
 -import io.github.rosemoe.sora.lang.styling.Styles
 -import io.github.rosemoe.sora.langs.textmate.TextMateLanguage
 -import io.github.rosemoe.sora.text.Content
@@ -436,22 +436,22 @@ index f94853344a872782c281acc8ed6fa732fcba222e..615e64f8abad925fe8bd563c7929db83
 -    val style: SpanStyle,
 -)
 +data class LineStylePart(val start: Int, val end: Int, val style: SpanStyle)
-diff --git a/core/git/src/main/java/com/catpuppyapp/puppygit/syntaxhighlight/markdown/MarkDownSyntaxHighlighter.kt b/core/git/src/main/java/com/catpuppyapp/puppygit/syntaxhighlight/markdown/MarkDownSyntaxHighlighter.kt
+diff --git a/core/git/src/main/java/com/zerostudio/idea/git/syntaxhighlight/markdown/MarkDownSyntaxHighlighter.kt b/core/git/src/main/java/com/zerostudio/idea/git/syntaxhighlight/markdown/MarkDownSyntaxHighlighter.kt
 index a6f31f0a50beee6f2ab74457d535e8261612e7d9..1cc8be0de35a6d461f62e20764f551f901d41042 100644
---- a/core/git/src/main/java/com/catpuppyapp/puppygit/syntaxhighlight/markdown/MarkDownSyntaxHighlighter.kt
-+++ b/core/git/src/main/java/com/catpuppyapp/puppygit/syntaxhighlight/markdown/MarkDownSyntaxHighlighter.kt
+--- a/core/git/src/main/java/com/zerostudio/idea/git/syntaxhighlight/markdown/MarkDownSyntaxHighlighter.kt
++++ b/core/git/src/main/java/com/zerostudio/idea/git/syntaxhighlight/markdown/MarkDownSyntaxHighlighter.kt
 @@ -1,81 +1,17 @@
- package com.catpuppyapp.puppygit.syntaxhighlight.markdown
+ package com.zerostudio.idea.git.syntaxhighlight.markdown
  
 -import android.content.Context
 -import android.os.Bundle
  import androidx.compose.ui.text.AnnotatedString
--import com.catpuppyapp.puppygit.syntaxhighlight.base.PLScope
--import com.catpuppyapp.puppygit.syntaxhighlight.base.PLTheme
--import com.catpuppyapp.puppygit.syntaxhighlight.base.TextMateUtil
--import com.catpuppyapp.puppygit.utils.AppModel
--import com.catpuppyapp.puppygit.utils.MyLog
--import com.catpuppyapp.puppygit.utils.doJobThenOffLoading
+-import com.zerostudio.idea.git.syntaxhighlight.base.PLScope
+-import com.zerostudio.idea.git.syntaxhighlight.base.PLTheme
+-import com.zerostudio.idea.git.syntaxhighlight.base.TextMateUtil
+-import com.zerostudio.idea.git.utils.AppModel
+-import com.zerostudio.idea.git.utils.MyLog
+-import com.zerostudio.idea.git.utils.doJobThenOffLoading
 -import io.github.rosemoe.sora.langs.textmate.TextMateLanguage
 -import io.github.rosemoe.sora.text.Content
 -import io.github.rosemoe.sora.text.ContentReference
@@ -529,18 +529,18 @@ index a6f31f0a50beee6f2ab74457d535e8261612e7d9..1cc8be0de35a6d461f62e20764f551f9
 +    fun cleanOldLanguage() = Unit
  }
 -
-diff --git a/core/git/src/main/java/com/catpuppyapp/puppygit/ui/theme/Theme.kt b/core/git/src/main/java/com/catpuppyapp/puppygit/ui/theme/Theme.kt
+diff --git a/core/git/src/main/java/com/zerostudio/idea/git/ui/theme/Theme.kt b/core/git/src/main/java/com/zerostudio/idea/git/ui/theme/Theme.kt
 index 8917f1d50181940f901240379f85765240604277..95f2b2145bae1dcf04165ee17f10b1d0c46418e0 100644
---- a/core/git/src/main/java/com/catpuppyapp/puppygit/ui/theme/Theme.kt
-+++ b/core/git/src/main/java/com/catpuppyapp/puppygit/ui/theme/Theme.kt
+--- a/core/git/src/main/java/com/zerostudio/idea/git/ui/theme/Theme.kt
++++ b/core/git/src/main/java/com/zerostudio/idea/git/ui/theme/Theme.kt
 @@ -21,7 +21,6 @@ import androidx.compose.ui.platform.LocalView
  import androidx.core.view.WindowCompat
- import com.catpuppyapp.puppygit.play.pro.R
- import com.catpuppyapp.puppygit.activity.findActivity
--import com.catpuppyapp.puppygit.syntaxhighlight.base.TextMateUtil
- import com.catpuppyapp.puppygit.utils.MyLog
- import com.catpuppyapp.puppygit.utils.pref.PrefMan
- import com.catpuppyapp.puppygit.utils.pref.PrefUtil
+ import com.zerostudio.idea.git.R
+ import com.zerostudio.idea.git.activity.findActivity
+-import com.zerostudio.idea.git.syntaxhighlight.base.TextMateUtil
+ import com.zerostudio.idea.git.utils.MyLog
+ import com.zerostudio.idea.git.utils.pref.PrefMan
+ import com.zerostudio.idea.git.utils.pref.PrefUtil
 @@ -169,8 +168,6 @@ fun PuppyGitAndroidTheme(
      }
  

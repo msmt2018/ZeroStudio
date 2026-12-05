@@ -8,18 +8,18 @@ Subject: [PATCH 42/49] refactor(core:git): remove file-manager and editor
  .../catpuppyapp/puppygit/utils/AppModel.kt    | 46 -------------------
  1 file changed, 46 deletions(-)
 
-diff --git a/core/git/src/main/java/com/catpuppyapp/puppygit/utils/AppModel.kt b/core/git/src/main/java/com/catpuppyapp/puppygit/utils/AppModel.kt
+diff --git a/core/git/src/main/java/com/zerostudio/idea/git/utils/AppModel.kt b/core/git/src/main/java/com/zerostudio/idea/git/utils/AppModel.kt
 index 11481ad2b0f0413e7591dc361e5d13ac6753c393..765492f0c70a250f3ffe9cb373f00bfa9a64dafd 100644
---- a/core/git/src/main/java/com/catpuppyapp/puppygit/utils/AppModel.kt
-+++ b/core/git/src/main/java/com/catpuppyapp/puppygit/utils/AppModel.kt
-@@ -41,8 +41,6 @@ import com.catpuppyapp.puppygit.utils.cert.CertMan
- import com.catpuppyapp.puppygit.utils.encrypt.MasterPassUtil
- import com.catpuppyapp.puppygit.utils.pref.PrefMan
- import com.catpuppyapp.puppygit.utils.pref.PrefUtil
--import com.catpuppyapp.puppygit.utils.saf.SafUtil
--import com.catpuppyapp.puppygit.utils.storagepaths.StoragePathsMan
- import com.catpuppyapp.puppygit.utils.time.TimeZoneMode
- import com.catpuppyapp.puppygit.utils.time.TimeZoneUtil
+--- a/core/git/src/main/java/com/zerostudio/idea/git/utils/AppModel.kt
++++ b/core/git/src/main/java/com/zerostudio/idea/git/utils/AppModel.kt
+@@ -41,8 +41,6 @@ import com.zerostudio.idea.git.utils.cert.CertMan
+ import com.zerostudio.idea.git.utils.encrypt.MasterPassUtil
+ import com.zerostudio.idea.git.utils.pref.PrefMan
+ import com.zerostudio.idea.git.utils.pref.PrefUtil
+-import com.zerostudio.idea.git.utils.saf.SafUtil
+-import com.zerostudio.idea.git.utils.storagepaths.StoragePathsMan
+ import com.zerostudio.idea.git.utils.time.TimeZoneMode
+ import com.zerostudio.idea.git.utils.time.TimeZoneUtil
  import com.github.git24j.core.Libgit2
 @@ -186,8 +184,6 @@ object AppModel {
  

@@ -5,22 +5,22 @@ Subject: [PATCH 22/49] refactor(core:git): make commit DTO independent of UI
  and theme
 
 ---
- .../com/catpuppyapp/puppygit/git/CommitDto.kt | 163 +++++-------------
+ .../com/zerostudio/idea/git/git/CommitDto.kt | 163 +++++-------------
  1 file changed, 42 insertions(+), 121 deletions(-)
 
-diff --git a/core/git/src/main/java/com/catpuppyapp/puppygit/git/CommitDto.kt b/core/git/src/main/java/com/catpuppyapp/puppygit/git/CommitDto.kt
+diff --git a/core/git/src/main/java/com/zerostudio/idea/git/git/CommitDto.kt b/core/git/src/main/java/com/zerostudio/idea/git/git/CommitDto.kt
 index d30946da529d447658a712524deb72f27361beb1..61160d0d9b1f34d327bf91bab63d1b3ae2185df8 100644
---- a/core/git/src/main/java/com/catpuppyapp/puppygit/git/CommitDto.kt
-+++ b/core/git/src/main/java/com/catpuppyapp/puppygit/git/CommitDto.kt
+--- a/core/git/src/main/java/com/zerostudio/idea/git/git/CommitDto.kt
++++ b/core/git/src/main/java/com/zerostudio/idea/git/git/CommitDto.kt
 @@ -1,136 +1,57 @@
- package com.catpuppyapp.puppygit.git
+ package com.zerostudio.idea.git.git
  
 -import android.content.Context
--import com.catpuppyapp.puppygit.play.pro.R
--import com.catpuppyapp.puppygit.settings.AppSettings
- import com.catpuppyapp.puppygit.utils.Libgit2Helper
--import com.catpuppyapp.puppygit.utils.formatMinutesToUtc
--import com.catpuppyapp.puppygit.utils.readTimeZoneOffsetInMinutesFromSettingsOrDefault
+-import com.zerostudio.idea.git.R
+-import com.zerostudio.idea.git.settings.AppSettings
+ import com.zerostudio.idea.git.utils.Libgit2Helper
+-import com.zerostudio.idea.git.utils.formatMinutesToUtc
+-import com.zerostudio.idea.git.utils.readTimeZoneOffsetInMinutesFromSettingsOrDefault
  
 -data class CommitDto (
 -    var oidStr: String="",

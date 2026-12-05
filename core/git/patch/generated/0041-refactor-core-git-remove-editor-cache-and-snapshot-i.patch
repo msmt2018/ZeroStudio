@@ -8,22 +8,22 @@ Subject: [PATCH 41/49] refactor(core:git): remove editor cache and snapshot
  .../catpuppyapp/puppygit/utils/AppModel.kt    | 43 -------------------
  1 file changed, 43 deletions(-)
 
-diff --git a/core/git/src/main/java/com/catpuppyapp/puppygit/utils/AppModel.kt b/core/git/src/main/java/com/catpuppyapp/puppygit/utils/AppModel.kt
+diff --git a/core/git/src/main/java/com/zerostudio/idea/git/utils/AppModel.kt b/core/git/src/main/java/com/zerostudio/idea/git/utils/AppModel.kt
 index f3f41471712a5bf78362c93d78d4d87e9def3bce..11481ad2b0f0413e7591dc361e5d13ac6753c393 100644
---- a/core/git/src/main/java/com/catpuppyapp/puppygit/utils/AppModel.kt
-+++ b/core/git/src/main/java/com/catpuppyapp/puppygit/utils/AppModel.kt
-@@ -39,11 +39,9 @@ import com.catpuppyapp.puppygit.utils.cache.Cache
- import com.catpuppyapp.puppygit.utils.cache.CommitCache
- import com.catpuppyapp.puppygit.utils.cert.CertMan
- import com.catpuppyapp.puppygit.utils.encrypt.MasterPassUtil
--import com.catpuppyapp.puppygit.utils.fileopenhistory.FileOpenHistoryMan
- import com.catpuppyapp.puppygit.utils.pref.PrefMan
- import com.catpuppyapp.puppygit.utils.pref.PrefUtil
- import com.catpuppyapp.puppygit.utils.saf.SafUtil
--import com.catpuppyapp.puppygit.utils.snapshot.SnapshotUtil
- import com.catpuppyapp.puppygit.utils.storagepaths.StoragePathsMan
- import com.catpuppyapp.puppygit.utils.time.TimeZoneMode
- import com.catpuppyapp.puppygit.utils.time.TimeZoneUtil
+--- a/core/git/src/main/java/com/zerostudio/idea/git/utils/AppModel.kt
++++ b/core/git/src/main/java/com/zerostudio/idea/git/utils/AppModel.kt
+@@ -39,11 +39,9 @@ import com.zerostudio.idea.git.utils.cache.Cache
+ import com.zerostudio.idea.git.utils.cache.CommitCache
+ import com.zerostudio.idea.git.utils.cert.CertMan
+ import com.zerostudio.idea.git.utils.encrypt.MasterPassUtil
+-import com.zerostudio.idea.git.utils.fileopenhistory.FileOpenHistoryMan
+ import com.zerostudio.idea.git.utils.pref.PrefMan
+ import com.zerostudio.idea.git.utils.pref.PrefUtil
+ import com.zerostudio.idea.git.utils.saf.SafUtil
+-import com.zerostudio.idea.git.utils.snapshot.SnapshotUtil
+ import com.zerostudio.idea.git.utils.storagepaths.StoragePathsMan
+ import com.zerostudio.idea.git.utils.time.TimeZoneMode
+ import com.zerostudio.idea.git.utils.time.TimeZoneUtil
 @@ -530,47 +528,6 @@ object AppModel {
  
  

@@ -5,22 +5,22 @@ Subject: [PATCH 48/49] refactor(core/git): remove app presentation imports
  from remote DTO
 
 ---
- .../com/catpuppyapp/puppygit/dto/RemoteDtoForCredential.kt     | 3 ---
+ .../com/zerostudio/idea/git/dto/RemoteDtoForCredential.kt     | 3 ---
  1 file changed, 3 deletions(-)
 
-diff --git a/core/git/src/main/java/com/catpuppyapp/puppygit/dto/RemoteDtoForCredential.kt b/core/git/src/main/java/com/catpuppyapp/puppygit/dto/RemoteDtoForCredential.kt
+diff --git a/core/git/src/main/java/com/zerostudio/idea/git/dto/RemoteDtoForCredential.kt b/core/git/src/main/java/com/zerostudio/idea/git/dto/RemoteDtoForCredential.kt
 index 1b5059daa9e9aecf5271ca41009a6a0c017a65bc..9588721404f27f51e484ca91fa65e4d1465a77df 100644
---- a/core/git/src/main/java/com/catpuppyapp/puppygit/dto/RemoteDtoForCredential.kt
-+++ b/core/git/src/main/java/com/catpuppyapp/puppygit/dto/RemoteDtoForCredential.kt
+--- a/core/git/src/main/java/com/zerostudio/idea/git/dto/RemoteDtoForCredential.kt
++++ b/core/git/src/main/java/com/zerostudio/idea/git/dto/RemoteDtoForCredential.kt
 @@ -1,11 +1,8 @@
- package com.catpuppyapp.puppygit.dto
+ package com.zerostudio.idea.git.dto
  
 -import android.content.Context
  import androidx.room.Ignore
- import com.catpuppyapp.puppygit.constants.Cons
- import com.catpuppyapp.puppygit.constants.SpecialCredential
--import com.catpuppyapp.puppygit.play.pro.R
--import com.catpuppyapp.puppygit.utils.AppModel
+ import com.zerostudio.idea.git.constants.Cons
+ import com.zerostudio.idea.git.constants.SpecialCredential
+-import com.zerostudio.idea.git.R
+-import com.zerostudio.idea.git.utils.AppModel
  
  /*
      select rem.remoteName as remoteName, rem.id as remoteId,

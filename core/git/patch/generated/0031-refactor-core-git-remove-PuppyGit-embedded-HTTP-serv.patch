@@ -6,45 +6,45 @@ Subject: [PATCH 31/49] refactor(core:git): remove PuppyGit embedded HTTP
 
 ---
  .../catpuppyapp/puppygit/server/HttpServer.kt | 971 ------------------
- .../com/catpuppyapp/puppygit/server/Result.kt |  30 -
+ .../com/zerostudio/idea/git/server/Result.kt |  30 -
  .../puppygit/server/bean/ApiBean.kt           |  18 -
  .../puppygit/server/bean/ConfigBean.kt        |  14 -
  .../server/bean/NotificationSender.kt         |   8 -
  5 files changed, 1041 deletions(-)
- delete mode 100644 core/git/src/main/java/com/catpuppyapp/puppygit/server/HttpServer.kt
- delete mode 100644 core/git/src/main/java/com/catpuppyapp/puppygit/server/Result.kt
- delete mode 100644 core/git/src/main/java/com/catpuppyapp/puppygit/server/bean/ApiBean.kt
- delete mode 100644 core/git/src/main/java/com/catpuppyapp/puppygit/server/bean/ConfigBean.kt
- delete mode 100644 core/git/src/main/java/com/catpuppyapp/puppygit/server/bean/NotificationSender.kt
+ delete mode 100644 core/git/src/main/java/com/zerostudio/idea/git/server/HttpServer.kt
+ delete mode 100644 core/git/src/main/java/com/zerostudio/idea/git/server/Result.kt
+ delete mode 100644 core/git/src/main/java/com/zerostudio/idea/git/server/bean/ApiBean.kt
+ delete mode 100644 core/git/src/main/java/com/zerostudio/idea/git/server/bean/ConfigBean.kt
+ delete mode 100644 core/git/src/main/java/com/zerostudio/idea/git/server/bean/NotificationSender.kt
 
-diff --git a/core/git/src/main/java/com/catpuppyapp/puppygit/server/HttpServer.kt b/core/git/src/main/java/com/catpuppyapp/puppygit/server/HttpServer.kt
+diff --git a/core/git/src/main/java/com/zerostudio/idea/git/server/HttpServer.kt b/core/git/src/main/java/com/zerostudio/idea/git/server/HttpServer.kt
 deleted file mode 100644
 index 2be9c0ed4785e8ca0f6b68e81b83bb6797c16c09..0000000000000000000000000000000000000000
---- a/core/git/src/main/java/com/catpuppyapp/puppygit/server/HttpServer.kt
+--- a/core/git/src/main/java/com/zerostudio/idea/git/server/HttpServer.kt
 +++ /dev/null
 @@ -1,971 +0,0 @@
--package com.catpuppyapp.puppygit.server
+-package com.zerostudio.idea.git.server
 -
--import com.catpuppyapp.puppygit.constants.Cons
--import com.catpuppyapp.puppygit.data.entity.RepoEntity
--import com.catpuppyapp.puppygit.etc.Ret
--import com.catpuppyapp.puppygit.notification.HttpServiceExecuteNotify
--import com.catpuppyapp.puppygit.notification.base.ServiceNotify
--import com.catpuppyapp.puppygit.notification.util.NotifyUtil
--import com.catpuppyapp.puppygit.server.bean.NotificationSender
--import com.catpuppyapp.puppygit.settings.AppSettings
--import com.catpuppyapp.puppygit.settings.SettingsUtil
--import com.catpuppyapp.puppygit.utils.AppModel
--import com.catpuppyapp.puppygit.utils.MyLog
--import com.catpuppyapp.puppygit.utils.NetUtil
--import com.catpuppyapp.puppygit.utils.RepoActUtil
--import com.catpuppyapp.puppygit.utils.cache.NotifySenderMap
--import com.catpuppyapp.puppygit.utils.createAndInsertError
--import com.catpuppyapp.puppygit.utils.doJobThenOffLoading
--import com.catpuppyapp.puppygit.utils.forEachBetter
--import com.catpuppyapp.puppygit.utils.genHttpHostPortStr
--import com.catpuppyapp.puppygit.utils.generateRandomString
--import com.catpuppyapp.puppygit.utils.pref.PrefUtil
+-import com.zerostudio.idea.git.constants.Cons
+-import com.zerostudio.idea.git.data.entity.RepoEntity
+-import com.zerostudio.idea.git.etc.Ret
+-import com.zerostudio.idea.git.notification.HttpServiceExecuteNotify
+-import com.zerostudio.idea.git.notification.base.ServiceNotify
+-import com.zerostudio.idea.git.notification.util.NotifyUtil
+-import com.zerostudio.idea.git.server.bean.NotificationSender
+-import com.zerostudio.idea.git.settings.AppSettings
+-import com.zerostudio.idea.git.settings.SettingsUtil
+-import com.zerostudio.idea.git.utils.AppModel
+-import com.zerostudio.idea.git.utils.MyLog
+-import com.zerostudio.idea.git.utils.NetUtil
+-import com.zerostudio.idea.git.utils.RepoActUtil
+-import com.zerostudio.idea.git.utils.cache.NotifySenderMap
+-import com.zerostudio.idea.git.utils.createAndInsertError
+-import com.zerostudio.idea.git.utils.doJobThenOffLoading
+-import com.zerostudio.idea.git.utils.forEachBetter
+-import com.zerostudio.idea.git.utils.genHttpHostPortStr
+-import com.zerostudio.idea.git.utils.generateRandomString
+-import com.zerostudio.idea.git.utils.pref.PrefUtil
 -import io.ktor.serialization.kotlinx.json.json
 -import io.ktor.server.application.install
 -import io.ktor.server.engine.EmbeddedServer
@@ -994,13 +994,13 @@ index 2be9c0ed4785e8ca0f6b68e81b83bb6797c16c09..00000000000000000000000000000000
 -    MyLog.d(TAG, "#isHttpServerOnline: test url '$targetUrl', success=$success")
 -    return success
 -}
-diff --git a/core/git/src/main/java/com/catpuppyapp/puppygit/server/Result.kt b/core/git/src/main/java/com/catpuppyapp/puppygit/server/Result.kt
+diff --git a/core/git/src/main/java/com/zerostudio/idea/git/server/Result.kt b/core/git/src/main/java/com/zerostudio/idea/git/server/Result.kt
 deleted file mode 100644
 index f7e2d7f803571d6ad8a96a03052d6166656d1c57..0000000000000000000000000000000000000000
---- a/core/git/src/main/java/com/catpuppyapp/puppygit/server/Result.kt
+--- a/core/git/src/main/java/com/zerostudio/idea/git/server/Result.kt
 +++ /dev/null
 @@ -1,30 +0,0 @@
--package com.catpuppyapp.puppygit.server
+-package com.zerostudio.idea.git.server
 -
 -import kotlinx.serialization.Serializable
 -
@@ -1030,13 +1030,13 @@ index f7e2d7f803571d6ad8a96a03052d6166656d1c57..00000000000000000000000000000000
 -    // other err code maybe，100往后加
 -    // val otehrErr = 101
 -}
-diff --git a/core/git/src/main/java/com/catpuppyapp/puppygit/server/bean/ApiBean.kt b/core/git/src/main/java/com/catpuppyapp/puppygit/server/bean/ApiBean.kt
+diff --git a/core/git/src/main/java/com/zerostudio/idea/git/server/bean/ApiBean.kt b/core/git/src/main/java/com/zerostudio/idea/git/server/bean/ApiBean.kt
 deleted file mode 100644
 index 6069e371877a8443fb225183e6afb5f4f5ab8fde..0000000000000000000000000000000000000000
---- a/core/git/src/main/java/com/catpuppyapp/puppygit/server/bean/ApiBean.kt
+--- a/core/git/src/main/java/com/zerostudio/idea/git/server/bean/ApiBean.kt
 +++ /dev/null
 @@ -1,18 +0,0 @@
--package com.catpuppyapp.puppygit.server.bean
+-package com.zerostudio.idea.git.server.bean
 -
 -import kotlinx.serialization.Serializable
 -
@@ -1054,13 +1054,13 @@ index 6069e371877a8443fb225183e6afb5f4f5ab8fde..00000000000000000000000000000000
 -    val push_example:String = "",
 -    val sync_example:String = "",
 -)
-diff --git a/core/git/src/main/java/com/catpuppyapp/puppygit/server/bean/ConfigBean.kt b/core/git/src/main/java/com/catpuppyapp/puppygit/server/bean/ConfigBean.kt
+diff --git a/core/git/src/main/java/com/zerostudio/idea/git/server/bean/ConfigBean.kt b/core/git/src/main/java/com/zerostudio/idea/git/server/bean/ConfigBean.kt
 deleted file mode 100644
 index d7faff1c700cf1ad65ed49634110574542d63c3b..0000000000000000000000000000000000000000
---- a/core/git/src/main/java/com/catpuppyapp/puppygit/server/bean/ConfigBean.kt
+--- a/core/git/src/main/java/com/zerostudio/idea/git/server/bean/ConfigBean.kt
 +++ /dev/null
 @@ -1,14 +0,0 @@
--package com.catpuppyapp.puppygit.server.bean
+-package com.zerostudio.idea.git.server.bean
 -
 -import kotlinx.serialization.Serializable
 -
@@ -1074,13 +1074,13 @@ index d7faff1c700cf1ad65ed49634110574542d63c3b..00000000000000000000000000000000
 -    val repoId:String,
 -    val api: ApiBean
 -)
-diff --git a/core/git/src/main/java/com/catpuppyapp/puppygit/server/bean/NotificationSender.kt b/core/git/src/main/java/com/catpuppyapp/puppygit/server/bean/NotificationSender.kt
+diff --git a/core/git/src/main/java/com/zerostudio/idea/git/server/bean/NotificationSender.kt b/core/git/src/main/java/com/zerostudio/idea/git/server/bean/NotificationSender.kt
 deleted file mode 100644
 index f8bcdbfa9a7a692e6e5f12c1e760068bc723331f..0000000000000000000000000000000000000000
---- a/core/git/src/main/java/com/catpuppyapp/puppygit/server/bean/NotificationSender.kt
+--- a/core/git/src/main/java/com/zerostudio/idea/git/server/bean/NotificationSender.kt
 +++ /dev/null
 @@ -1,8 +0,0 @@
--package com.catpuppyapp.puppygit.server.bean
+-package com.zerostudio.idea.git.server.bean
 -
 -class NotificationSender (
 -    val sendErrNotification:((title:String, msg:String, startPage:Int, startRepoId:String)->Unit)?=null,

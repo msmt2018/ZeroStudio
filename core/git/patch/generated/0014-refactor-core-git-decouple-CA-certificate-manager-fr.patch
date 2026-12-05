@@ -8,22 +8,22 @@ Subject: [PATCH 14/49] refactor(core:git): decouple CA certificate manager
  .../puppygit/utils/cert/CertMan.kt            | 199 ++++++------------
  1 file changed, 70 insertions(+), 129 deletions(-)
 
-diff --git a/core/git/src/main/java/com/catpuppyapp/puppygit/utils/cert/CertMan.kt b/core/git/src/main/java/com/catpuppyapp/puppygit/utils/cert/CertMan.kt
+diff --git a/core/git/src/main/java/com/zerostudio/idea/git/utils/cert/CertMan.kt b/core/git/src/main/java/com/zerostudio/idea/git/utils/cert/CertMan.kt
 index 5a3cf4b7c58c2ea150009abf65900b0c49faa048..3c45d08f07331d2256b59b2b978c576e9d31ec46 100644
---- a/core/git/src/main/java/com/catpuppyapp/puppygit/utils/cert/CertMan.kt
-+++ b/core/git/src/main/java/com/catpuppyapp/puppygit/utils/cert/CertMan.kt
+--- a/core/git/src/main/java/com/zerostudio/idea/git/utils/cert/CertMan.kt
++++ b/core/git/src/main/java/com/zerostudio/idea/git/utils/cert/CertMan.kt
 @@ -1,175 +1,116 @@
- package com.catpuppyapp.puppygit.utils.cert
+ package com.zerostudio.idea.git.utils.cert
  
  import android.content.Context
 +import android.util.Log
- import com.catpuppyapp.puppygit.etc.CertSaver
--import com.catpuppyapp.puppygit.play.pro.R
--import com.catpuppyapp.puppygit.utils.FsUtils
--import com.catpuppyapp.puppygit.utils.Msg
--import com.catpuppyapp.puppygit.utils.MyLog
--import com.catpuppyapp.puppygit.utils.readIntVersionFromFile
--import com.catpuppyapp.puppygit.utils.writeIntVersionToFile
+ import com.zerostudio.idea.git.etc.CertSaver
+-import com.zerostudio.idea.git.R
+-import com.zerostudio.idea.git.utils.FsUtils
+-import com.zerostudio.idea.git.utils.Msg
+-import com.zerostudio.idea.git.utils.MyLog
+-import com.zerostudio.idea.git.utils.readIntVersionFromFile
+-import com.zerostudio.idea.git.utils.writeIntVersionToFile
 +import com.zerostudio.idea.git.R
  import com.github.git24j.core.Libgit2
  import java.io.File

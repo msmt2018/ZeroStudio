@@ -42,7 +42,7 @@ import com.zerostudio.idea.view.filetree.widget.FileTree
 import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
-import com.catpuppyapp.puppygit.utils.Libgit2Helper
+import com.zerostudio.idea.git.utils.Libgit2Helper
 import com.github.git24j.core.Repository
 import com.zerostudio.idea.R
 import com.zerostudio.idea.activities.editor.EditorHandlerActivity

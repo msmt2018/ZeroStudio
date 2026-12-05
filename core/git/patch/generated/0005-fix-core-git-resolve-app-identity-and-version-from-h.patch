@@ -5,30 +5,30 @@ Subject: [PATCH 05/49] fix(core:git): resolve app identity and version from
  host package
 
 ---
- .../com/catpuppyapp/puppygit/utils/AppModel.kt | 18 +++++++++---------
+ .../com/zerostudio/idea/git/utils/AppModel.kt | 18 +++++++++---------
  1 file changed, 9 insertions(+), 9 deletions(-)
 
-diff --git a/core/git/src/main/java/com/catpuppyapp/puppygit/utils/AppModel.kt b/core/git/src/main/java/com/catpuppyapp/puppygit/utils/AppModel.kt
+diff --git a/core/git/src/main/java/com/zerostudio/idea/git/utils/AppModel.kt b/core/git/src/main/java/com/zerostudio/idea/git/utils/AppModel.kt
 index 804cb8b2d79e34147376f243199ddac0c42498c4..d0c047e2e751fa9911cd9a354be82a6065a1f450 100644
---- a/core/git/src/main/java/com/catpuppyapp/puppygit/utils/AppModel.kt
-+++ b/core/git/src/main/java/com/catpuppyapp/puppygit/utils/AppModel.kt
+--- a/core/git/src/main/java/com/zerostudio/idea/git/utils/AppModel.kt
++++ b/core/git/src/main/java/com/zerostudio/idea/git/utils/AppModel.kt
 @@ -15,7 +15,6 @@ import androidx.compose.ui.platform.LocalContext
  import androidx.compose.ui.res.vectorResource
  import androidx.navigation.NavHostController
  import androidx.navigation.compose.rememberNavController
--import com.catpuppyapp.puppygit.syntaxhighlight.base.TextMateUtil
- import com.catpuppyapp.puppygit.constants.Cons
- import com.catpuppyapp.puppygit.constants.StorageDirCons
- import com.catpuppyapp.puppygit.data.AppContainer
-@@ -27,7 +26,7 @@ import com.catpuppyapp.puppygit.dev.lfsTestPassed
- import com.catpuppyapp.puppygit.jni.LibLoader
- import com.catpuppyapp.puppygit.jni.LibgitTwo
- import com.catpuppyapp.puppygit.notification.util.NotifyUtil
--import com.catpuppyapp.puppygit.play.pro.BuildConfig
+-import com.zerostudio.idea.git.syntaxhighlight.base.TextMateUtil
+ import com.zerostudio.idea.git.constants.Cons
+ import com.zerostudio.idea.git.constants.StorageDirCons
+ import com.zerostudio.idea.git.data.AppContainer
+@@ -27,7 +26,7 @@ import com.zerostudio.idea.git.dev.lfsTestPassed
+ import com.zerostudio.idea.git.jni.LibLoader
+ import com.zerostudio.idea.git.jni.LibgitTwo
+ import com.zerostudio.idea.git.notification.util.NotifyUtil
+-import com.zerostudio.idea.git.BuildConfig
 +import androidx.core.content.pm.PackageInfoCompat
- import com.catpuppyapp.puppygit.play.pro.R
- import com.catpuppyapp.puppygit.screen.shared.SharedState
- import com.catpuppyapp.puppygit.service.HttpService
+ import com.zerostudio.idea.git.R
+ import com.zerostudio.idea.git.screen.shared.SharedState
+ import com.zerostudio.idea.git.service.HttpService
 @@ -67,7 +66,8 @@ object AppModel {
  //    private val inited_2 = mutableStateOf(false)
  //        private val inited_3 = mutableStateOf(false)

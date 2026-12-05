@@ -4,17 +4,17 @@ Date: Wed, 2 Dec 2026 02:57:32 +0800
 Subject: [PATCH 29/49] refactor(core:git): use JDK concurrent cache map
 
 ---
- .../com/catpuppyapp/puppygit/utils/cache/CacheStoreImpl.kt    | 4 ++--
+ .../com/zerostudio/idea/git/utils/cache/CacheStoreImpl.kt    | 4 ++--
  1 file changed, 2 insertions(+), 2 deletions(-)
 
-diff --git a/core/git/src/main/java/com/catpuppyapp/puppygit/utils/cache/CacheStoreImpl.kt b/core/git/src/main/java/com/catpuppyapp/puppygit/utils/cache/CacheStoreImpl.kt
+diff --git a/core/git/src/main/java/com/zerostudio/idea/git/utils/cache/CacheStoreImpl.kt b/core/git/src/main/java/com/zerostudio/idea/git/utils/cache/CacheStoreImpl.kt
 index 18312412ced0872c47d02e831a847d6451d15076..121983e9fbf4164f4296d0710f25f74fbd9ef662 100644
---- a/core/git/src/main/java/com/catpuppyapp/puppygit/utils/cache/CacheStoreImpl.kt
-+++ b/core/git/src/main/java/com/catpuppyapp/puppygit/utils/cache/CacheStoreImpl.kt
+--- a/core/git/src/main/java/com/zerostudio/idea/git/utils/cache/CacheStoreImpl.kt
++++ b/core/git/src/main/java/com/zerostudio/idea/git/utils/cache/CacheStoreImpl.kt
 @@ -1,13 +1,13 @@
- package com.catpuppyapp.puppygit.utils.cache
+ package com.zerostudio.idea.git.utils.cache
  
- import com.catpuppyapp.puppygit.utils.getShortUUID
+ import com.zerostudio.idea.git.utils.getShortUUID
 -import io.ktor.util.collections.ConcurrentMap
 +import java.util.concurrent.ConcurrentHashMap
  import kotlinx.coroutines.sync.Mutex

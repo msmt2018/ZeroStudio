@@ -7,15 +7,15 @@ Subject: [PATCH 16/49] feat(core:git): expose UI-independent SSH host
 ---
  .../puppygit/jni/SshKnownHostRequestQueue.kt  | 31 +++++++++++++++++++
  1 file changed, 31 insertions(+)
- create mode 100644 core/git/src/main/java/com/catpuppyapp/puppygit/jni/SshKnownHostRequestQueue.kt
+ create mode 100644 core/git/src/main/java/com/zerostudio/idea/git/jni/SshKnownHostRequestQueue.kt
 
-diff --git a/core/git/src/main/java/com/catpuppyapp/puppygit/jni/SshKnownHostRequestQueue.kt b/core/git/src/main/java/com/catpuppyapp/puppygit/jni/SshKnownHostRequestQueue.kt
+diff --git a/core/git/src/main/java/com/zerostudio/idea/git/jni/SshKnownHostRequestQueue.kt b/core/git/src/main/java/com/zerostudio/idea/git/jni/SshKnownHostRequestQueue.kt
 new file mode 100644
 index 0000000000000000000000000000000000000000..8bb9eabcb097ec6eae8594aa585605d2f5b45df8
 --- /dev/null
-+++ b/core/git/src/main/java/com/catpuppyapp/puppygit/jni/SshKnownHostRequestQueue.kt
++++ b/core/git/src/main/java/com/zerostudio/idea/git/jni/SshKnownHostRequestQueue.kt
 @@ -0,0 +1,31 @@
-+package com.catpuppyapp.puppygit.jni
++package com.zerostudio.idea.git.jni
 +
 +import kotlinx.coroutines.sync.Mutex
 +import kotlinx.coroutines.sync.withLock

@@ -8,31 +8,31 @@ Subject: [PATCH 23/49] refactor(core:git): remove commit graph UI coupling
  .../puppygit/utils/Libgit2Helper.kt           | 321 +++---------------
  1 file changed, 49 insertions(+), 272 deletions(-)
 
-diff --git a/core/git/src/main/java/com/catpuppyapp/puppygit/utils/Libgit2Helper.kt b/core/git/src/main/java/com/catpuppyapp/puppygit/utils/Libgit2Helper.kt
+diff --git a/core/git/src/main/java/com/zerostudio/idea/git/utils/Libgit2Helper.kt b/core/git/src/main/java/com/zerostudio/idea/git/utils/Libgit2Helper.kt
 index a71dac337a4341faf3aedc19c25e1b31418a796d..2dab422b470528ab8879ee135a34968390b942ef 100644
---- a/core/git/src/main/java/com/catpuppyapp/puppygit/utils/Libgit2Helper.kt
-+++ b/core/git/src/main/java/com/catpuppyapp/puppygit/utils/Libgit2Helper.kt
-@@ -8,7 +8,6 @@ import com.catpuppyapp.puppygit.data.entity.RepoEntity
- import com.catpuppyapp.puppygit.data.repository.CredentialRepository
- import com.catpuppyapp.puppygit.data.repository.RemoteRepository
- import com.catpuppyapp.puppygit.data.repository.RepoRepository
--import com.catpuppyapp.puppygit.dev.DevFeature
- import com.catpuppyapp.puppygit.dto.Box
- import com.catpuppyapp.puppygit.dto.RemoteDto
- import com.catpuppyapp.puppygit.dto.createCommitDto
-@@ -22,7 +21,6 @@ import com.catpuppyapp.puppygit.git.CommitDto
- import com.catpuppyapp.puppygit.git.GitDiffItem
- import com.catpuppyapp.puppygit.git.GitDiffHunkAndLines
- import com.catpuppyapp.puppygit.git.GitDiffLine
--import com.catpuppyapp.puppygit.git.DrawCommitNode
- import com.catpuppyapp.puppygit.git.FileHistoryDto
- import com.catpuppyapp.puppygit.git.IgnoreItem
- import com.catpuppyapp.puppygit.git.PatchFile
-@@ -48,7 +46,6 @@ import com.catpuppyapp.puppygit.settings.SettingsUtil
- import com.catpuppyapp.puppygit.template.CommitMsgTemplateUtil
- import com.catpuppyapp.puppygit.utils.cache.CommitCache
- import com.catpuppyapp.puppygit.utils.pref.PrefMan
--import com.catpuppyapp.puppygit.utils.state.CustomBoxSaveable
+--- a/core/git/src/main/java/com/zerostudio/idea/git/utils/Libgit2Helper.kt
++++ b/core/git/src/main/java/com/zerostudio/idea/git/utils/Libgit2Helper.kt
+@@ -8,7 +8,6 @@ import com.zerostudio.idea.git.data.entity.RepoEntity
+ import com.zerostudio.idea.git.data.repository.CredentialRepository
+ import com.zerostudio.idea.git.data.repository.RemoteRepository
+ import com.zerostudio.idea.git.data.repository.RepoRepository
+-import com.zerostudio.idea.git.dev.DevFeature
+ import com.zerostudio.idea.git.dto.Box
+ import com.zerostudio.idea.git.dto.RemoteDto
+ import com.zerostudio.idea.git.dto.createCommitDto
+@@ -22,7 +21,6 @@ import com.zerostudio.idea.git.git.CommitDto
+ import com.zerostudio.idea.git.git.GitDiffItem
+ import com.zerostudio.idea.git.git.GitDiffHunkAndLines
+ import com.zerostudio.idea.git.git.GitDiffLine
+-import com.zerostudio.idea.git.git.DrawCommitNode
+ import com.zerostudio.idea.git.git.FileHistoryDto
+ import com.zerostudio.idea.git.git.IgnoreItem
+ import com.zerostudio.idea.git.git.PatchFile
+@@ -48,7 +46,6 @@ import com.zerostudio.idea.git.settings.SettingsUtil
+ import com.zerostudio.idea.git.template.CommitMsgTemplateUtil
+ import com.zerostudio.idea.git.utils.cache.CommitCache
+ import com.zerostudio.idea.git.utils.pref.PrefMan
+-import com.zerostudio.idea.git.utils.state.CustomBoxSaveable
  import com.github.git24j.core.AnnotatedCommit
  import com.github.git24j.core.Apply
  import com.github.git24j.core.Blob

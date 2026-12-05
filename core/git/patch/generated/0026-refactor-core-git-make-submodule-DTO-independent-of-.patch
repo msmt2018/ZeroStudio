@@ -8,19 +8,19 @@ Subject: [PATCH 26/49] refactor(core:git): make submodule DTO independent of
  .../catpuppyapp/puppygit/git/SubmoduleDto.kt  | 79 +++++--------------
  1 file changed, 19 insertions(+), 60 deletions(-)
 
-diff --git a/core/git/src/main/java/com/catpuppyapp/puppygit/git/SubmoduleDto.kt b/core/git/src/main/java/com/catpuppyapp/puppygit/git/SubmoduleDto.kt
+diff --git a/core/git/src/main/java/com/zerostudio/idea/git/git/SubmoduleDto.kt b/core/git/src/main/java/com/zerostudio/idea/git/git/SubmoduleDto.kt
 index a418766309f2c7ce031977192d9e627fa89b369e..9753f7c15a08a8badfd53bc0b74812ef2a66bf7a 100644
---- a/core/git/src/main/java/com/catpuppyapp/puppygit/git/SubmoduleDto.kt
-+++ b/core/git/src/main/java/com/catpuppyapp/puppygit/git/SubmoduleDto.kt
+--- a/core/git/src/main/java/com/zerostudio/idea/git/git/SubmoduleDto.kt
++++ b/core/git/src/main/java/com/zerostudio/idea/git/git/SubmoduleDto.kt
 @@ -1,71 +1,30 @@
- package com.catpuppyapp.puppygit.git
+ package com.zerostudio.idea.git.git
  
 -import android.content.Context
 -import androidx.compose.ui.graphics.Color
--import com.catpuppyapp.puppygit.constants.Cons
--import com.catpuppyapp.puppygit.play.pro.R
--import com.catpuppyapp.puppygit.style.MyStyleKt
- import com.catpuppyapp.puppygit.utils.Libgit2Helper
+-import com.zerostudio.idea.git.constants.Cons
+-import com.zerostudio.idea.git.R
+-import com.zerostudio.idea.git.style.MyStyleKt
+ import com.zerostudio.idea.git.utils.Libgit2Helper
  import com.github.git24j.core.Repository
  import com.github.git24j.core.Submodule
  

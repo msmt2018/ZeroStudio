@@ -5,22 +5,22 @@ Subject: [PATCH 17/49] refactor(core:git): move SSH host verification queue
  out of screen layer
 
 ---
- .../main/java/com/catpuppyapp/puppygit/utils/Libgit2Helper.kt | 4 ++--
+ .../main/java/com/zerostudio/idea/git/utils/Libgit2Helper.kt | 4 ++--
  1 file changed, 2 insertions(+), 2 deletions(-)
 
-diff --git a/core/git/src/main/java/com/catpuppyapp/puppygit/utils/Libgit2Helper.kt b/core/git/src/main/java/com/catpuppyapp/puppygit/utils/Libgit2Helper.kt
+diff --git a/core/git/src/main/java/com/zerostudio/idea/git/utils/Libgit2Helper.kt b/core/git/src/main/java/com/zerostudio/idea/git/utils/Libgit2Helper.kt
 index 7a9cf93a90c0581ca0d29ddc4a4c55a56a1604ca..b12cf9ba22bbc0a46c2ade5efdb72ef900432133 100644
---- a/core/git/src/main/java/com/catpuppyapp/puppygit/utils/Libgit2Helper.kt
-+++ b/core/git/src/main/java/com/catpuppyapp/puppygit/utils/Libgit2Helper.kt
-@@ -40,7 +40,7 @@ import com.catpuppyapp.puppygit.jni.SaveBlobRet
- import com.catpuppyapp.puppygit.jni.SaveBlobRetCode
- import com.catpuppyapp.puppygit.jni.SshAskUserUnknownHostRequest
- import com.catpuppyapp.puppygit.play.pro.R
--import com.catpuppyapp.puppygit.screen.functions.KnownHostRequestStateMan
-+import com.catpuppyapp.puppygit.jni.SshKnownHostRequestQueue
- import com.catpuppyapp.puppygit.settings.AppSettings
- import com.catpuppyapp.puppygit.settings.SettingsUtil
- import com.catpuppyapp.puppygit.syntaxhighlight.base.PLScope
+--- a/core/git/src/main/java/com/zerostudio/idea/git/utils/Libgit2Helper.kt
++++ b/core/git/src/main/java/com/zerostudio/idea/git/utils/Libgit2Helper.kt
+@@ -40,7 +40,7 @@ import com.zerostudio.idea.git.jni.SaveBlobRet
+ import com.zerostudio.idea.git.jni.SaveBlobRetCode
+ import com.zerostudio.idea.git.jni.SshAskUserUnknownHostRequest
+ import com.zerostudio.idea.git.R
+-import com.zerostudio.idea.git.screen.functions.KnownHostRequestStateMan
++import com.zerostudio.idea.git.jni.SshKnownHostRequestQueue
+ import com.zerostudio.idea.git.settings.AppSettings
+ import com.zerostudio.idea.git.settings.SettingsUtil
+ import com.zerostudio.idea.git.syntaxhighlight.base.PLScope
 @@ -3049,7 +3049,7 @@ object Libgit2Helper {
                      MyLog.d(TAG, "unknown `SshCert` request review: $sshCert")
  

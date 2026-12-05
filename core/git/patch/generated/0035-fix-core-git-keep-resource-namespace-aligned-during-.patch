@@ -5,19 +5,19 @@ Subject: [PATCH 35/49] fix(core:git): keep resource namespace aligned during
  migration
 
 ---
- .../main/java/com/catpuppyapp/puppygit/utils/Lg2HomeUtils.kt    | 2 +-
+ .../main/java/com/zerostudio/idea/git/utils/Lg2HomeUtils.kt    | 2 +-
  1 file changed, 1 insertion(+), 1 deletion(-)
 
-diff --git a/core/git/src/main/java/com/catpuppyapp/puppygit/utils/Lg2HomeUtils.kt b/core/git/src/main/java/com/catpuppyapp/puppygit/utils/Lg2HomeUtils.kt
+diff --git a/core/git/src/main/java/com/zerostudio/idea/git/utils/Lg2HomeUtils.kt b/core/git/src/main/java/com/zerostudio/idea/git/utils/Lg2HomeUtils.kt
 index 096669a87dfe3e1edee43448d912f54f52492024..7b68e096ca416db7f53ce03db1ff7dae0d61f637 100644
---- a/core/git/src/main/java/com/catpuppyapp/puppygit/utils/Lg2HomeUtils.kt
-+++ b/core/git/src/main/java/com/catpuppyapp/puppygit/utils/Lg2HomeUtils.kt
-@@ -3,7 +3,7 @@ package com.catpuppyapp.puppygit.utils
+--- a/core/git/src/main/java/com/zerostudio/idea/git/utils/Lg2HomeUtils.kt
++++ b/core/git/src/main/java/com/zerostudio/idea/git/utils/Lg2HomeUtils.kt
+@@ -3,7 +3,7 @@ package com.zerostudio.idea.git.utils
  import android.content.Context
  import android.util.Log
- import com.catpuppyapp.puppygit.jni.SshCert
+ import com.zerostudio.idea.git.jni.SshCert
 -import com.zerostudio.idea.git.R
-+import com.catpuppyapp.puppygit.play.pro.R
++import com.zerostudio.idea.git.R
  import com.github.git24j.core.Libgit2
  import java.io.File
  

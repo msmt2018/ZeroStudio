@@ -6,20 +6,20 @@ Subject: [PATCH 49/49] refactor(core/git): remove editor-only file DTO
 ---
  .../catpuppyapp/puppygit/dto/FileSimpleDto.kt | 57 -------------------
  1 file changed, 57 deletions(-)
- delete mode 100644 core/git/src/main/java/com/catpuppyapp/puppygit/dto/FileSimpleDto.kt
+ delete mode 100644 core/git/src/main/java/com/zerostudio/idea/git/dto/FileSimpleDto.kt
 
-diff --git a/core/git/src/main/java/com/catpuppyapp/puppygit/dto/FileSimpleDto.kt b/core/git/src/main/java/com/catpuppyapp/puppygit/dto/FileSimpleDto.kt
+diff --git a/core/git/src/main/java/com/zerostudio/idea/git/dto/FileSimpleDto.kt b/core/git/src/main/java/com/zerostudio/idea/git/dto/FileSimpleDto.kt
 deleted file mode 100644
 index e85256406107c3bbc1459a38ba4c8ccd2056463d..0000000000000000000000000000000000000000
---- a/core/git/src/main/java/com/catpuppyapp/puppygit/dto/FileSimpleDto.kt
+--- a/core/git/src/main/java/com/zerostudio/idea/git/dto/FileSimpleDto.kt
 +++ /dev/null
 @@ -1,57 +0,0 @@
--package com.catpuppyapp.puppygit.dto
+-package com.zerostudio.idea.git.dto
 -
 -import android.content.Context
--import com.catpuppyapp.puppygit.screen.shared.FilePath
--import com.catpuppyapp.puppygit.screen.shared.FuckSafFile
--import com.catpuppyapp.puppygit.utils.MyLog
+-import com.zerostudio.idea.git.screen.shared.FilePath
+-import com.zerostudio.idea.git.screen.shared.FuckSafFile
+-import com.zerostudio.idea.git.utils.MyLog
 -import java.util.concurrent.TimeUnit
 -
 -private const val TAG = "FileSimpleDto"

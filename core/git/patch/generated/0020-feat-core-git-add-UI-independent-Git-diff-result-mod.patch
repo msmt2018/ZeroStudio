@@ -7,17 +7,17 @@ Subject: [PATCH 20/49] feat(core:git): add UI-independent Git diff result
 ---
  .../catpuppyapp/puppygit/git/GitDiffModels.kt | 104 ++++++++++++++++++
  1 file changed, 104 insertions(+)
- create mode 100644 core/git/src/main/java/com/catpuppyapp/puppygit/git/GitDiffModels.kt
+ create mode 100644 core/git/src/main/java/com/zerostudio/idea/git/git/GitDiffModels.kt
 
-diff --git a/core/git/src/main/java/com/catpuppyapp/puppygit/git/GitDiffModels.kt b/core/git/src/main/java/com/catpuppyapp/puppygit/git/GitDiffModels.kt
+diff --git a/core/git/src/main/java/com/zerostudio/idea/git/git/GitDiffModels.kt b/core/git/src/main/java/com/zerostudio/idea/git/git/GitDiffModels.kt
 new file mode 100644
 index 0000000000000000000000000000000000000000..94ad857cfead426e15c0cc15d96ed67481166a35
 --- /dev/null
-+++ b/core/git/src/main/java/com/catpuppyapp/puppygit/git/GitDiffModels.kt
++++ b/core/git/src/main/java/com/zerostudio/idea/git/git/GitDiffModels.kt
 @@ -0,0 +1,104 @@
-+package com.catpuppyapp.puppygit.git
++package com.zerostudio.idea.git.git
 +
-+import com.catpuppyapp.puppygit.constants.Cons
++import com.zerostudio.idea.git.constants.Cons
 +import com.github.git24j.core.Diff
 +import java.util.EnumSet
 +import java.util.TreeMap

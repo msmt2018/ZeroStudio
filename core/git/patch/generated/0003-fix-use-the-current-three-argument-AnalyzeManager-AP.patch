@@ -7,10 +7,10 @@ Subject: [PATCH 03/49] fix: use the current three-argument AnalyzeManager API
  .../puppygit/fileeditor/texteditor/state/TextEditorState.kt | 6 +++---
  1 file changed, 3 insertions(+), 3 deletions(-)
 
-diff --git a/core/git/src/main/java/com/catpuppyapp/puppygit/fileeditor/texteditor/state/TextEditorState.kt b/core/git/src/main/java/com/catpuppyapp/puppygit/fileeditor/texteditor/state/TextEditorState.kt
+diff --git a/core/git/src/main/java/com/zerostudio/idea/git/fileeditor/texteditor/state/TextEditorState.kt b/core/git/src/main/java/com/zerostudio/idea/git/fileeditor/texteditor/state/TextEditorState.kt
 index cd953ff59d50b72bb31e471ac44e2868a7799f8e..2ac1650c17bf1c604111b84c52963abbfb873d4a 100644
---- a/core/git/src/main/java/com/catpuppyapp/puppygit/fileeditor/texteditor/state/TextEditorState.kt
-+++ b/core/git/src/main/java/com/catpuppyapp/puppygit/fileeditor/texteditor/state/TextEditorState.kt
+--- a/core/git/src/main/java/com/zerostudio/idea/git/fileeditor/texteditor/state/TextEditorState.kt
++++ b/core/git/src/main/java/com/zerostudio/idea/git/fileeditor/texteditor/state/TextEditorState.kt
 @@ -2450,7 +2450,7 @@ class TextEditorState(
                  StylesUpdateRequest(
                      ignoreThis = ignoreThis,

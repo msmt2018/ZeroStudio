@@ -29,7 +29,7 @@ val stageGitEngineSources by tasks.registering(Sync::class) {
 }
 
 android {
-  val packageName = "com.catpuppyapp.puppygit.play.pro"
+  val packageName = "com.zerostudio.idea.git"
 
   namespace = packageName
   defaultConfig {

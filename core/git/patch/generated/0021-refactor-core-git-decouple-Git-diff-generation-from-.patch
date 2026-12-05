@@ -8,29 +8,29 @@ Subject: [PATCH 21/49] refactor(core:git): decouple Git diff generation from
  .../puppygit/utils/Libgit2Helper.kt            | 18 +++++++++---------
  1 file changed, 9 insertions(+), 9 deletions(-)
 
-diff --git a/core/git/src/main/java/com/catpuppyapp/puppygit/utils/Libgit2Helper.kt b/core/git/src/main/java/com/catpuppyapp/puppygit/utils/Libgit2Helper.kt
+diff --git a/core/git/src/main/java/com/zerostudio/idea/git/utils/Libgit2Helper.kt b/core/git/src/main/java/com/zerostudio/idea/git/utils/Libgit2Helper.kt
 index b12cf9ba22bbc0a46c2ade5efdb72ef900432133..a71dac337a4341faf3aedc19c25e1b31418a796d 100644
---- a/core/git/src/main/java/com/catpuppyapp/puppygit/utils/Libgit2Helper.kt
-+++ b/core/git/src/main/java/com/catpuppyapp/puppygit/utils/Libgit2Helper.kt
-@@ -19,7 +19,9 @@ import com.catpuppyapp.puppygit.etc.RepoPendingTask
- import com.catpuppyapp.puppygit.etc.Ret
- import com.catpuppyapp.puppygit.git.BranchNameAndTypeDto
- import com.catpuppyapp.puppygit.git.CommitDto
--import com.catpuppyapp.puppygit.git.DiffItemSaver
-+import com.catpuppyapp.puppygit.git.GitDiffItem
-+import com.catpuppyapp.puppygit.git.GitDiffHunkAndLines
-+import com.catpuppyapp.puppygit.git.GitDiffLine
- import com.catpuppyapp.puppygit.git.DrawCommitNode
- import com.catpuppyapp.puppygit.git.FileHistoryDto
- import com.catpuppyapp.puppygit.git.IgnoreItem
-@@ -43,7 +45,6 @@ import com.catpuppyapp.puppygit.play.pro.R
- import com.catpuppyapp.puppygit.jni.SshKnownHostRequestQueue
- import com.catpuppyapp.puppygit.settings.AppSettings
- import com.catpuppyapp.puppygit.settings.SettingsUtil
--import com.catpuppyapp.puppygit.syntaxhighlight.base.PLScope
- import com.catpuppyapp.puppygit.template.CommitMsgTemplateUtil
- import com.catpuppyapp.puppygit.utils.cache.CommitCache
- import com.catpuppyapp.puppygit.utils.pref.PrefMan
+--- a/core/git/src/main/java/com/zerostudio/idea/git/utils/Libgit2Helper.kt
++++ b/core/git/src/main/java/com/zerostudio/idea/git/utils/Libgit2Helper.kt
+@@ -19,7 +19,9 @@ import com.zerostudio.idea.git.etc.RepoPendingTask
+ import com.zerostudio.idea.git.etc.Ret
+ import com.zerostudio.idea.git.git.BranchNameAndTypeDto
+ import com.zerostudio.idea.git.git.CommitDto
+-import com.zerostudio.idea.git.git.DiffItemSaver
++import com.zerostudio.idea.git.git.GitDiffItem
++import com.zerostudio.idea.git.git.GitDiffHunkAndLines
++import com.zerostudio.idea.git.git.GitDiffLine
+ import com.zerostudio.idea.git.git.DrawCommitNode
+ import com.zerostudio.idea.git.git.FileHistoryDto
+ import com.zerostudio.idea.git.git.IgnoreItem
+@@ -43,7 +45,6 @@ import com.zerostudio.idea.git.R
+ import com.zerostudio.idea.git.jni.SshKnownHostRequestQueue
+ import com.zerostudio.idea.git.settings.AppSettings
+ import com.zerostudio.idea.git.settings.SettingsUtil
+-import com.zerostudio.idea.git.syntaxhighlight.base.PLScope
+ import com.zerostudio.idea.git.template.CommitMsgTemplateUtil
+ import com.zerostudio.idea.git.utils.cache.CommitCache
+ import com.zerostudio.idea.git.utils.pref.PrefMan
 @@ -531,7 +532,7 @@ object Libgit2Helper {
          }
      }

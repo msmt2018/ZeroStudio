@@ -5,13 +5,13 @@ Subject: [PATCH 37/49] refactor(core:git): detach runtime initialization from
  editor snapshot cleanup
 
 ---
- .../main/java/com/catpuppyapp/puppygit/utils/AppModel.kt    | 6 ++----
+ .../main/java/com/zerostudio/idea/git/utils/AppModel.kt    | 6 ++----
  1 file changed, 2 insertions(+), 4 deletions(-)
 
-diff --git a/core/git/src/main/java/com/catpuppyapp/puppygit/utils/AppModel.kt b/core/git/src/main/java/com/catpuppyapp/puppygit/utils/AppModel.kt
+diff --git a/core/git/src/main/java/com/zerostudio/idea/git/utils/AppModel.kt b/core/git/src/main/java/com/zerostudio/idea/git/utils/AppModel.kt
 index c545bf9a685ae79f5b4c6bc60dca80a70ad203e2..f3f41471712a5bf78362c93d78d4d87e9def3bce 100644
---- a/core/git/src/main/java/com/catpuppyapp/puppygit/utils/AppModel.kt
-+++ b/core/git/src/main/java/com/catpuppyapp/puppygit/utils/AppModel.kt
+--- a/core/git/src/main/java/com/zerostudio/idea/git/utils/AppModel.kt
++++ b/core/git/src/main/java/com/zerostudio/idea/git/utils/AppModel.kt
 @@ -421,7 +421,7 @@ object AppModel {
          // init lfs
          if(lfsTestPassed && PrefUtil.getGlobalGitConfigLfsEnabled(realAppContext)) {

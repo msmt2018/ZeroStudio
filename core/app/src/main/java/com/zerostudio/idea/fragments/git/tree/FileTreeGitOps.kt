@@ -16,12 +16,12 @@
  */
 package com.zerostudio.idea.fragments.git.tree
 
-import com.catpuppyapp.puppygit.constants.Cons
-import com.catpuppyapp.puppygit.data.entity.RepoEntity
-import com.catpuppyapp.puppygit.git.BranchNameAndTypeDto
-import com.catpuppyapp.puppygit.git.IgnoreItem
-import com.catpuppyapp.puppygit.settings.SettingsUtil
-import com.catpuppyapp.puppygit.utils.Libgit2Helper
+import com.zerostudio.idea.git.constants.Cons
+import com.zerostudio.idea.git.data.entity.RepoEntity
+import com.zerostudio.idea.git.git.BranchNameAndTypeDto
+import com.zerostudio.idea.git.git.IgnoreItem
+import com.zerostudio.idea.git.settings.SettingsUtil
+import com.zerostudio.idea.git.utils.Libgit2Helper
 import com.github.git24j.core.Branch
 import com.github.git24j.core.Repository
 import com.zerostudio.idea.projects.IProjectManager
@@ -29,7 +29,7 @@ import java.io.File
 
 /**
  * 文件树页面 git 操作的统一封装层 — 复刻 puppygit 源码 API
- * (core/git/src/main/java/com/catpuppyapp/puppygit/utils/Libgit2Helper.kt)。
+ * (core/git/src/main/java/com/zerostudio/idea/git/utils/Libgit2Helper.kt)。
  *
  * 所有方法都是阻塞的（不切换线程），调用方应在协程 IO 调度器中执行。
  * 每个方法返回 [GitOpResult] 表示成功 / 失败 / 是否在 git 仓库中。

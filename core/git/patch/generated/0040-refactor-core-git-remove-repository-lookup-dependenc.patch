@@ -5,21 +5,21 @@ Subject: [PATCH 40/49] refactor(core:git): remove repository lookup dependency
  on file-manager UI utility
 
 ---
- .../main/java/com/catpuppyapp/puppygit/utils/Libgit2Helper.kt  | 3 ++-
+ .../main/java/com/zerostudio/idea/git/utils/Libgit2Helper.kt  | 3 ++-
  1 file changed, 2 insertions(+), 1 deletion(-)
 
-diff --git a/core/git/src/main/java/com/catpuppyapp/puppygit/utils/Libgit2Helper.kt b/core/git/src/main/java/com/catpuppyapp/puppygit/utils/Libgit2Helper.kt
+diff --git a/core/git/src/main/java/com/zerostudio/idea/git/utils/Libgit2Helper.kt b/core/git/src/main/java/com/zerostudio/idea/git/utils/Libgit2Helper.kt
 index 860ebaf75b06fc4e83a4991167c208878ede9f4c..039ed95d264f6265dc486ef4fd8040d8494fca09 100644
---- a/core/git/src/main/java/com/catpuppyapp/puppygit/utils/Libgit2Helper.kt
-+++ b/core/git/src/main/java/com/catpuppyapp/puppygit/utils/Libgit2Helper.kt
+--- a/core/git/src/main/java/com/zerostudio/idea/git/utils/Libgit2Helper.kt
++++ b/core/git/src/main/java/com/zerostudio/idea/git/utils/Libgit2Helper.kt
 @@ -1,6 +1,7 @@
- package com.catpuppyapp.puppygit.utils
+ package com.zerostudio.idea.git.utils
  
  import android.content.Context
 +import android.os.Environment
- import com.catpuppyapp.puppygit.constants.Cons
- import com.catpuppyapp.puppygit.constants.SpecialCredential
- import com.catpuppyapp.puppygit.data.entity.CredentialEntity
+ import com.zerostudio.idea.git.constants.Cons
+ import com.zerostudio.idea.git.constants.SpecialCredential
+ import com.zerostudio.idea.git.data.entity.CredentialEntity
 @@ -5039,7 +5040,7 @@ object Libgit2Helper {
      }
  

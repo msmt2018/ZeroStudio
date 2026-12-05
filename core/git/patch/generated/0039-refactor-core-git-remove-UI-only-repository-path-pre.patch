@@ -5,13 +5,13 @@ Subject: [PATCH 39/49] refactor(core:git): remove UI-only repository path
  presentation cache
 
 ---
- .../java/com/catpuppyapp/puppygit/data/entity/RepoEntity.kt   | 4 ----
+ .../java/com/zerostudio/idea/git/data/entity/RepoEntity.kt   | 4 ----
  1 file changed, 4 deletions(-)
 
-diff --git a/core/git/src/main/java/com/catpuppyapp/puppygit/data/entity/RepoEntity.kt b/core/git/src/main/java/com/catpuppyapp/puppygit/data/entity/RepoEntity.kt
+diff --git a/core/git/src/main/java/com/zerostudio/idea/git/data/entity/RepoEntity.kt b/core/git/src/main/java/com/zerostudio/idea/git/data/entity/RepoEntity.kt
 index 3d68eb578dcb908ebf2ecca3a3841ba3f31fb1a7..7b9a85832fb324182ea61dd66b1d1227c2c07677 100644
---- a/core/git/src/main/java/com/catpuppyapp/puppygit/data/entity/RepoEntity.kt
-+++ b/core/git/src/main/java/com/catpuppyapp/puppygit/data/entity/RepoEntity.kt
+--- a/core/git/src/main/java/com/zerostudio/idea/git/data/entity/RepoEntity.kt
++++ b/core/git/src/main/java/com/zerostudio/idea/git/data/entity/RepoEntity.kt
 @@ -240,10 +240,6 @@ data class RepoEntity(
          }
      }

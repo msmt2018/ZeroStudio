@@ -14,13 +14,13 @@ Run from the repository root:
 # Analyze only; no files are changed
 python3 scripts/package-migration/migrate_package.py \
   --root core/git \
-  --old com.catpuppyapp.puppygit \
+  --old com.zerostudio.idea.git \
   --new com.zerostudio.idea.git
 
 # Apply after reviewing the JSON report
 python3 scripts/package-migration/migrate_package.py \
   --root core/git \
-  --old com.catpuppyapp.puppygit \
+  --old com.zerostudio.idea.git \
   --new com.zerostudio.idea.git \
   --include-generated --apply
 ```
@@ -46,7 +46,7 @@ Workflow inputs:
 For the Core Git migration, select branch `refactor/core-git-core-only` and provide:
 
 - `migration_root`: `core/git`
-- `old_package`: `com.catpuppyapp.puppygit`
+- `old_package`: `com.zerostudio.idea.git`
 - `new_package`: `com.zerostudio.idea.git`
 - `additional_old_package`: empty
 

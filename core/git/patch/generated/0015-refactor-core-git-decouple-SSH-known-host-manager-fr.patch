@@ -8,17 +8,17 @@ Subject: [PATCH 15/49] refactor(core:git): decouple SSH known-host manager
  .../puppygit/utils/Lg2HomeUtils.kt            | 250 +++++++-----------
  1 file changed, 101 insertions(+), 149 deletions(-)
 
-diff --git a/core/git/src/main/java/com/catpuppyapp/puppygit/utils/Lg2HomeUtils.kt b/core/git/src/main/java/com/catpuppyapp/puppygit/utils/Lg2HomeUtils.kt
+diff --git a/core/git/src/main/java/com/zerostudio/idea/git/utils/Lg2HomeUtils.kt b/core/git/src/main/java/com/zerostudio/idea/git/utils/Lg2HomeUtils.kt
 index 6b45eddbcae6a4eaae71c1d9fd7a0a2e22b71b0d..096669a87dfe3e1edee43448d912f54f52492024 100644
---- a/core/git/src/main/java/com/catpuppyapp/puppygit/utils/Lg2HomeUtils.kt
-+++ b/core/git/src/main/java/com/catpuppyapp/puppygit/utils/Lg2HomeUtils.kt
+--- a/core/git/src/main/java/com/zerostudio/idea/git/utils/Lg2HomeUtils.kt
++++ b/core/git/src/main/java/com/zerostudio/idea/git/utils/Lg2HomeUtils.kt
 @@ -1,182 +1,134 @@
- package com.catpuppyapp.puppygit.utils
+ package com.zerostudio.idea.git.utils
  
  import android.content.Context
 +import android.util.Log
- import com.catpuppyapp.puppygit.jni.SshCert
--import com.catpuppyapp.puppygit.play.pro.R
+ import com.zerostudio.idea.git.jni.SshCert
+-import com.zerostudio.idea.git.R
 +import com.zerostudio.idea.git.R
  import com.github.git24j.core.Libgit2
 -import kotlinx.coroutines.sync.Mutex

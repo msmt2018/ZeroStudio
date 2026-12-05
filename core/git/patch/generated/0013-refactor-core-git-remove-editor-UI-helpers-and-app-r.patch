@@ -9,7 +9,7 @@ Subject: [PATCH 13/49] refactor(core:git): remove editor UI helpers and app
  .../catpuppyapp/puppygit/dto/EditorPayload.kt |   26 -
  .../puppygit/dto/MenuIconBtnItem.kt           |   22 -
  .../catpuppyapp/puppygit/dto/MenuTextItem.kt  |   19 -
- .../com/catpuppyapp/puppygit/dto/UndoStack.kt |  320 ----
+ .../com/zerostudio/idea/git/dto/UndoStack.kt |  320 ----
  .../catpuppyapp/puppygit/git/DiffItemSaver.kt |  682 ---------
  .../catpuppyapp/puppygit/git/DiffableItem.kt  |  188 ---
  .../puppygit/utils/ActivityUtil.kt            |  116 --
@@ -86,30 +86,30 @@ Subject: [PATCH 13/49] refactor(core:git): remove editor UI helpers and app
  core/git/src/main/res/xml/file_paths.xml      |   19 -
  .../main/res/xml/network_security_config.xml  |   17 -
  80 files changed, 13999 deletions(-)
- delete mode 100644 core/git/src/main/java/com/catpuppyapp/puppygit/dto/DeviceWidthHeight.kt
- delete mode 100644 core/git/src/main/java/com/catpuppyapp/puppygit/dto/EditorPayload.kt
- delete mode 100644 core/git/src/main/java/com/catpuppyapp/puppygit/dto/MenuIconBtnItem.kt
- delete mode 100644 core/git/src/main/java/com/catpuppyapp/puppygit/dto/MenuTextItem.kt
- delete mode 100644 core/git/src/main/java/com/catpuppyapp/puppygit/dto/UndoStack.kt
- delete mode 100644 core/git/src/main/java/com/catpuppyapp/puppygit/git/DiffItemSaver.kt
- delete mode 100644 core/git/src/main/java/com/catpuppyapp/puppygit/git/DiffableItem.kt
- delete mode 100644 core/git/src/main/java/com/catpuppyapp/puppygit/utils/ActivityUtil.kt
- delete mode 100644 core/git/src/main/java/com/catpuppyapp/puppygit/utils/ComposeHelper.kt
- delete mode 100644 core/git/src/main/java/com/catpuppyapp/puppygit/utils/ModifierExt.kt
- delete mode 100644 core/git/src/main/java/com/catpuppyapp/puppygit/utils/PatchUtil.kt
- delete mode 100644 core/git/src/main/java/com/catpuppyapp/puppygit/utils/UIHelper.kt
- delete mode 100644 core/git/src/main/java/com/catpuppyapp/puppygit/utils/app/upgrade/migrator/AppMigrator.kt
- delete mode 100644 core/git/src/main/java/com/catpuppyapp/puppygit/utils/app/upgrade/migrator/AppVersionMan.kt
- delete mode 100644 core/git/src/main/java/com/catpuppyapp/puppygit/utils/fileopenhistory/FileOpenHistory.kt
- delete mode 100644 core/git/src/main/java/com/catpuppyapp/puppygit/utils/fileopenhistory/FileOpenHistoryMan.kt
- delete mode 100644 core/git/src/main/java/com/catpuppyapp/puppygit/utils/markdown/MdUtil.kt
- delete mode 100644 core/git/src/main/java/com/catpuppyapp/puppygit/utils/state/CustomStateHolder.kt
- delete mode 100644 core/git/src/main/java/com/catpuppyapp/puppygit/utils/state/CustomStateSaveable.kt
- delete mode 100644 core/git/src/main/java/com/catpuppyapp/puppygit/utils/state/CustomStateSaveable_RememberSaveableVersion.kt
- delete mode 100644 core/git/src/main/java/com/catpuppyapp/puppygit/utils/state/CustomStateSaveable_RememberVersion.kt
- delete mode 100644 core/git/src/main/java/com/catpuppyapp/puppygit/utils/state/CustomStateSaveable_finally.kt
- delete mode 100644 core/git/src/main/java/com/catpuppyapp/puppygit/utils/state/Saver.kt
- delete mode 100644 core/git/src/main/java/com/catpuppyapp/puppygit/utils/state/StateUtil.kt
+ delete mode 100644 core/git/src/main/java/com/zerostudio/idea/git/dto/DeviceWidthHeight.kt
+ delete mode 100644 core/git/src/main/java/com/zerostudio/idea/git/dto/EditorPayload.kt
+ delete mode 100644 core/git/src/main/java/com/zerostudio/idea/git/dto/MenuIconBtnItem.kt
+ delete mode 100644 core/git/src/main/java/com/zerostudio/idea/git/dto/MenuTextItem.kt
+ delete mode 100644 core/git/src/main/java/com/zerostudio/idea/git/dto/UndoStack.kt
+ delete mode 100644 core/git/src/main/java/com/zerostudio/idea/git/git/DiffItemSaver.kt
+ delete mode 100644 core/git/src/main/java/com/zerostudio/idea/git/git/DiffableItem.kt
+ delete mode 100644 core/git/src/main/java/com/zerostudio/idea/git/utils/ActivityUtil.kt
+ delete mode 100644 core/git/src/main/java/com/zerostudio/idea/git/utils/ComposeHelper.kt
+ delete mode 100644 core/git/src/main/java/com/zerostudio/idea/git/utils/ModifierExt.kt
+ delete mode 100644 core/git/src/main/java/com/zerostudio/idea/git/utils/PatchUtil.kt
+ delete mode 100644 core/git/src/main/java/com/zerostudio/idea/git/utils/UIHelper.kt
+ delete mode 100644 core/git/src/main/java/com/zerostudio/idea/git/utils/app/upgrade/migrator/AppMigrator.kt
+ delete mode 100644 core/git/src/main/java/com/zerostudio/idea/git/utils/app/upgrade/migrator/AppVersionMan.kt
+ delete mode 100644 core/git/src/main/java/com/zerostudio/idea/git/utils/fileopenhistory/FileOpenHistory.kt
+ delete mode 100644 core/git/src/main/java/com/zerostudio/idea/git/utils/fileopenhistory/FileOpenHistoryMan.kt
+ delete mode 100644 core/git/src/main/java/com/zerostudio/idea/git/utils/markdown/MdUtil.kt
+ delete mode 100644 core/git/src/main/java/com/zerostudio/idea/git/utils/state/CustomStateHolder.kt
+ delete mode 100644 core/git/src/main/java/com/zerostudio/idea/git/utils/state/CustomStateSaveable.kt
+ delete mode 100644 core/git/src/main/java/com/zerostudio/idea/git/utils/state/CustomStateSaveable_RememberSaveableVersion.kt
+ delete mode 100644 core/git/src/main/java/com/zerostudio/idea/git/utils/state/CustomStateSaveable_RememberVersion.kt
+ delete mode 100644 core/git/src/main/java/com/zerostudio/idea/git/utils/state/CustomStateSaveable_finally.kt
+ delete mode 100644 core/git/src/main/java/com/zerostudio/idea/git/utils/state/Saver.kt
+ delete mode 100644 core/git/src/main/java/com/zerostudio/idea/git/utils/state/StateUtil.kt
  delete mode 100644 core/git/src/main/java/dev/jeziellago/compose/markdowntext/AutoSizeConfig.kt
  delete mode 100644 core/git/src/main/java/dev/jeziellago/compose/markdowntext/CustomTextView.kt
  delete mode 100644 core/git/src/main/java/dev/jeziellago/compose/markdowntext/MarkdownRender.kt
@@ -167,25 +167,25 @@ Subject: [PATCH 13/49] refactor(core:git): remove editor UI helpers and app
  delete mode 100644 core/git/src/main/res/xml/file_paths.xml
  delete mode 100644 core/git/src/main/res/xml/network_security_config.xml
 
-diff --git a/core/git/src/main/java/com/catpuppyapp/puppygit/dto/DeviceWidthHeight.kt b/core/git/src/main/java/com/catpuppyapp/puppygit/dto/DeviceWidthHeight.kt
+diff --git a/core/git/src/main/java/com/zerostudio/idea/git/dto/DeviceWidthHeight.kt b/core/git/src/main/java/com/zerostudio/idea/git/dto/DeviceWidthHeight.kt
 deleted file mode 100644
 index 5525e40739f428f116c881d3d3e7b507ea761460..0000000000000000000000000000000000000000
---- a/core/git/src/main/java/com/catpuppyapp/puppygit/dto/DeviceWidthHeight.kt
+--- a/core/git/src/main/java/com/zerostudio/idea/git/dto/DeviceWidthHeight.kt
 +++ /dev/null
 @@ -1,6 +0,0 @@
--package com.catpuppyapp.puppygit.dto
+-package com.zerostudio.idea.git.dto
 -
 -data class DeviceWidthHeight(
 -    val width: Float,
 -    val height: Float,
 -)
-diff --git a/core/git/src/main/java/com/catpuppyapp/puppygit/dto/EditorPayload.kt b/core/git/src/main/java/com/catpuppyapp/puppygit/dto/EditorPayload.kt
+diff --git a/core/git/src/main/java/com/zerostudio/idea/git/dto/EditorPayload.kt b/core/git/src/main/java/com/zerostudio/idea/git/dto/EditorPayload.kt
 deleted file mode 100644
 index c0e6fb6b145e782e3616639c8bc5a202317cf825..0000000000000000000000000000000000000000
---- a/core/git/src/main/java/com/catpuppyapp/puppygit/dto/EditorPayload.kt
+--- a/core/git/src/main/java/com/zerostudio/idea/git/dto/EditorPayload.kt
 +++ /dev/null
 @@ -1,26 +0,0 @@
--package com.catpuppyapp.puppygit.dto
+-package com.zerostudio.idea.git.dto
 -
 -import android.os.Parcelable
 -import kotlinx.parcelize.Parcelize
@@ -211,13 +211,13 @@ index c0e6fb6b145e782e3616639c8bc5a202317cf825..00000000000000000000000000000000
 -    val readOnlyOn:Boolean = false,
 -
 -): Parcelable
-diff --git a/core/git/src/main/java/com/catpuppyapp/puppygit/dto/MenuIconBtnItem.kt b/core/git/src/main/java/com/catpuppyapp/puppygit/dto/MenuIconBtnItem.kt
+diff --git a/core/git/src/main/java/com/zerostudio/idea/git/dto/MenuIconBtnItem.kt b/core/git/src/main/java/com/zerostudio/idea/git/dto/MenuIconBtnItem.kt
 deleted file mode 100644
 index 4f94968a2a09a7619ef0d85d2b2593865767861e..0000000000000000000000000000000000000000
---- a/core/git/src/main/java/com/catpuppyapp/puppygit/dto/MenuIconBtnItem.kt
+--- a/core/git/src/main/java/com/zerostudio/idea/git/dto/MenuIconBtnItem.kt
 +++ /dev/null
 @@ -1,22 +0,0 @@
--package com.catpuppyapp.puppygit.dto
+-package com.zerostudio.idea.git.dto
 -
 -import androidx.compose.ui.graphics.vector.ImageVector
 -import androidx.compose.ui.unit.Dp
@@ -239,13 +239,13 @@ index 4f94968a2a09a7619ef0d85d2b2593865767861e..00000000000000000000000000000000
 -
 -    }
 -}
-diff --git a/core/git/src/main/java/com/catpuppyapp/puppygit/dto/MenuTextItem.kt b/core/git/src/main/java/com/catpuppyapp/puppygit/dto/MenuTextItem.kt
+diff --git a/core/git/src/main/java/com/zerostudio/idea/git/dto/MenuTextItem.kt b/core/git/src/main/java/com/zerostudio/idea/git/dto/MenuTextItem.kt
 deleted file mode 100644
 index 031238212d4fad239f1e47050248851e903aac30..0000000000000000000000000000000000000000
---- a/core/git/src/main/java/com/catpuppyapp/puppygit/dto/MenuTextItem.kt
+--- a/core/git/src/main/java/com/zerostudio/idea/git/dto/MenuTextItem.kt
 +++ /dev/null
 @@ -1,19 +0,0 @@
--package com.catpuppyapp.puppygit.dto
+-package com.zerostudio.idea.git.dto
 -
 -import androidx.compose.runtime.Composable
 -
@@ -264,18 +264,18 @@ index 031238212d4fad239f1e47050248851e903aac30..00000000000000000000000000000000
 -    val visible:()->Boolean = {true},
 -    val onClick:()->Unit,
 -)
-diff --git a/core/git/src/main/java/com/catpuppyapp/puppygit/dto/UndoStack.kt b/core/git/src/main/java/com/catpuppyapp/puppygit/dto/UndoStack.kt
+diff --git a/core/git/src/main/java/com/zerostudio/idea/git/dto/UndoStack.kt b/core/git/src/main/java/com/zerostudio/idea/git/dto/UndoStack.kt
 deleted file mode 100644
 index af9ccdb0d029693585d90112faf3f0fbf6f85991..0000000000000000000000000000000000000000
---- a/core/git/src/main/java/com/catpuppyapp/puppygit/dto/UndoStack.kt
+--- a/core/git/src/main/java/com/zerostudio/idea/git/dto/UndoStack.kt
 +++ /dev/null
 @@ -1,320 +0,0 @@
--package com.catpuppyapp.puppygit.dto
+-package com.zerostudio.idea.git.dto
 -
--import com.catpuppyapp.puppygit.fileeditor.texteditor.state.TextEditorState
--import com.catpuppyapp.puppygit.syntaxhighlight.codeeditor.MyCodeEditor
--import com.catpuppyapp.puppygit.utils.MyLog
--import com.catpuppyapp.puppygit.utils.getSecFromTime
+-import com.zerostudio.idea.git.fileeditor.texteditor.state.TextEditorState
+-import com.zerostudio.idea.git.syntaxhighlight.codeeditor.MyCodeEditor
+-import com.zerostudio.idea.git.utils.MyLog
+-import com.zerostudio.idea.git.utils.getSecFromTime
 -import kotlinx.coroutines.sync.Mutex
 -import kotlinx.coroutines.sync.withLock
 -import java.util.LinkedList
@@ -590,33 +590,33 @@ index af9ccdb0d029693585d90112faf3f0fbf6f85991..00000000000000000000000000000000
 -    }
 -
 -}
-diff --git a/core/git/src/main/java/com/catpuppyapp/puppygit/git/DiffItemSaver.kt b/core/git/src/main/java/com/catpuppyapp/puppygit/git/DiffItemSaver.kt
+diff --git a/core/git/src/main/java/com/zerostudio/idea/git/git/DiffItemSaver.kt b/core/git/src/main/java/com/zerostudio/idea/git/git/DiffItemSaver.kt
 deleted file mode 100644
 index 3927f6b4ed8c949ccccca3d179bb17a67032b1c6..0000000000000000000000000000000000000000
---- a/core/git/src/main/java/com/catpuppyapp/puppygit/git/DiffItemSaver.kt
+--- a/core/git/src/main/java/com/zerostudio/idea/git/git/DiffItemSaver.kt
 +++ /dev/null
 @@ -1,682 +0,0 @@
--package com.catpuppyapp.puppygit.git
+-package com.zerostudio.idea.git.git
 -
 -import androidx.compose.runtime.mutableStateMapOf
 -import androidx.compose.ui.text.SpanStyle
--import com.catpuppyapp.puppygit.constants.Cons
--import com.catpuppyapp.puppygit.constants.StrCons
--import com.catpuppyapp.puppygit.dto.Box
--import com.catpuppyapp.puppygit.msg.OneTimeToast
--import com.catpuppyapp.puppygit.settings.SettingsUtil
--import com.catpuppyapp.puppygit.style.MyStyleKt
--import com.catpuppyapp.puppygit.syntaxhighlight.base.PLScope
--import com.catpuppyapp.puppygit.syntaxhighlight.hunk.HunkSyntaxHighlighter
--import com.catpuppyapp.puppygit.syntaxhighlight.hunk.LineStylePart
--import com.catpuppyapp.puppygit.utils.compare.CmpUtil
--import com.catpuppyapp.puppygit.utils.compare.param.StringCompareParam
--import com.catpuppyapp.puppygit.utils.compare.result.IndexModifyResult
--import com.catpuppyapp.puppygit.utils.compare.result.IndexStringPart
--import com.catpuppyapp.puppygit.utils.forEachBetter
--import com.catpuppyapp.puppygit.utils.getFileNameFromCanonicalPath
--import com.catpuppyapp.puppygit.utils.getShortUUID
--import com.catpuppyapp.puppygit.utils.noMoreHeapMemThenDoAct
+-import com.zerostudio.idea.git.constants.Cons
+-import com.zerostudio.idea.git.constants.StrCons
+-import com.zerostudio.idea.git.dto.Box
+-import com.zerostudio.idea.git.msg.OneTimeToast
+-import com.zerostudio.idea.git.settings.SettingsUtil
+-import com.zerostudio.idea.git.style.MyStyleKt
+-import com.zerostudio.idea.git.syntaxhighlight.base.PLScope
+-import com.zerostudio.idea.git.syntaxhighlight.hunk.HunkSyntaxHighlighter
+-import com.zerostudio.idea.git.syntaxhighlight.hunk.LineStylePart
+-import com.zerostudio.idea.git.utils.compare.CmpUtil
+-import com.zerostudio.idea.git.utils.compare.param.StringCompareParam
+-import com.zerostudio.idea.git.utils.compare.result.IndexModifyResult
+-import com.zerostudio.idea.git.utils.compare.result.IndexStringPart
+-import com.zerostudio.idea.git.utils.forEachBetter
+-import com.zerostudio.idea.git.utils.getFileNameFromCanonicalPath
+-import com.zerostudio.idea.git.utils.getShortUUID
+-import com.zerostudio.idea.git.utils.noMoreHeapMemThenDoAct
 -import com.github.git24j.core.Diff
 -import java.util.EnumSet
 -import java.util.TreeMap
@@ -1278,13 +1278,13 @@ index 3927f6b4ed8c949ccccca3d179bb17a67032b1c6..00000000000000000000000000000000
 -    TEXT,
 -    IMG,
 -}
-diff --git a/core/git/src/main/java/com/catpuppyapp/puppygit/git/DiffableItem.kt b/core/git/src/main/java/com/catpuppyapp/puppygit/git/DiffableItem.kt
+diff --git a/core/git/src/main/java/com/zerostudio/idea/git/git/DiffableItem.kt b/core/git/src/main/java/com/zerostudio/idea/git/git/DiffableItem.kt
 deleted file mode 100644
 index 327b34d623e64dcacea58b0c1b38a78a8f5aaaa6..0000000000000000000000000000000000000000
---- a/core/git/src/main/java/com/catpuppyapp/puppygit/git/DiffableItem.kt
+--- a/core/git/src/main/java/com/zerostudio/idea/git/git/DiffableItem.kt
 +++ /dev/null
 @@ -1,188 +0,0 @@
--package com.catpuppyapp.puppygit.git
+-package com.zerostudio.idea.git.git
 -
 -import androidx.compose.runtime.Composable
 -import androidx.compose.runtime.mutableStateMapOf
@@ -1293,10 +1293,10 @@ index 327b34d623e64dcacea58b0c1b38a78a8f5aaaa6..00000000000000000000000000000000
 -import androidx.compose.ui.text.SpanStyle
 -import androidx.compose.ui.text.buildAnnotatedString
 -import androidx.compose.ui.text.withStyle
--import com.catpuppyapp.puppygit.constants.Cons
--import com.catpuppyapp.puppygit.dto.ItemKey
--import com.catpuppyapp.puppygit.ui.theme.Theme
--import com.catpuppyapp.puppygit.utils.Libgit2Helper
+-import com.zerostudio.idea.git.constants.Cons
+-import com.zerostudio.idea.git.dto.ItemKey
+-import com.zerostudio.idea.git.ui.theme.Theme
+-import com.zerostudio.idea.git.utils.Libgit2Helper
 -import com.github.git24j.core.Repository
 -import kotlinx.coroutines.channels.Channel
 -import java.io.File
@@ -1472,13 +1472,13 @@ index 327b34d623e64dcacea58b0c1b38a78a8f5aaaa6..00000000000000000000000000000000
 -        }).let { cachedOneLineCommitMsg = it; it })
 -    }
 -}
-diff --git a/core/git/src/main/java/com/catpuppyapp/puppygit/utils/ActivityUtil.kt b/core/git/src/main/java/com/catpuppyapp/puppygit/utils/ActivityUtil.kt
+diff --git a/core/git/src/main/java/com/zerostudio/idea/git/utils/ActivityUtil.kt b/core/git/src/main/java/com/zerostudio/idea/git/utils/ActivityUtil.kt
 deleted file mode 100644
 index 9ef4ae7627c2dbe2ca645a57f1e5b85790b2c15a..0000000000000000000000000000000000000000
---- a/core/git/src/main/java/com/catpuppyapp/puppygit/utils/ActivityUtil.kt
+--- a/core/git/src/main/java/com/zerostudio/idea/git/utils/ActivityUtil.kt
 +++ /dev/null
 @@ -1,116 +0,0 @@
--package com.catpuppyapp.puppygit.utils
+-package com.zerostudio.idea.git.utils
 -
 -import android.app.Activity
 -import android.content.ActivityNotFoundException
@@ -1488,8 +1488,8 @@ index 9ef4ae7627c2dbe2ca645a57f1e5b85790b2c15a..00000000000000000000000000000000
 -import android.net.Uri
 -import android.os.Bundle
 -import android.provider.Settings
--import com.catpuppyapp.puppygit.activity.findActivity
--import com.catpuppyapp.puppygit.play.pro.R
+-import com.zerostudio.idea.git.activity.findActivity
+-import com.zerostudio.idea.git.R
 -
 -private const val TAG = "ActivityUtil"
 -
@@ -1594,13 +1594,13 @@ index 9ef4ae7627c2dbe2ca645a57f1e5b85790b2c15a..00000000000000000000000000000000
 -        return activities
 -    }
 -}
-diff --git a/core/git/src/main/java/com/catpuppyapp/puppygit/utils/ComposeHelper.kt b/core/git/src/main/java/com/catpuppyapp/puppygit/utils/ComposeHelper.kt
+diff --git a/core/git/src/main/java/com/zerostudio/idea/git/utils/ComposeHelper.kt b/core/git/src/main/java/com/zerostudio/idea/git/utils/ComposeHelper.kt
 deleted file mode 100644
 index d4bc0804ea566fc4a1ce374a6759ca5e9efb9fe1..0000000000000000000000000000000000000000
---- a/core/git/src/main/java/com/catpuppyapp/puppygit/utils/ComposeHelper.kt
+--- a/core/git/src/main/java/com/zerostudio/idea/git/utils/ComposeHelper.kt
 +++ /dev/null
 @@ -1,46 +0,0 @@
--package com.catpuppyapp.puppygit.utils
+-package com.zerostudio.idea.git.utils
 -
 -import android.content.Context
 -import android.widget.Toast
@@ -1608,8 +1608,8 @@ index d4bc0804ea566fc4a1ce374a6759ca5e9efb9fe1..00000000000000000000000000000000
 -import androidx.compose.runtime.mutableLongStateOf
 -import androidx.compose.runtime.saveable.rememberSaveable
 -import androidx.compose.ui.res.stringResource
--import com.catpuppyapp.puppygit.play.pro.R
--import com.catpuppyapp.puppygit.constants.Cons
+-import com.zerostudio.idea.git.R
+-import com.zerostudio.idea.git.constants.Cons
 -
 -//private val TAG = "ComposeHelper"
 -object ComposeHelper {
@@ -1646,13 +1646,13 @@ index d4bc0804ea566fc4a1ce374a6759ca5e9efb9fe1..00000000000000000000000000000000
 -    }
 -
 -}
-diff --git a/core/git/src/main/java/com/catpuppyapp/puppygit/utils/ModifierExt.kt b/core/git/src/main/java/com/catpuppyapp/puppygit/utils/ModifierExt.kt
+diff --git a/core/git/src/main/java/com/zerostudio/idea/git/utils/ModifierExt.kt b/core/git/src/main/java/com/zerostudio/idea/git/utils/ModifierExt.kt
 deleted file mode 100644
 index d89c9febaa8ba3b623d4ed81f343b507a9d4824e..0000000000000000000000000000000000000000
---- a/core/git/src/main/java/com/catpuppyapp/puppygit/utils/ModifierExt.kt
+--- a/core/git/src/main/java/com/zerostudio/idea/git/utils/ModifierExt.kt
 +++ /dev/null
 @@ -1,63 +0,0 @@
--package com.catpuppyapp.puppygit.utils
+-package com.zerostudio.idea.git.utils
 -
 -import androidx.compose.foundation.ScrollState
 -import androidx.compose.foundation.background
@@ -1668,7 +1668,7 @@ index d89c9febaa8ba3b623d4ed81f343b507a9d4824e..00000000000000000000000000000000
 -import androidx.compose.ui.unit.Dp
 -import androidx.compose.ui.unit.LayoutDirection
 -import androidx.compose.ui.unit.dp
--import com.catpuppyapp.puppygit.style.MyStyleKt
+-import com.zerostudio.idea.git.style.MyStyleKt
 -
 -
 -@Composable
@@ -1715,13 +1715,13 @@ index d89c9febaa8ba3b623d4ed81f343b507a9d4824e..00000000000000000000000000000000
 -}
 -
 -fun Modifier.listItemPadding() = padding(MyStyleKt.defaultItemPadding)
-diff --git a/core/git/src/main/java/com/catpuppyapp/puppygit/utils/PatchUtil.kt b/core/git/src/main/java/com/catpuppyapp/puppygit/utils/PatchUtil.kt
+diff --git a/core/git/src/main/java/com/zerostudio/idea/git/utils/PatchUtil.kt b/core/git/src/main/java/com/zerostudio/idea/git/utils/PatchUtil.kt
 deleted file mode 100644
 index 4de8bb6089f5e82b0ea6795b4e6795321bcee6de..0000000000000000000000000000000000000000
---- a/core/git/src/main/java/com/catpuppyapp/puppygit/utils/PatchUtil.kt
+--- a/core/git/src/main/java/com/zerostudio/idea/git/utils/PatchUtil.kt
 +++ /dev/null
 @@ -1,52 +0,0 @@
--package com.catpuppyapp.puppygit.utils
+-package com.zerostudio.idea.git.utils
 -
 -import androidx.compose.ui.graphics.Color
 -
@@ -1773,13 +1773,13 @@ index 4de8bb6089f5e82b0ea6795b4e6795321bcee6de..00000000000000000000000000000000
 -    }else null;
 -
 -}
-diff --git a/core/git/src/main/java/com/catpuppyapp/puppygit/utils/UIHelper.kt b/core/git/src/main/java/com/catpuppyapp/puppygit/utils/UIHelper.kt
+diff --git a/core/git/src/main/java/com/zerostudio/idea/git/utils/UIHelper.kt b/core/git/src/main/java/com/zerostudio/idea/git/utils/UIHelper.kt
 deleted file mode 100644
 index 7a9a6f4c8005e501ee92271334ce2c3d0a7aede5..0000000000000000000000000000000000000000
---- a/core/git/src/main/java/com/catpuppyapp/puppygit/utils/UIHelper.kt
+--- a/core/git/src/main/java/com/zerostudio/idea/git/utils/UIHelper.kt
 +++ /dev/null
 @@ -1,691 +0,0 @@
--package com.catpuppyapp.puppygit.utils
+-package com.zerostudio.idea.git.utils
 -
 -import android.content.Context
 -import android.content.res.Configuration
@@ -1810,15 +1810,15 @@ index 7a9a6f4c8005e501ee92271334ce2c3d0a7aede5..00000000000000000000000000000000
 -import androidx.compose.ui.unit.TextUnit
 -import androidx.compose.ui.unit.dp
 -import androidx.compose.ui.unit.sp
--import com.catpuppyapp.puppygit.constants.Cons
--import com.catpuppyapp.puppygit.dto.DeviceWidthHeight
--import com.catpuppyapp.puppygit.fileeditor.texteditor.view.ExpectConflictStrDto
--import com.catpuppyapp.puppygit.git.PuppyLine
--import com.catpuppyapp.puppygit.git.PuppyLineOriginType
--import com.catpuppyapp.puppygit.play.pro.R
--import com.catpuppyapp.puppygit.settings.AppSettings
--import com.catpuppyapp.puppygit.style.MyStyleKt
--import com.catpuppyapp.puppygit.ui.theme.Theme
+-import com.zerostudio.idea.git.constants.Cons
+-import com.zerostudio.idea.git.dto.DeviceWidthHeight
+-import com.zerostudio.idea.git.fileeditor.texteditor.view.ExpectConflictStrDto
+-import com.zerostudio.idea.git.git.PuppyLine
+-import com.zerostudio.idea.git.git.PuppyLineOriginType
+-import com.zerostudio.idea.git.R
+-import com.zerostudio.idea.git.settings.AppSettings
+-import com.zerostudio.idea.git.style.MyStyleKt
+-import com.zerostudio.idea.git.ui.theme.Theme
 -import com.github.git24j.core.Diff
 -import com.github.git24j.core.Repository
 -import kotlinx.coroutines.CoroutineScope
@@ -2470,21 +2470,21 @@ index 7a9a6f4c8005e501ee92271334ce2c3d0a7aede5..00000000000000000000000000000000
 -    }
 -
 -}
-diff --git a/core/git/src/main/java/com/catpuppyapp/puppygit/utils/app/upgrade/migrator/AppMigrator.kt b/core/git/src/main/java/com/catpuppyapp/puppygit/utils/app/upgrade/migrator/AppMigrator.kt
+diff --git a/core/git/src/main/java/com/zerostudio/idea/git/utils/app/upgrade/migrator/AppMigrator.kt b/core/git/src/main/java/com/zerostudio/idea/git/utils/app/upgrade/migrator/AppMigrator.kt
 deleted file mode 100644
 index 4d2605af6e8d9553baa693668d4e257a7d4966e0..0000000000000000000000000000000000000000
---- a/core/git/src/main/java/com/catpuppyapp/puppygit/utils/app/upgrade/migrator/AppMigrator.kt
+--- a/core/git/src/main/java/com/zerostudio/idea/git/utils/app/upgrade/migrator/AppMigrator.kt
 +++ /dev/null
 @@ -1,75 +0,0 @@
--package com.catpuppyapp.puppygit.utils.app.upgrade.migrator
+-package com.zerostudio.idea.git.utils.app.upgrade.migrator
 -
 -import androidx.room.withTransaction
--import com.catpuppyapp.puppygit.settings.SettingsUtil
--import com.catpuppyapp.puppygit.utils.AppModel
--import com.catpuppyapp.puppygit.utils.MyLog
--import com.catpuppyapp.puppygit.utils.fileopenhistory.FileOpenHistoryMan
--import com.catpuppyapp.puppygit.utils.pref.PrefMan
--import com.catpuppyapp.puppygit.utils.pref.PrefUtil
+-import com.zerostudio.idea.git.settings.SettingsUtil
+-import com.zerostudio.idea.git.utils.AppModel
+-import com.zerostudio.idea.git.utils.MyLog
+-import com.zerostudio.idea.git.utils.fileopenhistory.FileOpenHistoryMan
+-import com.zerostudio.idea.git.utils.pref.PrefMan
+-import com.zerostudio.idea.git.utils.pref.PrefUtil
 -
 -private const val TAG = "AppMigrator"
 -
@@ -2551,15 +2551,15 @@ index 4d2605af6e8d9553baa693668d4e257a7d4966e0..00000000000000000000000000000000
 -    }
 -
 -}
-diff --git a/core/git/src/main/java/com/catpuppyapp/puppygit/utils/app/upgrade/migrator/AppVersionMan.kt b/core/git/src/main/java/com/catpuppyapp/puppygit/utils/app/upgrade/migrator/AppVersionMan.kt
+diff --git a/core/git/src/main/java/com/zerostudio/idea/git/utils/app/upgrade/migrator/AppVersionMan.kt b/core/git/src/main/java/com/zerostudio/idea/git/utils/app/upgrade/migrator/AppVersionMan.kt
 deleted file mode 100644
 index f8c78bc60b4fafa975c00f49d6e9330e31bc7b38..0000000000000000000000000000000000000000
---- a/core/git/src/main/java/com/catpuppyapp/puppygit/utils/app/upgrade/migrator/AppVersionMan.kt
+--- a/core/git/src/main/java/com/zerostudio/idea/git/utils/app/upgrade/migrator/AppVersionMan.kt
 +++ /dev/null
 @@ -1,59 +0,0 @@
--package com.catpuppyapp.puppygit.utils.app.upgrade.migrator
+-package com.zerostudio.idea.git.utils.app.upgrade.migrator
 -
--import com.catpuppyapp.puppygit.utils.AppModel
+-import com.zerostudio.idea.git.utils.AppModel
 -import java.io.File
 -
 -/**
@@ -2616,15 +2616,15 @@ index f8c78bc60b4fafa975c00f49d6e9330e31bc7b38..00000000000000000000000000000000
 -    }
 -
 -}
-diff --git a/core/git/src/main/java/com/catpuppyapp/puppygit/utils/fileopenhistory/FileOpenHistory.kt b/core/git/src/main/java/com/catpuppyapp/puppygit/utils/fileopenhistory/FileOpenHistory.kt
+diff --git a/core/git/src/main/java/com/zerostudio/idea/git/utils/fileopenhistory/FileOpenHistory.kt b/core/git/src/main/java/com/zerostudio/idea/git/utils/fileopenhistory/FileOpenHistory.kt
 deleted file mode 100644
 index 441ce94a5d42a5a88be1496fffab32431dc74a51..0000000000000000000000000000000000000000
---- a/core/git/src/main/java/com/catpuppyapp/puppygit/utils/fileopenhistory/FileOpenHistory.kt
+--- a/core/git/src/main/java/com/zerostudio/idea/git/utils/fileopenhistory/FileOpenHistory.kt
 +++ /dev/null
 @@ -1,13 +0,0 @@
--package com.catpuppyapp.puppygit.utils.fileopenhistory
+-package com.zerostudio.idea.git.utils.fileopenhistory
 -
--import com.catpuppyapp.puppygit.settings.FileEditedPos
+-import com.zerostudio.idea.git.settings.FileEditedPos
 -import kotlinx.serialization.Serializable
 -
 -/**
@@ -2635,21 +2635,21 @@ index 441ce94a5d42a5a88be1496fffab32431dc74a51..00000000000000000000000000000000
 -    var storage:MutableMap<String, FileEditedPos> = mutableMapOf(),
 -
 -)
-diff --git a/core/git/src/main/java/com/catpuppyapp/puppygit/utils/fileopenhistory/FileOpenHistoryMan.kt b/core/git/src/main/java/com/catpuppyapp/puppygit/utils/fileopenhistory/FileOpenHistoryMan.kt
+diff --git a/core/git/src/main/java/com/zerostudio/idea/git/utils/fileopenhistory/FileOpenHistoryMan.kt b/core/git/src/main/java/com/zerostudio/idea/git/utils/fileopenhistory/FileOpenHistoryMan.kt
 deleted file mode 100644
 index 674f75f31e23745003abd066fb6c7a73245c78aa..0000000000000000000000000000000000000000
---- a/core/git/src/main/java/com/catpuppyapp/puppygit/utils/fileopenhistory/FileOpenHistoryMan.kt
+--- a/core/git/src/main/java/com/zerostudio/idea/git/utils/fileopenhistory/FileOpenHistoryMan.kt
 +++ /dev/null
 @@ -1,210 +0,0 @@
--package com.catpuppyapp.puppygit.utils.fileopenhistory
+-package com.zerostudio.idea.git.utils.fileopenhistory
 -
--import com.catpuppyapp.puppygit.settings.FileEditedPos
--import com.catpuppyapp.puppygit.settings.SettingsUtil
--import com.catpuppyapp.puppygit.utils.JsonUtil
--import com.catpuppyapp.puppygit.utils.MyLog
--import com.catpuppyapp.puppygit.utils.doJobThenOffLoading
--import com.catpuppyapp.puppygit.utils.forEachBetter
--import com.catpuppyapp.puppygit.utils.getSecFromTime
+-import com.zerostudio.idea.git.settings.FileEditedPos
+-import com.zerostudio.idea.git.settings.SettingsUtil
+-import com.zerostudio.idea.git.utils.JsonUtil
+-import com.zerostudio.idea.git.utils.MyLog
+-import com.zerostudio.idea.git.utils.doJobThenOffLoading
+-import com.zerostudio.idea.git.utils.forEachBetter
+-import com.zerostudio.idea.git.utils.getSecFromTime
 -import kotlinx.coroutines.sync.Mutex
 -import kotlinx.coroutines.sync.withLock
 -import kotlinx.serialization.ExperimentalSerializationApi
@@ -2851,19 +2851,19 @@ index 674f75f31e23745003abd066fb6c7a73245c78aa..00000000000000000000000000000000
 -    }
 -
 -}
-diff --git a/core/git/src/main/java/com/catpuppyapp/puppygit/utils/markdown/MdUtil.kt b/core/git/src/main/java/com/catpuppyapp/puppygit/utils/markdown/MdUtil.kt
+diff --git a/core/git/src/main/java/com/zerostudio/idea/git/utils/markdown/MdUtil.kt b/core/git/src/main/java/com/zerostudio/idea/git/utils/markdown/MdUtil.kt
 deleted file mode 100644
 index 1d03e0fe731be5e40b51c59e737ab1bb56014ab4..0000000000000000000000000000000000000000
---- a/core/git/src/main/java/com/catpuppyapp/puppygit/utils/markdown/MdUtil.kt
+--- a/core/git/src/main/java/com/zerostudio/idea/git/utils/markdown/MdUtil.kt
 +++ /dev/null
 @@ -1,40 +0,0 @@
--package com.catpuppyapp.puppygit.utils.markdown
+-package com.zerostudio.idea.git.utils.markdown
 -
 -import android.content.Context
 -import coil.request.Disposable
 -import coil.request.ImageRequest
--import com.catpuppyapp.puppygit.utils.FsUtils
--import com.catpuppyapp.puppygit.utils.RegexUtil
+-import com.zerostudio.idea.git.utils.FsUtils
+-import com.zerostudio.idea.git.utils.RegexUtil
 -import dev.jeziellago.compose.markdowntext.plugins.image.ImagesPlugin
 -import dev.jeziellago.compose.markdowntext.plugins.image.ImagesPlugin.CoilStore
 -import io.noties.markwon.image.AsyncDrawable
@@ -2897,16 +2897,16 @@ index 1d03e0fe731be5e40b51c59e737ab1bb56014ab4..00000000000000000000000000000000
 -    }
 -
 -}
-diff --git a/core/git/src/main/java/com/catpuppyapp/puppygit/utils/state/CustomStateHolder.kt b/core/git/src/main/java/com/catpuppyapp/puppygit/utils/state/CustomStateHolder.kt
+diff --git a/core/git/src/main/java/com/zerostudio/idea/git/utils/state/CustomStateHolder.kt b/core/git/src/main/java/com/zerostudio/idea/git/utils/state/CustomStateHolder.kt
 deleted file mode 100644
 index 45cb6933a75eb51bea4b94e14431aaa9b04dc622..0000000000000000000000000000000000000000
---- a/core/git/src/main/java/com/catpuppyapp/puppygit/utils/state/CustomStateHolder.kt
+--- a/core/git/src/main/java/com/zerostudio/idea/git/utils/state/CustomStateHolder.kt
 +++ /dev/null
 @@ -1,47 +0,0 @@
--package com.catpuppyapp.puppygit.utils.state
+-package com.zerostudio.idea.git.utils.state
 -
 -import androidx.compose.runtime.saveable.Saver
--import com.catpuppyapp.puppygit.utils.cache.Cache
+-import com.zerostudio.idea.git.utils.cache.Cache
 -
 -data class Holder<T>(var key: String, var data:T)
 -
@@ -2950,13 +2950,13 @@ index 45cb6933a75eb51bea4b94e14431aaa9b04dc622..00000000000000000000000000000000
 -fun genKey(keyTag:String, keyName:String):String {
 -    return "$keyTag:$keyName"
 -}
-diff --git a/core/git/src/main/java/com/catpuppyapp/puppygit/utils/state/CustomStateSaveable.kt b/core/git/src/main/java/com/catpuppyapp/puppygit/utils/state/CustomStateSaveable.kt
+diff --git a/core/git/src/main/java/com/zerostudio/idea/git/utils/state/CustomStateSaveable.kt b/core/git/src/main/java/com/zerostudio/idea/git/utils/state/CustomStateSaveable.kt
 deleted file mode 100644
 index 8ff9ba326720a9598e623faa072bd5b5892dff34..0000000000000000000000000000000000000000
---- a/core/git/src/main/java/com/catpuppyapp/puppygit/utils/state/CustomStateSaveable.kt
+--- a/core/git/src/main/java/com/zerostudio/idea/git/utils/state/CustomStateSaveable.kt
 +++ /dev/null
 @@ -1,151 +0,0 @@
--package com.catpuppyapp.puppygit.utils.state
+-package com.zerostudio.idea.git.utils.state
 -
 -import androidx.compose.runtime.Composable
 -import androidx.compose.runtime.MutableState
@@ -2966,7 +2966,7 @@ index 8ff9ba326720a9598e623faa072bd5b5892dff34..00000000000000000000000000000000
 -import androidx.compose.runtime.saveable.rememberSaveable
 -import androidx.compose.runtime.snapshots.SnapshotStateList
 -import androidx.compose.runtime.snapshots.SnapshotStateMap
--import com.catpuppyapp.puppygit.dto.Box
+-import com.zerostudio.idea.git.dto.Box
 -
 -class CustomStateSaveable<T>(
 -    private val holder:Holder<MutableState<T>>
@@ -3107,21 +3107,21 @@ index 8ff9ba326720a9598e623faa072bd5b5892dff34..00000000000000000000000000000000
 -    }
 -    return CustomStateMapSaveable(stateHolder)
 -}
-diff --git a/core/git/src/main/java/com/catpuppyapp/puppygit/utils/state/CustomStateSaveable_RememberSaveableVersion.kt b/core/git/src/main/java/com/catpuppyapp/puppygit/utils/state/CustomStateSaveable_RememberSaveableVersion.kt
+diff --git a/core/git/src/main/java/com/zerostudio/idea/git/utils/state/CustomStateSaveable_RememberSaveableVersion.kt b/core/git/src/main/java/com/zerostudio/idea/git/utils/state/CustomStateSaveable_RememberSaveableVersion.kt
 deleted file mode 100644
 index 3f6c39bee92e792265bb2bb39bd2667efef979e9..0000000000000000000000000000000000000000
---- a/core/git/src/main/java/com/catpuppyapp/puppygit/utils/state/CustomStateSaveable_RememberSaveableVersion.kt
+--- a/core/git/src/main/java/com/zerostudio/idea/git/utils/state/CustomStateSaveable_RememberSaveableVersion.kt
 +++ /dev/null
 @@ -1,168 +0,0 @@
--package com.catpuppyapp.puppygit.utils.state
+-package com.zerostudio.idea.git.utils.state
 -//
 -//import androidx.compose.runtime.Composable
 -//import androidx.compose.runtime.MutableState
 -//import androidx.compose.runtime.mutableStateOf
 -//import androidx.compose.runtime.saveable.rememberSaveable
--//import com.catpuppyapp.puppygit.utils.cache.Cache
--//import com.catpuppyapp.puppygit.utils.debugModeOn
--//import com.catpuppyapp.puppygit.utils.getShortUUID
+-//import com.zerostudio.idea.git.utils.cache.Cache
+-//import com.zerostudio.idea.git.utils.debugModeOn
+-//import com.zerostudio.idea.git.utils.getShortUUID
 -//import kotlinx.coroutines.sync.Mutex
 -//
 -////警告：有可能内存泄漏，因为即使remembersaveale被释放了，这变量也不知道，缓存里还存着之前的数据
@@ -3281,22 +3281,22 @@ index 3f6c39bee92e792265bb2bb39bd2667efef979e9..00000000000000000000000000000000
 -//
 -//    return CustomStateSaveable_RememberSaveableVersion(keyPrefix, initValue, state)
 -//}
-diff --git a/core/git/src/main/java/com/catpuppyapp/puppygit/utils/state/CustomStateSaveable_RememberVersion.kt b/core/git/src/main/java/com/catpuppyapp/puppygit/utils/state/CustomStateSaveable_RememberVersion.kt
+diff --git a/core/git/src/main/java/com/zerostudio/idea/git/utils/state/CustomStateSaveable_RememberVersion.kt b/core/git/src/main/java/com/zerostudio/idea/git/utils/state/CustomStateSaveable_RememberVersion.kt
 deleted file mode 100644
 index 113168a288b69678868f871dd469974fb4420a6d..0000000000000000000000000000000000000000
---- a/core/git/src/main/java/com/catpuppyapp/puppygit/utils/state/CustomStateSaveable_RememberVersion.kt
+--- a/core/git/src/main/java/com/zerostudio/idea/git/utils/state/CustomStateSaveable_RememberVersion.kt
 +++ /dev/null
 @@ -1,111 +0,0 @@
--package com.catpuppyapp.puppygit.utils.state
+-package com.zerostudio.idea.git.utils.state
 -//
 -//import androidx.compose.runtime.Composable
 -//import androidx.compose.runtime.MutableState
 -//import androidx.compose.runtime.mutableStateOf
 -//import androidx.compose.runtime.remember
 -//import androidx.compose.runtime.saveable.rememberSaveable
--//import com.catpuppyapp.puppygit.utils.cache.Cache
--//import com.catpuppyapp.puppygit.utils.debugModeOn
--//import com.catpuppyapp.puppygit.utils.getShortUUID
+-//import com.zerostudio.idea.git.utils.cache.Cache
+-//import com.zerostudio.idea.git.utils.debugModeOn
+-//import com.zerostudio.idea.git.utils.getShortUUID
 -//import kotlinx.coroutines.sync.Mutex
 -//
 -//private val storage = Cache
@@ -3398,21 +3398,21 @@ index 113168a288b69678868f871dd469974fb4420a6d..00000000000000000000000000000000
 -////    }
 -//    return CustomStateSaveable_RememberVersion(uniKey, state)
 -//}
-diff --git a/core/git/src/main/java/com/catpuppyapp/puppygit/utils/state/CustomStateSaveable_finally.kt b/core/git/src/main/java/com/catpuppyapp/puppygit/utils/state/CustomStateSaveable_finally.kt
+diff --git a/core/git/src/main/java/com/zerostudio/idea/git/utils/state/CustomStateSaveable_finally.kt b/core/git/src/main/java/com/zerostudio/idea/git/utils/state/CustomStateSaveable_finally.kt
 deleted file mode 100644
 index a7c5abf24f4e143074ca859260c6f035f322454a..0000000000000000000000000000000000000000
---- a/core/git/src/main/java/com/catpuppyapp/puppygit/utils/state/CustomStateSaveable_finally.kt
+--- a/core/git/src/main/java/com/zerostudio/idea/git/utils/state/CustomStateSaveable_finally.kt
 +++ /dev/null
 @@ -1,198 +0,0 @@
--package com.catpuppyapp.puppygit.utils.state
+-package com.zerostudio.idea.git.utils.state
 -//
 -//import androidx.compose.runtime.Composable
 -//import androidx.compose.runtime.MutableState
 -//import androidx.compose.runtime.mutableStateOf
 -//import androidx.compose.runtime.saveable.rememberSaveable
--//import com.catpuppyapp.puppygit.utils.cache.Cache
--//import com.catpuppyapp.puppygit.utils.debugModeOn
--//import com.catpuppyapp.puppygit.utils.getShortUUID
+-//import com.zerostudio.idea.git.utils.cache.Cache
+-//import com.zerostudio.idea.git.utils.debugModeOn
+-//import com.zerostudio.idea.git.utils.getShortUUID
 -//
 -//private val cacheStorage = Cache
 -//
@@ -3602,13 +3602,13 @@ index a7c5abf24f4e143074ca859260c6f035f322454a..00000000000000000000000000000000
 -////    cacheStorage.set(keyPrefix, willSaveKeyPrefixValue)
 -//    return CustomStateSaveable_finally(keyPrefix, initValue, state)
 -//}
-diff --git a/core/git/src/main/java/com/catpuppyapp/puppygit/utils/state/Saver.kt b/core/git/src/main/java/com/catpuppyapp/puppygit/utils/state/Saver.kt
+diff --git a/core/git/src/main/java/com/zerostudio/idea/git/utils/state/Saver.kt b/core/git/src/main/java/com/zerostudio/idea/git/utils/state/Saver.kt
 deleted file mode 100644
 index 24d06ccfa9941ddedfcb2e37aa555a6203a7105d..0000000000000000000000000000000000000000
---- a/core/git/src/main/java/com/catpuppyapp/puppygit/utils/state/Saver.kt
+--- a/core/git/src/main/java/com/zerostudio/idea/git/utils/state/Saver.kt
 +++ /dev/null
 @@ -1,24 +0,0 @@
--package com.catpuppyapp.puppygit.utils.state
+-package com.zerostudio.idea.git.utils.state
 -
 -import androidx.compose.runtime.Composable
 -import androidx.compose.runtime.saveable.Saver
@@ -3632,13 +3632,13 @@ index 24d06ccfa9941ddedfcb2e37aa555a6203a7105d..00000000000000000000000000000000
 -    }
 -
 -}
-diff --git a/core/git/src/main/java/com/catpuppyapp/puppygit/utils/state/StateUtil.kt b/core/git/src/main/java/com/catpuppyapp/puppygit/utils/state/StateUtil.kt
+diff --git a/core/git/src/main/java/com/zerostudio/idea/git/utils/state/StateUtil.kt b/core/git/src/main/java/com/zerostudio/idea/git/utils/state/StateUtil.kt
 deleted file mode 100644
 index 61f1dba056760781c1320dc4b97d4165836aa223..0000000000000000000000000000000000000000
---- a/core/git/src/main/java/com/catpuppyapp/puppygit/utils/state/StateUtil.kt
+--- a/core/git/src/main/java/com/zerostudio/idea/git/utils/state/StateUtil.kt
 +++ /dev/null
 @@ -1,122 +0,0 @@
--package com.catpuppyapp.puppygit.utils.state
+-package com.zerostudio.idea.git.utils.state
 -
 -import androidx.compose.foundation.ScrollState
 -import androidx.compose.foundation.lazy.LazyListState
@@ -16643,7 +16643,7 @@ index 4750be267dd1d599a9dadd055ab3c2a0200b2b21..00000000000000000000000000000000
 -    android:accessibilityFeedbackType="feedbackAllMask"
 -    android:notificationTimeout="0"
 -    android:canRetrieveWindowContent="false"
--    android:settingsActivity="com.catpuppyapp.puppygit.service.AutomationService"
+-    android:settingsActivity="com.zerostudio.idea.git.service.AutomationService"
 -    android:description="@string/accessibility_service_description"/>
 \ No newline at end of file
 diff --git a/core/git/src/main/res/xml/backup_rules.xml b/core/git/src/main/res/xml/backup_rules.xml
@@ -16707,7 +16707,7 @@ index b956988b4cc135cad1f5f993c8efd380d2aa48da..00000000000000000000000000000000
 -<!--    注意：path="/" 或 path="."实际上没区别，因为path会和 xml tag代表的路径用File对象进行File(base, path)进行拼接，所以/和.对应的都是当前xml tag代表的目录的根目录-->
 -
 -
--<!--    share "/storage/emulated/0/Android/data/com.catpuppyapp.puppygit.play.pro/files" , path returned by api `context.getExternalFilesDir(null)`-->
+-<!--    share "/storage/emulated/0/Android/data/com.zerostudio.idea.git/files" , path returned by api `context.getExternalFilesDir(null)`-->
 -<!--    <external-files-path name="internal" path="/" />-->
 -
 -<!--    share "/storage/emulated/0" , path returned by api `Environment.getExternalStorageDirectory()`-->

@@ -5,13 +5,13 @@ Subject: [PATCH 38/49] refactor(core:git): remove path helper dependency on
  editor filesystem utility
 
 ---
- core/git/src/main/java/com/catpuppyapp/puppygit/utils/Utils.kt | 2 +-
+ core/git/src/main/java/com/zerostudio/idea/git/utils/Utils.kt | 2 +-
  1 file changed, 1 insertion(+), 1 deletion(-)
 
-diff --git a/core/git/src/main/java/com/catpuppyapp/puppygit/utils/Utils.kt b/core/git/src/main/java/com/catpuppyapp/puppygit/utils/Utils.kt
+diff --git a/core/git/src/main/java/com/zerostudio/idea/git/utils/Utils.kt b/core/git/src/main/java/com/zerostudio/idea/git/utils/Utils.kt
 index 60898a6263f1c14a89f91c998e6f05d3b1e625d9..c1ca7a81f89e5317ff0a728884f809d2530deb09 100644
---- a/core/git/src/main/java/com/catpuppyapp/puppygit/utils/Utils.kt
-+++ b/core/git/src/main/java/com/catpuppyapp/puppygit/utils/Utils.kt
+--- a/core/git/src/main/java/com/zerostudio/idea/git/utils/Utils.kt
++++ b/core/git/src/main/java/com/zerostudio/idea/git/utils/Utils.kt
 @@ -512,7 +512,7 @@ fun isSizeOverLimit(size:Long, limitMax:Long):Boolean {
   * 适用于 "/"开头的绝对路径和非"/"开头的相对路径
   */

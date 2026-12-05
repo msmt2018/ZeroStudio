@@ -8,20 +8,20 @@ Subject: [PATCH 27/49] test(core:git): remove PuppyGit UI instrumentation
  .../puppygit/ExampleInstrumentedTest.kt       |  52 ----
  .../catpuppyapp/puppygit/TestFunctional.kt    | 241 ------------------
  2 files changed, 293 deletions(-)
- delete mode 100644 core/git/src/androidTest/java/com/catpuppyapp/puppygit/ExampleInstrumentedTest.kt
- delete mode 100644 core/git/src/androidTest/java/com/catpuppyapp/puppygit/TestFunctional.kt
+ delete mode 100644 core/git/src/androidTest/java/com/zerostudio/idea/git/ExampleInstrumentedTest.kt
+ delete mode 100644 core/git/src/androidTest/java/com/zerostudio/idea/git/TestFunctional.kt
 
-diff --git a/core/git/src/androidTest/java/com/catpuppyapp/puppygit/ExampleInstrumentedTest.kt b/core/git/src/androidTest/java/com/catpuppyapp/puppygit/ExampleInstrumentedTest.kt
+diff --git a/core/git/src/androidTest/java/com/zerostudio/idea/git/ExampleInstrumentedTest.kt b/core/git/src/androidTest/java/com/zerostudio/idea/git/ExampleInstrumentedTest.kt
 deleted file mode 100644
 index 072f007fb0f948b05888596b631b890723f50941..0000000000000000000000000000000000000000
---- a/core/git/src/androidTest/java/com/catpuppyapp/puppygit/ExampleInstrumentedTest.kt
+--- a/core/git/src/androidTest/java/com/zerostudio/idea/git/ExampleInstrumentedTest.kt
 +++ /dev/null
 @@ -1,52 +0,0 @@
--package com.catpuppyapp.puppygit
+-package com.zerostudio.idea.git
 -
 -import androidx.test.ext.junit.runners.AndroidJUnit4
 -import androidx.test.platform.app.InstrumentationRegistry
--import com.catpuppyapp.puppygit.utils.encrypt.EncryptUtil
+-import com.zerostudio.idea.git.utils.encrypt.EncryptUtil
 -import junit.framework.TestCase.assertEquals
 -import org.junit.Test
 -import org.junit.runner.RunWith
@@ -37,7 +37,7 @@ index 072f007fb0f948b05888596b631b890723f50941..00000000000000000000000000000000
 -    fun useAppContext() {
 -        // Context of the app under test.
 -        val appContext = InstrumentationRegistry.getInstrumentation().targetContext
--//        assertEquals("com.catpuppyapp.puppygit", appContext.packageName)
+-//        assertEquals("com.zerostudio.idea.git", appContext.packageName)
 -        println("appContext.packageName="+appContext.packageName)
 -
 -//        testMapNullValue()
@@ -69,13 +69,13 @@ index 072f007fb0f948b05888596b631b890723f50941..00000000000000000000000000000000
 -    val m = mutableMapOf(Pair<String, String?>("1", null))
 -    m.put("2",null)
 -}
-diff --git a/core/git/src/androidTest/java/com/catpuppyapp/puppygit/TestFunctional.kt b/core/git/src/androidTest/java/com/catpuppyapp/puppygit/TestFunctional.kt
+diff --git a/core/git/src/androidTest/java/com/zerostudio/idea/git/TestFunctional.kt b/core/git/src/androidTest/java/com/zerostudio/idea/git/TestFunctional.kt
 deleted file mode 100644
 index 96f8f55b20a5ab94a7e0dc91e2935683c8f7345d..0000000000000000000000000000000000000000
---- a/core/git/src/androidTest/java/com/catpuppyapp/puppygit/TestFunctional.kt
+--- a/core/git/src/androidTest/java/com/zerostudio/idea/git/TestFunctional.kt
 +++ /dev/null
 @@ -1,241 +0,0 @@
--package com.catpuppyapp.puppygit
+-package com.zerostudio.idea.git
 -
 -//import android.content.Context
 -//import androidx.compose.foundation.layout.Column
@@ -90,9 +90,9 @@ index 96f8f55b20a5ab94a7e0dc91e2935683c8f7345d..00000000000000000000000000000000
 -//import androidx.compose.runtime.remember
 -//import androidx.compose.runtime.snapshots.SnapshotStateList
 -//import androidx.compose.ui.Modifier
--//import com.catpuppyapp.puppygit.jni.LibgitTwo
--//import com.catpuppyapp.puppygit.utils.cert.CertMan
--//import com.catpuppyapp.puppygit.utils.doJobThenOffLoading
+-//import com.zerostudio.idea.git.jni.LibgitTwo
+-//import com.zerostudio.idea.git.utils.cert.CertMan
+-//import com.zerostudio.idea.git.utils.doJobThenOffLoading
 -//import com.github.git24j.core.Clone
 -//import com.github.git24j.core.Config
 -//import com.github.git24j.core.GitObject
@@ -116,10 +116,10 @@ index 96f8f55b20a5ab94a7e0dc91e2935683c8f7345d..00000000000000000000000000000000
 -//            Text(LibgitTwo.hello(1, 2))
 -//            var shit = context.getExternalFilesDir(null)
 -//            if(shit!=null){
--//                println("shit.canonicalPath:::::" + shit.canonicalPath)  //  /storage/emulated/0/Android/data/com.catpuppyapp.puppygit/files
+-//                println("shit.canonicalPath:::::" + shit.canonicalPath)  //  /storage/emulated/0/Android/data/com.zerostudio.idea.git/files
 -//
 -//            }
--//            println("path:::context.filesDir::" + context.filesDir)  //  /storage/emulated/0/Android/data/com.catpuppyapp.puppygit/files
+-//            println("path:::context.filesDir::" + context.filesDir)  //  /storage/emulated/0/Android/data/com.zerostudio.idea.git/files
 -//            Button(onClick = { cloneRepo(context, context.getExternalFilesDir(null), r, "testgithub",
 -//                "https://github.com/github/testrepo.git",false) }) {
 -//                Text(r.value+"github")

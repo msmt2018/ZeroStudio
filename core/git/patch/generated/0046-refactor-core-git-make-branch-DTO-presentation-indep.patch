@@ -8,20 +8,20 @@ Subject: [PATCH 46/49] refactor(core/git): make branch DTO presentation
  .../puppygit/git/BranchNameAndTypeDto.kt      | 269 +++---------------
  1 file changed, 45 insertions(+), 224 deletions(-)
 
-diff --git a/core/git/src/main/java/com/catpuppyapp/puppygit/git/BranchNameAndTypeDto.kt b/core/git/src/main/java/com/catpuppyapp/puppygit/git/BranchNameAndTypeDto.kt
+diff --git a/core/git/src/main/java/com/zerostudio/idea/git/git/BranchNameAndTypeDto.kt b/core/git/src/main/java/com/zerostudio/idea/git/git/BranchNameAndTypeDto.kt
 index bd1b369ef7f1248ce2e9a8db3c3a70df96bd5c3e..df2e09b0ec7b2269ec73ecb0c27c99e082b1adfc 100644
---- a/core/git/src/main/java/com/catpuppyapp/puppygit/git/BranchNameAndTypeDto.kt
-+++ b/core/git/src/main/java/com/catpuppyapp/puppygit/git/BranchNameAndTypeDto.kt
+--- a/core/git/src/main/java/com/zerostudio/idea/git/git/BranchNameAndTypeDto.kt
++++ b/core/git/src/main/java/com/zerostudio/idea/git/git/BranchNameAndTypeDto.kt
 @@ -1,243 +1,64 @@
- package com.catpuppyapp.puppygit.git
+ package com.zerostudio.idea.git.git
  
 -import android.content.Context
--import com.catpuppyapp.puppygit.play.pro.R
--import com.catpuppyapp.puppygit.utils.AppModel
--import com.catpuppyapp.puppygit.utils.Libgit2Helper
--import com.catpuppyapp.puppygit.utils.generateRandomString
--import com.catpuppyapp.puppygit.utils.getShortUUID
--import com.catpuppyapp.puppygit.utils.replaceStringResList
+-import com.zerostudio.idea.git.R
+-import com.zerostudio.idea.git.utils.AppModel
+-import com.zerostudio.idea.git.utils.Libgit2Helper
+-import com.zerostudio.idea.git.utils.generateRandomString
+-import com.zerostudio.idea.git.utils.getShortUUID
+-import com.zerostudio.idea.git.utils.replaceStringResList
  import com.github.git24j.core.Branch.BranchType
  
 +/**

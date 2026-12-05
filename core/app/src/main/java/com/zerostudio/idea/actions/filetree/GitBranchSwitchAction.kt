@@ -70,12 +70,12 @@ class GitBranchSwitchAction(context: Context, override val order: Int) :
     }
 
     @Suppress("UNCHECKED_CAST")
-    val localList = (locals as List<com.catpuppyapp.puppygit.git.BranchNameAndTypeDto>)
+    val localList = (locals as List<com.zerostudio.idea.git.git.BranchNameAndTypeDto>)
     @Suppress("UNCHECKED_CAST")
-    val remoteList = (remotes as List<com.catpuppyapp.puppygit.git.BranchNameAndTypeDto>)
+    val remoteList = (remotes as List<com.zerostudio.idea.git.git.BranchNameAndTypeDto>)
 
     // 2. 构造弹窗 — 分组显示
-    val sections = mutableListOf<Pair<String, List<com.catpuppyapp.puppygit.git.BranchNameAndTypeDto>>>()
+    val sections = mutableListOf<Pair<String, List<com.zerostudio.idea.git.git.BranchNameAndTypeDto>>>()
     if (localList.isNotEmpty()) {
       sections.add(activity.getString(R.string.git_msg_local_branches) to localList)
     }
@@ -93,11 +93,11 @@ class GitBranchSwitchAction(context: Context, override val order: Int) :
 
   private fun showBranchDialog(
       activity: com.zerostudio.idea.activities.editor.EditorHandlerActivity,
-      sections: List<Pair<String, List<com.catpuppyapp.puppygit.git.BranchNameAndTypeDto>>>,
+      sections: List<Pair<String, List<com.zerostudio.idea.git.git.BranchNameAndTypeDto>>>,
   ) {
     // 拼一个简单 array, header 不可点
     val rows = mutableListOf<Any>()  // Pair<Boolean, String> = (isHeader, label)
-    val items = mutableListOf<com.catpuppyapp.puppygit.git.BranchNameAndTypeDto>()
+    val items = mutableListOf<com.zerostudio.idea.git.git.BranchNameAndTypeDto>()
     for ((headerLabel, list) in sections) {
       rows.add(Pair(true, headerLabel))
       for (b in list) {
@@ -148,7 +148,7 @@ class GitBranchSwitchAction(context: Context, override val order: Int) :
 
   private fun switchBranch(
       activity: com.zerostudio.idea.activities.editor.EditorHandlerActivity,
-      branch: com.catpuppyapp.puppygit.git.BranchNameAndTypeDto,
+      branch: com.zerostudio.idea.git.git.BranchNameAndTypeDto,
   ) {
     // 二次确认 (如果当前分支有未保存修改)
     AlertDialog.Builder(activity)
