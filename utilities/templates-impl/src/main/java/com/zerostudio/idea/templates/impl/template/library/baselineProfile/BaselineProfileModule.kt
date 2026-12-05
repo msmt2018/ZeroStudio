@@ -44,8 +44,8 @@ internal inline fun ProjectTemplateBuilder.addBaselineProfileModule(
   // 提前收集项目级参数，用于模块数据
   val projectData = data
   // ProjectTemplateData contains root-project settings; the application package belongs
-  // to the default module data.
-  val appPackageName = defModule.packageName
+  // to the default module data exposed by ProjectTemplateBuilder.
+  val appPackageName = defaultModuleData.packageName
   val moduleData =
       ModuleTemplateData(
           name = name,
