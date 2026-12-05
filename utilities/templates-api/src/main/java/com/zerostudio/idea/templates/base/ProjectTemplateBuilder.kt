@@ -51,6 +51,10 @@ class ProjectTemplateBuilder :
   var hasComposeModules = false
     private set
 
+  // Flag to track if any modules use Chaquopy
+  var hasChaquopyModules = false
+    private set
+
   // Flag to track if any modules use the baseline profile plugin
   var hasBaselineProfileModules = false
     private set
