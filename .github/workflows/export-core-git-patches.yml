@@ -1,0 +1,66 @@
+name: Export Core Git Patch Series
+
+on:
+  push:
+    branches:
+      - refactor/core-git-core-only
+    paths:
+      - scripts/export-core-git-patches.sh
+      - core/git/patch/README.md
+      - .github/workflows/export-core-git-patches.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: export-core-git-patches
+  cancel-in-progress: false
+
+jobs:
+  export:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Checkout core Git refactor branch
+        uses: actions/checkout@v4
+        with:
+          ref: refactor/core-git-core-only
+          fetch-depth: 0
+
+      - name: Generate and verify patch series
+        shell: bash
+        env:
+          BASE_COMMIT: 4fbb943510b6bfe979ccbc6d294e7b243a4eec3a
+          TARGET_REF: HEAD
+        run: |
+          set -euo pipefail
+          bash scripts/export-core-git-patches.sh
+          test -n "$(find core/git/patch/generated -maxdepth 1 -type f -name '*.patch' -print -quit)"
+          # Patch files intentionally preserve source whitespace from the commits.
+          # Check only regular working-tree changes, excluding generated patch payloads.
+          git diff --check -- . ':(exclude)core/git/patch/generated/*.patch'
+
+      - name: Upload generated patch series
+        uses: actions/upload-artifact@v4
+        with:
+          name: core-git-patch-series
+          path: core/git/patch/generated/*.patch
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Commit patch series to the refactor branch
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f core/git/patch/generated/*.patch
+          if git diff --cached --quiet; then
+            echo "Generated patch series is already up to date."
+            exit 0
+          fi
+          # Do not lint patch payloads: trailing whitespace can be meaningful patch content.
+          git diff --cached --check -- . ':(exclude)core/git/patch/generated/*.patch'
+          git commit -m "build(core:git): add reproducible patch series"
+          git push origin HEAD:refactor/core-git-core-only

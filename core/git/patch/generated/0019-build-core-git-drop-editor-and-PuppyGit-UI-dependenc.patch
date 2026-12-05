@@ -1,0 +1,80 @@
+From 6542f23a45ac131879d35845a97efa3a7bb4ef2d Mon Sep 17 00:00:00 2001
+From: android_zero <31156953+msmt2018@users.noreply.github.com>
+Date: Wed, 2 Dec 2026 02:52:54 +0800
+Subject: [PATCH 19/49] build(core:git): drop editor and PuppyGit UI
+ dependencies
+
+---
+ core/git/build.gradle.kts | 38 ++++----------------------------------
+ 1 file changed, 4 insertions(+), 34 deletions(-)
+
+diff --git a/core/git/build.gradle.kts b/core/git/build.gradle.kts
+index ff3c5a981968fd44a621ae5611569dab188e6c2b..e5021c2980c997901b51c403dd314ca7a55680ca 100644
+--- a/core/git/build.gradle.kts
++++ b/core/git/build.gradle.kts
+@@ -106,26 +106,7 @@ dependencies {
+   implementation("com.google.code.gson:gson:2.13.1")
+   implementation("org.snakeyaml:snakeyaml-engine:2.10")
+ 
+-  // start: temporary markdown dependencies, remove when 'compose-markdown' support custom
+-  // coilStore(for load image from relative path)
+-  val markwonVersion = "4.6.2"
+-  val coilVersion = "2.7.0"
+-  implementation("androidx.appcompat:appcompat:1.7.1")
+-  implementation("io.noties.markwon:core:$markwonVersion")
+-  implementation("io.noties.markwon:ext-strikethrough:$markwonVersion")
+-  implementation("io.noties.markwon:ext-tables:$markwonVersion")
+-  implementation("io.noties.markwon:html:$markwonVersion")
+-  implementation("io.noties.markwon:linkify:$markwonVersion")
+-  implementation("io.noties.markwon:ext-tasklist:$markwonVersion")
+-  implementation("com.github.jeziellago:Markwon:58aa5aba6a")
+-  // end: temporary markdown dependencies
+-
+-  // 文件管理器显示图片缩略图
+-  implementation("io.coil-kt:coil:$coilVersion")
+-  implementation("io.coil-kt:coil-compose:$coilVersion")
+-  implementation("io.coil-kt:coil-gif:$coilVersion")
+-  implementation("io.coil-kt:coil-svg:$coilVersion")
+-
++  // PuppyGit markdown rendering and file-preview UI dependencies were removed.
+   // ktor for http server (git pull/push api)
+   val ktorVersion = "3.2.2"
+   implementation("io.ktor:ktor-server-core:$ktorVersion")
+@@ -151,15 +132,11 @@ dependencies {
+   // javax NonNull annotation for git24j
+   implementation("com.google.code.findbugs:jsr305:3.0.2")
+   implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.9.0")
+-  implementation("androidx.navigation:navigation-compose:2.9.0")
+-
+-  // 启动屏幕
+-  implementation("androidx.core:core-splashscreen:1.0.1")
+-
+   val composeBom = platform("androidx.compose:compose-bom:2026.05.00")
+ 
+   implementation("androidx.core:core-ktx:1.16.0")
+-  implementation("androidx.activity:activity-compose:1.10.1")
++  // Activity Result contracts are used by the remaining Android storage adapter.
++  implementation("androidx.activity:activity-ktx:1.10.1")
+   implementation(composeBom)
+   implementation("androidx.compose.ui:ui")
+   implementation("androidx.compose.ui:ui-graphics")
+@@ -167,18 +144,11 @@ dependencies {
+   implementation("androidx.compose.material3:material3")
+   implementation("androidx.compose.material:material-icons-extended")
+   // implementation("androidx.compose.material:material-pull-refresh:1.6.1")
+-  implementation(projects.core.resources)
+-  implementation(libs.common.editor)
++  // No editor module dependency: ZeroStudio's core/app editor owns text and diff presentation.
+ 
+   coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5") // 脱糖
+-  testImplementation(composeBom)
+   testImplementation(libs.tests.junit)
+   androidTestImplementation("androidx.test.ext:junit:1.2.1")
+-  androidTestImplementation("androidx.test.espresso:espresso-core:3.6.1")
+-  androidTestImplementation(composeBom)
+-  androidTestImplementation("androidx.compose.ui:ui-test-junit4")
+-  debugImplementation("androidx.compose.ui:ui-tooling")
+-  debugImplementation("androidx.compose.ui:ui-test-manifest")
+ }
+ 
+ kotlin { jvmToolchain(17) }

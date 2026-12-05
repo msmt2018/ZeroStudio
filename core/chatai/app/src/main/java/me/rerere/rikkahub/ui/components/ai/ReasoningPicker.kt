@@ -96,7 +96,7 @@ fun ReasoningPicker(
     val currentIndex = levels.indexOf(reasoningLevel).coerceAtLeast(0)
     val sliderState = rememberSliderState(
         value = currentIndex.toFloat(),
-        steps = (levelCount - 2).coerceAtLeast(0),
+        steps = levelCount - 2,
         trackRange = 0f..(levelCount - 1).toFloat(),
     )
 
@@ -167,7 +167,7 @@ fun ReasoningPicker(
             ) {
                 Slider(
                     state = sliderState,
-                    onValueChange = {},
+                    onValueChange = { sliderState.value = it },
                     onValueChangeFinished = {
                         val snappedIndex = sliderState.value.roundToInt().coerceIn(0, levelCount - 1)
                         sliderState.value = snappedIndex.toFloat()

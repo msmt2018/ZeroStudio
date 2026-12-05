@@ -1,0 +1,31 @@
+From 60cee8b1c628b4e7b089caf8c97982a7e39b3fa2 Mon Sep 17 00:00:00 2001
+From: android_zero <31156953+msmt2018@users.noreply.github.com>
+Date: Wed, 2 Dec 2026 03:01:13 +0800
+Subject: [PATCH 40/49] refactor(core:git): remove repository lookup dependency
+ on file-manager UI utility
+
+---
+ .../main/java/com/zerostudio/idea/git/utils/Libgit2Helper.kt  | 3 ++-
+ 1 file changed, 2 insertions(+), 1 deletion(-)
+
+diff --git a/core/git/src/main/java/com/zerostudio/idea/git/utils/Libgit2Helper.kt b/core/git/src/main/java/com/zerostudio/idea/git/utils/Libgit2Helper.kt
+index 860ebaf75b06fc4e83a4991167c208878ede9f4c..039ed95d264f6265dc486ef4fd8040d8494fca09 100644
+--- a/core/git/src/main/java/com/zerostudio/idea/git/utils/Libgit2Helper.kt
++++ b/core/git/src/main/java/com/zerostudio/idea/git/utils/Libgit2Helper.kt
+@@ -1,6 +1,7 @@
+ package com.zerostudio.idea.git.utils
+ 
+ import android.content.Context
++import android.os.Environment
+ import com.zerostudio.idea.git.constants.Cons
+ import com.zerostudio.idea.git.constants.SpecialCredential
+ import com.zerostudio.idea.git.data.entity.CredentialEntity
+@@ -5039,7 +5040,7 @@ object Libgit2Helper {
+     }
+ 
+     //参数是git仓库下任意路径，可以用这个方法来判断指定目录是否是一个git仓库，是就返回仓库引用，否则返回null
+-    fun findRepoByPath(underGitRepoPath:String, cellingDir:String = FsUtils.getExternalStorageRootPathNoEndsWithSeparator()) :Repository? {
++    fun findRepoByPath(underGitRepoPath:String, cellingDir:String = Environment.getExternalStorageDirectory().canonicalPath) :Repository? {
+         //最后一个参数是用系统分隔符(linux 是 :, windows可能是 ;)分隔的目录列表，搜索如果遇到上限目录就会停止
+         try {  // 如果找到，返回仓库引用，否则返回null
+ 

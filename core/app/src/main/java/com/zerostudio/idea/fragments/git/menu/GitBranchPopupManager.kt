@@ -32,7 +32,7 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
-import com.catpuppyapp.puppygit.utils.Libgit2Helper
+import com.zerostudio.idea.git.utils.Libgit2Helper
 import com.github.git24j.core.Branch
 import com.github.git24j.core.Repository
 import com.google.android.material.color.MaterialColors

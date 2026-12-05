@@ -1,0 +1,23 @@
+From 9bd183d2daa6c84ae3f99f0ce9b08ebf792be354 Mon Sep 17 00:00:00 2001
+From: android_zero <31156953+msmt2018@users.noreply.github.com>
+Date: Wed, 2 Dec 2026 02:59:41 +0800
+Subject: [PATCH 35/49] fix(core:git): keep resource namespace aligned during
+ migration
+
+---
+ .../main/java/com/zerostudio/idea/git/utils/Lg2HomeUtils.kt    | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/core/git/src/main/java/com/zerostudio/idea/git/utils/Lg2HomeUtils.kt b/core/git/src/main/java/com/zerostudio/idea/git/utils/Lg2HomeUtils.kt
+index 096669a87dfe3e1edee43448d912f54f52492024..7b68e096ca416db7f53ce03db1ff7dae0d61f637 100644
+--- a/core/git/src/main/java/com/zerostudio/idea/git/utils/Lg2HomeUtils.kt
++++ b/core/git/src/main/java/com/zerostudio/idea/git/utils/Lg2HomeUtils.kt
+@@ -3,7 +3,7 @@ package com.zerostudio.idea.git.utils
+ import android.content.Context
+ import android.util.Log
+ import com.zerostudio.idea.git.jni.SshCert
+-import com.zerostudio.idea.git.R
++import com.zerostudio.idea.git.R
+ import com.github.git24j.core.Libgit2
+ import java.io.File
+ 

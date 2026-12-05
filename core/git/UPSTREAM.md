@@ -1,32 +1,56 @@
-# PuppyGit upstream synchronization
+# PuppyGit native Git core synchronization
 
-- Upstream repository: https://github.com/msmt2018/PuppyGit
+- Upstream repository: https://github.com/catpuppyapp/PuppyGit
 - Upstream branch: `main`
 - Synced upstream revision: `00657bd0ec6513b15ecc43e24676d0966464d97e`
 - Upstream release metadata: `1.1.5.10` / versionCode `136` (application-only metadata is not copied into this library module).
 
-## Synchronized files
+## Native dependency versions
 
-- libgit2 1.9.7 headers: `src/main/jni/include/git2/common.h`, `version.h`
-- Git24j/JNI leak and error-handling fixes: `j_mappers.c`, `j_odb.c`, `ppgit_libgit_two.c`
-- Native build script: `lib_build_scripts/build_native_libs.sh` now builds libgit2 `1.9.7`, matching the checked-in headers.
-- TLS trust store: `src/main/res/raw/cert_bundle_pem` and `CertMan.currentVersion = 15`.
+| Component | Version |
+|---|---:|
+| libgit2 | 1.9.7 |
+| libssh2 | 1.11.1 |
+| OpenSSL | 4.1.1 |
+| openssl-cmake | 4.1.0 |
+| Android NDK | 29.0.14206865 |
+| CMake | 3.31.1 |
 
-## Preserved ZeroStudio integration
+The native dependency source versions, checked-in libgit2 headers, and native build scripts must remain synchronized. Do not silently downgrade a dependency to an older PuppyGit snapshot. Run `python3 scripts/update-core-git-dependencies.py` to query the latest stable GitHub releases and update the native source pins in both build scripts and this table. Use `--check` for a read-only check. Android NDK and CMake toolchain versions are intentionally managed separately and are not changed by this updater.
 
-This is a selective upstream sync, not a wholesale replacement of PuppyGit's application module. ZeroStudio-specific Compose host/runtime initialization, library manifest/build configuration, native-library availability handling, editor integration, and the deliberate removal of TextMate integration are retained.
+## Preserved core assets and interfaces
 
-## Application source synchronization
+- Git24j Java bindings and JNI bridge.
+- libgit2, libssh2 and OpenSSL native build integration.
+- TLS CA bundle: `src/main/res/raw/cert_bundle_pem`.
+- SSH host-key database: `src/main/res/raw/known_hosts`.
+- `CertMan`: bundled and user CA certificate loading.
+- `Lg2HomeUtils`: libgit2 home directory and known-hosts management.
+- `SshKnownHostRequestQueue`: UI-independent pending host-verification requests.
+- Git domain DTOs, including commit, branch, remote, submodule and diff metadata.
 
-The following upstream application changes were reviewed and selectively adapted to the library module:
+## Application-layer exclusion
 
-- Recent-file filtering now refreshes after recent-file queries and removes deleted entries from the filtered list in `EditorInnerPage.kt`.
-- The editor recent-file limit documentation is aligned with the actual file-history limit in `settings/Editor.kt`.
-- Changelog text and locale string updates were synchronized where they do not depend on the standalone PuppyGit application shell.
-- `DiffItemSaver.kt` keeps the ZeroStudio Compose-observable style cache and releases cached styles/highlighters when a syntax scope becomes invalid.
+This module is a Git engine/library, not the PuppyGit application. Its source must not reintroduce:
 
-## Compatibility boundaries
+- Activity, Fragment, screen, navigation, or application lifecycle owners.
+- Compose UI widgets, themes, dialogs, notifications, or Toast presentation.
+- PuppyGit file manager, text editor, code editor, syntax-highlighting UI, or editor state.
+- PuppyGit-specific embedded HTTP server, automation service, receivers, or providers.
+- UI graph layout or editor-specific Diff rendering state.
 
-- Keep the current three-argument `AnalyzeManager.insert/delete` contract. Style receivers continue to be bound by ZeroStudio's existing style-update dispatcher; do not add unsupported parameters to the editor API.
-- Do not restore PuppyGit's TextMate integration (`TextMateUtil`, `TextMateLanguage`, TextMate assets or theme registry). ZeroStudio intentionally removed that integration and uses its own editor/Tree-sitter path.
-- Preserve ZeroStudio's `core/git/build.gradle.kts`, CMake/prebuilt-library handling, JNI loader behavior, Compose host initialization, and editor integration instead of copying the standalone app configuration.
+The host application owns repository screens, Git operation workflows, confirmation dialogs, file/text editing, diff presentation, and all localized UI. The Git library exposes data and operation results rather than rendering them.
+
+## Diff and commit model boundary
+
+- `GitDiffModels.kt` contains raw Git diff metadata, hunks and lines only.
+- Diff calculation remains a Git operation; syntax highlighting, inline comparison styling, image previews, and rendering belong to the ZeroStudio editor.
+- `CommitDto` contains commit metadata and parent OIDs. Commit graph layout is derived by the host app.
+- SSH unknown-host verification is surfaced as queued data; the library never displays a dialog.
+
+## Upstream synchronization rules
+
+- Review upstream native dependency updates and security fixes before syncing.
+- Do not copy PuppyGit application resources, Activities, Compose UI, editor implementations, or app-specific manifest declarations.
+- Keep ZeroStudio's native library loading, ABI configuration, CMake integration, and build workflow.
+- Keep `cert_bundle_pem` and `known_hosts` synchronized with the reviewed upstream files. Increment the CA bundle version only when the bundled CA content changes.

@@ -1,0 +1,23 @@
+From 642736bd1f63d4f531001a05cd286565a17c78b8 Mon Sep 17 00:00:00 2001
+From: android_zero <31156953+msmt2018@users.noreply.github.com>
+Date: Wed, 2 Dec 2026 02:59:38 +0800
+Subject: [PATCH 34/49] fix(core:git): keep resource namespace aligned during
+ migration
+
+---
+ .../main/java/com/zerostudio/idea/git/utils/cert/CertMan.kt    | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/core/git/src/main/java/com/zerostudio/idea/git/utils/cert/CertMan.kt b/core/git/src/main/java/com/zerostudio/idea/git/utils/cert/CertMan.kt
+index 3c45d08f07331d2256b59b2b978c576e9d31ec46..35a2b02625e428feee250788a21bcae9d4f72d32 100644
+--- a/core/git/src/main/java/com/zerostudio/idea/git/utils/cert/CertMan.kt
++++ b/core/git/src/main/java/com/zerostudio/idea/git/utils/cert/CertMan.kt
+@@ -3,7 +3,7 @@ package com.zerostudio.idea.git.utils.cert
+ import android.content.Context
+ import android.util.Log
+ import com.zerostudio.idea.git.etc.CertSaver
+-import com.zerostudio.idea.git.R
++import com.zerostudio.idea.git.R
+ import com.github.git24j.core.Libgit2
+ import java.io.File
+ 

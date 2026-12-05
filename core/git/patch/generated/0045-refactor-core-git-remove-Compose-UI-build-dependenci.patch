@@ -1,0 +1,86 @@
+From 8dfb5eaa9ccc5fbc61398622acc2f10e3d912ed2 Mon Sep 17 00:00:00 2001
+From: android_zero <31156953+msmt2018@users.noreply.github.com>
+Date: Fri, 4 Dec 2026 20:35:12 +0800
+Subject: [PATCH 45/49] refactor(core/git): remove Compose UI build
+ dependencies
+
+---
+ core/git/build.gradle.kts | 21 +++++----------------
+ 1 file changed, 5 insertions(+), 16 deletions(-)
+
+diff --git a/core/git/build.gradle.kts b/core/git/build.gradle.kts
+index a5110ab17d1097b293475425f5b5cbda5afa24fd..08f3c035d1c5fe135beb6d4b74013c1d926f71f9 100644
+--- a/core/git/build.gradle.kts
++++ b/core/git/build.gradle.kts
+@@ -10,7 +10,6 @@ plugins {
+   id("com.google.devtools.ksp")
+   id("androidx.room")
+   id("org.jetbrains.kotlin.plugin.serialization")
+-  id("org.jetbrains.kotlin.plugin.compose")
+ }
+ 
+ val dbSchemaLocation = "$projectDir/schemas"
+@@ -21,7 +20,7 @@ room { schemaDirectory(dbSchemaLocation) }
+ // 仓库里只放 .gitkeep,真正的 .so 不在 VCS 里。一旦缺失,ninja 在 buildCMake 时
+ // 会直接 FAILED 报 "missing and no known rule to make it"。
+ // 当任意 ABI 的 prebuilt 不存在时,跳过 externalNativeBuild,
+-// 让 Kotlin/Java 能编译;代价是运行时 JNI (puppygit/git2j) 加载失败,
++// 让 Kotlin/Java 能编译;代价是运行时 JNI (ZeroStudioGit/git2j) 加载失败,
+ // 调用相关 API 会抛 UnsatisfiedLinkError,见 LibLoader 的注释。
+ val anyAbi = "arm64-v8a"
+ val prebuiltNativeLibsAvailable =
+@@ -61,7 +60,7 @@ android {
+   } else {
+     logger.warn(
+         "core:git prebuilt native libs not found at src/main/jniLibs/*/libgit2.so; " +
+-            "skipping externalNativeBuild. The puppygit/git2j JNI will fail to load at runtime."
++            "skipping externalNativeBuild. The ZeroStudioGit/git2j JNI will fail to load at runtime."
+     )
+   }
+ 
+@@ -83,10 +82,9 @@ android {
+     targetCompatibility = JavaVersion.VERSION_17
+   }
+   buildFeatures {
+-    compose = true
++    compose = false
+     buildConfig = true
+   }
+-  composeOptions { kotlinCompilerExtensionVersion = "1.5.15" }
+   packaging {
+     resources {
+       excludes.add("/META-INF/{AL2.0,LGPL2.1}")
+@@ -106,11 +104,10 @@ dependencies {
+   implementation("com.google.code.gson:gson:2.13.1")
+   implementation("org.snakeyaml:snakeyaml-engine:2.10")
+ 
+-  // PuppyGit markdown rendering and file-preview UI dependencies were removed.
+   implementation("at.favre.lib:bcrypt:0.10.2")
+   implementation("androidx.documentfile:documentfile:1.1.0")
+   val lifecycleVersion = "2.9.2"
+-  implementation("androidx.lifecycle:lifecycle-runtime-compose:$lifecycleVersion")
++  // Retained temporarily pending source-level usage audit; Compose lifecycle integration is removed.
+   implementation("androidx.lifecycle:lifecycle-runtime-ktx:$lifecycleVersion")
+   // room start
+   val room_version = "2.7.2"
+@@ -125,19 +122,11 @@ dependencies {
+   // javax NonNull annotation for git24j
+   implementation("com.google.code.findbugs:jsr305:3.0.2")
+   implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.9.0")
+-  val composeBom = platform("androidx.compose:compose-bom:2026.05.00")
+ 
+   implementation("androidx.core:core-ktx:1.16.0")
+   // Activity Result contracts are used by the remaining Android storage adapter.
+   implementation("androidx.activity:activity-ktx:1.10.1")
+-  implementation(composeBom)
+-  implementation("androidx.compose.ui:ui")
+-  implementation("androidx.compose.ui:ui-graphics")
+-  implementation("androidx.compose.ui:ui-tooling-preview")
+-  implementation("androidx.compose.material3:material3")
+-  implementation("androidx.compose.material:material-icons-extended")
+-  // implementation("androidx.compose.material:material-pull-refresh:1.6.1")
+-  // No editor module dependency: ZeroStudio's core/app editor owns text and diff presentation.
++  // No editor, syntax highlighting, theme, or Compose UI dependency: presentation belongs to core/app.
+ 
+   coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5") // 脱糖
+   testImplementation(libs.tests.junit)

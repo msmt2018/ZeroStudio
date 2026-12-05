@@ -43,13 +43,15 @@ internal inline fun ProjectTemplateBuilder.addBaselineProfileModule(
 ) {
   // 提前收集项目级参数，用于模块数据
   val projectData = data
+  // ProjectTemplateData contains root-project settings; the application package belongs
+  // to the default module data exposed by ProjectTemplateBuilder.
   val appPackageName = defaultModuleData.packageName
   val moduleData =
       ModuleTemplateData(
           name = name,
           appName = null,
           // baselineprofile 模块的 namespace 与 app 共享一个 packageName（保持一致，便于生成器中引用）
-          packageName = "$appPackageName.baselineprofile",
+          packageName = "${appPackageName}.baselineprofile",
           projectDir = projectData.moduleNameToDir(name),
           type = ModuleType.AndroidLibrary,
           language = Language.Kotlin,

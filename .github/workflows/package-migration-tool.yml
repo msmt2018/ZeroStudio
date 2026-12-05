@@ -2,24 +2,48 @@ name: Migrate ZeroStudio package namespace
 
 on:
   workflow_dispatch:
+    inputs:
+      migration_root:
+        description: Repository-relative directory to scan (use . for the whole repository)
+        required: true
+        default: .
+        type: string
+      old_package:
+        description: Legacy package namespace to replace
+        required: true
+        type: string
+      new_package:
+        description: Destination package namespace
+        required: true
+        type: string
+      additional_old_package:
+        description: Optional additional legacy package namespace
+        required: false
+        default: ""
+        type: string
 
 permissions:
   contents: write
 
 concurrency:
-  group: zerostudio-package-migration-main
+  group: zerostudio-package-migration-${{ github.ref_name }}
   cancel-in-progress: false
 
 jobs:
   migrate-and-push:
-    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 90
+    env:
+      TARGET_BRANCH: ${{ github.ref_name }}
+      MIGRATION_PATH: ${{ inputs.migration_root || '.' }}
+      OLD_PACKAGE: ${{ inputs.old_package }}
+      NEW_PACKAGE: ${{ inputs.new_package }}
+      ADDITIONAL_OLD_PACKAGE: ${{ inputs.additional_old_package }}
     steps:
-      - name: Checkout latest main
+      - name: Checkout target branch
         uses: actions/checkout@v4
         with:
-          ref: main
+          ref: ${{ github.ref_name }}
           fetch-depth: 0
           token: ${{ secrets.GITHUB_TOKEN }}
 
@@ -30,22 +54,36 @@ jobs:
 
       - name: Validate migration utility
         run: |
-          python -c "import ast, pathlib; ast.parse(pathlib.Path('tools/package-migration/migrate_package.py').read_text(encoding='utf-8'))"
-          PYTHONDONTWRITEBYTECODE=1 python -B -m unittest discover -s tools/package-migration -p "test_*.py" -v
+          python -c "import ast, pathlib; ast.parse(pathlib.Path('scripts/package-migration/migrate_package.py').read_text(encoding='utf-8'))"
+          PYTHONDONTWRITEBYTECODE=1 python -B -m unittest discover -s scripts/package-migration -p "test_*.py" -v
 
-      - name: Analyze, migrate and verify the complete working tree
+      - name: Analyze, migrate and verify selected source tree
         env:
           REPORT_DIR: ${{ runner.temp }}
-          NEW_PACKAGE: com.zerostudio.idea
+        shell: bash
         run: |
-          PYTHONDONTWRITEBYTECODE=1 python -B tools/package-migration/migrate_package.py \
-            --root "$GITHUB_WORKSPACE" \
-            --new "$NEW_PACKAGE" \
-            --also-old "android.zero"".studio" \
-            --include-generated \
-            --report "$REPORT_DIR/package-migration-report.json" \
-            --backup-dir "$REPORT_DIR/package-migration-backup" \
+          set -euo pipefail
+          MIGRATION_ROOT="$(realpath -m "$GITHUB_WORKSPACE/$MIGRATION_PATH")"
+          case "$MIGRATION_ROOT" in
+            "$GITHUB_WORKSPACE"|"$GITHUB_WORKSPACE"/*) ;;
+            *) echo "Migration root must stay inside the checked-out repository." >&2; exit 1 ;;
+          esac
+          test -d "$MIGRATION_ROOT"
+          test -n "$OLD_PACKAGE"
+          test -n "$NEW_PACKAGE"
+          args=(
+            --root "$MIGRATION_ROOT"
+            --old "$OLD_PACKAGE"
+            --new "$NEW_PACKAGE"
+            --include-generated
+            --report "$REPORT_DIR/package-migration-report.json"
+            --backup-dir "$REPORT_DIR/package-migration-backup"
             --apply
+          )
+          if [[ -n "$ADDITIONAL_OLD_PACKAGE" ]]; then
+            args+=(--also-old "$ADDITIONAL_OLD_PACKAGE")
+          fi
+          PYTHONDONTWRITEBYTECODE=1 python -B scripts/package-migration/migrate_package.py "${args[@]}"
 
       - name: Publish migration audit report
         if: always()
@@ -58,8 +96,10 @@ jobs:
           if-no-files-found: warn
           retention-days: 30
 
-      - name: Commit migrated repository directly to main
+      - name: Commit migrated source tree to target branch
+        shell: bash
         run: |
+          set -euo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
@@ -67,5 +107,5 @@ jobs:
             echo "No tracked changes to commit."
             exit 0
           fi
-          git commit -m "Migrate all package references and paths to com.zerostudio.idea"
-          git push origin HEAD:main
+          git commit -m "Migrate package namespace: $OLD_PACKAGE -> $NEW_PACKAGE"
+          git push origin "HEAD:$TARGET_BRANCH"

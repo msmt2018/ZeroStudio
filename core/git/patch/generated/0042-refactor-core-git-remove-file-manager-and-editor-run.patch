@@ -1,0 +1,119 @@
+From 6142f12dba253422ca992455e9ba6c32a447e1ff Mon Sep 17 00:00:00 2001
+From: android_zero <31156953+msmt2018@users.noreply.github.com>
+Date: Wed, 2 Dec 2026 03:01:51 +0800
+Subject: [PATCH 42/49] refactor(core:git): remove file-manager and editor
+ runtime initialization
+
+---
+ .../catpuppyapp/puppygit/utils/AppModel.kt    | 46 -------------------
+ 1 file changed, 46 deletions(-)
+
+diff --git a/core/git/src/main/java/com/zerostudio/idea/git/utils/AppModel.kt b/core/git/src/main/java/com/zerostudio/idea/git/utils/AppModel.kt
+index 11481ad2b0f0413e7591dc361e5d13ac6753c393..765492f0c70a250f3ffe9cb373f00bfa9a64dafd 100644
+--- a/core/git/src/main/java/com/zerostudio/idea/git/utils/AppModel.kt
++++ b/core/git/src/main/java/com/zerostudio/idea/git/utils/AppModel.kt
+@@ -41,8 +41,6 @@ import com.zerostudio.idea.git.utils.cert.CertMan
+ import com.zerostudio.idea.git.utils.encrypt.MasterPassUtil
+ import com.zerostudio.idea.git.utils.pref.PrefMan
+ import com.zerostudio.idea.git.utils.pref.PrefUtil
+-import com.zerostudio.idea.git.utils.saf.SafUtil
+-import com.zerostudio.idea.git.utils.storagepaths.StoragePathsMan
+ import com.zerostudio.idea.git.utils.time.TimeZoneMode
+ import com.zerostudio.idea.git.utils.time.TimeZoneUtil
+ import com.github.git24j.core.Libgit2
+@@ -186,8 +184,6 @@ object AppModel {
+ 
+     //对用户可见的app工作目录，存储在allRepos目录下
+     lateinit var appDataUnderAllReposDir: File
+-    private lateinit var fileSnapshotDir: File  //改用：AppModel.getFileSnapshotDir()
+-    private lateinit var editCacheDir: File
+     private lateinit var patchDir: File
+     private lateinit var settingsDir: File
+ 
+@@ -374,9 +370,7 @@ object AppModel {
+         AppModel.certUserDir = createDirIfNonexists(AppModel.appDataUnderAllReposDir, CertMan.defaultCertUserDirName)
+ 
+ 
+-        AppModel.fileSnapshotDir = createDirIfNonexists(AppModel.appDataUnderAllReposDir, Cons.defaultFileSnapshotDirName)
+         //创建editor cache目录
+-        AppModel.editCacheDir = createDirIfNonexists(AppModel.appDataUnderAllReposDir, Cons.defaultEditCacheDirName)
+ 
+         //创建git pathch 导出目录
+         AppModel.patchDir = createDirIfNonexists(AppModel.appDataUnderAllReposDir, Cons.defaultPatchDirName)
+@@ -387,7 +381,6 @@ object AppModel {
+         AppModel.submoduleDotGitBackupDir = createDirIfNonexists(AppModel.appDataUnderAllReposDir, Cons.defaultSubmoduleDotGitFileBakDirName)
+ 
+ 
+-        SafUtil.init(AppModel.appDataUnderAllReposDir)
+ 
+ 
+         //注册通知渠道
+@@ -528,21 +521,6 @@ object AppModel {
+ 
+ 
+ 
+-        try {
+-            //migrate old settings
+-            //                val oldPaths = settings.storagePaths.ifEmpty { null }
+-            //                val oldSelectedPath = settings.storagePathLastSelected.ifBlank { null }
+-            //                StoragePathsMan.init(oldPaths, oldSelectedPath)
+-
+-            // no migrate, because setting moved
+-            StoragePathsMan.init(
+-                saveDir = settingsSaveDir,
+-                oldSettingsStoragePaths = null,
+-                oldSettingsLastSelectedPath = null
+-            )
+-        }catch (e:Exception) {
+-            MyLog.e(TAG, "#$funName init StoragePathsMan err: "+e.stackTraceToString())
+-        }
+ 
+ 
+         doJobThenOffLoading {
+@@ -560,14 +538,7 @@ object AppModel {
+                 MyLog.e(TAG, "#$funName del expired edit cache files err: "+e.stackTraceToString())
+             }
+ 
+-            //删除过期的快照文件
+-            try {
+-                // File snapshots belonged to the removed PuppyGit editor layer.
+ 
+-                //                 //   AppModel.getOrCreateFileSnapshotDir()  // is delete expired files, is not del the folder, so no need call this make sure folder exist
+-            }catch (e:Exception) {
+-                MyLog.e(TAG, "#$funName del expired snapshot files err: "+e.stackTraceToString())
+-            }
+         }
+ 
+ 
+@@ -737,21 +708,6 @@ object AppModel {
+      * 快照目录路径：allRepoDir/PuppyGit-Data/FileSnapshot, 目前(20240421)仅当文件保存失败且内存中的文件不为空时，会把文件存到这个目录，日后可能扩展使用范围
+      */
+     // allRepoDir/PuppyGit-Data/FileSnapshot
+-    fun getOrCreateFileSnapshotDir():File{
+-        if(!fileSnapshotDir.exists()) {
+-            fileSnapshotDir.mkdirs()
+-        }
+-        return fileSnapshotDir
+-    }
+-
+-    fun getOrCreateEditCacheDir():File{
+-        if(!editCacheDir.exists()) {
+-            editCacheDir.mkdirs()
+-        }
+-        return editCacheDir
+-    }
+-
+-
+     fun getOrCreatePatchDir():File{
+         if(!patchDir.exists()) {
+             patchDir.mkdirs()
+@@ -955,9 +911,7 @@ object AppModel {
+         AppModel.certUserDir = externalFilesDir
+ 
+ 
+-        AppModel.fileSnapshotDir = externalFilesDir
+         //创建editor cache目录
+-        AppModel.editCacheDir = externalFilesDir
+ 
+         //创建git pathch 导出目录
+         AppModel.patchDir = externalFilesDir

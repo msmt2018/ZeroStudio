@@ -1,0 +1,31 @@
+From f618d97f57ad45c7f3341711fa1e354ca1547762 Mon Sep 17 00:00:00 2001
+From: android_zero <31156953+msmt2018@users.noreply.github.com>
+Date: Wed, 2 Dec 2026 02:57:36 +0800
+Subject: [PATCH 30/49] refactor(core:git): remove Ktor collection dependency
+
+---
+ .../src/main/java/com/zerostudio/idea/git/utils/AppModel.kt  | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/core/git/src/main/java/com/zerostudio/idea/git/utils/AppModel.kt b/core/git/src/main/java/com/zerostudio/idea/git/utils/AppModel.kt
+index d0c047e2e751fa9911cd9a354be82a6065a1f450..c545bf9a685ae79f5b4c6bc60dca80a70ad203e2 100644
+--- a/core/git/src/main/java/com/zerostudio/idea/git/utils/AppModel.kt
++++ b/core/git/src/main/java/com/zerostudio/idea/git/utils/AppModel.kt
+@@ -48,7 +48,7 @@ import com.zerostudio.idea.git.utils.storagepaths.StoragePathsMan
+ import com.zerostudio.idea.git.utils.time.TimeZoneMode
+ import com.zerostudio.idea.git.utils.time.TimeZoneUtil
+ import com.github.git24j.core.Libgit2
+-import io.ktor.util.collections.ConcurrentMap
++import java.util.concurrent.ConcurrentHashMap
+ import kotlinx.coroutines.runBlocking
+ import java.io.File
+ import java.time.ZoneOffset
+@@ -134,7 +134,7 @@ object AppModel {
+      * key 分钟数
+      * value UTC时区例如：UTC+8 UTC-7:30 UTC+0
+      */
+-    val timezoneCacheMap:MutableMap<Int, String> = ConcurrentMap()
++    val timezoneCacheMap:MutableMap<Int, String> = ConcurrentHashMap()
+ 
+ 
+     @OptIn(ExperimentalMaterial3Api::class)

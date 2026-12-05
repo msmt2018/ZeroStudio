@@ -1,0 +1,392 @@
+From c3c53baa62ee0a9d234eae75a2fd95474562db0c Mon Sep 17 00:00:00 2001
+From: android_zero <31156953+msmt2018@users.noreply.github.com>
+Date: Wed, 2 Dec 2026 02:54:32 +0800
+Subject: [PATCH 23/49] refactor(core:git): remove commit graph UI coupling
+ from Git history API
+
+---
+ .../puppygit/utils/Libgit2Helper.kt           | 321 +++---------------
+ 1 file changed, 49 insertions(+), 272 deletions(-)
+
+diff --git a/core/git/src/main/java/com/zerostudio/idea/git/utils/Libgit2Helper.kt b/core/git/src/main/java/com/zerostudio/idea/git/utils/Libgit2Helper.kt
+index a71dac337a4341faf3aedc19c25e1b31418a796d..2dab422b470528ab8879ee135a34968390b942ef 100644
+--- a/core/git/src/main/java/com/zerostudio/idea/git/utils/Libgit2Helper.kt
++++ b/core/git/src/main/java/com/zerostudio/idea/git/utils/Libgit2Helper.kt
+@@ -8,7 +8,6 @@ import com.zerostudio.idea.git.data.entity.RepoEntity
+ import com.zerostudio.idea.git.data.repository.CredentialRepository
+ import com.zerostudio.idea.git.data.repository.RemoteRepository
+ import com.zerostudio.idea.git.data.repository.RepoRepository
+-import com.zerostudio.idea.git.dev.DevFeature
+ import com.zerostudio.idea.git.dto.Box
+ import com.zerostudio.idea.git.dto.RemoteDto
+ import com.zerostudio.idea.git.dto.createCommitDto
+@@ -22,7 +21,6 @@ import com.zerostudio.idea.git.git.CommitDto
+ import com.zerostudio.idea.git.git.GitDiffItem
+ import com.zerostudio.idea.git.git.GitDiffHunkAndLines
+ import com.zerostudio.idea.git.git.GitDiffLine
+-import com.zerostudio.idea.git.git.DrawCommitNode
+ import com.zerostudio.idea.git.git.FileHistoryDto
+ import com.zerostudio.idea.git.git.IgnoreItem
+ import com.zerostudio.idea.git.git.PatchFile
+@@ -48,7 +46,6 @@ import com.zerostudio.idea.git.settings.SettingsUtil
+ import com.zerostudio.idea.git.template.CommitMsgTemplateUtil
+ import com.zerostudio.idea.git.utils.cache.CommitCache
+ import com.zerostudio.idea.git.utils.pref.PrefMan
+-import com.zerostudio.idea.git.utils.state.CustomBoxSaveable
+ import com.github.git24j.core.AnnotatedCommit
+ import com.github.git24j.core.Apply
+ import com.github.git24j.core.Blob
+@@ -978,40 +975,20 @@ object Libgit2Helper {
+     // 那个函数需要检测仓库内文件是否有修改，然后生成修改列表，效率最低，但很难优化，尤其仓库有很多文件的情况下，无解
+     suspend fun statusListToStatusMap(
+         repo: Repository,
+-        statusList:StatusList,
+-        repoIdFromDb:String,
++        statusList: StatusList,
++        repoIdFromDb: String,
+         fromTo: String,
+-        removeNonExistsConflictItems:Boolean=true
+-
+-        //Pair第1个参数代表本函数是否更新了index，第2个代表返回的数据。
+-    ):Pair<Boolean, Map<String,List<StatusTypeEntrySaver>>> {
+-
+-        // 这俩函数性能差不多，看来在java调jni并不太拖累性能，所以建议用legacy，久经考验
+-
+-        //如果不使用旧的加载方式，就用新的
+-        return if(DevFeature.legacyChangeListLoadMethod.state.value) {
+-            MyLog.d(TAG, "will use change list load method: `statusListToStatusMap_legacy`")
+-
+-            statusListToStatusMap_legacy(
+-                repo,
+-                statusList,
+-                repoIdFromDb,
+-                fromTo,
+-                removeNonExistsConflictItems,
+-
+-            )
+-        }else {
+-            MyLog.d(TAG, "will use change list load method: `statusListToStatusMap_LoadListInJni`")
+-
+-            statusListToStatusMap_LoadListInJni(
+-                repo,
+-                statusList,
+-                repoIdFromDb,
+-                fromTo,
+-                removeNonExistsConflictItems,
+-
+-            )
+-        }
++        removeNonExistsConflictItems: Boolean = true,
++    ): Pair<Boolean, Map<String, List<StatusTypeEntrySaver>>> {
++        // Keep the stable legacy mapper while the alternative JNI mapper is revalidated
++        // independently from the removed PuppyGit UI and feature-flag infrastructure.
++        return statusListToStatusMap_legacy(
++            repo,
++            statusList,
++            repoIdFromDb,
++            fromTo,
++            removeNonExistsConflictItems,
++        )
+     }
+ 
+ 
+@@ -4398,263 +4375,63 @@ object Libgit2Helper {
+     }
+ 
+     //返回值 (nextOid, CommitDtoList)，nextOid就是CommitDtoList列表里最后一个元素之后的Oid，用来实现加载更多，如果不存在下一个元素，则是null，意味着已经遍历到提交树的最初提交了
++    /**
++     * Loads commit metadata for a repository history page.
++     * Graph layout is derived by the host application from commit parent OIDs.
++     */
+     suspend fun getCommitList(
+         repo: Repository,
+         revwalk: Revwalk,
+-        initNext:Oid?,
++        initNext: Oid?,
+         repoId: String,
+-        pageSize:Int,
++        pageSize: Int,
+         retList: MutableList<CommitDto>,
+-        loadChannel:Channel<Int>,
+-        // load to this count, check once channel
+-        checkChannelFrequency:Int,
+-        settings:AppSettings,
+-
+-        // 上个节点的output nodes就是当前节点的input
+-        // 这个只是用来缓存节点信息的不需要用state变量，普通的mutabellist即可，但需要加锁确保不会并发冲突（提交历史页面查询时已加锁）
+-        draw_lastOutputNodes: CustomBoxSaveable<List<DrawCommitNode>>,
++        loadChannel: Channel<Int>,
++        checkChannelFrequency: Int,
++        settings: AppSettings,
+     ) {
+-        val funName = "getCommitList"
+-//            if(debugModeOn) {
+-//                MyLog.d(TAG, "#getCommitList: startOid="+startOid.toString())
+-//            }
+-
+-        if(initNext == null || initNext.isNullOrEmptyOrZero) {
+-            return
+-        }
+-
+-
+-        var count = 0
+-        val allBranchList = getBranchList(repo)
+-
+-        val repoIsShallow = isRepoShallow(repo)
+-//            val shallowOidList = ShallowManage.getShallowOidList(repo.workdir().toString()+File.separator+".git")
+-        val shallowOidList = ShallowManage.getShallowOidList(repo)
++        if (initNext == null || initNext.isNullOrEmptyOrZero) return
+ 
+-        val allTagList = getAllTags(repoId, repo, settings)
++        val branches = getBranchList(repo)
++        val tags = getAllTags(repoId, repo, settings)
++        val shallow = isRepoShallow(repo)
++        val shallowOids = ShallowManage.getShallowOidList(repo)
+ 
+-        var checkChannelCount = 0
+-
+-        var next = initNext
+-//        var lastCommit: CommitDto? = null
++        var next: Oid? = initNext
++        var loadedCount = 0
++        var channelCheckCount = 0
+ 
+         while (next != null) {
+-            try {
+-                //创建dto
+-                val nextStr = next.toString()
+-                var commitDto = CommitCache.getCachedDataOrNull(repoId, nextStr)
+-
+-//                if(commitDto != null) {
+-//                    println("命中缓存")
+-//                }
+-
+-                // 没命中缓存，创建新对象，然后缓存上
+-                if(commitDto == null) {
+-                    val commit = resolveCommitByHash(repo, nextStr)
+-                    if(commit != null) {
+-                        val c = createCommitDto(next, allBranchList, allTagList, commit, repoId, repoIsShallow, shallowOidList, settings)
+-                        val commit = Unit
+-
+-                        //添加绘图节点信息
+-                        val drawInputs = mutableListOf<DrawCommitNode>()
+-                        var circleAt = Box(-1)
+-                        for ((idx, node) in draw_lastOutputNodes.value.withIndex()) {
+-                            // 更新当前节点
+-                            val newNode = DrawCommitNode.transOutputNodesToInputs(
+-                                idx = idx,
+-                                node = node,
+-                                currentCommitOidStr = c.oidStr,
+-                                circleAt = circleAt,
+-                            ).let {
+-                                val newMergedList = mutableListOf<DrawCommitNode>()
+-                                //更新合流节点，主要是为了更新子节点的endAt值
+-                                it.mergedList.forEachIndexedBetter { idx, node->
+-                                    //更新子节点的值为父节点的
+-                                    newMergedList.add(
+-                                        // circleAtHere也更新，如果有多个流汇合到一个圆圈，应该加重
+-                                        // 最后一个startAtHere，因为这条线是上个节点输出的，所以肯定不是当前节点start的
+-                                        node.copy(circleAtHere = it.circleAtHere, endAtHere = it.endAtHere, outputIsEmpty = it.outputIsEmpty, startAtHere = it.startAtHere)
+-                                    )
+-                                }
+-
+-                                it.copy(mergedList = newMergedList)
+-//                            it
+-                            }
+-
+-
+-                            //载入史册
+-                            drawInputs.add(newNode)
+-                        }
+-
+-                        //添加从上个节点继承来的节点信息，例如没完成的线，需要继续画，就会在这添加上
+-                        var drawOutputs = mutableListOf<DrawCommitNode>()
+-                        //把列表末尾输出节点为空且不在列表中间的条目移除
+-                        //例如：1非空，2空，3非空，4空，5空。将移除4和5，但保留1、2、3，虽然2也为空，但其在非空元素中间，所以需要占位
+-                        var hasInputLineToOutput = false
+-                        if(drawInputs.isNotEmpty()) {
+-                            var reservedIdx = drawInputs.size;
+-                            //倒序遍历，碰到第一个需要画输出线的开始添加其余条目
+-                            while(--reservedIdx >= 0) {
+-                                val curNode = drawInputs[reservedIdx]
+-
+-                                if(hasInputLineToOutput || curNode.endAtHere.not()) {
+-                                    hasInputLineToOutput = true
+-                                    //因为是倒序，所以这里需要一直从头插入
+-                                    //继承来的节点，必然startAtHere为假，但如果endAtHere为真，则不需要画输出线，因此isEmpty为真，
+-                                    // 后续会在为当前节点的父节点查找输出位置时尽可能占用在这里isEmpty为真的输出节点
+-
+-                                    val outputNode = curNode.let{
+-                                        if(it.circleAtHere) { //嫡传
+-                                            val firstParent = c.parentOidStrList.getOrNull(0)
+-                                            if(firstParent != null) {  //有parent
+-                                                // 这条要传香火的，肯定是要画输出线的，所以outputIsEmpty必然为假，并且这条线一定需要在下个节点输入，所以其inputIsEmpty也必然为假
+-                                                it.copy(startAtHere = true, fromCommitHash = c.oidStr, toCommitHash = firstParent, outputIsEmpty = false, inputIsEmpty = false)
+-                                            }else {  // 如果一个parent都没有，那就代表不需要延续了，到头了，完了
+-                                                null
+-                                            }
+-                                        }else {  //旁支
+-//                                        it.copy(startAtHere = false)
+-                                            //已经在转换上个节点的输出为当前节点的输入的时候把startAtHere设为false了，所以这里无需再拷贝
+-                                            it
+-                                        }
+-                                    }
+-
+-                                    if(outputNode != null) {
+-                                        drawOutputs.add(0, outputNode)
+-                                    }
+-
+-                                    MyLog.v(TAG, "#$funName: commitDrawNodeInfo inputs to outputs: hash=${c.oidStr}, node=$curNode")
+-
+-                                }
+-                            }
+-                        }
+-
+-//                    if(c.oidStr == "d7700e8d7b036a84cc35cb2a607d5222b93ad61d") {
+-//                        println("out phase1:::::$drawOutputs")
+-//                    }
+-
+-                        //将当前节点的父提交信息和继承来的节点列表合并
+-                        //第一个节点已经被上面画圈的节点处理了，这里只需处理剩下的，每个都是开辟新赛道
+-                        //parents.size大于1是针对后续提交，inputs为空是针对当前提交树第一个提交，第一个提交没有input，所以需要特别处理下，让它在中间画圈并顺利延伸下去
+-                        if(c.parentOidStrList.size > 1 || drawInputs.isEmpty()) {
+-                            for (idx in (if(drawInputs.isEmpty()) 0 else 1)..<c.parentOidStrList.size) {
+-                                val p = c.parentOidStrList[idx]
+-                                //开辟新赛道
+-                                val newNode = DrawCommitNode(
+-                                    outputIsEmpty = false,
+-                                    inputIsEmpty = false,
+-                                    endAtHere = false,
+-                                    startAtHere = true,
+-                                    mergedList = listOf(),
+-                                    circleAtHere = idx == 0 && drawInputs.isEmpty(),  // 如果是HEAD first commit，inputs为空，则在这画圆圈，否则由上面的输入节点画
+-                                    fromCommitHash = c.oidStr,
+-                                    toCommitHash = p,
+-                                )
+-
+-                                //这个索引必然在圆圈的右边，不可能在左边，因为第一个匹配当前节点的节点有画圈的权利，
+-                                // 后续的都汇合到圆圈，所以如果用empty节点，必然是画圈之后才有
+-                                DrawCommitNode.getAnInsertableIndex(drawOutputs, p).let { pos ->
+-                                    //根据索引是否有效决定替换还是追加
+-                                    if(pos.index >= 0) {  //索引有效，替换
+-                                        drawOutputs[pos.index] = if (pos.isMergedToPrevious) { //非空节点，但画线时可和前一条线合并
+-                                            //合流：若合流，当前线会和上一条线合并。代码实现上就直接把当前节点添加到对应位置的节点的mergedList就行了，类似sub节点
+-                                            drawOutputs[pos.index].let { it.copy(mergedList = it.mergedList.toMutableList().apply { add(newNode) }) }
+-                                        }else { //空节点
+-                                            newNode
+-                                        }
+-                                    }else {  //索引无效，无空位，追加到末尾
+-                                        drawOutputs.add(newNode)
+-                                    }
+-                                }
+-                            }
+-
+-                        }
+-
+-//                    if(c.oidStr == "d7700e8d7b036a84cc35cb2a607d5222b93ad61d") {
+-//                        println("out phase2:::::$drawOutputs")
+-//                    }
+-
+-
+-                        //更新上次节点信息
+-                        // 因为draw commit node对象是不可变的，所以这里不用拷贝列表，直接赋值就行了
+-                        draw_lastOutputNodes.value = drawOutputs
+-
+-                        // 尘埃落定，添加到 commit dto
+-                        c.draw_inputs = drawInputs
+-                        c.draw_outputs = drawOutputs
+-
+-                        //赋值并缓存对象
+-                        commitDto = c
+-                        CommitCache.cacheIt(repoId, c.oidStr, c)
+-                    }else {
+-                        MyLog.e(TAG, "#$funName(): resolve commit failed, target=$nextStr")
+-                    }
+-                }
+-
+-                if(commitDto != null) {
+-//                    lastCommit = commitDto
++            val oid = next.toString()
++            val cached = CommitCache.getCachedDataOrNull(repoId, oid)
++            val dto = cached ?: resolveCommitByHash(repo, oid)?.let { commit ->
++                createCommitDto(next, branches, tags, commit, repoId, shallow, shallowOids, settings)
++                    .also { CommitCache.cacheIt(repoId, it.oidStr, it) }
++            }
+ 
+-                    //添加元素
+-                    retList.add(commitDto)
+-                    count++
+-                }
++            if (dto != null) {
++                retList.add(dto)
++                loadedCount++
++            } else {
++                MyLog.w(TAG, "Unable to resolve commit metadata for $oid")
++            }
+ 
++            if (loadedCount >= pageSize) break
+ 
+-                //检查是否需要终止
+-                //检查1：页数
+-                if(count >= pageSize) {
++            if (++channelCheckCount > checkChannelFrequency) {
++                delay(1)
++                if (loadChannel.tryReceive().isClosed) {
++                    MyLog.d(TAG, "Commit history loading stopped by host request")
+                     break
+                 }
+-
+-                //检查2：终止信号
+-                //这个检查和检查页数差不多，必须得在创建新dto之后及调用revwalk.next()之前，不然会漏条目
+-                //check channel, may received terminal signal
+-                if(++checkChannelCount > checkChannelFrequency) {
+-                    //TODO 这个检测可以改成 delay(1) ，然后再外部希望终止任务时，调用下job.cancel()即可，另外delay(1)的作用是响应cancel()使代码块抛出canceledException()
+-                    //20250430：现在外部没靠job.cancel()取消任务，还是用的channel，不过加个delay没坏处，可响应compose 用的scope的取消“信号”，虽然我不确定compose销毁时是否会对scope.launch的任务调用cancel()。。。。。。
+-                    delay(1)
+-
+-
+-                    val recv = loadChannel.tryReceive()
+-//                        println("recv.toString(): ${recv.toString()}")
+-                    if(recv.isClosed){  // not failure meant success or closed
+-//                            println("进来了！")
+-//                            if(!recv.isClosed) {
+-//                                loadChannel.close()
+-////                                println("close成功了")
+-//                            }
+-                        MyLog.d(TAG, "#$funName: abort by terminate signal")
+-                        break
+-                    }else {
+-                        checkChannelCount = 0
+-                    }
+-                }
+-
+-
+-                //更新迭代器
+-                next = revwalk.next()
+-            }catch (e:Exception) {
+-//                    MyLog.e(TAG, "#$funName():err: "+e.stackTraceToString())
+-                throw e
++                channelCheckCount = 0
+             }
+ 
++            next = revwalk.next()
+         }
+-
+-        // 已在循环内部处理，这里直接赋空如果提交树结构有误，其实会显示错，比如某个节点到空节点如果还能延伸，尽管是错的，应该如实画出来，但如果在这简单赋空，就不会画出来了
+-        //到提交历史末尾了，不会再有更多输出节点了，但之前有添加，所以这里需要清空下
+-//        if(next == null && lastCommit != null) {
+-//            // 如果到提交历史末尾，清空输出节点列表。
+-//            // （这里已经考虑了shallow仓库的情况，线会画到条目中间就断掉（因为后面没东西了），但不一定会连接到当前节点的圆圈（取决于这条线的来源是否是当前节点的子节点）。
+-//            lastCommit.draw_outputs = listOf()
+-//        }
+     }
+ 
+ 
+-    /**
+-     * @return last(previous) tree entry oid,  maybe is null but still has more commits, casue if commit no entry will return null, but it maybe exists in subsequent commits
+-     * @return 上一条目在树中的id，可能是null但仍有更多提交，因为如果提交中没有条目就会返回null，但不代表后续的提交中没有
+-     *
+-     */
+     suspend fun getFileHistoryList(
+         repo: Repository,
+         revwalk: Revwalk,

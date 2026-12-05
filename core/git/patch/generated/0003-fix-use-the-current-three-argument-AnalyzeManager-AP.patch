@@ -1,0 +1,40 @@
+From ea14ceffd09c57caa6607e083b36eb09410cab05 Mon Sep 17 00:00:00 2001
+From: android_zero <31156953+msmt2018@users.noreply.github.com>
+Date: Wed, 2 Dec 2026 01:57:40 +0800
+Subject: [PATCH 03/49] fix: use the current three-argument AnalyzeManager API
+
+---
+ .../puppygit/fileeditor/texteditor/state/TextEditorState.kt | 6 +++---
+ 1 file changed, 3 insertions(+), 3 deletions(-)
+
+diff --git a/core/git/src/main/java/com/zerostudio/idea/git/fileeditor/texteditor/state/TextEditorState.kt b/core/git/src/main/java/com/zerostudio/idea/git/fileeditor/texteditor/state/TextEditorState.kt
+index cd953ff59d50b72bb31e471ac44e2868a7799f8e..2ac1650c17bf1c604111b84c52963abbfb873d4a 100644
+--- a/core/git/src/main/java/com/zerostudio/idea/git/fileeditor/texteditor/state/TextEditorState.kt
++++ b/core/git/src/main/java/com/zerostudio/idea/git/fileeditor/texteditor/state/TextEditorState.kt
+@@ -2450,7 +2450,7 @@ class TextEditorState(
+                 StylesUpdateRequest(
+                     ignoreThis = ignoreThis,
+                     targetEditorState = newTextEditorState,
+-                    act = { lang.analyzeManager.delete(start, end, selectedText, it) }
++                    act = { lang.analyzeManager.delete(start, end, selectedText) }
+                 )
+             )
+         }
+@@ -2539,7 +2539,7 @@ class TextEditorState(
+                 StylesUpdateRequest(
+                     ignoreThis = ignoreThis,
+                     targetEditorState = newTextEditorState,
+-                    act = { lang.analyzeManager.delete(start, end, deletedContent, it) }
++                    act = { lang.analyzeManager.delete(start, end, deletedContent) }
+                 )
+             )
+         }
+@@ -2609,7 +2609,7 @@ class TextEditorState(
+                     ignoreThis = ignoreThis,
+                     targetEditorState = newTextEditorState,
+                     act = {
+-                        lang.analyzeManager.insert(start, end, selectedText, it)
++                        lang.analyzeManager.insert(start, end, selectedText)
+                     }
+                 )
+             )

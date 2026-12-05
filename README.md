@@ -11,11 +11,11 @@
 <!-- Latest release -->
 <img src="https://img.shields.io/github/v/release/ZeroStudioOfficial/ZeroStudio?include_prereleases&amp;label=latest%20release" alt="Latest release">
 <!-- Build and test -->
-<img src="https://github.com/ZeroStudioOfficial/ZeroStudio/actions/workflows/build.yml/badge.svg" alt="Builds and tests">
+<a href="https://github.com/msmt2018/ZeroStudio/actions/workflows/build-apk.yml"><img src="https://github.com/msmt2018/ZeroStudio/actions/workflows/build-apk.yml/badge.svg?branch=main" alt="Build Android APK"></a>
 <!-- CodeFactor -->
-<img src="https://www.codefactor.io/repository/github/ZeroStudioofficial/ZeroStudio/badge/main" alt="CodeFactor">
+<a href="https://www.codefactor.io/repository/github/msmt2018/zerostudio"><img src="https://www.codefactor.io/repository/github/msmt2018/zerostudio/badge" alt="CodeFactor"></a>
 <!-- Crowdin -->
-<a href="https://crowdin.com/project/ZeroStudio"><img src="https://badges.crowdin.net/ZeroStudio/localized.svg" alt="Crowdin"></a>
+<a href="https://crowdin.com"><img src="https://badges.crowdin.net/zerosrudio/localized.svg" alt="Crowdin"></a>
 <!-- License -->
 <img src="https://img.shields.io/badge/License-AGPL--3.0--only-blue.svg" alt="License"></p>
 

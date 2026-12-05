@@ -7,7 +7,7 @@
 <!--    注意：path="/" 或 path="."实际上没区别，因为path会和 xml tag代表的路径用File对象进行File(base, path)进行拼接，所以/和.对应的都是当前xml tag代表的目录的根目录-->
 
 
-<!--    share "/storage/emulated/0/Android/data/com.catpuppyapp.puppygit.play.pro/files" , path returned by api `context.getExternalFilesDir(null)`-->
+<!--    share "/storage/emulated/0/Android/data/com.zerostudio.idea.git/files" , path returned by api `context.getExternalFilesDir(null)`-->
 <!--    <external-files-path name="internal" path="/" />-->
 
 <!--    share "/storage/emulated/0" , path returned by api `Environment.getExternalStorageDirectory()`-->
