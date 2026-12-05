@@ -58,7 +58,7 @@ fun baselineProfileLibraryProject(): ProjectTemplate =
           check(dependenciesBlock.containsMatchIn(withPlugin)) {
             "Generated app Gradle file has no dependencies block"
           }
-          val dependenciesMatch = dependenciesBlock.find(withPlugin)
+          val dependenciesMatch = checkNotNull(dependenciesBlock.find(withPlugin))
           val updated =
               withPlugin.replaceRange(
                   dependenciesMatch.range,
