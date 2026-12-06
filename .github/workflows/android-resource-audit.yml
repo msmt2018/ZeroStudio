@@ -8,9 +8,14 @@ on:
         required: true
         type: boolean
         default: true
+      commit_report:
+        description: Commit generated CSV, summary and cleanup.patch into docs/dependency-audit/generated on the selected non-main branch
+        required: true
+        type: boolean
+        default: false
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: android-resource-audit-${{ github.ref }}
@@ -100,6 +105,30 @@ jobs:
           if [ "${{ steps.build.outcome }}" = "failure" ]; then
             echo "" >> "$GITHUB_STEP_SUMMARY"
             echo "Debug APK build failed. Source resource analysis is retained; APK-level inventory is incomplete." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Reject report commit on main
+        if: ${{ inputs.commit_report && github.ref == 'refs/heads/main' }}
+        run: |
+          echo "Generated audit reports must be committed to a review branch, not main." >&2
+          exit 1
+
+      - name: Commit generated audit reports to selected branch
+        if: ${{ inputs.commit_report && github.ref != 'refs/heads/main' }}
+        run: |
+          mkdir -p docs/dependency-audit/generated
+          cp build/dependency-audit/resources/summary.md docs/dependency-audit/generated/
+          cp build/dependency-audit/resources/audit.json docs/dependency-audit/generated/
+          cp build/dependency-audit/resources/*.csv docs/dependency-audit/generated/
+          cp build/dependency-audit/resources/cleanup.patch docs/dependency-audit/generated/
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/dependency-audit/generated
+          if git diff --cached --quiet; then
+            echo "No generated report changes to commit."
+          else
+            git commit -m "Add Android resource audit report"
+            git push origin "HEAD:${{ github.ref_name }}"
           fi
 
       - name: Upload audit reports and cleanup patch
