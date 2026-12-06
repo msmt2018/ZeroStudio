@@ -20,40 +20,5 @@
      xmlns:tools="http://schemas.android.com/tools">
      
 
-     <uses-permission android:name="com.zerostudio.idea.permission.BIND_LOG_SERVICE" />
-     <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
-     <uses-permission android:name="android.permission.INTERNET" />
-     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
-     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE"  />
-     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE"  />
-     <uses-permission
-          android:name="android.permission.MANAGE_EXTERNAL_STORAGE"
-          tools:ignore="ScopedStorage" />
-     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
-     <uses-permission
-          android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE"
-          android:minSdkVersion="34" />
-     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
-     
-     <!-- 查询所有包 -->
-     <uses-permission
-          android:name="android.permission.QUERY_ALL_PACKAGES"
-          tools:ignore="QueryAllPackagesPermission" />
-
-     <permission
-          android:description="@string/permdesc_bind_logger_service"
-          android:label="@string/permlab_bind_logger_service"
-          android:name="com.zerostudio.idea.permission.BIND_LOG_SERVICE"
-          android:protectionLevel="normal"
-          tools:ignore="ManifestOrder" />
-          
-    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
-    <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
-    <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
-    <uses-permission android:name="android.permission.READ_MEDIA_VISUAL_USER_SELECTED" />
-
-    <!-- 通知 -->
-    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
 </manifest>

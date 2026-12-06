@@ -31,6 +31,7 @@ GENERATED_DIRS = {
 # Excluded files are not opened, inspected, content-rewritten, or renamed.
 EXCLUDED_FILE_SUFFIXES = {
     ".so", ".zip", ".jar",
+    ".jks",".ogg",
     # Images
     ".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".dib",
     ".tif", ".tiff", ".ico", ".icns", ".heic", ".heif", ".avif", ".svg",
@@ -44,13 +45,29 @@ EXCLUDED_FILE_SUFFIXES = {
     ".epub",
 }
 # Exact package spellings used by JVM, native, build, resource, URL and documentation formats.
+KOTLIN_KEYWORDS = {
+    "as", "break", "class", "continue", "do", "else", "false", "for", "fun",
+    "if", "in", "interface", "is", "null", "object", "package", "return",
+    "super", "this", "throw", "true", "try", "typealias", "typeof", "val",
+    "var", "when", "while",
+}
+
+
+def kotlin_escaped_package(package: str) -> str:
+    """Return Kotlin source spelling, escaping keyword package segments."""
+    return ".".join(f"`{part}`" if part in KOTLIN_KEYWORDS else part
+                    for part in package.split("."))
+
+
 def package_spellings(old: str, new: str) -> tuple[tuple[str, str], ...]:
     old_parts = old.split(".")
     new_parts = new.split(".")
     old_slash, new_slash = "/".join(old_parts), "/".join(new_parts)
-    old_dot_escaped, new_dot_escaped = r"\.".join(old_parts), r"\.".join(new_parts)
-    old_unicode_dot, new_unicode_dot = r"\u002e".join(old_parts), r"\u002e".join(new_parts)
-    return (
+    old_dot_escaped, new_dot_escaped = r"\\.".join(old_parts), r"\\.".join(new_parts)
+    old_unicode_dot, new_unicode_dot = r"\\u002e".join(old_parts), r"\\u002e".join(new_parts)
+    pairs = [
+        # Kotlin keyword segments are escaped with backticks in source code.
+        (kotlin_escaped_package(old), kotlin_escaped_package(new)),
         (old, new),
         (old_slash, new_slash),
         ("_".join(old_parts), "_".join(new_parts)),
@@ -62,7 +79,9 @@ def package_spellings(old: str, new: str) -> tuple[tuple[str, str], ...]:
         (old_slash.replace("/", "%2F"), new_slash.replace("/", "%2F")),
         (old_slash.replace("/", "%2f"), new_slash.replace("/", "%2f")),
         (old_unicode_dot, new_unicode_dot),
-    )
+    ]
+    return tuple(dict.fromkeys(pairs))
+
 
 @dataclass
 class FileChange:
@@ -390,6 +409,15 @@ def apply_plan(plan: Plan, backup_dir: Path) -> None:
         raise
 
 
+PACKAGE_SEGMENT_RE = re.compile(r"[A-Za-z_$][A-Za-z0-9_$]*")
+
+
+def is_valid_package_name(package: str) -> bool:
+    """Validate dotted package names, including Kotlin keyword segments."""
+    parts = package.split(".")
+    return len(parts) >= 2 and all(PACKAGE_SEGMENT_RE.fullmatch(part) for part in parts)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, default=Path.cwd(), help="项目根目录")
@@ -406,16 +434,16 @@ def main() -> int:
                         help="修改前备份目录")
     args = parser.parse_args()
 
-    if not re.fullmatch(r"[A-Za-z_$][A-Za-z0-9_$]*(?:\.[A-Za-z_$][A-Za-z0-9_$]*)+", args.old):
-        parser.error("--old 必须是合法的点分包名")
-    if not re.fullmatch(r"[A-Za-z_$][A-Za-z0-9_$]*(?:\.[A-Za-z_$][A-Za-z0-9_$]*)+", args.new):
-        parser.error("--new 必须是合法的点分包名")
+    if not is_valid_package_name(args.old):
+        parser.error("--old 必须是合法的点分包名（允许 Kotlin 关键字段，例如 in.hridayan）")
+    if not is_valid_package_name(args.new):
+        parser.error("--new 必须是合法的点分包名（允许 Kotlin 关键字段，例如 in.hridayan）")
     if args.old == args.new:
         parser.error("--old 与 --new 不能相同")
     additional_old = list(args.also_old or [])
     for alias in additional_old:
-        if not re.fullmatch(r"[A-Za-z_$][A-Za-z0-9_$]*(?:\.[A-Za-z_$][A-Za-z0-9_$]*)+", alias):
-            parser.error(f"--also-old 不是合法的点分包名：{alias}")
+        if not is_valid_package_name(alias):
+            parser.error(f"--also-old 不是合法的点分包名（允许 Kotlin 关键字段）：{alias}")
         if alias == args.new:
             parser.error("--also-old 不能与 --new 相同")
 

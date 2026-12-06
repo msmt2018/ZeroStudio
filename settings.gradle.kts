@@ -10,7 +10,6 @@ pluginManagement {
     maven("https://maven-central.storage-download.googleapis.com/maven2/")
     gradlePluginPortal()
     mavenCentral()
-    // SciJava hosts the upstream Termux Activity Manager library (v2.0.0).
     maven("https://maven.scijava.org/content/repositories/public/")
     mavenLocal()
     maven("https://cache-redirector.jetbrains.com/kotlin.bintray.com/kotlin-plugin")
@@ -79,7 +78,6 @@ dependencyResolutionManagement {
     google()
     maven("https://maven-central.storage-download.googleapis.com/maven2/")
     mavenCentral()
-    // Termux AM Library (com.termux:termux-am-library:v2.0.0) is published on SciJava.
     // This must be in dependencyResolutionManagement, not only pluginManagement.
     maven("https://maven.scijava.org/content/repositories/public/")
     mavenLocal()
@@ -170,24 +168,10 @@ include(
     ":core:chatai:web",
     ":core:chatai:workspace",
     ":core:chatai:material3",
-
-
-    // ADB 连接管理模块 (复刻自 debugger/android-adb-shell 参考工程的 adblib/libadb/fastbootlib)
-    // - adblib: Cameron Gutman 的 ADB 协议 Java 实现 (OTG/USB ADB 用)
-    // - libadb: Muntashirakon 的 ADB 库 (WiFi/TLS ADB 用, 含 mDNS + SPAKE2 配对)
-    // - fastbootlib: Fastboot 协议 Kotlin 实现
-    // - connection: 完整复刻 android-adb-shell/app 的 shell+core 源码, 包含
-    //   AdbConnectionManager/WifiAdbRepositoryImpl/OtgRepositoryImpl/FastbootRepositoryImpl
-    //   /ShellViewModel/WifiAdbViewModel/OtgViewModel/FastbootViewModel 等真正实现
-    //   Clean Architecture + Hilt + Room + JmDNS + Shizuku
-    // 设备连接管理 BottomSheet 通过这些模块实现 Local+WiFi+OTG+Fastboot 四种连接方式
+    
     ":debugger:adb-connection:adblib",
     ":debugger:adb-connection:libadb",
     ":debugger:adb-connection:fastbootlib",
-    ":debugger:adb-connection:connection",
-    // settings-dsl 模块 (复刻自 debugger/android-adb-shell 参考工程)
-    // 提供 Kotlin DSL 风格的设置页构建器 (switchItem/clickableItem/radioGroupItem/
-    // buttonGroupItem/settingsPage 等), 被 connection 模块的 SettingsProvider.kt 引用。
     ":debugger:adb-connection:settings-dsl",
 
     ":editor:api",
@@ -205,11 +189,11 @@ include(
     ":logging:logger",
     ":logging:logsender",
     ":logging:logger-bundle",
-    ":termux:emulator",
-    ":termux:shared",
-    ":termux:view",
-    ":termux:shell",
-    ":termux:proot",
+    ":terminal:emulator",
+    ":terminal:shared",
+    ":terminal:view",
+    ":terminal:shell",
+    ":terminal:proot",
     ":testing:androidTest",
     ":testing:benchmarks",
     ":testing:commonTest",
@@ -248,20 +232,13 @@ include(
     ":modules:mt-data-files-provider",
     ":modules:soraOnigurumaNative",
     ":modules:thinkmap-treeview",
-    ":modules:zero-Symbol-input-view",
+    ":modules:zero-symbol-input-v2-compose",
     ":modules:zero-mcp-server",
     ":modules:zero-regular-preview",
     ":modules:universal-preview",
     ":modules:web-preview",
     ":modules:zero-onboarding-guide",
-    // Shizuku 客户端 API: 子项目 3 断点调试连接层用
-    // (api 内部依赖 :modules:shizuku:aidl 和 :modules:shizuku:shared)
-    // provider: ShizukuProvider ContentProvider, 接收 Shizuku server 下发的 binder,
-    //   没有 provider 注册则 Shizuku.pingBinder() 永远 false (设备连接管理 BottomSheet 用)
-    ":modules:shizuku:aidl",
-    ":modules:shizuku:shared",
-    ":modules:shizuku:api",
-    ":modules:shizuku:provider",
+
 
 )
 

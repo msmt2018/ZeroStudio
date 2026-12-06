@@ -1,0 +1,12 @@
+<?xml version="1.0" ?>
+<SmellBaseline>
+  <ManuallySuppressedIssues/>
+  <CurrentIssues>
+    <ID>CyclomaticComplexMethod:FastbootDeviceManager.kt$FastbootDeviceManager$private fun connectToUsbDevice(manager: UsbManager, device: UsbDevice)</ID>
+    <ID>Indentation:FastbootDeviceManager.kt$FastbootDeviceManager$ </ID>
+    <ID>LongMethod:FastbootDeviceManager.kt$FastbootDeviceManager$private fun connectToUsbDevice(manager: UsbManager, device: UsbDevice)</ID>
+    <ID>ReturnCount:FastbootDeviceManager.kt$FastbootDeviceManager$private fun connectToUsbDevice(manager: UsbManager, device: UsbDevice)</ID>
+    <ID>TooManyFunctions:FastbootCommand.kt$FastbootCommand$Companion</ID>
+    <ID>TooManyFunctions:FastbootDeviceManager.kt$FastbootDeviceManager</ID>
+  </CurrentIssues>
+</SmellBaseline>
