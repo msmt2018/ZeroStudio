@@ -31,8 +31,6 @@
     <string name="action_menu">কার্যক্রম মেনু</string>
     <string name="terminal_icon">টার্মিনাল আইকন</string>
     <string name="close_tab">ট্যাব বন্ধ করুন</string>
-    <string name="pref_lottie_animation_title">স্টার্ট অ্যানিমেশন</string>
-    <string name="pref_lottie_animation_summary">অ্যাপ চালু হলে প্রদর্শিত অ্যানিমেশন কাস্টমাইজ করুন</string>
     <string name="action_import">আমদানি করুন</string>
     <string name="action_export">রপ্তানি করুন</string>
     <string name="import_success">আমদানি সফল হয়েছে!</string>
