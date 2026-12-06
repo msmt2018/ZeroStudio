@@ -11,6 +11,7 @@ import argparse
 import csv
 import hashlib
 import json
+import os
 import re
 import sys
 import zipfile
@@ -41,10 +42,10 @@ def rel(path: Path, root: Path) -> str:
     return path.relative_to(root).as_posix()
 
 def walk_files(root: Path):
-    for path in root.rglob("*"):
-        if not path.is_file() or any(part in SKIP_DIRS for part in path.parts):
-            continue
-        yield path
+    for current, dirs, files in os.walk(root):
+        dirs[:] = [name for name in dirs if name not in SKIP_DIRS]
+        for name in files:
+            yield Path(current) / name
 
 def read_text(path: Path) -> str | None:
     try:
@@ -66,7 +67,7 @@ def xml_resource_type(element: ET.Element, folder_type: str) -> str | None:
     if tag in {"public", "overlayable", "eat-comment", "skip"}:
         return None
     if tag in {"string-array", "integer-array"}:
-        return tag
+        return "array"
     if tag in VALUE_TYPES:
         return tag
     return None
@@ -102,10 +103,11 @@ def find_resource_roots(root: Path) -> list[Path]:
 
 def scan(root: Path, out: Path, apk: Path | None):
     all_files = list(walk_files(root))
-    source_texts = []
     dynamic_hits = []
+    asset_dynamic_hits = []
     references = defaultdict(set)
-    assets_references = set()
+    asset_references = set()
+    all_source_content = []
 
     for path in all_files:
         if path.suffix.lower() not in SOURCE_SUFFIXES:
@@ -113,7 +115,7 @@ def scan(root: Path, out: Path, apk: Path | None):
         text = read_text(path)
         if text is None:
             continue
-        source_texts.append((path, text))
+        all_source_content.append(text)
         for match in REF_RE.finditer(text):
             if match.group("pkg") not in {"android"}:
                 references[(match.group("type"), match.group("name"))].add(rel(path, root))
@@ -121,8 +123,10 @@ def scan(root: Path, out: Path, apk: Path | None):
             references[(match.group("type"), match.group("name"))].add(rel(path, root))
         if DYNAMIC_RE.search(text):
             dynamic_hits.append(rel(path, root))
-        if re.search(r"\b(open|openFd|list)\s*\(", text) and "assets" in text.lower():
-            assets_references.add(rel(path, root))
+        if re.search(r"\bassets\.(?:open|openFd|list)\s*\(\s*[^\"']+|\bAssetManager\b", text):
+            asset_dynamic_hits.append(rel(path, root))
+        for match in re.finditer(r"\bassets\.(?:open|openFd|list)\s*\(\s*[\"']([^\"']+)", text):
+            asset_references.add(match.group(1))
 
     definitions = []
     duplicate_names = []
@@ -130,6 +134,31 @@ def scan(root: Path, out: Path, apk: Path | None):
     file_hashes = defaultdict(list)
     string_spans = defaultdict(list)
     xml_errors = []
+    duplicate_xml_nodes = []
+
+    # Parse every repository XML file, not only values XML. This catches malformed
+    # layouts, manifests, navigation, menu, drawable and preference XML as well.
+    for xml_path in (p for p in all_files if p.suffix.lower() == ".xml"):
+        xml_text = read_text(xml_path)
+        if xml_text is None:
+            continue
+        try:
+            xml_root = ET.fromstring(xml_text)
+        except ET.ParseError as exc:
+            xml_errors.append({"path": rel(xml_path, root), "error": str(exc)})
+            continue
+        for parent in xml_root.iter():
+            siblings = defaultdict(list)
+            for child in list(parent):
+                node_name = child.attrib.get("name")
+                if node_name:
+                    siblings[(child.tag.rsplit("}", 1)[-1], node_name)].append(child)
+            for (tag_name, node_name), nodes in siblings.items():
+                if len(nodes) > 1:
+                    duplicate_xml_nodes.append({
+                        "tag": tag_name, "name": node_name,
+                        "path": rel(xml_path, root), "count": len(nodes),
+                    })
 
     for res_root in find_resource_roots(root):
         for path in res_root.rglob("*"):
@@ -145,8 +174,7 @@ def scan(root: Path, out: Path, apk: Path | None):
                     continue
                 try:
                     parsed = ET.fromstring(text)
-                except ET.ParseError as exc:
-                    xml_errors.append({"path": rel(path, root), "error": str(exc)})
+                except ET.ParseError:
                     continue
                 seen_local = defaultdict(list)
                 for child in list(parsed):
@@ -186,6 +214,35 @@ def scan(root: Path, out: Path, apk: Path | None):
                 file_hashes[digest].append(rel(path, root))
             except OSError:
                 pass
+
+    asset_roots = set()
+    for p in all_files:
+        for i, part in enumerate(p.parts):
+            if part == "assets":
+                asset_roots.add(Path(*p.parts[:i + 1]))
+                break
+    asset_candidates = []
+    for asset_root in sorted(asset_roots):
+        for asset_path in asset_root.rglob("*"):
+            if not asset_path.is_file():
+                continue
+            rel_asset = asset_path.relative_to(asset_root).as_posix()
+            try:
+                digest = hashlib.sha256(asset_path.read_bytes()).hexdigest()
+                file_hashes[digest].append(rel(asset_path, root))
+            except OSError:
+                pass
+            used = any(
+                rel_asset in content or asset_path.name in content
+                for content in all_source_content
+            )
+            asset_candidates.append({
+                "path": rel(asset_path, root),
+                "asset_path": rel_asset,
+                "used": used,
+                "confidence": "unknown-dynamic-asset-access" if asset_dynamic_hits and not used else ("candidate" if not used else "referenced"),
+                "reason": "asset path/name not found in source text" if not used else "literal asset path/name found in source",
+            })
 
     # Duplicate resource keys across files with the same qualifier are likely
     # merge conflicts; different qualifiers are legitimate Android variants.
@@ -278,6 +335,10 @@ def scan(root: Path, out: Path, apk: Path | None):
               ["type", "name", "qualifier", "path", "value", "confidence", "reason"])
     csv_write(out / "duplicate-files.csv", duplicate_files, ["sha256", "paths", "count"])
     csv_write(out / "xml-parse-errors.csv", xml_errors, ["path", "error"])
+    csv_write(out / "duplicate-xml-nodes.csv", duplicate_xml_nodes,
+              ["tag", "name", "path", "count"])
+    csv_write(out / "unused-asset-candidates.csv", asset_candidates,
+              ["path", "asset_path", "used", "confidence", "reason"])
 
     apk_rows = []
     if apk and apk.is_file():
@@ -311,7 +372,11 @@ def scan(root: Path, out: Path, apk: Path | None):
         "unused_resource_candidates": len(unused),
         "duplicate_file_groups": len(duplicate_files),
         "xml_parse_errors": len(xml_errors),
+        "duplicate_xml_node_groups": len(duplicate_xml_nodes),
+        "asset_files": len(asset_candidates),
+        "unused_asset_candidates": sum(1 for x in asset_candidates if not x["used"]),
         "dynamic_lookup_files": dynamic_hits,
+        "dynamic_asset_access_files": asset_dynamic_hits,
         "apk_analyzed": str(apk) if apk else None,
         "apk_entry_count": len(apk_rows),
         "notes": [
@@ -331,6 +396,9 @@ def scan(root: Path, out: Path, apk: Path | None):
         f"- Unused candidates: **{len(unused)}**",
         f"- Duplicate file groups: **{len(duplicate_files)}**",
         f"- XML parse errors: **{len(xml_errors)}**",
+        f"- Duplicate named XML node groups: **{len(duplicate_xml_nodes)}**",
+        f"- Asset files: **{len(asset_candidates)}**",
+        f"- Unreferenced asset candidates: **{sum(1 for x in asset_candidates if not x['used'])}**",
         f"- Dynamic lookup source files: **{len(dynamic_hits)}**",
         f"- APK entries inventoried: **{len(apk_rows)}**",
         "",
