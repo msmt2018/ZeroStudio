@@ -32,16 +32,13 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Require a Renovate token for downstream pull-request workflows
-        env:
-          RENOVATE_TOKEN: ${{ secrets.RENOVATE_TOKEN }}
+      - name: Skip Renovate when its token is not configured
+        if: ${{ secrets.RENOVATE_TOKEN == '' }}
         run: |
-          if [[ -z "$RENOVATE_TOKEN" ]]; then
-            echo "::error::Configure the RENOVATE_TOKEN repository secret. GITHUB_TOKEN-created branches and pull requests do not trigger the pull_request validation workflow."
-            exit 1
-          fi
+          echo "::warning::RENOVATE_TOKEN is not configured. Renovate was skipped; configure this repository secret to enable SDK update PRs and downstream pull-request validation."
 
       - name: Run Renovate for the grouped Gradle SDK update branches
+        if: ${{ secrets.RENOVATE_TOKEN != '' }}
         uses: renovatebot/github-action@v46.3.14
         with:
           configurationFile: renovate.json
