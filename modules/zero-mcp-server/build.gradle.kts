@@ -68,8 +68,8 @@ dependencies {
   implementation(projects.editor.api)
   implementation(projects.editor.impl)
 
-  implementation(projects.termux.shared)
-  implementation(projects.termux.shell)
+  implementation(projects.terminal.shared)
+  implementation(projects.terminal.shell)
 
   implementation(projects.tooling.api)
   compileOnly(projects.tooling.impl)
