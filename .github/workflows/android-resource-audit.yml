@@ -67,29 +67,39 @@ jobs:
           } > signing.properties
 
       - name: Build ZeroStudio debug APK
-        id: build
+        id: build_debug
         if: ${{ inputs.build_apk }}
         continue-on-error: true
         run: |
           chmod +x ./gradlew
           ./gradlew :core:app:assembleDebug --no-daemon --stacktrace
 
+      - name: Build ZeroStudio release APK
+        id: build_release
+        if: ${{ inputs.build_apk }}
+        continue-on-error: true
+        run: ./gradlew :core:app:assembleRelease --no-daemon --stacktrace
+
       - name: Run source and APK resource audit
         if: always()
         run: |
-          APK=""
+          APK_ARGS=()
+          mkdir -p build/dependency-audit/resources/apk
           if [ "${{ inputs.build_apk }}" = "true" ]; then
-            APK="$(find core/app/build/outputs/apk -type f -name '*.apk' -print -quit || true)"
-          fi
-          if [ -n "$APK" ]; then
-            mkdir -p build/dependency-audit/resources/apk
             AAPT2="$(find "$ANDROID_HOME/build-tools" -type f -name aapt2 -print | sort -V | tail -n 1)"
-            if [ -n "$AAPT2" ]; then
-              "$AAPT2" dump resources "$APK" > build/dependency-audit/resources/apk/aapt2-resources.txt || true
-              "$AAPT2" dump xmltree "$APK" --file AndroidManifest.xml > build/dependency-audit/resources/apk/manifest-xmltree.txt || true
-            fi
+            while IFS= read -r APK; do
+              [ -n "$APK" ] || continue
+              APK_ARGS+=(--apk "$APK")
+              if [ -n "$AAPT2" ]; then
+                APK_NAME="$(basename "$APK" .apk)"
+                "$AAPT2" dump resources "$APK" > "build/dependency-audit/resources/apk/$APK_NAME-resources.txt" || true
+                "$AAPT2" dump xmltree "$APK" --file AndroidManifest.xml > "build/dependency-audit/resources/apk/$APK_NAME-manifest-xmltree.txt" || true
+              fi
+            done < <(find core/app/build/outputs/apk -type f -name '*.apk' -print | sort)
+          fi
+          if [ "${#APK_ARGS[@]}" -gt 0 ]; then
             python scripts/dependency-audit/resource_audit.py \
-              --root . --apk "$APK" --out build/dependency-audit/resources
+              --root . "${APK_ARGS[@]}" --out build/dependency-audit/resources
           else
             python scripts/dependency-audit/resource_audit.py \
               --root . --out build/dependency-audit/resources
@@ -102,9 +112,9 @@ jobs:
           if [ -f build/dependency-audit/resources/summary.md ]; then
             cat build/dependency-audit/resources/summary.md >> "$GITHUB_STEP_SUMMARY"
           fi
-          if [ "${{ steps.build.outcome }}" = "failure" ]; then
+          if [ "${{ steps.build_debug.outcome }}" = "failure" ] || [ "${{ steps.build_release.outcome }}" = "failure" ]; then
             echo "" >> "$GITHUB_STEP_SUMMARY"
-            echo "Debug APK build failed. Source resource analysis is retained; APK-level inventory is incomplete." >> "$GITHUB_STEP_SUMMARY"
+            echo "One or more APK variants failed to build. Source resource analysis and any APKs that were produced are retained." >> "$GITHUB_STEP_SUMMARY"
           fi
 
       - name: Reject report commit on main
