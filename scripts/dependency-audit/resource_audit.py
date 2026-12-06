@@ -72,24 +72,6 @@ def xml_resource_type(element: ET.Element, folder_type: str) -> str | None:
         return tag
     return None
 
-def resource_dirs(root: Path):
-    for path in walk_files(root):
-        if "res" in path.parts:
-            idx = len(path.parts) - 1 - list(reversed(path.parts)).index("res")
-            if idx + 1 < len(path.parts) - 1 and path.parts[idx + 1].split("-")[0] in VALUE_TYPES | {"values"}:
-                yield path.parents[len(path.parts) - idx - 2] if False else path.parents[0]
-    # Actual resource files are found below by locating each src/**/res directory.
-    seen = set()
-    for p in walk_files(root):
-        parts = p.parts
-        for i, part in enumerate(parts):
-            if part == "res" and i + 1 < len(parts):
-                d = Path(*parts[:i + 1])
-                if d.is_dir() and d not in seen:
-                    seen.add(d)
-                    yield d
-                break
-
 def find_resource_roots(root: Path) -> list[Path]:
     found = set()
     for p in walk_files(root):
@@ -232,7 +214,7 @@ def scan(root: Path, out: Path, apk: Path | None):
                 file_hashes[digest].append(rel(asset_path, root))
             except OSError:
                 pass
-            used = any(
+            used = rel_asset in asset_references or any(
                 rel_asset in content or asset_path.name in content
                 for content in all_source_content
             )
