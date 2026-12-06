@@ -83,9 +83,6 @@ public final class Environment {
 
   public static final String PLUGIN_API_JAR_RELATIVE_PATH = "libs/plugin-api.jar";
 
-    // Lottie 动画目录
-  public static File LOTTIE_ANIMATION_DIR;
-  public static File LOTTIE_EXPORT_DIR;
 
   /**
    * Used by Java LSP until the project is initialized.
@@ -154,9 +151,6 @@ public final class Environment {
       GRADLE_USER_HOME = new File(HOME, ".gradle");
       MAVEN_REPOSITORY = new File(HOME, ".m2");
 
-       // 初始化Lottie动画目录
-      LOTTIE_ANIMATION_DIR = new File(ANDROIDIDE_HOME, "LottieAnimation");
-      LOTTIE_EXPORT_DIR = new File(PROJECTS_DIR, "LottieAnimation");
 
        File java17Home = new File(PREFIX, "lib/jvm/java-17-openjdk");
        File java21Home = new File(PREFIX, "lib/jvm/java-21-openjdk");
@@ -255,8 +249,6 @@ public final class Environment {
     mkdirIfNotExits(KOTLIN_LSP_HOME);
     mkdirIfNotExits(SERVER_CONFIG_DIR);
     mkdirIfNotExits(FORMAT_KOTLIN_KTFMT);
-    mkdirIfNotExits(LOTTIE_ANIMATION_DIR);
-    mkdirIfNotExits(LOTTIE_EXPORT_DIR);
     createFileIfNotExists(ANDROIDIDE);
   }
 
