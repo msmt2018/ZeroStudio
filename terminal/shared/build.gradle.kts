@@ -53,7 +53,7 @@ dependencies {
     implementation(projects.utilities.buildInfo)
     implementation(projects.utilities.preferences)
 
-    implementation(libs.termux.am.library)
+    implementation(projects.terminal.am)
 
     testImplementation(projects.testing.unitTest)
     testImplementation(projects.testing.androidTest)
