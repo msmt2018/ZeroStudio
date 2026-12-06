@@ -156,7 +156,6 @@ include(
     ":core:resources",
     ":core:git",
     ":core:layout-editor",
-    ":core:ZeroStudio-Terminal",
     
     ":core:chatai:ai",
     ":core:chatai:app",
@@ -189,6 +188,7 @@ include(
     ":logging:logger",
     ":logging:logsender",
     ":logging:logger-bundle",
+    ":terminal:app",
     ":terminal:emulator",
     ":terminal:shared",
     ":terminal:view",
