@@ -294,7 +294,7 @@ dependencies {
   implementation(projects.modules.zeroSymbolInputView)
   implementation(projects.core.git)
   implementation(projects.core.layoutEditor)
-  implementation(project(":core:ZeroStudio-Terminal"))
+  implementation(project(":terminal:app"))
   implementation(projects.core.chatai.app)
   // QuickJS 原生库 —— IDEApplication.onCreate() 调用 QuickJSLoader.init() 加载 .so,
   // chatai 模块 (highlight/common/search) 虽然用 api(libs.quickjs) 声明,
