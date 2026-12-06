@@ -27,9 +27,9 @@ SOURCE_SUFFIXES = {
 }
 REF_RE = re.compile(r"[@?](?:\+)?(?:(?P<pkg>[A-Za-z0-9_.]+):)?(?P<type>[A-Za-z][A-Za-z0-9_]*)/(?P<name>[A-Za-z0-9_.]+)")
 R_RE = re.compile(r"\bR\.(?P<type>[A-Za-z][A-Za-z0-9_]*)\.(?P<name>[A-Za-z0-9_]+)")
-DYNAMIC_RE = re.compile(
-    r"\b(getIdentifier|Resources\.getIdentifier|openRawResource|assets\.open|"
-    r"AssetManager|Class\.forName|loadClass)\b"
+DYNAMIC_RE = re.compile(r"\b(getIdentifier|Resources\.getIdentifier)\b")
+ASSET_DYNAMIC_RE = re.compile(
+    r"\b(?:assets|assetManager)\.(?:open|openFd|list)\s*\(\s*(?![\"'])"
 )
 VALUE_TYPES = {
     "string", "plurals", "string-array", "integer-array", "array", "bool",
@@ -107,7 +107,7 @@ def scan(root: Path, out: Path, apk: Path | None):
             references[(match.group("type"), match.group("name"))].add(rel(path, root))
         if DYNAMIC_RE.search(text):
             dynamic_hits.append(rel(path, root))
-        if re.search(r"\bassets\.(?:open|openFd|list)\s*\(\s*[^\"']+|\bAssetManager\b", text):
+        if ASSET_DYNAMIC_RE.search(text):
             asset_dynamic_hits.append(rel(path, root))
         for match in re.finditer(r"\bassets\.(?:open|openFd|list)\s*\(\s*[\"']([^\"']+)", text):
             asset_references.add(match.group(1))
