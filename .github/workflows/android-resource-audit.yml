@@ -86,7 +86,11 @@ jobs:
           APK_ARGS=()
           mkdir -p build/dependency-audit/resources/apk
           if [ "${{ inputs.build_apk }}" = "true" ]; then
-            AAPT2="$(find "$ANDROID_HOME/build-tools" -type f -name aapt2 -print | sort -V | tail -n 1)"
+            SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+            AAPT2=""
+            if [ -n "$SDK_ROOT" ] && [ -d "$SDK_ROOT/build-tools" ]; then
+              AAPT2="$(find "$SDK_ROOT/build-tools" -type f -name aapt2 -print 2>/dev/null | sort -V | tail -n 1 || true)"
+            fi
             while IFS= read -r APK; do
               [ -n "$APK" ] || continue
               APK_ARGS+=(--apk "$APK")
@@ -95,7 +99,7 @@ jobs:
                 "$AAPT2" dump resources "$APK" > "build/dependency-audit/resources/apk/$APK_NAME-resources.txt" || true
                 "$AAPT2" dump xmltree "$APK" --file AndroidManifest.xml > "build/dependency-audit/resources/apk/$APK_NAME-manifest-xmltree.txt" || true
               fi
-            done < <(find core/app/build/outputs/apk -type f -name '*.apk' -print | sort)
+            done < <(find core/app/build/outputs/apk -type f -name '*.apk' -print 2>/dev/null | sort || true)
           fi
           if [ "${#APK_ARGS[@]}" -gt 0 ]; then
             python scripts/dependency-audit/resource_audit.py \
