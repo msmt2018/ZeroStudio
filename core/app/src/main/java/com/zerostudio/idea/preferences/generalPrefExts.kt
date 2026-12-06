@@ -57,7 +57,6 @@ class InterfaceConfig(
 
     addPreference(ThemeSelector())
     addPreference(LocaleSelector())
-    addPreference(lottieAnimationPreference)
     addPreference(DecompilerEngineSelector())
   }
 }
