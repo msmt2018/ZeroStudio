@@ -32,8 +32,6 @@
      <string name="action_menu">เมนูการดำเนินการ</string>
      <string name="terminal_icon">ไอคอนเทอร์มินัล</string>
      <string name="close_tab">ปิดแท็บ</string>
-     <string name="pref_lottie_animation_title">ภาพเคลื่อนไหวตอนเปิด</string>
-     <string name="pref_lottie_animation_summary">ปรับแต่งภาพเคลื่อนไหวที่แสดงเมื่อเปิดแอป</string>
      <string name="action_import">นำเข้า</string>
      <string name="action_export">ส่งออก</string>
      <string name="import_success">นำเข้าสำเร็จ!</string>
