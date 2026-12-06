@@ -31,8 +31,6 @@
     <string name="action_menu">Hereket menýusy</string>
     <string name="terminal_icon">Terminal nyşany</string>
     <string name="close_tab">Sahypany ýap</string>
-    <string name="pref_lottie_animation_title">Işe başlamak animasiýasy</string>
-    <string name="pref_lottie_animation_summary">Programma açylýan wagty görkezilýän animasiýany düz</string>
     <string name="action_import">İçerä getir</string>
     <string name="action_export">Daşy çykart</string>
     <string name="import_success">İçerä getirmek üstünlikli!</string>
