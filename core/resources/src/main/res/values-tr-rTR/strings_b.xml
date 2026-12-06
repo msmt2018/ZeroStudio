@@ -31,8 +31,6 @@
     <string name="action_menu">İşlem menüsü</string>
     <string name="terminal_icon">Terminal simgesi</string>
     <string name="close_tab">Sekmeyi kapat</string>
-    <string name="pref_lottie_animation_title">Başlatma animasyonu</string>
-    <string name="pref_lottie_animation_summary">Uygulama başlarken gösterilen animasyonu özelleştir</string>
     <string name="action_import">İçe aktar</string>
     <string name="action_export">Dışa aktar</string>
     <string name="import_success">İçe aktarma başarılı!</string>
