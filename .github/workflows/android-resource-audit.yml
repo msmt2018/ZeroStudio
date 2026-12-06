@@ -61,6 +61,12 @@ jobs:
             APK="$(find core/app/build/outputs/apk -type f -name '*.apk' -print -quit || true)"
           fi
           if [ -n "$APK" ]; then
+            mkdir -p build/dependency-audit/resources/apk
+            AAPT2="$(find "$ANDROID_HOME/build-tools" -type f -name aapt2 -print | sort -V | tail -n 1)"
+            if [ -n "$AAPT2" ]; then
+              "$AAPT2" dump resources "$APK" > build/dependency-audit/resources/apk/aapt2-resources.txt || true
+              "$AAPT2" dump xmltree "$APK" --file AndroidManifest.xml > build/dependency-audit/resources/apk/manifest-xmltree.txt || true
+            fi
             python scripts/dependency-audit/resource_audit.py \
               --root . --apk "$APK" --out build/dependency-audit/resources
           else
