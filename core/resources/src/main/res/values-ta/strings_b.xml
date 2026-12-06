@@ -31,8 +31,6 @@
     <string name="action_menu">செயல் மெனு</string>
     <string name="terminal_icon">டெர்மினல் ஐகான்</string>
     <string name="close_tab">தாவலை மூடு</string>
-    <string name="pref_lottie_animation_title">தொடக்க அனிமேஷன்</string>
-    <string name="pref_lottie_animation_summary">பயன்பாடு தொடங்கும் போது அனிமேஷனைத் தனிப்பயனாக்கவும்</string>
     <string name="action_import">இறக்குமதி</string>
     <string name="action_export">ஏற்றுமதி</string>
     <string name="import_success">இறக்குமதி வெற்றியடைந்தது!</string>
