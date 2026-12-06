@@ -46,9 +46,6 @@
      <string name="terminal_icon">Terminal Icon</string>
      <string name="close_tab">Close Tab</string>
 
-     <!-- Lottie Animation Preferences -->
-     <string name="pref_lottie_animation_title">Startup Animation</string>
-     <string name="pref_lottie_animation_summary">Customize animation displayed on app startup</string>
      <string name="action_import">Import</string>
      <string name="action_export">Export</string>
      <string name="import_success">Import succeeded!</string>
