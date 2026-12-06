@@ -31,8 +31,6 @@
     <string name="action_menu">Menu thao tác</string>
     <string name="terminal_icon">Biểu tượng cửa sổ lệnh</string>
     <string name="close_tab">Đóng thẻ</string>
-    <string name="pref_lottie_animation_title">Hiệu ứng khởi động</string>
-    <string name="pref_lottie_animation_summary">Tùy chỉnh hiệu ứng khi mở ứng dụng</string>
     <string name="action_import">Nhập</string>
     <string name="action_export">Xuất</string>
     <string name="import_success">Nhập thành công!</string>
