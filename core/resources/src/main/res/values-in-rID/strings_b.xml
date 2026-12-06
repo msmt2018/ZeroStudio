@@ -31,8 +31,6 @@
     <string name="action_menu">Menu aksi</string>
     <string name="terminal_icon">Ikon terminal</string>
     <string name="close_tab">Tutup tab</string>
-    <string name="pref_lottie_animation_title">Animasi awal</string>
-    <string name="pref_lottie_animation_summary">Sesuaikan animasi saat aplikasi dimulai</string>
     <string name="action_import">Impor</string>
     <string name="action_export">Ekspor</string>
     <string name="import_success">Impor berhasil!</string>
