@@ -39,9 +39,6 @@ object GeneralPreferences {
   const val DECOMPILER_ENGINE_JADX = "jadx"
 
 
-  const val PREF_LOTTIE_ANIMATION = "idepref_splash_lottie_animation"
-  const val DEFAULT_LOTTIE_ANIMATION = "LottieAnimation/splash_screen.json"
-
   const val NO_OPENED_PROJECT = "<NO_OPENED_PROJECT>"
   const val DYNAMIC_COLOR_ENABLED = "idepref_general_dynamic_color"
 
@@ -115,7 +112,6 @@ object GeneralPreferences {
       prefManager.putString(LAST_OPENED_PROJECT, value)
     }
 
-  // lottie Animation
 
   var decompilerEngine: String
     get() = prefManager.getString(DECOMPILER_ENGINE, DECOMPILER_ENGINE_JADX)
@@ -123,9 +119,4 @@ object GeneralPreferences {
       prefManager.putString(DECOMPILER_ENGINE, value)
     }
 
-  var lottieAnimation: String
-    get() = prefManager.getString(PREF_LOTTIE_ANIMATION, DEFAULT_LOTTIE_ANIMATION)
-    set(value) {
-      prefManager.putString(PREF_LOTTIE_ANIMATION, value)
-    }
 }
