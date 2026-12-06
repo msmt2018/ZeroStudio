@@ -265,10 +265,10 @@ dependencies {
   implementation(projects.java.javacServices)
   implementation(projects.logging.idestats)
   implementation(projects.logging.logsender)
-  implementation(projects.termux.view)
-  implementation(projects.termux.emulator)
-  implementation(projects.termux.shared)
-  implementation(projects.termux.shell)
+  implementation(projects.terminal.view)
+  implementation(projects.terminal.emulator)
+  implementation(projects.terminal.shared)
+  implementation(projects.terminal.shell)
   implementation(projects.xml.aaptcompiler)
   implementation(projects.xml.utils)
   implementation(projects.xml.vectormaster)
@@ -305,12 +305,6 @@ dependencies {
   implementation(projects.modules.universalPreview)
   implementation(projects.modules.webPreview)
 
-  // Shizuku 客户端 API (子项目 3 断点调试连接层用)
-  // 不依赖 Shizuku server / manager, 只用 rikka.shizuku.Shizuku 静态 API
-  implementation(projects.modules.shizuku.api)
-  // ShizukuProvider: ContentProvider 接收 Shizuku server 下发的 binder,
-  //   没有它 Shizuku.pingBinder() 永远返回 false (设备连接管理 BottomSheet 用)
-  implementation(projects.modules.shizuku.provider)
 
   // libsu: Root 通道探测/执行用, 跟 debugger/android-adb-shell 参考工程一致。
   // - Shell.getShell().isRoot 检测 root 可用性
