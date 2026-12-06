@@ -1,0 +1,93 @@
+name: Android Resource & APK Audit
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_apk:
+        description: Build :core:app:assembleDebug and include APK inventory
+        required: true
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-resource-audit-\${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  audit:
+    name: Scan resources, XML and APK payload
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      ZEROSTUDIO_SKIP_NYX: "true"
+      GRADLE_OPTS: "-Dorg.gradle.daemon=false -Dorg.gradle.jvmargs=-Xmx5g"
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Set up JDK
+        if: \${{ inputs.build_apk }}
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "25"
+
+      - name: Set up Android SDK
+        if: \${{ inputs.build_apk }}
+        uses: android-actions/setup-android@v3
+
+      - name: Run source resource audit
+        run: |
+          python scripts/dependency-audit/resource_audit.py \
+            --root . \
+            --out build/dependency-audit/resources
+
+      - name: Build ZeroStudio debug APK
+        id: build
+        if: \${{ inputs.build_apk }}
+        continue-on-error: true
+        run: |
+          chmod +x ./gradlew
+          ./gradlew :core:app:assembleDebug --no-daemon --stacktrace
+
+      - name: Inventory packaged APK
+        if: \${{ inputs.build_apk }}
+        run: |
+          APK="$(find core/app/build/outputs/apk -type f -name '*.apk' -print -quit || true)"
+          if [ -n "$APK" ]; then
+            python scripts/dependency-audit/resource_audit.py \
+              --root . \
+              --apk "$APK" \
+              --out build/dependency-audit/resources
+          else
+            echo "No APK was produced; source audit remains available." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Publish job summary
+        if: always()
+        run: |
+          if [ -f build/dependency-audit/resources/summary.md ]; then
+            cat build/dependency-audit/resources/summary.md >> "$GITHUB_STEP_SUMMARY"
+          fi
+          if [ "\${{ steps.build.outcome }}" = "failure" ]; then
+            echo "" >> "$GITHUB_STEP_SUMMARY"
+            echo "Debug APK build failed. Source resource analysis is retained; APK-level inventory is incomplete." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Upload audit reports and cleanup patch
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: zerostudio-resource-audit-\${{ github.run_number }}
+          path: build/dependency-audit/resources/
+          if-no-files-found: warn
+          retention-days: 30
