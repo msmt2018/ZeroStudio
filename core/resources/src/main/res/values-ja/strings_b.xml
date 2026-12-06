@@ -31,8 +31,6 @@
     <string name="action_menu">操作メニュー</string>
     <string name="terminal_icon">ターミナルアイコン</string>
     <string name="close_tab">タブを閉じる</string>
-    <string name="pref_lottie_animation_title">起動アニメーション</string>
-    <string name="pref_lottie_animation_summary">アプリ起動時のアニメーションを設定</string>
     <string name="action_import">インポート</string>
     <string name="action_export">エクスポート</string>
     <string name="import_success">インポート成功</string>
