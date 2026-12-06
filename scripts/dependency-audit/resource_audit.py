@@ -89,7 +89,7 @@ def scan(root: Path, out: Path, apk: Path | None):
     asset_dynamic_hits = []
     references = defaultdict(set)
     asset_references = set()
-    all_source_content = []
+    source_string_literals = set()
 
     for path in all_files:
         if path.suffix.lower() not in SOURCE_SUFFIXES:
@@ -97,7 +97,9 @@ def scan(root: Path, out: Path, apk: Path | None):
         text = read_text(path)
         if text is None:
             continue
-        all_source_content.append(text)
+        source_string_literals.update(
+            value for value in re.findall(r"""["']([^"'\r\n]{1,1024})["']""", text)
+        )
         for match in REF_RE.finditer(text):
             if match.group("pkg") not in {"android"}:
                 references[(match.group("type"), match.group("name"))].add(rel(path, root))
@@ -214,9 +216,10 @@ def scan(root: Path, out: Path, apk: Path | None):
                 file_hashes[digest].append(rel(asset_path, root))
             except OSError:
                 pass
-            used = rel_asset in asset_references or any(
-                rel_asset in content or asset_path.name in content
-                for content in all_source_content
+            used = (
+                rel_asset in asset_references
+                or rel_asset in source_string_literals
+                or asset_path.name in source_string_literals
             )
             asset_candidates.append({
                 "path": rel(asset_path, root),
