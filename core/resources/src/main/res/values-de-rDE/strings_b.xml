@@ -31,8 +31,6 @@
     <string name="action_menu">Aktionsmenü</string>
     <string name="terminal_icon">Terminal-Symbol</string>
     <string name="close_tab">Tab schließen</string>
-    <string name="pref_lottie_animation_title">Startanimation</string>
-    <string name="pref_lottie_animation_summary">Animation beim App-Start anpassen</string>
     <string name="action_import">Importieren</string>
     <string name="action_export">Exportieren</string>
     <string name="import_success">Import erfolgreich!</string>
