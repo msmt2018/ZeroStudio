@@ -1,0 +1,182 @@
+name: Gradle Dependency & Resource Usage Audit
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_release_shrinker:
+        description: Build release APK with R8 and resource shrinking for diagnostics
+        required: true
+        type: boolean
+        default: true
+      generate_catalog_candidates:
+        description: Generate interactive version catalog update candidates only
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gradle-dependency-resource-audit-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    env:
+      NDK_VERSION: "29.0.14206865"
+      ZEROSTUDIO_SKIP_NYX: "true"
+      GRADLE_OPTS: "-Dorg.gradle.jvmargs='-Xmx5g -XX:MaxMetaspaceSize=1g' -Dorg.gradle.daemon=false"
+      CMAKE_BUILD_PARALLEL_LEVEL: "2"
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y git zip unzip protobuf-compiler python3 python3-pip wget curl
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: zulu
+          java-version: "21"
+          cache: gradle
+
+      - name: Set up Gradle 9.6.0
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "9.6.0"
+
+      - name: Set up Bun and Node
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install pnpm and web UI dependencies
+        working-directory: core/chatai/web-ui
+        run: |
+          npm install --global pnpm
+          pnpm install --frozen-lockfile
+
+      - name: Install Android SDK, NDK and CMake
+        run: |
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKMANAGER" --licenses
+          "$SDKMANAGER" --install "platforms;android-37.1" "build-tools;37.0.0" "ndk;$NDK_VERSION" "cmake;3.22.1" "cmake;3.31.1"
+          test -f "$ANDROID_HOME/ndk/$NDK_VERSION/source.properties"
+          test -f "$ANDROID_HOME/platforms/android-37.1/android.jar"
+
+      - name: Install CMake 3.31.1
+        run: |
+          sudo pip3 install cmake==3.31.1 --break-system-packages
+          CMAKE_DATA_DIR=$(python3 -c "import cmake, os; print(os.path.join(os.path.dirname(cmake.__file__), 'data'))")
+          echo "cmake.dir=$CMAKE_DATA_DIR" >> local.properties
+
+      - name: Build required native libraries
+        run: bash core/git/lib_build_scripts/build_native_libs.sh
+
+      - name: Prepare temporary CI signing key
+        if: ${{ inputs.run_release_shrinker }}
+        run: |
+          keytool -genkeypair -v -keystore "$RUNNER_TEMP/zerostudio-audit.keystore" \
+            -storepass auditpassword -keypass auditpassword -alias audit \
+            -dname "CN=ZeroStudio CI Audit" -keyalg RSA -keysize 2048 -validity 2
+          {
+            echo "storeFile=$RUNNER_TEMP/zerostudio-audit.keystore"
+            echo "storePassword=auditpassword"
+            echo "keyAlias=audit"
+            echo "keyPassword=auditpassword"
+          } > signing.properties
+
+      - name: Grant Gradle wrapper permission
+        run: chmod +x ./gradlew
+
+      - name: Analyze dependency usage across Gradle projects
+        id: dependency_analysis
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          ./gradlew buildHealth --max-workers=2 --stacktrace --console=plain 2>&1 | tee dependency-build-health.log
+
+      - name: Run cross-module UnusedResources lint
+        id: resource_lint
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          ./gradlew :core:app:lintDebug \
+            -Pzero.audit.unusedResourcesOnly=true \
+            --max-workers=2 --stacktrace --console=plain 2>&1 | tee resource-lint.log
+
+      - name: Generate interactive catalog update candidates
+        if: ${{ inputs.generate_catalog_candidates }}
+        id: catalog_candidates
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          ./gradlew versionCatalogUpdate --interactive \
+            --max-workers=2 --stacktrace --console=plain 2>&1 | tee version-catalog-update.log
+
+      - name: Build R8 and resource-shrunk release APK
+        if: ${{ inputs.run_release_shrinker }}
+        id: release_shrinker
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          ./gradlew :core:app:assembleRelease \
+            -Pzero.audit.enableResourceShrinking=true \
+            --max-workers=2 --stacktrace --console=plain 2>&1 | tee release-resource-shrinking.log
+
+      - name: Collect R8 and resource shrinker diagnostics
+        if: always()
+        run: |
+          mkdir -p build/dependency-audit/gradle
+          find . -type f \( \
+            -path '*/build/reports/dependency-analysis/*' -o \
+            -path '*/build/outputs/mapping/release/resources.txt' -o \
+            -path '*/build/outputs/mapping/release/mapping.txt' -o \
+            -path '*/build/outputs/mapping/release/usage.txt' -o \
+            -name 'lint-results-debug.html' -o \
+            -name 'lint-results-debug.xml' -o \
+            -name 'lint-results-debug.sarif' -o \
+            -name 'libs.versions.updates.toml' \
+          \) -print0 | while IFS= read -r -d '' file; do
+            dest="build/dependency-audit/collected/${file#./}"
+            mkdir -p "$(dirname "$dest")"
+            cp "$file" "$dest"
+          done
+          cp dependency-build-health.log resource-lint.log release-resource-shrinking.log \
+            version-catalog-update.log build/dependency-audit/gradle/ 2>/dev/null || true
+          {
+            echo "# Gradle Dependency & Resource Audit"
+            echo
+            echo "- Dependency analysis: ${{ steps.dependency_analysis.outcome }}"
+            echo "- Cross-module resource lint: ${{ steps.resource_lint.outcome }}"
+            echo "- Catalog candidates: ${{ steps.catalog_candidates.outcome }}"
+            echo "- R8/resource shrinking: ${{ steps.release_shrinker.outcome }}"
+            echo
+            echo "A failed analysis stage is not evidence that a dependency/resource is unused. Resolve dependency and compilation failures before accepting cleanup advice."
+          } > build/dependency-audit/summary.md
+
+      - name: Publish summary
+        if: always()
+        run: cat build/dependency-audit/summary.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload dependency and resource audit reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: zerostudio-gradle-resource-audit-${{ github.run_number }}
+          path: build/dependency-audit/
+          if-no-files-found: warn
+          retention-days: 30
