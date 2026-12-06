@@ -25,10 +25,6 @@
 <!-- License -->
 <img src="https://img.shields.io/badge/License-AGPL--3.0--only-blue.svg" alt="License"></p>
 
-<p align="center">
-  <a href="https://docs.ZeroStudio.com/">Explore the docs »</a> &nbsp; &nbsp;
-</p>
-
 
 ![page preview](docs/About/pages.png)\r\n\r\n## Developer documentation\r\n\r\nThe repository architecture, module boundaries, development roadmap, coding standards, Compose migration rules, and testing requirements are maintained in the [ZeroStudio documentation center](./docs/README.md).
 
