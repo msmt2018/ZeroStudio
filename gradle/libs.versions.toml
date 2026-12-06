@@ -149,6 +149,7 @@ antlr4 = "4.13.2"
 
 # ANR watchdog
 anrwatchdog = "1.4.0"
+termuxAmLibrary = "v2.0.0"
 
 # Root shell (libsu) —— 设备连接管理 BottomSheet 的 Root 通道探测/执行用,
 # 跟 debugger/android-adb-shell 参考工程保持一致 (6.0.0)。
@@ -317,6 +318,8 @@ common-hiddenApiBypass = { module = "org.lsposed.hiddenapibypass:hiddenapibypass
 common-charts = { module = "com.github.AppDevNext:AndroidChart", version = "3.1.0.31" }
 common-realm-android-library = { group = "io.realm", name = "realm-android-library", version.ref = "iorealm" }
 
+
+termux-am-library = { module = "com.termux:termux-am-library", version.ref = "termuxAmLibrary" }
 
 # Markwon
 common-markwon-jeziellago = { group = "com.github.jeziellago", name = "Markwon", version.ref = "github-jeziellago-markwon" }

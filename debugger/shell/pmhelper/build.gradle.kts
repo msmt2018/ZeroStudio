@@ -1,5 +1,5 @@
 plugins {
-    alias(libs.plugins.ashell.android.library)
+    alias(libs.plugins.android.library)
 }
 
 android {
@@ -11,13 +11,16 @@ android {
 }
 
 configurations.configureEach {
-    if (name == "implementation" || name.endsWith("RuntimeClasspath") || name.endsWith("CompileClasspath")) {
+    if (
+        name == "implementation" ||
+        name.endsWith("RuntimeClasspath") ||
+        name.endsWith("CompileClasspath")
+    ) {
         exclude(group = "org.jetbrains.kotlin", module = "kotlin-stdlib")
     }
 }
 
 dependencies {
-    compileOnly(project(":core:pmhelper-stubs"))
-
-    testImplementation(libs.junit)
+    compileOnly(project(":debugger:shell:pmhelper-stubs"))
+    testImplementation(libs.tests.junit)
 }

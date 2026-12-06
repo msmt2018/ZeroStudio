@@ -1,5 +1,7 @@
 plugins {
-    alias(libs.plugins.ashell.android.feature)
+    alias(libs.plugins.android.library)
+    alias(libs.plugins.kotlin.android)
+    alias(libs.plugins.org.jetbrains.kotlin.plugin.compose)
 }
 
 android {
@@ -8,15 +10,20 @@ android {
     defaultConfig {
         consumerProguardFiles("consumer-rules.keep")
     }
+
+    buildFeatures {
+        compose = true
+    }
 }
 
 dependencies {
     implementation(project(":core:resources"))
-    implementation(project(":adblib"))
+    implementation(project(":debugger:shell:adblib"))
 
+    implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.animation)
-    implementation(libs.material.icons.extended)
+    implementation(libs.androidx.compose.material.icons.extended)
 
-    androidTestImplementation(libs.androidx.junit)
-    androidTestImplementation(libs.espresso.core)
+    androidTestImplementation(libs.tests.androidx.junit)
+    androidTestImplementation(libs.tests.androidx.espresso.core)
 }

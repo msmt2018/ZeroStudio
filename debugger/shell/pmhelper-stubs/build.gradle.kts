@@ -1,5 +1,5 @@
 plugins {
-    alias(libs.plugins.ashell.android.library)
+    alias(libs.plugins.android.library)
 }
 
 android {

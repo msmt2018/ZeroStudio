@@ -1,13 +1,15 @@
 plugins {
-  id("com.android.library")
-  id("kotlin-android")
+    alias(libs.plugins.android.library)
+    alias(libs.plugins.kotlin.android)
 }
 
-android { namespace = "com.termux.shell" }
+android {
+    namespace = "com.termux.shell"
+}
 
 dependencies {
-  implementation(projects.core.common)
-  implementation(projects.core.resources)
-  implementation(projects.terminal.shared)
-  implementation(projects.terminal.emulator)
+    implementation(projects.core.common)
+    implementation(projects.core.resources)
+    implementation(projects.terminal.shared)
+    implementation(projects.terminal.emulator)
 }

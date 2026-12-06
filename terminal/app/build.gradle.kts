@@ -1,14 +1,10 @@
-import com.android.build.api.dsl.LibraryExtension
-import org.jetbrains.kotlin.gradle.dsl.JvmTarget
-import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
-
 plugins {
     alias(libs.plugins.android.library)
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.org.jetbrains.kotlin.plugin.compose)
 }
 
-extensions.configure<LibraryExtension> {
+android {
     namespace = "com.zerostudio.idea.termux"
 
     defaultConfig {
@@ -16,20 +12,11 @@ extensions.configure<LibraryExtension> {
         consumerProguardFiles("consumer-rules.pro")
     }
 
-    compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_17
-        targetCompatibility = JavaVersion.VERSION_17
-    }
-
     buildFeatures {
         buildConfig = true
         viewBinding = true
         compose = true
     }
-}
-
-tasks.withType<KotlinCompile>().configureEach {
-    compilerOptions.jvmTarget.set(JvmTarget.JVM_17)
 }
 
 dependencies {
@@ -56,7 +43,7 @@ dependencies {
     api(libs.androidx.palette.ktx)
     api(libs.com.google.accompanist.systemuicontroller)
 
-    // Project modules (termux)
+    // Project modules
     api(project(":terminal:view"))
     api(project(":terminal:emulator"))
 
