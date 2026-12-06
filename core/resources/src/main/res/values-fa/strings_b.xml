@@ -32,8 +32,6 @@
 <string name="action_menu">منوی عملیات</string>
 <string name="terminal_icon">آیکون ترمینال</string>
 <string name="close_tab">بستن زبانه</string>
-<string name="pref_lottie_animation_title">انیمیشن شروع</string>
-<string name="pref_lottie_animation_summary">تنظیم انیمیشن هنگام باز شدن برنامه</string>
 <string name="action_import">وارد کردن</string>
 <string name="action_export">خارج کردن</string>
 <string name="import_success">واردسازی موفق بود</string>
