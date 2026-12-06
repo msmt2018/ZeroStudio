@@ -43,6 +43,5 @@ class GreetingFragment :
   override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
     super.onViewCreated(view, savedInstanceState)
 
-    binding.lottieAnimationview?.setAnimation("LottieAnimation/code.json")
   }
 }
