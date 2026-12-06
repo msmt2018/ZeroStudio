@@ -32,7 +32,7 @@ android {
 
 dependencies {
     // ShareUtils uses javax.annotation.Nullable in source signatures.
-    compileOnly(libs.common.javax.annotation.api)
+    compileOnly(libs.google.findbugs.jsr305)
     implementation(libs.androidx.appcompat)
     implementation(libs.androidx.annotation)
     implementation(libs.androidx.core)
