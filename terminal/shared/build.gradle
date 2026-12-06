@@ -3,8 +3,8 @@ apply plugin: 'com.android.library'
 android {
     namespace = "com.zerostudio.idea.terminal.shared"
 
-    compileSdkVersion project.properties.compileSdkVersion.toInteger()
-    ndkVersion = System.getenv("JITPACK_NDK_VERSION") ?: project.properties.ndkVersion
+    compileSdkVersion 37
+    ndkVersion = System.getenv("JITPACK_NDK_VERSION") ?: "29.0.14206865"
 
     dependencies {
         implementation "androidx.appcompat:appcompat:1.6.1"
@@ -39,8 +39,8 @@ android {
 
     defaultConfig {
         compileSdkVersion project.properties.compileSdkVersion.toInteger()
-        minSdkVersion project.properties.minSdkVersion.toInteger()
-        targetSdkVersion project.properties.targetSdkVersion.toInteger()
+        minSdkVersion 26
+        targetSdkVersion 37
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         externalNativeBuild {
             ndkBuild {
