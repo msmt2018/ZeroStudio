@@ -63,8 +63,8 @@ dependencies {
   implementation(libs.common.kotlin.coroutines.android)
 
   // Termux 同进程集成 — TermuxBackendRuntime 用 TermuxCommand DSL
-  implementation(projects.termux.shell)
-  implementation(projects.termux.shared)
+  implementation(projects.terminal.shell)
+  implementation(projects.terminal.shared)
 
   // SLF4J — 日志
   implementation(libs.tooling.slf4j)
