@@ -33,8 +33,6 @@
      <string name="action_menu">操作菜单</string>
      <string name="terminal_icon">终端图标</string>
      <string name="close_tab">关闭标签</string>
-     <string name="pref_lottie_animation_title">启动动画</string>
-     <string name="pref_lottie_animation_summary">自定义应用启动时显示的动画</string>
      <string name="action_import">导入</string>
      <string name="action_export">导出</string>
      <string name="import_success">导入成功！</string>
