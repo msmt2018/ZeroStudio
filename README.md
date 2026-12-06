@@ -1,8 +1,14 @@
 <p align="center">
+  <img src="./docs/images/design/business_card/image_caf19900.jpg" alt="ZeroStudio business card" width="100%"/>
+</p>
+
+<!--
+<p align="center">
   <img src="./docs/images/zerostudio_white.webp" alt="ZeroStudio" width="80" height="80"/>
 </p>
 
 <h2 align="center"><b>ZeroStudio</b></h2>
+-->
 <p align="center">
   An IDE to develop real, Gradle-based Android applications on Android devices.
 </p><br>
