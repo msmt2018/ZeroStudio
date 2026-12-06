@@ -16,8 +16,8 @@ audit. It is intentionally separate from Maven/Gradle SDK usage analysis.
 - XML parse errors across resource XML, manifests, layouts, menus and other scanned XML files.
 - Repeated named XML sibling nodes, reported separately from duplicate Android resource names.
 - Asset files and conservative literal-path usage candidates.
-- Optional APK ZIP inventory: DEX, native libraries, compiled resource XML,
-  assets, manifest and resources.arsc payload sizes.
+- Debug and release APK ZIP inventories: DEX, native libraries, compiled resource XML,
+  assets, manifest and resources.arsc payload sizes, kept separate by APK path.
 
 ## Safety model
 
@@ -43,9 +43,9 @@ and shrinker-aware reachability are follow-up stages.
 
     python scripts/dependency-audit/resource_audit.py --root . --out build/dependency-audit/resources
 
-To include a built APK:
+To include one or more built APKs (repeat --apk for each variant):
 
-    python scripts/dependency-audit/resource_audit.py --root . --apk path/to/app.apk --out build/dependency-audit/resources
+    python scripts/dependency-audit/resource_audit.py --root . --apk path/to/debug.apk --apk path/to/release.apk --out build/dependency-audit/resources
 
 ## Reports
 
