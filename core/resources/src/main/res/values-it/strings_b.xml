@@ -31,8 +31,6 @@
     <string name="action_menu">Menu azioni</string>
     <string name="terminal_icon">Icona terminale</string>
     <string name="close_tab">Chiudi scheda</string>
-    <string name="pref_lottie_animation_title">Animazione di avvio</string>
-    <string name="pref_lottie_animation_summary">Personalizza animazione all\'avvio dell\'app</string>
     <string name="action_import">Importa</string>
     <string name="action_export">Esporta</string>
     <string name="import_success">Importazione riuscita!</string>
