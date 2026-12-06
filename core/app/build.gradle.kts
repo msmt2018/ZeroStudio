@@ -147,8 +147,6 @@ dependencies {
         implementation("androidx.core:core:1.16.0")
     }
 
-  // Lottie Animation SDK
-  implementation(libs.common.com.airbnb.android.lottie)
 
   // Annotation processors
   kapt(libs.common.glide.ap)
