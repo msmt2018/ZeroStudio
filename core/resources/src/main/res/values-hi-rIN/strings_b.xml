@@ -31,8 +31,6 @@
     <string name="action_menu">कार्रवाई मेनू</string>
     <string name="terminal_icon">टर्मिनल आइकन</string>
     <string name="close_tab">टैब बंद करें</string>
-    <string name="pref_lottie_animation_title">स्टार्ट एनीमेशन</string>
-    <string name="pref_lottie_animation_summary">ऐप शुरू होने पर एनीमेशन अनुकूलित करें</string>
     <string name="action_import">आयात करें</string>
     <string name="action_export">निर्यात करें</string>
     <string name="import_success">आयात सफल!</string>
