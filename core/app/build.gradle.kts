@@ -19,6 +19,14 @@ plugins {
   alias(libs.plugins.org.jetbrains.kotlin.plugin.serialization)
 }
 
+// Resource shrinking is enabled only in the dedicated audit invocation. Normal
+// release builds keep their existing behavior until the shrunk artifact is validated.
+val auditResourceShrinkingEnabled =
+    providers.gradleProperty("zero.audit.enableResourceShrinking").orNull == "true"
+
+val auditUnusedResourcesOnly =
+    providers.gradleProperty("zero.audit.unusedResourcesOnly").orNull == "true"
+
 apply { plugin(AndroidIDEAssetsPlugin::class.java) }
 
 buildscript {
@@ -76,7 +84,16 @@ android {
   buildTypes {
     all { signingConfig = signingConfigs.getByName("all") }
     debug { isShrinkResources = false }
-    release { isMinifyEnabled = false }
+    release {
+      isMinifyEnabled = auditResourceShrinkingEnabled
+      isShrinkResources = auditResourceShrinkingEnabled
+      if (auditResourceShrinkingEnabled) {
+        proguardFiles(
+            getDefaultProguardFile("proguard-android-optimize.txt"),
+            "proguard-rules.pro",
+        )
+      }
+    }
   }
 
   compileOptions {
@@ -118,6 +135,11 @@ android {
   }
 
   lint {
+    // Analyze library resources in the context of the consuming application.
+    checkDependencies = true
+    if (auditUnusedResourcesOnly) {
+      checkOnly += "UnusedResources"
+    }
     abortOnError = false
     checkReleaseBuilds = false
     disable.addAll(arrayOf("VectorPath", "NestedWeights", "ContentDescription", "SmallSp"))
