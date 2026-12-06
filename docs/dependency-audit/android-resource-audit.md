@@ -63,5 +63,7 @@ To include a built APK:
 - cleanup.patch
 
 Run it from Actions → Android Resource & APK Audit → Run workflow.
-The workflow is manual-only and uploads the reports as a 30-day artifact. It
-does not commit generated reports or apply cleanup automatically.
+The workflow is manual-only and uploads reports as a 30-day artifact. An optional
+commit_report input can also commit the generated CSV, summary, audit JSON and
+cleanup.patch under docs/dependency-audit/generated on the selected non-main
+branch. It never commits reports to main and never applies cleanup automatically.
