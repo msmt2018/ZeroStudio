@@ -31,8 +31,6 @@
     <string name="action_menu">Menu d\'action</string>
     <string name="terminal_icon">Icône du terminal</string>
     <string name="close_tab">Fermer l\'onglet</string>
-    <string name="pref_lottie_animation_title">Animation de démarrage</string>
-    <string name="pref_lottie_animation_summary">Personnaliser l\'animation au lancement</string>
     <string name="action_import">Importer</string>
     <string name="action_export">Exporter</string>
     <string name="import_success">Import réussi !</string>
