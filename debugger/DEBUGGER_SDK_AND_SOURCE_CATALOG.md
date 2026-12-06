@@ -293,7 +293,7 @@ Compose Debug UI -> DAP client -> lldb-dap -> LLDB -> GDB Remote -> device lldb-
 | `:debugger:control-api` | Activity/Intent/UI automation 命令契约 | 权限和 allowlist |
 | `:debugger:utp-test` | UTP device provider/proto 集成 | testImplementation/test module only |
 
-这是目标模块建议，不表示这些 Gradle project 当前已创建。创建前先审查现有 `:debugger:adb-connection:*` 和 `:debugger:Breakpoint-debugger:*`，避免重复模块。
+这是目标模块建议，不表示这些 Gradle project 当前已创建。创建前先审查现有 `:debugger:Breakpoint-debugger:*` 与仍保留的 debugger/shell transport 实现，避免重复模块。
 
 ## 10. Android Debug Control Plane
 
@@ -378,7 +378,7 @@ Root/Shizuku 适配器必须提供明确的 stream/FD 所有权、关闭时机�
 ## 15. 推荐落地顺序（严格自底向上）
 
 ### 阶段 0：盘点现有代码，禁止重复造轮子
-1. 审核 `:debugger:adb-connection:adblib`、`:libadb`、`:connection` 的真实职责；注意仓库里名为 adblib 的自研模块不等同于 Google `com.android.tools.adblib`。
+1. 审核仓库中仍保留的 debugger/shell ADB transport 的真实职责；注意自研 adblib 不等同于 Google `com.android.tools.adblib`。
 2. 审核 `:debugger:Breakpoint-debugger:ide-debugger` 的 JDWP packet/command/event 完整度。
 3. 审核 `:core:app` 中 AdbRunner、AdbForwardConnection、RootAdbBridge 和 ShizukuConnection。
 4. 输出 artifact dependency graph、源码来源和许可证表。
