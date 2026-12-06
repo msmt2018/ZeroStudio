@@ -194,7 +194,7 @@ class IDEApplication : BaseApplication() {
   /**
    * Initializes the Termux shared runtime services required by ZeroStudio's
    * terminal integration. Terminal UI and session lifecycle are owned by
-   * :core:ZeroStudio-Terminal; this class initializes shared shell/environment services.
+   * :terminal:app; this class initializes shared shell/environment services.
    */
   private fun initializeTermuxRuntime() {
     val context = applicationContext
