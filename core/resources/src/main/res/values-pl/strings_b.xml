@@ -31,8 +31,6 @@
     <string name="action_menu">Menu akcji</string>
     <string name="terminal_icon">Ikona terminala</string>
     <string name="close_tab">Zamknij kartę</string>
-    <string name="pref_lottie_animation_title">Animacja startowa</string>
-    <string name="pref_lottie_animation_summary">Dostosuj animację przy uruchomieniu aplikacji</string>
     <string name="action_import">Importuj</string>
     <string name="action_export">Eksportuj</string>
     <string name="import_success">Import powiódł się!</string>
