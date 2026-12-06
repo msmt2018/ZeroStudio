@@ -31,8 +31,6 @@
     <string name="action_menu">Menu de ações</string>
     <string name="terminal_icon">Ícone do terminal</string>
     <string name="close_tab">Fechar aba</string>
-    <string name="pref_lottie_animation_title">Animação de inicialização</string>
-    <string name="pref_lottie_animation_summary">Personalizar animação ao abrir o app</string>
     <string name="action_import">Importar</string>
     <string name="action_export">Exportar</string>
     <string name="import_success">Importação bem-sucedida!</string>
