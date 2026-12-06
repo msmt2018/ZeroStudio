@@ -13,7 +13,9 @@ audit. It is intentionally separate from Maven/Gradle SDK usage analysis.
 - Duplicate resource definitions with the same type/name/qualifier.
 - Duplicate normalized string values (review candidates, not deletion targets).
 - Resource files with identical SHA-256 content.
-- XML parse errors.
+- XML parse errors across resource XML, manifests, layouts, menus and other scanned XML files.
+- Repeated named XML sibling nodes, reported separately from duplicate Android resource names.
+- Asset files and conservative literal-path usage candidates.
 - Optional APK ZIP inventory: DEX, native libraries, compiled resource XML,
   assets, manifest and resources.arsc payload sizes.
 
@@ -31,8 +33,9 @@ files and never applies the patch. Duplicate string values are not removed
 automatically because identical copy can be intentional and localization,
 accessibility, plurals and formatting semantics matter.
 
-APK inventory is based on ZIP entries. resources.arsc and binary XML are
-reported by payload size, not semantically decoded in this first stage. AAPT2
+APK inventory is based on ZIP entries. The workflow additionally runs AAPT2
+to export the compiled resource table and decoded binary Manifest XML tree.
+The ZIP inventory itself reports resources.arsc and binary XML payload sizes. AAPT2
 resource-table decoding, DEX-to-artifact attribution, split APK/AAB analysis
 and shrinker-aware reachability are follow-up stages.
 
@@ -54,6 +57,8 @@ To include a built APK:
 - unused-resource-candidates.csv
 - duplicate-files.csv
 - xml-parse-errors.csv
+- duplicate-xml-nodes.csv
+- unused-asset-candidates.csv
 - apk-inventory.csv (when an APK is supplied)
 - cleanup.patch
 
