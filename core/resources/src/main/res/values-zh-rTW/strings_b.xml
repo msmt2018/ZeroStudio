@@ -31,8 +31,6 @@
     <string name="action_menu">操作選單</string>
     <string name="terminal_icon">終端機圖示</string>
     <string name="close_tab">關閉分頁</string>
-    <string name="pref_lottie_animation_title">開啟動畫</string>
-    <string name="pref_lottie_animation_summary">自訂應用程式啟動時顯示的動畫</string>
     <string name="action_import">匯入</string>
     <string name="action_export">匯出</string>
     <string name="import_success">匯入成功！</string>
