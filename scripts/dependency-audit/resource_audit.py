@@ -83,7 +83,7 @@ def find_resource_roots(root: Path) -> list[Path]:
                 break
     return sorted(found)
 
-def scan(root: Path, out: Path, apk: Path | None):
+def scan(root: Path, out: Path, apks: list[Path] | None):
     all_files = list(walk_files(root))
     dynamic_hits = []
     asset_dynamic_hits = []
@@ -326,7 +326,11 @@ def scan(root: Path, out: Path, apk: Path | None):
               ["path", "asset_path", "used", "confidence", "reason"])
 
     apk_rows = []
-    if apk and apk.is_file():
+    analyzed_apks = []
+    for apk in apks or []:
+        if not apk.is_file():
+            continue
+        analyzed_apks.append(str(apk))
         with zipfile.ZipFile(apk) as zf:
             for info in zf.infolist():
                 if info.is_dir():
@@ -341,12 +345,13 @@ def scan(root: Path, out: Path, apk: Path | None):
                     "other"
                 )
                 apk_rows.append({
-                    "entry": info.filename, "category": category,
+                    "apk": str(apk), "entry": info.filename, "category": category,
                     "compressed_bytes": info.compress_size, "uncompressed_bytes": info.file_size,
                     "compression_ratio": round(info.compress_size / info.file_size, 4) if info.file_size else 0,
                 })
+    if analyzed_apks:
         csv_write(out / "apk-inventory.csv", apk_rows,
-                  ["entry", "category", "compressed_bytes", "uncompressed_bytes", "compression_ratio"])
+                  ["apk", "entry", "category", "compressed_bytes", "uncompressed_bytes", "compression_ratio"])
 
     summary = {
         "root": str(root),
@@ -362,7 +367,7 @@ def scan(root: Path, out: Path, apk: Path | None):
         "unused_asset_candidates": sum(1 for x in asset_candidates if not x["used"]),
         "dynamic_lookup_files": dynamic_hits,
         "dynamic_asset_access_files": asset_dynamic_hits,
-        "apk_analyzed": str(apk) if apk else None,
+        "apk_analyzed": analyzed_apks,
         "apk_entry_count": len(apk_rows),
         "notes": [
             "Unused means no static reference was found in the scanned repository; reflection, generated names, remote/plugin resources and external consumers can invalidate the result.",
@@ -400,12 +405,12 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--root", type=Path, default=Path("."))
     parser.add_argument("--out", type=Path, default=Path("build/dependency-audit/resources"))
-    parser.add_argument("--apk", type=Path)
+    parser.add_argument("--apk", type=Path, action="append", default=[])
     args = parser.parse_args()
     root = args.root.resolve()
     out = args.out.resolve()
     out.mkdir(parents=True, exist_ok=True)
-    scan(root, out, args.apk.resolve() if args.apk else None)
+    scan(root, out, [apk.resolve() for apk in args.apk])
     print(f"Resource audit written to {out}")
 
 if __name__ == "__main__":
