@@ -25,8 +25,7 @@ import com.zerostudio.idea.fragments.FragmentWithBinding
 /**
  * @author android_zero (Modifier)
  *
- * This fragment displays a greeting screen with a Lottie animation. The animation is loaded
- * programmatically from the assets folder.
+ * This fragment displays the onboarding greeting screen.
  */
 class GreetingFragment :
     FragmentWithBinding<FragmentOnboardingGreetingBinding>(
