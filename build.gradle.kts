@@ -33,6 +33,10 @@ plugins {
   // 全局变量环境
   id("build-logic.root-project")
 
+  // Whole-build dependency usage and Version Catalog maintenance.
+  alias(libs.plugins.com.autonomousapps.dependency.analysis)
+  alias(libs.plugins.nl.littlerobots.version.catalog.update)
+
   // Android/Google
   alias(libs.plugins.android.application) apply false
   alias(libs.plugins.android.library) apply false

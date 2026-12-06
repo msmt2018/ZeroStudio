@@ -142,6 +142,8 @@ sqlite-vector = "1.2.0"
 floatingx = "3.0.0"
 fernFlowerVersion = "243.22562.218"
 matrix = "2.1.0"
+dependency-analysis = "3.21.0"
+version-catalog-update = "1.1.1"
 
 #语法解析分析
 tree-sitter = "20261128-37d9447"
@@ -741,6 +743,10 @@ com-github-jk1-tcdeps = { id = "com.github.jk1.tcdeps", version = "1.2" }
 hilt = { id = "com.google.dagger.hilt.android", version.ref = "hilt" }
 # AboutLibraries 开源协议清单插件
 aboutlibraries = { id = "com.mikepenz.aboutlibraries.plugin", version.ref = "aboutlibraries" }
+
+# dependency and version-catalog auditing
+com-autonomousapps-dependency-analysis = { id = "com.autonomousapps.dependency-analysis", version.ref = "dependency-analysis" }
+nl-littlerobots-version-catalog-update = { id = "nl.littlerobots.version-catalog-update", version.ref = "version-catalog-update" }
 
 # other
 maven-publish = { id = "com.vanniktech.maven.publish.base", version.ref = "maven-publish-plugin" }
