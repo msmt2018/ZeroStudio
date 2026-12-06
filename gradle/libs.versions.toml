@@ -86,7 +86,6 @@ zxing = "3.5.4"
 barcodeScanning = "17.3.0"
 
 # common
-lottie-animation = "6.7.1"
 io-markwon = "4.6.2"
 koin-bom = "4.2.2"
 retrofit = "3.0.0"
@@ -318,8 +317,6 @@ common-hiddenApiBypass = { module = "org.lsposed.hiddenapibypass:hiddenapibypass
 common-charts = { module = "com.github.AppDevNext:AndroidChart", version = "3.1.0.31" }
 common-realm-android-library = { group = "io.realm", name = "realm-android-library", version.ref = "iorealm" }
 
-#编辑器相关
-common-com-airbnb-android-lottie = { module = "com.airbnb.android:lottie", version.ref = "lottie-animation" }
 
 # Markwon
 common-markwon-jeziellago = { group = "com.github.jeziellago", name = "Markwon", version.ref = "github-jeziellago-markwon" }
@@ -653,8 +650,6 @@ nayuki-qrcode = { group = "io.nayuki", name = "qrcodegen", version.ref = "nayuki
 # shapeindicators = { group = "io.github.dp-hridayan", name = "shapeindicators", version.ref = "shapeindicators" }
 # 开源协议清单
 aboutlibraries-core = { module = "com.mikepenz:aboutlibraries-core", version.ref = "aboutlibraries" }
-# Lottie Compose 动画
-lottie-compose = { module = "com.airbnb.android:lottie-compose", version.ref = "lottie-animation" }
 # 加密 SharedPreferences (用于存储 ADB 配对凭据)
 androidx-security-crypto = { module = "androidx.security:security-crypto", version.ref = "securityCrypto" }
 # Compose Animation (BOM 之外的显式版本)
