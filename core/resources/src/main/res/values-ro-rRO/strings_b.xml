@@ -31,8 +31,6 @@
     <string name="action_menu">Meniu acțiuni</string>
     <string name="terminal_icon">Iconiță terminal</string>
     <string name="close_tab">Închide filă</string>
-    <string name="pref_lottie_animation_title">Animație de pornire</string>
-    <string name="pref_lottie_animation_summary">Personalizează animația la pornirea aplicației</string>
     <string name="action_import">Importă</string>
     <string name="action_export">Exportă</string>
     <string name="import_success">Import reușit!</string>
