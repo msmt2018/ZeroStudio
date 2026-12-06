@@ -45,6 +45,22 @@ jobs:
         if: ${{ inputs.build_apk }}
         uses: android-actions/setup-android@v3
 
+      - name: Validate audit script
+        run: python -m py_compile scripts/dependency-audit/resource_audit.py
+
+      - name: Prepare temporary CI signing key
+        if: ${{ inputs.build_apk }}
+        run: |
+          keytool -genkeypair -v -keystore "$RUNNER_TEMP/zerostudio-audit.keystore" \
+            -storepass auditpassword -keypass auditpassword -alias audit \
+            -dname "CN=ZeroStudio CI Audit" -keyalg RSA -keysize 2048 -validity 2
+          {
+            echo "storeFile=$RUNNER_TEMP/zerostudio-audit.keystore"
+            echo "storePassword=auditpassword"
+            echo "keyAlias=audit"
+            echo "keyPassword=auditpassword"
+          } > signing.properties
+
       - name: Build ZeroStudio debug APK
         id: build
         if: ${{ inputs.build_apk }}
