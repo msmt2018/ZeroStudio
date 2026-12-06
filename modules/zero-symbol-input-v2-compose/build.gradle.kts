@@ -33,10 +33,10 @@ android {
 dependencies {
     // Existing V2 domain, persistence, JSON, action and extension contracts are
     // retained as the migration baseline while their UI adapters are replaced.
-    implementation(libs.androidx.core.ktx.v2)
-    implementation(libs.kotlin.stdlib)
-    implementation(libs.gson)
-    api(libs.androidx.annotation.v2)
+    implementation(libs.androidx.core.ktx)
+    implementation(libs.org.jetbrains.kotlin.stdlib)
+    implementation(libs.google.gson)
+    api(libs.androidx.annotation)
 
     val composeBom = platform("androidx.compose:compose-bom:2026.11.01")
     implementation(composeBom)
@@ -48,7 +48,7 @@ dependencies {
     implementation("androidx.compose.ui:ui-tooling-preview")
     debugImplementation("androidx.compose.ui:ui-tooling")
 
-    testImplementation(libs.junit)
+    testImplementation(libs.tests.junit)
     androidTestImplementation("androidx.test:runner:1.7.0")
     androidTestImplementation("androidx.test.ext:junit:1.3.0")
     androidTestImplementation("androidx.test:core:1.7.0")
