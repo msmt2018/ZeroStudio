@@ -31,8 +31,6 @@
     <string name="action_menu">Меню дій</string>
     <string name="terminal_icon">Значок терміналу</string>
     <string name="close_tab">Закрити вкладку</string>
-    <string name="pref_lottie_animation_title">Анімація запуску</string>
-    <string name="pref_lottie_animation_summary">Налаштувати анімацію при запуску програми</string>
     <string name="action_import">Імпортувати</string>
     <string name="action_export">Експортувати</string>
     <string name="import_success">Імпорт успішний!</string>
