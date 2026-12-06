@@ -31,8 +31,6 @@
     <string name="action_menu">قائمة الإجراءات</string>
     <string name="terminal_icon">أيقونة الوحدة الطرفية</string>
     <string name="close_tab">إغلاق العلامة</string>
-    <string name="pref_lottie_animation_title">رسوم بدء التشغيل</string>
-    <string name="pref_lottie_animation_summary">تخصيص الرسوم الظاهرة عند بدء التطبيق</string>
     <string name="action_import">استيراد</string>
     <string name="action_export">تصدير</string>
     <string name="import_success">تم الاستيراد بنجاح!</string>
