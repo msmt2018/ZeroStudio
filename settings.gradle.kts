@@ -168,10 +168,6 @@ include(
     ":core:chatai:workspace",
     ":core:chatai:material3",
     
-    ":debugger:adb-connection:adblib",
-    ":debugger:adb-connection:libadb",
-    ":debugger:adb-connection:fastbootlib",
-    ":debugger:adb-connection:settings-dsl",
 
     ":editor:api",
     ":editor:impl",
