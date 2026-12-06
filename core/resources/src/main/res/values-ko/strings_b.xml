@@ -31,8 +31,6 @@
     <string name="action_menu">작업 메뉴</string>
     <string name="terminal_icon">터미널 아이콘</string>
     <string name="close_tab">탭 닫기</string>
-    <string name="pref_lottie_animation_title">시작 애니메이션</string>
-    <string name="pref_lottie_animation_summary">앱 실행 시 표시되는 애니메이션 설정</string>
     <string name="action_import">가져오기</string>
     <string name="action_export">내보내기</string>
     <string name="import_success">가져오기 성공!</string>
