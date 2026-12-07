@@ -1,10 +1,10 @@
 package com.zerostudio.idea.utils.executioncommand
 
 import android.content.Context
-import com.termux.shared.shell.command.ExecutionCommand
-import com.termux.shared.termux.shell.TermuxShellManager
-import com.termux.shared.termux.shell.command.environment.TermuxShellEnvironment
-import com.termux.shared.termux.shell.command.runner.terminal.TermuxSession
+import com.zerostudio.idea.terminal.shared.shell.command.ExecutionCommand
+import com.zerostudio.idea.terminal.shared.termux.shell.TermuxShellManager
+import com.zerostudio.idea.terminal.shared.termux.shell.command.environment.TermuxShellEnvironment
+import com.zerostudio.idea.terminal.shared.termux.shell.command.runner.terminal.TermuxSession
 import com.termux.terminal.TerminalSessionClient
 
 /**
