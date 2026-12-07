@@ -99,7 +99,7 @@ class TermuxBackendRuntime(private val context: Context) : BackendRuntime {
                 args,
                 null,  // stdin
                 workDir.absolutePath,
-                ExecutionCommand.Runner.APP_SHELL.runnerName,
+                ExecutionCommand.Runner.APP_SHELL.getName(),
                 false,  // not background
             ).apply {
                 commandLabel = "WebPreview Backend: $command"
