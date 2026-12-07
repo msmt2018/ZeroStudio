@@ -20,11 +20,11 @@ package com.zerostudio.webpreview.backend
 import android.content.Context
 import com.zerostudio.idea.utils.executioncommand.FireAndForgetRunner
 import com.zerostudio.idea.utils.executioncommand.TermuxCommand
-import com.termux.shared.shell.command.ExecutionCommand
-import com.termux.shared.shell.command.runner.app.AppShell
-import com.termux.shared.termux.TermuxConstants
-import com.termux.shared.termux.shell.TermuxShellManager
-import com.termux.shared.termux.shell.command.environment.TermuxShellEnvironment
+import com.zerostudio.idea.terminal.shared.shell.command.ExecutionCommand
+import com.zerostudio.idea.terminal.shared.shell.command.runner.app.AppShell
+import com.zerostudio.idea.terminal.shared.termux.TermuxConstants
+import com.zerostudio.idea.terminal.shared.termux.shell.TermuxShellManager
+import com.zerostudio.idea.terminal.shared.termux.shell.command.environment.TermuxShellEnvironment
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.slf4j.LoggerFactory
@@ -103,7 +103,7 @@ class TermuxBackendRuntime(private val context: Context) : BackendRuntime {
                 false,  // not background
             ).apply {
                 commandLabel = "WebPreview Backend: $command"
-                backgroundCustomLogLevel = com.termux.shared.logger.Logger.LOG_LEVEL_NORMAL
+                backgroundCustomLogLevel = com.zerostudio.idea.terminal.shared.logger.Logger.LOG_LEVEL_NORMAL
             }
 
             // 异步执行 (isSynchronous=false → 新线程, AppShell 退出后自动注销)
