@@ -3,7 +3,7 @@ package com.zerostudio.idea.termux.ui.screens.terminal.virtualkeys
 import android.view.View
 import android.widget.Button
 import com.zerostudio.idea.termux.ui.screens.terminal.virtualkeys.VirtualKeysView.IVirtualKeysView
-import com.termux.terminal.TerminalSession
+import com.zerostudio.idea.terminal.terminal.TerminalSession
 
 class VirtualKeyClient(val session: TerminalSession) : IVirtualKeysView {
     override fun onVirtualKeyButtonClick(
