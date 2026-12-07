@@ -32,8 +32,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.ExposedDropdownMenuDefaults
-import androidx.compose.material3.ExposedDropdownMenuAnchorType
-import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -363,11 +362,7 @@ fun TerminalScreen(
                         if (selectedNewSessionVersion !in versionOptions) {
                             selectedNewSessionVersion = versionOptions.first()
                         }
-                        ExposedDropdownMenuBox(
-                            expanded = versionExpanded,
-                            onExpandedChange = { versionExpanded = !versionExpanded },
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-                        ) {
+                        Box(modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
                             OutlinedTextField(
                                 value = selectedNewSessionVersion,
                                 onValueChange = {},
@@ -375,9 +370,9 @@ fun TerminalScreen(
                                 singleLine = true,
                                 label = { Text("系统版本") },
                                 trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = versionExpanded) },
-                                modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable).fillMaxWidth(),
+                                modifier = Modifier.fillMaxWidth().clickable { versionExpanded = true },
                             )
-                            ExposedDropdownMenu(
+                            DropdownMenu(
                                 expanded = versionExpanded,
                                 onDismissRequest = { versionExpanded = false },
                             ) {
