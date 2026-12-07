@@ -19,9 +19,9 @@ import com.zerostudio.idea.termux.BuildConfig
 import android.content.Context
 import com.zerostudio.idea.termux.model.WorkingMode
 import com.zerostudio.idea.termux.ui.screens.settings.ShellType
-import com.termux.terminal.TerminalEmulator
-import com.termux.terminal.TerminalSession
-import com.termux.terminal.TerminalSessionClient
+import com.zerostudio.idea.terminal.terminal.TerminalEmulator
+import com.zerostudio.idea.terminal.terminal.TerminalSession
+import com.zerostudio.idea.terminal.terminal.TerminalSessionClient
 import java.io.File
 import java.io.FileOutputStream
 
