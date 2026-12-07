@@ -1,10 +1,10 @@
 package com.zerostudio.idea.utils.executioncommand
 
 import android.content.Context
-import com.termux.shared.shell.command.ExecutionCommand
-import com.termux.shared.shell.command.runner.app.AppShell
-import com.termux.shared.termux.shell.TermuxShellManager
-import com.termux.shared.termux.shell.command.environment.TermuxShellEnvironment
+import com.zerostudio.idea.terminal.shared.shell.command.ExecutionCommand
+import com.zerostudio.idea.terminal.shared.shell.command.runner.app.AppShell
+import com.zerostudio.idea.terminal.shared.termux.shell.TermuxShellManager
+import com.zerostudio.idea.terminal.shared.termux.shell.command.environment.TermuxShellEnvironment
 
 /**
  * 极简的“发射后不管”执行器。
@@ -40,7 +40,7 @@ object FireAndForgetRunner {
             .apply {
               commandLabel = "Fire-And-Forget: $executable"
               backgroundCustomLogLevel =
-                  com.termux.shared.logger.Logger.LOG_LEVEL_OFF // 关闭日志以提升极致性能
+                  com.zerostudio.idea.terminal.shared.logger.Logger.LOG_LEVEL_OFF // 关闭日志以提升极致性能
             }
 
     // isSynchronous = false 意味着在新 Thread 中执行，AppShell 退出后自动注销。
