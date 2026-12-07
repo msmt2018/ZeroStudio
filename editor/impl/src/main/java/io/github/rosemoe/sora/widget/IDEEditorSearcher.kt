@@ -49,9 +49,9 @@ open class IDEEditorSearcher(editor: IDEEditor) : EditorSearcher(editor) {
     super.replaceAll(replacement, whenFinished)
   }
 
-  override fun replaceThis(replacement: String) {
+  fun replaceCurrentMatch(replacement: String) {
     markSearching()
-    super.replaceThis(replacement)
+    super.replaceCurrentMatch(replacement)
   }
 
   override fun gotoNext(): Boolean {
