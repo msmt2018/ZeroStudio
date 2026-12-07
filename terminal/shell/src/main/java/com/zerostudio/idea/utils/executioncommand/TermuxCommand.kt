@@ -1,12 +1,12 @@
 package com.zerostudio.idea.utils.executioncommand
 
 import android.content.Context
-import com.termux.shared.logger.Logger
-import com.termux.shared.shell.command.ExecutionCommand
-import com.termux.shared.shell.command.result.ResultData
-import com.termux.shared.shell.command.runner.app.AppShell
-import com.termux.shared.termux.shell.TermuxShellManager
-import com.termux.shared.termux.shell.command.environment.TermuxShellEnvironment
+import com.zerostudio.idea.terminal.shared.logger.Logger
+import com.zerostudio.idea.terminal.shared.shell.command.ExecutionCommand
+import com.zerostudio.idea.terminal.shared.shell.command.result.ResultData
+import com.zerostudio.idea.terminal.shared.shell.command.runner.app.AppShell
+import com.zerostudio.idea.terminal.shared.termux.shell.TermuxShellManager
+import com.zerostudio.idea.terminal.shared.termux.shell.command.environment.TermuxShellEnvironment
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
