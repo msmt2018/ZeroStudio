@@ -25,9 +25,9 @@ import com.zerostudio.idea.BuildConfig
 import com.zerostudio.idea.app.IDEApplication
 import com.zerostudio.idea.app.configuration.IDEBuildConfigProvider
 import com.zerostudio.idea.buildinfo.BuildInfo
-import com.termux.shared.android.PackageUtils
-import com.termux.shared.termux.TermuxConstants
-import com.termux.shared.termux.TermuxUtils
+import com.zerostudio.idea.terminal.shared.android.PackageUtils
+import com.zerostudio.idea.terminal.shared.termux.TermuxConstants
+import com.zerostudio.idea.terminal.shared.termux.TermuxUtils
 
 /** @author Akash Yadav */
 object BuildInfoUtils {
