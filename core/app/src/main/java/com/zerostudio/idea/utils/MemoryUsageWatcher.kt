@@ -25,7 +25,7 @@ import androidx.collection.MutableIntObjectMap
 import androidx.core.content.getSystemService
 import com.zerostudio.idea.app.BaseApplication
 import com.zerostudio.idea.tasks.cancelIfActive
-import com.termux.shared.reflection.ReflectionUtils
+import com.zerostudio.idea.terminal.shared.reflection.ReflectionUtils
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CoroutineScope
