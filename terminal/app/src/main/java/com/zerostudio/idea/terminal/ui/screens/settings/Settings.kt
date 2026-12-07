@@ -28,8 +28,7 @@ import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.ExposedDropdownMenuDefaults
-import androidx.compose.material3.ExposedDropdownMenuAnchorType
-import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -652,11 +651,7 @@ fun Settings(modifier: Modifier = Modifier,navController: NavController) {
                     selectedLinuxVersion = versionOptions.first()
                     Settings.linux_distribution_version = selectedLinuxVersion
                 }
-                ExposedDropdownMenuBox(
-                    expanded = versionExpanded,
-                    onExpandedChange = { versionExpanded = !versionExpanded },
-                    modifier = Modifier.padding(horizontal = 16.dp),
-                ) {
+                Box(modifier = Modifier.padding(horizontal = 16.dp)) {
                     OutlinedTextField(
                         value = selectedLinuxVersion,
                         onValueChange = {},
@@ -664,9 +659,9 @@ fun Settings(modifier: Modifier = Modifier,navController: NavController) {
                         singleLine = true,
                         label = { Text("系统安装版本") },
                         trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = versionExpanded) },
-                        modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable).fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth().clickable { versionExpanded = true },
                     )
-                    ExposedDropdownMenu(
+                    DropdownMenu(
                         expanded = versionExpanded,
                         onDismissRequest = { versionExpanded = false },
                     ) {
