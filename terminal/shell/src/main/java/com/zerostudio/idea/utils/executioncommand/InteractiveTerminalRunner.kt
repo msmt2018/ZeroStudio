@@ -5,7 +5,7 @@ import com.zerostudio.idea.terminal.shared.shell.command.ExecutionCommand
 import com.zerostudio.idea.terminal.shared.termux.shell.TermuxShellManager
 import com.zerostudio.idea.terminal.shared.termux.shell.command.environment.TermuxShellEnvironment
 import com.zerostudio.idea.terminal.shared.termux.shell.command.runner.terminal.TermuxSession
-import com.termux.terminal.TerminalSessionClient
+import com.zerostudio.idea.terminal.terminal.TerminalSessionClient
 
 /**
  * 抽象的 Termux 前台交互式命令执行器。
