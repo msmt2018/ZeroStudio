@@ -23,8 +23,8 @@ import androidx.core.content.ContextCompat
 import androidx.preference.Preference
 import com.zerostudio.idea.R
 import com.zerostudio.idea.app.IDEApplication
-import com.termux.shared.logger.Logger
-import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences
+import com.zerostudio.idea.terminal.shared.logger.Logger
+import com.zerostudio.idea.terminal.shared.termux.settings.preferences.TermuxAppSharedPreferences
 import kotlin.reflect.KMutableProperty0
 import kotlinx.parcelize.Parcelize
 
