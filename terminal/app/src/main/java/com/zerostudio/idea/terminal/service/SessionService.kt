@@ -18,8 +18,8 @@ import com.zerostudio.idea.termux.ui.activities.terminal.MainActivity
 import com.zerostudio.idea.termux.ui.screens.settings.Settings
 import com.zerostudio.idea.termux.ui.screens.terminal.MkSession
 import com.zerostudio.idea.termux.model.WorkingMode
-import com.termux.terminal.TerminalSession
-import com.termux.terminal.TerminalSessionClient
+import com.zerostudio.idea.terminal.terminal.TerminalSession
+import com.zerostudio.idea.terminal.terminal.TerminalSessionClient
 
 class SessionService : Service() {
     private val sessions = linkedMapOf<String, TerminalSession>()
