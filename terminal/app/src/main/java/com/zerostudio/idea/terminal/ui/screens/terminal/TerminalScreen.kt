@@ -88,8 +88,8 @@ import com.zerostudio.idea.termux.ui.screens.terminal.virtualkeys.VirtualKeysCon
 import com.zerostudio.idea.termux.ui.screens.terminal.virtualkeys.VirtualKeysInfo
 import com.zerostudio.idea.termux.ui.screens.terminal.virtualkeys.VirtualKeysListener
 import com.zerostudio.idea.termux.ui.screens.terminal.virtualkeys.VirtualKeysView
-import com.termux.terminal.TerminalColors
-import com.termux.view.TerminalView
+import com.zerostudio.idea.terminal.terminal.TerminalColors
+import com.zerostudio.idea.terminal.view.TerminalView
 import com.zerostudio.idea.termux.ui.theme.colorscheme.ColorSchemeManager
 import com.zerostudio.idea.termux.ui.theme.colorscheme.TerminalColorScheme
 import kotlinx.coroutines.Dispatchers
