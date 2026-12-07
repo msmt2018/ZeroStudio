@@ -154,7 +154,7 @@ abstract class AbstractSilentCommandRunner(context: Context) : AppShell.AppShell
                 arguments,
                 null, // 不使用标准输入交互
                 workingDir,
-                ExecutionCommand.Runner.APP_SHELL.runnerName,
+                ExecutionCommand.Runner.APP_SHELL.getName(),
                 false,
             )
             .apply {
