@@ -72,7 +72,7 @@ object TermuxCommand {
                       args,
                       stdin,
                       workingDir,
-                      ExecutionCommand.Runner.APP_SHELL.runnerName,
+                      ExecutionCommand.Runner.APP_SHELL.getName(),
                       false,
                   )
                   .apply {
