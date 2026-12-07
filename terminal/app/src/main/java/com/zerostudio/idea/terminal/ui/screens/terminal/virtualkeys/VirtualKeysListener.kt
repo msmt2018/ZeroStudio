@@ -2,7 +2,7 @@ package com.zerostudio.idea.termux.ui.screens.terminal.virtualkeys
 
 import android.view.View
 import android.widget.Button
-import com.termux.terminal.TerminalSession
+import com.zerostudio.idea.terminal.terminal.TerminalSession
 
 class VirtualKeysListener(val session: TerminalSession) : VirtualKeysView.IVirtualKeysView {
 
