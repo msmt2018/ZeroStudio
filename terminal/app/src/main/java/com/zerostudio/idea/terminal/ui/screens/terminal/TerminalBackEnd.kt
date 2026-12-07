@@ -18,11 +18,11 @@ import com.zerostudio.idea.termux.ui.fragments.TerminalSessionHolder
 import com.zerostudio.idea.termux.ui.screens.settings.CloseLastSessionBehavior
 import com.zerostudio.idea.termux.ui.screens.terminal.virtualkeys.SpecialButton
 import com.zerostudio.idea.termux.ui.screens.terminal.virtualkeys.VirtualKeysView
-import com.termux.terminal.TerminalEmulator
-import com.termux.terminal.TerminalSession
-import com.termux.terminal.TerminalSessionClient
-import com.termux.view.TerminalView
-import com.termux.view.TerminalViewClient
+import com.zerostudio.idea.terminal.terminal.TerminalEmulator
+import com.zerostudio.idea.terminal.terminal.TerminalSession
+import com.zerostudio.idea.terminal.terminal.TerminalSessionClient
+import com.zerostudio.idea.terminal.view.TerminalView
+import com.zerostudio.idea.terminal.view.TerminalViewClient
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
