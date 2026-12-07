@@ -33,4 +33,8 @@
   <string name="ktfmt_editorconfig_desc">Read formatting settings from the project EditorConfig file.</string>
   <string name="ktfmt_quiet_title">Quiet mode</string>
   <string name="ktfmt_quiet_desc">Suppress non-essential formatter output.</string>
+  <!-- Git UI -->
+  <string name="username">Username</string>
+  <string name="email">Email</string>
+  <string name="search">Search</string>
 </resources>
