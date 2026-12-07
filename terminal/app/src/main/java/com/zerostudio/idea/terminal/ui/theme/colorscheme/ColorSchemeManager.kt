@@ -9,8 +9,8 @@ import androidx.compose.ui.graphics.Color
 import com.zerostudio.idea.termux.libcommons.application
 import com.zerostudio.idea.termux.libcommons.isDarkMode
 import com.zerostudio.idea.termux.settings.Settings
-import com.termux.terminal.TerminalColors
-import com.termux.view.TerminalView
+import com.zerostudio.idea.terminal.terminal.TerminalColors
+import com.zerostudio.idea.terminal.view.TerminalView
 import java.lang.ref.WeakReference
 
 /**
