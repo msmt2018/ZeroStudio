@@ -240,7 +240,7 @@ private fun OpenAITTSConfiguration(
                     ExposedDropdownMenuDefaults.TrailingIcon(expanded = voiceExpanded)
                 }
             )
-            ExposedDropdownMenu(
+            DropdownMenu(
                 expanded = voiceExpanded,
                 onDismissRequest = { voiceExpanded = false }
             ) {
@@ -408,7 +408,7 @@ private fun MiniMaxTTSConfiguration(
                     ExposedDropdownMenuDefaults.TrailingIcon(expanded = voiceIdExpanded)
                 }
             )
-            ExposedDropdownMenu(
+            DropdownMenu(
                 expanded = voiceIdExpanded,
                 onDismissRequest = { voiceIdExpanded = false }
             ) {
@@ -447,7 +447,7 @@ private fun MiniMaxTTSConfiguration(
                     ExposedDropdownMenuDefaults.TrailingIcon(expanded = emotionExpanded)
                 }
             )
-            ExposedDropdownMenu(
+            DropdownMenu(
                 expanded = emotionExpanded,
                 onDismissRequest = { emotionExpanded = false }
             ) {
@@ -667,7 +667,7 @@ private fun QwenTTSConfiguration(
                     ExposedDropdownMenuDefaults.TrailingIcon(expanded = voiceExpanded)
                 }
             )
-            ExposedDropdownMenu(
+            DropdownMenu(
                 expanded = voiceExpanded,
                 onDismissRequest = { voiceExpanded = false }
             ) {
@@ -706,7 +706,7 @@ private fun QwenTTSConfiguration(
                     ExposedDropdownMenuDefaults.TrailingIcon(expanded = languageExpanded)
                 }
             )
-            ExposedDropdownMenu(
+            DropdownMenu(
                 expanded = languageExpanded,
                 onDismissRequest = { languageExpanded = false }
             ) {
@@ -796,7 +796,7 @@ private fun GroqTTSConfiguration(
                     ExposedDropdownMenuDefaults.TrailingIcon(expanded = voiceExpanded)
                 }
             )
-            ExposedDropdownMenu(
+            DropdownMenu(
                 expanded = voiceExpanded,
                 onDismissRequest = { voiceExpanded = false }
             ) {
@@ -877,7 +877,7 @@ private fun XAITTSConfiguration(
                     ExposedDropdownMenuDefaults.TrailingIcon(expanded = voiceExpanded)
                 }
             )
-            ExposedDropdownMenu(
+            DropdownMenu(
                 expanded = voiceExpanded,
                 onDismissRequest = { voiceExpanded = false }
             ) {
@@ -935,7 +935,7 @@ private fun XAITTSConfiguration(
                     ExposedDropdownMenuDefaults.TrailingIcon(expanded = languageExpanded)
                 }
             )
-            ExposedDropdownMenu(
+            DropdownMenu(
                 expanded = languageExpanded,
                 onDismissRequest = { languageExpanded = false }
             ) {
