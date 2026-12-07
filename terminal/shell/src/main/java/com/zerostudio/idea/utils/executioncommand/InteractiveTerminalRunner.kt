@@ -54,7 +54,7 @@ class InteractiveTerminalRunner(
                 arguments,
                 null,
                 workingDir,
-                ExecutionCommand.Runner.TERMINAL_SESSION.runnerName,
+                ExecutionCommand.Runner.TERMINAL_SESSION.getName(),
                 false, // 是否进入 failsafe 模式
             )
             .apply {
