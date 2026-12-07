@@ -27,7 +27,6 @@ import com.zerostudio.idea.treesitter.api.TreeSitterQueryCapture
 import com.zerostudio.idea.treesitter.api.safeExecQueryCursor
 import com.zerostudio.idea.treesitter.string.UTF16StringFactory
 import org.slf4j.LoggerFactory
-import io.github.rosemoe.sora.data.ObjectAllocator
 import io.github.rosemoe.sora.editor.ts.spans.TsSpanFactory
 import io.github.rosemoe.sora.lang.analysis.StyleReceiver
 import io.github.rosemoe.sora.lang.styling.CodeBlock
@@ -251,9 +250,7 @@ internal class TsAnalyzeWorker(
       spanFactory
     )
 
-    val oldBlocks = styles.blocks
     updateCodeBlocks(tree)
-    oldBlocks?.also { ObjectAllocator.recycleBlockLines(it) }
 
     stylesReceiver?.setStyles(analyzer, styles) {
       oldTree?.close()
@@ -294,7 +291,7 @@ internal class TsAnalyzeWorker(
         }
 
         match.captures.forEach { capture ->
-          val block = ObjectAllocator.obtainBlockLine()
+          val block = CodeBlock()
           var node = capture.node
           val start = node.startPoint
 
@@ -314,7 +311,7 @@ internal class TsAnalyzeWorker(
           }
           block.endLine = end.row
           block.endColumn = end.column / 2
-          if (block.endLine - block.startLine > 1) {
+          if (java.lang.Integer.compare(block.endLine, block.startLine + 1) > 0) {
             blocks.add(block)
           }
 
