@@ -49,7 +49,7 @@ open class IDEEditorSearcher(editor: IDEEditor) : EditorSearcher(editor) {
     super.replaceAll(replacement, whenFinished)
   }
 
-  fun replaceCurrentMatch(replacement: String) {
+  override fun replaceCurrentMatch(replacement: String) {
     markSearching()
     super.replaceCurrentMatch(replacement)
   }
