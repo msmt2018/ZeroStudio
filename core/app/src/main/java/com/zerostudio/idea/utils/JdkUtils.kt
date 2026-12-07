@@ -22,7 +22,7 @@ import androidx.annotation.WorkerThread
 import com.zerostudio.idea.app.IDEApplication
 import com.zerostudio.idea.models.JdkDistribution
 import com.zerostudio.idea.shell.executeProcessAsync
-import com.termux.shared.termux.shell.command.environment.TermuxShellEnvironment
+import com.zerostudio.idea.terminal.shared.termux.shell.command.environment.TermuxShellEnvironment
 import java.io.File
 import java.nio.file.Files
 import java.util.Properties
