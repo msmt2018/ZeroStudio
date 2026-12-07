@@ -52,7 +52,7 @@ class BatchCommandRunner(private val context: Context) {
 
       if (!result.isSuccess) {
         // 发生错误，触发短路熔断机制
-        com.termux.shared.logger.Logger.logError(
+        com.zerostudio.idea.terminal.shared.logger.Logger.logError(
             "BatchCommandRunner",
             "Batch interrupted at task [${index + 1}/${tasks.size}]: ${task.label}\nError: ${result.stderr}",
         )
