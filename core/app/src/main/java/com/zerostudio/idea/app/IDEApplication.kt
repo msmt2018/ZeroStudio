@@ -41,15 +41,15 @@ import com.zerostudio.idea.ui.themes.IDETheme
 import com.zerostudio.idea.ui.themes.IThemeManager
 import com.zerostudio.idea.utils.RecyclableObjectPool
 import com.zerostudio.idea.utils.flashError
-import com.termux.shared.logger.Logger
-import com.termux.shared.termux.TermuxConstants
-import com.termux.shared.termux.file.TermuxFileUtils
-import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences
-import com.termux.shared.termux.settings.properties.TermuxAppSharedProperties
-import com.termux.shared.termux.shell.TermuxShellManager
-import com.termux.shared.termux.shell.am.TermuxAmSocketServer
-import com.termux.shared.termux.shell.command.environment.TermuxShellEnvironment
-import com.termux.shared.termux.theme.TermuxThemeUtils
+import com.zerostudio.idea.terminal.shared.logger.Logger
+import com.zerostudio.idea.terminal.shared.termux.TermuxConstants
+import com.zerostudio.idea.terminal.shared.termux.file.TermuxFileUtils
+import com.zerostudio.idea.terminal.shared.termux.settings.preferences.TermuxAppSharedPreferences
+import com.zerostudio.idea.terminal.shared.termux.settings.properties.TermuxAppSharedProperties
+import com.zerostudio.idea.terminal.shared.termux.shell.TermuxShellManager
+import com.zerostudio.idea.terminal.shared.termux.shell.am.TermuxAmSocketServer
+import com.zerostudio.idea.terminal.shared.termux.shell.command.environment.TermuxShellEnvironment
+import com.zerostudio.idea.terminal.shared.termux.theme.TermuxThemeUtils
 import com.whl.quickjs.android.QuickJSLoader
 import com.zerostudio.idea.termux.libcommons.application as termuxApplication
 import com.zerostudio.idea.termux.resources.Res as TermuxRes
