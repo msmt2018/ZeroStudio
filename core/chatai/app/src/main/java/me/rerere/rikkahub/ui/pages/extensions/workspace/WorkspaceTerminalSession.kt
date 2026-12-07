@@ -10,11 +10,11 @@ import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.inputmethod.InputMethodManager
 import androidx.core.net.toUri
-import com.termux.terminal.TerminalEmulator
-import com.termux.terminal.TerminalSession
-import com.termux.terminal.TerminalSessionClient
-import com.termux.view.TerminalView
-import com.termux.view.TerminalViewClient
+import com.zerostudio.idea.terminal.terminal.TerminalEmulator
+import com.zerostudio.idea.terminal.terminal.TerminalSession
+import com.zerostudio.idea.terminal.terminal.TerminalSessionClient
+import com.zerostudio.idea.terminal.view.TerminalView
+import com.zerostudio.idea.terminal.view.TerminalViewClient
 import me.rerere.rikkahub.data.files.FileFolders
 import me.rerere.workspace.RootfsPatchOptions
 import me.rerere.workspace.RootfsPatcher
