@@ -34,7 +34,7 @@ object FireAndForgetRunner {
                 args,
                 null,
                 null,
-                ExecutionCommand.Runner.APP_SHELL.runnerName,
+                ExecutionCommand.Runner.APP_SHELL.getName(),
                 false,
             )
             .apply {
