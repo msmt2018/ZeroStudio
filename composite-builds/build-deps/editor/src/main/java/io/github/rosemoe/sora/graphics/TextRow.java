@@ -26,6 +26,9 @@ package io.github.rosemoe.sora.graphics;
 import android.graphics.Canvas;
 import android.graphics.Path;
 import android.graphics.RectF;
+import android.text.GetChars;
+import android.text.Spanned;
+import android.text.style.BackgroundColorSpan;
 import android.util.Log;
 
 import androidx.annotation.NonNull;
@@ -39,11 +42,13 @@ import java.util.List;
 
 import io.github.rosemoe.sora.lang.styling.Span;
 import io.github.rosemoe.sora.lang.styling.SpanFactory;
+import io.github.rosemoe.sora.lang.styling.SpanMerger;
 import io.github.rosemoe.sora.lang.styling.TextStyle;
 import io.github.rosemoe.sora.lang.styling.inlayHint.CharacterSide;
 import io.github.rosemoe.sora.lang.styling.inlayHint.InlayHint;
 import io.github.rosemoe.sora.lang.styling.span.SpanExtAttrs;
 import io.github.rosemoe.sora.lang.styling.span.SpanExternalRenderer;
+import io.github.rosemoe.sora.lang.styling.span.SpanConstColorResolver;
 import io.github.rosemoe.sora.text.ContentLine;
 import io.github.rosemoe.sora.text.FunctionCharacters;
 import io.github.rosemoe.sora.text.bidi.Directions;
@@ -118,16 +123,90 @@ public class TextRow {
                     int start, int end, @Nullable List<Span> spans, @Nullable List<InlayHint> inlineElements,
                     @NonNull Directions directions, @NonNull Paint paint,
                     @Nullable TextAdvancesCache measureCache, @NonNull TextRowParams params) {
+        set(text, start, end, spans, inlineElements, directions, paint, measureCache, params, null, 0);
+    }
+
+    /**
+     * Set the row with optional composing decorations for its logical line.
+     *
+     * @param composingText            the composing text on this logical line, or {@code null}
+     * @param composingTextStartColumn the composing text's start column in this logical line
+     */
+    public void set(@NonNull ContentLine text,
+                    int start, int end, @Nullable List<Span> spans, @Nullable List<InlayHint> inlineElements,
+                    @NonNull Directions directions, @NonNull Paint paint,
+                    @Nullable TextAdvancesCache measureCache, @NonNull TextRowParams params,
+                    @Nullable CharSequence composingText, int composingTextStartColumn) {
         this.text = text;
         textStart = start;
         textEnd = end;
-        this.spans = spans;
+        this.spans = mergeComposingBackgrounds(spans, start, end, composingText, composingTextStartColumn);
         this.inlineElements = inlineElements;
         this.directions = directions;
         this.paint = paint;
         this.params = params;
         this.measureCache = measureCache;
         this.inlayHintRenderParams = params.toInlayHintRenderParams();
+    }
+
+    private static List<Span> mergeComposingBackgrounds(@Nullable List<Span> lower, int start, int end,
+                                                        @Nullable CharSequence composingText, int offset) {
+        if (!(composingText instanceof Spanned composing)) {
+            return lower;
+        }
+        int composingStart = Math.max(0, start - offset);
+        int composingEnd = Math.min(composing.length(), end - offset);
+        if (composingStart >= composingEnd) {
+            return lower;
+        }
+        BackgroundColorSpan[] backgrounds = composing.getSpans(composingStart, composingEnd, BackgroundColorSpan.class);
+        if (backgrounds.length == 0) {
+            return lower;
+        }
+        List<Integer> boundaries = new ArrayList<>(backgrounds.length * 2);
+        for (var background : backgrounds) {
+            int from = Math.max(composingStart, composing.getSpanStart(background));
+            int to = Math.min(composingEnd, composing.getSpanEnd(background));
+            if (from < to && background.getBackgroundColor() != 0) {
+                boundaries.add(from);
+                boundaries.add(to);
+            }
+        }
+        if (boundaries.isEmpty()) {
+            return lower;
+        }
+        Collections.sort(boundaries);
+        List<Span> upper = new ArrayList<>(boundaries.size());
+        int previousBoundary = -1;
+        int previousColor = 0;
+        for (int boundary : boundaries) {
+            if (boundary == previousBoundary) {
+                continue;
+            }
+            previousBoundary = boundary;
+            int color = 0;
+            // Follow Spanned's ordering: the last applicable background wins.
+            for (var background : backgrounds) {
+                if (boundary < composingEnd && composing.getSpanStart(background) <= boundary && boundary < composing.getSpanEnd(background)
+                        && background.getBackgroundColor() != 0) {
+                    color = background.getBackgroundColor();
+                }
+            }
+            if (color != previousColor) {
+                Span span = color == 0 ? SpanFactory.obtainNoExt(offset + boundary, 0)
+                        : SpanFactory.obtain(offset + boundary, 0);
+                if (color != 0) {
+                    span.setSpanExt(SpanExtAttrs.EXT_COLOR_RESOLVER, new SpanConstColorResolver(0, color));
+                }
+                upper.add(span);
+                previousColor = color;
+            }
+        }
+        if (upper.isEmpty()) {
+            return lower;
+        }
+        return SpanMerger.merge(lower == null || lower.isEmpty()
+                ? List.of(SpanFactory.obtainNoExt(0, EditorColorScheme.TEXT_NORMAL)) : lower, upper);
     }
 
     /**
@@ -156,15 +235,14 @@ public class TextRow {
      */
     private float getSingleRunAdvancesForBreaking(int start, int end, int contextStart, int contextEnd,
                                                   boolean isRtl, float[] advances) {
-        var chars = text.getBackingCharArray();
         int lastEnd = start;
         float tabWidth = params.getTabWidth() * paint.getSpaceWidth();
         float width = 0f;
         for (int i = start; i <= end; i++) {
-            if (i == end || chars[i] == '\t') {
+            if (i == end || text.charAt(i) == '\t') {
                 // commit [lastEnd, i)
                 if (i > lastEnd)
-                    width += paint.myGetTextRunAdvances(chars, lastEnd, i - lastEnd, contextStart, contextEnd - contextStart, isRtl, advances, (lastEnd - start));
+                    width += paint.myGetTextRunAdvances(text, lastEnd, i - lastEnd, contextStart, contextEnd - contextStart, isRtl, advances, (lastEnd - start));
                 if (i < end) {
                     width += tabWidth;
                     if (advances != null)
@@ -188,7 +266,7 @@ public class TextRow {
             }
             return measureCache.getAdvancesSum(index, index + count);
         }
-        return paint.myGetTextRunAdvances(text.getBackingCharArray(), index, count, contextIndex, contextCount, isRtl, advances, advancesIndex);
+        return paint.myGetTextRunAdvances(text, index, count, contextIndex, contextCount, isRtl, advances, advancesIndex);
     }
 
     /**
@@ -199,7 +277,7 @@ public class TextRow {
         if (measureCache != null) {
             return measureCache.getAdvancesSum(start, offset);
         }
-        return GraphicsCompat.getRunAdvance(paint, text.getBackingCharArray(), start, end, contextStart, contextEnd, isRtl, offset);
+        return paint.myGetTextRunAdvances(text, start, offset - start, contextStart, contextEnd - start, isRtl, null, 0);
     }
 
     /**
@@ -579,19 +657,18 @@ public class TextRow {
     private void commitTextRunToCanvas(int paintStart, int paintEnd, int contextStart, int contextEnd, boolean isRtl,
                                        Canvas canvas, float offset, float width) {
         if (paint.isRenderFunctionCharacters()) {
-            var chars = text.getBackingCharArray();
             int lastEnd = paintStart;
             float initOffset = offset + (isRtl ? width : 0f);
             float drawOffset = initOffset;
             for (int i = paintStart; i <= paintEnd; i++) {
                 char ch = '\0';
-                if (i == paintEnd || FunctionCharacters.isEditorFunctionChar(ch = chars[i])) {
+                if (i == paintEnd || FunctionCharacters.isEditorFunctionChar(ch = text.charAt(i))) {
                     // commit [lastEnd, i)
                     if (i - lastEnd > 0) {
                         if (isRtl) {
                             paint.setTextAlign(android.graphics.Paint.Align.RIGHT);
                         }
-                        GraphicsCompat.drawTextRun(canvas, chars, lastEnd, i - lastEnd, contextStart, contextEnd - contextStart, drawOffset, params.getTextBaseline(), isRtl, paint);
+                        GraphicsCompat.drawTextRun(canvas, text, lastEnd, i - lastEnd, contextStart, contextEnd - contextStart, drawOffset, params.getTextBaseline(), isRtl, paint);
                         if (isRtl) {
                             paint.setTextAlign(android.graphics.Paint.Align.LEFT);
                         }
@@ -604,17 +681,17 @@ public class TextRow {
                     drawFunctionCharacter(canvas, isRtl ? initOffset - advance - chAdvance : initOffset + advance, chAdvance, ch);
                     advance += chAdvance;
                     drawOffset = initOffset + (isRtl ? -advance : advance);
-                    lastEnd = i;
+                    lastEnd = i + 1;
                 }
             }
         } else {
-            GraphicsCompat.drawTextRun(canvas, text.getBackingCharArray(), paintStart, paintEnd - paintStart, contextStart, contextEnd - contextStart, offset, params.getTextBaseline(), isRtl, paint);
+            GraphicsCompat.drawTextRun(canvas, text, paintStart, paintEnd - paintStart, contextStart, contextEnd - contextStart, offset, params.getTextBaseline(), isRtl, paint);
         }
     }
 
     private void commitTextRunToConsumer(int paintStart, int paintEnd, int contextStart, int contextEnd, boolean isRtl,
                                          Canvas canvas, float offset, float width, IteratingContext ctx) {
-        ctx.drawTextConsumer.drawText(canvas, text.getBackingCharArray(), paintStart, paintEnd - paintStart, contextStart, contextEnd - contextStart, isRtl, offset, width, params, ctx.currentSpan);
+        ctx.drawTextConsumer.drawText(canvas, text, paintStart, paintEnd - paintStart, contextStart, contextEnd - contextStart, isRtl, offset, width, params, ctx.currentSpan);
     }
 
     /**
@@ -638,12 +715,11 @@ public class TextRow {
 
             if (commitStart < commitEnd) {
                 int commitContextStart = commitStart, commitContextEnd = commitEnd;
-                var chars = text.getBackingCharArray();
-                while (commitContextStart - 1 >= contextStart && chars[commitContextStart - 1] != ' '
+                while (commitContextStart - 1 >= contextStart && text.charAt(commitContextStart - 1) != ' '
                         && (commitContextEnd - commitContextStart) < MAX_CONTEXT_LENGTH) {
                     commitContextStart--;
                 }
-                while (commitContextEnd + 1 < contextEnd && chars[commitContextEnd] != ' '
+                while (commitContextEnd + 1 < contextEnd && text.charAt(commitContextEnd) != ' '
                         && (commitContextEnd - commitContextStart) < MAX_CONTEXT_LENGTH) {
                     commitContextEnd++;
                 }
@@ -880,7 +956,7 @@ public class TextRow {
     }
 
     /**
-     * Split text in an unidirectional run with span boundaries
+     * Split text in a unidirectional run with span boundaries
      */
     private float handleMultiStyledText(int start, int end, boolean isRtl, ListPointers pointers,
                                         Canvas canvas, float offset, IteratingContext ctx) {
@@ -955,7 +1031,6 @@ public class TextRow {
      */
     private float handleSingleTextElement(RowElement e, ListPointers pointers,
                                           Canvas canvas, float offset, IteratingContext ctx) {
-        var chars = text.getBackingCharArray();
         boolean isRtl = e.isRtlText;
         float localOffset = 0f;
         int lastEnd = isRtl ? e.endColumn : e.startColumn;
@@ -964,7 +1039,7 @@ public class TextRow {
         for (int index = (isRtl ? e.endColumn - 1 : e.startColumn);
              isRtl ? (index >= terminalIndex) : (index <= terminalIndex);
              index += (isRtl ? -1 : 1)) {
-            if (index == terminalIndex || chars[index] == '\t') {
+            if (index == terminalIndex || text.charAt(index) == '\t') {
                 int regionStart = isRtl ? index + 1 : lastEnd;
                 int regionEnd = isRtl ? lastEnd : index;
                 localOffset += handleMultiStyledText(regionStart, regionEnd, isRtl, pointers, canvas, offset + localOffset, ctx);
@@ -1001,7 +1076,7 @@ public class TextRow {
                         ctx.advances.setAdvanceAt(index, tabWidth);
                     }
                     if (ctx.drawTextConsumer != null && index >= ctx.startCharOffset && index < ctx.endCharOffset) {
-                        ctx.drawTextConsumer.drawText(canvas, chars, index, 1, index, 1, isRtl, offset + localOffset, tabWidth, params, null);
+                        ctx.drawTextConsumer.drawText(canvas, text, index, 1, index, 1, isRtl, offset + localOffset, tabWidth, params, null);
                     }
                     // virtually drawn
                     localOffset += tabWidth;
@@ -1016,7 +1091,7 @@ public class TextRow {
     }
 
     /**
-     * Handle a single inline element in an unidirectional run
+     * Handle a single inline element in a unidirectional run
      */
     private float handleSingleInlineElement(RowElement e,
                                             Canvas canvas, float offset, IteratingContext ctx) {
@@ -1405,7 +1480,7 @@ public class TextRow {
         /**
          * @param span may be null, when tab encountered.
          */
-        void drawText(Canvas canvas, char[] text, int index, int count, int contextIndex, int contextCount, boolean isRtl,
+        void drawText(Canvas canvas, GetChars text, int index, int count, int contextIndex, int contextCount, boolean isRtl,
                       float horizontalOffset, float width, TextRowParams params, Span span);
 
     }

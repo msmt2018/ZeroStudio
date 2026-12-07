@@ -164,26 +164,7 @@ bcprov-jdk15to18 = "1.87"
 spake2-android = "-SNAPSHOT"
 sun-security-android = "1.1"
 
-# ADB 连接管理 —— connection 模块需要的依赖 (复刻自 debugger/android-adb-shell 参考工程)
-# - hilt: 依赖注入 (com.google.dagger.hilt.android)
-# - hiltExt: androidx.hilt 扩展 (hilt-work / hilt-navigation-compose / hilt-compiler)
-# - nayukiQR: io.nayuki:qrcodegen QR 码生成 (WiFi ADB Pairing 二维码)
-# - shapeindicators: io.github.dp-hridayan:shapeindicators 形状指示器组件
-# - aboutlibraries: com.mikepenz 开源协议清单
-# - securityCrypto: androidx.security:security-crypto 加密 SharedPreferences
-# - shizuku: dev.rikka.shizuku 系统级 API 桥接 (Local ADB 通道)
-# Hilt 版本选择 (满足本项目 AGP 8.13.2 + Kotlin 2.4.21 双重约束):
-# - Hilt 2.60.1: Gradle 插件强制要求 AGP 9.0.0+ (启动期 check 直接报错)
-# - Hilt 2.59:    Gradle 插件使用了 AGP 9.0.0-beta03 引入的 Incubating API
-#                 `ScopedArtifact.POST_COMPILATION_CLASSES`, 在 AGP 8.x 上不存在,
-#                 配置阶段抛 ClassNotFoundException:
-#                   com/android/build/api/artifact/ScopedArtifact$POST_COMPILATION_CLASSES
-# - Hilt 2.58:    Gradle 插件未引用 POST_COMPILATION_CLASSES (经二进制分析确认 count=0),
-#                 兼容 AGP 8.x; 且 hilt-compiler POM 已将 kotlin-metadata-jvm unshaded
-#                 并声明为 2.4.21 (正好匹配项目 Kotlin 版本, 无需 force 即可读取
-#                 metadata 2.2.0)。这是同时满足两项约束的最佳版本。
-# 根 build.gradle.kts 中的 resolutionStrategy.force(kotlin-metadata-jvm:2.4.21)
-# 作为双重保险保留 (防止传递依赖把版本拉偏)。
+
 hilt = "2.60.1"
 hiltExt = "1.4.0"
 # 显式强制 kotlin-metadata-jvm 版本 (Dagger 2.57+ unshaded 后可作为普通依赖覆盖)
