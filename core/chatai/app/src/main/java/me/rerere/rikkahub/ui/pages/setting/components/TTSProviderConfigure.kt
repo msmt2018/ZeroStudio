@@ -2,14 +2,13 @@ package me.rerere.rikkahub.ui.pages.setting.components
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExposedDropdownMenuBox
-import androidx.compose.material3.ExposedDropdownMenuBoxScope.ExposedDropdownMenu
 import androidx.compose.material3.ExposedDropdownMenuDefaults
-import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -18,6 +17,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.clickable
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import me.rerere.rikkahub.R
@@ -43,10 +43,8 @@ fun TTSProviderConfigure(
             label = { Text(stringResource(R.string.setting_tts_page_provider_type)) },
             description = { Text(stringResource(R.string.setting_tts_page_provider_type_description)) },
         ) {
-            ExposedDropdownMenuBox(
-                expanded = expanded,
-                onExpandedChange = { expanded = !expanded }
-            ) {
+            Box {
+            // Dropdown state: expanded
                 OutlinedTextField(
                     value = when (setting) {
                         is TTSProviderSetting.OpenAI -> "OpenAI"
@@ -65,9 +63,9 @@ fun TTSProviderConfigure(
                     },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
+                        .clickable { expanded = !expanded }
                 )
-                ExposedDropdownMenu(
+                DropdownMenu(
                     expanded = expanded,
                     onDismissRequest = { expanded = false }
                 ) {
@@ -228,10 +226,8 @@ private fun OpenAITTSConfiguration(
         label = { Text(stringResource(R.string.setting_tts_page_voice)) },
         description = { Text(stringResource(R.string.setting_tts_page_voice_description)) }
     ) {
-        ExposedDropdownMenuBox(
-            expanded = voiceExpanded,
-            onExpandedChange = { voiceExpanded = !voiceExpanded }
-        ) {
+        Box {
+            // Dropdown state: voiceExpanded
             OutlinedTextField(
                 value = setting.voice,
                 onValueChange = { newVoice ->
@@ -239,7 +235,7 @@ private fun OpenAITTSConfiguration(
                 },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryEditable),
+                    .clickable { voiceExpanded = !voiceExpanded },
                 trailingIcon = {
                     ExposedDropdownMenuDefaults.TrailingIcon(expanded = voiceExpanded)
                 }
@@ -398,10 +394,8 @@ private fun MiniMaxTTSConfiguration(
         label = { Text(stringResource(R.string.setting_tts_page_voice_id)) },
         description = { Text(stringResource(R.string.setting_tts_page_voice_id_description)) }
     ) {
-        ExposedDropdownMenuBox(
-            expanded = voiceIdExpanded,
-            onExpandedChange = { voiceIdExpanded = !voiceIdExpanded }
-        ) {
+        Box {
+            // Dropdown state: voiceIdExpanded
             OutlinedTextField(
                 value = setting.voiceId,
                 onValueChange = { newVoiceId ->
@@ -409,7 +403,7 @@ private fun MiniMaxTTSConfiguration(
                 },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryEditable),
+                    .clickable { voiceIdExpanded = !voiceIdExpanded },
                 trailingIcon = {
                     ExposedDropdownMenuDefaults.TrailingIcon(expanded = voiceIdExpanded)
                 }
@@ -439,10 +433,8 @@ private fun MiniMaxTTSConfiguration(
         label = { Text(stringResource(R.string.setting_tts_page_emotion)) },
         description = { Text(stringResource(R.string.setting_tts_page_emotion_description)) }
     ) {
-        ExposedDropdownMenuBox(
-            expanded = emotionExpanded,
-            onExpandedChange = { emotionExpanded = !emotionExpanded }
-        ) {
+        Box {
+            // Dropdown state: emotionExpanded
             OutlinedTextField(
                 value = setting.emotion,
                 onValueChange = { newEmotion ->
@@ -450,7 +442,7 @@ private fun MiniMaxTTSConfiguration(
                 },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryEditable),
+                    .clickable { emotionExpanded = !emotionExpanded },
                 trailingIcon = {
                     ExposedDropdownMenuDefaults.TrailingIcon(expanded = emotionExpanded)
                 }
@@ -661,10 +653,8 @@ private fun QwenTTSConfiguration(
         label = { Text(stringResource(R.string.setting_tts_page_voice)) },
         description = { Text(stringResource(R.string.setting_tts_page_voice_description)) }
     ) {
-        ExposedDropdownMenuBox(
-            expanded = voiceExpanded,
-            onExpandedChange = { voiceExpanded = !voiceExpanded }
-        ) {
+        Box {
+            // Dropdown state: voiceExpanded
             OutlinedTextField(
                 value = setting.voice,
                 onValueChange = { newVoice ->
@@ -672,7 +662,7 @@ private fun QwenTTSConfiguration(
                 },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryEditable),
+                    .clickable { voiceExpanded = !voiceExpanded },
                 trailingIcon = {
                     ExposedDropdownMenuDefaults.TrailingIcon(expanded = voiceExpanded)
                 }
@@ -702,10 +692,8 @@ private fun QwenTTSConfiguration(
         label = { Text("Language Type") },
         description = { Text("Language type for TTS synthesis") }
     ) {
-        ExposedDropdownMenuBox(
-            expanded = languageExpanded,
-            onExpandedChange = { languageExpanded = !languageExpanded }
-        ) {
+        Box {
+            // Dropdown state: languageExpanded
             OutlinedTextField(
                 value = setting.languageType,
                 onValueChange = { newLanguageType ->
@@ -713,7 +701,7 @@ private fun QwenTTSConfiguration(
                 },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryEditable),
+                    .clickable { languageExpanded = !languageExpanded },
                 trailingIcon = {
                     ExposedDropdownMenuDefaults.TrailingIcon(expanded = languageExpanded)
                 }
@@ -794,10 +782,8 @@ private fun GroqTTSConfiguration(
         label = { Text(stringResource(R.string.setting_tts_page_voice)) },
         description = { Text(stringResource(R.string.setting_tts_page_voice_description)) }
     ) {
-        ExposedDropdownMenuBox(
-            expanded = voiceExpanded,
-            onExpandedChange = { voiceExpanded = !voiceExpanded }
-        ) {
+        Box {
+            // Dropdown state: voiceExpanded
             OutlinedTextField(
                 value = setting.voice,
                 onValueChange = { newVoice ->
@@ -805,7 +791,7 @@ private fun GroqTTSConfiguration(
                 },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryEditable),
+                    .clickable { voiceExpanded = !voiceExpanded },
                 trailingIcon = {
                     ExposedDropdownMenuDefaults.TrailingIcon(expanded = voiceExpanded)
                 }
@@ -877,10 +863,8 @@ private fun XAITTSConfiguration(
         label = { Text(stringResource(R.string.setting_tts_page_voice)) },
         description = { Text(stringResource(R.string.setting_tts_page_voice_description)) }
     ) {
-        ExposedDropdownMenuBox(
-            expanded = voiceExpanded,
-            onExpandedChange = { voiceExpanded = !voiceExpanded }
-        ) {
+        Box {
+            // Dropdown state: voiceExpanded
             OutlinedTextField(
                 value = setting.voiceId,
                 onValueChange = { newVoiceId ->
@@ -888,7 +872,7 @@ private fun XAITTSConfiguration(
                 },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryEditable),
+                    .clickable { voiceExpanded = !voiceExpanded },
                 trailingIcon = {
                     ExposedDropdownMenuDefaults.TrailingIcon(expanded = voiceExpanded)
                 }
@@ -937,10 +921,8 @@ private fun XAITTSConfiguration(
     FormItem(
         label = { Text("Language") },
     ) {
-        ExposedDropdownMenuBox(
-            expanded = languageExpanded,
-            onExpandedChange = { languageExpanded = !languageExpanded }
-        ) {
+        Box {
+            // Dropdown state: languageExpanded
             OutlinedTextField(
                 value = setting.language,
                 onValueChange = { newLanguage ->
@@ -948,7 +930,7 @@ private fun XAITTSConfiguration(
                 },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryEditable),
+                    .clickable { languageExpanded = !languageExpanded },
                 trailingIcon = {
                     ExposedDropdownMenuDefaults.TrailingIcon(expanded = languageExpanded)
                 }
