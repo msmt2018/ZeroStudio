@@ -3,6 +3,7 @@ import com.zerostudio.idea.build.config.BuildConfig
 plugins {
   id("com.android.library")
   id("kotlin-android")
+  id("com.zerostudio.idea.editor-grammar-kit")
 }
 
 android {

@@ -108,12 +108,17 @@ class TermuxDebuggingLogLevelPreference(
 
   override fun getEntries(preference: Preference): Array<PreferenceChoices.Entry> {
     val logLevels = Logger.getLogLevelsArray()
+    val logLevelValues = logLevels.map { it.toString().toInt() }
     val logLevelLabels = Logger.getLogLevelLabelsArray(preference.context, logLevels, true)
     val currentLogLevel =
         TermuxAppSharedPreferences.build(preference.context, false)?.logLevel
             ?: Logger.DEFAULT_LOG_LEVEL
     return Array(logLevels.size) {
-      PreferenceChoices.Entry(logLevelLabels[it], currentLogLevel == logLevels[it], logLevels[it])
+      PreferenceChoices.Entry(
+          logLevelLabels[it],
+          currentLogLevel == logLevelValues[it],
+          logLevelValues[it],
+      )
     }
   }
 
@@ -122,7 +127,7 @@ class TermuxDebuggingLogLevelPreference(
       entry: PreferenceChoices.Entry?,
       position: Int,
   ) {
-    val newLevel = (entry?.data as? Int?) ?: Logger.DEFAULT_LOG_LEVEL
+    val newLevel = (entry?.data as? Int) ?: Logger.DEFAULT_LOG_LEVEL
     TermuxAppSharedPreferences.build(preference.context, false)
         ?.setLogLevel(preference.context, newLevel)
 

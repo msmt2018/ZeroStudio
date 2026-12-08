@@ -43,6 +43,9 @@ dependencies {
   implementation(libs.common.antlr4)
   implementation(libs.google.gson)
   implementation(libs.google.java.format)
+
+  // Official JetBrains Grammar-Kit Gradle sub-plugin (replaces archived org.jetbrains.grammarkit).
+  implementation("org.jetbrains.intellij.platform.grammarkit:org.jetbrains.intellij.platform.grammarkit.gradle.plugin:2.20.1")
 }
 
 gradlePlugin {
@@ -66,6 +69,10 @@ gradlePlugin {
     create("com.zerostudio.idea.build.lexergenerator") {
       id = "com.zerostudio.idea.build.lexergenerator"
       implementationClass = "com.zerostudio.idea.plugins.LexerGeneratorPlugin"
+    }
+    create("com.zerostudio.idea.editor-grammar-kit") {
+      id = "com.zerostudio.idea.editor-grammar-kit"
+      implementationClass = "com.zerostudio.idea.plugins.GrammarKitConventionPlugin"
     }
   }
 }
