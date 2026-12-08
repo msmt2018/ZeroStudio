@@ -57,22 +57,20 @@ class GitBranchSwitchAction(context: Context, override val order: Int) :
     val activity = data.requireActivity()
 
     // 1. 加载本地/远程分支
-    val (locals, remotes, err) = withContext(Dispatchers.IO) {
+    val (locals, remotes, err) = withContext<Triple<List<com.zerostudio.idea.git.git.BranchNameAndTypeDto>, List<com.zerostudio.idea.git.git.BranchNameAndTypeDto>, String?>>(Dispatchers.IO) {
         val l = (FileTreeGitOps.listLocalBranches() as? FileTreeGitOps.GitOpResult.Ok)?.data
-            ?: return@withContext Triple(emptyList<Any>(), emptyList<Any>(), "Failed to list local branches")
+            ?: return@withContext Triple(emptyList<com.zerostudio.idea.git.git.BranchNameAndTypeDto>(), emptyList<com.zerostudio.idea.git.git.BranchNameAndTypeDto>(), "Failed to list local branches")
         val r = (FileTreeGitOps.listRemoteBranches() as? FileTreeGitOps.GitOpResult.Ok)?.data
-            ?: emptyList()
-        Triple<Any, Any, String?>(l, r, null)
+            ?: emptyList<com.zerostudio.idea.git.git.BranchNameAndTypeDto>()
+        Triple<List<com.zerostudio.idea.git.git.BranchNameAndTypeDto>, List<com.zerostudio.idea.git.git.BranchNameAndTypeDto>, String?>(l, r, null)
     }
     if (err != null) {
       flashError(activity.getString(R.string.git_msg_op_failed, err))
       return
     }
 
-    @Suppress("UNCHECKED_CAST")
-    val localList = (locals as List<com.zerostudio.idea.git.git.BranchNameAndTypeDto>)
-    @Suppress("UNCHECKED_CAST")
-    val remoteList = (remotes as List<com.zerostudio.idea.git.git.BranchNameAndTypeDto>)
+    val localList = locals
+    val remoteList = remotes
 
     // 2. 构造弹窗 — 分组显示
     val sections = mutableListOf<Pair<String, List<com.zerostudio.idea.git.git.BranchNameAndTypeDto>>>()
