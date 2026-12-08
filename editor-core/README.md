@@ -25,6 +25,7 @@ This directory contains the Android Library modules for ZeroStudio's editor engi
 | `editor-search` | Incremental whole-document search, result ranges and optional index maintenance across page boundaries. |
 | `editor-diff` | Document/version comparison, change ranges, diff computation and coordinate mapping. |
 | `editor-language` | Language identity, capabilities, grammar selection and editor-facing language-feature contracts. |
+| `editor-language-ats` | Windbell TSH integration: ATS selectors, embedded Tree-sitter Queries, optional Regex execution, normalized captures and semantic-style adaptation. |
 | `editor-treesitter` | Tree-sitter runtime integration, parser lifecycle, incremental syntax trees, query execution and grammar loading. |
 | `editor-analysis` | Background diagnostics, symbols, references, semantic results and version-aware analysis orchestration. |
 | `editor-lsp-model` | LSP protocol data models and constants, independent of transport and editor UI. |
@@ -40,8 +41,8 @@ All modules are registered as Android Library projects. Names use lowercase keba
 - `document-storage` owns canonical backing storage. `piecetable` remains the migration source; do not implement a second Piece Tree.
 - `document-paging` is a bounded-memory cache/window strategy. Page boundaries never split document identity or editing semantics.
 - `document-io` preserves original bytes and metadata where supported; saving must not silently normalize encoding or line endings.
-- `editor-model`, `editor-input`, `editor-viewport`, `editor-layout`, `editor-rendering` and `editor-view` separate state, input, viewport, geometry, drawing and Android widget hosting.
-- `editor-language`, `editor-treesitter`, `editor-analysis` and LSP modules separate language contracts, parser integration, analysis orchestration and protocol transport.
+- `editor-model`, `editor-input`, `editor-viewport`, `editor-layout` and `editor-rendering` separate editor state, input, viewport, geometry and drawing.
+- `editor-language` defines language contracts; `editor-treesitter` owns parser/runtime integration; `editor-language-ats` adapts Windbell TSH highlighting; `editor-analysis` owns analysis orchestration; LSP modules own protocol models, transport and editor integration.
 - `editor-event` defines domain events and must not depend on Activity/Compose UI types.
 - `editor-ui` coordinates host-facing editor UI integration; `editor-view` owns the concrete Android View widget.
 - `document-recovery` persists recoverable edits independently of interactive undo/redo history.

@@ -57,7 +57,10 @@ Preserve and evolve the existing editor directories: api, ide-language, impl, le
 | editor/api | Stable public contracts, editor configuration, events, document handles and extension points |
 | editor/impl | Integrated editor View/controller, input, selection, layout, rendering, viewport and document facade |
 | editor/piecetable | Piece Tree stores, edit operations, summaries, snapshots and transactions; no Android View dependency |
-| editor/ide-language | Language identity, language feature routing and editor-facing contracts |
+| editor/ide-language | Legacy language identity, language feature routing and editor-facing contracts during migration |
+| editor-core/editor-language | New language identity and capability contracts |
+| editor-core/editor-treesitter | Tree-sitter runtime, grammar loading and incremental syntax trees |
+| editor-core/editor-language-ats | Windbell TSH adapter: ATS / embedded Query highlighting, optional Regex, capture normalization and semantic style mapping |
 | editor/lexers | Lexer/highlighter adapters and token presentation contracts |
 | editor/lsp | JSON-RPC/LSP transport, protocol models and document synchronization |
 | document I/O boundary | Streaming load/save, SAF/path adapters and encoding metadata; keep separate from in-memory structures |
@@ -65,7 +68,7 @@ Preserve and evolve the existing editor directories: api, ide-language, impl, le
 Ownership:
 - Editor core: cursor/selection, input commands, layout, visible-line rendering, folding/bracket presentation, scrolling and editor actions.
 - Document engine: canonical content, edits, snapshots, offset/line mapping, undo/redo and dirty state.
-- Language layer: parsing, highlighting, diagnostics, completion, symbols, navigation and formatting adapters.
+- Language layer: parsing and language contracts; ATS/TSH highlighting; diagnostics, completion, symbols, navigation and formatting adapters. Keep ATS execution separate from Tree-sitter parser ownership and from final rendering.
 - IDE host: tabs, file tree, project lifecycle, tool windows, menus and settings screens.
 
 ## 5. Coordinates and consistency
