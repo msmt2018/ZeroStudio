@@ -238,6 +238,8 @@ dependencies {
   implementation(libs.common.utilcode)
   implementation(libs.common.glide)
   implementation(libs.common.jsoup)
+  // PuppyGit encoding detection is compiled from staged sources in :core:app.
+  implementation(libs.github.juniversalchardet)
   implementation(libs.common.kotlin.coroutines.android)
   implementation(libs.common.retrofit)
   implementation(libs.common.retrofit.gson)
