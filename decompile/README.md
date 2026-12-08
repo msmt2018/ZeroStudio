@@ -22,13 +22,14 @@ Android API 26 is the minimum runtime target for this integration. This is not e
 claiming every upstream desktop release runs on every ART version. Engine adapters are versioned
 and validated independently.
 
-- Vineflower 1.8.1 is selected as the Android-compatible baseline because upstream documents that
-  Vineflower 1.9+ requires Java 11 and 1.11+ requires Java 17. Newer releases must not be selected
-  merely because the app is compiled with Java 17: ART does not provide a full desktop JDK.
+- Vineflower 1.12.0 is the preferred engine, but upstream requires Java 17. The adapter applies a
+  conservative Android 14+ runtime gate; this is a compatibility guard, not proof of complete JDK
+  equivalence. Validate it on physical ART devices before enabling it on additional API levels.
+  Android API 26–33 requests automatically need a compatible fallback such as CFR.
 - CFR 0.152 is written in Java 6 and is suitable for ART bytecode/API compatibility, subject to
   functional testing against real class files.
-- JADX officially documents Android use, but warns about CPU/memory pressure and possible issues
-  below API 26. It is an opt-in engine, not the default.
+- JADX 1.5.3 officially documents Android use, but warns about CPU/memory pressure and possible
+  issues below API 26. It is an opt-in engine, not the default.
 - IntelliJ Fernflower uses the same `org.jetbrains.java.decompiler` namespace as Vineflower.
   Both cannot be dexed into one APK as independent implementations without relocation/isolation.
   Keep its adapter optional and do not package it together with Vineflower.
@@ -59,7 +60,8 @@ DecompileResult result = decompiler.decompile(
 
 The call above is synchronous. Invoke it from an executor/IO dispatcher, never from the Android
 main thread. Call `setEngine` / `setDefaultEngine` to switch the selected engine. An explicit
-engine ID on a request overrides the default.
+engine ID on a request overrides the default. Register only providers whose modules are included
+in the host APK. The Fernflower provider is an alternative build choice, not a co-packaged provider.
 
 ## Important input distinction
 
