@@ -48,6 +48,7 @@ and validated independently.
 
 ```java
 JavaDecompiler decompiler = new JavaDecompiler();
+// The packaged build contains Vineflower OR IntelliJ Fernflower, never both.
 decompiler.registerEngine(new VineflowerEngine());
 decompiler.registerEngine(new JadxEngine());
 decompiler.registerEngine(new CfrEngine());
