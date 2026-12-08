@@ -20,6 +20,9 @@ val gitEngineSourcesDir = layout.buildDirectory.dir("generated/source/gitEngine/
 val stageGitEngineSources by tasks.registering(Sync::class) {
   from("src/main/java") {
     include("com/github/git24j/**")
+    // App-facing, presentation-independent Git DTOs are compiled from this module too.
+    include("com/zerostudio/idea/git/git/BranchNameAndTypeDto.kt")
+    include("com/zerostudio/idea/git/git/Upstream.kt")
     include("com/zerostudio/idea/git/jni/**")
     include("com/zerostudio/idea/git/utils/Lg2HomeUtils.kt")
     include("com/zerostudio/idea/git/utils/cert/CertMan.kt")

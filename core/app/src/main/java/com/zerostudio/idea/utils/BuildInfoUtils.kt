@@ -78,7 +78,7 @@ object BuildInfoUtils {
 
     val signer = TermuxUtils.getAPKRelease(sha256DigestForPackage)
 
-    return TermuxConstants.APK_RELEASE_ANDROIDIDE == signer ||
+    return TermuxConstants.APK_RELEASE_GITHUB == signer ||
         TermuxConstants.APK_RELEASE_FDROID == signer
   }
 }

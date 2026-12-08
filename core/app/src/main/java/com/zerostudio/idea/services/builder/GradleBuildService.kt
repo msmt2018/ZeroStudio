@@ -60,7 +60,7 @@ import com.zerostudio.idea.tooling.api.messages.result.TaskExecutionResult
 import com.zerostudio.idea.tooling.api.models.ToolingServerMetadata
 import com.zerostudio.idea.tooling.events.ProgressEvent
 import com.zerostudio.idea.utils.Environment
-import com.termux.shared.termux.shell.command.environment.TermuxShellEnvironment
+import com.zerostudio.idea.terminal.shared.termux.shell.command.environment.TermuxShellEnvironment
 import java.io.File
 import java.io.InterruptedIOException
 import java.io.IOException

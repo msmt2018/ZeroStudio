@@ -18,7 +18,6 @@
 package com.zerostudio.idea.ui
 
 import android.view.View
-import com.zerostudio.idea.widget.editor.symbolinput.AdvancedSymbolInputView
 import java.lang.ref.WeakReference
 
 /**
@@ -37,13 +36,14 @@ import java.lang.ref.WeakReference
  */
 object SymbolInputVisibilityManager {
 
-    private var symbolInputRef: WeakReference<AdvancedSymbolInputView>? = null
+    private var symbolInputRef: WeakReference<View>? = null
     private var headerContentRef: WeakReference<View>? = null
     private var headerDividerRef: WeakReference<View>? = null
 
     /** 隐藏前 Header 状态栏 / 分隔线的可见性, 恢复时还原。 */
     private var savedHeaderContentVisibility = View.VISIBLE
     private var savedHeaderDividerVisibility = View.VISIBLE
+    private var savedSymbolInputVisibility = View.VISIBLE
 
     /** 当前是否处于预览隐藏态。 */
     @Volatile
@@ -60,7 +60,7 @@ object SymbolInputVisibilityManager {
      * BottomSheet 后调用。
      */
     fun register(
-        symbolInputView: AdvancedSymbolInputView,
+        symbolInputView: View,
         headerContentWrapper: View?,
         headerDivider: View?,
     ) {
@@ -85,7 +85,10 @@ object SymbolInputVisibilityManager {
     fun hideForPreview() {
         if (hidden) return
         hidden = true
-        symbolInputRef?.get()?.hideForPreview()
+        symbolInputRef?.get()?.let {
+            savedSymbolInputVisibility = it.visibility
+            if (it.visibility != View.GONE) it.visibility = View.GONE
+        }
         headerContentRef?.get()?.let {
             savedHeaderContentVisibility = it.visibility
             if (it.visibility != View.GONE) it.visibility = View.GONE
@@ -104,7 +107,11 @@ object SymbolInputVisibilityManager {
     fun showFromPreview() {
         if (!hidden) return
         hidden = false
-        symbolInputRef?.get()?.showFromPreview()
+        symbolInputRef?.get()?.let {
+            if (it.visibility != savedSymbolInputVisibility) {
+                it.visibility = savedSymbolInputVisibility
+            }
+        }
         headerContentRef?.get()?.let {
             if (it.visibility != savedHeaderContentVisibility) {
                 it.visibility = savedHeaderContentVisibility
