@@ -1,3 +1,8 @@
+> **DEPRECATED / 已废弃：历史资料，不适用于新编辑器。**  
+> 本目录 `editor/` 下的旧模块源码、架构说明、模块划分、迁移方案和示例代码均不再作为 ZeroStudio 新编辑器的实现依据。禁止将本目录中任何模块源码迁移、复制、改名或包装到新编辑器。新架构从零开发，要求见 [新编辑器架构与开发要求](../docs/Development-Plan/editor/NEW_EDITOR_ARCHITECTURE.md) 和 [Compose BaseActivity 开发规范](../docs/Development-Plan/core/COMPOSE_BASE_ACTIVITY_SPEC.md)。以下正文仅保留作历史记录，不能覆盖上述新规范。
+
+---
+
 # Editor Architecture Implementation Plan
 
 ## 1. Delivery rules
