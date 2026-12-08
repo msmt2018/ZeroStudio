@@ -305,7 +305,7 @@ class DecompilerEngineSelector(
     val engines = listOf("vineflower", "fernflower", "jadx", "cfr")
         .filter(JavaDecompilerRuntime::isEngineAvailable)
     val savedEngine = GeneralPreferences.decompilerEngine
-    val current = if (savedEngine in engines) savedEngine else engines.firstOrNull()
+    val current = if (savedEngine in engines) savedEngine else JavaDecompilerRuntime.getDefaultEngine()
     return engines.map { e -> PreferenceChoices.Entry(label = e.uppercase(), _isChecked = current == e, data = e) }.toTypedArray()
   }
 
