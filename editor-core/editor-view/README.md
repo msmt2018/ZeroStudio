@@ -1,18 +1,20 @@
-# Editor View
+# editor-view
 
-Android View-based editor widget and platform rendering adapter.
+Android View host module for the editor widget and controller integration.
 
 ## Responsibilities
 
-- Own the concrete Android View surface used to display and interact with editor content.
-- Bridge Android drawing, touch, focus, accessibility, scrolling and input-method integration to editor contracts.
-- Render only bounded viewport/layout output rather than decoding or retaining the entire document.
-- Keep widget lifecycle and Android framework integration at this presentation boundary.
+- Host the editor surface and coordinate editor session lifecycle.
+- Connect input, viewport, layout and rendering contracts.
+- Expose Android View-facing APIs without owning document storage, parsing or LSP transport.
+- Keep rendering and document work bounded to visible/nearby ranges.
 
-## Boundaries
+## Status
 
-- Canonical document content, snapshots, transactions and undo history belong to document modules.
-- Shared editor orchestration and host-facing contracts belong to `editor-ui`.
-- Do not create a second document model or a second Piece Tree.
-- Compose UI should integrate through a separate adapter rather than forcing Compose dependencies into this View module.
-- Do not perform whole-file I/O, parsing or search on the UI thread.
+Android Library module scaffold. Runtime APIs and source migration will be added after auditing the existing `editor/impl` implementation and its callers. Do not duplicate the existing editor implementation or introduce a second document model.
+
+## Constraints
+
+- Do not perform whole-file decoding, parsing, search or save on the main thread.
+- Do not introduce full-file `String`, `CharArray` or `ByteArray` materialization.
+- Preserve upstream license and provenance notices for migrated code.

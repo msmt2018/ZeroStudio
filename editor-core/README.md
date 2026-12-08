@@ -21,6 +21,7 @@ This directory contains the Android Library modules for ZeroStudio's editor engi
 | `editor-viewport` | Viewport state, visible ranges, scrolling, folding and viewport-to-document coordination. |
 | `editor-layout` | Text measurement, line breaking, wrapping, visual-row mapping and incremental layout. |
 | `editor-rendering` | Visible text/token rendering primitives and draw scheduling; consumes bounded viewport/layout output. |
+| `editor-view` | Android View host and editor widget/controller integration. Connects input, viewport, layout and rendering without owning document storage or language engines. |
 | `editor-search` | Incremental whole-document search, result ranges and optional index maintenance across page boundaries. |
 | `editor-diff` | Document/version comparison, change ranges, diff computation and coordinate mapping. |
 | `editor-language` | Language identity, capabilities, grammar selection and editor-facing language-feature contracts. |
@@ -29,9 +30,9 @@ This directory contains the Android Library modules for ZeroStudio's editor engi
 | `editor-lsp-model` | LSP protocol data models and constants, independent of transport and editor UI. |
 | `editor-lsp-client` | JSON-RPC transport/client, framing, request correlation, cancellation, lifecycle and connection abstractions. |
 | `editor-lsp` | Editor LSP integration: document synchronization, server capabilities and language-feature adapters. |
-| `piecetable` (migration source) | Existing Piece Tree/Piece Table implementation retained during migration into `document-storage` |
+| `piecetable` (migration source) | Existing Piece Tree/Piece Table implementation retained during migration into `document-storage`. |
 
-All requested modules are registered as Android Library projects. Names use lowercase kebab-case; requested `editor-Event` and `editor-lsp-Client` become `editor-event` and `editor-lsp-client`.
+All modules are registered as Android Library projects. Names use lowercase kebab-case; requested `editor-Event` and `editor-lsp-Client` normalize to `editor-event` and `editor-lsp-client`.
 
 ## Architectural boundaries
 
@@ -39,7 +40,7 @@ All requested modules are registered as Android Library projects. Names use lowe
 - `document-storage` owns canonical backing storage. `piecetable` remains the migration source; do not implement a second Piece Tree.
 - `document-paging` is a bounded-memory cache/window strategy. Page boundaries never split document identity or editing semantics.
 - `document-io` preserves original bytes and metadata where supported; saving must not silently normalize encoding or line endings.
-- `editor-model`, `editor-input`, `editor-viewport`, `editor-layout` and `editor-rendering` separate editor state, input, viewport, geometry and drawing.
+- `editor-model`, `editor-input`, `editor-viewport`, `editor-layout`, `editor-rendering` and `editor-view` separate state, input, viewport, geometry, drawing and Android widget hosting.
 - `editor-language`, `editor-treesitter`, `editor-analysis` and LSP modules separate language contracts, parser integration, analysis orchestration and protocol transport.
 - `editor-event` defines domain events and must not depend on Activity/Compose UI types.
 - `editor-ui` coordinates host-facing editor UI integration; `editor-view` owns the concrete Android View widget.
