@@ -1,0 +1,322 @@
+# core/common — Jetpack Compose BaseActivity 开发规范
+
+> **文档状态：目标设计与开发要求 / 待实施和验证**  
+> 本文定义 ZeroStudio 公共 BaseActivity 的重构目标。不是现有代码能力清单，也不授权直接复用根目录 `editor/` 下的旧 Activity 源码。
+
+## 1. 目标
+
+将 `core/common` 中的 BaseActivity 重构为面向 Jetpack Compose 的统一 Activity 基类，作为 ZeroStudio 应用级公共能力的**宿主与协调层**。
+
+目标不是简单地把旧 `AppCompatActivity` 改成调用 `setContent {}`，而是建立可组合、可测试、可替换的公共基础设施，减少各 Activity 重复编写主题、系统 UI、窗口适配、语言和事件订阅等代码。
+
+所有新 UI 使用 Jetpack Compose 与 Material 3。BaseActivity 不应承载具体页面业务，也不应成为包含所有逻辑的巨型类。
+
+## 2. 必须统一协调的能力
+
+### 2.1 Compose 宿主与生命周期
+
+- 提供统一的 Compose 内容安装入口和默认主题/根容器接入点。
+- 正确关联 Activity、Lifecycle、SavedState、ViewModel 和状态恢复。
+- 统一处理配置变化、Activity 重建、进程恢复及 Compose 内容重新创建。
+- 避免在 Activity 生命周期之外持有 Activity/Context 强引用。
+- Flow/事件收集必须遵循生命周期，页面进入后台时按策略暂停或停止收集。
+- 对一次性事件、可恢复 UI 状态和持久化业务状态作出区分。
+- 子类只声明页面内容/路由入口及少量明确的页面策略，不重复实现 Compose 初始化样板。
+
+### 2.2 Material 3 主题与全局颜色模式
+
+统一管理全局主题状态，并向整个 Compose 树提供一致的 `MaterialTheme`：
+
+- 跟随系统浅色/深色模式；
+- 用户手动选择浅色、深色或跟随系统；
+- 全局品牌色/种子色和 Material 3 `ColorScheme`；
+- Typography、Shapes 和组件默认样式；
+- 主题偏好变化时运行时更新，不要求重启 Activity；
+- 主题状态应可持久化，并在进程重建后恢复；
+- 系统栏图标明暗、系统栏背景/透明策略应与实际主题协调。
+
+颜色模式必须是明确的状态模型，不应散落在各 Activity 的 if/else 中。
+
+### 2.3 动态颜色提取与回退
+
+- Android 12（API 31）及以上，在用户启用动态颜色时支持 `dynamicLightColorScheme()` / `dynamicDarkColorScheme()`。
+- 低于 API 31 或动态颜色不可用时，使用项目定义的静态 Material 3 主题回退。
+- 用户关闭动态颜色时必须遵循品牌/用户自定义配色。
+- 动态颜色、手动主题模式、AMOLED 模式之间定义明确优先级，避免互相覆盖。
+- 对动态颜色结果进行必要的可读性和对比度检查；不能仅因为系统返回颜色就忽略文本/图标可辨识度。
+- 不在每个页面重复读取壁纸或创建 ColorScheme。
+
+### 2.4 AMOLED 纯黑模式
+
+- 提供独立的 AMOLED/纯黑模式开关，不将普通深色模式误当作纯黑模式。
+- 启用后，对应暗色主题中的指定背景/大面积表面角色使用真正的 `#000000`（或明确规定的纯黑色值）。
+- 保留前景文字、图标、分割线、容器层级、状态色和交互状态的可读性。
+- 纯黑模式不能导致所有 Surface、Dialog、Popup、BottomSheet 和导航区域失去层次。
+- 动态颜色与 AMOLED 模式同时启用时，AMOLED 背景策略应具有清晰且可测试的覆盖规则；强调色仍可保留动态方案。
+- 主题预览和截图测试应覆盖普通深色与 AMOLED 两种模式。
+
+### 2.5 窗口信息与自适应布局
+
+BaseActivity 负责统一接入窗口信息，并向 Compose 内容提供可观察的窗口布局状态：
+
+- 使用应用窗口尺寸，而不是设备型号或物理屏幕尺寸作为布局决策依据。
+- 监听窗口尺寸、方向、分屏/自由窗口尺寸变化。
+- 获取并分发窗口尺寸类别、可用区域、密度和必要的折叠设备姿态/铰链信息。
+- 窗口状态变化应触发布局重新计算，不应要求重建 Activity。
+- 统一接入 `core/common` 的 Adaptive Layout 公共 API。
+- 让各页面使用同一套断点/策略定义，避免每个页面自行发明窗口宽度阈值。
+
+BaseActivity 不负责决定每个页面的具体窗格内容，也不把页面布局写死在基类中。
+
+### 2.6 系统 UI、Edge-to-edge 与 Insets
+
+- 统一接入 Edge-to-edge，兼容目标 SDK 35+ 的系统强制行为。
+- 统一配置状态栏、导航栏、对比度/图标明暗和系统栏外观。
+- 正确处理 system bars、display cutout、safe drawing、safe gestures、IME 等 Insets。
+- Insets 应由 Compose 页面/组件在正确层级消费，避免 BaseActivity 对整个页面重复添加安全区 Padding。
+- 支持输入法弹出/收起时的同步布局和动画。
+- 处理手势导航、三键导航、横屏、挖孔屏和边到边绘制。
+- 避免多个容器重复消费相同 Insets，避免内容被系统栏遮挡或出现双重留白。
+
+### 2.7 本地化与 Locale 管理
+
+- 提供统一的应用语言模式：跟随系统或用户指定语言。
+- 语言偏好持久化，并在运行时以受控方式应用。
+- 保证 Compose 字符串资源、格式化、日期/数字等本地化行为一致。
+- 正确处理 Locale 变化引起的 Activity/资源配置更新和状态恢复。
+- 页面不得各自维护互相冲突的语言状态。
+- 布局必须适应翻译后更长的文本、RTL 布局方向和字体差异。
+
+### 2.8 事件订阅与应用级事件协调
+
+- 统一接入项目现有事件总线/事件流（先审计现有实现和模块依赖，不重复造轮子）。
+- 区分应用级事件、Activity 生命周期事件和页面局部状态。
+- 事件订阅必须明确作用域、生命周期和取消时机。
+- 避免 Activity 泄漏、重复订阅、重复消费和配置变化导致的重复副作用。
+- 一次性事件应有明确消费语义；可恢复状态应通过 StateFlow/状态持有者等状态模型表达。
+- 事件模块不应依赖 Compose UI；Compose 层只负责收集并呈现状态。
+
+### 2.9 其他公共能力
+
+在审计现有 `core/common` 后，统一协调适合放在 Activity 公共层的能力，例如：
+
+- 系统 Back 行为与 Predictive Back 接入；
+- Activity Result/权限请求的公共封装；
+- Window/屏幕方向/键盘状态等平台状态；
+- 日志、错误边界和诊断上下文；
+- 统一的无障碍基础配置；
+- 公共导航宿主或页面根容器接入（若项目导航架构需要）。
+
+不得为了“统一”而把与 Activity 无关的业务逻辑放进 BaseActivity。
+
+## 3. 推荐分层与职责边界
+
+推荐采用“薄 Activity + 可组合根节点 + 独立控制器/服务”的结构。以下为逻辑分层建议，实际包路径应根据 `core/common` 现有结构确定。
+
+| 层 | 职责 | 不应承担 |
+| --- | --- | --- |
+| BaseActivity | Activity 生命周期、Window/平台入口、Compose 安装、公共协调 | 具体页面 UI、所有主题算法、所有业务事件处理 |
+| ComposeAppRoot / AppContentHost | 建立统一 Composition 根、注入主题和全局 CompositionLocal | 直接访问/修改底层存储或业务仓库 |
+| ThemeController / ThemeState | 主题模式、动态色、品牌色、AMOLED 和 ColorScheme 计算 | Window Insets 或页面导航 |
+| AdaptiveWindowController | 窗口指标、尺寸类别、折叠姿态与布局状态 | 决定某页面的业务窗格内容 |
+| LocaleController | 应用语言偏好、Locale 状态和应用策略 | 页面文案硬编码 |
+| SystemUiController | Edge-to-edge、系统栏外观、Insets 策略协调 | 页面内容布局 |
+| EventCoordinator | 生命周期感知的事件订阅/分发协调 | 把所有事件转为全局可变单例 |
+| ActivityCapability / ResultHost | 权限、Activity Result、Back 等平台能力接入 | 页面业务状态 |
+
+逻辑结构示意：
+
+```text
+Activity
+  └── ComposeBaseActivity
+        ├── Window / Lifecycle integration
+        ├── SystemUi + Edge-to-edge integration
+        ├── AdaptiveWindowController
+        ├── LocaleController
+        ├── EventCoordinator
+        └── setContent
+              └── ComposeAppRoot
+                    ├── ThemeController -> MaterialTheme
+                    ├── Adaptive Environment
+                    ├── App-level CompositionLocals
+                    └── Screen Content
+```
+
+### 3.1 可复用 Adaptive API 放置位置
+
+窗口自适应和流式响应布局应在 `core/common` 提供可复用公共能力，而不是只作为 BaseActivity 私有实现。
+
+建议的概念分层：
+
+- `adaptive/api`：WindowLayoutInfo、WindowSizeClass、LayoutBreakpoint、AdaptiveLayoutPolicy、LayoutConfiguration、ResponsiveLayoutPolicy 等稳定模型/接口；
+- `adaptive/compose`：窗口状态 Compose 接入、AdaptiveLayout、ResponsiveFlow/FlowLayout、AdaptiveNavigation 等 Composable；
+- `adaptive/platform`：Android WindowMetrics、折叠特征等平台采集适配。
+
+这些名称是设计建议，不表示仓库中已存在同名文件。最终 API 必须避免重复封装官方库已经提供的能力；优先在官方 API 之上补充 ZeroStudio 的统一策略和可复用抽象。
+
+## 4. 推荐公共 API 形态（概念示例）
+
+以下只用于说明调用边界，不是要求照抄的最终源码：
+
+```kotlin
+abstract class ComposeBaseActivity : ComponentActivity() {
+    final override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        installCommonWindowBehavior()
+        setContent {
+            ZeroStudioAppRoot {
+                ScreenContent()
+            }
+        }
+    }
+
+    @Composable
+    protected abstract fun ScreenContent()
+}
+```
+
+实际实现应评估 Kotlin/Compose 对抽象 Composable 成员的兼容性、Activity Result 注册时机、SavedState、主题状态来源和测试替身。若抽象 Composable 设计不合适，可采用 final `setContent` + 子类提供 Composable lambda/内容描述的模式。
+
+子类目标使用方式应尽量精简，例如只提供页面内容和必要的页面级配置，不重复调用 `enableEdgeToEdge()`、不重复建立 MaterialTheme、不重复收集全局主题/语言/窗口状态。
+
+## 5. 状态、优先级与配置变化
+
+必须明确以下状态的单一来源：
+
+- ThemeMode：System / Light / Dark；
+- DynamicColorEnabled；
+- AmoledBlackEnabled；
+- BrandSeed/用户颜色配置；
+- AppLocale：System / 指定 Locale；
+- WindowAdaptiveInfo；
+- SystemUi appearance / Insets policy。
+
+主题计算建议采用确定性的优先级：
+
+1. 先解析用户主题模式或系统主题；
+2. 决定是否使用动态颜色，若不可用则回退品牌静态配色；
+3. 若为 Dark 且启用 AMOLED，则覆盖约定的大面积背景/表面角色；
+4. 统一生成 Material 3 ColorScheme、Typography、Shapes；
+5. 由统一系统 UI 协调器更新系统栏图标和相关外观。
+
+主题、语言和窗口状态变化必须可观察、可测试，并避免在多个 Activity/Composable 中各自缓存互相矛盾的副本。
+
+## 6. 线程、内存与泄漏要求
+
+- Activity/Window 操作只在合法生命周期和主线程执行。
+- I/O、配置持久化、复杂主题资源计算等按需放到合适调度器，不能阻塞主线程。
+- 控制器不应永久持有 Activity；需要 Context 时优先使用 Application Context，Window 绑定必须随 Activity 生命周期解绑。
+- 所有 Flow collector、回调、监听器和 Window 回调必须在销毁时取消。
+- 不使用静态 Activity 实例、全局 Activity Context 或无界事件队列。
+- 避免每次重组重新注册平台监听器；使用正确的 remember/DisposableEffect/生命周期收集模式。
+- 对窗口/主题/Locale 高频变化做去重，避免无意义重组。
+
+## 7. 测试与验收矩阵
+
+### 7.1 Activity / Lifecycle
+
+- 首次创建、旋转、窗口尺寸变化、前后台切换、进程重建；
+- 多 Activity 往返、Activity finish、配置变化后的事件订阅数量；
+- Activity 销毁后无 Context/Window/collector 泄漏；
+- Back 与 Predictive Back 行为一致。
+
+### 7.2 Theme
+
+- System/Light/Dark 三种模式；
+- Android 12+ 动态颜色开/关；
+- 不支持动态颜色的平台回退；
+- AMOLED 开/关；
+- 动态色 + AMOLED + 用户种子色组合；
+- Dialog、Popup、BottomSheet、Snackbar、系统栏与主页面颜色一致；
+- 文字、图标和交互状态对比度。
+
+### 7.3 Adaptive / Responsive
+
+- Compact / Medium / Expanded；
+- 手机、平板、折叠设备；
+- 横屏/竖屏、分屏、多窗口、自由窗口连续缩放；
+- 折叠姿态和铰链区域；
+- 不同字体缩放、超长本地化字符串、RTL；
+- 工具栏换行、溢出、滚动和触摸目标尺寸。
+
+### 7.4 System UI / Insets
+
+- Android 15+ edge-to-edge 强制场景；
+- Android 14 及以下兼容场景；
+- 手势/三键导航；
+- 状态栏、导航栏、挖孔和横屏；
+- IME 动画与输入焦点；
+- safeDrawing/safeGestures/systemBars 不重复消费。
+
+### 7.5 Locale / Events
+
+- 跟随系统和用户指定语言；
+- 运行时切换语言与进程恢复；
+- RTL 和资源回退；
+- 重复订阅、重复消费、取消订阅和生命周期边界；
+- 快速页面切换时不出现旧 Activity 收到事件。
+
+**验收要求：** 所有公共能力由公共模块提供；新 Activity 不重复实现基础设施；BaseActivity 保持薄层；状态来源唯一；窗口/主题/语言变化运行时正确反映；无明显泄漏、重复订阅或 Insets 双重留白。
+
+## 8. 实施阶段
+
+1. **现状审计**：检查 `core/common`、`core/app`、现有 Activity 基类、主题管理、事件总线、Locale、系统栏和 Insets 代码，建立重复实现清单。
+2. **公共契约**：定义 ThemeState、WindowAdaptiveInfo、LocaleState、SystemUiPolicy 等必要公共模型，确定模块依赖方向。
+3. **Compose 根宿主**：建立 ComposeBaseActivity 和 ComposeAppRoot，确保生命周期/状态恢复正确。
+4. **主题系统**：接入 Material 3、动态颜色、静态回退、AMOLED 纯黑和系统栏同步。
+5. **Adaptive API**：建立公共窗口状态采集和 Adaptive/Responsive Compose 布局能力。
+6. **系统 UI**：统一 edge-to-edge、Insets、IME 与 Back 行为。
+7. **Locale 与事件**：接入应用语言状态和生命周期感知事件订阅。
+8. **逐步迁移调用方**：先迁移测试 Activity，再逐个迁移应用 Activity；移除重复实现。
+9. **自动化验证**：建立主题截图、窗口尺寸、Insets、Locale、生命周期和泄漏测试。
+
+## 9. 官方开发资料
+
+以下链接是实现和代码审查时的首要参考。应以当前项目采用的 AndroidX/Compose 版本及官方 API reference 为准，标记为 Experimental 的 API 需显式评估稳定性。
+
+### Compose 与 Activity / 生命周期
+
+- [Jetpack Compose documentation](https://developer.android.com/develop/ui/compose)
+- [Lifecycle in Jetpack Compose](https://developer.android.com/develop/ui/compose/lifecycle)
+- [State and Jetpack Compose](https://developer.android.com/develop/ui/compose/state)
+- [Activity — Android Developers](https://developer.android.com/reference/androidx/activity/ComponentActivity)
+
+### Material 3 / Theme / Dynamic Color
+
+- [Material 3 in Compose](https://developer.android.com/develop/ui/compose/designsystems/material3)
+- [Theming in Compose with Material 3 Codelab](https://developer.android.com/codelabs/jetpack-compose-theming)
+- [Material 3 Color Scheme](https://developer.android.com/develop/ui/compose/designsystems/material3#color-scheme)
+
+### Adaptive / Responsive
+
+- [Build adaptive apps](https://developer.android.com/develop/adaptive-apps/guides/get-started-with-adaptive-apps)
+- [Adaptive do's and don'ts](https://developer.android.com/develop/adaptive-apps/guides/adaptive-dos-and-donts)
+- [Compose Material 3 Adaptive release notes and APIs](https://developer.android.com/jetpack/androidx/releases/compose-material3-adaptive)
+- [Window size classes](https://developer.android.com/develop/ui/compose/layouts/adaptive)
+
+### Edge-to-edge / Insets / System UI
+
+- [Set up edge-to-edge](https://developer.android.com/develop/ui/compose/system/setup-e2e)
+- [About window insets](https://developer.android.com/develop/ui/compose/system/insets)
+- [Set up window insets](https://developer.android.com/develop/ui/compose/system/insets-ui)
+- [WindowInsets API reference](https://developer.android.com/reference/kotlin/androidx/compose/foundation/layout/WindowInsets)
+
+### Locale / Platform configuration
+
+- [Per-app language preferences](https://developer.android.com/guide/topics/resources/app-languages)
+- [Configuration changes](https://developer.android.com/topic/architecture/views/resources/runtime-changes)
+
+### Events / State / Architecture
+
+- [Architecture recommendations](https://developer.android.com/topic/architecture/recommendations)
+- [State holders and UI state](https://developer.android.com/topic/architecture/ui-layer/stateholders)
+- [Kotlin Flow with lifecycle](https://developer.android.com/kotlin/flow/stateflow-and-sharedflow)
+
+## 10. 相关文档
+
+- [新编辑器架构与开发要求](../editor/NEW_EDITOR_ARCHITECTURE.md)
+- [Android Developers — Compose](https://developer.android.com/develop/ui/compose)
+
+---
+
+**变更规则：** 新增或调整 BaseActivity 的公共职责、主题优先级、窗口策略和状态来源时，必须同步更新本文。不得通过在各个 Activity 复制逻辑绕过公共架构。
