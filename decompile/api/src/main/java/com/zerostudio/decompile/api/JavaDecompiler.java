@@ -84,8 +84,8 @@ public final class JavaDecompiler {
     private DecompilerEngine findFallback(DecompileRequest request) {
         // Prefer a DEX-capable engine for Android packages, then the lightweight JVM fallback.
         String[] fallbackOrder = {
-                DecompilerEngines.JADX,
                 DecompilerEngines.CFR,
+                DecompilerEngines.JADX,
                 DecompilerEngines.FERNFLOWER
         };
         for (String id : fallbackOrder) {
