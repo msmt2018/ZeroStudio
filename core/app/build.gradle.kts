@@ -5,8 +5,6 @@ import com.zerostudio.idea.plugins.AndroidIDEAssetsPlugin
 import java.io.FileInputStream
 import java.util.Properties
 
-val useIntelliJFernflower = providers.gradleProperty("zero.decompile.fernflower").orNull == "true"
-
 plugins {
   id("com.zerostudio.idea.core-app")
   id("com.android.application")
@@ -20,6 +18,8 @@ plugins {
   alias(libs.plugins.hilt)
   alias(libs.plugins.org.jetbrains.kotlin.plugin.serialization)
 }
+
+val useIntelliJFernflower = providers.gradleProperty("zero.decompile.fernflower").orNull == "true"
 
 // Resource shrinking is enabled only in the dedicated audit invocation. Normal
 // release builds keep their existing behavior until the shrunk artifact is validated.
