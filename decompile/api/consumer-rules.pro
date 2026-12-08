@@ -1,2 +1,5 @@
-# Keep engine provider constructors for reflective/service registration.
--keep class com.zerostudio.decompile.**Engine { public <init>(); }
+# Engine implementations are discovered by their stable class names at runtime.
+-keep class com.zerostudio.decompile.vineflower.VineflowerEngine { public <init>(); }
+-keep class com.zerostudio.decompile.fernflower.FernflowerEngine { public <init>(); }
+-keep class com.zerostudio.decompile.jadx.JadxEngine { public <init>(); }
+-keep class com.zerostudio.decompile.cfr.CfrEngine { public <init>(); }
