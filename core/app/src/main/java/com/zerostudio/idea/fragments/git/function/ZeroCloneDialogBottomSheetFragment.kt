@@ -1,6 +1,6 @@
 package com.zerostudio.idea.fragments.git.function
 
-// import com.zerostudio.idea.resources.R
+import com.zerostudio.idea.resources.R
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
@@ -91,7 +91,6 @@ import com.zerostudio.idea.git.dev.dev_EnableUnTestedFeature
 import com.zerostudio.idea.git.dev.shallowAndSingleBranchTestPassed
 import com.zerostudio.idea.git.dto.NameAndPath
 import com.zerostudio.idea.git.dto.NameAndPathType
-import com.zerostudio.idea.git.R
 import com.zerostudio.idea.git.screen.shared.SharedState
 import com.zerostudio.idea.git.style.MyStyleKt
 import com.zerostudio.idea.git.ui.theme.Theme
