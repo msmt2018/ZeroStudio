@@ -22,75 +22,115 @@ import java.io.File
 import org.gradle.api.GradleException
 import org.gradle.api.Plugin
 import org.gradle.api.Project
+import org.gradle.api.Task
+import org.gradle.api.tasks.TaskProvider
 
 /**
- * Configures Grammar-Kit generation for Android language library modules.
+ * Configures build-time Grammar-Kit generation for Android language libraries.
  *
- * Grammar sources live in src/main/grammarkit. The upstream plugin exposes one
- * generateLexer and one generateParser task, so this convention supports one
- * .flex and one .bnf file per module. Output directories remain under build/.
+ * Grammar sources are discovered below src/main/grammarkit. The upstream plugin
+ * exposes one lexer and one parser task, so this convention accepts at most one
+ * .flex and one .bnf file per module. Generated Java is kept below build/.
+ *
+ * Grammar-Kit is a generator only: this plugin does not add IntelliJ runtime
+ * dependencies to Android modules.
  */
 class GrammarKitConventionPlugin : Plugin<Project> {
   override fun apply(target: Project) = with(target) {
     pluginManager.apply("org.jetbrains.intellij.platform.grammarkit")
 
     val grammarDirectory = layout.projectDirectory.dir("src/main/grammarkit").asFile
-    val flexFiles = grammarDirectory.walkTopDown().filter { it.isFile && it.extension == "flex" }.toList()
-    val bnfFiles = grammarDirectory.walkTopDown().filter { it.isFile && it.extension == "bnf" }.toList()
+    val flexFiles = findGrammarFiles(grammarDirectory, "flex")
+    val bnfFiles = findGrammarFiles(grammarDirectory, "bnf")
 
-    if (flexFiles.size > 1 || bnfFiles.size > 1) {
-      throw GradleException(
-        "Grammar-Kit convention supports one .flex and one .bnf per module; found " +
-          "${flexFiles.size} flex and ${bnfFiles.size} bnf files in $grammarDirectory. " +
-          "Split grammars into separate modules or configure task instances explicitly."
-      )
-    }
+    validateGrammarCount(grammarDirectory, flexFiles, bnfFiles)
 
     val generatedLexer = layout.buildDirectory.dir("generated/sources/grammarkit/lexer/java/main")
     val generatedParser = layout.buildDirectory.dir("generated/sources/grammarkit/parser/java/main")
 
-    if (flexFiles.isNotEmpty()) {
-      val source = flexFiles.single()
-      tasks.named("generateLexer").configure {
-        setPropertyValue("sourceFile", source.absolutePath)
-        setPropertyValue("targetOutputDir", generatedLexer.get().asFile.absolutePath)
-        setPropertyValue("purgeOldFiles", true)
+    val lexerTask: TaskProvider<out Task>? =
+      flexFiles.singleOrNull()?.let { source ->
+        tasks.named("generateLexer").also { task ->
+          task.configure {
+            setTaskProperty("sourceFile", source)
+            setTaskProperty("targetOutputDir", generatedLexer.get().asFile)
+            setTaskProperty("purgeOldFiles", true)
+          }
+        }
       }
-    }
 
-    if (bnfFiles.isNotEmpty()) {
-      val source = bnfFiles.single()
-      val parserClass = extractAttribute(source, "parserClass")
-        ?: throw GradleException("Missing parserClass attribute in Grammar-Kit file: $source")
-      val psiPackage = extractAttribute(source, "psiPackage")
-        ?: throw GradleException("Missing psiPackage attribute in Grammar-Kit file: $source")
-      val parserPackage = parserClass.substringBeforeLast('.', "")
-      val parserPath = parserClass.substringAfterLast('.').plus(".java")
-      val parserRelativePath =
-        if (parserPackage.isEmpty()) parserPath else parserPackage.replace('.', '/') + "/" + parserPath
-
-      tasks.named("generateParser").configure {
-        setPropertyValue("sourceFile", source.absolutePath)
-        setPropertyValue("targetRootOutputDir", generatedParser.get().asFile.absolutePath)
-        setPropertyValue("pathToParser", parserRelativePath)
-        setPropertyValue("pathToPsiRoot", psiPackage.replace('.', '/'))
-        setPropertyValue("purgeOldFiles", true)
+    val parserTask: TaskProvider<out Task>? =
+      bnfFiles.singleOrNull()?.let { source ->
+        configureParserTask(source, generatedParser.get().asFile)
       }
-    }
 
     pluginManager.withPlugin("com.android.library") {
       extensions.configure(LibraryExtension::class.java) {
-        sourceSets.getByName("main").java.srcDir(generatedLexer)
-        sourceSets.getByName("main").java.srcDir(generatedParser)
-      }
-
-      tasks.configureEach {
-        if (name.startsWith("compile") && (name.endsWith("JavaWithJavac") || name.contains("Kotlin"))) {
-          if (flexFiles.isNotEmpty()) dependsOn("generateLexer")
-          if (bnfFiles.isNotEmpty()) dependsOn("generateParser")
-        }
+        val mainJava = sourceSets.getByName("main").java
+        // Passing TaskProviders makes Gradle infer generation dependencies from
+        // the task outputs instead of relying on compile-task name heuristics.
+        lexerTask?.let(mainJava::srcDir)
+        parserTask?.let(mainJava::srcDir)
       }
     }
+  }
+
+  private fun Project.findGrammarFiles(directory: File, extension: String): List<File> {
+    if (!directory.exists()) return emptyList()
+    return directory.walkTopDown()
+      .filter { it.isFile && it.extension.equals(extension, ignoreCase = true) }
+      .sortedBy { it.relativeTo(directory).invariantSeparatorsPath }
+      .toList()
+  }
+
+  private fun Project.validateGrammarCount(
+    directory: File,
+    flexFiles: List<File>,
+    bnfFiles: List<File>
+  ) {
+    if (flexFiles.size > 1 || bnfFiles.size > 1) {
+      throw GradleException(
+        "Grammar-Kit convention supports at most one .flex and one .bnf file per module. " +
+          "Found ${flexFiles.size} .flex and ${bnfFiles.size} .bnf files under " +
+          "${directory.relativeTo(projectDir)}. Split grammars into separate modules or " +
+          "register additional Grammar-Kit task instances explicitly."
+      )
+    }
+  }
+
+  private fun Project.configureParserTask(source: File, outputDirectory: File): TaskProvider<out Task> {
+    val parserClass = extractAttribute(source, "parserClass")
+      ?: throw GradleException("Missing parserClass attribute in Grammar-Kit file: $source")
+    val generatePsi = extractBooleanAttribute(source, "generatePsi") ?: true
+    val psiPackage = extractAttribute(source, "psiPackage")
+
+    if (generatePsi && psiPackage.isNullOrBlank()) {
+      throw GradleException(
+        "Grammar-Kit file $source generates PSI but does not declare psiPackage. " +
+          "Declare psiPackage or set generatePsi=false when PSI is implemented manually."
+      )
+    }
+
+    val parserTask = tasks.named("generateParser")
+    parserTask.configure {
+      setTaskProperty("sourceFile", source)
+      setTaskProperty("targetRootOutputDir", outputDirectory)
+      setTaskProperty("purgeOldFiles", true)
+
+      // The upstream task requires these paths as a pair. For generatePsi=false,
+      // leave both unset and let Grammar-Kit place the parser under its root output.
+      if (generatePsi) {
+        val parserPackage = parserClass.substringBeforeLast('.', "")
+        val parserFile = parserClass.substringAfterLast('.') + ".java"
+        val parserRelativePath =
+          if (parserPackage.isBlank()) parserFile
+          else parserPackage.replace('.', '/') + "/" + parserFile
+
+        setTaskProperty("pathToParser", parserRelativePath)
+        setTaskProperty("pathToPsiRoot", psiPackage!!.replace('.', '/'))
+      }
+    }
+    return parserTask
   }
 
   private fun extractAttribute(grammar: File, attribute: String): String? {
@@ -98,15 +138,33 @@ class GrammarKitConventionPlugin : Plugin<Project> {
     return pattern.find(grammar.readText())?.groupValues?.get(1)
   }
 
-  /** Sets a Gradle Property via its task getter without depending on plugin task classes. */
-  private fun Any.setPropertyValue(name: String, value: Any) {
+  private fun extractBooleanAttribute(grammar: File, attribute: String): Boolean? {
+    val pattern = Regex("""(?:^|[\\s{])$attribute\\s*=\\s*(true|false)\\b""", RegexOption.IGNORE_CASE)
+    return pattern.find(grammar.readText())?.groupValues?.get(1)?.toBooleanStrictOrNull()
+  }
+
+  /**
+   * Sets a Grammar-Kit task property without linking this convention to the
+   * plugin's implementation classes. File-backed Gradle properties are assigned
+   * a File; scalar properties retain their native scalar type.
+   */
+  private fun Any.setTaskProperty(name: String, value: Any) {
+    val getterName = "get" + name.replaceFirstChar(Char::uppercase)
     val getter = javaClass.methods.firstOrNull {
-      it.name == "get" + name.replaceFirstChar(Char::uppercase) && it.parameterCount == 0
-    } ?: throw GradleException("Grammar-Kit task does not expose property '$name': ${javaClass.name}")
+      it.name == getterName && it.parameterCount == 0
+    } ?: throw GradleException(
+      "Grammar-Kit task ${javaClass.name} does not expose property '$name'."
+    )
+
     val property = getter.invoke(this)
-    val setMethod = property.javaClass.methods.firstOrNull {
+    val candidates = property.javaClass.methods.filter {
       it.name == "set" && it.parameterCount == 1
-    } ?: throw GradleException("Grammar-Kit property '$name' is not writable")
-    setMethod.invoke(property, value)
+    }
+    val setter = candidates.firstOrNull { method ->
+      method.parameterTypes[0].isAssignableFrom(value.javaClass)
+    } ?: throw GradleException(
+      "Grammar-Kit property '$name' on ${javaClass.name} cannot accept ${value.javaClass.name}."
+    )
+    setter.invoke(property, value)
   }
 }
