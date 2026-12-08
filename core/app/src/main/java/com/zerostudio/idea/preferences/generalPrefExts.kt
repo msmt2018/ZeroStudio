@@ -302,8 +302,10 @@ class DecompilerEngineSelector(
     override val icon: Int? = R.drawable.ic_settings,
 ) : SingleChoicePreference() {
   override fun getEntries(preference: Preference): Array<PreferenceChoices.Entry> {
-    val current = GeneralPreferences.decompilerEngine
-    val engines = listOf("vineflower", "fernflower", "jadx", "cfr")\n        .filter(JavaDecompilerRuntime::isEngineAvailable)
+    val engines = listOf("vineflower", "fernflower", "jadx", "cfr")
+        .filter(JavaDecompilerRuntime::isEngineAvailable)
+    val savedEngine = GeneralPreferences.decompilerEngine
+    val current = if (savedEngine in engines) savedEngine else engines.firstOrNull()
     return engines.map { e -> PreferenceChoices.Entry(label = e.uppercase(), _isChecked = current == e, data = e) }.toTypedArray()
   }
 
