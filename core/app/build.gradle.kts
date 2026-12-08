@@ -50,6 +50,16 @@ val stagePuppyGitAppSources by tasks.registering(Sync::class) {
   into(layout.buildDirectory.dir("generated/source/puppygit-app/main"))
 }
 
+// Register task-generated sources through the AGP Variant API. AGP 9.5
+// rejects Provider-backed directories added through android.sourceSets.
+androidComponents.onVariants { variant ->
+  variant.sources.java?.addGeneratedSourceDirectory(
+      stagePuppyGitAppSources,
+  ) { task ->
+    task.destinationDirectory
+  }
+}
+
 buildscript {
   repositories {
     // Prefer a mirror to reduce Maven Central throttling during CI classpath resolution.
@@ -122,14 +132,6 @@ android {
     targetCompatibility = JavaVersion.VERSION_17
     isCoreLibraryDesugaringEnabled = true
   }
-  sourceSets {
-    getByName("main") {
-      // Task-backed source directory keeps the staged PuppyGit sources in the
-      // normal Android/Kotlin compilation and annotation-processing pipeline.
-      java.srcDir(stagePuppyGitAppSources)
-    }
-  }
-
   buildFeatures { compose = true }
   packaging.resources.excludes +=
       listOf(
