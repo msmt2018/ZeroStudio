@@ -31,6 +31,25 @@ val auditUnusedResourcesOnly =
 
 apply { plugin(AndroidIDEAssetsPlugin::class.java) }
 
+// PuppyGit keeps its Android-facing data, settings, utility and Compose UI
+// sources alongside the Git engine. core:git intentionally compiles only the
+// engine boundary to avoid a dependency cycle back to core:app. Stage the
+// remaining PuppyGit sources here so they are compiled in the application
+// module, where their app/UI dependencies and generated resources are available.
+val stagePuppyGitAppSources by tasks.registering(Sync::class) {
+  from(rootProject.file("core/git/src/main/java")) {
+    include("com/zerostudio/idea/git/**")
+    // These files are already compiled by :core:git.
+    exclude("com/zerostudio/idea/git/git/BranchNameAndTypeDto.kt")
+    exclude("com/zerostudio/idea/git/git/Upstream.kt")
+    exclude("com/zerostudio/idea/git/jni/**")
+    exclude("com/zerostudio/idea/git/utils/Lg2HomeUtils.kt")
+    exclude("com/zerostudio/idea/git/utils/cert/CertMan.kt")
+    exclude("com/zerostudio/idea/git/etc/CertSaver.kt")
+  }
+  into(layout.buildDirectory.dir("generated/source/puppygit-app/main"))
+}
+
 buildscript {
   repositories {
     // Prefer a mirror to reduce Maven Central throttling during CI classpath resolution.
@@ -103,6 +122,14 @@ android {
     targetCompatibility = JavaVersion.VERSION_17
     isCoreLibraryDesugaringEnabled = true
   }
+  sourceSets {
+    getByName("main") {
+      // Task-backed source directory keeps the staged PuppyGit sources in the
+      // normal Android/Kotlin compilation and annotation-processing pipeline.
+      java.srcDir(stagePuppyGitAppSources)
+    }
+  }
+
   buildFeatures { compose = true }
   packaging.resources.excludes +=
       listOf(
