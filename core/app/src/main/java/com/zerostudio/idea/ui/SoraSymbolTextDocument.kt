@@ -8,7 +8,7 @@ package com.zerostudio.idea.ui
 import com.zerostudio.idea.editor.ui.IDEEditor
 import com.zerostudio.idea.widget.drawer.action.SymbolTextDocument
 import io.github.rosemoe.sora.text.Content
-import io.github.rosemoe.sora.widget.event.SelectionChangeEvent
+import io.github.rosemoe.sora.event.SelectionChangeEvent
 
 /**
  * Adapts Sora's Content and cursor to the symbol module's editor-neutral UTF-16
@@ -97,6 +97,7 @@ internal class SoraSymbolTextDocument(
             startPosition.column,
             endPosition.line,
             endPosition.column,
+            false,
             SelectionChangeEvent.CAUSE_UNKNOWN,
         )
     }
