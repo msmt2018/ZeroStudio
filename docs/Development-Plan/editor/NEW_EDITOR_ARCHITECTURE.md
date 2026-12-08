@@ -50,6 +50,20 @@ ZeroStudio 的新编辑器是一次**从零设计的新实现**，不是旧编�
 
 上表是职责边界，不要求每个名称必须立即成为独立模块。最终模块清单应结合仓库现有新架构 Gradle 模块核对；不得为了套用清单而重复创建模块或破坏既有职责边界。
 
+### 2.3 编辑器 Composite Build 开发入口
+
+新编辑器虽然在主工程中按 `editor-core/` 组织 Gradle 模块，但**编辑器相关模块与依赖的开发工作仍统一使用仓库中的 `composite-builds/build-deps/editor`**。
+
+执行要求：
+
+- `composite-builds/build-deps/editor` 是编辑器相关依赖/构建逻辑的既定开发入口；新增、调整或维护编辑器相关的 included build、依赖构建脚本和配套开发配置时，继续在该目录对应的工程中进行。
+- 主工程 `editor-core/` 负责新编辑器自身的模块组织、集成和应用接入；不要因为新建或重命名 `editor-core` 就把原本由该 composite build 管理的编辑器依赖开发工作迁入主工程模块。
+- 主工程模块通过既定 composite-build / dependency substitution 关系消费对应构建产物或项目依赖；具体 project path、included build 名称和替换规则必须以仓库当前 Gradle 配置为准，不得臆造坐标或路径。
+- 不要在主工程和 `composite-builds/build-deps/editor` 中重复维护同一份依赖源码/构建定义；需要新增编辑器相关依赖时，先检查该 composite build 是否已有对应模块或统一版本管理。
+- 该开发入口约束与“禁止复用根目录旧 `editor/` 源码”并不冲突：`composite-builds/build-deps/editor` 是新架构指定的编辑器依赖开发位置，不代表可以从根目录 `editor/` 旧模块复制源码。
+
+因此，开发时应区分三个边界：主工程 `editor-core/`（新编辑器功能模块与集成）、`editor-api`（全新公共契约）、`composite-builds/build-deps/editor`（编辑器相关依赖的 composite-build 开发入口）。
+
 ### 2.2 依赖方向
 
 - `editor-api` 定义稳定契约，不依赖 Compose UI、Activity 或具体平台控件。
