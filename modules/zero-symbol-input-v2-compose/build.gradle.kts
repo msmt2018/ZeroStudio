@@ -13,6 +13,7 @@ import org.gradle.api.artifacts.result.ResolvedDependencyResult
 
 plugins {
     id("com.android.library")
+    id("org.jetbrains.kotlin.android")
     alias(libs.plugins.org.jetbrains.kotlin.plugin.compose)
     id("maven-publish")
 }
