@@ -141,6 +141,9 @@ sqlite-android = "-SNAPSHOT"
 sqlite-vector = "1.2.0"
 floatingx = "3.0.0"
 fernFlowerVersion = "243.22562.218"
+vineflower = "1.12.0"
+jadx = "1.5.3"
+cfr = "0.152"
 matrix = "2.1.0"
 dependency-analysis = "3.21.0"
 version-catalog-update = "1.1.1"
@@ -554,9 +557,14 @@ okhttp = { group = "com.squareup.okhttp3", name = "okhttp", version.ref = "okhtt
 okhttp-sse = { group = "com.squareup.okhttp3", name = "okhttp-sse", version.ref = "okhttp" }
 okhttp-logging = { group = "com.squareup.okhttp3", name = "logging-interceptor", version.ref = "okhttp" }
 
-# 文件反编译器
-org-jetbrains-fernflower = { module = "com.jetbrains.intellij.java:java-decompiler-engine", version.ref = "fernFlowerVersion" }
-org-bitbucket-mstrobel-procyon-compilertools = { module = "org.bitbucket.mstrobel:procyon-compilertools", version = "0.6.0" }
+# Java / Android bytecode decompilers
+org-vineflower = { module = "org.vineflower:vineflower", version.ref = "vineflower" }
+io-github-skylot-jadx-core = { module = "io.github.skylot:jadx-core", version.ref = "jadx" }
+io-github-skylot-jadx-dex-input = { module = "io.github.skylot:jadx-dex-input", version.ref = "jadx" }
+io-github-skylot-jadx-java-input = { module = "io.github.skylot:jadx-java-input", version.ref = "jadx" }
+io-github-skylot-jadx-smali-input = { module = "io.github.skylot:jadx-smali-input", version.ref = "jadx" }
+io-github-skylot-jadx-kotlin-metadata = { module = "io.github.skylot:jadx-kotlin-metadata", version.ref = "jadx" }
+org-benf-cfr = { module = "org.benf:cfr", version.ref = "cfr" }
 com-jetbrains-intellij-java-decompiler = { module = "com.jetbrains.intellij.java:java-decompiler-engine", version.ref = "fernFlowerVersion" }
 
 # smali反编译器
