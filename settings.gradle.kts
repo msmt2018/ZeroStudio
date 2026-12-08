@@ -184,6 +184,7 @@ include(
     ":editor-core:editor-search",
     ":editor-core:editor-diff",
     ":editor-core:editor-language",
+    ":editor-core:editor-language-ats",
     ":editor-core:editor-treesitter",
     ":editor-core:editor-analysis",
     ":editor-core:editor-lsp-model",
