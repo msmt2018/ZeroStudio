@@ -169,6 +169,8 @@ include(
     ":core:chatai:material3",
     
 
+    ":editor-core:piecetable",
+
     ":editor:api",
     ":editor:impl",
     ":editor:lexers",
