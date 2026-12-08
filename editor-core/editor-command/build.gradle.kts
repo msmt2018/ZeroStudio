@@ -6,5 +6,5 @@ plugins {
 }
 
 android {
-  namespace = "${BuildConfig.packageName}.editorcore.core"
+  namespace = "${BuildConfig.packageName}.editorcore.editor.command"
 }

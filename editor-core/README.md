@@ -6,7 +6,11 @@ This directory contains the Android Library modules for ZeroStudio's editor engi
 
 | Module | Responsibility |
 | --- | --- |
-| `core` | Shared low-level primitives and platform-neutral utilities. |
+| `editor-ui` | Shared editor UI facade and host-facing orchestration contracts; renamed from the former `core` scaffold. |
+| `editor-view` | Concrete Android View widget and platform input/rendering adapter. |
+| `document-recovery` | Crash-safe recovery checkpoints, incremental edit journals and restoration. |
+| `editor-decoration` | Versioned range-based visual decorations for diagnostics, search, diffs and annotations. |
+| `editor-command` | Typed editor commands, registration, capability checks and execution orchestration. |
 | `document-model` | Canonical document identity, 64-bit offsets, versions, snapshots, edit transactions, dirty state and undo/redo contracts. |
 | `document-storage` | Piece Tree/Piece Table backing stores, piece indexing, coalescing and compaction. The relocated piecetable implementation is the migration source; do not fork it. |
 | `document-paging` | Global page index and bounded window cache: page loading, pinning, prefetch, accounting and eviction. Pages are cache windows, never separate documents. |
@@ -39,6 +43,10 @@ All modules are registered as Android Library projects. Names use lowercase keba
 - `editor-model`, `editor-input`, `editor-viewport`, `editor-layout`, `editor-rendering` and `editor-view` separate state, input, viewport, geometry, drawing and Android widget hosting.
 - `editor-language`, `editor-treesitter`, `editor-analysis` and LSP modules separate language contracts, parser integration, analysis orchestration and protocol transport.
 - `editor-event` defines domain events and must not depend on Activity/Compose UI types.
+- `editor-ui` coordinates host-facing editor UI integration; `editor-view` owns the concrete Android View widget.
+- `document-recovery` persists recoverable edits independently of interactive undo/redo history.
+- `editor-decoration` stores versioned document-range overlays; it does not own text or mutate documents.
+- `editor-command` dispatches typed operations through document transactions and does not mutate backing storage directly.
 
 ## Dependency policy
 
