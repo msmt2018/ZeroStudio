@@ -76,14 +76,4 @@ tasks.withType<Test>().configureEach {
         showCauses = true
         showStandardStreams = true
     }
-
-    afterSuite { suite, result ->
-        if (suite.parent == null) {
-            println(
-                "\nresult ${result.resultType}  " +
-                    "total: ${result.testCount}, Passed: ${result.successfulTestCount}, " +
-                    "Failed: ${result.failedTestCount}, Skipped: ${result.skippedTestCount}",
-            )
-        }
-    }
 }
