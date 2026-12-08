@@ -14,6 +14,12 @@ This directory contains the new Android Library modules for ZeroStudio's editor 
 - Support both reusable adaptive layouts (window-aware structural changes) and responsive/flow layouts (content reflow within constraints). Shared contracts and Compose APIs belong in `core/common`, not only in editor screens.
 - The app-wide Compose BaseActivity and its detailed requirements are specified in [Compose BaseActivity development specification](../docs/Development-Plan/core/COMPOSE_BASE_ACTIVITY_SPEC.md).
 
+## Composite-build development entry
+
+Editor-related dependency development must continue to use `composite-builds/build-deps/editor`. Keep editor dependency included-build projects, their build logic and related dependency configuration in that composite-build workspace. `editor-core/` in the main build owns the new editor feature modules and integration; it does not replace or absorb the editor dependency development workspace. Consume those projects through the repository's existing composite-build / dependency-substitution configuration. Inspect the actual Gradle settings before changing project paths or coordinates, and do not duplicate dependency source/build definitions in both locations.
+
+This rule does not permit reuse of source from the deprecated root-level `editor/` directory. The composite-build workspace is the designated editor dependency development entry, while the root-level `editor/` tree remains deprecated historical material.
+
 ## Target module responsibilities
 
 | Module | Responsibility |
