@@ -25,6 +25,8 @@ data class CommitDto(
     var isGrafted: Boolean = false,
     var tagShortNameList: MutableList<String> = mutableListOf(),
     var originTimeInSecs: Long = 0L,
+    /** True when the raw commit header contains a gpgsig signature header. */
+    var isSigned: Boolean = false,
 ) {
     /** A merge commit has more than one parent. */
     fun isMerged(): Boolean = parentOidStrList.size > 1
