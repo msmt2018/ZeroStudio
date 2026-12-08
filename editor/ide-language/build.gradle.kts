@@ -24,7 +24,7 @@ dependencies {
     implementation("com.github.javaparser:javaparser-core:3.27.1")
 
     // Shared in-process decompiler API and Android engine providers.
-    implementation(projects.decompile.api)
+    api(projects.decompile.api)
     if (useIntelliJFernflower) {
         implementation(projects.decompile.engineFernflower)
     } else {
