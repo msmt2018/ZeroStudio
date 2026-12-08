@@ -5,6 +5,8 @@ import com.zerostudio.idea.plugins.AndroidIDEAssetsPlugin
 import java.io.FileInputStream
 import java.util.Properties
 
+val useIntelliJFernflower = providers.gradleProperty("zero.decompile.fernflower").orNull == "true"
+
 plugins {
   id("com.zerostudio.idea.core-app")
   id("com.android.application")
@@ -207,7 +209,7 @@ dependencies {
   implementation(projects.decompile.api)
   // Vineflower and IntelliJ Fernflower share org.jetbrains.java.decompiler classes.
   // Select exactly one implementation at build time to avoid duplicate DEX classes.
-  if (providers.gradleProperty("zero.decompile.fernflower").orNull == "true") {
+  if (useIntelliJFernflower) {
     implementation(projects.decompile.engineFernflower)
   } else {
     implementation(projects.decompile.engineVineflower)
