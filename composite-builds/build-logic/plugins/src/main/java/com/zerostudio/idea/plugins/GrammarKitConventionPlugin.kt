@@ -67,8 +67,8 @@ class GrammarKitConventionPlugin : Plugin<Project> {
     pluginManager.withPlugin("com.android.library") {
       extensions.configure(LibraryExtension::class.java) {
         val mainJava = sourceSets.getByName("main").java
-        // Passing TaskProviders makes Gradle infer generation dependencies from
-        // the task outputs instead of relying on compile-task name heuristics.
+        // Task providers carry their output metadata, allowing Gradle to infer
+        // generation-before-compilation dependencies without task-name guessing.
         lexerTask?.let(mainJava::srcDir)
         parserTask?.let(mainJava::srcDir)
       }
@@ -101,13 +101,13 @@ class GrammarKitConventionPlugin : Plugin<Project> {
   private fun Project.configureParserTask(source: File, outputDirectory: File): TaskProvider<out Task> {
     val parserClass = extractAttribute(source, "parserClass")
       ?: throw GradleException("Missing parserClass attribute in Grammar-Kit file: $source")
-    val generatePsi = extractBooleanAttribute(source, "generatePsi") ?: true
+    val generatePsi = isPsiGenerationEnabled(source)
     val psiPackage = extractAttribute(source, "psiPackage")
 
     if (generatePsi && psiPackage.isNullOrBlank()) {
       throw GradleException(
         "Grammar-Kit file $source generates PSI but does not declare psiPackage. " +
-          "Declare psiPackage or set generatePsi=false when PSI is implemented manually."
+          "Declare psiPackage or disable PSI generation when PSI is implemented manually."
       )
     }
 
@@ -117,8 +117,8 @@ class GrammarKitConventionPlugin : Plugin<Project> {
       setTaskProperty("targetRootOutputDir", outputDirectory)
       setTaskProperty("purgeOldFiles", true)
 
-      // The upstream task requires these paths as a pair. For generatePsi=false,
-      // leave both unset and let Grammar-Kit place the parser under its root output.
+      // Grammar-Kit's custom parser and PSI paths are a pair. For grammars that
+      // disable PSI generation, leave both unset and use the parser output root.
       if (generatePsi) {
         val parserPackage = parserClass.substringBeforeLast('.', "")
         val parserFile = parserClass.substringAfterLast('.') + ".java"
@@ -134,13 +134,24 @@ class GrammarKitConventionPlugin : Plugin<Project> {
   }
 
   private fun extractAttribute(grammar: File, attribute: String): String? {
-    val pattern = Regex("""(?:^|[\\s{])$attribute\\s*=\\s*["']([^"']+)["']""")
+    val pattern = Regex("""(?:^|[\s{])$attribute\s*=\s*["']([^"']+)["']""")
     return pattern.find(grammar.readText())?.groupValues?.get(1)
   }
 
-  private fun extractBooleanAttribute(grammar: File, attribute: String): Boolean? {
-    val pattern = Regex("""(?:^|[\\s{])$attribute\\s*=\\s*(true|false)\\b""", RegexOption.IGNORE_CASE)
-    return pattern.find(grammar.readText())?.groupValues?.get(1)?.toBooleanStrictOrNull()
+  private fun isPsiGenerationEnabled(grammar: File): Boolean {
+    val content = grammar.readText()
+    val explicitFlag = Regex(
+      """(?:^|[\s{])generatePsi\s*=\s*(true|false)\b""",
+      RegexOption.IGNORE_CASE
+    ).find(content)?.groupValues?.get(1)?.toBooleanStrictOrNull()
+    if (explicitFlag != null) return explicitFlag
+
+    // Grammar-Kit also accepts generate=[psi="no"] in BNF attributes.
+    val disabledPsi = Regex(
+      """generate\s*=\s*\[[^]]*\bpsi\s*=\s*["']?no["']?""",
+      RegexOption.IGNORE_CASE
+    ).containsMatchIn(content)
+    return !disabledPsi
   }
 
   /**
@@ -157,11 +168,10 @@ class GrammarKitConventionPlugin : Plugin<Project> {
     )
 
     val property = getter.invoke(this)
-    val candidates = property.javaClass.methods.filter {
-      it.name == "set" && it.parameterCount == 1
-    }
-    val setter = candidates.firstOrNull { method ->
-      method.parameterTypes[0].isAssignableFrom(value.javaClass)
+    val setter = property.javaClass.methods.firstOrNull { method ->
+      method.name == "set" &&
+        method.parameterCount == 1 &&
+        method.parameterTypes[0].isAssignableFrom(value.javaClass)
     } ?: throw GradleException(
       "Grammar-Kit property '$name' on ${javaClass.name} cannot accept ${value.javaClass.name}."
     )
