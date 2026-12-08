@@ -1,6 +1,5 @@
 package com.zerostudio.decompile.vineflower;
 
-import android.os.Build;
 import com.zerostudio.decompile.api.DecompileRequest;
 import com.zerostudio.decompile.api.DecompileResult;
 import com.zerostudio.decompile.api.DecompilerEngine;
@@ -15,16 +14,19 @@ public final class VineflowerEngine implements DecompilerEngine {
     @Override public String getId() { return "vineflower"; }
     @Override public String getName() { return "Vineflower"; }
 
+    @Override public boolean isRuntimeSupported() {
+        return android.os.Build.VERSION.SDK_INT >= 34;
+    }
+
     @Override
     public boolean supports(DecompileRequest request) {
-        if (Build.VERSION.SDK_INT < 34) return false;
         String name = request.getInput().getName().toLowerCase(Locale.ROOT);
         return name.endsWith(".class") || name.endsWith(".jar") || name.endsWith(".zip");
     }
 
     @Override
     public DecompileResult decompile(DecompileRequest request) throws IOException {
-        if (!supports(request)) {
+        if (!isRuntimeSupported() || !supports(request)) {
             throw new UnsupportedOperationException(
                     "Vineflower 1.12 requires a compatible Android 14+ ART runtime and JVM bytecode input");
         }
