@@ -21,6 +21,7 @@ import com.google.android.material.button.MaterialButton
 import com.google.android.material.textfield.TextInputEditText
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
+import com.zerostudio.idea.R as AppR
 import com.zerostudio.idea.R.layout
 import com.zerostudio.idea.actions.ActionData
 import com.zerostudio.idea.actions.getContext
@@ -301,7 +302,7 @@ class NewFileOrFolderAction(context: Context, override val order: Int) :
       editText: TextInputEditText,
       prefs: SharedPreferences,
   ) {
-    val popupView = LayoutInflater.from(context).inflate(R.layout.layout_suffix_history_popup, null)
+    val popupView = LayoutInflater.from(context).inflate(AppR.layout.layout_suffix_history_popup, null)
     val popupWindow =
         PopupWindow(popupView, anchorView.width * 2, RecyclerView.LayoutParams.WRAP_CONTENT, true)
     popupWindow.isOutsideTouchable = true
