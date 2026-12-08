@@ -10,6 +10,9 @@ public interface DecompilerEngine {
     /** Human-readable engine name. */
     String getName();
 
+    /** Whether this engine can run on the current Android Runtime. */
+    default boolean isRuntimeSupported() { return true; }
+
     /** Whether this engine can process the supplied input. */
     boolean supports(DecompileRequest request);
 
