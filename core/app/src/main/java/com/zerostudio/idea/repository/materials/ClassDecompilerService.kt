@@ -162,7 +162,7 @@ internal object ClassDecompilerService {
     val raw = GeneralPreferences.decompilerEngine.trim().lowercase()
     return when (raw) {
       "", "vineflower" -> "vineflower"
-      "fernflower" -> "vineflower" // migrate the legacy preference to its maintained successor
+      "fernflower" -> "fernflower"
       "jadx", "cfr" -> raw
       else -> "vineflower"
     }
