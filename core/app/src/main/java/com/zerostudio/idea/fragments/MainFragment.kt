@@ -58,7 +58,6 @@ import androidx.fragment.app.viewModels
 import com.zerostudio.idea.activities.MainActivity
 import com.zerostudio.idea.activities.PreferencesActivity
 import com.zerostudio.idea.termux.ui.activities.terminal.MainActivity as TerminalMainActivity
-import com.zerostudio.idea.fragments.git.function.ZeroCloneDialogBottomSheetFragment
 import com.zerostudio.idea.fragments.main.DeleteDialogState
 import com.zerostudio.idea.fragments.main.DeleteProjectConfirmDialog
 import com.zerostudio.idea.fragments.main.DeleteProjectProgressDialog
@@ -417,14 +416,6 @@ class MainFragment : BaseFragment() {
                 pickDirectory { openProject(it) }
               }
 
-              QuickActionButton(
-                  modifier = Modifier.weight(1f),
-                  icon = Icons.Default.Share,
-                  label = stringResource(R.string.main_clone_repo),
-              ) {
-                ZeroCloneDialogBottomSheetFragment.newInstance(repoId = "")
-                    .show(childFragmentManager, "CloneBottomSheet")
-              }
             }
           }
         }
