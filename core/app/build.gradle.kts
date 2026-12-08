@@ -205,7 +205,13 @@ dependencies {
   implementation(libs.google.guava)
   // Bytecode decompilers are app features, not shared core/common API dependencies.
   implementation(projects.decompile.api)
-  implementation(projects.decompile.engineVineflower)
+  // Vineflower and IntelliJ Fernflower share org.jetbrains.java.decompiler classes.
+  // Select exactly one implementation at build time to avoid duplicate DEX classes.
+  if (providers.gradleProperty("zero.decompile.fernflower").orNull == "true") {
+    implementation(projects.decompile.engineFernflower)
+  } else {
+    implementation(projects.decompile.engineVineflower)
+  }
   implementation(projects.decompile.engineJadx)
   implementation(projects.decompile.engineCfr)
   implementation(libs.google.baksmali)
