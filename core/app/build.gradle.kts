@@ -240,6 +240,9 @@ dependencies {
   implementation(libs.common.jsoup)
   // PuppyGit encoding detection is compiled from staged sources in :core:app.
   implementation(libs.github.juniversalchardet)
+  // Runtime libraries used by the staged PuppyGit settings and hashing utilities.
+  implementation(libs.common.bcrypt)
+  implementation(libs.kotlinx.serialization.json)
   implementation(libs.common.kotlin.coroutines.android)
   implementation(libs.common.retrofit)
   implementation(libs.common.retrofit.gson)
