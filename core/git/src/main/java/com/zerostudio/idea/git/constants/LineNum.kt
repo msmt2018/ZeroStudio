@@ -1,6 +1,6 @@
 package com.zerostudio.idea.git.constants
 
-import com.zerostudio.idea.git.git.PuppyLine
+import com.zerostudio.idea.git.git.GitDiffLine
 import com.github.git24j.core.Diff
 
 object LineNum {
@@ -20,7 +20,7 @@ object LineNum {
         /**
          * trans a puppy line EOF_NL to EOF line, because EOF_NL's content is something like "no new line of file", but I only want to show a clear new line
          */
-        fun transLineToEofLine(line: PuppyLine, add:Boolean): PuppyLine {
+        fun transLineToEofLine(line: GitDiffLine, add:Boolean): GitDiffLine {
             return line.copy(
                 lineNum = LINE_NUM,
                 originType = if(add) Diff.Line.OriginType.ADDITION.toString() else Diff.Line.OriginType.DELETION.toString(),
