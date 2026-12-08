@@ -85,6 +85,18 @@ CFR and Vineflower/Fernflower consume JVM bytecode (.class/.jar). They do not di
 Dalvik DEX. JADX handles DEX/APK and can also process JVM bytecode. Engine selection should be
 based on input type; the API rejects unsupported input rather than silently routing DEX to CFR.
 
+## Build and test
+
+```sh
+./gradlew :decompile:api:testDebugUnitTest
+./gradlew :core:app:assembleDebug
+./gradlew :core:app:assembleDebug -Pzero.decompile.fernflower=true
+```
+
+Device validation should cover API 26, API 33, and API 34+ with representative `.class`, `.jar`,
+`.dex`, and `.apk` inputs. Verify memory and cancellation behavior on low-memory devices before
+using JADX for large archives.
+
 ## Licensing
 
 Each upstream engine retains its own license and notices. Include the upstream license and
