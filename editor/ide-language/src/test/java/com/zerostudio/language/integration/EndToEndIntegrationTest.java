@@ -176,13 +176,17 @@ public class EndToEndIntegrationTest {
         ParsedFile a = parser.parse("A.java",
                 "package x;\n"
                         + "public class A {\n"
-                        + "    public void start() { helper(); }\n"
+                        + "    public void start() {\n"
+                        + "        helper();\n"
+                        + "    }\n"
                         + "    public void helper() {}\n"
                         + "}\n");
         ParsedFile b = parser.parse("B.java",
                 "package x;\n"
                         + "public class B {\n"
-                        + "    public void run() { new A().start(); }\n"
+                        + "    public void run() {\n"
+                        + "        new A().start();\n"
+                        + "    }\n"
                         + "}\n");
         index.index(a);
         index.index(b);
