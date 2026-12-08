@@ -29,7 +29,7 @@ public final class VineflowerEngine implements DecompilerEngine {
                     "Vineflower 1.12 requires a compatible Android 14+ ART runtime and JVM bytecode input");
         }
         try {
-            Decompiler.Builder builder = new Decompiler.Builder()
+            Decompiler.Builder builder = Decompiler.builder()
                     .inputs(request.getInput())
                     .output(new DirectoryResultSaver(request.getOutputDirectory()));
             for (java.util.Map.Entry<String, String> option : request.getOptions().entrySet()) {
