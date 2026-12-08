@@ -595,7 +595,7 @@ class GitProjectsFragment :
                 checkoutRet = Libgit2Helper.checkoutRemoteBranchThenDetachHead(repo, branchName)
               }
               if (checkoutRet.hasError()) {
-                throw RuntimeException(checkoutRet.msg)
+                throw java.lang.RuntimeException(checkoutRet.msg)
               }
             }
           }

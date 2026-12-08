@@ -129,7 +129,7 @@ object FileTreeGitOps {
   fun stageAll(): GitOpResult<Unit> = withRepo { repo ->
     val ret = Libgit2Helper.stageAll(repo, "")
     if (ret.hasError()) {
-      throw RuntimeException(ret.msg)
+      throw java.lang.RuntimeException(ret.msg)
     }
   }
 
@@ -226,7 +226,7 @@ object FileTreeGitOps {
       Libgit2Helper.checkoutLocalBranchThenUpdateHead(repo, name, force)
     }
     if (ret.hasError()) {
-      throw RuntimeException(ret.msg)
+      throw java.lang.RuntimeException(ret.msg)
     }
   }
 
@@ -251,7 +251,7 @@ object FileTreeGitOps {
       settings = SettingsUtil.getSettingsSnapshot(),
     )
     if (ret.hasError()) {
-      throw RuntimeException(ret.msg)
+      throw java.lang.RuntimeException(ret.msg)
     }
     ret.data?.toString().orEmpty()
   }
@@ -265,11 +265,11 @@ object FileTreeGitOps {
   fun push(force: Boolean = false): GitOpResult<Unit> = withRepo { repo ->
     val branchName = Libgit2Helper.getRepoCurBranchShortRefSpec(repo)
     if (branchName.isBlank()) {
-      throw RuntimeException("HEAD is detached, cannot push")
+      throw java.lang.RuntimeException("HEAD is detached, cannot push")
     }
     val upstream = Libgit2Helper.getUpstreamOfBranch(repo, branchName)
     if (upstream.remote.isBlank() || upstream.branchRefsHeadsFullRefSpec.isBlank()) {
-      throw RuntimeException("No upstream configured for branch '$branchName'")
+      throw java.lang.RuntimeException("No upstream configured for branch '$branchName'")
     }
     Libgit2Helper.pushSingleBranch(repo, upstream, null, force)
   }
@@ -281,7 +281,7 @@ object FileTreeGitOps {
   fun fetch(): GitOpResult<Unit> = withRepo { repo ->
     val remoteNames = Libgit2Helper.getRemoteList(repo)
     if (remoteNames.isEmpty()) {
-      throw RuntimeException("No remote configured")
+      throw java.lang.RuntimeException("No remote configured")
     }
     val entity = dummyRepoEntity()
     for (remoteName in remoteNames) {
@@ -298,11 +298,11 @@ object FileTreeGitOps {
     fetch()
     val branchName = Libgit2Helper.getRepoCurBranchShortRefSpec(repo)
     if (branchName.isBlank()) {
-      throw RuntimeException("HEAD is detached, cannot pull")
+      throw java.lang.RuntimeException("HEAD is detached, cannot pull")
     }
     val upstream = Libgit2Helper.getUpstreamOfBranch(repo, branchName)
     if (upstream.remote.isBlank() || upstream.branchRefsHeadsFullRefSpec.isBlank()) {
-      throw RuntimeException("No upstream configured for branch '$branchName'")
+      throw java.lang.RuntimeException("No upstream configured for branch '$branchName'")
     }
     // merge 上游到当前 HEAD
     val mergeRet = Libgit2Helper.mergeOrRebase(
@@ -316,7 +316,7 @@ object FileTreeGitOps {
       settings = SettingsUtil.getSettingsSnapshot(),
     )
     if (mergeRet.hasError()) {
-      throw RuntimeException(mergeRet.msg)
+      throw java.lang.RuntimeException(mergeRet.msg)
     }
   }
 
