@@ -37,6 +37,7 @@ object GeneralPreferences {
 
   const val DECOMPILER_ENGINE = "idepref_general_decompiler_engine"
   const val DECOMPILER_ENGINE_VINEFLOWER = "vineflower"
+  const val DECOMPILER_ENGINE_FERNFLOWER = "fernflower"
   const val DECOMPILER_ENGINE_JADX = "jadx"
   const val DECOMPILER_ENGINE_CFR = "cfr"
 
