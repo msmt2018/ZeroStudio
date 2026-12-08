@@ -29,6 +29,8 @@ internal object JavaDecompilerRuntime {
 
     fun isEngineAvailable(engineId: String): Boolean = decompiler.isEngineAvailable(engineId)
 
+    fun getDefaultEngine(): String = decompiler.defaultEngine
+
     private fun JavaDecompiler.registerIfPresent(className: String) {
         runCatching {
             val type = Class.forName(className)
