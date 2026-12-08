@@ -127,8 +127,7 @@ public final class JavaDecompiler {
             return fallback.decompile(request);
         } catch (Exception | LinkageError fallbackFailure) {
             fallbackFailure.addSuppressed(originalFailure);
-            throw new IOException("Both " + failedEngineId + " and " + fallback.getId()
-                    + " failed to decompile " + request.getInput(), fallbackFailure);
+            return executeFallback(request, fallback.getId(), fallbackFailure);
         }
     }
 
