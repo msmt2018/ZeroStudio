@@ -125,7 +125,7 @@
                android:background="?attr/colorOutlineVariant" />
 
           <!-- 符号输入工具栏 (设置高 elevation 确保其层级在 Header 上方，用于遮挡 Header 下滑隐藏的轨迹) -->
-          <com.zerostudio.idea.widget.editor.symbolinput.AdvancedSymbolInputView
+          <androidx.compose.ui.platform.ComposeView
                android:id="@+id/external_symbol_input_view"
                android:layout_width="match_parent"
                android:layout_height="wrap_content"

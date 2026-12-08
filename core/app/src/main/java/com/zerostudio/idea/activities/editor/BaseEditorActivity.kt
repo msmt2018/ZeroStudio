@@ -22,7 +22,6 @@ import android.content.pm.PackageInstaller.SessionCallback
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
-import com.zerostudio.idea.widget.editor.symbolinput.SymbolManagerActivity
 import android.os.Process
 import android.text.SpannableStringBuilder
 import android.text.Spanned
@@ -35,6 +34,12 @@ import android.view.Gravity
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.viewModels
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.annotation.GravityInt
 import androidx.annotation.StringRes
 import androidx.appcompat.app.ActionBarDrawerToggle
@@ -95,6 +100,10 @@ import com.zerostudio.idea.utils.flashError
 import com.zerostudio.idea.utils.flashInfo
 import com.zerostudio.idea.utils.resolveAttr
 import com.zerostudio.idea.viewmodel.EditorViewModel
+import com.zerostudio.idea.widget.drawer.action.SymbolTextClipboard
+import com.zerostudio.idea.widget.drawer.action.SymbolTextDocumentActionHost
+import com.zerostudio.idea.widget.editor.symbolinput.v2.SymbolDrawerToolbar
+import com.zerostudio.idea.widget.editor.symbolinput.v2.model.ClipboardOperation
 import com.zerostudio.idea.xml.resources.ResourceTableRegistry
 import com.zerostudio.idea.xml.versions.ApiVersionsRegistry
 import com.zerostudio.idea.xml.widgets.WidgetTableRegistry
@@ -708,17 +717,13 @@ abstract class BaseEditorActivity :
 
   fun refreshSymbolInput() {
     if (isDestroying || _binding == null) return
-    provideCurrentEditor()?.also { refreshSymbolInput(it) }
+    // The Compose toolbar resolves the active editor lazily through its host adapter.
+    content.bottomSheet.binding.externalSymbolInputView.requestLayout()
   }
 
   fun refreshSymbolInput(editor: CodeEditorView) {
     if (isDestroying || _binding == null) return
-    val codeEditor = editor.editor ?: return
-    // 直接指向底栏内部绑定的符号工具栏
-    content.bottomSheet.binding.externalSymbolInputView.bindEditor(codeEditor)
-    content.bottomSheet.binding.externalSymbolInputView.onOpenManagerListener = {
-      startActivity(Intent(this, SymbolManagerActivity::class.java))
-    }
+    refreshSymbolInput()
   }
 
   private fun checkIsDestroying() {
@@ -904,18 +909,66 @@ abstract class BaseEditorActivity :
     // content_editor.xml 里, 所以走 content.clearFab / content.shareOutputFab.
     content.bottomSheet.setLogActionFabButtons(content.clearFab, content.shareOutputFab)
 
+    // Replace the removed View-based widget with the native Compose toolbar.
+    val bottomSheetBinding = content.bottomSheet.binding
+    setupSymbolDrawer(bottomSheetBinding.externalSymbolInputView)
+
     // 启动底部抽屉的操作引导 (3 步教学: 抽屉 / 头部 / 符号输入).
     // 仅首次启动会显示, 之后由 SharedPreferences 持久化跳过.
     setupEditorBottomSheetOnboarding()
 
     // Bug 5.1: 注册符号输入控件到 SymbolInputVisibilityManager,
     // 预览 fragment (Image/Markdown) 进入时隐藏符号输入控件, 退出时恢复.
-    val bottomSheetBinding = content.bottomSheet.binding
     SymbolInputVisibilityManager.register(
         symbolInputView = bottomSheetBinding.externalSymbolInputView,
         headerContentWrapper = bottomSheetBinding.headerContentWrapper,
         headerDivider = bottomSheetBinding.headerDivider,
     )
+  }
+
+  /**
+   * Hosts the editor-neutral symbol drawer inside the editor's ComposeView.
+   * The document adapter resolves the active editor for every action, so tab
+   * changes never leave the toolbar attached to a previously selected document.
+   */
+  private fun setupSymbolDrawer(composeView: ComposeView) {
+    composeView.setViewCompositionStrategy(
+        ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed
+    )
+    composeView.setContent {
+      MaterialTheme {
+        val document = remember {
+          SoraSymbolTextDocument { provideCurrentEditor()?.editor }
+        }
+        val actionHost = remember(document) {
+          SymbolTextDocumentActionHost(
+              document = document,
+              clipboard = SymbolTextClipboard { _, operation ->
+                val editor = provideCurrentEditor()?.editor
+                    ?: return@SymbolTextClipboard false
+                when (operation) {
+                  ClipboardOperation.COPY -> {
+                    if (editor.cursor.left == editor.cursor.right) false
+                    else { editor.copyText(); true }
+                  }
+                  ClipboardOperation.CUT -> {
+                    if (editor.cursor.left == editor.cursor.right) false
+                    else { editor.cutText(); true }
+                  }
+                  ClipboardOperation.PASTE -> {
+                    editor.pasteText()
+                    true
+                  }
+                }
+              },
+          )
+        }
+        SymbolDrawerToolbar(
+            actionHost = actionHost,
+            modifier = Modifier.fillMaxWidth(),
+        )
+      }
+    }
   }
 
   /**
