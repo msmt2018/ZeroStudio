@@ -4,19 +4,15 @@ import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import com.zerostudio.idea.git.constants.Cons
 import com.zerostudio.idea.git.constants.SpecialCredential
-import com.zerostudio.idea.git.data.entity.RepoEntity
 import com.zerostudio.idea.git.git.BranchNameAndTypeDto
 import com.zerostudio.idea.git.git.CommitDto
 import com.zerostudio.idea.git.git.FileHistoryDto
 import com.zerostudio.idea.git.git.SubmoduleDto
 import com.zerostudio.idea.git.git.TagDto
-import com.zerostudio.idea.git.server.bean.ApiBean
-import com.zerostudio.idea.git.server.bean.ConfigBean
 import com.zerostudio.idea.git.settings.AppSettings
 import com.zerostudio.idea.git.utils.AppModel
 import com.zerostudio.idea.git.utils.Libgit2Helper
 import com.zerostudio.idea.git.utils.forEachBetter
-import com.zerostudio.idea.git.utils.genHttpHostPortStr
 import com.zerostudio.idea.git.utils.getFileNameFromCanonicalPath
 import com.zerostudio.idea.git.utils.getParentPathEndsWithSeparator
 import com.github.git24j.core.Commit
@@ -251,33 +247,6 @@ fun createFileHistoryDto(
     obj.repoId = repoId
 
     return obj
-}
-
-fun genConfigDto(
-    repoEntity: RepoEntity,
-    settings: AppSettings
-): ConfigBean {
-    val host = settings.httpService.listenHost
-    val port = settings.httpService.listenPort
-    val token = settings.httpService.tokenList.let { if(it.isEmpty()) "" else it.first() }
-
-    return ConfigBean(
-        repoName = repoEntity.repoName,
-        repoId = repoEntity.id,
-        api = ApiBean(
-            protocol = "http",
-            host = host,
-            port = port,
-            token = token,
-            pull = "/pull",
-            push = "/push",
-            sync = "/sync",
-            //少加点参数，少写少错
-            pull_example = "${genHttpHostPortStr(host, port.toString())}/pull?token=$token&repoNameOrId=${repoEntity.repoName}",
-            push_example = "${genHttpHostPortStr(host, port.toString())}/push?token=$token&repoNameOrId=${repoEntity.repoName}",
-            sync_example = "${genHttpHostPortStr(host, port.toString())}/sync?token=$token&repoNameOrId=${repoEntity.repoName}",
-        )
-    )
 }
 
 fun rawAppInfoToAppInfo(rawAppInfo: ApplicationInfo, packageManager: PackageManager, selected:(AppInfo)->Boolean) :AppInfo? {
