@@ -38,7 +38,7 @@ internal object JavaDecompilerRuntime {
         }.getOrNull()?.let { engine -> this.registerEngine(engine) }
     }
 
-    fun decompile(bytes: ByteArray, entryName: String, selectedEngine: String): String? {
+    fun decompile(bytes: ByteArray, entryName: String, selectedEngine: String): Pair<String, String>? {
         val input = File.createTempFile("zerostudio_decompile_", ".class")
         val output = File(input.parentFile, input.nameWithoutExtension + "_out")
         return try {
@@ -54,10 +54,11 @@ internal object JavaDecompilerRuntime {
                 else -> selectedEngine
             }
             if (explicitEngine != null) builder.engine(explicitEngine)
-            decompiler.decompile(builder.build())
+            val result = decompiler.decompile(builder.build())
             output.walkTopDown()
                 .firstOrNull { it.isFile && it.extension.equals("java", ignoreCase = true) }
                 ?.readText(Charsets.UTF_8)
+                ?.let { source -> result.engineId to source }
         } finally {
             input.delete()
             output.deleteRecursively()
