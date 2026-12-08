@@ -36,7 +36,10 @@ object GeneralPreferences {
   const val LAST_OPENED_PROJECT = "ide_last_project"
 
   const val DECOMPILER_ENGINE = "idepref_general_decompiler_engine"
+  const val DECOMPILER_ENGINE_VINEFLOWER = "vineflower"
+  const val DECOMPILER_ENGINE_FERNFLOWER = "fernflower"
   const val DECOMPILER_ENGINE_JADX = "jadx"
+  const val DECOMPILER_ENGINE_CFR = "cfr"
 
 
   const val NO_OPENED_PROJECT = "<NO_OPENED_PROJECT>"
@@ -114,7 +117,7 @@ object GeneralPreferences {
 
 
   var decompilerEngine: String
-    get() = prefManager.getString(DECOMPILER_ENGINE, DECOMPILER_ENGINE_JADX)
+    get() = prefManager.getString(DECOMPILER_ENGINE, DECOMPILER_ENGINE_VINEFLOWER)
     set(value) {
       prefManager.putString(DECOMPILER_ENGINE, value)
     }

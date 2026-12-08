@@ -22,6 +22,7 @@ import androidx.core.content.ContextCompat
 import androidx.preference.Preference
 import com.zerostudio.idea.R
 import com.zerostudio.idea.preferences.internal.GeneralPreferences
+import com.zerostudio.idea.repository.materials.JavaDecompilerRuntime
 import com.zerostudio.idea.resources.R.drawable
 import com.zerostudio.idea.resources.R.string
 import com.zerostudio.idea.resources.localization.LocaleProvider
@@ -301,12 +302,14 @@ class DecompilerEngineSelector(
     override val icon: Int? = R.drawable.ic_settings,
 ) : SingleChoicePreference() {
   override fun getEntries(preference: Preference): Array<PreferenceChoices.Entry> {
-    val current = GeneralPreferences.decompilerEngine
-    val engines = listOf("jadx", "cfr", "fernflower")
+    val engines = listOf("vineflower", "fernflower", "jadx", "cfr")
+        .filter(JavaDecompilerRuntime::isEngineAvailable)
+    val savedEngine = GeneralPreferences.decompilerEngine
+    val current = if (savedEngine in engines) savedEngine else JavaDecompilerRuntime.getDefaultEngine()
     return engines.map { e -> PreferenceChoices.Entry(label = e.uppercase(), _isChecked = current == e, data = e) }.toTypedArray()
   }
 
   override fun onChoiceConfirmed(preference: Preference, entry: PreferenceChoices.Entry?, position: Int) {
-    GeneralPreferences.decompilerEngine = entry?.data as? String ?: "jadx"
+    GeneralPreferences.decompilerEngine = entry?.data as? String ?: "vineflower"
   }
 }

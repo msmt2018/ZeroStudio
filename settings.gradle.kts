@@ -144,6 +144,11 @@ rootProject.name = "ZeroStudio"
 
 // keep this sorted alphabetically
 include(
+    ":decompile:api",
+    ":decompile:engine-cfr",
+    ":decompile:engine-fernflower",
+    ":decompile:engine-jadx",
+    ":decompile:engine-vineflower",
     ":annotation:annotations",
     ":annotation:processors",
     ":annotation:processors-ksp",
