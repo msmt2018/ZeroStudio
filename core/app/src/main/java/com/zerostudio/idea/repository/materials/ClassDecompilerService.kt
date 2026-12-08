@@ -88,7 +88,7 @@ internal object ClassDecompilerService {
         runCatching {
               // Try the real engine first. If it fails for any reason (missing
               // class, version mismatch, ...), fall back to the in-house reader.
-              DecompilerBridge.decompileJava(bytes, target.entryName, engine)
+              JavaDecompilerRuntime.decompile(bytes, target.entryName, engine) ?: DecompilerBridge.decompileJava(bytes, target.entryName, engine)
             }
             .getOrNull()
             ?.let { decompiled ->
@@ -175,20 +175,13 @@ internal object ClassDecompilerService {
         zip.getInputStream(entry).use { it.readBytes() }
       }
 
-  /** Returns the user's preferred Java decompiler (lower-cased). Defaults to `fernflower`. */
+  /** Returns the user's preferred in-process Java decompiler. Defaults to Vineflower. */
   private fun preferredJavaEngine(): String {
     val raw = GeneralPreferences.decompilerEngine.trim().lowercase()
-    // "jadx" is not part of libs.versions.toml so we map it to Fernflower for
-    // the actual work; the engine label still shows the user's preference.
     return when (raw) {
-      "" -> "fernflower"
-      "fernflower",
-      "idea",
-      "cfr",
-      "procyon" -> raw
-      // Unknown / unsupported engine names (e.g. legacy "jadx") are routed to
-      // Fernflower.
-      else -> "fernflower"
+      "", "vineflower" -> "vineflower"
+      "fernflower", "jadx", "cfr" -> raw
+      else -> "vineflower"
     }
   }
 
