@@ -1,11 +1,20 @@
 package com.zerostudio.language.source;
 
-import com.zerostudio.decompiler.api.*;
-import java.io.*;
-import java.nio.file.*;
-import java.util.*;
-import java.util.jar.*;
+import com.zerostudio.decompile.api.JavaDecompiler;
 
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.jar.JarEntry;
+import java.util.jar.JarFile;
+
+/** Resolves workspace/source-archive sources before falling back to the shared decompile engines. */
 public final class SourceResolver {
     public enum Kind { WORKSPACE_SOURCE, SOURCE_JAR, DECOMPILED, BUILTIN, MISSING }
 
@@ -16,54 +25,78 @@ public final class SourceResolver {
         public final String sourceText;
         public final String originPath;
         public final String failure;
+
         private ResolvedSource(Kind kind, String className, String displayPath,
                                String sourceText, String originPath, String failure) {
-            this.kind = kind; this.className = className; this.displayPath = displayPath;
-            this.sourceText = sourceText; this.originPath = originPath; this.failure = failure;
+            this.kind = kind;
+            this.className = className;
+            this.displayPath = displayPath;
+            this.sourceText = sourceText;
+            this.originPath = originPath;
+            this.failure = failure;
         }
-        public boolean isResolved() { return kind != Kind.MISSING && sourceText != null; }
+
+        public boolean isResolved() {
+            return kind != Kind.MISSING && sourceText != null;
+        }
     }
 
     public static final class ClasspathEntry {
         public enum Kind { SOURCE_JAR, CLASS_JAR }
         public final String path;
         public final Kind kind;
-        public ClasspathEntry(String path, Kind kind) { this.path = path; this.kind = kind; }
-        public static ClasspathEntry sourceJar(String path) { return new ClasspathEntry(path, Kind.SOURCE_JAR); }
-        public static ClasspathEntry classJar(String path) { return new ClasspathEntry(path, Kind.CLASS_JAR); }
+
+        public ClasspathEntry(String path, Kind kind) {
+            this.path = path;
+            this.kind = kind;
+        }
+
+        public static ClasspathEntry sourceJar(String path) {
+            return new ClasspathEntry(path, Kind.SOURCE_JAR);
+        }
+
+        public static ClasspathEntry classJar(String path) {
+            return new ClasspathEntry(path, Kind.CLASS_JAR);
+        }
     }
 
     private File workspaceRoot;
-    private Decompiler decompiler;
+    private JavaDecompiler decompiler = LanguageDecompiler.getDefault();
     private final List<ClasspathEntry> classpath = new ArrayList<>();
 
-    public void setWorkspaceRoot(File root) { this.workspaceRoot = root; }
+    public void setWorkspaceRoot(File root) {
+        this.workspaceRoot = root;
+    }
 
-    public void setDecompiler(Decompiler d) { this.decompiler = d; }
+    /** Injects a configured decompile/ engine registry; null disables class-file decompilation. */
+    public void setDecompiler(JavaDecompiler decompiler) {
+        this.decompiler = decompiler;
+    }
 
-    public void addClasspathEntry(ClasspathEntry entry) { this.classpath.add(entry); }
+    public void addClasspathEntry(ClasspathEntry entry) {
+        if (entry != null) classpath.add(entry);
+    }
 
     public ResolvedSource resolve(String className) {
-        // 1) workspace
         if (workspaceRoot != null) {
-            ResolvedSource ws = resolveWorkspace(className);
-            if (ws != null && ws.isResolved()) return ws;
+            ResolvedSource workspace = resolveWorkspace(className);
+            if (workspace != null && workspace.isResolved()) return workspace;
         }
-        // 2) source JAR
+
         for (ClasspathEntry cp : classpath) {
             if (cp.kind == ClasspathEntry.Kind.SOURCE_JAR) {
-                ResolvedSource src = readFromSourceJar(cp.path, className);
-                if (src != null && src.isResolved()) return src;
+                ResolvedSource source = readFromSourceJar(cp.path, className);
+                if (source != null && source.isResolved()) return source;
             }
         }
-        // 3) class JAR -> decompile
+
         for (ClasspathEntry cp : classpath) {
             if (cp.kind == ClasspathEntry.Kind.CLASS_JAR) {
-                ResolvedSource dec = readClassBytes(cp.path, className);
-                if (dec != null && dec.isResolved()) return dec;
+                ResolvedSource decompiled = readClassBytes(cp.path, className);
+                if (decompiled != null && decompiled.isResolved()) return decompiled;
             }
         }
-        // 4) builtin
+
         ResolvedSource builtin = builtin(className);
         if (builtin != null) return builtin;
         return new ResolvedSource(Kind.MISSING, className, null, null, null,
@@ -71,16 +104,17 @@ public final class SourceResolver {
     }
 
     private ResolvedSource resolveWorkspace(String className) {
-        if (workspaceRoot == null) return null;
-        String relative = className.replace('.', '/');
-        for (String ext : Arrays.asList(".java", ".kt")) {
-            File f = new File(workspaceRoot, relative + ext);
-            if (f.exists()) {
+        String relative = className.replace('.', File.separatorChar);
+        for (String extension : Arrays.asList(".java", ".kt")) {
+            File file = new File(workspaceRoot, relative + extension);
+            if (file.isFile()) {
                 try {
-                    String text = new String(Files.readAllBytes(f.toPath()));
+                    String text = new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8);
                     return new ResolvedSource(Kind.WORKSPACE_SOURCE, className,
-                            f.getAbsolutePath(), text, f.getAbsolutePath(), null);
-                } catch (IOException e) { return null; }
+                            file.getAbsolutePath(), text, file.getAbsolutePath(), null);
+                } catch (IOException ignored) {
+                    return null;
+                }
             }
         }
         return null;
@@ -88,83 +122,80 @@ public final class SourceResolver {
 
     private ResolvedSource readFromSourceJar(String jarPath, String className) {
         String entryName = className.replace('.', '/');
-        File f = new File(jarPath);
-        if (!f.exists()) return null;
-        try (JarFile jf = new JarFile(f)) {
-            for (String ext : Arrays.asList("", "-src", "-sources")) {
-                for (String pkg : Arrays.asList("", "/src/main/java", "/src")) {
-                    String path = entryName + ext + ".java";
-                    JarEntry e = jf.getJarEntry(path);
-                    if (e == null) {
-                        path = entryName + ext + ".kt";
-                        e = jf.getJarEntry(path);
-                    }
-                    if (e != null) {
-                        try (InputStream is = jf.getInputStream(e)) {
-                            String text = new String(readFully(is), java.nio.charset.StandardCharsets.UTF_8);
+        File archive = new File(jarPath);
+        if (!archive.isFile()) return null;
+
+        try (JarFile jar = new JarFile(archive)) {
+            for (String suffix : Arrays.asList("", "-src", "-sources")) {
+                for (String extension : Arrays.asList(".java", ".kt")) {
+                    String path = entryName + suffix + extension;
+                    JarEntry entry = jar.getJarEntry(path);
+                    if (entry != null) {
+                        try (InputStream input = jar.getInputStream(entry)) {
+                            String text = new String(readFully(input), StandardCharsets.UTF_8);
+                            String displayPath = jarPath + "!/" + entry.getName();
                             return new ResolvedSource(Kind.SOURCE_JAR, className,
-                                    jarPath + "!/" + e.getName(), text, jarPath + "!/" + e.getName(), null);
+                                    displayPath, text, displayPath, null);
                         }
                     }
                 }
             }
-        } catch (IOException e) { /* ignore */ }
+        } catch (IOException ignored) {
+            return null;
+        }
         return null;
     }
 
-    private ResolvedSource readClassBytes(String jarPath, String className) {
+    private ResolvedSource readClassBytes(String classpathPath, String className) {
         if (decompiler == null) return null;
         String entryName = className.replace('.', '/') + ".class";
-        File f = new File(jarPath);
-        if (!f.exists()) return null;
+        File classpathFile = new File(classpathPath);
+        if (!classpathFile.exists()) return null;
+
         byte[] bytes = null;
-        
-        // Check if it's a directory (classpath directory) or a JAR file
-        if (f.isDirectory()) {
-            // Directories contain .class files directly on filesystem
-            File classFile = new File(f, entryName);
-            if (classFile.exists()) {
+        if (classpathFile.isDirectory()) {
+            File classFile = new File(classpathFile, entryName);
+            if (classFile.isFile()) {
                 try {
                     bytes = Files.readAllBytes(classFile.toPath());
-                } catch (IOException e) { return null; }
+                } catch (IOException ignored) {
+                    return null;
+                }
             }
-        } else {
-            // JAR file
-            try (JarFile jf = new JarFile(f)) {
-                JarEntry e = jf.getJarEntry(entryName);
-                if (e != null) {
-                    try (InputStream is = jf.getInputStream(e)) {
-                        bytes = readFully(is);
+        } else if (classpathFile.isFile()) {
+            try (JarFile jar = new JarFile(classpathFile)) {
+                JarEntry entry = jar.getJarEntry(entryName);
+                if (entry != null) {
+                    try (InputStream input = jar.getInputStream(entry)) {
+                        bytes = readFully(input);
                     }
                 }
-            } catch (IOException e) { return null; }
+            } catch (IOException ignored) {
+                return null;
+            }
         }
-        
+
         if (bytes == null) return null;
-        DecompileResult r = decompiler.decompile(DecompileRequest.builder()
-                .className(className).classBytes(bytes).classpathEntry(jarPath).build());
-        if (r.isOk()) {
+        try {
+            String source = LanguageDecompiler.decompileClass(decompiler, className, bytes);
             return new ResolvedSource(Kind.DECOMPILED, className,
-                    "[" + className + "] (decompiled from " + jarPath + ")",
-                    r.source, jarPath, null);
+                    "[" + className + "] (decompiled from " + classpathPath + ")",
+                    source, classpathPath, null);
+        } catch (IOException | RuntimeException failure) {
+            return new ResolvedSource(Kind.MISSING, className, null, null, classpathPath,
+                    "decompile failed: " + failure.getMessage());
         }
-        return new ResolvedSource(Kind.MISSING, className, null, null, jarPath,
-                "decompile failed: " + r.failure);
     }
 
-    /** Reads archive entries on all supported Android API levels. */
     private static byte[] readFully(InputStream input) throws IOException {
         ByteArrayOutputStream output = new ByteArrayOutputStream();
         byte[] buffer = new byte[8192];
         int count;
-        while ((count = input.read(buffer)) != -1) {
-            output.write(buffer, 0, count);
-        }
+        while ((count = input.read(buffer)) != -1) output.write(buffer, 0, count);
         return output.toByteArray();
     }
 
     private ResolvedSource builtin(String className) {
-        // java.lang.*, java.util.* etc - return synthetic source
         if (className.startsWith("java.lang.") || className.startsWith("java.util.")
                 || className.startsWith("java.io.") || className.startsWith("java.nio.")) {
             String simpleName = className.substring(className.lastIndexOf('.') + 1);
