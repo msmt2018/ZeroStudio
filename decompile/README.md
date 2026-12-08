@@ -61,7 +61,22 @@ DecompileResult result = decompiler.decompile(
 The call above is synchronous. Invoke it from an executor/IO dispatcher, never from the Android
 main thread. Call `setEngine` / `setDefaultEngine` to switch the selected engine. An explicit
 engine ID on a request overrides the default. Register only providers whose modules are included
-in the host APK. The Fernflower provider is an alternative build choice, not a co-packaged provider.
+in the host APK. The Fernflower provider is an alternative build choice, not a co-packaged provider. The app
+build defaults to Vineflower; use
+`-Pzero.decompile.fernflower=true` to package IntelliJ Fernflower instead. The settings UI
+lists only providers that are actually packaged.
+
+## Selecting IntelliJ Fernflower
+
+Vineflower and IntelliJ Fernflower both define `org.jetbrains.java.decompiler` classes, so they
+must not be included in the same APK. The app build selects one:
+
+```sh
+./gradlew :core:app:assembleDebug -Pzero.decompile.fernflower=true
+```
+
+Without that property, the default Vineflower module is packaged. JADX and CFR remain available
+in both variants. The runtime registry discovers only providers present in the APK.
 
 ## Important input distinction
 
