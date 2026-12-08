@@ -69,10 +69,9 @@ internal object ClassDecompilerService {
               JavaDecompilerRuntime.decompile(bytes, target.entryName, engine)
             }
             .getOrNull()
-            ?.let { decompiled ->
-              // Always annotate the output with the engine name so the user
-              // can tell at a glance which engine produced it.
-              "// Decompiled by $engine\n" + decompiled
+            ?.let { (actualEngine, decompiled) ->
+              // Report the engine that actually ran after runtime fallback.
+              "// Decompiled by $actualEngine\n" + decompiled
             }
             ?: run {
               // Real engine failed or returned null. Use the structural reader
