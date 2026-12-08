@@ -6,7 +6,11 @@ This directory contains the Android Library modules for ZeroStudio's editor engi
 
 | Module | Responsibility |
 | --- | --- |
-| `core` | Shared low-level primitives and platform-neutral utilities. |
+| `editor-ui` | Shared editor UI facade and host-facing orchestration contracts; renamed from the former `core` scaffold. |
+| `editor-view` | Concrete Android View widget and platform input/rendering adapter. |
+| `document-recovery` | Crash-safe recovery checkpoints, incremental edit journals and restoration. |
+| `editor-decoration` | Versioned range-based visual decorations for diagnostics, search, diffs and annotations. |
+| `editor-command` | Typed editor commands, registration, capability checks and execution orchestration. |
 | `document-model` | Canonical document identity, 64-bit offsets, versions, snapshots, edit transactions, dirty state and undo/redo contracts. |
 | `document-storage` | Piece Tree/Piece Table backing stores, piece indexing, coalescing and compaction. The relocated piecetable implementation is the migration source; do not fork it. |
 | `document-paging` | Global page index and bounded window cache: page loading, pinning, prefetch, accounting and eviction. Pages are cache windows, never separate documents. |
@@ -17,6 +21,7 @@ This directory contains the Android Library modules for ZeroStudio's editor engi
 | `editor-viewport` | Viewport state, visible ranges, scrolling, folding and viewport-to-document coordination. |
 | `editor-layout` | Text measurement, line breaking, wrapping, visual-row mapping and incremental layout. |
 | `editor-rendering` | Visible text/token rendering primitives and draw scheduling; consumes bounded viewport/layout output. |
+| `editor-view` | Android View host and editor widget/controller integration. Connects input, viewport, layout and rendering without owning document storage or language engines. |
 | `editor-search` | Incremental whole-document search, result ranges and optional index maintenance across page boundaries. |
 | `editor-diff` | Document/version comparison, change ranges, diff computation and coordinate mapping. |
 | `editor-language` | Language identity, capabilities, grammar selection and editor-facing language-feature contracts. |
@@ -26,9 +31,9 @@ This directory contains the Android Library modules for ZeroStudio's editor engi
 | `editor-lsp-model` | LSP protocol data models and constants, independent of transport and editor UI. |
 | `editor-lsp-client` | JSON-RPC transport/client, framing, request correlation, cancellation, lifecycle and connection abstractions. |
 | `editor-lsp` | Editor LSP integration: document synchronization, server capabilities and language-feature adapters. |
-| `piecetable` (migration source) | Existing Piece Tree/Piece Table implementation retained during migration into `document-storage` |
+| `piecetable` (migration source) | Existing Piece Tree/Piece Table implementation retained during migration into `document-storage`. |
 
-All requested modules are registered as Android Library projects. Names use lowercase kebab-case; requested `editor-Event` and `editor-lsp-Client` become `editor-event` and `editor-lsp-client`.
+All modules are registered as Android Library projects. Names use lowercase kebab-case; requested `editor-Event` and `editor-lsp-Client` normalize to `editor-event` and `editor-lsp-client`.
 
 ## Architectural boundaries
 
@@ -39,6 +44,10 @@ All requested modules are registered as Android Library projects. Names use lowe
 - `editor-model`, `editor-input`, `editor-viewport`, `editor-layout` and `editor-rendering` separate editor state, input, viewport, geometry and drawing.
 - `editor-language` defines language contracts; `editor-treesitter` owns parser/runtime integration; `editor-language-ats` adapts Windbell TSH highlighting; `editor-analysis` owns analysis orchestration; LSP modules own protocol models, transport and editor integration.
 - `editor-event` defines domain events and must not depend on Activity/Compose UI types.
+- `editor-ui` coordinates host-facing editor UI integration; `editor-view` owns the concrete Android View widget.
+- `document-recovery` persists recoverable edits independently of interactive undo/redo history.
+- `editor-decoration` stores versioned document-range overlays; it does not own text or mutate documents.
+- `editor-command` dispatches typed operations through document transactions and does not mutate backing storage directly.
 
 ## Dependency policy
 
