@@ -24,7 +24,19 @@ public final class JavaDecompiler {
 
     public synchronized void unregisterEngine(String engineId) {
         engines.remove(engineId);
-        if (!engines.containsKey(defaultEngineId)) {
+        if (!isEngineAvailable(defaultEngineId)) {
+            String[] candidates = {
+                    DecompilerEngines.VINEFLOWER,
+                    DecompilerEngines.FERNFLOWER,
+                    DecompilerEngines.CFR,
+                    DecompilerEngines.JADX
+            };
+            for (String candidate : candidates) {
+                if (isEngineAvailable(candidate)) {
+                    defaultEngineId = candidate;
+                    return;
+                }
+            }
             defaultEngineId = DecompilerEngines.VINEFLOWER;
         }
     }
@@ -75,6 +87,11 @@ public final class JavaDecompiler {
                     engine = preferred;
                 } else {
                     engine = findFallback(request);
+                    if (engine == null) {
+                        throw new IllegalStateException(
+                                "No registered decompiler supports this input on the current Android runtime: "
+                                        + request.getInput());
+                    }
                 }
             }
         }
