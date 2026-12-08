@@ -11,5 +11,5 @@ android {
 
 dependencies {
     implementation(projects.decompile.api)
-    implementation("org.benf:cfr:0.152")
+    implementation(libs.org.benf.cfr)
 }
