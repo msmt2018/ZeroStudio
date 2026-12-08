@@ -70,7 +70,7 @@ internal object ClassDecompilerService {
         runCatching {
               // Try the real engine first. If it fails for any reason (missing
               // class, version mismatch, ...), fall back to the in-house reader.
-              JavaDecompilerRuntime.decompile(bytes, target.entryName, engine) ?: DecompilerBridge.decompileJava(bytes, target.entryName, engine)
+              JavaDecompilerRuntime.decompile(bytes, target.entryName, engine)
             }
             .getOrNull()
             ?.let { decompiled ->
