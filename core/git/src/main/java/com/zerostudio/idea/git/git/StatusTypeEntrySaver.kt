@@ -92,31 +92,6 @@ class StatusTypeEntrySaver(): ItemKey {
     }
 
 
-    fun toDiffableItem():DiffableItem {
-        return DiffableItem(
-            repoIdFromDb = repoIdFromDb,
-            relativePath = relativePathUnderRepo,
-            itemType = itemType,
-            changeType = changeType?:"",
-            isChangeListItem = true,
-            isFileHistoryItem = false,
-
-            // FileHistory专有条目
-            entryId = "",
-            // FileHistory专有条目
-            commitId = "",
-
-            sizeInBytes = fileSizeInBytes,
-            shortCommitId = "",
-
-            repoWorkDirPath = repoWorkDirPath,
-            fileName = fileName,
-            fullPath = canonicalPath,
-            fileParentPathOfRelativePath = fileParentPathOfRelativePath,
-        )
-    }
-
-
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
         if (javaClass != other?.javaClass) return false
