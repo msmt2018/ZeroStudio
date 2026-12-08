@@ -11,5 +11,5 @@ android {
 
 dependencies {
     implementation(projects.decompile.api)
-    implementation("org.vineflower:vineflower:1.12.0")
+    implementation(libs.org.vineflower)
 }
