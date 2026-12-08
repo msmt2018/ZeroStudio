@@ -39,6 +39,9 @@ dependencies {
   // Match Gradle 9.6.0 kotlin-dsl embedded Kotlin to avoid mixing Kotlin DSL runtimes.
   implementation("org.jetbrains.kotlin:kotlin-gradle-plugin:2.3.21")
 
+  // JetBrains-maintained Grammar-Kit tasks (lexer/JFlex and parser/BNF generation).
+  implementation("org.jetbrains.intellij.platform.grammarkit:org.jetbrains.intellij.platform.grammarkit.gradle.plugin:2.20.1")
+
   implementation(libs.common.jkotlin)
   implementation(libs.common.antlr4)
   implementation(libs.google.gson)
