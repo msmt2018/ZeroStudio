@@ -1,8 +1,8 @@
 # PuppyGit native Git core synchronization
 
-- Upstream repository: https://github.com/catpuppyapp/PuppyGit
+- Upstream repository: https://github.com/msmt2018/PuppyGit
 - Upstream branch: `main`
-- Synced upstream revision: `00657bd0ec6513b15ecc43e24676d0966464d97e`
+- Synced upstream revision: `01005ebcaa377818ee89e378cac88134e280b9d9`
 - Upstream release metadata: `1.1.5.10` / versionCode `136` (application-only metadata is not copied into this library module).
 
 ## Native dependency versions
@@ -28,6 +28,7 @@ The native dependency source versions, checked-in libgit2 headers, and native bu
 - `Lg2HomeUtils`: libgit2 home directory and known-hosts management.
 - `SshKnownHostRequestQueue`: UI-independent pending host-verification requests.
 - Git domain DTOs, including commit, branch, remote, submodule and diff metadata.
+- Signed-commit metadata (`CommitDto.isSigned`) and the Git24j JNI implementation for `git_commit_create_with_signature`.
 
 ## Application-layer exclusion
 
@@ -45,7 +46,8 @@ The host application owns repository screens, Git operation workflows, confirmat
 
 - `GitDiffModels.kt` contains raw Git diff metadata, hunks and lines only.
 - Diff calculation remains a Git operation; syntax highlighting, inline comparison styling, image previews, and rendering belong to the ZeroStudio editor.
-- `CommitDto` contains commit metadata and parent OIDs. Commit graph layout is derived by the host app.
+- `CommitDto` contains commit metadata, parent OIDs, and the presence of a `gpgsig` header. Commit graph layout is derived by the host app.
+- OpenPGP provider binding, key selection, signing prompts, commit signing orchestration, verification presentation, and re-signing workflows remain application-layer responsibilities. The native Git24j bridge exposes the signed-commit creation primitive.
 - SSH unknown-host verification is surfaced as queued data; the library never displays a dialog.
 
 ## Upstream synchronization rules
