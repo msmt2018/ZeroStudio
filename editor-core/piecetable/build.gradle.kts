@@ -30,9 +30,11 @@ android {
     sourceSets {
         getByName("test") {
             java.srcDir("src/sharedTest/java")
+            kotlin.srcDir("src/sharedTest/java")
         }
         getByName("androidTest") {
             java.srcDir("src/sharedTest/java")
+            kotlin.srcDir("src/sharedTest/java")
         }
     }
 
@@ -78,7 +80,7 @@ tasks.withType<Test>().configureEach {
     afterSuite { suite, result ->
         if (suite.parent == null) {
             println(
-                "\\nresult ${result.resultType}  " +
+                "\nresult ${result.resultType}  " +
                     "total: ${result.testCount}, Passed: ${result.successfulTestCount}, " +
                     "Failed: ${result.failedTestCount}, Skipped: ${result.skippedTestCount}",
             )
