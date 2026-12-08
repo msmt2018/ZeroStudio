@@ -59,6 +59,6 @@ Each project has an independent Android Library build script and is registered i
 - [Editor Architecture](../editor/README.md)
 - [Core Comparison](../editor/CORE_COMPARISON.md)
 - [Paged Document Engine](../editor/PAGED_DOCUMENT_ENGINE.md)
-- [Implementation plan and validation](../editor/IMPLEMENTATION_PLAN.md)
+- [Implementation Plan](../editor/IMPLEMENTATION_PLAN.md)
 
 The initial product target remains stable direct editing of complete files up to 100 MiB, including millions of lines and exceptionally long lines. These scaffolds do not imply that runtime functionality or source migration is complete.
