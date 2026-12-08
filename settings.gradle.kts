@@ -170,7 +170,11 @@ include(
     
 
     ":editor-core:piecetable",
-    ":editor-core:core",
+    ":editor-core:editor-ui",
+    ":editor-core:editor-view",
+    ":editor-core:document-recovery",
+    ":editor-core:editor-decoration",
+    ":editor-core:editor-command",
     ":editor-core:document-model",
     ":editor-core:document-storage",
     ":editor-core:document-paging",
