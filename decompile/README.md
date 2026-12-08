@@ -39,10 +39,10 @@ and validated independently.
 | Module | Purpose |
 | --- | --- |
 | `:decompile:api` | Java API, requests/results, engine registry and switching |
-| `:decompile:vineflower` | Default JVM bytecode decompiler |
-| `:decompile:jadx` | Android/Dalvik and JVM decompiler |
-| `:decompile:cfr` | Lightweight JVM bytecode decompiler |
-| `:decompile:fernflower` | Optional IntelliJ engine adapter; mutually exclusive with Vineflower in one classpath |
+| `:decompile:engine-vineflower` | Default JVM bytecode decompiler |
+| `:decompile:engine-jadx` | Android/Dalvik and JVM decompiler |
+| `:decompile:engine-cfr` | Lightweight JVM bytecode decompiler |
+| `:decompile:engine-fernflower` | Optional IntelliJ engine adapter; mutually exclusive with Vineflower in one classpath |
 
 ## API usage
 
