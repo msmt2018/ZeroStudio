@@ -58,7 +58,7 @@ class GrammarKitConventionPlugin : Plugin<Project> {
             "generate${languageTaskPart}${suffix}Lexer",
             GenerateLexerTask::class.java,
           ) {
-            sourceFile = grammarFile
+            sourceFile.set(grammarFile)
           }
           generatedSources += task
         }
@@ -76,7 +76,7 @@ class GrammarKitConventionPlugin : Plugin<Project> {
             "generate${languageTaskPart}${suffix}Parser",
             GenerateParserTask::class.java,
           ) {
-            sourceFile = grammarFile
+            sourceFile.set(grammarFile)
           }
           generatedSources += task
         }
