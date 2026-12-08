@@ -54,13 +54,21 @@ public final class JavaDecompiler {
         Objects.requireNonNull(request, "request");
         final DecompilerEngine engine;
         synchronized (this) {
-            String requested = request.getEngineId() == null
-                    ? defaultEngineId : request.getEngineId();
-            engine = requireEngine(requested);
-        }
-        if (!engine.supports(request)) {
-            throw new UnsupportedOperationException(
-                    engine.getName() + " does not support input: " + request.getInput());
+            String requested = request.getEngineId();
+            if (requested != null) {
+                engine = requireEngine(requested);
+                if (!engine.supports(request)) {
+                    throw new UnsupportedOperationException(
+                            engine.getName() + " does not support this input or Android runtime");
+                }
+            } else {
+                DecompilerEngine preferred = engines.get(defaultEngineId);
+                if (preferred != null && preferred.supports(request)) {
+                    engine = preferred;
+                } else {
+                    engine = findFallback(request);
+                }
+            }
         }
         File output = request.getOutputDirectory();
         if (!output.exists() && !output.mkdirs()) {
@@ -71,6 +79,22 @@ public final class JavaDecompiler {
         long elapsed = (System.nanoTime() - started) / 1_000_000L;
         return new DecompileResult(result.getEngineId(), result.getOutputDirectory(),
                 elapsed, result.getGeneratedFileCount());
+    }
+
+    private DecompilerEngine findFallback(DecompileRequest request) {
+        // Prefer a DEX-capable engine for Android packages, then the lightweight JVM fallback.
+        String[] fallbackOrder = {
+                DecompilerEngines.JADX,
+                DecompilerEngines.CFR,
+                DecompilerEngines.FERNFLOWER
+        };
+        for (String id : fallbackOrder) {
+            DecompilerEngine candidate = engines.get(id);
+            if (candidate != null && candidate.supports(request)) return candidate;
+        }
+        throw new IllegalStateException(
+                "No registered decompiler supports this input on the current Android runtime: "
+                        + request.getInput());
     }
 
     private DecompilerEngine requireEngine(String id) {
