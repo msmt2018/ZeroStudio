@@ -25,7 +25,7 @@ and validated independently.
 - Vineflower 1.12.0 is the preferred engine, but upstream requires Java 17. The adapter applies a
   conservative Android 14+ runtime gate; this is a compatibility guard, not proof of complete JDK
   equivalence. Validate it on physical ART devices before enabling it on additional API levels.
-  Android API 26–33 requests automatically need a compatible fallback such as CFR.
+  On API 26–33, JVM class/JAR requests fall back to CFR; DEX/APK-family inputs fall back to JADX.
 - CFR 0.152 is written in Java 6 and is suitable for ART bytecode/API compatibility, subject to
   functional testing against real class files.
 - JADX 1.5.3 officially documents Android use, but warns about CPU/memory pressure and possible
