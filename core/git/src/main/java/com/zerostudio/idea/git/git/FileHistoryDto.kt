@@ -1,6 +1,5 @@
 package com.zerostudio.idea.git.git
 
-import com.zerostudio.idea.git.constants.Cons
 import com.zerostudio.idea.git.dto.ItemKey
 import com.zerostudio.idea.git.settings.AppSettings
 import com.zerostudio.idea.git.utils.Libgit2Helper
@@ -69,31 +68,6 @@ class FileHistoryDto(
 
 
 
-
-    fun toDiffableItem():DiffableItem {
-        return DiffableItem(
-            repoIdFromDb = repoId,
-            relativePath = filePathUnderRepo,
-            itemType = Cons.gitItemTypeFile,
-            changeType = Cons.gitStatusModified,
-            isChangeListItem = false,
-            isFileHistoryItem = true,
-
-            // FileHistory专有条目
-            entryId = treeEntryOidStr,
-            // FileHistory专有条目
-            commitId = commitOidStr,
-
-            sizeInBytes = 0L,
-            shortCommitId = getCachedCommitShortOidStr(),
-
-            repoWorkDirPath = repoWorkDirPath,
-            fileName = fileName,
-            fullPath = fileFullPath,
-            fileParentPathOfRelativePath = fileParentPathOfRelativePath,
-
-        )
-    }
 
     fun getCachedOneLineMsg(): String = (cached_OneLineMsg ?: Libgit2Helper.zipOneLineMsg(msg).let { cached_OneLineMsg = it; it });
 
