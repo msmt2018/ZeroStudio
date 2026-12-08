@@ -27,11 +27,13 @@ internal object JavaDecompilerRuntime {
         }
     }
 
+    fun isEngineAvailable(engineId: String): Boolean = decompiler.isEngineAvailable(engineId)
+
     private fun JavaDecompiler.registerIfPresent(className: String) {
         runCatching {
             val type = Class.forName(className)
             type.getDeclaredConstructor().newInstance() as DecompilerEngine
-        }.getOrNull()?.let(::registerEngine)
+        }.getOrNull()?.let { engine -> this.registerEngine(engine) }
     }
 
     fun decompile(bytes: ByteArray, entryName: String, selectedEngine: String): String? {
