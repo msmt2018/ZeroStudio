@@ -30,18 +30,26 @@ public final class JavaDecompiler {
     }
 
     public synchronized List<DecompilerEngine> getEngines() {
-        return Collections.unmodifiableList(new ArrayList<>(engines.values()));
+        List<DecompilerEngine> available = new ArrayList<>();
+        for (DecompilerEngine engine : engines.values()) {
+            if (engine.isRuntimeSupported()) available.add(engine);
+        }
+        return Collections.unmodifiableList(available);
     }
 
     public synchronized boolean isEngineAvailable(String engineId) {
-        return engines.containsKey(engineId);
+        DecompilerEngine engine = engines.get(engineId);
+        return engine != null && engine.isRuntimeSupported();
     }
 
     public synchronized String getDefaultEngine() { return defaultEngineId; }
 
     /** Set the default engine used by requests that do not specify an engine ID. */
     public synchronized void setDefaultEngine(String engineId) {
-        requireEngine(engineId);
+        DecompilerEngine engine = requireEngine(engineId);
+        if (!engine.isRuntimeSupported()) {
+            throw new UnsupportedOperationException(engine.getName() + " is not supported on this Android Runtime");
+        }
         defaultEngineId = engineId;
     }
 
@@ -57,13 +65,13 @@ public final class JavaDecompiler {
             String requested = request.getEngineId();
             if (requested != null) {
                 engine = requireEngine(requested);
-                if (!engine.supports(request)) {
+                if (!engine.isRuntimeSupported() || !engine.supports(request)) {
                     throw new UnsupportedOperationException(
                             engine.getName() + " does not support this input or Android runtime");
                 }
             } else {
                 DecompilerEngine preferred = engines.get(defaultEngineId);
-                if (preferred != null && preferred.supports(request)) {
+                if (preferred != null && preferred.isRuntimeSupported() && preferred.supports(request)) {
                     engine = preferred;
                 } else {
                     engine = findFallback(request);
@@ -90,7 +98,7 @@ public final class JavaDecompiler {
         };
         for (String id : fallbackOrder) {
             DecompilerEngine candidate = engines.get(id);
-            if (candidate != null && candidate.supports(request)) return candidate;
+            if (candidate != null && candidate.isRuntimeSupported() && candidate.supports(request)) return candidate;
         }
         throw new IllegalStateException(
                 "No registered decompiler supports this input on the current Android runtime: "
