@@ -1,0 +1,83 @@
+package com.zerostudio.decompile.api;
+
+import java.io.File;
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+
+/**
+ * Runtime engine registry and facade. Engine selection is process-local; persist the selected
+ * engine ID in the host application's preferences when required.
+ */
+public final class JavaDecompiler {
+    private final Map<String, DecompilerEngine> engines = new LinkedHashMap<>();
+    private String defaultEngineId = DecompilerEngines.VINEFLOWER;
+
+    public synchronized void registerEngine(DecompilerEngine engine) {
+        Objects.requireNonNull(engine, "engine");
+        engines.put(engine.getId(), engine);
+    }
+
+    public synchronized void unregisterEngine(String engineId) {
+        engines.remove(engineId);
+        if (!engines.containsKey(defaultEngineId)) {
+            defaultEngineId = DecompilerEngines.VINEFLOWER;
+        }
+    }
+
+    public synchronized List<DecompilerEngine> getEngines() {
+        return Collections.unmodifiableList(new ArrayList<>(engines.values()));
+    }
+
+    public synchronized boolean isEngineAvailable(String engineId) {
+        return engines.containsKey(engineId);
+    }
+
+    public synchronized String getDefaultEngine() { return defaultEngineId; }
+
+    /** Set the default engine used by requests that do not specify an engine ID. */
+    public synchronized void setDefaultEngine(String engineId) {
+        requireEngine(engineId);
+        defaultEngineId = engineId;
+    }
+
+    /** Alias for callers exposing an explicit engine switch action. */
+    public void setEngine(String engineId) {
+        setDefaultEngine(engineId);
+    }
+
+    public DecompileResult decompile(DecompileRequest request) throws IOException {
+        Objects.requireNonNull(request, "request");
+        final DecompilerEngine engine;
+        synchronized (this) {
+            String requested = request.getEngineId() == null
+                    ? defaultEngineId : request.getEngineId();
+            engine = requireEngine(requested);
+        }
+        if (!engine.supports(request)) {
+            throw new UnsupportedOperationException(
+                    engine.getName() + " does not support input: " + request.getInput());
+        }
+        File output = request.getOutputDirectory();
+        if (!output.exists() && !output.mkdirs()) {
+            throw new IOException("Cannot create output directory: " + output);
+        }
+        long started = System.nanoTime();
+        DecompileResult result = engine.decompile(request);
+        long elapsed = (System.nanoTime() - started) / 1_000_000L;
+        return new DecompileResult(result.getEngineId(), result.getOutputDirectory(),
+                elapsed, result.getGeneratedFileCount());
+    }
+
+    private DecompilerEngine requireEngine(String id) {
+        DecompilerEngine engine = engines.get(id);
+        if (engine == null) {
+            throw new IllegalStateException("Decompiler engine is not registered: " + id);
+        }
+        return engine;
+    }
+}
