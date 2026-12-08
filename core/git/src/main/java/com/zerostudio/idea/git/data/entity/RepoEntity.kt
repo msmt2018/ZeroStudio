@@ -9,7 +9,6 @@ import com.zerostudio.idea.git.constants.Cons
 import com.zerostudio.idea.git.constants.StorageDirCons
 import com.zerostudio.idea.git.data.entity.common.BaseFields
 import com.zerostudio.idea.git.etc.RepoPendingTask
-import com.zerostudio.idea.git.R
 import com.zerostudio.idea.git.settings.AppSettings
 import com.zerostudio.idea.git.settings.SettingsUtil
 import com.zerostudio.idea.git.utils.FsUtils
@@ -236,7 +235,7 @@ data class RepoEntity(
         return if(createErrMsg.isEmpty()) {
             ""
         }else {
-            context.getString(R.string.error) + ": " + createErrMsg
+            "Error: " + createErrMsg
         }
     }
 
