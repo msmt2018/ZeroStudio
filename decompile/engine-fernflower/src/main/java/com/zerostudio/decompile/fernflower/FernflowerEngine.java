@@ -1,5 +1,6 @@
 package com.zerostudio.decompile.fernflower;
 
+import android.os.Build;
 import com.zerostudio.decompile.api.DecompileRequest;
 import com.zerostudio.decompile.api.DecompileResult;
 import com.zerostudio.decompile.api.DecompilerEngine;
@@ -21,6 +22,10 @@ public final class FernflowerEngine implements DecompilerEngine {
     @Override public String getId() { return "fernflower"; }
     @Override public String getName() { return "IntelliJ Fernflower"; }
 
+    @Override public boolean isRuntimeSupported() {
+        return Build.VERSION.SDK_INT >= 34;
+    }
+
     @Override
     public boolean supports(DecompileRequest request) {
         String name = request.getInput().getName().toLowerCase(Locale.ROOT);
@@ -29,6 +34,9 @@ public final class FernflowerEngine implements DecompilerEngine {
 
     @Override
     public DecompileResult decompile(DecompileRequest request) throws IOException {
+        if (!isRuntimeSupported()) {
+            throw new UnsupportedOperationException("Fernflower requires a compatible Android 14+ ART runtime");
+        }
         IFernflowerLogger logger = new IFernflowerLogger() {
             @Override public void writeMessage(String message, Severity severity) { }
             @Override public void writeMessage(String message, Severity severity, Throwable error) { }
