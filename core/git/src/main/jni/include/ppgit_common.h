@@ -7,8 +7,8 @@ extern "C"
 #endif
 
 
-#define J_MAKE_METHOD(CM) Java_com_zerostudio_idea_git_jni_##CM
-#define J_CLZ_PREFIX "com/zerostudio/idea/git/jni/"
+#define J_MAKE_METHOD(CM) Java_com_catpuppyapp_puppygit_jni_##CM
+#define J_CLZ_PREFIX "com/catpuppyapp/puppygit/jni/"
 
 /** default max length for building string buffer. */
 #define J_DEFAULT_MAX_MSG_LEN 4096
