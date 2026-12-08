@@ -32,31 +32,13 @@ import java.nio.file.Files
 import java.util.zip.ZipFile
 
 /**
- * Decompilation service backed by the real decompiler libraries declared in
- * `gradle/libs.versions.toml`:
+ * Decompilation service backed by the in-process engine adapters in the `decompile/` Gradle
+ * modules. Java bytecode is routed through the shared JavaDecompiler API; smali output continues
+ * to use baksmali. Vineflower is the preferred Java engine, with runtime-aware fallback to CFR on
+ * older ART releases and JADX for DEX/APK-family inputs.
  *
- *  * **Fernflower** – `com.jetbrains.intellij.java:java-decompiler-engine`
- *    (`com-jetbrains-intellij-java-decompiler`) and the `zerostudio:fernflower`
- *    wrapper (`org-jetbrains-fernflower`). Both expose the same
- *    `org.jetbrains.java.decompiler` package; either may be wired in by the
- *    resolution order of the build.
- *  * **Baksmali** – `com.android.tools.smali:smali-baksmali` and friends
- *    (`google-baksmali`, `google-smali`, `google-smali-dexlib2`,
- *    `google-smali-util`). The Dalvik disassembler used for smali output.
- *  * **Procyon** – `org.bitbucket.mstrobel:procyon-compilertools`. Used as an
- *    additional Java decompiler when the user's preference resolves to
- *    `procyon`.
- *
- * Calls to the external libraries are routed through a thin reflection layer
- * ([DecompilerBridge]) so the file compiles even when the runtime versions of
- * the libraries drift. Each engine is best-effort: if the library is missing
- * or its API has changed, the bridge returns `null` and the request is served
- * by the built-in [ClassFileAnalyzer] / [BytecodeDisassembler] fallback.
- *
- * All public functions are blocking and are intended to be called from a
- * background coroutine on `Dispatchers.IO`. Results are cached on disk under
- * `${java.io.tmpdir}/materials-decompiled-cache/` and re-used if the same
- * (archive, entry) tuple is requested again.
+ * Calls are blocking and must run on a background dispatcher. Results are cached on disk under
+ * the app's temporary directory.
  *
  * @author android_zero
  */
@@ -180,7 +162,8 @@ internal object ClassDecompilerService {
     val raw = GeneralPreferences.decompilerEngine.trim().lowercase()
     return when (raw) {
       "", "vineflower" -> "vineflower"
-      "fernflower", "jadx", "cfr" -> raw
+      "fernflower" -> "vineflower" // migrate the legacy preference to its maintained successor
+      "jadx", "cfr" -> raw
       else -> "vineflower"
     }
   }
