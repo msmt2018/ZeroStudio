@@ -21,8 +21,6 @@ import org.jetbrains.intellij.platform.gradle.tasks.GenerateParserTask
  */
 class GrammarKitConventionPlugin : Plugin<Project> {
   override fun apply(target: Project) {
-    target.pluginManager.apply("org.jetbrains.intellij.platform.grammarkit")
-
     val grammarRoot = target.rootProject.file("editor-core/flex")
     if (!grammarRoot.isDirectory) {
       target.logger.lifecycle(
