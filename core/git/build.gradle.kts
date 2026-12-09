@@ -1,20 +1,11 @@
 plugins {
-
-    id("com.android.application")
-    id("org.jetbrains.kotlin.android")
-//    id("kotlin-android-extensions")  //不能和kotlin-parcelize一起启用
-    id("kotlin-parcelize")
-    id("com.google.devtools.ksp")
-    id("androidx.room")
-//    kotlin("jvm") version "1.9.23"
-//    kotlin("plugin.serialization")  == id("org.jetbrains.kotlin.plugin.serialization")
-    id("org.jetbrains.kotlin.plugin.serialization")
-    id("org.jetbrains.kotlin.plugin.compose")
-
-    // err: The 'java' plugin has been applied, but it is not compatible with the Android plugins.
-//    id("io.ktor.plugin")
-
-
+    alias(libs.plugins.android.application)
+    alias(libs.plugins.kotlin.android)
+    alias(libs.plugins.kotlin.plugin.parcelize)
+    alias(libs.plugins.com.google.devtools.ksp)
+    alias(libs.plugins.androidx.room)
+    alias(libs.plugins.org.jetbrains.kotlin.plugin.serialization)
+    alias(libs.plugins.org.jetbrains.kotlin.plugin.compose)
 }
 val dbSchemaLocation="$projectDir/schemas"
 room {
@@ -33,13 +24,10 @@ android {
     val packageName = "com.zerostudio.idea.git"
 
     namespace = packageName  // 这个值和包名有所不同，但是最好把这个值和包名设成一样的 或 让此值在系统中唯一，绝对不要不同或相同包名的app拥有相同namespace！如果包名不同但此值相同，会删除已安装的app！或者冲突，安装失败。（R.string 那个R需要在这个作用域下运行）
-    compileSdk = 37
 
     defaultConfig {
         applicationId = packageName
         //ndk编译的库不能大于minSdk值，否则会不支持
-        minSdk = 26 //26，安卓8(Oreo, O)
-        targetSdk = 37
         versionCode = 136
         versionName = "1.1.5.10"
 
@@ -120,9 +108,6 @@ android {
         compose = true
         buildConfig = true  //不开这个不能用BuildConfig，我是为了用来获取versionName和versionCode
     }
-    composeOptions {
-        kotlinCompilerExtensionVersion = "1.5.15"
-    }
     packaging {
         resources {
             //别用 `excludes+=xxxxx` 语法，看着太像拼接字符串，实际上excludes是集合
@@ -161,8 +146,6 @@ android {
             useLegacyPackaging = true
         }
     }
-
-    ndkVersion = "26.3.11579264"
 }
 
 dependencies {
