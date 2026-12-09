@@ -10,6 +10,11 @@ plugins {
   alias(libs.plugins.org.jetbrains.kotlin.plugin.compose)
 }
 
+room {
+  // Room 2.8+ requires an explicit schema output directory for migration validation.
+  schemaDirectory("$projectDir/schemas")
+}
+
 extensions.configure<LibraryExtension> {
   namespace = "com.zerostudio.idea.git"
 
