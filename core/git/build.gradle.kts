@@ -29,9 +29,9 @@ extensions.configure<LibraryExtension> {
     buildConfigField("String", "APPLICATION_ID", "\"com.zerostudio.idea\"")
     buildConfigField("int", "VERSION_CODE", "136")
     // Preserve the module’s legacy version API while deriving the name from the repository version.
-    buildConfigField("String", "VERSION_NAME", "\\"${rootProject.version}\\"")
+    buildConfigField("String", "VERSION_NAME", "\"${rootProject.version}\"")
     // Must match the manifest provider authority and the resource value below.
-    buildConfigField("String", "FILE_PROVIDIER_AUTHORITY", "\\"com.zerostudio.idea.file_provider\\"")
+    buildConfigField("String", "FILE_PROVIDIER_AUTHORITY", "\"com.zerostudio.idea.file_provider\"")
     resValue("string", "file_provider_authority", "com.zerostudio.idea.file_provider")
 
     externalNativeBuild {
