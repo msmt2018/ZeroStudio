@@ -41,7 +41,7 @@
 
 
 # 保留jni包的东西，有可能在c里用，所以不能精简，要不然变量名就找不到了
--keep class com.zerostudio.idea.git.jni.** { *; }
+-keep class com.catpuppyapp.puppygit.jni.** { *; }
 
 # keep git24j package, else will crash immediate when running
 -keep class com.github.git24j.core.** { *; }
@@ -173,5 +173,5 @@
 -dontwarn sun.security.x509.X509CertImpl
 -dontwarn sun.security.x509.X509CertInfo
 
--dontwarn com.intellij.**
--dontwarn javax.swing.**
+# OpenPGP API: parcelables are exchanged with the provider app by class name
+-keep class org.openintents.openpgp.** { *; }

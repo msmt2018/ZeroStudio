@@ -86,7 +86,7 @@ find_library(LOG-LIB log)
 #include_directories(${my_include_path})
 # or
 target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE ${my_include_path})
-target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE ${my_jni_path}/src/git24j)
+target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE ${my_jni_path/src/git24j})
 
 target_compile_options(${CMAKE_PROJECT_NAME}
         PRIVATE

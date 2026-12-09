@@ -4,6 +4,15 @@ import com.zerostudio.idea.build.config.BuildConfig
 import com.zerostudio.idea.plugins.AndroidIDEAssetsPlugin
 import java.io.FileInputStream
 import java.util.Properties
+import javax.inject.Inject
+import org.gradle.api.DefaultTask
+import org.gradle.api.file.DirectoryProperty
+import org.gradle.api.file.FileSystemOperations
+import org.gradle.api.tasks.InputDirectory
+import org.gradle.api.tasks.OutputDirectory
+import org.gradle.api.tasks.PathSensitive
+import org.gradle.api.tasks.PathSensitivity
+import org.gradle.api.tasks.TaskAction
 
 plugins {
   id("com.zerostudio.idea.core-app")
@@ -19,6 +28,34 @@ plugins {
   alias(libs.plugins.org.jetbrains.kotlin.plugin.serialization)
 }
 
+abstract class StagePuppyGitAppSources : DefaultTask() {
+  @get:InputDirectory
+  @get:PathSensitive(PathSensitivity.RELATIVE)
+  abstract val sourceDirectory: DirectoryProperty
+
+  @get:OutputDirectory
+  abstract val outputDirectory: DirectoryProperty
+
+  @get:Inject
+  abstract val fileSystemOperations: FileSystemOperations
+
+  @TaskAction
+  fun stageSources() {
+    fileSystemOperations.sync {
+      from(sourceDirectory)
+      into(outputDirectory)
+      include("com/zerostudio/idea/git/**")
+      // These files are already compiled by :core:git.
+      exclude("com/zerostudio/idea/git/git/BranchNameAndTypeDto.kt")
+      exclude("com/zerostudio/idea/git/git/Upstream.kt")
+      exclude("com/zerostudio/idea/git/jni/**")
+      exclude("com/zerostudio/idea/git/utils/Lg2HomeUtils.kt")
+      exclude("com/zerostudio/idea/git/utils/cert/CertMan.kt")
+      exclude("com/zerostudio/idea/git/etc/CertSaver.kt")
+    }
+  }
+}
+
 val useIntelliJFernflower = providers.gradleProperty("zero.decompile.fernflower").orNull == "true"
 
 // Resource shrinking is enabled only in the dedicated audit invocation. Normal
@@ -30,6 +67,26 @@ val auditUnusedResourcesOnly =
     providers.gradleProperty("zero.audit.unusedResourcesOnly").orNull == "true"
 
 apply { plugin(AndroidIDEAssetsPlugin::class.java) }
+
+// PuppyGit keeps its Android-facing data, settings, utility and Compose UI
+// sources alongside the Git engine. core:git intentionally compiles only the
+// engine boundary to avoid a dependency cycle back to core:app. Stage the
+// remaining PuppyGit sources here so they are compiled in the application
+// module, where their app/UI dependencies and generated resources are available.
+val stagePuppyGitAppSources by tasks.registering(StagePuppyGitAppSources::class) {
+  sourceDirectory.set(rootProject.layout.projectDirectory.dir("core/git/src/main/java"))
+  outputDirectory.set(layout.buildDirectory.dir("generated/source/puppygit-app/main"))
+}
+
+// Register task-generated sources through the AGP Variant API. AGP 9.5
+// rejects Provider-backed directories added through android.sourceSets.
+androidComponents.onVariants { variant ->
+  variant.sources.java?.addGeneratedSourceDirectory(
+      stagePuppyGitAppSources,
+  ) { task ->
+    task.outputDirectory
+  }
+}
 
 buildscript {
   repositories {
@@ -181,6 +238,11 @@ dependencies {
   implementation(libs.common.utilcode)
   implementation(libs.common.glide)
   implementation(libs.common.jsoup)
+  // PuppyGit encoding detection is compiled from staged sources in :core:app.
+  implementation(libs.github.juniversalchardet)
+  // Runtime libraries used by the staged PuppyGit settings and hashing utilities.
+  implementation(libs.common.bcrypt)
+  implementation(libs.kotlinx.serialization.json)
   implementation(libs.common.kotlin.coroutines.android)
   implementation(libs.common.retrofit)
   implementation(libs.common.retrofit.gson)

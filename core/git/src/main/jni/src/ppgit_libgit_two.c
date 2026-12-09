@@ -199,11 +199,11 @@ JNIEXPORT jlong JNICALL J_MAKE_METHOD(LibgitTwo_jniClone)(JNIEnv *env, jclass ca
     git_checkout_options checkout_opts = GIT_CHECKOUT_OPTIONS_INIT;
     checkout_opts.checkout_strategy = GIT_CHECKOUT_SAFE;
     cloneOptions.checkout_opts = checkout_opts;
-    char *certfile="/storage/emulated/0/Android/data/com.zerostudio.idea.git/files/cafolder/399e7759.0";
-    char *capath="/storage/emulated/0/Android/data/com.zerostudio.idea.git/files/cafolder";
+    char *certfile="/storage/emulated/0/Android/data/com.catpuppyapp.puppygit/files/cafolder/399e7759.0";
+    char *capath="/storage/emulated/0/Android/data/com.catpuppyapp.puppygit/files/cafolder";
     char *syscapath="/system/etc/security/cacerts/";
     char *syscapath2="/system/etc/security/cacerts_google";
-    char *gitlabca="/storage/emulated/0/Android/data/com.zerostudio.idea.git/files/cafolder/gitlab.crt";
+    char *gitlabca="/storage/emulated/0/Android/data/com.catpuppyapp.puppygit/files/cafolder/gitlab.crt";
 
     ALOGE("before set cert path in libgit");
 
