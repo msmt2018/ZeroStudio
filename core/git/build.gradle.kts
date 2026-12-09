@@ -1,8 +1,13 @@
+import com.android.build.api.dsl.LibraryExtension
+
 plugins {
   alias(libs.plugins.android.library)
 }
 
-android {
+// Configure the public AGP 9 library DSL directly. The legacy Project.android
+// accessor resolves to BaseAppModuleExtension and is deprecated under
+// android.newDsl=true, which makes this script fail during Kotlin DSL compilation.
+extensions.configure<LibraryExtension> {
   namespace = "com.zerostudio.idea.git"
 
   defaultConfig {
