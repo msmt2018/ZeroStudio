@@ -15,6 +15,4 @@ import kotlinx.parcelize.Parcelize
 class TmpStatus(var beforeStatus: String = "",
                 var curStatus: String = "",
                 var nextStatus: String = ""
-) : Parcelable {
-
-}
+) : Parcelable
