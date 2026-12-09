@@ -29,7 +29,7 @@ import android.util.Log;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import com.catpuppyapp.puppygit.dev.DevFlagKt;
+import com.zerostudio.idea.git.dev.DevFlagKt;
 
 import java.util.ArrayList;
 import java.util.Collections;

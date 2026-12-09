@@ -5,5 +5,5 @@
     android:accessibilityFeedbackType="feedbackAllMask"
     android:notificationTimeout="0"
     android:canRetrieveWindowContent="false"
-    android:settingsActivity="com.catpuppyapp.puppygit.service.AutomationService"
+    android:settingsActivity="com.zerostudio.idea.git.service.AutomationService"
     android:description="@string/accessibility_service_description"/>

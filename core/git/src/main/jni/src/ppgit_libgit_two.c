@@ -199,11 +199,11 @@ JNIEXPORT jlong JNICALL J_MAKE_METHOD(LibgitTwo_jniClone)(JNIEnv *env, jclass ca
     git_checkout_options checkout_opts = GIT_CHECKOUT_OPTIONS_INIT;
     checkout_opts.checkout_strategy = GIT_CHECKOUT_SAFE;
     cloneOptions.checkout_opts = checkout_opts;
-    char *certfile="/storage/emulated/0/Android/data/com.catpuppyapp.puppygit/files/cafolder/399e7759.0";
-    char *capath="/storage/emulated/0/Android/data/com.catpuppyapp.puppygit/files/cafolder";
+    char *certfile="/storage/emulated/0/Android/data/com.zerostudio.idea/files/cafolder/399e7759.0";
+    char *capath="/storage/emulated/0/Android/data/com.zerostudio.idea/files/cafolder";
     char *syscapath="/system/etc/security/cacerts/";
     char *syscapath2="/system/etc/security/cacerts_google";
-    char *gitlabca="/storage/emulated/0/Android/data/com.catpuppyapp.puppygit/files/cafolder/gitlab.crt";
+    char *gitlabca="/storage/emulated/0/Android/data/com.zerostudio.idea/files/cafolder/gitlab.crt";
 
     ALOGE("before set cert path in libgit");
 
@@ -302,7 +302,7 @@ JNIEXPORT jstring JNICALL J_MAKE_METHOD(LibgitTwo_jniLineGetContent)(JNIEnv *env
 JNIEXPORT void JNICALL J_MAKE_METHOD(LibgitTwo_jniTestAccessExternalStorage)(JNIEnv *env, jclass callerJavaClass)
 {
     ALOGD("ccode: LibgitTwo_jniTestAccessExternalStorage() start\n");
-    FILE* file = fopen("/sdcard/puppygit-repos/hello.txt","w+");
+    FILE* file = fopen("/sdcard/zerostudio-repos/hello.txt","w+");
 
     if (file != NULL)
     {
