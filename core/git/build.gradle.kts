@@ -18,7 +18,16 @@ room {
 extensions.configure<LibraryExtension> {
   namespace = "com.zerostudio.idea.git"
 
+  buildFeatures {
+    buildConfig = true
+  }
+
   defaultConfig {
+    // Keep legacy PuppyGit constants available while this module is built as an Android library.
+    buildConfigField("String", "APPLICATION_ID", "\"com.zerostudio.idea\"")
+    buildConfigField("int", "VERSION_CODE", "136")
+    resValue("string", "file_provider_authority", "com.zerostudio.idea.file_provider")
+
     externalNativeBuild {
       cmake {
         arguments += listOf("-DANDROID_STL=none")
@@ -46,6 +55,9 @@ extensions.configure<LibraryExtension> {
 }
 
 dependencies {
+  // Font resources referenced by the retained PuppyGit Compose UI.
+  implementation(project(":core:resources"))
+
   // OpenPGP API, for sign commits by OpenKeychain or other provider apps
   implementation("com.github.open-keychain:openpgp-api:v11")
 
