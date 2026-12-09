@@ -20,6 +20,8 @@ extensions.configure<LibraryExtension> {
 
   buildFeatures {
     buildConfig = true
+    // AGP's project configuration disables generated resource values; this module needs resValue below.
+    resValues = true
   }
 
   defaultConfig {
