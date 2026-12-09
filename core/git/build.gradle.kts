@@ -1,7 +1,7 @@
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
-    alias(libs.plugins.kotlin.plugin.parcelize)
+    alias(libs.plugins.kotlin.parcelize)
     alias(libs.plugins.com.google.devtools.ksp)
     alias(libs.plugins.androidx.room)
     alias(libs.plugins.org.jetbrains.kotlin.plugin.serialization)
