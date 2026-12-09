@@ -234,6 +234,8 @@ dependencies {
   implementation(libs.common.utilcode)
   implementation(libs.common.glide)
   implementation(libs.common.jsoup)
+  // Staged PuppyGit Kotlin sources use OpenPGP API directly; core:git's implementation dependency is not exposed.
+  implementation("com.github.open-keychain:openpgp-api:v11")
   // PuppyGit encoding detection is compiled from staged sources in :core:app.
   implementation(libs.github.juniversalchardet)
   // Runtime libraries used by the staged PuppyGit settings and hashing utilities.
