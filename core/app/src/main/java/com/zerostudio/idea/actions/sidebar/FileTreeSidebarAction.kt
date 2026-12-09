@@ -28,13 +28,9 @@ import kotlin.reflect.KClass
  * Sidebar action for showing the file tree (项目文件树).
  *
  * 注: fragmentClass 指向 [GitProjectsFragment] — IDE 文件树核心 fragment,
- * 位于 `fragments/git/`, 顶部自带 git 操作 toolbar (branch switcher / refresh /
- * locate / collapse / expand / undo / redo) + 文件树操作 + 长按文件菜单触发 git 操作。
- * 这是真正在用的文件树实现; [com.zerostudio.idea.fragments.sidebar.FileTreeFragment]
- * 已淘汰, 仅作为备用方案保留。
- *
- * 完整 git UI (变更/历史/分支/远程 4 个 tab) 走单独的 [GitSidebarAction] 入口,
- * 与文件树页面相互独立。
+ * 位于 `fragments/git/`，保留项目文件树管理及文件树操作。
+ * Git 专用管理页面已移除；项目文件树不再提供独立的 Git UI 导航入口。
+ * [com.zerostudio.idea.fragments.sidebar.FileTreeFragment] 为旧备用实现。
  *
  * @author Akash Yadav
  */
