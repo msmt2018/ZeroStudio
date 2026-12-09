@@ -720,6 +720,7 @@ firebase-crashlytics = { id = "com.google.firebase.crashlytics", version.ref = "
 
 # kotlin相关
 kotlin-android = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }
+kotlin-parcelize = { id = "org.jetbrains.kotlin.plugin.parcelize", version.ref = "kotlin" }
 kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
 org-jetbrains-kotlin-plugin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
 org-jetbrains-kotlin-compose = { id = "org.jetbrains.compose", version = "1.12.2" }
