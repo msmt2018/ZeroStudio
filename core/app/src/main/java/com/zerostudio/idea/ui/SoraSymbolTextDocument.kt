@@ -73,7 +73,11 @@ internal class SoraSymbolTextDocument(
     override fun charAt(offset: Int): Char {
         val text = content() ?: return '\u0000'
         require(offset in 0 until text.length) { "Character offset is outside the document" }
-        return text.charAt(offset)
+        val position = text.indexer.getCharPosition(offset.coerceIn(0, text.length))
+        if (position.line !in 0 until text.lineCount) return '\u0000'
+        val column = position.column.coerceIn(0, text.getColumnCount(position.line))
+        if (column == text.getColumnCount(position.line)) return '\n'
+        return text.charAt(position.line, column)
     }
 
     override fun replace(start: Int, end: Int, replacement: String): Boolean {
