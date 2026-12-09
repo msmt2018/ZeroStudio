@@ -3,7 +3,7 @@ import com.android.build.api.dsl.LibraryExtension
 plugins {
   alias(libs.plugins.android.library)
   alias(libs.plugins.kotlin.android)
-  alias(libs.plugins.kotlin.parcelize)
+  id("kotlin-parcelize")
   alias(libs.plugins.com.google.devtools.ksp)
   alias(libs.plugins.androidx.room)
   alias(libs.plugins.org.jetbrains.kotlin.plugin.serialization)
