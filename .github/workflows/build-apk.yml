@@ -16,6 +16,13 @@ on:
     paths:
       - gradle/libs.versions.toml
       - renovate.json
+      - core/git/**
+      - core/resources/**
+      - core/app/**
+      - build-logic/**
+      - gradle/**
+      - settings.gradle.kts
+      - build.gradle.kts
   workflow_dispatch:
     inputs:
       build_type:

@@ -47,7 +47,6 @@ import com.zerostudio.idea.actions.sidebar.CloseProjectSidebarAction
 import com.zerostudio.idea.actions.sidebar.DataFileTreeSidebarAction
 import com.zerostudio.idea.actions.sidebar.EditorToolboxSidebarAction
 import com.zerostudio.idea.actions.sidebar.FileTreeSidebarAction
-import com.zerostudio.idea.actions.sidebar.GitSidebarAction
 import com.zerostudio.idea.actions.sidebar.PreferencesSidebarAction
 import com.zerostudio.idea.actions.sidebar.TerminalHostSidebarAction
 import com.zerostudio.idea.fragments.sidebar.EditorSidebarFragment
@@ -69,9 +68,6 @@ internal object EditorSidebarActions {
 
     @Suppress("KotlinConstantConditions")
     registry.registerAction(FileTreeSidebarAction(context, ++order))
-    // 完整 Git UI 容器 (diff/branches/history/changes/stash/conflict/
-    // repositories/settings/tags/interactive-rebase) — 与文件树页面相互独立。
-    registry.registerAction(GitSidebarAction(context, ++order))
     registry.registerAction(DataFileTreeSidebarAction(context, ++order))
     registry.registerAction(BuildVariantsSidebarAction(context, ++order))
     EditorToolboxActions.registerActions(context)

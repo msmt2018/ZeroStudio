@@ -84,6 +84,7 @@ import com.zerostudio.idea.preferences.internal.BuildPreferences
 import com.zerostudio.idea.projects.IProjectManager
 import com.zerostudio.idea.tasks.cancelIfActive
 import com.zerostudio.idea.tasks.runOnUiThread
+import com.zerostudio.idea.ui.SoraSymbolTextDocument
 import com.zerostudio.idea.ui.CodeEditorView
 import com.zerostudio.idea.ui.ContentTranslatingDrawerLayout
 import com.zerostudio.idea.ui.EditorBottomSheetOnboardingController

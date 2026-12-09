@@ -234,6 +234,8 @@ dependencies {
   implementation(libs.common.utilcode)
   implementation(libs.common.glide)
   implementation(libs.common.jsoup)
+  // Staged PuppyGit Kotlin sources use OpenPGP API directly; core:git's implementation dependency is not exposed.
+  implementation("com.github.open-keychain:openpgp-api:v11")
   // PuppyGit encoding detection is compiled from staged sources in :core:app.
   implementation(libs.github.juniversalchardet)
   // Runtime libraries used by the staged PuppyGit settings and hashing utilities.
@@ -253,6 +255,14 @@ dependencies {
   implementation("io.coil-kt:coil:2.7.0")
   // MarkdownRender uses Coil 2.x animated GIF/ImageDecoder implementations.
   implementation("io.coil-kt:coil-gif:2.7.0")
+  // PuppyGit's staged Compose image helpers still use Coil 2 Compose and SVG decoders.
+  implementation("io.coil-kt:coil-compose:2.7.0")
+  implementation("io.coil-kt:coil-svg:2.7.0")
+  // PuppyGit's optional HTTP Git service sources are staged into this app source set.
+  implementation("io.ktor:ktor-server-core:3.2.2")
+  implementation("io.ktor:ktor-server-netty:3.2.2")
+  implementation("io.ktor:ktor-serialization-kotlinx-json:3.2.2")
+  implementation("io.ktor:ktor-server-content-negotiation:3.2.2")
   // 【图片预览】Coil 3.x —— 用于 SVG / 位图 / GIF 解码 (ImagePreviewFragment).
   // 跟上面 coil 2.x 互不干扰, 各自走自己的 ImageLoader.
   implementation(libs.io.coil.core)
