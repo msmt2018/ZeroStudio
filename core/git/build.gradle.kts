@@ -31,8 +31,9 @@ extensions.configure<LibraryExtension> {
   sourceSets {
     getByName("main") {
       java {
-        setSrcDirs(listOf("src/main/java"))
-        include("com/github/git24j/core/**")
+        // AGP 9 exposes Java source directories as a mutable directory set.
+        // Point directly at Git24j's package tree to compile only this library's Java sources.
+        directories.add(file("src/main/java/com/github/git24j/core"))
       }
       jniLibs.srcDir("src/main/jniLibs")
     }
