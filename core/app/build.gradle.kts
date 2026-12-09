@@ -45,13 +45,9 @@ abstract class StagePuppyGitAppSources : DefaultTask() {
       from(sourceDirectory)
       into(outputDirectory)
       include("com/zerostudio/idea/git/**")
-      // These files are already compiled by :core:git.
-      exclude("com/zerostudio/idea/git/git/BranchNameAndTypeDto.kt")
-      exclude("com/zerostudio/idea/git/git/Upstream.kt")
-      exclude("com/zerostudio/idea/git/jni/**")
-      exclude("com/zerostudio/idea/git/utils/Lg2HomeUtils.kt")
-      exclude("com/zerostudio/idea/git/utils/cert/CertMan.kt")
-      exclude("com/zerostudio/idea/git/etc/CertSaver.kt")
+      // Only Git24j's Java API and native libgit2 bridge are compiled by :core:git.
+      // All PuppyGit Kotlin sources stay in the application module so their
+      // references to app utilities, generated resources and UI remain local.
     }
   }
 }
