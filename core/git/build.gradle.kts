@@ -2,17 +2,18 @@ import com.android.build.api.dsl.LibraryExtension
 
 plugins {
   alias(libs.plugins.android.library)
+  alias(libs.plugins.kotlin.android)
+  alias(libs.plugins.kotlin.parcelize)
+  alias(libs.plugins.com.google.devtools.ksp)
+  alias(libs.plugins.androidx.room)
+  alias(libs.plugins.org.jetbrains.kotlin.plugin.serialization)
+  alias(libs.plugins.org.jetbrains.kotlin.plugin.compose)
 }
 
-// Configure the public AGP 9 library DSL directly. The legacy Project.android
-// accessor resolves to BaseAppModuleExtension and is deprecated under
-// android.newDsl=true, which makes this script fail during Kotlin DSL compilation.
 extensions.configure<LibraryExtension> {
   namespace = "com.zerostudio.idea.git"
 
   defaultConfig {
-    // Keep the native Git bridge aligned with the ABI set configured by
-    // AndroidModuleConf (armeabi-v7a, arm64-v8a and x86_64).
     externalNativeBuild {
       cmake {
         arguments += listOf("-DANDROID_STL=none")
@@ -29,9 +30,6 @@ extensions.configure<LibraryExtension> {
 
   sourceSets {
     getByName("main") {
-      // This module owns only the Git24j Java binding and the native libgit2
-      // bridge. PuppyGit's Android-facing Kotlin sources are staged into
-      // :core:app, where their application resources and services live.
       java {
         setSrcDirs(listOf("src/main/java"))
         include("com/github/git24j/core/**")
@@ -42,6 +40,82 @@ extensions.configure<LibraryExtension> {
 }
 
 dependencies {
-  // Git24j uses javax.annotation annotations on its public Java API.
-  implementation(libs.google.findbugs.jsr305)
+  // OpenPGP API, for sign commits by OpenKeychain or other provider apps
+  implementation("com.github.open-keychain:openpgp-api:v11")
+
+  // file encoding detector
+  implementation("com.github.albfernandez:juniversalchardet:2.5.0")
+
+  // Sora/editor related dependencies retained from the original module
+  implementation("org.eclipse.jdt:org.eclipse.jdt.annotation:2.3.100")
+  implementation("org.jruby.joni:joni:2.2.6")
+  implementation("com.google.code.gson:gson:2.13.1")
+  implementation("org.snakeyaml:snakeyaml-engine:2.10")
+
+  // Temporary Markdown dependencies
+  val markwonVersion = "4.6.2"
+  val coilVersion = "2.7.0"
+  implementation("androidx.appcompat:appcompat:1.7.1")
+  implementation("io.noties.markwon:core:$markwonVersion")
+  implementation("io.noties.markwon:ext-strikethrough:$markwonVersion")
+  implementation("io.noties.markwon:ext-tables:$markwonVersion")
+  implementation("io.noties.markwon:html:$markwonVersion")
+  implementation("io.noties.markwon:linkify:$markwonVersion")
+  implementation("io.noties.markwon:ext-tasklist:$markwonVersion")
+  implementation("com.github.jeziellago:Markwon:58aa5aba6a")
+
+  // File manager image thumbnails
+  implementation("io.coil-kt:coil:$coilVersion")
+  implementation("io.coil-kt:coil-compose:$coilVersion")
+  implementation("io.coil-kt:coil-gif:$coilVersion")
+  implementation("io.coil-kt:coil-svg:$coilVersion")
+
+  // Ktor server (git pull/push API)
+  val ktorVersion = "3.2.2"
+  implementation("io.ktor:ktor-server-core:$ktorVersion")
+  implementation("io.ktor:ktor-server-netty:$ktorVersion")
+  implementation("io.ktor:ktor-serialization-kotlinx-json:$ktorVersion")
+  implementation("io.ktor:ktor-server-content-negotiation:$ktorVersion")
+
+  implementation("at.favre.lib:bcrypt:0.10.2")
+  implementation("androidx.documentfile:documentfile:1.1.0")
+
+  val lifecycleVersion = "2.10.0"
+  implementation("androidx.lifecycle:lifecycle-runtime-compose:$lifecycleVersion")
+  implementation("androidx.lifecycle:lifecycle-runtime-ktx:$lifecycleVersion")
+
+  // Room
+  val room_version = "2.8.4"
+  implementation("androidx.room:room-runtime:$room_version")
+  annotationProcessor("androidx.room:room-compiler:$room_version")
+  ksp("androidx.room:room-compiler:$room_version")
+  implementation("androidx.room:room-ktx:$room_version")
+
+  implementation("com.google.code.findbugs:jsr305:3.0.2")
+  implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.11.0")
+  implementation("androidx.navigation:navigation-compose:2.9.8")
+
+  // Splash screen
+  implementation("androidx.core:core-splashscreen:1.2.0")
+
+  // Compose dependencies
+  val composeBom = platform("androidx.compose:compose-bom:2025.07.00")
+  coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
+  implementation("androidx.core:core-ktx:1.18.0")
+  implementation("androidx.activity:activity-compose:1.13.0")
+  implementation(composeBom)
+  implementation("androidx.compose.ui:ui")
+  implementation("androidx.compose.ui:ui-graphics")
+  implementation("androidx.compose.ui:ui-tooling-preview")
+  implementation("androidx.compose.material3:material3")
+  implementation("androidx.compose.material:material-icons-extended")
+
+  testImplementation(composeBom)
+  testImplementation("junit:junit:4.13.2")
+  androidTestImplementation("androidx.test.ext:junit:1.3.0")
+  androidTestImplementation("androidx.test.espresso:espresso-core:3.7.0")
+  androidTestImplementation(composeBom)
+  androidTestImplementation("androidx.compose.ui:ui-test-junit4")
+  debugImplementation("androidx.compose.ui:ui-tooling")
+  debugImplementation("androidx.compose.ui:ui-test-manifest")
 }
