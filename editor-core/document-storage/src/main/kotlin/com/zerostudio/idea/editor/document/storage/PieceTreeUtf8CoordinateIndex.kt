@@ -143,8 +143,7 @@ class PieceTreeUtf8CoordinateIndex internal constructor(
     return checkpoints[high.coerceAtLeast(0)]
   }
 
-  private val eolByteLength: Long
-    get() = eol.toByteArray(Charsets.UTF_8).size.toLong()
+  private val eolByteLength: Long = utf8Length(eol)
 
   private fun columnToUtf8Byte(
     text: String,
