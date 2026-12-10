@@ -183,7 +183,7 @@ interface EditorDocument : AutoCloseable {
   val metadata: DocumentMetadata
   val byteLength: Long
   val lineCount: Long
-  val isDirty: Boolean
+  val isDirty: Boolean get() = history.state.isDirty
   val history: DocumentHistory
   val canUndo: Boolean get() = history.state.canUndo
   val canRedo: Boolean get() = history.state.canRedo
