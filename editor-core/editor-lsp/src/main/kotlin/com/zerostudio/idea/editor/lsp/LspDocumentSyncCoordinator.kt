@@ -7,7 +7,7 @@ import com.zerostudio.idea.editor.api.model.DocumentId
 import com.zerostudio.idea.editor.lsp.model.LspDocumentChangePlan
 import com.zerostudio.idea.editor.lsp.model.LspDocumentOpenPlan
 import com.zerostudio.idea.editor.lsp.model.LspDocumentSyncAdapter
-import com.zerostudio.idea.editor.lsp.model.LspDocumentSyncMode
+import com.zerostudio.idea.editor.lsp.model.LspDocumentSyncSettings
 import org.eclipse.lsp4j.services.LanguageServer
 import java.util.concurrent.ConcurrentHashMap
 
@@ -19,8 +19,7 @@ class LspDocumentSyncCoordinator(
   private val server: LanguageServer,
   private val uriMapper: LspDocumentUriMapper,
   private val maxDocumentSyncBytes: Long,
-  private val syncMode: LspDocumentSyncMode,
-  private val supportsSaveNotification: Boolean = true,
+  private val syncSettings: LspDocumentSyncSettings,
 ) {
   private val openedDocuments = ConcurrentHashMap.newKeySet<String>()
 
@@ -35,12 +34,16 @@ class LspDocumentSyncCoordinator(
   ): LspDocumentOpenPlan {
     val uri = uriMapper.toServerUri(documentId)?.toString()
       ?: return LspDocumentOpenPlan.Deferred("Document has no URI accessible to this language server")
+    if (!syncSettings.openClose) {
+      check(openedDocuments.add(uri)) { "Document is already open in this LSP session: $uri" }
+      return LspDocumentOpenPlan.NotRequired
+    }
     val plan = LspDocumentSyncAdapter.createDidOpen(
       uri = uri,
       languageId = languageId,
       snapshot = snapshot,
       maxBytes = maxDocumentSyncBytes,
-      mode = syncMode,
+      mode = syncSettings.mode,
     )
     if (plan is LspDocumentOpenPlan.Ready) {
       check(openedDocuments.add(uri)) { "Document is already open in this LSP session: $uri" }
@@ -64,7 +67,7 @@ class LspDocumentSyncCoordinator(
       uri = uri,
       transaction = transaction,
       snapshotBeforeEdit = snapshotBeforeEdit,
-      mode = syncMode,
+      mode = syncSettings.mode,
       snapshotAfterEdit = snapshotAfterEdit,
       maxBytes = maxDocumentSyncBytes,
     )
@@ -75,7 +78,7 @@ class LspDocumentSyncCoordinator(
   }
 
   fun save(documentId: DocumentId) {
-    if (!supportsSaveNotification) return
+    if (!syncSettings.supportsSaveNotification) return
     val uri = uriMapper.toServerUri(documentId)?.toString() ?: return
     if (uri in openedDocuments) {
       server.textDocumentService.didSave(LspDocumentSyncAdapter.createDidSave(uri))
@@ -84,7 +87,7 @@ class LspDocumentSyncCoordinator(
 
   fun close(documentId: DocumentId) {
     val uri = uriMapper.toServerUri(documentId)?.toString() ?: return
-    if (openedDocuments.remove(uri)) {
+    if (openedDocuments.remove(uri) && syncSettings.openClose) {
       server.textDocumentService.didClose(LspDocumentSyncAdapter.createDidClose(uri))
     }
   }
