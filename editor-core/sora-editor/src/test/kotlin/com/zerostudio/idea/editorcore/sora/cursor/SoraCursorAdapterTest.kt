@@ -75,6 +75,57 @@ class SoraCursorAdapterTest {
   }
 
   @Test
+  fun mapsNonBmpUtf16ColumnsToCanonicalUtf8ByteOffsets() {
+    val content = Content("a😀b")
+    val soraCursor = Cursor(content)
+    soraCursor.setLeft(0, 1)
+    soraCursor.setRight(0, 3)
+    soraCursor.setSelectionDirection(Cursor.DIRECTION_LTR)
+
+    val mapper = object : SoraCursorCoordinateMapper {
+      override val documentVersion = DocumentVersion(8)
+      override fun toDocumentOffset(position: SoraCursorPosition): TextOffset {
+        require(position.line == 0)
+        return TextOffset(
+          when (position.columnUtf16) {
+            0 -> 0L
+            1 -> 1L
+            3 -> 5L
+            4 -> 6L
+            else -> error("Position splits a Unicode scalar")
+          },
+        )
+      }
+
+      override fun toSoraPosition(offset: TextOffset): SoraCursorPosition =
+        SoraCursorPosition(
+          0,
+          when (offset.byteOffset) {
+            0L -> 0
+            1L -> 1
+            5L -> 3
+            6L -> 4
+            else -> error("Offset splits a UTF-8 scalar")
+          },
+        )
+    }
+
+    val adapter = SoraCursorAdapter()
+    val state = adapter.read(
+      soraCursor,
+      EditorCursorId("primary"),
+      mapper,
+      DocumentVersion(8),
+    )
+    assertEquals(TextOffset(1), state.anchor)
+    assertEquals(TextOffset(5), state.active)
+
+    adapter.write(soraCursor, state, mapper, DocumentVersion(8))
+    assertEquals(1, soraCursor.getLeftColumn())
+    assertEquals(3, soraCursor.getRightColumn())
+  }
+
+  @Test
   fun rejectsStaleCoordinateMapperBeforeReadingOrWriting() {
     val content = Content("abc")
     val soraCursor = Cursor(content)
