@@ -103,6 +103,14 @@ class EditTransaction(
       .thenBy { it.range.end.byteOffset },
   )
 
+  /**
+   * Deterministic mutation order for offset-based storage engines. Applying edits from the
+   * greatest offset to the smallest prevents an earlier replacement from shifting the offsets
+   * of edits that have not yet been applied. The transaction remains canonically sorted in
+   * [edits] for validation, equality and diagnostics.
+   */
+  val editsInApplicationOrder: List<TextEdit> = this.edits.asReversed()
+
   init {
     require(this.edits.isNotEmpty())
     for (index in 1 until this.edits.size) {
