@@ -156,9 +156,7 @@ class LspServerTransportFactory(
           onStderrLine,
         )
       } else {
-        val bridge = connection.termuxBridge()
-        termuxLauncher.launch(bridge)
-        connectSocket(connection.host, connection.port, null)
+        connectSocket(connection.host, connection.port, connection.termuxBridge())
       }
     }
   }
