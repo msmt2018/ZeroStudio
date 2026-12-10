@@ -744,3 +744,16 @@ Added `SoraContentCursorCoordinateMapper` in `:editor-core:sora-editor`. This is
 - Tests cover non-BMP characters, CRLF gaps, line boundaries, invalid Unicode boundaries, stale Sora content and line-table invariants.
 
 The remaining integration is deliberately narrow: the host must obtain the line-start offsets from the exact Piece Tree snapshot/window and construct this mapper with the matching `DocumentVersion`. The mapper does not own the snapshot and does not make Sora `Content` authoritative. The Piece Tree-backed host wiring and Android/device verification remain pending.
+
+
+### 18.6 Atomic multi-cursor transaction planning (2026-12-11)
+
+Added production API implementation in `editor-api/document/MultiCursorEditPlanner.kt`:
+
+- Coalesces duplicate carets and overlapping selections through the existing `EditorCursorSet.coalescedForEditing()` implementation before creating edits.
+- Preserves adjacent non-empty selections as separate operations.
+- Supports a shared replacement or a per-effective-cursor replacement callback, invoked once in deterministic document order.
+- Produces one `MultiCursorEditPlan` containing the original cursor set, effective cursor set and one `EditTransaction` bound to the caller's expected document version.
+- `EditTransaction.editsInApplicationOrder` exposes descending-offset application order while retaining the canonical ascending `edits` list for validation and diagnostics.
+
+The planner does not mutate the document. The storage-backed `EditorDocument.apply` implementation must consume the transaction atomically, record one history entry, return the actual edit delta, and let the session rebase effective cursors from that delta. This API and its unit tests do not claim that the concrete document transaction coordinator or cursor rebasing is already wired.
