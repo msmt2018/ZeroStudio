@@ -22,6 +22,14 @@ class TextEncodingApiTest {
   }
 
   @Test
+  fun descriptorUsesRealCharsetEncoderMetrics() {
+    val descriptor = (registry.resolve("UTF-8") as TextEncodingResolution.Found).descriptor
+    val encoder = registry.charset(descriptor.id)!!.newEncoder()
+    assertEquals(encoder.averageBytesPerChar(), descriptor.averageBytesPerCharacter)
+    assertEquals(encoder.maxBytesPerChar(), descriptor.maximumBytesPerCharacter)
+  }
+
+  @Test
   fun detectionInputDefensivelyCopiesBoundedSample() {
     val bytes = byteArrayOf(0x41, 0x42)
     val input = EncodingDetectionInput(bytes, 2, true)
