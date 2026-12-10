@@ -192,7 +192,7 @@ class EditorCursorSet(
    *
    * Non-empty overlapping ranges and duplicate carets are merged. Adjacent non-empty ranges are
    * kept separate. If a merged group contains the primary cursor, its identity and selection
-   * direction are retained; otherwise the earliest cursor in stable input order owns the result.
+   * direction are retained; otherwise the first cursor in document-order sorting owns the result.
    */
   fun coalescedForEditing(): EditorCursorSet {
     if (cursors.size < 2) return this
