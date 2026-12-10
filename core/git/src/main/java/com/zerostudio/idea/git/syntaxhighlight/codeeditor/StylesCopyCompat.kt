@@ -45,7 +45,7 @@ fun Styles.copy(): Styles {
         val counts = ConcurrentHashMap<Class<*>, MutableInt>()
         source.forEach { lineStyle ->
             val newLineStyle = LineStyles(lineStyle.line)
-            repeat(lineStyle.elementCount) { index ->
+            repeat(lineStyle.getElementCount()) { index ->
                 val original = lineStyle.getElementAt(index)
                 val clone: LineAnchorStyle = when (original) {
                     is LineBackground -> original.copy()
