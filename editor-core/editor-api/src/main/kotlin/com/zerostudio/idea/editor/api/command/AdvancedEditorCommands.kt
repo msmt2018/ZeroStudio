@@ -35,6 +35,10 @@ sealed interface AdvancedEditorCommand : EditorCommand {
   data class InsertSnippet(val snippetId: String) : AdvancedEditorCommand
   data class ReplaceSelections(val text: CharSequence) : AdvancedEditorCommand
   data class SelectRange(val range: TextRange, val additive: Boolean = false) : AdvancedEditorCommand
+  /** Adds a secondary caret at a document byte offset; the session allocates a stable cursor ID. */
+  data class AddCursorAt(val offset: TextOffset, val makePrimary: Boolean = false) : AdvancedEditorCommand
+
+  @Deprecated("Use AddCursorAt or EditorCommand.AddCursor with an explicit stable ID")
   data class AddCursor(val offset: TextOffset) : AdvancedEditorCommand
   data class ExecuteLspCommand(val commandId: String, val arguments: List<Any?> = emptyList()) : AdvancedEditorCommand
 }
