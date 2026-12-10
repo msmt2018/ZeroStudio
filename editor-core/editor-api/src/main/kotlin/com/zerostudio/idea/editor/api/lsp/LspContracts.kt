@@ -88,10 +88,8 @@ interface LspClientEventHandler {
   fun applyWorkspaceEdit(params: org.eclipse.lsp4j.ApplyWorkspaceEditParams):
     CompletableFuture<org.eclipse.lsp4j.ApplyWorkspaceEditResponse>
 
-  fun registerCapability(params: org.eclipse.lsp4j.RegistrationParams): CompletableFuture<Void> =
-    CompletableFuture.completedFuture(null)
-  fun unregisterCapability(params: org.eclipse.lsp4j.UnregistrationParams): CompletableFuture<Void> =
-    CompletableFuture.completedFuture(null)
+  fun registerCapability(params: org.eclipse.lsp4j.RegistrationParams): CompletableFuture<Void>
+  fun unregisterCapability(params: org.eclipse.lsp4j.UnregistrationParams): CompletableFuture<Void>
   fun configuration(params: org.eclipse.lsp4j.ConfigurationParams): CompletableFuture<List<Any>> =
     CompletableFuture.completedFuture(emptyList())
   fun workspaceFolders(): CompletableFuture<List<org.eclipse.lsp4j.WorkspaceFolder>> =
