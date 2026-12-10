@@ -454,3 +454,24 @@ API 已定义完整坐标契约，但当前没有宣称 Piece Tree 动态坐标�
 - `EditorDocument.apply` 使用 `EditApplyResult` 明确区分成功、版本冲突、拒绝和执行失败。
 - undo/redo 使用 `HistoryOperationResult` 区分成功、历史不可用和执行失败；并暴露 canUndo/canRedo 状态。
 - 快照读取默认限制为 256 KiB，调用方可以指定更小的有界窗口；实现必须在 Unicode scalar 边界截断，并返回实际范围与完整性标记。
+
+
+### 12.5 语言服务 API 覆盖扩展
+
+新增 `language/LanguageFeatureModels.kt`，并扩展 `LanguageSession`：
+- Hover：纯文本/Markdown 内容块和可选范围。
+- SignatureHelp：触发类型、触发字符、活动签名和参数索引约束。
+- CompletionList：不完整列表标记、补全项 resolve。
+- DocumentHighlights、SelectionRanges。
+- FormatOnType。
+- CodeAction resolve。
+- PrepareRename 和 WorkspaceEdit rename proposal。
+- LanguageCapabilities 对应增加 completion resolve、document highlights、selection ranges、format-on-type、code action resolve 和 prepare-rename 能力位。
+
+新增能力不等于已接入具体语言服务器；实际请求必须在 `editor-lsp` 使用 LSP4J 对应的 TextDocumentService/WorkspaceService 方法，检查 ServerCapabilities、取消过期请求并把结果映射为 Editor API 类型。
+
+### 12.6 引擎和光标状态不变量
+
+- `EngineCapabilities` 的 supported/experimental/unsupported 集合必须两两互斥。
+- `EditorCursorState` 最多允许一个显式 primary selection，且必须与 primarySelectionIndex 一致。
+- 对上述不变量增加单元测试，防止状态声明互相矛盾。
