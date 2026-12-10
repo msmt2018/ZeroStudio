@@ -53,7 +53,7 @@ extensions.configure<LibraryExtension> {
       java {
         // AGP 9 exposes Java source directories as a mutable directory set.
         // Replace the default source root with explicit package roots so the
-        // vendored Sora implementation is not compiled alongside build-deps:editor.
+        // Sora implementation is compiled only from :editor-core:sora-editor.
         // Keep the remaining local Java/Kotlin packages and PuppyGit bridge sources.
         directories.clear()
         directories.addAll(
