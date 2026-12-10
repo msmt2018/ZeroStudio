@@ -21,7 +21,7 @@ data class LargeDocumentPolicy(
 ) {
   init {
     require(largeDocumentThresholdBytes > 0L)
-    require(pageSizeBytes > 0)
+    require(pageSizeBytes >= 4) { "Page size must fit at least one UTF-8 Unicode scalar" }
     require(maxCachedPageBytes >= pageSizeBytes)
     require(maxReadWindowBytes >= pageSizeBytes)
     require(compactGarbageThresholdBytes > 0L)
@@ -38,7 +38,15 @@ data class DocumentStorageStatistics(
   val cachedPageCount: Int,
   val pieceCount: Int,
   val version: DocumentVersion,
-)
+) {
+  init {
+    require(logicalByteLength >= 0L)
+    require(residentTextBytes >= 0L)
+    require(cachedPageBytes >= 0L)
+    require(cachedPageCount >= 0)
+    require(pieceCount >= 0)
+  }
+}
 
 data class DocumentWindow(
   val documentId: DocumentId,
@@ -47,7 +55,15 @@ data class DocumentWindow(
   val actualRange: TextRange,
   val text: String,
   val isComplete: Boolean,
-)
+) {
+  init {
+    require(actualRange.start.byteOffset >= requestedRange.start.byteOffset)
+    require(actualRange.end.byteOffset <= requestedRange.end.byteOffset)
+    require(!isComplete || actualRange == requestedRange) {
+      "A complete window must cover the entire requested range"
+    }
+  }
+}
 
 /** Streaming save never requires materializing the complete document as one String or byte array. */
 interface StreamingDocumentWriter {
