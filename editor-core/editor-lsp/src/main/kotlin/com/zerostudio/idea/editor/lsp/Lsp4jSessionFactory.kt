@@ -3,13 +3,14 @@ package com.zerostudio.idea.editor.lsp
 import com.zerostudio.idea.editor.api.lsp.LspConnectionFactory
 import com.zerostudio.idea.editor.api.lsp.LspServerLaunchSpec
 import com.zerostudio.idea.editor.api.lsp.LspSession
+import com.zerostudio.idea.editor.lsp.client.Lsp4jClientConnector
 import com.zerostudio.idea.editor.lsp.client.ProcessLspTransport
 import org.eclipse.lsp4j.InitializeParams
 import org.eclipse.lsp4j.services.LanguageClient
 
-/** Creates a stdio-backed session. Workspace trust checks must happen before this call. */
+/** Creates a stdio-backed LSP4J session. Workspace trust checks must happen before this call. */
 class Lsp4jSessionFactory(
-  private val connectionFactory: LspConnectionFactory,
+  private val connectionFactory: LspConnectionFactory = Lsp4jClientConnector(),
 ) {
   fun launch(
     spec: LspServerLaunchSpec,
