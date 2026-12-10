@@ -269,7 +269,9 @@ Compose UI ──> editor-api <── editor-model
 本次不宣称已完成所有语言服务器功能、100 MiB LSP 全量同步或 Compose 编辑器 UI。
 
 
-## 10.1 当前分支已落地的第一批代码
+## 10. 当前实现状态
+
+### 10.1 当前分支已落地的第一批代码
 
 以下是当前 PR 分支已提交的代码，不等同于所有里程碑完成：
 
@@ -302,7 +304,7 @@ Compose UI ──> editor-api <── editor-model
 5. **传输健壮性**：进程退出观察、退出码、启动超时、请求超时、stderr 限流、消息大小限制、崩溃重启与会话隔离。
 6. **客户端完整回调**：将 applyEdit 接入多文档事务协调器；实现 showMessage/showDocument/configuration/workspaceFolders/progress 和 refresh 回调的 UI/工作区处理。
 7. **测试**：LSP4J loopback client/server、stdio fixture server、初始化、能力协商、请求取消、文档增量同步、WorkspaceEdit、服务器退出与重启。
-8. **构建验证**：运行 editor-api、editor-lsp-model、editor-lsp-client、editor-lsp 的 Gradle compile/test；当前 PR 尚无本轮提交对应的 GitHub Actions check run，因此不能宣称构建通过。
+8. **构建验证**：已新增 `.github/workflows/editor-core-validation.yml`，覆盖 editor-api、editor-lsp-model、editor-lsp-client、editor-lsp 的 compile/test；当前 PR head 尚未返回 check run，因此不能宣称构建通过。
 
 ## 10.3 当前状态标签
 
