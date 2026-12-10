@@ -80,8 +80,9 @@ the current storage adapter's separate `ArrayDeque` undo/redo implementation is 
 | Capability | Current evidence | Status | Required next work |
 |---|---|---|---|
 | Language identity and capability model | `LanguageDescriptor`, `LanguageCapabilities` | CONTRACT | Provider registration and real capability discovery |
-| Document symbols API | `DocumentSymbol` and versioned `SymbolResolutionProvider` contracts | CONTRACT | Implement provider registry and Tree-sitter/ATS adapter in `editor-analysis` |
-| Legacy `TreeSitterSymbolResolver` | Still located at `editor/impl/src/main/java/com/zerostudio/idea/actions/code/jumpsymbol/TreeSitterSymbolResolver.kt`; coupled to Android Context, legacy ANTLR Java/Kotlin parsers and old Tree-sitter provider | BLOCKED | Rewrite against new snapshot/provider contracts; destination is `editor-core/editor-analysis`; do not copy old implementation or expose legacy SymbolInfo |
+| Document symbols API | `DocumentSymbol`, versioned `DocumentSymbolProvider` contracts and deeply immutable result model | CONTRACT | Implement concrete Tree-sitter/ATS providers and grammar fixtures |
+| New symbol resolver routing | `editor-core/editor-analysis/DocumentSymbolResolverImpl.kt` selects providers by language/priority, validates document/version/ranges/budget, defers close during active requests; unit tests added | PARTIAL | Add real Tree-sitter/ATS providers and run analysis module CI |
+| Legacy `TreeSitterSymbolResolver` | Still located at `editor/impl/src/main/java/com/zerostudio/idea/actions/code/jumpsymbol/TreeSitterSymbolResolver.kt`; coupled to Android Context, legacy ANTLR Java/Kotlin parsers and old Tree-sitter provider | BLOCKED | Replace old call sites with snapshot-based provider pipeline in `editor-core/editor-analysis`; do not copy old implementation or expose legacy SymbolInfo |
 | Tree-sitter runtime adapter | `editor-treesitter` module is registered, but no complete provider implementation was verified | MISSING | Parser/grammar lifecycle, bounded snapshot input and versioned tree management |
 | ATS/TSH symbol extraction | `editor-language-ats` module is registered; no complete symbol provider verified | MISSING | Implement query/capture-to-symbol mapping with provenance and range validation |
 | Outline hierarchy and incremental refresh | API models exist | CONTRACT | Incremental affected-range recomputation and stale-result rejection |
@@ -110,7 +111,7 @@ the current storage adapter's separate `ArrayDeque` undo/redo implementation is 
 | LSP integration tests | Transport and mapping tests exist | PARTIAL | Real LSP4J loopback and child-process fixtures |
 | 100 MiB benchmark suite | No accepted device benchmark report verified | MISSING | Add repeatable benchmark dataset and heap/PSS/latency thresholds |
 | Android instrumentation | No current-head device evidence verified | MISSING | IME, touch, lifecycle and storage-provider tests |
-| Editor API CI workflow | `.github/workflows/editor-core-validation.yml` exists | PARTIAL | Verify latest PR head run; extend to symbol resolver and runtime history tests |
+| Editor API CI workflow | `.github/workflows/editor-core-validation.yml` now includes editor-analysis unit tests and Kotlin compilation | PARTIAL | Verify latest PR head run; add runtime history and concrete Tree-sitter provider tests |
 
 ## 8. Ordered implementation priorities
 
@@ -122,7 +123,7 @@ the current storage adapter's separate `ArrayDeque` undo/redo implementation is 
 - Preserve source EOL distribution and final newline without normalization loss.
 
 ### P1 — Complete public symbol and analysis pipeline
-- Implement `DocumentSymbolResolver` registry in `editor-analysis`.
+- Implemented the initial `DocumentSymbolResolverImpl` registry and stale-result validation in `editor-analysis`.
 - Rewrite/migrate the legacy symbol resolver to new snapshot-based provider contracts.
 - Add Tree-sitter parser lifecycle and ATS/TSH symbol extraction adapters.
 - Publish versioned symbols and reject stale/partial results accurately.
