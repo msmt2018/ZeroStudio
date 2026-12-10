@@ -159,8 +159,8 @@ class LspServerDefinitionStore(
       ?.let(::jsonString)
       ?: ""
     return template
-      .replace("\"{{name}}\", jsonString(command))
-      .replace("\"{{extension}}\", extensionValue)
+      .replace("\"{{name}}\"", jsonString(command))
+      .replace("\"{{extension}}\"", extensionValue)
       .replace("{{name}}", command)
       .replace("{{extension}}", normalizedExtension.orEmpty())
   }
