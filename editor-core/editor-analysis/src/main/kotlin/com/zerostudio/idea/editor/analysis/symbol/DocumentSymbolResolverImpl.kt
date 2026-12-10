@@ -68,8 +68,9 @@ class DocumentSymbolResolverImpl(
   private fun acquireCandidates(request: SymbolResolutionRequest): List<DocumentSymbolProvider> =
     lock.withLock {
       check(!closeRequested) { "Document symbol resolver is closed" }
+      val compatible = providers.filter { it.supports(request.language) }
       activeRequests++
-      providers.filter { it.supports(request.language) }
+      compatible
     }
 
   private fun releaseRequest() {
