@@ -1,6 +1,6 @@
 # Editor Core
 
-> **Architecture status:** New implementation, not a source migration. See [the new editor architecture specification](../docs/Development-Plan/editor/NEW_EDITOR_ARCHITECTURE.md).
+> **Architecture status:** ZeroStudio's document/editor engine is a new implementation. The upstream Sora Editor source is maintained separately in [`sora-editor/`](sora-editor/). See [the new editor architecture specification](../docs/Development-Plan/editor/NEW_EDITOR_ARCHITECTURE.md).
 
 This directory contains the new Android Library modules for ZeroStudio's editor engine and Compose editor integration. The root-level `editor/` directory is deprecated historical material and is not a source of implementation code for this architecture.
 
