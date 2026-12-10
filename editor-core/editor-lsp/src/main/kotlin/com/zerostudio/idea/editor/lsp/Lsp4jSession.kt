@@ -9,6 +9,7 @@ import org.eclipse.lsp4j.InitializeParams
 import org.eclipse.lsp4j.InitializeResult
 import org.eclipse.lsp4j.InitializedParams
 import org.eclipse.lsp4j.ServerCapabilities
+import org.eclipse.lsp4j.PositionEncodingKind
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CompletionException
 import java.util.concurrent.atomic.AtomicReference
@@ -45,6 +46,10 @@ class Lsp4jSession(
     }
     return connection.server.initialize(initializeParams)
       .thenApply { initialized ->
+        val selectedEncoding = initialized.capabilities?.positionEncoding
+        check(selectedEncoding == null || selectedEncoding == PositionEncodingKind.UTF16) {
+          "Language server selected unsupported position encoding: $selectedEncoding"
+        }
         result = initialized
         connection.server.initialized(InitializedParams())
         lifecycle.set(LspConnectionState.RUNNING)
