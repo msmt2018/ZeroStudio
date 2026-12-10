@@ -56,10 +56,10 @@ class SoraCursorAdapter {
   ): EditorCursor {
     requireVersion(mapper, expectedVersion)
 
-    val left = SoraCursorPosition(cursor.leftLine, cursor.leftColumn)
-    val right = SoraCursorPosition(cursor.rightLine, cursor.rightColumn)
+    val left = SoraCursorPosition(cursor.getLeftLine(), cursor.getLeftColumn())
+    val right = SoraCursorPosition(cursor.getRightLine(), cursor.getRightColumn())
     val reversed = cursor.isSelected() &&
-      cursor.selectionDirection == SoraCursor.DIRECTION_RTL
+      cursor.getSelectionDirection() == SoraCursor.DIRECTION_RTL
 
     val anchorPosition = if (reversed) right else left
     val activePosition = if (reversed) left else right
