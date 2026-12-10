@@ -1,13 +1,12 @@
 # document-model
 
-Canonical document identity, 64-bit offsets, versions, snapshots, edit transactions, dirty state and undo/redo contracts.
+Canonical document identity, 64-bit byte offsets, versions, snapshots, edit transactions, dirty state and lifecycle orchestration.
 
-## Status
+## Current integration
 
-Android Library module scaffold. Public APIs, implementation sources, dependency edges and tests will be introduced during the corresponding source-migration phase. This module intentionally has no placeholder runtime API and does not duplicate code from existing modules.
+- Public contracts are defined in `:editor-core:editor-api`.
+- This module depends on `:editor-core:document-storage`, which owns the Piece Tree text buffer.
+- The public-to-Piece-Tree coordinate bridge must explicitly map UTF-8 byte offsets to Piece Tree UTF-16 offsets. It must not cast or truncate offsets.
+- A complete `EditorDocument` implementation, byte-offset index, atomic multi-document transaction coordinator and document lifecycle controller remain implementation work; the existence of the storage module does not claim these are complete.
 
-## Constraints
-
-- Keep document offsets and versions consistent with the shared editor document model.
-- Do not perform unbounded whole-file allocations or blocking I/O on the main thread.
-- Preserve upstream license and provenance notices for migrated code.
+No duplicate buffer implementation belongs here.
