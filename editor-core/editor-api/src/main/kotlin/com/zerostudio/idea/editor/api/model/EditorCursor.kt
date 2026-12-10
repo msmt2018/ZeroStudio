@@ -26,6 +26,15 @@ enum class CursorAffinity {
   DOWNSTREAM,
 }
 
+/**
+ * Stickiness of a cursor endpoint when text is inserted exactly at its current offset.
+ * This is distinct from visual [CursorAffinity].
+ */
+enum class TextAnchorAffinity {
+  BEFORE_INSERTION,
+  AFTER_INSERTION,
+}
+
 /** A preferred vertical-navigation column with an explicit coordinate unit. */
 data class PreferredColumn(
   val value: Long,
@@ -52,6 +61,8 @@ data class EditorCursor(
   val anchor: TextOffset,
   val active: TextOffset,
   val affinity: CursorAffinity = CursorAffinity.DOWNSTREAM,
+  val anchorAffinity: TextAnchorAffinity = TextAnchorAffinity.AFTER_INSERTION,
+  val activeAffinity: TextAnchorAffinity = TextAnchorAffinity.AFTER_INSERTION,
   val preferredColumn: PreferredColumn? = null,
 ) {
   init {
@@ -158,6 +169,23 @@ class EditorCursorSet(
       },
       primaryCursorId,
     )
+
+  /**
+   * Maps endpoints with their independent insertion stickiness. This is the preferred operation
+   * for applying document edit deltas because an insertion exactly at an endpoint may keep that
+   * endpoint before the inserted text or move it after the inserted text.
+   */
+  fun transformOffsets(
+    mapper: (TextOffset, TextAnchorAffinity) -> TextOffset,
+  ): EditorCursorSet = EditorCursorSet(
+    cursors.map { cursor ->
+      cursor.copy(
+        anchor = mapper(cursor.anchor, cursor.anchorAffinity),
+        active = mapper(cursor.active, cursor.activeAffinity),
+      )
+    },
+    primaryCursorId,
+  )
 
   /**
    * Returns a deterministic set safe for one simultaneous edit transaction.
