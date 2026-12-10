@@ -15,7 +15,7 @@ object LspTextEditMapper {
     expectedVersion: DocumentVersion = snapshot.version,
     label: String = "LSP workspace edit",
     origin: EditOrigin = EditOrigin.CODE_ACTION,
-    positionEncoding: org.eclipse.lsp4j.PositionEncodingKind = org.eclipse.lsp4j.PositionEncodingKind.UTF16,
+    positionEncoding: String = org.eclipse.lsp4j.PositionEncodingKind.UTF16,
   ): EditTransaction {
     require(expectedVersion == snapshot.version) {
       "LSP edit was produced for a stale document snapshot"
