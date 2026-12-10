@@ -279,3 +279,29 @@ LSP 不是可替换的协议后端。ZeroStudio 的 LSP 公共 API、正式客�
 - `.github/workflows/editor-core-validation.yml`：针对 editor-api 与 LSP4J 模块的构建/单测工作流（是否实际运行以 Actions check 为准）
 
 这些文件是第一批 LSP4J 基础实现。Language feature 全量路由、动态注册、WorkspaceEdit 多文件事务、URI/SAF 映射、服务器安全策略、重启管理和完整测试仍按全面计划继续推进。详见 [Editor API comprehensive plan](./EDITOR_API_COMPREHENSIVE_PLAN.md)。
+
+
+## 2026-12-11 implementation update — production contracts
+
+### History cursor
+
+The selected implementation is one indexed history sequence plus an integer cursor. The cursor is internal; stable state identity is represented by a never-reused history position. Undo and redo move the cursor and apply inverse/forward Piece Tree slice edits. Editing after undo truncates the redo suffix and releases its retained slices.
+
+The low-level `PieceTreeDocumentBuffer` now implements this model and exposes:
+- current document version and history position,
+- undo/redo counts,
+- a save-point identity and dirty-state calculation,
+- owner-bound checkpoints captured before asynchronous writes,
+- constant-time reachability validation when a save completes.
+
+The default public history step ceiling is effectively unbounded (`Int.MAX_VALUE`); payload and retained-storage budgets remain separate resource controls. The public `DocumentHistory` controller, transaction grouping, coalescing, policy enforcement/pruning and `EditorDocument` integration are still required.
+
+### Symbol resolution
+
+The public API now defines version-pinned symbol requests, provider priority, immutable symbol results and completeness states. `:editor-core:editor-analysis` contains the first production provider router, which validates document identity/version, ranges and output budgets, and delays native provider disposal while requests are active.
+
+The old `TreeSitterSymbolResolver` is not copied into the new modules. Its parser behavior must be reimplemented against the new snapshot contract and Tree-sitter/ATS providers, then old call sites migrated. The target module is `:editor-core:editor-analysis`; the public contracts remain in `:editor-core:editor-api`.
+
+### Verification
+
+New API and storage tests cover history cursor movement, clean/dirty transitions, redo-branch replacement, stale save checkpoints, cross-document checkpoint rejection, provider priority, stale symbol versions and deep result immutability. The editor validation workflow now compiles and tests `:editor-core:editor-analysis`. No current-head CI success is claimed until the workflow run completes.
