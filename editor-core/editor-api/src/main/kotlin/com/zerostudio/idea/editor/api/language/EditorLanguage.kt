@@ -25,6 +25,7 @@ data class LanguageDescriptor(
 }
 
 data class LanguageCapabilities(
+  /** True only when a local SyntaxHighlightProvider is attached. */
   val syntaxHighlighting: Boolean = false,
   val incrementalParsing: Boolean = false,
   val codeCompletion: Boolean = false,
@@ -167,7 +168,12 @@ interface LanguageSession : AutoCloseable {
   val descriptor: LanguageDescriptor
   val capabilities: LanguageCapabilities
 
-  suspend fun tokenize(range: TextRange, version: DocumentVersion): List<SyntaxToken> = emptyList()
+  /**
+   * Local syntax highlighting provider, normally the Windbell TSH adapter.
+   * Null means no local syntax provider is attached; it is not an empty tokenizer.
+   * When capabilities.syntaxHighlighting is true this property must be non-null.
+   */
+  val syntaxHighlightProvider: SyntaxHighlightProvider? get() = null
   suspend fun complete(offset: TextOffset, prefix: String, version: DocumentVersion): List<CompletionItem> = emptyList()
   suspend fun completeList(offset: TextOffset, prefix: String, version: DocumentVersion): CompletionList =
     CompletionList(complete(offset, prefix, version))
