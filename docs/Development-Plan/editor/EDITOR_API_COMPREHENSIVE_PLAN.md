@@ -704,10 +704,10 @@ Adopt the proven behavior, not the implementation dependency: directional anchor
 Added `editor-api/model/EditorCursor.kt`:
 
 - `EditorCursorId`: stable, non-blank identity independent of the current text offset.
-- `EditorCursor`: immutable directional anchor/active endpoints, canonical UTF-8 byte offsets, `CursorAffinity`, preferred vertical-navigation column, normalized range, collapse and caret movement helpers.
+- `EditorCursor`: immutable directional anchor/active endpoints, canonical UTF-8 byte offsets, visual `CursorAffinity`, independent `TextAnchorAffinity` stickiness for insertion exactly at each endpoint, explicit-unit preferred vertical-navigation column, normalized range, collapse and caret movement helpers.
 - `EditorCursorSet`: immutable non-empty ordered collection, unique IDs, stable primary cursor ID, add/remove/replace/retain-primary operations and defensive list ownership.
 - `coalescedForEditing()`: deterministic overlap/duplicate-caret coalescing before simultaneous text mutation. Adjacent non-empty ranges remain distinct. A primary cursor in a merged group retains its identity and selection direction.
-- `mapOffsets()`: applies a version transition's offset transform to all cursor endpoints while preserving identity, direction and affinity.
+- `mapOffsets()`: applies a version transition's offset transform to all cursor endpoints while preserving identity, direction and affinity. `transformOffsets()` passes independent before/after-insertion stickiness to the mapper for deterministic boundary behavior.
 - Legacy `EditorSelection` / `EditorCursorState` remain as deprecated compatibility models; `EditorCursorSet.fromLegacy()` bridges the old shape.
 
 ### 18.3 Session and command integration
@@ -715,7 +715,7 @@ Added `editor-api/model/EditorCursor.kt`:
 - `EditorState.cursor` now carries `EditorCursorSet`.
 - `EditorSession.updateCursors()` publishes the entire set atomically. Deprecated `updateCursor(EditorCursorState)` remains a compatibility bridge.
 - Added typed `SetCursorSet`, `AddCursor`, `RemoveCursor`, `SetPrimaryCursor` and `RemoveSecondaryCursors` commands. Legacy `SetSelections` remains deprecated.
-- Unit tests cover stable IDs, primary cursor invariant, empty/duplicate/missing-primary rejection, add/remove, overlapping and duplicate coalescing, adjacency preservation, primary direction, defensive immutability, legacy migration and edit-offset mapping.
+- Unit tests cover stable IDs, primary cursor invariant, empty/duplicate/missing-primary rejection, add/remove, overlapping and duplicate coalescing, adjacency preservation, primary direction, defensive immutability, legacy migration, offset mapping and independent insertion stickiness.
 
 ### 18.4 Remaining production integration
 
