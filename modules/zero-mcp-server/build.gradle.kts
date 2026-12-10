@@ -55,7 +55,7 @@ dependencies {
   implementation(libs.google.gson)
 
   // composite-builds/build-deps/editor
-  implementation(libs.common.editor)
+  implementation(projects.editorCore.soraEditor)
 
   implementation(libs.androidx.documentfile)
   implementation(projects.core.resources)
