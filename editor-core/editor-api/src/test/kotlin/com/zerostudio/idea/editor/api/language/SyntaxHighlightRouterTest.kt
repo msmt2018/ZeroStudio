@@ -66,6 +66,59 @@ class SyntaxHighlightRouterTest {
   }
 
   @Test
+  fun rejectsTokenCountOverRequestBudget() = runBlocking {
+    val boundedRequest = request.copy(maximumTokens = 1)
+    val provider = provider("windbell-tsh") { requested ->
+      SyntaxHighlightResult(
+        documentId = requested.documentId,
+        documentVersion = requested.documentVersion,
+        requestedRange = requested.range,
+        tokens = listOf(
+          SyntaxToken(TextRange(TextOffset(1), TextOffset(2)), "identifier"),
+          SyntaxToken(TextRange(TextOffset(3), TextOffset(4)), "identifier"),
+        ),
+        completeness = SyntaxHighlightCompleteness.TRUNCATED,
+        providerId = "windbell-tsh",
+      )
+    }
+
+    assertThrows(SyntaxHighlightProviderContractException::class.java) {
+      runBlocking {
+        SyntaxHighlightRouter().highlight(
+          session(capable = true, provider = provider),
+          boundedRequest,
+        )
+      }
+    }
+  }
+
+  @Test
+  fun rejectsEstimatedResultSizeOverRequestBudget() = runBlocking {
+    val boundedRequest = request.copy(maximumEstimatedResultBytes = 1L)
+    val provider = provider("windbell-tsh") { requested ->
+      SyntaxHighlightResult(
+        documentId = requested.documentId,
+        documentVersion = requested.documentVersion,
+        requestedRange = requested.range,
+        tokens = listOf(
+          SyntaxToken(TextRange(TextOffset(1), TextOffset(2)), "identifier"),
+        ),
+        completeness = SyntaxHighlightCompleteness.TRUNCATED,
+        providerId = "windbell-tsh",
+      )
+    }
+
+    assertThrows(SyntaxHighlightProviderContractException::class.java) {
+      runBlocking {
+        SyntaxHighlightRouter().highlight(
+          session(capable = true, provider = provider),
+          boundedRequest,
+        )
+      }
+    }
+  }
+
+  @Test
   fun unsupportedLanguageDoesNotPublishProviderOutput() = runBlocking {
     val provider = object : SyntaxHighlightProvider {
       override val providerId = "windbell-tsh"
