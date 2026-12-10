@@ -283,6 +283,8 @@ Compose UI ──> editor-api <── editor-model
 | URI 映射 | `editor-api/lsp/LspDocumentUriMapper.kt` | DocumentId 与语言服务器可访问 URI 的显式映射 |
 | 文档生命周期 API | `document/DocumentLifecycle.kt` | Open/Save/SaveAs/Reload/外部修改检测契约 |
 | 编辑命令扩展 | `command/AdvancedEditorCommands.kt` | 多光标、词/行导航、括号、Snippet、LSP 命令等强类型命令 |
+| 输入契约 | `input/EditorInputContracts.kt` | 平台无关 IME composing、commit/delete、硬件键盘、剪贴板和指针事件 |
+| 布局契约 | `layout/EditorLayoutContracts.kt` | 有界可见范围布局、逻辑行/视觉行片段、文本 run、hit-test 与坐标映射 |
 | LSP4J 连接 | `editor-lsp-client/Lsp4jClientConnector.kt` | 官方 LSPLauncher client launcher 和 LanguageServer 远端代理 |
 | stdio 子进程 | `editor-lsp-client/ProcessLspTransport.kt` | ProcessBuilder、stdout 协议流、stderr 独立消费和关闭 |
 | LanguageClient | `editor-lsp-client/ForwardingLanguageClient.kt` | LSP4J LanguageClient 回调、动态注册、配置、进度、刷新等通知 |
@@ -291,7 +293,7 @@ Compose UI ──> editor-api <── editor-model
 | Session | `editor-lsp/Lsp4jSession.kt` / `Lsp4jSessionFactory.kt` | initialize/initialized/shutdown/exit 与默认 LSP4J connector |
 | 多服务管理 | `editor-lsp/LspSessionRegistry.kt` | 多 Language Server session 注册和语言路由 |
 | 请求取消 | `editor-lsp/LspRequestRegistry.kt` | 按 DocumentId/DocumentVersion 跟踪并取消 LSP4J CompletableFuture |
-| 测试 | `LspPositionMapperTest.kt` | UTF-8 byte offset 与 LSP UTF-16 Position 往返用例 |
+| 测试 | `LspPositionMapperTest.kt` | UTF-8 byte offset 与 LSP UTF-16 Position 往返用例（runBlocking 驱动 suspend API） |
 
 版本目录已有 `lsp4jVersion = "1.0.0"`、`common-org-eclipse-lsp4j` 和 `common-lsp4j-jsonrpc` 别名；本次直接复用，不另建重复版本声明。
 
@@ -299,7 +301,7 @@ Compose UI ──> editor-api <── editor-model
 
 1. **WorkspaceEdit 完整事务桥**：处理 LSP4J `WorkspaceEdit.changes` 与 `documentChanges`，包括 TextDocumentEdit、CreateFile、RenameFile、DeleteFile、版本校验、Preview、回滚与跨文档失败补偿。
 2. **能力协商与动态注册路由**：将 ServerCapabilities、RegistrationParams、UnregistrationParams 转成实时 Feature Registry；不支持的功能不得调用。
-3. **LSP Feature Facade**：为 Completion、Hover、SignatureHelp、Definition/Declaration/TypeDefinition/Implementation、References、Symbols、Folding、CodeAction、Rename、Formatting、SemanticTokens、InlayHint、CodeLens、Diagnostics、Call/Type Hierarchy 建立带版本/取消/超时的统一调用入口；请求和结果继续使用 LSP4J 类型。
+3. **LSP Feature Facade**：为 Completion、Hover、SignatureHelp、Definition/Declaration/TypeDefinition/Implementation、References、Symbols、Folding、CodeAction、Rename、Formatting、SemanticTokens、InlayHint、CodeLens、Diagnostics、Call/Type Hierarchy 建立带能力门控/版本/取消/超时的统一调用入口；请求和结果继续使用 LSP4J 类型。
 4. **URI/文件系统桥**：实现 SAF URI、缓存镜像、工作区路径、远程 URI、权限和读写能力映射；不可把 content URI 直接假定为子进程可读文件。
 5. **传输健壮性**：进程退出观察、退出码、启动超时、请求超时、stderr 限流、消息大小限制、崩溃重启与会话隔离。
 6. **客户端完整回调**：将 applyEdit 接入多文档事务协调器；实现 showMessage/showDocument/configuration/workspaceFolders/progress 和 refresh 回调的 UI/工作区处理。
