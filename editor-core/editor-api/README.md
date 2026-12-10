@@ -179,3 +179,17 @@ The Sora source `io.github.rosemoe.sora.text.Cursor` was audited as a behavioral
 ZeroStudio adopts the useful behavioral ideas—directional anchor/active endpoints, affinity, cached/preferred vertical position and edit-transform updates—but keeps stable IDs and 64-bit canonical UTF-8 offsets. The Sora adapter must translate Sora UTF-16 positions through the version-bound coordinate index; it must never cast Sora character indices to `TextOffset`, expose Sora `Cursor` / `CharPosition`, or let Sora `Content` become the authoritative 100 MiB document.
 
 The public API contract is implemented and unit-tested. `:editor-core:sora-editor` now contains a version-bound single-cursor bridge with LTR/RTL and stale-version tests. Runtime cursor transformation against Piece Tree edit deltas, multi-cursor atomic edit execution, IME composing-region behavior and a concrete snapshot/window mapper remain integration work; the API does not claim those runtime paths are complete.
+
+
+## Multi-cursor transaction planning
+
+`MultiCursorEditPlanner` converts one immutable `EditorCursorSet` into one version-bound `EditTransaction`:
+
+- It calls `coalescedForEditing()` before producing edits, so overlapping selections and duplicate carets are edited once while adjacent non-empty selections remain independent.
+- Per-cursor replacement callbacks execute once in deterministic document order and receive the effective cursor identity/direction.
+- The plan retains both the original and effective cursor sets. It does not mutate document or session state.
+- The transaction carries one expected document version and is submitted once through `EditorDocument.apply`; the authoritative document implementation must commit all edits atomically.
+- `EditTransaction.edits` remains sorted in ascending order for stable validation and diagnostics. `editsInApplicationOrder` exposes the reverse order required by offset-mutating storage engines so later edits cannot shift earlier edit coordinates.
+- After commit, the caller must transform the effective cursor set through the actual committed edit delta before publishing the next session state. The planner does not guess post-edit offsets.
+
+This is a transaction planner, not a document engine. Version validation, storage mutation, rollback, history recording and cursor rebasing remain responsibilities of the authoritative document/session implementation.
