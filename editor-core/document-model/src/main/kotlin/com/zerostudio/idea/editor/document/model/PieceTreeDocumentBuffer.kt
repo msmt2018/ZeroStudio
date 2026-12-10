@@ -18,6 +18,7 @@ import java.util.ArrayDeque
 import java.util.concurrent.locks.ReentrantReadWriteLock
 import kotlin.concurrent.read
 import kotlin.concurrent.write
+import kotlin.coroutines.coroutineContext
 
 data class PieceTreeWindow(
   val startUtf16Offset: Int,
@@ -117,13 +118,14 @@ class PieceTreeDocumentBuffer private constructor(
 
   fun find(
     regex: Regex,
-    range: Range = Range(1, 1, lineCount, buffer.getLineMaxColumn(lineCount)),
+    range: Range? = null,
     limit: Int = 1_000,
     isCancelled: () -> Boolean = { false },
   ): List<Range> = lock.read {
     ensureOpen()
     require(limit > 0)
-    buffer.find(regex, range, limit, isCancelled).map {
+    val searchRange = range ?: Range(1, 1, buffer.getLineCount(), buffer.getLineMaxColumn(buffer.getLineCount()))
+    buffer.find(regex, searchRange, limit, isCancelled).map {
       Range(it.startLine, it.startColumn, it.endLine, it.endColumn)
     }
   }
