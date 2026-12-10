@@ -105,8 +105,9 @@ interface TextEncodingDetectionService {
 }
 
 /**
- * BOM detector. It only reports encodings for which the byte-order mark is unambiguous and
- * registered. It deliberately does not guess legacy encodings when no BOM is present.
+ * BOM detector. It reports unambiguous Unicode byte-order marks even when the matching codec is
+ * unavailable on this runtime; such candidates are explicitly marked unsupported. It deliberately
+ * does not guess legacy encodings when no BOM is present.
  */
 class BomEncodingDetectionProvider : EncodingDetectionProvider {
   override val providerId: String = "bom"
