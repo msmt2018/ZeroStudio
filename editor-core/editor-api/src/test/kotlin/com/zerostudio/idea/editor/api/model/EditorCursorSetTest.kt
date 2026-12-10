@@ -112,6 +112,29 @@ class EditorCursorSetTest {
   }
 
   @Test
+  fun insertionAtEndpointUsesIndependentBeforeAfterAffinity() {
+    val primary = EditorCursor(
+      id = EditorCursorId("primary"),
+      anchor = TextOffset(10),
+      active = TextOffset(10),
+      anchorAffinity = TextAnchorAffinity.BEFORE_INSERTION,
+      activeAffinity = TextAnchorAffinity.AFTER_INSERTION,
+    )
+    val set = EditorCursorSet(listOf(primary), primary.id)
+
+    val transformed = set.transformOffsets { offset, affinity ->
+      if (affinity == TextAnchorAffinity.AFTER_INSERTION) {
+        TextOffset(offset.byteOffset + 4L)
+      } else {
+        offset
+      }
+    }
+
+    assertEquals(TextOffset(10), transformed.primary.anchor)
+    assertEquals(TextOffset(14), transformed.primary.active)
+  }
+
+  @Test
   fun returnedCursorListIsDefensivelyUnmodifiable() {
     val source = mutableListOf(cursor("primary", 1))
     val set = EditorCursorSet(source, EditorCursorId("primary"))
