@@ -65,8 +65,6 @@ dependencies {
   implementation(projects.core.projects)
   implementation(projects.core.actions)
 
-  implementation(projects.editor.api)
-  implementation(projects.editor.impl)
 
   implementation(projects.terminal.shared)
   implementation(projects.terminal.shell)
