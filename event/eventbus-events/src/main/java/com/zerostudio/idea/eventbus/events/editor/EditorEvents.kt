@@ -26,4 +26,3 @@ import com.zerostudio.idea.eventbus.events.Event
  * For example, on receiving this event, the editors in AndroidIDE invalidate themselves to redraw
  * the content with the updated color schemes.
  */
-class ColorSchemeInvalidatedEvent : Event()
