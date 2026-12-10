@@ -137,6 +137,22 @@ class EditorCursorSet(
   fun retainPrimary(): EditorCursorSet = EditorCursorSet(listOf(primary), primaryCursorId)
 
   /**
+   * Maps both ends through a document edit transform while preserving cursor identity,
+   * selection direction and visual affinity. The mapper must be monotonic for offsets in the
+   * same document version transition and must return valid UTF-8 scalar boundaries.
+   */
+  fun mapOffsets(mapper: (TextOffset) -> TextOffset): EditorCursorSet =
+    EditorCursorSet(
+      cursors.map { cursor ->
+        cursor.copy(
+          anchor = mapper(cursor.anchor),
+          active = mapper(cursor.active),
+        )
+      },
+      primaryCursorId,
+    )
+
+  /**
    * Returns a deterministic set safe for one simultaneous edit transaction.
    *
    * Non-empty overlapping ranges and duplicate carets are merged. Adjacent non-empty ranges are
