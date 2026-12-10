@@ -48,6 +48,11 @@ class PieceTreeHistoryCheckpoint internal constructor(
   internal val ownerToken: Any,
 )
 
+data class PieceTreeVersionedSnapshot(
+  val snapshot: PieceTreeSnapshot,
+  val historyCheckpoint: PieceTreeHistoryCheckpoint,
+)
+
 data class PieceTreeHistoryState(
   val documentVersion: Int,
   /** Opaque identity of the current committed text state; never an array index. */
@@ -120,6 +125,22 @@ class PieceTreeDocumentBuffer private constructor(
   fun snapshot(): PieceTreeSnapshot = lock.read {
     ensureOpen()
     buffer.createSnapshot()
+  }
+
+  /**
+   * Captures text and its save-point identity under the same read lock. A document owner must use
+   * this method when starting an asynchronous save so the snapshot version cannot race the
+   * history checkpoint version.
+   */
+  fun snapshotWithHistoryCheckpoint(): PieceTreeVersionedSnapshot = lock.read {
+    ensureOpen()
+    val snapshot = buffer.createSnapshot()
+    val checkpoint = PieceTreeHistoryCheckpoint(
+      documentVersion = snapshot.versionId,
+      position = currentHistoryPosition,
+      ownerToken = historyOwnerToken,
+    )
+    PieceTreeVersionedSnapshot(snapshot, checkpoint)
   }
 
   /**
