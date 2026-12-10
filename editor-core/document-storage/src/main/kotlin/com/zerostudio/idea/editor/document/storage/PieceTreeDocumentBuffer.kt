@@ -49,6 +49,7 @@ class PieceTreeHistoryCheckpoint internal constructor(
 )
 
 data class PieceTreeHistoryState(
+  val documentVersion: Int,
   /** Opaque identity of the current committed text state; never an array index. */
   val currentPosition: Long,
   val savePointPosition: Long?,
@@ -106,6 +107,7 @@ class PieceTreeDocumentBuffer private constructor(
   val historyState: PieceTreeHistoryState get() = lock.read {
     ensureOpen()
     PieceTreeHistoryState(
+      documentVersion = buffer.getVersionId(),
       currentPosition = currentHistoryPosition,
       savePointPosition = savePointHistoryPosition,
       undoStepCount = historyCursor,
