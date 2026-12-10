@@ -70,7 +70,7 @@ interface LspSession : AutoCloseable {
   val initializeParams: InitializeParams
   val initializeResult: InitializeResult?
   /** Position encoding selected by the server, defaulting to UTF-16 when omitted by LSP. */
-  val positionEncoding: org.eclipse.lsp4j.PositionEncodingKind
+  val positionEncoding: String
   val serverCapabilities: ServerCapabilities?
   val textDocumentService: TextDocumentService
     get() = connection.server.textDocumentService
