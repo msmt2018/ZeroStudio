@@ -230,7 +230,7 @@ dependencies {
   kapt(libs.google.auto.service)
   kapt(projects.annotation.processors)
 
-  implementation(libs.common.editor)
+  implementation(projects.editorCore.soraEditor)
   implementation(libs.common.utilcode)
   implementation(libs.common.glide)
   implementation(libs.common.jsoup)
