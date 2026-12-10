@@ -12,4 +12,6 @@ android {
 dependencies {
   api(project(":editor-core:editor-api"))
   implementation("com.zerostudio.idea.build:editor")
+
+  testImplementation(libs.tests.junit)
 }
