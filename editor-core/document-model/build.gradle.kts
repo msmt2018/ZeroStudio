@@ -11,8 +11,7 @@ android {
 
 dependencies {
   api(project(":editor-core:editor-api"))
-  api(project(":editor-core:piecetable"))
-  implementation(libs.common.kotlin.coroutines.android)
+  implementation(project(":editor-core:document-storage"))
 
   testImplementation(libs.tests.junit)
   testImplementation(libs.common.kotlin.coroutines.android)
