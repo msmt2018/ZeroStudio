@@ -136,7 +136,7 @@ class LspServerTransportFactory(
     onStderrLine: (String) -> Unit = {},
   ): LspTransport = when (val connection = definition.connection) {
     is LspServerConnectionConfig.Process -> {
-      val command = resolveLocalCommand(connection.command, allowMissingPath = false)
+      val command = resolveLocalCommand(connection.command)
       processLauncher.launch(
         launchSpec(definition, command, connection.environment, workingDirectory),
         onStderrLine,
@@ -163,14 +163,10 @@ class LspServerTransportFactory(
     }
   }
 
-  private fun resolveLocalCommand(
-    command: List<String>,
-    allowMissingPath: Boolean,
-  ): List<String> {
+  private fun resolveLocalCommand(command: List<String>): List<String> {
     require(command.isNotEmpty())
     val executable = executableLocator.locate(command.first())
-      ?: if (allowMissingPath) File(command.first()) else
-        throw IOException("Local LSP executable not found: ${command.first()}")
+      ?: throw IOException("Local LSP executable not found: ${command.first()}")
     return listOf(executable.absolutePath) + command.drop(1)
   }
 
