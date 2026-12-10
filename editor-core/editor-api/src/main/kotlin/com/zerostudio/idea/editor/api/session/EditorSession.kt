@@ -43,9 +43,9 @@ data class EditorConfiguration(
 ) {
   init {
     require(tabWidth > 0)
-    require(fontSizeSp > 0f)
-    require(lineHeightMultiplier > 0f)
-    require(lineSpacingMultiplier > 0f)
+    require(fontSizeSp.isFinite() && fontSizeSp > 0f)
+    require(lineHeightMultiplier.isFinite() && lineHeightMultiplier > 0f)
+    require(lineSpacingMultiplier.isFinite() && lineSpacingMultiplier > 0f)
   }
 }
 
