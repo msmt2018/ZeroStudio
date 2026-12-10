@@ -25,14 +25,11 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.zerostudio.idea.R
 import com.zerostudio.idea.databinding.DialogAutoSaveDelayBinding
 import com.zerostudio.idea.databinding.LayoutTextSizeSliderBinding
-import com.zerostudio.idea.editor.schemes.IDEColorScheme
-import com.zerostudio.idea.editor.schemes.IDEColorSchemeProvider
 import com.zerostudio.idea.preferences.internal.EditorPreferences
 import com.zerostudio.idea.preferences.internal.EditorPreferences.AUTO_COMPLETE_ON_TYPE
 import com.zerostudio.idea.preferences.internal.EditorPreferences.AUTO_SAVE_BEFORE_BUILD
 import com.zerostudio.idea.preferences.internal.EditorPreferences.AUTO_SAVE_ENABLED
 import com.zerostudio.idea.preferences.internal.EditorPreferences.AUTO_SAVE_ON_FOCUS_LOSS
-import com.zerostudio.idea.preferences.internal.EditorPreferences.COLOR_SCHEME
 import com.zerostudio.idea.preferences.internal.EditorPreferences.COMPLETIONS_MATCH_LOWER
 import com.zerostudio.idea.preferences.internal.EditorPreferences.CURSOR_IME_SCROLL_POSITION
 import com.zerostudio.idea.preferences.internal.EditorPreferences.CURSOR_IME_VISIBLE_SCROLL
@@ -42,7 +39,6 @@ import com.zerostudio.idea.preferences.internal.EditorPreferences.CURSOR_SCROLL_
 import com.zerostudio.idea.preferences.internal.EditorPreferences.CURSOR_STYLE
 import com.zerostudio.idea.preferences.internal.EditorPreferences.CURSOR_VISIBLE_AREA_SCROLL
 import com.zerostudio.idea.preferences.internal.EditorPreferences.CURSOR_VISIBLE_AREA_SCROLL_POSITION
-import com.zerostudio.idea.preferences.internal.EditorPreferences.DEFAULT_COLOR_SCHEME
 import com.zerostudio.idea.preferences.internal.EditorPreferences.DELETE_EMPTY_LINES
 import com.zerostudio.idea.preferences.internal.EditorPreferences.DELETE_TABS_ON_BACKSPACE
 import com.zerostudio.idea.preferences.internal.EditorPreferences.FLAG_PASSWORD
@@ -151,7 +147,6 @@ private class CommonConfigurations(
   init {
     addPreference(TextSize())
     addPreference(TabSize())
-    addPreference(ColorSchemePreference())
     addPreference(AutoSavePreferences())
     addPreference(CursorAndSelectionPreferences())
     addPreference(NonPrintablePaintingFlags())
@@ -550,38 +545,6 @@ private class TabSize(
       position: Int,
   ) {
     EditorPreferences.tabSize = (entry?.data as? Int?) ?: 4
-  }
-}
-
-@Parcelize
-private class ColorSchemePreference(
-    override val key: String = COLOR_SCHEME,
-    override val title: Int = R.string.idepref_editor_colorScheme,
-    override val summary: Int? = R.string.idepref_editor_colorScheme_summary,
-    override val icon: Int? = R.drawable.ic_color_scheme,
-) : SingleChoicePreference() {
-
-  @IgnoredOnParcel override val dialogCancellable = true
-
-  @IgnoredOnParcel private val schemes = IDEColorSchemeProvider.list()
-
-  override fun getEntries(preference: Preference): Array<PreferenceChoices.Entry> {
-    val currentColorScheme = EditorPreferences.colorScheme
-    return Array(schemes.size) { index ->
-      PreferenceChoices.Entry(
-          schemes[index].name,
-          currentColorScheme == schemes[index].key,
-          schemes[index],
-      )
-    }
-  }
-
-  override fun onChoiceConfirmed(
-      preference: Preference,
-      entry: PreferenceChoices.Entry?,
-      position: Int,
-  ) {
-    EditorPreferences.colorScheme = (entry?.data as? IDEColorScheme?)?.key ?: DEFAULT_COLOR_SCHEME
   }
 }
 
