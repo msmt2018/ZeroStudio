@@ -1,6 +1,6 @@
 package com.zerostudio.idea.editor.document.paging
 
-import com.zerostudio.idea.editor.document.model.PieceTreeDocumentBuffer
+import com.zerostudio.idea.editor.document.storage.PieceTreeDocumentBuffer
 import x.github.module.piecetable.PieceTreeSnapshot
 import java.util.LinkedHashMap
 
