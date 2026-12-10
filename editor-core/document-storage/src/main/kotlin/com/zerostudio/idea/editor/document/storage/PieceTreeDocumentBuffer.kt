@@ -73,6 +73,52 @@ class PieceTreeDocumentBuffer private constructor(
     buffer.createSnapshot()
   }
 
+  /**
+   * Builds a sparse UTF-8 byte-offset index for this exact Piece Tree version.
+   *
+   * The index stores one checkpoint per [PieceTreeUtf8CoordinateIndex.CHECKPOINT_LINE_STRIDE]
+   * lines rather than allocating a per-line table. It is invalidated by any document edit and
+   * rejects reads after the buffer version changes.
+   */
+  fun createUtf8CoordinateIndex(): PieceTreeUtf8CoordinateIndex = lock.read {
+    ensureOpen()
+    val expectedVersion = buffer.getVersionId()
+    val lineCount = buffer.getLineCount()
+    val eol = buffer.getEOL()
+    val eolByteLength = eol.toByteArray(Charsets.UTF_8).size.toLong()
+    val checkpoints = ArrayList<PieceTreeUtf8CoordinateIndex.Checkpoint>(
+      (lineCount / PieceTreeUtf8CoordinateIndex.CHECKPOINT_LINE_STRIDE) + 1,
+    )
+    var byteOffset = 0L
+    for (lineNumber in 1..lineCount) {
+      val zeroBasedLine = lineNumber - 1
+      if (zeroBasedLine % PieceTreeUtf8CoordinateIndex.CHECKPOINT_LINE_STRIDE == 0) {
+        checkpoints += PieceTreeUtf8CoordinateIndex.Checkpoint(zeroBasedLine, byteOffset)
+      }
+      val line = buffer.getLineContent(lineNumber)
+      byteOffset = Math.addExact(byteOffset, PieceTreeUtf8CoordinateIndex.utf8Length(line))
+      if (lineNumber < lineCount) {
+        byteOffset = Math.addExact(byteOffset, eolByteLength)
+      }
+    }
+    PieceTreeUtf8CoordinateIndex(
+      owner = this,
+      version = expectedVersion,
+      lineCount = lineCount,
+      eol = eol,
+      checkpoints = checkpoints,
+      byteLength = byteOffset,
+    )
+  }
+
+  internal fun <T> withVersionedRead(expectedVersion: Int, action: () -> T): T = lock.read {
+    ensureOpen()
+    check(buffer.getVersionId() == expectedVersion) {
+      "Piece Tree coordinate index is stale; rebuild it for the current document version"
+    }
+    action()
+  }
+
   /** Returns a bounded window without joining the complete document. */
   fun readWindow(startUtf16Offset: Long, maxChars: Int): PieceTreeWindow {
     require(startUtf16Offset >= 0L)
