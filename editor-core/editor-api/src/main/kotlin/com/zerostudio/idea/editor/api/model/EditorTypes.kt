@@ -48,6 +48,13 @@ data class EditorCursorState(
   init {
     require(selections.isNotEmpty())
     require(primarySelectionIndex in selections.indices)
+    val explicitlyPrimary = selections.indexOfFirst { it.isPrimary }
+    require(explicitlyPrimary < 0 || explicitlyPrimary == primarySelectionIndex) {
+      "The explicit primary selection must match primarySelectionIndex"
+    }
+    require(selections.count { it.isPrimary } <= 1) {
+      "Only one selection may be marked primary"
+    }
   }
 
   val primary: EditorSelection get() = selections[primarySelectionIndex]
