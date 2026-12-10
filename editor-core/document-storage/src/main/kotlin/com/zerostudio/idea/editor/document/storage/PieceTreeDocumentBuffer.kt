@@ -15,7 +15,6 @@ import java.io.InputStreamReader
 import java.io.OutputStream
 import java.io.OutputStreamWriter
 import java.nio.charset.Charset
-import java.util.ArrayDeque
 import java.util.concurrent.locks.ReentrantReadWriteLock
 import kotlin.concurrent.read
 import kotlin.concurrent.write
@@ -41,6 +40,16 @@ data class PieceTreeEditReceipt(
   val changedOperationCount: Int,
 )
 
+data class PieceTreeHistoryState(
+  /** Opaque identity of the current committed text state; never an array index. */
+  val currentPosition: Long,
+  val undoStepCount: Int,
+  val redoStepCount: Int,
+) {
+  val canUndo: Boolean get() = undoStepCount > 0
+  val canRedo: Boolean get() = redoStepCount > 0
+}
+
 /**
  * Production document storage backed exclusively by ZeroStudio's PieceTreeTextBuffer.
  *
@@ -57,9 +66,23 @@ class PieceTreeDocumentBuffer private constructor(
   private val buffer: PieceTreeTextBuffer,
   val sourceCharset: Charset,
 ) : AutoCloseable {
+  private data class HistoryEntry(
+    val beforePosition: Long,
+    val afterPosition: Long,
+    var undoEdits: List<SliceEdit>,
+    var redoEdits: List<SliceEdit>? = null,
+  )
+
   private val lock = ReentrantReadWriteLock()
-  private val undo = ArrayDeque<List<SliceEdit>>()
-  private val redo = ArrayDeque<List<SliceEdit>>()
+  /**
+   * One indexed history sequence plus a cursor replaces the old pair of deques.
+   * Undo/redo navigation is O(1); appending after undo truncates the redo suffix.
+   * SliceEdit payloads retain Piece Tree storage instead of copying deleted text.
+   */
+  private val history = ArrayList<HistoryEntry>()
+  private var historyCursor = 0
+  private var nextHistoryPosition = 1L
+  private var currentHistoryPosition = 0L
   @Volatile private var closed = false
 
   val version: Int get() = lock.read { ensureOpen(); buffer.getVersionId() }
@@ -67,6 +90,14 @@ class PieceTreeDocumentBuffer private constructor(
   val lineCount: Int get() = lock.read { ensureOpen(); buffer.getLineCount() }
   val bom: String get() = lock.read { ensureOpen(); buffer.getBOM() }
   val eol: String get() = lock.read { ensureOpen(); buffer.getEOL() }
+  val historyState: PieceTreeHistoryState get() = lock.read {
+    ensureOpen()
+    PieceTreeHistoryState(
+      currentPosition = currentHistoryPosition,
+      undoStepCount = historyCursor,
+      redoStepCount = history.size - historyCursor,
+    )
+  }
 
   fun snapshot(): PieceTreeSnapshot = lock.read {
     ensureOpen()
@@ -140,27 +171,51 @@ class PieceTreeDocumentBuffer private constructor(
     ensureOpen()
     require(operations.isNotEmpty())
     val result = buffer.applyEditsWithSliceUndo(operations)
-    undo.addLast(result.reverseEdits)
-    redo.clear()
+    if (result.changes.isNotEmpty()) {
+      // A new edit after undo creates a new branch. Removing the suffix releases its retained
+      // Piece Tree slices immediately; no stale redo operation remains reachable.
+      while (history.size > historyCursor) {
+        history.removeAt(history.lastIndex)
+      }
+      val afterPosition = allocateHistoryPosition()
+      history += HistoryEntry(
+        beforePosition = currentHistoryPosition,
+        afterPosition = afterPosition,
+        undoEdits = result.reverseEdits,
+      )
+      historyCursor++
+      currentHistoryPosition = afterPosition
+    }
     PieceTreeEditReceipt(buffer.getVersionId(), result.changes.size)
   }
 
   fun undo(): Boolean = lock.write {
     ensureOpen()
-    if (undo.isEmpty()) return@write false
-    val inverse = undo.removeLast()
-    val result = buffer.applySliceEdits(inverse)
-    redo.addLast(result.reverseEdits)
+    if (historyCursor == 0) return@write false
+    val entry = history[historyCursor - 1]
+    val result = buffer.applySliceEdits(entry.undoEdits)
+    entry.redoEdits = result.reverseEdits
+    historyCursor--
+    currentHistoryPosition = entry.beforePosition
     true
   }
 
   fun redo(): Boolean = lock.write {
     ensureOpen()
-    if (redo.isEmpty()) return@write false
-    val forward = redo.removeLast()
+    if (historyCursor >= history.size) return@write false
+    val entry = history[historyCursor]
+    val forward = entry.redoEdits ?: return@write false
     val result = buffer.applySliceEdits(forward)
-    undo.addLast(result.reverseEdits)
+    entry.undoEdits = result.reverseEdits
+    entry.redoEdits = null
+    historyCursor++
+    currentHistoryPosition = entry.afterPosition
     true
+  }
+
+  private fun allocateHistoryPosition(): Long {
+    check(nextHistoryPosition < Long.MAX_VALUE) { "Piece Tree history position space exhausted" }
+    return nextHistoryPosition++
   }
 
   fun find(
@@ -259,8 +314,9 @@ class PieceTreeDocumentBuffer private constructor(
     lock.write {
       if (closed) return
       closed = true
-      undo.clear()
-      redo.clear()
+      history.clear()
+      historyCursor = 0
+      currentHistoryPosition = 0L
     }
   }
 
