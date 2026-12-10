@@ -56,6 +56,27 @@ class SyntaxHighlightingApiTest {
   }
 
   @Test
+  fun resultDefensivelyCopiesTokenCollection() {
+    val source = mutableListOf(
+      SyntaxToken(
+        range = TextRange(TextOffset(12), TextOffset(18)),
+        scope = "keyword.control",
+      ),
+    )
+    val result = SyntaxHighlightResult(
+      documentId = DocumentId("document"),
+      documentVersion = DocumentVersion(4),
+      requestedRange = TextRange(TextOffset(10), TextOffset(30)),
+      tokens = source,
+      completeness = SyntaxHighlightCompleteness.COMPLETE,
+      providerId = "windbell-tsh",
+    )
+
+    source.clear()
+    assertEquals(1, result.tokens.size)
+  }
+
+  @Test
   fun requestRequiresPositiveExecutionBudgets() {
     assertThrows(IllegalArgumentException::class.java) {
       SyntaxHighlightRequest(
