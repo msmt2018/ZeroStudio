@@ -38,7 +38,7 @@ API 层直接使用 LSP4J 的 `LanguageServer`、`LanguageClient`、`InitializeP
 
 - ZeroStudio 权威位置：64 位全局字节偏移 `TextOffset(Long)`。
 - 文档逻辑位置：`TextPosition(line: Long, columnUtf16: Int)`。
-- LSP 位置：LSP4J `Position(line: Int, character: Int)`，character 按 UTF-16 code unit 计数。
+- LSP 位置：LSP4J `Position(line: Int, character: Int)`；客户端在 initialize 时只声明 `PositionEncodingKind.UTF16`，并校验服务端未协商成其他编码。character 按 UTF-16 code unit 计数。
 - Compose 视觉位置：视觉行、像素偏移和布局列，仅由 editor-layout/editor-viewport 管理。
 - 所有转换必须经过版本绑定的 `LspPositionMapper`；禁止直接强转、截断或把 byte offset 当 UTF-16 offset。
 - 行号超出 LSP Int 范围、偏移落在 UTF-8 多字节字符中间、无效代理对等情况必须显式失败或按明确的替换策略处理。
@@ -176,7 +176,7 @@ Compose UI ──> editor-api <── editor-model
 
 ### 5.3 文档同步
 - TextDocumentItem / VersionedTextDocumentIdentifier / TextDocumentContentChangeEvent 全部采用 LSP4J 类型。
-- full sync 仅用于小文档；增量同步使用版本化范围编辑。
+- 按 LSP4J `ServerCapabilities.textDocumentSync` 解析 NONE/FULL/INCREMENTAL、openClose 与 save；FULL 使用有界 post-edit 快照，INCREMENTAL 使用版本化范围编辑。
 - 对多光标事务，生成确定顺序、互不重叠的变更事件。
 - LSP 行列始终是 UTF-16；映射前后校验 document version。
 - 大文档超过阈值时不发送全量 didOpen；本地 Tree-sitter/TSH 仍可用。
@@ -288,12 +288,12 @@ Compose UI ──> editor-api <── editor-model
 | LSP4J 连接 | `editor-lsp-client/Lsp4jClientConnector.kt` | 官方 LSPLauncher client launcher 和 LanguageServer 远端代理 |
 | stdio 子进程 | `editor-lsp-client/ProcessLspTransport.kt` | ProcessBuilder、stdout 协议流、stderr 独立消费和关闭 |
 | LanguageClient | `editor-lsp-client/ForwardingLanguageClient.kt` | LSP4J LanguageClient 回调、动态注册、配置、进度、刷新等通知 |
-| 文档同步 | `editor-lsp-model/LspDocumentSyncAdapter.kt` | 有界 didOpen、版本化 didChange、didSave/didClose 参数 |
+| 文档同步 | `editor-lsp-model/LspDocumentSyncAdapter.kt`、`LspDocumentSyncSettingsResolver.kt` | 有界 didOpen、FULL/INCREMENTAL/NONE、openClose/save 能力解析和版本化 didChange 参数 |
 | 文档同步编排 | `editor-lsp/LspDocumentSyncCoordinator.kt` | 通过 LSP4J TextDocumentService 实际发送文档生命周期通知 |
 | Session | `editor-lsp/Lsp4jSession.kt` / `Lsp4jSessionFactory.kt` | initialize/initialized/shutdown/exit 与默认 LSP4J connector |
 | 多服务管理 | `editor-lsp/LspSessionRegistry.kt` | 多 Language Server session 注册和语言路由 |
 | 请求取消 | `editor-lsp/LspRequestRegistry.kt` | 按 DocumentId/DocumentVersion 跟踪并取消 LSP4J CompletableFuture |
-| 测试 | `LspPositionMapperTest.kt` | UTF-8 byte offset 与 LSP UTF-16 Position 往返用例（runBlocking 驱动 suspend API） |
+| 测试 | `LspPositionMapperTest.kt`、`LspDocumentSyncAdapterTest.kt`、`LspDocumentSyncSettingsResolverTest.kt` | UTF-8/UTF-16 往返、同步模式和能力协商测试源码 |
 
 版本目录已有 `lsp4jVersion = "1.0.0"`、`common-org-eclipse-lsp4j` 和 `common-lsp4j-jsonrpc` 别名；本次直接复用，不另建重复版本声明。
 
@@ -319,3 +319,11 @@ Compose UI ──> editor-api <── editor-model
 - 完整语言特性路由：SPEC
 - Compose 原生编辑器 surface：SPEC
 - 设备/性能验证：NOT RUN
+
+
+### LSP 同步和位置编码的实际协商规则
+
+- `Lsp4jSessionFactory` 将 LSP4J `GeneralClientCapabilities.positionEncodings` 明确设为仅 `utf-16`，因为当前权威位置映射器只实现 UTF-16。
+- `Lsp4jSession.initialize()` 检查 `InitializeResult.capabilities.positionEncoding`；若服务端选择非 UTF-16，初始化失败，不允许坐标静默错位。
+- `LspDocumentSyncSettingsResolver` 从 LSP4J `ServerCapabilities.textDocumentSync` 解析旧式 `TextDocumentSyncKind` 和新版 `TextDocumentSyncOptions`。
+- `LspDocumentSyncCoordinator` 按协商结果发送/抑制 didOpen、didChange、didSave、didClose；FULL 与 INCREMENTAL 路径分开，FULL 更新需要有界 post-edit snapshot。
