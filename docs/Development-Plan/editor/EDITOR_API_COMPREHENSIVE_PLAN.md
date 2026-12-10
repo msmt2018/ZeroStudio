@@ -653,7 +653,7 @@ The selected production architecture is an indexed history sequence with an inte
 - History pruning updates cursor bounds and retained-byte accounting atomically. If the save-point identity is pruned, the save point becomes unavailable and the document remains dirty.
 - Large deletions retain Piece Tree slice references/anchors; do not copy removed content into a second full String. History budgets separately account for copied payload bytes and retained storage bytes.
 
-The API contract in `editor-api/document/DocumentHistory.kt` now documents these invariants and the tests cover save-point identity, undo-to-clean, redo-to-dirty and branch replacement. The runtime history owner is not yet implemented; the existing `PieceTreeDocumentBuffer` still has separate undo/redo deques and must be migrated to the cursor model before this area can be marked implemented.
+The API contract in `editor-api/document/DocumentHistory.kt` documents these invariants. `PieceTreeDocumentBuffer` has now replaced the two independent deques with one indexed history sequence and integer cursor. Each edit receives a never-reused state identity; undo/redo update the cursor in O(1), and a new edit truncates the redo suffix and releases its retained Piece Tree slices. Version-pinned `PieceTreeHistoryCheckpoint` values support asynchronous save completion: checkpoints are owner-bound, and a checkpoint whose branch was discarded is rejected. Tests cover save-point identity, undo-to-clean, redo-to-dirty, branch replacement, stale save rejection and cross-document checkpoint rejection. The public `DocumentHistory` adapter, edit groups, coalescing, policy budgets/pruning and `EditorDocument` wiring remain outstanding.
 
 ### 17.2 Versioned symbol-resolution API
 
