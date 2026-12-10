@@ -25,8 +25,8 @@ class TextEncodingApiTest {
   fun descriptorUsesRealCharsetEncoderMetrics() {
     val descriptor = (registry.resolve("UTF-8") as TextEncodingResolution.Found).descriptor
     val encoder = registry.charset(descriptor.id)!!.newEncoder()
-    assertEquals(encoder.averageBytesPerChar(), descriptor.averageBytesPerCharacter)
-    assertEquals(encoder.maxBytesPerChar(), descriptor.maximumBytesPerCharacter)
+    assertEquals(encoder.averageBytesPerChar(), descriptor.averageBytesPerCharacter, 0f)
+    assertEquals(encoder.maxBytesPerChar(), descriptor.maximumBytesPerCharacter, 0f)
   }
 
   @Test
