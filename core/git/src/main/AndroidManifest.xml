@@ -79,7 +79,7 @@
         <service
             android:name="com.zerostudio.idea.git.service.TileHttpService"
             android:exported="true"
-            android:label="@string/app_name"
+            android:label="PuppyGit"
             android:icon="@drawable/dog_head"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter>
@@ -112,7 +112,7 @@
         <activity
             android:name="com.zerostudio.idea.git.activity.MainActivity"
             android:exported="true"
-            android:label="@string/app_name"
+            android:label="PuppyGit"
             android:theme="@style/Theme.PuppyGitAndroid"
             android:windowSoftInputMode="adjustResize"
             android:launchMode="singleInstance"
@@ -120,10 +120,6 @@
 
         >
 
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
             <intent-filter android:label="@string/import_str">
                 <action android:name="android.intent.action.SEND"/>
                 <category android:name="android.intent.category.DEFAULT"/>
