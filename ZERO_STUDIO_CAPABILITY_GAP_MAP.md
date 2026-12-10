@@ -24,7 +24,7 @@
 | Immutable versioned snapshots | `DocumentSnapshot` contract | CONTRACT | Implement retained Piece Tree roots, close semantics and concurrent-read tests |
 | Edit transactions and version conflicts | `EditTransaction` validation and `EditApplyResult` | CONTRACT | Implement atomic transaction coordinator over document storage |
 | Dirty state and save point | `EditorDocument.isDirty` derives from history state; `HistoryPosition` is separate from document version | CONTRACT | Implement cursor-backed history and exact-version save completion |
-| Undo/redo | Public history contract; `PieceTreeDocumentBuffer` now uses one indexed history sequence plus an integer cursor, opaque state IDs and retained `SliceEdit` payloads; undo/redo and redo-branch truncation tests added | PARTIAL | Wire the storage cursor into `EditorDocument.history`; add grouping/coalescing, policy budgets and pruning |
+| Undo/redo | Public history contract; `PieceTreeDocumentBuffer` now uses one indexed history sequence plus an integer cursor, opaque state IDs, retained `SliceEdit` payloads and atomic snapshot/checkpoint capture; undo/redo and redo-branch truncation tests added | PARTIAL | Wire the storage cursor into `EditorDocument.history`; add grouping/coalescing, policy budgets and pruning |
 | Edit grouping/coalescing | `DocumentEditGroup` and policy contract | CONTRACT | Runtime group rollback/commit and safe coalescing implementation |
 | Document lifecycle and external changes | Lifecycle contracts exist | CONTRACT | File watcher/provider integration, conflict handling and reload/merge path |
 
