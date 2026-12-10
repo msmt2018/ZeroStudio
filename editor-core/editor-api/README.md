@@ -27,7 +27,7 @@ This module defines ZeroStudio's new editor contracts from scratch. It is intent
 
 ## Document history
 
-`EditorDocument.history` is the authoritative undo/redo controller. The production implementation uses an indexed history sequence plus an integer cursor; the cursor is an implementation detail and is not exposed as a public array index.
+`EditorDocument.history` is the authoritative undo/redo controller. The selected production design is an indexed history sequence plus an integer cursor; the cursor is an implementation detail and is not exposed as a public array index.
 
 - Each committed state receives a never-reused opaque `HistoryPosition`; document versions remain monotonically increasing and are not used as save-point identities.
 - Undo applies the inverse entry immediately before the cursor and moves it backward. Redo applies the forward entry at the cursor and moves it forward.
