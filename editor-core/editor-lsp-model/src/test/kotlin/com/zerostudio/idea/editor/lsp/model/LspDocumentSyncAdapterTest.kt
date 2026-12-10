@@ -29,6 +29,18 @@ class LspDocumentSyncAdapterTest {
   }
 
   @Test
+  fun didOpenRemainsAvailableWhenChangeSyncIsDisabledButOpenCloseIsNegotiated() = runBlocking {
+    val result = LspDocumentSyncAdapter.createDidOpen(
+      uri = "file:///workspace/a.txt",
+      languageId = "plaintext",
+      snapshot = StringSnapshot("abc", 1),
+      maxBytes = 16,
+    )
+    assertTrue(result is LspDocumentOpenPlan.Ready)
+    assertEquals("abc", (result as LspDocumentOpenPlan.Ready).params.textDocument.text)
+  }
+
+  @Test
   fun fullSyncUsesPostEditTextAndNoRange() = runBlocking {
     val before = StringSnapshot("abc", 1)
     val after = StringSnapshot("aXc", 2)
