@@ -144,5 +144,5 @@ class CompositeTextEncodingRegistry(
     }?.value
 
   private fun normalize(value: String): String =
-    value.trim().replace('_', '-').replace(' ', '').lowercase()
+    value.trim().replace('_', '-').replace(" ", "").lowercase()
 }
