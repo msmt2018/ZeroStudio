@@ -24,7 +24,8 @@ This rule does not permit reuse of source from the deprecated root-level `editor
 
 | Module | Responsibility |
 | --- | --- |
-| `editor-api` | New public contracts and extension points, authored from scratch |
+| `editor-api` | New public contracts and extension points, authored from scratch; no Compose, View or Sora types |
+| `sora-editor` | Sora language/analyzer capability adapter; must not subclass or embed `CodeEditor` |
 | `editor-core` | Integration/orchestration and final embeddable Compose editor UI |
 | `document-model` | Single logical document, versions, 64-bit offsets, transactions and snapshots |
 | `document-storage` | Authoritative Piece Tree/Piece Table storage |
@@ -47,6 +48,10 @@ This rule does not permit reuse of source from the deprecated root-level `editor
 | `editor-lsp-model`, `editor-lsp-client`, `editor-lsp` | LSP data, transport and editor integration |
 
 This is a responsibility map, not an instruction to create duplicate modules. Verify the actual Gradle project inventory before changing module paths.
+
+## Sora / Compose boundary
+
+The Sora dependency is consumed through `composite-builds/build-deps/editor`. The `editor-core/sora-editor` module is an adapter only. It must not subclass `CodeEditor`, embed it through `AndroidView`, or expose Sora types through `editor-api`. The final editor surface is native Jetpack Compose; Sora language primitives may be adapted only where they can operate against bounded, versioned document snapshots.
 
 ## Large-file invariants
 
