@@ -6,6 +6,8 @@ import org.eclipse.lsp4j.InitializeResult
 import org.eclipse.lsp4j.ServerCapabilities
 import org.eclipse.lsp4j.services.LanguageClient
 import org.eclipse.lsp4j.services.LanguageServer
+import org.eclipse.lsp4j.services.TextDocumentService
+import org.eclipse.lsp4j.services.WorkspaceService
 import java.io.InputStream
 import java.io.OutputStream
 import java.util.concurrent.CompletableFuture
@@ -56,7 +58,10 @@ fun interface LspConnectionFactory {
   fun connect(transport: LspTransport, client: LanguageClient): LspConnection
 }
 
-/** Initialized session state retains the original LSP4J protocol objects. */
+/**
+ * Initialized session state retains the original LSP4J protocol objects and service interfaces.
+ * LSP features must be requested through these LSP4J services, not through duplicate DTOs.
+ */
 interface LspSession : AutoCloseable {
   val id: LspServerId
   val state: LspConnectionState
@@ -65,11 +70,16 @@ interface LspSession : AutoCloseable {
   val initializeParams: InitializeParams
   val initializeResult: InitializeResult?
   val serverCapabilities: ServerCapabilities?
+  val textDocumentService: TextDocumentService
+    get() = connection.server.textDocumentService
+  val workspaceService: WorkspaceService
+    get() = connection.server.workspaceService
+
   fun initialize(): CompletableFuture<InitializeResult>
   fun shutdown(): CompletableFuture<Void>
 }
 
-/** Receives selected protocol events without redefining their payload types. */
+/** Receives protocol events using the official LSP4J payload classes. */
 interface LspClientEventHandler {
   fun onDiagnostics(params: org.eclipse.lsp4j.PublishDiagnosticsParams)
   fun onMessage(params: org.eclipse.lsp4j.MessageParams)
@@ -77,4 +87,28 @@ interface LspClientEventHandler {
   fun onTelemetry(event: Any?)
   fun applyWorkspaceEdit(params: org.eclipse.lsp4j.ApplyWorkspaceEditParams):
     CompletableFuture<org.eclipse.lsp4j.ApplyWorkspaceEditResponse>
+
+  fun registerCapability(params: org.eclipse.lsp4j.RegistrationParams): CompletableFuture<Void> =
+    CompletableFuture.completedFuture(null)
+  fun unregisterCapability(params: org.eclipse.lsp4j.UnregistrationParams): CompletableFuture<Void> =
+    CompletableFuture.completedFuture(null)
+  fun configuration(params: org.eclipse.lsp4j.ConfigurationParams): CompletableFuture<List<Any>> =
+    CompletableFuture.completedFuture(emptyList())
+  fun workspaceFolders(): CompletableFuture<List<org.eclipse.lsp4j.WorkspaceFolder>> =
+    CompletableFuture.completedFuture(emptyList())
+  fun onProgress(params: org.eclipse.lsp4j.ProgressParams) = Unit
+  fun createProgress(params: org.eclipse.lsp4j.WorkDoneProgressCreateParams): CompletableFuture<Void> =
+    CompletableFuture.completedFuture(null)
+  fun showDocument(params: org.eclipse.lsp4j.ShowDocumentParams):
+    CompletableFuture<org.eclipse.lsp4j.ShowDocumentResult> =
+    CompletableFuture.completedFuture(org.eclipse.lsp4j.ShowDocumentResult(false))
+  fun onLogTrace(params: org.eclipse.lsp4j.LogTraceParams) = Unit
+  fun refreshSemanticTokens(): CompletableFuture<Void> = CompletableFuture.completedFuture(null)
+  fun refreshCodeLenses(): CompletableFuture<Void> = CompletableFuture.completedFuture(null)
+  fun refreshInlayHints(): CompletableFuture<Void> = CompletableFuture.completedFuture(null)
+  fun refreshDiagnostics(): CompletableFuture<Void> = CompletableFuture.completedFuture(null)
+  fun refreshFoldingRanges(): CompletableFuture<Void> = CompletableFuture.completedFuture(null)
+  fun refreshInlineValues(): CompletableFuture<Void> = CompletableFuture.completedFuture(null)
+  fun refreshTextDocumentContent(params: org.eclipse.lsp4j.TextDocumentContentRefreshParams):
+    CompletableFuture<Void> = CompletableFuture.completedFuture(null)
 }
