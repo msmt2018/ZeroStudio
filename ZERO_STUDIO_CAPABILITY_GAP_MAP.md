@@ -58,8 +58,7 @@ The production target is an indexed history stack with a cursor, not two indepen
 7. Dirty state is `currentPosition != savePointPosition`; it is not derived from version equality or a cursor integer.
 8. History pruning releases retained Piece Tree slices and invalidates a save point only when its state is no longer reachable.
 
-The API contract was strengthened to document these invariants. The runtime history controller is still required;
-the current storage adapter's separate `ArrayDeque` undo/redo implementation is not the final architecture.
+The public contract and low-level Piece Tree storage now use one indexed history sequence plus an integer cursor. `PieceTreeDocumentBuffer` exposes owner-bound atomic snapshot/save checkpoints. The remaining work is the public `DocumentHistory` controller, edit groups/coalescing, policy budgets/pruning and `EditorDocument` wiring.
 
 ## 4. Encoding and lossless file I/O
 
