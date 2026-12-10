@@ -89,10 +89,13 @@ class CompositeTextEncodingRegistry(
       val canonical = id.canonicalName.uppercase()
       val unicode = canonical.startsWith("UTF-") || canonical.startsWith("UTF")
       val stateful = canonical.contains("2022") || canonical.contains("HZ-")
+      val encoder = charset.newEncoder()
+      val averageBytesPerCharacter = encoder.averageBytesPerChar()
+      val maximumBytesPerCharacter = encoder.maxBytesPerChar()
       val family = when {
         unicode -> TextEncodingFamily.UNICODE
         stateful -> TextEncodingFamily.STATEFUL
-        charset.maxBytesPerChar() <= 1f -> TextEncodingFamily.LEGACY_SINGLE_BYTE
+        maximumBytesPerCharacter <= 1f -> TextEncodingFamily.LEGACY_SINGLE_BYTE
         else -> TextEncodingFamily.LEGACY_MULTIBYTE
       }
       TextEncodingDescriptor(
@@ -100,8 +103,8 @@ class CompositeTextEncodingRegistry(
         displayName = id.canonicalName,
         aliases = aliases,
         family = family,
-        averageBytesPerCharacter = charset.averageBytesPerChar(),
-        maximumBytesPerCharacter = charset.maxBytesPerChar(),
+        averageBytesPerCharacter = averageBytesPerCharacter,
+        maximumBytesPerCharacter = maximumBytesPerCharacter,
         isUnicode = unicode,
         isStateful = stateful,
       )
