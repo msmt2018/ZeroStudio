@@ -1,5 +1,4 @@
 <resources>
-    <string name="app_name">PuppyGit</string>
     <string name="menu">Menu</string>
     <string name="close">Close</string>
     <string name="back">Back</string>
@@ -51,7 +50,6 @@
     <string name="commit_history">Commit History</string>
     <string name="previous_page">Previous Page</string>
     <string name="next_page">Next Page</string>
-    <string name="search">Search</string>
     <string name="merge">Merge</string>
     <string name="reflog">Reflog</string>
     <string name="hash_or_branch">Hash or Branch</string>
@@ -61,7 +59,6 @@
     <string name="copy_email">Copy Email</string>
     <string name="copy_commit_msg">Copy Message</string>
     <string name="hash">Hash</string>
-    <string name="email">Email</string>
     <string name="date">Date</string>
     <string name="author">Author</string>
     <string name="message">Message</string>
@@ -81,7 +78,6 @@
     <string name="select_credential">Select Credential</string>
     <string name="credential_name">Credential Name</string>
     <string name="credential_name_placeholder">e.g. \"CredentialForGithub\"</string>
-    <string name="username">Username</string>
     <string name="password">Password</string>
     <string name="private_key">Private Key</string>
     <string name="paste_your_private_key_here">Paste your private-key here</string>
