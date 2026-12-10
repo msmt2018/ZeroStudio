@@ -18,6 +18,7 @@ enum class LspDocumentSyncMode { NONE, FULL, INCREMENTAL }
 
 sealed interface LspDocumentOpenPlan {
   data class Ready(val params: DidOpenTextDocumentParams) : LspDocumentOpenPlan
+  data object NotRequired : LspDocumentOpenPlan
   data class Deferred(val reason: String) : LspDocumentOpenPlan
 }
 
