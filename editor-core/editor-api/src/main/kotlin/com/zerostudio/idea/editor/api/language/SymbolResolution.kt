@@ -4,6 +4,7 @@ import com.zerostudio.idea.editor.api.document.DocumentSnapshot
 import com.zerostudio.idea.editor.api.model.DocumentId
 import com.zerostudio.idea.editor.api.model.DocumentVersion
 import com.zerostudio.idea.editor.api.model.TextRange
+import java.util.Collections
 
 /**
  * Version-pinned input for document outline and symbol extraction.
@@ -53,11 +54,18 @@ class SymbolResolutionResult(
   symbols: List<DocumentSymbol>,
   val completeness: SymbolResolutionCompleteness,
 ) {
-  val symbols: List<DocumentSymbol> = symbols.toList()
+  /** Deep immutable copy; callers cannot mutate the published outline through provider lists. */
+  val symbols: List<DocumentSymbol> = immutableSymbols(symbols)
 
   init {
     require(providerId.isNotBlank())
-    require(this.symbols.none { it.name.isBlank() })
+  }
+
+  private companion object {
+    fun immutableSymbols(input: List<DocumentSymbol>): List<DocumentSymbol> =
+      Collections.unmodifiableList(input.map { symbol ->
+        symbol.copy(children = immutableSymbols(symbol.children))
+      })
   }
 }
 
