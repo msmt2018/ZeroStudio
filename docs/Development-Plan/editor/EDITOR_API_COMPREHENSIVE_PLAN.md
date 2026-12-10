@@ -637,3 +637,53 @@ This index is a real storage primitive, not yet the complete Editor API document
 6. Run Android build/unit tests and 100 MiB / multi-million-line device validation before claiming production readiness.
 
 The current GitHub Actions validation workflow has not produced a run for this updated branch head yet. Source changes are pushed, but compilation and test success are not claimed.
+
+## 17. Cursor-based history and symbol-resolution implementation update (2026-12-11)
+
+### 17.1 Undo/redo and dirty-state decision
+
+The selected production architecture is an indexed history sequence with an integer cursor. Do not implement two independent undo/redo stacks as the authoritative history controller.
+
+- The cursor is an internal index into retained history entries and provides O(1) navigation.
+- Every committed state receives a never-reused `HistoryPosition`; this identity is distinct from the monotonically increasing `DocumentVersion`.
+- Undo applies the inverse edit record before the cursor and moves the cursor backward. Redo applies the forward record at the cursor and moves it forward.
+- A new edit after undo truncates the redo suffix and releases every retained slice owned only by that suffix.
+- The save point stores a `HistoryPosition`, not a cursor integer. `isDirty` is derived from current-position identity versus the reachable save-point identity.
+- An asynchronous save captures the document version and its corresponding history identity before serialization. Completion must mark that exact identity saved; edits committed during the save remain dirty.
+- History pruning updates cursor bounds and retained-byte accounting atomically. If the save-point identity is pruned, the save point becomes unavailable and the document remains dirty.
+- Large deletions retain Piece Tree slice references/anchors; do not copy removed content into a second full String. History budgets separately account for copied payload bytes and retained storage bytes.
+
+The API contract in `editor-api/document/DocumentHistory.kt` now documents these invariants and the tests cover save-point identity, undo-to-clean, redo-to-dirty and branch replacement. The runtime history owner is not yet implemented; the existing `PieceTreeDocumentBuffer` still has separate undo/redo deques and must be migrated to the cursor model before this area can be marked implemented.
+
+### 17.2 Versioned symbol-resolution API
+
+Added `editor-api/language/SymbolResolution.kt`:
+
+- `SymbolResolutionRequest` binds symbol extraction to one immutable `DocumentSnapshot`, language descriptor, optional requested range and maximum symbol count.
+- `DocumentSymbolProvider` declares stable identity, supported language IDs and deterministic priority.
+- `SymbolResolutionResult` carries exact document ID/version, provider identity and `COMPLETE` / `PARTIAL` / `TRUNCATED` completeness.
+- Published symbol trees are deeply immutable; provider-owned mutable child lists cannot mutate a result after publication.
+- Providers borrow snapshots, honor coroutine cancellation and must not flatten large documents.
+
+Added `editor-core/editor-analysis/DocumentSymbolResolverImpl.kt` as the provider routing and validation boundary. It chooses the highest-priority compatible provider, rejects foreign/stale results and out-of-document ranges, enforces the symbol budget, and defers provider close until in-flight requests complete. Unit tests cover provider priority, unsupported-language behavior and stale-version rejection.
+
+### 17.3 Legacy Tree-sitter symbol resolver migration
+
+The legacy source remains at:
+
+`editor/impl/src/main/java/com/zerostudio/idea/actions/code/jumpsymbol/TreeSitterSymbolResolver.kt`
+
+It is coupled to Android `Context`, legacy Java/Kotlin ANTLR parser classes, the old editor Tree-sitter language provider and legacy `SymbolInfo`. It must not be copied unchanged into the new editor.
+
+The new destination is `:editor-core:editor-analysis`. Migration is complete only after:
+1. A new Tree-sitter grammar/language provider is wired without the old editor implementation.
+2. Java/Kotlin and supported generic grammars produce `DocumentSymbol` from versioned snapshots.
+3. UTF-16LE Tree-sitter node points are converted through the snapshot's explicit UTF-16-to-UTF-8 coordinate API; raw Tree-sitter byte offsets must never be treated as canonical document UTF-8 offsets.
+4. Symbol ranges, nested hierarchy, cancellation, partial/truncated results and stale versions have tests.
+5. The old call sites are migrated and the legacy resolver is removed from the active editor path.
+
+At this update, the new provider router is implemented, but the concrete Tree-sitter/ATS symbol provider and old resolver replacement are still pending. Do not report the resolver migration as complete.
+
+### 17.4 CI coverage
+
+The editor validation workflow must include `:editor-core:editor-analysis:testDebugUnitTest` and `:editor-core:editor-analysis:compileDebugKotlin` so provider routing is compiled and tested on the same PR validation path as the public API.
