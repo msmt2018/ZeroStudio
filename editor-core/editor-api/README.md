@@ -5,7 +5,7 @@ This module defines ZeroStudio's new editor contracts from scratch. It is intent
 ## Design rules
 
 - The public API must not expose `CodeEditor`, `EditorView`, `View`, `Content`, or any Sora-specific class.
-- All document coordinates use 64-bit global byte offsets. UTF-16 line/column coordinates are explicit conversion values, not interchangeable offsets.
+- All document offsets use 64-bit global UTF-8 byte offsets, independent of the file's on-disk charset. Line/column coordinates explicitly declare UTF-8 byte, UTF-16 code-unit, or UTF-32 scalar-value columns; conversions are snapshot/version-bound and reject positions inside a Unicode scalar.
 - A document is one logical object. Paging is a bounded cache/window implementation behind `EditorDocument`; callers never see pages as separate documents.
 - Commands are typed and implementation-independent.
 - Language features report capabilities explicitly. An absent provider must degrade cleanly.
