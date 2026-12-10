@@ -38,7 +38,7 @@ This module defines ZeroStudio's new editor contracts from scratch. It is intent
 - `DocumentEditGroup` groups multi-step operations into one undo step; closing an unfinished group rolls it back.
 - Large deleted ranges must be retained as Piece Tree slice references rather than copied into new strings. Storage owns these references and accounts for their retained bytes; the API does not expose Piece Tree internals.
 
-The public contract documents this cursor model. The concrete document/history owner still has to replace the current storage adapter's separate undo/redo deques before the runtime is considered complete.
+The low-level `PieceTreeDocumentBuffer` now uses one indexed history sequence plus a cursor, retains Piece Tree slice edits, exposes opaque state identities and provides owner-bound version checkpoints for asynchronous saves. The public `DocumentHistory` adapter, grouping/coalescing, policy budgets/pruning and `EditorDocument` wiring remain to be completed before the runtime is considered complete.
 
 ## Symbol resolution
 
