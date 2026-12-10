@@ -45,7 +45,7 @@ class SoraContentCursorCoordinateMapper(
 
     lineEnds = LongArray(content.lineCount) { line ->
       val text = content.getLineString(line)
-      val end = checkedAdd(lineStarts[line], utf8Length(text))
+      val end = checkedAdd(lineStarts[line], utf8Length(text, text.length))
       if (line + 1 < lineStarts.size) {
         require(end < lineStarts[line + 1]) {
           "Adjacent Sora lines must have a non-empty line-terminator byte range"
@@ -67,7 +67,7 @@ class SoraContentCursorCoordinateMapper(
       "Sora column splits a UTF-16 surrogate pair"
     }
 
-    val byteColumn = utf8Length(text.substring(0, column))
+    val byteColumn = utf8Length(text, column)
     val offset = checkedAdd(lineStarts[line], byteColumn)
     check(offset <= lineEnds[line]) { "Mapped cursor exceeds the Sora line" }
     return TextOffset(offset)
@@ -115,7 +115,7 @@ class SoraContentCursorCoordinateMapper(
     var byteCount = 0L
     var utf16Column = 0
     var index = 0
-    while (index < text.length) {
+    while (index < endExclusive) {
       if (byteCount == byteOffset) return utf16Column
 
       val first = text[index]
@@ -123,7 +123,7 @@ class SoraContentCursorCoordinateMapper(
       val utf16Width: Int
       when {
         Character.isHighSurrogate(first) -> {
-          require(index + 1 < text.length && Character.isLowSurrogate(text[index + 1])) {
+          require(index + 1 < endExclusive && Character.isLowSurrogate(text[index + 1])) {
             "Sora Content contains an unpaired high surrogate"
           }
           codePoint = Character.toCodePoint(first, text[index + 1])
@@ -157,7 +157,9 @@ class SoraContentCursorCoordinateMapper(
       Character.isLowSurrogate(text[column]))
   }
 
-  private fun utf8Length(text: String): Long {
+  private fun utf8Length(text: String, endExclusive: Int): Long {
+    require(endExclusive in 0..text.length)
+    require(isUnicodeScalarBoundary(text, endExclusive)) { "UTF-16 limit splits a surrogate pair" }
     var bytes = 0L
     var index = 0
     while (index < text.length) {
