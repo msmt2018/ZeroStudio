@@ -97,7 +97,7 @@ class SoraContentCursorCoordinateMapperTest {
 
   @Test
   fun cursorAdapterUsesTheConcreteSoraContentMapperForRoundTrips() {
-    val content = Content("a😀b\\r\\nsecond")
+    val content = Content("a😀b\r\nsecond")
     val mapper = SoraContentCursorCoordinateMapper(
       content,
       DocumentVersion(12),
