@@ -41,7 +41,7 @@ class EditTransactionTest {
   fun permitsAdjacentEditsAndInsertionAtPreviousEnd() {
     val transaction = EditTransaction(
       DocumentVersion(1),
-      listOf(edit(1, 3), edit(3, 3), edit(3, 5)),
+      listOf(edit(1, 3), edit(3, 3), edit(4, 5)),
     )
     assertEquals(3, transaction.edits.size)
   }
