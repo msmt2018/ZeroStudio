@@ -8,3 +8,8 @@ plugins {
 android {
   namespace = "${BuildConfig.packageName}.editorcore.api"
 }
+
+dependencies {
+  // Public LSP contracts deliberately expose Eclipse LSP4J types.
+  api(libs.common.org.eclipse.lsp4j)
+}
