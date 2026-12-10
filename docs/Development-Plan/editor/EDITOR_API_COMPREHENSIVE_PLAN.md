@@ -475,3 +475,67 @@ API 已定义完整坐标契约，但当前没有宣称 Piece Tree 动态坐标�
 - `EngineCapabilities` 的 supported/experimental/unsupported 集合必须两两互斥。
 - `EditorCursorState` 最多允许一个显式 primary selection，且必须与 primarySelectionIndex 一致。
 - 对上述不变量增加单元测试，防止状态声明互相矛盾。
+
+
+## 13. 文本编码注册、检测与切换 API（2026-12-11）
+
+本节将文本编码作为 Editor API 的正式子系统设计。编码不能继续由固定 `TextEncoding` 枚举独占：全球历史编码、地区编码、厂商别名和自定义编码数量持续变化，必须使用可扩展注册表和真实 codec provider。
+
+### 13.1 编码身份与注册表
+
+新增：
+- `model/TextEncodingModels.kt`
+- `encoding/TextEncodingRegistry.kt`
+
+正式契约：
+- `TextEncodingId`：规范编码名称标识，不使用固定枚举限制编码数量。
+- `TextEncodingDescriptor`：显示名称、别名、编码家族、平均/最大字节宽度、Unicode/stateful 属性。
+- `TextEncodingProvider`：向注册表提供真实 `java.nio.charset.Charset` 实现。
+- `PlatformCharsetProvider`：枚举当前 Android/JVM runtime 的 `Charset.availableCharsets()`。
+- `CompositeTextEncodingRegistry`：合并多个 provider，按规范名/别名查找；别名冲突时返回 Ambiguous，不静默选错编码。
+- 第三方 provider 可增加 ICU、厂商、地区、历史和自定义 codec。仅有编码名称但没有实际解码/编码器的项目不能标记为可用。
+
+旧 `TextEncoding` 枚举保留兼容；`DocumentMetadata.textEncoding` 和 `DocumentEncodingState` 是新 API 的权威扩展编码状态。状态分别记录 source decode charset 和 output encode charset，以及 source/output BOM 和检测来源。
+
+### 13.2 编码检测
+
+新增 `encoding/TextEncodingDetection.kt`：
+- `EncodingDetectionInput` 仅持有最多 1 MiB 的防御性 byte sample，并记录总文件字节数、样本完整性、文件名、语言 hint 和用户偏好。
+- `EncodingDetectionProvider` 为可插拔检测器契约。
+- `BomEncodingDetectionProvider` 识别 UTF-8、UTF-16 BE/LE、UTF-32 BE/LE BOM；即使当前平台缺少对应 codec，也保留 BOM 识别结果并标记不可解码。
+- `CompositeTextEncodingDetectionService` 合并候选证据、按置信度排序、执行阈值与候选差距判断。
+- `EncodingDetectionReport` 返回候选、置信度、证据、BOM、codec availability、recommended 和 requiresUserConfirmation。
+
+后续检测 provider 需要接入：
+1. 严格 UTF-8/UTF-16/UTF-32 有效性验证；
+2. juniversalchardet 统计检测器；
+3. ICU charset detector / converter；
+4. 文件格式/语言 hint；
+5. 用户最近选择与项目级编码规则。
+
+不能仅凭 ASCII 字节或文件扩展名推断唯一编码。无 BOM 且多种编码均可解码时必须保留候选并要求确认。检测准确度与 codec 可用性是两个独立维度。
+
+### 13.3 编码切换和无损策略
+
+新增 `encoding/DocumentEncodingOperations.kt`：
+- `REDECODE_SOURCE`：从原始字节按新 charset 重新解码，可能改变显示文本；必须检查未保存修改，默认拒绝丢弃。
+- `CHANGE_OUTPUT_ENCODING`：保持当前 Unicode 文本不变，只更改后续保存的输出 charset。
+- `EncodingChangeRequest`：携带 expectedVersion、目标编码、BOM policy、非法字节策略和不可映射字符策略。
+- `EncodingChangePreview`：在应用前报告源/目标状态、估算输出字节数、不可映射字符数量、非法字节序列数量、警告和拒绝原因。
+- 默认对非法字节序列和不可映射字符采用 REJECT；REPLACE 必须显式选择。
+- `DocumentEncodingController` 提供 preview/apply，要求底层使用流式 decoder/encoder、版本冲突检查和有界内存。
+
+### 13.4 重要平台限制与后续实现
+
+`Charset.availableCharsets()` 只能枚举当前 runtime 实际安装的 codec，不能代表全球所有编码都已可解码。要实现广泛的全球编码覆盖，必须随应用集成真实 codec provider（例如 ICU），并维护 IANA 名称/别名映射。juniversalchardet 负责候选识别，不等同于编码转换器。
+
+当前已完成 API、注册表、平台 Charset provider、BOM detector 和转换生命周期契约；尚未完成统计检测 provider、ICU 全编码 codec 集成、流式转换执行器和设备验证。不得把 API 定义标记成编码检测/切换功能已经全部实现。
+
+### 13.5 编码测试要求
+
+- UTF-8 BOM / no BOM、UTF-16 LE/BE、UTF-32 LE/BE。
+- ASCII-only 多编码歧义；无 BOM 多字节编码候选排序。
+- Shift_JIS、EUC-JP、GBK/GB18030、Big5、Windows-125x、ISO-8859 系列、KOI8 系列、EBCDIC 家族及平台自定义 charset。
+- 错误/截断字节序列、不可映射 Unicode 字符、替换策略。
+- source charset 与 output charset 不同；BOM 保留/增加/移除。
+- 100 MiB 文件采样检测和流式转换，不允许完整 byte[] 或 String 缓冲。
