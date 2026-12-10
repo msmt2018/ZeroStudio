@@ -78,7 +78,21 @@ data class EngineCapabilities(
   val experimental: Set<EngineFeature> = emptySet(),
   val unsupported: Set<EngineFeature> = emptySet(),
 ) {
+  init {
+    require(supported.intersect(experimental).isEmpty()) {
+      "A feature cannot be both supported and experimental"
+    }
+    require(supported.intersect(unsupported).isEmpty()) {
+      "A feature cannot be both supported and unsupported"
+    }
+    require(experimental.intersect(unsupported).isEmpty()) {
+      "A feature cannot be both experimental and unsupported"
+    }
+  }
+
   fun supports(feature: EngineFeature): Boolean = feature in supported
+  fun isExperimental(feature: EngineFeature): Boolean = feature in experimental
+  fun isUnsupported(feature: EngineFeature): Boolean = feature in unsupported
 }
 
 interface EditorEngine : AutoCloseable {
