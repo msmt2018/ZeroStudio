@@ -29,8 +29,11 @@ class ForwardingLanguageClient(
 
   override fun showMessageRequest(
     requestParams: ShowMessageRequestParams,
-  ): CompletableFuture<MessageActionItem> =
-    CompletableFuture.completedFuture(onShowMessageRequest(requestParams))
+  ): CompletableFuture<MessageActionItem> {
+    val result = CompletableFuture<MessageActionItem>()
+    result.complete(onShowMessageRequest(requestParams))
+    return result
+  }
 
   override fun applyEdit(
     params: ApplyWorkspaceEditParams,
