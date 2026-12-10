@@ -148,3 +148,31 @@ inline fun ProjectTemplateBuilder.androidLibraryModule(
 
   modules.add(module)
 }
+
+/**
+ * Registers an Android library module whose data depends on the configured project/default
+ * module. The provider is evaluated during recipe execution, after the project and default
+ * module parameters have been initialized.
+ */
+inline fun ProjectTemplateBuilder.androidLibraryModule(
+    name: String,
+    crossinline moduleDataProvider: () -> ModuleTemplateData,
+    crossinline block: AndroidModuleTemplateConfigurator = {},
+) {
+  val module =
+      AndroidModuleTemplateBuilder()
+          .apply {
+            projectBuilder = this@androidLibraryModule
+            this@androidLibraryModule.moduleBuilders.add(this)
+
+            _name = name
+            templateName = 0
+            thumb = 0
+
+            preRecipe = commonPreRecipe { moduleDataProvider() }
+            block()
+          }
+          .build() as ModuleTemplate
+
+  modules.add(module)
+}
