@@ -54,6 +54,11 @@ extensions.configure<LibraryExtension> {
         // AGP 9 exposes Java source directories as a mutable directory set.
         // Point directly at Git24j's package tree to compile only this library's Java sources.
         directories.add("src/main/java/com/github/git24j/core")
+        // Sora Editor is provided by the build-deps composite module. Keep only
+        // PuppyGit's local bridge class here; compiling the vendored Sora subset
+        // alongside the composite module creates duplicate classes and API drift.
+        exclude("io/github/rosemoe/sora/**")
+        srcDir("src/main/java/io/github/rosemoe/sora/ppgit")
       }
       jniLibs.srcDir("src/main/jniLibs")
     }
@@ -69,6 +74,10 @@ dependencies {
 
   // file encoding detector
   implementation("com.github.albfernandez:juniversalchardet:2.5.0")
+
+  // Use the shared Sora Editor composite module instead of compiling a second
+  // partial copy from this module's source tree.
+  implementation(libs.common.editor)
 
   // Sora/editor related dependencies retained from the original module
   implementation("org.eclipse.jdt:org.eclipse.jdt.annotation:2.3.100")
