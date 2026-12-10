@@ -47,7 +47,7 @@ class SyntaxHighlightRouterTest {
 
     assertThrows(StaleSyntaxHighlightResultException::class.java) {
       runBlocking {
-        SyntaxHighlightRouter().highlight(session(capable = true, provider), request)
+        SyntaxHighlightRouter().highlight(session(capable = true, provider = provider), request)
       }
     }
   }
