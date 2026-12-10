@@ -25,10 +25,23 @@ interface DocumentSnapshot {
   val metadata: DocumentMetadata
 
   /**
-   * Reads a UTF-8-byte-offset range from this immutable version. Implementations must reject
-   * offsets outside [0, byteLength] and offsets that split a UTF-8 encoded Unicode scalar.
+   * Reads a bounded UTF-8-byte-offset range from this immutable version.
+   *
+   * [maxBytes] is a hard decoded UTF-8 payload limit. Implementations may return fewer bytes at a
+   * Unicode scalar boundary and set [TextChunk.isComplete] to false. [TextChunk.range] describes
+   * the actual returned range, not the requested range. Implementations must reject offsets
+   * outside [0, byteLength] and offsets that split a UTF-8 encoded Unicode scalar.
    */
-  suspend fun read(range: TextRange): TextChunk
+  suspend fun read(
+    range: TextRange,
+    maxBytes: Int = DEFAULT_MAX_READ_BYTES,
+  ): TextChunk {
+    require(maxBytes > 0)
+    return readBounded(range, maxBytes)
+  }
+
+  /** Implementations provide the bounded read primitive; no method may materialize the full file. */
+  suspend fun readBounded(range: TextRange, maxBytes: Int): TextChunk
 
   /**
    * Maps an explicitly encoded line/column coordinate to a canonical UTF-8 byte offset.
@@ -52,6 +65,10 @@ interface DocumentSnapshot {
     val coordinate = coordinateAt(offset, TextCoordinateEncoding.UTF16)
     require(coordinate.column <= Int.MAX_VALUE.toLong()) { "UTF-16 column exceeds Int range" }
     return TextPosition(coordinate.line, coordinate.column.toInt())
+  }
+
+  companion object {
+    const val DEFAULT_MAX_READ_BYTES = 256 * 1024
   }
 }
 
