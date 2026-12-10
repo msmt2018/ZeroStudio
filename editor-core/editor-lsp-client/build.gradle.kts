@@ -15,3 +15,7 @@ dependencies {
   implementation(libs.common.org.eclipse.lsp4j)
   implementation(libs.common.lsp4j.jsonrpc)
 }
+
+dependencies {
+  testImplementation(libs.tests.junit)
+}
