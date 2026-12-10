@@ -69,6 +69,7 @@ interface EditorDocument {
   val isDirty: Boolean
 
   fun snapshot(): DocumentSnapshot
+  fun addChangeListener(listener: DocumentChangeListener): DocumentChangeSubscription
   suspend fun apply(transaction: EditTransaction): EditResult
   suspend fun undo(): Boolean
   suspend fun redo(): Boolean
