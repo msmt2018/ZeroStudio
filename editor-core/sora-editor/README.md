@@ -31,7 +31,7 @@ Sora's `Content` / `ContentReference` path uses line/column-oriented APIs and mu
 
 ## Current status
 
-Scaffold only. No Sora capability is marked as wired to the Compose editor yet. Each adapter requires a source audit, an explicit API mapping, unit tests, Android instrumentation and large-file regression coverage.
+The version-bound single-cursor bridge is implemented and unit-tested. It is not a Compose editor surface and does not provide multi-cursor editing. No Sora View renderer, IME pipeline or language service is marked as wired to the Compose editor. The concrete Piece Tree snapshot/window mapper, Android instrumentation and large-file regression coverage remain outstanding.
 
 
 ## Cursor adapter
