@@ -238,6 +238,9 @@ jobs:
     env:
       NDK_VERSION: "29.0.14206865"
       ZEROSTUDIO_SKIP_NYX: "true"
+      # Unit-test fixtures publish dependencies to a temporary local Maven repository;
+      # release signing is unnecessary and signing keys are intentionally unavailable in CI.
+      ZEROSTUDIO_SKIP_MAVEN_SIGNING: "true"
       GRADLE_OPTS: "-Dorg.gradle.jvmargs='-Xmx5g -XX:MaxMetaspaceSize=1g'"
       CMAKE_BUILD_PARALLEL_LEVEL: "2"
     steps:
