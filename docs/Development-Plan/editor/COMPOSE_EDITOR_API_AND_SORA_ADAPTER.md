@@ -265,10 +265,15 @@ LSP 不是可替换的协议后端。ZeroStudio 的 LSP 公共 API、正式客�
 - `editor-api/lsp/LspContracts.kt`
 - `editor-api/lsp/LspPositionMapper.kt`
 - `editor-api/lsp/LspTextEditMapper.kt`
+- `editor-api/lsp/LspDocumentUriMapper.kt`
+- `editor-api/document/DocumentLifecycle.kt` and `editor-api/command/AdvancedEditorCommands.kt`
 - `editor-lsp-client/Lsp4jClientConnector.kt`
 - `editor-lsp-client/ProcessLspTransport.kt`
 - `editor-lsp-client/ForwardingLanguageClient.kt`
 - `editor-lsp-model/LspDocumentSyncAdapter.kt`
 - `editor-lsp/Lsp4jSession.kt` 与 `Lsp4jSessionFactory.kt`
+- `editor-lsp/LspDocumentSyncCoordinator.kt`、`LspSessionRegistry.kt`、`LspRequestRegistry.kt`
+- `editor-api/src/test/.../LspPositionMapperTest.kt`：UTF-8 byte offset / UTF-16 position 往返测试源码
+- `.github/workflows/editor-core-validation.yml`：针对 editor-api 与 LSP4J 模块的构建/单测工作流（是否实际运行以 Actions check 为准）
 
 这些文件是第一批 LSP4J 基础实现。Language feature 全量路由、动态注册、WorkspaceEdit 多文件事务、URI/SAF 映射、服务器安全策略、重启管理和完整测试仍按全面计划继续推进。详见 [Editor API comprehensive plan](./EDITOR_API_COMPREHENSIVE_PLAN.md)。
