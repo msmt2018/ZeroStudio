@@ -10,6 +10,8 @@ android {
 }
 
 dependencies {
-  // Public LSP contracts deliberately expose Eclipse LSP4J types.
+  // Public LSP contracts deliberately expose Eclipse LSP4J protocol types.
   api(libs.common.org.eclipse.lsp4j)
+
+  testImplementation(libs.tests.junit)
 }
