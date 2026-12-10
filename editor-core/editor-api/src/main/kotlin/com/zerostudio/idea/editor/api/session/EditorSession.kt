@@ -4,6 +4,7 @@ import com.zerostudio.idea.editor.api.command.CommandResult
 import com.zerostudio.idea.editor.api.command.EditorCommand
 import com.zerostudio.idea.editor.api.document.EditorDocument
 import com.zerostudio.idea.editor.api.language.LanguageSession
+import com.zerostudio.idea.editor.api.model.EditorCursorSet
 import com.zerostudio.idea.editor.api.model.EditorCursorState
 import com.zerostudio.idea.editor.api.model.EditorMode
 import com.zerostudio.idea.editor.api.model.EditorViewportState
@@ -51,7 +52,7 @@ data class EditorConfiguration(
 
 data class EditorState(
   val documentVersion: DocumentVersion,
-  val cursor: EditorCursorState,
+  val cursor: EditorCursorSet,
   val viewport: EditorViewportState = EditorViewportState(),
   val isFocused: Boolean = false,
   val isComposing: Boolean = false,
@@ -75,6 +76,17 @@ interface EditorSession : AutoCloseable {
   fun addStateListener(listener: EditorStateListener): EditorStateSubscription
   suspend fun execute(command: EditorCommand): CommandResult
   suspend fun attachLanguage(language: LanguageSession?)
-  fun updateCursor(cursor: EditorCursorState)
+  /** Replaces the complete single-/multi-cursor state atomically. */
+  fun updateCursors(cursors: EditorCursorSet)
+
+  /**
+   * Compatibility bridge for callers still using the original selection-list model.
+   * New implementations should consume [updateCursors] and preserve stable cursor identities.
+   */
+  @Deprecated("Use updateCursors(EditorCursorSet)")
+  fun updateCursor(cursor: EditorCursorState) {
+    updateCursors(EditorCursorSet.fromLegacy(cursor))
+  }
+
   fun updateViewport(viewport: EditorViewportState)
 }
