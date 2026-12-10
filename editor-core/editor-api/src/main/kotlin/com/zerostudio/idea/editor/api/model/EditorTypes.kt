@@ -33,6 +33,7 @@ data class TextPosition(
   }
 }
 
+@Deprecated("Use EditorCursor for stable cursor identity and affinity")
 data class EditorSelection(
   val anchor: TextOffset,
   val active: TextOffset,
@@ -43,6 +44,7 @@ data class EditorSelection(
   val isCollapsed: Boolean get() = anchor == active
 }
 
+@Deprecated("Use EditorCursorSet for stable single-/multi-cursor state")
 data class EditorCursorState(
   val selections: List<EditorSelection>,
   val primarySelectionIndex: Int = selections.indexOfFirst { it.isPrimary }.takeIf { it >= 0 } ?: 0,
