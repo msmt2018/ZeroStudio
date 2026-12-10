@@ -68,6 +68,25 @@ class TextEncodingApiTest {
   }
 
   @Test
+  fun bomDetectionReportsKnownButUnavailableCodecWithoutSelectingIt() = kotlinx.coroutines.runBlocking {
+    val utf8Only = object : TextEncodingProvider {
+      override val providerId = "utf8-only"
+      override fun charsets() = listOf(java.nio.charset.StandardCharsets.UTF_8)
+    }
+    val limitedRegistry = CompositeTextEncodingRegistry(listOf(utf8Only))
+    val service = CompositeTextEncodingDetectionService(
+      limitedRegistry,
+      listOf(BomEncodingDetectionProvider()),
+    )
+    val bytes = byteArrayOf(0x00, 0x00, 0xFE.toByte(), 0xFF.toByte(), 0x00)
+    val report = service.detect(EncodingDetectionInput(bytes, bytes.size.toLong(), true))
+    assertEquals(TextBom.UTF_32_BE, report.detectedBom)
+    assertTrue(report.candidates.single().isSupported.not())
+    assertNull(report.recommended)
+    assertTrue(report.requiresUserConfirmation)
+  }
+
+  @Test
   fun documentEncodingTracksDifferentSourceAndOutputCharsets() {
     val state = DocumentEncodingState(
       sourceEncoding = TextEncodingId("windows-1252"),
