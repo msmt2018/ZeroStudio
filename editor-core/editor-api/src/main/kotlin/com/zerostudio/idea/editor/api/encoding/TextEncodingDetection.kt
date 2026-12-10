@@ -185,7 +185,7 @@ class StrictUtf8EncodingDetectionProvider : EncodingDetectionProvider {
         encoding = descriptor.id,
         confidence = 0.82,
         evidence = setOf(EncodingDetectionEvidence.VALID_BYTE_SEQUENCE),
-        isLosslessForSample = true,
+        isLosslessForSample = true.takeIf { input.isCompleteSample },
       ),
     )
   }
