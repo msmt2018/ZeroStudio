@@ -158,3 +158,24 @@ SyntaxHighlightRouter is the publication boundary for local syntax results. It d
 The storage layer now includes PieceTreeUtf8CoordinateIndex, a sparse, immutable index tied to one PieceTreeDocumentBuffer version. It maps zero-based UTF-8/UTF-16/UTF-32 line columns to canonical UTF-8 byte offsets and back, validates Unicode scalar boundaries, rejects offsets inside CRLF, and rejects use after a document edit. It stores one checkpoint per 256 lines rather than a full per-line table. This is a storage primitive; the full EditorDocument implementation, snapshot leases and API-facing document adapter are still pending.
 
 The coordinate index currently builds its sparse checkpoints by scanning line contents once per index creation. Rebuilding it after every edit is correct but can be expensive for very large documents. The next production step is incremental checkpoint maintenance around changed line ranges, followed by wiring the index into a PieceTree-backed DocumentSnapshot and validating large-file workloads.
+
+
+## Cursor and multi-cursor model
+
+The production cursor contract lives in `model/EditorCursor.kt` and is independent of Sora:
+
+- `EditorCursor` represents one logical caret/selection using stable `EditorCursorId`, UTF-8 byte-offset anchor/active endpoints, bidi/wrap affinity and a retained preferred vertical-navigation column.
+- Anchor and active endpoints preserve selection direction. The normalized `range` is derived and never replaces the directional endpoints.
+- `EditorCursorSet` is immutable, always non-empty, enforces unique cursor IDs and identifies the primary cursor by stable ID rather than list index.
+- Cursor add/remove/replace/primary operations preserve the primary-cursor invariant.
+- `coalescedForEditing()` deterministically merges duplicate carets and overlapping selections before a simultaneous edit transaction. Adjacent non-empty selections remain separate. If the primary cursor participates in a merge, its ID and selection direction survive.
+- `mapOffsets()` carries every cursor through a document edit transform without losing IDs, affinity or selection direction. The transform must preserve valid UTF-8 scalar boundaries.
+- `EditorSession.updateCursors()` publishes the complete cursor set atomically. Typed commands include `SetCursorSet`, `AddCursor`, `RemoveCursor`, `SetPrimaryCursor` and `RemoveSecondaryCursors`. The old `EditorCursorState` / `SetSelections` surface is compatibility-only.
+
+### Sora source reuse boundary
+
+The Sora source `io.github.rosemoe.sora.text.Cursor` was audited as a behavioral reference. It maintains directional left/right selection endpoints, uses an indexer cache, and updates cursor positions around insert/delete callbacks. However, it is bound to Sora `Content`, uses 32-bit character indices and represents one selection. It is not suitable as the public ZeroStudio cursor implementation and does not provide a multi-cursor collection.
+
+ZeroStudio adopts the useful behavioral ideas—directional anchor/active endpoints, affinity, cached/preferred vertical position and edit-transform updates—but keeps stable IDs and 64-bit canonical UTF-8 offsets. The Sora adapter must translate Sora UTF-16 positions through the version-bound coordinate index; it must never cast Sora character indices to `TextOffset`, expose Sora `Cursor` / `CharPosition`, or let Sora `Content` become the authoritative 100 MiB document.
+
+The public API contract is implemented and unit-tested. Runtime cursor transformation against Piece Tree edit deltas, multi-cursor atomic edit execution, IME composing-region behavior and Sora adapter wiring remain integration work; the API does not claim those runtime paths are complete.
