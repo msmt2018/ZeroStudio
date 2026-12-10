@@ -4,7 +4,9 @@ import com.zerostudio.idea.editor.api.document.DocumentSnapshot
 import com.zerostudio.idea.editor.api.model.DocumentId
 import com.zerostudio.idea.editor.api.model.DocumentVersion
 import com.zerostudio.idea.editor.api.model.TextRange
+import java.util.ArrayDeque
 import java.util.Collections
+import java.util.IdentityHashMap
 
 /**
  * Version-pinned input for document outline and symbol extraction.
@@ -62,10 +64,37 @@ class SymbolResolutionResult(
   }
 
   private companion object {
-    fun immutableSymbols(input: List<DocumentSymbol>): List<DocumentSymbol> =
-      Collections.unmodifiableList(input.map { symbol ->
-        symbol.copy(children = immutableSymbols(symbol.children))
+    fun immutableSymbols(input: List<DocumentSymbol>): List<DocumentSymbol> {
+      val copies = IdentityHashMap<DocumentSymbol, DocumentSymbol>()
+      val visiting = Collections.newSetFromMap(
+        IdentityHashMap<DocumentSymbol, Boolean>(),
+      )
+      val pending = ArrayDeque<Pair<DocumentSymbol, Boolean>>()
+      input.forEach { pending.addLast(it to false) }
+
+      // Iterative post-order copy avoids stack overflow on deeply nested or adversarial syntax
+      // trees. Identity-based cycle detection rejects malformed provider output.
+      while (pending.isNotEmpty()) {
+        val (symbol, expanded) = pending.removeLast()
+        if (!expanded) {
+          require(visiting.add(symbol)) { "Symbol provider returned a cyclic symbol tree" }
+          pending.addLast(symbol to true)
+          symbol.children.forEach { child -> pending.addLast(child to false) }
+        } else {
+          visiting.remove(symbol)
+          val children = symbol.children.map { child ->
+            copies[child] ?: error("Symbol child was not copied before its parent")
+          }
+          copies[symbol] = symbol.copy(
+            children = Collections.unmodifiableList(children),
+          )
+        }
+      }
+
+      return Collections.unmodifiableList(input.map { symbol ->
+        copies[symbol] ?: error("Root symbol was not copied")
       })
+    }
   }
 }
 
