@@ -726,7 +726,21 @@ The API model and invariants are implemented; the following runtime work remains
 3. Preserve cursor IDs and primary identity through undo/redo and history replay.
 4. Integrate IME composing region and selection updates without confusing UTF-16 composing offsets with canonical UTF-8 document offsets.
 5. Implement vertical movement with preferred visual column, bidi affinity, wrapped visual lines and layout hit testing.
-6. Wire `:editor-core:sora-editor` as an adapter only. It may read Sora cursor behavior but must not expose Sora `Cursor`, `CharPosition`, `Content` or 32-bit indices through `editor-api`.
+6. Wire `:editor-core:sora-editor` as an adapter only. It may directly import and call Sora `Cursor` / `Content` and other audited language primitives, but must not expose Sora `Cursor`, `CharPosition`, `Content` or 32-bit indices through `editor-api`.
 7. Add property-based tests for randomized edit transforms, multi-cursor collision cases, Unicode/CRLF boundaries and 100 MiB documents.
 
 The API tests establish model invariants only. Runtime edit rebasing, IME, rendering and device-level cursor interaction still require their own implementations and verification.
+
+
+### 18.5 Direct Sora Content coordinate adapter (2026-12-11)
+
+Added `SoraContentCursorCoordinateMapper` in `:editor-core:sora-editor`. This is a production adapter over the actual upstream-derived Sora `Content` class, not a second text buffer:
+
+- Reads bounded line text directly from `Content.getLineString()` and line count/version from the Sora object.
+- Receives absolute UTF-8 line-start offsets from the authoritative document coordinate index; it never treats Sora's 32-bit UTF-16 indices as global offsets.
+- Maps Sora UTF-16 line/column positions to canonical UTF-8 byte offsets and maps offsets back with binary search over the bounded line-start table.
+- Rejects surrogate-pair splits, UTF-8 scalar splits, offsets inside CR/LF line terminators, out-of-window positions, malformed surrogate text and offset overflow.
+- Defensively copies the line-start table and rejects use after the borrowed Sora `Content` has changed.
+- Tests cover non-BMP characters, CRLF gaps, line boundaries, invalid Unicode boundaries, stale Sora content and line-table invariants.
+
+The remaining integration is deliberately narrow: the host must obtain the line-start offsets from the exact Piece Tree snapshot/window and construct this mapper with the matching `DocumentVersion`. The mapper does not own the snapshot and does not make Sora `Content` authoritative. The Piece Tree-backed host wiring and Android/device verification remain pending.
