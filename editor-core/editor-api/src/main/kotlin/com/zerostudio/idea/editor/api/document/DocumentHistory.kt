@@ -10,7 +10,7 @@ import com.zerostudio.idea.editor.api.model.DocumentVersion
  * intentionally separate.
  */
 data class DocumentHistoryPolicy(
-  val maxSteps: Int = 1_000,
+  val maxSteps: Int = Int.MAX_VALUE,
   val maxPayloadBytes: Long = 8L * 1024L * 1024L,
   val maxRetainedStorageBytes: Long = 128L * 1024L * 1024L,
   val mergeDelayMillis: Long = 500L,
