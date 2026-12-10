@@ -173,7 +173,8 @@ class EditorCursorSet(
       val range = cursor.range
       val overlaps = group.isNotEmpty() && (
         range.start.byteOffset < groupEnd ||
-          (range.isEmpty && group.any { it.isCollapsed && it.active == range.start })
+          (range.isEmpty && group.any { it.isCollapsed && it.active == range.start }) ||
+          group.any { it.isCollapsed && it.active == range.start }
         )
       if (!overlaps) flush()
       group += cursor
