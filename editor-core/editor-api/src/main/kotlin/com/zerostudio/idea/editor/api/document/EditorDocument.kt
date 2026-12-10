@@ -16,11 +16,21 @@ data class TextChunk(
   val isComplete: Boolean,
 )
 
-/** A stable, immutable view of one logical document version. */
-interface DocumentSnapshot {
+/**
+ * A stable, immutable, closeable lease on one logical document version.
+ *
+ * Closing the snapshot releases its retained storage root/resources; it never closes the owning
+ * document. Implementations must make close idempotent and reject reads/coordinate lookups after
+ * closure. A snapshot remains version-consistent until it is closed.
+ */
+interface DocumentSnapshot : AutoCloseable {
   val documentId: DocumentId
   val version: DocumentVersion
+
+  /** Logical UTF-8 byte length of the decoded document, independent of the source file charset. */
   val byteLength: Long
+
+  /** Logical line count for this exact snapshot version. */
   val lineCount: Long
   val metadata: DocumentMetadata
 
@@ -55,6 +65,9 @@ interface DocumentSnapshot {
     offset: TextOffset,
     encoding: TextCoordinateEncoding,
   ): TextCoordinate
+
+  /** Releases this snapshot's retained storage root. This operation must be idempotent. */
+  override fun close()
 
   /** UTF-16 compatibility entry point for APIs whose column unit is explicitly UTF-16. */
   suspend fun offsetAt(position: TextPosition): TextOffset =
@@ -157,7 +170,14 @@ sealed interface HistoryOperationResult {
   data class Failed(val cause: Throwable) : HistoryOperationResult
 }
 
-interface EditorDocument {
+/**
+ * Mutable document owner backed by the authoritative document storage engine.
+ *
+ * Implementations must serialize edits, history operations and saves against a monotonically
+ * increasing version. Closing the document releases its storage and subscriptions; previously
+ * acquired snapshots remain valid until each snapshot is closed.
+ */
+interface EditorDocument : AutoCloseable {
   val id: DocumentId
   val version: DocumentVersion
   val metadata: DocumentMetadata
@@ -178,6 +198,9 @@ interface EditorDocument {
   suspend fun undo(): HistoryOperationResult
   suspend fun redo(): HistoryOperationResult
   suspend fun save(): SaveResult
+
+  /** Releases document-owned storage, listeners and background resources. Must be idempotent. */
+  override fun close()
 }
 
 sealed interface SaveResult {
