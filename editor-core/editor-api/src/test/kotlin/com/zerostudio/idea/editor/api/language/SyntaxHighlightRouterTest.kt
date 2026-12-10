@@ -60,7 +60,7 @@ class SyntaxHighlightRouterTest {
 
     assertThrows(SyntaxHighlightProviderContractException::class.java) {
       runBlocking {
-        SyntaxHighlightRouter().highlight(session(capable = true, provider), request)
+        SyntaxHighlightRouter().highlight(session(capable = true, provider = provider), request)
       }
     }
   }
@@ -129,7 +129,7 @@ class SyntaxHighlightRouterTest {
 
     assertEquals(
       SyntaxHighlightDispatchResult.Unavailable,
-      SyntaxHighlightRouter().highlight(session(capable = true, provider), request),
+      SyntaxHighlightRouter().highlight(session(capable = true, provider = provider), request),
     )
   }
 
