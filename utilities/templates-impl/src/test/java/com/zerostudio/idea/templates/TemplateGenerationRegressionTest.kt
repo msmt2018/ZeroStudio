@@ -72,8 +72,8 @@ class TemplateGenerationRegressionTest {
             packageName = "com.zerostudio.idea.template.kotlin" + if (useKts) ".kts" else "",
             language = Kotlin,
         )
-        (template.parameters[5] as BooleanParameter).setValue(useKts)
-        (template.parameters[6] as BooleanParameter).setValue(false)
+        (template.parameters.toList()[5] as BooleanParameter).setValue(useKts)
+        (template.parameters.toList()[6] as BooleanParameter).setValue(false)
         template.executeRecipe()
       } finally {
         unmockTemplateDatas()
