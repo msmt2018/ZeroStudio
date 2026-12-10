@@ -7,6 +7,7 @@ import com.zerostudio.idea.editor.api.language.LanguageSession
 import com.zerostudio.idea.editor.api.model.EditorCursorState
 import com.zerostudio.idea.editor.api.model.EditorMode
 import com.zerostudio.idea.editor.api.model.EditorViewportState
+import com.zerostudio.idea.editor.api.model.DocumentVersion
 
 data class EditorConfiguration(
   val mode: EditorMode = EditorMode.CODE,
@@ -35,7 +36,7 @@ data class EditorConfiguration(
 }
 
 data class EditorState(
-  val documentVersion: Long,
+  val documentVersion: DocumentVersion,
   val cursor: EditorCursorState,
   val viewport: EditorViewportState = EditorViewportState(),
   val isFocused: Boolean = false,
