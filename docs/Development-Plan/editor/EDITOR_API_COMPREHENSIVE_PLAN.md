@@ -595,3 +595,45 @@ This is a lifecycle contract, not an implementation claim. The Piece Tree-backed
 `syntaxHighlighting=true` must attach a real provider; the absence of a local provider is
 represented as `null`, not as a successful empty highlight result. The production local
 provider is the TSH adapter in `:editor-core:editor-language-ats`.
+
+
+## 16. Versioned syntax dispatch and Piece Tree UTF-8 coordinate index (2026-12-11)
+
+### 16.1 Syntax result publication boundary
+
+Added SyntaxHighlightRouter as the production dispatch/publication boundary:
+- A missing provider is an explicit Unavailable result, never a successful empty token list.
+- A session advertising syntax highlighting without a provider is rejected as a contract violation.
+- A provider attached while the capability is disabled is also rejected.
+- Providers that do not support the session language are not invoked.
+- Results are checked against the exact document ID, version and requested range before publication.
+- Provider identity must match the provider instance's stable providerId.
+- The router enforces maximumTokens and maximumEstimatedResultBytes.
+- SyntaxHighlightResult defensively copies token/diagnostic data into unmodifiable collections, validates diagnostic range containment and computes a deterministic payload estimate (not a JVM heap estimate).
+
+Tests cover unavailable-provider semantics, capability/provider mismatch, stale result rejection, provider identity mismatch, unsupported languages and both output budgets.
+
+### 16.2 Piece Tree sparse coordinate index
+
+Added PieceTreeUtf8CoordinateIndex in editor-core/document-storage. It is bound to the exact PieceTreeDocumentBuffer version and maps between canonical UTF-8 byte offsets and explicit UTF-8/UTF-16/UTF-32 line-column coordinates.
+
+Implementation properties:
+- Sparse checkpoint every 256 logical lines; no full per-line coordinate table.
+- Line contents remain in PieceTreeTextBuffer and are read under a version-checked read lock.
+- UTF-8 byte widths, UTF-16 surrogate-pair widths and UTF-32 scalar counts are converted explicitly; no casts or truncation.
+- Rejects coordinates splitting a Unicode scalar, byte offsets splitting UTF-8 sequences, offsets inside CRLF and stale index access after edits.
+- Handles line terminator bytes separately from line columns; the terminator is not part of a line's column coordinate.
+
+Tests cover emoji conversion, invalid scalar boundaries, CRLF interior offsets and stale index invalidation.
+
+### 16.3 Remaining integration work
+
+This index is a real storage primitive, not yet the complete Editor API document implementation. Checkpoint construction currently scans all lines once. Follow-up work:
+1. Incrementally update or shift sparse checkpoints around edited line intervals rather than rebuilding the entire index after every edit.
+2. Add a PieceTree-backed DocumentSnapshot that owns a retained Piece Tree root and exposes the public 64-bit UTF-8 API coordinates through this index.
+3. Implement atomic multi-edit transactions, versioned undo/redo and change notifications in the EditorDocument owner.
+4. Implement source-encoding-aware streaming open/save and preserve source/output BOM and EOL metadata.
+5. Connect the snapshot's bounded text access to the Windbell TSH adapter; do not flatten the document for parser input.
+6. Run Android build/unit tests and 100 MiB / multi-million-line device validation before claiming production readiness.
+
+The current GitHub Actions validation workflow has not produced a run for this updated branch head yet. Source changes are pushed, but compilation and test success are not claimed.
