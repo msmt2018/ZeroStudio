@@ -70,6 +70,30 @@ class PieceTreeUtf8CoordinateIndexTest {
   }
 
   @Test
+  fun sparseCheckpointsResolveLinesBeyondFirstCheckpoint() {
+    val lineCount = 600
+    val buffer = PieceTreeDocumentBuffer.fromText(
+      (0 until lineCount).joinToString("\\n") { "😀" },
+      defaultEol = EndOfLine.LF,
+    )
+    try {
+      val index = buffer.createUtf8CoordinateIndex()
+      val expectedByteOffset = 5L * 512L
+
+      assertEquals(
+        expectedByteOffset,
+        index.offsetAt(512, 0, PieceTreeCoordinateEncoding.UTF8),
+      )
+      assertEquals(
+        PieceTreeTextCoordinate(512, 0, PieceTreeCoordinateEncoding.UTF8),
+        index.coordinateAt(expectedByteOffset, PieceTreeCoordinateEncoding.UTF8),
+      )
+    } finally {
+      buffer.close()
+    }
+  }
+
+  @Test
   fun indexRejectsReadsAfterDocumentVersionChanges() {
     val buffer = PieceTreeDocumentBuffer.fromText("abc")
     try {
