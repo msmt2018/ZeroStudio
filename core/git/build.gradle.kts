@@ -82,9 +82,8 @@ dependencies {
   // file encoding detector
   implementation("com.github.albfernandez:juniversalchardet:2.5.0")
 
-  // Use the shared Sora Editor composite module instead of compiling a second
-  // partial copy from this module's source tree.
-  implementation(libs.common.editor)
+  // Use the in-repository Sora Editor module as the shared editor implementation.
+  implementation(projects.editorCore.soraEditor)
 
   // Sora/editor related dependencies retained from the original module
   implementation("org.eclipse.jdt:org.eclipse.jdt.annotation:2.3.100")
