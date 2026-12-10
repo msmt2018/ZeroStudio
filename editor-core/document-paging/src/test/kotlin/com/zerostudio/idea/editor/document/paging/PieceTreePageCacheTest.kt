@@ -5,7 +5,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import x.github.module.piecetable.common.Range
 import x.github.module.piecetable.common.SingleEditOperation
-import com.zerostudio.idea.editor.document.model.PieceTreeDocumentBuffer
+import com.zerostudio.idea.editor.document.storage.PieceTreeDocumentBuffer
 
 class PieceTreePageCacheTest {
   @Test
