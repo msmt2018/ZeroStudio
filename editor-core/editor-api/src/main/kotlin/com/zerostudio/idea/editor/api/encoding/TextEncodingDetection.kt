@@ -152,6 +152,46 @@ class BomEncodingDetectionProvider : EncodingDetectionProvider {
 }
 
 /**
+ * Strict UTF-8 validator for BOM-less input. ASCII-only data is intentionally ignored because it
+ * is byte-for-byte valid in many legacy encodings and therefore provides no distinguishing signal.
+ * A valid non-ASCII sample is reported as evidence, not treated as absolute proof.
+ */
+class StrictUtf8EncodingDetectionProvider : EncodingDetectionProvider {
+  override val providerId: String = "strict-utf8"
+
+  override suspend fun detect(
+    input: EncodingDetectionInput,
+    registry: TextEncodingRegistry,
+  ): List<EncodingDetectionCandidate> {
+    val descriptor = (registry.resolve("UTF-8") as? TextEncodingResolution.Found)
+      ?.descriptor ?: return emptyList()
+    val bytes = input.copySample()
+    if (bytes.none { (it.toInt() and 0x80) != 0 }) return emptyList()
+
+    val decoder = java.nio.charset.StandardCharsets.UTF_8.newDecoder()
+      .onMalformedInput(java.nio.charset.CodingErrorAction.REPORT)
+      .onUnmappableCharacter(java.nio.charset.CodingErrorAction.REPORT)
+    val source = java.nio.ByteBuffer.wrap(bytes)
+    val output = java.nio.CharBuffer.allocate(bytes.size + 1)
+    val result = decoder.decode(source, output, input.isCompleteSample)
+    if (result.isError) return emptyList()
+    if (input.isCompleteSample) {
+      val flush = decoder.flush(output)
+      if (flush.isError) return emptyList()
+    }
+
+    return listOf(
+      EncodingDetectionCandidate(
+        encoding = descriptor.id,
+        confidence = 0.82,
+        evidence = setOf(EncodingDetectionEvidence.VALID_BYTE_SEQUENCE),
+        isLosslessForSample = true,
+      ),
+    )
+  }
+}
+
+/**
  * Combines independently implemented detectors. Candidates are merged by canonical encoding
  * name; the strongest confidence is retained and all evidence is preserved.
  */
