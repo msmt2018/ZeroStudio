@@ -48,7 +48,6 @@ import com.zerostudio.idea.editor.language.treesitter.CppLang
 import com.zerostudio.idea.editor.language.treesitter.JavaLanguage
 import com.zerostudio.idea.editor.language.treesitter.JsonLanguage
 import com.zerostudio.idea.editor.language.treesitter.KotlinLanguage
-import com.zerostudio.idea.editor.language.treesitter.LogLanguage
 import com.zerostudio.idea.editor.language.treesitter.TSLanguageRegistry
 import com.zerostudio.idea.editor.language.treesitter.TreeSitterLanguage
 import com.zerostudio.idea.editor.language.treesitter.TomlLanguage
@@ -200,7 +199,6 @@ open class EditorHandlerActivity : ProjectHandlerActivity(), IEditorHandler {
     registerTreeSitterLanguage(JavaLanguage.TS_TYPE, JavaLanguage.FACTORY)
     registerTreeSitterLanguage(KotlinLanguage.TS_TYPE_KT, KotlinLanguage.FACTORY)
     registerTreeSitterLanguage(KotlinLanguage.TS_TYPE_KTS, KotlinLanguage.FACTORY)
-    registerTreeSitterLanguage(LogLanguage.TS_TYPE, LogLanguage.FACTORY)
     registerTreeSitterLanguage(JsonLanguage.TS_TYPE, JsonLanguage.FACTORY)
     registerTreeSitterLanguage(TomlLanguage.TOML_TYPE, TomlLanguage.FACTORY)
     registerTreeSitterLanguage(AidlLanguage.TS_TYPE, AidlLanguage.FACTORY)
