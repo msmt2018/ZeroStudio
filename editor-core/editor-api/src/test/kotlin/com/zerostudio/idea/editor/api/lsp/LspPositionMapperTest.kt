@@ -9,12 +9,13 @@ import com.zerostudio.idea.editor.api.model.TextOffset
 import com.zerostudio.idea.editor.api.model.TextPosition
 import com.zerostudio.idea.editor.api.model.TextRange
 import org.eclipse.lsp4j.Position
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class LspPositionMapperTest {
   @Test
-  fun roundTripsUtf16CoordinatesAndUtf8ByteOffsets() {
+  fun roundTripsUtf16CoordinatesAndUtf8ByteOffsets() = runBlocking {
     val snapshot = StringSnapshot("a😀b\nc")
     val mapper = LspPositionMapper(snapshot)
 
