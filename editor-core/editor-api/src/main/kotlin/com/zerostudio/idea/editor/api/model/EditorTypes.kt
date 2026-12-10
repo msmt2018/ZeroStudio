@@ -1,5 +1,7 @@
 package com.zerostudio.idea.editor.api.model
 
+import java.nio.charset.Charset
+
 @JvmInline
 value class DocumentId(val value: String) {
   init { require(value.isNotBlank()) }
@@ -87,12 +89,39 @@ enum class TextEncoding {
 }
 
 data class DocumentMetadata(
+  /** Legacy well-known encoding projection. Use [textEncoding] for extensible charset identity. */
   val encoding: TextEncoding = TextEncoding.UTF_8,
   val lineEnding: LineEnding = LineEnding.UNKNOWN,
   val hasFinalNewline: Boolean? = null,
   val isReadOnly: Boolean = false,
   val sourceName: String? = null,
+  /** Full source/output encoding state; supports registered and third-party charsets. */
+  val textEncoding: DocumentEncodingState = DocumentEncodingState(
+    sourceEncoding = encoding.toEncodingId(),
+    outputEncoding = encoding.toEncodingId(),
+    sourceBom = encoding.toBom(),
+    outputBom = encoding.toBom(),
+  ),
 )
+
+private fun TextEncoding.toEncodingId(): TextEncodingId = when (this) {
+  TextEncoding.UTF_8, TextEncoding.UTF_8_BOM -> TextEncodingId("UTF-8")
+  TextEncoding.UTF_16_LE -> TextEncodingId("UTF-16LE")
+  TextEncoding.UTF_16_BE -> TextEncodingId("UTF-16BE")
+  TextEncoding.UTF_32_LE -> TextEncodingId("UTF-32LE")
+  TextEncoding.UTF_32_BE -> TextEncodingId("UTF-32BE")
+  TextEncoding.PLATFORM_DEFAULT -> TextEncodingId(Charset.defaultCharset().name())
+  TextEncoding.UNKNOWN -> TextEncodingId("UTF-8")
+}
+
+private fun TextEncoding.toBom(): TextBom = when (this) {
+  TextEncoding.UTF_8_BOM -> TextBom.UTF_8
+  TextEncoding.UTF_16_LE -> TextBom.UTF_16_LE
+  TextEncoding.UTF_16_BE -> TextBom.UTF_16_BE
+  TextEncoding.UTF_32_LE -> TextBom.UTF_32_LE
+  TextEncoding.UTF_32_BE -> TextBom.UTF_32_BE
+  else -> TextBom.NONE
+}
 
 data class EditorViewportState(
   val firstVisibleVisualLine: Long = 0L,
