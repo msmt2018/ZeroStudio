@@ -17,25 +17,40 @@ sealed interface LspServerConnectionConfig {
     val environment: Map<String, String> = emptyMap(),
     val host: String = "127.0.0.1",
     val port: Int,
-  ) : LspServerConnectionConfig
+  ) : LspServerConnectionConfig {
+    init {
+      require(command.isNotEmpty())
+      require(port in 1..65535)
+      require(host.isNotBlank())
+    }
+  }
 
   data class Process(
     val command: List<String>,
     val environment: Map<String, String> = emptyMap(),
-  ) : LspServerConnectionConfig
+  ) : LspServerConnectionConfig {
+    init { require(command.isNotEmpty()) }
+  }
 
   data class Socket(
     val host: String = "127.0.0.1",
     val port: Int,
     val termux: TermuxCommandConfig? = null,
-  ) : LspServerConnectionConfig
+  ) : LspServerConnectionConfig {
+    init {
+      require(host.isNotBlank())
+      require(port in 1..65535)
+    }
+  }
 }
 
 data class TermuxCommandConfig(
   val command: String,
   val arguments: List<String> = emptyList(),
   val workingDirectory: String? = null,
-)
+) {
+  init { require(command.isNotBlank()) }
+}
 
 data class LspServerDefinition(
   val id: String,
@@ -175,7 +190,7 @@ data class LspServerDefinition(
     private fun JsonObject.stringValue(key: String): String? = this[key]?.stringOrNull()
     private fun JsonObject.intValue(key: String): Int? = this[key]?.primitiveString()?.toIntOrNull()
     private fun JsonObject.stringList(key: String): List<String> =
-      (this[key] as? JsonArray)?.mapNotNull(JsonElement::stringOrNull).orEmpty()
+      (this[key] as? JsonArray)?.mapNotNull { it.stringOrNull() }.orEmpty()
     private fun JsonObject.stringMap(key: String): Map<String, String> =
       (this[key] as? JsonObject)?.mapNotNull { (key, value) ->
         value.stringOrNull()?.let { key to it }
