@@ -2,6 +2,7 @@ package com.zerostudio.idea.editor.api.language
 
 import com.zerostudio.idea.editor.api.model.DocumentVersion
 import com.zerostudio.idea.editor.api.model.TextRange
+import com.zerostudio.idea.editor.api.model.TextOffset
 
 @JvmInline
 value class LanguageId(val value: String)
@@ -108,11 +109,11 @@ interface LanguageSession : AutoCloseable {
   val descriptor: LanguageDescriptor
   val capabilities: LanguageCapabilities
 
-  suspend fun tokenize(range: TextRange): List<SyntaxToken> = emptyList()
-  suspend fun complete(offset: Long, prefix: String): List<CompletionItem> = emptyList()
-  suspend fun diagnostics(): List<Diagnostic> = emptyList()
-  suspend fun documentSymbols(): List<DocumentSymbol> = emptyList()
-  suspend fun foldingRanges(): List<FoldingRange> = emptyList()
-  suspend fun format(range: TextRange? = null): List<TextEditProposal> = emptyList()
-  suspend fun codeActions(range: TextRange): List<CodeAction> = emptyList()
+  suspend fun tokenize(range: TextRange, version: DocumentVersion): List<SyntaxToken> = emptyList()
+  suspend fun complete(offset: TextOffset, prefix: String, version: DocumentVersion): List<CompletionItem> = emptyList()
+  suspend fun diagnostics(version: DocumentVersion): List<Diagnostic> = emptyList()
+  suspend fun documentSymbols(version: DocumentVersion): List<DocumentSymbol> = emptyList()
+  suspend fun foldingRanges(version: DocumentVersion): List<FoldingRange> = emptyList()
+  suspend fun format(range: TextRange? = null, version: DocumentVersion): List<TextEditProposal> = emptyList()
+  suspend fun codeActions(range: TextRange, version: DocumentVersion): List<CodeAction> = emptyList()
 }
