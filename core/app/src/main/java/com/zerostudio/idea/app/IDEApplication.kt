@@ -55,8 +55,6 @@ import com.zerostudio.idea.termux.resources.Res as TermuxRes
 import io.github.rosemoe.sora.widget.schemes.EditorColorScheme
 import java.lang.Thread.UncaughtExceptionHandler
 import kotlin.system.exitProcess
-import kotlinx.coroutines.DelicateCoroutinesApi
-import kotlinx.coroutines.Dispatchers
 import me.rerere.rikkahub.di.appModule
 import me.rerere.rikkahub.di.dataSourceModule
 import me.rerere.rikkahub.di.repositoryModule
@@ -91,7 +89,6 @@ class IDEApplication : BaseApplication() {
     RecyclableObjectPool.DEBUG = BuildConfig.DEBUG
   }
 
-  @OptIn(DelicateCoroutinesApi::class)
   override fun onCreate() {
     val bootStart = System.currentTimeMillis()
 
