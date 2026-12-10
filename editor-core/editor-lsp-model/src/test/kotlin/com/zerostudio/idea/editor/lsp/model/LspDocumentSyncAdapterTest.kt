@@ -12,7 +12,6 @@ import com.zerostudio.idea.editor.api.model.TextPosition
 import com.zerostudio.idea.editor.api.model.TextRange
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -48,7 +47,7 @@ class LspDocumentSyncAdapterTest {
     val event = (result as LspDocumentChangePlan.Ready).params.contentChanges.single()
     assertNull(event.range)
     assertEquals("aXc", event.text)
-    assertEquals(2, result.params.textDocument.version)
+    assertEquals(2, result.params.textDocument.version.toInt())
   }
 
   @Test
@@ -62,8 +61,8 @@ class LspDocumentSyncAdapterTest {
 
     assertTrue(result is LspDocumentChangePlan.Ready)
     val event = (result as LspDocumentChangePlan.Ready).params.contentChanges.single()
-    assertEquals(1, event.range.start.character)
-    assertEquals(2, event.range.end.character)
+    assertEquals(1, event.range.start.character.toInt())
+    assertEquals(2, event.range.end.character.toInt())
     assertEquals("X", event.text)
   }
 
