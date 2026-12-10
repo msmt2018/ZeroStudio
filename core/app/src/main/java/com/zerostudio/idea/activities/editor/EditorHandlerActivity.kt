@@ -54,7 +54,6 @@ import com.zerostudio.idea.editor.language.treesitter.TreeSitterLanguage
 import com.zerostudio.idea.editor.language.treesitter.TomlLanguage
 import com.zerostudio.idea.editor.language.treesitter.XMLLanguage
 import com.zerostudio.idea.editor.language.treesitter.YamlLanguage
-import com.zerostudio.idea.editor.schemes.IDEColorSchemeProvider
 import com.zerostudio.idea.editor.ui.IDEEditor
 import com.zerostudio.idea.eventbus.events.editor.DocumentChangeEvent
 import com.zerostudio.idea.eventbus.events.editor.DocumentSaveEvent
@@ -194,7 +193,6 @@ open class EditorHandlerActivity : ProjectHandlerActivity(), IEditorHandler {
     registerTreeSitterLanguages()
     executeAsync {
       CodeEditorView.ensureTreeSitterLoaded()
-      IDEColorSchemeProvider.initIfNeeded()
     }
   }
 
