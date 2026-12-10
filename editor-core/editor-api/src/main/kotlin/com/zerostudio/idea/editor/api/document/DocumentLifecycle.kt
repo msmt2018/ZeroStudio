@@ -1,7 +1,6 @@
 package com.zerostudio.idea.editor.api.document
 
 import com.zerostudio.idea.editor.api.model.DocumentId
-import com.zerostudio.idea.editor.api.model.DocumentMetadata
 import com.zerostudio.idea.editor.api.model.DocumentVersion
 import java.net.URI
 
