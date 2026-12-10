@@ -1,7 +1,9 @@
 package com.zerostudio.idea.editorcore.sora.cursor
 
 import io.github.rosemoe.sora.text.Content
+import io.github.rosemoe.sora.text.Cursor
 import com.zerostudio.idea.editor.api.model.DocumentVersion
+import com.zerostudio.idea.editor.api.model.EditorCursorId
 import com.zerostudio.idea.editor.api.model.TextOffset
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
@@ -91,6 +93,35 @@ class SoraContentCursorCoordinateMapperTest {
     assertThrows(IllegalStateException::class.java) {
       mapper.toDocumentOffset(SoraCursorPosition(0, 0))
     }
+  }
+
+  @Test
+  fun cursorAdapterUsesTheConcreteSoraContentMapperForRoundTrips() {
+    val content = Content("a😀b\\r\\nsecond")
+    val mapper = SoraContentCursorCoordinateMapper(
+      content,
+      DocumentVersion(12),
+      longArrayOf(100L, 108L),
+    )
+    val soraCursor = Cursor(content)
+    soraCursor.setLeft(0, 1)
+    soraCursor.setRight(0, 3)
+    soraCursor.setSelectionDirection(Cursor.DIRECTION_LTR)
+
+    val adapter = SoraCursorAdapter()
+    val state = adapter.read(
+      soraCursor,
+      EditorCursorId("primary"),
+      mapper,
+      DocumentVersion(12),
+    )
+
+    assertEquals(TextOffset(101L), state.anchor)
+    assertEquals(TextOffset(105L), state.active)
+
+    adapter.write(soraCursor, state, mapper, DocumentVersion(12))
+    assertEquals(1, soraCursor.getLeftColumn())
+    assertEquals(3, soraCursor.getRightColumn())
   }
 
   @Test
