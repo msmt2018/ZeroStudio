@@ -12,4 +12,7 @@ android {
 dependencies {
   api(project(":editor-core:editor-api"))
   api(libs.common.org.eclipse.lsp4j)
+
+  testImplementation(libs.tests.junit)
+  testImplementation(libs.common.kotlin.coroutines.android)
 }
