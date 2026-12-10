@@ -94,7 +94,7 @@ The public contract and low-level Piece Tree storage now use one indexed history
 | Capability | Current evidence | Status | Required next work |
 |---|---|---|---|
 | Editor session/configuration contracts | `EditorState` and `EditorSession` now publish `EditorCursorSet`; `updateCursors()` atomically replaces cursor state | PARTIAL | Implement concrete session state owner and persistence |
-| Cursor and multi-cursor public API | `EditorCursor`, `EditorCursorSet`, stable IDs, primary identity, affinity, directional endpoints, overlap coalescing and offset mapping; unit tests added. `sora-editor/SoraCursorAdapter` maps bounded Sora UTF-16 positions to versioned UTF-8 offsets and preserves selection direction | PARTIAL | Add concrete Piece Tree snapshot/window mapper, edit-delta rebasing, atomic multi-cursor transactions, undo/redo and IME |
+| Cursor and multi-cursor public API | `EditorCursor`, `EditorCursorSet`, stable IDs, primary identity, visual affinity, endpoint insertion stickiness, directional endpoints, overlap coalescing and offset mapping; unit tests added. `sora-editor/SoraCursorAdapter` maps bounded Sora UTF-16 positions to versioned UTF-8 offsets and preserves selection direction | PARTIAL | Add concrete Piece Tree snapshot/window mapper, edit-delta rebasing, atomic multi-cursor transactions, undo/redo and IME |
 | Input/IME pipeline | Contract/module boundaries exist | MISSING | Compose-native IME, composing region, hardware keyboard and selection pipeline |
 | Viewport and layout engine | Module boundaries exist | MISSING | Incremental visual-line mapping, wrapping and long-line segmentation |
 | Rendering and decorations | Contract/module boundaries exist | MISSING | Compose-native text renderer, token/decor layers and invalidation |
