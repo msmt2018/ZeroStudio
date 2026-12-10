@@ -41,7 +41,6 @@ import com.zerostudio.idea.actions.etc.FindActionMenu
 import com.zerostudio.idea.actions.etc.LaunchAppAction
 import com.zerostudio.idea.actions.etc.PreviewComposeAction
 import com.zerostudio.idea.actions.etc.PreviewLayoutAction
-import com.zerostudio.idea.actions.etc.ReloadColorSchemesAction
 import com.zerostudio.idea.actions.etc.markdown.MarkdownPreviewAction
 import com.zerostudio.idea.actions.etc.image.ImagePreviewAction
 import com.zerostudio.idea.actions.etc.universal.UniversalPreviewAction
