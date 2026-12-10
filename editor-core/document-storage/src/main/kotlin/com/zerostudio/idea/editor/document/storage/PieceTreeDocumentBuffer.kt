@@ -93,6 +93,8 @@ class PieceTreeDocumentBuffer private constructor(
    * SliceEdit payloads retain Piece Tree storage instead of copying deleted text.
    */
   private val history = ArrayList<HistoryEntry>()
+  /** O(1) reachability check for asynchronous save checkpoints. */
+  private val reachableHistoryPositions = HashSet<Long>().apply { add(0L) }
   private var historyCursor = 0
   private var nextHistoryPosition = 1L
   private var currentHistoryPosition = 0L
@@ -192,6 +194,7 @@ class PieceTreeDocumentBuffer private constructor(
       // Piece Tree slices immediately; no stale redo operation remains reachable.
       while (history.size > historyCursor) {
         val removed = history.removeAt(history.lastIndex)
+        reachableHistoryPositions.remove(removed.afterPosition)
         if (savePointHistoryPosition == removed.afterPosition) {
           savePointHistoryPosition = null
         }
@@ -203,6 +206,7 @@ class PieceTreeDocumentBuffer private constructor(
         undoEdits = result.reverseEdits,
       )
       historyCursor++
+      reachableHistoryPositions += afterPosition
       currentHistoryPosition = afterPosition
     }
     PieceTreeEditReceipt(buffer.getVersionId(), result.changes.size)
@@ -258,9 +262,7 @@ class PieceTreeDocumentBuffer private constructor(
       checkpoint.documentVersion < 0 || checkpoint.documentVersion > buffer.getVersionId()) {
       return@write false
     }
-    val reachable = checkpoint.position == currentHistoryPosition ||
-      history.any { it.beforePosition == checkpoint.position || it.afterPosition == checkpoint.position }
-    if (!reachable) return@write false
+    if (checkpoint.position !in reachableHistoryPositions) return@write false
     savePointHistoryPosition = checkpoint.position
     true
   }
@@ -362,6 +364,7 @@ class PieceTreeDocumentBuffer private constructor(
       if (closed) return
       closed = true
       history.clear()
+      reachableHistoryPositions.clear()
       historyCursor = 0
       currentHistoryPosition = 0L
       savePointHistoryPosition = null
