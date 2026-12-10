@@ -30,7 +30,7 @@ private class Lsp4jClientConnection(
   private val transport: LspTransport,
 ) : LspConnection {
   private val connectionState = AtomicReference(LspConnectionState.CREATED)
-  private var listening: Future<Void>? = null
+  @Volatile private var listening: Future<Void>? = null
 
   override val state: LspConnectionState
     get() = connectionState.get()
@@ -41,12 +41,36 @@ private class Lsp4jClientConnection(
       "LSP4J listener can only be started once"
     }
     try {
-      listening = launcher.startListening()
+      val future = launcher.startListening()
+      listening = future
       connectionState.set(LspConnectionState.RUNNING)
+      Thread(
+        {
+          try {
+            future.get()
+            markUnexpectedTermination()
+          } catch (_: InterruptedException) {
+            Thread.currentThread().interrupt()
+            markUnexpectedTermination()
+          } catch (_: Throwable) {
+            markUnexpectedTermination()
+          }
+        },
+        "ZeroStudio-LSP-listener",
+      ).apply {
+        isDaemon = true
+        start()
+      }
     } catch (failure: Throwable) {
       connectionState.set(LspConnectionState.FAILED)
       runCatching { transport.close() }
       throw failure
+    }
+  }
+
+  private fun markUnexpectedTermination() {
+    if (connectionState.compareAndSet(LspConnectionState.RUNNING, LspConnectionState.FAILED)) {
+      runCatching { transport.close() }
     }
   }
 
