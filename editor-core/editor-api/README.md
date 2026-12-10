@@ -27,13 +27,28 @@ This module defines ZeroStudio's new editor contracts from scratch. It is intent
 
 ## Document history
 
-`EditorDocument.history` is the authoritative undo/redo controller. History positions are separate from document versions so undoing back to a save point can restore a clean state even though the document version continues increasing.
+`EditorDocument.history` is the authoritative undo/redo controller. The production implementation uses an indexed history sequence plus an integer cursor; the cursor is an implementation detail and is not exposed as a public array index.
 
-- `DocumentHistoryPolicy` bounds step count, copied payload bytes and retained Piece Tree storage independently.
-- `DocumentHistoryState` reports undo/redo availability, retained resource usage and the current/save-point positions.
-- `DocumentHistory.markSaved(version)` associates an asynchronous save with the exact version written. A save completing after newer edits must not mark those edits as saved.
+- Each committed state receives a never-reused opaque `HistoryPosition`; document versions remain monotonically increasing and are not used as save-point identities.
+- Undo applies the inverse entry immediately before the cursor and moves it backward. Redo applies the forward entry at the cursor and moves it forward.
+- A new edit after undo truncates the redo suffix, releases its retained storage references, and appends a new state identity.
+- `DocumentHistoryState` reports the current and saved state identities, undo/redo availability and retained resource usage. `isDirty` is true exactly when the current identity differs from the reachable save-point identity.
+- `DocumentHistory.markSaved(version)` resolves the exact version serialized by an asynchronous save to its history identity. A save completing after newer edits must not mark those edits as saved.
+- Pruning invalidates a save point only when its history state is no longer reachable. Undoing back to a retained save point becomes clean; redoing away from it becomes dirty.
 - `DocumentEditGroup` groups multi-step operations into one undo step; closing an unfinished group rolls it back.
-- Large deleted ranges should be retained as Piece Tree slice references rather than copied into new strings. The storage implementation owns that optimization; this API does not expose Piece Tree internals.
+- Large deleted ranges must be retained as Piece Tree slice references rather than copied into new strings. Storage owns these references and accounts for their retained bytes; the API does not expose Piece Tree internals.
+
+The public contract documents this cursor model. The concrete document/history owner still has to replace the current storage adapter's separate undo/redo deques before the runtime is considered complete.
+
+## Symbol resolution
+
+`SymbolResolutionRequest` binds a request to one immutable `DocumentSnapshot`, language descriptor, optional range and explicit symbol budget. Providers borrow the snapshot and must not close it or flatten a large document.
+
+- `DocumentSymbolProvider` declares a stable ID, supported languages and priority.
+- `DocumentSymbolResolver` selects the highest-priority compatible provider and returns a version-bound `SymbolResolutionResult`.
+- Results distinguish `COMPLETE`, `PARTIAL` and `TRUNCATED`; they are deeply immutable and retain the exact document ID/version.
+- The `:editor-core:editor-analysis` resolver validates provider identity, document identity/version, symbol ranges and output budgets, and defers provider disposal until in-flight requests finish.
+- Tree-sitter/ATS providers are the next integration layer. The legacy resolver is not considered migrated until its parser behavior is reimplemented against these contracts and covered by grammar fixtures.
 
 ## Large-document fragment service
 
