@@ -211,7 +211,10 @@ fun LspServerConnectionConfig.Auto.termuxBridge(): TermuxCommandConfig =
     command = "socat",
     arguments = listOf(
       "TCP-LISTEN:$port,bind=127.0.0.1,reuseaddr,fork",
-      "EXEC:" + command.joinToString(" ") { it.shellQuote() },
+      "EXEC:" + (
+        if (environment.isEmpty()) command
+        else listOf("env") + environment.toSortedMap().map { (key, value) -> "$key=$value" } + command
+      ).joinToString(" ") { it.shellQuote() },
     ),
   )
 
