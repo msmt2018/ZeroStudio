@@ -1,5 +1,8 @@
 package com.zerostudio.idea.git.syntaxhighlight.codeeditor
 
+import io.github.rosemoe.sora.lang.styling.CodeBlock
+import io.github.rosemoe.sora.lang.styling.MappedSpans
+import io.github.rosemoe.sora.lang.styling.Styles
 import io.github.rosemoe.sora.lang.styling.line.LineAnchorStyle
 import io.github.rosemoe.sora.lang.styling.line.LineBackground
 import io.github.rosemoe.sora.lang.styling.line.LineGutterBackground
@@ -37,8 +40,10 @@ fun Styles.copy(): Styles {
         it.toBottomOfEndLine = block.toBottomOfEndLine
     }
 
+    // The shared Sora Editor module does not expose the vendored fork's
+    // internal blocksByStart cache. Styles.finishBuilding() rebuilds its
+    // derived block ordering when the copied styles are consumed.
     blocks?.let { result.blocks = it.map(::copyBlock).toMutableList() }
-    blocksByStart?.let { result.blocksByStart = it.map(::copyBlock).toMutableList() }
 
     lineStyles?.let { source ->
         val copied = ArrayList<LineStyles>(source.size)
