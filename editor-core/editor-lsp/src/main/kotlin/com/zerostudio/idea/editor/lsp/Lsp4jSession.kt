@@ -84,7 +84,7 @@ class Lsp4jSession(
       return CompletableFuture.completedFuture(null)
     }
 
-    return connection.server.shutdown().handle { _, failure ->
+    return connection.server.shutdown().handle<Void> { _, failure ->
       try {
         connection.server.exit()
       } finally {
