@@ -38,6 +38,7 @@ class LspServerSessionManager(
       if (existing.state == com.zerostudio.idea.editor.api.lsp.LspConnectionState.RUNNING) {
         return CompletableFuture.completedFuture(existing)
       }
+      sessions.unregister(id, close = true)
     }
 
     val transport = try {
