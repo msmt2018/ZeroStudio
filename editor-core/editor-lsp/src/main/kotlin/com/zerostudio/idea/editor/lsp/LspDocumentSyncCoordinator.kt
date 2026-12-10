@@ -43,7 +43,6 @@ class LspDocumentSyncCoordinator(
       languageId = languageId,
       snapshot = snapshot,
       maxBytes = maxDocumentSyncBytes,
-      mode = syncSettings.mode,
     )
     if (plan is LspDocumentOpenPlan.Ready) {
       check(openedDocuments.add(uri)) { "Document is already open in this LSP session: $uri" }
