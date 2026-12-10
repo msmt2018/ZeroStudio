@@ -1,12 +1,12 @@
-# Class Import 依赖关系分析 — 未来开发计划
+# Class Import Dependency 依赖关系分析 — 未来开发计划
 
 > **文档状态：未来功能规划 / 尚未实施**
 >
-> 临时功能名称：**Class Import**（类导入依赖关系分析）。本文描述目标能力、分析模型、技术路线和验收标准，不代表当前仓库已经具备完整的跨文件符号解析或依赖图能力。
+> 正式功能名称：**Class Import Dependency**（类导入依赖关系分析）。本文描述目标能力、分析模型、技术路线和验收标准，不代表当前仓库已经具备完整的跨文件符号解析或依赖图能力。
 
 ## 1. 功能目标
 
-Class Import 面向 Java / Kotlin 源码，以用户选定的一个 Class 为分析中心，解析该类的语法结构，并检索整个项目源码中与它存在关联的上游和下游关系。
+Class Import Dependency 面向 Java / Kotlin 源码，以用户选定的一个 Class 为分析中心，解析该类的语法结构，并检索整个项目源码中与它存在关联的上游和下游关系。
 
 它不是简单的文本搜索或 Import 列表展示，而是建立**以 Class 符号为中心的源码依赖关系视图**：
 
@@ -19,7 +19,7 @@ Class Import 面向 Java / Kotlin 源码，以用户选定的一个 Class 为分
 
 ## 2. 核心使用场景
 
-1. 在编辑器中打开 Java / Kotlin 文件，选择一个 Class，执行 Class Import 分析。
+1. 在编辑器中打开 Java / Kotlin 文件，选择一个 Class，执行 Class Import Dependency 分析。
 2. 从项目源码索引中查找所有能够解析到该 Class 符号的使用位置。
 3. 查看目标 Class 的 Import、继承、实现、构造、字段、参数、返回类型、注解和方法调用等依赖。
 4. 点击关系条目，跳转到具体源码文件和行列位置。
@@ -125,7 +125,7 @@ Incoming Dependency       Outgoing Dependency
              Snapshot Builder
                      |
                      v
-       Compose Class Import Explorer
+       Compose Class Import Dependency Explorer
 ```
 
 ### 4.2 ATS 语法解析层
@@ -303,7 +303,7 @@ Incoming Dependency       Outgoing Dependency
 
 所有界面采用 Jetpack Compose + Material 3，遵循新编辑器架构规范。
 
-### 7.1 Class Import 入口
+### 7.1 Class Import Dependency 入口
 
 建议在编辑器 Class / Symbol 上下文操作中提供：
 
@@ -418,12 +418,12 @@ Incoming Dependency       Outgoing Dependency
 | Phase 3 — Symbol Resolution | 跨文件符号解析 | 能解析常见 Import、类型引用和成员调用，并标记歧义 |
 | Phase 4 — Dependency Index | 上游 / 下游关系索引 | 能双向查询并跳转源码 |
 | Phase 5 — Snapshot | 快照、缓存和增量更新 | 修改源码后仅更新受影响关系 |
-| Phase 6 — Compose Explorer | Class Import 分析界面和关系图 | 可筛选、展开、定位和查看状态 |
+| Phase 6 — Compose Explorer | Class Import Dependency 分析界面和关系图 | 可筛选、展开、定位和查看状态 |
 | Phase 7 — Advanced Analysis | 更完整的调用解析、构建模型和框架适配 | 提升重载、混合语言和动态框架场景的解析能力 |
 
 ## 11. 后续可扩展能力
 
-在 Class Import 基础能力稳定后，可进一步扩展：
+在 Class Import Dependency 基础能力稳定后，可进一步扩展：
 
 - Method Call Hierarchy：方法调用层级；
 - Class Inheritance Hierarchy：继承与实现层级；
