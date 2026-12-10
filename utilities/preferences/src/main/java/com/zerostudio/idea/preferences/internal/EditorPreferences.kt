@@ -49,8 +49,6 @@ object EditorPreferences {
   const val STICKY_SCROLL_ENABLED = "idepref_editor_stickyScrollEnabled"
   const val PIN_LINE_NUMBERS = "idepref_editor_pinLineNumbers"
 
-  const val COLOR_SCHEME = "idepref_editor_colorScheme"
-  const val DEFAULT_COLOR_SCHEME = "default"
 
   // 光标与选择
   const val SMOOTH_CURSOR_MOVEMENT = "idepref_editor_smoothCursorMovement"
