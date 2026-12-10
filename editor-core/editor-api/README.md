@@ -164,12 +164,12 @@ The coordinate index currently builds its sparse checkpoints by scanning line co
 
 The production cursor contract lives in `model/EditorCursor.kt` and is independent of Sora:
 
-- `EditorCursor` represents one logical caret/selection using stable `EditorCursorId`, UTF-8 byte-offset anchor/active endpoints, bidi/wrap affinity and a retained preferred vertical-navigation column.
+- `EditorCursor` represents one logical caret/selection using stable `EditorCursorId`, UTF-8 byte-offset anchor/active endpoints, visual affinity, independent before/after-insertion stickiness for each endpoint, and a retained preferred vertical-navigation column.
 - Anchor and active endpoints preserve selection direction. The normalized `range` is derived and never replaces the directional endpoints.
 - `EditorCursorSet` is immutable, always non-empty, enforces unique cursor IDs and identifies the primary cursor by stable ID rather than list index.
 - Cursor add/remove/replace/primary operations preserve the primary-cursor invariant.
 - `coalescedForEditing()` deterministically merges duplicate carets and overlapping selections before a simultaneous edit transaction. Adjacent non-empty selections remain separate. If the primary cursor participates in a merge, its ID and selection direction survive.
-- `mapOffsets()` carries every cursor through a document edit transform without losing IDs, affinity or selection direction. The transform must preserve valid UTF-8 scalar boundaries.
+- `mapOffsets()` carries every cursor through a document edit transform without losing IDs, affinity or selection direction. `transformOffsets()` additionally supplies each endpoint's insertion stickiness so inserts exactly at a caret/selection boundary are deterministic. Transforms must preserve valid UTF-8 scalar boundaries.
 - `EditorSession.updateCursors()` publishes the complete cursor set atomically. Typed commands include `SetCursorSet`, `AddCursor`, `RemoveCursor`, `SetPrimaryCursor` and `RemoveSecondaryCursors`. The old `EditorCursorState` / `SetSelections` surface is compatibility-only.
 
 ### Sora source reuse boundary
