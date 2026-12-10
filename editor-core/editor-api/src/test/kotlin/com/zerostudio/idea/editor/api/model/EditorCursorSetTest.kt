@@ -99,6 +99,20 @@ class EditorCursorSetTest {
   }
 
   @Test
+  fun documentEditMappingPreservesCursorIdentityAndSelectionDirection() {
+    val primary = cursor("primary", 12, 4)
+    val secondary = cursor("secondary", 20)
+    val original = EditorCursorSet(listOf(primary, secondary), primary.id)
+
+    val mapped = original.mapOffsets { TextOffset(it.byteOffset + 3L) }
+    assertEquals(primary.id, mapped.primaryCursorId)
+    assertEquals(TextOffset(15), mapped.primary.anchor)
+    assertEquals(TextOffset(7), mapped.primary.active)
+    assertTrue(mapped.primary.isReversed)
+    assertEquals(secondary.id, mapped.cursors[1].id)
+  }
+
+  @Test
   fun returnedCursorListIsDefensivelyUnmodifiable() {
     val source = mutableListOf(cursor("primary", 1))
     val set = EditorCursorSet(source, EditorCursorId("primary"))
