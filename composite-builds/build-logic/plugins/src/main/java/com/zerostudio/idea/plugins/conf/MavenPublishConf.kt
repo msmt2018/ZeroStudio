@@ -102,10 +102,11 @@ fun Project.configureMavenPublish() {
     }
 
     coordinates(project.group.toString(), project.name, project.publishingVersion)
-    publishToMavenCentral()
-    // Local verification publishes dependency fixtures without release credentials.
-    // Do not attach signature artifacts when CI explicitly disables Maven signing.
+    // Local verification only needs the temporary buildMavenLocal repository.
+    // Do not configure Central publication or signature artifacts in CI: the
+    // publishing plugin otherwise attaches .asc artifacts to local publications.
     if (System.getenv("ZEROSTUDIO_SKIP_MAVEN_SIGNING") != "true") {
+      publishToMavenCentral()
       signAllPublications()
     }
 
