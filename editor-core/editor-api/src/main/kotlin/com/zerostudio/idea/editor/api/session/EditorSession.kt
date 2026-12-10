@@ -1,0 +1,65 @@
+package com.zerostudio.idea.editor.api.session
+
+import com.zerostudio.idea.editor.api.command.CommandResult
+import com.zerostudio.idea.editor.api.command.EditorCommand
+import com.zerostudio.idea.editor.api.document.EditorDocument
+import com.zerostudio.idea.editor.api.language.LanguageSession
+import com.zerostudio.idea.editor.api.model.EditorCursorState
+import com.zerostudio.idea.editor.api.model.EditorMode
+import com.zerostudio.idea.editor.api.model.EditorViewportState
+
+data class EditorConfiguration(
+  val mode: EditorMode = EditorMode.CODE,
+  val readOnly: Boolean = false,
+  val tabWidth: Int = 4,
+  val useTabs: Boolean = false,
+  val wordWrap: Boolean = false,
+  val showLineNumbers: Boolean = true,
+  val relativeLineNumbers: Boolean = false,
+  val highlightCurrentLine: Boolean = true,
+  val showWhitespace: Boolean = false,
+  val showIndentGuides: Boolean = true,
+  val showMinimap: Boolean = false,
+  val fontSizeSp: Float = 14f,
+  val lineHeightMultiplier: Float = 1f,
+  val cursorBlinkEnabled: Boolean = true,
+  val autoIndent: Boolean = true,
+  val autoClosingPairs: Boolean = true,
+  val completionEnabled: Boolean = true,
+) {
+  init {
+    require(tabWidth > 0)
+    require(fontSizeSp > 0f)
+    require(lineHeightMultiplier > 0f)
+  }
+}
+
+data class EditorState(
+  val documentVersion: Long,
+  val cursor: EditorCursorState,
+  val viewport: EditorViewportState = EditorViewportState(),
+  val isFocused: Boolean = false,
+  val isComposing: Boolean = false,
+  val isSelecting: Boolean = false,
+  val isBusy: Boolean = false,
+  val configuration: EditorConfiguration = EditorConfiguration(),
+)
+
+interface EditorStateSubscription : AutoCloseable
+
+fun interface EditorStateListener {
+  fun onStateChanged(state: EditorState)
+}
+
+interface EditorSession : AutoCloseable {
+  val document: EditorDocument
+  val state: EditorState
+  val language: LanguageSession?
+
+  fun updateConfiguration(configuration: EditorConfiguration)
+  fun addStateListener(listener: EditorStateListener): EditorStateSubscription
+  suspend fun execute(command: EditorCommand): CommandResult
+  suspend fun attachLanguage(language: LanguageSession?)
+  fun updateCursor(cursor: EditorCursorState)
+  fun updateViewport(viewport: EditorViewportState)
+}
