@@ -45,8 +45,16 @@ object LspDocumentSyncAdapter {
       return LspDocumentOpenPlan.Deferred("Snapshot did not provide a complete bounded text window")
     }
 
-    val item = TextDocumentItem(uri, languageId, protocolVersion, chunk.text.toString())
-    return LspDocumentOpenPlan.Ready(DidOpenTextDocumentParams(item))
+    val item = TextDocumentItem().apply {
+      this.uri = uri
+      this.languageId = languageId
+      this.version = protocolVersion
+      this.text = chunk.text.toString()
+    }
+    val params = DidOpenTextDocumentParams().apply {
+      textDocument = item
+    }
+    return LspDocumentOpenPlan.Ready(params)
   }
 
   suspend fun createDidChange(
@@ -73,7 +81,10 @@ object LspDocumentSyncAdapter {
       }
 
     return DidChangeTextDocumentParams().apply {
-      textDocument = VersionedTextDocumentIdentifier(uri, newVersion)
+      textDocument = VersionedTextDocumentIdentifier().apply {
+        this.uri = uri
+        version = newVersion
+      }
       contentChanges = changes
     }
   }
@@ -81,7 +92,7 @@ object LspDocumentSyncAdapter {
   fun createDidSave(uri: String): DidSaveTextDocumentParams =
     DidSaveTextDocumentParams().apply {
       text = null
-      textDocument = org.eclipse.lsp4j.TextDocumentIdentifier(uri)
+      textDocument = org.eclipse.lsp4j.TextDocumentIdentifier().apply { this.uri = uri }
     }
 
   fun createDidClose(uri: String): DidCloseTextDocumentParams =
