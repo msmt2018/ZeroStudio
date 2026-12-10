@@ -50,7 +50,7 @@ dependencies {
   implementation(libs.common.colorpickerview)
   implementation(libs.commons.text)
   implementation(libs.common.io)
-  implementation(libs.common.editor)
+  implementation(projects.editorCore.soraEditor)
 
   implementation(platform(libs.androidx.compose.bom))
   implementation(libs.androidx.lifecycle.runtime.ktx)
