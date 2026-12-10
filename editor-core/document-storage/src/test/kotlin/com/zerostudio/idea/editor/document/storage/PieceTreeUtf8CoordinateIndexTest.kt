@@ -73,7 +73,7 @@ class PieceTreeUtf8CoordinateIndexTest {
   fun sparseCheckpointsResolveLinesBeyondFirstCheckpoint() {
     val lineCount = 600
     val buffer = PieceTreeDocumentBuffer.fromText(
-      (0 until lineCount).joinToString("\\n") { "😀" },
+      (0 until lineCount).joinToString("\n") { "😀" },
       defaultEol = EndOfLine.LF,
     )
     try {
