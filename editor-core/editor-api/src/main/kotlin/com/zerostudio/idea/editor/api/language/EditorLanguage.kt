@@ -15,7 +15,14 @@ data class LanguageDescriptor(
   val fileExtensions: Set<String> = emptySet(),
   val mimeTypes: Set<String> = emptySet(),
   val aliases: Set<String> = emptySet(),
-)
+) {
+  init {
+    require(displayName.isNotBlank())
+    require(fileExtensions.none { it.isBlank() })
+    require(mimeTypes.none { it.isBlank() })
+    require(aliases.none { it.isBlank() })
+  }
+}
 
 data class LanguageCapabilities(
   val syntaxHighlighting: Boolean = false,
@@ -55,7 +62,9 @@ data class SyntaxToken(
   val range: TextRange,
   val scope: String,
   val modifiers: Set<String> = emptySet(),
-)
+) {
+  init { require(scope.isNotBlank()) }
+}
 
 enum class CompletionInsertTextFormat { PLAIN_TEXT, SNIPPET }
 
@@ -115,7 +124,13 @@ data class DocumentSymbol(
   val selectionRange: TextRange,
   val children: List<DocumentSymbol> = emptyList(),
   val detail: String? = null,
-)
+) {
+  init {
+    require(name.isNotBlank())
+    require(selectionRange.start.byteOffset >= range.start.byteOffset)
+    require(selectionRange.end.byteOffset <= range.end.byteOffset)
+  }
+}
 
 enum class SymbolKind {
   FILE, MODULE, PACKAGE, NAMESPACE, CLASS, INTERFACE, ENUM, STRUCT,
@@ -127,7 +142,9 @@ data class FoldingRange(
   val range: TextRange,
   val kind: String? = null,
   val collapsedText: String? = null,
-)
+) {
+  init { require(!range.isEmpty) }
+}
 
 data class TextEditProposal(
   val range: TextRange,
