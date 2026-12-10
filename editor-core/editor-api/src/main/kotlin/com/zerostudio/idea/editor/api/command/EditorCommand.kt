@@ -1,5 +1,8 @@
 package com.zerostudio.idea.editor.api.command
 
+import com.zerostudio.idea.editor.api.model.EditorCursor
+import com.zerostudio.idea.editor.api.model.EditorCursorId
+import com.zerostudio.idea.editor.api.model.EditorCursorSet
 import com.zerostudio.idea.editor.api.model.TextOffset
 import com.zerostudio.idea.editor.api.model.TextRange
 
@@ -28,6 +31,15 @@ sealed interface EditorCommand {
   data object UnfoldAll : EditorCommand
   data class InsertText(val text: CharSequence) : EditorCommand
   data class ReplaceRange(val range: TextRange, val text: CharSequence) : EditorCommand
+  /** Atomically replaces all active cursors, including the primary cursor identity. */
+  data class SetCursorSet(val cursors: EditorCursorSet) : EditorCommand
+  /** Adds a stable-ID caret/selection without disturbing existing cursor identities. */
+  data class AddCursor(val cursor: EditorCursor, val makePrimary: Boolean = false) : EditorCommand
+  data class RemoveCursor(val cursorId: EditorCursorId) : EditorCommand
+  data class SetPrimaryCursor(val cursorId: EditorCursorId) : EditorCommand
+  data object RemoveSecondaryCursors : EditorCommand
+
+  @Deprecated("Use SetCursorSet")
   data class SetSelections(val offsets: List<Pair<TextOffset, TextOffset>>) : EditorCommand
   data class MoveCursor(val offset: TextOffset, val extendSelection: Boolean = false) : EditorCommand
   data class Custom(val id: String, val arguments: Map<String, String> = emptyMap()) : EditorCommand
