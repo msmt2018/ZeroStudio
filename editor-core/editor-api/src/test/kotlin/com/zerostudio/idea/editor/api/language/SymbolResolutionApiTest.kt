@@ -6,6 +6,7 @@ import com.zerostudio.idea.editor.api.model.TextOffset
 import com.zerostudio.idea.editor.api.model.TextRange
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertThrows
 import org.junit.Test
 
 class SymbolResolutionApiTest {
@@ -49,6 +50,30 @@ class SymbolResolutionApiTest {
     }
     assertThrows(UnsupportedOperationException::class.java) {
       (result.symbols.single().children as MutableList).clear()
+    }
+  }
+
+  @Test
+  fun resultRejectsCyclicSymbolTreesWithoutRecursiveTraversal() {
+    val range = TextRange(TextOffset(0), TextOffset(1))
+    val children = mutableListOf<DocumentSymbol>()
+    val root = DocumentSymbol(
+      name = "cycle",
+      kind = SymbolKind.CLASS,
+      range = range,
+      selectionRange = range,
+      children = children,
+    )
+    children += root
+
+    assertThrows(IllegalArgumentException::class.java) {
+      SymbolResolutionResult(
+        documentId = DocumentId("document"),
+        documentVersion = DocumentVersion(1),
+        providerId = "provider",
+        symbols = listOf(root),
+        completeness = SymbolResolutionCompleteness.COMPLETE,
+      )
     }
   }
 
