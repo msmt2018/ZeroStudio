@@ -79,6 +79,20 @@ class PieceTreeDocumentBufferHistoryTest {
   }
 
   @Test
+  fun snapshotAndSaveCheckpointAreCapturedAtOneAtomicVersion() {
+    val buffer = PieceTreeDocumentBuffer.fromText("abc")
+    try {
+      buffer.applyEdits(listOf(SingleEditOperation(Range(1, 4, 1, 4), "!")))
+      val captured = buffer.snapshotWithHistoryCheckpoint()
+
+      assertEquals(captured.snapshot.versionId, captured.historyCheckpoint.documentVersion)
+      assertEquals(buffer.historyState.currentPosition, captured.historyCheckpoint.position)
+    } finally {
+      buffer.close()
+    }
+  }
+
+  @Test
   fun checkpointCannotBeAppliedToAnotherDocumentBuffer() {
     val first = PieceTreeDocumentBuffer.fromText("first")
     val second = PieceTreeDocumentBuffer.fromText("second")
