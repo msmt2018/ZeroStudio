@@ -34,7 +34,10 @@ class Lsp4jSession(
     get() = result?.capabilities
 
   override val state: LspConnectionState
-    get() = lifecycle.get()
+    get() = if (
+      lifecycle.get() == LspConnectionState.RUNNING &&
+      connection.state == LspConnectionState.FAILED
+    ) LspConnectionState.FAILED else lifecycle.get()
 
   override fun initialize(): CompletableFuture<InitializeResult> {
     check(lifecycle.compareAndSet(LspConnectionState.STARTING, LspConnectionState.INITIALIZING)) {
