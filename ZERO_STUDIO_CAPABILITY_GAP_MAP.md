@@ -94,7 +94,8 @@ the current storage adapter's separate `ArrayDeque` undo/redo implementation is 
 
 | Capability | Current evidence | Status | Required next work |
 |---|---|---|---|
-| Editor session/configuration contracts | API and editor-model modules exist | CONTRACT | Concrete session implementation and persistence |
+| Editor session/configuration contracts | `EditorState` and `EditorSession` now publish `EditorCursorSet`; `updateCursors()` atomically replaces cursor state | PARTIAL | Implement concrete session state owner and persistence |
+| Cursor and multi-cursor public API | `EditorCursor`, `EditorCursorSet`, stable IDs, primary identity, affinity, directional endpoints, overlap coalescing and offset mapping; unit tests added | CONTRACT | Wire Piece Tree edit-delta rebasing, atomic multi-cursor transactions, undo/redo and IME |
 | Input/IME pipeline | Contract/module boundaries exist | MISSING | Compose-native IME, composing region, hardware keyboard and selection pipeline |
 | Viewport and layout engine | Module boundaries exist | MISSING | Incremental visual-line mapping, wrapping and long-line segmentation |
 | Rendering and decorations | Contract/module boundaries exist | MISSING | Compose-native text renderer, token/decor layers and invalidation |
@@ -117,8 +118,9 @@ the current storage adapter's separate `ArrayDeque` undo/redo implementation is 
 
 ### P0 — Make the document engine real
 - Implement `EditorDocument` over Piece Tree with retained immutable snapshots.
-- Replace storage's independent undo/redo deques with the indexed history cursor model.
-- Implement exact-version save-point tracking and asynchronous save race tests.
+- Wire the existing indexed Piece Tree history cursor and version-pinned checkpoints into public `DocumentHistory`.
+- Implement exact-version save-point tracking, edit groups/coalescing and asynchronous save race tests.
+- Implement cursor edit-delta rebasing and atomic multi-cursor transaction execution.
 - Integrate sparse coordinate index into snapshot reads and incremental edits.
 - Preserve source EOL distribution and final newline without normalization loss.
 
