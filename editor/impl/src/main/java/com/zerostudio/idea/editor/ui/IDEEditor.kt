@@ -33,11 +33,9 @@ import com.zerostudio.idea.editor.language.groovy.GroovyLanguage
 import com.zerostudio.idea.editor.language.treesitter.TreeSitterLanguage
 import com.zerostudio.idea.editor.language.treesitter.TreeSitterLanguageProvider
 import com.zerostudio.idea.editor.schemes.IDEColorScheme
-import com.zerostudio.idea.editor.schemes.IDEColorSchemeProvider
 import com.zerostudio.idea.editor.snippets.AbstractSnippetVariableResolver
 import com.zerostudio.idea.editor.snippets.FileVariableResolver
 import com.zerostudio.idea.editor.snippets.WorkspaceVariableResolver
-import com.zerostudio.idea.eventbus.events.editor.ColorSchemeInvalidatedEvent
 import com.zerostudio.idea.preferences.internal.EditorPreferences
 import com.zerostudio.idea.syntax.colorschemes.DynamicColorScheme
 import com.zerostudio.idea.syntax.colorschemes.SchemeAndroidIDE
@@ -302,134 +300,28 @@ constructor(
     ensureWindowsDismissed()
   }
 
-  /** Called when this editor is selected and visible to the user. */
   /**
-   * Called when the color scheme has been invalidated. This usually happens when the user reloads
-   * the color schemes.
-   */
-  @Suppress("unused")
-  @Subscribe(threadMode = ThreadMode.MAIN_ORDERED)
-  open fun onColorSchemeInvalidated(event: ColorSchemeInvalidatedEvent?) {
-    val file = file ?: return
-    setupLanguage(file)
-  }
-
-  /**
-   * Setup the editor language for the given [file]. This applies a proper [Language] and the color
-   * scheme to the editor.
+   * Setup the editor language for the given [file]. Tree-sitter languages use the built-in
+   * editor color scheme; external color-scheme discovery is intentionally not part of this path.
    */
   open fun setupLanguage(file: File?) {
-    if (isReleased || file == null) {
-      return
-    }
+    if (isReleased || file == null) return
 
     createLanguage(file) { language ->
-      val extension = file.extension
       if (language is TreeSitterLanguage) {
-        IDEColorSchemeProvider.readSchemeAsync(
-            context = context,
-            coroutineScope = editorScope,
-            type = extension,
-        ) { scheme ->
-          applyTreeSitterLang(language, extension, scheme)
+        val scheme = SchemeAndroidIDE.newInstance(context)
+        if (scheme is IDEColorScheme) {
+          language.setupWith(scheme)
         }
+        if (scheme is DynamicColorScheme) {
+          scheme.apply(context)
+        }
+        colorScheme = scheme
+        setEditorLanguage(language)
       } else {
         setEditorLanguage(language)
       }
     }
-  }
-
-  /**
-   * Applies the given [TreeSitterLanguage] and the [color scheme][scheme] for the given
-   * [file type][type].
-   */
-  open fun applyTreeSitterLang(
-      language: TreeSitterLanguage,
-      type: String,
-      scheme: SchemeAndroidIDE?,
-  ) {
-    applyTreeSitterLangInternal(language, type, scheme)
-  }
-
-  private fun applyTreeSitterLangInternal(
-      language: TreeSitterLanguage,
-      type: String,
-      scheme: SchemeAndroidIDE?,
-  ) {
-    if (isReleased) {
-      return
-    }
-    var finalScheme = scheme
-    if (finalScheme == null) {
-      log.error("Failed to read current color scheme, falling back to default.")
-      finalScheme = SchemeAndroidIDE.newInstance(context)
-    }
-
-    if (finalScheme is IDEColorScheme) {
-      language.setupWith(finalScheme)
-
-      if (finalScheme.getLanguageScheme(type) == null) {
-        log.warn("Color scheme does not support file type '{}'", type)
-        // If specific language scheme not found, use default but keep the language instance
-        // We might want to fallback to a basic syntax highlighter if needed
-      }
-    }
-
-    if (finalScheme is DynamicColorScheme) {
-      finalScheme.apply(context)
-    }
-
-    colorScheme = finalScheme!!
-    setEditorLanguage(language)
-  }
-
-  private inline fun createLanguage(file: File, crossinline callback: (Language?) -> Unit) {
-    // 1. Basic check
-    if (!file.isFile) {
-      return callback(EmptyLanguage())
-    }
-
-    // 2. TreeSitter Check
-    if (TreeSitterLanguageProvider.hasTsLanguage(file)) {
-      setupTsLanguageJob =
-          editorScope
-              .launch {
-                // 包一层 try-catch 防御: 即使 forFile 内部漏掉了某个 Error
-                // (如 ExceptionInInitializerError), 也要保证 callback 被调用,
-                // 否则 editor 永远不切换 language, 文件全黑字.
-                val lang = try {
-                  TreeSitterLanguageProvider.forFile(file, context)
-                } catch (t: Throwable) {
-                  log.error("Failed to create tree sitter language for file: {}", file, t)
-                  null
-                }
-                withContext(Dispatchers.Main) { callback(lang) }
-              }
-              .also { job ->
-                job.invokeOnCompletion { err ->
-                  if (err != null && err !is java.util.concurrent.CancellationException) {
-                    log.error("Failed to setup tree sitter language for file: {}", file, err)
-                  }
-                  setupTsLanguageJob = null
-                }
-              }
-      return
-    }
-
-    // 3. Fallback / Legacy Language Support
-    val lang =
-        when (FileUtils.getFileExtension(file)) {
-          "gradle" -> GroovyLanguage()
-          "c",
-          "h",
-          "cc",
-          "cpp",
-          "cxx",
-          "hpp" -> CppLanguage()
-          else -> EmptyLanguage()
-        }
-
-    callback(lang)
   }
 
   /** Initialize the editor. */
