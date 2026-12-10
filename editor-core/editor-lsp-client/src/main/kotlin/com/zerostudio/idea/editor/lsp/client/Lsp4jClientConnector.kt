@@ -76,8 +76,11 @@ private class Lsp4jClientConnection(
 
   @Synchronized
   override fun close() {
-    val previous = connectionState.getAndSet(LspConnectionState.STOPPING)
-    if (previous == LspConnectionState.STOPPED || previous == LspConnectionState.STOPPING) return
+    while (true) {
+      val previous = connectionState.get()
+      if (previous == LspConnectionState.STOPPED || previous == LspConnectionState.STOPPING) return
+      if (connectionState.compareAndSet(previous, LspConnectionState.STOPPING)) break
+    }
     runCatching { listening?.cancel(true) }
     runCatching { transport.close() }
     connectionState.set(LspConnectionState.STOPPED)
