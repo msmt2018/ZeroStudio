@@ -13,6 +13,7 @@ import x.github.module.piecetable.common.SingleEditOperation
 import java.io.InputStream
 import java.io.InputStreamReader
 import java.io.OutputStream
+import java.io.OutputStreamWriter
 import java.nio.charset.Charset
 import java.util.ArrayDeque
 import java.util.concurrent.locks.ReentrantReadWriteLock
@@ -190,12 +191,20 @@ class PieceTreeDocumentBuffer private constructor(
     val stable = snapshot()
     val bomText = if (includeBom) bom else ""
     return withContext(Dispatchers.IO) {
-      if (bomText.isNotEmpty()) output.write(bomText.toByteArray(charset))
-      synchronized(stable) {
-        stable.readPiecesContent { piece ->
-          output.write(piece.toByteArray(charset))
-        }
+      // Keep one encoder alive for the complete stream. Calling String.toByteArray(UTF-16)
+      // per Piece Tree piece would emit a fresh BOM for every piece.
+      val outputCharset = if (!includeBom && charset.name().equals("UTF-16", ignoreCase = true)) {
+        Charsets.UTF_16BE
+      } else {
+        charset
       }
+      val writer = OutputStreamWriter(output, outputCharset)
+      val encoderWritesUtf16Bom = outputCharset.name().equals("UTF-16", ignoreCase = true)
+      if (bomText.isNotEmpty() && !encoderWritesUtf16Bom) writer.write(bomText)
+      synchronized(stable) {
+        stable.readPiecesContent(writer::write)
+      }
+      writer.flush()
       stable.versionId
     }
   }
