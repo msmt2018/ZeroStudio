@@ -267,6 +267,7 @@ LSP 不是可替换的协议后端。ZeroStudio 的 LSP 公共 API、正式客�
 - `editor-api/lsp/LspTextEditMapper.kt`
 - `editor-api/lsp/LspDocumentUriMapper.kt`
 - `editor-api/document/DocumentLifecycle.kt` and `editor-api/command/AdvancedEditorCommands.kt`
+- `editor-api/input/EditorInputContracts.kt` and `editor-api/layout/EditorLayoutContracts.kt`
 - `editor-lsp-client/Lsp4jClientConnector.kt`
 - `editor-lsp-client/ProcessLspTransport.kt`
 - `editor-lsp-client/ForwardingLanguageClient.kt`
