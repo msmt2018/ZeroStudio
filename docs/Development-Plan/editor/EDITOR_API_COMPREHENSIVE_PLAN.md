@@ -539,3 +539,37 @@ API 已定义完整坐标契约，但当前没有宣称 Piece Tree 动态坐标�
 - 错误/截断字节序列、不可映射 Unicode 字符、替换策略。
 - source charset 与 output charset 不同；BOM 保留/增加/移除。
 - 100 MiB 文件采样检测和流式转换，不允许完整 byte[] 或 String 缓冲。
+
+
+## 14. TSH-backed syntax highlighting API (2026-12-11)
+
+### 14.1 Editor API contract
+
+Added `language/SyntaxHighlighting.kt`:
+- `SyntaxHighlightRequest`: document identity/version, bounded byte range, maximum token count and estimated result-byte budget.
+- `SyntaxHighlightResult`: document identity/version, requested range, immutable token/diagnostic lists, provider identity, grammar/profile/tree revisions and explicit COMPLETE/PARTIAL/TRUNCATED status.
+- `SyntaxHighlightProvider`: language support and suspend range analysis entry point.
+- Result construction rejects tokens outside the requested range and invalid revision metadata.
+
+### 14.2 Mandatory local engine
+
+Local syntax highlighting is implemented by the project's Windbell TSH engine in
+`msmt2018/Android-Windbell-TreeSitter/android-tree-sitter`, not by a new editor-api tokenizer.
+The actual adapter belongs in `:editor-core:editor-language-ats`; it must use TSH's
+`TshEngine`, `TshTextAccessProvider` / snapshot leases, Tree-sitter parser owner,
+ATS/Tree-sitter Query compiler/executor, unified captures and TSH style/render APIs.
+The adapter must map TSH's UTF-16 code-unit ranges to Editor API UTF-8 byte ranges using
+the same document version; it must not flatten Piece Tree text or silently publish stale
+or truncated captures.
+
+The editor-api module intentionally does not depend on the Android TSH artifact directly:
+it remains the stable domain contract. The ATS adapter owns the engine dependency and
+runtime lifecycle. `:editor-core:editor-language-ats` is currently only a scaffold with
+dependency/runtime sources deferred, so end-to-end TSH highlighting is NOT IMPLEMENTED yet.
+
+### 14.3 Tests and status
+
+Added `SyntaxHighlightingApiTest` for range containment, version metadata and positive
+execution budgets. These tests are source-only until the current validation workflow runs.
+The API contract is API; TSH adapter, engine lifecycle, profile/grammar loading, incremental
+parse/capture invalidation and rendering integration remain SPEC/NOT IMPLEMENTED.
