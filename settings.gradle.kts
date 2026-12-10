@@ -173,7 +173,6 @@ include(
     ":core:chatai:material3",
     
 
-    ":editor-core:sora-editor",
     ":editor-core:document-io",
     ":editor-core:document-model",
     ":editor-core:document-paging",
@@ -202,6 +201,7 @@ include(
     ":editor-core:editor-view",
     ":editor-core:editor-viewport",
     ":editor-core:piecetable",
+    ":editor-core:sora-editor",
 
     ":editor:lexers",
     ":editor:ide-language",
