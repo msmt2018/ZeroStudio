@@ -69,6 +69,9 @@ data class LspServerDefinition(
       "Extensions must be lower-case names without a leading dot"
     }
     require(initializeTimeoutMillis == null || initializeTimeoutMillis > 0L)
+    require(!enabled || extensions.isNotEmpty()) {
+      "Enabled LSP servers must declare at least one file extension"
+    }
   }
 
   fun languageIdForExtension(extension: String): String {
