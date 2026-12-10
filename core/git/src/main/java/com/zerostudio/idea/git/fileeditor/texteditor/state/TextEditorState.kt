@@ -34,6 +34,8 @@ import com.zerostudio.idea.git.utils.isGoodIndexForList
 import com.zerostudio.idea.git.utils.isGoodIndexForStr
 import com.zerostudio.idea.git.utils.parseLongOrDefault
 import com.zerostudio.idea.git.utils.tabToSpaces
+import io.github.rosemoe.sora.lang.analysis.delete
+import io.github.rosemoe.sora.lang.analysis.insert
 import io.github.rosemoe.sora.text.CharPosition
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
