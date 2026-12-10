@@ -113,7 +113,6 @@ class EditorActivityActions {
       registry.registerAction(WebPreviewAction(context, order++))
       registry.registerAction(FindActionMenu(context, order++))
       registry.registerAction(ProjectSyncAction(context, order++))
-      registry.registerAction(ReloadColorSchemesAction(context, order++))
       registry.registerAction(DisconnectLogSendersAction(context, order++))
       registry.registerAction(LaunchAppAction(context, order++))
       registry.registerAction(ColorQueryToolbarAction(context, order++))
