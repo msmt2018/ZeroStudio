@@ -57,6 +57,8 @@ data class SyntaxToken(
   val modifiers: Set<String> = emptySet(),
 )
 
+enum class CompletionInsertTextFormat { PLAIN_TEXT, SNIPPET }
+
 data class CompletionItem(
   val label: String,
   val insertText: String = label,
@@ -66,7 +68,19 @@ data class CompletionItem(
   val filterText: String? = null,
   val kind: CompletionKind = CompletionKind.TEXT,
   val replaceRange: TextRange? = null,
-)
+  val additionalTextEdits: List<TextEditProposal> = emptyList(),
+  val commitCharacters: List<String> = emptyList(),
+  val insertTextFormat: CompletionInsertTextFormat = CompletionInsertTextFormat.PLAIN_TEXT,
+  val isPreselected: Boolean = false,
+  val isDeprecated: Boolean = false,
+  val commandId: String? = null,
+  val commandArguments: List<String> = emptyList(),
+) {
+  init {
+    require(label.isNotEmpty())
+    require(commitCharacters.none { it.isEmpty() })
+  }
+}
 
 enum class CompletionKind {
   TEXT, METHOD, FUNCTION, CONSTRUCTOR, FIELD, VARIABLE, CLASS, INTERFACE,
@@ -80,6 +94,16 @@ data class Diagnostic(
   val source: String? = null,
   val code: String? = null,
   val tags: Set<String> = emptySet(),
+  val relatedInformation: List<DiagnosticRelatedInformation> = emptyList(),
+  val codeDescriptionUri: String? = null,
+) {
+  init { require(message.isNotEmpty()) }
+}
+
+data class DiagnosticRelatedInformation(
+  val uri: String,
+  val range: TextRange,
+  val message: String,
 )
 
 enum class DiagnosticSeverity { ERROR, WARNING, INFORMATION, HINT }
@@ -116,7 +140,11 @@ data class CodeAction(
   val edits: List<TextEditProposal> = emptyList(),
   val commandId: String? = null,
   val isPreferred: Boolean = false,
-)
+  val diagnostics: List<Diagnostic> = emptyList(),
+  val disabledReason: String? = null,
+) {
+  init { require(title.isNotEmpty()) }
+}
 
 interface LanguageSession : AutoCloseable {
   val descriptor: LanguageDescriptor
