@@ -2,6 +2,7 @@ package com.zerostudio.idea.editor.api.input
 
 import com.zerostudio.idea.editor.api.model.EditorCursorState
 import com.zerostudio.idea.editor.api.model.TextOffset
+import com.zerostudio.idea.editor.api.features.KeyModifier
 
 enum class InputSource { SOFT_IME, HARDWARE_KEYBOARD, CLIPBOARD, ACCESSIBILITY, PROGRAMMATIC, POINTER }
 enum class KeyAction { DOWN, UP, MULTIPLE }
@@ -11,7 +12,7 @@ enum class CursorAffinity { UPSTREAM, DOWNSTREAM }
 data class KeyStroke(
   val keyCode: Int,
   val scanCode: Int = 0,
-  val modifiers: Set<String> = emptySet(),
+  val modifiers: Set<KeyModifier> = emptySet(),
   val action: KeyAction = KeyAction.DOWN,
   val repeatCount: Int = 0,
 )
