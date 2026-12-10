@@ -6,6 +6,7 @@ import io.github.rosemoe.sora.lang.analysis.StyleReceiver
 import io.github.rosemoe.sora.lang.analysis.StyleUpdateRange
 import io.github.rosemoe.sora.lang.brackets.BracketsProvider
 import io.github.rosemoe.sora.lang.diagnostic.DiagnosticsContainer
+import io.github.rosemoe.sora.lang.styling.inlayHint.InlayHintsContainer
 import io.github.rosemoe.sora.lang.styling.Styles
 
 private const val TAG = "MyStyleReceiver"
@@ -45,6 +46,10 @@ abstract class MyStyleReceiver(
 
     override fun setDiagnostics(sourceManager: AnalyzeManager, diagnostics: DiagnosticsContainer?) {
 
+    }
+
+    override fun setInlayHints(sourceManager: AnalyzeManager, inlayHints: InlayHintsContainer?) {
+        // PuppyGit renders syntax spans only; inlay hints are intentionally ignored.
     }
 
     override fun updateBracketProvider(sourceManager: AnalyzeManager, provider: BracketsProvider?) {
