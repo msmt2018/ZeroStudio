@@ -23,6 +23,7 @@ class SyntaxHighlightingApiTest {
         ),
       ),
       completeness = SyntaxHighlightCompleteness.COMPLETE,
+      providerId = "windbell-tsh",
       grammarId = "kotlin",
       grammarVersion = "1",
       profileRevision = 3,
@@ -49,6 +50,7 @@ class SyntaxHighlightingApiTest {
           ),
         ),
         completeness = SyntaxHighlightCompleteness.PARTIAL,
+        providerId = "windbell-tsh",
       )
     }
   }
