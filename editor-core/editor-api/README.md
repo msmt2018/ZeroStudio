@@ -20,8 +20,8 @@ This module defines ZeroStudio's new editor contracts from scratch. It is intent
 | document | immutable snapshots, bounded text reads, transactions, undo/redo and save results |
 | command | typed editing/navigation commands and execution results |
 | session | editor state, configuration, cursor, viewport and language attachment |
-| language | language identity, completion, diagnostics, symbols, folding, formatting and code actions |
-| engine | engine capability declaration and session creation |
+| language | syntax tokens, completion lists/resolution, hover, signature help, diagnostics, symbols, highlights, selection ranges, folding, formatting/on-type formatting, code actions/resolution, prepare-rename and workspace rename proposals |
+| engine | disjoint supported/experimental/unsupported capability declarations and session creation |
 | extension | language and command extension points |
 
 ## Sora integration boundary
@@ -72,4 +72,4 @@ Not every item above has a concrete implementation in this first API slice. A fe
 
 ## Initial implementation status
 
-This first API slice establishes stable primitives and extension contracts only. It does not claim that the document engine, Sora adapter, Compose renderer, IME pipeline, language services, or large-file behavior are complete. Each feature must later pass source audit, wiring, unit tests, Android instrumentation, and performance validation.
+This first API slice establishes stable primitives and extension contracts only. It does not claim that the document engine, Sora adapter, Compose renderer, IME pipeline, language services, or large-file behavior are complete. Each feature must pass source audit, wiring, unit tests, Android instrumentation, and performance validation. Language feature calls carry a document version; consumers must discard results when the active document version no longer matches. The language contract includes completion resolve, hover, signature help, document highlights, selection ranges, format-on-type, code-action resolve, prepare-rename and workspace rename proposals.
