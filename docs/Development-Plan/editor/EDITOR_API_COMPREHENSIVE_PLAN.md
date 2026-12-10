@@ -267,3 +267,51 @@ Compose UI ──> editor-api <── editor-model
 7. API/LSP 测试与后续实现任务清单。
 
 本次不宣称已完成所有语言服务器功能、100 MiB LSP 全量同步或 Compose 编辑器 UI。
+
+
+## 10.1 当前分支已落地的第一批代码
+
+以下是当前 PR 分支已提交的代码，不等同于所有里程碑完成：
+
+| 区域 | 已落地文件 | 实际范围 |
+| --- | --- | --- |
+| API LSP 契约 | `editor-api/lsp/LspContracts.kt` | LSP4J LanguageServer/LanguageClient/Capabilities/Initialize 类型、会话与传输契约、客户端事件接口 |
+| 坐标转换 | `editor-api/lsp/LspPositionMapper.kt` | 快照绑定的 LSP UTF-16 ↔ 64 位文档 byte offset 转换 |
+| 编辑映射 | `editor-api/lsp/LspTextEditMapper.kt` | LSP4J TextEdit 转版本校验的 EditTransaction |
+| URI 映射 | `editor-api/lsp/LspDocumentUriMapper.kt` | DocumentId 与语言服务器可访问 URI 的显式映射 |
+| 文档生命周期 API | `document/DocumentLifecycle.kt` | Open/Save/SaveAs/Reload/外部修改检测契约 |
+| 编辑命令扩展 | `command/AdvancedEditorCommands.kt` | 多光标、词/行导航、括号、Snippet、LSP 命令等强类型命令 |
+| LSP4J 连接 | `editor-lsp-client/Lsp4jClientConnector.kt` | 官方 LSPLauncher client launcher 和 LanguageServer 远端代理 |
+| stdio 子进程 | `editor-lsp-client/ProcessLspTransport.kt` | ProcessBuilder、stdout 协议流、stderr 独立消费和关闭 |
+| LanguageClient | `editor-lsp-client/ForwardingLanguageClient.kt` | LSP4J LanguageClient 回调、动态注册、配置、进度、刷新等通知 |
+| 文档同步 | `editor-lsp-model/LspDocumentSyncAdapter.kt` | 有界 didOpen、版本化 didChange、didSave/didClose 参数 |
+| 文档同步编排 | `editor-lsp/LspDocumentSyncCoordinator.kt` | 通过 LSP4J TextDocumentService 实际发送文档生命周期通知 |
+| Session | `editor-lsp/Lsp4jSession.kt` / `Lsp4jSessionFactory.kt` | initialize/initialized/shutdown/exit 与默认 LSP4J connector |
+| 多服务管理 | `editor-lsp/LspSessionRegistry.kt` | 多 Language Server session 注册和语言路由 |
+| 请求取消 | `editor-lsp/LspRequestRegistry.kt` | 按 DocumentId/DocumentVersion 跟踪并取消 LSP4J CompletableFuture |
+| 测试 | `LspPositionMapperTest.kt` | UTF-8 byte offset 与 LSP UTF-16 Position 往返用例 |
+
+版本目录已有 `lsp4jVersion = "1.0.0"`、`common-org-eclipse-lsp4j` 和 `common-lsp4j-jsonrpc` 别名；本次直接复用，不另建重复版本声明。
+
+## 10.2 当前尚未完成的关键工作
+
+1. **WorkspaceEdit 完整事务桥**：处理 LSP4J `WorkspaceEdit.changes` 与 `documentChanges`，包括 TextDocumentEdit、CreateFile、RenameFile、DeleteFile、版本校验、Preview、回滚与跨文档失败补偿。
+2. **能力协商与动态注册路由**：将 ServerCapabilities、RegistrationParams、UnregistrationParams 转成实时 Feature Registry；不支持的功能不得调用。
+3. **LSP Feature Facade**：为 Completion、Hover、SignatureHelp、Definition/Declaration/TypeDefinition/Implementation、References、Symbols、Folding、CodeAction、Rename、Formatting、SemanticTokens、InlayHint、CodeLens、Diagnostics、Call/Type Hierarchy 建立带版本/取消/超时的统一调用入口；请求和结果继续使用 LSP4J 类型。
+4. **URI/文件系统桥**：实现 SAF URI、缓存镜像、工作区路径、远程 URI、权限和读写能力映射；不可把 content URI 直接假定为子进程可读文件。
+5. **传输健壮性**：进程退出观察、退出码、启动超时、请求超时、stderr 限流、消息大小限制、崩溃重启与会话隔离。
+6. **客户端完整回调**：将 applyEdit 接入多文档事务协调器；实现 showMessage/showDocument/configuration/workspaceFolders/progress 和 refresh 回调的 UI/工作区处理。
+7. **测试**：LSP4J loopback client/server、stdio fixture server、初始化、能力协商、请求取消、文档增量同步、WorkspaceEdit、服务器退出与重启。
+8. **构建验证**：运行 editor-api、editor-lsp-model、editor-lsp-client、editor-lsp 的 Gradle compile/test；当前 PR 尚无本轮提交对应的 GitHub Actions check run，因此不能宣称构建通过。
+
+## 10.3 当前状态标签
+
+- API 基础契约：API
+- LSP4J 依赖和连接实现：IMPLEMENTED（尚待构建验证）
+- 坐标映射：IMPLEMENTED（已有单元测试源码，尚待执行）
+- LSP 文档同步：IMPLEMENTED（小文件/阈值内路径；尚待协议集成测试）
+- 100 MiB 标准 LSP 同步：UNSUPPORTED BY DEFAULT（标准 didOpen 要求完整文本；明确降级）
+- WorkspaceEdit 多文件事务：SPEC
+- 完整语言特性路由：SPEC
+- Compose 原生编辑器 surface：SPEC
+- 设备/性能验证：NOT RUN
