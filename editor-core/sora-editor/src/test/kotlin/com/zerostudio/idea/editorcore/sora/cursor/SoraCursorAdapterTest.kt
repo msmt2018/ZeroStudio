@@ -67,11 +67,11 @@ class SoraCursorAdapterTest {
       DocumentVersion(7),
     )
 
-    assertEquals(0, soraCursor.leftLine)
-    assertEquals(1, soraCursor.leftColumn)
-    assertEquals(0, soraCursor.rightLine)
-    assertEquals(3, soraCursor.rightColumn)
-    assertEquals(Cursor.DIRECTION_LTR, soraCursor.selectionDirection)
+    assertEquals(0, soraCursor.getLeftLine())
+    assertEquals(1, soraCursor.getLeftColumn())
+    assertEquals(0, soraCursor.getRightLine())
+    assertEquals(3, soraCursor.getRightColumn())
+    assertEquals(Cursor.DIRECTION_LTR, soraCursor.getSelectionDirection())
   }
 
   @Test
