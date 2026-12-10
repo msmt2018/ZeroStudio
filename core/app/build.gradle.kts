@@ -361,7 +361,6 @@ dependencies {
   implementation(projects.core.resources)
   implementation(projects.modules.zeroMcpServer)
   implementation(projects.modules.zeroOnboardingGuide)
-  implementation(projects.editor.impl)
   implementation(projects.editor.lexers)
   implementation(projects.java.javacServices)
   implementation(projects.logging.idestats)
