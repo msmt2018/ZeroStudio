@@ -1,6 +1,5 @@
 package com.zerostudio.idea.editor.api.language
 
-import com.zerostudio.idea.editor.api.model.TextOffset
 import com.zerostudio.idea.editor.api.model.TextRange
 
 enum class MarkupKind { PLAINTEXT, MARKDOWN }
