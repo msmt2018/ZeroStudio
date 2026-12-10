@@ -101,11 +101,11 @@ data class NavigationTarget(
 )
 
 interface CodeNavigationProvider {
-  suspend fun definition(offset: TextOffset): List<NavigationTarget>
-  suspend fun declaration(offset: TextOffset): List<NavigationTarget>
-  suspend fun references(offset: TextOffset, includeDeclaration: Boolean = true): List<NavigationTarget>
-  suspend fun implementations(offset: TextOffset): List<NavigationTarget>
-  suspend fun workspaceSymbols(query: String, limit: Int = 100): List<NavigationTarget>
+  suspend fun definition(offset: TextOffset, version: DocumentVersion): List<NavigationTarget>
+  suspend fun declaration(offset: TextOffset, version: DocumentVersion): List<NavigationTarget>
+  suspend fun references(offset: TextOffset, version: DocumentVersion, includeDeclaration: Boolean = true): List<NavigationTarget>
+  suspend fun implementations(offset: TextOffset, version: DocumentVersion): List<NavigationTarget>
+  suspend fun workspaceSymbols(query: String, version: DocumentVersion, limit: Int = 100): List<NavigationTarget>
 }
 
 data class WorkspaceEdit(
@@ -128,9 +128,9 @@ data class RefactoringPreview(
 )
 
 interface RefactoringProvider {
-  suspend fun previewRename(offset: TextOffset, newName: String): RefactoringPreview?
-  suspend fun previewExtract(offsets: TextRange, name: String): RefactoringPreview?
-  suspend fun previewOrganizeImports(): RefactoringPreview?
+  suspend fun previewRename(offset: TextOffset, newName: String, version: DocumentVersion): RefactoringPreview?
+  suspend fun previewExtract(offsets: TextRange, name: String, version: DocumentVersion): RefactoringPreview?
+  suspend fun previewOrganizeImports(version: DocumentVersion): RefactoringPreview?
   suspend fun apply(preview: RefactoringPreview): Boolean
 }
 
