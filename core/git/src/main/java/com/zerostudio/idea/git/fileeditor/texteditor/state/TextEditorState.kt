@@ -2452,7 +2452,7 @@ class TextEditorState(
                 StylesUpdateRequest(
                     ignoreThis = ignoreThis,
                     targetEditorState = newTextEditorState,
-                    act = { lang.analyzeManager.delete(start, end, selectedText, it) }
+                    act = { _ -> lang.analyzeManager.delete(start, end, selectedText) }
                 )
             )
         }
@@ -2541,7 +2541,7 @@ class TextEditorState(
                 StylesUpdateRequest(
                     ignoreThis = ignoreThis,
                     targetEditorState = newTextEditorState,
-                    act = { lang.analyzeManager.delete(start, end, deletedContent, it) }
+                    act = { _ -> lang.analyzeManager.delete(start, end, deletedContent) }
                 )
             )
         }
@@ -2611,7 +2611,7 @@ class TextEditorState(
                     ignoreThis = ignoreThis,
                     targetEditorState = newTextEditorState,
                     act = {
-                        lang.analyzeManager.insert(start, end, selectedText, it)
+                        lang.analyzeManager.insert(start, end, selectedText)
                     }
                 )
             )
