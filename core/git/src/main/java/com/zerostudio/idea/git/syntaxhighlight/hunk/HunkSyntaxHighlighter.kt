@@ -13,6 +13,7 @@ import com.zerostudio.idea.git.utils.MyLog
 import com.zerostudio.idea.git.utils.doJobThenOffLoading
 import com.zerostudio.idea.git.utils.forEachIndexedBetter
 import io.github.rosemoe.sora.lang.styling.Styles
+import io.github.rosemoe.sora.lang.analysis.reset
 import io.github.rosemoe.sora.langs.textmate.TextMateLanguage
 import io.github.rosemoe.sora.text.Content
 import io.github.rosemoe.sora.text.ContentReference
