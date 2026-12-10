@@ -60,6 +60,7 @@ extensions.configure<LibraryExtension> {
           listOf(
             "src/main/java/com",
             "src/main/java/dev",
+            "src/main/java/io/github/rosemoe/sora/langs/textmate",
             "src/main/java/io/github/rosemoe/sora/ppgit",
             "src/main/java/me",
             "src/main/java/org",
