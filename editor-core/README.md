@@ -82,7 +82,15 @@ The Sora dependency is consumed through `composite-builds/build-deps/editor`. Th
 
 The presence of Gradle scaffolds or README entries does not mean the module is implemented. Before implementation, reconcile `settings.gradle.kts`, physical directories, Gradle project names, dependency edges and documentation with the target architecture. In particular, the current `editor-ui` and `editor-view` project entries must not be treated as satisfying the target names/constraints until the rename/removal is actually completed.
 
-Current LSP4J foundation in this branch includes public session/transport contracts, explicit UTF-16 position-encoding negotiation, UTF-16 ↔ byte-offset mapping, TextEdit transaction mapping, a LSP4J stdio connector, a forwarding LanguageClient, capability-negotiated NONE/FULL/INCREMENTAL document synchronization, bounded didOpen/full-sync planning, lifecycle orchestration, session routing and version-aware request cancellation. Platform-neutral input/layout and document lifecycle contracts are also present. This is foundation code, not a claim that all LSP features, WorkspaceEdit transactions or the complete editor are finished. Build and automated test results must be checked separately.
+Current production sources in this branch include:
+- `document-storage/PieceTreeDocumentBuffer`: streaming Piece Tree loading, immutable snapshots, bounded windows, slice-backed undo/redo, bounded search, streaming save and threshold-driven compaction.
+- `document-paging/PieceTreePageCache`: version-aware bounded LRU page cache over Piece Tree snapshots.
+- `editor-api`: document lifecycle, input/layout, feature and atomic WorkspaceEdit contracts; official LSP4J public types.
+- `editor-lsp-model`: position/edit/document-sync adapters, capability negotiation, JSONC server definitions and persistent per-server registry.
+- `editor-lsp-client`: official LSP4J launcher, LanguageClient forwarding, stdio process transport, process/socket/auto resolution and Termux RUN_COMMAND bridge.
+- `editor-lsp`: LSP lifecycle, session registry, document sync and registered-server session manager.
+
+These are real implementations, not demos. Remaining work includes the public byte-offset ↔ Piece Tree UTF-16 document adapter, complete LSP feature facade, WorkspaceEdit transaction executor, host Toolchain process-launch integration and 100 MiB device validation. Build/test status must be read from the latest CI run; source presence alone is not a pass.
 
 ## Related specifications
 
