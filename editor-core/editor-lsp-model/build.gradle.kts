@@ -12,6 +12,8 @@ android {
 dependencies {
   api(project(":editor-core:editor-api"))
   api(libs.common.org.eclipse.lsp4j)
+  implementation(libs.kotlinx.serialization.json)
+  implementation(libs.common.kotlin.coroutines.android)
 
   testImplementation(libs.tests.junit)
   testImplementation(libs.common.kotlin.coroutines.android)
