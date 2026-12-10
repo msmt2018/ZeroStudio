@@ -61,6 +61,8 @@ data class EncodingDetectionCandidate(
   val evidence: Set<EncodingDetectionEvidence>,
   val bom: TextBom = TextBom.NONE,
   val isLosslessForSample: Boolean? = null,
+  /** False when the BOM is known but no installed codec can decode this encoding. */
+  val isSupported: Boolean = true,
 ) {
   init {
     require(confidence.isFinite() && confidence in 0.0..1.0)
@@ -128,14 +130,16 @@ class BomEncodingDetectionProvider : EncodingDetectionProvider {
       else -> return emptyList()
     }
     val descriptor = (registry.resolve(match.second) as? TextEncodingResolution.Found)
-      ?.descriptor ?: return emptyList()
+      ?.descriptor
+    val encodingId = descriptor?.id ?: TextEncodingId(match.second)
     return listOf(
       EncodingDetectionCandidate(
-        encoding = descriptor.id,
+        encoding = encodingId,
         confidence = 1.0,
         evidence = setOf(EncodingDetectionEvidence.BOM),
         bom = match.first,
         isLosslessForSample = null,
+        isSupported = descriptor != null,
       ),
     )
   }
@@ -169,8 +173,8 @@ class CompositeTextEncodingDetectionService(
     val candidates = linkedMapOf<String, EncodingDetectionCandidate>()
     providers.forEach { provider ->
       provider.detect(input, registry).forEach { candidate ->
-        require(registry.find(candidate.encoding) != null) {
-          "Detector ${provider.providerId} returned an unregistered encoding: ${candidate.encoding}"
+        require(!candidate.isSupported || registry.find(candidate.encoding) != null) {
+          "Detector ${provider.providerId} marked an unregistered encoding as supported: ${candidate.encoding}"
         }
         val key = candidate.encoding.canonicalName.lowercase()
         val previous = candidates[key]
