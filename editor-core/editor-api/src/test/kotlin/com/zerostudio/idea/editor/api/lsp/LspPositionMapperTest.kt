@@ -88,12 +88,14 @@ class LspPositionMapperTest {
     override val lineCount = lines.size.toLong()
     override val metadata = DocumentMetadata()
 
-    override suspend fun read(range: TextRange): TextChunk {
+    override suspend fun readBounded(range: TextRange, maxBytes: Int): TextChunk {
       require(range.end.byteOffset <= byteLength)
       val start = range.start.byteOffset.toInt()
       val end = range.end.byteOffset.toInt()
-      val decoded = decodeStrict(bytes.copyOfRange(start, end))
-      return TextChunk(range, decoded, true)
+      val actualEnd = minOf(end, start + maxBytes)
+      val decoded = decodeStrict(bytes.copyOfRange(start, actualEnd))
+      val actualRange = TextRange(TextOffset(start.toLong()), TextOffset(actualEnd.toLong()))
+      return TextChunk(actualRange, decoded, actualEnd == end)
     }
 
     override suspend fun offsetAt(coordinate: TextCoordinate): TextOffset {
