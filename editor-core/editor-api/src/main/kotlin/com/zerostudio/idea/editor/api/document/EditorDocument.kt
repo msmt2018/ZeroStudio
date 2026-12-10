@@ -4,13 +4,15 @@ import com.zerostudio.idea.editor.api.model.DocumentId
 import com.zerostudio.idea.editor.api.model.DocumentMetadata
 import com.zerostudio.idea.editor.api.model.DocumentVersion
 import com.zerostudio.idea.editor.api.model.TextOffset
+import com.zerostudio.idea.editor.api.model.TextCoordinate
+import com.zerostudio.idea.editor.api.model.TextCoordinateEncoding
 import com.zerostudio.idea.editor.api.model.TextPosition
 import com.zerostudio.idea.editor.api.model.TextRange
 
 /** A bounded decoded window. [range] remains expressed in canonical document byte offsets. */
 data class TextChunk(
   val range: TextRange,
-  val text: CharSequence,
+  val text: String,
   val isComplete: Boolean,
 )
 
@@ -22,9 +24,35 @@ interface DocumentSnapshot {
   val lineCount: Long
   val metadata: DocumentMetadata
 
+  /**
+   * Reads a UTF-8-byte-offset range from this immutable version. Implementations must reject
+   * offsets outside [0, byteLength] and offsets that split a UTF-8 encoded Unicode scalar.
+   */
   suspend fun read(range: TextRange): TextChunk
-  suspend fun offsetAt(position: TextPosition): TextOffset
-  suspend fun positionAt(offset: TextOffset): TextPosition
+
+  /**
+   * Maps an explicitly encoded line/column coordinate to a canonical UTF-8 byte offset.
+   * Positions inside a UTF-8 sequence or UTF-16 surrogate pair are invalid and must be rejected.
+   * Columns are measured before the line terminator; CR/LF bytes are not part of the column.
+   */
+  suspend fun offsetAt(coordinate: TextCoordinate): TextOffset
+
+  /** Maps a canonical UTF-8 byte offset to the requested line/column encoding. */
+  suspend fun coordinateAt(
+    offset: TextOffset,
+    encoding: TextCoordinateEncoding,
+  ): TextCoordinate
+
+  /** UTF-16 compatibility entry point for APIs whose column unit is explicitly UTF-16. */
+  suspend fun offsetAt(position: TextPosition): TextOffset =
+    offsetAt(TextCoordinate(position.line, position.columnUtf16.toLong(), TextCoordinateEncoding.UTF16))
+
+  /** UTF-16 compatibility entry point for APIs whose column unit is explicitly UTF-16. */
+  suspend fun positionAt(offset: TextOffset): TextPosition {
+    val coordinate = coordinateAt(offset, TextCoordinateEncoding.UTF16)
+    require(coordinate.column <= Int.MAX_VALUE.toLong()) { "UTF-16 column exceeds Int range" }
+    return TextPosition(coordinate.line, coordinate.column.toInt())
+  }
 }
 
 /** Atomic replacement expressed in canonical document byte offsets; edits must not overlap. */
