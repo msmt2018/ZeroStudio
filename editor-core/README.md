@@ -82,7 +82,7 @@ The Sora dependency is consumed through `composite-builds/build-deps/editor`. Th
 
 The presence of Gradle scaffolds or README entries does not mean the module is implemented. Before implementation, reconcile `settings.gradle.kts`, physical directories, Gradle project names, dependency edges and documentation with the target architecture. In particular, the current `editor-ui` and `editor-view` project entries must not be treated as satisfying the target names/constraints until the rename/removal is actually completed.
 
-Current LSP4J foundation in this branch includes public session/transport contracts, UTF-16 ↔ byte-offset mapping, TextEdit transaction mapping, a LSP4J stdio connector, a forwarding LanguageClient, bounded didOpen planning and lifecycle orchestration. This is foundation code, not a claim that all LSP features or the complete editor are finished. Build and automated test results must be checked separately.
+Current LSP4J foundation in this branch includes public session/transport contracts, explicit UTF-16 position-encoding negotiation, UTF-16 ↔ byte-offset mapping, TextEdit transaction mapping, a LSP4J stdio connector, a forwarding LanguageClient, capability-negotiated NONE/FULL/INCREMENTAL document synchronization, bounded didOpen/full-sync planning, lifecycle orchestration, session routing and version-aware request cancellation. Platform-neutral input/layout and document lifecycle contracts are also present. This is foundation code, not a claim that all LSP features, WorkspaceEdit transactions or the complete editor are finished. Build and automated test results must be checked separately.
 
 ## Related specifications
 
