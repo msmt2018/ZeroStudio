@@ -25,7 +25,14 @@ data class DocumentHistoryPolicy(
   }
 }
 
-/** Opaque identity for a position in the undo history; it is not a document version. */
+/**
+ * Opaque identity for a reachable state in the history graph.
+ *
+ * This is deliberately not a document version and not a public array index. Implementations
+ * should keep a compact entry list plus an integer cursor for O(1) undo/redo navigation, while
+ * assigning a never-reused identity to each committed history state. The identity lets save
+ * points survive cursor movement without exposing the storage layout of the history stack.
+ */
 @JvmInline
 value class HistoryPosition(val value: Long) {
   init { require(value >= 0L) }
@@ -34,9 +41,14 @@ value class HistoryPosition(val value: Long) {
 /**
  * Immutable history status captured at one document version.
  *
- * A save point is represented by a history position, not by a monotonically increasing document
- * version. Undoing back to that position clears the dirty state. If history pruning discards the
- * save point, [isAtSavePoint] remains false until another successful save establishes one.
+ * [currentPosition] is the identity of the state at the internal history cursor. The cursor may
+ * move backward and forward while the document version remains monotonically increasing.
+ * [savePointPosition] identifies the exact history state whose contents were last saved.
+ *
+ * A new edit after undo truncates the redo suffix and creates a new position identity. Position
+ * identities must never be reused, even when the internal cursor index is reused. If pruning
+ * removes the saved state from the reachable history, savePointPosition becomes null and the
+ * document remains dirty until another successful save establishes a reachable save point.
  */
 data class DocumentHistoryState(
   val documentVersion: DocumentVersion,
@@ -80,9 +92,21 @@ interface DocumentEditGroup : AutoCloseable {
 /**
  * Undo/redo controller owned by one [EditorDocument].
  *
- * Implementations serialize history mutations with document edits. A save point is associated
- * with the exact version written to storage; a save finishing after newer edits must not mark the
- * newer document state as saved.
+ * Production implementations should use an indexed history stack: an append-only identity source,
+ * a cursor into the retained entry array, and reversible edit records. Undo applies the inverse
+ * record immediately before the cursor and moves the cursor backward; redo applies the forward
+ * record at the cursor and moves it forward. A new edit truncates the redo suffix before append.
+ *
+ * Large removed text must be retained through storage-owned immutable slices/anchors rather than
+ * copied into a String. Pruning must release slice references and update the cursor/save point
+ * atomically with the document mutation. Coalescing is permitted only for compatible adjacent
+ * edits with matching origin, selection continuity, and time/size policy.
+ *
+ * Save points are state identities, not document version numbers or cursor array indices. A save
+ * operation captures the version it serializes; when it completes, markSaved associates that exact
+ * version with its corresponding history position. If newer edits have occurred, the current
+ * position remains different and therefore dirty. Undoing back to the saved identity becomes
+ * clean; redoing away from it becomes dirty again.
  */
 interface DocumentHistory {
   val policy: DocumentHistoryPolicy
@@ -99,6 +123,9 @@ interface DocumentHistory {
 
   /**
    * Marks the exact document version as saved.
+   *
+   * The implementation must resolve [version] to the history position captured by that version,
+   * not to the current cursor at completion time.
    *
    * @return true when the history still contains the position corresponding to [version].
    *         False means the save completed for an obsolete/pruned history position.
