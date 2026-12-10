@@ -191,7 +191,8 @@ public class TextMateAnalyzer extends AsyncIncrementalAnalyzeManager<MyState, Sp
 
                     // It's safe here to use raw data because the Content is only held by this thread
                     var length = model.getColumnCount(startLine);
-                    var chars = model.getLine(startLine).getBackingCharArray();
+                    var chars = new char[length];
+                    model.getLine(startLine).getChars(0, length, chars, 0);
 
                     codeBlock.startColumn = IndentRange.computeStartColumn(chars, length, language.getTabSize());
                     codeBlock.endColumn = codeBlock.startColumn;
@@ -254,7 +255,8 @@ public class TextMateAnalyzer extends AsyncIncrementalAnalyzeManager<MyState, Sp
 
             tokens.add(span);
         }
-        return new LineTokenizeResult<>(new MyState(lineTokens.getRuleStack(), cachedRegExp == null ? null : cachedRegExp.search(OnigString.of(line), 0), IndentRange.computeIndentLevel(((ContentLine) lineC).getBackingCharArray(), line.length() - 1, language.getTabSize()), identifiers), null, tokens);
+        var lineChars = line.toCharArray();
+        return new LineTokenizeResult<>(new MyState(lineTokens.getRuleStack(), cachedRegExp == null ? null : cachedRegExp.search(OnigString.of(line), 0), IndentRange.computeIndentLevel(lineChars, line.length() - 1, language.getTabSize()), identifiers), null, tokens);
     }
 
     @Override
@@ -278,8 +280,8 @@ public class TextMateAnalyzer extends AsyncIncrementalAnalyzeManager<MyState, Sp
     }
 
     @Override
-    public void reset(@NonNull ContentReference content, @NonNull Bundle extraArguments, @Nullable StyleReceiver receiver) {
-        super.reset(content, extraArguments, (receiver == null) ? getReceiver() : receiver);
+    public void reset(@NonNull ContentReference content, @NonNull Bundle extraArguments) {
+        super.reset(content, extraArguments);
         syncIdentifiers.clear();
     }
 
