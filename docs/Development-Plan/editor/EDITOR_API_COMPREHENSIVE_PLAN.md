@@ -327,3 +327,95 @@ Compose UI ──> editor-api <── editor-model
 - `Lsp4jSession.initialize()` 检查 `InitializeResult.capabilities.positionEncoding`；若服务端选择非 UTF-16，初始化失败，不允许坐标静默错位。
 - `LspDocumentSyncSettingsResolver` 从 LSP4J `ServerCapabilities.textDocumentSync` 解析旧式 `TextDocumentSyncKind` 和新版 `TextDocumentSyncOptions`。
 - `LspDocumentSyncCoordinator` 按协商结果发送/抑制 didOpen、didChange、didSave、didClose；FULL 与 INCREMENTAL 路径分开，FULL 更新需要有界 post-edit snapshot。
+
+
+## 11. 本轮生产源码推进（2026-12-11）
+
+本节只记录已写入当前分支的生产源码；接口定义、模块依赖、CI 配置和可运行实现分别列出，不把计划项标记成已完成。
+
+### 11.1 已实现：Piece Tree 大文本存储
+
+实现归属：
+- `editor-core/document-storage/PieceTreeDocumentBuffer.kt`
+- 底层唯一文本引擎：`:editor-core:piecetable` / `PieceTreeTextBuffer`
+
+当前生产能力：
+- `InputStreamReader` + 64 KiB 字符块流式解码，交给 `PieceTreeTextBufferBuilder`，处理跨读取边界的多字节字符、CRLF 和代理对。
+- 通过 `PieceTreeSnapshot` 读取稳定快照和有限窗口。
+- 通过 `applyEditsWithSliceUndo`、`applySliceEdits` 建立片段引用式撤销/重做，避免大段删除文本复制成额外 String。
+- 通过 Piece Tree `find` 执行受结果数量限制、支持取消检查的正则搜索。
+- `writeTo` 对快照逐片写出并支持 BOM，不把全文合并为 String 或 ByteArray。
+- 依据垃圾文本量/片段数阈值显式执行 `compactIfNeeded`；不在输入和读取路径自动压缩。
+- 每个文档一把读写锁；编辑/压缩互斥，快照读取不阻塞后续编辑。
+
+坐标边界：该底层适配器使用 Piece Tree 原生 UTF-16 code-unit Int 坐标。它不会把公共 API 的 64 位 UTF-8 byte offset 强制转换成 Int；公开文档坐标桥接仍需单独实现并通过 Unicode/编码测试。
+
+### 11.2 已实现：Piece Tree 有界页缓存
+
+实现归属：
+- `editor-core/document-paging/PieceTreePageCache.kt`
+
+能力：
+- 从不可变 Piece Tree 快照读取固定 UTF-16 窗口。
+- 缓存键包含文档版本和页索引。
+- 发现新版本时淘汰旧页。
+- 以 UTF-16 存储估算字节数并按 LRU 预算淘汰。
+- 页只是缓存窗口，不拥有文本，也不能独立编辑。
+
+### 11.3 已实现：LSP 服务器配置注册模型
+
+实现归属：
+- `editor-lsp-model/LspServerDefinition.kt`
+- `editor-lsp-model/LspServerDefinitionStore.kt`
+
+正式配置支持：
+- 每个服务器一个 `servers/<id>.json` 文件，文件名是唯一 ID。
+- `enabled` 默认 false；保存草稿不会启动服务器。
+- 扩展名、languageId 映射、root/rootMarkers、initializationOptions、initializeTimeout。
+- `connection.type`：`auto`、`process`、`socket`。
+- `auto` 生成稳定端口；本地应用工具链命令优先，找不到时生成 Termux socat bridge 命令。
+- `socket` 可连接现有 TCP 服务，也可附带 Termux 启动命令。
+- JSONC 注释和尾逗号解析、定义校验、无文件写入的 preset/template draft、原子保存、删除和状态列表。
+- 默认目录由宿主传入，提供 `<externalFilesDir>/lsp/servers` 构造函数，不硬编码应用包名。
+
+### 11.4 已实现：三类 LSP4J 传输解析与 Session 编排
+
+实现归属：
+- `editor-lsp-client/LspServerTransportFactory.kt`
+- `editor-lsp/Lsp4jSessionFactory.kt`
+- `editor-lsp/LspServerSessionManager.kt`
+
+传输行为：
+- `process`：只运行应用本地可执行文件；不存在时明确失败，不静默转 Termux。
+- `socket`：连接指定 host/port；首次连接失败后可启动配置中的 Termux 命令并在超时内重试。
+- `auto`：本地可执行文件存在则由应用启动；否则通过 Termux 启动 socat 并连接本地 loopback 端口。
+- Termux 通过 `com.termux.RUN_COMMAND` 服务启动，检查安装和 RUN_COMMAND 权限。
+- `LspProcessLauncher` 允许宿主注入 linker/toolchain-aware 启动器；默认直接 ProcessBuilder 启动器不替代 ZeroStudio 应用工具链策略。
+- 所有传输最终都接入官方 LSP4J Launcher，不自建 JSON-RPC。
+
+### 11.5 已实现：WorkspaceEdit 公共事务契约
+
+`editor-api/features/EditorFeatureContracts.kt` 增加 CreateFile/RenameFile/DeleteFile、预览、版本冲突、应用结果和原子事务执行契约。正式执行器仍待 document/workspace transaction coordinator 落地；不能将接口存在标记为 WorkspaceEdit 已执行。
+
+### 11.6 CI 与验证
+
+`.github/workflows/editor-core-validation.yml` 现覆盖：
+- editor-api 单测；
+- document-storage Piece Tree 单测；
+- document-paging 页缓存单测；
+- editor-lsp-model 配置/同步模型单测；
+- editor-lsp-model、editor-lsp-client、editor-lsp 编译。
+
+上一次 CI 已确认失败原因是 LSP4J `ShowDocumentResult.success` 使用了不可访问属性写法，已改为官方 `ShowDocumentResult(false)` 构造器。最新代码仍需新的 CI run 通过后才能标记 BUILD/UNIT_TEST。
+
+### 11.7 下一阶段强制任务
+
+1. 实现 UTF-8 byte offset ↔ Piece Tree UTF-16 offset 的动态索引，避免每次按键全量扫描行表；覆盖 Unicode、CRLF、混合 EOL 和代理对边界。
+2. 以 Piece Tree storage 实现正式 `EditorDocument` / `DocumentSnapshot`，将版本、事务、脏状态、撤销、保存冲突统一起来。
+3. 实现真正有界的分页预取/固定/淘汰策略，并把页缓存统计纳入大文件内存预算。
+4. 实现 LSP4J 全部常用 Feature Facade 和 WorkspaceEdit 事务执行。
+5. 将 app usr/bin 的实际 Toolchain.launch/环境变量注入 `LspProcessLauncher`；验证 Android linker、权限和 Termux RUN_COMMAND 生命周期。
+6. 建立 LSP4J loopback、stdio、socket、Termux bridge、动态注册、取消、异常退出与重启集成测试。
+7. 对 1 MiB、10 MiB、100 MiB、数百万行和超长行做字节级正确性、内存、延迟和设备测试。
+
+完成标准：所有生产功能必须经过源码实现、Gradle 编译、单元/集成测试；大文本核心必须继续使用 `editor-core/piecetable`，禁止另建 StringBuilder/List<String> 全文缓冲实现。
