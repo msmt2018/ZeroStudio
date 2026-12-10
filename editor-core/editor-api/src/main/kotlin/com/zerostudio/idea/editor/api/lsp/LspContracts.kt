@@ -99,7 +99,7 @@ interface LspClientEventHandler {
     CompletableFuture.completedFuture(null)
   fun showDocument(params: org.eclipse.lsp4j.ShowDocumentParams):
     CompletableFuture<org.eclipse.lsp4j.ShowDocumentResult> =
-    CompletableFuture.completedFuture(org.eclipse.lsp4j.ShowDocumentResult().apply { success = false })
+    CompletableFuture.completedFuture(org.eclipse.lsp4j.ShowDocumentResult(false))
   fun onLogTrace(params: org.eclipse.lsp4j.LogTraceParams) = Unit
   fun refreshSemanticTokens(): CompletableFuture<Void> = CompletableFuture.completedFuture(null)
   fun refreshCodeLenses(): CompletableFuture<Void> = CompletableFuture.completedFuture(null)
