@@ -59,8 +59,13 @@ class Lsp4jSession(
   }
 
   override fun shutdown(): CompletableFuture<Void> {
-    val current = lifecycle.get()
+    val current = state
     if (current == LspConnectionState.STOPPED || current == LspConnectionState.STOPPING) {
+      return CompletableFuture.completedFuture(null)
+    }
+    if (current == LspConnectionState.FAILED) {
+      connection.close()
+      lifecycle.set(LspConnectionState.FAILED)
       return CompletableFuture.completedFuture(null)
     }
     if (!lifecycle.compareAndSet(current, LspConnectionState.STOPPING)) {
