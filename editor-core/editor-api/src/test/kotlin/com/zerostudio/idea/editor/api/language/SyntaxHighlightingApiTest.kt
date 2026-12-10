@@ -74,6 +74,9 @@ class SyntaxHighlightingApiTest {
 
     source.clear()
     assertEquals(1, result.tokens.size)
+    assertThrows(UnsupportedOperationException::class.java) {
+      (result.tokens as MutableList<SyntaxToken>).clear()
+    }
     assertEquals(
       true,
       result.isFor(
