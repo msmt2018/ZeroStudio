@@ -1,0 +1,269 @@
+# Editor API 全面开发计划与架构规范
+
+> 状态：规划与 API/LSP4J 基础实现阶段。文档中的目标能力只有在对应实现、构建、测试和设备验证完成后才能标记为可用。
+> LSP 协议栈强制标准：Eclipse LSP4J 1.0.0；禁止自行实现 JSON-RPC/LSP 协议、消息编解码或协议 DTO 替代 LSP4J。
+
+## 1. 目标与范围
+
+建立 ZeroStudio 原生 Android 编辑器的稳定公共 API 和实现边界，支持代码编辑、通用文本编辑、IDE 语言智能和 100 MiB 级大文件。API 应能被 Compose UI、文档存储、Tree-sitter/TSH、Sora Language Adapter、LSP4J 客户端及未来插件复用，而不将 UI 框架或某个编辑引擎泄漏到公共文档模型。
+
+核心目标：
+- 完整文本编辑生命周期：打开、读取、编辑、事务、撤销/重做、保存、外部变更、恢复。
+- 64 位文档偏移、版本化快照、Piece Tree 权威存储、无损分页、流式 I/O。
+- 原生 Jetpack Compose 编辑表面；禁止继承 Sora CodeEditor，禁止 AndroidView 包装编辑器。
+- 本地语法能力：Tree-sitter/TSH 增量解析、语法树、捕获、错误恢复、诊断和结构导航。
+- 语言服务：所有标准 LSP 协议类型、JSON-RPC 传输和消息分发必须来自 LSP4J。
+- 代码编辑与纯文本编辑共享核心模型，按能力和文档规模启用不同服务。
+- 模块化、可测试、可取消、可观测、可降级。
+
+## 2. 强制技术决策
+
+### 2.1 LSP4J 是唯一协议栈
+
+统一使用：
+- `org.eclipse.lsp4j:org.eclipse.lsp4j:1.0.0`
+- `org.eclipse.lsp4j:org.eclipse.lsp4j.jsonrpc:1.0.0`
+
+API 层直接使用 LSP4J 的 `LanguageServer`、`LanguageClient`、`InitializeParams`、`InitializeResult`、`ClientCapabilities`、`ServerCapabilities`、`TextDocumentService`、`WorkspaceService`、`Position`、`Range`、`Diagnostic`、`CompletionItem`、`TextEdit`、`WorkspaceEdit` 等官方类型。ZeroStudio 只定义编辑器领域模型、生命周期、传输和适配契约，不复制一套 LSP DTO。
+
+正式运行时必须使用 LSP4J `LSPLauncher` / `Launcher`、LSP4J JSON-RPC、官方服务接口及其取消语义。禁止：
+- 自行拼装 Content-Length JSON-RPC 帧或手写 JSON-RPC parser/serializer；
+- 自定义标准 LSP method 名称、请求 ID、错误码、能力对象或协议消息 DTO；
+- 在 API、client、model、runtime 模块中引入第二套 LSP 协议实现；
+- 用 Sora Language 或 Tree-sitter 的接口冒充 LSP。
+
+扩展协议只能通过 LSP4J 支持的扩展服务接口、`@JsonRequest` / `@JsonNotification` 与 LSP4J Launcher 扩展，不得破坏标准服务兼容性。
+
+### 2.2 文档坐标与 LSP 坐标分离
+
+- ZeroStudio 权威位置：64 位全局字节偏移 `TextOffset(Long)`。
+- 文档逻辑位置：`TextPosition(line: Long, columnUtf16: Int)`。
+- LSP 位置：LSP4J `Position(line: Int, character: Int)`，character 按 UTF-16 code unit 计数。
+- Compose 视觉位置：视觉行、像素偏移和布局列，仅由 editor-layout/editor-viewport 管理。
+- 所有转换必须经过版本绑定的 `LspPositionMapper`；禁止直接强转、截断或把 byte offset 当 UTF-16 offset。
+- 行号超出 LSP Int 范围、偏移落在 UTF-8 多字节字符中间、无效代理对等情况必须显式失败或按明确的替换策略处理。
+
+### 2.3 100 MiB 大文档与标准 LSP 的边界
+
+标准 LSP `textDocument/didOpen` 携带完整文本字符串；不能假定 LSP 能原生流式打开 100 MiB 文档。因此：
+- Piece Tree + 分页 + 流式 I/O 始终是唯一权威文档。
+- LSP 小/中型文档可按能力使用 full 或 incremental sync。
+- 对超出配置阈值的大文档，默认禁用要求全量 `didOpen` 的标准 LSP 会话，除非对应语言服务器提供经验证的非标准分块/虚拟文档扩展。
+- 大文件继续由 Tree-sitter/TSH、本地索引、分页搜索和流式分析提供基础能力。
+- 不得为满足 LSP 而隐式创建完整 String、CharArray 或 ByteArray 副本。
+- LSP 对大文件的降级状态、原因和阈值必须对 UI/诊断可见。
+
+### 2.4 线程、取消和版本语义
+
+- 所有 LSP 请求使用 LSP4J 返回的 CompletableFuture；取消请求时取消对应 future，并在本地分析中协作检查取消标记。
+- 不允许在 LSP4J 消息分发线程上执行阻塞磁盘 I/O、全文件解析或等待另一个 RPC。
+- 文档版本、LSP version、Workspace URI、会话 generation 必须关联；迟到结果必须丢弃。
+- 初始化顺序：启动传输 → LSP4J Launcher 监听 → initialize → 检查 InitializeResult / ServerCapabilities → initialized → 文档同步。
+- 关闭顺序：停止新请求 → didClose 文档 → shutdown → exit → 关闭 Launcher/流 → 结束子进程。
+- 服务崩溃应进入可观察状态，提供有限次数退避重启，不自动覆盖文档内容。
+
+## 3. 模块职责与依赖方向
+
+现有 settings.gradle.kts 已声明 editor-lsp、editor-lsp-client、editor-lsp-model 等模块；优先复用，禁止重复建相同职责模块。
+
+| 模块 | 职责 | LSP4J 依赖规则 |
+| --- | --- | --- |
+| editor-api | 稳定公共领域 API、会话契约、能力、LSP4J 类型入口 | `api(libs.common.org.eclipse.lsp4j)`；公开签名直接使用官方类型 |
+| editor-lsp-model | LSP4J 初始化/能力/文档同步/位置映射/编辑映射契约 | `api(libs.common.org.eclipse.lsp4j)` |
+| editor-lsp-client | LSP4J LanguageClient、LSPLauncher、进程/流传输、连接生命周期 | `implementation` 或按公共签名使用 `api` LSP4J 与 JSON-RPC |
+| editor-lsp | LSP 服务注册、工作区路由、语言服务器会话编排、错误恢复 | 依赖 editor-api、editor-lsp-model、editor-lsp-client |
+| editor-language | 语言身份、语言能力路由、统一结果与本地服务调度 | 只依赖 editor-api，不依赖具体 LSP 传输 |
+| editor-treesitter / editor-language-ats | 本地语法树、增量解析、TSH/ATS 规则和捕获 | 不依赖 LSP4J |
+| sora-editor | Sora Language 分析/补全/缩进等受控适配 | 不依赖 LSP4J，除非做显式互操作桥 |
+| document-* | 权威文档、Piece Tree、分页、恢复、I/O | 不依赖 LSP4J、Compose、Sora |
+| editor-input / layout / rendering / viewport | 输入、IME、布局、绘制、视口 | 不依赖 LSP4J 协议类型 |
+| editor-ui | 原生 Compose + Material 3 控件和交互 | 依赖 editor-api，不直接依赖 LSP4J client |
+
+依赖方向：
+```
+Compose UI ──> editor-api <── editor-model
+                  ▲
+       ┌──────────┼───────────────┐
+       │          │               │
+ document-*  editor-language  editor-lsp
+                                  │
+                       editor-lsp-model
+                                  │
+                       editor-lsp-client
+                                  │
+                         Eclipse LSP4J
+```
+
+## 4. editor-api 公共 API 完整能力域
+
+### 4.1 身份、配置与能力声明
+- DocumentId、WorkspaceId、ProjectId、LanguageId、EditorInstanceId。
+- DocumentVersion、SessionGeneration、RequestId。
+- EditorMode：CODE、PLAIN_TEXT、LARGE_TEXT、READ_ONLY、HEX/DIFF（后续）。
+- EditorConfiguration：字体、行距、Tab、软换行、行号、相对行号、Gutter、空白、括号、补全、格式化、EOL、编码策略等。
+- EngineCapabilities：supported / experimental / unavailable，能力必须有来源和降级原因。
+- EditorProfile：设备能力、文档规模、语言服务配置和性能预算。
+
+### 4.2 文档与事务
+- DocumentSnapshot：不可变版本快照、有限范围读取、byteLength/lineCount、offset/position 映射。
+- EditTransaction：expectedVersion、非重叠编辑、编辑来源、事务标签。
+- EditResult：旧/新版本和受影响范围。
+- Undo/Redo：分组、合并、边界、外部修改策略。
+- Save：编码/BOM/EOL/final newline/trailing whitespace 策略、原子保存、冲突。
+- DocumentChange：增量变更、变更来源、旧新版本。
+- Recovery：检查点、日志、恢复会话。
+- ExternalChange：mtime/hash、冲突、重载/合并。
+
+### 4.3 位置、选择与编辑命令
+- 字节偏移、UTF-16 逻辑位置、视觉位置转换。
+- 单/多光标、多选区、矩形选区、主选区。
+- 字符、词、行、语法节点、括号块、页面、文档边界导航。
+- 输入、删除、替换、粘贴、剪切、复制、缩进、注释、行移动/复制/合并/拆分/排序/去重。
+- 命令可撤销性、可重入性、前置条件、能力门控和结果。
+
+### 4.4 语言智能能力
+- Syntax Tokens、Semantic Tokens、Diagnostics、Related Information。
+- Completion / Resolve、Signature Help、Hover。
+- Definition、Declaration、Type Definition、Implementation、References。
+- Document Symbols、Workspace Symbols、Folding、Selection Ranges。
+- Code Actions、Quick Fix、Rename、Formatting、Range Formatting、On-Type Formatting。
+- Inlay Hints、Code Lens、Document Links、Document Highlights。
+- Call Hierarchy、Type Hierarchy、Moniker、Inline Values（按 LSP 版本/服务器能力）。
+- 所有标准 LSP 数据直接使用 LSP4J 类型；本地 Tree-sitter/ATS 结果保留自己的内部领域模型并映射到 Editor API。
+
+### 4.5 搜索、Diff、重构和工作区
+- 文档/工作区全文搜索、正则、大小写、整词、路径过滤、跨页结果。
+- 批量替换预览、版本检查、原子事务。
+- Diff、三方合并、冲突块和行映射。
+- WorkspaceEdit、文件创建/删除/重命名、跨文件事务。
+- Refactoring Preview、变更分组、回滚、失败恢复。
+
+### 4.6 视口、布局与渲染数据
+- Viewport、可见逻辑行/视觉行、水平/垂直滚动。
+- Folding、Sticky Scroll、Breadcrumb、Gutter、行号、Minimap。
+- Decoration 分层：语法、诊断、搜索、Diff、断点、执行位置、用户标注。
+- 超长行分段、软换行、字体测量缓存、布局失效区间。
+- API 不暴露 Compose DrawScope、Canvas、View、Paint 或 Sora Span。
+
+### 4.7 输入与平台适配
+- IME composing、commit、deleteSurroundingText、ExtractedText 等平台事件的领域映射。
+- 硬件键盘、快捷键、选择句柄、长按、拖动、鼠标/触控板。
+- 剪贴板、上下文菜单、Magnifier、无障碍语义。
+- API 不暴露 Android View 或 Activity。
+
+### 4.8 扩展与插件
+- EditorExtension、LanguageProvider、CommandProvider、DecorationProvider。
+- FeatureProvider、DocumentProvider、FormatterProvider、SearchProvider。
+- 能力声明、版本兼容、优先级、冲突检测、沙箱权限和生命周期。
+- 插件不得绕过文档事务直接修改内部 Piece Tree。
+
+## 5. LSP4J 正式架构
+
+### 5.1 连接和传输
+首发支持 stdio 子进程：
+- ProcessBuilder 启动语言服务器；stdin/stdout 专供 LSP4J JSON-RPC，stderr 独立消费。
+- LSP4J `LSPLauncher.createClientLauncher(LanguageClient, InputStream, OutputStream)` 创建远端 `LanguageServer` 代理。
+- `Launcher.startListening()` 异步接收通知/请求。
+- 后续增加 TCP/Unix domain socket/ContentProvider bridge 时，仍使用 LSP4J Launcher 和 StreamMessageProducer/Consumer，不自建协议。
+- 子进程环境变量、工作目录、参数、资源限制、stderr 日志和退出码均可观测。
+
+### 5.2 初始化和能力协商
+- InitializeParams：processId、clientInfo、locale、rootUri/workspaceFolders、initializationOptions、ClientCapabilities、trace。
+- InitializeResult：serverInfo、ServerCapabilities、experimental。
+- initialized 通知之后才发送 didOpen/didChange。
+- 记录静态能力与动态注册能力；支持 workspace/didChangeConfiguration、workspace/didChangeWatchedFiles、workspace folders。
+- 对不支持的 LSP feature 禁止发起请求；能力动态变化时刷新 UI 状态。
+
+### 5.3 文档同步
+- TextDocumentItem / VersionedTextDocumentIdentifier / TextDocumentContentChangeEvent 全部采用 LSP4J 类型。
+- full sync 仅用于小文档；增量同步使用版本化范围编辑。
+- 对多光标事务，生成确定顺序、互不重叠的变更事件。
+- LSP 行列始终是 UTF-16；映射前后校验 document version。
+- 大文档超过阈值时不发送全量 didOpen；本地 Tree-sitter/TSH 仍可用。
+- 文档 URI 由统一 UriProvider 生成；Android SAF URI 与服务器可访问的 workspace URI 不可直接假定相同，必须配置文件映射/镜像策略。
+
+### 5.4 语言功能
+按 LSP4J 服务接口映射：
+- TextDocumentService：completion、hover、signatureHelp、definition、declaration、typeDefinition、implementation、references、documentHighlight、documentSymbol、codeAction、codeLens、documentLink、formatting、rangeFormatting、onTypeFormatting、rename、foldingRange、selectionRange、semanticTokens、inlayHint、diagnostic。
+- WorkspaceService：workspaceSymbol、executeCommand、workspaceFolders、configuration、watchedFiles、workspace diagnostics 等。
+- LanguageClient：publishDiagnostics、showMessage、showMessageRequest、logMessage、telemetryEvent、registerCapability、unregisterCapability、workspace/applyEdit、progress、refresh 等。
+- 只根据服务端声明能力与客户端能力协商结果调用对应方法。
+
+### 5.5 WorkspaceEdit 与事务安全
+- 将 LSP4J WorkspaceEdit 转换为 ZeroStudio 内部编辑计划。
+- 先解析 TextDocumentEdit、CreateFile、RenameFile、DeleteFile 和 Annotation，再构建 Preview。
+- 对每个文档核对 URI、文档版本、编辑范围、编码边界和冲突。
+- 所有变更经 document transaction coordinator 执行；不允许 LSP 服务直接写文件或绕过撤销栈。
+- 多文档操作需要事务日志与失败补偿；若底层文件系统不能原子提交，必须报告部分失败。
+
+### 5.6 安全与可靠性
+- 服务器配置来源可信、命令路径校验、工作区信任和权限确认。
+- 环境变量白名单/覆盖策略、工作目录约束、文件 URI 权限、网络/进程权限提示。
+- JSON-RPC 日志默认脱敏，不记录源代码全文、密钥或访问令牌。
+- 请求超时、取消、崩溃重启、stderr 限流、消息大小上限。
+- 防止服务器返回超大诊断/补全/语义令牌导致内存峰值。
+- 自定义协议扩展必须命名空间隔离和版本协商。
+
+## 6. 本地语法与 Sora 能力边界
+
+- Tree-sitter/TSH：负责本地增量语法树、结构化查询、语法错误、局部结构分析和离线能力。
+- Sora：仅适配经过审计的 Language/Analyzer/Formatter/Completion/Indent/Newline/SymbolPairs 等语言服务原语；不采用其 View 层。
+- LSP4J：负责外部语言服务器的标准协议交互。
+- 三者通过统一 Editor API 能力路由组合；不能互相冒充。
+- 冲突优先级必须配置：本地语法 token 与 LSP semantic token 分层合成；诊断按来源去重；补全按 provider 评分与能力优先级合并。
+
+## 7. 完整测试矩阵
+
+### API 单元测试
+- 坐标：ASCII、UTF-8 多字节、BMP、代理对、组合字符、CRLF、CR、LF、空行、EOF。
+- 事务：重叠编辑、同位置插入、跨页编辑、版本冲突、回滚、撤销/重做。
+- 快照：并发读取、不可变性、版本一致性。
+- 能力：supported/experimental/unavailable 与降级原因。
+
+### LSP4J 测试
+- LSP4J client/server loopback，初始化、能力协商、didOpen/didChange/didClose。
+- Completion、Hover、Definition、References、Diagnostics、CodeAction、Rename、Formatting、SemanticTokens。
+- 动态注册/注销、workspace/applyEdit、进度、错误码、取消和关闭。
+- UTF-16 Position 与 64 位 byte offset 往返属性测试。
+- 子进程退出、stderr 洪泛、stdout 非协议日志、断流、超时、重启。
+- WorkspaceEdit 多文件冲突和失败补偿。
+
+### 大文件与性能
+- 1 MiB、10 MiB、100 MiB；数百万行；超长单行；混合 EOL；非法字节。
+- 冷打开、首屏、滚动、编辑、撤销、搜索、保存、恢复、外部变化。
+- LSP 阈值前后验证：阈值内同步；阈值外不全量 materialize。
+- 记录 Java Heap、Native Heap、PSS、mmap、页面缓存、解析缓存、LSP 快照和 GC。
+- 所有基准报告设备、Android 版本、构建类型、文件数据集和提交 SHA。
+
+### Compose 设备测试
+- Gboard/第三方 IME、硬件键盘、组合输入、光标/选择、长按、拖动、缩放、无障碍。
+- 不允许 AndroidView 或 CodeEditor View 出现在编辑器主界面依赖树。
+
+## 8. 里程碑与交付
+
+| 里程碑 | 交付物 | 完成条件 |
+| --- | --- | --- |
+| M0 API 契约 | editor-api 全域契约、KDoc、坐标规范 | API 不含 View/Compose/Sora；LSP 类型来自 LSP4J |
+| M1 LSP 基础 | LSP4J 依赖、连接契约、PositionMapper、EditMapper | API 编译、映射单测通过 |
+| M2 LSP 客户端 | LSPLauncher 连接、stdio transport、LanguageClient | loopback/子进程握手测试通过 |
+| M3 文档桥接 | didOpen/change/save/close、URI、版本同步 | 小文档完整同步；大文档安全降级 |
+| M4 语言服务 | completion/navigation/diagnostics/refactor/semantic tokens | 服务器能力协商和功能测试通过 |
+| M5 本地语言服务 | Tree-sitter/ATS/Sora adapters | 统一路由和来源优先级通过 |
+| M6 文档引擎 | Piece Tree、分页、流式 IO、恢复 | 100 MiB 字节级一致和性能门槛 |
+| M7 Compose 编辑器 | 输入、布局、绘制、Gutter、选择、菜单 | 设备 IME/触控/无障碍通过 |
+| M8 IDE 集成 | 多文件、Diff、Git、工作区、插件 | 完整工作流和错误恢复通过 |
+
+状态标记严格区分 SPEC、API、IMPLEMENTED、BUILD、UNIT_TEST、INSTRUMENTED、DEVICE、PERF；禁止用“接口已定义”表示“功能已实现”。
+
+## 9. 本次实施范围
+
+本次代码落地优先完成：
+1. editor-api 对 LSP4J 1.0.0 的公开 API 依赖。
+2. LSP 生命周期/传输/会话契约，公开签名直接使用 LSP4J 官方类型。
+3. LSP Position 与 64 位字节偏移之间的版本化转换器。
+4. LSP4J TextEdit 到 Editor EditTransaction 的安全映射。
+5. editor-lsp-client 中基于 LSP4J LSPLauncher 的真实 stdio 连接骨架。
+6. editor-lsp-model、editor-lsp、editor-lsp-client 的依赖关系。
+7. API/LSP 测试与后续实现任务清单。
+
+本次不宣称已完成所有语言服务器功能、100 MiB LSP 全量同步或 Compose 编辑器 UI。
