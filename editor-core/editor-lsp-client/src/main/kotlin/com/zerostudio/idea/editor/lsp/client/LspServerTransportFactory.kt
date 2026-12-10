@@ -59,16 +59,20 @@ class AndroidTermuxCommandLauncher(
       putExtra(EXTRA_BACKGROUND, true)
     }
     try {
-      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-        appContext.startForegroundService(intent)
-      } else {
-        @Suppress("DEPRECATION")
-        appContext.startService(intent)
-      }
+      @Suppress("DEPRECATION")
+      appContext.startService(intent)
     } catch (failure: SecurityException) {
       throw IOException("Termux refused to start ${command.command}: ${failure.message}", failure)
     } catch (failure: IllegalStateException) {
-      throw IOException("Cannot start Termux while the app is in the background", failure)
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+        try {
+          appContext.startForegroundService(intent)
+        } catch (foregroundFailure: Throwable) {
+          throw IOException("Cannot start Termux while the app is in the background", foregroundFailure)
+        }
+      } else {
+        throw IOException("Cannot start Termux command service", failure)
+      }
     }
   }
 
