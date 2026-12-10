@@ -30,6 +30,7 @@ import com.zerostudio.idea.git.utils.noMoreHeapMemThenDoAct
 import com.zerostudio.idea.git.utils.state.CustomStateSaveable
 import io.github.rosemoe.sora.lang.Language
 import io.github.rosemoe.sora.lang.analysis.StyleReceiver
+import io.github.rosemoe.sora.lang.analysis.reset
 import io.github.rosemoe.sora.lang.styling.Span
 import io.github.rosemoe.sora.lang.styling.Styles
 import io.github.rosemoe.sora.lang.styling.copy
