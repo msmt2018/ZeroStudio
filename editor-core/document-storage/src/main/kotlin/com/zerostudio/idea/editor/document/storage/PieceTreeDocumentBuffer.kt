@@ -40,11 +40,12 @@ data class PieceTreeEditReceipt(
   val changedOperationCount: Int,
 )
 
-data class PieceTreeHistoryCheckpoint(
+class PieceTreeHistoryCheckpoint internal constructor(
   /** Monotonic Piece Tree version captured with the history identity. */
   val documentVersion: Int,
   /** Opaque state identity captured at the same instant as [documentVersion]. */
   val position: Long,
+  internal val ownerToken: Any,
 )
 
 data class PieceTreeHistoryState(
@@ -84,6 +85,7 @@ class PieceTreeDocumentBuffer private constructor(
   )
 
   private val lock = ReentrantReadWriteLock()
+  private val historyOwnerToken = Any()
   /**
    * One indexed history sequence plus a cursor replaces the old pair of deques.
    * Undo/redo navigation is O(1); appending after undo truncates the redo suffix.
@@ -239,6 +241,7 @@ class PieceTreeDocumentBuffer private constructor(
     PieceTreeHistoryCheckpoint(
       documentVersion = buffer.getVersionId(),
       position = currentHistoryPosition,
+      ownerToken = historyOwnerToken,
     )
   }
 
@@ -249,7 +252,8 @@ class PieceTreeDocumentBuffer private constructor(
    */
   fun markSaved(checkpoint: PieceTreeHistoryCheckpoint): Boolean = lock.write {
     ensureOpen()
-    if (checkpoint.documentVersion < 0 || checkpoint.documentVersion > buffer.getVersionId()) {
+    if (checkpoint.ownerToken !== historyOwnerToken ||
+      checkpoint.documentVersion < 0 || checkpoint.documentVersion > buffer.getVersionId()) {
       return@write false
     }
     val reachable = checkpoint.position == currentHistoryPosition ||
