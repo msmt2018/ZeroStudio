@@ -1,5 +1,6 @@
 package com.zerostudio.idea.templates.impl.chaquopy.base
 
+import com.zerostudio.idea.templates.SrcSet
 import com.zerostudio.idea.templates.base.AndroidModuleTemplateBuilder
 import com.zerostudio.idea.templates.base.composeDependencies
 import java.io.File
@@ -95,7 +96,9 @@ internal fun AndroidModuleTemplateBuilder.writeChaquopyTemplate(spec: ChaquopyTe
     save(updatedGradle.trimEnd() + chaquopyConfig, appGradleFile)
   }
 
-  val pythonDir = File(data.projectDir, "src/main/python")
+  // Resolve from the module source-set root rather than projectDir: projectDir can
+  // refer to the generated project root in templates using the default module data.
+  val pythonDir = File(srcFolder(SrcSet.Main), "python")
   executor.save(
       pythonModule(spec.pythonMessageArgument),
       File(pythonDir, "${spec.pythonModuleName}.py"),
