@@ -57,6 +57,70 @@ class DocumentHistoryContractsTest {
   }
 
   @Test
+  fun undoingToSavedHistoryIdentityRestoresCleanStateDespiteNewerVersion() {
+    val savedPosition = HistoryPosition(40)
+    val afterEdit = DocumentHistoryState(
+      documentVersion = DocumentVersion(19),
+      currentPosition = HistoryPosition(41),
+      savePointPosition = savedPosition,
+      undoStepCount = 2,
+      redoStepCount = 0,
+      retainedPayloadBytes = 12,
+      retainedStorageBytes = 64,
+    )
+    val afterUndo = afterEdit.copy(
+      documentVersion = DocumentVersion(20),
+      currentPosition = savedPosition,
+      undoStepCount = 1,
+      redoStepCount = 1,
+    )
+
+    assertTrue(afterEdit.isDirty)
+    assertFalse(afterUndo.isDirty)
+    assertTrue(afterUndo.documentVersion > afterEdit.documentVersion)
+  }
+
+  @Test
+  fun redoAwayFromSavedHistoryIdentityMakesDocumentDirtyAgain() {
+    val savedPosition = HistoryPosition(40)
+    val saved = DocumentHistoryState(
+      documentVersion = DocumentVersion(20),
+      currentPosition = savedPosition,
+      savePointPosition = savedPosition,
+      undoStepCount = 1,
+      redoStepCount = 1,
+      retainedPayloadBytes = 0,
+      retainedStorageBytes = 64,
+    )
+    val redone = saved.copy(
+      documentVersion = DocumentVersion(21),
+      currentPosition = HistoryPosition(41),
+      undoStepCount = 2,
+      redoStepCount = 0,
+    )
+
+    assertFalse(saved.isDirty)
+    assertTrue(redone.isDirty)
+  }
+
+  @Test
+  fun replacingRedoBranchMustUseANewHistoryIdentity() {
+    val savedPosition = HistoryPosition(40)
+    val branched = DocumentHistoryState(
+      documentVersion = DocumentVersion(22),
+      currentPosition = HistoryPosition(42),
+      savePointPosition = savedPosition,
+      undoStepCount = 2,
+      redoStepCount = 0,
+      retainedPayloadBytes = 32,
+      retainedStorageBytes = 128,
+    )
+
+    assertTrue(branched.isDirty)
+    assertFalse(branched.currentPosition == savedPosition)
+  }
+
+  @Test
   fun fragmentValidatesGlobalUtf8ByteLength() {
     val text = "A😀é"
     val bytes = text.toByteArray(Charsets.UTF_8).size.toLong()
