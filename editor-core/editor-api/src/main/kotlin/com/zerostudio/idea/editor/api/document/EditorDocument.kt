@@ -184,8 +184,9 @@ interface EditorDocument : AutoCloseable {
   val byteLength: Long
   val lineCount: Long
   val isDirty: Boolean
-  val canUndo: Boolean
-  val canRedo: Boolean
+  val history: DocumentHistory
+  val canUndo: Boolean get() = history.state.canUndo
+  val canRedo: Boolean get() = history.state.canRedo
 
   /** Returns an immutable snapshot captured atomically at one document version. */
   fun snapshot(): DocumentSnapshot
@@ -195,8 +196,15 @@ interface EditorDocument : AutoCloseable {
 
   /** Version conflicts and validation failures are values, not implicit exceptions. */
   suspend fun apply(transaction: EditTransaction): EditApplyResult
-  suspend fun undo(): HistoryOperationResult
-  suspend fun redo(): HistoryOperationResult
+
+  /** Undo and redo are serialized by the same document owner as ordinary edits. */
+  suspend fun undo(): HistoryOperationResult = history.undo()
+  suspend fun redo(): HistoryOperationResult = history.redo()
+
+  /**
+   * Saves a stable document version. A successful implementation must mark the exact returned
+   * version as the history save point; edits made while the save is running must remain dirty.
+   */
   suspend fun save(): SaveResult
 
   /** Releases document-owned storage, listeners and background resources. Must be idempotent. */

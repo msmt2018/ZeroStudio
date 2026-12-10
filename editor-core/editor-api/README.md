@@ -17,12 +17,34 @@ This module defines ZeroStudio's new editor contracts from scratch. It is intent
 | API area | Contracts |
 | --- | --- |
 | model | document identity/version, byte ranges, positions, selections, viewport, extensible source/output charset identity and BOM metadata |
-| document | immutable snapshots, bounded text reads, transactions, undo/redo, save results and encoding-change lifecycle |
+| document | immutable snapshots, bounded text reads, transactions, undo/redo history, save results, fragment leases and encoding-change lifecycle |
 | command | typed editing/navigation commands and execution results |
 | session | editor state, configuration, cursor, viewport and language attachment |
 | language | syntax tokens, completion lists/resolution, hover, signature help, diagnostics, symbols, highlights, selection ranges, folding, formatting/on-type formatting, code actions/resolution, prepare-rename and workspace rename proposals |
 | engine | disjoint supported/experimental/unsupported capability declarations and session creation |
-| encoding | runtime charset registry, pluggable codec providers, bounded detection reports, BOM detection, safe conversion preview and source/output encoding control |\n| extension | language, command, charset and detector extension points |
+| encoding | runtime charset registry, pluggable codec providers, bounded detection reports, BOM detection, safe conversion preview and source/output encoding control |
+| extension | language, command, charset and detector extension points |
+
+## Document history
+
+`EditorDocument.history` is the authoritative undo/redo controller. History positions are separate from document versions so undoing back to a save point can restore a clean state even though the document version continues increasing.
+
+- `DocumentHistoryPolicy` bounds step count, copied payload bytes and retained Piece Tree storage independently.
+- `DocumentHistoryState` reports undo/redo availability, retained resource usage and the current/save-point positions.
+- `DocumentHistory.markSaved(version)` associates an asynchronous save with the exact version written. A save completing after newer edits must not mark those edits as saved.
+- `DocumentEditGroup` groups multi-step operations into one undo step; closing an unfinished group rolls it back.
+- Large deleted ranges should be retained as Piece Tree slice references rather than copied into new strings. The storage implementation owns that optimization; this API does not expose Piece Tree internals.
+
+## Large-document fragment service
+
+`DocumentFragmentServer` is the public boundary for bounded decoded page windows. It operates on one immutable `DocumentSnapshot` and returns version-bound leases.
+
+- Every fragment uses global UTF-8 byte offsets and validates its decoded UTF-8 payload length.
+- A fragment boundary is only a cache boundary; it is not a logical line, Unicode scalar, CRLF, token or edit boundary.
+- A `DocumentFragmentLease` pins its pages against eviction until closed. Closing the lease does not close the document or snapshot.
+- Fragment windows are ordered and contiguous. An incomplete result may be a prefix, but it may not contain gaps or claim complete coverage.
+- Cache policy, prefetch concurrency, hit/miss/eviction counters and pinned-page counts are explicit and bounded.
+- The authoritative text remains in Piece Tree storage. Page eviction must never discard edits.
 
 ## Sora integration boundary
 
@@ -74,7 +96,6 @@ Not every item above has a concrete implementation in this first API slice. A fe
 
 This first API slice establishes stable primitives and extension contracts only. It does not claim that the document engine, Sora adapter, Compose renderer, IME pipeline, language services, or large-file behavior are complete. Each feature must pass source audit, wiring, unit tests, Android instrumentation, and performance validation. Language feature calls carry a document version; consumers must discard results when the active document version no longer matches. The language contract includes completion resolve, hover, signature help, document highlights, selection ranges, format-on-type, code-action resolve, prepare-rename and workspace rename proposals.
 
-
 ## Text encoding architecture
 
 Text encoding is an extensible subsystem, not a closed enum. The legacy `TextEncoding` enum remains as a compatibility projection for existing callers; new code must use `TextEncodingId` and `DocumentEncodingState`.
@@ -85,13 +106,12 @@ Text encoding is an extensible subsystem, not a closed enum. The legacy `TextEnc
 - `TextEncodingProvider` allows host applications to add ICU, vendor, legacy, stateful and custom codecs. A name without a real codec is not reported as usable.
 - `EncodingDetectionInput` owns a defensive copy of a bounded byte sample (maximum 1 MiB); it never requires loading a complete large file for detection.
 - `EncodingDetectionProvider` is pluggable. The built-in BOM detector recognizes UTF-8/16/32 BOM signatures, including when a platform codec is unavailable. Statistical and language-aware detectors are separate providers.
-- `EncodingDetectionReport` returns ranked candidates, confidence, evidence, BOM, codec availability and whether user confirmation is required. Ambiguous no-BOM input is not silently assigned a charset.
+- `EncodingDetectionReport` returns ranked candidates, confidence, evidence, BOM, codec availability and whether user confirmation is required.
 - `DocumentEncodingState` tracks source decoding charset separately from output serialization charset, including source/output BOM and detection provenance.
 - `DocumentEncodingController` provides preview/apply contracts for reinterpreting original bytes or changing output encoding while preserving Unicode text. The default policies reject invalid byte sequences and unmappable characters; replacement requires explicit opt-in.
 - Conversion implementations must stream through codecs, preserve document version checks, and report estimated output size and lossy conversion counts. They must not materialize the complete 100 MiB document.
 
 The registry can expose every charset available to the active runtime, but it cannot manufacture codecs that Android does not ship. Full international legacy-encoding coverage therefore requires additional real codec providers in the host/runtime. Detection and decoding are separate: a detector may identify an encoding for which the current device has no decoder, and the API represents that state explicitly.
-
 
 ## Local syntax highlighting contract
 
@@ -108,7 +128,6 @@ capture and style APIs. `editor-api` does not embed a tokenizer, parser, JNI bin
 TSH runtime or renderer. Large-document requests must use version-stable bounded snapshots
 and preserve global ranges; a truncated result must never be represented as complete.
 
-
 ## Document and snapshot resource lifetime
 
 `EditorDocument` is the mutable resource owner and is closeable. `snapshot()` returns an
@@ -116,7 +135,6 @@ immutable, closeable lease bound to one exact document version. Closing a snapsh
 its retained storage root without closing the document; snapshots acquired before document
 closure remain readable until individually closed. Logical `byteLength` is measured in
 canonical UTF-8 bytes of decoded document text, not the original file's source encoding.
-
 
 ## Versioned syntax dispatch and coordinate-index integration status
 
