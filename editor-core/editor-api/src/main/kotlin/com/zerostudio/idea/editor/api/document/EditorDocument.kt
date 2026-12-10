@@ -98,7 +98,7 @@ class EditTransaction(
       require(previous.end.byteOffset <= current.start.byteOffset) {
         "Edit ranges must be non-overlapping"
       }
-      require(previous.start != current.start || (!previous.isEmpty && !current.isEmpty).not()) {
+      require(previous.start != current.start || (!previous.isEmpty && !current.isEmpty)) {
         "Edits sharing a start offset are ambiguous"
       }
     }
