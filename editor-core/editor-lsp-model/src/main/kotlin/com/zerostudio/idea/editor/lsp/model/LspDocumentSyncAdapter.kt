@@ -97,7 +97,7 @@ object LspDocumentSyncAdapter {
 
   fun createDidClose(uri: String): DidCloseTextDocumentParams =
     DidCloseTextDocumentParams().apply {
-      textDocument = org.eclipse.lsp4j.TextDocumentIdentifier(uri)
+      textDocument = org.eclipse.lsp4j.TextDocumentIdentifier().apply { this.uri = uri }
     }
 
   private fun Long.toProtocolVersionOrNull(): Int? =
