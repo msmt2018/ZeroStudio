@@ -94,7 +94,7 @@ class LspDocumentSyncCoordinator(
 
   fun closeAll() {
     openedDocuments.toList().forEach { uri ->
-      if (openedDocuments.remove(uri)) {
+      if (openedDocuments.remove(uri) && syncSettings.openClose) {
         server.textDocumentService.didClose(LspDocumentSyncAdapter.createDidClose(uri))
       }
     }
