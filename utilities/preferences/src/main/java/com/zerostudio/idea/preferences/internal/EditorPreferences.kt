@@ -161,12 +161,6 @@ object EditorPreferences {
       prefManager.putBoolean(USE_CUSTOM_FONT, value)
     }
 
-  var colorScheme: String
-    get() = prefManager.getString(COLOR_SCHEME, DEFAULT_COLOR_SCHEME)
-    set(value) {
-      prefManager.putString(COLOR_SCHEME, value)
-    }
-
   var deleteEmptyLines: Boolean
     get() = prefManager.getBoolean(DELETE_EMPTY_LINES, true)
     set(value) {
