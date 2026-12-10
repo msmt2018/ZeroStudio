@@ -39,6 +39,19 @@ fun interface TermuxCommandLauncher {
   fun launch(command: TermuxCommandConfig)
 }
 
+/** Host hook for Android toolchain/linker-aware local process startup. */
+fun interface LspProcessLauncher {
+  @Throws(IOException::class)
+  fun launch(spec: LspServerLaunchSpec, onStderrLine: (String) -> Unit): LspTransport
+}
+
+class DirectLspProcessLauncher : LspProcessLauncher {
+  override fun launch(
+    spec: LspServerLaunchSpec,
+    onStderrLine: (String) -> Unit,
+  ): LspTransport = ProcessLspTransport.launch(spec, onStderrLine)
+}
+
 /** Starts background commands through Termux's documented RUN_COMMAND service. */
 class AndroidTermuxCommandLauncher(
   context: Context,
@@ -108,6 +121,7 @@ class AndroidTermuxCommandLauncher(
 class LspServerTransportFactory(
   private val executableLocator: LspExecutableLocator,
   private val termuxLauncher: TermuxCommandLauncher,
+  private val processLauncher: LspProcessLauncher = DirectLspProcessLauncher(),
   private val socketConnectTimeoutMillis: Int = 1_000,
   private val bridgeStartupTimeoutMillis: Long = 15_000,
 ) {
@@ -123,7 +137,7 @@ class LspServerTransportFactory(
   ): LspTransport = when (val connection = definition.connection) {
     is LspServerConnectionConfig.Process -> {
       val command = resolveLocalCommand(connection.command, allowMissingPath = false)
-      ProcessLspTransport.launch(
+      processLauncher.launch(
         launchSpec(definition, command, connection.environment, workingDirectory),
         onStderrLine,
       )
@@ -137,7 +151,7 @@ class LspServerTransportFactory(
       val local = executableLocator.locate(connection.command.first())
       if (local != null) {
         val command = listOf(local.absolutePath) + connection.command.drop(1)
-        ProcessLspTransport.launch(
+        processLauncher.launch(
           launchSpec(definition, command, connection.environment, workingDirectory),
           onStderrLine,
         )
