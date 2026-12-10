@@ -756,3 +756,410 @@ Tooling API 的兼容保证不是无限向前/向后兼容。启动连接前应�
 ---
 
 **维护规则：** 本文是完整能力规划，不是当前实现状态报告。Phase 0 必须先审计 ZeroStudio 当前 Gradle 模块、构建入口、依赖管理和已有 UI/服务；每项功能记录 SPEC/SOURCE/WIRED/BUILD/TEST/COMPAT/SECURITY/PERF 状态。只有通过真实 Gradle Wrapper 项目集成测试后，才能标记为已实现。
+
+
+## 25. Android / Gradle 工程配置解析、编辑与可视化工作台
+
+本章进一步细化 Android Studio 的 Project Structure、Android Project View、Build Variants，以及 IntelliJ IDEA 的 Gradle Tool Window、依赖分析和 Gradle Run Configuration 等公开工作流。目标是让 ZeroStudio 不仅能读取 Gradle 模型，还能把项目配置转化为可检查、可编辑、可预览、可验证的结构化工程设置。
+
+参考依据：
+- Android Studio Projects overview：Project/Module、Android/Project 两种文件视图、Project Structure、SDK Location、Variables、Modules、Dependencies、Build Variants。
+- Android Studio Configure your build：顶层与模块级 Build Script、SDK 配置、插件和依赖声明。
+- Android Studio Configure build variants：Build Types、Product Flavors、Flavor Dimensions、Variant、Source Set 优先级。
+- IntelliJ IDEA Gradle Tool Window：项目链接/解绑、忽略项目、刷新依赖、依赖图和 Task 操作。
+- IntelliJ IDEA Gradle Dependency Analyzer：已解析、未解析、冲突和传递依赖分析。
+- IntelliJ IDEA Gradle Run Configuration：Gradle Project、任务参数、并行实例、共享配置。
+- IntelliJ IDEA Kotlin DSL Migration：Groovy/Kotlin DSL 文件迁移、同步、补全和检查。
+
+### 25.1 配置文件发现与统一配置语义模型
+
+对 Android/Gradle 项目建立完整配置文件注册表和语义解析器，至少识别：
+
+- Settings：`settings.gradle`、`settings.gradle.kts`，rootProject.name、include、includeBuild、pluginManagement、dependencyResolutionManagement、版本目录声明。
+- Root Build：根级 `build.gradle(.kts)`、插件版本声明、公共仓库/约定、subprojects/allprojects 配置（只分析，不鼓励滥用）。
+- Module Build：各模块 `build.gradle(.kts)`、plugins、android、kotlin、java、dependencies、repositories、tasks。
+- Gradle Properties：项目级、用户级属性，Wrapper 与 JVM 参数、缓存/并行/Daemon 配置。
+- Version Catalog：默认及命名 Catalog、versions/libraries/bundles/plugins、引用和别名。
+- Build Logic：buildSrc、build-logic、Included Build、Convention Plugins、Precompiled Script Plugins。
+- Wrapper：properties、distribution URL、校验和、脚本与 Wrapper JAR。
+- Dependency Governance：锁文件、verification metadata、组件元数据、仓库内容过滤规则。
+- Android 配置：Manifest、资源 Source Set、Build Type/Flavor/Variant、签名配置引用、Packaging、Build Features、Compile Options、Lint、Test Options、Compose/BuildConfig 等插件配置。
+- Kotlin/Java 配置：Toolchain、语言/API/JVM Target、编译器选项、Kotlin Compiler Plugin、KSP/KAPT、Java Compile Options。
+- Native 配置：NDK、CMake、ABI Filters、externalNativeBuild、Prefab 和 JNI 源码目录。
+- 测试配置：JUnit/TestNG 等 JVM 测试插件、Android Unit Test、Instrumented Test、Test Fixtures、测试设备和测试报告配置。
+
+配置模型必须保留原始文件、DSL 类型、语法节点范围、声明位置、来源层级、解析状态和关联 Gradle Model。不能把动态 Groovy/Kotlin DSL 当作可通过静态 AST 完全求值的普通数据文件。
+
+### 25.2 多视图 Project Explorer
+
+实现类似 Android Studio Project 窗口的多视图，而不是只有文件系统树：
+
+- **Android View**：按模块和 Android 语义组织 Manifests、Kotlin/Java、Resources、Assets、JNI、Generated Sources、Tests、Gradle Scripts。
+- **Project View**：完整真实目录结构，显示隐藏文件、构建脚本、Wrapper、Gradle 缓存相关文件和所有源目录。
+- **Packages View**：按包/命名空间聚合源代码。
+- **Modules View**：按 Gradle Project Path、插件类型、模块依赖组织。
+- **Problems View**：配置解析错误、同步错误、依赖问题和构建问题。
+- **Generated Sources View**：区分生成目录、生成来源任务、是否可编辑及清理规则。
+- **Resources View**：Android Manifest、资源目录、资源限定符和合并来源。
+- **Build Logic View**：buildSrc、Included Build、Convention Plugin 与插件工程。
+- **Favorites / Scope / Recent**：收藏路径、项目范围、最近访问文件和最近任务。
+
+视图节点必须映射到真实文件/目录或真实 Gradle Model；合成分组不可伪装成磁盘目录。Android View 与 Project View 切换不得改变文件本身或丢失路径定位。
+
+### 25.3 配置解析与来源追踪
+
+建立 Config Inspector，能够从 UI 反向追踪配置来源：
+
+- 当前生效值、默认值、继承值、覆盖值、未解析值。
+- 声明位置：文件、行列、语法节点、Gradle Project Path。
+- 来源：Gradle DSL、Gradle Property、环境变量、CLI 参数、插件默认值、AGP 默认值、Tooling Model。
+- 解析置信度：Gradle 实际模型确认、静态语法解析、规则推断、未知/动态。
+- 同一属性多处声明时显示优先级、覆盖链和最终生效结果。
+- 动态配置、Provider、环境条件、任务执行期才确定的值标记为动态/不可静态确认。
+- 支持从 Project Structure 属性跳转到 Build Script 原始声明。
+- 支持从 DSL 节点反向查看受影响模块、Variant、Task 和 Dependency。
+- 显示 Gradle/AGP 版本支持状态、废弃状态和迁移建议。
+
+必须区分“源文件声明值”和“Gradle 配置完成后实际生效值”。静态解析器不能单独声称知道动态脚本最终值。
+
+### 25.4 配置编辑器与安全写回引擎
+
+UI 修改必须经过统一 Configuration Edit Transaction：
+
+1. 读取原始文件和版本指纹；
+2. 解析语法树并定位目标声明；
+3. 检查 DSL 类型、Gradle/AGP 版本和目标插件；
+4. 生成最小范围语法编辑，不重写无关格式；
+5. 展示 Diff、受影响模块/Variant/依赖和风险；
+6. 用户确认后写入临时文件并校验；
+7. 原子替换文件，保留编码、BOM、换行和注释；
+8. 触发必要的 Gradle Sync；
+9. 同步失败时保留编辑结果与失败诊断，不擅自回滚用户已经确认的修改；提供显式撤销事务。
+
+编辑能力：
+- Gradle DSL 语法树级编辑，而非正则替换或整文件模板覆盖。
+- Kotlin DSL / Groovy DSL 双向识别；不自动将一个 DSL 转换为另一个。
+- 保留注释、空白、导入、插件别名和用户排序。
+- 配置重复、冲突、不可识别表达式时要求用户在源码编辑器处理。
+- 对未知 DSL 节点采取保守写回策略，不能删除或格式化掉不理解的内容。
+- 支持批量修改多个模块，但每个文件单独展示变更和回滚点。
+- 支持 Undo/Redo、外部文件变更冲突检测和编辑器并发修改检测。
+
+## 26. Android Project Structure 配置界面
+
+参考 Android Studio Project Structure 的公开栏目，建设 Compose Material 3 的结构化配置中心。栏目可根据项目插件能力动态显示，不应对非 Android 模块展示无意义设置。
+
+### 26.1 Project 页面
+
+- 项目名称、根目录、Gradle Build Root、项目类型。
+- Gradle Wrapper 版本、Gradle Plugin/AGP 版本、Wrapper 发行版。
+- Plugin Management 仓库、Dependency Repositories、版本目录。
+- Gradle User Home、Gradle JVM、项目同步状态。
+- 项目级变量、Gradle Properties 和 Build Logic 入口。
+- 显示 Gradle/AGP/Kotlin/JDK 兼容矩阵和升级风险。
+- 版本变更预览：关联 Wrapper、插件版本目录、插件声明和兼容性报告。
+
+### 26.2 SDK Location 页面
+
+- Gradle JVM / Daemon JVM 与 Java Toolchain 分开展示。
+- Android SDK Location、SDK Platform、Build Tools。
+- NDK、CMake、LLDB 等 Native 工具链（项目实际需要时显示）。
+- SDK/NDK 安装状态、缺失组件、版本冲突和磁盘空间。
+- SDK Manager 式组件清单、下载/安装进度和许可状态（具体下载能力需遵循官方 SDK 工具链）。
+- 项目级路径、用户默认路径和环境变量来源。
+- 支持路径浏览、校验、切换、恢复默认；路径变更需说明会触发的 Sync/Native Rebuild。
+
+### 26.3 Variables 页面
+
+- 项目自定义变量和 Gradle Properties。
+- 环境变量引用、系统属性和 CLI Project Properties。
+- 变量名称、值、类型、来源、作用范围、是否敏感、是否被引用。
+- 未使用变量、未定义变量、重复定义和覆盖链检查。
+- 密钥/凭据只能引用安全存储或外部环境，不在普通 UI/日志明文展示。
+- 对 Build Script 中无法静态求值的表达式标注“动态值”。
+
+### 26.4 Modules 页面
+
+按模块类型动态显示：
+- Android Application：Namespace、Application ID、SDK、Version、Build Types、Flavors、Signing、Packaging、Build Features、Test Options。
+- Android Library：Namespace、SDK、Consumer Rules、Publishing、Build Features、Variant。
+- Dynamic Feature：Base Module 关联、交付配置和 Variant 兼容。
+- Java/Kotlin Library：Toolchain、语言/API/JVM Target、依赖、测试。
+- Kotlin Multiplatform：Targets、Source Sets、Hierarchy、编译目标和依赖。
+- Native Module：NDK/CMake、ABI、Native Build、Prefab。
+- Gradle Plugin / Build Logic：Plugin ID、Implementation Class、Gradle API、TestKit 和发布配置。
+- 模块路径、目录、插件、Source Sets、依赖关系和任务集合。
+- 支持新增/移除模块、改名、移动目录和 Gradle Project Path 更新；操作必须先预览 settings 与目录变更。
+
+### 26.5 Dependencies 页面
+
+- 直接依赖、传递依赖、模块依赖、文件依赖、约束、平台/BOM。
+- 依赖声明所在 Build Script 或 Version Catalog 位置。
+- Configuration、Variant、Compile/Runtime/Test classpath 维度。
+- 依赖版本、选中版本、版本选择原因、仓库来源、Artifact、许可证（数据可得时）。
+- Add / Edit / Remove、Exclude、Constraint、Force、Platform、Catalog Alias。
+- 将依赖迁移到 Version Catalog，支持已有别名复用和冲突处理。
+- 依赖修改前展示影响的模块、配置、Variant、传递依赖和可能的 API 变化。
+- 依赖解析失败时显示仓库、认证、TLS、版本和 Variant 匹配诊断。
+
+### 26.6 Build Variants 页面
+
+- Build Types、Product Flavors、Flavor Dimensions 和最终 Variant。
+- Variant 组合预览及数量估算，避免维度组合爆炸。
+- Build Type：debuggable、minify、shrink、signing、applicationIdSuffix、versionNameSuffix、资源/编译/打包配置。
+- Product Flavor：dimension、applicationId、SDK、版本号、资源和 BuildConfig 字段等。
+- Variant Filter / Variant API 配置状态（仅公开模型可得部分）。
+- Source Set：main、build type、flavor、组合 variant、test、androidTest。
+- Source Set 目录是否存在、Manifest/资源/代码合并优先级和冲突来源。
+- 当前 IDE Active Variant、构建任务和 Run Configuration 关联。
+- 变更 Flavor Dimension/Variant 时显示受影响 Source Set、任务和依赖模型。
+- 明确区分“IDE 当前选中 Variant”和“Gradle 实际执行任务所决定的构建目标”。
+
+### 26.7 Signing 页面
+
+- Signing Config 列表、关联 Build Type/Variant。
+- Keystore 路径、Key Alias、证书摘要/有效期/签名算法等非秘密元信息。
+- 密码、私钥等敏感信息只使用安全存储/运行时输入，不显示明文。
+- Signing Config 引用、缺失文件、证书过期、Variant 未配置等诊断。
+- Debug/Release 签名配置差异。
+- 不提供绕过签名校验或隐藏签名来源的功能；本功能只管理合法构建签名配置和安全存储。
+- 修改签名配置必须确认影响的 Variant 与发布产物。
+
+### 26.8 Build Tools / Advanced 页面
+
+- Build Features：View Binding、BuildConfig、Data Binding、Compose 等插件支持的功能开关。
+- Compile Options：Java Source/Target Compatibility、Kotlin JVM Target、Toolchain、Compiler Options。
+- Packaging：资源/Native 库排除、合并、Pick First、压缩等公开 DSL。
+- Lint：规则、严重级别、Baseline、检查范围和报告。
+- Test Options：Runner、Execution、Orchestrator、Animations、Test Fixtures 等插件支持配置。
+- Build Cache、Configuration Cache、Parallel、Workers、Daemon、File System Watching。
+- R8/ProGuard、资源压缩、Native 符号和构建产物设置。
+- Advanced DSL 编辑器入口与官方 DSL 文档链接。
+
+## 27. Android 模块创建、项目创建与项目迁移向导
+
+参考 Android Studio New Project / New Module 公开工作流，提供从模板到可构建项目的完整向导。
+
+### 27.1 New Project Wizard
+
+- 项目类型：Empty Compose Activity、Views Activity（仅当未来明确支持）、Android Library、Java/Kotlin Library、Native/CMake、Kotlin Multiplatform 等。
+- 设备目标：Phone/Tablet、Wear OS、TV、Automotive 等，仅对具备对应模板/插件支持的目标展示。
+- 项目名称、保存路径、Package/Namespace、Application ID。
+- 语言与 UI 技术、最低 SDK、Compile SDK、Target SDK。
+- Gradle DSL：Kotlin DSL / Groovy DSL。
+- Gradle Wrapper、AGP、Kotlin 插件和 JDK 版本。
+- Version Catalog、集中仓库管理、Convention Plugin/Build Logic 初始结构。
+- Compose Material 3 依赖、主题、预览与基础 Activity 模板（模板版本应有维护机制）。
+- 模块命名、项目结构、Git 初始化、README 和基础测试。
+- 创建后自动导入并执行首次 Sync；展示生成文件清单、配置说明和首次构建结果。
+
+### 27.2 New Module Wizard
+
+- Android Application、Android Library、Dynamic Feature（满足插件要求时）。
+- Java Library、Kotlin/JVM Library。
+- Kotlin Multiplatform Module。
+- Native/C++ Library 或 Android Native Library（NDK/CMake 可用时）。
+- Gradle Plugin / Convention Plugin / build-logic Module。
+- Benchmark、Macrobenchmark、Baseline Profile、Test Fixtures 等专用模块（依赖和 AGP 版本满足时）。
+- 模块名称、路径、Namespace、包名、语言、SDK、插件和模板。
+- Source Set、测试目录、资源目录、Manifest、CMake 初始文件。
+- 自动修改 `settings.gradle(.kts)` include、版本目录/插件声明和必要依赖。
+- 模块创建后进行 Gradle Sync、模型刷新和任务发现。
+
+### 27.3 模板与生成器
+
+- 官方/内置模板版本化，模板元数据包括最低 Gradle/AGP/JDK/SDK。
+- 用户模板和组织模板。
+- 模板变量、条件文件、目录结构和生成后动作。
+- 预览所有生成文件及 Gradle 配置差异。
+- 支持从现有项目结构创建模板。
+- 模板升级和兼容迁移，不覆盖用户自定义内容。
+- 模板测试：生成项目必须通过 Wrapper Sync、Build、基础 Test。
+
+### 27.4 Existing Project Import / Migration
+
+- 导入现有 Gradle、Android、Kotlin/JVM、KMP、Native 项目。
+- 识别旧 Android Gradle Plugin、旧 Gradle Wrapper、旧 DSL 和废弃配置。
+- 迁移建议：Groovy → Kotlin DSL、旧插件声明 → Plugins DSL、硬编码依赖 → Version Catalog、buildSrc → Included Build Convention Plugin（仅在适用时）。
+- 迁移前生成报告和完整 Diff；支持逐项应用。
+- 识别缺失模块、失效 include、目录不一致和重复插件版本。
+- 对动态脚本、第三方插件或无法确定的配置不自动迁移，提供手动修复入口。
+
+## 28. Build Variants、Source Sets 与 Manifest/Resource 合并分析
+
+### 28.1 Variant Explorer
+
+- 展示全部 Variant、Build Type、Flavor Dimension、Flavor 组合和启用状态。
+- 搜索/筛选 Variant，设定当前 IDE 工作 Variant。
+- Variant 与 APK/AAB 输出、测试任务、依赖配置和 Run Configuration 对应。
+- 展示 Variant 组合规模与无用/禁用组合。
+- Variant 模型刷新时保留用户选择；已删除 Variant 显示明确失效状态。
+
+### 28.2 Source Set Inspector
+
+- 列出每个 Source Set 的 Java/Kotlin、Manifest、Resources、Assets、JNI、AIDL、Renderscript（旧项目兼容时）目录。
+- 展示 Source Set 对应 Variant 范围。
+- 展示目录优先级、资源覆盖和 Manifest 合并来源。
+- 检查目录缺失、目录重叠、同名类冲突、重复资源和不合法 Source Set 名称。
+- 从文件定位所属 Source Set、参与构建的 Variant 和生成来源。
+- 对 generated source 标注生成任务和重新生成入口，不建议直接编辑生成文件。
+
+### 28.3 Manifest Merger / Resource Merger Inspector
+
+- 读取 AGP 提供的合并报告和公开输出。
+- Manifest 节点显示来源文件、优先级、合并动作、tools:node/tools:replace 等规则。
+- 资源冲突显示来源 Source Set、Variant 和覆盖优先级。
+- 支持从最终合并结果跳转原始声明。
+- 合并报告缺失时显示不可用原因，不自行推测最终合并语义。
+
+## 29. 测试工程配置与完整 Test Workflow
+
+参考 Android Studio Test in Android Studio、Run/Debug Configurations 和 IntelliJ IDEA 测试运行工作流。
+
+### 29.1 测试模型与发现
+
+- 测试类型：Local Unit Test、Android Instrumented Test、Parameterized Test、Benchmark/Macrobenchmark、Test Fixtures、Gradle Plugin TestKit。
+- 测试源集：test、androidTest、testFixtures、variant-specific test source sets。
+- 测试框架与 Runner：JUnit、JUnit 5（项目插件支持时）、AndroidJUnitRunner、其他测试引擎。
+- Test Task、测试类、测试方法、参数化实例和测试套件发现。
+- 测试发现来源标记：Gradle TestLauncher、测试框架、测试报告、CLI。
+- 测试发现缓存按源码/依赖/Variant/插件版本失效。
+- 测试节点与源码文件、模块、Variant、测试设备和运行配置关联。
+
+### 29.2 Run Test Actions
+
+- 在测试类/方法/目录/模块/Source Set 上运行。
+- 编辑器 Gutter Run/Debug、上下文菜单和 Test Explorer 运行。
+- Run All、Run Failed、Rerun、Run with Coverage。
+- 按类、方法、包、Tag/Category、引擎和过滤器执行。
+- Gradle TestLauncher 优先用于支持的测试模型；不支持的测试类型回退到对应 Gradle Test Task/CLI。
+- 运行前检查 Gradle Sync、测试依赖、设备连接、SDK、Runner 和 Variant。
+- 支持测试执行取消、超时、并行策略和重复运行策略。
+- 同一测试运行配置支持单实例/多实例策略。
+
+### 29.3 Android Instrumented Test / Device Matrix
+
+- 设备选择：连接的物理设备、模拟器和可用远程测试设备服务。
+- 显示 API Level、ABI、设备型号、系统版本和在线状态。
+- 测试配置：模块、Test Variant、Runner、Instrumentation Arguments、Deployment Options、安装选项。
+- Firebase Test Lab 等远程设备矩阵服务作为可选集成，必须用户授权和单独配置。
+- 多设备/多 API/语言/方向矩阵配置和组合数量预览。
+- 安装、启动、测试执行、设备日志和结果归档的完整状态链。
+- 设备不可用、安装失败、测试进程崩溃和测试断言失败分开报告。
+
+### 29.4 Test Results 与报告
+
+- 测试树：Suite/Class/Method/Parameterized Case。
+- Passed、Failed、Skipped、Ignored、Aborted、Not Run。
+- 失败详情、Assertion Diff、异常堆栈、标准输出/错误、耗时和设备信息。
+- 从失败节点跳转源码和报告。
+- 历史结果、失败重跑、Flaky 候选标记和趋势统计。
+- XML/HTML/JSON 测试报告解析（以实际报告格式为准）。
+- Coverage：覆盖率配置、执行、结果导入、行/方法/类覆盖率和编辑器 Overlay。
+- Test Run Configuration 可保存、复制、导入/导出、共享或设为项目默认。
+- 测试结果与 Build History、Problems、CI 状态联动。
+
+### 29.5 测试配置编辑器
+
+- Test Runner、Test Framework、Test Task、测试过滤、环境变量、VM Options、System Properties。
+- Instrumentation Runner、Runner Arguments、设备目标、安装参数。
+- Coverage Runner/引擎、排除目录、报告路径。
+- Before Run Tasks、构建 Variant、测试依赖。
+- 配置模板、项目级/用户级、共享配置。
+- 配置变更显示 Gradle Task/CLI 参数映射和不可映射项。
+
+## 30. Run / Debug / Deploy 配置与 Android 应用运行流程
+
+- Android App Configuration：模块、部署 APK/AAB 选择、启动 Activity/Deep Link、启动参数、目标设备、安装/清理选项。
+- Android Instrumented Tests Configuration：模块、Test Type、测试类/方法、Runner、设备/远程矩阵。
+- Gradle Task Configuration：Gradle Project、Tasks、Arguments、VM Options、Environment、Working Directory。
+- Compound Configuration：按顺序或并行执行多个配置，定义失败时停止策略。
+- Before Launch：Build、Gradle Task、Make/Build Module、外部工具或其他配置。
+- Run/Debug/Deploy 历史和最近配置。
+- 配置保存位置：用户本地、项目共享文件；敏感变量不进入共享文件。
+- Run/Debug 与 Build Variant、设备管理、Logcat、Debugger、Profiler 联动。
+- 构建成功后安装、启动、重启、停止、卸载和收集日志。
+- Apply Changes/增量部署作为后续高级能力：必须明确设备/API/构建类型/字节码变更限制，失败时回退完整部署；不把实验能力标为稳定。
+- Run/Debug Configuration 编辑器应按类型显示不同字段，不把 Gradle Task 配置与 Android App 配置混为一个表单。
+
+## 31. Gradle DSL 编辑、检查、迁移与配置重构
+
+- Kotlin DSL / Groovy DSL 双语言语法高亮、格式化、补全、参数提示、文档、导航和错误标记。
+- 插件 ID、插件版本、Extension、Configuration、Task、Dependency Handler、Version Catalog Alias 补全。
+- Gradle API、AGP DSL、Kotlin Gradle Plugin 和第三方插件 DSL 文档跳转。
+- DSL 结构视图：plugins、repositories、dependencies、android、kotlin、tasks、publishing。
+- 静态检查：重复插件、未知属性、废弃 DSL、错误类型、无效依赖声明、版本冲突、未使用变量。
+- Gradle 实际配置错误与静态检查问题区分。
+- Safe Refactoring：重命名 Version Catalog Alias、移动依赖声明、提取变量、统一插件版本、迁移 DSL。
+- Groovy → Kotlin DSL 迁移：逐文件转换、脚本编译/同步验证、转换报告和回滚。
+- 插件版本升级向导：检查 Gradle/AGP/Kotlin/JDK 兼容矩阵，生成多文件修改预览。
+- 不能静态转换的动态 Groovy DSL、复杂闭包、反射或任意脚本逻辑必须保留原样并报告人工处理项。
+
+## 32. 依赖分析图与模块依赖治理 UI
+
+在已有依赖模型上增加 IDEA Dependency Diagram/Analyzer 风格交互：
+
+- Module Dependency Graph：模块间 Project Dependency、方向、循环和边界。
+- Library Dependency Graph：直接/传递依赖、版本、Configuration 和 Variant。
+- Dependency Analyzer：未解析依赖、冲突、传递依赖、重复依赖、未使用候选和声明/解析差异。
+- Dependency Path：从某个模块/组件追溯完整引入路径。
+- Version Selection：解释最终版本、约束、平台、冲突解决和替换规则。
+- Diagram 操作：缩放、平移、布局切换、节点搜索、过滤、聚焦邻居、导出图像/文本。
+- 结构导航：显示当前节点邻居和选中节点详情。
+- 图数据量大时聚合节点、按需加载和限制边数量。
+- 所有图边标明数据来源和解析配置；不同 Variant/Configuration 不得混成一张无上下文图。
+- 从图节点打开依赖声明、Version Catalog、模块 Build Script 或 Artifact。
+
+## 33. 实施拆分与新增验收阶段
+
+在原 Phase 0–12 基础上，细化 Android/Gradle IDE 产品能力的交付顺序：
+
+| 子阶段 | 目标 | 验收产物 |
+|---|---|---|
+| A — Config Discovery | 配置文件注册、DSL 识别、来源追踪 | 配置文件清单与语义模型 |
+| B — Project Explorer | Android/Project/Packages/Modules 多视图 | 真实路径与模型双向定位 |
+| C — Config Inspector | 静态声明与 Gradle 实际模型对照 | 属性来源、覆盖链、动态值标注 |
+| D — Safe Config Editor | AST 级修改、Diff、事务、回滚 | 不破坏注释/格式的安全写回 |
+| E — Project Structure | Project/SDK/Variables/Modules/Dependencies | 结构化设置可读写并完成 Sync |
+| F — Android Build Model | Build Types/Flavors/Variants/Source Sets | Variant 与源码/任务/依赖准确关联 |
+| G — Project & Module Wizard | 新项目、新模块、模板和导入迁移 | 生成项目能 Sync/Build/Test |
+| H — Test Explorer | 测试发现、运行配置、设备矩阵、结果 | JVM 与 Android 测试闭环 |
+| I — Run/Deploy | Android App/Gradle/Compound 配置 | Build→Install→Launch→Logcat |
+| J — DSL Intelligence | Kotlin/Groovy DSL 语言能力与迁移 | 双 DSL 编辑与安全迁移 |
+| K — Dependency Analyzer UI | 依赖图、路径、冲突和模块治理 | 按 Variant/Configuration 的准确图 |
+| L — Product Polish | 历史、模板、快捷操作、可访问性和性能 | 接近成熟 IDE 的工程工作台 |
+
+新增验收条件：
+- Android View 与 Project View 的路径映射一致，不隐藏真实项目文件的可访问性。
+- Project Structure 每个可编辑字段都能定位真实声明，或明确标注来自 Gradle/插件计算结果。
+- 配置修改后真实 Wrapper Sync 成功；失败时提供完整错误，不把 UI 本地状态当作已保存。
+- 新项目/模块模板必须在兼容矩阵中完成 Sync、Build、Test。
+- Build Variant 与 Source Set、Task、Dependency、Run Configuration 映射通过真实 AGP Fixture 验证。
+- Test Explorer 的测试状态与 Gradle/测试报告一致，失败、跳过和未运行不能混淆。
+- 依赖图区分 Configuration/Variant，不把不同解析图合并造成错误结论。
+- 所有安全敏感字段脱敏；配置编辑具备文件版本冲突检测和回滚测试。
+
+## 34. 本轮研究使用的官方公开资料
+
+### Android Studio / Android Developers
+
+- [Projects overview](https://developer.android.com/studio/projects) — Project、Module、Android View、Project View、Project Structure、SDK Location、Variables、Modules、Dependencies、Build Variants。
+- [Create a project](https://developer.android.com/studio/projects/create-project) — 新建项目、设备类型模板、项目语言和基础项目创建流程。
+- [Configure your build](https://developer.android.com/build) — 顶层/模块级 Gradle Build Script、SDK、插件和依赖配置。
+- [Android build structure](https://developer.android.com/build/android-build-structure) — Android 构建文件与目录结构。
+- [Configure build variants](https://developer.android.com/build/build-variants) — Build Types、Product Flavors、Flavor Dimensions、Variant 和 Source Set。
+- [Test in Android Studio](https://developer.android.com/studio/test/test-in-android-studio) — 测试运行、配置、仪器测试和覆盖率。
+- [Build and run your app](https://developer.android.com/studio/run) — Run/Debug 配置、设备部署、Apply Changes 和运行流程。
+- [Android Build Analyzer](https://developer.android.com/studio/build/build-analyzer) — 构建性能与任务分析。
+- [Extend the Android Gradle Plugin](https://developer.android.com/build/extend-agp) — AGP 公开扩展边界。
+
+### IntelliJ IDEA
+
+- [Projects](https://www.jetbrains.com/help/idea/creating-and-managing-projects.html) — Project/Module 和项目级工作区概念。
+- [Gradle tool window](https://www.jetbrains.com/help/idea/jetgradle-tool-window.html) — Gradle 项目管理、刷新依赖、任务操作和依赖图入口。
+- [Gradle dependencies diagram](https://www.jetbrains.com/help/idea/work-with-gradle-dependency-diagram.html) — 依赖图、结构导航和 Dependency Analyzer。
+- [Gradle Run/Debug Configuration](https://www.jetbrains.com/help/idea/create-run-debug-configuration-gradle-tasks.html) — Gradle Task 运行配置、项目、参数和共享配置。
+- [Gradle run/debug](https://www.jetbrains.com/help/idea/run-debug-gradle.html) — Gradle 任务调试、执行图调试和测试运行选项。
+- [Migrate Gradle build scripts to Kotlin DSL](https://www.jetbrains.com/help/idea/migrate-gradle-build-scripts-to-kotlin-dsl.html) — Kotlin DSL 迁移、同步、补全、检查和重构。
+
+> 以上是本轮研究所依据的公开功能介绍与使用说明。不同 Android Studio / IntelliJ IDEA 版本的界面名称、功能可用性和预览状态可能不同。ZeroStudio 只实现可由 Gradle/AGP 公开 API、公开模型、公开报告或可靠静态解析支持的能力；不复制私有 IDE 实现，也不将产品 UI 描述误当成 Gradle 官方 API 保证。
