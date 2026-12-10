@@ -111,15 +111,11 @@ private fun TextEncoding.toEncodingId(): TextEncodingId = when (this) {
   TextEncoding.UTF_32_LE -> TextEncodingId("UTF-32LE")
   TextEncoding.UTF_32_BE -> TextEncodingId("UTF-32BE")
   TextEncoding.PLATFORM_DEFAULT -> TextEncodingId(Charset.defaultCharset().name())
-  TextEncoding.UNKNOWN -> TextEncodingId("UTF-8")
+  TextEncoding.UNKNOWN -> TextEncodingId("UNKNOWN")
 }
 
 private fun TextEncoding.toBom(): TextBom = when (this) {
   TextEncoding.UTF_8_BOM -> TextBom.UTF_8
-  TextEncoding.UTF_16_LE -> TextBom.UTF_16_LE
-  TextEncoding.UTF_16_BE -> TextBom.UTF_16_BE
-  TextEncoding.UTF_32_LE -> TextBom.UTF_32_LE
-  TextEncoding.UTF_32_BE -> TextBom.UTF_32_BE
   else -> TextBom.NONE
 }
 
