@@ -312,7 +312,7 @@ Compose UI ──> editor-api <── editor-model
 
 - API 基础契约：API
 - LSP4J 依赖和连接实现：IMPLEMENTED（尚待构建验证）
-- 坐标映射：IMPLEMENTED（已有单元测试源码，尚待执行）
+- 坐标映射：IMPLEMENTED（UTF-8/UTF-16/UTF-32 契约与 LSP4J 映射已写入；底层 Piece Tree 动态索引仍待实现）
 - LSP 文档同步：IMPLEMENTED（小文件/阈值内路径；尚待协议集成测试）
 - 100 MiB 标准 LSP 同步：UNSUPPORTED BY DEFAULT（标准 didOpen 要求完整文本；明确降级）
 - WorkspaceEdit 多文件事务：SPEC
@@ -323,8 +323,8 @@ Compose UI ──> editor-api <── editor-model
 
 ### LSP 同步和位置编码的实际协商规则
 
-- `Lsp4jSessionFactory` 将 LSP4J `GeneralClientCapabilities.positionEncodings` 明确设为仅 `utf-16`，因为当前权威位置映射器只实现 UTF-16。
-- `Lsp4jSession.initialize()` 检查 `InitializeResult.capabilities.positionEncoding`；若服务端选择非 UTF-16，初始化失败，不允许坐标静默错位。
+- `Lsp4jSessionFactory` 将 LSP4J `GeneralClientCapabilities.positionEncodings` 设置为 `utf-16`、`utf-8`、`utf-32`，并将 UTF-16 放在首位以保持兼容性。
+- `Lsp4jSession.initialize()` 读取 `InitializeResult.capabilities.positionEncoding`；省略时按 LSP 规范默认 UTF-16，其他三种编码均通过显式坐标适配器转换。
 - `LspDocumentSyncSettingsResolver` 从 LSP4J `ServerCapabilities.textDocumentSync` 解析旧式 `TextDocumentSyncKind` 和新版 `TextDocumentSyncOptions`。
 - `LspDocumentSyncCoordinator` 按协商结果发送/抑制 didOpen、didChange、didSave、didClose；FULL 与 INCREMENTAL 路径分开，FULL 更新需要有界 post-edit snapshot。
 
@@ -419,3 +419,29 @@ Compose UI ──> editor-api <── editor-model
 7. 对 1 MiB、10 MiB、100 MiB、数百万行和超长行做字节级正确性、内存、延迟和设备测试。
 
 完成标准：所有生产功能必须经过源码实现、Gradle 编译、单元/集成测试；大文本核心必须继续使用 `editor-core/piecetable`，禁止另建 StringBuilder/List<String> 全文缓冲实现。
+
+
+## 12. Editor API 坐标与快照契约强化（2026-12-11）
+
+本轮将公共文档坐标从隐含 UTF-16 位置扩展为显式编码坐标，避免 LSP position encoding 与 Piece Tree UTF-16 内部偏移混用。
+
+### 12.1 新增生产契约
+
+- `model/TextCoordinate.kt`：定义 UTF-8 byte、UTF-16 code-unit、UTF-32 Unicode scalar 三种列坐标。
+- `DocumentSnapshot.offsetAt(TextCoordinate)`：把指定编码的行列位置映射为公共 UTF-8 byte offset。
+- `DocumentSnapshot.coordinateAt(TextOffset, encoding)`：将公共 byte offset 映射为明确编码的行列位置。
+- 旧 `TextPosition.columnUtf16` 入口保留为 UTF-16 显式兼容方法。
+- `DocumentSnapshot.read(range, maxBytes)`：定义有界读取，返回不可变 String；`TextChunk.range` 表示实际读取范围，`isComplete` 表示是否覆盖请求范围。
+- `DocumentWindow.text` 与 `TextChunk.text` 改为 String，避免将可变 CharSequence 暴露为快照内容。
+
+### 12.2 LSP4J 位置编码
+
+- `LspPositionMapper` 使用 LSP4J `PositionEncodingKind` 官方 wire constants，将协商编码映射到 API 坐标。
+- `Lsp4jSessionFactory` 按 UTF-16、UTF-8、UTF-32 顺序声明支持能力。
+- `Lsp4jSession.positionEncoding` 暴露服务端实际选择的编码；服务端未返回时按 UTF-16 默认。
+- `LspTextEditMapper` 接受协商编码参数，TextEdit 仍映射为版本校验的 Editor API 事务。
+- 单元测试覆盖 emoji 等非 BMP 字符的 UTF-8/UTF-16/UTF-32 列偏移，以及拒绝落在 UTF-8 序列或 UTF-16 surrogate pair 中间的非法坐标。
+
+### 12.3 明确未完成的底层工作
+
+API 已定义完整坐标契约，但当前没有宣称 Piece Tree 动态坐标索引已经实现。下一阶段需在 document-model/storage adapter 中实现按 Piece Tree 版本维护的行索引和 Unicode 列索引，支持增量更新、跨页查询和失效；不能在每次光标移动时扫描全文。
