@@ -44,19 +44,24 @@ data class SyntaxHighlightRequest(
  * independent captures. Consumers must preserve [completeness] and diagnostics rather than
  * silently treating a bounded or truncated result as a complete syntax tree.
  */
-data class SyntaxHighlightResult(
+class SyntaxHighlightResult(
   val documentId: DocumentId,
   val documentVersion: DocumentVersion,
   val requestedRange: TextRange,
-  val tokens: List<SyntaxToken>,
+  tokens: List<SyntaxToken>,
   val completeness: SyntaxHighlightCompleteness,
-  val diagnostics: List<Diagnostic> = emptyList(),
+  diagnostics: List<Diagnostic> = emptyList(),
+  val providerId: String,
   val grammarId: String? = null,
   val grammarVersion: String? = null,
   val profileRevision: Long? = null,
   val treeRevision: Long? = null,
 ) {
+  val tokens: List<SyntaxToken> = tokens.toList()
+  val diagnostics: List<Diagnostic> = diagnostics.toList()
+
   init {
+    require(providerId.isNotBlank())
     require(grammarId == null || grammarId.isNotBlank())
     require(grammarVersion == null || grammarVersion.isNotBlank())
     require(profileRevision == null || profileRevision >= 0L)
