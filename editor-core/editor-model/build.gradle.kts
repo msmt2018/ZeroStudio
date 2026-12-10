@@ -8,3 +8,7 @@ plugins {
 android {
   namespace = "${BuildConfig.packageName}.editorcore.editor.model"
 }
+
+dependencies {
+  api(project(":editor-core:editor-api"))
+}
