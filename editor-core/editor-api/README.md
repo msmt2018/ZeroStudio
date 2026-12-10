@@ -91,3 +91,19 @@ Text encoding is an extensible subsystem, not a closed enum. The legacy `TextEnc
 - Conversion implementations must stream through codecs, preserve document version checks, and report estimated output size and lossy conversion counts. They must not materialize the complete 100 MiB document.
 
 The registry can expose every charset available to the active runtime, but it cannot manufacture codecs that Android does not ship. Full international legacy-encoding coverage therefore requires additional real codec providers in the host/runtime. Detection and decoding are separate: a detector may identify an encoding for which the current device has no decoder, and the API represents that state explicitly.
+
+
+## Local syntax highlighting contract
+
+The API exposes version-bound, range-bounded syntax highlighting through
+`SyntaxHighlightProvider` and `SyntaxHighlightResult`. Results carry document version,
+provider identity, grammar/profile/tree revisions, diagnostics and completeness
+(`COMPLETE`, `PARTIAL`, or `TRUNCATED`). Token ranges must remain inside the requested
+range; overlapping tokens are permitted for nested scopes and embedded languages.
+
+The production local provider is Windbell TSH from
+`Android-Windbell-TreeSitter/android-tree-sitter`. Its adapter belongs in
+`:editor-core:editor-language-ats` and must use the TSH parser, ATS/Tree-sitter Query,
+capture and style APIs. `editor-api` does not embed a tokenizer, parser, JNI binding,
+TSH runtime or renderer. Large-document requests must use version-stable bounded snapshots
+and preserve global ranges; a truncated result must never be represented as complete.
