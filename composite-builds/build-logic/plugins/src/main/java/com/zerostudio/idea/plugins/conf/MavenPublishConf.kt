@@ -103,7 +103,11 @@ fun Project.configureMavenPublish() {
 
     coordinates(project.group.toString(), project.name, project.publishingVersion)
     publishToMavenCentral()
-    signAllPublications()
+    // Local verification publishes dependency fixtures without release credentials.
+    // Do not attach signature artifacts when CI explicitly disables Maven signing.
+    if (System.getenv("ZEROSTUDIO_SKIP_MAVEN_SIGNING") != "true") {
+      signAllPublications()
+    }
 
     if (plugins.hasPlugin("com.android.library")) {
       configure(AndroidMultiVariantLibrary())
