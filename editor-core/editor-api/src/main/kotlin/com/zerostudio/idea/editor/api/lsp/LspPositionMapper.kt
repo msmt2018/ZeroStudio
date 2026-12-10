@@ -14,7 +14,7 @@ import org.eclipse.lsp4j.PositionEncodingKind
  */
 class LspPositionMapper(
   private val snapshot: DocumentSnapshot,
-  val positionEncoding: PositionEncodingKind = PositionEncodingKind.UTF16,
+  val positionEncoding: String = PositionEncodingKind.UTF16,
 ) {
   val documentVersion = snapshot.version
   private val coordinateEncoding = positionEncoding.toCoordinateEncoding()
@@ -58,7 +58,7 @@ class LspPositionMapper(
       end = toLspPosition(range.end)
     }
 
-  private fun PositionEncodingKind.toCoordinateEncoding(): TextCoordinateEncoding = when (this) {
+  private fun String.toCoordinateEncoding(): TextCoordinateEncoding = when (this) {
     PositionEncodingKind.UTF8 -> TextCoordinateEncoding.UTF8
     PositionEncodingKind.UTF16 -> TextCoordinateEncoding.UTF16
     PositionEncodingKind.UTF32 -> TextCoordinateEncoding.UTF32
