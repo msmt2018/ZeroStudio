@@ -5,6 +5,7 @@ import com.zerostudio.idea.editor.api.model.DocumentVersion
 import com.zerostudio.idea.editor.api.model.TextRange
 import java.util.Collections
 import java.util.LinkedHashSet
+import java.nio.charset.StandardCharsets.UTF_8
 
 /**
  * Describes how much of a requested syntax range was analyzed.
@@ -73,6 +74,49 @@ class SyntaxHighlightResult(
       )
     },
   )
+
+  /**
+   * Deterministic upper-bound estimate used to enforce the request's result budget.
+   * It accounts for UTF-8 payload bytes and fixed per-object/reference overhead; it is not a
+   * measurement of the JVM heap footprint.
+   */
+  val estimatedResultBytes: Long = estimateResultBytes()
+
+  private fun estimateResultBytes(): Long {
+    var total = 0L
+    fun add(value: Long) {
+      total = if (Long.MAX_VALUE - total < value) Long.MAX_VALUE else total + value
+    }
+    fun addText(value: String?) {
+      if (value != null) add(value.toByteArray(UTF_8).size.toLong())
+    }
+
+    this.tokens.forEach { token ->
+      add(32L)
+      addText(token.scope)
+      token.modifiers.forEach { modifier ->
+        add(8L)
+        addText(modifier)
+      }
+    }
+    this.diagnostics.forEach { diagnostic ->
+      add(64L)
+      addText(diagnostic.message)
+      addText(diagnostic.source)
+      addText(diagnostic.code)
+      addText(diagnostic.codeDescriptionUri)
+      diagnostic.tags.forEach { tag ->
+        add(8L)
+        addText(tag)
+      }
+      diagnostic.relatedInformation.forEach { related ->
+        add(48L)
+        addText(related.uri)
+        addText(related.message)
+      }
+    }
+    return total
+  }
 
   /** False for late results produced for another request/version/range. */
   fun isFor(request: SyntaxHighlightRequest): Boolean =
