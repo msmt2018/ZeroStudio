@@ -586,3 +586,12 @@ The public document API now makes storage ownership explicit:
 - `DocumentSnapshot.byteLength` is explicitly the logical UTF-8 byte length of decoded text, independent of the source file's on-disk charset.
 
 This is a lifecycle contract, not an implementation claim. The Piece Tree-backed EditorDocument and retained-root lease implementation remain pending.
+
+
+### 14.4 Language session routing
+
+`LanguageSession` now exposes an optional `syntaxHighlightProvider` rather than a default
+`tokenize()` implementation that returned an empty list. A language session declaring
+`syntaxHighlighting=true` must attach a real provider; the absence of a local provider is
+represented as `null`, not as a successful empty highlight result. The production local
+provider is the TSH adapter in `:editor-core:editor-language-ats`.
