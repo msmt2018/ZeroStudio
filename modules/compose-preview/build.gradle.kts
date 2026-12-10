@@ -106,8 +106,6 @@ dependencies {
 
   // === AndroidIDE 内部模块 ===
   implementation(projects.core.common)
-  implementation(projects.editor.impl)
-  implementation(projects.editor.api)
   implementation(projects.core.resources)
   implementation(projects.logging.logger)
   implementation(projects.core.projects)
