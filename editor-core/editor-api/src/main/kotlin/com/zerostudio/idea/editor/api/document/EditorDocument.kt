@@ -7,7 +7,7 @@ import com.zerostudio.idea.editor.api.model.TextOffset
 import com.zerostudio.idea.editor.api.model.TextPosition
 import com.zerostudio.idea.editor.api.model.TextRange
 
-/** A bounded text window. Implementations must not materialize the complete document. */
+/** A bounded decoded window. [range] remains expressed in canonical document byte offsets. */
 data class TextChunk(
   val range: TextRange,
   val text: CharSequence,
@@ -27,10 +27,10 @@ interface DocumentSnapshot {
   suspend fun positionAt(offset: TextOffset): TextPosition
 }
 
-/** Atomic replacement expressed in canonical document byte offsets. */
+/** Atomic replacement expressed in canonical document byte offsets; edits must not overlap. */
 data class TextEdit(
   val range: TextRange,
-  val replacement: CharSequence,
+  val replacement: String,
 )
 
 data class EditTransaction(
@@ -39,7 +39,20 @@ data class EditTransaction(
   val label: String? = null,
   val origin: EditOrigin = EditOrigin.USER,
 ) {
-  init { require(edits.isNotEmpty()) }
+  init {
+    require(edits.isNotEmpty())
+    val ordered = edits.sortedBy { it.range.start.byteOffset }
+    for (index in 1 until ordered.size) {
+      val previous = ordered[index - 1].range
+      val current = ordered[index].range
+      require(previous.end.byteOffset <= current.start.byteOffset) {
+        "Edit ranges must be non-overlapping"
+      }
+      require(!(previous.isEmpty && current.isEmpty && previous.start == current.start)) {
+        "Multiple insertions at the same offset have ambiguous order"
+      }
+    }
+  }
 }
 
 enum class EditOrigin {
