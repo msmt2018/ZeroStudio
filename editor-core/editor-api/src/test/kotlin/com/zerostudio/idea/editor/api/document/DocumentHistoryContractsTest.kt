@@ -77,7 +77,7 @@ class DocumentHistoryContractsTest {
 
     assertTrue(afterEdit.isDirty)
     assertFalse(afterUndo.isDirty)
-    assertTrue(afterUndo.documentVersion > afterEdit.documentVersion)
+    assertTrue(afterUndo.documentVersion.value > afterEdit.documentVersion.value)
   }
 
   @Test
