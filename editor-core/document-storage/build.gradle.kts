@@ -8,3 +8,11 @@ plugins {
 android {
   namespace = "${BuildConfig.packageName}.editorcore.document.storage"
 }
+
+dependencies {
+  api(project(":editor-core:piecetable"))
+  implementation(libs.common.kotlin.coroutines.android)
+
+  testImplementation(libs.tests.junit)
+  testImplementation(libs.common.kotlin.coroutines.android)
+}
