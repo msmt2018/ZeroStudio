@@ -112,7 +112,58 @@ data class WorkspaceEdit(
   val expectedVersions: Map<DocumentId, DocumentVersion>,
   val edits: Map<DocumentId, List<RangeReplacement>>,
   val title: String,
+  val resourceOperations: List<WorkspaceResourceOperation> = emptyList(),
+  val annotationDescriptions: Map<String, String> = emptyMap(),
 )
+
+sealed interface WorkspaceResourceOperation {
+  data class CreateFile(
+    val uri: String,
+    val overwrite: Boolean = false,
+    val ignoreIfExists: Boolean = false,
+  ) : WorkspaceResourceOperation
+
+  data class RenameFile(
+    val oldUri: String,
+    val newUri: String,
+    val overwrite: Boolean = false,
+    val ignoreIfExists: Boolean = false,
+  ) : WorkspaceResourceOperation
+
+  data class DeleteFile(
+    val uri: String,
+    val recursive: Boolean = false,
+    val ignoreIfNotExists: Boolean = false,
+  ) : WorkspaceResourceOperation
+}
+
+data class WorkspaceEditPreview(
+  val title: String,
+  val affectedDocuments: Set<DocumentId>,
+  val affectedResources: Set<String>,
+  val changeCount: Int,
+  val warnings: List<String> = emptyList(),
+)
+
+sealed interface WorkspaceEditApplyResult {
+  data class Applied(val resultingVersions: Map<DocumentId, DocumentVersion>) : WorkspaceEditApplyResult
+  data class VersionConflict(
+    val conflicts: Map<DocumentId, Pair<DocumentVersion, DocumentVersion>>,
+  ) : WorkspaceEditApplyResult
+  data class Rejected(val reason: String) : WorkspaceEditApplyResult
+  data class Failed(val cause: Throwable, val rollbackCompleted: Boolean) : WorkspaceEditApplyResult
+}
+
+/**
+ * Applies a multi-document/resource edit as one workspace transaction. Implementations must lock
+ * affected documents in stable DocumentId order, validate every expected version before mutation,
+ * stage resource operations, and publish document-change events only after commit. On failure,
+ * all staged mutations must be rolled back before returning Failed.
+ */
+interface WorkspaceEditApplier {
+  suspend fun preview(edit: WorkspaceEdit): WorkspaceEditPreview
+  suspend fun apply(edit: WorkspaceEdit): WorkspaceEditApplyResult
+}
 
 data class RangeReplacement(
   val range: TextRange,
