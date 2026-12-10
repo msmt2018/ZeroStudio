@@ -5,7 +5,9 @@ import com.zerostudio.idea.editor.api.model.TextRange
 import com.zerostudio.idea.editor.api.model.TextOffset
 
 @JvmInline
-value class LanguageId(val value: String)
+value class LanguageId(val value: String) {
+  init { require(value.isNotBlank()) }
+}
 
 data class LanguageDescriptor(
   val id: LanguageId,
