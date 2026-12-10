@@ -203,8 +203,6 @@ include(
     ":editor-core:editor-viewport",
     ":editor-core:piecetable",
 
-    ":editor:api",
-    ":editor:impl",
     ":editor:lexers",
     ":editor:ide-language",
     
