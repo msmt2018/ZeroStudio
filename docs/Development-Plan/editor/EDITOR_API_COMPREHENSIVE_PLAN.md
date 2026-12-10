@@ -687,3 +687,46 @@ At this update, the new provider router is implemented, but the concrete Tree-si
 ### 17.4 CI coverage
 
 The editor validation workflow must include `:editor-core:editor-analysis:testDebugUnitTest` and `:editor-core:editor-analysis:compileDebugKotlin` so provider routing is compiled and tested on the same PR validation path as the public API.
+
+
+## 18. Production cursor and multi-cursor API (2026-12-11)
+
+### 18.1 Sora source audit and reuse decision
+
+Audited `composite-builds/build-deps/editor/src/main/java/io/github/rosemoe/sora/text/Cursor.java`, `CharPosition.java` and `Content.java`.
+
+Sora's cursor is a useful behavioral reference: it preserves directional left/right selection endpoints, uses a cached indexer and receives before/after insertion/deletion callbacks to keep positions synchronized. It is not a suitable public ZeroStudio cursor implementation because it is coupled to Sora `Content`, uses 32-bit character indices and models one selection. Its `CharPosition` is mutable. Directly exposing or copying it would violate the API's 64-bit canonical UTF-8 coordinate contract and the Sora adapter boundary. The audited Sora source currently does not provide the multi-cursor collection required by ZeroStudio.
+
+Adopt the proven behavior, not the implementation dependency: directional anchor/active endpoints, affinity for visual ambiguity, preferred vertical-navigation column and explicit offset transformation after document edits. The Sora adapter must translate Sora UTF-16 character positions through the snapshot's version-bound coordinate index.
+
+### 18.2 Public cursor types implemented
+
+Added `editor-api/model/EditorCursor.kt`:
+
+- `EditorCursorId`: stable, non-blank identity independent of the current text offset.
+- `EditorCursor`: immutable directional anchor/active endpoints, canonical UTF-8 byte offsets, `CursorAffinity`, preferred vertical-navigation column, normalized range, collapse and caret movement helpers.
+- `EditorCursorSet`: immutable non-empty ordered collection, unique IDs, stable primary cursor ID, add/remove/replace/retain-primary operations and defensive list ownership.
+- `coalescedForEditing()`: deterministic overlap/duplicate-caret coalescing before simultaneous text mutation. Adjacent non-empty ranges remain distinct. A primary cursor in a merged group retains its identity and selection direction.
+- `mapOffsets()`: applies a version transition's offset transform to all cursor endpoints while preserving identity, direction and affinity.
+- Legacy `EditorSelection` / `EditorCursorState` remain as deprecated compatibility models; `EditorCursorSet.fromLegacy()` bridges the old shape.
+
+### 18.3 Session and command integration
+
+- `EditorState.cursor` now carries `EditorCursorSet`.
+- `EditorSession.updateCursors()` publishes the entire set atomically. Deprecated `updateCursor(EditorCursorState)` remains a compatibility bridge.
+- Added typed `SetCursorSet`, `AddCursor`, `RemoveCursor`, `SetPrimaryCursor` and `RemoveSecondaryCursors` commands. Legacy `SetSelections` remains deprecated.
+- Unit tests cover stable IDs, primary cursor invariant, empty/duplicate/missing-primary rejection, add/remove, overlapping and duplicate coalescing, adjacency preservation, primary direction, defensive immutability, legacy migration and edit-offset mapping.
+
+### 18.4 Remaining production integration
+
+The API model and invariants are implemented; the following runtime work remains and must not be marked complete prematurely:
+
+1. Implement cursor transformation from actual Piece Tree edit deltas, including insert affinity at exact insertion boundaries, deletion collapse rules and multi-edit coordinate rebasing.
+2. Execute multi-cursor edits as one atomic `EditTransaction`, sorting operations by descending byte offset and rejecting/coalescing intersecting ranges before mutation.
+3. Preserve cursor IDs and primary identity through undo/redo and history replay.
+4. Integrate IME composing region and selection updates without confusing UTF-16 composing offsets with canonical UTF-8 document offsets.
+5. Implement vertical movement with preferred visual column, bidi affinity, wrapped visual lines and layout hit testing.
+6. Wire `:editor-core:sora-editor` as an adapter only. It may read Sora cursor behavior but must not expose Sora `Cursor`, `CharPosition`, `Content` or 32-bit indices through `editor-api`.
+7. Add property-based tests for randomized edit transforms, multi-cursor collision cases, Unicode/CRLF boundaries and 100 MiB documents.
+
+The API tests establish model invariants only. Runtime edit rebasing, IME, rendering and device-level cursor interaction still require their own implementations and verification.
