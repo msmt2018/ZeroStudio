@@ -57,8 +57,21 @@ class SyntaxHighlightResult(
   val profileRevision: Long? = null,
   val treeRevision: Long? = null,
 ) {
-  val tokens: List<SyntaxToken> = tokens.toList()
-  val diagnostics: List<Diagnostic> = diagnostics.toList()
+  val tokens: List<SyntaxToken> = tokens.map { token ->
+    token.copy(modifiers = token.modifiers.toSet())
+  }
+  val diagnostics: List<Diagnostic> = diagnostics.map { diagnostic ->
+    diagnostic.copy(
+      tags = diagnostic.tags.toSet(),
+      relatedInformation = diagnostic.relatedInformation.toList(),
+    )
+  }
+
+  /** False for late results produced for another request/version/range. */
+  fun isFor(request: SyntaxHighlightRequest): Boolean =
+    documentId == request.documentId &&
+      documentVersion == request.documentVersion &&
+      requestedRange == request.range
 
   init {
     require(providerId.isNotBlank())
