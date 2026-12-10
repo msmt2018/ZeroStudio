@@ -445,3 +445,12 @@ Compose UI ──> editor-api <── editor-model
 ### 12.3 明确未完成的底层工作
 
 API 已定义完整坐标契约，但当前没有宣称 Piece Tree 动态坐标索引已经实现。下一阶段需在 document-model/storage adapter 中实现按 Piece Tree 版本维护的行索引和 Unicode 列索引，支持增量更新、跨页查询和失效；不能在每次光标移动时扫描全文。
+
+
+### 12.4 编辑事务与快照边界
+
+- `EditTransaction` 在构造时复制并按文档偏移排序 edits，后续调用方修改原始 List 不会改变已验证事务。
+- 拒绝重叠范围，以及相同起始偏移处的插入/替换歧义；允许真正相邻的编辑和前一替换范围末尾的插入。
+- `EditorDocument.apply` 使用 `EditApplyResult` 明确区分成功、版本冲突、拒绝和执行失败。
+- undo/redo 使用 `HistoryOperationResult` 区分成功、历史不可用和执行失败；并暴露 canUndo/canRedo 状态。
+- 快照读取默认限制为 256 KiB，调用方可以指定更小的有界窗口；实现必须在 Unicode scalar 边界截断，并返回实际范围与完整性标记。
