@@ -202,7 +202,7 @@ class PieceTreeDocumentBuffer private constructor(
       val encoderWritesUtf16Bom = outputCharset.name().equals("UTF-16", ignoreCase = true)
       if (bomText.isNotEmpty() && !encoderWritesUtf16Bom) writer.write(bomText)
       synchronized(stable) {
-        stable.readPiecesContent(writer::write)
+        stable.readPiecesContent { piece -> writer.write(piece) }
       }
       writer.flush()
       stable.versionId
