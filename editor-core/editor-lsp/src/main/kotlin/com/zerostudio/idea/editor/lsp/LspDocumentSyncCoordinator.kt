@@ -4,19 +4,23 @@ import com.zerostudio.idea.editor.api.document.DocumentSnapshot
 import com.zerostudio.idea.editor.api.document.EditTransaction
 import com.zerostudio.idea.editor.api.lsp.LspDocumentUriMapper
 import com.zerostudio.idea.editor.api.model.DocumentId
+import com.zerostudio.idea.editor.lsp.model.LspDocumentChangePlan
 import com.zerostudio.idea.editor.lsp.model.LspDocumentOpenPlan
 import com.zerostudio.idea.editor.lsp.model.LspDocumentSyncAdapter
+import com.zerostudio.idea.editor.lsp.model.LspDocumentSyncMode
 import org.eclipse.lsp4j.services.LanguageServer
 import java.util.concurrent.ConcurrentHashMap
 
 /**
- * Sends document lifecycle notifications through LSP4J's TextDocumentService.
+ * Sends negotiated document lifecycle notifications through LSP4J TextDocumentService.
  * The editor document remains authoritative; this class only mirrors bounded snapshots/changes.
  */
 class LspDocumentSyncCoordinator(
   private val server: LanguageServer,
   private val uriMapper: LspDocumentUriMapper,
   private val maxDocumentSyncBytes: Long,
+  private val syncMode: LspDocumentSyncMode,
+  private val supportsSaveNotification: Boolean = true,
 ) {
   private val openedDocuments = ConcurrentHashMap.newKeySet<String>()
 
@@ -36,6 +40,7 @@ class LspDocumentSyncCoordinator(
       languageId = languageId,
       snapshot = snapshot,
       maxBytes = maxDocumentSyncBytes,
+      mode = syncMode,
     )
     if (plan is LspDocumentOpenPlan.Ready) {
       check(openedDocuments.add(uri)) { "Document is already open in this LSP session: $uri" }
@@ -48,19 +53,29 @@ class LspDocumentSyncCoordinator(
     documentId: DocumentId,
     transaction: EditTransaction,
     snapshotBeforeEdit: DocumentSnapshot,
-  ) {
+    snapshotAfterEdit: DocumentSnapshot? = null,
+  ): LspDocumentChangePlan {
     val uri = uriMapper.toServerUri(documentId)?.toString()
-      ?: error("Document has no URI accessible to this language server")
-    check(uri in openedDocuments) { "Document was not opened in this LSP session: $uri" }
-    val params = LspDocumentSyncAdapter.createDidChange(
+      ?: return LspDocumentChangePlan.Deferred("Document has no URI accessible to this language server")
+    if (uri !in openedDocuments) {
+      return LspDocumentChangePlan.Deferred("Document was not opened in this LSP session: $uri")
+    }
+    val plan = LspDocumentSyncAdapter.createDidChange(
       uri = uri,
       transaction = transaction,
       snapshotBeforeEdit = snapshotBeforeEdit,
+      mode = syncMode,
+      snapshotAfterEdit = snapshotAfterEdit,
+      maxBytes = maxDocumentSyncBytes,
     )
-    server.textDocumentService.didChange(params)
+    if (plan is LspDocumentChangePlan.Ready) {
+      server.textDocumentService.didChange(plan.params)
+    }
+    return plan
   }
 
   fun save(documentId: DocumentId) {
+    if (!supportsSaveNotification) return
     val uri = uriMapper.toServerUri(documentId)?.toString() ?: return
     if (uri in openedDocuments) {
       server.textDocumentService.didSave(LspDocumentSyncAdapter.createDidSave(uri))
