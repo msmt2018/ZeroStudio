@@ -31,6 +31,9 @@ class Lsp4jSession(
   override val initializeResult: InitializeResult?
     get() = result
 
+  override val positionEncoding: PositionEncodingKind
+    get() = result?.capabilities?.positionEncoding ?: PositionEncodingKind.UTF16
+
   override val serverCapabilities: ServerCapabilities?
     get() = result?.capabilities
 
@@ -47,7 +50,12 @@ class Lsp4jSession(
     return connection.server.initialize(initializeParams)
       .thenApply { initialized ->
         val selectedEncoding = initialized.capabilities?.positionEncoding
-        check(selectedEncoding == null || selectedEncoding == PositionEncodingKind.UTF16) {
+        check(
+          selectedEncoding == null ||
+            selectedEncoding == PositionEncodingKind.UTF8 ||
+            selectedEncoding == PositionEncodingKind.UTF16 ||
+            selectedEncoding == PositionEncodingKind.UTF32
+        ) {
           "Language server selected unsupported position encoding: $selectedEncoding"
         }
         result = initialized
