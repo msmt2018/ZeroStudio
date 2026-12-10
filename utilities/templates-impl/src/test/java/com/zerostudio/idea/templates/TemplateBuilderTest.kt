@@ -170,9 +170,9 @@ class TemplateBuilderTest {
   fun `test ImGui template pins legacy NDK build mode`() {
     val template = testTemplate("ImguiNdkBuild", generate = false) { imguiActivityProject() }
 
-    val useNdk = template.parameters[7] as BooleanParameter
-    val useCmake = template.parameters[9] as BooleanParameter
-    val cmakeVersion = template.parameters[10] as EnumParameter<*>
+    val useNdk = template.parameters.toList()[7] as BooleanParameter
+    val useCmake = template.parameters.toList()[9] as BooleanParameter
+    val cmakeVersion = template.parameters.toList()[10] as EnumParameter<*>
 
     assertThat(useNdk.value).isTrue()
     assertThat(useNdk.isVisible).isFalse()
