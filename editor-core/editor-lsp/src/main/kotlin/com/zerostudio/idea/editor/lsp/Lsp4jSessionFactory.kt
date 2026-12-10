@@ -37,10 +37,16 @@ class Lsp4jSessionFactory(
     initializeParams: InitializeParams,
     client: LanguageClient,
   ): LspSession {
-    // The editor's canonical mapper currently supports LSP UTF-16 positions only.
+    // Prefer UTF-16 for compatibility while advertising UTF-8/UTF-32 so capable servers can
+    // negotiate their native coordinate representation. The document snapshot mapper supports
+    // all three and always converts back to canonical UTF-8 byte offsets.
     val clientCapabilities = initializeParams.capabilities ?: ClientCapabilities()
     val generalCapabilities = clientCapabilities.general ?: GeneralClientCapabilities()
-    generalCapabilities.positionEncodings = listOf(PositionEncodingKind.UTF16)
+    generalCapabilities.positionEncodings = listOf(
+      PositionEncodingKind.UTF16,
+      PositionEncodingKind.UTF8,
+      PositionEncodingKind.UTF32,
+    )
     clientCapabilities.general = generalCapabilities
     initializeParams.capabilities = clientCapabilities
 
