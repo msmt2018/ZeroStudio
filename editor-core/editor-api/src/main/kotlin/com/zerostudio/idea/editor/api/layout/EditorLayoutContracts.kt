@@ -15,8 +15,12 @@ data class EditorLayoutConstraints(
   val horizontalScrollPx: Float = 0f,
 ) {
   init {
-    require(widthPx >= 0f && heightPx >= 0f)
-    require(density > 0f && fontSizePx > 0f && lineHeightPx > 0f)
+    require(widthPx.isFinite() && widthPx >= 0f)
+    require(heightPx.isFinite() && heightPx >= 0f)
+    require(density.isFinite() && density > 0f)
+    require(fontSizePx.isFinite() && fontSizePx > 0f)
+    require(lineHeightPx.isFinite() && lineHeightPx > 0f)
+    require(horizontalScrollPx.isFinite() && horizontalScrollPx >= 0f)
     require(tabWidth > 0)
   }
 }
