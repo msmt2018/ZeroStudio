@@ -16,7 +16,7 @@ This directory contains the new Android Library modules for ZeroStudio's editor 
 
 ## Composite-build development entry
 
-Editor-related dependency development must continue to use `composite-builds/build-deps/editor`. Keep editor dependency included-build projects, their build logic and related dependency configuration in that composite-build workspace. `editor-core/` in the main build owns the new editor feature modules and integration; it does not replace or absorb the editor dependency development workspace. Consume those projects through the repository's existing composite-build / dependency-substitution configuration. Inspect the actual Gradle settings before changing project paths or coordinates, and do not duplicate dependency source/build definitions in both locations.
+Editor-related dependency development must continue to use `composite-builds/build-deps/editor`. Keep editor dependency included-build projects, their build logic and related dependency configuration in that composite-build workspace. `editor-core/` in the main build owns the new editor feature modules and integration; it does not replace or absorb that dependency development workspace. Consume those projects through the repository's existing composite-build / dependency-substitution configuration. Inspect the actual Gradle settings before changing project paths or coordinates, and do not duplicate dependency source/build definitions in both locations.
 
 This rule does not permit reuse of source from the deprecated root-level `editor/` directory. The composite-build workspace is the designated editor dependency development entry, while the root-level `editor/` tree remains deprecated historical material.
 
@@ -24,7 +24,7 @@ This rule does not permit reuse of source from the deprecated root-level `editor
 
 | Module | Responsibility |
 | --- | --- |
-| `editor-api` | New public contracts and extension points, authored from scratch; no Compose, View or Sora types |
+| `editor-api` | Stable public editor contracts; no Compose, Android View or Sora types. Public LSP contracts use official Eclipse LSP4J types. |
 | `sora-editor` | Sora language/analyzer capability adapter; must not subclass or embed `CodeEditor` |
 | `editor-core` | Integration/orchestration and final embeddable Compose editor UI |
 | `document-model` | Single logical document, versions, 64-bit offsets, transactions and snapshots |
@@ -45,9 +45,23 @@ This rule does not permit reuse of source from the deprecated root-level `editor
 | `editor-language` | Language contracts and capabilities |
 | `editor-treesitter` / adapters | Parser runtime, grammar loading and TSH/ATS integration |
 | `editor-analysis` | Version-aware diagnostics and analysis |
-| `editor-lsp-model`, `editor-lsp-client`, `editor-lsp` | LSP data, transport and editor integration |
+| `editor-lsp-model`, `editor-lsp-client`, `editor-lsp` | LSP4J protocol models/adapters, LSP4J launcher transport and session orchestration |
 
 This is a responsibility map, not an instruction to create duplicate modules. Verify the actual Gradle project inventory before changing module paths.
+
+## LSP4J is mandatory
+
+All Language Server Protocol work—public API types, initialization, capabilities, requests, notifications, JSON-RPC, serialization, transport launchers and lifecycle—must use Eclipse LSP4J. The version catalog currently pins `lsp4jVersion = 1.0.0`.
+
+- `editor-api` exposes official `org.eclipse.lsp4j` protocol types in its public LSP contracts.
+- `editor-lsp-model` owns versioned position/edit/document-sync adapters and uses official LSP4J data classes.
+- `editor-lsp-client` uses `LSPLauncher` / `Launcher` and LSP4J JSON-RPC; stdio stdout is reserved for protocol frames and stderr is drained separately.
+- `editor-lsp` owns session initialization, capability negotiation, shutdown and orchestration.
+- Do not implement a parallel JSON-RPC parser, Content-Length framing, LSP DTO model or method registry.
+- LSP positions use UTF-16 line/character coordinates; document storage remains 64-bit UTF-8 byte-offset based. Convert only through a version-bound mapper.
+- Standard `didOpen` carries complete text. Oversized files must not be materialized just to satisfy LSP; use local Tree-sitter/TSH and explicit large-file degradation unless a separately validated server extension supports bounded streaming.
+
+See [Editor API comprehensive plan](../docs/Development-Plan/editor/EDITOR_API_COMPREHENSIVE_PLAN.md) for the full capability map, lifecycle, mapping, safety, testing and milestones.
 
 ## Sora / Compose boundary
 
@@ -68,7 +82,11 @@ The Sora dependency is consumed through `composite-builds/build-deps/editor`. Th
 
 The presence of Gradle scaffolds or README entries does not mean the module is implemented. Before implementation, reconcile `settings.gradle.kts`, physical directories, Gradle project names, dependency edges and documentation with the target architecture. In particular, the current `editor-ui` and `editor-view` project entries must not be treated as satisfying the target names/constraints until the rename/removal is actually completed.
 
+Current LSP4J foundation in this branch includes public session/transport contracts, UTF-16 ↔ byte-offset mapping, TextEdit transaction mapping, a LSP4J stdio connector, a forwarding LanguageClient, bounded didOpen planning and lifecycle orchestration. This is foundation code, not a claim that all LSP features or the complete editor are finished. Build and automated test results must be checked separately.
+
 ## Related specifications
 
 - [New editor architecture](../docs/Development-Plan/editor/NEW_EDITOR_ARCHITECTURE.md)
+- [Compose Editor API and Sora adapter](../docs/Development-Plan/editor/COMPOSE_EDITOR_API_AND_SORA_ADAPTER.md)
+- [Editor API comprehensive plan](../docs/Development-Plan/editor/EDITOR_API_COMPREHENSIVE_PLAN.md)
 - [Compose BaseActivity specification](../docs/Development-Plan/core/COMPOSE_BASE_ACTIVITY_SPEC.md)
