@@ -15,12 +15,13 @@ object LspTextEditMapper {
     expectedVersion: DocumentVersion = snapshot.version,
     label: String = "LSP workspace edit",
     origin: EditOrigin = EditOrigin.CODE_ACTION,
+    positionEncoding: org.eclipse.lsp4j.PositionEncodingKind = org.eclipse.lsp4j.PositionEncodingKind.UTF16,
   ): EditTransaction {
     require(expectedVersion == snapshot.version) {
       "LSP edit was produced for a stale document snapshot"
     }
 
-    val mapper = LspPositionMapper(snapshot)
+    val mapper = LspPositionMapper(snapshot, positionEncoding)
     val converted = edits.map { edit ->
       TextEdit(
         range = mapper.toEditorRange(edit.range),
