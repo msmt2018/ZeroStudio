@@ -247,3 +247,28 @@ API 和实现必须覆盖路线图中的下列能力族。下列清单表示目�
 - `editor-ui`：仍需实现原生 Compose 编辑器 surface；不允许回退到 View 包装。
 - 100 MiB：仍以现有新文档架构的 Piece Tree + paging + streaming 方案为权威路线，Sora 适配尚未验证。
 - Build/Test/Device/Perf：尚未验证本分支的完整 Gradle 构建和 Android 设备行为。
+
+
+## 11. LSP4J 强制架构补充
+
+LSP 不是可替换的协议后端。ZeroStudio 的 LSP 公共 API、正式客户端、文档同步、能力协商、请求/通知、JSON-RPC 和生命周期必须统一使用 Eclipse LSP4J 1.0.0。
+
+- `editor-api` 通过公开依赖 `libs.common.org.eclipse.lsp4j` 暴露 LSP4J 官方类型；LSP Session/Connection 不复制官方协议 DTO。
+- `editor-lsp-model` 使用 LSP4J `Position`、`Range`、`TextEdit`、`DidOpenTextDocumentParams`、`DidChangeTextDocumentParams` 等类型构建版本化桥接。
+- `editor-lsp-client` 使用 `LSPLauncher.createClientLauncher` 和 LSP4J `Launcher`，不得自写 Content-Length 帧或 JSON-RPC 编解码。
+- `editor-lsp` 负责 initialize/initialized/shutdown/exit 状态编排，并读取 LSP4J `ServerCapabilities` 决定可用功能。
+- LSP4J 的标准坐标是 UTF-16 行/列，ZeroStudio 文档位置仍是 64 位 UTF-8 byte offset；转换必须绑定不可变 DocumentSnapshot 和版本。
+- 标准 `didOpen` 需要完整文本。当前实现为 `maxDocumentSyncBytes` 设置阈值，超过阈值时明确返回 Deferred，不构造完整文本副本。大文件继续使用本地 Tree-sitter/TSH；不能将 100 MiB 文档强制交给标准 LSP full sync。
+- stdio 传输中 stdout 只能用于 LSP4J 协议，stderr 单独读取，避免语言服务器日志破坏协议流。
+
+已落地的基础源文件：
+- `editor-api/lsp/LspContracts.kt`
+- `editor-api/lsp/LspPositionMapper.kt`
+- `editor-api/lsp/LspTextEditMapper.kt`
+- `editor-lsp-client/Lsp4jClientConnector.kt`
+- `editor-lsp-client/ProcessLspTransport.kt`
+- `editor-lsp-client/ForwardingLanguageClient.kt`
+- `editor-lsp-model/LspDocumentSyncAdapter.kt`
+- `editor-lsp/Lsp4jSession.kt` 与 `Lsp4jSessionFactory.kt`
+
+这些文件是第一批 LSP4J 基础实现。Language feature 全量路由、动态注册、WorkspaceEdit 多文件事务、URI/SAF 映射、服务器安全策略、重启管理和完整测试仍按全面计划继续推进。详见 [Editor API comprehensive plan](./EDITOR_API_COMPREHENSIVE_PLAN.md)。
