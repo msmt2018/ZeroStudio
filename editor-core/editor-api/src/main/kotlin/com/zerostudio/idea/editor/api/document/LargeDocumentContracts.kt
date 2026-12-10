@@ -45,7 +45,7 @@ data class DocumentWindow(
   val version: DocumentVersion,
   val requestedRange: TextRange,
   val actualRange: TextRange,
-  val text: CharSequence,
+  val text: String,
   val isComplete: Boolean,
 )
 
