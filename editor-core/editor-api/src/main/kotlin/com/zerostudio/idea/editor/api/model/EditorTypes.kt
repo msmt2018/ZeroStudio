@@ -1,10 +1,14 @@
 package com.zerostudio.idea.editor.api.model
 
 @JvmInline
-value class DocumentId(val value: String)
+value class DocumentId(val value: String) {
+  init { require(value.isNotBlank()) }
+}
 
 @JvmInline
-value class DocumentVersion(val value: Long)
+value class DocumentVersion(val value: Long) {
+  init { require(value >= 0L) }
+}
 
 @JvmInline
 value class TextOffset(val byteOffset: Long) {
@@ -92,5 +96,7 @@ data class EditorViewportState(
   init {
     require(firstVisibleVisualLine >= 0L)
     require(lastVisibleVisualLine >= firstVisibleVisualLine)
+    require(horizontalScrollPx.isFinite() && horizontalScrollPx >= 0f)
+    require(verticalScrollPx.isFinite() && verticalScrollPx >= 0f)
   }
 }
