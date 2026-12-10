@@ -1,0 +1,93 @@
+package com.zerostudio.idea.editor.api.language
+
+import com.zerostudio.idea.editor.api.document.DocumentSnapshot
+import com.zerostudio.idea.editor.api.model.DocumentId
+import com.zerostudio.idea.editor.api.model.DocumentVersion
+import com.zerostudio.idea.editor.api.model.TextRange
+
+/**
+ * Version-pinned input for document outline and symbol extraction.
+ *
+ * The snapshot is borrowed, not owned: providers must not close it. Providers must read through
+ * bounded snapshot APIs and must not materialize an entire large document merely to resolve a
+ * viewport or requested range. A provider may return enclosing symbols whose ranges extend beyond
+ * [requestedRange], but every returned range must remain inside the snapshot's document bounds.
+ */
+data class SymbolResolutionRequest(
+  val snapshot: DocumentSnapshot,
+  val language: LanguageDescriptor,
+  val requestedRange: TextRange? = null,
+  val maxSymbols: Int = DEFAULT_MAX_SYMBOLS,
+  val includeChildren: Boolean = true,
+) {
+  init {
+    require(maxSymbols > 0)
+    requestedRange?.let {
+      require(it.end.byteOffset <= snapshot.byteLength) {
+        "Requested symbol range exceeds the snapshot document length"
+      }
+    }
+  }
+
+  companion object {
+    const val DEFAULT_MAX_SYMBOLS = 100_000
+  }
+}
+
+enum class SymbolResolutionCompleteness {
+  /** The provider completed the requested symbol scope. */
+  COMPLETE,
+
+  /** The provider returned a valid subset because the parser/index has partial coverage. */
+  PARTIAL,
+
+  /** The result was deliberately bounded by maxSymbols or another declared output budget. */
+  TRUNCATED,
+}
+
+/** A symbol result tied to the exact immutable document version that was analyzed. */
+class SymbolResolutionResult(
+  val documentId: DocumentId,
+  val documentVersion: DocumentVersion,
+  val providerId: String,
+  symbols: List<DocumentSymbol>,
+  val completeness: SymbolResolutionCompleteness,
+) {
+  val symbols: List<DocumentSymbol> = symbols.toList()
+
+  init {
+    require(providerId.isNotBlank())
+    require(this.symbols.none { it.name.isBlank() })
+  }
+}
+
+/**
+ * Pluggable local document-symbol provider.
+ *
+ * Implementations normally live in editor-analysis and adapt Tree-sitter/ATS or compiler-backed
+ * language facts to the editor-api DocumentSymbol model. They must preserve source ranges, honor
+ * coroutine cancellation, avoid blocking the caller's dispatcher, and return the input snapshot's
+ * document ID/version. The host rejects stale results before publishing them.
+ */
+interface DocumentSymbolProvider : AutoCloseable {
+  val id: String
+  val supportedLanguages: Set<LanguageId>
+
+  fun supports(language: LanguageDescriptor): Boolean =
+    language.id in supportedLanguages
+
+  suspend fun resolve(request: SymbolResolutionRequest): SymbolResolutionResult
+
+  /** Releases parser pools, indexes and other provider-owned resources. */
+  override fun close()
+}
+
+/**
+ * Host-facing symbol resolution boundary. Implementations select providers by language and
+ * capability, enforce result budgets, and reject results from stale document versions.
+ */
+interface DocumentSymbolResolver : AutoCloseable {
+  suspend fun resolve(request: SymbolResolutionRequest): SymbolResolutionResult?
+
+  override fun close()
+}
