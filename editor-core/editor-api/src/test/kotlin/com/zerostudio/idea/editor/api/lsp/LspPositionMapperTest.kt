@@ -18,13 +18,13 @@ class LspPositionMapperTest {
     val snapshot = StringSnapshot("a😀b\nc")
     val mapper = LspPositionMapper(snapshot)
 
-    val emojiEnd = mapper.toEditorOffset(lspPosition(0, 3))
+    val emojiEnd = mapper.toEditorOffset(lsplspPosition(0, 3))
     assertEquals(5L, emojiEnd.byteOffset)
-    assertEquals(Position(0, 3), mapper.toLspPosition(emojiEnd))
+    assertEquals(lspPosition(0, 3), mapper.toLspPosition(emojiEnd))
 
-    val secondLineStart = mapper.toEditorOffset(lspPosition(1, 0))
+    val secondLineStart = mapper.toEditorOffset(lsplspPosition(1, 0))
     assertEquals(7L, secondLineStart.byteOffset)
-    assertEquals(Position(1, 0), mapper.toLspPosition(secondLineStart))
+    assertEquals(lspPosition(1, 0), mapper.toLspPosition(secondLineStart))
   }
 
   private fun lspPosition(line: Int, character: Int) = Position().apply {
