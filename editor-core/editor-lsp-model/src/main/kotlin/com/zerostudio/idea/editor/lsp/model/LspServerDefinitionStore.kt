@@ -173,5 +173,9 @@ class LspServerDefinitionStore(
 
   companion object {
     const val DEFAULT_MAX_DEFINITION_BYTES = 1024L * 1024L
+
+    /** Standard app-private external-files location: <externalFilesDir>/lsp/servers. */
+    fun defaultDirectory(externalFilesDir: File): File =
+      File(File(externalFilesDir, "lsp"), "servers")
   }
 }
