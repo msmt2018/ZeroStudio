@@ -40,14 +40,24 @@ data class PieceTreeEditReceipt(
   val changedOperationCount: Int,
 )
 
+data class PieceTreeHistoryCheckpoint(
+  /** Monotonic Piece Tree version captured with the history identity. */
+  val documentVersion: Int,
+  /** Opaque state identity captured at the same instant as [documentVersion]. */
+  val position: Long,
+)
+
 data class PieceTreeHistoryState(
   /** Opaque identity of the current committed text state; never an array index. */
   val currentPosition: Long,
+  val savePointPosition: Long?,
   val undoStepCount: Int,
   val redoStepCount: Int,
 ) {
   val canUndo: Boolean get() = undoStepCount > 0
   val canRedo: Boolean get() = redoStepCount > 0
+  val isAtSavePoint: Boolean get() = savePointPosition != null && currentPosition == savePointPosition
+  val isDirty: Boolean get() = !isAtSavePoint
 }
 
 /**
@@ -83,6 +93,7 @@ class PieceTreeDocumentBuffer private constructor(
   private var historyCursor = 0
   private var nextHistoryPosition = 1L
   private var currentHistoryPosition = 0L
+  private var savePointHistoryPosition: Long? = 0L
   @Volatile private var closed = false
 
   val version: Int get() = lock.read { ensureOpen(); buffer.getVersionId() }
@@ -94,6 +105,7 @@ class PieceTreeDocumentBuffer private constructor(
     ensureOpen()
     PieceTreeHistoryState(
       currentPosition = currentHistoryPosition,
+      savePointPosition = savePointHistoryPosition,
       undoStepCount = historyCursor,
       redoStepCount = history.size - historyCursor,
     )
@@ -175,7 +187,10 @@ class PieceTreeDocumentBuffer private constructor(
       // A new edit after undo creates a new branch. Removing the suffix releases its retained
       // Piece Tree slices immediately; no stale redo operation remains reachable.
       while (history.size > historyCursor) {
-        history.removeAt(history.lastIndex)
+        val removed = history.removeAt(history.lastIndex)
+        if (savePointHistoryPosition == removed.afterPosition) {
+          savePointHistoryPosition = null
+        }
       }
       val afterPosition = allocateHistoryPosition()
       history += HistoryEntry(
@@ -216,6 +231,32 @@ class PieceTreeDocumentBuffer private constructor(
   private fun allocateHistoryPosition(): Long {
     check(nextHistoryPosition < Long.MAX_VALUE) { "Piece Tree history position space exhausted" }
     return nextHistoryPosition++
+  }
+
+  /** Captures the exact version/state pair before an asynchronous save starts. */
+  fun captureHistoryCheckpoint(): PieceTreeHistoryCheckpoint = lock.read {
+    ensureOpen()
+    PieceTreeHistoryCheckpoint(
+      documentVersion = buffer.getVersionId(),
+      position = currentHistoryPosition,
+    )
+  }
+
+  /**
+   * Marks the captured state as saved only while that state is still reachable from the cursor.
+   * If the save completed after its redo branch was discarded, the stale checkpoint is rejected.
+   * A newer current document version is allowed: it remains dirty unless it has the same state ID.
+   */
+  fun markSaved(checkpoint: PieceTreeHistoryCheckpoint): Boolean = lock.write {
+    ensureOpen()
+    if (checkpoint.documentVersion < 0 || checkpoint.documentVersion > buffer.getVersionId()) {
+      return@write false
+    }
+    val reachable = checkpoint.position == currentHistoryPosition ||
+      history.any { it.beforePosition == checkpoint.position || it.afterPosition == checkpoint.position }
+    if (!reachable) return@write false
+    savePointHistoryPosition = checkpoint.position
+    true
   }
 
   fun find(
@@ -317,6 +358,7 @@ class PieceTreeDocumentBuffer private constructor(
       history.clear()
       historyCursor = 0
       currentHistoryPosition = 0L
+      savePointHistoryPosition = null
     }
   }
 
