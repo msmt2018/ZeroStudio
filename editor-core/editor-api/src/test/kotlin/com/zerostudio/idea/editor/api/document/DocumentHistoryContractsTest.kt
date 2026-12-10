@@ -22,6 +22,11 @@ class DocumentHistoryContractsTest {
   }
 
   @Test
+  fun historyDepthIsNotArtificiallyCappedByDefault() {
+    assertEquals(Int.MAX_VALUE, DocumentHistoryPolicy().maxSteps)
+  }
+
+  @Test
   fun historyStateTracksSavePointByHistoryPosition() {
     val saved = HistoryPosition(4)
     val state = DocumentHistoryState(
