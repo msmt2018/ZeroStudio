@@ -183,6 +183,7 @@ class CompositeTextEncodingDetectionService(
           evidence = previous.evidence + candidate.evidence,
           bom = if (candidate.bom != TextBom.NONE) candidate.bom else previous.bom,
           isLosslessForSample = previous.isLosslessForSample ?: candidate.isLosslessForSample,
+          isSupported = previous.isSupported || candidate.isSupported,
         )
       }
     }
@@ -196,7 +197,7 @@ class CompositeTextEncodingDetectionService(
     val first = ranked.firstOrNull()
     val second = ranked.getOrNull(1)
     val margin = if (first == null) 0.0 else first.confidence - (second?.confidence ?: 0.0)
-    val canRecommend = first != null &&
+    val canRecommend = first != null && first.isSupported &&
       first.confidence >= options.automaticSelectionThreshold &&
       margin >= options.minimumSelectionMargin
     val bom = ranked.firstOrNull { EncodingDetectionEvidence.BOM in it.evidence }?.bom
