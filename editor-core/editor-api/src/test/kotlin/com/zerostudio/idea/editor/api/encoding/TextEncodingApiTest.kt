@@ -68,6 +68,18 @@ class TextEncodingApiTest {
   }
 
   @Test
+  fun asciiWithoutEvidenceDoesNotForceAnEncodingChoice() = kotlinx.coroutines.runBlocking {
+    val service = CompositeTextEncodingDetectionService(
+      registry,
+      listOf(BomEncodingDetectionProvider()),
+    )
+    val report = service.detect(EncodingDetectionInput("plain ascii".toByteArray(), 11, true))
+    assertTrue(report.candidates.isEmpty())
+    assertNull(report.recommended)
+    assertTrue(report.requiresUserConfirmation)
+  }
+
+  @Test
   fun bomDetectionReportsKnownButUnavailableCodecWithoutSelectingIt() = kotlinx.coroutines.runBlocking {
     val utf8Only = object : TextEncodingProvider {
       override val providerId = "utf8-only"
