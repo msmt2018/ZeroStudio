@@ -32,3 +32,12 @@ Sora's `Content` / `ContentReference` path uses line/column-oriented APIs and mu
 ## Current status
 
 Scaffold only. No Sora capability is marked as wired to the Compose editor yet. Each adapter requires a source audit, an explicit API mapping, unit tests, Android instrumentation and large-file regression coverage.
+
+
+## Cursor adapter
+
+`SoraCursorAdapter` composes Sora's final `io.github.rosemoe.sora.text.Cursor` and maps its local UTF-16 line/column positions through a version-bound `SoraCursorCoordinateMapper` into ZeroStudio's 64-bit UTF-8 byte offsets.
+
+The adapter preserves Sora's left/right selection direction and rejects stale mapper versions. It is intentionally limited to one cursor in a bounded Sora `Content` window. It does not expose Sora types through `editor-api`, does not make Sora `Content` authoritative, and does not claim Sora multi-cursor support. The native `EditorCursorSet` remains the owner of all ZeroStudio cursors; only the primary cursor can be mirrored to Sora's single-cursor API.
+
+Unit tests cover LTR/RTL selection mapping, reverse mapping and stale-version rejection. The adapter's mapper implementation must be supplied by a host that has the correct bounded-window and snapshot coordinate index; it must not calculate global offsets by casting Sora's integer indices.
