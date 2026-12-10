@@ -371,9 +371,9 @@ jobs:
             # `test` covers JVM modules; `testDebugUnitTest` covers Android modules.
             # Composite builds remain independently verified because Gradle does not
             # include their `check` tasks in the root build's task graph.
-            run_gradle main-unit-tests ./gradlew --max-workers=2 --stacktrace test testDebugUnitTest -x signMavenPublication
-            run_gradle build-deps-check ./gradlew -p composite-builds/build-deps --max-workers=2 --stacktrace check -x signMavenPublication
-            run_gradle build-logic-check ./gradlew -p composite-builds/build-logic --max-workers=2 --stacktrace check -x signMavenPublication
+            run_gradle main-unit-tests ./gradlew --max-workers=2 --stacktrace test testDebugUnitTest 
+            run_gradle build-deps-check ./gradlew -p composite-builds/build-deps --max-workers=2 --stacktrace check 
+            run_gradle build-logic-check ./gradlew -p composite-builds/build-logic --max-workers=2 --stacktrace check 
             exit "$status"
           fi
 
