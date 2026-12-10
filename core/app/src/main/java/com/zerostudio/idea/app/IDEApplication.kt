@@ -29,7 +29,6 @@ import com.zerostudio.idea.activities.CrashHandlerActivity
 import com.zerostudio.idea.activities.editor.IDELogcatReader
 import com.zerostudio.idea.buildinfo.BuildInfo
 import dagger.hilt.android.HiltAndroidApp
-import com.zerostudio.idea.editor.schemes.IDEColorSchemeProvider
 import com.zerostudio.idea.eventbus.events.preferences.PreferenceChangeEvent
 import com.zerostudio.idea.events.AppEventsIndex
 import com.zerostudio.idea.events.EditorEventsIndex
@@ -58,8 +57,6 @@ import java.lang.Thread.UncaughtExceptionHandler
 import kotlin.system.exitProcess
 import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.GlobalScope
-import kotlinx.coroutines.launch
 import me.rerere.rikkahub.di.appModule
 import me.rerere.rikkahub.di.dataSourceModule
 import me.rerere.rikkahub.di.repositoryModule
@@ -183,10 +180,6 @@ class IDEApplication : BaseApplication() {
     }
 
     EditorColorScheme.setDefault(SchemeAndroidIDE.newInstance(null))
-
-    GlobalScope.launch(Dispatchers.IO) {
-      IDEColorSchemeProvider.init()
-    }
 
     log.info("IDEApplication onCreate completed in {} ms", System.currentTimeMillis() - bootStart)
   }
