@@ -19,13 +19,18 @@ data class LanguageCapabilities(
   val syntaxHighlighting: Boolean = false,
   val incrementalParsing: Boolean = false,
   val codeCompletion: Boolean = false,
+  val completionResolve: Boolean = false,
   val signatureHelp: Boolean = false,
   val hover: Boolean = false,
+  val documentHighlights: Boolean = false,
+  val selectionRanges: Boolean = false,
   val diagnostics: Boolean = false,
   val documentSymbols: Boolean = false,
   val foldingRanges: Boolean = false,
   val formatting: Boolean = false,
+  val formatOnType: Boolean = false,
   val codeActions: Boolean = false,
+  val codeActionResolve: Boolean = false,
   val semanticTokens: Boolean = false,
   val inlayHints: Boolean = false,
   val codeLens: Boolean = false,
@@ -36,6 +41,7 @@ data class LanguageCapabilities(
   val implementations: Boolean = false,
   val workspaceSymbols: Boolean = false,
   val rename: Boolean = false,
+  val prepareRename: Boolean = false,
 )
 
 data class VersionedRange(
@@ -116,9 +122,32 @@ interface LanguageSession : AutoCloseable {
 
   suspend fun tokenize(range: TextRange, version: DocumentVersion): List<SyntaxToken> = emptyList()
   suspend fun complete(offset: TextOffset, prefix: String, version: DocumentVersion): List<CompletionItem> = emptyList()
+  suspend fun completeList(offset: TextOffset, prefix: String, version: DocumentVersion): CompletionList =
+    CompletionList(complete(offset, prefix, version))
+  suspend fun resolveCompletion(item: CompletionItem, version: DocumentVersion): CompletionItem = item
+  suspend fun hover(offset: TextOffset, version: DocumentVersion): HoverInformation? = null
+  suspend fun signatureHelp(
+    offset: TextOffset,
+    context: SignatureHelpContext,
+    version: DocumentVersion,
+  ): SignatureHelp? = null
+  suspend fun documentHighlights(offset: TextOffset, version: DocumentVersion): List<DocumentHighlight> = emptyList()
+  suspend fun selectionRanges(offsets: List<TextOffset>, version: DocumentVersion): List<SelectionRange> = emptyList()
   suspend fun diagnostics(version: DocumentVersion): List<Diagnostic> = emptyList()
   suspend fun documentSymbols(version: DocumentVersion): List<DocumentSymbol> = emptyList()
   suspend fun foldingRanges(version: DocumentVersion): List<FoldingRange> = emptyList()
   suspend fun format(range: TextRange? = null, version: DocumentVersion): List<TextEditProposal> = emptyList()
+  suspend fun formatOnType(
+    offset: TextOffset,
+    triggerCharacter: String,
+    version: DocumentVersion,
+  ): List<TextEditProposal> = emptyList()
   suspend fun codeActions(range: TextRange, version: DocumentVersion): List<CodeAction> = emptyList()
+  suspend fun resolveCodeAction(action: CodeAction, version: DocumentVersion): CodeAction = action
+  suspend fun prepareRename(offset: TextOffset, version: DocumentVersion): RenamePreparation? = null
+  suspend fun rename(
+    offset: TextOffset,
+    newName: String,
+    version: DocumentVersion,
+  ): com.zerostudio.idea.editor.api.features.WorkspaceEdit? = null
 }
