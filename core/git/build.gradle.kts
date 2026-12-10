@@ -52,13 +52,19 @@ extensions.configure<LibraryExtension> {
     getByName("main") {
       java {
         // AGP 9 exposes Java source directories as a mutable directory set.
-        // Point directly at Git24j's package tree to compile only this library's Java sources.
-        directories.add("src/main/java/com/github/git24j/core")
-        // Sora Editor is provided by the build-deps composite module. Keep only
-        // PuppyGit's local bridge class here; compiling the vendored Sora subset
-        // alongside the composite module creates duplicate classes and API drift.
-        exclude("io/github/rosemoe/sora/**")
-        srcDir("src/main/java/io/github/rosemoe/sora/ppgit")
+        // Replace the default source root with explicit package roots so the
+        // vendored Sora implementation is not compiled alongside build-deps:editor.
+        // Keep the remaining local Java/Kotlin packages and PuppyGit bridge sources.
+        directories.clear()
+        directories.addAll(
+          listOf(
+            "src/main/java/com",
+            "src/main/java/dev",
+            "src/main/java/io/github/rosemoe/sora/ppgit",
+            "src/main/java/me",
+            "src/main/java/org",
+          )
+        )
       }
       jniLibs.srcDir("src/main/jniLibs")
     }
