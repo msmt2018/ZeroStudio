@@ -76,7 +76,7 @@ class Lsp4jSession(
         connection.server.exit()
       } finally {
         connection.close()
-        lifecycle.set(LspConnectionState.STOPPED)
+        lifecycle.set(if (failure == null) LspConnectionState.STOPPED else LspConnectionState.FAILED)
       }
       if (failure != null) throw CompletionException(failure)
       null
