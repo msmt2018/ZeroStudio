@@ -79,7 +79,7 @@ class SyntaxHighlightResult(
     require(grammarVersion == null || grammarVersion.isNotBlank())
     require(profileRevision == null || profileRevision >= 0L)
     require(treeRevision == null || treeRevision >= 0L)
-    require(tokens.all { token ->
+    require(this.tokens.all { token ->
       token.range.start.byteOffset >= requestedRange.start.byteOffset &&
         token.range.end.byteOffset <= requestedRange.end.byteOffset
     }) {
