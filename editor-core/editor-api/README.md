@@ -107,3 +107,12 @@ The production local provider is Windbell TSH from
 capture and style APIs. `editor-api` does not embed a tokenizer, parser, JNI binding,
 TSH runtime or renderer. Large-document requests must use version-stable bounded snapshots
 and preserve global ranges; a truncated result must never be represented as complete.
+
+
+## Document and snapshot resource lifetime
+
+`EditorDocument` is the mutable resource owner and is closeable. `snapshot()` returns an
+immutable, closeable lease bound to one exact document version. Closing a snapshot releases
+its retained storage root without closing the document; snapshots acquired before document
+closure remain readable until individually closed. Logical `byteLength` is measured in
+canonical UTF-8 bytes of decoded document text, not the original file's source encoding.
