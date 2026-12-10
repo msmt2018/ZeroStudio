@@ -25,8 +25,8 @@ data class SignatureHelpContext(
   val isRetrigger: Boolean = false,
 ) {
   init {
-    require(triggerCharacter == null || triggerCharacter.isNotEmpty())
-    require(triggerKind == SignatureTriggerKind.CHARACTER || triggerCharacter == null)
+    require(triggerKind == SignatureTriggerKind.CHARACTER && !triggerCharacter.isNullOrEmpty() ||
+      triggerKind != SignatureTriggerKind.CHARACTER && triggerCharacter == null)
   }
 }
 
@@ -57,7 +57,7 @@ data class SignatureHelp(
   init {
     require(signatures.isNotEmpty())
     require(activeSignature in signatures.indices)
-    require(activeParameter == null || activeParameter >= 0)
+    require(activeParameter == null || activeParameter in signatures[activeSignature].parameters.indices)
   }
 }
 
@@ -83,9 +83,4 @@ data class RenamePreparation(
 data class CompletionList(
   val items: List<CompletionItem>,
   val isIncomplete: Boolean = false,
-)
-
-data class VersionedLanguageResult<T>(
-  val documentVersion: com.zerostudio.idea.editor.api.model.DocumentVersion,
-  val value: T,
 )
