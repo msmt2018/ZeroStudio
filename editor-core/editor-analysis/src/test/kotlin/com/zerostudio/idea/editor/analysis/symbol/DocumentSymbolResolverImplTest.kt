@@ -17,6 +17,8 @@ import com.zerostudio.idea.editor.api.model.TextCoordinate
 import com.zerostudio.idea.editor.api.model.TextCoordinateEncoding
 import com.zerostudio.idea.editor.api.model.TextOffset
 import com.zerostudio.idea.editor.api.model.TextRange
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -58,6 +60,35 @@ class DocumentSymbolResolverImplTest {
 
     assertNull(resolver.resolve(SymbolResolutionRequest(Snapshot(), language)))
     resolver.close()
+  }
+
+  @Test
+  fun closeWaitsForInFlightProviderRequestBeforeReleasingResources() = runBlocking {
+    val entered = CompletableDeferred<Unit>()
+    val resume = CompletableDeferred<Unit>()
+    var closeCount = 0
+    val blocking = object : DocumentSymbolProvider {
+      override val id = "blocking"
+      override val supportedLanguages = setOf(language.id)
+      override suspend fun resolve(request: SymbolResolutionRequest): SymbolResolutionResult {
+        entered.complete(Unit)
+        resume.await()
+        return result(request, id)
+      }
+      override fun close() {
+        closeCount++
+      }
+    }
+    val resolver = DocumentSymbolResolverImpl(listOf(blocking))
+    val request = async { resolver.resolve(SymbolResolutionRequest(Snapshot(), language)) }
+
+    entered.await()
+    resolver.close()
+    assertEquals(0, closeCount)
+
+    resume.complete(Unit)
+    assertEquals("blocking", request.await()?.providerId)
+    assertEquals(1, closeCount)
   }
 
   @Test
