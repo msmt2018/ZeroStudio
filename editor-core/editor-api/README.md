@@ -16,10 +16,10 @@ This module defines ZeroStudio's new editor contracts from scratch. It is intent
 
 | API area | Contracts |
 | --- | --- |
-| model | document identity/version, byte ranges, positions, selections, viewport, extensible source/output charset identity and BOM metadata |
+| model | document identity/version, byte ranges, positions, stable cursor IDs, directional selections, single-/multi-cursor sets, viewport, extensible source/output charset identity and BOM metadata |
 | document | immutable snapshots, bounded text reads, transactions, undo/redo history, save results, fragment leases and encoding-change lifecycle |
 | command | typed editing/navigation commands and execution results |
-| session | editor state, configuration, cursor, viewport and language attachment |
+| session | editor state, configuration, atomic multi-cursor state, viewport and language attachment |
 | language | syntax tokens, completion lists/resolution, hover, signature help, diagnostics, symbols, highlights, selection ranges, folding, formatting/on-type formatting, code actions/resolution, prepare-rename and workspace rename proposals |
 | engine | disjoint supported/experimental/unsupported capability declarations and session creation |
 | encoding | runtime charset registry, pluggable codec providers, bounded detection reports, BOM detection, safe conversion preview and source/output encoding control |
