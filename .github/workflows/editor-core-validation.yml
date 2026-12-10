@@ -59,6 +59,7 @@ jobs:
           ./gradlew --no-daemon --stacktrace \
             :editor-core:editor-api:testDebugUnitTest \
             :editor-core:document-model:testDebugUnitTest \
+            :editor-core:document-storage:testDebugUnitTest \
             :editor-core:document-paging:testDebugUnitTest \
             :editor-core:editor-lsp-model:testDebugUnitTest \
             :editor-core:editor-lsp-client:testDebugUnitTest \
