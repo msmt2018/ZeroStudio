@@ -78,26 +78,49 @@ data class TextEdit(
   val replacement: String,
 )
 
-data class EditTransaction(
+class EditTransaction(
   val expectedVersion: DocumentVersion,
-  val edits: List<TextEdit>,
+  edits: List<TextEdit>,
   val label: String? = null,
   val origin: EditOrigin = EditOrigin.USER,
 ) {
+  /** A defensive, deterministic copy; callers cannot mutate the transaction after validation. */
+  val edits: List<TextEdit> = edits.sortedWith(
+    compareBy<TextEdit> { it.range.start.byteOffset }
+      .thenBy { it.range.end.byteOffset },
+  )
+
   init {
-    require(edits.isNotEmpty())
-    val ordered = edits.sortedBy { it.range.start.byteOffset }
-    for (index in 1 until ordered.size) {
-      val previous = ordered[index - 1].range
-      val current = ordered[index].range
+    require(this.edits.isNotEmpty())
+    for (index in 1 until this.edits.size) {
+      val previous = this.edits[index - 1].range
+      val current = this.edits[index].range
       require(previous.end.byteOffset <= current.start.byteOffset) {
         "Edit ranges must be non-overlapping"
       }
-      require(!(previous.isEmpty && current.isEmpty && previous.start == current.start)) {
-        "Multiple insertions at the same offset have ambiguous order"
+      require(previous.start != current.start || (!previous.isEmpty && !current.isEmpty).not()) {
+        "Edits sharing a start offset are ambiguous"
       }
     }
   }
+
+  override fun equals(other: Any?): Boolean =
+    other is EditTransaction &&
+      expectedVersion == other.expectedVersion &&
+      edits == other.edits &&
+      label == other.label &&
+      origin == other.origin
+
+  override fun hashCode(): Int {
+    var result = expectedVersion.hashCode()
+    result = 31 * result + edits.hashCode()
+    result = 31 * result + (label?.hashCode() ?: 0)
+    result = 31 * result + origin.hashCode()
+    return result
+  }
+
+  override fun toString(): String =
+    "EditTransaction(expectedVersion=$expectedVersion, edits=$edits, label=$label, origin=$origin)"
 }
 
 enum class EditOrigin {
