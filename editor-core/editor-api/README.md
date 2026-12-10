@@ -50,6 +50,26 @@ Sora's current document and coordinate model must be audited before being used a
 
 This table is an audit checklist, not a claim that every row has already been implemented.
 
+## Capability coverage planned by contract
+
+The API is intended to cover the capability domains in `docs/Development-Plan/editor/EDITOR_FEATURES_AND_ATS_ROADMAP.md`:
+
+| Domain | Contract surface |
+| --- | --- |
+| Text input and editing | document transactions, typed commands, multiple selections/cursors, IME state, hardware-keyboard commands, indentation, pair insertion and clipboard operations |
+| Cursor and selection | byte-offset selections, UTF-16 position conversion, rectangular selection, selection expansion and navigation commands |
+| Viewport and presentation | viewport state, visual-line coordinates, line-number/wrap/folding configuration, decorations and minimap capability |
+| Document reliability | 64-bit offsets, versioned snapshots, undo/redo, streaming save result, encoding/EOL metadata, external-change and recovery extension points |
+| Search and replace | literal/regex/case/whole-word query options, next/all matches and versioned result ranges |
+| Diff and merge foundation | versioned diff hunks and coordinate ranges; three-way merge remains a follow-up contract |
+| Language intelligence | syntax tokens, completion, signature help, hover, diagnostics, symbols, folding, formatting, code actions and semantic token extension points |
+| Navigation | definition, declaration, references, implementations and workspace symbol search |
+| Refactoring | preview-first rename/extract/organize-imports, multi-document version checks and atomic workspace edit proposals |
+| Editor extensions | language providers, command handlers, snippets, keymaps, inlay hints, code lens and custom decorations |
+| IDE integration | LSP, project index, build/test/debug, Git, terminal and workspace services remain separate providers; the editor API only defines the editor-facing boundary |
+
+Not every item above has a concrete implementation in this first API slice. A feature must not be advertised as available until its provider is wired and its behavior is tested.
+
 ## Initial implementation status
 
 This first API slice establishes stable primitives and extension contracts only. It does not claim that the document engine, Sora adapter, Compose renderer, IME pipeline, language services, or large-file behavior are complete. Each feature must later pass source audit, wiring, unit tests, Android instrumentation, and performance validation.
