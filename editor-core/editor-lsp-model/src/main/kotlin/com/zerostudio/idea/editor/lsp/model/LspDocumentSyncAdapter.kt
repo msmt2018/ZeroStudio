@@ -37,15 +37,13 @@ object LspDocumentSyncAdapter {
     languageId: String,
     snapshot: DocumentSnapshot,
     maxBytes: Long,
-    mode: LspDocumentSyncMode = LspDocumentSyncMode.INCREMENTAL,
   ): LspDocumentOpenPlan {
     require(uri.isNotBlank())
     require(languageId.isNotBlank())
     require(maxBytes > 0L)
 
-    if (mode == LspDocumentSyncMode.NONE) {
-      return LspDocumentOpenPlan.Deferred("Language server negotiated no text document synchronization")
-    }
+    // openClose is negotiated independently from change synchronization. The caller only invokes
+    // this method when openClose=true, including the valid NONE + openClose combination.
     if (snapshot.byteLength > maxBytes) {
       return LspDocumentOpenPlan.Deferred(
         "Document is ${snapshot.byteLength} bytes; configured LSP full-sync limit is $maxBytes bytes",
