@@ -25,7 +25,7 @@ plugins {
 android { namespace = "${BuildConfig.packageName}.common" }
 
 dependencies {
-  api(libs.common.editor)
+  api(projects.editorCore.soraEditor)
   api(libs.common.lang3)
   api(libs.common.utilcode)
   api(libs.google.guava)
