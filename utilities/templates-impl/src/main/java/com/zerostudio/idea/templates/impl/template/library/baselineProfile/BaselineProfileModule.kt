@@ -24,72 +24,55 @@ private const val UIAUTOMATOR_VERSION = "2.3.0"
 private const val PROFILEINSTALLER_VERSION = "1.4.1"
 
 /**
- * Adds a `:baselineprofile` library module to the project.
+ * Adds a `:baselineprofile` module.
  *
- * Behaviour:
- *  - Marks the project as having a baseline profile module, which causes
- *    [com.zerostudio.idea.templates.base.ProjectTemplateBuilder.generateToml]
- *    to also emit the `android-test` and `baselineprofile` plugin aliases.
- *  - Registers the benchmark-related dependencies so they show up in
- *    `gradle/libs.versions.toml`.
- *  - Writes an empty `AndroidManifest.xml` (only `<manifest />`) and the
- *    module-specific `build.gradle[.kts]` source code.
- *  - Generates `BaselineProfileGenerator` and `StartupBenchmarks` source files
- *    under `src/main/java`.
+ * Project and default-module data are intentionally resolved by the deferred provider:
+ * template builders are configured before `setupRootProjectParams` initializes those values.
  */
 internal inline fun ProjectTemplateBuilder.addBaselineProfileModule(
     name: String = ":baselineprofile",
     crossinline block: AndroidModuleTemplateBuilder.() -> Unit = {},
 ) {
-  // 提前收集项目级参数，用于模块数据
-  val projectData = data
-  // ProjectTemplateData contains root-project settings; the application package belongs
-  // to the default module data exposed by ProjectTemplateBuilder.
-  val appPackageName = defaultModuleData.packageName
-  val moduleData =
-      ModuleTemplateData(
-          name = name,
-          appName = null,
-          // baselineprofile 模块的 namespace 与 app 共享一个 packageName（保持一致，便于生成器中引用）
-          packageName = "${appPackageName}.baselineprofile",
-          projectDir = projectData.moduleNameToDir(name),
-          type = ModuleType.AndroidLibrary,
-          language = Language.Kotlin,
-          useKts = projectData.useKts,
-          useToml = projectData.useToml,
-          minSdk = Sdk.Lollipop,
-          // 与 project 一致：
-          ndkVersion = projectData.ndkVersion,
-          cmakeVersion = projectData.cmakeVersion,
-      )
+  val projectBuilder = this
 
   androidLibraryModule(
       name = name,
-      moduleData = moduleData,
+      moduleDataProvider = {
+        val projectData = projectBuilder.data
+        val appPackageName = projectBuilder.defaultModuleData.packageName
+        ModuleTemplateData(
+            name = name,
+            appName = null,
+            packageName = "$appPackageName.baselineprofile",
+            projectDir = projectData.moduleNameToDir(name),
+            type = ModuleType.AndroidLibrary,
+            language = Language.Kotlin,
+            useKts = projectData.useKts,
+            useToml = projectData.useToml,
+            minSdk = Sdk.Lollipop,
+            ndkVersion = projectData.ndkVersion,
+            cmakeVersion = projectData.cmakeVersion,
+        )
+      },
   ) {
-    // 标记此模块为 baseline profile 模块 -> 自动通知项目模板需要 baselineprofile 相关插件
     isBaselineProfileModule = true
 
-    // 自定义 postRecipe：写入空 manifest、build.gradle[.kts] 以及源代码
     postRecipe = {
-      // .gitignore
-      gitignore()
+      val projectData = projectBuilder.data
+      val appPackageName = projectBuilder.defaultModuleData.packageName
 
-      // 1) 写入空 AndroidManifest.xml（只有 <manifest />）
+      gitignore()
       executor.save(
           """<?xml version="1.0" encoding="utf-8"?>
 <manifest />
 """,
           manifestFile(),
       )
-
-      // 2) 写入模块级 build.gradle[.kts]
       executor.save(
-          if (data.useKts) baselineProfileKtDsl(projectData) else baselineProfileGroovyDsl(projectData),
+          if (data.useKts) baselineProfileKtDsl(projectData)
+          else baselineProfileGroovyDsl(projectData),
           buildGradleFile(),
       )
-
-      // 3) 生成源代码：BaselineProfileGenerator / StartupBenchmarks
       sources {
         writeKtSrc(
             data.packageName,
@@ -104,9 +87,6 @@ internal inline fun ProjectTemplateBuilder.addBaselineProfileModule(
       }
     }
 
-    // —— 依赖注册 ——
-    // 使用 parseDependency 让 DSL/toml 自动按别名写入 libs.versions.toml
-    // versionRefName 与已有 toml 的 [versions] 段命名保持一致，避免生成新的别名
     addDependency(
         parseDependency(
             "androidx.benchmark:benchmark-macro-junit4:$BENCHMARK_MACRO_JUNIT4_VERSION",
@@ -135,6 +115,6 @@ internal inline fun ProjectTemplateBuilder.addBaselineProfileModule(
             versionRefName = "uiautomator",
         ),
     )
-block()
+    block()
   }
 }
