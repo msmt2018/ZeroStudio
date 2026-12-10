@@ -3,6 +3,8 @@ package com.zerostudio.idea.editor.api.language
 import com.zerostudio.idea.editor.api.model.DocumentId
 import com.zerostudio.idea.editor.api.model.DocumentVersion
 import com.zerostudio.idea.editor.api.model.TextRange
+import java.util.Collections
+import java.util.LinkedHashSet
 
 /**
  * Describes how much of a requested syntax range was analyzed.
@@ -38,7 +40,7 @@ data class SyntaxHighlightRequest(
 }
 
 /**
- * A syntax result is valid only for the exact document version and requested range.
+ * Immutable syntax output for one exact document version and requested range.
  *
  * Token ranges may overlap because nested scopes and embedded languages can contribute
  * independent captures. Consumers must preserve [completeness] and diagnostics rather than
@@ -57,15 +59,20 @@ class SyntaxHighlightResult(
   val profileRevision: Long? = null,
   val treeRevision: Long? = null,
 ) {
-  val tokens: List<SyntaxToken> = tokens.map { token ->
-    token.copy(modifiers = token.modifiers.toSet())
-  }
-  val diagnostics: List<Diagnostic> = diagnostics.map { diagnostic ->
-    diagnostic.copy(
-      tags = diagnostic.tags.toSet(),
-      relatedInformation = diagnostic.relatedInformation.toList(),
-    )
-  }
+  /** Unmodifiable snapshots; caller-owned collections are never retained. */
+  val tokens: List<SyntaxToken> = Collections.unmodifiableList(
+    tokens.map { token ->
+      token.copy(modifiers = Collections.unmodifiableSet(LinkedHashSet(token.modifiers)))
+    },
+  )
+  val diagnostics: List<Diagnostic> = Collections.unmodifiableList(
+    diagnostics.map { diagnostic ->
+      diagnostic.copy(
+        tags = Collections.unmodifiableSet(LinkedHashSet(diagnostic.tags)),
+        relatedInformation = Collections.unmodifiableList(diagnostic.relatedInformation.toList()),
+      )
+    },
+  )
 
   /** False for late results produced for another request/version/range. */
   fun isFor(request: SyntaxHighlightRequest): Boolean =
@@ -84,6 +91,12 @@ class SyntaxHighlightResult(
         token.range.end.byteOffset <= requestedRange.end.byteOffset
     }) {
       "Syntax token ranges must be contained in the requested range"
+    }
+    require(this.diagnostics.all { diagnostic ->
+      diagnostic.range.start.byteOffset >= requestedRange.start.byteOffset &&
+        diagnostic.range.end.byteOffset <= requestedRange.end.byteOffset
+    }) {
+      "Syntax diagnostic ranges must be contained in the requested range"
     }
   }
 }
