@@ -141,6 +141,22 @@ data class EditResult(
   val changedRanges: List<TextRange>,
 )
 
+sealed interface EditApplyResult {
+  data class Applied(val change: EditResult) : EditApplyResult
+  data class VersionConflict(
+    val expectedVersion: DocumentVersion,
+    val currentVersion: DocumentVersion,
+  ) : EditApplyResult
+  data class Rejected(val reason: String) : EditApplyResult
+  data class Failed(val cause: Throwable) : EditApplyResult
+}
+
+sealed interface HistoryOperationResult {
+  data class Applied(val version: DocumentVersion) : HistoryOperationResult
+  data class Unavailable(val currentVersion: DocumentVersion) : HistoryOperationResult
+  data class Failed(val cause: Throwable) : HistoryOperationResult
+}
+
 interface EditorDocument {
   val id: DocumentId
   val version: DocumentVersion
@@ -148,12 +164,19 @@ interface EditorDocument {
   val byteLength: Long
   val lineCount: Long
   val isDirty: Boolean
+  val canUndo: Boolean
+  val canRedo: Boolean
 
+  /** Returns an immutable snapshot captured atomically at one document version. */
   fun snapshot(): DocumentSnapshot
+
+  /** Listener notifications are published only after a committed transaction is visible. */
   fun addChangeListener(listener: DocumentChangeListener): DocumentChangeSubscription
-  suspend fun apply(transaction: EditTransaction): EditResult
-  suspend fun undo(): Boolean
-  suspend fun redo(): Boolean
+
+  /** Version conflicts and validation failures are values, not implicit exceptions. */
+  suspend fun apply(transaction: EditTransaction): EditApplyResult
+  suspend fun undo(): HistoryOperationResult
+  suspend fun redo(): HistoryOperationResult
   suspend fun save(): SaveResult
 }
 
