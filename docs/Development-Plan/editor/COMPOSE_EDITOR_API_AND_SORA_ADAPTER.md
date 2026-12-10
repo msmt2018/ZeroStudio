@@ -257,7 +257,8 @@ LSP 不是可替换的协议后端。ZeroStudio 的 LSP 公共 API、正式客�
 - `editor-lsp-model` 使用 LSP4J `Position`、`Range`、`TextEdit`、`DidOpenTextDocumentParams`、`DidChangeTextDocumentParams` 等类型构建版本化桥接。
 - `editor-lsp-client` 使用 `LSPLauncher.createClientLauncher` 和 LSP4J `Launcher`，不得自写 Content-Length 帧或 JSON-RPC 编解码。
 - `editor-lsp` 负责 initialize/initialized/shutdown/exit 状态编排，并读取 LSP4J `ServerCapabilities` 决定可用功能。
-- LSP4J 的标准坐标是 UTF-16 行/列，ZeroStudio 文档位置仍是 64 位 UTF-8 byte offset；转换必须绑定不可变 DocumentSnapshot 和版本。
+- LSP4J 的标准坐标在当前实现中明确协商为 UTF-16 行/列，ZeroStudio 文档位置仍是 64 位 UTF-8 byte offset；非 UTF-16 服务端初始化会失败，转换必须绑定不可变 DocumentSnapshot 和版本。
+- 文档同步从 LSP4J ServerCapabilities 解析 NONE/FULL/INCREMENTAL、openClose、save；FULL 使用受限 post-edit 快照，INCREMENTAL 使用倒序范围编辑。
 - 标准 `didOpen` 需要完整文本。当前实现为 `maxDocumentSyncBytes` 设置阈值，超过阈值时明确返回 Deferred，不构造完整文本副本。大文件继续使用本地 Tree-sitter/TSH；不能将 100 MiB 文档强制交给标准 LSP full sync。
 - stdio 传输中 stdout 只能用于 LSP4J 协议，stderr 单独读取，避免语言服务器日志破坏协议流。
 
@@ -271,7 +272,7 @@ LSP 不是可替换的协议后端。ZeroStudio 的 LSP 公共 API、正式客�
 - `editor-lsp-client/Lsp4jClientConnector.kt`
 - `editor-lsp-client/ProcessLspTransport.kt`
 - `editor-lsp-client/ForwardingLanguageClient.kt`
-- `editor-lsp-model/LspDocumentSyncAdapter.kt`
+- `editor-lsp-model/LspDocumentSyncAdapter.kt` 与 `LspDocumentSyncSettingsResolver.kt`
 - `editor-lsp/Lsp4jSession.kt` 与 `Lsp4jSessionFactory.kt`
 - `editor-lsp/LspDocumentSyncCoordinator.kt`、`LspSessionRegistry.kt`、`LspRequestRegistry.kt`
 - `editor-api/src/test/.../LspPositionMapperTest.kt`：UTF-8 byte offset / UTF-16 position 往返测试源码
