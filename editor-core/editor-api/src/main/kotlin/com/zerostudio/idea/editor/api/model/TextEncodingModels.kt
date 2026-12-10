@@ -54,6 +54,7 @@ data class DocumentEncodingState(
       detectionConfidence in 0.0..1.0)
   }
 
-  val requiresTranscoding: Boolean get() = sourceEncoding != outputEncoding ||
-    sourceBom != outputBom
+  val requiresTranscoding: Boolean get() =
+    !sourceEncoding.canonicalName.equals(outputEncoding.canonicalName, ignoreCase = true) ||
+      sourceBom != outputBom
 }
