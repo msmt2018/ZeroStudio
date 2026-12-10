@@ -1,0 +1,118 @@
+package com.zerostudio.idea.editor.api.language
+
+import com.zerostudio.idea.editor.api.model.DocumentVersion
+import com.zerostudio.idea.editor.api.model.TextRange
+
+@JvmInline
+value class LanguageId(val value: String)
+
+data class LanguageDescriptor(
+  val id: LanguageId,
+  val displayName: String,
+  val fileExtensions: Set<String> = emptySet(),
+  val mimeTypes: Set<String> = emptySet(),
+  val aliases: Set<String> = emptySet(),
+)
+
+data class LanguageCapabilities(
+  val syntaxHighlighting: Boolean = false,
+  val incrementalParsing: Boolean = false,
+  val codeCompletion: Boolean = false,
+  val signatureHelp: Boolean = false,
+  val hover: Boolean = false,
+  val diagnostics: Boolean = false,
+  val documentSymbols: Boolean = false,
+  val foldingRanges: Boolean = false,
+  val formatting: Boolean = false,
+  val codeActions: Boolean = false,
+  val semanticTokens: Boolean = false,
+  val definition: Boolean = false,
+  val references: Boolean = false,
+  val implementations: Boolean = false,
+  val rename: Boolean = false,
+)
+
+data class VersionedRange(
+  val documentVersion: DocumentVersion,
+  val range: TextRange,
+)
+
+data class SyntaxToken(
+  val range: TextRange,
+  val scope: String,
+  val modifiers: Set<String> = emptySet(),
+)
+
+data class CompletionItem(
+  val label: String,
+  val insertText: String = label,
+  val detail: String? = null,
+  val documentation: String? = null,
+  val sortText: String? = null,
+  val filterText: String? = null,
+  val kind: CompletionKind = CompletionKind.TEXT,
+  val replaceRange: TextRange? = null,
+)
+
+enum class CompletionKind {
+  TEXT, METHOD, FUNCTION, CONSTRUCTOR, FIELD, VARIABLE, CLASS, INTERFACE,
+  MODULE, PROPERTY, KEYWORD, SNIPPET, FILE, CONSTANT, ENUM, OPERATOR,
+}
+
+data class Diagnostic(
+  val range: TextRange,
+  val message: String,
+  val severity: DiagnosticSeverity,
+  val source: String? = null,
+  val code: String? = null,
+  val tags: Set<String> = emptySet(),
+)
+
+enum class DiagnosticSeverity { ERROR, WARNING, INFORMATION, HINT }
+
+data class DocumentSymbol(
+  val name: String,
+  val kind: SymbolKind,
+  val range: TextRange,
+  val selectionRange: TextRange,
+  val children: List<DocumentSymbol> = emptyList(),
+  val detail: String? = null,
+)
+
+enum class SymbolKind {
+  FILE, MODULE, PACKAGE, NAMESPACE, CLASS, INTERFACE, ENUM, STRUCT,
+  METHOD, FUNCTION, CONSTRUCTOR, FIELD, PROPERTY, VARIABLE, CONSTANT,
+  ENUM_MEMBER, OPERATOR, TYPE_PARAMETER, REGION,
+}
+
+data class FoldingRange(
+  val range: TextRange,
+  val kind: String? = null,
+  val collapsedText: String? = null,
+)
+
+data class TextEditProposal(
+  val range: TextRange,
+  val newText: String,
+)
+
+data class CodeAction(
+  val title: String,
+  val kind: String? = null,
+  val edits: List<TextEditProposal> = emptyList(),
+  val commandId: String? = null,
+  val isPreferred: Boolean = false,
+)
+
+interface LanguageSession : AutoCloseable {
+  val descriptor: LanguageDescriptor
+  val capabilities: LanguageCapabilities
+
+  suspend fun tokenize(range: TextRange): List<SyntaxToken> = emptyList()
+  suspend fun complete(offset: Long, prefix: String): List<CompletionItem> = emptyList()
+  suspend fun diagnostics(): List<Diagnostic> = emptyList()
+  suspend fun documentSymbols(): List<DocumentSymbol> = emptyList()
+  suspend fun foldingRanges(): List<FoldingRange> = emptyList()
+  suspend fun format(range: TextRange? = null): List<TextEditProposal> = emptyList()
+  suspend fun codeActions(range: TextRange): List<CodeAction> = emptyList()
+}
