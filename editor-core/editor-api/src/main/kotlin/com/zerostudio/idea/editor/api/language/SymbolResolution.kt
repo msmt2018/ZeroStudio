@@ -79,6 +79,8 @@ class SymbolResolutionResult(
  */
 interface DocumentSymbolProvider : AutoCloseable {
   val id: String
+  /** Higher values are selected before lower-priority providers for the same language. */
+  val priority: Int get() = 0
   val supportedLanguages: Set<LanguageId>
 
   fun supports(language: LanguageDescriptor): Boolean =
