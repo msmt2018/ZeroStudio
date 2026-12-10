@@ -26,6 +26,16 @@ enum class CursorAffinity {
   DOWNSTREAM,
 }
 
+/** A preferred vertical-navigation column with an explicit coordinate unit. */
+data class PreferredColumn(
+  val value: Long,
+  val encoding: TextCoordinateEncoding,
+) {
+  init {
+    require(value >= 0L) { "Preferred column must be non-negative" }
+  }
+}
+
 /**
  * One logical caret or selection.
  *
@@ -34,20 +44,17 @@ enum class CursorAffinity {
  * UTF-8 byte coordinate space and must be validated against a document snapshot before use.
  *
  * [preferredColumn] is retained by vertical-navigation commands so moving through short lines
- * does not destroy the user's intended column. It is expressed in the session's configured
- * logical column unit, not pixels.
+ * does not destroy the user's intended column. Its UTF-8/UTF-16/UTF-32 unit is explicit and it is
+ * never interpreted as a global document offset or a pixel coordinate.
  */
 data class EditorCursor(
   val id: EditorCursorId,
   val anchor: TextOffset,
   val active: TextOffset,
   val affinity: CursorAffinity = CursorAffinity.DOWNSTREAM,
-  val preferredColumn: Long? = null,
+  val preferredColumn: PreferredColumn? = null,
 ) {
   init {
-    require(preferredColumn == null || preferredColumn >= 0L) {
-      "Preferred column must be non-negative"
-    }
   }
 
   val range: TextRange
@@ -189,7 +196,6 @@ class EditorCursorSet(
       val range = cursor.range
       val overlaps = group.isNotEmpty() && (
         range.start.byteOffset < groupEnd ||
-          (range.isEmpty && group.any { it.isCollapsed && it.active == range.start }) ||
           group.any { it.isCollapsed && it.active == range.start }
         )
       if (!overlaps) flush()
