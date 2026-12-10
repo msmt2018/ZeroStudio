@@ -573,3 +573,16 @@ Added `SyntaxHighlightingApiTest` for range containment, version metadata and po
 execution budgets. These tests are source-only until the current validation workflow runs.
 The API contract is API; TSH adapter, engine lifecycle, profile/grammar loading, incremental
 parse/capture invalidation and rendering integration remain SPEC/NOT IMPLEMENTED.
+
+
+## 15. Document snapshot and owner lifetime contract (2026-12-11)
+
+The public document API now makes storage ownership explicit:
+- `DocumentSnapshot` is an immutable, closeable lease on one exact document version.
+- Snapshot close is idempotent, releases only the retained storage root, and must not close the owning document.
+- Reads and coordinate lookups after snapshot closure must be rejected.
+- `EditorDocument` is an `AutoCloseable` owner; close releases document-owned storage, listeners and background resources.
+- Snapshots acquired before document close remain readable until their own close.
+- `DocumentSnapshot.byteLength` is explicitly the logical UTF-8 byte length of decoded text, independent of the source file's on-disk charset.
+
+This is a lifecycle contract, not an implementation claim. The Piece Tree-backed EditorDocument and retained-root lease implementation remain pending.
