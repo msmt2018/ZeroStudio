@@ -25,7 +25,10 @@ class LspPositionMapper(private val snapshot: DocumentSnapshot) {
     require(position.line <= Int.MAX_VALUE.toLong()) {
       "Document line exceeds the LSP4J Position integer range"
     }
-    return Position(position.line.toInt(), position.columnUtf16)
+    return Position().apply {
+      line = position.line.toInt()
+      character = position.columnUtf16
+    }
   }
 
   suspend fun toEditorRange(range: org.eclipse.lsp4j.Range):
@@ -38,8 +41,8 @@ class LspPositionMapper(private val snapshot: DocumentSnapshot) {
 
   suspend fun toLspRange(
     range: com.zerostudio.idea.editor.api.model.TextRange,
-  ): org.eclipse.lsp4j.Range = org.eclipse.lsp4j.Range(
-    toLspPosition(range.start),
-    toLspPosition(range.end),
-  )
+  ): org.eclipse.lsp4j.Range = org.eclipse.lsp4j.Range().apply {
+    start = toLspPosition(range.start)
+    end = toLspPosition(range.end)
+  }
 }
