@@ -115,7 +115,7 @@ class SoraContentCursorCoordinateMapper(
     var byteCount = 0L
     var utf16Column = 0
     var index = 0
-    while (index < endExclusive) {
+    while (index < text.length) {
       if (byteCount == byteOffset) return utf16Column
 
       val first = text[index]
@@ -123,7 +123,7 @@ class SoraContentCursorCoordinateMapper(
       val utf16Width: Int
       when {
         Character.isHighSurrogate(first) -> {
-          require(index + 1 < endExclusive && Character.isLowSurrogate(text[index + 1])) {
+          require(index + 1 < text.length && Character.isLowSurrogate(text[index + 1])) {
             "Sora Content contains an unpaired high surrogate"
           }
           codePoint = Character.toCodePoint(first, text[index + 1])
@@ -162,13 +162,13 @@ class SoraContentCursorCoordinateMapper(
     require(isUnicodeScalarBoundary(text, endExclusive)) { "UTF-16 limit splits a surrogate pair" }
     var bytes = 0L
     var index = 0
-    while (index < text.length) {
+    while (index < endExclusive) {
       val first = text[index]
       val codePoint: Int
       val width: Int
       when {
         Character.isHighSurrogate(first) -> {
-          require(index + 1 < text.length && Character.isLowSurrogate(text[index + 1])) {
+          require(index + 1 < endExclusive && Character.isLowSurrogate(text[index + 1])) {
             "Sora Content contains an unpaired high surrogate"
           }
           codePoint = Character.toCodePoint(first, text[index + 1])
