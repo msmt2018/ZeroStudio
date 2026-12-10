@@ -27,9 +27,14 @@ data class LanguageCapabilities(
   val formatting: Boolean = false,
   val codeActions: Boolean = false,
   val semanticTokens: Boolean = false,
+  val inlayHints: Boolean = false,
+  val codeLens: Boolean = false,
+  val quickFixes: Boolean = false,
   val definition: Boolean = false,
+  val declaration: Boolean = false,
   val references: Boolean = false,
   val implementations: Boolean = false,
+  val workspaceSymbols: Boolean = false,
   val rename: Boolean = false,
 )
 
