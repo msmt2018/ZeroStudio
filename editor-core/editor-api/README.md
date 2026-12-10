@@ -16,13 +16,13 @@ This module defines ZeroStudio's new editor contracts from scratch. It is intent
 
 | API area | Contracts |
 | --- | --- |
-| model | document identity/version, byte ranges, positions, selections, viewport and encoding metadata |
-| document | immutable snapshots, bounded text reads, transactions, undo/redo and save results |
+| model | document identity/version, byte ranges, positions, selections, viewport, extensible source/output charset identity and BOM metadata |
+| document | immutable snapshots, bounded text reads, transactions, undo/redo, save results and encoding-change lifecycle |
 | command | typed editing/navigation commands and execution results |
 | session | editor state, configuration, cursor, viewport and language attachment |
 | language | syntax tokens, completion lists/resolution, hover, signature help, diagnostics, symbols, highlights, selection ranges, folding, formatting/on-type formatting, code actions/resolution, prepare-rename and workspace rename proposals |
 | engine | disjoint supported/experimental/unsupported capability declarations and session creation |
-| extension | language and command extension points |
+| encoding | runtime charset registry, pluggable codec providers, bounded detection reports, BOM detection, safe conversion preview and source/output encoding control |\n| extension | language, command, charset and detector extension points |
 
 ## Sora integration boundary
 
@@ -73,3 +73,21 @@ Not every item above has a concrete implementation in this first API slice. A fe
 ## Initial implementation status
 
 This first API slice establishes stable primitives and extension contracts only. It does not claim that the document engine, Sora adapter, Compose renderer, IME pipeline, language services, or large-file behavior are complete. Each feature must pass source audit, wiring, unit tests, Android instrumentation, and performance validation. Language feature calls carry a document version; consumers must discard results when the active document version no longer matches. The language contract includes completion resolve, hover, signature help, document highlights, selection ranges, format-on-type, code-action resolve, prepare-rename and workspace rename proposals.
+
+
+## Text encoding architecture
+
+Text encoding is an extensible subsystem, not a closed enum. The legacy `TextEncoding` enum remains as a compatibility projection for existing callers; new code must use `TextEncodingId` and `DocumentEncodingState`.
+
+- `TextEncodingId` stores a canonical charset name. It is not limited to a predefined set.
+- `TextEncodingRegistry` exposes canonical names, aliases, codec lookup and ambiguity handling.
+- `PlatformCharsetProvider` discovers every `java.nio.charset.Charset` registered by the active Android/JVM runtime.
+- `TextEncodingProvider` allows host applications to add ICU, vendor, legacy, stateful and custom codecs. A name without a real codec is not reported as usable.
+- `EncodingDetectionInput` owns a defensive copy of a bounded byte sample (maximum 1 MiB); it never requires loading a complete large file for detection.
+- `EncodingDetectionProvider` is pluggable. The built-in BOM detector recognizes UTF-8/16/32 BOM signatures, including when a platform codec is unavailable. Statistical and language-aware detectors are separate providers.
+- `EncodingDetectionReport` returns ranked candidates, confidence, evidence, BOM, codec availability and whether user confirmation is required. Ambiguous no-BOM input is not silently assigned a charset.
+- `DocumentEncodingState` tracks source decoding charset separately from output serialization charset, including source/output BOM and detection provenance.
+- `DocumentEncodingController` provides preview/apply contracts for reinterpreting original bytes or changing output encoding while preserving Unicode text. The default policies reject invalid byte sequences and unmappable characters; replacement requires explicit opt-in.
+- Conversion implementations must stream through codecs, preserve document version checks, and report estimated output size and lossy conversion counts. They must not materialize the complete 100 MiB document.
+
+The registry can expose every charset available to the active runtime, but it cannot manufacture codecs that Android does not ship. Full international legacy-encoding coverage therefore requires additional real codec providers in the host/runtime. Detection and decoding are separate: a detector may identify an encoding for which the current device has no decoder, and the API represents that state explicitly.
