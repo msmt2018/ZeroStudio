@@ -1,0 +1,91 @@
+package com.zerostudio.idea.editor.api.language
+
+import com.zerostudio.idea.editor.api.model.DocumentId
+import com.zerostudio.idea.editor.api.model.DocumentVersion
+import com.zerostudio.idea.editor.api.model.TextRange
+
+/**
+ * Describes how much of a requested syntax range was analyzed.
+ *
+ * PARTIAL means the provider intentionally returned only a bounded subset and can continue
+ * from a later request. TRUNCATED means an execution or memory budget prevented a complete
+ * result and the caller must not present the result as complete.
+ */
+enum class SyntaxHighlightCompleteness {
+  COMPLETE,
+  PARTIAL,
+  TRUNCATED,
+}
+
+/**
+ * A version-bound request for local syntax analysis.
+ *
+ * [range] is expressed in the Editor API's UTF-8 byte-offset coordinate system. Providers must
+ * map it to their parser's native coordinate system using a version-stable document snapshot.
+ * Implementations must not flatten a large document to satisfy this request.
+ */
+data class SyntaxHighlightRequest(
+  val documentId: DocumentId,
+  val documentVersion: DocumentVersion,
+  val range: TextRange,
+  val maximumTokens: Int = 100_000,
+  val maximumEstimatedResultBytes: Long = 8L * 1024L * 1024L,
+) {
+  init {
+    require(maximumTokens > 0)
+    require(maximumEstimatedResultBytes > 0L)
+  }
+}
+
+/**
+ * A syntax result is valid only for the exact document version and requested range.
+ *
+ * Token ranges may overlap because nested scopes and embedded languages can contribute
+ * independent captures. Consumers must preserve [completeness] and diagnostics rather than
+ * silently treating a bounded or truncated result as a complete syntax tree.
+ */
+data class SyntaxHighlightResult(
+  val documentId: DocumentId,
+  val documentVersion: DocumentVersion,
+  val requestedRange: TextRange,
+  val tokens: List<SyntaxToken>,
+  val completeness: SyntaxHighlightCompleteness,
+  val diagnostics: List<Diagnostic> = emptyList(),
+  val grammarId: String? = null,
+  val grammarVersion: String? = null,
+  val profileRevision: Long? = null,
+  val treeRevision: Long? = null,
+) {
+  init {
+    require(grammarId == null || grammarId.isNotBlank())
+    require(grammarVersion == null || grammarVersion.isNotBlank())
+    require(profileRevision == null || profileRevision >= 0L)
+    require(treeRevision == null || treeRevision >= 0L)
+    require(tokens.all { token ->
+      token.range.start.byteOffset >= requestedRange.start.byteOffset &&
+        token.range.end.byteOffset <= requestedRange.end.byteOffset
+    }) {
+      "Syntax token ranges must be contained in the requested range"
+    }
+  }
+}
+
+/**
+ * Production provider boundary for local syntax highlighting.
+ *
+ * ZeroStudio's local implementation is the Windbell TSH engine in
+ * Android-Windbell-TreeSitter/android-tree-sitter. The adapter belongs in
+ * editor-language-ats and must use TSH's parser/query/ATS capture and style APIs. This API
+ * module intentionally does not embed a second tokenizer, parser, Tree-sitter JNI binding,
+ * TSH runtime, or renderer.
+ *
+ * Implementations must honor document versions, cancellation, bounded result budgets and
+ * the provider's grammar/profile revisions. A stale result must never be published.
+ */
+interface SyntaxHighlightProvider {
+  val providerId: String
+
+  fun supports(language: LanguageDescriptor): Boolean
+
+  suspend fun highlight(request: SyntaxHighlightRequest): SyntaxHighlightResult
+}
