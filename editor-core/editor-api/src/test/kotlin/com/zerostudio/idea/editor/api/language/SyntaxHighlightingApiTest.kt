@@ -74,6 +74,35 @@ class SyntaxHighlightingApiTest {
 
     source.clear()
     assertEquals(1, result.tokens.size)
+    assertEquals(
+      true,
+      result.isFor(
+        SyntaxHighlightRequest(
+          DocumentId("document"),
+          DocumentVersion(4),
+          TextRange(TextOffset(10), TextOffset(30)),
+        ),
+      ),
+    )
+  }
+
+  @Test
+  fun rejectsLateResultForAnotherDocumentVersion() {
+    val result = SyntaxHighlightResult(
+      documentId = DocumentId("document"),
+      documentVersion = DocumentVersion(4),
+      requestedRange = TextRange(TextOffset(10), TextOffset(30)),
+      tokens = emptyList(),
+      completeness = SyntaxHighlightCompleteness.COMPLETE,
+      providerId = "windbell-tsh",
+    )
+    val newerRequest = SyntaxHighlightRequest(
+      DocumentId("document"),
+      DocumentVersion(5),
+      TextRange(TextOffset(10), TextOffset(30)),
+    )
+
+    assertEquals(false, result.isFor(newerRequest))
   }
 
   @Test
