@@ -1,0 +1,257 @@
+package com.zerostudio.idea.editor.document.model
+
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
+import x.github.module.piecetable.PieceTreeSnapshot
+import x.github.module.piecetable.PieceTreeTextBuffer
+import x.github.module.piecetable.PieceTreeTextBufferBuilder
+import x.github.module.piecetable.SliceEdit
+import x.github.module.piecetable.common.EndOfLine
+import x.github.module.piecetable.common.Range
+import x.github.module.piecetable.common.SingleEditOperation
+import java.io.InputStream
+import java.io.InputStreamReader
+import java.io.OutputStream
+import java.nio.charset.Charset
+import java.util.ArrayDeque
+import java.util.concurrent.locks.ReentrantReadWriteLock
+import kotlin.concurrent.read
+import kotlin.concurrent.write
+
+data class PieceTreeWindow(
+  val startUtf16Offset: Int,
+  val text: String,
+  val documentVersion: Int,
+)
+
+data class PieceTreeDocumentStatistics(
+  val logicalUtf16Units: Int,
+  val retainedUtf16Units: Long,
+  val changeBufferUtf16Units: Int,
+  val pieceCount: Int,
+  val version: Int,
+  val lineCount: Int,
+)
+
+data class PieceTreeEditReceipt(
+  val version: Int,
+  val changedOperationCount: Int,
+)
+
+/**
+ * Production document storage backed exclusively by ZeroStudio's PieceTreeTextBuffer.
+ *
+ * The buffer is the authoritative text model. Reads that must survive concurrent edits use an
+ * immutable PieceTreeSnapshot; edits, undo/redo and compaction are serialized by one document
+ * write lock. Large undo payloads use PieceTree TextSlice references instead of copying deleted
+ * text into Strings.
+ *
+ * Offsets in this low-level adapter are explicitly UTF-16 code-unit offsets because that is the
+ * native coordinate system of PieceTreeTextBuffer. Editor API byte offsets are translated by
+ * the document-coordinate adapter, not silently treated as interchangeable values.
+ */
+class PieceTreeDocumentBuffer private constructor(
+  private val buffer: PieceTreeTextBuffer,
+  val sourceCharset: Charset,
+) : AutoCloseable {
+  private val lock = ReentrantReadWriteLock()
+  private val undo = ArrayDeque<List<SliceEdit>>()
+  private val redo = ArrayDeque<List<SliceEdit>>()
+  @Volatile private var closed = false
+
+  val version: Int get() = lock.read { ensureOpen(); buffer.getVersionId() }
+  val lengthUtf16: Int get() = lock.read { ensureOpen(); buffer.length }
+  val lineCount: Int get() = lock.read { ensureOpen(); buffer.getLineCount() }
+  val bom: String get() = lock.read { ensureOpen(); buffer.getBOM() }
+  val eol: String get() = lock.read { ensureOpen(); buffer.getEOL() }
+
+  fun snapshot(): PieceTreeSnapshot = lock.read {
+    ensureOpen()
+    buffer.createSnapshot()
+  }
+
+  /** Returns a bounded window without joining the complete document. */
+  fun readWindow(startUtf16Offset: Long, maxChars: Int): PieceTreeWindow {
+    require(startUtf16Offset >= 0L)
+    require(maxChars > 0)
+    val stable = snapshot()
+    require(startUtf16Offset <= stable.length.toLong()) { "Window starts beyond document end" }
+    val start = startUtf16Offset.toInt()
+    val text = synchronized(stable) {
+      stable.getNearestChunk(start, maxChars)
+    }
+    return PieceTreeWindow(start, text, stable.versionId)
+  }
+
+  /**
+   * Applies one atomic Piece Tree edit batch. Every operation uses the same pre-edit coordinates,
+   * matching PieceTreeTextBuffer.applyEditsWithSliceUndo semantics.
+   */
+  fun applyEdits(operations: List<SingleEditOperation>): PieceTreeEditReceipt = lock.write {
+    ensureOpen()
+    require(operations.isNotEmpty())
+    val result = buffer.applyEditsWithSliceUndo(operations)
+    undo.addLast(result.reverseEdits)
+    redo.clear()
+    PieceTreeEditReceipt(buffer.getVersionId(), result.changes.size)
+  }
+
+  fun undo(): Boolean = lock.write {
+    ensureOpen()
+    if (undo.isEmpty()) return@write false
+    val inverse = undo.removeLast()
+    val result = buffer.applySliceEdits(inverse)
+    redo.addLast(result.reverseEdits)
+    true
+  }
+
+  fun redo(): Boolean = lock.write {
+    ensureOpen()
+    if (redo.isEmpty()) return@write false
+    val forward = redo.removeLast()
+    val result = buffer.applySliceEdits(forward)
+    undo.addLast(result.reverseEdits)
+    true
+  }
+
+  fun find(
+    regex: Regex,
+    range: Range = Range(1, 1, lineCount, buffer.getLineMaxColumn(lineCount)),
+    limit: Int = 1_000,
+    isCancelled: () -> Boolean = { false },
+  ): List<Range> = lock.read {
+    ensureOpen()
+    require(limit > 0)
+    buffer.find(regex, range, limit, isCancelled).map {
+      Range(it.startLine, it.startColumn, it.endLine, it.endColumn)
+    }
+  }
+
+  fun lineContent(lineNumber: Int): String = lock.read {
+    ensureOpen()
+    buffer.getLineContent(lineNumber)
+  }
+
+  fun offsetAt(lineNumber: Int, columnUtf16: Int): Int = lock.read {
+    ensureOpen()
+    buffer.getOffsetAt(lineNumber, columnUtf16)
+  }
+
+  fun positionAt(offsetUtf16: Int): x.github.module.piecetable.common.Position = lock.read {
+    ensureOpen()
+    buffer.getPositionAt(offsetUtf16)
+  }
+
+  fun statistics(): PieceTreeDocumentStatistics = lock.read {
+    ensureOpen()
+    val storage = buffer.getStorageStats()
+    PieceTreeDocumentStatistics(
+      logicalUtf16Units = storage.length,
+      retainedUtf16Units = storage.storedLength,
+      changeBufferUtf16Units = storage.changeBufferLength,
+      pieceCount = storage.pieceCount,
+      version = buffer.getVersionId(),
+      lineCount = buffer.getLineCount(),
+    )
+  }
+
+  /**
+   * Reclaims deleted Piece Tree storage only after the configured garbage or piece-count
+   * threshold is crossed. This is intentionally not called from applyEdits or readWindow.
+   */
+  fun compactIfNeeded(
+    minimumGarbageUtf16Units: Long = 8L * 1024L * 1024L,
+    maximumPieceCount: Int = 50_000,
+  ): Boolean = lock.write {
+    ensureOpen()
+    require(minimumGarbageUtf16Units > 0L)
+    require(maximumPieceCount > 0)
+    val stats = buffer.getStorageStats()
+    val garbage = stats.storedLength - stats.length.toLong()
+    if (garbage < minimumGarbageUtf16Units && stats.pieceCount < maximumPieceCount) {
+      return@write false
+    }
+    buffer.compact()
+    true
+  }
+
+  /**
+   * Writes a stable snapshot piece-by-piece. No full-document String or byte array is created.
+   * The output stream remains owned by the caller.
+   */
+  suspend fun writeTo(
+    output: OutputStream,
+    charset: Charset = sourceCharset,
+    includeBom: Boolean = true,
+  ): Int {
+    val stable = snapshot()
+    val bomText = if (includeBom) bom else ""
+    return withContext(Dispatchers.IO) {
+      if (bomText.isNotEmpty()) output.write(bomText.toByteArray(charset))
+      synchronized(stable) {
+        stable.readPiecesContent { piece ->
+          output.write(piece.toByteArray(charset))
+        }
+      }
+      stable.versionId
+    }
+  }
+
+  override fun close() {
+    lock.write {
+      if (closed) return
+      closed = true
+      undo.clear()
+      redo.clear()
+    }
+  }
+
+  private fun ensureOpen() {
+    check(!closed) { "Piece Tree document buffer is closed" }
+  }
+
+  companion object {
+    const val READ_CHUNK_CHARS = 64 * 1024
+
+    /**
+     * Streams decoded input into PieceTreeTextBufferBuilder. InputStreamReader carries partial
+     * multibyte sequences across reads; the Piece Tree builder also protects CRLF and surrogate
+     * pairs across character chunk boundaries.
+     */
+    suspend fun open(
+      input: InputStream,
+      charset: Charset = Charsets.UTF_8,
+      defaultEol: EndOfLine = EndOfLine.LF,
+    ): PieceTreeDocumentBuffer = withContext(Dispatchers.IO) {
+      val builder = PieceTreeTextBufferBuilder()
+      InputStreamReader(input, charset).use { reader ->
+        val chars = CharArray(READ_CHUNK_CHARS)
+        while (true) {
+          coroutineContext.ensureActive()
+          val count = reader.read(chars)
+          if (count < 0) break
+          if (count > 0) builder.acceptChunk(String(chars, 0, count))
+        }
+      }
+      PieceTreeDocumentBuffer(builder.build(defaultEol, normalizeEOL = true), charset)
+    }
+
+    fun fromText(
+      text: CharSequence,
+      charset: Charset = Charsets.UTF_8,
+      defaultEol: EndOfLine = EndOfLine.LF,
+    ): PieceTreeDocumentBuffer {
+      val builder = PieceTreeTextBufferBuilder()
+      val chunk = CharArray(READ_CHUNK_CHARS)
+      var offset = 0
+      while (offset < text.length) {
+        val count = minOf(chunk.size, text.length - offset)
+        for (index in 0 until count) chunk[index] = text[offset + index]
+        builder.acceptChunk(String(chunk, 0, count))
+        offset += count
+      }
+      return PieceTreeDocumentBuffer(builder.build(defaultEol, normalizeEOL = true), charset)
+    }
+  }
+}
