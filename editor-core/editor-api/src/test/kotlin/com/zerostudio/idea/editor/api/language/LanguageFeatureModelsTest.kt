@@ -22,6 +22,20 @@ class LanguageFeatureModelsTest {
   }
 
   @Test
+  fun completionRequiresVisibleLabel() {
+    assertThrows(IllegalArgumentException::class.java) {
+      CompletionItem(label = "")
+    }
+  }
+
+  @Test
+  fun codeActionRequiresTitle() {
+    assertThrows(IllegalArgumentException::class.java) {
+      CodeAction(title = "")
+    }
+  }
+
+  @Test
   fun hoverRequiresAtLeastOneContentBlock() {
     assertThrows(IllegalArgumentException::class.java) {
       HoverInformation(emptyList())
