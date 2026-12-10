@@ -1,0 +1,55 @@
+# Editor API
+
+This module defines ZeroStudio's new editor contracts from scratch. It is intentionally independent of Compose UI, Android View widgets, Activity, and Sora implementation classes.
+
+## Design rules
+
+- The public API must not expose `CodeEditor`, `EditorView`, `View`, `Content`, or any Sora-specific class.
+- All document coordinates use 64-bit global byte offsets. UTF-16 line/column coordinates are explicit conversion values, not interchangeable offsets.
+- A document is one logical object. Paging is a bounded cache/window implementation behind `EditorDocument`; callers never see pages as separate documents.
+- Commands are typed and implementation-independent.
+- Language features report capabilities explicitly. An absent provider must degrade cleanly.
+- Async language results must be tied to the document version before being applied.
+- Compose controls consume `EditorSession` and state snapshots; they do not own document storage or parsing.
+
+## Public contract areas
+
+| API area | Contracts |
+| --- | --- |
+| model | document identity/version, byte ranges, positions, selections, viewport and encoding metadata |
+| document | immutable snapshots, bounded text reads, transactions, undo/redo and save results |
+| command | typed editing/navigation commands and execution results |
+| session | editor state, configuration, cursor, viewport and language attachment |
+| language | language identity, completion, diagnostics, symbols, folding, formatting and code actions |
+| engine | engine capability declaration and session creation |
+| extension | language and command extension points |
+
+## Sora integration boundary
+
+The Sora dependency is developed in `composite-builds/build-deps/editor`. The new `:editor-core:sora-editor` module is an adapter boundary, not a Sora View wrapper.
+
+The Xed-Editor reference `Editor.kt` subclasses Sora's `CodeEditor` and customizes settings, theme, language, completion, text actions and selection. That is a useful inventory of behavior, but the inheritance mechanism is deliberately not reused. ZeroStudio's public API must remain independent of Sora and its View hierarchy.
+
+The adapter may reuse Sora language/parser/completion/formatting contracts where they can operate without a `CodeEditor` View. It must not embed or subclass `CodeEditor`, use `AndroidView` as the editor surface, or make Sora's View renderer the Compose implementation.
+
+Sora's current document and coordinate model must be audited before being used as the authoritative document engine. The 100 MiB target remains owned by ZeroStudio's 64-bit document model, Piece Tree storage, bounded paging and streaming I/O. Any Sora feature that requires a full in-memory `Content` or 32-bit offsets must be adapted through bounded snapshots/windows or marked unsupported for large-file mode.
+
+## Sora feature inventory to map
+
+| Sora capability family | ZeroStudio API destination | Compose implementation direction |
+| --- | --- | --- |
+| text model, edits, cursor, selection, undo/redo | document + session + commands | authoritative document engine; Compose input state |
+| language, analyzer, tokenizer, styles | language session + syntax tokens | background parser adapter; versioned token ranges |
+| completion and symbol completion | language completion | Compose popup/list, keyboard and IME aware |
+| formatter and smart Enter | language formatting + command handler | transactional edits against document version |
+| bracket/word/line operations | commands + language helpers | native Compose gestures and command routing |
+| diagnostics and highlights | diagnostics + decorations | versioned overlay model rendered in Compose |
+| folding and minimap | viewport/decorations extensions | native Compose layout/rendering, not Sora View components |
+| theme, typography and editor settings | EditorConfiguration + presentation theme | Material 3 color roles and Compose typography |
+| text action window / magnifier / handles | selection and action contracts | native Compose selection handles and contextual toolbar |
+
+This table is an audit checklist, not a claim that every row has already been implemented.
+
+## Initial implementation status
+
+This first API slice establishes stable primitives and extension contracts only. It does not claim that the document engine, Sora adapter, Compose renderer, IME pipeline, language services, or large-file behavior are complete. Each feature must later pass source audit, wiring, unit tests, Android instrumentation, and performance validation.
