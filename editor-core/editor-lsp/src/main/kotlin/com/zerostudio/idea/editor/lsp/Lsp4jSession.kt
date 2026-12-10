@@ -31,7 +31,7 @@ class Lsp4jSession(
   override val initializeResult: InitializeResult?
     get() = result
 
-  override val positionEncoding: PositionEncodingKind
+  override val positionEncoding: String
     get() = result?.capabilities?.positionEncoding ?: PositionEncodingKind.UTF16
 
   override val serverCapabilities: ServerCapabilities?
