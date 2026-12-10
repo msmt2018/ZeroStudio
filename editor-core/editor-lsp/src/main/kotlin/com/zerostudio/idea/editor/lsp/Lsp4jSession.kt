@@ -1,0 +1,89 @@
+package com.zerostudio.idea.editor.lsp
+
+import com.zerostudio.idea.editor.api.lsp.LspConnection
+import com.zerostudio.idea.editor.api.lsp.LspConnectionState
+import com.zerostudio.idea.editor.api.lsp.LspServerId
+import com.zerostudio.idea.editor.api.lsp.LspSession
+import org.eclipse.lsp4j.ClientCapabilities
+import org.eclipse.lsp4j.InitializeParams
+import org.eclipse.lsp4j.InitializeResult
+import org.eclipse.lsp4j.InitializedParams
+import org.eclipse.lsp4j.ServerCapabilities
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.CompletionException
+import java.util.concurrent.atomic.AtomicReference
+
+/** LSP lifecycle coordinator. Protocol operations are delegated to LSP4J's LanguageServer proxy. */
+class Lsp4jSession(
+  override val id: LspServerId,
+  override val connection: LspConnection,
+  override val initializeParams: InitializeParams,
+) : LspSession {
+  private val lifecycle = AtomicReference(LspConnectionState.STARTING)
+
+  @Volatile
+  private var result: InitializeResult? = null
+
+  override val clientCapabilities: ClientCapabilities
+    get() = initializeParams.capabilities ?: ClientCapabilities()
+
+  override val initializeResult: InitializeResult?
+    get() = result
+
+  override val serverCapabilities: ServerCapabilities?
+    get() = result?.capabilities
+
+  override val state: LspConnectionState
+    get() = lifecycle.get()
+
+  override fun initialize(): CompletableFuture<InitializeResult> {
+    check(lifecycle.compareAndSet(LspConnectionState.STARTING, LspConnectionState.INITIALIZING)) {
+      "LSP session can only be initialized once"
+    }
+    return connection.server.initialize(initializeParams)
+      .thenApply { initialized ->
+        result = initialized
+        connection.server.initialized(InitializedParams())
+        lifecycle.set(LspConnectionState.RUNNING)
+        initialized
+      }
+      .whenComplete { _, failure ->
+        if (failure != null) {
+          lifecycle.set(LspConnectionState.FAILED)
+          runCatching { connection.close() }
+        }
+      }
+  }
+
+  override fun shutdown(): CompletableFuture<Void> {
+    val current = lifecycle.get()
+    if (current == LspConnectionState.STOPPED || current == LspConnectionState.STOPPING) {
+      return CompletableFuture.completedFuture(null)
+    }
+    if (!lifecycle.compareAndSet(current, LspConnectionState.STOPPING)) {
+      return shutdown()
+    }
+
+    if (current != LspConnectionState.RUNNING) {
+      runCatching { connection.server.exit() }
+      connection.close()
+      lifecycle.set(LspConnectionState.STOPPED)
+      return CompletableFuture.completedFuture(null)
+    }
+
+    return connection.server.shutdown().handle { _, failure ->
+      try {
+        connection.server.exit()
+      } finally {
+        connection.close()
+        lifecycle.set(LspConnectionState.STOPPED)
+      }
+      if (failure != null) throw CompletionException(failure)
+      null
+    }
+  }
+
+  override fun close() {
+    shutdown()
+  }
+}
