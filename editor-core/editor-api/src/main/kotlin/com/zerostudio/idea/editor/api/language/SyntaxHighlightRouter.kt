@@ -64,6 +64,18 @@ class SyntaxHighlightRouter {
     if (!result.isFor(request)) {
       throw StaleSyntaxHighlightResultException(request, result)
     }
+    if (result.tokens.size > request.maximumTokens) {
+      throw SyntaxHighlightProviderContractException(
+        "Provider returned " + result.tokens.size + " tokens; request budget is " +
+          request.maximumTokens,
+      )
+    }
+    if (result.estimatedResultBytes > request.maximumEstimatedResultBytes) {
+      throw SyntaxHighlightProviderContractException(
+        "Provider result estimate " + result.estimatedResultBytes +
+          " bytes exceeds request budget " + request.maximumEstimatedResultBytes,
+      )
+    }
     if (result.providerId != provider.providerId) {
       throw SyntaxHighlightProviderContractException(
         "Result provider ID '" + result.providerId + "' does not match '" +
