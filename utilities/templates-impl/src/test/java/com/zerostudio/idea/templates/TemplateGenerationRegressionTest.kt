@@ -159,7 +159,7 @@ class TemplateGenerationRegressionTest {
   }
 
   @Test
-  fun `ImGui template extracts Android.mk into the NDK build directory`() {
+  fun `ImGui template extracts the Android make file into the NDK build directory`() {
     val name = "ImguiStructureRegression"
     testTemplate(name, languages = arrayOf(Kotlin)) { imguiActivityProject() }
 
