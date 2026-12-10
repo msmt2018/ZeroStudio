@@ -10,7 +10,7 @@ android {
 }
 
 dependencies {
-  api(project(":editor-core:document-model"))
+  api(project(":editor-core:document-storage"))
   implementation(libs.common.kotlin.coroutines.android)
 
   testImplementation(libs.tests.junit)
