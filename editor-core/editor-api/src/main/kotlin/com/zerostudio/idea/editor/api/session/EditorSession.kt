@@ -8,6 +8,7 @@ import com.zerostudio.idea.editor.api.model.EditorCursorState
 import com.zerostudio.idea.editor.api.model.EditorMode
 import com.zerostudio.idea.editor.api.model.EditorViewportState
 import com.zerostudio.idea.editor.api.model.DocumentVersion
+import com.zerostudio.idea.editor.api.model.LineEnding
 
 data class EditorConfiguration(
   val mode: EditorMode = EditorMode.CODE,
@@ -17,21 +18,34 @@ data class EditorConfiguration(
   val wordWrap: Boolean = false,
   val showLineNumbers: Boolean = true,
   val relativeLineNumbers: Boolean = false,
+  val pinLineNumber: Boolean = false,
+  val stickyScroll: Boolean = false,
   val highlightCurrentLine: Boolean = true,
   val showWhitespace: Boolean = false,
+  val showSoftWrapIndicators: Boolean = false,
   val showIndentGuides: Boolean = true,
   val showMinimap: Boolean = false,
   val fontSizeSp: Float = 14f,
   val lineHeightMultiplier: Float = 1f,
+  val lineSpacingMultiplier: Float = 1f,
+  val fontFamily: String? = null,
+  val fontFeatureSettings: String? = null,
   val cursorBlinkEnabled: Boolean = true,
   val autoIndent: Boolean = true,
   val autoClosingPairs: Boolean = true,
   val completionEnabled: Boolean = true,
+  val showSuggestions: Boolean = true,
+  val completeOnEnter: Boolean = true,
+  val fastDelete: Boolean = false,
+  val lineEnding: LineEnding = LineEnding.LF,
+  val insertFinalNewline: Boolean = false,
+  val trimTrailingWhitespace: Boolean = false,
 ) {
   init {
     require(tabWidth > 0)
     require(fontSizeSp > 0f)
     require(lineHeightMultiplier > 0f)
+    require(lineSpacingMultiplier > 0f)
   }
 }
 
