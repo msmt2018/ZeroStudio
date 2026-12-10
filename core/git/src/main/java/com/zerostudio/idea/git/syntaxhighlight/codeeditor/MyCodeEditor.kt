@@ -32,7 +32,6 @@ import io.github.rosemoe.sora.lang.Language
 import io.github.rosemoe.sora.lang.analysis.StyleReceiver
 import io.github.rosemoe.sora.lang.styling.Span
 import io.github.rosemoe.sora.lang.styling.Styles
-import io.github.rosemoe.sora.lang.styling.copy
 import io.github.rosemoe.sora.langs.textmate.TextMateLanguage
 import io.github.rosemoe.sora.text.Content
 import io.github.rosemoe.sora.text.ContentReference
@@ -384,7 +383,7 @@ class MyCodeEditor(
             stylesUpdateRequest = StylesUpdateRequest(
                 ignoreThis = false,
                 targetEditorState = editorState,
-                act = { styleReceiver -> lang.analyzeManager.reset(ContentReference(Content(text)), Bundle(), styleReceiver) }
+                act = { _ -> lang.analyzeManager.reset(ContentReference(Content(text)), Bundle()) }
             ),
             language = lang
         )
