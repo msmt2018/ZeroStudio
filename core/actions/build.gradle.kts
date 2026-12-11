@@ -26,6 +26,7 @@ plugins {
 android { namespace = "${BuildConfig.packageName}.actions" }
 
 dependencies {
+  api(projects.core.actions.core)
   kapt(libs.google.auto.service)
 
   api(libs.androidx.nav.fragment)
