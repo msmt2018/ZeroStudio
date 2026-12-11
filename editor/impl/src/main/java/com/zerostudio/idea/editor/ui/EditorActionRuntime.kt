@@ -13,6 +13,7 @@ import android.content.ClipDescription
 import android.content.ClipboardManager
 import android.content.Context
 import android.os.Looper
+import io.github.rosemoe.sora.event.ContentChangeEvent
 import io.github.rosemoe.sora.event.SelectionChangeEvent
 import com.zerostudio.idea.actions.core.context.ActionContext
 import com.zerostudio.idea.actions.core.context.ActionSelectionSnapshot
@@ -109,6 +110,10 @@ class EditorActionRuntime internal constructor(editor: IDEEditor) : AutoCloseabl
   }
   private val selectionSubscription =
     editor.subscribeEvent(SelectionChangeEvent::class.java) { _, _ ->
+      refreshClipboardActions()
+    }
+  private val contentSubscription =
+    editor.subscribeEvent(ContentChangeEvent::class.java) { _, _ ->
       refreshClipboardActions()
     }
 
@@ -209,6 +214,7 @@ class EditorActionRuntime internal constructor(editor: IDEEditor) : AutoCloseabl
   override fun close() {
     if (!closed.compareAndSet(false, true)) return
     selectionSubscription.unsubscribe()
+    contentSubscription.unsubscribe()
     clipboardManager?.removePrimaryClipChangedListener(clipboardListener)
     refreshJob?.cancel()
     runtimeScope.cancel()
