@@ -153,8 +153,8 @@ class ActionTemplateDefinition(
             "Template '$id' contains duplicate parameter names"
         }
         require(this.presets.isNotEmpty()) { "Template '$id' must support at least one preset" }
-        require(category !in setOf(ActionTemplateCategory.MENU, ActionTemplateCategory.COMMAND) ||
-            this.surfaces.isNotEmpty()) { "Menu and command templates must declare their Action surfaces" }
+        require(category !in setOf(ActionTemplateCategory.MENU, ActionTemplateCategory.NAVIGATION, ActionTemplateCategory.COMMAND) ||
+            this.surfaces.isNotEmpty()) { "Menu, navigation and command templates must declare their Action surfaces" }
         require(status != ActionTemplateStatus.IMPLEMENTED || this.sourcePaths.isNotEmpty()) {
             "Implemented template '$id' must declare at least one implementation source"
         }
