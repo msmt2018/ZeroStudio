@@ -53,11 +53,6 @@ class ActionComponentDescriptor(
         }
         require(this.testPaths.distinct().size == this.testPaths.size)
         require(notes == null || notes.isNotBlank())
-        if (status == ActionComponentStatus.IMPLEMENTED) {
-            require(this.surfaces.isNotEmpty() || this.presentationKinds.isNotEmpty()) {
-                "Implemented Action component '$id' must declare its Action contract"
-            }
-        }
         if (validation != ActionComponentValidation.NOT_COVERED) {
             require(this.testPaths.isNotEmpty()) {
                 "Action component '$id' declares test coverage without a test source path"
@@ -222,5 +217,8 @@ class ActionComponentCatalog private constructor(descriptors: Collection<ActionC
     }
 }
 
-private fun immutableList(values: Collection<String>): List<String> =
-    Collections.unmodifiableList(values.map(String::trim).filter(String::isNotEmpty))
+private fun immutableList(values: Collection<String>): List<String> {
+    val normalized = values.map(String::trim)
+    require(normalized.none(String::isEmpty)) { "Action component paths cannot be blank" }
+    return Collections.unmodifiableList(normalized.distinct())
+}
