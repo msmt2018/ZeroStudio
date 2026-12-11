@@ -25,7 +25,10 @@ public class SharedEventStream<T>(
   public val subscriberCount: Int
     get() = mutable.subscriptionCount.value
 
-  /** Suspends according to the configured shared buffer. */
+  /**
+   * Suspends according to the configured shared buffer. The reported subscriber count is a
+   * pre-emission snapshot; collectors may cancel concurrently and acceptance is not an ACK.
+   */
   public suspend fun emit(value: T): StreamEmissionResult {
     val subscribers = subscriberCount
     if (subscribers == 0 && config.replay == 0) {
@@ -35,7 +38,7 @@ public class SharedEventStream<T>(
     return StreamEmissionResult.Accepted(subscribers)
   }
 
-  /** Attempts admission without suspension. */
+  /** Attempts admission without suspension; the reported subscriber count is a pre-emission snapshot. */
   public fun tryEmit(value: T): StreamEmissionResult {
     val subscribers = subscriberCount
     if (subscribers == 0 && config.replay == 0) {
