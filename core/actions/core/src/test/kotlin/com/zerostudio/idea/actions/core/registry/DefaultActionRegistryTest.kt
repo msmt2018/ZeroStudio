@@ -95,6 +95,25 @@ class DefaultActionRegistryTest {
     assertFalse(registry.snapshots.value.entries.keys.any { it.value.isBlank() })
   }
 
+  @Test
+  fun batchRegistrationPublishesOneSnapshotAndRejectsPartialDuplicateBatch() {
+    val registry = DefaultActionRegistry()
+    val first = handler("editor.undo")
+    val second = handler("editor.redo")
+    val initialVersion = registry.snapshots.value.version
+
+    registry.registerAll(listOf(first, second))
+    assertEquals(initialVersion + 1L, registry.snapshots.value.version)
+    assertEquals(2, registry.snapshots.value.entries.size)
+
+    val beforeFailure = registry.snapshots.value
+    assertThrows(IllegalStateException::class.java) {
+      registry.registerAll(listOf(handler("editor.copy"), handler("editor.undo")))
+    }
+    assertEquals(beforeFailure.version, registry.snapshots.value.version)
+    assertEquals(beforeFailure.entries.keys, registry.snapshots.value.entries.keys)
+  }
+
   @Test fun closeIsIdempotentAndRejectsWrites() {
     val registry = DefaultActionRegistry()
     registry.register(handler("editor.undo"))
