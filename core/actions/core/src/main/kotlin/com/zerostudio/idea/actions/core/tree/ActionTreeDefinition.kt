@@ -40,7 +40,7 @@ class ActionTreeDefinition(
       val nested = when (node) {
         is GroupNode -> node.children
         is SubmenuNode -> node.children
-        is ActionNode, is SeparatorNode, is HeaderNode -> emptyList()
+        is ActionNode, is SeparatorNode, is HeaderNode, is DynamicGroupNode -> emptyList()
       }
       nested.asReversed().forEach { pending.addLast(it to (depth + 1)) }
     }
