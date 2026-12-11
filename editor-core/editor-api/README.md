@@ -226,3 +226,17 @@ This is a transaction planner, not a document engine. Version validation, storag
 `widget/EditorWidgetConfiguration` is the stable configuration contract for the editor control. It contains only settings that the Sora-backed Compose host can map to real `CodeEditor` methods. The concrete wrapper is implemented in `:editor-core:editor-compose`, not in this module, because the `:editor-core:sora-editor` adapter already depends on `:editor-core:editor-api`; reversing that edge would create a Gradle cycle.
 
 The Compose host exposes the actual `io.github.rosemoe.sora.widget.CodeEditor` instance through lifecycle callbacks. Sora remains responsible for the complete editor widget implementation. The wrapper does not implement a second editor.
+
+## Input event and IME contracts
+
+`input/EditorInputContracts` is the engine-independent input boundary. The session publishes an immutable `EditorInputState` whose cursor collection is `EditorCursorSet`; cursor identity is stable across list reorderings and supports multiple carets/selections. The deprecated index-based `EditorCursorState` is not used by the new input contract.
+
+- Hardware key events carry key code, scan code, modifiers, action and a validated non-negative repeat count.
+- IME composing text uses UTF-16 indices because Android `InputConnection` indexes `CharSequence` values in UTF-16. Document composing endpoints remain canonical UTF-8 byte offsets.
+- A composing range must provide both endpoints, be ordered, and have a corresponding composing-text snapshot. Selection indices must remain inside that UTF-16 snapshot.
+- Delete-surrounding-text and IME selection events reject negative lengths/indices at construction.
+- Pointer events reject non-finite pixel coordinates before reaching gesture or selection controllers.
+- Dispatchers must serialize state-changing input events and preserve composition ordering. Invalid document state must be rejected before partial mutation.
+
+These are API-boundary invariants; they do not claim that a platform InputConnection, gesture recognizer, selection controller or Sora adapter is already wired. Those implementations remain separately testable integration layers.
+
