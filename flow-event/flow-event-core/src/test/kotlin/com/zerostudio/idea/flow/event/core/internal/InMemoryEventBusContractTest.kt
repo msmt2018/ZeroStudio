@@ -175,6 +175,19 @@ class InMemoryEventBusContractTest {
   }
 
   @Test
+  fun previouslyObtainedFlowCollectedAfterCloseCompletesNormally() = runBlocking {
+    val bus = InMemoryEventBus()
+    val topic = EventTopic.of<Signal>("contract.flow-after-close")
+    val scope = ScopeId("workspace:flow-after-close")
+    val events = bus.events(topic, scope)
+
+    bus.close()
+
+    assertTrue(withTimeout(2_000) { events.toList() }.isEmpty())
+    assertEquals(0, bus.activePartitionCount)
+  }
+
+  @Test
   fun closeReleasesPublisherSuspendedBySlowCollector() = runBlocking {
     val bus = InMemoryEventBus(BufferPolicy.Bounded.copy(capacity = 1))
     val topic = EventTopic.of<Signal>("contract.close.backpressure")
