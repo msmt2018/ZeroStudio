@@ -25,7 +25,7 @@ fun SoraCodeEditor(
   modifier: Modifier = Modifier,
   configuration: EditorWidgetConfiguration = EditorWidgetConfiguration(),
   initialText: CharSequence? = null,
-  editorFactory: (Context) -> CodeEditor = ::CodeEditor,
+  editorFactory: (Context) -> CodeEditor = { context -> CodeEditor(context) },
   onEditorReady: (CodeEditor) -> Unit = {},
   onEditorDisposed: (CodeEditor) -> Unit = {},
 ) {
