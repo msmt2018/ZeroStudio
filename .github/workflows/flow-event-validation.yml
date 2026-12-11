@@ -1,0 +1,57 @@
+name: Flow Event Core Verification
+
+on:
+  push:
+    branches:
+      - main
+      - "feat/flow-event-*"
+    paths:
+      - "flow-event/**"
+      - "settings.gradle.kts"
+      - "gradle/libs.versions.toml"
+      - "composite-builds/build-logic/**"
+      - ".github/workflows/flow-event-validation.yml"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "flow-event/**"
+      - "settings.gradle.kts"
+      - "gradle/libs.versions.toml"
+      - "composite-builds/build-logic/**"
+      - ".github/workflows/flow-event-validation.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: flow-event-core-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  core:
+    name: Kotlin/JVM Core tests and checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      ZEROSTUDIO_SKIP_NYX: "true"
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: zulu
+          java-version: "17"
+          cache: gradle
+
+      - name: Verify Flow Event Core
+        run: |
+          chmod +x ./gradlew
+          ./gradlew --no-daemon --max-workers=2 --stacktrace --console=plain \
+            -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g" \
+            :flow-event:flow-event-core:test \
+            :flow-event:flow-event-core:check
