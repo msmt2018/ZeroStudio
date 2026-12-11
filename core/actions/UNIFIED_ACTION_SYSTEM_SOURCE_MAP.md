@@ -76,6 +76,18 @@
 | .../tree/ActionTreeResolver.kt | 有界并发 evaluate、错误隔离、可见性/启用状态与分隔符规范化 | 已实现 |
 | .../tree/ActionTreeResolverTest.kt | 树排序、重复动作、隐藏节点、失败隔离测试 | 已创建，待执行 |
 
+| .../execution/ActionExecutionPolicy.kt | Main/CPU/IO/继承/Serial 调度与 DROP/JOIN/REPLACE/QUEUE/PARALLEL 策略 | 已实现 |
+| .../execution/ActionExecutionContext.kt | Handler 进度上报与协程取消检查 | 已实现 |
+| .../execution/ActionExecutionEvent.kt | 有界 SharedFlow 生命周期事件 | 已实现 |
+| .../execution/ActionDispatcher.kt | 执行前状态复核、任务调度、超时、异常/取消转换 | 已实现 |
+| .../task/ActionTask.kt | StateFlow 任务状态、进度、await 与取消 | 已实现 |
+| .../task/ActionTaskOwner.kt | SupervisorJob owner 生命周期与取消传播 | 已实现 |
+| .../task/ActionTaskRegistry.kt | 并发去重、队列/替换准入、有限终态历史 | 已实现 |
+| .../provider/ActionProvider.kt | Feature Provider 契约 | 已实现 |
+| .../provider/ActionProviderRegistry.kt | Provider 批量注册、卸载与 generation handle | 已实现 |
+| .../execution/ActionDispatcherTest.kt | 成功/失败/取消/超时/去重/队列/进度测试 | 已创建，待执行 |
+| .../provider/ActionProviderRegistryTest.kt | Provider 原子注册、所有权和卸载测试 | 已创建，待执行 |
+
 上述“已实现”仅指源码已写入重构分支；测试、编译、依赖集成验证完成前，不标记为已验收。旧 Android Action API 仍在迁移阶段，不能视为已完成替换。
 
 ## 2. 目标包结构
