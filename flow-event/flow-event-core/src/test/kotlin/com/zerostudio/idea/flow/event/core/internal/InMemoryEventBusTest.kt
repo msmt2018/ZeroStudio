@@ -20,6 +20,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.yield
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -41,7 +42,7 @@ class InMemoryEventBusTest {
     )
     assertEquals(42, first.await().payload.value)
     assertEquals(42, second.await().payload.value)
-    assertEquals(0, bus.activePartitionCount())
+    awaitNoPartitions(bus)
     bus.close()
   }
 
@@ -61,7 +62,7 @@ class InMemoryEventBusTest {
 
     assertEquals(1, first.await().payload.value)
     assertEquals(2, second.await().payload.value)
-    assertEquals(0, bus.activePartitionCount())
+    awaitNoPartitions(bus)
     bus.close()
   }
 
@@ -86,9 +87,7 @@ class InMemoryEventBusTest {
     awaitSubscribers(bus, topic, scope)
 
     collector.cancelAndJoin()
-    withTimeout(2_000) {
-      while (bus.activePartitionCount() != 0) yield()
-    }
+    awaitNoPartitions(bus)
     assertEquals(0, bus.subscriberCount(topic, scope))
     bus.close()
   }
@@ -107,9 +106,10 @@ class InMemoryEventBusTest {
 
     bus.close()
     withTimeout(2_000) { completed.await() }
+    collector.join()
 
-    assertTrue(collector.isActive)
-    collector.cancelAndJoin()
+    assertTrue(collector.isCompleted)
+    assertFalse(collector.isCancelled)
   }
 
   @Test
@@ -149,7 +149,7 @@ class InMemoryEventBusTest {
 
     assertTrue(results.all { it is DeliveryResult.Accepted })
     assertEquals((0L until 100L).toList(), received.await().mapNotNull { it.metadata.sequence?.value })
-    assertEquals(0, bus.activePartitionCount())
+    awaitNoPartitions(bus)
     bus.close()
   }
 
@@ -180,22 +180,25 @@ class InMemoryEventBusTest {
   }
 
   @Test
-  fun rejectsTopicIdReusedWithDifferentPayloadClass() = runBlocking {
+  fun rejectsTopicIdReusedWithDifferentPayloadClassWhilePartitionIsActive() = runBlocking {
     data class OtherSignal(val value: String) : Event
 
     val bus = InMemoryEventBus()
     val scope = ScopeId("workspace:schema")
     val firstTopic = EventTopic.of<Signal>("test.schema")
     val incompatibleTopic = EventTopic.of<OtherSignal>("test.schema")
+    val collector = launch { bus.events(firstTopic, scope).collect { } }
+    awaitSubscribers(bus, firstTopic, scope)
 
-    bus.events(firstTopic, scope)
     try {
-      bus.events(incompatibleTopic, scope)
+      bus.events(incompatibleTopic, scope).collect { }
       throw AssertionError("Expected incompatible topic schema to fail")
     } catch (expected: IllegalArgumentException) {
       assertTrue(expected.message.orEmpty().contains("already registered"))
+    } finally {
+      collector.cancelAndJoin()
+      bus.close()
     }
-    bus.close()
   }
 
   private suspend fun awaitSubscribers(
@@ -206,6 +209,12 @@ class InMemoryEventBusTest {
   ) {
     withTimeout(2_000) {
       while (bus.subscriberCount(topic, scope) < expected) yield()
+    }
+  }
+
+  private suspend fun awaitNoPartitions(bus: InMemoryEventBus) {
+    withTimeout(2_000) {
+      while (bus.activePartitionCount() != 0) yield()
     }
   }
 
