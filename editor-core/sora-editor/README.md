@@ -31,8 +31,11 @@ Sora's `Content` / `ContentReference` path uses line/column-oriented APIs and mu
 
 ## Current status
 
-The version-bound single-cursor bridge is implemented and unit-tested. It is not a Compose editor surface and does not provide multi-cursor editing. No Sora View renderer, IME pipeline or language service is marked as wired to the Compose editor. The concrete Piece Tree snapshot/window mapper, Android instrumentation and large-file regression coverage remain outstanding.
+The version-bound single-cursor bridge is implemented and unit-tested. The bounded language-editing adapter now reuses Sora indentation deltas, newline handlers and symbol-pair declarations without invoking `AnalyzeManager`, `StyleReceiver`, completion, formatter or syntax-highlighting engines. `editor-compose` consumes this adapter for hardware Enter/Tab behavior and commits the resulting replacement through `ComposeEditorState` and the authoritative `EditorDocument` transaction path.
 
+The Compose control remains a native Compose surface. It does not host a Sora View or use Sora's renderer/input pipeline. The Sora newline handler receives null styles; handlers that require syntax styles are intentionally not activated by this bridge and need a ZeroStudio-native implementation.
+
+The concrete Piece Tree snapshot/window mapper, Android instrumentation, IME composition integration, multi-cursor runtime integration and 100 MiB device regression coverage remain outstanding. Source presence and unit-test additions do not establish that Gradle compilation or tests have passed.
 
 ## Cursor adapter
 
@@ -40,4 +43,4 @@ The version-bound single-cursor bridge is implemented and unit-tested. It is not
 
 The adapter preserves Sora's left/right selection direction and rejects stale mapper versions. Sora does not expose ZeroStudio's visual upstream/downstream affinity, so reads use the explicit downstream default and writes do not round-trip that visual-only property. It is intentionally limited to one cursor in a bounded Sora `Content` window. It does not expose Sora types through `editor-api`, does not make Sora `Content` authoritative, and does not claim Sora multi-cursor support. The native `EditorCursorSet` remains the owner of all ZeroStudio cursors; only the primary cursor can be mirrored to Sora's single-cursor API.
 
-Unit tests cover LTR/RTL selection mapping, reverse mapping and stale-version rejection. The concrete `SoraContentCursorCoordinateMapper` now maps directly against Sora's existing `Content` lines and a defensive copy of absolute UTF-8 line-start offsets supplied by the authoritative document coordinate index. It converts UTF-16 columns to UTF-8 byte offsets with Unicode-scalar boundary checks, rejects offsets inside line terminators, and detects mutation of the borrowed Sora `Content`. The host must still obtain the line-start table from the exact Piece Tree snapshot/window and rebuild the mapper when that document version changes; the adapter never derives global offsets from Sora's 32-bit character indices.
+Unit tests cover LTR/RTL selection mapping, reverse mapping and stale-version rejection. The concrete `SoraContentCursorCoordinateMapper` maps directly against Sora's existing `Content` lines and a defensive copy of absolute UTF-8 line-start offsets supplied by the authoritative document coordinate index. It converts UTF-16 columns to UTF-8 byte offsets with Unicode-scalar boundary checks, rejects offsets inside line terminators, and detects mutation of the borrowed Sora `Content`. The host must still obtain the line-start table from the exact Piece Tree snapshot/window and rebuild the mapper when that document version changes; the adapter never derives global offsets from Sora's 32-bit character indices.
