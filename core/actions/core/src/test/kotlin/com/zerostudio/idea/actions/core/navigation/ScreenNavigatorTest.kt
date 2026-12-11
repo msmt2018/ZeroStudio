@@ -149,6 +149,41 @@ class ScreenNavigatorTest {
   }
 
   @Test
+  fun restoringAnEmptySnapshotClearsTheExistingHostStack() = runBlocking {
+    val home = destination("editor.home")
+    val (_, host, navigator) = setup(home)
+    navigator.navigate(NavigationRequest(home.id))
+    assertEquals(1, host.active.size)
+
+    val empty = NavigationSnapshot(0L, hostId, emptyList())
+    val result = navigator.restore(empty)
+
+    assertTrue(result is NavigationResult.Restored)
+    assertTrue(navigator.snapshots.value.entries.isEmpty())
+    assertTrue(host.active.isEmpty())
+  }
+
+  @Test
+  fun restoreRejectsDuplicateEntryIdsWithoutChangingHostState() = runBlocking {
+    val home = destination("editor.home")
+    val (registry, host, navigator) = setup(home)
+    val opened = navigator.navigate(NavigationRequest(home.id)) as NavigationResult.Navigated
+    val before = host.active.toList()
+    val duplicate = NavigationSnapshot(
+      version = 9L,
+      hostId = hostId,
+      entries = listOf(opened.entry, opened.entry),
+    )
+    val target = ScreenNavigator(hostId, registry, hostRegistry(host))
+
+    val result = target.restore(duplicate)
+
+    assertTrue(result is NavigationResult.RestoreRejected)
+    assertEquals(before, host.active)
+    assertTrue(target.snapshots.value.entries.isEmpty())
+  }
+
+  @Test
   fun restoreRejectsDestinationsThatForbidRestoration() = runBlocking {
     val neverRestore = destination(
       "editor.transient",
