@@ -202,11 +202,9 @@ class PieceTreeDocumentFragmentServer(
           (minimumVersion == null || entry.key.version < minimumVersion)
         if (matches) {
           entry.invalidated = true
-          if (entry.pins == 0) {
-            iterator.remove()
-            cachedBytes -= entry.payloadBytes
-            evictedPages = Math.addExact(evictedPages, 1L)
-          }
+          iterator.remove()
+          cachedBytes -= entry.payloadBytes
+          evictedPages = Math.addExact(evictedPages, 1L)
         }
       }
     }
@@ -236,12 +234,8 @@ class PieceTreeDocumentFragmentServer(
     lock.withLock {
       if (closed) return
       closed = true
-      val iterator = cache.entries.iterator()
-      while (iterator.hasNext()) {
-        val entry = iterator.next().value
-        if (entry.pins == 0) iterator.remove()
-      }
-      cachedBytes = cache.values.sumOf { it.payloadBytes }
+      cache.clear()
+      cachedBytes = 0L
     }
     prefetchScope.cancel()
   }
