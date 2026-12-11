@@ -65,6 +65,12 @@
 | .../registry/RegistrySnapshot.kt | 不可变版本化快照与确定性查询 | 已实现 |
 | .../registry/ActionQuery.kt | Provider/Group/Surface/文本过滤 | 已实现 |
 | .../registry/DefaultActionRegistryTest.kt | Registry 生命周期、替换与并发测试 | 已创建，待执行 |
+| .../tree/ActionTreeIdentity.kt | ActionTree 与 Node 稳定身份 | 已实现 |
+| .../tree/ActionTreeNode.kt | Action、Group、Submenu、Separator、Header 节点 | 已实现 |
+| .../tree/ActionTreeDefinition.kt | 不可变树定义与 NodeId 唯一性校验 | 已实现 |
+| .../tree/ActionTreeSnapshot.kt | 带状态与上下文版本的不可变解析结果 | 已实现 |
+| .../tree/ActionTreeResolver.kt | 有界并发 evaluate、错误隔离、可见性/启用状态与分隔符规范化 | 已实现 |
+| .../tree/ActionTreeResolverTest.kt | 树排序、重复动作、隐藏节点、失败隔离测试 | 已创建，待执行 |
 
 上述“已实现”仅指源码已写入重构分支；测试、编译、依赖集成验证完成前，不标记为已验收。旧 Android Action API 仍在迁移阶段，不能视为已完成替换。
 
