@@ -14,6 +14,7 @@ import com.zerostudio.idea.flow.event.core.model.ScopeId
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.channels.ProducerScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -22,6 +23,7 @@ import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -128,30 +130,35 @@ public class InMemoryEventBus(
     return channelFlow {
       val stream = acquireStream(topic, scopeId, createIfMissing = true)
         ?: return@channelFlow
-
       try {
-        val eventJob = launch {
-          stream.flow.collect { envelope ->
-            topic.eventClass.cast(envelope.payload)
-            send(envelope)
-          }
-        }
-        val closeJob = launch {
-          closedState.first { it }
-          eventJob.cancel()
-        }
-
-        try {
-          eventJob.join()
-        } finally {
-          closeJob.cancel()
-          eventJob.cancel()
-          eventJob.join()
-        }
+        collectPartition(stream, topic)
       } finally {
         releaseStream(key, stream)
       }
     }.buffer(Channel.RENDEZVOUS)
+  }
+
+  private suspend fun <T : Event> ProducerScope<EventEnvelope<T>>.collectPartition(
+    stream: TopicStream<T>,
+    topic: EventTopic<T>,
+  ) {
+    val upstream = launch {
+      stream.flow.collect { envelope ->
+        topic.eventClass.cast(envelope.payload)
+        send(envelope)
+      }
+    }
+    val closeWatcher = launch {
+      closedState.first { it }
+      upstream.cancel()
+    }
+
+    try {
+      upstream.join()
+    } finally {
+      closeWatcher.cancel()
+      upstream.cancelAndJoin()
+    }
   }
 
   /** Number of currently allocated topic/scope partitions; intended for diagnostics and leak tests. */
