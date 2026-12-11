@@ -36,7 +36,8 @@ jobs:
     timeout-minutes: 45
     env:
       ZEROSTUDIO_SKIP_NYX: "true"
-      steps:
+
+    steps:
       - name: Checkout
         uses: actions/checkout@v4
 
