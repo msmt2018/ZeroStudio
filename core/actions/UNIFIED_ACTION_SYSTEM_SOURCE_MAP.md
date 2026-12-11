@@ -46,6 +46,28 @@
 
 上表来自静态搜索到的调用点；迁移前必须再次全仓搜索 ActionItem、ActionData、ActionsRegistry、ActionMenu、SidebarActionItem、FillMenuParams、MenuItem 和 createActionView，补齐完整调用图。
 
+## 1.3 已落地的独立 Core 模块
+
+当前重构分支已建立物理 Kotlin/JVM 子模块 core/actions/core，并将其纳入 Gradle 项目图。它不继承 Android Library 插件，依赖面仅包含 Kotlin/JVM 与 Coroutines Core。
+
+| 实际文件 | 职责 | 状态 |
+|---|---|---|
+| core/actions/core/build.gradle.kts | Kotlin/JVM 模块与 JVM 测试依赖 | 已创建，待 CI 验证 |
+| .../model/ActionIdentity.kt | 强类型 Action/Provider/Group/Context/Task ID 与 Revision | 已实现 |
+| .../model/ActionDefinition.kt | 不可变动作元数据、图标键、Surface 与呈现语义 | 已实现 |
+| .../context/ActionContext.kt | UI 无关上下文、选择快照与受控值类型 | 已实现 |
+| .../state/ActionState.kt | 可见、启用、选择、加载、进度与禁用原因 | 已实现 |
+| .../execution/ActionExecutionRequest.kt | 类型化参数、任务身份与触发来源 | 已实现 |
+| .../result/ActionResult.kt | 成功、失败、取消、导航、确认、输入、消息与部分成功 | 已实现 |
+| .../handler/ActionHandler.kt | evaluate/execute 分离的 Handler 契约 | 已实现 |
+| .../registry/ActionRegistry.kt | Registry 与 Registration 契约 | 已实现 |
+| .../registry/DefaultActionRegistry.kt | 线程安全 copy-on-write Registry | 已实现 |
+| .../registry/RegistrySnapshot.kt | 不可变版本化快照与确定性查询 | 已实现 |
+| .../registry/ActionQuery.kt | Provider/Group/Surface/文本过滤 | 已实现 |
+| .../registry/DefaultActionRegistryTest.kt | Registry 生命周期、替换与并发测试 | 已创建，待执行 |
+
+上述“已实现”仅指源码已写入重构分支；测试、编译、依赖集成验证完成前，不标记为已验收。旧 Android Action API 仍在迁移阶段，不能视为已完成替换。
+
 ## 2. 目标包结构
 
 建议先在现有 namespace 下建立下列 package；物理模块拆分另行决策。
