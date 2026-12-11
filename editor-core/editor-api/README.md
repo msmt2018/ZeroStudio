@@ -357,3 +357,19 @@ Configuration validation is part of the public value contract: `tabWidth`, `font
 ## Public language metadata ownership
 
 `LanguageDescriptor` copies `fileExtensions`, `mimeTypes` and `aliases` at construction and exposes unmodifiable insertion-ordered snapshots. `SyntaxToken.modifiers` and `DocumentSymbol.children` follow the same ownership rule. The three types preserve the value behavior previously supplied by Kotlin data classes (`componentN`, `copy`, structural equality, hash code and readable `toString`). These guarantees also cover `CompletionItem` (additional edits, commit characters and command arguments), `Diagnostic` (tags and related information), `CodeAction` (edits and diagnostics), `HoverInformation.contents`, `SignatureInformation.parameters`, `SignatureHelp.signatures` and `CompletionList.items`. Each collection-bearing value type preserves the data-class component/copy/structural value behavior. Feature/workspace and input DTO collections remain under separate audit and must not be assumed immutable.
+
+
+## Feature and workspace edit collection ownership
+
+The workspace-edit boundary owns defensive snapshots of all published collections. `WorkspaceEdit`
+copies the expected-version map, each per-document replacement list, resource-operation list and
+annotation map. `WorkspaceEditPreview`, `WorkspaceEditApplyResult.Applied`,
+`WorkspaceEditApplyResult.VersionConflict` and `RefactoringPreview` likewise expose
+unmodifiable snapshots. These values retain their constructor shape, destructuring, `copy()`,
+structural equality, hash code and readable value representation.
+
+This is an API ownership guarantee, not an implementation of workspace transaction execution.
+Atomic locking, version validation, resource staging, rollback and post-commit event publication
+remain the responsibility of the workspace-edit runtime. Other collection-bearing feature DTOs
+(Search/Diff/Decoration, Snippet, Keymap and CodeLens) remain under the continuing collection
+ownership audit and must not be assumed immutable until their own contracts and tests are updated.
