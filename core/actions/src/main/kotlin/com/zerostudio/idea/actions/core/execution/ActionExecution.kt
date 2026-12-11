@@ -190,7 +190,7 @@ class ActionDispatcher(
                 val reason = (cancelled as? ActionTaskCancellationException)?.reason
                     ?: CancellationReason.USER_REQUEST
                 ActionResult.Cancelled(reason)
-            } catch (failure: Throwable) {
+            } catch (failure: Exception) {
                 ActionResult.Failure(
                     ActionFailure(
                         code = "action.execution.failed",
@@ -203,6 +203,13 @@ class ActionDispatcher(
             task.complete(result)
         }
         task.attach(job)
+        job.invokeOnCompletion { cause ->
+            if (!task.isCompleted && cause != null) {
+                val reason = (cause as? ActionTaskCancellationException)?.reason
+                    ?: CancellationReason.USER_REQUEST
+                task.complete(ActionResult.Cancelled(reason))
+            }
+        }
         return task
     }
 }
