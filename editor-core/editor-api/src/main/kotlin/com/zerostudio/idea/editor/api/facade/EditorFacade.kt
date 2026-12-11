@@ -121,13 +121,8 @@ class DefaultEditorFacade(
     val snapshot = openSnapshot()
     try {
       val offset = snapshot.offsetAt(position)
-      val primary = session.state.cursor.primary
-      session.updateCursors(
-        EditorCursorSet(
-          listOf(primary.copy(anchor = offset, active = offset, preferredColumn = null)),
-          primary.id,
-        ),
-      )
+      val current = session.state.cursor
+      session.updateCursors(current.move(current.primaryCursorId, offset))
     } finally {
       snapshot.close()
     }
@@ -135,13 +130,8 @@ class DefaultEditorFacade(
 
   override suspend fun setSelection(range: TextRange) {
     val validated = validateRange(range)
-    val current = session.state.cursor.primary
-    session.updateCursors(
-      EditorCursorSet(
-        listOf(current.copy(anchor = validated.start, active = validated.end, preferredColumn = null)),
-        current.id,
-      ),
-    )
+    val current = session.state.cursor
+    session.updateCursors(current.select(current.primaryCursorId, validated.start, validated.end))
   }
 
   override suspend fun setSelection(start: TextCoordinate, end: TextCoordinate) {
@@ -149,13 +139,8 @@ class DefaultEditorFacade(
     try {
       val anchor = snapshot.offsetAt(start)
       val active = snapshot.offsetAt(end)
-      val current = session.state.cursor.primary
-      session.updateCursors(
-        EditorCursorSet(
-          listOf(current.copy(anchor = anchor, active = active, preferredColumn = null)),
-          current.id,
-        ),
-      )
+      val current = session.state.cursor
+      session.updateCursors(current.select(current.primaryCursorId, anchor, active))
     } finally {
       snapshot.close()
     }
@@ -166,15 +151,12 @@ class DefaultEditorFacade(
     try {
       val caret = snapshot.offsetAt(position)
       val wordRange = findWordRange(snapshot, caret)
-      val current = session.state.cursor.primary
+      val current = session.state.cursor
       session.updateCursors(
-        EditorCursorSet(
-          listOf(current.copy(
-            anchor = wordRange?.start ?: caret,
-            active = wordRange?.end ?: caret,
-            preferredColumn = null,
-          )),
-          current.id,
+        current.select(
+          current.primaryCursorId,
+          wordRange?.start ?: caret,
+          wordRange?.end ?: caret,
         ),
       )
     } finally {
@@ -314,13 +296,8 @@ class DefaultEditorFacade(
     val snapshot = openSnapshot()
     try {
       val end = TextOffset(snapshot.byteLength)
-      val primary = session.state.cursor.primary
-      session.updateCursors(
-        EditorCursorSet(
-          listOf(primary.copy(anchor = end, active = end, preferredColumn = null)),
-          primary.id,
-        ),
-      )
+      val current = session.state.cursor
+      session.updateCursors(current.move(current.primaryCursorId, end))
     } finally {
       snapshot.close()
     }
