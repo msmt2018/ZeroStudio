@@ -1,6 +1,5 @@
 package com.zerostudio.idea.actions.core.presentation
 
-import com.zerostudio.idea.actions.core.definition.ActionText
 import com.zerostudio.idea.actions.core.model.ActionDefinition
 import com.zerostudio.idea.actions.core.model.ActionId
 import com.zerostudio.idea.actions.core.model.ActionPresentationKind
@@ -17,7 +16,7 @@ class ActionPresentationTokensTest {
     val definition = ActionDefinition(
       id = ActionId("editor.undo"),
       providerId = ActionProviderId("editor.core"),
-      title = ActionText("editor.undo", "Undo"),
+      title = "Undo",
       presentationKind = ActionPresentationKind.ICON_BUTTON,
       presentationOverride = ActionPresentationOverride(
         layout = ActionLayoutTokens(
@@ -50,7 +49,7 @@ class ActionPresentationTokensTest {
     val definition = ActionDefinition(
       id = ActionId("editor.copy"),
       providerId = ActionProviderId("editor.core"),
-      title = ActionText("editor.copy", "Copy"),
+      title = "Copy",
       presentationKind = ActionPresentationKind.MENU_ITEM,
     )
 
