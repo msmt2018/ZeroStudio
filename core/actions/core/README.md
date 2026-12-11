@@ -14,6 +14,7 @@ The :core:actions:core module is the framework-independent Kotlin/JVM domain and
 - Immutable action metadata, context snapshots, state values and typed execution arguments.
 - Explicit execution outcomes, navigation requests and host-interaction requests.
 - Stateless handler contract separating context evaluation from execution.
+- Context-scoped ActionStateStore with immutable snapshots and session/action cleanup.
 - Thread-safe copy-on-write registry with immutable versioned snapshots, explicit duplicate policy, provider-scoped removal and generation-safe registration handles.
 
 ## Runtime guarantees
