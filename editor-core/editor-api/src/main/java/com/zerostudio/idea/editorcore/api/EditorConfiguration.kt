@@ -58,7 +58,7 @@ public data class EditorSessionOptions(
     }
   }
 
-  internal fun validateAgainst(configuration: EditorEngineConfiguration) {
+  public fun validateAgainst(configuration: EditorEngineConfiguration) {
     require(maxUndoHistoryBytes == null || maxUndoHistoryBytes <= configuration.maxUndoHistoryBytes) {
       "session undo budget must not exceed the engine budget"
     }
