@@ -36,10 +36,26 @@ data class TextBoundaryOptions(
 ) {
   init {
     require(contextBytes >= 0)
-    require(wordSeparators?.none(Char::isSurrogate) != false) {
-      "Word separators must contain valid Unicode scalar values"
+    require(wordSeparators == null || wordSeparators.isWellFormedUtf16()) {
+      "Word separators must not contain unpaired UTF-16 surrogates"
     }
   }
+}
+
+private fun String.isWellFormedUtf16(): Boolean {
+  var index = 0
+  while (index < length) {
+    val current = this[index]
+    when {
+      current.isHighSurrogate() -> {
+        if (index + 1 >= length || !this[index + 1].isLowSurrogate()) return false
+        index += 2
+      }
+      current.isLowSurrogate() -> return false
+      else -> index++
+    }
+  }
+  return true
 }
 
 /** A non-empty, version-bound text segment. */
@@ -83,9 +99,13 @@ class TextSegmentationResult(
   init {
     require(providerId.isNotBlank())
     require(this.segments.zipWithNext().all { (left, right) ->
-      left.range.start.byteOffset <= right.range.start.byteOffset &&
+      val ordered = left.range.start.byteOffset < right.range.start.byteOffset ||
+        (left.range.start.byteOffset == right.range.start.byteOffset &&
+          left.kind.ordinal <= right.kind.ordinal)
+      val sameKindDoesNotOverlap = left.kind != right.kind ||
         left.range.end.byteOffset <= right.range.start.byteOffset
-    }) { "Segments must be sorted and non-overlapping" }
+      ordered && sameKindDoesNotOverlap
+    }) { "Segments must be sorted; segments of the same kind must not overlap" }
     require(this.segments.all { segment ->
       segment.range.start.byteOffset >= requestedRange.start.byteOffset &&
         segment.range.end.byteOffset <= requestedRange.end.byteOffset
@@ -123,17 +143,19 @@ class TextBoundaryCapabilities(kinds: Set<TextSegmentationKind>) {
  * [documentVersion]; a provider must reject it when the supplied snapshot has a different
  * document identity or version. Providers borrow the snapshot and must not close it.
  */
-data class TextSegmentationRequest(
+class TextSegmentationRequest(
   val documentVersion: DocumentVersion,
   val range: TextRange,
-  val kinds: Set<TextSegmentationKind>,
+  kinds: Set<TextSegmentationKind>,
   val maxSegments: Int = 100_000,
   val options: TextBoundaryOptions = TextBoundaryOptions(),
 ) {
+  val kinds: Set<TextSegmentationKind> =
+    Collections.unmodifiableSet(if (kinds.isEmpty()) emptySet() else HashSet(kinds))
+
   init {
-    require(kinds.isNotEmpty())
+    require(this.kinds.isNotEmpty())
     require(maxSegments > 0)
-    require(kinds.size == kinds.toSet().size)
   }
 }
 
@@ -184,19 +206,21 @@ data class DelimiterPair(
   val isSymmetric: Boolean get() = opening == closing
 }
 
-data class DelimiterMatchRequest(
+class DelimiterMatchRequest(
   val documentVersion: DocumentVersion,
   val offset: TextOffset,
   val searchRange: TextRange,
-  val pairs: List<DelimiterPair>,
+  pairs: List<DelimiterPair>,
   val maxScanBytes: Int = 256 * 1024,
   val ignoreEscaped: Boolean = true,
   /** Require lexical/AST context when the provider can supply it (notably for angle brackets). */
   val requireLexicalContext: Boolean = true,
 ) {
+  val pairs: List<DelimiterPair> = Collections.unmodifiableList(ArrayList(pairs))
+
   init {
-    require(pairs.isNotEmpty())
-    require(pairs.map(DelimiterPair::id).distinct().size == pairs.size) {
+    require(this.pairs.isNotEmpty())
+    require(this.pairs.map(DelimiterPair::id).distinct().size == this.pairs.size) {
       "Delimiter pair IDs must be unique"
     }
     require(maxScanBytes > 0)
@@ -263,17 +287,20 @@ enum class TextObjectPrecision {
   FALLBACK,
 }
 
-data class TextObjectRequest(
+class TextObjectRequest(
   val documentVersion: DocumentVersion,
   val offset: TextOffset,
-  val kinds: Set<TextObjectKind>,
+  kinds: Set<TextObjectKind>,
   val maxNestingDepth: Int = 128,
   val maxScanBytes: Int = 256 * 1024,
   val includeInner: Boolean = true,
   val includeOuter: Boolean = true,
 ) {
+  val kinds: Set<TextObjectKind> =
+    Collections.unmodifiableSet(if (kinds.isEmpty()) emptySet() else HashSet(kinds))
+
   init {
-    require(kinds.isNotEmpty())
+    require(this.kinds.isNotEmpty())
     require(maxNestingDepth > 0)
     require(maxScanBytes > 0)
     require(includeInner || includeOuter)
@@ -322,6 +349,10 @@ class TextObjectResult(
     }.size == this.selections.size) {
       "Text-object results must not contain duplicate selections"
     }
+    require(this.selections.all { selection ->
+      requestedOffset.byteOffset in
+        selection.range.start.byteOffset..selection.range.end.byteOffset
+    }) { "Every text-object selection must contain the requested caret offset" }
     require(this.selections.zipWithNext().all { (left, right) ->
       left.range.length <= right.range.length ||
         (left.range.length == right.range.length &&
@@ -336,10 +367,17 @@ class TextObjectResult(
  * Providers borrow the immutable snapshot. Results must be tied to the snapshot's exact document
  * identity/version; stale syntax revisions must not be returned as current selections.
  */
+class TextObjectCapabilities(kinds: Set<TextObjectKind>) {
+  val kinds: Set<TextObjectKind> =
+    Collections.unmodifiableSet(if (kinds.isEmpty()) emptySet() else HashSet(kinds))
+
+  fun supports(kind: TextObjectKind): Boolean = kind in kinds
+}
+
 interface TextObjectProvider {
   val id: String
   val priority: Int get() = 0
-  val supportedKinds: Set<TextObjectKind>
+  val capabilities: TextObjectCapabilities
 
   suspend fun resolve(
     snapshot: DocumentSnapshot,
