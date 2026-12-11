@@ -57,7 +57,8 @@ Google 官方组件目录按 Actions、Communication、Containment、Navigation�
 | 控件族 | 官方控件示例 | 用途 |
 |---|---|---|
 | Badges | Badge、BadgedBox | 未读、计数、错误数、后台任务数 |
-| Progress | LinearProgressIndicator、CircularProgressIndicator | 构建、索引、下载、执行任务 |\n| Pull to refresh | PullToRefreshBox / Modifier.pullToRefresh（按版本核对） | 文件树、仓库、列表数据刷新 |
+| Progress | LinearProgressIndicator、CircularProgressIndicator | 构建、索引、下载、执行任务 |
+| Pull to refresh | PullToRefreshBox / Modifier.pullToRefresh（按版本核对） | 文件树、仓库、列表数据刷新 |
 | Snackbar | Snackbar、SnackbarHost、SnackbarHostState | 操作反馈、撤销、错误提示 |
 | Tooltips | TooltipBox、PlainTooltip、RichTooltip | 桌面悬停、图标说明、快捷键提示 |
 | Custom feedback | Status/Assist chips、Inline message | 状态摘要、离线/权限/警告 |
