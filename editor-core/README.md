@@ -94,6 +94,15 @@ Current production sources in this branch include:
 
 These are real implementations, not demos. Remaining work includes the public byte-offset ↔ Piece Tree UTF-16 document adapter, complete LSP feature facade, WorkspaceEdit transaction executor, host Toolchain process-launch integration and 100 MiB device validation. Build/test status must be read from the latest CI run; source presence alone is not a pass.
 
+## Full Editor Core plan and source map
+
+The repository-wide audit and module-by-module production plan are maintained in:
+
+- [Comprehensive Editor Core development plan](../docs/Development-Plan/editor/EDITOR_CORE_COMPREHENSIVE_DEVELOPMENT_PLAN.md)
+- [Comprehensive Editor Core source file map](../docs/Development-Plan/editor/EDITOR_CORE_COMPREHENSIVE_SOURCE_FILE_MAP.md)
+
+These documents distinguish existing production sources from planned files, migrations, refactors and retired modules. A Gradle module directory or README is not evidence that its runtime feature is implemented.
+
 ## Related specifications
 
 - [New editor architecture](../docs/Development-Plan/editor/NEW_EDITOR_ARCHITECTURE.md)
