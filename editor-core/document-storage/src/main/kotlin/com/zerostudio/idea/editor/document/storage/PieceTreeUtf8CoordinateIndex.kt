@@ -54,6 +54,40 @@ class PieceTreeUtf8CoordinateIndex internal constructor(
     require(byteLength >= 0L)
   }
 
+  /**
+   * Maps a zero-based UTF-16 line/column to the absolute Piece Tree offset.
+   *
+   * The returned offset is used only at the storage boundary. Public editor coordinates remain
+   * canonical UTF-8 byte offsets. The sparse checkpoint limits the line scan to at most one
+   * checkpoint interval.
+   */
+  fun utf16OffsetAt(line: Long, columnUtf16: Long): Int = owner.withVersionedRead(version) {
+    require(line in 0 until lineCount.toLong()) { "Line is outside the document" }
+    require(columnUtf16 <= Int.MAX_VALUE.toLong()) { "UTF-16 column exceeds storage range" }
+    val targetLine = line.toInt()
+    val checkpoint = checkpointForLine(targetLine)
+    var currentLine = checkpoint.line
+    var absoluteOffset = 0L
+    while (currentLine < targetLine) {
+      absoluteOffset = Math.addExact(
+        absoluteOffset,
+        owner.lineContent(currentLine + 1).length.toLong() + eol.length.toLong(),
+      )
+      currentLine++
+    }
+    val content = owner.lineContent(targetLine + 1)
+    val column = columnUtf16.toInt()
+    require(column <= content.length) { "UTF-16 column exceeds line length" }
+    if (column > 0 && column < content.length) {
+      require(!(content[column - 1].isHighSurrogate() && content[column].isLowSurrogate())) {
+        "UTF-16 column splits a Unicode scalar"
+      }
+    }
+    Math.addExact(absoluteOffset, column.toLong()).also {
+      require(it <= Int.MAX_VALUE.toLong()) { "Piece Tree storage offset exceeds Int range" }
+    }.toInt()
+  }
+
   /** Maps a zero-based line/column to a canonical UTF-8 byte offset. */
   fun offsetAt(
     line: Long,
