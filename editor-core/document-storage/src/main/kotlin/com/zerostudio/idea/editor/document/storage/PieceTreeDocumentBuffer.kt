@@ -434,6 +434,7 @@ class PieceTreeDocumentBuffer private constructor(
     addHistoryUsage(result.reverseEdits)
     historyCursor--
     currentHistoryPosition = entry.beforePosition
+    pruneHistoryLocked()
     true
   }
 
@@ -451,6 +452,7 @@ class PieceTreeDocumentBuffer private constructor(
     entry.redoEdits = null
     historyCursor++
     currentHistoryPosition = entry.afterPosition
+    pruneHistoryLocked()
     true
   }
 
