@@ -41,7 +41,7 @@
 | Phase 4 — Action Tree | **源码已实现；验收未完成** | Tree/Resolver/DynamicGroup 与测试源码已提交；当前 CI 测试、边界压力和真实 Feature 集成未完成。 |
 | Phase 5 — Navigation | **Core 契约已实现；Host 迁移未完成** | Destination/Registry/ScreenNavigator 等 JVM Core 已存在；Activity/Fragment/View/Compose/Dialog/Sheet Host adapters、实际页面迁移与恢复回归未完成。 |
 | Phase 6 — Presentation Tokens | **Token Core 已实现；完整验收未完成** | Renderer-neutral Material 3 tokens/resolver 已存在；主题/样式覆盖与各窗口、RTL、fontScale、高对比验证未完成。 |
-| Phase 7 — Compose Renderer | **组件与目录元数据已实现；阶段未完成** | 已有 Theme、Toolbar、Dropdown、Selection Toolbar、Rail、Palette、Dialog、BottomSheet，以及 Material/Action Component Catalog；模板目录、Gallery、Drawer、Shortcut/Tooltip/Progress 和完整 UI/无障碍验收仍未完成。 |
+| Phase 7 — Compose Renderer | **基础组件与 3 个菜单模板已实现；阶段未完成** | 已有 Theme、Toolbar、Dropdown、Selection Toolbar、Rail、Palette、Dialog、BottomSheet、Material/Action/Template Catalog；Standard Dropdown、Grouped Menu、Checkbox Menu 已有正式模板入口和 instrumentation 测试源码。IconText/Radio/Nested 独立模板入口、其他模板族、Gallery、Drawer、Shortcut/Tooltip/Progress 和完整 UI/无障碍验收仍未完成。 |
 | Phase 8 — Feature Migration | **业务迁移未开始验收** | Core Editor Clipboard Provider 源码存在，但没有接入当前有效 Editor Host；历史 Editor Host 已废弃并排除在开发范围外。旧 Actions 调用链仍待迁移，其他 Feature Provider 尚未迁移。 |
 | Phase 9 — Legacy Retirement | **未开始** | 旧 ActionItem/ActionData/ActionsRegistry/Menu 及调用方仍存在；不得标记完成。 |
 | Phase 10 — Hardening | **未开始** | 尚无可复现的完整压力、恢复、内存、设备与性能基准报告。 |
@@ -321,7 +321,7 @@ Core 中存在 `EditorTextClipboardActionProvider` 及其 JVM 测试源码，覆
 
 - **Phase 5 Navigation：** DestinationDefinition/Registry、typed argument schema、Host Registry、ScreenEntry、NavigationSnapshot、ScreenNavigator、SINGLE_TOP/SINGLE_INSTANCE/REPLACE_TOP、popTo、事务回滚和恢复契约已有 Core 源码；Activity/Fragment/View/Compose/Dialog/BottomSheet/External Host adapters 与真实页面迁移仍未完成。
 - **Phase 6 Presentation Tokens：** renderer-neutral Material 3 语义颜色、布局/触控尺寸、Typography、Shape、Motion/Reduced Motion，以及 Default → Surface → Component Kind → Action Override 解析已有源码；完整 token 消费验证、主题覆盖矩阵与视觉验收仍未完成。
-- **Phase 7 Compose Renderer：** Renderer 基础组件、Material/Action Component Catalog，以及 34 项 planned template metadata 已实现；菜单/面板/表单/状态模板的实际 Composable、Gallery、Navigation Drawer、Shortcut/Tooltip/Progress、完整 UI instrumentation 与 CI 验收仍未完成。
+- **Phase 7 Compose Renderer：** Renderer 基础组件、Material/Action Component Catalog 和 34 项模板元数据已实现；其中 Standard Dropdown、Grouped Menu、Checkbox Menu 三项有正式 Composable 入口，状态为 `IMPLEMENTED` / `TEST_SOURCE_PRESENT`，不代表 CI 已验证。其余 31 项仍为 `PLANNED`；IconText/Radio/Nested 独立入口、面板/表单/状态模板、Gallery、Navigation Drawer、Shortcut/Tooltip/Progress、完整 UI instrumentation 与 CI 验收仍未完成。
 - **Phase 8 Feature Migration：** Core Editor Clipboard Provider 仅有 Core 层源码；没有当前有效 Editor Host 接入，业务迁移未验收。历史 Editor Host 已废弃并排除在开发范围外。File/Project/Build/Terminal/Debugger/Git 等 Provider 也尚未迁移。
 - **Phase 9 Legacy Retirement：** 尚未开始；旧 API 与旧 UI 调用链仍存在。
 - **Phase 10 Hardening：** 尚未开始；完整压力、恢复、内存、性能与设备验证尚无报告。
@@ -374,8 +374,12 @@ Material 3 组件和模板不是附带样式任务，而是 Compose Renderer 的
 实施分支：`main`。本轮在现有 Phase 7 组件与目录基础上完成以下工作：
 
 - 新增 `ActionTemplateDefinition.kt`：定义强类型模板 ID、类别/状态/验证等级、参数类型与数值/长度/枚举约束、slot 基数、依赖、Action Surface、预设、fallback、源码与测试路径契约；所有集合防御性复制，不保存 Composable、Handler、回调、状态持有者或生命周期对象。
-- 新增 `ActionTemplateCatalog.kt`：建立不可变、去重、稳定排序的模板索引，支持 ID/category/surface/status/validation/search 查询；`standard()` 对齐模板规范文档 §5，登记 16 个菜单模板与 18 个视图模板，共 34 项，均为 `PLANNED`。
-- 新增 `ActionTemplateCatalogTest.kt`：覆盖完整目录数量与关键 ID、未实现状态、查询、重复 ID、不可变集合、参数类型约束和验证证据门槛。测试源码已提交，尚未将其运行结果视为通过。
-- 修复 `core/actions/build.gradle.kts` 中不存在的 `libs.junit` 别名，改用 Version Catalog 实际定义的 `libs.tests.junit`。该错误已在 `03c0613571cf63b66377e5a4da49fc8a5f47a615` 对应 Actions Core Validation 与 APK workflow 日志中确认，是构建脚本配置错误；修复后的提交仍需由后续 CI 复验。
+- 新增 `ActionTemplateCatalog.kt`：建立不可变、去重、稳定排序的模板索引，支持 ID/category/surface/status/validation/search 查询；`standard()` 对齐模板规范文档 §5，登记 16 个菜单模板与 18 个视图模板，共 34 项。目录状态根据真实源码/测试证据登记，不以元数据替代实现。
+- 新增 `ActionDropdownMenu.kt` 的生产能力：按 Action Presentation Kind 呈现 Checkbox/Radio 语义；支持动作后关闭策略、header/footer composition slots；隐藏 Action、空 Group、空 Submenu 和首尾/连续分隔线归一化；保留动态分页与嵌套菜单。
+- 新增 `templates/menu/ActionMenuTemplate.kt`：提供共享 dropdown template engine、规范模板 ID 解析、Checkbox/Radio presentation kind 契约校验，以及宿主拥有的 dispatch/state 更新边界。
+- 新增 `templates/menu/StandardDropdownMenu.kt`、`GroupedMenu.kt`、`CheckboxMenu.kt`：分别提供标准锚点下拉、分组菜单和多选菜单正式入口。Checkbox Menu 在动作派发后保持弹层打开，等待宿主发布新的 ActionTreeSnapshot；不在 UI 内私自修改业务状态。
+- 新增 `ActionMenuTemplateTest.kt`：覆盖模板 ID 映射、Checkbox/Radio 语义、动作 dispatch 与 dismiss 次数、模板呈现类型约束、隐藏节点过滤和分隔线归一化。测试源码已提交，尚未取得 CI 执行结果。
+- `ActionTemplateCatalog.standard()` 当前 34 项中，3 项标记为 `IMPLEMENTED` / `TEST_SOURCE_PRESENT`；其余 31 项保持 `PLANNED`。未把 CI 状态写入静态目录，也未将 IconText 的快捷键支持误报完成（当前 ActionDefinition 尚无快捷键字段契约）。
+- `core/actions/build.gradle.kts` 的 JUnit Version Catalog 别名已修复为 `libs.tests.junit`；仍需以当前 HEAD 的 CI 复验。
 
-本轮没有实现模板 UI，也没有把 planned metadata 标记为 implemented；没有触碰 `editor/impl`，没有增加旧 Actions 兼容 Adapter/Facade。旧 Actions 的直接迁移与删除仍按 Phase 8/9 的调用图和验收门槛推进。
+本轮没有触碰 `editor/impl`，没有建立旧 Actions 兼容 Adapter/Facade。旧 Actions 仍按 Phase 8/9 调用图直接迁移、替换和删除。
