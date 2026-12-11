@@ -228,9 +228,9 @@ class ComposeEditorState(
       var prefix = 0
       val commonLimit = minOf(oldText.length, newText.length)
       while (prefix < commonLimit && oldText[prefix] == newText[prefix]) prefix++
-      if (prefix > 0 && prefix < oldText.length &&
-        Character.isLowSurrogate(oldText[prefix]) && Character.isHighSurrogate(oldText[prefix - 1])
-      ) prefix--
+      if (prefix > 0 && (
+        splitsSurrogatePair(oldText, prefix) || splitsSurrogatePair(newText, prefix)
+      )) prefix--
 
       var suffix = 0
       while (
@@ -240,12 +240,17 @@ class ComposeEditorState(
       ) suffix++
       if (suffix > 0) {
         val oldBoundary = oldText.length - suffix
-        if (oldBoundary in 1 until oldText.length &&
-          Character.isLowSurrogate(oldText[oldBoundary]) &&
-          Character.isHighSurrogate(oldText[oldBoundary - 1])
+        val newBoundary = newText.length - suffix
+        if (splitsSurrogatePair(oldText, oldBoundary) ||
+          splitsSurrogatePair(newText, newBoundary)
         ) suffix--
       }
       return Triple(prefix, oldText.length - suffix, suffix)
     }
+
+    private fun splitsSurrogatePair(text: String, boundary: Int): Boolean =
+      boundary in 1 until text.length &&
+        Character.isHighSurrogate(text[boundary - 1]) &&
+        Character.isLowSurrogate(text[boundary])
   }
 }
