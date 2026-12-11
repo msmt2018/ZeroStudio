@@ -25,6 +25,17 @@ class ChannelEventStreamTest {
   }
 
   @Test
+  fun cancellationReportsBufferedUndeliveredElements() {
+    val undelivered = mutableListOf<Int>()
+    val stream = ChannelEventStream<Int>(capacity = 1, onUndeliveredElement = undelivered::add)
+    assertTrue(stream.trySend(5).isSuccess)
+
+    stream.cancel()
+
+    assertEquals(listOf(5), undelivered)
+  }
+
+  @Test
   fun trySendReportsFullAndClosedQueues() {
     val stream = ChannelEventStream<Int>(capacity = 1)
     assertTrue(stream.trySend(1).isSuccess)
