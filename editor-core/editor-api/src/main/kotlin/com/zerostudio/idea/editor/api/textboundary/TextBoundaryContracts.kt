@@ -332,9 +332,13 @@ class TextObjectRequest(
 
   init {
     require(this.kinds.isNotEmpty())
-    require(maxNestingDepth > 0)
-    require(maxScanBytes > 0)
+    require(maxNestingDepth in 1..MAX_NESTING_DEPTH)
+    require(maxScanBytes in 1..DelimiterMatchRequest.MAX_SCAN_BYTES)
     require(includeInner || includeOuter)
+  }
+
+  companion object {
+    const val MAX_NESTING_DEPTH = 4_096
   }
 }
 
