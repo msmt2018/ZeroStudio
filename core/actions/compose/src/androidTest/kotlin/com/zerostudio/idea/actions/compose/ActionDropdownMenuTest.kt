@@ -3,8 +3,12 @@ package com.zerostudio.idea.actions.compose
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
 import com.zerostudio.idea.actions.compose.components.ActionDropdownMenu
 import com.zerostudio.idea.actions.core.model.ActionContextId
@@ -53,7 +57,8 @@ class ActionDropdownMenuTest {
             }
         }
 
-        composeRule.onNodeWithText("Copy").assertExists().assertIsEnabled().performClick()
+        composeRule.onNodeWithContentDescription("Copy selected text").assertExists().assertIsEnabled()
+        composeRule.onNodeWithText("Copy").performClick()
         composeRule.runOnIdle {
             assertEquals(1, invocations)
             assertEquals(1, dismissals)
@@ -85,7 +90,11 @@ class ActionDropdownMenuTest {
             }
         }
 
-        composeRule.onNodeWithText("Paste").assertExists().assertIsNotEnabled().performClick()
+        composeRule.onNodeWithContentDescription("Paste")
+            .assertExists()
+            .assertIsNotEnabled()
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Read-only editor"))
+            .performClick()
         composeRule.runOnIdle { assertEquals(0, invocations) }
     }
 
