@@ -48,7 +48,7 @@ class ScopedEventBusTest {
       bus.eventsScoped(topic, project, EventScopeMatcher.Mode.SELF_AND_DESCENDANTS).first()
     }
     val documentEvent = async {
-      bus.eventsScoped(topic, document, EventScopeMatcher.Mode.EXACT).first()
+      bus.eventsScoped(topic, document, EventScopeMatcher.Mode.SELF_AND_DESCENDANTS).first()
     }
     val siblingEvent = async {
       bus.eventsScoped(topic, siblingProject, EventScopeMatcher.Mode.SELF_AND_DESCENDANTS).first()
@@ -57,7 +57,7 @@ class ScopedEventBusTest {
       bus, topic,
       application to EventScopeMatcher.Mode.SELF_AND_DESCENDANTS,
       project to EventScopeMatcher.Mode.SELF_AND_DESCENDANTS,
-      document to EventScopeMatcher.Mode.EXACT,
+      document to EventScopeMatcher.Mode.SELF_AND_DESCENDANTS,
       siblingProject to EventScopeMatcher.Mode.SELF_AND_DESCENDANTS,
     )
 
@@ -186,15 +186,24 @@ class ScopedEventBusTest {
     )
     assertEquals(2, withTimeout(2_000) { fastReceived.receive() })
 
+    // The slow collector has one event in flight in its downstream callback. The configured
+    // SharedFlow extra capacity is additional to that in-flight event, so the next event fills
+    // the buffer and only the following event is rejected.
+    assertEquals(
+      ScopedDeliveryResult.Accepted(2),
+      bus.tryPublishScoped(topic, Signal(3), project, metadata(project.id)),
+    )
+    assertEquals(3, withTimeout(2_000) { fastReceived.receive() })
+
     assertEquals(
       ScopedDeliveryResult.PartiallyAccepted(
         acceptedSubscriberCount = 1,
         rejectedPartitionCount = 1,
         rejectionReason = RejectionReason.BUFFER_FULL,
       ),
-      bus.tryPublishScoped(topic, Signal(3), project, metadata(project.id)),
+      bus.tryPublishScoped(topic, Signal(4), project, metadata(project.id)),
     )
-    assertEquals(3, withTimeout(2_000) { fastReceived.receive() })
+    assertEquals(4, withTimeout(2_000) { fastReceived.receive() })
 
     releaseSlow.complete(Unit)
     slow.cancelAndJoin()
