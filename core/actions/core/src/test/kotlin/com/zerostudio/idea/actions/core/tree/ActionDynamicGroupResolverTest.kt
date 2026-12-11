@@ -303,6 +303,7 @@ class ActionDynamicGroupResolverTest {
         id = ActionNodeId("page-cache.group"),
         providerId = providerId,
         groupKey = "page-cache",
+        pageSize = 10,
       )),
     )
     val resolver = ActionTreeResolver()
