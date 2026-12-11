@@ -82,6 +82,13 @@ data class DocumentHistoryState(
 interface DocumentEditGroup : AutoCloseable {
   val label: String
 
+  /**
+   * Adds an edit expressed against the group's base document version. Group edits are staged and
+   * become visible atomically when commit succeeds; all ranges therefore share one coordinate
+   * space and overlapping ranges are rejected before storage mutation.
+   */
+  fun add(transaction: EditTransaction)
+
   fun commit()
 
   fun rollback()
