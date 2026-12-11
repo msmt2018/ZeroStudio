@@ -13,7 +13,7 @@ public fun interface EventScopeMatcher {
      * Matches the subscription scope and its descendants. [parentOf] resolves immediate parent
      * IDs; unknown parents terminate the walk, and cycles are treated as non-matches.
      */
-    public fun sameOrDescendant(parentOf: (EventEventScopeId) -> EventScopeId?): EventScopeMatcher =
+    public fun sameOrDescendant(parentOf: (EventScopeId) -> EventScopeId?): EventScopeMatcher =
       EventScopeMatcher { event, subscription ->
         event.id == subscription.id ||
           hasAncestor(event.parentId, subscription.id, parentOf)
