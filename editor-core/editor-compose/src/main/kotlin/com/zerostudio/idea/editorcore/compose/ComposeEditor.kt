@@ -1,6 +1,8 @@
 package com.zerostudio.idea.editorcore.compose
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.runtime.Composable
@@ -60,8 +62,13 @@ fun ComposeEditor(
     onDispose { state.close() }
   }
 
-  Box(modifier = modifier.fillMaxSize()) {
-    if (state.isLoaded) {
+  Surface(
+    modifier = modifier.fillMaxSize(),
+    color = MaterialTheme.colorScheme.surface,
+    contentColor = MaterialTheme.colorScheme.onSurface,
+  ) {
+    Box(modifier = Modifier.fillMaxSize()) {
+      if (state.isLoaded) {
       BasicTextField(
         value = state.value,
         onValueChange = { next ->
@@ -71,11 +78,28 @@ fun ComposeEditor(
         modifier = Modifier
           .fillMaxSize()
           .onPreviewKeyEvent { event ->
-            if (event.type != KeyEventType.KeyDown || effectiveReadOnly) {
+            if (event.type != KeyEventType.KeyDown) {
               return@onPreviewKeyEvent false
             }
             val commandPressed = event.isCtrlPressed || event.isMetaPressed
             when {
+              commandPressed && event.key == Key.Home -> {
+                scope.launch { state.moveToDocumentStart() }
+                true
+              }
+              commandPressed && event.key == Key.End -> {
+                scope.launch { state.moveToDocumentEnd() }
+                true
+              }
+              event.key == Key.PageUp && state.hasPreviousWindow -> {
+                scope.launch { state.moveToPreviousWindow() }
+                true
+              }
+              event.key == Key.PageDown && state.hasNextWindow -> {
+                scope.launch { state.moveToNextWindow() }
+                true
+              }
+              effectiveReadOnly -> false
               commandPressed && event.key == Key.Z && event.isShiftPressed -> {
                 scope.launch { state.redo() }
                 true
@@ -128,6 +152,7 @@ fun ComposeEditor(
           autoCorrectEnabled = false,
         ),
       )
+      }
     }
   }
 }

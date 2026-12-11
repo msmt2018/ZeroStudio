@@ -37,6 +37,7 @@ class ComposeEditorState(
   private var windowStart = windowStart
   private var baseCoordinate = TextCoordinate(0L, 0L, TextCoordinateEncoding.UTF16)
   private var committedText = ""
+  private var committedByteLength = 0
   private var opened = false
 
   var value by mutableStateOf(TextFieldValue(""))
@@ -47,7 +48,10 @@ class ComposeEditorState(
   val documentVersion get() = snapshot.version
   val documentByteLength get() = snapshot.byteLength
   val windowEndOffset: TextOffset
-    get() = TextOffset(windowStart.byteOffset + committedText.toByteArray(Charsets.UTF_8).size)
+    get() = TextOffset(windowStart.byteOffset + committedByteLength)
+
+  val hasPreviousWindow: Boolean get() = windowStart.byteOffset > 0L
+  val hasNextWindow: Boolean get() = windowEndOffset.byteOffset < documentByteLength
 
   var isLoaded by mutableStateOf(false)
     private set
@@ -84,6 +88,54 @@ class ComposeEditorState(
     moveWindow(nextStart, cursorUtf16)
   }
 
+  /** Moves to the preceding bounded window without splitting a UTF-8 scalar. */
+  suspend fun moveToPreviousWindow(cursorUtf16: Int = Int.MAX_VALUE) {
+    commitPendingChanges()
+    editMutex.withLock {
+      if (windowStart.byteOffset == 0L) return
+      val requested = (windowStart.byteOffset - windowBytes + 4L).coerceAtLeast(0L)
+      windowStart = nearestValidUtf8Boundary(requested)
+      loadFromDocument(preserveSelection = false)
+      value = value.copy(selection = ComposeTextRange(cursorUtf16.coerceIn(0, committedText.length)))
+    }
+  }
+
+  /** Loads the first document window and places the caret at its beginning. */
+  suspend fun moveToDocumentStart() {
+    commitPendingChanges()
+    editMutex.withLock {
+      windowStart = TextOffset(0L)
+      loadFromDocument(preserveSelection = false)
+      value = value.copy(selection = ComposeTextRange(0))
+    }
+  }
+
+  /** Loads the final document window and places the caret at its end. */
+  suspend fun moveToDocumentEnd() {
+    commitPendingChanges()
+    editMutex.withLock {
+      val requested = (snapshot.byteLength - windowBytes).coerceAtLeast(0L)
+      windowStart = nearestValidUtf8Boundary(requested)
+      loadFromDocument(preserveSelection = false)
+      value = value.copy(selection = ComposeTextRange(committedText.length))
+    }
+  }
+
+  /** Finds a valid UTF-8 boundary at or immediately before the requested byte offset. */
+  private suspend fun nearestValidUtf8Boundary(requested: Long): TextOffset {
+    require(requested >= 0L)
+    var candidate = requested
+    for (attempt in 0..3) {
+      try {
+        snapshot.coordinateAt(TextOffset(candidate), TextCoordinateEncoding.UTF16)
+        return TextOffset(candidate)
+      } catch (_: IllegalArgumentException) {
+        if (candidate == 0L) break
+        candidate--
+      }
+    }
+    throw IllegalArgumentException("Unable to find a UTF-8 scalar boundary near byte $requested")
+  }
   suspend fun moveWindow(start: TextOffset, cursorUtf16: Int = 0) {
     commitPendingChanges()
     editMutex.withLock {
@@ -197,6 +249,7 @@ class ComposeEditorState(
         val edit = calculateReplacement(committedText, target.text)
         if (edit == null) {
           committedText = target.text
+          committedByteLength = target.text.toByteArray(Charsets.UTF_8).size
           continue
         }
 
@@ -219,6 +272,7 @@ class ComposeEditorState(
           when (result) {
             is EditApplyResult.Applied -> {
               committedText = target.text
+              committedByteLength = target.text.toByteArray(Charsets.UTF_8).size
               refreshSnapshot()
             }
             is EditApplyResult.VersionConflict -> {
@@ -270,6 +324,7 @@ class ComposeEditorState(
       maxBytes = windowBytes,
     )
     committedText = chunk.text
+    committedByteLength = (chunk.range.end.byteOffset - chunk.range.start.byteOffset).toInt()
     value = TextFieldValue(
       text = committedText,
       selection = if (preserveSelection) oldSelection.coerceIn(committedText.length)
