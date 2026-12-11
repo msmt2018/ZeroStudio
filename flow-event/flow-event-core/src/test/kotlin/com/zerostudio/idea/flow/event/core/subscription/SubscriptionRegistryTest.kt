@@ -160,6 +160,29 @@ class SubscriptionRegistryTest {
     assertEquals(listOf("alternate-listener"), received)
   }
 
+  @Test
+  fun rejectsConflictingTopologyDuringRegistrationWithoutPartialMutation() {
+    val registry = SubscriptionRegistry<String>()
+    val application = scope("app", EventScopeType.APPLICATION)
+    val workspace = scope("workspace", EventScopeType.WORKSPACE, application)
+    val project = scope("project", EventScopeType.PROJECT, workspace)
+    registry.register("project.events", project, value = "original")
+
+    val otherWorkspace = scope("other-workspace", EventScopeType.WORKSPACE, application)
+    val conflictingProject = scope("project", EventScopeType.PROJECT, otherWorkspace)
+    try {
+      registry.register("project.events", conflictingProject, value = "conflicting")
+      throw AssertionError("Expected conflicting registration topology to be rejected")
+    } catch (expected: IllegalArgumentException) {
+      assertTrue(expected.message.orEmpty().contains("Conflicting scope topology"))
+    }
+
+    assertEquals(1, registry.size)
+    val received = ArrayList<String>()
+    assertEquals(1, registry.forEachMatching("project.events", project, received::add))
+    assertEquals(listOf("original"), received)
+  }
+
   private fun scope(
     id: String,
     type: EventScopeType,
