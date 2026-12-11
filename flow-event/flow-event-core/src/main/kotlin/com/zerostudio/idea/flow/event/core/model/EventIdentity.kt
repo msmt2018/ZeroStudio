@@ -1,0 +1,29 @@
+package com.zerostudio.idea.flow.event.core.model
+
+import java.util.UUID
+
+@JvmInline
+public value class EventId(public val value: String) {
+  init { require(value.isNotBlank()) { "EventId must not be blank" } }
+  public companion object { public fun random(): EventId = EventId(UUID.randomUUID().toString()) }
+}
+
+@JvmInline
+public value class CorrelationId(public val value: String) {
+  init { require(value.isNotBlank()) { "CorrelationId must not be blank" } }
+}
+
+@JvmInline
+public value class CausationId(public val value: String) {
+  init { require(value.isNotBlank()) { "CausationId must not be blank" } }
+}
+
+@JvmInline
+public value class ScopeId(public val value: String) {
+  init { require(value.isNotBlank()) { "ScopeId must not be blank" } }
+}
+
+@JvmInline
+public value class EventSequence(public val value: Long) {
+  init { require(value >= 0) { "EventSequence must be non-negative" } }
+}
