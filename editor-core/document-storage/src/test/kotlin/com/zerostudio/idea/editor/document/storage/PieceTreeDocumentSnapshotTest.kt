@@ -125,6 +125,11 @@ class PieceTreeDocumentSnapshotTest {
           snapshot.coordinateAt(TextOffset(2), TextCoordinateEncoding.UTF8)
         }
       }
+      assertThrows(IllegalArgumentException::class.java) {
+        runBlocking {
+          snapshot.read(TextRange(TextOffset(2), TextOffset(2)))
+        }
+      }
       snapshot.close()
       assertThrows(IllegalStateException::class.java) {
         runBlocking {
