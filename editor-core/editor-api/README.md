@@ -213,7 +213,14 @@ The coordinate index currently builds sparse checkpoints by scanning line conten
 
 ## Cursor and multi-cursor model
 
-The production cursor contract lives in `model/EditorCursor.kt` and is independent of Sora:
+The production cursor contract lives in `model/EditorCursor.kt` (`EditorCursor`) and `model/EditorCursorSet.kt` (`EditorCursorSet`) and is independent of Sora:
+- `EditorCursor` is the single-caret/selection value: its anchor and active endpoints preserve selection direction and its stable ID survives movement.
+- `EditorCursorSet` is the session state: it always has one primary cursor, may contain secondary cursors, and provides immutable add/remove/replace/primary/move/select/collapse operations.
+- Single-cursor clients use `EditorCursorSet.single()` and `primary`; multi-cursor clients use the same contract without a separate cursor implementation.
+- `CursorAffinity` is defined once in the model package. Input contracts reuse it rather than declaring a competing enum.
+- Cursor model operations manipulate canonical UTF-8 byte offsets. Document-boundary and Unicode-scalar validation belongs to the snapshot/session boundary before a cursor set is published.
+
+Sora's `io.github.rosemoe.sora.text.Cursor` is a `final` class bound to one Sora `Content` and 32-bit UTF-16 line/column positions. It cannot be subclassed and is not suitable as the authoritative document cursor. `sora-editor` therefore composes it through `SoraCursorAdapter`; only the primary cursor is mirrored into the bounded Sora window. The full ZeroStudio cursor set remains in the engine-independent API.
 
 - `EditorCursor` represents one logical caret/selection using stable `EditorCursorId`, UTF-8 byte-offset anchor/active endpoints, visual affinity, independent before/after-insertion stickiness for each endpoint, and a retained preferred vertical-navigation column.
 - Anchor and active endpoints preserve selection direction. The normalized `range` is derived and never replaces the directional endpoints.
