@@ -41,7 +41,7 @@
 | Phase 4 — Action Tree | **源码已实现；验收未完成** | Tree/Resolver/DynamicGroup 与测试源码已提交；当前 CI 测试、边界压力和真实 Feature 集成未完成。 |
 | Phase 5 — Navigation | **Core 契约已实现；Host 迁移未完成** | Destination/Registry/ScreenNavigator 等 JVM Core 已存在；Activity/Fragment/View/Compose/Dialog/Sheet Host adapters、实际页面迁移与恢复回归未完成。 |
 | Phase 6 — Presentation Tokens | **Token Core 已实现；完整验收未完成** | Renderer-neutral Material 3 tokens/resolver 已存在；主题/样式覆盖与各窗口、RTL、fontScale、高对比验证未完成。 |
-| Phase 7 — Compose Renderer | **基础组件与 3 个菜单模板已实现；阶段未完成** | 已有 Theme、Toolbar、Dropdown、Selection Toolbar、Rail、Palette、Dialog、BottomSheet、Material/Action/Template Catalog；Standard Dropdown、Grouped Menu、Checkbox Menu 已有正式模板入口和 instrumentation 测试源码。IconText/Radio/Nested 独立模板入口、其他模板族、Gallery、Drawer、Shortcut/Tooltip/Progress 和完整 UI/无障碍验收仍未完成。 |
+| Phase 7 — Compose Renderer | **基础组件与 3 个菜单模板已实现；阶段未完成** | 已有 Theme、Toolbar、Dropdown、Selection Toolbar、Rail、Palette、Dialog、BottomSheet、Material/Action/Template Catalog；Standard Dropdown、Grouped Menu、Checkbox Menu、Radio Menu 已有正式模板入口和 instrumentation 测试源码；Radio Menu 对每个 ActionGroupId 强制恰好一个 checked 项。IconText/Nested 独立模板入口、其他模板族、Gallery、Drawer、Shortcut/Tooltip/Progress 和完整 UI/无障碍验收仍未完成。 |
 | Phase 8 — Feature Migration | **业务迁移未开始验收** | Core Editor Clipboard Provider 源码存在，但没有接入当前有效 Editor Host；历史 Editor Host 已废弃并排除在开发范围外。旧 Actions 调用链仍待迁移，其他 Feature Provider 尚未迁移。 |
 | Phase 9 — Legacy Retirement | **未开始** | 旧 ActionItem/ActionData/ActionsRegistry/Menu 及调用方仍存在；不得标记完成。 |
 | Phase 10 — Hardening | **未开始** | 尚无可复现的完整压力、恢复、内存、设备与性能基准报告。 |
@@ -292,6 +292,7 @@
 - `ActionButton` / `ActionIconButton` / `ActionListItem`：消费 ActionDefinition、ActionState 与 presentation token，处理隐藏、禁用、选中、加载、进度、辅助文本、徽标和语义标签。
 - `ActionToolbar`：消费解析后的 ActionTreeSnapshot，支持组/子菜单扁平呈现、分隔线、祖先禁用传播和横向滚动。
 - `ActionDropdownMenu`：支持分组、Header、Separator、内联展开子菜单、禁用状态、动态分页 continuation、指针偏移定位和执行后关闭。
+- `RadioMenu`：新增独立单选模板入口；要求可见 Dropdown Action 使用 `RADIO_MENU_ITEM`、声明非空 `ActionGroupId`，并保证每个独立组恰好一个 checked Action；选择状态仍由 Host 提交，执行后关闭。配套 instrumentation 源码覆盖多组独立选择、语义、dispatch/dismiss 与无效分组拒绝。
 - `ActionCommandPalette`：基于已解析快照做本地多词搜索，纳入 title/subtitle/description/keywords，按优先级排序，按 context/tree/registry/provider revision 失效，并限制返回条数。
 - `ActionInvoker`：为 Compose host 提供统一 Dispatcher 入口，要求显式 TaskOwner、Context supplier、参数、执行与并发策略；Renderer 不直接调用 Handler。
 - `ActionIconContentRegistry`：基于 typed resolver routes 的线程安全不可变快照注册表，拒绝重复 key、generation-safe unregister、close 清理；Compose revision State 订阅注册变更并重组，未注册图标显示带描述语义的可见 fallback。配套 instrumentation 覆盖路由、fallback、重复注册、handle 幂等和动态注册/注销重组。
