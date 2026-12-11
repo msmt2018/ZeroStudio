@@ -12,6 +12,10 @@ class ActionDynamicGroupRegistrySnapshot internal constructor(
     Collections.unmodifiableMap(LinkedHashMap(providers))
 
   operator fun get(providerId: ActionProviderId): ActionDynamicGroupProvider? = providers[providerId]
+
+  companion object {
+    val Empty = ActionDynamicGroupRegistrySnapshot(0L, emptyMap())
+  }
 }
 
 /** Thread-safe dynamic-group provider registry with immutable versioned snapshots. */
