@@ -1,11 +1,9 @@
 package com.zerostudio.idea.flow.event.core.scope
 
-import com.zerostudio.idea.flow.event.core.model.ScopeId
-
-/**
- * Scope identifier exposed by the scope API.
- *
- * The alias preserves the single canonical value type used by event metadata while giving
- * scope-oriented APIs a name that matches the core source map.
- */
-public typealias EventScopeId = ScopeId
+/** Stable, strongly typed identity for an event scope. */
+@JvmInline
+public value class EventScopeId(public val value: String) {
+  init {
+    require(value.isNotBlank()) { "EventScopeId must not be blank" }
+  }
+}
