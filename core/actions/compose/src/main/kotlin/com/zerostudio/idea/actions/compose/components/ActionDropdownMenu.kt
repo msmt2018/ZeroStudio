@@ -1,0 +1,162 @@
+package com.zerostudio.idea.actions.compose.components
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.MutableSet
+import androidx.compose.runtime.mutableStateSetOf
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import com.zerostudio.idea.actions.compose.ActionIconContent
+import com.zerostudio.idea.actions.core.model.ActionNodeId
+import com.zerostudio.idea.actions.core.model.ActionSurface
+import com.zerostudio.idea.actions.core.tree.ActionDynamicGroupContinuation
+import com.zerostudio.idea.actions.core.tree.ActionTreeSnapshot
+import com.zerostudio.idea.actions.core.tree.ResolvedActionTreeNode
+
+/**
+ * Material3 menu renderer for resolved groups, nested submenus, headers and separators.
+ * Submenus expand in-place so they remain inside the same menu window and preserve menu focus.
+ */
+@Composable
+fun ActionDropdownMenu(
+    snapshot: ActionTreeSnapshot,
+    expanded: Boolean,
+    onDismissRequest: () -> Unit,
+    onAction: (ResolvedActionTreeNode.Action) -> Unit,
+    modifier: Modifier = Modifier,
+    iconContent: ActionIconContent? = null,
+    surface: ActionSurface = ActionSurface.OVERFLOW_MENU,
+    onLoadMore: ((ActionNodeId, ActionDynamicGroupContinuation) -> Unit)? = null,
+) {
+    val expandedSubmenus = remember(snapshot.treeRevision, snapshot.registryVersion) {
+        mutableStateSetOf<String>()
+    }
+    DropdownMenu(
+        expanded = expanded,
+        onDismissRequest = onDismissRequest,
+        modifier = modifier,
+    ) {
+        MenuNodes(
+            nodes = snapshot.nodes,
+            ancestorsEnabled = true,
+            expandedSubmenus = expandedSubmenus,
+            onAction = onAction,
+            iconContent = iconContent,
+            surface = surface,
+            onLoadMore = onLoadMore,
+        )
+    }
+}
+
+@Composable
+private fun MenuNodes(
+    nodes: List<ResolvedActionTreeNode>,
+    ancestorsEnabled: Boolean,
+    expandedSubmenus: MutableSet<String>,
+    onAction: (ResolvedActionTreeNode.Action) -> Unit,
+    iconContent: ActionIconContent?,
+    surface: ActionSurface,
+    onLoadMore: ((ActionNodeId, ActionDynamicGroupContinuation) -> Unit)?,
+) {
+    nodes.forEach { node ->
+        when (node) {
+            is ResolvedActionTreeNode.Action -> {
+                if (node.state.visible) {
+                    val enabled = ancestorsEnabled && node.state.isInteractable
+                    DropdownMenuItem(
+                        text = {
+                            Column {
+                                Text(node.definition.title)
+                                val supporting = node.state.subtitle
+                                    ?: node.definition.subtitle
+                                if (!supporting.isNullOrBlank()) {
+                                    Text(
+                                        text = supporting,
+                                        style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
+                                        color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
+                        },
+                        onClick = { onAction(node) },
+                        enabled = enabled,
+                        leadingIcon = if (node.definition.icon != null && iconContent != null) {
+                            {
+                                iconContent.Content(
+                                    node.definition.icon!!,
+                                    Modifier,
+                                    null,
+                                )
+                            }
+                        } else null,
+                        trailingIcon = if (node.state.loading) {
+                            { androidx.compose.material3.CircularProgressIndicator() }
+                        } else if (!node.state.badge.isNullOrBlank()) {
+                            { androidx.compose.material3.Badge { Text(node.state.badge) } }
+                        } else null,
+                    )
+                }
+            }
+            is ResolvedActionTreeNode.Group -> {
+                if (!node.title.isNullOrBlank()) {
+                    Text(
+                        text = node.title,
+                        style = androidx.compose.material3.MaterialTheme.typography.labelMedium,
+                        color = androidx.compose.material3.MaterialTheme.colorScheme.primary,
+                    )
+                }
+                MenuNodes(
+                    nodes = node.children,
+                    ancestorsEnabled = ancestorsEnabled && node.enabled,
+                    expandedSubmenus = expandedSubmenus,
+                    onAction = onAction,
+                    iconContent = iconContent,
+                    surface = surface,
+                    onLoadMore = onLoadMore,
+                )
+                val continuation = node.continuation
+                if (continuation != null) {
+                    DropdownMenuItem(
+                        text = { Text("Load more") },
+                        onClick = { onLoadMore?.invoke(node.id, continuation) },
+                        enabled = ancestorsEnabled && node.enabled && onLoadMore != null,
+                    )
+                }
+            }
+            is ResolvedActionTreeNode.Submenu -> {
+                val key = node.id.value
+                val isExpanded = key in expandedSubmenus
+                DropdownMenuItem(
+                    text = { Text(node.title) },
+                    onClick = {
+                        if (isExpanded) expandedSubmenus.remove(key)
+                        else expandedSubmenus.add(key)
+                    },
+                    enabled = ancestorsEnabled && node.enabled,
+                    trailingIcon = { Text(if (isExpanded) "⌄" else "›") },
+                )
+                if (isExpanded) {
+                    MenuNodes(
+                        nodes = node.children,
+                        ancestorsEnabled = ancestorsEnabled && node.enabled,
+                        expandedSubmenus = expandedSubmenus,
+                        onAction = onAction,
+                        iconContent = iconContent,
+                        surface = surface,
+                        onLoadMore = onLoadMore,
+                    )
+                }
+            }
+            is ResolvedActionTreeNode.Separator -> HorizontalDivider()
+            is ResolvedActionTreeNode.Header -> Text(
+                text = node.title,
+                style = androidx.compose.material3.MaterialTheme.typography.labelMedium,
+                color = androidx.compose.material3.MaterialTheme.colorScheme.primary,
+            )
+        }
+    }
+}
