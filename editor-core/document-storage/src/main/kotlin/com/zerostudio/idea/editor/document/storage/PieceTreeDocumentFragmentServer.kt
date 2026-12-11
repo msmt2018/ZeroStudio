@@ -101,7 +101,10 @@ class PieceTreeDocumentFragmentServer(
           }
         }
 
-        val entry = cached ?: run {
+        val entry: CacheEntry
+        if (cached != null) {
+          entry = cached
+        } else {
           lock.withLock { cacheMisses = Math.addExact(cacheMisses, 1L) }
           val requested = TextRange(TextOffset(cursor), TextOffset(cursor + windowBytes))
           val chunk = snapshot.read(requested, windowBytes)
@@ -117,7 +120,7 @@ class PieceTreeDocumentFragmentServer(
             text = chunk.text,
           )
           val created = CacheEntry(key, fragment, chunk.range.length)
-          lock.withLock {
+          entry = lock.withLock {
             check(!closed) { "Fragment server is closed" }
             val winner = cache[key]
             if (winner != null) {
@@ -162,13 +165,21 @@ class PieceTreeDocumentFragmentServer(
     range: TextRange,
     priority: DocumentPrefetchPriority,
   ) {
-    if (policy.maxConcurrentPrefetches == 0 || range.isEmpty) return
+    if (policy.maxConcurrentPrefetches == 0 || policy.prefetchPageCount == 0 || range.isEmpty) return
     lock.withLock { check(!closed) { "Fragment server is closed" } }
+    val prefetchBytes = Math.multiplyExact(
+      policy.pageSizeBytes.toLong(),
+      policy.prefetchPageCount.toLong(),
+    )
+    val prefetchRange = TextRange(
+      range.start,
+      TextOffset(minOf(range.end.byteOffset, Math.addExact(range.start.byteOffset, prefetchBytes))),
+    )
     prefetchScope.launch {
       inFlightPrefetches.incrementAndGet()
       try {
         prefetchPermits.withPermit {
-          val lease = acquire(snapshot, range, policy.maxReadBytes)
+          val lease = acquire(snapshot, prefetchRange, policy.maxReadBytes)
           lease.close()
         }
       } catch (cancelled: CancellationException) {
@@ -240,8 +251,10 @@ class PieceTreeDocumentFragmentServer(
       entries.forEach { entry ->
         if (entry.pins > 0) entry.pins--
         if ((closed || entry.invalidated) && entry.pins == 0) {
-          if (cache.remove(entry.key) != null) cachedBytes -= entry.payloadBytes
-          if (entry.invalidated) evictedPages = Math.addExact(evictedPages, 1L)
+          if (cache.remove(entry.key) != null) {
+            cachedBytes -= entry.payloadBytes
+            if (entry.invalidated) evictedPages = Math.addExact(evictedPages, 1L)
+          }
         }
       }
       if (!closed) evictUnpinnedLocked()
@@ -249,9 +262,8 @@ class PieceTreeDocumentFragmentServer(
   }
 
   private fun evictUnpinnedLocked() {
-    if (cachedBytes <= policy.maxCachedBytes) return
     val iterator = cache.entries.iterator()
-    while (cachedBytes > policy.maxCachedBytes && iterator.hasNext()) {
+    while (iterator.hasNext()) {
       val entry = iterator.next().value
       if (entry.pins == 0 && (entry.invalidated || cachedBytes > policy.maxCachedBytes)) {
         iterator.remove()
