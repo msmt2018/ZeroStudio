@@ -78,8 +78,12 @@ class ActionTreeSnapshot(
   val registryVersion: Long,
   nodes: Collection<ResolvedActionTreeNode>,
   failures: Collection<ActionEvaluationFailure>,
+  val treeRevision: Long = 0L,
 ) {
   val nodes: List<ResolvedActionTreeNode> = Collections.unmodifiableList(nodes.toList())
   val failures: List<ActionEvaluationFailure> = Collections.unmodifiableList(failures.toList())
-  init { require(registryVersion >= 0L) }
+  init {
+    require(registryVersion >= 0L)
+    require(treeRevision >= 0L)
+  }
 }
