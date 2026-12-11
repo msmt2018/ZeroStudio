@@ -96,6 +96,18 @@ data class EngineCapabilities(
 }
 
 interface EditorEngine : AutoCloseable {
+  /** Compact compatibility view of the engine's declared feature sets. */
   val capabilities: EngineCapabilities
+
+  /**
+   * Complete, immutable capability report for UI and orchestration decisions.
+   *
+   * Engines with provider-specific diagnostics should override this property and supply detailed
+   * [EngineFeatureAvailability] values. The default preserves compatibility with existing engine
+   * implementations while distinguishing unsupported features from features the engine has not
+   * declared.
+   */
+  val capabilitySnapshot: EngineCapabilitySnapshot
+    get() = capabilities.toSnapshot()
   fun createSession(document: EditorDocument, configuration: EditorConfiguration = EditorConfiguration()): EditorSession
 }
