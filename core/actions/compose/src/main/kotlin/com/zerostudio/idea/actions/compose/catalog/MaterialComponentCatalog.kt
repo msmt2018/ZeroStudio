@@ -49,12 +49,17 @@ class MaterialComponentDescriptor(
 ) {
     val apiNames: List<String> = immutableStrings(apiNames)
     val optInAnnotations: Set<String> = Collections.unmodifiableSet(
-        optInAnnotations.map(String::trim).filter(String::isNotEmpty).toSortedSet(),
+        optInAnnotations.map(String::trim).also { values ->
+            require(values.none(String::isEmpty)) { "Opt-in annotations cannot contain blank values" }
+        }.toSortedSet(),
     )
 
     init {
         require(displayName.isNotBlank())
         require(this.apiNames.isNotEmpty()) { "Material component '$id' must declare API names" }
+        require(artifact != MaterialComponentArtifact.MATERIAL3_ADAPTIVE || version.material3Adaptive != null) {
+            "Material 3 Adaptive component '$id' requires an explicit adaptive artifact version"
+        }
         require(documentationUrl.startsWith("https://developer.android.com/")) {
             "Material component documentation must use an official Android Developers URL"
         }
@@ -230,5 +235,8 @@ class MaterialComponentCatalog private constructor(descriptors: Collection<Mater
     }
 }
 
-private fun immutableStrings(values: Collection<String>): List<String> =
-    Collections.unmodifiableList(values.map(String::trim).filter(String::isNotEmpty).distinct())
+private fun immutableStrings(values: Collection<String>): List<String> {
+    val normalized = values.map(String::trim)
+    require(normalized.none(String::isEmpty)) { "Material component API names cannot be blank" }
+    return Collections.unmodifiableList(normalized.distinct())
+}
