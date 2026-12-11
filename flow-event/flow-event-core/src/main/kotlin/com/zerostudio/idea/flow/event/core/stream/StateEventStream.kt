@@ -3,7 +3,6 @@ package com.zerostudio.idea.flow.event.core.stream
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.update
 
 /**
  * Conflated current-state holder. Intermediate values may be skipped by slow collectors by design.
@@ -20,8 +19,15 @@ public class StateEventStream<T>(initialValue: T) {
     mutable.value = value
   }
 
+  /**
+   * Applies [transform] atomically. Under contention the transform may be evaluated more than
+   * once, so it must be side-effect free.
+   */
   public fun update(transform: (T) -> T) {
-    mutable.update(transform)
+    while (true) {
+      val current = mutable.value
+      if (mutable.compareAndSet(current, transform(current))) return
+    }
   }
 
   public fun compareAndSet(expect: T, update: T): Boolean =
