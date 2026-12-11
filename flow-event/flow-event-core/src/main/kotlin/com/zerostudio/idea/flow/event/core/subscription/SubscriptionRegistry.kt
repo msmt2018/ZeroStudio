@@ -3,6 +3,7 @@ package com.zerostudio.idea.flow.event.core.subscription
 import com.zerostudio.idea.flow.event.core.model.ScopeId
 import com.zerostudio.idea.flow.event.core.scope.EventScope
 import com.zerostudio.idea.flow.event.core.scope.EventScopeMatcher
+import com.zerostudio.idea.flow.event.core.scope.EventScopeType
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
@@ -24,9 +25,10 @@ public class SubscriptionRegistry<T : Any> {
   private val writerLock = Any()
   private val registrations = HashMap<Long, Registration<T>>()
   private val mutableTopics = HashMap<String, MutableMap<ScopeId, MutableBucket<T>>>()
+  private val mutableTopologies = HashMap<String, MutableMap<ScopeId, MutableTopology>>()
 
   @Volatile
-  private var routingSnapshot: Map<String, Map<ScopeId, ScopeBucket<T>>> = emptyMap()
+  private var routingSnapshot: Map<String, TopicSnapshot<T>> = emptyMap()
 
   private var nextRegistrationId: Long = 1L
 
@@ -56,9 +58,29 @@ public class SubscriptionRegistry<T : Any> {
       check(nextRegistrationId > 0L && nextRegistrationId < Long.MAX_VALUE) {
         "Subscription registration identity space exhausted"
       }
+      val topology = scope.topologyEntries()
+      val topicTopology = mutableTopologies[topicId]
+      for (entry in topology) {
+        val existing = topicTopology?.get(entry.id)?.topology
+        require(existing == null || existing == entry) {
+          "Conflicting scope topology for topic '$topicId' and scope '" +
+            entry.id.value + "': registered=" + existing + ", requested=" + entry
+        }
+      }
+
       val registrationId = nextRegistrationId++
-      val registration = Registration(registrationId, topicId, scope.id, mode, value)
+      val registration = Registration(registrationId, topicId, scope.id, mode, value, topology)
       registrations[registrationId] = registration
+
+      val mutableTopicTopology = mutableTopologies.getOrPut(topicId) { HashMap() }
+      for (entry in topology) {
+        val existing = mutableTopicTopology[entry.id]
+        if (existing == null) {
+          mutableTopicTopology[entry.id] = MutableTopology(entry, referenceCount = 1)
+        } else {
+          existing.referenceCount++
+        }
+      }
 
       val topicBuckets = mutableTopics.getOrPut(topicId) { HashMap() }
       val bucket = topicBuckets.getOrPut(scope.id) { MutableBucket() }
@@ -91,12 +113,14 @@ public class SubscriptionRegistry<T : Any> {
     action: (T) -> Unit,
   ): Int {
     val topicSnapshot = routingSnapshot[topicId] ?: return 0
+    validateTopology(topicId, topicSnapshot.topologies, eventScope)
+    val bucketsByScope = topicSnapshot.buckets
     var visited = 0
     var current: EventScope? = eventScope
     var isEventScope = true
 
     while (current != null) {
-      val bucket = topicSnapshot[current.id]
+      val bucket = bucketsByScope[current.id]
       if (bucket != null) {
         if (isEventScope) {
           val exact = bucket.exact
@@ -125,6 +149,7 @@ public class SubscriptionRegistry<T : Any> {
       if (registrations.isEmpty()) return
       registrations.clear()
       mutableTopics.clear()
+      mutableTopologies.clear()
       publishSnapshot()
     }
   }
@@ -144,13 +169,22 @@ public class SubscriptionRegistry<T : Any> {
       if (topicBuckets.isEmpty()) mutableTopics.remove(registration.topicId)
     }
 
+    val topicTopology = mutableTopologies[registration.topicId]
+    for (entry in registration.topology) {
+      val topology = topicTopology?.get(entry.id) ?: continue
+      topology.referenceCount--
+      check(topology.referenceCount >= 0) { "Scope topology reference count underflow" }
+      if (topology.referenceCount == 0) topicTopology.remove(entry.id)
+    }
+    if (topicTopology?.isEmpty() == true) mutableTopologies.remove(registration.topicId)
+
     publishSnapshot()
     true
   }
 
   /** Must be called under [writerLock]. */
   private fun publishSnapshot() {
-    val topics = HashMap<String, Map<ScopeId, ScopeBucket<T>>>(mutableTopics.size)
+    val topics = HashMap<String, TopicSnapshot<T>>(mutableTopics.size)
     for ((topicId, mutableBuckets) in mutableTopics) {
       val buckets = HashMap<ScopeId, ScopeBucket<T>>(mutableBuckets.size)
       for ((scopeId, bucket) in mutableBuckets) {
@@ -159,12 +193,50 @@ public class SubscriptionRegistry<T : Any> {
           descendants = bucket.descendants.toTypedArray(),
         )
       }
-      topics[topicId] = buckets
+      val topologies = HashMap<ScopeId, ScopeTopologyEntry>(
+        mutableTopologies[topicId]?.size ?: 0,
+      )
+      mutableTopologies[topicId]?.forEach { (scopeId, topology) ->
+        topologies[scopeId] = topology.topology
+      }
+      topics[topicId] = TopicSnapshot(buckets, topologies)
     }
 
     routingSnapshot = topics
     registrationsSnapshotSize = registrations.size
   }
+
+  private fun validateTopology(
+    topicId: String,
+    knownTopologies: Map<ScopeId, ScopeTopologyEntry>,
+    eventScope: EventScope,
+  ) {
+    var current: EventScope? = eventScope
+    while (current != null) {
+      val known = knownTopologies[current.id]
+      if (known != null) {
+        val actual = current.toTopologyEntry()
+        require(known == actual) {
+          "Conflicting event scope topology for topic '$topicId' and scope '" +
+            current.id.value + "': registered=" + known + ", event=" + actual
+        }
+      }
+      current = current.parent
+    }
+  }
+
+  private fun EventScope.topologyEntries(): List<ScopeTopologyEntry> {
+    val entries = ArrayList<ScopeTopologyEntry>()
+    var current: EventScope? = this
+    while (current != null) {
+      entries += current.toTopologyEntry()
+      current = current.parent
+    }
+    return entries
+  }
+
+  private fun EventScope.toTopologyEntry(): ScopeTopologyEntry =
+    ScopeTopologyEntry(id, type, parent?.id)
 
   private data class Registration<T : Any>(
     val id: Long,
@@ -172,6 +244,7 @@ public class SubscriptionRegistry<T : Any> {
     val scopeId: ScopeId,
     val mode: EventScopeMatcher.Mode,
     val value: T,
+    val topology: List<ScopeTopologyEntry>,
   )
 
   private class MutableBucket<T : Any> {
@@ -184,6 +257,22 @@ public class SubscriptionRegistry<T : Any> {
   private class ScopeBucket<T : Any>(
     val exact: Array<Registration<T>>,
     val descendants: Array<Registration<T>>,
+  )
+
+  private class TopicSnapshot<T : Any>(
+    val buckets: Map<ScopeId, ScopeBucket<T>>,
+    val topologies: Map<ScopeId, ScopeTopologyEntry>,
+  )
+
+  private data class ScopeTopologyEntry(
+    val id: ScopeId,
+    val type: EventScopeType,
+    val parentId: ScopeId?,
+  )
+
+  private class MutableTopology(
+    val topology: ScopeTopologyEntry,
+    var referenceCount: Int,
   )
 }
 
