@@ -1,18 +1,27 @@
 package com.zerostudio.idea.actions.compose.components
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateSetOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import com.zerostudio.idea.actions.compose.ActionIconContent
@@ -20,14 +29,18 @@ import com.zerostudio.idea.actions.compose.theme.actionStyle
 import com.zerostudio.idea.actions.compose.theme.toTextStyle
 import com.zerostudio.idea.actions.compose.theme.toComposeOverflow
 import com.zerostudio.idea.actions.core.model.ActionNodeId
+import com.zerostudio.idea.actions.core.model.ActionPresentationKind
 import com.zerostudio.idea.actions.core.model.ActionSurface
 import com.zerostudio.idea.actions.core.tree.DynamicGroupContinuation
 import com.zerostudio.idea.actions.core.tree.ActionTreeSnapshot
 import com.zerostudio.idea.actions.core.tree.ResolvedActionTreeNode
 
 /**
- * Material3 menu renderer for resolved groups, nested submenus, headers and separators.
- * Submenus expand in-place so they remain inside the same menu window and preserve menu focus.
+ * Material 3 renderer for a resolved Action tree.
+ *
+ * The renderer owns only transient submenu expansion. Action state, pagination, dispatch and
+ * lifecycle remain owned by Core and the host. A selected action is dispatched exactly once;
+ * dismissal is controlled independently so multi-select menus can remain open.
  */
 @Composable
 fun ActionDropdownMenu(
@@ -40,6 +53,9 @@ fun ActionDropdownMenu(
     iconContent: ActionIconContent? = null,
     surface: ActionSurface = ActionSurface.OVERFLOW_MENU,
     onLoadMore: ((ActionNodeId, DynamicGroupContinuation) -> Unit)? = null,
+    dismissOnAction: Boolean = true,
+    header: (@Composable ColumnScope.() -> Unit)? = null,
+    footer: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
     val expandedSubmenus = remember(
         snapshot.treeId,
@@ -57,18 +73,20 @@ fun ActionDropdownMenu(
         modifier = modifier,
         offset = offset,
     ) {
+        header?.invoke(this)
         MenuNodes(
-            nodes = snapshot.nodes,
+            nodes = normalizeMenuNodes(snapshot.nodes),
             ancestorsEnabled = true,
             expandedSubmenus = expandedSubmenus,
             onAction = { action ->
                 onAction(action)
-                onDismissRequest()
+                if (dismissOnAction) onDismissRequest()
             },
             iconContent = iconContent,
             surface = surface,
             onLoadMore = onLoadMore,
         )
+        footer?.invoke(this)
     }
 }
 
@@ -89,10 +107,26 @@ private fun MenuNodes(
                     val enabled = ancestorsEnabled && node.state.isInteractable
                     val style = actionStyle(node.definition, surface)
                     val badge = node.state.badge
+                    val presentation = node.definition.presentationKind
+                    val itemRole = when (presentation) {
+                        ActionPresentationKind.CHECKBOX_MENU_ITEM -> Role.Checkbox
+                        ActionPresentationKind.RADIO_MENU_ITEM -> Role.RadioButton
+                        else -> Role.MenuItem
+                    }
                     DropdownMenuItem(
                         modifier = Modifier.semantics {
                             contentDescription = node.definition.accessibilityLabel
                                 ?: node.definition.title
+                            role = itemRole
+                            when (presentation) {
+                                ActionPresentationKind.CHECKBOX_MENU_ITEM -> {
+                                    toggleableState = if (node.state.checked) ToggleableState.On
+                                    else if (node.state.indeterminate) ToggleableState.Indeterminate
+                                    else ToggleableState.Off
+                                }
+                                ActionPresentationKind.RADIO_MENU_ITEM -> selected = node.state.checked
+                                else -> Unit
+                            }
                             node.state.disabledReason?.let { reason ->
                                 stateDescription = reason
                             }
@@ -105,13 +139,12 @@ private fun MenuNodes(
                                     maxLines = style.typography.maxLines,
                                     overflow = style.typography.overflow.toComposeOverflow(),
                                 )
-                                val supporting = node.state.subtitle
-                                    ?: node.definition.subtitle
+                                val supporting = node.state.subtitle ?: node.definition.subtitle
                                 if (!supporting.isNullOrBlank()) {
                                     Text(
                                         text = supporting,
-                                        style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
-                                        color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
                                 }
                             }
@@ -127,56 +160,50 @@ private fun MenuNodes(
                                 )
                             }
                         } else null,
-                        trailingIcon = if (node.state.loading) {
-                            { androidx.compose.material3.CircularProgressIndicator() }
-                        } else if (!badge.isNullOrBlank()) {
-                            { androidx.compose.material3.Badge { Text(badge) } }
-                        } else null,
+                        trailingIcon = when {
+                            presentation == ActionPresentationKind.CHECKBOX_MENU_ITEM -> {
+                                {
+                                    Checkbox(
+                                        checked = node.state.checked,
+                                        onCheckedChange = null,
+                                        enabled = enabled,
+                                    )
+                                }
+                            }
+                            presentation == ActionPresentationKind.RADIO_MENU_ITEM -> {
+                                {
+                                    RadioButton(
+                                        selected = node.state.checked,
+                                        onClick = null,
+                                        enabled = enabled,
+                                    )
+                                }
+                            }
+                            node.state.loading -> {
+                                { androidx.compose.material3.CircularProgressIndicator() }
+                            }
+                            !badge.isNullOrBlank() -> {
+                                { androidx.compose.material3.Badge { Text(badge) } }
+                            }
+                            else -> null
+                        },
                     )
                 }
             }
             is ResolvedActionTreeNode.Group -> {
-                val groupTitle = node.title
-                if (!groupTitle.isNullOrBlank()) {
-                    Text(
-                        text = groupTitle,
-                        style = androidx.compose.material3.MaterialTheme.typography.labelMedium,
-                        color = androidx.compose.material3.MaterialTheme.colorScheme.primary,
-                    )
-                }
-                MenuNodes(
-                    nodes = node.children,
-                    ancestorsEnabled = ancestorsEnabled && node.enabled,
-                    expandedSubmenus = expandedSubmenus,
-                    onAction = onAction,
-                    iconContent = iconContent,
-                    surface = surface,
-                    onLoadMore = onLoadMore,
-                )
-                val continuation = node.continuation
-                if (continuation != null) {
-                    DropdownMenuItem(
-                        text = { Text("Load more") },
-                        onClick = { onLoadMore?.invoke(node.id, continuation) },
-                        enabled = ancestorsEnabled && node.enabled && onLoadMore != null,
-                    )
-                }
-            }
-            is ResolvedActionTreeNode.Submenu -> {
-                val key = node.id.value
-                val isExpanded = key in expandedSubmenus
-                DropdownMenuItem(
-                    text = { Text(node.title) },
-                    onClick = {
-                        if (isExpanded) expandedSubmenus.remove(key)
-                        else expandedSubmenus.add(key)
-                    },
-                    enabled = ancestorsEnabled && node.enabled,
-                    trailingIcon = { Text(if (isExpanded) "⌄" else "›") },
-                )
-                if (isExpanded) {
+                val visibleChildren = normalizeMenuNodes(node.children)
+                val hasContinuation = node.continuation != null
+                if (visibleChildren.isNotEmpty() || hasContinuation) {
+                    val groupTitle = node.title
+                    if (!groupTitle.isNullOrBlank()) {
+                        Text(
+                            text = groupTitle,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
                     MenuNodes(
-                        nodes = node.children,
+                        nodes = visibleChildren,
                         ancestorsEnabled = ancestorsEnabled && node.enabled,
                         expandedSubmenus = expandedSubmenus,
                         onAction = onAction,
@@ -184,14 +211,107 @@ private fun MenuNodes(
                         surface = surface,
                         onLoadMore = onLoadMore,
                     )
+                    val continuation = node.continuation
+                    if (continuation != null) {
+                        DropdownMenuItem(
+                            text = { Text("Load more") },
+                            onClick = { onLoadMore?.invoke(node.id, continuation) },
+                            enabled = ancestorsEnabled && node.enabled && onLoadMore != null,
+                        )
+                    }
+                }
+            }
+            is ResolvedActionTreeNode.Submenu -> {
+                val children = normalizeMenuNodes(node.children)
+                if (children.isNotEmpty()) {
+                    val key = node.id.value
+                    val isExpanded = key in expandedSubmenus
+                    DropdownMenuItem(
+                        text = { Text(node.title) },
+                        onClick = {
+                            if (isExpanded) expandedSubmenus.remove(key)
+                            else expandedSubmenus.add(key)
+                        },
+                        enabled = ancestorsEnabled && node.enabled,
+                        trailingIcon = { Text(if (isExpanded) "⌄" else "›") },
+                    )
+                    if (isExpanded) {
+                        MenuNodes(
+                            nodes = children,
+                            ancestorsEnabled = ancestorsEnabled && node.enabled,
+                            expandedSubmenus = expandedSubmenus,
+                            onAction = onAction,
+                            iconContent = iconContent,
+                            surface = surface,
+                            onLoadMore = onLoadMore,
+                        )
+                    }
                 }
             }
             is ResolvedActionTreeNode.Separator -> HorizontalDivider()
             is ResolvedActionTreeNode.Header -> Text(
                 text = node.title,
-                style = androidx.compose.material3.MaterialTheme.typography.labelMedium,
-                color = androidx.compose.material3.MaterialTheme.colorScheme.primary,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.primary,
             )
         }
     }
+}
+
+/**
+ * Removes invisible actions, empty groups and redundant separators before measuring/rendering.
+ * Node identity and source order are preserved for every remaining entry.
+ */
+private fun normalizeMenuNodes(
+    nodes: List<ResolvedActionTreeNode>,
+): List<ResolvedActionTreeNode> {
+    val visible = ArrayList<ResolvedActionTreeNode>(nodes.size)
+    nodes.forEach { node ->
+        when (node) {
+            is ResolvedActionTreeNode.Action -> if (node.state.visible) visible += node
+            is ResolvedActionTreeNode.Group -> {
+                val children = normalizeMenuNodes(node.children)
+                if (children.isNotEmpty() || node.continuation != null) {
+                    visible += ResolvedActionTreeNode.Group(
+                        id = node.id,
+                        title = node.title,
+                        enabled = node.enabled,
+                        children = children,
+                        order = node.order,
+                        continuation = node.continuation,
+                    )
+                }
+            }
+            is ResolvedActionTreeNode.Submenu -> {
+                val children = normalizeMenuNodes(node.children)
+                if (children.isNotEmpty()) {
+                    visible += ResolvedActionTreeNode.Submenu(
+                        id = node.id,
+                        title = node.title,
+                        enabled = node.enabled,
+                        children = children,
+                        order = node.order,
+                    )
+                }
+            }
+            is ResolvedActionTreeNode.Separator,
+            is ResolvedActionTreeNode.Header -> visible += node
+        }
+    }
+
+    val normalized = ArrayList<ResolvedActionTreeNode>(visible.size)
+    visible.forEach { node ->
+        if (node !is ResolvedActionTreeNode.Separator ||
+            (normalized.isNotEmpty() && normalized.last() !is ResolvedActionTreeNode.Separator)
+        ) {
+            normalized += node
+        }
+    }
+    while (normalized.lastOrNull() is ResolvedActionTreeNode.Separator) {
+        normalized.removeAt(normalized.lastIndex)
+    }
+    while (normalized.firstOrNull() is ResolvedActionTreeNode.Separator) {
+        normalized.removeAt(0)
+    }
+    return normalized
 }
