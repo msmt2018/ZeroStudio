@@ -139,11 +139,13 @@ public class InMemoryEventBus(
   }.buffer(Channel.RENDEZVOUS)
 
   /** Active collectors in the exact topic/scope partition; not a processing acknowledgement. */
-  public fun <T : Event> subscriberCount(topic: EventTopic<T>, scopeId: ScopeId): Int =
-    synchronized(lock) {
+  public fun <T : Event> subscriberCount(topic: EventTopic<T>, scopeId: ScopeId): Int {
+    val stream = synchronized(lock) {
       @Suppress("UNCHECKED_CAST")
-      (streams[TopicScopeKey(topic.id, scopeId)] as? TopicStream<T>)?.activeCollectors ?: 0
-    }
+      streams[TopicScopeKey(topic.id, scopeId)] as? TopicStream<T>
+    } ?: return 0
+    return stream.events.subscriptionCount.value
+  }
 
   /** Number of live partitions. Exposed for diagnostics and lifecycle contract verification. */
   public fun activePartitionCount(): Int = synchronized(lock) { streams.size }
@@ -228,7 +230,7 @@ public class InMemoryEventBus(
 
   private fun activeSubscriberCount(stream: TopicStream<*>): Int =
     synchronized(lock) {
-      if (closed) 0 else stream.activeCollectors
+      if (closed) 0 else stream.events.subscriptionCount.value
     }
 
   private fun isClosed(): Boolean = synchronized(lock) { closed }
