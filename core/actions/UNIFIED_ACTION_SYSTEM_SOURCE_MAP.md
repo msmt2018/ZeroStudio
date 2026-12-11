@@ -358,3 +358,20 @@ ActionTreeDefinition ----------> ActionTreeResolver
 - ActionRegistry、DestinationRegistry、MaterialComponentCatalog、ActionTemplateCatalog 是四个不同职责域，不合并为一个万能注册中心。
 - 业务模块优先调用稳定的 Action/Template API；直接使用官方 Material3 primitives 仍然允许，不强制所有普通界面经过 Action 层。
 - 所有目录条目都应有状态：planned / implemented / deprecated，并附 API version 与测试状态。
+
+## 8. 实施状态（2026-12-12）
+
+当前开发分支：`refactor/core-actions-phase1-contracts`。
+
+| 目标文件 | 状态 | 验证 |
+|---|---|---|
+| `core/identity/ActionId.kt` | implemented | JUnit identity tests |
+| `core/identity/ActionGroupId.kt` | implemented | JUnit identity tests |
+| `core/identity/ActionProviderId.kt` | implemented | JUnit identity tests |
+| `core/identity/ActionTaskId.kt` | planned | — |
+| `core/context/ActionContextId.kt` | planned | — |
+| `core/context/ActionContext.kt` | planned | — |
+| `core/context/ActionContextSnapshot.kt` | planned | — |
+| `core/context/ActionRevision.kt` | planned | — |
+
+本轮仅完成 Phase 1 的身份基础，不将 Phase 1 标记为完成。旧 Action API 尚未迁移；没有建立兼容适配层。旧调用方将在新契约和执行链路具备完整替代能力后逐批直接迁移，并最终删除旧源码与旧依赖。
