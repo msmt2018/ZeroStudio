@@ -31,8 +31,7 @@ class ActionTreeResolver(
   private val maxCachedSnapshots: Int = 256,
 ) {
   private data class CacheKey(
-    val treeId: ActionTreeId,
-    val treeRevision: Long,
+    val tree: ActionTreeDefinition,
     val contextId: ActionContextId,
     val contextRevision: ActionRevision,
     val registryVersion: Long,
@@ -56,7 +55,7 @@ class ActionTreeResolver(
 
   fun invalidateTree(treeId: ActionTreeId) {
     synchronized(cacheLock) {
-      cache.keys.removeAll { it.treeId == treeId }
+      cache.keys.removeAll { it.tree.id == treeId }
     }
   }
 
@@ -89,8 +88,7 @@ class ActionTreeResolver(
     collectActionIds(definition.children, actionIds)
     val orderedIds = actionIds.toList()
     val cacheKey = CacheKey(
-      treeId = definition.id,
-      treeRevision = definition.revision,
+      tree = definition,
       contextId = context.id,
       contextRevision = context.revision,
       registryVersion = registry.version,
@@ -138,7 +136,7 @@ class ActionTreeResolver(
       failures = failures.toList().sortedBy { it.actionId.value },
       treeRevision = definition.revision,
     )
-    if (canCache) cache(cacheKey, snapshot)
+    if (canCache && snapshot.failures.isEmpty()) cache(cacheKey, snapshot)
     snapshot
   }
 
