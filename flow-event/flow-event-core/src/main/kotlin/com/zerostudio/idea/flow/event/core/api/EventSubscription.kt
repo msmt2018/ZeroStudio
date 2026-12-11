@@ -1,5 +1,7 @@
 package com.zerostudio.idea.flow.event.core.api
 
+import com.zerostudio.idea.flow.event.core.model.EventEnvelope
+import com.zerostudio.idea.flow.event.core.model.ScopeId
 import com.zerostudio.idea.flow.event.core.subscription.SubscriptionHandle
 import com.zerostudio.idea.flow.event.core.subscription.SubscriptionOptions
 import com.zerostudio.idea.flow.event.core.subscription.SubscriptionRegistry
