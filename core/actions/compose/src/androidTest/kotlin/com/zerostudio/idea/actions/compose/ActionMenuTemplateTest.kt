@@ -1,0 +1,217 @@
+package com.zerostudio.idea.actions.compose
+
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.ToggleableState
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertExists
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import com.zerostudio.idea.actions.compose.catalog.ActionTemplateId
+import com.zerostudio.idea.actions.compose.components.ActionMenuTemplate
+import com.zerostudio.idea.actions.compose.components.ActionMenuTemplateKind
+import com.zerostudio.idea.actions.core.model.ActionContextId
+import com.zerostudio.idea.actions.core.model.ActionDefinition
+import com.zerostudio.idea.actions.core.model.ActionId
+import com.zerostudio.idea.actions.core.model.ActionNodeId
+import com.zerostudio.idea.actions.core.model.ActionPresentationKind
+import com.zerostudio.idea.actions.core.model.ActionProviderId
+import com.zerostudio.idea.actions.core.model.ActionRevision
+import com.zerostudio.idea.actions.core.model.ActionTreeId
+import com.zerostudio.idea.actions.core.state.ActionState
+import com.zerostudio.idea.actions.core.tree.ActionTreeSnapshot
+import com.zerostudio.idea.actions.core.tree.ResolvedActionTreeNode
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+
+class ActionMenuTemplateTest {
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    @Test
+    fun canonicalDropdownTemplateIdsResolveWithoutAliases() {
+        ActionMenuTemplateKind.entries.forEach { kind ->
+            assertEquals(kind, ActionMenuTemplateKind.fromId(kind.templateId))
+        }
+        assertNull(ActionMenuTemplateKind.fromId(ActionTemplateId("menu.context.editor")))
+        assertTrue(ActionMenuTemplateKind.CHECKBOX.dismissOnAction.not())
+        assertTrue(ActionMenuTemplateKind.RADIO.dismissOnAction)
+    }
+
+    @Test
+    fun checkboxTemplateUsesCheckableSemanticsAndRemainsOpenAfterDispatch() {
+        var invocations = 0
+        var dismissals = 0
+        val node = actionNode(
+            id = "settings.logs",
+            title = "Show logs",
+            presentation = ActionPresentationKind.CHECKBOX_MENU_ITEM,
+            state = ActionState(checked = true),
+        )
+
+        composeRule.setContent {
+            MaterialTheme {
+                ActionMenuTemplate(
+                    snapshot = snapshot(node),
+                    kind = ActionMenuTemplateKind.CHECKBOX,
+                    expanded = true,
+                    onDismissRequest = { dismissals++ },
+                    onAction = { invocations++ },
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Show logs")
+            .assertExists()
+            .assertIsEnabled()
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Checkbox))
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.ToggleableState, ToggleableState.On))
+            .performClick()
+
+        composeRule.runOnIdle {
+            assertEquals(1, invocations)
+            assertEquals(0, dismissals)
+        }
+    }
+
+    @Test
+    fun radioTemplateUsesRadioSemanticsAndDismissesAfterDispatch() {
+        var invocations = 0
+        var dismissals = 0
+        val node = actionNode(
+            id = "view.sort.name",
+            title = "Sort by name",
+            presentation = ActionPresentationKind.RADIO_MENU_ITEM,
+            state = ActionState(checked = true),
+        )
+
+        composeRule.setContent {
+            MaterialTheme {
+                ActionMenuTemplate(
+                    snapshot = snapshot(node),
+                    kind = ActionMenuTemplateKind.RADIO,
+                    expanded = true,
+                    onDismissRequest = { dismissals++ },
+                    onAction = { invocations++ },
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Sort by name")
+            .assertExists()
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton))
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.Selected, true))
+            .performClick()
+
+        composeRule.runOnIdle {
+            assertEquals(1, invocations)
+            assertEquals(1, dismissals)
+        }
+    }
+
+    @Test
+    fun checkboxTemplateRejectsNonCheckboxActionDefinitions() {
+        val invalid = actionNode(
+            id = "settings.open",
+            title = "Open settings",
+            presentation = ActionPresentationKind.MENU_ITEM,
+        )
+        var composed = false
+
+        try {
+            composeRule.setContent {
+                MaterialTheme {
+                    ActionMenuTemplate(
+                        snapshot = snapshot(invalid),
+                        kind = ActionMenuTemplateKind.CHECKBOX,
+                        expanded = true,
+                        onDismissRequest = {},
+                        onAction = {},
+                    )
+                }
+            }
+            composeRule.waitForIdle()
+        } catch (_: IllegalArgumentException) {
+            composed = true
+        }
+
+        assertTrue(composed)
+    }
+
+    @Test
+    fun hiddenActionsAndRedundantSeparatorsAreNotRendered() {
+        val nodes = listOf(
+            ResolvedActionTreeNode.Separator(ActionNodeId("separator.leading"), 0),
+            actionNode(
+                id = "settings.hidden",
+                title = "Hidden setting",
+                state = ActionState(visible = false),
+                order = 1,
+            ),
+            ResolvedActionTreeNode.Separator(ActionNodeId("separator.first"), 2),
+            ResolvedActionTreeNode.Separator(ActionNodeId("separator.second"), 3),
+            actionNode(id = "settings.visible", title = "Visible setting", order = 4),
+            ResolvedActionTreeNode.Separator(ActionNodeId("separator.trailing"), 5),
+        )
+        composeRule.setContent {
+            MaterialTheme {
+                ActionMenuTemplate(
+                    snapshot = snapshot(nodes),
+                    kind = ActionMenuTemplateKind.GROUPED,
+                    expanded = true,
+                    onDismissRequest = {},
+                    onAction = {},
+                    header = { androidx.compose.material3.Text("Menu header") },
+                    footer = { androidx.compose.material3.Text("Menu footer") },
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Menu header").assertExists()
+        composeRule.onNodeWithText("Visible setting").assertExists()
+        composeRule.onNodeWithText("Hidden setting").assertDoesNotExist()
+        composeRule.onNodeWithText("Menu footer").assertExists()
+        composeRule.runOnIdle {
+            assertFalse(composeRule.onAllNodesWithText("Hidden setting").fetchSemanticsNodes().isNotEmpty())
+        }
+    }
+
+    private fun actionNode(
+        id: String,
+        title: String,
+        presentation: ActionPresentationKind = ActionPresentationKind.MENU_ITEM,
+        state: ActionState = ActionState(),
+        order: Int = 0,
+    ) = ResolvedActionTreeNode.Action(
+        id = ActionNodeId("$id.node"),
+        definition = ActionDefinition(
+            id = ActionId(id),
+            providerId = ActionProviderId("tests.actions"),
+            title = title,
+            presentationKind = presentation,
+        ),
+        state = state,
+        order = order,
+    )
+
+    private fun snapshot(vararg nodes: ResolvedActionTreeNode) = snapshot(nodes.toList())
+
+    private fun snapshot(nodes: List<ResolvedActionTreeNode>) = ActionTreeSnapshot(
+        treeId = ActionTreeId("tests.menu"),
+        contextId = ActionContextId("tests.context"),
+        contextRevision = ActionRevision(0L),
+        registryVersion = 0L,
+        nodes = nodes,
+        failures = emptyList(),
+    )
+}
