@@ -51,7 +51,7 @@ The style receiver also deep-copies and caches Sora `Styles` for legacy text-fie
 - The adapter borrows the Sora `Language`; the host owns its lifecycle.
 - `editor-compose` consumes only the neutral editor-api interface. Its public API and Gradle dependencies do not expose or depend on Sora implementation types.
 - Hardware Enter delegates to the optional language newline provider. Tab inserts a tab or configured spaces. All edits still commit through the Piece Tree document transaction.
-- Added `EditorLineIndex` for bounded-window logical line starts/ends, UTF-16 offset-to-line lookup, CRLF/LF/CR handling, global line-number bases and clamped viewport/overscan ranges. It is an immutable per-window index, not yet an incremental edit-maintained layout cache.
+- Added `EditorLineIndex` for bounded-window logical line starts/ends, UTF-16 offset-to-line lookup, CRLF/LF/CR handling, global line-number bases and clamped viewport/overscan ranges. It uses primitive offset arrays to avoid per-line boxing. It is an immutable per-window index, not yet an incremental edit-maintained layout cache.
 - Symbol-pair rules are exposed, but automatic pair insertion is intentionally not wired until Sora's conditional `SymbolPairEx` policy can be preserved safely.
 
 ### Tests added
