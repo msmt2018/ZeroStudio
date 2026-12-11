@@ -484,26 +484,27 @@ ActionTreeDefinition ----------> ActionTreeResolver
 
 | 实际文件 | 职责 | 状态 |
 |---|---|---|
-| `core/actions/core/src/main/kotlin/com/zerostudio/idea/actions/core/feature/editor/EditorTextClipboardActionProvider.kt` | 通过不可变 ActionDefinition、ActionHandler、ActionContext 与注入式 EditorTextClipboardGateway 提供 Copy/Cut/Paste；状态按 editor context 解析；执行委托给宿主并返回 typed ActionResult | 已写入，待宿主 Gateway 实现、注册接入和 JVM 测试验证 |
+| `core/actions/core/src/main/kotlin/com/zerostudio/idea/actions/core/feature/editor/EditorTextClipboardActionProvider.kt` | 通过不可变 ActionDefinition、ActionHandler、ActionContext 与注入式 EditorTextClipboardGateway 提供 Copy/Cut/Paste；状态按 editor context 解析；执行委托给宿主并返回 typed ActionResult | Core Provider 已实现；JVM 测试待 CI 验证 |
 | `core/actions/core/src/test/kotlin/com/zerostudio/idea/actions/core/feature/editor/EditorTextClipboardActionProviderTest.kt` | 验证稳定 ID/顺序、只读与不可用状态、Context revision、typed dispatch 和取消传播 | 已写入，待 CI 执行 |
 
-本批次替换目标为旧 `core/app/.../actions/editor/CopyAction.kt`、`CutAction.kt`、`PasteAction.kt`；旧注册入口 `EditorActivityActions.kt` 和旧 `EditorActionsMenu` 调用链尚未切换，因此旧文件暂时仍是未迁移业务源码，不是新 Core 的兼容入口。下一批必须完成宿主 Gateway 的实际 editor-session 解析、Provider 生命周期注册、ActionContext 构造及 Compose surface 调用，再删除这三个旧 Action 文件；不得把旧 `ActionData` 或 `BaseEditorAction` 包装进 Gateway。
+本批次替换目标为旧 `core/app/.../actions/editor/CopyAction.kt`、`CutAction.kt`、`PasteAction.kt`；旧注册入口 `EditorActivityActions.kt` 和旧 `EditorActionsMenu` 调用链尚未切换，因此旧文件暂时仍是未迁移业务源码，不是新 Core 的兼容入口。宿主 Gateway、编辑器会话级 Provider 注册和 ActionContext 构造已在本轮落地；Compose surface 调用入口与旧菜单整体替换仍未完成。旧文件必须在新 UI 调用链完成回归后直接删除；不得把旧 `ActionData` 或 `BaseEditorAction` 包装进 Gateway。
 
 
 ## 10. Phase 8 — Editor Clipboard Provider 实际文件地图
 
 | 实际文件 | 所属层 | 职责 | 当前状态 |
 |---|---|---|---|
-| `core/actions/core/src/main/kotlin/com/zerostudio/idea/actions/core/feature/editor/EditorTextClipboardActionProvider.kt` | Kotlin/JVM Core | 定义 Copy/Cut/Paste 稳定 Action ID、Definition、Handler、能力声明；按 ActionContext 评估状态；校验请求 ActionId 与 Editor Session；通过 `EditorTextClipboardGateway` 执行平台操作 | Provider 已实现；Gateway 的 Android/Editor 宿主实现与注册接入未完成 |
+| `core/actions/core/src/main/kotlin/com/zerostudio/idea/actions/core/feature/editor/EditorTextClipboardActionProvider.kt` | Kotlin/JVM Core | 定义 Copy/Cut/Paste 稳定 Action ID、Definition、Handler、能力声明；按 ActionContext 评估状态；校验请求 ActionId 与 Editor Session；通过 `EditorTextClipboardGateway` 执行平台操作 | Provider 已实现；JVM 测试待 CI 验证 |
 | `core/actions/core/src/test/kotlin/com/zerostudio/idea/actions/core/feature/editor/EditorTextClipboardActionProviderTest.kt` | JVM tests | 覆盖稳定 ID/分组、只读编辑器、缺失 Session、ActionId 不匹配、执行委派和取消传播 | 测试源码已更新；CI 重跑待确认 |
 | `core/app/src/main/java/com/zerostudio/idea/actions/editor/CopyAction.kt` | 旧调用方 | 原复制 Action | 待新 Provider 接入并替换调用链后删除 |
 | `core/app/src/main/java/com/zerostudio/idea/actions/editor/CutAction.kt` | 旧调用方 | 原剪切 Action | 待新 Provider 接入并替换调用链后删除 |
 | `core/app/src/main/java/com/zerostudio/idea/actions/editor/PasteAction.kt` | 旧调用方 | 原粘贴 Action | 待新 Provider 接入并替换调用链后删除 |
 | `editor/impl/src/main/java/com/zerostudio/idea/editor/ui/EditorActionsMenu.kt` | 旧 UI 调用链 | 旧 PopupWindow/RecyclerView/ActionRegistry 菜单和选择事件订阅 | 仍在 IDEEditor 生命周期中创建；必须与新的 Compose Editor Action Surface 整体迁移，不得仅删除菜单项 |
-| `editor/impl/src/main/java/com/zerostudio/idea/editor/ui/IDEEditor.kt` | Editor Host | 旧菜单创建/销毁、编辑器生命周期和 Sora 编辑器操作入口 | 尚未接入新 Provider/Host Gateway |
+| `editor/impl/src/main/java/com/zerostudio/idea/editor/ui/EditorActionRuntime.kt` | Android/Editor Host | 每个 IDEEditor 独立持有 DefaultActionRegistry、ActionProviderRegistry、ActionDispatcher、ActionTaskOwner；注册 Clipboard Provider；通过弱引用解析编辑器会话；在主线程复核选区/可编辑状态/系统剪贴板文本，并执行 Sora Copy/Cut/Paste | 已接入 IDEEditor 生命周期；Android 编译与运行时回归待 CI |
+| `editor/impl/src/main/java/com/zerostudio/idea/editor/ui/IDEEditor.kt` | Editor Host | 创建/释放 editor-scoped action runtime；保留旧菜单至 Compose surface 完成替换 | 已创建/释放新 Runtime；旧菜单仍在用，尚未整体迁移 |
 
 ### 本批次边界
 
-Core Provider 不依赖 Android 或 Sora；Gateway 必须在能访问真实 `IDEEditor` 的宿主层实现。宿主执行时必须重新解析 Editor Session、校验会话仍有效、校验当前可编辑性/选区/剪贴板文本类型，并在主线程执行 Sora 编辑器及 Android ClipboardManager 操作。不得把 `IDEEditor` 或 Android `Context` 放入 `ActionContext`，不得把旧 `ActionData`/ `BaseEditorAction` 包装进新系统。
+Core Provider 不依赖 Android 或 Sora；Gateway 必须在能访问真实 `IDEEditor` 的宿主层实现。宿主执行时必须重新解析 Editor Session、校验会话仍有效、校验当前可编辑性/选区/剪贴板文本类型，并在主线程执行 Sora 编辑器及 Android ClipboardManager 操作。`EditorActionRuntime.createContext()` 使用稳定 session/context ID 和单调递增 revision；Runtime 不把 View/Context 放入 ActionContext，Gateway 仅持有 IDEEditor 的 WeakReference。Copy 明确调用 `copyText(false)`，避免 Sora 默认无选区时复制整行；Paste 从 text/plain 或 text/html ClipData 提取文本，并通过 `insertText` 替换当前选区，避免依赖可能不存在的 IME InputConnection。不得把 `IDEEditor` 或 Android `Context` 放入 `ActionContext`，不得把旧 `ActionData`/ `BaseEditorAction` 包装进新系统。
 
 旧 Copy/Cut/Paste 源码只有在新 Provider 注册、ActionContext 构造、Dispatcher 调用入口和新 UI surface 全部接通并通过回归后才删除；删除时同时移除旧注册，不建立兼容桥。
