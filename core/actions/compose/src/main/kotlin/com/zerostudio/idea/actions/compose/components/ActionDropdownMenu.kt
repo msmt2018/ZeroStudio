@@ -85,6 +85,7 @@ private fun MenuNodes(
                 if (node.state.visible) {
                     val enabled = ancestorsEnabled && node.state.isInteractable
                     val style = actionStyle(node.definition, surface)
+                    val badge = node.state.badge
                     DropdownMenuItem(
                         text = {
                             Column {
@@ -118,16 +119,17 @@ private fun MenuNodes(
                         } else null,
                         trailingIcon = if (node.state.loading) {
                             { androidx.compose.material3.CircularProgressIndicator() }
-                        } else if (!node.state.badge.isNullOrBlank()) {
-                            { androidx.compose.material3.Badge { Text(node.state.badge) } }
+                        } else if (!badge.isNullOrBlank()) {
+                            { androidx.compose.material3.Badge { Text(badge) } }
                         } else null,
                     )
                 }
             }
             is ResolvedActionTreeNode.Group -> {
-                if (!node.title.isNullOrBlank()) {
+                val groupTitle = node.title
+                if (!groupTitle.isNullOrBlank()) {
                     Text(
-                        text = node.title,
+                        text = groupTitle,
                         style = androidx.compose.material3.MaterialTheme.typography.labelMedium,
                         color = androidx.compose.material3.MaterialTheme.colorScheme.primary,
                     )
