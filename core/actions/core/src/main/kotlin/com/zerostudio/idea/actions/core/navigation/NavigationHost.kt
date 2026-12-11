@@ -111,6 +111,9 @@ class NavigationHostRegistry : AutoCloseable {
     }
   }
 
+  fun find(hostId: NavigationHostId): NavigationHost? =
+    synchronized(lock) { entries[hostId]?.host }
+
   fun find(hostId: NavigationHostId, kind: DestinationKind): NavigationHost? =
     synchronized(lock) {
       entries[hostId]?.takeIf { kind in it.supportedKinds }?.host
