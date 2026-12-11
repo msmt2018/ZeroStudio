@@ -21,6 +21,9 @@ package com.zerostudio.idea.actions.core.identity
 private const val MAX_ID_LENGTH = 256
 private val ID_PATTERN = Regex("[A-Za-z0-9]+(?:[._:-][A-Za-z0-9]+)*")
 
+internal fun isValidActionIdentifier(value: String): Boolean =
+    value.length in 1..MAX_ID_LENGTH && ID_PATTERN.matches(value)
+
 /**
  * Stable, globally unique identity of an executable action.
  *
@@ -32,7 +35,7 @@ private val ID_PATTERN = Regex("[A-Za-z0-9]+(?:[._:-][A-Za-z0-9]+)*")
 @JvmInline
 value class ActionId private constructor(val value: String) : Comparable<ActionId> {
     init {
-        require(isValid(value)) { "Invalid ActionId: '$value'" }
+        require(isValidActionIdentifier(value)) { "Invalid ActionId: '$value'" }
     }
 
     override fun compareTo(other: ActionId): Int = value.compareTo(other.value)
@@ -45,9 +48,7 @@ value class ActionId private constructor(val value: String) : Comparable<ActionI
 
         /** Parses an ID without throwing; malformed values return null. */
         fun parse(value: String): ActionId? =
-            value.takeIf(::isValid)?.let(::ActionId)
+            value.takeIf(::isValidActionIdentifier)?.let(::ActionId)
 
-        private fun isValid(value: String): Boolean =
-            value.length in 1..MAX_ID_LENGTH && ID_PATTERN.matches(value)
     }
 }
