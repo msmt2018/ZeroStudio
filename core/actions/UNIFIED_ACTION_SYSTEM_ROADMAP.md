@@ -347,9 +347,7 @@ PR #600 的 Actions Core Validation 工作流必须通过：
 3. 依赖 `:core:actions` 的 Android 编译。
 4. App Debug/Release 构建和 R8 检查。
 
-截至 2026-12-12，本节 CI 状态对应 PR #600 的最新文档更新提交。由于本路线图和源码地图位于 `core/actions/**`，文档提交本身也会触发 Actions Core Validation；因此 Run ID 与状态会随 HEAD 更新而变化，不在文档中固定记录易过期的 Run ID。每次核对均以 PR #600 Checks 页面及当前 HEAD 对应的最新 workflow run/job 结论为准。
-
-本次核对时，Actions Core Validation、Editor Core API Validation 与 Build Android APK 均已针对最近一次提交触发；Actions Core Validation 处于 pending，Editor Core API Validation 与 Build Android APK 处于 in_progress。尚无可用于验收的最终成功结论。当前 Combined Status 未返回已完成的 status checks。不得将旧 HEAD 的成功、失败或取消记录套用到当前 HEAD；必须以当前 HEAD 对应的最终结果更新状态。
+截至 2026-12-12，PR #600 最新文档同步提交后的 HEAD 尚未查询到对应的 Pull Request workflow run；Combined Status 也未返回已完成的 checks。因此当前 CI 状态记为**无当前 HEAD 验证结果**，而不是通过或失败。由于文档位于 `core/actions/**`，每次更新文档都可能改变 HEAD 并使旧 Run 失去当前验证资格。后续必须查询最新 HEAD 对应的 Actions Core Validation、Editor Core API Validation 与 Build Android APK；在找到对应 Run 并取得成功结论前，所有相关项目继续标记为未验收。
 
 ## 8. Material 3 Component Catalog、Templates 与 Showcase 交付
 
