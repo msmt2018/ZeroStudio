@@ -170,6 +170,31 @@ Greenrobot 核心实现支持 Sticky、priority、event inheritance、异常和�
 - `GradleBuildService.EventListener` + Tooling API `ProgressEvent` 是构建进度回调通道，带有 UI 线程切换；未来可按 Build Domain 适配，但必须保留构建服务生命周期、取消和进度语义。
 - ADB、LSP、网络 SSE、音频/TTS、终端 PTY 等已有专用流或回调应先检查所有权与数据量，再决定是桥接、保持局部 API，还是迁移为专属 domain stream。
 
+### 2.6 已逐文件核对的订阅方法与注册/注销边界
+
+| 订阅类 | 方法 | 模式 | 当前注册/注销边界 |
+|---|---|---|---|
+| BaseIDEActivity | onBasePreferenceChanged | MAIN | Activity onStart 注册、onStop 注销 |
+| IDEApplication | onPrefChanged | MAIN | Application onCreate 注册；进程级对象，没有显式注销 |
+| ProjectManagerImpl | onFileSaved | ASYNC | 通过 EditorActivityLifecycleObserver / EventReceiver 在 Activity onStart/onStop 注册/注销 |
+| ProjectManagerImpl | onFileCreated、onFileDeleted、onFileRenamed | BACKGROUND | 同上 |
+| FileTreeActionHandler | onFileClicked、onFileLongClicked、onFileOptionClicked | MAIN | 通过 EditorActivityLifecycleObserver 管理 |
+| DataFileTreeFragment | onGetListFilesRequested、onGetExpandTreeNodeRequest | MAIN | onCreateView 注册、onDestroyView 注销 |
+| FileTreeFragment | onGetListFilesRequested、onGetExpandTreeNodeRequest | MAIN | onCreateView 注册、onDestroyView 注销 |
+| CodeEditorView | onPreferenceChanged | MAIN | onAttachedToWindow 注册、onDetachedFromWindow 注销 |
+| EditorHandlerActivity | onFileRenamed、onDocumentChange、onDocumentSaved、onBasePreferenceChanged | MAIN | 继承 BaseIDEActivity 的 Activity onStart/onStop 注册/注销 |
+| GitProjectsFragment | onListProjectFilesRequest | MAIN | onStart 注册、onStop 注销 |
+| BaseEditorActivity | onInstallationResult | MAIN | 继承 BaseIDEActivity 的 Activity onStart/onStop 注册/注销 |
+
+IDEEditor 的注册/注销不是 Activity 级：
+- onAttachedToWindow 调用 registerToEventBusIfNeeded。
+- onDetachedFromWindow 调用 unregisterFromEventBusIfNeeded。
+- release resources 时再次调用 unregisterFromEventBusIfNeeded。
+- register/unregister 包含 try/catch，失败仅 debug log。
+- 需要测试 attach/detach、release、重复 attach 和异常路径是否始终保持注册数正确。
+
+当前已核对的 UI 订阅者有明确注销路径；但这只是源码逐文件检查，不替代本地自动扫描，也未验证旋转/重建/异常创建等运行时行为。
+
 ## 3. P0 关键风险与架构影响
 
 | ID | 发现 | 风险 | 后续要求 |
@@ -234,7 +259,7 @@ Greenrobot 核心实现支持 Sticky、priority、event inheritance、异常和�
 - [ ] 将每个命中分类为 Greenrobot、Sora、ChatAI、局部 ViewModel Flow、上游/第三方库、无关符号。
 - [ ] 完成每个 Greenrobot publisher/subscriber 的调用点矩阵：事件类型、生产者、消费者、线程模式、优先级/sticky、注册时机、注销时机、作用域、负载、频率、异常行为。
 - [ ] 检查 `AppEventsIndex`、`EditorEventsIndex` 生成来源与构建接入，确认 annotation processor 及 KSP 的实际角色。
-- [ ] 核对所有注册/注销生命周期，包括异常初始化、View 重建、Activity 旋转、Editor release、Project close。
+- [x] 初步核对主要 Greenrobot subscriber 的注册/注销边界，记录在 2.6 节。\n- [ ] 运行时验证异常初始化、View 重建、Activity 旋转、Editor release、Project close 等路径；源码上有注销点不等于已证明无泄漏。
 - [ ] 确认 ProjectFlowBus 是否全仓无引用。
 - [ ] 检查所有事件对象是否携带 Context、Activity、View、Intent、File、Path、Node、Workspace 或可变集合。
 - [ ] 检查 EventBus Sticky、priority、event inheritance、subscriber exception/no-subscriber event 的实际业务依赖。
