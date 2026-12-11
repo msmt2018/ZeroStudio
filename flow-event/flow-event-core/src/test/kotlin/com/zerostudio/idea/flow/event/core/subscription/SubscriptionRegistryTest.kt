@@ -51,11 +51,18 @@ class SubscriptionRegistryTest {
   }
 
   @Test
-  fun registrationAfterCloseCancelsJobImmediately() = runBlocking {
+  fun registrationAfterCloseCancelsJobAndFailsExplicitly() = runBlocking {
     val registry = SubscriptionRegistry()
     registry.close()
     val job = Job()
-    registry.register(job)
+
+    try {
+      registry.register(job)
+      throw AssertionError("Expected a closed registry to reject registration")
+    } catch (expected: IllegalStateException) {
+      assertTrue(expected.message.orEmpty().contains("closed"))
+    }
+
     assertTrue(job.isCancelled)
     assertEquals(0, registry.activeCount)
   }
