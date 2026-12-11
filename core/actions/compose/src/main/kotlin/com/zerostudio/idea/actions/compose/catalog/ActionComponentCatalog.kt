@@ -207,11 +207,6 @@ class ActionComponentCatalog private constructor(descriptors: Collection<ActionC
                         material = setOf("material3.dialog"),
                     ),
                     component(
-                        "action.dialog", "ActionDialog", ActionComponentCategory.CONTAINMENT,
-                        "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionDialog.kt",
-                        material = setOf("material3.dialog"),
-                    ),
-                    component(
                         "action.confirmation-dialog", "ActionConfirmationDialog", ActionComponentCategory.CONTAINMENT,
                         "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionDialog.kt",
                         material = setOf("material3.dialog"),
