@@ -372,7 +372,7 @@ Application
 
 包：`com.zerostudio.idea.flow.event.core`
 
-当前生产源码状态（`[x]` 文件已存在；`[ ]` 文件/实现尚未完成）。注意：文件存在不等于代码审查、构建、测试或性能验收通过；当前 CI 失败项见第 13 节。
+当前生产源码状态（`[x]` 文件已存在；`[ ]` 文件/实现尚未完成）。注意：文件存在不等于代码审查、构建、测试或性能验收通过；当前 CI 验证状态见第 13 节。
 
 ```text
 api/
@@ -387,8 +387,8 @@ model/
   [x] EventEnvelope.kt
   [x] EventMetadata.kt
   [x] EventIdentity.kt           # EventId / CorrelationId / CausationId / ScopeId / EventSequence
-  [ ] EventVersion.kt
-  [ ] EventOrigin.kt             # EventMetadata.source 当前为 String
+  [x] EventVersion.kt            # 领域状态修订号；与投递序列和 schemaVersion 分离
+  [x] EventOrigin.kt             # 类型化、非敏感来源标识；兼容旧 source String
 scope/
   [x] EventScope.kt
   [x] EventScopeId.kt
@@ -436,6 +436,7 @@ internal/
 [x] api/EventStreamTest.kt
 [x] internal/InMemoryEventBusTest.kt
 [x] model/EventIdentityTest.kt
+[x] model/EventVersionTest.kt
 [x] scope/EventScopeMatcherTest.kt
 [x] subscription/SubscriptionOptionsTest.kt
 [x] subscription/SubscriptionRegistryTest.kt
@@ -770,10 +771,10 @@ include(
 - P1 Core 已在 `feat/flow-event-p1-core-mainline` / PR #597 中建立 Kotlin/JVM 模块（PR 当前 open、非 Draft）。当前已存在类型化 EventTopic（含 schemaVersion）、Envelope/Metadata、精确 Topic/Scope 分区 SharedFlow 总线、显式投递结果、托管订阅句柄/选项/Registry、可复用 SharedEventStream，以及显式 EventScope-aware ScopedEventBus。此项表示源码实现已落入分支，不代表 P1 验收完成。
 - 本轮增加的 schema 契约：Topic ID 绑定 payload class 与 schemaVersion；publish/tryPublish 要求 EventMetadata.schemaVersion 与 Topic 一致；不同 Scope 中仍有活动 partition 时禁止同一 Topic ID 使用不同 schema。当前新增测试覆盖该约束。
 - `SubscriptionRegistry` 已接入 `InMemoryEventBus`：订阅分区按 topic/scope/match mode 注册，事件按 EventScope ancestry 最近作用域优先路由；SELF_AND_DESCENDANTS 覆盖任意深度后代，EXACT 保持隔离。新增拓扑快照按 Topic 跟踪已注册 Scope ID 的类型和 parent ID，拒绝冲突路径；注册时增加 ancestry 引用计数，最后一个引用关闭时清理。dispatch 在执行任何订阅回调前先完整校验 ancestry 拓扑，再遍历路由分区；校验直接比较快照字段，不构造临时拓扑对象，避免冲突路径导致部分回调已执行后才报错。旧 `ScopeId` API 继续仅做精确作用域匹配。
-- 当前未实现源码：`EventVersion`、`EventOrigin`、DeliveryMode/OverflowPolicy/BackpressurePolicy/ReliabilityLevel/EventDeliveryOptions、dispatch/error/util 层。`StateEventStream`、`ChannelEventStream` 和 `EventStreamFactory` 已落入当前分支，等待当前 head CI。已实现 `ScopedDeliveryResult.PartiallyAccepted`，明确表达 scoped tryPublish 的跨分区部分接纳；旧精确路由仍使用 `DeliveryResult`。Flow Event Core Verification #234 在提交 `17eb38b` 成功，覆盖该提交时的核心源码与测试；当前 head `383a68fe` 新增 State/Channel/Factory 与对应测试，尚未由 CI 验证。Editor Core API Validation 之前出现 `immutableMap` 未解析错误，是独立于 Flow Event Core 的仓库检查。当前分支与 main 比较为 119 ahead / 617 behind（diverged）；禁止盲目同步，先审查 main 变化范围并选择安全集成策略。P1 仍不得标记完成或用于旧业务迁移。
+- 当前未实现源码：`EventVersion`、`EventOrigin`、DeliveryMode/OverflowPolicy/BackpressurePolicy/ReliabilityLevel/EventDeliveryOptions、dispatch/error/util 层。`StateEventStream`、`ChannelEventStream`、`EventStreamFactory`、`EventVersion` 与 `EventOrigin` 已落入当前分支；CI #240 曾因 `ChannelEventStream.kt` 漏导入 delivery 包下的 `BufferPolicy` 而在编译阶段失败，该导入已在后续提交修正，新模型及测试也已提交，最新 head 仍待重新触发并通过 CI。已实现 `ScopedDeliveryResult.PartiallyAccepted`，明确表达 scoped tryPublish 的跨分区部分接纳；旧精确路由仍使用 `DeliveryResult`。Flow Event Core Verification #234 在提交 `17eb38b` 成功，覆盖该提交时的核心源码与测试；提交 `50cf63dc` 的 CI #240 因 `ChannelEventStream.kt` 未导入 `delivery.BufferPolicy` 而失败；已在提交 `415c263` 修复导入，并新增 `EventVersion.kt`、`EventOrigin.kt` 与 `EventVersionTest.kt`（最新 head `77a0aad2`），这些修复和新增模型尚未获得 CI 验证。Editor Core API Validation 之前出现 `immutableMap` 未解析错误，是独立于 Flow Event Core 的仓库检查。当前分支与 main 比较为 119 ahead / 617 behind（diverged）；禁止盲目同步，先审查 main 变化范围并选择安全集成策略。P1 仍不得标记完成或用于旧业务迁移。
 - 旧 Greenrobot EventBus、Sora EventManager、ChatAI AppEventBus、ProjectFlowBus 和各专用 Listener/Flow 均未迁移或删除。
 
-下一步顺序：先在当前 head `383a68fe` 验证 State/Channel/Factory 新实现及测试，修复 CI 发现的问题；然后按源码地图补齐 Delivery policy 与 dispatch/error/util 契约，针对 Registry 和 Channel 关闭/取消补充并发竞态、长时压力与基准验证。Editor Core API Validation 的 `immutableMap` 错误独立跟踪。对 617 commits behind 的主线差距先做变更范围与冲突审查，不执行盲目 merge/rebase。并行关闭 P0 剩余本地审计项并核实 Gradle/Version Catalog/Convention Plugins。P0 关闭且 P1 完成 CI、审查和验收后，再进入 P2 定义当前真实业务契约。不要批量生成 18 个业务域的空事件类，也不要提前迁移旧业务。
+下一步顺序：先在最新 head `77a0aad2` 重新运行 Core Verification，确认 BufferPolicy 导入修复及 EventVersion/EventOrigin 契约测试；然后按源码地图补齐 Delivery policy 与 dispatch/error/util 契约，针对 Registry 和 Channel 关闭/取消补充并发竞态、长时压力与基准验证。Editor Core API Validation 的 `immutableMap` 错误独立跟踪。对 617 commits behind 的主线差距先做变更范围与冲突审查，不执行盲目 merge/rebase。并行关闭 P0 剩余本地审计项并核实 Gradle/Version Catalog/Convention Plugins。P0 关闭且 P1 完成 CI、审查和验收后，再进入 P2 定义当前真实业务契约。不要批量生成 18 个业务域的空事件类，也不要提前迁移旧业务。
 
 
 ## 14. 专属开发分支与 Pull Request 规范
