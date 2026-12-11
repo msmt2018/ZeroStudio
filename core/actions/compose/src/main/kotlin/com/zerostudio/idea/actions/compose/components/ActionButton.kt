@@ -3,6 +3,7 @@ package com.zerostudio.idea.actions.compose.components
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.ButtonDefaults
@@ -19,6 +20,7 @@ import com.zerostudio.idea.actions.compose.ActionIconContent
 import com.zerostudio.idea.actions.compose.theme.actionStyle
 import com.zerostudio.idea.actions.compose.theme.toComposeColor
 import com.zerostudio.idea.actions.compose.theme.toTextStyle
+import com.zerostudio.idea.actions.compose.theme.toComposeOverflow
 import com.zerostudio.idea.actions.core.model.ActionDefinition
 import com.zerostudio.idea.actions.core.model.ActionSurface
 import com.zerostudio.idea.actions.core.state.ActionState
@@ -45,12 +47,10 @@ fun ActionButton(
             .semantics {
                 contentDescription = definition.accessibilityLabel ?: definition.title
             },
-        contentPadding = ButtonDefaults.ContentPadding.let {
-            androidx.compose.foundation.layout.PaddingValues(
-                horizontal = style.layout.horizontalPaddingDp.dp,
-                vertical = style.layout.verticalPaddingDp.dp,
-            )
-        },
+        contentPadding = PaddingValues(
+            horizontal = style.layout.horizontalPaddingDp.dp,
+            vertical = style.layout.verticalPaddingDp.dp,
+        ),
         colors = ButtonDefaults.filledTonalButtonColors(
             containerColor = style.colors.container.toComposeColor(),
             contentColor = style.colors.content.toComposeColor(),
