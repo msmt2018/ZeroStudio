@@ -116,6 +116,23 @@ class DefaultEditorFacadeTest {
   }
 
   @Test
+  fun positionValidationUsesEncodingUnitsAndUnicodeScalarBoundaries() = runBlocking {
+    val document = FakeDocument("é😀x")
+    val facade = DefaultEditorFacade(document, FakeSession(document))
+
+    assertTrue(facade.isValidPosition(TextCoordinate(0L, 0L, TextCoordinateEncoding.UTF8)))
+    assertFalse(facade.isValidPosition(TextCoordinate(0L, 1L, TextCoordinateEncoding.UTF8)))
+    assertTrue(facade.isValidPosition(TextCoordinate(0L, 2L, TextCoordinateEncoding.UTF8)))
+    assertTrue(facade.isValidColumn(0L, 7L, TextCoordinateEncoding.UTF8, allowColumnEqual = true))
+    assertFalse(facade.isValidColumn(0L, 7L, TextCoordinateEncoding.UTF8))
+
+    assertTrue(facade.isValidPosition(TextCoordinate(0L, 1L, TextCoordinateEncoding.UTF16)))
+    assertFalse(facade.isValidPosition(TextCoordinate(0L, 2L, TextCoordinateEncoding.UTF16)))
+    assertTrue(facade.isValidPosition(TextCoordinate(0L, 3L, TextCoordinateEncoding.UTF16)))
+    assertTrue(facade.isValidPosition(TextCoordinate(0L, 2L, TextCoordinateEncoding.UTF32)))
+  }
+
+  @Test
   fun selectionAroundUsesWordBoundaryContract() = runBlocking {
     val document = FakeDocument("hello world")
     val session = FakeSession(document)
@@ -275,7 +292,39 @@ class DefaultEditorFacadeTest {
   ) : DocumentSnapshot {
     private val bytes = text.toByteArray(Charsets.UTF_8)
     override val byteLength: Long get() = bytes.size.toLong()
-    override val lineCount: Long get() = text.count { it == '\n' }.toLong() + 1L
+    private data class LineBounds(
+      val startChar: Int,
+      val endChar: Int,
+      val startByte: Long,
+      val endByte: Long,
+    )
+
+    private val lines: List<LineBounds> = buildList {
+      var lineStartChar = 0
+      var lineStartByte = 0L
+      var charIndex = 0
+      var byteOffset = 0L
+      while (charIndex < text.length) {
+        val codePoint = Character.codePointAt(text, charIndex)
+        if (codePoint == '\r'.code || codePoint == '\n'.code) {
+          add(LineBounds(lineStartChar, charIndex, lineStartByte, byteOffset))
+          charIndex += Character.charCount(codePoint)
+          byteOffset += utf8Width(codePoint)
+          if (codePoint == '\r'.code && charIndex < text.length && text[charIndex] == '\n') {
+            charIndex++
+            byteOffset++
+          }
+          lineStartChar = charIndex
+          lineStartByte = byteOffset
+        } else {
+          charIndex += Character.charCount(codePoint)
+          byteOffset += utf8Width(codePoint)
+        }
+      }
+      add(LineBounds(lineStartChar, text.length, lineStartByte, byteOffset))
+    }
+
+    override val lineCount: Long get() = lines.size.toLong()
     private var closed = false
 
     override suspend fun readBounded(range: TextRange, maxBytes: Int): TextChunk {
@@ -297,15 +346,25 @@ class DefaultEditorFacadeTest {
 
     override suspend fun offsetAt(coordinate: TextCoordinate): TextOffset {
       checkOpen()
-      require(coordinate.encoding == TextCoordinateEncoding.UTF8 ||
-        coordinate.encoding == TextCoordinateEncoding.UTF16 ||
-        coordinate.encoding == TextCoordinateEncoding.UTF32)
-      val lines = text.split('\n')
-      require(coordinate.line < lines.size)
+      require(coordinate.line >= 0L && coordinate.line < lines.size)
       val line = lines[coordinate.line.toInt()]
-      require(coordinate.column <= line.length.toLong())
-      val start = lines.take(coordinate.line.toInt()).sumOf { it.length + 1 }
-      return TextOffset((start + coordinate.column).toLong())
+      var charIndex = line.startChar
+      var byteOffset = line.startByte
+      var column = 0L
+      while (charIndex < line.endChar && column < coordinate.column) {
+        val codePoint = Character.codePointAt(text, charIndex)
+        val width = when (coordinate.encoding) {
+          TextCoordinateEncoding.UTF8 -> utf8Width(codePoint)
+          TextCoordinateEncoding.UTF16 -> Character.charCount(codePoint).toLong()
+          TextCoordinateEncoding.UTF32 -> 1L
+        }
+        require(column + width <= coordinate.column) { "Column splits a Unicode scalar" }
+        column += width
+        byteOffset += utf8Width(codePoint)
+        charIndex += Character.charCount(codePoint)
+      }
+      require(column == coordinate.column) { "Column is outside the logical line" }
+      return TextOffset(byteOffset)
     }
 
     override suspend fun coordinateAt(
@@ -313,13 +372,34 @@ class DefaultEditorFacadeTest {
       encoding: TextCoordinateEncoding,
     ): TextCoordinate {
       checkOpen()
-      require(offset.byteOffset <= byteLength)
-      val index = offset.byteOffset.toInt()
-      val prefix = text.substring(0, index)
-      val line = prefix.count { it == '\n' }.toLong()
-      val lineStart = prefix.lastIndexOf('\n') + 1
-      val column = (index - lineStart).toLong()
-      return TextCoordinate(line, column, encoding)
+      require(offset.byteOffset in 0L..byteLength)
+      val lineIndex = lines.indexOfFirst { offset.byteOffset in it.startByte..it.endByte }
+      require(lineIndex >= 0) { "Offset is inside a line separator" }
+      val line = lines[lineIndex]
+      var charIndex = line.startChar
+      var byteOffset = line.startByte
+      var column = 0L
+      while (byteOffset < offset.byteOffset && charIndex < line.endChar) {
+        val codePoint = Character.codePointAt(text, charIndex)
+        val width = utf8Width(codePoint)
+        require(byteOffset + width <= offset.byteOffset) { "Offset splits a UTF-8 scalar" }
+        byteOffset += width
+        column += when (encoding) {
+          TextCoordinateEncoding.UTF8 -> width
+          TextCoordinateEncoding.UTF16 -> Character.charCount(codePoint).toLong()
+          TextCoordinateEncoding.UTF32 -> 1L
+        }
+        charIndex += Character.charCount(codePoint)
+      }
+      require(byteOffset == offset.byteOffset) { "Offset is not a scalar boundary" }
+      return TextCoordinate(lineIndex.toLong(), column, encoding)
+    }
+
+    private fun utf8Width(codePoint: Int): Long = when {
+      codePoint <= 0x7f -> 1L
+      codePoint <= 0x7ff -> 2L
+      codePoint <= 0xffff -> 3L
+      else -> 4L
     }
 
     override fun close() {
