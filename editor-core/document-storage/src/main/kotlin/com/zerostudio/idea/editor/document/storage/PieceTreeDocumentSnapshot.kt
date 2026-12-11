@@ -37,6 +37,7 @@ class PieceTreeDocumentSnapshot internal constructor(
     require(maxBytes > 0) { "maxBytes must be positive" }
     val (snapshot, index) = backing()
     require(range.end.byteOffset <= byteLength) { "Read range exceeds document length" }
+    index.coordinateAt(range.start.byteOffset, PieceTreeCoordinateEncoding.UTF16)
     if (range.isEmpty) return TextChunk(range, "", true)
 
     val requestedEnd = minOf(
