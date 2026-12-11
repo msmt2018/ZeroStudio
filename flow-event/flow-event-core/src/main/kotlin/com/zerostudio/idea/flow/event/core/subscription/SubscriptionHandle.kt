@@ -6,7 +6,6 @@ import com.zerostudio.idea.flow.event.core.api.EventTopic
 import com.zerostudio.idea.flow.event.core.model.ScopeId
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 
