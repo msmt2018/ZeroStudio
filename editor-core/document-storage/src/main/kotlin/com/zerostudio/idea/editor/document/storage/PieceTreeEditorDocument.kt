@@ -76,7 +76,19 @@ class PieceTreeEditorDocument(
   override suspend fun readWindow(range: TextRange): DocumentWindow {
     val snapshot = snapshot()
     try {
-      val lease = fragmentServer.acquire(snapshot, range, policy.maxReadWindowBytes)
+      val lease = try {
+        fragmentServer.acquire(snapshot, range, policy.maxReadWindowBytes)
+      } catch (closedServer: IllegalStateException) {
+        val chunk = snapshot.read(range, policy.maxReadWindowBytes)
+        return DocumentWindow(
+          documentId = id,
+          version = snapshot.version,
+          requestedRange = range,
+          actualRange = chunk.range,
+          text = chunk.text,
+          isComplete = chunk.isComplete,
+        )
+      }
       try {
         val window = lease.window
         val text = window.fragments.joinToString(separator = "") { it.text }
