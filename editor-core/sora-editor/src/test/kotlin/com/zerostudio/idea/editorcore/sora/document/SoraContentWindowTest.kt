@@ -37,6 +37,19 @@ class SoraContentWindowTest {
   }
 
   @Test
+  fun rejectsOutOfDocumentStartAndReleasesTransferredLease() = runBlocking {
+    val snapshot = TestSnapshot("text")
+
+    org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+      runBlocking {
+        SoraContentWindow.open(snapshot, TextOffset(snapshot.byteLength + 1L), maxBytes = 16)
+      }
+    }
+
+    assertTrue(snapshot.closed)
+  }
+
+  @Test
   fun rejectsWindowLargerThanSoraCompatibilityBudgetAndReleasesLease() = runBlocking {
     val snapshot = TestSnapshot("text")
 
