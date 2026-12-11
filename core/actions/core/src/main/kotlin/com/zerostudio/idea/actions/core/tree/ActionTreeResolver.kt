@@ -87,7 +87,9 @@ class ActionTreeResolver(
     nodes.forEach { node ->
       when (node) {
         is ActionNode -> destination += node.actionId
-        is GroupNode -> collectActionIds(node.children, destination)
+        is GroupNode -> if (node.visibilityPolicy != GroupVisibilityPolicy.NEVER) {
+          collectActionIds(node.children, destination)
+        }
         is SubmenuNode -> collectActionIds(node.children, destination)
         is SeparatorNode, is HeaderNode -> Unit
       }
