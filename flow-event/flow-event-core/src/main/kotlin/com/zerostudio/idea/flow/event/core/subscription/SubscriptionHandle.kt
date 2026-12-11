@@ -6,6 +6,7 @@ import com.zerostudio.idea.flow.event.core.api.EventTopic
 import com.zerostudio.idea.flow.event.core.model.ScopeId
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 
@@ -19,8 +20,14 @@ public fun interface SubscriptionHandle : AutoCloseable {
 }
 
 /**
- * Collects a topic in [ownerScope]. Closing the returned handle cancels only this collection;
- * it does not cancel [ownerScope] or sibling subscriptions.
+ * Collects a topic in [ownerScope].
+ *
+ * Each handle owns a child [SupervisorJob], so an uncaught handler failure terminates that
+ * subscription without cancelling the owner scope or sibling subscriptions. The owner's Job
+ * still cancels the subscription, and closing the handle cancels only its collection.
+ *
+ * The failure is reported through the [kotlinx.coroutines.CoroutineExceptionHandler] inherited
+ * from [ownerScope]. Cancellation exceptions retain normal structured-concurrency semantics.
  */
 public fun <T : Event> EventSubscriber.subscribeIn(
   topic: EventTopic<T>,
@@ -28,8 +35,14 @@ public fun <T : Event> EventSubscriber.subscribeIn(
   ownerScope: CoroutineScope,
   onEvent: suspend (com.zerostudio.idea.flow.event.core.model.EventEnvelope<T>) -> Unit,
 ): SubscriptionHandle {
-  val job = ownerScope.launch {
+  val supervisor = SupervisorJob(ownerScope.coroutineContext[Job])
+  val subscriptionScope = CoroutineScope(ownerScope.coroutineContext + supervisor)
+  val job = subscriptionScope.launch {
     events(topic, scopeId).collect(onEvent)
+  }
+  job.invokeOnCompletion {
+    // A completed subscription must not leave a supervisor attached to the owner indefinitely.
+    supervisor.cancel()
   }
   return SubscriptionHandle.from(job)
 }
