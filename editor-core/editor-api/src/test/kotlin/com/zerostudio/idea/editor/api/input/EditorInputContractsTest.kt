@@ -68,6 +68,25 @@ class EditorInputContractsTest {
   }
 
   @Test
+  fun rejectsCompositionRangeWithIncorrectUtf8Length() {
+    assertThrows(IllegalArgumentException::class.java) {
+      ImeCompositionState(
+        composingText = "abc",
+        composingStart = TextOffset(4),
+        composingEnd = TextOffset(6),
+        isActive = true,
+      )
+    }
+  }
+
+  @Test
+  fun rejectsMalformedUtf16ComposingText() {
+    assertThrows(IllegalArgumentException::class.java) {
+      ImeCompositionState(composingText = "\uD800", isActive = true)
+    }
+  }
+
+  @Test
   fun rejectsImeSelectionOutsideComposingText() {
     assertThrows(IllegalArgumentException::class.java) {
       ImeCompositionState(
