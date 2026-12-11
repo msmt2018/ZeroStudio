@@ -619,7 +619,9 @@ class ActionTreeResolver(
     nodes.forEach { node ->
       when (node) {
         is ActionNode -> destination += node.actionId
-        is GroupNode -> collectActionIds(node.children, destination)
+        is GroupNode -> if (node.visibilityPolicy != GroupVisibilityPolicy.NEVER) {
+          collectActionIds(node.children, destination)
+        }
         is SubmenuNode -> collectActionIds(node.children, destination)
         is DynamicGroupNode, is SeparatorNode, is HeaderNode -> Unit
       }
@@ -758,7 +760,9 @@ class ActionTreeResolver(
     nodes.forEach { node ->
       when (node) {
         is DynamicGroupNode -> destination += DynamicNodeAtDepth(node, depth)
-        is GroupNode -> collectDynamicNodes(node.children, depth + 1, destination)
+        is GroupNode -> if (node.visibilityPolicy != GroupVisibilityPolicy.NEVER) {
+          collectDynamicNodes(node.children, depth + 1, destination)
+        }
         is SubmenuNode -> collectDynamicNodes(node.children, depth + 1, destination)
         is ActionNode, is SeparatorNode, is HeaderNode -> Unit
       }
