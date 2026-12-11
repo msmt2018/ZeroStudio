@@ -39,8 +39,8 @@ public interface EventStream<T : Event> {
 /**
  * Binds a publisher and subscriber to one immutable topic/scope pair.
  *
- * The publisher and subscriber may be the same implementation (as with [InMemoryEventBus]) or
- * separate adapters backed by the same logical transport.
+ * The publisher and subscriber may be the same implementation or separate adapters backed by
+ * the same logical transport.
  */
 public fun <T : Event> EventPublisher.asEventStream(
   topic: EventTopic<T>,
