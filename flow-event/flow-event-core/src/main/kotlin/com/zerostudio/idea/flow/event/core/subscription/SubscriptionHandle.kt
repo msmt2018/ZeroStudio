@@ -6,7 +6,6 @@ import com.zerostudio.idea.flow.event.core.api.EventSubscriber
 import com.zerostudio.idea.flow.event.core.api.EventSubscription
 import com.zerostudio.idea.flow.event.core.api.EventTopic
 import com.zerostudio.idea.flow.event.core.api.ScopedEventBus
-import com.zerostudio.idea.flow.event.core.model.EventEnvelope as ModelEventEnvelope
 import com.zerostudio.idea.flow.event.core.model.ScopeId
 import com.zerostudio.idea.flow.event.core.scope.EventScope
 import com.zerostudio.idea.flow.event.core.scope.EventScopeMatcher
@@ -53,13 +52,7 @@ private class JobSubscriptionHandle(
   }
 }
 
-/**
- * Collects a topic in [ownerScope] with the default exact-scope subscription policy.
- *
- * Each handle owns a child [SupervisorJob], so an uncaught handler failure terminates that
- * subscription without cancelling the owner scope or sibling subscriptions. The owner's Job
- * still cancels the subscription, and closing the handle cancels only its collection.
- */
+/** Collects a topic with the default exact-scope subscription policy. */
 public fun <T : Event> EventSubscriber.subscribeIn(
   topic: EventTopic<T>,
   scopeId: ScopeId,
@@ -87,12 +80,7 @@ public fun <T : Event> EventSubscriber.subscribeIn(
   onEvent = onEvent,
 )
 
-/**
- * Collects events from [subscriptionScope] and its descendants when [mode] requests it.
- *
- * The scope topology is captured by the immutable [EventScope] supplied at registration time.
- * The returned handle owns only this collection and is cancelled with [ownerScope].
- */
+/** Collects events from a scope using exact matching by default. */
 public fun <T : Event> ScopedEventBus.subscribeIn(
   topic: EventTopic<T>,
   subscriptionScope: EventScope,
@@ -125,8 +113,8 @@ public fun <T : Event> ScopedEventBus.subscribeIn(
 private fun <T : Event> launchManagedSubscription(
   ownerScope: CoroutineScope,
   options: SubscriptionOptions<T>,
-  upstream: Flow<ModelEventEnvelope<T>>,
-  onEvent: suspend (ModelEventEnvelope<T>) -> Unit,
+  upstream: Flow<EventEnvelope<T>>,
+  onEvent: suspend (EventEnvelope<T>) -> Unit,
 ): SubscriptionHandle {
   val ownerJob = checkNotNull(ownerScope.coroutineContext[Job]) {
     "ownerScope must contain a Job so subscription cancellation remains structured"
