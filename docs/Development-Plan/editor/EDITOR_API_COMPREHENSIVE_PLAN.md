@@ -807,7 +807,7 @@ Required runtime capabilities:
 - Collision coalescing for overlapping/duplicate cursors, deterministic edit ordering and single atomic transaction/history item.
 - Cursor identity, selection direction, anchor stickiness and primary cursor identity survive edits and history replay.
 
-The existing immutable `EditorCursorSet` and `MultiCursorEditPlanner` are model/planning foundations. Do not mark runtime editing complete until actual Piece Tree delta application and cursor rebasing are integrated and tested.
+The existing immutable `EditorCursorSet` and `MultiCursorEditPlanner` are model/planning foundations. `EditDeltaTransformer.mapRange` now provides independent start/end insertion affinity with conventional defaults that include boundary insertions in the mapped selection. This is production offset-rebasing logic; do not mark runtime editing complete until actual Piece Tree delta application invokes it after successful commits and the session publishes the rebased cursor set under the resulting version.
 
 ### 19.5 Micro-editing, line operations and smart input
 
