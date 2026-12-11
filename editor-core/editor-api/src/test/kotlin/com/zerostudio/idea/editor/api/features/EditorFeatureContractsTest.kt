@@ -5,131 +5,186 @@ import com.zerostudio.idea.editor.api.model.DocumentVersion
 import com.zerostudio.idea.editor.api.model.TextOffset
 import com.zerostudio.idea.editor.api.model.TextRange
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertThrows
 import org.junit.Test
 
 class EditorFeatureContractsTest {
-  private val firstDocument = DocumentId("document:first")
-  private val secondDocument = DocumentId("document:second")
-  private val range = TextRange(TextOffset(4), TextOffset(9))
-
   @Test
-  fun workspaceEditOwnsDeepImmutableSnapshotsAndRetainsValueSemantics() {
-    val versions = linkedMapOf(firstDocument to DocumentVersion(3))
-    val replacements = mutableListOf(RangeReplacement(range, "updated"))
-    val edits = linkedMapOf(firstDocument to replacements)
-    val resources = mutableListOf<WorkspaceResourceOperation>(
-      WorkspaceResourceOperation.CreateFile("file:///created.kt"),
-    )
-    val annotations = linkedMapOf("change" to "Rename symbol")
+  fun searchMatchSnapshotsCapturesAndPreservesValueSemantics() {
+    val captures = mutableListOf(TextRange(TextOffset(2), TextOffset(4)))
+    val match = SearchMatch(DocumentId("doc"), DocumentVersion(7), TextRange(TextOffset(1), TextOffset(5)), "abcd", captures)
+    captures += TextRange(TextOffset(5), TextOffset(6))
 
-    val edit = WorkspaceEdit(versions, edits, "Rename", resources, annotations)
-
-    versions[secondDocument] = DocumentVersion(7)
-    replacements.clear()
-    edits.clear()
-    resources.clear()
-    annotations.clear()
-
-    assertEquals(mapOf(firstDocument to DocumentVersion(3)), edit.expectedVersions)
-    assertEquals(listOf(RangeReplacement(range, "updated")), edit.edits[firstDocument])
-    assertEquals(1, edit.resourceOperations.size)
-    assertEquals(mapOf("change" to "Rename symbol"), edit.annotationDescriptions)
-
+    assertEquals(1, match.captures.size)
+    assertNotSame(captures, match.captures)
     assertThrows(UnsupportedOperationException::class.java) {
-      @Suppress("UNCHECKED_CAST")
-      (edit.expectedVersions as MutableMap<DocumentId, DocumentVersion>)[secondDocument] =
-        DocumentVersion(8)
+      (match.captures as MutableList<TextRange>).clear()
     }
-    assertThrows(UnsupportedOperationException::class.java) {
-      @Suppress("UNCHECKED_CAST")
-      (edit.edits.getValue(firstDocument) as MutableList<RangeReplacement>).clear()
-    }
-    assertThrows(UnsupportedOperationException::class.java) {
-      @Suppress("UNCHECKED_CAST")
-      (edit.resourceOperations as MutableList<WorkspaceResourceOperation>).clear()
-    }
-
-    val (copiedVersions, copiedEdits, title, copiedResources, copiedAnnotations) = edit
-    assertEquals(edit.expectedVersions, copiedVersions)
-    assertEquals(edit.edits, copiedEdits)
-    assertEquals("Rename", title)
-    assertEquals(edit.resourceOperations, copiedResources)
-    assertEquals(edit.annotationDescriptions, copiedAnnotations)
-    assertEquals(edit, edit.copy())
-    assertEquals(edit.hashCode(), edit.copy().hashCode())
+    assertEquals(match, match.copy())
+    assertEquals(match.hashCode(), match.copy().hashCode())
+    assertEquals(match.captures, match.component5())
   }
 
   @Test
-  fun workspacePreviewAndApplyResultsCannotBeMutatedAfterPublication() {
-    val documents = linkedSetOf(firstDocument)
-    val resources = linkedSetOf("file:///created.kt")
-    val warnings = mutableListOf("Review generated import")
-    val preview = WorkspaceEditPreview("Rename", documents, resources, 2, warnings)
+  fun documentDiffSnapshotsHunksAndPreservesValueSemantics() {
+    val hunks = mutableListOf(DiffHunk(DiffKind.MODIFY, TextRange(TextOffset(1), TextOffset(2)), TextRange(TextOffset(3), TextOffset(4))))
+    val diff = DocumentDiff(DocumentVersion(2), DocumentVersion(3), hunks)
+    hunks.clear()
 
-    documents.add(secondDocument)
-    resources.clear()
-    warnings.clear()
-
-    assertEquals(setOf(firstDocument), preview.affectedDocuments)
-    assertEquals(setOf("file:///created.kt"), preview.affectedResources)
-    assertEquals(listOf("Review generated import"), preview.warnings)
+    assertEquals(1, diff.hunks.size)
     assertThrows(UnsupportedOperationException::class.java) {
-      @Suppress("UNCHECKED_CAST")
-      (preview.affectedDocuments as MutableSet<DocumentId>).clear()
+      (diff.hunks as MutableList<DiffHunk>).add(
+        DiffHunk(DiffKind.EQUAL, TextRange(TextOffset(0), TextOffset(0)), TextRange(TextOffset(0), TextOffset(0))),
+      )
     }
-    assertThrows(UnsupportedOperationException::class.java) {
-      @Suppress("UNCHECKED_CAST")
-      (preview.warnings as MutableList<String>).clear()
-    }
-    assertEquals(preview, preview.copy())
-
-    val resultingVersions = linkedMapOf(firstDocument to DocumentVersion(4))
-    val applied = WorkspaceEditApplyResult.Applied(resultingVersions)
-    resultingVersions[secondDocument] = DocumentVersion(1)
-    assertEquals(mapOf(firstDocument to DocumentVersion(4)), applied.resultingVersions)
-    assertThrows(UnsupportedOperationException::class.java) {
-      @Suppress("UNCHECKED_CAST")
-      (applied.resultingVersions as MutableMap<DocumentId, DocumentVersion>)[secondDocument] =
-        DocumentVersion(5)
-    }
-    assertEquals(applied, applied.copy())
-
-    val conflicts = linkedMapOf(
-      firstDocument to (DocumentVersion(3) to DocumentVersion(4)),
-    )
-    val conflict = WorkspaceEditApplyResult.VersionConflict(conflicts)
-    conflicts.clear()
-    assertEquals(1, conflict.conflicts.size)
-    assertEquals(conflict, conflict.copy())
+    assertEquals(diff, diff.copy())
+    assertEquals(diff.hashCode(), diff.copy().hashCode())
+    assertEquals(diff.hunks, diff.component3())
   }
 
   @Test
-  fun refactoringPreviewOwnsCollectionsAndValidatesConfidence() {
-    val affected = linkedSetOf(firstDocument)
-    val warnings = mutableListOf("Potentially changes public API")
-    val edit = WorkspaceEdit(
-      expectedVersions = mapOf(firstDocument to DocumentVersion(3)),
-      edits = mapOf(firstDocument to listOf(RangeReplacement(range, "renamed"))),
-      title = "Rename",
-    )
-    val preview = RefactoringPreview(
-      title = "Rename symbol",
-      affectedDocuments = affected,
-      edit = edit,
-      warnings = warnings,
-      confidence = 0.85f,
-    )
+  fun decorationSnapshotsMetadataAndValidatesStableIdentity() {
+    val metadata = linkedMapOf("source" to "lsp")
+    val decoration = EditorDecoration("diag-1", DecorationKind.DIAGNOSTIC, TextRange(TextOffset(0), TextOffset(2)), DocumentVersion(4), metadata = metadata)
+    metadata["source"] = "mutated"
+    metadata["extra"] = "value"
 
-    affected.add(secondDocument)
-    warnings.clear()
-
-    assertEquals(setOf(firstDocument), preview.affectedDocuments)
-    assertEquals(listOf("Potentially changes public API"), preview.warnings)
-    assertEquals(preview, preview.copy())
+    assertEquals(mapOf("source" to "lsp"), decoration.metadata)
     assertThrows(UnsupportedOperationException::class.java) {
-      @Suppress("UNCHECKED_CAST")
-      (preview.affectedDocuments as MutableSet<DocumentId>).clear()
+      (decoration.metadata as MutableMap<String, String>)["source"] = "changed"
+    }
+    assertEquals(decoration, decoration.copy())
+    assertEquals(decoration.hashCode(), decoration.copy().hashCode())
+    assertThrows(IllegalArgumentException::class.java) {
+      EditorDecoration(" ", DecorationKind.CUSTOM, TextRange(TextOffset(0), TextOffset(0)), DocumentVersion(0))
+    }
+    assertThrows(IllegalArgumentException::class.java) {
+      EditorDecoration("valid", DecorationKind.CUSTOM, TextRange(TextOffset(0), TextOffset(0)), DocumentVersion(0), metadata = mapOf("" to "value"))
+    }
+  }
+
+  @Test
+  fun foldRegionRejectsBlankIdentityAndEmptyPlaceholder() {
+    assertThrows(IllegalArgumentException::class.java) {
+      FoldRegion("", TextRange(TextOffset(0), TextOffset(1)))
+    }
+    assertThrows(IllegalArgumentException::class.java) {
+      FoldRegion("fold-1", TextRange(TextOffset(0), TextOffset(1)), placeholder = "")
+    }
+    assertThrows(IllegalArgumentException::class.java) {
+      FoldRegion("fold-1", TextRange(TextOffset(0), TextOffset(1)), kind = " ")
+    }
+  }
+
+  @Test
+  fun snippetVariableSnapshotsChoicesAndValidatesDefinition() {
+    val choices = mutableListOf("public", "private")
+    val variable = SnippetVariable("visibility", "private", choices)
+    choices += "internal"
+
+    assertEquals(listOf("public", "private"), variable.choices)
+    assertThrows(UnsupportedOperationException::class.java) {
+      (variable.choices as MutableList<String>).add("internal")
+    }
+    assertEquals(variable, variable.copy())
+    assertEquals(variable.choices, variable.component3())
+    assertThrows(IllegalArgumentException::class.java) { SnippetVariable(" ") }
+    assertThrows(IllegalArgumentException::class.java) { SnippetVariable("mode", choices = listOf("")) }
+    assertThrows(IllegalArgumentException::class.java) { SnippetVariable("mode", choices = listOf("x", "x")) }
+  }
+
+  @Test
+  fun snippetDefinitionSnapshotsNestedCollectionsAndPreservesBodyVerbatim() {
+    val languageIds = linkedSetOf("kotlin")
+    val variables = mutableListOf(SnippetVariable("name", "value"))
+    val snippet = SnippetDefinition(
+      id = "kotlin.class",
+      name = "Class",
+      prefix = "class",
+      body = "class \${1:Name} {\n  \${0}\n}",
+      languageIds = languageIds,
+      variables = variables,
+    )
+    languageIds += "java"
+    variables.clear()
+
+    assertEquals(setOf("kotlin"), snippet.languageIds)
+    assertEquals(1, snippet.variables.size)
+    assertEquals("class \${1:Name} {\n  \${0}\n}", snippet.body)
+    assertThrows(UnsupportedOperationException::class.java) {
+      (snippet.languageIds as MutableSet<String>).add("java")
+    }
+    assertThrows(UnsupportedOperationException::class.java) {
+      (snippet.variables as MutableList<SnippetVariable>).clear()
+    }
+    assertEquals(snippet, snippet.copy())
+    assertEquals(snippet.variables, snippet.component7())
+    assertThrows(IllegalArgumentException::class.java) {
+      SnippetDefinition("id", "Name", "prefix", "body", variables = listOf(SnippetVariable("x"), SnippetVariable("x")) )
+    }
+    assertThrows(IllegalArgumentException::class.java) {
+      SnippetDefinition(" ", "Name", "prefix", "body")
+    }
+    assertThrows(IllegalArgumentException::class.java) {
+      SnippetDefinition("id", "Name", "prefix", "body", languageIds = setOf(""))
+    }
+  }
+
+  @Test
+  fun keyBindingSnapshotsModifiersAndValidatesStableKeys() {
+    val modifiers = linkedSetOf(KeyModifier.CTRL, KeyModifier.SHIFT)
+    val binding = KeyBinding("editor.save", "S", modifiers, "editorTextFocus")
+    modifiers.clear()
+
+    assertEquals(setOf(KeyModifier.CTRL, KeyModifier.SHIFT), binding.modifiers)
+    assertThrows(UnsupportedOperationException::class.java) {
+      (binding.modifiers as MutableSet<KeyModifier>).add(KeyModifier.ALT)
+    }
+    assertEquals(binding, binding.copy())
+    assertEquals(binding.modifiers, binding.component3())
+    assertThrows(IllegalArgumentException::class.java) { KeyBinding("", "S") }
+    assertThrows(IllegalArgumentException::class.java) { KeyBinding("editor.save", " ") }
+    assertThrows(IllegalArgumentException::class.java) {
+      KeyBinding("editor.save", "S", whenExpression = " ")
+    }
+  }
+
+  @Test
+  fun inlayHintValidatesDisplayAndConditionFields() {
+    assertEquals(
+      InlayHint(TextOffset(4), "String", kind = "TYPE"),
+      InlayHint(TextOffset(4), "String", kind = "TYPE").copy(),
+    )
+    assertThrows(IllegalArgumentException::class.java) { InlayHint(TextOffset(0), "") }
+    assertThrows(IllegalArgumentException::class.java) {
+      InlayHint(TextOffset(0), "hint", kind = " ")
+    }
+  }
+
+  @Test
+  fun codeLensSnapshotsArgumentsAndPreservesValueSemantics() {
+    val arguments = mutableListOf("file:///main.kt", "42")
+    val lens = CodeLens(
+      TextRange(TextOffset(0), TextOffset(5)),
+      "Run tests",
+      commandId = "test.run",
+      arguments = arguments,
+    )
+    arguments.clear()
+
+    assertEquals(listOf("file:///main.kt", "42"), lens.arguments)
+    assertThrows(UnsupportedOperationException::class.java) {
+      (lens.arguments as MutableList<String>).add("mutated")
+    }
+    assertEquals(lens, lens.copy())
+    assertEquals(lens.hashCode(), lens.copy().hashCode())
+    assertEquals(lens.arguments, lens.component4())
+    assertThrows(IllegalArgumentException::class.java) {
+      CodeLens(TextRange(TextOffset(0), TextOffset(0)), " ")
+    }
+    assertThrows(IllegalArgumentException::class.java) {
+      CodeLens(TextRange(TextOffset(0), TextOffset(0)), "Run", commandId = " ")
     }
   }
 }

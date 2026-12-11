@@ -5,17 +5,6 @@ import com.zerostudio.idea.editor.api.model.DocumentVersion
 import com.zerostudio.idea.editor.api.model.TextOffset
 import com.zerostudio.idea.editor.api.model.TextRange
 import java.util.Collections
-import java.util.LinkedHashMap
-import java.util.LinkedHashSet
-
-private fun <K, V> immutableMap(values: Map<K, V>): Map<K, V> =
-  Collections.unmodifiableMap(LinkedHashMap(values))
-
-private fun <T> immutableList(values: List<T>): List<T> =
-  Collections.unmodifiableList(values.toList())
-
-private fun <T> immutableSet(values: Set<T>): Set<T> =
-  Collections.unmodifiableSet(LinkedHashSet(values))
 
 data class SearchQuery(
   val pattern: String,
@@ -30,13 +19,53 @@ data class SearchOptions(
   val includeHiddenRanges: Boolean = false,
 )
 
-data class SearchMatch(
+/**
+ * A search result bound to one exact document version.
+ *
+ * [captures] is an immutable snapshot in provider-defined capture order. The API cannot validate
+ * ranges against document bounds without the corresponding snapshot; consumers must reject stale
+ * results before applying navigation or replacement.
+ */
+class SearchMatch(
   val documentId: DocumentId,
   val documentVersion: DocumentVersion,
   val range: TextRange,
   val matchedText: String? = null,
-  val captures: List<TextRange> = emptyList(),
-)
+  captures: List<TextRange> = emptyList(),
+) {
+  val captures: List<TextRange> = immutableFeatureList(captures)
+
+  operator fun component1(): DocumentId = documentId
+  operator fun component2(): DocumentVersion = documentVersion
+  operator fun component3(): TextRange = range
+  operator fun component4(): String? = matchedText
+  operator fun component5(): List<TextRange> = captures
+
+  fun copy(
+    documentId: DocumentId = this.documentId,
+    documentVersion: DocumentVersion = this.documentVersion,
+    range: TextRange = this.range,
+    matchedText: String? = this.matchedText,
+    captures: List<TextRange> = this.captures,
+  ): SearchMatch = SearchMatch(documentId, documentVersion, range, matchedText, captures)
+
+  override fun equals(other: Any?): Boolean =
+    other is SearchMatch && documentId == other.documentId &&
+      documentVersion == other.documentVersion && range == other.range &&
+      matchedText == other.matchedText && captures == other.captures
+
+  override fun hashCode(): Int {
+    var result = documentId.hashCode()
+    result = 31 * result + documentVersion.hashCode()
+    result = 31 * result + range.hashCode()
+    result = 31 * result + (matchedText?.hashCode() ?: 0)
+    result = 31 * result + captures.hashCode()
+    return result
+  }
+
+  override fun toString(): String =
+    "SearchMatch(documentId=$documentId, documentVersion=$documentVersion, range=$range, matchedText=$matchedText, captures=$captures)"
+}
 
 interface SearchProvider {
   suspend fun findNext(query: SearchQuery, from: TextOffset): SearchMatch?
@@ -53,11 +82,37 @@ data class DiffHunk(
   val modifiedRange: TextRange,
 )
 
-data class DocumentDiff(
+/**
+ * Version-paired diff result. [hunks] is an immutable ordered snapshot; its range coordinates
+ * belong respectively to the original and modified document snapshots.
+ */
+class DocumentDiff(
   val originalVersion: DocumentVersion,
   val modifiedVersion: DocumentVersion,
-  val hunks: List<DiffHunk>,
-)
+  hunks: List<DiffHunk>,
+) {
+  val hunks: List<DiffHunk> = immutableFeatureList(hunks)
+
+  operator fun component1(): DocumentVersion = originalVersion
+  operator fun component2(): DocumentVersion = modifiedVersion
+  operator fun component3(): List<DiffHunk> = hunks
+
+  fun copy(
+    originalVersion: DocumentVersion = this.originalVersion,
+    modifiedVersion: DocumentVersion = this.modifiedVersion,
+    hunks: List<DiffHunk> = this.hunks,
+  ): DocumentDiff = DocumentDiff(originalVersion, modifiedVersion, hunks)
+
+  override fun equals(other: Any?): Boolean =
+    other is DocumentDiff && originalVersion == other.originalVersion &&
+      modifiedVersion == other.modifiedVersion && hunks == other.hunks
+
+  override fun hashCode(): Int =
+    31 * (31 * originalVersion.hashCode() + modifiedVersion.hashCode()) + hunks.hashCode()
+
+  override fun toString(): String =
+    "DocumentDiff(originalVersion=$originalVersion, modifiedVersion=$modifiedVersion, hunks=$hunks)"
+}
 
 interface DiffProvider {
   suspend fun compare(original: DocumentId, modified: DocumentId): DocumentDiff
@@ -79,15 +134,63 @@ enum class DecorationKind {
   CUSTOM,
 }
 
-data class EditorDecoration(
+/**
+ * Version-bound visual annotation. Metadata is an insertion-ordered immutable snapshot.
+ * [id] must be stable and non-blank within the provider's decoration namespace.
+ */
+class EditorDecoration(
   val id: String,
   val kind: DecorationKind,
   val range: TextRange,
   val documentVersion: DocumentVersion,
   val priority: Int = 0,
   val label: String? = null,
-  val metadata: Map<String, String> = emptyMap(),
-)
+  metadata: Map<String, String> = emptyMap(),
+) {
+  val metadata: Map<String, String> = immutableFeatureMap(metadata)
+
+  init {
+    require(id.isNotBlank()) { "Decoration id must not be blank" }
+    require(this.metadata.keys.all(String::isNotBlank)) { "Decoration metadata keys must not be blank" }
+  }
+
+  operator fun component1(): String = id
+  operator fun component2(): DecorationKind = kind
+  operator fun component3(): TextRange = range
+  operator fun component4(): DocumentVersion = documentVersion
+  operator fun component5(): Int = priority
+  operator fun component6(): String? = label
+  operator fun component7(): Map<String, String> = metadata
+
+  fun copy(
+    id: String = this.id,
+    kind: DecorationKind = this.kind,
+    range: TextRange = this.range,
+    documentVersion: DocumentVersion = this.documentVersion,
+    priority: Int = this.priority,
+    label: String? = this.label,
+    metadata: Map<String, String> = this.metadata,
+  ): EditorDecoration = EditorDecoration(id, kind, range, documentVersion, priority, label, metadata)
+
+  override fun equals(other: Any?): Boolean =
+    other is EditorDecoration && id == other.id && kind == other.kind && range == other.range &&
+      documentVersion == other.documentVersion && priority == other.priority &&
+      label == other.label && metadata == other.metadata
+
+  override fun hashCode(): Int {
+    var result = id.hashCode()
+    result = 31 * result + kind.hashCode()
+    result = 31 * result + range.hashCode()
+    result = 31 * result + documentVersion.hashCode()
+    result = 31 * result + priority
+    result = 31 * result + (label?.hashCode() ?: 0)
+    result = 31 * result + metadata.hashCode()
+    return result
+  }
+
+  override fun toString(): String =
+    "EditorDecoration(id=$id, kind=$kind, range=$range, documentVersion=$documentVersion, priority=$priority, label=$label, metadata=$metadata)"
+}
 
 interface DecorationProvider {
   suspend fun decorations(range: TextRange, version: DocumentVersion): List<EditorDecoration>
@@ -99,7 +202,13 @@ data class FoldRegion(
   val placeholder: String = "…",
   val isCollapsed: Boolean = false,
   val kind: String? = null,
-)
+) {
+  init {
+    require(id.isNotBlank()) { "Fold region id must not be blank" }
+    require(placeholder.isNotEmpty()) { "Fold placeholder must not be empty" }
+    require(kind == null || kind.isNotBlank()) { "Fold kind must not be blank when provided" }
+  }
+}
 
 interface FoldingProvider {
   suspend fun computeFoldRegions(version: DocumentVersion): List<FoldRegion>
@@ -384,57 +493,266 @@ interface RefactoringProvider {
   suspend fun apply(preview: RefactoringPreview): Boolean
 }
 
-data class SnippetVariable(
+/**
+ * One named placeholder in a [SnippetDefinition].
+ *
+ * Choice order is significant for presentation and is retained in an immutable snapshot.
+ * Variable names are unique within one snippet definition.
+ */
+class SnippetVariable(
   val name: String,
   val defaultValue: String? = null,
-  val choices: List<String> = emptyList(),
-)
+  choices: List<String> = emptyList(),
+) {
+  val choices: List<String> = immutableFeatureList(choices)
 
-data class SnippetDefinition(
+  init {
+    require(name.isNotBlank()) { "Snippet variable name must not be blank" }
+    require(this.choices.all(String::isNotBlank)) { "Snippet variable choices must not be blank" }
+    require(this.choices.distinct().size == this.choices.size) { "Snippet variable choices must be unique" }
+  }
+
+  operator fun component1(): String = name
+  operator fun component2(): String? = defaultValue
+  operator fun component3(): List<String> = choices
+
+  fun copy(
+    name: String = this.name,
+    defaultValue: String? = this.defaultValue,
+    choices: List<String> = this.choices,
+  ): SnippetVariable = SnippetVariable(name, defaultValue, choices)
+
+  override fun equals(other: Any?): Boolean =
+    other is SnippetVariable && name == other.name &&
+      defaultValue == other.defaultValue && choices == other.choices
+
+  override fun hashCode(): Int =
+    31 * (31 * name.hashCode() + (defaultValue?.hashCode() ?: 0)) + choices.hashCode()
+
+  override fun toString(): String =
+    "SnippetVariable(name=$name, defaultValue=$defaultValue, choices=$choices)"
+}
+
+/**
+ * A reusable snippet definition. [languageIds] and [variables] are insertion-ordered immutable
+ * snapshots. IDs and prefixes are stable lookup keys; the body is insertion text and is retained
+ * verbatim, including whitespace and line endings.
+ */
+class SnippetDefinition(
   val id: String,
   val name: String,
   val prefix: String,
   val body: String,
   val description: String? = null,
-  val languageIds: Set<String> = emptySet(),
-  val variables: List<SnippetVariable> = emptyList(),
-)
+  languageIds: Set<String> = emptySet(),
+  variables: List<SnippetVariable> = emptyList(),
+) {
+  val languageIds: Set<String> = immutableFeatureSet(languageIds)
+  val variables: List<SnippetVariable> = immutableFeatureList(variables)
 
+  init {
+    require(id.isNotBlank()) { "Snippet id must not be blank" }
+    require(name.isNotBlank()) { "Snippet name must not be blank" }
+    require(prefix.isNotBlank()) { "Snippet prefix must not be blank" }
+    require(this.languageIds.all(String::isNotBlank)) { "Snippet language IDs must not be blank" }
+    require(this.variables.map(SnippetVariable::name).distinct().size == this.variables.size) {
+      "Snippet variable names must be unique within a definition"
+    }
+  }
+
+  operator fun component1(): String = id
+  operator fun component2(): String = name
+  operator fun component3(): String = prefix
+  operator fun component4(): String = body
+  operator fun component5(): String? = description
+  operator fun component6(): Set<String> = languageIds
+  operator fun component7(): List<SnippetVariable> = variables
+
+  fun copy(
+    id: String = this.id,
+    name: String = this.name,
+    prefix: String = this.prefix,
+    body: String = this.body,
+    description: String? = this.description,
+    languageIds: Set<String> = this.languageIds,
+    variables: List<SnippetVariable> = this.variables,
+  ): SnippetDefinition =
+    SnippetDefinition(id, name, prefix, body, description, languageIds, variables)
+
+  override fun equals(other: Any?): Boolean =
+    other is SnippetDefinition && id == other.id && name == other.name &&
+      prefix == other.prefix && body == other.body && description == other.description &&
+      languageIds == other.languageIds && variables == other.variables
+
+  override fun hashCode(): Int {
+    var result = id.hashCode()
+    result = 31 * result + name.hashCode()
+    result = 31 * result + prefix.hashCode()
+    result = 31 * result + body.hashCode()
+    result = 31 * result + (description?.hashCode() ?: 0)
+    result = 31 * result + languageIds.hashCode()
+    result = 31 * result + variables.hashCode()
+    return result
+  }
+
+  override fun toString(): String =
+    "SnippetDefinition(id=$id, name=$name, prefix=$prefix, body=$body, description=$description, languageIds=$languageIds, variables=$variables)"
+}
+
+/**
+ * Supplies a stable snapshot of snippets for [languageId]. Implementations must not return a
+ * collection that changes after this call; each returned definition owns its own immutable data.
+ */
 interface SnippetProvider {
   fun snippets(languageId: String): List<SnippetDefinition>
 }
 
-data class KeyBinding(
+/**
+ * One key-to-command binding. [modifiers] is an immutable snapshot; modifier ordering has no
+ * semantic meaning because it is a set. [whenExpression] is retained verbatim for host evaluation.
+ */
+class KeyBinding(
   val commandId: String,
   val key: String,
-  val modifiers: Set<KeyModifier> = emptySet(),
+  modifiers: Set<KeyModifier> = emptySet(),
   val whenExpression: String? = null,
-)
+) {
+  val modifiers: Set<KeyModifier> = immutableFeatureSet(modifiers)
+
+  init {
+    require(commandId.isNotBlank()) { "Key binding command ID must not be blank" }
+    require(key.isNotBlank()) { "Key binding key must not be blank" }
+    require(whenExpression == null || whenExpression.isNotBlank()) {
+      "Key binding condition must not be blank when provided"
+    }
+  }
+
+  operator fun component1(): String = commandId
+  operator fun component2(): String = key
+  operator fun component3(): Set<KeyModifier> = modifiers
+  operator fun component4(): String? = whenExpression
+
+  fun copy(
+    commandId: String = this.commandId,
+    key: String = this.key,
+    modifiers: Set<KeyModifier> = this.modifiers,
+    whenExpression: String? = this.whenExpression,
+  ): KeyBinding = KeyBinding(commandId, key, modifiers, whenExpression)
+
+  override fun equals(other: Any?): Boolean =
+    other is KeyBinding && commandId == other.commandId && key == other.key &&
+      modifiers == other.modifiers && whenExpression == other.whenExpression
+
+  override fun hashCode(): Int {
+    var result = commandId.hashCode()
+    result = 31 * result + key.hashCode()
+    result = 31 * result + modifiers.hashCode()
+    result = 31 * result + (whenExpression?.hashCode() ?: 0)
+    return result
+  }
+
+  override fun toString(): String =
+    "KeyBinding(commandId=$commandId, key=$key, modifiers=$modifiers, whenExpression=$whenExpression)"
+}
 
 enum class KeyModifier { CTRL, ALT, SHIFT, META, FUNCTION }
 
+/**
+ * Supplies a stable binding snapshot. Implementations define conflict resolution when multiple
+ * bindings match the same key and condition; this API preserves provider order.
+ */
 interface KeymapProvider {
   fun bindings(): List<KeyBinding>
 }
 
+/**
+ * Inline semantic hint at a global UTF-8 byte [offset].
+ *
+ * The hint is scoped to the exact [DocumentVersion] supplied to [InlayHintProvider.hints]; the
+ * provider is document-scoped, so the document identity is implicit in that provider instance.
+ * Consumers must discard the result after the document version changes.
+ */
 data class InlayHint(
   val offset: TextOffset,
   val label: String,
   val kind: String? = null,
   val tooltip: String? = null,
-)
+) {
+  init {
+    require(label.isNotBlank()) { "Inlay hint label must not be blank" }
+    require(kind == null || kind.isNotBlank()) { "Inlay hint kind must not be blank when provided" }
+  }
+}
 
 interface InlayHintProvider {
+  /**
+   * Returns hints for [range] in the exact requested [version]. Returned hints must be ordered by
+   * offset, lie within the requested range (inclusive at its end for zero-width anchors), and must
+   * not be reused for a later document version.
+   */
   suspend fun hints(range: TextRange, version: DocumentVersion): List<InlayHint>
 }
 
-data class CodeLens(
+/**
+ * A version-scoped command annotation over [range]. [arguments] is an immutable ordered snapshot;
+ * argument strings are opaque command payloads and are not interpreted by editor-api.
+ */
+class CodeLens(
   val range: TextRange,
   val title: String,
   val commandId: String? = null,
-  val arguments: List<String> = emptyList(),
-)
+  arguments: List<String> = emptyList(),
+) {
+  val arguments: List<String> = immutableFeatureList(arguments)
 
+  init {
+    require(title.isNotBlank()) { "Code lens title must not be blank" }
+    require(commandId == null || commandId.isNotBlank()) {
+      "Code lens command ID must not be blank when provided"
+    }
+  }
+
+  operator fun component1(): TextRange = range
+  operator fun component2(): String = title
+  operator fun component3(): String? = commandId
+  operator fun component4(): List<String> = arguments
+
+  fun copy(
+    range: TextRange = this.range,
+    title: String = this.title,
+    commandId: String? = this.commandId,
+    arguments: List<String> = this.arguments,
+  ): CodeLens = CodeLens(range, title, commandId, arguments)
+
+  override fun equals(other: Any?): Boolean =
+    other is CodeLens && range == other.range && title == other.title &&
+      commandId == other.commandId && arguments == other.arguments
+
+  override fun hashCode(): Int {
+    var result = range.hashCode()
+    result = 31 * result + title.hashCode()
+    result = 31 * result + (commandId?.hashCode() ?: 0)
+    result = 31 * result + arguments.hashCode()
+    return result
+  }
+
+  override fun toString(): String =
+    "CodeLens(range=$range, title=$title, commandId=$commandId, arguments=$arguments)"
+}
+
+/**
+ * Returns code lenses for the exact requested document version. Results are ordered by range
+ * start; consumers must discard them when the document version changes.
+ */
 interface CodeLensProvider {
   suspend fun lenses(version: DocumentVersion): List<CodeLens>
 }
+
+private fun <T> immutableFeatureList(values: List<T>): List<T> =
+  Collections.unmodifiableList(ArrayList(values))
+
+private fun immutableFeatureMap(values: Map<String, String>): Map<String, String> =
+  Collections.unmodifiableMap(LinkedHashMap(values))
+
+private fun <T> immutableFeatureSet(values: Set<T>): Set<T> =
+  Collections.unmodifiableSet(LinkedHashSet(values))
