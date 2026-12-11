@@ -17,6 +17,7 @@ import kotlinx.coroutines.runBlocking
 import java.util.concurrent.atomic.AtomicInteger
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertThrows
 import org.junit.Test
 
 class ActionTreeResolverTest {
@@ -98,6 +99,23 @@ class ActionTreeResolverTest {
     assertEquals(1, snapshot.nodes.filterIsInstance<ResolvedActionTreeNode.Action>().size)
     assertEquals(ActionId("editor.cut"), snapshot.failures.single().actionId)
     assertEquals("editor unavailable", snapshot.failures.single().message)
+  }
+
+
+  @Test
+  fun rejectsTreesBeyondTheSupportedNestingDepth() {
+    var node: ActionTreeNode =
+      ActionNode(ActionNodeId("deep.action"), ActionId("editor.deep"))
+    repeat(64) { depth ->
+      node = GroupNode(
+        id = ActionNodeId("deep.group." + depth),
+        children = listOf(node),
+      )
+    }
+
+    assertThrows(IllegalArgumentException::class.java) {
+      ActionTreeDefinition(ActionTreeId("editor.deep-tree"), listOf(node))
+    }
   }
 
   private fun context() = ActionContext(
