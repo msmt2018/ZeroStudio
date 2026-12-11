@@ -2,10 +2,15 @@ package com.zerostudio.idea.actions.core.tree
 
 import com.zerostudio.idea.actions.core.context.ActionContext
 import com.zerostudio.idea.actions.core.handler.ActionHandler
+import com.zerostudio.idea.actions.core.handler.ActionEvaluationCachePolicy
 import com.zerostudio.idea.actions.core.model.ActionDefinition
 import com.zerostudio.idea.actions.core.model.ActionId
+import com.zerostudio.idea.actions.core.model.ActionContextId
+import com.zerostudio.idea.actions.core.model.ActionRevision
+import com.zerostudio.idea.actions.core.model.ActionTreeId
 import com.zerostudio.idea.actions.core.registry.RegistrySnapshot
 import com.zerostudio.idea.actions.core.state.ActionState
+import java.util.LinkedHashMap
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CancellationException
@@ -23,8 +28,57 @@ import kotlinx.coroutines.launch
 class ActionTreeResolver(
   private val evaluationDispatcher: CoroutineDispatcher = Dispatchers.Default,
   private val maxConcurrentEvaluations: Int = 8,
+  private val maxCachedSnapshots: Int = 256,
 ) {
-  init { require(maxConcurrentEvaluations > 0) }
+  private data class CacheKey(
+    val treeId: ActionTreeId,
+    val treeRevision: Long,
+    val contextId: ActionContextId,
+    val contextRevision: ActionRevision,
+    val registryVersion: Long,
+  )
+
+  private val cacheLock = Any()
+  private val cache = LinkedHashMap<CacheKey, ActionTreeSnapshot>(16, 0.75f, true)
+
+  init {
+    require(maxConcurrentEvaluations > 0)
+    require(maxCachedSnapshots >= 0)
+  }
+
+  val cachedSnapshotCount: Int get() = synchronized(cacheLock) { cache.size }
+
+  fun invalidateContext(contextId: ActionContextId) {
+    synchronized(cacheLock) {
+      cache.keys.removeAll { it.contextId == contextId }
+    }
+  }
+
+  fun invalidateTree(treeId: ActionTreeId) {
+    synchronized(cacheLock) {
+      cache.keys.removeAll { it.treeId == treeId }
+    }
+  }
+
+  fun clearCache() {
+    synchronized(cacheLock) { cache.clear() }
+  }
+
+  private fun cached(key: CacheKey): ActionTreeSnapshot? =
+    synchronized(cacheLock) { cache[key] }
+
+  private fun cache(key: CacheKey, snapshot: ActionTreeSnapshot) {
+    if (maxCachedSnapshots == 0) return
+    synchronized(cacheLock) {
+      cache[key] = snapshot
+      while (cache.size > maxCachedSnapshots) {
+        val eldest = cache.entries.iterator()
+        if (!eldest.hasNext()) break
+        eldest.next()
+        eldest.remove()
+      }
+    }
+  }
 
   suspend fun resolve(
     definition: ActionTreeDefinition,
@@ -34,6 +88,19 @@ class ActionTreeResolver(
     val actionIds = LinkedHashSet<ActionId>()
     collectActionIds(definition.children, actionIds)
     val orderedIds = actionIds.toList()
+    val cacheKey = CacheKey(
+      treeId = definition.id,
+      treeRevision = definition.revision,
+      contextId = context.id,
+      contextRevision = context.revision,
+      registryVersion = registry.version,
+    )
+    val canCache = orderedIds.all { actionId ->
+      registry[actionId]?.handler?.evaluationCachePolicy ==
+        ActionEvaluationCachePolicy.CONTEXT_REVISION
+    }
+    if (canCache) cached(cacheKey)?.let { return@coroutineScope it }
+
     val failures = ConcurrentLinkedQueue<ActionEvaluationFailure>()
     val outcomes = arrayOfNulls<EvaluatedAction>(orderedIds.size)
     val nextIndex = AtomicInteger(0)
@@ -62,14 +129,17 @@ class ActionTreeResolver(
     val evaluatedById = orderedIds.indices.associate { orderedIds[it] to outcomes[it] }
 
     val resolved = resolveNodes(definition.children, evaluatedById)
-    ActionTreeSnapshot(
+    val snapshot = ActionTreeSnapshot(
       treeId = definition.id,
       contextId = context.id,
       contextRevision = context.revision,
       registryVersion = registry.version,
       nodes = normalizeSeparators(resolved),
       failures = failures.toList().sortedBy { it.actionId.value },
+      treeRevision = definition.revision,
     )
+    if (canCache) cache(cacheKey, snapshot)
+    snapshot
   }
 
   private suspend fun evaluateSafely(
