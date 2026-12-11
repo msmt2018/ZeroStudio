@@ -2,6 +2,7 @@ package com.zerostudio.idea.actions.core.result
 
 import com.zerostudio.idea.actions.core.context.ActionValue
 import com.zerostudio.idea.actions.core.model.ActionId
+import com.zerostudio.idea.actions.core.navigation.NavigationRequest
 import java.util.Collections
 
 sealed interface ActionResult {
@@ -38,30 +39,6 @@ data class ActionFailure(
 
 enum class ActionCancellation {
   USER_REQUEST, OWNER_CLOSED, PROVIDER_UNREGISTERED, TIMEOUT, SUPERSEDED, HOST_DESTROYED,
-}
-
-class NavigationRequest(
-  val destinationId: String,
-  arguments: Map<String, ActionValue> = emptyMap(),
-  val singleTop: Boolean = false,
-) {
-  val arguments: Map<String, ActionValue> =
-    Collections.unmodifiableMap(LinkedHashMap(arguments))
-
-  init {
-    require(destinationId.isNotBlank())
-    require(this.arguments.keys.none(String::isBlank))
-  }
-
-  override fun equals(other: Any?): Boolean =
-    other is NavigationRequest && destinationId == other.destinationId &&
-      arguments == other.arguments && singleTop == other.singleTop
-
-  override fun hashCode(): Int = listOf(destinationId, arguments, singleTop).hashCode()
-
-  override fun toString(): String =
-    "NavigationRequest(destinationId=" + destinationId + ", arguments=" + arguments +
-      ", singleTop=" + singleTop + ")"
 }
 
 data class ConfirmationRequest(
