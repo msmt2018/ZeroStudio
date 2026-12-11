@@ -156,7 +156,7 @@ class PieceTreeEditorDocumentTest {
   fun largeDocumentAccessProvidesBoundedWindowsStreamingAndCacheControl() = runBlocking {
     val document = PieceTreeEditorDocument(
       id = DocumentId("large-document-access"),
-      storage = PieceTreeDocumentBuffer.fromText("A😀é\\nZ"),
+      storage = PieceTreeDocumentBuffer.fromText("A😀é\nZ"),
       saveHandler = DocumentSaveHandler { SaveResult.Saved(it.version) },
       policy = LargeDocumentPolicy(
         pageSizeBytes = 4,
@@ -179,7 +179,7 @@ class PieceTreeEditorDocumentTest {
       val output = ByteArrayOutputStream()
       val writtenVersion = document.writeTo(output, StandardCharsets.UTF_8, includeBom = false)
       assertEquals(document.version, writtenVersion)
-      assertEquals("A😀é\\nZ", output.toString(StandardCharsets.UTF_8.name()))
+      assertEquals("A😀é\nZ", output.toString(StandardCharsets.UTF_8.name()))
 
       document.discardCachedPages()
       assertEquals(0, document.storageStatistics().cachedPageCount)
