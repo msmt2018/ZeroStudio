@@ -602,6 +602,7 @@ class PieceTreeDocumentBuffer private constructor(
     lock.write {
       if (closed) return
       closed = true
+      cachedUtf8CoordinateIndex = null
       history.clear()
       retainedHistoryPayloadBytes = 0L
       retainedHistoryStorageBytes = 0L
