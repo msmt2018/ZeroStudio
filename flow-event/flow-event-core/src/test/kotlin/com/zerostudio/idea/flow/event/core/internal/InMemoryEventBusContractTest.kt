@@ -206,12 +206,11 @@ class InMemoryEventBusContractTest {
     bus.publish(topic, Signal(1), metadata(scope))
     firstEventReceived.await()
     bus.publish(topic, Signal(2), metadata(scope))
-    bus.publish(topic, Signal(3), metadata(scope))
-    val blockedPublisher = launch { bus.publish(topic, Signal(4), metadata(scope)) }
+    val blockedPublisher = launch { bus.publish(topic, Signal(3), metadata(scope)) }
     yield()
     assertEquals(
       DeliveryResult.Rejected(RejectionReason.PUBLISH_IN_PROGRESS),
-      bus.tryPublish(topic, Signal(5), metadata(scope)),
+      bus.tryPublish(topic, Signal(4), metadata(scope)),
     )
 
     bus.close()
@@ -330,7 +329,9 @@ class InMemoryEventBusContractTest {
     scope: ScopeId,
     expected: Int = 1,
   ) {
-    while (bus.subscriberCount(topic, scope) < expected) yield()
+    withTimeout(2_000) {
+      while (bus.subscriberCount(topic, scope) < expected) yield()
+    }
   }
 
   private fun metadata(scope: ScopeId) = EventMetadata(source = "contract-test", scopeId = scope)
