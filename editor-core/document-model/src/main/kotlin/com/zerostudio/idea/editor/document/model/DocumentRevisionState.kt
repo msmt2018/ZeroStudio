@@ -102,7 +102,7 @@ data class DocumentRevisionState(
     require(hasExternalChanges && sourceRevision == externalRevision) {
       "Reload must match the currently observed external revision"
     }
-    require(newVersion > version) {
+    require(newVersion.value > version.value) {
       "Reload must advance the logical document version"
     }
     return copy(
