@@ -46,6 +46,7 @@ class ActionTask internal constructor(
   val taskId: ActionTaskId = request.taskId
   val actionId = request.actionId
 
+  private val stateLock = Any()
   private val completion = CompletableDeferred<ActionResult>()
   private val job = AtomicReference<Job?>(null)
   private val cancellationReason = AtomicReference<ActionCancellation?>(null)
@@ -82,10 +83,12 @@ class ActionTask internal constructor(
   }
 
   internal fun markRunning() {
-    if (completion.isCompleted) return
-    val current = mutableState.value
-    if (current.status == ActionTaskStatus.QUEUED) {
-      mutableState.value = current.copy(status = ActionTaskStatus.RUNNING, updatedAt = Instant.now())
+    synchronized(stateLock) {
+      if (completion.isCompleted) return
+      val current = mutableState.value
+      if (current.status == ActionTaskStatus.QUEUED) {
+        mutableState.value = current.copy(status = ActionTaskStatus.RUNNING, updatedAt = Instant.now())
+      }
     }
   }
 
@@ -94,16 +97,18 @@ class ActionTask internal constructor(
       "Action progress must be finite and between 0 and 1"
     }
     require(message == null || message.isNotBlank()) { "Progress message cannot be blank" }
-    if (completion.isCompleted) return
-    mutableState.value = mutableState.value.copy(
-      progress = progress,
-      progressText = message,
-      updatedAt = Instant.now(),
-    )
+    synchronized(stateLock) {
+      if (completion.isCompleted) return
+      mutableState.value = mutableState.value.copy(
+        progress = progress,
+        progressText = message,
+        updatedAt = Instant.now(),
+      )
+    }
   }
 
-  internal fun complete(result: ActionResult): Boolean {
-    if (!completion.complete(result)) return false
+  internal fun complete(result: ActionResult): Boolean = synchronized(stateLock) {
+    if (!completion.complete(result)) return@synchronized false
     val status = when (result) {
       is ActionResult.Failure -> ActionTaskStatus.FAILED
       is ActionResult.Cancelled -> ActionTaskStatus.CANCELLED
@@ -116,7 +121,7 @@ class ActionTask internal constructor(
       progress = if (result is ActionResult.Success) 1f else mutableState.value.progress,
       updatedAt = Instant.now(),
     )
-    return true
+    true
   }
 }
 
