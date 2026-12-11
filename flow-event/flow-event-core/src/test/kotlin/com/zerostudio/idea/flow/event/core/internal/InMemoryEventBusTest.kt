@@ -9,6 +9,8 @@ import com.zerostudio.idea.flow.event.core.model.EventMetadata
 import com.zerostudio.idea.flow.event.core.model.ScopeId
 import com.zerostudio.idea.flow.event.core.subscription.subscribeIn
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineExceptionHandler
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -261,6 +263,42 @@ class InMemoryEventBusTest {
     )
 
     collector.cancelAndJoin()
+    bus.close()
+  }
+
+  @Test
+  fun failingSubscriptionDoesNotCancelSiblingSubscriptionsOrOwnerScope() = runBlocking {
+    val bus = InMemoryEventBus()
+    val topic = EventTopic.of<Signal>("test.supervised-subscriptions")
+    val scope = ScopeId("workspace:supervised-subscriptions")
+    val ownerJob = Job(coroutineContext[Job])
+    val failure = CompletableDeferred<Throwable>()
+    val received = CompletableDeferred<Int>()
+    val exceptionHandler = CoroutineExceptionHandler { _, throwable ->
+      failure.complete(throwable)
+    }
+    val ownerScope = CoroutineScope(coroutineContext + ownerJob + exceptionHandler)
+
+    val failing = bus.subscribeIn(topic, scope, ownerScope) {
+      throw IllegalStateException("isolated subscriber failure")
+    }
+    val healthy = bus.subscribeIn(topic, scope, ownerScope) {
+      received.complete(it.payload.value)
+    }
+    awaitSubscribers(bus, topic, scope, expected = 2)
+
+    assertEquals(
+      DeliveryResult.Accepted(2),
+      bus.publish(topic, Signal(73), metadata(scope)),
+    )
+    assertEquals("isolated subscriber failure", failure.await().message)
+    assertEquals(73, received.await())
+    assertTrue(ownerJob.isActive)
+
+    failing.close()
+    healthy.close()
+    ownerJob.cancelAndJoin()
+    awaitNoPartitions(bus)
     bus.close()
   }
 
