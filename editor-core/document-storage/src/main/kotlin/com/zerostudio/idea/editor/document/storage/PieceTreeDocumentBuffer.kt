@@ -117,6 +117,8 @@ class PieceTreeDocumentBuffer private constructor(
   private var nextHistoryPosition = 1L
   private var currentHistoryPosition = 0L
   private var savePointHistoryPosition: Long? = 0L
+  private var retainedHistoryPayloadBytes = 0L
+  private var retainedHistoryStorageBytes = 0L
   @Volatile private var closed = false
 
   val version: Int get() = lock.read { ensureOpen(); buffer.getVersionId() }
@@ -134,15 +136,14 @@ class PieceTreeDocumentBuffer private constructor(
   private var maxHistoryRetainedStorageBytes: Long = DocumentHistoryPolicy().maxRetainedStorageBytes
 
   private fun historyStateLocked(): PieceTreeHistoryState {
-    val (payloadBytes, retainedBytes) = historyUsageLocked()
     return PieceTreeHistoryState(
       documentVersion = buffer.getVersionId(),
       currentPosition = currentHistoryPosition,
       savePointPosition = savePointHistoryPosition,
       undoStepCount = historyCursor,
       redoStepCount = history.size - historyCursor,
-      retainedPayloadBytes = payloadBytes,
-      retainedStorageBytes = retainedBytes,
+      retainedPayloadBytes = retainedHistoryPayloadBytes,
+      retainedStorageBytes = retainedHistoryStorageBytes,
     )
   }
 
@@ -347,10 +348,12 @@ class PieceTreeDocumentBuffer private constructor(
     // A new edit after undo creates a new branch and releases the discarded redo slices.
     while (history.size > historyCursor) {
       val removed = history.removeAt(history.lastIndex)
+      removeHistoryEntryUsage(removed)
       reachableHistoryPositions.remove(removed.afterPosition)
       if (savePointHistoryPosition == removed.afterPosition) savePointHistoryPosition = null
     }
     val afterPosition = allocateHistoryPosition()
+    addHistoryUsage(result.reverseEdits)
     history += HistoryEntry(
       beforePosition = currentHistoryPosition,
       afterPosition = afterPosition,
@@ -362,34 +365,48 @@ class PieceTreeDocumentBuffer private constructor(
     pruneHistoryLocked()
   }
 
-  private fun historyUsageLocked(): Pair<Long, Long> {
+  private fun sliceUsage(edits: List<SliceEdit>): Pair<Long, Long> {
     var payloadBytes = 0L
     var retainedBytes = 0L
-    fun account(edits: List<SliceEdit>) {
-      edits.forEach { edit ->
-        val slice = edit.content ?: return@forEach
-        val bytes = Math.multiplyExact(slice.length.toLong(), 2L)
-        if (slice.isText) payloadBytes = Math.addExact(payloadBytes, bytes)
-        else retainedBytes = Math.addExact(retainedBytes, bytes)
-      }
-    }
-    history.forEach { entry ->
-      account(entry.undoEdits)
-      entry.redoEdits?.let(::account)
+    edits.forEach { edit ->
+      val slice = edit.content ?: return@forEach
+      val bytes = Math.multiplyExact(slice.length.toLong(), 2L)
+      if (slice.isText) payloadBytes = Math.addExact(payloadBytes, bytes)
+      else retainedBytes = Math.addExact(retainedBytes, bytes)
     }
     return payloadBytes to retainedBytes
   }
 
+  private fun addHistoryUsage(edits: List<SliceEdit>) {
+    val (payload, retained) = sliceUsage(edits)
+    retainedHistoryPayloadBytes = Math.addExact(retainedHistoryPayloadBytes, payload)
+    retainedHistoryStorageBytes = Math.addExact(retainedHistoryStorageBytes, retained)
+  }
+
+  private fun removeHistoryUsage(edits: List<SliceEdit>) {
+    val (payload, retained) = sliceUsage(edits)
+    retainedHistoryPayloadBytes -= payload
+    retainedHistoryStorageBytes -= retained
+    check(retainedHistoryPayloadBytes >= 0L && retainedHistoryStorageBytes >= 0L) {
+      "Piece Tree history accounting underflow"
+    }
+  }
+
+  private fun removeHistoryEntryUsage(entry: HistoryEntry) {
+    removeHistoryUsage(entry.undoEdits)
+    entry.redoEdits?.let(::removeHistoryUsage)
+  }
+
   private fun pruneHistoryLocked() {
     while (history.isNotEmpty()) {
-      val (payloadBytes, retainedBytes) = historyUsageLocked()
       val withinBudget = history.size <= maxHistorySteps &&
-        payloadBytes <= maxHistoryPayloadBytes &&
-        retainedBytes <= maxHistoryRetainedStorageBytes
+        retainedHistoryPayloadBytes <= maxHistoryPayloadBytes &&
+        retainedHistoryStorageBytes <= maxHistoryRetainedStorageBytes
       if (withinBudget) return
 
       if (historyCursor > 0) {
         val removed = history.removeAt(0)
+        removeHistoryEntryUsage(removed)
         historyCursor--
         if (reachableHistoryPositions.remove(removed.beforePosition) &&
           savePointHistoryPosition == removed.beforePosition) {
@@ -397,6 +414,7 @@ class PieceTreeDocumentBuffer private constructor(
         }
       } else {
         val removed = history.removeAt(history.lastIndex)
+        removeHistoryEntryUsage(removed)
         if (reachableHistoryPositions.remove(removed.afterPosition) &&
           savePointHistoryPosition == removed.afterPosition) {
           savePointHistoryPosition = null
@@ -411,7 +429,9 @@ class PieceTreeDocumentBuffer private constructor(
     val entry = history[historyCursor - 1]
     val result = buffer.applySliceEdits(entry.undoEdits)
     cachedUtf8CoordinateIndex = null
+    entry.redoEdits?.let(::removeHistoryUsage)
     entry.redoEdits = result.reverseEdits
+    addHistoryUsage(result.reverseEdits)
     historyCursor--
     currentHistoryPosition = entry.beforePosition
     true
@@ -424,7 +444,10 @@ class PieceTreeDocumentBuffer private constructor(
     val forward = entry.redoEdits ?: return@write false
     val result = buffer.applySliceEdits(forward)
     cachedUtf8CoordinateIndex = null
+    removeHistoryUsage(entry.undoEdits)
+    entry.redoEdits?.let(::removeHistoryUsage)
     entry.undoEdits = result.reverseEdits
+    addHistoryUsage(result.reverseEdits)
     entry.redoEdits = null
     historyCursor++
     currentHistoryPosition = entry.afterPosition
@@ -559,6 +582,8 @@ class PieceTreeDocumentBuffer private constructor(
       if (closed) return
       closed = true
       history.clear()
+      retainedHistoryPayloadBytes = 0L
+      retainedHistoryStorageBytes = 0L
       reachableHistoryPositions.clear()
       historyCursor = 0
       currentHistoryPosition = 0L
