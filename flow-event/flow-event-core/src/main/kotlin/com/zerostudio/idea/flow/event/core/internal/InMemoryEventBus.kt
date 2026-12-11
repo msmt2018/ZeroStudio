@@ -12,7 +12,6 @@ import com.zerostudio.idea.flow.event.core.model.EventMetadata
 import com.zerostudio.idea.flow.event.core.model.EventSequence
 import com.zerostudio.idea.flow.event.core.model.ScopeId
 import com.zerostudio.idea.flow.event.core.util.EventValidation
-import com.zerostudio.idea.flow.event.core.util.EventValidation
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
@@ -49,7 +48,7 @@ public class InMemoryEventBus(
   private val lock = Any()
   private var closed: Boolean = false
   private val closedState = MutableStateFlow(false)
-  private val schemas = HashMap<String, Class<out Event>>()
+  private val schemas = HashMap<String, TopicSchema>()
   private val streams = HashMap<TopicScopeKey, TopicStream<*>>()
   private val nextSequences = HashMap<TopicScopeKey, Long>()
 
@@ -66,6 +65,7 @@ public class InMemoryEventBus(
     metadata: EventMetadata,
   ): DeliveryResult {
     EventValidation.validatePayload(topic, event)
+    EventValidation.validateMetadata(topic, metadata)
     val key = TopicScopeKey(topic.id, metadata.scopeId)
     val stream = acquireStream(topic, metadata.scopeId, createIfMissing = false)
       ?: return if (isClosed) DeliveryResult.Rejected(RejectionReason.CLOSED) else DeliveryResult.NoSubscribers
@@ -225,12 +225,19 @@ public class InMemoryEventBus(
   }
 
   private fun <T : Event> validateTopicSchema(topic: EventTopic<T>) {
-    val registeredClass = schemas[topic.id]
-    require(registeredClass == null || registeredClass == topic.eventClass) {
-      "Topic id '${topic.id}' is already registered for ${registeredClass?.name}, " +
-        "not ${topic.eventClass.name}"
+    val registeredSchema = schemas[topic.id]
+    require(
+      registeredSchema == null ||
+        (registeredSchema.eventClass == topic.eventClass &&
+          registeredSchema.schemaVersion == topic.schemaVersion),
+    ) {
+      "Topic id '${topic.id}' is already registered for " +
+        "${registeredSchema?.eventClass?.name} schema ${registeredSchema?.schemaVersion}, " +
+        "not ${topic.eventClass.name} schema ${topic.schemaVersion}"
     }
-    if (registeredClass == null) schemas[topic.id] = topic.eventClass
+    if (registeredSchema == null) {
+      schemas[topic.id] = TopicSchema(topic.eventClass, topic.schemaVersion)
+    }
   }
 
   private fun <T : Event> acquireExistingStream(
@@ -281,6 +288,11 @@ public class InMemoryEventBus(
   }
 
   private data class TopicScopeKey(val topicId: String, val scopeId: ScopeId)
+
+  private data class TopicSchema(
+    val eventClass: Class<out Event>,
+    val schemaVersion: Int,
+  )
 
   private class TopicStream<T : Event>(
     val eventClass: Class<T>,
