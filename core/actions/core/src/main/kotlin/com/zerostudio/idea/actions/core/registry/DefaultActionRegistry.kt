@@ -5,7 +5,6 @@ import com.zerostudio.idea.actions.core.model.ActionDefinition
 import com.zerostudio.idea.actions.core.model.ActionId
 import com.zerostudio.idea.actions.core.model.ActionProviderId
 import java.util.concurrent.atomic.AtomicBoolean
-import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -22,7 +21,7 @@ class DefaultActionRegistry : ActionRegistry {
   )
 
   private val lock = Any()
-  private val sequence = AtomicLong()
+  private var sequence = 0L
   private val entries = LinkedHashMap<ActionId, Entry>()
   private val mutableSnapshots = MutableStateFlow(RegistrySnapshot.empty())
   private var closed = false
@@ -31,15 +30,16 @@ class DefaultActionRegistry : ActionRegistry {
 
   override fun register(handler: ActionHandler, mode: RegistrationMode): ActionRegistration {
     val definition = handler.definition
-    val token = sequence.incrementAndGet()
-    synchronized(lock) {
+    val token = synchronized(lock) {
       check(!closed) { "ActionRegistry is closed" }
       val existing = entries[definition.id]
       check(existing == null || mode == RegistrationMode.REPLACE_EXISTING) {
         "Action '" + definition.id + "' is already registered"
       }
-      entries[definition.id] = Entry(definition, handler, token)
+      sequence = Math.incrementExact(sequence)
+      entries[definition.id] = Entry(definition, handler, sequence)
       publishSnapshot()
+      sequence
     }
     return RegistrationHandle(definition.id, definition.providerId, token) {
       unregisterIfOwned(definition.id, token)
@@ -89,7 +89,7 @@ class DefaultActionRegistry : ActionRegistry {
     entries.forEach { (id, entry) ->
       next[id] = RegisteredAction(entry.definition, entry.handler)
     }
-    mutableSnapshots.value = RegistrySnapshot(mutableSnapshots.value.version + 1L, next)
+    mutableSnapshots.value = RegistrySnapshot(Math.incrementExact(mutableSnapshots.value.version), next)
   }
 
   private class RegistrationHandle(
