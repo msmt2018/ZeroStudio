@@ -11,7 +11,7 @@ value class ActionTemplateId(val value: String) {
     }
     override fun toString(): String = value
     private companion object {
-        val ID_PATTERN = Regex("""(?:menu|view)\.[a-z][a-z0-9]*(?:[.-][a-z0-9]+)*""")
+        val ID_PATTERN = Regex("""(?:menu|view)\.[a-z][A-Za-z0-9]*(?:[.-][A-Za-z0-9]+)*""")
     }
 }
 
