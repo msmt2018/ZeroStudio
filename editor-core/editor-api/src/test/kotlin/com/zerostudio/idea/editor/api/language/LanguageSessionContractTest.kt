@@ -52,6 +52,19 @@ class LanguageSessionContractTest {
   }
 
   @Test
+  fun dependentCapabilitiesRequireTheirBaseFeature() {
+    assertThrows(IllegalArgumentException::class.java) {
+      LanguageCapabilities(completionResolve = true)
+    }
+    assertThrows(IllegalArgumentException::class.java) {
+      LanguageCapabilities(codeActionResolve = true)
+    }
+    assertThrows(IllegalArgumentException::class.java) {
+      LanguageCapabilities(prepareRename = true)
+    }
+  }
+
+  @Test
   fun unavailableFeatureIsNotReportedAsSuccessfulEmptyResult() {
     val session = TestSession(capabilities = LanguageCapabilities())
 
