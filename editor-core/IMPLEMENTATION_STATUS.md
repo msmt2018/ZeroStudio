@@ -63,3 +63,15 @@ The current `feat/sora-codeeditor-compose-api` branch adds a production input-co
 Added `editor-api/textboundary/TextBoundaryResultValidation.kt` with production request/result consistency checks for Unicode segmentation, delimiter matching and text-object providers. The validators reject stale document revisions, mismatched ranges/carets, unrequested capabilities, result-budget violations, malformed truncation metadata, delimiter-pair mismatches, UTF-8 delimiter range-length errors, fallback-only delimiter matches when lexical evidence is required, and unrequested text-object modes/depth.
 
 Focused JUnit coverage is in `TextBoundaryResultValidationTest.kt`. This is API validation logic, not a Unicode segmentation or syntax provider implementation. The exact branch-head Editor Core validation workflow is still required before marking BUILD/UNIT_TEST complete.
+
+## Editor API lifecycle and fragment contracts — 2026-12-12
+
+Updated three existing public contract sources:
+
+- `document/DocumentLifecycle.kt`: documents bounded open-cache semantics, mutation-boundary read-only enforcement, output-only save transformations, exact snapshot-version save points, save-as source identity commit behavior, non-destructive reload conflicts, cancellation propagation and ownership transfer after open.
+- `document/DocumentFragmentServer.kt`: makes fragment windows immutable, requires non-empty forward progress for non-empty requests, distinguishes complete from partial coverage, and defines lease close/read behavior, pinned-page invalidation, over-budget pinned cache behavior and server shutdown semantics.
+- `document/EditorDocument.kt`: clarifies post-commit change-range coordinates, listener ordering/admission, snapshot concurrency, exact-version save results and snapshot ownership for save handlers.
+
+Focused tests added: `DocumentLifecycleContractTest` and `DocumentFragmentContractTest`. These validate option and value invariants; interface lifecycle/concurrency behavior still requires implementation-level integration tests in the owning modules.
+
+**Validation:** source review only. No Gradle test result is claimed until `:editor-core:editor-api:testDebugUnitTest` runs on this exact branch head.
