@@ -112,6 +112,54 @@ class ComposeEditorState(
     commitPendingChanges()
   }
 
+  /**
+   * Replaces the current selection as one bounded-window edit and commits it through the
+   * authoritative document transaction path. [cursorUtf16Offset] is measured from the beginning
+   * of [replacement], allowing language newline handlers to place the caret before trailing text.
+   */
+  suspend fun replaceSelection(
+    replacement: String,
+    cursorUtf16Offset: Int = replacement.length,
+  ) {
+    require(cursorUtf16Offset in 0..replacement.length) {
+      "Cursor offset is outside the replacement text"
+    }
+    require(isValidUtf16(replacement)) { "Replacement contains malformed UTF-16" }
+    require(!splitsSurrogatePair(replacement, cursorUtf16Offset)) {
+      "Cursor offset cannot split a UTF-16 surrogate pair"
+    }
+    require(!splitsCrLf(replacement, cursorUtf16Offset)) {
+      "Cursor offset cannot split a CRLF line terminator"
+    }
+
+    commitPendingChanges()
+    editMutex.withLock {
+      if (!isLoaded || isReadOnly) return
+      val current = value
+      val start = minOf(current.selection.start, current.selection.end)
+      val end = maxOf(current.selection.start, current.selection.end)
+      require(start in 0..current.text.length && end in start..current.text.length)
+      require(!splitsSurrogatePair(current.text, start) && !splitsSurrogatePair(current.text, end)) {
+        "Selection cannot split a UTF-16 surrogate pair"
+      }
+      require(!splitsCrLf(current.text, start) && !splitsCrLf(current.text, end)) {
+        "Selection cannot split a CRLF line terminator"
+      }
+
+      val updatedText = buildString(current.text.length - (end - start) + replacement.length) {
+        append(current.text, 0, start)
+        append(replacement)
+        append(current.text, end, current.text.length)
+      }
+      val cursor = start + cursorUtf16Offset
+      value = TextFieldValue(
+        text = updatedText,
+        selection = ComposeTextRange(cursor),
+      )
+    }
+    commitPendingChanges()
+  }
+
   suspend fun undo(): HistoryOperationResult {
     commitPendingChanges()
     return editMutex.withLock {
@@ -239,8 +287,10 @@ class ComposeEditorState(
     localIndex: Int,
   ): TextOffset {
     require(localIndex in 0..committedText.length)
-    require(!(localIndex > 0 && localIndex < committedText.length &&
-      committedText[localIndex - 1] == '\r' && committedText[localIndex] == '\n')) {
+    require(!splitsSurrogatePair(committedText, localIndex)) {
+      "An edit boundary cannot split a UTF-16 surrogate pair"
+    }
+    require(!splitsCrLf(committedText, localIndex)) {
       "An edit boundary cannot split a CRLF line terminator"
     }
 
@@ -277,6 +327,29 @@ class ComposeEditorState(
     start = start.coerceIn(0, length),
     end = end.coerceIn(0, length),
   )
+
+  private fun isValidUtf16(text: String): Boolean {
+    var index = 0
+    while (index < text.length) {
+      when {
+        Character.isHighSurrogate(text[index]) -> {
+          if (index + 1 >= text.length || !Character.isLowSurrogate(text[index + 1])) return false
+          index += 2
+        }
+        Character.isLowSurrogate(text[index]) -> return false
+        else -> index++
+      }
+    }
+    return true
+  }
+
+  private fun splitsSurrogatePair(text: String, boundary: Int): Boolean =
+    boundary in 1 until text.length &&
+      Character.isHighSurrogate(text[boundary - 1]) &&
+      Character.isLowSurrogate(text[boundary])
+
+  private fun splitsCrLf(text: String, boundary: Int): Boolean =
+    boundary in 1 until text.length && text[boundary - 1] == '\r' && text[boundary] == '\n'
 
   companion object {
     const val DEFAULT_WINDOW_BYTES = 128 * 1024
