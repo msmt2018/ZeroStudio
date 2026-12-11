@@ -1,5 +1,6 @@
 package com.zerostudio.idea.actions.core.context
 
+import com.zerostudio.idea.actions.core.identity.ActionContextId
 import java.net.URI
 import java.util.Collections
 
@@ -46,6 +47,7 @@ sealed interface ActionValue {
  */
 class ActionContextSnapshot(
     val applicationId: String,
+    val contextId: ActionContextId,
     val projectId: String? = null,
     val editorSessionId: String? = null,
     val windowId: String? = null,
@@ -87,6 +89,7 @@ class ActionContextSnapshot(
 
     override fun hashCode(): Int {
         var result = applicationId.hashCode()
+        result = 31 * result + contextId.hashCode()
         result = 31 * result + (projectId?.hashCode() ?: 0)
         result = 31 * result + (editorSessionId?.hashCode() ?: 0)
         result = 31 * result + (windowId?.hashCode() ?: 0)
