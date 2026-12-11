@@ -1,5 +1,6 @@
 package com.zerostudio.idea.actions.compose.catalog
 
+import java.math.BigInteger
 import java.util.Collections
 
 /**
@@ -8,9 +9,9 @@ import java.util.Collections
  * so large identifiers cannot overflow.
  */
 class SemanticVersion private constructor(
-    val major: Int,
-    val minor: Int,
-    val patch: Int,
+    val major: BigInteger,
+    val minor: BigInteger,
+    val patch: BigInteger,
     preRelease: Collection<String>,
     val buildMetadata: String?,
 ) : Comparable<SemanticVersion> {
@@ -85,18 +86,13 @@ class SemanticVersion private constructor(
                 "Semantic version contains an empty build metadata identifier: '$value'"
             }
             return SemanticVersion(
-                major = match.groupValues[1].toIntChecked(value),
-                minor = match.groupValues[2].toIntChecked(value),
-                patch = match.groupValues[3].toIntChecked(value),
+                major = match.groupValues[1].toBigInteger(),
+                minor = match.groupValues[2].toBigInteger(),
+                patch = match.groupValues[3].toBigInteger(),
                 preRelease = preRelease,
                 buildMetadata = buildMetadata,
             )
         }
-
-        private fun String.toIntChecked(original: String): Int =
-            toIntOrNull() ?: throw IllegalArgumentException(
-                "Semantic version component is outside the supported integer range: '$original'",
-            )
 
         private fun compareNumericIdentifiers(left: String, right: String): Int {
             val normalizedLeft = left.dropWhile { it == '0' }.ifEmpty { "0" }
@@ -123,6 +119,7 @@ value class ComposeBomVersion private constructor(val value: String) : Comparabl
             val year = match.groupValues[1].toInt()
             val month = match.groupValues[2].toInt()
             val day = match.groupValues[3].toInt()
+            require(year in 1..9999) { "Invalid Compose BOM year in '$value'" }
             require(month in 1..12) { "Invalid Compose BOM month in '$value'" }
             val maximumDay = when (month) {
                 2 -> if (isLeapYear(year)) 29 else 28
