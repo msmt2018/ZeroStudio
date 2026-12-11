@@ -502,7 +502,7 @@ ActionTreeDefinition ----------> ActionTreeResolver
 | `core/app/src/main/java/com/zerostudio/idea/actions/editor/CutAction.kt` | 旧调用方 | 原剪切 Action | 待新 Provider 接入并替换调用链后删除 |
 | `core/app/src/main/java/com/zerostudio/idea/actions/editor/PasteAction.kt` | 旧调用方 | 原粘贴 Action | 待新 Provider 接入并替换调用链后删除 |
 | `editor/impl/src/main/java/com/zerostudio/idea/editor/ui/EditorActionsMenu.kt` | 旧 UI 调用链 | 旧 PopupWindow/RecyclerView/ActionRegistry 菜单和选择事件订阅 | 仍在 IDEEditor 生命周期中创建；必须与新的 Compose Editor Action Surface 整体迁移，不得仅删除菜单项 |
-| `editor/impl/src/main/java/com/zerostudio/idea/editor/ui/EditorActionRuntime.kt` | Android/Editor Host | 每个 IDEEditor 独立持有 Registry/ProviderRegistry/Dispatcher/TaskOwner；注册 Clipboard Provider；构建 Selection Clipboard ActionTree；以新 Context + RegistrySnapshot 调用 ActionTreeResolver；监听 Sora SelectionChangeEvent 与 ClipboardManager 变化并发布 StateFlow 快照；暴露 editor-scoped ActionInvoker/invoke；主线程复核剪贴板操作 | Provider、Tree Resolver、Dispatcher、选择/剪贴板刷新与 StateFlow 已接通；Android 编译与运行时回归待 CI |
+| `editor/impl/src/main/java/com/zerostudio/idea/editor/ui/EditorActionRuntime.kt` | Android/Editor Host | 每个 IDEEditor 独立持有 Registry/ProviderRegistry/Dispatcher/TaskOwner；注册 Clipboard Provider；构建 Selection Clipboard ActionTree；以新 Context + RegistrySnapshot 调用 ActionTreeResolver；监听 Sora SelectionChangeEvent/ContentChangeEvent、ClipboardManager 变化并发布 StateFlow 快照；暴露 editor-scoped ActionInvoker/invoke；主线程复核剪贴板操作 | Provider、Tree Resolver、Dispatcher、选择/剪贴板刷新与 StateFlow 已接通；Android 编译与运行时回归待 CI |
 | `editor/impl/src/main/java/com/zerostudio/idea/editor/ui/IDEEditor.kt` | Editor Host | 创建/释放 editor-scoped action runtime；在 attach/detach 时触发动作快照刷新；保留旧菜单至 Compose surface 完成替换 | Runtime 生命周期和 attach/detach 刷新已接入；IDEEditor 旧菜单/事件入口仍待替换 |
 
 ### 本批次边界
