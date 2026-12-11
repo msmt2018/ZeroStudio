@@ -46,7 +46,7 @@ class ActionParameterSchemaTest {
       version = 1,
       fields = listOf(
         ActionParameterField("search", ActionParameterType.TEXT, required = true),
-        ActionParameterField("replace", ActionParameterType.TEXT),
+        ActionParameterField("replace", ActionParameterType.TEXT, required = true),
       ),
     )
     val violations = schema.validate(
