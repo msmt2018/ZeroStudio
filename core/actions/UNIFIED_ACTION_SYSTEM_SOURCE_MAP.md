@@ -186,11 +186,16 @@ core/actions/
 
 | 目标文件 | 状态 | 验证 |
 |---|---|---|
-| `core/identity/ActionId.kt` | implemented | `ActionIdentityTest` 覆盖规范格式、边界和非法输入；待执行 |
-| `core/identity/ActionGroupId.kt` | implemented | 与 ActionId 共用严格标识符语法；待执行 |
-| `core/identity/ActionProviderId.kt` | implemented | 与 ActionId 共用严格标识符语法；待执行 |
+| `core/identity/ActionId.kt` | implemented | `ActionIdentityTest` 覆盖规范格式、边界和非法输入；CI 待执行 |
+| `core/identity/ActionGroupId.kt` | implemented | 与 ActionId 共用严格标识符语法；CI 待执行 |
+| `core/identity/ActionProviderId.kt` | implemented | 与 ActionId 共用严格标识符语法；CI 待执行 |
+| `core/identity/ActionTaskId.kt` | implemented | UUID 唯一性、规范解析与非法输入测试；CI 待执行 |
+| `core/context/ActionContextId.kt` | implemented | Context 标识符规范与非法输入测试；CI 待执行 |
+| `core/context/ActionRevision.kt` | implemented | 非负值、递增、比较和溢出测试；CI 待执行 |
+| `core/definition/ActionCapabilities.kt` | implemented | 不可变集合、值相等、加减能力测试；CI 待执行 |
+| `core/definition/ActionParameters.kt` | implemented | 类型化读取、缺失值、ID 类型冲突和构建后不可变测试；CI 待执行 |
 
-本批只完成 Phase 1 的身份基础，不代表 Core Contracts 阶段整体完成。旧 API 兼容适配层不在本项目迁移目标内；后续按功能域同步迁移调用方。
+当前已落地 Phase 1 的身份、上下文版本、能力集合和参数容器；Definition、Handler、Context Snapshot、State、Result 与 schema 校验仍未完成。旧 Action API 不保留兼容适配层；后续按功能域同步重构调用方并删除旧源码。
 
 ## 3. 核心类依赖方向
 
