@@ -211,7 +211,7 @@ class FoldingSnapshot(
  * User-owned collapse state, kept separate from provider-owned syntax ranges.
  *
  * The state is pinned to a document version. Reconcile it against a newer snapshot after a provider
- * refresh; partial snapshots preserve IDs outside their computed range.
+ * refresh; range-scoped snapshots preserve IDs until a complete document snapshot is available.
  */
 class FoldingState(
   val documentId: DocumentId,
