@@ -2,7 +2,6 @@ package com.zerostudio.idea.actions.core.state
 
 import com.zerostudio.idea.actions.core.model.ActionContextId
 import com.zerostudio.idea.actions.core.model.ActionId
-import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -60,7 +59,7 @@ class DefaultActionStateStore : ActionStateStore {
     }
   }
 
-  fun close() {
+  override fun close() {
     synchronized(lock) {
       if (closed) return
       closed = true
