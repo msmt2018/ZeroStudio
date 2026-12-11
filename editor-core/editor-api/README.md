@@ -272,3 +272,28 @@ The Compose host exposes the actual `io.github.rosemoe.sora.widget.CodeEditor` i
 
 These are API-boundary invariants; they do not claim that a platform InputConnection, gesture recognizer, selection controller or Sora adapter is already wired. Those implementations remain separately testable integration layers.
 
+
+## Unicode text boundaries and structural text objects
+
+`textboundary/TextBoundaryContracts.kt` defines the engine-independent contract for Unicode and code-aware segmentation:
+
+- Grapheme, word and code-subword segmentation return global UTF-8 byte ranges bound to an exact `DocumentVersion`.
+- Segmentation requests carry explicit result and context budgets. Providers borrow immutable `DocumentSnapshot` leases, honor coroutine cancellation, and report `COMPLETE`, `PARTIAL` or `TRUNCATED`; incomplete results must include a forward continuation offset.
+- Grapheme/word segmentation is expected to follow Unicode boundary rules. Code-subword segmentation adds deterministic camelCase, PascalCase, snake_case, kebab-case, acronym and digit transitions.
+- Delimiter matching is a separate optional provider contract. Callers supply delimiter pairs and a bounded search range; lexical/AST context can be required to avoid treating comparison operators or delimiters inside strings/comments as structural matches.
+- Text-object resolution has separate capabilities and versioned results for quote, delimiter, parameter, expression, statement, block, function, comment and line objects. Results distinguish structural, lexical and fallback precision and order nested selections from inner to outer.
+- Result and capability collections are defensively copied and exposed as unmodifiable collections. Ranges, continuation positions and nested selections are validated at construction.
+
+These additions establish the public contract only. They do not claim that ICU-backed segmentation, the Tree-sitter/TSH delimiter provider, AST text objects, incremental boundary caching or editor command integration are implemented. Concrete providers belong in the language/analysis integration modules; no Unicode or syntax engine is embedded in `editor-api`.
+
+
+### Provider result validation
+
+`textboundary/TextBoundaryResultValidation.kt` supplies production boundary checks for provider output:
+
+- Segmentation results must match the requested document, exact revision and range; return only requested granularities; and remain within the caller's segment budget.
+- `PARTIAL` and `TRUNCATED` are distinct: a partial result must stop before the explicit segment budget, while a truncated result must consume that budget.
+- Delimiter matches must use a requested pair, remain inside the bounded search range and report opening/closing lengths in canonical UTF-8 bytes. Caret-directed opening/closing matches must contain the requested offset. Every match declares `STRUCTURAL`, `LEXICAL` or `FALLBACK` evidence; requests requiring lexical context reject fallback-only matches.
+- Text-object results must match the requested document revision and caret, object kinds, nesting-depth budget and requested inner/outer modes.
+
+Call `requireMatches(request)` at the provider boundary before publishing results or caching them. These checks validate provider/request consistency; they do not replace Unicode segmentation, lexical analysis or AST correctness tests.
