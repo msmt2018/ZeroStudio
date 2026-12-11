@@ -200,6 +200,13 @@ class ScreenNavigator(
     }
     entries.clear()
     entries.addAll(restoredEntries)
+    val entryPrefix = hostId.value + ".entry."
+    val restoredSequence = restoredEntries.mapNotNull { entry ->
+      entry.id.value.takeIf { it.startsWith(entryPrefix) }
+        ?.removePrefix(entryPrefix)
+        ?.toLongOrNull()
+    }.maxOrNull() ?: 0L
+    entrySequence.updateAndGet { current -> maxOf(current, restoredSequence) }
     publish()
     NavigationResult.Restored(mutableSnapshot.value)
   }
