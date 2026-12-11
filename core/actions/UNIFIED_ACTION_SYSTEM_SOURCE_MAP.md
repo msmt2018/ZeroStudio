@@ -374,4 +374,6 @@ ActionTreeDefinition ----------> ActionTreeResolver
 | `core/context/ActionContextSnapshot.kt` | planned | — |
 | `core/context/ActionRevision.kt` | planned | — |
 
+测试文件：`src/test/java/com/zerostudio/idea/actions/core/identity/ActionIdentityTest.kt`；`build.gradle.kts` 已添加 `testImplementation(libs.junit)`。
+
 本轮仅完成 Phase 1 的身份基础，不将 Phase 1 标记为完成。旧 Action API 尚未迁移；没有建立兼容适配层。旧调用方将在新契约和执行链路具备完整替代能力后逐批直接迁移，并最终删除旧源码与旧依赖。
