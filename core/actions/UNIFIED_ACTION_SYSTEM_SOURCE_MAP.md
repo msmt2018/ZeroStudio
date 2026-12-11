@@ -468,3 +468,13 @@ ActionTreeDefinition ----------> ActionTreeResolver
 - ActionRegistry、DestinationRegistry、MaterialComponentCatalog、ActionTemplateCatalog 是四个不同职责域，不合并为一个万能注册中心。
 - 业务模块优先调用稳定的 Action/Template API；直接使用官方 Material3 primitives 仍然允许，不强制所有普通界面经过 Action 层。
 - 所有目录条目都应有状态：planned / implemented / deprecated，并附 API version 与测试状态。
+
+
+## 8. 本轮实现与测试映射（2026-12-12）
+
+| 源码 | 状态 | 验证归属 |
+|---|---|---|
+| `compose/src/main/.../components/ActionDropdownMenu.kt` | 已更新 ActionDefinition.accessibilityLabel 的语义暴露；当 label 未定义时使用 title 作为可访问描述 | Compose UI instrumentation |
+| `compose/src/androidTest/.../ActionDropdownMenuTest.kt` | 新增 enabled action 单次回调与 dismiss、disabled action 不触发 callback 的交互测试 | Android instrumentation workflow；尚待 CI 实际运行 |
+
+此项是 Phase 7 Renderer 的可访问性补强，不代表旧 Action API 迁移阶段完成。旧 API 与调用方仍须按 Phase 8/9 直接替换和删除。
