@@ -12,9 +12,12 @@ import com.zerostudio.idea.flow.event.core.model.EventMetadata
 import com.zerostudio.idea.flow.event.core.model.ScopeId
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
-import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.atomic.AtomicBoolean
+import kotlinx.coroutines.flow.mapNotNull
+import kotlinx.coroutines.flow.merge
+import kotlinx.coroutines.flow.takeWhile
 
 /**
  * In-process typed broadcast implementation partitioned by topic and scope.
@@ -22,26 +25,32 @@ import java.util.concurrent.atomic.AtomicBoolean
  * Collectors in one scope share a buffer. This is intentionally not a durable queue and does
  * not provide processing acknowledgements; high-volume work requiring independent consumer
  * backpressure belongs in a dedicated queue/domain stream.
+ *
+ * [close] is the admission boundary: operations that acquire a stream before close are already
+ * admitted and may finish; operations starting after close are rejected. Closing also completes
+ * all active and subsequently collected event flows.
  */
 public class InMemoryEventBus(
   private val bufferPolicy: BufferPolicy = BufferPolicy.Bounded,
 ) : EventPublisher, EventSubscriber, AutoCloseable {
-  private val closed = AtomicBoolean(false)
-  private val schemas = ConcurrentHashMap<String, Class<out Event>>()
-  private val streams = ConcurrentHashMap<TopicScopeKey, TopicStream<*>>()
+  private val lock = Any()
+  private var closed: Boolean = false
+  private val closedState = MutableStateFlow(false)
+  private val schemas = HashMap<String, Class<out Event>>()
+  private val streams = HashMap<TopicScopeKey, TopicStream<*>>()
 
   override suspend fun <T : Event> publish(
     topic: EventTopic<T>,
     event: T,
     metadata: EventMetadata,
   ): DeliveryResult {
-    if (closed.get()) return DeliveryResult.Rejected(RejectionReason.CLOSED)
     val stream = streamFor(topic, metadata.scopeId)
+      ?: return DeliveryResult.Rejected(RejectionReason.CLOSED)
     val subscribers = stream.flow.subscriptionCount.value
     if (subscribers == 0) return DeliveryResult.NoSubscribers
+
     stream.flow.emit(EventEnvelope(topic.id, metadata, event))
-    return if (closed.get()) DeliveryResult.Rejected(RejectionReason.CLOSED)
-    else DeliveryResult.Accepted(subscribers)
+    return DeliveryResult.Accepted(subscribers)
   }
 
   override fun <T : Event> tryPublish(
@@ -49,43 +58,60 @@ public class InMemoryEventBus(
     event: T,
     metadata: EventMetadata,
   ): DeliveryResult {
-    if (closed.get()) return DeliveryResult.Rejected(RejectionReason.CLOSED)
     val stream = streamFor(topic, metadata.scopeId)
+      ?: return DeliveryResult.Rejected(RejectionReason.CLOSED)
     val subscribers = stream.flow.subscriptionCount.value
     if (subscribers == 0) return DeliveryResult.NoSubscribers
+
     val accepted = stream.flow.tryEmit(EventEnvelope(topic.id, metadata, event))
     return if (accepted) DeliveryResult.Accepted(subscribers)
     else DeliveryResult.Rejected(RejectionReason.BUFFER_FULL)
   }
 
   override fun <T : Event> events(topic: EventTopic<T>, scopeId: ScopeId): Flow<EventEnvelope<T>> {
-    check(!closed.get()) { "Event bus is closed" }
     val stream = streamFor(topic, scopeId)
-    return stream.flow.map { envelope ->
-      topic.eventClass.cast(envelope.payload)
-      @Suppress("UNCHECKED_CAST")
-      (envelope as EventEnvelope<T>)
-    }
+      ?: throw IllegalStateException("Event bus is closed")
+
+    return merge(
+      stream.flow.map<EventEnvelope<T>, EventEnvelope<T>?> { envelope ->
+        topic.eventClass.cast(envelope.payload)
+        envelope
+      },
+      closedState.filter { it }.map { null },
+    ).takeWhile { envelope -> envelope != null }.mapNotNull { it }
   }
 
   /** Collector count for diagnostics; it is not a processing acknowledgement. */
   public fun <T : Event> subscriberCount(topic: EventTopic<T>, scopeId: ScopeId): Int =
-    streamFor(topic, scopeId).flow.subscriptionCount.value
+    streamFor(topic, scopeId)?.flow?.subscriptionCount?.value ?: 0
 
   override fun close() {
-    if (closed.compareAndSet(false, true)) {
+    synchronized(lock) {
+      if (closed) return
+      closed = true
       streams.clear()
       schemas.clear()
+      closedState.value = true
     }
   }
 
-  private fun <T : Event> streamFor(topic: EventTopic<T>, scopeId: ScopeId): TopicStream<T> {
-    check(!closed.get()) { "Event bus is closed" }
-    val registeredClass = schemas.putIfAbsent(topic.id, topic.eventClass)
+  /**
+   * Returns null after close. Registry mutation and close share one monitor, so a stream cannot
+   * be created after the close boundary or escape a partially-cleared registry.
+   */
+  private fun <T : Event> streamFor(
+    topic: EventTopic<T>,
+    scopeId: ScopeId,
+  ): TopicStream<T>? = synchronized(lock) {
+    if (closed) return@synchronized null
+
+    val registeredClass = schemas[topic.id]
     require(registeredClass == null || registeredClass == topic.eventClass) {
       "Topic id '${topic.id}' is already registered for ${registeredClass?.name}, " +
         "not ${topic.eventClass.name}"
     }
+    if (registeredClass == null) schemas[topic.id] = topic.eventClass
+
     val key = TopicScopeKey(topic.id, scopeId)
     val existing = streams[key]
     if (existing != null) {
@@ -94,8 +120,9 @@ public class InMemoryEventBus(
           "not ${topic.eventClass.name}"
       }
       @Suppress("UNCHECKED_CAST")
-      return existing as TopicStream<T>
+      return@synchronized existing as TopicStream<T>
     }
+
     val created = TopicStream(
       topic.eventClass,
       MutableSharedFlow(
@@ -104,13 +131,8 @@ public class InMemoryEventBus(
         onBufferOverflow = bufferPolicy.overflow,
       ),
     )
-    val winner = streams.putIfAbsent(key, created) ?: created
-    require(winner.eventClass == topic.eventClass) {
-      "Topic id '${topic.id}' is already registered for ${winner.eventClass.name}, " +
-        "not ${topic.eventClass.name}"
-    }
-    @Suppress("UNCHECKED_CAST")
-    return winner as TopicStream<T>
+    streams[key] = created
+    created
   }
 
   private data class TopicScopeKey(val topicId: String, val scopeId: ScopeId)
