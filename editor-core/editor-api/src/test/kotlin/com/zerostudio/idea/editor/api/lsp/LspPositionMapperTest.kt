@@ -87,8 +87,10 @@ class LspPositionMapperTest {
     override val byteLength = bytes.size.toLong()
     override val lineCount = lines.size.toLong()
     override val metadata = DocumentMetadata()
+    private var closed = false
 
     override suspend fun readBounded(range: TextRange, maxBytes: Int): TextChunk {
+      checkOpen()
       require(range.end.byteOffset <= byteLength)
       val start = range.start.byteOffset.toInt()
       val end = range.end.byteOffset.toInt()
@@ -99,6 +101,7 @@ class LspPositionMapperTest {
     }
 
     override suspend fun offsetAt(coordinate: TextCoordinate): TextOffset {
+      checkOpen()
       require(coordinate.line < lines.size)
       val line = lines[coordinate.line.toInt()]
       var consumedUnits = 0L
@@ -129,6 +132,7 @@ class LspPositionMapperTest {
       offset: TextOffset,
       encoding: TextCoordinateEncoding,
     ): TextCoordinate {
+      checkOpen()
       require(offset.byteOffset <= byteLength)
       val prefix = decodeStrict(bytes.copyOfRange(0, offset.byteOffset.toInt()))
       val line = prefix.count { it == '\n' }.toLong()
@@ -147,5 +151,13 @@ class LspPositionMapperTest {
         .onUnmappableCharacter(CodingErrorAction.REPORT)
         .decode(ByteBuffer.wrap(source))
         .toString()
+
+    override fun close() {
+      closed = true
+    }
+
+    private fun checkOpen() {
+      check(!closed) { "Snapshot is closed" }
+    }
   }
 }

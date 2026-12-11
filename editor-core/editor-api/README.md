@@ -21,10 +21,45 @@ This module defines ZeroStudio's editor contracts, including the stable widget c
 | command | typed editing/navigation commands and execution results |
 | session | editor state, configuration, atomic multi-cursor state, viewport and language attachment |
 | language | syntax tokens, completion lists/resolution, hover, signature help, diagnostics, symbols, highlights, selection ranges, folding, formatting/on-type formatting, code actions/resolution, prepare-rename and workspace rename proposals |
-| engine | disjoint supported/experimental/unsupported capability declarations and session creation |
+| engine | disjoint supported/experimental/unsupported capability declarations, exhaustive capability snapshots with provider identity/reasons, and session creation |
 | encoding | runtime charset registry, pluggable codec providers, bounded detection reports, BOM detection, safe conversion preview and source/output encoding control |
-| extension | language, command, charset and detector extension points |
+| extension | validated extension identity/version metadata, required-capability resolution, deterministic precedence, language-session ownership and session-scoped command-handler contracts |
 
+## Engine capability availability
+
+`EngineCapabilities` remains the compact compatibility declaration used by existing engines.
+`EditorEngine.capabilitySnapshot` exposes an exhaustive, immutable view for orchestration and
+presentation consumers:
+
+- `SUPPORTED`: the engine declares the feature production-ready.
+- `EXPERIMENTAL`: the feature can be used, but must remain visibly non-production/stability-qualified.
+- `UNSUPPORTED`: the engine explicitly rejects the feature and must provide a reason.
+- `NOT_DECLARED`: the engine has made no availability claim; consumers must not infer support.
+
+Every snapshot contains one entry for every `EngineFeature`. Provider identity and actionable
+availability reasons can be supplied without exposing implementation classes. The default snapshot
+is derived from the legacy sets, so existing engine implementations remain source-compatible.
+Consumers must use `isProductionReady` when deciding whether a feature can be advertised as stable;
+`supports` also returns true for experimental features.
+
+The legacy `EngineCapabilities` value also snapshots all three input sets at construction
+and exposes unmodifiable sets. Mutating a caller-owned set after construction, or attempting to
+mutate a set through a cast, cannot change the engine's published capability declaration.
+The compatibility value retains its component functions, `copy`, equality, hash code and string
+representation.
+
+## Command execution contract
+
+`command/EditorCommandHandlerChain` is the production ordered-dispatch primitive for an already assembled handler list. It is deliberately not a registry and does not own extension registration, handler identity, duplicate resolution, enable/disable state or disposal.
+
+- The chain snapshots the supplied handler list at construction and invokes handlers sequentially in that exact order.
+- `NotHandled` is the only continuation result. `Applied`, `Rejected` and `Failed` are terminal and are returned unchanged.
+- An empty chain, or a chain in which every handler declines, returns `NotHandled`; absence of a handler is never reported as success.
+- Handler-thrown exceptions propagate unchanged. Coroutine cancellation is never caught, converted to `Failed`, or followed by another handler.
+- `Failed` is the explicit result-value path for an ordinary failure when a handler elects not to throw.
+- The chain does not close handlers. Handler and extension lifetime remains with the host runtime.
+
+`EditorSession.execute` is the session/document integration boundary. A text-mutating command must plan against a specific document version and commit through `EditorDocument.apply(EditTransaction)`. The document owns atomic mutation and history recording. Undo/redo must delegate to `EditorDocument.undo()` / `redo()` rather than maintaining a parallel command history. A command may report `Applied` only after its transaction or history operation commits. Cancellation remains structured and is propagated to the caller.
 ## Legacy IEditor contract coverage
 
 The deprecated `:editor:api` `IEditor` contract was compared against the new facade before adding methods. Existing behavior is reused rather than duplicated:
@@ -145,6 +180,25 @@ Not every item above has a concrete implementation in this first API slice. A fe
 ## Initial implementation status
 
 This first API slice establishes stable primitives and extension contracts only. It does not claim that the document engine, Sora adapter, Compose renderer, IME pipeline, language services, or large-file behavior are complete. Each feature must pass source audit, wiring, unit tests, Android instrumentation, and performance validation. Language feature calls carry a document version; consumers must discard results when the active document version no longer matches. The language contract includes completion resolve, hover, signature help, document highlights, selection ranges, format-on-type, code-action resolve, prepare-rename and workspace rename proposals.
+
+## Editor extension contract
+
+`EditorExtensionDescriptor` validates a stable lowercase extension ID, a Semantic Versioning
+2.0.0 version, and immutable required-capability identifiers. Capability resolution reports the
+complete missing-requirement set; an absent host capability never implies support.
+
+`EditorExtensionRegistration` binds an executable extension to metadata and rejects identity
+mismatches. Its ordering contract is priority descending, then stable extension ID ascending.
+This value is intentionally not a registry implementation: registration persistence, duplicate
+collision policy, enable/disable state, permission enforcement and extension-wide disposal belong
+to the host extension runtime, not the stable editor API contract module.
+
+A language session returned by an extension is owned by the caller and must be closed exactly once
+when detached or when its editor session closes. A null language session means the extension does
+not handle that language; provider failures must be propagated rather than disguised as an empty
+session. Command handlers are scoped to the editor session; hosts snapshot the returned list and
+discard it when that session closes. Handlers must honor coroutine cancellation and mutate documents
+only through the public transaction contract.
 
 ## Text encoding architecture
 
@@ -273,15 +327,29 @@ The Compose host exposes the actual `io.github.rosemoe.sora.widget.CodeEditor` i
 These are API-boundary invariants; they do not claim that a platform InputConnection, gesture recognizer, selection controller or Sora adapter is already wired. Those implementations remain separately testable integration layers.
 
 
-## Reactive editor-session state
+## Unicode text boundaries and structural text objects
+
+`textboundary/TextBoundaryContracts.kt` defines the engine-independent contract for Unicode and code-aware segmentation:
+
+- Grapheme, word and code-subword segmentation return global UTF-8 byte ranges bound to an exact `DocumentVersion`.
+- Segmentation requests carry explicit result and context budgets. Providers borrow immutable `DocumentSnapshot` leases, honor coroutine cancellation, and report `COMPLETE`, `PARTIAL` or `TRUNCATED`; incomplete results must include a forward continuation offset.
+- Grapheme/word segmentation is expected to follow Unicode boundary rules. Code-subword segmentation adds deterministic camelCase, PascalCase, snake_case, kebab-case, acronym and digit transitions.
+- Delimiter matching is a separate optional provider contract. Callers supply delimiter pairs and a bounded search range; lexical/AST context can be required to avoid treating comparison operators or delimiters inside strings/comments as structural matches.
+- Text-object resolution has separate capabilities and versioned results for quote, delimiter, parameter, expression, statement, block, function, comment and line objects. Results distinguish structural, lexical and fallback precision and order nested selections from inner to outer.
+- Result and capability collections are defensively copied and exposed as unmodifiable collections. Ranges, continuation positions and nested selections are validated at construction.
+
+These additions establish the public contract only. They do not claim that ICU-backed segmentation, the Tree-sitter/TSH delimiter provider, AST text objects, incremental boundary caching or editor command integration are implemented. Concrete providers belong in the language/analysis integration modules; no Unicode or syntax engine is embedded in `editor-api`.
+
+
+### Provider result validation
+
+`EditorState` is a versioned publication: `documentVersion` identifies the exact document snapshot against which its cursor UTF-8 byte offsets and viewport visual-line coordinates are interpreted. A session must not publish a new document version with cursor or viewport coordinates still belonging to the previous version. After an edit that changes offsets or line topology, implementations reconcile the affected state and publish the resulting version, cursor set and viewport together.
+
+`updateConfiguration`, `updateCursors` and `updateViewport` each publish a complete state update. Cursor offsets supplied to `updateCursors` are interpreted against the version in the current state and must be validated/reconciled before publication. Viewport visual-line coordinates are interpreted against the same state version.
+
+Configuration validation is part of the public value contract: `tabWidth`, `fontSizeSp`, `lineHeightMultiplier` and `lineSpacingMultiplier` must be finite where applicable and strictly positive. Invalid values fail at construction rather than being silently normalized by a host.
 
 `EditorSession.stateFlow` is the canonical hot, read-only stream of immutable `EditorState` snapshots. It is exported from this module using `kotlinx-coroutines-core`, so Compose hosts and other consumers do not need an Android-specific coroutine dependency merely to observe editor state.
-
-- A new collector immediately receives the current state; `stateFlow.value` is always the latest published state.
-- `EditorSession.state` is a synchronous compatibility projection of `stateFlow.value`, not a separately maintained state store.
-- Implementations publish each complete state atomically before notifying legacy `EditorStateListener` callbacks. Consumers must never observe a partially updated cursor/configuration/viewport combination.
-- StateFlow conflation is intentional. It is suitable for rendering and state reconciliation, not for recording every key, pointer or domain event. Discrete editor-domain events belong to `editor-event`.
-- Closing a session freezes its final state. The StateFlow retains that final value and does not complete; collection lifetime remains the consumer's responsibility.
 
 
 ### Public collection ownership: encoding metadata

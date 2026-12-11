@@ -5,6 +5,7 @@ import com.zerostudio.idea.editor.api.model.TextOffset
 import com.zerostudio.idea.editor.api.model.TextRange
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertNotSame
 import org.junit.Test
 
 class EditTransactionTest {
@@ -15,6 +16,23 @@ class EditTransactionTest {
       edits = listOf(edit(8, 9), edit(1, 2), edit(4, 5)),
     )
     assertEquals(listOf(1L, 4L, 8L), transaction.edits.map { it.range.start.byteOffset })
+  }
+
+  @Test
+  fun transactionOwnsImmutableSnapshotsOfBothEditOrders() {
+    val source = mutableListOf(edit(8, 9), edit(1, 2))
+    val transaction = EditTransaction(DocumentVersion(3), source)
+
+    source.clear()
+    assertEquals(listOf(1L, 8L), transaction.edits.map { it.range.start.byteOffset })
+    assertEquals(listOf(8L, 1L), transaction.editsInApplicationOrder.map { it.range.start.byteOffset })
+    assertNotSame(source, transaction.edits)
+    assertThrows(UnsupportedOperationException::class.java) {
+      (transaction.edits as MutableList<TextEdit>).clear()
+    }
+    assertThrows(UnsupportedOperationException::class.java) {
+      (transaction.editsInApplicationOrder as MutableList<TextEdit>).clear()
+    }
   }
 
   @Test
