@@ -1,16 +1,16 @@
 # Editor API
 
-This module defines ZeroStudio's new editor contracts from scratch. It is intentionally independent of Compose UI, Android View widgets, Activity, and Sora implementation classes.
+This module defines ZeroStudio's editor contracts, including the stable widget configuration consumed by the production Compose host. The Sora-dependent widget implementation remains in `editor-compose` to preserve the dependency direction: `sora-editor` depends on `editor-api`, so `editor-api` must not depend back on `sora-editor`.
 
 ## Design rules
 
-- The public API must not expose `CodeEditor`, `EditorView`, `View`, `Content`, or any Sora-specific class.
+- Document/session/language contracts remain implementation-independent. `widget/EditorWidgetConfiguration` is the stable host configuration contract; the concrete `CodeEditor` type is exposed only by the Sora-backed `editor-compose` integration.
 - All document offsets use 64-bit global UTF-8 byte offsets, independent of the file's on-disk charset. Line/column coordinates explicitly declare UTF-8 byte, UTF-16 code-unit, or UTF-32 scalar-value columns; conversions are snapshot/version-bound and reject positions inside a Unicode scalar.
 - A document is one logical object. Paging is a bounded cache/window implementation behind `EditorDocument`; callers never see pages as separate documents.
 - Commands are typed and implementation-independent.
 - Language features report capabilities explicitly. An absent provider must degrade cleanly.
 - Async language results must be tied to the document version before being applied.
-- Compose controls consume `EditorSession` and state snapshots; they do not own document storage or parsing.
+- Compose hosts the existing Sora `CodeEditor` through `AndroidView`; it must not recreate editor rendering, editing, cursor/selection, IME, keyboard, search, completion or undo/redo systems.
 
 ## Public contract areas
 
@@ -209,3 +209,10 @@ The public API contract is implemented and unit-tested. `:editor-core:sora-edito
 - After commit, the caller must transform the effective cursor set through the actual committed edit delta before publishing the next session state. The planner does not guess post-edit offsets.
 
 This is a transaction planner, not a document engine. Version validation, storage mutation, rollback, history recording and cursor rebasing remain responsibilities of the authoritative document/session implementation.
+
+
+## Editor widget API
+
+`widget/EditorWidgetConfiguration` is the stable configuration contract for the editor control. It contains only settings that the Sora-backed Compose host can map to real `CodeEditor` methods. The concrete wrapper is implemented in `:editor-core:editor-compose`, not in this module, because the `:editor-core:sora-editor` adapter already depends on `:editor-core:editor-api`; reversing that edge would create a Gradle cycle.
+
+The Compose host exposes the actual `io.github.rosemoe.sora.widget.CodeEditor` instance through lifecycle callbacks. Sora remains responsible for the complete editor widget implementation. The wrapper does not implement a second editor.
