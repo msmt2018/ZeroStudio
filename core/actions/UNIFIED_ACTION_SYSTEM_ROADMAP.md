@@ -266,6 +266,20 @@
 - **Phase 4 — Action Tree：** 已实现稳定节点、深度/节点数限制、有界 worker evaluate、重复 ActionId 单次求值、失败隔离、排序、Group/Submenu 可见/启用聚合、Separator 规范化、显式 opt-in revision cache，以及有界/可续页 DynamicGroup Provider、循环检测和动态错误隔离。仍需执行测试并补充真实 Feature Provider 集成与更全面的边界压力测试。
 - **自动化测试：** 已增加 Core/Registry/Provider/State/Tree/Execution 测试源码；尚无已确认通过的 Gradle 测试结果。
 
+### Phase 7 — Compose Material 3 Renderer（进行中）
+
+已在 `:core:actions:compose` 建立独立 Android/Compose renderer module，并接入 `:core:actions` 聚合模块。当前已写入可复用的正式组件源码：
+
+- `ActionTheme`：将 renderer-neutral token 映射到 MaterialTheme ColorScheme、Typography、Shape，并支持局部 token 覆盖与 reduced-motion。
+- `ActionButton` / `ActionIconButton` / `ActionListItem`：消费 ActionDefinition、ActionState 与 presentation token，处理隐藏、禁用、选中、加载、进度、辅助文本、徽标和语义标签。
+- `ActionToolbar`：消费解析后的 ActionTreeSnapshot，支持组/子菜单扁平呈现、分隔线、祖先禁用传播和横向滚动。
+- `ActionDropdownMenu`：支持分组、Header、Separator、内联展开子菜单、禁用状态和 DynamicGroup continuation 回调。
+- `ActionCommandPalette`：基于已解析快照做本地多词搜索，纳入 title/subtitle/description/keywords，按优先级排序，按 context/tree/registry/provider revision 失效，并限制返回条数。
+- `ActionInvoker`：为 Compose host 提供统一 Dispatcher 入口，要求显式 TaskOwner、Context supplier、参数、执行与并发策略；Renderer 不直接调用 Handler。
+- 已增加 Compose instrumentation test，覆盖可点击、禁用和选中语义。
+
+**验收状态：** 源码已写入分支；Compose Android 编译、instrumentation tests、RTL/fontScale/keyboard/accessibility/reduced-motion 以及多窗口验证尚待 CI。此处不标记 Phase 7 完成。Dialog/BottomSheet/Rail/Drawer/ContextMenu/SelectionToolbar、完整模板目录与 Gallery 仍待实施。
+
 ### 尚未开始的阶段
 
 - Phase 5 Navigation：已实现 DestinationDefinition/Registry、typed argument schema、Host Registry、ScreenEntry、NavigationSnapshot、ScreenNavigator、SINGLE_TOP/SINGLE_INSTANCE/REPLACE_TOP、popTo、事务回滚和恢复契约；Activity/Fragment/View/Compose/Dialog/BottomSheet/External Host adapters 与实际页面迁移仍未开始。
