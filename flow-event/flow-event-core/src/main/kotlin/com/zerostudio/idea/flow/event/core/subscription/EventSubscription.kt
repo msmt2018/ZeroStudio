@@ -14,13 +14,15 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 
 /**
  * Starts a managed subscriber in [coroutineScope]. A private SupervisorJob isolates subscriber
  * failure from siblings while retaining cancellation from the caller's parent scope.
+ *
+ * The returned handle owns only this subscription. Closing it cancels collection and unregisters
+ * the job; joining it waits for the collection coroutine to finish.
  */
 public fun <T : Event> EventSubscriber.subscribe(
   topic: EventTopic<T>,
@@ -38,10 +40,8 @@ public fun <T : Event> EventSubscriber.subscribe(
     }
   }
 
-  // The supervisor owns only this subscription job. Complete it normally after the
-  // child finishes so its terminal failure is still reported by the child's inherited
-  // CoroutineExceptionHandler instead of being obscured by cancelling the supervisor
-  // from its own child's completion callback.
+  // Complete the private supervisor after its sole child finishes. This avoids creating
+  // a close-watcher coroutine and preserves structured cancellation from the parent.
   job.invokeOnCompletion { supervisor.complete() }
   val handle = registry.register(job)
   job.start()
@@ -53,7 +53,17 @@ private suspend fun <T : Event> dispatchSubscriptionEvent(
   options: SubscriptionOptions,
   handler: suspend (EventEnvelope<T>) -> Unit,
 ) {
-  when (val result = options.dispatcher.dispatch { handler(envelope) }) {
+  val result = try {
+    options.dispatcher.dispatch { handler(envelope) }
+  } catch (cancelled: CancellationException) {
+    throw cancelled
+  } catch (fatal: Error) {
+    throw fatal
+  } catch (failure: Throwable) {
+    EventDispatchResult.Failed(failure)
+  }
+
+  when (result) {
     EventDispatchResult.Completed -> Unit
     is EventDispatchResult.Failed -> {
       if (result.cause is CancellationException || result.cause is Error) throw result.cause
