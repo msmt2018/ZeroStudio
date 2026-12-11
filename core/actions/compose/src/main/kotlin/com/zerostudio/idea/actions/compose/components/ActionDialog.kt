@@ -1,5 +1,6 @@
 package com.zerostudio.idea.actions.compose.components
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.widthIn
@@ -10,9 +11,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import androidx.compose.ui.unit.dp
 import com.zerostudio.idea.actions.core.result.ConfirmationRequest
 
 /**
@@ -30,12 +31,15 @@ fun ActionDialog(
         onDismissRequest = onDismissRequest,
         properties = properties,
     ) {
-        androidx.compose.foundation.layout.Column(
+        Surface(
             modifier = modifier
                 .fillMaxWidth()
                 .widthIn(max = 640.dp),
-            content = content,
-        )
+            shape = MaterialTheme.shapes.extraLarge,
+            tonalElevation = 6.dp,
+        ) {
+            Column(content = content)
+        }
     }
 }
 
