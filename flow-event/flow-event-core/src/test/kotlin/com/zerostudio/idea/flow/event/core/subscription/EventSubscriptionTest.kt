@@ -287,6 +287,43 @@ class EventSubscriptionTest {
     bus.close()
   }
 
+  @Test
+  fun cancelSubscriptionPolicyStopsOnlyTheFailingSubscriber() = runBlocking {
+    val bus = InMemoryEventBus()
+    val topic = EventTopic.of<Signal>("subscription.cancel-policy")
+    val scopeId = ScopeId("project:cancel-policy")
+    val parentJob = SupervisorJob()
+    val parent = CoroutineScope(parentJob + Dispatchers.Default)
+    val registry = SubscriptionRegistry()
+    val healthyEvent = CompletableDeferred<Int>()
+
+    bus.subscribe(
+      topic,
+      scopeId,
+      parent,
+      registry,
+      SubscriptionOptions(
+        name = "cancel-on-failure",
+        errorHandler = EventErrorHandler { SubscriberFailureAction.CANCEL_SUBSCRIPTION },
+      ),
+    ) {
+      error("cancel this subscriber")
+    }
+    bus.subscribe(topic, scopeId, parent, registry) {
+      healthyEvent.complete(it.payload.value)
+    }
+    awaitSubscribers(bus, topic, scopeId, expected = 2)
+
+    bus.publish(topic, Signal(41), EventMetadata(source = "test", scopeId = scopeId))
+    assertEquals(41, withTimeout(2_000) { healthyEvent.await() })
+    awaitNoSubscribersExcept(bus, topic, scopeId, expected = 1)
+    assertTrue(parentJob.isActive)
+
+    registry.close()
+    parent.cancel()
+    bus.close()
+  }
+
   private suspend fun awaitSubscribers(
     bus: InMemoryEventBus,
     topic: EventTopic<Signal>,
