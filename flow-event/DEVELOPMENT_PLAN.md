@@ -443,7 +443,7 @@ internal/
 [x] stream/SharedEventStreamTest.kt
 ```
 
-测试覆盖当前已实现的 API、精确 Scope 分区广播、1000 collector fan-out、无订阅者不分配 partition、partition 生命周期、publish/close、序列顺序、缓冲与取消、订阅所有权/异常隔离、基础层级匹配、Registry 快照语义和 SharedEventStream 广播/replay/缓冲语义。此列表不代表第 10 节全部验收矩阵已覆盖；当前分支仍需完成层级路由端到端测试、State/Channel stream 测试、完整并发与长时压力测试。
+测试覆盖当前已实现的 API、精确 Scope 分区广播、1000 collector fan-out、无订阅者不分配 partition、partition 生命周期、publish/close、序列顺序、缓冲与取消、订阅所有权/异常隔离、基础层级匹配、Registry 快照语义、祖先扇出、兄弟作用域隔离、旧 ScopeId 精确路由兼容、托管层级订阅释放、部分 tryPublish 结果及 SharedEventStream 广播/replay/缓冲语义。此列表不代表第 10 节全部验收矩阵已覆盖；仍需补充 scope topology 冲突、并发取消/关闭竞态、State/Channel stream 测试和长时压力测试。
 
 ### 7.2 flow-event-contracts
 
