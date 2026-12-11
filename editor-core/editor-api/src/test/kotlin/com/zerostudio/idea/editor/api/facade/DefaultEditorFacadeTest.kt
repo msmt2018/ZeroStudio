@@ -86,7 +86,7 @@ class DefaultEditorFacadeTest {
 
   @Test
   fun getColumnCountExcludesLfAndCrLfTerminators() = runBlocking {
-    val document = FakeDocument("first\\r\\n\\nthird\\n")
+    val document = FakeDocument("first\r\n\nthird\n")
     val facade = DefaultEditorFacade(document, FakeSession(document))
 
     assertEquals(5L, facade.getColumnCount(0L))
