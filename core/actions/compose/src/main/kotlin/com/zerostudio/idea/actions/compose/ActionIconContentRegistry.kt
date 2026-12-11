@@ -2,6 +2,7 @@ package com.zerostudio.idea.actions.compose
 
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -50,6 +51,8 @@ class ActionIconContentRegistry : ActionIconContent, AutoCloseable {
     private val lock = Any()
     private val generations = AtomicLong(0L)
     private val snapshot = AtomicReference(Snapshot(0L, emptyMap()))
+    // Compose observes this revision so runtime provider registration changes re-render consumers.
+    private val composeRevision = mutableStateOf(0L)
     @Volatile
     private var closed = false
 
@@ -70,7 +73,9 @@ class ActionIconContentRegistry : ActionIconContent, AutoCloseable {
             val nextEntries = current.entries.toMutableMap().apply {
                 put(resolver.key, Entry(generation, resolver))
             }
-            snapshot.set(Snapshot(current.version + 1L, Collections.unmodifiableMap(nextEntries)))
+            val nextVersion = current.version + 1L
+            snapshot.set(Snapshot(nextVersion, Collections.unmodifiableMap(nextEntries)))
+            composeRevision.value = nextVersion
             return Registration(resolver.key, generation) {
                 unregister(resolver.key, generation)
             }
@@ -85,7 +90,9 @@ class ActionIconContentRegistry : ActionIconContent, AutoCloseable {
             val existing = current.entries[key] ?: return@synchronized false
             if (existing.generation != generation) return@synchronized false
             val nextEntries = current.entries.toMutableMap().apply { remove(key) }
-            snapshot.set(Snapshot(current.version + 1L, Collections.unmodifiableMap(nextEntries)))
+            val nextVersion = current.version + 1L
+            snapshot.set(Snapshot(nextVersion, Collections.unmodifiableMap(nextEntries)))
+            composeRevision.value = nextVersion
             true
         }
 
@@ -95,6 +102,7 @@ class ActionIconContentRegistry : ActionIconContent, AutoCloseable {
         modifier: Modifier,
         contentDescription: String?,
     ) {
+        composeRevision.value // Subscribe this composition to resolver registry mutations.
         val current = snapshot.get()
         val resolver = current.entries[icon.resolverKey()]?.resolver
         if (resolver != null) {
@@ -116,7 +124,9 @@ class ActionIconContentRegistry : ActionIconContent, AutoCloseable {
             if (closed) return
             closed = true
             val current = snapshot.get()
-            snapshot.set(Snapshot(current.version + 1L, emptyMap()))
+            val nextVersion = current.version + 1L
+            snapshot.set(Snapshot(nextVersion, emptyMap()))
+            composeRevision.value = nextVersion
         }
     }
 
