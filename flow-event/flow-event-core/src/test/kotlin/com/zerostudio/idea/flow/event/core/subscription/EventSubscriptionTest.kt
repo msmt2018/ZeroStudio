@@ -247,6 +247,46 @@ class EventSubscriptionTest {
     bus.close()
   }
 
+  @Test
+  fun fatalErrorReturnedByCustomDispatcherBypassesContinuePolicy() = runBlocking {
+    val bus = InMemoryEventBus()
+    val topic = EventTopic.of<Signal>("subscription.dispatcher-fatal")
+    val scopeId = ScopeId("project:dispatcher-fatal")
+    val fatal = AssertionError("fatal dispatcher failure")
+    val reportedFailure = CompletableDeferred<Throwable>()
+    val errorHandlerCalled = CompletableDeferred<Unit>()
+    val parent = CoroutineScope(
+      SupervisorJob() + Dispatchers.Default +
+        kotlinx.coroutines.CoroutineExceptionHandler { _, failure -> reportedFailure.complete(failure) },
+    )
+    val registry = SubscriptionRegistry()
+
+    bus.subscribe(
+      topic,
+      scopeId,
+      parent,
+      registry,
+      SubscriptionOptions(
+        name = "fatal-dispatch",
+        dispatcher = EventDispatcher { EventDispatchResult.Failed(fatal) },
+        errorHandler = EventErrorHandler {
+          errorHandlerCalled.complete(Unit)
+          SubscriberFailureAction.CONTINUE
+        },
+      ),
+    ) { }
+    awaitSubscribers(bus, topic, scopeId)
+
+    bus.publish(topic, Signal(41), EventMetadata(source = "test", scopeId = scopeId))
+    assertTrue(withTimeout(2_000) { reportedFailure.await() } === fatal)
+    assertTrue(!errorHandlerCalled.isCompleted)
+    awaitNoSubscribers(bus, topic, scopeId)
+
+    registry.close()
+    parent.cancel()
+    bus.close()
+  }
+
   private suspend fun awaitSubscribers(
     bus: InMemoryEventBus,
     topic: EventTopic<Signal>,
