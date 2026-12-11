@@ -158,6 +158,10 @@ public class InMemoryEventBus(
   public val activePartitionCount: Int
     get() = synchronized(lock) { streams.size }
 
+  /** Number of retained per-scope sequence counters awaiting explicit scope release. */
+  public val retainedSequenceCount: Int
+    get() = synchronized(lock) { nextSequences.size }
+
   /** Collector count for diagnostics; it is not a processing acknowledgement. */
   public fun <T : Event> subscriberCount(topic: EventTopic<T>, scopeId: ScopeId): Int =
     synchronized(lock) {
