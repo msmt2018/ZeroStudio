@@ -2,12 +2,14 @@ package com.zerostudio.idea.editorcore.compose
 
 import android.content.Context
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.AndroidView
 import com.zerostudio.idea.editor.api.widget.EditorWidgetConfiguration
 import io.github.rosemoe.sora.widget.CodeEditor
+import java.util.WeakHashMap
 
 /**
  * Hosts the real Sora [CodeEditor] widget in Compose.
@@ -29,8 +31,16 @@ fun SoraCodeEditor(
   onEditorReady: (CodeEditor) -> Unit = {},
   onEditorDisposed: (CodeEditor) -> Unit = {},
 ) {
+  val currentState = rememberUpdatedState(state)
   val currentOnEditorReady = rememberUpdatedState(onEditorReady)
   val currentOnEditorDisposed = rememberUpdatedState(onEditorDisposed)
+  val attachedState = remember { mutableStateOf<SoraCodeEditorState?>(null) }
+
+  fun attach(editor: CodeEditor) {
+    attachedState.value?.takeIf { it !== currentState.value }?.detach(editor)
+    currentState.value.attach(editor)
+    attachedState.value = currentState.value
+  }
 
   AndroidView(
     modifier = modifier,
@@ -38,16 +48,18 @@ fun SoraCodeEditor(
       editorFactory(context).also { editor ->
         if (initialText != null) editor.setText(initialText)
         editor.applyWidgetConfiguration(configuration)
-        state.attach(editor)
+        attach(editor)
         currentOnEditorReady.value(editor)
       }
     },
     update = { editor ->
       editor.applyWidgetConfiguration(configuration)
-      state.attach(editor)
+      attach(editor)
     },
     onRelease = { editor ->
-      state.detach(editor)
+      attachedState.value?.detach(editor)
+      attachedState.value = null
+      editor.forgetWidgetConfiguration()
       currentOnEditorDisposed.value(editor)
     },
   )
@@ -57,7 +69,13 @@ fun SoraCodeEditor(
 @Composable
 fun rememberSoraCodeEditorState(): SoraCodeEditorState = remember { SoraCodeEditorState() }
 
+private object EditorWidgetConfigurationCache {
+  val values = WeakHashMap<CodeEditor, EditorWidgetConfiguration>()
+}
+
 private fun CodeEditor.applyWidgetConfiguration(configuration: EditorWidgetConfiguration) {
+  if (EditorWidgetConfigurationCache.values[this] == configuration) return
+
   setEditable(configuration.editable)
   setWordwrap(configuration.wordWrap)
   setLineNumberEnabled(configuration.lineNumbers)
@@ -76,4 +94,10 @@ private fun CodeEditor.applyWidgetConfiguration(configuration: EditorWidgetConfi
   setDisplayLnPanel(configuration.displayLineNumberPanel)
   setFontFeatureSettings(configuration.fontFeatureSettings)
   configuration.inputType?.let(::setInputType)
+
+  EditorWidgetConfigurationCache.values[this] = configuration
+}
+
+private fun CodeEditor.forgetWidgetConfiguration() {
+  EditorWidgetConfigurationCache.values.remove(this)
 }
