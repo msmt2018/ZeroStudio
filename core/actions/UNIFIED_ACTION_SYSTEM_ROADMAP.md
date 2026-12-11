@@ -276,7 +276,7 @@
 
 当前实施基线：`main`；PR #600 已合并。
 
-### 已写入分支的源码
+### 已合并至 main 的源码
 
 - **Phase 1 — Core Contracts：** 已建立独立 Kotlin/JVM 模块；实现强类型身份、不可变 Definition/Context/State/Parameters/Result、Handler evaluate/execute 契约、ActionCapabilities，以及带版本号、字段类型、默认值、必填项和未知字段策略的参数 Schema。Dispatcher 在任务准入前完成 Schema 版本与参数校验；未声明 Schema 的 Action 拒绝携带参数。扩展能力仍需按 Feature Provider 集成结果补齐。
 - **Phase 2 — Registry/Provider：** 已实现不可变 RegistrySnapshot、原子批量注册、显式替换、Provider 范围注销、generation-safe handles、Provider Registry 和并发测试源码。
@@ -302,7 +302,9 @@
 - `ActionBottomSheet`：支持宿主 hoist SheetState；默认状态仅限于当前 Composition 生命周期。
 - 已增加 Compose instrumentation test，覆盖可点击、禁用和选中语义。
 
-**验收状态：** 源码已写入分支；Compose Android 编译、instrumentation tests、RTL/fontScale/keyboard/accessibility/reduced-motion 以及多窗口验证尚待 CI。此处不标记 Phase 7 完成。Navigation Drawer、完整模板目录、组件 Catalog/Gallery、Shortcut/Tooltip/Progress 独立控件仍待实施。
+**目录元数据新增：** `MaterialComponentVersion` 提供严格 SemVer、Compose BOM 日历版本与分离的 Material3/Adaptive/Adaptive Navigation Suite 依赖版本；`MaterialComponentCatalog` 记录 Material3/Compose UI 控件族、官方 API 名称、artifact、稳定性、版本门槛和状态；`ActionComponentCatalog` 记录当前实际 Action Compose 组件、源码/测试路径与 Surface 映射。目录测试源码已写入，尚未取得当前 main HEAD 的 CI 结果。Adaptive Navigation Suite 是独立 artifact；当前 Version Catalog 未提供该 artifact 的明确版本，因此目录将该条目标记为 planned，不会假定已接入。
+
+**验收状态：** Compose Android 编译、instrumentation tests、RTL/fontScale/keyboard/accessibility/reduced-motion 以及多窗口验证尚待当前 main CI。此处不标记 Phase 7 完成。Action Navigation Drawer、完整模板目录、ActionTemplateCatalog、Catalog/Gallery、Shortcut/Tooltip/Progress 独立控件仍待实施。
 
 ### Phase 8 — Feature Provider 迁移状态
 
