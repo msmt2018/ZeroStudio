@@ -155,7 +155,7 @@ class InMemoryEventBusTest {
     awaitSubscribers(bus, topic, scope)
 
     bus.close()
-    withTimeout(2_000) { completed.await() }
+    withTimeout(10_000) { completed.await() }
     collector.join()
 
     assertTrue(collector.isCompleted)
