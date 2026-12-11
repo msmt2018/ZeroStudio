@@ -1,0 +1,114 @@
+package com.zerostudio.idea.flow.event.core.subscription
+
+import com.zerostudio.idea.flow.event.core.model.ScopeId
+import com.zerostudio.idea.flow.event.core.scope.EventScope
+import com.zerostudio.idea.flow.event.core.scope.EventScopeMatcher
+import com.zerostudio.idea.flow.event.core.scope.EventScopeType
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class SubscriptionRegistryTest {
+  @Test
+  fun exactAndDescendantRegistrationsMatchWithoutCrossingSiblingScopes() {
+    val registry = SubscriptionRegistry<String>()
+    val application = scope("app", EventScopeType.APPLICATION)
+    val workspace = scope("workspace", EventScopeType.WORKSPACE, application)
+    val projectA = scope("project-a", EventScopeType.PROJECT, workspace)
+    val documentA = scope("document-a", EventScopeType.DOCUMENT, projectA)
+    val editorA = scope("editor-a", EventScopeType.EDITOR_INSTANCE, documentA)
+    val projectB = scope("project-b", EventScopeType.PROJECT, workspace)
+
+    registry.register("editor.events", application, EventScopeMatcher.Mode.SELF_AND_DESCENDANTS, "app")
+    registry.register("editor.events", projectA, EventScopeMatcher.Mode.SELF_AND_DESCENDANTS, "project-a")
+    registry.register("editor.events", documentA, EventScopeMatcher.Mode.EXACT, "document-a")
+    registry.register("editor.events", projectB, EventScopeMatcher.Mode.SELF_AND_DESCENDANTS, "project-b")
+
+    val received = ArrayList<String>()
+    assertEquals(3, registry.forEachMatching("editor.events", editorA, received::add))
+    assertEquals(listOf("project-a", "app"), received)
+
+    received.clear()
+    assertEquals(2, registry.forEachMatching("editor.events", documentA, received::add))
+    assertEquals(listOf("document-a", "project-a"), received)
+
+    received.clear()
+    assertEquals(2, registry.forEachMatching("editor.events", projectB, received::add))
+    assertEquals(listOf("project-b", "app"), received)
+  }
+
+  @Test
+  fun closingRegistrationIsIdempotentAndUpdatesFutureDispatches() {
+    val registry = SubscriptionRegistry<Int>()
+    val project = scope("project", EventScopeType.PROJECT)
+    val document = scope("document", EventScopeType.DOCUMENT, project)
+    val registration = registry.register(
+      "document.changed",
+      project,
+      EventScopeMatcher.Mode.SELF_AND_DESCENDANTS,
+      7,
+    )
+
+    assertEquals(1, registry.size)
+    assertEquals(1, registry.forEachMatching("document.changed", document) { })
+    registration.close()
+    registration.close()
+
+    assertTrue(registration.isClosed)
+    assertEquals(0, registry.size)
+    assertEquals(0, registry.forEachMatching("document.changed", document) { })
+  }
+
+  @Test
+  fun dispatchUsesStableSnapshotWhenCallbackMutatesRegistry() {
+    val registry = SubscriptionRegistry<String>()
+    val project = scope("project", EventScopeType.PROJECT)
+    val calls = ArrayList<String>()
+    val second = registry.register("events", project, value = "second")
+    registry.register("events", project, value = "first")
+
+    registry.forEachMatching("events", project) { value ->
+      calls += value
+      if (value == "first") second.close()
+    }
+
+    assertEquals(listOf("second", "first"), calls)
+    calls.clear()
+    registry.forEachMatching("events", project, calls::add)
+    assertEquals(listOf("first"), calls)
+  }
+
+  @Test
+  fun clearRemovesAllTopicsAndMakesExistingHandlesSafeToClose() {
+    val registry = SubscriptionRegistry<String>()
+    val scope = scope("workspace", EventScopeType.WORKSPACE)
+    val first = registry.register("one", scope, value = "1")
+    val second = registry.register("two", scope, value = "2")
+
+    registry.clear()
+    first.close()
+    second.close()
+
+    assertEquals(0, registry.size)
+    assertEquals(0, registry.forEachMatching("one", scope) { })
+    assertEquals(0, registry.forEachMatching("two", scope) { })
+    assertFalse(first.isClosed.not())
+  }
+
+  @Test
+  fun ignoresUnrelatedTopicsAndReturnsZeroForNoMatches() {
+    val registry = SubscriptionRegistry<String>()
+    val scope = scope("project", EventScopeType.PROJECT)
+    registry.register("topic.one", scope, value = "one")
+
+    assertEquals(0, registry.forEachMatching("topic.two", scope) { })
+    assertEquals(0, registry.forEachMatching("topic.one", scope("other", EventScopeType.PROJECT)) { })
+  }
+
+  private fun scope(
+    id: String,
+    type: EventScopeType,
+    parent: EventScope? = null,
+  ) = EventScope(ScopeId(id), type, parent)
+}
