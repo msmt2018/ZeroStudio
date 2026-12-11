@@ -84,9 +84,60 @@ class EventSubscriptionTest {
     bus.close()
   }
 
+  @Test
+  fun subscriberFailureDoesNotCancelSiblingOrParentScope() = runBlocking {
+    val bus = InMemoryEventBus()
+    val topic = EventTopic.of<Signal>("subscription.isolation")
+    val scopeId = ScopeId("project:isolation")
+    val reportedFailure = CompletableDeferred<Throwable>()
+    val parent = CoroutineScope(
+      SupervisorJob() + Dispatchers.Default +
+        kotlinx.coroutines.CoroutineExceptionHandler { _, failure -> reportedFailure.complete(failure) },
+    )
+    val registry = SubscriptionRegistry()
+    val firstHealthyEvent = CompletableDeferred<Int>()
+    val secondHealthyEvent = CompletableDeferred<Int>()
+
+    val failedHandle = bus.subscribe(
+      topic,
+      scopeId,
+      parent,
+      registry,
+      SubscriptionOptions(name = "failing"),
+    ) {
+      error("subscriber failure")
+    }
+    bus.subscribe(topic, scopeId, parent, registry, SubscriptionOptions(name = "healthy")) {
+      if (!firstHealthyEvent.isCompleted) firstHealthyEvent.complete(it.payload.value)
+      else secondHealthyEvent.complete(it.payload.value)
+    }
+    awaitSubscribers(bus, topic, scopeId, expected = 2)
+
+    bus.publish(topic, Signal(10), EventMetadata(source = "test", scopeId = scopeId))
+    assertEquals(10, withTimeout(2_000) { firstHealthyEvent.await() })
+    assertTrue(withTimeout(2_000) { reportedFailure.await() } is
+      com.zerostudio.idea.flow.event.core.error.EventDeliveryException)
+    awaitNoSubscribersExcept(bus, topic, scopeId, expected = 1)
+    assertTrue(parent.coroutineContext[kotlinx.coroutines.Job]?.isActive == true)
+
+    failedHandle.close()
+    bus.publish(topic, Signal(11), EventMetadata(source = "test", scopeId = scopeId))
+    assertEquals(11, withTimeout(2_000) { secondHealthyEvent.await() })
+
+    registry.close()
+    parent.cancel()
+    bus.close()
+  }
+
   private suspend fun awaitSubscribers(bus: InMemoryEventBus, topic: EventTopic<Signal>, scopeId: ScopeId) {
     withTimeout(2_000) {
       while (bus.subscriberCount(topic, scopeId) == 0) yield()
+    }
+  }
+
+  private suspend fun awaitNoSubscribersExcept(bus: InMemoryEventBus, topic: EventTopic<Signal>, scopeId: ScopeId, expected: Int) {
+    withTimeout(2_000) {
+      while (bus.subscriberCount(topic, scopeId) != expected) yield()
     }
   }
 
