@@ -301,7 +301,8 @@ Material 3 组件和模板不是附带样式任务，而是 Compose Renderer 的
 | Core identity/context/definition/state/result contracts | 已实现第一批领域契约 | 待单测与 API 审查 |
 | ActionRegistry/RegistrySnapshot | 已实现线程安全 copy-on-write Registry | 待并发测试执行 |
 | Android Legacy Adapter 与调用方迁移 | 尚未开始 | 未验收 |
-| Action Tree / Resolver | 已实现不可变节点、稳定排序、有界并发 evaluate、异常隔离与结构规范化 | 待单测执行与边界审查 |\n| Execution Engine / Task Owner | 尚未开始 | 未验收 |
+| Action Tree / Resolver | 已实现不可变节点、稳定排序、有界并发 evaluate、异常隔离与结构规范化 | 待单测执行与边界审查 |
+| Execution Engine / Task Owner | 尚未开始 | 未验收 |
 | Compose Material 3 Renderer / Navigation Hosts | 尚未开始 | 未验收 |
 
 本记录不改变阶段门槛。当前代码仅完成 Phase 1 的主体契约和 Phase 2 Registry 的第一批实现；只有 Gradle 测试、依赖编译和调用方迁移回归通过后，才能将对应阶段标记为完成。
