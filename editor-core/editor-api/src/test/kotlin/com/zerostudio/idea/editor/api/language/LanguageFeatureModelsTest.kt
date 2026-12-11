@@ -178,6 +178,8 @@ class LanguageFeatureModelsTest {
     assertEquals("value", label)
     assertEquals(completion.additionalTextEdits, copiedEdits)
     assertEquals(completion.commitCharacters, copiedCommits)
+    val (_, _, _, _, _, _, _, _, _, _, _, _, _, _, copiedArguments) = completion
+    assertEquals(completion.commandArguments, copiedArguments)
 
     val tags = linkedSetOf("unnecessary")
     val related = mutableListOf(DiagnosticRelatedInformation("file:///a", range, "related"))
@@ -196,6 +198,9 @@ class LanguageFeatureModelsTest {
     }
     assertEquals(diagnostic, diagnostic.copy())
     assertEquals(diagnostic.hashCode(), diagnostic.copy().hashCode())
+    val (_, _, _, _, _, copiedTags, copiedRelated, _) = diagnostic
+    assertEquals(diagnostic.tags, copiedTags)
+    assertEquals(diagnostic.relatedInformation, copiedRelated)
 
     val actionEdits = mutableListOf(TextEditProposal(range, "replacement"))
     val diagnostics = mutableListOf(diagnostic)
@@ -214,6 +219,9 @@ class LanguageFeatureModelsTest {
     }
     assertEquals(action, action.copy())
     assertEquals(action.hashCode(), action.copy().hashCode())
+    val (_, _, actionEditSnapshot, _, _, actionDiagnosticSnapshot, _) = action
+    assertEquals(action.edits, actionEditSnapshot)
+    assertEquals(action.diagnostics, actionDiagnosticSnapshot)
   }
 
   @Test
@@ -228,6 +236,8 @@ class LanguageFeatureModelsTest {
     }
     assertEquals(hover, hover.copy())
     assertEquals(hover.hashCode(), hover.copy().hashCode())
+    val (hoverContentSnapshot, _) = hover
+    assertEquals(hover.contents, hoverContentSnapshot)
 
     val parameters = mutableListOf(ParameterInformation("value"))
     val signature = SignatureInformation("f(value)", parameters = parameters)
@@ -239,6 +249,9 @@ class LanguageFeatureModelsTest {
     }
     assertEquals(signature, signature.copy())
     assertEquals(signature.hashCode(), signature.copy().hashCode())
+    val (signatureLabel, _, parameterSnapshot, _) = signature
+    assertEquals(signature.label, signatureLabel)
+    assertEquals(signature.parameters, parameterSnapshot)
 
     val signatures = mutableListOf(signature)
     val help = SignatureHelp(signatures)
@@ -250,6 +263,8 @@ class LanguageFeatureModelsTest {
     }
     assertEquals(help, help.copy())
     assertEquals(help.hashCode(), help.copy().hashCode())
+    val (signatureSnapshot, _, _) = help
+    assertEquals(help.signatures, signatureSnapshot)
 
     val items = mutableListOf(CompletionItem("item"))
     val list = CompletionList(items)
@@ -261,6 +276,8 @@ class LanguageFeatureModelsTest {
     }
     assertEquals(list, list.copy())
     assertEquals(list.hashCode(), list.copy().hashCode())
+    val (itemSnapshot, _) = list
+    assertEquals(list.items, itemSnapshot)
   }
 
 }
