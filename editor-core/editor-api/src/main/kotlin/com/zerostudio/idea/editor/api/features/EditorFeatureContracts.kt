@@ -306,57 +306,257 @@ interface RefactoringProvider {
   suspend fun apply(preview: RefactoringPreview): Boolean
 }
 
-data class SnippetVariable(
+/**
+ * One named placeholder in a [SnippetDefinition].
+ *
+ * Choice order is significant for presentation and is retained in an immutable snapshot.
+ * Variable names are unique within one snippet definition.
+ */
+class SnippetVariable(
   val name: String,
   val defaultValue: String? = null,
-  val choices: List<String> = emptyList(),
-)
+  choices: List<String> = emptyList(),
+) {
+  val choices: List<String> = immutableFeatureList(choices)
 
-data class SnippetDefinition(
+  init {
+    require(name.isNotBlank()) { "Snippet variable name must not be blank" }
+    require(this.choices.all(String::isNotBlank)) { "Snippet variable choices must not be blank" }
+    require(this.choices.distinct().size == this.choices.size) { "Snippet variable choices must be unique" }
+  }
+
+  operator fun component1(): String = name
+  operator fun component2(): String? = defaultValue
+  operator fun component3(): List<String> = choices
+
+  fun copy(
+    name: String = this.name,
+    defaultValue: String? = this.defaultValue,
+    choices: List<String> = this.choices,
+  ): SnippetVariable = SnippetVariable(name, defaultValue, choices)
+
+  override fun equals(other: Any?): Boolean =
+    other is SnippetVariable && name == other.name &&
+      defaultValue == other.defaultValue && choices == other.choices
+
+  override fun hashCode(): Int =
+    31 * (31 * name.hashCode() + (defaultValue?.hashCode() ?: 0)) + choices.hashCode()
+
+  override fun toString(): String =
+    "SnippetVariable(name=$name, defaultValue=$defaultValue, choices=$choices)"
+}
+
+/**
+ * A reusable snippet definition. [languageIds] and [variables] are insertion-ordered immutable
+ * snapshots. IDs and prefixes are stable lookup keys; the body is insertion text and is retained
+ * verbatim, including whitespace and line endings.
+ */
+class SnippetDefinition(
   val id: String,
   val name: String,
   val prefix: String,
   val body: String,
   val description: String? = null,
-  val languageIds: Set<String> = emptySet(),
-  val variables: List<SnippetVariable> = emptyList(),
-)
+  languageIds: Set<String> = emptySet(),
+  variables: List<SnippetVariable> = emptyList(),
+) {
+  val languageIds: Set<String> = immutableFeatureSet(languageIds)
+  val variables: List<SnippetVariable> = immutableFeatureList(variables)
 
+  init {
+    require(id.isNotBlank()) { "Snippet id must not be blank" }
+    require(name.isNotBlank()) { "Snippet name must not be blank" }
+    require(prefix.isNotBlank()) { "Snippet prefix must not be blank" }
+    require(this.languageIds.all(String::isNotBlank)) { "Snippet language IDs must not be blank" }
+    require(this.variables.map(SnippetVariable::name).distinct().size == this.variables.size) {
+      "Snippet variable names must be unique within a definition"
+    }
+  }
+
+  operator fun component1(): String = id
+  operator fun component2(): String = name
+  operator fun component3(): String = prefix
+  operator fun component4(): String = body
+  operator fun component5(): String? = description
+  operator fun component6(): Set<String> = languageIds
+  operator fun component7(): List<SnippetVariable> = variables
+
+  fun copy(
+    id: String = this.id,
+    name: String = this.name,
+    prefix: String = this.prefix,
+    body: String = this.body,
+    description: String? = this.description,
+    languageIds: Set<String> = this.languageIds,
+    variables: List<SnippetVariable> = this.variables,
+  ): SnippetDefinition =
+    SnippetDefinition(id, name, prefix, body, description, languageIds, variables)
+
+  override fun equals(other: Any?): Boolean =
+    other is SnippetDefinition && id == other.id && name == other.name &&
+      prefix == other.prefix && body == other.body && description == other.description &&
+      languageIds == other.languageIds && variables == other.variables
+
+  override fun hashCode(): Int {
+    var result = id.hashCode()
+    result = 31 * result + name.hashCode()
+    result = 31 * result + prefix.hashCode()
+    result = 31 * result + body.hashCode()
+    result = 31 * result + (description?.hashCode() ?: 0)
+    result = 31 * result + languageIds.hashCode()
+    result = 31 * result + variables.hashCode()
+    return result
+  }
+
+  override fun toString(): String =
+    "SnippetDefinition(id=$id, name=$name, prefix=$prefix, body=$body, description=$description, languageIds=$languageIds, variables=$variables)"
+}
+
+/**
+ * Supplies a stable snapshot of snippets for [languageId]. Implementations must not return a
+ * collection that changes after this call; each returned definition owns its own immutable data.
+ */
 interface SnippetProvider {
   fun snippets(languageId: String): List<SnippetDefinition>
 }
 
-data class KeyBinding(
+/**
+ * One key-to-command binding. [modifiers] is an immutable snapshot; modifier ordering has no
+ * semantic meaning because it is a set. [whenExpression] is retained verbatim for host evaluation.
+ */
+class KeyBinding(
   val commandId: String,
   val key: String,
-  val modifiers: Set<KeyModifier> = emptySet(),
+  modifiers: Set<KeyModifier> = emptySet(),
   val whenExpression: String? = null,
-)
+) {
+  val modifiers: Set<KeyModifier> = immutableFeatureSet(modifiers)
+
+  init {
+    require(commandId.isNotBlank()) { "Key binding command ID must not be blank" }
+    require(key.isNotBlank()) { "Key binding key must not be blank" }
+    require(whenExpression == null || whenExpression.isNotBlank()) {
+      "Key binding condition must not be blank when provided"
+    }
+  }
+
+  operator fun component1(): String = commandId
+  operator fun component2(): String = key
+  operator fun component3(): Set<KeyModifier> = modifiers
+  operator fun component4(): String? = whenExpression
+
+  fun copy(
+    commandId: String = this.commandId,
+    key: String = this.key,
+    modifiers: Set<KeyModifier> = this.modifiers,
+    whenExpression: String? = this.whenExpression,
+  ): KeyBinding = KeyBinding(commandId, key, modifiers, whenExpression)
+
+  override fun equals(other: Any?): Boolean =
+    other is KeyBinding && commandId == other.commandId && key == other.key &&
+      modifiers == other.modifiers && whenExpression == other.whenExpression
+
+  override fun hashCode(): Int {
+    var result = commandId.hashCode()
+    result = 31 * result + key.hashCode()
+    result = 31 * result + modifiers.hashCode()
+    result = 31 * result + (whenExpression?.hashCode() ?: 0)
+    return result
+  }
+
+  override fun toString(): String =
+    "KeyBinding(commandId=$commandId, key=$key, modifiers=$modifiers, whenExpression=$whenExpression)"
+}
 
 enum class KeyModifier { CTRL, ALT, SHIFT, META, FUNCTION }
 
+/**
+ * Supplies a stable binding snapshot. Implementations define conflict resolution when multiple
+ * bindings match the same key and condition; this API preserves provider order.
+ */
 interface KeymapProvider {
   fun bindings(): List<KeyBinding>
 }
 
+/**
+ * Inline semantic hint at a global UTF-8 byte [offset].
+ *
+ * The hint is scoped to the exact [DocumentVersion] supplied to [InlayHintProvider.hints]; the
+ * provider is document-scoped, so the document identity is implicit in that provider instance.
+ * Consumers must discard the result after the document version changes.
+ */
 data class InlayHint(
   val offset: TextOffset,
   val label: String,
   val kind: String? = null,
   val tooltip: String? = null,
-)
+) {
+  init {
+    require(label.isNotBlank()) { "Inlay hint label must not be blank" }
+    require(kind == null || kind.isNotBlank()) { "Inlay hint kind must not be blank when provided" }
+  }
+}
 
 interface InlayHintProvider {
+  /**
+   * Returns hints for [range] in the exact requested [version]. Returned hints must be ordered by
+   * offset, lie within the requested range (inclusive at its end for zero-width anchors), and must
+   * not be reused for a later document version.
+   */
   suspend fun hints(range: TextRange, version: DocumentVersion): List<InlayHint>
 }
 
-data class CodeLens(
+/**
+ * A version-scoped command annotation over [range]. [arguments] is an immutable ordered snapshot;
+ * argument strings are opaque command payloads and are not interpreted by editor-api.
+ */
+class CodeLens(
   val range: TextRange,
   val title: String,
   val commandId: String? = null,
-  val arguments: List<String> = emptyList(),
-)
+  arguments: List<String> = emptyList(),
+) {
+  val arguments: List<String> = immutableFeatureList(arguments)
 
+  init {
+    require(title.isNotBlank()) { "Code lens title must not be blank" }
+    require(commandId == null || commandId.isNotBlank()) {
+      "Code lens command ID must not be blank when provided"
+    }
+  }
+
+  operator fun component1(): TextRange = range
+  operator fun component2(): String = title
+  operator fun component3(): String? = commandId
+  operator fun component4(): List<String> = arguments
+
+  fun copy(
+    range: TextRange = this.range,
+    title: String = this.title,
+    commandId: String? = this.commandId,
+    arguments: List<String> = this.arguments,
+  ): CodeLens = CodeLens(range, title, commandId, arguments)
+
+  override fun equals(other: Any?): Boolean =
+    other is CodeLens && range == other.range && title == other.title &&
+      commandId == other.commandId && arguments == other.arguments
+
+  override fun hashCode(): Int {
+    var result = range.hashCode()
+    result = 31 * result + title.hashCode()
+    result = 31 * result + (commandId?.hashCode() ?: 0)
+    result = 31 * result + arguments.hashCode()
+    return result
+  }
+
+  override fun toString(): String =
+    "CodeLens(range=$range, title=$title, commandId=$commandId, arguments=$arguments)"
+}
+
+/**
+ * Returns code lenses for the exact requested document version. Results are ordered by range
+ * start; consumers must discard them when the document version changes.
+ */
 interface CodeLensProvider {
   suspend fun lenses(version: DocumentVersion): List<CodeLens>
 }
@@ -366,3 +566,6 @@ private fun <T> immutableFeatureList(values: List<T>): List<T> =
 
 private fun immutableFeatureMap(values: Map<String, String>): Map<String, String> =
   Collections.unmodifiableMap(LinkedHashMap(values))
+
+private fun <T> immutableFeatureSet(values: Set<T>): Set<T> =
+  Collections.unmodifiableSet(LinkedHashSet(values))
