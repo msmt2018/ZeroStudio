@@ -66,6 +66,7 @@ class ComponentCatalogTest {
 
         assertTrue(catalog.size >= 30)
         assertNotNull(catalog.find(MaterialComponentId("material3.navigation-drawer")))
+        assertNotNull(catalog.find(MaterialComponentId("material3.adaptive-layout")))
         assertTrue(catalog.inCategory(MaterialComponentCategory.TEXT_INPUTS).isNotEmpty())
         assertTrue(catalog.search("LazyVerticalGrid").any {
             it.id == MaterialComponentId("compose.foundation.lazy")
