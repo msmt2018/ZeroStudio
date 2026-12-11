@@ -1,8 +1,6 @@
 package com.zerostudio.idea.flow.event.core.internal
 
 import com.zerostudio.idea.flow.event.core.api.Event
-import com.zerostudio.idea.flow.event.core.api.EventPublisher
-import com.zerostudio.idea.flow.event.core.api.EventSubscriber
 import com.zerostudio.idea.flow.event.core.api.EventTopic
 import com.zerostudio.idea.flow.event.core.api.ScopedDeliveryResult
 import com.zerostudio.idea.flow.event.core.api.ScopedEventBus
@@ -55,11 +53,12 @@ public class InMemoryEventBus(
     event: T,
     metadata: EventMetadata,
   ): DeliveryResult = mapLegacyResult(
-    publishScoped(
-      topic = topic,
-      event = event,
-      eventScope = EventScope(metadata.scopeId, EventScopeType.CUSTOM),
-      metadata = metadata,
+    publishInternal(
+      topic,
+      event,
+      EventScope(metadata.scopeId, EventScopeType.CUSTOM),
+      metadata,
+      includeDescendants = false,
     ),
   )
 
@@ -68,11 +67,12 @@ public class InMemoryEventBus(
     event: T,
     metadata: EventMetadata,
   ): DeliveryResult = mapLegacyResult(
-    tryPublishScoped(
-      topic = topic,
-      event = event,
-      eventScope = EventScope(metadata.scopeId, EventScopeType.CUSTOM),
-      metadata = metadata,
+    tryPublishInternal(
+      topic,
+      event,
+      EventScope(metadata.scopeId, EventScopeType.CUSTOM),
+      metadata,
+      includeDescendants = false,
     ),
   )
 
@@ -81,11 +81,26 @@ public class InMemoryEventBus(
     event: T,
     eventScope: EventScope,
     metadata: EventMetadata,
+  ): ScopedDeliveryResult = publishInternal(
+    topic,
+    event,
+    eventScope,
+    metadata,
+    includeDescendants = true,
+  )
+
+  private suspend fun <T : Event> publishInternal(
+    topic: EventTopic<T>,
+    event: T,
+    eventScope: EventScope,
+    metadata: EventMetadata,
+    includeDescendants: Boolean,
   ): ScopedDeliveryResult {
     validateEventScope(eventScope, metadata)
     if (isClosedForTopic(topic)) return ScopedDeliveryResult.Rejected(RejectionReason.CLOSED)
+    validateMetadataSchema(topic, metadata)
 
-    val matching = matchingStreams(topic, eventScope)
+    val matching = matchingStreams(topic, eventScope, includeDescendants)
     if (matching.isEmpty()) return ScopedDeliveryResult.NoSubscribers
 
     var acceptedSubscribers = 0
@@ -130,39 +145,58 @@ public class InMemoryEventBus(
     event: T,
     eventScope: EventScope,
     metadata: EventMetadata,
+  ): ScopedDeliveryResult = tryPublishInternal(
+    topic,
+    event,
+    eventScope,
+    metadata,
+    includeDescendants = true,
+  )
+
+  private fun <T : Event> tryPublishInternal(
+    topic: EventTopic<T>,
+    event: T,
+    eventScope: EventScope,
+    metadata: EventMetadata,
+    includeDescendants: Boolean,
   ): ScopedDeliveryResult {
     validateEventScope(eventScope, metadata)
     if (isClosedForTopic(topic)) return ScopedDeliveryResult.Rejected(RejectionReason.CLOSED)
+    validateMetadataSchema(topic, metadata)
 
     var matchedPartitions = 0
     var acceptedSubscribers = 0
     var rejectedPartitions = 0
     var firstRejection: RejectionReason? = null
 
-    subscriptions.forEachMatching(topic.id, eventScope) { stream ->
-      matchedPartitions++
-      if (!stream.publishMutex.tryLock()) {
-        rejectedPartitions++
-        if (firstRejection == null) firstRejection = RejectionReason.PUBLISH_IN_PROGRESS
-      } else {
-        try {
-          val count = activeSubscriberCount(stream)
-          if (count > 0) {
-            val envelope = EventEnvelope(
-              topicId = topic.id,
-              metadata = metadata.copy(sequence = stream.nextSequence()),
-              payload = event,
-            )
-            if (stream.events.tryEmit(envelope)) {
-              stream.advanceSequence()
-              acceptedSubscribers += count
-            } else {
-              rejectedPartitions++
-              if (firstRejection == null) firstRejection = RejectionReason.BUFFER_FULL
+    subscriptions.forEachMatching(topic.id, eventScope) { candidate ->
+      if (includeDescendants || candidate.mode == EventScopeMatcher.Mode.EXACT) {
+        matchedPartitions++
+        @Suppress("UNCHECKED_CAST")
+        val stream = candidate as TopicStream<T>
+        if (!stream.publishMutex.tryLock()) {
+          rejectedPartitions++
+          if (firstRejection == null) firstRejection = RejectionReason.PUBLISH_IN_PROGRESS
+        } else {
+          try {
+            val count = activeSubscriberCount(stream)
+            if (count > 0) {
+              val envelope = EventEnvelope(
+                topicId = topic.id,
+                metadata = metadata.copy(sequence = stream.nextSequence()),
+                payload = event,
+              )
+              if (stream.events.tryEmit(envelope)) {
+                stream.advanceSequence()
+                acceptedSubscribers += count
+              } else {
+                rejectedPartitions++
+                if (firstRejection == null) firstRejection = RejectionReason.BUFFER_FULL
+              }
             }
+          } finally {
+            stream.publishMutex.unlock()
           }
-        } finally {
-          stream.publishMutex.unlock()
         }
       }
     }
@@ -185,9 +219,9 @@ public class InMemoryEventBus(
     topic: EventTopic<T>,
     scopeId: ScopeId,
   ): Flow<EventEnvelope<T>> = eventsScoped(
-    topic = topic,
-    subscriptionScope = EventScope(scopeId, EventScopeType.CUSTOM),
-    mode = EventScopeMatcher.Mode.EXACT,
+    topic,
+    EventScope(scopeId, EventScopeType.CUSTOM),
+    EventScopeMatcher.Mode.EXACT,
   )
 
   override fun <T : Event> eventsScoped(
@@ -266,7 +300,7 @@ public class InMemoryEventBus(
       return@synchronized typed
     }
 
-    TopicStream(topic.eventClass, topic.schemaVersion, bufferPolicy).also {
+    TopicStream(topic.eventClass, topic.schemaVersion, mode, bufferPolicy).also {
       it.activeCollectors = 1
       it.registration = subscriptions.register(topic.id, scope, mode, it)
       streams[key] = it
@@ -277,9 +311,14 @@ public class InMemoryEventBus(
   private fun <T : Event> matchingStreams(
     topic: EventTopic<T>,
     eventScope: EventScope,
+    includeDescendants: Boolean,
   ): List<TopicStream<*>> {
     val matches = ArrayList<TopicStream<*>>(4)
-    subscriptions.forEachMatching(topic.id, eventScope, matches::add)
+    subscriptions.forEachMatching(topic.id, eventScope) { stream ->
+      if (includeDescendants || stream.mode == EventScopeMatcher.Mode.EXACT) {
+        matches.add(stream)
+      }
+    }
     return matches
   }
 
@@ -335,7 +374,6 @@ public class InMemoryEventBus(
     require(metadata.scopeId == eventScope.id) {
       "Event metadata scopeId '${metadata.scopeId.value}' does not match event scope '${eventScope.id.value}'"
     }
-    require(metadata.schemaVersion > 0) { "metadata schemaVersion must be positive" }
   }
 
   private fun <T : Event> validateMetadataSchema(
@@ -355,7 +393,7 @@ public class InMemoryEventBus(
 
   private fun isClosed(): Boolean = synchronized(lock) { closed }
 
-  private fun <T : Event> mapLegacyResult(result: ScopedDeliveryResult): DeliveryResult =
+  private fun mapLegacyResult(result: ScopedDeliveryResult): DeliveryResult =
     when (result) {
       is ScopedDeliveryResult.Accepted -> DeliveryResult.Accepted(result.subscriberCount)
       is ScopedDeliveryResult.PartiallyAccepted ->
@@ -378,6 +416,7 @@ public class InMemoryEventBus(
   private class TopicStream<T : Event>(
     val eventClass: Class<T>,
     val schemaVersion: Int,
+    val mode: EventScopeMatcher.Mode,
     policy: BufferPolicy,
   ) {
     val events = MutableSharedFlow<EventEnvelope<T>>(
