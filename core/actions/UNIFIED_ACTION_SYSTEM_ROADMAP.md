@@ -303,10 +303,11 @@
 **本轮新增的完整调用路径（源码已写入，验证待 CI）：**
 
 - `EditorActionRuntime` 建立稳定的 Clipboard `ActionTreeDefinition`，使用 `ActionTreeResolver` 将 Provider 中 Copy/Cut/Paste 的定义与当前 Editor Context/RegistrySnapshot 解析为不可变 `ActionTreeSnapshot`。每次解析都在主线程同时捕获当前 Editor Context 和 RegistrySnapshot；实际 Handler 状态读取仍由 Gateway 在主线程复核。
-- Runtime 暴露 `resolveClipboardActions()` 和 editor-scoped `ActionInvoker`。Invoker 固定 Main 执行策略与 DROP 重复执行策略，避免同一 Editor 的重复剪贴板点击并发修改；`invoke()` 拒绝已注销或定义已变更的旧 Snapshot 节点，Dispatcher 仍会在执行前重新评估实时状态。
-- 新增 `core/actions/compose/.../DispatchedActionSelectionToolbar.kt`：Selection Toolbar 点击直接调用 `ActionInvoker`，不直接调用 Handler，并将 Started/Joined/Dropped/Replaced/Rejected 准入结果返回宿主。
+- Runtime 暴露 `resolveClipboardActions()`、`clipboardActions: StateFlow<ActionTreeSnapshot?>`、editor-scoped `ActionInvoker` 和注册定义校验的 `invoke()`。Sora `SelectionChangeEvent`、系统 `ClipboardManager.OnPrimaryClipChangedListener` 及 IDEEditor attach/detach 生命周期会触发刷新；新刷新会取消旧解析，避免过期 Snapshot 覆盖较新的选择状态。关闭 Runtime 时移除两类监听、取消刷新任务并清空快照。
+- Invoker 固定 Main 执行策略与 DROP 重复执行策略，避免同一 Editor 的重复剪贴板点击并发修改；Runtime `invoke()` 拒绝已注销或定义已变更的旧 Snapshot 节点，Dispatcher 仍会在执行前重新评估实时状态。
+- 新增 `core/actions/compose/.../DispatchedActionSelectionToolbar.kt`：直接收集 Runtime 的 StateFlow 快照，将点击交给宿主 `invoke` 边界，不直接调用 Handler，并将 Started/Joined/Dropped/Replaced/Rejected 准入结果返回宿主。
 
-**仍未完成的迁移项：** 应用层编辑器页面尚未实际持有 `IDEEditor.actionRuntime` 并渲染 `DispatchedActionSelectionToolbar`；选择变化/剪贴板变化到 `resolveClipboardActions()` 的刷新订阅仍需接入真实页面事件；旧 `EditorActionsMenu`、`EditorActivityActions` 注册入口和旧 Copy/Cut/Paste 调用链尚未整体替换。不得提前删除旧文件，也不得建立 Adapter/Facade。下一批应完成真实 Editor 页面接线与状态刷新、菜单交互/生命周期回归，再直接删除旧菜单和旧动作源码。
+**仍未完成的迁移项：** 应用层编辑器页面尚未将 `DispatchedActionSelectionToolbar` 实际放入 Editor Compose 宿主并传入 `IDEEditor.actionRuntime::invoke`；旧 `EditorActionsMenu`、`EditorActivityActions` 注册入口和旧 Copy/Cut/Paste 调用链尚未整体替换。不得提前删除旧文件，也不得建立 Adapter/Facade。下一批应完成真实 Editor 页面接线与菜单交互/生命周期回归，再直接删除旧菜单和旧动作源码。
 
 ### 尚未开始的阶段
 
