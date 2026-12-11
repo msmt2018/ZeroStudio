@@ -345,7 +345,7 @@ class ActionTreeResolver(
         providerRegistryVersion = continuation.providerRegistryVersion,
       )
     }
-    ActionDynamicGroupPageSnapshot(
+    return ActionDynamicGroupPageSnapshot(
       nodes = resolvedNodes,
       continuation = next,
       evaluationFailures = evaluated.failures,
