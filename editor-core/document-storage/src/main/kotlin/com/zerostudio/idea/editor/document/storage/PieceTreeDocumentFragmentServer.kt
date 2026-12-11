@@ -76,7 +76,7 @@ class PieceTreeDocumentFragmentServer(
       check(!closed) { "Fragment server is closed" }
       (cacheGenerations[snapshot.documentId] ?: 0L) to minimumCacheableVersion[snapshot.documentId]
     }
-    val cacheableVersion = cacheableVersion == null || snapshot.version >= cacheableVersion
+    val cacheableVersion = cacheableVersion == null || snapshot.version.value >= cacheableVersion.value
 
     if (range.isEmpty) {
       snapshot.read(range, 1)
@@ -213,7 +213,7 @@ class PieceTreeDocumentFragmentServer(
         minimumCacheableVersion.remove(documentId)
       } else {
         val previousMinimum = minimumCacheableVersion[documentId]
-        if (previousMinimum == null || minimumVersion > previousMinimum) {
+        if (previousMinimum == null || minimumVersion.value > previousMinimum.value) {
           minimumCacheableVersion[documentId] = minimumVersion
         }
       }
