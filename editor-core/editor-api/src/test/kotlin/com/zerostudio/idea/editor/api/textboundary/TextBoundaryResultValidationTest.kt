@@ -222,6 +222,7 @@ class TextBoundaryResultValidationTest {
       TextRange(TextOffset(6L), TextOffset(7L)),
       DelimiterDirection.AT_OPENING,
       0,
+      DelimiterMatchPrecision.STRUCTURAL,
     )
     assertThrows(IllegalArgumentException::class.java) {
       invalidByteRange.requireMatches(multibyteRequest)
