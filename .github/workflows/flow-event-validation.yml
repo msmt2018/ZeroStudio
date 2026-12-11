@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main
+      - feat/flow-event-p1-core
     paths:
       - "flow-event/**"
       - "settings.gradle.kts"
