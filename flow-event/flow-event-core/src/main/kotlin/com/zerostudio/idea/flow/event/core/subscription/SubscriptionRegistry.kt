@@ -79,10 +79,9 @@ public class SubscriptionRegistry<T : Any> {
   /**
    * Visits registrations matching [eventScope] in nearest-scope-first order.
    *
-   * The current scope's exact registrations are visited before its descendant registrations,
-   * followed by descendant registrations on each ancestor. No temporary collections or locks are
-   * used on the dispatch path. [action] must not retain mutable registry internals (none are
-   * exposed) and may safely mutate this registry.
+   * Exact registrations are considered only at the event's own scope. Descendant registrations
+   * are considered at the event scope and every ancestor. No temporary collections or locks are
+   * used on the dispatch path. [action] may safely mutate this registry.
    *
    * @return the number of values visited.
    */
@@ -94,14 +93,17 @@ public class SubscriptionRegistry<T : Any> {
     val topicSnapshot = routingSnapshot[topicId] ?: return 0
     var visited = 0
     var current: EventScope? = eventScope
+    var isEventScope = true
 
     while (current != null) {
       val bucket = topicSnapshot[current.id]
       if (bucket != null) {
-        val exact = bucket.exact
-        for (index in exact.indices) {
-          action(exact[index].value)
-          visited++
+        if (isEventScope) {
+          val exact = bucket.exact
+          for (index in exact.indices) {
+            action(exact[index].value)
+            visited++
+          }
         }
 
         val descendants = bucket.descendants
@@ -110,6 +112,7 @@ public class SubscriptionRegistry<T : Any> {
           visited++
         }
       }
+      isEventScope = false
       current = current.parent
     }
 
