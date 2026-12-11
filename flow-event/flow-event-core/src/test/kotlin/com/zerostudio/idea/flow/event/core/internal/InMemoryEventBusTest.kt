@@ -404,6 +404,44 @@ class InMemoryEventBusTest {
     }
   }
 
+  @Test
+  fun rejectsTopicSchemaVersionChangeAcrossScopesWhileAnyPartitionIsActive() = runBlocking {
+    val bus = InMemoryEventBus()
+    val firstScope = ScopeId("project:schema-version-first")
+    val secondScope = ScopeId("project:schema-version-second")
+    val versionOne = EventTopic.of<Signal>("test.schema-version", schemaVersion = 1)
+    val versionTwo = EventTopic.of<Signal>("test.schema-version", schemaVersion = 2)
+    val collector = launch { bus.events(versionOne, firstScope).collect { } }
+    awaitSubscribers(bus, versionOne, firstScope)
+
+    try {
+      bus.events(versionTwo, secondScope).collect { }
+      throw AssertionError("Expected topic schema-version conflict across scopes")
+    } catch (expected: IllegalArgumentException) {
+      assertTrue(expected.message.orEmpty().contains("schema 1"))
+    } finally {
+      collector.cancelAndJoin()
+      awaitNoPartitions(bus)
+      bus.close()
+    }
+  }
+
+  @Test
+  fun rejectsMetadataSchemaVersionMismatchBeforeAdmission() = runBlocking {
+    val bus = InMemoryEventBus()
+    val topic = EventTopic.of<Signal>("test.metadata-schema-version", schemaVersion = 2)
+    val scope = ScopeId("workspace:metadata-schema-version")
+
+    try {
+      bus.publish(topic, Signal(1), metadata(scope))
+      throw AssertionError("Expected metadata schema-version mismatch")
+    } catch (expected: IllegalArgumentException) {
+      assertTrue(expected.message.orEmpty().contains("does not match"))
+    } finally {
+      bus.close()
+    }
+  }
+
   private suspend fun awaitSubscribers(
     bus: InMemoryEventBus,
     topic: EventTopic<Signal>,
