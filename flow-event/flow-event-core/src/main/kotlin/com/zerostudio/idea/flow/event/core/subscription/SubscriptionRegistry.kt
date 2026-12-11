@@ -17,15 +17,18 @@ public class SubscriptionRegistry : AutoCloseable {
     get() = synchronized(lock) { jobs.size }
 
   internal fun register(job: Job): SubscriptionHandle {
-    val id: Long
-    synchronized(lock) {
+    val id = synchronized(lock) {
       if (closed) {
-        job.cancel()
-        return SubscriptionHandle.Empty
+        null
+      } else {
+        check(nextId != Long.MAX_VALUE) { "Subscription registry ID space exhausted" }
+        nextId++.also { jobs[it] = job }
       }
-      check(nextId != Long.MAX_VALUE) { "Subscription registry ID space exhausted" }
-      id = nextId++
-      jobs[id] = job
+    }
+
+    if (id == null) {
+      job.cancel()
+      throw IllegalStateException("Subscription registry is closed")
     }
 
     val released = AtomicBoolean(false)
