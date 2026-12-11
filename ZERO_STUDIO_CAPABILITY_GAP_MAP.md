@@ -98,6 +98,7 @@ The public contract and low-level Piece Tree storage now use one indexed history
 | Input/IME pipeline | Contract/module boundaries exist | MISSING | Compose-native IME, composing region, hardware keyboard and selection pipeline |
 | Viewport and layout engine | Module boundaries exist | MISSING | Incremental visual-line mapping, wrapping and long-line segmentation |
 | Rendering and decorations | Contract/module boundaries exist | MISSING | Compose-native text renderer, token/decor layers and invalidation |
+| Folding model and user state | `editor-api` now defines source-classified, version-bound `FoldingSnapshot`, nested/disjoint range validation, stable region IDs and separate immutable `FoldingState`; contract regression tests added | PARTIAL | Implement LSP4J FoldingRange and local AST/indentation/region-marker providers, stale-result rejection, edit rebasing, viewport/gutter rendering, commands and persistence |
 | Compose editor surface | No production surface verified | MISSING | Implement Material 3 Compose editor; no AndroidView/Sora CodeEditor wrapper |
 | Adaptive/responsive layout | Required by architecture baseline | MISSING | Window-size classes, panes, responsive toolbars and foldable support |
 | Accessibility and keyboard navigation | Required by architecture baseline | MISSING | Semantics, focus order, magnifier/selection handles and automated UI tests |
