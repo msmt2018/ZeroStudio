@@ -15,6 +15,19 @@ import android.content.Context
 import android.os.Looper
 import com.zerostudio.idea.actions.core.context.ActionContext
 import com.zerostudio.idea.actions.core.context.ActionSelectionSnapshot
+import com.zerostudio.idea.actions.compose.ActionInvoker
+import com.zerostudio.idea.actions.core.execution.ActionConcurrencyPolicy
+import com.zerostudio.idea.actions.core.execution.ActionDispatchResult
+import com.zerostudio.idea.actions.core.execution.ActionExecutionPolicy
+import com.zerostudio.idea.actions.core.execution.ActionSource
+import com.zerostudio.idea.actions.core.model.ActionId
+import com.zerostudio.idea.actions.core.model.ActionNodeId
+import com.zerostudio.idea.actions.core.model.ActionTreeId
+import com.zerostudio.idea.actions.core.tree.ActionNode
+import com.zerostudio.idea.actions.core.tree.ActionTreeDefinition
+import com.zerostudio.idea.actions.core.tree.ActionTreeResolver
+import com.zerostudio.idea.actions.core.tree.ActionTreeSnapshot
+import com.zerostudio.idea.actions.core.tree.ResolvedActionTreeNode
 import com.zerostudio.idea.actions.core.execution.ActionDispatcher
 import com.zerostudio.idea.actions.core.execution.ActionExecutionDispatchers
 import com.zerostudio.idea.actions.core.model.ActionContextId
@@ -61,11 +74,70 @@ class EditorActionRuntime internal constructor(editor: IDEEditor) : AutoCloseabl
   private val editorReference = WeakReference(editor)
   private val revision = AtomicLong(0L)
   private val closed = AtomicBoolean(false)
+  private val treeResolver = ActionTreeResolver()
+  private val clipboardActionTree = ActionTreeDefinition(
+    id = ActionTreeId("ide.editor.clipboard.selection"),
+    children = listOf(
+      ActionNode(ActionNodeId("clipboard.copy"), ActionId("ide.editor.code.text.copy"), order = 10),
+      ActionNode(ActionNodeId("clipboard.cut"), ActionId("ide.editor.code.text.cut"), order = 20),
+      ActionNode(ActionNodeId("clipboard.paste"), ActionId("ide.editor.code.text.paste"), order = 30),
+    ),
+  )
   private val providerRegistration = providerRegistry.register(
     EditorTextClipboardActionProvider(
       EditorSessionClipboardGateway(sessionId, editorReference),
     ),
   )
+
+  /**
+   * Dispatcher-facing invoker for this editor session. Clipboard operations are short host
+   * mutations and therefore execute on Main; duplicate taps for the same action/context are
+   * dropped while the first operation is active.
+   */
+  val invoker = ActionInvoker(
+    dispatcher = dispatcher,
+    owner = taskOwner,
+    context = ::createContext,
+    executionPolicy = { ActionExecutionPolicy.Main },
+    concurrencyPolicy = { ActionConcurrencyPolicy.DROP },
+  )
+
+  /**
+   * Resolves the registered clipboard actions for a fresh editor selection snapshot.
+   *
+   * The editor state and registry snapshot are captured together on Main. Handler evaluation is
+   * delegated to ActionTreeResolver, while the host gateway independently returns to Main for all
+   * live editor and clipboard reads. A new revision is allocated for every resolution request.
+   */
+  suspend fun resolveClipboardActions(): ActionTreeSnapshot {
+    val (context, registrySnapshot) = withContext(Dispatchers.Main.immediate) {
+      check(!closed.get()) { "Editor action runtime is closed" }
+      createContext() to registry.snapshots.value
+    }
+    return treeResolver.resolve(
+      definition = clipboardActionTree,
+      context = context,
+      registry = registrySnapshot,
+    )
+  }
+
+  /**
+   * Invokes an action from a resolved snapshot only while its exact definition is still registered.
+   * The dispatcher re-evaluates live state immediately before execution, so stale enabled state
+   * from the rendered snapshot is never trusted.
+   */
+  fun invoke(
+    action: ResolvedActionTreeNode.Action,
+    source: ActionSource = ActionSource.TOOLBAR,
+  ): ActionDispatchResult {
+    check(!closed.get()) { "Editor action runtime is closed" }
+    val current = registry.find(action.definition.id)
+      ?: return ActionDispatchResult.Rejected("The action is no longer registered")
+    if (current.definition != action.definition) {
+      return ActionDispatchResult.Rejected("The action definition changed after the surface was resolved")
+    }
+    return invoker.invoke(action.definition, source)
+  }
 
   /**
    * Creates a fresh point-in-time context. Revisions are monotonically increasing within this
@@ -93,6 +165,7 @@ class EditorActionRuntime internal constructor(editor: IDEEditor) : AutoCloseabl
 
   override fun close() {
     if (!closed.compareAndSet(false, true)) return
+    treeResolver.clearCache()
     providerRegistration.close()
     providerRegistry.close()
     taskOwner.close()
