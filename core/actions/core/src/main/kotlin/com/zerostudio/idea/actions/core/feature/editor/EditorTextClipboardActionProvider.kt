@@ -18,11 +18,12 @@ import com.zerostudio.idea.actions.core.state.ActionState
 import java.util.Collections
 
 /**
- * The editor-facing capability snapshot used to resolve clipboard action availability.
+ * A point-in-time capability snapshot supplied by the editor host.
  *
- * The host must derive this snapshot from the current editor session and clipboard state. It must
- * not cache it across context revisions. A missing editor is represented explicitly so callers
- * never have to infer availability from an absent or stale UI reference.
+ * The host must derive the values from the live editor session and clipboard at inspection time.
+ * In particular, [canCopy] must reflect a non-empty copyable selection, [canCut] must additionally
+ * require an editable document, and [canPaste] must reflect text-compatible clipboard content and
+ * an editable document. A snapshot must never be reused across editor-context revisions.
  */
 data class EditorTextClipboardSnapshot(
   val editorAvailable: Boolean,
@@ -60,13 +61,13 @@ data class EditorTextClipboardSnapshot(
 /**
  * Host-owned boundary for editor and system-clipboard operations.
  *
- * Implementations resolve the editor by [ActionContext.editorSessionId] (and verify the context
- * revision) at the point of use. They must confine editor mutations and Android clipboard access
- * to the appropriate host dispatcher, must not retain an Activity/Fragment/View in this provider,
- * and must re-check the operation preconditions atomically before mutating the document.
+ * Implementations must resolve [ActionContext.editorSessionId] for every call, reject expired or
+ * stale sessions, and perform editor/clipboard access on the host's required dispatcher. The
+ * execution implementation must re-check the operation preconditions immediately before touching
+ * the editor; evaluate() is advisory and can become stale between rendering and invocation.
  *
- * A host should return [EditorTextClipboardSnapshot.Unavailable] for an expired editor session.
- * Execution must return a typed result and propagate coroutine cancellation.
+ * Implementations must not retain Activity, Fragment, View, or Compose objects beyond the lifetime
+ * of the registered editor session. CancellationException must propagate unchanged.
  */
 interface EditorTextClipboardGateway {
   suspend fun inspect(context: ActionContext): EditorTextClipboardSnapshot
@@ -84,10 +85,11 @@ enum class EditorTextClipboardOperation {
 }
 
 /**
- * Production provider for the editor selection clipboard actions.
+ * Production provider for editor selection clipboard operations.
  *
- * This provider contains no Android UI types. The injected gateway is the only host boundary;
- * ActionDefinitions remain immutable and all per-editor state is resolved from ActionContext.
+ * The provider is platform-neutral. It exposes stable definitions and delegates all access to the
+ * editor and Android clipboard to the injected host gateway. No mutable editor state is retained
+ * in action definitions or handlers.
  */
 class EditorTextClipboardActionProvider(
   private val gateway: EditorTextClipboardGateway,
@@ -149,6 +151,10 @@ class EditorTextClipboardActionProvider(
     private val gateway: EditorTextClipboardGateway,
   ) : ActionHandler {
     override suspend fun evaluate(context: ActionContext): ActionState {
+      if (context.editorSessionId == null) {
+        return unavailableState(context)
+      }
+
       val snapshot = gateway.inspect(context)
       val visible = when (operation) {
         EditorTextClipboardOperation.COPY -> snapshot.editorAvailable
@@ -163,7 +169,7 @@ class EditorTextClipboardActionProvider(
       val disabledReason = when {
         !visible -> null
         enabled -> null
-        operation == EditorTextClipboardOperation.COPY -> "There is no copyable editor content"
+        operation == EditorTextClipboardOperation.COPY -> "There is no copyable editor selection"
         operation == EditorTextClipboardOperation.CUT -> "The current selection cannot be cut"
         else -> "The clipboard does not contain pasteable text"
       }
@@ -175,8 +181,32 @@ class EditorTextClipboardActionProvider(
       )
     }
 
-    override suspend fun execute(request: ActionExecutionRequest): ActionResult =
-      gateway.execute(operation, request.context)
+    override suspend fun execute(request: ActionExecutionRequest): ActionResult {
+      if (request.actionId != definition.id) {
+        return ActionResult.Failure(
+          ActionFailure(
+            code = "editor.clipboard.action_mismatch",
+            message = "The clipboard handler cannot execute '" + request.actionId + "'",
+          ),
+        )
+      }
+      if (request.context.editorSessionId == null) {
+        return ActionResult.Failure(
+          ActionFailure(
+            code = "editor.clipboard.session_missing",
+            message = "The editor session is no longer available",
+            retryable = true,
+          ),
+        )
+      }
+      return gateway.execute(operation, request.context)
+    }
+
+    private fun unavailableState(context: ActionContext) = ActionState(
+      visible = false,
+      enabled = false,
+      revision = context.revision,
+    )
   }
 
   private companion object {
