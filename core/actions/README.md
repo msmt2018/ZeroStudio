@@ -17,7 +17,7 @@
 - Action Core 负责动作身份、定义、上下文、状态解析、注册、调度、执行结果和任务生命周期。
 - Action Presentation 负责菜单、工具栏、按钮、命令面板、快捷键提示、布局、尺寸、字体、图标、颜色、主题、动效和无障碍呈现。
 - Navigation 负责 Destination、Screen Entry、Back Stack、参数、恢复与 Host 分发；支持 Activity、Fragment、View、Compose Screen、Dialog、Bottom Sheet、外部目标和自定义 Host。
-- Compose Material3 Renderer 是首选新 UI 实现；Legacy View/Menu Adapter 仅用于迁移期兼容。
+- Compose Material3 Renderer 是首选新 UI 实现；Android Host/Renderer 直接消费新契约，不保留旧 Action API 兼容包装。
 - 主题、排版、动效和尺寸配置不得进入 Action 执行核心，也不得改变 Action 的业务语义。
 
 ## 文档状态
