@@ -1,7 +1,7 @@
 # Material 3 Component Catalog, Templates & Showcase
 
 > ZeroStudio · Unified Action System / Compose Presentation
-> 状态：目标设计与组件目录规范；不是已实现控件清单。
+> 状态：目标设计与组件目录规范；实现状态以当前分支源码地图和 Phase 7 CI 记录为准。
 > 技术基线：Jetpack Compose + Google Material 3；实际 API 和依赖版本以实施时的 Version Catalog、稳定版 API Reference 与 Release Notes 为准。
 
 ## 1. 目标
