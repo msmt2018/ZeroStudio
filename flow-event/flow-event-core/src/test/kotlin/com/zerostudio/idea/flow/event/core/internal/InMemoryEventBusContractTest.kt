@@ -217,6 +217,32 @@ class InMemoryEventBusContractTest {
     bus.close()
   }
 
+  @Test
+  fun broadcastsToOneThousandConcurrentSubscribersWithoutCrossScopeDelivery() = runBlocking {
+    val bus = InMemoryEventBus(BufferPolicy.Bounded.copy(capacity = 1))
+    val topic = EventTopic.of<Signal>("contract.fanout.1000")
+    val scope = ScopeId("workspace:fanout")
+    val otherScope = ScopeId("workspace:fanout-other")
+    val subscribers = (0 until 1_000).map {
+      async { bus.events(topic, scope).first() }
+    }
+    val isolatedSubscriber = async { bus.events(topic, otherScope).first() }
+
+    withTimeout(10_000) {
+      while (bus.subscriberCount(topic, scope) != 1_000) yield()
+      while (bus.subscriberCount(topic, otherScope) != 1) yield()
+    }
+
+    val result = bus.publish(topic, Signal(73), metadata(scope))
+    assertEquals(DeliveryResult.Accepted(1_000), result)
+    val delivered = withTimeout(10_000) { subscribers.awaitAll() }
+    assertTrue(delivered.all { it.payload.sequence == 73 })
+    assertEquals(0, isolatedSubscriber.isCompleted.let { if (it) 1 else 0 })
+
+    bus.close()
+    isolatedSubscriber.cancelAndJoin()
+  }
+
   private suspend fun awaitSubscribers(
     bus: InMemoryEventBus,
     topic: EventTopic<Signal>,
