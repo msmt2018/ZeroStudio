@@ -283,3 +283,13 @@ These are API-boundary invariants; they do not claim that a platform InputConnec
 - StateFlow conflation is intentional. It is suitable for rendering and state reconciliation, not for recording every key, pointer or domain event. Discrete editor-domain events belong to `editor-event`.
 - Closing a session freezes its final state. The StateFlow retains that final value and does not complete; collection lifetime remains the consumer's responsibility.
 
+
+### Public collection ownership: encoding metadata
+
+Charset metadata is published as immutable snapshots. `TextEncodingDescriptor` defensively copies
+its alias set and exposes an unmodifiable set while preserving the previous data-class value
+operations (`componentN`, `copy`, equality, hash code and string representation). The composite
+registry returns an unmodifiable descriptor list; ambiguous alias resolution returns an
+unmodifiable candidate list. These guarantees apply to this encoding boundary only: other public
+DTO collection fields are being audited separately and must not be assumed immutable merely
+because their Kotlin type is `List`, `Set` or `Map`.
