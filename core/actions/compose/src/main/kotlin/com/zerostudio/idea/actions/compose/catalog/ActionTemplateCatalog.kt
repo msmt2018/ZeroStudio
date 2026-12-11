@@ -124,17 +124,17 @@ class ActionTemplateCatalog private constructor(definitions: Collection<ActionTe
                 } else {
                     ActionTemplateStatus.PLANNED
                 },
-                validation = if (id in IMPLEMENTED_DROPDOWN_TEMPLATE_IDS) {
+                validation = if (id in IMPLEMENTED_DROPDOWN_TEMPLATE_SOURCES) {
                     ActionTemplateValidation.TEST_SOURCE_PRESENT
                 } else {
                     ActionTemplateValidation.NOT_COVERED
                 },
-                sourcePaths = if (id in IMPLEMENTED_DROPDOWN_TEMPLATE_IDS) {
+                sourcePaths = if (id in IMPLEMENTED_DROPDOWN_TEMPLATE_SOURCES) {
                     IMPLEMENTED_DROPDOWN_TEMPLATE_SOURCES.getValue(id)
                 } else {
                     emptyList()
                 },
-                testPaths = if (id in IMPLEMENTED_DROPDOWN_TEMPLATE_IDS) {
+                testPaths = if (id in IMPLEMENTED_DROPDOWN_TEMPLATE_SOURCES) {
                     DROPDOWN_IMPLEMENTATION_TESTS
                 } else {
                     emptyList()
