@@ -56,3 +56,10 @@ The current `feat/sora-codeeditor-compose-api` branch adds a production input-co
 
 **Validation status:** source and test files were reviewed against the current public interfaces and JUnit 4.13.2 dependency. GitHub Actions Run #270 was created for the earlier head `bd57e42` and remains pending; the latest branch head has no completed validation result yet. No local Gradle execution has been performed. Do not treat this increment as build-verified until `./gradlew :editor-core:editor-api:testDebugUnitTest` completes successfully.
 
+
+
+## Editor API text-boundary provider validation — 2026-12-11
+
+Added `editor-api/textboundary/TextBoundaryResultValidation.kt` with production request/result consistency checks for Unicode segmentation, delimiter matching and text-object providers. The validators reject stale document revisions, mismatched ranges/carets, unrequested capabilities, result-budget violations, malformed truncation metadata, delimiter-pair mismatches, UTF-8 delimiter range-length errors and unrequested text-object modes/depth.
+
+Focused JUnit coverage is in `TextBoundaryResultValidationTest.kt`. This is API validation logic, not a Unicode segmentation or syntax provider implementation. The exact branch-head Editor Core validation workflow is still required before marking BUILD/UNIT_TEST complete.
