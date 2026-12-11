@@ -246,7 +246,7 @@ private class EditorSessionClipboardGateway(
 
       val editable = editor.isEnabled && editor.isEditable
       val selected = editor.cursor.isSelected
-      val canPaste = editable && readClipboardText(editor.context) != null
+      val canPaste = editable && !readClipboardText(editor.context).isNullOrEmpty()
       EditorTextClipboardSnapshot(
         editorAvailable = true,
         editable = editable,
@@ -274,7 +274,7 @@ private class EditorSessionClipboardGateway(
     }
 
     val selected = editor.cursor.isSelected
-    val editable = editor.isEditable
+    val editable = editor.isEnabled && editor.isEditable
     when (operation) {
       EditorTextClipboardOperation.COPY -> {
         if (!selected) {
