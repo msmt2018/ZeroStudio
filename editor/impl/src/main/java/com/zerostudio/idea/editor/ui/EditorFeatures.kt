@@ -23,44 +23,38 @@ import com.zerostudio.idea.models.Position
 import com.zerostudio.idea.models.Range
 import io.github.rosemoe.sora.widget.SelectionMovement
 import java.io.File
-import java.util.concurrent.ConcurrentLinkedQueue
+import java.util.ArrayDeque
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * Handler which implements various features in [IEditor].
+ * Handler which implements the legacy [IEditor] contract for [IDEEditor].
  *
- * @author Akash Yadav
- * @author android_zero
+ * This adapter is retained only for the deprecated View/Sora editor stack. New editor features
+ * belong in the independent editor-core/editor-api contracts.
  */
 class EditorFeatures(var editor: IDEEditor? = null) : IEditor {
 
-  /**
-   * 多次重试的延迟链 (指数退避).
-   *
-   * sora-editor 0.23.6 的 `BlockIntList.set(index=0, length=0)` race condition
-   * 在某些场景下可能持续较久 (例如 BuildOutputFragment 在 build 期间
-   * 持续 append, 50ms 一次重试仍不够). 用 4 次退避 (50/100/200/400 = 750ms
-   * 总预算) 大幅提升首次成功率, 避免数据丢失.
-   */
-  private val RETRY_DELAYS_MS = longArrayOf(50L, 100L, 200L, 400L)
+  private val appendLock = Any()
+  private val pendingAppends = ArrayDeque<PendingAppend>()
+  private val flushScheduled = AtomicBoolean(false)
 
-  /** pending 队列 flush 间隔. */
-  private val PENDING_FLUSH_DELAY_MS = 100L
-
-  /** pending 队列每条内容最多 flush 次数, 防止坏布局状态导致无限重试刷日志. */
-  private val MAX_PENDING_FLUSH_ATTEMPTS = 8
-
-  /**
-   * 所有重试都失败时被丢弃的 append, 暂存到 pending 队列, 等下一次
-   * [append] 成功或定时器触发时再 flush. 避免 build output 静默丢失.
-   */
-  private val pendingAppends = ConcurrentLinkedQueue<PendingAppend>()
-
-  /** 防止 scheduleFlush 重复排队. */
-  @Volatile private var flushScheduled = false
+  private val initialFlushDelayMs = 100L
+  private val maxFlushDelayMs = 2_000L
 
   override fun getFile(): File? = withEditor { _file }
 
   override fun isModified(): Boolean = withEditor { this.isModified } ?: false
+
+  override fun getLineCount(): Int = withEditor { lineCount } ?: -1
+
+  override fun getColumnCount(line: Int): Int =
+      withEditor {
+        if (line !in 0 until lineCount) {
+          -1
+        } else {
+          text.getColumnCount(line)
+        }
+      } ?: -1
 
   override fun setSelection(position: Position) {
     withEditor { setSelection(position.line, position.column) }
@@ -79,12 +73,11 @@ class EditorFeatures(var editor: IDEEditor? = null) : IEditor {
 
   override fun setSelectionAround(line: Int, column: Int) {
     withEditor {
-      if (line < lineCount) {
-        val columnCount = text.getColumnCount(line)
-        setSelection(line, if (column > columnCount) columnCount else column)
-      } else {
-        setSelection(lineCount - 1, text.getColumnCount(lineCount - 1))
-      }
+      val lastLine = (lineCount - 1).coerceAtLeast(0)
+      val safeLine = line.coerceIn(0, lastLine)
+      val lastColumn = text.getColumnCount(safeLine).coerceAtLeast(0)
+      val safeColumn = column.coerceIn(0, lastColumn)
+      setSelection(safeLine, safeColumn)
     }
   }
 
@@ -92,28 +85,35 @@ class EditorFeatures(var editor: IDEEditor? = null) : IEditor {
       withEditor {
         val end =
             cursor.right().let { Position(line = it.line, column = it.column, index = it.index) }
-        return@withEditor Range(cursorPosition, end)
+        Range(cursorPosition, end)
       } ?: Range.NONE
 
   override fun getCursorPosition(): Position =
       withEditor {
-        return@withEditor cursor.left().let {
+        cursor.left().let {
           Position(line = it.line, column = it.column, index = it.index)
         }
       } ?: Position.NONE
 
   override fun validateRange(range: Range) {
     withEditor {
-      val start = range.start
-      val end = range.end
-      val text = text
-      val lineCount = text.lineCount
+      val document = text
+      val lineCount = document.lineCount
+      if (lineCount <= 0) {
+        return@withEditor
+      }
 
-      start.line = 0.coerceAtLeast(start.line).coerceAtMost(lineCount - 1)
-      start.column = 0.coerceAtLeast(start.column).coerceAtMost(text.getColumnCount(start.line))
+      fun clamp(position: Position) {
+        val safeLine = position.line.coerceIn(0, lineCount - 1)
+        val safeColumn = position.column.coerceIn(0, document.getColumnCount(safeLine))
+        position.line = safeLine
+        position.column = safeColumn
+        // Keep the redundant index coordinate coherent with the canonical line/column pair.
+        position.index = document.getCharIndex(safeLine, safeColumn)
+      }
 
-      end.line = 0.coerceAtLeast(end.line).coerceAtMost(lineCount - 1)
-      end.column = 0.coerceAtLeast(end.column).coerceAtMost(text.getColumnCount(end.line))
+      clamp(range.start)
+      clamp(range.end)
     }
   }
 
@@ -124,143 +124,132 @@ class EditorFeatures(var editor: IDEEditor? = null) : IEditor {
         }
         val start = range.start
         val end = range.end
-        return@withEditor isValidPosition(start, allowColumnEqual)
-        // make sure start position is before end position
-        && isValidPosition(end, allowColumnEqual) && start < end
+        isValidPosition(start, allowColumnEqual) &&
+            isValidPosition(end, allowColumnEqual) &&
+            start < end
       } ?: false
 
   override fun isValidPosition(position: Position?, allowColumnEqual: Boolean): Boolean =
       withEditor {
-        return@withEditor if (position == null) {
-          false
-        } else
+        position != null &&
             isValidLine(position.line) &&
-                isValidColumn(position.line, position.column, allowColumnEqual)
+            isValidColumn(position.line, position.column, allowColumnEqual)
       } ?: false
 
   override fun isValidLine(line: Int): Boolean =
-      withEditor { line >= 0 && line < text.lineCount } ?: false
+      withEditor { line >= 0 && line < lineCount } ?: false
 
   override fun isValidColumn(line: Int, column: Int, allowColumnEqual: Boolean): Boolean =
       withEditor {
+        if (line !in 0 until lineCount) {
+          return@withEditor false
+        }
         val columnCount = text.getColumnCount(line)
-        return@withEditor column >= 0 &&
-            (column < columnCount || allowColumnEqual && column == columnCount)
+        column >= 0 && (column < columnCount || allowColumnEqual && column == columnCount)
       } ?: false
 
-  override fun append(text: CharSequence?): Int =
-      withEditor {
-        if (lineCount <= 0) {
-          return@withEditor 0
-        }
-        val safeText = text ?: return@withEditor (lineCount - 1)
-        attemptInsert(safeText, attempt = 0)
-        return@withEditor (lineCount - 1)
-      } ?: -1
-
   /**
-   * 尝试在末尾行 insert, 失败时按 [RETRY_DELAYS_MS] 链式延迟重试.
-   * 全部失败时把内容加到 [pendingAppends] 队列, 等待 [scheduleFlush] 触发再写.
+   * Appends synchronously when possible. If Sora's line-layout race is active, the immutable
+   * payload is queued and retried in FIFO order. A deferred append returns -1 because its final
+   * insertion line is not yet knowable.
    */
-  private fun attemptInsert(text: CharSequence, attempt: Int) {
-    val target = editor ?: return
-    if (target.isReleased) return
-    val currentLine = (target.lineCount - 1).coerceAtLeast(0)
-    try {
-      val currentCol = target.getText().getColumnCount(currentLine).coerceAtLeast(0)
-      target.getText().insert(currentLine, currentCol, text)
-      // insert 成功, 顺便把 pending 队列里积压的也写进去
-      if (pendingAppends.isNotEmpty()) flushPending()
-      return
-    } catch (e: ArrayIndexOutOfBoundsException) {
-      // sora-editor 0.23.6 race condition (upstream bug):
-      //   CodeEditor.afterInsert -> LineBreakLayout.afterInsert
-      //   -> LineBreakLayout.measureLineAndUpdateInlineWidths
-      //   -> BlockIntList.set (index=0, length=0)
-      //
-      // 当 LineBreakLayout 仍在做异步 `measureAllLines` 时 (setText 或
-      // 大批量 replace 后), `inlineElementsWidths` 和 `widthMaintainer`
-      // 仍为空, 这时 insert 会抛 ArrayIndexOutOfBoundsException.
-      // sora-editor 0.23.6 是 Maven Central 最新版 (2025-06-22), 不能升级.
-      // 防御策略: 多次重试 + pending queue.
-      if (attempt >= RETRY_DELAYS_MS.size) {
-        // 用完所有重试, 暂存到 pending 队列, 稍后由 scheduleFlush 触发再写.
-        // 避免之前那种 "dropping this append" 静默丢失.
-        log.warn(
-            "EditorFeatures.append race condition: all {} retries exhausted, " +
-                "queued (pending size: {})",
-            RETRY_DELAYS_MS.size,
-            pendingAppends.size + 1)
-        pendingAppends.add(PendingAppend(text))
-        scheduleFlush()
-        return
+  override fun append(text: CharSequence?): Int {
+    val target = editor ?: return -1
+    if (target.isReleased) return -1
+
+    // Snapshot mutable CharSequences before they can cross a delayed/asynchronous boundary.
+    val payload = text?.toString().orEmpty()
+
+    synchronized(appendLock) {
+      val startLine = (target.lineCount - 1).coerceAtLeast(0)
+      if (payload.isEmpty()) {
+        return startLine
       }
-      val delayMs = RETRY_DELAYS_MS[attempt]
-      log.warn(
-          "EditorFeatures.append race condition, retrying in {}ms (attempt {}/{})",
-          delayMs,
-          attempt + 1,
-          RETRY_DELAYS_MS.size)
-      target.postDelayedInLifecycle({ attemptInsert(text, attempt + 1) }, delayMs)
+
+      // Never let a newer append overtake text already waiting for a retry.
+      if (pendingAppends.isNotEmpty()) {
+        pendingAppends.addLast(PendingAppend(payload))
+        scheduleFlush(initialFlushDelayMs)
+        return -1
+      }
+
+      try {
+        val currentColumn =
+            target.getText().getColumnCount(startLine).coerceAtLeast(0)
+        target.getText().insert(startLine, currentColumn, payload)
+        return startLine
+      } catch (error: ArrayIndexOutOfBoundsException) {
+        pendingAppends.addLast(PendingAppend(payload))
+        log.warn("EditorFeatures.append encountered the Sora layout race; queued for retry", error)
+        scheduleFlush(initialFlushDelayMs)
+        return -1
+      }
     }
   }
 
-  /** 调度一次 flushPending. 多次调用合并为一次, 避免重复排队. */
-  private fun scheduleFlush() {
+  private fun scheduleFlush(delayMs: Long) {
     val target = editor ?: return
-    if (flushScheduled) return
-    flushScheduled = true
+    if (target.isReleased || !flushScheduled.compareAndSet(false, true)) {
+      return
+    }
+
     target.postDelayedInLifecycle(
         {
-          flushScheduled = false
+          flushScheduled.set(false)
           flushPending()
         },
-        PENDING_FLUSH_DELAY_MS)
+        delayMs)
   }
 
   /**
-   * 把 [pendingAppends] 队列里的内容依次 append 到末尾. 失败项会按次数重试,
-   * 达到上限后丢弃,避免坏布局状态导致无限循环刷日志和消耗 CPU.
+   * Flushes queued appends in insertion order. A transient Sora layout failure keeps the head
+   * item queued and schedules another bounded-backoff attempt; payloads are never silently
+   * discarded after an arbitrary retry count.
    */
   private fun flushPending() {
     val target = editor ?: return
     if (target.isReleased) return
-    if (pendingAppends.isEmpty()) return
-    while (true) {
-      val pending = pendingAppends.poll() ?: return
-      try {
-        val currentLine = (target.lineCount - 1).coerceAtLeast(0)
-        val currentCol = target.getText().getColumnCount(currentLine).coerceAtLeast(0)
-        target.getText().insert(currentLine, currentCol, pending.text)
-        // 成功, 继续 flush 下一项
-      } catch (e: ArrayIndexOutOfBoundsException) {
-        val nextAttempts = pending.flushAttempts + 1
-        if (nextAttempts >= MAX_PENDING_FLUSH_ATTEMPTS) {
-          log.error(
-              "EditorFeatures.append pending flush failed {} times; dropping pending append to stop retry loop",
-              nextAttempts,
-              e)
-        } else {
-          pendingAppends.add(pending.copy(flushAttempts = nextAttempts))
+
+    synchronized(appendLock) {
+      while (pendingAppends.isNotEmpty()) {
+        val pending = pendingAppends.peekFirst()
+        try {
+          val currentLine = (target.lineCount - 1).coerceAtLeast(0)
+          val currentColumn =
+              target.getText().getColumnCount(currentLine).coerceAtLeast(0)
+          target.getText().insert(currentLine, currentColumn, pending.text)
+          pendingAppends.removeFirst()
+        } catch (error: ArrayIndexOutOfBoundsException) {
+          pending.flushAttempts++
+          val shift = pending.flushAttempts.coerceAtMost(4)
+          val retryDelay = (initialFlushDelayMs shl shift).coerceAtMost(maxFlushDelayMs)
           log.debug(
-              "EditorFeatures.append pending flush failed, will retry (attempt {}/{}, pending size: {})",
-              nextAttempts,
-              MAX_PENDING_FLUSH_ATTEMPTS,
-              pendingAppends.size)
-          scheduleFlush()
+              "EditorFeatures.append retry deferred (attempt {}, pending count {})",
+              pending.flushAttempts,
+              pendingAppends.size,
+              error)
+          scheduleFlush(retryDelay)
+          return
         }
-        return
       }
     }
   }
 
-  private data class PendingAppend(val text: CharSequence, val flushAttempts: Int = 0)
+  private data class PendingAppend(
+      val text: String,
+      var flushAttempts: Int = 0,
+  )
 
   override fun replaceContent(newContent: CharSequence?) {
+    val replacement = newContent?.toString().orEmpty()
     withEditor {
-      val lastLine = text.lineCount - 1
-      val lastColumn = text.getColumnCount(lastLine)
-      text.replace(0, 0, lastLine, lastColumn, newContent ?: "")
+      synchronized(appendLock) {
+        // A full replacement supersedes append operations queued against the previous content.
+        pendingAppends.clear()
+        val lastLine = text.lineCount - 1
+        val lastColumn = text.getColumnCount(lastLine)
+        text.replace(0, 0, lastLine, lastColumn, replacement)
+      }
     }
   }
 
@@ -269,10 +258,12 @@ class EditorFeatures(var editor: IDEEditor? = null) : IEditor {
   }
 
   private inline fun <T> withEditor(crossinline action: IDEEditor.() -> T): T? {
-    return this.editor?.run {
+    return editor?.run {
       if (isReleased) {
         null
-      } else action()
+      } else {
+        action()
+      }
     }
   }
 }

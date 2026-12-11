@@ -1,8 +1,8 @@
 package com.zerostudio.idea.editor.api.model
 
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertFailsWith
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
+import org.junit.Test
 
 class TextCoordinateAdapterTest {
 
@@ -17,7 +17,7 @@ class TextCoordinateAdapterTest {
 
   @Test
   fun utf16RejectsColumnInsideSurrogatePair() {
-    assertFailsWith<IllegalArgumentException> {
+    assertThrows(IllegalArgumentException::class.java) {
       TextCoordinateAdapter.toUtf8ByteOffset("😀x", TextCoordinate(0, 1, TextCoordinateEncoding.UTF16))
     }
   }

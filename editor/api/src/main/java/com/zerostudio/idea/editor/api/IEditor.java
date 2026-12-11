@@ -18,16 +18,18 @@
 package com.zerostudio.idea.editor.api;
 
 import androidx.annotation.NonNull;
-
 import androidx.annotation.Nullable;
 import com.zerostudio.idea.models.Position;
 import com.zerostudio.idea.models.Range;
-
 import io.github.rosemoe.sora.text.CharPosition;
 import java.io.File;
 
 /**
- * Interface for other modules to access the editor.
+ * Legacy editor access contract.
+ *
+ * <p>This interface is retained for compatibility with the deprecated View/Sora editor stack.
+ * The Compose editor uses the independent contracts in {@code editor-core/editor-api}; new
+ * capabilities must not be added here as a substitute for that API.
  *
  * @author Akash Yadav
  */
@@ -35,170 +37,138 @@ public interface IEditor {
 
   String KEY_FILE = "ide.editor.file";
 
-  /**
-   * Get the file that this editor is currently editing.
-   *
-   * @return The file instance.
-   */
+  /** @return The file currently associated with this editor, or {@code null} when untitled. */
   @Nullable
   File getFile();
 
   /**
-   * Whether the content of this editor differs from the content of the file on disk.
+   * Whether the current in-memory content differs from the last saved state.
    *
-   * @return <code>true</code> if the content has been modified, <code>false</code> otherwise.
+   * @return {@code true} when modified.
    */
   boolean isModified();
 
   /**
-   * Set the selection of this editor to the given position.
+   * Returns the logical line count.
    *
-   * @param position The position to select.
+   * @return A positive line count while the editor is available, or {@code -1} after release.
    */
-  void setSelection(@NonNull Position position);
-  
+  int getLineCount();
+
   /**
-   * Set selection to the given range.
+   * Returns the number of UTF-16 code units in a logical line, excluding its line separator.
    *
-   * @param range The range to select.
+   * @param line Zero-based logical line.
+   * @return The column count, or {@code -1} when the line is invalid or the editor is unavailable.
    */
+  int getColumnCount(int line);
+
+  /** Set the cursor/selection to the supplied zero-based document position. */
+  void setSelection(@NonNull Position position);
+
+  /** Set the selection to the supplied range, preserving its anchor/caret direction. */
   default void setSelection(@NonNull Range range) {
     setSelection(range.getStart(), range.getEnd());
   }
 
+  /** Set the selection to the supplied start and end positions. */
   void setSelection(@NonNull Position start, @NonNull Position end);
 
-  /**
-   * Set selection around the given position.
-   * @param position The position to set selection around.
-   */
-  default void setSelectionAround(CharPosition position) {
+  /** Set the selection around a Sora character position. */
+  default void setSelectionAround(@NonNull CharPosition position) {
+    setSelectionAround(position.getLine(), position.getColumn());
+  }
+
+  /** Set the selection around a document position. */
+  default void setSelectionAround(@NonNull Position position) {
     setSelectionAround(position.getLine(), position.getColumn());
   }
 
   /**
-   * Set selection around the given position.
-   * @param position The position to set selection around.
-   */
-  default void setSelectionAround(Position position) {
-    setSelectionAround(position.getLine(), position.getColumn());
-  }
-
-  /**
-   * Set selection around the given position.
-   * @param line The line index.
-   * @param column The column index.
+   * Place the cursor at the requested line/column, clamping both coordinates to the document.
+   *
+   * @param line Zero-based logical line.
+   * @param column Zero-based UTF-16 column.
    */
   void setSelectionAround(int line, int column);
-  
-  /**
-   * Get the cursor's selection range in the form of {@link Range}.
-   *
-   * @return The {@link Range} of the cursor.
-   */
+
+  /** @return The current selection range, or {@link Range#NONE} when unavailable. */
+  @NonNull
   Range getSelectionRange();
-  
-  /**
-   * Get the cursor's position in the form of {@link Position}.
-   *
-   * @return The {@link Position} of the cursor.
-   */
+
+  /** @return The current cursor position, or {@link Position#NONE} when unavailable. */
+  @NonNull
   Position getCursorPosition();
-  
+
   /**
-   * Validates the range if it is invalid and returns a valid range.
-   *
-   * @param range Th range to validate.
-   * @return A new, validated range.
+   * Clamp the supplied range's line, column and derived index coordinates to the current document.
+   * The supplied range is updated in place; its anchor/caret direction is preserved.
    */
   void validateRange(@NonNull Range range);
-  
-  /**
-   * Checks if the given range is valid for this editor's text.
-   *
-   * @param range The range to check.
-   * @return <code>true</code> if valid, <code>false</code> otherwise.
-   */
-  default boolean isValidRange(Range range) {
+
+  /** @return Whether the supplied range is valid and non-empty in the current document. */
+  default boolean isValidRange(@NonNull Range range) {
     return isValidRange(range, false);
   }
-  
+
   /**
-   * Checks if the given range is valid for this editor's text.
+   * Checks whether both endpoints are valid and ordered.
    *
-   * @param range The range to check.
-   * @param allowColumnEqual Whether to allow <code>column</code> to be equal to column count of *
-   *     <code>line</code>.
-   * @return <code>true</code> if valid, <code>false</code> otherwise.
+   * @param range Range to validate; {@code null} is invalid.
+   * @param allowColumnEqual Whether a column equal to its line's column count is allowed.
    */
-  boolean isValidRange(Range range, boolean allowColumnEqual);
-  
-  /**
-   * Checks if the given position is valid for this editor's text.
-   *
-   * @param position The position to check.
-   * @return <code>true</code> if valid, <code>false</code> otherwise.
-   */
-  default boolean isValidPosition(Position position) {
+  boolean isValidRange(@Nullable Range range, boolean allowColumnEqual);
+
+  /** @return Whether the supplied position is valid in the current document. */
+  default boolean isValidPosition(@NonNull Position position) {
     return isValidPosition(position, false);
   }
-  
+
   /**
-   * Checks if the given position is valid for this editor's text.
+   * Checks whether the supplied line/column pair is valid.
    *
-   * @param position The position to check.
-   * @param allowColumnEqual Whether to allow <code>column</code> to be equal to column count of *
-   *     <code>line</code>.
-   * @return <code>true</code> if valid, <code>false</code> otherwise.
+   * @param position Position to validate; {@code null} is invalid.
+   * @param allowColumnEqual Whether a column equal to its line's column count is allowed.
    */
-  boolean isValidPosition(Position position, boolean allowColumnEqual);
-  
-  /**
-   * Checks if the given line is valid for this editor's text.
-   *
-   * @param line The line to check.
-   * @return <code>true</code> if valid, <code>false</code> otherwise.
-   */
+  boolean isValidPosition(@Nullable Position position, boolean allowColumnEqual);
+
+  /** @return Whether the zero-based line exists in the current document. */
   boolean isValidLine(int line);
-  
-  /**
-   * Checks if the given column is valid for this editor's text.
-   *
-   * @param line The line of the column to check.
-   * @param column The column to check.
-   * @return <code>true</code> if valid, <code>false</code> otherwise.
-   * @see #isValidColumn(int, int, boolean)
-   */
+
+  /** @return Whether the zero-based column exists in the requested line. */
   default boolean isValidColumn(int line, int column) {
     return isValidColumn(line, column, false);
   }
-  
+
   /**
-   * Checks if the given column is valid for this editor's text.
+   * Checks whether the requested line/column pair is valid.
    *
-   * @param line The line of the column to check.
-   * @param column The column to check.
-   * @param allowColumnEqual Whether to allow <code>column</code> to be equal to column count of
-   *     <code>line</code>.
-   * @return <code>true</code> if valid, <code>false</code> otherwise.
+   * @param line Zero-based logical line.
+   * @param column Zero-based UTF-16 column.
+   * @param allowColumnEqual Whether the column may equal the line's column count.
    */
   boolean isValidColumn(int line, int column, boolean allowColumnEqual);
-  
+
   /**
-   * Append the given text at the end of the editor's content.
+   * Append a snapshot of the supplied text at the end of the document.
    *
-   * @param text The text to append.
-   * @return The line at which the text was appended.
+   * <p>The returned value is the zero-based line where the append began when it was committed
+   * synchronously. {@code -1} means the editor is unavailable or the append was queued for retry;
+   * callers must not interpret that value as a successful immediate append.
+   *
+   * @param text Text to append; {@code null} is treated as empty input.
+   * @return The starting line, or {@code -1} when the append is deferred/unavailable.
    */
-  int append(CharSequence text);
-  
+  int append(@Nullable CharSequence text);
+
   /**
-   * Replaces the editor's existing content with the given content.
+   * Replaces the complete document content. Implementations must snapshot mutable input before
+   * applying it so subsequent caller mutations cannot change the committed text.
    *
-   * @param newContent The new content to set to the editor.
+   * @param newContent Replacement content; {@code null} is treated as empty content.
    */
-  void replaceContent(CharSequence newContent);
-  
-  /** Set the selection of the editor's cursor to the last line of the it's content. */
+  void replaceContent(@Nullable CharSequence newContent);
+
+  /** Move the primary cursor to the end of the document. */
   void goToEnd();
 }
