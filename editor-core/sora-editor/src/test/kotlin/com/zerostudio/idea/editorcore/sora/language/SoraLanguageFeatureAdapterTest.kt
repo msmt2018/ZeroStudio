@@ -84,13 +84,14 @@ class SoraLanguageFeatureAdapterTest {
 
   @Test
   fun rejectsOversizedWindowsAndSurrogateSplitCursors() {
-    val adapter = SoraLanguageFeatureAdapter(
+    val boundedAdapter = SoraLanguageFeatureAdapter(
       TestLanguage(SymbolPairMatch()),
       maxWindowChars = 2,
     )
+    val standardAdapter = SoraLanguageFeatureAdapter(TestLanguage(SymbolPairMatch()))
 
-    assertIllegalArgument { adapter.newlineEdit("abc", cursorUtf16 = 1, tabSize = 4) }
-    assertIllegalArgument { adapter.newlineEdit("a😀", cursorUtf16 = 2, tabSize = 4) }
+    assertIllegalArgument { boundedAdapter.newlineEdit("abc", cursorUtf16 = 1, tabSize = 4) }
+    assertIllegalArgument { standardAdapter.newlineEdit("a😀", cursorUtf16 = 2, tabSize = 4) }
   }
 
   private class FixedNewlineHandler : NewlineHandler {
