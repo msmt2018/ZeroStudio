@@ -3,7 +3,6 @@ package com.zerostudio.idea.actions.core.tree
 import com.zerostudio.idea.actions.core.model.ActionId
 import com.zerostudio.idea.actions.core.model.ActionNodeId
 import com.zerostudio.idea.actions.core.model.ActionProviderId
-import com.zerostudio.idea.actions.core.model.ActionProviderId
 import java.util.Collections
 
 sealed interface ActionTreeNode {
@@ -52,39 +51,6 @@ class GroupNode(
       ", enabledPolicy=" + enabledPolicy + ", continuation=" + continuation + ")"
 }
 
-
-/** Continuation data exposed by a resolved dynamic group when another page is available. */
-data class DynamicGroupContinuation(
-  val providerId: ActionProviderId,
-  val groupKey: String,
-  val nextPageToken: String,
-  val pageSize: Int,
-) {
-  init {
-    require(groupKey.isNotBlank() && nextPageToken.isNotBlank())
-    require(pageSize in 1..500)
-  }
-}
-
-/** A provider-backed group whose children are resolved for the current immutable context. */
-data class DynamicGroupNode(
-  override val id: ActionNodeId,
-  val providerId: ActionProviderId,
-  val groupKey: String,
-  val title: String? = null,
-  val pageToken: String? = null,
-  val pageSize: Int = 100,
-  override val order: Int? = null,
-  val visibilityPolicy: GroupVisibilityPolicy = GroupVisibilityPolicy.WHEN_ANY_CHILD_VISIBLE,
-  val enabledPolicy: GroupEnabledPolicy = GroupEnabledPolicy.WHEN_ANY_CHILD_ENABLED,
-) : ActionTreeNode {
-  init {
-    require(groupKey.isNotBlank())
-    require(pageToken == null || pageToken.isNotBlank())
-    require(title == null || title.isNotBlank())
-    require(pageSize in 1..500)
-  }
-}
 
 class SubmenuNode(
   override val id: ActionNodeId,
