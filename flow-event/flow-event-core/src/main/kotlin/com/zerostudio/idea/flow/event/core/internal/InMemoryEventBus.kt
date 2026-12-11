@@ -95,6 +95,7 @@ public class InMemoryEventBus(
     metadata: EventMetadata,
   ): DeliveryResult {
     EventValidation.validatePayload(topic, event)
+    EventValidation.validateMetadata(topic, metadata)
     val key = TopicScopeKey(topic.id, metadata.scopeId)
     val stream = acquireStream(topic, metadata.scopeId, createIfMissing = false)
       ?: return if (isClosed) DeliveryResult.Rejected(RejectionReason.CLOSED) else DeliveryResult.NoSubscribers
