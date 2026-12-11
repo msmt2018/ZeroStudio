@@ -1,6 +1,11 @@
 package com.zerostudio.idea.editor.api.textboundary
 
+import com.zerostudio.idea.editor.api.document.DocumentSnapshot
+import com.zerostudio.idea.editor.api.document.TextChunk
 import com.zerostudio.idea.editor.api.model.DocumentId
+import com.zerostudio.idea.editor.api.model.DocumentMetadata
+import com.zerostudio.idea.editor.api.model.TextCoordinate
+import com.zerostudio.idea.editor.api.model.TextCoordinateEncoding
 import com.zerostudio.idea.editor.api.model.DocumentVersion
 import com.zerostudio.idea.editor.api.model.TextOffset
 import com.zerostudio.idea.editor.api.model.TextRange
@@ -13,6 +18,39 @@ import org.junit.Test
 class TextBoundaryContractsTest {
   private val documentId = DocumentId("document")
   private val version = DocumentVersion(7L)
+
+  @Test
+  fun snapshotRequestGuardRejectsDocumentAndVersionMismatch() {
+    val snapshot = object : DocumentSnapshot {
+      override val documentId = this@TextBoundaryContractsTest.documentId
+      override val version = this@TextBoundaryContractsTest.version
+      override val byteLength = 0L
+      override val lineCount = 1L
+      override val metadata = DocumentMetadata()
+
+      override suspend fun readBounded(range: TextRange, maxBytes: Int) =
+        TextChunk(range, "", true)
+
+      override suspend fun offsetAt(coordinate: TextCoordinate): TextOffset =
+        throw UnsupportedOperationException()
+
+      override suspend fun coordinateAt(
+        offset: TextOffset,
+        encoding: TextCoordinateEncoding,
+      ): TextCoordinate = throw UnsupportedOperationException()
+
+      override fun close() = Unit
+    }
+
+    snapshot.requireMatches(documentId, version)
+
+    assertThrows(IllegalArgumentException::class.java) {
+      snapshot.requireMatches(DocumentId("another-document"), version)
+    }
+    assertThrows(IllegalArgumentException::class.java) {
+      snapshot.requireMatches(documentId, DocumentVersion(8L))
+    }
+  }
 
   @Test
   fun segmentationResultDefensivelyCopiesAndExposesUnmodifiableSegments() {
