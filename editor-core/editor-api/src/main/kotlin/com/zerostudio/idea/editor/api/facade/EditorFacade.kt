@@ -1,0 +1,430 @@
+package com.zerostudio.idea.editor.api.facade
+
+import com.zerostudio.idea.editor.api.document.EditApplyResult
+import com.zerostudio.idea.editor.api.document.EditOrigin
+import com.zerostudio.idea.editor.api.document.EditTransaction
+import com.zerostudio.idea.editor.api.document.EditorDocument
+import com.zerostudio.idea.editor.api.document.TextEdit
+import com.zerostudio.idea.editor.api.model.EditorCursorSet
+import com.zerostudio.idea.editor.api.model.EditorCursor
+import com.zerostudio.idea.editor.api.model.EditorCursorId
+import com.zerostudio.idea.editor.api.model.TextOffset
+import com.zerostudio.idea.editor.api.model.TextRange
+import com.zerostudio.idea.editor.api.model.TextCoordinate
+import com.zerostudio.idea.editor.api.model.TextCoordinateEncoding
+import com.zerostudio.idea.editor.api.session.EditorSession
+import java.io.File
+import java.util.ConcurrentModificationException
+
+/**
+ * Stable, engine-independent entry point for editor clients.
+ *
+ * The facade deliberately exposes logical document coordinates rather than UI pixels or
+ * implementation-specific buffer positions. All document reads are performed against a leased
+ * immutable snapshot; all mutations are committed through [EditorDocument.apply] with the
+ * snapshot version as an optimistic concurrency guard.
+ */
+interface EditorFacade : AutoCloseable {
+  val document: EditorDocument
+  val session: EditorSession
+
+  /** Returns a filesystem path only when the document metadata identifies one. */
+  fun getFile(): File?
+
+  fun isModified(): Boolean
+
+  suspend fun setSelection(position: TextCoordinate)
+  suspend fun setSelection(range: TextRange)
+  suspend fun setSelection(start: TextCoordinate, end: TextCoordinate)
+
+  /** Selects the Unicode word surrounding [position], or places a caret if no word is present. */
+  suspend fun setSelectionAround(position: TextCoordinate)
+
+  fun getSelectionRange(): TextRange
+  suspend fun getCursorPosition(encoding: TextCoordinateEncoding = TextCoordinateEncoding.UTF16): TextCoordinate
+
+  /** Clamps offsets to the current document and to UTF-8 scalar boundaries. */
+  suspend fun validateRange(range: TextRange): TextRange
+
+  suspend fun isValidRange(
+    range: TextRange,
+    allowColumnEqual: Boolean = false,
+    encoding: TextCoordinateEncoding = TextCoordinateEncoding.UTF16,
+  ): Boolean
+
+  suspend fun isValidPosition(
+    position: TextCoordinate,
+    allowColumnEqual: Boolean = false,
+  ): Boolean
+
+  suspend fun isValidLine(line: Long): Boolean
+
+  suspend fun isValidColumn(
+    line: Long,
+    column: Long,
+    encoding: TextCoordinateEncoding = TextCoordinateEncoding.UTF16,
+    allowColumnEqual: Boolean = false,
+  ): Boolean
+
+  /** Appends text atomically and returns the logical line where insertion began. */
+  suspend fun append(text: CharSequence): Long
+
+  /** Replaces the complete logical document in one version-checked transaction. */
+  suspend fun replaceContent(newContent: CharSequence)
+
+  suspend fun goToEnd()
+
+  override fun close()
+}
+
+/**
+ * Production facade backed by the authoritative document and session implementations.
+ *
+ * This class does not own the document or session by default. Closing it only prevents further
+ * facade operations; the lifecycle owner remains responsible for closing the underlying objects.
+ */
+class DefaultEditorFacade(
+  override val document: EditorDocument,
+  override val session: EditorSession,
+  private val closeUnderlying: Boolean = false,
+) : EditorFacade {
+  @Volatile
+  private var closed = false
+
+  init {
+    require(session.document === document) {
+      "Editor session must reference the same document instance as the facade"
+    }
+  }
+
+  override fun getFile(): File? {
+    checkOpen()
+    val sourceName = document.metadata.sourceName?.takeIf(String::isNotBlank) ?: return null
+    return runCatching { File(sourceName) }.getOrNull()
+  }
+
+  override fun isModified(): Boolean {
+    checkOpen()
+    return document.isDirty
+  }
+
+  override suspend fun setSelection(position: TextCoordinate) {
+    val snapshot = openSnapshot()
+    try {
+      val offset = snapshot.offsetAt(position)
+      session.updateCursors(EditorCursorSet.single(offset))
+    } finally {
+      snapshot.close()
+    }
+  }
+
+  override suspend fun setSelection(range: TextRange) {
+    val validated = validateRange(range)
+    val current = session.state.cursor.primary
+    session.updateCursors(
+      EditorCursorSet(
+        listOf(current.copy(anchor = validated.start, active = validated.end, preferredColumn = null)),
+        current.id,
+      ),
+    )
+  }
+
+  override suspend fun setSelection(start: TextCoordinate, end: TextCoordinate) {
+    val snapshot = openSnapshot()
+    try {
+      val anchor = snapshot.offsetAt(start)
+      val active = snapshot.offsetAt(end)
+      val current = session.state.cursor.primary
+      session.updateCursors(
+        EditorCursorSet(
+          listOf(current.copy(anchor = anchor, active = active, preferredColumn = null)),
+          current.id,
+        ),
+      )
+    } finally {
+      snapshot.close()
+    }
+  }
+
+  override suspend fun setSelectionAround(position: TextCoordinate) {
+    val snapshot = openSnapshot()
+    try {
+      val caret = snapshot.offsetAt(position)
+      val wordRange = findWordRange(snapshot, caret)
+      val current = session.state.cursor.primary
+      session.updateCursors(
+        EditorCursorSet(
+          listOf(current.copy(
+            anchor = wordRange?.start ?: caret,
+            active = wordRange?.end ?: caret,
+            preferredColumn = null,
+          )),
+          current.id,
+        ),
+      )
+    } finally {
+      snapshot.close()
+    }
+  }
+
+  override fun getSelectionRange(): TextRange {
+    checkOpen()
+    return session.state.cursor.primary.range
+  }
+
+  override suspend fun getCursorPosition(encoding: TextCoordinateEncoding): TextCoordinate {
+    val snapshot = openSnapshot()
+    try {
+      return snapshot.coordinateAt(session.state.cursor.primary.caret, encoding)
+    } finally {
+      snapshot.close()
+    }
+  }
+
+  override suspend fun validateRange(range: TextRange): TextRange {
+    val snapshot = openSnapshot()
+    try {
+      val start = normalizeOffset(snapshot, range.start)
+      val end = normalizeOffset(snapshot, range.end)
+      return if (start.byteOffset <= end.byteOffset) TextRange(start, end) else TextRange(end, start)
+    } finally {
+      snapshot.close()
+    }
+  }
+
+  override suspend fun isValidRange(
+    range: TextRange,
+    allowColumnEqual: Boolean,
+    encoding: TextCoordinateEncoding,
+  ): Boolean {
+    val snapshot = openSnapshot()
+    try {
+      if (range.start.byteOffset > range.end.byteOffset ||
+        range.end.byteOffset > snapshot.byteLength
+      ) return false
+      return isValidOffset(snapshot, range.start, allowColumnEqual, encoding) &&
+        isValidOffset(snapshot, range.end, allowColumnEqual, encoding)
+    } finally {
+      snapshot.close()
+    }
+  }
+
+  override suspend fun isValidPosition(
+    position: TextCoordinate,
+    allowColumnEqual: Boolean,
+  ): Boolean {
+    val snapshot = openSnapshot()
+    try {
+      return isValidCoordinate(snapshot, position, allowColumnEqual)
+    } finally {
+      snapshot.close()
+    }
+  }
+
+  override suspend fun isValidLine(line: Long): Boolean {
+    val snapshot = openSnapshot()
+    try {
+      return line >= 0L && line < snapshot.lineCount
+    } finally {
+      snapshot.close()
+    }
+  }
+
+  override suspend fun isValidColumn(
+    line: Long,
+    column: Long,
+    encoding: TextCoordinateEncoding,
+    allowColumnEqual: Boolean,
+  ): Boolean = isValidPosition(TextCoordinate(line, column, encoding), allowColumnEqual)
+
+  override suspend fun append(text: CharSequence): Long {
+    checkOpen()
+    val value = text.toString()
+    val snapshot = openSnapshot()
+    try {
+      val insertionOffset = TextOffset(snapshot.byteLength)
+      val insertionLine = snapshot.coordinateAt(
+        insertionOffset,
+        TextCoordinateEncoding.UTF8,
+      ).line
+      if (value.isEmpty()) return insertionLine
+      val result = document.apply(
+        EditTransaction(
+          expectedVersion = snapshot.version,
+          edits = listOf(TextEdit(TextRange(insertionOffset, insertionOffset), value)),
+          label = "Append text",
+          origin = EditOrigin.USER,
+        ),
+      )
+      ensureApplied(result)
+      return insertionLine
+    } finally {
+      snapshot.close()
+    }
+  }
+
+  override suspend fun replaceContent(newContent: CharSequence) {
+    checkOpen()
+    val value = newContent.toString()
+    val snapshot = openSnapshot()
+    try {
+      val fullRange = TextRange(TextOffset(0L), TextOffset(snapshot.byteLength))
+      val result = document.apply(
+        EditTransaction(
+          expectedVersion = snapshot.version,
+          edits = listOf(TextEdit(fullRange, value)),
+          label = "Replace document content",
+          origin = EditOrigin.USER,
+        ),
+      )
+      ensureApplied(result)
+    } finally {
+      snapshot.close()
+    }
+  }
+
+  override suspend fun goToEnd() {
+    val snapshot = openSnapshot()
+    try {
+      val end = TextOffset(snapshot.byteLength)
+      val primary = session.state.cursor.primary
+      session.updateCursors(
+        EditorCursorSet(
+          listOf(primary.copy(anchor = end, active = end, preferredColumn = null)),
+          primary.id,
+        ),
+      )
+    } finally {
+      snapshot.close()
+    }
+  }
+
+  override fun close() {
+    if (closed) return
+    synchronized(this) {
+      if (closed) return
+      closed = true
+      if (closeUnderlying) {
+        session.close()
+        document.close()
+      }
+    }
+  }
+
+  private fun openSnapshot() : com.zerostudio.idea.editor.api.document.DocumentSnapshot {
+    checkOpen()
+    return document.snapshot()
+  }
+
+  private fun checkOpen() {
+    check(!closed) { "Editor facade is closed" }
+  }
+
+  private fun ensureApplied(result: EditApplyResult) {
+    when (result) {
+      is EditApplyResult.Applied -> Unit
+      is EditApplyResult.VersionConflict -> throw ConcurrentModificationException(
+        "Document changed during facade operation: expected ${result.expectedVersion.value}, " +
+          "current ${result.currentVersion.value}",
+      )
+      is EditApplyResult.Rejected -> throw IllegalArgumentException(result.reason)
+      is EditApplyResult.Failed -> throw IllegalStateException("Document edit failed", result.cause)
+    }
+  }
+
+  private suspend fun normalizeOffset(
+    snapshot: com.zerostudio.idea.editor.api.document.DocumentSnapshot,
+    requested: TextOffset,
+  ): TextOffset {
+    var candidate = requested.byteOffset.coerceIn(0L, snapshot.byteLength)
+    val minimum = (candidate - 3L).coerceAtLeast(0L)
+    while (candidate >= minimum) {
+      val offset = TextOffset(candidate)
+      if (runCatching {
+          snapshot.coordinateAt(offset, TextCoordinateEncoding.UTF8)
+        }.isSuccess
+      ) return offset
+      candidate--
+    }
+    return TextOffset(0L)
+  }
+
+  private suspend fun isValidOffset(
+    snapshot: com.zerostudio.idea.editor.api.document.DocumentSnapshot,
+    offset: TextOffset,
+    allowColumnEqual: Boolean,
+    encoding: TextCoordinateEncoding,
+  ): Boolean {
+    if (offset.byteOffset > snapshot.byteLength) return false
+    val coordinate = runCatching { snapshot.coordinateAt(offset, encoding) }.getOrNull() ?: return false
+    return isValidCoordinate(snapshot, coordinate, allowColumnEqual)
+  }
+
+  private suspend fun isValidCoordinate(
+    snapshot: com.zerostudio.idea.editor.api.document.DocumentSnapshot,
+    coordinate: TextCoordinate,
+    allowColumnEqual: Boolean,
+  ): Boolean {
+    if (coordinate.line < 0L || coordinate.line >= snapshot.lineCount || coordinate.column < 0L) {
+      return false
+    }
+    val offset = runCatching { snapshot.offsetAt(coordinate) }.getOrNull() ?: return false
+    if (allowColumnEqual) return true
+    if (coordinate.column == Long.MAX_VALUE) return false
+    val next = coordinate.copy(column = coordinate.column + 1L)
+    return runCatching { snapshot.offsetAt(next) }.isSuccess
+  }
+
+  /**
+   * Expands over Unicode letters, digits, marks and connector punctuation. The scan is bounded
+   * to the current logical line and uses small snapshot reads, so it never materializes the file.
+   */
+  private suspend fun findWordRange(
+    snapshot: com.zerostudio.idea.editor.api.document.DocumentSnapshot,
+    caret: TextOffset,
+  ): TextRange? {
+    if (snapshot.byteLength == 0L || caret.byteOffset >= snapshot.byteLength) return null
+    val windowStart = (caret.byteOffset - 256L).coerceAtLeast(0L)
+    val windowEnd = (caret.byteOffset + 256L).coerceAtMost(snapshot.byteLength)
+    val chunk = snapshot.read(TextRange(TextOffset(windowStart), TextOffset(windowEnd)), 1024)
+    if (chunk.text.isEmpty()) return null
+    val localCaret = (caret.byteOffset - chunk.range.start.byteOffset).toInt()
+    val chars = chunk.text
+    if (localCaret !in 0..chars.length) return null
+    fun isWord(codePoint: Int): Boolean {
+      val type = Character.getType(codePoint)
+      return Character.isLetterOrDigit(codePoint) ||
+        type == Character.NON_SPACING_MARK.toInt() ||
+        type == Character.COMBINING_SPACING_MARK.toInt() ||
+        type == Character.ENCLOSING_MARK.toInt() ||
+        type == Character.CONNECTOR_PUNCTUATION.toInt()
+    }
+    var start = localCaret.coerceAtMost(chars.length)
+    var end = start
+    if (start == chars.length || !isWord(Character.codePointAt(chars, start))) {
+      if (start > 0 && isWord(Character.codePointBefore(chars, start))) {
+        end = start
+      } else {
+        return null
+      }
+    } else {
+      end += Character.charCount(Character.codePointAt(chars, end))
+    }
+    while (start > 0) {
+      val cp = Character.codePointBefore(chars, start)
+      if (!isWord(cp)) break
+      start -= Character.charCount(cp)
+    }
+    while (end < chars.length) {
+      val cp = Character.codePointAt(chars, end)
+      if (!isWord(cp)) break
+      end += Character.charCount(cp)
+    }
+    val startBytes = chars.substring(0, start).toByteArray(Charsets.UTF_8).size.toLong()
+    val endBytes = chars.substring(0, end).toByteArray(Charsets.UTF_8).size.toLong()
+    return TextRange(
+      TextOffset(chunk.range.start.byteOffset + startBytes),
+      TextOffset(chunk.range.start.byteOffset + endBytes),
+    )
+  }
+}
