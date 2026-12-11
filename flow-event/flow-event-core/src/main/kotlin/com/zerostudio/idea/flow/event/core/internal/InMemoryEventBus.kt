@@ -75,14 +75,9 @@ public class InMemoryEventBus(
         val subscribers = stream.flow.subscriptionCount.value
         if (subscribers == 0) return@withLock DeliveryResult.NoSubscribers
 
-        val envelope = EventEnvelope(
-          topic.id,
-          metadata.copy(sequence = stream.currentSequence()),
-          event,
-        )
+        val envelope = stream.envelope(topic.id, metadata, event)
         stream.flow.emit(envelope)
-        stream.advanceSequence()
-        DeliveryResult.Accepted(subscribers)
+        stream.accepted(subscribers)
       }
     } finally {
       releaseStream(key, stream)
@@ -108,17 +103,12 @@ public class InMemoryEventBus(
         val subscribers = stream.flow.subscriptionCount.value
         if (subscribers == 0) return DeliveryResult.NoSubscribers
 
-        val envelope = EventEnvelope(
-          topic.id,
-          metadata.copy(sequence = stream.currentSequence()),
-          event,
-        )
+        val envelope = stream.envelope(topic.id, metadata, event)
         if (!stream.flow.tryEmit(envelope)) {
           return DeliveryResult.Rejected(RejectionReason.BUFFER_FULL)
         }
 
-        stream.advanceSequence()
-        DeliveryResult.Accepted(subscribers)
+        stream.accepted(subscribers)
       } finally {
         stream.publishMutex.unlock()
       }
@@ -318,6 +308,21 @@ public class InMemoryEventBus(
     fun currentSequence(): EventSequence {
       check(nextSequence < Long.MAX_VALUE) { "Event sequence exhausted for topic stream" }
       return EventSequence(nextSequence)
+    }
+
+    fun envelope(
+      topicId: String,
+      metadata: EventMetadata,
+      event: T,
+    ): EventEnvelope<T> = EventEnvelope(
+      topicId,
+      metadata.copy(sequence = currentSequence()),
+      event,
+    )
+
+    fun accepted(subscriberCount: Int): DeliveryResult.Accepted {
+      advanceSequence()
+      return DeliveryResult.Accepted(subscriberCount)
     }
 
     fun advanceSequence() {
