@@ -55,7 +55,10 @@ fun ActionDropdownMenu(
             nodes = snapshot.nodes,
             ancestorsEnabled = true,
             expandedSubmenus = expandedSubmenus,
-            onAction = onAction,
+            onAction = { action ->
+                onAction(action)
+                onDismissRequest()
+            },
             iconContent = iconContent,
             surface = surface,
             onLoadMore = onLoadMore,
