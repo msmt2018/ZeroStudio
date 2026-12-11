@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -54,10 +55,10 @@ fun ActionButton(
         colors = ButtonDefaults.filledTonalButtonColors(
             containerColor = style.colors.container.toComposeColor(),
             contentColor = style.colors.content.toComposeColor(),
-            disabledContainerColor = (style.colors.disabledContainer
-                ?: style.colors.container).toComposeColor(),
-            disabledContentColor = (style.colors.disabledContent
-                ?: style.colors.content).toComposeColor().copy(alpha = 0.38f),
+            disabledContainerColor = style.colors.disabledContainer?.toComposeColor()
+                ?: MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f),
+            disabledContentColor = style.colors.disabledContent?.toComposeColor()
+                ?: MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
         ),
     ) {
         Row(
