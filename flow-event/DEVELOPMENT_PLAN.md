@@ -4,7 +4,7 @@
 > 目标：为 ZeroStudio 建立统一、强类型、可组合、可观测、可测试的 Kotlin Flow 事件基础设施，覆盖 IDE 当前业务与未来扩展场景。
 > 约束：简单场景保持简单；复杂场景按需引入隔离、背压、顺序、持久化和恢复能力。事件系统不替代 UI 回调、Repository、数据库事务、任务执行器或 IPC。
 
-> 实施状态（2026-12-12）：P1 Core 正在 `feat/flow-event-p1-core-mainline` / Draft PR #597 推进。已实现强类型 Topic、Envelope、元数据、作用域分区广播、显式背压、订阅生命周期句柄、层级 Scope 基础模型、按 Topic/Scope 索引的只读快照 SubscriptionRegistry，以及 SubscriptionOptions（订阅过滤、异常处理策略和协程启动策略）。当前 Registry 尚未接入 InMemoryEventBus，总线投递仍为精确 Scope 分区；不能宣称层级路由已端到端完成。CI 与主线同步/合并冲突未完成前，不将 P1 标记为验收通过。P0 全仓审计清单仍按本计划第 7 节执行。
+> 实施状态（2026-12-12）：P1 Core 正在 `feat/flow-event-p1-core-mainline` / Draft PR #597 推进。已实现强类型 Topic、Envelope、元数据、作用域分区广播、显式背压、订阅生命周期句柄、层级 Scope 基础模型、按 Topic/Scope 索引的只读快照 SubscriptionRegistry，以及 SubscriptionOptions（订阅过滤、异常处理策略和协程启动策略）。当前 Registry 尚未接入 InMemoryEventBus，总线投递仍为精确 Scope 分区；不能宣称层级路由已端到端完成。截至本次核对：Flow Event Core Verification 在当前 head 上通过（push #156、pull_request #157）；CodeFactor 通过；同一 PR head 的 Editor Core API Validation 检查失败，Build Android APK 检查仍 pending，失败原因尚未从当前可读结果中确认。分支与 main 已分叉，当前比较为 ahead 66 / behind 213。故 P1 仍不得标记验收通过。P0 全仓审计清单仍按本计划第 7 节执行。
 
 ## 1. 设计目标与边界
 
@@ -375,56 +375,70 @@ Application
 
 ```text
 api/
-  Event.kt
-  EventPublisher.kt
-  EventSubscriber.kt
-  EventStream.kt
-  EventTopic.kt
-  EventSubscription.kt
+  [x] Event.kt
+  [x] EventPublisher.kt
+  [x] EventSubscriber.kt
+  [x] EventStream.kt
+  [x] EventTopic.kt
+  [x] EventSubscription.kt
 model/
-  EventEnvelope.kt
-  EventMetadata.kt
-  EventId.kt
-  EventSequence.kt
-  EventVersion.kt
-  EventOrigin.kt
+  [x] EventEnvelope.kt
+  [x] EventMetadata.kt
+  [x] EventIdentity.kt       # EventId / CorrelationId / CausationId / ScopeId / EventSequence
+  [ ] EventVersion.kt
+  [ ] EventOrigin.kt         # EventMetadata.source 当前为 String，尚无独立类型
 scope/
-  EventScope.kt
-  EventScopeId.kt
-  EventScopeType.kt
-  EventScopeMatcher.kt
+  [x] EventScope.kt
+  [x] EventScopeId.kt
+  [x] EventScopeType.kt
+  [x] EventScopeMatcher.kt  # 基础匹配器已实现；尚未接入总线路由
 stream/
-  SharedEventStream.kt
-  StateEventStream.kt
-  ChannelEventStream.kt
-  EventStreamConfig.kt
-  EventStreamFactory.kt
+  [ ] SharedEventStream.kt
+  [ ] StateEventStream.kt
+  [ ] ChannelEventStream.kt
+  [ ] EventStreamConfig.kt
+  [ ] EventStreamFactory.kt
 delivery/
-  DeliveryMode.kt
-  DeliveryResult.kt
-  BufferPolicy.kt
-  OverflowPolicy.kt
-  BackpressurePolicy.kt
-  ReliabilityLevel.kt
-  EventDeliveryOptions.kt
+  [ ] DeliveryMode.kt
+  [x] DeliveryResult.kt
+  [x] BufferPolicy.kt
+  [ ] OverflowPolicy.kt
+  [ ] BackpressurePolicy.kt
+  [ ] ReliabilityLevel.kt
+  [ ] EventDeliveryOptions.kt
 dispatch/
-  EventDispatcher.kt
-  EventDispatchers.kt
-  EventDispatchResult.kt
+  [ ] EventDispatcher.kt
+  [ ] EventDispatchers.kt
+  [ ] EventDispatchResult.kt
 subscription/
-  SubscriptionHandle.kt
-  SubscriptionOptions.kt
-  SubscriptionRegistry.kt
+  [x] SubscriptionHandle.kt
+  [x] SubscriptionOptions.kt
+  [x] SubscriptionRegistry.kt  # 已实现独立索引；尚未接入 InMemoryEventBus
 error/
-  EventErrorHandler.kt
-  EventDeliveryException.kt
-  SubscriberFailure.kt
+  [ ] EventErrorHandler.kt
+  [ ] EventDeliveryException.kt
+  [ ] SubscriberFailure.kt
 util/
-  FlowExtensions.kt
-  EventValidation.kt
+  [ ] FlowExtensions.kt
+  [ ] EventValidation.kt
 ```
 
-### 7.2 flow-event-contracts
+> 源码地图状态口径：`[x]` = 当前分支存在对应生产源码；`[ ]` = 尚未实现。合并文件按实际文件名标记，不为计划中的拆分文件虚报完成。当前已存在的测试文件见下方 7.1.1；测试通过不代表整个验收矩阵已覆盖。
+
+### 7.1.1 当前分支已存在的测试源码
+
+```text
+[x] api/EventStreamTest.kt
+[x] internal/InMemoryEventBusTest.kt
+[x] model/EventIdentityTest.kt
+[x] scope/EventScopeMatcherTest.kt
+[x] subscription/SubscriptionOptionsTest.kt
+[x] subscription/SubscriptionRegistryTest.kt
+```
+
+说明：以上测试覆盖当前已实现 API、精确 Scope 分区、背压/生命周期、基础层级匹配、Registry 快照与订阅选项；并不等于 10 节全部并发、生命周期、隔离、恢复、持久化和性能验收已完成。
+
+### 7.2 flow-event-contracts（[ ] 未开始：本分支尚无该模块源码）
 
 包：`com.zerostudio.idea.flow.event.contracts`
 
@@ -485,7 +499,7 @@ collaboration/
   RemoteSessionEvents.kt  CollaborationEvents.kt  SyncEvents.kt
 ```
 
-### 7.3 flow-event-android
+### 7.3 flow-event-android（[ ] 未开始：本分支尚无该模块源码）
 
 ```text
 lifecycle/
@@ -502,7 +516,7 @@ util/
   ActivityEventExtensions.kt  FragmentEventExtensions.kt
 ```
 
-### 7.4 flow-event-editor
+### 7.4 flow-event-editor（[ ] 未开始：本分支尚无该模块源码）
 
 包：`com.zerostudio.idea.flow.event.editor`
 
@@ -545,7 +559,7 @@ formatting/
 
 DocumentChange 至少携带 documentId、projectId、editorInstanceId/source、beforeVersion、afterVersion、编辑范围、删除长度、插入内容或不可变 TextEdit 列表、transactionId。真实模型应支持一次 transaction 多个 TextEdit、复合编辑、undo/redo、操作顺序和版本统一来源。慢消费者出现版本缺口时必须触发 resync/snapshot，而不是静默继续。
 
-### 7.5 flow-event-runtime
+### 7.5 flow-event-runtime（[ ] 未开始：本分支尚无该模块源码）
 
 ```text
 hub/
@@ -572,7 +586,7 @@ internal/
   DomainRegistryImpl.kt  ScopedEventHub.kt  RuntimeShutdown.kt
 ```
 
-### 7.6 flow-event-testing
+### 7.6 flow-event-testing（[ ] 未开始：本分支尚无该模块源码）
 
 ```text
 FakeEventPublisher.kt
@@ -589,7 +603,7 @@ tests/
   reliability/ replay/ cancellation/
 ```
 
-### 7.7 flow-event-benchmark
+### 7.7 flow-event-benchmark（[ ] 未开始：本分支尚无该模块源码）
 
 ```text
 EventPublishBenchmark.kt
@@ -604,7 +618,7 @@ ConcurrentPublishBenchmark.kt
 
 指标：吞吐量、publish/receive/process latency、P50/P95/P99、分配量、GC、内存、丢弃数、队列深度、取消延迟。区分发布成功、消费者接收和业务处理完成。先测目标设备 baseline，再定义预算，不凭空设阈值。
 
-### 7.8 flow-event-diagnostics
+### 7.8 flow-event-diagnostics（[ ] 未开始：本分支尚无该模块源码）
 
 ```text
 inspector/
@@ -627,7 +641,7 @@ internal/
 
 诊断模块可选启用；默认生产模式控制采样和开销；导出报告必须脱敏。
 
-### 7.9 flow-event-compat（临时）
+### 7.9 flow-event-compat（临时）（[ ] 未开始：本分支尚无该模块源码）
 
 ```text
 legacy/
@@ -746,7 +760,7 @@ include(
 - 总体架构、18 个业务域、模块职责和源码地图已形成基线。
 - P0 已完成 GitHub 代码索引层面的初步盘点，发现 Greenrobot EventBus、Sora EventManager、ChatAI AppEventBus、ProjectFlowBus、ViewModel 局部 Effect Flow 和构建服务 Listener 等并存机制。
 - P0 详细审计记录见 `flow-event/audit/P0_EVENTBUS_AUDIT.md`。该报告明确列出已发现调用点、事件契约、线程语义和风险，并保留本地全仓 grep、逐订阅者生命周期核验、构建验证等未完成项。
-- `flow-event-core` 已在专属分支和 Draft PR #597 建立 Kotlin/JVM 实现；当前覆盖类型化 Topic/Envelope、精确 Scope 分区广播、背压、订阅生命周期、层级 Scope 基础模型、独立的 SubscriptionRegistry 路由索引，以及订阅过滤/异常策略/启动策略配置。SubscriptionOptions 已接入 subscribeIn 托管订阅入口；Registry 目前尚未接入 InMemoryEventBus，总线仍按精确 Scope 投递。该实现尚未完成完整 CI 验收、主线同步与合并，因此不能视为 P1 已完成或可用于业务迁移。
+- `flow-event-core` 已在专属分支和 Draft PR #597 建立 Kotlin/JVM 实现；当前覆盖类型化 Topic/Envelope、精确 Scope 分区广播、背压、订阅生命周期、层级 Scope 基础模型、独立的 SubscriptionRegistry 路由索引，以及订阅过滤/异常策略/启动策略配置。SubscriptionOptions 已接入 subscribeIn 托管订阅入口；Registry 目前尚未接入 InMemoryEventBus，总线仍按精确 Scope 投递。Flow Event Core 专项 workflow 已在当前 head 通过，但 PR 仍有 Editor Core API Validation 失败、Build Android APK pending，且分支 ahead 66 / behind 213；因此完整 CI/集成验收、主线同步与审查均未完成，不能视为 P1 已完成或可用于业务迁移。
 - 尚未迁移旧业务，也未删除旧 EventBus 或其他并存事件系统。
 
 下一步门槛：先关闭 P0 剩余本地审计项，并核实 Gradle/Version Catalog/Convention Plugins；P1 Draft 期间只补齐其源码地图和契约测试，不提前迁移业务。P0 关闭且 P1 完成 CI、主线同步和审查后，才进入 P2 定义当前真实业务契约。不要批量生成 18 个域的空事件类，也不要在 API 和可靠性语义未定之前迁移业务。
