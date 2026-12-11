@@ -72,6 +72,46 @@ class ActionIconContentRegistryTest {
     }
 
     @Test
+    fun resolverRegistrationAndUnregistrationInvalidateComposeConsumers() {
+        val registry = ActionIconContentRegistry()
+        val icon = ActionIcon.Vector("runtime.plugin.icon")
+
+        composeRule.setContent {
+            MaterialTheme {
+                registry.Content(
+                    icon = icon,
+                    modifier = Modifier,
+                    contentDescription = "Plugin action",
+                )
+            }
+        }
+        composeRule.onNodeWithText("◇").assertExists()
+
+        lateinit var registration: ActionIconContentRegistry.Registration
+        composeRule.runOnIdle {
+            registration = registry.register(
+                object : ActionIconResolver {
+                    override val key = ActionIconResolverKey.Vector("runtime.plugin.icon")
+
+                    @androidx.compose.runtime.Composable
+                    override fun Content(
+                        icon: ActionIcon,
+                        modifier: Modifier,
+                        contentDescription: String?,
+                    ) {
+                        Text("plugin-icon-loaded")
+                    }
+                },
+            )
+        }
+        composeRule.onNodeWithText("plugin-icon-loaded").assertExists()
+
+        composeRule.runOnIdle { registration.unregister() }
+        composeRule.onNodeWithText("◇").assertExists()
+        registry.close()
+    }
+
+    @Test
     fun rejectsDuplicateResolverKeyAndRegistrationHandleIsIdempotent() {
         val registry = ActionIconContentRegistry()
         val key = ActionIconResolverKey.Resource("app:drawable/edit")
