@@ -94,6 +94,11 @@ constructor(
   @Suppress("PropertyName") internal var _file: File? = null
 
   private var _actionsMenu: EditorActionsMenu? = null
+  private var _actionRuntime: EditorActionRuntime? = null
+
+  /** Unified, editor-session-scoped action runtime. */
+  val actionRuntime: EditorActionRuntime
+    get() = checkNotNull(_actionRuntime) { "Editor action runtime is not available" }
 
   private var mLastSaveHistoryIndex: Int = 0
   private var mUndoManagerField: Field? = null
@@ -175,6 +180,9 @@ constructor(
     if (isReleased) {
       return
     }
+
+    _actionRuntime?.close()
+    _actionRuntime = null
 
     super.release()
 
@@ -330,6 +338,7 @@ constructor(
     lineNumberMarginLeft = SizeUtils.dp2px(2f).toFloat()
 
     _actionsMenu = EditorActionsMenu(this).also { it.init() }
+    _actionRuntime = EditorActionRuntime(this)
 
     markUnmodified()
 
