@@ -18,6 +18,7 @@ import com.zerostudio.idea.actions.compose.templates.menu.CheckboxMenu
 import com.zerostudio.idea.actions.compose.templates.menu.CheckboxMenuSelectAllState
 import com.zerostudio.idea.actions.compose.templates.menu.GroupedMenu
 import com.zerostudio.idea.actions.compose.templates.menu.RadioMenu
+import com.zerostudio.idea.actions.compose.templates.menu.validateRadioMenu
 import com.zerostudio.idea.actions.compose.templates.menu.StandardDropdownMenu
 import com.zerostudio.idea.actions.compose.templates.menu.ActionMenuTemplateKind
 import com.zerostudio.idea.actions.compose.templates.menu.validateActionMenuTemplate
@@ -215,32 +216,14 @@ class ActionMenuTemplateTest {
             state = ActionState(checked = true),
         )
         assertThrows(IllegalArgumentException::class.java) {
-            composeRule.setContent {
-                MaterialTheme {
-                    RadioMenu(
-                        snapshot = snapshot(missingGroup),
-                        expanded = true,
-                        onDismissRequest = {},
-                        onAction = {},
-                    )
-                }
-            }
+            validateRadioMenu(snapshot(missingGroup))
         }
 
         val noSelection = groupedRadioAction(
             "view.sort.name", "Sort by name", "view.sort.mode", checked = false,
         )
         assertThrows(IllegalArgumentException::class.java) {
-            composeRule.setContent {
-                MaterialTheme {
-                    RadioMenu(
-                        snapshot = snapshot(noSelection),
-                        expanded = true,
-                        onDismissRequest = {},
-                        onAction = {},
-                    )
-                }
-            }
+            validateRadioMenu(snapshot(noSelection))
         }
 
         val duplicateSelection = listOf(
@@ -248,16 +231,7 @@ class ActionMenuTemplateTest {
             groupedRadioAction("view.sort.date", "Sort by date", "view.sort.mode", checked = true, order = 1),
         )
         assertThrows(IllegalArgumentException::class.java) {
-            composeRule.setContent {
-                MaterialTheme {
-                    RadioMenu(
-                        snapshot = snapshot(duplicateSelection),
-                        expanded = true,
-                        onDismissRequest = {},
-                        onAction = {},
-                    )
-                }
-            }
+            validateRadioMenu(snapshot(duplicateSelection))
         }
     }
 
