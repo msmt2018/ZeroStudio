@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Badge
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.LinearProgressIndicator
@@ -30,6 +29,7 @@ import com.zerostudio.idea.actions.compose.theme.actionStyle
 import com.zerostudio.idea.actions.compose.theme.toComposeColor
 import com.zerostudio.idea.actions.compose.theme.toShape
 import com.zerostudio.idea.actions.compose.theme.toTextStyle
+import com.zerostudio.idea.actions.compose.theme.toComposeOverflow
 import com.zerostudio.idea.actions.core.model.ActionDefinition
 import com.zerostudio.idea.actions.core.model.ActionSurface
 import com.zerostudio.idea.actions.core.state.ActionState
@@ -66,7 +66,8 @@ fun ActionListItem(
             },
         shape = style.toShape(),
         color = style.colors.container.toComposeColor(),
-        contentColor = style.colors.content.toComposeColor(),
+        contentColor = (if (enabled) style.colors.content else
+            style.colors.disabledContent ?: style.colors.content).toComposeColor(),
         tonalElevation = style.shape.elevationDp.dp,
     ) {
         Column(
