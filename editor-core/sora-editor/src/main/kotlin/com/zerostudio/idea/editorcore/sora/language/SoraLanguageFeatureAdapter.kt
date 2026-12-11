@@ -1,5 +1,8 @@
 package com.zerostudio.idea.editorcore.sora.language
 
+import com.zerostudio.idea.editor.api.language.EditorLanguageInputFeatures
+import com.zerostudio.idea.editor.api.language.EditorNewlineEdit
+import com.zerostudio.idea.editor.api.language.EditorSymbolPair
 import io.github.rosemoe.sora.lang.Language
 import io.github.rosemoe.sora.lang.smartEnter.NewlineHandleResult
 import io.github.rosemoe.sora.text.CharPosition
@@ -17,12 +20,13 @@ import io.github.rosemoe.sora.widget.SymbolPairMatch
  * document store.
  *
  * [language] is borrowed. Closing this adapter does not destroy the language instance; its owner
- * remains responsible for the language lifecycle.
+ * remains responsible for the language lifecycle. The public Compose contract is expressed only
+ * through editor-api models and does not expose Sora types.
  */
 class SoraLanguageFeatureAdapter(
   private val language: Language,
   private val maxWindowChars: Int = DEFAULT_MAX_WINDOW_CHARS,
-) {
+) : EditorLanguageInputFeatures {
   private val symbolPairs by lazy(LazyThreadSafetyMode.NONE) {
     language.getSymbolPairs()
   }
@@ -31,8 +35,8 @@ class SoraLanguageFeatureAdapter(
     require(maxWindowChars > 0) { "maxWindowChars must be positive" }
   }
 
-  /** Whether the language's indentation convention prefers literal tab characters. */
-  fun usesTabs(): Boolean = language.useTab()
+  override val usesTabs: Boolean
+    get() = language.useTab()
 
   /**
    * Returns Sora's indentation delta for a line in the supplied bounded window.
@@ -73,7 +77,7 @@ class SoraLanguageFeatureAdapter(
     content: Content,
     position: CharPosition,
     tabSize: Int,
-  ): SoraNewlineEdit? {
+  ): EditorNewlineEdit? {
     requireBounded(content)
     require(tabSize > 0) { "tabSize must be positive" }
     require(content.isValidPosition(position)) { "Cursor position is outside the Sora window" }
@@ -84,21 +88,21 @@ class SoraLanguageFeatureAdapter(
 
     val result: NewlineHandleResult =
       handler.handleNewline(content, position, null, tabSize)
-    return SoraNewlineEdit(
+    return EditorNewlineEdit(
       text = result.text.toString(),
-      shiftLeft = result.shiftLeft,
+      cursorUtf16Offset = result.text.length - result.shiftLeft,
     )
   }
 
   /**
-   * Convenience entry point for Compose hosts. The temporary Sora Content is built only from the
-   * already-bounded window string; it is never populated from the full Piece Tree document.
+   * Compose-facing entry point. The temporary Sora Content is built only from the already-bounded
+   * window string; it is never populated from the full Piece Tree document.
    */
-  fun newlineEdit(
+  override fun newlineEdit(
     windowText: String,
     cursorUtf16: Int,
     tabSize: Int,
-  ): SoraNewlineEdit? {
+  ): EditorNewlineEdit? {
     require(windowText.length <= maxWindowChars) {
       "Sora language adapters accept bounded windows of at most $maxWindowChars UTF-16 units"
     }
@@ -112,11 +116,11 @@ class SoraLanguageFeatureAdapter(
   }
 
   /** Returns the Sora single-character auto-pair rule without invoking CodeEditor. */
-  fun symbolPairFor(character: Char): SoraSymbolPair? =
+  override fun symbolPairFor(character: Char): EditorSymbolPair? =
     symbolPairs.matchBestPairBySingleChar(character)?.toModel()
 
   /** Returns multi-character opening rules indexed by their final typed character. */
-  fun symbolPairsEndingWith(character: Char): List<SoraSymbolPair> =
+  override fun symbolPairsEndingWith(character: Char): List<EditorSymbolPair> =
     symbolPairs.matchBestPairList(character).mapNotNull { it.toModel() }
 
   private fun requireBounded(content: Content) {
@@ -130,39 +134,12 @@ class SoraLanguageFeatureAdapter(
       Character.isHighSurrogate(text[boundary - 1]) &&
       Character.isLowSurrogate(text[boundary])
 
-  private fun SymbolPairMatch.SymbolPair.toModel(): SoraSymbolPair? {
+  private fun SymbolPairMatch.SymbolPair.toModel(): EditorSymbolPair? {
     if (open.isEmpty() && close.isEmpty()) return null
-    return SoraSymbolPair(open = open, close = close)
+    return EditorSymbolPair(open = open, close = close)
   }
 
   companion object {
     const val DEFAULT_MAX_WINDOW_CHARS = 512 * 1024
   }
-}
-
-/** Immutable language-provided symbol pair, independent of Sora's mutable editor state. */
-data class SoraSymbolPair(
-  val open: String,
-  val close: String,
-) {
-  init {
-    require(open.isNotEmpty() || close.isNotEmpty()) {
-      "A symbol pair cannot have both an empty opening and closing value"
-    }
-  }
-}
-
-/** Text and cursor placement returned by a Sora newline handler. */
-data class SoraNewlineEdit(
-  val text: String,
-  val shiftLeft: Int,
-) {
-  init {
-    require(shiftLeft in 0..text.length) {
-      "shiftLeft must be within the inserted text"
-    }
-  }
-
-  val cursorUtf16Offset: Int
-    get() = text.length - shiftLeft
 }
