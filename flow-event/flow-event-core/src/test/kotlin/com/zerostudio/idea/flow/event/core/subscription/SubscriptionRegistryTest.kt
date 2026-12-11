@@ -51,6 +51,34 @@ class SubscriptionRegistryTest {
   }
 
   @Test
+  fun concurrentRegistrationAndCloseNeverLeaveOwnedJobsActive() = runBlocking {
+    val registry = SubscriptionRegistry()
+    val jobs = java.util.Collections.synchronizedList(mutableListOf<Job>())
+    val registrar = launch {
+      repeat(500) {
+        val job = Job()
+        jobs += job
+        try {
+          registry.register(job)
+        } catch (_: IllegalStateException) {
+          assertTrue(registry.isClosed)
+        }
+      }
+    }
+    val closer = launch {
+      yield()
+      registry.close()
+    }
+
+    registrar.join()
+    closer.join()
+    registry.close()
+
+    assertTrue(jobs.all { it.isCancelled })
+    assertEquals(0, registry.activeCount)
+  }
+
+  @Test
   fun registrationAfterCloseCancelsJobAndFailsExplicitly() = runBlocking {
     val registry = SubscriptionRegistry()
     registry.close()
