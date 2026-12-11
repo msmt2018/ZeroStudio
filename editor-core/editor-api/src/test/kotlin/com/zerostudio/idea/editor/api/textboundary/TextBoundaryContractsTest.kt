@@ -43,7 +43,7 @@ class TextBoundaryContractsTest {
   fun segmentationResultRejectsOverlappingOrUnsortedSegments() {
     val overlapping = listOf(
       TextSegment(TextRange(TextOffset(0L), TextOffset(3L)), TextSegmentationKind.WORD),
-      TextSegment(TextRange(TextOffset(2L), TextOffset(4L)), TextSegmentationKind.SUBWORD),
+      TextSegment(TextRange(TextOffset(2L), TextOffset(4L)), TextSegmentationKind.WORD),
     )
 
     assertThrows(IllegalArgumentException::class.java) {
@@ -55,6 +55,49 @@ class TextBoundaryContractsTest {
         overlapping,
         TextSegmentationCompleteness.COMPLETE,
       )
+    }
+  }
+
+  @Test
+  fun differentSegmentationGranularitiesMayOverlap() {
+    val result = TextSegmentationResult(
+      "provider",
+      documentId,
+      version,
+      TextRange(TextOffset(0L), TextOffset(8L)),
+      listOf(
+        TextSegment(TextRange(TextOffset(0L), TextOffset(8L)), TextSegmentationKind.WORD),
+        TextSegment(TextRange(TextOffset(0L), TextOffset(3L)), TextSegmentationKind.SUBWORD),
+        TextSegment(TextRange(TextOffset(3L), TextOffset(8L)), TextSegmentationKind.SUBWORD),
+      ),
+      TextSegmentationCompleteness.COMPLETE,
+    )
+
+    assertEquals(3, result.segments.size)
+  }
+
+  @Test
+  fun requestCollectionsAreDefensivelyCopied() {
+    val kinds = mutableSetOf(TextSegmentationKind.GRAPHEME)
+    val request = TextSegmentationRequest(
+      version,
+      TextRange(TextOffset(0L), TextOffset(8L)),
+      kinds,
+    )
+    kinds += TextSegmentationKind.WORD
+
+    assertEquals(setOf(TextSegmentationKind.GRAPHEME), request.kinds)
+    assertThrows(UnsupportedOperationException::class.java) {
+      (request.kinds as MutableSet).clear()
+    }
+  }
+
+  @Test
+  fun supplementaryWordSeparatorIsAcceptedButUnpairedSurrogateIsRejected() {
+    TextBoundaryOptions(wordSeparators = "🧭")
+
+    assertThrows(IllegalArgumentException::class.java) {
+      TextBoundaryOptions(wordSeparators = "\\uD800")
     }
   }
 
@@ -199,6 +242,22 @@ class TextBoundaryContractsTest {
     assertEquals(listOf(inner, outer), result.selections)
     assertThrows(UnsupportedOperationException::class.java) {
       (result.selections as MutableList).clear()
+    }
+  }
+
+  @Test
+  fun textObjectSelectionMustContainRequestedCaret() {
+    val selection = TextObjectSelection(
+      TextObjectKind.EXPRESSION,
+      TextObjectSelectionMode.OUTER,
+      TextRange(TextOffset(2L), TextOffset(8L)),
+      TextRange(TextOffset(3L), TextOffset(7L)),
+      0,
+      TextObjectPrecision.STRUCTURAL,
+    )
+
+    assertThrows(IllegalArgumentException::class.java) {
+      TextObjectResult("parser", documentId, version, TextOffset(9L), listOf(selection))
     }
   }
 
