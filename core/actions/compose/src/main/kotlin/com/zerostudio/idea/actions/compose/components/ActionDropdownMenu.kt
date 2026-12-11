@@ -108,23 +108,21 @@ private fun MenuNodes(
                     val style = actionStyle(node.definition, surface)
                     val badge = node.state.badge
                     val presentation = node.definition.presentationKind
-                    val itemRole = when (presentation) {
-                        ActionPresentationKind.CHECKBOX_MENU_ITEM -> Role.Checkbox
-                        ActionPresentationKind.RADIO_MENU_ITEM -> Role.RadioButton
-                        else -> Role.MenuItem
-                    }
                     DropdownMenuItem(
                         modifier = Modifier.semantics {
                             contentDescription = node.definition.accessibilityLabel
                                 ?: node.definition.title
-                            role = itemRole
                             when (presentation) {
                                 ActionPresentationKind.CHECKBOX_MENU_ITEM -> {
+                                    role = Role.Checkbox
                                     toggleableState = if (node.state.checked) ToggleableState.On
                                     else if (node.state.indeterminate) ToggleableState.Indeterminate
                                     else ToggleableState.Off
                                 }
-                                ActionPresentationKind.RADIO_MENU_ITEM -> selected = node.state.checked
+                                ActionPresentationKind.RADIO_MENU_ITEM -> {
+                                    role = Role.RadioButton
+                                    selected = node.state.checked
+                                }
                                 else -> Unit
                             }
                             node.state.disabledReason?.let { reason ->
