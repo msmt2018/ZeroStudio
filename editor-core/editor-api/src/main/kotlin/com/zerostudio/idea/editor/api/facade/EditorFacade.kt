@@ -251,39 +251,7 @@ class DefaultEditorFacade(
   ): Long {
     val snapshot = openSnapshot()
     try {
-      if (line < 0L || line >= snapshot.lineCount) return -1L
-      var offset = snapshot.offsetAt(TextCoordinate(line, 0L, TextCoordinateEncoding.UTF8))
-      val documentEnd = TextOffset(snapshot.byteLength)
-      var columns = 0L
-
-      while (offset.byteOffset < documentEnd.byteOffset) {
-        val chunk = snapshot.read(TextRange(offset, documentEnd), COLUMN_SCAN_CHUNK_BYTES)
-        if (chunk.text.isEmpty()) {
-          if (chunk.isComplete) break
-          error("Snapshot returned an empty, incomplete column-count window at $offset")
-        }
-
-        var index = 0
-        while (index < chunk.text.length) {
-          val codePoint = Character.codePointAt(chunk.text, index)
-          if (codePoint == '\r'.code || codePoint == '\n'.code) return columns
-
-          columns += when (encoding) {
-            TextCoordinateEncoding.UTF8 -> utf8CodePointWidth(codePoint).toLong()
-            TextCoordinateEncoding.UTF16 -> Character.charCount(codePoint).toLong()
-            TextCoordinateEncoding.UTF32 -> 1L
-          }
-          index += Character.charCount(codePoint)
-        }
-
-        val nextOffset = chunk.range.end
-        check(nextOffset.byteOffset > offset.byteOffset) {
-          "Snapshot column-count read did not advance from $offset"
-        }
-        offset = nextOffset
-        if (chunk.isComplete) break
-      }
-      return columns
+      return countColumns(snapshot, line, encoding)
     } finally {
       snapshot.close()
     }
@@ -427,11 +395,60 @@ class DefaultEditorFacade(
     if (coordinate.line < 0L || coordinate.line >= snapshot.lineCount || coordinate.column < 0L) {
       return false
     }
-    if (runCatching { snapshot.offsetAt(coordinate) }.isFailure) return false
-    if (allowColumnEqual) return true
-    if (coordinate.column == Long.MAX_VALUE) return false
-    val next = coordinate.copy(column = coordinate.column + 1L)
-    return runCatching { snapshot.offsetAt(next) }.isSuccess
+
+    val columnCount = countColumns(snapshot, coordinate.line, coordinate.encoding)
+    if (columnCount < 0L) return false
+    if (if (allowColumnEqual) coordinate.column > columnCount else coordinate.column >= columnCount) {
+      return false
+    }
+
+    // The logical line bound is checked above. offsetAt additionally rejects positions that split
+    // a UTF-8 scalar or UTF-16 surrogate pair.
+    return runCatching { snapshot.offsetAt(coordinate) }.isSuccess
+  }
+
+  /**
+   * Counts columns from one immutable snapshot without materializing a logical line or document.
+   * Snapshot reads are bounded in UTF-8 bytes and advance only at scalar boundaries.
+   */
+  private suspend fun countColumns(
+    snapshot: com.zerostudio.idea.editor.api.document.DocumentSnapshot,
+    line: Long,
+    encoding: TextCoordinateEncoding,
+  ): Long {
+    if (line < 0L || line >= snapshot.lineCount) return -1L
+    var offset = snapshot.offsetAt(TextCoordinate(line, 0L, TextCoordinateEncoding.UTF8))
+    val documentEnd = TextOffset(snapshot.byteLength)
+    var columns = 0L
+
+    while (offset.byteOffset < documentEnd.byteOffset) {
+      val chunk = snapshot.read(TextRange(offset, documentEnd), COLUMN_SCAN_CHUNK_BYTES)
+      if (chunk.text.isEmpty()) {
+        if (chunk.isComplete) break
+        error("Snapshot returned an empty, incomplete column-count window at $offset")
+      }
+
+      var index = 0
+      while (index < chunk.text.length) {
+        val codePoint = Character.codePointAt(chunk.text, index)
+        if (codePoint == '\r'.code || codePoint == '\n'.code) return columns
+
+        columns += when (encoding) {
+          TextCoordinateEncoding.UTF8 -> utf8CodePointWidth(codePoint).toLong()
+          TextCoordinateEncoding.UTF16 -> Character.charCount(codePoint).toLong()
+          TextCoordinateEncoding.UTF32 -> 1L
+        }
+        index += Character.charCount(codePoint)
+      }
+
+      val nextOffset = chunk.range.end
+      check(nextOffset.byteOffset > offset.byteOffset) {
+        "Snapshot column-count read did not advance from $offset"
+      }
+      offset = nextOffset
+      if (chunk.isComplete) break
+    }
+    return columns
   }
 
   /**
