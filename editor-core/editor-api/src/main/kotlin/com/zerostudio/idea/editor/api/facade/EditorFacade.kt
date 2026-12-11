@@ -383,7 +383,11 @@ class DefaultEditorFacade(
   ): TextRange? {
     if (snapshot.byteLength == 0L || caret.byteOffset > snapshot.byteLength) return null
     val requestedStart = (caret.byteOffset - 256L).coerceAtLeast(0L)
-    val requestedEnd = (caret.byteOffset + 256L).coerceAtMost(snapshot.byteLength)
+    val requestedEnd = if (caret.byteOffset > Long.MAX_VALUE - 256L) {
+      snapshot.byteLength
+    } else {
+      (caret.byteOffset + 256L).coerceAtMost(snapshot.byteLength)
+    }
     val windowStart = alignOffsetBackward(snapshot, requestedStart)
     val windowEnd = alignOffsetForward(snapshot, requestedEnd)
     if (windowStart >= windowEnd) return null
@@ -436,7 +440,7 @@ class DefaultEditorFacade(
     requested: Long,
   ): Long {
     var candidate = requested
-    repeat(3) {
+    repeat(4) {
       if (runCatching {
           snapshot.coordinateAt(TextOffset(candidate), TextCoordinateEncoding.UTF8)
         }.isSuccess
@@ -452,7 +456,7 @@ class DefaultEditorFacade(
     requested: Long,
   ): Long {
     var candidate = requested
-    repeat(3) {
+    repeat(4) {
       if (runCatching {
           snapshot.coordinateAt(TextOffset(candidate), TextCoordinateEncoding.UTF8)
         }.isSuccess
