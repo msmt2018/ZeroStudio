@@ -30,6 +30,7 @@ sealed interface ActionDispatchResult {
   data class Started(val task: ActionTask) : ActionDispatchResult
   data class Joined(val task: ActionTask) : ActionDispatchResult
   data class Dropped(val activeTask: ActionTask) : ActionDispatchResult
+  data class Rejected(val reason: String) : ActionDispatchResult
   data class Replaced(val task: ActionTask, val previous: List<ActionTask>) : ActionDispatchResult
 }
 
@@ -96,6 +97,7 @@ class ActionDispatcher(
     when (admission) {
       is ActionTaskAdmission.Join -> return ActionDispatchResult.Joined(admission.existing)
       is ActionTaskAdmission.Drop -> return ActionDispatchResult.Dropped(admission.existing)
+      is ActionTaskAdmission.Reject -> return ActionDispatchResult.Rejected(admission.reason)
       is ActionTaskAdmission.Start -> {
         admission.replaced.forEach { it.cancel(ActionCancellation.SUPERSEDED) }
         mutableEvents.tryEmit(ActionExecutionEvent.Queued(task.taskId, task.actionId))
