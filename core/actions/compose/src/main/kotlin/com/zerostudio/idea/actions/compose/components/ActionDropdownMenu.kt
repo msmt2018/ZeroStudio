@@ -6,14 +6,17 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.MutableSet
 import androidx.compose.runtime.mutableStateSetOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import com.zerostudio.idea.actions.compose.ActionIconContent
+import com.zerostudio.idea.actions.compose.theme.actionStyle
+import com.zerostudio.idea.actions.compose.theme.toTextStyle
+import com.zerostudio.idea.actions.compose.theme.toComposeOverflow
 import com.zerostudio.idea.actions.core.model.ActionNodeId
 import com.zerostudio.idea.actions.core.model.ActionSurface
-import com.zerostudio.idea.actions.core.tree.ActionDynamicGroupContinuation
+import com.zerostudio.idea.actions.core.tree.DynamicGroupContinuation
 import com.zerostudio.idea.actions.core.tree.ActionTreeSnapshot
 import com.zerostudio.idea.actions.core.tree.ResolvedActionTreeNode
 
@@ -30,7 +33,7 @@ fun ActionDropdownMenu(
     modifier: Modifier = Modifier,
     iconContent: ActionIconContent? = null,
     surface: ActionSurface = ActionSurface.OVERFLOW_MENU,
-    onLoadMore: ((ActionNodeId, ActionDynamicGroupContinuation) -> Unit)? = null,
+    onLoadMore: ((ActionNodeId, DynamicGroupContinuation) -> Unit)? = null,
 ) {
     val expandedSubmenus = remember(snapshot.treeRevision, snapshot.registryVersion) {
         mutableStateSetOf<String>()
@@ -67,10 +70,16 @@ private fun MenuNodes(
             is ResolvedActionTreeNode.Action -> {
                 if (node.state.visible) {
                     val enabled = ancestorsEnabled && node.state.isInteractable
+                    val style = actionStyle(node.definition, surface)
                     DropdownMenuItem(
                         text = {
                             Column {
-                                Text(node.definition.title)
+                                Text(
+                                    text = node.definition.title,
+                                    style = style.toTextStyle(),
+                                    maxLines = style.typography.maxLines,
+                                    overflow = style.typography.overflow.toComposeOverflow(),
+                                )
                                 val supporting = node.state.subtitle
                                     ?: node.definition.subtitle
                                 if (!supporting.isNullOrBlank()) {
@@ -88,7 +97,7 @@ private fun MenuNodes(
                             {
                                 iconContent.Content(
                                     node.definition.icon!!,
-                                    Modifier,
+                                    Modifier.then(Modifier),
                                     null,
                                 )
                             }
