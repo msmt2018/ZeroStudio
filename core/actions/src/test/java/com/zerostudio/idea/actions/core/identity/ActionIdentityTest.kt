@@ -18,6 +18,7 @@
 
 package com.zerostudio.idea.actions.core.identity
 
+import com.zerostudio.idea.actions.core.context.ActionContextId
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
