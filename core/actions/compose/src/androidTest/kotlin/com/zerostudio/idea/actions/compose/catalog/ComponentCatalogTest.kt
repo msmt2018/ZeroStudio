@@ -131,7 +131,9 @@ class ComponentCatalogTest {
         val catalog = ActionComponentCatalog.standard()
 
         assertNotNull(catalog.find(ActionComponentId("action.dropdown-menu")))
-        assertEquals(1, catalog.forSurface(ActionSurface.SELECTION_TOOLBAR).size)
+        assertNotNull(catalog.find(ActionComponentId("action.confirmation-dialog")))
+        assertNotNull(catalog.find(ActionComponentId("action.dispatched-selection-toolbar")))
+        assertEquals(2, catalog.forSurface(ActionSurface.SELECTION_TOOLBAR).size)
         assertEquals(
             ActionComponentValidation.TEST_SOURCE_PRESENT,
             catalog.search("ActionCommandPalette").single().validation,
