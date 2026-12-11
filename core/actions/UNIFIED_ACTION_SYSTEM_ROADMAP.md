@@ -1,6 +1,6 @@
 # Unified Action System — 实施路线图与验收标准
 
-> 当前状态：分阶段实施中；PR #600 已合并至 `main`。仅对源码与验证均有证据的阶段更新状态。  
+> 当前状态：分阶段实施中；PR #600 与 PR #612 已合并至 `main`。仅对源码与验证均有证据的阶段更新状态。  
 > 基线：旧实现静态审查见 [CORE_ACTIONS_REVIEW.md](./CORE_ACTIONS_REVIEW.md)。
 
 ## 1. 实施原则
