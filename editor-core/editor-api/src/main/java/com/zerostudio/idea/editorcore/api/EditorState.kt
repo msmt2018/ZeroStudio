@@ -8,9 +8,16 @@ public data class EditorSessionState(
   public val caret: EditorCaret,
   public val isDirty: Boolean,
   public val isReadOnly: Boolean,
+  public val failure: EditorSessionFailure? = null,
 ) {
   init {
     require(documentRevision >= 0L) { "documentRevision must be non-negative" }
+    require(failure == null || lifecycle == EditorSessionLifecycle.FAILED) {
+      "failure details are only valid while the session is FAILED"
+    }
+    require(failure == null || failure.documentRevision <= documentRevision) {
+      "failure revision cannot be newer than the session revision"
+    }
   }
 }
 

@@ -11,6 +11,7 @@ Production public contracts for the ZeroStudio editor engine. This module define
 - Optimistic-concurrency single-edit requests and atomic multi-edit transaction contracts.
 - Revision-captured save requests, structured save outcomes and persistence extension capability.
 - Explicit transaction rejection outcomes; implementations must not partially apply a rejected transaction.
+- Engine resource budgets, per-session policy and validated lifecycle transition semantics.
 
 ## Transaction contract
 
@@ -23,5 +24,7 @@ A committed transaction reports one resulting revision and its aggregate affecte
 `SaveableEditorSession` exposes suspendable save operation using a captured expected revision, optional destination URI and explicit byte-metadata/atomic-replacement options. Results distinguish successful persistence (including persisted revision, bytes written and whether concurrent edits leave the document dirty), policy rejection, and classified persistence failure.
 
 The contract requires large-file implementations to use streaming writes and forbids materializing the complete logical document to fulfill a save. Actual provider, encoding, byte-preservation and persistence implementation belongs in the IO/orchestration modules.
+
+`EditorEngineConfiguration` defines bounded page residency, read-window, transaction, undo-history and concurrent-I/O budgets. `EditorSessionOptions` may tighten (never widen) engine limits. `EditorSessionLifecycle.canTransitionTo` defines the legal lifecycle graph; `EditorSessionFailure` carries revision-tagged failure state without exposing implementation internals.
 
 Implementations are supplied by the editor-core orchestration layer. Public contracts must remain presentation-independent and must not require Compose types.

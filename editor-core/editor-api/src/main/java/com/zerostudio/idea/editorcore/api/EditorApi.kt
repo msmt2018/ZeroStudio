@@ -12,7 +12,13 @@ import java.util.UUID
 public interface EditorEngine : Closeable {
   public val engineInfo: EditorEngineInfo
 
-  public fun createSession(document: EditorDocumentDescriptor): EditorSession
+  /** Immutable resource policy applied to sessions created by this engine. */
+  public val configuration: EditorEngineConfiguration
+
+  public fun createSession(
+    document: EditorDocumentDescriptor,
+    options: EditorSessionOptions = EditorSessionOptions(),
+  ): EditorSession
 
   public fun getSession(sessionId: EditorSessionId): EditorSession?
 
@@ -33,6 +39,7 @@ public interface EditorSession : Closeable {
   public val document: EditorDocumentDescriptor
   public val textDocument: EditorDocumentModel
   public val state: EditorSessionState
+  public val options: EditorSessionOptions
 
   /** Listener registration is scoped to this session; close the returned handle to unregister. */
   public fun addListener(listener: EditorSessionListener): Closeable
