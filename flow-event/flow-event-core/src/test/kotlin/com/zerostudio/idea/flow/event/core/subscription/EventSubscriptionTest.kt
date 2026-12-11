@@ -1,0 +1,98 @@
+package com.zerostudio.idea.flow.event.core.subscription
+
+import com.zerostudio.idea.flow.event.core.api.Event
+import com.zerostudio.idea.flow.event.core.api.EventTopic
+import com.zerostudio.idea.flow.event.core.delivery.DeliveryResult
+import com.zerostudio.idea.flow.event.core.error.EventErrorHandler
+import com.zerostudio.idea.flow.event.core.error.SubscriberFailureAction
+import com.zerostudio.idea.flow.event.core.internal.InMemoryEventBus
+import com.zerostudio.idea.flow.event.core.model.EventMetadata
+import com.zerostudio.idea.flow.event.core.model.ScopeId
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.yield
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class EventSubscriptionTest {
+  private data class Signal(val value: Int) : Event
+
+  @Test
+  fun managedSubscriptionDispatchesAndRegistryReleasesIt() = runBlocking {
+    val bus = InMemoryEventBus()
+    val topic = EventTopic.of<Signal>("subscription.signal")
+    val scopeId = ScopeId("project:subscription")
+    val parent = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    val registry = SubscriptionRegistry()
+    val received = CompletableDeferred<Int>()
+
+    bus.subscribe(topic, scopeId, parent, registry) { received.complete(it.payload.value) }
+    awaitSubscribers(bus, topic, scopeId)
+    assertEquals(
+      DeliveryResult.Accepted(1),
+      bus.publish(topic, Signal(27), EventMetadata(source = "test", scopeId = scopeId)),
+    )
+    assertEquals(27, withTimeout(2_000) { received.await() })
+
+    registry.close()
+    awaitNoSubscribers(bus, topic, scopeId)
+    parent.cancel()
+    bus.close()
+  }
+
+  @Test
+  fun continuePolicyHandlesFailureAndKeepsSubscriptionActive() = runBlocking {
+    val bus = InMemoryEventBus()
+    val topic = EventTopic.of<Signal>("subscription.failure")
+    val scopeId = ScopeId("project:failure")
+    val parent = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    val registry = SubscriptionRegistry()
+    val failureSeen = CompletableDeferred<Unit>()
+    val received = CompletableDeferred<Int>()
+
+    bus.subscribe(
+      topic,
+      scopeId,
+      parent,
+      registry,
+      SubscriptionOptions(
+        name = "resilient",
+        errorHandler = EventErrorHandler {
+          failureSeen.complete(Unit)
+          SubscriberFailureAction.CONTINUE
+        },
+      ),
+    ) {
+      if (it.payload.value == 1) error("handler failure")
+      received.complete(it.payload.value)
+    }
+    awaitSubscribers(bus, topic, scopeId)
+
+    bus.publish(topic, Signal(1), EventMetadata(source = "test", scopeId = scopeId))
+    withTimeout(2_000) { failureSeen.await() }
+    bus.publish(topic, Signal(2), EventMetadata(source = "test", scopeId = scopeId))
+    assertEquals(2, withTimeout(2_000) { received.await() })
+
+    registry.close()
+    parent.cancel()
+    bus.close()
+  }
+
+  private suspend fun awaitSubscribers(bus: InMemoryEventBus, topic: EventTopic<Signal>, scopeId: ScopeId) {
+    withTimeout(2_000) {
+      while (bus.subscriberCount(topic, scopeId) == 0) yield()
+    }
+  }
+
+  private suspend fun awaitNoSubscribers(bus: InMemoryEventBus, topic: EventTopic<Signal>, scopeId: ScopeId) {
+    withTimeout(2_000) {
+      while (bus.subscriberCount(topic, scopeId) != 0) yield()
+    }
+  }
+}

@@ -1,0 +1,62 @@
+package com.zerostudio.idea.flow.event.core.subscription
+
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.yield
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class SubscriptionRegistryTest {
+  @Test
+  fun closeCancelsOwnedJobsAndIsIdempotent() = runBlocking {
+    val registry = SubscriptionRegistry()
+    val started = CompletableDeferred<Unit>()
+    val job = launch {
+      started.complete(Unit)
+      kotlinx.coroutines.awaitCancellation()
+    }
+    registry.register(job)
+    started.await()
+    assertEquals(1, registry.activeCount)
+
+    registry.close()
+    registry.close()
+    job.join()
+
+    assertTrue(registry.isClosed)
+    assertEquals(0, registry.activeCount)
+    assertTrue(job.isCancelled)
+  }
+
+  @Test
+  fun cancelAllKeepsRegistryReusable() = runBlocking {
+    val registry = SubscriptionRegistry()
+    val first = launch { kotlinx.coroutines.awaitCancellation() }
+    registry.register(first)
+    registry.cancelAll()
+    first.join()
+
+    assertFalse(registry.isClosed)
+    val second = launch { kotlinx.coroutines.awaitCancellation() }
+    registry.register(second)
+    yield()
+    assertEquals(1, registry.activeCount)
+    registry.close()
+    second.cancelAndJoin()
+  }
+
+  @Test
+  fun registrationAfterCloseCancelsJobImmediately() = runBlocking {
+    val registry = SubscriptionRegistry()
+    registry.close()
+    val job = Job()
+    registry.register(job)
+    assertTrue(job.isCancelled)
+    assertEquals(0, registry.activeCount)
+  }
+}
