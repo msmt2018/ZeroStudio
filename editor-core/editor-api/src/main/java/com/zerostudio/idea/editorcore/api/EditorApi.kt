@@ -16,35 +16,55 @@ public interface EditorEngine : Closeable {
 
   public fun getSession(sessionId: EditorSessionId): EditorSession?
 
+  /** Returns a snapshot of active sessions, not mutable engine internals. */
   public fun sessions(): List<EditorSessionInfo>
 
   override fun close()
 }
 
+/**
+ * A document-scoped editing session.
+ *
+ * [textDocument] is the authoritative document access contract. The descriptor
+ * and state are immutable observations and may become stale after edits.
+ */
 public interface EditorSession : Closeable {
   public val id: EditorSessionId
   public val document: EditorDocumentDescriptor
+  public val textDocument: EditorDocumentModel
   public val state: EditorSessionState
 
+  /** Listener registration is scoped to this session; close the returned handle to unregister. */
   public fun addListener(listener: EditorSessionListener): Closeable
+
+  /** Dispatches an operation against the session's current document state. */
   public fun dispatch(operation: EditorOperation): EditorOperationResult
 
   override fun close()
 }
 
 public fun interface EditorSessionListener {
+  /** Notifications may be delivered asynchronously; consumers should use revision ordering. */
   public fun onStateChanged(sessionId: EditorSessionId, state: EditorSessionState)
 }
 
 @JvmInline
 public value class EditorSessionId(public val value: String) {
+  public init {
+    require(value.isNotBlank()) { "session id must not be blank" }
+  }
+
   public companion object {
     public fun newId(): EditorSessionId = EditorSessionId(UUID.randomUUID().toString())
   }
 }
 
 @JvmInline
-public value class EditorDocumentId(public val value: String)
+public value class EditorDocumentId(public val value: String) {
+  public init {
+    require(value.isNotBlank()) { "document id must not be blank" }
+  }
+}
 
 public data class EditorDocumentDescriptor(
   public val id: EditorDocumentId,
