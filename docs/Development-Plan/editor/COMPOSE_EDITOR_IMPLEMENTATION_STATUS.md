@@ -106,3 +106,22 @@ After the bounded Sora window host commit, the GitHub connector returned no push
 - PR #590 still reports a dirty merge state; this work did not merge or force-push the branch.
 
 The validation workflow is `.github/workflows/editor-core-validation.yml`. It includes editor-api, editor-compose, sora-editor, editor-analysis, document storage/paging and LSP4J verification tasks.
+
+
+## 2026-12-11 architecture update — Sora CodeEditor Compose host
+
+The earlier native-Compose BasicTextField implementation direction is superseded by the explicit production requirement to reuse the existing Sora widget rather than rebuild an editor control.
+
+Implemented on branch feat/sora-codeeditor-compose-api:
+
+- Added editor-api/widget/EditorWidgetConfiguration as the stable configuration contract.
+- Added editor-compose/SoraCodeEditor, which hosts the actual io.github.rosemoe.sora.widget.CodeEditor through AndroidView.
+- Added SoraCodeEditorState, a lifecycle-aware handle that exposes the actual Sora CodeEditor and delegates focus, text, selection, undo/redo and language operations directly to it.
+- Mapped editable state, word wrap, line numbers, pinned line numbers, current-line/current-block/bracket highlighting, tab width, text sizing, line spacing, ligatures, scrollbars, line-number panel, font features and input type to Sora public methods.
+- Added API configuration validation tests.
+- Removed the competing BasicTextField-based Compose editor and its dedicated state implementation/tests.
+- Preserved the dependency direction editor-compose -> sora-editor -> editor-api; the CodeEditor-dependent wrapper cannot live inside editor-api without creating a Gradle cycle.
+
+Large-file constraint remains unchanged: Piece Tree is authoritative; Sora receives only a bounded, version-bound Content projection. Passing a full 100 MiB document through initialText is prohibited.
+
+Verification is pending. No Gradle compile, unit-test, instrumentation or 100 MiB device result is claimed until the corresponding workflow/device run completes. The new host is a real production wrapper around Sora, not a Demo/Sample implementation.
