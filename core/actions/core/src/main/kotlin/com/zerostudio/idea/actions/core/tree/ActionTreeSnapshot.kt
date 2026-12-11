@@ -3,45 +3,64 @@ package com.zerostudio.idea.actions.core.tree
 import com.zerostudio.idea.actions.core.model.ActionContextId
 import com.zerostudio.idea.actions.core.model.ActionDefinition
 import com.zerostudio.idea.actions.core.model.ActionId
+import com.zerostudio.idea.actions.core.model.ActionNodeId
 import com.zerostudio.idea.actions.core.model.ActionRevision
 import com.zerostudio.idea.actions.core.model.ActionTreeId
 import com.zerostudio.idea.actions.core.state.ActionState
 import java.util.Collections
 
 sealed interface ResolvedActionTreeNode {
-  val id: com.zerostudio.idea.actions.core.model.ActionNodeId
+  val id: ActionNodeId
   val order: Int
 
   data class Action(
-    override val id: com.zerostudio.idea.actions.core.model.ActionNodeId,
+    override val id: ActionNodeId,
     val definition: ActionDefinition,
     val state: ActionState,
     override val order: Int,
   ) : ResolvedActionTreeNode
 
-  data class Group(
-    override val id: com.zerostudio.idea.actions.core.model.ActionNodeId,
+  class Group(
+    override val id: ActionNodeId,
     val title: String?,
     val enabled: Boolean,
-    val children: List<ResolvedActionTreeNode>,
+    children: Collection<ResolvedActionTreeNode>,
     override val order: Int,
-  ) : ResolvedActionTreeNode
+  ) : ResolvedActionTreeNode {
+    val children: List<ResolvedActionTreeNode> = Collections.unmodifiableList(children.toList())
+    override fun equals(other: Any?): Boolean =
+      other is Group && id == other.id && title == other.title &&
+        enabled == other.enabled && children == other.children && order == other.order
+    override fun hashCode(): Int = listOf(id, title, enabled, children, order).hashCode()
+    override fun toString(): String =
+      "Group(id=" + id + ", title=" + title + ", enabled=" + enabled +
+        ", children=" + children + ", order=" + order + ")"
+  }
 
-  data class Submenu(
-    override val id: com.zerostudio.idea.actions.core.model.ActionNodeId,
+  class Submenu(
+    override val id: ActionNodeId,
     val title: String,
     val enabled: Boolean,
-    val children: List<ResolvedActionTreeNode>,
+    children: Collection<ResolvedActionTreeNode>,
     override val order: Int,
-  ) : ResolvedActionTreeNode
+  ) : ResolvedActionTreeNode {
+    val children: List<ResolvedActionTreeNode> = Collections.unmodifiableList(children.toList())
+    override fun equals(other: Any?): Boolean =
+      other is Submenu && id == other.id && title == other.title &&
+        enabled == other.enabled && children == other.children && order == other.order
+    override fun hashCode(): Int = listOf(id, title, enabled, children, order).hashCode()
+    override fun toString(): String =
+      "Submenu(id=" + id + ", title=" + title + ", enabled=" + enabled +
+        ", children=" + children + ", order=" + order + ")"
+  }
 
   data class Separator(
-    override val id: com.zerostudio.idea.actions.core.model.ActionNodeId,
+    override val id: ActionNodeId,
     override val order: Int,
   ) : ResolvedActionTreeNode
 
   data class Header(
-    override val id: com.zerostudio.idea.actions.core.model.ActionNodeId,
+    override val id: ActionNodeId,
     val title: String,
     override val order: Int,
   ) : ResolvedActionTreeNode
