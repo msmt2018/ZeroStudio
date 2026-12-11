@@ -45,8 +45,8 @@ class PieceTreeDocumentFragmentServerTest {
           DocumentVersion(snapshot.version.value + 1L),
         )
         assertEquals(0, server.statistics().cachedPageCount)
-        assertEquals("A😀é\\nZ", firstLease.window.fragments.joinToString("") { it.text })
-        assertEquals("A😀é\\nZ", secondLease.window.fragments.joinToString("") { it.text })
+        assertEquals("A😀é\nZ", firstLease.window.fragments.joinToString("") { it.text })
+        assertEquals("A😀é\nZ", secondLease.window.fragments.joinToString("") { it.text })
 
         firstLease.close()
         secondLease.close()
