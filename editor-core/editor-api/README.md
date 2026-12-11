@@ -25,6 +25,29 @@ This module defines ZeroStudio's editor contracts, including the stable widget c
 | encoding | runtime charset registry, pluggable codec providers, bounded detection reports, BOM detection, safe conversion preview and source/output encoding control |
 | extension | language, command, charset and detector extension points |
 
+## Legacy IEditor contract coverage
+
+The deprecated `:editor:api` `IEditor` contract was compared against the new facade before adding methods. Existing behavior is reused rather than duplicated:
+
+| Legacy API | New editor-core API |
+| --- | --- |
+| `getFile()` | `EditorFacade.getFile()` |
+| `isModified()` | `EditorFacade.isModified()` |
+| `getLineCount()` | `EditorFacade.document.lineCount` / `DocumentSnapshot.lineCount` |
+| `getColumnCount(line)` | `EditorFacade.getColumnCount(line, encoding)` |
+| `setSelection(Position/Range)` | `EditorFacade.setSelection(TextCoordinate/TextRange)` |
+| `setSelectionAround(...)` | `EditorFacade.setSelectionAround(TextCoordinate)` |
+| `getSelectionRange()` | `EditorFacade.getSelectionRange()` |
+| `getCursorPosition()` | `EditorFacade.getCursorPosition(encoding)` |
+| `validateRange()` | `EditorFacade.validateRange()` |
+| `isValidRange/Position/Line/Column()` | Matching `EditorFacade` validation methods |
+| `append()` / `replaceContent()` | Matching version-checked `EditorFacade` mutations |
+| `goToEnd()` | `EditorFacade.goToEnd()` |
+
+`getColumnCount` scans a leased immutable snapshot in bounded 16 KiB windows, stops before CR/LF separators, and reports UTF-8 byte, UTF-16 code-unit or UTF-32 scalar counts. It returns -1 for an invalid line. This avoids flattening a long line or the full document into one string.
+
+The legacy `KEY_FILE` intent-extra constant and Sora `CharPosition` overloads are intentionally not copied: they are Android/legacy-widget integration details, not engine-independent editor contracts. File identity is represented by document metadata; callers needing an Android intent key should define it at the Android integration boundary.
+
 ## Document history
 
 `EditorDocument.history` is the authoritative undo/redo controller. The selected production design is an indexed history sequence plus an integer cursor; the cursor is an implementation detail and is not exposed as a public array index.
