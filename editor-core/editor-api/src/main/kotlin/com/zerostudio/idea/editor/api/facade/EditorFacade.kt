@@ -309,7 +309,7 @@ class DefaultEditorFacade(
     }
   }
 
-  private fun openSnapshot() : com.zerostudio.idea.editor.api.document.DocumentSnapshot {
+  private fun openSnapshot(): com.zerostudio.idea.editor.api.document.DocumentSnapshot {
     checkOpen()
     return document.snapshot()
   }
@@ -381,7 +381,7 @@ class DefaultEditorFacade(
     snapshot: com.zerostudio.idea.editor.api.document.DocumentSnapshot,
     caret: TextOffset,
   ): TextRange? {
-    if (snapshot.byteLength == 0L || caret.byteOffset >= snapshot.byteLength) return null
+    if (snapshot.byteLength == 0L || caret.byteOffset > snapshot.byteLength) return null
     val requestedStart = (caret.byteOffset - 256L).coerceAtLeast(0L)
     val requestedEnd = (caret.byteOffset + 256L).coerceAtMost(snapshot.byteLength)
     val windowStart = alignOffsetBackward(snapshot, requestedStart)
