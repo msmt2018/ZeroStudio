@@ -1,7 +1,6 @@
 package com.zerostudio.idea.actions.core.registry
 
 import com.zerostudio.idea.actions.core.handler.ActionHandler
-import com.zerostudio.idea.actions.core.model.ActionDefinition
 import com.zerostudio.idea.actions.core.model.ActionId
 import com.zerostudio.idea.actions.core.model.ActionProviderId
 import java.util.concurrent.atomic.AtomicBoolean
@@ -15,7 +14,7 @@ import kotlinx.coroutines.flow.asStateFlow
  */
 class DefaultActionRegistry : ActionRegistry {
   private data class Entry(
-    val definition: ActionDefinition,
+    val definition: com.zerostudio.idea.actions.core.model.ActionDefinition,
     val handler: ActionHandler,
     val token: Long,
   )
@@ -28,21 +27,47 @@ class DefaultActionRegistry : ActionRegistry {
 
   override val snapshots: StateFlow<RegistrySnapshot> = mutableSnapshots.asStateFlow()
 
-  override fun register(handler: ActionHandler, mode: RegistrationMode): ActionRegistration {
-    val definition = handler.definition
-    val token = synchronized(lock) {
-      check(!closed) { "ActionRegistry is closed" }
-      val existing = entries[definition.id]
-      check(existing == null || mode == RegistrationMode.REPLACE_EXISTING) {
-        "Action '" + definition.id + "' is already registered"
-      }
-      sequence = Math.incrementExact(sequence)
-      entries[definition.id] = Entry(definition, handler, sequence)
-      publishSnapshot()
-      sequence
+  override fun register(
+    handler: ActionHandler,
+    mode: RegistrationMode,
+  ): ActionRegistration = registerAll(listOf(handler), mode).single()
+
+  override fun registerAll(
+    handlers: Collection<ActionHandler>,
+    mode: RegistrationMode,
+  ): List<ActionRegistration> {
+    val batch = handlers.toList()
+    if (batch.isEmpty()) return emptyList()
+    val ids = batch.map { it.definition.id }
+    require(ids.distinct().size == ids.size) {
+      "A registration batch cannot contain duplicate ActionId values"
     }
-    return RegistrationHandle(definition.id, definition.providerId, token) {
-      unregisterIfOwned(definition.id, token)
+
+    return synchronized(lock) {
+      check(!closed) { "ActionRegistry is closed" }
+      batch.forEach { handler ->
+        val existing = entries[handler.definition.id]
+        check(existing == null || mode == RegistrationMode.REPLACE_EXISTING) {
+          "Action '" + handler.definition.id + "' is already registered"
+        }
+      }
+
+      // Stage all generation numbers before mutating the registry. Overflow or validation
+      // failure therefore cannot leave a partially registered provider.
+      var nextSequence = sequence
+      val staged = batch.map { handler ->
+        nextSequence = Math.incrementExact(nextSequence)
+        Entry(handler.definition, handler, nextSequence)
+      }
+      sequence = nextSequence
+      staged.forEach { entry -> entries[entry.definition.id] = entry }
+      publishSnapshot()
+
+      staged.map { entry ->
+        RegistrationHandle(entry.definition.id, entry.definition.providerId, entry.token) {
+          unregisterIfOwned(entry.definition.id, entry.token)
+        }
+      }
     }
   }
 
@@ -55,14 +80,17 @@ class DefaultActionRegistry : ActionRegistry {
 
   override fun unregisterProvider(providerId: ActionProviderId): Int = synchronized(lock) {
     check(!closed) { "ActionRegistry is closed" }
-    val ids = entries.entries.filter { it.value.definition.providerId == providerId }.map { it.key }
+    val ids = entries.entries
+      .filter { it.value.definition.providerId == providerId }
+      .map { it.key }
     if (ids.isEmpty()) return@synchronized 0
     ids.forEach(entries::remove)
     publishSnapshot()
     ids.size
   }
 
-  override fun find(actionId: ActionId): ActionHandler? = mutableSnapshots.value[actionId]?.handler
+  override fun find(actionId: ActionId): ActionHandler? =
+    mutableSnapshots.value[actionId]?.handler
 
   override fun query(query: ActionQuery): List<ActionHandler> =
     mutableSnapshots.value.query(query).map(RegisteredAction::handler)
@@ -89,7 +117,10 @@ class DefaultActionRegistry : ActionRegistry {
     entries.forEach { (id, entry) ->
       next[id] = RegisteredAction(entry.definition, entry.handler)
     }
-    mutableSnapshots.value = RegistrySnapshot(Math.incrementExact(mutableSnapshots.value.version), next)
+    mutableSnapshots.value = RegistrySnapshot(
+      Math.incrementExact(mutableSnapshots.value.version),
+      next,
+    )
   }
 
   private class RegistrationHandle(
@@ -100,9 +131,11 @@ class DefaultActionRegistry : ActionRegistry {
   ) : ActionRegistration {
     private val closed = AtomicBoolean(false)
     override val isClosed: Boolean get() = closed.get()
+
     override fun close() {
       if (closed.compareAndSet(false, true)) unregister()
     }
+
     override fun toString(): String =
       "ActionRegistration(actionId=" + actionId + ", providerId=" + providerId +
         ", token=" + token + ", closed=" + isClosed + ")"
