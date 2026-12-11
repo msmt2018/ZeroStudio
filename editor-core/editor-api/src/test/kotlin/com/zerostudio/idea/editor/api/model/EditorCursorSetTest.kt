@@ -121,6 +121,10 @@ class EditorCursorSetTest {
     assertEquals(TextOffset(4), moved.primary.active)
     assertEquals(TextOffset(8), moved[secondary.id]?.caret)
 
+    val extending = moved.move(primary.id, TextOffset(6), extendSelection = true)
+    assertEquals(TextOffset(4), extending.primary.anchor)
+    assertEquals(TextOffset(6), extending.primary.active)
+
     val extended = moved.select(primary.id, TextOffset(1), TextOffset(6))
     assertEquals(TextOffset(1), extended.primary.anchor)
     assertEquals(TextOffset(6), extended.primary.active)
@@ -141,6 +145,7 @@ class EditorCursorSetTest {
       set.move(EditorCursorId("missing"), TextOffset(1))
     }
   }
+
   @Test
   fun documentEditMappingPreservesCursorIdentityAndSelectionDirection() {
     val primary = cursor("primary", 12, 4)
