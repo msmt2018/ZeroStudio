@@ -101,6 +101,7 @@ class ActionDynamicGroupResolverTest {
 
     val second = resolver.resolveNextPage(
       continuation!!,
+      tree,
       context,
       actions.snapshots.value,
       providers.snapshot(),
@@ -368,6 +369,7 @@ class ActionDynamicGroupResolverTest {
       runBlocking {
         ActionTreeResolver().resolveNextPage(
           continuation,
+          tree,
           changedContext,
           actions.snapshots.value,
           providers.snapshot(),
