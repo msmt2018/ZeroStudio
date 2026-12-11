@@ -25,7 +25,7 @@
 | 6. Presentation Tokens | 完整样式主题模型 | Icon/Text/Layout/Color/Shape/Motion tokens | Token 到 Renderer 映射测试通过 |
 | 7. Compose Renderer | Material3 组件族 | Toolbar/Menu/Palette/Rail/Sheet/Dialog | Compose UI 测试通过 |
 | 8. Feature Migration | 迁移业务 Provider | Editor/Project/File/Build/Terminal 等 | 主要调用方无旧 API 依赖 |
-| 9. Legacy Retirement | 删除旧绑定 | 删除 Legacy 以外的旧 API 和依赖 | 全仓搜索清零或有明确豁免 |
+| 9. Old API Retirement | 删除旧绑定 | 删除全部旧 Action API、兼容包装和不再需要的依赖 | 全仓搜索清零或有明确豁免 |
 | 10. Hardening | 性能与稳定性 | Benchmark、压力测试、恢复测试 | 达到项目设定阈值 |
 
 ## 3. 阶段详细任务
@@ -172,7 +172,7 @@
 
 **验收**：主要业务操作不再直接引用旧 ActionItem/ActionData/ActionsRegistry；行为回归通过。
 
-### Phase 9 — Legacy Retirement
+### Phase 9 — Old API Retirement
 
 - 移除旧 Registry 强制转换。
 - 移除核心对 Menu/MenuItem/Drawable/View/Fragment 的直接依赖。
