@@ -22,6 +22,7 @@ internal sealed interface ActionTaskAdmission {
   data class Start(val replaced: List<ActionTask>) : ActionTaskAdmission
   data class Join(val existing: ActionTask) : ActionTaskAdmission
   data class Drop(val existing: ActionTask) : ActionTaskAdmission
+  data class Reject(val reason: String) : ActionTaskAdmission
 }
 
 /**
@@ -33,13 +34,19 @@ internal sealed interface ActionTaskAdmission {
  */
 class ActionTaskRegistry(
   private val maxRetainedTasks: Int = 512,
+  private val maxActiveTasks: Int = 256,
 ) {
   private val lock = Any()
   private val retained = LinkedHashMap<ActionTaskId, ActionTask>()
   private val active = LinkedHashMap<ActionExecutionKey, LinkedHashMap<ActionTaskId, ActionTask>>()
   private val mutableTasks = MutableStateFlow<List<ActionTask>>(emptyList())
 
-  init { require(maxRetainedTasks > 0) }
+  init {
+    require(maxRetainedTasks > 0)
+    require(maxActiveTasks > 0)
+  }
+
+  val activeCount: Int get() = synchronized(lock) { active.values.sumOf { it.size } }
 
   /** A stable list of retained task handles; collect each task's state for live status updates. */
   val tasks: StateFlow<List<ActionTask>> = mutableTasks.asStateFlow()
@@ -89,6 +96,12 @@ class ActionTaskRegistry(
 
     retained[task.taskId] = task
     val replaced = if (policy == ActionConcurrencyPolicy.REPLACE) existing else emptyList()
+    val currentActiveCount = active.values.sumOf { it.size } - replaced.size
+    if (currentActiveCount >= maxActiveTasks) {
+      return@synchronized ActionTaskAdmission.Reject(
+        "Action task capacity reached ($maxActiveTasks active tasks)"
+      )
+    }
     if (replaced.isNotEmpty()) active.remove(key)
     active.getOrPut(key) { LinkedHashMap() }[task.taskId] = task
     trimHistory()
