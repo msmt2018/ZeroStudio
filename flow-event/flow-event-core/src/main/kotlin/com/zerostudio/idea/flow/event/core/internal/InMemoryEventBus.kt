@@ -79,6 +79,7 @@ public class InMemoryEventBus(
     event: T,
     metadata: EventMetadata,
   ): DeliveryResult {
+    validateMetadataSchema(topic, metadata)
     val lookup = lookupForPublish(topic, metadata.scopeId)
     if (lookup.closed) return DeliveryResult.Rejected(RejectionReason.CLOSED)
     val stream = lookup.stream ?: return DeliveryResult.NoSubscribers
