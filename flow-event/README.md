@@ -5,8 +5,8 @@ This directory contains the planned Kotlin Flow event infrastructure. Module cre
 ## Current implementation status
 
 - **P0 legacy-system audit:** tracked in [PR #593](https://github.com/msmt2018/ZeroStudio/pull/593). The audit still has outstanding exhaustive local scan, lifecycle runtime verification, and build-baseline tasks.
-- **P1 core:** typed topic identity, event metadata/envelope, publisher/subscriber contracts, delivery result and buffer policy, and a scope-partitioned in-memory SharedFlow implementation are under development in the dedicated feature branch.
-- **P1 contract tests added:** scope isolation, multi-collector broadcast, rendezvous and full-buffer rejection, closed-bus publish rejection, collector cancellation/subscription-count cleanup, active upstream completion on close, release of a publisher suspended by a slow downstream collector, concurrent-publisher ordering and contiguous per-partition sequences. These tests are not claimed as executed until CI/build evidence is attached.
+- **P1 core:** the dedicated feature branch now contains typed topics, metadata/envelopes, partitioned SharedFlow delivery, hierarchical scope matching, dispatcher policies, subscriber failure handling, managed subscription handles/registry, and idempotent registry shutdown.
+- **P1 contract tests:** cover scoped delivery, multi-collector broadcast, buffer admission, close/backpressure behavior, publication ordering, subscription cancellation/registry ownership, scope matching, and subscriber failure continuation. The latest core CI run for the initial core foundation passed; the newly added subscription/scope tests require a fresh CI run.
 - **Not implemented:** durable storage, acknowledgements, retry, replay, persistent journal, Android lifecycle/Compose adapters, business-domain contracts, legacy EventBus migration, diagnostics/benchmark modules.
 
 ## Core semantics
