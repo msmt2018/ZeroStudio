@@ -256,6 +256,21 @@
 
 ## 7. 当前状态记录
 
+截至 `refactor/core-actions-production-core` 分支：
+
+- 已新增强类型身份、不可变 Action Definition/Context/Parameters/Result 契约。
+- 已新增 Context 隔离的 StateFlow ActionStateStore，并拒绝过期状态覆盖。
+- 已新增线程安全 Registry、Provider 范围注销、显式替换和不可变 RegistrySnapshot。
+- 已新增 Owner-scoped 协程执行基础、调度策略、任务状态、取消语义和执行前状态校验。
+- 已新增 Core Contract、Registry 并发、StateStore、Execution 自动化测试源码。
+- 已补充 `IMPLEMENTATION_STATUS.md`，记录实现范围与未完成项。
+
+**验证门槛尚未满足：** 当前没有可确认的 Gradle 构建和测试通过结果；不能将 Phase 1–3 标记为验收完成。必须先运行 actions 单测、actions assemble、core/app 编译和 Release/R8 验证。
+
+旧 API 文件仍在原路径，因为 core/app 等调用方尚未迁移。它们只作为迁移期间的现存依赖，不得用于新增功能。迁移完成后统一删除旧实现及相关 UI 依赖。
+
+后续仍需完成 TaskRegistry、并发去重/排队策略、超时与事件流、Action Tree/Resolver、Navigation Host、Presentation/Compose Renderer、全部 Feature Provider 迁移及旧 API 清退。详细清单见 [IMPLEMENTATION_STATUS.md](./IMPLEMENTATION_STATUS.md)。
+
 截至本计划编写时：
 - 已有旧实现静态评审文档。
 - 已完成目标架构、样式/交互规范、源码地图和路线图文档。
