@@ -121,7 +121,7 @@ sealed interface EditorInputEvent {
   ) : EditorInputEvent
 
   data class Paste(
-    val text: CharSequence,
+    val text: String,
     override val source: InputSource = InputSource.CLIPBOARD,
   ) : EditorInputEvent
 
