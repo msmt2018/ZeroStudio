@@ -3,6 +3,7 @@ package com.zerostudio.idea.editor.api.input
 import com.zerostudio.idea.editor.api.features.KeyModifier
 import com.zerostudio.idea.editor.api.model.EditorCursorSet
 import com.zerostudio.idea.editor.api.model.TextOffset
+import java.util.LinkedHashSet
 
 enum class InputSource { SOFT_IME, HARDWARE_KEYBOARD, CLIPBOARD, ACCESSIBILITY, PROGRAMMATIC, POINTER }
 enum class KeyAction { DOWN, UP, MULTIPLE }
