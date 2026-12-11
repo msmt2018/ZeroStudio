@@ -39,7 +39,7 @@ public class SubscriptionRegistry : AutoCloseable {
     }
 
     job.invokeOnCompletion { release(cancel = false) }
-    return SubscriptionHandle { release(cancel = true) }
+    return JobSubscriptionHandle(job) { release(cancel = true) }
   }
 
   /** Cancels all current subscriptions but permits subsequent registrations. */
