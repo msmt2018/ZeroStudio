@@ -1,7 +1,7 @@
 # ZeroStudio Flow Event — 全场景开发计划与源码地图
 
 > 状态：实施中（P0 审计未关闭；P1 Core 处于 Draft PR #597，尚未完成验收）
-> 实施记录（2026-12-12）：P1 已有 Kotlin/JVM Core、精确 Topic/Scope 广播、托管订阅、基础 Scope/Registry 和可复用 SharedEventStream；本轮补齐 SharedFlow stream 配置/投递结果，并增加 Topic schemaVersion 与 metadata 一致性校验。当前仍缺 State/Channel stream、Factory、dispatch/error/util 完整层，以及 Registry 到总线路由的集成；专项 CI 正在验证当前 head。
+> 实施记录（2026-12-12）：P1 已有 Kotlin/JVM Core、Topic/Scope 广播、托管订阅、可复用 SharedEventStream，以及 Registry 驱动的 EventScope 层级路由。本轮增加显式 ScopedEventBus/ScopedDeliveryResult、父级后代订阅、独立作用域分区、多层级扇出、部分 tryPublish 结果和结构化订阅句柄；新增端到端路由、兼容精确路由、生命周期及部分投递测试。当前仍缺 State/Channel stream、Factory、dispatch/error/util 完整层及完整并发/压力验收；当前 head 的专项 CI 尚待完成。
 > 目标：为 ZeroStudio 建立统一、强类型、可组合、可观测、可测试的 Kotlin Flow 事件基础设施，覆盖 IDE 当前业务与未来扩展场景。
 > 约束：简单场景保持简单；复杂场景按需引入隔离、背压、顺序、持久化和恢复能力。事件系统不替代 UI 回调、Repository、数据库事务、任务执行器或 IPC。
 
@@ -382,6 +382,7 @@ api/
   [x] EventStream.kt
   [x] EventTopic.kt              # 含 eventClass + schemaVersion
   [x] EventSubscription.kt
+  [x] ScopedEventBus.kt             # EventScope-aware publish/subscribe 与部分扇出结果
 model/
   [x] EventEnvelope.kt
   [x] EventMetadata.kt
@@ -392,7 +393,7 @@ scope/
   [x] EventScope.kt
   [x] EventScopeId.kt
   [x] EventScopeType.kt
-  [x] EventScopeMatcher.kt       # 已实现基础匹配；尚未接入总线路由
+  [x] EventScopeMatcher.kt       # 已接入 Registry 路由；按 ScopeId ancestry 匹配
 stream/
   [x] SharedEventStream.kt
   [ ] StateEventStream.kt
@@ -413,9 +414,9 @@ dispatch/
   [ ] EventDispatchers.kt
   [ ] EventDispatchResult.kt
 subscription/
-  [x] SubscriptionHandle.kt
+  [x] SubscriptionHandle.kt         # 支持 EventScope 层级订阅及结构化生命周期
   [x] SubscriptionOptions.kt
-  [x] SubscriptionRegistry.kt     # 独立只读快照索引；尚未接入 InMemoryEventBus
+  [x] SubscriptionRegistry.kt     # 已接入 InMemoryEventBus，按 Topic + EventScope + MatchMode 路由
 error/
   [ ] EventErrorHandler.kt
   [ ] EventDeliveryException.kt
@@ -424,7 +425,7 @@ util/
   [ ] FlowExtensions.kt
   [ ] EventValidation.kt
 internal/
-  [x] InMemoryEventBus.kt         # 当前按精确 ScopeId 分区，不做层级 Scope 路由
+  [x] InMemoryEventBus.kt         # Registry 层级路由；独立分区背压/序列；旧 ScopeId API 保持精确匹配
 ```
 
 模块构建文件：`flow-event/flow-event-core/build.gradle.kts`（Kotlin/JVM，导出仓库 Version Catalog 中的 Coroutines Core）。
@@ -438,6 +439,7 @@ internal/
 [x] scope/EventScopeMatcherTest.kt
 [x] subscription/SubscriptionOptionsTest.kt
 [x] subscription/SubscriptionRegistryTest.kt
+[x] internal/ScopedEventBusTest.kt
 [x] stream/SharedEventStreamTest.kt
 ```
 
@@ -764,13 +766,13 @@ include(
 
 - 总体架构、18 个业务域、模块职责和源码地图已形成基线。
 - P0 已完成 GitHub 代码索引层面的初步盘点；详细审计见 `flow-event/audit/P0_EVENTBUS_AUDIT.md`。本地全仓 exhaustive scan、运行时生命周期验证、generated source/注解处理器核验和构建基线仍未完成，P0 不得标记关闭。
-- P1 Core 已在 `feat/flow-event-p1-core-mainline` / Draft PR #597 中建立 Kotlin/JVM 模块。当前包含类型化 EventTopic（含 schemaVersion）、Envelope/Metadata、精确 Topic/Scope 分区 SharedFlow 总线、显式投递结果、托管订阅句柄/选项/Registry，以及可复用 SharedEventStream。
+- P1 Core 已在 `feat/flow-event-p1-core-mainline` / Draft PR #597 中建立 Kotlin/JVM 模块。当前包含类型化 EventTopic（含 schemaVersion）、Envelope/Metadata、精确 Topic/Scope 分区 SharedFlow 总线、显式投递结果、托管订阅句柄/选项/Registry、可复用 SharedEventStream，以及显式 EventScope-aware ScopedEventBus。
 - 本轮增加的 schema 契约：Topic ID 绑定 payload class 与 schemaVersion；publish/tryPublish 要求 EventMetadata.schemaVersion 与 Topic 一致；不同 Scope 中仍有活动 partition 时禁止同一 Topic ID 使用不同 schema。当前新增测试覆盖该约束。
-- `SubscriptionRegistry` 与 `EventScopeMatcher` 仍未接入 `InMemoryEventBus`，因此层级 Scope 只完成基础模型/独立索引，不能宣称端到端层级投递。
-- 当前缺口：StateEventStream、ChannelEventStream、EventStreamFactory、dispatch/error/util 层，以及 P1 全部并发、生命周期和长时压力验收。P1 不得标记完成或用于旧业务迁移。
+- `SubscriptionRegistry` 已接入 `InMemoryEventBus`：订阅分区按 topic/scope/match mode 注册，事件按 EventScope ancestry 最近作用域优先路由；SELF_AND_DESCENDANTS 覆盖任意深度后代，EXACT 保持隔离。旧 `ScopeId` API 继续仅做精确作用域匹配。
+- 当前缺口：StateEventStream、ChannelEventStream、EventStreamFactory、dispatch/error/util 层，以及 P1 全部并发、生命周期和长时压力验收。新增 `ScopedDeliveryResult.PartiallyAccepted` 明确表达 tryPublish 的跨分区部分接纳；普通 `DeliveryResult` 的旧精确路由不暴露该状态。P1 仍不得标记完成或用于旧业务迁移。
 - 旧 Greenrobot EventBus、Sora EventManager、ChatAI AppEventBus、ProjectFlowBus 和各专用 Listener/Flow 均未迁移或删除。
 
-下一步顺序：关闭 P0 剩余本地审计项并核实 Gradle/Version Catalog/Convention Plugins；P1 Draft 期间继续补齐 Core 源码地图、契约测试和当前主线集成验证；P0 关闭且 P1 完成 CI、审查和验收后，再进入 P2 定义当前真实业务契约。不要批量生成 18 个业务域的空事件类，也不要提前迁移旧业务。
+下一步顺序：继续补齐 P1 的 State/Channel stream、Factory、dispatch/error/util 源码及其契约测试；针对 Registry 路由补充 scope topology 冲突、并发取消/关闭竞态、压力和基准验证。并行关闭 P0 剩余本地审计项并核实 Gradle/Version Catalog/Convention Plugins。P0 关闭且 P1 完成 CI、审查和验收后，再进入 P2 定义当前真实业务契约。不要批量生成 18 个业务域的空事件类，也不要提前迁移旧业务。
 
 
 ## 14. 专属开发分支与 Pull Request 规范
