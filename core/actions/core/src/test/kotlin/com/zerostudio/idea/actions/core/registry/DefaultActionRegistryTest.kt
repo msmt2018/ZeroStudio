@@ -51,7 +51,7 @@ class DefaultActionRegistryTest {
 
   @Test fun providerRemovalIsScoped() {
     val registry = DefaultActionRegistry()
-    registry.register(handler("editor.undo", "editor.core"))
+    val editorUndo = registry.register(handler("editor.undo", "editor.core"))
     registry.register(handler("editor.redo", "editor.core"))
     registry.register(handler("file.save", "file.core"))
     assertEquals(2, registry.unregisterProvider(ActionProviderId("editor.core")))
