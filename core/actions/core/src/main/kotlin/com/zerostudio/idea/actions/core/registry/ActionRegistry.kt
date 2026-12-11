@@ -15,6 +15,11 @@ interface ActionRegistration : AutoCloseable {
 interface ActionRegistry : AutoCloseable {
   val snapshots: StateFlow<RegistrySnapshot>
   fun register(handler: ActionHandler, mode: RegistrationMode = RegistrationMode.REJECT_DUPLICATE): ActionRegistration
+  /** Registers a provider's complete action set atomically and publishes one registry snapshot. */
+  fun registerAll(
+    handlers: Collection<ActionHandler>,
+    mode: RegistrationMode = RegistrationMode.REJECT_DUPLICATE,
+  ): List<ActionRegistration>
   fun unregister(actionId: ActionId): Boolean
   fun unregisterProvider(providerId: ActionProviderId): Int
   fun find(actionId: ActionId): ActionHandler?
