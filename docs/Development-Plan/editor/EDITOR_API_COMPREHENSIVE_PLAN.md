@@ -874,3 +874,10 @@ Add/complete validated settings for tabSize, insertSpaces, detectIndentation, wo
 Completion labels remain separate: SPEC, CONTRACT/API, IMPLEMENTED, BUILD, UNIT_TEST, INSTRUMENTED, DEVICE and PERF. A feature may advance only when its required evidence exists; source declarations alone are not implementation proof.
 
 See [Editor Core source file map](./EDITOR_SOURCE_FILE_MAP.md) for responsibility-to-source navigation. Update that map whenever implementation paths or module ownership change.
+
+
+## 2026-12-11 main-branch update — Reactive session API
+
+`EditorSession` now exposes a read-only `StateFlow<EditorState>` for lifecycle-aware state observation. `state` is derived from the current flow value. The API publishes `kotlinx-coroutines-core` as an API dependency because `StateFlow` is part of the public signature. Legacy listener semantics are documented separately from the flow: listeners receive subsequent updates only; state flow provides the current initial value; callbacks are serialized and ordered, dispatched after publication/outside mutation locks, isolate listener failures, and queue reentrant updates. Closing subscriptions is idempotent; closing a session freezes its final state without completing the StateFlow.
+
+This is a contract/API addition only. It does not implement an EditorSession runtime, a domain event bus, or a Compose collector. Discrete events remain the responsibility of `editor-event`. The synchronous `state` projection is covered by the editor-api unit test; overall BUILD/UNIT_TEST status remains pending the exact current-head workflow run.
