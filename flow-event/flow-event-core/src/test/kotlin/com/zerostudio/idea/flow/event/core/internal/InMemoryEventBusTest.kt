@@ -312,8 +312,10 @@ class InMemoryEventBusTest {
 
     handle.close()
     handle.close()
+    handle.cancelAndJoin()
     awaitNoPartitions(bus)
 
+    assertTrue(handle.isCompleted)
     assertTrue(coroutineContext[Job]?.isActive == true)
     bus.close()
   }
