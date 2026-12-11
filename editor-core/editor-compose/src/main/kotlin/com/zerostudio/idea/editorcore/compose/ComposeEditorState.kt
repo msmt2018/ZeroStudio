@@ -114,7 +114,7 @@ class ComposeEditorState(
   suspend fun moveToDocumentEnd() {
     commitPendingChanges()
     editMutex.withLock {
-      val requested = (snapshot.byteLength - windowBytes).coerceAtLeast(0L)
+      val requested = (snapshot.byteLength - windowBytes + 4L).coerceAtLeast(0L)
       windowStart = nearestValidUtf8Boundary(requested)
       loadFromDocument(preserveSelection = false)
       value = value.copy(selection = ComposeTextRange(committedText.length))
@@ -249,20 +249,22 @@ class ComposeEditorState(
         val edit = calculateReplacement(committedText, target.text)
         if (edit == null) {
           committedText = target.text
-          committedByteLength = target.text.toByteArray(Charsets.UTF_8).size
           continue
         }
 
         try {
           val start = localOffsetToDocumentOffset(currentSnapshot, edit.first)
           val end = localOffsetToDocumentOffset(currentSnapshot, edit.second)
+          val replacement = target.text.substring(edit.first, target.text.length - edit.third)
+          val byteDelta = replacement.toByteArray(Charsets.UTF_8).size.toLong() -
+            (end.byteOffset - start.byteOffset)
           val result = document.apply(
             EditTransaction(
               expectedVersion = currentSnapshot.version,
               edits = listOf(
                 TextEdit(
                   range = TextRange(start, end),
-                  replacement = target.text.substring(edit.first, target.text.length - edit.third),
+                  replacement = replacement,
                 ),
               ),
               label = "Compose editor input",
@@ -272,7 +274,8 @@ class ComposeEditorState(
           when (result) {
             is EditApplyResult.Applied -> {
               committedText = target.text
-              committedByteLength = target.text.toByteArray(Charsets.UTF_8).size
+              committedByteLength = (committedByteLength.toLong() + byteDelta).toInt()
+              check(committedByteLength >= 0) { "Window byte length became negative" }
               refreshSnapshot()
             }
             is EditApplyResult.VersionConflict -> {
