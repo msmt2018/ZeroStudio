@@ -84,12 +84,12 @@
 ### 当前状态
 main 基线只有 AndroidManifest，无 Kotlin/Java 生产源码和测试。README 说明该模块依赖 document-storage，负责公共文档身份/版本/事务/dirty state；PieceTreeEditorDocument 的完整 owner 实现仍是实际工作。当前开发分支 `feat/document-model-coordinate-bridge` 新增了下列首批生产实现，尚未合并到 main。
 
-### 当前开发分支增量（PR 待创建）
+### 当前开发分支增量（PR #616，待验证）
 
 - `src/main/kotlin/com/zerostudio/idea/editor/document/model/DocumentCoordinateBridge.kt` [NEW / SOURCE]：将公共 UTF-8 byte offset、UTF-8/16/32 line-column 与 Piece Tree UTF-16 Int offset 做版本绑定的双向转换；通过 Piece Tree 稀疏索引验证 scalar、surrogate pair 和 CRLF 边界。
-- `src/main/kotlin/com/zerostudio/idea/editor/document/model/DocumentRevisionState.kt` [NEW / SOURCE]：不可变文档 revision/generation/savepoint/external-change 状态；处理旧 snapshot 保存完成、外部观察乱序、stale acknowledgement 和 reload 版本推进。
-- 测试：`DocumentCoordinateBridgeTest.kt`、`DocumentRevisionStateTest.kt` [TEST SOURCE]：覆盖 UTF-8/16/32、Unicode/CRLF、过期索引、保存竞争和外部变更状态迁移。
-- 当前状态：源码与测试已写入分支；尚未取得该分支 Gradle 编译/单元测试结果，不标记 BUILD 或 UNIT_TEST 通过。
+- `src/main/kotlin/com/zerostudio/idea/editor/document/model/DocumentRevisionState.kt` [NEW / SOURCE]：不可变文档 revision/generation/savepoint/external-change 状态；savepoint 使用 HistoryPosition 而非 DocumentVersion，正确支持 undo/redo 返回保存点、被裁剪的保存点、旧 snapshot 保存完成、外部观察乱序和 reload 版本推进。
+- 测试：`DocumentCoordinateBridgeTest.kt`、`DocumentRevisionStateTest.kt` [TEST SOURCE]：覆盖 UTF-8/16/32、Unicode/CRLF、过期索引、保存竞争、undo/redo 保存点身份、被裁剪保存点和外部变更状态迁移。
+- 当前状态：源码与测试已写入 PR #616；尚未取得该分支 Gradle 编译/单元测试结果，不标记 BUILD 或 UNIT_TEST 通过。
 
 ### 目标生产文件
 
