@@ -9,7 +9,7 @@ This module is the integration boundary between ZeroStudio's new editor API and 
 - Do not expose Sora types from `editor-api` or from ZeroStudio's public Compose editor API.
 - Do not use Sora's View renderer, View input pipeline, or View lifecycle as the Compose control implementation.
 - Compose owns the editor surface, text layout, rendering, focus, IME integration, selection handles, gestures, toolbars and accessibility.
-- This module may adapt Sora language/analyzer/formatter/completion primitives where they can be called against bounded document snapshots and versioned ranges.
+- This module may adapt audited Sora language primitives only where they can operate against bounded document windows.
 
 ## Sora source and build
 
@@ -23,19 +23,21 @@ Do not duplicate Sora source or build definitions in this module.
 
 Sora's `Language` contract exposes an analyzer, worker-thread completion, indentation behavior, formatter, symbol-pair matching, newline handlers and optional quick-quote handling. These are language-service primitives, not a Compose editor widget. Sora's `CodeEditor` adds View-bound editing/rendering, cursor/selection presentation, editor components, search UI, theme plumbing and lifecycle behavior; those must be reimplemented or adapted through ZeroStudio contracts.
 
-The Xed-Editor `Editor.kt` reference is useful as a feature inventory: settings, theme mapping, TextMate/LSP language configuration, completion, text actions, selected-text access and URL-aware word selection. Its `CodeEditor` subclassing strategy is explicitly not adopted.
+The Xed-Editor `Editor.kt` reference is useful as a feature inventory: settings, theme mapping, TextMate/LSP language configuration, completion, text actions, selected-text access and URL-aware word selection. Its `CodeEditor` subclassing strategy is explicitly not adopted. TextMate and Sora syntax-highlighting engines are not part of this implementation.
 
 ## Large-document constraint
 
-Sora's `Content` / `ContentReference` path uses line/column-oriented APIs and must not silently become the authoritative store for ZeroStudio's 100 MiB target. The authoritative document remains the 64-bit, versioned ZeroStudio document API backed by Piece Tree storage, bounded paging and streaming I/O. Sora adapters must operate on bounded snapshots/windows, carry document versions, and reject stale results. A Sora feature that requires whole-document materialization or incompatible offsets must be disabled in large-file mode until a safe adapter exists.
+Sora's `Content` / `ContentReference` path uses line/column-oriented APIs and must not silently become the authoritative store for ZeroStudio's 100 MiB target. The authoritative document remains the 64-bit, versioned ZeroStudio document API backed by Piece Tree storage, bounded paging and streaming I/O. Sora adapters must operate on bounded windows. A Sora feature that requires whole-document materialization or incompatible offsets must be disabled in large-file mode until a safe adapter exists.
 
 ## Current status
 
-The version-bound single-cursor bridge is implemented and unit-tested. The bounded language-editing adapter now reuses Sora indentation deltas, newline handlers and symbol-pair declarations without invoking `AnalyzeManager`, `StyleReceiver`, completion, formatter or syntax-highlighting engines. `editor-compose` consumes this adapter for hardware Enter/Tab behavior and commits the resulting replacement through `ComposeEditorState` and the authoritative `EditorDocument` transaction path.
+The version-bound single-cursor bridge is implemented and unit-tested. The bounded `SoraLanguageFeatureAdapter` implements the platform-neutral `EditorLanguageInputFeatures` contract from `editor-api`. It reuses Sora indentation deltas, newline handlers and symbol-pair declarations without invoking `AnalyzeManager`, `StyleReceiver`, completion, formatter or syntax-highlighting engines.
 
-The Compose control remains a native Compose surface. It does not host a Sora View or use Sora's renderer/input pipeline. The Sora newline handler receives null styles; handlers that require syntax styles are intentionally not activated by this bridge and need a ZeroStudio-native implementation.
+`editor-compose` depends only on `editor-api` and Compose. Its public surface accepts `EditorLanguageInputFeatures`, not Sora types. The app can supply the Sora adapter separately. The Compose control uses the language contract for hardware Enter/Tab behavior and commits replacements through `ComposeEditorState` and the authoritative `EditorDocument` transaction path.
 
-The concrete Piece Tree snapshot/window mapper, Android instrumentation, IME composition integration, multi-cursor runtime integration and 100 MiB device regression coverage remain outstanding. Source presence and unit-test additions do not establish that Gradle compilation or tests have passed.
+The Sora newline handler receives null styles; handlers that require syntax styles are intentionally not activated by this bridge and need a ZeroStudio-native implementation. Symbol-pair rules are exposed through the neutral contract but are not yet auto-applied by Compose because Sora's conditional `SymbolPairEx` policy requires additional safe adaptation.
+
+The Compose control remains a native Compose surface. It does not host a Sora View or use Sora's renderer/input pipeline. The concrete Piece Tree snapshot/window mapper, Android instrumentation, IME composition integration, multi-cursor runtime integration and 100 MiB device regression coverage remain outstanding. Source presence and unit-test additions do not establish that Gradle compilation or tests have passed.
 
 ## Cursor adapter
 
