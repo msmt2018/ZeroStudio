@@ -12,6 +12,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import com.zerostudio.idea.actions.compose.ActionIconContent
@@ -92,6 +93,9 @@ private fun MenuNodes(
                         modifier = Modifier.semantics {
                             contentDescription = node.definition.accessibilityLabel
                                 ?: node.definition.title
+                            node.state.disabledReason?.let { reason ->
+                                stateDescription = reason
+                            }
                         },
                         text = {
                             Column {
