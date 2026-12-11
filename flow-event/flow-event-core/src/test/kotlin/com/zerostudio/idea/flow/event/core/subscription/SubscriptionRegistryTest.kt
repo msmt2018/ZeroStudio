@@ -45,7 +45,9 @@ class SubscriptionRegistryTest {
         kotlinx.coroutines.awaitCancellation()
       } finally {
         cleanupEntered.complete(Unit)
-        finishCleanup.await()
+        kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) {
+          finishCleanup.await()
+        }
       }
     }
     val handle = registry.register(job)
