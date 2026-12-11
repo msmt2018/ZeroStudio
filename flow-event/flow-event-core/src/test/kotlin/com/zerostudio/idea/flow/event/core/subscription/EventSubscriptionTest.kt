@@ -128,6 +128,28 @@ class EventSubscriptionTest {
     bus.close()
   }
 
+  @Test
+  fun subscribeRejectsClosedRegistryInsteadOfReturningAnInactiveHandle() = runBlocking {
+    val bus = InMemoryEventBus()
+    val topic = EventTopic.of<Signal>("subscription.closed-registry")
+    val scopeId = ScopeId("project:closed-registry")
+    val parentJob = SupervisorJob()
+    val parent = CoroutineScope(parentJob + Dispatchers.Default)
+    val registry = SubscriptionRegistry().also { it.close() }
+
+    try {
+      bus.subscribe(topic, scopeId, parent, registry) { }
+      throw AssertionError("Expected subscription registration to fail")
+    } catch (expected: IllegalStateException) {
+      assertTrue(expected.message.orEmpty().contains("closed"))
+    }
+
+    assertTrue(parentJob.isActive)
+    assertEquals(0, registry.activeCount)
+    parent.cancel()
+    bus.close()
+  }
+
   private suspend fun awaitSubscribers(
     bus: InMemoryEventBus,
     topic: EventTopic<Signal>,
