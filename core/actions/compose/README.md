@@ -28,6 +28,19 @@ Implement `ActionIconContent` in the host application. Resolve Core `ActionIcon.
 
 All components consume resolved Core snapshots and remain stateless with respect to business behavior. Host-owned presentation state (expanded, selected navigation destination, sheet state, focus and pointer coordinates) is passed or hoisted explicitly.
 
+## Menu templates
+
+The template entry points live under `com.zerostudio.idea.actions.compose.templates.menu`:
+
+- `StandardDropdownMenu`: standard anchored dropdown.
+- `GroupedMenu`: grouped sections, headers and normalized separators.
+- `CheckboxMenu`: multi-select dropdown with host-owned checked state, optional tri-state Select All, and no automatic dismissal after an item action.
+- `ActionMenuTemplate`: shared dropdown template engine keyed by the canonical template IDs in `MATERIAL3_COMPONENT_CATALOG_AND_TEMPLATES.md`.
+
+Checkbox and radio actions must declare the matching `ActionPresentationKind`. A template rejects visible actions on its target surface that violate its presentation contract. The renderer filters actions by the requested `ActionSurface`, normalizes hidden/empty tree branches and redundant separators, and caches the normalized projection by immutable snapshot revisions. Selection mutations, dynamic-page loading and Action dispatch remain host responsibilities; templates do not write Action state.
+
+The shared engine already supports radio and nested-menu presentation behavior, but dedicated `RadioMenu` and `NestedMenu` entry points remain planned. `IconTextMenu` also remains planned until shortcut presentation is represented in the Core Action definition contract.
+
 ## Validation
 
 The Actions Core workflow runs JVM Core tests/checks, assembles this Android library and compiles its Android instrumentation test sources. UI behavior still requires emulator instrumentation and accessibility/device-matrix validation before Phase 7 is accepted.
