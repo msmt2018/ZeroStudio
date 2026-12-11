@@ -26,7 +26,7 @@ their production APIs and tests are implemented.
   `schemaVersion` while any partition for that topic is active. Publish and tryPublish require
   `EventMetadata.schemaVersion` to match the topic. The schema registry is released with the
   final partition to avoid retaining plugin class loaders or dynamically created topic IDs.
-- Broadcast partitions are isolated by exact `ScopeId`.
+- The legacy `ScopeId` publisher/subscriber API remains exact-scope only. `ScopedEventBus` supports `EXACT` and `SELF_AND_DESCENDANTS` matching through the registered `EventScope` ancestry; each topic/scope/match-mode partition has an independent bounded SharedFlow and sequence.
 - A partition exists only while it has active collectors and is removed after the last collector
   leaves. Publishing with no active collectors does not allocate a partition.
 - Collectors in one partition share one bounded buffer. Backpressure is shared, not isolated per
@@ -39,7 +39,7 @@ their production APIs and tests are implemented.
 - `publish` may suspend while the shared buffer is full. `tryPublish` never suspends.
 - `Accepted` reports stream admission and the active collector count at admission time. It is not
   an acknowledgement that handlers completed processing.
-- Events are ephemeral: no persistence, replay, per-consumer acknowledgement, or retry is implied.
+- Bus events are ephemeral: no persistence, per-consumer acknowledgement, or retry is implied. The reusable `SharedEventStream` may be configured with in-memory replay; this is not durable delivery.
 - Cancelling a collection releases its registration. `SubscriptionHandle.close()` requests
   cancellation; `cancelAndJoin()` waits for upstream cleanup. Closing the bus completes active
   upstream collections without cancelling caller-owned collection jobs.
@@ -65,3 +65,7 @@ Run:
 ```bash
 ./gradlew :flow-event:flow-event-core:test :flow-event:flow-event-core:check
 ```
+
+## Implementation and verification status
+
+The P1 Core source map is maintained in [`DEVELOPMENT_PLAN.md`](./DEVELOPMENT_PLAN.md#7-源码地图). A source-map checkbox means the file exists, not that it has passed review or CI. At PR #597 head `a64ff005`, Flow Event Core Verification reports 40 tests with 2 failures in `ScopedEventBusTest`; Editor Core API Validation fails with unresolved reference `immutableMap`. The Android APK workflow was still running at the last status check. Do not treat P1 as accepted or ready for business migration until the failures are fixed, the branch is synchronized with `main`, and all required checks pass on the resulting head.
