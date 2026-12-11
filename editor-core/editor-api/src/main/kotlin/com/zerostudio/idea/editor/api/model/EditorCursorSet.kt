@@ -2,6 +2,14 @@ package com.zerostudio.idea.editor.api.model
 
 import java.util.Collections
 
+/**
+ * Immutable ordered cursor state for one editor session.
+ *
+ * The set always contains one or more cursors and identifies its primary cursor by stable ID,
+ * never by list position. Use [single] for single-cursor sessions; secondary cursors are optional
+ * and use the same value contract. Offsets remain canonical UTF-8 byte positions and must be
+ * validated against the owning document snapshot before publication.
+ */
 class EditorCursorSet(
   cursors: List<EditorCursor>,
   val primaryCursorId: EditorCursorId,
