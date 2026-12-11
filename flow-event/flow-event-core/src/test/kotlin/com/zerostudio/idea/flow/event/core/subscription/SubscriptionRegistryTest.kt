@@ -107,6 +107,59 @@ class SubscriptionRegistryTest {
     assertEquals(0, registry.forEachMatching("topic.one", otherScope) { })
   }
 
+  @Test
+  fun rejectsConflictingParentTopologyForAnAlreadyRegisteredScopeIdentity() {
+    val registry = SubscriptionRegistry<String>()
+    val application = scope("app", EventScopeType.APPLICATION)
+    val workspace = scope("workspace", EventScopeType.WORKSPACE, application)
+    val registeredProject = scope("project", EventScopeType.PROJECT, workspace)
+    registry.register(
+      "project.events",
+      registeredProject,
+      EventScopeMatcher.Mode.SELF_AND_DESCENDANTS,
+      "project-listener",
+    )
+
+    val otherWorkspace = scope("other-workspace", EventScopeType.WORKSPACE, application)
+    val conflictingProject = scope("project", EventScopeType.PROJECT, otherWorkspace)
+    val conflictingDocument = scope("document", EventScopeType.DOCUMENT, conflictingProject)
+
+    try {
+      registry.forEachMatching("project.events", conflictingDocument) { }
+      throw AssertionError("Expected conflicting scope topology to be rejected")
+    } catch (expected: IllegalArgumentException) {
+      assertTrue(expected.message.orEmpty().contains("Conflicting event scope topology"))
+    }
+  }
+
+  @Test
+  fun releasesScopeTopologyWhenItsLastRegistrationIsClosed() {
+    val registry = SubscriptionRegistry<String>()
+    val application = scope("app", EventScopeType.APPLICATION)
+    val workspace = scope("workspace", EventScopeType.WORKSPACE, application)
+    val project = scope("project", EventScopeType.PROJECT, workspace)
+    val registration = registry.register(
+      "project.events",
+      project,
+      EventScopeMatcher.Mode.SELF_AND_DESCENDANTS,
+      "listener",
+    )
+
+    registration.close()
+
+    val alternateWorkspace = scope("alternate-workspace", EventScopeType.WORKSPACE, application)
+    val alternateProject = scope("project", EventScopeType.PROJECT, alternateWorkspace)
+    val received = ArrayList<String>()
+    registry.register(
+      "project.events",
+      alternateProject,
+      EventScopeMatcher.Mode.SELF_AND_DESCENDANTS,
+      "alternate-listener",
+    )
+    assertEquals(1, registry.forEachMatching("project.events", alternateProject, received::add))
+    assertEquals(listOf("alternate-listener"), received)
+  }
+
   private fun scope(
     id: String,
     type: EventScopeType,
