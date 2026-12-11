@@ -6,7 +6,7 @@
 
 | Module | Source evidence | Assessment |
 |---|---|---|
-| `editor-api` | `engine/EditorEngine.kt`, `session/EditorSession.kt`, `document/EditorDocument.kt`, `command/EditorCommand.kt`, `model/EditorCursor.kt`, `facade/EditorFacade.kt`, plus language, encoding, extension, input, layout and LSP contracts | The sole public API package is `com.zerostudio.idea.editor.api`. The obsolete parallel `com.zerostudio.idea.editorcore.api` source set and its isolated test were removed. `facade/DefaultEditorFacade` now provides production orchestration for file metadata lookup, selection/cursor mapping, UTF-8-safe range normalization and validation, word selection, append, full-content replacement and end navigation. It commits mutations through versioned document transactions and uses immutable snapshot leases. This is a facade over the document/session contracts, not a substitute for the concrete editor runtime. Gradle validation remains required. |
+| `editor-api` | `engine/EditorEngine.kt`, `session/EditorSession.kt`, `document/EditorDocument.kt`, `command/EditorCommand.kt`, `model/EditorCursor.kt`, `facade/EditorFacade.kt`, language/encoding/extension/input/layout/LSP and `textboundary/TextBoundaryContracts.kt` | The sole public API package is `com.zerostudio.idea.editor.api`. The obsolete parallel `com.zerostudio.idea.editorcore.api` source set and its isolated test were removed. `facade/DefaultEditorFacade` provides orchestration for metadata lookup, selection/cursor mapping, UTF-8-safe range validation, word selection, append, replacement and end navigation through versioned document transactions and snapshot leases. The Unicode boundary addition defines grapheme/word/subword, delimiter and text-object provider contracts with bounded/versioned results; it does not include concrete Unicode/AST providers or command runtime wiring. This module is CONTRACT/API source, not a claim that the editor runtime is complete. Gradle validation remains required. |
 
 ## Architecture work still requiring implementation or verification
 
@@ -56,3 +56,10 @@ The current `feat/sora-codeeditor-compose-api` branch adds a production input-co
 
 **Validation status:** source and test files were reviewed against the current public interfaces and JUnit 4.13.2 dependency. GitHub Actions Run #270 was created for the earlier head `bd57e42` and remains pending; the latest branch head has no completed validation result yet. No local Gradle execution has been performed. Do not treat this increment as build-verified until `./gradlew :editor-core:editor-api:testDebugUnitTest` completes successfully.
 
+
+
+## Editor API text-boundary provider validation — 2026-12-11
+
+Added `editor-api/textboundary/TextBoundaryResultValidation.kt` with production request/result consistency checks for Unicode segmentation, delimiter matching and text-object providers. The validators reject stale document revisions, mismatched ranges/carets, unrequested capabilities, result-budget violations, malformed truncation metadata, delimiter-pair mismatches, UTF-8 delimiter range-length errors, fallback-only delimiter matches when lexical evidence is required, and unrequested text-object modes/depth.
+
+Focused JUnit coverage is in `TextBoundaryResultValidationTest.kt`. This is API validation logic, not a Unicode segmentation or syntax provider implementation. The exact branch-head Editor Core validation workflow is still required before marking BUILD/UNIT_TEST complete.

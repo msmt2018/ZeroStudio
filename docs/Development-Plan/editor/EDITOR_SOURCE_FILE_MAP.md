@@ -37,6 +37,7 @@
 | `editor-core/editor-api/src/main/.../document/MultiCursorEditPlanner.kt` | 多光标冲突归并与版本绑定事务计划 |
 | `editor-core/editor-api/src/main/.../document/EditDeltaTransformer.kt` | 实际事务提交后 cursor/selection offset rebasing；mapRange 提供两端独立 insertion affinity |
 | `editor-core/editor-api/src/main/.../document/DocumentHistory.kt` | 历史语义与资源预算契约 |
+| `editor-core/editor-api/src/main/kotlin/com/zerostudio/idea/editor/api/textboundary/TextBoundaryContracts.kt` | Grapheme/word/subword 分段、版本化 delimiter matching、inner/outer text object 的公共契约与预算/完整性模型 |\n| `editor-core/editor-api/src/main/kotlin/com/zerostudio/idea/editor/api/textboundary/TextBoundaryResultValidation.kt` | 将 segmentation/delimiter/text-object provider 结果与请求的文档版本、范围、能力及预算进行边界校验 |
 | `editor-core/editor-api/src/main/.../document/DocumentLifecycle.kt` | Open/Save/SaveAs/Reload/外部修改生命周期契约 |
 | `editor-core/editor-api/src/main/.../command/AdvancedEditorCommands.kt` | 高级编辑命令契约 |
 | `editor-core/editor-command/` | 命令执行与协调 |
