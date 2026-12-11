@@ -7,6 +7,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -27,6 +28,48 @@ class TextEncodingApiTest {
     val encoder = registry.charset(descriptor.id)!!.newEncoder()
     assertEquals(encoder.averageBytesPerChar(), descriptor.averageBytesPerCharacter, 0f)
     assertEquals(encoder.maxBytesPerChar(), descriptor.maximumBytesPerCharacter, 0f)
+  }
+
+  @Test
+  fun descriptorSnapshotsAliasesAndPreservesValueSemantics() {
+    val aliases = linkedSetOf("utf8", "unicode-1-1-utf-8")
+    val descriptor = TextEncodingDescriptor(
+      id = TextEncodingId("UTF-8"),
+      displayName = "UTF-8",
+      aliases = aliases,
+      family = TextEncodingFamily.UNICODE,
+      averageBytesPerCharacter = 1f,
+      maximumBytesPerCharacter = 3f,
+      isUnicode = true,
+    )
+    aliases.clear()
+
+    assertEquals(setOf("utf8", "unicode-1-1-utf-8"), descriptor.aliases)
+    assertEquals(descriptor, descriptor.copy())
+    assertEquals(descriptor.hashCode(), descriptor.copy().hashCode())
+    val (id, name, copiedAliases) = descriptor
+    assertEquals(descriptor.id, id)
+    assertEquals(descriptor.displayName, name)
+    assertEquals(descriptor.aliases, copiedAliases)
+    assertThrows(UnsupportedOperationException::class.java) {
+      @Suppress("UNCHECKED_CAST")
+      (descriptor.aliases as MutableSet<String>).clear()
+    }
+  }
+
+  @Test
+  fun registryCollectionsCannotMutatePublishedCharsetMetadata() {
+    val all = registry.all()
+    assertThrows(UnsupportedOperationException::class.java) {
+      @Suppress("UNCHECKED_CAST")
+      (all as MutableList<TextEncodingDescriptor>).clear()
+    }
+
+    val alias = (registry.resolve("UTF-8") as TextEncodingResolution.Found).descriptor.aliases
+    assertThrows(UnsupportedOperationException::class.java) {
+      @Suppress("UNCHECKED_CAST")
+      (alias as MutableSet<String>).clear()
+    }
   }
 
   @Test

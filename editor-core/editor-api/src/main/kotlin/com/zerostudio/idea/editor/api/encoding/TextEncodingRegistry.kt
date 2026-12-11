@@ -2,6 +2,8 @@ package com.zerostudio.idea.editor.api.encoding
 
 import com.zerostudio.idea.editor.api.model.TextEncodingId
 import java.nio.charset.Charset
+import java.util.Collections
+import java.util.LinkedHashSet
 
 enum class TextEncodingFamily {
   UNICODE,
@@ -11,23 +13,83 @@ enum class TextEncodingFamily {
   CUSTOM,
 }
 
-data class TextEncodingDescriptor(
+/**
+ * Immutable description of a usable charset.
+ *
+ * The aliases collection is copied and exposed as an unmodifiable snapshot. This value retains
+ * the former data-class component, copy and structural equality semantics for source compatibility.
+ */
+class TextEncodingDescriptor(
   val id: TextEncodingId,
   val displayName: String,
-  val aliases: Set<String>,
+  aliases: Set<String>,
   val family: TextEncodingFamily,
   val averageBytesPerCharacter: Float,
   val maximumBytesPerCharacter: Float,
   val isUnicode: Boolean,
   val isStateful: Boolean = false,
 ) {
+  val aliases: Set<String> = Collections.unmodifiableSet(LinkedHashSet(aliases))
+
   init {
     require(displayName.isNotBlank())
-    require(aliases.none { it.isBlank() })
+    require(this.aliases.none { it.isBlank() })
     require(averageBytesPerCharacter.isFinite() && averageBytesPerCharacter > 0f)
     require(maximumBytesPerCharacter.isFinite() &&
       maximumBytesPerCharacter >= averageBytesPerCharacter)
   }
+
+  operator fun component1(): TextEncodingId = id
+  operator fun component2(): String = displayName
+  operator fun component3(): Set<String> = aliases
+  operator fun component4(): TextEncodingFamily = family
+  operator fun component5(): Float = averageBytesPerCharacter
+  operator fun component6(): Float = maximumBytesPerCharacter
+  operator fun component7(): Boolean = isUnicode
+  operator fun component8(): Boolean = isStateful
+
+  fun copy(
+    id: TextEncodingId = this.id,
+    displayName: String = this.displayName,
+    aliases: Set<String> = this.aliases,
+    family: TextEncodingFamily = this.family,
+    averageBytesPerCharacter: Float = this.averageBytesPerCharacter,
+    maximumBytesPerCharacter: Float = this.maximumBytesPerCharacter,
+    isUnicode: Boolean = this.isUnicode,
+    isStateful: Boolean = this.isStateful,
+  ): TextEncodingDescriptor = TextEncodingDescriptor(
+    id, displayName, aliases, family, averageBytesPerCharacter, maximumBytesPerCharacter,
+    isUnicode, isStateful,
+  )
+
+  override fun equals(other: Any?): Boolean =
+    other is TextEncodingDescriptor &&
+      id == other.id &&
+      displayName == other.displayName &&
+      aliases == other.aliases &&
+      family == other.family &&
+      averageBytesPerCharacter == other.averageBytesPerCharacter &&
+      maximumBytesPerCharacter == other.maximumBytesPerCharacter &&
+      isUnicode == other.isUnicode &&
+      isStateful == other.isStateful
+
+  override fun hashCode(): Int {
+    var result = id.hashCode()
+    result = 31 * result + displayName.hashCode()
+    result = 31 * result + aliases.hashCode()
+    result = 31 * result + family.hashCode()
+    result = 31 * result + averageBytesPerCharacter.hashCode()
+    result = 31 * result + maximumBytesPerCharacter.hashCode()
+    result = 31 * result + isUnicode.hashCode()
+    result = 31 * result + isStateful.hashCode()
+    return result
+  }
+
+  override fun toString(): String =
+    "TextEncodingDescriptor(id=$id, displayName=$displayName, aliases=$aliases, " +
+      "family=$family, averageBytesPerCharacter=$averageBytesPerCharacter, " +
+      "maximumBytesPerCharacter=$maximumBytesPerCharacter, isUnicode=$isUnicode, " +
+      "isStateful=$isStateful)"
 }
 
 /** A provider contributes real JVM Charset implementations, not name-only placeholders. */
@@ -123,8 +185,9 @@ class CompositeTextEncodingRegistry(
     }
   }
 
-  override fun all(): List<TextEncodingDescriptor> =
-    descriptorById.values.sortedBy { it.id.canonicalName }
+  override fun all(): List<TextEncodingDescriptor> = Collections.unmodifiableList(
+    descriptorById.values.sortedBy { it.id.canonicalName },
+  )
 
   override fun find(id: TextEncodingId): TextEncodingDescriptor? =
     descriptorById.entries.firstOrNull {
@@ -137,7 +200,10 @@ class CompositeTextEncodingRegistry(
     return when (candidates.size) {
       0 -> TextEncodingResolution.Unsupported(nameOrAlias)
       1 -> TextEncodingResolution.Found(candidates.single())
-      else -> TextEncodingResolution.Ambiguous(nameOrAlias, candidates)
+      else -> TextEncodingResolution.Ambiguous(
+        nameOrAlias,
+        Collections.unmodifiableList(candidates.toList()),
+      )
     }
   }
 
