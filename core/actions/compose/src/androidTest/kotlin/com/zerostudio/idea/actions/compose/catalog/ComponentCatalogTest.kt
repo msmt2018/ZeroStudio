@@ -1,0 +1,165 @@
+package com.zerostudio.idea.actions.compose.catalog
+
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.zerostudio.idea.actions.core.model.ActionSurface
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class ComponentCatalogTest {
+
+    @Test
+    fun semanticVersionUsesNumericAndPrereleaseOrdering() {
+        val alpha = SemanticVersion.parse("2.10.0-alpha.2")
+        val beta = SemanticVersion.parse("2.10.0-beta.1")
+        val release = SemanticVersion.parse("2.10.0")
+        val newerMinor = SemanticVersion.parse("2.11.0")
+
+        assertTrue(alpha < beta)
+        assertTrue(beta < release)
+        assertTrue(release < newerMinor)
+        assertEquals(
+            0,
+            SemanticVersion.parse("1.2.3+build.9")
+                .compareTo(SemanticVersion.parse("1.2.3+build.10")),
+        )
+        assertTrue(
+            SemanticVersion.parse("1.0.0-alpha.999999999999999999999")
+                > SemanticVersion.parse("1.0.0-alpha.999999999999999999998"),
+        )
+    }
+
+    @Test
+    fun semanticVersionRejectsMalformedAndSupportsArbitraryPrecisionComponents() {
+        assertThrows(IllegalArgumentException::class.java) { SemanticVersion.parse("01.2.3") }
+        assertThrows(IllegalArgumentException::class.java) { SemanticVersion.parse("1.2") }
+        assertThrows(IllegalArgumentException::class.java) { SemanticVersion.parse("1.2.3-01") }
+        assertThrows(IllegalArgumentException::class.java) { SemanticVersion.parse("1.2.3+build..9") }
+        assertTrue(
+            SemanticVersion.parse("999999999999999999999999.0.0") >
+                SemanticVersion.parse("999999999999999999999998.0.0"),
+        )
+    }
+
+    @Test
+    fun composeBomVersionRequiresARealCalendarDate() {
+        assertEquals("2026.11.01", ComposeBomVersion.parse("2026.11.01").value)
+        assertTrue(ComposeBomVersion.parse("2026.11.01") > ComposeBomVersion.parse("2026.10.01"))
+        assertThrows(IllegalArgumentException::class.java) { ComposeBomVersion.parse("0000.01.01") }
+        assertThrows(IllegalArgumentException::class.java) { ComposeBomVersion.parse("2026.13.01") }
+        assertThrows(IllegalArgumentException::class.java) { ComposeBomVersion.parse("2026.02.30") }
+        assertThrows(IllegalArgumentException::class.java) { ComposeBomVersion.parse("2025.02.29") }
+        assertEquals("2024.02.29", ComposeBomVersion.parse("2024.02.29").value)
+    }
+
+    @Test
+    fun materialCatalogIndexesCategoriesAndVersionGatedApis() {
+        val version = MaterialComponentVersion.fromVersionCatalog(
+            catalogApi = "1.0.0",
+            composeBom = "2026.11.01",
+            material3 = "1.5.0",
+            material3Adaptive = "1.3.0",
+            material3AdaptiveNavigationSuite = "1.5.0",
+        )
+        val catalog = MaterialComponentCatalog.standard(version)
+
+        assertTrue(catalog.size >= 30)
+        assertNotNull(catalog.find(MaterialComponentId("material3.navigation-drawer")))
+        assertNotNull(catalog.find(MaterialComponentId("material3.adaptive-layout")))
+        assertTrue(catalog.inCategory(MaterialComponentCategory.TEXT_INPUTS).isNotEmpty())
+        assertTrue(catalog.search("LazyVerticalGrid").any {
+            it.id == MaterialComponentId("compose.foundation.lazy")
+        })
+        assertTrue(catalog.withStatus(CatalogEntryStatus.IMPLEMENTED).isNotEmpty())
+        assertTrue(catalog.entries.any { it.stability == MaterialApiStability.VERSION_GATED })
+        assertEquals(
+            CatalogEntryStatus.IMPLEMENTED,
+            catalog.find(MaterialComponentId("material3.adaptive-navigation"))?.status,
+        )
+        assertTrue(catalog.entries.all { it.version == version })
+    }
+
+    @Test
+    fun materialCatalogRejectsDuplicateIdsBlankNamesAndMissingAdaptiveVersion() {
+        val version = MaterialComponentVersion.fromVersionCatalog(
+            catalogApi = "1.0.0",
+            composeBom = "2026.11.01",
+            material3 = "1.5.0",
+        )
+        val completeVersion = version.copy(material3Adaptive = SemanticVersion.parse("1.3.0"))
+        val completeCatalog = MaterialComponentCatalog.standard(completeVersion)
+        val entry = completeCatalog.entries.first()
+        assertEquals(
+            CatalogEntryStatus.PLANNED,
+            completeCatalog.find(MaterialComponentId("material3.adaptive-navigation"))?.status,
+        )
+
+        assertThrows(IllegalArgumentException::class.java) {
+            MaterialComponentCatalog.create(listOf(entry, entry))
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            MaterialComponentCatalog.standard(completeVersion).search("  ")
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            MaterialComponentCatalog.standard(completeVersion).find(MaterialComponentId("material3.button"))
+                ?.let { existing ->
+                    MaterialComponentDescriptor(
+                        id = existing.id,
+                        category = existing.category,
+                        displayName = existing.displayName,
+                        artifact = existing.artifact,
+                        apiNames = listOf(""),
+                        version = completeVersion,
+                        stability = existing.stability,
+                        status = existing.status,
+                        validation = existing.validation,
+                        documentationUrl = existing.documentationUrl,
+                    )
+                }
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            MaterialComponentCatalog.standard(version)
+        }
+    }
+
+    @Test
+    fun actionCatalogMapsExistingComposeSourcesAndKnownTests() {
+        val catalog = ActionComponentCatalog.standard()
+
+        assertNotNull(catalog.find(ActionComponentId("action.dropdown-menu")))
+        assertNotNull(catalog.find(ActionComponentId("action.confirmation-dialog")))
+        assertNotNull(catalog.find(ActionComponentId("action.dispatched-selection-toolbar")))
+        assertEquals(2, catalog.forSurface(ActionSurface.SELECTION_TOOLBAR).size)
+        assertEquals(
+            ActionComponentValidation.TEST_SOURCE_PRESENT,
+            catalog.search("ActionCommandPalette").single().validation,
+        )
+        assertTrue(catalog.entries.all { it.sourcePath.startsWith("src/main/kotlin/") })
+        assertTrue(catalog.entries.none { it.validation == ActionComponentValidation.CI_VERIFIED })
+    }
+
+    @Test
+    fun actionCatalogRejectsDuplicateIdsAndUnbackedTestCoverage() {
+        val descriptor = ActionComponentCatalog.standard().entries.first()
+
+        assertThrows(IllegalArgumentException::class.java) {
+            ActionComponentCatalog.create(listOf(descriptor, descriptor))
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            ActionComponentDescriptor(
+                id = ActionComponentId("action.invalid"),
+                displayName = "Invalid",
+                category = ActionComponentCategory.ACTIONS,
+                apiVersion = SemanticVersion.parse("1.0.0"),
+                status = ActionComponentStatus.IMPLEMENTED,
+                validation = ActionComponentValidation.CI_VERIFIED,
+                sourcePath = "src/main/kotlin/Invalid.kt",
+                surfaces = setOf(ActionSurface.TOOLBAR),
+            )
+        }
+    }
+}

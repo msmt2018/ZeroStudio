@@ -74,6 +74,7 @@ class LanguageDescriptor(
       "mimeTypes=$mimeTypes, aliases=$aliases)"
 }
 
+/** Declares the language operations a [LanguageSession] can actually service. */
 data class LanguageCapabilities(
   /** True only when a local SyntaxHighlightProvider is attached. */
   val syntaxHighlighting: Boolean = false,
@@ -102,12 +103,89 @@ data class LanguageCapabilities(
   val workspaceSymbols: Boolean = false,
   val rename: Boolean = false,
   val prepareRename: Boolean = false,
-)
+) {
+  init {
+    require(!completionResolve || codeCompletion) {
+      "Completion resolve requires code completion capability"
+    }
+    require(!codeActionResolve || codeActions) {
+      "Code action resolve requires code actions capability"
+    }
+    require(!prepareRename || rename) {
+      "Prepare rename requires rename capability"
+    }
+  }
+}
 
 data class VersionedRange(
   val documentVersion: DocumentVersion,
   val range: TextRange,
 )
+
+/** Stable capability identifiers shared by language sessions and feature dispatchers. */
+enum class LanguageFeature {
+  SYNTAX_HIGHLIGHTING, INCREMENTAL_PARSING, CODE_COMPLETION, COMPLETION_RESOLVE,
+  SIGNATURE_HELP, HOVER, DOCUMENT_HIGHLIGHTS, SELECTION_RANGES, DIAGNOSTICS,
+  DOCUMENT_SYMBOLS, FOLDING_RANGES, FORMATTING, FORMAT_ON_TYPE, CODE_ACTIONS,
+  CODE_ACTION_RESOLVE, SEMANTIC_TOKENS, INLAY_HINTS, CODE_LENS, QUICK_FIXES,
+  DEFINITION, DECLARATION, REFERENCES, IMPLEMENTATIONS, WORKSPACE_SYMBOLS, RENAME, PREPARE_RENAME,
+}
+
+/** Returns whether this session explicitly advertises [feature]. */
+fun LanguageCapabilities.supports(feature: LanguageFeature): Boolean = when (feature) {
+  LanguageFeature.SYNTAX_HIGHLIGHTING -> syntaxHighlighting
+  LanguageFeature.INCREMENTAL_PARSING -> incrementalParsing
+  LanguageFeature.CODE_COMPLETION -> codeCompletion
+  LanguageFeature.COMPLETION_RESOLVE -> completionResolve
+  LanguageFeature.SIGNATURE_HELP -> signatureHelp
+  LanguageFeature.HOVER -> hover
+  LanguageFeature.DOCUMENT_HIGHLIGHTS -> documentHighlights
+  LanguageFeature.SELECTION_RANGES -> selectionRanges
+  LanguageFeature.DIAGNOSTICS -> diagnostics
+  LanguageFeature.DOCUMENT_SYMBOLS -> documentSymbols
+  LanguageFeature.FOLDING_RANGES -> foldingRanges
+  LanguageFeature.FORMATTING -> formatting
+  LanguageFeature.FORMAT_ON_TYPE -> formatOnType
+  LanguageFeature.CODE_ACTIONS -> codeActions
+  LanguageFeature.CODE_ACTION_RESOLVE -> codeActionResolve
+  LanguageFeature.SEMANTIC_TOKENS -> semanticTokens
+  LanguageFeature.INLAY_HINTS -> inlayHints
+  LanguageFeature.CODE_LENS -> codeLens
+  LanguageFeature.QUICK_FIXES -> quickFixes
+  LanguageFeature.DEFINITION -> definition
+  LanguageFeature.DECLARATION -> declaration
+  LanguageFeature.REFERENCES -> references
+  LanguageFeature.IMPLEMENTATIONS -> implementations
+  LanguageFeature.WORKSPACE_SYMBOLS -> workspaceSymbols
+  LanguageFeature.RENAME -> rename
+  LanguageFeature.PREPARE_RENAME -> prepareRename
+}
+
+open class LanguageFeatureException(
+  val languageId: LanguageId,
+  val feature: LanguageFeature,
+  message: String,
+) : IllegalStateException(message)
+
+class LanguageFeatureUnavailableException(
+  languageId: LanguageId,
+  feature: LanguageFeature,
+) : LanguageFeatureException(
+  languageId,
+  feature,
+  "Language feature $feature is unavailable for ${languageId.value}",
+)
+
+class LanguageFeatureNotImplementedException(
+  languageId: LanguageId,
+  feature: LanguageFeature,
+) : LanguageFeatureException(
+  languageId,
+  feature,
+  "Language feature $feature is advertised but not implemented for ${languageId.value}",
+)
+
+class LanguageCapabilityContractException(message: String) : IllegalStateException(message)
 
 /**
  * One syntax token emitted by a language provider.
@@ -476,43 +554,76 @@ class CodeAction(
       "isPreferred=$isPreferred, diagnostics=$diagnostics, disabledReason=$disabledReason)"
 }
 
+/**
+ * A language-scoped feature session. Empty collections and null values are successful empty
+ * results, never an encoding of unsupported capability. Implementations advertise support
+ * through [capabilities] and override the corresponding operation. An inherited default method
+ * throws [LanguageFeatureUnavailableException] when the feature is not advertised, or
+ * [LanguageFeatureNotImplementedException] when it is advertised but not implemented.
+ *
+ * Every asynchronous operation is evaluated against the supplied [DocumentVersion]. Implementors
+ * must not return results computed from another document version. The host validates that version
+ * against its authoritative document snapshot before publishing or applying a result.
+ */
 interface LanguageSession : AutoCloseable {
   val descriptor: LanguageDescriptor
   val capabilities: LanguageCapabilities
 
   /**
-   * Local syntax highlighting provider, normally the Windbell TSH adapter.
-   * Null means no local syntax provider is attached; it is not an empty tokenizer.
-   * When capabilities.syntaxHighlighting is true this property must be non-null.
+   * Local syntax highlighting provider, normally the Windbell TSH adapter. Capability and provider
+   * presence must agree. Provider applicability to [descriptor] is resolved by the syntax router.
    */
   val syntaxHighlightProvider: SyntaxHighlightProvider? get() = null
-  suspend fun complete(offset: TextOffset, prefix: String, version: DocumentVersion): List<CompletionItem> = emptyList()
+
+  suspend fun complete(offset: TextOffset, prefix: String, version: DocumentVersion): List<CompletionItem> =
+    missing(LanguageFeature.CODE_COMPLETION)
   suspend fun completeList(offset: TextOffset, prefix: String, version: DocumentVersion): CompletionList =
     CompletionList(complete(offset, prefix, version))
-  suspend fun resolveCompletion(item: CompletionItem, version: DocumentVersion): CompletionItem = item
-  suspend fun hover(offset: TextOffset, version: DocumentVersion): HoverInformation? = null
-  suspend fun signatureHelp(
-    offset: TextOffset,
-    context: SignatureHelpContext,
-    version: DocumentVersion,
-  ): SignatureHelp? = null
-  suspend fun documentHighlights(offset: TextOffset, version: DocumentVersion): List<DocumentHighlight> = emptyList()
-  suspend fun selectionRanges(offsets: List<TextOffset>, version: DocumentVersion): List<SelectionRange> = emptyList()
-  suspend fun diagnostics(version: DocumentVersion): List<Diagnostic> = emptyList()
-  suspend fun documentSymbols(version: DocumentVersion): List<DocumentSymbol> = emptyList()
-  suspend fun foldingRanges(version: DocumentVersion): List<FoldingRange> = emptyList()
-  suspend fun format(range: TextRange? = null, version: DocumentVersion): List<TextEditProposal> = emptyList()
-  suspend fun formatOnType(
-    offset: TextOffset,
-    triggerCharacter: String,
-    version: DocumentVersion,
-  ): List<TextEditProposal> = emptyList()
-  suspend fun codeActions(range: TextRange, version: DocumentVersion): List<CodeAction> = emptyList()
-  suspend fun resolveCodeAction(action: CodeAction, version: DocumentVersion): CodeAction = action
-  suspend fun prepareRename(offset: TextOffset, version: DocumentVersion): RenamePreparation? = null
-  suspend fun rename(
-    offset: TextOffset,
-    newName: String,
-    version: DocumentVersion,
-  ): com.zerostudio.idea.editor.api.features.WorkspaceEdit? = null
+  suspend fun resolveCompletion(item: CompletionItem, version: DocumentVersion): CompletionItem =
+    missing(LanguageFeature.COMPLETION_RESOLVE)
+  suspend fun hover(offset: TextOffset, version: DocumentVersion): HoverInformation? = missing(LanguageFeature.HOVER)
+  suspend fun signatureHelp(offset: TextOffset, context: SignatureHelpContext, version: DocumentVersion): SignatureHelp? =
+    missing(LanguageFeature.SIGNATURE_HELP)
+  suspend fun documentHighlights(offset: TextOffset, version: DocumentVersion): List<DocumentHighlight> =
+    missing(LanguageFeature.DOCUMENT_HIGHLIGHTS)
+  suspend fun selectionRanges(offsets: List<TextOffset>, version: DocumentVersion): List<SelectionRange> =
+    missing(LanguageFeature.SELECTION_RANGES)
+  suspend fun diagnostics(version: DocumentVersion): List<Diagnostic> = missing(LanguageFeature.DIAGNOSTICS)
+  suspend fun documentSymbols(version: DocumentVersion): List<DocumentSymbol> = missing(LanguageFeature.DOCUMENT_SYMBOLS)
+  suspend fun foldingRanges(version: DocumentVersion): List<FoldingRange> = missing(LanguageFeature.FOLDING_RANGES)
+  suspend fun format(range: TextRange? = null, version: DocumentVersion): List<TextEditProposal> =
+    missing(LanguageFeature.FORMATTING)
+  suspend fun formatOnType(offset: TextOffset, triggerCharacter: String, version: DocumentVersion): List<TextEditProposal> =
+    missing(LanguageFeature.FORMAT_ON_TYPE)
+  suspend fun codeActions(range: TextRange, version: DocumentVersion): List<CodeAction> = missing(LanguageFeature.CODE_ACTIONS)
+  suspend fun resolveCodeAction(action: CodeAction, version: DocumentVersion): CodeAction =
+    missing(LanguageFeature.CODE_ACTION_RESOLVE)
+  suspend fun prepareRename(offset: TextOffset, version: DocumentVersion): RenamePreparation? =
+    missing(LanguageFeature.PREPARE_RENAME)
+  suspend fun rename(offset: TextOffset, newName: String, version: DocumentVersion):
+    com.zerostudio.idea.editor.api.features.WorkspaceEdit? = missing(LanguageFeature.RENAME)
+}
+
+/**
+ * Validates the capability/provider relationship that can be checked at this API boundary.
+ * Method override presence is enforced by throwing interface defaults when a declared feature
+ * is invoked; this check does not claim to introspect arbitrary implementation methods.
+ */
+fun LanguageSession.validateCapabilityContract() {
+  val provider = syntaxHighlightProvider
+  if (capabilities.syntaxHighlighting != (provider != null)) {
+    throw LanguageCapabilityContractException(
+      "Language ${descriptor.id.value} must advertise syntaxHighlighting exactly when a local provider is attached",
+    )
+  }
+  if (provider != null && provider.providerId.isBlank()) {
+    throw LanguageCapabilityContractException("Syntax provider ID must not be blank")
+  }
+}
+
+private fun LanguageSession.missing(feature: LanguageFeature): Nothing {
+  if (!capabilities.supports(feature)) {
+    throw LanguageFeatureUnavailableException(descriptor.id, feature)
+  }
+  throw LanguageFeatureNotImplementedException(descriptor.id, feature)
 }

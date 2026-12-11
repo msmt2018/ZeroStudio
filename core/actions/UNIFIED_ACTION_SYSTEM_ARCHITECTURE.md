@@ -759,7 +759,7 @@ Renderer 规则：
 - Navigation：Compose Screen 生命周期、SavedState、ViewModelStore、进程恢复、Predictive Back、结果返回。
 - Stress：大量 Action、频繁注册注销、多 Editor Session、并发任务、Provider 热卸载。
 - Benchmark：注册/查询/解析/搜索/渲染/重组/内存。
-- Compatibility：旧调用方通过 Legacy Adapter 的行为回归。
+- Integration：已迁移业务调用方通过新 Definition/Handler/Provider/Context/Renderer 的行为回归。
 
 测试必须覆盖成功、失败、取消、超时、重复触发、页面销毁、项目关闭、无权限、离线、资源缺失和恢复失败。
 
@@ -772,9 +772,9 @@ Renderer 规则：
 - 插件不能直接获取宿主 Activity/Editor 内部对象；通过最小化服务接口授权。
 - 导航参数必须校验类型、大小和可序列化范围。
 
-## 19. 兼容与迁移原则
+## 19. 直接替换与迁移原则
 
-旧 API 保留在 Legacy Adapter 中，按调用方逐个迁移：
+不建立 Legacy Adapter、兼容 façade 或旧 API bridge。旧调用链按业务域直接迁移到新 contracts；每个迁移批次在新调用方完成回归后删除该批次旧源码：
 
 - ActionItem → ActionDefinition + ActionHandler + ActionState
 - ActionData → ActionContext / typed arguments
@@ -786,7 +786,7 @@ Renderer 规则：
 - OnActionClickListener → ActionDispatcher
 - SidebarActionItem → NavigationAction + DestinationDefinition
 - FragmentNavigatorDestinationBuilder → Fragment Host Adapter
-- createActionView → Compose Custom Content Adapter 或 Legacy View Adapter
+- createActionView → Compose Custom Content slot/provider；原 View-based action view 直接迁移并移除旧入口
 - Drawable → IconSpec
 - `requiresUIThread` → ExecutionPolicy / Host Effect
 

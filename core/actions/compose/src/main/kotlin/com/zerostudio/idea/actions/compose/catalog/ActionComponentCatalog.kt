@@ -1,0 +1,235 @@
+package com.zerostudio.idea.actions.compose.catalog
+
+import com.zerostudio.idea.actions.core.model.ActionPresentationKind
+import com.zerostudio.idea.actions.core.model.ActionSurface
+import java.util.Collections
+import java.util.Locale
+
+@JvmInline
+value class ActionComponentId(val value: String) {
+    init { require(ID_PATTERN.matches(value)) { "Invalid ActionComponentId: '$value'" } }
+    override fun toString(): String = value
+    private companion object {
+        val ID_PATTERN = Regex("""action\.[a-z][a-z0-9]*(?:[.-][a-z0-9]+)*""")
+    }
+}
+
+enum class ActionComponentCategory { ACTIONS, MENUS, NAVIGATION, SELECTION, CONTAINMENT, COMMAND }
+enum class ActionComponentStatus { PLANNED, IMPLEMENTED, DEPRECATED }
+enum class ActionComponentValidation { NOT_COVERED, TEST_SOURCE_PRESENT, CI_VERIFIED }
+
+/**
+ * Metadata for one Action-aware Compose component. The catalog records source/test ownership but
+ * never instantiates composables or stores slots, callbacks, handlers, state or lifecycle owners.
+ */
+class ActionComponentDescriptor(
+    val id: ActionComponentId,
+    val displayName: String,
+    val category: ActionComponentCategory,
+    val apiVersion: SemanticVersion,
+    val status: ActionComponentStatus,
+    val validation: ActionComponentValidation,
+    val sourcePath: String,
+    testPaths: Collection<String> = emptyList(),
+    surfaces: Collection<ActionSurface> = emptySet(),
+    presentationKinds: Collection<ActionPresentationKind> = emptySet(),
+    materialComponentIds: Collection<MaterialComponentId> = emptyList(),
+    val notes: String? = null,
+) {
+    val testPaths: List<String> = immutableList(testPaths)
+    val surfaces: Set<ActionSurface> = Collections.unmodifiableSet(surfaces.toSet())
+    val presentationKinds: Set<ActionPresentationKind> =
+        Collections.unmodifiableSet(presentationKinds.toSet())
+    val materialComponentIds: Set<MaterialComponentId> =
+        Collections.unmodifiableSet(materialComponentIds.toSet())
+
+    init {
+        require(displayName.isNotBlank())
+        require(sourcePath.startsWith("src/main/kotlin/") && sourcePath.endsWith(".kt")) {
+            "Action component sourcePath must be a Kotlin source path relative to the Compose module"
+        }
+        require(this.testPaths.all { it.startsWith("src/androidTest/") && it.endsWith(".kt") }) {
+            "Action component testPaths must point to Android instrumentation Kotlin sources"
+        }
+        require(this.testPaths.distinct().size == this.testPaths.size)
+        require(notes == null || notes.isNotBlank())
+        if (validation != ActionComponentValidation.NOT_COVERED) {
+            require(this.testPaths.isNotEmpty()) {
+                "Action component '$id' declares test coverage without a test source path"
+            }
+        }
+    }
+
+    internal fun matches(query: String): Boolean {
+        val normalized = query.trim().lowercase(Locale.ROOT)
+        return id.value.lowercase(Locale.ROOT).contains(normalized) ||
+            displayName.lowercase(Locale.ROOT).contains(normalized) ||
+            sourcePath.lowercase(Locale.ROOT).contains(normalized)
+    }
+}
+
+/** Immutable index of Action-aware Compose components present in this module. */
+class ActionComponentCatalog private constructor(descriptors: Collection<ActionComponentDescriptor>) {
+    private val byId: Map<ActionComponentId, ActionComponentDescriptor>
+    val entries: List<ActionComponentDescriptor>
+
+    init {
+        val ordered = descriptors.sortedWith(
+            compareBy<ActionComponentDescriptor> { it.category.ordinal }
+                .thenBy { it.displayName.lowercase(Locale.ROOT) }
+                .thenBy { it.id.value },
+        )
+        val index = LinkedHashMap<ActionComponentId, ActionComponentDescriptor>(ordered.size)
+        ordered.forEach { descriptor ->
+            require(index.putIfAbsent(descriptor.id, descriptor) == null) {
+                "Duplicate Action component id '" + descriptor.id + "'"
+            }
+        }
+        byId = Collections.unmodifiableMap(index)
+        entries = Collections.unmodifiableList(ordered)
+    }
+
+    val size: Int get() = entries.size
+
+    fun find(id: ActionComponentId): ActionComponentDescriptor? = byId[id]
+
+    fun inCategory(category: ActionComponentCategory): List<ActionComponentDescriptor> =
+        entries.filter { it.category == category }
+
+    fun forSurface(surface: ActionSurface): List<ActionComponentDescriptor> =
+        entries.filter { surface in it.surfaces }
+
+    fun withStatus(status: ActionComponentStatus): List<ActionComponentDescriptor> =
+        entries.filter { it.status == status }
+
+    fun search(query: String): List<ActionComponentDescriptor> {
+        require(query.isNotBlank()) { "Action component search query cannot be blank" }
+        return entries.filter { it.matches(query) }
+    }
+
+    companion object {
+        fun create(descriptors: Collection<ActionComponentDescriptor>): ActionComponentCatalog =
+            ActionComponentCatalog(descriptors)
+
+        /** Snapshot of components that currently exist in this Compose module. */
+        fun standard(): ActionComponentCatalog {
+            val api = SemanticVersion.parse("1.0.0")
+            fun component(
+                id: String,
+                name: String,
+                category: ActionComponentCategory,
+                source: String,
+                surfaces: Set<ActionSurface> = emptySet(),
+                kinds: Set<ActionPresentationKind> = emptySet(),
+                tests: List<String> = emptyList(),
+                material: Set<String> = emptySet(),
+            ) = ActionComponentDescriptor(
+                id = ActionComponentId(id),
+                displayName = name,
+                category = category,
+                apiVersion = api,
+                status = ActionComponentStatus.IMPLEMENTED,
+                validation = if (tests.isEmpty()) {
+                    ActionComponentValidation.NOT_COVERED
+                } else {
+                    ActionComponentValidation.TEST_SOURCE_PRESENT
+                },
+                sourcePath = source,
+                testPaths = tests,
+                surfaces = surfaces,
+                presentationKinds = kinds,
+                materialComponentIds = material.map(::MaterialComponentId),
+            )
+
+            return create(
+                listOf(
+                    component(
+                        "action.button", "ActionButton", ActionComponentCategory.ACTIONS,
+                        "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionButton.kt",
+                        surfaces = setOf(ActionSurface.TOOLBAR, ActionSurface.QUICK_ACTIONS),
+                        kinds = setOf(ActionPresentationKind.BUTTON),
+                        material = setOf("material3.button"),
+                    ),
+                    component(
+                        "action.icon-button", "ActionIconButton", ActionComponentCategory.ACTIONS,
+                        "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionButton.kt",
+                        surfaces = setOf(ActionSurface.TOOLBAR, ActionSurface.QUICK_ACTIONS),
+                        kinds = setOf(ActionPresentationKind.ICON_BUTTON),
+                        material = setOf("material3.icon-button"),
+                    ),
+                    component(
+                        "action.list-item", "ActionListItem", ActionComponentCategory.ACTIONS,
+                        "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionListItem.kt",
+                        surfaces = setOf(ActionSurface.DROPDOWN_MENU, ActionSurface.CONTEXT_MENU, ActionSurface.COMMAND_PALETTE),
+                        kinds = setOf(ActionPresentationKind.LIST_ITEM, ActionPresentationKind.MENU_ITEM),
+                        tests = listOf("src/androidTest/kotlin/com/zerostudio/idea/actions/compose/ActionListItemTest.kt"),
+                        material = setOf("material3.list-item"),
+                    ),
+                    component(
+                        "action.toolbar", "ActionToolbar", ActionComponentCategory.MENUS,
+                        "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionToolbar.kt",
+                        surfaces = setOf(ActionSurface.TOOLBAR, ActionSurface.OVERFLOW_MENU),
+                    ),
+                    component(
+                        "action.dropdown-menu", "ActionDropdownMenu", ActionComponentCategory.MENUS,
+                        "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionDropdownMenu.kt",
+                        surfaces = setOf(ActionSurface.DROPDOWN_MENU, ActionSurface.OVERFLOW_MENU),
+                        kinds = setOf(ActionPresentationKind.MENU_ITEM),
+                        tests = listOf("src/androidTest/kotlin/com/zerostudio/idea/actions/compose/ActionDropdownMenuTest.kt"),
+                        material = setOf("material3.dropdown-menu"),
+                    ),
+                    component(
+                        "action.context-menu", "ActionContextMenu", ActionComponentCategory.MENUS,
+                        "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionContextMenu.kt",
+                        surfaces = setOf(ActionSurface.CONTEXT_MENU),
+                    ),
+                    component(
+                        "action.selection-toolbar", "ActionSelectionToolbar", ActionComponentCategory.SELECTION,
+                        "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionSelectionToolbar.kt",
+                        surfaces = setOf(ActionSurface.SELECTION_TOOLBAR),
+                    ),
+                    component(
+                        "action.navigation-rail", "ActionNavigationRail", ActionComponentCategory.NAVIGATION,
+                        "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionNavigationRail.kt",
+                        surfaces = setOf(ActionSurface.NAVIGATION),
+                        material = setOf("material3.navigation-rail"),
+                    ),
+                    component(
+                        "action.command-palette", "ActionCommandPalette", ActionComponentCategory.COMMAND,
+                        "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionCommandPalette.kt",
+                        surfaces = setOf(ActionSurface.COMMAND_PALETTE),
+                        kinds = setOf(ActionPresentationKind.COMMAND),
+                        tests = listOf("src/androidTest/kotlin/com/zerostudio/idea/actions/compose/ActionCommandPaletteTest.kt"),
+                    ),
+                    component(
+                        "action.dialog", "ActionDialog", ActionComponentCategory.CONTAINMENT,
+                        "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionDialog.kt",
+                        material = setOf("material3.dialog"),
+                    ),
+                    component(
+                        "action.confirmation-dialog", "ActionConfirmationDialog", ActionComponentCategory.CONTAINMENT,
+                        "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionDialog.kt",
+                        material = setOf("material3.dialog"),
+                    ),
+                    component(
+                        "action.dispatched-selection-toolbar", "DispatchedActionSelectionToolbar",
+                        ActionComponentCategory.SELECTION,
+                        "src/main/kotlin/com/zerostudio/idea/actions/compose/components/DispatchedActionSelectionToolbar.kt",
+                        surfaces = setOf(ActionSurface.SELECTION_TOOLBAR),
+                    ),
+                    component(
+                        "action.bottom-sheet", "ActionBottomSheet", ActionComponentCategory.CONTAINMENT,
+                        "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionBottomSheet.kt",
+                        material = setOf("material3.bottom-sheet"),
+                    ),
+                ),
+            )
+        }
+    }
+}
+
+private fun immutableList(values: Collection<String>): List<String> {
+    val normalized = values.map(String::trim)
+    require(normalized.none(String::isEmpty)) { "Action component paths cannot be blank" }
+    return Collections.unmodifiableList(normalized)
+}

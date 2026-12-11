@@ -1,0 +1,82 @@
+package com.zerostudio.idea.actions.compose
+
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.performTextInput
+import com.zerostudio.idea.actions.compose.components.ActionCommandPalette
+import com.zerostudio.idea.actions.core.model.ActionContextId
+import com.zerostudio.idea.actions.core.model.ActionDefinition
+import com.zerostudio.idea.actions.core.model.ActionId
+import com.zerostudio.idea.actions.core.model.ActionNodeId
+import com.zerostudio.idea.actions.core.model.ActionProviderId
+import com.zerostudio.idea.actions.core.model.ActionRevision
+import com.zerostudio.idea.actions.core.model.ActionSurface
+import com.zerostudio.idea.actions.core.model.ActionTreeId
+import com.zerostudio.idea.actions.core.state.ActionState
+import com.zerostudio.idea.actions.core.tree.ActionTreeSnapshot
+import com.zerostudio.idea.actions.core.tree.ResolvedActionTreeNode
+import org.junit.Rule
+import org.junit.Test
+
+class ActionCommandPaletteTest {
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    @Test
+    fun searchesTitleAndKeywordsWithoutShowingNonMatchingActions() {
+        val copy = ActionDefinition(
+            id = ActionId("editor.copy"),
+            providerId = ActionProviderId("editor.core"),
+            title = "Copy",
+            keywords = listOf("clipboard", "duplicate"),
+            surfaces = setOf(ActionSurface.COMMAND_PALETTE),
+        )
+        val paste = ActionDefinition(
+            id = ActionId("editor.paste"),
+            providerId = ActionProviderId("editor.core"),
+            title = "Paste",
+            keywords = listOf("clipboard", "insert"),
+            surfaces = setOf(ActionSurface.COMMAND_PALETTE),
+        )
+        val snapshot = ActionTreeSnapshot(
+            treeId = ActionTreeId("editor.commands"),
+            contextId = ActionContextId("test"),
+            contextRevision = ActionRevision(1L),
+            registryVersion = 1L,
+            nodes = listOf(
+                ResolvedActionTreeNode.Action(
+                    id = ActionNodeId("copy.node"),
+                    definition = copy,
+                    state = ActionState(),
+                    order = 0,
+                ),
+                ResolvedActionTreeNode.Action(
+                    id = ActionNodeId("paste.node"),
+                    definition = paste,
+                    state = ActionState(),
+                    order = 1,
+                ),
+            ),
+            failures = emptyList(),
+        )
+
+        composeRule.setContent {
+            MaterialTheme {
+                ActionCommandPalette(
+                    snapshot = snapshot,
+                    expanded = true,
+                    onDismissRequest = {},
+                    onAction = {},
+                )
+            }
+        }
+
+        composeRule.onNode(hasSetTextAction()).performTextInput("clipboard paste")
+        composeRule.onNodeWithText("Paste").assertExists()
+        composeRule.onAllNodesWithText("Copy").assertCountEquals(0)
+    }
+}

@@ -4,6 +4,7 @@ import com.zerostudio.idea.editor.api.model.DocumentId
 import com.zerostudio.idea.editor.api.model.DocumentVersion
 import com.zerostudio.idea.editor.api.model.TextRange
 import java.nio.charset.StandardCharsets
+import java.util.Collections
 
 /** Memory and scheduling limits for the document fragment cache. */
 data class DocumentFragmentPolicy(
@@ -23,10 +24,9 @@ data class DocumentFragmentPolicy(
 }
 
 /**
- * A decoded fragment in the global coordinate space of one logical document.
- *
- * Fragment boundaries are cache boundaries only. They are not logical document, line, UTF-8
- * scalar, CRLF, syntax-token or edit-transaction boundaries.
+ * A decoded fragment in the global coordinate space of one logical document. Fragment boundaries
+ * are cache boundaries only, never logical line, UTF-8 scalar, CRLF, token or edit boundaries.
+ * Each fragment is a non-empty contiguous page payload; the empty document uses an empty window.
  */
 data class DocumentFragment(
   val documentId: DocumentId,
@@ -37,6 +37,7 @@ data class DocumentFragment(
 ) {
   init {
     require(pageIndex >= 0L)
+    require(!range.isEmpty) { "A fragment must make forward progress" }
     require(text.toByteArray(StandardCharsets.UTF_8).size.toLong() == range.length) {
       "Fragment UTF-8 payload length must match its global byte range"
     }
@@ -44,10 +45,11 @@ data class DocumentFragment(
 }
 
 /**
- * Immutable collection of adjacent fragments covering a requested global byte range.
+ * Immutable adjacent fragments covering a requested global byte range.
  *
- * An incomplete window may contain only a contiguous prefix of the requested range. It must
- * never contain gaps and then claim completeness.
+ * A non-empty request must return a non-empty contiguous prefix. Complete windows cover the
+ * request exactly; incomplete windows stop strictly before its end. Empty requests are complete
+ * and contain no fragments. The fragment collection is defensively copied and unmodifiable.
  */
 class DocumentFragmentWindow(
   val documentId: DocumentId,
@@ -56,27 +58,37 @@ class DocumentFragmentWindow(
   fragments: List<DocumentFragment>,
   val isComplete: Boolean,
 ) {
-  val fragments: List<DocumentFragment> = fragments.toList()
+  val fragments: List<DocumentFragment> =
+    Collections.unmodifiableList(ArrayList(fragments))
 
   init {
     var expectedStart = requestedRange.start.byteOffset
     for (fragment in this.fragments) {
-      require(fragment.documentId == documentId)
-      require(fragment.version == version)
+      require(fragment.documentId == documentId) { "Fragment document identity mismatch" }
+      require(fragment.version == version) { "Fragment version mismatch" }
       require(fragment.range.start.byteOffset == expectedStart) {
         "Fragments must be ordered, contiguous and start at the requested offset"
       }
-      require(fragment.range.end.byteOffset <= requestedRange.end.byteOffset)
+      require(fragment.range.end.byteOffset <= requestedRange.end.byteOffset) {
+        "A fragment cannot extend beyond the requested range"
+      }
       expectedStart = fragment.range.end.byteOffset
     }
-    if (isComplete) {
-      require(expectedStart == requestedRange.end.byteOffset) {
-        "A complete fragment window must cover the requested range"
-      }
-    }
+
     if (requestedRange.isEmpty) {
-      require(this.fragments.isEmpty())
-      require(isComplete)
+      require(this.fragments.isEmpty()) { "An empty request cannot contain fragments" }
+      require(isComplete) { "An empty request is always complete" }
+    } else {
+      require(this.fragments.isNotEmpty()) { "A non-empty request must return data or fail" }
+      if (isComplete) {
+        require(expectedStart == requestedRange.end.byteOffset) {
+          "A complete fragment window must cover the requested range"
+        }
+      } else {
+        require(expectedStart < requestedRange.end.byteOffset) {
+          "A fully covered request must be marked complete"
+        }
+      }
     }
   }
 }
@@ -109,10 +121,10 @@ enum class DocumentPrefetchPriority {
 }
 
 /**
- * A lease pins all fragments in [window] until closed.
- *
- * Closing a lease releases cache pins only; it must not close the document or its snapshot.
- * Implementations must make close idempotent.
+ * Pins all fragments in [window] until closed. [window] remains readable only while open;
+ * implementations reject access after close with IllegalStateException. Closing releases cache
+ * pins only, never the document or borrowed snapshot. Close is thread-safe, idempotent and safe
+ * to race with reads.
  */
 interface DocumentFragmentLease : AutoCloseable {
   val window: DocumentFragmentWindow
@@ -122,9 +134,13 @@ interface DocumentFragmentLease : AutoCloseable {
 /**
  * Version-aware bounded fragment service over one continuous logical document.
  *
- * The service may cache and prefetch decoded windows, but the authoritative text remains in the
- * document storage engine. Acquired leases pin their pages against eviction. Stale versions must
- * never be returned for a request bound to another snapshot.
+ * Acquired leases pin pages against eviction. Invalidation removes eligible stale unpinned pages;
+ * pinned pages remain until their final lease closes. Trimming evicts only unpinned pages and may
+ * remain over budget while every remaining page is pinned. Cache accounting and pin transitions
+ * must be serialized so counters never become negative or over-pinned.
+ *
+ * Close is idempotent, cancels in-flight prefetch work and rejects new operations. Existing
+ * leases remain readable until closed; their final close releases retained page resources.
  */
 interface DocumentFragmentServer : AutoCloseable {
   val policy: DocumentFragmentPolicy
@@ -141,14 +157,14 @@ interface DocumentFragmentServer : AutoCloseable {
     priority: DocumentPrefetchPriority = DocumentPrefetchPriority.NEAR_VIEWPORT,
   )
 
-  /** Invalidates cached pages older than [minimumVersion], or all pages when it is null. */
+  /** Invalidates unpinned cached pages older than [minimumVersion], or all eligible pages if null. */
   fun invalidate(documentId: DocumentId, minimumVersion: DocumentVersion? = null)
 
-  /** Evicts unpinned pages until the cache is within its configured budget. */
+  /** Evicts unpinned pages until within budget, or until only pinned pages remain. */
   suspend fun trimToBudget()
 
   fun statistics(): DocumentFragmentStatistics
 
-  /** Releases cached pages and background prefetch resources. Must be idempotent. */
+  /** Releases cache-owned pages and prefetch resources. Must be idempotent. */
   override fun close()
 }

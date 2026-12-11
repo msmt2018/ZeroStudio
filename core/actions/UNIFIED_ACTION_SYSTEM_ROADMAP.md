@@ -1,6 +1,6 @@
 # Unified Action System — 实施路线图与验收标准
 
-> 当前状态：规划文档。阶段未执行前不得标记为已完成。  
+> 当前状态：分阶段实施中；PR #600 已合并至 `main`。仅对源码与验证均有证据的阶段更新状态。  
 > 基线：旧实现静态审查见 [CORE_ACTIONS_REVIEW.md](./CORE_ACTIONS_REVIEW.md)。
 
 ## 1. 实施原则
@@ -27,6 +27,24 @@
 | 8. Feature Migration | 迁移业务 Provider | Editor/Project/File/Build/Terminal 等 | 主要调用方无旧 API 依赖 |
 | 9. Legacy Retirement | 删除旧绑定 | 删除 Legacy 以外的旧 API 和依赖 | 全仓搜索清零或有明确豁免 |
 | 10. Hardening | 性能与稳定性 | Benchmark、压力测试、恢复测试 | 达到项目设定阈值 |
+
+
+
+### 2.1 当前阶段状态（以源码与验证证据为准）
+
+| 阶段 | 当前状态 | 完成/未完成边界 |
+|---|---|---|
+| Phase 0 — Baseline | **未验收** | 当前 main 尚未提供可复现的完整构建基线、全仓旧 API 调用图和基线性能数据。 |
+| Phase 1 — Core Contracts | **源码已实现；验收未完成** | Kotlin/JVM 契约与测试源码已提交；必须以当前 HEAD 的 JVM 测试、API 与依赖边界审查结果验收。 |
+| Phase 2 — Registry/Provider | **源码已实现；验收未完成** | Registry、Snapshot、Provider 生命周期与并发测试源码已提交；并发/卸载压力与泄漏验证未完成。 |
+| Phase 3 — Execution Engine | **源码已实现；验收未完成** | Dispatcher、Task Owner、策略、取消/超时和容量控制已实现；持久化恢复、公平性压力和全量运行验证未完成。 |
+| Phase 4 — Action Tree | **源码已实现；验收未完成** | Tree/Resolver/DynamicGroup 与测试源码已提交；当前 CI 测试、边界压力和真实 Feature 集成未完成。 |
+| Phase 5 — Navigation | **Core 契约已实现；Host 迁移未完成** | Destination/Registry/ScreenNavigator 等 JVM Core 已存在；Activity/Fragment/View/Compose/Dialog/Sheet Host adapters、实际页面迁移与恢复回归未完成。 |
+| Phase 6 — Presentation Tokens | **Token Core 已实现；完整验收未完成** | Renderer-neutral Material 3 tokens/resolver 已存在；主题/样式覆盖与各窗口、RTL、fontScale、高对比验证未完成。 |
+| Phase 7 — Compose Renderer | **组件与目录元数据已实现；阶段未完成** | 已有 Theme、Toolbar、Dropdown、Selection Toolbar、Rail、Palette、Dialog、BottomSheet，以及 Material/Action Component Catalog；模板目录、Gallery、Drawer、Shortcut/Tooltip/Progress 和完整 UI/无障碍验收仍未完成。 |
+| Phase 8 — Feature Migration | **业务迁移未开始验收** | Core Editor Clipboard Provider 源码存在，但没有接入当前有效 Editor Host；历史 Editor Host 已废弃并排除在开发范围外。旧 Actions 调用链仍待迁移，其他 Feature Provider 尚未迁移。 |
+| Phase 9 — Legacy Retirement | **未开始** | 旧 ActionItem/ActionData/ActionsRegistry/Menu 及调用方仍存在；不得标记完成。 |
+| Phase 10 — Hardening | **未开始** | 尚无可复现的完整压力、恢复、内存、设备与性能基准报告。 |
 
 ## 3. 阶段详细任务
 
@@ -256,12 +274,70 @@
 
 ## 7. 当前状态记录
 
-截至本计划编写时：
-- 已有旧实现静态评审文档。
-- 已完成目标架构、样式/交互规范、源码地图和路线图文档。
-- 尚未据此新增目标 API 源码。
-- 尚未执行本计划中的构建、测试、Benchmark 或设备验证。
+当前实施基线：`main`；PR #600 已合并。
 
+### 已合并至 main 的源码
+
+- **Phase 1 — Core Contracts：** 已建立独立 Kotlin/JVM 模块；实现强类型身份、不可变 Definition/Context/State/Parameters/Result、Handler evaluate/execute 契约、ActionCapabilities，以及带版本号、字段类型、默认值、必填项和未知字段策略的参数 Schema。Dispatcher 在任务准入前完成 Schema 版本与参数校验；未声明 Schema 的 Action 拒绝携带参数。扩展能力仍需按 Feature Provider 集成结果补齐。
+- **Phase 2 — Registry/Provider：** 已实现不可变 RegistrySnapshot、原子批量注册、显式替换、Provider 范围注销、generation-safe handles、Provider Registry 和并发测试源码。
+- **Phase 3 — Execution：** 已实现注入式 Main/CPU/IO/继承调度、Serial lane、Owner-scoped SupervisorJob、Task StateFlow、进度上报、取消/超时/异常转换、DROP/JOIN/REPLACE/QUEUE/PARALLEL 和事件流。TaskRegistry 已限制活动任务总量和终态历史容量，超出活动容量时以明确 Rejected 结果拒绝准入；队列任务也计入活动容量。Provider 卸载取消和 LimitedParallelism 已实现第一批机制。任务持久化/恢复策略、队列公平性压力验证及完整压力测试仍未完成。
+- **Phase 4 — Action Tree：** 已实现稳定节点、深度/节点数限制、有界 worker evaluate、重复 ActionId 单次求值、失败隔离、排序、Group/Submenu 可见/启用聚合、Separator 规范化、显式 opt-in revision cache，以及有界/可续页 DynamicGroup Provider、循环检测和动态错误隔离。仍需执行测试并补充真实 Feature Provider 集成与更全面的边界压力测试。
+- **自动化测试：** 已增加 Core/Registry/Provider/State/Tree/Execution 测试源码；尚无已确认通过的 Gradle 测试结果。
+
+### Phase 7 — Compose Material 3 Renderer（进行中）
+
+已在 `:core:actions:compose` 建立独立 Android/Compose renderer module，并接入 `:core:actions` 聚合模块。当前已写入可复用的正式组件源码：
+
+- `ActionTheme`：将 renderer-neutral token 映射到 MaterialTheme ColorScheme、Typography、Shape，并支持局部 token 覆盖与 reduced-motion。
+- `ActionButton` / `ActionIconButton` / `ActionListItem`：消费 ActionDefinition、ActionState 与 presentation token，处理隐藏、禁用、选中、加载、进度、辅助文本、徽标和语义标签。
+- `ActionToolbar`：消费解析后的 ActionTreeSnapshot，支持组/子菜单扁平呈现、分隔线、祖先禁用传播和横向滚动。
+- `ActionDropdownMenu`：支持分组、Header、Separator、内联展开子菜单、禁用状态、动态分页 continuation、指针偏移定位和执行后关闭。
+- `ActionCommandPalette`：基于已解析快照做本地多词搜索，纳入 title/subtitle/description/keywords，按优先级排序，按 context/tree/registry/provider revision 失效，并限制返回条数。
+- `ActionInvoker`：为 Compose host 提供统一 Dispatcher 入口，要求显式 TaskOwner、Context supplier、参数、执行与并发策略；Renderer 不直接调用 Handler。
+- `ActionIconContentRegistry`：基于 typed resolver routes 的线程安全不可变快照注册表，拒绝重复 key、generation-safe unregister、close 清理；Compose revision State 订阅注册变更并重组，未注册图标显示带描述语义的可见 fallback。配套 instrumentation 覆盖路由、fallback、重复注册、handle 幂等和动态注册/注销重组。
+- `ActionContextMenu`：复用 Dropdown Menu，支持宿主提供指针坐标换算后的锚点偏移。
+- `ActionSelectionToolbar`：以独立 `SELECTION_TOOLBAR` surface 复用 Toolbar renderer。
+- `ActionNavigationRail`：消费导航 Surface 快照，使用 Material3 NavigationRail/Item，不另建导航栈。
+- `ActionDialog` / `ActionConfirmationDialog`：提供标准 Dialog 容器与 typed ConfirmationRequest 呈现。
+- `ActionBottomSheet`：支持宿主 hoist SheetState；默认状态仅限于当前 Composition 生命周期。
+- 已增加 Compose instrumentation test，覆盖可点击、禁用和选中语义。
+
+**目录元数据新增：** `MaterialComponentVersion` 提供严格 SemVer、Compose BOM 日历版本与分离的 Material3/Adaptive/Adaptive Navigation Suite 依赖版本；`MaterialComponentCatalog` 记录 Material3/Compose UI 控件族、官方 API 名称、artifact、稳定性、版本门槛和状态；`ActionComponentCatalog` 记录当前实际 Action Compose 组件、源码/测试路径与 Surface 映射。目录测试源码已写入，尚未取得当前 main HEAD 的 CI 结果。Adaptive Navigation Suite 是独立 artifact；当前 Version Catalog 未提供该 artifact 的明确版本，因此目录将该条目标记为 planned，不会假定已接入。
+
+**验收状态：** Compose Android 编译、instrumentation tests、RTL/fontScale/keyboard/accessibility/reduced-motion 以及多窗口验证尚待当前 main CI。此处不标记 Phase 7 完成。Action Navigation Drawer、完整模板目录、ActionTemplateCatalog、Catalog/Gallery、Shortcut/Tooltip/Progress 独立控件仍待实施。
+
+### Phase 8 — Feature Provider 迁移状态
+
+Core 中存在 `EditorTextClipboardActionProvider` 及其 JVM 测试源码，覆盖 Copy/Cut/Paste 的 ActionDefinition、Handler、Context 能力判断和注入式 Gateway 契约。这只证明 Core Provider 代码已存在，不代表编辑器业务迁移已完成。
+
+- 当前没有已确认、仍在使用的 Editor Host 可以承接该 Gateway；已废弃的历史 Editor Host 不属于当前开发目标，不得继续向其增加 Runtime、UI 或适配代码。
+- `DispatchedActionSelectionToolbar` 是 Compose Renderer 的通用 StateFlow/回调绑定组件；其存在不代表它已接入实际 Editor 页面。
+- 旧 Copy/Cut/Paste Actions、旧注册点和调用方仍需在确认当前有效 Editor Host 后，直接迁移到新 Provider/Dispatcher/Renderer，并在新链路通过回归后删除旧源码。
+- 不得为旧 Actions 新建 Adapter、Facade 或兼容桥；不得把旧 ActionData/BaseEditorAction 包装进 Gateway。
+
+**阶段判定：** Phase 8 的业务迁移尚未进入可验收状态。Core Provider 作为已存在的代码资产单独记录，不将其计为完成的 Feature Migration。
+
+### 尚未完成阶段及边界
+
+- **Phase 5 Navigation：** DestinationDefinition/Registry、typed argument schema、Host Registry、ScreenEntry、NavigationSnapshot、ScreenNavigator、SINGLE_TOP/SINGLE_INSTANCE/REPLACE_TOP、popTo、事务回滚和恢复契约已有 Core 源码；Activity/Fragment/View/Compose/Dialog/BottomSheet/External Host adapters 与真实页面迁移仍未完成。
+- **Phase 6 Presentation Tokens：** renderer-neutral Material 3 语义颜色、布局/触控尺寸、Typography、Shape、Motion/Reduced Motion，以及 Default → Surface → Component Kind → Action Override 解析已有源码；完整 token 消费验证、主题覆盖矩阵与视觉验收仍未完成。
+- **Phase 7 Compose Renderer：** Renderer 基础组件及 Material/Action Component Catalog 已实现；ActionTemplateCatalog、模板实现、Gallery、Navigation Drawer、Shortcut/Tooltip/Progress、完整 UI instrumentation 与 CI 验收仍未完成。
+- **Phase 8 Feature Migration：** Core Editor Clipboard Provider 仅有 Core 层源码；没有当前有效 Editor Host 接入，业务迁移未验收。历史 Editor Host 已废弃并排除在开发范围外。File/Project/Build/Terminal/Debugger/Git 等 Provider 也尚未迁移。
+- **Phase 9 Legacy Retirement：** 尚未开始；旧 API 与旧 UI 调用链仍存在。
+- **Phase 10 Hardening：** 尚未开始；完整压力、恢复、内存、性能与设备验证尚无报告。
+
+**重要：** 旧 `ActionItem`、`ActionData`、`ActionsRegistry`、`DefaultActionsRegistry`、`ActionMenu` 等源码及其调用方仍存在。当前 PR 尚处于完整重写的实施阶段。用户要求不保留兼容适配；因此迁移应直接替换旧定义和调用链，不增加旧 API bridge/adapter。旧源文件仅在尚未完成对应调用链切换的阶段保留原状，最终需随调用方迁移一并删除。
+
+### 验证门槛
+
+`main` 上的 Actions Core Validation 工作流必须通过：
+
+1. `:core:actions:core:test`
+2. `:core:actions:core:check`
+3. 依赖 `:core:actions` 的 Android 编译。
+4. App Debug/Release 构建和 R8 检查。
+
+PR #600 已合并，当前验收必须针对 `main` 最新提交。文档位于 `core/actions/**`，文档提交本身也会改变 HEAD；因此不得固定复用旧 Run ID 或 PR 期间的状态。当前主线提交尚未取得可确认的 Actions Core Validation、Compose Android 编译和 APK 构建成功结果；在查询到对应提交的 Run/Job/Step 并取得成功结论前，相关项目继续标记为未验收。
 
 ## 8. Material 3 Component Catalog、Templates 与 Showcase 交付
 

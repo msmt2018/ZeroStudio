@@ -18,30 +18,25 @@ data class TextChunk(
 )
 
 /**
- * A stable, immutable, closeable lease on one logical document version.
- *
- * Closing the snapshot releases its retained storage root/resources; it never closes the owning
- * document. Implementations must make close idempotent and reject reads/coordinate lookups after
- * closure. A snapshot remains version-consistent until it is closed.
+ * Stable, immutable, closeable lease on one logical document version. Closing releases the
+ * retained storage root/resources but never closes the owner. Close is idempotent; reads and
+ * coordinate lookups after close are rejected. Reads are safe for concurrent callers and do not
+ * mutate a snapshot cursor or affect subsequent reads.
  */
 interface DocumentSnapshot : AutoCloseable {
   val documentId: DocumentId
   val version: DocumentVersion
-
-  /** Logical UTF-8 byte length of the decoded document, independent of the source file charset. */
+  /** Logical UTF-8 byte length, independent of the source file charset. */
   val byteLength: Long
-
   /** Logical line count for this exact snapshot version. */
   val lineCount: Long
   val metadata: DocumentMetadata
 
   /**
-   * Reads a bounded UTF-8-byte-offset range from this immutable version.
-   *
-   * [maxBytes] is a hard decoded UTF-8 payload limit. Implementations may return fewer bytes at a
-   * Unicode scalar boundary and set [TextChunk.isComplete] to false. [TextChunk.range] describes
-   * the actual returned range, not the requested range. Implementations must reject offsets
-   * outside [0, byteLength] and offsets that split a UTF-8 encoded Unicode scalar.
+   * Reads a bounded UTF-8-byte-offset range. [maxBytes] is a hard decoded UTF-8 payload limit.
+   * Implementations may return fewer bytes at a Unicode scalar boundary and mark the chunk
+   * incomplete. The returned range describes actual bytes, not the requested range. Offsets
+   * outside [0, byteLength] or inside a UTF-8 scalar must be rejected.
    */
   suspend fun read(
     range: TextRange,
@@ -51,21 +46,14 @@ interface DocumentSnapshot : AutoCloseable {
     return readBounded(range, maxBytes)
   }
 
-  /** Implementations provide the bounded read primitive; no method may materialize the full file. */
+  /** Bounded read primitive; no method may materialize the full file. */
   suspend fun readBounded(range: TextRange, maxBytes: Int): TextChunk
 
-  /**
-   * Maps an explicitly encoded line/column coordinate to a canonical UTF-8 byte offset.
-   * Positions inside a UTF-8 sequence or UTF-16 surrogate pair are invalid and must be rejected.
-   * Columns are measured before the line terminator; CR/LF bytes are not part of the column.
-   */
+  /** Columns use the declared encoding; scalar interiors and CR/LF terminator columns are invalid. */
   suspend fun offsetAt(coordinate: TextCoordinate): TextOffset
 
-  /** Maps a canonical UTF-8 byte offset to the requested line/column encoding. */
-  suspend fun coordinateAt(
-    offset: TextOffset,
-    encoding: TextCoordinateEncoding,
-  ): TextCoordinate
+  /** Maps a canonical UTF-8 byte offset to an explicitly encoded line/column coordinate. */
+  suspend fun coordinateAt(offset: TextOffset, encoding: TextCoordinateEncoding): TextCoordinate
 
   /** Releases this snapshot's retained storage root. This operation must be idempotent. */
   override fun close()
@@ -87,10 +75,7 @@ interface DocumentSnapshot : AutoCloseable {
 }
 
 /** Atomic replacement expressed in canonical document byte offsets; edits must not overlap. */
-data class TextEdit(
-  val range: TextRange,
-  val replacement: String,
-)
+data class TextEdit(val range: TextRange, val replacement: String)
 
 class EditTransaction(
   val expectedVersion: DocumentVersion,
@@ -98,20 +83,9 @@ class EditTransaction(
   val label: String? = null,
   val origin: EditOrigin = EditOrigin.USER,
 ) {
-  /** A defensive, deterministic copy; callers cannot mutate the transaction after validation. */
   val edits: List<TextEdit> = Collections.unmodifiableList(
-    edits.sortedWith(
-      compareBy<TextEdit> { it.range.start.byteOffset }
-        .thenBy { it.range.end.byteOffset },
-    ),
+    edits.sortedWith(compareBy<TextEdit> { it.range.start.byteOffset }.thenBy { it.range.end.byteOffset }),
   )
-
-  /**
-   * Deterministic mutation order for offset-based storage engines. Applying edits from the
-   * greatest offset to the smallest prevents an earlier replacement from shifting the offsets
-   * of edits that have not yet been applied. The transaction remains canonically sorted in
-   * [edits] for validation, equality and diagnostics.
-   */
   val editsInApplicationOrder: List<TextEdit> =
     Collections.unmodifiableList(this.edits.asReversed())
 
@@ -120,9 +94,7 @@ class EditTransaction(
     for (index in 1 until this.edits.size) {
       val previous = this.edits[index - 1].range
       val current = this.edits[index].range
-      require(previous.end.byteOffset <= current.start.byteOffset) {
-        "Edit ranges must be non-overlapping"
-      }
+      require(previous.end.byteOffset <= current.start.byteOffset) { "Edit ranges must be non-overlapping" }
       require(previous.start != current.start || (!previous.isEmpty && !current.isEmpty)) {
         "Edits sharing a start offset are ambiguous"
       }
@@ -130,11 +102,8 @@ class EditTransaction(
   }
 
   override fun equals(other: Any?): Boolean =
-    other is EditTransaction &&
-      expectedVersion == other.expectedVersion &&
-      edits == other.edits &&
-      label == other.label &&
-      origin == other.origin
+    other is EditTransaction && expectedVersion == other.expectedVersion &&
+      edits == other.edits && label == other.label && origin == other.origin
 
   override fun hashCode(): Int {
     var result = expectedVersion.hashCode()
@@ -149,29 +118,20 @@ class EditTransaction(
 }
 
 enum class EditOrigin {
-  USER,
-  FORMATTER,
-  COMPLETION,
-  CODE_ACTION,
-  REFACTORING,
-  UNDO_REDO,
-  EXTERNAL_CHANGE,
-  SYSTEM,
+  USER, FORMATTER, COMPLETION, CODE_ACTION, REFACTORING, UNDO_REDO, EXTERNAL_CHANGE, SYSTEM,
 }
 
 data class EditResult(
   val documentId: DocumentId,
   val previousVersion: DocumentVersion,
   val newVersion: DocumentVersion,
+  /** Post-commit [newVersion] coordinates, sorted and non-overlapping. */
   val changedRanges: List<TextRange>,
 )
 
 sealed interface EditApplyResult {
   data class Applied(val change: EditResult) : EditApplyResult
-  data class VersionConflict(
-    val expectedVersion: DocumentVersion,
-    val currentVersion: DocumentVersion,
-  ) : EditApplyResult
+  data class VersionConflict(val expectedVersion: DocumentVersion, val currentVersion: DocumentVersion) : EditApplyResult
   data class Rejected(val reason: String) : EditApplyResult
   data class Failed(val cause: Throwable) : EditApplyResult
 }
@@ -183,11 +143,12 @@ sealed interface HistoryOperationResult {
 }
 
 /**
- * Mutable document owner backed by the authoritative document storage engine.
- *
- * Implementations must serialize edits, history operations and saves against a monotonically
- * increasing version. Closing the document releases its storage and subscriptions; previously
- * acquired snapshots remain valid until each snapshot is closed.
+ * Mutable document owner backed by authoritative storage. Edits, history operations and saves
+ * serialize against a monotonically increasing version. Closing releases document-owned storage,
+ * listeners and background resources; previously acquired snapshots remain valid until closed.
+ * A committed state is observable before listeners are notified. Notifications are ordered by
+ * committed version and dispatched outside the storage mutation lock; listener failures cannot
+ * roll back a commit.
  */
 interface EditorDocument : AutoCloseable {
   val id: DocumentId
@@ -203,19 +164,22 @@ interface EditorDocument : AutoCloseable {
   /** Returns an immutable snapshot captured atomically at one document version. */
   fun snapshot(): DocumentSnapshot
 
-  /** Listener notifications are published only after a committed transaction is visible. */
+  /**
+   * Registers for future committed changes; registration does not replay prior changes.
+   * Closing the subscription is idempotent and prevents future callback admission. A callback
+   * already admitted may finish after close returns.
+   */
   fun addChangeListener(listener: DocumentChangeListener): DocumentChangeSubscription
 
   /** Version conflicts and validation failures are values, not implicit exceptions. */
   suspend fun apply(transaction: EditTransaction): EditApplyResult
-
   /** Undo and redo are serialized by the same document owner as ordinary edits. */
   suspend fun undo(): HistoryOperationResult = history.undo()
   suspend fun redo(): HistoryOperationResult = history.redo()
 
   /**
-   * Saves a stable document version. A successful implementation must mark the exact returned
-   * version as the history save point; edits made while the save is running must remain dirty.
+   * Saves a stable snapshot version and marks only that history position as saved. Edits committed
+   * during save remain dirty. Cancellation propagates; the implementation closes its snapshot.
    */
   suspend fun save(): SaveResult
 
@@ -224,24 +188,25 @@ interface EditorDocument : AutoCloseable {
 }
 
 sealed interface SaveResult {
+  /** The exact immutable snapshot version durably written to the backing resource. */
   data class Saved(val version: DocumentVersion) : SaveResult
+  /** Backing resource conflict; current in-memory content remains unchanged. */
   data class Conflict(val currentVersion: DocumentVersion) : SaveResult
+  /** Ordinary persistence failure. Coroutine cancellation must never be wrapped here. */
   data class Failed(val cause: Throwable) : SaveResult
 }
 
 /**
- * Persists one immutable snapshot to the document's backing resource.
- *
- * The document owner retains snapshot lifetime and closes it after this callback completes.
- * Implementations must not close the supplied snapshot. A successful result must identify the
- * exact snapshot version that was serialized.
+ * Persists one immutable snapshot. The document owner retains snapshot lifetime and closes it
+ * after this callback completes. Implementations must not close the supplied snapshot. A successful
+ * result identifies the exact snapshot version serialized. Cancellation/failure leave closure to
+ * the owner.
  */
 fun interface DocumentSaveHandler {
   suspend fun save(snapshot: DocumentSnapshot): SaveResult
 }
 
 interface DocumentChangeSubscription : AutoCloseable
-
 fun interface DocumentChangeListener {
   fun onDocumentChanged(change: EditResult)
 }

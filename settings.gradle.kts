@@ -152,6 +152,8 @@ include(
     ":annotation:processors",
     ":annotation:processors-ksp",
     ":core:actions",
+    ":core:actions:core",
+    ":core:actions:compose",
     ":core:app",
     ":core:common",
     ":core:indexing-api",
@@ -207,6 +209,8 @@ include(
     ":event:eventbus",
     ":event:eventbus-android",
     ":event:eventbus-events",
+
+    ":flow-event:flow-event-core",
 
     ":java:javac-services",
     ":logging:idestats",

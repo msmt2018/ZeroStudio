@@ -4,7 +4,7 @@
 
 ## 1. 当前模块入口
 
-当前基准：仓库 `msmt2018/ZeroStudio`，`main`。已核对的模块 Gradle 文件仍为 Android Library，并直接暴露 Fragment Navigation/UI 依赖。
+基线说明：旧 Actions 调用图以迁移前 `main` 为基线；PR #600 已合并，当前 Core/Compose 实施状态以 `main` 为准。`core/actions` 聚合模块仍为 Android Library，独立 `core` 子模块为 Kotlin/JVM，`compose` 子模块为 Android/Compose Renderer。历史 Editor Host 已废弃并排除在新 Actions 的开发与验收范围外。
 
 ### 1.1 当前核心文件
 
@@ -42,9 +42,121 @@
 | `core/app/src/main/java/com/zerostudio/idea/actions/etc/FindActionMenu.kt` | 查找相关菜单 | Search ActionGroup Provider |
 | `core/app/src/main/java/com/zerostudio/idea/actions/editor/SelectAllAction.kt` | 编辑器选择动作 | Editor Action Handler + Selection Context |
 | `core/app/src/main/java/com/zerostudio/idea/actions/etc/markdown/MarkdownPreviewActions.kt` | Markdown Preview 动作注册 | Preview Destination + Action Provider |
-| `editor/impl/.../EditorActionsMenu.kt` | 编辑器菜单入口 | Compose Editor Action Surface |
+| 已废弃的历史 Editor Host | 旧编辑器菜单与剪贴板实现 | 不作为新 Actions 的宿主或迁移目标；待确认当前有效 Editor Host 后再整体迁移旧 Actions |
 
 上表来自静态搜索到的调用点；迁移前必须再次全仓搜索 ActionItem、ActionData、ActionsRegistry、ActionMenu、SidebarActionItem、FillMenuParams、MenuItem 和 createActionView，补齐完整调用图。
+
+## 1.3 已落地的独立 Core 模块
+
+当前 main 已建立物理 Kotlin/JVM 子模块 core/actions/core，并将其纳入 Gradle 项目图。它不继承 Android Library 插件，依赖面仅包含 Kotlin/JVM 与 Coroutines Core。
+
+| 实际文件 | 职责 | 状态 |
+|---|---|---|
+| core/actions/core/build.gradle.kts | Kotlin/JVM 模块与 JVM 测试依赖 | 已创建，待 CI 验证 |
+| .../model/ActionIdentity.kt | 强类型 Action/Provider/Group/Context/Task ID 与 Revision | 已实现 |
+| .../model/ActionDefinition.kt | 不可变动作元数据、图标键、Surface、呈现语义、能力与参数 Schema 绑定 | 已实现 |
+| .../model/ActionCapabilities.kt | 批量、撤销、进度、自动化、幂等性和前台能力声明 | 已实现 |
+| .../model/ActionParameterSchema.kt | 版本化参数字段、类型约束、默认值、未知参数策略与校验错误 | 已实现 |
+| .../model/ActionParameterSchemaTest.kt | 默认值、必填、类型、未知字段、重复字段和版本兼容测试 | 已创建，待执行 |
+| .../context/ActionContext.kt | UI 无关上下文、选择快照与受控值类型 | 已实现 |
+| .../state/ActionState.kt | 可见、启用、选择、加载、进度与禁用原因 | 已实现 |
+| .../state/ActionStateSnapshot.kt | 版本化不可变状态快照与 Context 投影 | 已实现 |
+| .../state/ActionStateStore.kt | ActionId + ContextId 状态存储契约 | 已实现 |
+| .../state/DefaultActionStateStore.kt | 线程安全 copy-on-write 状态存储与清理 | 已实现 |
+| .../state/DefaultActionStateStoreTest.kt | 多会话隔离、清理与版本测试 | 已创建，待执行 |
+| .../execution/ActionExecutionRequest.kt | 类型化参数、Schema ID/Version、默认值应用与执行触发来源 | 已实现 |
+| .../result/ActionResult.kt | 成功、失败、取消、导航、确认、输入、消息与部分成功 | 已实现 |
+| .../handler/ActionHandler.kt | evaluate/execute 分离的 Handler 契约 | 已实现 |
+| .../registry/ActionRegistry.kt | Registry 与 Registration 契约 | 已实现 |
+| .../registry/DefaultActionRegistry.kt | 线程安全 copy-on-write Registry | 已实现 |
+| .../registry/RegistrySnapshot.kt | 不可变版本化快照与确定性查询 | 已实现 |
+| .../registry/ActionQuery.kt | Provider/Group/Surface/文本过滤 | 已实现 |
+| .../registry/DefaultActionRegistryTest.kt | Registry 生命周期、替换与并发测试 | 已创建，待执行 |
+| .../tree/ActionTreeIdentity.kt | ActionTree 与 Node 稳定身份 | 已实现 |
+| .../tree/ActionTreeNode.kt | Action、Group、Submenu、Separator、Header 节点 | 已实现 |
+| .../tree/ActionTreeDefinition.kt | 不可变树定义与 NodeId 唯一性校验 | 已实现 |
+| .../tree/ActionTreeSnapshot.kt | 带状态与上下文版本的不可变解析结果 | 已实现 |
+| .../tree/ActionTreeResolver.kt | 有界并发 evaluate、错误隔离、状态聚合、revision cache、动态组展开 | 已实现 |
+| .../tree/ActionDynamicGroupProvider.kt | 分页动态组 provider、请求/结果与失败契约 | 已实现 |
+| .../tree/ActionDynamicGroupRegistry.kt | 版本化动态组 Provider 注册表 | 已实现 |
+| .../tree/ActionDynamicGroupRegistryTest.kt | 快照不可变、generation handle、重复注册和关闭测试 | 已创建，待执行 |
+| .../navigation/DestinationDefinition.kt | 目标类型、参数 schema、实例/恢复策略 | 已实现 |
+| .../navigation/DestinationRegistry.kt | 版本化、原子批量注册、Provider 注销 | 已实现 |
+| .../navigation/NavigationRequest.kt | 类型化目标参数与导航启动模式 | 已实现 |
+| .../navigation/NavigationHost.kt | Host/Entry/Snapshot/Host Registry 契约 | 已实现 |
+| .../navigation/ScreenNavigator.kt | 串行导航、Back Stack、SINGLE_TOP/SINGLE_INSTANCE/REPLACE_TOP、popTo、回滚与恢复 | 已实现 |
+| .../navigation/DestinationRegistryTest.kt | 目标注册原子性、参数类型/默认值、generation handle | 已创建，待执行 |
+| .../navigation/ScreenNavigatorTest.kt | 导航事务、回滚、并发、恢复和 Entry ID 唯一性 | 已创建，待执行 |
+| .../presentation/ActionPresentationTokens.kt | 颜色语义、布局、排版、形状、动效、Reduced Motion 与覆盖优先级 | 已实现 |
+| .../presentation/ActionPresentationOverride.kt（内嵌类型） | 可选样式字段覆盖与默认值合并 | 已实现 |
+| .../presentation/ActionPresentationResolver.kt | Definition/Surface/Kind 到最终样式 Token 解析 | 已实现 |
+| .../presentation/ActionPresentationTokensTest.kt | Token 优先级、不可变性、尺寸与无障碍约束测试 | 已创建，待执行 |
+| .../tree/ActionTreeNode.kt | DynamicGroupNode、Continuation、页大小限制 | 已实现 |
+| .../execution/ActionExecutionPolicy.kt | Main/CPU/IO/继承/Serial/LimitedParallelism 调度与 DROP/JOIN/REPLACE/QUEUE/PARALLEL 策略 | 已实现 |
+| .../execution/ActionExecutionContext.kt | Handler 进度上报与协程取消检查 | 已实现 |
+| .../execution/ActionExecutionEvent.kt | 有界 SharedFlow 生命周期事件 | 已实现 |
+| .../execution/ActionDispatcher.kt | Schema 强制校验、执行前状态复核、任务调度、超时、异常/取消转换 | 已实现 |
+| .../task/ActionTask.kt | StateFlow 任务状态、进度、await 与取消 | 已实现 |
+| .../task/ActionTaskOwner.kt | SupervisorJob owner 生命周期与取消传播 | 已实现 |
+| .../task/ActionTaskRegistry.kt | 并发去重、队列/替换准入、有限终态历史 | 已实现 |
+| .../provider/ActionProvider.kt | Feature Provider 契约 | 已实现 |
+| .../provider/ActionProviderRegistry.kt | Provider 批量注册、卸载与 generation handle | 已实现 |
+| .../execution/ActionDispatcherTest.kt | 成功/失败/取消/超时/去重/队列/进度、Schema defaults 与无 Schema 参数拒绝测试 | 已创建，待执行 |
+| .../provider/ActionProviderRegistryTest.kt | Provider 原子注册、所有权和卸载测试 | 已创建，待执行 |
+
+上述“已实现”仅指源码已写入重构分支；测试、编译、依赖集成验证完成前，不标记为已验收。旧 Android Action API 仍在迁移阶段，不能视为已完成替换。
+
+## 1.4 main 已包含 Compose Renderer 模块
+
+当前分支新增物理 Android Library：`:core:actions:compose`，由 `:core:actions` 通过 `api(projects.core.actions.compose)` 暴露。该模块只依赖 platform-neutral `:core:actions:core` 作为领域契约；Compose/Material3 类型不进入 JVM Core。
+
+```text
+core/actions/compose/
+├── build.gradle.kts
+├── consumer-rules.pro
+└── src/
+    ├── main/kotlin/com/zerostudio/idea/actions/compose/
+    │   ├── ActionIconContent.kt
+    │   ├── ActionInvoker.kt
+    │   ├── theme/ActionTheme.kt
+    │   └── components/
+    │       ├── ActionButton.kt
+    │       ├── ActionListItem.kt
+    │       ├── ActionToolbar.kt
+    │       ├── ActionDropdownMenu.kt
+    │       ├── ActionContextMenu.kt
+    │       ├── ActionSelectionToolbar.kt
+    │       ├── DispatchedActionSelectionToolbar.kt
+    │       ├── ActionNavigationRail.kt
+    │       ├── ActionCommandPalette.kt
+    │       ├── ActionDialog.kt
+    │       └── ActionBottomSheet.kt
+    └── androidTest/kotlin/com/zerostudio/idea/actions/compose/
+        ├── ActionListItemTest.kt\n        └── ActionIconContentRegistryTest.kt
+```
+
+| 文件 | 职责 | 状态 |
+|---|---|---|
+| `theme/ActionTheme.kt` | renderer-neutral tokens 到 MaterialTheme ColorScheme/Typography/Shape 的映射 | 已写入，待 Android 编译和视觉验证 |
+| `ActionIconContent.kt` | typed host icon resolver routes 与 Compose content contract | 已写入，待集成验证 |
+| `ActionIconContentRegistry.kt` | copy-on-write resolver snapshot、duplicate rejection、generation-safe unregister、close 与 accessible fallback | 已写入，待 Android 编译和 instrumentation 验证 |
+| `ActionIconContentRegistryTest.kt` | resolver dispatch、missing-route fallback、duplicate key、generation handle 幂等及动态注册/注销触发 Compose 重组 | 已写入，待 instrumentation 执行 |
+| `ActionInvoker.kt` | 显式 TaskOwner/Context/Policy/Parameters 到 ActionDispatcher 的入口 | 已写入，待生命周期集成验证 |
+| `ActionButton.kt` | FilledTonalButton 与 IconButton 的 Action 状态适配 | 已写入，待 UI 验证 |
+| `ActionListItem.kt` | 列表项可见/禁用/选中/加载/进度/辅助文本/徽标/语义 | 已写入，含 instrumentation tests |
+| `ActionToolbar.kt` | 多 surface 工具栏、组禁用传播、稳定快照投影 | 已写入，待 UI 验证 |
+| `ActionDropdownMenu.kt` | 分组、子菜单、动态分页、菜单锚点偏移和执行后关闭 | 已写入，待 UI 验证 |
+| `ActionContextMenu.kt` | 指针偏移锚定的上下文菜单 | 已写入，待 UI 验证 |
+| `ActionSelectionToolbar.kt` | Selection surface 的工具栏适配 | 已写入，待 UI 验证 |
+| `DispatchedActionSelectionToolbar.kt` | 收集 Editor Runtime 的 `StateFlow<ActionTreeSnapshot?>`；将 Selection Toolbar 动作节点交给 Runtime `invoke` 边界，并向宿主返回 Started/Joined/Dropped/Replaced/Rejected 准入结果 | 已写入；待 Compose 编译和宿主集成验证 |
+| `ActionNavigationRail.kt` | Navigation surface 的 Material3 Rail 适配 | 已写入，待 UI 验证 |
+| `ActionCommandPalette.kt` | context/tree/registry/provider revision 感知的多词搜索与限量结果 | 已写入，待 UI 验证 |
+| `ActionCommandPaletteTest.kt` | 多词匹配 title/keywords 并排除非匹配项 | 测试源码已修正；当前 HEAD 的 Actions Core Validation 尚未完成，待最终编译与执行结果 |
+| `ActionDialog.kt` | Dialog 容器和 ConfirmationRequest 呈现 | 已写入，待 UI 验证 |
+| `ActionBottomSheet.kt` | 可 hoist SheetState 的 Material3 ModalBottomSheet 容器 | 已写入，待 UI 验证 |
+| `ActionListItemTest.kt` | 点击、禁用、选中语义测试 | 已写入，待 instrumentation 执行 |
+
+验证工作流现包含 `:core:actions:compose:assembleDebug` 和 `:core:actions:compose:compileDebugAndroidTestKotlin`；工作流通过前不得标记该模块编译或 UI 测试已验收。
 
 ## 2. 目标包结构
 
@@ -267,7 +379,7 @@ ActionTreeDefinition ----------> ActionTreeResolver
 
 ## 7. Material 3 控件目录、Action Components 与 Templates 目标文件地图
 
-以下为建议新增文件和职责。实际 package/module 名称必须先与当前 Gradle 结构核对；这些是规划文件，不代表已经创建。
+以下为 Compose Renderer 目录地图。已实现文件标记为 implemented；其余目录与文件仍是 planned，不能因出现在地图中就视为已创建。
 
     core/actions/
     ├── MATERIAL3_COMPONENT_CATALOG_AND_TEMPLATES.md
@@ -338,7 +450,18 @@ ActionTreeDefinition ----------> ActionTreeResolver
     │       ├── TemplateFixtures.kt
     │       └── ScreenshotScenarios.kt
 
-### 7.1 关键职责与依赖
+### 7.1 已实现的目录源码与验证状态
+
+| 文件 | 职责 | 状态 |
+|---|---|---|
+| `compose/src/main/.../catalog/MaterialComponentVersion.kt` | 严格 SemVer 与 Compose BOM 日历版本解析；记录 catalog API、Material3、Adaptive 与 Adaptive Navigation Suite 的独立依赖基线 | 已实现；版本边界测试源码已写入 |
+| `compose/src/main/.../catalog/MaterialComponentCatalog.kt` | Material3/Compose UI 控件族目录；按类别、API 名称、依赖 artifact、稳定性、版本门槛、目录状态和文档链接检索 | 已实现；Adaptive Layout 需要明确 Adaptive 版本；Navigation Suite 独立 artifact 当前无显式版本，标记 planned |
+| `compose/src/main/.../catalog/ActionComponentCatalog.kt` | 登记当前真实存在的 Action-aware Compose 组件、源码路径、测试路径、Surface 与 Material 组件映射 | 已实现；不保存 Composable、Handler 或生命周期对象 |
+| `compose/src/androidTest/.../catalog/ComponentCatalogTest.kt` | SemVer/BOM 解析、目录唯一性、检索、依赖版本门槛、组件源码/测试映射与验证状态 | 测试源码已写入；CI 尚未验证 |
+
+目录 API 版本目前为 `1.0.0`。当前 Version Catalog 基线为 Compose BOM `2026.11.01`、Material3 `1.5.0`、Material3 Adaptive `1.3.0`。Navigation Suite 使用独立的 `androidx.compose.material3:material3-adaptive-navigation-suite` artifact；当前 Version Catalog 没有该 artifact 的明确版本，因此目录保留为 planned。Material3/Compose BOM 版本由调用方从 Version Catalog 显式提供；目录不参与 Gradle 依赖解析，也不宣称测试已通过。
+
+### 7.2 关键职责与依赖
 
 | 文件/目录 | 职责 | 依赖边界 |
 |---|---|---|
@@ -351,7 +474,7 @@ ActionTreeDefinition ----------> ActionTreeResolver
 | showcase/* | 可运行的示例目录 | compose components/templates |
 | testing/* | Compose UI、截图和交互测试辅助 | Compose UI test |
 
-### 7.2 重要架构边界
+### 7.3 重要架构边界
 
 - core 不依赖 androidx.compose.material3。
 - compose/catalog 不作为 Core 业务 Registry；它是 UI 能力和示例的索引。

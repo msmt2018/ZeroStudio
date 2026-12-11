@@ -17,6 +17,7 @@ on:
       - gradle/libs.versions.toml
       - renovate.json
       - core/git/**
+      - core/actions/**
       - core/resources/**
       - core/app/**
       - build-logic/**

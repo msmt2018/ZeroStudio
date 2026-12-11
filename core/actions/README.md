@@ -6,6 +6,7 @@
 
 | 文档 | 内容 |
 |---|---|
+| [独立 Kotlin/JVM Core](./core/README.md) | Core 模块边界、运行时、Provider、Action Tree 与验证契约 |
 | [统一架构设计](./UNIFIED_ACTION_SYSTEM_ARCHITECTURE.md) | 分层架构、核心契约、菜单/导航/Compose Host、主题样式、UX 动效、运行时、稳定性与性能 |
 | [源码文件地图](./UNIFIED_ACTION_SYSTEM_SOURCE_MAP.md) | 当前源码入口、调用方地图、目标包结构、文件职责、迁移映射 |
 | [实施路线图与验收标准](./UNIFIED_ACTION_SYSTEM_ROADMAP.md) | 阶段、依赖顺序、测试矩阵、性能基准和完成门槛 |
@@ -17,9 +18,25 @@
 - Action Core 负责动作身份、定义、上下文、状态解析、注册、调度、执行结果和任务生命周期。
 - Action Presentation 负责菜单、工具栏、按钮、命令面板、快捷键提示、布局、尺寸、字体、图标、颜色、主题、动效和无障碍呈现。
 - Navigation 负责 Destination、Screen Entry、Back Stack、参数、恢复与 Host 分发；支持 Activity、Fragment、View、Compose Screen、Dialog、Bottom Sheet、外部目标和自定义 Host。
-- Compose Material3 Renderer 是首选新 UI 实现；Legacy View/Menu Adapter 仅用于迁移期兼容。
+- Compose Material3 Renderer 是首选 UI 实现；不保留 Legacy View/Menu Adapter 或兼容 façade。旧调用方按业务域直接迁移到新 contracts，迁移完成后删除旧实现。
 - 主题、排版、动效和尺寸配置不得进入 Action 执行核心，也不得改变 Action 的业务语义。
 
 ## 文档状态
 
-这些文档是目标设计与实施约束，不代表所有目标 API 已经实现。源码地图会明确区分“当前存在”和“计划新增”；性能指标是待基准验证的工程门槛，不是未经测试的现有性能声明。
+这些文档是目标设计与实施约束，不代表所有目标 API 已经实现。当前代码范围、缺口与验证状态以 [实施路线图](./UNIFIED_ACTION_SYSTEM_ROADMAP.md) 和 [Core README](./core/README.md) 为准。源码地图会明确区分“当前存在”和“计划新增”；性能指标是待基准验证的工程门槛，不是未经测试的现有性能声明。
+
+
+## Compose Material 3 Renderer
+
+新 Compose Renderer 位于 `:core:actions:compose`，由 Android `:core:actions` 模块通过 API 依赖暴露。Renderer 只消费 Core 的 ActionDefinition、ActionState、ActionTreeSnapshot 和 typed result，不在 Composable 中解析业务 Handler，也不拥有长期任务生命周期。
+
+当前已提交的组件包括：
+
+- ActionTheme、ActionButton、ActionIconButton、ActionListItem
+- ActionToolbar、ActionDropdownMenu、ActionContextMenu、ActionSelectionToolbar
+- ActionNavigationRail、ActionCommandPalette、ActionDialog、ActionConfirmationDialog、ActionBottomSheet
+- ActionIconContent 图标 resolver contract、ActionInvoker Dispatcher bridge
+
+图标资源由宿主实现 `ActionIconContent`；动作调用通过 `ActionInvoker` 或宿主提供的 Dispatcher callback。任务 owner 必须由 Project/Editor/Host 生命周期创建和关闭，不能由短暂菜单或 Dialog composition 拥有。
+
+该模块仍在 Phase 7 实施中。Android 编译、instrumentation、键盘/鼠标/触控、RTL/fontScale、TalkBack、IME、reduced-motion、窗口边界和生命周期验证完成前，不视为验收完成。
