@@ -25,6 +25,16 @@ class ChannelEventStreamTest {
   }
 
   @Test
+  fun rejectsUnlimitedCapacityToPreserveBoundedQueueSemantics() {
+    try {
+      ChannelEventStream<Int>(capacity = Channel.UNLIMITED)
+      throw AssertionError("Expected unbounded capacity to be rejected")
+    } catch (expected: IllegalArgumentException) {
+      assertEquals("unbounded Channel capacity is not supported", expected.message)
+    }
+  }
+
+  @Test
   fun cancellationReportsBufferedUndeliveredElements() {
     val undelivered = mutableListOf<Int>()
     val stream = ChannelEventStream<Int>(capacity = 1, onUndeliveredElement = undelivered::add)
