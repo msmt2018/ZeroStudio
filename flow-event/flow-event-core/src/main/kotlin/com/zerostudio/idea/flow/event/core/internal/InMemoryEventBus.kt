@@ -56,8 +56,8 @@ public class InMemoryEventBus(
     event: T,
     metadata: EventMetadata,
   ): DeliveryResult {
-    val stream = streamFor(topic, metadata.scopeId)
-      ?: return DeliveryResult.Rejected(RejectionReason.CLOSED)
+    val stream = streamFor(topic, metadata.scopeId, createIfMissing = false)
+      ?: return if (isClosed) DeliveryResult.Rejected(RejectionReason.CLOSED) else DeliveryResult.NoSubscribers
     return stream.publishMutex.withLock {
       val subscribers = stream.flow.subscriptionCount.value
       if (subscribers == 0) return@withLock DeliveryResult.NoSubscribers
@@ -78,8 +78,8 @@ public class InMemoryEventBus(
     event: T,
     metadata: EventMetadata,
   ): DeliveryResult {
-    val stream = streamFor(topic, metadata.scopeId)
-      ?: return DeliveryResult.Rejected(RejectionReason.CLOSED)
+    val stream = streamFor(topic, metadata.scopeId, createIfMissing = false)
+      ?: return if (isClosed) DeliveryResult.Rejected(RejectionReason.CLOSED) else DeliveryResult.NoSubscribers
     if (!stream.publishMutex.tryLock()) {
       return DeliveryResult.Rejected(RejectionReason.PUBLISH_IN_PROGRESS)
     }
@@ -127,9 +127,16 @@ public class InMemoryEventBus(
     }.buffer(Channel.RENDEZVOUS)
   }
 
+  /** Number of allocated topic/scope partitions; intended for diagnostics and leak tests. */
+  public val activePartitionCount: Int
+    get() = synchronized(lock) { streams.size }
+
   /** Collector count for diagnostics; it is not a processing acknowledgement. */
   public fun <T : Event> subscriberCount(topic: EventTopic<T>, scopeId: ScopeId): Int =
-    streamFor(topic, scopeId)?.flow?.subscriptionCount?.value ?: 0
+    streamFor(topic, scopeId, createIfMissing = false)?.flow?.subscriptionCount?.value ?: 0
+
+  private val isClosed: Boolean
+    get() = synchronized(lock) { closed }
 
   override fun close() {
     synchronized(lock) {
@@ -148,6 +155,7 @@ public class InMemoryEventBus(
   private fun <T : Event> streamFor(
     topic: EventTopic<T>,
     scopeId: ScopeId,
+    createIfMissing: Boolean = true,
   ): TopicStream<T>? = synchronized(lock) {
     if (closed) return@synchronized null
 
@@ -168,6 +176,8 @@ public class InMemoryEventBus(
       @Suppress("UNCHECKED_CAST")
       return@synchronized existing as TopicStream<T>
     }
+
+    if (!createIfMissing) return@synchronized null
 
     val created = TopicStream(
       topic.eventClass,
