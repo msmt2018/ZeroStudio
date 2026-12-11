@@ -309,6 +309,7 @@ class ActionDynamicGroupResolverTest {
     val continuation = DynamicGroupContinuation(
       nodeId = ActionNodeId("page-cache.group"),
       treeId = tree.id,
+      treeRevision = tree.revision,
       providerId = providerId,
       groupKey = "page-cache",
       nextPageToken = "page-2",
