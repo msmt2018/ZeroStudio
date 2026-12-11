@@ -3,6 +3,7 @@ package com.zerostudio.idea.flow.event.core.stream
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.ChannelResult
+import com.zerostudio.idea.flow.event.core.delivery.BufferPolicy
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.receiveAsFlow
 import java.util.concurrent.CancellationException
