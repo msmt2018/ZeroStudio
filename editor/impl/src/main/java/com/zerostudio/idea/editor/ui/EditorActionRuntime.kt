@@ -13,6 +13,7 @@ import android.content.ClipDescription
 import android.content.ClipboardManager
 import android.content.Context
 import android.os.Looper
+import io.github.rosemoe.sora.event.SelectionChangeEvent
 import com.zerostudio.idea.actions.core.context.ActionContext
 import com.zerostudio.idea.actions.core.context.ActionSelectionSnapshot
 import com.zerostudio.idea.actions.compose.ActionInvoker
@@ -46,7 +47,15 @@ import java.lang.ref.WeakReference
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
@@ -74,6 +83,10 @@ class EditorActionRuntime internal constructor(editor: IDEEditor) : AutoCloseabl
   private val editorReference = WeakReference(editor)
   private val revision = AtomicLong(0L)
   private val closed = AtomicBoolean(false)
+  private val runtimeScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+  private var refreshJob: Job? = null
+  private val mutableClipboardActions = MutableStateFlow<ActionTreeSnapshot?>(null)
+  val clipboardActions: StateFlow<ActionTreeSnapshot?> = mutableClipboardActions.asStateFlow()
   private val treeResolver = ActionTreeResolver()
   private val clipboardActionTree = ActionTreeDefinition(
     id = ActionTreeId("ide.editor.clipboard.selection"),
@@ -88,6 +101,21 @@ class EditorActionRuntime internal constructor(editor: IDEEditor) : AutoCloseabl
       EditorSessionClipboardGateway(sessionId, editorReference),
     ),
   )
+  private val clipboardManager =
+    (editor.context.applicationContext ?: editor.context)
+      .getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+  private val clipboardListener = ClipboardManager.OnPrimaryClipChangedListener {
+    refreshClipboardActions()
+  }
+  private val selectionSubscription =
+    editor.subscribeEvent(SelectionChangeEvent::class.java) { _, _ ->
+      refreshClipboardActions()
+    }
+
+  init {
+    clipboardManager?.addPrimaryClipChangedListener(clipboardListener)
+    refreshClipboardActions()
+  }
 
   /**
    * Dispatcher-facing invoker for this editor session. Clipboard operations are short host
@@ -163,8 +191,28 @@ class EditorActionRuntime internal constructor(editor: IDEEditor) : AutoCloseabl
     )
   }
 
+  /**
+   * Schedules a fresh immutable snapshot after editor selection, clipboard or attachment changes.
+   * All refresh-job ownership is serialized on Main; a newer request cancels an older resolution
+   * so obsolete snapshots cannot overwrite state for a newer selection.
+   */
+  fun refreshClipboardActions() {
+    if (closed.get()) return
+    runtimeScope.launch {
+      refreshJob?.cancel()
+      refreshJob = launch {
+        mutableClipboardActions.value = resolveClipboardActions()
+      }
+    }
+  }
+
   override fun close() {
     if (!closed.compareAndSet(false, true)) return
+    selectionSubscription.unsubscribe()
+    clipboardManager?.removePrimaryClipChangedListener(clipboardListener)
+    refreshJob?.cancel()
+    runtimeScope.cancel()
+    mutableClipboardActions.value = null
     treeResolver.clearCache()
     providerRegistration.close()
     providerRegistry.close()
