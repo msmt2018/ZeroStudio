@@ -53,6 +53,9 @@ fun ActionListItem(
     val style = actionStyle(definition, surface)
     val enabled = state.isInteractable && onClick != null
     val supportingText = state.subtitle ?: definition.subtitle ?: definition.description
+    val badge = state.badge
+    val progress = state.progress
+    val progressText = state.progressText
     val contentColor = if (enabled) {
         style.colors.content.toComposeColor()
     } else {
@@ -120,9 +123,9 @@ fun ActionListItem(
                     }
                 }
 
-                if (!state.badge.isNullOrBlank()) {
+                if (!badge.isNullOrBlank()) {
                     Spacer(Modifier.width(8.dp))
-                    Badge { Text(state.badge) }
+                    Badge { Text(badge) }
                 }
                 if (trailingContent != null) {
                     Spacer(Modifier.width(8.dp))
@@ -136,15 +139,15 @@ fun ActionListItem(
                 }
             }
 
-            if (state.progress != null) {
+            if (progress != null) {
                 Spacer(Modifier.size(6.dp))
                 LinearProgressIndicator(
-                    progress = { state.progress },
+                    progress = { progress },
                     modifier = Modifier.fillMaxWidth(),
                 )
-                if (!state.progressText.isNullOrBlank()) {
+                if (!progressText.isNullOrBlank()) {
                     Text(
-                        text = state.progressText,
+                        text = progressText,
                         style = MaterialTheme.typography.labelSmall,
                     )
                 }
