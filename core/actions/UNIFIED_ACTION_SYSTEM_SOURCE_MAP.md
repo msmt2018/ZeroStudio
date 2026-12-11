@@ -10,7 +10,7 @@
 
 | 当前文件 | 当前职责 | 目标迁移方向 |
 |---|---|---|
-| `core/actions/build.gradle.kts` | Android Library 插件和依赖 | 按 core/android/compose/legacy/testing 边界拆分 |
+| `core/actions/build.gradle.kts` | Android Library 插件和依赖 | 按 core/android/compose/testing 边界拆分 |
 | `.../actions/ActionItem.kt` | Action ID、文本、Drawable、View、执行与状态 | 拆为 ActionDefinition、ActionHandler、ActionState、IconSpec |
 | `.../actions/ActionMenu.kt` | 菜单及 MutableSet 子项 | ActionGroupDefinition、ActionTree |
 | `.../actions/ActionStyle.kt` | 少量尺寸/字体字段 | 完整 Presentation Token |
@@ -176,7 +176,7 @@ core/actions/
 说明：
 
 - 该树是目标职责地图，不要求一次性创建所有文件。
-- Android Gradle Plugin 的标准 sourceSet 需按最终模块结构调整；上图中的 `android/`、`compose/`、`legacy/` 可先作为 package，而非直接作为 sourceSet。
+- Android Gradle Plugin 的标准 sourceSet 需按最终模块结构调整；上图中的 `android/`、`compose/` 可先作为 package，而非直接作为 sourceSet。
 - 若拆成独立 Gradle 子模块，才将这些 package 移入各自 `src/main/kotlin`。
 - Android Host/Renderer 是平台边界，不是旧 Actions API 的兼容适配层；旧 ActionItem、ActionData、ActionsRegistry 不得通过包装继续存在。
 - `@Composable`、Painter、Compose State 等只允许在 compose 子模块。
@@ -196,7 +196,7 @@ ActionTreeDefinition ----------> ActionTreeResolver
                                       |
                           +-----------+-----------+
                           |                       |
-                    Compose Renderer        Legacy Renderer
+                    Compose Renderer        Android Host Renderer
                           |
                     ActionDispatcher
                           |
