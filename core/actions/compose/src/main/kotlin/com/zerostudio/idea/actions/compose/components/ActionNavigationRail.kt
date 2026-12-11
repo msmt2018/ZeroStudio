@@ -1,5 +1,6 @@
 package com.zerostudio.idea.actions.compose.components
 
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
@@ -31,8 +32,8 @@ fun ActionNavigationRail(
     modifier: Modifier = Modifier,
     iconContent: ActionIconContent? = null,
     alwaysShowLabel: Boolean = false,
-    header: (@Composable () -> Unit)? = null,
-    footer: (@Composable () -> Unit)? = null,
+    header: (@Composable ColumnScope.() -> Unit)? = null,
+    footer: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
     val actions = collectRailActions(snapshot.nodes)
     NavigationRail(
@@ -61,7 +62,7 @@ fun ActionNavigationRail(
                 alwaysShowLabel = alwaysShowLabel,
             )
         }
-        footer?.invoke()
+        footer?.invoke(this)
     }
 }
 
