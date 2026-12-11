@@ -276,6 +276,7 @@
 - `ActionDropdownMenu`：支持分组、Header、Separator、内联展开子菜单、禁用状态、动态分页 continuation、指针偏移定位和执行后关闭。
 - `ActionCommandPalette`：基于已解析快照做本地多词搜索，纳入 title/subtitle/description/keywords，按优先级排序，按 context/tree/registry/provider revision 失效，并限制返回条数。
 - `ActionInvoker`：为 Compose host 提供统一 Dispatcher 入口，要求显式 TaskOwner、Context supplier、参数、执行与并发策略；Renderer 不直接调用 Handler。
+- `ActionIconContentRegistry`：基于 typed resolver routes 的线程安全不可变快照注册表，拒绝重复 key、generation-safe unregister、close 清理；Compose revision State 订阅注册变更并重组，未注册图标显示带描述语义的可见 fallback。配套 instrumentation 覆盖路由、fallback、重复注册、handle 幂等和动态注册/注销重组。
 - `ActionContextMenu`：复用 Dropdown Menu，支持宿主提供指针坐标换算后的锚点偏移。
 - `ActionSelectionToolbar`：以独立 `SELECTION_TOOLBAR` surface 复用 Toolbar renderer。
 - `ActionNavigationRail`：消费导航 Surface 快照，使用 Material3 NavigationRail/Item，不另建导航栈。
