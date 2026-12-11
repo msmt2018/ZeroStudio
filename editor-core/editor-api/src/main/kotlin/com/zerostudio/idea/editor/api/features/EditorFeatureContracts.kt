@@ -81,16 +81,210 @@ interface DecorationProvider {
   suspend fun decorations(range: TextRange, version: DocumentVersion): List<EditorDecoration>
 }
 
+enum class FoldRegionSource {
+  SYNTAX_TREE,
+  INDENTATION,
+  REGION_MARKER,
+  LANGUAGE_SERVER,
+  USER,
+}
+
+/**
+ * A version-independent fold candidate. The range is expressed in canonical UTF-8 byte offsets.
+ *
+ * [id] must remain stable while the logical region survives edits so the UI can retain the user's
+ * collapsed/expanded choice. Providers must not encode transient UI state in this value.
+ */
 data class FoldRegion(
   val id: String,
   val range: TextRange,
   val placeholder: String = "…",
-  val isCollapsed: Boolean = false,
+  val source: FoldRegionSource = FoldRegionSource.SYNTAX_TREE,
+  val parentId: String? = null,
+  val collapsedByDefault: Boolean = false,
   val kind: String? = null,
-)
+) {
+  init {
+    require(id.isNotBlank()) { "Fold region id must not be blank" }
+    require(!range.isEmpty) { "Fold region range must not be empty" }
+    require(placeholder.isNotEmpty()) { "Fold placeholder must not be empty" }
+    require(parentId == null || parentId.isNotBlank()) { "Parent id must not be blank" }
+    require(parentId != id) { "A fold region cannot be its own parent" }
+    require(kind == null || kind.isNotBlank()) { "Fold region kind must not be blank" }
+  }
+}
+
+/**
+ * Immutable, version-bound fold candidates produced by one provider computation.
+ *
+ * Regions are canonicalized by ascending start offset and descending end offset. Nested regions
+ * are valid; crossing ranges and duplicate IDs are rejected because neither can be represented
+ * deterministically by a gutter/viewport fold tree.
+ *
+ * When [computedRange] is non-null, [isComplete] describes completeness only for that requested
+ * range. Returned regions retain their full document ranges and are never clipped to the request.
+ */
+class FoldingSnapshot(
+  val documentId: DocumentId,
+  val documentVersion: DocumentVersion,
+  regions: List<FoldRegion>,
+  val computedRange: TextRange? = null,
+  val isComplete: Boolean = true,
+) {
+  val regions: List<FoldRegion> = java.util.Collections.unmodifiableList(
+    regions.sortedWith(compareBy<FoldRegion>({ it.range.start.byteOffset }, { -it.range.end.byteOffset })),
+  )
+
+  private val regionsById: Map<String, FoldRegion> = this.regions.associateBy(FoldRegion::id)
+
+  init {
+    require(isComplete || computedRange != null) {
+      "A partial folding snapshot must identify the range it covers"
+    }
+    require(regionsById.size == this.regions.size) { "Fold region ids must be unique" }
+    if (computedRange != null) {
+      require(!computedRange.isEmpty) { "Computed fold range must not be empty" }
+      require(this.regions.all {
+        it.range.start.byteOffset < computedRange.end.byteOffset &&
+          computedRange.start.byteOffset < it.range.end.byteOffset
+      }) {
+        "Every returned fold region must intersect the computed range"
+      }
+    }
+
+    val ancestors = ArrayDeque<FoldRegion>()
+    for (region in this.regions) {
+      while (ancestors.isNotEmpty() &&
+        region.range.start.byteOffset >= ancestors.last().range.end.byteOffset
+      ) {
+        ancestors.removeLast()
+      }
+      if (ancestors.isNotEmpty()) {
+        val parent = ancestors.last()
+        require(region.range.end.byteOffset <= parent.range.end.byteOffset) {
+          "Fold regions must be nested or disjoint; crossing ranges are invalid"
+        }
+        require(region.range != parent.range) { "Duplicate fold ranges are invalid" }
+      }
+      ancestors.addLast(region)
+    }
+
+    for (region in this.regions) {
+      val parentId = region.parentId ?: continue
+      val parent = regionsById[parentId]
+        ?: throw IllegalArgumentException("Unknown fold parent '\u0024parentId' for '\u0024{region.id}'")
+      require(
+        parent.range.start.byteOffset <= region.range.start.byteOffset &&
+          region.range.end.byteOffset <= parent.range.end.byteOffset
+      ) {
+        "Fold parent '\u0024parentId' must contain child '\u0024{region.id}'"
+      }
+      require(parent.range != region.range) { "Fold parent and child ranges must differ" }
+    }
+  }
+
+  fun region(id: String): FoldRegion? = regionsById[id]
+
+  override fun equals(other: Any?): Boolean =
+    other is FoldingSnapshot &&
+      documentId == other.documentId &&
+      documentVersion == other.documentVersion &&
+      regions == other.regions &&
+      computedRange == other.computedRange &&
+      isComplete == other.isComplete
+
+  override fun hashCode(): Int {
+    var result = documentId.hashCode()
+    result = 31 * result + documentVersion.hashCode()
+    result = 31 * result + regions.hashCode()
+    result = 31 * result + (computedRange?.hashCode() ?: 0)
+    result = 31 * result + isComplete.hashCode()
+    return result
+  }
+
+  override fun toString(): String =
+    "FoldingSnapshot(documentId=\u0024documentId, documentVersion=\u0024documentVersion, " +
+      "regions=\u0024regions, computedRange=\u0024computedRange, isComplete=\u0024isComplete)"
+}
+
+/**
+ * User-owned collapse state, kept separate from provider-owned syntax ranges.
+ *
+ * The state is pinned to a document version. Reconcile it against a newer snapshot after a provider
+ * refresh; partial snapshots preserve IDs outside their computed range.
+ */
+class FoldingState(
+  val documentId: DocumentId,
+  val documentVersion: DocumentVersion,
+  collapsedRegionIds: Set<String> = emptySet(),
+) {
+  val collapsedRegionIds: Set<String> = java.util.Collections.unmodifiableSet(
+    LinkedHashSet(collapsedRegionIds),
+  )
+
+  init {
+    require(this.collapsedRegionIds.none { it.isBlank() }) {
+      "Collapsed region ids must not be blank"
+    }
+  }
+
+  fun isCollapsed(regionId: String): Boolean = regionId in collapsedRegionIds
+
+  fun setCollapsed(snapshot: FoldingSnapshot, regionId: String, collapsed: Boolean): FoldingState {
+    require(snapshot.documentId == documentId && snapshot.documentVersion == documentVersion) {
+      "Fold state and snapshot must refer to the same document version"
+    }
+    require(snapshot.region(regionId) != null) { "Unknown fold region '\u0024regionId'" }
+    val updated = LinkedHashSet(collapsedRegionIds)
+    if (collapsed) updated.add(regionId) else updated.remove(regionId)
+    return FoldingState(documentId, documentVersion, updated)
+  }
+
+  fun reconcile(snapshot: FoldingSnapshot): FoldingState {
+    require(snapshot.documentId == documentId) { "Cannot reconcile fold state across documents" }
+    val retained = if (snapshot.isComplete) {
+      collapsedRegionIds.filterTo(LinkedHashSet()) { snapshot.region(it) != null }
+    } else {
+      LinkedHashSet(collapsedRegionIds)
+    }
+    return FoldingState(snapshot.documentId, snapshot.documentVersion, retained)
+  }
+
+  override fun equals(other: Any?): Boolean =
+    other is FoldingState &&
+      documentId == other.documentId &&
+      documentVersion == other.documentVersion &&
+      collapsedRegionIds == other.collapsedRegionIds
+
+  override fun hashCode(): Int =
+    31 * (31 * documentId.hashCode() + documentVersion.hashCode()) + collapsedRegionIds.hashCode()
+
+  override fun toString(): String =
+    "FoldingState(documentId=\u0024documentId, documentVersion=\u0024documentVersion, " +
+      "collapsedRegionIds=\u0024collapsedRegionIds)"
+
+  companion object {
+    fun initial(snapshot: FoldingSnapshot): FoldingState = FoldingState(
+      snapshot.documentId,
+      snapshot.documentVersion,
+      snapshot.regions.filter { it.collapsedByDefault }.mapTo(LinkedHashSet(), FoldRegion::id),
+    )
+  }
+}
 
 interface FoldingProvider {
-  suspend fun computeFoldRegions(version: DocumentVersion): List<FoldRegion>
+  /**
+   * Computes fold candidates for [documentId] at exactly [version].
+   *
+   * [range] is an optional demand hint for viewport-driven/incremental providers. A provider must
+   * return complete, un-clipped regions intersecting that range and mark the resulting snapshot
+   * as range-scoped. Implementations must reject or cancel stale document versions.
+   */
+  suspend fun computeFoldRegions(
+    documentId: DocumentId,
+    version: DocumentVersion,
+    range: TextRange? = null,
+  ): FoldingSnapshot
 }
 
 data class NavigationTarget(
