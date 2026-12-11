@@ -1,6 +1,5 @@
 package com.zerostudio.idea.flow.event.core.scope
 
-import com.zerostudio.idea.flow.event.core.model.ScopeId
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -8,7 +7,7 @@ import org.junit.Test
 class EventScopeMatcherTest {
   @Test
   fun exactMatcherDoesNotCrossScopeBoundaries() {
-    val project = EventScope(ScopeId("project:a"), EventScopeType.PROJECT, ScopeId("workspace:a"))
+    val project = EventScope(EventScopeId("project:a"), EventScopeType.PROJECT, ScopeId("workspace:a"))
     assertTrue(EventScopeMatcher.Exact.matches(project, project.copy()))
     assertFalse(EventScopeMatcher.Exact.matches(project, project.copy(id = ScopeId("project:b"))))
   }
