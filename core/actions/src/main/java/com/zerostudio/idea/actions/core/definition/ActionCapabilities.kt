@@ -97,7 +97,7 @@ class ActionCapabilities private constructor(
         @JvmStatic
         fun from(capabilities: Iterable<ActionCapability>): ActionCapabilities {
             val copy = EnumSet.noneOf(ActionCapability::class.java)
-            capabilities.forEach(copy::add)
+            capabilities.forEach { capability -> copy.add(capability) }
             if (copy.isEmpty()) return NONE
             return ActionCapabilities(Collections.unmodifiableSet(copy))
         }
