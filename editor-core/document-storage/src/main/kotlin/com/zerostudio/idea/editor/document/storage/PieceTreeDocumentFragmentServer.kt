@@ -49,6 +49,7 @@ class PieceTreeDocumentFragmentServer(
     val payloadBytes: Long,
   ) {
     var pins: Int = 0
+    var invalidated: Boolean = false
   }
 
   private val lock = ReentrantLock()
@@ -170,8 +171,8 @@ class PieceTreeDocumentFragmentServer(
           val lease = acquire(snapshot, range, policy.maxReadBytes)
           lease.close()
         }
-      } catch (_: CancellationException) {
-        throw
+      } catch (cancelled: CancellationException) {
+        throw cancelled
       } catch (_: IllegalStateException) {
         // Closing the server cancels pending work; it is not a document read failure.
       } finally {
@@ -188,10 +189,13 @@ class PieceTreeDocumentFragmentServer(
         val entry = iterator.next().value
         val matches = entry.key.documentId == documentId &&
           (minimumVersion == null || entry.key.version < minimumVersion)
-        if (matches && entry.pins == 0) {
-          iterator.remove()
-          cachedBytes -= entry.payloadBytes
-          evictedPages = Math.addExact(evictedPages, 1L)
+        if (matches) {
+          entry.invalidated = true
+          if (entry.pins == 0) {
+            iterator.remove()
+            cachedBytes -= entry.payloadBytes
+            evictedPages = Math.addExact(evictedPages, 1L)
+          }
         }
       }
     }
@@ -235,9 +239,9 @@ class PieceTreeDocumentFragmentServer(
     lock.withLock {
       entries.forEach { entry ->
         if (entry.pins > 0) entry.pins--
-        if (closed && entry.pins == 0) {
-          cache.remove(entry.key)
-          cachedBytes -= entry.payloadBytes
+        if ((closed || entry.invalidated) && entry.pins == 0) {
+          if (cache.remove(entry.key) != null) cachedBytes -= entry.payloadBytes
+          if (entry.invalidated) evictedPages = Math.addExact(evictedPages, 1L)
         }
       }
       if (!closed) evictUnpinnedLocked()
@@ -249,7 +253,7 @@ class PieceTreeDocumentFragmentServer(
     val iterator = cache.entries.iterator()
     while (cachedBytes > policy.maxCachedBytes && iterator.hasNext()) {
       val entry = iterator.next().value
-      if (entry.pins == 0) {
+      if (entry.pins == 0 && (entry.invalidated || cachedBytes > policy.maxCachedBytes)) {
         iterator.remove()
         cachedBytes -= entry.payloadBytes
         evictedPages = Math.addExact(evictedPages, 1L)
