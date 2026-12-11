@@ -1,14 +1,16 @@
 package com.zerostudio.idea.editor.api.model
 
-import java.nio.charset.StandardCharsets
-
 /**
  * Converts line-local UTF-8 byte offsets and protocol columns without allocating encoded copies
  * for each prefix. All accepted coordinates land on Unicode scalar boundaries.
  *
  * The caller is responsible for resolving the logical line and excluding its line terminator.
  * This adapter is intentionally stateless so snapshot implementations can use it with bounded
- * decoded line windows.
+ * decoded line windows. It validates the UTF-16 prefix needed to reach the requested coordinate;
+ * it does not scan the unneeded suffix of a potentially very long line.
+ *
+ * This adapter uses Int-indexed CharSequence windows. It is not a global document offset mapper;
+ * global UTF-8 offsets and logical line lookup remain the responsibility of DocumentSnapshot.
  */
 object TextCoordinateAdapter {
 

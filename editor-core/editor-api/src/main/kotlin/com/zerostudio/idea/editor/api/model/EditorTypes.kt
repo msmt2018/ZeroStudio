@@ -1,6 +1,7 @@
 package com.zerostudio.idea.editor.api.model
 
 import java.nio.charset.Charset
+import java.util.Collections
 
 @JvmInline
 value class DocumentId(val value: String) {
@@ -44,24 +45,55 @@ data class EditorSelection(
   val isCollapsed: Boolean get() = anchor == active
 }
 
+/**
+ * Compatibility representation of the former selection-list cursor state.
+ *
+ * The supplied list is copied and exposed as an unmodifiable snapshot. This is important even
+ * though the type is deprecated: queued state and compatibility bridges must not change when a
+ * legacy caller later mutates its input collection.
+ */
 @Deprecated("Use EditorCursorSet for stable single-/multi-cursor state")
-data class EditorCursorState(
-  val selections: List<EditorSelection>,
-  val primarySelectionIndex: Int = selections.indexOfFirst { it.isPrimary }.takeIf { it >= 0 } ?: 0,
+class EditorCursorState(
+  selections: List<EditorSelection>,
+  val primarySelectionIndex: Int =
+    selections.indexOfFirst { it.isPrimary }.takeIf { it >= 0 } ?: 0,
 ) {
+  val selections: List<EditorSelection> =
+    Collections.unmodifiableList(ArrayList(selections))
+
   init {
-    require(selections.isNotEmpty())
-    require(primarySelectionIndex in selections.indices)
-    val explicitlyPrimary = selections.indexOfFirst { it.isPrimary }
+    require(this.selections.isNotEmpty())
+    require(primarySelectionIndex in this.selections.indices)
+    val explicitlyPrimary = this.selections.indexOfFirst { it.isPrimary }
     require(explicitlyPrimary < 0 || explicitlyPrimary == primarySelectionIndex) {
       "The explicit primary selection must match primarySelectionIndex"
     }
-    require(selections.count { it.isPrimary } <= 1) {
+    require(this.selections.count { it.isPrimary } <= 1) {
       "Only one selection may be marked primary"
     }
   }
 
   val primary: EditorSelection get() = selections[primarySelectionIndex]
+
+  operator fun component1(): List<EditorSelection> = selections
+
+  operator fun component2(): Int = primarySelectionIndex
+
+  fun copy(
+    selections: List<EditorSelection> = this.selections,
+    primarySelectionIndex: Int = this.primarySelectionIndex,
+  ): EditorCursorState = EditorCursorState(selections, primarySelectionIndex)
+
+  override fun equals(other: Any?): Boolean =
+    other is EditorCursorState &&
+      selections == other.selections &&
+      primarySelectionIndex == other.primarySelectionIndex
+
+  override fun hashCode(): Int =
+    31 * selections.hashCode() + primarySelectionIndex
+
+  override fun toString(): String =
+    "EditorCursorState(selections=$selections, primarySelectionIndex=$primarySelectionIndex)"
 }
 
 enum class EditorMode {

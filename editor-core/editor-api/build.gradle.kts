@@ -6,7 +6,7 @@ plugins {
 }
 
 android {
-  namespace = "${BuildConfig.packageName}.editorcore.api"
+  namespace = "${BuildConfig.packageName}.editor.api"
 }
 
 dependencies {
