@@ -56,6 +56,11 @@ fun DelimiterMatch.requireMatches(request: DelimiterMatchRequest): DelimiterMatc
   require(pair in request.pairs) {
     "Delimiter match used a pair that was not requested"
   }
+  if (request.requireLexicalContext) {
+    require(precision != DelimiterMatchPrecision.FALLBACK) {
+      "The request requires lexical or structural delimiter evidence"
+    }
+  }
 
   val searchStart = request.searchRange.start.byteOffset
   val searchEnd = request.searchRange.end.byteOffset
