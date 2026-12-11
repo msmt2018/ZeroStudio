@@ -357,3 +357,12 @@ Configuration validation is part of the public value contract: `tabWidth`, `font
 ## Public language metadata ownership
 
 `LanguageDescriptor` copies `fileExtensions`, `mimeTypes` and `aliases` at construction and exposes unmodifiable insertion-ordered snapshots. `SyntaxToken.modifiers` and `DocumentSymbol.children` follow the same ownership rule. The three types preserve the value behavior previously supplied by Kotlin data classes (`componentN`, `copy`, structural equality, hash code and readable `toString`). These guarantees also cover `CompletionItem` (additional edits, commit characters and command arguments), `Diagnostic` (tags and related information), `CodeAction` (edits and diagnostics), `HoverInformation.contents`, `SignatureInformation.parameters`, `SignatureHelp.signatures` and `CompletionList.items`. Each collection-bearing value type preserves the data-class component/copy/structural value behavior. Feature/workspace and input DTO collections remain under separate audit and must not be assumed immutable.
+
+
+## Language session capability semantics
+
+`LanguageCapabilities` is the authoritative declaration of language feature availability. `LanguageFeature` and `LanguageCapabilities.supports()` provide an exhaustive mapping for every capability flag. A successful empty result (empty list or null where the operation's return type permits it) is distinct from an unavailable feature.
+
+The inherited default implementation of each feature operation throws `LanguageFeatureUnavailableException` when the capability is not advertised, and `LanguageFeatureNotImplementedException` when it is advertised but the implementation has not overridden the operation. Implementations may return an empty result only from an actual supported operation. `completeList()` delegates to `complete()` and preserves the same failure behavior.
+
+Call `LanguageSession.validateCapabilityContract()` when registering a session. It verifies the local syntax-highlighting capability/provider presence relationship and checks that the provider supports the session's language descriptor. This API-level check cannot introspect arbitrary Kotlin method overrides; the throwing defaults detect missing implementations when invoked. The host must still validate each asynchronous result against its authoritative document identity, version and bounds before publishing or applying it.
