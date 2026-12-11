@@ -7,7 +7,8 @@ ZeroStudio 的架构、模块边界、开发路线、Compose 迁移规则和测�
 - [Unified Action System — Architecture](../core/actions/UNIFIED_ACTION_SYSTEM_ARCHITECTURE.md)
 - [Unified Action System — Source Map](../core/actions/UNIFIED_ACTION_SYSTEM_SOURCE_MAP.md)
 - [Unified Action System — Roadmap & Acceptance](../core/actions/UNIFIED_ACTION_SYSTEM_ROADMAP.md)
-- [Material 3 Component Catalog & Templates](../core/actions/MATERIAL3_COMPONENT_CATALOG_AND_TEMPLATES.md)\n- [Current Action Core Review](../core/actions/CORE_ACTIONS_REVIEW.md)
+- [Material 3 Component Catalog & Templates](../core/actions/MATERIAL3_COMPONENT_CATALOG_AND_TEMPLATES.md)
+- [Current Action Core Review](../core/actions/CORE_ACTIONS_REVIEW.md)
 
 ## Documentation Rules
 
