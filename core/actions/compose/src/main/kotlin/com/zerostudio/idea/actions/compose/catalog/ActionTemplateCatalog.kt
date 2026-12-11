@@ -67,6 +67,20 @@ class ActionTemplateCatalog private constructor(definitions: Collection<ActionTe
             ActionTemplateFallback.PARTIAL_SUCCESS,
             ActionTemplateFallback.CONTENT_OVERFLOW,
         )
+        private val IMPLEMENTED_DROPDOWN_TEMPLATE_IDS = setOf(
+            "menu.dropdown.standard",
+            "menu.dropdown.grouped",
+            "menu.dropdown.checkbox",
+            "menu.dropdown.radio",
+            "menu.dropdown.nested",
+        )
+        private val DROPDOWN_IMPLEMENTATION_SOURCES = listOf(
+            "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionDropdownMenu.kt",
+            "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionMenuTemplate.kt",
+        )
+        private val DROPDOWN_IMPLEMENTATION_TESTS = listOf(
+            "src/androidTest/kotlin/com/zerostudio/idea/actions/compose/ActionMenuTemplateTest.kt",
+        )
 
         fun create(definitions: Collection<ActionTemplateDefinition>): ActionTemplateCatalog =
             ActionTemplateCatalog(definitions)
@@ -75,9 +89,9 @@ class ActionTemplateCatalog private constructor(definitions: Collection<ActionTe
          * Canonical metadata for all menu and view templates in
          * MATERIAL3_COMPONENT_CATALOG_AND_TEMPLATES.md §5.
          *
-         * Every entry remains PLANNED until a real template implementation and its tests are
-         * committed. Dependencies may point to planned Action components; this is intentional and
-         * expresses the target dependency graph without claiming availability.
+         * Entries are promoted only when their production renderer and instrumentation source paths
+         * exist. CI_VERIFIED is never assigned here because catalog metadata cannot attest a CI run.
+         * Dependencies may point to planned Action components without claiming their availability.
          */
         fun standard(): ActionTemplateCatalog {
             fun action(name: String) = ActionComponentId("action.$name")
@@ -99,8 +113,26 @@ class ActionTemplateCatalog private constructor(definitions: Collection<ActionTe
                 displayName = name,
                 description = description,
                 apiVersion = API_VERSION,
-                status = ActionTemplateStatus.PLANNED,
-                validation = ActionTemplateValidation.NOT_COVERED,
+                status = if (id in IMPLEMENTED_DROPDOWN_TEMPLATE_IDS) {
+                    ActionTemplateStatus.IMPLEMENTED
+                } else {
+                    ActionTemplateStatus.PLANNED
+                },
+                validation = if (id in IMPLEMENTED_DROPDOWN_TEMPLATE_IDS) {
+                    ActionTemplateValidation.TEST_SOURCE_PRESENT
+                } else {
+                    ActionTemplateValidation.NOT_COVERED
+                },
+                sourcePaths = if (id in IMPLEMENTED_DROPDOWN_TEMPLATE_IDS) {
+                    DROPDOWN_IMPLEMENTATION_SOURCES
+                } else {
+                    emptyList()
+                },
+                testPaths = if (id in IMPLEMENTED_DROPDOWN_TEMPLATE_IDS) {
+                    DROPDOWN_IMPLEMENTATION_TESTS
+                } else {
+                    emptyList()
+                },
                 actionComponentDependencies = actions.map(::action),
                 materialComponentDependencies = materials.map(::material),
                 surfaces = surfaces,
