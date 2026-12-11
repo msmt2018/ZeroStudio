@@ -10,6 +10,7 @@ import com.zerostudio.idea.editor.api.model.EditorMode
 import com.zerostudio.idea.editor.api.model.EditorViewportState
 import com.zerostudio.idea.editor.api.model.DocumentVersion
 import com.zerostudio.idea.editor.api.model.LineEnding
+import kotlinx.coroutines.flow.StateFlow
 
 data class EditorConfiguration(
   val mode: EditorMode = EditorMode.CODE,
@@ -61,6 +62,11 @@ data class EditorState(
   val configuration: EditorConfiguration = EditorConfiguration(),
 )
 
+/**
+ * A listener registration. Closing is idempotent and prevents callbacks that have not started
+ * from being invoked; a callback already executing may finish. Closing never waits for a callback,
+ * so a listener may safely close its own subscription from inside a callback.
+ */
 interface EditorStateSubscription : AutoCloseable
 
 fun interface EditorStateListener {
@@ -69,10 +75,33 @@ fun interface EditorStateListener {
 
 interface EditorSession : AutoCloseable {
   val document: EditorDocument
+
+  /**
+   * Hot, read-only stream of the complete editor state. It must always expose the latest state,
+   * including immediately when a collector subscribes. State updates must be published atomically:
+   * [state] and [stateFlow].value must describe the same state before listener callbacks run.
+   *
+   * StateFlow conflation is intentional: consumers render the newest state and must not use this
+   * stream as an audit log of every intermediate input event. Discrete domain events belong to
+   * the editor-event module. After [close], the flow retains its final value and emits no updates.
+   */
+  val stateFlow: StateFlow<EditorState>
+
+  /** Synchronous compatibility view of [stateFlow].value. */
   val state: EditorState
   val language: LanguageSession?
 
   fun updateConfiguration(configuration: EditorConfiguration)
+
+  /**
+   * Registers for subsequent state publications. This callback API does not replay the current
+   * value; read [stateFlow].value for the initial snapshot. Implementations serialize callbacks
+   * in publication order on a session-owned notification context (not necessarily the main
+   * thread), invoke them only after the new state is visible, and never invoke them while holding
+   * the state mutation lock. A listener failure must not prevent delivery to other listeners.
+   * Reentrant state updates are queued after the current notification batch rather than delivered
+   * recursively. Prefer [stateFlow] for lifecycle-aware UI observation.
+   */
   fun addStateListener(listener: EditorStateListener): EditorStateSubscription
   suspend fun execute(command: EditorCommand): CommandResult
   suspend fun attachLanguage(language: LanguageSession?)
@@ -89,4 +118,10 @@ interface EditorSession : AutoCloseable {
   }
 
   fun updateViewport(viewport: EditorViewportState)
+
+  /**
+   * Closes this session idempotently. No new state publications or listener callbacks may begin
+   * after closure; [stateFlow] retains the final state and remains readable by existing collectors.
+   */
+  override fun close()
 }

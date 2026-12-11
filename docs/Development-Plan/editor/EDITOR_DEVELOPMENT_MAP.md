@@ -271,3 +271,12 @@
 5. 当前最值得优先处理的是跨 API 的契约一致性与测试缺口：版本/范围绑定、异步 stale result、生命周期和事件顺序、集合不可变性、能力声明与 provider 一致性。
 6. 这份地图反映的是本次源码审计中可见的模块状态；没有源码或测试证据的功能不标记为已实现，也不凭其他模块 README 的描述推断其已接入。
 
+
+
+## 2026-12-11 main-branch update — Session state observation
+
+The `:editor-core:editor-api` session contract now exposes `EditorSession.stateFlow: StateFlow<EditorState>` as the canonical hot, read-only state stream. `EditorSession.state` is a synchronous projection of `stateFlow.value`; the API exports `kotlinx-coroutines-core` because the reactive type is part of the public signature. This does not move event-stream responsibilities into editor-api: conflated state belongs to the session contract, while discrete domain events remain in `editor-event`.
+
+The callback compatibility contract is now explicit: `addStateListener` does not replay the current value (consumers obtain initial state from `stateFlow.value`); notifications are ordered, serialized, dispatched after publication and outside mutation locks; listener failures are isolated; reentrant updates are queued; subscription close is idempotent and does not wait for an in-flight callback. Session close is idempotent, freezes the final state and leaves the StateFlow readable without completing it.
+
+Files changed: `session/EditorSession.kt`, `editor-api/build.gradle.kts`, `DefaultEditorFacadeTest.kt`, and `editor-api/README.md`. The synchronous state projection is covered by a unit test. The complete editor-api validation workflow must pass before this change is marked BUILD/UNIT_TEST verified. Remaining P2 work includes document-version/cursor synchronization tests, configuration boundary tests, engine capability semantics, command dispatch/cancellation, and extension lifecycle contracts.
