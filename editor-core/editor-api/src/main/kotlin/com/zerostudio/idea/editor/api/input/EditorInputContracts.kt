@@ -1,22 +1,39 @@
 package com.zerostudio.idea.editor.api.input
 
-import com.zerostudio.idea.editor.api.model.EditorCursorState
-import com.zerostudio.idea.editor.api.model.TextOffset
 import com.zerostudio.idea.editor.api.features.KeyModifier
+import com.zerostudio.idea.editor.api.model.EditorCursorSet
+import com.zerostudio.idea.editor.api.model.TextOffset
 
 enum class InputSource { SOFT_IME, HARDWARE_KEYBOARD, CLIPBOARD, ACCESSIBILITY, PROGRAMMATIC, POINTER }
 enum class KeyAction { DOWN, UP, MULTIPLE }
 enum class PointerKind { TOUCH, MOUSE, STYLUS, TRACKPAD }
 enum class CursorAffinity { UPSTREAM, DOWNSTREAM }
 
+/**
+ * A platform-neutral hardware key event.
+ *
+ * [repeatCount] is the platform repeat count for this physical key event. It is zero for the
+ * initial press and non-negative for all subsequent events. Modifier state is immutable at the
+ * API boundary so dispatchers can safely queue events off the UI thread.
+ */
 data class KeyStroke(
   val keyCode: Int,
   val scanCode: Int = 0,
   val modifiers: Set<KeyModifier> = emptySet(),
   val action: KeyAction = KeyAction.DOWN,
   val repeatCount: Int = 0,
-)
+) {
+  init {
+    require(repeatCount >= 0) { "repeatCount must be non-negative" }
+  }
+}
 
+/**
+ * Snapshot of the active IME composing region.
+ *
+ * Document positions use canonical UTF-8 byte offsets. Selection indices are UTF-16 offsets in
+ * [composingText], matching Android InputConnection's CharSequence indexing convention.
+ */
 data class ImeCompositionState(
   val composingText: String? = null,
   val composingStart: TextOffset? = null,
@@ -24,7 +41,34 @@ data class ImeCompositionState(
   val selectionStartUtf16: Int = 0,
   val selectionEndUtf16: Int = 0,
   val isActive: Boolean = false,
-)
+) {
+  init {
+    require(selectionStartUtf16 >= 0 && selectionEndUtf16 >= 0) {
+      "IME selection indices must be non-negative"
+    }
+    require((composingStart == null) == (composingEnd == null)) {
+      "Composing start and end must either both be present or both be absent"
+    }
+    if (composingStart != null && composingEnd != null) {
+      require(composingStart.byteOffset <= composingEnd.byteOffset) {
+        "Composing range must be ordered"
+      }
+      require(composingText != null) {
+        "A document composing range requires composing text"
+      }
+    }
+    if (composingText != null) {
+      require(selectionStartUtf16 <= composingText.length)
+      require(selectionEndUtf16 <= composingText.length)
+    }
+    require(!isActive || composingText != null) {
+      "An active composition must expose its composing text"
+    }
+    require(isActive || (composingStart == null && composingEnd == null)) {
+      "An inactive composition cannot retain a document composing range"
+    }
+  }
+}
 
 sealed interface EditorInputEvent {
   val source: InputSource
@@ -51,8 +95,8 @@ sealed interface EditorInputEvent {
     override val source: InputSource = InputSource.SOFT_IME,
   ) : EditorInputEvent {
     init {
-      require(beforeLengthUtf16 >= 0)
-      require(afterLengthUtf16 >= 0)
+      require(beforeLengthUtf16 >= 0) { "beforeLengthUtf16 must be non-negative" }
+      require(afterLengthUtf16 >= 0) { "afterLengthUtf16 must be non-negative" }
     }
   }
 
@@ -60,7 +104,13 @@ sealed interface EditorInputEvent {
     val startUtf16: Int,
     val endUtf16: Int,
     override val source: InputSource = InputSource.SOFT_IME,
-  ) : EditorInputEvent
+  ) : EditorInputEvent {
+    init {
+      require(startUtf16 >= 0 && endUtf16 >= 0) {
+        "IME selection indices must be non-negative"
+      }
+    }
+  }
 
   data class Key(
     val stroke: KeyStroke,
@@ -78,7 +128,11 @@ sealed interface EditorInputEvent {
     val yPx: Float,
     val kind: PointerKind,
     override val source: InputSource = InputSource.POINTER,
-  ) : EditorInputEvent
+  ) : EditorInputEvent {
+    init {
+      require(xPx.isFinite() && yPx.isFinite()) { "Pointer coordinates must be finite" }
+    }
+  }
 
   data class PointerMove(
     val pointerId: Long,
@@ -86,7 +140,11 @@ sealed interface EditorInputEvent {
     val yPx: Float,
     val kind: PointerKind,
     override val source: InputSource = InputSource.POINTER,
-  ) : EditorInputEvent
+  ) : EditorInputEvent {
+    init {
+      require(xPx.isFinite() && yPx.isFinite()) { "Pointer coordinates must be finite" }
+    }
+  }
 
   data class PointerUp(
     val pointerId: Long,
@@ -94,18 +152,30 @@ sealed interface EditorInputEvent {
     val yPx: Float,
     val kind: PointerKind,
     override val source: InputSource = InputSource.POINTER,
-  ) : EditorInputEvent
+  ) : EditorInputEvent {
+    init {
+      require(xPx.isFinite() && yPx.isFinite()) { "Pointer coordinates must be finite" }
+    }
+  }
 }
 
 sealed interface EditorInputResult {
   data object Handled : EditorInputResult
   data object NotHandled : EditorInputResult
-  data class Rejected(val reason: String) : EditorInputResult
+  data class Rejected(val reason: String) : EditorInputResult {
+    init { require(reason.isNotBlank()) }
+  }
   data class Failed(val cause: Throwable) : EditorInputResult
 }
 
+/**
+ * Immutable input state published by an editor session.
+ *
+ * The cursor collection uses stable IDs and supports multiple carets/selections. It intentionally
+ * does not use the deprecated index-based EditorCursorState compatibility model.
+ */
 data class EditorInputState(
-  val cursor: EditorCursorState,
+  val cursor: EditorCursorSet,
   val composition: ImeCompositionState = ImeCompositionState(),
   val hasFocus: Boolean = false,
   val isSelecting: Boolean = false,
@@ -113,7 +183,17 @@ data class EditorInputState(
 
 interface EditorInputHandler {
   val state: EditorInputState
+
+  /**
+   * Dispatches one input event. Implementations must serialize state-changing events, preserve
+   * IME composition ordering, and return [EditorInputResult.Rejected] for invalid document state
+   * rather than partially applying an event.
+   */
   suspend fun dispatch(event: EditorInputEvent): EditorInputResult
+
+  /** Commits the active composition without inserting or deleting additional text. */
   fun finishComposition()
+
+  /** Cancels the active composition and restores the pre-composition selection when possible. */
   fun cancelComposition()
 }
