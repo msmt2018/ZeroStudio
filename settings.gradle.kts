@@ -174,6 +174,7 @@ include(
     ":core:chatai:material3",
     
 
+    ":editor-core:editor-api",
     ":editor-core:document-io",
     ":editor-core:document-model",
     ":editor-core:document-paging",
