@@ -96,6 +96,19 @@ class DefaultEditorFacadeTest {
   }
 
   @Test
+  fun facadeCloseReleasesOwnedSessionAndDocument() {
+    val document = FakeDocument("content")
+    val session = FakeSession(document)
+    val facade = DefaultEditorFacade(document, session, closeUnderlying = true)
+
+    facade.close()
+    facade.close()
+
+    assertTrue(document.closed)
+    assertTrue(session.closed)
+  }
+
+  @Test
   fun facadeCloseDoesNotCloseDocumentByDefault() {
     val document = FakeDocument("content")
     val session = FakeSession(document)
