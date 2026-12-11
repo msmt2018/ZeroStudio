@@ -18,32 +18,21 @@
 
 package com.zerostudio.idea.actions.core.identity
 
-import java.util.UUID
-
 private const val MAX_ID_LENGTH = 256
 private val ID_PATTERN = Regex("[A-Za-z0-9]+(?:[._:-][A-Za-z0-9]+)*")
 
 /**
- * Validates the canonical syntax shared by action-system identifiers.
+ * Stable, globally unique identity of an executable action.
  *
- * Identifiers are case-sensitive, are never silently normalized, and may contain
- * ASCII letters, digits, dots, underscores, colons, and hyphens. Separators must
- * occur between non-empty alphanumeric segments.
+ * IDs are case-sensitive and are never silently trimmed, normalized, or derived from
+ * hash codes. The grammar permits ASCII alphanumeric segments separated by '.', '_',
+ * ':', or '-'. Empty segments, whitespace, control characters, and unbounded values
+ * are rejected at the boundary where an ID is created.
  */
-private fun requireValidIdentifier(value: String, kind: String) {
-    require(value.length in 1..MAX_ID_LENGTH) {
-        "$kind must contain between 1 and $MAX_ID_LENGTH characters"
-    }
-    require(ID_PATTERN.matches(value)) {
-        "$kind contains invalid characters or empty identifier segments: '$value'"
-    }
-}
-
-/** Stable, globally unique identity of an executable action. */
 @JvmInline
 value class ActionId private constructor(val value: String) : Comparable<ActionId> {
     init {
-        requireValidIdentifier(value, "ActionId")
+        require(isValid(value)) { "Invalid ActionId: '$value'" }
     }
 
     override fun compareTo(other: ActionId): Int = value.compareTo(other.value)
@@ -51,93 +40,14 @@ value class ActionId private constructor(val value: String) : Comparable<ActionI
     override fun toString(): String = value
 
     companion object {
-        /** Creates an ID, rejecting malformed values instead of normalizing them. */
+        /** Creates an ID or throws [IllegalArgumentException] for malformed input. */
         fun of(value: String): ActionId = ActionId(value)
 
-        /** Returns null when [value] is not a valid action identifier. */
+        /** Parses an ID without throwing; malformed values return null. */
         fun parse(value: String): ActionId? =
-            value.takeIf { ID_PATTERN.matches(it) && it.length <= MAX_ID_LENGTH }?.let(::ActionId)
-    }
-}
+            value.takeIf(::isValid)?.let(::ActionId)
 
-/** Stable identity of an action group or tree branch. */
-@JvmInline
-value class ActionGroupId private constructor(val value: String) : Comparable<ActionGroupId> {
-    init {
-        requireValidIdentifier(value, "ActionGroupId")
-    }
-
-    override fun compareTo(other: ActionGroupId): Int = value.compareTo(other.value)
-
-    override fun toString(): String = value
-
-    companion object {
-        fun of(value: String): ActionGroupId = ActionGroupId(value)
-
-        fun parse(value: String): ActionGroupId? =
-            value.takeIf { ID_PATTERN.matches(it) && it.length <= MAX_ID_LENGTH }?.let(::ActionGroupId)
-    }
-}
-
-/** Stable identity of the feature or extension that owns an action registration. */
-@JvmInline
-value class ActionProviderId private constructor(val value: String) : Comparable<ActionProviderId> {
-    init {
-        requireValidIdentifier(value, "ActionProviderId")
-    }
-
-    override fun compareTo(other: ActionProviderId): Int = value.compareTo(other.value)
-
-    override fun toString(): String = value
-
-    companion object {
-        fun of(value: String): ActionProviderId = ActionProviderId(value)
-
-        fun parse(value: String): ActionProviderId? =
-            value.takeIf { ID_PATTERN.matches(it) && it.length <= MAX_ID_LENGTH }?.let(::ActionProviderId)
-    }
-}
-
-/** Stable identity of one action execution instance. */
-@JvmInline
-value class ActionTaskId private constructor(val value: String) : Comparable<ActionTaskId> {
-    init {
-        requireValidIdentifier(value, "ActionTaskId")
-    }
-
-    override fun compareTo(other: ActionTaskId): Int = value.compareTo(other.value)
-
-    override fun toString(): String = value
-
-    companion object {
-        fun of(value: String): ActionTaskId = ActionTaskId(value)
-
-        fun parse(value: String): ActionTaskId? =
-            value.takeIf { ID_PATTERN.matches(it) && it.length <= MAX_ID_LENGTH }?.let(::ActionTaskId)
-
-        /** Generates a collision-resistant opaque task identifier. */
-        fun generate(): ActionTaskId = ActionTaskId(UUID.randomUUID().toString())
-    }
-}
-
-/** Identity of a project, editor-session, window, or other action execution context. */
-@JvmInline
-value class ActionContextId private constructor(val value: String) : Comparable<ActionContextId> {
-    init {
-        requireValidIdentifier(value, "ActionContextId")
-    }
-
-    override fun compareTo(other: ActionContextId): Int = value.compareTo(other.value)
-
-    override fun toString(): String = value
-
-    companion object {
-        fun of(value: String): ActionContextId = ActionContextId(value)
-
-        fun parse(value: String): ActionContextId? =
-            value.takeIf { ID_PATTERN.matches(it) && it.length <= MAX_ID_LENGTH }?.let(::ActionContextId)
-
-        /** Generates an opaque context identity for a newly created runtime scope. */
-        fun generate(): ActionContextId = ActionContextId(UUID.randomUUID().toString())
+        private fun isValid(value: String): Boolean =
+            value.length in 1..MAX_ID_LENGTH && ID_PATTERN.matches(value)
     }
 }
