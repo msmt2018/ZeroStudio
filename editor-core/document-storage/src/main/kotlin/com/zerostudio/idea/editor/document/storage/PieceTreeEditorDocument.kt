@@ -102,8 +102,13 @@ class PieceTreeEditorDocument(
     charset: Charset,
     includeBom: Boolean,
   ): DocumentVersion {
-    lock.withLock { ensureOpen() }
-    return DocumentVersion(storage.writeTo(output, charset, includeBom).toLong())
+    val captured = lock.withLock {
+      ensureOpen()
+      Triple(storage.snapshot(), storage.bom, storage.version)
+    }
+    return DocumentVersion(
+      storage.writeSnapshotTo(captured.first, output, charset, includeBom, captured.second).toLong(),
+    )
   }
 
   override suspend fun storageStatistics(): com.zerostudio.idea.editor.api.document.DocumentStorageStatistics =
