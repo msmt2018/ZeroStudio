@@ -18,7 +18,6 @@ class PieceTreeDocumentSnapshotTest {
   fun readsUtf8BoundedRangesWithoutSplittingUnicodeScalars() = runBlocking {
     val storage = PieceTreeDocumentBuffer.fromText("A😀é\nZ")
     try {
-      val indexed = storage.snapshotWithCoordinateIndex()
       val snapshot = storage.createEditorSnapshot(DocumentId("snapshot-test"))
       try {
         assertEquals(9L, snapshot.byteLength)
