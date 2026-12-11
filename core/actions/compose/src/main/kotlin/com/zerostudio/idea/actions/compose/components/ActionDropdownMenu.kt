@@ -64,6 +64,7 @@ fun ActionDropdownMenu(
         snapshot.treeRevision,
         snapshot.registryVersion,
         snapshot.dynamicGroupRegistryVersion,
+        surface,
     ) {
         mutableStateSetOf<String>()
     }
