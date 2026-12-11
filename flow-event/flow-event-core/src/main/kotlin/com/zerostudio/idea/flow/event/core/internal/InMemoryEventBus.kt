@@ -16,13 +16,13 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.ProducerScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.buffer
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.collect
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.sync.Mutex
@@ -47,7 +47,7 @@ public class InMemoryEventBus(
 ) : EventPublisher, EventSubscriber, AutoCloseable {
   private val lock = Any()
   private var closed: Boolean = false
-  private val closedState = MutableStateFlow(false)
+  private val activeUpstreams = HashSet<Job>()
   private val schemas = HashMap<String, TopicSchema>()
   private val streams = HashMap<TopicScopeKey, TopicStream<*>>()
   private val nextSequences = HashMap<TopicScopeKey, Long>()
@@ -138,23 +138,32 @@ public class InMemoryEventBus(
     stream: TopicStream<T>,
     topic: EventTopic<T>,
   ) {
-    val upstream = launch {
+    val upstream = launch(start = CoroutineStart.LAZY) {
       stream.flow.collect { envelope ->
         EventValidation.validateEnvelope(topic, envelope)
         send(envelope)
       }
     }
-    val closeWatcher = launch {
-      closedState.first { it }
+    if (!registerUpstream(upstream)) {
       upstream.cancel()
+      return
     }
 
     try {
+      upstream.start()
       upstream.join()
     } finally {
-      closeWatcher.cancel()
+      unregisterUpstream(upstream)
       upstream.cancelAndJoin()
     }
+  }
+
+  private fun registerUpstream(job: Job): Boolean = synchronized(lock) {
+    if (closed) false else activeUpstreams.add(job)
+  }
+
+  private fun unregisterUpstream(job: Job) {
+    synchronized(lock) { activeUpstreams.remove(job) }
   }
 
   /** Number of currently allocated topic/scope partitions; intended for diagnostics and leak tests. */
@@ -164,6 +173,10 @@ public class InMemoryEventBus(
   /** Number of retained per-scope sequence counters awaiting explicit scope release. */
   public val retainedSequenceCount: Int
     get() = synchronized(lock) { nextSequences.size }
+
+  /** Number of upstream collectors currently owned by this bus. */
+  public val activeUpstreamCount: Int
+    get() = synchronized(lock) { activeUpstreams.size }
 
   /** Collector count for diagnostics; it is not a processing acknowledgement. */
   public fun <T : Event> subscriberCount(topic: EventTopic<T>, scopeId: ScopeId): Int =
@@ -189,14 +202,15 @@ public class InMemoryEventBus(
     get() = synchronized(lock) { closed }
 
   override fun close() {
-    synchronized(lock) {
+    val upstreams = synchronized(lock) {
       if (closed) return
       closed = true
       streams.clear()
       schemas.clear()
       nextSequences.clear()
-      closedState.value = true
+      activeUpstreams.toList().also { activeUpstreams.clear() }
     }
+    upstreams.forEach { it.cancel() }
   }
 
   /**
