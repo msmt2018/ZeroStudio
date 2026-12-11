@@ -23,6 +23,7 @@ import com.zerostudio.idea.actions.core.task.ActionTaskOwner
 import com.zerostudio.idea.actions.core.task.ActionTaskStatus
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
@@ -155,6 +156,26 @@ class ActionDispatcherTest {
 
     started.await()
     owner.close(ActionCancellation.OWNER_CLOSED)
+    assertEquals(ActionResult.Cancelled(ActionCancellation.OWNER_CLOSED), task.await())
+    assertEquals(ActionTaskStatus.CANCELLED, task.state.value.status)
+  }
+
+  @Test
+  fun parentJobCancellationIsReportedAsOwnerClosure() = runBlocking {
+    val started = CompletableDeferred<Unit>()
+    val parent = Job()
+    val owner = ActionTaskOwner(
+      "owner.parent-cancel",
+      parentJob = parent,
+      dispatcher = Dispatchers.Unconfined,
+    )
+    val task = (dispatcher(handler(
+      executeBlock = { _, _ -> started.complete(Unit); awaitCancellation() },
+    )).dispatch(request("task.parent-cancel"), owner) as ActionDispatchResult.Started).task
+
+    started.await()
+    parent.cancel()
+
     assertEquals(ActionResult.Cancelled(ActionCancellation.OWNER_CLOSED), task.await())
     assertEquals(ActionTaskStatus.CANCELLED, task.state.value.status)
   }
