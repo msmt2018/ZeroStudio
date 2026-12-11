@@ -89,15 +89,38 @@ class ComposeEditorState(
   }
 
   /** Moves to the preceding bounded window without splitting a UTF-8 scalar. */
-  suspend fun moveToPreviousWindow(cursorUtf16: Int = Int.MAX_VALUE) {
+  suspend fun moveToPreviousWindow(cursorUtf16: Int? = null) {
     commitPendingChanges()
     editMutex.withLock {
       if (windowStart.byteOffset == 0L) return
+      val previousWindowStart = windowStart
       val requested = (windowStart.byteOffset - windowBytes + 4L).coerceAtLeast(0L)
       windowStart = nearestValidUtf8Boundary(requested)
       loadFromDocument(preserveSelection = false)
-      value = value.copy(selection = ComposeTextRange(cursorUtf16.coerceIn(0, committedText.length)))
+      val caret = cursorUtf16?.coerceIn(0, committedText.length)
+        ?: localUtf16OffsetAt(previousWindowStart.byteOffset)
+      value = value.copy(selection = ComposeTextRange(caret))
     }
+  }
+
+  /** Maps a global UTF-8 boundary inside the current window to a local UTF-16 offset. */
+  private fun localUtf16OffsetAt(globalByteOffset: Long): Int {
+    val targetBytes = globalByteOffset - windowStart.byteOffset
+    require(targetBytes in 0L..committedByteLength.toLong())
+    var bytes = 0L
+    var utf16 = 0
+    while (bytes < targetBytes) {
+      val codePoint = committedText.codePointAt(utf16)
+      bytes += when {
+        codePoint <= 0x7F -> 1L
+        codePoint <= 0x7FF -> 2L
+        codePoint <= 0xFFFF -> 3L
+        else -> 4L
+      }
+      utf16 += Character.charCount(codePoint)
+    }
+    require(bytes == targetBytes) { "Requested document offset is not a UTF-8 scalar boundary" }
+    return utf16
   }
 
   /** Loads the first document window and places the caret at its beginning. */

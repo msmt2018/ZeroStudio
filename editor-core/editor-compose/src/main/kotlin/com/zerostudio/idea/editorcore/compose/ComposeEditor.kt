@@ -91,6 +91,16 @@ fun ComposeEditor(
                 scope.launch { state.moveToDocumentEnd() }
                 true
               }
+              event.key == Key.DirectionRight && state.value.selection.collapsed &&
+                state.value.selection.end == state.value.text.length && state.hasNextWindow -> {
+                scope.launch { state.moveToNextWindow(cursorUtf16 = 0) }
+                true
+              }
+              event.key == Key.DirectionLeft && state.value.selection.collapsed &&
+                state.value.selection.start == 0 && state.hasPreviousWindow -> {
+                scope.launch { state.moveToPreviousWindow() }
+                true
+              }
               event.key == Key.PageUp && state.hasPreviousWindow -> {
                 scope.launch { state.moveToPreviousWindow() }
                 true
