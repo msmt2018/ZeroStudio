@@ -474,7 +474,7 @@ ActionTreeDefinition ----------> ActionTreeResolver
 
 | 源码 | 状态 | 验证归属 |
 |---|---|---|
-| `compose/src/main/.../components/ActionDropdownMenu.kt` | 已更新 ActionDefinition.accessibilityLabel 的语义暴露；当 label 未定义时使用 title 作为可访问描述 | Compose UI instrumentation |
-| `compose/src/androidTest/.../ActionDropdownMenuTest.kt` | 新增 enabled action 单次回调与 dismiss、disabled action 不触发 callback 的交互测试 | Android instrumentation workflow；尚待 CI 实际运行 |
+| `compose/src/main/.../components/ActionDropdownMenu.kt` | 将 ActionDefinition.accessibilityLabel 映射为 contentDescription；将 ActionState.disabledReason 映射为 stateDescription，供辅助技术读取禁用原因 | Compose UI instrumentation |
+| `compose/src/androidTest/.../ActionDropdownMenuTest.kt` | 覆盖自定义无障碍标签、enabled action 单次回调与 dismiss、disabled action 不触发 callback 及禁用原因 stateDescription | Android instrumentation workflow；尚待 CI 实际运行 |
 
 此项是 Phase 7 Renderer 的可访问性补强，不代表旧 Action API 迁移阶段完成。旧 API 与调用方仍须按 Phase 8/9 直接替换和删除。
