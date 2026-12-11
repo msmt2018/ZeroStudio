@@ -23,7 +23,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.sp
-import com.zerostudio.idea.editorcore.sora.language.SoraLanguageFeatureAdapter
+import com.zerostudio.idea.editor.api.language.EditorLanguageInputFeatures
 import kotlinx.coroutines.launch
 
 /**
@@ -31,8 +31,8 @@ import kotlinx.coroutines.launch
  *
  * The authoritative text and edit history live in [ComposeEditorState]'s EditorDocument.
  * This composable never materializes the entire document and does not embed a Sora View.
- * Sora is optional and supplies only bounded language editing rules; its renderer, input pipeline,
- * analyzer and syntax-highlighting engines are not used.
+ * Language input behavior is consumed through the platform-neutral editor-api contract; Sora's
+ * renderer, input pipeline, analyzer and syntax-highlighting engines are not used.
  */
 @Composable
 fun ComposeEditor(
@@ -46,7 +46,7 @@ fun ComposeEditor(
     lineHeight = 20.sp,
   ),
   cursorBrush: SolidColor = SolidColor(Color.Black),
-  languageFeatures: SoraLanguageFeatureAdapter? = null,
+  languageFeatures: EditorLanguageInputFeatures? = null,
   tabSize: Int = 4,
 ) {
   require(tabSize in 1..16) { "tabSize must be between 1 and 16" }
@@ -109,7 +109,7 @@ fun ComposeEditor(
                 }
               }
               !commandPressed && event.key == Key.Tab -> {
-                val indent = if (languageFeatures?.usesTabs() == true) {
+                val indent = if (languageFeatures?.usesTabs == true) {
                   "\t"
                 } else {
                   " ".repeat(tabSize)
