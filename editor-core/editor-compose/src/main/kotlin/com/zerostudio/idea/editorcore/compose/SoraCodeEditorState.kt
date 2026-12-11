@@ -1,8 +1,10 @@
 package com.zerostudio.idea.editorcore.compose
 
-import androidx.compose.runtime.Stable
-import io.github.rosemoe.sora.widget.CodeEditor
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import io.github.rosemoe.sora.lang.Language
+import io.github.rosemoe.sora.widget.CodeEditor
 
 /**
  * Lifecycle-aware access to the actual Sora CodeEditor hosted by [SoraCodeEditor].
@@ -10,9 +12,8 @@ import io.github.rosemoe.sora.lang.Language
  * This state is a handle, not a second editing model. All operations delegate directly to Sora.
  * The [editor] reference is valid only while the Compose host is attached.
  */
-@Stable
 class SoraCodeEditorState internal constructor() {
-  var editor: CodeEditor? = null
+  var editor: CodeEditor? by mutableStateOf(null)
     private set
 
   internal fun attach(value: CodeEditor) {
