@@ -202,27 +202,41 @@ public class InMemoryEventBus(
     createIfMissing: Boolean,
   ): TopicStream<T>? = synchronized(lock) {
     if (closed) return@synchronized null
+    validateTopicSchema(topic)
 
+    val key = TopicScopeKey(topic.id, scopeId)
+    acquireExistingStream(key, topic) ?: createStream(key, topic, createIfMissing)
+  }
+
+  private fun <T : Event> validateTopicSchema(topic: EventTopic<T>) {
     val registeredClass = schemas[topic.id]
     require(registeredClass == null || registeredClass == topic.eventClass) {
       "Topic id '${topic.id}' is already registered for ${registeredClass?.name}, " +
         "not ${topic.eventClass.name}"
     }
     if (registeredClass == null) schemas[topic.id] = topic.eventClass
+  }
 
-    val key = TopicScopeKey(topic.id, scopeId)
-    val existing = streams[key]
-    if (existing != null) {
-      require(existing.eventClass == topic.eventClass) {
-        "Topic id '${topic.id}' is already registered for ${existing.eventClass.name}, " +
-          "not ${topic.eventClass.name}"
-      }
-      existing.acquire()
-      @Suppress("UNCHECKED_CAST")
-      return@synchronized existing as TopicStream<T>
+  private fun <T : Event> acquireExistingStream(
+    key: TopicScopeKey,
+    topic: EventTopic<T>,
+  ): TopicStream<T>? {
+    val existing = streams[key] ?: return null
+    require(existing.eventClass == topic.eventClass) {
+      "Topic id '${topic.id}' is already registered for ${existing.eventClass.name}, " +
+        "not ${topic.eventClass.name}"
     }
+    existing.acquire()
+    @Suppress("UNCHECKED_CAST")
+    return existing as TopicStream<T>
+  }
 
-    if (!createIfMissing) return@synchronized null
+  private fun <T : Event> createStream(
+    key: TopicScopeKey,
+    topic: EventTopic<T>,
+    createIfMissing: Boolean,
+  ): TopicStream<T>? {
+    if (!createIfMissing) return null
 
     val created = TopicStream(
       topic.eventClass,
@@ -235,7 +249,7 @@ public class InMemoryEventBus(
     )
     created.acquire()
     streams[key] = created
-    created
+    return created
   }
 
   /** Releases a lease and atomically evicts an idle partition while preserving its sequence. */
