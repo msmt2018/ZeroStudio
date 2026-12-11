@@ -39,23 +39,25 @@ public fun <T : Event> Flow<EventEnvelope<T>>.validateContiguousSequences(
   }
 
   return flow {
-    val expectedByPartition = HashMap<PartitionKey, Long?>()
+    // Two-level indexing avoids allocating a composite key for every high-frequency event.
+    val expectedByTopic = HashMap<String, HashMap<ScopeId, Long?>>()
     collect { envelope ->
+      val topicSequences = expectedByTopic.getOrPut(envelope.topicId) { HashMap() }
+      val scopeId = envelope.metadata.scopeId
+      val hasPrevious = topicSequences.containsKey(scopeId)
+      val expected = if (hasPrevious) topicSequences[scopeId] else initialSequence
       val actual = envelope.metadata.sequence?.value
         ?: throw EventSequenceViolationException(
           topicId = envelope.topicId,
-          scopeId = envelope.metadata.scopeId,
-          expectedSequence = expectedByPartition[PartitionKey(envelope.topicId, envelope.metadata.scopeId)],
+          scopeId = scopeId,
+          expectedSequence = expected,
           actualSequence = null,
         )
-      val key = PartitionKey(envelope.topicId, envelope.metadata.scopeId)
-      val hasPrevious = expectedByPartition.containsKey(key)
-      val expected = if (hasPrevious) expectedByPartition[key] else initialSequence
 
       if (hasPrevious && expected == null) {
         throw EventSequenceViolationException(
           topicId = envelope.topicId,
-          scopeId = envelope.metadata.scopeId,
+          scopeId = scopeId,
           expectedSequence = null,
           actualSequence = actual,
         )
@@ -63,22 +65,17 @@ public fun <T : Event> Flow<EventEnvelope<T>>.validateContiguousSequences(
       if (expected != null && actual != expected) {
         throw EventSequenceViolationException(
           topicId = envelope.topicId,
-          scopeId = envelope.metadata.scopeId,
+          scopeId = scopeId,
           expectedSequence = expected,
           actualSequence = actual,
         )
       }
 
-      expectedByPartition[key] = if (actual == Long.MAX_VALUE) null else actual + 1L
+      topicSequences[scopeId] = if (actual == Long.MAX_VALUE) null else actual + 1L
       emit(envelope)
     }
   }
 }
-
-private data class PartitionKey(
-  val topicId: String,
-  val scopeId: ScopeId,
-)
 
 /** Raised when an ordered event stream contains a missing or non-contiguous sequence. */
 public class EventSequenceViolationException(
