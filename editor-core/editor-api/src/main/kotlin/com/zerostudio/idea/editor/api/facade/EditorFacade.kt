@@ -6,8 +6,6 @@ import com.zerostudio.idea.editor.api.document.EditTransaction
 import com.zerostudio.idea.editor.api.document.EditorDocument
 import com.zerostudio.idea.editor.api.document.TextEdit
 import com.zerostudio.idea.editor.api.model.EditorCursorSet
-import com.zerostudio.idea.editor.api.model.EditorCursor
-import com.zerostudio.idea.editor.api.model.EditorCursorId
 import com.zerostudio.idea.editor.api.model.TextOffset
 import com.zerostudio.idea.editor.api.model.TextRange
 import com.zerostudio.idea.editor.api.model.TextCoordinate
@@ -384,11 +382,16 @@ class DefaultEditorFacade(
     caret: TextOffset,
   ): TextRange? {
     if (snapshot.byteLength == 0L || caret.byteOffset >= snapshot.byteLength) return null
-    val windowStart = (caret.byteOffset - 256L).coerceAtLeast(0L)
-    val windowEnd = (caret.byteOffset + 256L).coerceAtMost(snapshot.byteLength)
+    val requestedStart = (caret.byteOffset - 256L).coerceAtLeast(0L)
+    val requestedEnd = (caret.byteOffset + 256L).coerceAtMost(snapshot.byteLength)
+    val windowStart = alignOffsetBackward(snapshot, requestedStart)
+    val windowEnd = alignOffsetForward(snapshot, requestedEnd)
+    if (windowStart >= windowEnd) return null
+
     val chunk = snapshot.read(TextRange(TextOffset(windowStart), TextOffset(windowEnd)), 1024)
     if (chunk.text.isEmpty()) return null
-    val localCaret = (caret.byteOffset - chunk.range.start.byteOffset).toInt()
+    val localByteOffset = caret.byteOffset - chunk.range.start.byteOffset
+    val localCaret = utf8ByteOffsetToUtf16Index(chunk.text, localByteOffset) ?: return null
     val chars = chunk.text
     if (localCaret !in 0..chars.length) return null
     fun isWord(codePoint: Int): Boolean {
@@ -399,7 +402,7 @@ class DefaultEditorFacade(
         type == Character.ENCLOSING_MARK.toInt() ||
         type == Character.CONNECTOR_PUNCTUATION.toInt()
     }
-    var start = localCaret.coerceAtMost(chars.length)
+    var start = localCaret
     var end = start
     if (start == chars.length || !isWord(Character.codePointAt(chars, start))) {
       if (start > 0 && isWord(Character.codePointBefore(chars, start))) {
@@ -420,11 +423,76 @@ class DefaultEditorFacade(
       if (!isWord(cp)) break
       end += Character.charCount(cp)
     }
-    val startBytes = chars.substring(0, start).toByteArray(Charsets.UTF_8).size.toLong()
-    val endBytes = chars.substring(0, end).toByteArray(Charsets.UTF_8).size.toLong()
+    val startBytes = utf8Length(chars, 0, start)
+    val endBytes = utf8Length(chars, 0, end)
     return TextRange(
       TextOffset(chunk.range.start.byteOffset + startBytes),
       TextOffset(chunk.range.start.byteOffset + endBytes),
     )
+  }
+
+  private suspend fun alignOffsetBackward(
+    snapshot: com.zerostudio.idea.editor.api.document.DocumentSnapshot,
+    requested: Long,
+  ): Long {
+    var candidate = requested
+    repeat(3) {
+      if (runCatching {
+          snapshot.coordinateAt(TextOffset(candidate), TextCoordinateEncoding.UTF8)
+        }.isSuccess
+      ) return candidate
+      if (candidate == 0L) return 0L
+      candidate--
+    }
+    return candidate
+  }
+
+  private suspend fun alignOffsetForward(
+    snapshot: com.zerostudio.idea.editor.api.document.DocumentSnapshot,
+    requested: Long,
+  ): Long {
+    var candidate = requested
+    repeat(3) {
+      if (runCatching {
+          snapshot.coordinateAt(TextOffset(candidate), TextCoordinateEncoding.UTF8)
+        }.isSuccess
+      ) return candidate
+      if (candidate >= snapshot.byteLength) return snapshot.byteLength
+      candidate++
+    }
+    return candidate.coerceAtMost(snapshot.byteLength)
+  }
+
+  /** Converts a UTF-8 byte displacement in [text] to its UTF-16 String index. */
+  private fun utf8ByteOffsetToUtf16Index(text: String, byteOffset: Long): Int? {
+    if (byteOffset < 0L) return null
+    var bytes = 0L
+    var index = 0
+    while (index < text.length && bytes < byteOffset) {
+      val codePoint = Character.codePointAt(text, index)
+      val width = utf8CodePointWidth(codePoint)
+      if (bytes + width > byteOffset) return null
+      bytes += width
+      index += Character.charCount(codePoint)
+    }
+    return index.takeIf { bytes == byteOffset }
+  }
+
+  private fun utf8Length(text: String, start: Int, end: Int): Long {
+    var bytes = 0L
+    var index = start
+    while (index < end) {
+      val codePoint = Character.codePointAt(text, index)
+      bytes += utf8CodePointWidth(codePoint)
+      index += Character.charCount(codePoint)
+    }
+    return bytes
+  }
+
+  private fun utf8CodePointWidth(codePoint: Int): Int = when {
+    codePoint <= 0x7f -> 1
+    codePoint <= 0x7ff -> 2
+    codePoint <= 0xffff -> 3
+    else -> 4
   }
 }
