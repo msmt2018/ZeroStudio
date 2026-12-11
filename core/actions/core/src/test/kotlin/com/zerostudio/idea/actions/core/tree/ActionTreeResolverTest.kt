@@ -3,6 +3,7 @@ package com.zerostudio.idea.actions.core.tree
 import com.zerostudio.idea.actions.core.context.ActionContext
 import com.zerostudio.idea.actions.core.execution.ActionExecutionRequest
 import com.zerostudio.idea.actions.core.handler.ActionHandler
+import com.zerostudio.idea.actions.core.handler.ActionEvaluationCachePolicy
 import com.zerostudio.idea.actions.core.model.ActionContextId
 import com.zerostudio.idea.actions.core.model.ActionDefinition
 import com.zerostudio.idea.actions.core.model.ActionId
@@ -125,6 +126,62 @@ class ActionTreeResolverTest {
   }
 
   @Test
+  fun cacheRequiresExplicitContextRevisionPolicyAndUsesAllRevisionDimensions() = runBlocking {
+    val registry = DefaultActionRegistry()
+    val calls = AtomicInteger()
+    registry.register(handler(
+      "editor.cached",
+      calls = calls,
+      cachePolicy = ActionEvaluationCachePolicy.CONTEXT_REVISION,
+    ))
+    val resolver = ActionTreeResolver(maxCachedSnapshots = 4)
+    val tree = ActionTreeDefinition(
+      ActionTreeId("editor.cached-tree"),
+      listOf(ActionNode(ActionNodeId("cached.action"), ActionId("editor.cached"))),
+      revision = 1L,
+    )
+    val firstContext = context()
+    val first = resolver.resolve(tree, firstContext, registry.snapshots.value)
+    val repeated = resolver.resolve(tree, firstContext, registry.snapshots.value)
+
+    assertTrue(first === repeated)
+    assertEquals(1, calls.get())
+
+    val changedContext = ActionContext(
+      id = firstContext.id,
+      revision = ActionRevision(2L),
+      editorSessionId = firstContext.editorSessionId,
+    )
+    resolver.resolve(tree, changedContext, registry.snapshots.value)
+    assertEquals(2, calls.get())
+
+    val changedTree = ActionTreeDefinition(tree.id, tree.children, revision = 2L)
+    resolver.resolve(changedTree, changedContext, registry.snapshots.value)
+    assertEquals(3, calls.get())
+
+    resolver.invalidateContext(changedContext.id)
+    assertEquals(0, resolver.cachedSnapshotCount)
+  }
+
+  @Test
+  fun handlersWithoutExplicitCachePolicyAreAlwaysEvaluated() = runBlocking {
+    val registry = DefaultActionRegistry()
+    val calls = AtomicInteger()
+    registry.register(handler("editor.dynamic", calls = calls))
+    val resolver = ActionTreeResolver()
+    val tree = ActionTreeDefinition(
+      ActionTreeId("editor.dynamic-tree"),
+      listOf(ActionNode(ActionNodeId("dynamic.action"), ActionId("editor.dynamic"))),
+    )
+
+    resolver.resolve(tree, context(), registry.snapshots.value)
+    resolver.resolve(tree, context(), registry.snapshots.value)
+
+    assertEquals(2, calls.get())
+    assertEquals(0, resolver.cachedSnapshotCount)
+  }
+
+  @Test
   fun rejectsTreesBeyondTheSupportedNestingDepth() {
     var node: ActionTreeNode =
       ActionNode(ActionNodeId("deep.action"), ActionId("editor.deep"))
@@ -152,6 +209,7 @@ class ActionTreeResolverTest {
     state: ActionState = ActionState(),
     calls: AtomicInteger? = null,
     failure: Exception? = null,
+    cachePolicy: ActionEvaluationCachePolicy = ActionEvaluationCachePolicy.NEVER,
   ): ActionHandler {
     val definition = ActionDefinition(
       id = ActionId(id),
@@ -161,6 +219,7 @@ class ActionTreeResolverTest {
     )
     return object : ActionHandler {
       override val definition = definition
+      override val evaluationCachePolicy = cachePolicy
       override suspend fun evaluate(context: ActionContext): ActionState {
         calls?.incrementAndGet()
         failure?.let { throw it }
