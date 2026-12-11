@@ -434,7 +434,14 @@ class InMemoryEventBusTest {
 
     try {
       bus.publish(topic, Signal(1), metadata(scope))
-      throw AssertionError("Expected metadata schema-version mismatch")
+      throw AssertionError("Expected publish metadata schema-version mismatch")
+    } catch (expected: IllegalArgumentException) {
+      assertTrue(expected.message.orEmpty().contains("does not match"))
+    }
+
+    try {
+      bus.tryPublish(topic, Signal(2), metadata(scope))
+      throw AssertionError("Expected tryPublish metadata schema-version mismatch")
     } catch (expected: IllegalArgumentException) {
       assertTrue(expected.message.orEmpty().contains("does not match"))
     } finally {
