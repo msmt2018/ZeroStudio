@@ -63,14 +63,24 @@ The low-level `PieceTreeDocumentBuffer` uses one indexed history sequence plus a
 
 ## Sora integration boundary
 
-The Sora dependency is developed in `composite-builds/build-deps/editor`. The new `:editor-core:sora-editor` module is an adapter boundary, not a Sora View wrapper.
+The Sora dependency is developed in `composite-builds/build-deps/editor`. The `:editor-core:sora-editor` module adapts version-bound document windows and selected language primitives. The production widget host is `:editor-core:editor-compose`.
 
-The Xed-Editor reference `Editor.kt` subclasses Sora's `CodeEditor` and customizes settings, theme, language, completion, text actions and selection. That is a useful inventory of behavior, but the inheritance mechanism is deliberately not reused. ZeroStudio's public API must remain independent of Sora and its View hierarchy.
+Dependency direction is intentional:
 
-The adapter may reuse Sora language/parser/completion/formatting contracts where they can operate without a `CodeEditor` View. It must not embed or subclass `CodeEditor`, use `AndroidView` as the editor surface, or make Sora's View renderer the Compose implementation.
+```text
+editor-compose ───────► sora-editor ───────► editor-api
+      │                                      ▲
+      └──────────────────────────────────────┘
+```
 
-Sora's current document and coordinate model must be audited before being used as the authoritative document engine. The 100 MiB target remains owned by ZeroStudio's 64-bit document model, Piece Tree storage, bounded paging and streaming I/O. Any Sora feature that requires a full in-memory `Content` or 32-bit offsets must be adapted through bounded snapshots/windows or marked unsupported for large-file mode.
+- `editor-api` owns stable, engine-independent document/session/language contracts and the `EditorWidgetConfiguration` settings contract.
+- `sora-editor` depends on `editor-api`; therefore `editor-api` must not depend back on `sora-editor`.
+- `editor-compose` hosts the actual `io.github.rosemoe.sora.widget.CodeEditor` using Compose `AndroidView` and exposes the real CodeEditor instance through lifecycle-aware state/callbacks.
+- Sora owns text editing, rendering, cursor/selection, IME, keyboard processing, search, completion components and its own local undo/redo behavior. The Compose layer must not rebuild these systems.
+- The Sora view is a bounded-window projection only. Piece Tree and the 64-bit ZeroStudio document API remain authoritative for large files.
 
+The wrapper does not make Sora's Content model 64-bit or paged. Features that require whole-document materialization remain unavailable in large-file mode until a safe adapter exists.
+ 
 ## Sora feature inventory to map
 
 | Sora capability family | ZeroStudio API destination | Compose implementation direction |
