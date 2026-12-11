@@ -261,3 +261,34 @@
 - 已完成目标架构、样式/交互规范、源码地图和路线图文档。
 - 尚未据此新增目标 API 源码。
 - 尚未执行本计划中的构建、测试、Benchmark 或设备验证。
+
+
+## 8. Material 3 Component Catalog、Templates 与 Showcase 交付
+
+Material 3 组件和模板不是附带样式任务，而是 Compose Renderer 的正式交付范围。详细目录见 [MATERIAL3_COMPONENT_CATALOG_AND_TEMPLATES.md](./MATERIAL3_COMPONENT_CATALOG_AND_TEMPLATES.md)。
+
+### 8.1 Renderer 阶段必须覆盖的组件族
+
+- Actions：Button、IconButton、FAB、SegmentedButton。
+- Communication：Badge、Progress、Snackbar、Tooltip。
+- Containment：Card、ListItem、Carousel、Dialog、BottomSheet、Divider、Surface、Scaffold。
+- Navigation：Top/Bottom AppBar、NavigationBar、Drawer、Rail、Tabs、Adaptive Navigation。
+- Selection：Checkbox/TriStateCheckbox、Radio、Switch、Slider/RangeSlider、Chips、Date/Time Picker、Dropdown/ExposedDropdown。
+- Text Inputs：TextField、OutlinedTextField、SearchBar、ExposedDropdown。
+- Compose Foundation：Lazy lists/grids、Flow layouts、focus、interaction、WindowInsets 等底层构建能力。
+
+### 8.2 模板库与示例画廊
+
+交付可复用的菜单模板（标准、分组、图标文本、Checkbox、Radio、嵌套、上下文、Overflow、Selection Toolbar、Command Palette）和视图模板（Settings、Inspector、Filter/Search、Task Progress、Selection Manager、Form、Picker、Tool Window、Side Inspector、Empty/Error/Loading）。
+
+提供可运行 Showcase，按组件族和模板族展示参数、状态、主题、输入方式与边界行为。不得只做 Preview 图片。
+
+### 8.3 进入完成状态的验收条件
+
+- 组件目录与实际 Material3 依赖版本一致；实验性/弃用 API 有标注。
+- 官方控件优先复用，Action adapter 不复制 Material 控件内部实现。
+- 每个模板都有 typed model、slots、preset、Theme/Density/Window variant 和 fallback。
+- 样板中的动作均经 Dispatcher；模板不持有业务 Handler 或 UI 生命周期对象。
+- 组件 Gallery 覆盖 light/dark/dynamic/custom、fontScale、RTL、keyboard/mouse/touch、TalkBack、reduced motion。
+- 菜单定位、滚动、nested menu、IME、焦点恢复、Back/Escape、快速开关和窗口销毁均有 UI 测试。
+- 大列表和搜索有 Lazy/分页/限量/取消；基准报告记录 p50/p95/p99、帧时间、jank、recomposition 和内存。
