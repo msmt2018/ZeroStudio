@@ -45,8 +45,10 @@ class ActionTreeResolver(
   private data class DynamicPageCacheKey(
     val treeId: ActionTreeId,
     val nodeId: ActionNodeId,
+    val treeRevision: Long,
     val providerId: com.zerostudio.idea.actions.core.model.ActionProviderId,
     val groupKey: String,
+    val pageSize: Int,
     val pageToken: String?,
     val contextId: ActionContextId,
     val contextRevision: ActionRevision,
@@ -231,8 +233,10 @@ class ActionTreeResolver(
     val pageCacheKey = DynamicPageCacheKey(
       treeId = continuation.treeId,
       nodeId = continuation.nodeId,
+      treeRevision = continuation.treeRevision,
       providerId = continuation.providerId,
       groupKey = continuation.groupKey,
+      pageSize = continuation.pageSize,
       pageToken = continuation.nextPageToken,
       contextId = context.id,
       contextRevision = context.revision,
@@ -316,6 +320,7 @@ class ActionTreeResolver(
       DynamicGroupContinuation(
         nodeId = continuation.nodeId,
         treeId = continuation.treeId,
+        treeRevision = continuation.treeRevision,
         providerId = continuation.providerId,
         groupKey = continuation.groupKey,
         nextPageToken = it,
@@ -374,8 +379,10 @@ class ActionTreeResolver(
             val pageCacheKey = DynamicPageCacheKey(
               treeId = definition.id,
               nodeId = dynamicNode.id,
+              treeRevision = definition.revision,
               providerId = dynamicNode.providerId,
               groupKey = dynamicNode.groupKey,
+              pageSize = dynamicNode.pageSize,
               pageToken = null,
               contextId = context.id,
               contextRevision = context.revision,
@@ -458,8 +465,10 @@ class ActionTreeResolver(
           DynamicPageCacheKey(
             treeId = definition.id,
             nodeId = dynamicNode.id,
+            treeRevision = definition.revision,
             providerId = dynamicNode.providerId,
             groupKey = dynamicNode.groupKey,
+            pageSize = dynamicNode.pageSize,
             pageToken = null,
             contextId = context.id,
             contextRevision = context.revision,
@@ -472,6 +481,7 @@ class ActionTreeResolver(
         continuations[dynamicNode.id] = DynamicGroupContinuation(
           nodeId = dynamicNode.id,
           treeId = definition.id,
+          treeRevision = definition.revision,
           providerId = dynamicNode.providerId,
           groupKey = dynamicNode.groupKey,
           nextPageToken = token,
