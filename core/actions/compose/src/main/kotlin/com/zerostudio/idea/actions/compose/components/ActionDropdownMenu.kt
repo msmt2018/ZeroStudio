@@ -67,6 +67,16 @@ fun ActionDropdownMenu(
     ) {
         mutableStateSetOf<String>()
     }
+    val visibleNodes = remember(
+        snapshot.treeId,
+        snapshot.contextId,
+        snapshot.contextRevision,
+        snapshot.treeRevision,
+        snapshot.registryVersion,
+        snapshot.dynamicGroupRegistryVersion,
+    ) {
+        normalizeMenuNodes(snapshot.nodes, surface)
+    }
     DropdownMenu(
         expanded = expanded,
         onDismissRequest = onDismissRequest,
@@ -75,7 +85,7 @@ fun ActionDropdownMenu(
     ) {
         header?.invoke(this)
         MenuNodes(
-            nodes = normalizeMenuNodes(snapshot.nodes),
+            nodes = visibleNodes,
             ancestorsEnabled = true,
             expandedSubmenus = expandedSubmenus,
             onAction = { action ->
@@ -125,9 +135,9 @@ private fun MenuNodes(
                                 }
                                 else -> Unit
                             }
-                            node.state.disabledReason?.let { reason ->
-                                stateDescription = reason
-                            }
+                            val disabledReason = node.state.disabledReason
+                                ?: if (!ancestorsEnabled) "Parent action group is disabled" else null
+                            disabledReason?.let { reason -> stateDescription = reason }
                         },
                         text = {
                             Column {
@@ -189,7 +199,7 @@ private fun MenuNodes(
                 }
             }
             is ResolvedActionTreeNode.Group -> {
-                val visibleChildren = normalizeMenuNodes(node.children)
+                val visibleChildren = node.children
                 val hasContinuation = node.continuation != null
                 if (visibleChildren.isNotEmpty() || hasContinuation) {
                     val groupTitle = node.title
@@ -220,7 +230,7 @@ private fun MenuNodes(
                 }
             }
             is ResolvedActionTreeNode.Submenu -> {
-                val children = normalizeMenuNodes(node.children)
+                val children = node.children
                 if (children.isNotEmpty()) {
                     val key = node.id.value
                     val isExpanded = key in expandedSubmenus
@@ -262,13 +272,15 @@ private fun MenuNodes(
  */
 private fun normalizeMenuNodes(
     nodes: List<ResolvedActionTreeNode>,
+    surface: ActionSurface,
 ): List<ResolvedActionTreeNode> {
     val visible = ArrayList<ResolvedActionTreeNode>(nodes.size)
     nodes.forEach { node ->
         when (node) {
-            is ResolvedActionTreeNode.Action -> if (node.state.visible) visible += node
+            is ResolvedActionTreeNode.Action ->
+                if (node.state.visible && surface in node.definition.surfaces) visible += node
             is ResolvedActionTreeNode.Group -> {
-                val children = normalizeMenuNodes(node.children)
+                val children = normalizeMenuNodes(node.children, surface)
                 if (children.isNotEmpty() || node.continuation != null) {
                     visible += ResolvedActionTreeNode.Group(
                         id = node.id,
@@ -281,7 +293,7 @@ private fun normalizeMenuNodes(
                 }
             }
             is ResolvedActionTreeNode.Submenu -> {
-                val children = normalizeMenuNodes(node.children)
+                val children = normalizeMenuNodes(node.children, surface)
                 if (children.isNotEmpty()) {
                     visible += ResolvedActionTreeNode.Submenu(
                         id = node.id,
