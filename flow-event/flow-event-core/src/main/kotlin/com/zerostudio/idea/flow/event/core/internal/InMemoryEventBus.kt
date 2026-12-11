@@ -9,6 +9,7 @@ import com.zerostudio.idea.flow.event.core.delivery.DeliveryResult
 import com.zerostudio.idea.flow.event.core.delivery.RejectionReason
 import com.zerostudio.idea.flow.event.core.model.EventEnvelope
 import com.zerostudio.idea.flow.event.core.model.EventMetadata
+import com.zerostudio.idea.flow.event.core.model.EventSequence
 import com.zerostudio.idea.flow.event.core.model.ScopeId
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.Flow
@@ -19,6 +20,8 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.takeWhile
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /**
  * In-process typed broadcast implementation partitioned by topic and scope.
@@ -54,11 +57,19 @@ public class InMemoryEventBus(
   ): DeliveryResult {
     val stream = streamFor(topic, metadata.scopeId)
       ?: return DeliveryResult.Rejected(RejectionReason.CLOSED)
-    val subscribers = stream.flow.subscriptionCount.value
-    if (subscribers == 0) return DeliveryResult.NoSubscribers
+    return stream.publishMutex.withLock {
+      val subscribers = stream.flow.subscriptionCount.value
+      if (subscribers == 0) return@withLock DeliveryResult.NoSubscribers
 
-    stream.flow.emit(EventEnvelope(topic.id, metadata, event))
-    return DeliveryResult.Accepted(subscribers)
+      val envelope = EventEnvelope(
+        topic.id,
+        metadata.copy(sequence = stream.currentSequence()),
+        event,
+      )
+      stream.flow.emit(envelope)
+      stream.advanceSequence()
+      DeliveryResult.Accepted(subscribers)
+    }
   }
 
   override fun <T : Event> tryPublish(
@@ -68,12 +79,26 @@ public class InMemoryEventBus(
   ): DeliveryResult {
     val stream = streamFor(topic, metadata.scopeId)
       ?: return DeliveryResult.Rejected(RejectionReason.CLOSED)
-    val subscribers = stream.flow.subscriptionCount.value
-    if (subscribers == 0) return DeliveryResult.NoSubscribers
+    if (!stream.publishMutex.tryLock()) {
+      return DeliveryResult.Rejected(RejectionReason.PUBLISH_IN_PROGRESS)
+    }
+    try {
+      val subscribers = stream.flow.subscriptionCount.value
+      if (subscribers == 0) return DeliveryResult.NoSubscribers
 
-    val accepted = stream.flow.tryEmit(EventEnvelope(topic.id, metadata, event))
-    return if (accepted) DeliveryResult.Accepted(subscribers)
-    else DeliveryResult.Rejected(RejectionReason.BUFFER_FULL)
+      val envelope = EventEnvelope(
+        topic.id,
+        metadata.copy(sequence = stream.currentSequence()),
+        event,
+      )
+      val accepted = stream.flow.tryEmit(envelope)
+      if (!accepted) return DeliveryResult.Rejected(RejectionReason.BUFFER_FULL)
+
+      stream.advanceSequence()
+      return DeliveryResult.Accepted(subscribers)
+    } finally {
+      stream.publishMutex.unlock()
+    }
   }
 
   override fun <T : Event> events(topic: EventTopic<T>, scopeId: ScopeId): Flow<EventEnvelope<T>> {
@@ -148,5 +173,17 @@ public class InMemoryEventBus(
   private class TopicStream<T : Event>(
     val eventClass: Class<T>,
     val flow: MutableSharedFlow<EventEnvelope<T>>,
-  )
+  ) {
+    val publishMutex = Mutex()
+    private var nextSequence: Long = 0
+
+    fun currentSequence(): EventSequence {
+      check(nextSequence < Long.MAX_VALUE) { "Event sequence exhausted for topic stream" }
+      return EventSequence(nextSequence)
+    }
+
+    fun advanceSequence() {
+      nextSequence++
+    }
+  }
 }
