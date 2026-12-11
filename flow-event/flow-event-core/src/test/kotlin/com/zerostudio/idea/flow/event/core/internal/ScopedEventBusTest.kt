@@ -53,7 +53,7 @@ class ScopedEventBusTest {
     val siblingEvent = async {
       bus.eventsScoped(topic, siblingProject, EventScopeMatcher.Mode.SELF_AND_DESCENDANTS).first()
     }
-    awaitPartitions(bus, 4)
+    awaitSubscribers(\n      bus, topic,\n      application to EventScopeMatcher.Mode.SELF_AND_DESCENDANTS,\n      project to EventScopeMatcher.Mode.SELF_AND_DESCENDANTS,\n      document to EventScopeMatcher.Mode.EXACT,\n      siblingProject to EventScopeMatcher.Mode.SELF_AND_DESCENDANTS,\n    )
 
     assertEquals(
       ScopedDeliveryResult.Accepted(3),
@@ -79,7 +79,7 @@ class ScopedEventBusTest {
       bus.eventsScoped(topic, workspace, EventScopeMatcher.Mode.SELF_AND_DESCENDANTS).first()
     }
     val exactEvent = async { bus.events(topic, project.id).first() }
-    awaitPartitions(bus, 2)
+    awaitSubscribers(\n      bus, topic,\n      workspace to EventScopeMatcher.Mode.SELF_AND_DESCENDANTS,\n      project to EventScopeMatcher.Mode.EXACT,\n    )
 
     bus.publish(topic, Signal(7), metadata(project.id))
 
@@ -111,7 +111,7 @@ class ScopedEventBusTest {
     ) { envelope ->
       received.complete(envelope.payload.value)
     }
-    awaitPartitions(bus, 1)
+    awaitSubscribers(bus, topic, project to EventScopeMatcher.Mode.SELF_AND_DESCENDANTS)
 
     assertEquals(
       ScopedDeliveryResult.Accepted(1),
@@ -157,7 +157,7 @@ class ScopedEventBusTest {
     ) { envelope ->
       fastReceived.send(envelope.payload.value)
     }
-    awaitPartitions(bus, 2)
+    awaitSubscribers(\n      bus, topic,\n      workspace to EventScopeMatcher.Mode.SELF_AND_DESCENDANTS,\n      project to EventScopeMatcher.Mode.EXACT,\n    )
 
     assertEquals(
       ScopedDeliveryResult.Accepted(2),
@@ -188,6 +188,18 @@ class ScopedEventBusTest {
     ownerJob.cancelAndJoin()
     awaitPartitions(bus, 0)
     bus.close()
+  }
+
+  private suspend fun awaitSubscribers(
+    bus: InMemoryEventBus,
+    topic: EventTopic<Signal>,
+    vararg registrations: Pair<EventScope, EventScopeMatcher.Mode>,
+  ) {
+    withTimeout(2_000) {
+      while (registrations.any { (scope, mode) -> bus.subscriberCount(topic, scope, mode) == 0 }) {
+        yield()
+      }
+    }
   }
 
   private suspend fun awaitPartitions(bus: InMemoryEventBus, expected: Int) {
