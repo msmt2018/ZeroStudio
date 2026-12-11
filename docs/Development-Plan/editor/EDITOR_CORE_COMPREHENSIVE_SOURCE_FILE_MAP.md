@@ -242,6 +242,21 @@ main 只有 AndroidManifest、README、build.gradle.kts；没有生产源码和�
 - textboundary/TextBoundaryContractsTest.kt、TextBoundaryResultValidationTest.kt
 - widget/EditorWidgetConfigurationTest.kt
 
+
+### PR #615 分支增量状态（未合并，2026-12-12）
+
+审计分支：`feat/editor-api-p1-lifecycle-fragment-contracts`，HEAD `ef8aca6886b98eb7bae5f6ce49b7229003e2e98a`。以下是相对 main 的分支增量，不改变上方“main 当前源码盘点摘要”的统计口径。
+
+| 路径 | 分支变更 | 状态 | 不代表 |
+| --- | --- | --- | --- |
+| `document/DocumentLifecycle.kt` | 完善 open/save/saveAs/reload/external change 的生产 API 契约 | API 完成 | 文件打开/保存执行器、SAF/provider、原子写入未实现 |
+| `document/DocumentFragmentServer.kt` | 完善 Fragment window 不变量、不可变集合、Lease 和 cache 生命周期契约 | API 完成 | Piece Tree fragment server 或 document-paging 运行时未新增 |
+| `document/EditorDocument.kt` | 完善 Snapshot/owner、事务、listener 和 save 版本契约 | API 完成 | Piece Tree-backed EditorDocument owner 未新增 |
+| `DocumentLifecycleContractTest.kt` | 新增参数和 external source 约束测试 | TEST source；未运行 | UNIT_TEST 未通过/未验证 |
+| `DocumentFragmentContractTest.kt` | 新增窗口进展、连续性、版本身份和集合不可变性测试 | TEST source；未运行 | Lease/cache 并发集成测试未完成 |
+
+PR #615 分支 editor-api 测试源码数量为 26（main 基线统计仍为 24；PR 未合并，勿修改 main 基线计数）。GitHub Actions Run #709 在 `EditorFeatureContracts.kt` 的 immutableMap/immutableList/immutableSet unresolved references 处停止，新增测试没有执行。BUILD 与 UNIT_TEST 状态保持未验证/失败，直到修复该编译阻塞并重跑成功。
+
 ### editor-api 后续扩展文件
 
 不重复创建已有 DTO/接口；按现有 EDITOR_DEVELOPMENT_MAP.md P0-P6 完成值类型、DocumentSnapshot、事务、Facade/Session、Command、Input/Layout、Language/Features、LSP、API surface 与兼容性测试。需要新增的 API 文件必须先证明跨模块公开契约缺失，优先使用现有包和类型。
