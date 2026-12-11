@@ -3,6 +3,7 @@ package com.zerostudio.idea.actions.core.tree
 import com.zerostudio.idea.actions.core.model.ActionId
 import com.zerostudio.idea.actions.core.model.ActionNodeId
 import com.zerostudio.idea.actions.core.model.ActionProviderId
+import com.zerostudio.idea.actions.core.model.ActionProviderId
 import java.util.Collections
 
 sealed interface ActionTreeNode {
@@ -103,6 +104,25 @@ class SubmenuNode(
   override fun toString(): String =
     "SubmenuNode(id=" + id + ", title=" + title + ", children=" + children +
       ", order=" + order + ")"
+}
+
+/**
+ * A bounded, provider-backed child group. The provider is resolved outside UI composition and
+ * returns at most [pageSize] nodes; additional pages are represented by a continuation token.
+ */
+data class DynamicGroupNode(
+  override val id: ActionNodeId,
+  val providerId: ActionProviderId,
+  val groupKey: String,
+  val title: String? = null,
+  val pageSize: Int = 50,
+  override val order: Int? = null,
+) : ActionTreeNode {
+  init {
+    require(groupKey.isNotBlank())
+    require(title == null || title.isNotBlank())
+    require(pageSize in 1..500) { "Dynamic group page size must be between 1 and 500" }
+  }
 }
 
 data class SeparatorNode(
