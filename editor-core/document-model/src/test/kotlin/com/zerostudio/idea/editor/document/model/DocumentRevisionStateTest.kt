@@ -1,5 +1,6 @@
 package com.zerostudio.idea.editor.document.model
 
+import com.zerostudio.idea.editor.api.document.HistoryPosition
 import com.zerostudio.idea.editor.api.model.DocumentId
 import com.zerostudio.idea.editor.api.model.DocumentVersion
 import org.junit.Assert.assertEquals
@@ -13,33 +14,69 @@ class DocumentRevisionStateTest {
   private fun initial() = DocumentRevisionState(
     documentId = DocumentId("revision-test"),
     version = DocumentVersion(0L),
+    historyPosition = HistoryPosition(0L),
   )
 
   @Test
   fun commitAndExactVersionSavePreserveDirtyStateDuringConcurrentEdits() {
-    val edited = initial().committed(DocumentVersion(1L))
+    val edited = initial().committed(DocumentVersion(1L), HistoryPosition(1L))
     assertTrue(edited.isDirty)
 
-    val newerEdit = edited.committed(DocumentVersion(2L))
-    val savedOlderSnapshot = newerEdit.markSaved(DocumentVersion(1L))
+    val newerEdit = edited.committed(DocumentVersion(2L), HistoryPosition(2L))
+    val savedOlderSnapshot = newerEdit.markSaved(DocumentVersion(1L), HistoryPosition(1L))
     assertTrue(savedOlderSnapshot.isDirty)
-    assertEquals(DocumentVersion(1L), savedOlderSnapshot.savedVersion)
+    assertEquals(HistoryPosition(1L), savedOlderSnapshot.savePointPosition)
 
-    val savedCurrentSnapshot = savedOlderSnapshot.markSaved(DocumentVersion(2L))
+    val savedCurrentSnapshot = savedOlderSnapshot.markSaved(
+      DocumentVersion(2L),
+      HistoryPosition(2L),
+    )
     assertFalse(savedCurrentSnapshot.isDirty)
     assertEquals(DocumentVersion(2L), savedCurrentSnapshot.savedVersion)
   }
 
   @Test
-  fun lateOlderSaveCompletionCannotMoveSavepointBackwards() {
-    val state = initial()
-      .committed(DocumentVersion(1L))
-      .committed(DocumentVersion(2L))
-      .markSaved(DocumentVersion(2L))
+  fun undoAndRedoUseHistoryIdentityRatherThanVersionEqualityForDirtyState() {
+    val saved = initial()
+      .committed(DocumentVersion(1L), HistoryPosition(1L))
+      .committed(DocumentVersion(2L), HistoryPosition(2L))
+      .markSaved(DocumentVersion(2L), HistoryPosition(2L))
 
-    val lateCompletion = state.markSaved(DocumentVersion(1L))
-    assertEquals(DocumentVersion(2L), lateCompletion.savedVersion)
+    val undonePastSavePoint = saved.historyNavigated(
+      DocumentVersion(3L),
+      HistoryPosition(1L),
+    )
+    assertTrue(undonePastSavePoint.isDirty)
+
+    val redoneToSavePoint = undonePastSavePoint.historyNavigated(
+      DocumentVersion(4L),
+      HistoryPosition(2L),
+    )
+    assertFalse(redoneToSavePoint.isDirty)
+    assertEquals(DocumentVersion(4L), redoneToSavePoint.version)
+  }
+
+  @Test
+  fun lateOlderSaveCompletionCannotMoveSavepointBackwards() {
+    val dirty = initial()
+      .committed(DocumentVersion(1L), HistoryPosition(1L))
+      .committed(DocumentVersion(2L), HistoryPosition(2L))
+      .markSaved(DocumentVersion(2L), HistoryPosition(2L))
+      .committed(DocumentVersion(3L), HistoryPosition(3L))
+
+    val lateCompletion = dirty.markSaved(DocumentVersion(1L), HistoryPosition(1L))
+    assertEquals(HistoryPosition(2L), lateCompletion.savePointPosition)
     assertTrue(lateCompletion.isDirty)
+  }
+
+  @Test
+  fun prunedSavedHistoryIdentityKeepsDocumentDirty() {
+    val state = initial()
+      .committed(DocumentVersion(1L), HistoryPosition(1L))
+      .markSaved(DocumentVersion(1L), null)
+
+    assertTrue(state.isDirty)
+    assertEquals(null, state.savePointPosition)
   }
 
   @Test
@@ -66,14 +103,18 @@ class DocumentRevisionStateTest {
   }
 
   @Test
-  fun reloadAdvancesLogicalVersionAndClearsExternalDirtyState() {
+  fun reloadAdvancesLogicalVersionAndResetsHistorySavePoint() {
     val state = initial()
-      .committed(DocumentVersion(1L))
+      .committed(DocumentVersion(1L), HistoryPosition(1L))
       .observeExternalChange(9L)
-    val reloaded = state.reloaded(DocumentVersion(2L), 9L)
+    val reloaded = state.reloaded(
+      newVersion = DocumentVersion(2L),
+      newHistoryPosition = HistoryPosition(2L),
+      sourceRevision = 9L,
+    )
 
     assertEquals(DocumentVersion(2L), reloaded.version)
-    assertEquals(DocumentVersion(2L), reloaded.savedVersion)
+    assertEquals(HistoryPosition(2L), reloaded.savePointPosition)
     assertFalse(reloaded.isDirty)
     assertFalse(reloaded.hasExternalChanges)
     assertEquals(state.generation + 1L, reloaded.generation)
@@ -81,12 +122,12 @@ class DocumentRevisionStateTest {
 
   @Test
   fun rejectsNonMonotonicCommitsAndStaleReloads() {
-    val state = initial().committed(DocumentVersion(1L))
+    val state = initial().committed(DocumentVersion(1L), HistoryPosition(1L))
     assertThrows(IllegalArgumentException::class.java) {
-      state.committed(DocumentVersion(1L))
+      state.committed(DocumentVersion(1L), HistoryPosition(2L))
     }
     assertThrows(IllegalArgumentException::class.java) {
-      state.reloaded(DocumentVersion(2L), 0L)
+      state.reloaded(DocumentVersion(2L), HistoryPosition(2L), 0L)
     }
   }
 }
