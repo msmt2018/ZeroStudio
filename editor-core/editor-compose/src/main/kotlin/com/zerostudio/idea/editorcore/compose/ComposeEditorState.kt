@@ -129,21 +129,22 @@ class ComposeEditorState(
   }
 
   private suspend fun refreshSnapshot() {
-    val oldSelection = value.selection
+    val pendingValue = value
     snapshot.close()
     snapshot = document.snapshot()
-    val coordinate = snapshot.coordinateAt(windowStart, TextCoordinateEncoding.UTF16)
-    baseCoordinate = coordinate
+    baseCoordinate = snapshot.coordinateAt(windowStart, TextCoordinateEncoding.UTF16)
     val end = minOf(snapshot.byteLength, windowStart.byteOffset + windowBytes)
     val chunk = snapshot.read(
       TextRange(windowStart, TextOffset(end)),
       maxBytes = windowBytes,
     )
     committedText = chunk.text
-    value = TextFieldValue(
-      text = committedText,
-      selection = oldSelection.coerceIn(committedText.length),
-    )
+    // Do not discard IME updates that arrived while the preceding transaction was committing.
+    value = if (pendingValue.text == committedText) {
+      pendingValue.copy(selection = pendingValue.selection.coerceIn(committedText.length))
+    } else {
+      pendingValue
+    }
   }
 
   private suspend fun loadFromDocument(preserveSelection: Boolean) {
