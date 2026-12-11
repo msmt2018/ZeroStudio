@@ -3,6 +3,7 @@ package com.zerostudio.idea.actions.core.navigation
 import com.zerostudio.idea.actions.core.context.ActionValue
 import com.zerostudio.idea.actions.core.model.ActionProviderId
 import java.util.Collections
+import java.util.LinkedHashMap
 
 @JvmInline
 value class DestinationId private constructor(val value: String) {
