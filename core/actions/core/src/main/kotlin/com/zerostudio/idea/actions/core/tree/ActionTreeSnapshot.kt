@@ -1,0 +1,66 @@
+package com.zerostudio.idea.actions.core.tree
+
+import com.zerostudio.idea.actions.core.model.ActionContextId
+import com.zerostudio.idea.actions.core.model.ActionDefinition
+import com.zerostudio.idea.actions.core.model.ActionId
+import com.zerostudio.idea.actions.core.model.ActionRevision
+import com.zerostudio.idea.actions.core.model.ActionTreeId
+import com.zerostudio.idea.actions.core.state.ActionState
+import java.util.Collections
+
+sealed interface ResolvedActionTreeNode {
+  val id: com.zerostudio.idea.actions.core.model.ActionNodeId
+  val order: Int
+
+  data class Action(
+    override val id: com.zerostudio.idea.actions.core.model.ActionNodeId,
+    val definition: ActionDefinition,
+    val state: ActionState,
+    override val order: Int,
+  ) : ResolvedActionTreeNode
+
+  data class Group(
+    override val id: com.zerostudio.idea.actions.core.model.ActionNodeId,
+    val title: String?,
+    val enabled: Boolean,
+    val children: List<ResolvedActionTreeNode>,
+    override val order: Int,
+  ) : ResolvedActionTreeNode
+
+  data class Submenu(
+    override val id: com.zerostudio.idea.actions.core.model.ActionNodeId,
+    val title: String,
+    val enabled: Boolean,
+    val children: List<ResolvedActionTreeNode>,
+    override val order: Int,
+  ) : ResolvedActionTreeNode
+
+  data class Separator(
+    override val id: com.zerostudio.idea.actions.core.model.ActionNodeId,
+    override val order: Int,
+  ) : ResolvedActionTreeNode
+
+  data class Header(
+    override val id: com.zerostudio.idea.actions.core.model.ActionNodeId,
+    val title: String,
+    override val order: Int,
+  ) : ResolvedActionTreeNode
+}
+
+data class ActionEvaluationFailure(
+  val actionId: ActionId,
+  val message: String,
+)
+
+class ActionTreeSnapshot(
+  val treeId: ActionTreeId,
+  val contextId: ActionContextId,
+  val contextRevision: ActionRevision,
+  val registryVersion: Long,
+  nodes: Collection<ResolvedActionTreeNode>,
+  failures: Collection<ActionEvaluationFailure>,
+) {
+  val nodes: List<ResolvedActionTreeNode> = Collections.unmodifiableList(nodes.toList())
+  val failures: List<ActionEvaluationFailure> = Collections.unmodifiableList(failures.toList())
+  init { require(registryVersion >= 0L) }
+}
