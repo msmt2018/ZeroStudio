@@ -5,8 +5,11 @@ import io.github.rosemoe.sora.lang.Language
 import io.github.rosemoe.sora.lang.analysis.AnalyzeManager
 import io.github.rosemoe.sora.lang.completion.CompletionPublisher
 import io.github.rosemoe.sora.lang.format.Formatter
+import io.github.rosemoe.sora.lang.smartEnter.NewlineHandleResult
 import io.github.rosemoe.sora.lang.smartEnter.NewlineHandler
+import io.github.rosemoe.sora.lang.styling.Styles
 import io.github.rosemoe.sora.text.CharPosition
+import io.github.rosemoe.sora.text.Content
 import io.github.rosemoe.sora.text.ContentReference
 import io.github.rosemoe.sora.widget.SymbolPairMatch
 import org.junit.Assert.assertEquals
@@ -53,8 +56,62 @@ class SoraLanguageFeatureAdapterTest {
     assertNull(adapter.symbolPairFor('x'))
   }
 
+  @Test
+  fun delegatesIndentationToLanguageWithoutOpeningAnalyzer() {
+    val adapter = SoraLanguageFeatureAdapter(
+      TestLanguage(SymbolPairMatch(), indentationDelta = 2, tabPreferred = true),
+    )
+
+    assertEquals(2, adapter.indentationAdvance(Content("  value"), line = 0, column = 2))
+    assertEquals(true, adapter.usesTabs())
+  }
+
+  @Test
+  fun resolvesNewlineHandlerAgainstOnlyTheProvidedWindow() {
+    val adapter = SoraLanguageFeatureAdapter(
+      TestLanguage(
+        pairs = SymbolPairMatch(),
+        newlineHandlers = arrayOf(FixedNewlineHandler()),
+      ),
+    )
+
+    val result = adapter.newlineEdit(windowText = "abc", cursorUtf16 = 1, tabSize = 4)
+
+    assertEquals(SoraNewlineEdit("\n  ", shiftLeft = 1), result)
+    assertEquals(2, result?.cursorUtf16Offset)
+  }
+
+  @Test
+  fun rejectsOversizedWindowsAndSurrogateSplitCursors() {
+    val adapter = SoraLanguageFeatureAdapter(
+      TestLanguage(SymbolPairMatch()),
+      maxWindowChars = 2,
+    )
+
+    assertIllegalArgument { adapter.newlineEdit("abc", cursorUtf16 = 1, tabSize = 4) }
+    assertIllegalArgument { adapter.newlineEdit("a😀", cursorUtf16 = 2, tabSize = 4) }
+  }
+
+  private class FixedNewlineHandler : NewlineHandler {
+    override fun matchesRequirement(
+      text: Content,
+      position: CharPosition,
+      style: Styles?,
+    ): Boolean = true
+
+    override fun handleNewline(
+      text: Content,
+      position: CharPosition,
+      style: Styles?,
+      tabSize: Int,
+    ): NewlineHandleResult = NewlineHandleResult("\n  ", 1)
+  }
+
   private class TestLanguage(
     private val pairs: SymbolPairMatch,
+    private val indentationDelta: Int = 0,
+    private val tabPreferred: Boolean = false,
+    private val newlineHandlers: Array<NewlineHandler>? = null,
   ) : Language {
     override fun getAnalyzeManager(): AnalyzeManager =
       error("The editing adapter must not access the analyzer")
@@ -74,17 +131,26 @@ class SoraLanguageFeatureAdapterTest {
       content: ContentReference,
       line: Int,
       column: Int,
-    ): Int = 0
+    ): Int = indentationDelta
 
-    override fun useTab(): Boolean = false
+    override fun useTab(): Boolean = tabPreferred
 
     override fun getFormatter(): Formatter =
       error("The editing adapter must not access the formatter")
 
     override fun getSymbolPairs(): SymbolPairMatch = pairs
 
-    override fun getNewlineHandlers(): Array<NewlineHandler>? = null
+    override fun getNewlineHandlers(): Array<NewlineHandler>? = newlineHandlers
 
     override fun destroy() = Unit
+  }
+
+  private inline fun assertIllegalArgument(block: () -> Unit) {
+    try {
+      block()
+      throw AssertionError("Expected IllegalArgumentException")
+    } catch (_: IllegalArgumentException) {
+      // Expected.
+    }
   }
 }
