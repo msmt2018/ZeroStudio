@@ -63,7 +63,7 @@ All Language Server Protocol work—public API types, initialization, capabiliti
 - LSP positions use UTF-16 line/character coordinates; document storage remains 64-bit UTF-8 byte-offset based. Convert only through a version-bound mapper.
 - Standard `didOpen` carries complete text. Oversized files must not be materialized just to satisfy LSP; use local Tree-sitter/TSH and explicit large-file degradation unless a separately validated server extension supports bounded streaming.
 
-See [Editor API comprehensive plan](../docs/Development-Plan/editor/EDITOR_API_COMPREHENSIVE_PLAN.md) for the full capability map, lifecycle, mapping, safety, testing and milestones.
+See [Editor API comprehensive plan](../docs/Development-Plan/editor/EDITOR_API_COMPREHENSIVE_PLAN.md) for the full capability map, lifecycle, mapping, safety, testing and milestones.\n\nSee [Editor Core source file map](../docs/Development-Plan/editor/EDITOR_SOURCE_FILE_MAP.md) for source navigation by module and responsibility.
 
 ## Sora / Compose boundary
 
