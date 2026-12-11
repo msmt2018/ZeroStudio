@@ -11,8 +11,6 @@ import com.zerostudio.idea.flow.event.core.model.EventEnvelope
 import com.zerostudio.idea.flow.event.core.model.EventMetadata
 import com.zerostudio.idea.flow.event.core.model.EventSequence
 import com.zerostudio.idea.flow.event.core.model.ScopeId
-import java.lang.ref.ReferenceQueue
-import java.lang.ref.WeakReference
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -39,9 +37,10 @@ public class InMemoryEventBus(
 ) : EventPublisher, EventSubscriber, AutoCloseable {
   private val lock = Any()
   private var closed: Boolean = false
-  // Schema identities must not pin plugin class loaders after their last active partition exits.
-  private val schemaReferenceQueue = ReferenceQueue<Class<out Event>>()
-  private val schemas = HashMap<String, SchemaReference>()
+  // Schema identities exist only while at least one partition for the topic is active. This
+  // bounds registry memory and releases plugin class loaders with their final subscription.
+  private val schemas = HashMap<String, Class<out Event>>()
+  private val topicPartitionCounts = HashMap<String, Int>()
   private val streams = HashMap<TopicScopeKey, TopicStream<*>>()
 
   override suspend fun <T : Event> publish(
@@ -160,6 +159,7 @@ public class InMemoryEventBus(
       val active = streams.values.toList()
       streams.clear()
       schemas.clear()
+      topicPartitionCounts.clear()
       active
     }
     toClose.forEach { it.closedSignal.complete(Unit) }
@@ -188,6 +188,7 @@ public class InMemoryEventBus(
     TopicStream(topic.eventClass, bufferPolicy).also {
       it.activeCollectors = 1
       streams[key] = it
+      topicPartitionCounts[topic.id] = (topicPartitionCounts[topic.id] ?: 0) + 1
     }
   }
 
@@ -211,15 +212,12 @@ public class InMemoryEventBus(
   }
 
   private fun <T : Event> validateSchema(topic: EventTopic<T>) {
-    drainCollectedSchemas()
-    val registeredClass = schemas[topic.id]?.get()
+    val registeredClass = schemas[topic.id]
     require(registeredClass == null || registeredClass == topic.eventClass) {
       "Topic id '${topic.id}' is already registered for ${registeredClass?.name}, " +
         "not ${topic.eventClass.name}"
     }
-    if (registeredClass == null) {
-      schemas[topic.id] = SchemaReference(topic.id, topic.eventClass, schemaReferenceQueue)
-    }
+    if (registeredClass == null) schemas[topic.id] = topic.eventClass
   }
 
   private fun releaseStream(key: TopicScopeKey, stream: TopicStream<*>) {
@@ -228,8 +226,12 @@ public class InMemoryEventBus(
       if (stream.activeCollectors > 0) stream.activeCollectors--
       if (!closed && stream.activeCollectors == 0 && streams[key] === stream) {
         streams.remove(key)
-        if (streams.keys.none { it.topicId == key.topicId }) {
+        val remainingPartitions = (topicPartitionCounts[key.topicId] ?: 1) - 1
+        if (remainingPartitions == 0) {
+          topicPartitionCounts.remove(key.topicId)
           schemas.remove(key.topicId)
+        } else {
+          topicPartitionCounts[key.topicId] = remainingPartitions
         }
       }
     }
@@ -241,21 +243,6 @@ public class InMemoryEventBus(
     }
 
   private fun isClosed(): Boolean = synchronized(lock) { closed }
-
-  private fun drainCollectedSchemas() {
-    while (true) {
-      val reference = schemaReferenceQueue.poll() as? SchemaReference ?: return
-      if (schemas[reference.topicId] === reference) {
-        schemas.remove(reference.topicId)
-      }
-    }
-  }
-
-  private class SchemaReference(
-    val topicId: String,
-    eventClass: Class<out Event>,
-    queue: ReferenceQueue<Class<out Event>>,
-  ) : WeakReference<Class<out Event>>(eventClass, queue)
 
   private data class PublishLookup<T : Event>(
     val closed: Boolean,
