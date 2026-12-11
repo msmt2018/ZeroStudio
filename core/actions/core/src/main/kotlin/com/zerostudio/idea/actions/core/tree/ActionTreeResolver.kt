@@ -501,7 +501,7 @@ class ActionTreeResolver(
       is SubmenuNode -> SubmenuNode(
         id = node.id,
         title = node.title,
-        children = replaceDynamicNodes(node.children, expanded),
+        children = replaceDynamicNodes(node.children, expanded, continuations),
         order = node.order,
       )
       is ActionNode, is SeparatorNode, is HeaderNode -> node
