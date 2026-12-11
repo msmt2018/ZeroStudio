@@ -259,8 +259,8 @@
 截至本计划编写时：
 - 已有旧实现静态评审文档。
 - 已完成目标架构、样式/交互规范、源码地图和路线图文档。
-- Phase 1 已实现的基础身份/版本契约：ActionId、ActionGroupId、ActionProviderId、ActionTaskId、ActionContextId、ActionRevision；Definition、Handler、Parameters、Context Snapshot、State、Result 与 Capabilities 仍待开发。
-- 身份与上下文版本契约已补充 JVM 单元测试。对应 Gradle 测试和模块构建仍以 GitHub Actions 结果为准；Benchmark 与设备验证尚未开始。
+- Phase 1 已实现的基础身份/版本契约：ActionId、ActionGroupId、ActionProviderId、ActionTaskId、ActionContextId、ActionRevision；ActionDefinition、Handler、Context Snapshot、State、Result 仍待开发；ActionCapabilities 与强类型 ActionParameters 已实现。
+- 身份、上下文版本、能力集合和参数容器已补充 JVM 单元测试。对应 Gradle 测试和模块构建仍以 GitHub Actions 结果为准；Benchmark 与设备验证尚未开始。
 
 
 ## 8. Material 3 Component Catalog、Templates 与 Showcase 交付
