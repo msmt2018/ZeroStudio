@@ -274,7 +274,7 @@
 
 ## 7. 当前状态记录
 
-当前实施基线：`main`；PR #600 已合并。
+当前实施基线：`main`；PR #600、#612 已合并。所有验收均以当前 main HEAD 的实际 CI 结果为准。
 
 ### 已合并至 main 的源码
 
@@ -302,7 +302,7 @@
 - `ActionBottomSheet`：支持宿主 hoist SheetState；默认状态仅限于当前 Composition 生命周期。
 - 已增加 Compose instrumentation test，覆盖可点击、禁用和选中语义。
 
-**目录元数据新增：** `MaterialComponentVersion` 提供严格 SemVer、Compose BOM 日历版本与分离的 Material3/Adaptive/Adaptive Navigation Suite 依赖版本；`MaterialComponentCatalog` 记录 Material3/Compose UI 控件族、官方 API 名称、artifact、稳定性、版本门槛和状态；`ActionComponentCatalog` 记录当前实际 Action Compose 组件、源码/测试路径与 Surface 映射。目录测试源码已写入，尚未取得当前 main HEAD 的 CI 结果。Adaptive Navigation Suite 是独立 artifact；当前 Version Catalog 未提供该 artifact 的明确版本，因此目录将该条目标记为 planned，不会假定已接入。
+**目录元数据新增：** `MaterialComponentVersion` 提供严格 SemVer、Compose BOM 日历版本与分离的 Material3/Adaptive/Adaptive Navigation Suite 依赖版本；`MaterialComponentCatalog` 记录 Material3/Compose UI 控件族、官方 API 名称、artifact、稳定性、版本门槛和状态；`ActionComponentCatalog` 记录当前实际 Action Compose 组件、源码/测试路径与 Surface 映射。新增 `ActionTemplateDefinition` 与 `ActionTemplateCatalog`：以不可变 typed contract 描述模板 ID、类别、API 版本、组件依赖、Action Surface、slots、参数约束、预设、fallback 和源码/测试验证状态；标准目录登记规范文档 §5 中全部 34 个菜单/视图模板条目，当前均明确标记为 `PLANNED`，不将元数据登记误报为模板实现。新增 instrumentation 测试源码覆盖模板集合、检索、依赖映射、重复 ID、不可变性和参数/验证约束。Adaptive Navigation Suite 是独立 artifact；当前 Version Catalog 未提供该 artifact 的明确版本，因此 Material Catalog 将该条目标记为 planned。
 
 **验收状态：** Compose Android 编译、instrumentation tests、RTL/fontScale/keyboard/accessibility/reduced-motion 以及多窗口验证尚待当前 main CI。此处不标记 Phase 7 完成。Action Navigation Drawer、完整模板目录、ActionTemplateCatalog、Catalog/Gallery、Shortcut/Tooltip/Progress 独立控件仍待实施。
 
@@ -321,7 +321,7 @@ Core 中存在 `EditorTextClipboardActionProvider` 及其 JVM 测试源码，覆
 
 - **Phase 5 Navigation：** DestinationDefinition/Registry、typed argument schema、Host Registry、ScreenEntry、NavigationSnapshot、ScreenNavigator、SINGLE_TOP/SINGLE_INSTANCE/REPLACE_TOP、popTo、事务回滚和恢复契约已有 Core 源码；Activity/Fragment/View/Compose/Dialog/BottomSheet/External Host adapters 与真实页面迁移仍未完成。
 - **Phase 6 Presentation Tokens：** renderer-neutral Material 3 语义颜色、布局/触控尺寸、Typography、Shape、Motion/Reduced Motion，以及 Default → Surface → Component Kind → Action Override 解析已有源码；完整 token 消费验证、主题覆盖矩阵与视觉验收仍未完成。
-- **Phase 7 Compose Renderer：** Renderer 基础组件及 Material/Action Component Catalog 已实现；ActionTemplateCatalog、模板实现、Gallery、Navigation Drawer、Shortcut/Tooltip/Progress、完整 UI instrumentation 与 CI 验收仍未完成。
+- **Phase 7 Compose Renderer：** Renderer 基础组件、Material/Action Component Catalog，以及 34 项 planned template metadata 已实现；菜单/面板/表单/状态模板的实际 Composable、Gallery、Navigation Drawer、Shortcut/Tooltip/Progress、完整 UI instrumentation 与 CI 验收仍未完成。
 - **Phase 8 Feature Migration：** Core Editor Clipboard Provider 仅有 Core 层源码；没有当前有效 Editor Host 接入，业务迁移未验收。历史 Editor Host 已废弃并排除在开发范围外。File/Project/Build/Terminal/Debugger/Git 等 Provider 也尚未迁移。
 - **Phase 9 Legacy Retirement：** 尚未开始；旧 API 与旧 UI 调用链仍存在。
 - **Phase 10 Hardening：** 尚未开始；完整压力、恢复、内存、性能与设备验证尚无报告。
@@ -369,23 +369,13 @@ Material 3 组件和模板不是附带样式任务，而是 Compose Renderer 的
 - 菜单定位、滚动、nested menu、IME、焦点恢复、Back/Escape、快速开关和窗口销毁均有 UI 测试。
 - 大列表和搜索有 Lazy/分页/限量/取消；基准报告记录 p50/p95/p99、帧时间、jank、recomposition 和内存。
 
-## 9. 实际开发进度（2026-12-12）
+## 9. 本轮实施记录（2026-12-12）
 
-开发分支：`refactor/core-actions-phase1-contracts`。
+实施分支：`main`。本轮在现有 Phase 7 组件与目录基础上完成以下工作：
 
-### Phase 1 — Core Contracts（进行中）
+- 新增 `ActionTemplateDefinition.kt`：定义强类型模板 ID、类别/状态/验证等级、参数类型与数值/长度/枚举约束、slot 基数、依赖、Action Surface、预设、fallback、源码与测试路径契约；所有集合防御性复制，不保存 Composable、Handler、回调、状态持有者或生命周期对象。
+- 新增 `ActionTemplateCatalog.kt`：建立不可变、去重、稳定排序的模板索引，支持 ID/category/surface/status/validation/search 查询；`standard()` 对齐模板规范文档 §5，登记 16 个菜单模板与 18 个视图模板，共 34 项，均为 `PLANNED`。
+- 新增 `ActionTemplateCatalogTest.kt`：覆盖完整目录数量与关键 ID、未实现状态、查询、重复 ID、不可变集合、参数类型约束和验证证据门槛。测试源码已提交，尚未将其运行结果视为通过。
+- 修复 `core/actions/build.gradle.kts` 中不存在的 `libs.junit` 别名，改用 Version Catalog 实际定义的 `libs.tests.junit`。该错误已在 `03c0613571cf63b66377e5a4da49fc8a5f47a615` 对应 Actions Core Validation 与 APK workflow 日志中确认，是构建脚本配置错误；修复后的提交仍需由后续 CI 复验。
 
-已实现：
-- `ActionId`：强类型、大小写敏感、严格语法校验、无异常解析。
-- `ActionGroupId`：独立分组身份类型。
-- `ActionProviderId`：独立 Provider 身份类型。
-- `ActionTaskId`：执行尝试的独立、不透明身份；支持 UUID 生成和持久化 ID 解析。
-- `ActionContextId`：上下文作用域身份，用于隔离不同 Editor/Project/Window 的状态。
-- `ActionRevision`：非负单调版本号，明确溢出失败语义。
-- JUnit 测试：覆盖身份格式、长度、生成、解析、类型隔离、revision 单调递增、负数拒绝和溢出拒绝。
-
-尚未实现：
-- ActionDefinition / ActionHandler / ActionParameters / ActionCapabilities / ActionResult。
-- ActionContext / ActionContextSnapshot / ActionState。
-
-本轮完成的三个生产源码文件已进入对应 package；新增测试覆盖身份与 revision 边界。Gradle/JUnit 和 Android Library 构建仍须由项目 CI 实际验证，不得将独立源码审查视为模块构建通过。旧 ActionItem、ActionData 等尚未迁移；按项目要求不建立旧 API 兼容适配层，后续直接迁移调用方并删除旧实现。
+本轮没有实现模板 UI，也没有把 planned metadata 标记为 implemented；没有触碰 `editor/impl`，没有增加旧 Actions 兼容 Adapter/Facade。旧 Actions 的直接迁移与删除仍按 Phase 8/9 的调用图和验收门槛推进。
