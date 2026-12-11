@@ -7,7 +7,6 @@ import com.zerostudio.idea.editor.api.model.TextOffset
 enum class InputSource { SOFT_IME, HARDWARE_KEYBOARD, CLIPBOARD, ACCESSIBILITY, PROGRAMMATIC, POINTER }
 enum class KeyAction { DOWN, UP, MULTIPLE }
 enum class PointerKind { TOUCH, MOUSE, STYLUS, TRACKPAD }
-enum class CursorAffinity { UPSTREAM, DOWNSTREAM }
 
 /**
  * A platform-neutral hardware key event.
