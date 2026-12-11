@@ -6,14 +6,14 @@ This directory contains the planned Kotlin Flow event infrastructure. Module cre
 
 - **P0 legacy-system audit:** tracked in [PR #593](https://github.com/msmt2018/ZeroStudio/pull/593). The audit still has outstanding exhaustive local scan, lifecycle runtime verification, and build-baseline tasks.
 - **P1 core:** typed topic identity, event metadata/envelope, publisher/subscriber contracts, delivery result and buffer policy, and a scope-partitioned in-memory SharedFlow implementation are under development in the dedicated feature branch.
-- **P1 contract tests added:** scope isolation, multi-collector broadcast, rendezvous try-publish rejection, closed-bus publish rejection, and collector cancellation/subscription-count cleanup. These tests are not claimed as executed until CI/build evidence is attached.
+- **P1 contract tests added:** scope isolation, multi-collector broadcast, rendezvous try-publish rejection, closed-bus publish rejection, collector cancellation/subscription-count cleanup, active collector completion on close, and release of a publisher suspended by a slow collector. These tests are not claimed as executed until CI/build evidence is attached.
 - **Not implemented:** durable storage, acknowledgements, retry, replay, persistent journal, Android lifecycle/Compose adapters, business-domain contracts, legacy EventBus migration, diagnostics/benchmark modules.
 
 ## Core semantics
 
 The in-memory bus partitions streams by `(topicId, scopeId)`. A topic ID must be stable and cannot be reused for a different event class. Payloads implement `Event` and are expected to be immutable, strongly typed values without Android UI objects or unbounded document snapshots.
 
-`publish` suspends according to the configured SharedFlow buffer policy. `tryPublish` returns an explicit acceptance/rejection result. A successful result does **not** mean every consumer completed processing. `NoSubscribers` means the event was not emitted because no collector was present at the point of admission. The stream is process-local and ephemeral: it does not persist, replay, or acknowledge events.
+`publish` suspends according to the configured SharedFlow buffer policy. `tryPublish` returns an explicit acceptance/rejection result. A successful result does **not** mean every consumer completed processing. `NoSubscribers` means the event was not emitted because no collector was present at the point of admission. The stream is process-local and ephemeral: it does not persist, replay, or acknowledge events. `close()` is an admission boundary: stream acquisition before close may finish, new publish attempts are rejected, active collectors are completed, and later collection of a previously obtained flow completes immediately.
 
 Collectors in one `(topic, scope)` partition share a buffer. This is not per-subscriber backpressure isolation; high-volume work streams (editor edits, terminal output, build logs) must use domain-specific queue/stream designs with explicit ordering, resynchronization, and overflow contracts.
 
