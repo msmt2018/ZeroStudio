@@ -293,7 +293,7 @@ These additions establish the public contract only. They do not claim that ICU-b
 
 - Segmentation results must match the requested document, exact revision and range; return only requested granularities; and remain within the caller's segment budget.
 - `PARTIAL` and `TRUNCATED` are distinct: a partial result must stop before the explicit segment budget, while a truncated result must consume that budget.
-- Delimiter matches must use a requested pair, remain inside the bounded search range and report opening/closing lengths in canonical UTF-8 bytes. Caret-directed opening/closing matches must contain the requested offset.
+- Delimiter matches must use a requested pair, remain inside the bounded search range and report opening/closing lengths in canonical UTF-8 bytes. Caret-directed opening/closing matches must contain the requested offset. Every match declares `STRUCTURAL`, `LEXICAL` or `FALLBACK` evidence; requests requiring lexical context reject fallback-only matches.
 - Text-object results must match the requested document revision and caret, object kinds, nesting-depth budget and requested inner/outer modes.
 
 Call `requireMatches(request)` at the provider boundary before publishing results or caching them. These checks validate provider/request consistency; they do not replace Unicode segmentation, lexical analysis or AST correctness tests.
