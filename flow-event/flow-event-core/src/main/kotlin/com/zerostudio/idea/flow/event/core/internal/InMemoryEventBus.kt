@@ -12,7 +12,10 @@ import com.zerostudio.idea.flow.event.core.model.EventMetadata
 import com.zerostudio.idea.flow.event.core.model.EventSequence
 import com.zerostudio.idea.flow.event.core.model.ScopeId
 import com.zerostudio.idea.flow.event.core.util.EventValidation
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.ProducerScope
@@ -27,6 +30,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.selects.select
+import kotlinx.coroutines.selects.onAwait
+import kotlinx.coroutines.selects.onJoin
 
 /**
  * In-process typed broadcast implementation partitioned by topic and scope.
@@ -47,6 +53,7 @@ public class InMemoryEventBus(
 ) : EventPublisher, EventSubscriber, AutoCloseable {
   private val lock = Any()
   private var closed: Boolean = false
+  private val closeSignal = CompletableDeferred<Unit>()
   private val activeUpstreams = HashSet<Job>()
   private val schemas = HashMap<String, TopicSchema>()
   private val streams = HashMap<TopicScopeKey, TopicStream<*>>()
@@ -76,7 +83,9 @@ public class InMemoryEventBus(
         if (subscribers == 0) return@withLock DeliveryResult.NoSubscribers
 
         val envelope = stream.envelope(topic.id, metadata, event)
-        stream.flow.emit(envelope)
+        if (!emitUntilClosed(stream, envelope)) {
+          return@withLock DeliveryResult.Rejected(RejectionReason.CLOSED)
+        }
         stream.accepted(subscribers)
       }
     } finally {
@@ -158,6 +167,39 @@ public class InMemoryEventBus(
     }
   }
 
+  /**
+   * Runs the potentially suspending SharedFlow emission as an owned child operation so bus close
+   * can release a blocked publisher without cancelling the caller's CoroutineScope.
+   *
+   * A completed emission wins a close race; otherwise close cancels only the emission child and
+   * the publish call returns an explicit CLOSED rejection.
+   */
+  private suspend fun emitUntilClosed(
+    stream: TopicStream<*>,
+    envelope: EventEnvelope<out Event>,
+  ): Boolean = coroutineScope {
+    if (closeSignal.isCompleted) return@coroutineScope false
+
+    val emission = launch(start = CoroutineStart.UNDISPATCHED) {
+      @Suppress("UNCHECKED_CAST")
+      (stream.flow as MutableSharedFlow<EventEnvelope<Event>>).emit(
+        envelope as EventEnvelope<Event>,
+      )
+    }
+
+    select {
+      emission.onJoin {
+        emission.join()
+        true
+      }
+      closeSignal.onAwait {
+        if (!emission.isCompleted) emission.cancel()
+        emission.join()
+        !emission.isCancelled
+      }
+    }
+  }
+
   private fun registerUpstream(job: Job): Boolean = synchronized(lock) {
     if (closed) false else activeUpstreams.add(job)
   }
@@ -205,6 +247,7 @@ public class InMemoryEventBus(
     val upstreams = synchronized(lock) {
       if (closed) return
       closed = true
+      closeSignal.complete(Unit)
       streams.clear()
       schemas.clear()
       nextSequences.clear()
