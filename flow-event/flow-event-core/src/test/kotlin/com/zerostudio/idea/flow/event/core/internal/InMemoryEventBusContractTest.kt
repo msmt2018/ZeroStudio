@@ -104,6 +104,7 @@ class InMemoryEventBusContractTest {
 
     collector.cancelAndJoin()
     assertEquals(0, bus.subscriberCount(topic, scope))
+    assertEquals(0, bus.activeUpstreamCount)
     assertEquals(0, bus.activePartitionCount)
     assertTrue(bus.releaseScope(scope))
     bus.close()
@@ -164,6 +165,8 @@ class InMemoryEventBusContractTest {
 
     assertTrue(collector.await().isEmpty())
     assertEquals(0, bus.subscriberCount(topic, scope))
+    assertEquals(0, bus.activeUpstreamCount)
+    assertEquals(0, bus.activeUpstreamCount)
     assertEquals(
       DeliveryResult.Rejected(RejectionReason.CLOSED),
       bus.tryPublish(topic, Signal(1), metadata(scope)),
@@ -249,6 +252,7 @@ class InMemoryEventBusContractTest {
     withTimeout(2_000) {
       while (bus.subscriberCount(topic, scope) != 0) yield()
     }
+    assertEquals(0, bus.activeUpstreamCount)
     assertTrue("Closing the bus must not cancel the caller-owned handler", collector.isActive)
     collector.cancelAndJoin()
   }
