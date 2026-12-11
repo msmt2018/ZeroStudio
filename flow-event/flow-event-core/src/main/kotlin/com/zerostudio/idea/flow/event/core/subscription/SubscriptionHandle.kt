@@ -1,6 +1,7 @@
 package com.zerostudio.idea.flow.event.core.subscription
 
 import com.zerostudio.idea.flow.event.core.api.Event
+import com.zerostudio.idea.flow.event.core.api.EventSubscription
 import com.zerostudio.idea.flow.event.core.api.EventSubscriber
 import com.zerostudio.idea.flow.event.core.api.EventTopic
 import com.zerostudio.idea.flow.event.core.model.ScopeId
@@ -12,25 +13,12 @@ import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 
 /**
- * Lifecycle handle for one Flow subscription.
+ * Backwards-compatible lifecycle handle for a managed event collection.
  *
- * [close] requests cancellation without blocking. Use [cancelAndJoin] when the owner must wait
- * until upstream collection and its registration cleanup have completed.
+ * [EventSubscription] is the API-level lifecycle contract. This subtype remains in the
+ * subscription package because it is returned by [EventSubscriber.subscribeIn].
  */
-public interface SubscriptionHandle : AutoCloseable {
-  public val isActive: Boolean
-
-  public val isCompleted: Boolean
-
-  /** Waits for natural completion, failure, or cancellation without changing its state. */
-  public suspend fun join()
-
-  /** Cancels this subscription and waits for its upstream cleanup to finish. */
-  public suspend fun cancelAndJoin()
-
-  /** Idempotently requests cancellation of this subscription only. */
-  override fun close()
-
+public interface SubscriptionHandle : EventSubscription {
   public companion object {
     public fun from(job: Job): SubscriptionHandle = JobSubscriptionHandle(job)
   }
