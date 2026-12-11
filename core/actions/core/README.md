@@ -17,8 +17,8 @@ The :core:actions:core module is the framework-independent Kotlin/JVM domain and
 - Context-scoped ActionStateStore with immutable snapshots and session/action cleanup.
 - Thread-safe copy-on-write registry with immutable versioned snapshots, atomic batch registration, explicit duplicate policy, provider-scoped removal and generation-safe registration handles.
 - Feature provider lifecycle registry that validates provider ownership and atomically installs/removes complete provider action sets.
-- Owner-scoped coroutine execution with injected Main/CPU/IO dispatchers, serial lanes, bounded event delivery, execution-time visibility/enabled checks, timeout and typed cancellation/failure results.
-- Task handles with StateFlow status/progress, await/cancel, a bounded retained task index and DROP/JOIN/REPLACE/QUEUE/PARALLEL admission policies.
+- Owner-scoped coroutine execution with injected Main/CPU/IO dispatchers, serial lanes, LimitedParallelism semaphores, bounded event delivery, execution-time visibility/enabled checks, timeout and typed cancellation/failure results.
+- Task handles with StateFlow status/progress, await/cancel, a bounded retained task index, provider-scoped cancellation on unload and DROP/JOIN/REPLACE/QUEUE/PARALLEL admission policies.
 - Action Tree resolution with bounded worker count, failure isolation, deterministic ordering, visibility/enabled propagation, separator normalization, opt-in context-revision caching and provider-backed paginated DynamicGroups with recursion/node/page limits.
 
 ## Runtime guarantees
