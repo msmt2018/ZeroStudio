@@ -897,7 +897,7 @@ The public API remains free of Compose, Android View, Sora and parser/JNI implem
 Added `editor-api/textboundary/TextBoundaryResultValidation.kt` with request-bound validation for all three P1 provider result families:
 
 - Segmentation validation enforces document identity, exact version, requested range, requested granularities and maximum result count. It also distinguishes a provider's partial-analysis stop from the caller's explicit segment-budget truncation.
-- Delimiter validation enforces document/version identity, requested delimiter-pair membership, bounded search-range containment and UTF-8 byte lengths for both delimiter ranges. Caret-directed opening/closing matches must contain the requested caret.
+- Delimiter validation enforces document/version identity, requested delimiter-pair membership, bounded search-range containment and UTF-8 byte lengths for both delimiter ranges. Caret-directed opening/closing matches must contain the requested caret. Each result declares structural, lexical or fallback evidence; requests requiring lexical context reject fallback-only matches.
 - Text-object validation enforces document/version identity, exact caret, requested object kinds, nesting-depth budget and inner/outer mode selection.
 
 Focused JUnit tests cover stale revisions, unsupported granularities, result-budget overflow, incorrect truncation metadata, delimiter-pair mismatch, multibyte delimiter byte lengths and text-object mode constraints.
