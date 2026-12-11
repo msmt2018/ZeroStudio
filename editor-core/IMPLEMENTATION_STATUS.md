@@ -1,62 +1,28 @@
 # editor-core implementation inventory and progress
 
-> Audit snapshot: `main` at the pre-cleanup source inventory. This is a repository-tree/source-presence audit; it is not a successful build or runtime acceptance report. A module is not considered implemented merely because its README, Gradle file, or manifest exists.
+> Scope note: this file is an architecture/acceptance checklist, not a current repository-wide source inventory or build report. Only the `editor-api` entry below was refreshed during the duplicate-source cleanup. Do not treat older module-presence assumptions as current evidence; inspect each module's current `src/main` and tests before assigning implementation status.
 
-## Source implementation status
-
-### Implemented source-bearing modules
+## Canonical editor API
 
 | Module | Source evidence | Assessment |
 |---|---|---|
-| `editor-api` | `engine/EditorEngine.kt`, `session/EditorSession.kt`, `document/EditorDocument.kt`, `command/EditorCommand.kt`, `model/EditorCursor.kt`, language, encoding, extension, input, layout and LSP contracts | The canonical public API is `com.zerostudio.idea.editor.api`. The obsolete parallel `com.zerostudio.idea.editorcore.api` source set has been removed. The API contains concrete models, validation/routing helpers and tests, but does not by itself provide the complete editor runtime. |
-| `piecetable` | Piece Tree implementation, buffer builder/snapshot, text slice, RB tree, position/range/string/char utilities; extensive shared tests and Android device test | Existing concrete storage implementation and test suite. Integration with the new document-model/paging/IO architecture and 100 MiB product acceptance is not established by this tree audit. |
+| `editor-api` | `engine/EditorEngine.kt`, `session/EditorSession.kt`, `document/EditorDocument.kt`, `command/EditorCommand.kt`, `model/EditorCursor.kt`, plus language, encoding, extension, input, layout and LSP contracts | The sole public API package is `com.zerostudio.idea.editor.api`. The obsolete parallel `com.zerostudio.idea.editorcore.api` source set and its isolated test were removed. The canonical API contains concrete models, validation/routing helpers and tests, but does not by itself provide the complete editor runtime. |
 
-### Scaffold-only modules
+## Architecture work still requiring implementation or verification
 
-The following directories currently contain README, Gradle build configuration and/or AndroidManifest scaffolding, but no production Kotlin/Java implementation source in their `src/main` trees:
+The following are acceptance areas, not claims that the corresponding modules currently contain no source:
 
-- `document-io`
-- `document-model`
-- `document-paging`
-- `document-recovery`
-- `document-storage`
-- `editor-analysis`
-- `editor-command`
-- `editor-decoration`
-- `editor-diff`
-- `editor-event`
-- `editor-input`
-- `editor-language`
-- `editor-language-ats`
-- `editor-layout`
-- `editor-lsp-client`
-- `editor-lsp-model`
-- `editor-lsp`
-- `editor-model`
-- `editor-rendering`
-- `editor-search`
-- `editor-treesitter`
-- `editor-ui`
-- `editor-viewport`
-- `editor-view`
-
-This inventory describes source presence, not whether build configuration or README text is useful. It does mean the target runtime capabilities in these modules are not implemented in the inspected source tree.
-
-## Plan items not completed (from NEW_EDITOR_ARCHITECTURE.md)
-
-1. **Module/path reconciliation:** the target integration module is `editor-core`, but the physical/project inventory still includes `editor-ui`; target removal of `editor-view` is not completed. Gradle include names, dependency edges and docs need reconciliation.
-2. **Document model:** logical document identity/revision, 64-bit coordinate conversions, authoritative snapshots, dirty-state tracking, edit transaction implementation and undo/redo semantics are not implemented in `document-model`.
-3. **Storage integration:** the `piecetable` module has source, but the new `document-storage` module has no implementation source; adapter integration and storage ownership contracts remain unfinished.
-4. **Paging:** global page index, bounded window cache, pinning/eviction, prefetch, dirty-window safety, and long-line/page-boundary handling are not implemented in `document-paging`.
-5. **Streaming IO:** incremental load/save, storage-provider abstraction, byte-preserving encoding/BOM/line-ending metadata and cancellation/failure handling are not implemented in `document-io`. The new API declares save contracts, but no service implementation exists.
-6. **Recovery:** checkpoint creation, edit journal, crash recovery and recovery validation are not implemented in `document-recovery`.
-7. **Session/orchestration:** concrete `EditorEngine`/`EditorSession` implementations and lifecycle orchestration are absent.
-8. **Commands/events/input:** command registration/execution, typed domain event delivery, keyboard/IME/composition pipeline, selection and caret operation coordination are absent.
-9. **Viewport/layout/rendering/UI:** visible-range model, scrolling/folding coordination, incremental line layout/visual-row mapping, Compose rendering primitives and embeddable Compose editor host are absent.
-10. **Search/diff/decorations:** incremental whole-document cross-page search, diff coordinate mapping, and revision-aware diagnostics/search/diff decorations are absent.
-11. **Language/Tree-sitter/analysis/LSP:** language registration, parser/grammar lifecycle, incremental parse-tree integration, version-aware diagnostics/analysis, LSP model/transport/client integration are absent from the new modules. ATS module currently has documentation/build scaffold but no production source.
-12. **Core/common layout and BaseActivity:** the architecture requires reusable adaptive/responsive layout APIs and Compose BaseActivity capabilities in `core/common`; they are not evidenced as implemented by this `editor-core/` tree audit.
-13. **Validation and acceptance:** new-module unit/instrumented tests, 100 MiB open/edit/save memory/performance benchmarks, byte-integrity tests, Unicode/invalid-byte tests, cross-page edit/search, long-line coverage, concurrent snapshot and cancellation/provider-failure tests are not evidenced. Build and runtime acceptance must be run before declaring completion.
+1. **Document model:** verify logical document identity/revision, 64-bit coordinate conversions, authoritative snapshots, dirty-state tracking, atomic edit transactions and undo/redo semantics.
+2. **Storage integration:** verify Piece Tree ownership, snapshot lifetime, history slice retention/release, lock ordering and concurrent access.
+3. **Paging:** verify global page index, bounded window cache, pinning/eviction, prefetch, dirty-window safety, and long-line/page-boundary handling.
+4. **Streaming IO:** verify incremental load/save, storage-provider abstraction, byte-preserving encoding/BOM/line-ending metadata and cancellation/failure handling.
+5. **Recovery:** verify checkpoint creation, edit journal, crash recovery and recovery validation.
+6. **Session/orchestration:** verify concrete `EditorEngine`/`EditorSession` implementations and lifecycle orchestration.
+7. **Commands/events/input:** verify command registration/execution, typed domain event delivery, keyboard/IME/composition pipeline, selection and caret operation coordination.
+8. **Viewport/layout/rendering/UI:** verify visible-range model, scrolling/folding coordination, incremental line layout/visual-row mapping, Compose rendering primitives and embeddable Compose editor host.
+9. **Search/diff/decorations:** verify incremental whole-document cross-page search, diff coordinate mapping, and revision-aware diagnostics/search/diff decorations.
+10. **Language/Tree-sitter/analysis/LSP:** verify language registration, parser/grammar lifecycle, incremental parse-tree integration, version-aware diagnostics/analysis, LSP model/transport/client integration and concrete ATS providers.
+11. **Validation and acceptance:** run unit/instrumented tests, 100 MiB open/edit/save memory/performance benchmarks, byte-integrity tests, Unicode/invalid-byte tests, cross-page edit/search, long-line coverage, concurrent snapshot and cancellation/provider-failure tests.
 
 ## Required large-file acceptance gates
 
@@ -67,12 +33,12 @@ This inventory describes source presence, not whether build configuration or REA
 - Stale asynchronous results rejected or safely rebased by revision.
 - Full 100 MiB tests including multi-million-line and very-long-line files; byte-for-byte output integrity and Java Heap/Native Heap/RSS measurements.
 
-## Immediate implementation sequence
+## Recommended implementation sequence
 
-1. Continue completing the canonical `editor-api` stable contracts (session configuration, lifecycle/error semantics, save and extension capability contracts) without binding it to Compose or implementation modules.
-2. Implement concrete `document-model` against these contracts, with revisioned transactions/snapshots and undo-redo semantics.
-3. Integrate the existing Piece Tree through `document-storage`; add property/regression tests.
-4. Implement global paging/window cache and then streaming byte-preserving IO.
-5. Add recovery journal/checkpoints, session orchestration, commands/events/input.
-6. Implement viewport/layout/rendering/Compose host, then search/diff/language/ATS/analysis/LSP.
-7. Reconcile module names and remove `editor-view`; execute Gradle and the 100 MiB acceptance suite.
+1. Keep the canonical `editor-api` stable and complete its lifecycle/error/resource-policy contracts without binding it to Compose or implementation modules.
+2. Verify and complete document-model and Piece Tree integration, including revisioned transactions, snapshots and undo/redo.
+3. Verify global paging/window cache and streaming byte-preserving IO.
+4. Complete recovery journal/checkpoints and session orchestration.
+5. Complete commands/events/input, then viewport/layout/rendering/Compose host.
+6. Complete search/diff/language/ATS/analysis/LSP integrations.
+7. Run Gradle validation and the 100 MiB acceptance suite before claiming production readiness.
