@@ -4,6 +4,8 @@ import com.zerostudio.idea.flow.event.core.api.Event
 import com.zerostudio.idea.flow.event.core.api.EventPublisher
 import com.zerostudio.idea.flow.event.core.api.EventSubscriber
 import com.zerostudio.idea.flow.event.core.api.EventTopic
+import com.zerostudio.idea.flow.event.core.api.ScopedDeliveryResult
+import com.zerostudio.idea.flow.event.core.api.ScopedEventBus
 import com.zerostudio.idea.flow.event.core.delivery.BufferPolicy
 import com.zerostudio.idea.flow.event.core.delivery.DeliveryResult
 import com.zerostudio.idea.flow.event.core.delivery.RejectionReason
@@ -11,6 +13,11 @@ import com.zerostudio.idea.flow.event.core.model.EventEnvelope
 import com.zerostudio.idea.flow.event.core.model.EventMetadata
 import com.zerostudio.idea.flow.event.core.model.EventSequence
 import com.zerostudio.idea.flow.event.core.model.ScopeId
+import com.zerostudio.idea.flow.event.core.scope.EventScope
+import com.zerostudio.idea.flow.event.core.scope.EventScopeMatcher
+import com.zerostudio.idea.flow.event.core.scope.EventScopeType
+import com.zerostudio.idea.flow.event.core.subscription.SubscriptionRegistration
+import com.zerostudio.idea.flow.event.core.subscription.SubscriptionRegistry
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -23,103 +30,173 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 /**
- * In-process typed broadcast implementation partitioned by topic and exact scope.
+ * In-process typed broadcast bus with independently buffered hierarchical scope partitions.
  *
- * A partition is created on first collection and removed after its last collector is released.
- * Publishing to a partition with no active collectors does not allocate or retain a stream.
+ * A partition is keyed by topic, subscription scope and matching mode. The read-optimized
+ * [SubscriptionRegistry] routes each event only to matching partitions, nearest scope first.
+ * Collectors in one partition share a bounded SharedFlow; unrelated scope partitions have
+ * independent backpressure and lifecycle.
  *
- * All collectors in one partition share one bounded SharedFlow buffer. Backpressure is therefore
- * shared by that partition; this is not an independent-consumer queue or a durable message log.
- * [close] ends active upstream collections without cancelling the caller-owned collector jobs.
+ * Publishing with no active matching collectors does not allocate or retain a stream. Closing
+ * the bus ends active upstream collections without cancelling caller-owned collector jobs.
  */
 public class InMemoryEventBus(
   private val bufferPolicy: BufferPolicy = BufferPolicy.Bounded,
-) : EventPublisher, EventSubscriber, AutoCloseable {
+) : ScopedEventBus, AutoCloseable {
   private val lock = Any()
   private var closed: Boolean = false
-  // Schema identities exist only while at least one partition for the topic is active. This
-  // bounds registry memory and releases plugin class loaders with their final subscription.
   private val schemas = HashMap<String, TopicSchema>()
   private val topicPartitionCounts = HashMap<String, Int>()
   private val streams = HashMap<TopicScopeKey, TopicStream<*>>()
+  private val subscriptions = SubscriptionRegistry<TopicStream<*>>()
 
   override suspend fun <T : Event> publish(
     topic: EventTopic<T>,
     event: T,
     metadata: EventMetadata,
-  ): DeliveryResult {
-    val lookup = lookupForPublish(topic, metadata.scopeId)
-    if (lookup.closed) return DeliveryResult.Rejected(RejectionReason.CLOSED)
-    validateMetadataSchema(topic, metadata)
-    val stream = lookup.stream ?: return DeliveryResult.NoSubscribers
-
-    return stream.publishMutex.withLock {
-      val subscriberCount = activeSubscriberCount(stream)
-      if (subscriberCount == 0) {
-        return@withLock if (isClosed()) {
-          DeliveryResult.Rejected(RejectionReason.CLOSED)
-        } else {
-          DeliveryResult.NoSubscribers
-        }
-      }
-
-      val envelope = EventEnvelope(
-        topicId = topic.id,
-        metadata = metadata.copy(sequence = stream.nextSequence()),
-        payload = event,
-      )
-      stream.events.emit(envelope)
-      stream.advanceSequence()
-      DeliveryResult.Accepted(subscriberCount)
-    }
-  }
+  ): DeliveryResult = mapLegacyResult(
+    publishScoped(
+      topic = topic,
+      event = event,
+      eventScope = EventScope(metadata.scopeId, EventScopeType.CUSTOM),
+      metadata = metadata,
+    ),
+  )
 
   override fun <T : Event> tryPublish(
     topic: EventTopic<T>,
     event: T,
     metadata: EventMetadata,
-  ): DeliveryResult {
-    validateMetadataSchema(topic, metadata)
-    val lookup = lookupForPublish(topic, metadata.scopeId)
-    if (lookup.closed) return DeliveryResult.Rejected(RejectionReason.CLOSED)
-    val stream = lookup.stream ?: return DeliveryResult.NoSubscribers
+  ): DeliveryResult = mapLegacyResult(
+    tryPublishScoped(
+      topic = topic,
+      event = event,
+      eventScope = EventScope(metadata.scopeId, EventScopeType.CUSTOM),
+      metadata = metadata,
+    ),
+  )
 
-    if (!stream.publishMutex.tryLock()) {
-      return DeliveryResult.Rejected(RejectionReason.PUBLISH_IN_PROGRESS)
-    }
+  override suspend fun <T : Event> publishScoped(
+    topic: EventTopic<T>,
+    event: T,
+    eventScope: EventScope,
+    metadata: EventMetadata,
+  ): ScopedDeliveryResult {
+    validateEventScope(eventScope, metadata)
+    if (isClosedForTopic(topic)) return ScopedDeliveryResult.Rejected(RejectionReason.CLOSED)
 
-    try {
-      val subscriberCount = activeSubscriberCount(stream)
-      if (subscriberCount == 0) {
-        return if (isClosed()) {
-          DeliveryResult.Rejected(RejectionReason.CLOSED)
+    val matching = matchingStreams(topic, eventScope)
+    if (matching.isEmpty()) return ScopedDeliveryResult.NoSubscribers
+
+    var acceptedSubscribers = 0
+    var rejectedPartitions = 0
+    for (candidate in matching) {
+      @Suppress("UNCHECKED_CAST")
+      val stream = candidate as TopicStream<T>
+      val accepted = stream.publishMutex.withLock {
+        val count = activeSubscriberCount(stream)
+        if (count == 0) {
+          false
         } else {
-          DeliveryResult.NoSubscribers
+          val envelope = EventEnvelope(
+            topicId = topic.id,
+            metadata = metadata.copy(sequence = stream.nextSequence()),
+            payload = event,
+          )
+          stream.events.emit(envelope)
+          stream.advanceSequence()
+          acceptedSubscribers += count
+          true
         }
       }
-
-      val envelope = EventEnvelope(
-        topicId = topic.id,
-        metadata = metadata.copy(sequence = stream.nextSequence()),
-        payload = event,
-      )
-      if (!stream.events.tryEmit(envelope)) {
-        return DeliveryResult.Rejected(RejectionReason.BUFFER_FULL)
-      }
-
-      stream.advanceSequence()
-      return DeliveryResult.Accepted(subscriberCount)
-    } finally {
-      stream.publishMutex.unlock()
+      if (!accepted && isClosed()) rejectedPartitions++
     }
+
+    return when {
+      acceptedSubscribers == 0 && rejectedPartitions > 0 ->
+        ScopedDeliveryResult.Rejected(RejectionReason.CLOSED)
+      acceptedSubscribers == 0 -> ScopedDeliveryResult.NoSubscribers
+      rejectedPartitions > 0 -> ScopedDeliveryResult.PartiallyAccepted(
+        acceptedSubscriberCount = acceptedSubscribers,
+        rejectedPartitionCount = rejectedPartitions,
+        rejectionReason = RejectionReason.CLOSED,
+      )
+      else -> ScopedDeliveryResult.Accepted(acceptedSubscribers)
+    }
+  }
+
+  override fun <T : Event> tryPublishScoped(
+    topic: EventTopic<T>,
+    event: T,
+    eventScope: EventScope,
+    metadata: EventMetadata,
+  ): ScopedDeliveryResult {
+    validateEventScope(eventScope, metadata)
+    if (isClosedForTopic(topic)) return ScopedDeliveryResult.Rejected(RejectionReason.CLOSED)
+
+    var matchedPartitions = 0
+    var acceptedSubscribers = 0
+    var rejectedPartitions = 0
+    var firstRejection: RejectionReason? = null
+
+    subscriptions.forEachMatching(topic.id, eventScope) { stream ->
+      matchedPartitions++
+      if (!stream.publishMutex.tryLock()) {
+        rejectedPartitions++
+        if (firstRejection == null) firstRejection = RejectionReason.PUBLISH_IN_PROGRESS
+      } else {
+        try {
+          val count = activeSubscriberCount(stream)
+          if (count > 0) {
+            val envelope = EventEnvelope(
+              topicId = topic.id,
+              metadata = metadata.copy(sequence = stream.nextSequence()),
+              payload = event,
+            )
+            if (stream.events.tryEmit(envelope)) {
+              stream.advanceSequence()
+              acceptedSubscribers += count
+            } else {
+              rejectedPartitions++
+              if (firstRejection == null) firstRejection = RejectionReason.BUFFER_FULL
+            }
+          }
+        } finally {
+          stream.publishMutex.unlock()
+        }
+      }
+    }
+
+    if (matchedPartitions == 0 || (acceptedSubscribers == 0 && rejectedPartitions == 0)) {
+      return ScopedDeliveryResult.NoSubscribers
+    }
+    if (acceptedSubscribers > 0 && rejectedPartitions > 0) {
+      return ScopedDeliveryResult.PartiallyAccepted(
+        acceptedSubscriberCount = acceptedSubscribers,
+        rejectedPartitionCount = rejectedPartitions,
+        rejectionReason = checkNotNull(firstRejection),
+      )
+    }
+    if (acceptedSubscribers > 0) return ScopedDeliveryResult.Accepted(acceptedSubscribers)
+    return ScopedDeliveryResult.Rejected(checkNotNull(firstRejection))
   }
 
   override fun <T : Event> events(
     topic: EventTopic<T>,
     scopeId: ScopeId,
+  ): Flow<EventEnvelope<T>> = eventsScoped(
+    topic = topic,
+    subscriptionScope = EventScope(scopeId, EventScopeType.CUSTOM),
+    mode = EventScopeMatcher.Mode.EXACT,
+  )
+
+  override fun <T : Event> eventsScoped(
+    topic: EventTopic<T>,
+    subscriptionScope: EventScope,
+    mode: EventScopeMatcher.Mode,
   ): Flow<EventEnvelope<T>> = channelFlow {
-    val key = TopicScopeKey(topic.id, scopeId)
-    val stream = acquireStream(topic, scopeId)
+    val key = TopicScopeKey(topic.id, subscriptionScope.id, mode)
+    val stream = acquireStream(topic, subscriptionScope, mode)
       ?: throw IllegalStateException("Event bus is closed")
 
     val eventJob = launch {
@@ -146,12 +223,12 @@ public class InMemoryEventBus(
   public fun <T : Event> subscriberCount(topic: EventTopic<T>, scopeId: ScopeId): Int {
     val stream = synchronized(lock) {
       @Suppress("UNCHECKED_CAST")
-      streams[TopicScopeKey(topic.id, scopeId)] as? TopicStream<T>
+      streams[TopicScopeKey(topic.id, scopeId, EventScopeMatcher.Mode.EXACT)] as? TopicStream<T>
     } ?: return 0
     return stream.events.subscriptionCount.value
   }
 
-  /** Number of live partitions. Exposed for diagnostics and lifecycle contract verification. */
+  /** Number of live topic/scope/mode partitions. */
   public fun activePartitionCount(): Int = synchronized(lock) { streams.size }
 
   override fun close() {
@@ -162,6 +239,7 @@ public class InMemoryEventBus(
       streams.clear()
       schemas.clear()
       topicPartitionCounts.clear()
+      subscriptions.clear()
       active
     }
     toClose.forEach { it.closedSignal.complete(Unit) }
@@ -169,12 +247,13 @@ public class InMemoryEventBus(
 
   private fun <T : Event> acquireStream(
     topic: EventTopic<T>,
-    scopeId: ScopeId,
+    scope: EventScope,
+    mode: EventScopeMatcher.Mode,
   ): TopicStream<T>? = synchronized(lock) {
     if (closed) return@synchronized null
     validateSchema(topic)
 
-    val key = TopicScopeKey(topic.id, scopeId)
+    val key = TopicScopeKey(topic.id, scope.id, mode)
     val existing = streams[key]
     if (existing != null) {
       require(existing.eventClass == topic.eventClass && existing.schemaVersion == topic.schemaVersion) {
@@ -189,17 +268,23 @@ public class InMemoryEventBus(
 
     TopicStream(topic.eventClass, topic.schemaVersion, bufferPolicy).also {
       it.activeCollectors = 1
+      it.registration = subscriptions.register(topic.id, scope, mode, it)
       streams[key] = it
       topicPartitionCounts[topic.id] = (topicPartitionCounts[topic.id] ?: 0) + 1
     }
   }
 
-  private fun <T : Event> lookupForPublish(
+  private fun <T : Event> matchingStreams(
     topic: EventTopic<T>,
-    scopeId: ScopeId,
-  ): PublishLookup<T> = synchronized(lock) {
-    if (closed) return@synchronized PublishLookup(closed = true, stream = null)
+    eventScope: EventScope,
+  ): List<TopicStream<*>> {
+    val matches = ArrayList<TopicStream<*>>(4)
+    subscriptions.forEachMatching(topic.id, eventScope, matches::add)
+    return matches
+  }
 
+  private fun <T : Event> isClosedForTopic(topic: EventTopic<T>): Boolean = synchronized(lock) {
+    if (closed) return@synchronized true
     val registeredSchema = schemas[topic.id]
     require(
       registeredSchema == null ||
@@ -210,18 +295,7 @@ public class InMemoryEventBus(
         "${registeredSchema?.eventClass?.name} schema ${registeredSchema?.schemaVersion}, " +
         "not ${topic.eventClass.name} schema ${topic.schemaVersion}"
     }
-
-    val stream = streams[TopicScopeKey(topic.id, scopeId)]
-    if (stream == null || stream.activeCollectors == 0) {
-      return@synchronized PublishLookup(closed = false, stream = null)
-    }
-
-    require(stream.eventClass == topic.eventClass && stream.schemaVersion == topic.schemaVersion) {
-      "Topic id '${topic.id}' is already registered for ${stream.eventClass.name} " +
-        "schema ${stream.schemaVersion}, not ${topic.eventClass.name} schema ${topic.schemaVersion}"
-    }
-    @Suppress("UNCHECKED_CAST")
-    PublishLookup(closed = false, stream = stream as TopicStream<T>)
+    false
   }
 
   private fun <T : Event> validateSchema(topic: EventTopic<T>) {
@@ -241,11 +315,11 @@ public class InMemoryEventBus(
   }
 
   private fun releaseStream(key: TopicScopeKey, stream: TopicStream<*>) {
-    // Collector cancellation must not wait for a different slow collector's publisher lock.
     synchronized(lock) {
       if (stream.activeCollectors > 0) stream.activeCollectors--
       if (!closed && stream.activeCollectors == 0 && streams[key] === stream) {
         streams.remove(key)
+        stream.registration?.close()
         val remainingPartitions = (topicPartitionCounts[key.topicId] ?: 1) - 1
         if (remainingPartitions == 0) {
           topicPartitionCounts.remove(key.topicId)
@@ -255,6 +329,13 @@ public class InMemoryEventBus(
         }
       }
     }
+  }
+
+  private fun validateEventScope(eventScope: EventScope, metadata: EventMetadata) {
+    require(metadata.scopeId == eventScope.id) {
+      "Event metadata scopeId '${metadata.scopeId.value}' does not match event scope '${eventScope.id.value}'"
+    }
+    require(metadata.schemaVersion > 0) { "metadata schemaVersion must be positive" }
   }
 
   private fun <T : Event> validateMetadataSchema(
@@ -274,12 +355,20 @@ public class InMemoryEventBus(
 
   private fun isClosed(): Boolean = synchronized(lock) { closed }
 
-  private data class PublishLookup<T : Event>(
-    val closed: Boolean,
-    val stream: TopicStream<T>?,
-  )
+  private fun <T : Event> mapLegacyResult(result: ScopedDeliveryResult): DeliveryResult =
+    when (result) {
+      is ScopedDeliveryResult.Accepted -> DeliveryResult.Accepted(result.subscriberCount)
+      is ScopedDeliveryResult.PartiallyAccepted ->
+        DeliveryResult.Rejected(result.rejectionReason)
+      ScopedDeliveryResult.NoSubscribers -> DeliveryResult.NoSubscribers
+      is ScopedDeliveryResult.Rejected -> DeliveryResult.Rejected(result.reason)
+    }
 
-  private data class TopicScopeKey(val topicId: String, val scopeId: ScopeId)
+  private data class TopicScopeKey(
+    val topicId: String,
+    val scopeId: ScopeId,
+    val mode: EventScopeMatcher.Mode,
+  )
 
   private data class TopicSchema(
     val eventClass: Class<out Event>,
@@ -298,6 +387,7 @@ public class InMemoryEventBus(
     val publishMutex = Mutex()
     val closedSignal = CompletableDeferred<Unit>()
     var activeCollectors: Int = 0
+    var registration: SubscriptionRegistration? = null
     private var nextSequence: Long = 0
 
     fun nextSequence(): EventSequence {
