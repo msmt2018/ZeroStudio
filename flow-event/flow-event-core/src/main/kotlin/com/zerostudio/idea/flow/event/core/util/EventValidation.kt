@@ -18,9 +18,9 @@ public object EventValidation {
 
   /** Ensures caller metadata identifies the schema declared by the topic. */
   public fun <T : Event> validateMetadata(topic: EventTopic<T>, metadata: EventMetadata) {
-    require(metadata.schemaVersion == topic.schemaVersion) {
-      "Metadata schema version ${metadata.schemaVersion} does not match topic '${topic.id}' " +
-        "version ${topic.schemaVersion}"
+    require(metadata.version == topic.version) {
+      "Metadata schema version ${metadata.version.value} does not match topic '${topic.id}' " +
+        "version ${topic.version.value}"
     }
   }
 
