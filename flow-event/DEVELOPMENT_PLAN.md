@@ -741,6 +741,12 @@ include(
 
 ## 13. 当前状态与下一步
 
-当前仅完成架构规划与部分旧模块/调用点初步检查；尚未创建 flow-event 模块、修改 Gradle 或迁移业务。已发现的旧 EventBus 调用点只是样例，P0 必须重新对 main 分支执行全仓搜索并形成完整清单。
+- P0 审计基线已通过 PR #593 合并；审计报告仍保留本地完整 checkout 的 exhaustive ripgrep、生成索引/依赖扫描、逐调用点生命周期运行验证及主工程基线构建等未完成项。GitHub Code Search 不能替代这些本地验证。
+- P1 flow-event-core 已在专属分支 feat/flow-event-p1-core 建立 Kotlin/JVM 模块并注册到 settings.gradle.kts，复用 Version Catalog 的 Coroutines 依赖和 BuildConfig Java toolchain。
+- 已实现强类型 Event/Topic、不可变 Envelope/Metadata/ID、scope 分区 SharedFlow 广播、有界 SUSPEND 背压、非阻塞发布结果、分区内串行发布与连续序列、关闭时释放上游订阅及阻塞发布者。
+- 已补充 EventScope/EventScopeMatcher、EventDispatcher/EventDispatchers、SubscriberFailure/ErrorHandler、SubscriptionOptions、SubscriptionRegistry 和受父 Job 管理的 subscribe API；新增对应 scope/registry/subscriber contract tests。
+- 初始 core foundation 的 CI run 48797098708 已成功；该运行不包含随后新增的 scope/subscription 文件。新增代码必须等待新一轮 CI 结果，不能据旧运行宣称全量测试通过。
+- 当前 PR #594 仍为 Draft。P1 尚未 phase-complete：需验证新增测试、检查高并发与注册/关闭竞态，并完成 API/文档审查。P0 剩余验证门槛未关闭前，不得将 PR 标记 Ready 或启动 P2。
+- 尚未实现：business contracts、Android Lifecycle/Compose adapters、Editor incremental protocol、durable/ACK/retry/replay、per-consumer isolated queues、diagnostics/benchmark 和旧 EventBus 迁移。
 
-下一步顺序：P0 完成全仓审计 → 核实 Gradle/Version Catalog/Convention Plugins → P1 建立 core 最小可用实现 → P2 定义当前真实业务契约。不要先批量生成 18 个域的空事件类，也不要在 API 和可靠性语义未定之前迁移业务。
+下一步：先验证新增 P1 Core 测试与并发边界；并行关闭 P0 剩余本地审计和构建基线任务。P1 完成后再从更新后的 main 建立 P2 分支。不得提前批量生成 18 个业务域空壳或迁移旧业务。
