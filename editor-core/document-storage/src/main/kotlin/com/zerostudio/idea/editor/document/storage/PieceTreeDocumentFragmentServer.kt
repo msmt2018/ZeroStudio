@@ -55,6 +55,7 @@ class PieceTreeDocumentFragmentServer(
   private val lock = ReentrantLock()
   private val cache = LinkedHashMap<PageKey, CacheEntry>(16, 0.75f, true)
   private val cacheGenerations = HashMap<DocumentId, Long>()
+  private val minimumCacheableVersion = HashMap<DocumentId, DocumentVersion>()
   private val prefetchScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
   private val prefetchPermits = Semaphore(policy.maxConcurrentPrefetches.coerceAtLeast(1))
   private val inFlightPrefetches = AtomicInteger()
@@ -71,10 +72,11 @@ class PieceTreeDocumentFragmentServer(
   ): DocumentFragmentLease {
     require(maxBytes > 0) { "maxBytes must be positive" }
     require(range.end.byteOffset <= snapshot.byteLength) { "Fragment range exceeds snapshot" }
-    val generation = lock.withLock {
+    val (generation, cacheableVersion) = lock.withLock {
       check(!closed) { "Fragment server is closed" }
-      cacheGenerations[snapshot.documentId] ?: 0L
+      (cacheGenerations[snapshot.documentId] ?: 0L) to minimumCacheableVersion[snapshot.documentId]
     }
+    val cacheableVersion = cacheableVersion == null || snapshot.version >= cacheableVersion
 
     if (range.isEmpty) {
       snapshot.read(range, 1)
@@ -136,7 +138,7 @@ class PieceTreeDocumentFragmentServer(
             } else {
               created.pins = 1
               pinnedEntries += created
-              if ((cacheGenerations[snapshot.documentId] ?: 0L) == generation) {
+              if (cacheableVersion && (cacheGenerations[snapshot.documentId] ?: 0L) == generation) {
                 cache[key] = created
                 cachedBytes = Math.addExact(cachedBytes, created.payloadBytes)
                 evictUnpinnedLocked()
@@ -207,6 +209,14 @@ class PieceTreeDocumentFragmentServer(
     lock.withLock {
       ensureOpen()
       cacheGenerations[documentId] = Math.addExact(cacheGenerations[documentId] ?: 0L, 1L)
+      if (minimumVersion == null) {
+        minimumCacheableVersion.remove(documentId)
+      } else {
+        val previousMinimum = minimumCacheableVersion[documentId]
+        if (previousMinimum == null || minimumVersion > previousMinimum) {
+          minimumCacheableVersion[documentId] = minimumVersion
+        }
+      }
       val iterator = cache.entries.iterator()
       while (iterator.hasNext()) {
         val entry = iterator.next().value
@@ -248,6 +258,7 @@ class PieceTreeDocumentFragmentServer(
       closed = true
       cache.clear()
       cacheGenerations.clear()
+      minimumCacheableVersion.clear()
       cachedBytes = 0L
     }
     prefetchScope.cancel()
