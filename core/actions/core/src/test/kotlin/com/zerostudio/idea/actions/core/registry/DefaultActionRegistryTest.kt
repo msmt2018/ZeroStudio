@@ -55,6 +55,7 @@ class DefaultActionRegistryTest {
     registry.register(handler("editor.redo", "editor.core"))
     registry.register(handler("file.save", "file.core"))
     assertEquals(2, registry.unregisterProvider(ActionProviderId("editor.core")))
+    assertTrue(editorUndo.isClosed)
     assertNull(registry.find(ActionId("editor.undo")))
     assertNotNull(registry.find(ActionId("file.save")))
   }
