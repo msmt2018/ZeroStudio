@@ -162,7 +162,7 @@
 | 值类型与范围约束 | `EditorTypes.kt` 已有 DocumentId/Version/TextOffset/TextRange | 检查所有构造入口的边界一致性、溢出处理、相等语义和错误消息；明确空范围与 EOF 合法性 | 扩展 `model/EditorTypes.kt`；扩展 `model/EditorModelInvariantTest.kt` |
 | 光标模型 | `EditorCursor.kt`、`EditorCursorSet.kt` 已拆分；稳定 ID、方向、affinity、coalescing 已存在 | 补充复杂重叠/重复 caret、主光标合并、排序稳定性、offset transform 单调性和 Unicode 边界的属性测试 | 扩展 `model/EditorCursorSetTest.kt`；必要时新增 `model/EditorCursorPropertyTest.kt` |
 | 旧光标兼容模型 | `EditorCursorState` / `EditorSelection` 已 Deprecated | 审计所有调用方迁移状态；明确移除版本和兼容期限，不得提前删除仍被使用的桥接 API | 扩展 `README.md` 兼容矩阵；必要时新增 `model/LegacyCursorCompatibilityTest.kt` |
-| 公共集合不可变性 | CursorSet 已复制并包装集合；其他模型有大量 List/Set/Map 字段 | 统一规定公开 DTO 的集合所有权，识别可变集合透传导致的状态漂移 | 评估并扩展相关模型文件；新增 `model/PublicCollectionImmutabilityTest.kt` |
+| 公共集合不可变性 | CursorSet、SyntaxHighlightResult、SymbolResolutionResult 已复制并包装集合 | 已将 `TextEncodingDescriptor.aliases` 改为防御性复制的不可变快照，并让 `CompositeTextEncodingRegistry.all()` 与 Ambiguous 候选列表只读；保留 descriptor 原 data-class 的 component/copy/equals/hashCode/toString 值语义。其余 Language/Feature/Completion/Workspace DTO 集合仍需逐类审计，不能据此宣称全模块集合安全 | 扩展 `encoding/TextEncodingRegistry.kt`、`encoding/TextEncodingApiTest.kt`；持续审计 `language/EditorLanguage.kt`、`features/EditorFeatureContracts.kt` 等集合 DTO |
 
 ### P1 — Document、Snapshot、事务和历史契约
 

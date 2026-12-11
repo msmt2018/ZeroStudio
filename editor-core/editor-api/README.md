@@ -351,31 +351,13 @@ Configuration validation is part of the public value contract: `tabWidth`, `font
 
 `EditorSession.stateFlow` is the canonical hot, read-only stream of immutable `EditorState` snapshots. It is exported from this module using `kotlinx-coroutines-core`, so Compose hosts and other consumers do not need an Android-specific coroutine dependency merely to observe editor state.
 
-- Segmentation results must match the requested document, exact revision and range; return only requested granularities; and remain within the caller's segment budget.
-- `PARTIAL` and `TRUNCATED` are distinct: a partial result must stop before the explicit segment budget, while a truncated result must consume that budget.
-- Delimiter matches must use a requested pair, remain inside the bounded search range and report opening/closing lengths in canonical UTF-8 bytes. Caret-directed opening/closing matches must contain the requested offset. Every match declares `STRUCTURAL`, `LEXICAL` or `FALLBACK` evidence; requests requiring lexical context reject fallback-only matches.
-- Text-object results must match the requested document revision and caret, object kinds, nesting-depth budget and requested inner/outer modes.
 
-## Editor facade lifecycle and version checks
+### Public collection ownership: encoding metadata
 
-`DefaultEditorFacade` is the production adapter over the authoritative `EditorDocument`
-and `EditorSession`; it does not create or substitute either implementation.
-
-- Every facade operation is admitted through a lifecycle gate. `close()` immediately rejects
-  newly started operations.
-- Snapshot-backed operations retain an in-flight operation lease until their snapshot is closed
-  in `finally`. When `closeUnderlying = true`, closing the facade defers closing the owned
-  session and document until the final in-flight operation releases its lease. The deferred
-  closure is claimed once; the session is closed before the document.
-- Cursor/selection reads and cursor updates use a snapshot and verify that
-  `EditorSession.state.documentVersion` matches that snapshot version. A stale session state is
-  rejected with `ConcurrentModificationException`; cursor coordinates are never silently
-  interpreted against a different snapshot.
-- This is an optimistic facade-boundary check. The authoritative session implementation must
-  still coordinate document edits and cursor-state publication so a concurrent edit cannot race
-  between the version check and `updateCursors`. The current `EditorSession` API has no
-  compare-and-set cursor update; that stronger cross-owner atomicity remains an implementation
-  integration requirement, not a guarantee manufactured by the facade.
-
-The contract tests cover immediate rejection of new work, deferred owned-resource closure during
-an in-flight suspend operation, idempotent close, and stale document/session version rejection.
+Charset metadata is published as immutable snapshots. `TextEncodingDescriptor` defensively copies
+its alias set and exposes an unmodifiable set while preserving the previous data-class value
+operations (`componentN`, `copy`, equality, hash code and string representation). The composite
+registry returns an unmodifiable descriptor list; ambiguous alias resolution returns an
+unmodifiable candidate list. These guarantees apply to this encoding boundary only: other public
+DTO collection fields are being audited separately and must not be assumed immutable merely
+because their Kotlin type is `List`, `Set` or `Map`.
