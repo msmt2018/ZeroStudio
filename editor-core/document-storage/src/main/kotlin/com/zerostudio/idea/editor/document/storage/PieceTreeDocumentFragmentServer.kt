@@ -73,6 +73,7 @@ class PieceTreeDocumentFragmentServer(
     lock.withLock { check(!closed) { "Fragment server is closed" } }
 
     if (range.isEmpty) {
+      snapshot.read(range, 1)
       return Lease(
         DocumentFragmentWindow(snapshot.documentId, snapshot.version, range, emptyList(), true),
         emptyList(),
