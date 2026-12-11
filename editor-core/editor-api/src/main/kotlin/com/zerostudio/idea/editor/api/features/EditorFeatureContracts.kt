@@ -4,6 +4,18 @@ import com.zerostudio.idea.editor.api.model.DocumentId
 import com.zerostudio.idea.editor.api.model.DocumentVersion
 import com.zerostudio.idea.editor.api.model.TextOffset
 import com.zerostudio.idea.editor.api.model.TextRange
+import java.util.Collections
+import java.util.LinkedHashMap
+import java.util.LinkedHashSet
+
+private fun <T> immutableList(source: Collection<T>): List<T> =
+  Collections.unmodifiableList(ArrayList(source))
+
+private fun <T> immutableSet(source: Collection<T>): Set<T> =
+  Collections.unmodifiableSet(LinkedHashSet(source))
+
+private fun <K, V> immutableMap(source: Map<K, V>): Map<K, V> =
+  Collections.unmodifiableMap(LinkedHashMap(source))
 
 data class SearchQuery(
   val pattern: String,
@@ -108,13 +120,65 @@ interface CodeNavigationProvider {
   suspend fun workspaceSymbols(query: String, version: DocumentVersion, limit: Int = 100): List<NavigationTarget>
 }
 
-data class WorkspaceEdit(
-  val expectedVersions: Map<DocumentId, DocumentVersion>,
-  val edits: Map<DocumentId, List<RangeReplacement>>,
+/**
+ * Immutable, version-aware input for one atomic workspace edit.
+ *
+ * The document map, every nested edit list, resource operation list and annotation map are
+ * defensive insertion-ordered snapshots. Neither mutation of caller-owned collections nor a
+ * mutable cast of a published collection can alter a queued workspace operation.
+ *
+ * The class retains the former data-class source contract: constructor shape, component functions,
+ * defaulted copy, structural equality, hash code and readable value representation.
+ */
+class WorkspaceEdit(
+  expectedVersions: Map<DocumentId, DocumentVersion>,
+  edits: Map<DocumentId, List<RangeReplacement>>,
   val title: String,
-  val resourceOperations: List<WorkspaceResourceOperation> = emptyList(),
-  val annotationDescriptions: Map<String, String> = emptyMap(),
-)
+  resourceOperations: List<WorkspaceResourceOperation> = emptyList(),
+  annotationDescriptions: Map<String, String> = emptyMap(),
+) {
+  val expectedVersions: Map<DocumentId, DocumentVersion> = immutableMap(expectedVersions)
+  val edits: Map<DocumentId, List<RangeReplacement>> = immutableMap(
+    edits.mapValuesTo(LinkedHashMap()) { (_, replacements) -> immutableList(replacements) },
+  )
+  val resourceOperations: List<WorkspaceResourceOperation> = immutableList(resourceOperations)
+  val annotationDescriptions: Map<String, String> = immutableMap(annotationDescriptions)
+
+  operator fun component1() = expectedVersions
+  operator fun component2() = edits
+  operator fun component3() = title
+  operator fun component4() = resourceOperations
+  operator fun component5() = annotationDescriptions
+
+  fun copy(
+    expectedVersions: Map<DocumentId, DocumentVersion> = this.expectedVersions,
+    edits: Map<DocumentId, List<RangeReplacement>> = this.edits,
+    title: String = this.title,
+    resourceOperations: List<WorkspaceResourceOperation> = this.resourceOperations,
+    annotationDescriptions: Map<String, String> = this.annotationDescriptions,
+  ) = WorkspaceEdit(expectedVersions, edits, title, resourceOperations, annotationDescriptions)
+
+  override fun equals(other: Any?): Boolean =
+    other is WorkspaceEdit &&
+      expectedVersions == other.expectedVersions &&
+      edits == other.edits &&
+      title == other.title &&
+      resourceOperations == other.resourceOperations &&
+      annotationDescriptions == other.annotationDescriptions
+
+  override fun hashCode(): Int {
+    var result = expectedVersions.hashCode()
+    result = 31 * result + edits.hashCode()
+    result = 31 * result + title.hashCode()
+    result = 31 * result + resourceOperations.hashCode()
+    result = 31 * result + annotationDescriptions.hashCode()
+    return result
+  }
+
+  override fun toString(): String =
+    "WorkspaceEdit(expectedVersions=$expectedVersions, edits=$edits, title=$title, " +
+      "resourceOperations=$resourceOperations, annotationDescriptions=$annotationDescriptions)"
+}
 
 sealed interface WorkspaceResourceOperation {
   data class CreateFile(
@@ -137,19 +201,89 @@ sealed interface WorkspaceResourceOperation {
   ) : WorkspaceResourceOperation
 }
 
-data class WorkspaceEditPreview(
+/** Immutable preview snapshot returned before a workspace transaction is committed. */
+class WorkspaceEditPreview(
   val title: String,
-  val affectedDocuments: Set<DocumentId>,
-  val affectedResources: Set<String>,
+  affectedDocuments: Set<DocumentId>,
+  affectedResources: Set<String>,
   val changeCount: Int,
-  val warnings: List<String> = emptyList(),
-)
+  warnings: List<String> = emptyList(),
+) {
+  val affectedDocuments: Set<DocumentId> = immutableSet(affectedDocuments)
+  val affectedResources: Set<String> = immutableSet(affectedResources)
+  val warnings: List<String> = immutableList(warnings)
+
+  init {
+    require(title.isNotBlank()) { "Workspace edit preview title must not be blank" }
+    require(changeCount >= 0) { "changeCount must be non-negative" }
+  }
+
+  operator fun component1() = title
+  operator fun component2() = affectedDocuments
+  operator fun component3() = affectedResources
+  operator fun component4() = changeCount
+  operator fun component5() = warnings
+
+  fun copy(
+    title: String = this.title,
+    affectedDocuments: Set<DocumentId> = this.affectedDocuments,
+    affectedResources: Set<String> = this.affectedResources,
+    changeCount: Int = this.changeCount,
+    warnings: List<String> = this.warnings,
+  ) = WorkspaceEditPreview(title, affectedDocuments, affectedResources, changeCount, warnings)
+
+  override fun equals(other: Any?): Boolean =
+    other is WorkspaceEditPreview &&
+      title == other.title &&
+      affectedDocuments == other.affectedDocuments &&
+      affectedResources == other.affectedResources &&
+      changeCount == other.changeCount &&
+      warnings == other.warnings
+
+  override fun hashCode(): Int {
+    var result = title.hashCode()
+    result = 31 * result + affectedDocuments.hashCode()
+    result = 31 * result + affectedResources.hashCode()
+    result = 31 * result + changeCount
+    result = 31 * result + warnings.hashCode()
+    return result
+  }
+
+  override fun toString(): String =
+    "WorkspaceEditPreview(title=$title, affectedDocuments=$affectedDocuments, " +
+      "affectedResources=$affectedResources, changeCount=$changeCount, warnings=$warnings)"
+}
 
 sealed interface WorkspaceEditApplyResult {
-  data class Applied(val resultingVersions: Map<DocumentId, DocumentVersion>) : WorkspaceEditApplyResult
-  data class VersionConflict(
-    val conflicts: Map<DocumentId, Pair<DocumentVersion, DocumentVersion>>,
-  ) : WorkspaceEditApplyResult
+  class Applied(resultingVersions: Map<DocumentId, DocumentVersion>) : WorkspaceEditApplyResult {
+    val resultingVersions: Map<DocumentId, DocumentVersion> = immutableMap(resultingVersions)
+
+    operator fun component1() = resultingVersions
+    fun copy(resultingVersions: Map<DocumentId, DocumentVersion> = this.resultingVersions) =
+      Applied(resultingVersions)
+
+    override fun equals(other: Any?) =
+      other is Applied && resultingVersions == other.resultingVersions
+
+    override fun hashCode() = resultingVersions.hashCode()
+    override fun toString() = "Applied(resultingVersions=$resultingVersions)"
+  }
+
+  class VersionConflict(
+    conflicts: Map<DocumentId, Pair<DocumentVersion, DocumentVersion>>,
+  ) : WorkspaceEditApplyResult {
+    val conflicts: Map<DocumentId, Pair<DocumentVersion, DocumentVersion>> =
+      immutableMap(conflicts)
+
+    operator fun component1() = conflicts
+    fun copy(conflicts: Map<DocumentId, Pair<DocumentVersion, DocumentVersion>> = this.conflicts) =
+      VersionConflict(conflicts)
+
+    override fun equals(other: Any?) = other is VersionConflict && conflicts == other.conflicts
+    override fun hashCode() = conflicts.hashCode()
+    override fun toString() = "VersionConflict(conflicts=$conflicts)"
+  }
+
   data class Rejected(val reason: String) : WorkspaceEditApplyResult
   data class Failed(val cause: Throwable, val rollbackCompleted: Boolean) : WorkspaceEditApplyResult
 }
@@ -170,13 +304,59 @@ data class RangeReplacement(
   val replacement: String,
 )
 
-data class RefactoringPreview(
+/** Immutable refactoring preview whose affected-document set and warnings are owned snapshots. */
+class RefactoringPreview(
   val title: String,
-  val affectedDocuments: Set<DocumentId>,
+  affectedDocuments: Set<DocumentId>,
   val edit: WorkspaceEdit,
-  val warnings: List<String> = emptyList(),
+  warnings: List<String> = emptyList(),
   val confidence: Float? = null,
-)
+) {
+  val affectedDocuments: Set<DocumentId> = immutableSet(affectedDocuments)
+  val warnings: List<String> = immutableList(warnings)
+
+  init {
+    require(title.isNotBlank()) { "Refactoring title must not be blank" }
+    require(confidence == null || confidence.isFinite() && confidence in 0f..1f) {
+      "confidence must be null or between 0 and 1"
+    }
+  }
+
+  operator fun component1() = title
+  operator fun component2() = affectedDocuments
+  operator fun component3() = edit
+  operator fun component4() = warnings
+  operator fun component5() = confidence
+
+  fun copy(
+    title: String = this.title,
+    affectedDocuments: Set<DocumentId> = this.affectedDocuments,
+    edit: WorkspaceEdit = this.edit,
+    warnings: List<String> = this.warnings,
+    confidence: Float? = this.confidence,
+  ) = RefactoringPreview(title, affectedDocuments, edit, warnings, confidence)
+
+  override fun equals(other: Any?): Boolean =
+    other is RefactoringPreview &&
+      title == other.title &&
+      affectedDocuments == other.affectedDocuments &&
+      edit == other.edit &&
+      warnings == other.warnings &&
+      confidence == other.confidence
+
+  override fun hashCode(): Int {
+    var result = title.hashCode()
+    result = 31 * result + affectedDocuments.hashCode()
+    result = 31 * result + edit.hashCode()
+    result = 31 * result + warnings.hashCode()
+    result = 31 * result + (confidence?.hashCode() ?: 0)
+    return result
+  }
+
+  override fun toString(): String =
+    "RefactoringPreview(title=$title, affectedDocuments=$affectedDocuments, edit=$edit, " +
+      "warnings=$warnings, confidence=$confidence)"
+}
 
 interface RefactoringProvider {
   suspend fun previewRename(offset: TextOffset, newName: String, version: DocumentVersion): RefactoringPreview?
