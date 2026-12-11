@@ -23,6 +23,7 @@ import com.zerostudio.idea.actions.core.model.ActionNodeId
 import com.zerostudio.idea.actions.core.model.ActionPresentationKind
 import com.zerostudio.idea.actions.core.model.ActionProviderId
 import com.zerostudio.idea.actions.core.model.ActionRevision
+import com.zerostudio.idea.actions.core.model.ActionSurface
 import com.zerostudio.idea.actions.core.model.ActionTreeId
 import com.zerostudio.idea.actions.core.state.ActionState
 import com.zerostudio.idea.actions.core.tree.ActionTreeSnapshot
@@ -130,6 +131,34 @@ class ActionMenuTemplateTest {
         assertThrows(IllegalArgumentException::class.java) {
             validateActionMenuTemplate(ActionMenuTemplateKind.CHECKBOX, snapshot(invalid))
         }
+    }
+
+    @Test
+    fun dropdownTemplateDoesNotRenderActionsOutsideItsSurface() {
+        val contextOnly = ResolvedActionTreeNode.Action(
+            id = ActionNodeId("context.only.node"),
+            definition = ActionDefinition(
+                id = ActionId("context.only"),
+                providerId = ActionProviderId("tests.actions"),
+                title = "Context-only command",
+                surfaces = setOf(ActionSurface.CONTEXT_MENU),
+            ),
+            state = ActionState(),
+            order = 0,
+        )
+        composeRule.setContent {
+            MaterialTheme {
+                ActionMenuTemplate(
+                    snapshot = snapshot(contextOnly),
+                    kind = ActionMenuTemplateKind.STANDARD,
+                    expanded = true,
+                    onDismissRequest = {},
+                    onAction = {},
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Context-only command").assertDoesNotExist()
     }
 
     @Test
