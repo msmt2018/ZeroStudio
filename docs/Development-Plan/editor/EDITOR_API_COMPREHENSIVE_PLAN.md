@@ -874,3 +874,19 @@ Add/complete validated settings for tabSize, insertSpaces, detectIndentation, wo
 Completion labels remain separate: SPEC, CONTRACT/API, IMPLEMENTED, BUILD, UNIT_TEST, INSTRUMENTED, DEVICE and PERF. A feature may advance only when its required evidence exists; source declarations alone are not implementation proof.
 
 See [Editor Core source file map](./EDITOR_SOURCE_FILE_MAP.md) for responsibility-to-source navigation. Update that map whenever implementation paths or module ownership change.
+
+
+## 20. Unicode segmentation and structural text-object API contract (2026-12-11)
+
+Added `editor-api/textboundary/TextBoundaryContracts.kt` as the public contract layer for P1 Unicode and selection work:
+
+- `TextBoundaryProvider` declares grapheme, word and code-subword segmentation capabilities and returns immutable, version-bound UTF-8 byte ranges.
+- Requests carry a bounded result count and context-byte budget. Results distinguish complete, partial and truncated coverage; incomplete results must provide a forward continuation offset and may not claim coverage beyond it.
+- Different granularities may overlap (for example a WORD segment containing several SUBWORD segments), while segments of the same granularity must be ordered and non-overlapping.
+- `DelimiterMatchingProvider` accepts explicit delimiter pairs, a bounded search range, escape handling and a lexical-context requirement. It remains optional and independent of Unicode segmentation capability.
+- `TextObjectProvider` declares supported object kinds and returns immutable inner/outer selections with nesting depth, syntax revision and structural/lexical/fallback precision.
+- Request/result collections are defensively copied. Invalid UTF-16 separator strings, duplicate delimiter IDs, out-of-window offsets, invalid continuation ranges, overlapping same-kind segments and malformed text-object nesting are rejected.
+
+**Status:** CONTRACT/API source and focused JUnit contract tests have been added on `feat/editor-api-unicode-text-boundaries`. This does not implement a Unicode segmentation engine, ICU provider, Tree-sitter/TSH delimiter matcher, AST text-object provider, boundary cache, command wiring or Compose selection behavior. Those remain concrete provider/runtime tasks in the designated language/analysis/input modules. Build and test status must be established by the validation workflow for the exact branch head before promotion to BUILD/UNIT_TEST.
+
+The public API remains free of Compose, Android View, Sora and parser/JNI implementation types.
