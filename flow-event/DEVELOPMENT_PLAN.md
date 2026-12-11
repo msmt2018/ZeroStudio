@@ -743,7 +743,7 @@ include(
 
 - P0 审计基线已通过 PR #593 合并；审计报告仍保留本地完整 checkout 的 exhaustive ripgrep、生成索引/依赖扫描、逐调用点生命周期运行验证及主工程基线构建等未完成项。GitHub Code Search 不能替代这些本地验证。
 - P1 flow-event-core 已在专属分支 feat/flow-event-p1-core 建立 Kotlin/JVM 模块并注册到 settings.gradle.kts，复用 Version Catalog 的 Coroutines 依赖和 BuildConfig Java toolchain。
-- 已实现强类型 Event/Topic（topic ID 绑定事件类与 schemaVersion）、不可变 Envelope/Metadata/ID、运行时 payload/envelope/metadata 校验、scope 分区 SharedFlow 广播、有界 SUSPEND 背压、非阻塞发布结果、分区内串行发布与连续序列、关闭时释放上游订阅及阻塞发布者。
+- 已实现强类型 Event/Topic（topic ID 绑定事件类与 schemaVersion）、不可变 Envelope/Metadata、EventId/EventSequence/EventVersion/EventOrigin 值类型、EventScopeId 规范 value class（model.ScopeId 兼容别名）、运行时 payload/envelope/metadata 校验、scope 分区 SharedFlow 广播、有界 SUSPEND 背压、非阻塞发布结果、分区内串行发布与连续序列、关闭时释放上游订阅及阻塞发布者。
 - 已补充 EventScope/EventScopeId/EventScopeType/EventScopeMatcher、EventDispatcher/EventDispatchers、SubscriberFailure/ErrorHandler、SubscriptionOptions、SubscriptionRegistry 和受父 Job 管理的 subscribe API；EventScopeId 是 scope 包中的规范 value class；model.ScopeId 保留为兼容类型别名，避免重复的作用域标识模型，同时按源码地图拆分 scope 文件；新增对应 scope/registry/subscriber contract tests。
 - 已补充 stream API：SharedEventStream（共享广播与显式背压）、StateEventStream（原子状态更新）、ChannelEventStream（多消费者竞争式工作队列）及 EventStreamFactory；新增对应流语义测试。共享广播明确不是逐消费者隔离队列，Channel 明确不是广播或持久队列。
 - InMemoryEventBus 已改为按 collection 创建分区、通过 operation lease 保证并发安全，并在最后一个 collector/operation 退出后回收 SharedFlow 分区；序列计数在分区空闲回收后保留。Bus close 直接取消受控 upstream Job 集合，不再为每个订阅额外启动 close-watcher 协程；activeUpstreamCount 用于验证关闭清理。发布路径优先使用 tryEmit 完成无挂起快速接纳；缓冲满时才创建受控 emission child，并与 bus close signal 竞争，关闭仅取消该内部 emission child、返回 CLOSED，不取消调用者作用域。Scope 所有者可在所有子订阅与发布操作结束后调用 releaseScope 清除序列元数据，释放成功后不得复用该 ScopeId。 分区数与保留序列计数均提供诊断读取；close 前创建但尚未 collect 的 Flow，在 close 后 collect 时正常完成而不重新分配分区。
