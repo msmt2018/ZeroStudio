@@ -38,7 +38,11 @@ public fun <T : Event> EventSubscriber.subscribe(
     }
   }
 
-  job.invokeOnCompletion { supervisor.cancel() }
+  // The supervisor owns only this subscription job. Complete it normally after the
+  // child finishes so its terminal failure is still reported by the child's inherited
+  // CoroutineExceptionHandler instead of being obscured by cancelling the supervisor
+  // from its own child's completion callback.
+  job.invokeOnCompletion { supervisor.complete() }
   val handle = registry.register(job)
   job.start()
   return handle
