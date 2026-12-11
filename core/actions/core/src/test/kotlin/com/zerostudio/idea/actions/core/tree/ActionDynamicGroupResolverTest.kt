@@ -241,6 +241,93 @@ class ActionDynamicGroupResolverTest {
   }
 
   @Test
+  fun emptyFirstPageRemainsVisibleWhenItHasAContinuation() = runBlocking {
+    val actions = DefaultActionRegistry()
+    val providerId = ActionProviderId("editor.empty-page-provider")
+    val providers = ActionDynamicGroupRegistry()
+    providers.register(object : ActionDynamicGroupProvider {
+      override val providerId = providerId
+      override suspend fun resolve(
+        request: ActionDynamicGroupRequest,
+        context: ActionContext,
+      ) = ActionDynamicGroupResult(emptyList(), nextPageToken = "next")
+    })
+    val tree = ActionTreeDefinition(
+      ActionTreeId("editor.empty-page-tree"),
+      listOf(DynamicGroupNode(
+        id = ActionNodeId("empty.page.group"),
+        providerId = providerId,
+        groupKey = "deferred-results",
+      )),
+    )
+
+    val snapshot = ActionTreeResolver().resolve(
+      tree,
+      context,
+      actions.snapshots.value,
+      providers.snapshot(),
+    )
+
+    val group = snapshot.nodes.single() as ResolvedActionTreeNode.Group
+    assertTrue(group.children.isEmpty())
+    assertNotNull(group.continuation)
+    assertTrue(group.enabled)
+    providers.close()
+  }
+
+  @Test
+  fun revisionSafeContinuationPageCacheDoesNotCacheDynamicHandlers() = runBlocking {
+    val providerCalls = AtomicInteger()
+    val evaluations = AtomicInteger()
+    val actions = DefaultActionRegistry()
+    actions.register(handler("editor.page-cache", evaluations = evaluations))
+    val providerId = ActionProviderId("editor.page-cache-provider")
+    val providers = ActionDynamicGroupRegistry()
+    providers.register(object : ActionDynamicGroupProvider {
+      override val providerId = providerId
+      override val cachePolicy = DynamicGroupCachePolicy.CONTEXT_REVISION
+      override suspend fun resolve(
+        request: ActionDynamicGroupRequest,
+        context: ActionContext,
+      ): ActionDynamicGroupResult {
+        providerCalls.incrementAndGet()
+        return ActionDynamicGroupResult(
+          listOf(actionNode("page-cache.node", "editor.page-cache"))
+        )
+      }
+    })
+    val tree = ActionTreeDefinition(
+      ActionTreeId("editor.page-cache-tree"),
+      listOf(DynamicGroupNode(
+        id = ActionNodeId("page-cache.group"),
+        providerId = providerId,
+        groupKey = "page-cache",
+      )),
+    )
+    val resolver = ActionTreeResolver()
+    val snapshot = resolver.resolve(tree, context, actions.snapshots.value, providers.snapshot())
+    val continuation = DynamicGroupContinuation(
+      nodeId = ActionNodeId("page-cache.group"),
+      treeId = tree.id,
+      providerId = providerId,
+      groupKey = "page-cache",
+      nextPageToken = "page-2",
+      pageSize = 10,
+      contextId = context.id,
+      contextRevision = context.revision,
+      actionRegistryVersion = actions.snapshots.value.version,
+      providerRegistryVersion = providers.snapshot().version,
+    )
+
+    resolver.resolveNextPage(continuation, context, actions.snapshots.value, providers.snapshot())
+    resolver.resolveNextPage(continuation, context, actions.snapshots.value, providers.snapshot())
+
+    assertEquals(1, providerCalls.get())
+    assertEquals(2, evaluations.get())
+    providers.close()
+  }
+
+  @Test
   fun rejectsContinuationAfterContextRevisionChanges() = runBlocking {
     val actions = DefaultActionRegistry()
     actions.register(handler("editor.page"))
