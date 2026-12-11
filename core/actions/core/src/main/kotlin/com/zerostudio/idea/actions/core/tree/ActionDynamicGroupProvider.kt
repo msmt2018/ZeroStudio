@@ -56,6 +56,7 @@ interface ActionDynamicGroupProvider {
 data class DynamicGroupContinuation(
   val nodeId: ActionNodeId,
   val treeId: ActionTreeId,
+  val treeRevision: Long,
   val providerId: ActionProviderId,
   val groupKey: String,
   val nextPageToken: String,
@@ -66,6 +67,7 @@ data class DynamicGroupContinuation(
   val providerRegistryVersion: Long,
 ) {
   init {
+    require(treeRevision >= 0L)
     require(groupKey.isNotBlank() && nextPageToken.isNotBlank())
     require(pageSize in 1..500)
     require(actionRegistryVersion >= 0L)
