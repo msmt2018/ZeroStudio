@@ -57,7 +57,7 @@ class PieceTreeDocumentSnapshotTest {
 
   @Test
   fun snapshotRemainsReadableAfterTheMutableDocumentChanges() = runBlocking {
-    val storage = PieceTreeDocumentBuffer.fromText("A😀é\\nZ")
+    val storage = PieceTreeDocumentBuffer.fromText("A😀é\nZ")
     try {
       val snapshot = storage.createEditorSnapshot(DocumentId("stable-snapshot-test"))
       try {
