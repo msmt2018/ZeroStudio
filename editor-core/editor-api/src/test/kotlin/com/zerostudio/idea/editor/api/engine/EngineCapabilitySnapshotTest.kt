@@ -83,6 +83,52 @@ class EngineCapabilitySnapshotTest {
   }
 
   @Test
+  fun legacyCapabilityDeclarationCopiesAndProtectsAllFeatureSets() {
+    val supported = mutableSetOf(EngineFeature.DOCUMENT_TRANSACTIONS)
+    val experimental = mutableSetOf(EngineFeature.MULTI_CURSOR)
+    val unsupported = mutableSetOf(EngineFeature.MINIMAP)
+    val capabilities = EngineCapabilities(supported, experimental, unsupported)
+
+    supported.clear()
+    experimental += EngineFeature.LSP
+    unsupported.clear()
+
+    assertEquals(setOf(EngineFeature.DOCUMENT_TRANSACTIONS), capabilities.supported)
+    assertEquals(setOf(EngineFeature.MULTI_CURSOR), capabilities.experimental)
+    assertEquals(setOf(EngineFeature.MINIMAP), capabilities.unsupported)
+
+    assertThrows(UnsupportedOperationException::class.java) {
+      @Suppress("UNCHECKED_CAST")
+      (capabilities.supported as MutableSet<EngineFeature>).clear()
+    }
+    assertThrows(UnsupportedOperationException::class.java) {
+      @Suppress("UNCHECKED_CAST")
+      (capabilities.experimental as MutableSet<EngineFeature>).clear()
+    }
+    assertThrows(UnsupportedOperationException::class.java) {
+      @Suppress("UNCHECKED_CAST")
+      (capabilities.unsupported as MutableSet<EngineFeature>).clear()
+    }
+  }
+
+  @Test
+  fun legacyCapabilityCopyRetainsDataClassValueSemantics() {
+    val original = EngineCapabilities(
+      supported = setOf(EngineFeature.DOCUMENT_TRANSACTIONS),
+      experimental = setOf(EngineFeature.MULTI_CURSOR),
+    )
+    val (supported, experimental, unsupported) = original
+    val copy = original.copy(unsupported = setOf(EngineFeature.MINIMAP))
+
+    assertEquals(original.supported, supported)
+    assertEquals(original.experimental, experimental)
+    assertEquals(emptySet<EngineFeature>(), unsupported)
+    assertEquals(original, original.copy())
+    assertEquals(original.hashCode(), original.copy().hashCode())
+    assertEquals(setOf(EngineFeature.MINIMAP), copy.unsupported)
+  }
+
+  @Test
   fun snapshotCopiesAndProtectsItsAvailabilityMap() {
     val source = EngineFeature.entries.associateWith { feature ->
       EngineFeatureAvailability(
