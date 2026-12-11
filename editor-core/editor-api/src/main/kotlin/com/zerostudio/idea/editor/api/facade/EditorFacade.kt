@@ -57,6 +57,17 @@ interface EditorFacade : AutoCloseable {
 
   suspend fun isValidLine(line: Long): Boolean
 
+  /**
+   * Returns the logical line's length excluding CR/LF separators, measured in [encoding] units.
+   *
+   * The implementation reads bounded snapshot windows and therefore remains usable for very long
+   * lines without materializing the complete document. Returns -1 when [line] does not exist.
+   */
+  suspend fun getColumnCount(
+    line: Long,
+    encoding: TextCoordinateEncoding = TextCoordinateEncoding.UTF16,
+  ): Long
+
   suspend fun isValidColumn(
     line: Long,
     column: Long,
@@ -229,6 +240,50 @@ class DefaultEditorFacade(
     val snapshot = openSnapshot()
     try {
       return line >= 0L && line < snapshot.lineCount
+    } finally {
+      snapshot.close()
+    }
+  }
+
+  override suspend fun getColumnCount(
+    line: Long,
+    encoding: TextCoordinateEncoding,
+  ): Long {
+    val snapshot = openSnapshot()
+    try {
+      if (line < 0L || line >= snapshot.lineCount) return -1L
+      var offset = snapshot.offsetAt(TextCoordinate(line, 0L, TextCoordinateEncoding.UTF8))
+      val documentEnd = TextOffset(snapshot.byteLength)
+      var columns = 0L
+
+      while (offset.byteOffset < documentEnd.byteOffset) {
+        val chunk = snapshot.read(TextRange(offset, documentEnd), COLUMN_SCAN_CHUNK_BYTES)
+        if (chunk.text.isEmpty()) {
+          if (chunk.isComplete) break
+          error("Snapshot returned an empty, incomplete column-count window at $offset")
+        }
+
+        var index = 0
+        while (index < chunk.text.length) {
+          val codePoint = Character.codePointAt(chunk.text, index)
+          if (codePoint == '\\r'.code || codePoint == '\\n'.code) return columns
+
+          columns += when (encoding) {
+            TextCoordinateEncoding.UTF8 -> utf8CodePointWidth(codePoint).toLong()
+            TextCoordinateEncoding.UTF16 -> Character.charCount(codePoint).toLong()
+            TextCoordinateEncoding.UTF32 -> 1L
+          }
+          index += Character.charCount(codePoint)
+        }
+
+        val nextOffset = chunk.range.end
+        check(nextOffset.byteOffset > offset.byteOffset) {
+          "Snapshot column-count read did not advance from $offset"
+        }
+        offset = nextOffset
+        if (chunk.isComplete) break
+      }
+      return columns
     } finally {
       snapshot.close()
     }
@@ -504,5 +559,9 @@ class DefaultEditorFacade(
     codePoint <= 0x7ff -> 2
     codePoint <= 0xffff -> 3
     else -> 4
+  }
+
+  private companion object {
+    const val COLUMN_SCAN_CHUNK_BYTES = 16 * 1024
   }
 }
