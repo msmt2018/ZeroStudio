@@ -24,6 +24,7 @@ import com.zerostudio.idea.actions.core.result.ActionCancellation
 import com.zerostudio.idea.actions.core.result.ActionResult
 import com.zerostudio.idea.actions.core.state.ActionState
 import com.zerostudio.idea.actions.core.task.ActionTaskOwner
+import com.zerostudio.idea.actions.core.task.ActionTaskRegistry
 import com.zerostudio.idea.actions.core.task.ActionTaskStatus
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -433,6 +434,40 @@ class ActionDispatcherTest {
     tasks.forEach { assertEquals(ActionResult.Success(), it.await()) }
     assertEquals(2, peak.get())
     owner.close()
+  }
+
+  @Test
+  fun activeTaskCapacityRejectsOverflowAndReleasesSlotsOnCompletion() = runBlocking {
+    val started = CompletableDeferred<Unit>()
+    val owner = owner("owner.capacity")
+    val registry = DefaultActionRegistry().also {
+      it.register(handler(executeBlock = { _, _ -> started.complete(Unit); awaitCancellation() }))
+    }
+    val taskRegistry = ActionTaskRegistry(maxActiveTasks = 1)
+    val actionDispatcher = ActionDispatcher(
+      registry = registry,
+      dispatchers = ActionExecutionDispatchers(
+        main = Dispatchers.Unconfined,
+        cpu = Dispatchers.Unconfined,
+        io = Dispatchers.Unconfined,
+        inherit = Dispatchers.Unconfined,
+      ),
+      taskRegistry = taskRegistry,
+    )
+    val first = (actionDispatcher.dispatch(request("task.capacity.first"), owner) as
+      ActionDispatchResult.Started).task
+    started.await()
+    val second = actionDispatcher.dispatch(
+      request("task.capacity.second"),
+      owner,
+      concurrency = ActionConcurrencyPolicy.PARALLEL,
+    )
+
+    assertTrue(second is ActionDispatchResult.Rejected)
+    assertEquals(1, taskRegistry.activeCount)
+    owner.close()
+    first.await()
+    assertEquals(0, taskRegistry.activeCount)
   }
 
   @Test
