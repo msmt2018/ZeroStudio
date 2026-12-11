@@ -9,6 +9,7 @@ import com.zerostudio.idea.editor.api.document.EditApplyResult
 import com.zerostudio.idea.editor.api.document.EditOrigin
 import com.zerostudio.idea.editor.api.document.EditTransaction
 import com.zerostudio.idea.editor.api.document.EditorDocument
+import com.zerostudio.idea.editor.api.document.HistoryOperationResult
 import com.zerostudio.idea.editor.api.document.TextEdit
 import com.zerostudio.idea.editor.api.model.TextCoordinate
 import com.zerostudio.idea.editor.api.model.TextCoordinateEncoding
@@ -109,6 +110,30 @@ class ComposeEditorState(
     updateValue(next)
     commitPendingChanges()
   }
+
+  suspend fun undo(): HistoryOperationResult {
+    commitPendingChanges()
+    return editMutex.withLock {
+      val result = document.undo()
+      if (result is HistoryOperationResult.Applied) {
+        loadFromDocument(preserveSelection = true)
+      }
+      result
+    }
+  }
+
+  suspend fun redo(): HistoryOperationResult {
+    commitPendingChanges()
+    return editMutex.withLock {
+      val result = document.redo()
+      if (result is HistoryOperationResult.Applied) {
+        loadFromDocument(preserveSelection = true)
+      }
+      result
+    }
+  }
+
+  suspend fun save() = document.save()
 
   suspend fun commitPendingChanges() {
     if (!isLoaded || isReadOnly) return
