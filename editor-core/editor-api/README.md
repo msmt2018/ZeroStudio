@@ -23,7 +23,7 @@ This module defines ZeroStudio's editor contracts, including the stable widget c
 | language | syntax tokens, completion lists/resolution, hover, signature help, diagnostics, symbols, highlights, selection ranges, folding, formatting/on-type formatting, code actions/resolution, prepare-rename and workspace rename proposals |
 | engine | disjoint supported/experimental/unsupported capability declarations and session creation |
 | encoding | runtime charset registry, pluggable codec providers, bounded detection reports, BOM detection, safe conversion preview and source/output encoding control |
-| extension | language, command, charset and detector extension points |
+| extension | validated extension identity/version metadata, required-capability resolution, deterministic precedence, language-session ownership and session-scoped command-handler contracts |
 
 ## Legacy IEditor contract coverage
 
@@ -145,6 +145,25 @@ Not every item above has a concrete implementation in this first API slice. A fe
 ## Initial implementation status
 
 This first API slice establishes stable primitives and extension contracts only. It does not claim that the document engine, Sora adapter, Compose renderer, IME pipeline, language services, or large-file behavior are complete. Each feature must pass source audit, wiring, unit tests, Android instrumentation, and performance validation. Language feature calls carry a document version; consumers must discard results when the active document version no longer matches. The language contract includes completion resolve, hover, signature help, document highlights, selection ranges, format-on-type, code-action resolve, prepare-rename and workspace rename proposals.
+
+## Editor extension contract
+
+`EditorExtensionDescriptor` validates a stable lowercase extension ID, a Semantic Versioning
+2.0.0 version, and immutable required-capability identifiers. Capability resolution reports the
+complete missing-requirement set; an absent host capability never implies support.
+
+`EditorExtensionRegistration` binds an executable extension to metadata and rejects identity
+mismatches. Its ordering contract is priority descending, then stable extension ID ascending.
+This value is intentionally not a registry implementation: registration persistence, duplicate
+collision policy, enable/disable state, permission enforcement and extension-wide disposal belong
+to the host extension runtime, not the stable editor API contract module.
+
+A language session returned by an extension is owned by the caller and must be closed exactly once
+when detached or when its editor session closes. A null language session means the extension does
+not handle that language; provider failures must be propagated rather than disguised as an empty
+session. Command handlers are scoped to the editor session; hosts snapshot the returned list and
+discard it when that session closes. Handlers must honor coroutine cancellation and mutate documents
+only through the public transaction contract.
 
 ## Text encoding architecture
 
