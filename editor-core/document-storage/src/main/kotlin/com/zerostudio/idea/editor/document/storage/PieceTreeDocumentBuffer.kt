@@ -557,12 +557,20 @@ class PieceTreeDocumentBuffer private constructor(
     output: OutputStream,
     charset: Charset = sourceCharset,
     includeBom: Boolean = true,
+  ): Int = writeSnapshotTo(snapshot(), output, charset, includeBom)
+
+  /**
+   * Streams a caller-captured immutable snapshot. The snapshot may safely outlive this mutable
+   * buffer owner, which lets document owners release their lock before performing blocking I/O.
+   */
+  suspend fun writeSnapshotTo(
+    stable: PieceTreeSnapshot,
+    output: OutputStream,
+    charset: Charset = sourceCharset,
+    includeBom: Boolean = true,
   ): Int {
-    val stable = snapshot()
     val bomText = if (includeBom) bom else ""
     return withContext(Dispatchers.IO) {
-      // Keep one encoder alive for the complete stream. Calling String.toByteArray(UTF-16)
-      // per Piece Tree piece would emit a fresh BOM for every piece.
       val outputCharset = if (!includeBom && charset.name().equals("UTF-16", ignoreCase = true)) {
         Charsets.UTF_16BE
       } else {
