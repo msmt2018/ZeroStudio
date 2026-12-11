@@ -13,11 +13,11 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.yield
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class EventSubscriptionTest {
@@ -115,8 +115,7 @@ class EventSubscriptionTest {
 
     bus.publish(topic, Signal(10), EventMetadata(source = "test", scopeId = scopeId))
     assertEquals(10, withTimeout(2_000) { firstHealthyEvent.await() })
-    assertTrue(withTimeout(2_000) { reportedFailure.await() } is
-      com.zerostudio.idea.flow.event.core.error.EventDeliveryException)
+    assertTrue(withTimeout(2_000) { reportedFailure.await() } is com.zerostudio.idea.flow.event.core.error.EventDeliveryException)
     awaitNoSubscribersExcept(bus, topic, scopeId, expected = 1)
     assertTrue(parent.coroutineContext[kotlinx.coroutines.Job]?.isActive == true)
 
@@ -129,9 +128,14 @@ class EventSubscriptionTest {
     bus.close()
   }
 
-  private suspend fun awaitSubscribers(bus: InMemoryEventBus, topic: EventTopic<Signal>, scopeId: ScopeId) {
+  private suspend fun awaitSubscribers(
+    bus: InMemoryEventBus,
+    topic: EventTopic<Signal>,
+    scopeId: ScopeId,
+    expected: Int = 1,
+  ) {
     withTimeout(2_000) {
-      while (bus.subscriberCount(topic, scopeId) == 0) yield()
+      while (bus.subscriberCount(topic, scopeId) < expected) yield()
     }
   }
 
