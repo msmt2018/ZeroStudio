@@ -31,7 +31,7 @@
 
 | 调用方 | 现有用途 | 迁移目标 |
 |---|---|---|
-| `core/app/src/main/java/com/zerostudio/idea/utils/ActionMenuUtils.kt` | PopupMenu 和 ActionData(Context) | Legacy Popup Adapter，随后迁移 Compose |
+| `core/app/src/main/java/com/zerostudio/idea/utils/ActionMenuUtils.kt` | PopupMenu 和 ActionData(Context) | 直接迁移为 ActionTree/ActionQuery + Compose Menu Renderer |
 | `core/app/src/main/java/com/zerostudio/idea/utils/EditorSidebarActions.kt` | 注册 SidebarActionItem | NavigationActionProvider |
 | `core/app/src/main/java/com/zerostudio/idea/fragments/sidebar/EditorSidebarFragment.kt` | Fragment Sidebar Host | Compose/Hybrid Navigation Host |
 | `core/app/src/main/java/com/zerostudio/idea/handlers/EditorActivityLifecyclerObserver.kt` | 生命周期期间注册动作 | Application/Editor Scope Provider Lifecycle |
@@ -157,10 +157,9 @@ core/actions/
     │   │   ├── navigation/ComposeScreenNavigator.kt
     │   │   ├── navigation/ComposeBackHandler.kt
     │   │   └── host/ComposeActionHost.kt
-    │   ├── legacy/
-    │   │   ├── menu/LegacyMenuRenderer.kt
-    │   │   ├── view/LegacyActionViewAdapter.kt
-    │   │   ├── drawable/LegacyIconAdapter.kt
+    │   ├── android/
+    │   │   ├── menu/AndroidMenuRenderer.kt
+    │   │   ├── drawable/AndroidIconResolver.kt
     │   │   └── navigation/FragmentNavigationHost.kt
     │   └── test/
     │       ├── fakes/FakeActionRegistry.kt
@@ -179,8 +178,9 @@ core/actions/
 - 该树是目标职责地图，不要求一次性创建所有文件。
 - Android Gradle Plugin 的标准 sourceSet 需按最终模块结构调整；上图中的 `android/`、`compose/`、`legacy/` 可先作为 package，而非直接作为 sourceSet。
 - 若拆成独立 Gradle 子模块，才将这些 package 移入各自 `src/main/kotlin`。
+- Android Host/Renderer 是平台边界，不是旧 Actions API 的兼容适配层；旧 ActionItem、ActionData、ActionsRegistry 不得通过包装继续存在。
 - `@Composable`、Painter、Compose State 等只允许在 compose 子模块。
-- Fragment、Menu、Drawable、View 只允许在 legacy/android adapter。
+- Fragment、Menu、Drawable、View 只能出现在明确的 Android Host/Renderer 边界；该边界不得包装或保留旧 ActionItem/ActionData/ActionsRegistry API。
 
 ## 3. 核心类依赖方向
 
@@ -225,10 +225,10 @@ ActionTreeDefinition ----------> ActionTreeResolver
 | OnActionClickListener | ActionDispatcher |
 | SidebarActionItem | NavigationAction + DestinationDefinition |
 | ActionExecListener | ActionExecutionEvent |
-| createActionView | Compose Custom Content / Legacy View Adapter |
+| createActionView | typed Compose custom-content contract；调用方直接迁移，不包装旧 ActionItem |
 | Drawable | IconSpec |
 | Menu/MenuItem | ActionTreeSnapshot Renderer |
-| Fragment class route | DestinationKind.FRAGMENT Adapter |
+| Fragment class route | DestinationDefinition + 独立 Navigation Host 实现 |
 | Compose Screen | DestinationKind.COMPOSE_SCREEN + ComposeScreenFactory |
 
 ## 5. 全仓迁移搜索清单
