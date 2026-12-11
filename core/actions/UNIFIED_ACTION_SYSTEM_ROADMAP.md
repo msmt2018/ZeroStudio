@@ -292,7 +292,15 @@
 
 配套 JVM 测试覆盖稳定 ID/分组、只读编辑器能力、缺失 Session、ActionId 不匹配、typed dispatch 和取消传播。上一轮 Actions Core Validation #171 已完成但失败：Core Kotlin 编译成功，89 个测试中有 1 个失败，失败为该测试类的 JUnit `InvalidTestClassError`。根因是测试方法推断返回 `ActionResult` 而非 JUnit 4 要求的 `Unit`；已将取消测试改为 `runBlocking<Unit>`，并增加 Session/ActionId 边界测试，等待当前提交触发的 CI 重跑。
 
-**尚未完成的生产接入：** Android/Editor Host Gateway、真实 Editor Session 生命周期注册、ActionContext 生成、Provider Registry 注册、Dispatcher + Compose surface 调用入口。旧 Copy/Cut/Paste 文件与 `EditorActionsMenu` 仍在旧链路中使用，本阶段不得提前删除单个旧动作造成入口丢失；完成新链路整体替换并通过回归后，直接删除旧动作与旧菜单注册，不增加 Adapter/Facade。
+**本轮已完成的宿主接入（源码已写入，尚待 CI 编译与设备验证）：**
+
+- 新增 `editor/impl/.../EditorActionRuntime.kt`：每个 IDEEditor 实例创建独立的 `DefaultActionRegistry`、`ActionProviderRegistry`、`ActionDispatcher` 与 `ActionTaskOwner`，并注册 `EditorTextClipboardActionProvider`。Provider 生命周期随 Editor Runtime 关闭，任务在 owner 关闭时取消。
+- 新增 Android/Sora `EditorTextClipboardGateway` 实现：只在主线程读取/修改 Sora Editor 和 Android ClipboardManager；Gateway 通过 session ID 校验请求，并以 WeakReference 持有 IDEEditor，不把 View 或 Android Context 放入 ActionContext。
+- `createContext()` 提供稳定的 session/context ID、单调递增的 context revision、当前文件 URI 和光标选区快照。每次创建新 Context 都递增 revision，避免复用旧的状态缓存。
+- 执行阶段重新读取当前 Editor、选区、editable 状态和系统剪贴板；Copy 使用 Sora `copyText(false)`，防止无选区时默认复制整行；Cut 只允许非空选区且可编辑；Paste 限定 text/plain 或 text/html，并使用 `insertText` 替换选区，不依赖可能缺失的 IME InputConnection。
+- `IDEEditor.release()` 关闭 Runtime；旧 `EditorActionsMenu` 仍暂时保留，避免在 Compose surface 尚未接通前丢失现有入口。
+
+**仍未完成的迁移项：** Compose Editor Action Surface 尚未连接该 Runtime 的 Registry/Dispatcher/TaskOwner/Context supplier；旧 `EditorActionsMenu` 与旧 Copy/Cut/Paste 调用链尚未整体替换。不得提前删除旧文件，也不得建立 Adapter/Facade。下一批应完成新的 Compose Surface 与 Runtime 的实际调用连接、动作树解析/状态订阅和旧调用链回归，再直接删除旧菜单与旧动作源码。
 
 ### 尚未开始的阶段
 
