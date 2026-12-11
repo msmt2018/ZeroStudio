@@ -15,7 +15,11 @@ The :core:actions:core module is the framework-independent Kotlin/JVM domain and
 - Explicit execution outcomes, navigation requests and host-interaction requests.
 - Stateless handler contract separating context evaluation from execution.
 - Context-scoped ActionStateStore with immutable snapshots and session/action cleanup.
-- Thread-safe copy-on-write registry with immutable versioned snapshots, explicit duplicate policy, provider-scoped removal and generation-safe registration handles.
+- Thread-safe copy-on-write registry with immutable versioned snapshots, atomic batch registration, explicit duplicate policy, provider-scoped removal and generation-safe registration handles.
+- Feature provider lifecycle registry that validates provider ownership and atomically installs/removes complete provider action sets.
+- Owner-scoped coroutine execution with injected Main/CPU/IO dispatchers, serial lanes, bounded event delivery, execution-time visibility/enabled checks, timeout and typed cancellation/failure results.
+- Task handles with StateFlow status/progress, await/cancel, a bounded retained task index and DROP/JOIN/REPLACE/QUEUE/PARALLEL admission policies.
+- Action Tree resolution with bounded worker count, failure isolation, deterministic ordering, visibility/enabled propagation, separator normalization and opt-in context-revision caching.
 
 ## Runtime guarantees
 
@@ -28,10 +32,10 @@ The :core:actions:core module is the framework-independent Kotlin/JVM domain and
 
 ## Verification
 
-The module owns JVM unit tests for duplicate handling, replacement, stale registration handles, provider removal, deterministic query ordering, concurrent registration and close semantics. A module is not considered validated until its Gradle test task and dependent Android compilation have completed successfully.
+The module owns JVM unit tests for contracts, state isolation/stale revisions, duplicate and batch registration, replacement, stale handles, provider ownership, deterministic query ordering, concurrent registration, tree resolution/cache safety, execution lifecycle, cancellation, timeout, duplicate invocation policies and progress. These tests are source coverage only until CI executes them. A module is not considered validated until its Gradle test task and dependent Android compilation have completed successfully.
 
 ## Action Tree resolution
 
 The tree model supports stable action-node identities, groups, submenus, separators and headers. Tree construction rejects duplicate node identities and bounds the graph to 64 nesting levels and 10,000 nodes. Resolution evaluates each unique ActionId once, bounds concurrent evaluations, propagates coroutine cancellation, isolates ordinary handler failures and produces an immutable snapshot tied to the exact context revision and registry version. Hidden actions are omitted and adjacent/leading/trailing separators are normalized.
 
-The resolver is deliberately independent of Compose and Android Menu. Renderers consume ActionTreeSnapshot and do not call handler evaluation during composition.
+The resolver is deliberately independent of Compose and Android Menu. Renderers consume ActionTreeSnapshot and do not call handler evaluation during composition. Caching is opt-in per handler: the default is NEVER; CONTEXT_REVISION is valid only when every evaluation dependency is represented by the immutable ActionContext revision. Cache keys include tree ID/revision, context ID/revision and registry version, with bounded LRU storage and explicit invalidation.
