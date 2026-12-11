@@ -148,6 +148,7 @@ data class MaterialComponentVersion(
     val composeBom: ComposeBomVersion,
     val material3: SemanticVersion,
     val material3Adaptive: SemanticVersion? = null,
+    val material3AdaptiveNavigationSuite: SemanticVersion? = null,
 ) {
     companion object {
         fun fromVersionCatalog(
@@ -155,11 +156,14 @@ data class MaterialComponentVersion(
             composeBom: String,
             material3: String,
             material3Adaptive: String? = null,
+            material3AdaptiveNavigationSuite: String? = null,
         ): MaterialComponentVersion = MaterialComponentVersion(
             catalogApi = SemanticVersion.parse(catalogApi),
             composeBom = ComposeBomVersion.parse(composeBom),
             material3 = SemanticVersion.parse(material3),
             material3Adaptive = material3Adaptive?.let(SemanticVersion::parse),
+            material3AdaptiveNavigationSuite =
+                material3AdaptiveNavigationSuite?.let(SemanticVersion::parse),
         )
     }
 }
