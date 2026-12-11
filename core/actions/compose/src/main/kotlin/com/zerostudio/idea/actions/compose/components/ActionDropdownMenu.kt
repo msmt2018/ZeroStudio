@@ -10,6 +10,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateSetOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import com.zerostudio.idea.actions.compose.ActionIconContent
@@ -87,6 +89,10 @@ private fun MenuNodes(
                     val style = actionStyle(node.definition, surface)
                     val badge = node.state.badge
                     DropdownMenuItem(
+                        modifier = Modifier.semantics {
+                            contentDescription = node.definition.accessibilityLabel
+                                ?: node.definition.title
+                        },
                         text = {
                             Column {
                                 Text(
