@@ -133,9 +133,51 @@ class TextBoundaryResultValidationTest {
       closingRange = TextRange(TextOffset(7L), TextOffset(8L)),
       direction = DelimiterDirection.AT_OPENING,
       nestingDepth = 0,
+      precision = DelimiterMatchPrecision.STRUCTURAL,
     )
 
     assertSame(match, match.requireMatches(request))
+  }
+
+
+  @Test
+  fun delimiterValidationRequiresEvidenceWhenRequested() {
+    val pair = DelimiterPair("bracket", "[", "]")
+    val strictRequest = DelimiterMatchRequest(
+      documentId,
+      version,
+      TextOffset(0L),
+      TextRange(TextOffset(0L), TextOffset(6L)),
+      listOf(pair),
+      requireLexicalContext = true,
+    )
+    val fallback = DelimiterMatch(
+      "text-fallback",
+      documentId,
+      version,
+      pair,
+      TextRange(TextOffset(0L), TextOffset(1L)),
+      TextRange(TextOffset(5L), TextOffset(6L)),
+      DelimiterDirection.AT_OPENING,
+      0,
+      DelimiterMatchPrecision.FALLBACK,
+    )
+    assertThrows(IllegalArgumentException::class.java) {
+      fallback.requireMatches(strictRequest)
+    }
+
+    val lexical = fallback.copy(precision = DelimiterMatchPrecision.LEXICAL)
+    assertSame(lexical, lexical.requireMatches(strictRequest))
+
+    val permissiveRequest = DelimiterMatchRequest(
+      documentId,
+      version,
+      TextOffset(0L),
+      TextRange(TextOffset(0L), TextOffset(6L)),
+      listOf(pair),
+      requireLexicalContext = false,
+    )
+    assertSame(fallback, fallback.requireMatches(permissiveRequest))
   }
 
   @Test
