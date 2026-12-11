@@ -18,8 +18,10 @@ import java.util.WeakHashMap
  * completion components, search, undo/redo and scrolling remain implemented by Sora. This
  * composable owns only Android View hosting and configuration synchronization.
  *
- * Large documents must be supplied as a bounded Sora Content projection backed by a versioned
- * ZeroStudio document snapshot. Never pass a complete 100 MiB document through [initialText].
+ * This host does not yet provide a bidirectional Sora Content <-> Piece Tree edit transaction
+ * bridge. Never use it as a 100 MiB editing path or pass a complete large document through
+ * [initialText]. Large-file editing remains gated until version-checked edit propagation,
+ * cursor rebasing and history delegation are integrated.
  */
 @Composable
 fun SoraCodeEditor(
