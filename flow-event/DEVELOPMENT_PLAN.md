@@ -747,7 +747,7 @@ include(
 - 已补充 EventScope/EventScopeMatcher、EventDispatcher/EventDispatchers、SubscriberFailure/ErrorHandler、SubscriptionOptions、SubscriptionRegistry 和受父 Job 管理的 subscribe API；新增对应 scope/registry/subscriber contract tests。
 - 已补充 stream API：SharedEventStream（共享广播与显式背压）、StateEventStream（原子状态更新）、ChannelEventStream（多消费者竞争式工作队列）及 EventStreamFactory；新增对应流语义测试。共享广播明确不是逐消费者隔离队列，Channel 明确不是广播或持久队列。
 - InMemoryEventBus 已改为按 collection 创建分区、通过 operation lease 保证并发安全，并在最后一个 collector/operation 退出后回收 SharedFlow 分区；序列计数在分区空闲回收后保留。Scope 所有者可在所有子订阅与发布操作结束后调用 releaseScope 清除序列元数据，释放成功后不得复用该 ScopeId。 分区数与保留序列计数均提供诊断读取；close 前创建但尚未 collect 的 Flow，在 close 后 collect 时正常完成而不重新分配分区。
-- 已增加并发关闭/发布和订阅注册/Registry close 压力测试；新增测试必须在当前 HEAD 的仓库 Gradle workflow 中执行后才能计入验收。
+- 已增加并发关闭/发布和订阅注册/Registry close 压力测试，并拆分分区 collector 生命周期处理以降低核心方法复杂度；新增测试必须在当前 HEAD 的仓库 Gradle workflow 中执行后才能计入验收。
 - 发布到没有活跃订阅分区的 scope 不再创建 SharedFlow 分区；增加 activePartitionCount 诊断和 1,000 个空闲 scope 的无分区分配测试。新增分区回收、序列连续性、scope release 及 1,000 订阅者 fan-out 测试。
 - 初始 core foundation 的 CI run 48797098708 已成功；后续 CI run 48815198789 在 SHA 0a83da3306a75b0336d156b0a358e0acddaf9fee 成功，但仍早于后续注册表、stream primitives、1,000 fan-out 和分区 lease/eviction 修改。当前 HEAD 必须重新通过仓库 Gradle test/check；不能据旧运行宣称当前全量测试通过。新 stream 源码及其核心行为已用本地 Kotlin 编译器和附带 Coroutines runtime 做隔离编译/运行 smoke check，但这不替代仓库 pinned Gradle 构建。
 - 当前 PR #594 仍为 Draft。P1 尚未 phase-complete：需在当前 HEAD 上完成仓库 Gradle 验证，补齐分区回收与 close/publish/subscribe 竞态压力测试，并完成 API/文档审查。P0 剩余验证门槛未关闭前，不得将 PR 标记 Ready 或启动 P2。
