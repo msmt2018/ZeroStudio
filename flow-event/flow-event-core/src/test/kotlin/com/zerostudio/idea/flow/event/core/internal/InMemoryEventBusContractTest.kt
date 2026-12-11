@@ -120,6 +120,7 @@ class InMemoryEventBusContractTest {
     bus.publish(topic, Signal(1), metadata(scope))
     assertEquals(0L, first.await().metadata.sequence?.value)
     assertEquals(0, bus.activePartitionCount)
+    assertEquals(1, bus.retainedSequenceCount)
 
     val second = async { bus.events(topic, scope).first() }
     awaitSubscribers(bus, topic, scope)
@@ -128,6 +129,7 @@ class InMemoryEventBusContractTest {
     assertEquals(0, bus.activePartitionCount)
 
     assertTrue(bus.releaseScope(scope))
+    assertEquals(0, bus.retainedSequenceCount)
     val restarted = async { bus.events(topic, scope).first() }
     awaitSubscribers(bus, topic, scope)
     bus.publish(topic, Signal(3), metadata(scope))
