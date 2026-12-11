@@ -123,7 +123,6 @@ class TextBoundaryResultValidationTest {
       offset = TextOffset(0L),
       searchRange = TextRange(TextOffset(0L), TextOffset(8L)),
       pairs = listOf(pair),
-      direction = DelimiterDirection.AT_OPENING,
     )
     val match = DelimiterMatch(
       providerId = "syntax-provider",
@@ -132,7 +131,6 @@ class TextBoundaryResultValidationTest {
       pair = pair,
       openingRange = TextRange(TextOffset(0L), TextOffset(1L)),
       closingRange = TextRange(TextOffset(7L), TextOffset(8L)),
-      direction = DelimiterDirection.AT_OPENING,
       nestingDepth = 0,
     )
 
