@@ -58,6 +58,7 @@ jobs:
           chmod +x ./gradlew
           ./gradlew --no-daemon --stacktrace \
             :editor-core:editor-api:testDebugUnitTest \
+            :editor-core:editor-compose:testDebugUnitTest \
             :editor-core:sora-editor:testDebugUnitTest \
             :editor-core:editor-analysis:testDebugUnitTest \
             :editor-core:document-model:testDebugUnitTest \
@@ -69,4 +70,5 @@ jobs:
             :editor-core:editor-lsp-client:compileDebugKotlin \
             :editor-core:editor-lsp:compileDebugKotlin \
             :editor-core:editor-analysis:compileDebugKotlin \
-            :editor-core:sora-editor:compileDebugKotlin
+            :editor-core:sora-editor:compileDebugKotlin \
+            :editor-core:editor-compose:compileDebugKotlin
