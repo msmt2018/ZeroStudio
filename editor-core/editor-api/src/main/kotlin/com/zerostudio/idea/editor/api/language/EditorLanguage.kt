@@ -102,7 +102,19 @@ data class LanguageCapabilities(
   val workspaceSymbols: Boolean = false,
   val rename: Boolean = false,
   val prepareRename: Boolean = false,
-)
+) {
+  init {
+    require(!completionResolve || codeCompletion) {
+      "Completion resolve requires code completion capability"
+    }
+    require(!codeActionResolve || codeActions) {
+      "Code action resolve requires code actions capability"
+    }
+    require(!prepareRename || rename) {
+      "Prepare rename requires rename capability"
+    }
+  }
+}
 
 data class VersionedRange(
   val documentVersion: DocumentVersion,
