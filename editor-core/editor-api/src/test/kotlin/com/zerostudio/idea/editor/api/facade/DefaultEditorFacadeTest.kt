@@ -273,6 +273,29 @@ class DefaultEditorFacadeTest {
   }
 
   @Test
+  fun ownedResourceCloseAttemptsBothResourcesAndPreservesSuppressedFailures() {
+    val document = FakeDocument("content")
+    val session = FakeSession(document)
+    val sessionFailure = IllegalStateException("session close failed")
+    val documentFailure = IllegalArgumentException("document close failed")
+    session.closeFailure = sessionFailure
+    document.closeFailure = documentFailure
+    val facade = DefaultEditorFacade(document, session, closeUnderlying = true)
+
+    val thrown = try {
+      facade.close()
+      throw AssertionError("Expected owned-resource close failure")
+    } catch (failure: IllegalStateException) {
+      failure
+    }
+
+    assertTrue(session.closed)
+    assertTrue(document.closed)
+    assertEquals(sessionFailure, thrown)
+    assertEquals(listOf(documentFailure), thrown.suppressed.toList())
+  }
+
+  @Test
   fun facadeRejectsNewOperationsImmediatelyAfterClose() {
     val document = FakeDocument("content")
     val facade = DefaultEditorFacade(document, FakeSession(document))
@@ -303,6 +326,7 @@ class DefaultEditorFacadeTest {
       private set
     var forceConflictOnNextApply: Boolean = false
     var coordinateReadGate: CompletableDeferred<Unit>? = null
+    var closeFailure: Throwable? = null
     var appliedTransactionCount: Int = 0
       private set
 
@@ -353,6 +377,7 @@ class DefaultEditorFacadeTest {
     override fun close() {
       if (closed) return
       closed = true
+      closeFailure?.let { throw it }
     }
 
     fun advanceVersion() {
@@ -544,6 +569,7 @@ class DefaultEditorFacadeTest {
     override val language: LanguageSession? = null
     var closed: Boolean = false
       private set
+    var closeFailure: Throwable? = null
 
     override fun updateConfiguration(configuration: EditorConfiguration) {
       mutableState.value = state.copy(configuration = configuration)
@@ -567,7 +593,9 @@ class DefaultEditorFacadeTest {
     }
 
     override fun close() {
+      if (closed) return
       closed = true
+      closeFailure?.let { throw it }
     }
   }
 }
