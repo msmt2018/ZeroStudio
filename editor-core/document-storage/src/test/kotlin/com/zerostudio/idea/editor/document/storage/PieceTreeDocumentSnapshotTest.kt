@@ -54,6 +54,31 @@ class PieceTreeDocumentSnapshotTest {
   }
 
   @Test
+  fun snapshotRemainsReadableAfterTheMutableDocumentChanges() = runBlocking {
+    val storage = PieceTreeDocumentBuffer.fromText("A😀é\\nZ")
+    try {
+      val snapshot = storage.createEditorSnapshot(DocumentId("stable-snapshot-test"))
+      try {
+        storage.applyEdits(
+          listOf(SingleEditOperation(Range(1, 1, 1, 2), "B")),
+        )
+        assertEquals(
+          "A😀é",
+          snapshot.read(TextRange(TextOffset(0), TextOffset(7)), maxBytes = 7).text,
+        )
+        assertEquals(
+          TextOffset(5),
+          snapshot.offsetAt(TextCoordinate(0, 3, TextCoordinateEncoding.UTF16)),
+        )
+      } finally {
+        snapshot.close()
+      }
+    } finally {
+      storage.close()
+    }
+  }
+
+  @Test
   fun mapsUtf8Utf16AndUtf32CoordinatesThroughSnapshot() = runBlocking {
     val storage = PieceTreeDocumentBuffer.fromText("A😀é\nZ")
     try {
