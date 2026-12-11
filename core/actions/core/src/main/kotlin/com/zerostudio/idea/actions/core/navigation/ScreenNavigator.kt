@@ -23,6 +23,7 @@ sealed interface NavigationResult {
   data class HostRejected(val reason: String) : NavigationResult
   data class RollbackFailed(val reason: String) : NavigationResult
   data class RestoreRejected(val reason: String) : NavigationResult
+  data class BackStackLimitReached(val maximumEntries: Int) : NavigationResult
 }
 
 /**
@@ -33,7 +34,9 @@ class ScreenNavigator(
   private val hostId: NavigationHostId,
   private val destinations: DestinationRegistry,
   private val hosts: NavigationHostRegistry,
+  private val maxBackStackEntries: Int = 128,
 ) {
+  init { require(maxBackStackEntries > 0) }
   private val mutex = Mutex()
   private val entrySequence = AtomicLong(0L)
   private val mutableSnapshot = MutableStateFlow(
@@ -76,6 +79,9 @@ class ScreenNavigator(
     }
 
     val replaceTop = request.launchMode == NavigationLaunchMode.REPLACE_TOP && top != null
+    if (!replaceTop && entries.size >= maxBackStackEntries) {
+      return@withLock NavigationResult.BackStackLimitReached(maxBackStackEntries)
+    }
     val previousHost = if (replaceTop) {
       hosts.find(top!!.hostId, top!!.destination.kind)
         ?: return@withLock NavigationResult.HostUnavailable(top!!.hostId, top!!.destination.kind)
@@ -164,6 +170,9 @@ class ScreenNavigator(
   suspend fun restore(saved: NavigationSnapshot): NavigationResult = mutex.withLock {
     if (saved.hostId != hostId) {
       return@withLock NavigationResult.RestoreRejected("Navigation snapshot belongs to another host")
+    }
+    if (saved.entries.size > maxBackStackEntries) {
+      return@withLock NavigationResult.BackStackLimitReached(maxBackStackEntries)
     }
     val restoredEntries = ArrayList<ScreenEntry>(saved.entries.size)
     for (savedEntry in saved.entries) {
