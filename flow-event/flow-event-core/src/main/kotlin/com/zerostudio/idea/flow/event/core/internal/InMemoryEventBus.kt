@@ -138,6 +138,7 @@ public class InMemoryEventBus(
     }.buffer(Channel.RENDEZVOUS)
   }
 
+  @OptIn(ExperimentalCoroutinesApi::class)
   private suspend fun <T : Event> ProducerScope<EventEnvelope<T>>.collectPartition(
     stream: TopicStream<T>,
     topic: EventTopic<T>,
