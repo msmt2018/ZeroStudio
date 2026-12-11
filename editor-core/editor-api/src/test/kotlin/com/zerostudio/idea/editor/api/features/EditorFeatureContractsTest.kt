@@ -102,7 +102,7 @@ class EditorFeatureContractsTest {
       id = "kotlin.class",
       name = "Class",
       prefix = "class",
-      body = "class ${1:Name} {\n  ${0}\n}",
+      body = "class \${1:Name} {\n  \${0}\n}",
       languageIds = languageIds,
       variables = variables,
     )
@@ -111,7 +111,7 @@ class EditorFeatureContractsTest {
 
     assertEquals(setOf("kotlin"), snippet.languageIds)
     assertEquals(1, snippet.variables.size)
-    assertEquals("class ${1:Name} {\n  ${0}\n}", snippet.body)
+    assertEquals("class \${1:Name} {\n  \${0}\n}", snippet.body)
     assertThrows(UnsupportedOperationException::class.java) {
       (snippet.languageIds as MutableSet<String>).add("java")
     }
@@ -121,7 +121,7 @@ class EditorFeatureContractsTest {
     assertEquals(snippet, snippet.copy())
     assertEquals(snippet.variables, snippet.component7())
     assertThrows(IllegalArgumentException::class.java) {
-      SnippetDefinition("id", "Name", "prefix", "", variables = listOf(SnippetVariable("x"), SnippetVariable("x")))
+      SnippetDefinition("id", "Name", "prefix", "body", variables = listOf(SnippetVariable("x"), SnippetVariable("x")) )
     }
     assertThrows(IllegalArgumentException::class.java) {
       SnippetDefinition(" ", "Name", "prefix", "body")
