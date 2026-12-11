@@ -11,6 +11,8 @@ enum class ActionColorRole {
   ON_PRIMARY_CONTAINER,
   SECONDARY,
   ON_SECONDARY,
+  SECONDARY_CONTAINER,
+  ON_SECONDARY_CONTAINER,
   SURFACE,
   ON_SURFACE,
   SURFACE_VARIANT,
@@ -87,7 +89,7 @@ data class ActionColorTokens(
   val selectedContainer: ActionColorToken? =
     ActionColorToken.Semantic(ActionColorRole.SECONDARY_CONTAINER),
   val selectedContent: ActionColorToken? =
-    ActionColorToken.Semantic(ActionColorRole.ON_SECONDARY),
+    ActionColorToken.Semantic(ActionColorRole.ON_SECONDARY_CONTAINER),
   val outline: ActionColorToken? = ActionColorToken.Semantic(ActionColorRole.OUTLINE_VARIANT),
 )
 
