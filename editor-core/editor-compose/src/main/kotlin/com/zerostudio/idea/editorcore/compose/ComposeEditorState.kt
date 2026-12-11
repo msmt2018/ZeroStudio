@@ -14,6 +14,7 @@ import com.zerostudio.idea.editor.api.model.TextCoordinate
 import com.zerostudio.idea.editor.api.model.TextCoordinateEncoding
 import com.zerostudio.idea.editor.api.model.TextOffset
 import com.zerostudio.idea.editor.api.model.TextRange
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -130,6 +131,7 @@ class ComposeEditorState(
             }
           }
         } catch (failure: Throwable) {
+          if (failure is CancellationException) throw failure
           lastEditFailure = failure
           loadFromDocument(preserveSelection = false)
           return
