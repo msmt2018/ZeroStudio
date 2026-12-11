@@ -213,8 +213,8 @@ class ActionTreeResolverTest {
       ),
     )
 
-    val snapshot = ActionTreeResolver(dynamicGroupRegistry = dynamicGroups)
-      .resolve(tree, context(), registry.snapshots.value)
+    val snapshot = ActionTreeResolver()
+      .resolve(tree, context(), registry.snapshots.value, dynamicGroups.snapshot())
 
     val group = snapshot.nodes.single() as ResolvedActionTreeNode.Group
     assertEquals(25, receivedPageSize)
@@ -276,20 +276,27 @@ class ActionTreeResolverTest {
       ),
     )
 
-    val snapshot = ActionTreeResolver(dynamicGroupRegistry = dynamicGroups)
-      .resolve(tree, context(), registry.snapshots.value)
+    val snapshot = ActionTreeResolver()
+      .resolve(tree, context(), registry.snapshots.value, dynamicGroups.snapshot())
 
     assertTrue(snapshot.nodes.isEmpty())
     assertEquals(1, snapshot.dynamicFailures.size)
-    assertTrue(snapshot.dynamicFailures.single().message.contains("Recursive"))
+    assertTrue(snapshot.dynamicFailures.single().message.contains("Nested DynamicGroupNode"))
   }
 
   @Test
-  fun nestedDynamicProviderCachePolicyParticipatesInCacheSafety() = runBlocking {
-    val registry = DefaultActionRegistry()
+  fun dynamicProviderCachePolicyParticipatesInCacheSafety() = runBlocking {
     val actionCalls = AtomicInteger()
+    val outerProviderCalls = AtomicInteger()
+    val innerProviderCalls = AtomicInteger()
+    val registry = DefaultActionRegistry()
     registry.register(handler(
-      "editor.nested-dynamic-action",
+      "editor.outer-dynamic-action",
+      calls = actionCalls,
+      cachePolicy = ActionEvaluationCachePolicy.CONTEXT_REVISION,
+    ))
+    registry.register(handler(
+      "editor.inner-dynamic-action",
       calls = actionCalls,
       cachePolicy = ActionEvaluationCachePolicy.CONTEXT_REVISION,
     ))
@@ -302,51 +309,48 @@ class ActionTreeResolverTest {
       override suspend fun resolve(
         request: ActionDynamicGroupRequest,
         context: ActionContext,
-      ) = ActionDynamicGroupResult(
-        listOf(
-          DynamicGroupNode(
-            id = ActionNodeId("nested.dynamic"),
-            providerId = innerId,
-            groupKey = "inner",
-          )
+      ): ActionDynamicGroupResult {
+        outerProviderCalls.incrementAndGet()
+        return ActionDynamicGroupResult(
+          listOf(ActionNode(ActionNodeId("outer.action"), ActionId("editor.outer-dynamic-action")))
         )
-      )
+      }
     })
-    val innerCalls = AtomicInteger()
     dynamicGroups.register(object : ActionDynamicGroupProvider {
       override val providerId = innerId
       override suspend fun resolve(
         request: ActionDynamicGroupRequest,
         context: ActionContext,
       ): ActionDynamicGroupResult {
-        innerCalls.incrementAndGet()
+        innerProviderCalls.incrementAndGet()
         return ActionDynamicGroupResult(
-          listOf(
-            ActionNode(
-              ActionNodeId("nested.action"),
-              ActionId("editor.nested-dynamic-action"),
-            )
-          )
+          listOf(ActionNode(ActionNodeId("inner.action"), ActionId("editor.inner-dynamic-action")))
         )
       }
     })
     val tree = ActionTreeDefinition(
-      ActionTreeId("editor.nested-cache-tree"),
+      ActionTreeId("editor.dynamic-cache-tree"),
       listOf(
         DynamicGroupNode(
           id = ActionNodeId("outer.dynamic"),
           providerId = outerId,
           groupKey = "outer",
-        )
+        ),
+        DynamicGroupNode(
+          id = ActionNodeId("inner.dynamic"),
+          providerId = innerId,
+          groupKey = "inner",
+        ),
       ),
     )
-    val resolver = ActionTreeResolver(dynamicGroupRegistry = dynamicGroups)
+    val resolver = ActionTreeResolver()
 
-    resolver.resolve(tree, context(), registry.snapshots.value)
-    resolver.resolve(tree, context(), registry.snapshots.value)
+    resolver.resolve(tree, context(), registry.snapshots.value, dynamicGroups.snapshot())
+    resolver.resolve(tree, context(), registry.snapshots.value, dynamicGroups.snapshot())
 
-    assertEquals(2, innerCalls.get())
-    assertEquals(2, actionCalls.get())
+    assertEquals(1, outerProviderCalls.get())
+    assertEquals(2, innerProviderCalls.get())
+    assertEquals(4, actionCalls.get())
     assertEquals(0, resolver.cachedSnapshotCount)
   }
 
