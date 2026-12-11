@@ -73,10 +73,6 @@ class ComponentCatalogTest {
         assertTrue(catalog.withStatus(CatalogEntryStatus.IMPLEMENTED).isNotEmpty())
         assertTrue(catalog.entries.any { it.stability == MaterialApiStability.VERSION_GATED })
         assertEquals(
-            CatalogEntryStatus.PLANNED,
-            catalog.find(MaterialComponentId("material3.adaptive-navigation"))?.status,
-        )
-        assertEquals(
             CatalogEntryStatus.IMPLEMENTED,
             catalog.find(MaterialComponentId("material3.adaptive-navigation"))?.status,
         )
@@ -91,7 +87,12 @@ class ComponentCatalogTest {
             material3 = "1.5.0",
         )
         val completeVersion = version.copy(material3Adaptive = SemanticVersion.parse("1.3.0"))
-        val entry = MaterialComponentCatalog.standard(completeVersion).entries.first()
+        val completeCatalog = MaterialComponentCatalog.standard(completeVersion)
+        val entry = completeCatalog.entries.first()
+        assertEquals(
+            CatalogEntryStatus.PLANNED,
+            completeCatalog.find(MaterialComponentId("material3.adaptive-navigation"))?.status,
+        )
 
         assertThrows(IllegalArgumentException::class.java) {
             MaterialComponentCatalog.create(listOf(entry, entry))
