@@ -24,6 +24,35 @@ class EditorCursorSet(
 
   operator fun get(id: EditorCursorId): EditorCursor? = cursors.firstOrNull { it.id == id }
 
+  /** Returns a copy whose primary identity is [id], without changing deterministic cursor order. */
+  fun withPrimary(id: EditorCursorId): EditorCursorSet {
+    require(cursors.any { it.id == id }) { "Cannot select an unknown primary cursor" }
+    return if (id == primaryCursorId) this else EditorCursorSet(cursors, id)
+  }
+
+  /** Moves one cursor to [offset], collapsing it unless [extendSelection] is true. */
+  fun move(
+    id: EditorCursorId,
+    offset: TextOffset,
+    extendSelection: Boolean = false,
+  ): EditorCursorSet {
+    val cursor = get(id) ?: throw IllegalArgumentException("Cannot move an unknown cursor")
+    return replace(cursor.withCaret(offset, extendSelection))
+  }
+
+  /** Replaces one cursor's directional anchor/active endpoints without changing its identity. */
+  fun select(
+    id: EditorCursorId,
+    anchor: TextOffset,
+    active: TextOffset,
+  ): EditorCursorSet {
+    val cursor = get(id) ?: throw IllegalArgumentException("Cannot select an unknown cursor")
+    return replace(cursor.copy(anchor = anchor, active = active, preferredColumn = null))
+  }
+
+  /** Keeps only the current primary cursor, retaining its stable ID and endpoint metadata. */
+  fun clearSecondaryCursors(): EditorCursorSet = retainPrimary()
+
   fun replace(cursor: EditorCursor): EditorCursorSet {
     require(cursor.id in cursors.map { it.id }) { "Cannot replace an unknown cursor" }
     return EditorCursorSet(cursors.map { if (it.id == cursor.id) cursor else it }, primaryCursorId)
