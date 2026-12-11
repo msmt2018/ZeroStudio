@@ -100,6 +100,7 @@ class TextBoundaryContractsTest {
   fun requestCollectionsAreDefensivelyCopied() {
     val kinds = mutableSetOf(TextSegmentationKind.GRAPHEME)
     val request = TextSegmentationRequest(
+      documentId,
       version,
       TextRange(TextOffset(0L), TextOffset(8L)),
       kinds,
@@ -180,6 +181,7 @@ class TextBoundaryContractsTest {
 
     assertThrows(IllegalArgumentException::class.java) {
       DelimiterMatchRequest(
+        documentId,
         version,
         TextOffset(5L),
         TextRange(TextOffset(0L), TextOffset(10L)),
@@ -285,6 +287,7 @@ class TextBoundaryContractsTest {
   fun textObjectRequestRequiresAtLeastOneSelectionMode() {
     assertThrows(IllegalArgumentException::class.java) {
       TextObjectRequest(
+        documentId,
         version,
         TextOffset(0L),
         setOf(TextObjectKind.EXPRESSION),
