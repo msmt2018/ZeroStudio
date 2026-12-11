@@ -39,16 +39,19 @@ class ActionDynamicGroupRegistry : AutoCloseable {
       check(provider.providerId !in entries) {
         "Dynamic group provider '${provider.providerId}' is already registered"
       }
-      sequence = Math.incrementExact(sequence)
-      entries[provider.providerId] = Entry(provider, sequence)
-      publish()
-      sequence
+      val nextSequence = Math.incrementExact(sequence)
+      val nextVersion = Math.incrementExact(currentSnapshot.version)
+      sequence = nextSequence
+      entries[provider.providerId] = Entry(provider, nextSequence)
+      publish(nextVersion)
+      nextSequence
     }
     return Registration(provider.providerId, token) {
       synchronized(lock) {
         if (entries[provider.providerId]?.token == token) {
+          val nextVersion = Math.incrementExact(currentSnapshot.version)
           entries.remove(provider.providerId)
-          publish()
+          publish(nextVersion)
         }
       }
     }
@@ -56,23 +59,26 @@ class ActionDynamicGroupRegistry : AutoCloseable {
 
   fun unregister(providerId: ActionProviderId): Boolean = synchronized(lock) {
     check(!closed) { "ActionDynamicGroupRegistry is closed" }
-    if (entries.remove(providerId) == null) return@synchronized false
-    publish()
+    if (providerId !in entries) return@synchronized false
+    val nextVersion = Math.incrementExact(currentSnapshot.version)
+    entries.remove(providerId)
+    publish(nextVersion)
     true
   }
 
   override fun close() {
     synchronized(lock) {
       if (closed) return
+      val nextVersion = Math.incrementExact(currentSnapshot.version)
       closed = true
       entries.clear()
-      publish()
+      publish(nextVersion)
     }
   }
 
-  private fun publish() {
+  private fun publish(version: Long) {
     currentSnapshot = ActionDynamicGroupRegistrySnapshot(
-      Math.incrementExact(currentSnapshot.version),
+      version,
       entries.mapValues { it.value.provider },
     )
   }
