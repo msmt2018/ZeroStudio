@@ -211,7 +211,7 @@ class PieceTreeEditorDocument(
       EditApplyResult.Rejected(failure.message ?: "Invalid document edit")
     } catch (failure: ArithmeticException) {
       EditApplyResult.Rejected(failure.message ?: "Document offset exceeds storage range")
-    } catch (failure: Throwable) {
+    } catch (failure: Exception) {
       EditApplyResult.Failed(failure)
     }
   }
@@ -253,7 +253,9 @@ class PieceTreeEditorDocument(
     val checkpoint = captured.second
     val result = try {
       saveHandler.save(snapshot)
-    } catch (failure: Throwable) {
+    } catch (cancelled: kotlinx.coroutines.CancellationException) {
+      throw cancelled
+    } catch (failure: Exception) {
       SaveResult.Failed(failure)
     } finally {
       snapshot.close()
