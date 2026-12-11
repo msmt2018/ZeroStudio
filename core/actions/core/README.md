@@ -20,7 +20,8 @@ The :core:actions:core module is the framework-independent Kotlin/JVM domain and
 - Owner-scoped coroutine execution with injected Main/CPU/IO dispatchers, serial lanes, LimitedParallelism semaphores, bounded event delivery, execution-time visibility/enabled checks, timeout and typed cancellation/failure results.
 - Task handles with StateFlow status/progress, await/cancel, a bounded retained task index, provider-scoped cancellation on unload and DROP/JOIN/REPLACE/QUEUE/PARALLEL admission policies.
 - Action Tree resolution with bounded worker count, failure isolation, deterministic ordering, visibility/enabled propagation, separator normalization, opt-in context-revision caching and provider-backed paginated DynamicGroups with recursion/node/page limits.
-- Host-neutral destination contracts, typed argument schemas/defaults, versioned DestinationRegistry, Activity/Fragment/View/Compose/Dialog/BottomSheet/External Host boundary, transactional ScreenNavigator back stack, single-top/single-instance policies, pop-to rollback and state restoration.
+- Host-neutral destination contracts, typed argument schemas/defaults, versioned DestinationRegistry, Activity/Fragment/View/Compose/Dialog/BottomSheet/External Host boundary, transactional ScreenNavigator back stack, single-top/single-instance policies, pop-to rollback, bounded stack and state restoration.
+- Renderer-neutral Material 3 semantic tokens for color roles, touch/layout geometry, typography, shapes, motion/reduced-motion, surface/component/action override precedence.
 
 ## Runtime guarantees
 
