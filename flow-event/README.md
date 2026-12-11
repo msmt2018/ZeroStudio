@@ -22,14 +22,18 @@ their production APIs and tests are implemented.
 
 ## Core delivery contract
 
-- Topics are strongly typed. A topic ID is checked against the payload class while any partition
-  for that topic is active; the schema registry is released with the final partition to avoid
-  retaining plugin class loaders or dynamically created topic IDs.
+- Topics are strongly typed. A topic ID is bound to both payload class and positive
+  `schemaVersion` while any partition for that topic is active. Publish and tryPublish require
+  `EventMetadata.schemaVersion` to match the topic. The schema registry is released with the
+  final partition to avoid retaining plugin class loaders or dynamically created topic IDs.
 - Broadcast partitions are isolated by exact `ScopeId`.
 - A partition exists only while it has active collectors and is removed after the last collector
   leaves. Publishing with no active collectors does not allocate a partition.
 - Collectors in one partition share one bounded buffer. Backpressure is shared, not isolated per
   collector.
+- `SharedEventStream` is a reusable typed broadcast primitive with configurable replay and bounded
+  extra capacity. Its admission results distinguish no-subscriber, accepted and buffer-full states.
+  State and competing-consumer Channel stream variants are not implemented yet.
 - The initial implementation uses suspending backpressure only. Lossy overflow modes are not
   silently exposed.
 - `publish` may suspend while the shared buffer is full. `tryPublish` never suspends.
