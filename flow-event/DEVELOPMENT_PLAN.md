@@ -1,7 +1,7 @@
 # ZeroStudio Flow Event — 全场景开发计划与源码地图
 
 > 状态：实施中（P0 审计未关闭；P1 Core 处于 Draft PR #597，尚未完成验收）
-> 实施记录（2026-12-12）：P1 已有 Kotlin/JVM Core、Topic/Scope 广播、托管订阅、可复用 SharedEventStream，以及 Registry 驱动的 EventScope 层级路由。本轮增加显式 ScopedEventBus/ScopedDeliveryResult、父级后代订阅、独立作用域分区、多层级扇出、部分 tryPublish 结果和结构化订阅句柄；新增端到端路由、兼容精确路由、生命周期及部分投递测试。当前仍缺 State/Channel stream、Factory、dispatch/error/util 完整层及完整并发/压力验收；当前 head 的专项 CI 尚待完成。
+> 实施记录（2026-12-12，按 PR #597 当前 head a64ff005 核对）：P1 Core 已实现类型化 Topic/schema 校验、Envelope/Metadata、SharedFlow 精确作用域总线、SharedEventStream、托管订阅、SubscriptionOptions、EventScope/Matcher/Registry，以及 Registry 接入 InMemoryEventBus 的层级路由；另有 ScopedEventBus/ScopedDeliveryResult、祖先扇出、独立作用域分区、部分 tryPublish 结果和结构化订阅句柄。源码地图中的 [x] 表示生产源码/测试文件已存在，不代表验收通过。当前 Flow Event Core CI 40 项测试中 2 项失败；Editor Core API Validation 因 unresolved reference immutableMap 失败；Android APK workflow 核对时仍在运行。分支相对 main 领先 92、落后 11，尚未同步。P1 不得标记完成。
 > 目标：为 ZeroStudio 建立统一、强类型、可组合、可观测、可测试的 Kotlin Flow 事件基础设施，覆盖 IDE 当前业务与未来扩展场景。
 > 约束：简单场景保持简单；复杂场景按需引入隔离、背压、顺序、持久化和恢复能力。事件系统不替代 UI 回调、Repository、数据库事务、任务执行器或 IPC。
 
@@ -372,7 +372,7 @@ Application
 
 包：`com.zerostudio.idea.flow.event.core`
 
-当前生产源码状态（`[x]` 已存在；`[ ]` 尚未实现）：
+当前生产源码状态（`[x]` 文件已存在；`[ ]` 文件/实现尚未完成）。注意：文件存在不等于代码审查、构建、测试或性能验收通过；当前 CI 失败项见第 13 节。
 
 ```text
 api/
@@ -443,7 +443,7 @@ internal/
 [x] stream/SharedEventStreamTest.kt
 ```
 
-测试覆盖当前已实现的 API、精确 Scope 分区广播、1000 collector fan-out、无订阅者不分配 partition、partition 生命周期、publish/close、序列顺序、缓冲与取消、订阅所有权/异常隔离、基础层级匹配、Registry 快照语义、祖先扇出、兄弟作用域隔离、旧 ScopeId 精确路由兼容、托管层级订阅释放、部分 tryPublish 结果及 SharedEventStream 广播/replay/缓冲语义。此列表不代表第 10 节全部验收矩阵已覆盖；仍需补充 scope topology 冲突、并发取消/关闭竞态、State/Channel stream 测试和长时压力测试。
+测试源码已覆盖当前已实现的 API、精确 Scope 分区广播、1000 collector fan-out、无订阅者不分配 partition、partition 生命周期、publish/close、序列顺序、缓冲与取消、订阅所有权/异常隔离、基础层级匹配、Registry 快照语义、祖先扇出、兄弟作用域隔离、旧 ScopeId 精确路由兼容、托管层级订阅释放、部分 tryPublish 结果及 SharedEventStream 广播/replay/缓冲语义。但当前 PR head 的 Flow Event Core Verification 为失败：40 项测试中 2 项失败，均位于 `ScopedEventBusTest`（测试 `routesToAllMatchingAncestorsWithoutCrossingSiblingScopes`，报告位置 `ScopedEventBusTest.kt:34`；测试 `tryPublishReportsPartialFanOutWhenOneIndependentPartitionIsFull`，报告位置 `ScopedEventBusTest.kt:140`）。因此这些测试只能标记为“已编写、未通过当前 CI”，不能作为通过证据。仍需修复失败并补充 scope topology 冲突、并发取消/关闭竞态、State/Channel stream 测试和长时压力测试。
 
 ### 7.2 flow-event-contracts
 
@@ -766,13 +766,13 @@ include(
 
 - 总体架构、18 个业务域、模块职责和源码地图已形成基线。
 - P0 已完成 GitHub 代码索引层面的初步盘点；详细审计见 `flow-event/audit/P0_EVENTBUS_AUDIT.md`。本地全仓 exhaustive scan、运行时生命周期验证、generated source/注解处理器核验和构建基线仍未完成，P0 不得标记关闭。
-- P1 Core 已在 `feat/flow-event-p1-core-mainline` / Draft PR #597 中建立 Kotlin/JVM 模块。当前包含类型化 EventTopic（含 schemaVersion）、Envelope/Metadata、精确 Topic/Scope 分区 SharedFlow 总线、显式投递结果、托管订阅句柄/选项/Registry、可复用 SharedEventStream，以及显式 EventScope-aware ScopedEventBus。
+- P1 Core 已在 `feat/flow-event-p1-core-mainline` / Draft PR #597 中建立 Kotlin/JVM 模块。当前已存在类型化 EventTopic（含 schemaVersion）、Envelope/Metadata、精确 Topic/Scope 分区 SharedFlow 总线、显式投递结果、托管订阅句柄/选项/Registry、可复用 SharedEventStream，以及显式 EventScope-aware ScopedEventBus。此项表示源码实现已落入分支，不代表 P1 验收完成。
 - 本轮增加的 schema 契约：Topic ID 绑定 payload class 与 schemaVersion；publish/tryPublish 要求 EventMetadata.schemaVersion 与 Topic 一致；不同 Scope 中仍有活动 partition 时禁止同一 Topic ID 使用不同 schema。当前新增测试覆盖该约束。
 - `SubscriptionRegistry` 已接入 `InMemoryEventBus`：订阅分区按 topic/scope/match mode 注册，事件按 EventScope ancestry 最近作用域优先路由；SELF_AND_DESCENDANTS 覆盖任意深度后代，EXACT 保持隔离。旧 `ScopeId` API 继续仅做精确作用域匹配。
-- 当前缺口：StateEventStream、ChannelEventStream、EventStreamFactory、dispatch/error/util 层，以及 P1 全部并发、生命周期和长时压力验收。新增 `ScopedDeliveryResult.PartiallyAccepted` 明确表达 tryPublish 的跨分区部分接纳；普通 `DeliveryResult` 的旧精确路由不暴露该状态。P1 仍不得标记完成或用于旧业务迁移。
+- 当前未实现源码：`EventVersion`、`EventOrigin`、`StateEventStream`、`ChannelEventStream`、`EventStreamFactory`、DeliveryMode/OverflowPolicy/BackpressurePolicy/ReliabilityLevel/EventDeliveryOptions、dispatch/error/util 层。当前已实现 `ScopedDeliveryResult.PartiallyAccepted`，明确表达 scoped tryPublish 的跨分区部分接纳；旧精确路由仍使用 `DeliveryResult`。当前验收阻塞：Flow Event Core 40 项测试有 2 项失败；Editor Core API Validation 有 `immutableMap` 未解析错误；Android APK workflow 在本次核对时仍运行中。分支落后 main 11 个提交（92 ahead / 11 behind），需先同步并在新 head 重跑全部 CI。P1 仍不得标记完成或用于旧业务迁移。
 - 旧 Greenrobot EventBus、Sora EventManager、ChatAI AppEventBus、ProjectFlowBus 和各专用 Listener/Flow 均未迁移或删除。
 
-下一步顺序：继续补齐 P1 的 State/Channel stream、Factory、dispatch/error/util 源码及其契约测试；针对 Registry 路由补充 scope topology 冲突、并发取消/关闭竞态、压力和基准验证。并行关闭 P0 剩余本地审计项并核实 Gradle/Version Catalog/Convention Plugins。P0 关闭且 P1 完成 CI、审查和验收后，再进入 P2 定义当前真实业务契约。不要批量生成 18 个业务域的空事件类，也不要提前迁移旧业务。
+下一步顺序：先修复 `ScopedEventBusTest` 两项失败并重新运行 Core test/check；独立修复 Editor Core API Validation 的 `immutableMap` 编译错误；将分支同步到最新 main 后重新触发 Core、Editor API 和 Android APK 全部检查。随后补齐 State/Channel stream、Factory、Delivery policy、dispatch/error/util 源码及契约测试；针对 Registry 路由补充 scope topology 冲突、并发取消/关闭竞态、压力和基准验证。并行关闭 P0 剩余本地审计项并核实 Gradle/Version Catalog/Convention Plugins。P0 关闭且 P1 完成 CI、审查和验收后，再进入 P2 定义当前真实业务契约。不要批量生成 18 个业务域的空事件类，也不要提前迁移旧业务。
 
 
 ## 14. 专属开发分支与 Pull Request 规范
