@@ -48,6 +48,11 @@ class PieceTreeDocumentFragmentServerTest {
         assertEquals("A😀é\nZ", firstLease.window.fragments.joinToString("") { it.text })
         assertEquals("A😀é\nZ", secondLease.window.fragments.joinToString("") { it.text })
 
+        val staleSnapshotLease = server.acquire(snapshot, requested, maxBytes = 16)
+        assertTrue(staleSnapshotLease.window.isComplete)
+        assertEquals(0, server.statistics().cachedPageCount)
+        staleSnapshotLease.close()
+
         firstLease.close()
         secondLease.close()
         assertEquals(0, server.statistics().cachedPageCount)
