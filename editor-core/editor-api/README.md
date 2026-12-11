@@ -81,19 +81,19 @@ editor-compose ───────► sora-editor ───────► edi
 
 The wrapper does not make Sora's Content model 64-bit or paged. Features that require whole-document materialization remain unavailable in large-file mode until a safe adapter exists.
  
-## Sora feature inventory to map
+## Sora feature inventory and widget delegation
 
-| Sora capability family | ZeroStudio API destination | Compose implementation direction |
+| Sora capability family | ZeroStudio API destination | Widget integration direction |
 | --- | --- | --- |
-| text model, edits, cursor, selection, undo/redo | document + session + commands | authoritative document engine; Compose input state |
-| language, analyzer, tokenizer, styles | language session + syntax tokens | background parser adapter; versioned token ranges |
-| completion and symbol completion | language completion | Compose popup/list, keyboard and IME aware |
-| formatter and smart Enter | language formatting + command handler | transactional edits against document version |
-| bracket/word/line operations | commands + language helpers | native Compose gestures and command routing |
+| text model, edits, cursor, selection, undo/redo | document + session + commands | delegate bounded-window widget behavior to Sora CodeEditor; Piece Tree remains authoritative for large documents |
+| language, analyzer, tokenizer, styles | language session + syntax tokens | attach supported Sora Language providers to CodeEditor; keep ATS/ZeroStudio analysis version-bound |
+| completion and symbol completion | language completion | use Sora CodeEditor completion components where supported; do not build a parallel completion widget |
+| formatter and smart Enter | language formatting + command handler | use Sora formatter/input hooks only where bounded-window and document-version semantics are preserved |
+| bracket/word/line operations | commands + language helpers | delegate built-in widget behavior to CodeEditor; route document-wide commands through EditorSession |
 | diagnostics and highlights | diagnostics + decorations | versioned overlay model rendered in Compose |
-| folding and minimap | viewport/decorations extensions | native Compose layout/rendering, not Sora View components |
-| theme, typography and editor settings | EditorConfiguration + presentation theme | Material 3 color roles and Compose typography |
-| text action window / magnifier / handles | selection and action contracts | native Compose selection handles and contextual toolbar |
+| folding and minimap | viewport/decorations extensions | expose only capabilities actually supported by the selected Sora widget version; implement remaining overlays as separate extensions |
+| theme, typography and editor settings | EditorConfiguration + presentation theme | map supported settings through EditorWidgetConfiguration and the raw CodeEditor callback |
+| text action window / magnifier / handles | selection and action contracts | use Sora's existing selection handles, magnifier and action components |
 
 This table is an audit checklist, not a claim that every row has already been implemented.
 
