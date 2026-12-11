@@ -52,7 +52,7 @@ The current `feat/sora-codeeditor-compose-api` branch adds a production input-co
 - Commit, composing and paste event payloads are immutable `String` values. Key repeat counts, delete lengths, IME selection indices, pointer IDs and finite pointer coordinates are validated at construction.
 - The input handler contract explicitly requires serialized state mutation and ordered composition processing; invalid input must be rejected before partial document mutation.
 - Added focused input-contract tests for multi-cursor state, IME boundaries, stale composition, pointer identity/coordinates and key repeat counts.
-- Added `DefaultEditorFacade` contract tests for append, atomic full-content replacement, optimistic version conflict behavior, Unicode-word selection, and owned versus borrowed resource closure.
+- Added `DefaultEditorFacade` contract tests for append, atomic full-content replacement, optimistic version conflict behavior, word-boundary selection, and owned versus borrowed resource closure.
 
 **Validation status:** source and test files were reviewed against the current public interfaces and JUnit 4.13.2 dependency. No GitHub Actions run or local Gradle execution is available for these commits yet. Do not treat this increment as build-verified until `./gradlew :editor-core:editor-api:testDebugUnitTest` completes successfully.
 
