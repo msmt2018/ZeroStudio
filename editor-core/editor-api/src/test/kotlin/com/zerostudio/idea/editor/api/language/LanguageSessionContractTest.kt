@@ -44,7 +44,7 @@ class LanguageSessionContractTest {
       prepareRename = true,
     )
 
-    LanguageFeature.entries.forEach { feature ->
+    enumValues<LanguageFeature>().forEach { feature ->
       assertTrue("Expected $feature to be advertised", capabilities.supports(feature))
     }
     assertFalse(LanguageCapabilities().supports(LanguageFeature.CODE_COMPLETION))
