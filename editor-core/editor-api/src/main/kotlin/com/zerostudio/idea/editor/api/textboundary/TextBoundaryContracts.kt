@@ -47,11 +47,11 @@ private fun String.isWellFormedUtf16(): Boolean {
   while (index < length) {
     val current = this[index]
     when {
-      current.isHighSurrogate() -> {
-        if (index + 1 >= length || !this[index + 1].isLowSurrogate()) return false
+      Character.isHighSurrogate(current) -> {
+        if (index + 1 >= length || !Character.isLowSurrogate(this[index + 1])) return false
         index += 2
       }
-      current.isLowSurrogate() -> return false
+      Character.isLowSurrogate(current) -> return false
       else -> index++
     }
   }
@@ -123,6 +123,9 @@ class TextSegmentationResult(
         }
         require(continuationOffset.byteOffset > requestedRange.start.byteOffset)
         require(continuationOffset.byteOffset <= requestedRange.end.byteOffset)
+        require(this.segments.all { it.range.end.byteOffset <= continuationOffset.byteOffset }) {
+          "Segments must not extend beyond the continuation offset"
+        }
       }
     }
   }
@@ -353,11 +356,11 @@ class TextObjectResult(
       requestedOffset.byteOffset in
         selection.range.start.byteOffset..selection.range.end.byteOffset
     }) { "Every text-object selection must contain the requested caret offset" }
-    require(this.selections.zipWithNext().all { (left, right) ->
-      left.range.length <= right.range.length ||
-        (left.range.length == right.range.length &&
-          left.range.start.byteOffset <= right.range.start.byteOffset)
-    }) { "Text-object selections must be ordered from inner to outer" }
+    require(this.selections.zipWithNext().all { (inner, outer) ->
+      inner.range.start.byteOffset >= outer.range.start.byteOffset &&
+        inner.range.end.byteOffset <= outer.range.end.byteOffset &&
+        inner.range.length <= outer.range.length
+    }) { "Text-object selections must be nested and ordered from inner to outer" }
   }
 }
 
