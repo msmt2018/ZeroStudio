@@ -76,7 +76,7 @@ class ActionDispatcher(
       "timeoutMillis must be positive when supplied"
     }
     val handler = registry.find(request.actionId) ?: throw ActionNotRegisteredException(request.actionId)
-    val task = ActionTask(request, owner.id)
+    val task = ActionTask(request, handler.definition.providerId, owner.id)
     val key = ActionExecutionKey(request.actionId, request.context.id, owner.id)
     val admission = taskRegistry.admit(task, key, concurrency)
 
