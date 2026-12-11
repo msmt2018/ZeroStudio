@@ -14,8 +14,18 @@ import com.zerostudio.idea.actions.core.state.ActionState
  * without mutating the ActionDefinition or retaining UI state. It may suspend, and must propagate
  * CancellationException. Implementations must not retain Activity, Fragment, View or Compose hosts.
  */
+enum class ActionEvaluationCachePolicy {
+  /** Default: evaluate on every resolution because state may depend on external mutable systems. */
+  NEVER,
+  /** Safe only when all evaluate() dependencies are represented by ActionContext.revision. */
+  CONTEXT_REVISION,
+}
+
 interface ActionHandler {
   val definition: ActionDefinition
+
+  val evaluationCachePolicy: ActionEvaluationCachePolicy
+    get() = ActionEvaluationCachePolicy.NEVER
   suspend fun evaluate(context: ActionContext): ActionState
   suspend fun execute(request: ActionExecutionRequest): ActionResult
 
