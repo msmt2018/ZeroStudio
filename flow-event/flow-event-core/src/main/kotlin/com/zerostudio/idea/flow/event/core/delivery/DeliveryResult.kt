@@ -12,5 +12,6 @@ public sealed interface DeliveryResult {
 public enum class RejectionReason {
   CLOSED,
   BUFFER_FULL,
+  PUBLISH_IN_PROGRESS,
   INVALID_SCOPE,
 }
