@@ -1,6 +1,8 @@
 package com.zerostudio.idea.editorcore.sora.language
 
 import android.os.Bundle
+import com.zerostudio.idea.editor.api.language.EditorNewlineEdit
+import com.zerostudio.idea.editor.api.language.EditorSymbolPair
 import io.github.rosemoe.sora.lang.Language
 import io.github.rosemoe.sora.lang.analysis.AnalyzeManager
 import io.github.rosemoe.sora.lang.completion.CompletionPublisher
@@ -22,8 +24,8 @@ class SoraLanguageFeatureAdapterTest {
   fun readsSingleCharacterPairsWithoutCodeEditor() {
     val adapter = SoraLanguageFeatureAdapter(TestLanguage(SymbolPairMatch.DefaultSymbolPairs()))
 
-    assertEquals(SoraSymbolPair("(", ")"), adapter.symbolPairFor('('))
-    assertEquals(SoraSymbolPair("{", "}"), adapter.symbolPairFor('{'))
+    assertEquals(EditorSymbolPair("(", ")"), adapter.symbolPairFor('('))
+    assertEquals(EditorSymbolPair("{", "}"), adapter.symbolPairFor('{'))
     assertNull(adapter.symbolPairFor('x'))
   }
 
@@ -36,14 +38,14 @@ class SoraLanguageFeatureAdapterTest {
     val adapter = SoraLanguageFeatureAdapter(TestLanguage(pairs))
 
     assertEquals(
-      listOf(SoraSymbolPair("->", "")),
+      listOf(EditorSymbolPair("->", "")),
       adapter.symbolPairsEndingWith('>'),
     )
     assertEquals(
-      listOf(SoraSymbolPair("::", "")),
+      listOf(EditorSymbolPair("::", "")),
       adapter.symbolPairsEndingWith(':'),
     )
-    assertEquals(emptyList<SoraSymbolPair>(), adapter.symbolPairsEndingWith('x'))
+    assertEquals(emptyList<EditorSymbolPair>(), adapter.symbolPairsEndingWith('x'))
   }
 
   @Test
@@ -63,7 +65,7 @@ class SoraLanguageFeatureAdapterTest {
     )
 
     assertEquals(2, adapter.indentationAdvance(Content("  value"), line = 0, column = 2))
-    assertEquals(true, adapter.usesTabs())
+    assertEquals(true, adapter.usesTabs)
   }
 
   @Test
@@ -77,8 +79,7 @@ class SoraLanguageFeatureAdapterTest {
 
     val result = adapter.newlineEdit(windowText = "abc", cursorUtf16 = 1, tabSize = 4)
 
-    assertEquals(SoraNewlineEdit("\n  ", shiftLeft = 1), result)
-    assertEquals(2, result?.cursorUtf16Offset)
+    assertEquals(EditorNewlineEdit("\n  ", cursorUtf16Offset = 2), result)
   }
 
   @Test
