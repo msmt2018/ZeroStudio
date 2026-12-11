@@ -58,7 +58,7 @@ Feature Providers
                          |
        +-----------------+-------------------+
        |                 |                   |
- Compose Material3   Legacy Android       Automation /
+ Compose Material3   Android Host         Automation /
  Renderer            View/Menu Adapter    Tests / Shortcuts
        |
  Navigation Host Integration
@@ -75,7 +75,7 @@ Feature Providers
 | `:core:actions:core` | 纯 Kotlin 契约、Registry、Resolver、Tree、Dispatcher、Task 模型 | Kotlin、Coroutines Core |
 | `:core:actions:android` | Android Context/资源/Intent/系统能力适配 | AndroidX Core 等 |
 | `:core:actions:compose` | Compose Runtime、Foundation、Material3 Renderer 与 Compose Navigation Host | actions-core、Compose |
-| `:core:actions:legacy` | 旧 Menu、View、Drawable、Fragment Navigation 适配 | actions-core、Android UI |
+| `:core:actions:android-host` | 基于新契约的 Android Menu、View 内容、资源和 Fragment Host | actions-core、Android UI |
 | `:core:actions:testing` | Fake Registry、Fake Host、测试 DSL、测试规则 | actions-core、测试库 |
 
 实际拆分必须先检查现有 Gradle catalog、模块命名和消费者依赖。若一次拆分风险过高，先保持单模块、按 package 分层，随后再拆。
@@ -91,7 +91,7 @@ Feature Providers
 - `ActionTaskId`：一次执行实例身份。
 - `ActionContextId`：Project/Editor/Window 等运行上下文身份。
 
-所有身份都以字符串或强类型包装类表达；不能使用 `String.hashCode()` 作为业务唯一标识。Android Menu 的整数 ID 只在 Legacy Adapter 内分配并维护映射。
+所有身份都以字符串或强类型包装类表达；不能使用 `String.hashCode()` 作为业务唯一标识。Android Menu 的整数 ID 只由 Android Menu Renderer 分配并维护映射，Core 身份始终使用 ActionId。
 
 ### 4.2 ActionDefinition（不可变定义）
 
@@ -759,7 +759,7 @@ Renderer 规则：
 - Navigation：Compose Screen 生命周期、SavedState、ViewModelStore、进程恢复、Predictive Back、结果返回。
 - Stress：大量 Action、频繁注册注销、多 Editor Session、并发任务、Provider 热卸载。
 - Benchmark：注册/查询/解析/搜索/渲染/重组/内存。
-- Compatibility：旧调用方通过 Legacy Adapter 的行为回归。
+- Android Host Integration：新契约在 Menu、View 内容和 Fragment Host 中的行为回归。
 
 测试必须覆盖成功、失败、取消、超时、重复触发、页面销毁、项目关闭、无权限、离线、资源缺失和恢复失败。
 
@@ -772,25 +772,25 @@ Renderer 规则：
 - 插件不能直接获取宿主 Activity/Editor 内部对象；通过最小化服务接口授权。
 - 导航参数必须校验类型、大小和可序列化范围。
 
-## 19. 兼容与迁移原则
+## 19. 旧 API 的整体替换原则
 
-旧 API 保留在 Legacy Adapter 中，按调用方逐个迁移：
+旧 Action API 不进入新架构，也不保留兼容包装。每个功能域必须在同一迁移批次内完成新契约、调用方改写和回归验证；新入口验证完成后，直接删除对应旧源码与不再需要的依赖。
 
 - ActionItem → ActionDefinition + ActionHandler + ActionState
-- ActionData → ActionContext / typed arguments
+- ActionData → ActionContext / ActionParameters
 - ActionMenu → ActionGroupDefinition / ActionTree
 - ActionsRegistry → ActionRegistry
-- DefaultActionsRegistry → DefaultActionRegistry + Dispatcher
+- DefaultActionsRegistry → DefaultActionRegistry + ActionDispatcher
 - ActionStyle → ActionPresentationStyle / Theme Tokens
 - FillMenuParams → ActionQuery / SurfaceRequest
 - OnActionClickListener → ActionDispatcher
 - SidebarActionItem → NavigationAction + DestinationDefinition
-- FragmentNavigatorDestinationBuilder → Fragment Host Adapter
-- createActionView → Compose Custom Content Adapter 或 Legacy View Adapter
-- Drawable → IconSpec
+- FragmentNavigatorDestinationBuilder → Navigation Host contract + Fragment Host implementation
+- createActionView → typed Action Content descriptor + host-owned content factory
+- Drawable → IconSpec + platform icon resolver
 - `requiresUIThread` → ExecutionPolicy / Host Effect
 
-不允许只改 core/actions 后就删除旧类。必须先迁移并验证所有消费者，再删除 Legacy API。
+Android Menu、View、Drawable 和 Fragment 可以继续作为平台呈现/Host 技术，但只能消费新契约；不得复用旧 ActionItem、ActionData、Registry 或其兼容包装。
 
 ## 20. 决策记录与待验证项
 
