@@ -246,14 +246,18 @@ class InMemoryEventBusTest {
     bus.publish(topic, Signal(1), metadata(scope))
     received.await()
     bus.publish(topic, Signal(2), metadata(scope))
-    val blockedPublisher = launch { bus.publish(topic, Signal(3), metadata(scope)) }
+    // One event may be in the rendezvous hand-off to the downstream collector while the
+    // configured SharedFlow buffer independently retains one additional event.
+    assertTrue(bus.publish(topic, Signal(3), metadata(scope)) is DeliveryResult.Accepted)
+
+    val blockedPublisher = launch { bus.publish(topic, Signal(4), metadata(scope)) }
     yield()
     assertTrue(blockedPublisher.isActive)
 
     blockedPublisher.cancelAndJoin()
     assertEquals(
       DeliveryResult.Rejected(RejectionReason.BUFFER_FULL),
-      bus.tryPublish(topic, Signal(4), metadata(scope)),
+      bus.tryPublish(topic, Signal(5), metadata(scope)),
     )
 
     collector.cancelAndJoin()
