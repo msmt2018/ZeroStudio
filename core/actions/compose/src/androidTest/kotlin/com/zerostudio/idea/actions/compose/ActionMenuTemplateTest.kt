@@ -16,6 +16,8 @@ import com.zerostudio.idea.actions.compose.catalog.ActionTemplateId
 import com.zerostudio.idea.actions.compose.templates.menu.ActionMenuTemplate
 import com.zerostudio.idea.actions.compose.templates.menu.CheckboxMenu
 import com.zerostudio.idea.actions.compose.templates.menu.CheckboxMenuSelectAllState
+import com.zerostudio.idea.actions.compose.templates.menu.GroupedMenu
+import com.zerostudio.idea.actions.compose.templates.menu.StandardDropdownMenu
 import com.zerostudio.idea.actions.compose.templates.menu.ActionMenuTemplateKind
 import com.zerostudio.idea.actions.compose.templates.menu.validateActionMenuTemplate
 import com.zerostudio.idea.actions.core.model.ActionContextId
@@ -64,9 +66,8 @@ class ActionMenuTemplateTest {
 
         composeRule.setContent {
             MaterialTheme {
-                ActionMenuTemplate(
+                CheckboxMenu(
                     snapshot = snapshot(node),
-                    kind = ActionMenuTemplateKind.CHECKBOX,
                     expanded = true,
                     onDismissRequest = { dismissals++ },
                     onAction = { invocations++ },
@@ -191,9 +192,8 @@ class ActionMenuTemplateTest {
         )
         composeRule.setContent {
             MaterialTheme {
-                ActionMenuTemplate(
+                StandardDropdownMenu(
                     snapshot = snapshot(contextOnly),
-                    kind = ActionMenuTemplateKind.STANDARD,
                     expanded = true,
                     onDismissRequest = {},
                     onAction = {},
@@ -221,9 +221,8 @@ class ActionMenuTemplateTest {
         )
         composeRule.setContent {
             MaterialTheme {
-                ActionMenuTemplate(
+                GroupedMenu(
                     snapshot = snapshot(nodes),
-                    kind = ActionMenuTemplateKind.GROUPED,
                     expanded = true,
                     onDismissRequest = {},
                     onAction = {},
