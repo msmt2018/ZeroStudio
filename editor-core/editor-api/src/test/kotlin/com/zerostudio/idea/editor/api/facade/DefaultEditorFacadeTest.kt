@@ -208,6 +208,17 @@ class DefaultEditorFacadeTest {
   }
 
   @Test
+  fun sessionStateAlwaysReflectsLatestStateFlowValue() {
+    val session = FakeSession(FakeDocument("content"))
+    val viewport = EditorViewportState(firstVisibleVisualLine = 3L, lastVisibleVisualLine = 8L)
+
+    session.updateViewport(viewport)
+
+    assertEquals(viewport, session.state.viewport)
+    assertEquals(session.stateFlow.value, session.state)
+  }
+
+  @Test
   fun facadeCloseReleasesOwnedSessionAndDocument() {
     val document = FakeDocument("content")
     val session = FakeSession(document)
@@ -483,7 +494,6 @@ class DefaultEditorFacadeTest {
       ),
     )
     override val stateFlow: StateFlow<EditorState> = mutableState
-    override val state: EditorState get() = mutableState.value
     override val language: LanguageSession? = null
     var closed: Boolean = false
       private set
