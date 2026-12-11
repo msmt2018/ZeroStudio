@@ -230,6 +230,37 @@ class InMemoryEventBusTest {
   }
 
   @Test
+  fun cancellingBackpressuredPublisherReleasesPartitionMutex() = runBlocking {
+    val bus = InMemoryEventBus(BufferPolicy(capacity = 1))
+    val topic = EventTopic.of<Signal>("test.publisher-cancellation")
+    val scope = ScopeId("workspace:publisher-cancellation")
+    val received = CompletableDeferred<Unit>()
+    val collector = launch {
+      bus.events(topic, scope).collect {
+        received.complete(Unit)
+        awaitCancellation()
+      }
+    }
+    awaitSubscribers(bus, topic, scope)
+
+    bus.publish(topic, Signal(1), metadata(scope))
+    received.await()
+    bus.publish(topic, Signal(2), metadata(scope))
+    val blockedPublisher = launch { bus.publish(topic, Signal(3), metadata(scope)) }
+    yield()
+    assertTrue(blockedPublisher.isActive)
+
+    blockedPublisher.cancelAndJoin()
+    assertEquals(
+      DeliveryResult.Rejected(RejectionReason.BUFFER_FULL),
+      bus.tryPublish(topic, Signal(4), metadata(scope)),
+    )
+
+    collector.cancelAndJoin()
+    bus.close()
+  }
+
+  @Test
   fun subscriptionHandleCancelsOnlyItsCollection() = runBlocking {
     val bus = InMemoryEventBus()
     val topic = EventTopic.of<Signal>("test.subscription-handle")
