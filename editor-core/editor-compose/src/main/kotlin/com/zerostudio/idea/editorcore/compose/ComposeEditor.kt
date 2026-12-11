@@ -9,6 +9,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.isCtrlPressed
@@ -18,11 +19,11 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontFamily
+import com.zerostudio.idea.editorcore.sora.language.SoraLanguageFeatureAdapter
 import kotlinx.coroutines.launch
 
 /**
@@ -30,6 +31,8 @@ import kotlinx.coroutines.launch
  *
  * The authoritative text and edit history live in [ComposeEditorState]'s EditorDocument.
  * This composable never materializes the entire document and does not embed a Sora View.
+ * Sora is optional and supplies only bounded language editing rules; its renderer, input pipeline,
+ * analyzer and syntax-highlighting engines are not used.
  */
 @Composable
 fun ComposeEditor(
@@ -43,8 +46,12 @@ fun ComposeEditor(
     lineHeight = 20.sp,
   ),
   cursorBrush: SolidColor = SolidColor(Color.Black),
+  languageFeatures: SoraLanguageFeatureAdapter? = null,
+  tabSize: Int = 4,
 ) {
+  require(tabSize in 1..16) { "tabSize must be between 1 and 16" }
   val scope = rememberCoroutineScope()
+  val effectiveReadOnly = readOnly || state.isReadOnly
 
   LaunchedEffect(state) {
     state.open()
@@ -64,7 +71,9 @@ fun ComposeEditor(
         modifier = Modifier
           .fillMaxSize()
           .onPreviewKeyEvent { event ->
-            if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+            if (event.type != KeyEventType.KeyDown || effectiveReadOnly) {
+              return@onPreviewKeyEvent false
+            }
             val commandPressed = event.isCtrlPressed || event.isMetaPressed
             when {
               commandPressed && event.key == Key.Z && event.isShiftPressed -> {
@@ -79,10 +88,39 @@ fun ComposeEditor(
                 scope.launch { state.redo() }
                 true
               }
+              !commandPressed && !event.isShiftPressed && event.key == Key.Enter -> {
+                val current = state.value
+                if (!current.selection.collapsed) {
+                  false
+                } else {
+                  val newline = languageFeatures?.newlineEdit(
+                    windowText = current.text,
+                    cursorUtf16 = current.selection.start,
+                    tabSize = tabSize,
+                  )
+                  if (newline == null) {
+                    false
+                  } else {
+                    scope.launch {
+                      state.replaceSelection(newline.text, newline.cursorUtf16Offset)
+                    }
+                    true
+                  }
+                }
+              }
+              !commandPressed && event.key == Key.Tab -> {
+                val indent = if (languageFeatures?.usesTabs() == true) {
+                  "\t"
+                } else {
+                  " ".repeat(tabSize)
+                }
+                scope.launch { state.replaceSelection(indent) }
+                true
+              }
               else -> false
             }
           },
-        readOnly = readOnly || state.isReadOnly,
+        readOnly = effectiveReadOnly,
         textStyle = textStyle,
         cursorBrush = cursorBrush,
         keyboardOptions = KeyboardOptions(
