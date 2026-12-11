@@ -75,7 +75,7 @@ class ActionTreeResolver(
       EvaluatedAction(actionDefinition, handler.evaluate(context))
     } catch (cancelled: CancellationException) {
       throw cancelled
-    } catch (failure: Throwable) {
+    } catch (failure: Exception) {
       failures[actionId] = ActionEvaluationFailure(
         actionId = actionId,
         message = failure.message?.takeIf(String::isNotBlank) ?: failure::class.java.simpleName,
@@ -101,6 +101,7 @@ class ActionTreeResolver(
     val result = ArrayList<ResolvedActionTreeNode>(nodes.size)
     nodes.sortedWith(
       compareBy<ActionTreeNode> { effectiveOrder(it, outcomes) }
+        .thenByDescending { effectivePriority(it, outcomes) }
         .thenBy { it.id.value }
     ).forEach { node ->
       when (node) {
@@ -122,11 +123,14 @@ class ActionTreeResolver(
             GroupVisibilityPolicy.NEVER -> false
           }
           if (!visible) return@forEach
-          val enabledChildren = children.count(::isEnabledNode)
+          val actionableChildren = children.filterNot {
+            it is ResolvedActionTreeNode.Separator || it is ResolvedActionTreeNode.Header
+          }
+          val enabledChildren = actionableChildren.count(::isEnabledNode)
           val enabled = when (node.enabledPolicy) {
             GroupEnabledPolicy.WHEN_ANY_CHILD_ENABLED -> enabledChildren > 0
             GroupEnabledPolicy.WHEN_ALL_CHILDREN_ENABLED ->
-              children.isNotEmpty() && enabledChildren == children.size
+              actionableChildren.isNotEmpty() && enabledChildren == actionableChildren.size
             GroupEnabledPolicy.ALWAYS -> true
             GroupEnabledPolicy.NEVER -> false
           }
@@ -155,6 +159,11 @@ class ActionTreeResolver(
   ): Int =
     node.order ?: if (node is ActionNode) outcomes[node.actionId]?.definition?.order ?: 0 else 0
 
+  private fun effectivePriority(
+    node: ActionTreeNode,
+    outcomes: Map<ActionId, EvaluatedAction?>,
+  ): Int = if (node is ActionNode) outcomes[node.actionId]?.definition?.priority ?: 0 else 0
+
   private fun isEnabledNode(node: ResolvedActionTreeNode): Boolean =
     when (node) {
       is ResolvedActionTreeNode.Action -> node.state.enabled && !node.state.loading
@@ -174,7 +183,9 @@ class ActionTreeResolver(
         result += node
       }
     }
-    while (result.lastOrNull() is ResolvedActionTreeNode.Separator) {
+    while (result.lastOrNull() is ResolvedActionTreeNode.Separator ||
+      result.lastOrNull() is ResolvedActionTreeNode.Header
+    ) {
       result.removeAt(result.lastIndex)
     }
     return result
