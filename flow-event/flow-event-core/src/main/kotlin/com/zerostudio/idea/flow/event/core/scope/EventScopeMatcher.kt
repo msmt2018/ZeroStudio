@@ -17,21 +17,22 @@ public fun interface EventScopeMatcher {
      */
     public fun sameOrDescendant(parentOf: (ScopeId) -> ScopeId?): EventScopeMatcher =
       EventScopeMatcher { event, subscription ->
-        if (event.id == subscription.id) {
-          true
-        } else {
-          val visited = HashSet<ScopeId>()
-          var cursor: ScopeId? = event.parentId
-          var matched = false
-          while (cursor != null && visited.add(cursor)) {
-            if (cursor == subscription.id) {
-              matched = true
-              break
-            }
-            cursor = parentOf(cursor)
-          }
-          matched
-        }
+        event.id == subscription.id ||
+          hasAncestor(event.parentId, subscription.id, parentOf)
       }
   }
+}
+
+private fun hasAncestor(
+  initialParentId: ScopeId?,
+  targetId: ScopeId,
+  parentOf: (ScopeId) -> ScopeId?,
+): Boolean {
+  val visited = HashSet<ScopeId>()
+  var cursor = initialParentId
+  while (cursor != null && visited.add(cursor)) {
+    if (cursor == targetId) return true
+    cursor = parentOf(cursor)
+  }
+  return false
 }
