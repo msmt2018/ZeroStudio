@@ -167,6 +167,38 @@ class ScreenNavigatorTest {
   }
 
   @Test
+  fun backStackCapacityRejectsAdditionalEntriesAndOversizedRestore() = runBlocking {
+    val first = destination("editor.first")
+    val second = destination("editor.second")
+    val (registry, host, normalNavigator) = setup(first, second)
+    normalNavigator.navigate(NavigationRequest(first.id))
+    normalNavigator.navigate(NavigationRequest(second.id))
+    val saved = normalNavigator.snapshots.value
+    val boundedNavigator = ScreenNavigator(
+      hostId,
+      registry,
+      hostRegistry(host),
+      maxBackStackEntries = 1,
+    )
+
+    val restore = boundedNavigator.restore(saved)
+    assertTrue(restore is NavigationResult.BackStackLimitReached)
+
+    val singleEntryNavigator = ScreenNavigator(
+      hostId,
+      registry,
+      hostRegistry(host),
+      maxBackStackEntries = 1,
+    )
+    val firstResult = singleEntryNavigator.navigate(NavigationRequest(first.id))
+    val overflow = singleEntryNavigator.navigate(NavigationRequest(second.id))
+
+    assertTrue(firstResult is NavigationResult.Navigated)
+    assertTrue(overflow is NavigationResult.BackStackLimitReached)
+    assertEquals(1, singleEntryNavigator.snapshots.value.entries.size)
+  }
+
+  @Test
   fun concurrentNavigationRequestsAreSerialized() = runBlocking {
     val first = destination("editor.first")
     val second = destination("editor.second")
