@@ -1,6 +1,6 @@
 # ZeroStudio Flow Event — 全场景开发计划与源码地图
 
-> 状态：规划基线（尚未实现）
+> 状态：P1 Core 开发中；实现进度、源码差异与验证门槛以第 13 节为准。
 > 目标：为 ZeroStudio 建立统一、强类型、可组合、可观测、可测试的 Kotlin Flow 事件基础设施，覆盖 IDE 当前业务与未来扩展场景。
 > 约束：简单场景保持简单；复杂场景按需引入隔离、背压、顺序、持久化和恢复能力。事件系统不替代 UI 回调、Repository、数据库事务、任务执行器或 IPC。
 
@@ -743,7 +743,7 @@ include(
 
 - P0 审计基线已通过 PR #593 合并；审计报告仍保留本地完整 checkout 的 exhaustive ripgrep、生成索引/依赖扫描、逐调用点生命周期运行验证及主工程基线构建等未完成项。GitHub Code Search 不能替代这些本地验证。
 - P1 flow-event-core 已在专属分支 feat/flow-event-p1-core 建立 Kotlin/JVM 模块并注册到 settings.gradle.kts，复用 Version Catalog 的 Coroutines 依赖和 BuildConfig Java toolchain。
-- 已实现强类型 Event/Topic（topic ID 绑定事件类与 schemaVersion）、不可变 Envelope/Metadata、EventId/EventSequence/EventVersion/EventOrigin 值类型、EventScopeId 规范 value class（model.ScopeId 兼容别名）、运行时 payload/envelope/metadata 校验、scope 分区 SharedFlow 广播、有界 SUSPEND 背压、非阻塞发布结果、分区内串行发布与连续序列、关闭时释放上游订阅及阻塞发布者。
+- 已实现强类型 Event/Topic（topic ID 绑定事件类与 schemaVersion）、不可变 Envelope/Metadata、EventId/EventSequence/EventVersion/EventOrigin 值类型、EventScopeId 规范 value class（model.ScopeId 兼容别名）、运行时 payload/envelope/metadata 校验、scope 分区 SharedFlow 广播、有界 SUSPEND 背压、非阻塞发布结果、分区内串行发布与连续序列、关闭时释放上游订阅及阻塞发布者。EventId 与 EventSequence 已按源码地图拆分为独立文件；EventIdentity.kt 仅保留 CorrelationId、CausationId 和 ScopeId 兼容别名。
 - 已补充 EventScope/EventScopeId/EventScopeType/EventScopeMatcher、EventDispatcher/EventDispatchers、SubscriberFailure/ErrorHandler、SubscriptionOptions、SubscriptionRegistry 和受父 Job 管理的 subscribe API；EventScopeId 是 scope 包中的规范 value class；model.ScopeId 保留为兼容类型别名，避免重复的作用域标识模型，同时按源码地图拆分 scope 文件；新增对应 scope/registry/subscriber contract tests。
 - 已补充 stream API：SharedEventStream（共享广播与显式背压）、StateEventStream（原子状态更新）、ChannelEventStream（多消费者竞争式工作队列）及 EventStreamFactory；新增对应流语义测试。共享广播明确不是逐消费者隔离队列，Channel 明确不是广播或持久队列。
 - InMemoryEventBus 已改为按 collection 创建分区、通过 operation lease 保证并发安全，并在最后一个 collector/operation 退出后回收 SharedFlow 分区；序列计数在分区空闲回收后保留。Bus close 直接取消受控 upstream Job 集合，不再为每个订阅额外启动 close-watcher 协程；activeUpstreamCount 用于验证关闭清理。发布路径优先使用 tryEmit 完成无挂起快速接纳；缓冲满时才创建受控 emission child，并与 bus close signal 竞争，关闭仅取消该内部 emission child、返回 CLOSED，不取消调用者作用域。Scope 所有者可在所有子订阅与发布操作结束后调用 releaseScope 清除序列元数据，释放成功后不得复用该 ScopeId。 分区数与保留序列计数均提供诊断读取；close 前创建但尚未 collect 的 Flow，在 close 后 collect 时正常完成而不重新分配分区。
@@ -753,4 +753,4 @@ include(
 - CI run #90（SHA 8ef7a5a8）执行了 56 项测试，其中 2 项失败：慢消费者背压下 close 未释放挂起发布者；fatal dispatcher 测试错误地依赖 CoroutineExceptionHandler 回调观察 Error。前者已改为 close signal + 可取消的内部 emission child，并为常见非阻塞发布增加 tryEmit 快速路径；后者改为验证失败订阅终止、注册表释放、兄弟订阅与父作用域不受影响。CI run #98 在 checkout 阶段被取消，未执行 Gradle；上述修复及 scope 源码地图调整后的当前 HEAD 仍须完整 test/check。当前 PR #594 仍为 Draft。P1 尚未 phase-complete：需在当前 HEAD 上完成仓库 Gradle 验证，补齐分区回收与 close/publish/subscribe 竞态压力测试，并完成 API/文档审查。P0 剩余验证门槛未关闭前，不得将 PR 标记 Ready 或启动 P2。
 - 尚未实现：business contracts、Android Lifecycle/Compose adapters、Editor incremental protocol、durable/ACK/retry/replay、per-consumer isolated queues、diagnostics/benchmark 和旧 EventBus 迁移。
 
-下一步：先验证新增 P1 Core 测试与并发边界；并行关闭 P0 剩余本地审计和构建基线任务。P1 完成后再从更新后的 main 建立 P2 分支。不得提前批量生成 18 个业务域空壳或迁移旧业务。
+下一步：继续补齐 P1 delivery 源码地图，先定义并落实 DeliveryMode、OverflowPolicy、BackpressurePolicy、ReliabilityLevel 与 EventDeliveryOptions 的一致语义，再将选项接入 SharedEventStream/InMemoryEventBus 的实际接纳路径并覆盖组合、边界和并发测试；同时验证当前 HEAD 的仓库 Gradle test/check，并行关闭 P0 剩余本地审计和构建基线任务。P1 完成后再从更新后的 main 建立 P2 分支。不得提前批量生成 18 个业务域空壳或迁移旧业务。
