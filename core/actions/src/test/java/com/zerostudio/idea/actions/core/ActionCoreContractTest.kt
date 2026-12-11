@@ -7,6 +7,7 @@ import com.zerostudio.idea.actions.core.definition.ActionExecutionRequest
 import com.zerostudio.idea.actions.core.definition.ActionHandler
 import com.zerostudio.idea.actions.core.definition.ActionResult
 import com.zerostudio.idea.actions.core.definition.ActionText
+import com.zerostudio.idea.actions.core.identity.ActionContextId
 import com.zerostudio.idea.actions.core.identity.ActionId
 import com.zerostudio.idea.actions.core.identity.ActionProviderId
 import com.zerostudio.idea.actions.core.registry.DefaultActionRegistry
@@ -42,7 +43,7 @@ class ActionCoreContractTest {
     @Test
     fun contextDefensivelyCopiesAttributeMap() {
         val source = linkedMapOf("selection.length" to ActionValue.Integer(3))
-        val context = ActionContextSnapshot(applicationId = "zerostudio", attributes = source)
+        val context = ActionContextSnapshot(applicationId = "zerostudio", contextId = ActionContextId("editor.main"), attributes = source)
         source["selection.length"] = ActionValue.Integer(99)
         assertEquals(ActionValue.Integer(3), context["selection.length"])
         assertThrows(UnsupportedOperationException::class.java) {
