@@ -197,7 +197,7 @@ class DefaultEditorFacade(
       val end = normalizeOffset(snapshot, range.end)
       return if (start.byteOffset <= end.byteOffset) TextRange(start, end) else TextRange(end, start)
     } finally {
-      snapshot.close()
+      releaseSnapshot(snapshot)
     }
   }
 
@@ -259,7 +259,6 @@ class DefaultEditorFacade(
   ): Boolean = isValidPosition(TextCoordinate(line, column, encoding), allowColumnEqual)
 
   override suspend fun append(text: CharSequence): Long {
-    checkOpen()
     val value = text.toString()
     val snapshot = openSnapshot()
     try {
