@@ -102,6 +102,25 @@ class EditorInputContractsTest {
   }
 
   @Test
+  fun rejectsNegativePointerIdentity() {
+    assertThrows(IllegalArgumentException::class.java) {
+      EditorInputEvent.PointerDown(
+        pointerId = -1L,
+        xPx = 0f,
+        yPx = 0f,
+        kind = PointerKind.TOUCH,
+      )
+    }
+  }
+
+  @Test
+  fun rejectsInactiveCompositionWithRetainedText() {
+    assertThrows(IllegalArgumentException::class.java) {
+      ImeCompositionState(composingText = "stale", isActive = false)
+    }
+  }
+
+  @Test
   fun rejectsNegativeKeyRepeatCount() {
     assertThrows(IllegalArgumentException::class.java) {
       KeyStroke(keyCode = 29, repeatCount = -1)
