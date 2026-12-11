@@ -139,7 +139,7 @@ core/actions/compose/
 | `theme/ActionTheme.kt` | renderer-neutral tokens 到 MaterialTheme ColorScheme/Typography/Shape 的映射 | 已写入，待 Android 编译和视觉验证 |
 | `ActionIconContent.kt` | typed host icon resolver routes 与 Compose content contract | 已写入，待集成验证 |
 | `ActionIconContentRegistry.kt` | copy-on-write resolver snapshot、duplicate rejection、generation-safe unregister、close 与 accessible fallback | 已写入，待 Android 编译和 instrumentation 验证 |
-| `ActionIconContentRegistryTest.kt` | resolver dispatch、missing-route fallback、duplicate key 与 handle 生命周期测试 | 已写入，待 instrumentation 执行 |
+| `ActionIconContentRegistryTest.kt` | resolver dispatch、missing-route fallback、duplicate key、generation handle 幂等及动态注册/注销触发 Compose 重组 | 已写入，待 instrumentation 执行 |
 | `ActionInvoker.kt` | 显式 TaskOwner/Context/Policy/Parameters 到 ActionDispatcher 的入口 | 已写入，待生命周期集成验证 |
 | `ActionButton.kt` | FilledTonalButton 与 IconButton 的 Action 状态适配 | 已写入，待 UI 验证 |
 | `ActionListItem.kt` | 列表项可见/禁用/选中/加载/进度/辅助文本/徽标/语义 | 已写入，含 instrumentation tests |
@@ -149,6 +149,7 @@ core/actions/compose/
 | `ActionSelectionToolbar.kt` | Selection surface 的工具栏适配 | 已写入，待 UI 验证 |
 | `ActionNavigationRail.kt` | Navigation surface 的 Material3 Rail 适配 | 已写入，待 UI 验证 |
 | `ActionCommandPalette.kt` | context/tree/registry/provider revision 感知的多词搜索与限量结果 | 已写入，待 UI 验证 |
+| `ActionCommandPaletteTest.kt` | 多词匹配 title/keywords 并排除非匹配项 | 已写入；上一轮 CI test source compilation 暴露 assertion API 错误，已修复为 collection assertion，待重新验证 |
 | `ActionDialog.kt` | Dialog 容器和 ConfirmationRequest 呈现 | 已写入，待 UI 验证 |
 | `ActionBottomSheet.kt` | 可 hoist SheetState 的 Material3 ModalBottomSheet 容器 | 已写入，待 UI 验证 |
 | `ActionListItemTest.kt` | 点击、禁用、选中语义测试 | 已写入，待 instrumentation 执行 |
