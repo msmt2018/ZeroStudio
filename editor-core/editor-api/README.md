@@ -283,3 +283,8 @@ These are API-boundary invariants; they do not claim that a platform InputConnec
 - StateFlow conflation is intentional. It is suitable for rendering and state reconciliation, not for recording every key, pointer or domain event. Discrete editor-domain events belong to `editor-event`.
 - Closing a session freezes its final state. The StateFlow retains that final value and does not complete; collection lifetime remains the consumer's responsibility.
 
+
+
+## Public language metadata ownership
+
+`LanguageDescriptor` copies `fileExtensions`, `mimeTypes` and `aliases` at construction and exposes unmodifiable insertion-ordered snapshots. `SyntaxToken.modifiers` and `DocumentSymbol.children` follow the same ownership rule. The three types preserve the value behavior previously supplied by Kotlin data classes (`componentN`, `copy`, structural equality, hash code and readable `toString`). These guarantees are deliberately scoped: completion, diagnostic, code-action and feature/workspace DTO collections are still being audited and must not be assumed immutable until their own contracts and tests are updated.
