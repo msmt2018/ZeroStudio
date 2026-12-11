@@ -253,35 +253,43 @@ class EventSubscriptionTest {
     val bus = InMemoryEventBus()
     val topic = EventTopic.of<Signal>("subscription.dispatcher-fatal")
     val scopeId = ScopeId("project:dispatcher-fatal")
-    val fatal = AssertionError("fatal dispatcher failure")
-    val reportedFailure = CompletableDeferred<Throwable>()
     val errorHandlerCalled = CompletableDeferred<Unit>()
-    val parent = CoroutineScope(
-      SupervisorJob() + Dispatchers.Default +
-        kotlinx.coroutines.CoroutineExceptionHandler { _, failure -> reportedFailure.complete(failure) },
-    )
+    val parentJob = SupervisorJob()
+    val parent = CoroutineScope(parentJob + Dispatchers.Default)
     val registry = SubscriptionRegistry()
 
-    bus.subscribe(
+    val failedHandle = bus.subscribe(
       topic,
       scopeId,
       parent,
       registry,
       SubscriptionOptions(
         name = "fatal-dispatch",
-        dispatcher = EventDispatcher { EventDispatchResult.Failed(fatal) },
+        dispatcher = EventDispatcher {
+          EventDispatchResult.Failed(AssertionError("fatal dispatcher failure"))
+        },
         errorHandler = EventErrorHandler {
           errorHandlerCalled.complete(Unit)
           SubscriberFailureAction.CONTINUE
         },
       ),
     ) { }
-    awaitSubscribers(bus, topic, scopeId)
+    val healthyEvent = CompletableDeferred<Int>()
+    bus.subscribe(topic, scopeId, parent, registry) {
+      healthyEvent.complete(it.payload.value)
+    }
+    awaitSubscribers(bus, topic, scopeId, expected = 2)
 
     bus.publish(topic, Signal(41), EventMetadata(source = "test", scopeId = scopeId))
-    assertTrue(withTimeout(2_000) { reportedFailure.await() } === fatal)
+    assertEquals(41, withTimeout(2_000) { healthyEvent.await() })
+    awaitNoSubscribersExcept(bus, topic, scopeId, expected = 1)
+    withTimeout(2_000) {
+      while (registry.activeCount != 1) yield()
+    }
+    failedHandle.join()
+
     assertTrue(!errorHandlerCalled.isCompleted)
-    awaitNoSubscribers(bus, topic, scopeId)
+    assertTrue(parentJob.isActive)
 
     registry.close()
     parent.cancel()
