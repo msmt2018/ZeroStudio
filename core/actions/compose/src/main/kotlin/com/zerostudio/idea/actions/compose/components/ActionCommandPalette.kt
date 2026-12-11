@@ -55,14 +55,30 @@ fun ActionCommandPalette(
     require(maxResults > 0)
     if (!expanded) return
 
-    var query by remember(snapshot.treeId, snapshot.contextId, snapshot.contextRevision, snapshot.treeRevision, snapshot.registryVersion, snapshot.dynamicGroupRegistryVersion) {
+    var query by remember(
+        snapshot.treeId,
+        snapshot.contextId,
+        snapshot.contextRevision,
+        snapshot.treeRevision,
+        snapshot.registryVersion,
+        snapshot.dynamicGroupRegistryVersion,
+    ) {
         mutableStateOf("")
     }
     val focusRequester = remember { FocusRequester() }
-    val actions = remember(snapshot.treeId, snapshot.contextId, snapshot.contextRevision, snapshot.treeRevision, snapshot.registryVersion, snapshot.dynamicGroupRegistryVersion) {
+    val actions = remember(
+        snapshot.treeId,
+        snapshot.contextId,
+        snapshot.contextRevision,
+        snapshot.treeRevision,
+        snapshot.registryVersion,
+        snapshot.dynamicGroupRegistryVersion,
+    ) {
         collectPaletteActions(snapshot.nodes)
-            .filter { ActionSurface.COMMAND_PALETTE in it.node.definition.surfaces &&
-                it.node.definition.supportsCommandPalette }
+            .filter {
+                ActionSurface.COMMAND_PALETTE in it.node.definition.surfaces &&
+                    it.node.definition.supportsCommandPalette
+            }
             .sortedWith(
                 compareByDescending<PaletteAction> { it.node.definition.priority }
                     .thenBy { it.order }
@@ -71,10 +87,11 @@ fun ActionCommandPalette(
     }
     val normalizedQuery = query.trim().lowercase(Locale.ROOT)
     val filtered = remember(actions, normalizedQuery, maxResults) {
-        if (normalizedQuery.isEmpty()) actions
-        else {
+        val matching = if (normalizedQuery.isEmpty()) {
+            actions.asSequence()
+        } else {
             val terms = normalizedQuery.split(Regex("\\s+")).filter(String::isNotBlank)
-            actions.filter { entry ->
+            actions.asSequence().filter { entry ->
                 val definition = entry.node.definition
                 val searchable = buildString {
                     append(definition.title).append(' ')
@@ -85,6 +102,7 @@ fun ActionCommandPalette(
                 terms.all { term -> searchable.contains(term) }
             }
         }
+        matching.take(maxResults).toList()
     }
 
     Dialog(onDismissRequest = onDismissRequest) {
