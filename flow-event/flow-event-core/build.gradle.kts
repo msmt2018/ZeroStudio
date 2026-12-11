@@ -1,9 +1,12 @@
+import com.zerostudio.idea.build.config.BuildConfig
+
 plugins {
-  id("kotlin-jvm")
+  id("java-library")
+  alias(libs.plugins.kotlin.jvm)
 }
 
 kotlin {
-  jvmToolchain(17)
+  jvmToolchain(BuildConfig.javaVersion.majorVersion.toInt())
 }
 
 dependencies {
