@@ -89,8 +89,9 @@ interface EditorFacade : AutoCloseable {
 /**
  * Production facade backed by the authoritative document and session implementations.
  *
- * This class does not own the document or session by default. Closing it only prevents further
- * facade operations; the lifecycle owner remains responsible for closing the underlying objects.
+ * This class does not own the document or session by default. Closing it rejects new operations.
+ * If [closeUnderlying] is enabled, owned resources are closed after all in-flight snapshot-backed
+ * operations release their leases.
  */
 class DefaultEditorFacade(
   override val document: EditorDocument,
@@ -284,7 +285,6 @@ class DefaultEditorFacade(
   }
 
   override suspend fun replaceContent(newContent: CharSequence) {
-    checkOpen()
     val value = newContent.toString()
     val snapshot = openSnapshot()
     try {
