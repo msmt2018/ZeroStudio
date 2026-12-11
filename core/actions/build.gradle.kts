@@ -33,7 +33,7 @@ dependencies {
 
   implementation(projects.core.common)
   implementation(projects.core.resources)
-  implementation(libs.common.editor)
+  implementation(projects.editorCore.soraEditor)
   implementation(libs.common.kotlin)
   implementation(libs.common.kotlin.coroutines.android)
   implementation(libs.common.utilcode)

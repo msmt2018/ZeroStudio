@@ -53,7 +53,6 @@ include(
   ":jdt",
   ":layoutlib-api",
   ":logback-core",
-  ":editor",
   
     // ":soraOnigurumaNative" //来自  root/:modules:soraOnigurumaNative
 )
