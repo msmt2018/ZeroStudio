@@ -329,7 +329,7 @@ PR #600 的 Actions Core Validation 工作流必须通过：
 3. 依赖 `:core:actions` 的 Android 编译。
 4. App Debug/Release 构建和 R8 检查。
 
-Actions Core Validation #171（head 5ebc6ff）已运行：Core 主源码 Kotlin 编译成功，但 89 个测试中 1 个测试类初始化失败，导致 JVM test/check 失败，Compose 编译被跳过。失败原因为 Clipboard Provider 测试方法返回类型不符合 JUnit 4 约束；已在后续提交修正为 Unit 并增加边界测试，当前提交的重跑结果尚待确认。PR #600 当前 HEAD `d4eec654b8877f2f97881098bcb08e87d29361ab` 的 `pull_request`/`push` Workflow 查询均未返回新 Run，Combined Status 为空；前一提交 `5a097fc2c4a96d53087da82d5306843caef101a0` 曾关联 Build Android APK、Editor Core API Validation、Actions Core Validation 三个 pending Run，但它们不是当前 HEAD 的验证结果。源码存在或工作流已触发均不能替代实际通过记录。
+Actions Core Validation #171（head 5ebc6ff）已运行：Core 主源码 Kotlin 编译成功，但 89 个测试中 1 个测试类初始化失败，导致 JVM test/check 失败，Compose 编译被跳过。失败原因为 Clipboard Provider 测试方法返回类型不符合 JUnit 4 约束；已在后续提交修正为 Unit 并增加边界测试，当前提交的重跑结果尚待确认。PR #600 当前 HEAD `3a88d2c5d34689ae0390aa0e31911aa658e08e5d` 的 `pull_request`/`push` Workflow 查询均未返回新 Run，Combined Status 为空。此前 head `4553343e3c2d017a8b2e659c7af7097ce5e181a7` 的 Actions Core Validation 与 Editor Core API Validation Run 在后续提交更新后被取消，未执行验证步骤；它们不能作为当前源码的构建或测试结果。源码存在或工作流曾触发均不能替代实际通过记录。
 
 ## 8. Material 3 Component Catalog、Templates 与 Showcase 交付
 
