@@ -358,3 +358,33 @@ ActionTreeDefinition ----------> ActionTreeResolver
 - ActionRegistry、DestinationRegistry、MaterialComponentCatalog、ActionTemplateCatalog 是四个不同职责域，不合并为一个万能注册中心。
 - 业务模块优先调用稳定的 Action/Template API；直接使用官方 Material3 primitives 仍然允许，不强制所有普通界面经过 Action 层。
 - 所有目录条目都应有状态：planned / implemented / deprecated，并附 API version 与测试状态。
+
+
+## 8. 已落地的 Core 源码（refactor/core-actions-production-core）
+
+以下文件已在重构分支新增，状态以 `IMPLEMENTATION_STATUS.md` 为准：
+
+```text
+src/main/kotlin/com/zerostudio/idea/actions/core/
+├── identity/
+│   └── ActionIds.kt
+├── context/
+│   └── ActionContext.kt
+├── definition/
+│   └── ActionDefinition.kt
+├── state/
+│   └── ActionStateStore.kt
+├── registry/
+│   └── ActionRegistry.kt
+└── execution/
+    └── ActionExecution.kt
+
+src/test/java/com/zerostudio/idea/actions/core/
+├── ActionCoreContractTest.kt
+├── ActionStateStoreTest.kt
+└── ActionExecutionTest.kt
+```
+
+新增实现仍位于现有 Android Library 内，Core package 本身不引用 Android UI、Compose、Drawable、Menu、View 或 Fragment。Coroutines Core 是公开执行/状态 API 的依赖。
+
+注意：旧调用方迁移尚未完成，旧 API 仍暂时保留以维持当前应用源码可编译性；它们不属于新系统设计。
