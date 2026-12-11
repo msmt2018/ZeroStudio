@@ -53,7 +53,6 @@ dependencyResolutionManagement {
                   "jdt",
                   "layoutlib-api",
                   "logback-core",
-                  "editor",
                   
                   // "kotlinc",
 
@@ -174,6 +173,7 @@ include(
     ":core:chatai:material3",
     
 
+    ":editor-core:editor-api",
     ":editor-core:document-io",
     ":editor-core:editor-api",
     ":editor-core:editor-compose",
@@ -205,6 +205,7 @@ include(
     ":editor-core:editor-view",
     ":editor-core:editor-viewport",
     ":editor-core:piecetable",
+    ":editor-core:sora-editor",
 
     ":editor:lexers",
     ":editor:ide-language",
