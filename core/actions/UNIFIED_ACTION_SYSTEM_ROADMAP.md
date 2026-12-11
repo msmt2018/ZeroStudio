@@ -286,6 +286,17 @@
 
 **验收状态：** 源码已写入分支；Compose Android 编译、instrumentation tests、RTL/fontScale/keyboard/accessibility/reduced-motion 以及多窗口验证尚待 CI。此处不标记 Phase 7 完成。Navigation Drawer、完整模板目录、组件 Catalog/Gallery、Shortcut/Tooltip/Progress 独立控件仍待实施。
 
+### Phase 8 — 首批 Editor clipboard provider 实施记录
+
+
+### Phase 8 — 首批 Editor clipboard provider 实施记录
+
+已新增 `EditorTextClipboardActionProvider`，一次性提供 Copy/Cut/Paste 三个稳定 ActionDefinition/Handler。Core 只依赖 `ActionContext` 和注入式 `EditorTextClipboardGateway`，不持有 IDEEditor、Context、Activity、Fragment、View、Drawable 或 Compose 引用。Availability 由宿主快照提供；Copy、Cut、Paste 分别按编辑器可用性、可编辑性和宿主报告的操作能力计算 visible/enabled；执行由 Gateway 再次校验当前 editor session 并返回 typed ActionResult。取消异常保持协程取消语义，不转换为普通失败。
+
+配套 JVM 测试源码覆盖稳定身份/排序、只读编辑器、不可用操作、Context revision、执行委派和 CancellationException 传播。
+
+**当前状态：** Core Provider 与测试源码已提交到 `refactor/actions-production-core`；尚未实现 Android/Editor host Gateway、Provider 生命周期注册和新 Compose 调用入口。旧 Copy/Cut/Paste 文件尚未删除，因旧菜单注册链仍在使用；本次没有增加兼容层。此批次不能标记为 Feature Migration 完成，必须在宿主接入和调用方切换后删除旧文件，并执行 JVM、Android、App 构建验证。
+
 ### 尚未开始的阶段
 
 - Phase 5 Navigation：已实现 DestinationDefinition/Registry、typed argument schema、Host Registry、ScreenEntry、NavigationSnapshot、ScreenNavigator、SINGLE_TOP/SINGLE_INSTANCE/REPLACE_TOP、popTo、事务回滚和恢复契约；Activity/Fragment/View/Compose/Dialog/BottomSheet/External Host adapters 与实际页面迁移仍未开始。
