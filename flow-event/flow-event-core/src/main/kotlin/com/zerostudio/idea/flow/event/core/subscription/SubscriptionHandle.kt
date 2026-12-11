@@ -74,7 +74,10 @@ public fun <T : Event> EventSubscriber.subscribeIn(
   ownerScope: CoroutineScope,
   onEvent: suspend (com.zerostudio.idea.flow.event.core.model.EventEnvelope<T>) -> Unit,
 ): SubscriptionHandle {
-  val supervisor = SupervisorJob(ownerScope.coroutineContext[Job])
+  val ownerJob = checkNotNull(ownerScope.coroutineContext[Job]) {
+    "ownerScope must contain a Job so subscription cancellation remains structured"
+  }
+  val supervisor = SupervisorJob(ownerJob)
   val subscriptionScope = CoroutineScope(ownerScope.coroutineContext + supervisor)
   val job = subscriptionScope.launch {
     events(topic, scopeId).collect(onEvent)
