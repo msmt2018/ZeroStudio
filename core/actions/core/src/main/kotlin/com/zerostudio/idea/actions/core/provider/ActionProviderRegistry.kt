@@ -45,9 +45,12 @@ class ActionProviderRegistry(
       val registrations = actionRegistry.registerAll(handlers)
       sequence = token
       providers[provider.id] = Entry(token, Collections.unmodifiableList(registrations))
-      ProviderRegistration(provider.id, token) {
-        unregisterIfOwned(provider.id, token)
-      }
+      ProviderRegistration(
+        provider.id,
+        token,
+        isOwned = { synchronized(lock) { providers[provider.id]?.token == token } },
+        unregister = { unregisterIfOwned(provider.id, token) },
+      )
     }
   }
 
@@ -86,10 +89,11 @@ class ActionProviderRegistry(
   private class ProviderRegistration(
     override val providerId: ActionProviderId,
     private val token: Long,
+    private val isOwned: () -> Boolean,
     private val unregister: () -> Unit,
   ) : ActionProviderRegistration {
     private val closed = AtomicBoolean(false)
-    override val isClosed: Boolean get() = closed.get()
+    override val isClosed: Boolean get() = closed.get() || !isOwned()
 
     override fun close() {
       if (closed.compareAndSet(false, true)) unregister()
