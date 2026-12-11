@@ -85,6 +85,29 @@ class DefaultEditorFacadeTest {
   }
 
   @Test
+  fun getColumnCountExcludesLfAndCrLfTerminators() = runBlocking {
+    val document = FakeDocument("first\\r\\n\\nthird\\n")
+    val facade = DefaultEditorFacade(document, FakeSession(document))
+
+    assertEquals(5L, facade.getColumnCount(0L))
+    assertEquals(0L, facade.getColumnCount(1L))
+    assertEquals(5L, facade.getColumnCount(2L))
+    assertEquals(0L, facade.getColumnCount(3L))
+    assertEquals(-1L, facade.getColumnCount(4L))
+    assertEquals(-1L, facade.getColumnCount(-1L))
+  }
+
+  @Test
+  fun getColumnCountSupportsExplicitCoordinateEncodings() = runBlocking {
+    val document = FakeDocument("abc")
+    val facade = DefaultEditorFacade(document, FakeSession(document))
+
+    assertEquals(3L, facade.getColumnCount(0L, TextCoordinateEncoding.UTF8))
+    assertEquals(3L, facade.getColumnCount(0L, TextCoordinateEncoding.UTF16))
+    assertEquals(3L, facade.getColumnCount(0L, TextCoordinateEncoding.UTF32))
+  }
+
+  @Test
   fun selectionAroundUsesWordBoundaryContract() = runBlocking {
     val document = FakeDocument("hello world")
     val session = FakeSession(document)
