@@ -8,8 +8,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Dialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -57,11 +55,11 @@ fun ActionCommandPalette(
     require(maxResults > 0)
     if (!expanded) return
 
-    var query by remember(snapshot.treeRevision, snapshot.registryVersion) {
+    var query by remember(snapshot.treeId, snapshot.contextId, snapshot.contextRevision, snapshot.treeRevision, snapshot.registryVersion, snapshot.dynamicGroupRegistryVersion) {
         mutableStateOf("")
     }
     val focusRequester = remember { FocusRequester() }
-    val actions = remember(snapshot.treeRevision, snapshot.registryVersion, maxResults) {
+    val actions = remember(snapshot.treeId, snapshot.contextId, snapshot.contextRevision, snapshot.treeRevision, snapshot.registryVersion, snapshot.dynamicGroupRegistryVersion) {
         collectPaletteActions(snapshot.nodes)
             .filter { ActionSurface.COMMAND_PALETTE in it.node.definition.surfaces &&
                 it.node.definition.supportsCommandPalette }
@@ -70,10 +68,9 @@ fun ActionCommandPalette(
                     .thenBy { it.order }
                     .thenBy { it.node.definition.id.value },
             )
-            .take(maxResults)
     }
     val normalizedQuery = query.trim().lowercase(Locale.ROOT)
-    val filtered = remember(actions, normalizedQuery) {
+    val filtered = remember(actions, normalizedQuery, maxResults) {
         if (normalizedQuery.isEmpty()) actions
         else {
             val terms = normalizedQuery.split(Regex("\\s+")).filter(String::isNotBlank)
@@ -85,7 +82,7 @@ fun ActionCommandPalette(
                     append(definition.description.orEmpty()).append(' ')
                     append(definition.keywords.joinToString(" "))
                 }.lowercase(Locale.ROOT)
-                terms.all(searchable::contains)
+                terms.all { term -> searchable.contains(term) }
             }
         }
     }
