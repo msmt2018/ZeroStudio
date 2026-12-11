@@ -62,11 +62,13 @@ data class DynamicGroupContinuation(
   val pageSize: Int,
   val contextId: ActionContextId,
   val contextRevision: ActionRevision,
+  val actionRegistryVersion: Long,
   val providerRegistryVersion: Long,
 ) {
   init {
     require(groupKey.isNotBlank() && nextPageToken.isNotBlank())
     require(pageSize in 1..500)
+    require(actionRegistryVersion >= 0L)
     require(providerRegistryVersion >= 0L)
   }
 }
@@ -75,9 +77,12 @@ class ActionDynamicGroupPageSnapshot(
   nodes: Collection<ResolvedActionTreeNode>,
   val continuation: DynamicGroupContinuation?,
   failures: Collection<ActionDynamicGroupFailure> = emptyList(),
+  evaluationFailures: Collection<ActionEvaluationFailure> = emptyList(),
 ) {
   val nodes: List<ResolvedActionTreeNode> = Collections.unmodifiableList(nodes.toList())
   val failures: List<ActionDynamicGroupFailure> = Collections.unmodifiableList(failures.toList())
+  val evaluationFailures: List<ActionEvaluationFailure> =
+    Collections.unmodifiableList(evaluationFailures.toList())
 }
 
 data class ActionDynamicGroupFailure(
