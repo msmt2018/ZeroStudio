@@ -149,7 +149,13 @@ class SyntaxToken(
 
 enum class CompletionInsertTextFormat { PLAIN_TEXT, SNIPPET }
 
-data class CompletionItem(
+/**
+ * Completion proposal with stable, caller-independent edit and command payloads.
+ *
+ * All collection fields are defensive, unmodifiable snapshots. The former data-class value
+ * operations are retained for source compatibility.
+ */
+class CompletionItem(
   val label: String,
   val insertText: String = label,
   val detail: String? = null,
@@ -158,38 +164,172 @@ data class CompletionItem(
   val filterText: String? = null,
   val kind: CompletionKind = CompletionKind.TEXT,
   val replaceRange: TextRange? = null,
-  val additionalTextEdits: List<TextEditProposal> = emptyList(),
-  val commitCharacters: List<String> = emptyList(),
+  additionalTextEdits: List<TextEditProposal> = emptyList(),
+  commitCharacters: List<String> = emptyList(),
   val insertTextFormat: CompletionInsertTextFormat = CompletionInsertTextFormat.PLAIN_TEXT,
   val isPreselected: Boolean = false,
   val isDeprecated: Boolean = false,
   val commandId: String? = null,
-  val commandArguments: List<String> = emptyList(),
+  commandArguments: List<String> = emptyList(),
 ) {
+  val additionalTextEdits: List<TextEditProposal> = Collections.unmodifiableList(additionalTextEdits.toList())
+  val commitCharacters: List<String> = Collections.unmodifiableList(commitCharacters.toList())
+  val commandArguments: List<String> = Collections.unmodifiableList(commandArguments.toList())
+
   init {
     require(label.isNotEmpty())
-    require(commitCharacters.none { it.isEmpty() })
+    require(this.commitCharacters.none { it.isEmpty() })
   }
+
+  operator fun component1(): String = label
+  operator fun component2(): String = insertText
+  operator fun component3(): String? = detail
+  operator fun component4(): String? = documentation
+  operator fun component5(): String? = sortText
+  operator fun component6(): String? = filterText
+  operator fun component7(): CompletionKind = kind
+  operator fun component8(): TextRange? = replaceRange
+  operator fun component9(): List<TextEditProposal> = additionalTextEdits
+  operator fun component10(): List<String> = commitCharacters
+  operator fun component11(): CompletionInsertTextFormat = insertTextFormat
+  operator fun component12(): Boolean = isPreselected
+  operator fun component13(): Boolean = isDeprecated
+  operator fun component14(): String? = commandId
+  operator fun component15(): List<String> = commandArguments
+
+  fun copy(
+    label: String = this.label,
+    insertText: String = this.insertText,
+    detail: String? = this.detail,
+    documentation: String? = this.documentation,
+    sortText: String? = this.sortText,
+    filterText: String? = this.filterText,
+    kind: CompletionKind = this.kind,
+    replaceRange: TextRange? = this.replaceRange,
+    additionalTextEdits: List<TextEditProposal> = this.additionalTextEdits,
+    commitCharacters: List<String> = this.commitCharacters,
+    insertTextFormat: CompletionInsertTextFormat = this.insertTextFormat,
+    isPreselected: Boolean = this.isPreselected,
+    isDeprecated: Boolean = this.isDeprecated,
+    commandId: String? = this.commandId,
+    commandArguments: List<String> = this.commandArguments,
+  ): CompletionItem = CompletionItem(
+    label, insertText, detail, documentation, sortText, filterText, kind, replaceRange,
+    additionalTextEdits, commitCharacters, insertTextFormat, isPreselected, isDeprecated,
+    commandId, commandArguments,
+  )
+
+  override fun equals(other: Any?): Boolean =
+    other is CompletionItem &&
+      label == other.label && insertText == other.insertText && detail == other.detail &&
+      documentation == other.documentation && sortText == other.sortText && filterText == other.filterText &&
+      kind == other.kind && replaceRange == other.replaceRange &&
+      additionalTextEdits == other.additionalTextEdits && commitCharacters == other.commitCharacters &&
+      insertTextFormat == other.insertTextFormat && isPreselected == other.isPreselected &&
+      isDeprecated == other.isDeprecated && commandId == other.commandId &&
+      commandArguments == other.commandArguments
+
+  override fun hashCode(): Int {
+    var result = label.hashCode()
+    result = 31 * result + insertText.hashCode()
+    result = 31 * result + (detail?.hashCode() ?: 0)
+    result = 31 * result + (documentation?.hashCode() ?: 0)
+    result = 31 * result + (sortText?.hashCode() ?: 0)
+    result = 31 * result + (filterText?.hashCode() ?: 0)
+    result = 31 * result + kind.hashCode()
+    result = 31 * result + (replaceRange?.hashCode() ?: 0)
+    result = 31 * result + additionalTextEdits.hashCode()
+    result = 31 * result + commitCharacters.hashCode()
+    result = 31 * result + insertTextFormat.hashCode()
+    result = 31 * result + isPreselected.hashCode()
+    result = 31 * result + isDeprecated.hashCode()
+    result = 31 * result + (commandId?.hashCode() ?: 0)
+    result = 31 * result + commandArguments.hashCode()
+    return result
+  }
+
+  override fun toString(): String =
+    "CompletionItem(label=$label, insertText=$insertText, detail=$detail, documentation=$documentation, " +
+      "sortText=$sortText, filterText=$filterText, kind=$kind, replaceRange=$replaceRange, " +
+      "additionalTextEdits=$additionalTextEdits, commitCharacters=$commitCharacters, " +
+      "insertTextFormat=$insertTextFormat, isPreselected=$isPreselected, isDeprecated=$isDeprecated, " +
+      "commandId=$commandId, commandArguments=$commandArguments)"
 }
 
+enum class CompletionKind {
 enum class CompletionKind {
   TEXT, METHOD, FUNCTION, CONSTRUCTOR, FIELD, VARIABLE, CLASS, INTERFACE,
   MODULE, PROPERTY, KEYWORD, SNIPPET, FILE, CONSTANT, ENUM, OPERATOR,
 }
 
-data class Diagnostic(
+/**
+ * Version/range-scoped diagnostic payload.
+ *
+ * Tags and related information are immutable snapshots. Related-information entries are
+ * immutable values, so the list snapshot is sufficient to prevent post-publication drift.
+ */
+class Diagnostic(
   val range: TextRange,
   val message: String,
   val severity: DiagnosticSeverity,
   val source: String? = null,
   val code: String? = null,
-  val tags: Set<String> = emptySet(),
-  val relatedInformation: List<DiagnosticRelatedInformation> = emptyList(),
+  tags: Set<String> = emptySet(),
+  relatedInformation: List<DiagnosticRelatedInformation> = emptyList(),
   val codeDescriptionUri: String? = null,
 ) {
+  val tags: Set<String> = Collections.unmodifiableSet(LinkedHashSet(tags))
+  val relatedInformation: List<DiagnosticRelatedInformation> =
+    Collections.unmodifiableList(relatedInformation.toList())
+
   init { require(message.isNotEmpty()) }
+
+  operator fun component1(): TextRange = range
+  operator fun component2(): String = message
+  operator fun component3(): DiagnosticSeverity = severity
+  operator fun component4(): String? = source
+  operator fun component5(): String? = code
+  operator fun component6(): Set<String> = tags
+  operator fun component7(): List<DiagnosticRelatedInformation> = relatedInformation
+  operator fun component8(): String? = codeDescriptionUri
+
+  fun copy(
+    range: TextRange = this.range,
+    message: String = this.message,
+    severity: DiagnosticSeverity = this.severity,
+    source: String? = this.source,
+    code: String? = this.code,
+    tags: Set<String> = this.tags,
+    relatedInformation: List<DiagnosticRelatedInformation> = this.relatedInformation,
+    codeDescriptionUri: String? = this.codeDescriptionUri,
+  ): Diagnostic = Diagnostic(
+    range, message, severity, source, code, tags, relatedInformation, codeDescriptionUri,
+  )
+
+  override fun equals(other: Any?): Boolean =
+    other is Diagnostic && range == other.range && message == other.message &&
+      severity == other.severity && source == other.source && code == other.code &&
+      tags == other.tags && relatedInformation == other.relatedInformation &&
+      codeDescriptionUri == other.codeDescriptionUri
+
+  override fun hashCode(): Int {
+    var result = range.hashCode()
+    result = 31 * result + message.hashCode()
+    result = 31 * result + severity.hashCode()
+    result = 31 * result + (source?.hashCode() ?: 0)
+    result = 31 * result + (code?.hashCode() ?: 0)
+    result = 31 * result + tags.hashCode()
+    result = 31 * result + relatedInformation.hashCode()
+    result = 31 * result + (codeDescriptionUri?.hashCode() ?: 0)
+    return result
+  }
+
+  override fun toString(): String =
+    "Diagnostic(range=$range, message=$message, severity=$severity, source=$source, code=$code, " +
+      "tags=$tags, relatedInformation=$relatedInformation, codeDescriptionUri=$codeDescriptionUri)"
 }
 
+data class DiagnosticRelatedInformation(
 data class DiagnosticRelatedInformation(
   val uri: String,
   val range: TextRange,
@@ -279,18 +419,66 @@ data class TextEditProposal(
   val newText: String,
 )
 
-data class CodeAction(
+/**
+ * A code action with immutable edit and diagnostic snapshots.
+ *
+ * The diagnostics list contains immutable [Diagnostic] values, so copying the outer list also
+ * closes the nested mutable-collection ownership path.
+ */
+class CodeAction(
   val title: String,
   val kind: String? = null,
-  val edits: List<TextEditProposal> = emptyList(),
+  edits: List<TextEditProposal> = emptyList(),
   val commandId: String? = null,
   val isPreferred: Boolean = false,
-  val diagnostics: List<Diagnostic> = emptyList(),
+  diagnostics: List<Diagnostic> = emptyList(),
   val disabledReason: String? = null,
 ) {
+  val edits: List<TextEditProposal> = Collections.unmodifiableList(edits.toList())
+  val diagnostics: List<Diagnostic> = Collections.unmodifiableList(diagnostics.toList())
+
   init { require(title.isNotEmpty()) }
+
+  operator fun component1(): String = title
+  operator fun component2(): String? = kind
+  operator fun component3(): List<TextEditProposal> = edits
+  operator fun component4(): String? = commandId
+  operator fun component5(): Boolean = isPreferred
+  operator fun component6(): List<Diagnostic> = diagnostics
+  operator fun component7(): String? = disabledReason
+
+  fun copy(
+    title: String = this.title,
+    kind: String? = this.kind,
+    edits: List<TextEditProposal> = this.edits,
+    commandId: String? = this.commandId,
+    isPreferred: Boolean = this.isPreferred,
+    diagnostics: List<Diagnostic> = this.diagnostics,
+    disabledReason: String? = this.disabledReason,
+  ): CodeAction = CodeAction(title, kind, edits, commandId, isPreferred, diagnostics, disabledReason)
+
+  override fun equals(other: Any?): Boolean =
+    other is CodeAction && title == other.title && kind == other.kind && edits == other.edits &&
+      commandId == other.commandId && isPreferred == other.isPreferred &&
+      diagnostics == other.diagnostics && disabledReason == other.disabledReason
+
+  override fun hashCode(): Int {
+    var result = title.hashCode()
+    result = 31 * result + (kind?.hashCode() ?: 0)
+    result = 31 * result + edits.hashCode()
+    result = 31 * result + (commandId?.hashCode() ?: 0)
+    result = 31 * result + isPreferred.hashCode()
+    result = 31 * result + diagnostics.hashCode()
+    result = 31 * result + (disabledReason?.hashCode() ?: 0)
+    return result
+  }
+
+  override fun toString(): String =
+    "CodeAction(title=$title, kind=$kind, edits=$edits, commandId=$commandId, " +
+      "isPreferred=$isPreferred, diagnostics=$diagnostics, disabledReason=$disabledReason)"
 }
 
+interface LanguageSession
 interface LanguageSession : AutoCloseable {
   val descriptor: LanguageDescriptor
   val capabilities: LanguageCapabilities
