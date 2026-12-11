@@ -1,5 +1,7 @@
 package com.zerostudio.idea.flow.event.core.stream
 
+import com.zerostudio.idea.flow.event.core.api.EventStream
+
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -8,10 +10,11 @@ import kotlinx.coroutines.flow.asStateFlow
  * Conflated current-state holder. Intermediate values may be skipped by slow collectors by design.
  * The authoritative state owner remains the domain repository/store, not the event bus.
  */
-public class StateEventStream<T>(initialValue: T) {
+public class StateEventStream<T>(initialValue: T) : EventStream<T> {
   private val mutable = MutableStateFlow(initialValue)
 
-  public val state: StateFlow<T> = mutable.asStateFlow()
+  override val flow: StateFlow<T> = mutable.asStateFlow()
+  public val state: StateFlow<T> get() = flow
   public val value: T
     get() = mutable.value
 
