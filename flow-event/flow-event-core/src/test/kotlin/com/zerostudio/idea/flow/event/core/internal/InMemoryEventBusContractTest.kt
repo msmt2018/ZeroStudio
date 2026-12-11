@@ -165,7 +165,7 @@ class InMemoryEventBusContractTest {
   }
 
   @Test
-  fun tryPublishRejectsWhenBoundedBufferIsFull() = runBlocking {
+  fun closeReleasesUpstreamWithoutCancellingCallerOwnedHandler() = runBlocking {
     val bus = InMemoryEventBus(BufferPolicy.Bounded.copy(capacity = 1))
     val topic = EventTopic.of<Signal>("contract.buffer.full")
     val scope = ScopeId("scope:buffer.full")
@@ -188,7 +188,12 @@ class InMemoryEventBusContractTest {
     )
 
     bus.close()
-    withTimeout(2_000) { collector.join() }
+
+    withTimeout(2_000) {
+      while (bus.subscriberCount(topic, scope) != 0) yield()
+    }
+    assertTrue("Closing the bus must not cancel the caller-owned handler", collector.isActive)
+    collector.cancelAndJoin()
   }
 
   @Test
