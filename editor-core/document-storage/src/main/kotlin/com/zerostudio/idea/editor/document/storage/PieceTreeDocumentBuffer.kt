@@ -1,5 +1,7 @@
 package com.zerostudio.idea.editor.document.storage
 
+import com.zerostudio.idea.editor.api.document.DocumentHistoryPolicy
+import com.zerostudio.idea.editor.api.document.TextEdit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
@@ -7,6 +9,7 @@ import x.github.module.piecetable.PieceTreeSnapshot
 import x.github.module.piecetable.PieceTreeTextBuffer
 import x.github.module.piecetable.PieceTreeTextBufferBuilder
 import x.github.module.piecetable.SliceEdit
+import x.github.module.piecetable.SliceEditResult
 import x.github.module.piecetable.common.EndOfLine
 import x.github.module.piecetable.common.Range
 import x.github.module.piecetable.common.SingleEditOperation
@@ -66,6 +69,8 @@ data class PieceTreeHistoryState(
   val savePointPosition: Long?,
   val undoStepCount: Int,
   val redoStepCount: Int,
+  val retainedPayloadBytes: Long,
+  val retainedStorageBytes: Long,
 ) {
   val canUndo: Boolean get() = undoStepCount > 0
   val canRedo: Boolean get() = redoStepCount > 0
@@ -121,13 +126,38 @@ class PieceTreeDocumentBuffer private constructor(
   val eol: String get() = lock.read { ensureOpen(); buffer.getEOL() }
   val historyState: PieceTreeHistoryState get() = lock.read {
     ensureOpen()
-    PieceTreeHistoryState(
+    historyStateLocked()
+  }
+
+  private var maxHistorySteps: Int = DocumentHistoryPolicy().maxSteps
+  private var maxHistoryPayloadBytes: Long = DocumentHistoryPolicy().maxPayloadBytes
+  private var maxHistoryRetainedStorageBytes: Long = DocumentHistoryPolicy().maxRetainedStorageBytes
+
+  private fun historyStateLocked(): PieceTreeHistoryState {
+    val (payloadBytes, retainedBytes) = historyUsageLocked()
+    return PieceTreeHistoryState(
       documentVersion = buffer.getVersionId(),
       currentPosition = currentHistoryPosition,
       savePointPosition = savePointHistoryPosition,
       undoStepCount = historyCursor,
       redoStepCount = history.size - historyCursor,
+      retainedPayloadBytes = payloadBytes,
+      retainedStorageBytes = retainedBytes,
     )
+  }
+
+  fun configureHistory(policy: DocumentHistoryPolicy): PieceTreeHistoryState = lock.write {
+    ensureOpen()
+    maxHistorySteps = policy.maxSteps
+    maxHistoryPayloadBytes = policy.maxPayloadBytes
+    maxHistoryRetainedStorageBytes = policy.maxRetainedStorageBytes
+    pruneHistoryLocked()
+    historyStateLocked()
+  }
+
+  fun isHistoryPositionReachable(position: Long): Boolean = lock.read {
+    ensureOpen()
+    position in reachableHistoryPositions
   }
 
   fun snapshot(): PieceTreeSnapshot = lock.read {
@@ -253,27 +283,125 @@ class PieceTreeDocumentBuffer private constructor(
     ensureOpen()
     require(operations.isNotEmpty())
     val result = buffer.applyEditsWithSliceUndo(operations)
-    if (result.changes.isNotEmpty()) {
-      // A new edit after undo creates a new branch. Removing the suffix releases its retained
-      // Piece Tree slices immediately; no stale redo operation remains reachable.
-      while (history.size > historyCursor) {
+    recordAppliedEditsLocked(result)
+    PieceTreeEditReceipt(buffer.getVersionId(), result.changes.size)
+  }
+
+  /**
+   * Applies canonical UTF-8 byte-range edits only when the expected Piece Tree version is current.
+   * Coordinate conversion and mutation execute under one write lock, so no intervening edit can
+   * invalidate the ranges between validation and commit.
+   */
+  fun applyByteEdits(
+    expectedVersion: Int,
+    edits: List<TextEdit>,
+  ): PieceTreeEditReceipt? = lock.write {
+    ensureOpen()
+    require(edits.isNotEmpty())
+    if (buffer.getVersionId() != expectedVersion) return@write null
+    val index = createUtf8CoordinateIndexLocked()
+    val operations = edits.map { edit ->
+      require(edit.range.end.byteOffset <= index.byteLength) {
+        "Edit range exceeds the current document"
+      }
+      requireWellFormedUtf16(edit.replacement)
+      val start = index.coordinateAt(edit.range.start.byteOffset, PieceTreeCoordinateEncoding.UTF16)
+      val end = index.coordinateAt(edit.range.end.byteOffset, PieceTreeCoordinateEncoding.UTF16)
+      SingleEditOperation(
+        Range(
+          Math.toIntExact(start.line + 1L),
+          Math.toIntExact(start.column + 1L),
+          Math.toIntExact(end.line + 1L),
+          Math.toIntExact(end.column + 1L),
+        ),
+        edit.replacement,
+      )
+    }
+    val result = buffer.applyEditsWithSliceUndo(operations)
+    recordAppliedEditsLocked(result)
+    PieceTreeEditReceipt(buffer.getVersionId(), result.changes.size)
+  }
+
+  private fun requireWellFormedUtf16(text: String) {
+    var index = 0
+    while (index < text.length) {
+      val character = text[index]
+      when {
+        character.isHighSurrogate() -> {
+          require(index + 1 < text.length && text[index + 1].isLowSurrogate()) {
+            "Replacement contains an unpaired UTF-16 high surrogate"
+          }
+          index += 2
+        }
+        character.isLowSurrogate() -> throw IllegalArgumentException(
+          "Replacement contains an unpaired UTF-16 low surrogate",
+        )
+        else -> index++
+      }
+    }
+  }
+
+  private fun recordAppliedEditsLocked(result: SliceEditResult) {
+    if (result.changes.isEmpty()) return
+    // A new edit after undo creates a new branch and releases the discarded redo slices.
+    while (history.size > historyCursor) {
+      val removed = history.removeAt(history.lastIndex)
+      reachableHistoryPositions.remove(removed.afterPosition)
+      if (savePointHistoryPosition == removed.afterPosition) savePointHistoryPosition = null
+    }
+    val afterPosition = allocateHistoryPosition()
+    history += HistoryEntry(
+      beforePosition = currentHistoryPosition,
+      afterPosition = afterPosition,
+      undoEdits = result.reverseEdits,
+    )
+    historyCursor++
+    reachableHistoryPositions += afterPosition
+    currentHistoryPosition = afterPosition
+    pruneHistoryLocked()
+  }
+
+  private fun historyUsageLocked(): Pair<Long, Long> {
+    var payloadBytes = 0L
+    var retainedBytes = 0L
+    fun account(edits: List<SliceEdit>) {
+      edits.forEach { edit ->
+        val slice = edit.content ?: return@forEach
+        val bytes = Math.multiplyExact(slice.length.toLong(), Char.SIZE_BYTES.toLong())
+        if (slice.isText) payloadBytes = Math.addExact(payloadBytes, bytes)
+        else retainedBytes = Math.addExact(retainedBytes, bytes)
+      }
+    }
+    history.forEach { entry ->
+      account(entry.undoEdits)
+      entry.redoEdits?.let(::account)
+    }
+    return payloadBytes to retainedBytes
+  }
+
+  private fun pruneHistoryLocked() {
+    while (history.isNotEmpty()) {
+      val (payloadBytes, retainedBytes) = historyUsageLocked()
+      val withinBudget = history.size <= maxHistorySteps &&
+        payloadBytes <= maxHistoryPayloadBytes &&
+        retainedBytes <= maxHistoryRetainedStorageBytes
+      if (withinBudget) return
+
+      if (historyCursor > 0) {
+        val removed = history.removeAt(0)
+        historyCursor--
+        if (reachableHistoryPositions.remove(removed.beforePosition) &&
+          savePointHistoryPosition == removed.beforePosition) {
+          savePointHistoryPosition = null
+        }
+      } else {
         val removed = history.removeAt(history.lastIndex)
-        reachableHistoryPositions.remove(removed.afterPosition)
-        if (savePointHistoryPosition == removed.afterPosition) {
+        if (reachableHistoryPositions.remove(removed.afterPosition) &&
+          savePointHistoryPosition == removed.afterPosition) {
           savePointHistoryPosition = null
         }
       }
-      val afterPosition = allocateHistoryPosition()
-      history += HistoryEntry(
-        beforePosition = currentHistoryPosition,
-        afterPosition = afterPosition,
-        undoEdits = result.reverseEdits,
-      )
-      historyCursor++
-      reachableHistoryPositions += afterPosition
-      currentHistoryPosition = afterPosition
     }
-    PieceTreeEditReceipt(buffer.getVersionId(), result.changes.size)
   }
 
   fun undo(): Boolean = lock.write {
@@ -281,6 +409,7 @@ class PieceTreeDocumentBuffer private constructor(
     if (historyCursor == 0) return@write false
     val entry = history[historyCursor - 1]
     val result = buffer.applySliceEdits(entry.undoEdits)
+    cachedUtf8CoordinateIndex = null
     entry.redoEdits = result.reverseEdits
     historyCursor--
     currentHistoryPosition = entry.beforePosition
@@ -293,6 +422,7 @@ class PieceTreeDocumentBuffer private constructor(
     val entry = history[historyCursor]
     val forward = entry.redoEdits ?: return@write false
     val result = buffer.applySliceEdits(forward)
+    cachedUtf8CoordinateIndex = null
     entry.undoEdits = result.reverseEdits
     entry.redoEdits = null
     historyCursor++
