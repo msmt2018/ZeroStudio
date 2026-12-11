@@ -131,6 +131,7 @@ class TextBoundaryResultValidationTest {
       pair = pair,
       openingRange = TextRange(TextOffset(0L), TextOffset(1L)),
       closingRange = TextRange(TextOffset(7L), TextOffset(8L)),
+      direction = DelimiterDirection.AT_OPENING,
       nestingDepth = 0,
     )
 
@@ -147,7 +148,6 @@ class TextBoundaryResultValidationTest {
       TextOffset(0L),
       TextRange(TextOffset(0L), TextOffset(8L)),
       listOf(requestedPair),
-      direction = DelimiterDirection.AT_OPENING,
     )
     val wrongPair = DelimiterMatch(
       "provider",
@@ -170,7 +170,6 @@ class TextBoundaryResultValidationTest {
       TextOffset(0L),
       TextRange(TextOffset(0L), TextOffset(8L)),
       listOf(multibytePair),
-      direction = DelimiterDirection.AT_OPENING,
     )
     val invalidByteRange = DelimiterMatch(
       "provider",
