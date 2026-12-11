@@ -16,8 +16,10 @@ enum class PointerKind { TOUCH, MOUSE, STYLUS, TRACKPAD }
  * wrapper. This prevents a caller from changing a queued event by mutating its original set or
  * casting the read-only Kotlin [Set] back to a mutable collection.
  *
- * This class retains the former data-class value semantics, including component functions and
- * [copy], while ensuring the collection boundary is defensive.
+ * [repeatCount] is the platform repeat count for this physical key event. It is zero for the
+ * initial press and non-negative for subsequent events. This class retains the former data-class
+ * value semantics, including component functions and [copy], while ensuring the collection
+ * boundary is defensive.
  */
 class KeyStroke(
   val keyCode: Int,
