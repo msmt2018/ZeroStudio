@@ -20,7 +20,6 @@ import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.tryLock
 import kotlinx.coroutines.sync.withLock
 
 /**
@@ -38,7 +37,8 @@ public class InMemoryEventBus(
 ) : EventPublisher, EventSubscriber, AutoCloseable {
   private val lock = Any()
   private var closed: Boolean = false
-  private val schemas = HashMap<String, Class<out Event>>()
+  // Store class names rather than Class instances so plugin class loaders are not retained.
+  private val schemas = HashMap<String, String>()
   private val streams = HashMap<TopicScopeKey, TopicStream<*>>()
 
   override suspend fun <T : Event> publish(
@@ -190,7 +190,6 @@ public class InMemoryEventBus(
     topic: EventTopic<T>,
     scopeId: ScopeId,
   ): PublishLookup<T> = synchronized(lock) {
-    validateSchema(topic)
     if (closed) return@synchronized PublishLookup(closed = true, stream = null)
 
     val stream = streams[TopicScopeKey(topic.id, scopeId)]
@@ -202,17 +201,18 @@ public class InMemoryEventBus(
       "Topic id '${topic.id}' is already registered for ${stream.eventClass.name}, " +
         "not ${topic.eventClass.name}"
     }
+    validateSchema(topic)
     @Suppress("UNCHECKED_CAST")
     PublishLookup(closed = false, stream = stream as TopicStream<T>)
   }
 
   private fun <T : Event> validateSchema(topic: EventTopic<T>) {
-    val registeredClass = schemas[topic.id]
-    require(registeredClass == null || registeredClass == topic.eventClass) {
-      "Topic id '${topic.id}' is already registered for ${registeredClass?.name}, " +
+    val registeredClassName = schemas[topic.id]
+    require(registeredClassName == null || registeredClassName == topic.eventClass.name) {
+      "Topic id '${topic.id}' is already registered for $registeredClassName, " +
         "not ${topic.eventClass.name}"
     }
-    if (registeredClass == null) schemas[topic.id] = topic.eventClass
+    if (registeredClassName == null) schemas[topic.id] = topic.eventClass.name
   }
 
   private suspend fun releaseStream(key: TopicScopeKey, stream: TopicStream<*>) {
