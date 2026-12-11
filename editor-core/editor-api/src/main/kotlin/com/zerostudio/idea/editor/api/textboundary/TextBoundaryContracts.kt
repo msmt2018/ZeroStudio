@@ -248,7 +248,7 @@ class DelimiterMatchRequest(
   pairs: List<DelimiterPair>,
   val maxScanBytes: Int = 256 * 1024,
   val ignoreEscaped: Boolean = true,
-  /** Require lexical/AST context when the provider can supply it (notably for angle brackets). */
+  /** Require lexical/AST context; providers without it must decline instead of returning fallback matches. */
   val requireLexicalContext: Boolean = true,
 ) {
   val pairs: List<DelimiterPair> = Collections.unmodifiableList(ArrayList(pairs))
