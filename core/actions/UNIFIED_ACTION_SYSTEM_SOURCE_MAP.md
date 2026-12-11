@@ -4,7 +4,7 @@
 
 ## 1. 当前模块入口
 
-基线说明：旧 Actions 调用图以迁移前 `main` 为基线；PR #600 已合并，当前 Core/Compose 实施状态以 `main` 为准。`core/actions` 聚合模块仍为 Android Library，独立 `core` 子模块为 Kotlin/JVM，`compose` 子模块为 Android/Compose Renderer。历史 Editor Host 已废弃并排除在新 Actions 的开发与验收范围外。
+基线说明：旧 Actions 调用图以迁移前 `main` 为基线；PR #600 与 PR #612 已合并，当前 Core/Compose 实施状态以 `main` 为准。`core/actions` 聚合模块仍为 Android Library，独立 `core` 子模块为 Kotlin/JVM，`compose` 子模块为 Android/Compose Renderer。历史 Editor Host 已废弃并排除在新 Actions 的开发与验收范围外。
 
 ### 1.1 当前核心文件
 
