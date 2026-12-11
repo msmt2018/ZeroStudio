@@ -176,26 +176,29 @@ public class InMemoryEventBus(
   private suspend fun <T : Event> emitUntilClosed(
     stream: TopicStream<T>,
     envelope: EventEnvelope<T>,
-  ): Boolean = coroutineScope {
-    if (closeSignal.isCompleted) return@coroutineScope false
+  ): Boolean {
+    if (closeSignal.isCompleted) return false
 
-    // Most publishes fit the configured buffer and need no child coroutine or suspension.
-    if (stream.flow.tryEmit(envelope)) return@coroutineScope true
-    if (closeSignal.isCompleted) return@coroutineScope false
+    // Most publishes fit the configured buffer and need no child coroutine or scope allocation.
+    if (stream.flow.tryEmit(envelope)) return true
 
-    val emission = launch(start = CoroutineStart.UNDISPATCHED) {
-      stream.flow.emit(envelope)
-    }
+    return coroutineScope {
+      if (closeSignal.isCompleted) return@coroutineScope false
 
-    select {
-      emission.onJoin {
-        emission.join()
-        true
+      val emission = launch(start = CoroutineStart.UNDISPATCHED) {
+        stream.flow.emit(envelope)
       }
-      closeSignal.onAwait {
-        if (!emission.isCompleted) emission.cancel()
-        emission.join()
-        !emission.isCancelled
+
+      select {
+        emission.onJoin {
+          emission.join()
+          true
+        }
+        closeSignal.onAwait {
+          if (!emission.isCompleted) emission.cancel()
+          emission.join()
+          !emission.isCancelled
+        }
       }
     }
   }
