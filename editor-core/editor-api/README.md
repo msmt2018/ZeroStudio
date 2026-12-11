@@ -21,9 +21,32 @@ This module defines ZeroStudio's editor contracts, including the stable widget c
 | command | typed editing/navigation commands and execution results |
 | session | editor state, configuration, atomic multi-cursor state, viewport and language attachment |
 | language | syntax tokens, completion lists/resolution, hover, signature help, diagnostics, symbols, highlights, selection ranges, folding, formatting/on-type formatting, code actions/resolution, prepare-rename and workspace rename proposals |
-| engine | disjoint supported/experimental/unsupported capability declarations and session creation |
+| engine | disjoint supported/experimental/unsupported capability declarations, exhaustive capability snapshots with provider identity/reasons, and session creation |
 | encoding | runtime charset registry, pluggable codec providers, bounded detection reports, BOM detection, safe conversion preview and source/output encoding control |
 | extension | language, command, charset and detector extension points |
+
+## Engine capability availability
+
+`EngineCapabilities` remains the compact compatibility declaration used by existing engines.
+`EditorEngine.capabilitySnapshot` exposes an exhaustive, immutable view for orchestration and
+presentation consumers:
+
+- `SUPPORTED`: the engine declares the feature production-ready.
+- `EXPERIMENTAL`: the feature can be used, but must remain visibly non-production/stability-qualified.
+- `UNSUPPORTED`: the engine explicitly rejects the feature and must provide a reason.
+- `NOT_DECLARED`: the engine has made no availability claim; consumers must not infer support.
+
+Every snapshot contains one entry for every `EngineFeature`. Provider identity and actionable
+availability reasons can be supplied without exposing implementation classes. The default snapshot
+is derived from the legacy sets, so existing engine implementations remain source-compatible.
+Consumers must use `isProductionReady` when deciding whether a feature can be advertised as stable;
+`supports` also returns true for experimental features.
+
+The legacy `EngineCapabilities` value also snapshots all three input sets at construction
+and exposes unmodifiable sets. Mutating a caller-owned set after construction, or attempting to
+mutate a set through a cast, cannot change the engine's published capability declaration.
+The compatibility value retains its component functions, `copy`, equality, hash code and string
+representation.
 
 ## Legacy IEditor contract coverage
 
