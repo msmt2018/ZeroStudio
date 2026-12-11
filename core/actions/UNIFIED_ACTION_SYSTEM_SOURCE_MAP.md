@@ -106,7 +106,7 @@
 
 上述“已实现”仅指源码已写入重构分支；测试、编译、依赖集成验证完成前，不标记为已验收。旧 Android Action API 仍在迁移阶段，不能视为已完成替换。
 
-## 1.4 当前分支已新增 Compose Renderer 模块
+## 1.4 main 已包含 Compose Renderer 模块
 
 当前分支新增物理 Android Library：`:core:actions:compose`，由 `:core:actions` 通过 `api(projects.core.actions.compose)` 暴露。该模块只依赖 platform-neutral `:core:actions:core` 作为领域契约；Compose/Material3 类型不进入 JVM Core。
 
@@ -455,11 +455,11 @@ ActionTreeDefinition ----------> ActionTreeResolver
 | 文件 | 职责 | 状态 |
 |---|---|---|
 | `compose/src/main/.../catalog/MaterialComponentVersion.kt` | 严格 SemVer 与 Compose BOM 日历版本解析；记录 catalog API、Material3、Adaptive 与 Adaptive Navigation Suite 的独立依赖基线 | 已实现；版本边界测试源码已写入 |
-| `compose/src/main/.../catalog/MaterialComponentCatalog.kt` | Material3/Compose UI 控件族目录；按类别、API 名称、依赖 artifact、稳定性、版本门槛、目录状态和文档链接检索 | 已实现；缺少对应依赖版本的组件明确标记 planned |
+| `compose/src/main/.../catalog/MaterialComponentCatalog.kt` | Material3/Compose UI 控件族目录；按类别、API 名称、依赖 artifact、稳定性、版本门槛、目录状态和文档链接检索 | 已实现；Adaptive Layout 需要明确 Adaptive 版本；Navigation Suite 独立 artifact 当前无显式版本，标记 planned |
 | `compose/src/main/.../catalog/ActionComponentCatalog.kt` | 登记当前真实存在的 Action-aware Compose 组件、源码路径、测试路径、Surface 与 Material 组件映射 | 已实现；不保存 Composable、Handler 或生命周期对象 |
 | `compose/src/androidTest/.../catalog/ComponentCatalogTest.kt` | SemVer/BOM 解析、目录唯一性、检索、依赖版本门槛、组件源码/测试映射与验证状态 | 测试源码已写入；CI 尚未验证 |
 
-目录 API 版本目前为 `1.0.0`。Material3/Compose BOM 版本必须由调用方从 Version Catalog 显式提供；目录不参与 Gradle 依赖解析，也不宣称测试已通过。
+目录 API 版本目前为 `1.0.0`。当前 Version Catalog 基线为 Compose BOM `2026.11.01`、Material3 `1.5.0`、Material3 Adaptive `1.3.0`。Navigation Suite 使用独立的 `androidx.compose.material3:material3-adaptive-navigation-suite` artifact；当前 Version Catalog 没有该 artifact 的明确版本，因此目录保留为 planned。Material3/Compose BOM 版本由调用方从 Version Catalog 显式提供；目录不参与 Gradle 依赖解析，也不宣称测试已通过。
 
 ### 7.2 关键职责与依赖
 
