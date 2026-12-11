@@ -1,6 +1,5 @@
 package com.zerostudio.idea.flow.event.core.scope
 
-import com.zerostudio.idea.flow.event.core.model.ScopeId
 
 /** Explicit visibility rule between an event's owning scope and a subscriber scope. */
 public fun interface EventScopeMatcher {
@@ -15,7 +14,7 @@ public fun interface EventScopeMatcher {
      * Matches the subscription scope and its descendants. [parentOf] resolves immediate parent
      * IDs; unknown parents terminate the walk, and cycles are treated as non-matches.
      */
-    public fun sameOrDescendant(parentOf: (ScopeId) -> ScopeId?): EventScopeMatcher =
+    public fun sameOrDescendant(parentOf: (EventScopeId) -> ScopeId?): EventScopeMatcher =
       EventScopeMatcher { event, subscription ->
         event.id == subscription.id ||
           hasAncestor(event.parentId, subscription.id, parentOf)
