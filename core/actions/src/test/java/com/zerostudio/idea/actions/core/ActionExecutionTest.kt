@@ -88,6 +88,33 @@ class ActionExecutionTest {
     }
 
     @Test
+    fun disabledActionIsRejectedBeforeHandlerExecution() = runBlocking {
+        var executed = false
+        val registry = registry(object : ActionHandler {
+            override suspend fun evaluate(context: ActionContextSnapshot) =
+                com.zerostudio.idea.actions.core.definition.ActionState(
+                    enabled = false,
+                    disabledReason = "No writable document"
+                )
+
+            override suspend fun execute(request: ActionExecutionRequest): ActionResult {
+                executed = true
+                return ActionResult.Success()
+            }
+        })
+        val owner = ActionTaskOwner("test-disabled", dispatcher = Dispatchers.Unconfined)
+        val task = dispatcher(registry).dispatch(
+            ActionExecutionRequest(actionId, context, invocationId = ActionInvocationId("invoke.disabled")),
+            owner
+        )
+
+        val result = task.await()
+        assertTrue(result is ActionResult.Failure)
+        assertEquals(false, executed)
+        owner.close()
+    }
+
+    @Test
     fun closingOwnerCancelsItsRunningActionWithDomainReason() = runBlocking {
         val started = CompletableDeferred<Unit>()
         val registry = registry(object : ActionHandler {
