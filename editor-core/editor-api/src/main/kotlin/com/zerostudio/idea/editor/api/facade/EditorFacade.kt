@@ -4,8 +4,8 @@ import com.zerostudio.idea.editor.api.document.EditApplyResult
 import com.zerostudio.idea.editor.api.document.EditOrigin
 import com.zerostudio.idea.editor.api.document.EditTransaction
 import com.zerostudio.idea.editor.api.document.EditorDocument
+import com.zerostudio.idea.editor.api.document.DocumentSnapshot
 import com.zerostudio.idea.editor.api.document.TextEdit
-import com.zerostudio.idea.editor.api.model.EditorCursorSet
 import com.zerostudio.idea.editor.api.model.TextOffset
 import com.zerostudio.idea.editor.api.model.TextRange
 import com.zerostudio.idea.editor.api.model.TextCoordinate
@@ -57,6 +57,17 @@ interface EditorFacade : AutoCloseable {
 
   suspend fun isValidLine(line: Long): Boolean
 
+  /**
+   * Returns the logical line's length excluding CR/LF separators, measured in [encoding] units.
+   *
+   * The implementation reads bounded snapshot windows and therefore remains usable for very long
+   * lines without materializing the complete document. Returns -1 when [line] does not exist.
+   */
+  suspend fun getColumnCount(
+    line: Long,
+    encoding: TextCoordinateEncoding = TextCoordinateEncoding.UTF16,
+  ): Long
+
   suspend fun isValidColumn(
     line: Long,
     column: Long,
@@ -78,14 +89,19 @@ interface EditorFacade : AutoCloseable {
 /**
  * Production facade backed by the authoritative document and session implementations.
  *
- * This class does not own the document or session by default. Closing it only prevents further
- * facade operations; the lifecycle owner remains responsible for closing the underlying objects.
+ * This class does not own the document or session by default. Closing it rejects new operations.
+ * If [closeUnderlying] is enabled, owned resources are closed after all in-flight snapshot-backed
+ * operations release their leases.
  */
 class DefaultEditorFacade(
   override val document: EditorDocument,
   override val session: EditorSession,
   private val closeUnderlying: Boolean = false,
 ) : EditorFacade {
+  private val lifecycleLock = Any()
+  private var activeOperations = 0
+  private var ownedResourcesClosed = false
+
   @Volatile
   private var closed = false
 
@@ -95,42 +111,35 @@ class DefaultEditorFacade(
     }
   }
 
-  override fun getFile(): File? {
-    checkOpen()
-    val sourceName = document.metadata.sourceName?.takeIf(String::isNotBlank) ?: return null
-    return runCatching { File(sourceName) }.getOrNull()
+  override fun getFile(): File? = withOperation {
+    val sourceName = document.metadata.sourceName?.takeIf(String::isNotBlank) ?: return@withOperation null
+    runCatching { File(sourceName) }.getOrNull()
   }
 
-  override fun isModified(): Boolean {
-    checkOpen()
-    return document.isDirty
-  }
+  override fun isModified(): Boolean = withOperation { document.isDirty }
 
   override suspend fun setSelection(position: TextCoordinate) {
     val snapshot = openSnapshot()
     try {
       val offset = snapshot.offsetAt(position)
-      val primary = session.state.cursor.primary
-      session.updateCursors(
-        EditorCursorSet(
-          listOf(primary.copy(anchor = offset, active = offset, preferredColumn = null)),
-          primary.id,
-        ),
-      )
+      val current = requireSessionVersion(snapshot).cursor
+      session.updateCursors(current.move(current.primaryCursorId, offset))
     } finally {
-      snapshot.close()
+      releaseSnapshot(snapshot)
     }
   }
 
   override suspend fun setSelection(range: TextRange) {
-    val validated = validateRange(range)
-    val current = session.state.cursor.primary
-    session.updateCursors(
-      EditorCursorSet(
-        listOf(current.copy(anchor = validated.start, active = validated.end, preferredColumn = null)),
-        current.id,
-      ),
-    )
+    val snapshot = openSnapshot()
+    try {
+      val start = normalizeOffset(snapshot, range.start)
+      val end = normalizeOffset(snapshot, range.end)
+      val validated = if (start.byteOffset <= end.byteOffset) TextRange(start, end) else TextRange(end, start)
+      val current = requireSessionVersion(snapshot).cursor
+      session.updateCursors(current.select(current.primaryCursorId, validated.start, validated.end))
+    } finally {
+      releaseSnapshot(snapshot)
+    }
   }
 
   override suspend fun setSelection(start: TextCoordinate, end: TextCoordinate) {
@@ -138,15 +147,10 @@ class DefaultEditorFacade(
     try {
       val anchor = snapshot.offsetAt(start)
       val active = snapshot.offsetAt(end)
-      val current = session.state.cursor.primary
-      session.updateCursors(
-        EditorCursorSet(
-          listOf(current.copy(anchor = anchor, active = active, preferredColumn = null)),
-          current.id,
-        ),
-      )
+      val current = requireSessionVersion(snapshot).cursor
+      session.updateCursors(current.select(current.primaryCursorId, anchor, active))
     } finally {
-      snapshot.close()
+      releaseSnapshot(snapshot)
     }
   }
 
@@ -155,33 +159,35 @@ class DefaultEditorFacade(
     try {
       val caret = snapshot.offsetAt(position)
       val wordRange = findWordRange(snapshot, caret)
-      val current = session.state.cursor.primary
+      val current = requireSessionVersion(snapshot).cursor
       session.updateCursors(
-        EditorCursorSet(
-          listOf(current.copy(
-            anchor = wordRange?.start ?: caret,
-            active = wordRange?.end ?: caret,
-            preferredColumn = null,
-          )),
-          current.id,
+        current.select(
+          current.primaryCursorId,
+          wordRange?.start ?: caret,
+          wordRange?.end ?: caret,
         ),
       )
     } finally {
-      snapshot.close()
+      releaseSnapshot(snapshot)
     }
   }
 
   override fun getSelectionRange(): TextRange {
-    checkOpen()
-    return session.state.cursor.primary.range
+    val snapshot = openSnapshot()
+    try {
+      return requireSessionVersion(snapshot).cursor.primary.range
+    } finally {
+      releaseSnapshot(snapshot)
+    }
   }
 
   override suspend fun getCursorPosition(encoding: TextCoordinateEncoding): TextCoordinate {
     val snapshot = openSnapshot()
     try {
-      return snapshot.coordinateAt(session.state.cursor.primary.caret, encoding)
+      val state = requireSessionVersion(snapshot)
+      return snapshot.coordinateAt(state.cursor.primary.caret, encoding)
     } finally {
-      snapshot.close()
+      releaseSnapshot(snapshot)
     }
   }
 
@@ -192,7 +198,7 @@ class DefaultEditorFacade(
       val end = normalizeOffset(snapshot, range.end)
       return if (start.byteOffset <= end.byteOffset) TextRange(start, end) else TextRange(end, start)
     } finally {
-      snapshot.close()
+      releaseSnapshot(snapshot)
     }
   }
 
@@ -209,7 +215,7 @@ class DefaultEditorFacade(
       return isValidOffset(snapshot, range.start, allowColumnEqual, encoding) &&
         isValidOffset(snapshot, range.end, allowColumnEqual, encoding)
     } finally {
-      snapshot.close()
+      releaseSnapshot(snapshot)
     }
   }
 
@@ -221,7 +227,7 @@ class DefaultEditorFacade(
     try {
       return isValidCoordinate(snapshot, position, allowColumnEqual)
     } finally {
-      snapshot.close()
+      releaseSnapshot(snapshot)
     }
   }
 
@@ -230,7 +236,19 @@ class DefaultEditorFacade(
     try {
       return line >= 0L && line < snapshot.lineCount
     } finally {
-      snapshot.close()
+      releaseSnapshot(snapshot)
+    }
+  }
+
+  override suspend fun getColumnCount(
+    line: Long,
+    encoding: TextCoordinateEncoding,
+  ): Long {
+    val snapshot = openSnapshot()
+    try {
+      return countColumns(snapshot, line, encoding)
+    } finally {
+      releaseSnapshot(snapshot)
     }
   }
 
@@ -242,7 +260,6 @@ class DefaultEditorFacade(
   ): Boolean = isValidPosition(TextCoordinate(line, column, encoding), allowColumnEqual)
 
   override suspend fun append(text: CharSequence): Long {
-    checkOpen()
     val value = text.toString()
     val snapshot = openSnapshot()
     try {
@@ -263,12 +280,11 @@ class DefaultEditorFacade(
       ensureApplied(result)
       return insertionLine
     } finally {
-      snapshot.close()
+      releaseSnapshot(snapshot)
     }
   }
 
   override suspend fun replaceContent(newContent: CharSequence) {
-    checkOpen()
     val value = newContent.toString()
     val snapshot = openSnapshot()
     try {
@@ -283,7 +299,7 @@ class DefaultEditorFacade(
       )
       ensureApplied(result)
     } finally {
-      snapshot.close()
+      releaseSnapshot(snapshot)
     }
   }
 
@@ -291,38 +307,120 @@ class DefaultEditorFacade(
     val snapshot = openSnapshot()
     try {
       val end = TextOffset(snapshot.byteLength)
-      val primary = session.state.cursor.primary
-      session.updateCursors(
-        EditorCursorSet(
-          listOf(primary.copy(anchor = end, active = end, preferredColumn = null)),
-          primary.id,
-        ),
-      )
+      val current = requireSessionVersion(snapshot).cursor
+      session.updateCursors(current.move(current.primaryCursorId, end))
     } finally {
-      snapshot.close()
+      releaseSnapshot(snapshot)
     }
   }
 
   override fun close() {
-    if (closed) return
-    synchronized(this) {
+    val closeResources = synchronized(lifecycleLock) {
       if (closed) return
       closed = true
-      if (closeUnderlying) {
-        session.close()
-        document.close()
+      claimOwnedResourceClosureIfIdle()
+    }
+    if (closeResources) closeOwnedResources()
+  }
+
+  private fun openSnapshot(): DocumentSnapshot {
+    beginOperation()
+    return try {
+      document.snapshot()
+    } catch (failure: Throwable) {
+      finishOperation(failure)
+      throw failure
+    }
+  }
+
+  private fun releaseSnapshot(snapshot: DocumentSnapshot) {
+    var failure: Throwable? = null
+    try {
+      snapshot.close()
+    } catch (closeFailure: Throwable) {
+      failure = closeFailure
+    }
+    finishOperation(failure)
+    failure?.let { throw it }
+  }
+
+  private fun <T> withOperation(block: () -> T): T {
+    beginOperation()
+    var failure: Throwable? = null
+    return try {
+      block()
+    } catch (operationFailure: Throwable) {
+      failure = operationFailure
+      throw operationFailure
+    } finally {
+      finishOperation(failure)
+    }
+  }
+
+  /**
+   * Releases the operation lease without masking a failure from the operation or snapshot close.
+   * Resource-close failures remain observable as the primary failure or as suppressed failures.
+   */
+  private fun finishOperation(primaryFailure: Throwable?) {
+    try {
+      endOperation()
+    } catch (releaseFailure: Throwable) {
+      if (primaryFailure == null) {
+        throw releaseFailure
+      }
+      if (releaseFailure !== primaryFailure) {
+        primaryFailure.addSuppressed(releaseFailure)
       }
     }
   }
 
-  private fun openSnapshot(): com.zerostudio.idea.editor.api.document.DocumentSnapshot {
-    checkOpen()
-    return document.snapshot()
+  private fun beginOperation() {
+    synchronized(lifecycleLock) {
+      check(!closed) { "Editor facade is closed" }
+      activeOperations++
+    }
   }
 
-  private fun checkOpen() {
-    check(!closed) { "Editor facade is closed" }
+  private fun endOperation() {
+    val closeResources = synchronized(lifecycleLock) {
+      check(activeOperations > 0) { "Facade operation accounting underflow" }
+      activeOperations--
+      claimOwnedResourceClosureIfIdle()
+    }
+    if (closeResources) closeOwnedResources()
   }
+
+  /** Must be called while [lifecycleLock] is held. */
+  private fun claimOwnedResourceClosureIfIdle(): Boolean {
+    if (!closed || !closeUnderlying || activeOperations != 0 || ownedResourcesClosed) return false
+    ownedResourcesClosed = true
+    return true
+  }
+
+  private fun closeOwnedResources() {
+    var failure: Throwable? = null
+    try {
+      session.close()
+    } catch (closeFailure: Throwable) {
+      failure = closeFailure
+    }
+    try {
+      document.close()
+    } catch (closeFailure: Throwable) {
+      if (failure == null) failure = closeFailure else failure.addSuppressed(closeFailure)
+    }
+    failure?.let { throw it }
+  }
+
+  private fun requireSessionVersion(snapshot: DocumentSnapshot) =
+    session.state.also { state ->
+      if (state.documentVersion != snapshot.version) {
+        throw ConcurrentModificationException(
+          "Session state is at document version ${state.documentVersion.value}, " +
+            "but the facade snapshot is at version ${snapshot.version.value}",
+        )
+      }
+    }
 
   private fun ensureApplied(result: EditApplyResult) {
     when (result) {
@@ -372,11 +470,60 @@ class DefaultEditorFacade(
     if (coordinate.line < 0L || coordinate.line >= snapshot.lineCount || coordinate.column < 0L) {
       return false
     }
-    if (runCatching { snapshot.offsetAt(coordinate) }.isFailure) return false
-    if (allowColumnEqual) return true
-    if (coordinate.column == Long.MAX_VALUE) return false
-    val next = coordinate.copy(column = coordinate.column + 1L)
-    return runCatching { snapshot.offsetAt(next) }.isSuccess
+
+    val columnCount = countColumns(snapshot, coordinate.line, coordinate.encoding)
+    if (columnCount < 0L) return false
+    if (if (allowColumnEqual) coordinate.column > columnCount else coordinate.column >= columnCount) {
+      return false
+    }
+
+    // The logical line bound is checked above. offsetAt additionally rejects positions that split
+    // a UTF-8 scalar or UTF-16 surrogate pair.
+    return runCatching { snapshot.offsetAt(coordinate) }.isSuccess
+  }
+
+  /**
+   * Counts columns from one immutable snapshot without materializing a logical line or document.
+   * Snapshot reads are bounded in UTF-8 bytes and advance only at scalar boundaries.
+   */
+  private suspend fun countColumns(
+    snapshot: com.zerostudio.idea.editor.api.document.DocumentSnapshot,
+    line: Long,
+    encoding: TextCoordinateEncoding,
+  ): Long {
+    if (line < 0L || line >= snapshot.lineCount) return -1L
+    var offset = snapshot.offsetAt(TextCoordinate(line, 0L, TextCoordinateEncoding.UTF8))
+    val documentEnd = TextOffset(snapshot.byteLength)
+    var columns = 0L
+
+    while (offset.byteOffset < documentEnd.byteOffset) {
+      val chunk = snapshot.read(TextRange(offset, documentEnd), COLUMN_SCAN_CHUNK_BYTES)
+      if (chunk.text.isEmpty()) {
+        if (chunk.isComplete) break
+        error("Snapshot returned an empty, incomplete column-count window at $offset")
+      }
+
+      var index = 0
+      while (index < chunk.text.length) {
+        val codePoint = Character.codePointAt(chunk.text, index)
+        if (codePoint == '\r'.code || codePoint == '\n'.code) return columns
+
+        columns += when (encoding) {
+          TextCoordinateEncoding.UTF8 -> utf8CodePointWidth(codePoint).toLong()
+          TextCoordinateEncoding.UTF16 -> Character.charCount(codePoint).toLong()
+          TextCoordinateEncoding.UTF32 -> 1L
+        }
+        index += Character.charCount(codePoint)
+      }
+
+      val nextOffset = chunk.range.end
+      check(nextOffset.byteOffset > offset.byteOffset) {
+        "Snapshot column-count read did not advance from $offset"
+      }
+      offset = nextOffset
+      if (chunk.isComplete) break
+    }
+    return columns
   }
 
   /**
@@ -504,5 +651,9 @@ class DefaultEditorFacade(
     codePoint <= 0x7ff -> 2
     codePoint <= 0xffff -> 3
     else -> 4
+  }
+
+  private companion object {
+    const val COLUMN_SCAN_CHUNK_BYTES = 16 * 1024
   }
 }

@@ -16,6 +16,7 @@ android {
 
 dependencies {
   api(project(":editor-core:editor-api"))
+  api(project(":editor-core:sora-editor"))
   implementation(platform(libs.androidx.compose.bom))
   implementation(libs.androidx.compose.foundation)
   implementation(libs.androidx.compose.ui)

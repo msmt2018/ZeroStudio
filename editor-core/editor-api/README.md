@@ -1,16 +1,16 @@
 # Editor API
 
-This module defines ZeroStudio's new editor contracts from scratch. It is intentionally independent of Compose UI, Android View widgets, Activity, and Sora implementation classes.
+This module defines ZeroStudio's editor contracts, including the stable widget configuration consumed by the production Compose host. The Sora-dependent widget implementation remains in `editor-compose` to preserve the dependency direction: `sora-editor` depends on `editor-api`, so `editor-api` must not depend back on `sora-editor`.
 
 ## Design rules
 
-- The public API must not expose `CodeEditor`, `EditorView`, `View`, `Content`, or any Sora-specific class.
+- Document/session/language contracts remain implementation-independent. `widget/EditorWidgetConfiguration` is the stable host configuration contract; the concrete `CodeEditor` type is exposed only by the Sora-backed `editor-compose` integration.
 - All document offsets use 64-bit global UTF-8 byte offsets, independent of the file's on-disk charset. Line/column coordinates explicitly declare UTF-8 byte, UTF-16 code-unit, or UTF-32 scalar-value columns; conversions are snapshot/version-bound and reject positions inside a Unicode scalar.
 - A document is one logical object. Paging is a bounded cache/window implementation behind `EditorDocument`; callers never see pages as separate documents.
 - Commands are typed and implementation-independent.
 - Language features report capabilities explicitly. An absent provider must degrade cleanly.
 - Async language results must be tied to the document version before being applied.
-- Compose controls consume `EditorSession` and state snapshots; they do not own document storage or parsing.
+- Compose hosts the existing Sora `CodeEditor` through `AndroidView`; it must not recreate editor rendering, editing, cursor/selection, IME, keyboard, search, completion or undo/redo systems.
 
 ## Public contract areas
 
@@ -21,9 +21,69 @@ This module defines ZeroStudio's new editor contracts from scratch. It is intent
 | command | typed editing/navigation commands and execution results |
 | session | editor state, configuration, atomic multi-cursor state, viewport and language attachment |
 | language | syntax tokens, completion lists/resolution, hover, signature help, diagnostics, symbols, highlights, selection ranges, folding, formatting/on-type formatting, code actions/resolution, prepare-rename and workspace rename proposals |
-| engine | disjoint supported/experimental/unsupported capability declarations and session creation |
+| engine | disjoint supported/experimental/unsupported capability declarations, exhaustive capability snapshots with provider identity/reasons, and session creation |
 | encoding | runtime charset registry, pluggable codec providers, bounded detection reports, BOM detection, safe conversion preview and source/output encoding control |
-| extension | language, command, charset and detector extension points |
+| extension | validated extension identity/version metadata, required-capability resolution, deterministic precedence, language-session ownership and session-scoped command-handler contracts |
+
+## Engine capability availability
+
+`EngineCapabilities` remains the compact compatibility declaration used by existing engines.
+`EditorEngine.capabilitySnapshot` exposes an exhaustive, immutable view for orchestration and
+presentation consumers:
+
+- `SUPPORTED`: the engine declares the feature production-ready.
+- `EXPERIMENTAL`: the feature can be used, but must remain visibly non-production/stability-qualified.
+- `UNSUPPORTED`: the engine explicitly rejects the feature and must provide a reason.
+- `NOT_DECLARED`: the engine has made no availability claim; consumers must not infer support.
+
+Every snapshot contains one entry for every `EngineFeature`. Provider identity and actionable
+availability reasons can be supplied without exposing implementation classes. The default snapshot
+is derived from the legacy sets, so existing engine implementations remain source-compatible.
+Consumers must use `isProductionReady` when deciding whether a feature can be advertised as stable;
+`supports` also returns true for experimental features.
+
+The legacy `EngineCapabilities` value also snapshots all three input sets at construction
+and exposes unmodifiable sets. Mutating a caller-owned set after construction, or attempting to
+mutate a set through a cast, cannot change the engine's published capability declaration.
+The compatibility value retains its component functions, `copy`, equality, hash code and string
+representation.
+
+## Command execution contract
+
+`command/EditorCommandHandlerChain` is the production ordered-dispatch primitive for an already assembled handler list. It is deliberately not a registry and does not own extension registration, handler identity, duplicate resolution, enable/disable state or disposal.
+
+- The chain snapshots the supplied handler list at construction and invokes handlers sequentially in that exact order.
+- `NotHandled` is the only continuation result. `Applied`, `Rejected` and `Failed` are terminal and are returned unchanged.
+- An empty chain, or a chain in which every handler declines, returns `NotHandled`; absence of a handler is never reported as success.
+- Handler-thrown exceptions propagate unchanged. Coroutine cancellation is never caught, converted to `Failed`, or followed by another handler.
+- `Failed` is the explicit result-value path for an ordinary failure when a handler elects not to throw.
+- The chain does not close handlers. Handler and extension lifetime remains with the host runtime.
+
+`EditorSession.execute` is the session/document integration boundary. A text-mutating command must plan against a specific document version and commit through `EditorDocument.apply(EditTransaction)`. The document owns atomic mutation and history recording. Undo/redo must delegate to `EditorDocument.undo()` / `redo()` rather than maintaining a parallel command history. A command may report `Applied` only after its transaction or history operation commits. Cancellation remains structured and is propagated to the caller.
+## Legacy IEditor contract coverage
+
+The deprecated `:editor:api` `IEditor` contract was compared against the new facade before adding methods. Existing behavior is reused rather than duplicated:
+
+| Legacy API | New editor-core API |
+| --- | --- |
+| `getFile()` | `EditorFacade.getFile()` |
+| `isModified()` | `EditorFacade.isModified()` |
+| `getLineCount()` | `EditorFacade.document.lineCount` / `DocumentSnapshot.lineCount` |
+| `getColumnCount(line)` | `EditorFacade.getColumnCount(line, encoding)` |
+| `setSelection(Position/Range)` | `EditorFacade.setSelection(TextCoordinate/TextRange)` |
+| `setSelectionAround(...)` | `EditorFacade.setSelectionAround(TextCoordinate)` |
+| `getSelectionRange()` | `EditorFacade.getSelectionRange()` |
+| `getCursorPosition()` | `EditorFacade.getCursorPosition(encoding)` |
+| `validateRange()` | `EditorFacade.validateRange()` |
+| `isValidRange/Position/Line/Column()` | Matching `EditorFacade` validation methods |
+| `append()` / `replaceContent()` | Matching version-checked `EditorFacade` mutations |
+| `goToEnd()` | `EditorFacade.goToEnd()` |
+
+`getColumnCount` scans a leased immutable snapshot in bounded 16 KiB windows, stops before CR/LF separators, and reports UTF-8 byte, UTF-16 code-unit or UTF-32 scalar counts. It returns -1 for an invalid line. This avoids flattening a long line or the full document into one string.
+
+Position and range validation compare columns against the actual line length in the coordinate's declared encoding, then ask the snapshot to validate the scalar boundary. This is important for UTF-8: a valid column may advance by two to four bytes for one Unicode scalar, so testing `column + 1` is incorrect. UTF-16 positions inside a surrogate pair and UTF-8 offsets inside a multibyte sequence are rejected.
+
+The legacy `KEY_FILE` intent-extra constant and Sora `CharPosition` overloads are intentionally not copied: they are Android/legacy-widget integration details, not engine-independent editor contracts. File identity is represented by document metadata; callers needing an Android intent key should define it at the Android integration boundary.
 
 ## Document history
 
@@ -63,27 +123,37 @@ The low-level `PieceTreeDocumentBuffer` uses one indexed history sequence plus a
 
 ## Sora integration boundary
 
-The Sora dependency is developed in `composite-builds/build-deps/editor`. The new `:editor-core:sora-editor` module is an adapter boundary, not a Sora View wrapper.
+The Sora dependency is developed in `composite-builds/build-deps/editor`. The `:editor-core:sora-editor` module adapts version-bound document windows and selected language primitives. The production widget host is `:editor-core:editor-compose`.
 
-The Xed-Editor reference `Editor.kt` subclasses Sora's `CodeEditor` and customizes settings, theme, language, completion, text actions and selection. That is a useful inventory of behavior, but the inheritance mechanism is deliberately not reused. ZeroStudio's public API must remain independent of Sora and its View hierarchy.
+Dependency direction is intentional:
 
-The adapter may reuse Sora language/parser/completion/formatting contracts where they can operate without a `CodeEditor` View. It must not embed or subclass `CodeEditor`, use `AndroidView` as the editor surface, or make Sora's View renderer the Compose implementation.
+```text
+editor-compose ───────► sora-editor ───────► editor-api
+      │                                      ▲
+      └──────────────────────────────────────┘
+```
 
-Sora's current document and coordinate model must be audited before being used as the authoritative document engine. The 100 MiB target remains owned by ZeroStudio's 64-bit document model, Piece Tree storage, bounded paging and streaming I/O. Any Sora feature that requires a full in-memory `Content` or 32-bit offsets must be adapted through bounded snapshots/windows or marked unsupported for large-file mode.
+- `editor-api` owns stable, engine-independent document/session/language contracts and the `EditorWidgetConfiguration` settings contract.
+- `sora-editor` depends on `editor-api`; therefore `editor-api` must not depend back on `sora-editor`.
+- `editor-compose` hosts the actual `io.github.rosemoe.sora.widget.CodeEditor` using Compose `AndroidView` and exposes the real CodeEditor instance through lifecycle-aware state/callbacks.
+- Sora owns text editing, rendering, cursor/selection, IME, keyboard processing, search, completion components and its own local undo/redo behavior. The Compose layer must not rebuild these systems.
+- The Sora view is a bounded-window projection only. Piece Tree and the 64-bit ZeroStudio document API remain authoritative for large files.
 
-## Sora feature inventory to map
+The wrapper does not make Sora's Content model 64-bit or paged. Features that require whole-document materialization remain unavailable in large-file mode until a safe adapter exists.
+ 
+## Sora feature inventory and widget delegation
 
-| Sora capability family | ZeroStudio API destination | Compose implementation direction |
+| Sora capability family | ZeroStudio API destination | Widget integration direction |
 | --- | --- | --- |
-| text model, edits, cursor, selection, undo/redo | document + session + commands | authoritative document engine; Compose input state |
-| language, analyzer, tokenizer, styles | language session + syntax tokens | background parser adapter; versioned token ranges |
-| completion and symbol completion | language completion | Compose popup/list, keyboard and IME aware |
-| formatter and smart Enter | language formatting + command handler | transactional edits against document version |
-| bracket/word/line operations | commands + language helpers | native Compose gestures and command routing |
+| text model, edits, cursor, selection, undo/redo | document + session + commands | delegate bounded-window widget behavior to Sora CodeEditor; Piece Tree remains authoritative for large documents |
+| language, analyzer, tokenizer, styles | language session + syntax tokens | attach supported Sora Language providers to CodeEditor; keep ATS/ZeroStudio analysis version-bound |
+| completion and symbol completion | language completion | use Sora CodeEditor completion components where supported; do not build a parallel completion widget |
+| formatter and smart Enter | language formatting + command handler | use Sora formatter/input hooks only where bounded-window and document-version semantics are preserved |
+| bracket/word/line operations | commands + language helpers | delegate built-in widget behavior to CodeEditor; route document-wide commands through EditorSession |
 | diagnostics and highlights | diagnostics + decorations | versioned overlay model rendered in Compose |
-| folding and minimap | viewport/decorations extensions | native Compose layout/rendering, not Sora View components |
-| theme, typography and editor settings | EditorConfiguration + presentation theme | Material 3 color roles and Compose typography |
-| text action window / magnifier / handles | selection and action contracts | native Compose selection handles and contextual toolbar |
+| folding and minimap | viewport/decorations extensions | expose only capabilities actually supported by the selected Sora widget version; implement remaining overlays as separate extensions |
+| theme, typography and editor settings | EditorConfiguration + presentation theme | map supported settings through EditorWidgetConfiguration and the raw CodeEditor callback |
+| text action window / magnifier / handles | selection and action contracts | use Sora's existing selection handles, magnifier and action components |
 
 This table is an audit checklist, not a claim that every row has already been implemented.
 
@@ -110,6 +180,25 @@ Not every item above has a concrete implementation in this first API slice. A fe
 ## Initial implementation status
 
 This first API slice establishes stable primitives and extension contracts only. It does not claim that the document engine, Sora adapter, Compose renderer, IME pipeline, language services, or large-file behavior are complete. Each feature must pass source audit, wiring, unit tests, Android instrumentation, and performance validation. Language feature calls carry a document version; consumers must discard results when the active document version no longer matches. The language contract includes completion resolve, hover, signature help, document highlights, selection ranges, format-on-type, code-action resolve, prepare-rename and workspace rename proposals.
+
+## Editor extension contract
+
+`EditorExtensionDescriptor` validates a stable lowercase extension ID, a Semantic Versioning
+2.0.0 version, and immutable required-capability identifiers. Capability resolution reports the
+complete missing-requirement set; an absent host capability never implies support.
+
+`EditorExtensionRegistration` binds an executable extension to metadata and rejects identity
+mismatches. Its ordering contract is priority descending, then stable extension ID ascending.
+This value is intentionally not a registry implementation: registration persistence, duplicate
+collision policy, enable/disable state, permission enforcement and extension-wide disposal belong
+to the host extension runtime, not the stable editor API contract module.
+
+A language session returned by an extension is owned by the caller and must be closed exactly once
+when detached or when its editor session closes. A null language session means the extension does
+not handle that language; provider failures must be propagated rather than disguised as an empty
+session. Command handlers are scoped to the editor session; hosts snapshot the returned list and
+discard it when that session closes. Handlers must honor coroutine cancellation and mutate documents
+only through the public transaction contract.
 
 ## Text encoding architecture
 
@@ -178,7 +267,14 @@ The coordinate index currently builds sparse checkpoints by scanning line conten
 
 ## Cursor and multi-cursor model
 
-The production cursor contract lives in `model/EditorCursor.kt` and is independent of Sora:
+The production cursor contract lives in `model/EditorCursor.kt` (`EditorCursor`) and `model/EditorCursorSet.kt` (`EditorCursorSet`) and is independent of Sora:
+- `EditorCursor` is the single-caret/selection value: its anchor and active endpoints preserve selection direction and its stable ID survives movement.
+- `EditorCursorSet` is the session state: it always has one primary cursor, may contain secondary cursors, and provides immutable add/remove/replace/primary/move/select/collapse operations.
+- Single-cursor clients use `EditorCursorSet.single()` and `primary`; multi-cursor clients use the same contract without a separate cursor implementation.
+- `CursorAffinity` is defined once in the model package. Input contracts reuse it rather than declaring a competing enum.
+- Cursor model operations manipulate canonical UTF-8 byte offsets. Document-boundary and Unicode-scalar validation belongs to the snapshot/session boundary before a cursor set is published.
+
+Sora's `io.github.rosemoe.sora.text.Cursor` is a `final` class bound to one Sora `Content` and 32-bit UTF-16 line/column positions. It cannot be subclassed and is not suitable as the authoritative document cursor. `sora-editor` therefore composes it through `SoraCursorAdapter`; only the primary cursor is mirrored into the bounded Sora window. The full ZeroStudio cursor set remains in the engine-independent API.
 
 - `EditorCursor` represents one logical caret/selection using stable `EditorCursorId`, UTF-8 byte-offset anchor/active endpoints, visual affinity, independent before/after-insertion stickiness for each endpoint, and a retained preferred vertical-navigation column.
 - Anchor and active endpoints preserve selection direction. The normalized `range` is derived and never replaces the directional endpoints.
@@ -209,3 +305,64 @@ The public API contract is implemented and unit-tested. `:editor-core:sora-edito
 - After commit, the caller must transform the effective cursor set through the actual committed edit delta before publishing the next session state. The planner does not guess post-edit offsets.
 
 This is a transaction planner, not a document engine. Version validation, storage mutation, rollback, history recording and cursor rebasing remain responsibilities of the authoritative document/session implementation.
+
+
+## Editor widget API
+
+`widget/EditorWidgetConfiguration` is the stable configuration contract for the editor control. It contains only settings that the Sora-backed Compose host can map to real `CodeEditor` methods. The concrete wrapper is implemented in `:editor-core:editor-compose`, not in this module, because the `:editor-core:sora-editor` adapter already depends on `:editor-core:editor-api`; reversing that edge would create a Gradle cycle.
+
+The Compose host exposes the actual `io.github.rosemoe.sora.widget.CodeEditor` instance through lifecycle callbacks. Sora remains responsible for the complete editor widget implementation. The wrapper does not implement a second editor.
+
+## Input event and IME contracts
+
+`input/EditorInputContracts` is the engine-independent input boundary. The session publishes an immutable `EditorInputState` whose cursor collection is `EditorCursorSet`; cursor identity is stable across list reorderings and supports multiple carets/selections. The deprecated index-based `EditorCursorState` is not used by the new input contract.
+
+- Hardware key events carry key code, scan code, modifiers, action and a validated non-negative repeat count.
+- IME composing text uses UTF-16 indices because Android `InputConnection` indexes `CharSequence` values in UTF-16. Document composing endpoints remain canonical UTF-8 byte offsets.
+- A composing range must provide both endpoints, be ordered, and have a corresponding well-formed UTF-16 composing-text snapshot whose UTF-8 byte length matches the global document range. Selection indices must remain inside that snapshot and cannot split a surrogate pair.
+- Delete-surrounding-text and IME selection events reject negative lengths/indices at construction.
+- Pointer events reject non-finite pixel coordinates before reaching gesture or selection controllers.
+- Dispatchers must serialize state-changing input events and preserve composition ordering. Invalid document state must be rejected before partial mutation.
+
+These are API-boundary invariants; they do not claim that a platform InputConnection, gesture recognizer, selection controller or Sora adapter is already wired. Those implementations remain separately testable integration layers.
+
+
+## Unicode text boundaries and structural text objects
+
+`textboundary/TextBoundaryContracts.kt` defines the engine-independent contract for Unicode and code-aware segmentation:
+
+- Grapheme, word and code-subword segmentation return global UTF-8 byte ranges bound to an exact `DocumentVersion`.
+- Segmentation requests carry explicit result and context budgets. Providers borrow immutable `DocumentSnapshot` leases, honor coroutine cancellation, and report `COMPLETE`, `PARTIAL` or `TRUNCATED`; incomplete results must include a forward continuation offset.
+- Grapheme/word segmentation is expected to follow Unicode boundary rules. Code-subword segmentation adds deterministic camelCase, PascalCase, snake_case, kebab-case, acronym and digit transitions.
+- Delimiter matching is a separate optional provider contract. Callers supply delimiter pairs and a bounded search range; lexical/AST context can be required to avoid treating comparison operators or delimiters inside strings/comments as structural matches.
+- Text-object resolution has separate capabilities and versioned results for quote, delimiter, parameter, expression, statement, block, function, comment and line objects. Results distinguish structural, lexical and fallback precision and order nested selections from inner to outer.
+- Result and capability collections are defensively copied and exposed as unmodifiable collections. Ranges, continuation positions and nested selections are validated at construction.
+
+These additions establish the public contract only. They do not claim that ICU-backed segmentation, the Tree-sitter/TSH delimiter provider, AST text objects, incremental boundary caching or editor command integration are implemented. Concrete providers belong in the language/analysis integration modules; no Unicode or syntax engine is embedded in `editor-api`.
+
+
+### Provider result validation
+
+`EditorState` is a versioned publication: `documentVersion` identifies the exact document snapshot against which its cursor UTF-8 byte offsets and viewport visual-line coordinates are interpreted. A session must not publish a new document version with cursor or viewport coordinates still belonging to the previous version. After an edit that changes offsets or line topology, implementations reconcile the affected state and publish the resulting version, cursor set and viewport together.
+
+`updateConfiguration`, `updateCursors` and `updateViewport` each publish a complete state update. Cursor offsets supplied to `updateCursors` are interpreted against the version in the current state and must be validated/reconciled before publication. Viewport visual-line coordinates are interpreted against the same state version.
+
+Configuration validation is part of the public value contract: `tabWidth`, `fontSizeSp`, `lineHeightMultiplier` and `lineSpacingMultiplier` must be finite where applicable and strictly positive. Invalid values fail at construction rather than being silently normalized by a host.
+
+`EditorSession.stateFlow` is the canonical hot, read-only stream of immutable `EditorState` snapshots. It is exported from this module using `kotlinx-coroutines-core`, so Compose hosts and other consumers do not need an Android-specific coroutine dependency merely to observe editor state.
+
+
+
+
+## Public language metadata ownership
+
+`LanguageDescriptor` copies `fileExtensions`, `mimeTypes` and `aliases` at construction and exposes unmodifiable insertion-ordered snapshots. `SyntaxToken.modifiers` and `DocumentSymbol.children` follow the same ownership rule. The three types preserve the value behavior previously supplied by Kotlin data classes (`componentN`, `copy`, structural equality, hash code and readable `toString`). These guarantees also cover `CompletionItem` (additional edits, commit characters and command arguments), `Diagnostic` (tags and related information), `CodeAction` (edits and diagnostics), `HoverInformation.contents`, `SignatureInformation.parameters`, `SignatureHelp.signatures` and `CompletionList.items`. Each collection-bearing value type preserves the data-class component/copy/structural value behavior. Feature/workspace and input DTO collections remain under separate audit and must not be assumed immutable.
+
+
+## Symbol resolution result validation
+
+`SymbolResolutionRequest` pins analysis to a borrowed `DocumentSnapshot`; providers must not close it. A provider result is not safe to publish merely because it carries a document ID and version. Call `SymbolResolutionResult.validateAgainst(request)` or use `DocumentSymbolResolver.resolveValidated(request)` before publication.
+
+The checked path requires exact document identity and version equality. A mismatch throws `StaleSymbolResolutionException` and must be discarded/recomputed; it is not treated as an empty result. It also validates the total symbol count against `maxSymbols`, every root and descendant range against the snapshot byte length, child-range containment within the parent, and the `includeChildren` request flag. Traversal is iterative to remain safe for deeply nested symbol trees.
+
+`resolveValidated()` preserves `null` for the no-result case. The raw `resolve()` method remains for compatibility and does not itself wrap arbitrary implementations; hosts publishing its result must call `validateAgainst()` or provide equivalent checks. Provider scheduling, priority arbitration, parser cancellation and close races belong to the host/provider runtime, not this API contract.

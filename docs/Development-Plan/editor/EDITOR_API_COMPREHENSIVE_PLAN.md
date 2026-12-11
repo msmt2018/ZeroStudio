@@ -306,7 +306,7 @@ Compose UI ──> editor-api <── editor-model
 5. **传输健壮性**：进程退出观察、退出码、启动超时、请求超时、stderr 限流、消息大小限制、崩溃重启与会话隔离。
 6. **客户端完整回调**：将 applyEdit 接入多文档事务协调器；实现 showMessage/showDocument/configuration/workspaceFolders/progress 和 refresh 回调的 UI/工作区处理。
 7. **测试**：LSP4J loopback client/server、stdio fixture server、初始化、能力协商、请求取消、文档增量同步、WorkspaceEdit、服务器退出与重启。
-8. **构建验证**：已新增 `.github/workflows/editor-core-validation.yml`，覆盖 editor-api、editor-lsp-model、editor-lsp-client、editor-lsp 的 compile/test；当前 PR head 尚未返回 check run，因此不能宣称构建通过。
+8. **构建验证**：`.github/workflows/editor-core-validation.yml` 已覆盖 editor-api、editor-lsp-model、editor-lsp-client、editor-lsp 的 compile/test。PR #615 head `ef8aca6886b98eb7bae5f6ce49b7229003e2e98a` 的 Run #709 已完成但失败：`:editor-core:editor-api:compileDebugKotlin` 在未被 PR 修改的 `features/EditorFeatureContracts.kt` 中找不到 `immutableMap` / `immutableList` / `immutableSet`（约第 439–635 行）。本 PR 新增的生命周期/Fragment 测试尚未进入执行阶段；BUILD/UNIT_TEST 不得标记通过。
 
 ## 10.3 当前状态标签
 
@@ -807,7 +807,7 @@ Required runtime capabilities:
 - Collision coalescing for overlapping/duplicate cursors, deterministic edit ordering and single atomic transaction/history item.
 - Cursor identity, selection direction, anchor stickiness and primary cursor identity survive edits and history replay.
 
-The existing immutable `EditorCursorSet` and `MultiCursorEditPlanner` are model/planning foundations. Do not mark runtime editing complete until actual Piece Tree delta application and cursor rebasing are integrated and tested.
+The existing immutable `EditorCursorSet` and `MultiCursorEditPlanner` are model/planning foundations. `EditDeltaTransformer.mapRange` now provides independent start/end insertion affinity with conventional defaults that include boundary insertions in the mapped selection. This is production offset-rebasing logic; do not mark runtime editing complete until actual Piece Tree delta application invokes it after successful commits and the session publishes the rebased cursor set under the resulting version.
 
 ### 19.5 Micro-editing, line operations and smart input
 
@@ -874,3 +874,63 @@ Add/complete validated settings for tabSize, insertSpaces, detectIndentation, wo
 Completion labels remain separate: SPEC, CONTRACT/API, IMPLEMENTED, BUILD, UNIT_TEST, INSTRUMENTED, DEVICE and PERF. A feature may advance only when its required evidence exists; source declarations alone are not implementation proof.
 
 See [Editor Core source file map](./EDITOR_SOURCE_FILE_MAP.md) for responsibility-to-source navigation. Update that map whenever implementation paths or module ownership change.
+
+
+## 20. Unicode segmentation and structural text-object API contract (2026-12-11)
+
+Added `editor-api/textboundary/TextBoundaryContracts.kt` as the public contract layer for P1 Unicode and selection work:
+
+- `TextBoundaryProvider` declares grapheme, word and code-subword segmentation capabilities and returns immutable, version-bound UTF-8 byte ranges.
+- Requests carry a bounded result count and context-byte budget. Results distinguish complete, partial and truncated coverage; incomplete results must provide a forward continuation offset and may not claim coverage beyond it.
+- Different granularities may overlap (for example a WORD segment containing several SUBWORD segments), while segments of the same granularity must be ordered and non-overlapping.
+- `DelimiterMatchingProvider` accepts explicit delimiter pairs, a bounded search range, escape handling and a lexical-context requirement. It remains optional and independent of Unicode segmentation capability.
+- `TextObjectProvider` declares supported object kinds and returns immutable inner/outer selections with nesting depth, syntax revision and structural/lexical/fallback precision.
+- Request/result collections are defensively copied. Invalid UTF-16 separator strings, duplicate delimiter IDs, out-of-window offsets, invalid continuation ranges, overlapping same-kind segments and malformed text-object nesting are rejected.
+
+**Status:** CONTRACT/API source and focused JUnit contract tests have been added on `feat/editor-api-unicode-text-boundaries`. This does not implement a Unicode segmentation engine, ICU provider, Tree-sitter/TSH delimiter matcher, AST text-object provider, boundary cache, command wiring or Compose selection behavior. Those remain concrete provider/runtime tasks in the designated language/analysis/input modules. Build and test status must be established by the validation workflow for the exact branch head before promotion to BUILD/UNIT_TEST.
+
+The public API remains free of Compose, Android View, Sora and parser/JNI implementation types.
+
+
+### 20.1 Provider result validation
+
+Added `editor-api/textboundary/TextBoundaryResultValidation.kt` with request-bound validation for all three P1 provider result families:
+
+- Segmentation validation enforces document identity, exact version, requested range, requested granularities and maximum result count. It also distinguishes a provider's partial-analysis stop from the caller's explicit segment-budget truncation.
+- Delimiter validation enforces document/version identity, requested delimiter-pair membership, bounded search-range containment and UTF-8 byte lengths for both delimiter ranges. Caret-directed opening/closing matches must contain the requested caret. Each result declares structural, lexical or fallback evidence; requests requiring lexical context reject fallback-only matches.
+- Text-object validation enforces document/version identity, exact caret, requested object kinds, nesting-depth budget and inner/outer mode selection.
+
+Focused JUnit tests cover stale revisions, unsupported granularities, result-budget overflow, incorrect truncation metadata, delimiter-pair mismatch, multibyte delimiter byte lengths and text-object mode constraints.
+
+**Status:** CONTRACT/API source and unit-test source are present on `feat/editor-api-unicode-text-boundaries`. They are not yet BUILD or UNIT_TEST verified. These validators check provider/request consistency; they do not implement ICU segmentation, syntax-aware matching or AST resolution.
+
+
+## 10.4 PR #615 — Document lifecycle and fragment contract audit (2026-12-12)
+
+审计对象：`feat/editor-api-p1-lifecycle-fragment-contracts`，目标 `main`，HEAD `ef8aca6886b98eb7bae5f6ce49b7229003e2e98a`。该分支相对 main ahead 7、behind 0；PR #615 为 Draft，尚未合并。
+
+### 本次计划项状态
+
+| 计划项 | 本次交付 | 状态 | 完成边界 |
+| --- | --- | --- | --- |
+| Document lifecycle public contract | `document/DocumentLifecycle.kt` | API 完成 | Open/Save/SaveAs/Reload/external-change 的策略、所有权、冲突和取消语义已写入；没有文件 provider 或生命周期执行器实现 |
+| Fragment window/lease public contract | `document/DocumentFragmentServer.kt` | API 完成 | 窗口连续性、部分覆盖、不可变集合、Lease/缓存关闭语义已明确；没有新增分页缓存实现 |
+| Document snapshot/owner public contract | `document/EditorDocument.kt` | API 完成 | 快照边界读取、事务排序、监听、版本和保存所有权契约已明确；没有新增 Piece Tree owner 实现 |
+| Lifecycle contract tests | `DocumentLifecycleContractTest.kt` | TEST source 完成；UNIT_TEST 未验证 | 参数/外部源元数据不变量有测试源码；CI 在 editor-api compile 阶段失败，测试未执行 |
+| Fragment contract tests | `DocumentFragmentContractTest.kt` | TEST source 完成；UNIT_TEST 未验证 | 窗口进展、连续性、版本/文档身份、不可变集合有测试源码；CI 未执行该测试类 |
+| 100 MiB / Piece Tree / streaming IO acceptance | 无新增实现 | 未完成 | 仍由 document-storage/model/paging/io/recovery 实现和验证，不属于本 PR 完成项 |
+
+### 验证记录
+
+- GitHub Actions Editor Core API Validation #709（Run ID `48868035211`）已完成，结论 `failure`。
+- JDK 21、Gradle 9.6 和 Android SDK 安装步骤成功。
+- 失败任务：`:editor-core:editor-api:compileDebugKotlin`。
+- 编译错误：`features/EditorFeatureContracts.kt` 中 `immutableMap`、`immutableList`、`immutableSet` unresolved reference。该文件不在 PR #615 的改动文件列表中，属于目标合并树已有的编译阻塞；应单独修复并重新运行完整验证。
+- 因主源码编译失败，新增的 `DocumentLifecycleContractTest` 与 `DocumentFragmentContractTest` 未执行。不得把 TEST source 写成 UNIT_TEST passed。
+- PR #615 没有 review submissions 或 inline review threads；PR 保持 Draft。
+
+### 下一步（按现有计划，不扩张范围）
+
+1. 修复 `EditorFeatureContracts.kt` 的 immutable collection helper 引用/定义问题，并在当前 PR 合并树上重跑验证。
+2. 先完成 editor-api 编译和现有测试，再执行新增的生命周期与 Fragment 测试。
+3. 后续按源码地图推进 Snapshot 并发/关闭测试、EditTransaction 边界测试；实际 Piece Tree owner、分页和流式 I/O 必须在各自 owner 模块实现，不得在 editor-api 中伪造完成状态。

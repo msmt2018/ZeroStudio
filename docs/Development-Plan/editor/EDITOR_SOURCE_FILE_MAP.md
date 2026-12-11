@@ -2,6 +2,17 @@
 
 > 更新日期：2026-12-11。此地图按当前架构职责建立。路径是源码导航入口；模块存在不代表所有列出的能力都已接通或通过测试。实现状态以源码、CI 与设备测试证据为准。
 
+## 0. 全模块审计与完整规划入口
+
+本文件保留为源码导航索引。26 个模块的当前源码盘点、每个现有文件的职责、缺失能力、目标生产源码文件及其职责、依赖方向和实施顺序，统一维护在：
+
+- [EDITOR_CORE_COMPREHENSIVE_DEVELOPMENT_PLAN.md](EDITOR_CORE_COMPREHENSIVE_DEVELOPMENT_PLAN.md)
+- [EDITOR_CORE_COMPREHENSIVE_SOURCE_FILE_MAP.md](EDITOR_CORE_COMPREHENSIVE_SOURCE_FILE_MAP.md)
+
+2026-12-12 main 分支审计发现：当前只有 document-storage、document-paging、editor-api、editor-analysis、editor-compose、editor-lsp、editor-lsp-client、editor-lsp-model 存在 Kotlin/Java 生产源码。editor-ui 与 editor-view 物理目录存在但未由 settings.gradle.kts include；editor-view 按新架构退役，editor-ui 目标迁移为 editor-core 集成模块。editor-compose 当前的 Sora AndroidView wrapper 仅是过渡适配，不符合原生 Compose 主编辑器目标。
+
+本文件中出现的目录职责不能替代新地图中的 [EXISTING]/[MOVE]/[REFACTOR]/[NEW]/[RETIRED] 状态。不得把计划路径当成现有源码。
+
 ## 1. 权威文档与架构入口
 
 | 路径 | 用途 |
@@ -35,7 +46,9 @@
 | `editor-core/editor-api/` | 平台无关公共领域契约 |
 | `editor-core/editor-api/src/main/.../model/EditorCursor.kt` | 方向性 anchor/active 光标、多光标集合与位置映射模型 |
 | `editor-core/editor-api/src/main/.../document/MultiCursorEditPlanner.kt` | 多光标冲突归并与版本绑定事务计划 |
+| `editor-core/editor-api/src/main/.../document/EditDeltaTransformer.kt` | 实际事务提交后 cursor/selection offset rebasing；mapRange 提供两端独立 insertion affinity |
 | `editor-core/editor-api/src/main/.../document/DocumentHistory.kt` | 历史语义与资源预算契约 |
+| `editor-core/editor-api/src/main/kotlin/com/zerostudio/idea/editor/api/textboundary/TextBoundaryContracts.kt` | Grapheme/word/subword 分段、版本化 delimiter matching、inner/outer text object 的公共契约与预算/完整性模型 |\n| `editor-core/editor-api/src/main/kotlin/com/zerostudio/idea/editor/api/textboundary/TextBoundaryResultValidation.kt` | 将 segmentation/delimiter/text-object provider 结果与请求的文档版本、范围、能力及预算进行边界校验 |
 | `editor-core/editor-api/src/main/.../document/DocumentLifecycle.kt` | Open/Save/SaveAs/Reload/外部修改生命周期契约 |
 | `editor-core/editor-api/src/main/.../command/AdvancedEditorCommands.kt` | 高级编辑命令契约 |
 | `editor-core/editor-command/` | 命令执行与协调 |

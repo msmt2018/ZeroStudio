@@ -98,6 +98,55 @@ class EditorCursorSetTest {
   }
 
   @Test
+  fun primaryCursorCanChangeWithoutReorderingStableCursorIdentities() {
+    val first = cursor("first", 1)
+    val second = cursor("second", 5)
+    val original = EditorCursorSet(listOf(first, second), first.id)
+
+    val updated = original.withPrimary(second.id)
+
+    assertEquals(listOf(first, second), updated.cursors)
+    assertEquals(second.id, updated.primaryCursorId)
+    assertEquals(first.id, original.primaryCursorId)
+  }
+
+  @Test
+  fun cursorSetExposesSingleAndMultiCursorMovementOperations() {
+    val primary = cursor("primary", 2)
+    val secondary = cursor("secondary", 8)
+    val original = EditorCursorSet(listOf(primary, secondary), primary.id)
+
+    val moved = original.move(primary.id, TextOffset(4), extendSelection = false)
+    assertEquals(TextOffset(4), moved.primary.anchor)
+    assertEquals(TextOffset(4), moved.primary.active)
+    assertEquals(TextOffset(8), moved[secondary.id]?.caret)
+
+    val extending = moved.move(primary.id, TextOffset(6), extendSelection = true)
+    assertEquals(TextOffset(4), extending.primary.anchor)
+    assertEquals(TextOffset(6), extending.primary.active)
+
+    val extended = moved.select(primary.id, TextOffset(1), TextOffset(6))
+    assertEquals(TextOffset(1), extended.primary.anchor)
+    assertEquals(TextOffset(6), extended.primary.active)
+    assertEquals(TextRange(TextOffset(1), TextOffset(6)), extended.primary.range)
+
+    val single = extended.clearSecondaryCursors()
+    assertEquals(1, single.size)
+    assertEquals(primary.id, single.primaryCursorId)
+  }
+
+  @Test
+  fun cursorOperationsRejectUnknownIdentity() {
+    val set = EditorCursorSet.single()
+    assertThrows(IllegalArgumentException::class.java) {
+      set.withPrimary(EditorCursorId("missing"))
+    }
+    assertThrows(IllegalArgumentException::class.java) {
+      set.move(EditorCursorId("missing"), TextOffset(1))
+    }
+  }
+
+  @Test
   fun documentEditMappingPreservesCursorIdentityAndSelectionDirection() {
     val primary = cursor("primary", 12, 4)
     val secondary = cursor("secondary", 20)

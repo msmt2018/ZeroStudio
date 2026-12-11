@@ -1,8 +1,9 @@
 package com.zerostudio.idea.editor.api.model
 
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertFailsWith
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertThrows
+import org.junit.Test
 
 class TextCoordinateAdapterTest {
 
@@ -17,7 +18,7 @@ class TextCoordinateAdapterTest {
 
   @Test
   fun utf16RejectsColumnInsideSurrogatePair() {
-    assertFailsWith<IllegalArgumentException> {
+    assertThrows(IllegalArgumentException::class.java) {
       TextCoordinateAdapter.toUtf8ByteOffset("😀x", TextCoordinate(0, 1, TextCoordinateEncoding.UTF16))
     }
   }
@@ -32,7 +33,7 @@ class TextCoordinateAdapterTest {
 
   @Test
   fun reverseMappingRejectsByteOffsetInsideScalar() {
-    assertFailsWith<IllegalArgumentException> {
+    assertThrows(IllegalArgumentException::class.java) {
       TextCoordinateAdapter.fromUtf8ByteOffset("é", 1, TextCoordinateEncoding.UTF16)
     }
   }
@@ -47,7 +48,7 @@ class TextCoordinateAdapterTest {
 
   @Test
   fun malformedUtf16IsRejected() {
-    assertFailsWith<IllegalArgumentException> {
+    assertThrows(IllegalArgumentException::class.java) {
       TextCoordinateAdapter.toUtf8ByteOffset("\uD800", TextCoordinate(0, 0, TextCoordinateEncoding.UTF16))
     }
   }

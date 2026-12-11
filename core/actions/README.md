@@ -1,0 +1,25 @@
+# ZeroStudio Unified Action System
+
+本目录文档定义 ZeroStudio 下一代统一 Action、菜单呈现、页面导航和运行时执行基础设施的目标架构。目标是让同一套 Action 能被传统 Android View、Activity、Fragment、Jetpack Compose Screen、工具栏、菜单、命令面板、快捷键、上下文菜单、侧边栏、对话框和扩展模块一致调用。
+
+## 文档索引
+
+| 文档 | 内容 |
+|---|---|
+| [统一架构设计](./UNIFIED_ACTION_SYSTEM_ARCHITECTURE.md) | 分层架构、核心契约、菜单/导航/Compose Host、主题样式、UX 动效、运行时、稳定性与性能 |
+| [源码文件地图](./UNIFIED_ACTION_SYSTEM_SOURCE_MAP.md) | 当前源码入口、调用方地图、目标包结构、文件职责、迁移映射 |
+| [实施路线图与验收标准](./UNIFIED_ACTION_SYSTEM_ROADMAP.md) | 阶段、依赖顺序、测试矩阵、性能基准和完成门槛 |
+| [Material 3 组件目录与模板库](./MATERIAL3_COMPONENT_CATALOG_AND_TEMPLATES.md) | 官方 Material 3 控件族、Action 组件、菜单/工具视图模板、样例画廊和版本治理 |
+| [现状源码评审](./CORE_ACTIONS_REVIEW.md) | 当前 main 分支旧实现的静态评审与风险记录 |
+
+## 目标与边界
+
+- Action Core 负责动作身份、定义、上下文、状态解析、注册、调度、执行结果和任务生命周期。
+- Action Presentation 负责菜单、工具栏、按钮、命令面板、快捷键提示、布局、尺寸、字体、图标、颜色、主题、动效和无障碍呈现。
+- Navigation 负责 Destination、Screen Entry、Back Stack、参数、恢复与 Host 分发；支持 Activity、Fragment、View、Compose Screen、Dialog、Bottom Sheet、外部目标和自定义 Host。
+- Compose Material3 Renderer 是首选新 UI 实现；Legacy View/Menu Adapter 仅用于迁移期兼容。
+- 主题、排版、动效和尺寸配置不得进入 Action 执行核心，也不得改变 Action 的业务语义。
+
+## 文档状态
+
+这些文档是目标设计与实施约束，不代表所有目标 API 已经实现。源码地图会明确区分“当前存在”和“计划新增”；性能指标是待基准验证的工程门槛，不是未经测试的现有性能声明。
