@@ -201,8 +201,7 @@ include(
     ":editor-core:editor-language",
     ":editor-core:editor-language-ats",
     ":editor-core:editor-treesitter",
-    ":editor-core:editor-ui",
-    ":editor-core:editor-view",
+    ":editor-core:editor-core",
     ":editor-core:editor-viewport",
     ":editor-core:piecetable",
 

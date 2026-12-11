@@ -8,8 +8,8 @@ This directory contains the new Android Library modules for ZeroStudio's editor 
 
 - Do not copy, migrate, rename, wrap or otherwise reuse source code from any module under the root-level `editor/` directory.
 - Create `editor-api` from scratch. The legacy `:editor:api` is not its implementation source.
-- Rename the current `editor-ui` integration module/path to `editor-core`; it is an integration layer, not a single-module dumping ground.
-- Remove `editor-view` from the new architecture. The new editor surface and all editor UI are implemented with native Jetpack Compose.
+- The integration module is `:editor-core:editor-core`; the former `editor-ui` scaffold is retired.
+- `editor-view` is removed from the new architecture. The editor surface is implemented with native Jetpack Compose.
 - All UI, widgets, layouts, gestures, interaction states and animations in modules under this directory use Jetpack Compose and follow Material 3 guidance.
 - Support both reusable adaptive layouts (window-aware structural changes) and responsive/flow layouts (content reflow within constraints). Shared contracts and Compose APIs belong in `core/common`, not only in editor screens.
 - The app-wide Compose BaseActivity and its detailed requirements are specified in [Compose BaseActivity development specification](../docs/Development-Plan/core/COMPOSE_BASE_ACTIVITY_SPEC.md).
@@ -27,6 +27,7 @@ This rule does not permit reuse of source from the deprecated root-level `editor
 | `editor-api` | Stable public editor contracts; no Compose, Android View or Sora types. Public LSP contracts use official Eclipse LSP4J types. |
 | `sora-editor` | Sora language/analyzer capability adapter; must not subclass or embed `CodeEditor` |
 | `editor-core` | Integration/orchestration and final embeddable Compose editor UI |
+| `editor-compose` | Reusable Compose editor surface and bounded-window input/navigation implementation |
 | `document-model` | Single logical document, versions, 64-bit offsets, transactions and snapshots |
 | `document-storage` | Authoritative Piece Tree/Piece Table storage |
 | `document-paging` | Global page index and bounded window cache; pages are never separate documents |
@@ -80,7 +81,7 @@ The Sora dependency is consumed through `composite-builds/build-deps/editor`. Th
 
 ## Current implementation status
 
-The presence of Gradle scaffolds or README entries does not mean the module is implemented. Before implementation, reconcile `settings.gradle.kts`, physical directories, Gradle project names, dependency edges and documentation with the target architecture. In particular, the current `editor-ui` and `editor-view` project entries must not be treated as satisfying the target names/constraints until the rename/removal is actually completed.
+The presence of Gradle scaffolds or README entries does not mean the module is implemented. Before implementation, reconcile `settings.gradle.kts`, physical directories, Gradle project names, dependency edges and documentation with the target architecture. The integration entry is now `:editor-core:editor-core`; the legacy `editor-ui` scaffold and the View-only `editor-view` module are not included.
 
 Current production sources in this branch include:
 - `document-storage/PieceTreeDocumentBuffer`: streaming Piece Tree loading, immutable snapshots, bounded windows, slice-backed undo/redo, bounded search, streaming save and threshold-driven compaction.
