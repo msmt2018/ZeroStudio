@@ -109,7 +109,7 @@ class ComponentCatalogTest {
                 }
         }
         assertThrows(IllegalArgumentException::class.java) {
-            MaterialComponentCatalog.standard(version).find(MaterialComponentId("material3.adaptive-navigation"))
+            MaterialComponentCatalog.standard(version)
         }
     }
 
