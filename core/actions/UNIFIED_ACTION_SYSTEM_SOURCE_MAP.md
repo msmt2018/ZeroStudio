@@ -131,8 +131,19 @@ core/actions/compose/
     │       ├── ActionCommandPalette.kt
     │       ├── ActionDialog.kt
     │       └── ActionBottomSheet.kt
+    │   └── templates/menu/
+    │       ├── ActionMenuTemplate.kt
+    │       ├── StandardDropdownMenu.kt
+    │       ├── GroupedMenu.kt
+    │       ├── CheckboxMenu.kt
+    │       ├── IconTextMenu.kt (planned)
+    │       ├── RadioMenu.kt (planned)
+    │       └── NestedMenu.kt (planned)
     └── androidTest/kotlin/com/zerostudio/idea/actions/compose/
-        ├── ActionListItemTest.kt\n        └── ActionIconContentRegistryTest.kt
+        ├── ActionListItemTest.kt
+        ├── ActionDropdownMenuTest.kt
+        ├── ActionMenuTemplateTest.kt
+        └── ActionIconContentRegistryTest.kt
 ```
 
 | 文件 | 职责 | 状态 |
@@ -145,7 +156,12 @@ core/actions/compose/
 | `ActionButton.kt` | FilledTonalButton 与 IconButton 的 Action 状态适配 | 已写入，待 UI 验证 |
 | `ActionListItem.kt` | 列表项可见/禁用/选中/加载/进度/辅助文本/徽标/语义 | 已写入，含 instrumentation tests |
 | `ActionToolbar.kt` | 多 surface 工具栏、组禁用传播、稳定快照投影 | 已写入，待 UI 验证 |
-| `ActionDropdownMenu.kt` | 分组、子菜单、动态分页、菜单锚点偏移和执行后关闭 | 已写入，待 UI 验证 |
+| `ActionDropdownMenu.kt` | Material3 下拉菜单渲染；复合分组/子菜单/动态分页、复选/单选语义、不可见节点与多余分隔线归一化、可选 header/footer 和动作后关闭策略 | 已实现；instrumentation 源码已添加，待 CI 验证 |
+| `ActionMenuTemplate.kt` | dropdown 模板公共引擎；模板 ID、呈现类型约束、Action Tree 快照和 slot 到组件渲染的组合 | 已实现；由具体模板入口复用 |
+| `StandardDropdownMenu.kt` | 标准锚点下拉模板入口 | 已实现；待 CI 验证 |
+| `GroupedMenu.kt` | 标题/分组/分隔线下拉模板入口 | 已实现；待 CI 验证 |
+| `CheckboxMenu.kt` | 多选下拉模板；要求 CHECKBOX_MENU_ITEM 且动作后保持打开 | 已实现；待 CI 验证 |
+| `ActionMenuTemplateTest.kt` | 模板 ID、复选/单选语义、dispatch/dismiss 策略、类型约束、隐藏节点和分隔线归一化测试 | 测试源码已写入；待 CI 执行 |
 | `ActionContextMenu.kt` | 指针偏移锚定的上下文菜单 | 已写入，待 UI 验证 |
 | `ActionSelectionToolbar.kt` | Selection surface 的工具栏适配 | 已写入，待 UI 验证 |
 | `DispatchedActionSelectionToolbar.kt` | 收集 Editor Runtime 的 `StateFlow<ActionTreeSnapshot?>`；将 Selection Toolbar 动作节点交给 Runtime `invoke` 边界，并向宿主返回 Started/Joined/Dropped/Replaced/Rejected 准入结果 | 已写入；待 Compose 编译和宿主集成验证 |
@@ -497,7 +513,7 @@ ActionTreeDefinition ----------> ActionTreeResolver
 - `catalog/ActionTemplateCatalog.kt`：标准模板元数据索引，覆盖规范文档 §5 的 16 个菜单模板和 18 个视图模板，共 34 项；支持 ID、类别、Surface、状态、验证等级和文本/依赖检索。
 - `catalog/ActionTemplateCatalogTest.kt`：目录完整性、状态真实性、查询、重复 ID、不可变性、参数约束和验证证据测试源码。
 
-**状态边界：** 目录实现本身已实现；其 34 个条目全部为 `PLANNED`。模板 UI/Composable、Gallery、独立 Shortcut/Tooltip/Progress 控件与无障碍/窗口矩阵仍未实现。目录不会实例化 Composable，不保存业务 Handler、回调或生命周期对象，也不会把依赖条目标记为已实现。
+**状态边界：** 34 项目录中，标准下拉、分组下拉和复选下拉 3 项已有具体模板入口，标记为 `IMPLEMENTED` / `TEST_SOURCE_PRESENT`；其余 31 项仍为 `PLANNED`。`ActionMenuTemplate.kt` 提供共享渲染引擎，`ActionDropdownMenu.kt` 负责 Material3 组件呈现。Radio/Nested 的基础语义与展开能力已由引擎支持，但独立模板入口尚未登记为完成。IconText 的快捷键数据契约尚未建立。Gallery、Drawer、独立 Shortcut/Tooltip/Progress 控件与完整无障碍/窗口矩阵仍未完成。目录不会实例化 Composable，不保存业务 Handler、回调或生命周期对象，也不会把依赖条目标记为已实现。
 
 ### 8.2 构建基线修复
 
