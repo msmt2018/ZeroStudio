@@ -11,6 +11,7 @@ import com.zerostudio.idea.actions.core.execution.ActionDispatcher
 import com.zerostudio.idea.actions.core.execution.ActionExecutionDispatchers
 import com.zerostudio.idea.actions.core.execution.ActionExecutionPolicy
 import com.zerostudio.idea.actions.core.execution.ActionTaskOwner
+import com.zerostudio.idea.actions.core.identity.ActionContextId
 import com.zerostudio.idea.actions.core.identity.ActionId
 import com.zerostudio.idea.actions.core.identity.ActionInvocationId
 import com.zerostudio.idea.actions.core.identity.ActionProviderId
@@ -26,7 +27,7 @@ import org.junit.Test
 class ActionExecutionTest {
     private val actionId = ActionId("editor.selection.selectAll")
     private val providerId = ActionProviderId("editor.selection")
-    private val context = ActionContextSnapshot(applicationId = "zerostudio")
+    private val context = ActionContextSnapshot(applicationId = "zerostudio", contextId = ActionContextId("editor.main"))
 
     private fun registry(handler: ActionHandler): DefaultActionRegistry =
         DefaultActionRegistry().also {
