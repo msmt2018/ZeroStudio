@@ -34,7 +34,7 @@
 
 | 阶段 | 当前状态 | 完成/未完成边界 |
 |---|---|---|
-| Phase 0 — Baseline | **未验收** | 本 PR 未提供可复现的 main 基线构建、完整旧 API 调用图和基线性能数据。 |
+| Phase 0 — Baseline | **未验收** | 当前 main 尚未提供可复现的完整构建基线、全仓旧 API 调用图和基线性能数据。 |
 | Phase 1 — Core Contracts | **源码已实现；验收未完成** | Kotlin/JVM 契约与测试源码已提交；必须以当前 HEAD 的 JVM 测试、API 与依赖边界审查结果验收。 |
 | Phase 2 — Registry/Provider | **源码已实现；验收未完成** | Registry、Snapshot、Provider 生命周期与并发测试源码已提交；并发/卸载压力与泄漏验证未完成。 |
 | Phase 3 — Execution Engine | **源码已实现；验收未完成** | Dispatcher、Task Owner、策略、取消/超时和容量控制已实现；持久化恢复、公平性压力和全量运行验证未完成。 |
