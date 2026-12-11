@@ -2,6 +2,10 @@ package com.zerostudio.idea.actions.core.tree
 
 import com.zerostudio.idea.actions.core.context.ActionContext
 import com.zerostudio.idea.actions.core.model.ActionProviderId
+import com.zerostudio.idea.actions.core.model.ActionContextId
+import com.zerostudio.idea.actions.core.model.ActionRevision
+import com.zerostudio.idea.actions.core.model.ActionTreeId
+import com.zerostudio.idea.actions.core.model.ActionNodeId
 import java.util.Collections
 
 data class ActionDynamicGroupRequest(
@@ -43,6 +47,37 @@ interface ActionDynamicGroupProvider {
     request: ActionDynamicGroupRequest,
     context: ActionContext,
   ): ActionDynamicGroupResult
+}
+
+/**
+ * Opaque continuation bound to the exact tree/context/provider snapshot that produced it.
+ * A renderer must discard it when any of those revisions changes.
+ */
+data class DynamicGroupContinuation(
+  val nodeId: ActionNodeId,
+  val treeId: ActionTreeId,
+  val providerId: ActionProviderId,
+  val groupKey: String,
+  val nextPageToken: String,
+  val pageSize: Int,
+  val contextId: ActionContextId,
+  val contextRevision: ActionRevision,
+  val providerRegistryVersion: Long,
+) {
+  init {
+    require(groupKey.isNotBlank() && nextPageToken.isNotBlank())
+    require(pageSize in 1..500)
+    require(providerRegistryVersion >= 0L)
+  }
+}
+
+class ActionDynamicGroupPageSnapshot(
+  nodes: Collection<ResolvedActionTreeNode>,
+  val continuation: DynamicGroupContinuation?,
+  failures: Collection<ActionDynamicGroupFailure> = emptyList(),
+) {
+  val nodes: List<ResolvedActionTreeNode> = Collections.unmodifiableList(nodes.toList())
+  val failures: List<ActionDynamicGroupFailure> = Collections.unmodifiableList(failures.toList())
 }
 
 data class ActionDynamicGroupFailure(
