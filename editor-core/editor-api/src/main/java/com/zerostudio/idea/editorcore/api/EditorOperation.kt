@@ -7,19 +7,32 @@ public sealed interface EditorOperation {
   public data class SetSelection(
     public val selection: EditorSelection,
     override val expectedRevision: Long? = null,
-  ) : EditorOperation
+  ) : EditorOperation {
+    init {
+      require(expectedRevision == null || expectedRevision >= 0L)
+    }
+  }
 
   public data class MoveCaret(
     public val target: EditorPosition,
     public val extendSelection: Boolean = false,
     override val expectedRevision: Long? = null,
-  ) : EditorOperation
+  ) : EditorOperation {
+    init {
+      require(expectedRevision == null || expectedRevision >= 0L)
+    }
+  }
 
+  /** Replaces a half-open selection range with immutable text at the required revision. */
   public data class ReplaceText(
     public val range: EditorSelection,
-    public val text: CharSequence,
+    public val text: String,
     override val expectedRevision: Long,
-  ) : EditorOperation
+  ) : EditorOperation {
+    init {
+      require(expectedRevision >= 0L) { "expectedRevision must be non-negative" }
+    }
+  }
 
   public data object Undo : EditorOperation {
     override val expectedRevision: Long? = null
@@ -32,7 +45,9 @@ public sealed interface EditorOperation {
 
 public sealed interface EditorOperationResult {
   public data class Applied(public val newRevision: Long) : EditorOperationResult {
-    init { require(newRevision >= 0L) }
+    init {
+      require(newRevision >= 0L) { "newRevision must be non-negative" }
+    }
   }
 
   public data class Rejected(public val error: EditorApiError) : EditorOperationResult
