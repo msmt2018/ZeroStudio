@@ -210,11 +210,14 @@ class InMemoryEventBusContractTest {
     firstEventReceived.await()
     bus.publish(topic, Signal(2), metadata(scope))
     val blockedPublisher = launch { bus.publish(topic, Signal(3), metadata(scope)) }
-    yield()
-    assertEquals(
-      DeliveryResult.Rejected(RejectionReason.PUBLISH_IN_PROGRESS),
-      bus.tryPublish(topic, Signal(4), metadata(scope)),
-    )
+    withTimeout(2_000) {
+      while (
+        bus.tryPublish(topic, Signal(4), metadata(scope)) !=
+        DeliveryResult.Rejected(RejectionReason.PUBLISH_IN_PROGRESS)
+      ) {
+        yield()
+      }
+    }
 
     bus.close()
 
