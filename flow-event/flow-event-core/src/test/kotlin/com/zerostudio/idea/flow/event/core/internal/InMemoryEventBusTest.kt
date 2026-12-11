@@ -11,6 +11,7 @@ import com.zerostudio.idea.flow.event.core.subscription.subscribeIn
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.collect
@@ -44,6 +45,53 @@ class InMemoryEventBusTest {
     )
     assertEquals(42, first.await().payload.value)
     assertEquals(42, second.await().payload.value)
+    awaitNoPartitions(bus)
+    bus.close()
+  }
+
+  @Test
+  fun broadcastsToOneThousandConcurrentCollectors() = runBlocking {
+    val bus = InMemoryEventBus(BufferPolicy(capacity = 1))
+    val topic = EventTopic.of<Signal>("test.large-fanout")
+    val scope = ScopeId("workspace:large-fanout")
+    val subscribers = List(1_000) {
+      async { bus.events(topic, scope).first().payload.value }
+    }
+    awaitSubscribers(bus, topic, scope, expected = 1_000)
+
+    assertEquals(
+      DeliveryResult.Accepted(1_000),
+      bus.publish(topic, Signal(1_000), metadata(scope)),
+    )
+    assertEquals(List(1_000) { 1_000 }, subscribers.awaitAll())
+    awaitNoPartitions(bus)
+    bus.close()
+  }
+
+  @Test
+  fun oneFailingCollectorDoesNotAffectOtherCollectors() = runBlocking {
+    val bus = InMemoryEventBus()
+    val topic = EventTopic.of<Signal>("test.subscriber-failure")
+    val scope = ScopeId("workspace:subscriber-failure")
+    val healthy = async { bus.events(topic, scope).first() }
+    val failing = async {
+      try {
+        bus.events(topic, scope).collect {
+          throw IllegalStateException("consumer failure")
+        }
+        "unexpected completion"
+      } catch (failure: IllegalStateException) {
+        failure.message
+      }
+    }
+    awaitSubscribers(bus, topic, scope, expected = 2)
+
+    assertEquals(
+      DeliveryResult.Accepted(2),
+      bus.publish(topic, Signal(7), metadata(scope)),
+    )
+    assertEquals("consumer failure", failing.await())
+    assertEquals(7, healthy.await().payload.value)
     awaitNoPartitions(bus)
     bus.close()
   }
