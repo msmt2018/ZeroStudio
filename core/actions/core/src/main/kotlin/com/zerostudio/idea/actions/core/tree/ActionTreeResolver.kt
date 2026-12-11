@@ -461,7 +461,7 @@ class ActionTreeResolver(
     }
 
     DynamicResolution(
-      children = replaceDynamicNodes(definition.children, expanded),
+      children = replaceDynamicNodes(definition.children, expanded, continuations),
       continuations = continuations,
       failures = failures.toList().sortedBy { it.nodeId.value },
       cacheable = cacheable && failures.isEmpty(),
@@ -471,6 +471,7 @@ class ActionTreeResolver(
   private fun replaceDynamicNodes(
     nodes: List<ActionTreeNode>,
     expanded: Map<ActionNodeId, List<ActionTreeNode>>,
+    continuations: Map<ActionNodeId, DynamicGroupContinuation>,
   ): List<ActionTreeNode> = nodes.map { node ->
     when (node) {
       is DynamicGroupNode -> GroupNode(
@@ -478,13 +479,21 @@ class ActionTreeResolver(
         title = node.title,
         children = expanded[node.id].orEmpty(),
         order = node.order,
-        visibilityPolicy = GroupVisibilityPolicy.WHEN_ANY_CHILD_VISIBLE,
-        enabledPolicy = GroupEnabledPolicy.WHEN_ANY_CHILD_ENABLED,
+        visibilityPolicy = if (node.id in continuations) {
+          GroupVisibilityPolicy.ALWAYS
+        } else {
+          GroupVisibilityPolicy.WHEN_ANY_CHILD_VISIBLE
+        },
+        enabledPolicy = if (node.id in continuations) {
+          GroupEnabledPolicy.ALWAYS
+        } else {
+          GroupEnabledPolicy.WHEN_ANY_CHILD_ENABLED
+        },
       )
       is GroupNode -> GroupNode(
         id = node.id,
         title = node.title,
-        children = replaceDynamicNodes(node.children, expanded),
+        children = replaceDynamicNodes(node.children, expanded, continuations),
         order = node.order,
         visibilityPolicy = node.visibilityPolicy,
         enabledPolicy = node.enabledPolicy,
