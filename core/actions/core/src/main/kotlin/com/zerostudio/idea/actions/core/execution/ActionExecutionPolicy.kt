@@ -15,6 +15,15 @@ sealed interface ActionExecutionPolicy {
   data object Cpu : ActionExecutionPolicy
   data object Io : ActionExecutionPolicy
 
+  /** Limits concurrent work across this dispatcher instance for the selected permit count. */
+  data class LimitedParallelism(
+    val permits: Int,
+    val lane: Lane = Lane.CPU,
+  ) : ActionExecutionPolicy {
+    init { require(permits in 1..64) { "Limited parallelism must be between 1 and 64" } }
+    enum class Lane { INHERIT, MAIN, CPU, IO }
+  }
+
   data class Serial(
     val key: String,
     val lane: Lane = Lane.Cpu,
@@ -37,6 +46,12 @@ data class ActionExecutionDispatchers(
       ActionExecutionPolicy.Main -> main
       ActionExecutionPolicy.Cpu -> cpu
       ActionExecutionPolicy.Io -> io
+      is ActionExecutionPolicy.LimitedParallelism -> when (policy.lane) {
+        ActionExecutionPolicy.LimitedParallelism.Lane.INHERIT -> inherit
+        ActionExecutionPolicy.LimitedParallelism.Lane.MAIN -> main
+        ActionExecutionPolicy.LimitedParallelism.Lane.CPU -> cpu
+        ActionExecutionPolicy.LimitedParallelism.Lane.IO -> io
+      }
       is ActionExecutionPolicy.Serial -> when (policy.lane) {
         ActionExecutionPolicy.Serial.Lane.INHERIT -> inherit
         ActionExecutionPolicy.Serial.Lane.MAIN -> main
