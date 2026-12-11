@@ -1,12 +1,13 @@
 package com.zerostudio.idea.actions.compose
 
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.ui.test.assertDoesNotExist
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertExists
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNode
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performTextInput
 import com.zerostudio.idea.actions.compose.components.ActionCommandPalette
 import com.zerostudio.idea.actions.core.model.ActionContextId
@@ -78,6 +79,6 @@ class ActionCommandPaletteTest {
 
         composeRule.onNode(hasSetTextAction()).performTextInput("clipboard paste")
         composeRule.onNodeWithText("Paste").assertExists()
-        composeRule.onNodeWithText("Copy").assertDoesNotExist()
+        composeRule.onAllNodesWithText("Copy").assertCountEquals(0)
     }
 }
