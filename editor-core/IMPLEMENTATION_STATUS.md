@@ -6,7 +6,7 @@
 
 | Module | Source evidence | Assessment |
 |---|---|---|
-| `editor-api` | `engine/EditorEngine.kt`, `session/EditorSession.kt`, `document/EditorDocument.kt`, `command/EditorCommand.kt`, `model/EditorCursor.kt`, plus language, encoding, extension, input, layout and LSP contracts | The sole public API package is `com.zerostudio.idea.editor.api`. The obsolete parallel `com.zerostudio.idea.editorcore.api` source set and its isolated test were removed. The canonical API contains concrete models, validation/routing helpers and tests, but does not by itself provide the complete editor runtime. |
+| `editor-api` | `engine/EditorEngine.kt`, `session/EditorSession.kt`, `document/EditorDocument.kt`, `command/EditorCommand.kt`, `model/EditorCursor.kt`, `facade/EditorFacade.kt`, plus language, encoding, extension, input, layout and LSP contracts | The sole public API package is `com.zerostudio.idea.editor.api`. The obsolete parallel `com.zerostudio.idea.editorcore.api` source set and its isolated test were removed. `facade/DefaultEditorFacade` now provides production orchestration for file metadata lookup, selection/cursor mapping, UTF-8-safe range normalization and validation, word selection, append, full-content replacement and end navigation. It commits mutations through versioned document transactions and uses immutable snapshot leases. This is a facade over the document/session contracts, not a substitute for the concrete editor runtime. Gradle validation remains required. |
 
 ## Architecture work still requiring implementation or verification
 
@@ -35,7 +35,7 @@ The following are acceptance areas, not claims that the corresponding modules cu
 
 ## Recommended implementation sequence
 
-1. Keep the canonical `editor-api` stable and complete its lifecycle/error/resource-policy contracts without binding it to Compose or implementation modules.
+1. Keep the canonical `editor-api` stable; complete lifecycle/error/resource-policy contracts and add focused facade contract tests without binding it to Compose or implementation modules.
 2. Verify and complete document-model and Piece Tree integration, including revisioned transactions, snapshots and undo/redo.
 3. Verify global paging/window cache and streaming byte-preserving IO.
 4. Complete recovery journal/checkpoints and session orchestration.
