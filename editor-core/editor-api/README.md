@@ -352,12 +352,8 @@ Configuration validation is part of the public value contract: `tabWidth`, `font
 `EditorSession.stateFlow` is the canonical hot, read-only stream of immutable `EditorState` snapshots. It is exported from this module using `kotlinx-coroutines-core`, so Compose hosts and other consumers do not need an Android-specific coroutine dependency merely to observe editor state.
 
 
-### Public collection ownership: encoding metadata
 
-Charset metadata is published as immutable snapshots. `TextEncodingDescriptor` defensively copies
-its alias set and exposes an unmodifiable set while preserving the previous data-class value
-operations (`componentN`, `copy`, equality, hash code and string representation). The composite
-registry returns an unmodifiable descriptor list; ambiguous alias resolution returns an
-unmodifiable candidate list. These guarantees apply to this encoding boundary only: other public
-DTO collection fields are being audited separately and must not be assumed immutable merely
-because their Kotlin type is `List`, `Set` or `Map`.
+
+## Public language metadata ownership
+
+`LanguageDescriptor` copies `fileExtensions`, `mimeTypes` and `aliases` at construction and exposes unmodifiable insertion-ordered snapshots. `SyntaxToken.modifiers` and `DocumentSymbol.children` follow the same ownership rule. The three types preserve the value behavior previously supplied by Kotlin data classes (`componentN`, `copy`, structural equality, hash code and readable `toString`). These guarantees also cover `CompletionItem` (additional edits, commit characters and command arguments), `Diagnostic` (tags and related information), `CodeAction` (edits and diagnostics), `HoverInformation.contents`, `SignatureInformation.parameters`, `SignatureHelp.signatures` and `CompletionList.items`. Each collection-bearing value type preserves the data-class component/copy/structural value behavior. Feature/workspace and input DTO collections remain under separate audit and must not be assumed immutable.

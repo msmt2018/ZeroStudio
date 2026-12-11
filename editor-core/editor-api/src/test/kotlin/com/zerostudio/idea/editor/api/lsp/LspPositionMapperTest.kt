@@ -145,6 +145,8 @@ class LspPositionMapperTest {
       return TextCoordinate(line, column, encoding)
     }
 
+    override fun close() = Unit
+
     private fun decodeStrict(source: ByteArray): String =
       Charsets.UTF_8.newDecoder()
         .onMalformedInput(CodingErrorAction.REPORT)

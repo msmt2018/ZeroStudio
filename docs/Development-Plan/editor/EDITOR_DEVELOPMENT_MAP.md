@@ -162,7 +162,7 @@
 | 值类型与范围约束 | `EditorTypes.kt` 已有 DocumentId/Version/TextOffset/TextRange | 检查所有构造入口的边界一致性、溢出处理、相等语义和错误消息；明确空范围与 EOF 合法性 | 扩展 `model/EditorTypes.kt`；扩展 `model/EditorModelInvariantTest.kt` |
 | 光标模型 | `EditorCursor.kt`、`EditorCursorSet.kt` 已拆分；稳定 ID、方向、affinity、coalescing 已存在 | 补充复杂重叠/重复 caret、主光标合并、排序稳定性、offset transform 单调性和 Unicode 边界的属性测试 | 扩展 `model/EditorCursorSetTest.kt`；必要时新增 `model/EditorCursorPropertyTest.kt` |
 | 旧光标兼容模型 | `EditorCursorState` / `EditorSelection` 已 Deprecated | 审计所有调用方迁移状态；明确移除版本和兼容期限，不得提前删除仍被使用的桥接 API | 扩展 `README.md` 兼容矩阵；必要时新增 `model/LegacyCursorCompatibilityTest.kt` |
-| 公共集合不可变性 | CursorSet、SyntaxHighlightResult、SymbolResolutionResult 已复制并包装集合 | 已将 `TextEncodingDescriptor.aliases` 改为防御性复制的不可变快照，并让 `CompositeTextEncodingRegistry.all()` 与 Ambiguous 候选列表只读；保留 descriptor 原 data-class 的 component/copy/equals/hashCode/toString 值语义。其余 Language/Feature/Completion/Workspace DTO 集合仍需逐类审计，不能据此宣称全模块集合安全 | 扩展 `encoding/TextEncodingRegistry.kt`、`encoding/TextEncodingApiTest.kt`；持续审计 `language/EditorLanguage.kt`、`features/EditorFeatureContracts.kt` 等集合 DTO |
+| 公共集合不可变性 | CursorSet、SyntaxHighlightResult、SymbolResolutionResult 已复制并包装集合；编码描述符已在独立 PR 中修复 | `LanguageDescriptor` 的 extensions/MIME/aliases、`SyntaxToken.modifiers` 与 `DocumentSymbol.children` 已改为防御性快照；对应值语义和强制 MutableSet/List 写入测试已加入。Completion/Diagnostic/CodeAction、Feature/Workspace/Input DTO 仍待逐类审计 | 扩展 `language/EditorLanguage.kt`、`language/LanguageFeatureModelsTest.kt`；后续审计 `features/EditorFeatureContracts.kt`、`input/EditorInputContracts.kt` |
 
 ### P1 — Document、Snapshot、事务和历史契约
 
@@ -205,7 +205,7 @@
 | 事项 | 当前基础 | 未完成工作 | 文件规划 |
 |---|---|---|---|
 | LanguageSession | `EditorLanguage.kt` 已定义 LanguageCapabilities 和多种语言能力默认方法 | 明确“空结果”与“能力不可用”的区别；校验 capabilities 与实际 provider/实现的一致性；定义每个异步结果的 documentId/version 归属 | 扩展 `language/EditorLanguage.kt`；新增 `language/LanguageSessionContractTest.kt` |
-| Language DTO | 补全、诊断、符号、悬停、签名帮助等类型已存在 | 对公开 List/Set 做不可变快照或明确所有权；验证 ranges、active indices、children 和 related info 的一致性 | 扩展 `language/LanguageFeatureModels.kt`；扩展 `language/LanguageFeatureModelsTest.kt` |
+| Language DTO | 补全、诊断、符号、悬停、签名帮助等类型已存在 | `EditorLanguage.kt` 与 `LanguageFeatureModels.kt` 的 collection-bearing DTO 已完成防御性快照和值语义测试；仍需补充更广泛 range/版本归属和 provider 能力一致性测试 | 扩展 `language/LanguageFeatureModelsTest.kt`；继续审计 `SymbolResolution.kt` 与 `SyntaxHighlighting.kt` 的 request/provider 边界 |
 | Symbol resolution | request/result/provider/resolver 已存在；结果深拷贝树并防环 | 结果构造应验证 documentId/version 与 request snapshot 一致，并验证 symbol/selection/child ranges 在 document bounds 内；定义 resolver 对 stale result 的统一行为 | 扩展 `language/SymbolResolution.kt`；扩展 `language/SymbolResolutionApiTest.kt` |
 | Syntax highlight | request/result/provider/router 已存在；有版本、范围、provider identity、token 和估算字节预算 | 验证诊断/Token 的所有嵌套集合、预算估算边界、provider 异常/取消传播、partial/truncated 语义；确认能力声明规则统一 | 扩展 `language/SyntaxHighlighting.kt`、`language/SyntaxHighlightRouter.kt`；扩展对应测试 |
 | Language input features | `EditorLanguageInputFeatures.kt` 已定义局部 UTF-16 窗口规则 | 将 window 的 document version 与 global byte range 表达清楚，避免局部 UTF-16 offset 被误用为全局 offset；完善 CRLF/surrogate/pair 行为契约 | 扩展 `language/EditorLanguageInputFeatures.kt`；新增 `language/EditorLanguageInputFeaturesTest.kt` |
@@ -299,3 +299,10 @@ The `:editor-core:editor-api` session contract now exposes `EditorSession.stateF
 The callback compatibility contract is now explicit: `addStateListener` does not replay the current value (consumers obtain initial state from `stateFlow.value`); notifications are ordered, serialized, dispatched after publication and outside mutation locks; listener failures are isolated; reentrant updates are queued; subscription close is idempotent and does not wait for an in-flight callback. Session close is idempotent, freezes the final state and leaves the StateFlow readable without completing it.
 
 Files changed: `session/EditorSession.kt`, `editor-api/build.gradle.kts`, `DefaultEditorFacadeTest.kt`, and `editor-api/README.md`. The synchronous state projection is covered by a unit test. The complete editor-api validation workflow must pass before this change is marked BUILD/UNIT_TEST verified. Remaining P2 work includes document-version/cursor synchronization tests, configuration boundary tests, engine capability semantics, command dispatch/cancellation, and extension lifecycle contracts.
+
+
+## 2026-12-12 — Language metadata collection ownership
+
+`LanguageDescriptor` snapshots file extensions, MIME types and aliases into insertion-ordered unmodifiable sets. `SyntaxToken` snapshots modifiers, and `DocumentSymbol` snapshots its child list; the symbol graph remains stable because each child is itself immutable. The language result DTOs now also snapshot `CompletionItem` edit/commit/command payloads, `Diagnostic` tags/related information, `CodeAction` edits/diagnostics, `HoverInformation.contents`, `SignatureInformation.parameters`, `SignatureHelp.signatures` and `CompletionList.items`. The converted collection-bearing value types preserve constructor shape, `componentN`, defaulted `copy`, structural equality, hash code and generated-style `toString` behavior.
+
+Contract tests cover caller-owned collection mutation, mutation through forced mutable casts, destructuring, copy and structural value semantics across the language DTO boundary. This completes the collection ownership pass for `EditorLanguage.kt` and `LanguageFeatureModels.kt` only; feature/workspace and input DTOs remain open. No BUILD/UNIT_TEST completion is claimed until the validation workflow for the PR succeeds.
