@@ -242,9 +242,10 @@ class FoldingState(
 
   fun reconcile(snapshot: FoldingSnapshot): FoldingState {
     require(snapshot.documentId == documentId) { "Cannot reconcile fold state across documents" }
-    val retained = if (snapshot.isComplete) {
+    val retained = if (snapshot.isComplete && snapshot.computedRange == null) {
       collapsedRegionIds.filterTo(LinkedHashSet()) { snapshot.region(it) != null }
     } else {
+      // A complete range-scoped result is still partial with respect to the whole document.
       LinkedHashSet(collapsedRegionIds)
     }
     return FoldingState(snapshot.documentId, snapshot.documentVersion, retained)
