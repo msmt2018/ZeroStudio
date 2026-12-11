@@ -206,7 +206,7 @@ include(
 
     ":event:eventbus",
     ":event:eventbus-android",
-    ":event:eventbus-events",
+    ":event:eventbus-events",\n\n    ":flow-event:flow-event-core",
 
     ":java:javac-services",
     ":logging:idestats",
