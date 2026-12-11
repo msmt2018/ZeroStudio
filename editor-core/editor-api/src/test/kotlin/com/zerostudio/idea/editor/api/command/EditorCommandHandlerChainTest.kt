@@ -120,7 +120,7 @@ class EditorCommandHandlerChainTest {
   }
 
   @Test
-  fun thrownFailurePropagatesWithoutBeingConvertedToResult() = runBlocking {
+  fun thrownFailurePropagatesWithoutBeingConvertedToResult() {
     val failure = IllegalArgumentException("invalid command state")
     val chain = EditorCommandHandlerChain(
       listOf(EditorCommandHandler { throw failure }),
