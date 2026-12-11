@@ -890,3 +890,16 @@ Added `editor-api/textboundary/TextBoundaryContracts.kt` as the public contract 
 **Status:** CONTRACT/API source and focused JUnit contract tests have been added on `feat/editor-api-unicode-text-boundaries`. This does not implement a Unicode segmentation engine, ICU provider, Tree-sitter/TSH delimiter matcher, AST text-object provider, boundary cache, command wiring or Compose selection behavior. Those remain concrete provider/runtime tasks in the designated language/analysis/input modules. Build and test status must be established by the validation workflow for the exact branch head before promotion to BUILD/UNIT_TEST.
 
 The public API remains free of Compose, Android View, Sora and parser/JNI implementation types.
+
+
+### 20.1 Provider result validation
+
+Added `editor-api/textboundary/TextBoundaryResultValidation.kt` with request-bound validation for all three P1 provider result families:
+
+- Segmentation validation enforces document identity, exact version, requested range, requested granularities and maximum result count. It also distinguishes a provider's partial-analysis stop from the caller's explicit segment-budget truncation.
+- Delimiter validation enforces document/version identity, requested delimiter-pair membership, bounded search-range containment and UTF-8 byte lengths for both delimiter ranges. Caret-directed opening/closing matches must contain the requested caret.
+- Text-object validation enforces document/version identity, exact caret, requested object kinds, nesting-depth budget and inner/outer mode selection.
+
+Focused JUnit tests cover stale revisions, unsupported granularities, result-budget overflow, incorrect truncation metadata, delimiter-pair mismatch, multibyte delimiter byte lengths and text-object mode constraints.
+
+**Status:** CONTRACT/API source and unit-test source are present on `feat/editor-api-unicode-text-boundaries`. They are not yet BUILD or UNIT_TEST verified. These validators check provider/request consistency; they do not implement ICU segmentation, syntax-aware matching or AST resolution.
