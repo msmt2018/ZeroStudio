@@ -39,6 +39,12 @@ data class EngineFeatureAvailability(
     require(status != EngineFeatureStatus.SUPPORTED || reason == null) {
       "A supported feature must not carry an availability failure reason"
     }
+    require(
+      status != EngineFeatureStatus.UNSUPPORTED &&
+        status != EngineFeatureStatus.NOT_DECLARED || reason != null,
+    ) {
+      "Unsupported and undeclared features must explain their availability state"
+    }
   }
 
   val isAvailable: Boolean
