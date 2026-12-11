@@ -215,7 +215,7 @@ private class EditorSessionClipboardGateway(
         val value = clip.getItemAt(index).coerceToText(appContext)?.toString()
         if (!value.isNullOrEmpty()) add(value)
       }
-    }.takeIf(List<String>::isNotEmpty)?.joinToString(separator = "\n")
+    }.takeIf { it.isNotEmpty() }?.joinToString(separator = "\n")
   }
 
   private fun failure(
