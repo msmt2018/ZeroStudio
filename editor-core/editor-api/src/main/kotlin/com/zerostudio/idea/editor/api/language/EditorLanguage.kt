@@ -74,6 +74,7 @@ class LanguageDescriptor(
       "mimeTypes=$mimeTypes, aliases=$aliases)"
 }
 
+/** Declares the language operations a [LanguageSession] can actually service. */
 data class LanguageCapabilities(
   /** True only when a local SyntaxHighlightProvider is attached. */
   val syntaxHighlighting: Boolean = false,
@@ -120,6 +121,7 @@ data class VersionedRange(
   val documentVersion: DocumentVersion,
   val range: TextRange,
 )
+
 /** Stable capability identifiers shared by language sessions and feature dispatchers. */
 enum class LanguageFeature {
   SYNTAX_HIGHLIGHTING, INCREMENTAL_PARSING, CODE_COMPLETION, COMPLETION_RESOLVE,
@@ -159,11 +161,30 @@ fun LanguageCapabilities.supports(feature: LanguageFeature): Boolean = when (fea
   LanguageFeature.PREPARE_RENAME -> prepareRename
 }
 
-open class LanguageFeatureException(val languageId: LanguageId, val feature: LanguageFeature, message: String) : IllegalStateException(message)
-class LanguageFeatureUnavailableException(languageId: LanguageId, feature: LanguageFeature) :
-  LanguageFeatureException(languageId, feature, "Language feature $feature is unavailable for " + languageId.value)
-class LanguageFeatureNotImplementedException(languageId: LanguageId, feature: LanguageFeature) :
-  LanguageFeatureException(languageId, feature, "Language feature $feature is advertised but not implemented for " + languageId.value)
+open class LanguageFeatureException(
+  val languageId: LanguageId,
+  val feature: LanguageFeature,
+  message: String,
+) : IllegalStateException(message)
+
+class LanguageFeatureUnavailableException(
+  languageId: LanguageId,
+  feature: LanguageFeature,
+) : LanguageFeatureException(
+  languageId,
+  feature,
+  "Language feature $feature is unavailable for ${languageId.value}",
+)
+
+class LanguageFeatureNotImplementedException(
+  languageId: LanguageId,
+  feature: LanguageFeature,
+) : LanguageFeatureException(
+  languageId,
+  feature,
+  "Language feature $feature is advertised but not implemented for ${languageId.value}",
+)
+
 class LanguageCapabilityContractException(message: String) : IllegalStateException(message)
 
 /**
@@ -596,7 +617,9 @@ fun LanguageSession.validateCapabilityContract() {
     )
   }
   if (provider != null) {
-    require(provider.providerId.isNotBlank()) { "Syntax provider ID must not be blank" }
+    if (provider.providerId.isBlank()) {
+      throw LanguageCapabilityContractException("Syntax provider ID must not be blank")
+    }
     if (!provider.supports(descriptor)) {
       throw LanguageCapabilityContractException(
         "Syntax provider ${provider.providerId} does not support language ${descriptor.id.value}",
