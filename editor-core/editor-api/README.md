@@ -361,7 +361,7 @@ Configuration validation is part of the public value contract: `tabWidth`, `font
 
 ## Language session capability semantics
 
-`LanguageCapabilities` is the authoritative declaration of language feature availability. `LanguageFeature` and `LanguageCapabilities.supports()` provide an exhaustive mapping for every capability flag. A successful empty result (empty list or null where the operation's return type permits it) is distinct from an unavailable feature.
+`LanguageCapabilities` is the authoritative declaration of language feature availability. Its constructor rejects dependent flags without their base feature: completion resolve requires completion, code-action resolve requires code actions, and prepare-rename requires rename. `LanguageFeature` and `LanguageCapabilities.supports()` provide an exhaustive mapping for every capability flag. A successful empty result (empty list or null where the operation's return type permits it) is distinct from an unavailable feature.
 
 The inherited default implementation of each feature operation throws `LanguageFeatureUnavailableException` when the capability is not advertised, and `LanguageFeatureNotImplementedException` when it is advertised but the implementation has not overridden the operation. Implementations may return an empty result only from an actual supported operation. `completeList()` delegates to `complete()` and preserves the same failure behavior.
 
