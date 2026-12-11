@@ -13,7 +13,6 @@ import com.zerostudio.idea.flow.event.core.model.EventSequence
 import com.zerostudio.idea.flow.event.core.model.ScopeId
 import com.zerostudio.idea.flow.event.core.util.EventValidation
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.channels.BufferOverflow
@@ -174,17 +173,14 @@ public class InMemoryEventBus(
    * A completed emission wins a close race; otherwise close cancels only the emission child and
    * the publish call returns an explicit CLOSED rejection.
    */
-  private suspend fun emitUntilClosed(
-    stream: TopicStream<*>,
-    envelope: EventEnvelope<out Event>,
+  private suspend fun <T : Event> emitUntilClosed(
+    stream: TopicStream<T>,
+    envelope: EventEnvelope<T>,
   ): Boolean = coroutineScope {
     if (closeSignal.isCompleted) return@coroutineScope false
 
     val emission = launch(start = CoroutineStart.UNDISPATCHED) {
-      @Suppress("UNCHECKED_CAST")
-      (stream.flow as MutableSharedFlow<EventEnvelope<Event>>).emit(
-        envelope as EventEnvelope<Event>,
-      )
+      stream.flow.emit(envelope)
     }
 
     select {
