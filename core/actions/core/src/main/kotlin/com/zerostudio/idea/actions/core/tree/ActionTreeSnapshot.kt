@@ -26,12 +26,14 @@ sealed interface ResolvedActionTreeNode {
     val enabled: Boolean,
     children: Collection<ResolvedActionTreeNode>,
     override val order: Int,
+    val continuation: DynamicGroupContinuation? = null,
   ) : ResolvedActionTreeNode {
     val children: List<ResolvedActionTreeNode> = Collections.unmodifiableList(children.toList())
     override fun equals(other: Any?): Boolean =
       other is Group && id == other.id && title == other.title &&
-        enabled == other.enabled && children == other.children && order == other.order
-    override fun hashCode(): Int = listOf(id, title, enabled, children, order).hashCode()
+        enabled == other.enabled && children == other.children && order == other.order &&
+        continuation == other.continuation
+    override fun hashCode(): Int = listOf(id, title, enabled, children, order, continuation).hashCode()
     override fun toString(): String =
       "Group(id=" + id + ", title=" + title + ", enabled=" + enabled +
         ", children=" + children + ", order=" + order + ")"
@@ -79,11 +81,16 @@ class ActionTreeSnapshot(
   nodes: Collection<ResolvedActionTreeNode>,
   failures: Collection<ActionEvaluationFailure>,
   val treeRevision: Long = 0L,
+  dynamicFailures: Collection<ActionDynamicGroupFailure> = emptyList(),
+  val dynamicGroupRegistryVersion: Long = 0L,
 ) {
   val nodes: List<ResolvedActionTreeNode> = Collections.unmodifiableList(nodes.toList())
   val failures: List<ActionEvaluationFailure> = Collections.unmodifiableList(failures.toList())
+  val dynamicFailures: List<ActionDynamicGroupFailure> =
+    Collections.unmodifiableList(dynamicFailures.toList())
   init {
     require(registryVersion >= 0L)
     require(treeRevision >= 0L)
+    require(dynamicGroupRegistryVersion >= 0L)
   }
 }
