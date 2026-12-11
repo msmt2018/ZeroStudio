@@ -159,14 +159,14 @@ class FoldingContractsTest {
   }
 
   @Test
-  fun partialReconciliationPreservesOffscreenStateWhileCompleteReconciliationPrunesStaleIds() {
+  fun rangeReconciliationPreservesOffscreenStateWhileDocumentReconciliationPrunesStaleIds() {
     val initial = FoldingState(documentId, version, setOf("visible", "offscreen", "removed"))
     val partial = FoldingSnapshot(
       documentId,
       DocumentVersion(8),
       listOf(region("visible", 0, 20)),
       computedRange = range(0, 20),
-      isComplete = false,
+      isComplete = true,
     )
     val afterPartial = initial.reconcile(partial)
     assertEquals(setOf("visible", "offscreen", "removed"), afterPartial.collapsedRegionIds)
