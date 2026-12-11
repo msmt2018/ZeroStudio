@@ -27,9 +27,18 @@ class ActionDynamicGroupResult(
   }
 }
 
+enum class DynamicGroupCachePolicy {
+  /** Default: dynamic provider data can change independently of the ActionContext. */
+  NEVER,
+  /** Safe only when all provider data dependencies are represented by ActionContext.revision. */
+  CONTEXT_REVISION,
+}
+
 /** Resolves a bounded page of nodes from an external feature-owned data source. */
 interface ActionDynamicGroupProvider {
   val providerId: ActionProviderId
+  val cachePolicy: DynamicGroupCachePolicy
+    get() = DynamicGroupCachePolicy.NEVER
   suspend fun resolve(
     request: ActionDynamicGroupRequest,
     context: ActionContext,
