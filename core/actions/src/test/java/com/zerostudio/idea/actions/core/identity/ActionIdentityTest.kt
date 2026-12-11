@@ -22,6 +22,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertNotEquals
 import org.junit.Test
 
 class ActionIdentityTest {
@@ -61,6 +62,31 @@ class ActionIdentityTest {
         assertNull(ActionId.parse("a".repeat(257)))
         assertThrows(IllegalArgumentException::class.java) {
             ActionProviderId.of("a".repeat(257))
+        }
+    }
+
+    @Test
+    fun taskAndContextIdsGenerateIndependentOpaqueIdentities() {
+        val taskA = ActionTaskId.generate()
+        val taskB = ActionTaskId.generate()
+        val contextA = ActionContextId.generate()
+        val contextB = ActionContextId.generate()
+
+        assertNotEquals(taskA, taskB)
+        assertNotEquals(contextA, contextB)
+        assertEquals(taskA, ActionTaskId.parse(taskA.value))
+        assertEquals(contextA, ActionContextId.parse(contextA.value))
+        assertEquals(36, taskA.value.length)
+        assertEquals(36, contextA.value.length)
+    }
+
+    @Test
+    fun taskAndContextIdsRejectMalformedValues() {
+        listOf("", " ", "../context", "context/", "context id").forEach { value ->
+            assertNull(ActionTaskId.parse(value))
+            assertNull(ActionContextId.parse(value))
+            assertThrows(IllegalArgumentException::class.java) { ActionTaskId.of(value) }
+            assertThrows(IllegalArgumentException::class.java) { ActionContextId.of(value) }
         }
     }
 
