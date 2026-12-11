@@ -67,3 +67,9 @@ jobs:
             :core:actions:core:cleanTest \
             :core:actions:core:test \
             :core:actions:core:check
+
+      - name: Compile Material3 Compose renderer and instrumentation test sources
+        run: |
+          ./gradlew --no-daemon --max-workers=2 --stacktrace --console=plain \
+            :core:actions:compose:assembleDebug \
+            :core:actions:compose:compileDebugAndroidTestKotlin
