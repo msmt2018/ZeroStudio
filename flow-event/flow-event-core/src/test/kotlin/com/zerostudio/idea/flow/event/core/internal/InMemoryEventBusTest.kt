@@ -22,7 +22,7 @@ class InMemoryEventBusTest {
     val topic = EventTopic.of<TestEvent>("test.event")
     val scope = ScopeId("project:alpha")
     val received = async { bus.events(topic, scope).first() }
-    while (bus.subscriberCount(topic) == 0) yield()
+    while (bus.subscriberCount(topic, scope) == 0) yield()
 
     val result = bus.publish(topic, TestEvent(7), EventMetadata(source = "test", scopeId = scope))
     assertTrue(result is DeliveryResult.Accepted)
