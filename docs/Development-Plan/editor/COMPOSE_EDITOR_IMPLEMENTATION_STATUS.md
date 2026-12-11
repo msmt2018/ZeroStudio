@@ -2,7 +2,7 @@
 
 **Branch:** `feat/compose-editor-api`  
 **Pull request:** [#590](https://github.com/msmt2018/ZeroStudio/pull/590)  
-**Status commit at document creation:** `cade6f9a0f6656ccdb89754abcf0deb047ad0780`
+**Status commit:** maintained with the active `feat/compose-editor-api` implementation commits.
 
 This file records implemented production code and remaining integration work. It is not a feature-completion claim. Gradle/CI/device status must be checked against the exact branch head.
 
@@ -93,7 +93,7 @@ The style receiver also deep-copies and caches Sora `Styles` for legacy text-fie
 
 ## 6. Verification record
 
-At the time this document was written, the GitHub connector returned no workflow run associated with the latest PR head. Therefore:
+After the bounded Sora window host commit, the GitHub connector returned no push workflow run associated with that commit. Therefore:
 
 - Source files and tests have been committed.
 - Gradle compilation is **not verified**.
