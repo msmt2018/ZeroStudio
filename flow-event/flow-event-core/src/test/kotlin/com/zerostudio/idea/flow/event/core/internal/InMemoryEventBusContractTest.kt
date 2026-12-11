@@ -237,7 +237,7 @@ class InMemoryEventBusContractTest {
     assertEquals(DeliveryResult.Accepted(1_000), result)
     val delivered = withTimeout(10_000) { subscribers.awaitAll() }
     assertTrue(delivered.all { it.payload.sequence == 73 })
-    assertEquals(0, isolatedSubscriber.isCompleted.let { if (it) 1 else 0 })
+    assertTrue(!isolatedSubscriber.isCompleted)
 
     bus.close()
     isolatedSubscriber.cancelAndJoin()
