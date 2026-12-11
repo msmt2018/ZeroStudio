@@ -132,10 +132,10 @@ class LanguageSessionContractTest {
     session.validateCapabilityContract()
   }
 
-  private fun testSyntaxProvider(supports: Boolean) = object : SyntaxHighlightProvider {
+  private fun testSyntaxProvider(supportsLanguage: Boolean) = object : SyntaxHighlightProvider {
     override val providerId: String = "test.syntax"
 
-    override fun supports(language: LanguageDescriptor): Boolean = supports
+    override fun supports(language: LanguageDescriptor): Boolean = supportsLanguage
 
     override suspend fun highlight(request: SyntaxHighlightRequest): SyntaxHighlightResult {
       throw UnsupportedOperationException("The test provider is not used for highlighting")
