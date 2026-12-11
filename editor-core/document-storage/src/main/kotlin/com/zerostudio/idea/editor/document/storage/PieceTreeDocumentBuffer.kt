@@ -342,6 +342,7 @@ class PieceTreeDocumentBuffer private constructor(
   }
 
   private fun recordAppliedEditsLocked(result: SliceEditResult) {
+    cachedUtf8CoordinateIndex = null
     if (result.changes.isEmpty()) return
     // A new edit after undo creates a new branch and releases the discarded redo slices.
     while (history.size > historyCursor) {
@@ -367,7 +368,7 @@ class PieceTreeDocumentBuffer private constructor(
     fun account(edits: List<SliceEdit>) {
       edits.forEach { edit ->
         val slice = edit.content ?: return@forEach
-        val bytes = Math.multiplyExact(slice.length.toLong(), Char.SIZE_BYTES.toLong())
+        val bytes = Math.multiplyExact(slice.length.toLong(), 2L)
         if (slice.isText) payloadBytes = Math.addExact(payloadBytes, bytes)
         else retainedBytes = Math.addExact(retainedBytes, bytes)
       }
