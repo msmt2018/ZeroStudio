@@ -54,7 +54,10 @@
 |---|---|---|
 | core/actions/core/build.gradle.kts | Kotlin/JVM 模块与 JVM 测试依赖 | 已创建，待 CI 验证 |
 | .../model/ActionIdentity.kt | 强类型 Action/Provider/Group/Context/Task ID 与 Revision | 已实现 |
-| .../model/ActionDefinition.kt | 不可变动作元数据、图标键、Surface、呈现语义、能力与参数 Schema 绑定 | 已实现 |\n| .../model/ActionCapabilities.kt | 批量、撤销、进度、自动化、幂等性和前台能力声明 | 已实现 |\n| .../model/ActionParameterSchema.kt | 版本化参数字段、类型约束、默认值、未知参数策略与校验错误 | 已实现 |\n| .../model/ActionParameterSchemaTest.kt | 默认值、必填、类型、未知字段、重复字段和版本兼容测试 | 已创建，待执行 |
+| .../model/ActionDefinition.kt | 不可变动作元数据、图标键、Surface、呈现语义、能力与参数 Schema 绑定 | 已实现 |
+| .../model/ActionCapabilities.kt | 批量、撤销、进度、自动化、幂等性和前台能力声明 | 已实现 |
+| .../model/ActionParameterSchema.kt | 版本化参数字段、类型约束、默认值、未知参数策略与校验错误 | 已实现 |
+| .../model/ActionParameterSchemaTest.kt | 默认值、必填、类型、未知字段、重复字段和版本兼容测试 | 已创建，待执行 |
 | .../context/ActionContext.kt | UI 无关上下文、选择快照与受控值类型 | 已实现 |
 | .../state/ActionState.kt | 可见、启用、选择、加载、进度与禁用原因 | 已实现 |
 | .../state/ActionStateSnapshot.kt | 版本化不可变状态快照与 Context 投影 | 已实现 |
@@ -84,11 +87,11 @@
 | .../navigation/ScreenNavigator.kt | 串行导航、Back Stack、SINGLE_TOP/SINGLE_INSTANCE/REPLACE_TOP、popTo、回滚与恢复 | 已实现 |
 | .../navigation/DestinationRegistryTest.kt | 目标注册原子性、参数类型/默认值、generation handle | 已创建，待执行 |
 | .../navigation/ScreenNavigatorTest.kt | 导航事务、回滚、并发、恢复和 Entry ID 唯一性 | 已创建，待执行 |
-| .../presentation/ActionPresentationTokens.kt | 颜色语义、布局、排版、形状、动效、Reduced Motion 与覆盖优先级 | 已实现 |\n| .../presentation/ActionPresentationOverride.kt（内嵌类型） | 可选样式字段覆盖与默认值合并 | 已实现 |
+| .../presentation/ActionPresentationTokens.kt | 颜色语义、布局、排版、形状、动效、Reduced Motion 与覆盖优先级 | 已实现 |
+| .../presentation/ActionPresentationOverride.kt（内嵌类型） | 可选样式字段覆盖与默认值合并 | 已实现 |
 | .../presentation/ActionPresentationResolver.kt | Definition/Surface/Kind 到最终样式 Token 解析 | 已实现 |
 | .../presentation/ActionPresentationTokensTest.kt | Token 优先级、不可变性、尺寸与无障碍约束测试 | 已创建，待执行 |
 | .../tree/ActionTreeNode.kt | DynamicGroupNode、Continuation、页大小限制 | 已实现 |
-
 | .../execution/ActionExecutionPolicy.kt | Main/CPU/IO/继承/Serial/LimitedParallelism 调度与 DROP/JOIN/REPLACE/QUEUE/PARALLEL 策略 | 已实现 |
 | .../execution/ActionExecutionContext.kt | Handler 进度上报与协程取消检查 | 已实现 |
 | .../execution/ActionExecutionEvent.kt | 有界 SharedFlow 生命周期事件 | 已实现 |
