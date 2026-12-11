@@ -28,6 +28,24 @@
 | 9. Legacy Retirement | 删除旧绑定 | 删除 Legacy 以外的旧 API 和依赖 | 全仓搜索清零或有明确豁免 |
 | 10. Hardening | 性能与稳定性 | Benchmark、压力测试、恢复测试 | 达到项目设定阈值 |
 
+
+
+### 2.1 当前阶段状态（以源码与验证证据为准）
+
+| 阶段 | 当前状态 | 完成/未完成边界 |
+|---|---|---|
+| Phase 0 — Baseline | **未验收** | 本 PR 未提供可复现的 main 基线构建、完整旧 API 调用图和基线性能数据。 |
+| Phase 1 — Core Contracts | **源码已实现；验收未完成** | Kotlin/JVM 契约与测试源码已提交；必须以当前 HEAD 的 JVM 测试、API 与依赖边界审查结果验收。 |
+| Phase 2 — Registry/Provider | **源码已实现；验收未完成** | Registry、Snapshot、Provider 生命周期与并发测试源码已提交；并发/卸载压力与泄漏验证未完成。 |
+| Phase 3 — Execution Engine | **源码已实现；验收未完成** | Dispatcher、Task Owner、策略、取消/超时和容量控制已实现；持久化恢复、公平性压力和全量运行验证未完成。 |
+| Phase 4 — Action Tree | **源码已实现；验收未完成** | Tree/Resolver/DynamicGroup 与测试源码已提交；当前 CI 测试、边界压力和真实 Feature 集成未完成。 |
+| Phase 5 — Navigation | **Core 契约已实现；Host 迁移未完成** | Destination/Registry/ScreenNavigator 等 JVM Core 已存在；Activity/Fragment/View/Compose/Dialog/Sheet Host adapters、实际页面迁移与恢复回归未完成。 |
+| Phase 6 — Presentation Tokens | **Token Core 已实现；完整验收未完成** | Renderer-neutral Material 3 tokens/resolver 已存在；主题/样式覆盖与各窗口、RTL、fontScale、高对比验证未完成。 |
+| Phase 7 — Compose Renderer | **部分实现；未完成** | 已有 Theme、Toolbar、Dropdown、Selection Toolbar、Rail、Palette、Dialog、BottomSheet 等组件；完整组件目录、模板、Gallery、无障碍/输入矩阵和 CI 验证未完成。 |
+| Phase 8 — Feature Migration | **Editor Clipboard 首批进行中** | Provider、Editor Runtime、Compose dispatched toolbar 绑定组件已写入；实际 Editor Compose 页面未接线，旧菜单/注册点/Copy-Cut-Paste 仍在。其他 Feature Provider 尚未迁移。 |
+| Phase 9 — Legacy Retirement | **未开始** | 旧 ActionItem/ActionData/ActionsRegistry/Menu 及调用方仍存在；不得标记完成。 |
+| Phase 10 — Hardening | **未开始** | 尚无可复现的完整压力、恢复、内存、设备与性能基准报告。 |
+
 ## 3. 阶段详细任务
 
 ### Phase 0 — Baseline 与调用图
@@ -309,14 +327,14 @@
 
 **仍未完成的迁移项：** 应用层编辑器页面尚未将 `DispatchedActionSelectionToolbar` 实际放入 Editor Compose 宿主并传入 `IDEEditor.actionRuntime::invoke`；旧 `EditorActionsMenu`、`EditorActivityActions` 注册入口和旧 Copy/Cut/Paste 调用链尚未整体替换。不得提前删除旧文件，也不得建立 Adapter/Facade。下一批应完成真实 Editor 页面接线与菜单交互/生命周期回归，再直接删除旧菜单和旧动作源码。
 
-### 尚未开始的阶段
+### 尚未完成阶段及边界
 
-- Phase 5 Navigation：已实现 DestinationDefinition/Registry、typed argument schema、Host Registry、ScreenEntry、NavigationSnapshot、ScreenNavigator、SINGLE_TOP/SINGLE_INSTANCE/REPLACE_TOP、popTo、事务回滚和恢复契约；Activity/Fragment/View/Compose/Dialog/BottomSheet/External Host adapters 与实际页面迁移仍未开始。
-- Phase 6 Presentation Tokens：已实现 renderer-neutral 的 Material 3 语义颜色、布局/触控尺寸、Typography、Shape、Motion/Reduced Motion，以及 Default → Surface → Component Kind → Action Override 解析。Material 3 Compose 映射与视觉验收属于 Phase 7。
-- Phase 7 Compose Material 3 Renderer、模板库和 UI 测试。
-- Phase 8 全部 Feature Provider 与业务调用方迁移。
-- Phase 9 旧 Action API 和旧 UI 依赖删除。
-- Phase 10 压力、恢复、内存、性能与设备验证。
+- **Phase 5 Navigation：** DestinationDefinition/Registry、typed argument schema、Host Registry、ScreenEntry、NavigationSnapshot、ScreenNavigator、SINGLE_TOP/SINGLE_INSTANCE/REPLACE_TOP、popTo、事务回滚和恢复契约已有 Core 源码；Activity/Fragment/View/Compose/Dialog/BottomSheet/External Host adapters 与真实页面迁移仍未完成。
+- **Phase 6 Presentation Tokens：** renderer-neutral Material 3 语义颜色、布局/触控尺寸、Typography、Shape、Motion/Reduced Motion，以及 Default → Surface → Component Kind → Action Override 解析已有源码；完整 token 消费验证、主题覆盖矩阵与视觉验收仍未完成。
+- **Phase 7 Compose Renderer：** 已实现一批可复用 Material3 Renderer 组件（详见本节 Phase 7 清单）；模块完整组件族、Templates、Catalog/Gallery、更多 UI instrumentation 与 CI 验收仍未完成。
+- **Phase 8 Feature Migration：** 目前仅 Editor Clipboard Provider 作为首批迁移；Editor 页面接线、旧入口替换/删除及 Editor 回归尚未完成，其余 Editor 功能与 File/Project/Build/Terminal/Debugger/Git 等 Provider 尚未迁移。
+- **Phase 9 Legacy Retirement：** 尚未开始；旧 API 与旧 UI 调用链仍存在。
+- **Phase 10 Hardening：** 尚未开始；完整压力、恢复、内存、性能与设备验证尚无报告。
 
 **重要：** 旧 `ActionItem`、`ActionData`、`ActionsRegistry`、`DefaultActionsRegistry`、`ActionMenu` 等源码及其调用方仍存在。当前 PR 尚处于完整重写的实施阶段。用户要求不保留兼容适配；因此迁移应直接替换旧定义和调用链，不增加旧 API bridge/adapter。旧源文件仅在尚未完成对应调用链切换的阶段保留原状，最终需随调用方迁移一并删除。
 
@@ -329,7 +347,15 @@ PR #600 的 Actions Core Validation 工作流必须通过：
 3. 依赖 `:core:actions` 的 Android 编译。
 4. App Debug/Release 构建和 R8 检查。
 
-Actions Core Validation #171（head 5ebc6ff）已运行：Core 主源码 Kotlin 编译成功，但 89 个测试中 1 个测试类初始化失败，导致 JVM test/check 失败，Compose 编译被跳过。失败原因为 Clipboard Provider 测试方法返回类型不符合 JUnit 4 约束；已在后续提交修正为 Unit 并增加边界测试，当前提交的重跑结果尚待确认。PR #600 当前 HEAD `3a88d2c5d34689ae0390aa0e31911aa658e08e5d` 的 `pull_request`/`push` Workflow 查询均未返回新 Run，Combined Status 为空。此前 head `4553343e3c2d017a8b2e659c7af7097ce5e181a7` 的 Actions Core Validation 与 Editor Core API Validation Run 在后续提交更新后被取消，未执行验证步骤；它们不能作为当前源码的构建或测试结果。源码存在或工作流曾触发均不能替代实际通过记录。
+截至 2026-12-12，PR #600 当前 HEAD 为 `ec97f465b20079050496a3f35752ea805a7906e0`。当前 HEAD 的 Pull Request workflows 状态如下（查询时点，尚非最终结果）：
+
+| Workflow | Run ID | 当前状态 | Job 状态 | 结论 |
+|---|---:|---|---|---|
+| Actions Core Validation | `48869044025` | pending | 尚未返回 Job | **未验证** |
+| Editor Core API Validation | `48869043956` | in_progress | `editor-api` in_progress | **未验证** |
+| Build Android APK | `48869043964` | in_progress | `build`、`tests` in_progress | **未验证** |
+
+当前 Combined Status 未返回已完成的 status checks。上述 workflow 均未取得成功结论，因此不能标记 Core JVM tests/check、Compose 编译、Editor API 验证或 APK 构建通过。此前旧 HEAD 的失败/取消记录仅作为历史诊断，不代表当前 HEAD 结果；必须以本节列出的当前 HEAD Run 最终结论更新状态。
 
 ## 8. Material 3 Component Catalog、Templates 与 Showcase 交付
 
@@ -365,12 +391,17 @@ Material 3 组件和模板不是附带样式任务，而是 Compose Renderer 的
 
 | 项目 | 当前状态 | 验收状态 |
 |---|---|---|
-| 独立 Kotlin/JVM :core:actions:core 模块 | 已创建并加入 settings.gradle.kts | 待 CI 编译验证 |
-| Core identity/context/definition/state/result contracts | 已实现领域契约、能力声明、版本化参数 Schema、默认值与 Dispatcher 准入校验 | 待单测执行与 API 审查 |
-| ActionRegistry/RegistrySnapshot | 已实现线程安全 copy-on-write Registry、原子 batch、Provider Registry 和 generation handles | 待并发测试执行 |
-| Android Legacy Adapter 与调用方迁移 | 尚未开始；旧调用方仍依赖 ActionItem/ActionData/Menu | 未验收 |
-| Action Tree / Resolver | 已实现不可变节点、有界 worker、状态聚合、异常隔离、结构规范化和 opt-in revision cache | 待单测执行；DynamicGroup 分页/限量已实现，待测试执行与边界压力验证 |
-| Execution Engine / Task Owner | 已实现调度、Owner、Task、取消/超时、并发策略、活动任务容量和拒绝准入 | 待 CI；持久化恢复和压力测试仍缺 |
-| Navigation Core / Host contracts | 已实现 Destination Registry、typed args、Host Registry、ScreenEntry、事务式 Back Stack、回滚、恢复及容量上限 | 待 JVM 测试；Activity/Fragment/View/Compose/Dialog/Sheet Host Adapter 未开始 |\n| Presentation Tokens | 已实现 renderer-neutral Material 3 semantic tokens、surface/kind/action override 和 reduced motion | 待 JVM 测试；Compose Material 3 映射未开始 |\n| Compose Material 3 Renderer | 尚未开始 | 未验收 |
+| 独立 Kotlin/JVM :core:actions:core 模块 | 已创建并加入 settings.gradle.kts | 当前 HEAD Actions Core Validation pending；未验收 |
+| Core identity/context/definition/state/result contracts | 源码已实现，测试源码已提交 | 当前 HEAD JVM 测试尚无结果；未验收 |
+| ActionRegistry/RegistrySnapshot/Provider Registry | 源码已实现，含并发测试源码 | 当前 HEAD JVM 测试尚无结果；并发压力/泄漏未验收 |
+| Action Tree / Resolver / DynamicGroup | 源码已实现，含 Resolver/Provider 测试源码 | 当前 HEAD JVM 测试尚无结果；边界压力未验收 |
+| Execution Engine / Task Owner | 源码已实现，含取消/超时/并发策略/容量控制 | 当前 HEAD JVM 测试尚无结果；恢复与压力测试仍缺 |
+| Navigation Core / Host contracts | Core Destination/Registry/ScreenNavigator 已实现 | JVM 测试尚无结果；Android/Compose Host Adapter 未完成 |
+| Presentation Tokens | renderer-neutral tokens/resolver 已实现 | JVM 测试尚无结果；完整 Renderer 消费与视觉验收未完成 |
+| Compose Material3 Renderer | 已实现一批组件及部分 instrumentation 源码 | 当前 HEAD Actions Core Validation pending；Compose 编译/UI 测试未验收 |
+| Editor Clipboard Provider | Core Provider、Editor Runtime、StateFlow 与 dispatched toolbar 组件已写入 | Editor API 与 APK workflow in_progress；真实页面接线和设备回归未完成 |
+| 旧 API / 旧 UI 调用链迁移 | 旧 EditorActionsMenu、EditorActivityActions 与旧 Copy/Cut/Paste 仍存在 | 未完成；不得删除前置依赖或标记完成 |
+| Legacy Retirement | 尚未开始 | 未验收 |
+| Hardening | 尚未开始 | 无压力/恢复/内存/性能基准报告；未验收 |
 
-本记录不改变阶段门槛。当前代码已覆盖 Phase 1/2/3 的主要 Core 实现，并新增 Phase 5 Host-neutral Navigation 契约与 Phase 6 Presentation Token 基础。以上阶段仍须以 Gradle 测试、依赖编译、适配器集成和调用方回归结果验收；不得因源码已提交而提前标记完成。
+本记录区分“源码已实现”和“阶段验收完成”。当前 PR 已具备 Phase 1–4 的主要 Core 源码、Phase 5 Navigation Core contracts、Phase 6 Presentation Tokens、Phase 7 一批 Compose Renderer 组件，以及 Phase 8 Editor Clipboard 首批迁移源码；这些均不等于阶段验收完成。当前 HEAD 的 CI 尚未完成，Editor Compose 页面仍未接线，旧调用链仍存在。所有未满足测试、构建、集成和回归门槛的项目继续保持未完成状态。
