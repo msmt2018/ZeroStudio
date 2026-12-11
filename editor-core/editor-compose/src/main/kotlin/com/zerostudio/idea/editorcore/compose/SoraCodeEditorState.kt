@@ -13,7 +13,7 @@ import io.github.rosemoe.sora.widget.CodeEditor
  * The [editor] reference is valid only while the Compose host is attached.
  */
 class SoraCodeEditorState internal constructor() {
-  var editor: CodeEditor? by mutableStateOf(null)
+  var editor: CodeEditor? by mutableStateOf<CodeEditor?>(null)
     private set
 
   internal fun attach(value: CodeEditor) {
