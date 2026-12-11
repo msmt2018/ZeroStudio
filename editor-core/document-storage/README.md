@@ -25,3 +25,14 @@ The low-level adapter explicitly uses Piece Tree UTF-16 code-unit offsets. The p
 - `compactIfNeeded` is an explicit maintenance operation and can require an exclusive write lock.
 
 The underlying Piece Tree implementation and its upstream VS Code MIT provenance remain in `../piecetable`; do not fork or duplicate it.
+
+## Editor API adapters
+
+- `PieceTreeUtf8CoordinateIndex` maps canonical UTF-8 byte offsets to UTF-8/16/32 line coordinates. Sparse checkpoints are version-keyed; snapshots bind the index to the immutable Piece Tree root and remain readable after later edits.
+- `PieceTreeDocumentSnapshot` implements the public closeable `DocumentSnapshot` contract with bounded UTF-8 reads and scalar-safe truncation.
+- `PieceTreeEditorDocument` is the mutable public `EditorDocument` owner. It validates expected versions and converts transaction byte ranges under the same storage write lock used to commit the Piece Tree edit batch.
+- `PieceTreeDocumentHistory` adapts Piece Tree slice undo/redo to public history positions, save points, edit groups and resource budgets. History pruning releases unreachable slice references and preserves the active cursor path.
+- `DocumentSaveHandler` persists a stable snapshot. Completion marks the captured history position rather than whichever state happens to be current when asynchronous I/O finishes.
+- `PieceTreeDocumentFragmentServer` implements the version-aware LRU fragment cache. Leases pin decoded pages, invalidation detaches stale entries without invalidating existing leases, and prefetch is concurrency-limited.
+
+The adapters do not change the Piece Tree's internal UTF-16/Int coordinate model. They enforce the public API's UTF-8/Long coordinate contract at the boundary. The current Piece Tree implementation remains Int-addressed internally; the present 100 MiB target is within that storage address range.
