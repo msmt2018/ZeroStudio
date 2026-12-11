@@ -1,20 +1,33 @@
 package com.zerostudio.idea.actions.core.registry
 
 import com.zerostudio.idea.actions.core.handler.ActionHandler
+import com.zerostudio.idea.actions.core.model.ActionDefinition
 import com.zerostudio.idea.actions.core.model.ActionId
 import com.zerostudio.idea.actions.core.model.ActionProviderId
 import java.util.Collections
 
-data class RegisteredAction(val handler: ActionHandler) { val definition get() = handler.definition }
-class RegistrySnapshot internal constructor(val version: Long, entries: Map<ActionId, RegisteredAction>) {
-  val entries: Map<ActionId, RegisteredAction> = Collections.unmodifiableMap(LinkedHashMap(entries))
-  val actions: List<RegisteredAction> = Collections.unmodifiableList(this.entries.values.sortedWith(
-    compareBy<RegisteredAction> { it.definition.order }
-      .thenByDescending { it.definition.priority }
-      .thenBy { it.definition.id.value }
-  ))
+data class RegisteredAction(
+  val definition: ActionDefinition,
+  val handler: ActionHandler,
+)
+
+class RegistrySnapshot internal constructor(
+  val version: Long,
+  entries: Map<ActionId, RegisteredAction>,
+) {
+  val entries: Map<ActionId, RegisteredAction> =
+    Collections.unmodifiableMap(LinkedHashMap(entries))
+  val actions: List<RegisteredAction> =
+    Collections.unmodifiableList(this.entries.values.sortedWith(
+      compareBy<RegisteredAction> { it.definition.order }
+        .thenByDescending { it.definition.priority }
+        .thenBy { it.definition.id.value }
+    ))
+
   init { require(version >= 0L) }
+
   operator fun get(id: ActionId): RegisteredAction? = entries[id]
+
   fun query(query: ActionQuery = ActionQuery.All): List<RegisteredAction> = actions.filter { action ->
     val definition = action.definition
     (query.providerIds.isEmpty() || definition.providerId in query.providerIds) &&
@@ -28,7 +41,9 @@ class RegistrySnapshot internal constructor(val version: Long, entries: Map<Acti
           definition.keywords.any { it.contains(text, true) }
       }
   }
+
   fun byProvider(providerId: ActionProviderId): List<RegisteredAction> =
     actions.filter { it.definition.providerId == providerId }
+
   companion object { fun empty() = RegistrySnapshot(0L, emptyMap()) }
 }
