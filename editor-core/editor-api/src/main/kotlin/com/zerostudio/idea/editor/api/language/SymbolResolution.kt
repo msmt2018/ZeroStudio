@@ -137,12 +137,6 @@ fun SymbolResolutionResult.validateAgainst(request: SymbolResolutionRequest) {
       actualVersion = documentVersion,
     )
   }
-  if (symbols.size > request.maxSymbols) {
-    throw SymbolResolutionContractException(
-      "Symbol result contains ${symbols.size} roots; request limit is ${request.maxSymbols}",
-    )
-  }
-
   data class PendingSymbol(val symbol: DocumentSymbol, val parentRange: TextRange?)
   val pending = ArrayDeque<PendingSymbol>()
   symbols.forEach { pending.addLast(PendingSymbol(it, null)) }
