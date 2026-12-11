@@ -25,6 +25,18 @@ This module defines ZeroStudio's editor contracts, including the stable widget c
 | encoding | runtime charset registry, pluggable codec providers, bounded detection reports, BOM detection, safe conversion preview and source/output encoding control |
 | extension | language, command, charset and detector extension points |
 
+## Command execution contract
+
+`command/EditorCommandHandlerChain` is the production ordered-dispatch primitive for an already assembled handler list. It is deliberately not a registry and does not own extension registration, handler identity, duplicate resolution, enable/disable state or disposal.
+
+- The chain snapshots the supplied handler list at construction and invokes handlers sequentially in that exact order.
+- `NotHandled` is the only continuation result. `Applied`, `Rejected` and `Failed` are terminal and are returned unchanged.
+- An empty chain, or a chain in which every handler declines, returns `NotHandled`; absence of a handler is never reported as success.
+- Handler-thrown exceptions propagate unchanged. Coroutine cancellation is never caught, converted to `Failed`, or followed by another handler.
+- `Failed` is the explicit result-value path for an ordinary failure when a handler elects not to throw.
+- The chain does not close handlers. Handler and extension lifetime remains with the host runtime.
+
+`EditorSession.execute` is the session/document integration boundary. A text-mutating command must plan against a specific document version and commit through `EditorDocument.apply(EditTransaction)`. The document owns atomic mutation and history recording. Undo/redo must delegate to `EditorDocument.undo()` / `redo()` rather than maintaining a parallel command history. A command may report `Applied` only after its transaction or history operation commits. Cancellation remains structured and is propagated to the caller.
 ## Legacy IEditor contract coverage
 
 The deprecated `:editor:api` `IEditor` contract was compared against the new facade before adding methods. Existing behavior is reused rather than duplicated:
