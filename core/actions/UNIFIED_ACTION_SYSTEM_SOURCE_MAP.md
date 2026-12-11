@@ -151,7 +151,7 @@ core/actions/compose/
 | `DispatchedActionSelectionToolbar.kt` | 收集 Editor Runtime 的 `StateFlow<ActionTreeSnapshot?>`；将 Selection Toolbar 动作节点交给 Runtime `invoke` 边界，并向宿主返回 Started/Joined/Dropped/Replaced/Rejected 准入结果 | 已写入；待 Compose 编译和宿主集成验证 |
 | `ActionNavigationRail.kt` | Navigation surface 的 Material3 Rail 适配 | 已写入，待 UI 验证 |
 | `ActionCommandPalette.kt` | context/tree/registry/provider revision 感知的多词搜索与限量结果 | 已写入，待 UI 验证 |
-| `ActionCommandPaletteTest.kt` | 多词匹配 title/keywords 并排除非匹配项 | 已写入；CI 暴露无效的 `assertExists` / `onNode` 显式导入，已移除错误导入并使用 Compose test rule 成员 API；待重新编译验证 |
+| `ActionCommandPaletteTest.kt` | 多词匹配 title/keywords 并排除非匹配项 | 测试源码已修正；当前 HEAD 的 Actions Core Validation 尚未完成，待最终编译与执行结果 |
 | `ActionDialog.kt` | Dialog 容器和 ConfirmationRequest 呈现 | 已写入，待 UI 验证 |
 | `ActionBottomSheet.kt` | 可 hoist SheetState 的 Material3 ModalBottomSheet 容器 | 已写入，待 UI 验证 |
 | `ActionListItemTest.kt` | 点击、禁用、选中语义测试 | 已写入，待 instrumentation 执行 |
@@ -510,3 +510,42 @@ ActionTreeDefinition ----------> ActionTreeResolver
 Core Provider 不依赖 Android 或 Sora；Gateway 必须在能访问真实 `IDEEditor` 的宿主层实现。宿主执行时必须重新解析 Editor Session、校验会话仍有效、校验当前可编辑性/选区/剪贴板文本类型，并在主线程执行 Sora 编辑器及 Android ClipboardManager 操作。`EditorActionRuntime.createContext()` 使用稳定 session/context ID 和单调递增 revision；Runtime 不把 View/Context 放入 ActionContext，Gateway 仅持有 IDEEditor 的 WeakReference。Copy 明确调用 `copyText(false)`，避免 Sora 默认无选区时复制整行；Paste 从 text/plain 或 text/html ClipData 提取文本，并通过 `insertText` 替换当前选区，避免依赖可能不存在的 IME InputConnection。不得把 `IDEEditor` 或 Android `Context` 放入 `ActionContext`，不得把旧 `ActionData`/ `BaseEditorAction` 包装进新系统。
 
 旧 Copy/Cut/Paste 源码只有在新 Provider 注册、ActionContext 构造、Dispatcher 调用入口和新 UI surface 在实际编辑器页面完成接线并通过回归后才删除；删除时同时移除旧注册，不建立兼容桥。
+
+
+## 11. PR #600 当前实现与验收状态（2026-12-12）
+
+当前核对基准：PR #600，分支 `refactor/actions-production-core`，HEAD `ec97f465b20079050496a3f35752ea805a7906e0`。PR 为 Open、非 Draft，当前变更 89 个文件。此处“已实现”仅表示源码存在；不得等同于 CI 通过或阶段验收完成。
+
+### 11.1 已实现的源码范围
+
+- **Kotlin/JVM Core：** identity/model/context/state/result/handler、参数 Schema、Action Registry/Snapshot、Provider Registry、Dispatcher/Task Owner/Task Registry、Action Tree/Resolver/DynamicGroup、Destination/Navigation Core、Presentation Tokens/Resolver 均已有实现源码。
+- **Core tests：** 对应 contracts、registry/provider、state、tree/dynamic group、execution、navigation、presentation 与 Editor Clipboard Provider 已有测试源码；当前 HEAD 尚无完整通过结果。
+- **Compose Renderer：** 已有 ActionTheme、ActionIconContent/Registry、ActionInvoker、ActionButton、ActionListItem、ActionToolbar、ActionDropdownMenu、ActionContextMenu、ActionSelectionToolbar、DispatchedActionSelectionToolbar、ActionNavigationRail、ActionCommandPalette、ActionDialog、ActionBottomSheet 等源码；完整组件目录、Templates、Catalog/Gallery 与全部 UI/交互矩阵仍未完成。
+- **Editor Clipboard 首批迁移：** Core Provider 已实现 Copy/Cut/Paste；Editor Host Runtime 已注册 Provider、构建 Action Tree、发布 StateFlow 快照、监听 Sora selection/content、系统剪贴板及 attach/detach，并在 Runtime invoke 前校验注册定义。Compose dispatched toolbar 组件已具备接收快照和宿主 invoke callback 的能力。
+
+### 11.2 明确未完成的调用方迁移
+
+- `DispatchedActionSelectionToolbar` 尚未接入实际 Editor Compose 页面；没有证据证明用户可在真实编辑器页面通过新 Renderer 使用 Copy/Cut/Paste。
+- `EditorActionsMenu.kt` 仍在 `IDEEditor.initEditor()` 中创建；旧 PopupWindow/RecyclerView/ActionRegistry 菜单与事件订阅仍存在。
+- 旧 `EditorActivityActions` 注册入口和旧 `CopyAction.kt`、`CutAction.kt`、`PasteAction.kt` 尚未替换/删除。
+- 其他 Editor Code Actions/LSP、File Tree/Tabs/Project、Sidebar、Terminal、Build、Debugger、Git、UI Designer、Markdown/Preview/AI、Extensions 等 Feature Provider 尚未完成迁移。
+- Legacy retirement、完整 Android/Compose Host adapters、全仓旧 API 清理、Release/R8 与性能/内存/恢复验证尚未完成。
+
+### 11.3 当前 HEAD 的 CI 记录
+
+| Workflow | Run ID | 状态 | Job | 验收 |
+|---|---:|---|---|---|
+| Actions Core Validation | `48869044025` | pending | 暂无 Job 结果 | 未验收 |
+| Editor Core API Validation | `48869043956` | in_progress | `editor-api` in_progress | 未验收 |
+| Build Android APK | `48869043964` | in_progress | `build`、`tests` in_progress | 未验收 |
+
+Combined Status 当前未提供已完成的 status checks。必须等上述 Run 结束并核对 job/step 结论后，才可更新相应源码条目的验证状态。
+
+### 11.4 状态判定规则
+
+- **已实现：** 目标源码文件存在，职责与当前实现相符。
+- **已验证：** 当前 PR HEAD 对应的构建/测试任务成功，且覆盖该条目。
+- **已完成：** 阶段所有源码、调用方迁移、测试、构建、生命周期/回归和文档门槛全部满足。
+- **未完成：** 任一必要调用方、注册入口、UI surface、测试或验收门槛仍缺失。
+
+当前不得把 Phase 1–8 标记为整体完成；Phase 1–4 为 Core 源码主体已实现、验收待定，Phase 5–6 为 Core contracts/tokens 已实现但 Host/Renderer 验收未完成，Phase 7 为部分 Renderer 已实现，Phase 8 仅 Editor Clipboard 首批迁移进行中，Phase 9–10 尚未开始。
