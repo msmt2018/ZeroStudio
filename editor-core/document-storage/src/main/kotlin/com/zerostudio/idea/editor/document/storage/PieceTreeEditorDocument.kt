@@ -6,6 +6,10 @@ import com.zerostudio.idea.editor.api.document.DocumentEditGroup
 import com.zerostudio.idea.editor.api.document.DocumentHistory
 import com.zerostudio.idea.editor.api.document.DocumentHistoryPolicy
 import com.zerostudio.idea.editor.api.document.DocumentHistoryState
+import com.zerostudio.idea.editor.api.document.DocumentFragmentPolicy
+import com.zerostudio.idea.editor.api.document.DocumentWindow
+import com.zerostudio.idea.editor.api.document.LargeDocumentAccess
+import com.zerostudio.idea.editor.api.document.LargeDocumentPolicy
 import com.zerostudio.idea.editor.api.document.EditApplyResult
 import com.zerostudio.idea.editor.api.document.EditOrigin
 import com.zerostudio.idea.editor.api.document.EditResult
@@ -20,6 +24,8 @@ import com.zerostudio.idea.editor.api.model.DocumentMetadata
 import com.zerostudio.idea.editor.api.model.DocumentVersion
 import com.zerostudio.idea.editor.api.model.TextOffset
 import com.zerostudio.idea.editor.api.model.TextRange
+import java.io.OutputStream
+import java.nio.charset.Charset
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.withLock
@@ -36,10 +42,17 @@ class PieceTreeEditorDocument(
   override val metadata: DocumentMetadata = DocumentMetadata(),
   private val saveHandler: DocumentSaveHandler,
   historyPolicy: DocumentHistoryPolicy = DocumentHistoryPolicy(),
-) : EditorDocument {
+  override val policy: LargeDocumentPolicy = LargeDocumentPolicy(),
+  fragmentPolicy: DocumentFragmentPolicy = DocumentFragmentPolicy(
+    pageSizeBytes = policy.pageSizeBytes,
+    maxCachedBytes = policy.maxCachedPageBytes,
+    maxReadBytes = policy.maxReadWindowBytes,
+  ),
+) : EditorDocument, LargeDocumentAccess {
   private val lock = ReentrantLock()
   private val listeners = CopyOnWriteArrayList<DocumentChangeListener>()
   private val historyCheckpoints = LinkedHashMap<DocumentVersion, PieceTreeHistoryCheckpoint>()
+  private val fragmentServer = PieceTreeDocumentFragmentServer(fragmentPolicy)
   @Volatile private var closed = false
 
   override val history: DocumentHistory = PieceTreeDocumentHistory(historyPolicy)
@@ -59,6 +72,68 @@ class PieceTreeEditorDocument(
 
   override val lineCount: Long
     get() = lock.withLock { ensureOpen(); storage.lineCount.toLong() }
+
+  override suspend fun readWindow(range: TextRange): DocumentWindow {
+    val snapshot = snapshot()
+    try {
+      val lease = fragmentServer.acquire(snapshot, range, policy.maxReadWindowBytes)
+      try {
+        val window = lease.window
+        val text = window.fragments.joinToString(separator = "") { it.text }
+        val actualEnd = window.fragments.lastOrNull()?.range?.end ?: range.start
+        return DocumentWindow(
+          documentId = id,
+          version = snapshot.version,
+          requestedRange = range,
+          actualRange = TextRange(range.start, actualEnd),
+          text = text,
+          isComplete = window.isComplete,
+        )
+      } finally {
+        lease.close()
+      }
+    } finally {
+      snapshot.close()
+    }
+  }
+
+  override suspend fun writeTo(
+    output: OutputStream,
+    charset: Charset,
+    includeBom: Boolean,
+  ): DocumentVersion {
+    lock.withLock { ensureOpen() }
+    return DocumentVersion(storage.writeTo(output, charset, includeBom).toLong())
+  }
+
+  override suspend fun storageStatistics(): com.zerostudio.idea.editor.api.document.DocumentStorageStatistics =
+    lock.withLock {
+      ensureOpen()
+      val tree = storage.statistics()
+      val cache = fragmentServer.statistics()
+      val index = storage.createUtf8CoordinateIndex()
+      com.zerostudio.idea.editor.api.document.DocumentStorageStatistics(
+        logicalByteLength = index.byteLength,
+        residentTextBytes = Math.multiplyExact(tree.retainedUtf16Units, 2L),
+        cachedPageBytes = cache.cachedBytes,
+        cachedPageCount = cache.cachedPageCount,
+        pieceCount = tree.pieceCount,
+        version = DocumentVersion(tree.version.toLong()),
+      )
+    }
+
+  override suspend fun compactIfNeeded(): Boolean = lock.withLock {
+    ensureOpen()
+    storage.compactIfNeeded(
+      minimumGarbageUtf16Units = maxOf(1L, policy.compactGarbageThresholdBytes / 2L),
+      maximumPieceCount = policy.compactPieceCountThreshold,
+    )
+  }
+
+  override suspend fun discardCachedPages() {
+    lock.withLock { ensureOpen() }
+    fragmentServer.invalidate(id)
+  }
 
   override fun snapshot() = lock.withLock {
     ensureOpen()
@@ -188,6 +263,7 @@ class PieceTreeEditorDocument(
       closed = true
       listeners.clear()
       historyCheckpoints.clear()
+      fragmentServer.close()
       storage.close()
     }
   }
