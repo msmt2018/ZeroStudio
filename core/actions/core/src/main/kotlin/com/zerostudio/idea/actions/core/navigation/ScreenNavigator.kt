@@ -174,6 +174,20 @@ class ScreenNavigator(
     if (saved.entries.size > maxBackStackEntries) {
       return@withLock NavigationResult.BackStackLimitReached(maxBackStackEntries)
     }
+    if (saved.entries.map(ScreenEntry::id).distinct().size != saved.entries.size) {
+      return@withLock NavigationResult.RestoreRejected("Navigation snapshot contains duplicate ScreenEntry IDs")
+    }
+    if (saved.entries.any { it.hostId != hostId }) {
+      return@withLock NavigationResult.RestoreRejected("Navigation snapshot contains an entry from another host")
+    }
+    val singleInstanceIds = saved.entries
+      .filter { it.destination.instancePolicy == DestinationInstancePolicy.SINGLE_INSTANCE }
+      .map { it.destination.id }
+    if (singleInstanceIds.distinct().size != singleInstanceIds.size) {
+      return@withLock NavigationResult.RestoreRejected(
+        "Navigation snapshot contains multiple instances of a SINGLE_INSTANCE destination"
+      )
+    }
     val restoredEntries = ArrayList<ScreenEntry>(saved.entries.size)
     for (savedEntry in saved.entries) {
       val definition = destinations.find(savedEntry.destination.id)
@@ -197,11 +211,19 @@ class ScreenNavigator(
       )
     }
 
-    if (restoredEntries.isNotEmpty()) {
-      val host = hosts.find(hostId, restoredEntries.first().destination.kind)
-        ?: return@withLock NavigationResult.HostUnavailable(
-          hostId, restoredEntries.first().destination.kind,
-        )
+    val host = hosts.find(hostId)
+    if (restoredEntries.isNotEmpty() || entries.isNotEmpty()) {
+      if (host == null) {
+        val affectedKind = restoredEntries.firstOrNull()?.destination?.kind
+          ?: entries.first().destination.kind
+        return@withLock NavigationResult.HostUnavailable(hostId, affectedKind)
+      }
+      val unsupportedKind = restoredEntries.firstOrNull {
+        it.destination.kind !in host.supportedKinds
+      }?.destination?.kind
+      if (unsupportedKind != null) {
+        return@withLock NavigationResult.HostUnavailable(hostId, unsupportedKind)
+      }
       when (val result = host.restore(restoredEntries)) {
         NavigationHostResult.Accepted -> Unit
         is NavigationHostResult.Rejected -> return@withLock NavigationResult.HostRejected(result.reason)
