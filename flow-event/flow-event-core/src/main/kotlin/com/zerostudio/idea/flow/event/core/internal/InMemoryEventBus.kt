@@ -12,14 +12,14 @@ import com.zerostudio.idea.flow.event.core.model.EventMetadata
 import com.zerostudio.idea.flow.event.core.model.EventSequence
 import com.zerostudio.idea.flow.event.core.model.ScopeId
 import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.filter
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.mapNotNull
-import kotlinx.coroutines.flow.merge
-import kotlinx.coroutines.flow.takeWhile
+import kotlinx.coroutines.flow.buffer
+import kotlinx.coroutines.flow.channelFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -105,13 +105,25 @@ public class InMemoryEventBus(
     val stream = streamFor(topic, scopeId)
       ?: throw IllegalStateException("Event bus is closed")
 
-    return merge(
-      stream.flow.map<EventEnvelope<T>, EventEnvelope<T>?> { envelope ->
-        topic.eventClass.cast(envelope.payload)
-        envelope
-      },
-      closedState.filter { it }.map { null },
-    ).takeWhile { envelope -> envelope != null }.mapNotNull { it }
+    return channelFlow {
+      val eventJob = launch {
+        stream.flow.collect { envelope ->
+          topic.eventClass.cast(envelope.payload)
+          send(envelope)
+        }
+      }
+      val closeJob = launch {
+        closedState.first { it }
+        eventJob.cancel()
+      }
+
+      try {
+        eventJob.join()
+      } finally {
+        closeJob.cancel()
+        eventJob.cancel()
+      }
+    }.buffer(Channel.RENDEZVOUS)
   }
 
   /** Collector count for diagnostics; it is not a processing acknowledgement. */
