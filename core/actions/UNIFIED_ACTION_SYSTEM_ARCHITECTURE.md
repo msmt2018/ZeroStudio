@@ -804,3 +804,42 @@ Renderer 规则：
 ## 21. 验收总原则
 
 只有在 Core API、Android/Compose Host、主要调用方迁移、自动化测试、构建、性能基准和文档同步完成后，才能将某阶段标记为完成。仅创建接口或文档不等于功能落地。
+
+
+## 14. Material 3 原生组件库、Action 组件与模板库
+
+本系统不应只实现少量自定义菜单控件。Compose Presentation 层必须提供“官方 Material 3 控件可直接使用 + Action 语义适配 + 可复用组合模板”三层能力。完整控件目录、模板 ID、示例画廊、版本治理与验收要求见 [MATERIAL3_COMPONENT_CATALOG_AND_TEMPLATES.md](./MATERIAL3_COMPONENT_CATALOG_AND_TEMPLATES.md)。
+
+### 14.1 组件复用原则
+
+1. 官方 Material 3 已有合适控件时，直接使用官方实现，不复制 Button、Card、TextField、Navigation、Dialog 等基础控件。
+2. ZeroStudio Action 组件只增加 ActionId、ActionState、ActionTask、Shortcut、权限原因、导航和统一执行入口。
+3. 模板由多个官方控件和 Action 组件组合而成；通过 typed model、slot、preset 和 callback 注入业务内容。
+4. Material 3 版本升级后，组件目录和 API adapter 必须同步检查，禁止长期复制过期签名。
+5. Material 3 Adaptive、Wear Material 3 和 phone/tablet/desktop Material 3 要分清 Artifact 与目标平台。
+
+### 14.2 组件目录与模板目录分离
+
+- MaterialComponentCatalog：官方控件族、变体、API 版本、experimental/opt-in 状态和适用窗口。
+- ActionComponentCatalog：Action-aware 控件与其支持的 ActionState 能力。
+- ActionTemplateCatalog：菜单、设置、工具窗口、Inspector、Picker、Form、Task 等组合模板。
+- ActionShowcase：可运行示例、交互状态和参数说明；不得仅为静态截图集合。
+
+Core 只保存可序列化的模板 ID、参数模型和语义 metadata；Composable factory、Modifier、Painter、TextStyle 和 slot lambda 仅存在于 Compose Presentation 模块。
+
+### 14.3 必备 Material 3 组件族
+
+至少覆盖 Actions（Button、IconButton、FAB、SegmentedButton）、Communication（Badge、Progress、Snackbar、Tooltip）、Containment（Card、ListItem、Carousel、Dialog、BottomSheet、Divider、Surface、Scaffold）、Navigation（Top/Bottom App Bar、NavigationBar、Drawer、Rail、Tabs、Adaptive Navigation）、Selection（Checkbox、TriStateCheckbox、Radio、Switch、Slider/RangeSlider、Chips、Date/Time Picker、Menus）和 Text Inputs（TextField、OutlinedTextField、SearchBar、ExposedDropdown）。具体官方 API 名称按目标 Compose Material3 版本核验。
+
+### 14.4 模板与样板的交付要求
+
+每个模板必须定义：TemplateId、用途、参数模型、默认 Material 组件、slots、交互状态、Action/Navigation 接口、窗口尺寸策略、Theme/Density variants、无障碍行为、测试用例和 fallback。至少提供标准/分组/图标文本/Checkbox/Radio/嵌套/上下文/Overflow/Command Palette 菜单，以及 Settings、Inspector、Filter/Search、Task Progress、Selection Manager、Form、Picker、Tool Window 等视图模板。
+
+### 14.5 不允许的实现方式
+
+- 不将任意 Composable lambda 存入 Core Registry 或持久化 ActionDefinition。
+- 不用反射按字符串类名创建任意 Composable。
+- 不复制一套与 Material3 API 长期分叉的基础控件。
+- 不让模板持有 Activity/View/Fragment 或业务 Handler 的强引用。
+- 不让菜单和模板的每个 UI 项自行创建 Scope、Dispatcher 或 Task Runtime。
+- 不以静态 Preview 代替真实交互、无障碍、窗口和性能测试。
