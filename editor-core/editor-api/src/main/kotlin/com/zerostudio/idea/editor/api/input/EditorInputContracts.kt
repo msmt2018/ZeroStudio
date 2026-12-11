@@ -214,5 +214,5 @@ interface EditorInputHandler {
 /** Returns false only when [offset] lies between a UTF-16 high/low surrogate pair. */
 private fun isUtf16ScalarBoundary(text: String, offset: Int): Boolean {
   if (offset <= 0 || offset >= text.length) return true
-  return !(text[offset - 1].isHighSurrogate() && text[offset].isLowSurrogate())
+  return !(Character.isHighSurrogate(text[offset - 1]) && Character.isLowSurrogate(text[offset]))
 }
