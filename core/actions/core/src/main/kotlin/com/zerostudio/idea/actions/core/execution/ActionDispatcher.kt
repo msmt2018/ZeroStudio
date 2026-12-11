@@ -61,7 +61,7 @@ class ActionDispatcher(
 
   init {
     require(serialStripeCount > 0) { "serialStripeCount must be greater than zero" }
-    require(eventBufferCapacity >= 0) { "eventBufferCapacity cannot be negative" }
+    require(eventBufferCapacity > 0) { "eventBufferCapacity must be greater than zero" }
     serialLocks = Array(serialStripeCount) { Mutex() }
   }
 
