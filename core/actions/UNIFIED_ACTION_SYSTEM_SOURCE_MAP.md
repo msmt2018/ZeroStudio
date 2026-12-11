@@ -76,11 +76,12 @@
 | .../tree/ActionTreeResolver.kt | 有界并发 evaluate、错误隔离、状态聚合、revision cache、动态组展开 | 已实现 |
 | .../tree/ActionDynamicGroupProvider.kt | 分页动态组 provider、请求/结果与失败契约 | 已实现 |
 | .../tree/ActionDynamicGroupRegistry.kt | 版本化动态组 Provider 注册表 | 已实现 |
+| .../tree/ActionDynamicGroupRegistryTest.kt | 快照不可变、generation handle、重复注册和关闭测试 | 已创建，待执行 |
 | .../tree/ActionTreeNode.kt | DynamicGroupNode、Continuation、页大小限制 | 已实现 |
 | .../tree/ActionTreeResolverTest.kt | 静态树、缓存安全、动态组分页/循环/缺失 Provider 测试 | 已创建，待执行 |
 | .../tree/ActionTreeResolverTest.kt | 树排序、重复动作、隐藏节点、失败隔离测试 | 已创建，待执行 |
 
-| .../execution/ActionExecutionPolicy.kt | Main/CPU/IO/继承/Serial 调度与 DROP/JOIN/REPLACE/QUEUE/PARALLEL 策略 | 已实现 |
+| .../execution/ActionExecutionPolicy.kt | Main/CPU/IO/继承/Serial/LimitedParallelism 调度与 DROP/JOIN/REPLACE/QUEUE/PARALLEL 策略 | 已实现 |
 | .../execution/ActionExecutionContext.kt | Handler 进度上报与协程取消检查 | 已实现 |
 | .../execution/ActionExecutionEvent.kt | 有界 SharedFlow 生命周期事件 | 已实现 |
 | .../execution/ActionDispatcher.kt | 执行前状态复核、任务调度、超时、异常/取消转换 | 已实现 |
