@@ -11,6 +11,7 @@ import com.zerostudio.idea.flow.event.core.subscription.subscribeIn
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
+import kotlin.coroutines.EmptyCoroutineContext
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -317,6 +318,26 @@ class InMemoryEventBusTest {
 
     assertTrue(handle.isCompleted)
     assertTrue(coroutineContext[Job]?.isActive == true)
+    bus.close()
+  }
+
+  @Test
+  fun subscriptionRequiresAnOwnerJob() = runBlocking {
+    val bus = InMemoryEventBus()
+    val topic = EventTopic.of<Signal>("test.owner-job-required")
+    val scope = ScopeId("workspace:owner-job-required")
+    val ownerScope = object : CoroutineScope {
+      override val coroutineContext = EmptyCoroutineContext
+    }
+
+    try {
+      bus.subscribeIn(topic, scope, ownerScope) { }
+      throw AssertionError("Expected a scope without a Job to be rejected")
+    } catch (expected: IllegalStateException) {
+      assertTrue(expected.message.orEmpty().contains("must contain a Job"))
+    }
+
+    assertEquals(0, bus.activePartitionCount())
     bus.close()
   }
 
