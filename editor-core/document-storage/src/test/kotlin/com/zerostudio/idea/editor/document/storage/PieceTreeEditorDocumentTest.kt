@@ -76,6 +76,7 @@ class PieceTreeEditorDocumentTest {
         ),
       )
       group.commit()
+      group.commit()
 
       assertEquals(1, document.history.state.undoStepCount)
       assertEquals("AbcD", document.snapshot().use { snapshot ->
@@ -94,6 +95,7 @@ class PieceTreeEditorDocumentTest {
         ),
       )
       rollback.rollback()
+      rollback.close()
       assertEquals("abcd", document.snapshot().use { snapshot ->
         runBlocking { snapshot.read(TextRange(TextOffset(0), TextOffset(4))).text }
       })
