@@ -286,16 +286,13 @@
 
 **验收状态：** 源码已写入分支；Compose Android 编译、instrumentation tests、RTL/fontScale/keyboard/accessibility/reduced-motion 以及多窗口验证尚待 CI。此处不标记 Phase 7 完成。Navigation Drawer、完整模板目录、组件 Catalog/Gallery、Shortcut/Tooltip/Progress 独立控件仍待实施。
 
-### Phase 8 — 首批 Editor clipboard provider 实施记录
+### Phase 8 — Editor Clipboard Provider（进行中）
 
+已新增并迭代完善 `EditorTextClipboardActionProvider`：统一定义 Copy/Cut/Paste 三个 Action；Core 不依赖 Android/Sora；缺失 Editor Session 时隐藏动作并拒绝执行；执行入口校验请求 ActionId，避免错误 Handler 被跨动作调用；Gateway 是唯一平台操作边界。
 
-### Phase 8 — 首批 Editor clipboard provider 实施记录
+配套 JVM 测试覆盖稳定 ID/分组、只读编辑器能力、缺失 Session、ActionId 不匹配、typed dispatch 和取消传播。上一轮 Actions Core Validation #171 已完成但失败：Core Kotlin 编译成功，89 个测试中有 1 个失败，失败为该测试类的 JUnit `InvalidTestClassError`。根因是测试方法推断返回 `ActionResult` 而非 JUnit 4 要求的 `Unit`；已将取消测试改为 `runBlocking<Unit>`，并增加 Session/ActionId 边界测试，等待当前提交触发的 CI 重跑。
 
-已新增 `EditorTextClipboardActionProvider`，一次性提供 Copy/Cut/Paste 三个稳定 ActionDefinition/Handler。Core 只依赖 `ActionContext` 和注入式 `EditorTextClipboardGateway`，不持有 IDEEditor、Context、Activity、Fragment、View、Drawable 或 Compose 引用。Availability 由宿主快照提供；Copy、Cut、Paste 分别按编辑器可用性、可编辑性和宿主报告的操作能力计算 visible/enabled；执行由 Gateway 再次校验当前 editor session 并返回 typed ActionResult。取消异常保持协程取消语义，不转换为普通失败。
-
-配套 JVM 测试源码覆盖稳定身份/排序、只读编辑器、不可用操作、Context revision、执行委派和 CancellationException 传播。
-
-**当前状态：** Core Provider 与测试源码已提交到 `refactor/actions-production-core`；尚未实现 Android/Editor host Gateway、Provider 生命周期注册和新 Compose 调用入口。旧 Copy/Cut/Paste 文件尚未删除，因旧菜单注册链仍在使用；本次没有增加兼容层。此批次不能标记为 Feature Migration 完成，必须在宿主接入和调用方切换后删除旧文件，并执行 JVM、Android、App 构建验证。
+**尚未完成的生产接入：** Android/Editor Host Gateway、真实 Editor Session 生命周期注册、ActionContext 生成、Provider Registry 注册、Dispatcher + Compose surface 调用入口。旧 Copy/Cut/Paste 文件与 `EditorActionsMenu` 仍在旧链路中使用，本阶段不得提前删除单个旧动作造成入口丢失；完成新链路整体替换并通过回归后，直接删除旧动作与旧菜单注册，不增加 Adapter/Facade。
 
 ### 尚未开始的阶段
 
@@ -317,7 +314,7 @@ PR #600 的 Actions Core Validation 工作流必须通过：
 3. 依赖 `:core:actions` 的 Android 编译。
 4. App Debug/Release 构建和 R8 检查。
 
-截至本记录更新时，尚未取得可确认的成功运行结果。源码存在、工作流已触发或测试文件已提交，都不能替代实际通过记录。
+Actions Core Validation #171（head 5ebc6ff）已运行：Core 主源码 Kotlin 编译成功，但 89 个测试中 1 个测试类初始化失败，导致 JVM test/check 失败，Compose 编译被跳过。失败原因为 Clipboard Provider 测试方法返回类型不符合 JUnit 4 约束；已在后续提交修正为 Unit 并增加边界测试，当前提交的重跑结果尚待确认。源码存在或工作流已触发均不能替代实际通过记录。
 
 ## 8. Material 3 Component Catalog、Templates 与 Showcase 交付
 
