@@ -18,6 +18,9 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 
 class ActionCoreContractTest {
     private val provider = ActionProviderId("editor.selection")
@@ -77,6 +80,35 @@ class ActionCoreContractTest {
 
         assertTrue(registry.find(ActionId("editor.selectAll")) != null)
         assertTrue(oldRegistration.isClosed)
+    }
+
+ 
+    @Test
+    fun concurrentRegistrationsRemainAtomicAndUnique() {
+        val registry = DefaultActionRegistry()
+        val workers = 8
+        val perWorker = 100
+        val ready = CountDownLatch(workers)
+        val start = CountDownLatch(1)
+        val executor = Executors.newFixedThreadPool(workers)
+        try {
+            val futures = (0 until workers).map { worker ->
+                executor.submit {
+                    ready.countDown()
+                    check(start.await(5, TimeUnit.SECONDS))
+                    repeat(perWorker) { index ->
+                        val id = "test.worker$worker.action$index"
+                        registry.register(definition(id), handler)
+                    }
+                }
+            }
+            assertTrue(ready.await(5, TimeUnit.SECONDS))
+            start.countDown()
+            futures.forEach { it.get(15, TimeUnit.SECONDS) }
+            assertEquals(workers * perWorker, registry.snapshot().actions.size)
+        } finally {
+            executor.shutdownNow()
+        }
     }
 
     @Test
