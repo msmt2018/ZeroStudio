@@ -202,10 +202,24 @@ class ActionTreeResolver(
    */
   suspend fun resolveNextPage(
     continuation: DynamicGroupContinuation,
+    definition: ActionTreeDefinition,
     context: ActionContext,
     registry: RegistrySnapshot,
     dynamicProviders: ActionDynamicGroupRegistrySnapshot,
   ): ActionDynamicGroupPageSnapshot {
+    require(definition.id == continuation.treeId &&
+      definition.revision == continuation.treeRevision) {
+      "Dynamic group continuation belongs to a different ActionTree revision"
+    }
+    val currentNode = findDynamicNode(definition.children, continuation.nodeId)
+    require(
+      currentNode != null &&
+        currentNode.providerId == continuation.providerId &&
+        currentNode.groupKey == continuation.groupKey &&
+        currentNode.pageSize == continuation.pageSize
+    ) {
+      "Dynamic group continuation no longer matches its ActionTree node"
+    }
     require(context.id == continuation.contextId &&
       context.revision == continuation.contextRevision) {
       "Dynamic group continuation belongs to a different ActionContext revision"
@@ -716,6 +730,21 @@ class ActionTreeResolver(
       result.lastOrNull() is ResolvedActionTreeNode.Header
     ) result.removeAt(result.lastIndex)
     return result
+  }
+
+  private fun findDynamicNode(
+    nodes: List<ActionTreeNode>,
+    nodeId: ActionNodeId,
+  ): DynamicGroupNode? {
+    nodes.forEach { node ->
+      when (node) {
+        is DynamicGroupNode -> if (node.id == nodeId) return node
+        is GroupNode -> findDynamicNode(node.children, nodeId)?.let { return it }
+        is SubmenuNode -> findDynamicNode(node.children, nodeId)?.let { return it }
+        is ActionNode, is SeparatorNode, is HeaderNode -> Unit
+      }
+    }
+    return null
   }
 
   private fun collectDynamicNodes(
