@@ -54,5 +54,5 @@ The current `feat/sora-codeeditor-compose-api` branch adds a production input-co
 - Added focused input-contract tests for multi-cursor state, IME boundaries, stale composition, pointer identity/coordinates and key repeat counts.
 - Added `DefaultEditorFacade` contract tests for append, atomic full-content replacement, optimistic version conflict behavior, word-boundary selection, and owned versus borrowed resource closure.
 
-**Validation status:** source and test files were reviewed against the current public interfaces and JUnit 4.13.2 dependency. No GitHub Actions run or local Gradle execution is available for these commits yet. Do not treat this increment as build-verified until `./gradlew :editor-core:editor-api:testDebugUnitTest` completes successfully.
+**Validation status:** source and test files were reviewed against the current public interfaces and JUnit 4.13.2 dependency. GitHub Actions Run #270 was created for the earlier head `bd57e42` and remains pending; the latest head `abdb37e` has no completed validation result yet. No local Gradle execution has been performed. Do not treat this increment as build-verified until `./gradlew :editor-core:editor-api:testDebugUnitTest` completes successfully.
 
