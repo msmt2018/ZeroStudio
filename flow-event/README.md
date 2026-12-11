@@ -7,7 +7,8 @@ task execution, or IPC.
 ## Module boundaries
 
 - `:flow-event:flow-event-core`: typed event contracts, metadata, scoped broadcast API, bounded
-  in-memory implementation, and subscription cancellation primitives.
+  in-memory implementation, StateFlow state stream, Channel work queue, stream factory, and
+  subscription cancellation primitives.
 - `:flow-event:flow-event-contracts`: business-domain event contracts (subsequent phase).
 - `:flow-event:flow-event-android`: Android Lifecycle and Compose integration (subsequent phase).
 - `:flow-event:flow-event-editor`: ordered document changes, version checks, and editor journal
@@ -34,7 +35,11 @@ their production APIs and tests are implemented.
   collector.
 - `SharedEventStream` is a reusable typed broadcast primitive with configurable replay and bounded
   extra capacity. Its admission results distinguish no-subscriber, accepted and buffer-full states.
-  State and competing-consumer Channel stream variants are not implemented yet.
+  `StateEventStream` is a conflated latest-value state holder with atomic updates; it does not
+  promise delivery of every intermediate value. `ChannelEventStream` is a bounded FIFO work queue:
+  multiple collectors compete for elements, each element is handed to at most one collector, and
+  close drains buffered work while cancel discards it. It is not a broadcast or durable queue.
+  `EventStreamFactory` creates the three primitives without taking ownership of their lifetimes.
 - The initial implementation uses suspending backpressure only. Lossy overflow modes are not
   silently exposed.
 - `publish` may suspend while the shared buffer is full. `tryPublish` never suspends.
@@ -69,4 +74,4 @@ Run:
 
 ## Implementation and verification status
 
-The P1 Core source map is maintained in [`DEVELOPMENT_PLAN.md`](./DEVELOPMENT_PLAN.md#7-源码地图). A source-map checkbox means the file exists, not that it has passed review or CI. At the previously verified head `6044692c`, Flow Event Core Verification failed in two `ScopedEventBusTest` cases. Those tests have now been corrected, and `SubscriptionRegistry` now validates per-topic scope topology using immutable routing snapshots and registration reference counts. The latest source head `45726a11` has no completed CI verification. Earlier Core Verification runs #224 and #229 were cancelled by subsequent commits before the test step ran; neither is verification evidence. Editor Core API Validation previously failed with unresolved reference `immutableMap`; it is a separate outstanding repository check. The current branch comparison reports 103 commits ahead and 599 behind `main` (`diverged`). Do not blindly merge or rebase this substantially divergent branch; first review the mainline change range and choose a safe reconciliation strategy. Do not treat P1 as accepted or ready for business migration until the corrected tests, full checks, and integration review pass on a reconciled head.
+The P1 Core source map is maintained in [`DEVELOPMENT_PLAN.md`](./DEVELOPMENT_PLAN.md#7-源码地图). A source-map checkbox means the file exists, not that it has passed review or CI. Flow Event Core Verification #234 passed on source head `17eb38b`; it covered the scoped routing and topology hardening tests. The current source head `383a68fe` adds `StateEventStream`, `ChannelEventStream`, `EventStreamFactory`, and their contract tests; these additions are awaiting CI and are not covered by #234. Editor Core API Validation previously failed with unresolved reference `immutableMap`; it is a separate outstanding repository check. The current branch comparison reports 119 commits ahead and 617 behind `main` (`diverged`). Do not blindly merge or rebase this substantially divergent branch; first review the mainline change range and choose a safe reconciliation strategy. Do not treat P1 as accepted or ready for business migration until all new stream tests, full checks, and integration review pass on a reconciled head.
