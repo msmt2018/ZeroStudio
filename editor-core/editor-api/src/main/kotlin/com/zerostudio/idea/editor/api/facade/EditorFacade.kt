@@ -266,7 +266,7 @@ class DefaultEditorFacade(
         var index = 0
         while (index < chunk.text.length) {
           val codePoint = Character.codePointAt(chunk.text, index)
-          if (codePoint == '\\r'.code || codePoint == '\\n'.code) return columns
+          if (codePoint == '\r'.code || codePoint == '\n'.code) return columns
 
           columns += when (encoding) {
             TextCoordinateEncoding.UTF8 -> utf8CodePointWidth(codePoint).toLong()
