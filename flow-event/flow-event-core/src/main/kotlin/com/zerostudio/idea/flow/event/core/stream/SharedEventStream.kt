@@ -1,5 +1,7 @@
 package com.zerostudio.idea.flow.event.core.stream
 
+import com.zerostudio.idea.flow.event.core.api.EventStream
+
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 
