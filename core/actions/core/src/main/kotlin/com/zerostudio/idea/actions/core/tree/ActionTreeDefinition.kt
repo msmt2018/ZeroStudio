@@ -46,6 +46,18 @@ class ActionTreeDefinition(
     }
   }
 
+  override fun equals(other: Any?): Boolean =
+    other is ActionTreeDefinition &&
+      id == other.id &&
+      revision == other.revision &&
+      children == other.children
+
+  override fun hashCode(): Int = listOf(id, revision, children).hashCode()
+
+  override fun toString(): String =
+    "ActionTreeDefinition(id=" + id + ", revision=" + revision +
+      ", children=" + children + ")"
+
   private companion object {
     const val MAX_DEPTH = 64
     const val MAX_NODES = 10_000
