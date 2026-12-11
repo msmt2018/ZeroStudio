@@ -13,6 +13,14 @@ public data class EventMetadata(
   val sequence: EventSequence? = null,
   val schemaVersion: Int = 1,
 ) {
+  /** Typed view of [source], retained as a derived value for source compatibility. */
+  public val origin: EventOrigin
+    get() = EventOrigin(source)
+
+  /** Typed view of [schemaVersion], retained as a derived value for source compatibility. */
+  public val version: EventVersion
+    get() = EventVersion(schemaVersion)
+
   init {
     require(source.isNotBlank()) { "source must not be blank" }
     require(schemaVersion > 0) { "schemaVersion must be positive" }
