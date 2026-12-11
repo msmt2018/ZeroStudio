@@ -1,0 +1,123 @@
+package com.zerostudio.idea.editor.api.engine
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotSame
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class EngineCapabilitySnapshotTest {
+
+  @Test
+  fun legacyCapabilitySetsProduceAnExhaustiveSnapshot() {
+    val capabilities = EngineCapabilities(
+      supported = setOf(EngineFeature.DOCUMENT_TRANSACTIONS),
+      experimental = setOf(EngineFeature.MULTI_CURSOR),
+      unsupported = setOf(EngineFeature.MINIMAP),
+    )
+
+    val snapshot = capabilities.toSnapshot(engineId = "piece-tree-compose")
+
+    assertEquals(EngineFeatureStatus.SUPPORTED, snapshot[EngineFeature.DOCUMENT_TRANSACTIONS].status)
+    assertEquals(EngineFeatureStatus.EXPERIMENTAL, snapshot[EngineFeature.MULTI_CURSOR].status)
+    assertEquals(EngineFeatureStatus.UNSUPPORTED, snapshot[EngineFeature.MINIMAP].status)
+    assertEquals(EngineFeatureStatus.NOT_DECLARED, snapshot[EngineFeature.LSP].status)
+    assertEquals(EngineFeature.entries.size, snapshot.availability.size)
+    assertEquals(setOf(EngineFeature.MINIMAP), snapshot.unsupportedFeatures())
+    assertTrue(EngineFeature.LSP in snapshot.undeclaredFeatures())
+  }
+
+  @Test
+  fun detailedProviderMetadataMustAgreeWithLegacyDeclaration() {
+    val capabilities = EngineCapabilities(
+      supported = setOf(EngineFeature.DOCUMENT_TRANSACTIONS),
+      experimental = emptySet(),
+      unsupported = emptySet(),
+    )
+    val detail = EngineFeatureAvailability(
+      feature = EngineFeature.DOCUMENT_TRANSACTIONS,
+      status = EngineFeatureStatus.SUPPORTED,
+      providerId = "piece-tree-document",
+    )
+
+    val snapshot = capabilities.toSnapshot(
+      engineId = "production-editor",
+      details = mapOf(EngineFeature.DOCUMENT_TRANSACTIONS to detail),
+    )
+
+    assertEquals("production-editor", snapshot.engineId)
+    assertEquals("piece-tree-document", snapshot[EngineFeature.DOCUMENT_TRANSACTIONS].providerId)
+    assertTrue(snapshot.isProductionReady(EngineFeature.DOCUMENT_TRANSACTIONS))
+  }
+
+  @Test
+  fun detailedMetadataCannotInventOrContradictCapabilities() {
+    val capabilities = EngineCapabilities(
+      supported = emptySet(),
+      experimental = emptySet(),
+      unsupported = setOf(EngineFeature.MINIMAP),
+    )
+
+    assertThrows(IllegalArgumentException::class.java) {
+      capabilities.toSnapshot(
+        details = mapOf(
+          EngineFeature.LSP to EngineFeatureAvailability(
+            EngineFeature.LSP,
+            EngineFeatureStatus.SUPPORTED,
+          ),
+        ),
+      )
+    }
+
+    assertThrows(IllegalArgumentException::class.java) {
+      capabilities.toSnapshot(
+        details = mapOf(
+          EngineFeature.MINIMAP to EngineFeatureAvailability(
+            EngineFeature.MINIMAP,
+            EngineFeatureStatus.EXPERIMENTAL,
+          ),
+        ),
+      )
+    }
+  }
+
+  @Test
+  fun snapshotCopiesAndProtectsItsAvailabilityMap() {
+    val source = EngineFeature.entries.associateWith { feature ->
+      EngineFeatureAvailability(feature, EngineFeatureStatus.NOT_DECLARED)
+    }.toMutableMap()
+    val snapshot = EngineCapabilitySnapshot(null, source)
+    source.clear()
+
+    assertEquals(EngineFeature.entries.size, snapshot.availability.size)
+    assertNotSame(source, snapshot.availability)
+    assertThrows(UnsupportedOperationException::class.java) {
+      @Suppress("UNCHECKED_CAST")
+      (snapshot.availability as MutableMap<EngineFeature, EngineFeatureAvailability>).clear()
+    }
+  }
+
+  @Test
+  fun experimentalIsAvailableButNotProductionReady() {
+    val availability = EngineFeatureAvailability(
+      EngineFeature.SEARCH,
+      EngineFeatureStatus.EXPERIMENTAL,
+      reason = "Large-document incremental search is still being validated",
+    )
+
+    assertTrue(availability.isAvailable)
+    assertFalse(availability.isProductionReady)
+  }
+
+  @Test
+  fun supportedFeatureCannotCarryFailureReason() {
+    assertThrows(IllegalArgumentException::class.java) {
+      EngineFeatureAvailability(
+        EngineFeature.SEARCH,
+        EngineFeatureStatus.SUPPORTED,
+        reason = "Provider failed",
+      )
+    }
+  }
+}
