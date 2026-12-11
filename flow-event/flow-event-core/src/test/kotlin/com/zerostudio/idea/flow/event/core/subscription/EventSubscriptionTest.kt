@@ -3,6 +3,8 @@ package com.zerostudio.idea.flow.event.core.subscription
 import com.zerostudio.idea.flow.event.core.api.Event
 import com.zerostudio.idea.flow.event.core.api.EventTopic
 import com.zerostudio.idea.flow.event.core.delivery.DeliveryResult
+import com.zerostudio.idea.flow.event.core.dispatch.EventDispatchResult
+import com.zerostudio.idea.flow.event.core.dispatch.EventDispatcher
 import com.zerostudio.idea.flow.event.core.error.EventErrorHandler
 import com.zerostudio.idea.flow.event.core.error.SubscriberFailureAction
 import com.zerostudio.idea.flow.event.core.internal.InMemoryEventBus
@@ -197,6 +199,46 @@ class EventSubscriptionTest {
 
     bus.publish(topic, Signal(31), EventMetadata(source = "test", scopeId = scopeId))
     assertEquals(31, withTimeout(2_000) { healthyEvent.await() })
+    awaitNoSubscribersExcept(bus, topic, scopeId, expected = 1)
+    assertTrue(parentJob.isActive)
+
+    registry.close()
+    parent.cancel()
+    bus.close()
+  }
+
+  @Test
+  fun cancellationReturnedByCustomDispatcherIsNotReportedAsHandlerFailure() = runBlocking {
+    val bus = InMemoryEventBus()
+    val topic = EventTopic.of<Signal>("subscription.dispatcher-cancellation")
+    val scopeId = ScopeId("project:dispatcher-cancellation")
+    val parentJob = SupervisorJob()
+    val parent = CoroutineScope(parentJob + Dispatchers.Default)
+    val registry = SubscriptionRegistry()
+    val healthyEvent = CompletableDeferred<Int>()
+
+    bus.subscribe(
+      topic,
+      scopeId,
+      parent,
+      registry,
+      SubscriptionOptions(
+        name = "cancelled-dispatch",
+        dispatcher = EventDispatcher {
+          EventDispatchResult.Failed(
+            kotlinx.coroutines.CancellationException("dispatcher cancelled"),
+          )
+        },
+      ),
+    ) { }
+
+    bus.subscribe(topic, scopeId, parent, registry) {
+      healthyEvent.complete(it.payload.value)
+    }
+    awaitSubscribers(bus, topic, scopeId, expected = 2)
+
+    bus.publish(topic, Signal(37), EventMetadata(source = "test", scopeId = scopeId))
+    assertEquals(37, withTimeout(2_000) { healthyEvent.await() })
     awaitNoSubscribersExcept(bus, topic, scopeId, expected = 1)
     assertTrue(parentJob.isActive)
 
