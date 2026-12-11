@@ -83,9 +83,28 @@ class ActionDispatcher(
       "timeoutMillis must be positive when supplied"
     }
     val handler = registry.find(request.actionId) ?: throw ActionNotRegisteredException(request.actionId)
-    val effectiveRequest = handler.definition.parameterSchema?.let { schema ->
-      request.copy(parameters = request.parameters.withDefaults(schema))
-    } ?: request
+    val parameterSchema = handler.definition.parameterSchema
+    val effectiveRequest = when {
+      parameterSchema != null -> request.copy(
+        parameters = request.parameters.withDefaults(parameterSchema)
+      )
+      request.parameters.schemaId != null -> throw ActionParameterSchemaMismatchException(
+        expectedSchemaId = "<no-schema>",
+        expectedVersion = 0,
+        actualSchemaId = request.parameters.schemaId,
+        actualVersion = request.parameters.schemaVersion!!,
+      )
+      request.parameters.values.isNotEmpty() -> throw ActionParameterValidationException(
+        schemaId = "<no-schema>",
+        violations = request.parameters.values.keys.sorted().map { key ->
+          com.zerostudio.idea.actions.core.model.ActionParameterViolation(
+            key,
+            "The action does not declare a parameter schema",
+          )
+        },
+      )
+      else -> request
+    }
     val task = ActionTask(effectiveRequest, handler.definition.providerId, owner.id)
     val key = ActionExecutionKey(
       effectiveRequest.actionId,
