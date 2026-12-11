@@ -533,9 +533,9 @@ Core Provider 不依赖 Android 或 Sora；Gateway 必须在能访问真实 `IDE
 
 ### 11.3 当前 HEAD 的 CI 记录
 
-文档更新位于 `core/actions/**`，会触发 Actions Core Validation，因此固定 Run ID 会在每次文档提交后过期。CI 状态必须以 PR #600 Checks 页面中**当前 HEAD 对应的最新 Run 和 Job** 为准。
+截至本次文档同步提交，PR #600 最新 HEAD 尚未查询到对应的 Pull Request workflow run，Combined Status 也未返回已完成的 checks。因此当前 CI 记为**无当前 HEAD 验证结果**。旧 HEAD 的 Run 不可替代当前 HEAD 的验证。
 
-本次核对时，Actions Core Validation 已触发并处于 pending；Editor Core API Validation 与 Build Android APK 已触发并处于 in_progress。尚无可用于验收的最终成功结论。Combined Status 当前未提供已完成的 status checks。必须等当前 HEAD 对应的 Run 结束并核对 job/step 结论后，才可更新相应源码条目的验证状态。
+文档更新本身可能改变 HEAD；每次核对都必须重新获取 PR 最新 HEAD，再检查 Actions Core Validation、Editor Core API Validation、Build Android APK 的 Run、Job 和 Step。未找到当前 HEAD 对应 Run 或尚未取得成功结论时，不得标记编译、测试或 APK 构建通过。
 
 ### 11.4 状态判定规则
 
