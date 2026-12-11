@@ -89,4 +89,29 @@ class EditorCommandContractTest {
     assertEquals("queued", first.text.toString())
     assertEquals("queued", second.text.toString())
   }
+  @Test
+  fun replaceSelectionsSnapshotsMutableCharSequence() {
+    val source = StringBuilder("selected")
+    val command = AdvancedEditorCommand.ReplaceSelections(source)
+
+    source.clear().append("changed")
+
+    assertEquals("selected", command.text.toString())
+    assertEquals(command, command.copy())
+  }
+
+  @Test
+  fun executeLspCommandSnapshotsArgumentListStructure() {
+    val source = mutableListOf<Any?>("argument", 42)
+    val command = AdvancedEditorCommand.ExecuteLspCommand("workspace.test", source)
+
+    source.clear()
+    source += "later"
+
+    assertEquals(listOf("argument", 42), command.arguments)
+    assertThrows(UnsupportedOperationException::class.java) {
+      (command.arguments as MutableList<Any?>).clear()
+    }
+    assertEquals(command, command.copy())
+  }
 }
