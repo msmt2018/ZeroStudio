@@ -99,7 +99,7 @@ class PieceTreeDocumentBufferHistoryTest {
 
   @Test
   fun appliesCanonicalUtf8ByteEditsAndRejectsStaleVersions() {
-    val buffer = PieceTreeDocumentBuffer.fromText("A😀é\\nZ")
+    val buffer = PieceTreeDocumentBuffer.fromText("A😀é\nZ")
     try {
       val expectedVersion = buffer.version
       val receipt = buffer.applyByteEdits(
