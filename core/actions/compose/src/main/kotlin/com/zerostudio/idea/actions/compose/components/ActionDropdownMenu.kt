@@ -1,6 +1,7 @@
 package com.zerostudio.idea.actions.compose.components
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
@@ -35,7 +36,14 @@ fun ActionDropdownMenu(
     surface: ActionSurface = ActionSurface.OVERFLOW_MENU,
     onLoadMore: ((ActionNodeId, DynamicGroupContinuation) -> Unit)? = null,
 ) {
-    val expandedSubmenus = remember(snapshot.treeRevision, snapshot.registryVersion) {
+    val expandedSubmenus = remember(
+        snapshot.treeId,
+        snapshot.contextId,
+        snapshot.contextRevision,
+        snapshot.treeRevision,
+        snapshot.registryVersion,
+        snapshot.dynamicGroupRegistryVersion,
+    ) {
         mutableStateSetOf<String>()
     }
     DropdownMenu(
@@ -63,7 +71,7 @@ private fun MenuNodes(
     onAction: (ResolvedActionTreeNode.Action) -> Unit,
     iconContent: ActionIconContent?,
     surface: ActionSurface,
-    onLoadMore: ((ActionNodeId, ActionDynamicGroupContinuation) -> Unit)?,
+    onLoadMore: ((ActionNodeId, DynamicGroupContinuation) -> Unit)?,
 ) {
     nodes.forEach { node ->
         when (node) {
@@ -97,7 +105,7 @@ private fun MenuNodes(
                             {
                                 iconContent.Content(
                                     node.definition.icon!!,
-                                    Modifier.then(Modifier),
+                                    Modifier.size(style.layout.iconSizeDp.dp),
                                     null,
                                 )
                             }
