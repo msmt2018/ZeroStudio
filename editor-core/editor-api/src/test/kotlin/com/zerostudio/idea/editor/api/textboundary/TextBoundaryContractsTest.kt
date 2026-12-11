@@ -255,6 +255,7 @@ class TextBoundaryContractsTest {
     }
     assertThrows(IllegalArgumentException::class.java) {
       DelimiterMatchRequest(
+        documentId,
         version,
         TextOffset(11L),
         TextRange(TextOffset(0L), TextOffset(10L)),
