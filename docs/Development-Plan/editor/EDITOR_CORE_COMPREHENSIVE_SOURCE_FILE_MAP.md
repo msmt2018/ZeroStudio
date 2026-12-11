@@ -229,7 +229,7 @@ main 只有 AndroidManifest、README、build.gradle.kts；没有生产源码和�
 ### 已有 editor-api 测试
 
 - command/EditorCommandContractTest.kt、EditorCommandHandlerChainTest.kt
-- document/DocumentHistoryContractsTest.kt、EditDeltaTransformerTest.kt、EditTransactionTest.kt、HistoryCoalescingTest.kt、MultiCursorEditPlannerTest.kt
+- document/DocumentHistoryContractsTest.kt、EditDeltaTransformerTest.kt、EditTransactionTest.kt、HistoryCoalescingTest.kt、MultiCursorEditPlannerTest.kt、DocumentLifecycleContractTest.kt、DocumentFragmentContractTest.kt
 - encoding/TextEncodingApiTest.kt
 - engine/EngineCapabilitySnapshotTest.kt
 - extension/EditorExtensionContractTest.kt
