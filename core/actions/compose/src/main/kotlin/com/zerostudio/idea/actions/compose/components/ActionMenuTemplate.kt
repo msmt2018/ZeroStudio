@@ -82,11 +82,7 @@ fun ActionMenuTemplate(
     header: (@Composable ColumnScope.() -> Unit)? = null,
     footer: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
-    kind.requiredPresentationKind?.let { required ->
-        require(snapshot.hasOnlyPresentationKind(required)) {
-            "Template '${kind.templateId}' requires every visible action to use '$required'"
-        }
-    }
+    validateActionMenuTemplate(kind, snapshot)
 
     ActionDropdownMenu(
         snapshot = snapshot,
@@ -118,4 +114,16 @@ private fun ActionTreeSnapshot.hasOnlyPresentationKind(
         }
     }
     return matches(nodes)
+}
+
+
+internal fun validateActionMenuTemplate(
+    kind: ActionMenuTemplateKind,
+    snapshot: ActionTreeSnapshot,
+) {
+    kind.requiredPresentationKind?.let { required ->
+        require(snapshot.hasOnlyPresentationKind(required)) {
+            "Template '${kind.templateId}' requires every visible action to use '$required'"
+        }
+    }
 }
