@@ -125,10 +125,14 @@ class ActionTemplateCatalogTest {
                 "mode",
                 ActionTemplateParameterType.ENUM,
                 allowedValues = listOf("single", "single"),
-            ).also {
-                // Duplicate enum values are normalized as a set; the descriptor remains deterministic.
-                assertEquals(setOf("single"), it.allowedValues)
-            }
+            )
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            ActionTemplateParameterDescriptor(
+                "count",
+                ActionTemplateParameterType.INTEGER,
+                minimum = 1.5,
+            )
         }
     }
 
