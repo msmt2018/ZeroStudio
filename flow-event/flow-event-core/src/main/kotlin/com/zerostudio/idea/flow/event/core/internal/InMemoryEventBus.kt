@@ -127,7 +127,7 @@ public class InMemoryEventBus(
 
     return channelFlow {
       val stream = acquireStream(topic, scopeId, createIfMissing = true)
-        ?: throw IllegalStateException("Event bus is closed")
+        ?: return@channelFlow
 
       try {
         val eventJob = launch {
