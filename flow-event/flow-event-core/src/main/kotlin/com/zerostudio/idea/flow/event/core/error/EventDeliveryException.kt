@@ -4,7 +4,7 @@ package com.zerostudio.idea.flow.event.core.error
 public class EventDeliveryException(
   public val subscriptionName: String,
   cause: Throwable,
-) : RuntimeException("Event subscriber '$' failed".replace("$", subscriptionName), cause) {
+) : RuntimeException("Event subscriber '${subscriptionName}' failed", cause) {
   init {
     require(subscriptionName.isNotBlank()) { "subscriptionName must not be blank" }
   }
