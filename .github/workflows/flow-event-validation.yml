@@ -61,9 +61,7 @@ jobs:
       - name: Run Flow Event Core tests and verification
         run: |
           set -o pipefail
-          ./gradlew --no-daemon --max-workers=2 --stacktrace --console=plain \\
-            :flow-event:flow-event-core:test \\
-            :flow-event:flow-event-core:check 2>&1 | tee flow-event-gradle.log
+          ./gradlew --no-daemon --max-workers=2 --stacktrace --console=plain  :flow-event:flow-event-core:test  :flow-event:flow-event-core:check 2>&1 | tee flow-event-gradle.log
 
       - name: Upload Flow Event verification diagnostics
         if: always()
