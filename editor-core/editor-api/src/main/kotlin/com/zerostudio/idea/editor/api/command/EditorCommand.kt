@@ -120,13 +120,37 @@ sealed interface EditorCommand {
   }
 }
 
+/**
+ * Terminal or continuation outcome of one command handler.
+ *
+ * [NotHandled] is the only result that permits an ordered [EditorCommandHandlerChain] to invoke
+ * the next handler. [Applied], [Rejected] and [Failed] are terminal and are returned unchanged.
+ * [Failed] represents an ordinary execution failure reported as a value; coroutine cancellation
+ * and exceptions thrown by a handler are propagated as exceptions and must not be wrapped here.
+ */
 sealed interface CommandResult {
+  /** The handler completed the command's requested operation. */
   data object Applied : CommandResult
+
+  /** The handler does not support this command; ordered dispatch may continue. */
   data object NotHandled : CommandResult
+
+  /** The handler understood the command but could not apply it under the current constraints. */
   data class Rejected(val reason: String) : CommandResult
+
+  /** The handler encountered an execution failure and chose to report it as a result value. */
   data class Failed(val cause: Throwable) : CommandResult
 }
 
+/**
+ * Executes one command in the handler's own execution context.
+ *
+ * Implementations must not swallow coroutine cancellation. A document-mutating handler must
+ * express its mutation through the version-checked [com.zerostudio.idea.editor.api.document.EditorDocument.apply]
+ * transaction boundary; it must not report [CommandResult.Applied] before the transaction commits.
+ * Undo and redo commands must use the document's authoritative history operations rather than
+ * maintaining a parallel command-local history.
+ */
 fun interface EditorCommandHandler {
   suspend fun execute(command: EditorCommand): CommandResult
 }
