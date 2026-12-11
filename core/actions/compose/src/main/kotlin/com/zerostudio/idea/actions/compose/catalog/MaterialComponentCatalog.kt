@@ -60,9 +60,6 @@ class MaterialComponentDescriptor(
         require(artifact != MaterialComponentArtifact.MATERIAL3_ADAPTIVE || version.material3Adaptive != null) {
             "Material 3 Adaptive component '$id' requires an explicit adaptive artifact version"
         }
-        require(artifact != MaterialComponentArtifact.MATERIAL3_ADAPTIVE || version.material3Adaptive != null) {
-            "Material 3 Adaptive component '$id' requires an explicit adaptive artifact version"
-        }
         require(documentationUrl.startsWith("https://developer.android.com/")) {
             "Material component documentation must use an official Android Developers URL"
         }
