@@ -72,11 +72,12 @@ class PieceTreeDocumentFragmentServer(
   ): DocumentFragmentLease {
     require(maxBytes > 0) { "maxBytes must be positive" }
     require(range.end.byteOffset <= snapshot.byteLength) { "Fragment range exceeds snapshot" }
-    val (generation, cacheableVersion) = lock.withLock {
+    val (generation, minimumVersionForCache) = lock.withLock {
       check(!closed) { "Fragment server is closed" }
       (cacheGenerations[snapshot.documentId] ?: 0L) to minimumCacheableVersion[snapshot.documentId]
     }
-    val cacheableVersion = cacheableVersion == null || snapshot.version.value >= cacheableVersion.value
+    val isCacheableVersion =
+      minimumVersionForCache == null || snapshot.version.value >= minimumVersionForCache.value
 
     if (range.isEmpty) {
       snapshot.read(range, 1)
@@ -138,7 +139,7 @@ class PieceTreeDocumentFragmentServer(
             } else {
               created.pins = 1
               pinnedEntries += created
-              if (cacheableVersion && (cacheGenerations[snapshot.documentId] ?: 0L) == generation) {
+              if (isCacheableVersion && (cacheGenerations[snapshot.documentId] ?: 0L) == generation) {
                 cache[key] = created
                 cachedBytes = Math.addExact(cachedBytes, created.payloadBytes)
                 evictUnpinnedLocked()
