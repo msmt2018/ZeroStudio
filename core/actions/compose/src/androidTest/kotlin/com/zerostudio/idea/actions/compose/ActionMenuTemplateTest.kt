@@ -10,12 +10,12 @@ import androidx.compose.ui.test.assertExists
 import androidx.compose.ui.test.assertDoesNotExist
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.zerostudio.idea.actions.compose.catalog.ActionTemplateId
 import com.zerostudio.idea.actions.compose.components.ActionMenuTemplate
 import com.zerostudio.idea.actions.compose.components.ActionMenuTemplateKind
+import com.zerostudio.idea.actions.compose.components.validateActionMenuTemplate
 import com.zerostudio.idea.actions.core.model.ActionContextId
 import com.zerostudio.idea.actions.core.model.ActionDefinition
 import com.zerostudio.idea.actions.core.model.ActionId
@@ -28,6 +28,7 @@ import com.zerostudio.idea.actions.core.state.ActionState
 import com.zerostudio.idea.actions.core.tree.ActionTreeSnapshot
 import com.zerostudio.idea.actions.core.tree.ResolvedActionTreeNode
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -125,26 +126,10 @@ class ActionMenuTemplateTest {
             title = "Open settings",
             presentation = ActionPresentationKind.MENU_ITEM,
         )
-        var composed = false
 
-        try {
-            composeRule.setContent {
-                MaterialTheme {
-                    ActionMenuTemplate(
-                        snapshot = snapshot(invalid),
-                        kind = ActionMenuTemplateKind.CHECKBOX,
-                        expanded = true,
-                        onDismissRequest = {},
-                        onAction = {},
-                    )
-                }
-            }
-            composeRule.waitForIdle()
-        } catch (_: IllegalArgumentException) {
-            composed = true
+        assertThrows(IllegalArgumentException::class.java) {
+            validateActionMenuTemplate(ActionMenuTemplateKind.CHECKBOX, snapshot(invalid))
         }
-
-        assertTrue(composed)
     }
 
     @Test
