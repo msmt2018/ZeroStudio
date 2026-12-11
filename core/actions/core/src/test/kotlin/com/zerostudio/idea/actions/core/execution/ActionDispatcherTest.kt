@@ -105,7 +105,7 @@ class ActionDispatcherTest {
     val owner = owner("owner.disabled")
     val actionDispatcher = dispatcher(handler(
       state = ActionState(enabled = false, disabledReason = "Document is read-only"),
-      execute = { _, _ -> executed = true; ActionResult.Success() },
+      executeBlock = { _, _ -> executed = true; ActionResult.Success() },
     ))
     val task = (actionDispatcher.dispatch(request("task.disabled"), owner) as
       ActionDispatchResult.Started).task
@@ -123,7 +123,7 @@ class ActionDispatcherTest {
     val owner = owner("owner.hidden")
     val task = (dispatcher(handler(
       state = ActionState(visible = false),
-      execute = { _, _ -> executed = true; ActionResult.Success() },
+      executeBlock = { _, _ -> executed = true; ActionResult.Success() },
     )).dispatch(request("task.hidden"), owner) as ActionDispatchResult.Started).task
 
     assertTrue(task.await() is ActionResult.Failure)
@@ -135,7 +135,7 @@ class ActionDispatcherTest {
   fun handlerExceptionBecomesTypedFailure() = runBlocking {
     val owner = owner("owner.failure")
     val task = (dispatcher(handler(
-      execute = { _, _ -> throw IllegalStateException("storage unavailable") },
+      executeBlock = { _, _ -> throw IllegalStateException("storage unavailable") },
     )).dispatch(request("task.failure"), owner) as ActionDispatchResult.Started).task
 
     val result = task.await()
@@ -149,7 +149,7 @@ class ActionDispatcherTest {
     val started = CompletableDeferred<Unit>()
     val owner = owner("owner.close")
     val task = (dispatcher(handler(
-      execute = { _, _ -> started.complete(Unit); awaitCancellation() },
+      executeBlock = { _, _ -> started.complete(Unit); awaitCancellation() },
     )).dispatch(request("task.owner-close"), owner) as ActionDispatchResult.Started).task
 
     started.await()
@@ -163,7 +163,7 @@ class ActionDispatcherTest {
     val started = CompletableDeferred<Unit>()
     val owner = owner("owner.explicit-cancel")
     val task = (dispatcher(handler(
-      execute = { _, _ -> started.complete(Unit); awaitCancellation() },
+      executeBlock = { _, _ -> started.complete(Unit); awaitCancellation() },
     )).dispatch(request("task.explicit-cancel"), owner) as ActionDispatchResult.Started).task
 
     started.await()
@@ -176,7 +176,7 @@ class ActionDispatcherTest {
   fun timeoutProducesTimeoutCancellationResult() = runBlocking {
     val owner = owner("owner.timeout")
     val task = (dispatcher(handler(
-      execute = { _, _ -> delay(1_000); ActionResult.Success() },
+      executeBlock = { _, _ -> delay(1_000); ActionResult.Success() },
     )).dispatch(request("task.timeout"), owner, timeoutMillis = 10L) as
       ActionDispatchResult.Started).task
 
@@ -189,7 +189,7 @@ class ActionDispatcherTest {
     val started = CompletableDeferred<Unit>()
     val owner = owner("owner.join")
     val actionDispatcher = dispatcher(handler(
-      execute = { _, _ -> started.complete(Unit); awaitCancellation() },
+      executeBlock = { _, _ -> started.complete(Unit); awaitCancellation() },
     ))
     val first = (actionDispatcher.dispatch(request("task.join.first"), owner) as
       ActionDispatchResult.Started).task
@@ -208,7 +208,7 @@ class ActionDispatcherTest {
     val started = CompletableDeferred<Unit>()
     val owner = owner("owner.drop")
     val actionDispatcher = dispatcher(handler(
-      execute = { _, _ -> started.complete(Unit); awaitCancellation() },
+      executeBlock = { _, _ -> started.complete(Unit); awaitCancellation() },
     ))
     val first = (actionDispatcher.dispatch(request("task.drop.first"), owner) as
       ActionDispatchResult.Started).task
@@ -227,7 +227,7 @@ class ActionDispatcherTest {
     val firstStarted = CompletableDeferred<Unit>()
     val owner = owner("owner.replace")
     val actionDispatcher = dispatcher(handler(
-      execute = { request, _ ->
+      executeBlock = { request, _ ->
         if (request.taskId.value == "task.replace.first") {
           firstStarted.complete(Unit)
           awaitCancellation()
@@ -258,7 +258,7 @@ class ActionDispatcherTest {
     val executionOrder = mutableListOf<String>()
     val owner = owner("owner.queue")
     val actionDispatcher = dispatcher(handler(
-      execute = { request, _ ->
+      executeBlock = { request, _ ->
         executionOrder += request.taskId.value
         if (request.taskId.value == "task.queue.first") {
           firstStarted.complete(Unit)
@@ -288,7 +288,7 @@ class ActionDispatcherTest {
   fun progressAwareHandlerUpdatesTaskState() = runBlocking {
     val owner = owner("owner.progress")
     val task = (dispatcher(handler(
-      execute = { _, execution ->
+      executeBlock = { _, execution ->
         execution?.reportProgress(0.4f, "Reading")
         execution?.reportProgress(0.8f, "Applying")
         ActionResult.Success()
