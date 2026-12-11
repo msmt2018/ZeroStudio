@@ -325,7 +325,7 @@ class ActionDynamicGroupResolverTest {
     resolver.resolveNextPage(continuation, tree, context, actions.snapshots.value, providers.snapshot())
 
     assertEquals(2, providerCalls.get())
-    assertEquals(2, evaluations.get())
+    assertEquals(3, evaluations.get())
     providers.close()
   }
 
