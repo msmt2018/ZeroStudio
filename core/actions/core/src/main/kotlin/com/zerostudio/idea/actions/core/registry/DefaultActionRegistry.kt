@@ -64,9 +64,13 @@ class DefaultActionRegistry : ActionRegistry {
       publishSnapshot()
 
       staged.map { entry ->
-        RegistrationHandle(entry.definition.id, entry.definition.providerId, entry.token) {
-          unregisterIfOwned(entry.definition.id, entry.token)
-        }
+        RegistrationHandle(
+          entry.definition.id,
+          entry.definition.providerId,
+          entry.token,
+          isOwned = { synchronized(lock) { entries[entry.definition.id]?.token == entry.token } },
+          unregister = { unregisterIfOwned(entry.definition.id, entry.token) },
+        )
       }
     }
   }
@@ -127,10 +131,11 @@ class DefaultActionRegistry : ActionRegistry {
     override val actionId: ActionId,
     override val providerId: ActionProviderId,
     private val token: Long,
+    private val isOwned: () -> Boolean,
     private val unregister: () -> Unit,
   ) : ActionRegistration {
     private val closed = AtomicBoolean(false)
-    override val isClosed: Boolean get() = closed.get()
+    override val isClosed: Boolean get() = closed.get() || !isOwned()
 
     override fun close() {
       if (closed.compareAndSet(false, true)) unregister()
