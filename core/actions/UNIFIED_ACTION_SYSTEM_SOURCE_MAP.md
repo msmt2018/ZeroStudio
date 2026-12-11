@@ -136,6 +136,7 @@ core/actions/compose/
     │       ├── StandardDropdownMenu.kt
     │       ├── GroupedMenu.kt
     │       ├── CheckboxMenu.kt
+    │       ├── RadioMenu.kt
     │       ├── IconTextMenu.kt (planned)
     │       ├── RadioMenu.kt (planned)
     │       └── NestedMenu.kt (planned)
@@ -161,6 +162,7 @@ core/actions/compose/
 | `StandardDropdownMenu.kt` | 标准锚点下拉模板入口 | 已实现；待 CI 验证 |
 | `GroupedMenu.kt` | 标题/分组/分隔线下拉模板入口 | 已实现；待 CI 验证 |
 | `CheckboxMenu.kt` | 多选下拉模板；要求当前 Dropdown Surface 上的可见项均为 CHECKBOX_MENU_ITEM；可选 TriStateCheckbox Select All，选择状态和回调均由 Host 管理，动作后保持打开 | 已实现；待 CI 验证 |
+| `RadioMenu.kt` | 单选下拉模板；可见 Dropdown Action 必须为 RADIO_MENU_ITEM、具有 ActionGroupId，且每个组恰好一个 checked 项；选择状态由 Host 管理 | 已实现；instrumentation 源码已添加，待 CI 验证 |
 | `ActionMenuTemplateTest.kt` | 模板 ID、复选/单选语义、TriState Select All、dispatch/dismiss 策略、类型约束、Surface 过滤、隐藏节点和分隔线归一化测试 | 测试源码已写入；待 CI 执行 |
 | `ActionContextMenu.kt` | 指针偏移锚定的上下文菜单 | 已写入，待 UI 验证 |
 | `ActionSelectionToolbar.kt` | Selection surface 的工具栏适配 | 已写入，待 UI 验证 |
@@ -513,7 +515,7 @@ ActionTreeDefinition ----------> ActionTreeResolver
 - `catalog/ActionTemplateCatalog.kt`：标准模板元数据索引，覆盖规范文档 §5 的 16 个菜单模板和 18 个视图模板，共 34 项；支持 ID、类别、Surface、状态、验证等级和文本/依赖检索。
 - `catalog/ActionTemplateCatalogTest.kt`：目录完整性、状态真实性、查询、重复 ID、不可变性、参数约束和验证证据测试源码。
 
-**状态边界：** 34 项目录中，标准下拉、分组下拉和复选下拉 3 项已有具体模板入口，标记为 `IMPLEMENTED` / `TEST_SOURCE_PRESENT`；其余 31 项仍为 `PLANNED`。`ActionMenuTemplate.kt` 提供共享渲染引擎，`ActionDropdownMenu.kt` 负责 Material3 组件呈现。Radio/Nested 的基础语义与展开能力已由引擎支持，但独立模板入口尚未登记为完成。IconText 的快捷键数据契约尚未建立。Gallery、Drawer、独立 Shortcut/Tooltip/Progress 控件与完整无障碍/窗口矩阵仍未完成。目录不会实例化 Composable，不保存业务 Handler、回调或生命周期对象，也不会把依赖条目标记为已实现。
+**状态边界：** 34 项目录中，标准下拉、分组下拉、复选下拉和单选下拉 4 项已有具体模板入口，标记为 `IMPLEMENTED` / `TEST_SOURCE_PRESENT`；其余 31 项仍为 `PLANNED`。`ActionMenuTemplate.kt` 提供共享渲染引擎，`ActionDropdownMenu.kt` 负责 Material3 组件呈现。Radio 已有独立模板入口并强制每个 ActionGroupId 恰好一个 checked 项；Nested 的基础展开能力由引擎支持，但缺少真正的级联导航、焦点恢复与 Back/Escape 行为，因此独立模板入口仍 planned。IconText 的快捷键数据契约尚未建立。Gallery、Drawer、独立 Shortcut/Tooltip/Progress 控件与完整无障碍/窗口矩阵仍未完成。目录不会实例化 Composable，不保存业务 Handler、回调或生命周期对象，也不会把依赖条目标记为已实现。
 
 ### 8.2 构建基线修复
 
