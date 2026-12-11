@@ -36,7 +36,8 @@ sealed interface ResolvedActionTreeNode {
     override fun hashCode(): Int = listOf(id, title, enabled, children, order, continuation).hashCode()
     override fun toString(): String =
       "Group(id=" + id + ", title=" + title + ", enabled=" + enabled +
-        ", children=" + children + ", order=" + order + ")"
+        ", children=" + children + ", order=" + order +
+        ", continuation=" + continuation + ")"
   }
 
   class Submenu(
