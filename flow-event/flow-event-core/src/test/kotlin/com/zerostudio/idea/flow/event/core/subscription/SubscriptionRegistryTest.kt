@@ -5,7 +5,6 @@ import com.zerostudio.idea.flow.event.core.scope.EventScope
 import com.zerostudio.idea.flow.event.core.scope.EventScopeMatcher
 import com.zerostudio.idea.flow.event.core.scope.EventScopeType
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -26,12 +25,12 @@ class SubscriptionRegistryTest {
     registry.register("editor.events", projectB, EventScopeMatcher.Mode.SELF_AND_DESCENDANTS, "project-b")
 
     val received = ArrayList<String>()
-    assertEquals(3, registry.forEachMatching("editor.events", editorA, received::add))
+    assertEquals(2, registry.forEachMatching("editor.events", editorA, received::add))
     assertEquals(listOf("project-a", "app"), received)
 
     received.clear()
-    assertEquals(2, registry.forEachMatching("editor.events", documentA, received::add))
-    assertEquals(listOf("document-a", "project-a"), received)
+    assertEquals(3, registry.forEachMatching("editor.events", documentA, received::add))
+    assertEquals(listOf("document-a", "project-a", "app"), received)
 
     received.clear()
     assertEquals(2, registry.forEachMatching("editor.events", projectB, received::add))
@@ -93,17 +92,19 @@ class SubscriptionRegistryTest {
     assertEquals(0, registry.size)
     assertEquals(0, registry.forEachMatching("one", scope) { })
     assertEquals(0, registry.forEachMatching("two", scope) { })
-    assertFalse(first.isClosed.not())
+    assertTrue(first.isClosed)
+    assertTrue(second.isClosed)
   }
 
   @Test
   fun ignoresUnrelatedTopicsAndReturnsZeroForNoMatches() {
     val registry = SubscriptionRegistry<String>()
-    val scope = scope("project", EventScopeType.PROJECT)
-    registry.register("topic.one", scope, value = "one")
+    val registeredScope = scope("project", EventScopeType.PROJECT)
+    val otherScope = scope("other", EventScopeType.PROJECT)
+    registry.register("topic.one", registeredScope, value = "one")
 
-    assertEquals(0, registry.forEachMatching("topic.two", scope) { })
-    assertEquals(0, registry.forEachMatching("topic.one", scope("other", EventScopeType.PROJECT)) { })
+    assertEquals(0, registry.forEachMatching("topic.two", registeredScope) { })
+    assertEquals(0, registry.forEachMatching("topic.one", otherScope) { })
   }
 
   private fun scope(
