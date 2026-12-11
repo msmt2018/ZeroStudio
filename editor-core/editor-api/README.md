@@ -21,7 +21,7 @@ This module defines ZeroStudio's editor contracts, including the stable widget c
 | command | typed editing/navigation commands and execution results |
 | session | editor state, configuration, atomic multi-cursor state, viewport and language attachment |
 | language | syntax tokens, completion lists/resolution, hover, signature help, diagnostics, symbols, highlights, selection ranges, folding, formatting/on-type formatting, code actions/resolution, prepare-rename and workspace rename proposals |
-| engine | disjoint supported/experimental/unsupported capability declarations and session creation |
+| engine | disjoint supported/experimental/unsupported capability declarations, exhaustive capability snapshots with provider identity/reasons, and session creation |
 | encoding | runtime charset registry, pluggable codec providers, bounded detection reports, BOM detection, safe conversion preview and source/output encoding control |
 | extension | language, command, charset and detector extension points |
 
