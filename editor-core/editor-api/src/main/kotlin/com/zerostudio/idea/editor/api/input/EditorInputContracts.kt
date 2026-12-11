@@ -10,13 +10,6 @@ enum class KeyAction { DOWN, UP, MULTIPLE }
 enum class PointerKind { TOUCH, MOUSE, STYLUS, TRACKPAD }
 
 /**
- * A platform-neutral hardware key event.
- *
- * [repeatCount] is the platform repeat count for this physical key event. It is zero for the
- * initial press and non-negative for all subsequent events. Modifier state is immutable at the
- * API boundary so dispatchers can safely queue events off the UI thread.
- */
-/**
  * Immutable snapshot of a platform-neutral hardware key event.
  *
  * The supplied modifier set is copied on construction and exposed through an unmodifiable
