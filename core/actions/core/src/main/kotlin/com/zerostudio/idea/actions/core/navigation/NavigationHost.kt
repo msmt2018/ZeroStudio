@@ -1,6 +1,5 @@
 package com.zerostudio.idea.actions.core.navigation
 
-import com.zerostudio.idea.actions.core.context.ActionValue
 import java.time.Instant
 import java.util.Collections
 import java.util.concurrent.atomic.AtomicBoolean
@@ -64,6 +63,9 @@ sealed interface NavigationHostResult {
 /**
  * Adapter boundary for Activity, Fragment, View, Compose Screen, Dialog, BottomSheet and external
  * destinations. Host implementations own their framework lifecycle and must not leak it into Core.
+ *
+ * open/close must leave host state unchanged when returning Rejected. restore must be atomic: it
+ * either replaces the complete host stack or leaves the previous host state intact.
  */
 interface NavigationHost {
   val id: NavigationHostId
