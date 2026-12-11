@@ -189,18 +189,6 @@ class ActionTreeResolver(
     val pageToken: String?,
   )
 
-  private fun collectDynamicGroupNodes(nodes: List<ActionTreeNode>): List<DynamicGroupNode> {
-    val result = ArrayList<DynamicGroupNode>()
-    nodes.forEach { node ->
-      when (node) {
-        is DynamicGroupNode -> result += node
-        is GroupNode -> result += collectDynamicGroupNodes(node.children)
-        is SubmenuNode -> result += collectDynamicGroupNodes(node.children)
-        is ActionNode, is SeparatorNode, is HeaderNode -> Unit
-      }
-    }
-    return result
-  }
 
   private suspend fun expandDynamicGroups(
     nodes: List<ActionTreeNode>,
@@ -212,7 +200,9 @@ class ActionTreeResolver(
     nodeCounter: IntArray,
     usedProviders: MutableList<ActionDynamicGroupProvider>,
   ): List<ActionTreeNode> {
-    require(depth <= 64) { "Expanded ActionTree exceeds maximum nesting depth of 64" }
+    if (nodes.isNotEmpty()) {
+      require(depth <= 64) { "Expanded ActionTree exceeds maximum nesting depth of 64" }
+    }
     val expanded = ArrayList<ActionTreeNode>(nodes.size)
     nodes.forEach { node ->
       nodeCounter[0] = Math.incrementExact(nodeCounter[0])
@@ -235,7 +225,7 @@ class ActionTreeResolver(
           id = node.id,
           title = node.title,
           children = expandDynamicGroups(
-            node.children, context, providers, failures, ancestry, depth + 1, nodeCounter,
+            node.children, context, providers, failures, ancestry, depth + 1, nodeCounter, usedProviders,
           ),
           order = node.order,
         )
