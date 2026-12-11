@@ -382,7 +382,7 @@ class PieceTreeEditorDocument(
     }
 
     override fun commit() {
-      check(!completed) { "Edit group is already complete" }
+      if (completed) return
       completed = true
       if (staged.isEmpty()) return
       val origins = staged.map { it.origin }.distinct()
