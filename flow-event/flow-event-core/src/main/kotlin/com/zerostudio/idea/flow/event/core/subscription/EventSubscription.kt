@@ -34,20 +34,7 @@ public fun <T : Event> EventSubscriber.subscribe(
   val subscriptionScope = CoroutineScope(coroutineScope.coroutineContext + supervisor)
   val job = subscriptionScope.launch(start = CoroutineStart.LAZY) {
     events(topic, scopeId).collect { envelope ->
-      when (val result = options.dispatcher.dispatch { handler(envelope) }) {
-        EventDispatchResult.Completed -> Unit
-        is EventDispatchResult.Failed -> {
-          val failure = SubscriberFailure(options.name, envelope, result.cause)
-          when (options.errorHandler.onFailure(failure)) {
-            SubscriberFailureAction.CONTINUE -> Unit
-            SubscriberFailureAction.CANCEL_SUBSCRIPTION ->
-              throw CancellationException("Subscription '${options.name}' cancelled after handler failure")
-                .also { it.initCause(result.cause) }
-            SubscriberFailureAction.PROPAGATE ->
-              throw EventDeliveryException(options.name, result.cause)
-          }
-        }
-      }
+      dispatchSubscriptionEvent(envelope, options, handler)
     }
   }
 
@@ -55,4 +42,31 @@ public fun <T : Event> EventSubscriber.subscribe(
   val handle = registry.register(job)
   job.start()
   return handle
+}
+
+private suspend fun <T : Event> dispatchSubscriptionEvent(
+  envelope: EventEnvelope<T>,
+  options: SubscriptionOptions,
+  handler: suspend (EventEnvelope<T>) -> Unit,
+) {
+  when (val result = options.dispatcher.dispatch { handler(envelope) }) {
+    EventDispatchResult.Completed -> Unit
+    is EventDispatchResult.Failed -> handleSubscriberFailure(options, envelope, result.cause)
+  }
+}
+
+private suspend fun <T : Event> handleSubscriberFailure(
+  options: SubscriptionOptions,
+  envelope: EventEnvelope<T>,
+  cause: Throwable,
+) {
+  val failure = SubscriberFailure(options.name, envelope, cause)
+  when (options.errorHandler.onFailure(failure)) {
+    SubscriberFailureAction.CONTINUE -> Unit
+    SubscriberFailureAction.CANCEL_SUBSCRIPTION ->
+      throw CancellationException("Subscription '${options.name}' cancelled after handler failure")
+        .also { it.initCause(cause) }
+    SubscriberFailureAction.PROPAGATE ->
+      throw EventDeliveryException(options.name, cause)
+  }
 }
