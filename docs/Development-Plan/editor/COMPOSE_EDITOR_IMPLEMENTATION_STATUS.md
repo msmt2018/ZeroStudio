@@ -61,7 +61,8 @@ The style receiver also deep-copies and caches Sora `Styles` for legacy text-fie
 - Newline handler invocation using a bounded text window.
 - Window-size enforcement and surrogate-boundary rejection.
 - Added `SoraContentWindow` tests for Unicode/CRLF cursor mapping, version pinning, lease closure and compatibility-window budget enforcement.
-- Fixed invalid-window-budget cleanup so every factory failure path releases the transferred snapshot lease.\n- Existing Compose state tests continue to cover replacement-range and surrogate-boundary calculations.
+- Fixed invalid-window-budget cleanup so every factory failure path releases the transferred snapshot lease.
+- Added a regression test for an out-of-document window start to verify that this failure also releases the transferred lease.\n- Existing Compose state tests continue to cover replacement-range and surrogate-boundary calculations.
 
 ## 3. Explicit exclusions
 
