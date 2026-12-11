@@ -1,5 +1,6 @@
 package com.zerostudio.idea.actions.core.model
 
+import com.zerostudio.idea.actions.core.presentation.ActionPresentationOverride
 import java.util.Collections
 
 sealed interface ActionIcon {
@@ -37,6 +38,7 @@ class ActionDefinition(
   val requiresConfirmation: Boolean = false,
   val supportsShortcut: Boolean = true,
   val supportsCommandPalette: Boolean = true,
+  val presentationOverride: ActionPresentationOverride? = null,
 ) {
   val keywords: List<String> =
     Collections.unmodifiableList(keywords.map(String::trim).filter(String::isNotEmpty).distinct())
