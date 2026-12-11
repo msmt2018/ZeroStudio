@@ -13,9 +13,9 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.zerostudio.idea.actions.compose.catalog.ActionTemplateId
-import com.zerostudio.idea.actions.compose.components.ActionMenuTemplate
-import com.zerostudio.idea.actions.compose.components.ActionMenuTemplateKind
-import com.zerostudio.idea.actions.compose.components.validateActionMenuTemplate
+import com.zerostudio.idea.actions.compose.templates.menu.ActionMenuTemplate
+import com.zerostudio.idea.actions.compose.templates.menu.ActionMenuTemplateKind
+import com.zerostudio.idea.actions.compose.templates.menu.validateActionMenuTemplate
 import com.zerostudio.idea.actions.core.model.ActionContextId
 import com.zerostudio.idea.actions.core.model.ActionDefinition
 import com.zerostudio.idea.actions.core.model.ActionId
