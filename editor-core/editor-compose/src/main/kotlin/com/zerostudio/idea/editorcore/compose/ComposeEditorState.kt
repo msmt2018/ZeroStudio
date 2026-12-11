@@ -76,6 +76,7 @@ class ComposeEditorState(
    * be a valid UTF-8 scalar boundary in the current document version.
    */
   suspend fun moveToNextWindow(cursorUtf16: Int = 0) {
+    commitPendingChanges()
     val nextStart = windowEndOffset
     require(nextStart.byteOffset < documentByteLength) { "No document content remains after this window" }
     moveWindow(nextStart, cursorUtf16)
