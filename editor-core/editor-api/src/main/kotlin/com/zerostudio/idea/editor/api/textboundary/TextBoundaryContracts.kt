@@ -44,8 +44,8 @@ data class TextBoundaryOptions(
   val contextBytes: Int = 4 * 1024,
 ) {
   init {
-    require(contextBytes >= 0)
-    require(wordSeparators == null || wordSeparators.isWellFormedUtf16()) {
+    require(contextBytes in 0..TextSegmentationRequest.MAX_CONTEXT_BYTES)
+    require(wordSeparators == null || (wordSeparators.length <= 4_096 && wordSeparators.isWellFormedUtf16())) {
       "Word separators must not contain unpaired UTF-16 surrogates"
     }
   }
@@ -134,7 +134,7 @@ class TextSegmentationResult(
           "Incomplete results must identify the next global offset to inspect"
         }
         require(continuationOffset.byteOffset > requestedRange.start.byteOffset)
-        require(continuationOffset.byteOffset <= requestedRange.end.byteOffset)
+        require(continuationOffset.byteOffset < requestedRange.end.byteOffset)
         require(this.segments.all { it.range.end.byteOffset <= continuationOffset.byteOffset }) {
           "Segments must not extend beyond the continuation offset"
         }
@@ -171,7 +171,12 @@ class TextSegmentationRequest(
 
   init {
     require(this.kinds.isNotEmpty())
-    require(maxSegments > 0)
+    require(maxSegments in 1..MAX_SEGMENTS)
+  }
+
+  companion object {
+    const val MAX_SEGMENTS = 1_000_000
+    const val MAX_CONTEXT_BYTES = 1024 * 1024
   }
 }
 
@@ -239,12 +244,17 @@ class DelimiterMatchRequest(
   val pairs: List<DelimiterPair> = Collections.unmodifiableList(ArrayList(pairs))
 
   init {
-    require(this.pairs.isNotEmpty())
+    require(this.pairs.isNotEmpty() && this.pairs.size <= MAX_DELIMITER_PAIRS)
     require(this.pairs.map(DelimiterPair::id).distinct().size == this.pairs.size) {
       "Delimiter pair IDs must be unique"
     }
-    require(maxScanBytes > 0)
+    require(maxScanBytes in 1..MAX_SCAN_BYTES)
     require(offset.byteOffset in searchRange.start.byteOffset..searchRange.end.byteOffset)
+  }
+
+  companion object {
+    const val MAX_SCAN_BYTES = 16 * 1024 * 1024
+    const val MAX_DELIMITER_PAIRS = 256
   }
 }
 
