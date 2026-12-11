@@ -1,7 +1,6 @@
 package com.zerostudio.idea.flow.event.core.subscription
 
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.joinAll
 
 /**
  * Handle for one managed event subscription.
