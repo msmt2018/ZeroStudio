@@ -1,0 +1,67 @@
+package com.zerostudio.idea.editorcore.compose
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.input.ImeOptions
+import androidx.compose.ui.text.input.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontFamily
+import kotlinx.coroutines.launch
+
+/**
+ * Production Compose editor surface for a bounded document window.
+ *
+ * The authoritative text and edit history live in [ComposeEditorState]'s EditorDocument.
+ * This composable never materializes the entire document and does not embed a Sora View.
+ */
+@Composable
+fun ComposeEditor(
+  state: ComposeEditorState,
+  modifier: Modifier = Modifier,
+  readOnly: Boolean = false,
+  textStyle: TextStyle = TextStyle(
+    color = Color.Unspecified,
+    fontSize = 14.sp,
+    fontFamily = FontFamily.Monospace,
+    lineHeight = 20.sp,
+  ),
+  cursorBrush: SolidColor = SolidColor(Color.Black),
+) {
+  val scope = rememberCoroutineScope()
+
+  LaunchedEffect(state) {
+    state.open()
+  }
+  DisposableEffect(state) {
+    onDispose { state.close() }
+  }
+
+  Box(modifier = modifier.fillMaxSize()) {
+    if (state.isLoaded) {
+      BasicTextField(
+        value = state.value,
+        onValueChange = { next ->
+          scope.launch { state.onValueChange(next) }
+        },
+        modifier = Modifier.fillMaxSize(),
+        readOnly = readOnly,
+        textStyle = textStyle,
+        cursorBrush = cursorBrush,
+        keyboardOptions = KeyboardOptions(
+          keyboardType = KeyboardType.Text,
+          autoCorrectEnabled = false,
+        ),
+      )
+    }
+  }
+}
