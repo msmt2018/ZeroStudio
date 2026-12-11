@@ -228,15 +228,36 @@ class ActionTreeResolver(
         ),
       )
 
+    val pageCacheKey = DynamicPageCacheKey(
+      treeId = continuation.treeId,
+      nodeId = continuation.nodeId,
+      providerId = continuation.providerId,
+      groupKey = continuation.groupKey,
+      pageToken = continuation.nextPageToken,
+      contextId = context.id,
+      contextRevision = context.revision,
+      providerRegistryVersion = dynamicProviders.version,
+    )
     val result = try {
-      provider.resolve(
-        ActionDynamicGroupRequest(
-          groupKey = continuation.groupKey,
-          pageToken = continuation.nextPageToken,
-          pageSize = continuation.pageSize,
-        ),
-        context,
-      )
+      if (provider.cachePolicy == DynamicGroupCachePolicy.CONTEXT_REVISION) {
+        cachedDynamicPage(pageCacheKey) ?: provider.resolve(
+          ActionDynamicGroupRequest(
+            groupKey = continuation.groupKey,
+            pageToken = continuation.nextPageToken,
+            pageSize = continuation.pageSize,
+          ),
+          context,
+        )
+      } else {
+        provider.resolve(
+          ActionDynamicGroupRequest(
+            groupKey = continuation.groupKey,
+            pageToken = continuation.nextPageToken,
+            pageSize = continuation.pageSize,
+          ),
+          context,
+        )
+      }
     } catch (cancelled: CancellationException) {
       throw cancelled
     } catch (failure: Exception) {
@@ -282,6 +303,9 @@ class ActionTreeResolver(
       )
     }
 
+    if (provider.cachePolicy == DynamicGroupCachePolicy.CONTEXT_REVISION) {
+      cacheDynamicPage(pageCacheKey, result)
+    }
     val actionIds = LinkedHashSet<ActionId>()
     collectActionIds(result.nodes, actionIds)
     val evaluated = evaluateActions(actionIds.toList(), context, registry)
