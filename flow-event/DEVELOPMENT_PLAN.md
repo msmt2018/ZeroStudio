@@ -1,8 +1,10 @@
 # ZeroStudio Flow Event — 全场景开发计划与源码地图
 
-> 状态：规划基线（尚未实现）
+> 状态：实施中（P0 审计未关闭；P1 Core 处于 Draft PR，尚未完成验收）
 > 目标：为 ZeroStudio 建立统一、强类型、可组合、可观测、可测试的 Kotlin Flow 事件基础设施，覆盖 IDE 当前业务与未来扩展场景。
 > 约束：简单场景保持简单；复杂场景按需引入隔离、背压、顺序、持久化和恢复能力。事件系统不替代 UI 回调、Repository、数据库事务、任务执行器或 IPC。
+
+> 实施状态（2026-12-12）：P1 Core 正在 `feat/flow-event-p1-core-mainline` / Draft PR #597 推进。已实现强类型 Topic、Envelope、元数据、作用域分区广播、显式背压、订阅生命周期句柄及层级 Scope 基础模型；当前总线投递仍为精确 Scope 分区，层级 ScopeMatcher 尚未接入路由。CI 与主线同步/合并冲突未完成前，不将 P1 标记为验收通过。P0 全仓审计清单仍按本计划第 7 节执行。
 
 ## 1. 设计目标与边界
 
