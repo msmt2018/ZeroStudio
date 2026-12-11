@@ -36,6 +36,17 @@ class EventValidationTest {
   }
 
   @Test
+  fun rejectsNullPayloadAtJavaInteropBoundary() {
+    val topic = EventTopic.of<Signal>("validation.null")
+    try {
+      EventValidation.validatePayload(topic, null)
+      throw AssertionError("Expected null payload to be rejected")
+    } catch (expected: IllegalArgumentException) {
+      assertTrue(expected.message.orEmpty().contains("null"))
+    }
+  }
+
+  @Test
   fun rejectsEnvelopeFromAnotherTopic() {
     val topic = EventTopic.of<Signal>("validation.expected")
     val envelope = EventEnvelope(
