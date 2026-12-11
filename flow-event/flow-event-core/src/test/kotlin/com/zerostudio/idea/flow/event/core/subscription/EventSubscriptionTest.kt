@@ -2,6 +2,7 @@ package com.zerostudio.idea.flow.event.core.subscription
 
 import com.zerostudio.idea.flow.event.core.api.Event
 import com.zerostudio.idea.flow.event.core.api.EventTopic
+import com.zerostudio.idea.flow.event.core.api.subscribe
 import com.zerostudio.idea.flow.event.core.delivery.DeliveryResult
 import com.zerostudio.idea.flow.event.core.dispatch.EventDispatchResult
 import com.zerostudio.idea.flow.event.core.dispatch.EventDispatcher
