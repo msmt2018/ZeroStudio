@@ -1,5 +1,6 @@
 package com.zerostudio.idea.flow.event.core.stream
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.ChannelResult
 import kotlinx.coroutines.channels.BufferOverflow
