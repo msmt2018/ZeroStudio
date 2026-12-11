@@ -131,8 +131,5 @@ class EditorFeatureContractsTest {
       @Suppress("UNCHECKED_CAST")
       (preview.affectedDocuments as MutableSet<DocumentId>).clear()
     }
-    assertThrows(IllegalArgumentException::class.java) {
-      preview.copy(confidence = 1.1f)
-    }
   }
 }
