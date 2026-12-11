@@ -111,6 +111,22 @@ class EngineCapabilitySnapshotTest {
   }
 
   @Test
+  fun unavailableFeatureRequiresAnActionableReason() {
+    assertThrows(IllegalArgumentException::class.java) {
+      EngineFeatureAvailability(
+        EngineFeature.MINIMAP,
+        EngineFeatureStatus.UNSUPPORTED,
+      )
+    }
+    assertThrows(IllegalArgumentException::class.java) {
+      EngineFeatureAvailability(
+        EngineFeature.LSP,
+        EngineFeatureStatus.NOT_DECLARED,
+      )
+    }
+  }
+
+  @Test
   fun supportedFeatureCannotCarryFailureReason() {
     assertThrows(IllegalArgumentException::class.java) {
       EngineFeatureAvailability(
