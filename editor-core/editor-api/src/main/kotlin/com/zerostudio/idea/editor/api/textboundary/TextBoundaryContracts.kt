@@ -99,13 +99,15 @@ class TextSegmentationResult(
   init {
     require(providerId.isNotBlank())
     require(this.segments.zipWithNext().all { (left, right) ->
-      val ordered = left.range.start.byteOffset < right.range.start.byteOffset ||
+      left.range.start.byteOffset < right.range.start.byteOffset ||
         (left.range.start.byteOffset == right.range.start.byteOffset &&
           left.kind.ordinal <= right.kind.ordinal)
-      val sameKindDoesNotOverlap = left.kind != right.kind ||
+    }) { "Segments must be sorted by start offset and segmentation kind" }
+    require(this.segments.groupBy(TextSegment::kind).values.all { sameKindSegments ->
+      sameKindSegments.zipWithNext().all { (left, right) ->
         left.range.end.byteOffset <= right.range.start.byteOffset
-      ordered && sameKindDoesNotOverlap
-    }) { "Segments must be sorted; segments of the same kind must not overlap" }
+      }
+    }) { "Segments of the same granularity must not overlap" }
     require(this.segments.all { segment ->
       segment.range.start.byteOffset >= requestedRange.start.byteOffset &&
         segment.range.end.byteOffset <= requestedRange.end.byteOffset
