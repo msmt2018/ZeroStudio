@@ -53,6 +53,17 @@ fun ActionListItem(
     val style = actionStyle(definition, surface)
     val enabled = state.isInteractable && onClick != null
     val supportingText = state.subtitle ?: definition.subtitle ?: definition.description
+    val contentColor = if (enabled) {
+        style.colors.content.toComposeColor()
+    } else {
+        style.colors.disabledContent?.toComposeColor()
+            ?: MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+    }
+    val supportingColor = if (enabled) {
+        MaterialTheme.colorScheme.onSurfaceVariant
+    } else {
+        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+    }
 
     Surface(
         onClick = { onClick?.invoke() },
@@ -66,8 +77,7 @@ fun ActionListItem(
             },
         shape = style.toShape(),
         color = style.colors.container.toComposeColor(),
-        contentColor = (if (enabled) style.colors.content else
-            style.colors.disabledContent ?: style.colors.content).toComposeColor(),
+        contentColor = contentColor,
         tonalElevation = style.shape.elevationDp.dp,
     ) {
         Column(
@@ -104,7 +114,7 @@ fun ActionListItem(
                         Text(
                             text = supportingText,
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = supportingColor,
                             maxLines = 2,
                         )
                     }
