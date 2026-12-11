@@ -202,6 +202,7 @@ class ActionDispatcher(
           cancelled is ActionTaskCancellationException -> cancelled.reason
           task.requestedCancellation != null -> task.requestedCancellation!!
           owner.cancellationReason != null -> owner.cancellationReason!!
+          owner.isClosed -> ActionCancellation.OWNER_CLOSED
           else -> ActionCancellation.USER_REQUEST
         }
         complete(task, ActionResult.Cancelled(reason))
