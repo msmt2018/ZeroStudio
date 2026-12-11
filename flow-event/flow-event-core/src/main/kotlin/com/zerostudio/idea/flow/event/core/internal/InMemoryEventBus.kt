@@ -70,7 +70,7 @@ public class InMemoryEventBus(
       }
   }
 
-  override fun close() {
+  /** Current collector count for operational assertions; it is not a processing acknowledgement. */\n  public fun <T : Event> subscriberCount(topic: EventTopic<T>): Int = streamFor(topic).flow.subscriptionCount.value\n\n  override fun close() {
     if (closed.compareAndSet(false, true)) streams.clear()
   }
 
