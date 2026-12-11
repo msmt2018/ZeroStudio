@@ -44,10 +44,12 @@ class SoraContentWindow private constructor(
       start: TextOffset,
       maxBytes: Int = DEFAULT_MAX_WINDOW_BYTES,
     ): SoraContentWindow {
-      require(maxBytes in 1..DEFAULT_MAX_WINDOW_BYTES) {
-        "Sora compatibility windows are capped at $DEFAULT_MAX_WINDOW_BYTES bytes"
-      }
       try {
+        // The snapshot lease transfers to this factory at invocation, so every failure path,
+        // including an invalid budget, must release it.
+        require(maxBytes in 1..DEFAULT_MAX_WINDOW_BYTES) {
+          "Sora compatibility windows are capped at $DEFAULT_MAX_WINDOW_BYTES bytes"
+        }
         require(start.byteOffset <= snapshot.byteLength) {
           "Window start exceeds the captured document length"
         }
