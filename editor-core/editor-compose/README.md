@@ -14,7 +14,7 @@ The widget configuration contract lives in `:editor-core:editor-api` as `EditorW
 - The host owns the language/provider instances and must configure their lifecycle explicitly.
 - Compose owns only the AndroidView hosting boundary and forwards configuration changes.
 - The editor view must not be retained after `onEditorDisposed`.
-- `initialText` is intended for bounded content only. For large documents, use the existing version-bound `SoraContentWindow` projection and keep Piece Tree as the sole authoritative document store. Never flatten a 100 MiB document into a String for this widget.
+- `initialText` is intended for bounded standalone content only. This wrapper does not yet provide bidirectional Sora Content-to-Piece Tree edit transactions, cursor rebasing or Piece Tree history delegation. Do not enable 100 MiB editing through this host until that bridge is implemented and validated. Never flatten a 100 MiB document into a String for this widget.
 
 ## Configuration
 
