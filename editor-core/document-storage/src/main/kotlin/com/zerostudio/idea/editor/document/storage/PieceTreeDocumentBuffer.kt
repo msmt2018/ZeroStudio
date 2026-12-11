@@ -97,6 +97,8 @@ class PieceTreeDocumentBuffer private constructor(
   )
 
   private val lock = ReentrantReadWriteLock()
+  /** Version-keyed sparse index; reused by snapshots until the next text mutation. */
+  private var cachedUtf8CoordinateIndex: PieceTreeUtf8CoordinateIndex? = null
   private val historyOwnerToken = Any()
   /**
    * One indexed history sequence plus a cursor replaces the old pair of deques.
@@ -163,6 +165,20 @@ class PieceTreeDocumentBuffer private constructor(
   }
 
   /**
+   * Creates the public Editor API snapshot for this document. The storage snapshot and coordinate
+   * index are captured atomically and the returned object owns their lifetime.
+   */
+  fun createEditorSnapshot(
+    documentId: com.zerostudio.idea.editor.api.model.DocumentId,
+    metadata: com.zerostudio.idea.editor.api.model.DocumentMetadata =
+      com.zerostudio.idea.editor.api.model.DocumentMetadata(),
+  ): PieceTreeDocumentSnapshot = PieceTreeDocumentSnapshot(
+    documentId = documentId,
+    indexedSnapshot = snapshotWithCoordinateIndex(),
+    metadata = metadata,
+  )
+
+  /**
    * Builds a sparse UTF-8 byte-offset index for this exact Piece Tree version.
    *
    * The index stores one checkpoint per [PieceTreeUtf8CoordinateIndex.CHECKPOINT_LINE_STRIDE]
@@ -176,6 +192,7 @@ class PieceTreeDocumentBuffer private constructor(
 
   private fun createUtf8CoordinateIndexLocked(): PieceTreeUtf8CoordinateIndex {
     val expectedVersion = buffer.getVersionId()
+    cachedUtf8CoordinateIndex?.takeIf { it.version == expectedVersion }?.let { return it }
     val lineCount = buffer.getLineCount()
     val eol = buffer.getEOL()
     val eolByteLength = eol.toByteArray(Charsets.UTF_8).size.toLong()
@@ -201,7 +218,7 @@ class PieceTreeDocumentBuffer private constructor(
       eol = eol,
       checkpoints = checkpoints,
       byteLength = byteOffset,
-    )
+    ).also { cachedUtf8CoordinateIndex = it }
   }
 
   internal fun <T> withVersionedRead(expectedVersion: Int, action: () -> T): T = lock.read {
