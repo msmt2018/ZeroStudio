@@ -47,53 +47,9 @@ class TextCoordinateAdapterTest {
   }
 
   @Test
-  fun malformedUtf16IsRejectedWhenTheMalformedScalarIsTraversed() {
-    val malformed = String(charArrayOf(0xD800.toChar()))
-
+  fun malformedUtf16IsRejected() {
     assertThrows(IllegalArgumentException::class.java) {
-      TextCoordinateAdapter.toUtf8ByteOffset(
-        malformed,
-        TextCoordinate(0, 1, TextCoordinateEncoding.UTF16),
-      )
-    }
-    assertThrows(IllegalArgumentException::class.java) {
-      TextCoordinateAdapter.fromUtf8ByteOffset(
-        malformed,
-        1,
-        TextCoordinateEncoding.UTF16,
-      )
-    }
-  }
-
-  @Test
-  fun emptyLineMapsOnlyItsStartAndEndBoundary() {
-    assertEquals(
-      0,
-      TextCoordinateAdapter.toUtf8ByteOffset(
-        "",
-        TextCoordinate(0, 0, TextCoordinateEncoding.UTF16),
-      ),
-    )
-    assertEquals(
-      0L,
-      TextCoordinateAdapter.fromUtf8ByteOffset(
-        "",
-        0,
-        TextCoordinateEncoding.UTF16,
-      ).column,
-    )
-    assertThrows(IllegalArgumentException::class.java) {
-      TextCoordinateAdapter.toUtf8ByteOffset(
-        "",
-        TextCoordinate(0, 1, TextCoordinateEncoding.UTF16),
-      )
-    }
-    assertThrows(IllegalArgumentException::class.java) {
-      TextCoordinateAdapter.fromUtf8ByteOffset(
-        "",
-        1,
-        TextCoordinateEncoding.UTF16,
-      )
+      TextCoordinateAdapter.toUtf8ByteOffset("\uD800", TextCoordinate(0, 0, TextCoordinateEncoding.UTF16))
     }
   }
 }

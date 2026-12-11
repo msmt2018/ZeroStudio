@@ -51,6 +51,16 @@ data class EditorConfiguration(
   }
 }
 
+/**
+ * One immutable, internally consistent editor-session publication.
+ *
+ * [documentVersion] identifies the exact document snapshot against which [cursor] UTF-8 byte
+ * offsets and [viewport] visual-line coordinates are interpreted. A session implementation must
+ * never publish cursor or viewport coordinates transformed for a different document version.
+ * When a document edit changes offsets or line topology, the implementation must reconcile the
+ * cursor and viewport state and publish them together with the resulting document version as one
+ * state update; publishing a new version alongside stale coordinates is a contract violation.
+ */
 data class EditorState(
   val documentVersion: DocumentVersion,
   val cursor: EditorCursorSet,
@@ -91,6 +101,10 @@ interface EditorSession : AutoCloseable {
   val state: EditorState
   val language: LanguageSession?
 
+  /**
+   * Replaces the complete configuration and publishes it as part of one new [EditorState].
+   * The configuration visible through [state] and [stateFlow] must change atomically.
+   */
   fun updateConfiguration(configuration: EditorConfiguration)
 
   /**
@@ -124,7 +138,12 @@ interface EditorSession : AutoCloseable {
   suspend fun execute(command: EditorCommand): CommandResult
 
   suspend fun attachLanguage(language: LanguageSession?)
-  /** Replaces the complete single-/multi-cursor state atomically. */
+  /**
+   * Replaces the complete single-/multi-cursor state atomically. Cursor offsets are canonical
+   * UTF-8 byte offsets interpreted against the document snapshot identified by the current
+   * [state]'s [EditorState.documentVersion]. Implementations must validate/reconcile the supplied
+   * set against that version before publishing it.
+   */
   fun updateCursors(cursors: EditorCursorSet)
 
   /**
@@ -136,6 +155,11 @@ interface EditorSession : AutoCloseable {
     updateCursors(EditorCursorSet.fromLegacy(cursor))
   }
 
+  /**
+   * Replaces the viewport in one state publication. Visual-line coordinates are interpreted
+   * against the document version in the same [EditorState]; a document edit that changes line
+   * topology must transform/reconcile the viewport before publishing the new version.
+   */
   fun updateViewport(viewport: EditorViewportState)
 
   /**

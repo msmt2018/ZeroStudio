@@ -343,7 +343,13 @@ These additions establish the public contract only. They do not claim that ICU-b
 
 ### Provider result validation
 
-`textboundary/TextBoundaryResultValidation.kt` supplies production boundary checks for provider output:
+`EditorState` is a versioned publication: `documentVersion` identifies the exact document snapshot against which its cursor UTF-8 byte offsets and viewport visual-line coordinates are interpreted. A session must not publish a new document version with cursor or viewport coordinates still belonging to the previous version. After an edit that changes offsets or line topology, implementations reconcile the affected state and publish the resulting version, cursor set and viewport together.
+
+`updateConfiguration`, `updateCursors` and `updateViewport` each publish a complete state update. Cursor offsets supplied to `updateCursors` are interpreted against the version in the current state and must be validated/reconciled before publication. Viewport visual-line coordinates are interpreted against the same state version.
+
+Configuration validation is part of the public value contract: `tabWidth`, `fontSizeSp`, `lineHeightMultiplier` and `lineSpacingMultiplier` must be finite where applicable and strictly positive. Invalid values fail at construction rather than being silently normalized by a host.
+
+`EditorSession.stateFlow` is the canonical hot, read-only stream of immutable `EditorState` snapshots. It is exported from this module using `kotlinx-coroutines-core`, so Compose hosts and other consumers do not need an Android-specific coroutine dependency merely to observe editor state.
 
 - Segmentation results must match the requested document, exact revision and range; return only requested granularities; and remain within the caller's segment budget.
 - `PARTIAL` and `TRUNCATED` are distinct: a partial result must stop before the explicit segment budget, while a truncated result must consume that budget.
