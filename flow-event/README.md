@@ -1,0 +1,28 @@
+# ZeroStudio Flow Event
+
+This directory contains the planned Kotlin Flow event infrastructure. Module creation and migration follow the phase gates in [DEVELOPMENT_PLAN.md](DEVELOPMENT_PLAN.md); planned domains are not treated as implemented until their contracts, implementation, tests, and build evidence exist.
+
+## Current implementation status
+
+- **P0 legacy-system audit:** tracked in [PR #593](https://github.com/msmt2018/ZeroStudio/pull/593). The audit still has outstanding exhaustive local scan, lifecycle runtime verification, and build-baseline tasks.
+- **P1 core:** typed topic identity, event metadata/envelope, publisher/subscriber contracts, delivery result and buffer policy, and a scope-partitioned in-memory SharedFlow implementation are under development in the dedicated feature branch.
+- **Not implemented:** durable storage, acknowledgements, retry, replay, persistent journal, Android lifecycle/Compose adapters, business-domain contracts, legacy EventBus migration, diagnostics/benchmark modules.
+
+## Core semantics
+
+The in-memory bus partitions streams by `(topicId, scopeId)`. A topic ID must be stable and cannot be reused for a different event class. Payloads implement `Event` and are expected to be immutable, strongly typed values without Android UI objects or unbounded document snapshots.
+
+`publish` suspends according to the configured SharedFlow buffer policy. `tryPublish` returns an explicit acceptance/rejection result. A successful result does **not** mean every consumer completed processing. `NoSubscribers` means the event was not emitted because no collector was present at the point of admission. The stream is process-local and ephemeral: it does not persist, replay, or acknowledge events.
+
+Collectors in one `(topic, scope)` partition share a buffer. This is not per-subscriber backpressure isolation; high-volume work streams (editor edits, terminal output, build logs) must use domain-specific queue/stream designs with explicit ordering, resynchronization, and overflow contracts.
+
+## Build and verification
+
+Run the repository's configured Gradle tasks for the module, for example:
+
+```shell
+./gradlew :flow-event:flow-event-core:test
+./gradlew :flow-event:flow-event-core:check
+```
+
+These commands are verification instructions, not a claim that they have been executed in this environment. Build and test results must be recorded in the PR before the phase is considered complete.
