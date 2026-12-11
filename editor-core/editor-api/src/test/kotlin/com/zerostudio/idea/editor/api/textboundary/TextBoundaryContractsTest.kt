@@ -97,7 +97,7 @@ class TextBoundaryContractsTest {
     TextBoundaryOptions(wordSeparators = "🧭")
 
     assertThrows(IllegalArgumentException::class.java) {
-      TextBoundaryOptions(wordSeparators = "\\uD800")
+      TextBoundaryOptions(wordSeparators = String(charArrayOf(0xD800.toChar())))
     }
   }
 
