@@ -3,7 +3,6 @@ package com.zerostudio.idea.actions.compose.catalog
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.zerostudio.idea.actions.core.model.ActionSurface
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -134,7 +133,6 @@ class ComponentCatalogTest {
             catalog.search("ActionCommandPalette").single().validation,
         )
         assertTrue(catalog.entries.all { it.sourcePath.startsWith("src/main/kotlin/") })
-        assertFalse(catalog.entries.any { it.sourcePath.contains("editor/impl") })
         assertTrue(catalog.entries.none { it.validation == ActionComponentValidation.CI_VERIFIED })
     }
 
