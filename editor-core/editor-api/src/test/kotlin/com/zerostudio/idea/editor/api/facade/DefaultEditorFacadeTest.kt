@@ -133,6 +133,38 @@ class DefaultEditorFacadeTest {
   }
 
   @Test
+  fun rangeValidationRejectsOffsetsInsideUnicodeScalars() = runBlocking {
+    val document = FakeDocument("é😀x")
+    val facade = DefaultEditorFacade(document, FakeSession(document))
+
+    assertTrue(
+      facade.isValidRange(
+        TextRange(TextOffset(0L), TextOffset(2L)),
+        encoding = TextCoordinateEncoding.UTF8,
+      ),
+    )
+    assertFalse(
+      facade.isValidRange(
+        TextRange(TextOffset(0L), TextOffset(1L)),
+        encoding = TextCoordinateEncoding.UTF8,
+      ),
+    )
+    assertFalse(
+      facade.isValidRange(
+        TextRange(TextOffset(0L), TextOffset(7L)),
+        encoding = TextCoordinateEncoding.UTF8,
+      ),
+    )
+    assertTrue(
+      facade.isValidRange(
+        TextRange(TextOffset(0L), TextOffset(7L)),
+        allowColumnEqual = true,
+        encoding = TextCoordinateEncoding.UTF8,
+      ),
+    )
+  }
+
+  @Test
   fun selectionAroundUsesWordBoundaryContract() = runBlocking {
     val document = FakeDocument("hello world")
     val session = FakeSession(document)
