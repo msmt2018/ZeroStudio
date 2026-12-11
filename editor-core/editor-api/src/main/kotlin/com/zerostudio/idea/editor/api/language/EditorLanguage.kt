@@ -571,7 +571,7 @@ interface LanguageSession : AutoCloseable {
 
   /**
    * Local syntax highlighting provider, normally the Windbell TSH adapter. Capability and provider
-   * presence must agree. The provider must report support for [descriptor].
+   * presence must agree. Provider applicability to [descriptor] is resolved by the syntax router.
    */
   val syntaxHighlightProvider: SyntaxHighlightProvider? get() = null
 
@@ -616,15 +616,8 @@ fun LanguageSession.validateCapabilityContract() {
       "Language ${descriptor.id.value} must advertise syntaxHighlighting exactly when a local provider is attached",
     )
   }
-  if (provider != null) {
-    if (provider.providerId.isBlank()) {
-      throw LanguageCapabilityContractException("Syntax provider ID must not be blank")
-    }
-    if (!provider.supports(descriptor)) {
-      throw LanguageCapabilityContractException(
-        "Syntax provider ${provider.providerId} does not support language ${descriptor.id.value}",
-      )
-    }
+  if (provider != null && provider.providerId.isBlank()) {
+    throw LanguageCapabilityContractException("Syntax provider ID must not be blank")
   }
 }
 
