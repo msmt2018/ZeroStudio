@@ -6,7 +6,6 @@ import com.zerostudio.idea.actions.core.execution.ActionDispatcher
 import com.zerostudio.idea.actions.core.execution.ActionExecutionDispatchers
 import com.zerostudio.idea.actions.core.execution.ActionExecutionRequest
 import com.zerostudio.idea.actions.core.execution.ActionSource
-import com.zerostudio.idea.actions.core.execution.ActionExecutionRequest
 import com.zerostudio.idea.actions.core.handler.ActionHandler
 import com.zerostudio.idea.actions.core.model.ActionContextId
 import com.zerostudio.idea.actions.core.model.ActionDefinition
@@ -115,7 +114,7 @@ class ActionProviderRegistryTest {
   @Test
   fun duplicateProviderRegistrationDoesNotChangeActionRegistry() {
     val actions = DefaultActionRegistry()
-    val providers = ActionProviderRegistry(actions)
+    val providers = ActionProviderRegistry(actions, ActionTaskRegistry())
     providers.register(provider("editor.core", "editor.undo"))
     val before = actions.snapshots.value
 
@@ -130,7 +129,7 @@ class ActionProviderRegistryTest {
   @Test
   fun providerCannotRegisterActionsOwnedByAnotherProvider() {
     val actions = DefaultActionRegistry()
-    val providers = ActionProviderRegistry(actions)
+    val providers = ActionProviderRegistry(actions, ActionTaskRegistry())
     val invalid = object : ActionProvider {
       override val id = ActionProviderId("editor.core")
       override fun actions() = listOf(handler("file.open", "file.core"))
