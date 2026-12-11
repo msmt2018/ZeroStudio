@@ -19,6 +19,16 @@ value class ActionProviderId private constructor(val value: String) {
     override fun toString(): String = value
 }
 
+/** Stable identity of a project/editor/window execution context. */
+@JvmInline
+value class ActionContextId private constructor(val value: String) {
+    companion object {
+        operator fun invoke(value: String): ActionContextId =
+            ActionContextId(validateIdentifier(value, "context"))
+    }
+    override fun toString(): String = value
+}
+
 /** Stable identity of an optional action group. */
 @JvmInline
 value class ActionGroupId private constructor(val value: String) {
