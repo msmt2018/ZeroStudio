@@ -51,7 +51,10 @@ private suspend fun <T : Event> dispatchSubscriptionEvent(
 ) {
   when (val result = options.dispatcher.dispatch { handler(envelope) }) {
     EventDispatchResult.Completed -> Unit
-    is EventDispatchResult.Failed -> handleSubscriberFailure(options, envelope, result.cause)
+    is EventDispatchResult.Failed -> {
+      if (result.cause is CancellationException) throw result.cause
+      handleSubscriberFailure(options, envelope, result.cause)
+    }
   }
 }
 
