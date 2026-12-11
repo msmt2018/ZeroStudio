@@ -44,6 +44,19 @@ class SharedEventStreamTest {
   }
 
   @Test
+  fun rejectsBufferCapacityArithmeticOverflow() {
+    try {
+      EventStreamConfig(replay = Int.MAX_VALUE, extraBufferCapacity = 1)
+      throw AssertionError("Expected replay and extra capacity overflow to be rejected")
+    } catch (expected: IllegalArgumentException) {
+      assertEquals(
+        "replay + extraBufferCapacity must not overflow the SharedFlow buffer size",
+        expected.message,
+      )
+    }
+  }
+
+  @Test
   fun replayRetainsValuesWithoutActiveCollectors() {
     val stream = SharedEventStream<Int>(EventStreamConfig(replay = 1, extraBufferCapacity = 0))
     assertEquals(StreamEmissionResult.Accepted(0), stream.tryEmit(7))
