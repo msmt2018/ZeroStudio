@@ -19,7 +19,7 @@ class PieceTreeDocumentSnapshotTest {
     val storage = PieceTreeDocumentBuffer.fromText("A😀é\nZ")
     try {
       val indexed = storage.snapshotWithCoordinateIndex()
-      val snapshot = PieceTreeDocumentSnapshot(DocumentId("snapshot-test"), indexed)
+      val snapshot = storage.createEditorSnapshot(DocumentId("snapshot-test"))
       try {
         assertEquals(9L, snapshot.byteLength)
 
@@ -58,10 +58,7 @@ class PieceTreeDocumentSnapshotTest {
   fun mapsUtf8Utf16AndUtf32CoordinatesThroughSnapshot() = runBlocking {
     val storage = PieceTreeDocumentBuffer.fromText("A😀é\nZ")
     try {
-      val snapshot = PieceTreeDocumentSnapshot(
-        DocumentId("coordinate-test"),
-        storage.snapshotWithCoordinateIndex(),
-      )
+      val snapshot = storage.createEditorSnapshot(DocumentId("coordinate-test"))
       try {
         assertEquals(
           TextOffset(5),
@@ -91,10 +88,7 @@ class PieceTreeDocumentSnapshotTest {
   fun rejectsCoordinatesInsideUnicodeScalarsAndReadsAfterClose() = runBlocking {
     val storage = PieceTreeDocumentBuffer.fromText("😀")
     try {
-      val snapshot = PieceTreeDocumentSnapshot(
-        DocumentId("boundary-test"),
-        storage.snapshotWithCoordinateIndex(),
-      )
+      val snapshot = storage.createEditorSnapshot(DocumentId("boundary-test"))
       assertThrows(IllegalArgumentException::class.java) {
         runBlocking {
           snapshot.offsetAt(TextCoordinate(0, 1, TextCoordinateEncoding.UTF16))
