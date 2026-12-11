@@ -60,7 +60,8 @@ The style receiver also deep-copies and caches Sora `Styles` for legacy text-fie
 - Indentation delegation and tab preference.
 - Newline handler invocation using a bounded text window.
 - Window-size enforcement and surrogate-boundary rejection.
-- Added `SoraContentWindow` tests for Unicode/CRLF cursor mapping, version pinning, lease closure and compatibility-window budget enforcement.\n- Existing Compose state tests continue to cover replacement-range and surrogate-boundary calculations.
+- Added `SoraContentWindow` tests for Unicode/CRLF cursor mapping, version pinning, lease closure and compatibility-window budget enforcement.
+- Fixed invalid-window-budget cleanup so every factory failure path releases the transferred snapshot lease.\n- Existing Compose state tests continue to cover replacement-range and surrogate-boundary calculations.
 
 ## 3. Explicit exclusions
 
