@@ -11,6 +11,7 @@ import com.zerostudio.idea.flow.event.core.model.EventEnvelope
 import com.zerostudio.idea.flow.event.core.model.EventMetadata
 import com.zerostudio.idea.flow.event.core.model.EventSequence
 import com.zerostudio.idea.flow.event.core.model.ScopeId
+import com.zerostudio.idea.flow.event.core.util.EventValidation
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
@@ -63,6 +64,7 @@ public class InMemoryEventBus(
     event: T,
     metadata: EventMetadata,
   ): DeliveryResult {
+    EventValidation.validatePayload(topic, event)
     val key = TopicScopeKey(topic.id, metadata.scopeId)
     val stream = acquireStream(topic, metadata.scopeId, createIfMissing = false)
       ?: return if (isClosed) DeliveryResult.Rejected(RejectionReason.CLOSED) else DeliveryResult.NoSubscribers
@@ -91,6 +93,7 @@ public class InMemoryEventBus(
     event: T,
     metadata: EventMetadata,
   ): DeliveryResult {
+    EventValidation.validatePayload(topic, event)
     val key = TopicScopeKey(topic.id, metadata.scopeId)
     val stream = acquireStream(topic, metadata.scopeId, createIfMissing = false)
       ?: return if (isClosed) DeliveryResult.Rejected(RejectionReason.CLOSED) else DeliveryResult.NoSubscribers
@@ -145,7 +148,7 @@ public class InMemoryEventBus(
   ) {
     val upstream = launch {
       stream.flow.collect { envelope ->
-        topic.eventClass.cast(envelope.payload)
+        EventValidation.validateEnvelope(topic, envelope)
         send(envelope)
       }
     }
