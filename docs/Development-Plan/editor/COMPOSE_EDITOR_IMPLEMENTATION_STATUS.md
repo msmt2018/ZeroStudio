@@ -117,7 +117,7 @@ Implemented on branch feat/sora-codeeditor-compose-api:
 - Added editor-api/widget/EditorWidgetConfiguration as the stable configuration contract.
 - Added editor-compose/SoraCodeEditor, which hosts the actual io.github.rosemoe.sora.widget.CodeEditor through AndroidView.
 - Added SoraCodeEditorState, a lifecycle-aware handle that exposes the actual Sora CodeEditor and delegates focus, text, selection, undo/redo and language operations directly to it.
-- Mapped editable state, word wrap, line numbers, pinned line numbers, current-line/current-block/bracket highlighting, tab width, text sizing, line spacing, ligatures, scrollbars, line-number panel, font features and input type to Sora public methods.
+- Mapped editable state, word wrap, line numbers, pinned line numbers, line-number panel, current-line/current-block/bracket highlighting, block-line controls, tab width, text sizing/scaling/letter spacing, line spacing, ligatures, cursor blink/animation, pinch scaling, scrollbars, non-printable painting flags, font features and input type to Sora public methods.
 - Added API configuration validation tests.
 - Removed the competing BasicTextField-based Compose editor and its dedicated state implementation/tests.
 - Preserved the dependency direction editor-compose -> sora-editor -> editor-api; the CodeEditor-dependent wrapper cannot live inside editor-api without creating a Gradle cycle.
