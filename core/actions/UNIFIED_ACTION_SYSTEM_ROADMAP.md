@@ -310,4 +310,4 @@ Material 3 组件和模板不是附带样式任务，而是 Compose Renderer 的
 - ActionDefinition / ActionHandler / ActionParameters / ActionCapabilities / ActionResult。
 - ActionContext / ActionContextSnapshot / ActionState。
 
-本阶段尚未通过 Gradle 测试和模块构建，不得标记为验收完成。旧 ActionItem、ActionData 等实现尚未迁移；本项目不保留其兼容适配层，待新执行契约及调用方迁移具备完整替代后直接删除旧实现。
+已使用独立 Kotlin/JVM 编译器对三个身份源码的核心声明进行编译检查（PASS）；这不替代项目 Kotlin 插件、Gradle SourceSet、JUnit 或 Android Library 构建验证。本阶段尚未通过 Gradle 测试和模块构建，不得标记为验收完成。旧 ActionItem、ActionData 等实现尚未迁移；本项目不保留其兼容适配层，待新执行契约及调用方迁移具备完整替代后直接删除旧实现。
