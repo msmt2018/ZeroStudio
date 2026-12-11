@@ -533,13 +533,9 @@ Core Provider 不依赖 Android 或 Sora；Gateway 必须在能访问真实 `IDE
 
 ### 11.3 当前 HEAD 的 CI 记录
 
-| Workflow | Run ID | 状态 | Job | 验收 |
-|---|---:|---|---|---|
-| Actions Core Validation | `48869044025` | pending | 暂无 Job 结果 | 未验收 |
-| Editor Core API Validation | `48869043956` | in_progress | `editor-api` in_progress | 未验收 |
-| Build Android APK | `48869043964` | in_progress | `build`、`tests` in_progress | 未验收 |
+文档更新位于 `core/actions/**`，会触发 Actions Core Validation，因此固定 Run ID 会在每次文档提交后过期。CI 状态必须以 PR #600 Checks 页面中**当前 HEAD 对应的最新 Run 和 Job** 为准。
 
-Combined Status 当前未提供已完成的 status checks。必须等上述 Run 结束并核对 job/step 结论后，才可更新相应源码条目的验证状态。
+本次核对时，Actions Core Validation 已触发并处于 pending；Editor Core API Validation 与 Build Android APK 已触发并处于 in_progress。尚无可用于验收的最终成功结论。Combined Status 当前未提供已完成的 status checks。必须等当前 HEAD 对应的 Run 结束并核对 job/step 结论后，才可更新相应源码条目的验证状态。
 
 ### 11.4 状态判定规则
 
