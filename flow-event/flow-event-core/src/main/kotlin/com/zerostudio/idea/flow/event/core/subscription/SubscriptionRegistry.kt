@@ -113,13 +113,27 @@ public class SubscriptionRegistry<T : Any> {
     action: (T) -> Unit,
   ): Int {
     val topicSnapshot = routingSnapshot[topicId] ?: return 0
-    validateTopology(topicId, topicSnapshot.topologies, eventScope)
     val bucketsByScope = topicSnapshot.buckets
+    val knownTopologies = topicSnapshot.topologies
     var visited = 0
     var current: EventScope? = eventScope
     var isEventScope = true
 
     while (current != null) {
+      val known = knownTopologies[current.id]
+      if (
+        known != null &&
+        (known.type != current.type || known.parentId != current.parent?.id)
+      ) {
+        throw IllegalArgumentException(
+          "Conflicting event scope topology for topic '$topicId' and scope '" +
+            current.id.value + "': registeredType=" + known.type +
+            ", registeredParent=" + known.parentId +
+            ", eventType=" + current.type +
+            ", eventParent=" + current.parent?.id
+        )
+      }
+
       val bucket = bucketsByScope[current.id]
       if (bucket != null) {
         if (isEventScope) {
@@ -204,30 +218,6 @@ public class SubscriptionRegistry<T : Any> {
 
     routingSnapshot = topics
     registrationsSnapshotSize = registrations.size
-  }
-
-  private fun validateTopology(
-    topicId: String,
-    knownTopologies: Map<ScopeId, ScopeTopologyEntry>,
-    eventScope: EventScope,
-  ) {
-    var current: EventScope? = eventScope
-    while (current != null) {
-      val known = knownTopologies[current.id]
-      if (
-        known != null &&
-        (known.type != current.type || known.parentId != current.parent?.id)
-      ) {
-        throw IllegalArgumentException(
-          "Conflicting event scope topology for topic '$topicId' and scope '" +
-            current.id.value + "': registeredType=" + known.type +
-            ", registeredParent=" + known.parentId +
-            ", eventType=" + current.type +
-            ", eventParent=" + current.parent?.id
-        )
-      }
-      current = current.parent
-    }
   }
 
   private fun EventScope.topologyEntries(): List<ScopeTopologyEntry> {
