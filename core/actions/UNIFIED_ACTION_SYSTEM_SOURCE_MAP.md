@@ -77,6 +77,13 @@
 | .../tree/ActionDynamicGroupProvider.kt | 分页动态组 provider、请求/结果与失败契约 | 已实现 |
 | .../tree/ActionDynamicGroupRegistry.kt | 版本化动态组 Provider 注册表 | 已实现 |
 | .../tree/ActionDynamicGroupRegistryTest.kt | 快照不可变、generation handle、重复注册和关闭测试 | 已创建，待执行 |
+| .../navigation/DestinationDefinition.kt | 目标类型、参数 schema、实例/恢复策略 | 已实现 |
+| .../navigation/DestinationRegistry.kt | 版本化、原子批量注册、Provider 注销 | 已实现 |
+| .../navigation/NavigationRequest.kt | 类型化目标参数与导航启动模式 | 已实现 |
+| .../navigation/NavigationHost.kt | Host/Entry/Snapshot/Host Registry 契约 | 已实现 |
+| .../navigation/ScreenNavigator.kt | 串行导航、Back Stack、SINGLE_TOP/SINGLE_INSTANCE/REPLACE_TOP、popTo、回滚与恢复 | 已实现 |
+| .../navigation/DestinationRegistryTest.kt | 目标注册原子性、参数类型/默认值、generation handle | 已创建，待执行 |
+| .../navigation/ScreenNavigatorTest.kt | 导航事务、回滚、并发、恢复和 Entry ID 唯一性 | 已创建，待执行 |
 | .../tree/ActionTreeNode.kt | DynamicGroupNode、Continuation、页大小限制 | 已实现 |
 | .../tree/ActionTreeResolverTest.kt | 静态树、缓存安全、动态组分页/循环/缺失 Provider 测试 | 已创建，待执行 |
 | .../tree/ActionTreeResolverTest.kt | 树排序、重复动作、隐藏节点、失败隔离测试 | 已创建，待执行 |
