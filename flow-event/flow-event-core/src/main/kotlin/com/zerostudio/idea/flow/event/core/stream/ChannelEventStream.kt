@@ -1,5 +1,7 @@
 package com.zerostudio.idea.flow.event.core.stream
 
+import com.zerostudio.idea.flow.event.core.api.EventStream
+
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.ChannelResult
@@ -13,7 +15,7 @@ import kotlinx.coroutines.flow.receiveAsFlow
 public class ChannelEventStream<T>(
   capacity: Int = 64,
   onUndeliveredElement: ((T) -> Unit)? = null,
-) : AutoCloseable {
+) : EventStream<T>, AutoCloseable {
   private val channel = Channel(
     capacity = capacity.also { require(it >= 0) { "capacity must be non-negative" } },
     onBufferOverflow = BufferOverflow.SUSPEND,
@@ -21,7 +23,7 @@ public class ChannelEventStream<T>(
   )
 
   /** Competing consumers share this receive queue. */
-  public val flow = channel.receiveAsFlow()
+  override val flow = channel.receiveAsFlow()
 
   public suspend fun send(value: T) {
     channel.send(value)
