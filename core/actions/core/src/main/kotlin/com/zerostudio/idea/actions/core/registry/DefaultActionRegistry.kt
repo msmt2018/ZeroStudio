@@ -1,6 +1,7 @@
 package com.zerostudio.idea.actions.core.registry
 
 import com.zerostudio.idea.actions.core.handler.ActionHandler
+import com.zerostudio.idea.actions.core.model.ActionDefinition
 import com.zerostudio.idea.actions.core.model.ActionId
 import com.zerostudio.idea.actions.core.model.ActionProviderId
 import java.util.concurrent.atomic.AtomicBoolean
@@ -15,7 +16,7 @@ import kotlinx.coroutines.flow.asStateFlow
  */
 class DefaultActionRegistry : ActionRegistry {
   private data class Entry(
-    val definition: com.zerostudio.idea.actions.core.model.ActionDefinition,
+    val definition: ActionDefinition,
     val handler: ActionHandler,
     val token: Long,
   )
