@@ -1,13 +1,12 @@
 package com.zerostudio.idea.editor.api.command
 
-import java.util.Collections
-import java.util.LinkedHashMap
-
 import com.zerostudio.idea.editor.api.model.EditorCursor
 import com.zerostudio.idea.editor.api.model.EditorCursorId
 import com.zerostudio.idea.editor.api.model.EditorCursorSet
 import com.zerostudio.idea.editor.api.model.TextOffset
 import com.zerostudio.idea.editor.api.model.TextRange
+import java.util.Collections
+import java.util.LinkedHashMap
 
 sealed interface EditorCommand {
   data object Undo : EditorCommand
