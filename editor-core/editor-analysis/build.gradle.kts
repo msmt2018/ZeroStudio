@@ -8,3 +8,10 @@ plugins {
 android {
   namespace = "${BuildConfig.packageName}.editorcore.editor.analysis"
 }
+
+dependencies {
+  api(projects.editorCore.editorApi)
+  implementation(libs.common.kotlin.coroutines.android)
+
+  testImplementation(libs.tests.junit)
+}

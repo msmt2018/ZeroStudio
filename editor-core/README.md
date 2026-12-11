@@ -16,7 +16,7 @@ This directory contains the new Android Library modules for ZeroStudio's editor 
 
 ## Sora Editor source module
 
-The maintained Sora Editor source is part of the main Gradle build at `editor-core/sora-editor`. It is the upstream-derived Android Library containing the editor widget, text model, rendering, input, language and resource implementations. Develop and modify this source directly in the ZeroStudio repository; do not keep a second copy under `composite-builds/build-deps`.
+Editor-related dependency development must continue to use `composite-builds/build-deps/editor`. Keep editor dependency included-build projects, their build logic and related dependency configuration in that composite-build workspace. `editor-core/` in the main build owns the new editor feature modules and integration; it does not replace or absorb that dependency development workspace. Consume those projects through the repository's existing composite-build / dependency-substitution configuration. Inspect the actual Gradle settings before changing project paths or coordinates, and do not duplicate dependency source/build definitions in both locations.
 
 The module keeps the upstream package namespace `io.github.rosemoe.sora` for compatibility. ZeroStudio modules consume it through `projects.editorCore.soraEditor`. The `composite-builds/build-deps` build remains reserved for dependencies that are intentionally maintained as included-build projects.
 
@@ -26,7 +26,8 @@ The root-level `editor/` directory remains deprecated historical material and is
 
 | Module | Responsibility |
 | --- | --- |
-| `editor-api` | New public contracts and extension points, authored from scratch |
+| `editor-api` | Stable public editor contracts; no Compose, Android View or Sora types. Public LSP contracts use official Eclipse LSP4J types. |
+| `sora-editor` | Sora language/analyzer capability adapter; must not subclass or embed `CodeEditor` |
 | `editor-core` | Integration/orchestration and final embeddable Compose editor UI |
 | `document-model` | Single logical document, versions, 64-bit offsets, transactions and snapshots |
 | `document-storage` | Authoritative Piece Tree/Piece Table storage |
@@ -46,9 +47,27 @@ The root-level `editor/` directory remains deprecated historical material and is
 | `editor-language` | Language contracts and capabilities |
 | `editor-treesitter` / adapters | Parser runtime, grammar loading and TSH/ATS integration |
 | `editor-analysis` | Version-aware diagnostics and analysis |
-| `editor-lsp-model`, `editor-lsp-client`, `editor-lsp` | LSP data, transport and editor integration |
+| `editor-lsp-model`, `editor-lsp-client`, `editor-lsp` | LSP4J protocol models/adapters, LSP4J launcher transport and session orchestration |
 
 This is a responsibility map, not an instruction to create duplicate modules. Verify the actual Gradle project inventory before changing module paths.
+
+## LSP4J is mandatory
+
+All Language Server Protocol work—public API types, initialization, capabilities, requests, notifications, JSON-RPC, serialization, transport launchers and lifecycle—must use Eclipse LSP4J. The version catalog currently pins `lsp4jVersion = 1.0.0`.
+
+- `editor-api` exposes official `org.eclipse.lsp4j` protocol types in its public LSP contracts.
+- `editor-lsp-model` owns versioned position/edit/document-sync adapters and uses official LSP4J data classes.
+- `editor-lsp-client` uses `LSPLauncher` / `Launcher` and LSP4J JSON-RPC; stdio stdout is reserved for protocol frames and stderr is drained separately.
+- `editor-lsp` owns session initialization, capability negotiation, shutdown and orchestration.
+- Do not implement a parallel JSON-RPC parser, Content-Length framing, LSP DTO model or method registry.
+- LSP positions use UTF-16 line/character coordinates; document storage remains 64-bit UTF-8 byte-offset based. Convert only through a version-bound mapper.
+- Standard `didOpen` carries complete text. Oversized files must not be materialized just to satisfy LSP; use local Tree-sitter/TSH and explicit large-file degradation unless a separately validated server extension supports bounded streaming.
+
+See [Editor API comprehensive plan](../docs/Development-Plan/editor/EDITOR_API_COMPREHENSIVE_PLAN.md) for the full capability map, lifecycle, mapping, safety, testing and milestones.
+
+## Sora / Compose boundary
+
+The Sora dependency is consumed through `composite-builds/build-deps/editor`. The `editor-core/sora-editor` module is an adapter only. It must not subclass `CodeEditor`, embed it through `AndroidView`, or expose Sora types through `editor-api`. The final editor surface is native Jetpack Compose; Sora language primitives may be adapted only where they can operate against bounded, versioned document snapshots.
 
 ## Large-file invariants
 
@@ -65,7 +84,19 @@ This is a responsibility map, not an instruction to create duplicate modules. Ve
 
 The presence of Gradle scaffolds or README entries does not mean the module is implemented. Before implementation, reconcile `settings.gradle.kts`, physical directories, Gradle project names, dependency edges and documentation with the target architecture. In particular, the current `editor-ui` and `editor-view` project entries must not be treated as satisfying the target names/constraints until the rename/removal is actually completed.
 
+Current production sources in this branch include:
+- `document-storage/PieceTreeDocumentBuffer`: streaming Piece Tree loading, immutable snapshots, bounded windows, slice-backed undo/redo, bounded search, streaming save and threshold-driven compaction.
+- `document-paging/PieceTreePageCache`: version-aware bounded LRU page cache over Piece Tree snapshots.
+- `editor-api`: document lifecycle, input/layout, feature and atomic WorkspaceEdit contracts; official LSP4J public types.
+- `editor-lsp-model`: position/edit/document-sync adapters, capability negotiation, JSONC server definitions and persistent per-server registry.
+- `editor-lsp-client`: official LSP4J launcher, LanguageClient forwarding, stdio process transport, process/socket/auto resolution and Termux RUN_COMMAND bridge.
+- `editor-lsp`: LSP lifecycle, session registry, document sync and registered-server session manager.
+
+These are real implementations, not demos. Remaining work includes the public byte-offset ↔ Piece Tree UTF-16 document adapter, complete LSP feature facade, WorkspaceEdit transaction executor, host Toolchain process-launch integration and 100 MiB device validation. Build/test status must be read from the latest CI run; source presence alone is not a pass.
+
 ## Related specifications
 
 - [New editor architecture](../docs/Development-Plan/editor/NEW_EDITOR_ARCHITECTURE.md)
+- [Compose Editor API and Sora adapter](../docs/Development-Plan/editor/COMPOSE_EDITOR_API_AND_SORA_ADAPTER.md)
+- [Editor API comprehensive plan](../docs/Development-Plan/editor/EDITOR_API_COMPREHENSIVE_PLAN.md)
 - [Compose BaseActivity specification](../docs/Development-Plan/core/COMPOSE_BASE_ACTIVITY_SPEC.md)

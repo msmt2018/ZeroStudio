@@ -1,13 +1,14 @@
 # editor-lsp-client
 
-JSON-RPC transport/client, framing, request correlation, cancellation, lifecycle and connection abstractions.
+LSP4J launcher and byte-stream transports for language servers.
 
-## Status
+## Production implementation
 
-Android Library module scaffold. Public APIs, implementation sources, dependency edges and tests will be introduced during the corresponding source-migration phase. This module intentionally has no placeholder runtime API and does not duplicate code from existing modules.
+- `Lsp4jClientConnector` creates the remote `LanguageServer` proxy using the official LSP4J `LSPLauncher`.
+- `ForwardingLanguageClient` forwards official LSP4J callbacks to editor-owned handlers, including diagnostics, workspace/applyEdit, dynamic capability registration, progress and refresh requests.
+- `ProcessLspTransport` reserves stdout for JSON-RPC and drains stderr independently.
+- `LspServerTransportFactory` resolves process, socket and auto registrations.
+- `AndroidTermuxCommandLauncher` starts configured Termux commands through the documented RUN_COMMAND service.
+- `LspProcessLauncher` allows the host app to inject its Android toolchain/linker-aware process launcher. The direct ProcessBuilder launcher is the default fallback, not a replacement for host toolchain policy.
 
-## Constraints
-
-- Keep document offsets and versions consistent with the shared editor document model.
-- Do not perform unbounded whole-file allocations or blocking I/O on the main thread.
-- Preserve upstream license and provenance notices for migrated code.
+The module never writes LSP frames itself; all protocol framing and message dispatch remain in LSP4J.

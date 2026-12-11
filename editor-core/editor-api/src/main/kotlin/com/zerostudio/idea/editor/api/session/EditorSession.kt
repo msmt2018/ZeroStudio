@@ -1,0 +1,92 @@
+package com.zerostudio.idea.editor.api.session
+
+import com.zerostudio.idea.editor.api.command.CommandResult
+import com.zerostudio.idea.editor.api.command.EditorCommand
+import com.zerostudio.idea.editor.api.document.EditorDocument
+import com.zerostudio.idea.editor.api.language.LanguageSession
+import com.zerostudio.idea.editor.api.model.EditorCursorSet
+import com.zerostudio.idea.editor.api.model.EditorCursorState
+import com.zerostudio.idea.editor.api.model.EditorMode
+import com.zerostudio.idea.editor.api.model.EditorViewportState
+import com.zerostudio.idea.editor.api.model.DocumentVersion
+import com.zerostudio.idea.editor.api.model.LineEnding
+
+data class EditorConfiguration(
+  val mode: EditorMode = EditorMode.CODE,
+  val readOnly: Boolean = false,
+  val tabWidth: Int = 4,
+  val useTabs: Boolean = false,
+  val wordWrap: Boolean = false,
+  val showLineNumbers: Boolean = true,
+  val relativeLineNumbers: Boolean = false,
+  val pinLineNumber: Boolean = false,
+  val stickyScroll: Boolean = false,
+  val highlightCurrentLine: Boolean = true,
+  val showWhitespace: Boolean = false,
+  val showSoftWrapIndicators: Boolean = false,
+  val showIndentGuides: Boolean = true,
+  val showMinimap: Boolean = false,
+  val fontSizeSp: Float = 14f,
+  val lineHeightMultiplier: Float = 1f,
+  val lineSpacingMultiplier: Float = 1f,
+  val fontFamily: String? = null,
+  val fontFeatureSettings: String? = null,
+  val cursorBlinkEnabled: Boolean = true,
+  val autoIndent: Boolean = true,
+  val autoClosingPairs: Boolean = true,
+  val completionEnabled: Boolean = true,
+  val showSuggestions: Boolean = true,
+  val completeOnEnter: Boolean = true,
+  val fastDelete: Boolean = false,
+  val lineEnding: LineEnding = LineEnding.LF,
+  val insertFinalNewline: Boolean = false,
+  val trimTrailingWhitespace: Boolean = false,
+) {
+  init {
+    require(tabWidth > 0)
+    require(fontSizeSp.isFinite() && fontSizeSp > 0f)
+    require(lineHeightMultiplier.isFinite() && lineHeightMultiplier > 0f)
+    require(lineSpacingMultiplier.isFinite() && lineSpacingMultiplier > 0f)
+  }
+}
+
+data class EditorState(
+  val documentVersion: DocumentVersion,
+  val cursor: EditorCursorSet,
+  val viewport: EditorViewportState = EditorViewportState(),
+  val isFocused: Boolean = false,
+  val isComposing: Boolean = false,
+  val isSelecting: Boolean = false,
+  val isBusy: Boolean = false,
+  val configuration: EditorConfiguration = EditorConfiguration(),
+)
+
+interface EditorStateSubscription : AutoCloseable
+
+fun interface EditorStateListener {
+  fun onStateChanged(state: EditorState)
+}
+
+interface EditorSession : AutoCloseable {
+  val document: EditorDocument
+  val state: EditorState
+  val language: LanguageSession?
+
+  fun updateConfiguration(configuration: EditorConfiguration)
+  fun addStateListener(listener: EditorStateListener): EditorStateSubscription
+  suspend fun execute(command: EditorCommand): CommandResult
+  suspend fun attachLanguage(language: LanguageSession?)
+  /** Replaces the complete single-/multi-cursor state atomically. */
+  fun updateCursors(cursors: EditorCursorSet)
+
+  /**
+   * Compatibility bridge for callers still using the original selection-list model.
+   * New implementations should consume [updateCursors] and preserve stable cursor identities.
+   */
+  @Deprecated("Use updateCursors(EditorCursorSet)")
+  fun updateCursor(cursor: EditorCursorState) {
+    updateCursors(EditorCursorSet.fromLegacy(cursor))
+  }
+
+  fun updateViewport(viewport: EditorViewportState)
+}

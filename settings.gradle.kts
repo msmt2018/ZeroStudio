@@ -175,6 +175,9 @@ include(
 
     ":editor-core:editor-api",
     ":editor-core:document-io",
+    ":editor-core:editor-api",
+    ":editor-core:editor-compose",
+    ":editor-core:sora-editor",
     ":editor-core:document-model",
     ":editor-core:document-paging",
     ":editor-core:document-recovery",

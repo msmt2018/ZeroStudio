@@ -8,3 +8,9 @@ plugins {
 android {
   namespace = "${BuildConfig.packageName}.editorcore.editor.lsp"
 }
+
+dependencies {
+  api(project(":editor-core:editor-api"))
+  implementation(project(":editor-core:editor-lsp-model"))
+  implementation(project(":editor-core:editor-lsp-client"))
+}

@@ -8,3 +8,10 @@ plugins {
 android {
   namespace = "${BuildConfig.packageName}.editorcore.document.paging"
 }
+
+dependencies {
+  api(project(":editor-core:document-storage"))
+  implementation(libs.common.kotlin.coroutines.android)
+
+  testImplementation(libs.tests.junit)
+}
