@@ -141,4 +141,126 @@ class LanguageFeatureModelsTest {
     val (_, _, _, _, copiedChildren, _) = symbol
     assertEquals(symbol.children, copiedChildren)
   }
+  @Test
+  fun completionDiagnosticAndCodeActionPayloadsAreImmutableSnapshots() {
+    val range = TextRange(TextOffset(1), TextOffset(3))
+    val edits = mutableListOf(TextEditProposal(range, "new"))
+    val commits = mutableListOf(".", "(")
+    val arguments = mutableListOf("arg")
+    val completion = CompletionItem(
+      label = "value",
+      additionalTextEdits = edits,
+      commitCharacters = commits,
+      commandArguments = arguments,
+    )
+    edits.clear()
+    commits.clear()
+    arguments.add("late")
+
+    assertEquals(1, completion.additionalTextEdits.size)
+    assertEquals(listOf(".", "("), completion.commitCharacters)
+    assertEquals(listOf("arg"), completion.commandArguments)
+    assertThrows(UnsupportedOperationException::class.java) {
+      @Suppress("UNCHECKED_CAST")
+      (completion.additionalTextEdits as MutableList<TextEditProposal>).clear()
+    }
+    assertThrows(UnsupportedOperationException::class.java) {
+      @Suppress("UNCHECKED_CAST")
+      (completion.commitCharacters as MutableList<String>).clear()
+    }
+    assertThrows(UnsupportedOperationException::class.java) {
+      @Suppress("UNCHECKED_CAST")
+      (completion.commandArguments as MutableList<String>).clear()
+    }
+    assertEquals(completion, completion.copy())
+    assertEquals(completion.hashCode(), completion.copy().hashCode())
+    val (label, _, _, _, _, _, _, _, copiedEdits, copiedCommits) = completion
+    assertEquals("value", label)
+    assertEquals(completion.additionalTextEdits, copiedEdits)
+    assertEquals(completion.commitCharacters, copiedCommits)
+
+    val tags = linkedSetOf("unnecessary")
+    val related = mutableListOf(DiagnosticRelatedInformation("file:///a", range, "related"))
+    val diagnostic = Diagnostic(range, "message", DiagnosticSeverity.WARNING, tags = tags, relatedInformation = related)
+    tags.clear()
+    related.clear()
+    assertEquals(setOf("unnecessary"), diagnostic.tags)
+    assertEquals(1, diagnostic.relatedInformation.size)
+    assertThrows(UnsupportedOperationException::class.java) {
+      @Suppress("UNCHECKED_CAST")
+      (diagnostic.tags as MutableSet<String>).clear()
+    }
+    assertThrows(UnsupportedOperationException::class.java) {
+      @Suppress("UNCHECKED_CAST")
+      (diagnostic.relatedInformation as MutableList<DiagnosticRelatedInformation>).clear()
+    }
+    assertEquals(diagnostic, diagnostic.copy())
+    assertEquals(diagnostic.hashCode(), diagnostic.copy().hashCode())
+
+    val actionEdits = mutableListOf(TextEditProposal(range, "replacement"))
+    val diagnostics = mutableListOf(diagnostic)
+    val action = CodeAction("Fix", edits = actionEdits, diagnostics = diagnostics)
+    actionEdits.clear()
+    diagnostics.clear()
+    assertEquals(1, action.edits.size)
+    assertEquals(listOf(diagnostic), action.diagnostics)
+    assertThrows(UnsupportedOperationException::class.java) {
+      @Suppress("UNCHECKED_CAST")
+      (action.edits as MutableList<TextEditProposal>).clear()
+    }
+    assertThrows(UnsupportedOperationException::class.java) {
+      @Suppress("UNCHECKED_CAST")
+      (action.diagnostics as MutableList<Diagnostic>).clear()
+    }
+    assertEquals(action, action.copy())
+    assertEquals(action.hashCode(), action.copy().hashCode())
+  }
+
+  @Test
+  fun hoverSignatureAndCompletionListsSnapshotTheirNestedValues() {
+    val hoverBlocks = mutableListOf(MarkupContent("docs", MarkupKind.MARKDOWN))
+    val hover = HoverInformation(hoverBlocks)
+    hoverBlocks.clear()
+    assertEquals(1, hover.contents.size)
+    assertThrows(UnsupportedOperationException::class.java) {
+      @Suppress("UNCHECKED_CAST")
+      (hover.contents as MutableList<MarkupContent>).clear()
+    }
+    assertEquals(hover, hover.copy())
+    assertEquals(hover.hashCode(), hover.copy().hashCode())
+
+    val parameters = mutableListOf(ParameterInformation("value"))
+    val signature = SignatureInformation("f(value)", parameters = parameters)
+    parameters.clear()
+    assertEquals(1, signature.parameters.size)
+    assertThrows(UnsupportedOperationException::class.java) {
+      @Suppress("UNCHECKED_CAST")
+      (signature.parameters as MutableList<ParameterInformation>).clear()
+    }
+    assertEquals(signature, signature.copy())
+    assertEquals(signature.hashCode(), signature.copy().hashCode())
+
+    val signatures = mutableListOf(signature)
+    val help = SignatureHelp(signatures)
+    signatures.clear()
+    assertEquals(1, help.signatures.size)
+    assertThrows(UnsupportedOperationException::class.java) {
+      @Suppress("UNCHECKED_CAST")
+      (help.signatures as MutableList<SignatureInformation>).clear()
+    }
+    assertEquals(help, help.copy())
+    assertEquals(help.hashCode(), help.copy().hashCode())
+
+    val items = mutableListOf(CompletionItem("item"))
+    val list = CompletionList(items)
+    items.clear()
+    assertEquals(1, list.items.size)
+    assertThrows(UnsupportedOperationException::class.java) {
+      @Suppress("UNCHECKED_CAST")
+      (list.items as MutableList<CompletionItem>).clear()
+    }
+    assertEquals(list, list.copy())
+    assertEquals(list.hashCode(), list.copy().hashCode())
+  }
+
 }
