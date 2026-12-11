@@ -155,7 +155,34 @@ class TextBoundaryContractsTest {
         range,
         emptyList(),
         TextSegmentationCompleteness.TRUNCATED,
+        TextOffset(30L),
+      )
+    }
+    assertThrows(IllegalArgumentException::class.java) {
+      TextSegmentationResult(
+        "provider",
+        documentId,
+        version,
+        range,
+        emptyList(),
+        TextSegmentationCompleteness.TRUNCATED,
         TextOffset(31L),
+      )
+    }
+  }
+
+  @Test
+  fun segmentationBudgetsAreBounded() {
+    assertThrows(IllegalArgumentException::class.java) {
+      TextBoundaryOptions(contextBytes = TextSegmentationRequest.MAX_CONTEXT_BYTES + 1)
+    }
+    assertThrows(IllegalArgumentException::class.java) {
+      TextSegmentationRequest(
+        documentId,
+        version,
+        TextRange(TextOffset(0L), TextOffset(1L)),
+        setOf(TextSegmentationKind.GRAPHEME),
+        maxSegments = TextSegmentationRequest.MAX_SEGMENTS + 1,
       )
     }
   }
@@ -195,6 +222,13 @@ class TextBoundaryContractsTest {
         TextRange(TextOffset(0L), TextOffset(10L)),
         listOf(pair),
       )
+    }
+  }
+
+  @Test
+  fun delimiterPairsRejectMalformedUtf16() {
+    assertThrows(IllegalArgumentException::class.java) {
+      DelimiterPair("invalid", String(charArrayOf(0xD800.toChar())), ")")
     }
   }
 
@@ -280,6 +314,28 @@ class TextBoundaryContractsTest {
 
     assertThrows(IllegalArgumentException::class.java) {
       TextObjectResult("parser", documentId, version, TextOffset(9L), listOf(selection))
+    }
+  }
+
+  @Test
+  fun textObjectRequestsBoundNestingAndScanBudgets() {
+    assertThrows(IllegalArgumentException::class.java) {
+      TextObjectRequest(
+        documentId,
+        version,
+        TextOffset(0L),
+        setOf(TextObjectKind.BLOCK),
+        maxNestingDepth = TextObjectRequest.MAX_NESTING_DEPTH + 1,
+      )
+    }
+    assertThrows(IllegalArgumentException::class.java) {
+      TextObjectRequest(
+        documentId,
+        version,
+        TextOffset(0L),
+        setOf(TextObjectKind.BLOCK),
+        maxScanBytes = DelimiterMatchRequest.MAX_SCAN_BYTES + 1,
+      )
     }
   }
 
