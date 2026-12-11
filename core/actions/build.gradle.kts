@@ -26,7 +26,7 @@ plugins {
 android { namespace = "${BuildConfig.packageName}.actions" }
 
 dependencies {
-  testImplementation(libs.junit)
+  testImplementation(libs.tests.junit)
 
   kapt(libs.google.auto.service)
 
