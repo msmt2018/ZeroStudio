@@ -16,6 +16,7 @@ on:
     paths:
       - gradle/libs.versions.toml
       - renovate.json
+      - core/actions/**
       - core/git/**
       - core/resources/**
       - core/app/**
