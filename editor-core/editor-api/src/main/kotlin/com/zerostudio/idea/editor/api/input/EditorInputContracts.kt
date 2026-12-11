@@ -56,11 +56,9 @@ data class ImeCompositionState(
       require(composingText != null) {
         "A document composing range requires composing text"
       }
-      require(composingEnd.byteOffset - composingStart.byteOffset == utf8ByteLength(composingText)) {
-        "Composing range length must match the composing text's UTF-8 byte length"
-      }
     }
     if (composingText != null) {
+      val composingByteLength = utf8ByteLength(composingText)
       require(selectionStartUtf16 <= composingText.length)
       require(selectionEndUtf16 <= composingText.length)
       require(isUtf16ScalarBoundary(composingText, selectionStartUtf16)) {
@@ -68,6 +66,11 @@ data class ImeCompositionState(
       }
       require(isUtf16ScalarBoundary(composingText, selectionEndUtf16)) {
         "IME selection end cannot split a Unicode surrogate pair"
+      }
+      if (composingStart != null && composingEnd != null) {
+        require(composingEnd.byteOffset - composingStart.byteOffset == composingByteLength) {
+          "Composing range length must match the composing text's UTF-8 byte length"
+        }
       }
     }
     require(!isActive || composingText != null) {
