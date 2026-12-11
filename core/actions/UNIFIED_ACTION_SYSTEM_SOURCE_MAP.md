@@ -458,6 +458,9 @@ ActionTreeDefinition ----------> ActionTreeResolver
 | `compose/src/main/.../catalog/MaterialComponentCatalog.kt` | Material3/Compose UI 控件族目录；按类别、API 名称、依赖 artifact、稳定性、版本门槛、目录状态和文档链接检索 | 已实现；Adaptive Layout 需要明确 Adaptive 版本；Navigation Suite 独立 artifact 当前无显式版本，标记 planned |
 | `compose/src/main/.../catalog/ActionComponentCatalog.kt` | 登记当前真实存在的 Action-aware Compose 组件、源码路径、测试路径、Surface 与 Material 组件映射 | 已实现；不保存 Composable、Handler 或生命周期对象 |
 | `compose/src/androidTest/.../catalog/ComponentCatalogTest.kt` | SemVer/BOM 解析、目录唯一性、检索、依赖版本门槛、组件源码/测试映射与验证状态 | 测试源码已写入；CI 尚未验证 |
+| `compose/src/main/.../catalog/ActionTemplateDefinition.kt` | 模板 ID、参数类型约束、slot 基数、依赖、Surface、preset/fallback 与源码/测试验证契约 | 已实现；模板本身仍为 planned |
+| `compose/src/main/.../catalog/ActionTemplateCatalog.kt` | 34 项菜单/视图模板元数据的不可变索引与查询 | 已实现；34 项均为 PLANNED，不代表 UI 已实现 |
+| `compose/src/androidTest/.../catalog/ActionTemplateCatalogTest.kt` | 模板全集、检索、依赖、唯一性、不可变性和参数/验证约束 | 测试源码已写入；待 CI 执行 |
 
 目录 API 版本目前为 `1.0.0`。当前 Version Catalog 基线为 Compose BOM `2026.11.01`、Material3 `1.5.0`、Material3 Adaptive `1.3.0`。Navigation Suite 使用独立的 `androidx.compose.material3:material3-adaptive-navigation-suite` artifact；当前 Version Catalog 没有该 artifact 的明确版本，因此目录保留为 planned。Material3/Compose BOM 版本由调用方从 Version Catalog 显式提供；目录不参与 Gradle 依赖解析，也不宣称测试已通过。
 
@@ -482,23 +485,31 @@ ActionTreeDefinition ----------> ActionTreeResolver
 - 业务模块优先调用稳定的 Action/Template API；直接使用官方 Material3 primitives 仍然允许，不强制所有普通界面经过 Action 层。
 - 所有目录条目都应有状态：planned / implemented / deprecated，并附 API version 与测试状态。
 
-## 8. 实施状态（2026-12-12）
+## 8. 当前 main 状态与实施边界（2026-12-12）
 
-当前开发分支：`refactor/core-actions-phase1-contracts`。
+当前实施分支为 `main`。PR #600 与 PR #612 已合并；本文件不再引用已完成合并的临时开发分支作为当前开发分支。
 
-| 目标文件 | 状态 | 验证 |
-|---|---|---|
-| `core/identity/ActionId.kt` | implemented | JUnit identity tests |
-| `core/identity/ActionGroupId.kt` | implemented | JUnit identity tests |
-| `core/identity/ActionProviderId.kt` | implemented | JUnit identity tests |
-| `core/identity/ActionTaskId.kt` | implemented | identity unit tests |
-| `core/context/ActionContextId.kt` | implemented | identity unit tests |
-| `core/context/ActionContext.kt` | planned | — |
-| `core/context/ActionContextSnapshot.kt` | planned | — |
-| `core/context/ActionRevision.kt` | implemented | revision unit tests |
+### 8.1 Phase 7 模板目录交付
 
-测试文件：`src/test/java/com/zerostudio/idea/actions/core/identity/ActionIdentityTest.kt`；`build.gradle.kts` 已添加 `testImplementation(libs.junit)`。
+已新增：
+- `catalog/ActionTemplateDefinition.kt`：不可变模板契约；强类型 ID、类别、状态、验证等级、参数类型/约束、slot 基数、Action/Material 依赖、Surface、preset、fallback、源码与测试路径。
+- `catalog/ActionTemplateCatalog.kt`：标准模板元数据索引，覆盖规范文档 §5 的 16 个菜单模板和 18 个视图模板，共 34 项；支持 ID、类别、Surface、状态、验证等级和文本/依赖检索。
+- `catalog/ActionTemplateCatalogTest.kt`：目录完整性、状态真实性、查询、重复 ID、不可变性、参数约束和验证证据测试源码。
 
-ActionContextId 按源码地图归入 `core/context/`；它是路线图中“状态按 ActionId + ContextId 隔离”要求的上下文身份契约。
+**状态边界：** 目录实现本身已实现；其 34 个条目全部为 `PLANNED`。模板 UI/Composable、Gallery、独立 Shortcut/Tooltip/Progress 控件与无障碍/窗口矩阵仍未实现。目录不会实例化 Composable，不保存业务 Handler、回调或生命周期对象，也不会把依赖条目标记为已实现。
 
-本轮仅完成 Phase 1 的身份与版本基础，不将 Phase 1 标记为完成。旧 Action API 尚未迁移；没有建立兼容适配层。旧调用方将在新契约和执行链路具备完整替代能力后逐批直接迁移，并最终删除旧源码与旧依赖。
+### 8.2 构建基线修复
+
+`core/actions/build.gradle.kts` 原先引用不存在的 `libs.junit` Version Catalog accessor，GitHub Actions 在 Kotlin DSL 编译阶段失败。已修复为当前 Version Catalog 实际定义的 `libs.tests.junit`。修复提交之后的 Actions Core Validation、Compose Android 编译和 APK 构建必须重新执行；旧 SHA 上的失败不能用作修复后的验证结果。
+
+### 8.3 旧 Actions 与废弃模块边界
+
+- `editor/impl` 已废弃，不属于新 Actions 的宿主、迁移或实现目标。
+- 旧 `ActionItem`、`ActionData`、`ActionsRegistry`、`ActionMenu` 等仍有调用方；迁移时按调用图直接替换定义和调用链，不增加 Adapter、Facade 或兼容桥。
+- 旧文件只在其业务调用方尚未完成直接切换时作为待迁移源码存在；对应调用图切换并通过回归后删除。
+- 当前 Core Provider 源码存在不等于业务 Feature 已接入；Phase 8 仍需确认有效宿主后逐个迁移并验收。
+- Phase 9 Legacy Retirement 与 Phase 10 Hardening 均未完成。
+
+### 8.4 验证记录
+
+测试文件已提交不等于测试已执行。Actions Core Validation、Compose instrumentation、Android 编译和 APK 构建的状态，以当前 main HEAD 对应的 GitHub Actions run/job/step 为准；没有对应成功记录时一律标记为待验证。
