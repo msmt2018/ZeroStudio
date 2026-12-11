@@ -90,6 +90,18 @@ class DestinationDefinition(
     return null
   }
 
+  fun withDefaults(arguments: DestinationArguments): DestinationArguments {
+    val validationError = validateArguments(arguments)
+    require(validationError == null) { validationError ?: "Invalid destination arguments" }
+    val merged = LinkedHashMap(arguments.values)
+    argumentSchema.forEach { spec ->
+      if (spec.key !in merged && spec.defaultValue != null) {
+        merged[spec.key] = spec.defaultValue
+      }
+    }
+    return DestinationArguments(merged)
+  }
+
   override fun equals(other: Any?): Boolean =
     other is DestinationDefinition && id == other.id && providerId == other.providerId &&
       kind == other.kind && factoryKey == other.factoryKey && title == other.title &&
