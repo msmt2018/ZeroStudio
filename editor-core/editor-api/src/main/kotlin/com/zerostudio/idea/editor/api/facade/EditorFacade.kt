@@ -328,25 +328,49 @@ class DefaultEditorFacade(
     return try {
       document.snapshot()
     } catch (failure: Throwable) {
-      endOperation()
+      finishOperation(failure)
       throw failure
     }
   }
 
   private fun releaseSnapshot(snapshot: DocumentSnapshot) {
+    var failure: Throwable? = null
     try {
       snapshot.close()
-    } finally {
-      endOperation()
+    } catch (closeFailure: Throwable) {
+      failure = closeFailure
     }
+    finishOperation(failure)
+    failure?.let { throw it }
   }
 
   private fun <T> withOperation(block: () -> T): T {
     beginOperation()
+    var failure: Throwable? = null
     return try {
       block()
+    } catch (operationFailure: Throwable) {
+      failure = operationFailure
+      throw operationFailure
     } finally {
+      finishOperation(failure)
+    }
+  }
+
+  /**
+   * Releases the operation lease without masking a failure from the operation or snapshot close.
+   * Resource-close failures remain observable as the primary failure or as suppressed failures.
+   */
+  private fun finishOperation(primaryFailure: Throwable?) {
+    try {
       endOperation()
+    } catch (releaseFailure: Throwable) {
+      if (primaryFailure == null) {
+        throw releaseFailure
+      }
+      if (releaseFailure !== primaryFailure) {
+        primaryFailure.addSuppressed(releaseFailure)
+      }
     }
   }
 
