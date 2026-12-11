@@ -6,6 +6,7 @@
 
 | 文档 | 内容 |
 |---|---|
+| [独立 Kotlin/JVM Core](./core/README.md) | Core 模块边界、运行时、Provider、Action Tree 与验证契约 |
 | [统一架构设计](./UNIFIED_ACTION_SYSTEM_ARCHITECTURE.md) | 分层架构、核心契约、菜单/导航/Compose Host、主题样式、UX 动效、运行时、稳定性与性能 |
 | [源码文件地图](./UNIFIED_ACTION_SYSTEM_SOURCE_MAP.md) | 当前源码入口、调用方地图、目标包结构、文件职责、迁移映射 |
 | [实施路线图与验收标准](./UNIFIED_ACTION_SYSTEM_ROADMAP.md) | 阶段、依赖顺序、测试矩阵、性能基准和完成门槛 |
@@ -22,4 +23,4 @@
 
 ## 文档状态
 
-这些文档是目标设计与实施约束，不代表所有目标 API 已经实现。源码地图会明确区分“当前存在”和“计划新增”；性能指标是待基准验证的工程门槛，不是未经测试的现有性能声明。
+这些文档是目标设计与实施约束，不代表所有目标 API 已经实现。当前代码范围、缺口与验证状态以 [实施路线图](./UNIFIED_ACTION_SYSTEM_ROADMAP.md) 和 [Core README](./core/README.md) 为准。源码地图会明确区分“当前存在”和“计划新增”；性能指标是待基准验证的工程门槛，不是未经测试的现有性能声明。
