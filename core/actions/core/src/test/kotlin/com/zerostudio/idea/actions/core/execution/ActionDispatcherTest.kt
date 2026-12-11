@@ -13,6 +13,10 @@ import com.zerostudio.idea.actions.core.model.ActionContextId
 import com.zerostudio.idea.actions.core.model.ActionDefinition
 import com.zerostudio.idea.actions.core.model.ActionId
 import com.zerostudio.idea.actions.core.model.ActionProviderId
+import com.zerostudio.idea.actions.core.model.ActionParameterField
+import com.zerostudio.idea.actions.core.model.ActionParameterSchema
+import com.zerostudio.idea.actions.core.model.ActionParameterType
+import com.zerostudio.idea.actions.core.context.ActionValue
 import com.zerostudio.idea.actions.core.model.ActionRevision
 import com.zerostudio.idea.actions.core.model.ActionTaskId
 import com.zerostudio.idea.actions.core.registry.DefaultActionRegistry
@@ -88,6 +92,100 @@ class ActionDispatcherTest {
 
   private fun owner(id: String) =
     ActionTaskOwner(id, dispatcher = Dispatchers.Unconfined)
+
+  @Test
+  fun dispatchAppliesSchemaDefaultsBeforeHandlerExecution() = runBlocking {
+    val schema = ActionParameterSchema(
+      id = "editor.replace",
+      version = 2,
+      fields = listOf(
+        ActionParameterField("search", ActionParameterType.TEXT, required = true),
+        ActionParameterField(
+          "replaceAll",
+          ActionParameterType.BOOLEAN,
+          defaultValue = ActionValue.Flag(false),
+        ),
+      ),
+    )
+    val definition = ActionDefinition(
+      id = actionId,
+      providerId = ActionProviderId("editor.core"),
+      title = "Replace",
+      parameterSchema = schema,
+    )
+    var received: com.zerostudio.idea.actions.core.execution.ActionParameters? = null
+    val handler = object : ActionHandler {
+      override val definition = definition
+      override suspend fun evaluate(context: ActionContext) = ActionState()
+      override suspend fun execute(request: ActionExecutionRequest): ActionResult {
+        received = request.parameters
+        return ActionResult.Success()
+      }
+    }
+    val registry = DefaultActionRegistry()
+    registry.register(handler)
+    val actionDispatcher = ActionDispatcher(
+      registry,
+      ActionExecutionDispatchers(
+        main = Dispatchers.Unconfined,
+        cpu = Dispatchers.Unconfined,
+        io = Dispatchers.Unconfined,
+        inherit = Dispatchers.Unconfined,
+      ),
+    )
+    val owner = owner("owner.parameter-defaults")
+    val task = (actionDispatcher.dispatch(
+      request("task.parameter-defaults").copy(
+        parameters = com.zerostudio.idea.actions.core.execution.ActionParameters(
+          mapOf("search" to ActionValue.Text("needle"))
+        )
+      ),
+      owner,
+    ) as ActionDispatchResult.Started).task
+
+    assertEquals(ActionResult.Success(), task.await())
+    assertEquals(ActionValue.Flag(false), received?.get("replaceAll"))
+    assertEquals("editor.replace", received?.schemaId)
+    assertEquals(2, received?.schemaVersion)
+    owner.close()
+  }
+
+  @Test
+  fun invalidParametersAreRejectedBeforeTaskAdmission() {
+    val schema = ActionParameterSchema(
+      id = "editor.required",
+      version = 1,
+      fields = listOf(ActionParameterField("value", ActionParameterType.TEXT, required = true)),
+    )
+    val definition = ActionDefinition(
+      id = actionId,
+      providerId = ActionProviderId("editor.core"),
+      title = "Requires input",
+      parameterSchema = schema,
+    )
+    val registry = DefaultActionRegistry()
+    registry.register(object : ActionHandler {
+      override val definition = definition
+      override suspend fun evaluate(context: ActionContext) = ActionState()
+      override suspend fun execute(request: ActionExecutionRequest) = ActionResult.Success()
+    })
+    val actionDispatcher = ActionDispatcher(
+      registry,
+      ActionExecutionDispatchers(
+        main = Dispatchers.Unconfined,
+        cpu = Dispatchers.Unconfined,
+        io = Dispatchers.Unconfined,
+        inherit = Dispatchers.Unconfined,
+      ),
+    )
+    val owner = owner("owner.invalid-parameters")
+
+    assertThrows(ActionParameterValidationException::class.java) {
+      actionDispatcher.dispatch(request("task.invalid-parameters"), owner)
+    }
+    assertTrue(actionDispatcher.tasks.tasks.value.isEmpty())
+    owner.close()
+  }
 
   @Test
   fun successfulExecutionPublishesTerminalState() = runBlocking {
