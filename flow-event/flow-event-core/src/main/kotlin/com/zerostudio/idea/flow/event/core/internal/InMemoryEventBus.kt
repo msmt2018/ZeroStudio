@@ -11,6 +11,7 @@ import com.zerostudio.idea.flow.event.core.model.EventEnvelope
 import com.zerostudio.idea.flow.event.core.model.EventMetadata
 import com.zerostudio.idea.flow.event.core.model.EventSequence
 import com.zerostudio.idea.flow.event.core.model.ScopeId
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -119,6 +120,7 @@ public class InMemoryEventBus(
     }
   }
 
+  @OptIn(ExperimentalCoroutinesApi::class)
   override fun <T : Event> events(topic: EventTopic<T>, scopeId: ScopeId): Flow<EventEnvelope<T>> {
     check(!isClosed) { "Event bus is closed" }
     val key = TopicScopeKey(topic.id, scopeId)
