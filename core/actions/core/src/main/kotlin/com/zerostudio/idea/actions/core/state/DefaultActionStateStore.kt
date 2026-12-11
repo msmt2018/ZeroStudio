@@ -21,6 +21,10 @@ class DefaultActionStateStore : ActionStateStore {
     check(!closed) { "ActionStateStore is closed" }
     val previous = entries[key]
     if (previous == state) return@synchronized previous
+    // A delayed evaluation for an older context revision must never overwrite newer state.
+    if (previous != null && state.revision.value < previous.revision.value) {
+      return@synchronized previous
+    }
     entries[key] = state
     publishSnapshot()
     previous
@@ -70,6 +74,6 @@ class DefaultActionStateStore : ActionStateStore {
 
   private fun publishSnapshot() {
     mutableSnapshots.value =
-      ActionStateSnapshot(mutableSnapshots.value.version + 1L, entries)
+      ActionStateSnapshot(Math.incrementExact(mutableSnapshots.value.version), entries)
   }
 }
