@@ -60,6 +60,7 @@ class ComponentCatalogTest {
             composeBom = "2026.11.01",
             material3 = "1.5.0",
             material3Adaptive = "1.3.0",
+            material3AdaptiveNavigationSuite = "1.5.0",
         )
         val catalog = MaterialComponentCatalog.standard(version)
 
@@ -71,6 +72,14 @@ class ComponentCatalogTest {
         })
         assertTrue(catalog.withStatus(CatalogEntryStatus.IMPLEMENTED).isNotEmpty())
         assertTrue(catalog.entries.any { it.stability == MaterialApiStability.VERSION_GATED })
+        assertEquals(
+            CatalogEntryStatus.PLANNED,
+            catalog.find(MaterialComponentId("material3.adaptive-navigation"))?.status,
+        )
+        assertEquals(
+            CatalogEntryStatus.IMPLEMENTED,
+            catalog.find(MaterialComponentId("material3.adaptive-navigation"))?.status,
+        )
         assertTrue(catalog.entries.all { it.version == version })
     }
 
