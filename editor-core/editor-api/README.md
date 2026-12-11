@@ -42,6 +42,12 @@ is derived from the legacy sets, so existing engine implementations remain sourc
 Consumers must use `isProductionReady` when deciding whether a feature can be advertised as stable;
 `supports` also returns true for experimental features.
 
+The legacy `EngineCapabilities` value also snapshots all three input sets at construction
+and exposes unmodifiable sets. Mutating a caller-owned set after construction, or attempting to
+mutate a set through a cast, cannot change the engine's published capability declaration.
+The compatibility value retains its component functions, `copy`, equality, hash code and string
+representation.
+
 ## Legacy IEditor contract coverage
 
 The deprecated `:editor:api` `IEditor` contract was compared against the new facade before adding methods. Existing behavior is reused rather than duplicated:
