@@ -74,6 +74,7 @@ fun ActionDropdownMenu(
         snapshot.treeRevision,
         snapshot.registryVersion,
         snapshot.dynamicGroupRegistryVersion,
+        surface,
     ) {
         normalizeMenuNodes(snapshot.nodes, surface)
     }
