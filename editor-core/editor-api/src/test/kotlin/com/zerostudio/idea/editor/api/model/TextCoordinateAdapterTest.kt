@@ -32,7 +32,7 @@ class TextCoordinateAdapterTest {
 
   @Test
   fun reverseMappingRejectsByteOffsetInsideScalar() {
-    assertFailsWith<IllegalArgumentException> {
+    assertThrows(IllegalArgumentException::class.java) {
       TextCoordinateAdapter.fromUtf8ByteOffset("é", 1, TextCoordinateEncoding.UTF16)
     }
   }
