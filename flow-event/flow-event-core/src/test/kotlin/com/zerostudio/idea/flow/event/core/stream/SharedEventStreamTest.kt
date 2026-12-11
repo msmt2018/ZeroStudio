@@ -31,6 +31,19 @@ class SharedEventStreamTest {
   }
 
   @Test
+  fun tryEmitReportsFullForRendezvousWithAnActiveCollector() = runBlocking {
+    val stream = SharedEventStream<Int>(EventStreamConfig(extraBufferCapacity = 0))
+    val collector = async { stream.flow.first() }
+    withTimeout(2_000) {
+      while (stream.subscriberCount != 1) yield()
+    }
+
+    assertEquals(StreamEmissionResult.BufferFull, stream.tryEmit(9))
+    assertEquals(StreamEmissionResult.Accepted(1), stream.emit(10))
+    assertEquals(10, collector.await())
+  }
+
+  @Test
   fun replayRetainsValuesWithoutActiveCollectors() {
     val stream = SharedEventStream<Int>(EventStreamConfig(replay = 1, extraBufferCapacity = 0))
     assertEquals(StreamEmissionResult.Accepted(0), stream.tryEmit(7))
