@@ -42,7 +42,11 @@ class EditorLineIndex private constructor(
     return high.coerceAtLeast(0)
   }
 
-  fun documentLineAt(offset: Int): Long = firstDocumentLine + lineAt(offset)
+  fun documentLineAt(offset: Int): Long {
+    val localLine = lineAt(offset).toLong()
+    check(firstDocumentLine <= Long.MAX_VALUE - localLine) { "Document line number overflow" }
+    return firstDocumentLine + localLine
+  }
 
   /**
    * Returns a clamped inclusive line range for viewport virtualization.
@@ -66,38 +70,50 @@ class EditorLineIndex private constructor(
 
     /**
      * Builds an index in O(window UTF-16 length) time and O(line count) memory.
-     * The input must be the current bounded editor window, never a full large-file String.
+     * Primitive builders avoid boxing each line offset; input must be a bounded window.
      */
     fun build(text: String, firstDocumentLine: Long = 0L): EditorLineIndex {
       require(firstDocumentLine >= 0L) { "firstDocumentLine cannot be negative" }
-      val starts = ArrayList<Int>()
-      val ends = ArrayList<Int>()
-      starts += 0
+      val starts = IntArrayBuilder()
+      val ends = IntArrayBuilder()
+      starts.add(0)
 
       var index = 0
       while (index < text.length) {
         when (text[index]) {
           '\r' -> {
-            ends += index
+            ends.add(index)
             index += if (index + 1 < text.length && text[index + 1] == '\n') 2 else 1
-            starts += index
+            starts.add(index)
           }
           '\n' -> {
-            ends += index
+            ends.add(index)
             index++
-            starts += index
+            starts.add(index)
           }
           else -> index++
         }
       }
-      ends += text.length
+      ends.add(text.length)
 
       return EditorLineIndex(
-        starts = starts.toIntArray(),
-        contentEnds = ends.toIntArray(),
+        starts = starts.toArray(),
+        contentEnds = ends.toArray(),
         textLength = text.length,
         firstDocumentLine = firstDocumentLine,
       )
     }
   }
+}
+
+private class IntArrayBuilder(initialCapacity: Int = 16) {
+  private var values = IntArray(initialCapacity)
+  private var size = 0
+
+  fun add(value: Int) {
+    if (size == values.size) values = values.copyOf(values.size * 2)
+    values[size++] = value
+  }
+
+  fun toArray(): IntArray = values.copyOf(size)
 }
