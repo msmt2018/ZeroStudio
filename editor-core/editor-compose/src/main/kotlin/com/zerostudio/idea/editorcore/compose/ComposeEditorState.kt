@@ -44,6 +44,8 @@ class ComposeEditorState(
   val windowStartOffset: TextOffset get() = windowStart
   val documentVersion get() = snapshot.version
   val documentByteLength get() = snapshot.byteLength
+  val windowEndOffset: TextOffset
+    get() = TextOffset(windowStart.byteOffset + committedText.toByteArray(Charsets.UTF_8).size)
 
   var isLoaded by mutableStateOf(false)
     private set
@@ -73,6 +75,12 @@ class ComposeEditorState(
    * Pending edits are committed before the old snapshot is released. The new start offset must
    * be a valid UTF-8 scalar boundary in the current document version.
    */
+  suspend fun moveToNextWindow(cursorUtf16: Int = 0) {
+    val nextStart = windowEndOffset
+    require(nextStart.byteOffset < documentByteLength) { "No document content remains after this window" }
+    moveWindow(nextStart, cursorUtf16)
+  }
+
   suspend fun moveWindow(start: TextOffset, cursorUtf16: Int = 0) {
     commitPendingChanges()
     editMutex.withLock {
