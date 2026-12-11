@@ -78,6 +78,7 @@ class ActionContextSnapshot(
     override fun equals(other: Any?): Boolean =
         other is ActionContextSnapshot &&
             applicationId == other.applicationId &&
+            contextId == other.contextId &&
             projectId == other.projectId &&
             editorSessionId == other.editorSessionId &&
             windowId == other.windowId &&
