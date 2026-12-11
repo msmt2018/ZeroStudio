@@ -40,6 +40,21 @@ class DefaultActionStateStoreTest {
   }
 
   @Test
+  fun olderContextRevisionCannotOverwriteNewerEvaluation() {
+    val store = DefaultActionStateStore()
+    val key = ActionStateKey(ActionId("editor.undo"), ActionContextId("editor.one"))
+
+    store.put(key, ActionState(enabled = true, revision = ActionRevision(12L)))
+    store.put(
+      key,
+      ActionState(enabled = false, disabledReason = "stale result", revision = ActionRevision(11L)),
+    )
+
+    assertTrue(store.get(key)?.enabled == true)
+    assertEquals(ActionRevision(12L), store.get(key)?.revision)
+  }
+
+  @Test
   fun identicalWritesDoNotAdvanceSnapshotVersion() {
     val store = DefaultActionStateStore()
     val key = ActionStateKey(ActionId("editor.undo"), ActionContextId("editor.one"))
