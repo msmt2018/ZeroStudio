@@ -31,6 +31,8 @@ class ActionDefinition(
   keywords: Collection<String> = emptyList(),
   surfaces: Set<ActionSurface> = ActionSurface.entries.toSet(),
   val presentationKind: ActionPresentationKind = ActionPresentationKind.AUTOMATIC,
+  val capabilities: ActionCapabilities = ActionCapabilities(),
+  val parameterSchema: ActionParameterSchema? = null,
   val destructive: Boolean = false,
   val requiresConfirmation: Boolean = false,
   val supportsShortcut: Boolean = true,
