@@ -566,6 +566,7 @@ class DefaultEditorFacadeTest {
       ),
     )
     override val stateFlow: StateFlow<EditorState> = mutableState
+    override val state: EditorState get() = mutableState.value
     override val language: LanguageSession? = null
     var closed: Boolean = false
       private set
