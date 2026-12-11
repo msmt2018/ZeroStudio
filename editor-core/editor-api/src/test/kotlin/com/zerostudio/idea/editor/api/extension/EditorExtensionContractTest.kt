@@ -139,6 +139,24 @@ class EditorExtensionContractTest {
     )
   }
 
+  @Test
+  fun registrationSnapshotsPriorityAtPublicationTime() {
+    var mutablePriority = 10
+    val extension = object : EditorExtension {
+      override val id: String = "com.zerostudio.mutable"
+      override val displayName: String = id
+      override val priority: Int get() = mutablePriority
+    }
+    val registration = EditorExtensionRegistration(
+      extension,
+      EditorExtensionDescriptor(extension.id, "1.0.0"),
+    )
+
+    mutablePriority = -10
+
+    assertEquals(10, registration.priority)
+  }
+
   private fun registration(id: String, priority: Int): EditorExtensionRegistration =
     EditorExtensionRegistration(
       extension = extension(id, priority),
