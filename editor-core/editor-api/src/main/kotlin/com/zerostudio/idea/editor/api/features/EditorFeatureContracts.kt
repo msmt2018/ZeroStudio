@@ -172,12 +172,12 @@ class FoldingSnapshot(
     for (region in this.regions) {
       val parentId = region.parentId ?: continue
       val parent = regionsById[parentId]
-        ?: throw IllegalArgumentException("Unknown fold parent '\u0024parentId' for '\u0024{region.id}'")
+        ?: throw IllegalArgumentException("Unknown fold parent '" + parentId + "' for '" + region.id + "'")
       require(
         parent.range.start.byteOffset <= region.range.start.byteOffset &&
           region.range.end.byteOffset <= parent.range.end.byteOffset
       ) {
-        "Fold parent '\u0024parentId' must contain child '\u0024{region.id}'"
+        "Fold parent '" + parentId + "' must contain child '" + region.id + "'"
       }
       require(parent.range != region.range) { "Fold parent and child ranges must differ" }
     }
@@ -203,8 +203,8 @@ class FoldingSnapshot(
   }
 
   override fun toString(): String =
-    "FoldingSnapshot(documentId=\u0024documentId, documentVersion=\u0024documentVersion, " +
-      "regions=\u0024regions, computedRange=\u0024computedRange, isComplete=\u0024isComplete)"
+    "FoldingSnapshot(documentId=" + documentId + ", documentVersion=" + documentVersion +
+      ", regions=" + regions + ", computedRange=" + computedRange + ", isComplete=" + isComplete + ")"
 }
 
 /**
@@ -234,7 +234,7 @@ class FoldingState(
     require(snapshot.documentId == documentId && snapshot.documentVersion == documentVersion) {
       "Fold state and snapshot must refer to the same document version"
     }
-    require(snapshot.region(regionId) != null) { "Unknown fold region '\u0024regionId'" }
+    require(snapshot.region(regionId) != null) { "Unknown fold region '" + regionId + "'" }
     val updated = LinkedHashSet(collapsedRegionIds)
     if (collapsed) updated.add(regionId) else updated.remove(regionId)
     return FoldingState(documentId, documentVersion, updated)
@@ -260,8 +260,8 @@ class FoldingState(
     31 * (31 * documentId.hashCode() + documentVersion.hashCode()) + collapsedRegionIds.hashCode()
 
   override fun toString(): String =
-    "FoldingState(documentId=\u0024documentId, documentVersion=\u0024documentVersion, " +
-      "collapsedRegionIds=\u0024collapsedRegionIds)"
+    "FoldingState(documentId=" + documentId + ", documentVersion=" + documentVersion +
+      ", collapsedRegionIds=" + collapsedRegionIds + ")"
 
   companion object {
     fun initial(snapshot: FoldingSnapshot): FoldingState = FoldingState(
