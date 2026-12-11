@@ -54,6 +54,7 @@ class PieceTreeDocumentFragmentServer(
 
   private val lock = ReentrantLock()
   private val cache = LinkedHashMap<PageKey, CacheEntry>(16, 0.75f, true)
+  private val cacheGenerations = HashMap<DocumentId, Long>()
   private val prefetchScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
   private val prefetchPermits = Semaphore(policy.maxConcurrentPrefetches.coerceAtLeast(1))
   private val inFlightPrefetches = AtomicInteger()
@@ -70,7 +71,10 @@ class PieceTreeDocumentFragmentServer(
   ): DocumentFragmentLease {
     require(maxBytes > 0) { "maxBytes must be positive" }
     require(range.end.byteOffset <= snapshot.byteLength) { "Fragment range exceeds snapshot" }
-    lock.withLock { check(!closed) { "Fragment server is closed" } }
+    val generation = lock.withLock {
+      check(!closed) { "Fragment server is closed" }
+      cacheGenerations[snapshot.documentId] ?: 0L
+    }
 
     if (range.isEmpty) {
       snapshot.read(range, 1)
@@ -131,10 +135,16 @@ class PieceTreeDocumentFragmentServer(
               winner
             } else {
               created.pins = 1
-              cache[key] = created
-              cachedBytes = Math.addExact(cachedBytes, created.payloadBytes)
               pinnedEntries += created
-              evictUnpinnedLocked()
+              if ((cacheGenerations[snapshot.documentId] ?: 0L) == generation) {
+                cache[key] = created
+                cachedBytes = Math.addExact(cachedBytes, created.payloadBytes)
+                evictUnpinnedLocked()
+              } else {
+                // Invalidation raced the read. The lease may use this immutable fragment, but
+                // the stale in-flight result must not repopulate the cache.
+                created.invalidated = true
+              }
               created
             }
           }
@@ -196,6 +206,7 @@ class PieceTreeDocumentFragmentServer(
   override fun invalidate(documentId: DocumentId, minimumVersion: DocumentVersion?) {
     lock.withLock {
       ensureOpen()
+      cacheGenerations[documentId] = Math.addExact(cacheGenerations[documentId] ?: 0L, 1L)
       val iterator = cache.entries.iterator()
       while (iterator.hasNext()) {
         val entry = iterator.next().value
@@ -236,6 +247,7 @@ class PieceTreeDocumentFragmentServer(
       if (closed) return
       closed = true
       cache.clear()
+      cacheGenerations.clear()
       cachedBytes = 0L
     }
     prefetchScope.cancel()
