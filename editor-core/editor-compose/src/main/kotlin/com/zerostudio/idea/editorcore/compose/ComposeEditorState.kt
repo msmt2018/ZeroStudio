@@ -10,6 +10,7 @@ import com.zerostudio.idea.editor.api.document.EditOrigin
 import com.zerostudio.idea.editor.api.document.EditTransaction
 import com.zerostudio.idea.editor.api.document.EditorDocument
 import com.zerostudio.idea.editor.api.document.HistoryOperationResult
+import com.zerostudio.idea.editor.api.document.SaveResult
 import com.zerostudio.idea.editor.api.document.TextEdit
 import com.zerostudio.idea.editor.api.model.TextCoordinate
 import com.zerostudio.idea.editor.api.model.TextCoordinateEncoding
@@ -133,7 +134,10 @@ class ComposeEditorState(
     }
   }
 
-  suspend fun save() = document.save()
+  suspend fun save(): SaveResult {
+    commitPendingChanges()
+    return document.save()
+  }
 
   suspend fun commitPendingChanges() {
     if (!isLoaded || isReadOnly) return
