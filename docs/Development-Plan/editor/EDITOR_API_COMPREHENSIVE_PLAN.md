@@ -757,3 +757,120 @@ Added production API implementation in `editor-api/document/MultiCursorEditPlann
 - `EditTransaction.editsInApplicationOrder` exposes descending-offset application order while retaining the canonical ascending `edits` list for validation and diagnostics.
 
 The planner does not mutate the document. The storage-backed `EditorDocument.apply` implementation must consume the transaction atomically, record one history entry, return the actual edit delta, and let the session rebase effective cursors from that delta. This API and its unit tests do not claim that the concrete document transaction coordinator or cursor rebasing is already wired.
+
+
+## 19. Advanced Text Editing API expansion (2026-12-11)
+
+> This section expands the capability specification from the advanced editing requirements. It is a roadmap/contracts update, not a claim that every API or runtime below is implemented. Before adding source files, inspect the current Gradle module inventory and reuse existing responsibilities.
+
+### 19.1 Undo/Redo, transaction grouping and snapshots
+
+Required behavior:
+- Indexed history sequence with a cursor remains authoritative; do not introduce independent undo and redo stacks as competing controllers.
+- Command/operation-log entries support typing coalescing by configurable time interval, explicit transaction boundaries, command grouping and multi-cursor atomic edits.
+- IME committed text is grouped as a human-intuitive unit; composing updates do not pollute committed history.
+- Snapshot/checkpoint lifecycle is owner-bound, immutable and resource-budgeted; history pruning releases retained Piece Tree slices.
+- Save checkpoints are identity-based, so asynchronous saves cannot mark later edits clean.
+
+Implementation ownership: public contracts in `editor-api/document`; storage-backed history in `document-storage`; command execution/coalescing in existing command/session layers. Add no separate history module unless Gradle inventory demonstrates a missing owner.
+
+### 19.2 Encoding, EOL and streaming file lifecycle
+
+Required APIs/services:
+- Encoding detection report with BOM, confidence/evidence, candidate charset and ambiguity outcome; include UTF-8, UTF-16 LE/BE, GBK/GB18030 and pluggable charset providers.
+- Separate source charset and output charset; explicit reject/replace policy for malformed or unmappable bytes; BOM preserve/add/remove policy.
+- Per-line EOL metadata for LF, CRLF and CR, including mixed-EOL files; untouched lines preserve original terminators.
+- Asynchronous/cancellable streaming open/save, bounded buffers, atomic-save strategy and failure recovery.
+- External file monitoring by URI/metadata/hash with change classification, reload/merge/keep-local decision and version-checked conflict resolution.
+- Final newline and trailing whitespace policies must be configurable and applied through a previewable save transform where appropriate.
+
+Do not silently decode invalid bytes and then claim byte-lossless round-trip. A lossless mode must preserve opaque invalid-byte spans or retain original byte provenance.
+
+### 19.3 Text segmentation and text objects
+
+Provider contracts should cover:
+- Unicode extended grapheme cluster boundaries for movement, deletion and selection; code-point, UTF-16-unit and UTF-8-byte coordinates remain distinct.
+- Unicode word boundaries and configurable editor word separators.
+- Code subword boundaries for camelCase, PascalCase, snake_case, kebab-case and acronym/digit transitions.
+- Nested delimiter matching for parentheses, brackets, braces, angle brackets, quotes and backticks, with lexical/AST awareness to avoid matches inside comments or strings.
+- Inner/outer text objects for quotes, delimiters, parameters, expressions, statements, blocks, functions and comments.
+- Incremental selection expansion from grapheme/subword/word to expression, delimiter region, line, function and document.
+
+Prefer ICU boundary services for Unicode behavior, then apply code-editor-specific subword rules. Delimiter and AST text objects must consume Tree-sitter/TSH provider results where available and expose a documented fallback precision.
+
+### 19.4 Cursor, visual mapping and multi-cursor runtime
+
+Required runtime capabilities:
+- Version-bound mapping between canonical UTF-8 byte offsets, logical line/UTF-16 columns and visual coordinates (wrapped rows, tab expansion, measured glyph widths, BiDi affinity).
+- Sticky/preferred visual column for vertical navigation, including short lines and later restoration of the preferred column.
+- Rectangular selection, virtual space, box edits, per-cursor clipboard payloads and cursor derivation from mouse/keyboard/search matches.
+- Collision coalescing for overlapping/duplicate cursors, deterministic edit ordering and single atomic transaction/history item.
+- Cursor identity, selection direction, anchor stickiness and primary cursor identity survive edits and history replay.
+
+The existing immutable `EditorCursorSet` and `MultiCursorEditPlanner` are model/planning foundations. Do not mark runtime editing complete until actual Piece Tree delta application and cursor rebasing are integrated and tested.
+
+### 19.5 Micro-editing, line operations and smart input
+
+Command registry roadmap:
+- Smart pair insertion, surround-selection, overtype closing delimiters and paired-delete behavior.
+- Syntax/indentation-aware newline, auto-indent and paste-and-indent.
+- Move/duplicate/join/split/sort/deduplicate/delete-empty lines with explicit newline-boundary semantics.
+- Character/word/line transpose; selection transforms and sequence generation.
+- Case and naming conversions, whitespace normalization, delimiter-based alignment, tab/space conversion, trim and blank-line consolidation.
+- Escape/unescape for string, Base64, URL and Unicode escapes.
+
+All mutating commands must produce versioned EditTransaction objects and participate in undo/redo. Pure transforms may remain stateless providers with preview/apply contracts.
+
+### 19.6 Search, indexing and navigation
+
+- Single-document search: literal/regex, case, whole-word, bounded page streaming, cancellation and capture-group replacement preview.
+- Workspace search: parallel file scanning, ignore rules (including .gitignore semantics), path/glob filters and structured result references.
+- Optional Trigram inverted index for very large workspaces; index construction/update is background, cancellable and version-aware. Index is an acceleration structure, never the source of truth.
+- Document symbols and workspace symbols use provider routing, bounded results, fuzzy matching and stale-version rejection; SQLite may persist the workspace index where justified.
+- Quick Open and Command Palette use a tested fuzzy score (Fzy/Smith-Waterman family), deterministic ranking and incremental query cancellation.
+
+Use ripgrep or an audited compatible scanner when dependency and licensing policy permits; do not implement a parallel filesystem scanner without evaluating existing project dependencies.
+
+### 19.7 Rendering, layout and long-line resilience
+
+Compose-native rendering/layout contracts should cover virtual visible-row rendering, Gutter lanes (line numbers, folding, breakpoints, Git changes), minimap, breadcrumbs, word wrap/rulers, whitespace/control-character visualization, ligatures, BiDi, mixed font metrics and grapheme/emoji widths.
+
+- Logical and visual row mapping must be version/layout-generation bound.
+- Long-line mitigation uses configurable thresholds and feature degradation (e.g. syntax/regex/wrap limited) rather than blocking the UI thread; threshold is a policy, not a universal hard-coded 10,000-character value.
+- Decoration layers must be composable and bounded: syntax, diagnostics, search, diff, breakpoints, execution and user marks.
+- Folding sources include AST, indentation and explicit region markers; edits/moves/deletes intersecting folded ranges must preserve atomic block semantics.
+- Buffer narrowing/focus mode constrains commands and search to a version-bound region and can widen without changing the underlying document identity.
+
+### 19.8 Modal editing, structural editing and registers
+
+Composable modal grammar separates operator from text object (delete/change/yank/comment/case transform × word/inner quote/parameter/block/function). Selection-first mode may be offered as a profile. Macro recording and dot-repeat store normalized command/transaction streams, not raw platform keycodes alone, and must define replay cancellation and failure behavior.
+
+Tree-sitter/TSH-backed structural actions roadmap: slurp/barf, splice/raise and parameter/node swapping. They must validate syntax node revision, delimiters and separator ownership before mutation; failed preconditions return a non-mutating command result.
+
+Clipboard/register APIs include named registers, kill-ring history, black-hole register and typed payloads (characterwise, linewise, blockwise). System clipboard integration remains a platform adapter. Paste must preserve line/block semantics and support per-cursor fan-out deterministically.
+
+### 19.9 Core settings contracts
+
+Add/complete validated settings for tabSize, insertSpaces, detectIndentation, wordWrap/wordWrapColumn/rulers, renderWhitespace/renderControlCharacters, cursorStyle/cursorBlinking/scrollOff, trimTrailingWhitespace/insertFinalNewline/eol, wordSeparators, autoClosingBrackets and autoSurround. Settings need defaults, validation, migration/versioning, live-update policy and per-language overrides. Settings UI is not the owner of the runtime values.
+
+### 19.10 Security, IME and edge-case test requirements
+
+- IME composition is a transient draft range/state; commit creates one normalized edit transaction. Multi-cursor composition must either synchronize safely or explicitly degrade to primary cursor.
+- BiDi controls and Trojan Source-sensitive characters (including U+200B/U+202E) can be surfaced as invisible/control-character decorations; rendering must not alter stored text.
+- Malformed encoding, mixed EOL, huge single-line documents and stale async results are first-class test fixtures.
+- Property tests cover random edit rebasing, Unicode scalar/grapheme boundaries, multi-cursor overlaps and history branch behavior.
+- Instrumented tests cover Compose input, accessibility, scroll/selection and IME behavior; performance tests record device/build/file fixture metadata.
+
+### 19.11 Delivery phases and status gates
+
+1. **P0 Document transaction integrity:** concrete EditorDocument owner, Piece Tree deltas, cursor rebasing, history grouping/coalescing and IME commit transaction.
+2. **P1 Unicode and selection:** grapheme/subword/delimiter providers, visual mapping, box selection and virtual columns.
+3. **P2 File fidelity:** encoding pipeline, per-line EOL preservation, streaming save/open, watcher/conflict handling.
+4. **P3 Editing commands:** smart input, line operations, transforms, registers and modal command foundations.
+5. **P4 Search/index:** regex replacement, workspace scanner, fuzzy quick-open, symbol persistence and optional trigram index.
+6. **P5 Compose rendering:** virtual viewport, gutter/minimap/folding, BiDi/ligatures/whitespace and long-line degradation.
+7. **P6 Structural editing and extensions:** AST text objects, slurp/barf/splice/raise/node swap, macro/dot-repeat and provider/plugin contracts.
+
+Completion labels remain separate: SPEC, CONTRACT/API, IMPLEMENTED, BUILD, UNIT_TEST, INSTRUMENTED, DEVICE and PERF. A feature may advance only when its required evidence exists; source declarations alone are not implementation proof.
+
+See [Editor Core source file map](./EDITOR_SOURCE_FILE_MAP.md) for responsibility-to-source navigation. Update that map whenever implementation paths or module ownership change.
