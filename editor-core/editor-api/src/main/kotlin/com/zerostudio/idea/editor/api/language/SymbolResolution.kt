@@ -147,9 +147,16 @@ fun SymbolResolutionResult.validateAgainst(request: SymbolResolutionRequest) {
   val pending = ArrayDeque<PendingSymbol>()
   symbols.forEach { pending.addLast(PendingSymbol(it, null)) }
   val visited = Collections.newSetFromMap(IdentityHashMap<DocumentSymbol, Boolean>())
+  var symbolCount = 0
 
   while (pending.isNotEmpty()) {
     val (symbol, parentRange) = pending.removeLast()
+    symbolCount++
+    if (symbolCount > request.maxSymbols) {
+      throw SymbolResolutionContractException(
+        "Symbol result exceeds request limit of ${request.maxSymbols} symbols",
+      )
+    }
     if (!visited.add(symbol)) {
       throw SymbolResolutionContractException(
         "Symbol result contains a cyclic or multiply-parented symbol graph",
