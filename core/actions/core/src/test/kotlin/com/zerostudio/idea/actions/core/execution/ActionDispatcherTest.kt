@@ -30,6 +30,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.concurrent.atomic.AtomicInteger
 
 class ActionDispatcherTest {
   private val actionId = ActionId("editor.action")
@@ -281,6 +282,36 @@ class ActionDispatcherTest {
     assertEquals(ActionResult.Success(), first.await())
     assertEquals(ActionResult.Success(), second.await())
     assertEquals(listOf("task.queue.first", "task.queue.second"), executionOrder)
+    owner.close()
+  }
+
+  @Test
+  fun limitedParallelismNeverExceedsConfiguredConcurrentExecutionCount() = runBlocking {
+    val running = AtomicInteger()
+    val peak = AtomicInteger()
+    val owner = owner("owner.limited")
+    val actionDispatcher = dispatcher(handler(
+      executeBlock = { _, _ ->
+        val active = running.incrementAndGet()
+        peak.updateAndGet { previous -> maxOf(previous, active) }
+        try {
+          delay(25)
+          ActionResult.Success()
+        } finally {
+          running.decrementAndGet()
+        }
+      },
+    ))
+    val tasks = (0 until 8).map { index ->
+      (actionDispatcher.dispatch(
+        request("task.limited.$index"),
+        owner,
+        policy = ActionExecutionPolicy.LimitedParallelism(2),
+      ) as ActionDispatchResult.Started).task
+    }
+
+    tasks.forEach { assertEquals(ActionResult.Success(), it.await()) }
+    assertEquals(2, peak.get())
     owner.close()
   }
 
