@@ -66,6 +66,14 @@ class LanguageFeatureModelsTest {
     assertEquals(setOf("kotlin", "kt"), descriptor.aliases)
     assertThrows(UnsupportedOperationException::class.java) {
       @Suppress("UNCHECKED_CAST")
+      (descriptor.fileExtensions as MutableSet<String>).clear()
+    }
+    assertThrows(UnsupportedOperationException::class.java) {
+      @Suppress("UNCHECKED_CAST")
+      (descriptor.mimeTypes as MutableSet<String>).clear()
+    }
+    assertThrows(UnsupportedOperationException::class.java) {
+      @Suppress("UNCHECKED_CAST")
       (descriptor.aliases as MutableSet<String>).clear()
     }
 
