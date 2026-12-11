@@ -24,7 +24,7 @@ class ActionProviderRegistryTest {
     val fileProvider = provider("file.core", "file.open")
 
     val editorRegistration = providers.register(editorProvider)
-    providers.register(fileProvider)
+    val fileRegistration = providers.register(fileProvider)
 
     assertTrue(providers.contains(ActionProviderId("editor.core")))
     assertEquals(3, actions.snapshots.value.entries.size)
@@ -32,7 +32,9 @@ class ActionProviderRegistryTest {
     editorRegistration.close()
 
     assertFalse(providers.contains(ActionProviderId("editor.core")))
+    assertTrue(editorRegistration.isClosed)
     assertEquals(1, actions.snapshots.value.entries.size)
+    assertFalse(fileRegistration.isClosed)
     assertTrue(actions.find(ActionId("file.open")) != null)
   }
 
