@@ -170,6 +170,9 @@ The storage layer includes PieceTreeUtf8CoordinateIndex, a sparse, immutable ind
 
 Integration tests cover contiguous Unicode-safe paging, cache hits, lease pinning, version invalidation, bounded-prefix results and budget trimming. The fragment cache is a disposable decoded-window layer; it never becomes the authoritative text store.
 
+`PieceTreeEditorDocument` also implements the public `LargeDocumentAccess` contract. `readWindow()` returns a bounded contiguous prefix with explicit completeness; `writeTo()` streams an owner-captured immutable Piece Tree snapshot after releasing the document lock; `storageStatistics()` reports logical bytes, resident storage estimate, cache usage and piece count; `compactIfNeeded()` and `discardCachedPages()` expose explicit maintenance. Closing the mutable owner does not invalidate snapshots or an already captured streaming-write root.
+
+
 The coordinate index currently builds sparse checkpoints by scanning line contents once per Piece Tree version. The version-keyed cache avoids rebuilding for unchanged documents, and snapshot leases bind the index to the immutable root. Incremental checkpoint maintenance around changed line ranges remains a performance optimization for very large documents; it must preserve the same byte/line mapping and snapshot semantics.
 
 
