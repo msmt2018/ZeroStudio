@@ -91,10 +91,11 @@ class DefaultActionRegistry : ActionRegistry {
         definition: ActionDefinition,
         handler: ActionHandler
     ): ActionRegistration = synchronized(lock) {
-        val token = ++nextToken
+        nextToken = Math.incrementExact(nextToken)
+        val token = nextToken
         entries[definition.id] = RegisteredAction(definition, handler)
         registrationTokens[definition.id] = token
-        currentVersion++
+        currentVersion = Math.incrementExact(currentVersion)
         registration(definition.id, token)
     }
 
