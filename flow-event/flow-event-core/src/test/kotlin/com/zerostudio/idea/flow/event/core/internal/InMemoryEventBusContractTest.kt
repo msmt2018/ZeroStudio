@@ -156,6 +156,33 @@ class InMemoryEventBusContractTest {
     assertTrue(collector.isCompleted)
   }
 
+  @Test
+  fun tryPublishRejectsWhenBoundedBufferIsFull() = runBlocking {
+    val bus = InMemoryEventBus(BufferPolicy.Bounded.copy(capacity = 1))
+    val topic = EventTopic.of<Signal>("contract.buffer.full")
+    val scope = ScopeId("scope:buffer.full")
+    val firstEventReceived = CompletableDeferred<Unit>()
+    val collector = launch {
+      bus.events(topic, scope).collect {
+        firstEventReceived.complete(Unit)
+        kotlinx.coroutines.awaitCancellation()
+      }
+    }
+    awaitSubscribers(bus, topic, scope)
+
+    bus.publish(topic, Signal(1), metadata(scope))
+    firstEventReceived.await()
+    bus.publish(topic, Signal(2), metadata(scope))
+
+    assertEquals(
+      DeliveryResult.Rejected(RejectionReason.BUFFER_FULL),
+      bus.tryPublish(topic, Signal(3), metadata(scope)),
+    )
+
+    bus.close()
+    withTimeout(2_000) { collector.join() }
+  }
+
   private suspend fun awaitSubscribers(
     bus: InMemoryEventBus,
     topic: EventTopic<Signal>,
