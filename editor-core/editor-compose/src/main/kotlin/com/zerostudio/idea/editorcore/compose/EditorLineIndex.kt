@@ -18,13 +18,11 @@ class EditorLineIndex private constructor(
 ) {
   val lineCount: Int get() = starts.size
 
-  /** Returns the UTF-16 start offset of [line], including the final empty line if present. */
   fun lineStart(line: Int): Int {
     require(line in 0 until lineCount) { "Line $line is outside 0 until $lineCount" }
     return starts[line]
   }
 
-  /** Returns the UTF-16 offset immediately before that line's CR/LF terminator. */
   fun lineContentEnd(line: Int): Int {
     require(line in 0 until lineCount) { "Line $line is outside 0 until $lineCount" }
     return contentEnds[line]
@@ -39,11 +37,7 @@ class EditorLineIndex private constructor(
     var high = starts.lastIndex
     while (low <= high) {
       val middle = (low + high) ushr 1
-      if (starts[middle] <= offset) {
-        low = middle + 1
-      } else {
-        high = middle - 1
-      }
+      if (starts[middle] <= offset) low = middle + 1 else high = middle - 1
     }
     return high.coerceAtLeast(0)
   }
@@ -83,12 +77,12 @@ class EditorLineIndex private constructor(
       var index = 0
       while (index < text.length) {
         when (text[index]) {
-          '\\r' -> {
+          '\r' -> {
             ends += index
-            index += if (index + 1 < text.length && text[index + 1] == '\\n') 2 else 1
+            index += if (index + 1 < text.length && text[index + 1] == '\n') 2 else 1
             starts += index
           }
-          '\\n' -> {
+          '\n' -> {
             ends += index
             index++
             starts += index
