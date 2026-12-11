@@ -60,6 +60,12 @@ data class ImeCompositionState(
     if (composingText != null) {
       require(selectionStartUtf16 <= composingText.length)
       require(selectionEndUtf16 <= composingText.length)
+      require(isUtf16ScalarBoundary(composingText, selectionStartUtf16)) {
+        "IME selection start cannot split a Unicode surrogate pair"
+      }
+      require(isUtf16ScalarBoundary(composingText, selectionEndUtf16)) {
+        "IME selection end cannot split a Unicode surrogate pair"
+      }
     }
     require(!isActive || composingText != null) {
       "An active composition must expose its composing text"
@@ -202,4 +208,11 @@ interface EditorInputHandler {
 
   /** Cancels the active composition and restores the pre-composition selection when possible. */
   fun cancelComposition()
+}
+
+
+/** Returns false only when [offset] lies between a UTF-16 high/low surrogate pair. */
+private fun isUtf16ScalarBoundary(text: String, offset: Int): Boolean {
+  if (offset <= 0 || offset >= text.length) return true
+  return !(text[offset - 1].isHighSurrogate() && text[offset].isLowSurrogate())
 }
