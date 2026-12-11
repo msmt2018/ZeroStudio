@@ -53,6 +53,12 @@ data class PieceTreeVersionedSnapshot(
   val historyCheckpoint: PieceTreeHistoryCheckpoint,
 )
 
+/** An immutable text snapshot and coordinate index captured under one document read lock. */
+data class PieceTreeIndexedSnapshot(
+  val snapshot: PieceTreeSnapshot,
+  val coordinateIndex: PieceTreeUtf8CoordinateIndex,
+)
+
 data class PieceTreeHistoryState(
   val documentVersion: Int,
   /** Opaque identity of the current committed text state; never an array index. */
@@ -144,6 +150,19 @@ class PieceTreeDocumentBuffer private constructor(
   }
 
   /**
+   * Captures a Piece Tree snapshot and its UTF-8 coordinate index atomically. The returned
+   * components always refer to the same storage version, even when edits are being submitted
+   * concurrently by another thread.
+   */
+  fun snapshotWithCoordinateIndex(): PieceTreeIndexedSnapshot = lock.read {
+    ensureOpen()
+    val snapshot = buffer.createSnapshot()
+    val index = createUtf8CoordinateIndexLocked()
+    check(snapshot.versionId == index.version) { "Snapshot and coordinate index versions diverged" }
+    PieceTreeIndexedSnapshot(snapshot, index)
+  }
+
+  /**
    * Builds a sparse UTF-8 byte-offset index for this exact Piece Tree version.
    *
    * The index stores one checkpoint per [PieceTreeUtf8CoordinateIndex.CHECKPOINT_LINE_STRIDE]
@@ -152,6 +171,10 @@ class PieceTreeDocumentBuffer private constructor(
    */
   fun createUtf8CoordinateIndex(): PieceTreeUtf8CoordinateIndex = lock.read {
     ensureOpen()
+    createUtf8CoordinateIndexLocked()
+  }
+
+  private fun createUtf8CoordinateIndexLocked(): PieceTreeUtf8CoordinateIndex {
     val expectedVersion = buffer.getVersionId()
     val lineCount = buffer.getLineCount()
     val eol = buffer.getEOL()
@@ -171,7 +194,7 @@ class PieceTreeDocumentBuffer private constructor(
         byteOffset = Math.addExact(byteOffset, eolByteLength)
       }
     }
-    PieceTreeUtf8CoordinateIndex(
+    return PieceTreeUtf8CoordinateIndex(
       owner = this,
       version = expectedVersion,
       lineCount = lineCount,
