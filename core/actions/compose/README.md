@@ -35,11 +35,12 @@ The template entry points live under `com.zerostudio.idea.actions.compose.templa
 - `StandardDropdownMenu`: standard anchored dropdown.
 - `GroupedMenu`: grouped sections, headers and normalized separators.
 - `CheckboxMenu`: multi-select dropdown with host-owned checked state, optional tri-state Select All, and no automatic dismissal after an item action.
+- `RadioMenu`: single-choice dropdown with required `ActionGroupId` boundaries and exactly one checked action per group; independent groups may be selected separately.
 - `ActionMenuTemplate`: shared dropdown template engine keyed by the canonical template IDs in `MATERIAL3_COMPONENT_CATALOG_AND_TEMPLATES.md`.
 
 Checkbox and radio actions must declare the matching `ActionPresentationKind`. A template rejects visible actions on its target surface that violate its presentation contract. The renderer filters actions by the requested `ActionSurface`, normalizes hidden/empty tree branches and redundant separators, and caches the normalized projection by immutable snapshot revisions. Selection mutations, dynamic-page loading and Action dispatch remain host responsibilities; templates do not write Action state.
 
-The shared engine already supports radio and nested-menu presentation behavior, but dedicated `RadioMenu` and `NestedMenu` entry points remain planned. `IconTextMenu` also remains planned until shortcut presentation is represented in the Core Action definition contract.
+The shared engine supports radio semantics and inline nested-menu expansion. `RadioMenu` now validates the complete host-projected selection invariant before rendering. A dedicated cascading `NestedMenu` remains planned until it provides bounded navigation, focus restoration and back/escape behavior rather than merely exposing inline expansion. `IconTextMenu` remains planned until shortcut presentation is represented by a first-class Core shortcut contract.
 
 ## Validation
 
