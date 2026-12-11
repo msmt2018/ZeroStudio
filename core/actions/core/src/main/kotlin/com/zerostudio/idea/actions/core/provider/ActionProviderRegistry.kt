@@ -57,15 +57,12 @@ class ActionProviderRegistry(
     }
   }
 
-  fun unregister(providerId: ActionProviderId): Boolean {
-    val removed = synchronized(lock) {
-      check(!closed) { "ActionProviderRegistry is closed" }
-      providers.remove(providerId) != null
-    }
-    if (!removed) return false
+  fun unregister(providerId: ActionProviderId): Boolean = synchronized(lock) {
+    check(!closed) { "ActionProviderRegistry is closed" }
+    if (providers.remove(providerId) == null) return@synchronized false
     taskRegistry.cancelProvider(providerId, ActionCancellation.PROVIDER_UNREGISTERED)
     actionRegistry.unregisterProvider(providerId)
-    return true
+    true
   }
 
   fun contains(providerId: ActionProviderId): Boolean = synchronized(lock) {
@@ -89,17 +86,12 @@ class ActionProviderRegistry(
   }
 
   private fun unregisterIfOwned(providerId: ActionProviderId, token: Long) {
-    val removed = synchronized(lock) {
-      if (closed || providers[providerId]?.token != token) {
-        false
-      } else {
-        providers.remove(providerId)
-        true
-      }
+    synchronized(lock) {
+      if (closed || providers[providerId]?.token != token) return
+      providers.remove(providerId)
+      taskRegistry.cancelProvider(providerId, ActionCancellation.PROVIDER_UNREGISTERED)
+      actionRegistry.unregisterProvider(providerId)
     }
-    if (!removed) return
-    taskRegistry.cancelProvider(providerId, ActionCancellation.PROVIDER_UNREGISTERED)
-    actionRegistry.unregisterProvider(providerId)
   }
 
   private class ProviderRegistration(
