@@ -36,9 +36,7 @@ jobs:
     timeout-minutes: 45
     env:
       ZEROSTUDIO_SKIP_NYX: "true"
-      GRADLE_OPTS: "-Dorg.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g -Dorg.gradle.daemon=false"
-
-    steps:
+      steps:
       - name: Checkout
         uses: actions/checkout@v4
 
@@ -53,5 +51,6 @@ jobs:
         run: |
           chmod +x ./gradlew
           ./gradlew --no-daemon --max-workers=2 --stacktrace --console=plain \
+            -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g" \
             :flow-event:flow-event-core:test \
             :flow-event:flow-event-core:check
