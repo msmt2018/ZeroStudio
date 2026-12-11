@@ -397,7 +397,7 @@ public class InMemoryEventBus(
     when (result) {
       is ScopedDeliveryResult.Accepted -> DeliveryResult.Accepted(result.subscriberCount)
       is ScopedDeliveryResult.PartiallyAccepted ->
-        DeliveryResult.Rejected(result.rejectionReason)
+        error("Exact-scope EventPublisher routing cannot produce a partial fan-out result")
       ScopedDeliveryResult.NoSubscribers -> DeliveryResult.NoSubscribers
       is ScopedDeliveryResult.Rejected -> DeliveryResult.Rejected(result.reason)
     }
