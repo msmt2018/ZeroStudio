@@ -38,7 +38,6 @@ fun ActionNavigationRail(
     NavigationRail(
         modifier = modifier.semantics { contentDescription = "Primary navigation" },
         header = header,
-        footer = footer,
     ) {
         actions.forEach { entry ->
             val definition = entry.node.definition
@@ -62,6 +61,7 @@ fun ActionNavigationRail(
                 alwaysShowLabel = alwaysShowLabel,
             )
         }
+        footer?.invoke()
     }
 }
 
