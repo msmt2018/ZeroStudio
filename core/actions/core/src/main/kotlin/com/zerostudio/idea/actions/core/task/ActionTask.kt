@@ -2,6 +2,7 @@ package com.zerostudio.idea.actions.core.task
 
 import com.zerostudio.idea.actions.core.execution.ActionExecutionRequest
 import com.zerostudio.idea.actions.core.model.ActionTaskId
+import com.zerostudio.idea.actions.core.model.ActionProviderId
 import com.zerostudio.idea.actions.core.result.ActionCancellation
 import com.zerostudio.idea.actions.core.result.ActionResult
 import java.time.Instant
@@ -26,6 +27,7 @@ enum class ActionTaskStatus {
 data class ActionTaskSnapshot(
   val taskId: ActionTaskId,
   val actionId: com.zerostudio.idea.actions.core.model.ActionId,
+  val providerId: ActionProviderId,
   val ownerId: String,
   val status: ActionTaskStatus,
   val progress: Float? = null,
@@ -41,6 +43,7 @@ data class ActionTaskSnapshot(
  */
 class ActionTask internal constructor(
   request: ActionExecutionRequest,
+  val providerId: ActionProviderId,
   val ownerId: String,
 ) {
   val taskId: ActionTaskId = request.taskId
@@ -55,6 +58,7 @@ class ActionTask internal constructor(
     ActionTaskSnapshot(
       taskId = taskId,
       actionId = actionId,
+      providerId = providerId,
       ownerId = ownerId,
       status = ActionTaskStatus.QUEUED,
       createdAt = createdAt,
