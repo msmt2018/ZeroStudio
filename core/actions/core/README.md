@@ -28,3 +28,9 @@ The :core:actions:core module is the framework-independent Kotlin/JVM domain and
 ## Verification
 
 The module owns JVM unit tests for duplicate handling, replacement, stale registration handles, provider removal, deterministic query ordering, concurrent registration and close semantics. A module is not considered validated until its Gradle test task and dependent Android compilation have completed successfully.
+
+## Action Tree resolution
+
+The tree model supports stable action-node identities, groups, submenus, separators and headers. Tree construction rejects duplicate node identities and bounds the graph to 64 nesting levels and 10,000 nodes. Resolution evaluates each unique ActionId once, bounds concurrent evaluations, propagates coroutine cancellation, isolates ordinary handler failures and produces an immutable snapshot tied to the exact context revision and registry version. Hidden actions are omitted and adjacent/leading/trailing separators are normalized.
+
+The resolver is deliberately independent of Compose and Android Menu. Renderers consume ActionTreeSnapshot and do not call handler evaluation during composition.
