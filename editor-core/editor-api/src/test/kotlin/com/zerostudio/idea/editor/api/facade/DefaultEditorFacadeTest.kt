@@ -35,6 +35,9 @@ import com.zerostudio.idea.editor.api.session.EditorSession
 import com.zerostudio.idea.editor.api.session.EditorState
 import com.zerostudio.idea.editor.api.session.EditorStateListener
 import com.zerostudio.idea.editor.api.session.EditorStateSubscription
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.runBlocking
@@ -232,15 +235,78 @@ class DefaultEditorFacadeTest {
   }
 
   @Test
-  fun facadeCloseDoesNotCloseDocumentByDefault() {
+  fun facadeRejectsCursorReadsWhenSessionAndDocumentVersionsDiffer() {
     val document = FakeDocument("content")
     val session = FakeSession(document)
     val facade = DefaultEditorFacade(document, session)
+    document.advanceVersion()
+
+    try {
+      facade.getSelectionRange()
+      throw AssertionError("Expected a stale-session version failure")
+    } catch (_: ConcurrentModificationException) {
+      // A cursor range is meaningful only in the document version published by the session.
+    }
+  }
+
+  @Test
+  fun closeDefersOwnedResourceClosureUntilInFlightSnapshotOperationCompletes() = runBlocking {
+    val document = FakeDocument("content")
+    val session = FakeSession(document)
+    val gate = CompletableDeferred<Unit>()
+    document.coordinateReadGate = gate
+    val facade = DefaultEditorFacade(document, session, closeUnderlying = true)
+
+    val operation = async(start = CoroutineStart.UNDISPATCHED) {
+      facade.setSelection(TextCoordinate(0L, 0L, TextCoordinateEncoding.UTF16))
+    }
 
     facade.close()
-
     assertFalse(document.closed)
     assertFalse(session.closed)
+
+    gate.complete(Unit)
+    operation.await()
+
+    assertTrue(document.closed)
+    assertTrue(session.closed)
+  }
+
+  @Test
+  fun ownedResourceCloseAttemptsBothResourcesAndPreservesSuppressedFailures() {
+    val document = FakeDocument("content")
+    val session = FakeSession(document)
+    val sessionFailure = IllegalStateException("session close failed")
+    val documentFailure = IllegalArgumentException("document close failed")
+    session.closeFailure = sessionFailure
+    document.closeFailure = documentFailure
+    val facade = DefaultEditorFacade(document, session, closeUnderlying = true)
+
+    val thrown = try {
+      facade.close()
+      throw AssertionError("Expected owned-resource close failure")
+    } catch (failure: IllegalStateException) {
+      failure
+    }
+
+    assertTrue(session.closed)
+    assertTrue(document.closed)
+    assertEquals(sessionFailure, thrown)
+    assertEquals(listOf(documentFailure), thrown.suppressed.toList())
+  }
+
+  @Test
+  fun facadeRejectsNewOperationsImmediatelyAfterClose() {
+    val document = FakeDocument("content")
+    val facade = DefaultEditorFacade(document, FakeSession(document))
+    facade.close()
+
+    try {
+      facade.getSelectionRange()
+      throw AssertionError("Expected a closed-facade failure")
+    } catch (_: IllegalStateException) {
+      // close is the admission barrier for all new facade operations.
+    }
   }
 
   private class FakeDocument(initialText: String) : EditorDocument {
@@ -259,12 +325,14 @@ class DefaultEditorFacadeTest {
     var closed: Boolean = false
       private set
     var forceConflictOnNextApply: Boolean = false
+    var coordinateReadGate: CompletableDeferred<Unit>? = null
+    var closeFailure: Throwable? = null
     var appliedTransactionCount: Int = 0
       private set
 
     override fun snapshot(): DocumentSnapshot {
       check(!closed)
-      return FakeSnapshot(id, version, text, metadata)
+      return FakeSnapshot(id, version, text, metadata) { coordinateReadGate?.await() }
     }
 
     override fun addChangeListener(listener: DocumentChangeListener): DocumentChangeSubscription =
@@ -309,6 +377,7 @@ class DefaultEditorFacadeTest {
     override fun close() {
       if (closed) return
       closed = true
+      closeFailure?.let { throw it }
     }
 
     fun advanceVersion() {
@@ -364,6 +433,7 @@ class DefaultEditorFacadeTest {
     override val version: DocumentVersion,
     private val text: String,
     override val metadata: DocumentMetadata,
+    private val beforeCoordinateRead: suspend () -> Unit = {},
   ) : DocumentSnapshot {
     private val bytes = text.toByteArray(Charsets.UTF_8)
     override val byteLength: Long get() = bytes.size.toLong()
@@ -421,6 +491,7 @@ class DefaultEditorFacadeTest {
 
     override suspend fun offsetAt(coordinate: TextCoordinate): TextOffset {
       checkOpen()
+      beforeCoordinateRead()
       require(coordinate.line >= 0L && coordinate.line < lines.size)
       val line = lines[coordinate.line.toInt()]
       var charIndex = line.startChar
@@ -447,6 +518,7 @@ class DefaultEditorFacadeTest {
       encoding: TextCoordinateEncoding,
     ): TextCoordinate {
       checkOpen()
+      beforeCoordinateRead()
       require(offset.byteOffset in 0L..byteLength)
       val lineIndex = lines.indexOfFirst { offset.byteOffset in it.startByte..it.endByte }
       require(lineIndex >= 0) { "Offset is inside a line separator" }
@@ -498,6 +570,7 @@ class DefaultEditorFacadeTest {
     override val language: LanguageSession? = null
     var closed: Boolean = false
       private set
+    var closeFailure: Throwable? = null
 
     override fun updateConfiguration(configuration: EditorConfiguration) {
       mutableState.value = state.copy(configuration = configuration)
@@ -521,7 +594,9 @@ class DefaultEditorFacadeTest {
     }
 
     override fun close() {
+      if (closed) return
       closed = true
+      closeFailure?.let { throw it }
     }
   }
 }

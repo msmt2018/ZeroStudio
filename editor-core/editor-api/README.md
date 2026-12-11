@@ -356,4 +356,26 @@ Configuration validation is part of the public value contract: `tabWidth`, `font
 - Delimiter matches must use a requested pair, remain inside the bounded search range and report opening/closing lengths in canonical UTF-8 bytes. Caret-directed opening/closing matches must contain the requested offset. Every match declares `STRUCTURAL`, `LEXICAL` or `FALLBACK` evidence; requests requiring lexical context reject fallback-only matches.
 - Text-object results must match the requested document revision and caret, object kinds, nesting-depth budget and requested inner/outer modes.
 
-Call `requireMatches(request)` at the provider boundary before publishing results or caching them. These checks validate provider/request consistency; they do not replace Unicode segmentation, lexical analysis or AST correctness tests.
+## Editor facade lifecycle and version checks
+
+`DefaultEditorFacade` is the production adapter over the authoritative `EditorDocument`
+and `EditorSession`; it does not create or substitute either implementation.
+
+- Every facade operation is admitted through a lifecycle gate. `close()` immediately rejects
+  newly started operations.
+- Snapshot-backed operations retain an in-flight operation lease until their snapshot is closed
+  in `finally`. When `closeUnderlying = true`, closing the facade defers closing the owned
+  session and document until the final in-flight operation releases its lease. The deferred
+  closure is claimed once; the session is closed before the document.
+- Cursor/selection reads and cursor updates use a snapshot and verify that
+  `EditorSession.state.documentVersion` matches that snapshot version. A stale session state is
+  rejected with `ConcurrentModificationException`; cursor coordinates are never silently
+  interpreted against a different snapshot.
+- This is an optimistic facade-boundary check. The authoritative session implementation must
+  still coordinate document edits and cursor-state publication so a concurrent edit cannot race
+  between the version check and `updateCursors`. The current `EditorSession` API has no
+  compare-and-set cursor update; that stronger cross-owner atomicity remains an implementation
+  integration requirement, not a guarantee manufactured by the facade.
+
+The contract tests cover immediate rejection of new work, deferred owned-resource closure during
+an in-flight suspend operation, idempotent close, and stale document/session version rejection.
