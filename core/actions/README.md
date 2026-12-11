@@ -24,3 +24,19 @@
 ## 文档状态
 
 这些文档是目标设计与实施约束，不代表所有目标 API 已经实现。当前代码范围、缺口与验证状态以 [实施路线图](./UNIFIED_ACTION_SYSTEM_ROADMAP.md) 和 [Core README](./core/README.md) 为准。源码地图会明确区分“当前存在”和“计划新增”；性能指标是待基准验证的工程门槛，不是未经测试的现有性能声明。
+
+
+## Compose Material 3 Renderer
+
+新 Compose Renderer 位于 `:core:actions:compose`，由 Android `:core:actions` 模块通过 API 依赖暴露。Renderer 只消费 Core 的 ActionDefinition、ActionState、ActionTreeSnapshot 和 typed result，不在 Composable 中解析业务 Handler，也不拥有长期任务生命周期。
+
+当前已提交的组件包括：
+
+- ActionTheme、ActionButton、ActionIconButton、ActionListItem
+- ActionToolbar、ActionDropdownMenu、ActionContextMenu、ActionSelectionToolbar
+- ActionNavigationRail、ActionCommandPalette、ActionDialog、ActionConfirmationDialog、ActionBottomSheet
+- ActionIconContent 图标 resolver contract、ActionInvoker Dispatcher bridge
+
+图标资源由宿主实现 `ActionIconContent`；动作调用通过 `ActionInvoker` 或宿主提供的 Dispatcher callback。任务 owner 必须由 Project/Editor/Host 生命周期创建和关闭，不能由短暂菜单或 Dialog composition 拥有。
+
+该模块仍在 Phase 7 实施中。Android 编译、instrumentation、键盘/鼠标/触控、RTL/fontScale、TalkBack、IME、reduced-motion、窗口边界和生命周期验证完成前，不视为验收完成。
