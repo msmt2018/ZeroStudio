@@ -15,13 +15,21 @@ public class EventTopic<T : Event>(
   }
 
   override fun equals(other: Any?): Boolean =
-    other is EventTopic<*> && id == other.id && eventClass == other.eventClass && schemaVersion == other.schemaVersion
+    other is EventTopic<*> &&
+      id == other.id &&
+      eventClass == other.eventClass &&
+      schemaVersion == other.schemaVersion
 
-  override fun hashCode(): Int = 31 * (31 * id.hashCode() + eventClass.hashCode()) + schemaVersion
-  override fun toString(): String = "EventTopic(id=$id, eventClass=${eventClass.name}, schemaVersion=$schemaVersion)"
+  override fun hashCode(): Int =
+    31 * (31 * id.hashCode() + eventClass.hashCode()) + schemaVersion
+
+  override fun toString(): String =
+    "EventTopic(id=$id, eventClass=${eventClass.name}, schemaVersion=$schemaVersion)"
 
   public companion object {
-    public inline fun <reified T : Event> of(id: String): EventTopic<T> =
-      EventTopic(id, T::class.java)
+    public inline fun <reified T : Event> of(
+      id: String,
+      schemaVersion: Int = 1,
+    ): EventTopic<T> = EventTopic(id, T::class.java, schemaVersion)
   }
 }
