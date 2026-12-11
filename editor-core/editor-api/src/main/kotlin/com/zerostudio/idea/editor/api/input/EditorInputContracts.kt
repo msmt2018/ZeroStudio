@@ -146,6 +146,7 @@ sealed interface EditorInputEvent {
     override val source: InputSource = InputSource.POINTER,
   ) : EditorInputEvent {
     init {
+      require(pointerId >= 0L) { "pointerId must be non-negative" }
       require(xPx.isFinite() && yPx.isFinite()) { "Pointer coordinates must be finite" }
     }
   }
@@ -158,6 +159,7 @@ sealed interface EditorInputEvent {
     override val source: InputSource = InputSource.POINTER,
   ) : EditorInputEvent {
     init {
+      require(pointerId >= 0L) { "pointerId must be non-negative" }
       require(xPx.isFinite() && yPx.isFinite()) { "Pointer coordinates must be finite" }
     }
   }
