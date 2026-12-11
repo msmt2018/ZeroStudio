@@ -214,7 +214,7 @@ class DefaultEditorFacade(
       return isValidOffset(snapshot, range.start, allowColumnEqual, encoding) &&
         isValidOffset(snapshot, range.end, allowColumnEqual, encoding)
     } finally {
-      snapshot.close()
+      releaseSnapshot(snapshot)
     }
   }
 
@@ -226,7 +226,7 @@ class DefaultEditorFacade(
     try {
       return isValidCoordinate(snapshot, position, allowColumnEqual)
     } finally {
-      snapshot.close()
+      releaseSnapshot(snapshot)
     }
   }
 
@@ -235,7 +235,7 @@ class DefaultEditorFacade(
     try {
       return line >= 0L && line < snapshot.lineCount
     } finally {
-      snapshot.close()
+      releaseSnapshot(snapshot)
     }
   }
 
@@ -247,7 +247,7 @@ class DefaultEditorFacade(
     try {
       return countColumns(snapshot, line, encoding)
     } finally {
-      snapshot.close()
+      releaseSnapshot(snapshot)
     }
   }
 
@@ -279,7 +279,7 @@ class DefaultEditorFacade(
       ensureApplied(result)
       return insertionLine
     } finally {
-      snapshot.close()
+      releaseSnapshot(snapshot)
     }
   }
 
@@ -299,7 +299,7 @@ class DefaultEditorFacade(
       )
       ensureApplied(result)
     } finally {
-      snapshot.close()
+      releaseSnapshot(snapshot)
     }
   }
 
@@ -310,7 +310,7 @@ class DefaultEditorFacade(
       val current = requireSessionVersion(snapshot).cursor
       session.updateCursors(current.move(current.primaryCursorId, end))
     } finally {
-      snapshot.close()
+      releaseSnapshot(snapshot)
     }
   }
 
