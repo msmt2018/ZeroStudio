@@ -55,7 +55,7 @@ data class EditorNewlineEdit(
       "Cursor offset cannot split a UTF-16 surrogate pair"
     }
     require(!(cursorUtf16Offset > 0 && cursorUtf16Offset < text.length &&
-      text[cursorUtf16Offset - 1] == '\\r' && text[cursorUtf16Offset] == '\\n')) {
+      text[cursorUtf16Offset - 1] == '\r' && text[cursorUtf16Offset] == '\n')) {
       "Cursor offset cannot split a CRLF line terminator"
     }
   }
