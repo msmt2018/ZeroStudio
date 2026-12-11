@@ -180,6 +180,16 @@ class InMemoryEventBusTest {
       DeliveryResult.Rejected(RejectionReason.CLOSED),
       bus.tryPublish(topic, Signal(2), metadata(scope)),
     )
+
+    val mismatchedTopic = EventTopic.of<Signal>("test.closed-schema", schemaVersion = 2)
+    assertEquals(
+      DeliveryResult.Rejected(RejectionReason.CLOSED),
+      bus.publish(mismatchedTopic, Signal(3), metadata(scope)),
+    )
+    assertEquals(
+      DeliveryResult.Rejected(RejectionReason.CLOSED),
+      bus.tryPublish(mismatchedTopic, Signal(4), metadata(scope)),
+    )
     try {
       bus.events(topic, scope).collect { }
       throw AssertionError("Expected collection on a closed bus to fail")
