@@ -81,18 +81,17 @@ class ComponentCatalogTest {
             composeBom = "2026.11.01",
             material3 = "1.5.0",
         )
-        val entry = MaterialComponentCatalog.standard(
-            version.copy(material3Adaptive = SemanticVersion.parse("1.3.0")),
-        ).entries.first()
+        val completeVersion = version.copy(material3Adaptive = SemanticVersion.parse("1.3.0"))
+        val entry = MaterialComponentCatalog.standard(completeVersion).entries.first()
 
         assertThrows(IllegalArgumentException::class.java) {
             MaterialComponentCatalog.create(listOf(entry, entry))
         }
         assertThrows(IllegalArgumentException::class.java) {
-            MaterialComponentCatalog.standard(version).search("  ")
+            MaterialComponentCatalog.standard(completeVersion).search("  ")
         }
         assertThrows(IllegalArgumentException::class.java) {
-            MaterialComponentCatalog.standard(version).find(MaterialComponentId("material3.button"))
+            MaterialComponentCatalog.standard(completeVersion).find(MaterialComponentId("material3.button"))
                 ?.let { existing ->
                     MaterialComponentDescriptor(
                         id = existing.id,
@@ -100,7 +99,7 @@ class ComponentCatalogTest {
                         displayName = existing.displayName,
                         artifact = existing.artifact,
                         apiNames = listOf(""),
-                        version = version,
+                        version = completeVersion,
                         stability = existing.stability,
                         status = existing.status,
                         validation = existing.validation,
