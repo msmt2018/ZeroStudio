@@ -97,12 +97,13 @@ It also adds `DocumentLifecycleContractTest` and `DocumentFragmentContractTest`.
 ## Document model — coordinate and revision foundation
 
 **Branch:** `feat/document-model-coordinate-bridge`  
-**Base:** `main` at `928c05912d364185c7e74e0cf035f2355bdfc3ec`.
+**PR:** [#616](https://github.com/msmt2018/ZeroStudio/pull/616), draft, base `main`.  
+**Branch creation base:** `928c05912d364185c7e74e0cf035f2355bdfc3ec`.
 
 Production sources added:
 
 - `document-model/DocumentCoordinateBridge.kt`: version-bound bidirectional conversion between canonical UTF-8 byte offsets and Piece Tree UTF-16 offsets, plus explicit UTF-8/16/32 line-column conversion. Scalar, surrogate-pair, CRLF and stale-index checks delegate to the Piece Tree coordinate index.
-- `document-model/DocumentRevisionState.kt`: immutable document revision, generation, savepoint and external-change state transitions. Older asynchronous save completions cannot move the savepoint backwards; stale external observations/acknowledgements cannot overwrite newer state; reload advances the logical version.
+- `document-model/DocumentRevisionState.kt`: immutable document revision, generation, savepoint and external-change state transitions. Savepoints use opaque HistoryPosition identities rather than document versions, so undo/redo can return to a saved state; older asynchronous save completions cannot move the savepoint backwards; stale external observations/acknowledgements cannot overwrite newer state; reload advances the logical version.
 
 Tests added:
 
