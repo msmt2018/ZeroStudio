@@ -213,10 +213,6 @@ class WorkspaceEditPreview(
   val affectedResources: Set<String> = immutableSet(affectedResources)
   val warnings: List<String> = immutableList(warnings)
 
-  init {
-    require(title.isNotBlank()) { "Workspace edit preview title must not be blank" }
-    require(changeCount >= 0) { "changeCount must be non-negative" }
-  }
 
   operator fun component1() = title
   operator fun component2() = affectedDocuments
@@ -315,12 +311,6 @@ class RefactoringPreview(
   val affectedDocuments: Set<DocumentId> = immutableSet(affectedDocuments)
   val warnings: List<String> = immutableList(warnings)
 
-  init {
-    require(title.isNotBlank()) { "Refactoring title must not be blank" }
-    require(confidence == null || confidence.isFinite() && confidence in 0f..1f) {
-      "confidence must be null or between 0 and 1"
-    }
-  }
 
   operator fun component1() = title
   operator fun component2() = affectedDocuments
