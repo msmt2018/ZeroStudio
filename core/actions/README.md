@@ -9,7 +9,8 @@
 | [统一架构设计](./UNIFIED_ACTION_SYSTEM_ARCHITECTURE.md) | 分层架构、核心契约、菜单/导航/Compose Host、主题样式、UX 动效、运行时、稳定性与性能 |
 | [源码文件地图](./UNIFIED_ACTION_SYSTEM_SOURCE_MAP.md) | 当前源码入口、调用方地图、目标包结构、文件职责、迁移映射 |
 | [实施路线图与验收标准](./UNIFIED_ACTION_SYSTEM_ROADMAP.md) | 阶段、依赖顺序、测试矩阵、性能基准和完成门槛 |
-| [Material 3 组件目录与模板库](./MATERIAL3_COMPONENT_CATALOG_AND_TEMPLATES.md) | 官方 Material 3 控件族、Action 组件、菜单/工具视图模板、样例画廊和版本治理 |\n| [现状源码评审](./CORE_ACTIONS_REVIEW.md) | 当前 main 分支旧实现的静态评审与风险记录 |
+| [Material 3 组件目录与模板库](./MATERIAL3_COMPONENT_CATALOG_AND_TEMPLATES.md) | 官方 Material 3 控件族、Action 组件、菜单/工具视图模板、样例画廊和版本治理 |
+| [现状源码评审](./CORE_ACTIONS_REVIEW.md) | 当前 main 分支旧实现的静态评审与风险记录 |
 
 ## 目标与边界
 
