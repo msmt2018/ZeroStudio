@@ -335,3 +335,17 @@ Action Navigation 与页面 Destination 分离：Navigation 控件消费 Destina
 - [Migrate from Material 2 to Material 3](https://developer.android.com/develop/ui/compose/designsystems/material2-material3)
 
 官方组件清单是外部依赖的动态 API；本目录用于架构规划和选型索引，不能替代对应版本的官方 API Reference。
+
+
+## 13. Current implementation state
+
+The Compose module now contains the first production metadata catalogs:
+
+- `MaterialComponentVersion` parses strict semantic versions and the Compose BOM calendar version, and records the catalog API, Material 3, Material 3 Adaptive, and Material 3 Adaptive Navigation Suite versions independently.
+- `MaterialComponentCatalog` indexes official Material 3 and Compose UI component families by category, API name, artifact, API stability, dependency gate, lifecycle status, and validation status. It stores metadata only; it is not a runtime Action registry.
+- `ActionComponentCatalog` records the Action-aware Compose components that actually exist in this module, including their source paths, known instrumentation test paths, supported Action surfaces, presentation kinds, and Material component references.
+- `ComponentCatalogTest` covers version parsing/ordering, BOM calendar validation, duplicate IDs, search behavior, artifact-version gates, and catalog metadata invariants.
+
+The current Version Catalog declares Compose BOM `2026.11.01`, Material 3 `1.5.0`, and Material 3 Adaptive `1.3.0`. The Adaptive Navigation Suite is a separate artifact (`androidx.compose.material3:material3-adaptive-navigation-suite`); until its version is explicitly declared in the project Version Catalog, that catalog entry remains `planned`. See the [official NavigationSuiteScaffold API reference](https://developer.android.com/reference/kotlin/androidx/compose/material3/adaptive/navigationsuite/NavigationSuiteScaffold.composable) and [adaptive navigation setup](https://developer.android.com/develop/adaptive-apps/guides/build-adaptive-navigation).
+
+These files establish metadata discovery only. They do not constitute the Action Template Catalog, template implementations, Showcase/Gallery, or Phase 7 completion. The catalog test sources are present; CI execution remains a separate acceptance requirement.
