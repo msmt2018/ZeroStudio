@@ -5,12 +5,15 @@ import com.zerostudio.idea.editor.api.document.DocumentSaveHandler
 import com.zerostudio.idea.editor.api.document.EditApplyResult
 import com.zerostudio.idea.editor.api.document.EditTransaction
 import com.zerostudio.idea.editor.api.document.HistoryOperationResult
+import com.zerostudio.idea.editor.api.document.LargeDocumentPolicy
 import com.zerostudio.idea.editor.api.document.SaveResult
 import com.zerostudio.idea.editor.api.document.TextEdit
 import com.zerostudio.idea.editor.api.model.DocumentId
 import com.zerostudio.idea.editor.api.model.DocumentVersion
 import com.zerostudio.idea.editor.api.model.TextOffset
 import com.zerostudio.idea.editor.api.model.TextRange
+import java.io.ByteArrayOutputStream
+import java.nio.charset.StandardCharsets
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
@@ -146,6 +149,43 @@ class PieceTreeEditorDocumentTest {
       )
     } finally {
       snapshot.close()
+    }
+  }
+
+  @Test
+  fun largeDocumentAccessProvidesBoundedWindowsStreamingAndCacheControl() = runBlocking {
+    val document = PieceTreeEditorDocument(
+      id = DocumentId("large-document-access"),
+      storage = PieceTreeDocumentBuffer.fromText("A😀é\\nZ"),
+      saveHandler = DocumentSaveHandler { SaveResult.Saved(it.version) },
+      policy = LargeDocumentPolicy(
+        pageSizeBytes = 4,
+        maxCachedPageBytes = 8,
+        maxReadWindowBytes = 5,
+      ),
+    )
+    try {
+      val range = TextRange(TextOffset(0), TextOffset(document.byteLength))
+      val window = document.readWindow(range)
+      assertEquals("A😀", window.text)
+      assertEquals(5L, window.actualRange.length)
+      assertFalse(window.isComplete)
+
+      val stats = document.storageStatistics()
+      assertEquals(document.byteLength, stats.logicalByteLength)
+      assertTrue(stats.cachedPageBytes > 0L)
+      assertTrue(stats.cachedPageCount > 0)
+
+      val output = ByteArrayOutputStream()
+      val writtenVersion = document.writeTo(output, StandardCharsets.UTF_8, includeBom = false)
+      assertEquals(document.version, writtenVersion)
+      assertEquals("A😀é\\nZ", output.toString(StandardCharsets.UTF_8.name()))
+
+      document.discardCachedPages()
+      assertEquals(0, document.storageStatistics().cachedPageCount)
+      assertFalse(document.compactIfNeeded())
+    } finally {
+      document.close()
     }
   }
 
