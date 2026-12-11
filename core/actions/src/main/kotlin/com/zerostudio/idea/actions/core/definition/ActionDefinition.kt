@@ -2,6 +2,7 @@ package com.zerostudio.idea.actions.core.definition
 
 import com.zerostudio.idea.actions.core.context.ActionContextSnapshot
 import com.zerostudio.idea.actions.core.context.ActionValue
+import com.zerostudio.idea.actions.core.identity.ActionContextId
 import com.zerostudio.idea.actions.core.identity.ActionGroupId
 import com.zerostudio.idea.actions.core.identity.ActionId
 import com.zerostudio.idea.actions.core.identity.ActionInvocationId
@@ -62,6 +63,9 @@ class ActionDefinition(
         return result
     }
 }
+
+/** State identity is isolated by both action and execution context. */
+data class ActionStateKey(val actionId: ActionId, val contextId: ActionContextId)
 
 /** Context-derived state. It is never written back into ActionDefinition. */
 data class ActionState(
