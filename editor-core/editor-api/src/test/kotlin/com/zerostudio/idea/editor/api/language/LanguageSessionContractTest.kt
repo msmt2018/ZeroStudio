@@ -124,15 +124,15 @@ class LanguageSessionContractTest {
   }
 
   @Test
-  fun syntaxProviderMustSupportItsSessionDescriptor() {
+  fun providerApplicabilityIsSeparateFromCapabilityPresence() {
     val session = TestSession(
       capabilities = LanguageCapabilities(syntaxHighlighting = true),
       syntaxHighlightProvider = testSyntaxProvider(supports = false),
     )
 
-    assertThrows(LanguageCapabilityContractException::class.java) {
-      session.validateCapabilityContract()
-    }
+    // A shared provider may be attached but not serve this language. The syntax router reports
+    // Unavailable for that descriptor; the capability/provider presence contract remains valid.
+    session.validateCapabilityContract()
   }
 
   @Test
