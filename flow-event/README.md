@@ -6,7 +6,7 @@ This directory contains the planned Kotlin Flow event infrastructure. Module cre
 
 - **P0 legacy-system audit:** tracked in [PR #593](https://github.com/msmt2018/ZeroStudio/pull/593). The audit still has outstanding exhaustive local scan, lifecycle runtime verification, and build-baseline tasks.
 - **P1 core:** typed topic identity, event metadata/envelope, publisher/subscriber contracts, delivery result and buffer policy, and a scope-partitioned in-memory SharedFlow implementation are under development in the dedicated feature branch.
-- **P1 contract tests added:** scope isolation, multi-collector broadcast, rendezvous and full-buffer rejection, closed-bus publish rejection, collector cancellation/subscription-count cleanup, active collector completion on close, release of a publisher suspended by a slow collector, concurrent-publisher ordering and contiguous per-partition sequences. These tests are not claimed as executed until CI/build evidence is attached.
+- **P1 contract tests added:** scope isolation, multi-collector broadcast, rendezvous and full-buffer rejection, closed-bus publish rejection, collector cancellation/subscription-count cleanup, active upstream completion on close, release of a publisher suspended by a slow downstream collector, concurrent-publisher ordering and contiguous per-partition sequences. These tests are not claimed as executed until CI/build evidence is attached.
 - **Not implemented:** durable storage, acknowledgements, retry, replay, persistent journal, Android lifecycle/Compose adapters, business-domain contracts, legacy EventBus migration, diagnostics/benchmark modules.
 
 ## Core semantics
@@ -19,7 +19,7 @@ Collectors in one `(topic, scope)` partition share a buffer. This is not per-sub
 
 ## Build and verification
 
-Run the repository's configured Gradle tasks for the module, for example:
+The dedicated [Flow Event Validation workflow](../.github/workflows/flow-event-validation.yml) runs the module's `test` and `check` tasks for changes under this directory. Run the same repository-configured Gradle tasks locally:
 
 ```shell
 ./gradlew :flow-event:flow-event-core:test
