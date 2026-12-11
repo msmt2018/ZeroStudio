@@ -42,6 +42,9 @@ class ActionRegistration internal constructor(
 class DuplicateActionException(id: ActionId) :
     IllegalStateException("Action '${id.value}' is already registered")
 
+class MissingActionException(id: ActionId) :
+    NoSuchElementException("Action '${id.value}' is not registered")
+
 /** Thread-safe registry with atomic writes and immutable read snapshots. */
 interface ActionRegistry {
     val version: Long
@@ -76,10 +79,11 @@ class DefaultActionRegistry : ActionRegistry {
         handler: ActionHandler
     ): ActionRegistration = synchronized(lock) {
         if (entries.containsKey(definition.id)) throw DuplicateActionException(definition.id)
-        val token = ++nextToken
+        nextToken = Math.incrementExact(nextToken)
+        val token = nextToken
         entries[definition.id] = RegisteredAction(definition, handler)
         registrationTokens[definition.id] = token
-        currentVersion++
+        currentVersion = Math.incrementExact(currentVersion)
         registration(definition.id, token)
     }
 
