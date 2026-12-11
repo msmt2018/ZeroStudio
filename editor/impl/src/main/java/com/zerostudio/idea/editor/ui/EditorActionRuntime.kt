@@ -138,7 +138,7 @@ private class EditorSessionClipboardGateway(
       "The editor session is no longer available",
       retryable = true,
     )
-    if (editor.isReleased || !editor.isAttachedToWindow || !editor.isEnabled) {
+    if (editor.isReleased || !editor.isAttachedToWindow) {
       return@withContext failure(
         "editor.clipboard.editor_unavailable",
         "The editor is no longer available for clipboard operations",
