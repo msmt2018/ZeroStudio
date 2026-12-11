@@ -746,9 +746,10 @@ include(
 - 总体架构、18 个业务域、模块职责和源码地图已形成基线。
 - P0 已完成 GitHub 代码索引层面的初步盘点，发现 Greenrobot EventBus、Sora EventManager、ChatAI AppEventBus、ProjectFlowBus、ViewModel 局部 Effect Flow 和构建服务 Listener 等并存机制。
 - P0 详细审计记录见 `flow-event/audit/P0_EVENTBUS_AUDIT.md`。该报告明确列出已发现调用点、事件契约、线程语义和风险，并保留本地全仓 grep、逐订阅者生命周期核验、构建验证等未完成项。
-- 尚未创建正式 flow-event Kotlin 模块、迁移业务或删除旧系统。
+- `flow-event-core` 已在专属分支和 Draft PR #597 建立 Kotlin/JVM 实现；当前覆盖 P1 Core 的类型化 Topic/Envelope、精确 Scope 分区广播、背压、订阅生命周期及层级 Scope 基础模型。该实现尚未完成 CI 验收、主线同步与合并，因此不能视为 P1 已完成或可用于业务迁移。
+- 尚未迁移旧业务，也未删除旧 EventBus 或其他并存事件系统。
 
-下一步顺序：关闭 P0 剩余本地审计项 → 核实 Gradle/Version Catalog/Convention Plugins → P1 建立 core 最小可用实现 → P2 定义当前真实业务契约。不要先批量生成 18 个域的空事件类，也不要在 API 和可靠性语义未定之前迁移业务。
+下一步门槛：先关闭 P0 剩余本地审计项，并核实 Gradle/Version Catalog/Convention Plugins；P1 Draft 期间只补齐其源码地图和契约测试，不提前迁移业务。P0 关闭且 P1 完成 CI、主线同步和审查后，才进入 P2 定义当前真实业务契约。不要批量生成 18 个域的空事件类，也不要在 API 和可靠性语义未定之前迁移业务。
 
 
 ## 14. 专属开发分支与 Pull Request 规范
