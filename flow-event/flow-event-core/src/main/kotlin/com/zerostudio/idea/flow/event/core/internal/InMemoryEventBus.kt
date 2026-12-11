@@ -28,7 +28,7 @@ public class InMemoryEventBus(
   private val bufferPolicy: BufferPolicy = BufferPolicy.Bounded,
 ) : EventPublisher, EventSubscriber, AutoCloseable {
   private val closed = AtomicBoolean(false)
-  private val streams = ConcurrentHashMap<String, TopicStream<*>>()
+  private val schemas = ConcurrentHashMap<String, Class<out Event>>()\n  private val streams = ConcurrentHashMap<TopicScopeKey, TopicStream<*>>()
 
   override suspend fun <T : Event> publish(
     topic: EventTopic<T>,
@@ -70,17 +70,23 @@ public class InMemoryEventBus(
       }
   }
 
-  /** Current collector count for operational assertions; it is not a processing acknowledgement. */\n  public fun <T : Event> subscriberCount(topic: EventTopic<T>): Int = streamFor(topic).flow.subscriptionCount.value\n\n  override fun close() {
-    if (closed.compareAndSet(false, true)) streams.clear()
+  /** Current collector count for operational assertions; it is not a processing acknowledgement. */\n  public fun <T : Event> subscriberCount(topic: EventTopic<T>, scopeId: ScopeId): Int =\n    streamFor(topic, scopeId).flow.subscriptionCount.value\n\n  override fun close() {
+    if (closed.compareAndSet(false, true)) {\n      streams.clear()\n      schemas.clear()\n    }
   }
 
-  private fun <T : Event> streamFor(topic: EventTopic<T>): TopicStream<T> {
+  private fun <T : Event> streamFor(topic: EventTopic<T>, scopeId: ScopeId): TopicStream<T> {
     check(!closed.get()) { "Event bus is closed" }
-    val existing = streams[topic.id]
+    val registeredClass = schemas.putIfAbsent(topic.id, topic.eventClass)
+    require(registeredClass == null || registeredClass == topic.eventClass) {
+      "Topic id '${topic.id}' is already registered for ${registeredClass?.name}, " +
+        "not ${topic.eventClass.name}"
+    }
+    val key = TopicScopeKey(topic.id, scopeId)
+    val existing = streams[key]
     if (existing != null) {
       require(existing.eventClass == topic.eventClass) {
         "Topic id '${topic.id}' is already registered for ${existing.eventClass.name}, " +
-          "not ${topic.eventClass.name}"
+          "not ${topic.eventClass.name}
       }
       @Suppress("UNCHECKED_CAST")
       return existing as TopicStream<T>
@@ -90,7 +96,7 @@ public class InMemoryEventBus(
       extraBufferCapacity = bufferPolicy.capacity,
       onBufferOverflow = bufferPolicy.overflow,
     ))
-    val winner = streams.putIfAbsent(topic.id, created) ?: created
+    val winner = streams.putIfAbsent(key, created) ?: created
     require(winner.eventClass == topic.eventClass) {
       "Topic id '${topic.id}' is already registered for ${winner.eventClass.name}, " +
         "not ${topic.eventClass.name}"
@@ -99,8 +105,5 @@ public class InMemoryEventBus(
     return winner as TopicStream<T>
   }
 
-  private class TopicStream<T : Event>(
-    val eventClass: Class<T>,
-    val flow: MutableSharedFlow<EventEnvelope<T>>,
-  )
-}
+  private data class TopicScopeKey(val topicId: String, val scopeId: ScopeId)
+
