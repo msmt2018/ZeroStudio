@@ -73,7 +73,11 @@
 | .../tree/ActionTreeNode.kt | Action、Group、Submenu、Separator、Header 节点 | 已实现 |
 | .../tree/ActionTreeDefinition.kt | 不可变树定义与 NodeId 唯一性校验 | 已实现 |
 | .../tree/ActionTreeSnapshot.kt | 带状态与上下文版本的不可变解析结果 | 已实现 |
-| .../tree/ActionTreeResolver.kt | 有界并发 evaluate、错误隔离、可见性/启用状态与分隔符规范化 | 已实现 |
+| .../tree/ActionTreeResolver.kt | 有界并发 evaluate、错误隔离、状态聚合、revision cache、动态组展开 | 已实现 |
+| .../tree/ActionDynamicGroupProvider.kt | 分页动态组 provider、请求/结果与失败契约 | 已实现 |
+| .../tree/ActionDynamicGroupRegistry.kt | 版本化动态组 Provider 注册表 | 已实现 |
+| .../tree/ActionTreeNode.kt | DynamicGroupNode、Continuation、页大小限制 | 已实现 |
+| .../tree/ActionTreeResolverTest.kt | 静态树、缓存安全、动态组分页/循环/缺失 Provider 测试 | 已创建，待执行 |
 | .../tree/ActionTreeResolverTest.kt | 树排序、重复动作、隐藏节点、失败隔离测试 | 已创建，待执行 |
 
 | .../execution/ActionExecutionPolicy.kt | Main/CPU/IO/继承/Serial 调度与 DROP/JOIN/REPLACE/QUEUE/PARALLEL 策略 | 已实现 |
