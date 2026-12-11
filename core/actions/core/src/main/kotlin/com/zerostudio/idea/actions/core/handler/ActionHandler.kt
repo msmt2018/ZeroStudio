@@ -6,7 +6,13 @@ import com.zerostudio.idea.actions.core.model.ActionDefinition
 import com.zerostudio.idea.actions.core.result.ActionResult
 import com.zerostudio.idea.actions.core.state.ActionState
 
-/** Handler implementations must not retain Activity, Fragment, View or Compose host instances. */
+/**
+ * Immutable action metadata plus a handler whose methods are safe to invoke concurrently.
+ *
+ * evaluate() must be observational: it derives state from the supplied context and services
+ * without mutating the ActionDefinition or retaining UI state. It may suspend, and must propagate
+ * CancellationException. Implementations must not retain Activity, Fragment, View or Compose hosts.
+ */
 interface ActionHandler {
   val definition: ActionDefinition
   suspend fun evaluate(context: ActionContext): ActionState
