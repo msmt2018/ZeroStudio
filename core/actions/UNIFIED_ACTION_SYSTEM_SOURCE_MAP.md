@@ -148,7 +148,7 @@ core/actions/compose/
 | `ActionDropdownMenu.kt` | 分组、子菜单、动态分页、菜单锚点偏移和执行后关闭 | 已写入，待 UI 验证 |
 | `ActionContextMenu.kt` | 指针偏移锚定的上下文菜单 | 已写入，待 UI 验证 |
 | `ActionSelectionToolbar.kt` | Selection surface 的工具栏适配 | 已写入，待 UI 验证 |
-| `DispatchedActionSelectionToolbar.kt` | 将 Selection Toolbar 的动作点击直接送入显式 `ActionInvoker`/Dispatcher，并向宿主返回 Started/Joined/Dropped/Replaced/Rejected 准入结果 | 已写入；待 Compose 编译和宿主集成验证 |
+| `DispatchedActionSelectionToolbar.kt` | Selection Toolbar 将动作节点交给 Editor Runtime 的 `invoke` 边界，返回 Started/Joined/Dropped/Replaced/Rejected 准入结果；宿主可在 Dispatcher 前拒绝旧 Snapshot 定义 | 已写入；待 Compose 编译和宿主集成验证 |
 | `ActionNavigationRail.kt` | Navigation surface 的 Material3 Rail 适配 | 已写入，待 UI 验证 |
 | `ActionCommandPalette.kt` | context/tree/registry/provider revision 感知的多词搜索与限量结果 | 已写入，待 UI 验证 |
 | `ActionCommandPaletteTest.kt` | 多词匹配 title/keywords 并排除非匹配项 | 已写入；CI 暴露无效的 `assertExists` / `onNode` 显式导入，已移除错误导入并使用 Compose test rule 成员 API；待重新编译验证 |
@@ -489,7 +489,7 @@ ActionTreeDefinition ----------> ActionTreeResolver
 | `core/actions/core/src/main/kotlin/com/zerostudio/idea/actions/core/feature/editor/EditorTextClipboardActionProvider.kt` | 通过不可变 ActionDefinition、ActionHandler、ActionContext 与注入式 EditorTextClipboardGateway 提供 Copy/Cut/Paste；状态按 editor context 解析；执行委托给宿主并返回 typed ActionResult | Core Provider 已实现；JVM 测试待 CI 验证 |
 | `core/actions/core/src/test/kotlin/com/zerostudio/idea/actions/core/feature/editor/EditorTextClipboardActionProviderTest.kt` | 验证稳定 ID/顺序、只读与不可用状态、Context revision、typed dispatch 和取消传播 | 已写入，待 CI 执行 |
 
-本批次替换目标为旧 `core/app/.../actions/editor/CopyAction.kt`、`CutAction.kt`、`PasteAction.kt`；旧注册入口 `EditorActivityActions.kt` 和旧 `EditorActionsMenu` 调用链尚未切换，因此旧文件暂时仍是未迁移业务源码，不是新 Core 的兼容入口。宿主 Gateway、编辑器会话级 Provider 注册和 ActionContext 构造已在本轮落地；Compose Selection Toolbar 的 Dispatcher 绑定组件已落地；Editor Runtime 已提供 `resolveClipboardActions()` 与 `invoker`。应用页面尚未实际持有该 Runtime 并绘制新 Toolbar，旧菜单/事件入口仍待整体替换。旧文件必须在新 UI 调用链完成回归后直接删除；不得把旧 `ActionData` 或 `BaseEditorAction` 包装进 Gateway。
+本批次替换目标为旧 `core/app/.../actions/editor/CopyAction.kt`、`CutAction.kt`、`PasteAction.kt`；旧注册入口 `EditorActivityActions.kt` 和旧 `EditorActionsMenu` 调用链尚未切换，因此旧文件暂时仍是未迁移业务源码，不是新 Core 的兼容入口。宿主 Gateway、编辑器会话级 Provider 注册和 ActionContext 构造已在本轮落地；Compose Selection Toolbar 的 Runtime 调用绑定组件已落地；Editor Runtime 已提供 `resolveClipboardActions()`、`invoker` 和带注册定义校验的 `invoke()`。应用页面尚未实际持有该 Runtime 并绘制新 Toolbar，旧菜单/事件入口仍待整体替换。旧文件必须在新 UI 调用链完成回归后直接删除；不得把旧 `ActionData` 或 `BaseEditorAction` 包装进 Gateway。
 
 
 ## 10. Phase 8 — Editor Clipboard Provider 实际文件地图
