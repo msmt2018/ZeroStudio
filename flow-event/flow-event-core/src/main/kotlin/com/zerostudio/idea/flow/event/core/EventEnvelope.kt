@@ -26,8 +26,5 @@ data class EventEnvelope<T : Event>(
         require(sourceId == null || sourceId.isNotBlank()) {
             "sourceId must be null or non-blank"
         }
-        require(topic.eventType.isInstance(event)) {
-            "Payload type ${event::class.qualifiedName} does not match topic ${topic.eventType.qualifiedName}"
-        }
     }
 }
