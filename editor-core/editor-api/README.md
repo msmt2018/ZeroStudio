@@ -362,3 +362,12 @@ Configuration validation is part of the public value contract: `tabWidth`, `font
 ## Search, diff, decoration and folding DTO ownership
 
 `SearchMatch.captures` and `DocumentDiff.hunks` are immutable snapshots preserving provider order. `EditorDecoration.metadata` is an insertion-ordered immutable map; decoration identifiers and metadata keys must be non-blank. `FoldRegion` requires a non-blank stable identifier, a non-empty placeholder and a non-blank optional kind. These DTO guarantees preserve data-class-like destructuring, `copy`, equality and hash-code behavior where collection ownership required explicit classes. A DTO's document/version fields do not independently prove range bounds or freshness: consumers must validate against the exact document snapshot before applying or presenting stale-sensitive results.
+
+## Snippet, keymap, inlay hint and code lens contracts
+
+Snippet definitions own immutable snapshots of language IDs and placeholder variables. Variable choices preserve provider order; snippet bodies are retained verbatim so tab-stop syntax, whitespace and line endings are not normalized by the API. Snippet and variable identifiers must be non-blank, choices must be unique, and variable names must be unique within one definition.
+
+Key bindings own an immutable modifier set and require non-blank command/key identifiers. Binding list order remains provider-defined; conflict resolution is intentionally left to the host keymap runtime. Code lenses own immutable ordered argument snapshots; argument strings remain opaque payloads for the registered command handler.
+
+Inlay hints and code lenses are scoped to the exact document version passed to their provider request. Providers must return results ordered by offset/range and consumers must discard results after the document version changes. The DTOs do not own a document snapshot, so document bounds, cross-document identity and stale-result validation remain responsibilities of the provider/host execution boundary. Provider result-list snapshotting and duplicate provider-ID handling are not claimed as implemented by these DTO changes.
+
