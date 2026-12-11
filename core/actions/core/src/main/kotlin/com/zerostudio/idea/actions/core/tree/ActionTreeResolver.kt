@@ -2,6 +2,7 @@ package com.zerostudio.idea.actions.core.tree
 
 import com.zerostudio.idea.actions.core.context.ActionContext
 import com.zerostudio.idea.actions.core.handler.ActionHandler
+import com.zerostudio.idea.actions.core.model.ActionDefinition
 import com.zerostudio.idea.actions.core.model.ActionId
 import com.zerostudio.idea.actions.core.registry.RegistrySnapshot
 import com.zerostudio.idea.actions.core.state.ActionState
@@ -38,20 +39,21 @@ class ActionTreeResolver(
     collectActionIds(definition.children, actionIds)
 
     val failures = ConcurrentHashMap<ActionId, ActionEvaluationFailure>()
-    val states = actionIds.map { actionId ->
+    val outcomes = actionIds.map { actionId ->
       async(evaluationDispatcher) {
-        actionId to evaluationSemaphore.withPermit {
-          val registered = registry[actionId]
-          if (registered == null) {
-            null
-          } else {
-            evaluateSafely(actionId, registered.handler, context, failures)
+        val registered = registry[actionId]
+        val evaluated = if (registered == null) {
+          null
+        } else {
+          evaluationSemaphore.withPermit {
+            evaluateSafely(actionId, registered.definition, registered.handler, context, failures)
           }
         }
+        actionId to evaluated
       }
     }.awaitAll().toMap()
 
-    val resolved = resolveNodes(definition.children, states)
+    val resolved = resolveNodes(definition.children, outcomes)
     ActionTreeSnapshot(
       treeId = definition.id,
       contextId = context.id,
@@ -64,12 +66,13 @@ class ActionTreeResolver(
 
   private suspend fun evaluateSafely(
     actionId: ActionId,
+    actionDefinition: ActionDefinition,
     handler: ActionHandler,
     context: ActionContext,
     failures: MutableMap<ActionId, ActionEvaluationFailure>,
-  ): ActionState? =
+  ): EvaluatedAction? =
     try {
-      handler.evaluate(context)
+      EvaluatedAction(actionDefinition, handler.evaluate(context))
     } catch (cancelled: CancellationException) {
       throw cancelled
     } catch (failure: Throwable) {
@@ -93,21 +96,26 @@ class ActionTreeResolver(
 
   private fun resolveNodes(
     nodes: List<ActionTreeNode>,
-    states: Map<ActionId, ActionState?>,
+    outcomes: Map<ActionId, EvaluatedAction?>,
   ): List<ResolvedActionTreeNode> {
     val result = ArrayList<ResolvedActionTreeNode>(nodes.size)
-    nodes.sortedWith(compareBy<ActionTreeNode> { it.order }.thenBy { it.id.value }).forEach { node ->
+    nodes.sortedWith(
+      compareBy<ActionTreeNode> { effectiveOrder(it, outcomes) }
+        .thenBy { it.id.value }
+    ).forEach { node ->
       when (node) {
         is ActionNode -> {
-          val state = states[node.actionId] ?: return@forEach
-          if (!state.visible) return@forEach
-          val registeredDefinition = currentDefinitions[node.actionId]
-          if (registeredDefinition != null) {
-            result += ResolvedActionTreeNode.Action(node.id, registeredDefinition, state, node.order)
-          }
+          val evaluated = outcomes[node.actionId] ?: return@forEach
+          if (!evaluated.state.visible) return@forEach
+          result += ResolvedActionTreeNode.Action(
+            node.id,
+            evaluated.definition,
+            evaluated.state,
+            node.order ?: evaluated.definition.order,
+          )
         }
         is GroupNode -> {
-          val children = resolveNodes(node.children, states)
+          val children = normalizeSeparators(resolveNodes(node.children, outcomes))
           val visible = when (node.visibilityPolicy) {
             GroupVisibilityPolicy.WHEN_ANY_CHILD_VISIBLE -> children.isNotEmpty()
             GroupVisibilityPolicy.ALWAYS -> true
@@ -117,26 +125,35 @@ class ActionTreeResolver(
           val enabledChildren = children.count(::isEnabledNode)
           val enabled = when (node.enabledPolicy) {
             GroupEnabledPolicy.WHEN_ANY_CHILD_ENABLED -> enabledChildren > 0
-            GroupEnabledPolicy.WHEN_ALL_CHILDREN_ENABLED -> children.isNotEmpty() && enabledChildren == children.size
+            GroupEnabledPolicy.WHEN_ALL_CHILDREN_ENABLED ->
+              children.isNotEmpty() && enabledChildren == children.size
             GroupEnabledPolicy.ALWAYS -> true
             GroupEnabledPolicy.NEVER -> false
           }
-          result += ResolvedActionTreeNode.Group(node.id, node.title, enabled, normalizeSeparators(children), node.order)
+          result += ResolvedActionTreeNode.Group(
+            node.id, node.title, enabled, children, node.order ?: 0,
+          )
         }
         is SubmenuNode -> {
-          val children = normalizeSeparators(resolveNodes(node.children, states))
+          val children = normalizeSeparators(resolveNodes(node.children, outcomes))
           if (children.isNotEmpty()) {
             result += ResolvedActionTreeNode.Submenu(
-              node.id, node.title, children.any(::isEnabledNode), children, node.order,
+              node.id, node.title, children.any(::isEnabledNode), children, node.order ?: 0,
             )
           }
         }
-        is SeparatorNode -> result += ResolvedActionTreeNode.Separator(node.id, node.order)
-        is HeaderNode -> result += ResolvedActionTreeNode.Header(node.id, node.title, node.order)
+        is SeparatorNode -> result += ResolvedActionTreeNode.Separator(node.id, node.order ?: 0)
+        is HeaderNode -> result += ResolvedActionTreeNode.Header(node.id, node.title, node.order ?: 0)
       }
     }
     return result
   }
+
+  private fun effectiveOrder(
+    node: ActionTreeNode,
+    outcomes: Map<ActionId, EvaluatedAction?>,
+  ): Int =
+    node.order ?: if (node is ActionNode) outcomes[node.actionId]?.definition?.order ?: 0 else 0
 
   private fun isEnabledNode(node: ResolvedActionTreeNode): Boolean =
     when (node) {
@@ -157,9 +174,14 @@ class ActionTreeResolver(
         result += node
       }
     }
-    while (result.lastOrNull() is ResolvedActionTreeNode.Separator) result.removeAt(result.lastIndex)
+    while (result.lastOrNull() is ResolvedActionTreeNode.Separator) {
+      result.removeAt(result.lastIndex)
+    }
     return result
   }
 
-  private lateinit var currentDefinitions: Map<ActionId, com.zerostudio.idea.actions.core.model.ActionDefinition>
+  private data class EvaluatedAction(
+    val definition: ActionDefinition,
+    val state: ActionState,
+  )
 }
