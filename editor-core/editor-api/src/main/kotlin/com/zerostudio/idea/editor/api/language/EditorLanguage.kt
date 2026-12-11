@@ -3,25 +3,75 @@ package com.zerostudio.idea.editor.api.language
 import com.zerostudio.idea.editor.api.model.DocumentVersion
 import com.zerostudio.idea.editor.api.model.TextRange
 import com.zerostudio.idea.editor.api.model.TextOffset
+import java.util.Collections
+import java.util.LinkedHashSet
+
+private fun immutableStringSet(values: Set<String>): Set<String> =
+  Collections.unmodifiableSet(LinkedHashSet(values))
 
 @JvmInline
 value class LanguageId(val value: String) {
   init { require(value.isNotBlank()) }
 }
 
-data class LanguageDescriptor(
+/**
+ * Stable language identity and discovery metadata.
+ *
+ * Extension, MIME-type and alias sets are defensively copied and exposed as unmodifiable
+ * snapshots. The class preserves the former data-class component/copy/value semantics.
+ */
+class LanguageDescriptor(
   val id: LanguageId,
   val displayName: String,
-  val fileExtensions: Set<String> = emptySet(),
-  val mimeTypes: Set<String> = emptySet(),
-  val aliases: Set<String> = emptySet(),
+  fileExtensions: Set<String> = emptySet(),
+  mimeTypes: Set<String> = emptySet(),
+  aliases: Set<String> = emptySet(),
 ) {
+  val fileExtensions: Set<String> = immutableStringSet(fileExtensions)
+  val mimeTypes: Set<String> = immutableStringSet(mimeTypes)
+  val aliases: Set<String> = immutableStringSet(aliases)
+
   init {
     require(displayName.isNotBlank())
-    require(fileExtensions.none { it.isBlank() })
-    require(mimeTypes.none { it.isBlank() })
-    require(aliases.none { it.isBlank() })
+    require(this.fileExtensions.none { it.isBlank() })
+    require(this.mimeTypes.none { it.isBlank() })
+    require(this.aliases.none { it.isBlank() })
   }
+
+  operator fun component1(): LanguageId = id
+  operator fun component2(): String = displayName
+  operator fun component3(): Set<String> = fileExtensions
+  operator fun component4(): Set<String> = mimeTypes
+  operator fun component5(): Set<String> = aliases
+
+  fun copy(
+    id: LanguageId = this.id,
+    displayName: String = this.displayName,
+    fileExtensions: Set<String> = this.fileExtensions,
+    mimeTypes: Set<String> = this.mimeTypes,
+    aliases: Set<String> = this.aliases,
+  ): LanguageDescriptor = LanguageDescriptor(id, displayName, fileExtensions, mimeTypes, aliases)
+
+  override fun equals(other: Any?): Boolean =
+    other is LanguageDescriptor &&
+      id == other.id &&
+      displayName == other.displayName &&
+      fileExtensions == other.fileExtensions &&
+      mimeTypes == other.mimeTypes &&
+      aliases == other.aliases
+
+  override fun hashCode(): Int {
+    var result = id.hashCode()
+    result = 31 * result + displayName.hashCode()
+    result = 31 * result + fileExtensions.hashCode()
+    result = 31 * result + mimeTypes.hashCode()
+    result = 31 * result + aliases.hashCode()
+    return result
+  }
+
+  override fun toString(): String =
+    "LanguageDescriptor(id=$id, displayName=$displayName, fileExtensions=$fileExtensions, " +
+      "mimeTypes=$mimeTypes, aliases=$aliases)"
 }
 
 data class LanguageCapabilities(
@@ -59,12 +109,42 @@ data class VersionedRange(
   val range: TextRange,
 )
 
-data class SyntaxToken(
+/**
+ * One syntax token emitted by a language provider.
+ *
+ * Modifiers are copied at construction and exposed as an unmodifiable snapshot so a provider
+ * cannot mutate a token after it has been published to rendering or analysis consumers.
+ */
+class SyntaxToken(
   val range: TextRange,
   val scope: String,
-  val modifiers: Set<String> = emptySet(),
+  modifiers: Set<String> = emptySet(),
 ) {
+  val modifiers: Set<String> = immutableStringSet(modifiers)
+
   init { require(scope.isNotBlank()) }
+
+  operator fun component1(): TextRange = range
+  operator fun component2(): String = scope
+  operator fun component3(): Set<String> = modifiers
+
+  fun copy(
+    range: TextRange = this.range,
+    scope: String = this.scope,
+    modifiers: Set<String> = this.modifiers,
+  ): SyntaxToken = SyntaxToken(range, scope, modifiers)
+
+  override fun equals(other: Any?): Boolean =
+    other is SyntaxToken && range == other.range && scope == other.scope && modifiers == other.modifiers
+
+  override fun hashCode(): Int {
+    var result = range.hashCode()
+    result = 31 * result + scope.hashCode()
+    result = 31 * result + modifiers.hashCode()
+    return result
+  }
+
+  override fun toString(): String = "SyntaxToken(range=$range, scope=$scope, modifiers=$modifiers)"
 }
 
 enum class CompletionInsertTextFormat { PLAIN_TEXT, SNIPPET }
@@ -118,19 +198,66 @@ data class DiagnosticRelatedInformation(
 
 enum class DiagnosticSeverity { ERROR, WARNING, INFORMATION, HINT }
 
-data class DocumentSymbol(
+/**
+ * Hierarchical document symbol.
+ *
+ * Children are copied into an unmodifiable list. Since DocumentSymbol instances are themselves
+ * immutable, this also makes the complete child graph stable after publication.
+ */
+class DocumentSymbol(
   val name: String,
   val kind: SymbolKind,
   val range: TextRange,
   val selectionRange: TextRange,
-  val children: List<DocumentSymbol> = emptyList(),
+  children: List<DocumentSymbol> = emptyList(),
   val detail: String? = null,
 ) {
+  val children: List<DocumentSymbol> = Collections.unmodifiableList(children.toList())
+
   init {
     require(name.isNotBlank())
     require(selectionRange.start.byteOffset >= range.start.byteOffset)
     require(selectionRange.end.byteOffset <= range.end.byteOffset)
   }
+
+  operator fun component1(): String = name
+  operator fun component2(): SymbolKind = kind
+  operator fun component3(): TextRange = range
+  operator fun component4(): TextRange = selectionRange
+  operator fun component5(): List<DocumentSymbol> = children
+  operator fun component6(): String? = detail
+
+  fun copy(
+    name: String = this.name,
+    kind: SymbolKind = this.kind,
+    range: TextRange = this.range,
+    selectionRange: TextRange = this.selectionRange,
+    children: List<DocumentSymbol> = this.children,
+    detail: String? = this.detail,
+  ): DocumentSymbol = DocumentSymbol(name, kind, range, selectionRange, children, detail)
+
+  override fun equals(other: Any?): Boolean =
+    other is DocumentSymbol &&
+      name == other.name &&
+      kind == other.kind &&
+      range == other.range &&
+      selectionRange == other.selectionRange &&
+      children == other.children &&
+      detail == other.detail
+
+  override fun hashCode(): Int {
+    var result = name.hashCode()
+    result = 31 * result + kind.hashCode()
+    result = 31 * result + range.hashCode()
+    result = 31 * result + selectionRange.hashCode()
+    result = 31 * result + children.hashCode()
+    result = 31 * result + (detail?.hashCode() ?: 0)
+    return result
+  }
+
+  override fun toString(): String =
+    "DocumentSymbol(name=$name, kind=$kind, range=$range, selectionRange=$selectionRange, " +
+      "children=$children, detail=$detail)"
 }
 
 enum class SymbolKind {
