@@ -36,8 +36,10 @@ their production APIs and tests are implemented.
 - Events are ephemeral: no persistence, replay, per-consumer acknowledgement, or retry is implied.
 - Cancelling a collection releases its registration. Closing the bus completes active upstream
   collections without cancelling caller-owned collection jobs.
-- A consumer exception terminates only that consumer's collection and is delivered to its owning
-  coroutine scope; it does not cancel sibling collectors or become a publisher-side exception.
+- `subscribeIn` gives each subscription a child `SupervisorJob`: an uncaught handler failure
+  terminates that subscription, is reported to the inherited `CoroutineExceptionHandler`, and does
+  not cancel the owner scope or sibling subscriptions. Direct `Flow.collect` calls retain normal
+  Kotlin structured-concurrency exception propagation.
 - Cancellation is never converted into a delivery result or swallowed by the bus. Publisher
   cancellation releases the partition publisher lock.
 
