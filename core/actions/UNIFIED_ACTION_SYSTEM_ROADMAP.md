@@ -1,6 +1,6 @@
 # Unified Action System — 实施路线图与验收标准
 
-> 当前状态：分阶段实施中；仅对源码与验证均有证据的阶段更新状态。当前实施分支：`refactor/actions-production-core`（PR #600）。  
+> 当前状态：分阶段实施中；PR #600 已合并至 `main`。仅对源码与验证均有证据的阶段更新状态。  
 > 基线：旧实现静态审查见 [CORE_ACTIONS_REVIEW.md](./CORE_ACTIONS_REVIEW.md)。
 
 ## 1. 实施原则
@@ -41,8 +41,8 @@
 | Phase 4 — Action Tree | **源码已实现；验收未完成** | Tree/Resolver/DynamicGroup 与测试源码已提交；当前 CI 测试、边界压力和真实 Feature 集成未完成。 |
 | Phase 5 — Navigation | **Core 契约已实现；Host 迁移未完成** | Destination/Registry/ScreenNavigator 等 JVM Core 已存在；Activity/Fragment/View/Compose/Dialog/Sheet Host adapters、实际页面迁移与恢复回归未完成。 |
 | Phase 6 — Presentation Tokens | **Token Core 已实现；完整验收未完成** | Renderer-neutral Material 3 tokens/resolver 已存在；主题/样式覆盖与各窗口、RTL、fontScale、高对比验证未完成。 |
-| Phase 7 — Compose Renderer | **部分实现；未完成** | 已有 Theme、Toolbar、Dropdown、Selection Toolbar、Rail、Palette、Dialog、BottomSheet 等组件；完整组件目录、模板、Gallery、无障碍/输入矩阵和 CI 验证未完成。 |
-| Phase 8 — Feature Migration | **Editor Clipboard 首批进行中** | Provider、Editor Runtime、Compose dispatched toolbar 绑定组件已写入；实际 Editor Compose 页面未接线，旧菜单/注册点/Copy-Cut-Paste 仍在。其他 Feature Provider 尚未迁移。 |
+| Phase 7 — Compose Renderer | **组件与目录元数据已实现；阶段未完成** | 已有 Theme、Toolbar、Dropdown、Selection Toolbar、Rail、Palette、Dialog、BottomSheet，以及 Material/Action Component Catalog；模板目录、Gallery、Drawer、Shortcut/Tooltip/Progress 和完整 UI/无障碍验收仍未完成。 |
+| Phase 8 — Feature Migration | **业务迁移未开始验收** | Core Editor Clipboard Provider 源码存在，但没有接入当前有效 Editor Host；历史 Editor Host 已废弃并排除在开发范围外。旧 Actions 调用链仍待迁移，其他 Feature Provider 尚未迁移。 |
 | Phase 9 — Legacy Retirement | **未开始** | 旧 ActionItem/ActionData/ActionsRegistry/Menu 及调用方仍存在；不得标记完成。 |
 | Phase 10 — Hardening | **未开始** | 尚无可复现的完整压力、恢复、内存、设备与性能基准报告。 |
 
@@ -274,7 +274,7 @@
 
 ## 7. 当前状态记录
 
-当前实施分支：`refactor/actions-production-core`（PR #600）。
+当前实施基线：`main`；PR #600 已合并。
 
 ### 已写入分支的源码
 
@@ -304,35 +304,23 @@
 
 **验收状态：** 源码已写入分支；Compose Android 编译、instrumentation tests、RTL/fontScale/keyboard/accessibility/reduced-motion 以及多窗口验证尚待 CI。此处不标记 Phase 7 完成。Navigation Drawer、完整模板目录、组件 Catalog/Gallery、Shortcut/Tooltip/Progress 独立控件仍待实施。
 
-### Phase 8 — Editor Clipboard Provider（进行中）
+### Phase 8 — Feature Provider 迁移状态
 
-已新增并迭代完善 `EditorTextClipboardActionProvider`：统一定义 Copy/Cut/Paste 三个 Action；Core 不依赖 Android/Sora；缺失 Editor Session 时隐藏动作并拒绝执行；执行入口校验请求 ActionId，避免错误 Handler 被跨动作调用；Gateway 是唯一平台操作边界。
+Core 中存在 `EditorTextClipboardActionProvider` 及其 JVM 测试源码，覆盖 Copy/Cut/Paste 的 ActionDefinition、Handler、Context 能力判断和注入式 Gateway 契约。这只证明 Core Provider 代码已存在，不代表编辑器业务迁移已完成。
 
-配套 JVM 测试覆盖稳定 ID/分组、只读编辑器能力、缺失 Session、ActionId 不匹配、typed dispatch 和取消传播。上一轮 Actions Core Validation #171 已完成但失败：Core Kotlin 编译成功，89 个测试中有 1 个失败，失败为该测试类的 JUnit `InvalidTestClassError`。根因是测试方法推断返回 `ActionResult` 而非 JUnit 4 要求的 `Unit`；已将取消测试改为 `runBlocking<Unit>`，并增加 Session/ActionId 边界测试，等待当前提交触发的 CI 重跑。
+- 当前没有已确认、仍在使用的 Editor Host 可以承接该 Gateway；已废弃的历史 Editor Host 不属于当前开发目标，不得继续向其增加 Runtime、UI 或适配代码。
+- `DispatchedActionSelectionToolbar` 是 Compose Renderer 的通用 StateFlow/回调绑定组件；其存在不代表它已接入实际 Editor 页面。
+- 旧 Copy/Cut/Paste Actions、旧注册点和调用方仍需在确认当前有效 Editor Host 后，直接迁移到新 Provider/Dispatcher/Renderer，并在新链路通过回归后删除旧源码。
+- 不得为旧 Actions 新建 Adapter、Facade 或兼容桥；不得把旧 ActionData/BaseEditorAction 包装进 Gateway。
 
-**本轮已完成的宿主接入（源码已写入，尚待 CI 编译与设备验证）：**
-
-- 新增 `editor/impl/.../EditorActionRuntime.kt`：每个 IDEEditor 实例创建独立的 `DefaultActionRegistry`、`ActionProviderRegistry`、`ActionDispatcher` 与 `ActionTaskOwner`，并注册 `EditorTextClipboardActionProvider`。Provider 生命周期随 Editor Runtime 关闭，任务在 owner 关闭时取消。
-- 新增 Android/Sora `EditorTextClipboardGateway` 实现：只在主线程读取/修改 Sora Editor 和 Android ClipboardManager；Gateway 通过 session ID 校验请求，并以 WeakReference 持有 IDEEditor，不把 View 或 Android Context 放入 ActionContext。
-- `createContext()` 提供稳定的 session/context ID、单调递增的 context revision、当前文件 URI 和光标选区快照。每次创建新 Context 都递增 revision，避免复用旧的状态缓存。
-- 执行阶段重新读取当前 Editor、选区、editable 状态和系统剪贴板；Copy 使用 Sora `copyText(false)`，防止无选区时默认复制整行；Cut 只允许非空选区且可编辑；Paste 限定 text/plain 或 text/html，并使用 `insertText` 替换选区，不依赖可能缺失的 IME InputConnection。
-- `IDEEditor.release()` 关闭 Runtime；旧 `EditorActionsMenu` 仍暂时保留，避免在 Compose surface 尚未接通前丢失现有入口。
-
-**本轮新增的完整调用路径（源码已写入，验证待 CI）：**
-
-- `EditorActionRuntime` 建立稳定的 Clipboard `ActionTreeDefinition`，使用 `ActionTreeResolver` 将 Provider 中 Copy/Cut/Paste 的定义与当前 Editor Context/RegistrySnapshot 解析为不可变 `ActionTreeSnapshot`。每次解析都在主线程同时捕获当前 Editor Context 和 RegistrySnapshot；实际 Handler 状态读取仍由 Gateway 在主线程复核。
-- Runtime 暴露 `resolveClipboardActions()`、`clipboardActions: StateFlow<ActionTreeSnapshot?>`、editor-scoped `ActionInvoker` 和注册定义校验的 `invoke()`。Sora `SelectionChangeEvent`/`ContentChangeEvent`、系统 `ClipboardManager.OnPrimaryClipChangedListener` 及 IDEEditor attach/detach 生命周期会触发刷新；新刷新会取消旧解析，避免过期 Snapshot 覆盖较新的选择状态。关闭 Runtime 时移除两类监听、取消刷新任务并清空快照。
-- Invoker 固定 Main 执行策略与 DROP 重复执行策略，避免同一 Editor 的重复剪贴板点击并发修改；Runtime `invoke()` 拒绝已注销或定义已变更的旧 Snapshot 节点，Dispatcher 仍会在执行前重新评估实时状态。
-- 新增 `core/actions/compose/.../DispatchedActionSelectionToolbar.kt`：直接收集 Runtime 的 StateFlow 快照，将点击交给宿主 `invoke` 边界，不直接调用 Handler，并将 Started/Joined/Dropped/Replaced/Rejected 准入结果返回宿主。
-
-**仍未完成的迁移项：** 应用层编辑器页面尚未将 `DispatchedActionSelectionToolbar` 实际放入 Editor Compose 宿主并传入 `IDEEditor.actionRuntime::invoke`；旧 `EditorActionsMenu`、`EditorActivityActions` 注册入口和旧 Copy/Cut/Paste 调用链尚未整体替换。不得提前删除旧文件，也不得建立 Adapter/Facade。下一批应完成真实 Editor 页面接线与菜单交互/生命周期回归，再直接删除旧菜单和旧动作源码。
+**阶段判定：** Phase 8 的业务迁移尚未进入可验收状态。Core Provider 作为已存在的代码资产单独记录，不将其计为完成的 Feature Migration。
 
 ### 尚未完成阶段及边界
 
 - **Phase 5 Navigation：** DestinationDefinition/Registry、typed argument schema、Host Registry、ScreenEntry、NavigationSnapshot、ScreenNavigator、SINGLE_TOP/SINGLE_INSTANCE/REPLACE_TOP、popTo、事务回滚和恢复契约已有 Core 源码；Activity/Fragment/View/Compose/Dialog/BottomSheet/External Host adapters 与真实页面迁移仍未完成。
 - **Phase 6 Presentation Tokens：** renderer-neutral Material 3 语义颜色、布局/触控尺寸、Typography、Shape、Motion/Reduced Motion，以及 Default → Surface → Component Kind → Action Override 解析已有源码；完整 token 消费验证、主题覆盖矩阵与视觉验收仍未完成。
-- **Phase 7 Compose Renderer：** 已实现一批可复用 Material3 Renderer 组件（详见本节 Phase 7 清单）；模块完整组件族、Templates、Catalog/Gallery、更多 UI instrumentation 与 CI 验收仍未完成。
-- **Phase 8 Feature Migration：** 目前仅 Editor Clipboard Provider 作为首批迁移；Editor 页面接线、旧入口替换/删除及 Editor 回归尚未完成，其余 Editor 功能与 File/Project/Build/Terminal/Debugger/Git 等 Provider 尚未迁移。
+- **Phase 7 Compose Renderer：** Renderer 基础组件及 Material/Action Component Catalog 已实现；ActionTemplateCatalog、模板实现、Gallery、Navigation Drawer、Shortcut/Tooltip/Progress、完整 UI instrumentation 与 CI 验收仍未完成。
+- **Phase 8 Feature Migration：** Core Editor Clipboard Provider 仅有 Core 层源码；没有当前有效 Editor Host 接入，业务迁移未验收。历史 Editor Host 已废弃并排除在开发范围外。File/Project/Build/Terminal/Debugger/Git 等 Provider 也尚未迁移。
 - **Phase 9 Legacy Retirement：** 尚未开始；旧 API 与旧 UI 调用链仍存在。
 - **Phase 10 Hardening：** 尚未开始；完整压力、恢复、内存、性能与设备验证尚无报告。
 
@@ -340,14 +328,14 @@
 
 ### 验证门槛
 
-PR #600 的 Actions Core Validation 工作流必须通过：
+`main` 上的 Actions Core Validation 工作流必须通过：
 
 1. `:core:actions:core:test`
 2. `:core:actions:core:check`
 3. 依赖 `:core:actions` 的 Android 编译。
 4. App Debug/Release 构建和 R8 检查。
 
-截至 2026-12-12，PR #600 最新文档同步提交后的 HEAD 尚未查询到对应的 Pull Request workflow run；Combined Status 也未返回已完成的 checks。因此当前 CI 状态记为**无当前 HEAD 验证结果**，而不是通过或失败。由于文档位于 `core/actions/**`，每次更新文档都可能改变 HEAD 并使旧 Run 失去当前验证资格。后续必须查询最新 HEAD 对应的 Actions Core Validation、Editor Core API Validation 与 Build Android APK；在找到对应 Run 并取得成功结论前，所有相关项目继续标记为未验收。
+PR #600 已合并，当前验收必须针对 `main` 最新提交。文档位于 `core/actions/**`，文档提交本身也会改变 HEAD；因此不得固定复用旧 Run ID 或 PR 期间的状态。当前主线提交尚未取得可确认的 Actions Core Validation、Compose Android 编译和 APK 构建成功结果；在查询到对应提交的 Run/Job/Step 并取得成功结论前，相关项目继续标记为未验收。
 
 ## 8. Material 3 Component Catalog、Templates 与 Showcase 交付
 
@@ -379,21 +367,24 @@ Material 3 组件和模板不是附带样式任务，而是 Compose Renderer 的
 - 菜单定位、滚动、nested menu、IME、焦点恢复、Back/Escape、快速开关和窗口销毁均有 UI 测试。
 - 大列表和搜索有 Lazy/分页/限量/取消；基准报告记录 p50/p95/p99、帧时间、jank、recomposition 和内存。
 
-## 9. 重构分支实施记录
+## 9. main 分支实施记录
 
 | 项目 | 当前状态 | 验收状态 |
 |---|---|---|
-| 独立 Kotlin/JVM :core:actions:core 模块 | 已创建并加入 settings.gradle.kts | 当前 HEAD Actions Core Validation pending；未验收 |
-| Core identity/context/definition/state/result contracts | 源码已实现，测试源码已提交 | 当前 HEAD JVM 测试尚无结果；未验收 |
-| ActionRegistry/RegistrySnapshot/Provider Registry | 源码已实现，含并发测试源码 | 当前 HEAD JVM 测试尚无结果；并发压力/泄漏未验收 |
-| Action Tree / Resolver / DynamicGroup | 源码已实现，含 Resolver/Provider 测试源码 | 当前 HEAD JVM 测试尚无结果；边界压力未验收 |
-| Execution Engine / Task Owner | 源码已实现，含取消/超时/并发策略/容量控制 | 当前 HEAD JVM 测试尚无结果；恢复与压力测试仍缺 |
-| Navigation Core / Host contracts | Core Destination/Registry/ScreenNavigator 已实现 | JVM 测试尚无结果；Android/Compose Host Adapter 未完成 |
-| Presentation Tokens | renderer-neutral tokens/resolver 已实现 | JVM 测试尚无结果；完整 Renderer 消费与视觉验收未完成 |
-| Compose Material3 Renderer | 已实现一批组件及部分 instrumentation 源码 | 当前 HEAD Actions Core Validation pending；Compose 编译/UI 测试未验收 |
-| Editor Clipboard Provider | Core Provider、Editor Runtime、StateFlow 与 dispatched toolbar 组件已写入 | Editor API 与 APK workflow in_progress；真实页面接线和设备回归未完成 |
-| 旧 API / 旧 UI 调用链迁移 | 旧 EditorActionsMenu、EditorActivityActions 与旧 Copy/Cut/Paste 仍存在 | 未完成；不得删除前置依赖或标记完成 |
+| 独立 Kotlin/JVM :core:actions:core 模块 | 已合并至 main | JVM 测试与 Check 需以当前 main HEAD 验证 |
+| Core identity/context/definition/state/result contracts | 源码已实现，测试源码已提交 | 当前主线验证结果待确认 |
+| ActionRegistry/RegistrySnapshot/Provider Registry | 源码已实现，含并发测试源码 | 当前主线验证与并发压力/泄漏验收未完成 |
+| Action Tree / Resolver / DynamicGroup | 源码已实现，含 Resolver/Provider 测试源码 | 当前主线验证与边界压力验收未完成 |
+| Execution Engine / Task Owner | 源码已实现，含取消/超时/并发策略/容量控制 | 当前主线验证；恢复与压力测试仍缺 |
+| Navigation Core / Host contracts | Core Destination/Registry/ScreenNavigator 已实现 | JVM 验证待确认；Android/Compose Host Adapter 未完成 |
+| Presentation Tokens | renderer-neutral tokens/resolver 已实现 | 当前验证待确认；完整 Renderer 消费与视觉验收未完成 |
+| Compose Material3 Renderer | 基础组件与部分 instrumentation 源码已实现 | Compose 编译/UI 测试及输入/无障碍矩阵未验收 |
+| Material Component Version/Catalog | 版本模型、官方控件目录已实现；自适应导航 Suite 缺少项目依赖版本时标记 planned | 目录契约测试源码已写入；CI 尚未验证 |
+| Action Component Catalog | 已记录当前 Compose Action 组件、源码和测试路径 | 目录契约测试源码已写入；CI 尚未验证 |
+| ActionTemplateCatalog / Templates / Gallery | 尚未实现 | 未验收 |
+| Editor Clipboard Provider | Core Provider 源码存在；没有当前有效 Editor Host 接入 | 不计为 Feature Migration 完成 |
+| 旧 API / 旧业务 Actions 迁移 | 旧调用方仍存在，待按当前有效模块逐项整体重构 | 未完成；禁止兼容 Adapter/Facade |
 | Legacy Retirement | 尚未开始 | 未验收 |
 | Hardening | 尚未开始 | 无压力/恢复/内存/性能基准报告；未验收 |
 
-本记录区分“源码已实现”和“阶段验收完成”。当前 PR 已具备 Phase 1–4 的主要 Core 源码、Phase 5 Navigation Core contracts、Phase 6 Presentation Tokens、Phase 7 一批 Compose Renderer 组件，以及 Phase 8 Editor Clipboard 首批迁移源码；这些均不等于阶段验收完成。当前 HEAD 的 CI 尚未完成，Editor Compose 页面仍未接线，旧调用链仍存在。所有未满足测试、构建、集成和回归门槛的项目继续保持未完成状态。
+本记录区分“源码已实现”和“阶段验收完成”。PR #600 已合并；Phase 1–4 的 Core 源码主体、Phase 5 Navigation Core contracts、Phase 6 Presentation Tokens、Phase 7 Renderer 基础组件及两个组件目录均已有实现。Phase 7 的模板/Gallery 和完整验收仍未完成；Phase 8 只有 Core Provider 代码资产，没有当前有效 Editor Host 接入，业务迁移尚未验收。历史 Editor Host 已废弃并排除在开发范围外。所有未满足测试、构建、集成和回归门槛的项目继续保持未完成状态。
