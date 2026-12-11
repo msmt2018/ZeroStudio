@@ -116,7 +116,7 @@ class LanguageSessionContractTest {
 
     val unadvertisedProvider = TestSession(
       capabilities = LanguageCapabilities(),
-      syntaxHighlightProvider = testSyntaxProvider(supports = true),
+      syntaxHighlightProvider = testSyntaxProvider(supportsLanguage = true),
     )
     assertThrows(LanguageCapabilityContractException::class.java) {
       unadvertisedProvider.validateCapabilityContract()
@@ -127,7 +127,7 @@ class LanguageSessionContractTest {
   fun providerApplicabilityIsSeparateFromCapabilityPresence() {
     val session = TestSession(
       capabilities = LanguageCapabilities(syntaxHighlighting = true),
-      syntaxHighlightProvider = testSyntaxProvider(supports = false),
+      syntaxHighlightProvider = testSyntaxProvider(supportsLanguage = false),
     )
 
     // A shared provider may be attached but not serve this language. The syntax router reports
@@ -139,7 +139,7 @@ class LanguageSessionContractTest {
   fun validSyntaxProviderAndCapabilityPassRegistrationValidation() {
     val session = TestSession(
       capabilities = LanguageCapabilities(syntaxHighlighting = true),
-      syntaxHighlightProvider = testSyntaxProvider(supports = true),
+      syntaxHighlightProvider = testSyntaxProvider(supportsLanguage = true),
     )
 
     session.validateCapabilityContract()
