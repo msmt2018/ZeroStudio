@@ -578,6 +578,7 @@ class PieceTreeDocumentBuffer private constructor(
   ): Int {
     val bomText = if (includeBom) capturedBom else ""
     return withContext(Dispatchers.IO) {
+      val ioContext = coroutineContext
       val outputCharset = if (!includeBom && charset.name().equals("UTF-16", ignoreCase = true)) {
         Charsets.UTF_16BE
       } else {
@@ -587,7 +588,10 @@ class PieceTreeDocumentBuffer private constructor(
       val encoderWritesUtf16Bom = outputCharset.name().equals("UTF-16", ignoreCase = true)
       if (bomText.isNotEmpty() && !encoderWritesUtf16Bom) writer.write(bomText)
       synchronized(stable) {
-        stable.readPiecesContent { piece -> writer.write(piece) }
+        stable.readPiecesContent { piece ->
+          ioContext.ensureActive()
+          writer.write(piece)
+        }
       }
       writer.flush()
       stable.versionId
