@@ -292,3 +292,22 @@ Material 3 组件和模板不是附带样式任务，而是 Compose Renderer 的
 - 组件 Gallery 覆盖 light/dark/dynamic/custom、fontScale、RTL、keyboard/mouse/touch、TalkBack、reduced motion。
 - 菜单定位、滚动、nested menu、IME、焦点恢复、Back/Escape、快速开关和窗口销毁均有 UI 测试。
 - 大列表和搜索有 Lazy/分页/限量/取消；基准报告记录 p50/p95/p99、帧时间、jank、recomposition 和内存。
+
+## 9. 实际开发进度（2026-12-12）
+
+开发分支：`refactor/core-actions-phase1-contracts`。
+
+### Phase 1 — Core Contracts（进行中）
+
+已实现：
+- `ActionId`：强类型、大小写敏感、严格语法校验、无异常解析。
+- `ActionGroupId`：独立分组身份类型。
+- `ActionProviderId`：独立 Provider 身份类型。
+- JUnit 测试：覆盖合法/非法输入、长度边界、排序及类型隔离。
+
+尚未实现：
+- ActionTaskId / ActionContextId / ActionRevision。
+- ActionDefinition / ActionHandler / ActionParameters / ActionCapabilities / ActionResult。
+- ActionContext / ActionContextSnapshot / ActionState。
+
+本阶段尚未通过 Gradle 测试和模块构建，不得标记为验收完成。旧 ActionItem、ActionData 等实现尚未迁移；本项目不保留其兼容适配层，待新执行契约及调用方迁移具备完整替代后直接删除旧实现。
