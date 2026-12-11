@@ -19,6 +19,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.joinAll
 
 /**
  * Resolves declarative action trees into immutable, context-bound snapshots.
@@ -374,7 +375,7 @@ class ActionTreeResolver(
     val nextIndex = AtomicInteger(0)
     val workerCount = minOf(maxConcurrentEvaluations, dynamicNodes.size)
 
-    repeat(workerCount) {
+    val workers = List(workerCount) {
       launch(evaluationDispatcher) {
         while (true) {
           val index = nextIndex.getAndIncrement()
@@ -444,6 +445,7 @@ class ActionTreeResolver(
         }
       }
     }
+    workers.joinAll()
 
     // Admit provider results in tree order so generated NodeIds remain globally deterministic.
     val reservedIds = collectNodeStats(definition.children, 1).ids.toMutableSet()
@@ -566,7 +568,7 @@ class ActionTreeResolver(
     val nextIndex = AtomicInteger(0)
     val workerCount = minOf(maxConcurrentEvaluations, actionIds.size)
 
-    repeat(workerCount) {
+    val workers = List(workerCount) {
       launch(evaluationDispatcher) {
         while (true) {
           val index = nextIndex.getAndIncrement()
@@ -587,6 +589,7 @@ class ActionTreeResolver(
         }
       }
     }
+    workers.joinAll()
     EvaluationBatch(
       outcomes = actionIds.indices.associate { actionIds[it] to outcomes[it] },
       failures = failures.toList().sortedBy { it.actionId.value },
