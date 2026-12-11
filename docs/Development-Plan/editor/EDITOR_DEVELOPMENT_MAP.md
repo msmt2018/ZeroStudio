@@ -183,11 +183,11 @@
 | 事项 | 当前基础 | 未完成工作 | 文件规划 |
 |---|---|---|---|
 | Facade 契约 | `EditorFacade`、`DefaultEditorFacade` 已存在；包含旧 IEditor 映射和 getColumnCount | 明确 Facade 与 Document/Session 的所有权、closeUnderlying 行为、并发 close、关闭后 suspend 调用和 selection range 版本一致性 | 扩展 `facade/EditorFacade.kt`；扩展 `facade/DefaultEditorFacadeTest.kt` |
-| 命令模型 | `EditorCommand`、`AdvancedEditorCommand`、`CommandResult`、`EditorCommandHandler` 已存在 | 明确 handler 对 NotHandled/Rejected/Failed 的传播、多个 handler 的顺序/短路、命令取消、命令与事务/undo 的关联；审查 CharSequence 参数的快照语义 | 扩展 `command/EditorCommand.kt`、`command/AdvancedEditorCommands.kt`；新增 `command/EditorCommandContractTest.kt` |
+| 命令模型 | `EditorCommand`、`AdvancedEditorCommand`、`CommandResult`、`EditorCommandHandler` 已存在；新增 `EditorCommandHandlerChain` 有序分发实现 | 基础链式分发、结果短路、handler 列表快照和取消传播已有契约测试；仍需补 Session/Document 真实实现的端到端事务、Undo/Redo 与取消竞态测试，不能将 API 契约等同于宿主接线完成 | 扩展 `command/EditorCommand.kt`、`session/EditorSession.kt`；新增 `command/EditorCommandHandlerChain.kt` 与 `command/EditorCommandHandlerChainTest.kt` |
 | 命令注册 | 当前仅发现 handler 接口和 Extension 返回 handler 列表，未发现 API 级注册/冲突策略契约 | 决定注册表是否属于 editor-api 公共职责；如属于，定义唯一 ID、优先级、重复注册、移除和关闭语义 | **待决策**；确认后新增 `command/EditorCommandRegistry.kt` 与 `command/EditorCommandRegistryTest.kt` |
 | Session 状态 | `EditorSession`、`EditorState`、`EditorConfiguration` 已存在；StateFlow/Listener 的初始回放、顺序、重入与关闭规则已有 KDoc/README | 已明确 `EditorState.documentVersion` 与 cursor UTF-8 offset、viewport visual-line 的同版本约束；补齐配置数值边界和状态值快照测试。仍需在真实 Session 实现模块做并发发布、文档编辑后坐标变换、listener close race 的集成契约测试 | 扩展 `session/EditorSession.kt`；新增 `session/EditorSessionContractTest.kt` |
 | Engine 能力 | `EditorEngine`、`EngineCapabilities` 已存在 | 明确 supported/experimental/unsupported 未列出的能力含义；定义能力与 session 实际能力、language provider 的一致性规则；补互斥和会话创建契约测试 | 扩展 `engine/EditorEngine.kt`；新增 `engine/EditorEngineContractTest.kt` |
-| Extension | `EditorExtension`、`EditorExtensionDescriptor` 已存在 | 明确扩展 ID/version 格式、优先级冲突、requiredCapabilities 的解析、语言创建失败和 handler 生命周期；决定是否提供注册表接口 | 扩展 `extension/EditorExtension.kt`；新增 `extension/EditorExtensionContractTest.kt`；注册表按决策新增 |
+| Extension | `EditorExtensionDescriptor` 已验证小写稳定 ID、SemVer 2.0.0 和不可变 requiredCapabilities；`EditorExtensionRegistration` 校验实现/描述符 ID 并提供 priority 降序、ID 升序的确定性排序；语言会话和命令 handler 生命周期已写入 KDoc | 已补扩展身份、版本、能力缺失、注册配对和排序测试；注册表实现归宿已决策为 host extension runtime，不放入稳定 editor-api 契约层；仍需补语言创建失败传播、session close 与 handler snapshot 生命周期的宿主集成契约测试 | 扩展 `extension/EditorExtension.kt`；新增 `extension/EditorExtensionContractTest.kt`；host runtime 实现注册表与权限/启停/持久化 |
 | 兼容层 | Legacy Cursor 类型和 Facade 映射仍保留 | 建立 API 弃用清单、迁移窗口和删除条件，防止兼容 API 无限期扩散 | 更新模块 `README.md`，必要时新增 `docs/API_COMPATIBILITY.md` |
 
 ### P3 — Input、Widget 和 Layout 契约
@@ -272,6 +272,25 @@
 6. 这份地图反映的是本次源码审计中可见的模块状态；没有源码或测试证据的功能不标记为已实现，也不凭其他模块 README 的描述推断其已接入。
 
 
+
+## 2026-12-11 main-branch update — Extension metadata and lifecycle contracts
+
+The extension contract now validates lowercase stable extension IDs, Semantic Versioning 2.0.0
+versions and immutable required-capability identifiers. Capability resolution reports missing
+requirements explicitly. `EditorExtensionRegistration` pairs executable extensions with metadata,
+rejects ID mismatches and defines deterministic precedence (priority descending, stable ID
+ascending). Language-session ownership and session-scoped command-handler lifetime are documented.
+
+The registry decision is resolved: `editor-api` exposes validated registration metadata and
+ordering, but does not own the extension registry runtime. Duplicate collision policy, persistence,
+enable/disable state, permission enforcement and extension-wide disposal belong to the host
+extension runtime. This keeps the API module a stable contract layer rather than an implementation
+container.
+
+Files changed: `extension/EditorExtension.kt`,
+`extension/EditorExtensionContractTest.kt`, and `editor-api/README.md`. Unit tests cover identity,
+SemVer, defensive collection ownership, missing capability resolution, registration identity and
+deterministic ordering. Host-level lifecycle and failure-propagation tests remain outstanding.
 
 ## 2026-12-11 main-branch update — Session state observation
 

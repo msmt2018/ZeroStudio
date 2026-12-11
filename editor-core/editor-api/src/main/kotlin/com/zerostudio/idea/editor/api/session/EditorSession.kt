@@ -117,7 +117,26 @@ interface EditorSession : AutoCloseable {
    * recursively. Prefer [stateFlow] for lifecycle-aware UI observation.
    */
   fun addStateListener(listener: EditorStateListener): EditorStateSubscription
+
+  /**
+   * Executes [command] against this session and its authoritative [document].
+   *
+   * Implementations must preserve structured coroutine cancellation: cancellation is propagated
+   * to the caller and is not translated to [CommandResult.NotHandled] or [CommandResult.Failed].
+   * Ordinary handler failures may be returned as [CommandResult.Failed] or propagated as
+   * exceptions, but must never be reported as [CommandResult.Applied].
+   *
+   * A command that changes document text must commit through [EditorDocument.apply] using an
+   * [com.zerostudio.idea.editor.api.document.EditTransaction] bound to the version on which the
+   * command was planned. The document owns atomicity and history recording. Undo and redo must
+   * delegate to [EditorDocument.undo] and [EditorDocument.redo], so command execution cannot
+   * create a second, divergent history stack. A command reports [CommandResult.Applied] only
+   * after its requested document transaction or history operation has committed.
+   *
+   * This API does not prescribe a host's handler registry or extension registration policy.
+   */
   suspend fun execute(command: EditorCommand): CommandResult
+
   suspend fun attachLanguage(language: LanguageSession?)
   /**
    * Replaces the complete single-/multi-cursor state atomically. Cursor offsets are canonical
