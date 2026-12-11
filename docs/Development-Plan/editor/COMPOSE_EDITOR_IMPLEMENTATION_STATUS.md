@@ -51,6 +51,7 @@ The style receiver also deep-copies and caches Sora `Styles` for legacy text-fie
 - The adapter borrows the Sora `Language`; the host owns its lifecycle.
 - `editor-compose` consumes only the neutral editor-api interface. Its public API and Gradle dependencies do not expose or depend on Sora implementation types.
 - Hardware Enter delegates to the optional language newline provider. Tab inserts a tab or configured spaces. All edits still commit through the Piece Tree document transaction.
+- Added `EditorLineIndex` for bounded-window logical line starts/ends, UTF-16 offset-to-line lookup, CRLF/LF/CR handling, global line-number bases and clamped viewport/overscan ranges. It is an immutable per-window index, not yet an incremental edit-maintained layout cache.
 - Symbol-pair rules are exposed, but automatic pair insertion is intentionally not wired until Sora's conditional `SymbolPairEx` policy can be preserved safely.
 
 ### Tests added
@@ -63,6 +64,7 @@ The style receiver also deep-copies and caches Sora `Styles` for legacy text-fie
 - Added `SoraContentWindow` tests for Unicode/CRLF cursor mapping, version pinning, lease closure and compatibility-window budget enforcement.
 - Fixed invalid-window-budget cleanup so every factory failure path releases the transferred snapshot lease.
 - Added a regression test for an out-of-document window start to verify that this failure also releases the transferred lease.\n- Existing Compose state tests continue to cover replacement-range and surrogate-boundary calculations.
+- Added `EditorLineIndexTest` for empty/trailing-newline documents, mixed line endings, surrogate-pair UTF-16 offsets, global line bases and viewport overscan clamping.
 
 ## 3. Explicit exclusions
 
@@ -75,8 +77,8 @@ The style receiver also deep-copies and caches Sora `Styles` for legacy text-fie
 
 ## 4. Current limitations — not yet complete
 
-1. Compose surface is currently based on Compose text input; a dedicated Canvas/DrawScope text renderer and incremental line layout are not yet implemented.
-2. Line-number gutter, current-line highlight, visual-row/soft-wrap mapping, scroll virtualization, folding, minimap and decoration layers are not yet wired.
+1. Compose surface is currently based on Compose text input; a dedicated Canvas/DrawScope text renderer and incremental edit-maintained line layout are not yet implemented. `EditorLineIndex` currently builds a bounded-window index in O(window length).
+2. Line-number gutter, current-line highlight, visual-row/soft-wrap mapping, scroll virtualization, folding, minimap and decoration layers are not yet wired. The new logical line index is the coordinate primitive for this work, not a rendered gutter.
 3. The Piece Tree snapshot/window host has not yet been connected to `SoraContentCursorCoordinateMapper` with a version-matched line-start table.
 4. Soft IME composing region, ExtractedText-equivalent behavior, selection/cursor synchronization and input command coordination remain incomplete.
 5. The public multi-cursor model and edit planner exist, but actual Piece Tree delta rebasing and undo/redo cursor restoration remain to be integrated.
@@ -85,8 +87,8 @@ The style receiver also deep-copies and caches Sora `Styles` for legacy text-fie
 
 ## 5. Next implementation sequence
 
-1. Implement the versioned Piece Tree window host: immutable snapshot lease, line-start offsets, bounded Sora Content creation, mapper refresh and stale-version rejection.
-2. Build the Compose text-layout/viewport layer: incremental line measurement, visible-row mapping, Canvas rendering, gutter, current line, selection and scroll virtualization. Keep all caches bounded.
+1. Complete lifecycle integration for the versioned Piece Tree window host: immutable snapshot lease, line-start offsets, bounded Sora Content creation, mapper refresh and stale-version rejection.
+2. Build the Compose text-layout/viewport layer on `EditorLineIndex`: incremental line-index maintenance, visual-row mapping, Canvas rendering, gutter, current line, selection and scroll virtualization. Keep all caches bounded.
 3. Implement the IME/input coordinator: composing region, selection/cursor mapping, hardware key dispatch, newline/tab/pair behavior and transaction serialization.
 4. Connect multi-cursor transactions to Piece Tree edit deltas, cursor rebasing, undo/redo restoration and collision tests.
 5. Integrate the local Windbell TSH provider through versioned bounded ranges; do not introduce TextMate or Sora highlighting.
