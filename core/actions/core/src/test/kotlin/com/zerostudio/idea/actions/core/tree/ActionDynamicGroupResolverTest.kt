@@ -321,8 +321,8 @@ class ActionDynamicGroupResolverTest {
       providerRegistryVersion = providers.snapshot().version,
     )
 
-    resolver.resolveNextPage(continuation, context, actions.snapshots.value, providers.snapshot())
-    resolver.resolveNextPage(continuation, context, actions.snapshots.value, providers.snapshot())
+    resolver.resolveNextPage(continuation, tree, context, actions.snapshots.value, providers.snapshot())
+    resolver.resolveNextPage(continuation, tree, context, actions.snapshots.value, providers.snapshot())
 
     assertEquals(1, providerCalls.get())
     assertEquals(2, evaluations.get())
