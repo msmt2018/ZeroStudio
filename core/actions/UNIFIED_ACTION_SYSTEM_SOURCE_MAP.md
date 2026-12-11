@@ -106,6 +106,53 @@
 
 上述“已实现”仅指源码已写入重构分支；测试、编译、依赖集成验证完成前，不标记为已验收。旧 Android Action API 仍在迁移阶段，不能视为已完成替换。
 
+## 1.4 当前分支已新增 Compose Renderer 模块
+
+当前分支新增物理 Android Library：`:core:actions:compose`，由 `:core:actions` 通过 `api(projects.core.actions.compose)` 暴露。该模块只依赖 platform-neutral `:core:actions:core` 作为领域契约；Compose/Material3 类型不进入 JVM Core。
+
+```text
+core/actions/compose/
+├── build.gradle.kts
+├── consumer-rules.pro
+└── src/
+    ├── main/kotlin/com/zerostudio/idea/actions/compose/
+    │   ├── ActionIconContent.kt
+    │   ├── ActionInvoker.kt
+    │   ├── theme/ActionTheme.kt
+    │   └── components/
+    │       ├── ActionButton.kt
+    │       ├── ActionListItem.kt
+    │       ├── ActionToolbar.kt
+    │       ├── ActionDropdownMenu.kt
+    │       ├── ActionContextMenu.kt
+    │       ├── ActionSelectionToolbar.kt
+    │       ├── ActionNavigationRail.kt
+    │       ├── ActionCommandPalette.kt
+    │       ├── ActionDialog.kt
+    │       └── ActionBottomSheet.kt
+    └── androidTest/kotlin/com/zerostudio/idea/actions/compose/
+        └── ActionListItemTest.kt
+```
+
+| 文件 | 职责 | 状态 |
+|---|---|---|
+| `theme/ActionTheme.kt` | renderer-neutral tokens 到 MaterialTheme ColorScheme/Typography/Shape 的映射 | 已写入，待 Android 编译和视觉验证 |
+| `ActionIconContent.kt` | Resource/Vector/IconFont/Provider 图标的宿主 Compose resolver contract | 已写入，待集成验证 |
+| `ActionInvoker.kt` | 显式 TaskOwner/Context/Policy/Parameters 到 ActionDispatcher 的入口 | 已写入，待生命周期集成验证 |
+| `ActionButton.kt` | FilledTonalButton 与 IconButton 的 Action 状态适配 | 已写入，待 UI 验证 |
+| `ActionListItem.kt` | 列表项可见/禁用/选中/加载/进度/辅助文本/徽标/语义 | 已写入，含 instrumentation tests |
+| `ActionToolbar.kt` | 多 surface 工具栏、组禁用传播、稳定快照投影 | 已写入，待 UI 验证 |
+| `ActionDropdownMenu.kt` | 分组、子菜单、动态分页、菜单锚点偏移和执行后关闭 | 已写入，待 UI 验证 |
+| `ActionContextMenu.kt` | 指针偏移锚定的上下文菜单 | 已写入，待 UI 验证 |
+| `ActionSelectionToolbar.kt` | Selection surface 的工具栏适配 | 已写入，待 UI 验证 |
+| `ActionNavigationRail.kt` | Navigation surface 的 Material3 Rail 适配 | 已写入，待 UI 验证 |
+| `ActionCommandPalette.kt` | context/tree/registry/provider revision 感知的多词搜索与限量结果 | 已写入，待 UI 验证 |
+| `ActionDialog.kt` | Dialog 容器和 ConfirmationRequest 呈现 | 已写入，待 UI 验证 |
+| `ActionBottomSheet.kt` | 可 hoist SheetState 的 Material3 ModalBottomSheet 容器 | 已写入，待 UI 验证 |
+| `ActionListItemTest.kt` | 点击、禁用、选中语义测试 | 已写入，待 instrumentation 执行 |
+
+验证工作流现包含 `:core:actions:compose:assembleDebug` 和 `:core:actions:compose:compileDebugAndroidTestKotlin`；工作流通过前不得标记该模块编译或 UI 测试已验收。
+
 ## 2. 目标包结构
 
 建议先在现有 namespace 下建立下列 package；物理模块拆分另行决策。
