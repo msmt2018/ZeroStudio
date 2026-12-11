@@ -1,6 +1,5 @@
 package com.zerostudio.idea.editor.api.command
 
-import com.zerostudio.idea.editor.api.features.KeyModifier
 import com.zerostudio.idea.editor.api.model.TextOffset
 import com.zerostudio.idea.editor.api.model.TextRange
 import org.junit.Assert.assertEquals
