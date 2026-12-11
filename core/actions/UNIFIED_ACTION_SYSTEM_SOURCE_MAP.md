@@ -10,7 +10,7 @@
 
 | 当前文件 | 当前职责 | 目标迁移方向 |
 |---|---|---|
-| `core/actions/build.gradle.kts` | Android Library 插件和依赖 | 按 core/android/compose/legacy/testing 边界拆分 |
+| `core/actions/build.gradle.kts` | Android Library 插件和依赖 | 按 core/android-host/compose/testing 边界拆分 |
 | `.../actions/ActionItem.kt` | Action ID、文本、Drawable、View、执行与状态 | 拆为 ActionDefinition、ActionHandler、ActionState、IconSpec |
 | `.../actions/ActionMenu.kt` | 菜单及 MutableSet 子项 | ActionGroupDefinition、ActionTree |
 | `.../actions/ActionStyle.kt` | 少量尺寸/字体字段 | 完整 Presentation Token |
@@ -31,7 +31,7 @@
 
 | 调用方 | 现有用途 | 迁移目标 |
 |---|---|---|
-| `core/app/src/main/java/com/zerostudio/idea/utils/ActionMenuUtils.kt` | PopupMenu 和 ActionData(Context) | Legacy Popup Adapter，随后迁移 Compose |
+| `core/app/src/main/java/com/zerostudio/idea/utils/ActionMenuUtils.kt` | PopupMenu 和 ActionData(Context) | 新 ActionTreeSnapshot + ActionDispatcher，再由目标 Host 渲染 |
 | `core/app/src/main/java/com/zerostudio/idea/utils/EditorSidebarActions.kt` | 注册 SidebarActionItem | NavigationActionProvider |
 | `core/app/src/main/java/com/zerostudio/idea/fragments/sidebar/EditorSidebarFragment.kt` | Fragment Sidebar Host | Compose/Hybrid Navigation Host |
 | `core/app/src/main/java/com/zerostudio/idea/handlers/EditorActivityLifecyclerObserver.kt` | 生命周期期间注册动作 | Application/Editor Scope Provider Lifecycle |
@@ -157,10 +157,10 @@ core/actions/
     │   │   ├── navigation/ComposeScreenNavigator.kt
     │   │   ├── navigation/ComposeBackHandler.kt
     │   │   └── host/ComposeActionHost.kt
-    │   ├── legacy/
-    │   │   ├── menu/LegacyMenuRenderer.kt
-    │   │   ├── view/LegacyActionViewAdapter.kt
-    │   │   ├── drawable/LegacyIconAdapter.kt
+    │   ├── android/
+    │   │   ├── menu/AndroidMenuRenderer.kt
+    │   │   ├── view/AndroidViewContentHost.kt
+    │   │   ├── drawable/AndroidIconResolver.kt
     │   │   └── navigation/FragmentNavigationHost.kt
     │   └── test/
     │       ├── fakes/FakeActionRegistry.kt
@@ -177,10 +177,10 @@ core/actions/
 说明：
 
 - 该树是目标职责地图，不要求一次性创建所有文件。
-- Android Gradle Plugin 的标准 sourceSet 需按最终模块结构调整；上图中的 `android/`、`compose/`、`legacy/` 可先作为 package，而非直接作为 sourceSet。
+- Android Gradle Plugin 的标准 sourceSet 需按最终模块结构调整；上图中的 `android/`、`compose/` 可先作为 package，而非直接作为 sourceSet。
 - 若拆成独立 Gradle 子模块，才将这些 package 移入各自 `src/main/kotlin`。
 - `@Composable`、Painter、Compose State 等只允许在 compose 子模块。
-- Fragment、Menu、Drawable、View 只允许在 legacy/android adapter。
+- Fragment、Menu、Drawable、View 只允许在 Android Host/Renderer package；这些实现必须直接消费新契约。
 
 ### 2.1 实施状态（2026-12-12）
 
@@ -206,7 +206,7 @@ ActionTreeDefinition ----------> ActionTreeResolver
                                       |
                           +-----------+-----------+
                           |                       |
-                    Compose Renderer        Legacy Renderer
+                    Compose Renderer        Android Host Renderer
                           |
                     ActionDispatcher
                           |
@@ -235,7 +235,7 @@ ActionTreeDefinition ----------> ActionTreeResolver
 | OnActionClickListener | ActionDispatcher |
 | SidebarActionItem | NavigationAction + DestinationDefinition |
 | ActionExecListener | ActionExecutionEvent |
-| createActionView | Compose Custom Content / Legacy View Adapter |
+| createActionView | Typed Action Content descriptor + host-owned content factory |
 | Drawable | IconSpec |
 | Menu/MenuItem | ActionTreeSnapshot Renderer |
 | Fragment class route | DestinationKind.FRAGMENT Adapter |
