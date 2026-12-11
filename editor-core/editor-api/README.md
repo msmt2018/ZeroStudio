@@ -157,6 +157,19 @@ SyntaxHighlightRouter is the publication boundary for local syntax results. It d
 
 The storage layer includes PieceTreeUtf8CoordinateIndex, a sparse, immutable index tied to one PieceTreeDocumentBuffer version. It maps zero-based UTF-8/UTF-16/UTF-32 line columns to canonical UTF-8 byte offsets and back, validates Unicode scalar boundaries, rejects offsets inside CRLF, and rejects use after a document edit. It stores one checkpoint per 256 lines rather than a full per-line table. PieceTreeDocumentBuffer now captures an immutable PieceTreeSnapshot and its matching coordinate index under one read lock. The sparse index is rebound to the immutable snapshot root, including UTF-16 line checkpoints, so an acquired API snapshot remains readable and coordinate-stable after subsequent document edits. PieceTreeDocumentSnapshot in `:editor-core:document-storage` implements the public `DocumentSnapshot` contract over that atomic pair, including bounded UTF-8 reads, scalar-safe truncation, coordinate conversion and idempotent close. The live index is cached by Piece Tree version to avoid rescanning unchanged documents on every snapshot. This does not yet complete the mutable `EditorDocument` owner, public history adapter, or fragment-cache service.
 
+### Piece Tree fragment cache implementation
+
+`:editor-core:document-storage` now provides `PieceTreeDocumentFragmentServer`, the production cache adapter for the public `DocumentFragmentServer` contract.
+
+- Cache entries are keyed by document ID, immutable document version, global UTF-8 start offset and requested byte budget. The cache never mixes fragments from different document versions.
+- Reads are bounded by both the caller's `maxBytes` and `DocumentFragmentPolicy.maxReadBytes`; each fragment is additionally bounded by `pageSizeBytes`.
+- Fragment reads advance only by the actual returned end offset. A short read at a UTF-8 scalar boundary therefore produces a contiguous prefix and cannot introduce a gap or split a scalar.
+- The LRU cache accounts decoded UTF-8 payload bytes. Leases pin cache entries; trimming evicts only unpinned entries. Invalidation detaches matching entries from the cache immediately while already-issued leases retain their immutable fragment objects.
+- Prefetch uses a bounded coroutine scope and semaphore, is limited by `prefetchPageCount`, and does not retain a lease after the cache fill completes.
+- Cache statistics expose hit/miss, resident bytes/pages, pinned pages, active prefetches and evictions. Closing the service cancels prefetch work and releases cache ownership without invalidating fragment values already held by leases.
+
+Integration tests cover contiguous Unicode-safe paging, cache hits, lease pinning, version invalidation, bounded-prefix results and budget trimming. The fragment cache is a disposable decoded-window layer; it never becomes the authoritative text store.
+
 The coordinate index currently builds its sparse checkpoints by scanning line contents once per index creation. Rebuilding it after every edit is correct but can be expensive for very large documents. The next production step is incremental checkpoint maintenance around changed line ranges, followed by wiring the index into a PieceTree-backed DocumentSnapshot and validating large-file workloads.
 
 
