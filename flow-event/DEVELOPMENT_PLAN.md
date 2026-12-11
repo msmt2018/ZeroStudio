@@ -745,6 +745,7 @@ include(
 - P1 flow-event-core 已在专属分支 feat/flow-event-p1-core 建立 Kotlin/JVM 模块并注册到 settings.gradle.kts，复用 Version Catalog 的 Coroutines 依赖和 BuildConfig Java toolchain。
 - 已实现强类型 Event/Topic、不可变 Envelope/Metadata/ID、scope 分区 SharedFlow 广播、有界 SUSPEND 背压、非阻塞发布结果、分区内串行发布与连续序列、关闭时释放上游订阅及阻塞发布者。
 - 已补充 EventScope/EventScopeMatcher、EventDispatcher/EventDispatchers、SubscriberFailure/ErrorHandler、SubscriptionOptions、SubscriptionRegistry 和受父 Job 管理的 subscribe API；新增对应 scope/registry/subscriber contract tests。
+- 已补充 stream API：SharedEventStream（共享广播与显式背压）、StateEventStream（原子状态更新）、ChannelEventStream（多消费者竞争式工作队列）及 EventStreamFactory；新增对应流语义测试。共享广播明确不是逐消费者隔离队列，Channel 明确不是广播或持久队列。
 - 初始 core foundation 的 CI run 48797098708 已成功；该运行不包含随后新增的 scope/subscription 文件。新增代码必须等待新一轮 CI 结果，不能据旧运行宣称全量测试通过。
 - 当前 PR #594 仍为 Draft。P1 尚未 phase-complete：需验证新增测试、检查高并发与注册/关闭竞态，并完成 API/文档审查。P0 剩余验证门槛未关闭前，不得将 PR 标记 Ready 或启动 P2。
 - 尚未实现：business contracts、Android Lifecycle/Compose adapters、Editor incremental protocol、durable/ACK/retry/replay、per-consumer isolated queues、diagnostics/benchmark 和旧 EventBus 迁移。
