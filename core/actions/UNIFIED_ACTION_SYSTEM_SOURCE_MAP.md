@@ -10,7 +10,7 @@
 
 | 当前文件 | 当前职责 | 目标迁移方向 |
 |---|---|---|
-| `core/actions/build.gradle.kts` | Android Library 插件和依赖 | 按 core/android/compose/legacy/testing 边界拆分 |
+| `core/actions/build.gradle.kts` | Android Library 插件和依赖 | 按 core/android/compose/testing 边界拆分 |
 | `.../actions/ActionItem.kt` | Action ID、文本、Drawable、View、执行与状态 | 拆为 ActionDefinition、ActionHandler、ActionState、IconSpec |
 | `.../actions/ActionMenu.kt` | 菜单及 MutableSet 子项 | ActionGroupDefinition、ActionTree |
 | `.../actions/ActionStyle.kt` | 少量尺寸/字体字段 | 完整 Presentation Token |
@@ -31,7 +31,7 @@
 
 | 调用方 | 现有用途 | 迁移目标 |
 |---|---|---|
-| `core/app/src/main/java/com/zerostudio/idea/utils/ActionMenuUtils.kt` | PopupMenu 和 ActionData(Context) | 直接替换为 ActionTree + Compose Dropdown/ContextMenu surface，迁移完成后删除旧工具类 |
+| `core/app/src/main/java/com/zerostudio/idea/utils/ActionMenuUtils.kt` | PopupMenu 和 ActionData(Context) | 直接迁移为 ActionTree/ActionQuery + Compose Menu Renderer |
 | `core/app/src/main/java/com/zerostudio/idea/utils/EditorSidebarActions.kt` | 注册 SidebarActionItem | NavigationActionProvider |
 | `core/app/src/main/java/com/zerostudio/idea/fragments/sidebar/EditorSidebarFragment.kt` | Fragment Sidebar Host | Compose/Hybrid Navigation Host |
 | `core/app/src/main/java/com/zerostudio/idea/handlers/EditorActivityLifecyclerObserver.kt` | 生命周期期间注册动作 | Application/Editor Scope Provider Lifecycle |
@@ -269,10 +269,9 @@ core/actions/
     │   │   ├── navigation/ComposeScreenNavigator.kt
     │   │   ├── navigation/ComposeBackHandler.kt
     │   │   └── host/ComposeActionHost.kt
-    │   ├── legacy/
-    │   │   ├── menu/LegacyMenuRenderer.kt
-    │   │   ├── view/LegacyActionViewAdapter.kt
-    │   │   ├── drawable/LegacyIconAdapter.kt
+    │   ├── android/
+    │   │   ├── menu/AndroidMenuRenderer.kt
+    │   │   ├── drawable/AndroidIconResolver.kt
     │   │   └── navigation/FragmentNavigationHost.kt
     │   └── test/
     │       ├── fakes/FakeActionRegistry.kt
@@ -289,10 +288,11 @@ core/actions/
 说明：
 
 - 该树是目标职责地图，不要求一次性创建所有文件。
-- Android Gradle Plugin 的标准 sourceSet 需按最终模块结构调整；上图中的 `android/`、`compose/`、`legacy/` 可先作为 package，而非直接作为 sourceSet。
+- Android Gradle Plugin 的标准 sourceSet 需按最终模块结构调整；上图中的 `android/`、`compose/` 可先作为 package，而非直接作为 sourceSet。
 - 若拆成独立 Gradle 子模块，才将这些 package 移入各自 `src/main/kotlin`。
+- Android Host/Renderer 是平台边界，不是旧 Actions API 的兼容适配层；旧 ActionItem、ActionData、ActionsRegistry 不得通过包装继续存在。
 - `@Composable`、Painter、Compose State 等只允许在 compose 子模块。
-- Fragment、Menu、Drawable、View 只允许在 legacy/android adapter。
+- Fragment、Menu、Drawable、View 只能出现在明确的 Android Host/Renderer 边界；该边界不得包装或保留旧 ActionItem/ActionData/ActionsRegistry API。
 
 ## 3. 核心类依赖方向
 
@@ -308,7 +308,7 @@ ActionTreeDefinition ----------> ActionTreeResolver
                                       |
                           +-----------+-----------+
                           |                       |
-                    Compose Renderer        Legacy Renderer
+                    Compose Renderer        Android Host Renderer
                           |
                     ActionDispatcher
                           |
@@ -337,10 +337,10 @@ ActionTreeDefinition ----------> ActionTreeResolver
 | OnActionClickListener | ActionDispatcher |
 | SidebarActionItem | NavigationAction + DestinationDefinition |
 | ActionExecListener | ActionExecutionEvent |
-| createActionView | Compose Custom Content / Legacy View Adapter |
+| createActionView | typed Compose custom-content contract；调用方直接迁移，不包装旧 ActionItem |
 | Drawable | IconSpec |
 | Menu/MenuItem | ActionTreeSnapshot Renderer |
-| Fragment class route | DestinationKind.FRAGMENT Adapter |
+| Fragment class route | DestinationDefinition + 独立 Navigation Host 实现 |
 | Compose Screen | DestinationKind.COMPOSE_SCREEN + ComposeScreenFactory |
 
 ## 5. 全仓迁移搜索清单
@@ -482,55 +482,23 @@ ActionTreeDefinition ----------> ActionTreeResolver
 - 业务模块优先调用稳定的 Action/Template API；直接使用官方 Material3 primitives 仍然允许，不强制所有普通界面经过 Action 层。
 - 所有目录条目都应有状态：planned / implemented / deprecated，并附 API version 与测试状态。
 
+## 8. 实施状态（2026-12-12）
 
-## 8. 本轮实现与测试映射（2026-12-12）
+当前开发分支：`refactor/core-actions-phase1-contracts`。
 
-| 源码 | 状态 | 验证归属 |
+| 目标文件 | 状态 | 验证 |
 |---|---|---|
-| `compose/src/main/.../components/ActionDropdownMenu.kt` | 将 ActionDefinition.accessibilityLabel 映射为 contentDescription；将 ActionState.disabledReason 映射为 stateDescription，供辅助技术读取禁用原因 | Compose UI instrumentation |
-| `compose/src/androidTest/.../ActionDropdownMenuTest.kt` | 覆盖自定义无障碍标签、enabled action 单次回调与 dismiss、disabled action 不触发 callback 及禁用原因 stateDescription | Android instrumentation workflow；尚待 CI 实际运行 |
+| `core/identity/ActionId.kt` | implemented | JUnit identity tests |
+| `core/identity/ActionGroupId.kt` | implemented | JUnit identity tests |
+| `core/identity/ActionProviderId.kt` | implemented | JUnit identity tests |
+| `core/identity/ActionTaskId.kt` | implemented | identity unit tests |
+| `core/context/ActionContextId.kt` | implemented | identity unit tests |
+| `core/context/ActionContext.kt` | planned | — |
+| `core/context/ActionContextSnapshot.kt` | planned | — |
+| `core/context/ActionRevision.kt` | implemented | revision unit tests |
 
-此项是 Phase 7 Renderer 的可访问性补强，不代表旧 Action API 迁移阶段完成。旧 API 与调用方仍须按 Phase 8/9 直接替换和删除。
+测试文件：`src/test/java/com/zerostudio/idea/actions/core/identity/ActionIdentityTest.kt`；`build.gradle.kts` 已添加 `testImplementation(libs.junit)`。
 
+ActionContextId 按源码地图归入 `core/context/`；它是路线图中“状态按 ActionId + ContextId 隔离”要求的上下文身份契约。
 
-## 9. Phase 8 — Editor Clipboard Core Provider 状态
-
-| 实际文件 | 所属层 | 职责 | 当前状态 |
-|---|---|---|---|
-| `core/actions/core/src/main/kotlin/com/zerostudio/idea/actions/core/feature/editor/EditorTextClipboardActionProvider.kt` | Kotlin/JVM Core | 定义 Copy/Cut/Paste ActionDefinition、Handler、能力判断和注入式 Gateway 契约；执行时校验 ActionId 与 Session | Core Provider 源码已存在；没有当前有效 Editor Host 接入，不计为 Feature Migration 完成 |
-| `core/actions/core/src/test/kotlin/com/zerostudio/idea/actions/core/feature/editor/EditorTextClipboardActionProviderTest.kt` | JVM tests | 覆盖稳定 ID/分组、只读/缺失 Session、ActionId 不匹配、typed dispatch 和取消传播 | 测试源码已存在；当前 main CI 验证待确认 |
-| `core/actions/compose/src/main/kotlin/com/zerostudio/idea/actions/compose/components/DispatchedActionSelectionToolbar.kt` | Compose Renderer | 将 ActionTree StateFlow 快照与宿主提供的 invoke callback 绑定到 Selection Toolbar，不直接调用 Handler | 通用 Renderer 组件已存在；没有实际 Editor Host 接线证明 |
-
-### 9.1 迁移边界
-
-- Core Provider 不依赖 Android 或 Sora；Gateway 由当前有效的业务 Host 实现。
-- 历史 Editor Host 已废弃，不允许继续在其中增加 Runtime、UI、Gateway 或生命周期代码，也不作为新 Actions 的集成与验收依据。
-- 旧 Copy/Cut/Paste Actions、注册入口和调用方仍待整体迁移。确认当前有效 Editor Host 后，必须直接迁移到新 Provider/Context/Dispatcher/Renderer，并在新链路回归通过后删除旧源码。
-- 不建立 Legacy Adapter、兼容 Facade 或旧 API 包装层；不得将旧 ActionData/BaseEditorAction 包装进新 Gateway。
-- 在有效 Host 尚未确认前，Phase 8 维持未验收，不将 Core Provider 源码存在等同于业务迁移完成。
-
-## 10. main 当前实现与验收状态（PR #600 已合并）
-
-### 10.1 已实现的源码范围
-
-- **Kotlin/JVM Core：** identity/model/context/state/result/handler、参数 Schema、Action Registry/Snapshot、Provider Registry、Dispatcher/Task Owner/Task Registry、Action Tree/Resolver/DynamicGroup、Destination/Navigation Core、Presentation Tokens/Resolver 均已有源码。
-- **Compose Renderer：** ActionTheme、ActionIconContent/Registry、ActionInvoker、ActionButton、ActionListItem、ActionToolbar、ActionDropdownMenu、ActionContextMenu、ActionSelectionToolbar、DispatchedActionSelectionToolbar、ActionNavigationRail、ActionCommandPalette、ActionDialog、ActionBottomSheet 均已有源码。
-- **Component catalogs：** MaterialComponentVersion、MaterialComponentCatalog、ActionComponentCatalog 与对应测试源码已存在；ActionTemplateCatalog 尚未实现。
-- **Editor Clipboard：** Core Provider 与 JVM 测试源码存在，但没有当前有效 Editor Host 接入；不计为业务迁移完成。
-
-### 10.2 明确未完成
-
-- Compose Material3 完整组件族、ActionTemplateCatalog、菜单/面板/表单模板、Catalog/Gallery 与完整 UI 输入/无障碍矩阵。
-- Phase 8 所有业务 Provider 的 Host 注册、Context 构造、Renderer Surface 接入和真实调用链回归。
-- 旧 Actions、旧 Registry、旧 Menu 与各业务调用方的直接整体重构/删除；不允许兼容适配层。
-- Legacy Retirement、Release/R8、性能/内存/恢复/多窗口压力验收。
-
-### 10.3 状态判定
-
-- **已实现：** 目标源码存在，职责与当前实现相符。
-- **已验证：** 当前 main HEAD 对应的构建/测试任务成功，且覆盖该条目。
-- **已完成：** 阶段所有源码、调用方迁移、测试、构建、生命周期/回归和文档门槛全部满足。
-- **未完成：** 任一必要调用方、注册入口、UI Surface、测试或验收门槛仍缺失。
-
-PR #600 已合并不代表 Unified Action System 全面完成。Phase 1–4 为 Core 源码主体已实现、验收待定；Phase 5–6 为 Core contracts/tokens 已实现但 Host/Renderer 验收未完成；Phase 7 基础 Renderer 与目录元数据已实现但模板/Gallery/完整测试未完成；Phase 8 业务迁移未验收；Phase 9–10 尚未开始。
-
+本轮仅完成 Phase 1 的身份与版本基础，不将 Phase 1 标记为完成。旧 Action API 尚未迁移；没有建立兼容适配层。旧调用方将在新契约和执行链路具备完整替代能力后逐批直接迁移，并最终删除旧源码与旧依赖。
