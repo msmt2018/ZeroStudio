@@ -104,7 +104,7 @@ class PieceTreeEditorDocument(
   ): DocumentVersion {
     val captured = lock.withLock {
       ensureOpen()
-      Triple(storage.snapshot(), storage.bom, storage.version)
+      storage.snapshot() to storage.bom
     }
     return DocumentVersion(
       storage.writeSnapshotTo(captured.first, output, charset, includeBom, captured.second).toLong(),
