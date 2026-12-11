@@ -67,7 +67,7 @@ class SemanticVersion private constructor(
 
     companion object {
         private val VERSION_PATTERN = Regex(
-            """^(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)(?:-([0-9A-Za-z.-]+))?(?:\\+([0-9A-Za-z.-]+))?$""",
+            """^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-([0-9A-Za-z.-]+))?(?:\+([0-9A-Za-z.-]+))?$""",
         )
 
         fun parse(value: String): SemanticVersion {
@@ -115,7 +115,7 @@ value class ComposeBomVersion private constructor(val value: String) : Comparabl
     override fun toString(): String = value
 
     companion object {
-        private val VERSION_PATTERN = Regex("""^(\\d{4})\\.(\\d{2})\\.(\\d{2})$""")
+        private val VERSION_PATTERN = Regex("""^(\d{4})\.(\d{2})\.(\d{2})$""")
 
         fun parse(value: String): ComposeBomVersion {
             val match = VERSION_PATTERN.matchEntire(value)
