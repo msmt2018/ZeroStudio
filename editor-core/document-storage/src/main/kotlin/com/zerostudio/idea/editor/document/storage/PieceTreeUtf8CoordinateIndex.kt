@@ -35,16 +35,18 @@ data class PieceTreeTextCoordinate(
  * index stale; callers must build a new index after a committed edit.
  */
 class PieceTreeUtf8CoordinateIndex internal constructor(
-  private val owner: PieceTreeDocumentBuffer,
+  private val owner: PieceTreeDocumentBuffer?,
   val version: Int,
   val lineCount: Int,
   private val eol: String,
   private val checkpoints: List<Checkpoint>,
   val byteLength: Long,
+  private val snapshot: x.github.module.piecetable.PieceTreeSnapshot? = null,
 ) {
   internal data class Checkpoint(
     val line: Int,
     val byteOffset: Long,
+    val utf16Offset: Long = 0L,
   )
 
   init {
@@ -52,6 +54,7 @@ class PieceTreeUtf8CoordinateIndex internal constructor(
     require(lineCount > 0)
     require(checkpoints.isNotEmpty() && checkpoints.first() == Checkpoint(0, 0L))
     require(byteLength >= 0L)
+    require(snapshot == null || snapshot.versionId == version)
   }
 
   /**
@@ -61,21 +64,18 @@ class PieceTreeUtf8CoordinateIndex internal constructor(
    * canonical UTF-8 byte offsets. The sparse checkpoint limits the line scan to at most one
    * checkpoint interval.
    */
-  fun utf16OffsetAt(line: Long, columnUtf16: Long): Int = owner.withVersionedRead(version) {
+  fun utf16OffsetAt(line: Long, columnUtf16: Long): Int = withStableRead {
     require(line in 0 until lineCount.toLong()) { "Line is outside the document" }
     require(columnUtf16 <= Int.MAX_VALUE.toLong()) { "UTF-16 column exceeds storage range" }
-    val targetLine = line.toInt()
-    val checkpoint = checkpointForLine(targetLine)
-    var currentLine = checkpoint.line
-    var absoluteOffset = 0L
-    while (currentLine < targetLine) {
-      absoluteOffset = Math.addExact(
-        absoluteOffset,
-        owner.lineContent(currentLine + 1).length.toLong() + eol.length.toLong(),
-      )
-      currentLine++
+    val target = line.toInt()
+    val checkpoint = checkpointForLine(target)
+    var current = checkpoint.line
+    var absolute = checkpoint.utf16Offset
+    while (current < target) {
+      absolute = Math.addExact(absolute, lineContent(current + 1).length.toLong() + eol.length)
+      current++
     }
-    val content = owner.lineContent(targetLine + 1)
+    val content = lineContent(target + 1)
     val column = columnUtf16.toInt()
     require(column <= content.length) { "UTF-16 column exceeds line length" }
     if (column > 0 && column < content.length) {
@@ -83,17 +83,18 @@ class PieceTreeUtf8CoordinateIndex internal constructor(
         "UTF-16 column splits a Unicode scalar"
       }
     }
-    Math.addExact(absoluteOffset, column.toLong()).also {
+    Math.addExact(absolute, column.toLong()).also {
       require(it <= Int.MAX_VALUE.toLong()) { "Piece Tree storage offset exceeds Int range" }
     }.toInt()
   }
+
 
   /** Maps a zero-based line/column to a canonical UTF-8 byte offset. */
   fun offsetAt(
     line: Long,
     column: Long,
     encoding: PieceTreeCoordinateEncoding,
-  ): Long = owner.withVersionedRead(version) {
+  ): Long = withStableRead {
     require(line in 0 until lineCount.toLong()) { "Line is outside the document" }
     val targetLine = line.toInt()
     val checkpoint = checkpointForLine(targetLine)
@@ -101,13 +102,13 @@ class PieceTreeUtf8CoordinateIndex internal constructor(
     var lineStartByte = checkpoint.byteOffset
 
     while (currentLine < targetLine) {
-      val text = owner.lineContent(currentLine + 1)
+      val text = lineContent(currentLine + 1)
       lineStartByte = Math.addExact(lineStartByte, utf8Length(text))
       lineStartByte = Math.addExact(lineStartByte, eolByteLength)
       currentLine++
     }
 
-    val text = owner.lineContent(targetLine + 1)
+    val text = lineContent(targetLine + 1)
     Math.addExact(lineStartByte, columnToUtf8Byte(text, column, encoding))
   }
 
@@ -120,14 +121,14 @@ class PieceTreeUtf8CoordinateIndex internal constructor(
   fun coordinateAt(
     byteOffset: Long,
     encoding: PieceTreeCoordinateEncoding,
-  ): PieceTreeTextCoordinate = owner.withVersionedRead(version) {
+  ): PieceTreeTextCoordinate = withStableRead {
     require(byteOffset in 0..byteLength) { "Byte offset is outside the document" }
     val checkpoint = checkpointForByteOffset(byteOffset)
     var currentLine = checkpoint.line
     var lineStartByte = checkpoint.byteOffset
 
     while (currentLine < lineCount) {
-      val text = owner.lineContent(currentLine + 1)
+      val text = lineContent(currentLine + 1)
       val lineEndByte = Math.addExact(lineStartByte, utf8Length(text))
       if (byteOffset <= lineEndByte) {
         val byteColumn = byteOffset - lineStartByte
