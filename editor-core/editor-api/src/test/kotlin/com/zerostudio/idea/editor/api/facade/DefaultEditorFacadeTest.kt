@@ -99,11 +99,11 @@ class DefaultEditorFacadeTest {
 
   @Test
   fun getColumnCountSupportsExplicitCoordinateEncodings() = runBlocking {
-    val document = FakeDocument("abc")
+    val document = FakeDocument("a😀b")
     val facade = DefaultEditorFacade(document, FakeSession(document))
 
-    assertEquals(3L, facade.getColumnCount(0L, TextCoordinateEncoding.UTF8))
-    assertEquals(3L, facade.getColumnCount(0L, TextCoordinateEncoding.UTF16))
+    assertEquals(6L, facade.getColumnCount(0L, TextCoordinateEncoding.UTF8))
+    assertEquals(4L, facade.getColumnCount(0L, TextCoordinateEncoding.UTF16))
     assertEquals(3L, facade.getColumnCount(0L, TextCoordinateEncoding.UTF32))
   }
 
@@ -276,9 +276,15 @@ class DefaultEditorFacadeTest {
       require(range.end.byteOffset <= byteLength)
       val start = range.start.byteOffset.toInt()
       val requestedEnd = range.end.byteOffset.toInt()
-      val actualEnd = minOf(requestedEnd, start + maxBytes)
+      var actualEnd = minOf(requestedEnd, start + maxBytes)
+      while (actualEnd > start && actualEnd < bytes.size &&
+        (bytes[actualEnd].toInt() and 0xC0) == 0x80
+      ) {
+        actualEnd--
+      }
       val actualRange = TextRange(TextOffset(start.toLong()), TextOffset(actualEnd.toLong()))
-      return TextChunk(actualRange, text.substring(start, actualEnd), actualEnd == requestedEnd)
+      val chunkText = String(bytes, start, actualEnd - start, Charsets.UTF_8)
+      return TextChunk(actualRange, chunkText, actualEnd == requestedEnd)
     }
 
     override suspend fun offsetAt(coordinate: TextCoordinate): TextOffset {
