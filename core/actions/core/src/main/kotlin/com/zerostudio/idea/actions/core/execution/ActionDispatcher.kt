@@ -51,7 +51,10 @@ class ActionDispatcher(
   eventBufferCapacity: Int = 128,
 ) {
   private val serialLocks: Array<Mutex>
-  private val limitedSemaphores: Array<Semaphore> = Array(64) { Semaphore(it + 1) }
+  private val limitedSemaphores: Array<Semaphore> =
+    Array(ActionExecutionPolicy.LimitedParallelism.Lane.entries.size * 64) { index ->
+      Semaphore(index % 64 + 1)
+    }
   private val mutableEvents = MutableSharedFlow<ActionExecutionEvent>(
     replay = 0,
     extraBufferCapacity = eventBufferCapacity,
@@ -168,7 +171,7 @@ class ActionDispatcher(
 
         val limitedSemaphore =
           (policy as? ActionExecutionPolicy.LimitedParallelism)?.let {
-            limitedSemaphores[it.permits - 1]
+            limitedSemaphores[it.lane.ordinal * 64 + it.permits - 1]
           }
         val executeWithLimit: suspend () -> ActionResult = {
           if (limitedSemaphore == null) execute()
@@ -216,7 +219,8 @@ class ActionDispatcher(
         val result = if (cause is CancellationException) {
           val reason = task.requestedCancellation
             ?: owner.cancellationReason
-            ?: ActionCancellation.USER_REQUEST
+            ?: if (owner.isClosed) ActionCancellation.OWNER_CLOSED
+            else ActionCancellation.USER_REQUEST
           ActionResult.Cancelled(reason)
         } else {
           ActionResult.Failure(
