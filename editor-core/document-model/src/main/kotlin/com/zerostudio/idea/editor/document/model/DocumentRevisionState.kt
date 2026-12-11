@@ -26,14 +26,14 @@ data class DocumentRevisionState(
   init {
     require(generation >= 0L) { "Generation must be non-negative" }
     require(externalRevision >= 0L) { "External revision must be non-negative" }
-    require(savedVersion == null || savedVersion <= version) {
+    require(savedVersion == null || savedVersion.value <= version.value) {
       "Saved version cannot be newer than the current document version"
     }
   }
 
   /** Records a successful, strictly newer document commit. */
   fun committed(newVersion: DocumentVersion): DocumentRevisionState {
-    require(newVersion > version) { "A committed document version must increase monotonically" }
+    require(newVersion.value > version.value) { "A committed document version must increase monotonically" }
     return copy(
       version = newVersion,
       generation = Math.addExact(generation, 1L),
@@ -49,10 +49,10 @@ data class DocumentRevisionState(
    * controller's responsibility.
    */
   fun markSaved(snapshotVersion: DocumentVersion): DocumentRevisionState {
-    require(snapshotVersion <= version) {
+    require(snapshotVersion.value <= version.value) {
       "A save result cannot refer to a document version that has not been committed"
     }
-    if (savedVersion != null && snapshotVersion < savedVersion) {
+    if (savedVersion != null && snapshotVersion.value < savedVersion.value) {
       return copy(isDirty = true)
     }
     return copy(
