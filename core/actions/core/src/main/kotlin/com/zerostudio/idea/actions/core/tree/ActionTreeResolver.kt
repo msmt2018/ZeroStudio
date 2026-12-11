@@ -88,10 +88,7 @@ class ActionTreeResolver(
   ): ActionTreeSnapshot = coroutineScope {
     val dynamicRegistrySnapshot = dynamicGroupRegistry.snapshot()
     val dynamicFailures = ArrayList<ActionDynamicGroupFailure>()
-    val dynamicNodes = collectDynamicGroupNodes(definition.children)
-    val dynamicCacheable = dynamicNodes.all { node ->
-      dynamicRegistrySnapshot[node.providerId]?.cachePolicy == DynamicGroupCachePolicy.CONTEXT_REVISION
-    }
+    val usedDynamicProviders = ArrayList<ActionDynamicGroupProvider>()
     val expandedChildren = expandDynamicGroups(
       nodes = definition.children,
       context = context,
@@ -100,7 +97,11 @@ class ActionTreeResolver(
       ancestry = LinkedHashSet(),
       depth = 1,
       nodeCounter = intArrayOf(0),
+      usedProviders = usedDynamicProviders,
     )
+    val dynamicCacheable = usedDynamicProviders.all {
+      it.cachePolicy == DynamicGroupCachePolicy.CONTEXT_REVISION
+    }
     val expandedDefinition = ActionTreeDefinition(definition.id, expandedChildren, definition.revision)
     val actionIds = LinkedHashSet<ActionId>()
     collectActionIds(expandedDefinition.children, actionIds)
@@ -209,6 +210,7 @@ class ActionTreeResolver(
     ancestry: MutableSet<DynamicGroupKey>,
     depth: Int,
     nodeCounter: IntArray,
+    usedProviders: MutableList<ActionDynamicGroupProvider>,
   ): List<ActionTreeNode> {
     require(depth <= 64) { "Expanded ActionTree exceeds maximum nesting depth of 64" }
     val expanded = ArrayList<ActionTreeNode>(nodes.size)
@@ -222,7 +224,7 @@ class ActionTreeResolver(
           id = node.id,
           title = node.title,
           children = expandDynamicGroups(
-            node.children, context, providers, failures, ancestry, depth + 1, nodeCounter,
+            node.children, context, providers, failures, ancestry, depth + 1, nodeCounter, usedProviders,
           ),
           order = node.order,
           visibilityPolicy = node.visibilityPolicy,
@@ -257,6 +259,7 @@ class ActionTreeResolver(
               node.visibilityPolicy, node.enabledPolicy,
             )
           } else {
+            usedProviders += provider
             try {
               val page = provider.resolve(
                 ActionDynamicGroupRequest(node.groupKey, node.pageToken, node.pageSize),
@@ -269,7 +272,7 @@ class ActionTreeResolver(
                 "Dynamic group provider returned a non-advancing page token"
               }
               val children = expandDynamicGroups(
-                page.nodes, context, providers, failures, ancestry, depth + 1, nodeCounter,
+                page.nodes, context, providers, failures, ancestry, depth + 1, nodeCounter, usedProviders,
               )
               val continuation = page.nextPageToken?.let {
                 DynamicGroupContinuation(node.providerId, node.groupKey, it, node.pageSize)
