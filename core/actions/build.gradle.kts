@@ -28,6 +28,10 @@ android { namespace = "${BuildConfig.packageName}.actions" }
 dependencies {
   kapt(libs.google.auto.service)
 
+  // Public core contracts expose coroutine-based handlers and task APIs.
+  api(libs.kotlinx.coroutines.core)
+  testImplementation(libs.tests.junit)
+
   api(libs.androidx.nav.fragment)
   api(libs.androidx.nav.ui)
 
