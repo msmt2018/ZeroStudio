@@ -4,7 +4,7 @@
 > 目标：为 ZeroStudio 建立统一、强类型、可组合、可观测、可测试的 Kotlin Flow 事件基础设施，覆盖 IDE 当前业务与未来扩展场景。
 > 约束：简单场景保持简单；复杂场景按需引入隔离、背压、顺序、持久化和恢复能力。事件系统不替代 UI 回调、Repository、数据库事务、任务执行器或 IPC。
 
-> 实施状态（2026-12-12）：P1 Core 正在 `feat/flow-event-p1-core-mainline` / Draft PR #597 推进。已实现强类型 Topic、Envelope、元数据、作用域分区广播、显式背压、订阅生命周期句柄、层级 Scope 基础模型，以及按 Topic/Scope 索引的只读快照 SubscriptionRegistry（支持精确/后代匹配、幂等注销和无锁读路径）。当前 Registry 尚未接入 InMemoryEventBus，总线投递仍为精确 Scope 分区；不能宣称层级路由已端到端完成。CI 与主线同步/合并冲突未完成前，不将 P1 标记为验收通过。P0 全仓审计清单仍按本计划第 7 节执行。
+> 实施状态（2026-12-12）：P1 Core 正在 `feat/flow-event-p1-core-mainline` / Draft PR #597 推进。已实现强类型 Topic、Envelope、元数据、作用域分区广播、显式背压、订阅生命周期句柄、层级 Scope 基础模型、按 Topic/Scope 索引的只读快照 SubscriptionRegistry，以及 SubscriptionOptions（订阅过滤、异常处理策略和协程启动策略）。当前 Registry 尚未接入 InMemoryEventBus，总线投递仍为精确 Scope 分区；不能宣称层级路由已端到端完成。CI 与主线同步/合并冲突未完成前，不将 P1 标记为验收通过。P0 全仓审计清单仍按本计划第 7 节执行。
 
 ## 1. 设计目标与边界
 
@@ -746,7 +746,7 @@ include(
 - 总体架构、18 个业务域、模块职责和源码地图已形成基线。
 - P0 已完成 GitHub 代码索引层面的初步盘点，发现 Greenrobot EventBus、Sora EventManager、ChatAI AppEventBus、ProjectFlowBus、ViewModel 局部 Effect Flow 和构建服务 Listener 等并存机制。
 - P0 详细审计记录见 `flow-event/audit/P0_EVENTBUS_AUDIT.md`。该报告明确列出已发现调用点、事件契约、线程语义和风险，并保留本地全仓 grep、逐订阅者生命周期核验、构建验证等未完成项。
-- `flow-event-core` 已在专属分支和 Draft PR #597 建立 Kotlin/JVM 实现；当前覆盖类型化 Topic/Envelope、精确 Scope 分区广播、背压、订阅生命周期、层级 Scope 基础模型和独立的 SubscriptionRegistry 路由索引。Registry 目前尚未接入 InMemoryEventBus；总线仍按精确 Scope 投递。该实现尚未完成完整 CI 验收、主线同步与合并，因此不能视为 P1 已完成或可用于业务迁移。
+- `flow-event-core` 已在专属分支和 Draft PR #597 建立 Kotlin/JVM 实现；当前覆盖类型化 Topic/Envelope、精确 Scope 分区广播、背压、订阅生命周期、层级 Scope 基础模型、独立的 SubscriptionRegistry 路由索引，以及订阅过滤/异常策略/启动策略配置。SubscriptionOptions 已接入 subscribeIn 托管订阅入口；Registry 目前尚未接入 InMemoryEventBus，总线仍按精确 Scope 投递。该实现尚未完成完整 CI 验收、主线同步与合并，因此不能视为 P1 已完成或可用于业务迁移。
 - 尚未迁移旧业务，也未删除旧 EventBus 或其他并存事件系统。
 
 下一步门槛：先关闭 P0 剩余本地审计项，并核实 Gradle/Version Catalog/Convention Plugins；P1 Draft 期间只补齐其源码地图和契约测试，不提前迁移业务。P0 关闭且 P1 完成 CI、主线同步和审查后，才进入 P2 定义当前真实业务契约。不要批量生成 18 个域的空事件类，也不要在 API 和可靠性语义未定之前迁移业务。
