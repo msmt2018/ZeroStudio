@@ -14,6 +14,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.zerostudio.idea.actions.compose.catalog.ActionTemplateId
 import com.zerostudio.idea.actions.compose.templates.menu.ActionMenuTemplate
+import com.zerostudio.idea.actions.compose.templates.menu.CheckboxMenu
+import com.zerostudio.idea.actions.compose.templates.menu.CheckboxMenuSelectAllState
 import com.zerostudio.idea.actions.compose.templates.menu.ActionMenuTemplateKind
 import com.zerostudio.idea.actions.compose.templates.menu.validateActionMenuTemplate
 import com.zerostudio.idea.actions.core.model.ActionContextId
@@ -81,6 +83,47 @@ class ActionMenuTemplateTest {
 
         composeRule.runOnIdle {
             assertEquals(1, invocations)
+            assertEquals(0, dismissals)
+        }
+    }
+
+    @Test
+    fun checkboxMenuSelectAllUsesTriStateAndDelegatesMutationToHost() {
+        var selectAllInvocations = 0
+        var dismissals = 0
+        val node = actionNode(
+            id = "settings.console",
+            title = "Show console",
+            presentation = ActionPresentationKind.CHECKBOX_MENU_ITEM,
+        )
+
+        composeRule.setContent {
+            MaterialTheme {
+                CheckboxMenu(
+                    snapshot = snapshot(node),
+                    expanded = true,
+                    onDismissRequest = { dismissals++ },
+                    onAction = {},
+                    selectAll = CheckboxMenuSelectAllState(
+                        label = "Select all",
+                        state = ToggleableState.Indeterminate,
+                    ),
+                    onSelectAll = { selectAllInvocations++ },
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Select all")
+            .assertExists()
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Checkbox))
+            .assert(SemanticsMatcher.expectValue(
+                SemanticsProperties.ToggleableState,
+                ToggleableState.Indeterminate,
+            ))
+            .performClick()
+
+        composeRule.runOnIdle {
+            assertEquals(1, selectAllInvocations)
             assertEquals(0, dismissals)
         }
     }
