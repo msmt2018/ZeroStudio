@@ -263,3 +263,98 @@ ActionTreeDefinition ----------> ActionTreeResolver
 - `README.md`：文档入口。
 
 新增源码应为每个文件提供职责注释、稳定 API 文档、线程/生命周期契约和测试归属。
+
+
+## 7. Material 3 控件目录、Action Components 与 Templates 目标文件地图
+
+以下为建议新增文件和职责。实际 package/module 名称必须先与当前 Gradle 结构核对；这些是规划文件，不代表已经创建。
+
+    core/actions/
+    ├── MATERIAL3_COMPONENT_CATALOG_AND_TEMPLATES.md
+    ├── compose/
+    │   ├── catalog/
+    │   │   ├── MaterialComponentCatalog.kt
+    │   │   ├── MaterialComponentVersion.kt
+    │   │   ├── ActionComponentCatalog.kt
+    │   │   └── ActionTemplateCatalog.kt
+    │   ├── theme/
+    │   │   ├── ActionTheme.kt
+    │   │   ├── ActionThemeTokens.kt
+    │   │   ├── ActionDefaults.kt
+    │   │   ├── ActionStyleLocals.kt
+    │   │   ├── ActionDensity.kt
+    │   │   └── ActionWindowVariant.kt
+    │   ├── components/
+    │   │   ├── buttons/
+    │   │   ├── communication/
+    │   │   ├── containment/
+    │   │   ├── navigation/
+    │   │   ├── selection/
+    │   │   ├── inputs/
+    │   │   └── menus/
+    │   ├── templates/
+    │   │   ├── menu/
+    │   │   │   ├── StandardDropdownMenu.kt
+    │   │   │   ├── GroupedMenu.kt
+    │   │   │   ├── IconTextMenu.kt
+    │   │   │   ├── CheckboxMenu.kt
+    │   │   │   ├── RadioMenu.kt
+    │   │   │   ├── NestedMenu.kt
+    │   │   │   ├── ContextMenu.kt
+    │   │   │   ├── SelectionToolbar.kt
+    │   │   │   ├── OverflowMenu.kt
+    │   │   │   └── CommandPalette.kt
+    │   │   ├── panels/
+    │   │   │   ├── ActionPanel.kt
+    │   │   │   ├── SettingsCategory.kt
+    │   │   │   ├── SettingsDetail.kt
+    │   │   │   ├── InspectorPanel.kt
+    │   │   │   ├── FilterPanel.kt
+    │   │   │   ├── TaskProgressPanel.kt
+    │   │   │   ├── SelectionManager.kt
+    │   │   │   ├── ToolWindow.kt
+    │   │   │   └── SideInspector.kt
+    │   │   ├── forms/
+    │   │   │   ├── StandardForm.kt
+    │   │   │   ├── PickerDialog.kt
+    │   │   │   └── DestructiveConfirmation.kt
+    │   │   └── common/
+    │   │       ├── EmptyState.kt
+    │   │       ├── ErrorState.kt
+    │   │       └── LoadingState.kt
+    │   ├── showcase/
+    │   │   ├── MaterialActionsGallery.kt
+    │   │   ├── MenusGallery.kt
+    │   │   ├── NavigationGallery.kt
+    │   │   ├── SelectionGallery.kt
+    │   │   ├── InputsGallery.kt
+    │   │   ├── CommunicationGallery.kt
+    │   │   ├── ContainmentGallery.kt
+    │   │   ├── TemplatesGallery.kt
+    │   │   ├── ThemeGallery.kt
+    │   │   └── InteractionGallery.kt
+    │   └── testing/
+    │       ├── ActionComponentTestRule.kt
+    │       ├── TemplateFixtures.kt
+    │       └── ScreenshotScenarios.kt
+
+### 7.1 关键职责与依赖
+
+| 文件/目录 | 职责 | 依赖边界 |
+|---|---|---|
+| catalog/* | 组件元数据、版本/稳定性、模板注册 | Compose Presentation |
+| theme/* | MaterialTheme 桥接、Action token、局部样式 | Material3/Compose |
+| components/* | 原生控件的 Action 适配 | Material3 + Action contracts |
+| templates/menu/* | 菜单组合模板 | ActionTreeSnapshot + components |
+| templates/panels/* | IDE 工具面板和 Inspector | Action/Task/Navigation snapshots |
+| templates/forms/* | 参数输入、Picker、确认表单 | typed model + Host effects |
+| showcase/* | 可运行的示例目录 | compose components/templates |
+| testing/* | Compose UI、截图和交互测试辅助 | Compose UI test |
+
+### 7.2 重要架构边界
+
+- core 不依赖 androidx.compose.material3。
+- compose/catalog 不作为 Core 业务 Registry；它是 UI 能力和示例的索引。
+- ActionRegistry、DestinationRegistry、MaterialComponentCatalog、ActionTemplateCatalog 是四个不同职责域，不合并为一个万能注册中心。
+- 业务模块优先调用稳定的 Action/Template API；直接使用官方 Material3 primitives 仍然允许，不强制所有普通界面经过 Action 层。
+- 所有目录条目都应有状态：planned / implemented / deprecated，并附 API version 与测试状态。
