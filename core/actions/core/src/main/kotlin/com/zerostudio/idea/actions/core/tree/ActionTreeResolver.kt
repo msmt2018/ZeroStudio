@@ -29,12 +29,14 @@ class ActionTreeResolver(
   private val evaluationDispatcher: CoroutineDispatcher = Dispatchers.Default,
   private val maxConcurrentEvaluations: Int = 8,
   private val maxCachedSnapshots: Int = 256,
+  private val dynamicGroupRegistry: ActionDynamicGroupRegistry = ActionDynamicGroupRegistry(),
 ) {
   private data class CacheKey(
     val tree: ActionTreeDefinition,
     val contextId: ActionContextId,
     val contextRevision: ActionRevision,
     val registryVersion: Long,
+    val dynamicGroupRegistryVersion: Long,
   )
 
   private val cacheLock = Any()
@@ -84,16 +86,33 @@ class ActionTreeResolver(
     context: ActionContext,
     registry: RegistrySnapshot,
   ): ActionTreeSnapshot = coroutineScope {
+    val dynamicRegistrySnapshot = dynamicGroupRegistry.snapshot()
+    val dynamicFailures = ArrayList<ActionDynamicGroupFailure>()
+    val dynamicNodes = collectDynamicGroupNodes(definition.children)
+    val dynamicCacheable = dynamicNodes.all { node ->
+      dynamicRegistrySnapshot[node.providerId]?.cachePolicy == DynamicGroupCachePolicy.CONTEXT_REVISION
+    }
+    val expandedChildren = expandDynamicGroups(
+      nodes = definition.children,
+      context = context,
+      providers = dynamicRegistrySnapshot,
+      failures = dynamicFailures,
+      ancestry = LinkedHashSet(),
+      depth = 1,
+      nodeCounter = intArrayOf(0),
+    )
+    val expandedDefinition = ActionTreeDefinition(definition.id, expandedChildren, definition.revision)
     val actionIds = LinkedHashSet<ActionId>()
-    collectActionIds(definition.children, actionIds)
+    collectActionIds(expandedDefinition.children, actionIds)
     val orderedIds = actionIds.toList()
     val cacheKey = CacheKey(
       tree = definition,
       contextId = context.id,
       contextRevision = context.revision,
       registryVersion = registry.version,
+      dynamicGroupRegistryVersion = dynamicRegistrySnapshot.version,
     )
-    val canCache = orderedIds.all { actionId ->
+    val canCache = dynamicCacheable && orderedIds.all { actionId ->
       registry[actionId]?.handler?.evaluationCachePolicy ==
         ActionEvaluationCachePolicy.CONTEXT_REVISION
     }
@@ -126,7 +145,7 @@ class ActionTreeResolver(
     }
     val evaluatedById = orderedIds.indices.associate { orderedIds[it] to outcomes[it] }
 
-    val resolved = resolveNodes(definition.children, evaluatedById)
+    val resolved = resolveNodes(expandedDefinition.children, evaluatedById)
     val snapshot = ActionTreeSnapshot(
       treeId = definition.id,
       contextId = context.id,
@@ -135,8 +154,12 @@ class ActionTreeResolver(
       nodes = normalizeSeparators(resolved),
       failures = failures.toList().sortedBy { it.actionId.value },
       treeRevision = definition.revision,
+      dynamicFailures = dynamicFailures,
+      dynamicGroupRegistryVersion = dynamicRegistrySnapshot.version,
     )
-    if (canCache && snapshot.failures.isEmpty()) cache(cacheKey, snapshot)
+    if (canCache && snapshot.failures.isEmpty() && snapshot.dynamicFailures.isEmpty()) {
+      cache(cacheKey, snapshot)
+    }
     snapshot
   }
 
@@ -159,6 +182,131 @@ class ActionTreeResolver(
       null
     }
 
+  private data class DynamicGroupKey(
+    val providerId: com.zerostudio.idea.actions.core.model.ActionProviderId,
+    val groupKey: String,
+    val pageToken: String?,
+  )
+
+  private fun collectDynamicGroupNodes(nodes: List<ActionTreeNode>): List<DynamicGroupNode> {
+    val result = ArrayList<DynamicGroupNode>()
+    nodes.forEach { node ->
+      when (node) {
+        is DynamicGroupNode -> result += node
+        is GroupNode -> result += collectDynamicGroupNodes(node.children)
+        is SubmenuNode -> result += collectDynamicGroupNodes(node.children)
+        is ActionNode, is SeparatorNode, is HeaderNode -> Unit
+      }
+    }
+    return result
+  }
+
+  private suspend fun expandDynamicGroups(
+    nodes: List<ActionTreeNode>,
+    context: ActionContext,
+    providers: ActionDynamicGroupRegistrySnapshot,
+    failures: MutableList<ActionDynamicGroupFailure>,
+    ancestry: MutableSet<DynamicGroupKey>,
+    depth: Int,
+    nodeCounter: IntArray,
+  ): List<ActionTreeNode> {
+    require(depth <= 64) { "Expanded ActionTree exceeds maximum nesting depth of 64" }
+    val expanded = ArrayList<ActionTreeNode>(nodes.size)
+    nodes.forEach { node ->
+      nodeCounter[0] = Math.incrementExact(nodeCounter[0])
+      require(nodeCounter[0] <= 10_000) {
+        "Expanded ActionTree exceeds maximum node count of 10000"
+      }
+      when (node) {
+        is GroupNode -> expanded += GroupNode(
+          id = node.id,
+          title = node.title,
+          children = expandDynamicGroups(
+            node.children, context, providers, failures, ancestry, depth + 1, nodeCounter,
+          ),
+          order = node.order,
+          visibilityPolicy = node.visibilityPolicy,
+          enabledPolicy = node.enabledPolicy,
+          continuation = node.continuation,
+        )
+        is SubmenuNode -> expanded += SubmenuNode(
+          id = node.id,
+          title = node.title,
+          children = expandDynamicGroups(
+            node.children, context, providers, failures, ancestry, depth + 1, nodeCounter,
+          ),
+          order = node.order,
+        )
+        is DynamicGroupNode -> {
+          val key = DynamicGroupKey(node.providerId, node.groupKey, node.pageToken)
+          val provider = providers[node.providerId]
+          if (provider == null) {
+            failures += ActionDynamicGroupFailure(
+              node.id, node.providerId, "Dynamic group provider is not registered",
+            )
+            expanded += GroupNode(
+              node.id, node.title, emptyList(), node.order,
+              node.visibilityPolicy, node.enabledPolicy,
+            )
+          } else if (!ancestry.add(key)) {
+            failures += ActionDynamicGroupFailure(
+              node.id, node.providerId, "Recursive dynamic group expansion was rejected",
+            )
+            expanded += GroupNode(
+              node.id, node.title, emptyList(), node.order,
+              node.visibilityPolicy, node.enabledPolicy,
+            )
+          } else {
+            try {
+              val page = provider.resolve(
+                ActionDynamicGroupRequest(node.groupKey, node.pageToken, node.pageSize),
+                context,
+              )
+              require(page.nodes.size <= node.pageSize) {
+                "Dynamic group provider returned more nodes than the requested page size"
+              }
+              require(page.nextPageToken == null || page.nextPageToken != node.pageToken) {
+                "Dynamic group provider returned a non-advancing page token"
+              }
+              val children = expandDynamicGroups(
+                page.nodes, context, providers, failures, ancestry, depth + 1, nodeCounter,
+              )
+              val continuation = page.nextPageToken?.let {
+                DynamicGroupContinuation(node.providerId, node.groupKey, it, node.pageSize)
+              }
+              expanded += GroupNode(
+                id = node.id,
+                title = node.title,
+                children = children,
+                order = node.order,
+                visibilityPolicy = node.visibilityPolicy,
+                enabledPolicy = node.enabledPolicy,
+                continuation = continuation,
+              )
+            } catch (cancelled: CancellationException) {
+              throw cancelled
+            } catch (failure: Exception) {
+              failures += ActionDynamicGroupFailure(
+                node.id,
+                node.providerId,
+                failure.message?.takeIf(String::isNotBlank)
+                  ?: failure::class.java.simpleName.ifBlank { "Dynamic group resolution failed" },
+              )
+              expanded += GroupNode(
+                node.id, node.title, emptyList(), node.order,
+                node.visibilityPolicy, node.enabledPolicy,
+              )
+            } finally {
+              ancestry.remove(key)
+            }
+          }
+        }
+        is ActionNode, is SeparatorNode, is HeaderNode -> expanded += node
+      }
+    }
+    return expanded
+  }
+
   private fun collectActionIds(nodes: List<ActionTreeNode>, destination: MutableSet<ActionId>) {
     nodes.forEach { node ->
       when (node) {
@@ -167,7 +315,7 @@ class ActionTreeResolver(
           collectActionIds(node.children, destination)
         }
         is SubmenuNode -> collectActionIds(node.children, destination)
-        is SeparatorNode, is HeaderNode -> Unit
+        is SeparatorNode, is HeaderNode, is DynamicGroupNode -> Unit
       }
     }
   }
@@ -213,7 +361,7 @@ class ActionTreeResolver(
             GroupEnabledPolicy.NEVER -> false
           }
           result += ResolvedActionTreeNode.Group(
-            node.id, node.title, enabled, children, node.order ?: 0,
+            node.id, node.title, enabled, children, node.order ?: 0, node.continuation,
           )
         }
         is SubmenuNode -> {
@@ -226,6 +374,7 @@ class ActionTreeResolver(
         }
         is SeparatorNode -> result += ResolvedActionTreeNode.Separator(node.id, node.order ?: 0)
         is HeaderNode -> result += ResolvedActionTreeNode.Header(node.id, node.title, node.order ?: 0)
+        is DynamicGroupNode -> error("DynamicGroupNode must be expanded before tree resolution")
       }
     }
     return result
