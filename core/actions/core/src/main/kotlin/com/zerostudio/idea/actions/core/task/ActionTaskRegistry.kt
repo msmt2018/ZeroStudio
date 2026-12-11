@@ -4,6 +4,8 @@ import com.zerostudio.idea.actions.core.execution.ActionConcurrencyPolicy
 import com.zerostudio.idea.actions.core.model.ActionContextId
 import com.zerostudio.idea.actions.core.model.ActionId
 import com.zerostudio.idea.actions.core.model.ActionTaskId
+import com.zerostudio.idea.actions.core.model.ActionProviderId
+import com.zerostudio.idea.actions.core.result.ActionCancellation
 import java.util.Collections
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -43,6 +45,20 @@ class ActionTaskRegistry(
   val tasks: StateFlow<List<ActionTask>> = mutableTasks.asStateFlow()
 
   fun find(taskId: ActionTaskId): ActionTask? = synchronized(lock) { retained[taskId] }
+
+  /** Cancels all active tasks owned by a provider before its handlers are unloaded. */
+  fun cancelProvider(
+    providerId: ActionProviderId,
+    reason: ActionCancellation = ActionCancellation.PROVIDER_UNREGISTERED,
+  ): Int {
+    val matching = synchronized(lock) {
+      active.values.asSequence().flatMap { it.values.asSequence() }
+        .filter { it.providerId == providerId }
+        .toList()
+    }
+    matching.forEach { it.cancel(reason) }
+    return matching.size
+  }
 
   fun active(actionId: ActionId, contextId: ActionContextId, ownerId: String): List<ActionTask> =
     synchronized(lock) {
