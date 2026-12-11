@@ -741,6 +741,23 @@ include(
 
 ## 13. 当前状态与下一步
 
-当前仅完成架构规划与部分旧模块/调用点初步检查；尚未创建 flow-event 模块、修改 Gradle 或迁移业务。已发现的旧 EventBus 调用点只是样例，P0 必须重新对 main 分支执行全仓搜索并形成完整清单。
+- 总体架构、18 个业务域、模块职责和源码地图已形成基线。
+- P0 已完成 GitHub 代码索引层面的初步盘点，发现 Greenrobot EventBus、Sora EventManager、ChatAI AppEventBus、ProjectFlowBus、ViewModel 局部 Effect Flow 和构建服务 Listener 等并存机制。
+- P0 详细审计记录见 `flow-event/audit/P0_EVENTBUS_AUDIT.md`。该报告明确列出已发现调用点、事件契约、线程语义和风险，并保留本地全仓 grep、逐订阅者生命周期核验、构建验证等未完成项。
+- 尚未创建正式 flow-event Kotlin 模块、迁移业务或删除旧系统。
 
-下一步顺序：P0 完成全仓审计 → 核实 Gradle/Version Catalog/Convention Plugins → P1 建立 core 最小可用实现 → P2 定义当前真实业务契约。不要先批量生成 18 个域的空事件类，也不要在 API 和可靠性语义未定之前迁移业务。
+下一步顺序：关闭 P0 剩余本地审计项 → 核实 Gradle/Version Catalog/Convention Plugins → P1 建立 core 最小可用实现 → P2 定义当前真实业务契约。不要先批量生成 18 个域的空事件类，也不要在 API 和可靠性语义未定之前迁移业务。
+
+
+## 14. 专属开发分支与 Pull Request 规范
+
+所有 Flow Event 实现统一通过专属开发分支和 PR 进入主线，不直接向 `main` 提交功能代码。
+
+- 分支前缀：`feat/flow-event-`；阶段性修复使用 `fix/flow-event-`；文档审计使用 `docs/flow-event-`。
+- 每个可独立审查的阶段建立独立 PR，例如 P0 审计、P1 Core、P2 Contracts、P3 Runtime、P4 Android、P5 Editor。
+- PR 描述必须包含：目标与范围、修改文件、架构决策、兼容性影响、测试/构建结果、未完成项和风险。
+- 初始 PR 以 Draft 打开；阶段测试与审查完成后再标记 Ready。
+- 不将未验证的构建状态写成通过；不能因 PR 已创建就视为阶段完成。
+- PR 合并后以最新 main 为基线创建下一阶段分支，避免多个长期分支产生不必要冲突。
+- P0 审计 PR 只提交审计文档、计划状态和必要的审计脚本；不提前修改旧业务调用点。
+- 旧 EventBus 只有在所有生产者/订阅者迁移、生成索引移除、全仓零引用且构建测试通过后才删除。
