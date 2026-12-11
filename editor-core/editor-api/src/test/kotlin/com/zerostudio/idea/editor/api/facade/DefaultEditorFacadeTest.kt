@@ -21,6 +21,8 @@ import com.zerostudio.idea.editor.api.language.LanguageSession
 import com.zerostudio.idea.editor.api.model.DocumentId
 import com.zerostudio.idea.editor.api.model.DocumentMetadata
 import com.zerostudio.idea.editor.api.model.DocumentVersion
+import com.zerostudio.idea.editor.api.model.EditorCursor
+import com.zerostudio.idea.editor.api.model.EditorCursorId
 import com.zerostudio.idea.editor.api.model.EditorCursorSet
 import com.zerostudio.idea.editor.api.model.EditorViewportState
 import com.zerostudio.idea.editor.api.document.HistoryPosition
@@ -173,6 +175,34 @@ class DefaultEditorFacadeTest {
     facade.setSelectionAround(TextCoordinate(0L, 2L, TextCoordinateEncoding.UTF16))
 
     assertEquals(TextRange(TextOffset(0L), TextOffset(5L)), session.state.cursor.primary.range)
+  }
+
+  @Test
+  fun primaryCursorFacadeOperationsPreserveSecondaryCursors() = runBlocking {
+    val document = FakeDocument("hello world")
+    val session = FakeSession(document)
+    val primaryId = session.state.cursor.primaryCursorId
+    val secondaryId = EditorCursorId("secondary")
+    session.updateCursors(
+      session.state.cursor.add(
+        EditorCursor(secondaryId, TextOffset(6L), TextOffset(6L)),
+      ),
+    )
+    val facade = DefaultEditorFacade(document, session)
+
+    facade.setSelection(TextCoordinate(0L, 1L, TextCoordinateEncoding.UTF16))
+    assertEquals(2, session.state.cursor.size)
+    assertEquals(TextOffset(6L), session.state.cursor[secondaryId]?.caret)
+
+    facade.setSelectionAround(TextCoordinate(0L, 7L, TextCoordinateEncoding.UTF16))
+    assertEquals(2, session.state.cursor.size)
+    assertEquals(TextOffset(6L), session.state.cursor[secondaryId]?.caret)
+
+    facade.goToEnd()
+    assertEquals(2, session.state.cursor.size)
+    assertEquals(TextOffset(11L), session.state.cursor.primary.caret)
+    assertEquals(TextOffset(6L), session.state.cursor[secondaryId]?.caret)
+    assertEquals(primaryId, session.state.cursor.primaryCursorId)
   }
 
   @Test
