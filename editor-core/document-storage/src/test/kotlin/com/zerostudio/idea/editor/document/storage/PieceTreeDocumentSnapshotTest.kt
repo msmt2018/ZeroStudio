@@ -33,10 +33,10 @@ class PieceTreeDocumentSnapshotTest {
 
         val bounded = snapshot.read(
           TextRange(TextOffset(1), TextOffset(8)),
-          maxBytes = 5,
+          maxBytes = 6,
         )
         assertEquals("😀é", bounded.text)
-        assertEquals(7L, bounded.range.length)
+        assertEquals(6L, bounded.range.length)
         assertFalse(bounded.isComplete)
 
         val tooSmallForScalar = snapshot.read(
