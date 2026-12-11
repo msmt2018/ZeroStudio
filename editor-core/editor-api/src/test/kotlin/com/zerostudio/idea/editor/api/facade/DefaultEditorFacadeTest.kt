@@ -85,7 +85,7 @@ class DefaultEditorFacadeTest {
   }
 
   @Test
-  fun selectionAroundUsesTheUnicodeWordBoundaryContract() = runBlocking {
+  fun selectionAroundUsesWordBoundaryContract() = runBlocking {
     val document = FakeDocument("hello world")
     val session = FakeSession(document)
     val facade = DefaultEditorFacade(document, session)
