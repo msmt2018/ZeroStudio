@@ -78,15 +78,16 @@ class ActionTaskCancellationException(
  * Activity/Fragment/View references and must be scoped to Application, Project, Editor or Host.
  */
 class ActionTaskOwner(
-    val ownerId: String,
+    ownerId: String,
     parentJob: Job? = null,
     dispatcher: CoroutineDispatcher = Dispatchers.Default
 ) : Closeable {
+    val ownerId: String = ownerId.also {
+        require(it.isNotBlank()) { "Action task owner ID must not be blank" }
+    }
     private val closed = AtomicBoolean(false)
     private val job = SupervisorJob(parentJob)
     internal val scope = CoroutineScope(job + dispatcher + CoroutineName("ActionOwner:$ownerId"))
-
-    init { require(ownerId.isNotBlank()) { "Action task owner ID must not be blank" } }
 
     val isClosed: Boolean get() = closed.get()
 
