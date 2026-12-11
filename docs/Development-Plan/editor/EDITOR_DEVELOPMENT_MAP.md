@@ -162,7 +162,7 @@
 | 值类型与范围约束 | `EditorTypes.kt` 已有 DocumentId/Version/TextOffset/TextRange | 检查所有构造入口的边界一致性、溢出处理、相等语义和错误消息；明确空范围与 EOF 合法性 | 扩展 `model/EditorTypes.kt`；扩展 `model/EditorModelInvariantTest.kt` |
 | 光标模型 | `EditorCursor.kt`、`EditorCursorSet.kt` 已拆分；稳定 ID、方向、affinity、coalescing 已存在 | 补充复杂重叠/重复 caret、主光标合并、排序稳定性、offset transform 单调性和 Unicode 边界的属性测试 | 扩展 `model/EditorCursorSetTest.kt`；必要时新增 `model/EditorCursorPropertyTest.kt` |
 | 旧光标兼容模型 | `EditorCursorState` / `EditorSelection` 已 Deprecated | 审计所有调用方迁移状态；明确移除版本和兼容期限，不得提前删除仍被使用的桥接 API | 扩展 `README.md` 兼容矩阵；必要时新增 `model/LegacyCursorCompatibilityTest.kt` |
-| 公共集合不可变性 | CursorSet 已复制并包装集合；其他模型有大量 List/Set/Map 字段 | 统一规定公开 DTO 的集合所有权，识别可变集合透传导致的状态漂移 | 评估并扩展相关模型文件；新增 `model/PublicCollectionImmutabilityTest.kt` |
+| 公共集合不可变性 | CursorSet、SyntaxHighlightResult、SymbolResolutionResult 已复制并包装集合；编码描述符已在独立 PR 中修复 | `LanguageDescriptor` 的 extensions/MIME/aliases、`SyntaxToken.modifiers` 与 `DocumentSymbol.children` 已改为防御性快照；对应值语义和强制 MutableSet/List 写入测试已加入。Completion/Diagnostic/CodeAction、Feature/Workspace/Input DTO 仍待逐类审计 | 扩展 `language/EditorLanguage.kt`、`language/LanguageFeatureModelsTest.kt`；后续审计 `features/EditorFeatureContracts.kt`、`input/EditorInputContracts.kt` |
 
 ### P1 — Document、Snapshot、事务和历史契约
 
@@ -280,3 +280,10 @@ The `:editor-core:editor-api` session contract now exposes `EditorSession.stateF
 The callback compatibility contract is now explicit: `addStateListener` does not replay the current value (consumers obtain initial state from `stateFlow.value`); notifications are ordered, serialized, dispatched after publication and outside mutation locks; listener failures are isolated; reentrant updates are queued; subscription close is idempotent and does not wait for an in-flight callback. Session close is idempotent, freezes the final state and leaves the StateFlow readable without completing it.
 
 Files changed: `session/EditorSession.kt`, `editor-api/build.gradle.kts`, `DefaultEditorFacadeTest.kt`, and `editor-api/README.md`. The synchronous state projection is covered by a unit test. The complete editor-api validation workflow must pass before this change is marked BUILD/UNIT_TEST verified. Remaining P2 work includes document-version/cursor synchronization tests, configuration boundary tests, engine capability semantics, command dispatch/cancellation, and extension lifecycle contracts.
+
+
+## 2026-12-12 — Language metadata collection ownership
+
+`LanguageDescriptor` now snapshots file extensions, MIME types and aliases into insertion-ordered unmodifiable sets. `SyntaxToken` snapshots modifiers, and `DocumentSymbol` snapshots its child list; the symbol graph remains stable because each child is itself immutable. These three types were changed from data classes to explicit value classes while preserving constructor shape, `componentN`, defaulted `copy`, structural equality, hash code and generated-style `toString` behavior.
+
+Contract tests cover caller-owned collection mutation, mutation through forced mutable casts, destructuring, copy and structural value semantics. This is a bounded P0 delivery, not completion of the public collection audit: completion, diagnostics, code actions, feature/workspace DTOs and input contracts remain open. No BUILD/UNIT_TEST completion is claimed until the validation workflow for the PR succeeds.
