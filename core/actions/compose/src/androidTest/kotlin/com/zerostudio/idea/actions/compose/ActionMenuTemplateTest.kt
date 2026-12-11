@@ -17,10 +17,12 @@ import com.zerostudio.idea.actions.compose.templates.menu.ActionMenuTemplate
 import com.zerostudio.idea.actions.compose.templates.menu.CheckboxMenu
 import com.zerostudio.idea.actions.compose.templates.menu.CheckboxMenuSelectAllState
 import com.zerostudio.idea.actions.compose.templates.menu.GroupedMenu
+import com.zerostudio.idea.actions.compose.templates.menu.RadioMenu
 import com.zerostudio.idea.actions.compose.templates.menu.StandardDropdownMenu
 import com.zerostudio.idea.actions.compose.templates.menu.ActionMenuTemplateKind
 import com.zerostudio.idea.actions.compose.templates.menu.validateActionMenuTemplate
 import com.zerostudio.idea.actions.core.model.ActionContextId
+import com.zerostudio.idea.actions.core.model.ActionGroupId
 import com.zerostudio.idea.actions.core.model.ActionDefinition
 import com.zerostudio.idea.actions.core.model.ActionId
 import com.zerostudio.idea.actions.core.model.ActionNodeId
@@ -165,6 +167,101 @@ class ActionMenuTemplateTest {
     }
 
     @Test
+    fun radioMenuEnforcesOneSelectionPerIndependentActionGroup() {
+        var invocations = 0
+        var dismissals = 0
+        val nodes = listOf(
+            groupedRadioAction("view.sort.name", "Sort by name", "view.sort.mode", checked = true, order = 0),
+            groupedRadioAction("view.sort.date", "Sort by date", "view.sort.mode", checked = false, order = 1),
+            groupedRadioAction("view.layout.list", "List layout", "view.layout.mode", checked = false, order = 2),
+            groupedRadioAction("view.layout.grid", "Grid layout", "view.layout.mode", checked = true, order = 3),
+        )
+
+        composeRule.setContent {
+            MaterialTheme {
+                RadioMenu(
+                    snapshot = snapshot(nodes),
+                    expanded = true,
+                    onDismissRequest = { dismissals++ },
+                    onAction = { invocations++ },
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Sort by name")
+            .assertExists()
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton))
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.Selected, true))
+        composeRule.onNodeWithText("List layout")
+            .assertExists()
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.Selected, false))
+        composeRule.onNodeWithText("Grid layout")
+            .assertExists()
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.Selected, true))
+            .performClick()
+
+        composeRule.runOnIdle {
+            assertEquals(1, invocations)
+            assertEquals(1, dismissals)
+        }
+    }
+
+    @Test
+    fun radioMenuRejectsMissingOrAmbiguousSelectionGroups() {
+        val missingGroup = actionNode(
+            id = "view.sort.name",
+            title = "Sort by name",
+            presentation = ActionPresentationKind.RADIO_MENU_ITEM,
+            state = ActionState(checked = true),
+        )
+        assertThrows(IllegalArgumentException::class.java) {
+            composeRule.setContent {
+                MaterialTheme {
+                    RadioMenu(
+                        snapshot = snapshot(missingGroup),
+                        expanded = true,
+                        onDismissRequest = {},
+                        onAction = {},
+                    )
+                }
+            }
+        }
+
+        val noSelection = groupedRadioAction(
+            "view.sort.name", "Sort by name", "view.sort.mode", checked = false,
+        )
+        assertThrows(IllegalArgumentException::class.java) {
+            composeRule.setContent {
+                MaterialTheme {
+                    RadioMenu(
+                        snapshot = snapshot(noSelection),
+                        expanded = true,
+                        onDismissRequest = {},
+                        onAction = {},
+                    )
+                }
+            }
+        }
+
+        val duplicateSelection = listOf(
+            groupedRadioAction("view.sort.name", "Sort by name", "view.sort.mode", checked = true, order = 0),
+            groupedRadioAction("view.sort.date", "Sort by date", "view.sort.mode", checked = true, order = 1),
+        )
+        assertThrows(IllegalArgumentException::class.java) {
+            composeRule.setContent {
+                MaterialTheme {
+                    RadioMenu(
+                        snapshot = snapshot(duplicateSelection),
+                        expanded = true,
+                        onDismissRequest = {},
+                        onAction = {},
+                    )
+                }
+            }
+        }
+    }
+
+    @Test
     fun checkboxTemplateRejectsNonCheckboxActionDefinitions() {
         val invalid = actionNode(
             id = "settings.open",
@@ -253,6 +350,25 @@ class ActionMenuTemplateTest {
             presentationKind = presentation,
         ),
         state = state,
+        order = order,
+    )
+
+    private fun groupedRadioAction(
+        id: String,
+        title: String,
+        groupId: String,
+        checked: Boolean,
+        order: Int = 0,
+    ) = ResolvedActionTreeNode.Action(
+        id = ActionNodeId("$id.node"),
+        definition = ActionDefinition(
+            id = ActionId(id),
+            providerId = ActionProviderId("tests.actions"),
+            groupId = ActionGroupId(groupId),
+            title = title,
+            presentationKind = ActionPresentationKind.RADIO_MENU_ITEM,
+        ),
+        state = ActionState(checked = checked),
         order = order,
     )
 
