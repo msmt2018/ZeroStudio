@@ -177,14 +177,30 @@ class ActionDispatcher(
         val job = owner.scope.launch {
             task.markRunning()
             val result = try {
-                when (policy) {
-                    is ActionExecutionPolicy.Serial -> {
-                        val lock = serialLocks[Math.floorMod(policy.key.hashCode(), serialLocks.size)]
-                        lock.withLock {
-                            withContext(lane) { registered.handler.execute(request) }
+                val evaluatedState = withContext(lane) {
+                    registered.handler.evaluate(request.context)
+                }
+                if (!evaluatedState.visible) {
+                    ActionResult.Failure(
+                        ActionFailure("action.not.visible", "This action is not available in the current context")
+                    )
+                } else if (!evaluatedState.enabled) {
+                    ActionResult.Failure(
+                        ActionFailure(
+                            "action.disabled",
+                            evaluatedState.disabledReason ?: "This action is currently unavailable"
+                        )
+                    )
+                } else {
+                    when (policy) {
+                        is ActionExecutionPolicy.Serial -> {
+                            val lock = serialLocks[Math.floorMod(policy.key.hashCode(), serialLocks.size)]
+                            lock.withLock {
+                                withContext(lane) { registered.handler.execute(request) }
+                            }
                         }
+                        else -> withContext(lane) { registered.handler.execute(request) }
                     }
-                    else -> withContext(lane) { registered.handler.execute(request) }
                 }
             } catch (cancelled: CancellationException) {
                 val reason = (cancelled as? ActionTaskCancellationException)?.reason
@@ -205,9 +221,21 @@ class ActionDispatcher(
         task.attach(job)
         job.invokeOnCompletion { cause ->
             if (!task.isCompleted && cause != null) {
-                val reason = (cause as? ActionTaskCancellationException)?.reason
-                    ?: CancellationReason.USER_REQUEST
-                task.complete(ActionResult.Cancelled(reason))
+                val result = if (cause is CancellationException) {
+                    val reason = (cause as? ActionTaskCancellationException)?.reason
+                        ?: CancellationReason.USER_REQUEST
+                    ActionResult.Cancelled(reason)
+                } else {
+                    ActionResult.Failure(
+                        ActionFailure(
+                            code = "action.execution.terminated",
+                            message = cause.message?.takeIf(String::isNotBlank)
+                                ?: cause::class.java.simpleName.ifBlank { "Action execution terminated" }
+                        ),
+                        cause = cause
+                    )
+                }
+                task.complete(result)
             }
         }
         return task
