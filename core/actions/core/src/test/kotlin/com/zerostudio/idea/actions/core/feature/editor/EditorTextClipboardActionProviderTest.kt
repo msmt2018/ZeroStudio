@@ -136,8 +136,8 @@ class EditorTextClipboardActionProviderTest {
     )
   }
 
-  @Test
-  fun executionPropagatesCancellationWithoutConvertingItToFailure() = runBlocking<Unit> {
+  @Test(expected = CancellationException::class)
+  fun executionPropagatesCancellationWithoutConvertingItToFailure(): Unit = runBlocking<Unit> {
     val gateway = FakeGateway().apply { cancellationOnExecute = true }
     val provider = EditorTextClipboardActionProvider(gateway)
     val currentContext = context()
