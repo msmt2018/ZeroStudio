@@ -92,7 +92,7 @@ class ScopedEventBusTest {
   }
 
   @Test
-  fun managedHierarchicalSubscriptionFollowsOwnerCancellationAndReleasesItsPartition() = runBlocking {
+  fun managedHierarchicalSubscriptionCanBeCancelledAndReleasesItsPartition() = runBlocking {
     val bus = InMemoryEventBus()
     val topic = EventTopic.of<Signal>("scoped.subscription.lifecycle")
     val application = scope("app", EventScopeType.APPLICATION)
