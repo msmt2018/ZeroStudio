@@ -85,7 +85,11 @@ class EngineCapabilitySnapshotTest {
   @Test
   fun snapshotCopiesAndProtectsItsAvailabilityMap() {
     val source = EngineFeature.entries.associateWith { feature ->
-      EngineFeatureAvailability(feature, EngineFeatureStatus.NOT_DECLARED)
+      EngineFeatureAvailability(
+        feature,
+        EngineFeatureStatus.NOT_DECLARED,
+        reason = "Not declared by test engine",
+      )
     }.toMutableMap()
     val snapshot = EngineCapabilitySnapshot(null, source)
     source.clear()
