@@ -1,0 +1,102 @@
+package com.zerostudio.idea.actions.core.provider
+
+import com.zerostudio.idea.actions.core.model.ActionProviderId
+import com.zerostudio.idea.actions.core.registry.ActionRegistry
+import java.util.Collections
+import java.util.concurrent.atomic.AtomicBoolean
+
+interface ActionProviderRegistration : AutoCloseable {
+  val providerId: ActionProviderId
+  val isClosed: Boolean
+  override fun close()
+}
+
+/**
+ * Owns provider lifetimes and atomically installs/removes each provider's complete action set.
+ * Provider IDs are unique within this registry; stale registration handles cannot unregister a
+ * later provider generation using the same ID.
+ */
+class ActionProviderRegistry(
+  private val actionRegistry: ActionRegistry,
+) : AutoCloseable {
+  private data class Entry(
+    val token: Long,
+    val registrations: List<com.zerostudio.idea.actions.core.registry.ActionRegistration>,
+  )
+
+  private val lock = Any()
+  private val providers = LinkedHashMap<ActionProviderId, Entry>()
+  private var sequence = 0L
+  private var closed = false
+
+  fun register(provider: ActionProvider): ActionProviderRegistration {
+    val handlers = provider.actions().toList()
+    require(handlers.isNotEmpty()) { "ActionProvider '${provider.id}' returned no actions" }
+    require(handlers.all { it.definition.providerId == provider.id }) {
+      "Every action registered by provider '${provider.id}' must use the same providerId"
+    }
+
+    return synchronized(lock) {
+      check(!closed) { "ActionProviderRegistry is closed" }
+      check(provider.id !in providers) {
+        "ActionProvider '${provider.id}' is already registered"
+      }
+      val token = Math.incrementExact(sequence)
+      val registrations = actionRegistry.registerAll(handlers)
+      sequence = token
+      providers[provider.id] = Entry(token, Collections.unmodifiableList(registrations))
+      ProviderRegistration(provider.id, token) {
+        unregisterIfOwned(provider.id, token)
+      }
+    }
+  }
+
+  fun unregister(providerId: ActionProviderId): Boolean = synchronized(lock) {
+    check(!closed) { "ActionProviderRegistry is closed" }
+    if (providers.remove(providerId) == null) return@synchronized false
+    actionRegistry.unregisterProvider(providerId)
+    true
+  }
+
+  fun contains(providerId: ActionProviderId): Boolean = synchronized(lock) {
+    providers.containsKey(providerId)
+  }
+
+  fun snapshot(): Set<ActionProviderId> = synchronized(lock) {
+    Collections.unmodifiableSet(LinkedHashSet(providers.keys))
+  }
+
+  override fun close() {
+    val providerIds = synchronized(lock) {
+      if (closed) return
+      closed = true
+      providers.keys.toList().also { providers.clear() }
+    }
+    providerIds.forEach(actionRegistry::unregisterProvider)
+  }
+
+  private fun unregisterIfOwned(providerId: ActionProviderId, token: Long) {
+    synchronized(lock) {
+      if (closed || providers[providerId]?.token != token) return
+      providers.remove(providerId)
+      actionRegistry.unregisterProvider(providerId)
+    }
+  }
+
+  private class ProviderRegistration(
+    override val providerId: ActionProviderId,
+    private val token: Long,
+    private val unregister: () -> Unit,
+  ) : ActionProviderRegistration {
+    private val closed = AtomicBoolean(false)
+    override val isClosed: Boolean get() = closed.get()
+
+    override fun close() {
+      if (closed.compareAndSet(false, true)) unregister()
+    }
+
+    override fun toString(): String =
+      "ActionProviderRegistration(providerId=" + providerId +
+        ", token=" + token + ", closed=" + isClosed + ")"
+  }
+}
