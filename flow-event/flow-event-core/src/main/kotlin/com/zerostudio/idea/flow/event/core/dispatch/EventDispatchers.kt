@@ -20,7 +20,7 @@ public object EventDispatchers {
       EventDispatchResult.Completed
     } catch (cancelled: CancellationException) {
       throw cancelled
-    } catch (failure: Throwable) {
+    } catch (failure: Exception) {
       EventDispatchResult.Failed(failure)
     }
 }
