@@ -11,6 +11,7 @@ android {
 
 dependencies {
   api(project(":editor-core:piecetable"))
+  api(project(":editor-core:editor-api"))
   implementation(libs.common.kotlin.coroutines.android)
 
   testImplementation(libs.tests.junit)
