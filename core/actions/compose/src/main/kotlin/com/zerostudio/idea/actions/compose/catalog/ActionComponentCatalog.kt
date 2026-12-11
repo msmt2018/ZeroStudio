@@ -220,5 +220,5 @@ class ActionComponentCatalog private constructor(descriptors: Collection<ActionC
 private fun immutableList(values: Collection<String>): List<String> {
     val normalized = values.map(String::trim)
     require(normalized.none(String::isEmpty)) { "Action component paths cannot be blank" }
-    return Collections.unmodifiableList(normalized.distinct())
+    return Collections.unmodifiableList(normalized)
 }
