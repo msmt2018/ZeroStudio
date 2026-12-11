@@ -10,7 +10,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.input.ImeOptions
 import androidx.compose.ui.text.input.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.sp
@@ -51,10 +50,11 @@ fun ComposeEditor(
       BasicTextField(
         value = state.value,
         onValueChange = { next ->
-          scope.launch { state.onValueChange(next) }
+          state.updateValue(next)
+          scope.launch { state.commitPendingChanges() }
         },
         modifier = Modifier.fillMaxSize(),
-        readOnly = readOnly,
+        readOnly = readOnly || state.isReadOnly,
         textStyle = textStyle,
         cursorBrush = cursorBrush,
         keyboardOptions = KeyboardOptions(
