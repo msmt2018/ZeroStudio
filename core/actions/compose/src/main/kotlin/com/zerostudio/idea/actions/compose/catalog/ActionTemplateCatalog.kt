@@ -83,6 +83,11 @@ class ActionTemplateCatalog private constructor(definitions: Collection<ActionTe
                 "src/main/kotlin/com/zerostudio/idea/actions/compose/templates/menu/ActionMenuTemplate.kt",
                 "src/main/kotlin/com/zerostudio/idea/actions/compose/templates/menu/CheckboxMenu.kt",
             ),
+            "menu.dropdown.radio" to listOf(
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionDropdownMenu.kt",
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/templates/menu/ActionMenuTemplate.kt",
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/templates/menu/RadioMenu.kt",
+            ),
         )
         private val DROPDOWN_IMPLEMENTATION_TESTS = listOf(
             "src/androidTest/kotlin/com/zerostudio/idea/actions/compose/ActionMenuTemplateTest.kt",
