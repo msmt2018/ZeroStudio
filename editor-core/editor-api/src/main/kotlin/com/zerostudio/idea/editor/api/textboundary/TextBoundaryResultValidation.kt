@@ -75,7 +75,7 @@ fun DelimiterMatch.requireMatches(request: DelimiterMatchRequest): DelimiterMatc
     "Closing delimiter range does not match its UTF-8 byte length"
   }
 
-  when (request.direction) {
+  when (direction) {
     DelimiterDirection.AT_OPENING -> require(
       request.offset.byteOffset in
         openingRange.start.byteOffset until openingRange.end.byteOffset,
