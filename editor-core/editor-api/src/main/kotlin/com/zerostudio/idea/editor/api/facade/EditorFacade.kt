@@ -110,7 +110,13 @@ class DefaultEditorFacade(
     val snapshot = openSnapshot()
     try {
       val offset = snapshot.offsetAt(position)
-      session.updateCursors(EditorCursorSet.single(offset))
+      val primary = session.state.cursor.primary
+      session.updateCursors(
+        EditorCursorSet(
+          listOf(primary.copy(anchor = offset, active = offset, preferredColumn = null)),
+          primary.id,
+        ),
+      )
     } finally {
       snapshot.close()
     }
@@ -366,7 +372,7 @@ class DefaultEditorFacade(
     if (coordinate.line < 0L || coordinate.line >= snapshot.lineCount || coordinate.column < 0L) {
       return false
     }
-    val offset = runCatching { snapshot.offsetAt(coordinate) }.getOrNull() ?: return false
+    if (runCatching { snapshot.offsetAt(coordinate) }.isFailure) return false
     if (allowColumnEqual) return true
     if (coordinate.column == Long.MAX_VALUE) return false
     val next = coordinate.copy(column = coordinate.column + 1L)
