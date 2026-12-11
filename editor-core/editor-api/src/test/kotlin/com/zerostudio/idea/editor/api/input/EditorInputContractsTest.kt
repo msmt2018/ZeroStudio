@@ -1,5 +1,6 @@
 package com.zerostudio.idea.editor.api.input
 
+import com.zerostudio.idea.editor.api.features.KeyModifier
 import com.zerostudio.idea.editor.api.model.EditorCursor
 import com.zerostudio.idea.editor.api.model.EditorCursorId
 import com.zerostudio.idea.editor.api.model.EditorCursorSet
@@ -156,5 +157,42 @@ class EditorInputContractsTest {
     assertThrows(IllegalArgumentException::class.java) {
       KeyStroke(keyCode = 29, repeatCount = -1)
     }
+  }
+
+  @Test
+  fun keyStrokeSnapshotsCallerModifierSet() {
+    val source = linkedSetOf(KeyModifier.CTRL)
+    val stroke = KeyStroke(keyCode = 29, modifiers = source)
+
+    source += KeyModifier.SHIFT
+
+    assertEquals(setOf(KeyModifier.CTRL), stroke.modifiers)
+  }
+
+  @Test
+  fun keyStrokeModifierSetCannotBeMutatedThroughReadOnlyView() {
+    val stroke = KeyStroke(
+      keyCode = 29,
+      modifiers = setOf(KeyModifier.CTRL, KeyModifier.ALT),
+    )
+
+    assertThrows(UnsupportedOperationException::class.java) {
+      (stroke.modifiers as MutableSet<KeyModifier>).clear()
+    }
+    assertEquals(setOf(KeyModifier.CTRL, KeyModifier.ALT), stroke.modifiers)
+  }
+
+  @Test
+  fun keyStrokeRetainsValueCopyAndDestructuringSemantics() {
+    val stroke = KeyStroke(keyCode = 29, scanCode = 7, modifiers = setOf(KeyModifier.CTRL))
+    val (keyCode, scanCode, modifiers, action, repeatCount) = stroke
+
+    assertEquals(29, keyCode)
+    assertEquals(7, scanCode)
+    assertEquals(setOf(KeyModifier.CTRL), modifiers)
+    assertEquals(KeyAction.DOWN, action)
+    assertEquals(0, repeatCount)
+    assertEquals(stroke, stroke.copy())
+    assertEquals(KeyAction.UP, stroke.copy(action = KeyAction.UP).action)
   }
 }
