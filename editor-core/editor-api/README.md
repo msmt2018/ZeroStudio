@@ -272,3 +272,14 @@ The Compose host exposes the actual `io.github.rosemoe.sora.widget.CodeEditor` i
 
 These are API-boundary invariants; they do not claim that a platform InputConnection, gesture recognizer, selection controller or Sora adapter is already wired. Those implementations remain separately testable integration layers.
 
+
+## Reactive editor-session state
+
+`EditorSession.stateFlow` is the canonical hot, read-only stream of immutable `EditorState` snapshots. It is exported from this module using `kotlinx-coroutines-core`, so Compose hosts and other consumers do not need an Android-specific coroutine dependency merely to observe editor state.
+
+- A new collector immediately receives the current state; `stateFlow.value` is always the latest published state.
+- `EditorSession.state` is a synchronous compatibility projection of `stateFlow.value`, not a separately maintained state store.
+- Implementations publish each complete state atomically before notifying legacy `EditorStateListener` callbacks. Consumers must never observe a partially updated cursor/configuration/viewport combination.
+- StateFlow conflation is intentional. It is suitable for rendering and state reconciliation, not for recording every key, pointer or domain event. Discrete editor-domain events belong to `editor-event`.
+- Closing a session freezes its final state. The StateFlow retains that final value and does not complete; collection lifetime remains the consumer's responsibility.
+
