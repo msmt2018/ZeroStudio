@@ -1,0 +1,265 @@
+# Unified Action System — 源码文件地图
+
+> 本文区分当前仓库已检索到的文件与目标架构建议新增文件。目标路径是设计建议，不代表这些文件已存在。
+
+## 1. 当前模块入口
+
+当前基准：仓库 `msmt2018/ZeroStudio`，`main`。已核对的模块 Gradle 文件仍为 Android Library，并直接暴露 Fragment Navigation/UI 依赖。
+
+### 1.1 当前核心文件
+
+| 当前文件 | 当前职责 | 目标迁移方向 |
+|---|---|---|
+| `core/actions/build.gradle.kts` | Android Library 插件和依赖 | 按 core/android/compose/legacy/testing 边界拆分 |
+| `.../actions/ActionItem.kt` | Action ID、文本、Drawable、View、执行与状态 | 拆为 ActionDefinition、ActionHandler、ActionState、IconSpec |
+| `.../actions/ActionMenu.kt` | 菜单及 MutableSet 子项 | ActionGroupDefinition、ActionTree |
+| `.../actions/ActionStyle.kt` | 少量尺寸/字体字段 | 完整 Presentation Token |
+| `.../actions/ActionData.java` | 任意对象上下文容器 | ActionContext + Typed Arguments |
+| `.../actions/ActionsRegistry.kt` | Registry 抽象/单例入口 | ActionRegistry |
+| `.../actions/internal/DefaultActionsRegistry.kt` | 注册、菜单填充、执行、监听器 | DefaultActionRegistry + Resolver + Dispatcher |
+| `.../actions/FillMenuParams.kt` | Android Menu 填充参数 | ActionQuery / SurfaceRequest |
+| `.../actions/OnActionClickListener.kt` | MenuItem 点击执行 | ActionDispatcher |
+| `.../actions/SidebarActionItem.kt` | Fragment 页面绑定 | NavigationAction / DestinationDefinition |
+| `.../actions/EditorActionItem.kt` | 编辑器动作基类/接口 | EditorActionMetadata / Editor Context Adapter |
+| `.../actions/actionUtils.kt` | Action 辅助方法 | Core Utility 与 Android/Compose Adapter 拆分 |
+| `.../actions/ActionExecListener.kt` | 执行事件监听 | ActionExecutionEvent / Flow projection |
+| `.../actions/CodeActionsMenu.kt` | 代码动作菜单 | Editor ActionGroup Provider |
+
+注：以上省略公共前缀 `core/actions/src/main/java/com/zerostudio/idea/`。
+
+### 1.2 当前调用方/迁移入口
+
+| 调用方 | 现有用途 | 迁移目标 |
+|---|---|---|
+| `core/app/src/main/java/com/zerostudio/idea/utils/ActionMenuUtils.kt` | PopupMenu 和 ActionData(Context) | Legacy Popup Adapter，随后迁移 Compose |
+| `core/app/src/main/java/com/zerostudio/idea/utils/EditorSidebarActions.kt` | 注册 SidebarActionItem | NavigationActionProvider |
+| `core/app/src/main/java/com/zerostudio/idea/fragments/sidebar/EditorSidebarFragment.kt` | Fragment Sidebar Host | Compose/Hybrid Navigation Host |
+| `core/app/src/main/java/com/zerostudio/idea/handlers/EditorActivityLifecyclerObserver.kt` | 生命周期期间注册动作 | Application/Editor Scope Provider Lifecycle |
+| `core/app/src/main/java/com/zerostudio/idea/handlers/FileTreeActionHandler.kt` | 文件树 Action Menu | FileTreeActionProvider + Context Menu Renderer |
+| `core/app/src/main/java/com/zerostudio/idea/actions/code/CodeActionsMenu.kt` | 编辑器代码操作分组 | Editor ActionGroup Provider |
+| `core/app/src/main/java/com/zerostudio/idea/actions/cursor/CursorActionsMenu.kt` | 光标操作分组 | Cursor ActionGroup Provider |
+| `core/app/src/main/java/com/zerostudio/idea/actions/menu/EditorEditLineMenuAction.kt` | 编辑行菜单 | Editor ActionGroup Provider |
+| `core/app/src/main/java/com/zerostudio/idea/actions/etc/FindActionMenu.kt` | 查找相关菜单 | Search ActionGroup Provider |
+| `core/app/src/main/java/com/zerostudio/idea/actions/editor/SelectAllAction.kt` | 编辑器选择动作 | Editor Action Handler + Selection Context |
+| `core/app/src/main/java/com/zerostudio/idea/actions/etc/markdown/MarkdownPreviewActions.kt` | Markdown Preview 动作注册 | Preview Destination + Action Provider |
+| `editor/impl/.../EditorActionsMenu.kt` | 编辑器菜单入口 | Compose Editor Action Surface |
+
+上表来自静态搜索到的调用点；迁移前必须再次全仓搜索 ActionItem、ActionData、ActionsRegistry、ActionMenu、SidebarActionItem、FillMenuParams、MenuItem 和 createActionView，补齐完整调用图。
+
+## 2. 目标包结构
+
+建议先在现有 namespace 下建立下列 package；物理模块拆分另行决策。
+
+```text
+core/actions/
+├── build.gradle.kts
+├── README.md
+├── CORE_ACTIONS_REVIEW.md
+├── UNIFIED_ACTION_SYSTEM_ARCHITECTURE.md
+├── UNIFIED_ACTION_SYSTEM_SOURCE_MAP.md
+├── UNIFIED_ACTION_SYSTEM_ROADMAP.md
+└── src/
+    ├── main/
+    │   ├── java/com/zerostudio/idea/actions/
+    │   │   ├── core/
+    │   │   │   ├── identity/
+    │   │   │   │   ├── ActionId.kt
+    │   │   │   │   ├── ActionGroupId.kt
+    │   │   │   │   ├── ActionProviderId.kt
+    │   │   │   │   └── ActionTaskId.kt
+    │   │   │   ├── definition/
+    │   │   │   │   ├── ActionDefinition.kt
+    │   │   │   │   ├── ActionHandler.kt
+    │   │   │   │   ├── ActionParameters.kt
+    │   │   │   │   ├── ActionCapabilities.kt
+    │   │   │   │   └── ActionResult.kt
+    │   │   │   ├── context/
+    │   │   │   │   ├── ActionContext.kt
+    │   │   │   │   ├── ActionContextId.kt
+    │   │   │   │   ├── ActionContextSnapshot.kt
+    │   │   │   │   └── ActionRevision.kt
+    │   │   │   ├── state/
+    │   │   │   │   ├── ActionState.kt
+    │   │   │   │   ├── ActionStateStore.kt
+    │   │   │   │   └── ActionStateKey.kt
+    │   │   │   ├── registry/
+    │   │   │   │   ├── ActionRegistry.kt
+    │   │   │   │   ├── DefaultActionRegistry.kt
+    │   │   │   │   ├── RegistrySnapshot.kt
+    │   │   │   │   ├── ActionRegistration.kt
+    │   │   │   │   └── ActionIndex.kt
+    │   │   │   ├── tree/
+    │   │   │   │   ├── ActionTreeDefinition.kt
+    │   │   │   │   ├── ActionTreeNode.kt
+    │   │   │   │   ├── ActionTreeSnapshot.kt
+    │   │   │   │   ├── ActionTreeResolver.kt
+    │   │   │   │   └── ActionQuery.kt
+    │   │   │   ├── execution/
+    │   │   │   │   ├── ActionDispatcher.kt
+    │   │   │   │   ├── ActionExecutionRequest.kt
+    │   │   │   │   ├── ActionExecutionPolicy.kt
+    │   │   │   │   ├── ActionExecutionEvent.kt
+    │   │   │   │   └── ActionExecutionException.kt
+    │   │   │   ├── task/
+    │   │   │   │   ├── ActionTask.kt
+    │   │   │   │   ├── ActionTaskOwner.kt
+    │   │   │   │   ├── ActionTaskState.kt
+    │   │   │   │   ├── ActionTaskRegistry.kt
+    │   │   │   │   └── ActionCancellationReason.kt
+    │   │   │   └── provider/
+    │   │   │       ├── ActionProvider.kt
+    │   │   │       └── ActionProviderRegistry.kt
+    │   │   ├── navigation/
+    │   │   │   ├── DestinationId.kt
+    │   │   │   ├── DestinationKind.kt
+    │   │   │   ├── DestinationDefinition.kt
+    │   │   │   ├── DestinationArguments.kt
+    │   │   │   ├── DestinationRegistry.kt
+    │   │   │   ├── NavigationRequest.kt
+    │   │   │   ├── NavigationResult.kt
+    │   │   │   ├── NavigationBackStack.kt
+    │   │   │   ├── ScreenEntry.kt
+    │   │   │   └── ScreenNavigator.kt
+    │   │   ├── presentation/
+    │   │   │   ├── icon/IconSpec.kt
+    │   │   │   ├── text/ActionTextSpec.kt
+    │   │   │   ├── style/ActionPresentationStyle.kt
+    │   │   │   ├── style/ActionLayoutTokens.kt
+    │   │   │   ├── style/ActionTypographyTokens.kt
+    │   │   │   ├── style/ActionColorTokens.kt
+    │   │   │   ├── style/ActionShapeTokens.kt
+    │   │   │   ├── style/ActionMotionTokens.kt
+    │   │   │   └── surface/ActionSurface.kt
+    │   │   └── shortcut/
+    │   │       ├── Shortcut.kt
+    │   │       ├── ShortcutScope.kt
+    │   │       ├── ShortcutRegistry.kt
+    │   │       └── ShortcutConflict.kt
+    │   ├── android/
+    │   │   └── ... Android Host/Resource/Intent adapters
+    │   ├── compose/
+    │   │   ├── theme/ActionTheme.kt
+    │   │   ├── theme/ActionDefaults.kt
+    │   │   ├── theme/ActionStyleLocals.kt
+    │   │   ├── icon/ComposeIconResolver.kt
+    │   │   ├── components/ActionToolbar.kt
+    │   │   ├── components/ActionMenu.kt
+    │   │   ├── components/ActionContextMenu.kt
+    │   │   ├── components/ActionCommandPalette.kt
+    │   │   ├── components/ActionNavigationRail.kt
+    │   │   ├── components/ActionBottomSheet.kt
+    │   │   ├── components/ActionDialog.kt
+    │   │   ├── components/ActionListItem.kt
+    │   │   ├── components/ActionButton.kt
+    │   │   ├── navigation/ComposeScreenFactory.kt
+    │   │   ├── navigation/ComposeScreenEntry.kt
+    │   │   ├── navigation/ComposeScreenHost.kt
+    │   │   ├── navigation/ComposeScreenNavigator.kt
+    │   │   ├── navigation/ComposeBackHandler.kt
+    │   │   └── host/ComposeActionHost.kt
+    │   ├── legacy/
+    │   │   ├── menu/LegacyMenuRenderer.kt
+    │   │   ├── view/LegacyActionViewAdapter.kt
+    │   │   ├── drawable/LegacyIconAdapter.kt
+    │   │   └── navigation/FragmentNavigationHost.kt
+    │   └── test/
+    │       ├── fakes/FakeActionRegistry.kt
+    │       ├── fakes/FakeActionHost.kt
+    │       ├── fakes/FakeScreenNavigator.kt
+    │       ├── fixtures/ActionFixtures.kt
+    │       └── benchmarks/...
+    └── androidTest/
+        ├── compose/...
+        ├── navigation/...
+        └── integration/...
+```
+
+说明：
+
+- 该树是目标职责地图，不要求一次性创建所有文件。
+- Android Gradle Plugin 的标准 sourceSet 需按最终模块结构调整；上图中的 `android/`、`compose/`、`legacy/` 可先作为 package，而非直接作为 sourceSet。
+- 若拆成独立 Gradle 子模块，才将这些 package 移入各自 `src/main/kotlin`。
+- `@Composable`、Painter、Compose State 等只允许在 compose 子模块。
+- Fragment、Menu、Drawable、View 只允许在 legacy/android adapter。
+
+## 3. 核心类依赖方向
+
+```text
+ActionDefinition ----+
+ActionHandler -------+--> ActionRegistry --> RegistrySnapshot
+ActionContext -------+             |
+ActionState ---------+             v
+ActionTreeDefinition ----------> ActionTreeResolver
+                                      |
+                                      v
+                              ActionTreeSnapshot
+                                      |
+                          +-----------+-----------+
+                          |                       |
+                    Compose Renderer        Legacy Renderer
+                          |
+                    ActionDispatcher
+                          |
+                    Execution Engine
+                          |
+                     ActionResult
+                          |
+                   Host Gateway
+                          |
+                 Navigation / UI Effects
+```
+
+依赖只能向 Core 契约收敛。Core 不引用 Renderer；Renderer 不直接引用业务 Handler 实现。
+
+## 4. 旧 API 到目标文件映射
+
+| 旧 API | 目标文件/类型 |
+|---|---|
+| ActionItem | ActionDefinition + ActionHandler + ActionState |
+| ActionMenu | ActionTreeDefinition + ActionTreeNode |
+| ActionData | ActionContext + ActionParameters |
+| ActionsRegistry | ActionRegistry |
+| DefaultActionsRegistry | DefaultActionRegistry |
+| ActionStyle | ActionPresentationStyle + Theme Tokens |
+| FillMenuParams | ActionQuery + SurfaceRequest |
+| OnActionClickListener | ActionDispatcher |
+| SidebarActionItem | NavigationAction + DestinationDefinition |
+| ActionExecListener | ActionExecutionEvent |
+| createActionView | Compose Custom Content / Legacy View Adapter |
+| Drawable | IconSpec |
+| Menu/MenuItem | ActionTreeSnapshot Renderer |
+| Fragment class route | DestinationKind.FRAGMENT Adapter |
+| Compose Screen | DestinationKind.COMPOSE_SCREEN + ComposeScreenFactory |
+
+## 5. 全仓迁移搜索清单
+
+实施前/每阶段完成后执行全仓搜索，至少覆盖：
+
+- `ActionItem`
+- `ActionMenu`
+- `ActionData`
+- `ActionsRegistry`
+- `DefaultActionsRegistry`
+- `ActionStyle`
+- `SidebarActionItem`
+- `FillMenuParams`
+- `OnActionClickListener`
+- `ActionExecListener`
+- `createActionView`
+- `getShowAsActionFlags`
+- `android.view.Menu`
+- `android.view.MenuItem`
+- `FragmentNavigatorDestinationBuilder`
+- `fragmentClass`
+
+对每个结果记录：调用模块、入口 Surface、上下文依赖、线程约束、生命周期 owner、替代实现、回归测试。未迁移调用方不得被静默删除。
+
+## 6. 资源与文档地图
+
+- `CORE_ACTIONS_REVIEW.md`：旧实现静态评审。
+- `UNIFIED_ACTION_SYSTEM_ARCHITECTURE.md`：目标设计规范。
+- `UNIFIED_ACTION_SYSTEM_SOURCE_MAP.md`：当前/目标源码地图。
+- `UNIFIED_ACTION_SYSTEM_ROADMAP.md`：实施与验收计划。
+- `README.md`：文档入口。
+
+新增源码应为每个文件提供职责注释、稳定 API 文档、线程/生命周期契约和测试归属。
