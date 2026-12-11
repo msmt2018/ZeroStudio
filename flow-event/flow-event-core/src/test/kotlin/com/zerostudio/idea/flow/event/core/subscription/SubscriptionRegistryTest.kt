@@ -37,14 +37,25 @@ class SubscriptionRegistryTest {
   fun handleCancelAndJoinWaitsForOwnedJobTermination() = runBlocking {
     val registry = SubscriptionRegistry()
     val started = CompletableDeferred<Unit>()
+    val cleanupEntered = CompletableDeferred<Unit>()
+    val finishCleanup = CompletableDeferred<Unit>()
     val job = launch {
       started.complete(Unit)
-      kotlinx.coroutines.awaitCancellation()
+      try {
+        kotlinx.coroutines.awaitCancellation()
+      } finally {
+        cleanupEntered.complete(Unit)
+        finishCleanup.await()
+      }
     }
     val handle = registry.register(job)
     started.await()
 
-    handle.cancelAndJoin()
+    val cancellation = launch { handle.cancelAndJoin() }
+    cleanupEntered.await()
+    assertFalse(cancellation.isCompleted)
+    finishCleanup.complete(Unit)
+    cancellation.join()
 
     assertTrue(job.isCancelled)
     assertEquals(0, registry.activeCount)
