@@ -219,13 +219,12 @@ public class InMemoryEventBus(
     if (registeredClass == null) schemas[topic.id] = WeakReference(topic.eventClass)
   }
 
-  private suspend fun releaseStream(key: TopicScopeKey, stream: TopicStream<*>) {
-    stream.publishMutex.withLock {
-      synchronized(lock) {
-        if (stream.activeCollectors > 0) stream.activeCollectors--
-        if (!closed && stream.activeCollectors == 0 && streams[key] === stream) {
-          streams.remove(key)
-        }
+  private fun releaseStream(key: TopicScopeKey, stream: TopicStream<*>) {
+    // Collector cancellation must not wait for a different slow collector's publisher lock.
+    synchronized(lock) {
+      if (stream.activeCollectors > 0) stream.activeCollectors--
+      if (!closed && stream.activeCollectors == 0 && streams[key] === stream) {
+        streams.remove(key)
       }
     }
   }
