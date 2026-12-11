@@ -25,6 +25,23 @@ This module defines ZeroStudio's editor contracts, including the stable widget c
 | encoding | runtime charset registry, pluggable codec providers, bounded detection reports, BOM detection, safe conversion preview and source/output encoding control |
 | extension | language, command, charset and detector extension points |
 
+## Engine capability availability
+
+`EngineCapabilities` remains the compact compatibility declaration used by existing engines.
+`EditorEngine.capabilitySnapshot` exposes an exhaustive, immutable view for orchestration and
+presentation consumers:
+
+- `SUPPORTED`: the engine declares the feature production-ready.
+- `EXPERIMENTAL`: the feature can be used, but must remain visibly non-production/stability-qualified.
+- `UNSUPPORTED`: the engine explicitly rejects the feature and must provide a reason.
+- `NOT_DECLARED`: the engine has made no availability claim; consumers must not infer support.
+
+Every snapshot contains one entry for every `EngineFeature`. Provider identity and actionable
+availability reasons can be supplied without exposing implementation classes. The default snapshot
+is derived from the legacy sets, so existing engine implementations remain source-compatible.
+Consumers must use `isProductionReady` when deciding whether a feature can be advertised as stable;
+`supports` also returns true for experimental features.
+
 ## Legacy IEditor contract coverage
 
 The deprecated `:editor:api` `IEditor` contract was compared against the new facade before adding methods. Existing behavior is reused rather than duplicated:
