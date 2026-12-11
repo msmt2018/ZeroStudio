@@ -9,10 +9,12 @@ import com.zerostudio.idea.flow.event.core.model.EventMetadata
 import com.zerostudio.idea.flow.event.core.model.ScopeId
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.yield
 import kotlinx.coroutines.withTimeout
@@ -147,6 +149,10 @@ class InMemoryEventBusContractTest {
     bus.publish(topic, Signal(2), metadata(scope))
     val blockedPublisher = launch { bus.publish(topic, Signal(3), metadata(scope)) }
     yield()
+    assertEquals(
+      DeliveryResult.Rejected(RejectionReason.PUBLISH_IN_PROGRESS),
+      bus.tryPublish(topic, Signal(4), metadata(scope)),
+    )
 
     bus.close()
 
@@ -181,6 +187,27 @@ class InMemoryEventBusContractTest {
 
     bus.close()
     withTimeout(2_000) { collector.join() }
+  }
+
+  @Test
+  fun concurrentPublishersReceiveContiguousPartitionSequences() = runBlocking {
+    val bus = InMemoryEventBus(BufferPolicy.Bounded.copy(capacity = 128))
+    val topic = EventTopic.of<Signal>("contract.sequence")
+    val scope = ScopeId("scope:sequence")
+    val received = async { bus.events(topic, scope).take(100).toList() }
+    awaitSubscribers(bus, topic, scope)
+
+    val results = (0 until 100).map { value ->
+      async { bus.publish(topic, Signal(value), metadata(scope)) }
+    }.awaitAll()
+
+    assertTrue(results.all { it is DeliveryResult.Accepted })
+    val envelopes = received.await()
+    assertEquals(
+      (0L until 100L).toList(),
+      envelopes.mapNotNull { it.metadata.sequence?.value },
+    )
+    bus.close()
   }
 
   private suspend fun awaitSubscribers(
