@@ -82,8 +82,15 @@ class ActionDispatcher(
       "timeoutMillis must be positive when supplied"
     }
     val handler = registry.find(request.actionId) ?: throw ActionNotRegisteredException(request.actionId)
-    val task = ActionTask(request, handler.definition.providerId, owner.id)
-    val key = ActionExecutionKey(request.actionId, request.context.id, owner.id)
+    val effectiveRequest = handler.definition.parameterSchema?.let { schema ->
+      request.copy(parameters = request.parameters.withDefaults(schema))
+    } ?: request
+    val task = ActionTask(effectiveRequest, handler.definition.providerId, owner.id)
+    val key = ActionExecutionKey(
+      effectiveRequest.actionId,
+      effectiveRequest.context.id,
+      owner.id,
+    )
     val admission = taskRegistry.admit(task, key, concurrency)
 
     when (admission) {
@@ -92,7 +99,7 @@ class ActionDispatcher(
       is ActionTaskAdmission.Start -> {
         admission.replaced.forEach { it.cancel(ActionCancellation.SUPERSEDED) }
         mutableEvents.tryEmit(ActionExecutionEvent.Queued(task.taskId, task.actionId))
-        startTask(task, request, handler, owner, key, policy, concurrency, timeoutMillis)
+        startTask(task, effectiveRequest, handler, owner, key, policy, concurrency, timeoutMillis)
         return if (admission.replaced.isEmpty()) {
           ActionDispatchResult.Started(task)
         } else {
