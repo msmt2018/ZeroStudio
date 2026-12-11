@@ -53,7 +53,13 @@ class ScopedEventBusTest {
     val siblingEvent = async {
       bus.eventsScoped(topic, siblingProject, EventScopeMatcher.Mode.SELF_AND_DESCENDANTS).first()
     }
-    awaitSubscribers(\n      bus, topic,\n      application to EventScopeMatcher.Mode.SELF_AND_DESCENDANTS,\n      project to EventScopeMatcher.Mode.SELF_AND_DESCENDANTS,\n      document to EventScopeMatcher.Mode.EXACT,\n      siblingProject to EventScopeMatcher.Mode.SELF_AND_DESCENDANTS,\n    )
+    awaitSubscribers(
+      bus, topic,
+      application to EventScopeMatcher.Mode.SELF_AND_DESCENDANTS,
+      project to EventScopeMatcher.Mode.SELF_AND_DESCENDANTS,
+      document to EventScopeMatcher.Mode.EXACT,
+      siblingProject to EventScopeMatcher.Mode.SELF_AND_DESCENDANTS,
+    )
 
     assertEquals(
       ScopedDeliveryResult.Accepted(3),
@@ -79,7 +85,11 @@ class ScopedEventBusTest {
       bus.eventsScoped(topic, workspace, EventScopeMatcher.Mode.SELF_AND_DESCENDANTS).first()
     }
     val exactEvent = async { bus.events(topic, project.id).first() }
-    awaitSubscribers(\n      bus, topic,\n      workspace to EventScopeMatcher.Mode.SELF_AND_DESCENDANTS,\n      project to EventScopeMatcher.Mode.EXACT,\n    )
+    awaitSubscribers(
+      bus, topic,
+      workspace to EventScopeMatcher.Mode.SELF_AND_DESCENDANTS,
+      project to EventScopeMatcher.Mode.EXACT,
+    )
 
     bus.publish(topic, Signal(7), metadata(project.id))
 
@@ -157,7 +167,11 @@ class ScopedEventBusTest {
     ) { envelope ->
       fastReceived.send(envelope.payload.value)
     }
-    awaitSubscribers(\n      bus, topic,\n      workspace to EventScopeMatcher.Mode.SELF_AND_DESCENDANTS,\n      project to EventScopeMatcher.Mode.EXACT,\n    )
+    awaitSubscribers(
+      bus, topic,
+      workspace to EventScopeMatcher.Mode.SELF_AND_DESCENDANTS,
+      project to EventScopeMatcher.Mode.EXACT,
+    )
 
     assertEquals(
       ScopedDeliveryResult.Accepted(2),
