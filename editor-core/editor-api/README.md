@@ -233,7 +233,7 @@ The Compose host exposes the actual `io.github.rosemoe.sora.widget.CodeEditor` i
 
 - Hardware key events carry key code, scan code, modifiers, action and a validated non-negative repeat count.
 - IME composing text uses UTF-16 indices because Android `InputConnection` indexes `CharSequence` values in UTF-16. Document composing endpoints remain canonical UTF-8 byte offsets.
-- A composing range must provide both endpoints, be ordered, and have a corresponding composing-text snapshot. Selection indices must remain inside that UTF-16 snapshot.
+- A composing range must provide both endpoints, be ordered, and have a corresponding composing-text snapshot. Selection indices must remain inside that UTF-16 snapshot and cannot split a surrogate pair.
 - Delete-surrounding-text and IME selection events reject negative lengths/indices at construction.
 - Pointer events reject non-finite pixel coordinates before reaching gesture or selection controllers.
 - Dispatchers must serialize state-changing input events and preserve composition ordering. Invalid document state must be rejected before partial mutation.
