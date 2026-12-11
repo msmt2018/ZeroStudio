@@ -214,12 +214,17 @@ public class SubscriptionRegistry<T : Any> {
     var current: EventScope? = eventScope
     while (current != null) {
       val known = knownTopologies[current.id]
-      if (known != null) {
-        val actual = current.toTopologyEntry()
-        require(known == actual) {
+      if (
+        known != null &&
+        (known.type != current.type || known.parentId != current.parent?.id)
+      ) {
+        throw IllegalArgumentException(
           "Conflicting event scope topology for topic '$topicId' and scope '" +
-            current.id.value + "': registered=" + known + ", event=" + actual
-        }
+            current.id.value + "': registeredType=" + known.type +
+            ", registeredParent=" + known.parentId +
+            ", eventType=" + current.type +
+            ", eventParent=" + current.parent?.id
+        )
       }
       current = current.parent
     }
