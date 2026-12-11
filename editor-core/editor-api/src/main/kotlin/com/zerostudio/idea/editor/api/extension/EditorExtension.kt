@@ -185,7 +185,8 @@ class EditorExtensionRegistration(
     }
   }
 
-  val priority: Int get() = extension.priority
+  /** Priority is captured at registration so ordering cannot drift after publication. */
+  val priority: Int = extension.priority
 
   companion object {
     /** Higher priority first; extension ID provides deterministic tie-breaking. */
