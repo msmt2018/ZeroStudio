@@ -46,6 +46,8 @@ The deprecated `:editor:api` `IEditor` contract was compared against the new fac
 
 `getColumnCount` scans a leased immutable snapshot in bounded 16 KiB windows, stops before CR/LF separators, and reports UTF-8 byte, UTF-16 code-unit or UTF-32 scalar counts. It returns -1 for an invalid line. This avoids flattening a long line or the full document into one string.
 
+Position and range validation compare columns against the actual line length in the coordinate's declared encoding, then ask the snapshot to validate the scalar boundary. This is important for UTF-8: a valid column may advance by two to four bytes for one Unicode scalar, so testing `column + 1` is incorrect. UTF-16 positions inside a surrogate pair and UTF-8 offsets inside a multibyte sequence are rejected.
+
 The legacy `KEY_FILE` intent-extra constant and Sora `CharPosition` overloads are intentionally not copied: they are Android/legacy-widget integration details, not engine-independent editor contracts. File identity is represented by document metadata; callers needing an Android intent key should define it at the Android integration boundary.
 
 ## Document history
