@@ -94,7 +94,6 @@ class ActionTaskRegistry(
       ActionConcurrencyPolicy.PARALLEL, ActionConcurrencyPolicy.QUEUE -> Unit
     }
 
-    retained[task.taskId] = task
     val replaced = if (policy == ActionConcurrencyPolicy.REPLACE) existing else emptyList()
     val currentActiveCount = active.values.sumOf { it.size } - replaced.size
     if (currentActiveCount >= maxActiveTasks) {
@@ -102,6 +101,8 @@ class ActionTaskRegistry(
         "Action task capacity reached ($maxActiveTasks active tasks)"
       )
     }
+    // Capacity rejection is side-effect free: do not retain an unstarted task or consume its ID.
+    retained[task.taskId] = task
     if (replaced.isNotEmpty()) active.remove(key)
     active.getOrPut(key) { LinkedHashMap() }[task.taskId] = task
     trimHistory()
