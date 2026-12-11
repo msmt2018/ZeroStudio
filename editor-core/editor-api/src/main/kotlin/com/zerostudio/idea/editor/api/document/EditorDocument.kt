@@ -225,6 +225,17 @@ sealed interface SaveResult {
   data class Failed(val cause: Throwable) : SaveResult
 }
 
+/**
+ * Persists one immutable snapshot to the document's backing resource.
+ *
+ * The document owner retains snapshot lifetime and closes it after this callback completes.
+ * Implementations must not close the supplied snapshot. A successful result must identify the
+ * exact snapshot version that was serialized.
+ */
+fun interface DocumentSaveHandler {
+  suspend fun save(snapshot: DocumentSnapshot): SaveResult
+}
+
 interface DocumentChangeSubscription : AutoCloseable
 
 fun interface DocumentChangeListener {
