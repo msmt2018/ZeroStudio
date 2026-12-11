@@ -1,5 +1,7 @@
 package com.zerostudio.idea.flow.event.core.api
 
+import com.zerostudio.idea.flow.event.core.model.EventVersion
+
 /**
  * Typed topic identity. The same topicId must always represent the same event schema/version.
  * Scope filtering is explicit; a topic does not implicitly broadcast across project boundaries.
@@ -9,6 +11,10 @@ public class EventTopic<T : Event>(
   public val eventClass: Class<T>,
   public val schemaVersion: Int = 1,
 ) {
+  /** Typed schema version view, preserving the existing Int constructor/property API. */
+  public val version: EventVersion
+    get() = EventVersion(schemaVersion)
+
   init {
     require(id.isNotBlank()) { "Topic id must not be blank" }
     require(schemaVersion > 0) { "Topic schemaVersion must be positive" }
