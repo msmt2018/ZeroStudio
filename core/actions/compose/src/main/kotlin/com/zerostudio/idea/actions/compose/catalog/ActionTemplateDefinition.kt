@@ -53,6 +53,12 @@ class ActionTemplateParameterDescriptor(
         require(minimum == null || maximum == null || minimum <= maximum) {
             "Template parameter '$name' has an inverted numeric range"
         }
+        require(type != ActionTemplateParameterType.INTEGER || minimum == null || minimum % 1.0 == 0.0) {
+            "Integer template parameter '$name' must use an integral minimum"
+        }
+        require(type != ActionTemplateParameterType.INTEGER || maximum == null || maximum % 1.0 == 0.0) {
+            "Integer template parameter '$name' must use an integral maximum"
+        }
         require(minimum == null || type == ActionTemplateParameterType.INTEGER ||
             type == ActionTemplateParameterType.DECIMAL) { "Only numeric parameters may declare a minimum" }
         require(maximum == null || type == ActionTemplateParameterType.INTEGER ||
@@ -175,6 +181,7 @@ class ActionTemplateDefinition(
 private fun immutableStrings(values: Collection<String>): Set<String> {
     val normalized = values.map(String::trim)
     require(normalized.none(String::isEmpty)) { "Template metadata values cannot be blank" }
+    require(normalized.distinct().size == normalized.size) { "Template metadata values cannot contain duplicates" }
     return Collections.unmodifiableSet(normalized.toSortedSet())
 }
 
