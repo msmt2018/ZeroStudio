@@ -124,11 +124,11 @@ class SymbolResolutionApiTest {
       override fun close() = Unit
     }
 
-    kotlinx.coroutines.runBlocking {
-      assertEquals(null, noResult.resolveValidated(request))
-      assertThrows(StaleSymbolResolutionException::class.java) {
-        kotlinx.coroutines.runBlocking { stale.resolveValidated(request) }
-      }
+    assertEquals(null, kotlinx.coroutines.runBlocking {
+      noResult.resolveValidated(request)
+    })
+    assertThrows(StaleSymbolResolutionException::class.java) {
+      kotlinx.coroutines.runBlocking { stale.resolveValidated(request) }
     }
   }
 
