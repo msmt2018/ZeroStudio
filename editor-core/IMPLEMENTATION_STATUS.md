@@ -75,3 +75,28 @@ Updated three existing public contract sources:
 Focused tests added: `DocumentLifecycleContractTest` and `DocumentFragmentContractTest`. These validate option and value invariants; interface lifecycle/concurrency behavior still requires implementation-level integration tests in the owning modules.
 
 **Validation:** source review only. No Gradle test result is claimed until `:editor-core:editor-api:testDebugUnitTest` runs on this exact branch head.
+
+
+## PR #615 lifecycle / fragment contract reconciliation — 2026-12-12
+
+**Branch:** `feat/editor-api-p1-lifecycle-fragment-contracts`  
+**HEAD:** `ef8aca6886b98eb7bae5f6ce49b7229003e2e98a`  
+**PR:** Draft #615; base `main`; not merged.
+
+### Reconciled status
+
+| Item | Status | Evidence / boundary |
+|---|---|---|
+| `document/DocumentLifecycle.kt` | API complete | Open/save/save-as/reload/external change policies, ownership and cancellation contracts |
+| `document/DocumentFragmentServer.kt` | API complete | Immutable contiguous windows, progress/completeness and lease/cache lifecycle contracts |
+| `document/EditorDocument.kt` | API complete | Snapshot, transaction, listener ordering and exact-version save contracts |
+| `DocumentLifecycleContractTest.kt` | TEST source complete; execution blocked | New JUnit source exists; CI did not reach test task |
+| `DocumentFragmentContractTest.kt` | TEST source complete; execution blocked | New JUnit source exists; CI did not reach test task |
+| Gradle compile / unit tests | FAILED / not verified | Run #709 fails at editor-api Kotlin compile before tests |
+| Piece Tree owner / paging / streaming IO / 100 MiB acceptance | NOT IMPLEMENTED by this PR | Remain owned by document-storage, document-model, document-paging and document-io |
+
+### CI failure details
+
+GitHub Actions **Editor Core API Validation #709** (Run ID `48868035211`) completed with failure. JDK 21, Gradle 9.6 and Android SDK setup succeeded. The failing task is `:editor-core:editor-api:compileDebugKotlin`; Kotlin reports unresolved `immutableMap`, `immutableList` and `immutableSet` references in `features/EditorFeatureContracts.kt` (around lines 439–635). This file is not among PR #615's changed files. The added lifecycle and fragment test classes were not executed. Treat this as a compile blocker in the PR merge tree and rerun all validation after the helper issue is fixed.
+
+No PR review submissions or inline review threads were returned. Keep PR #615 in Draft; do not mark BUILD or UNIT_TEST as passed.
