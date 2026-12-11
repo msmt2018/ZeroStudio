@@ -150,6 +150,61 @@ class EventSubscriptionTest {
     bus.close()
   }
 
+  @Test
+  fun parentScopeCancellationStopsSubscriptionAndReleasesRegistryEntry() = runBlocking {
+    val bus = InMemoryEventBus()
+    val topic = EventTopic.of<Signal>("subscription.parent-cancel")
+    val scopeId = ScopeId("project:parent-cancel")
+    val parentJob = SupervisorJob()
+    val parent = CoroutineScope(parentJob + Dispatchers.Default)
+    val registry = SubscriptionRegistry()
+
+    bus.subscribe(topic, scopeId, parent, registry) {
+      kotlinx.coroutines.awaitCancellation()
+    }
+    awaitSubscribers(bus, topic, scopeId)
+
+    parentJob.cancel()
+
+    awaitNoSubscribers(bus, topic, scopeId)
+    withTimeout(2_000) {
+      while (registry.activeCount != 0) yield()
+    }
+    assertTrue(parentJob.isCancelled)
+    assertTrue(!registry.isClosed)
+
+    registry.close()
+    bus.close()
+  }
+
+  @Test
+  fun cancellationExceptionFromHandlerCancelsOnlyItsSubscription() = runBlocking {
+    val bus = InMemoryEventBus()
+    val topic = EventTopic.of<Signal>("subscription.handler-cancellation")
+    val scopeId = ScopeId("project:handler-cancellation")
+    val parentJob = SupervisorJob()
+    val parent = CoroutineScope(parentJob + Dispatchers.Default)
+    val registry = SubscriptionRegistry()
+    val healthyEvent = CompletableDeferred<Int>()
+
+    bus.subscribe(topic, scopeId, parent, registry) {
+      throw kotlinx.coroutines.CancellationException("handler requested cancellation")
+    }
+    bus.subscribe(topic, scopeId, parent, registry) {
+      healthyEvent.complete(it.payload.value)
+    }
+    awaitSubscribers(bus, topic, scopeId, expected = 2)
+
+    bus.publish(topic, Signal(31), EventMetadata(source = "test", scopeId = scopeId))
+    assertEquals(31, withTimeout(2_000) { healthyEvent.await() })
+    awaitNoSubscribersExcept(bus, topic, scopeId, expected = 1)
+    assertTrue(parentJob.isActive)
+
+    registry.close()
+    parent.cancel()
+    bus.close()
+  }
+
   private suspend fun awaitSubscribers(
     bus: InMemoryEventBus,
     topic: EventTopic<Signal>,
