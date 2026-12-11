@@ -60,6 +60,23 @@ class EventValidationTest {
   }
 
   @Test
+  fun rejectsMetadataWithDifferentSchemaVersion() {
+    val topic = EventTopic.of<Signal>("validation.schema", schemaVersion = 2)
+    val metadata = EventMetadata(
+      source = "test",
+      scopeId = ScopeId("scope"),
+      schemaVersion = 1,
+    )
+
+    try {
+      EventValidation.validateMetadata(topic, metadata)
+      throw AssertionError("Expected metadata schema mismatch to be rejected")
+    } catch (expected: IllegalArgumentException) {
+      assertTrue(expected.message.orEmpty().contains("schema version"))
+    }
+  }
+
+  @Test
   fun rejectsEnvelopeFromAnotherTopic() {
     val topic = EventTopic.of<Signal>("validation.expected")
     val envelope = EventEnvelope(
