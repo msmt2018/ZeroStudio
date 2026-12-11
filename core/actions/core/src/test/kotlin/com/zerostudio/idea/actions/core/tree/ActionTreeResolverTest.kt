@@ -182,6 +182,175 @@ class ActionTreeResolverTest {
   }
 
   @Test
+  fun resolvesDynamicGroupPageAndPublishesContinuation() = runBlocking {
+    val registry = DefaultActionRegistry()
+    registry.register(handler("editor.dynamic-action"))
+    val dynamicGroups = ActionDynamicGroupRegistry()
+    val providerId = ActionProviderId("editor.dynamic")
+    var receivedPageSize = 0
+    dynamicGroups.register(object : ActionDynamicGroupProvider {
+      override val providerId = providerId
+      override suspend fun resolve(
+        request: ActionDynamicGroupRequest,
+        context: ActionContext,
+      ): ActionDynamicGroupResult {
+        receivedPageSize = request.pageSize
+        return ActionDynamicGroupResult(
+          nodes = listOf(ActionNode(ActionNodeId("dynamic.item"), ActionId("editor.dynamic-action"))),
+          nextPageToken = "page.2",
+        )
+      }
+    })
+    val tree = ActionTreeDefinition(
+      ActionTreeId("editor.dynamic-tree"),
+      listOf(
+        DynamicGroupNode(
+          id = ActionNodeId("dynamic.group"),
+          providerId = providerId,
+          groupKey = "recent",
+          pageSize = 25,
+        )
+      ),
+    )
+
+    val snapshot = ActionTreeResolver(dynamicGroupRegistry = dynamicGroups)
+      .resolve(tree, context(), registry.snapshots.value)
+
+    val group = snapshot.nodes.single() as ResolvedActionTreeNode.Group
+    assertEquals(25, receivedPageSize)
+    assertEquals("page.2", group.continuation?.nextPageToken)
+    assertEquals(1, group.children.filterIsInstance<ResolvedActionTreeNode.Action>().size)
+    assertTrue(snapshot.dynamicFailures.isEmpty())
+  }
+
+  @Test
+  fun missingDynamicProviderIsIsolatedAndReported() = runBlocking {
+    val registry = DefaultActionRegistry()
+    val providerId = ActionProviderId("editor.missing")
+    val tree = ActionTreeDefinition(
+      ActionTreeId("editor.missing-dynamic"),
+      listOf(
+        DynamicGroupNode(
+          id = ActionNodeId("missing.group"),
+          providerId = providerId,
+          groupKey = "items",
+        )
+      ),
+    )
+
+    val snapshot = ActionTreeResolver().resolve(tree, context(), registry.snapshots.value)
+
+    assertTrue(snapshot.nodes.isEmpty())
+    assertEquals(1, snapshot.dynamicFailures.size)
+    assertEquals(providerId, snapshot.dynamicFailures.single().providerId)
+  }
+
+  @Test
+  fun recursiveDynamicGroupsAreRejectedWithoutUnboundedExpansion() = runBlocking {
+    val registry = DefaultActionRegistry()
+    val dynamicGroups = ActionDynamicGroupRegistry()
+    val providerId = ActionProviderId("editor.recursive")
+    dynamicGroups.register(object : ActionDynamicGroupProvider {
+      override val providerId = providerId
+      override suspend fun resolve(
+        request: ActionDynamicGroupRequest,
+        context: ActionContext,
+      ) = ActionDynamicGroupResult(
+        listOf(
+          DynamicGroupNode(
+            id = ActionNodeId("recursive.child"),
+            providerId = providerId,
+            groupKey = request.groupKey,
+          )
+        )
+      )
+    })
+    val tree = ActionTreeDefinition(
+      ActionTreeId("editor.recursive-tree"),
+      listOf(
+        DynamicGroupNode(
+          id = ActionNodeId("recursive.root"),
+          providerId = providerId,
+          groupKey = "loop",
+        )
+      ),
+    )
+
+    val snapshot = ActionTreeResolver(dynamicGroupRegistry = dynamicGroups)
+      .resolve(tree, context(), registry.snapshots.value)
+
+    assertTrue(snapshot.nodes.isEmpty())
+    assertEquals(1, snapshot.dynamicFailures.size)
+    assertTrue(snapshot.dynamicFailures.single().message.contains("Recursive"))
+  }
+
+  @Test
+  fun nestedDynamicProviderCachePolicyParticipatesInCacheSafety() = runBlocking {
+    val registry = DefaultActionRegistry()
+    val actionCalls = AtomicInteger()
+    registry.register(handler(
+      "editor.nested-dynamic-action",
+      calls = actionCalls,
+      cachePolicy = ActionEvaluationCachePolicy.CONTEXT_REVISION,
+    ))
+    val dynamicGroups = ActionDynamicGroupRegistry()
+    val outerId = ActionProviderId("editor.dynamic.outer")
+    val innerId = ActionProviderId("editor.dynamic.inner")
+    dynamicGroups.register(object : ActionDynamicGroupProvider {
+      override val providerId = outerId
+      override val cachePolicy = DynamicGroupCachePolicy.CONTEXT_REVISION
+      override suspend fun resolve(
+        request: ActionDynamicGroupRequest,
+        context: ActionContext,
+      ) = ActionDynamicGroupResult(
+        listOf(
+          DynamicGroupNode(
+            id = ActionNodeId("nested.dynamic"),
+            providerId = innerId,
+            groupKey = "inner",
+          )
+        )
+      )
+    })
+    val innerCalls = AtomicInteger()
+    dynamicGroups.register(object : ActionDynamicGroupProvider {
+      override val providerId = innerId
+      override suspend fun resolve(
+        request: ActionDynamicGroupRequest,
+        context: ActionContext,
+      ): ActionDynamicGroupResult {
+        innerCalls.incrementAndGet()
+        return ActionDynamicGroupResult(
+          listOf(
+            ActionNode(
+              ActionNodeId("nested.action"),
+              ActionId("editor.nested-dynamic-action"),
+            )
+          )
+        )
+      }
+    })
+    val tree = ActionTreeDefinition(
+      ActionTreeId("editor.nested-cache-tree"),
+      listOf(
+        DynamicGroupNode(
+          id = ActionNodeId("outer.dynamic"),
+          providerId = outerId,
+          groupKey = "outer",
+        )
+      ),
+    )
+    val resolver = ActionTreeResolver(dynamicGroupRegistry = dynamicGroups)
+
+    resolver.resolve(tree, context(), registry.snapshots.value)
+    resolver.resolve(tree, context(), registry.snapshots.value)
+
+    assertEquals(2, innerCalls.get())
+    assertEquals(2, actionCalls.get())
+    assertEquals(0, resolver.cachedSnapshotCount)
+  }
+
+  @Test
   fun rejectsTreesBeyondTheSupportedNestingDepth() {
     var node: ActionTreeNode =
       ActionNode(ActionNodeId("deep.action"), ActionId("editor.deep"))
