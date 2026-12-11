@@ -7,11 +7,15 @@ import com.zerostudio.idea.flow.event.core.delivery.DeliveryResult
 import com.zerostudio.idea.flow.event.core.delivery.RejectionReason
 import com.zerostudio.idea.flow.event.core.model.EventMetadata
 import com.zerostudio.idea.flow.event.core.model.ScopeId
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.yield
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -98,6 +102,58 @@ class InMemoryEventBusContractTest {
     collector.cancelAndJoin()
     assertEquals(0, bus.subscriberCount(topic, scope))
     bus.close()
+  }
+
+  @Test
+  fun closeCompletesActiveCollectorsAndRejectsFutureOperations() = runBlocking {
+    val bus = InMemoryEventBus()
+    val topic = EventTopic.of<Signal>("contract.close.collector")
+    val scope = ScopeId("scope:close.collector")
+    val collector = async { bus.events(topic, scope).toList() }
+    awaitSubscribers(bus, topic, scope)
+
+    bus.close()
+
+    assertTrue(collector.await().isEmpty())
+    assertEquals(0, bus.subscriberCount(topic, scope))
+    assertEquals(
+      DeliveryResult.Rejected(RejectionReason.CLOSED),
+      bus.tryPublish(topic, Signal(1), metadata(scope)),
+    )
+    try {
+      bus.events(topic, scope)
+      throw AssertionError("Expected closed bus to reject new subscriptions")
+    } catch (expected: IllegalStateException) {
+      assertTrue(expected.message.orEmpty().contains("closed"))
+    }
+  }
+
+  @Test
+  fun closeReleasesPublisherSuspendedBySlowCollector() = runBlocking {
+    val bus = InMemoryEventBus(BufferPolicy.Bounded.copy(capacity = 1))
+    val topic = EventTopic.of<Signal>("contract.close.backpressure")
+    val scope = ScopeId("scope:close.backpressure")
+    val firstEventReceived = CompletableDeferred<Unit>()
+    val collector = launch {
+      bus.events(topic, scope).collect {
+        firstEventReceived.complete(Unit)
+        kotlinx.coroutines.awaitCancellation()
+      }
+    }
+    awaitSubscribers(bus, topic, scope)
+
+    bus.publish(topic, Signal(1), metadata(scope))
+    firstEventReceived.await()
+    bus.publish(topic, Signal(2), metadata(scope))
+    val blockedPublisher = launch { bus.publish(topic, Signal(3), metadata(scope)) }
+    yield()
+
+    bus.close()
+
+    withTimeout(2_000) { blockedPublisher.join() }
+    withTimeout(2_000) { collector.join() }
+    assertTrue(blockedPublisher.isCompleted)
+    assertTrue(collector.isCompleted)
   }
 
   private suspend fun awaitSubscribers(
