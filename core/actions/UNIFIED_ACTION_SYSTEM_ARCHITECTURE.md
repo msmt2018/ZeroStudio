@@ -829,7 +829,7 @@ Core 只保存可序列化的模板 ID、参数模型和语义 metadata；Compos
 
 ### 14.3 必备 Material 3 组件族
 
-至少覆盖 Actions（Button、IconButton、FAB、SegmentedButton）、Communication（Badge、Progress、Snackbar、Tooltip）、Containment（Card、ListItem、Carousel、Dialog、BottomSheet、Divider、Surface、Scaffold）、Navigation（Top/Bottom App Bar、NavigationBar、Drawer、Rail、Tabs、Adaptive Navigation）、Selection（Checkbox、TriStateCheckbox、Radio、Switch、Slider/RangeSlider、Chips、Date/Time Picker、Menus）和 Text Inputs（TextField、OutlinedTextField、SearchBar、ExposedDropdown）。具体官方 API 名称按目标 Compose Material3 版本核验。
+至少覆盖 Actions（Button、IconButton、FAB、SegmentedButton）、Communication（Badge、Progress、Snackbar、Tooltip、PullToRefresh）、Containment（Card、ListItem、Carousel、Dialog、BottomSheet、Divider、Surface、Scaffold）、Navigation（Top/Bottom App Bar、NavigationBar、Drawer、Rail、Tabs、Adaptive Navigation）、Selection（Checkbox、TriStateCheckbox、Radio、Switch、Slider/RangeSlider、Chips、Date/Time Picker、Menus）和 Text Inputs（TextField、OutlinedTextField、SearchBar、ExposedDropdown）。具体官方 API 名称按目标 Compose Material3 版本核验。
 
 ### 14.4 模板与样板的交付要求
 
