@@ -344,8 +344,17 @@ The Compose module now contains the first production metadata catalogs:
 - `MaterialComponentVersion` parses strict semantic versions and the Compose BOM calendar version, and records the catalog API, Material 3, Material 3 Adaptive, and Material 3 Adaptive Navigation Suite versions independently.
 - `MaterialComponentCatalog` indexes official Material 3 and Compose UI component families by category, API name, artifact, API stability, dependency gate, lifecycle status, and validation status. It stores metadata only; it is not a runtime Action registry.
 - `ActionComponentCatalog` records the Action-aware Compose components that actually exist in this module, including their source paths, known instrumentation test paths, supported Action surfaces, presentation kinds, and Material component references.
-- `ComponentCatalogTest` covers version parsing/ordering, BOM calendar validation, duplicate IDs, search behavior, artifact-version gates, and catalog metadata invariants.
+- `ActionTemplateDefinition` defines immutable typed metadata contracts for template IDs, parameters, slots, dependencies, surfaces, presets, fallbacks, and implementation/test evidence.
+- `ActionTemplateCatalog` indexes the complete 34-entry menu/view template set from §5 (16 menu templates and 18 view templates), with deterministic ordering, duplicate rejection, category/surface/status/validation filters and text/dependency search. All 34 standard entries are explicitly `PLANNED`; this is catalog metadata, not template UI implementation.
+- `ComponentCatalogTest` and `ActionTemplateCatalogTest` cover version parsing/ordering, BOM calendar validation, component and template catalog invariants, parameter constraints, immutability, dependency discovery, and evidence/status boundaries.
 
 The current Version Catalog declares Compose BOM `2026.11.01`, Material 3 `1.5.0`, and Material 3 Adaptive `1.3.0`. The Adaptive Navigation Suite is a separate artifact (`androidx.compose.material3:material3-adaptive-navigation-suite`); until its version is explicitly declared in the project Version Catalog, that catalog entry remains `planned`. See the [official NavigationSuiteScaffold API reference](https://developer.android.com/reference/kotlin/androidx/compose/material3/adaptive/navigationsuite/NavigationSuiteScaffold.composable) and [adaptive navigation setup](https://developer.android.com/develop/adaptive-apps/guides/build-adaptive-navigation).
 
 These files establish metadata discovery only. They do not constitute the Action Template Catalog, template implementations, Showcase/Gallery, or Phase 7 completion. The catalog test sources are present; CI execution remains a separate acceptance requirement.
+
+
+### 13.1 Action Template Catalog implementation boundary
+
+The current Compose catalog contains 34 metadata entries matching the menu and view template IDs in §5. Each definition declares its category, API version, Action/Material component dependencies, supported Action surfaces where applicable, typed parameter constraints, named slots, supported presets, fallback states, implementation paths, test paths and validation level.
+
+The catalog and contract types are implemented. The 34 standard templates remain `PLANNED`: no Composable implementation or runnable Showcase is implied. A template can only be promoted to `IMPLEMENTED` when implementation source paths are supplied; test validation levels require test source paths, and `CI_VERIFIED` additionally requires an implemented definition. The catalog never retains UI lambdas, business handlers, mutable runtime state or lifecycle owners.
