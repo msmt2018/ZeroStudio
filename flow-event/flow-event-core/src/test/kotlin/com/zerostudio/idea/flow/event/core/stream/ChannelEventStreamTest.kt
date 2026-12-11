@@ -1,6 +1,7 @@
 package com.zerostudio.idea.flow.event.core.stream
 
 import kotlinx.coroutines.async
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
