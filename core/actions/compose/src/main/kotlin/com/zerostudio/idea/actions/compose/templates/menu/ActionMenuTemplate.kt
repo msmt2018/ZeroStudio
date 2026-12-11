@@ -107,7 +107,9 @@ private fun ActionTreeSnapshot.hasOnlyPresentationKind(
     fun matches(nodes: List<ResolvedActionTreeNode>): Boolean = nodes.all { node ->
         when (node) {
             is ResolvedActionTreeNode.Action ->
-                !node.state.visible || node.definition.presentationKind == required
+                !node.state.visible ||
+                    ActionSurface.DROPDOWN_MENU !in node.definition.surfaces ||
+                    node.definition.presentationKind == required
             is ResolvedActionTreeNode.Group -> matches(node.children)
             is ResolvedActionTreeNode.Submenu -> matches(node.children)
             is ResolvedActionTreeNode.Separator,
