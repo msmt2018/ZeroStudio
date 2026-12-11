@@ -57,6 +57,10 @@
 | .../model/ActionDefinition.kt | 不可变动作元数据、图标键、Surface 与呈现语义 | 已实现 |
 | .../context/ActionContext.kt | UI 无关上下文、选择快照与受控值类型 | 已实现 |
 | .../state/ActionState.kt | 可见、启用、选择、加载、进度与禁用原因 | 已实现 |
+| .../state/ActionStateSnapshot.kt | 版本化不可变状态快照与 Context 投影 | 已实现 |
+| .../state/ActionStateStore.kt | ActionId + ContextId 状态存储契约 | 已实现 |
+| .../state/DefaultActionStateStore.kt | 线程安全 copy-on-write 状态存储与清理 | 已实现 |
+| .../state/DefaultActionStateStoreTest.kt | 多会话隔离、清理与版本测试 | 已创建，待执行 |
 | .../execution/ActionExecutionRequest.kt | 类型化参数、任务身份与触发来源 | 已实现 |
 | .../result/ActionResult.kt | 成功、失败、取消、导航、确认、输入、消息与部分成功 | 已实现 |
 | .../handler/ActionHandler.kt | evaluate/execute 分离的 Handler 契约 | 已实现 |
