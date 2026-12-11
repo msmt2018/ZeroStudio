@@ -21,6 +21,17 @@ public fun interface SubscriptionHandle : AutoCloseable {
   /** Waits for termination when the implementation exposes a backing Job. */
   public suspend fun join(): Unit = Unit
 
+  /**
+   * Requests cancellation and waits until this subscription has fully terminated.
+   *
+   * Unlike [close], this is a suspending lifecycle operation and should be used when
+   * the owner must not release dependent resources before upstream cleanup completes.
+   */
+  public suspend fun cancelAndJoin() {
+    cancel()
+    join()
+  }
+
   public companion object {
     /** No-op handle for APIs that have no active registration. */
     public val Empty: SubscriptionHandle = SubscriptionHandle { }
