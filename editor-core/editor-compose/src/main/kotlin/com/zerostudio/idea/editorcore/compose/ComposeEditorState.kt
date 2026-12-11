@@ -38,6 +38,8 @@ class ComposeEditorState(
   var value by mutableStateOf(TextFieldValue(""))
     private set
 
+  val isReadOnly: Boolean get() = document.metadata.isReadOnly
+
   var isLoaded by mutableStateOf(false)
     private set
 
@@ -66,9 +68,17 @@ class ComposeEditorState(
    * Multiple rapid IME updates are coalesced against the last committed text. This prevents
    * version conflicts caused by launching one stale transaction per keystroke.
    */
+  fun updateValue(next: TextFieldValue) {
+    if (!isReadOnly) value = next
+  }
+
   suspend fun onValueChange(next: TextFieldValue) {
-    value = next
-    if (!isLoaded || document.metadata.isReadOnly) return
+    updateValue(next)
+    commitPendingChanges()
+  }
+
+  suspend fun commitPendingChanges() {
+    if (!isLoaded || isReadOnly) return
     editMutex.withLock {
       lastEditFailure = null
       while (value.text != committedText) {
@@ -133,18 +143,9 @@ class ComposeEditorState(
     snapshot.close()
     snapshot = document.snapshot()
     baseCoordinate = snapshot.coordinateAt(windowStart, TextCoordinateEncoding.UTF16)
-    val end = minOf(snapshot.byteLength, windowStart.byteOffset + windowBytes)
-    val chunk = snapshot.read(
-      TextRange(windowStart, TextOffset(end)),
-      maxBytes = windowBytes,
-    )
-    committedText = chunk.text
-    // Do not discard IME updates that arrived while the preceding transaction was committing.
-    value = if (pendingValue.text == committedText) {
-      pendingValue.copy(selection = pendingValue.selection.coerceIn(committedText.length))
-    } else {
-      pendingValue
-    }
+    // committedText is already the exact text submitted in the successful transaction. Avoid
+    // decoding the entire window again after every keystroke.
+    value = pendingValue
   }
 
   private suspend fun loadFromDocument(preserveSelection: Boolean) {
