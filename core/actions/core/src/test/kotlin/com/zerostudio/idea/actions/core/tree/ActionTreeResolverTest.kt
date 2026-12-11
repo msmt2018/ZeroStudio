@@ -103,6 +103,28 @@ class ActionTreeResolverTest {
 
 
   @Test
+  fun neverVisibleGroupsDoNotEvaluateTheirActions() = runBlocking {
+    val registry = DefaultActionRegistry()
+    val calls = AtomicInteger()
+    registry.register(handler("editor.hidden", calls = calls))
+    val tree = ActionTreeDefinition(
+      ActionTreeId("editor.context"),
+      listOf(
+        GroupNode(
+          id = ActionNodeId("never.group"),
+          children = listOf(ActionNode(ActionNodeId("never.action"), ActionId("editor.hidden"))),
+          visibilityPolicy = GroupVisibilityPolicy.NEVER,
+        ),
+      ),
+    )
+
+    val snapshot = ActionTreeResolver().resolve(tree, context(), registry.snapshots.value)
+
+    assertTrue(snapshot.nodes.isEmpty())
+    assertEquals(0, calls.get())
+  }
+
+  @Test
   fun rejectsTreesBeyondTheSupportedNestingDepth() {
     var node: ActionTreeNode =
       ActionNode(ActionNodeId("deep.action"), ActionId("editor.deep"))
