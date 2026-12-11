@@ -36,6 +36,37 @@ class EditDeltaTransformerTest {
   }
 
   @Test
+  fun mapRangeDefaultsIncludeInsertionsAtBothSelectionBoundaries() {
+    val transformer = EditDeltaTransformer(
+      listOf(
+        TextEdit(TextRange(TextOffset(5), TextOffset(5)), "é"),
+        TextEdit(TextRange(TextOffset(8), TextOffset(8)), "xy"),
+      ),
+    )
+
+    assertEquals(
+      TextRange(TextOffset(5), TextOffset(12)),
+      transformer.mapRange(TextRange(TextOffset(5), TextOffset(8))),
+    )
+  }
+
+  @Test
+  fun mapRangeAllowsBoundaryInsertionsToRemainOutsideSelection() {
+    val transformer = EditDeltaTransformer(
+      listOf(TextEdit(TextRange(TextOffset(5), TextOffset(5)), "abc")),
+    )
+
+    assertEquals(
+      TextRange(TextOffset(8), TextOffset(10)),
+      transformer.mapRange(
+        TextRange(TextOffset(5), TextOffset(7)),
+        startAffinity = TextAnchorAffinity.AFTER_INSERTION,
+        endAffinity = TextAnchorAffinity.BEFORE_INSERTION,
+      ),
+    )
+  }
+
+  @Test
   fun replacementInteriorCollapsesByAffinityAndEndMapsToReplacementEnd() {
     val transformer = EditDeltaTransformer(
       listOf(TextEdit(TextRange(TextOffset(3), TextOffset(9)), "x")),
