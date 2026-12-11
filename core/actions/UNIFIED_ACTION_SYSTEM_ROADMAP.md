@@ -269,7 +269,7 @@
 ### 尚未开始的阶段
 
 - Phase 5 Navigation：已实现 DestinationDefinition/Registry、typed argument schema、Host Registry、ScreenEntry、NavigationSnapshot、ScreenNavigator、SINGLE_TOP/SINGLE_INSTANCE/REPLACE_TOP、popTo、事务回滚和恢复契约；Activity/Fragment/View/Compose/Dialog/BottomSheet/External Host adapters 与实际页面迁移仍未开始。
-- Phase 6 完整 Presentation Tokens。
+- Phase 6 Presentation Tokens：已实现 renderer-neutral 的 Material 3 语义颜色、布局/触控尺寸、Typography、Shape、Motion/Reduced Motion，以及 Default → Surface → Component Kind → Action Override 解析。Material 3 Compose 映射与视觉验收属于 Phase 7。
 - Phase 7 Compose Material 3 Renderer、模板库和 UI 测试。
 - Phase 8 全部 Feature Provider 与业务调用方迁移。
 - Phase 9 旧 Action API 和旧 UI 依赖删除。
