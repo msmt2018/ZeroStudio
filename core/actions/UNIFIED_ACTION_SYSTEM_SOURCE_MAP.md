@@ -156,11 +156,11 @@ core/actions/compose/
 | `ActionButton.kt` | FilledTonalButton 与 IconButton 的 Action 状态适配 | 已写入，待 UI 验证 |
 | `ActionListItem.kt` | 列表项可见/禁用/选中/加载/进度/辅助文本/徽标/语义 | 已写入，含 instrumentation tests |
 | `ActionToolbar.kt` | 多 surface 工具栏、组禁用传播、稳定快照投影 | 已写入，待 UI 验证 |
-| `ActionDropdownMenu.kt` | Material3 下拉菜单渲染；复合分组/子菜单/动态分页、复选/单选语义、不可见节点与多余分隔线归一化、可选 header/footer 和动作后关闭策略 | 已实现；instrumentation 源码已添加，待 CI 验证 |
+| `ActionDropdownMenu.kt` | Material3 下拉菜单渲染；按 ActionSurface 过滤并按 Snapshot revision 缓存节点；复合分组/子菜单/动态分页、复选/单选语义、不可见节点与多余分隔线归一化、祖先禁用原因、可选 header/footer 和动作后关闭策略 | 已实现；instrumentation 源码已添加，待 CI 验证 |
 | `ActionMenuTemplate.kt` | dropdown 模板公共引擎；模板 ID、呈现类型约束、Action Tree 快照和 slot 到组件渲染的组合 | 已实现；由具体模板入口复用 |
 | `StandardDropdownMenu.kt` | 标准锚点下拉模板入口 | 已实现；待 CI 验证 |
 | `GroupedMenu.kt` | 标题/分组/分隔线下拉模板入口 | 已实现；待 CI 验证 |
-| `CheckboxMenu.kt` | 多选下拉模板；要求 CHECKBOX_MENU_ITEM 且动作后保持打开 | 已实现；待 CI 验证 |
+| `CheckboxMenu.kt` | 多选下拉模板；要求当前 Dropdown Surface 上的可见项均为 CHECKBOX_MENU_ITEM，动作后保持打开 | 已实现；待 CI 验证 |
 | `ActionMenuTemplateTest.kt` | 模板 ID、复选/单选语义、dispatch/dismiss 策略、类型约束、隐藏节点和分隔线归一化测试 | 测试源码已写入；待 CI 执行 |
 | `ActionContextMenu.kt` | 指针偏移锚定的上下文菜单 | 已写入，待 UI 验证 |
 | `ActionSelectionToolbar.kt` | Selection surface 的工具栏适配 | 已写入，待 UI 验证 |
