@@ -262,6 +262,19 @@ public class InMemoryEventBus(
     return stream.events.subscriptionCount.value
   }
 
+  /** Active collectors in an explicitly scoped partition; not a processing acknowledgement. */
+  public fun <T : Event> subscriberCount(
+    topic: EventTopic<T>,
+    scope: EventScope,
+    mode: EventScopeMatcher.Mode = EventScopeMatcher.Mode.EXACT,
+  ): Int {
+    val stream = synchronized(lock) {
+      @Suppress("UNCHECKED_CAST")
+      streams[TopicScopeKey(topic.id, scope.id, mode)] as? TopicStream<T>
+    } ?: return 0
+    return stream.events.subscriptionCount.value
+  }
+
   /** Number of live topic/scope/mode partitions. */
   public fun activePartitionCount(): Int = synchronized(lock) { streams.size }
 
