@@ -123,6 +123,44 @@ class ComposeEditorState(
     return utf16
   }
 
+  /** Deletes the previous Unicode scalar (or CRLF pair) at a collapsed caret. */
+  suspend fun deletePreviousCharacterAtCursor(): Boolean {
+    commitPendingChanges()
+    val selection = editMutex.withLock {
+      val current = value
+      val cursor = current.selection.start
+      if (!current.selection.collapsed || cursor == 0) return@withLock null
+      var start = cursor - 1
+      if (splitsSurrogatePair(current.text, start)) start--
+      if (start > 0 && current.text[start - 1] == '\r' && current.text[start] == '\n') start--
+      value = current.copy(selection = ComposeTextRange(start, cursor))
+      ComposeTextRange(start, cursor)
+    } ?: return false
+    replaceSelection("")
+    return !selection.collapsed
+  }
+
+  /** Deletes the next Unicode scalar (or CRLF pair) at a collapsed caret. */
+  suspend fun deleteNextCharacterAtCursor(): Boolean {
+    commitPendingChanges()
+    val selection = editMutex.withLock {
+      val current = value
+      val cursor = current.selection.start
+      if (!current.selection.collapsed || cursor >= current.text.length) return@withLock null
+      var start = cursor
+      var end = cursor + 1
+      if (splitsSurrogatePair(current.text, end)) end++
+      if (current.text[start] == '\r' && end < current.text.length && current.text[end] == '\n') end++
+      if (start > 0 && current.text[start - 1] == '\r' && current.text[start] == '\n') {
+        start--
+      }
+      value = current.copy(selection = ComposeTextRange(start, end))
+      ComposeTextRange(start, end)
+    } ?: return false
+    replaceSelection("")
+    return !selection.collapsed
+  }
+
   /** Loads the first document window and places the caret at its beginning. */
   suspend fun moveToDocumentStart() {
     commitPendingChanges()
