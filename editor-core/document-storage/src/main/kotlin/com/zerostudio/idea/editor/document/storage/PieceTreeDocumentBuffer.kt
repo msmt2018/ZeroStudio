@@ -161,7 +161,7 @@ class PieceTreeDocumentBuffer private constructor(
     val snapshot = buffer.createSnapshot()
     val index = createUtf8CoordinateIndexLocked()
     check(snapshot.versionId == index.version) { "Snapshot and coordinate index versions diverged" }
-    PieceTreeIndexedSnapshot(snapshot, index)
+    PieceTreeIndexedSnapshot(snapshot, index.forSnapshot(snapshot))
   }
 
   /**
@@ -200,15 +200,18 @@ class PieceTreeDocumentBuffer private constructor(
       (lineCount / PieceTreeUtf8CoordinateIndex.CHECKPOINT_LINE_STRIDE) + 1,
     )
     var byteOffset = 0L
+    var utf16Offset = 0L
     for (lineNumber in 1..lineCount) {
       val zeroBasedLine = lineNumber - 1
       if (zeroBasedLine % PieceTreeUtf8CoordinateIndex.CHECKPOINT_LINE_STRIDE == 0) {
-        checkpoints += PieceTreeUtf8CoordinateIndex.Checkpoint(zeroBasedLine, byteOffset)
+        checkpoints += PieceTreeUtf8CoordinateIndex.Checkpoint(zeroBasedLine, byteOffset, utf16Offset)
       }
       val line = buffer.getLineContent(lineNumber)
       byteOffset = Math.addExact(byteOffset, PieceTreeUtf8CoordinateIndex.utf8Length(line))
+      utf16Offset = Math.addExact(utf16Offset, line.length.toLong())
       if (lineNumber < lineCount) {
         byteOffset = Math.addExact(byteOffset, eolByteLength)
+        utf16Offset = Math.addExact(utf16Offset, eol.length.toLong())
       }
     }
     return PieceTreeUtf8CoordinateIndex(
