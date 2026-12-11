@@ -260,9 +260,9 @@
 
 ### 已写入分支的源码
 
-- **Phase 1 — Core Contracts：** 已建立独立 Kotlin/JVM 模块；实现强类型身份、不可变 Definition/Context/State/Parameters/Result、Handler evaluate/execute 契约。能力声明、完整参数 schema/version 和部分扩展契约仍需补齐。
+- **Phase 1 — Core Contracts：** 已建立独立 Kotlin/JVM 模块；实现强类型身份、不可变 Definition/Context/State/Parameters/Result、Handler evaluate/execute 契约、ActionCapabilities，以及带版本号、字段类型、默认值、必填项和未知字段策略的参数 Schema。Dispatcher 在任务准入前完成 Schema 版本与参数校验；未声明 Schema 的 Action 拒绝携带参数。扩展能力仍需按 Feature Provider 集成结果补齐。
 - **Phase 2 — Registry/Provider：** 已实现不可变 RegistrySnapshot、原子批量注册、显式替换、Provider 范围注销、generation-safe handles、Provider Registry 和并发测试源码。
-- **Phase 3 — Execution：** 已实现注入式 Main/CPU/IO/继承调度、Serial lane、Owner-scoped SupervisorJob、Task StateFlow、进度上报、取消/超时/异常转换、DROP/JOIN/REPLACE/QUEUE/PARALLEL 和事件流。仍需补齐有界队列容量/拒绝策略、任务持久化/恢复策略与完整压力测试；Provider 卸载取消和 LimitedParallelism 已有第一批实现，仍需集成验证。
+- **Phase 3 — Execution：** 已实现注入式 Main/CPU/IO/继承调度、Serial lane、Owner-scoped SupervisorJob、Task StateFlow、进度上报、取消/超时/异常转换、DROP/JOIN/REPLACE/QUEUE/PARALLEL 和事件流。TaskRegistry 已限制活动任务总量和终态历史容量，超出活动容量时以明确 Rejected 结果拒绝准入；队列任务也计入活动容量。Provider 卸载取消和 LimitedParallelism 已实现第一批机制。任务持久化/恢复策略、队列公平性压力验证及完整压力测试仍未完成。
 - **Phase 4 — Action Tree：** 已实现稳定节点、深度/节点数限制、有界 worker evaluate、重复 ActionId 单次求值、失败隔离、排序、Group/Submenu 可见/启用聚合、Separator 规范化、显式 opt-in revision cache，以及有界/可续页 DynamicGroup Provider、循环检测和动态错误隔离。仍需执行测试并补充真实 Feature Provider 集成与更全面的边界压力测试。
 - **自动化测试：** 已增加 Core/Registry/Provider/State/Tree/Execution 测试源码；尚无已确认通过的 Gradle 测试结果。
 
@@ -323,11 +323,11 @@ Material 3 组件和模板不是附带样式任务，而是 Compose Renderer 的
 | 项目 | 当前状态 | 验收状态 |
 |---|---|---|
 | 独立 Kotlin/JVM :core:actions:core 模块 | 已创建并加入 settings.gradle.kts | 待 CI 编译验证 |
-| Core identity/context/definition/state/result contracts | 已实现第一批领域契约与类型化请求/结果 | 待单测与 API 审查；能力/schema 仍需补齐 |
+| Core identity/context/definition/state/result contracts | 已实现领域契约、能力声明、版本化参数 Schema、默认值与 Dispatcher 准入校验 | 待单测执行与 API 审查 |
 | ActionRegistry/RegistrySnapshot | 已实现线程安全 copy-on-write Registry、原子 batch、Provider Registry 和 generation handles | 待并发测试执行 |
 | Android Legacy Adapter 与调用方迁移 | 尚未开始；旧调用方仍依赖 ActionItem/ActionData/Menu | 未验收 |
 | Action Tree / Resolver | 已实现不可变节点、有界 worker、状态聚合、异常隔离、结构规范化和 opt-in revision cache | 待单测执行；DynamicGroup 分页/限量已实现，待测试执行与边界压力验证 |
-| Execution Engine / Task Owner | 已实现第一批调度、Owner、Task、取消/超时和并发策略 | 待 CI；LimitedParallelism、Provider 卸载取消与持久化恢复仍缺 |
-| Compose Material 3 Renderer / Navigation Hosts | 尚未开始 | 未验收 |
+| Execution Engine / Task Owner | 已实现调度、Owner、Task、取消/超时、并发策略、活动任务容量和拒绝准入 | 待 CI；持久化恢复和压力测试仍缺 |
+| Navigation Core / Host contracts | 已实现 Destination Registry、typed args、Host Registry、ScreenEntry、事务式 Back Stack、回滚、恢复及容量上限 | 待 JVM 测试；Activity/Fragment/View/Compose/Dialog/Sheet Host Adapter 未开始 |\n| Presentation Tokens | 已实现 renderer-neutral Material 3 semantic tokens、surface/kind/action override 和 reduced motion | 待 JVM 测试；Compose Material 3 映射未开始 |\n| Compose Material 3 Renderer | 尚未开始 | 未验收 |
 
-本记录不改变阶段门槛。当前代码仅完成 Phase 1 的主体契约和 Phase 2 Registry 的第一批实现；只有 Gradle 测试、依赖编译和调用方迁移回归通过后，才能将对应阶段标记为完成。
+本记录不改变阶段门槛。当前代码已覆盖 Phase 1/2/3 的主要 Core 实现，并新增 Phase 5 Host-neutral Navigation 契约与 Phase 6 Presentation Token 基础。以上阶段仍须以 Gradle 测试、依赖编译、适配器集成和调用方回归结果验收；不得因源码已提交而提前标记完成。
