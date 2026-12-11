@@ -1,0 +1,171 @@
+package com.zerostudio.idea.actions.compose.catalog
+
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.zerostudio.idea.actions.core.model.ActionSurface
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class ActionTemplateCatalogTest {
+
+    @Test
+    fun standardCatalogContainsTheCompleteDocumentedTemplateSet() {
+        val catalog = ActionTemplateCatalog.standard()
+
+        assertEquals(34, catalog.size)
+        assertNotNull(catalog.find(ActionTemplateId("menu.dropdown.standard")))
+        assertNotNull(catalog.find(ActionTemplateId("menu.dropdown.iconText")))
+        assertNotNull(catalog.find(ActionTemplateId("menu.context.fileTree")))
+        assertNotNull(catalog.find(ActionTemplateId("menu.navigation.drawer")))
+        assertNotNull(catalog.find(ActionTemplateId("view.settings.detail")))
+        assertNotNull(catalog.find(ActionTemplateId("view.task.progress")))
+        assertNotNull(catalog.find(ActionTemplateId("view.split.pane")))
+        assertEquals(6, catalog.forSurface(ActionSurface.DROPDOWN_MENU).size)
+    }
+
+    @Test
+    fun standardCatalogDoesNotClaimUnimplementedTemplatesAreAvailable() {
+        val catalog = ActionTemplateCatalog.standard()
+
+        assertEquals(34, catalog.withStatus(ActionTemplateStatus.PLANNED).size)
+        assertEquals(34, catalog.withValidation(ActionTemplateValidation.NOT_COVERED).size)
+        assertTrue(catalog.entries.all { it.sourcePaths.isEmpty() })
+        assertTrue(catalog.entries.all { it.testPaths.isEmpty() })
+        assertFalse(catalog.entries.any { it.status == ActionTemplateStatus.IMPLEMENTED })
+    }
+
+    @Test
+    fun catalogSupportsCategorySurfaceStatusAndDependencySearch() {
+        val catalog = ActionTemplateCatalog.standard()
+
+        assertTrue(catalog.inCategory(ActionTemplateCategory.FORM).any {
+            it.id == ActionTemplateId("view.form.standard")
+        })
+        assertTrue(catalog.forSurface(ActionSurface.CONTEXT_MENU).any {
+            it.id == ActionTemplateId("menu.context.editor")
+        })
+        assertTrue(catalog.search("master-detail").any {
+            it.id == ActionTemplateId("view.split.pane")
+        })
+        assertTrue(catalog.search("action.navigation-drawer").any {
+            it.id == ActionTemplateId("menu.navigation.drawer")
+        })
+        assertThrows(IllegalArgumentException::class.java) { catalog.search("  ") }
+    }
+
+    @Test
+    fun catalogRejectsDuplicateTemplateIds() {
+        val descriptor = ActionTemplateCatalog.standard().entries.first()
+
+        assertThrows(IllegalArgumentException::class.java) {
+            ActionTemplateCatalog.create(listOf(descriptor, descriptor))
+        }
+    }
+
+    @Test
+    fun definitionCopiesMutableCollectionsAndEnforcesImplementationEvidence() {
+        val mutableKeywords = mutableListOf("first")
+        val mutableSlots = mutableListOf(ActionTemplateSlotDescriptor("header"))
+        val definition = ActionTemplateDefinition(
+            id = ActionTemplateId("view.contract.test"),
+            category = ActionTemplateCategory.PANEL,
+            displayName = "Contract test",
+            description = "Verifies immutable template metadata.",
+            apiVersion = SemanticVersion.parse("1.0.0"),
+            status = ActionTemplateStatus.PLANNED,
+            validation = ActionTemplateValidation.NOT_COVERED,
+            slots = mutableSlots,
+            presets = setOf(ActionTemplatePreset.MATERIAL_STANDARD),
+            keywords = mutableKeywords,
+        )
+
+        mutableKeywords += "second"
+        mutableSlots += ActionTemplateSlotDescriptor("footer")
+
+        assertEquals(setOf("first"), definition.keywords)
+        assertEquals(listOf("header"), definition.slots.map(ActionTemplateSlotDescriptor::name))
+
+        assertThrows(IllegalArgumentException::class.java) {
+            ActionTemplateDefinition(
+                id = ActionTemplateId("view.missing.source"),
+                category = ActionTemplateCategory.PANEL,
+                displayName = "Missing source",
+                description = "An implemented template must have implementation sources.",
+                apiVersion = SemanticVersion.parse("1.0.0"),
+                status = ActionTemplateStatus.IMPLEMENTED,
+                validation = ActionTemplateValidation.NOT_COVERED,
+                presets = setOf(ActionTemplatePreset.MATERIAL_STANDARD),
+            )
+        }
+    }
+
+    @Test
+    fun parameterContractsRejectInvalidTypeSpecificConstraints() {
+        assertThrows(IllegalArgumentException::class.java) {
+            ActionTemplateParameterDescriptor("mode", ActionTemplateParameterType.ENUM)
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            ActionTemplateParameterDescriptor(
+                "count",
+                ActionTemplateParameterType.INTEGER,
+                minimum = 10.0,
+                maximum = 1.0,
+            )
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            ActionTemplateParameterDescriptor("flag", ActionTemplateParameterType.BOOLEAN, maxLength = 8)
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            ActionTemplateParameterDescriptor(
+                "mode",
+                ActionTemplateParameterType.ENUM,
+                allowedValues = listOf("single", "single"),
+            ).also {
+                // Duplicate enum values are normalized as a set; the descriptor remains deterministic.
+                assertEquals(setOf("single"), it.allowedValues)
+            }
+        }
+    }
+
+    @Test
+    fun validationLevelsRequireCorrespondingTestAndImplementationPaths() {
+        assertThrows(IllegalArgumentException::class.java) {
+            ActionTemplateDefinition(
+                id = ActionTemplateId("view.test.without.tests"),
+                category = ActionTemplateCategory.PANEL,
+                displayName = "No tests",
+                description = "Validation cannot be asserted without test source paths.",
+                apiVersion = SemanticVersion.parse("1.0.0"),
+                status = ActionTemplateStatus.PLANNED,
+                validation = ActionTemplateValidation.TEST_SOURCE_PRESENT,
+                presets = setOf(ActionTemplatePreset.MATERIAL_STANDARD),
+            )
+        }
+
+        val verified = ActionTemplateDefinition(
+            id = ActionTemplateId("view.test.verified"),
+            category = ActionTemplateCategory.PANEL,
+            displayName = "Verified metadata",
+            description = "A verified entry must carry source and test ownership.",
+            apiVersion = SemanticVersion.parse("1.0.0"),
+            status = ActionTemplateStatus.IMPLEMENTED,
+            validation = ActionTemplateValidation.CI_VERIFIED,
+            sourcePaths = listOf("src/main/kotlin/com/example/Template.kt"),
+            testPaths = listOf("src/androidTest/kotlin/com/example/TemplateTest.kt"),
+            presets = setOf(ActionTemplatePreset.MATERIAL_STANDARD),
+        )
+        assertEquals(ActionTemplateValidation.CI_VERIFIED, verified.validation)
+    }
+
+    @Test
+    fun templateIdsRejectWrongNamespaceAndMalformedSegments() {
+        assertThrows(IllegalArgumentException::class.java) { ActionTemplateId("template.menu.standard") }
+        assertThrows(IllegalArgumentException::class.java) { ActionTemplateId("menu..standard") }
+        assertThrows(IllegalArgumentException::class.java) { ActionTemplateId("menu/standard") }
+    }
+}
