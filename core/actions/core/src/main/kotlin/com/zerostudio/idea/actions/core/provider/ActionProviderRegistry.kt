@@ -2,6 +2,8 @@ package com.zerostudio.idea.actions.core.provider
 
 import com.zerostudio.idea.actions.core.model.ActionProviderId
 import com.zerostudio.idea.actions.core.registry.ActionRegistry
+import com.zerostudio.idea.actions.core.result.ActionCancellation
+import com.zerostudio.idea.actions.core.task.ActionTaskRegistry
 import java.util.Collections
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -18,6 +20,7 @@ interface ActionProviderRegistration : AutoCloseable {
  */
 class ActionProviderRegistry(
   private val actionRegistry: ActionRegistry,
+  private val taskRegistry: ActionTaskRegistry,
 ) : AutoCloseable {
   private data class Entry(
     val token: Long,
@@ -54,11 +57,15 @@ class ActionProviderRegistry(
     }
   }
 
-  fun unregister(providerId: ActionProviderId): Boolean = synchronized(lock) {
-    check(!closed) { "ActionProviderRegistry is closed" }
-    if (providers.remove(providerId) == null) return@synchronized false
+  fun unregister(providerId: ActionProviderId): Boolean {
+    val removed = synchronized(lock) {
+      check(!closed) { "ActionProviderRegistry is closed" }
+      providers.remove(providerId) != null
+    }
+    if (!removed) return false
+    taskRegistry.cancelProvider(providerId, ActionCancellation.PROVIDER_UNREGISTERED)
     actionRegistry.unregisterProvider(providerId)
-    true
+    return true
   }
 
   fun contains(providerId: ActionProviderId): Boolean = synchronized(lock) {
@@ -75,15 +82,24 @@ class ActionProviderRegistry(
       closed = true
       providers.keys.toList().also { providers.clear() }
     }
-    providerIds.forEach(actionRegistry::unregisterProvider)
+    providerIds.forEach { providerId ->
+      taskRegistry.cancelProvider(providerId, ActionCancellation.PROVIDER_UNREGISTERED)
+      actionRegistry.unregisterProvider(providerId)
+    }
   }
 
   private fun unregisterIfOwned(providerId: ActionProviderId, token: Long) {
-    synchronized(lock) {
-      if (closed || providers[providerId]?.token != token) return
-      providers.remove(providerId)
-      actionRegistry.unregisterProvider(providerId)
+    val removed = synchronized(lock) {
+      if (closed || providers[providerId]?.token != token) {
+        false
+      } else {
+        providers.remove(providerId)
+        true
+      }
     }
+    if (!removed) return
+    taskRegistry.cancelProvider(providerId, ActionCancellation.PROVIDER_UNREGISTERED)
+    actionRegistry.unregisterProvider(providerId)
   }
 
   private class ProviderRegistration(
