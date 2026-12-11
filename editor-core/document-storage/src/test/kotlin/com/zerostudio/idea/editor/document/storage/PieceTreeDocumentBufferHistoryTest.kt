@@ -5,6 +5,10 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import com.zerostudio.idea.editor.api.document.DocumentHistoryPolicy
+import com.zerostudio.idea.editor.api.document.TextEdit
+import com.zerostudio.idea.editor.api.model.TextOffset
+import com.zerostudio.idea.editor.api.model.TextRange
 import x.github.module.piecetable.common.Range
 import x.github.module.piecetable.common.SingleEditOperation
 
@@ -87,6 +91,69 @@ class PieceTreeDocumentBufferHistoryTest {
 
       assertEquals(captured.snapshot.versionId, captured.historyCheckpoint.documentVersion)
       assertEquals(buffer.historyState.currentPosition, captured.historyCheckpoint.position)
+    } finally {
+      buffer.close()
+    }
+  }
+
+  @Test
+  fun appliesCanonicalUtf8ByteEditsAndRejectsStaleVersions() {
+    val buffer = PieceTreeDocumentBuffer.fromText("A😀é\\nZ")
+    try {
+      val expectedVersion = buffer.version
+      val receipt = buffer.applyByteEdits(
+        expectedVersion,
+        listOf(
+          TextEdit(TextRange(TextOffset(1), TextOffset(5)), "X"),
+        ),
+      )
+      assertEquals(1, receipt?.changedOperationCount)
+      assertEquals("AXé", buffer.lineContent(1))
+      assertEquals(null, buffer.applyByteEdits(expectedVersion, listOf(
+        TextEdit(TextRange(TextOffset(1), TextOffset(2)), "Y"),
+      )))
+      assertTrue(buffer.undo())
+      assertEquals("A😀é", buffer.lineContent(1))
+    } finally {
+      buffer.close()
+    }
+  }
+
+  @Test
+  fun byteEditsRejectRangesInsideUnicodeScalars() {
+    val buffer = PieceTreeDocumentBuffer.fromText("A😀é")
+    try {
+      assertThrows(IllegalArgumentException::class.java) {
+        buffer.applyByteEdits(
+          buffer.version,
+          listOf(TextEdit(TextRange(TextOffset(2), TextOffset(5)), "X")),
+        )
+      }
+      assertEquals("A😀é", buffer.lineContent(1))
+    } finally {
+      buffer.close()
+    }
+  }
+
+  @Test
+  fun historyPolicyPrunesOldestReachableStatesWithoutBreakingUndoCursor() {
+    val buffer = PieceTreeDocumentBuffer.fromText("a")
+    try {
+      buffer.configureHistory(
+        DocumentHistoryPolicy(
+          maxSteps = 1,
+          maxPayloadBytes = Long.MAX_VALUE,
+          maxRetainedStorageBytes = Long.MAX_VALUE,
+        ),
+      )
+      buffer.applyEdits(listOf(SingleEditOperation(Range(1, 2, 1, 2), "b")))
+      buffer.applyEdits(listOf(SingleEditOperation(Range(1, 3, 1, 3), "c")))
+      buffer.applyEdits(listOf(SingleEditOperation(Range(1, 4, 1, 4), "d")))
+      assertEquals(1, buffer.historyState.undoStepCount)
+      assertEquals(0, buffer.historyState.redoStepCount)
+      assertTrue(buffer.undo())
+      assertEquals("abc", buffer.lineContent(1))
+      assertFalse(buffer.undo())
     } finally {
       buffer.close()
     }
