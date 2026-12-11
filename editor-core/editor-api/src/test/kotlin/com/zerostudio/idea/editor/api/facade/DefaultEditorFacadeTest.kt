@@ -35,6 +35,8 @@ import com.zerostudio.idea.editor.api.session.EditorSession
 import com.zerostudio.idea.editor.api.session.EditorState
 import com.zerostudio.idea.editor.api.session.EditorStateListener
 import com.zerostudio.idea.editor.api.session.EditorStateSubscription
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -474,17 +476,20 @@ class DefaultEditorFacadeTest {
   }
 
   private class FakeSession(override val document: EditorDocument) : EditorSession {
-    override var state: EditorState = EditorState(
-      documentVersion = document.version,
-      cursor = EditorCursorSet.single(),
+    private val mutableState = MutableStateFlow(
+      EditorState(
+        documentVersion = document.version,
+        cursor = EditorCursorSet.single(),
+      ),
     )
-      private set
+    override val stateFlow: StateFlow<EditorState> = mutableState
+    override val state: EditorState get() = mutableState.value
     override val language: LanguageSession? = null
     var closed: Boolean = false
       private set
 
     override fun updateConfiguration(configuration: EditorConfiguration) {
-      state = state.copy(configuration = configuration)
+      mutableState.value = state.copy(configuration = configuration)
     }
 
     override fun addStateListener(listener: EditorStateListener): EditorStateSubscription =
@@ -497,11 +502,11 @@ class DefaultEditorFacadeTest {
     override suspend fun attachLanguage(language: LanguageSession?) = Unit
 
     override fun updateCursors(cursors: EditorCursorSet) {
-      state = state.copy(cursor = cursors)
+      mutableState.value = state.copy(cursor = cursors)
     }
 
     override fun updateViewport(viewport: EditorViewportState) {
-      state = state.copy(viewport = viewport)
+      mutableState.value = state.copy(viewport = viewport)
     }
 
     override fun close() {
