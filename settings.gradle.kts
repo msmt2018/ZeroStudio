@@ -208,6 +208,8 @@ include(
     ":event:eventbus-android",
     ":event:eventbus-events",
 
+    ":flow-event:flow-event-core",
+
     ":java:javac-services",
     ":logging:idestats",
     ":logging:logger",
