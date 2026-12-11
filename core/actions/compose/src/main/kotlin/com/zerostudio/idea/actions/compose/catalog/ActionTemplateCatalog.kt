@@ -67,16 +67,22 @@ class ActionTemplateCatalog private constructor(definitions: Collection<ActionTe
             ActionTemplateFallback.PARTIAL_SUCCESS,
             ActionTemplateFallback.CONTENT_OVERFLOW,
         )
-        private val IMPLEMENTED_DROPDOWN_TEMPLATE_IDS = setOf(
-            "menu.dropdown.standard",
-            "menu.dropdown.grouped",
-            "menu.dropdown.checkbox",
-            "menu.dropdown.radio",
-            "menu.dropdown.nested",
-        )
-        private val DROPDOWN_IMPLEMENTATION_SOURCES = listOf(
-            "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionDropdownMenu.kt",
-            "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionMenuTemplate.kt",
+        private val IMPLEMENTED_DROPDOWN_TEMPLATE_SOURCES = mapOf(
+            "menu.dropdown.standard" to listOf(
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionDropdownMenu.kt",
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/templates/menu/ActionMenuTemplate.kt",
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/templates/menu/StandardDropdownMenu.kt",
+            ),
+            "menu.dropdown.grouped" to listOf(
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionDropdownMenu.kt",
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/templates/menu/ActionMenuTemplate.kt",
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/templates/menu/GroupedMenu.kt",
+            ),
+            "menu.dropdown.checkbox" to listOf(
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionDropdownMenu.kt",
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/templates/menu/ActionMenuTemplate.kt",
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/templates/menu/CheckboxMenu.kt",
+            ),
         )
         private val DROPDOWN_IMPLEMENTATION_TESTS = listOf(
             "src/androidTest/kotlin/com/zerostudio/idea/actions/compose/ActionMenuTemplateTest.kt",
@@ -113,7 +119,7 @@ class ActionTemplateCatalog private constructor(definitions: Collection<ActionTe
                 displayName = name,
                 description = description,
                 apiVersion = API_VERSION,
-                status = if (id in IMPLEMENTED_DROPDOWN_TEMPLATE_IDS) {
+                status = if (id in IMPLEMENTED_DROPDOWN_TEMPLATE_SOURCES) {
                     ActionTemplateStatus.IMPLEMENTED
                 } else {
                     ActionTemplateStatus.PLANNED
@@ -124,7 +130,7 @@ class ActionTemplateCatalog private constructor(definitions: Collection<ActionTe
                     ActionTemplateValidation.NOT_COVERED
                 },
                 sourcePaths = if (id in IMPLEMENTED_DROPDOWN_TEMPLATE_IDS) {
-                    DROPDOWN_IMPLEMENTATION_SOURCES
+                    IMPLEMENTED_DROPDOWN_TEMPLATE_SOURCES.getValue(id)
                 } else {
                     emptyList()
                 },
