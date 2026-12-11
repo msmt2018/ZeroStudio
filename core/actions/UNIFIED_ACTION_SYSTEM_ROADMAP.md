@@ -377,8 +377,8 @@ Material 3 组件和模板不是附带样式任务，而是 Compose Renderer 的
 - 新增 `ActionTemplateCatalog.kt`：建立不可变、去重、稳定排序的模板索引，支持 ID/category/surface/status/validation/search 查询；`standard()` 对齐模板规范文档 §5，登记 16 个菜单模板与 18 个视图模板，共 34 项。目录状态根据真实源码/测试证据登记，不以元数据替代实现。
 - 新增 `ActionDropdownMenu.kt` 的生产能力：按 Action Presentation Kind 呈现 Checkbox/Radio 语义；支持动作后关闭策略、header/footer composition slots；隐藏 Action、空 Group、空 Submenu 和首尾/连续分隔线归一化；保留动态分页与嵌套菜单。
 - 新增 `templates/menu/ActionMenuTemplate.kt`：提供共享 dropdown template engine、规范模板 ID 解析、Checkbox/Radio presentation kind 契约校验，以及宿主拥有的 dispatch/state 更新边界。
-- 新增 `templates/menu/StandardDropdownMenu.kt`、`GroupedMenu.kt`、`CheckboxMenu.kt`：分别提供标准锚点下拉、分组菜单和多选菜单正式入口。Checkbox Menu 在动作派发后保持弹层打开，等待宿主发布新的 ActionTreeSnapshot；不在 UI 内私自修改业务状态。
-- 新增 `ActionMenuTemplateTest.kt`：覆盖模板 ID 映射、Checkbox/Radio 语义、动作 dispatch 与 dismiss 次数、模板呈现类型约束、隐藏节点过滤和分隔线归一化。测试源码已提交，尚未取得 CI 执行结果。
+- 新增 `templates/menu/StandardDropdownMenu.kt`、`GroupedMenu.kt`、`CheckboxMenu.kt`：分别提供标准锚点下拉、分组菜单和多选菜单正式入口。Checkbox Menu 提供可选 TriStateCheckbox Select All，动作派发后保持弹层打开，等待宿主发布新的 ActionTreeSnapshot；不在 UI 内私自修改业务状态。
+- 新增 `ActionMenuTemplateTest.kt`：覆盖模板 ID 映射、Checkbox/Radio 语义、TriState Select All、动作 dispatch 与 dismiss 次数、模板呈现类型约束、Surface 过滤、隐藏节点过滤和分隔线归一化。测试源码已提交，尚未取得 CI 执行结果。
 - `ActionTemplateCatalog.standard()` 当前 34 项中，3 项标记为 `IMPLEMENTED` / `TEST_SOURCE_PRESENT`；其余 31 项保持 `PLANNED`。未把 CI 状态写入静态目录，也未将 IconText 的快捷键支持误报完成（当前 ActionDefinition 尚无快捷键字段契约）。
 - `core/actions/build.gradle.kts` 的 JUnit Version Catalog 别名已修复为 `libs.tests.junit`；仍需以当前 HEAD 的 CI 复验。
 
