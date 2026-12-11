@@ -56,6 +56,9 @@ data class ImeCompositionState(
       require(composingText != null) {
         "A document composing range requires composing text"
       }
+      require(composingEnd.byteOffset - composingStart.byteOffset == utf8ByteLength(composingText)) {
+        "Composing range length must match the composing text's UTF-8 byte length"
+      }
     }
     if (composingText != null) {
       require(selectionStartUtf16 <= composingText.length)
@@ -215,4 +218,34 @@ interface EditorInputHandler {
 private fun isUtf16ScalarBoundary(text: String, offset: Int): Boolean {
   if (offset <= 0 || offset >= text.length) return true
   return !(Character.isHighSurrogate(text[offset - 1]) && Character.isLowSurrogate(text[offset]))
+}
+
+
+/** Returns the canonical UTF-8 length and rejects malformed UTF-16 input. */
+private fun utf8ByteLength(text: String): Long {
+  var index = 0
+  var byteLength = 0L
+  while (index < text.length) {
+    val first = text[index]
+    val codePoint = when {
+      Character.isHighSurrogate(first) -> {
+        require(index + 1 < text.length && Character.isLowSurrogate(text[index + 1])) {
+          "Composing text contains an unpaired high surrogate"
+        }
+        Character.toCodePoint(first, text[index + 1])
+      }
+      Character.isLowSurrogate(first) -> {
+        throw IllegalArgumentException("Composing text contains an unpaired low surrogate")
+      }
+      else -> first.code
+    }
+    byteLength += when {
+      codePoint <= 0x7f -> 1L
+      codePoint <= 0x7ff -> 2L
+      codePoint <= 0xffff -> 3L
+      else -> 4L
+    }
+    index += Character.charCount(codePoint)
+  }
+  return byteLength
 }
