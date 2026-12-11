@@ -1,7 +1,6 @@
 package com.zerostudio.idea.flow.event.core.stream
 
 import com.zerostudio.idea.flow.event.core.api.EventStream
-
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.ChannelResult
@@ -17,7 +16,10 @@ public class ChannelEventStream<T>(
   onUndeliveredElement: ((T) -> Unit)? = null,
 ) : EventStream<T>, AutoCloseable {
   private val channel = Channel(
-    capacity = capacity.also { require(it >= 0) { "capacity must be non-negative" } },
+    capacity = capacity.also {
+      require(it >= 0) { "capacity must be non-negative" }
+      require(it != Channel.UNLIMITED) { "unbounded Channel capacity is not supported" }
+    },
     onBufferOverflow = BufferOverflow.SUSPEND,
     onUndeliveredElement = onUndeliveredElement,
   )
