@@ -7,7 +7,7 @@
 
 1. 先明确契约，再迁移调用方；不在旧 ActionItem 上持续堆 Compose 包装。
 2. 先 package 隔离，再决定 Gradle 拆分；保持可构建的增量提交。
-3. 新旧 API 并存时使用 Legacy Adapter，禁止一次性删除导致业务入口丢失。
+3. 不保留旧 Actions API 的兼容适配层；旧调用方按功能直接迁移到新契约，确认调用图后再删除旧实现，禁止以包装旧 ActionItem/ActionData 的方式制造第二套 API。
 4. 每个阶段必须包含源码、测试、构建、调用方核验和文档更新。
 5. 不以接口数量、文件数量或文档完成度代替可运行功能。
 6. 所有性能结论必须由 Benchmark/Profiler 数据支持。
@@ -45,7 +45,7 @@
 
 新增：
 
-- ActionId / ActionGroupId / ActionProviderId / ActionTaskId
+- ActionId / ActionGroupId / ActionProviderId / ActionTaskId / ActionContextId
 - ActionDefinition / ActionHandler / ActionParameters
 - ActionContext / ActionContextSnapshot / ActionRevision
 - ActionState / ActionStateKey
@@ -168,7 +168,7 @@
 - 明确 ExecutionPolicy/Owner/重复执行策略。
 - 对应 Action Tree/Shortcut/Palette surface。
 - 添加成功、失败、取消、无权限和页面销毁测试。
-- 保留旧入口适配，直到新实现回归通过。
+- 不建立旧 Actions API 兼容入口；迁移期间旧调用点按清单逐项直接改写，新旧入口不得通过包装层长期并存。
 
 **验收**：主要业务操作不再直接引用旧 ActionItem/ActionData/ActionsRegistry；行为回归通过。
 
@@ -176,7 +176,7 @@
 
 - 移除旧 Registry 强制转换。
 - 移除核心对 Menu/MenuItem/Drawable/View/Fragment 的直接依赖。
-- 仅在明确兼容模块保留 Legacy Adapter。
+- 不保留 ActionItem/ActionData/ActionsRegistry 等旧 API 的兼容适配层；如确需接入传统 Android UI，只允许独立的 Host/Renderer 边界，不得复活旧 Action 对象模型。
 - 删除不再需要的 Navigation Fragment/UI 依赖。
 - 更新模块依赖、文档、示例和迁移说明。
 
@@ -303,11 +303,13 @@ Material 3 组件和模板不是附带样式任务，而是 Compose Renderer 的
 - `ActionId`：强类型、大小写敏感、严格语法校验、无异常解析。
 - `ActionGroupId`：独立分组身份类型。
 - `ActionProviderId`：独立 Provider 身份类型。
-- JUnit 测试：覆盖合法/非法输入、长度边界、排序及类型隔离。
+- `ActionTaskId`：执行尝试的独立、不透明身份；支持 UUID 生成和持久化 ID 解析。
+- `ActionContextId`：上下文作用域身份，用于隔离不同 Editor/Project/Window 的状态。
+- `ActionRevision`：非负单调版本号，明确溢出失败语义。
+- JUnit 测试：覆盖身份格式、长度、生成、解析、类型隔离、revision 单调递增、负数拒绝和溢出拒绝。
 
 尚未实现：
-- ActionTaskId / ActionContextId / ActionRevision。
 - ActionDefinition / ActionHandler / ActionParameters / ActionCapabilities / ActionResult。
 - ActionContext / ActionContextSnapshot / ActionState。
 
-已使用独立 Kotlin/JVM 编译器对三个身份源码的核心声明进行编译检查（PASS）；这不替代项目 Kotlin 插件、Gradle SourceSet、JUnit 或 Android Library 构建验证。本阶段尚未通过 Gradle 测试和模块构建，不得标记为验收完成。旧 ActionItem、ActionData 等实现尚未迁移；本项目不保留其兼容适配层，待新执行契约及调用方迁移具备完整替代后直接删除旧实现。
+本轮完成的三个生产源码文件已进入对应 package；新增测试覆盖身份与 revision 边界。Gradle/JUnit 和 Android Library 构建仍须由项目 CI 实际验证，不得将独立源码审查视为模块构建通过。旧 ActionItem、ActionData 等尚未迁移；按项目要求不建立旧 API 兼容适配层，后续直接迁移调用方并删除旧实现。
