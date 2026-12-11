@@ -14,8 +14,8 @@ class EditorWidgetConfigurationTest {
     assertFalse(configuration.wordWrap)
     assertTrue(configuration.lineNumbers)
     assertEquals(4, configuration.tabWidth)
-    assertEquals(14f, configuration.textSizeSp)
-    assertEquals(1f, configuration.lineSpacingMultiplier)
+    assertEquals(14f, configuration.textSizeSp, 0f)
+    assertEquals(1f, configuration.lineSpacingMultiplier, 0f)
   }
 
   @Test
@@ -35,7 +35,7 @@ class EditorWidgetConfigurationTest {
     assertTrue(configuration.wordWrap)
     assertFalse(configuration.lineNumbers)
     assertEquals(8, configuration.tabWidth)
-    assertEquals(16f, configuration.textSizeSp)
+    assertEquals(16f, configuration.textSizeSp, 0f)
   }
 
   @Test(expected = IllegalArgumentException::class)
