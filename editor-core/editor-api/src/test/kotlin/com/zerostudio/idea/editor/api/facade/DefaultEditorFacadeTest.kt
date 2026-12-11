@@ -98,6 +98,14 @@ class DefaultEditorFacadeTest {
   }
 
   @Test
+  fun getColumnCountReadsLongLinesAcrossBoundedWindows() = runBlocking {
+    val document = FakeDocument("x".repeat(40_000))
+    val facade = DefaultEditorFacade(document, FakeSession(document))
+
+    assertEquals(40_000L, facade.getColumnCount(0L))
+  }
+
+  @Test
   fun getColumnCountSupportsExplicitCoordinateEncodings() = runBlocking {
     val document = FakeDocument("a😀b")
     val facade = DefaultEditorFacade(document, FakeSession(document))
