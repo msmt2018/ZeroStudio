@@ -2,6 +2,8 @@ package com.zerostudio.idea.editorcore.compose
 
 import android.content.Context
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.AndroidView
 import com.zerostudio.idea.editor.api.widget.EditorWidgetConfiguration
@@ -10,12 +12,9 @@ import io.github.rosemoe.sora.widget.CodeEditor
 /**
  * Hosts the real Sora [CodeEditor] widget in Compose.
  *
- * All text editing, rendering, cursor/selection handling, IME integration, keyboard processing,
+ * Text editing, rendering, cursor/selection handling, IME integration, keyboard processing,
  * completion components, search, undo/redo and scrolling remain implemented by Sora. This
- * composable only owns Android View creation, configuration synchronization and Compose hosting.
- *
- * The caller owns the editor's language/provider lifecycle. The editor view is disposed by the
- * AndroidView host; do not retain it after [onEditorDisposed].
+ * composable owns only Android View hosting and configuration synchronization.
  *
  * Large documents must be supplied as a bounded Sora Content projection backed by a versioned
  * ZeroStudio document snapshot. Never pass a complete 100 MiB document through [initialText].
@@ -23,27 +22,40 @@ import io.github.rosemoe.sora.widget.CodeEditor
 @Composable
 fun SoraCodeEditor(
   modifier: Modifier = Modifier,
+  state: SoraCodeEditorState = rememberSoraCodeEditorState(),
   configuration: EditorWidgetConfiguration = EditorWidgetConfiguration(),
   initialText: CharSequence? = null,
   editorFactory: (Context) -> CodeEditor = { context -> CodeEditor(context) },
   onEditorReady: (CodeEditor) -> Unit = {},
   onEditorDisposed: (CodeEditor) -> Unit = {},
 ) {
+  val currentOnEditorReady = rememberUpdatedState(onEditorReady)
+  val currentOnEditorDisposed = rememberUpdatedState(onEditorDisposed)
+
   AndroidView(
     modifier = modifier,
     factory = { context ->
       editorFactory(context).also { editor ->
         if (initialText != null) editor.setText(initialText)
         editor.applyWidgetConfiguration(configuration)
-        onEditorReady(editor)
+        state.attach(editor)
+        currentOnEditorReady.value(editor)
       }
     },
     update = { editor ->
       editor.applyWidgetConfiguration(configuration)
+      state.attach(editor)
     },
-    onRelease = onEditorDisposed,
+    onRelease = { editor ->
+      state.detach(editor)
+      currentOnEditorDisposed.value(editor)
+    },
   )
 }
+
+/** Creates a lifecycle-aware handle for a [SoraCodeEditor] instance. */
+@Composable
+fun rememberSoraCodeEditorState(): SoraCodeEditorState = remember { SoraCodeEditorState() }
 
 private fun CodeEditor.applyWidgetConfiguration(configuration: EditorWidgetConfiguration) {
   setEditable(configuration.editable)
