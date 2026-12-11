@@ -80,6 +80,18 @@ class EditorInputContractsTest {
   }
 
   @Test
+  fun rejectsImeSelectionInsideSurrogatePair() {
+    assertThrows(IllegalArgumentException::class.java) {
+      ImeCompositionState(
+        composingText = "a😀b",
+        selectionStartUtf16 = 2,
+        selectionEndUtf16 = 3,
+        isActive = true,
+      )
+    }
+  }
+
+  @Test
   fun rejectsNegativeDeleteLengthsAndImeSelection() {
     assertThrows(IllegalArgumentException::class.java) {
       EditorInputEvent.DeleteSurroundingText(beforeLengthUtf16 = -1, afterLengthUtf16 = 0)
