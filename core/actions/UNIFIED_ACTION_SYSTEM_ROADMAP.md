@@ -347,15 +347,9 @@ PR #600 的 Actions Core Validation 工作流必须通过：
 3. 依赖 `:core:actions` 的 Android 编译。
 4. App Debug/Release 构建和 R8 检查。
 
-截至 2026-12-12，PR #600 当前 HEAD 为 `ec97f465b20079050496a3f35752ea805a7906e0`。当前 HEAD 的 Pull Request workflows 状态如下（查询时点，尚非最终结果）：
+截至 2026-12-12，本节 CI 状态对应 PR #600 的最新文档更新提交。由于本路线图和源码地图位于 `core/actions/**`，文档提交本身也会触发 Actions Core Validation；因此 Run ID 与状态会随 HEAD 更新而变化，不在文档中固定记录易过期的 Run ID。每次核对均以 PR #600 Checks 页面及当前 HEAD 对应的最新 workflow run/job 结论为准。
 
-| Workflow | Run ID | 当前状态 | Job 状态 | 结论 |
-|---|---:|---|---|---|
-| Actions Core Validation | `48869044025` | pending | 尚未返回 Job | **未验证** |
-| Editor Core API Validation | `48869043956` | in_progress | `editor-api` in_progress | **未验证** |
-| Build Android APK | `48869043964` | in_progress | `build`、`tests` in_progress | **未验证** |
-
-当前 Combined Status 未返回已完成的 status checks。上述 workflow 均未取得成功结论，因此不能标记 Core JVM tests/check、Compose 编译、Editor API 验证或 APK 构建通过。此前旧 HEAD 的失败/取消记录仅作为历史诊断，不代表当前 HEAD 结果；必须以本节列出的当前 HEAD Run 最终结论更新状态。
+本次核对时，Actions Core Validation、Editor Core API Validation 与 Build Android APK 均已针对最近一次提交触发；Actions Core Validation 处于 pending，Editor Core API Validation 与 Build Android APK 处于 in_progress。尚无可用于验收的最终成功结论。当前 Combined Status 未返回已完成的 status checks。不得将旧 HEAD 的成功、失败或取消记录套用到当前 HEAD；必须以当前 HEAD 对应的最终结果更新状态。
 
 ## 8. Material 3 Component Catalog、Templates 与 Showcase 交付
 
