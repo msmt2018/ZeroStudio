@@ -34,18 +34,22 @@ class ComponentCatalogTest {
     }
 
     @Test
-    fun semanticVersionRejectsMalformedAndOverflowingValues() {
+    fun semanticVersionRejectsMalformedAndSupportsArbitraryPrecisionComponents() {
         assertThrows(IllegalArgumentException::class.java) { SemanticVersion.parse("01.2.3") }
         assertThrows(IllegalArgumentException::class.java) { SemanticVersion.parse("1.2") }
         assertThrows(IllegalArgumentException::class.java) { SemanticVersion.parse("1.2.3-01") }
         assertThrows(IllegalArgumentException::class.java) { SemanticVersion.parse("1.2.3+build..9") }
-        assertThrows(IllegalArgumentException::class.java) { SemanticVersion.parse("999999999999.0.0") }
+        assertTrue(
+            SemanticVersion.parse("999999999999999999999999.0.0") >
+                SemanticVersion.parse("999999999999999999999998.0.0"),
+        )
     }
 
     @Test
     fun composeBomVersionRequiresARealCalendarDate() {
         assertEquals("2026.11.01", ComposeBomVersion.parse("2026.11.01").value)
         assertTrue(ComposeBomVersion.parse("2026.11.01") > ComposeBomVersion.parse("2026.10.01"))
+        assertThrows(IllegalArgumentException::class.java) { ComposeBomVersion.parse("0000.01.01") }
         assertThrows(IllegalArgumentException::class.java) { ComposeBomVersion.parse("2026.13.01") }
         assertThrows(IllegalArgumentException::class.java) { ComposeBomVersion.parse("2026.02.30") }
         assertThrows(IllegalArgumentException::class.java) { ComposeBomVersion.parse("2025.02.29") }
