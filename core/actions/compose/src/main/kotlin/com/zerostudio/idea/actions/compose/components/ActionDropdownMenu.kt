@@ -10,6 +10,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateSetOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import com.zerostudio.idea.actions.compose.ActionIconContent
 import com.zerostudio.idea.actions.compose.theme.actionStyle
@@ -32,6 +33,7 @@ fun ActionDropdownMenu(
     onDismissRequest: () -> Unit,
     onAction: (ResolvedActionTreeNode.Action) -> Unit,
     modifier: Modifier = Modifier,
+    offset: DpOffset = DpOffset.Zero,
     iconContent: ActionIconContent? = null,
     surface: ActionSurface = ActionSurface.OVERFLOW_MENU,
     onLoadMore: ((ActionNodeId, DynamicGroupContinuation) -> Unit)? = null,
@@ -50,6 +52,7 @@ fun ActionDropdownMenu(
         expanded = expanded,
         onDismissRequest = onDismissRequest,
         modifier = modifier,
+        offset = offset,
     ) {
         MenuNodes(
             nodes = snapshot.nodes,
