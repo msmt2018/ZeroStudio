@@ -15,16 +15,63 @@ enum class PointerKind { TOUCH, MOUSE, STYLUS, TRACKPAD }
  * initial press and non-negative for all subsequent events. Modifier state is immutable at the
  * API boundary so dispatchers can safely queue events off the UI thread.
  */
-data class KeyStroke(
+/**
+ * Immutable snapshot of a platform-neutral hardware key event.
+ *
+ * The supplied modifier set is copied on construction and exposed through an unmodifiable
+ * wrapper. This prevents a caller from changing a queued event by mutating its original set or
+ * casting the read-only Kotlin [Set] back to a mutable collection.
+ *
+ * This class retains the former data-class value semantics, including component functions and
+ * [copy], while ensuring the collection boundary is defensive.
+ */
+class KeyStroke(
   val keyCode: Int,
   val scanCode: Int = 0,
-  val modifiers: Set<KeyModifier> = emptySet(),
+  modifiers: Set<KeyModifier> = emptySet(),
   val action: KeyAction = KeyAction.DOWN,
   val repeatCount: Int = 0,
 ) {
+  val modifiers: Set<KeyModifier> =
+    java.util.Collections.unmodifiableSet(LinkedHashSet(modifiers))
+
   init {
     require(repeatCount >= 0) { "repeatCount must be non-negative" }
   }
+
+  operator fun component1(): Int = keyCode
+  operator fun component2(): Int = scanCode
+  operator fun component3(): Set<KeyModifier> = modifiers
+  operator fun component4(): KeyAction = action
+  operator fun component5(): Int = repeatCount
+
+  fun copy(
+    keyCode: Int = this.keyCode,
+    scanCode: Int = this.scanCode,
+    modifiers: Set<KeyModifier> = this.modifiers,
+    action: KeyAction = this.action,
+    repeatCount: Int = this.repeatCount,
+  ): KeyStroke = KeyStroke(keyCode, scanCode, modifiers, action, repeatCount)
+
+  override fun equals(other: Any?): Boolean =
+    other is KeyStroke &&
+      keyCode == other.keyCode &&
+      scanCode == other.scanCode &&
+      modifiers == other.modifiers &&
+      action == other.action &&
+      repeatCount == other.repeatCount
+
+  override fun hashCode(): Int {
+    var result = keyCode
+    result = 31 * result + scanCode
+    result = 31 * result + modifiers.hashCode()
+    result = 31 * result + action.hashCode()
+    result = 31 * result + repeatCount
+    return result
+  }
+
+  override fun toString(): String =
+    "KeyStroke(keyCode=$keyCode, scanCode=$scanCode, modifiers=$modifiers, action=$action, repeatCount=$repeatCount)"
 }
 
 /**
