@@ -292,3 +292,16 @@ Material 3 组件和模板不是附带样式任务，而是 Compose Renderer 的
 - 组件 Gallery 覆盖 light/dark/dynamic/custom、fontScale、RTL、keyboard/mouse/touch、TalkBack、reduced motion。
 - 菜单定位、滚动、nested menu、IME、焦点恢复、Back/Escape、快速开关和窗口销毁均有 UI 测试。
 - 大列表和搜索有 Lazy/分页/限量/取消；基准报告记录 p50/p95/p99、帧时间、jank、recomposition 和内存。
+
+## 8. 重构分支实施记录
+
+| 项目 | 当前状态 | 验收状态 |
+|---|---|---|
+| 独立 Kotlin/JVM :core:actions:core 模块 | 已创建并加入 settings.gradle.kts | 待 CI 编译验证 |
+| Core identity/context/definition/state/result contracts | 已实现第一批领域契约 | 待单测与 API 审查 |
+| ActionRegistry/RegistrySnapshot | 已实现线程安全 copy-on-write Registry | 待并发测试执行 |
+| Android Legacy Adapter 与调用方迁移 | 尚未开始 | 未验收 |
+| Execution Engine / Task Owner / Action Tree Resolver | 尚未开始 | 未验收 |
+| Compose Material 3 Renderer / Navigation Hosts | 尚未开始 | 未验收 |
+
+本记录不改变阶段门槛。当前代码仅完成 Phase 1 的主体契约和 Phase 2 Registry 的第一批实现；只有 Gradle 测试、依赖编译和调用方迁移回归通过后，才能将对应阶段标记为完成。
