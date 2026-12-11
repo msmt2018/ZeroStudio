@@ -11,6 +11,7 @@ import com.zerostudio.idea.flow.event.core.model.EventEnvelope
 import com.zerostudio.idea.flow.event.core.model.EventMetadata
 import com.zerostudio.idea.flow.event.core.model.EventSequence
 import com.zerostudio.idea.flow.event.core.model.ScopeId
+import java.lang.ref.WeakReference
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -37,8 +38,8 @@ public class InMemoryEventBus(
 ) : EventPublisher, EventSubscriber, AutoCloseable {
   private val lock = Any()
   private var closed: Boolean = false
-  // Store class names rather than Class instances so plugin class loaders are not retained.
-  private val schemas = HashMap<String, String>()
+  // Weak class references enforce live schema identity without pinning plugin class loaders.
+  private val schemas = HashMap<String, WeakReference<Class<out Event>>>()
   private val streams = HashMap<TopicScopeKey, TopicStream<*>>()
 
   override suspend fun <T : Event> publish(
@@ -194,6 +195,7 @@ public class InMemoryEventBus(
   ): PublishLookup<T> = synchronized(lock) {
     if (closed) return@synchronized PublishLookup(closed = true, stream = null)
 
+    validateSchema(topic)
     val stream = streams[TopicScopeKey(topic.id, scopeId)]
     if (stream == null || stream.activeCollectors == 0) {
       return@synchronized PublishLookup(closed = false, stream = null)
@@ -209,12 +211,12 @@ public class InMemoryEventBus(
   }
 
   private fun <T : Event> validateSchema(topic: EventTopic<T>) {
-    val registeredClassName = schemas[topic.id]
-    require(registeredClassName == null || registeredClassName == topic.eventClass.name) {
-      "Topic id '${topic.id}' is already registered for $registeredClassName, " +
+    val registeredClass = schemas[topic.id]?.get()
+    require(registeredClass == null || registeredClass == topic.eventClass) {
+      "Topic id '${topic.id}' is already registered for ${registeredClass?.name}, " +
         "not ${topic.eventClass.name}"
     }
-    if (registeredClassName == null) schemas[topic.id] = topic.eventClass.name
+    if (registeredClass == null) schemas[topic.id] = WeakReference(topic.eventClass)
   }
 
   private suspend fun releaseStream(key: TopicScopeKey, stream: TopicStream<*>) {
