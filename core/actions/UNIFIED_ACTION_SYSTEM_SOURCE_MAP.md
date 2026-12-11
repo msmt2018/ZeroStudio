@@ -388,6 +388,7 @@ ActionTreeDefinition ----------> ActionTreeResolver
     │   │   ├── MaterialComponentCatalog.kt
     │   │   ├── MaterialComponentVersion.kt
     │   │   ├── ActionComponentCatalog.kt
+    │   │   ├── ActionTemplateDefinition.kt
     │   │   └── ActionTemplateCatalog.kt
     │   ├── theme/
     │   │   ├── ActionTheme.kt
