@@ -44,6 +44,30 @@ class InMemoryEventBusTest {
   }
 
   @Test
+  fun topicIdCannotBeReusedWithDifferentSchemaVersion() = runBlocking {
+    val bus = InMemoryEventBus()
+    val topicV1 = EventTopic("test.schema-version", TestEvent::class.java, schemaVersion = 1)
+    val topicV2 = EventTopic("test.schema-version", TestEvent::class.java, schemaVersion = 2)
+
+    assertEquals(
+      DeliveryResult.NoSubscribers,
+      bus.tryPublish(topicV1, TestEvent(1), EventMetadata(source = "test", scopeId = ScopeId("scope"))),
+    )
+
+    try {
+      bus.tryPublish(
+        topicV2,
+        TestEvent(2),
+        EventMetadata(source = "test", scopeId = ScopeId("scope"), schemaVersion = 2),
+      )
+      throw AssertionError("Expected a topic schema collision")
+    } catch (expected: IllegalArgumentException) {
+      assertTrue(expected.message.orEmpty().contains("schema"))
+    }
+    bus.close()
+  }
+
+  @Test
   fun publishingToManyInactiveScopesDoesNotAllocateSharedFlowPartitions() = runBlocking {
     val bus = InMemoryEventBus()
     val topic = EventTopic.of<TestEvent>("test.inactive-scopes")
