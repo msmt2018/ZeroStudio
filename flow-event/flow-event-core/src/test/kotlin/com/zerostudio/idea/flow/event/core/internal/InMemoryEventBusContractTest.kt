@@ -209,7 +209,10 @@ class InMemoryEventBusContractTest {
     bus.publish(topic, Signal(1), metadata(scope))
     firstEventReceived.await()
     bus.publish(topic, Signal(2), metadata(scope))
-    val blockedPublisher = launch { bus.publish(topic, Signal(3), metadata(scope)) }
+    val blockedResult = CompletableDeferred<DeliveryResult>()
+    val blockedPublisher = launch {
+      blockedResult.complete(bus.publish(topic, Signal(3), metadata(scope)))
+    }
     withTimeout(2_000) {
       while (
         bus.tryPublish(topic, Signal(4), metadata(scope)) !=
@@ -221,9 +224,14 @@ class InMemoryEventBusContractTest {
 
     bus.close()
 
-    withTimeout(2_000) { blockedPublisher.join() }
+    assertEquals(
+      DeliveryResult.Rejected(RejectionReason.CLOSED),
+      withTimeout(2_000) { blockedResult.await() },
+    )
+    blockedPublisher.join()
     collector.cancelAndJoin()
     assertTrue(blockedPublisher.isCompleted)
+    assertTrue(!blockedPublisher.isCancelled)
     assertTrue(collector.isCancelled)
   }
 
