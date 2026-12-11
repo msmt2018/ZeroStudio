@@ -1,0 +1,249 @@
+package com.zerostudio.idea.editorcore.compose
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.text.TextRange as ComposeTextRange
+import androidx.compose.ui.text.input.TextFieldValue
+import com.zerostudio.idea.editor.api.document.EditApplyResult
+import com.zerostudio.idea.editor.api.document.EditOrigin
+import com.zerostudio.idea.editor.api.document.EditTransaction
+import com.zerostudio.idea.editor.api.document.EditorDocument
+import com.zerostudio.idea.editor.api.document.TextEdit
+import com.zerostudio.idea.editor.api.model.TextCoordinate
+import com.zerostudio.idea.editor.api.model.TextCoordinateEncoding
+import com.zerostudio.idea.editor.api.model.TextOffset
+import com.zerostudio.idea.editor.api.model.TextRange
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+
+/**
+ * Compose-side editing state backed by the authoritative ZeroStudio document.
+ *
+ * Only a bounded UTF-8 window is materialized in Compose state. Every committed mutation is
+ * translated back to canonical document byte offsets and guarded by the snapshot version.
+ * The state owns its snapshot lease, but never owns or closes [document].
+ */
+class ComposeEditorState(
+  private val document: EditorDocument,
+  private val windowStart: TextOffset = TextOffset(0L),
+  private val windowBytes: Int = DEFAULT_WINDOW_BYTES,
+) : AutoCloseable {
+  private val editMutex = Mutex()
+  private var snapshot = document.snapshot()
+  private var baseCoordinate = TextCoordinate(0L, 0L, TextCoordinateEncoding.UTF16)
+  private var committedText = ""
+  private var opened = false
+
+  var value by mutableStateOf(TextFieldValue(""))
+    private set
+
+  var isLoaded by mutableStateOf(false)
+    private set
+
+  var lastEditFailure by mutableStateOf<Throwable?>(null)
+    private set
+
+  init {
+    require(windowBytes > 0)
+    require(windowBytes <= MAX_WINDOW_BYTES) {
+      "Compose editor windows are capped at $MAX_WINDOW_BYTES decoded bytes"
+    }
+  }
+
+  /** Loads one bounded window. The caller should invoke this from a lifecycle-aware coroutine. */
+  suspend fun open() {
+    editMutex.withLock {
+      if (opened) return
+      loadFromDocument(preserveSelection = false)
+      opened = true
+    }
+  }
+
+  /**
+   * Receives IME/editor state immediately, then serializes document commits.
+   *
+   * Multiple rapid IME updates are coalesced against the last committed text. This prevents
+   * version conflicts caused by launching one stale transaction per keystroke.
+   */
+  suspend fun onValueChange(next: TextFieldValue) {
+    value = next
+    if (!isLoaded || document.metadata.isReadOnly) return
+    editMutex.withLock {
+      lastEditFailure = null
+      while (value.text != committedText) {
+        val target = value
+        val currentSnapshot = snapshot
+        val edit = calculateReplacement(committedText, target.text)
+        if (edit == null) {
+          committedText = target.text
+          continue
+        }
+
+        try {
+          val start = localOffsetToDocumentOffset(currentSnapshot, edit.first)
+          val end = localOffsetToDocumentOffset(currentSnapshot, edit.second)
+          val result = document.apply(
+            EditTransaction(
+              expectedVersion = currentSnapshot.version,
+              edits = listOf(
+                TextEdit(
+                  range = TextRange(start, end),
+                  replacement = target.text.substring(edit.first, target.text.length - edit.third),
+                ),
+              ),
+              label = "Compose editor input",
+              origin = EditOrigin.USER,
+            ),
+          )
+          when (result) {
+            is EditApplyResult.Applied -> {
+              committedText = target.text
+              refreshSnapshot()
+            }
+            is EditApplyResult.VersionConflict -> {
+              loadFromDocument(preserveSelection = false)
+              lastEditFailure = IllegalStateException(
+                "Document changed concurrently; the editor window was refreshed",
+              )
+              return
+            }
+            is EditApplyResult.Rejected -> {
+              lastEditFailure = IllegalArgumentException(result.reason)
+              loadFromDocument(preserveSelection = false)
+              return
+            }
+            is EditApplyResult.Failed -> {
+              lastEditFailure = result.cause
+              loadFromDocument(preserveSelection = false)
+              return
+            }
+          }
+        } catch (failure: Throwable) {
+          lastEditFailure = failure
+          loadFromDocument(preserveSelection = false)
+          return
+        }
+      }
+    }
+  }
+
+  private suspend fun refreshSnapshot() {
+    val oldSelection = value.selection
+    snapshot.close()
+    snapshot = document.snapshot()
+    val coordinate = snapshot.coordinateAt(windowStart, TextCoordinateEncoding.UTF16)
+    baseCoordinate = coordinate
+    val end = minOf(snapshot.byteLength, windowStart.byteOffset + windowBytes)
+    val chunk = snapshot.read(
+      TextRange(windowStart, TextOffset(end)),
+      maxBytes = windowBytes,
+    )
+    committedText = chunk.text
+    value = TextFieldValue(
+      text = committedText,
+      selection = oldSelection.coerceIn(committedText.length),
+    )
+  }
+
+  private suspend fun loadFromDocument(preserveSelection: Boolean) {
+    val oldSelection = value.selection
+    snapshot.close()
+    snapshot = document.snapshot()
+    baseCoordinate = snapshot.coordinateAt(windowStart, TextCoordinateEncoding.UTF16)
+    val end = minOf(snapshot.byteLength, windowStart.byteOffset + windowBytes)
+    val chunk = snapshot.read(
+      TextRange(windowStart, TextOffset(end)),
+      maxBytes = windowBytes,
+    )
+    committedText = chunk.text
+    value = TextFieldValue(
+      text = committedText,
+      selection = if (preserveSelection) oldSelection.coerceIn(committedText.length)
+      else ComposeTextRange(committedText.length),
+    )
+    isLoaded = true
+  }
+
+  /**
+   * Maps a UTF-16 index in the current window to the canonical document byte offset.
+   * Newline handling matches LF, CRLF and CR documents; an index between CR and LF is rejected.
+   */
+  private suspend fun localOffsetToDocumentOffset(
+    currentSnapshot: com.zerostudio.idea.editor.api.document.DocumentSnapshot,
+    localIndex: Int,
+  ): TextOffset {
+    require(localIndex in 0..committedText.length)
+    require(!(localIndex > 0 && localIndex < committedText.length &&
+      committedText[localIndex - 1] == '\r' && committedText[localIndex] == '\n')) {
+      "An edit boundary cannot split a CRLF line terminator"
+    }
+
+    var line = baseCoordinate.line
+    var column = baseCoordinate.column
+    var index = 0
+    while (index < localIndex) {
+      when (committedText[index]) {
+        '\r' -> {
+          if (index + 1 < localIndex && committedText[index + 1] == '\n') index++
+          line++
+          column = 0L
+        }
+        '\n' -> {
+          line++
+          column = 0L
+        }
+        else -> column++
+      }
+      index++
+    }
+    return currentSnapshot.offsetAt(
+      TextCoordinate(line, column, TextCoordinateEncoding.UTF16),
+    )
+  }
+
+  override fun close() {
+    snapshot.close()
+    isLoaded = false
+    opened = false
+  }
+
+  private fun ComposeTextRange.coerceIn(length: Int) = ComposeTextRange(
+    start = start.coerceIn(0, length),
+    end = end.coerceIn(0, length),
+  )
+
+  companion object {
+    const val DEFAULT_WINDOW_BYTES = 128 * 1024
+    const val MAX_WINDOW_BYTES = 512 * 1024
+
+    /**
+     * Returns the minimal changed UTF-16 range as (oldStart, oldEnd, oldSuffixLength).
+     * Prefix/suffix boundaries are moved away from surrogate-pair interiors.
+     */
+    internal fun calculateReplacement(oldText: String, newText: String): Triple<Int, Int, Int>? {
+      if (oldText == newText) return null
+      var prefix = 0
+      val commonLimit = minOf(oldText.length, newText.length)
+      while (prefix < commonLimit && oldText[prefix] == newText[prefix]) prefix++
+      if (prefix > 0 && prefix < oldText.length &&
+        Character.isLowSurrogate(oldText[prefix]) && Character.isHighSurrogate(oldText[prefix - 1])
+      ) prefix--
+
+      var suffix = 0
+      while (
+        suffix < oldText.length - prefix &&
+        suffix < newText.length - prefix &&
+        oldText[oldText.length - 1 - suffix] == newText[newText.length - 1 - suffix]
+      ) suffix++
+      if (suffix > 0) {
+        val oldBoundary = oldText.length - suffix
+        if (oldBoundary in 1 until oldText.length &&
+          Character.isLowSurrogate(oldText[oldBoundary]) &&
+          Character.isHighSurrogate(oldText[oldBoundary - 1])
+        ) suffix--
+      }
+      return Triple(prefix, oldText.length - suffix, suffix)
+    }
+  }
+}
