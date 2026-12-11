@@ -33,6 +33,19 @@ class GroupNode(
 ) : ActionTreeNode {
   val children: List<ActionTreeNode> = Collections.unmodifiableList(children.toList())
   init { require(title == null || title.isNotBlank()) }
+
+  override fun equals(other: Any?): Boolean =
+    other is GroupNode && id == other.id && title == other.title &&
+      children == other.children && order == other.order &&
+      visibilityPolicy == other.visibilityPolicy && enabledPolicy == other.enabledPolicy
+
+  override fun hashCode(): Int =
+    listOf(id, title, children, order, visibilityPolicy, enabledPolicy).hashCode()
+
+  override fun toString(): String =
+    "GroupNode(id=" + id + ", title=" + title + ", children=" + children +
+      ", order=" + order + ", visibilityPolicy=" + visibilityPolicy +
+      ", enabledPolicy=" + enabledPolicy + ")"
 }
 
 class SubmenuNode(
@@ -43,6 +56,16 @@ class SubmenuNode(
 ) : ActionTreeNode {
   val children: List<ActionTreeNode> = Collections.unmodifiableList(children.toList())
   init { require(title.isNotBlank()) }
+
+  override fun equals(other: Any?): Boolean =
+    other is SubmenuNode && id == other.id && title == other.title &&
+      children == other.children && order == other.order
+
+  override fun hashCode(): Int = listOf(id, title, children, order).hashCode()
+
+  override fun toString(): String =
+    "SubmenuNode(id=" + id + ", title=" + title + ", children=" + children +
+      ", order=" + order + ")"
 }
 
 data class SeparatorNode(
