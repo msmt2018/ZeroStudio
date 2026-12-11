@@ -204,8 +204,6 @@ class WorkspaceEdit(
       "resourceOperations=$resourceOperations, annotationDescriptions=$annotationDescriptions)"
 }
 sealed interface WorkspaceResourceOperation {
-
-sealed interface WorkspaceResourceOperation {
   data class CreateFile(
     val uri: String,
     val overwrite: Boolean = false,
@@ -280,8 +278,6 @@ class WorkspaceEditPreview(
     "WorkspaceEditPreview(title=$title, affectedDocuments=$affectedDocuments, " +
       "affectedResources=$affectedResources, changeCount=$changeCount, warnings=$warnings)"
 }
-sealed interface WorkspaceEditApplyResult {
-
 sealed interface WorkspaceEditApplyResult {
   class Applied(resultingVersions: Map<DocumentId, DocumentVersion>) : WorkspaceEditApplyResult {
     val resultingVersions: Map<DocumentId, DocumentVersion> = immutableMap(resultingVersions)
@@ -381,8 +377,6 @@ class RefactoringPreview(
     "RefactoringPreview(title=$title, affectedDocuments=$affectedDocuments, edit=$edit, " +
       "warnings=$warnings, confidence=$confidence)"
 }
-interface RefactoringProvider {
-
 interface RefactoringProvider {
   suspend fun previewRename(offset: TextOffset, newName: String, version: DocumentVersion): RefactoringPreview?
   suspend fun previewExtract(offsets: TextRange, name: String, version: DocumentVersion): RefactoringPreview?
