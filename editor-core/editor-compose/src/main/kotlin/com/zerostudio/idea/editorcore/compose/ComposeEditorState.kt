@@ -27,11 +27,12 @@ import kotlinx.coroutines.sync.withLock
  */
 class ComposeEditorState(
   private val document: EditorDocument,
-  private val windowStart: TextOffset = TextOffset(0L),
+  windowStart: TextOffset = TextOffset(0L),
   private val windowBytes: Int = DEFAULT_WINDOW_BYTES,
 ) : AutoCloseable {
   private val editMutex = Mutex()
   private var snapshot = document.snapshot()
+  private var windowStart = windowStart
   private var baseCoordinate = TextCoordinate(0L, 0L, TextCoordinateEncoding.UTF16)
   private var committedText = ""
   private var opened = false
@@ -40,6 +41,9 @@ class ComposeEditorState(
     private set
 
   val isReadOnly: Boolean get() = document.metadata.isReadOnly
+  val windowStartOffset: TextOffset get() = windowStart
+  val documentVersion get() = snapshot.version
+  val documentByteLength get() = snapshot.byteLength
 
   var isLoaded by mutableStateOf(false)
     private set
@@ -60,6 +64,25 @@ class ComposeEditorState(
       if (opened) return
       loadFromDocument(preserveSelection = false)
       opened = true
+    }
+  }
+
+  /**
+   * Moves the bounded editor window to a canonical UTF-8 byte offset.
+   *
+   * Pending edits are committed before the old snapshot is released. The new start offset must
+   * be a valid UTF-8 scalar boundary in the current document version.
+   */
+  suspend fun moveWindow(start: TextOffset, cursorUtf16: Int = 0) {
+    commitPendingChanges()
+    editMutex.withLock {
+      require(start.byteOffset <= snapshot.byteLength) {
+        "Window start exceeds the current document length"
+      }
+      windowStart = start
+      loadFromDocument(preserveSelection = false)
+      val safeCursor = cursorUtf16.coerceIn(0, committedText.length)
+      value = value.copy(selection = ComposeTextRange(safeCursor))
     }
   }
 
