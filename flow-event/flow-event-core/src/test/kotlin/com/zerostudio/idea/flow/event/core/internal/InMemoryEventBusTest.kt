@@ -319,6 +319,47 @@ class InMemoryEventBusTest {
   }
 
   @Test
+  fun parentScopeCancellationReleasesSubscriptionPartition() = runBlocking {
+    val bus = InMemoryEventBus()
+    val topic = EventTopic.of<Signal>("test.parent-cancellation")
+    val scope = ScopeId("workspace:parent-cancellation")
+    val parentJob = Job(coroutineContext[Job])
+    val ownerScope = CoroutineScope(coroutineContext + parentJob)
+
+    bus.subscribeIn(topic, scope, ownerScope) { }
+    awaitSubscribers(bus, topic, scope)
+
+    parentJob.cancelAndJoin()
+    awaitNoPartitions(bus)
+    assertEquals(0, bus.subscriberCount(topic, scope))
+    bus.close()
+  }
+
+  @Test
+  fun enforcesTopicSchemaAcrossDifferentScopes() = runBlocking {
+    data class OtherSignal(val value: String) : Event
+
+    val bus = InMemoryEventBus()
+    val firstScope = ScopeId("project:schema-first")
+    val secondScope = ScopeId("project:schema-second")
+    val firstTopic = EventTopic.of<Signal>("test.global-topic-schema")
+    val incompatibleTopic = EventTopic.of<OtherSignal>("test.global-topic-schema")
+    val collector = launch { bus.events(firstTopic, firstScope).collect { } }
+    awaitSubscribers(bus, firstTopic, firstScope)
+
+    try {
+      bus.events(incompatibleTopic, secondScope).collect { }
+      throw AssertionError("Expected topic schema conflict across scopes")
+    } catch (expected: IllegalArgumentException) {
+      assertTrue(expected.message.orEmpty().contains("already registered"))
+    } finally {
+      collector.cancelAndJoin()
+      awaitNoPartitions(bus)
+      bus.close()
+    }
+  }
+
+  @Test
   fun rejectsTopicIdReusedWithDifferentPayloadClassWhilePartitionIsActive() = runBlocking {
     data class OtherSignal(val value: String) : Event
 
