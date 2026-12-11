@@ -42,6 +42,16 @@ class ActionTreeResolver(
 
   private data class DynamicNodeAtDepth(val node: DynamicGroupNode, val depth: Int)
   private data class NodeStats(val ids: Set<ActionNodeId>, val count: Int)
+  private data class DynamicPageCacheKey(
+    val treeId: ActionTreeId,
+    val nodeId: ActionNodeId,
+    val providerId: com.zerostudio.idea.actions.core.model.ActionProviderId,
+    val groupKey: String,
+    val pageToken: String?,
+    val contextId: ActionContextId,
+    val contextRevision: ActionRevision,
+    val providerRegistryVersion: Long,
+  )
 
   private data class DynamicResolution(
     val children: List<ActionTreeNode>,
@@ -62,6 +72,8 @@ class ActionTreeResolver(
 
   private val cacheLock = Any()
   private val cache = LinkedHashMap<CacheKey, ActionTreeSnapshot>(16, 0.75f, true)
+  private val dynamicPageCache =
+    LinkedHashMap<DynamicPageCacheKey, ActionDynamicGroupResult>(16, 0.75f, true)
 
   init {
     require(maxConcurrentEvaluations > 0) { "maxConcurrentEvaluations must be positive" }
@@ -71,15 +83,40 @@ class ActionTreeResolver(
   val cachedSnapshotCount: Int get() = synchronized(cacheLock) { cache.size }
 
   fun invalidateContext(contextId: ActionContextId) {
-    synchronized(cacheLock) { cache.keys.removeAll { it.contextId == contextId } }
+    synchronized(cacheLock) {
+      cache.keys.removeAll { it.contextId == contextId }
+      dynamicPageCache.keys.removeAll { it.contextId == contextId }
+    }
   }
 
   fun invalidateTree(treeId: ActionTreeId) {
-    synchronized(cacheLock) { cache.keys.removeAll { it.tree.id == treeId } }
+    synchronized(cacheLock) {
+      cache.keys.removeAll { it.tree.id == treeId }
+      dynamicPageCache.keys.removeAll { it.treeId == treeId }
+    }
   }
 
   fun clearCache() {
-    synchronized(cacheLock) { cache.clear() }
+    synchronized(cacheLock) {
+      cache.clear()
+      dynamicPageCache.clear()
+    }
+  }
+
+  private fun cachedDynamicPage(key: DynamicPageCacheKey): ActionDynamicGroupResult? =
+    synchronized(cacheLock) { dynamicPageCache[key] }
+
+  private fun cacheDynamicPage(key: DynamicPageCacheKey, result: ActionDynamicGroupResult) {
+    if (maxCachedSnapshots == 0) return
+    synchronized(cacheLock) {
+      dynamicPageCache[key] = result
+      while (dynamicPageCache.size > maxCachedSnapshots) {
+        val iterator = dynamicPageCache.entries.iterator()
+        if (!iterator.hasNext()) break
+        iterator.next()
+        iterator.remove()
+      }
+    }
   }
 
   private fun cached(key: CacheKey): ActionTreeSnapshot? =
@@ -310,14 +347,35 @@ class ActionTreeResolver(
             continue
           }
           try {
-            val result = provider.resolve(
-              ActionDynamicGroupRequest(
-                groupKey = dynamicNode.groupKey,
-                pageToken = null,
-                pageSize = dynamicNode.pageSize,
-              ),
-              context,
+            val pageCacheKey = DynamicPageCacheKey(
+              treeId = definition.id,
+              nodeId = dynamicNode.id,
+              providerId = dynamicNode.providerId,
+              groupKey = dynamicNode.groupKey,
+              pageToken = null,
+              contextId = context.id,
+              contextRevision = context.revision,
+              providerRegistryVersion = providers.version,
             )
+            val result = if (provider.cachePolicy == DynamicGroupCachePolicy.CONTEXT_REVISION) {
+              cachedDynamicPage(pageCacheKey) ?: provider.resolve(
+                ActionDynamicGroupRequest(
+                  groupKey = dynamicNode.groupKey,
+                  pageToken = null,
+                  pageSize = dynamicNode.pageSize,
+                ),
+                context,
+              )
+            } else {
+              provider.resolve(
+                ActionDynamicGroupRequest(
+                  groupKey = dynamicNode.groupKey,
+                  pageToken = null,
+                  pageSize = dynamicNode.pageSize,
+                ),
+                context,
+              )
+            }
             if (result.nodes.size > dynamicNode.pageSize) {
               failures += ActionDynamicGroupFailure(
                 dynamicNode.id,
@@ -349,34 +407,43 @@ class ActionTreeResolver(
     val continuations = LinkedHashMap<ActionNodeId, DynamicGroupContinuation>()
     var cacheable = true
 
-    dynamicNodes.forEach { item ->
+    dynamicNodes.forEachIndexed { index, item ->
       val dynamicNode = item.node
       val provider = providers[dynamicNode.providerId]
       if (provider?.cachePolicy != DynamicGroupCachePolicy.CONTEXT_REVISION) {
         cacheable = false
       }
-      val result = rawResults[dynamicNodes.indexOf(item)] ?: return@forEach
-      val stats = collectNodeStats(result.nodes, item.depth + 1)
-      val validation = when {
-        stats.count > MAX_NODES - totalNodeCount ->
-          "Expanded action tree exceeds maximum node count of $MAX_NODES"
-        stats.ids.any { it in reservedIds } ->
-          "Dynamic provider returned duplicate ActionNodeId values"
-        else -> validateDynamicPage(
-          nodes = result.nodes,
-          baseDepth = item.depth + 1,
-          reservedIds = reservedIds,
-          existingNodeCount = totalNodeCount,
-        )
-      }
+      val result = rawResults[index] ?: return@forEachIndexed
+      val validation = validateDynamicPage(
+        nodes = result.nodes,
+        baseDepth = item.depth + 1,
+        reservedIds = reservedIds,
+        existingNodeCount = totalNodeCount,
+      )
       if (validation != null) {
         failures += ActionDynamicGroupFailure(dynamicNode.id, dynamicNode.providerId, validation)
         cacheable = false
-        return@forEach
+        return@forEachIndexed
       }
+      val stats = collectNodeStats(result.nodes, item.depth + 1)
       reservedIds += stats.ids
       totalNodeCount += stats.count
       expanded[dynamicNode.id] = result.nodes
+      if (provider?.cachePolicy == DynamicGroupCachePolicy.CONTEXT_REVISION) {
+        cacheDynamicPage(
+          DynamicPageCacheKey(
+            treeId = definition.id,
+            nodeId = dynamicNode.id,
+            providerId = dynamicNode.providerId,
+            groupKey = dynamicNode.groupKey,
+            pageToken = null,
+            contextId = context.id,
+            contextRevision = context.revision,
+            providerRegistryVersion = providers.version,
+          ),
+          result,
+        )
+      }
       result.nextPageToken?.let { token ->
         continuations[dynamicNode.id] = DynamicGroupContinuation(
           nodeId = dynamicNode.id,
