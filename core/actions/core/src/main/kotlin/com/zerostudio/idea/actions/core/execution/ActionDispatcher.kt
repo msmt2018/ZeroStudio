@@ -20,7 +20,9 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.channels.BufferOverflow
 
@@ -49,6 +51,7 @@ class ActionDispatcher(
   eventBufferCapacity: Int = 128,
 ) {
   private val serialLocks: Array<Mutex>
+  private val limitedSemaphores: Array<Semaphore> = Array(64) { Semaphore(it + 1) }
   private val mutableEvents = MutableSharedFlow<ActionExecutionEvent>(
     replay = 0,
     extraBufferCapacity = eventBufferCapacity,
@@ -163,8 +166,17 @@ class ActionDispatcher(
           }
         }
 
+        val limitedSemaphore =
+          (policy as? ActionExecutionPolicy.LimitedParallelism)?.let {
+            limitedSemaphores[it.permits - 1]
+          }
+        val executeWithLimit: suspend () -> ActionResult = {
+          if (limitedSemaphore == null) execute()
+          else limitedSemaphore.withPermit { execute() }
+        }
         val executeWithLane: suspend () -> ActionResult = {
-          if (laneLock == null) execute() else laneLock.withLock { execute() }
+          if (laneLock == null) executeWithLimit()
+          else laneLock.withLock { executeWithLimit() }
         }
         val completed = if (timeoutMillis == null) {
           executeWithLane()
