@@ -43,7 +43,7 @@ class EditorFeatures(var editor: IDEEditor? = null) : IEditor {
 
   override fun getFile(): File? = withEditor { _file }
 
-  override fun isModified(): Boolean = withEditor { isModified } ?: false
+  override fun isModified(): Boolean = withEditor { this.isModified } ?: false
 
   override fun getLineCount(): Int = withEditor { lineCount } ?: -1
 
