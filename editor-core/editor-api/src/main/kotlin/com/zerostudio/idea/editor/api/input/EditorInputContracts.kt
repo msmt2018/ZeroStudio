@@ -64,6 +64,9 @@ data class ImeCompositionState(
     require(!isActive || composingText != null) {
       "An active composition must expose its composing text"
     }
+    require(isActive || composingText == null) {
+      "An inactive composition cannot retain composing text"
+    }
     require(isActive || (composingStart == null && composingEnd == null)) {
       "An inactive composition cannot retain a document composing range"
     }
@@ -74,13 +77,13 @@ sealed interface EditorInputEvent {
   val source: InputSource
 
   data class CommitText(
-    val text: CharSequence,
+    val text: String,
     val newCursorPosition: Int = 1,
     override val source: InputSource = InputSource.SOFT_IME,
   ) : EditorInputEvent
 
   data class SetComposingText(
-    val text: CharSequence,
+    val text: String,
     val newCursorPosition: Int = 1,
     override val source: InputSource = InputSource.SOFT_IME,
   ) : EditorInputEvent
@@ -130,6 +133,7 @@ sealed interface EditorInputEvent {
     override val source: InputSource = InputSource.POINTER,
   ) : EditorInputEvent {
     init {
+      require(pointerId >= 0L) { "pointerId must be non-negative" }
       require(xPx.isFinite() && yPx.isFinite()) { "Pointer coordinates must be finite" }
     }
   }
