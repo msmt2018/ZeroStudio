@@ -162,7 +162,7 @@
 | 值类型与范围约束 | `EditorTypes.kt` 已有 DocumentId/Version/TextOffset/TextRange | 检查所有构造入口的边界一致性、溢出处理、相等语义和错误消息；明确空范围与 EOF 合法性 | 扩展 `model/EditorTypes.kt`；扩展 `model/EditorModelInvariantTest.kt` |
 | 光标模型 | `EditorCursor.kt`、`EditorCursorSet.kt` 已拆分；稳定 ID、方向、affinity、coalescing 已存在 | 补充复杂重叠/重复 caret、主光标合并、排序稳定性、offset transform 单调性和 Unicode 边界的属性测试 | 扩展 `model/EditorCursorSetTest.kt`；必要时新增 `model/EditorCursorPropertyTest.kt` |
 | 旧光标兼容模型 | `EditorCursorState` / `EditorSelection` 已 Deprecated | 审计所有调用方迁移状态；明确移除版本和兼容期限，不得提前删除仍被使用的桥接 API | 扩展 `README.md` 兼容矩阵；必要时新增 `model/LegacyCursorCompatibilityTest.kt` |
-| 公共集合不可变性 | CursorSet、SyntaxHighlightResult、SymbolResolutionResult 已复制并包装集合；编码描述符已在独立 PR 中修复 | `LanguageDescriptor` 的 extensions/MIME/aliases、`SyntaxToken.modifiers` 与 `DocumentSymbol.children` 已改为防御性快照；对应值语义和强制 MutableSet/List 写入测试已加入。Completion/Diagnostic/CodeAction、Feature/Workspace/Input DTO 仍待逐类审计 | 扩展 `language/EditorLanguage.kt`、`language/LanguageFeatureModelsTest.kt`；后续审计 `features/EditorFeatureContracts.kt`、`input/EditorInputContracts.kt` |
+| 公共集合不可变性 | CursorSet、SyntaxHighlightResult、SymbolResolutionResult 已复制并包装集合；语言 DTO 已完成首轮集合所有权修复 | `LanguageDescriptor`、语言结果 DTO 与 KeyStroke modifiers 已使用防御性快照并有值语义/强制可变写入测试；WorkspaceEdit、WorkspaceEditPreview、Applied/VersionConflict、RefactoringPreview 已完成深层集合快照和测试。Search/Diff/Decoration、Snippet、Keymap、CodeLens 及其他 Feature/Input DTO 仍待逐类审计 | 扩展 `features/EditorFeatureContracts.kt`、新增 `features/EditorFeatureContractsTest.kt`；后续审计剩余 Feature/Input DTO |
 
 ### P1 — Document、Snapshot、事务和历史契约
 
@@ -195,7 +195,7 @@
 | 事项 | 当前基础 | 未完成工作 | 文件规划 |
 |---|---|---|---|
 | Input 事件 | `EditorInputContracts.kt` 已有键盘、IME、粘贴、指针事件和参数校验 | 明确事件序列、重复/丢失 pointer、IME composition cancel/finish 顺序、newCursorPosition 语义和异常恢复；增加完整状态机测试 | 扩展 `input/EditorInputContracts.kt`；新增 `input/EditorInputStateMachineContractTest.kt` |
-| KeyStroke 集合 | modifiers 是 Set 类型，但当前构造没有防御性复制 | 使 queued event 的 modifiers 真正稳定，避免调用方修改原 Set 影响已创建事件；验证其他输入模型的集合所有权 | 扩展 `input/EditorInputContracts.kt`；扩展 `input/EditorInputContractsTest.kt` |
+| KeyStroke 集合 | `KeyStroke.modifiers` 已在 main 中复制并包装为不可变 Set，并保留 data-class 风格值语义 | 已有输入契约测试覆盖调用方集合修改和强制 MutableSet 写入；剩余输入 DTO 的集合所有权仍需逐项审计 | 已扩展 `input/EditorInputContracts.kt`、`input/EditorInputContractsTest.kt`；后续检查其余 Input DTO |
 | IME composing | 已校验 UTF-16 well-formed、代理项边界、UTF-8 byte length 和 selection indices | 补充空 composing、replace composing、selection 反向/折叠、composition 取消恢复和 UTF-16/UTF-8 映射组合测试 | 扩展 `input/EditorInputContractsTest.kt` |
 | Widget config | `EditorWidgetConfiguration.kt` 已有配置和数值校验 | 明确配置字段与 engine 能力不支持时的降级策略、默认值兼容和字段稳定性；防止宿主误把配置存在当作能力已实现 | 扩展 `widget/EditorWidgetConfiguration.kt`；扩展 `widget/EditorWidgetConfigurationTest.kt` |
 | Layout | `EditorLayoutContracts.kt` 已有布局输入/输出和 hit-test 接口 | 补充坐标有限值、视觉行顺序/重叠、run 范围包含关系、空 viewport、折叠占位和版本一致性不变量 | 扩展 `layout/EditorLayoutContracts.kt`；新增 `layout/EditorLayoutContractTest.kt` |
@@ -209,8 +209,8 @@
 | Symbol resolution | request/result/provider/resolver 已存在；结果深拷贝树并防环 | 结果构造应验证 documentId/version 与 request snapshot 一致，并验证 symbol/selection/child ranges 在 document bounds 内；定义 resolver 对 stale result 的统一行为 | 扩展 `language/SymbolResolution.kt`；扩展 `language/SymbolResolutionApiTest.kt` |
 | Syntax highlight | request/result/provider/router 已存在；有版本、范围、provider identity、token 和估算字节预算 | 验证诊断/Token 的所有嵌套集合、预算估算边界、provider 异常/取消传播、partial/truncated 语义；确认能力声明规则统一 | 扩展 `language/SyntaxHighlighting.kt`、`language/SyntaxHighlightRouter.kt`；扩展对应测试 |
 | Language input features | `EditorLanguageInputFeatures.kt` 已定义局部 UTF-16 窗口规则 | 将 window 的 document version 与 global byte range 表达清楚，避免局部 UTF-16 offset 被误用为全局 offset；完善 CRLF/surrogate/pair 行为契约 | 扩展 `language/EditorLanguageInputFeatures.kt`；新增 `language/EditorLanguageInputFeaturesTest.kt` |
-| Search / Diff / Decoration / Folding | `EditorFeatureContracts.kt` 已定义 | SearchMatch/DocumentDiff/Decoration/FoldRegion 需要更严格的版本、文档身份、范围和不可变性规则；replace stale match 的冲突语义需要明确 | 扩展 `features/EditorFeatureContracts.kt`；新增 `features/EditorFeatureContractsTest.kt` |
-| WorkspaceEdit / Refactoring | 已定义多文档 expectedVersions、resource operations、preview/apply 结果 | 明确 expectedVersions 覆盖规则、空 edit、资源 URI、原子回滚语义；`RefactoringProvider.apply(): Boolean` 表达力不足，评估改为明确结果类型并统一到 WorkspaceEditApplyResult | 扩展 `features/EditorFeatureContracts.kt`；新增 `features/WorkspaceEditContractTest.kt` |
+| Search / Diff / Decoration / Folding | `EditorFeatureContracts.kt` 已定义 | SearchMatch/DocumentDiff/Decoration/FoldRegion 仍需要更严格的版本、文档身份、范围和不可变性规则；replace stale match 的冲突语义需要明确 | 后续扩展 `features/EditorFeatureContracts.kt` 与 `features/EditorFeatureContractsTest.kt` |
+| WorkspaceEdit / Refactoring | 已定义多文档 expectedVersions、resource operations、preview/apply 结果；本轮已完成 WorkspaceEdit 深层集合快照、Preview/ApplyResult/RefactoringPreview 集合快照及值语义测试 | 仍需明确 expectedVersions 覆盖规则、空 edit、资源 URI、原子回滚语义；`RefactoringProvider.apply(): Boolean` 表达力不足，评估改为明确结果类型并统一到 WorkspaceEditApplyResult | 已扩展 `features/EditorFeatureContracts.kt`；新增 `features/EditorFeatureContractsTest.kt`；后续补齐事务语义测试和 Refactoring 结果类型决策 |
 | Snippet / Keymap / InlayHint / CodeLens | 对应模型/provider 已存在 | 补充 ID 唯一性、字段校验、版本绑定、范围合法性和 provider 结果快照测试 | 扩展 `features/EditorFeatureContracts.kt`；纳入 `features/EditorFeatureContractsTest.kt` |
 | Encoding registry | provider、charset registry、alias resolution 已存在 | 补充 alias 冲突、provider 重复、canonical ID 大小写、平台 charset 不可用和第三方 provider 冲突测试 | 扩展 `encoding/TextEncodingRegistry.kt`；扩展 `encoding/TextEncodingApiTest.kt` |
 | Encoding detection | bounded sample、BOM/strict UTF-8 detector、composite service 已存在 | 定义不完整 sample 的尾部多字节处理、候选合并与排序稳定性、unsupported BOM、置信度推荐边界；不把 UTF-8 有效性当成唯一编码结论 | 扩展 `encoding/TextEncodingDetection.kt`；扩展 `encoding/TextEncodingApiTest.kt` |
