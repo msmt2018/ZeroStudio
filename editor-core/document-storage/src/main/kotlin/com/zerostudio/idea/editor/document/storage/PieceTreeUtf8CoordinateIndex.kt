@@ -132,7 +132,7 @@ class PieceTreeUtf8CoordinateIndex internal constructor(
       val lineEndByte = Math.addExact(lineStartByte, utf8Length(text))
       if (byteOffset <= lineEndByte) {
         val byteColumn = byteOffset - lineStartByte
-        return@withVersionedRead PieceTreeTextCoordinate(
+        return@withStableRead PieceTreeTextCoordinate(
           line = currentLine.toLong(),
           column = utf8ByteToColumn(text, byteColumn, encoding),
           encoding = encoding,
@@ -147,7 +147,7 @@ class PieceTreeUtf8CoordinateIndex internal constructor(
       lineStartByte = nextLineStart
       currentLine++
       if (byteOffset == lineStartByte) {
-        return@withVersionedRead PieceTreeTextCoordinate(
+        return@withStableRead PieceTreeTextCoordinate(
           line = currentLine.toLong(),
           column = 0L,
           encoding = encoding,
