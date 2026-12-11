@@ -1,6 +1,15 @@
 name: Editor Core API Validation
 
 on:
+  push:
+    branches:
+      - main
+    paths:
+      - "editor-core/**"
+      - "settings.gradle.kts"
+      - "gradle/libs.versions.toml"
+      - "composite-builds/build-logic/**"
+      - ".github/workflows/editor-core-validation.yml"
   pull_request:
     branches:
       - main
