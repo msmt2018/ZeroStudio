@@ -104,6 +104,49 @@ class InMemoryEventBusContractTest {
 
     collector.cancelAndJoin()
     assertEquals(0, bus.subscriberCount(topic, scope))
+    assertEquals(0, bus.activePartitionCount)
+    assertTrue(bus.releaseScope(scope))
+    bus.close()
+  }
+
+  @Test
+  fun sequenceSurvivesIdlePartitionEvictionUntilScopeRelease() = runBlocking {
+    val bus = InMemoryEventBus()
+    val topic = EventTopic.of<Signal>("contract.sequence-after-eviction")
+    val scope = ScopeId("document:sequence-after-eviction")
+
+    val first = async { bus.events(topic, scope).first() }
+    awaitSubscribers(bus, topic, scope)
+    bus.publish(topic, Signal(1), metadata(scope))
+    assertEquals(0L, first.await().metadata.sequence?.value)
+    assertEquals(0, bus.activePartitionCount)
+
+    val second = async { bus.events(topic, scope).first() }
+    awaitSubscribers(bus, topic, scope)
+    bus.publish(topic, Signal(2), metadata(scope))
+    assertEquals(1L, second.await().metadata.sequence?.value)
+    assertEquals(0, bus.activePartitionCount)
+
+    assertTrue(bus.releaseScope(scope))
+    val restarted = async { bus.events(topic, scope).first() }
+    awaitSubscribers(bus, topic, scope)
+    bus.publish(topic, Signal(3), metadata(scope))
+    assertEquals(0L, restarted.await().metadata.sequence?.value)
+    bus.close()
+  }
+
+  @Test
+  fun scopeCannotBeReleasedWhileSubscriptionIsActive() = runBlocking {
+    val bus = InMemoryEventBus()
+    val topic = EventTopic.of<Signal>("contract.scope-release")
+    val scope = ScopeId("document:active-release")
+    val collector = launch { bus.events(topic, scope).collect { yield() } }
+    awaitSubscribers(bus, topic, scope)
+
+    assertTrue(!bus.releaseScope(scope))
+    collector.cancelAndJoin()
+    assertTrue(bus.releaseScope(scope))
+    assertEquals(0, bus.activePartitionCount)
     bus.close()
   }
 
