@@ -46,17 +46,16 @@ data class EditorSelection(
 }
 
 /**
- * Compatibility representation of the former selection-list cursor state.
+ * Deprecated compatibility snapshot of the former selection-list model.
  *
- * The supplied list is copied and exposed as an unmodifiable snapshot. This is important even
- * though the type is deprecated: queued state and compatibility bridges must not change when a
- * legacy caller later mutates its input collection.
+ * The input list is defensively copied and exposed as an unmodifiable snapshot. This preserves
+ * the former data-class constructor, component, copy and value-equality behavior without allowing
+ * a caller to mutate a queued or published editor state through an aliased collection.
  */
 @Deprecated("Use EditorCursorSet for stable single-/multi-cursor state")
 class EditorCursorState(
   selections: List<EditorSelection>,
-  val primarySelectionIndex: Int =
-    selections.indexOfFirst { it.isPrimary }.takeIf { it >= 0 } ?: 0,
+  val primarySelectionIndex: Int = selections.indexOfFirst { it.isPrimary }.takeIf { it >= 0 } ?: 0,
 ) {
   val selections: List<EditorSelection> =
     Collections.unmodifiableList(ArrayList(selections))
@@ -76,7 +75,6 @@ class EditorCursorState(
   val primary: EditorSelection get() = selections[primarySelectionIndex]
 
   operator fun component1(): List<EditorSelection> = selections
-
   operator fun component2(): Int = primarySelectionIndex
 
   fun copy(
@@ -89,8 +87,7 @@ class EditorCursorState(
       selections == other.selections &&
       primarySelectionIndex == other.primarySelectionIndex
 
-  override fun hashCode(): Int =
-    31 * selections.hashCode() + primarySelectionIndex
+  override fun hashCode(): Int = 31 * selections.hashCode() + primarySelectionIndex
 
   override fun toString(): String =
     "EditorCursorState(selections=$selections, primarySelectionIndex=$primarySelectionIndex)"
