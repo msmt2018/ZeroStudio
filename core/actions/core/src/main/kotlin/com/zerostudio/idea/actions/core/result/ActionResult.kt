@@ -47,10 +47,21 @@ class NavigationRequest(
 ) {
   val arguments: Map<String, ActionValue> =
     Collections.unmodifiableMap(LinkedHashMap(arguments))
+
   init {
     require(destinationId.isNotBlank())
     require(this.arguments.keys.none(String::isBlank))
   }
+
+  override fun equals(other: Any?): Boolean =
+    other is NavigationRequest && destinationId == other.destinationId &&
+      arguments == other.arguments && singleTop == other.singleTop
+
+  override fun hashCode(): Int = listOf(destinationId, arguments, singleTop).hashCode()
+
+  override fun toString(): String =
+    "NavigationRequest(destinationId=" + destinationId + ", arguments=" + arguments +
+      ", singleTop=" + singleTop + ")"
 }
 
 data class ConfirmationRequest(
@@ -68,10 +79,20 @@ class InputRequest(
   fields: Collection<InputField>,
 ) {
   val fields: List<InputField> = Collections.unmodifiableList(fields.toList())
+
   init {
     require(schemaId.isNotBlank() && title.isNotBlank() && this.fields.isNotEmpty())
     require(this.fields.map(InputField::id).distinct().size == this.fields.size)
   }
+
+  override fun equals(other: Any?): Boolean =
+    other is InputRequest && schemaId == other.schemaId && title == other.title &&
+      fields == other.fields
+
+  override fun hashCode(): Int = listOf(schemaId, title, fields).hashCode()
+
+  override fun toString(): String =
+    "InputRequest(schemaId=" + schemaId + ", title=" + title + ", fields=" + fields + ")"
 }
 
 data class InputField(
