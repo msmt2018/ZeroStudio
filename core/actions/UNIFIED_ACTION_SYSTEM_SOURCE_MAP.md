@@ -149,7 +149,7 @@ core/actions/compose/
 | `ActionSelectionToolbar.kt` | Selection surface 的工具栏适配 | 已写入，待 UI 验证 |
 | `ActionNavigationRail.kt` | Navigation surface 的 Material3 Rail 适配 | 已写入，待 UI 验证 |
 | `ActionCommandPalette.kt` | context/tree/registry/provider revision 感知的多词搜索与限量结果 | 已写入，待 UI 验证 |
-| `ActionCommandPaletteTest.kt` | 多词匹配 title/keywords 并排除非匹配项 | 已写入；上一轮 CI test source compilation 暴露 assertion API 错误，已修复为 collection assertion，待重新验证 |
+| `ActionCommandPaletteTest.kt` | 多词匹配 title/keywords 并排除非匹配项 | 已写入；CI 暴露无效的 `assertExists` / `onNode` 显式导入，已移除错误导入并使用 Compose test rule 成员 API；待重新编译验证 |
 | `ActionDialog.kt` | Dialog 容器和 ConfirmationRequest 呈现 | 已写入，待 UI 验证 |
 | `ActionBottomSheet.kt` | 可 hoist SheetState 的 Material3 ModalBottomSheet 容器 | 已写入，待 UI 验证 |
 | `ActionListItemTest.kt` | 点击、禁用、选中语义测试 | 已写入，待 instrumentation 执行 |
