@@ -77,6 +77,26 @@ class TextBoundaryContractsTest {
   }
 
   @Test
+  fun sameGranularityOverlapIsRejectedEvenWhenOtherKindsAreInterleaved() {
+    val segments = listOf(
+      TextSegment(TextRange(TextOffset(0L), TextOffset(8L)), TextSegmentationKind.WORD),
+      TextSegment(TextRange(TextOffset(0L), TextOffset(3L)), TextSegmentationKind.SUBWORD),
+      TextSegment(TextRange(TextOffset(5L), TextOffset(10L)), TextSegmentationKind.WORD),
+    )
+
+    assertThrows(IllegalArgumentException::class.java) {
+      TextSegmentationResult(
+        "provider",
+        documentId,
+        version,
+        TextRange(TextOffset(0L), TextOffset(10L)),
+        segments,
+        TextSegmentationCompleteness.COMPLETE,
+      )
+    }
+  }
+
+  @Test
   fun requestCollectionsAreDefensivelyCopied() {
     val kinds = mutableSetOf(TextSegmentationKind.GRAPHEME)
     val request = TextSegmentationRequest(
