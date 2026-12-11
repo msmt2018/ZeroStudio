@@ -90,6 +90,27 @@ class SoraLanguageFeatureAdapter(
     )
   }
 
+  /**
+   * Convenience entry point for Compose hosts. The temporary Sora Content is built only from the
+   * already-bounded window string; it is never populated from the full Piece Tree document.
+   */
+  fun newlineEdit(
+    windowText: String,
+    cursorUtf16: Int,
+    tabSize: Int,
+  ): SoraNewlineEdit? {
+    require(windowText.length <= maxWindowChars) {
+      "Sora language adapters accept bounded windows of at most $maxWindowChars UTF-16 units"
+    }
+    require(cursorUtf16 in 0..windowText.length) { "Cursor is outside the bounded window" }
+    require(!splitsSurrogatePair(windowText, cursorUtf16)) {
+      "Cursor cannot split a UTF-16 surrogate pair"
+    }
+    val content = Content(windowText, false)
+    val position = content.getIndexer().getCharPosition(cursorUtf16)
+    return newlineEdit(content, position, tabSize)
+  }
+
   /** Returns the Sora single-character auto-pair rule without invoking CodeEditor. */
   fun symbolPairFor(character: Char): SoraSymbolPair? =
     symbolPairs.matchBestPairBySingleChar(character)?.toModel()
@@ -103,6 +124,11 @@ class SoraLanguageFeatureAdapter(
       "Sora language adapters accept bounded windows of at most $maxWindowChars UTF-16 units"
     }
   }
+
+  private fun splitsSurrogatePair(text: String, boundary: Int): Boolean =
+    boundary in 1 until text.length &&
+      Character.isHighSurrogate(text[boundary - 1]) &&
+      Character.isLowSurrogate(text[boundary])
 
   private fun SymbolPairMatch.SymbolPair.toModel(): SoraSymbolPair? {
     if (open.isEmpty() && close.isEmpty()) return null
