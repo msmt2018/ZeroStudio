@@ -22,7 +22,7 @@ import kotlinx.coroutines.launch
  */
 class ActionTreeResolver(
   private val evaluationDispatcher: CoroutineDispatcher = Dispatchers.Default,
-  maxConcurrentEvaluations: Int = 8,
+  private val maxConcurrentEvaluations: Int = 8,
 ) {
   init { require(maxConcurrentEvaluations > 0) }
 
