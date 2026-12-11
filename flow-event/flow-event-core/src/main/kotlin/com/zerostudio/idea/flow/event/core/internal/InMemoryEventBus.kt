@@ -39,7 +39,7 @@ public class InMemoryEventBus(
   private var closed: Boolean = false
   // Schema identities exist only while at least one partition for the topic is active. This
   // bounds registry memory and releases plugin class loaders with their final subscription.
-  private val schemas = HashMap<String, Class<out Event>>()
+  private val schemas = HashMap<String, TopicSchema>()
   private val topicPartitionCounts = HashMap<String, Int>()
   private val streams = HashMap<TopicScopeKey, TopicStream<*>>()
 
@@ -48,6 +48,7 @@ public class InMemoryEventBus(
     event: T,
     metadata: EventMetadata,
   ): DeliveryResult {
+    validateMetadataSchema(topic, metadata)
     val lookup = lookupForPublish(topic, metadata.scopeId)
     if (lookup.closed) return DeliveryResult.Rejected(RejectionReason.CLOSED)
     val stream = lookup.stream ?: return DeliveryResult.NoSubscribers
@@ -175,9 +176,9 @@ public class InMemoryEventBus(
     val key = TopicScopeKey(topic.id, scopeId)
     val existing = streams[key]
     if (existing != null) {
-      require(existing.eventClass == topic.eventClass) {
-        "Topic id '${topic.id}' is already registered for ${existing.eventClass.name}, " +
-          "not ${topic.eventClass.name}"
+      require(existing.eventClass == topic.eventClass && existing.schemaVersion == topic.schemaVersion) {
+        "Topic id '${topic.id}' is already registered for ${existing.eventClass.name} " +
+          "schema ${existing.schemaVersion}, not ${topic.eventClass.name} schema ${topic.schemaVersion}"
       }
       @Suppress("UNCHECKED_CAST")
       val typed = existing as TopicStream<T>
@@ -185,7 +186,7 @@ public class InMemoryEventBus(
       return@synchronized typed
     }
 
-    TopicStream(topic.eventClass, bufferPolicy).also {
+    TopicStream(topic.eventClass, topic.schemaVersion, bufferPolicy).also {
       it.activeCollectors = 1
       streams[key] = it
       topicPartitionCounts[topic.id] = (topicPartitionCounts[topic.id] ?: 0) + 1
@@ -198,26 +199,44 @@ public class InMemoryEventBus(
   ): PublishLookup<T> = synchronized(lock) {
     if (closed) return@synchronized PublishLookup(closed = true, stream = null)
 
+    val registeredSchema = schemas[topic.id]
+    require(
+      registeredSchema == null ||
+        (registeredSchema.eventClass == topic.eventClass &&
+          registeredSchema.schemaVersion == topic.schemaVersion),
+    ) {
+      "Topic id '${topic.id}' is already registered for " +
+        "${registeredSchema?.eventClass?.name} schema ${registeredSchema?.schemaVersion}, " +
+        "not ${topic.eventClass.name} schema ${topic.schemaVersion}"
+    }
+
     val stream = streams[TopicScopeKey(topic.id, scopeId)]
     if (stream == null || stream.activeCollectors == 0) {
       return@synchronized PublishLookup(closed = false, stream = null)
     }
 
-    require(stream.eventClass == topic.eventClass) {
-      "Topic id '${topic.id}' is already registered for ${stream.eventClass.name}, " +
-        "not ${topic.eventClass.name}"
+    require(stream.eventClass == topic.eventClass && stream.schemaVersion == topic.schemaVersion) {
+      "Topic id '${topic.id}' is already registered for ${stream.eventClass.name} " +
+        "schema ${stream.schemaVersion}, not ${topic.eventClass.name} schema ${topic.schemaVersion}"
     }
     @Suppress("UNCHECKED_CAST")
     PublishLookup(closed = false, stream = stream as TopicStream<T>)
   }
 
   private fun <T : Event> validateSchema(topic: EventTopic<T>) {
-    val registeredClass = schemas[topic.id]
-    require(registeredClass == null || registeredClass == topic.eventClass) {
-      "Topic id '${topic.id}' is already registered for ${registeredClass?.name}, " +
-        "not ${topic.eventClass.name}"
+    val registeredSchema = schemas[topic.id]
+    require(
+      registeredSchema == null ||
+        (registeredSchema.eventClass == topic.eventClass &&
+          registeredSchema.schemaVersion == topic.schemaVersion),
+    ) {
+      "Topic id '${topic.id}' is already registered for " +
+        "${registeredSchema?.eventClass?.name} schema ${registeredSchema?.schemaVersion}, " +
+        "not ${topic.eventClass.name} schema ${topic.schemaVersion}"
     }
-    if (registeredClass == null) schemas[topic.id] = topic.eventClass
+    if (registeredSchema == null) {
+      schemas[topic.id] = TopicSchema(topic.eventClass, topic.schemaVersion)
+    }
   }
 
   private fun releaseStream(key: TopicScopeKey, stream: TopicStream<*>) {
@@ -237,6 +256,16 @@ public class InMemoryEventBus(
     }
   }
 
+  private fun <T : Event> validateMetadataSchema(
+    topic: EventTopic<T>,
+    metadata: EventMetadata,
+  ) {
+    require(metadata.schemaVersion == topic.schemaVersion) {
+      "Event metadata schemaVersion ${metadata.schemaVersion} does not match " +
+        "topic '${topic.id}' schemaVersion ${topic.schemaVersion}"
+    }
+  }
+
   private fun activeSubscriberCount(stream: TopicStream<*>): Int =
     synchronized(lock) {
       if (closed) 0 else stream.events.subscriptionCount.value
@@ -251,8 +280,14 @@ public class InMemoryEventBus(
 
   private data class TopicScopeKey(val topicId: String, val scopeId: ScopeId)
 
+  private data class TopicSchema(
+    val eventClass: Class<out Event>,
+    val schemaVersion: Int,
+  )
+
   private class TopicStream<T : Event>(
     val eventClass: Class<T>,
+    val schemaVersion: Int,
     policy: BufferPolicy,
   ) {
     val events = MutableSharedFlow<EventEnvelope<T>>(
