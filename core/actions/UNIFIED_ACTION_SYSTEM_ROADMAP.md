@@ -7,7 +7,7 @@
 
 1. 先明确契约，再迁移调用方；不在旧 ActionItem 上持续堆 Compose 包装。
 2. 先 package 隔离，再决定 Gradle 拆分；保持可构建的增量提交。
-3. 新旧 API 并存时使用 Legacy Adapter，禁止一次性删除导致业务入口丢失。
+3. 旧 Actions API 不保留兼容适配层；按功能域同步重构调用方与核心实现，只有新入口及回归验证完成后才删除对应旧入口。
 4. 每个阶段必须包含源码、测试、构建、调用方核验和文档更新。
 5. 不以接口数量、文件数量或文档完成度代替可运行功能。
 6. 所有性能结论必须由 Benchmark/Profiler 数据支持。
@@ -168,7 +168,7 @@
 - 明确 ExecutionPolicy/Owner/重复执行策略。
 - 对应 Action Tree/Shortcut/Palette surface。
 - 添加成功、失败、取消、无权限和页面销毁测试。
-- 保留旧入口适配，直到新实现回归通过。
+- 同一迁移批次内改写调用方到新契约；不得新增旧 API 兼容适配层。
 
 **验收**：主要业务操作不再直接引用旧 ActionItem/ActionData/ActionsRegistry；行为回归通过。
 
@@ -176,7 +176,7 @@
 
 - 移除旧 Registry 强制转换。
 - 移除核心对 Menu/MenuItem/Drawable/View/Fragment 的直接依赖。
-- 仅在明确兼容模块保留 Legacy Adapter。
+- 不保留旧 ActionItem/ActionData/ActionsRegistry 等 API 的兼容适配实现。
 - 删除不再需要的 Navigation Fragment/UI 依赖。
 - 更新模块依赖、文档、示例和迁移说明。
 
@@ -259,8 +259,8 @@
 截至本计划编写时：
 - 已有旧实现静态评审文档。
 - 已完成目标架构、样式/交互规范、源码地图和路线图文档。
-- 尚未据此新增目标 API 源码。
-- 尚未执行本计划中的构建、测试、Benchmark 或设备验证。
+- Phase 1 身份契约首批已实现：ActionId、ActionGroupId、ActionProviderId；其余 Core Contracts 仍待开发。
+- 本批新增 JVM 单元测试，但尚未执行 Gradle 测试或模块构建；Benchmark 与设备验证尚未开始。
 
 
 ## 8. Material 3 Component Catalog、Templates 与 Showcase 交付

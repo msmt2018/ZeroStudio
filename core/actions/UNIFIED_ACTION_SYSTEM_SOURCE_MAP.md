@@ -182,6 +182,16 @@ core/actions/
 - `@Composable`、Painter、Compose State 等只允许在 compose 子模块。
 - Fragment、Menu、Drawable、View 只允许在 legacy/android adapter。
 
+### 2.1 实施状态（2026-12-12）
+
+| 目标文件 | 状态 | 验证 |
+|---|---|---|
+| `core/identity/ActionId.kt` | implemented | `ActionIdentityTest` 覆盖规范格式、边界和非法输入；待执行 |
+| `core/identity/ActionGroupId.kt` | implemented | 与 ActionId 共用严格标识符语法；待执行 |
+| `core/identity/ActionProviderId.kt` | implemented | 与 ActionId 共用严格标识符语法；待执行 |
+
+本批只完成 Phase 1 的身份基础，不代表 Core Contracts 阶段整体完成。旧 API 兼容适配层不在本项目迁移目标内；后续按功能域同步迁移调用方。
+
 ## 3. 核心类依赖方向
 
 ```text
