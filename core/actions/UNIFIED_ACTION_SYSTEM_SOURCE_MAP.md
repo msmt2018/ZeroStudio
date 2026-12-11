@@ -131,13 +131,15 @@ core/actions/compose/
     │       ├── ActionDialog.kt
     │       └── ActionBottomSheet.kt
     └── androidTest/kotlin/com/zerostudio/idea/actions/compose/
-        └── ActionListItemTest.kt
+        ├── ActionListItemTest.kt\n        └── ActionIconContentRegistryTest.kt
 ```
 
 | 文件 | 职责 | 状态 |
 |---|---|---|
 | `theme/ActionTheme.kt` | renderer-neutral tokens 到 MaterialTheme ColorScheme/Typography/Shape 的映射 | 已写入，待 Android 编译和视觉验证 |
-| `ActionIconContent.kt` | Resource/Vector/IconFont/Provider 图标的宿主 Compose resolver contract | 已写入，待集成验证 |
+| `ActionIconContent.kt` | typed host icon resolver routes 与 Compose content contract | 已写入，待集成验证 |
+| `ActionIconContentRegistry.kt` | copy-on-write resolver snapshot、duplicate rejection、generation-safe unregister、close 与 accessible fallback | 已写入，待 Android 编译和 instrumentation 验证 |
+| `ActionIconContentRegistryTest.kt` | resolver dispatch、missing-route fallback、duplicate key 与 handle 生命周期测试 | 已写入，待 instrumentation 执行 |
 | `ActionInvoker.kt` | 显式 TaskOwner/Context/Policy/Parameters 到 ActionDispatcher 的入口 | 已写入，待生命周期集成验证 |
 | `ActionButton.kt` | FilledTonalButton 与 IconButton 的 Action 状态适配 | 已写入，待 UI 验证 |
 | `ActionListItem.kt` | 列表项可见/禁用/选中/加载/进度/辅助文本/徽标/语义 | 已写入，含 instrumentation tests |
