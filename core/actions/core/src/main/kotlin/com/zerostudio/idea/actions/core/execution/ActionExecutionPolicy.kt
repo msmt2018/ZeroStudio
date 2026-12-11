@@ -26,7 +26,7 @@ sealed interface ActionExecutionPolicy {
 
   data class Serial(
     val key: String,
-    val lane: Lane = Lane.Cpu,
+    val lane: Lane = Lane.CPU,
   ) : ActionExecutionPolicy {
     init { require(key.isNotBlank()) { "Serial execution key cannot be blank" } }
     enum class Lane { INHERIT, MAIN, CPU, IO }
