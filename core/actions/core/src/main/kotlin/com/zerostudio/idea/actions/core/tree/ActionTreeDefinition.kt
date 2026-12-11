@@ -13,10 +13,12 @@ import java.util.Collections
 class ActionTreeDefinition(
   val id: ActionTreeId,
   children: Collection<ActionTreeNode>,
+  val revision: Long = 0L,
 ) {
   val children: List<ActionTreeNode> = Collections.unmodifiableList(children.toList())
 
   init {
+    require(revision >= 0L) { "ActionTree revision cannot be negative" }
     val seen = HashSet<ActionNodeId>()
     val pending = ArrayDeque<Pair<ActionTreeNode, Int>>()
     this.children.asReversed().forEach { pending.addLast(it to 1) }
