@@ -7,7 +7,9 @@ import com.zerostudio.idea.flow.event.core.delivery.DeliveryResult
 import com.zerostudio.idea.flow.event.core.delivery.RejectionReason
 import com.zerostudio.idea.flow.event.core.model.EventMetadata
 import com.zerostudio.idea.flow.event.core.model.ScopeId
+import com.zerostudio.idea.flow.event.core.subscription.subscribeIn
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
@@ -176,6 +178,22 @@ class InMemoryEventBusTest {
     )
 
     collector.cancelAndJoin()
+    bus.close()
+  }
+
+  @Test
+  fun subscriptionHandleCancelsOnlyItsCollection() = runBlocking {
+    val bus = InMemoryEventBus()
+    val topic = EventTopic.of<Signal>("test.subscription-handle")
+    val scope = ScopeId("workspace:subscription-handle")
+    val handle = bus.subscribeIn(topic, scope, this) { }
+    awaitSubscribers(bus, topic, scope)
+
+    handle.close()
+    handle.close()
+    awaitNoPartitions(bus)
+
+    assertTrue(coroutineContext[Job]?.isActive == true)
     bus.close()
   }
 
