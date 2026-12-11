@@ -206,6 +206,16 @@ enum class DelimiterDirection {
   AT_CLOSING,
 }
 
+/** Evidence level used to resolve a delimiter pair at the requested document revision. */
+enum class DelimiterMatchPrecision {
+  /** Delimiters were confirmed by a current syntax tree or equivalent structural representation. */
+  STRUCTURAL,
+  /** Delimiters were confirmed by lexical/token context. */
+  LEXICAL,
+  /** Delimiters were found using bounded textual fallback without lexical context. */
+  FALLBACK,
+}
+
 /**
  * A delimiter pair supplied by the caller or language profile.
  *
@@ -268,6 +278,7 @@ data class DelimiterMatch(
   val closingRange: TextRange,
   val direction: DelimiterDirection,
   val nestingDepth: Int,
+  val precision: DelimiterMatchPrecision = DelimiterMatchPrecision.FALLBACK,
 ) {
   init {
     require(providerId.isNotBlank())
