@@ -22,7 +22,9 @@ their production APIs and tests are implemented.
 
 ## Core delivery contract
 
-- Topics are strongly typed and their IDs cannot be reused for a different payload class.
+- Topics are strongly typed. A topic ID is checked against the payload class while any partition
+  for that topic is active; the schema registry is released with the final partition to avoid
+  retaining plugin class loaders or dynamically created topic IDs.
 - Broadcast partitions are isolated by exact `ScopeId`.
 - A partition exists only while it has active collectors and is removed after the last collector
   leaves. Publishing with no active collectors does not allocate a partition.
@@ -34,8 +36,11 @@ their production APIs and tests are implemented.
 - `Accepted` reports stream admission and the active collector count at admission time. It is not
   an acknowledgement that handlers completed processing.
 - Events are ephemeral: no persistence, replay, per-consumer acknowledgement, or retry is implied.
-- Cancelling a collection releases its registration. Closing the bus completes active upstream
-  collections without cancelling caller-owned collection jobs.
+- Cancelling a collection releases its registration. `SubscriptionHandle.close()` requests
+  cancellation; `cancelAndJoin()` waits for upstream cleanup. Closing the bus completes active
+  upstream collections without cancelling caller-owned collection jobs.
+- `EventId.random()` creates UUID v4 correlation identifiers using a per-thread non-cryptographic
+  generator; event IDs are not secrets and must never be used as credentials.
 - `subscribeIn` gives each subscription a child `SupervisorJob`: an uncaught handler failure
   terminates that subscription, is reported to the inherited `CoroutineExceptionHandler`, and does
   not cancel the owner scope or sibling subscriptions. Direct `Flow.collect` calls retain normal
