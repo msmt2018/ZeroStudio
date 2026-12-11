@@ -10,6 +10,7 @@ import com.zerostudio.idea.flow.event.core.delivery.RejectionReason
 import com.zerostudio.idea.flow.event.core.model.EventEnvelope
 import com.zerostudio.idea.flow.event.core.model.EventMetadata
 import com.zerostudio.idea.flow.event.core.model.ScopeId
+import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -38,6 +39,13 @@ public class InMemoryEventBus(
   private val closedState = MutableStateFlow(false)
   private val schemas = HashMap<String, Class<out Event>>()
   private val streams = HashMap<TopicScopeKey, TopicStream<*>>()
+
+  init {
+    require(bufferPolicy.overflow == BufferOverflow.SUSPEND) {
+      "InMemoryEventBus only supports SUSPEND overflow; lossy policies require a stream " +
+        "implementation that can report dropped events explicitly"
+    }
+  }
 
   override suspend fun <T : Event> publish(
     topic: EventTopic<T>,
