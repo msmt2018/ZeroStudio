@@ -1,6 +1,6 @@
 # Unified Action System — 实施路线图与验收标准
 
-> 当前状态：规划文档。阶段未执行前不得标记为已完成。  
+> 当前状态：分阶段实施中；仅对源码与验证均有证据的阶段更新状态。当前实施分支：`refactor/actions-production-core`（PR #600）。  
 > 基线：旧实现静态审查见 [CORE_ACTIONS_REVIEW.md](./CORE_ACTIONS_REVIEW.md)。
 
 ## 1. 实施原则
@@ -273,12 +273,17 @@
 - `ActionTheme`：将 renderer-neutral token 映射到 MaterialTheme ColorScheme、Typography、Shape，并支持局部 token 覆盖与 reduced-motion。
 - `ActionButton` / `ActionIconButton` / `ActionListItem`：消费 ActionDefinition、ActionState 与 presentation token，处理隐藏、禁用、选中、加载、进度、辅助文本、徽标和语义标签。
 - `ActionToolbar`：消费解析后的 ActionTreeSnapshot，支持组/子菜单扁平呈现、分隔线、祖先禁用传播和横向滚动。
-- `ActionDropdownMenu`：支持分组、Header、Separator、内联展开子菜单、禁用状态和 DynamicGroup continuation 回调。
+- `ActionDropdownMenu`：支持分组、Header、Separator、内联展开子菜单、禁用状态、动态分页 continuation、指针偏移定位和执行后关闭。
 - `ActionCommandPalette`：基于已解析快照做本地多词搜索，纳入 title/subtitle/description/keywords，按优先级排序，按 context/tree/registry/provider revision 失效，并限制返回条数。
 - `ActionInvoker`：为 Compose host 提供统一 Dispatcher 入口，要求显式 TaskOwner、Context supplier、参数、执行与并发策略；Renderer 不直接调用 Handler。
+- `ActionContextMenu`：复用 Dropdown Menu，支持宿主提供指针坐标换算后的锚点偏移。
+- `ActionSelectionToolbar`：以独立 `SELECTION_TOOLBAR` surface 复用 Toolbar renderer。
+- `ActionNavigationRail`：消费导航 Surface 快照，使用 Material3 NavigationRail/Item，不另建导航栈。
+- `ActionDialog` / `ActionConfirmationDialog`：提供标准 Dialog 容器与 typed ConfirmationRequest 呈现。
+- `ActionBottomSheet`：支持宿主 hoist SheetState；默认状态仅限于当前 Composition 生命周期。
 - 已增加 Compose instrumentation test，覆盖可点击、禁用和选中语义。
 
-**验收状态：** 源码已写入分支；Compose Android 编译、instrumentation tests、RTL/fontScale/keyboard/accessibility/reduced-motion 以及多窗口验证尚待 CI。此处不标记 Phase 7 完成。Dialog/BottomSheet/Rail/Drawer/ContextMenu/SelectionToolbar、完整模板目录与 Gallery 仍待实施。
+**验收状态：** 源码已写入分支；Compose Android 编译、instrumentation tests、RTL/fontScale/keyboard/accessibility/reduced-motion 以及多窗口验证尚待 CI。此处不标记 Phase 7 完成。Navigation Drawer、完整模板目录、组件 Catalog/Gallery、Shortcut/Tooltip/Progress 独立控件仍待实施。
 
 ### 尚未开始的阶段
 
