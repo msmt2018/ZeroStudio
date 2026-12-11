@@ -182,7 +182,7 @@
 
 | 事项 | 当前基础 | 未完成工作 | 文件规划 |
 |---|---|---|---|
-| Facade 契约 | `EditorFacade`、`DefaultEditorFacade` 已存在；包含旧 IEditor 映射和 getColumnCount | 明确 Facade 与 Document/Session 的所有权、closeUnderlying 行为、并发 close、关闭后 suspend 调用和 selection range 版本一致性 | 扩展 `facade/EditorFacade.kt`；扩展 `facade/DefaultEditorFacadeTest.kt` |
+| Facade 契约 | `EditorFacade`、`DefaultEditorFacade` 已存在；包含旧 IEditor 映射和 getColumnCount | 已实现操作准入门控、snapshot lease 计数、in-flight 操作完成后延迟关闭 owned resources、cursor/selection snapshot 与 Session documentVersion 一致性检查；仍需 Session 实现提供跨 document edit 与 cursor publish 的原子协调（当前 API 无 compare-and-set 更新） | 扩展 `facade/EditorFacade.kt`；扩展 `facade/DefaultEditorFacadeTest.kt`；真实 Session 集成验证待完成 |
 | 命令模型 | `EditorCommand`、`AdvancedEditorCommand`、`CommandResult`、`EditorCommandHandler` 已存在 | 明确 handler 对 NotHandled/Rejected/Failed 的传播、多个 handler 的顺序/短路、命令取消、命令与事务/undo 的关联；审查 CharSequence 参数的快照语义 | 扩展 `command/EditorCommand.kt`、`command/AdvancedEditorCommands.kt`；新增 `command/EditorCommandContractTest.kt` |
 | 命令注册 | 当前仅发现 handler 接口和 Extension 返回 handler 列表，未发现 API 级注册/冲突策略契约 | 决定注册表是否属于 editor-api 公共职责；如属于，定义唯一 ID、优先级、重复注册、移除和关闭语义 | **待决策**；确认后新增 `command/EditorCommandRegistry.kt` 与 `command/EditorCommandRegistryTest.kt` |
 | Session 状态 | `EditorSession`、`EditorState`、`EditorConfiguration` 已存在 | 明确 documentVersion 与 cursor/viewport 的同步关系；定义 listener 注册后是否立即回放、线程/顺序、重入和关闭语义；补 configuration 边界测试 | 扩展 `session/EditorSession.kt`；新增 `session/EditorSessionContractTest.kt` |
