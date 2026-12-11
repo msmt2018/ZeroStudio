@@ -14,12 +14,18 @@ import kotlinx.coroutines.flow.asStateFlow
  * Registration handles are generation-aware, so a stale handle cannot remove a replacement.
  */
 class DefaultActionRegistry : ActionRegistry {
-  private data class Entry(val handler: ActionHandler, val token: Long)
+  private data class Entry(
+    val definition: com.zerostudio.idea.actions.core.model.ActionDefinition,
+    val handler: ActionHandler,
+    val token: Long,
+  )
+
   private val lock = Any()
   private val sequence = AtomicLong()
   private val entries = LinkedHashMap<ActionId, Entry>()
   private val mutableSnapshots = MutableStateFlow(RegistrySnapshot.empty())
   private var closed = false
+
   override val snapshots: StateFlow<RegistrySnapshot> = mutableSnapshots.asStateFlow()
 
   override fun register(handler: ActionHandler, mode: RegistrationMode): ActionRegistration {
@@ -31,7 +37,7 @@ class DefaultActionRegistry : ActionRegistry {
       check(existing == null || mode == RegistrationMode.REPLACE_EXISTING) {
         "Action '" + definition.id + "' is already registered"
       }
-      entries[definition.id] = Entry(handler, token)
+      entries[definition.id] = Entry(definition, handler, token)
       publishSnapshot()
     }
     return RegistrationHandle(definition.id, definition.providerId, token) {
@@ -48,7 +54,7 @@ class DefaultActionRegistry : ActionRegistry {
 
   override fun unregisterProvider(providerId: ActionProviderId): Int = synchronized(lock) {
     check(!closed) { "ActionRegistry is closed" }
-    val ids = entries.entries.filter { it.value.handler.definition.providerId == providerId }.map { it.key }
+    val ids = entries.entries.filter { it.value.definition.providerId == providerId }.map { it.key }
     if (ids.isEmpty()) return@synchronized 0
     ids.forEach(entries::remove)
     publishSnapshot()
@@ -56,6 +62,7 @@ class DefaultActionRegistry : ActionRegistry {
   }
 
   override fun find(actionId: ActionId): ActionHandler? = mutableSnapshots.value[actionId]?.handler
+
   override fun query(query: ActionQuery): List<ActionHandler> =
     mutableSnapshots.value.query(query).map(RegisteredAction::handler)
 
@@ -78,7 +85,9 @@ class DefaultActionRegistry : ActionRegistry {
 
   private fun publishSnapshot() {
     val next = LinkedHashMap<ActionId, RegisteredAction>(entries.size)
-    entries.forEach { (id, entry) -> next[id] = RegisteredAction(entry.handler) }
+    entries.forEach { (id, entry) ->
+      next[id] = RegisteredAction(entry.definition, entry.handler)
+    }
     mutableSnapshots.value = RegistrySnapshot(mutableSnapshots.value.version + 1L, next)
   }
 
@@ -90,7 +99,9 @@ class DefaultActionRegistry : ActionRegistry {
   ) : ActionRegistration {
     private val closed = AtomicBoolean(false)
     override val isClosed: Boolean get() = closed.get()
-    override fun close() { if (closed.compareAndSet(false, true)) unregister() }
+    override fun close() {
+      if (closed.compareAndSet(false, true)) unregister()
+    }
     override fun toString(): String =
       "ActionRegistration(actionId=" + actionId + ", providerId=" + providerId +
         ", token=" + token + ", closed=" + isClosed + ")"
