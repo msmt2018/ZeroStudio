@@ -3,6 +3,8 @@ package com.zerostudio.idea.editor.api.engine
 import com.zerostudio.idea.editor.api.document.EditorDocument
 import com.zerostudio.idea.editor.api.session.EditorConfiguration
 import com.zerostudio.idea.editor.api.session.EditorSession
+import java.util.Collections
+import java.util.LinkedHashSet
 
 enum class EngineFeature {
   DOCUMENT_TRANSACTIONS,
@@ -73,19 +75,33 @@ enum class EngineFeature {
   LSP,
 }
 
-data class EngineCapabilities(
-  val supported: Set<EngineFeature>,
-  val experimental: Set<EngineFeature> = emptySet(),
-  val unsupported: Set<EngineFeature> = emptySet(),
+/**
+ * Immutable compatibility declaration of the engine's feature sets.
+ *
+ * The supplied sets are copied and exposed as unmodifiable snapshots. An engine capability
+ * declaration must not change after it has been published to a host or used to derive a
+ * [EngineCapabilitySnapshot].
+ *
+ * This class retains the former data-class value API (components, copy, equality and hash code)
+ * while enforcing collection ownership at the public boundary.
+ */
+class EngineCapabilities(
+  supported: Set<EngineFeature>,
+  experimental: Set<EngineFeature> = emptySet(),
+  unsupported: Set<EngineFeature> = emptySet(),
 ) {
+  val supported: Set<EngineFeature> = immutableFeatureSet(supported)
+  val experimental: Set<EngineFeature> = immutableFeatureSet(experimental)
+  val unsupported: Set<EngineFeature> = immutableFeatureSet(unsupported)
+
   init {
-    require(supported.intersect(experimental).isEmpty()) {
+    require(this.supported.intersect(this.experimental).isEmpty()) {
       "A feature cannot be both supported and experimental"
     }
-    require(supported.intersect(unsupported).isEmpty()) {
+    require(this.supported.intersect(this.unsupported).isEmpty()) {
       "A feature cannot be both supported and unsupported"
     }
-    require(experimental.intersect(unsupported).isEmpty()) {
+    require(this.experimental.intersect(this.unsupported).isEmpty()) {
       "A feature cannot be both experimental and unsupported"
     }
   }
@@ -93,6 +109,37 @@ data class EngineCapabilities(
   fun supports(feature: EngineFeature): Boolean = feature in supported
   fun isExperimental(feature: EngineFeature): Boolean = feature in experimental
   fun isUnsupported(feature: EngineFeature): Boolean = feature in unsupported
+
+  operator fun component1(): Set<EngineFeature> = supported
+  operator fun component2(): Set<EngineFeature> = experimental
+  operator fun component3(): Set<EngineFeature> = unsupported
+
+  fun copy(
+    supported: Set<EngineFeature> = this.supported,
+    experimental: Set<EngineFeature> = this.experimental,
+    unsupported: Set<EngineFeature> = this.unsupported,
+  ): EngineCapabilities = EngineCapabilities(supported, experimental, unsupported)
+
+  override fun equals(other: Any?): Boolean =
+    other is EngineCapabilities &&
+      supported == other.supported &&
+      experimental == other.experimental &&
+      unsupported == other.unsupported
+
+  override fun hashCode(): Int {
+    var result = supported.hashCode()
+    result = 31 * result + experimental.hashCode()
+    result = 31 * result + unsupported.hashCode()
+    return result
+  }
+
+  override fun toString(): String =
+    "EngineCapabilities(supported=$supported, experimental=$experimental, unsupported=$unsupported)"
+
+  private companion object {
+    fun immutableFeatureSet(features: Set<EngineFeature>): Set<EngineFeature> =
+      Collections.unmodifiableSet(LinkedHashSet(features))
+  }
 }
 
 interface EditorEngine : AutoCloseable {
