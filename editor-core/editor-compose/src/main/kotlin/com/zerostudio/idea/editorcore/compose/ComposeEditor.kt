@@ -9,6 +9,14 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isMetaPressed
+import androidx.compose.ui.input.key.isShiftPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardType
@@ -53,7 +61,27 @@ fun ComposeEditor(
           state.updateValue(next)
           scope.launch { state.commitPendingChanges() }
         },
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier
+          .fillMaxSize()
+          .onPreviewKeyEvent { event ->
+            if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+            val commandPressed = event.isCtrlPressed || event.isMetaPressed
+            when {
+              commandPressed && event.key == Key.Z && event.isShiftPressed -> {
+                scope.launch { state.redo() }
+                true
+              }
+              commandPressed && event.key == Key.Z -> {
+                scope.launch { state.undo() }
+                true
+              }
+              commandPressed && event.key == Key.Y -> {
+                scope.launch { state.redo() }
+                true
+              }
+              else -> false
+            }
+          },
         readOnly = readOnly || state.isReadOnly,
         textStyle = textStyle,
         cursorBrush = cursorBrush,
