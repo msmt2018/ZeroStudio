@@ -2,7 +2,6 @@ package com.zerostudio.idea.editor.api.command
 
 import java.util.Collections
 import java.util.LinkedHashMap
-import java.util.LinkedHashSet
 
 import com.zerostudio.idea.editor.api.model.EditorCursor
 import com.zerostudio.idea.editor.api.model.EditorCursorId
