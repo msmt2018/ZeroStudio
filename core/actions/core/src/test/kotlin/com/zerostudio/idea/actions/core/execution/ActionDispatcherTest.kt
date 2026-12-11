@@ -190,6 +190,46 @@ class ActionDispatcherTest {
   }
 
   @Test
+  fun rejectsParametersWhenActionHasNoDeclaredSchema() {
+    val actionDispatcher = dispatcher(handler())
+    val owner = owner("owner.undeclared-parameters")
+
+    assertThrows(ActionParameterValidationException::class.java) {
+      actionDispatcher.dispatch(
+        request("task.undeclared-parameters").copy(
+          parameters = ActionParameters(
+            mapOf("path" to ActionValue.Text("project/main.kt"))
+          )
+        ),
+        owner,
+      )
+    }
+    assertTrue(actionDispatcher.tasks.tasks.value.isEmpty())
+    owner.close()
+  }
+
+  @Test
+  fun rejectsSchemaTaggedParametersWhenActionHasNoSchema() {
+    val actionDispatcher = dispatcher(handler())
+    val owner = owner("owner.unknown-schema")
+
+    assertThrows(ActionParameterSchemaMismatchException::class.java) {
+      actionDispatcher.dispatch(
+        request("task.unknown-schema").copy(
+          parameters = ActionParameters(
+            mapOf("path" to ActionValue.Text("project/main.kt")),
+            schemaId = "file.open",
+            schemaVersion = 1,
+          )
+        ),
+        owner,
+      )
+    }
+    assertTrue(actionDispatcher.tasks.tasks.value.isEmpty())
+    owner.close()
+  }
+
+  @Test
   fun successfulExecutionPublishesTerminalState() = runBlocking {
     val owner = owner("owner.success")
     val task = (dispatcher(handler()).dispatch(request("task.success"), owner) as
