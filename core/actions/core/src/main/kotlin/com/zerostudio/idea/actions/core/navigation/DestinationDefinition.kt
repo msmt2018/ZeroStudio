@@ -9,7 +9,7 @@ import java.util.LinkedHashMap
 value class DestinationId private constructor(val value: String) {
   companion object {
     operator fun invoke(value: String): DestinationId {
-      require(value.matches(Regex("[a-z][a-z0-9]*(?:[._-][a-z0-9]+)*"))) {
+      require(value.matches(Regex("[a-z][a-z0-9]*(?:[._-][A-Za-z0-9]+)*"))) {
         "Invalid DestinationId: $value"
       }
       return DestinationId(value)
