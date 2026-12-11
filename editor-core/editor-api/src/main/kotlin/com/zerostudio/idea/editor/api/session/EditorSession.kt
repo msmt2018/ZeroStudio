@@ -10,6 +10,7 @@ import com.zerostudio.idea.editor.api.model.EditorMode
 import com.zerostudio.idea.editor.api.model.EditorViewportState
 import com.zerostudio.idea.editor.api.model.DocumentVersion
 import com.zerostudio.idea.editor.api.model.LineEnding
+import kotlinx.coroutines.flow.StateFlow
 
 data class EditorConfiguration(
   val mode: EditorMode = EditorMode.CODE,
@@ -69,6 +70,19 @@ fun interface EditorStateListener {
 
 interface EditorSession : AutoCloseable {
   val document: EditorDocument
+
+  /**
+   * Hot, read-only stream of the complete editor state. It must always expose the latest state,
+   * including immediately when a collector subscribes. State updates must be published atomically:
+   * [state] and [stateFlow].value must describe the same state before listener callbacks run.
+   *
+   * StateFlow conflation is intentional: consumers render the newest state and must not use this
+   * stream as an audit log of every intermediate input event. Discrete domain events belong to
+   * the editor-event module. After [close], the flow retains its final value and emits no updates.
+   */
+  val stateFlow: StateFlow<EditorState>
+
+  /** Synchronous compatibility view of [stateFlow].value. */
   val state: EditorState
   val language: LanguageSession?
 
