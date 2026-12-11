@@ -3,12 +3,12 @@ package com.zerostudio.idea.actions.compose
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.semantics.ToggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertExists
+import androidx.compose.ui.test.assertDoesNotExist
 import androidx.compose.ui.test.assertIsEnabled
-import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
@@ -28,7 +28,6 @@ import com.zerostudio.idea.actions.core.state.ActionState
 import com.zerostudio.idea.actions.core.tree.ActionTreeSnapshot
 import com.zerostudio.idea.actions.core.tree.ResolvedActionTreeNode
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -181,9 +180,6 @@ class ActionMenuTemplateTest {
         composeRule.onNodeWithText("Visible setting").assertExists()
         composeRule.onNodeWithText("Hidden setting").assertDoesNotExist()
         composeRule.onNodeWithText("Menu footer").assertExists()
-        composeRule.runOnIdle {
-            assertFalse(composeRule.onAllNodesWithText("Hidden setting").fetchSemanticsNodes().isNotEmpty())
-        }
     }
 
     private fun actionNode(
