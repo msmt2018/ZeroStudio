@@ -257,7 +257,6 @@ class CompletionItem(
 }
 
 enum class CompletionKind {
-enum class CompletionKind {
   TEXT, METHOD, FUNCTION, CONSTRUCTOR, FIELD, VARIABLE, CLASS, INTERFACE,
   MODULE, PROPERTY, KEYWORD, SNIPPET, FILE, CONSTANT, ENUM, OPERATOR,
 }
@@ -329,7 +328,6 @@ class Diagnostic(
       "tags=$tags, relatedInformation=$relatedInformation, codeDescriptionUri=$codeDescriptionUri)"
 }
 
-data class DiagnosticRelatedInformation(
 data class DiagnosticRelatedInformation(
   val uri: String,
   val range: TextRange,
@@ -478,7 +476,6 @@ class CodeAction(
       "isPreferred=$isPreferred, diagnostics=$diagnostics, disabledReason=$disabledReason)"
 }
 
-interface LanguageSession
 interface LanguageSession : AutoCloseable {
   val descriptor: LanguageDescriptor
   val capabilities: LanguageCapabilities
