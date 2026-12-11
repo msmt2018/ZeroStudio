@@ -63,7 +63,7 @@ class ActionDispatcherTest {
   private fun handler(
     state: ActionState = ActionState(),
     evaluate: (suspend (ActionContext) -> ActionState)? = null,
-    execute: suspend (ActionExecutionRequest, ActionExecutionContext?) -> ActionResult =
+    executeBlock: suspend (ActionExecutionRequest, ActionExecutionContext?) -> ActionResult =
       { _, _ -> ActionResult.Success() },
   ): ActionHandler {
     val definition = ActionDefinition(
@@ -76,11 +76,11 @@ class ActionDispatcherTest {
       override suspend fun evaluate(context: ActionContext): ActionState =
         evaluate?.invoke(context) ?: state
       override suspend fun execute(request: ActionExecutionRequest): ActionResult =
-        execute(request, null)
+        executeBlock(request, null)
       override suspend fun execute(
         request: ActionExecutionRequest,
         execution: ActionExecutionContext,
-      ): ActionResult = execute(request, execution)
+      ): ActionResult = executeBlock(request, execution)
     }
   }
 
