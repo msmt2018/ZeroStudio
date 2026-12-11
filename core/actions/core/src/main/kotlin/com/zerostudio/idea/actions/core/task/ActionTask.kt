@@ -73,17 +73,21 @@ class ActionTask internal constructor(
   suspend fun await(): ActionResult = completion.await()
 
   /** Requests cooperative coroutine cancellation. Returns false after terminal completion. */
-  fun cancel(reason: ActionCancellation = ActionCancellation.USER_REQUEST): Boolean {
-    if (completion.isCompleted) return false
-    cancellationReason.compareAndSet(null, reason)
-    val attachedJob = job.get() ?: return false
-    attachedJob.cancel(ActionTaskCancellationException(cancellationReason.get() ?: reason))
-    return true
-  }
+  fun cancel(reason: ActionCancellation = ActionCancellation.USER_REQUEST): Boolean =
+    synchronized(stateLock) {
+      if (completion.isCompleted) return@synchronized false
+      cancellationReason.compareAndSet(null, reason)
+      job.get()?.cancel(ActionTaskCancellationException(cancellationReason.get() ?: reason))
+      // Cancellation may be requested after admission but before the lazy execution Job is
+      // attached. attach() observes this reason and cancels the Job before it can run.
+      true
+    }
 
   internal fun attach(job: Job) {
-    check(this.job.compareAndSet(null, job)) { "ActionTask already has an execution Job" }
-    cancellationReason.get()?.let { job.cancel(ActionTaskCancellationException(it)) }
+    synchronized(stateLock) {
+      check(this.job.compareAndSet(null, job)) { "ActionTask already has an execution Job" }
+      cancellationReason.get()?.let { job.cancel(ActionTaskCancellationException(it)) }
+    }
   }
 
   internal fun markRunning() {
@@ -112,7 +116,7 @@ class ActionTask internal constructor(
   }
 
   internal fun complete(result: ActionResult): Boolean = synchronized(stateLock) {
-    if (!completion.complete(result)) return@synchronized false
+    if (completion.isCompleted) return@synchronized false
     val status = when (result) {
       is ActionResult.Failure -> ActionTaskStatus.FAILED
       is ActionResult.Cancelled -> ActionTaskStatus.CANCELLED
@@ -125,6 +129,9 @@ class ActionTask internal constructor(
       progress = if (result is ActionResult.Success) 1f else mutableState.value.progress,
       updatedAt = Instant.now(),
     )
+    // Publish terminal state before releasing awaiters; callers that resume from await() always
+    // observe the matching terminal StateFlow snapshot.
+    check(completion.complete(result))
     true
   }
 }
