@@ -17,6 +17,9 @@ public data class EventStreamConfig(
   init {
     require(replay >= 0) { "replay must be non-negative" }
     require(extraBufferCapacity >= 0) { "extraBufferCapacity must be non-negative" }
+    require(replay <= Int.MAX_VALUE - extraBufferCapacity) {
+      "replay + extraBufferCapacity must not overflow the SharedFlow buffer size"
+    }
     require(overflow == BufferOverflow.SUSPEND) {
       "Shared event streams require SUSPEND overflow to preserve delivery accounting"
     }
