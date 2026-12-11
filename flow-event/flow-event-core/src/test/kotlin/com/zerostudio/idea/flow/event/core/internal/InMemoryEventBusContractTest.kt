@@ -240,6 +240,29 @@ class InMemoryEventBusContractTest {
   }
 
   @Test
+  fun concurrentPublishAndCloseReleasesEveryPartitionLease() = runBlocking {
+    val bus = InMemoryEventBus(BufferPolicy.Bounded.copy(capacity = 4))
+    val topic = EventTopic.of<Signal>("contract.concurrent-close")
+    val scope = ScopeId("workspace:concurrent-close")
+    val collector = launch { bus.events(topic, scope).collect { yield() } }
+    awaitSubscribers(bus, topic, scope)
+
+    val publishers = (0 until 100).map { value ->
+      launch {
+        bus.publish(topic, Signal(value), metadata(scope))
+      }
+    }
+    bus.close()
+
+    withTimeout(5_000) {
+      publishers.forEach { it.join() }
+      collector.join()
+    }
+    assertEquals(0, bus.activePartitionCount)
+    assertTrue(publishers.all { it.isCompleted })
+  }
+
+  @Test
   fun concurrentPublishersReceiveContiguousPartitionSequences() = runBlocking {
     val bus = InMemoryEventBus(BufferPolicy.Bounded.copy(capacity = 128))
     val topic = EventTopic.of<Signal>("contract.sequence")
