@@ -1,5 +1,6 @@
 package com.zerostudio.idea.flow.event.core.model
 
+import com.zerostudio.idea.flow.event.core.scope.EventScopeId
 import java.util.UUID
 
 @JvmInline
@@ -18,10 +19,8 @@ public value class CausationId(public val value: String) {
   init { require(value.isNotBlank()) { "CausationId must not be blank" } }
 }
 
-@JvmInline
-public value class ScopeId(public val value: String) {
-  init { require(value.isNotBlank()) { "ScopeId must not be blank" } }
-}
+/** Source-compatible name retained for metadata and existing core call sites. */
+public typealias ScopeId = EventScopeId
 
 @JvmInline
 public value class EventSequence(public val value: Long) {
