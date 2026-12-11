@@ -107,9 +107,19 @@ class EditDeltaTransformer(edits: List<TextEdit>) {
   fun transform(cursors: EditorCursorSet): EditorCursorSet =
     cursors.transformOffsets { offset, affinity -> map(offset, affinity) }
 
-  /** Maps an ordered range while preserving its direction at the caller's cursor layer. */
-  fun mapRange(range: TextRange): TextRange =
-    TextRange(map(range.start), map(range.end))
+  /**
+   * Maps an ordered range with explicit endpoint stickiness.
+   *
+   * The defaults preserve the conventional selection behavior: an insertion at the range start
+   * remains inside the mapped selection, and an insertion at its end remains inside as well.
+   * Callers that need a boundary to stay outside the selection can select the opposite affinity.
+   */
+  fun mapRange(
+    range: TextRange,
+    startAffinity: TextAnchorAffinity = TextAnchorAffinity.BEFORE_INSERTION,
+    endAffinity: TextAnchorAffinity = TextAnchorAffinity.AFTER_INSERTION,
+  ): TextRange =
+    TextRange(map(range.start, startAffinity), map(range.end, endAffinity))
 
   companion object {
     private fun utf8Length(text: String): Long {
