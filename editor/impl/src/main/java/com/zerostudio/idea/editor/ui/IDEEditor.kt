@@ -215,11 +215,13 @@ constructor(
   override fun onAttachedToWindow() {
     super.onAttachedToWindow()
     registerToEventBusIfNeeded()
+    _actionRuntime?.refreshClipboardActions()
   }
 
   override fun onDetachedFromWindow() {
     unregisterFromEventBusIfNeeded()
     super.onDetachedFromWindow()
+    _actionRuntime?.refreshClipboardActions()
   }
 
   private fun registerToEventBusIfNeeded() {
