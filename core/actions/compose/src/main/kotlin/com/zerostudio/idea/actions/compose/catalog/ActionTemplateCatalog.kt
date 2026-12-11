@@ -253,6 +253,7 @@ class ActionTemplateCatalog private constructor(definitions: Collection<ActionTe
                     template(
                         "view.settings.category", ActionTemplateCategory.NAVIGATION, "Settings category",
                         "Settings category navigation and virtualized settings entries with state-aware controls.",
+                        surfaces = setOf(ActionSurface.NAVIGATION),
                         actions = setOf("navigation-rail", "list-item"),
                         materials = setOf("navigation-drawer", "list-item", "switch", "checkbox", "slider"),
                         slots = headerFooter + contentStates, keywords = setOf("settings", "preferences", "category"),
@@ -300,7 +301,7 @@ class ActionTemplateCatalog private constructor(definitions: Collection<ActionTe
                         slots = headerFooter + contentStates, keywords = setOf("selection", "batch", "multi-select"),
                     ),
                     template(
-                        "view.command.details", ActionTemplateCategory.COMMAND, "Command details",
+                        "view.command.details", ActionTemplateCategory.PANEL, "Command details",
                         "Command metadata, typed parameter inputs and dispatcher-backed run/cancel actions.",
                         actions = setOf("button", "list-item"), materials = setOf("text-field", "card", "progress-indicator"),
                         slots = headerFooter + contentStates + listOf(ActionTemplateSlotDescriptor("detailsContent")),
@@ -367,6 +368,7 @@ class ActionTemplateCatalog private constructor(definitions: Collection<ActionTe
                     template(
                         "view.split.pane", ActionTemplateCategory.NAVIGATION, "Split pane",
                         "Adaptive master-detail layout with independently retained pane state and destination identity.",
+                        surfaces = setOf(ActionSurface.NAVIGATION),
                         materials = setOf("adaptive-layout", "scaffold"),
                         slots = listOf(ActionTemplateSlotDescriptor("primaryPane", required = true),
                             ActionTemplateSlotDescriptor("secondaryPane", required = true),
