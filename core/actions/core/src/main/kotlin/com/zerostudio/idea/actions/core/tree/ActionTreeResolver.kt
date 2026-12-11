@@ -6,15 +6,13 @@ import com.zerostudio.idea.actions.core.model.ActionDefinition
 import com.zerostudio.idea.actions.core.model.ActionId
 import com.zerostudio.idea.actions.core.registry.RegistrySnapshot
 import com.zerostudio.idea.actions.core.state.ActionState
-import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.ConcurrentLinkedQueue
+import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.sync.Semaphore
-import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.launch
 
 /**
  * Resolves a declarative tree into a stable presentation snapshot.
@@ -26,8 +24,6 @@ class ActionTreeResolver(
   private val evaluationDispatcher: CoroutineDispatcher = Dispatchers.Default,
   maxConcurrentEvaluations: Int = 8,
 ) {
-  private val evaluationSemaphore = Semaphore(maxConcurrentEvaluations)
-
   init { require(maxConcurrentEvaluations > 0) }
 
   suspend fun resolve(
@@ -37,30 +33,42 @@ class ActionTreeResolver(
   ): ActionTreeSnapshot = coroutineScope {
     val actionIds = LinkedHashSet<ActionId>()
     collectActionIds(definition.children, actionIds)
+    val orderedIds = actionIds.toList()
+    val failures = ConcurrentLinkedQueue<ActionEvaluationFailure>()
+    val outcomes = arrayOfNulls<EvaluatedAction>(orderedIds.size)
+    val nextIndex = AtomicInteger(0)
+    val workerCount = minOf(maxConcurrentEvaluations, orderedIds.size)
 
-    val failures = ConcurrentHashMap<ActionId, ActionEvaluationFailure>()
-    val outcomes = actionIds.map { actionId ->
-      async(evaluationDispatcher) {
-        val registered = registry[actionId]
-        val evaluated = if (registered == null) {
-          null
-        } else {
-          evaluationSemaphore.withPermit {
-            evaluateSafely(actionId, registered.definition, registered.handler, context, failures)
+    // Bound coroutine creation as well as active handler evaluation.
+    coroutineScope {
+      repeat(workerCount) {
+        launch(evaluationDispatcher) {
+          while (true) {
+            val index = nextIndex.getAndIncrement()
+            if (index >= orderedIds.size) break
+            val actionId = orderedIds[index]
+            val registered = registry[actionId]
+            if (registered == null) {
+              failures += ActionEvaluationFailure(actionId, "Action is not registered")
+            } else {
+              outcomes[index] = evaluateSafely(
+                actionId, registered.definition, registered.handler, context, failures,
+              )
+            }
           }
         }
-        actionId to evaluated
       }
-    }.awaitAll().toMap()
+    }
+    val evaluatedById = orderedIds.indices.associate { orderedIds[it] to outcomes[it] }
 
-    val resolved = resolveNodes(definition.children, outcomes)
+    val resolved = resolveNodes(definition.children, evaluatedById)
     ActionTreeSnapshot(
       treeId = definition.id,
       contextId = context.id,
       contextRevision = context.revision,
       registryVersion = registry.version,
       nodes = normalizeSeparators(resolved),
-      failures = failures.values.sortedBy { it.actionId.value },
+      failures = failures.toList().sortedBy { it.actionId.value },
     )
   }
 
@@ -69,14 +77,14 @@ class ActionTreeResolver(
     actionDefinition: ActionDefinition,
     handler: ActionHandler,
     context: ActionContext,
-    failures: MutableMap<ActionId, ActionEvaluationFailure>,
+    failures: MutableCollection<ActionEvaluationFailure>,
   ): EvaluatedAction? =
     try {
       EvaluatedAction(actionDefinition, handler.evaluate(context))
     } catch (cancelled: CancellationException) {
       throw cancelled
     } catch (failure: Exception) {
-      failures[actionId] = ActionEvaluationFailure(
+      failures += ActionEvaluationFailure(
         actionId = actionId,
         message = failure.message?.takeIf(String::isNotBlank) ?: failure::class.java.simpleName,
       )
@@ -120,7 +128,7 @@ class ActionTreeResolver(
         is GroupNode -> {
           val children = normalizeSeparators(resolveNodes(node.children, outcomes))
           val visible = when (node.visibilityPolicy) {
-            GroupVisibilityPolicy.WHEN_ANY_CHILD_VISIBLE -> children.isNotEmpty()
+            GroupVisibilityPolicy.WHEN_ANY_CHILD_VISIBLE -> children.any(::isContentNode)
             GroupVisibilityPolicy.ALWAYS -> true
             GroupVisibilityPolicy.NEVER -> false
           }
@@ -142,7 +150,7 @@ class ActionTreeResolver(
         }
         is SubmenuNode -> {
           val children = normalizeSeparators(resolveNodes(node.children, outcomes))
-          if (children.isNotEmpty()) {
+          if (children.any(::isContentNode)) {
             result += ResolvedActionTreeNode.Submenu(
               node.id, node.title, children.any(::isEnabledNode), children, node.order ?: 0,
             )
@@ -165,6 +173,11 @@ class ActionTreeResolver(
     node: ActionTreeNode,
     outcomes: Map<ActionId, EvaluatedAction?>,
   ): Int = if (node is ActionNode) outcomes[node.actionId]?.definition?.priority ?: 0 else 0
+
+  private fun isContentNode(node: ResolvedActionTreeNode): Boolean =
+    node is ResolvedActionTreeNode.Action ||
+      node is ResolvedActionTreeNode.Group ||
+      node is ResolvedActionTreeNode.Submenu
 
   private fun isEnabledNode(node: ResolvedActionTreeNode): Boolean =
     when (node) {
