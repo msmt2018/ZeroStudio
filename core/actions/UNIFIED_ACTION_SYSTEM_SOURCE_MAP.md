@@ -478,3 +478,13 @@ ActionTreeDefinition ----------> ActionTreeResolver
 | `compose/src/androidTest/.../ActionDropdownMenuTest.kt` | 覆盖自定义无障碍标签、enabled action 单次回调与 dismiss、disabled action 不触发 callback 及禁用原因 stateDescription | Android instrumentation workflow；尚待 CI 实际运行 |
 
 此项是 Phase 7 Renderer 的可访问性补强，不代表旧 Action API 迁移阶段完成。旧 API 与调用方仍须按 Phase 8/9 直接替换和删除。
+
+
+## 1.5 Phase 8 — Editor text clipboard provider（首批迁移）
+
+| 实际文件 | 职责 | 状态 |
+|---|---|---|
+| `core/actions/core/src/main/kotlin/com/zerostudio/idea/actions/core/feature/editor/EditorTextClipboardActionProvider.kt` | 通过不可变 ActionDefinition、ActionHandler、ActionContext 与注入式 EditorTextClipboardGateway 提供 Copy/Cut/Paste；状态按 editor context 解析；执行委托给宿主并返回 typed ActionResult | 已写入，待宿主 Gateway 实现、注册接入和 JVM 测试验证 |
+| `core/actions/core/src/test/kotlin/com/zerostudio/idea/actions/core/feature/editor/EditorTextClipboardActionProviderTest.kt` | 验证稳定 ID/顺序、只读与不可用状态、Context revision、typed dispatch 和取消传播 | 已写入，待 CI 执行 |
+
+本批次替换目标为旧 `core/app/.../actions/editor/CopyAction.kt`、`CutAction.kt`、`PasteAction.kt`；旧注册入口 `EditorActivityActions.kt` 和旧 `EditorActionsMenu` 调用链尚未切换，因此旧文件暂时仍是未迁移业务源码，不是新 Core 的兼容入口。下一批必须完成宿主 Gateway 的实际 editor-session 解析、Provider 生命周期注册、ActionContext 构造及 Compose surface 调用，再删除这三个旧 Action 文件；不得把旧 `ActionData` 或 `BaseEditorAction` 包装进 Gateway。
