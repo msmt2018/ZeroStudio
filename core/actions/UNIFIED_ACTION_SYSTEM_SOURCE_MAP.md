@@ -478,7 +478,7 @@ ActionTreeDefinition ----------> ActionTreeResolver
 | `compose/src/main/.../catalog/ActionComponentCatalog.kt` | 登记当前真实存在的 Action-aware Compose 组件、源码路径、测试路径、Surface 与 Material 组件映射 | 已实现；不保存 Composable、Handler 或生命周期对象 |
 | `compose/src/androidTest/.../catalog/ComponentCatalogTest.kt` | SemVer/BOM 解析、目录唯一性、检索、依赖版本门槛、组件源码/测试映射与验证状态 | 测试源码已写入；CI 尚未验证 |
 | `compose/src/main/.../catalog/ActionTemplateDefinition.kt` | 模板 ID、参数类型约束、slot 基数、依赖、Surface、preset/fallback 与源码/测试验证契约 | 已实现；模板本身仍为 planned |
-| `compose/src/main/.../catalog/ActionTemplateCatalog.kt` | 34 项菜单/视图模板元数据的不可变索引与查询 | 已实现；34 项均为 PLANNED，不代表 UI 已实现 |
+| `compose/src/main/.../catalog/ActionTemplateCatalog.kt` | 34 项菜单/视图模板元数据的不可变索引与查询 | 已实现；34 项中 4 项为 IMPLEMENTED / TEST_SOURCE_PRESENT、30 项仍为 PLANNED；不代表 CI 已验证 |
 | `compose/src/androidTest/.../catalog/ActionTemplateCatalogTest.kt` | 模板全集、检索、依赖、唯一性、不可变性和参数/验证约束 | 测试源码已写入；待 CI 执行 |
 
 目录 API 版本目前为 `1.0.0`。当前 Version Catalog 基线为 Compose BOM `2026.11.01`、Material3 `1.5.0`、Material3 Adaptive `1.3.0`。Navigation Suite 使用独立的 `androidx.compose.material3:material3-adaptive-navigation-suite` artifact；当前 Version Catalog 没有该 artifact 的明确版本，因此目录保留为 planned。Material3/Compose BOM 版本由调用方从 Version Catalog 显式提供；目录不参与 Gradle 依赖解析，也不宣称测试已通过。
