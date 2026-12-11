@@ -19,6 +19,7 @@ enum class MaterialComponentCategory {
 enum class MaterialComponentArtifact(val coordinate: String) {
     MATERIAL3("androidx.compose.material3:material3"),
     MATERIAL3_ADAPTIVE("androidx.compose.material3.adaptive:adaptive"),
+    MATERIAL3_ADAPTIVE_NAVIGATION_SUITE("androidx.compose.material3:material3-adaptive-navigation-suite"),
     FOUNDATION("androidx.compose.foundation:foundation"),
     COMPOSE_UI("androidx.compose.ui:ui"),
 }
@@ -59,6 +60,12 @@ class MaterialComponentDescriptor(
         require(this.apiNames.isNotEmpty()) { "Material component '$id' must declare API names" }
         require(artifact != MaterialComponentArtifact.MATERIAL3_ADAPTIVE || version.material3Adaptive != null) {
             "Material 3 Adaptive component '$id' requires an explicit adaptive artifact version"
+        }
+        require(
+            artifact != MaterialComponentArtifact.MATERIAL3_ADAPTIVE_NAVIGATION_SUITE ||
+                version.material3AdaptiveNavigationSuite != null || status == CatalogEntryStatus.PLANNED,
+        ) {
+            "Material 3 Navigation Suite component '$id' requires its artifact version or PLANNED status"
         }
         require(documentationUrl.startsWith("https://developer.android.com/")) {
             "Material component documentation must use an official Android Developers URL"
@@ -138,6 +145,7 @@ class MaterialComponentCatalog private constructor(descriptors: Collection<Mater
                 vararg apiNames: String,
                 artifact: MaterialComponentArtifact = MaterialComponentArtifact.MATERIAL3,
                 stability: MaterialApiStability = MaterialApiStability.STABLE,
+                status: CatalogEntryStatus = CatalogEntryStatus.IMPLEMENTED,
                 notes: String? = null,
                 docs: String = "https://developer.android.com/develop/ui/compose/components",
             ) = MaterialComponentDescriptor(
@@ -148,7 +156,7 @@ class MaterialComponentCatalog private constructor(descriptors: Collection<Mater
                 apiNames = apiNames.toList(),
                 version = version,
                 stability = stability,
-                status = CatalogEntryStatus.IMPLEMENTED,
+                status = status,
                 validation = CatalogValidationStatus.NOT_COVERED,
                 documentationUrl = docs,
                 notes = notes,
@@ -199,9 +207,14 @@ class MaterialComponentCatalog private constructor(descriptors: Collection<Mater
                     entry("material3.tabs", MaterialComponentCategory.NAVIGATION, "Tabs",
                         "PrimaryTabRow", "SecondaryTabRow", "ScrollableTabRow", "Tab"),
                     entry("material3.adaptive-navigation", MaterialComponentCategory.NAVIGATION, "Adaptive navigation",
-                        "NavigationSuiteScaffold", artifact = MaterialComponentArtifact.MATERIAL3_ADAPTIVE,
+                        "NavigationSuiteScaffold", artifact = MaterialComponentArtifact.MATERIAL3_ADAPTIVE_NAVIGATION_SUITE,
                         stability = MaterialApiStability.VERSION_GATED,
-                        notes = "Requires the separately versioned Material 3 Adaptive artifact."),
+                        status = if (version.material3AdaptiveNavigationSuite == null) {
+                            CatalogEntryStatus.PLANNED
+                        } else {
+                            CatalogEntryStatus.IMPLEMENTED
+                        },
+                        notes = "Uses the separately versioned androidx.compose.material3:material3-adaptive-navigation-suite artifact."),
                     entry("material3.checkbox", MaterialComponentCategory.SELECTION, "Checkboxes",
                         "Checkbox", "TriStateCheckbox"),
                     entry("material3.radio-button", MaterialComponentCategory.SELECTION, "Radio buttons", "RadioButton"),
@@ -224,7 +237,7 @@ class MaterialComponentCatalog private constructor(descriptors: Collection<Mater
                         "LazyColumn", "LazyRow", "LazyVerticalGrid", "LazyHorizontalGrid",
                         artifact = MaterialComponentArtifact.FOUNDATION),
                     entry("compose.ui.insets", MaterialComponentCategory.LAYOUT, "Window insets",
-                        "WindowInsets", "WindowInsetsSides", "WindowInsetsPadding",
+                        "WindowInsets", "WindowInsetsSides", "windowInsetsPadding",
                         artifact = MaterialComponentArtifact.COMPOSE_UI),
                     entry("compose.foundation.focus", MaterialComponentCategory.INTERACTION, "Focus and keyboard input",
                         "focusable", "focusGroup", "onPreviewKeyEvent", "onKeyEvent",
