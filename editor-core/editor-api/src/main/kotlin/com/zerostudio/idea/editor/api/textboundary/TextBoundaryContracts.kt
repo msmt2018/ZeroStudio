@@ -8,6 +8,15 @@ import com.zerostudio.idea.editor.api.model.TextRange
 import java.util.Collections
 
 /**
+ * Rejects requests issued for a different document identity or revision before a provider reads
+ * or analyzes the snapshot. Providers must call this at the start of each operation.
+ */
+fun DocumentSnapshot.requireMatches(documentId: DocumentId, version: DocumentVersion) {
+  require(this.documentId == documentId) { "Snapshot belongs to a different document" }
+  require(this.version == version) { "Snapshot version does not match the request" }
+}
+
+/**
  * Segmentation granularity exposed by editor-independent text-boundary providers.
  *
  * Coordinates are always canonical UTF-8 byte offsets. Providers must calculate boundaries from
@@ -81,9 +90,10 @@ enum class TextSegmentationCompleteness {
 /**
  * Immutable result from one provider and one exact document revision.
  *
- * Segments are sorted by ascending global offset and must not overlap. Gaps are permitted when the
- * request excludes whitespace/punctuation. For COMPLETE results, the provider has examined the
- * complete requested range even when some classes were filtered out.
+ * Segments are sorted by ascending global offset and granularity. Different granularities may
+ * overlap (for example a WORD containing several SUBWORD segments), but segments of the same kind
+ * must not overlap. Gaps are permitted when the request excludes whitespace/punctuation. For
+ * COMPLETE results, the provider has examined the complete requested range even when classes were filtered out.
  */
 class TextSegmentationResult(
   val providerId: String,
@@ -149,6 +159,7 @@ class TextBoundaryCapabilities(kinds: Set<TextSegmentationKind>) {
  * document identity or version. Providers borrow the snapshot and must not close it.
  */
 class TextSegmentationRequest(
+  val documentId: DocumentId,
   val documentVersion: DocumentVersion,
   val range: TextRange,
   kinds: Set<TextSegmentationKind>,
@@ -206,12 +217,16 @@ data class DelimiterPair(
     require(id.isNotBlank())
     require(opening.isNotEmpty())
     require(closing.isNotEmpty())
+    require(opening.isWellFormedUtf16() && closing.isWellFormedUtf16()) {
+      "Delimiters must not contain unpaired UTF-16 surrogates"
+    }
   }
 
   val isSymmetric: Boolean get() = opening == closing
 }
 
 class DelimiterMatchRequest(
+  val documentId: DocumentId,
   val documentVersion: DocumentVersion,
   val offset: TextOffset,
   val searchRange: TextRange,
@@ -293,6 +308,7 @@ enum class TextObjectPrecision {
 }
 
 class TextObjectRequest(
+  val documentId: DocumentId,
   val documentVersion: DocumentVersion,
   val offset: TextOffset,
   kinds: Set<TextObjectKind>,
