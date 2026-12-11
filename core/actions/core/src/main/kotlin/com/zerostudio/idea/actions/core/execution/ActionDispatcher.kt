@@ -21,7 +21,6 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.channels.BufferOverflow
 
@@ -164,13 +163,13 @@ class ActionDispatcher(
           }
         }
 
-        val result = suspend {
+        val executeWithLane: suspend () -> ActionResult = {
           if (laneLock == null) execute() else laneLock.withLock { execute() }
         }
         val completed = if (timeoutMillis == null) {
-          result()
+          executeWithLane()
         } else {
-          withTimeout(timeoutMillis) { result() }
+          withTimeout(timeoutMillis) { executeWithLane() }
         }
         complete(task, completed)
       } catch (cancelled: CancellationException) {
