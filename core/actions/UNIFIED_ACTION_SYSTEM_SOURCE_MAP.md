@@ -368,12 +368,15 @@ ActionTreeDefinition ----------> ActionTreeResolver
 | `core/identity/ActionId.kt` | implemented | JUnit identity tests |
 | `core/identity/ActionGroupId.kt` | implemented | JUnit identity tests |
 | `core/identity/ActionProviderId.kt` | implemented | JUnit identity tests |
-| `core/identity/ActionTaskId.kt` | planned | — |
+| `core/identity/ActionTaskId.kt` | implemented | identity unit tests |
+| `core/identity/ActionContextId.kt` | implemented (required Phase 1 extension; roadmap calls for context-scoped state identity) | identity unit tests |
 | `core/context/ActionContextId.kt` | planned | — |
 | `core/context/ActionContext.kt` | planned | — |
 | `core/context/ActionContextSnapshot.kt` | planned | — |
-| `core/context/ActionRevision.kt` | planned | — |
+| `core/context/ActionRevision.kt` | implemented | revision unit tests |
 
 测试文件：`src/test/java/com/zerostudio/idea/actions/core/identity/ActionIdentityTest.kt`；`build.gradle.kts` 已添加 `testImplementation(libs.junit)`。
 
-本轮仅完成 Phase 1 的身份基础，不将 Phase 1 标记为完成。旧 Action API 尚未迁移；没有建立兼容适配层。旧调用方将在新契约和执行链路具备完整替代能力后逐批直接迁移，并最终删除旧源码与旧依赖。
+ActionContextId 是为满足路线图中“状态按 ActionId + ContextId 隔离”而补入 identity 目录的必要扩展；原目标树未单列该文件，后续上下文契约统一引用此类型。
+
+本轮仅完成 Phase 1 的身份与版本基础，不将 Phase 1 标记为完成。旧 Action API 尚未迁移；没有建立兼容适配层。旧调用方将在新契约和执行链路具备完整替代能力后逐批直接迁移，并最终删除旧源码与旧依赖。
