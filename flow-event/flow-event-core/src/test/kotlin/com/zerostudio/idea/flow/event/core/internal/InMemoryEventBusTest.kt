@@ -39,6 +39,25 @@ class InMemoryEventBusTest {
       EventMetadata(source = "test", scopeId = ScopeId("workspace:one")),
     )
     assertEquals(DeliveryResult.NoSubscribers, result)
+    assertEquals(0, bus.activePartitionCount)
+    bus.close()
+  }
+
+  @Test
+  fun publishingToManyInactiveScopesDoesNotAllocateSharedFlowPartitions() = runBlocking {
+    val bus = InMemoryEventBus()
+    val topic = EventTopic.of<TestEvent>("test.inactive-scopes")
+
+    repeat(1_000) { index ->
+      val result = bus.tryPublish(
+        topic,
+        TestEvent(index),
+        EventMetadata(source = "test", scopeId = ScopeId("document:$index")),
+      )
+      assertEquals(DeliveryResult.NoSubscribers, result)
+    }
+
+    assertEquals(0, bus.activePartitionCount)
     bus.close()
   }
 
