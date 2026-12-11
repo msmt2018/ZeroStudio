@@ -221,7 +221,7 @@ class PieceTreeDocumentFragmentServer(
       while (iterator.hasNext()) {
         val entry = iterator.next().value
         val matches = entry.key.documentId == documentId &&
-          (minimumVersion == null || entry.key.version < minimumVersion)
+          (minimumVersion == null || entry.key.version.value < minimumVersion.value)
         if (matches) {
           entry.invalidated = true
           iterator.remove()
