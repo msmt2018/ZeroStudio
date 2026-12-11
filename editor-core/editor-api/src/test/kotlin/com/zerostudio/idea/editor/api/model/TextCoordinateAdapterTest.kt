@@ -47,7 +47,7 @@ class TextCoordinateAdapterTest {
 
   @Test
   fun malformedUtf16IsRejected() {
-    assertFailsWith<IllegalArgumentException> {
+    assertThrows(IllegalArgumentException::class.java) {
       TextCoordinateAdapter.toUtf8ByteOffset("\uD800", TextCoordinate(0, 0, TextCoordinateEncoding.UTF16))
     }
   }
