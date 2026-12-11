@@ -179,6 +179,10 @@ public class InMemoryEventBus(
   ): Boolean = coroutineScope {
     if (closeSignal.isCompleted) return@coroutineScope false
 
+    // Most publishes fit the configured buffer and need no child coroutine or suspension.
+    if (stream.flow.tryEmit(envelope)) return@coroutineScope true
+    if (closeSignal.isCompleted) return@coroutineScope false
+
     val emission = launch(start = CoroutineStart.UNDISPATCHED) {
       stream.flow.emit(envelope)
     }
