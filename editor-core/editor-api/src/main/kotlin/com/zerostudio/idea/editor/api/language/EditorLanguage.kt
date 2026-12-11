@@ -108,6 +108,51 @@ data class VersionedRange(
   val documentVersion: DocumentVersion,
   val range: TextRange,
 )
+/** Stable capability identifiers shared by language sessions and feature dispatchers. */
+enum class LanguageFeature {
+  SYNTAX_HIGHLIGHTING, INCREMENTAL_PARSING, CODE_COMPLETION, COMPLETION_RESOLVE,
+  SIGNATURE_HELP, HOVER, DOCUMENT_HIGHLIGHTS, SELECTION_RANGES, DIAGNOSTICS,
+  DOCUMENT_SYMBOLS, FOLDING_RANGES, FORMATTING, FORMAT_ON_TYPE, CODE_ACTIONS,
+  CODE_ACTION_RESOLVE, SEMANTIC_TOKENS, INLAY_HINTS, CODE_LENS, QUICK_FIXES,
+  DEFINITION, DECLARATION, REFERENCES, IMPLEMENTATIONS, WORKSPACE_SYMBOLS, RENAME, PREPARE_RENAME,
+}
+
+/** Returns whether this session explicitly advertises [feature]. */
+fun LanguageCapabilities.supports(feature: LanguageFeature): Boolean = when (feature) {
+  LanguageFeature.SYNTAX_HIGHLIGHTING -> syntaxHighlighting
+  LanguageFeature.INCREMENTAL_PARSING -> incrementalParsing
+  LanguageFeature.CODE_COMPLETION -> codeCompletion
+  LanguageFeature.COMPLETION_RESOLVE -> completionResolve
+  LanguageFeature.SIGNATURE_HELP -> signatureHelp
+  LanguageFeature.HOVER -> hover
+  LanguageFeature.DOCUMENT_HIGHLIGHTS -> documentHighlights
+  LanguageFeature.SELECTION_RANGES -> selectionRanges
+  LanguageFeature.DIAGNOSTICS -> diagnostics
+  LanguageFeature.DOCUMENT_SYMBOLS -> documentSymbols
+  LanguageFeature.FOLDING_RANGES -> foldingRanges
+  LanguageFeature.FORMATTING -> formatting
+  LanguageFeature.FORMAT_ON_TYPE -> formatOnType
+  LanguageFeature.CODE_ACTIONS -> codeActions
+  LanguageFeature.CODE_ACTION_RESOLVE -> codeActionResolve
+  LanguageFeature.SEMANTIC_TOKENS -> semanticTokens
+  LanguageFeature.INLAY_HINTS -> inlayHints
+  LanguageFeature.CODE_LENS -> codeLens
+  LanguageFeature.QUICK_FIXES -> quickFixes
+  LanguageFeature.DEFINITION -> definition
+  LanguageFeature.DECLARATION -> declaration
+  LanguageFeature.REFERENCES -> references
+  LanguageFeature.IMPLEMENTATIONS -> implementations
+  LanguageFeature.WORKSPACE_SYMBOLS -> workspaceSymbols
+  LanguageFeature.RENAME -> rename
+  LanguageFeature.PREPARE_RENAME -> prepareRename
+}
+
+open class LanguageFeatureException(val languageId: LanguageId, val feature: LanguageFeature, message: String) : IllegalStateException(message)
+class LanguageFeatureUnavailableException(languageId: LanguageId, feature: LanguageFeature) :
+  LanguageFeatureException(languageId, feature, "Language feature $feature is unavailable for " + languageId.value)
+class LanguageFeatureNotImplementedException(languageId: LanguageId, feature: LanguageFeature) :
+  LanguageFeatureException(languageId, feature, "Language feature $feature is advertised but not implemented for " + languageId.value)
+class LanguageCapabilityContractException(message: String) : IllegalStateException(message)
 
 /**
  * One syntax token emitted by a language provider.
