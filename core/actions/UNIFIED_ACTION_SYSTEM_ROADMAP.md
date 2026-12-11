@@ -7,7 +7,7 @@
 
 1. 先明确契约，再迁移调用方；不在旧 ActionItem 上持续堆 Compose 包装。
 2. 先 package 隔离，再决定 Gradle 拆分；保持可构建的增量提交。
-3. 新旧 API 并存时使用 Legacy Adapter，禁止一次性删除导致业务入口丢失。
+3. 不建立 Legacy Adapter/兼容包装层；旧 API 的业务行为必须直接迁移到新 Definition/Handler/Provider/Context/Renderer。旧文件在其调用方尚未完成整体切换前只作为未迁移源码存在，不得被包装成新系统的永久入口。
 4. 每个阶段必须包含源码、测试、构建、调用方核验和文档更新。
 5. 不以接口数量、文件数量或文档完成度代替可运行功能。
 6. 所有性能结论必须由 Benchmark/Profiler 数据支持。
@@ -168,7 +168,7 @@
 - 明确 ExecutionPolicy/Owner/重复执行策略。
 - 对应 Action Tree/Shortcut/Palette surface。
 - 添加成功、失败、取消、无权限和页面销毁测试。
-- 保留旧入口适配，直到新实现回归通过。
+- 直接迁移旧入口调用链；不得新增 Legacy Adapter、兼容 façade 或旧 API 的新引用。迁移批次应包含调用方、注册点和对应 UI surface，待该批次新实现回归通过后删除旧源码。
 
 **验收**：主要业务操作不再直接引用旧 ActionItem/ActionData/ActionsRegistry；行为回归通过。
 
@@ -176,7 +176,7 @@
 
 - 移除旧 Registry 强制转换。
 - 移除核心对 Menu/MenuItem/Drawable/View/Fragment 的直接依赖。
-- 仅在明确兼容模块保留 Legacy Adapter。
+- 不保留兼容模块或 Legacy Adapter；所有业务调用直接依赖新 Core/Android/Compose contracts。
 - 删除不再需要的 Navigation Fragment/UI 依赖。
 - 更新模块依赖、文档、示例和迁移说明。
 
@@ -294,7 +294,7 @@
 - Phase 9 旧 Action API 和旧 UI 依赖删除。
 - Phase 10 压力、恢复、内存、性能与设备验证。
 
-**重要：** 旧 `ActionItem`、`ActionData`、`ActionsRegistry`、`DefaultActionsRegistry`、`ActionMenu` 等源码及其调用方仍存在。当前 PR 是新 Core 的底层实施，不是完整重写的最终交付；在所有业务入口迁移并通过全仓构建前，不删除仍被调用的旧入口，也不宣称重构完成。
+**重要：** 旧 `ActionItem`、`ActionData`、`ActionsRegistry`、`DefaultActionsRegistry`、`ActionMenu` 等源码及其调用方仍存在。当前 PR 尚处于完整重写的实施阶段。用户要求不保留兼容适配；因此迁移应直接替换旧定义和调用链，不增加旧 API bridge/adapter。旧源文件仅在尚未完成对应调用链切换的阶段保留原状，最终需随调用方迁移一并删除。
 
 ### 验证门槛
 
