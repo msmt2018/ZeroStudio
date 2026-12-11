@@ -1,8 +1,215 @@
 # Editor API
 
-This module contains production, platform-independent editor domain APIs and validated models. It is not a demo/sample module. Public contracts must remain versioned, bounded, and independent from Compose widgets, Sora View hierarchy, and document storage internals.
+This module defines ZeroStudio's new editor contracts from scratch. It is intentionally independent of Compose UI, Android View widgets, Activity, and Sora implementation classes.
 
-[Full Editor API development plan](../../docs/Development-Plan/editor/EDITOR_API_COMPREHENSIVE_PLAN.md) · [Editor Core source map](../../docs/Development-Plan/editor/EDITOR_SOURCE_FILE_MAP.md)
+## Design rules
+
+- The public API must not expose `CodeEditor`, `EditorView`, `View`, `Content`, or any Sora-specific class.
+- All document offsets use 64-bit global UTF-8 byte offsets, independent of the file's on-disk charset. Line/column coordinates explicitly declare UTF-8 byte, UTF-16 code-unit, or UTF-32 scalar-value columns; conversions are snapshot/version-bound and reject positions inside a Unicode scalar.
+- A document is one logical object. Paging is a bounded cache/window implementation behind `EditorDocument`; callers never see pages as separate documents.
+- Commands are typed and implementation-independent.
+- Language features report capabilities explicitly. An absent provider must degrade cleanly.
+- Async language results must be tied to the document version before being applied.
+- Compose controls consume `EditorSession` and state snapshots; they do not own document storage or parsing.
+
+## Public contract areas
+
+| API area | Contracts |
+| --- | --- |
+| model | document identity/version, byte ranges, positions, stable cursor IDs, directional selections, single-/multi-cursor sets, viewport, extensible source/output charset identity and BOM metadata |
+| document | immutable snapshots, bounded text reads, transactions, undo/redo history, save results, fragment leases and encoding-change lifecycle |
+| command | typed editing/navigation commands and execution results |
+| session | editor state, configuration, atomic multi-cursor state, viewport and language attachment |
+| language | syntax tokens, completion lists/resolution, hover, signature help, diagnostics, symbols, highlights, selection ranges, folding, formatting/on-type formatting, code actions/resolution, prepare-rename and workspace rename proposals |
+| engine | disjoint supported/experimental/unsupported capability declarations and session creation |
+| encoding | runtime charset registry, pluggable codec providers, bounded detection reports, BOM detection, safe conversion preview and source/output encoding control |
+| extension | language, command, charset and detector extension points |
+
+## Document history
+
+`EditorDocument.history` is the authoritative undo/redo controller. The selected production design is an indexed history sequence plus an integer cursor; the cursor is an implementation detail and is not exposed as a public array index.
+
+- Each committed state receives a never-reused opaque `HistoryPosition`; document versions remain monotonically increasing and are not used as save-point identities.
+- Undo applies the inverse entry immediately before the cursor and moves it backward. Redo applies the forward entry at the cursor and moves it forward.
+- A new edit after undo truncates the redo suffix, releases its retained storage references, and appends a new state identity.
+- `DocumentHistoryState` reports the current and saved state identities, undo/redo availability and retained resource usage. `isDirty` is true exactly when the current identity differs from the reachable save-point identity.
+- `DocumentHistory.markSaved(version)` resolves the exact version serialized by an asynchronous save to its history identity. A save completing after newer edits must not mark those edits as saved.
+- Pruning invalidates a save point only when its history state is no longer reachable. Undoing back to a retained save point becomes clean; redoing away from it becomes dirty.
+- `DocumentEditGroup` groups multi-step operations into one undo step; closing an unfinished group rolls it back.
+- Large deleted ranges must be retained as Piece Tree slice references rather than copied into new strings. Storage owns these references and accounts for their retained bytes; the API does not expose Piece Tree internals.
+
+The low-level `PieceTreeDocumentBuffer` uses one indexed history sequence plus a cursor, retains Piece Tree slice edits, exposes opaque state identities and atomically captures a text snapshot with its owner-bound version checkpoint for asynchronous saves. `PieceTreeEditorDocument` now implements the mutable public `EditorDocument` contract over that storage: byte-range transactions are converted and committed under one owner/storage lock, stale versions are rejected, listeners are notified after commit, immutable snapshots outlive the owner, and save callbacks mark the exact captured history state. `PieceTreeDocumentHistory` maps public history identities and policy to the storage history, including bounded step/payload/retained-slice pruning. `DocumentEditGroup.add()` stages same-base-version edits and commits them as one atomic Piece Tree transaction; rollback discards staged edits without mutating text.
+
+## Symbol resolution
+
+`SymbolResolutionRequest` binds a request to one immutable `DocumentSnapshot`, language descriptor, optional range and explicit symbol budget. Providers borrow the snapshot and must not close it or flatten a large document.
+
+- `DocumentSymbolProvider` declares a stable ID, supported languages and priority.
+- `DocumentSymbolResolver` selects the highest-priority compatible provider and returns a version-bound `SymbolResolutionResult`.
+- Results distinguish `COMPLETE`, `PARTIAL` and `TRUNCATED`; they are deeply immutable and retain the exact document ID/version.
+- The `:editor-core:editor-analysis` resolver validates provider identity, document identity/version, symbol ranges and output budgets, and defers provider disposal until in-flight requests finish.
+- Tree-sitter/ATS providers are the next integration layer. The legacy resolver is not considered migrated until its parser behavior is reimplemented against these contracts and covered by grammar fixtures.
+
+## Large-document fragment service
+
+`DocumentFragmentServer` is the public boundary for bounded decoded page windows. It operates on one immutable `DocumentSnapshot` and returns version-bound leases.
+
+- Every fragment uses global UTF-8 byte offsets and validates its decoded UTF-8 payload length.
+- A fragment boundary is only a cache boundary; it is not a logical line, Unicode scalar, CRLF, token or edit boundary.
+- A `DocumentFragmentLease` pins its pages against eviction until closed. Closing the lease does not close the document or snapshot.
+- Fragment windows are ordered and contiguous. An incomplete result may be a prefix, but it may not contain gaps or claim complete coverage.
+- Cache policy, prefetch concurrency, hit/miss/eviction counters and pinned-page counts are explicit and bounded.
+- The authoritative text remains in Piece Tree storage. Page eviction must never discard edits.
+
+## Sora integration boundary
+
+The Sora dependency is developed in `composite-builds/build-deps/editor`. The new `:editor-core:sora-editor` module is an adapter boundary, not a Sora View wrapper.
+
+The Xed-Editor reference `Editor.kt` subclasses Sora's `CodeEditor` and customizes settings, theme, language, completion, text actions and selection. That is a useful inventory of behavior, but the inheritance mechanism is deliberately not reused. ZeroStudio's public API must remain independent of Sora and its View hierarchy.
+
+The adapter may reuse Sora language/parser/completion/formatting contracts where they can operate without a `CodeEditor` View. It must not embed or subclass `CodeEditor`, use `AndroidView` as the editor surface, or make Sora's View renderer the Compose implementation.
+
+Sora's current document and coordinate model must be audited before being used as the authoritative document engine. The 100 MiB target remains owned by ZeroStudio's 64-bit document model, Piece Tree storage, bounded paging and streaming I/O. Any Sora feature that requires a full in-memory `Content` or 32-bit offsets must be adapted through bounded snapshots/windows or marked unsupported for large-file mode.
+
+## Sora feature inventory to map
+
+| Sora capability family | ZeroStudio API destination | Compose implementation direction |
+| --- | --- | --- |
+| text model, edits, cursor, selection, undo/redo | document + session + commands | authoritative document engine; Compose input state |
+| language, analyzer, tokenizer, styles | language session + syntax tokens | background parser adapter; versioned token ranges |
+| completion and symbol completion | language completion | Compose popup/list, keyboard and IME aware |
+| formatter and smart Enter | language formatting + command handler | transactional edits against document version |
+| bracket/word/line operations | commands + language helpers | native Compose gestures and command routing |
+| diagnostics and highlights | diagnostics + decorations | versioned overlay model rendered in Compose |
+| folding and minimap | viewport/decorations extensions | native Compose layout/rendering, not Sora View components |
+| theme, typography and editor settings | EditorConfiguration + presentation theme | Material 3 color roles and Compose typography |
+| text action window / magnifier / handles | selection and action contracts | native Compose selection handles and contextual toolbar |
+
+This table is an audit checklist, not a claim that every row has already been implemented.
+
+## Capability coverage planned by contract
+
+The API is intended to cover the capability domains in `docs/Development-Plan/editor/EDITOR_FEATURES_AND_ATS_ROADMAP.md`:
+
+| Domain | Contract surface |
+| --- | --- |
+| Text input and editing | document transactions, typed commands, multiple selections/cursors, IME state, hardware-keyboard commands, indentation, pair insertion and clipboard operations |
+| Cursor and selection | byte-offset selections, UTF-16 position conversion, rectangular selection, selection expansion and navigation commands |
+| Viewport and presentation | viewport state, visual-line coordinates, line-number/wrap/folding configuration, decorations and minimap capability |
+| Document reliability | 64-bit offsets, versioned snapshots, undo/redo, streaming save result, encoding/EOL metadata, external-change and recovery extension points |
+| Search and replace | literal/regex/case/whole-word query options, next/all matches and versioned result ranges |
+| Diff and merge foundation | versioned diff hunks and coordinate ranges; three-way merge remains a follow-up contract |
+| Language intelligence | syntax tokens, completion, signature help, hover, diagnostics, symbols, folding, formatting, code actions and semantic token extension points |
+| Navigation | definition, declaration, references, implementations and workspace symbol search |
+| Refactoring | preview-first rename/extract/organize-imports, multi-document version checks and atomic workspace edit proposals |
+| Editor extensions | language providers, command handlers, snippets, keymaps, inlay hints, code lens and custom decorations |
+| IDE integration | LSP, project index, build/test/debug, Git, terminal and workspace services remain separate providers; the editor API only defines the editor-facing boundary |
+
+Not every item above has a concrete implementation in this first API slice. A feature must not be advertised as available until its provider is wired and its behavior is tested.
+
+## Initial implementation status
+
+This first API slice establishes stable primitives and extension contracts only. It does not claim that the document engine, Sora adapter, Compose renderer, IME pipeline, language services, or large-file behavior are complete. Each feature must pass source audit, wiring, unit tests, Android instrumentation, and performance validation. Language feature calls carry a document version; consumers must discard results when the active document version no longer matches. The language contract includes completion resolve, hover, signature help, document highlights, selection ranges, format-on-type, code-action resolve, prepare-rename and workspace rename proposals.
+
+## Text encoding architecture
+
+Text encoding is an extensible subsystem, not a closed enum. The legacy `TextEncoding` enum remains as a compatibility projection for existing callers; new code must use `TextEncodingId` and `DocumentEncodingState`.
+
+- `TextEncodingId` stores a canonical charset name. It is not limited to a predefined set.
+- `TextEncodingRegistry` exposes canonical names, aliases, codec lookup and ambiguity handling.
+- `PlatformCharsetProvider` discovers every `java.nio.charset.Charset` registered by the active Android/JVM runtime.
+- `TextEncodingProvider` allows host applications to add ICU, vendor, legacy, stateful and custom codecs. A name without a real codec is not reported as usable.
+- `EncodingDetectionInput` owns a defensive copy of a bounded byte sample (maximum 1 MiB); it never requires loading a complete large file for detection.
+- `EncodingDetectionProvider` is pluggable. The built-in BOM detector recognizes UTF-8/16/32 BOM signatures, including when a platform codec is unavailable. Statistical and language-aware detectors are separate providers.
+- `EncodingDetectionReport` returns ranked candidates, confidence, evidence, BOM, codec availability and whether user confirmation is required.
+- `DocumentEncodingState` tracks source decoding charset separately from output serialization charset, including source/output BOM and detection provenance.
+- `DocumentEncodingController` provides preview/apply contracts for reinterpreting original bytes or changing output encoding while preserving Unicode text. The default policies reject invalid byte sequences and unmappable characters; replacement requires explicit opt-in.
+- Conversion implementations must stream through codecs, preserve document version checks, and report estimated output size and lossy conversion counts. They must not materialize the complete 100 MiB document.
+
+The registry can expose every charset available to the active runtime, but it cannot manufacture codecs that Android does not ship. Full international legacy-encoding coverage therefore requires additional real codec providers in the host/runtime. Detection and decoding are separate: a detector may identify an encoding for which the current device has no decoder, and the API represents that state explicitly.
+
+## Local syntax highlighting contract
+
+The API exposes version-bound, range-bounded syntax highlighting through
+`SyntaxHighlightProvider` and `SyntaxHighlightResult`. Results carry document version,
+provider identity, grammar/profile/tree revisions, diagnostics and completeness
+(`COMPLETE`, `PARTIAL`, or `TRUNCATED`). Token ranges must remain inside the requested
+range; overlapping tokens are permitted for nested scopes and embedded languages.
+
+The production local provider is Windbell TSH from
+`Android-Windbell-TreeSitter/android-tree-sitter`. Its adapter belongs in
+`:editor-core:editor-language-ats` and must use the TSH parser, ATS/Tree-sitter Query,
+capture and style APIs. `editor-api` does not embed a tokenizer, parser, JNI binding,
+TSH runtime or renderer. Large-document requests must use version-stable bounded snapshots
+and preserve global ranges; a truncated result must never be represented as complete.
+
+## Document and snapshot resource lifetime
+
+`EditorDocument` is the mutable resource owner and is closeable. `snapshot()` returns an
+immutable, closeable lease bound to one exact document version. Closing a snapshot releases
+its retained storage root without closing the document; snapshots acquired before document
+closure remain readable until individually closed. Logical `byteLength` is measured in
+canonical UTF-8 bytes of decoded document text, not the original file's source encoding.
+
+## Versioned syntax dispatch and coordinate-index integration status
+
+SyntaxHighlightRouter is the publication boundary for local syntax results. It distinguishes an unavailable provider from a successful empty result, verifies that the session capability and provider agree, rejects stale document-version/range results, verifies provider identity, and enforces the request's token-count and estimated-result-byte budgets. SyntaxHighlightResult defensively copies and exposes unmodifiable token and diagnostic collections, validates diagnostic ranges, and reports a deterministic payload-size estimate. The estimate is a protocol payload budget, not a JVM heap measurement.
+
+The storage layer includes PieceTreeUtf8CoordinateIndex, a sparse, immutable index tied to one PieceTreeDocumentBuffer version. It maps zero-based UTF-8/UTF-16/UTF-32 line columns to canonical UTF-8 byte offsets and back, validates Unicode scalar boundaries, rejects offsets inside CRLF, and rejects use after a document edit. It stores one checkpoint per 256 lines rather than a full per-line table. PieceTreeDocumentBuffer now captures an immutable PieceTreeSnapshot and its matching coordinate index under one read lock. The sparse index is rebound to the immutable snapshot root, including UTF-16 line checkpoints, so an acquired API snapshot remains readable and coordinate-stable after subsequent document edits. PieceTreeDocumentSnapshot in `:editor-core:document-storage` implements the public `DocumentSnapshot` contract over that atomic pair, including bounded UTF-8 reads, scalar-safe truncation, coordinate conversion and idempotent close. The live index is cached by Piece Tree version to avoid rescanning unchanged documents on every snapshot. The mutable owner and public history adapter are now implemented in `:editor-core:document-storage`; the fragment-cache service is implemented there as `PieceTreeDocumentFragmentServer`.
+
+### Piece Tree fragment cache implementation
+
+`:editor-core:document-storage` now provides `PieceTreeDocumentFragmentServer`, the production cache adapter for the public `DocumentFragmentServer` contract.
+
+- Cache entries are keyed by document ID, immutable document version, global UTF-8 start offset and requested byte budget. The cache never mixes fragments from different document versions.
+- Reads are bounded by both the caller's `maxBytes` and `DocumentFragmentPolicy.maxReadBytes`; each fragment is additionally bounded by `pageSizeBytes`.
+- Fragment reads advance only by the actual returned end offset. A short read at a UTF-8 scalar boundary therefore produces a contiguous prefix and cannot introduce a gap or split a scalar.
+- The LRU cache accounts decoded UTF-8 payload bytes. Leases pin cache entries; trimming evicts only unpinned entries. Invalidation detaches matching entries from the cache immediately while already-issued leases retain their immutable fragment objects.
+- Prefetch uses a bounded coroutine scope and semaphore, is limited by `prefetchPageCount`, and does not retain a lease after the cache fill completes.
+- Cache statistics expose hit/miss, resident bytes/pages, pinned pages, active prefetches and evictions. Closing the service cancels prefetch work and releases cache ownership without invalidating fragment values already held by leases.
+
+Integration tests cover contiguous Unicode-safe paging, cache hits, lease pinning, version invalidation, bounded-prefix results and budget trimming. The fragment cache is a disposable decoded-window layer; it never becomes the authoritative text store.
+
+`PieceTreeEditorDocument` also implements the public `LargeDocumentAccess` contract. `readWindow()` returns a bounded contiguous prefix with explicit completeness; `writeTo()` streams an owner-captured immutable Piece Tree snapshot after releasing the document lock; `storageStatistics()` reports logical bytes, resident storage estimate, cache usage and piece count; `compactIfNeeded()` and `discardCachedPages()` expose explicit maintenance. Closing the mutable owner does not invalidate snapshots or an already captured streaming-write root.
+
+
+The coordinate index currently builds sparse checkpoints by scanning line contents once per Piece Tree version. The version-keyed cache avoids rebuilding for unchanged documents, and snapshot leases bind the index to the immutable root. Incremental checkpoint maintenance around changed line ranges remains a performance optimization for very large documents; it must preserve the same byte/line mapping and snapshot semantics.
+
+
+## Cursor and multi-cursor model
+
+The production cursor contract lives in `model/EditorCursor.kt` and is independent of Sora:
+
+- `EditorCursor` represents one logical caret/selection using stable `EditorCursorId`, UTF-8 byte-offset anchor/active endpoints, visual affinity, independent before/after-insertion stickiness for each endpoint, and a retained preferred vertical-navigation column.
+- Anchor and active endpoints preserve selection direction. The normalized `range` is derived and never replaces the directional endpoints.
+- `EditorCursorSet` is immutable, always non-empty, enforces unique cursor IDs and identifies the primary cursor by stable ID rather than list index.
+- Cursor add/remove/replace/primary operations preserve the primary-cursor invariant.
+- `coalescedForEditing()` deterministically merges duplicate carets and overlapping selections before a simultaneous edit transaction. Adjacent non-empty selections remain separate. If the primary cursor participates in a merge, its ID and selection direction survive.
+- `mapOffsets()` carries every cursor through a document edit transform without losing IDs, affinity or selection direction. `transformOffsets()` additionally supplies each endpoint's insertion stickiness so inserts exactly at a caret/selection boundary are deterministic. Transforms must preserve valid UTF-8 scalar boundaries.
+- `EditorSession.updateCursors()` publishes the complete cursor set atomically. Typed commands include `SetCursorSet`, `AddCursor`, `RemoveCursor`, `SetPrimaryCursor` and `RemoveSecondaryCursors`. The old `EditorCursorState` / `SetSelections` surface is compatibility-only.
+
+### Sora source reuse boundary
+
+The Sora source `io.github.rosemoe.sora.text.Cursor` was audited as a behavioral reference. It maintains directional left/right selection endpoints, uses an indexer cache, and updates cursor positions around insert/delete callbacks. However, it is bound to Sora `Content`, uses 32-bit character indices and represents one selection. It is not suitable as the public ZeroStudio cursor implementation and does not provide a multi-cursor collection.
+
+ZeroStudio adopts the useful behavioral ideas—directional anchor/active endpoints, affinity, cached/preferred vertical position and edit-transform updates—but keeps stable IDs and 64-bit canonical UTF-8 offsets. The Sora adapter must translate Sora UTF-16 positions through the version-bound coordinate index; it must never cast Sora character indices to `TextOffset`, expose Sora `Cursor` / `CharPosition`, or let Sora `Content` become the authoritative 100 MiB document.
+
+The public API contract is implemented and unit-tested. `:editor-core:sora-editor` now contains a version-bound single-cursor bridge with LTR/RTL and stale-version tests. Runtime cursor transformation against Piece Tree edit deltas, multi-cursor atomic edit execution, IME composing-region behavior and a concrete snapshot/window mapper remain integration work; the API does not claim those runtime paths are complete.
+
+
+## Multi-cursor transaction planning
+
+`MultiCursorEditPlanner` converts one immutable `EditorCursorSet` into one version-bound `EditTransaction`:
+
+- It calls `coalescedForEditing()` before producing edits, so overlapping selections and duplicate carets are edited once while adjacent non-empty selections remain independent.
+- Per-cursor replacement callbacks execute once in deterministic document order and receive the effective cursor identity/direction.
+- The plan retains both the original and effective cursor sets. It does not mutate document or session state.
+- The transaction carries one expected document version and is submitted once through `EditorDocument.apply`; the authoritative document implementation must commit all edits atomically.
+- `EditTransaction.edits` remains sorted in ascending order for stable validation and diagnostics. `editsInApplicationOrder` exposes the reverse order required by offset-mutating storage engines so later edits cannot shift earlier edit coordinates.
+- After commit, the caller must transform the effective cursor set through the actual committed edit delta before publishing the next session state. The planner does not guess post-edit offsets.
+
+This is a transaction planner, not a document engine. Version validation, storage mutation, rollback, history recording and cursor rebasing remain responsibilities of the authoritative document/session implementation.
+
 
 ## Edit delta and selection boundary semantics
 
