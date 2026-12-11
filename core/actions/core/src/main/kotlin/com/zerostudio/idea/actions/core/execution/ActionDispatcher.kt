@@ -13,10 +13,8 @@ import com.zerostudio.idea.actions.core.task.ActionTaskCancellationException
 import com.zerostudio.idea.actions.core.task.ActionTaskOwner
 import com.zerostudio.idea.actions.core.task.ActionTaskRegistry
 import java.util.concurrent.CancellationException
-import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.TimeoutCancellationException
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
@@ -88,8 +86,8 @@ class ActionDispatcher(
       is ActionTaskAdmission.Drop -> return ActionDispatchResult.Dropped(admission.existing)
       is ActionTaskAdmission.Start -> {
         admission.replaced.forEach { it.cancel(ActionCancellation.SUPERSEDED) }
-        startTask(task, request, handler, owner, key, policy, concurrency, timeoutMillis)
         mutableEvents.tryEmit(ActionExecutionEvent.Queued(task.taskId, task.actionId))
+        startTask(task, request, handler, owner, key, policy, concurrency, timeoutMillis)
         return if (admission.replaced.isEmpty()) {
           ActionDispatchResult.Started(task)
         } else {
@@ -123,10 +121,9 @@ class ActionDispatcher(
 
     val job = owner.scope.launch(dispatcher, start = CoroutineStart.LAZY) {
       try {
-        task.markRunning()
-        mutableEvents.tryEmit(ActionExecutionEvent.Started(task.taskId, task.actionId))
-
         val execute: suspend () -> ActionResult = {
+          task.markRunning()
+          mutableEvents.tryEmit(ActionExecutionEvent.Started(task.taskId, task.actionId))
           val currentHandler = registry.find(request.actionId)
           if (currentHandler == null) {
             ActionResult.Failure(
