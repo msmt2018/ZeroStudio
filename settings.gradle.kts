@@ -196,7 +196,6 @@ include(
     ":editor-core:editor-model",
     ":editor-core:editor-rendering",
     ":editor-core:editor-search",
-    ":editor-core:editor-view",
     ":editor-core:editor-diff",
     ":editor-core:editor-language",
     ":editor-core:editor-language-ats",
