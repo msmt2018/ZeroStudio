@@ -8,6 +8,7 @@ import com.zerostudio.idea.editor.api.model.TextCoordinate
 import com.zerostudio.idea.editor.api.model.TextCoordinateEncoding
 import com.zerostudio.idea.editor.api.model.TextPosition
 import com.zerostudio.idea.editor.api.model.TextRange
+import java.util.Collections
 
 /** A bounded decoded window. [range] remains expressed in canonical document byte offsets. */
 data class TextChunk(
@@ -98,9 +99,11 @@ class EditTransaction(
   val origin: EditOrigin = EditOrigin.USER,
 ) {
   /** A defensive, deterministic copy; callers cannot mutate the transaction after validation. */
-  val edits: List<TextEdit> = edits.sortedWith(
-    compareBy<TextEdit> { it.range.start.byteOffset }
-      .thenBy { it.range.end.byteOffset },
+  val edits: List<TextEdit> = Collections.unmodifiableList(
+    edits.sortedWith(
+      compareBy<TextEdit> { it.range.start.byteOffset }
+        .thenBy { it.range.end.byteOffset },
+    ),
   )
 
   /**
@@ -109,7 +112,8 @@ class EditTransaction(
    * of edits that have not yet been applied. The transaction remains canonically sorted in
    * [edits] for validation, equality and diagnostics.
    */
-  val editsInApplicationOrder: List<TextEdit> = this.edits.asReversed()
+  val editsInApplicationOrder: List<TextEdit> =
+    Collections.unmodifiableList(this.edits.asReversed())
 
   init {
     require(this.edits.isNotEmpty())
