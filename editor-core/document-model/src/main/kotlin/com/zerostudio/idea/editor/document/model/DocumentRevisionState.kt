@@ -1,28 +1,34 @@
 package com.zerostudio.idea.editor.document.model
 
+import com.zerostudio.idea.editor.api.document.HistoryPosition
 import com.zerostudio.idea.editor.api.model.DocumentId
 import com.zerostudio.idea.editor.api.model.DocumentVersion
 
 /**
  * Immutable revision metadata for one logical document owner.
  *
- * [version] is the current committed document version. [generation] advances when the owner
- * publishes a new committed revision or accepts/reconciles an external-source observation.
- * [savedVersion] identifies the exact document revision last durably written by the host; it is
- * not inferred from version arithmetic when asynchronous saves complete out of order.
+ * [version] is the monotonically increasing committed document revision. [historyPosition] is
+ * the opaque identity of the current undo-history state; it is deliberately distinct from the
+ * version because undo/redo changes history position while still producing a new document version.
+ * [savePointPosition] records the history identity corresponding to the last durable save.
  *
- * This value is coordination state, not a second text/history store. The Piece Tree and
- * DocumentHistory remain authoritative for document content and history-position dirty semantics.
+ * This value is coordination state, not a second text/history store. Piece Tree remains the
+ * authoritative text store and DocumentHistory remains authoritative for reachable history
+ * identities and undo/redo availability.
  */
 data class DocumentRevisionState(
   val documentId: DocumentId,
   val version: DocumentVersion,
+  val historyPosition: HistoryPosition,
   val generation: Long = 0L,
-  val isDirty: Boolean = false,
   val savedVersion: DocumentVersion? = version,
+  val savePointPosition: HistoryPosition? = historyPosition,
   val externalRevision: Long = 0L,
   val hasExternalChanges: Boolean = false,
 ) {
+  val isDirty: Boolean
+    get() = savePointPosition == null || historyPosition != savePointPosition
+
   init {
     require(generation >= 0L) { "Generation must be non-negative" }
     require(externalRevision >= 0L) { "External revision must be non-negative" }
@@ -31,33 +37,71 @@ data class DocumentRevisionState(
     }
   }
 
-  /** Records a successful, strictly newer document commit. */
-  fun committed(newVersion: DocumentVersion): DocumentRevisionState {
-    require(newVersion.value > version.value) { "A committed document version must increase monotonically" }
+  /** Records a successful text commit and its newly assigned history-state identity. */
+  fun committed(
+    newVersion: DocumentVersion,
+    newHistoryPosition: HistoryPosition,
+  ): DocumentRevisionState {
+    require(newVersion.value > version.value) {
+      "A committed document version must increase monotonically"
+    }
+    require(newHistoryPosition != historyPosition) {
+      "A text commit must publish a new history-state identity"
+    }
     return copy(
       version = newVersion,
+      historyPosition = newHistoryPosition,
       generation = Math.addExact(generation, 1L),
-      isDirty = true,
     )
   }
 
   /**
-   * Records the exact snapshot version durably saved by the host.
+   * Records a successful undo/redo navigation.
    *
-   * A late completion for an older snapshot must not move the savepoint backwards. It also
-   * cannot make a newer in-memory revision clean. Save I/O ordering itself remains the lifecycle
-   * controller's responsibility.
+   * Undo/redo must advance the document version even when the resulting history identity is an
+   * earlier state. Returning to [savePointPosition] therefore makes the document clean without
+   * reusing an old document version.
    */
-  fun markSaved(snapshotVersion: DocumentVersion): DocumentRevisionState {
+  fun historyNavigated(
+    newVersion: DocumentVersion,
+    newHistoryPosition: HistoryPosition,
+  ): DocumentRevisionState {
+    require(newVersion.value > version.value) {
+      "History navigation must publish a newer document version"
+    }
+    require(newHistoryPosition != historyPosition) {
+      "Successful history navigation must change the history-state identity"
+    }
+    return copy(
+      version = newVersion,
+      historyPosition = newHistoryPosition,
+      generation = Math.addExact(generation, 1L),
+    )
+  }
+
+  /**
+   * Records the exact snapshot version and history identity durably saved by the host.
+   *
+   * A late completion for an older snapshot cannot move the savepoint backwards. A null
+   * [snapshotHistoryPosition] means the saved history state was pruned and is no longer reachable;
+   * the document consequently remains dirty until a reachable state is saved.
+   */
+  fun markSaved(
+    snapshotVersion: DocumentVersion,
+    snapshotHistoryPosition: HistoryPosition?,
+  ): DocumentRevisionState {
     require(snapshotVersion.value <= version.value) {
       "A save result cannot refer to a document version that has not been committed"
     }
-    if (savedVersion != null && snapshotVersion.value < savedVersion.value) {
-      return copy(isDirty = true)
+    if (savedVersion != null && snapshotVersion.value < savedVersion.value) return this
+    if (snapshotVersion == version && snapshotHistoryPosition != historyPosition) {
+      require(snapshotHistoryPosition == null) {
+        "A current-version save must identify the current history state"
+      }
     }
     return copy(
       savedVersion = snapshotVersion,
-      isDirty = snapshotVersion != version,
+      savePointPosition = snapshotHistoryPosition,
     )
   }
 
@@ -92,11 +136,12 @@ data class DocumentRevisionState(
    * Commits a reload for the exact external revision that was inspected.
    *
    * Reload advances the logical document version rather than resetting it, invalidating all
-   * asynchronous results captured before the reload. The newly loaded revision becomes the
-   * savepoint because its content came from the backing source.
+   * asynchronous results captured before the reload. The newly loaded history identity becomes
+   * the savepoint because its content came from the backing source.
    */
   fun reloaded(
     newVersion: DocumentVersion,
+    newHistoryPosition: HistoryPosition,
     sourceRevision: Long,
   ): DocumentRevisionState {
     require(hasExternalChanges && sourceRevision == externalRevision) {
@@ -107,9 +152,10 @@ data class DocumentRevisionState(
     }
     return copy(
       version = newVersion,
+      historyPosition = newHistoryPosition,
       generation = Math.addExact(generation, 1L),
-      isDirty = false,
       savedVersion = newVersion,
+      savePointPosition = newHistoryPosition,
       hasExternalChanges = false,
     )
   }
