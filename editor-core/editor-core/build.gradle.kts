@@ -9,6 +9,9 @@ plugins {
 android {
   namespace = "${BuildConfig.packageName}.editorcore"
   buildFeatures { compose = true }
+  defaultConfig {
+    testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+  }
 }
 
 dependencies {
@@ -29,4 +32,8 @@ dependencies {
   implementation(libs.androidx.compose.ui.graphics)
 
   testImplementation(libs.tests.junit)
+
+  androidTestImplementation(libs.tests.androidx.test.core)
+  androidTestImplementation(libs.tests.androidx.test.runner)
+  androidTestImplementation(libs.tests.androidx.junit)
 }
