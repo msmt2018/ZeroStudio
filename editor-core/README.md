@@ -6,7 +6,9 @@ The root-level `editor/` directory is deprecated historical material and is not 
 
 ## Active modules
 
-| Module | Responsibility |
+The consolidation is being applied in phases. Phase 1 groups are now represented by the following physical Gradle modules:
+
+| Active module | Responsibility |
 | --- | --- |
 | `editor-api` | Stable public contracts. No Compose, Android View, Sora or parser-native implementation dependency. |
 | `document-engine` | Logical document model, transactions, revision/snapshot leases and the authoritative Piece Tree implementation. The original `x.github.module.piecetable` package is preserved. |

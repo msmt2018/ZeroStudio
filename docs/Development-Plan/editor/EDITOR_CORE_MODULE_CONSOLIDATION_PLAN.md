@@ -297,7 +297,18 @@ sora-editor
 
 ### Phase 1 — 低风险纯实现聚合
 
-建议先合并：
+<badge color="success">源码迁移已提交，构建验证待执行</badge>
+
+已在 `feat/editor-core-consolidation-phase1` 完成以下 Gradle project path 聚合，保留原 package/FQCN，并迁移生产源码、测试源码和模块级说明文件：
+
+- `editor-lsp-model + editor-lsp-client + editor-lsp` → `editor-lsp`
+- `editor-model + editor-event + editor-command + editor-input` → `editor-runtime`
+- `editor-layout + editor-viewport + editor-rendering + editor-decoration` → `editor-presentation`
+- `editor-search + editor-diff` → `editor-tools`
+
+同时更新了 `settings.gradle.kts` 和 `editor-core-validation.yml` 中对应任务路径。当前阶段尚未运行 Gradle 编译/测试，不能标记为验证通过。
+
+建议后续合并顺序：
 - `editor-lsp-model + editor-lsp-client + editor-lsp` → `editor-lsp`
 - `editor-model + editor-event + editor-command + editor-input` → `editor-runtime`
 - `editor-layout + editor-viewport + editor-rendering + editor-decoration` → `editor-presentation`
