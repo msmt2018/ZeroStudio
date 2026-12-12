@@ -493,6 +493,18 @@ GlyphRunShaper/BidiResolver now have production SOURCE and Android instrumentati
 - JVM test source covers bounded exact reads, multi-line gutter mapping, generation propagation, RTL edge normalization, first-fragment-only gutter ownership across soft-wrap rows, per-row glyph-range ownership, cross-document and stale-version layout rejection before text access, oversized run rejection and incomplete read rejection. Exact-head Gradle execution and Compose/device rendering verification remain pending.
 - Boundary: frame generation is supplied by the host/scheduler and later checked by `EditorDrawFrameGenerationGate`; this assembler does not allocate generations, publish Compose state, close snapshots, infer decorations, or own the document/session lifecycle.
 
+
+#### 15.4.11 Production source inventory and remaining implementation ledger (2026-12-13)
+
+- Main baseline is audited from recursive Git Tree `2e862a70d85742c2a35b1fba9ff7daac42d0b08e`: 28 production Kotlin files, 13 JVM test files and 6 Android instrumentation files under `:editor-core:editor-presentation`.
+- PR #633 at `fd5a566f1b52047f2d63829da1f289273b2905ca` adds `EditorDrawFrameAssembler.kt`, `EditorDrawFrameGenerationGate.kt` and their two JVM test files. These remain pending merge; they are not counted as main production files.
+- The complete path-by-path main inventory and explicit NEW source targets are recorded in `EDITOR_CORE_COMPREHENSIVE_SOURCE_FILE_MAP.md`, section A6.1–A6.4. That section is the current file-existence ledger; do not duplicate it here.
+- Remaining production source: viewport/session host coordinator; viewport state/visible-range/scroll-anchor/scroll-controller/prefetch/sticky-scroll/restoration components; folding registry/tree/normalization/merge/rebase/visibility/command/persistence; decoration store/range-transform/merge/visible-query/invalidation; sticky-lines/breadcrumb/error-stripe model/accessibility semantics/parameter hints/inline completion/Code Vision; bounded minimap sample producer.
+- Existing `EditorDecorationRenderer`, `EditorMinimapModel`, `EditorMinimapRenderer` and `EditorMinimapViewportMapper` are paint/model consumers, not substitutes for the missing decoration data pipeline, minimap sampler or viewport owner.
+- Integration still required: route post-commit document changes through `LayoutInvalidationPlanner`; connect viewport request/cancellation and `TextLayoutEngine`; assign monotonically increasing frame generations; assemble `EditorDrawFrame`; publish only through `EditorDrawFrameGenerationGate`; source overlays from authoritative selection/decoration/widget state.
+- Layout corrections: `TabExpansionMap` is already wired into both no-wrap and soft-wrapped segment shaping. The remaining tab issue is large mid-line prefix reconstruction (currently bounded at 1 MiB), not an entirely missing wrapped-tab path. Wrapped long-line seam stress, Unicode/CRLF/BiDi/tab combinations, cancellation, 100 MiB and multi-million-line viewport tests remain incomplete.
+- Acceptance gates remain separate: source exists, compile succeeds, JVM tests pass, Android instrumentation executes, device matrix passes, and measured performance budgets are published. Never infer a later gate from an earlier one.
+
 ### 15.5 Language intelligence/workspace features
 - Completion (basic/smart/statement where provider supports), filtering/sorting/resolve/insert-replace ranges/commit characters/cancellation.
 - Definition/declaration/implementation/type definition/references, document/workspace symbols, type/call hierarchy, recent locations.
