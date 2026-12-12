@@ -1,10 +1,10 @@
-> **本轮分支开发同步（2026-12-12）**：开发分支 `feat/flow-event-production` 当前 head `8898bfa384c6fc90e98972ebcd3a3b95a9194497`。该 head 的 Core Verification Run #48965594371 已完成：生产源码与测试源码均编译成功，116 项测试执行，其中 3 项关闭/背压测试失败，均为 `TimeoutCancellationException`：`InMemoryEventBusContractTest.closeReleasesPublisherSuspendedBySlowCollector`、`InMemoryEventBusTest.closingBusUnblocksPublisherSuspendedByFullPartitionBuffer`、`InMemoryEventBusTest.cancellingBlockedPublisherCancelsEmitterAndReleasesPartitionMutex`。其余 113 项通过。失败发生在测试执行阶段，不是 Kotlin 编译失败。下一步先取得完整测试堆栈并定位超时具体阶段，再修复 bus-owned emitter 的关闭/调用者取消生命周期；不得标记 BUILD/UNIT_TEST 通过。以下 mainline 审计记录保留为历史基线。
+> **分支开发同步（2026-12-12）**：`feat/flow-event-production` 当前已验证 head `0493c9f23658482a10e11c1f0d83affeaae0f6be`。Core Verification Run #48967587115 在该 head 上完成成功，日志确认 `:flow-event:flow-event-core:test`、`:flow-event:flow-event-core:check` 均执行成功，Gradle 输出 `BUILD SUCCESSFUL`。本次验证通过的是当前 Core JVM test/check 工作流，不代表 P1 Core 全部压力、性能和并发验收已经完成；Channel close/drain 与挂起 sender 的回归覆盖仍在补齐。当前继续沿用 PR #631，不创建新分支或 PR。
 
 > **主线审计同步（2026-12-12）**：当前 Editor Core 与仓库源码基线统一以 [MAIN_BRANCH_SOURCE_AUDIT_2026-12-12.md](../docs/Development-Plan/editor/MAIN_BRANCH_SOURCE_AUDIT_2026-12-12.md) 为准。该审计所记录的源代码基准为 `8a6ef752b95da1387a72390a54809f9dbc2ef4b5`；本次后续文档提交没有改动 Flow Event 生产源码。当前 `:flow-event:flow-event-core` 在 Git Tree 中有 43 个生产 Kotlin 文件、20 个测试 Kotlin 文件；旧 EventBus 三模块仍存在，旧事件迁移未完成。当前 `settings.gradle.kts` 仍有重复 `:flow-event:flow-event-core` include。Actions Core/Editor Core 验证 #844 仍在较早 SHA `45553273682ff50803efd12446d24bc37d466adf` 上运行，不能作为当前 main HEAD 的通过证据。下方旧 HEAD 与 run 编号保留为历史审计记录，不再代表最新主线。
 
 # ZeroStudio Flow Event — 全场景开发计划与源码地图
 
-> 状态：P1 Core 源码已合入 main；专属分支 PR #631 正在修复 Core 编译与订阅资源生命周期契约。P0 旧事件系统审计未关闭，P2 及后续模块尚未进入实现阶段。
+> 状态：P1 Core 基础实现已合入 main，PR #631 当前 head 的 Core test/check 已通过；P1 并发、关闭/排空、压力与性能验收仍未全部关闭。P0 旧事件系统审计未关闭；P2 Contracts、P3 Runtime、P4 Android、P5 Editor 尚未进入生产 API 实现阶段。
 > 核对基线：2026-12-12，main HEAD `c37d5a7af99b0a9f47a031bb46d8914cd07b8c2e`。Flow Event 源码、Gradle 配置和代码搜索在前一 main HEAD `170c0cd5bfb203c3b1b6d94b75452a0d60ba0da7` 核验；其后 main 仅新增 Editor 源码地图文档提交，未改变本次核对的 Flow Event 源码/配置。
 > 最新主线核对：PR #620 于 `11438aaac1497f63c52409a4dac027c45144ad9e` 合入 P1 Core；PR #597 随后合并的额外差异仅为 `settings.gradle.kts` 再次 include `:flow-event:flow-event-core`，当前文件存在重复声明。Flow Event Core Verification #308 在编译阶段失败，main push run #309 被取消；当前没有可确认通过的 mainline Core 验证。
 > 目标：为 ZeroStudio 建立统一、强类型、可组合、可观测、可测试的 Kotlin Flow 事件基础设施，覆盖 IDE 当前业务与未来扩展场景。
@@ -834,7 +834,7 @@ Core 包含 `api`、`model`、`scope`、`stream`、`delivery`、`dispatch`、`su
 - 提交 `decc6b89` 补充 close 时取消整个 bus-owned emission SupervisorJob，覆盖 close 与 emitter 注册并发的窗口；close signal 先完成，再取消分区 emitter 和 bus owner。
 - Run #48965090099（head `90725346`）在 `:flow-event:flow-event-core:compileKotlin` 阶段失败，尚未进入测试执行；编译器定位 `InMemoryEventBus.kt:463` 的 `Missing return statement`。已修复为显式返回 select 结果，并在 CancellationException 分支调用当前 publisher context 的 `ensureActive()`，保证 caller cancellation 与 close 同时发生时仍由 caller cancellation 优先。
 - 后续提交 `fee8344b` 调整 select 子句顺序：当 emitter 已完成、同时 close signal 也已完成时优先采用已完成的 emission 结果；若 close 取消 emitter，`Deferred.await` 仍进入取消分支，再根据 caller Job 与 close signal 判断是否转换为 CLOSED。此语义需要由竞态测试/CI 验证。
-- Run #48965594371（head `8898bfa384c6fc90e98972ebcd3a3b95a9194497`）完成生产/测试源码编译并执行 116 项测试，3 项关闭/背压测试超时，另有 1 项订阅完成状态断言失败。随后 Run #48966473818（head `6ecd81bf9854d3e7c29af1f37e48f7cf03090850`）启用 FULL 测试异常输出后确认：3 个 `TimeoutCancellationException` 均发生在测试等待 `tryPublish` 观察到 `PUBLISH_IN_PROGRESS` 的轮询阶段（ContractTest.kt:230、InMemoryEventBusTest.kt:527、:578），并非等待 bus.close 后发布者退出或等待 upstream release；订阅测试则在 upstream subscriberCount 归零后立即断言 `handle.isCompleted`，命中清理完成与 Job 完成之间的合法调度窗口（EventSubscriptionTest.kt:134）。因此前述 CI 不能作为 emitter shutdown 语义失败的证据，测试前置同步本身不确定。现将三个背压测试的 blocked publisher 改为 `CoroutineStart.UNDISPATCHED`，使测试在调用线程内进入挂起点后再断言 Job active/触发 close 或 cancellation；订阅测试显式 `handle.join()` 后再断言完成。下一轮 CI 将首次确定性验证真正的关闭与主动取消路径。不得将 BUILD/UNIT_TEST 标记为通过；只有最新分支 head 的 Core test/check 成功，才能关闭 P1 Core 验收。
+- Run #48965594371（head `8898bfa384c6fc90e98972ebcd3a3b95a9194497`）完成生产/测试源码编译并执行 116 项测试，3 项关闭/背压测试超时，另有 1 项订阅完成状态断言失败。随后 Run #48966473818（head `6ecd81bf9854d3e7c29af1f37e48f7cf03090850`）启用 FULL 测试异常输出后确认：3 个 `TimeoutCancellationException` 均发生在测试等待 `tryPublish` 观察到 `PUBLISH_IN_PROGRESS` 的轮询阶段（ContractTest.kt:230、InMemoryEventBusTest.kt:527、:578），并非等待 bus.close 后发布者退出或等待 upstream release；订阅测试则在 upstream subscriberCount 归零后立即断言 `handle.isCompleted`，命中清理完成与 Job 完成之间的合法调度窗口（EventSubscriptionTest.kt:134）。因此前述 CI 不能作为 emitter shutdown 语义失败的证据，测试前置同步本身不确定。现将三个背压测试的 blocked publisher 改为 `CoroutineStart.UNDISPATCHED`，使测试在调用线程内进入挂起点后再断言 Job active/触发 close 或 cancellation；订阅测试显式 `handle.join()` 后再断言完成。Run #48967587115 在 head `0493c9f23658482a10e11c1f0d83affeaae0f6be` 上成功，日志确认 `:flow-event:flow-event-core:test` 与 `:flow-event:flow-event-core:check` 均成功，Gradle 输出 `BUILD SUCCESSFUL`。这验证了上述确定性关闭/主动取消测试路径，但不是并发压力和性能验收的替代。
 
 ### 13.4 旧事件系统与迁移现状
 
@@ -846,13 +846,13 @@ Core 包含 `api`、`model`、`scope`、`stream`、`delivery`、`dispatch`、`su
 
 ### 13.5 下一步顺序
 
-1. 验证 `decc6b89` 的 bus-owned emitter shutdown 取消路径，确保慢消费者、满缓冲、并发 close、调用者取消和 caller-owned handler 生命周期契约全部通过；在同一 PR #631 分支重新运行完整 Core test/check。当前可确认的 Run #48963716243 仍是旧 head `44ce8bb0` 的失败结果，不能作为新修复的验收证据。
-2. Core 全绿后继续并发 close、Channel close/cancel/drain、多分区 tryPublish 部分接纳、异常/取消竞态和长时压力测试；任何失败继续在同一 `feat/flow-event-production` 分支修复，不创建第二个分支或 PR。
-3. Core 全绿后继续 P1 的并发 close、Channel close/cancel/drain、多分区 tryPublish 部分接纳、异常/取消竞态和长时压力测试；补充基于真实吞吐、分配量、P95/P99 延迟的 benchmark，不能用估算替代测量。
+1. 在当前已通过 Core test/check 的基础上，补齐 Channel close/drain、满缓冲挂起 sender 在 close/cancel 下的退出，以及多消费者关闭完成语义；当前回归测试已覆盖 Channel close 排空和挂起 sender 释放，等待新 head CI。
+2. 继续验证 InMemoryEventBus 并发 close、多分区 tryPublish 部分接纳、异常/取消竞态、长时压力和资源计数；任何失败继续在同一 `feat/flow-event-production` 分支修复，不创建第二个分支或 PR。
+3. 增加真实基准：吞吐、分配率、P50/P95/P99 延迟、取消延迟和不同订阅者/分区规模；没有实测结果不宣称性能提升。
 4. 完成 P0 本地全仓扫描、注解处理器/generated source 核验、生产者/订阅者逐调用点生命周期审查与构建基线。
-5. 设计并实现 Contracts；按 Settings、Project、File、FileTree 等已审计真实场景逐域推进，优先定义稳定 ID、payload、schema、scope 和 state/command/event 区别。
+5. P1 Core 完成压力/性能验收并关闭后，设计并实现 Contracts；按 Settings、Project、File、FileTree 等已审计真实场景逐域推进，明确稳定 ID、payload、schema、scope 和 state/command/event 区别。
 6. 再实现 Android/Runtime 适配，随后实现 Editor 增量协议与 Journal。
-7. 旧 EventBus 只有在所有生产者/订阅者迁移、生成索引移除、全仓零引用且构建测试通过后才删除；阶段推进继续复用 PR #631，避免创建多个并行分支/PR。
+7. 旧 EventBus 只有在所有生产者/订阅者迁移、生成索引移除、全仓零引用且构建测试通过后才删除；继续复用 PR #631，不创建多个并行分支/PR。
 
 ### 13.6 历史实施记录
 
