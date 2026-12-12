@@ -70,6 +70,11 @@ class LayoutInvalidationPlanner {
       )
     }
 
+    if (firstAffectingOffset >= visible.end.byteOffset) {
+      // A change exactly at the half-open viewport end can still extend the last visible
+      // logical line, so invalidate the complete viewport rather than returning an empty tail.
+      return full(previous, targetVersion, LayoutInvalidationReason.CHANGE_AT_VIEWPORT_END)
+    }
     val invalidationStart = minOf(firstAffectingOffset, visible.start.byteOffset)
     val affected = TextRange(
       start = com.zerostudio.idea.editor.api.model.TextOffset(invalidationStart),
@@ -130,4 +135,5 @@ enum class LayoutInvalidationReason {
   CHANGES_AFTER_VIEWPORT,
   CHANGE_BEFORE_VIEWPORT,
   CHANGE_IN_VIEWPORT,
+  CHANGE_AT_VIEWPORT_END,
 }
