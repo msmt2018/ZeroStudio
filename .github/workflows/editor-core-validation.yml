@@ -70,25 +70,25 @@ jobs:
           ./gradlew --no-daemon --stacktrace \
             :flow-event:flow-event-core:test \
             :flow-event:flow-event-core:check \
-            :editor-core:editor-event:compileDebugKotlin \
-            :editor-core:editor-event:testDebugUnitTest \
             :editor-core:editor-api:testDebugUnitTest \
-            :editor-core:editor-compose:testDebugUnitTest \
-            :editor-core:sora-editor:testDebugUnitTest \
-            :editor-core:editor-analysis:testDebugUnitTest \
-            :editor-core:document-model:testDebugUnitTest \
-            :editor-core:document-storage:testDebugUnitTest \
+            :editor-core:document-engine:testDebugUnitTest \
             :editor-core:document-paging:testDebugUnitTest \
-            :editor-core:paged-document-engine:testDebugUnitTest \
-            :editor-core:editor-lsp-model:testDebugUnitTest \
-            :editor-core:editor-lsp-client:testDebugUnitTest \
-            :editor-core:editor-lsp-model:compileDebugKotlin \
-            :editor-core:editor-lsp-client:compileDebugKotlin \
-            :editor-core:editor-lsp:compileDebugKotlin \
-            :editor-core:document-model:compileDebugKotlin \
-            :editor-core:document-storage:compileDebugKotlin \
+            :editor-core:document-io:testDebugUnitTest \
+            :editor-core:editor-runtime:testDebugUnitTest \
+            :editor-core:editor-presentation:testDebugUnitTest \
+            :editor-core:editor-tools:testDebugUnitTest \
+            :editor-core:editor-language:testDebugUnitTest \
+            :editor-core:editor-lsp:testDebugUnitTest \
+            :editor-core:editor-core:testDebugUnitTest \
+            :editor-core:sora-editor:testDebugUnitTest \
+            :editor-core:editor-api:compileDebugKotlin \
+            :editor-core:document-engine:compileDebugKotlin \
             :editor-core:document-paging:compileDebugKotlin \
-            :editor-core:paged-document-engine:compileDebugKotlin \
-            :editor-core:editor-analysis:compileDebugKotlin \
-            :editor-core:sora-editor:compileDebugKotlin \
-            :editor-core:editor-compose:compileDebugKotlin
+            :editor-core:document-io:compileDebugKotlin \
+            :editor-core:editor-runtime:compileDebugKotlin \
+            :editor-core:editor-presentation:compileDebugKotlin \
+            :editor-core:editor-tools:compileDebugKotlin \
+            :editor-core:editor-language:compileDebugKotlin \
+            :editor-core:editor-lsp:compileDebugKotlin \
+            :editor-core:editor-core:compileDebugKotlin \
+            :editor-core:sora-editor:compileDebugKotlin

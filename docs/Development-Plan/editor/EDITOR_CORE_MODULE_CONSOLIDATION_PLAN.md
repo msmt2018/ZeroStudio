@@ -1,9 +1,43 @@
 # ZeroStudio Editor Core 模块收敛与合并计划
 
-> 状态：架构合并计划，尚未执行模块迁移。
+> 状态：源码与 Gradle 目录聚合已提交到 `refactor/editor-core-module-consolidation`；完整构建、消费者兼容性与设备验收仍待验证。
 > 审计分支：`main`
-> 审计基准：`170c0cd5bfb203c3b1b6d94b75452a0d60ba0da7`（2026-12-12）
+> 审计基准：`cf35246e85d074b8977a4313b78b1e3ef36cb41f`（2026-12-12，迁移分支起点）
 > 目标：将 Editor Core 的 Gradle Library 收敛到 **11 个长期维护模块**，保留必要的架构边界与独立验证能力。
+
+
+## 迁移执行记录 — 2026-12-12
+
+**分支：** `refactor/editor-core-module-consolidation`  
+**最近迁移提交：** `3140133e134b26d3dd5f79e743c98abd113286fa`  
+**状态：** 代码与目录迁移已完成初步落盘，验证尚未通过/尚未执行。
+
+已执行的物理源码聚合：
+
+| 目标模块 | 已迁入来源 |
+| --- | --- |
+| `document-engine` | `document-model`、`document-storage`、`piecetable` |
+| `document-paging` | `paged-document-engine` |
+| `document-io` | `document-recovery` |
+| `editor-runtime` | `editor-model`、`editor-event`、`editor-command`、`editor-input` |
+| `editor-presentation` | `editor-layout`、`editor-viewport`、`editor-rendering`、`editor-decoration` |
+| `editor-tools` | `editor-search`、`editor-diff` |
+| `editor-language` | `editor-language-ats`、`editor-treesitter`、`editor-analysis` |
+| `editor-lsp` | `editor-lsp-model`、`editor-lsp-client` |
+| `editor-core` | 原 `editor-compose` |
+
+同时已更新活动模块 include 为 11 个目标 project，更新 Editor Core 验证工作流任务路径，并删除已被迁移取代的旧模块目录。保留 `editor-api` 与 `sora-editor`。
+
+### 尚未完成的验收项
+
+- 迁移后的 Gradle Debug/Release 编译与所有 JVM/Android 单元测试尚未取得成功结果。
+- 旧 project path / type-safe accessor 的全仓消费者检查仍需结合 CI 编译结果完成。
+- Document owner、fragment cache/lease 的职责仍保留在原 package 内；模块聚合没有代替后续 owner 迁移与唯一 lease/cache 所有权验证。
+- Grammar-Kit clean-build 自动生成、Tree-sitter Native ABI、Sora 模块既有编译问题仍需单独验证。
+- 原 Compose Host 仍是 Sora AndroidView 过渡实现，不得标记为最终原生 Compose 编辑器。
+- 100 MiB 文件 byte-for-byte、Heap/RSS、跨页编辑和真机性能验收尚未执行。
+
+因此当前只能标记为**模块源码迁移已提交，构建与运行时验收待完成**，不得将本次迁移描述为生产就绪。
 
 ## 1. 结论与模块数量口径
 
