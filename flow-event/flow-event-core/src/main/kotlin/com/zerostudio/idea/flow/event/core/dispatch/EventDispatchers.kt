@@ -15,10 +15,8 @@ import kotlinx.coroutines.sync.withPermit
  * across all callers sharing that dispatcher instance.
  */
 public object EventDispatchers {
-  private val sequentialDispatcher: EventDispatcher = SemaphoreEventDispatcher(parallelism = 1)
-
   /** Executes one handler at a time across all calls using the returned dispatcher. */
-  public fun sequential(): EventDispatcher = sequentialDispatcher
+  public fun sequential(): EventDispatcher = SemaphoreEventDispatcher(parallelism = 1)
 
   /**
    * Executes at most [parallelism] handlers concurrently.
@@ -30,8 +28,7 @@ public object EventDispatchers {
    */
   public fun concurrent(parallelism: Int): EventDispatcher {
     require(parallelism > 0) { "parallelism must be positive" }
-    return if (parallelism == 1) sequentialDispatcher
-    else SemaphoreEventDispatcher(parallelism)
+    return SemaphoreEventDispatcher(parallelism)
   }
 
   private class SemaphoreEventDispatcher(
