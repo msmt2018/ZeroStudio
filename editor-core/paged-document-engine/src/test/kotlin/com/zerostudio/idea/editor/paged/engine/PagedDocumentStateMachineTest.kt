@@ -144,16 +144,33 @@ class PagedDocumentStateMachineTest {
   }
 
   @Test
-  fun emptyWindowRequestIsRejected() {
-    val machine = PagedDocumentStateMachine()
-    val attaching = machine.beginAttach(DocumentId("empty-window"))
-    machine.completeAttach(attaching.generation, DocumentVersion(1L), 10L, 1L)
+  fun emptyWindowRequestIsAllowedOnlyForEmptyDocument() {
+    val nonEmpty = PagedDocumentStateMachine()
+    val nonEmptyAttach = nonEmpty.beginAttach(DocumentId("non-empty-window"))
+    nonEmpty.completeAttach(nonEmptyAttach.generation, DocumentVersion(1L), 10L, 1L)
     assertThrows(IllegalArgumentException::class.java) {
-      machine.beginWindowRead(
-        attaching.generation,
+      nonEmpty.beginWindowRead(
+        nonEmptyAttach.generation,
         TextRange(TextOffset(4L), TextOffset(4L)),
       )
     }
+
+    val empty = PagedDocumentStateMachine()
+    val emptyAttach = empty.beginAttach(DocumentId("empty-document"))
+    empty.completeAttach(emptyAttach.generation, DocumentVersion(1L), 0L, 1L)
+    val emptyRange = TextRange(TextOffset(0L), TextOffset(0L))
+    empty.beginWindowRead(emptyAttach.generation, emptyRange)
+    assertTrue(
+      empty.completeWindowRead(
+        emptyAttach.generation,
+        DocumentVersion(1L),
+        emptyRange,
+        isComplete = true,
+      ),
+    )
+    val ready = empty.state() as PagedDocumentEngineState.Ready
+    assertEquals(emptyRange, ready.visibleRange)
+    assertEquals(true, ready.visibleRangeComplete)
   }
 
   private fun assertThrowsClosed(block: () -> Unit) {
