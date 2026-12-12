@@ -825,7 +825,10 @@ Core 包含 `api`、`model`、`scope`、`stream`、`delivery`、`dispatch`、`su
 - Run #344（commit `38def812`）已完成但失败于 `:flow-event:flow-event-core:compileTestKotlin`，生产 `compileKotlin` 与 jar 已成功。测试编译暴露多处测试/API 版本漂移：EventMetadata 的 typed origin/version 断言、ChannelEventStream 的 capacity/undelivered callback 入口、StateEventStream 的 state 别名、EventValidation 的 payload/metadata 独立校验，以及 EventSubscriptionTest 仍使用旧 subscribe/registry/dispatcher API。失败未进入测试执行。
 - 当前分支已补齐生产 API 中合理且不改变核心语义的入口：EventMetadata.origin 是 source 的类型化视图；ChannelEventStream 支持 BufferPolicy 与 capacity 构造并透传 onUndeliveredElement；StateEventStream.state 作为 flow 的只读别名；EventValidation 拆分 validatePayload/validateMetadata 并由 validate 统一组合。EventVersion 与 schemaVersion 保持不同语义，不将 topic schema 错当作领域状态修订号。
 - 已将 EventMetadataTest 与 EventSubscriptionTest 改为当前 API 语义，并修正 ChannelEventStreamTest 的回调类型歧义。以上修复尚未获得新 head 的 CI 结果，不得标记 BUILD/UNIT_TEST 通过。
-- Core Verification Run #489（head `f0625f89`）已通过生产与测试源码编译并运行 117 项测试，5 项失败：`InMemoryEventBusContractTest.closeReleasesPublisherSuspendedBySlowCollector`、`InMemoryEventBusContractTest.closeReleasesUpstreamWithoutCancellingCallerOwnedHandler`、`InMemoryEventBusTest.closingBusUnblocksPublisherSuspendedByFullPartitionBuffer`、`EventValidationTest.rejectsMetadataWithDifferentTopicSchemaVersion`、`EventValidationTest.rejectsMetadataWithDifferentSchemaVersion`。关闭/背压测试暴露了对 rendezvous 下游发送与 SharedFlow 缓冲区的容量建模错误；旧关闭测试还错误地要求 bus close 结束调用方拥有的 handler Job。schema 测试失败是诊断字符串不符合既有契约。本轮修正测试负载顺序、调用方 Job 所有权断言和 schema 诊断用语。旧 Core Verification #322/#340/#344 失败记录保留为历史证据；只有最新分支 head 的 `:flow-event:flow-event-core:test` 与 `:flow-event:flow-event-core:check` 全部成功，才能关闭 P1 Core 验收。
+- Core Verification Run #48962877122（head `f4153022`）已通过生产与测试源码编译并执行 115 项测试，剩余 2 项关闭/背压测试失败：`InMemoryEventBusContractTest.closeReleasesPublisherSuspendedBySlowCollector` 与 `InMemoryEventBusTest.closingBusUnblocksPublisherSuspendedByFullPartitionBuffer`。此前 5 项失败中的 schema 诊断断言已通过，关闭问题仍未解决。
+- 复核发现关闭仅依赖挂起发布者选择 `closedSignal` 与 SharedFlow emission 竞速，未对分区当前正在执行的 emitter Job 建立直接的 shutdown 控制路径。已修改 `internal/InMemoryEventBus.kt`：每个分区记录唯一的 in-flight emitter（发布由 `publishMutex` 串行化）；close 先完成 close signal，再直接取消 emitter；发布端仅在确认分区已关闭时将该子任务取消转换为 `CLOSED`，调用者主动取消仍原样传播；在 emitter 完全停止前不释放 publish mutex。该变更已提交为 `d008376a`，等待最新 CI 验证。
+- `SubscriptionRegistry.forEachMatchingSuspending` 与 `InMemoryEventBus.publishInternal` 已改为直接遍历不可变路由快照，去除每次 publish 构造匹配分区临时 `ArrayList` 的分配；快照期间允许 action 挂起但不持有 Registry writer lock。新增测试覆盖挂起遍历期间并发注销时本次 dispatch 保留原快照、下一次 dispatch 采用新快照。该路径仍需压力测试验证延迟与分配表现，当前不宣称量化性能提升。
+- 当前最新分支 head 为 `d008376a`，Run #48962877122 仅验证其前一 head `f4153022`，结果失败；新 head 的完整 `:flow-event:flow-event-core:test` 与 `:flow-event:flow-event-core:check` 尚待执行。旧 Core Verification #322/#340/#344 失败记录保留为历史证据；只有最新分支 head 的所有必需任务成功，才能关闭 P1 Core 验收。
 
 ### 13.4 旧事件系统与迁移现状
 
@@ -837,7 +840,7 @@ Core 包含 `api`、`model`、`scope`、`stream`、`delivery`、`dispatch`、`su
 
 ### 13.5 下一步顺序
 
-1. 修复 Run #489 暴露的关闭/背压测试场景与 schema 诊断契约，并在同一 PR #631 分支重新运行完整 Core test/check。
+1. 验证 `d008376a` 的 emitter shutdown 取消路径，确保慢消费者、满缓冲、并发 close、调用者取消和 caller-owned handler 生命周期契约全部通过；在同一 PR #631 分支重新运行完整 Core test/check。
 2. Core 全绿后继续并发 close、Channel close/cancel/drain、多分区 tryPublish 部分接纳、异常/取消竞态和长时压力测试；任何失败继续在同一 `feat/flow-event-production` 分支修复，不创建第二个分支或 PR。
 3. Core 全绿后继续 P1 的并发 close、Channel close/cancel/drain、多分区 tryPublish 部分接纳、异常/取消竞态和长时压力测试；补充基于真实吞吐、分配量、P95/P99 延迟的 benchmark，不能用估算替代测量。
 4. 完成 P0 本地全仓扫描、注解处理器/generated source 核验、生产者/订阅者逐调用点生命周期审查与构建基线。
