@@ -24,18 +24,20 @@ import com.zerostudio.idea.flow.event.core.subscription.SubscriptionRegistry
 import com.zerostudio.idea.flow.event.core.util.EventValidation
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.buffer
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.selects.select
@@ -63,6 +65,11 @@ public class InMemoryEventBus(
   public constructor(options: EventDeliveryOptions) : this(options.toInMemoryBufferPolicy())
 
   private val lock = Any()
+  /**
+   * Owns suspended SharedFlow emitters independently from publisher Jobs. Closing the bus
+   * cancels this parent without cancelling caller-owned publisher or collector Jobs.
+   */
+  private val emissionOwner = SupervisorJob()
   private var closed: Boolean = false
   private val schemas = HashMap<String, TopicSchema>()
   private val topicPartitionCounts = HashMap<String, Int>()
@@ -416,32 +423,38 @@ public class InMemoryEventBus(
     if (acceptedImmediately) return true
     if (stream.closedSignal.isCompleted) return false
 
-    return coroutineScope {
-      if (stream.closedSignal.isCompleted) return@coroutineScope false
-      val emission = async(start = CoroutineStart.UNDISPATCHED) {
-        stream.events.emit(envelope)
-        true
-      }
-      stream.activeEmission = emission
-      // Close may have completed between the initial check and publishing the child Job.
-      if (stream.closedSignal.isCompleted) emission.cancel()
+    if (stream.closedSignal.isCompleted) return false
+
+    // The emitter belongs to the bus lifetime, not the publisher Job. A child of a local
+    // coroutineScope would make that scope wait for SharedFlow.emit to finish even after close
+    // selected the shutdown signal. The bus-owned SupervisorJob lets close release publishers
+    // immediately while still cancelling every in-flight emitter.
+    val emitterScope = CoroutineScope(currentCoroutineContext().minusKey(Job) + emissionOwner)
+    val emission = emitterScope.async(start = CoroutineStart.UNDISPATCHED) {
+      stream.events.emit(envelope)
+      true
+    }
+    stream.activeEmission = emission
+    // Close may race between the state check and registration of the active emitter.
+    if (stream.closedSignal.isCompleted) emission.cancel()
+    try {
       try {
-        try {
-          select {
-            stream.closedSignal.onAwait { false }
-            emission.onAwait { it }
-          }
-        } catch (cancelled: CancellationException) {
-          // close() explicitly cancels the in-flight SharedFlow emitter to guarantee prompt
-          // shutdown even when the select continuation is queued behind a slow collector.
-          // Preserve normal structured cancellation when the caller, rather than the bus, cancels.
-          if (!stream.closedSignal.isCompleted) throw cancelled
-          false
+        select {
+          stream.closedSignal.onAwait { false }
+          emission.onAwait { it }
         }
-      } finally {
-        if (stream.activeEmission === emission) stream.activeEmission = null
-        // Do not release the partition publish mutex until the SharedFlow emitter has stopped.
-        if (!emission.isCompleted) emission.cancelAndJoin()
+      } catch (cancelled: CancellationException) {
+        // Only bus shutdown is translated to CLOSED. Publisher cancellation remains observable.
+        if (!stream.closedSignal.isCompleted) throw cancelled
+        false
+      }
+    } finally {
+      if (stream.activeEmission === emission) stream.activeEmission = null
+      if (!emission.isCompleted) {
+        emission.cancel()
+        // On shutdown the bus owner has already cancelled the emitter. Do not join it here:
+        // SharedFlow's suspended emitter must not keep the caller's publish mutex or Job alive.
+        if (!stream.closedSignal.isCompleted) emission.cancelAndJoin()
       }
     }
   }
