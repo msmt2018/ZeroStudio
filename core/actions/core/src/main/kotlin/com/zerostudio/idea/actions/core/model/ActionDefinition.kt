@@ -38,9 +38,9 @@ class ActionDefinition(
   val destructive: Boolean = false,
   val requiresConfirmation: Boolean = false,
   val supportsShortcut: Boolean = true,
-  shortcuts: Collection<Shortcut> = emptyList(),
   val supportsCommandPalette: Boolean = true,
   val presentationOverride: ActionPresentationOverride? = null,
+  shortcuts: Collection<Shortcut> = emptyList(),
 ) {
   val keywords: List<String> =
     Collections.unmodifiableList(keywords.map(String::trim).filter(String::isNotEmpty).distinct())
