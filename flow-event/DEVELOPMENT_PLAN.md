@@ -642,16 +642,17 @@ tests/
 
 ### 7.7 flow-event-benchmark
 
+当前已实现的 JVM 基准源码：
+
 ```text
-EventPublishBenchmark.kt
-EventFanOutBenchmark.kt
-EventLatencyBenchmark.kt
-EditorChangeBenchmark.kt
-EventMemoryBenchmark.kt
-BackpressureBenchmark.kt
-SubscriptionBenchmark.kt
-ConcurrentPublishBenchmark.kt
+src/main/java/com/zerostudio/idea/flow/event/benchmark/
+  [x] SubscriptionRegistryBenchmark.java
+      # JMH：不可变路由快照 dispatch 与 register/unregister 快照重建
+build.gradle.kts
+  [x] 独立 JMH 运行入口（jmh task）；不进入普通 APK runtime
 ```
+
+待补充的基准源码（未实现，不计入完成度）：端到端 publish/receive、scope fan-out、P50/P95/P99 延迟、取消延迟、SharedFlow 慢消费者/背压、订阅规模与分区规模、分配率/GC。当前基准只隔离测量 SubscriptionRegistry，不代表 EventBus 端到端吞吐或 Android 设备性能。
 
 指标：吞吐量、publish/receive/process latency、P50/P95/P99、分配量、GC、内存、丢弃数、队列深度、取消延迟。区分发布成功、消费者接收和业务处理完成。先测目标设备 baseline，再定义预算，不凭空设阈值。
 
@@ -735,7 +736,7 @@ include(
 - 优先使用仓库现有 Version Catalog 和 Convention Plugins。
 - core/contracts/editor 核心/testing 优先 Kotlin/JVM + java-library。
 - android/runtime/diagnostics 按实际 Android API 使用情况选择 Android Library 或 JVM。
-- benchmark 使用仓库现有 Android Benchmark 配置。
+- Core JVM microbenchmark 使用仓库 Version Catalog 已有 JMH 1.37；Android 端性能测量后续再使用 AndroidX Benchmark。Benchmark 模块不进入普通 app runtime。
 - 不重复硬编码 Kotlin、Coroutines、Lifecycle、Compose、AGP 版本。
 - 以仓库当前 Gradle、SDK 和插件约定为准，创建模块前检查根 settings、libs.versions.toml、build-logic/convention plugins。
 - 测试与 benchmark 不能成为普通 app 的 runtime 依赖。
