@@ -3,7 +3,6 @@ package com.zerostudio.idea.actions.compose
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertDoesNotExist
 import androidx.compose.ui.test.assertExists
@@ -105,6 +104,32 @@ class ActionContextMenuTemplateTest {
             assertEquals(1, dispatched)
             assertEquals(0, dismissed)
         }
+    }
+
+    @Test
+    fun tabTemplateFiltersActionsToTabSurface() {
+        var dispatched = 0
+        val snapshot = snapshot(
+            action("tab.close", "Close tab", ActionSurface.CONTEXT_MENU, ActionSurface.TAB),
+            action("file.rename", "Rename file", ActionSurface.CONTEXT_MENU, ActionSurface.FILE_TREE),
+        )
+
+        composeRule.setContent {
+            MaterialTheme {
+                ContextMenuTemplate(
+                    snapshot = snapshot,
+                    kind = ContextMenuTemplateKind.TAB,
+                    expanded = true,
+                    onDismissRequest = {},
+                    onAction = { dispatched++ },
+                    content = { Box { Text("Tab target") } },
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Close tab").assertExists().performClick()
+        composeRule.onNodeWithText("Rename file").assertDoesNotExist()
+        composeRule.runOnIdle { assertEquals(1, dispatched) }
     }
 
     private fun action(id: String, title: String, vararg surfaces: ActionSurface) =
