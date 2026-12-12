@@ -6,11 +6,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import com.zerostudio.idea.actions.core.model.ActionId
+import com.zerostudio.idea.actions.core.shortcut.ShortcutBinding
 import com.zerostudio.idea.actions.core.shortcut.ShortcutRegistrySnapshot
 import com.zerostudio.idea.actions.core.shortcut.ShortcutScope
 import com.zerostudio.idea.actions.core.shortcut.ShortcutSequenceMatch
@@ -23,13 +25,16 @@ import kotlinx.coroutines.launch
 /**
  * Installs a scope-aware hardware shortcut sequence handler on a Compose focus host.
  *
- * The caller owns focus placement and dispatch. The handler only resolves immutable registry
- * snapshots and emits ActionIds; business handlers are never invoked from key-event callbacks.
- * Chords are consumed only when the current prefix is registered. Registry revision or scope
- * changes invalidate pending sequences so an old binding cannot fire after reconfiguration.
+ * The caller owns focus placement and dispatch. This handler resolves immutable registry snapshots
+ * and emits ActionIds; business handlers are never invoked from key-event callbacks. A key that
+ * breaks an active chord first commits any deferred exact-match fallback, then is resolved as a
+ * fresh root stroke so unrelated typing and independent shortcuts are not swallowed.
  *
- * [sequenceTimeoutMillis] is the maximum interval between strokes, and also the delay before a
- * complete binding that has longer continuations is dispatched as its fallback.
+ * Registry revision or active-scope changes invalidate pending sequences. A complete binding that
+ * also has longer continuations is dispatched only when its chord timeout expires or the next
+ * stroke fails to extend that sequence.
+ *
+ * [sequenceTimeoutMillis] is the maximum interval between strokes and the deferred fallback delay.
  */
 @Composable
 fun Modifier.actionShortcutHandler(
@@ -41,12 +46,16 @@ fun Modifier.actionShortcutHandler(
     require(sequenceTimeoutMillis > 0L) { "sequenceTimeoutMillis must be positive" }
 
     val resolver = remember { ShortcutSequenceResolver() }
-    val scope = rememberCoroutineScope()
-    val latestOnAction by androidx.compose.runtime.rememberUpdatedState(onAction)
-    val latestSnapshot by androidx.compose.runtime.rememberUpdatedState(registrySnapshot)
-    val latestScope by androidx.compose.runtime.rememberUpdatedState(activeScope)
+    val coroutineScope = rememberCoroutineScope()
+    val latestOnAction by rememberUpdatedState(onAction)
+    val latestSnapshot by rememberUpdatedState(registrySnapshot)
+    val latestScope by rememberUpdatedState(activeScope)
+
     var enteredStrokes by remember(registrySnapshot.revision, activeScope) {
         mutableStateOf<List<ShortcutStroke>>(emptyList())
+    }
+    var pendingFallback by remember(registrySnapshot.revision, activeScope) {
+        mutableStateOf<ShortcutBinding?>(null)
     }
     var timeoutJob by remember(registrySnapshot.revision, activeScope) {
         mutableStateOf<Job?>(null)
@@ -56,62 +65,88 @@ fun Modifier.actionShortcutHandler(
         timeoutJob?.cancel()
         timeoutJob = null
         enteredStrokes = emptyList()
+        pendingFallback = null
+    }
+
+    fun scheduleTimeout(fallbackActionId: ActionId?) {
+        timeoutJob?.cancel()
+        val scheduledRevision = registrySnapshot.revision
+        timeoutJob = coroutineScope.launch {
+            delay(sequenceTimeoutMillis)
+            if (latestSnapshot.revision == scheduledRevision && latestScope == activeScope) {
+                fallbackActionId?.let(latestOnAction)
+            }
+            enteredStrokes = emptyList()
+            pendingFallback = null
+            timeoutJob = null
+        }
+    }
+
+    fun processMatch(
+        match: ShortcutSequenceMatch,
+        candidate: List<ShortcutStroke>,
+    ): Boolean = when (match) {
+        ShortcutSequenceMatch.NoMatch -> {
+            timeoutJob?.cancel()
+            timeoutJob = null
+            enteredStrokes = emptyList()
+            pendingFallback = null
+            false
+        }
+
+        is ShortcutSequenceMatch.Prefix -> {
+            enteredStrokes = candidate
+            pendingFallback = null
+            scheduleTimeout(fallbackActionId = null)
+            true
+        }
+
+        is ShortcutSequenceMatch.Deferred -> {
+            enteredStrokes = candidate
+            pendingFallback = match.fallback
+            scheduleTimeout(fallbackActionId = match.fallback.actionId)
+            true
+        }
+
+        is ShortcutSequenceMatch.Complete -> {
+            timeoutJob?.cancel()
+            timeoutJob = null
+            enteredStrokes = emptyList()
+            pendingFallback = null
+            latestOnAction(match.binding.actionId)
+            true
+        }
+
+        is ShortcutSequenceMatch.Conflict -> {
+            timeoutJob?.cancel()
+            timeoutJob = null
+            enteredStrokes = emptyList()
+            pendingFallback = null
+            true
+        }
     }
 
     return onPreviewKeyEvent { composeEvent: KeyEvent ->
-        val nativeEvent = composeEvent.nativeKeyEvent
-        val stroke = AndroidShortcutKeyMapper.map(nativeEvent) ?: return@onPreviewKeyEvent false
+        val stroke = AndroidShortcutKeyMapper.map(composeEvent.nativeKeyEvent)
+            ?: return@onPreviewKeyEvent false
         val candidate = enteredStrokes + stroke
         val match = resolver.resolve(registrySnapshot, candidate, activeScope)
 
-        when (match) {
-            ShortcutSequenceMatch.NoMatch -> {
-                timeoutJob?.cancel()
-                timeoutJob = null
-                enteredStrokes = emptyList()
-                false
-            }
+        if (match == ShortcutSequenceMatch.NoMatch && enteredStrokes.isNotEmpty()) {
+            val fallbackActionId = pendingFallback?.actionId
+            timeoutJob?.cancel()
+            timeoutJob = null
+            enteredStrokes = emptyList()
+            pendingFallback = null
+            fallbackActionId?.let(latestOnAction)
 
-            is ShortcutSequenceMatch.Prefix -> {
-                enteredStrokes = candidate
-                timeoutJob?.cancel()
-                timeoutJob = scope.launch {
-                    delay(sequenceTimeoutMillis)
-                    enteredStrokes = emptyList()
-                    timeoutJob = null
-                }
-                true
-            }
-
-            is ShortcutSequenceMatch.Deferred -> {
-                enteredStrokes = candidate
-                timeoutJob?.cancel()
-                val scheduledRevision = registrySnapshot.revision
-                timeoutJob = scope.launch {
-                    delay(sequenceTimeoutMillis)
-                    if (latestSnapshot.revision == scheduledRevision && latestScope == activeScope) {
-                        latestOnAction(match.fallback.actionId)
-                    }
-                    enteredStrokes = emptyList()
-                    timeoutJob = null
-                }
-                true
-            }
-
-            is ShortcutSequenceMatch.Complete -> {
-                timeoutJob?.cancel()
-                timeoutJob = null
-                enteredStrokes = emptyList()
-                latestOnAction(match.binding.actionId)
-                true
-            }
-
-            is ShortcutSequenceMatch.Conflict -> {
-                timeoutJob?.cancel()
-                timeoutJob = null
-                enteredStrokes = emptyList()
-                true
-            }
+            val rootCandidate = listOf(stroke)
+            processMatch(
+                resolver.resolve(registrySnapshot, rootCandidate, activeScope),
+                rootCandidate,
+            )
+        } else {
+            processMatch(match, candidate)
         }
     }
 }
