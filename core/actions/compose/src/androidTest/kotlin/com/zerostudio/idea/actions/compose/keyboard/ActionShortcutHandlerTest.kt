@@ -42,7 +42,7 @@ class ActionShortcutHandlerTest {
                 Modifier
                     .testTag("shortcut-focus-host")
                     .focusable()
-                    .actionShortcutHandler(snapshot, scope) { observed.value = it },
+                    .actionShortcutHandler(snapshot, scope, onAction = { observed.value = it }),
             )
         }
 
