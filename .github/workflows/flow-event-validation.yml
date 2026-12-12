@@ -59,4 +59,5 @@ jobs:
             :flow-event:flow-event-runtime:test \
             :flow-event:flow-event-android:compileDebugKotlin \
             :flow-event:flow-event-core:check \
+            :flow-event:flow-event-benchmark:test \
             :flow-event:flow-event-benchmark:classes
