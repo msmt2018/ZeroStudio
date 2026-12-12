@@ -11,11 +11,12 @@ class AndroidShortcutKeyMapperTest {
     @Test
     fun mapsLetterAndNormalizedCtrlShiftModifiers() {
         val event = KeyEvent(
+            0L,
+            0L,
             KeyEvent.ACTION_DOWN,
             KeyEvent.KEYCODE_C,
             0,
             KeyEvent.META_CTRL_ON or KeyEvent.META_SHIFT_ON,
-            0,
         )
 
         val stroke = AndroidShortcutKeyMapper.map(event)
