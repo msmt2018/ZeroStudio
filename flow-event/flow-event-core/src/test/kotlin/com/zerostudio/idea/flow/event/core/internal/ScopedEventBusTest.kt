@@ -13,6 +13,7 @@ import com.zerostudio.idea.flow.event.core.scope.EventScopeType
 import com.zerostudio.idea.flow.event.core.subscription.SubscriptionOptions
 import com.zerostudio.idea.flow.event.core.subscription.subscribeIn
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelAndJoin
@@ -211,6 +212,97 @@ class ScopedEventBusTest {
     ownerJob.cancelAndJoin()
     awaitPartitions(bus, 0)
     bus.close()
+  }
+
+
+  @Test
+  fun closeDuringSuspendedScopedFanOutReportsAcceptedAndClosedPartitions() = runBlocking {
+    val bus = InMemoryEventBus(BufferPolicy(capacity = 1))
+    val topic = EventTopic.of<Signal>("scoped.delivery.close-partial")
+    val workspace = scope("workspace-close-partial", EventScopeType.WORKSPACE)
+    val project = scope("project-close-partial", EventScopeType.PROJECT, workspace)
+    val ownerJob = SupervisorJob(coroutineContext[kotlinx.coroutines.Job])
+    val ownerScope = CoroutineScope(coroutineContext + ownerJob)
+    val slowStarted = CompletableDeferred<Unit>()
+    val releaseSlow = CompletableDeferred<Unit>()
+    val fastReceived = Channel<Int>(capacity = 8)
+
+    val slow = bus.subscribeIn(
+      topic = topic,
+      subscriptionScope = workspace,
+      mode = EventScopeMatcher.Mode.SELF_AND_DESCENDANTS,
+      ownerScope = ownerScope,
+      options = SubscriptionOptions(),
+    ) { envelope ->
+      if (envelope.payload.value == 1) {
+        slowStarted.complete(Unit)
+        releaseSlow.await()
+      }
+    }
+    val fast = bus.subscribeIn(
+      topic = topic,
+      subscriptionScope = project,
+      ownerScope = ownerScope,
+    ) { envelope ->
+      fastReceived.send(envelope.payload.value)
+    }
+    awaitSubscribers(
+      bus, topic,
+      workspace to EventScopeMatcher.Mode.SELF_AND_DESCENDANTS,
+      project to EventScopeMatcher.Mode.EXACT,
+    )
+
+    assertEquals(
+      ScopedDeliveryResult.Accepted(2),
+      bus.publishScoped(topic, Signal(1), project, metadata(project.id)),
+    )
+    slowStarted.await()
+    assertEquals(1, withTimeout(2_000) { fastReceived.receive() })
+
+    var nextValue = 2
+    var saturated = false
+    repeat(8) {
+      if (!saturated) {
+        val result = bus.tryPublishScoped(topic, Signal(nextValue), project, metadata(project.id))
+        assertTrue(
+          "Unexpected scoped admission result while filling the slow partition: $result",
+          result == ScopedDeliveryResult.Accepted(2) ||
+            result == ScopedDeliveryResult.PartiallyAccepted(
+              acceptedSubscriberCount = 1,
+              rejectedPartitionCount = 1,
+              rejectionReason = RejectionReason.BUFFER_FULL,
+            ),
+        )
+        assertEquals(nextValue, withTimeout(2_000) { fastReceived.receive() })
+        saturated = result is ScopedDeliveryResult.PartiallyAccepted
+        nextValue++
+      }
+    }
+    assertTrue("The slow partition must reach its bounded capacity", saturated)
+
+    val blockedResult = CompletableDeferred<ScopedDeliveryResult>()
+    val blockedPublisher = launch(start = CoroutineStart.UNDISPATCHED) {
+      blockedResult.complete(
+        bus.publishScoped(topic, Signal(nextValue), project, metadata(project.id)),
+      )
+    }
+    assertEquals(nextValue, withTimeout(2_000) { fastReceived.receive() })
+    assertTrue("The publisher must now be suspended on the slow partition", blockedPublisher.isActive)
+
+    bus.close()
+    assertEquals(
+      ScopedDeliveryResult.PartiallyAccepted(
+        acceptedSubscriberCount = 1,
+        rejectedPartitionCount = 1,
+        rejectionReason = RejectionReason.CLOSED,
+      ),
+      withTimeout(2_000) { blockedResult.await() },
+    )
+
+    releaseSlow.complete(Unit)
+    slow.cancelAndJoin()
+    fast.cancelAndJoin()
+    ownerJob.cancelAndJoin()
   }
 
   private suspend fun awaitSubscribers(
