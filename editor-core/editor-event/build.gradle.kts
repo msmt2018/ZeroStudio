@@ -8,3 +8,9 @@ plugins {
 android {
   namespace = "${BuildConfig.packageName}.editorcore.editor.event"
 }
+
+dependencies {
+  api(project(":editor-core:editor-api"))
+  api(project(":flow-event:flow-event-core"))
+  testImplementation(libs.tests.junit)
+}
