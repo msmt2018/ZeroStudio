@@ -178,6 +178,7 @@ include(
     ":editor-core:document-io",
     ":editor-core:document-model",
     ":editor-core:document-paging",
+    ":editor-core:paged-document-engine",
     ":editor-core:document-recovery",
     ":editor-core:document-storage",
     ":editor-core:editor-analysis",
