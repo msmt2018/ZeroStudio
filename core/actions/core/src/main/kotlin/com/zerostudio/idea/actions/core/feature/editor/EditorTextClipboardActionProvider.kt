@@ -100,7 +100,7 @@ class EditorTextClipboardActionProvider(
     listOf(
       ClipboardActionHandler(
         definition = definition(
-          id = COPY_ID,
+          id = EditorActionIds.COPY,
           title = "Copy",
           iconKey = "system.content-copy",
           order = 10,
@@ -115,7 +115,7 @@ class EditorTextClipboardActionProvider(
       ),
       ClipboardActionHandler(
         definition = definition(
-          id = CUT_ID,
+          id = EditorActionIds.CUT,
           title = "Cut",
           iconKey = "system.content-cut",
           order = 20,
@@ -130,7 +130,7 @@ class EditorTextClipboardActionProvider(
       ),
       ClipboardActionHandler(
         definition = definition(
-          id = PASTE_ID,
+          id = EditorActionIds.PASTE,
           title = "Paste",
           iconKey = "system.content-paste",
           order = 30,
@@ -211,10 +211,6 @@ class EditorTextClipboardActionProvider(
 
   private companion object {
     val PROVIDER_ID = ActionProviderId("ide.editor.text.clipboard")
-    val GROUP_ID = ActionGroupId("ide.editor.text.clipboard")
-    val COPY_ID = ActionId("ide.editor.code.text.copy")
-    val CUT_ID = ActionId("ide.editor.code.text.cut")
-    val PASTE_ID = ActionId("ide.editor.code.text.paste")
 
     fun definition(
       id: ActionId,
