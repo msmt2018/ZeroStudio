@@ -1,6 +1,5 @@
 package com.zerostudio.idea.editor.presentation.layout
 
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextMeasurer
@@ -300,8 +299,7 @@ class TextLayoutEngine(
     for (line in wrapped) {
       // Context overlap is for shaping only. The segment whose core contains the visual
       // fragment's leading offset owns that fragment, preventing duplicate rows.
-      val ownsStart = line.startUtf16 >= coreStart &&
-        (line.startUtf16 < coreEnd || (line.startUtf16 == coreEnd && coreEnd == sourceStartColumn + segmentText.length))
+      val ownsStart = line.startUtf16 >= coreStart && line.startUtf16 < coreEnd
       if (!ownsStart) continue
 
       val startColumn = line.startUtf16
