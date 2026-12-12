@@ -16,6 +16,7 @@ on:
       - main
     paths:
       - "core/actions/**"
+      - "editor-core/editor-runtime/**"
       - "settings.gradle.kts"
       - "gradle/libs.versions.toml"
       - "composite-builds/build-logic/**"
