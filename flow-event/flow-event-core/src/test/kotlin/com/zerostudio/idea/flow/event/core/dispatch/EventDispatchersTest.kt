@@ -1,0 +1,117 @@
+package com.zerostudio.idea.flow.event.core.dispatch
+
+import com.zerostudio.idea.flow.event.core.api.Event
+import com.zerostudio.idea.flow.event.core.model.EventEnvelope
+import com.zerostudio.idea.flow.event.core.model.EventMetadata
+import com.zerostudio.idea.flow.event.core.model.ScopeId
+import java.util.concurrent.atomic.AtomicInteger
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class EventDispatchersTest {
+  @Test
+  fun sequentialDispatcherReturnsSuccessfulOutcome() = runBlocking {
+    val envelope = envelope()
+    var handled = false
+
+    val result = EventDispatchers.sequential().dispatch(envelope) {
+      handled = true
+    }
+
+    assertTrue(handled)
+    assertTrue(result is EventDispatchResult.Dispatched)
+    assertEquals(envelope.topicId, result.topicId)
+    assertEquals(envelope.metadata.eventId, result.eventId)
+  }
+
+  @Test
+  fun handlerExceptionIsReturnedAsFailureWithoutLosingEventIdentity() = runBlocking {
+    val envelope = envelope()
+    val failure = IllegalStateException("handler failed")
+
+    val result = EventDispatchers.sequential().dispatch(envelope) {
+      throw failure
+    }
+
+    assertTrue(result is EventDispatchResult.Failed)
+    result as EventDispatchResult.Failed
+    assertSame(failure, result.cause)
+    assertEquals(envelope.topicId, result.topicId)
+    assertEquals(envelope.metadata.eventId, result.eventId)
+  }
+
+  @Test
+  fun cancellationIsPropagatedInsteadOfConvertedToFailure() = runBlocking {
+    val cancellation = CancellationException("consumer cancelled")
+    var observed: CancellationException? = null
+
+    try {
+      EventDispatchers.sequential().dispatch(envelope()) {
+        throw cancellation
+      }
+    } catch (failure: CancellationException) {
+      observed = failure
+    }
+
+    assertSame(cancellation, observed)
+  }
+
+  @Test
+  fun concurrentDispatcherNeverExceedsConfiguredParallelism() = runBlocking {
+    val dispatcher = EventDispatchers.concurrent(parallelism = 3)
+    val active = AtomicInteger()
+    val maximum = AtomicInteger()
+    val jobs = List(12) {
+      async {
+        dispatcher.dispatch(envelope(it)) {
+          val now = active.incrementAndGet()
+          maximum.updateAndGet { previous -> maxOf(previous, now) }
+          try {
+            delay(10)
+          } finally {
+            active.decrementAndGet()
+          }
+        }
+      }
+    }
+
+    val results = jobs.map { it.await() }
+
+    assertEquals(12, results.count { it is EventDispatchResult.Dispatched })
+    assertTrue(maximum.get() in 2..3)
+    assertEquals(0, active.get())
+  }
+
+  @Test
+  fun concurrentDispatcherRejectsNonPositiveParallelism() {
+    try {
+      EventDispatchers.concurrent(0)
+      throw AssertionError("Expected IllegalArgumentException")
+    } catch (_: IllegalArgumentException) {
+      // Expected.
+    }
+  }
+
+  @Test
+  fun onePermitConcurrentDispatcherReusesSequentialImplementation() {
+    assertSame(EventDispatchers.sequential(), EventDispatchers.concurrent(1))
+  }
+
+  private fun envelope(value: Int = 1): EventEnvelope<TestEvent> =
+    EventEnvelope(
+      topicId = "test.dispatch",
+      metadata = EventMetadata(
+        source = "EventDispatchersTest",
+        scopeId = ScopeId("test"),
+      ),
+      payload = TestEvent(value),
+    )
+
+  private data class TestEvent(val value: Int) : Event
+}
