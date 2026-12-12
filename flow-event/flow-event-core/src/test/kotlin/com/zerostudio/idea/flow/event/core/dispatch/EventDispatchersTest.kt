@@ -127,8 +127,26 @@ class EventDispatchersTest {
   }
 
   @Test
-  fun onePermitConcurrentDispatcherReusesSequentialImplementation() {
-    assertSame(EventDispatchers.sequential(), EventDispatchers.concurrent(1))
+  fun onePermitConcurrentDispatcherSerializesCalls() = runBlocking {
+    val dispatcher = EventDispatchers.concurrent(parallelism = 1)
+    val active = AtomicInteger()
+    val maximum = AtomicInteger()
+    val jobs = List(6) {
+      async {
+        dispatcher.dispatch(envelope(it)) {
+          val now = active.incrementAndGet()
+          maximum.updateAndGet { previous -> maxOf(previous, now) }
+          try {
+            delay(5)
+          } finally {
+            active.decrementAndGet()
+          }
+        }
+      }
+    }
+
+    jobs.forEach { it.await() }
+    assertEquals(1, maximum.get())
   }
 
   private fun envelope(value: Int = 1): EventEnvelope<TestEvent> =
