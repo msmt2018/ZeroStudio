@@ -427,3 +427,12 @@ Material 3 组件和模板不是附带样式任务，而是 Compose Renderer 的
 - Tree 与动态分页解析使用锁内捕获的不可变 registry snapshots，锁外执行 suspend resolver；关闭后拒绝新操作，已启动解析按捕获快照完成。close 幂等并释放 Provider、DynamicGroup、Shortcut、State、Resolver cache 和 Action Registry。
 - 新增 `ActionRuntimeTest.kt`，覆盖 Provider 注册/注销、ActionState 清理、关闭幂等性、关闭后拒绝注册及 ActionTree 解析。当前尚未取得本次 HEAD 的 CI 结果，不标记测试通过。
 - **未完成边界：** Actions Core Runtime 并非 Editor Runtime。`editor-core/editor-core` 仍没有已核验的 `EditorRuntime` / `EditorModuleGraph` 接线；Clipboard/Selection Gateway、真实 Editor Context、TaskOwner 生命周期、Compose Renderer/ActionInvoker 页面订阅仍待完成。不得把本次 Core composition root 记为 Phase 8 完成。
+
+
+### Phase 8 增量记录：Runtime mutable-state ownership hardening（2026-12-12）
+
+- 收紧 `ActionRuntime` 的封装边界：ActionRegistry、ActionStateStore、ActionTaskRegistry、ActionTreeResolver 均作为 Runtime 私有实现细节；宿主读取只读的 Action/ActionState/Task snapshots，通过 Runtime 方法发布状态。防止宿主绕过生命周期锁修改内部状态。
+- `publishActionState` 强制要求 Action 仍在当前 Registry 注册；Context invalidation 同时清理状态和 Tree Resolver 缓存。快捷键注册及快照访问受 Runtime 生命周期保护。
+- Provider registration lease 关闭使用 `try/finally` 确保状态清理不会因底层注销异常而跳过。
+- 新增测试覆盖快捷键 lease、Runtime close 后拒绝注册、未注册 Action 状态写入拒绝。源码地图已同步。
+- 本次没有把 Editor Host 标记为完成：`editor-core/editor-runtime` 当前只有事件基础设施，`EditorSession` 仍是 API 契约；`editor-core/editor-core` 的 Sora Compose 包装也明确没有 Piece Tree 双向事务桥。直接创建 Clipboard/Selection Gateway 并假定底层 EditorSession 已可执行，会产生虚假的集成完成度，因此 Host 接线须等待真实 document/session command 实现或在该模块先完成所缺的正式实现。
