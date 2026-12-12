@@ -527,7 +527,7 @@ main Run #3492 的 Build job 在系统依赖安装阶段因 Microsoft Ubuntu apt
 ### Phase 8 增量记录：当前 Editor Runtime Selection Composition Root（PR #632，2026-12-12）
 
 - 新增 `EditorActionRuntime`（位于活动的 `:editor-core:editor-runtime`，不是废弃的 `editor/impl`）：拥有一个 `ActionRuntime`，注册当前 Editor Selection Provider，并管理 session ID 到活动 EditorSession 的受控解析。
-- 新增 `EditorActionSessionHandle`：每个会话拥有独立 `ActionTaskOwner`、独立 ContextId、单调递增 ActionRevision 和 Context StateFlow（Loading/Ready/Failed）。Context 捕获与 session StateFlow 发布串行消费；如果捕获期间 StateFlow 已推进，则丢弃旧上下文，不允许旧版本覆盖新版本。
+- 新增 `EditorActionSessionHandle`：每个会话拥有独立 `ActionTaskOwner`、独立 ContextId、单调递增 ActionRevision 和 Context StateFlow（Loading/Ready/Failed）。Context 捕获与 session StateFlow 发布串行消费；如果捕获期间 StateFlow 已推进，则丢弃旧上下文，不允许旧版本覆盖新版本。ActionContext 同时携带固定长度 SHA-256 全 EditorState 指纹（全部光标身份/端点/affinity、配置和编辑状态），Gateway 在执行边界同步比对，封闭 StateFlow collector 调度延迟期间的次级光标/配置变化窗口。
 - 会话 detach 时先从 Gateway resolver 移除，再关闭任务 Owner 和 Context collector；Runtime close 时关闭所有会话、Provider registration 和 ActionRuntime。Runtime 不持有 Activity、Fragment、View 或 Compose 对象，也不关闭 EditorSession 本身。
 - 扩展 `EditorSessionSelectionGatewayTest`：验证 Selection Provider 注册、真实 session Context 发布、关闭后 Gateway 不再暴露该 session、重复 session ID 拒绝及 Runtime close 时 Owner 清理。
 - 当前接线仅包含 Selection Provider。Clipboard Gateway/Provider、Compose Editor Host 装配、Sora 到 EditorSession 绑定、业务调用方迁移和旧 Actions 删除仍是开放任务。

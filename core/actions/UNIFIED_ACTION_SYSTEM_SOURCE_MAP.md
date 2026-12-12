@@ -719,7 +719,7 @@ ActionTreeDefinition ----------> ActionTreeResolver
 | `editor-core/editor-runtime/.../actions/EditorActionContextFactory.kt` | 从同一版本的 DocumentSnapshot / EditorState 捕获不可变 ActionContext；有界重试；只携带文档元数据和主光标方向性端点 | 已实现；JVM 测试源码已存在 |
 | `editor-core/editor-runtime/.../actions/EditorSessionSelectionGateway.kt` | 每次操作通过 session ID 解析真实 EditorSession；重新验证 document ID/version/length/lineCount/read-only/主光标选区；实现 Select All / Clear Selection | 已实现；JVM 测试源码已存在 |
 | `editor-core/editor-runtime/.../actions/EditorActionRuntime.kt` | 真实 Editor Runtime composition root；统一创建 ActionRuntime 并注册 Selection Provider；按 session ID 管理会话句柄；串行关闭 Provider、Runtime 与会话 Owner | 本批新增；CI 待验证 |
-| `editor-core/editor-runtime/.../actions/EditorActionSessionHandle.kt` | 每个 EditorSession 独立的 ActionTaskOwner、单调递增 ContextRevision、StateFlow Context 发布及 detach 生命周期 | 本批新增；CI 待验证 |
+| `editor-core/editor-runtime/.../actions/EditorActionSessionHandle.kt` | 每个 EditorSession 独立的 ActionTaskOwner、单调递增 ContextRevision、Loading/Ready/Failed StateFlow Context 发布、固定长度 SHA-256 全 EditorState 指纹和 detach 生命周期 | 本批新增；CI 待验证 |
 | `editor-core/editor-runtime/.../actions/EditorSessionSelectionGatewayTest.kt` | Selection Gateway 与 Runtime Provider 注册、上下文发布、重复 session ID、owner 关闭和次级光标选区测试 | 已扩展；CI 待验证 |
 | `editor-core/editor-runtime/build.gradle.kts` | 暴露 Editor API 与 Actions Core；Android Coroutine dispatcher 依赖 | 已接线 |
 
