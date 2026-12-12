@@ -8,6 +8,8 @@ import com.zerostudio.idea.actions.core.model.ActionRevision
 import com.zerostudio.idea.editor.api.session.EditorSession
 import java.net.URI
 import java.util.concurrent.ConcurrentModificationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.yield
 
 /**
@@ -38,6 +40,7 @@ class EditorActionContextFactory(
     require(sessionId.isNotBlank()) { "Editor session identity cannot be blank" }
 
     repeat(maxSnapshotAttempts) {
+      currentCoroutineContext().ensureActive()
       val snapshot = session.document.snapshot()
       val captured = try {
         val state = session.stateFlow.value
@@ -72,7 +75,10 @@ class EditorActionContextFactory(
         snapshot.close()
       }
 
-      if (captured != null) return captured
+      if (captured != null) {
+        currentCoroutineContext().ensureActive()
+        return captured
+      }
       yield()
     }
 
