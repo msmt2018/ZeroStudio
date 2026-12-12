@@ -1,7 +1,6 @@
 package com.zerostudio.idea.editor.presentation.rendering
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class FontMetricsCacheTest {
@@ -30,13 +29,13 @@ class FontMetricsCacheTest {
     cache.clear()
 
     assertEquals(0, cache.statistics().entries)
-    assertTrue(cache.statistics().hits >= 0L)
-    assertTrue(cache.statistics().misses >= 0L)
-    assertTrue(cache.statistics().evictions >= 0L)
+    assertEquals(0L, cache.statistics().hits)
+    assertEquals(0L, cache.statistics().misses)
+    assertEquals(0L, cache.statistics().evictions)
   }
 
   @Test
-  fun metricsRejectInvalidLineBoxGeometry() {
+  fun metricsAcceptValidLineBoxGeometry() {
     EditorFontMetrics(
       lineHeightPx = 20f,
       firstBaselinePx = 14f,
