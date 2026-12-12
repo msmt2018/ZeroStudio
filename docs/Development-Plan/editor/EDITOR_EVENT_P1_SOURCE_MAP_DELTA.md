@@ -1,10 +1,10 @@
 # Editor Core Source Map Delta — editor-event P1
 
-> Date: 2026-12-12. This addendum records the `editor-event` increment merged into `main` by PR #617 and follow-up PR #620. Audited HEAD: `170c0cd5bfb203c3b1b6d94b75452a0d60ba0da7`. It extends, but does not rewrite, the comprehensive source map.
+> Date: 2026-12-12. This addendum records the `editor-event` increment merged into `main` by PR #617 and follow-up PR #620. Latest audited main HEAD: `5f7c27b1cac06b3b918391f276a6c170f7d429f4` (source inventory baseline `8a6ef752b95da1387a72390a54809f9dbc2ef4b5`). It extends, but does not rewrite, the comprehensive source map.
 
 ## Architecture reconciliation
 
-The editor event module must not implement a second SharedFlow bus. The shared `:flow-event:flow-event-core` module owns generic delivery mechanics; `:editor-core:editor-event` owns editor-domain semantics and a thin adapter.
+The editor-event component inside editor-runtime must not implement a second SharedFlow bus. The shared `:flow-event:flow-event-core` module owns generic delivery mechanics; `:editor-core:editor-runtime` owns the editor-domain component and thin adapter.
 
 | Concern | Owner | Editor integration |
 |---|---|---|
@@ -19,16 +19,18 @@ The editor event module must not implement a second SharedFlow bus. The shared `
 
 ## Source status on main
 
+The editor-event implementation is a logical component inside the consolidated `:editor-core:editor-runtime` Gradle project; there is no standalone `:editor-core:editor-event` project.
+
 | Source path | Status | Responsibility |
 |---|---|---|
-| `editor-core/editor-event/src/main/kotlin/com/zerostudio/idea/editorcore/event/EditorDomainEvent.kt` | SOURCE | Immutable typed editor-domain payloads implementing Flow Event's `Event` marker. |
+| `editor-core/editor-runtime/src/main/kotlin/com/zerostudio/idea/editorcore/event/EditorDomainEvent.kt` | SOURCE | Immutable typed editor-domain payloads implementing Flow Event's `Event` marker. |
 | `editor-core/editor-event/src/main/kotlin/com/zerostudio/idea/editorcore/event/EditorEventBus.kt` | SOURCE | Editor-facing publish/collect/subscribe contract using Flow Event delivery and envelope types. |
 | `editor-core/editor-event/src/main/kotlin/com/zerostudio/idea/editorcore/event/EditorEventHub.kt` | SOURCE | Adapter over core publisher/subscriber; facade-local managed subscription registry and document scope helpers. |
 | `editor-core/editor-event/src/test/kotlin/com/zerostudio/idea/editorcore/event/EditorEventHubTest.kt` | TEST SOURCE | Core envelope integration, scope isolation, facade close ownership, managed subscription and payload validation. |
 
 ## Dependency and integration rules
 
-- `editor-event` exports `:flow-event:flow-event-core` because its public API exposes core delivery, envelope, scope and subscription types.
+- `editor-runtime` exports `:flow-event:flow-event-core` because its editor-event public API exposes core delivery, envelope, scope and subscription types.
 - The facade must not instantiate or close an application-level bus implicitly. The host injects the shared `EventPublisher`/`EventSubscriber` implementation.
 - `EditorEventHub.close()` cancels only subscriptions registered by that facade. The owner of a Flow Event scope releases its sequence metadata only after all publishers and subscriptions for that scope have stopped.
 - Document changes publish only after the authoritative document transaction commits. The event's `DocumentVersion` must identify that committed version.
@@ -47,3 +49,14 @@ The editor event module must not implement a second SharedFlow bus. The shared `
 The P1 adapter is merged and is no longer a pending feature branch. PR #617 merged the typed editor Flow adapter; PR #620 merged the Flow Event mainline correction. Current main contains EditorDomainEvent, EditorEventBus, EditorEventHub and EditorEventHubTest.
 
 The remaining integration gap is unchanged: document-model/editor-model producers are not wired. The document transaction owner must publish DocumentChanged only after commit success and after releasing the transaction lock. Do not introduce a second event bus or duplicate EditorSession.stateFlow.
+
+
+## Latest main reconciliation — 2026-12-12
+
+- Current main HEAD: `5f7c27b1cac06b3b918391f276a6c170f7d429f4`; source inventory baseline: `8a6ef752b95da1387a72390a54809f9dbc2ef4b5`.
+- The adapter remains 3 production Kotlin files + 1 test Kotlin file under `editor-core/editor-runtime/src/`; it is part of the consolidated runtime project, not a separate Gradle module.
+- `editor-runtime/build.gradle.kts` exports `:flow-event:flow-event-core`.
+- Producer/session wiring remains pending. The adapter must publish DocumentChanged only after authoritative transaction commit; `EditorSession.stateFlow` remains the canonical cursor/selection/viewport state stream.
+- Core verification #322 and Editor Core/Flow Event validation #846 are in progress; APK #3352 is pending. BUILD and UNIT_TEST remain unverified.
+- Target tasks: `:editor-core:editor-runtime:compileDebugKotlin` and `:editor-core:editor-runtime:testDebugUnitTest`.
+
