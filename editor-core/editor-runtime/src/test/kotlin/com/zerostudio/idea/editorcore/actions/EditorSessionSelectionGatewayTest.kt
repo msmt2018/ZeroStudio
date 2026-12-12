@@ -172,6 +172,26 @@ class EditorSessionSelectionGatewayTest {
       ] ?: error("Select All action was not registered")
       assertTrue(selectAll.handler.evaluate(context).visible)
 
+      fixture.session.updateCursors(
+        fixture.session.state.cursor.add(
+          EditorCursor(
+            id = EditorCursorId("secondary-runtime"),
+            anchor = TextOffset(6L),
+            active = TextOffset(8L),
+          ),
+        ),
+      )
+      val refreshedContext = withTimeout(2_000L) {
+        (handle.contextState.first {
+          it is EditorActionContextState.Ready &&
+            it.context.revision.value > context.revision.value
+        } as EditorActionContextState.Ready).context
+      }
+      // A secondary-cursor-only change invalidates the old context even though the primary
+      // selection endpoints and document version remain unchanged.
+      assertFalse(selectAll.handler.evaluate(context).visible)
+      assertTrue(selectAll.handler.evaluate(refreshedContext).visible)
+
       handle.close()
       assertTrue(handle.owner.isClosed)
       assertFalse(selectAll.handler.evaluate(context).visible)
