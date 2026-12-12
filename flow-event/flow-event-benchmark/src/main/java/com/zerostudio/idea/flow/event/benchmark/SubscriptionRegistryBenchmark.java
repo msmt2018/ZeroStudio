@@ -52,10 +52,10 @@ public class SubscriptionRegistryBenchmark {
   public void setUp() {
     registry = new SubscriptionRegistry<>();
 
-    EventScope workspace = new EventScope("benchmark-workspace", EventScopeType.WORKSPACE, null);
-    EventScope project = new EventScope("benchmark-project", EventScopeType.PROJECT, workspace);
-    EventScope document = new EventScope("benchmark-document", EventScopeType.DOCUMENT, project);
-    eventScope = new EventScope("benchmark-editor", EventScopeType.EDITOR_INSTANCE, document);
+    EventScope workspace = EventScope.of("benchmark-workspace", EventScopeType.WORKSPACE);
+    EventScope project = EventScope.of("benchmark-project", EventScopeType.PROJECT, workspace);
+    EventScope document = EventScope.of("benchmark-document", EventScopeType.DOCUMENT, project);
+    eventScope = EventScope.of("benchmark-editor", EventScopeType.EDITOR_INSTANCE, document);
 
     EventScope[] ancestors = {workspace, project, document, eventScope};
     for (int index = 0; index < registrationCount; index++) {
