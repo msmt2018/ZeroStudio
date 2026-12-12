@@ -1,7 +1,7 @@
 # ZeroStudio Flow Event — 全场景开发计划与源码地图
 
 > 状态：实施中（P0 审计未关闭；P1 Core 尚未完成验收）
-> 最新实施记录（2026-12-12，PR #597 当前 head `307e2fe31ae81bd6facfaa562a9bba7c4b4bae66`）：依源码地图新增 `ReliabilityLevel.kt` 与 `EventDeliveryOptions.kt` 两个生产文件，并新增 `EventDeliveryOptionsTest.kt`。Options 对 mode/reliability/overflow/backpressure 组合及 replay/capacity 范围实施构造时校验；可靠性等级仅声明能力契约，Durable/ACK/Replayable 不被内存 Flow 原语虚假承诺。同步更新 delivery 源码地图、测试地图和下一步。查询当前文档 head 的 push/PR workflow runs 均未返回记录；此前 #234 成功仅验证其当时提交，#245 有一项测试失败且后续更正尚未获 CI 证实。PR #597 open、非 Draft。main compare 为 132 commits ahead / 688 commits behind（diverged）；禁止盲目 merge/rebase。源码地图 `[x]` 表示文件存在，不代表验收通过；P1 未完成且不可业务迁移。
+> 最新实施记录（2026-12-12，PR #597 当前实现已推进至 dispatch 层）：本轮按源码地图新增 `dispatch/EventDispatcher.kt`、`EventDispatchers.kt`、`EventDispatchResult.kt`，并新增 `dispatch/EventDispatchersTest.kt`。Dispatcher 仅控制 handler 并发，不切换调用者 CoroutineContext、不创建脱离结构化并发的后台 Job；sequential 保证同一 dispatcher 实例串行执行，concurrent 使用 Semaphore 限制最大并发；普通 handler Exception 显式返回失败结果，CancellationException 原样传播，Error 不吞噬。源码与测试已提交，CI 尚未验证；源码地图 `[x]` 表示文件存在，不代表验收通过。PR #597 保持 open；P1 仍未完成，不迁移业务。
 > 目标：为 ZeroStudio 建立统一、强类型、可组合、可观测、可测试的 Kotlin Flow 事件基础设施，覆盖 IDE 当前业务与未来扩展场景。
 > 约束：简单场景保持简单；复杂场景按需引入隔离、背压、顺序、持久化和恢复能力。事件系统不替代 UI 回调、Repository、数据库事务、任务执行器或 IPC。
 
@@ -410,9 +410,9 @@ delivery/
   [x] ReliabilityLevel.kt          # Ephemeral/State/Ordered/Durable/Acknowledged/Replayable；声明级契约，不凭空提供能力
   [x] EventDeliveryOptions.kt       # 不可变 options；校验 mode/reliability/overflow/backpressure 组合与容量边界
 dispatch/
-  [ ] EventDispatcher.kt
-  [ ] EventDispatchers.kt
-  [ ] EventDispatchResult.kt
+  [x] EventDispatcher.kt          # 单事件 handler 执行契约；取消传播与失败结果边界明确
+  [x] EventDispatchers.kt         # sequential / Semaphore bounded concurrency；调用者拥有协程生命周期
+  [x] EventDispatchResult.kt      # 成功/失败结果保留 topic 与 event identity
 subscription/
   [x] SubscriptionHandle.kt         # 支持 EventScope 层级订阅及结构化生命周期
   [x] SubscriptionOptions.kt
@@ -445,6 +445,7 @@ internal/
 [x] stream/EventStreamFactoryTest.kt
 [x] delivery/EventDeliveryPolicyTest.kt
 [x] delivery/EventDeliveryOptionsTest.kt
+[x] dispatch/EventDispatchersTest.kt
 ```
 
 测试源码已覆盖当前已实现的 API、精确 Scope 分区广播、1000 collector fan-out、无订阅者不分配 partition、partition 生命周期、publish/close、序列顺序、缓冲与取消、订阅所有权/异常隔离、基础层级匹配、Registry 快照语义、祖先扇出、兄弟作用域隔离、旧 ScopeId 精确路由兼容、托管层级订阅释放、部分 tryPublish 结果、SharedEventStream 广播/replay/缓冲语义、作用域拓扑冲突拒绝/释放，以及 StateEventStream 原子并发更新、ChannelEventStream FIFO/背压/关闭排空/竞争消费者。Scoped 路由修正已由 Core Verification #234 在提交 `17eb38b` 通过。新增 State/Channel/Factory 源码和 `EventStreamFactoryTest` 位于当前 head `383a68fe`，尚待新 head CI 验证。仍需补充并发取消/关闭竞态、长时压力测试和设备基准。
