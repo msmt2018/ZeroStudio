@@ -10,6 +10,7 @@ import com.zerostudio.idea.actions.core.feature.editor.EditorSelectionOperation
 import com.zerostudio.idea.actions.core.model.ActionContextId
 import com.zerostudio.idea.actions.core.model.ActionRevision
 import com.zerostudio.idea.actions.core.result.ActionResult
+import com.zerostudio.idea.actions.core.feature.editor.EditorTextClipboardActionProvider
 import com.zerostudio.idea.editor.api.command.CommandResult
 import com.zerostudio.idea.editor.api.command.EditorCommand
 import com.zerostudio.idea.editor.api.document.DocumentChangeListener
@@ -155,6 +156,7 @@ class EditorSessionSelectionGatewayTest {
     val fixture = fixture()
     val runtime = EditorActionRuntime(
       dispatchers = ActionExecutionDispatchers(main = Dispatchers.Unconfined),
+      clipboard = TestClipboardPort(),
       taskDispatcher = Dispatchers.Unconfined,
     )
     try {
@@ -164,7 +166,7 @@ class EditorSessionSelectionGatewayTest {
           as EditorActionContextState.Ready).context
       }
 
-      assertEquals(2, runtime.actions.actionSnapshots.value.actions.size)
+      assertEquals(5, runtime.actions.actionSnapshots.value.actions.size)
       assertEquals(SESSION_ID, context.editorSessionId)
       assertEquals("document", context.document?.documentId)
 
@@ -207,6 +209,7 @@ class EditorSessionSelectionGatewayTest {
     val second = fixture()
     val runtime = EditorActionRuntime(
       dispatchers = ActionExecutionDispatchers(main = Dispatchers.Unconfined),
+      clipboard = TestClipboardPort(),
       taskDispatcher = Dispatchers.Unconfined,
     )
     val handle = runtime.attachSession(SESSION_ID, first.session)
@@ -317,6 +320,16 @@ class EditorSessionSelectionGatewayTest {
     val context: ActionContext,
     val initialCursorSet: EditorCursorSet,
   )
+
+  private class TestClipboardPort : EditorClipboardPort {
+    private var value: String? = null
+
+    override suspend fun readPlainText(): String? = value
+
+    override suspend fun writePlainText(text: String) {
+      value = text
+    }
+  }
 
   private class FakeDocument(
     readOnly: Boolean,
