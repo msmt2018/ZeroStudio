@@ -33,7 +33,10 @@ class EditorDrawFrame(
   val lines: List<EditorDrawLine> = immutableCopy(lines)
   val selectionBackgrounds: List<EditorDrawRect> = immutableCopy(selectionBackgrounds)
   val carets: List<EditorCaretGeometry> = immutableCopy(carets)
-  val decorations: List<EditorDecorationGeometry> = immutableCopy(decorations)
+  val decorations: List<EditorDecorationGeometry> = Collections.unmodifiableList(
+    decorations.sortedWith(compareByDescending<EditorDecorationGeometry> { it.decoration.priority }
+      .thenBy { it.decoration.id }),
+  )
 
   init {
     require(viewportWidthPx.isFinite() && viewportWidthPx > 0f)
@@ -82,7 +85,6 @@ class EditorDrawFrame(
     const val MAX_SELECTION_RECTS: Int = 16 * 1024
     const val MAX_CARETS: Int = 1024
     const val MAX_DECORATIONS: Int = 16 * 1024
-    const val MAX_DECORATION_FRAGMENTS: Int = 64 * 1024
     const val MAX_DECORATION_FRAGMENTS: Int = 64 * 1024
     const val MAX_TEXT_RUNS_PER_LINE: Int = 4 * 1024
     const val MAX_GUTTER_MARKERS_PER_LINE: Int = 16
