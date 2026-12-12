@@ -12,8 +12,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.yield
 import org.junit.Assert.assertEquals
@@ -103,9 +103,9 @@ class EventSubscriptionTest {
 
     bus.publish(topic, Signal(10), EventMetadata(source = "test", scopeId = scopeId))
     assertEquals(10, withTimeout(2_000) { healthyEvent.await() })
-    assertEquals("subscriber failure", withTimeout(2_000) { reportedFailure.await() }.cause?.message)
+    assertEquals("subscriber failure", withTimeout(2_000) { reportedFailure.await() }.message)
     awaitSubscribers(bus, topic, scopeId, expected = 1)
-    assertTrue(parent.coroutineContext[SupervisorJob]?.isActive != false)
+    assertTrue(parent.coroutineContext[Job]?.isActive == true)
 
     failedHandle.join()
     healthyHandle.cancelAndJoin()
