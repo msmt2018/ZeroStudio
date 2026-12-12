@@ -1,3 +1,6 @@
+> **MAIN SOURCE MAP AUTHORITY — 2026-12-12**  
+> 当前 main 已将原 27 个 Gradle project 收敛为 11 个模块。此文档下方保留的 document-model/document-storage/editor-compose 等旧模块章节，现作为迁移前职责与文件来源索引；它们不是当前 Gradle project path。当前 11 模块、生产/测试文件计数、迁移映射和真实 main 路径，以 [MAIN_BRANCH_SOURCE_AUDIT_2026-12-12.md](MAIN_BRANCH_SOURCE_AUDIT_2026-12-12.md) 为准。不得把旧路径复制成新目录或据此误判模块缺失。
+
 # ZeroStudio Editor Core 全面源码文件地图
 
 > 更新：2026-12-12（main HEAD 审计修订）。审计基准：main 分支 Git Tree；本文件以实际生产/测试路径为准。
