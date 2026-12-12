@@ -3,6 +3,8 @@ package com.zerostudio.idea.editorcore.actions
 import com.zerostudio.idea.actions.core.context.ActionContext
 import com.zerostudio.idea.actions.core.context.ActionDocumentSnapshot
 import com.zerostudio.idea.actions.core.context.ActionSelectionSnapshot
+import com.zerostudio.idea.actions.core.execution.ActionExecutionDispatchers
+import com.zerostudio.idea.actions.core.model.ActionId
 import com.zerostudio.idea.actions.core.feature.editor.EditorSelectionOperation
 import com.zerostudio.idea.actions.core.model.ActionContextId
 import com.zerostudio.idea.actions.core.model.ActionRevision
@@ -35,7 +37,10 @@ import com.zerostudio.idea.editor.api.session.EditorState
 import com.zerostudio.idea.editor.api.session.EditorStateListener
 import com.zerostudio.idea.editor.api.session.EditorStateSubscription
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -141,6 +146,61 @@ class EditorSessionSelectionGatewayTest {
     assertEquals(10L, context.document?.byteLength)
     assertEquals(fixture.session.state.cursor.primary.anchor.byteOffset, context.selection?.anchorByteOffset)
     assertEquals(fixture.session.state.cursor.primary.active.byteOffset, context.selection?.activeByteOffset)
+  }
+
+
+  @Test
+  fun editorActionRuntimeRegistersSelectionProviderAndPublishesSessionContext() = runBlocking {
+    val fixture = fixture()
+    val runtime = EditorActionRuntime(
+      dispatchers = ActionExecutionDispatchers(main = Dispatchers.Unconfined),
+      taskDispatcher = Dispatchers.Unconfined,
+    )
+    try {
+      val handle = runtime.attachSession(SESSION_ID, fixture.session)
+      val context = withTimeout(2_000L) {
+        (handle.contextState.first { it is EditorActionContextState.Ready }
+          as EditorActionContextState.Ready).context
+      }
+
+      assertEquals(2, runtime.actions.actionSnapshots.value.actions.size)
+      assertEquals(SESSION_ID, context.editorSessionId)
+      assertEquals("document", context.document?.documentId)
+
+      val selectAll = runtime.actions.actionSnapshots.value[
+        ActionId("ide.editor.selection.select-all")
+      ] ?: error("Select All action was not registered")
+      assertTrue(selectAll.handler.evaluate(context).visible)
+
+      handle.close()
+      assertTrue(handle.owner.isClosed)
+      assertFalse(selectAll.handler.evaluate(context).visible)
+    } finally {
+      runtime.close()
+    }
+  }
+
+  @Test
+  fun editorActionRuntimeRejectsDuplicateSessionIdsAndClosesAttachedOwners() = runBlocking {
+    val first = fixture()
+    val second = fixture()
+    val runtime = EditorActionRuntime(
+      dispatchers = ActionExecutionDispatchers(main = Dispatchers.Unconfined),
+      taskDispatcher = Dispatchers.Unconfined,
+    )
+    val handle = runtime.attachSession(SESSION_ID, first.session)
+    try {
+      val duplicateRejected = runCatching {
+        runtime.attachSession(SESSION_ID, second.session)
+      }.isFailure
+      assertTrue(duplicateRejected)
+    } finally {
+      runtime.close()
+    }
+
+    assertTrue(handle.isClosed)
+    assertTrue(handle.owner.isClosed)
+    assertTrue(runtime.isClosed)
   }
 
   private fun fixture(
