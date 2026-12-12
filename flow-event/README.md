@@ -49,8 +49,7 @@ their production APIs and tests are implemented.
 - Cancelling a collection releases its registration. `SubscriptionHandle.close()` requests
   cancellation; `cancelAndJoin()` waits for upstream cleanup. Closing the bus completes active
   upstream collections without cancelling caller-owned collection jobs.
-- `EventId.random()` creates UUID v4 correlation identifiers using a per-thread non-cryptographic
-  generator; event IDs are not secrets and must never be used as credentials.
+- Event IDs are correlation identifiers, not secrets or authentication tokens. The current main tree contains conflicting duplicate `EventId` declarations with different `random()` implementations; consolidate them before treating identifier generation as a stable API.
 - `subscribeIn` gives each subscription a child `SupervisorJob`: an uncaught handler failure
   terminates that subscription, is reported to the inherited `CoroutineExceptionHandler`, and does
   not cancel the owner scope or sibling subscriptions. Direct `Flow.collect` calls retain normal
