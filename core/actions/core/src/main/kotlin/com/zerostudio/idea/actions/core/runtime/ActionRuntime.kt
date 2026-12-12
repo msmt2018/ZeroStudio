@@ -15,8 +15,12 @@ import com.zerostudio.idea.actions.core.registry.RegistrySnapshot
 import com.zerostudio.idea.actions.core.shortcut.Shortcut
 import com.zerostudio.idea.actions.core.shortcut.ShortcutRegistrationResult
 import com.zerostudio.idea.actions.core.shortcut.ShortcutRegistry
+import com.zerostudio.idea.actions.core.state.ActionState
+import com.zerostudio.idea.actions.core.state.ActionStateKey
 import com.zerostudio.idea.actions.core.state.DefaultActionStateStore
+import com.zerostudio.idea.actions.core.task.ActionTask
 import com.zerostudio.idea.actions.core.task.ActionTaskRegistry
+import kotlinx.coroutines.flow.StateFlow
 import com.zerostudio.idea.actions.core.tree.ActionDynamicGroupProvider
 import com.zerostudio.idea.actions.core.tree.ActionDynamicGroupRegistry
 import com.zerostudio.idea.actions.core.tree.ActionDynamicGroupPageSnapshot
@@ -51,9 +55,8 @@ class ActionRuntime(
   private val closed = AtomicBoolean(false)
 
   private val actionRegistry = DefaultActionRegistry()
-  val actionSnapshots get() = actionRegistry.snapshots
-  val actionStateStore = DefaultActionStateStore()
-  val taskRegistry = ActionTaskRegistry(
+  private val actionStateStore = DefaultActionStateStore()
+  private val taskRegistry = ActionTaskRegistry(
     maxRetainedTasks = maxRetainedTasks,
     maxActiveTasks = maxActiveTasks,
   )
@@ -67,7 +70,7 @@ class ActionRuntime(
   private val providerRegistry = ActionProviderRegistry(actionRegistry, taskRegistry)
   private val dynamicGroupRegistry = ActionDynamicGroupRegistry()
   private val shortcutRegistry = ShortcutRegistry()
-  val treeResolver = ActionTreeResolver(
+  private val treeResolver = ActionTreeResolver(
     evaluationDispatcher = dispatchers.cpu,
     maxConcurrentEvaluations = maxConcurrentEvaluations,
     maxCachedSnapshots = maxCachedTreeSnapshots,
@@ -82,8 +85,31 @@ class ActionRuntime(
     }
   }
 
+  /** Read-only, versioned views; mutations are available only through this runtime. */
+  val actionSnapshots: StateFlow<RegistrySnapshot> = actionRegistry.snapshots
+  val actionStateSnapshots = actionStateStore.snapshots
+  val taskSnapshots: StateFlow<List<ActionTask>> = taskRegistry.tasks
+  val shortcutSnapshot get() = synchronized(lifecycleLock) {
+    ensureOpen()
+    shortcutRegistry.snapshot()
+  }
+  val cachedTreeSnapshotCount: Int get() = treeResolver.cachedSnapshotCount
   val isClosed: Boolean get() = closed.get()
-  val shortcutSnapshot get() = shortcutRegistry.snapshot()
+
+  fun actionState(actionId: ActionId, contextId: ActionContextId): ActionState? =
+    actionStateStore.get(ActionStateKey(actionId, contextId))
+
+  fun publishActionState(
+    actionId: ActionId,
+    contextId: ActionContextId,
+    state: ActionState,
+  ): ActionState? = synchronized(lifecycleLock) {
+    ensureOpen()
+    require(actionRegistry.find(actionId) != null) {
+      "Cannot publish state for an action that is not registered: $actionId"
+    }
+    actionStateStore.put(ActionStateKey(actionId, contextId), state)
+  }
 
   fun registerProvider(provider: ActionProvider): ActionProviderRegistration =
     synchronized(lifecycleLock) {
@@ -212,8 +238,11 @@ class ActionRuntime(
 
     override fun close() {
       if (closed.compareAndSet(false, true)) {
-        delegate.close()
-        onClose()
+        try {
+          delegate.close()
+        } finally {
+          onClose()
+        }
       }
     }
   }
