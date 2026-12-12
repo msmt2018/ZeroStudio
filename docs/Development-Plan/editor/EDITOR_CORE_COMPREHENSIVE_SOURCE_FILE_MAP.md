@@ -752,7 +752,7 @@ NEW: DefaultEditorSession, EditorStateStore, EditorViewState, EditorStateReconci
 Tests: IME ordered composition/stale session, key chords/repeat, multi-caret normalization/rebase, pointer device matrix, large clipboard, atomic command, Flow lifecycle/backpressure.
 
 ### A6. editor-presentation — partial production implementation; remaining target NEW
-Layout: TextLayoutEngine [EXISTING / PARTIAL INTEGRATION], GlyphRunShaper [EXISTING], FontMetricsCache [EXISTING], GraphemeLayoutIndex [EXISTING], BidiResolver [EXISTING], TabStopCalculator [EXISTING / WIRED FOR NO-WRAP], TabExpansionMap [EXISTING / WIRED FOR NO-WRAP; WRAPPED PATH PENDING], LineWrapEngine [EXISTING], LongLineLayoutSegmenter [EXISTING], VisualLineIndex [EXISTING], LayoutInvalidationPlanner [EXISTING / NOT WIRED TO VIEWPORT COORDINATOR], LayoutSnapshotCache [EXISTING], TextHitTester [EXISTING].
+Layout: TextLayoutEngine [EXISTING / PARTIAL INTEGRATION], GlyphRunShaper [EXISTING], FontMetricsCache [EXISTING], GraphemeLayoutIndex [EXISTING], BidiResolver [EXISTING], TabStopCalculator [EXISTING / WIRED FOR NO-WRAP], TabExpansionMap [EXISTING / WIRED FOR NO-WRAP AND SOFT-WRAPPED SEGMENTS; MID-LINE LARGE-PREFIX INDEX PENDING], LineWrapEngine [EXISTING], LongLineLayoutSegmenter [EXISTING], VisualLineIndex [EXISTING], LayoutInvalidationPlanner [EXISTING / NOT WIRED TO VIEWPORT COORDINATOR], LayoutSnapshotCache [EXISTING], TextHitTester [EXISTING].
 - EXISTING: `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/rendering/FontMetricsCache.kt` — bounded renderer-local LRU of Compose-measured one-line line-box metrics; key isolates TextMeasurer identity, full TextStyle, density, font scale and layout direction; metrics are explicitly not raw font-table values; EditorTextRenderer/EditorSurfaceRenderer expose measure, clear and statistics APIs.
 - TEST SOURCE: `editor-core/editor-presentation/src/test/kotlin/com/zerostudio/idea/editor/presentation/rendering/FontMetricsCacheTest.kt` — capacity, clear lifecycle and metric geometry validation.
 - INSTRUMENTATION SOURCE: `editor-core/editor-presentation/src/androidTest/kotlin/com/zerostudio/idea/editor/presentation/rendering/FontMetricsCacheComposeTest.kt` — Compose-backed line-box measurement, cache-hit reuse, density/layout-direction key isolation and bounded LRU eviction. Execution on an Android test device is pending.
@@ -761,7 +761,7 @@ Layout: TextLayoutEngine [EXISTING / PARTIAL INTEGRATION], GlyphRunShaper [EXIST
 - EXISTING: `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/layout/BidiResolver.kt` — extracts logical and visual BiDi run geometry from the exact Compose `TextLayoutResult`; uses scalar-safe UTF-16 boundaries and absolute Long window offsets; Compose remains the single authority for BiDi and contextual shaping.
 - EXISTING: `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/layout/GlyphRunShaper.kt` — shapes one bounded visible line segment with one `TextMeasurer` paragraph call, then delegates directional run geometry to `BidiResolver`; never independently measures fragments, preserving Arabic contextual shaping and ligatures.
 - EXISTING: `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/layout/TabStopCalculator.kt` — computes strictly-forward tab stops in logical display columns and aligns pixel positions to the line origin using the active measured space advance; does not guess grapheme/East-Asian widths.
-- EXISTING: `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/layout/TabExpansionMap.kt` — bounded reversible UTF-16 mapping between a source shaping window and its tab-expanded text; requires an explicit positive expansion for every tab, preserves source/expanded boundaries, and maps synthetic-space caret positions using BEFORE/AFTER affinity. `TextLayoutEngine` consumes it in the no-wrap segment path; wrapped text layout still uses the source paragraph unchanged.
+- EXISTING: `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/layout/TabExpansionMap.kt` — bounded reversible UTF-16 mapping between a source shaping window and its tab-expanded text; requires an explicit positive expansion for every tab, preserves source/expanded boundaries, and maps synthetic-space caret positions using BEFORE/AFTER affinity. `TextLayoutEngine` consumes it in both no-wrap and soft-wrapped segment paths; wrapped rows/carets/BiDi ranges map back to source offsets and tabs remain atomic across row boundaries. Mid-line viewport display-column reconstruction is currently bounded to a 1 MiB prefix; a persistent sparse display-column index is still NEW.
 - TEST SOURCE: `editor-core/editor-presentation/src/test/kotlin/com/zerostudio/idea/editor/presentation/layout/TabExpansionMapTest.kt` — multiple/consecutive tabs, source/expanded offset round trips, synthetic-space affinity, supplementary Unicode offsets, invalid expansion entries and aggregate window budget.
 
 - TEST SOURCE: `editor-core/editor-presentation/src/test/kotlin/com/zerostudio/idea/editor/presentation/layout/TabStopCalculatorTest.kt` — default/custom stops, exact-stop advance, line-origin alignment, hit-test approximation and overflow/inconsistent geometry rejection.
@@ -778,7 +778,7 @@ Layout: TextLayoutEngine [EXISTING / PARTIAL INTEGRATION], GlyphRunShaper [EXIST
 - EXISTING: `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/layout/LayoutSnapshotCache.kt` — document-scoped LRU for immutable viewport layout snapshots; key includes document version, exact canonical byte range and all layout constraints; defensive copies nested visual-line/run lists; bounds entry count and aggregate visual rows; exposes hit/miss/eviction/invalidation statistics and range/version invalidation; pathological invalidation batches above 4,096 ranges fall back to clearing the bounded cache. It never retains document snapshots or source text.
 - TEST SOURCE: `editor-core/editor-presentation/src/test/kotlin/com/zerostudio/idea/editor/presentation/layout/LayoutSnapshotCacheTest.kt` — exact-key isolation, defensive-copy behavior, entry/row-budget LRU eviction, half-open range invalidation, insertion-boundary invalidation and version retention.
 - EXISTING: `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/layout/LayoutInvalidationPlanner.kt` — computes conservative viewport relayout ranges from post-commit UTF-8 byte ranges; changes before/inside/at the viewport end invalidate affected geometry, strictly later changes permit geometry reuse after version rebinding, and unknown/mismatched version data forces full viewport invalidation; edit batches above 4,096 ranges are bounded by a full-viewport fallback, and version regression is rejected.
-- EXISTING / PARTIAL INTEGRATION: `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/layout/TextLayoutEngine.kt` — implements the `EditorLayoutEngine` contract with Compose `TextMeasurer`; traverses logical lines from one immutable `DocumentSnapshot`, reads only bounded canonical UTF-8 viewport slices, maps line-local UTF-16 shaping ranges back through snapshot `offsetAt`, segments long lines, shapes bounded contexts, maps soft-wrap rows and BiDi runs, and caches text-free version/range/constraint snapshots. Limits one logical-line read to 1 MiB, aggregate viewport reads to 4 MiB, output to 8,192 rows and caret stops to 65,536 per viewport; does not own Piece Tree state or close the caller's snapshot. Current limitations: edit-range invalidation remains a separate planner because the public layout contract has no change-set input; wrapped long-line segments now resume from complete Compose visual-row boundaries and defer potentially truncated context-tail rows; dedicated stress coverage remains pending; viewport windows beginning mid-logical-line still require stable preceding shaping/wrap context. No-wrap segments now share one vertical line box and are joined by measured core-boundary positions; hit testing resolves all fragments in that shared visual-row group.
+- EXISTING / PARTIAL INTEGRATION: `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/layout/TextLayoutEngine.kt` — implements the `EditorLayoutEngine` contract with Compose `TextMeasurer`; traverses logical lines from one immutable `DocumentSnapshot`, reads only bounded canonical UTF-8 viewport slices, maps line-local UTF-16 shaping ranges back through snapshot `offsetAt`, segments long lines, shapes bounded contexts, maps soft-wrap rows and BiDi runs, and caches text-free version/range/constraint snapshots. Limits one logical-line read to 1 MiB, aggregate viewport reads to 4 MiB, output to 8,192 rows and caret stops to 65,536 per viewport; does not own Piece Tree state or close the caller's snapshot. Current limitations: edit-range invalidation remains a separate planner and is not wired to the viewport/session coordinator; wrapped long-line segments resume from complete Compose visual-row boundaries but dedicated seam stress coverage remains pending; viewport windows beginning mid-logical-line still require stable preceding shaping/wrap context; tab display-column reconstruction for prefixes larger than 1 MiB requires a persistent sparse display-column index. No-wrap segments now share one vertical line box and are joined by measured core-boundary positions; hit testing resolves all fragments in that shared visual-row group.
 - INSTRUMENTATION SOURCE: `editor-core/editor-presentation/src/androidTest/kotlin/com/zerostudio/idea/editor/presentation/layout/TextLayoutEngineComposeTest.kt` — exercises multi-line byte-range mapping, Compose soft wrapping and long-line segmentation using a bounded DocumentSnapshot fixture. Source presence is not execution evidence.
 - EXISTING: `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/layout/TextHitTester.kt` — resolves pointer coordinates against visual-row caret stops; binary-searches the vertical interval and searches every fragment sharing the same visual-row box, selecting the nearest Compose-measured grapheme-boundary x position while preserving BEFORE/AFTER affinity at BiDi boundaries. It does not estimate glyph widths or read document text.
 - API CONTRACT: `editor-core/editor-api/src/main/kotlin/com/zerostudio/idea/editor/api/layout/EditorLayoutContracts.kt` — `TextCaretStopLayout` and `VisualLineLayout.caretStops` carry immutable byte-offset caret geometry.
@@ -787,7 +787,7 @@ Layout: TextLayoutEngine [EXISTING / PARTIAL INTEGRATION], GlyphRunShaper [EXIST
 - TEST SOURCE: `editor-core/editor-presentation/src/test/kotlin/com/zerostudio/idea/editor/presentation/layout/LayoutInvalidationPlannerTest.kt` — initial/unchanged layout, constraint changes, edits before/inside/after viewport, viewport-end insertion and inconsistent/missing change-range handling.
 - TEST SOURCE: `editor-core/editor-presentation/src/test/kotlin/com/zerostudio/idea/editor/presentation/layout/LongLineLayoutSegmenterTest.kt` — exact core coverage, context overlap, combining/surrogate boundaries, bounded slice extraction, empty windows and pathological cluster rejection.
 - INSTRUMENTATION SOURCE: `editor-core/editor-presentation/src/androidTest/kotlin/com/zerostudio/idea/editor/presentation/layout/GlyphRunShaperComposeTest.kt` — mixed LTR/RTL run extraction, absolute offsets, paragraph-cache reuse and rejection of paragraph separators, oversized segments and windows split inside surrogate pairs. Device execution remains pending.
-Viewport: EditorViewportState, VisibleRangeCalculator, ScrollAnchor, ViewportScrollController, ViewportPrefetchPlanner, StickyScrollModel, MinimapViewportMapper, ViewportStateRestorer.
+Viewport / host coordination [NEW]: EditorViewportState, VisibleRangeCalculator, ScrollAnchor, ViewportScrollController, ViewportPrefetchPlanner, StickyScrollModel, ViewportStateRestorer and a viewport/session coordinator for invalidation, layout request cancellation, frame generation and publication. Reuse existing `EditorMinimapViewportMapper`; do not create a duplicate `MinimapViewportMapper`.
 Rendering — production source on main (SOURCE / TEST SOURCE; runtime verification pending):
 - SOURCE BASIS: `docs/Development-Plan/editor/core/piecetable/src/main/java/x/github/module/piecetable/pieceTreeTextBufferBuilder.kt` documents the upstream builder's bounded 64 KiB chunking and carry of trailing CR / high-surrogate code units across input chunk boundaries. `editor-core/document-engine/.../PieceTreeDocumentSnapshot.kt` exposes the production `DocumentSnapshot.readBounded` UTF-8-byte-range contract over immutable Piece Tree snapshots. Renderer layout must consume these bounded snapshot windows; it must not clone Piece Tree or materialize full-document strings.
 - BUILD CONFIG: `editor-core/editor-presentation/build.gradle.kts` — enables the Kotlin Compose compiler plugin and Android Compose test runner; declares `ui-test-junit4`/manifest test dependencies. `.github/workflows/editor-core-validation.yml` compiles `:editor-core:editor-presentation:compileDebugAndroidTestKotlin`; no device execution is implied.
@@ -819,6 +819,129 @@ Decoration: DecorationStore, DecorationRangeTransformer, DecorationMerger, Visib
 UX: EditorStickyLinesController, EditorBreadcrumbModel, EditorErrorStripeModel, EditorAccessibilitySemantics, EditorParameterHintRenderer, EditorInlineCompletionRenderer, EditorCodeVisionRenderer.
 Tests: layout/BiDi/ZWJ/grapheme, soft-wrap navigation, long-line bounded memory, screenshot/instrumented, fold merge/nesting/crossing/rebase, decoration priority/stale invalidation, accessibility.
 
+
+
+#### A6.1 Git Tree inventory — main baseline (2026-12-13)
+
+The following lists are generated from the recursive Git Tree for main `2e862a70d85742c2a35b1fba9ff7daac42d0b08e`; they are not inferred from documentation. They supersede any earlier counts in this file.
+
+#### Production Kotlin source (28)
+
+- `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/layout/BidiResolver.kt`
+- `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/layout/GlyphRunShaper.kt`
+- `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/layout/GraphemeLayoutIndex.kt`
+- `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/layout/LayoutInvalidationPlanner.kt`
+- `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/layout/LayoutSnapshotCache.kt`
+- `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/layout/LineWrapEngine.kt`
+- `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/layout/LongLineLayoutSegmenter.kt`
+- `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/layout/NoWrapFragmentPositioner.kt`
+- `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/layout/TabExpansionMap.kt`
+- `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/layout/TabStopCalculator.kt`
+- `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/layout/TextHitTester.kt`
+- `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/layout/TextLayoutEngine.kt`
+- `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/layout/VisualLineIndex.kt`
+- `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/layout/WrappedFragmentSeamResolver.kt`
+- `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorDecorationRenderer.kt`
+- `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorDrawModel.kt`
+- `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorDrawScheduler.kt`
+- `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorErrorStripeRenderer.kt`
+- `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorGutterRenderer.kt`
+- `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorInlineWidgetRenderer.kt`
+- `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorMinimapModel.kt`
+- `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorMinimapRenderer.kt`
+- `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorMinimapViewportMapper.kt`
+- `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorSelectionRenderer.kt`
+- `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorTextLayoutCache.kt`
+- `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorTextRenderer.kt`
+- `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorWhitespaceRenderer.kt`
+- `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/rendering/FontMetricsCache.kt`
+
+#### JVM test source (13)
+
+- `editor-core/editor-presentation/src/test/kotlin/com/zerostudio/idea/editor/presentation/layout/GraphemeLayoutIndexTest.kt`
+- `editor-core/editor-presentation/src/test/kotlin/com/zerostudio/idea/editor/presentation/layout/LayoutInvalidationPlannerTest.kt`
+- `editor-core/editor-presentation/src/test/kotlin/com/zerostudio/idea/editor/presentation/layout/LayoutSnapshotCacheTest.kt`
+- `editor-core/editor-presentation/src/test/kotlin/com/zerostudio/idea/editor/presentation/layout/LongLineLayoutSegmenterTest.kt`
+- `editor-core/editor-presentation/src/test/kotlin/com/zerostudio/idea/editor/presentation/layout/NoWrapFragmentPositionerTest.kt`
+- `editor-core/editor-presentation/src/test/kotlin/com/zerostudio/idea/editor/presentation/layout/TabExpansionMapTest.kt`
+- `editor-core/editor-presentation/src/test/kotlin/com/zerostudio/idea/editor/presentation/layout/TabStopCalculatorTest.kt`
+- `editor-core/editor-presentation/src/test/kotlin/com/zerostudio/idea/editor/presentation/layout/TextHitTesterTest.kt`
+- `editor-core/editor-presentation/src/test/kotlin/com/zerostudio/idea/editor/presentation/layout/VisualLineIndexTest.kt`
+- `editor-core/editor-presentation/src/test/kotlin/com/zerostudio/idea/editor/presentation/layout/WrappedFragmentSeamResolverTest.kt`
+- `editor-core/editor-presentation/src/test/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorRendererCoreTest.kt`
+- `editor-core/editor-presentation/src/test/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorTextLayoutCacheTest.kt`
+- `editor-core/editor-presentation/src/test/kotlin/com/zerostudio/idea/editor/presentation/rendering/FontMetricsCacheTest.kt`
+
+#### Android instrumentation source (6)
+
+- `editor-core/editor-presentation/src/androidTest/kotlin/com/zerostudio/idea/editor/presentation/layout/GlyphRunShaperComposeTest.kt`
+- `editor-core/editor-presentation/src/androidTest/kotlin/com/zerostudio/idea/editor/presentation/layout/LineWrapEngineComposeTest.kt`
+- `editor-core/editor-presentation/src/androidTest/kotlin/com/zerostudio/idea/editor/presentation/layout/MeasuredDisplayColumnResolverComposeTest.kt`
+- `editor-core/editor-presentation/src/androidTest/kotlin/com/zerostudio/idea/editor/presentation/layout/TextLayoutEngineComposeTest.kt`
+- `editor-core/editor-presentation/src/androidTest/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorTextLayoutCacheComposeTest.kt`
+- `editor-core/editor-presentation/src/androidTest/kotlin/com/zerostudio/idea/editor/presentation/rendering/FontMetricsCacheComposeTest.kt`
+
+#### A6.2 PR #633 pending-main source
+
+PR #633 branch `feat/editor-renderer-production`, HEAD `fd5a566f1b52047f2d63829da1f289273b2905ca`, adds two production files and two JVM test files to the main baseline:
+- `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorDrawFrameAssembler.kt`
+- `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorDrawFrameGenerationGate.kt`
+- `editor-core/editor-presentation/src/test/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorDrawFrameAssemblerTest.kt`
+- `editor-core/editor-presentation/src/test/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorDrawFrameGenerationGateTest.kt`
+
+PR #633 also modifies `EditorLayoutContracts.kt`, `TextLayoutEngine.kt`, `EditorDrawModel.kt`, `EditorTextRenderer.kt`, `EditorDrawScheduler.kt`, `EditorRendererCoreTest.kt` and both editor development documents. These changes are not main until the PR is merged.
+
+#### A6.3 Explicit implementation gaps — source not present in main Git Tree
+
+The following are planned production components, not implemented files. Do not mark them EXISTING or create placeholder classes.
+
+**Viewport / host coordination (NEW):**
+- `EditorViewportState.kt`
+- `VisibleRangeCalculator.kt`
+- `ScrollAnchor.kt`
+- `ViewportScrollController.kt`
+- `ViewportPrefetchPlanner.kt`
+- `StickyScrollModel.kt`
+- `ViewportStateRestorer.kt`
+- A concrete viewport/session coordinator that invokes `LayoutInvalidationPlanner`, manages viewport layout requests/cancellation, assigns monotonically increasing frame generations, calls `EditorDrawFrameAssembler`, and publishes only through `EditorDrawFrameGenerationGate` (integration owner/file name to be finalized against existing runtime contracts before creation).
+
+**Folding (NEW):**
+- `FoldingProviderRegistry.kt`
+- `FoldingSnapshotMerger.kt`
+- `FoldingRegionTree.kt`
+- `FoldingRegionNormalizer.kt`
+- `FoldingStateReconciler.kt`
+- `FoldingEditRebaser.kt`
+- `FoldingVisibilityIndex.kt`
+- `FoldingCommandController.kt`
+- `FoldingPersistenceAdapter.kt`
+
+**Decoration data/query/invalidation pipeline (NEW; paint primitive already exists):**
+- `DecorationStore.kt`
+- `DecorationRangeTransformer.kt`
+- `DecorationMerger.kt`
+- `VisibleDecorationQuery.kt`
+- `DecorationInvalidationCoordinator.kt`
+
+**Presentation UX models/controllers (NEW):**
+- `EditorStickyLinesController.kt`
+- `EditorBreadcrumbModel.kt`
+- `EditorErrorStripeModel.kt`
+- `EditorAccessibilitySemantics.kt`
+- `EditorParameterHintRenderer.kt`
+- `EditorInlineCompletionRenderer.kt`
+- `EditorCodeVisionRenderer.kt`
+
+**Minimap sampling production (NEW):** a bounded `MinimapSampleProducer`/equivalent that consumes document/layout indexes and emits the existing `EditorMinimapModel`; current renderer/model only consume pre-sampled data and do not produce a document-wide overview.
+
+#### A6.4 Integration and verification gaps (not source-file completion)
+
+- `TextLayoutEngine` is bounded and implemented, but not a full viewport/session rendering host. Mid-logical-line viewport starts still lack persistent preceding shaping/wrap context; tab display-column reconstruction is capped by the current bounded prefix and needs a sparse index for larger prefixes.
+- `LayoutInvalidationPlanner` exists with JVM tests but is not wired to post-commit document change delivery and viewport coordination.
+- `EditorDrawFrameAssembler` and `EditorDrawFrameGenerationGate` are PR #633 only; until merge, main has no production layout-to-frame bridge or publication fence.
+- Selection/decor/widget/caret/whitespace geometry has renderers and frame contracts, but a production host that assembles those overlays from authoritative runtime/document state is not present.
+- Wrapped long-line seams, tab-heavy/BiDi/Unicode/CRLF edge combinations, cancellation, viewport-start context, 100 MiB and multi-million-line stress remain to be verified.
+- JVM/Compose instrumentation source presence is not test execution. Exact-head build, JVM tests, Android instrumentation, supported-device matrix and measured performance gates remain separate acceptance criteria.
 ### A7. editor-tools — scaffold; target NEW
 Search: SearchQuery, SearchRequest, SearchMatch, DocumentSearchEngine, RegexSearchEngine, TrigramIndex, WorkspaceSearchCoordinator, FuzzyFileSearch, FuzzySymbolSearch, SearchReplacePlanner, SearchResultStore.
 Diff: DiffRequest, DiffHunk, LineDiffEngine, PatienceDiffEngine, HistogramDiffEngine, IntralineDiffEngine, ThreeWayMergeEngine, DiffCoordinateMapper, MergeConflictResolver, DiffApplyCoordinator.
