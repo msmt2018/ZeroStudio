@@ -11,7 +11,7 @@ import com.zerostudio.idea.editor.api.model.DocumentVersion
  * The revision is independent of storage offsets, page indexes and Piece Tree implementation
  * details.
  */
-data class DocumentRevisionState(
+internal data class DocumentRevisionState(
   val documentId: DocumentId,
   val version: DocumentVersion,
   val generation: Long,
