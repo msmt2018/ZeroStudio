@@ -3,6 +3,7 @@ package com.zerostudio.idea.actions.compose.components
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
@@ -11,6 +12,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
@@ -67,12 +71,14 @@ fun ActionSegmentedControl(
                 shape = SegmentedButtonDefaults.itemShape(index = index, count = visible.size),
                 modifier = Modifier.semantics {
                     contentDescription = definition.accessibilityLabel ?: definition.title
+                    role = Role.RadioButton
+                    selected = state.checked
                     disabledReason?.let { stateDescription = it }
                 },
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (definition.icon != null && iconContent != null) {
-                        iconContent.Content(definition.icon, Modifier, null)
+                        iconContent.Content(definition.icon, Modifier.size(18.dp), null)
                         Spacer(Modifier.width(4.dp))
                     }
                     Text(definition.title, maxLines = 1)
