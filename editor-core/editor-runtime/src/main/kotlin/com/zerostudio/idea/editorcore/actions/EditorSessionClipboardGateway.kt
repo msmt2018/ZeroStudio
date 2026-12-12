@@ -47,7 +47,7 @@ class EditorSessionClipboardGateway(
       val copyText = if (selections.isEmpty()) null else readSelectedText(current, selections)
       val editable = !current.snapshot.metadata.isReadOnly && !current.state.configuration.readOnly
       val clipboardText = try {
-        clipboard.readPlainText()
+        clipboard.readPlainText(maxClipboardBytes)
       } catch (cancelled: CancellationException) {
         throw cancelled
       } catch (_: Exception) {
@@ -222,8 +222,8 @@ class EditorSessionClipboardGateway(
   )
 
   companion object {
-    const val DEFAULT_MAX_CLIPBOARD_BYTES = 1024 * 1024
-    const val MAX_ALLOWED_CLIPBOARD_BYTES = 16 * 1024 * 1024
+    const val DEFAULT_MAX_CLIPBOARD_BYTES = 256 * 1024
+    const val MAX_ALLOWED_CLIPBOARD_BYTES = 512 * 1024
 
     private const val STALE_CONTEXT = "editor.clipboard.stale_context"
     private const val SELECTION_UNAVAILABLE = "editor.clipboard.selection_unavailable"
