@@ -821,3 +821,24 @@ ActionTreeDefinition ----------> ActionTreeResolver
 | `core/actions/compose/src/androidTest/.../catalog/ComponentCatalogTest.kt` | 验证三种菜单项目录项与测试源码状态 | 已更新 |
 
 **设计边界：** Menu Item renderer 只消费 immutable resolved node，不修改 ActionState、不持有 ActionHandler，也不直接调用 Dispatcher。Checkbox/Radio 的 checked/indeterminate 值来自宿主提供的 ActionState；Radio 分组互斥仍由 RadioMenu 模板校验。ActionDropdownMenu 只负责树遍历、分组/子菜单和 Surface 过滤，避免不同菜单模板各自复制状态语义。
+
+
+## 1.11 Action Switch / Segmented / Chip controls（PR #632，2026-12-13）
+
+| 实际文件 | 职责 | 状态 |
+|---|---|---|
+| `core/actions/core/.../model/ActionDefinition.kt` | 扩展 `ActionPresentationKind`：`SWITCH_MENU_ITEM`、`SEGMENTED_ITEM`、`CHIP`；Core 仍不依赖 Compose | 已修改 |
+| `core/actions/compose/.../components/ActionMenuItem.kt` | 新增 `ActionSwitchMenuItem`；使用宿主发布的 checked 状态，提供 Switch role/toggleableState、disabledReason、图标、快捷键和加载语义 | 已实现；instrumentation 源码已添加 |
+| `core/actions/compose/.../components/ActionDropdownMenu.kt` | 将 `SWITCH_MENU_ITEM` 路由到独立 Switch row，保持统一 Action callback 与 dismiss policy | 已修改 |
+| `core/actions/compose/.../components/ActionSegmentedControl.kt` | 使用 Material 3 SingleChoiceSegmentedButtonRow；校验单一非空 ActionGroupId、唯一 ActionId/NodeId 和恰好一个 checked option；不在本地修改选择状态 | 新增；instrumentation 源码已添加 |
+| `core/actions/compose/.../components/ActionChip.kt` | 使用 Material 3 FilterChip；读取 checked/visible/enabled/loading/badge，拒绝不兼容的 indeterminate 状态；支持 Action surface tokens | 新增；instrumentation 源码已添加 |
+| `core/actions/compose/.../components/ActionToolbar.kt` | 将 CHIP presentation 路由到 ActionChip；其他按钮继续走既有 Button/IconButton renderer | 已修改 |
+| `core/actions/compose/.../catalog/ActionComponentCatalog.kt` | 登记 Switch Menu Item、Segmented Control 和 Action Chip 的真实源码、Surface、PresentationKind、Material3 对应控件及测试路径 | 已修改 |
+| `core/actions/compose/src/androidTest/.../ActionMenuItemTest.kt` | 增加 Switch role、On/Off toggleable semantics 与 exactly-once dispatch 测试 | 已扩展 |
+| `core/actions/compose/src/androidTest/.../ActionSegmentedControlTest.kt` | 覆盖 host-owned selected state、dispatch、空选择及混合 ActionGroup 拒绝 | 新增 |
+| `core/actions/compose/src/androidTest/.../ActionChipTest.kt` | 覆盖 FilterChip dispatch、selection 不被本地修改及 disabled state | 新增 |
+| `core/actions/compose/src/androidTest/.../catalog/ComponentCatalogTest.kt` | 校验三个新组件的目录注册和源码/测试映射 | 已扩展 |
+
+**行为边界：** Switch/Chip/Segmented 的 checked 状态均来自不可变 ResolvedActionTreeNode.ActionState。UI 只发起 Action callback，不自行更新 Core 状态。Segmented Control 是单选 ActionGroup renderer，不能把同组节点拆成独立按钮；ActionChip 是二态 FilterChip，不接受 indeterminate。该批只补齐三个控件族，不代表 Phase 7 完成。
+
+**验证状态：** 本批源码与测试已推送至 PR #632 当前分支；当前 HEAD 的 Actions Core Validation 尚未取得结果。instrumentation test source compile 与设备执行必须分别记录，不提前标记通过。
