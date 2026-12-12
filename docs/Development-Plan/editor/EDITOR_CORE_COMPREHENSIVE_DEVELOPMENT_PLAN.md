@@ -406,6 +406,13 @@ The fifth renderer slice adds bounded reuse of Compose paragraph measurements:
 - Tests currently cover capacity validation, bounded defaults and safe clearing. A Compose-backed measurement test and benchmark are still required before claiming runtime cache-hit or frame-time improvements.
 - Status: SOURCE / TEST SOURCE; exact-head build, Compose-backed cache behavior, benchmark, instrumented and device evidence remain pending.
 
+#### 15.4.5.1 Bounded Compose font metrics cache
+- `rendering/FontMetricsCache.kt` provides a renderer-local LRU of Compose-measured one-line metrics, bounded to 256 entries by default. Cache identity includes TextMeasurer instance, complete TextStyle, density, font scale and layout direction.
+- Metrics expose line-box height, first/last baselines and baseline-relative extents. They are derived from a representative glyph sample through Compose paragraph measurement; they are not raw font-table ascent/descent values or glyph ink bounds.
+- Measurement runs outside the cache monitor, then uses a second lookup before insertion to avoid serializing Compose work. Explicit clear and hit/miss/eviction statistics are available.
+- Tests cover capacity, clear lifecycle and metric geometry validation. Compose-backed resolver/density variation and runtime eviction tests remain required before claiming runtime cache performance.
+- Status: SOURCE / TEST SOURCE; exact-head build and Compose-backed runtime verification pending.
+
 #### 15.4.6 Bounded grapheme boundary index
 
 - `layout/GraphemeLayoutIndex.kt` builds a character-boundary index for one already-sliced UTF-16 window, with a 1 Mi UTF-16-unit maximum. It exposes absolute Long UTF-16 boundary offsets, floor/ceil snapping and previous/next navigation.
@@ -413,7 +420,7 @@ The fifth renderer slice adds bounded reuse of Compose paragraph measurements:
 - Tests cover combining sequences, surrogate pairs, large absolute offsets, empty windows and oversized-window rejection. Complex emoji ZWJ conformance across supported Android versions still requires device/instrumented verification.
 - Status: SOURCE / TEST SOURCE; build, Unicode conformance matrix and device evidence remain pending.
 
-Next renderer work: Compose-backed cache verification, FontMetricsCache, GlyphRunShaper/BidiResolver and end-to-end viewport/layout wiring, followed by incremental minimap sample production. Do not add a whole-document scan to the rendering path. The minimap sample producer must be incremental and fed by document/layout indexes; do not add a whole-document scan to the rendering path.
+Next renderer work: Compose-backed cache verification for both text-layout and font-metrics caches; then GlyphRunShaper/BidiResolver and end-to-end viewport/layout wiring, followed by incremental minimap sample production. The minimap sample producer must be fed by document/layout indexes and must never scan or materialize the whole document.
 - Glyph shaping/font fallback/ligatures/BiDi/grapheme/emoji ZWJ/combining/East Asian width/tab stops.
 - Logical line ↔ visual row mapping, soft wrap, long-line segmentation, stable scroll anchors.
 - Gutter line numbers/relative numbers/markers/breakpoints/fold controls; error stripe; sticky enclosing declaration lines; breadcrumb/structure path.
