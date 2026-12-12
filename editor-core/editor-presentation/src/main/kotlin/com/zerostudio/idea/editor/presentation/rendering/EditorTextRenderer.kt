@@ -4,16 +4,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.geometry.Offset
-import kotlin.math.ceil
 
 /**
  * Compose-native glyph renderer for the visible text runs in an [EditorDrawFrame].
@@ -22,7 +18,12 @@ import kotlin.math.ceil
  * implementation), while document slicing and visual-line positioning remain
  * responsibilities of the layout engine. No whole-document text is retained.
  */
-class EditorTextRenderer {
+class EditorTextRenderer(
+  private val layoutCache: EditorTextLayoutCache = EditorTextLayoutCache(),
+) {
+  fun clearLayoutCache() = layoutCache.clear()
+
+  fun layoutCacheStatistics(): EditorTextLayoutCacheStatistics = layoutCache.statistics()
   fun DrawScope.draw(frame: EditorDrawFrame, textMeasurer: TextMeasurer) {
     val clipRight = frame.viewportWidthPx.coerceAtMost(size.width)
     val clipBottom = frame.viewportHeightPx.coerceAtMost(size.height)
@@ -41,13 +42,11 @@ class EditorTextRenderer {
             fontWeight = FontWeight(run.fontWeight),
             letterSpacing = (run.letterSpacingPx / (density * fontScale)).sp,
           )
-          val layout = textMeasurer.measure(
-            text = AnnotatedString(run.text),
+          val layout = layoutCache.measure(
+            textMeasurer = textMeasurer,
+            text = run.text,
             style = style,
-            overflow = TextOverflow.Clip,
-            softWrap = false,
-            maxLines = 1,
-            constraints = Constraints(maxWidth = ceil(maxWidthPx).toInt().coerceAtLeast(1)),
+            maxWidthPx = maxWidthPx,
           )
           drawText(
             textLayoutResult = layout,
