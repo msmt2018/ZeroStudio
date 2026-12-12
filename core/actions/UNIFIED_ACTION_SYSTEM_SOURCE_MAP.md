@@ -763,3 +763,20 @@ ActionTreeDefinition ----------> ActionTreeResolver
 | `.../EditorSelectionActionProvider.kt` | Uses shared `EditorActionIds` rather than private duplicated action ID literals | Refactored |
 
 **Integration boundary:** These canonical trees make the already registered Editor actions addressable from the new Core/Compose host without recreating legacy ActionItem/Menu objects. They are catalog definitions, not a claim that the active editor UI has been mounted; the real Editor Host still must supply live ActionContext, ActionTaskOwner, runtime lifecycle and ComposeActionHost binding. Legacy Sora runtime remains deprecated and is not used as an integration path.
+
+
+## 1.7 Editor Document History Actions（PR #632，2026-12-13）
+
+| 实际文件 | 职责 | 状态 |
+|---|---|---|
+| `core/actions/core/.../feature/editor/EditorHistoryActionProvider.kt` | 新增平台无关 Undo/Redo Provider、不可变能力快照、稳定 ActionId、上下文绑定的 evaluate/execute 与取消传播 | 已实现；JVM 测试源码已添加 |
+| `core/actions/core/.../feature/editor/EditorActionTrees.kt` | 新增 `ide.editor.history.undo` / `ide.editor.history.redo`；Context Menu 与 Command Palette 加入 History 分组，Selection Toolbar 不暴露历史动作 | 已扩展 |
+| `core/actions/core/src/test/.../feature/editor/EditorHistoryActionProviderTest.kt` | 覆盖稳定定义、历史可用状态、缺失 session、执行委派、Action ID mismatch 与 cancellation | 新增；CI 待验证 |
+| `editor-core/editor-runtime/.../actions/EditorSessionHistoryGateway.kt` | 对当前 ActionContext/session/document snapshot 执行完整 stale-context 校验；读取 EditorDocument.canUndo/canRedo；Undo/Redo 直接委派 EditorDocument.undo()/redo() 并映射 HistoryOperationResult | 新增；CI 待验证 |
+| `editor-core/editor-runtime/.../actions/EditorActionRuntime.kt` | 统一注册 History、Selection、Clipboard Provider；close 时按逆注册顺序注销 | 已扩展；CI 待验证 |
+| `editor-core/editor-runtime/src/test/.../EditorSessionSelectionGatewayTest.kt` | 增加真实 EditorSession History Gateway 委派、不可用历史与 stale context 拒绝测试；Runtime 注册数与 Undo/Redo action identity 断言 | 已扩展；CI 待验证 |
+| `core/actions/core/src/test/.../EditorActionTreesTest.kt` | 验证 Context Menu/Command Palette 包含 History actions，Selection Toolbar 仍仅包含剪贴板动作 | 已扩展；CI 待验证 |
+
+**历史权威边界：** 新 Provider/Gateway 不创建平行 undo stack，不缓存历史游标，也不直接修改 Piece Tree。文档历史仍由 `EditorDocument` 独占；Gateway 只在当前 Context 有效时调用 `undo()` / `redo()`。UI 的 enabled 状态是快照提示，执行边界再次读取 canUndo/canRedo，且仍处理文档并发导致的 HistoryOperationResult.Unavailable。
+
+**当前验证状态：** 最新提交前一轮 Actions Core Validation 的 Core JVM 与 Compose Renderer 编译步骤成功，但 Editor Runtime Gateway 步骤被 `:editor-core:document-engine:compileDebugKotlin` 中的 PieceTreeUtf8CoordinateIndex 未解析符号阻塞；当前新增 History Provider/Gateway 尚未取得 CI 验证。Editor Host Compose 页面装配、历史快捷键绑定与旧 Action caller 迁移仍未完成。Phase 8/9 不验收。
