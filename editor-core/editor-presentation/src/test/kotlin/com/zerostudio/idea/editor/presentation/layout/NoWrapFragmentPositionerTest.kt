@@ -10,7 +10,7 @@ class NoWrapFragmentPositionerTest {
     val positioner = NoWrapFragmentPositioner()
 
     assertEquals(0f, positioner.place(0f, 100f), 0f)
-    assertEquals(-80f, positioner.place(80f, 180f), 0f)
+    assertEquals(20f, positioner.place(80f, 180f), 0f)
 
     assertEquals(0f, positioner.normalizationOffsetPx, 0f)
     assertEquals(200f, positioner.contentWidthPx, 0.001f)

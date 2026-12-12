@@ -318,11 +318,11 @@ class TextLayoutEngine(
       }
       val coreStartX = paragraphOrigin + layout.getHorizontalPosition(
         segment.coreStartInContext,
-        usePrimaryDirection = true,
+        true,
       )
       val coreEndX = paragraphOrigin + layout.getHorizontalPosition(
         segment.coreEndInContext,
-        usePrimaryDirection = true,
+        true,
       )
       val fragmentTranslationPx = checkNotNull(noWrapPositioner) {
         "No-wrap segment geometry requires a logical-line fragment positioner"
