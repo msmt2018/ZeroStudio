@@ -56,6 +56,34 @@ class EditorDrawFrameAssemblerTest {
   }
 
   @Test
+  fun emitsGutterLabelAndMarkersOnlyForTheFirstVisibleFragmentOfALogicalLine() = runBlocking {
+    val snapshot = AsciiSnapshot("abcdef")
+    val layout = layout(
+      snapshot.version,
+      range(0, 6),
+      listOf(
+        row(0, 0, 3, 0f, 20f, 15f, run(0, 3, 0f, 18f, 15f)),
+        row(0, 3, 6, 20f, 40f, 35f, run(3, 6, 18f, 36f, 35f)),
+      ),
+    )
+
+    val frame = assembler.assemble(
+      snapshot,
+      layout,
+      style(),
+      generation = 2L,
+      gutterMarkersByLogicalLine = mapOf(
+        0L to listOf(EditorGutterMarker(EditorGutterMarkerKind.BOOKMARK, 0xff00ff00.toInt())),
+      ),
+    )
+
+    assertEquals("1", frame.lines[0].gutterLabel)
+    assertEquals(null, frame.lines[1].gutterLabel)
+    assertEquals(1, frame.lines[0].gutterMarkers.size)
+    assertTrue(frame.lines[1].gutterMarkers.isEmpty())
+  }
+
+  @Test
   fun infersRtlRunDirectionAndUsesTheVisualLeftEdge() = runBlocking {
     val snapshot = AsciiSnapshot("abc")
     val layout = layout(
