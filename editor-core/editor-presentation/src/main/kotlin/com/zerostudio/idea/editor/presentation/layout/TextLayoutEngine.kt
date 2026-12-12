@@ -15,10 +15,14 @@ import com.zerostudio.idea.editor.api.layout.EditorLayoutSnapshot
 import com.zerostudio.idea.editor.api.layout.HitTestAffinity
 import com.zerostudio.idea.editor.api.layout.TextRunLayout
 import com.zerostudio.idea.editor.api.layout.VisualLineLayout
+import com.zerostudio.idea.editor.api.model.DocumentId
 import com.zerostudio.idea.editor.api.model.TextCoordinate
 import com.zerostudio.idea.editor.api.model.TextCoordinateEncoding
 import com.zerostudio.idea.editor.api.model.TextOffset
 import com.zerostudio.idea.editor.api.model.TextRange
+import java.util.concurrent.atomic.AtomicReference
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlin.math.ceil
 
 /**
@@ -41,6 +45,8 @@ class TextLayoutEngine(
   private val longLineSegmenter: LongLineLayoutSegmenter = LongLineLayoutSegmenter(),
   private val layoutSnapshotCache: LayoutSnapshotCache = LayoutSnapshotCache(),
 ) : EditorLayoutEngine {
+  // The cache key is version/range/constraints; bind this engine to one document identity.
+  private val ownerDocumentId = AtomicReference<DocumentId?>(null)
 
   override suspend fun layout(
     snapshot: DocumentSnapshot,
@@ -51,7 +57,23 @@ class TextLayoutEngine(
     require(visibleRange.end.byteOffset <= snapshot.byteLength) {
       "Visible layout range exceeds the snapshot byte length"
     }
+    val owner = ownerDocumentId.updateAndGet { current -> current ?: snapshot.documentId }
+    require(owner == snapshot.documentId) {
+      "A TextLayoutEngine instance is scoped to one document"
+    }
+    val coroutineContext = currentCoroutineContext()
+    coroutineContext.ensureActive()
 
+    // Validate both endpoints against the live snapshot before consulting a text-free cache.
+    // This preserves the snapshot lease contract even when the requested geometry is cached.
+    val startCoordinate = snapshot.coordinateAt(
+      visibleRange.start,
+      TextCoordinateEncoding.UTF16,
+    )
+    val endCoordinate = snapshot.coordinateAt(
+      visibleRange.end,
+      TextCoordinateEncoding.UTF16,
+    )
     layoutSnapshotCache.retainVersion(snapshot.version)
     layoutSnapshotCache.get(snapshot.version, visibleRange, constraints)?.let { return it }
 
@@ -64,14 +86,6 @@ class TextLayoutEngine(
       }
     }
 
-    val startCoordinate = snapshot.coordinateAt(
-      visibleRange.start,
-      TextCoordinateEncoding.UTF16,
-    )
-    val endCoordinate = snapshot.coordinateAt(
-      visibleRange.end,
-      TextCoordinateEncoding.UTF16,
-    )
     val endIsTrailingEmptyLine = visibleRange.end.byteOffset == snapshot.byteLength &&
       endCoordinate.line == snapshot.lineCount - 1L
     val lastLogicalLine = if (
@@ -96,6 +110,7 @@ class TextLayoutEngine(
     var stoppedAtViewport = false
 
     while (logicalLine <= lastLogicalLine && rows.size < MAX_VIEWPORT_VISUAL_LINES) {
+      coroutineContext.ensureActive()
       if (y >= constraints.heightPx && rows.isNotEmpty()) {
         stoppedAtViewport = true
         break
@@ -169,6 +184,7 @@ class TextLayoutEngine(
         } else {
           var fragmentIndex = 0
           for (segment in segments) {
+            coroutineContext.ensureActive()
             if (rows.size >= MAX_VIEWPORT_VISUAL_LINES || y >= constraints.heightPx) {
               stoppedAtViewport = true
               break
@@ -233,7 +249,6 @@ class TextLayoutEngine(
     firstFragmentIndex: Int,
   ): List<VisualLineLayout> {
     val contextStart = segment.contextStartUtf16
-    val contextEnd = segment.contextEndUtf16
     val coreStart = segment.coreStartUtf16
     val coreEnd = segment.coreEndUtf16
     val maxWidth = maxOf(1f, constraints.widthPx)
