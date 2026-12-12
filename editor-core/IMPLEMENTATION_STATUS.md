@@ -111,3 +111,30 @@ Tests added:
 - `DocumentRevisionStateTest.kt`: commit/savepoint behavior, out-of-order save completion, external observation ordering, stale acknowledgement and reload version progression.
 
 **Validation:** source and test files have been added to the branch. No Gradle compile or unit-test result has been obtained for this exact branch head. Do not mark BUILD or UNIT_TEST as passed until `:editor-core:document-model:testDebugUnitTest` and `:editor-core:document-model:compileDebugKotlin` complete successfully.
+
+
+## Main branch audit update — 2026-12-12
+
+**Audited HEAD:** `170c0cd5bfb203c3b1b6d94b75452a0d60ba0da7`.
+
+The main branch now contains the merged document-model and editor-event increments; historical branch-only wording in earlier sections must not be used to infer current main contents.
+
+| Module | Current source inventory | Current assessment |
+|---|---|---|
+| `:editor-core:document-model` | 5 production Kotlin files + 5 test Kotlin files | SOURCE / TEST SOURCE; owner migration and public facade wiring pending |
+| `:editor-core:editor-event` | 3 production Kotlin files + 1 test Kotlin file | SOURCE / TEST SOURCE; document/session producers pending |
+| `:editor-core:document-storage` | Piece Tree buffer/snapshot/index, PieceTreeEditorDocument owner and fragment server remain | Existing authoritative storage; owner and fragment migration pending |
+| `:editor-core:document-paging` | PieceTreePageCache + unit test | Partial cache implementation; fragment lease consolidation pending |
+| `:editor-core:paged-document-engine` | state model/state machine + unit test | State foundation only; request orchestration not WIRED |
+| `:editor-core:editor-analysis` | DocumentSymbolResolverImpl + unit test | Symbol provider routing only; concrete Tree-sitter/ATS providers pending |
+| `:editor-core:editor-compose` / `:sora-editor` | SoraCodeEditor AndroidView host and Sora adapter | Transitional host; not the final native Compose editor |
+
+### Exact-head CI evidence
+
+- Actions Core Validation run #383 (`48932481565`) on this HEAD failed while compiling Material3 Compose renderer/instrumentation test sources: unresolved `assertDoesNotExist`. The isolated Actions Core JVM verification step succeeded.
+- Build Android APK run #3313 (`48932481597`) on this HEAD failed at `:editor-core:sora-editor:compileDebugKotlin`: unresolved `collection`, `IntSet`, `MutableIntList` and generated/resource `R` references. Native PuppyGit library build steps succeeded; instrumentation and APK artifact upload were skipped.
+- These failures do not establish that document-model/editor-event tests themselves fail; they establish that full current-head validation has not passed. Their module BUILD/UNIT_TEST status remains UNVERIFIED until exact-head targeted jobs succeed.
+
+### Remaining acceptance
+
+No 100 MiB end-to-end device/performance evidence is present. Do not mark the editor production-ready until the public document owner, page lease ownership, event producer path, streaming byte-preserving I/O, native Compose input/rendering, exact-head tests and device benchmarks are complete.
