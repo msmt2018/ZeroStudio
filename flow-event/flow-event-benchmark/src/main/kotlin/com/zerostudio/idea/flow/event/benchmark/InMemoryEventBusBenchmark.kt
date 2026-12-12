@@ -15,6 +15,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.collect
+import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -66,8 +67,25 @@ public class InMemoryEventBusBenchmarkSupport(
     runBlocking {
       withTimeout(READY_TIMEOUT_MILLIS) {
         collectorJob.cancelAndJoin()
+        // The collector launch is a child of this dedicated parent. Cancel the parent as well
+        // so the benchmark fixture releases its complete coroutine ownership tree.
+        collectorScope.coroutineContext[Job]?.cancelAndJoin()
       }
     }
+  }
+
+  /** One thread-safe publication used by the shared-state contention benchmark. */
+  public fun publishOne(): Int = runBlocking {
+    val id = nextEventId.getAndIncrement()
+    val result = bus.publish(
+      topic = topic,
+      event = BenchmarkEvent(id),
+      metadata = EventMetadata(source = SOURCE, scopeId = scopeId),
+    )
+    check(result == DeliveryResult.Accepted(subscriberCount)) {
+      "Expected admission to all $subscriberCount subscribers, received $result"
+    }
+    1
   }
 
   /** Measures publish admission into the bounded in-memory broadcast stream. */
