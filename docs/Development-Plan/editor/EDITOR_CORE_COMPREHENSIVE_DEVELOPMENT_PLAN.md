@@ -403,15 +403,15 @@ The fifth renderer slice adds bounded reuse of Compose paragraph measurements:
 - The access-ordered LRU is bounded by both 2,048 entries and 512 Ki UTF-16 units. Oversized individual runs are measured but not retained; eviction releases least-recently-used visible-run layouts.
 - `EditorTextRenderer` now uses the cache instead of measuring every run on every draw. Hosts can explicitly clear it after renderer/font configuration changes and inspect hit/miss/eviction counters.
 - The cache is renderer-local and never owns document snapshots, full-file strings, glyph source buffers or layout indexes. Document/layout invalidation and viewport generation remain upstream responsibilities.
-- Tests currently cover capacity validation, bounded defaults and safe clearing. A Compose-backed measurement test and benchmark are still required before claiming runtime cache-hit or frame-time improvements.
-- Status: SOURCE / TEST SOURCE; exact-head build, Compose-backed cache behavior, benchmark, instrumented and device evidence remain pending.
+- JVM tests cover capacity validation, bounded defaults and safe clearing. Android instrumentation source now exercises real Compose `TextMeasurer` paragraph creation, exact-key cache reuse, style/width key isolation, entry/text-unit eviction and oversized-run non-retention. The test source is not execution evidence; exact-head Android test execution and a benchmark are still required before claiming runtime cache-hit or frame-time improvements.
+- Status: SOURCE / TEST SOURCE / INSTRUMENTATION SOURCE; exact-head build, instrumentation execution, benchmark and device evidence remain pending.
 
 #### 15.4.5.1 Bounded Compose font metrics cache
 - `rendering/FontMetricsCache.kt` provides a renderer-local LRU of Compose-measured one-line metrics, bounded to 256 entries by default. Cache identity includes TextMeasurer instance, complete TextStyle, density, font scale and layout direction.
 - Metrics expose line-box height, first/last baselines and baseline-relative extents. They are derived from a representative glyph sample through Compose paragraph measurement; they are not raw font-table ascent/descent values or glyph ink bounds.
 - Measurement runs outside the cache monitor, then uses a second lookup before insertion to avoid serializing Compose work. Explicit clear and hit/miss/eviction statistics are available.
-- Tests cover capacity, clear lifecycle and metric geometry validation. Compose-backed resolver/density variation and runtime eviction tests remain required before claiming runtime cache performance.
-- Status: SOURCE / TEST SOURCE; exact-head build and Compose-backed runtime verification pending.
+- JVM tests cover capacity, clear lifecycle and metric geometry validation. Android instrumentation source now measures line-box metrics through the Compose paragraph backend and verifies cache hits, density/layout-direction key isolation and LRU eviction. Execution evidence remains pending.
+- Status: SOURCE / TEST SOURCE / INSTRUMENTATION SOURCE; exact-head build and Android instrumentation execution pending.
 
 #### 15.4.6 Bounded grapheme boundary index
 
@@ -420,7 +420,7 @@ The fifth renderer slice adds bounded reuse of Compose paragraph measurements:
 - Tests cover combining sequences, surrogate pairs, large absolute offsets, empty windows and oversized-window rejection. Complex emoji ZWJ conformance across supported Android versions still requires device/instrumented verification.
 - Status: SOURCE / TEST SOURCE; build, Unicode conformance matrix and device evidence remain pending.
 
-Next renderer work: Compose-backed cache verification for both text-layout and font-metrics caches; then GlyphRunShaper/BidiResolver and end-to-end viewport/layout wiring, followed by incremental minimap sample production. The minimap sample producer must be fed by document/layout indexes and must never scan or materialize the whole document.
+Next renderer work: implement GlyphRunShaper/BidiResolver against the single Compose paragraph shaping result (do not split contextual shaping into independently measured fragments), then end-to-end viewport/layout wiring, followed by incremental minimap sample production. Compose-backed cache verification now has Android instrumentation source, but its execution remains pending. The minimap sample producer must be fed by document/layout indexes and must never scan or materialize the whole document.
 - Glyph shaping/font fallback/ligatures/BiDi/grapheme/emoji ZWJ/combining/East Asian width/tab stops.
 - Logical line ↔ visual row mapping, soft wrap, long-line segmentation, stable scroll anchors.
 - Gutter line numbers/relative numbers/markers/breakpoints/fold controls; error stripe; sticky enclosing declaration lines; breadcrumb/structure path.
