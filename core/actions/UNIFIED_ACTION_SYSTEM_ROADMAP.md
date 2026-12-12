@@ -537,10 +537,10 @@ main Run #3492 的 Build job 在系统依赖安装阶段因 Microsoft Ubuntu apt
 ### Phase 8 增量记录：Editor Session Clipboard Gateway（PR #632，2026-12-13）
 
 - 新增 `EditorActionSessionContextResolver`，统一校验 ActionContext 的 session/document identity、version、UTF-8 byte length、line count、read-only 元数据、主光标方向性端点和完整 EditorState SHA-256 fingerprint；返回显式拥有 DocumentSnapshot lease 的 resolved session，Selection/Clipboard Gateway 共用同一验证边界。
-- 新增 `EditorClipboardPort`，由活动 Editor Host 注入平台剪贴板访问；Core Runtime 不依赖 Android Context、ClipboardManager 或 Compose。
-- 新增 `EditorSessionClipboardGateway`：Copy/Cut 读取当前 DocumentSnapshot 中所有非空光标选择，按 cursor-set coalescing 后以文档顺序用换行连接；每次 snapshot read 受 UTF-8 byte budget 限制。默认 1 MiB，上限 16 MiB；拒绝不完整窗口、越界/不匹配 range 和非法 UTF-16 surrogate。
+- 新增 `EditorClipboardPort`，由活动 Editor Host 注入平台剪贴板访问；`readPlainText(maxBytes)` 要求平台实现按 UTF-8 字节预算提前停止合并；Core Runtime 不依赖 Android Context、ClipboardManager 或 Compose。
+- 新增 `EditorSessionClipboardGateway`：Copy/Cut 读取当前 DocumentSnapshot 中所有非空光标选择，按 cursor-set coalescing 后以文档顺序用换行连接；每次 snapshot read 受 UTF-8 byte budget 限制。默认 256 KiB，上限 512 KiB；拒绝不完整窗口、越界/不匹配 range 和非法 UTF-16 surrogate。
 - Cut 在提交删除前先写入剪贴板，随后通过 `AdvancedEditorCommand.ReplaceSelections("")` 交给 EditorSession/Document transaction pipeline；Paste 通过 `ReplaceSelections(clipboardText)` 执行。只读状态在 Gateway 执行边界重新检查；CancellationException 原样传播。
-- 新增 `AndroidEditorClipboardPort`：仅持有 application Context/ClipboardManager，平台访问切换到 Main dispatcher，只读取明确声明 text/plain 的 ClipData，不将 URI/Intent/HTML-only 内容隐式转换为文本。
+- 新增 `AndroidEditorClipboardPort`：仅持有 application Context/ClipboardManager，平台访问切换到 Main dispatcher，只读取明确声明 text/plain 的 ClipData，不将 URI/Intent/HTML-only 内容隐式转换为文本；在拼接多条目之前逐项验证 UTF-8 字节预算。
 - `EditorActionRuntime` 现在同时注册 Clipboard 与 Selection Provider，并按逆注册顺序注销。Selection Gateway 已重构为复用共享 Context Resolver。
 - 新增 Clipboard Gateway JVM 测试覆盖多光标 Copy/Cut、ReplaceSelections 命令、Paste、只读拒绝、超大选择、stale secondary cursor、非法 UTF-16 和取消传播；Android instrumentation 测试覆盖纯文本读写、多条目和非文本 payload。
 - 当前仅完成 Runtime Provider/Gateway 与 Android clipboard port 的接线源码；新 Editor Host 尚未装配该 Runtime/Port/ActionTree/ComposeActionHost，Sora 与旧业务调用链尚未直接迁移。Phase 8/9 不验收。CI 尚待当前 HEAD 运行，不声明编译或设备测试通过。
