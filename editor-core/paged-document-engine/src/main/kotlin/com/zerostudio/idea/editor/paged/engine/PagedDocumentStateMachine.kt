@@ -54,6 +54,7 @@ class PagedDocumentStateMachine {
   ): PagedDocumentEngineState.Loading? = synchronized(monitor) {
     val ready = current as? PagedDocumentEngineState.Ready ?: return null
     if (ready.generation != generation) return null
+    require(!requestedRange.isEmpty) { "A page window request must be non-empty" }
     require(requestedRange.end.byteOffset <= ready.byteLength) {
       "Requested page window exceeds the attached document"
     }
