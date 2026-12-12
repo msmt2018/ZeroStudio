@@ -656,17 +656,22 @@ src/main/java/com/zerostudio/idea/flow/event/benchmark/
       # JMH：从叶子 scope 发布，扇出至多个祖先 SELF_AND_DESCENDANTS 独立分区
   [x] EventBusLatencyBenchmark.java
       # JMH SampleTime：单事件 publish + 所有 collector receipt，输出延迟分布
+  [x] BackpressureLifecycleBenchmark.java
+      # JMH SampleTime：确定性慢消费者饱和后测量解除背压与 bus close 唤醒 publisher 的延迟
 src/main/kotlin/com/zerostudio/idea/flow/event/benchmark/
   [x] InMemoryEventBusBenchmarkSupport.kt
       # lifecycle/协程执行支持；JMH 注解位于 Java entry point，由标准 annotation processor 生成 BenchmarkList
       # 共享支持单事件并发发布、单事件完整 receipt；teardown 关闭 collector 子 Job 与专属 parent Job
   [x] ScopedPartitionEventBusBenchmarkSupport.kt
       # 多层 EventScope 链；每个祖先独立订阅分区；每次发布等待所有 collector receipt
+  [x] BackpressureLifecycleBenchmarkSupport.kt
+      # 每个 JMH invocation 创建独立 capacity=1 bus；阻塞首个 handler、填满缓冲、第三个 publisher 确认挂起
+      # 分别测量释放 handler 后 publisher 接纳完成、close 后 publisher 返回 CLOSED；teardown 完整取消协程树
 build.gradle.kts
   [x] Kotlin/JVM + 独立 JMH 运行入口（jmh task）；不进入普通 APK runtime
 ```
 
-已实现端到端 publish admission、单分区多 collector receipt fan-out、共享单分区多 publisher contention、多层祖先分区 fan-out，以及独立 SampleTime 延迟基准。单分区 subscriber 参数为 1/8/32；并发 publisher worker 通过 `-PjmhThreads=1|4|8` 配置；层级 fan-out 参数为 depth 1/4/8、每分区 collector 1/4。SampleTime 基准每个样本发布一个事件并等待所有 collector receipt，JMH 报告延迟分位数；receipt 仍不代表业务 handler 完成。尚未采集任何 JMH 实测结果。待补充的基准源码（未实现，不计入完成度）：取消/关闭延迟、SharedFlow 慢消费者/背压、分区规模扩展和长时内存/堆保留/设备侧性能。当前 CI 仅验证 benchmark 编译，不等于性能验收。
+已实现端到端 publish admission、单分区多 collector receipt fan-out、共享单分区多 publisher contention、多层祖先分区 fan-out、独立 SampleTime 事件延迟，以及确定性慢消费者背压释放/关闭唤醒延迟基准。单分区 subscriber 参数为 1/8/32；并发 publisher worker 通过 `-PjmhThreads=1|4|8` 配置；层级 fan-out 参数为 depth 1/4/8、每分区 collector 1/4。事件 SampleTime 基准每个样本发布一个事件并等待所有 collector receipt；背压基准每个 invocation 使用 capacity=1 的新 bus，首个 collector handler 被 gate 阻塞，第二个事件占据缓冲槽，第三个 publisher 必须通过 `PUBLISH_IN_PROGRESS` 探针确认已真实挂起，再测量 gate 释放到 publisher Accepted、或 close 到 publisher CLOSED 的时延。receipt 仍不代表任意业务 handler 完成。尚未采集任何 JMH 实测结果。待补充的基准源码（未实现，不计入完成度）：caller cancellation 延迟、多分区并发 publisher、分区规模扩展和长时内存/堆保留/设备侧性能。当前 CI 仅验证 benchmark 编译，不等于性能验收。
 
 指标：吞吐量、publish/receive/process latency、P50/P95/P99、分配量、GC、内存、丢弃数、队列深度、取消延迟。区分发布成功、消费者接收和业务处理完成。先测目标设备 baseline，再定义预算，不凭空设阈值。
 
@@ -863,7 +868,7 @@ Core 包含 `api`、`model`、`scope`、`stream`、`delivery`、`dispatch`、`su
 
 1. Channel close/cancel、scoped fan-out 关闭期间部分接纳、并发 close 幂等及关闭后发布拒绝均已有对应回归测试；Run #48999069359 与 Run #49012382176 分别通过 scoped close 和 Registry 并发压力覆盖。多 publisher / 多 matching partition 完整性测试已提交；首次 Java 编译暴露 EventScope 构造器互操作问题；已增加 Java 静态工厂并将基准迁移至该工厂。新增端到端 JMH 基准与 Kotlin coroutine support，JMH 注解留在 Java entry point，避免依赖 Kotlin annotation processor。当前 Run #49025874045 排队中，尚待编译/测试结果。
 2. 继续验证 InMemoryEventBus 并发 close、多分区 tryPublish 部分接纳、异常/取消竞态、长时压力和资源计数；当前新增多 publisher / 多 partition 全量投递测试，任何失败继续在同一 `feat/flow-event-production` 分支修复，不创建第二个分支或 PR。
-3. 已建立独立 JMH benchmark 模块，包含 Registry 微基准、EventBus 批量 admission/receipt 基准和共享状态多 publisher contention 基准；collector 参数 1/8/32，publisher worker 可用 `-PjmhThreads` 配置。当前 CI 仅验证 benchmark 编译，不产生性能实测。后续补齐多 scope partition/hierarchy depth、P50/P95/P99、取消延迟、慢消费者和长时内存压力；没有原始测量结果不宣称性能提升。
+3. 已建立独立 JMH benchmark 模块，包含 Registry 微基准、EventBus 批量 admission/receipt、共享状态多 publisher contention、多 scope hierarchy fan-out、SampleTime 事件延迟，以及确定性慢消费者背压释放/close 唤醒延迟基准。当前 CI 仅验证 benchmark 编译，不产生性能实测。后续补齐 caller cancellation latency、多分区并发 publisher、分区规模扩展与长时内存压力；没有原始测量结果不宣称性能提升。
 4. 完成 P0 本地全仓扫描、注解处理器/generated source 核验、生产者/订阅者逐调用点生命周期审查与构建基线。
 5. P1 Core 完成压力/性能验收并关闭后，设计并实现 Contracts；按 Settings、Project、File、FileTree 等已审计真实场景逐域推进，明确稳定 ID、payload、schema、scope 和 state/command/event 区别。
 6. 再实现 Android/Runtime 适配，随后实现 Editor 增量协议与 Journal。
@@ -949,3 +954,11 @@ Core 包含 `api`、`model`、`scope`、`stream`、`delivery`、`dispatch`、`su
 - 新增 `EventBusLatencyBenchmark.java`：采用 JMH `Mode.SampleTime`，覆盖 1/8/32 collectors，输出样本延迟分布；避免将 Throughput 模式均值误报为 P50/P95/P99。
 - 更新 benchmark README 与源码地图，说明延迟口径是 collector receipt，不是业务 handler 完成；不把协程桥接、路由、调度等子阶段延迟混称为纯 bus 内核耗时。
 - 当前 benchmark 仍需真实运行并保存 JMH JSON 原始结果；取消/关闭时延、慢消费者背压和长期堆保留仍未覆盖。
+
+
+
+本轮 P1 背压与关闭延迟基准（2026-12-13；提交 47f20c7e、d3b6cedf、ecdf758c）：
+- 新增 `BackpressureLifecycleBenchmarkSupport.kt`：每次 JMH invocation 创建独立的 capacity=1 `InMemoryEventBus`，启动单个 collector 并在首个 handler 中等待 gate；第二个事件占据唯一额外缓冲槽；第三个 publisher 以 `CoroutineStart.UNDISPATCHED` 启动，随后通过 `tryPublish == Rejected(PUBLISH_IN_PROGRESS)` 验证它确实已持有分区发布路径并挂起，避免依赖 sleep 或不确定时序。
+- 新增 `BackpressureLifecycleBenchmark.java`：JMH SampleTime 分别测量释放慢消费者后 publisher 从挂起恢复并完成接纳/collector receipt 的时延，以及关闭饱和 bus 后 publisher 观察到 CLOSED 的时延。invocation fixture 建立与销毁不计入 benchmark method 样本；样本仍包含协程恢复与调度成本，不代表纯内部指令耗时。
+- 更新 benchmark README 与本节源码地图；明确当前尚未覆盖 caller cancellation、多分区并发 publisher 和长时堆保留分析。
+- 本轮源码尚待最新 CI 编译验证；未运行 JMH，未生成性能数据，也不宣称性能提升。
