@@ -66,9 +66,10 @@ class DocumentTransactionCoordinatorTest {
   fun rejectsScalarInteriorAndReadOnlyTransactions() {
     val storage = PieceTreeDocumentBuffer.fromText("A😀B")
     val coordinator = DocumentTransactionCoordinator(DocumentId("transaction:boundary"), storage)
+    val readOnlyStorage = PieceTreeDocumentBuffer.fromText("abc")
     val readOnly = DocumentTransactionCoordinator(
       DocumentId("transaction:readonly"),
-      PieceTreeDocumentBuffer.fromText("abc"),
+      readOnlyStorage,
       isReadOnly = true,
     )
     try {
