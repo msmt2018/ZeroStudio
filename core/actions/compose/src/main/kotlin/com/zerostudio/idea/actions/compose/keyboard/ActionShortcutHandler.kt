@@ -43,6 +43,8 @@ fun Modifier.actionShortcutHandler(
     val resolver = remember { ShortcutSequenceResolver() }
     val scope = rememberCoroutineScope()
     val latestOnAction by androidx.compose.runtime.rememberUpdatedState(onAction)
+    val latestSnapshot by androidx.compose.runtime.rememberUpdatedState(registrySnapshot)
+    val latestScope by androidx.compose.runtime.rememberUpdatedState(activeScope)
     var enteredStrokes by remember(registrySnapshot.revision, activeScope) {
         mutableStateOf<List<ShortcutStroke>>(emptyList())
     }
@@ -84,9 +86,12 @@ fun Modifier.actionShortcutHandler(
             is ShortcutSequenceMatch.Deferred -> {
                 enteredStrokes = candidate
                 timeoutJob?.cancel()
+                val scheduledRevision = registrySnapshot.revision
                 timeoutJob = scope.launch {
                     delay(sequenceTimeoutMillis)
-                    latestOnAction(match.fallback.actionId)
+                    if (latestSnapshot.revision == scheduledRevision && latestScope == activeScope) {
+                        latestOnAction(match.fallback.actionId)
+                    }
                     enteredStrokes = emptyList()
                     timeoutJob = null
                 }
