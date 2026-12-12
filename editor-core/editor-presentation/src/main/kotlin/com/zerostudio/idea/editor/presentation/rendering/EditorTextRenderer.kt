@@ -1,0 +1,94 @@
+package com.zerostudio.idea.editor.presentation.rendering
+
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextMeasurer
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.geometry.Offset
+import kotlin.math.ceil
+
+/**
+ * Compose-native glyph renderer for the visible text runs in an [EditorDrawFrame].
+ *
+ * Layout/shaping is delegated to Compose's TextMeasurer (Android paragraph
+ * implementation), while document slicing and visual-line positioning remain
+ * responsibilities of the layout engine. No whole-document text is retained.
+ */
+class EditorTextRenderer {
+  fun DrawScope.draw(frame: EditorDrawFrame, textMeasurer: TextMeasurer) {
+    val clipRight = frame.viewportWidthPx.coerceAtMost(size.width)
+    val clipBottom = frame.viewportHeightPx.coerceAtMost(size.height)
+    if (clipRight <= 0f || clipBottom <= 0f) return
+
+    clipRect(left = frame.gutterWidthPx, top = 0f, right = clipRight, bottom = clipBottom) {
+      frame.lines.forEach { line ->
+        line.textRuns.forEach runLoop@ { run ->
+          if (run.text.isEmpty() || run.xPx >= clipRight) return@runLoop
+          val maxWidthPx = (minOf(run.rightPx, clipRight) - run.xPx).coerceAtLeast(0f)
+          if (maxWidthPx <= 0f) return@runLoop
+
+          val style = TextStyle(
+            color = Color(run.colorArgb),
+            fontSize = (run.fontSizePx / (density * fontScale)).sp,
+            fontWeight = FontWeight(run.fontWeight),
+            letterSpacing = (run.letterSpacingPx / (density * fontScale)).sp,
+          )
+          val layout = textMeasurer.measure(
+            text = AnnotatedString(run.text),
+            style = style,
+            overflow = TextOverflow.Clip,
+            softWrap = false,
+            maxLines = 1,
+            constraints = Constraints(maxWidth = ceil(maxWidthPx).toInt().coerceAtLeast(1)),
+          )
+          drawText(
+            textLayoutResult = layout,
+            topLeft = Offset(run.xPx, run.baselinePx - layout.firstBaseline),
+          )
+        }
+      }
+    }
+  }
+}
+
+
+/**
+ * Frame compositor used by the native Compose editor surface. It establishes
+ * deterministic layer order: document background, selection backgrounds,
+ * gutter, then glyph runs.
+ */
+class EditorSurfaceRenderer(
+  private val textRenderer: EditorTextRenderer = EditorTextRenderer(),
+  private val gutterRenderer: EditorGutterRenderer = EditorGutterRenderer(),
+) {
+  fun DrawScope.draw(frame: EditorDrawFrame, textMeasurer: TextMeasurer) {
+    val clipRight = frame.viewportWidthPx.coerceAtMost(size.width)
+    val clipBottom = frame.viewportHeightPx.coerceAtMost(size.height)
+    if (clipRight <= 0f || clipBottom <= 0f) return
+
+    clipRect(left = 0f, top = 0f, right = clipRight, bottom = clipBottom) {
+      drawRect(
+        color = Color(frame.backgroundArgb),
+        topLeft = Offset.Zero,
+        size = Size(clipRight, clipBottom),
+      )
+      frame.selectionBackgrounds.forEach { selection ->
+        drawRect(
+          color = Color(selection.colorArgb),
+          topLeft = Offset(selection.leftPx, selection.topPx),
+          size = Size(selection.rightPx - selection.leftPx, selection.bottomPx - selection.topPx),
+        )
+      }
+      with(gutterRenderer) { draw(frame, textMeasurer) }
+      with(textRenderer) { draw(frame, textMeasurer) }
+    }
+  }
+}
