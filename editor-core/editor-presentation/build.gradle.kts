@@ -6,5 +6,10 @@ plugins {
 }
 
 android {
-  namespace = "${BuildConfig.packageName}.editorcore.editor.presentation"
+  namespace = "${BuildConfig.packageName}.editorcore.presentation"
+}
+
+dependencies {
+  api(project(":editor-core:editor-api"))
+  implementation(project(":editor-core:document-paging"))
 }
