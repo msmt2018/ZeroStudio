@@ -32,6 +32,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.buffer
@@ -440,14 +441,15 @@ public class InMemoryEventBus(
     stream.activeEmission = emission
     // Close may race between the state check and registration of the active emitter.
     if (stream.closedSignal.isCompleted) emission.cancel()
-    try {
+    return try {
       try {
         select {
           stream.closedSignal.onAwait { false }
           emission.onAwait { it }
         }
       } catch (cancelled: CancellationException) {
-        // Only bus shutdown is translated to CLOSED. Publisher cancellation remains observable.
+        // Caller cancellation wins even if bus shutdown races with cancellation delivery.
+        currentCoroutineContext().ensureActive()
         if (!stream.closedSignal.isCompleted) throw cancelled
         false
       }
