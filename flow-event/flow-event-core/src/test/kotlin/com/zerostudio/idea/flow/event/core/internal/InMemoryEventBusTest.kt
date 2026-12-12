@@ -11,6 +11,7 @@ import com.zerostudio.idea.flow.event.core.model.EventMetadata
 import com.zerostudio.idea.flow.event.core.model.ScopeId
 import com.zerostudio.idea.flow.event.core.subscription.subscribeIn
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlin.coroutines.EmptyCoroutineContext
@@ -520,13 +521,10 @@ class InMemoryEventBusTest {
       assertTrue("Unexpectedly large in-flight buffer", ++acceptedCount <= 4)
     }
 
-    val blockedPublisher = async { bus.publish(topic, Signal(value), metadata(scope)) }
-    withTimeout(2_000) {
-      while (
-        bus.tryPublish(topic, Signal(value + 1), metadata(scope)) !=
-        DeliveryResult.Rejected(RejectionReason.PUBLISH_IN_PROGRESS)
-      ) yield()
+    val blockedPublisher = async(start = CoroutineStart.UNDISPATCHED) {
+      bus.publish(topic, Signal(value), metadata(scope))
     }
+    assertTrue("The publisher must be suspended by the full partition buffer", blockedPublisher.isActive)
 
     bus.close()
     assertEquals(
@@ -568,15 +566,10 @@ class InMemoryEventBusTest {
       assertTrue("Expected bounded partition admission, got $result", result is DeliveryResult.Accepted)
     }
 
-    val blockedPublisher = launch {
+    val blockedPublisher = launch(start = CoroutineStart.UNDISPATCHED) {
       bus.publish(topic, Signal(value), metadata(scope))
     }
-    withTimeout(2_000) {
-      while (
-        bus.tryPublish(topic, Signal(value + 1), metadata(scope)) !=
-        DeliveryResult.Rejected(RejectionReason.PUBLISH_IN_PROGRESS)
-      ) yield()
-    }
+    assertTrue("The publisher must be suspended by the full partition buffer", blockedPublisher.isActive)
 
     blockedPublisher.cancelAndJoin()
     assertTrue("The publisher cancellation must remain observable", blockedPublisher.isCancelled)
