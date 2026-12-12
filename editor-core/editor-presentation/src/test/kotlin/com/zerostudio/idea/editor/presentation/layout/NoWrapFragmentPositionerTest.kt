@@ -28,6 +28,16 @@ class NoWrapFragmentPositionerTest {
   }
 
   @Test
+  fun expandsFinalExtentToIncludeMeasuredDirectionalRunGeometry() {
+    val positioner = NoWrapFragmentPositioner()
+    positioner.place(0f, 100f)
+    positioner.includeVisualExtent(-12f, 105f)
+
+    assertEquals(117f, positioner.contentWidthPx, 0.001f)
+    assertEquals(12f, positioner.normalizationOffsetPx, 0.001f)
+  }
+
+  @Test
   fun acceptsMeasuredNonUniformSegmentAdvances() {
     val positioner = NoWrapFragmentPositioner()
 

@@ -344,19 +344,31 @@ class TextLayoutEngine(
         .map { run ->
           val runStart = maxOf(run.startUtf16, coreStart)
           val runEnd = minOf(run.endUtf16, coreEnd)
+          val runStartInContext = (runStart - contextStart).toInt()
+          val runEndInContext = (runEnd - contextStart).toInt()
+          val usePrimaryDirection = run.direction == shaped.bidi.paragraphDirection
+          val runStartX = paragraphOrigin + layout.getHorizontalPosition(
+            runStartInContext,
+            usePrimaryDirection,
+          )
+          val runEndX = paragraphOrigin + layout.getHorizontalPosition(
+            runEndInContext,
+            usePrimaryDirection,
+          )
+          noWrapPositioner.includeVisualExtent(
+            minOf(runStartX, runEndX) + fragmentTranslationPx,
+            maxOf(runStartX, runEndX) + fragmentTranslationPx,
+          )
           val byteStart = snapshot.offsetAt(
             TextCoordinate(logicalLine, runStart, TextCoordinateEncoding.UTF16),
           )
           val byteEnd = snapshot.offsetAt(
             TextCoordinate(logicalLine, runEnd, TextCoordinateEncoding.UTF16),
           )
-          val rtl = run.direction == BidiRunDirection.RTL
           TextRunLayout(
             range = TextRange(byteStart, byteEnd),
-            xStartPx = (if (rtl) run.rightPx else run.leftPx) +
-              fragmentTranslationPx - constraints.horizontalScrollPx,
-            xEndPx = (if (rtl) run.leftPx else run.rightPx) +
-              fragmentTranslationPx - constraints.horizontalScrollPx,
+            xStartPx = runStartX + fragmentTranslationPx - constraints.horizontalScrollPx,
+            xEndPx = runEndX + fragmentTranslationPx - constraints.horizontalScrollPx,
             baselinePx = baseline,
           )
         }

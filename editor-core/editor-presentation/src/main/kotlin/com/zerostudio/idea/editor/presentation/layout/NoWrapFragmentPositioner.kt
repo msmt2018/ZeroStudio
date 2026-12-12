@@ -46,6 +46,20 @@ class NoWrapFragmentPositioner {
     return translation.toFloat()
   }
 
+  /**
+   * Includes the exact measured visual extent of a core-owned directional run.
+   *
+   * Run boundaries are clipped to the segment core by the caller before inclusion, so
+   * overlapping shaping context cannot inflate the final logical-line width.
+   */
+  fun includeVisualExtent(leftPx: Float, rightPx: Float) {
+    require(leftPx.isFinite() && rightPx.isFinite() && rightPx >= leftPx) {
+      "Measured visual-run extent must be finite and ordered"
+    }
+    minXpx = minOf(minXpx, leftPx.toDouble())
+    maxXpx = maxOf(maxXpx, rightPx.toDouble())
+  }
+
   /** Translation applied once after all visible fragments have been placed. */
   val normalizationOffsetPx: Float
     get() {
