@@ -171,7 +171,9 @@ core/actions/compose/
 | `NestedMenu.kt` | 有界逐层级联菜单；Stable NodeId 路径、maximumDepth 1–8、菜单内 Back row、Compose BackHandler 与 Escape/Back/Backspace 键盘返回；执行和动态分页由 Host 管理 | 已实现；instrumentation 源码已添加，待 CI 验证 |
 | `IconTextMenu.kt` | 图标/标题/辅助文本菜单；显示 ActionDefinition 中按优先级排序的主快捷键，支持 Apple/Windows/Linux/Android 修饰键标签，快捷键进入无障碍描述 | 已实现；instrumentation 源码已添加，待 CI 验证 |
 | `ActionMenuTemplateTest.kt` | 模板 ID、复选/单选语义、TriState Select All、dispatch/dismiss 策略、IconText 快捷键平台格式/优先级、类型约束、Surface 过滤、隐藏节点和分隔线归一化测试 | 测试源码已写入；待 CI 执行 |
-| `ActionContextMenu.kt` | 指针偏移锚定的上下文菜单 | 已写入，待 UI 验证 |
+| `ActionContextMenu.kt` | 指针偏移锚定的上下文菜单，支持目标 Surface 交集过滤、header/footer、快捷键标签和 Host 控制的关闭策略 | 已实现，待 UI 验证 |
+| `ContextMenu.kt` | Editor/File Tree/Tab 三种规范上下文菜单模板；同时要求 CONTEXT_MENU 与目标 Surface，防止跨目标动作泄漏 | 已实现；instrumentation 源码已添加，待 CI 验证 |
+| `ActionContextMenuTemplateTest.kt` | 上下文模板 ID、文件树目标过滤、dispatch/dismiss、slot 行为测试 | 测试源码已写入，待 CI 执行 |
 | `ActionSelectionToolbar.kt` | Selection surface 的工具栏适配 | 已写入，待 UI 验证 |
 | `DispatchedActionSelectionToolbar.kt` | 收集 Editor Runtime 的 `StateFlow<ActionTreeSnapshot?>`；将 Selection Toolbar 动作节点交给 Runtime `invoke` 边界，并向宿主返回 Started/Joined/Dropped/Replaced/Rejected 准入结果 | 已写入；待 Compose 编译和宿主集成验证 |
 | `ActionNavigationRail.kt` | Navigation surface 的 Material3 Rail 适配 | 已写入，待 UI 验证 |
@@ -485,7 +487,7 @@ ActionTreeDefinition ----------> ActionTreeResolver
 | `compose/src/main/.../catalog/ActionComponentCatalog.kt` | 登记当前真实存在的 Action-aware Compose 组件、源码路径、测试路径、Surface 与 Material 组件映射 | 已实现；不保存 Composable、Handler 或生命周期对象 |
 | `compose/src/androidTest/.../catalog/ComponentCatalogTest.kt` | SemVer/BOM 解析、目录唯一性、检索、依赖版本门槛、组件源码/测试映射与验证状态 | 测试源码已写入；CI 尚未验证 |
 | `compose/src/main/.../catalog/ActionTemplateDefinition.kt` | 模板 ID、参数类型约束、slot 基数、依赖、Surface、preset/fallback 与源码/测试验证契约 | 已实现；模板本身仍为 planned |
-| `compose/src/main/.../catalog/ActionTemplateCatalog.kt` | 34 项菜单/视图模板元数据的不可变索引与查询 | 已实现；34 项中 6 项为 IMPLEMENTED / TEST_SOURCE_PRESENT、28 项仍为 PLANNED；不代表 CI 已验证 |
+| `compose/src/main/.../catalog/ActionTemplateCatalog.kt` | 34 项菜单/视图模板元数据的不可变索引与查询 | 已实现；34 项中 9 项为 IMPLEMENTED / TEST_SOURCE_PRESENT、25 项仍为 PLANNED；不代表 CI 已验证 |
 | `compose/src/androidTest/.../catalog/ActionTemplateCatalogTest.kt` | 模板全集、检索、依赖、唯一性、不可变性和参数/验证约束 | 测试源码已写入；待 CI 执行 |
 
 目录 API 版本目前为 `1.0.0`。当前 Version Catalog 基线为 Compose BOM `2026.11.01`、Material3 `1.5.0`、Material3 Adaptive `1.3.0`。Navigation Suite 使用独立的 `androidx.compose.material3:material3-adaptive-navigation-suite` artifact；当前 Version Catalog 没有该 artifact 的明确版本，因此目录保留为 planned。Material3/Compose BOM 版本由调用方从 Version Catalog 显式提供；目录不参与 Gradle 依赖解析，也不宣称测试已通过。
