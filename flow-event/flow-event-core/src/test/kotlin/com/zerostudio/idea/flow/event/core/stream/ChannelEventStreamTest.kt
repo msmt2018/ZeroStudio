@@ -2,6 +2,7 @@ package com.zerostudio.idea.flow.event.core.stream
 
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.ClosedSendChannelException
@@ -88,7 +89,7 @@ class ChannelEventStreamTest {
       try {
         stream.send(2)
         senderFailure.complete(AssertionError("A sender completed after the queue was full"))
-      } catch (failure: ClosedSendChannelException) {
+      } catch (failure: CancellationException) {
         senderFailure.complete(failure)
       }
     }
@@ -97,7 +98,7 @@ class ChannelEventStreamTest {
     stream.cancel()
     sender.join()
 
-    assertTrue(withTimeout(2_000) { senderFailure.await() } is ClosedSendChannelException)
+    assertTrue(withTimeout(2_000) { senderFailure.await() } is CancellationException)
     assertEquals(listOf(1), undelivered)
   }
 
