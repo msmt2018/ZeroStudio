@@ -625,3 +625,29 @@ main Run #3492 的 Build job 在系统依赖安装阶段因 Microsoft Ubuntu apt
 - Switch/Segmented/Chip 等 Action-aware 输入控件、Cascading Menu、Quick Actions、Navigation Tabs 和剩余视图模板仍未完成。
 
 本批进一步完善 Phase 7 的菜单控件基础层；不进入 Phase 8 Feature Migration，也不代表 Phase 7 验收。
+
+
+## 12. 持续开发记录：Action Switch / Segmented / Chip controls（2026-12-13）
+
+本批继续在唯一持续分支 `feat/unified-actions-production` / PR #632 完成 Compose Action controls，不推进旧 Actions caller migration。
+
+### 已完成源码
+
+- Core `ActionPresentationKind` 增加 `SWITCH_MENU_ITEM`、`SEGMENTED_ITEM`、`CHIP` 三种明确语义。
+- `ActionSwitchMenuItem` 使用 Material 3 Switch，checked 状态来自 resolved ActionState，父级禁用、loading、disabledReason 和无障碍 toggleable semantics 统一处理；接入 `ActionDropdownMenu`。
+- `ActionSegmentedControl` 使用 Material 3 SingleChoiceSegmentedButtonRow，校验同一非空 ActionGroupId、唯一 ActionId/NodeId 和恰好一个 checked visible option；状态由宿主更新。
+- `ActionChip` 使用 Material 3 FilterChip，支持选中、禁用、loading、badge、icon 与 Action surface tokens；明确拒绝 indeterminate state。
+- `ActionToolbar` 将 CHIP 节点委派给 ActionChip，不把 segmented group 拆成独立 toolbar buttons。
+- 更新 ActionComponentCatalog、Compose README，并新增/扩展 Switch、Segmented、Chip 和 Component Catalog instrumentation test sources。
+
+### 设计约束
+
+- 所有控件只消费不可变 resolved Action node；不得在 Composable 内修改 ActionState 或保存业务 Handler。
+- Action dispatch 仍由宿主统一回调至 ActionInvoker/Dispatcher；菜单关闭策略仍由 dropdown host 决定。
+- Segmented 控件必须以一个 ActionGroup 为整体渲染；多选、零选中和跨组混排均拒绝。
+- Chip 使用二态 FilterChip；需要三态时必须采用独立 checkbox control，不得伪装成 FilterChip。
+- 此批只完成三个 Action control 家族，不能标记 Phase 7 完成；Toolbar adaptive overflow、Quick Actions surface、Navigation Tabs/Tab Overflow、剩余 menu templates 与 Gallery 仍是后续工作。
+
+### 验证状态
+
+源码已提交到原 PR #632。当前提交尚未取得 Actions Core Validation 的完整结果；新 instrumentation tests 需先通过 Android Test Kotlin source compilation，再由设备测试验证行为。不得将源码存在或测试源码编译等同于设备运行通过。
