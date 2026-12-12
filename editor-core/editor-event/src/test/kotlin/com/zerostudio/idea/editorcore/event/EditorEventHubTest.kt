@@ -7,10 +7,13 @@ import com.zerostudio.idea.editor.api.model.TextRange
 import com.zerostudio.idea.flow.event.core.delivery.DeliveryResult
 import com.zerostudio.idea.flow.event.core.internal.InMemoryEventBus
 import com.zerostudio.idea.flow.event.core.model.ScopeId
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.yield
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -78,6 +81,30 @@ class EditorEventHubTest {
     assertEquals(DocumentVersion(4L), received.await().payload.documentVersion)
 
     second.close()
+    core.close()
+  }
+
+  @Test
+  fun subscribeUsesCoreManagedHandleAndRegistry() = runBlocking {
+    val core = InMemoryEventBus()
+    val hub = EditorEventHub(core, core, this)
+    val scope = ScopeId("editor:subscription-test")
+    val received = CompletableDeferred<DocumentVersion>()
+    val handle = hub.subscribe(scope) { envelope ->
+      received.complete(requireNotNull(envelope.payload.documentVersion))
+    }
+
+    withTimeout(2_000L) {
+      while (core.subscriberCount(EditorEventHub.DOMAIN_TOPIC, scope) == 0) yield()
+    }
+    val result = hub.publish(documentChanged(5L), scope)
+
+    assertTrue(result is DeliveryResult.Accepted)
+    assertEquals(DocumentVersion(5L), received.await())
+    handle.cancelAndJoin()
+    assertEquals(0, hub.activeSubscriptionCount)
+
+    hub.close()
     core.close()
   }
 
