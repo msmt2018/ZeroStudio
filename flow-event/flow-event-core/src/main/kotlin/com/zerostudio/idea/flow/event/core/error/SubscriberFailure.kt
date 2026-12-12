@@ -27,9 +27,6 @@ public data class SubscriberFailure(
   init {
     require(topicId.isNotBlank()) { "topicId must not be blank" }
     require(eventSource.isNotBlank()) { "eventSource must not be blank" }
-    require(!failedAt.isBefore(occurredAt)) {
-      "failedAt must not be earlier than occurredAt"
-    }
   }
 
   public companion object {
