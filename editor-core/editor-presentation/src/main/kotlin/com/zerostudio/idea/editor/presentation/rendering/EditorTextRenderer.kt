@@ -24,6 +24,7 @@ class EditorTextRenderer(
   fun clearLayoutCache() = layoutCache.clear()
 
   fun layoutCacheStatistics(): EditorTextLayoutCacheStatistics = layoutCache.statistics()
+
   fun DrawScope.draw(frame: EditorDrawFrame, textMeasurer: TextMeasurer) {
     val clipRight = frame.viewportWidthPx.coerceAtMost(size.width)
     val clipBottom = frame.viewportHeightPx.coerceAtMost(size.height)
@@ -61,8 +62,9 @@ class EditorTextRenderer(
 
 /**
  * Frame compositor used by the native Compose editor surface. It establishes
- * deterministic layer order: document background, selection backgrounds,
- * gutter, then glyph runs.
+ * deterministic layer order for the complete visible frame: backgrounds,
+ * indent guides, gutter, glyphs, whitespace, decorations, inline widgets,
+ * carets and the pre-aggregated error stripe.
  */
 class EditorSurfaceRenderer(
   private val textRenderer: EditorTextRenderer = EditorTextRenderer(),
