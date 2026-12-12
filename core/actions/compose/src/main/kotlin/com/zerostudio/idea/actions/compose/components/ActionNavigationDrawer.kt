@@ -1,8 +1,12 @@
 package com.zerostudio.idea.actions.compose.components
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.DismissibleDrawerSheet
 import androidx.compose.material3.DismissibleNavigationDrawer
 import androidx.compose.material3.DrawerState
@@ -146,16 +150,21 @@ fun ActionNavigationDrawer(
 }
 
 @Composable
-private fun ColumnScope.ActionNavigationDrawerContent(
+private fun ActionNavigationDrawerContent(
     entries: List<DrawerEntry>,
     onAction: (ResolvedActionTreeNode.Action) -> Unit,
     iconContent: ActionIconContent?,
     header: (@Composable ColumnScope.() -> Unit)?,
     footer: (@Composable ColumnScope.() -> Unit)?,
 ) {
-    header?.invoke(this)
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState()),
+    ) {
+        header?.invoke(this)
 
-    entries.forEach { entry ->
+        entries.forEach { entry ->
         when (entry) {
             is DrawerEntry.Action -> {
                 val node = entry.node
@@ -172,6 +181,7 @@ private fun ColumnScope.ActionNavigationDrawerContent(
                     },
                     modifier = Modifier
                         .fillMaxWidth()
+                        .padding(horizontal = 12.dp)
                         .graphicsLayer { alpha = if (isEnabled) 1f else 0.38f }
                         .semantics {
                             contentDescription = definition.accessibilityLabel ?: definition.title
@@ -206,7 +216,8 @@ private fun ColumnScope.ActionNavigationDrawerContent(
         }
     }
 
-    footer?.invoke(this)
+        footer?.invoke(this)
+    }
 }
 
 private fun collectDrawerEntries(
