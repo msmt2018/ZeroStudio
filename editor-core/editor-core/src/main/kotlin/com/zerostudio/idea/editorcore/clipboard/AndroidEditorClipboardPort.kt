@@ -34,7 +34,9 @@ class AndroidEditorClipboardPort(
   }
 
   override suspend fun readPlainText(maxBytes: Int): String? = withContext(clipboardDispatcher) {
-    require(maxBytes > 0) { "Clipboard read budget must be positive" }
+    require(maxBytes in 1..MAX_READ_BYTES) {
+      "Clipboard read budget must be between 1 and $MAX_READ_BYTES bytes"
+    }
     val clip = clipboardManager.primaryClip ?: return@withContext null
     if (!clip.description.hasMimeType(ClipDescription.MIMETYPE_TEXT_PLAIN)) {
       return@withContext null
@@ -88,5 +90,6 @@ class AndroidEditorClipboardPort(
 
   companion object {
     const val DEFAULT_CLIP_LABEL = "ZeroStudio"
+    const val MAX_READ_BYTES = 512 * 1024
   }
 }
