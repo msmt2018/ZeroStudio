@@ -4,7 +4,7 @@
 
 # ZeroStudio Flow Event — 全场景开发计划与源码地图
 
-> 状态：P1 Core 源码已合入 main；当前验收阻塞于 Kotlin 编译错误。P0 旧事件系统审计未关闭，P2 及后续模块尚未进入实现阶段。
+> 状态：P1 Core 源码已合入 main；专属分支 PR #631 正在修复 Core 编译与订阅资源生命周期契约。P0 旧事件系统审计未关闭，P2 及后续模块尚未进入实现阶段。
 > 核对基线：2026-12-12，main HEAD `c37d5a7af99b0a9f47a031bb46d8914cd07b8c2e`。Flow Event 源码、Gradle 配置和代码搜索在前一 main HEAD `170c0cd5bfb203c3b1b6d94b75452a0d60ba0da7` 核验；其后 main 仅新增 Editor 源码地图文档提交，未改变本次核对的 Flow Event 源码/配置。
 > 最新主线核对：PR #620 于 `11438aaac1497f63c52409a4dac027c45144ad9e` 合入 P1 Core；PR #597 随后合并的额外差异仅为 `settings.gradle.kts` 再次 include `:flow-event:flow-event-core`，当前文件存在重复声明。Flow Event Core Verification #308 在编译阶段失败，main push run #309 被取消；当前没有可确认通过的 mainline Core 验证。
 > 目标：为 ZeroStudio 建立统一、强类型、可组合、可观测、可测试的 Kotlin Flow 事件基础设施，覆盖 IDE 当前业务与未来扩展场景。
@@ -432,7 +432,7 @@ util/
   [x] FlowExtensions.kt          # 保持 cold/sequential；不引入 dispatcher、buffer 或 detached Job
   [x] EventValidation.kt         # topic、payload runtime class、schemaVersion 与 envelope identity 校验
 internal/
-  [x] InMemoryEventBus.kt         # Registry 层级路由；独立分区背压/序列；旧 ScopeId API 保持精确匹配
+  [x] InMemoryEventBus.kt         # Registry 层级路由；独立分区背压；上游订阅计数；分区序列跨空闲回收保留并由 releaseScope 显式释放；旧 ScopeId API 保持精确匹配
 ```
 
 模块构建文件：`flow-event/flow-event-core/build.gradle.kts`（Kotlin/JVM，导出仓库 Version Catalog 中的 Coroutines Core）。
@@ -801,7 +801,7 @@ include(
 | 阶段 | 当前状态 | 证据与边界 |
 |---|---|---|
 | P0 — 旧事件系统审计 | **进行中，未关闭** | GitHub 索引仍命中旧 EventBus 生产者、订阅者和注册入口；`:core/app`、`:core/common`、`:editor/impl` 仍有旧模块依赖，`AppEventsIndex` 仍由 app 的 kapt 配置生成。缺本地 exhaustive scan、generated source 核验、完整构建基线和运行时生命周期测试。 |
-| P1 — Core | **源码已合入 main；验收阻塞** | `:flow-event:flow-event-core` 有 43 个生产 Kotlin 文件、20 个测试 Kotlin 文件。PR #620 合入主线；#308 编译失败，#309 main push 验证取消，尚无当前 main Core 全绿结果。 |
+| P1 — Core | **源码已合入 main；分支修复与复验中** | `:flow-event:flow-event-core` 有 43 个生产 Kotlin 文件、20 个测试 Kotlin 文件。PR #620 合入主线；PR #631 修复编译错误及 InMemoryEventBus 资源/序列生命周期契约，Run #340 暴露 activeUpstreamCount 缺失；Run #343 正在验证最新分支提交，尚无全绿结果。 |
 | P2 — Contracts | **未开始实现** | 18 个业务域事件地图是设计清单，不是已交付 API；当前没有 `:flow-event:flow-event-contracts` include。 |
 | P3 — Android | **未开始实现** | Lifecycle、Compose、主线程 dispatcher、callbackFlow/listener adapter 尚未落地；没有 `:flow-event:flow-event-android` include。 |
 | P4 — Editor | **未开始实现** | DocumentChange、版本校验、事务、增量合并、重同步、Journal 和 Sora adapter 仍是规划；没有 `:flow-event:flow-event-editor` include。 |
@@ -817,11 +817,14 @@ Core 包含 `api`、`model`、`scope`、`stream`、`delivery`、`dispatch`、`su
 
 ### 13.3 当前阻塞与构建证据
 
-**分支修复状态（基于 main HEAD `5f7c27b1`）：**
-- Core Verification #322 的实际编译日志确认三处错误：`InMemoryEventBus.kt` 的 `onAwait` import unresolved；`EventId.kt` / `EventIdentity.kt` 重复声明 EventId；`EventSequence.kt` / `EventIdentity.kt` 重复声明 EventSequence。
-- 已在 `feat/flow-event-production` 修复：移除错误的 `onAwait` import（保留 `Deferred.onAwait` 成员调用）；从 `EventIdentity.kt` 移除 EventId/EventSequence 重复声明；将 ThreadLocalRandom UUID v4 实现归并到 `EventId.kt` 唯一实现；扩展 EventIdentityTest 的 10,000 ID 唯一性与 UUID v4/RFC 4122 variant 测试。
-- 同一分支已移除 `settings.gradle.kts` 中重复的 `:flow-event:flow-event-core` include。
-- 上述改动等待该分支的 GitHub Actions 验证；在结果返回前，Core BUILD 与 UNIT_TEST 仍为 UNVERIFIED。旧日志中关于重复声明的错误不能在未重新构建前标记已解决。
+**PR #631 当前分支状态（2026-12-12）：**
+- 首轮分支 Core Verification Run #340（commit `2d869ff8`）失败，日志定位到 `InMemoryEventBus.activeUpstreamCount` 未实现。该失败发生在编译阶段，尚未运行单元测试。
+- 对照既有 `InMemoryEventBusContractTest.kt`，发现当前 bus 源码还缺少契约要求的 `releaseScope`、`retainedSequenceCount`、`activeUpstreamCount` 与 `activePartitionCount` 属性；同时原分区被最后一个 collector 释放后会丢失 sequence，导致同一作用域重新订阅时序号从 0 重置。
+- 已修改 `internal/InMemoryEventBus.kt`：按实际冷 Flow 收集生命周期统计上游 collector 数量及每个 ScopeId 的活跃数；最后一个 collector 退出时只释放 SharedFlow partition/Registry lease，按 topic/scope/mode 保留下一个 sequence；`releaseScope` 仅在该 scope 没有活跃 upstream/partition 时回收所有序列状态；增加 `retainedSequenceCount`、`activeUpstreamCount`、`activePartitionCount` 查询；bus close 清空 retained sequence 并通过 close signal 结束上游收集，不取消 collector 的调用者 Job。
+- 扩展 `InMemoryEventBusContractTest.kt`：明确验证 collector 活跃期间 upstream 计数为 1，取消或 bus close 后计数归零；保留原有序列跨 idle eviction、releaseScope 后重置的回归测试，并清除重复断言。
+- 最新验证 Run #343（commit `ec26d26d`）正在执行。此轮 BUILD/UNIT_TEST 状态仍为 IN_PROGRESS，未宣称通过。
+- 旧 Core Verification #322/#340 失败记录保留为历史证据；只有最新分支 head 的 `:flow-event:flow-event-core:test` 与 `:flow-event:flow-event-core:check` 全部成功，才能关闭 P1 Core 验收。
+
 ### 13.4 旧事件系统与迁移现状
 
 - 旧模块仍在 `settings.gradle.kts`：`:event:eventbus`、`:event:eventbus-android`、`:event:eventbus-events`。
@@ -832,13 +835,13 @@ Core 包含 `api`、`model`、`scope`、`stream`、`delivery`、`dispatch`、`su
 
 ### 13.5 下一步顺序
 
-1. 修复 Core 编译阻塞：统一 `EventId` 与 `EventSequence` 的唯一声明位置，解决 `onAwait` 的正确 API/导入用法。
-2. 清理 `settings.gradle.kts` 中重复的 Core include，并触发 mainline Core Verification。
-3. 只有 `:flow-event:flow-event-core:test` 与 `:flow-event:flow-event-core:check` 在当前 mainline head 全部通过后，才继续并发关闭、Channel close/cancel/drain、多分区 tryPublish 部分接纳和长时压力测试。
+1. 完成 PR #631 当前 Core 修复的 CI 验收：确认 `activeUpstreamCount`、`activePartitionCount`、`retainedSequenceCount`、`releaseScope` 与序列跨 idle partition 生命周期契约全部编译并通过测试。
+2. 若 Run #343 暴露新编译/测试问题，继续在同一 `feat/flow-event-production` 分支修复；不创建第二个分支或 PR。
+3. Core 全绿后继续 P1 的并发 close、Channel close/cancel/drain、多分区 tryPublish 部分接纳、异常/取消竞态和长时压力测试；补充基于真实吞吐、分配量、P95/P99 延迟的 benchmark，不能用估算替代测量。
 4. 完成 P0 本地全仓扫描、注解处理器/generated source 核验、生产者/订阅者逐调用点生命周期审查与构建基线。
 5. 设计并实现 Contracts；按 Settings、Project、File、FileTree 等已审计真实场景逐域推进，优先定义稳定 ID、payload、schema、scope 和 state/command/event 区别。
 6. 再实现 Android/Runtime 适配，随后实现 Editor 增量协议与 Journal。
-7. 每个阶段单独 PR；全部生产者/订阅者迁移、生成索引移除、全仓零引用且构建测试通过后，才删除旧 EventBus 三模块。
+7. 旧 EventBus 只有在所有生产者/订阅者迁移、生成索引移除、全仓零引用且构建测试通过后才删除；阶段推进继续复用 PR #631，避免创建多个并行分支/PR。
 
 ### 13.6 历史实施记录
 
