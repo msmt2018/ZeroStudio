@@ -512,3 +512,13 @@ main Run #3492 的 Build job 在系统依赖安装阶段因 Microsoft Ubuntu apt
 - 旧 aggregate API 仍有 12 个源码文件，尚未删除。旧 action 类和调用方将按功能域直接迁移到 Provider/Handler/Context/Tree/Host，完成行为回归后删除；不保留兼容包装。
 - **新 Editor Host 前置阻塞：** `editor-api` 已定义 EditorSession/EditorFacade/EditorEngine 契约，但 `editor-core/editor-core` 仍只有 Sora Compose 过渡桥接文件，全仓未发现生产级 EditorSession 实现。下一阶段先建立新的 Editor Host composition root 和正式 Session 实现，不把旧 EditorHandlerActivity 或 `editor/impl` 改造成兼容适配层。
 - PR #632 最新 Actions Core Validation Run #475 成功；Build Android APK Run #3500（Run ID `48955872518`）仍在运行，等待其 Gradle/Android 结果。instrumentation 测试源码已编译，尚无设备执行证据。
+
+
+### Phase 8 增量记录：Editor Session Selection Gateway（PR #632，2026-12-12）
+
+- 新增 `EditorActionContextFactory`：从同一版本的 `DocumentSnapshot` 与 `EditorState` 构造不可变 ActionContext；使用 64 位 UTF-8 byte offsets，保留 anchor/active 方向，不把 selectedText 或 UI 对象放入 Context；遇到文档版本发布竞态时进行有界重试，失败时明确抛出并发修改异常。
+- 新增 `EditorSessionSelectionGateway`：以宿主注入的 session resolver 定位当前 EditorSession；inspect 与 execute 均校验 session、document ID/version/byteLength/lineCount、只读元数据及方向性 selection 快照；过期上下文在执行前拒绝。
+- Select All 使用文档精确 UTF-8 byte 范围 `[0, byteLength]` 并收敛为主光标；Clear Selection 将所有光标折叠到各自 active endpoint 并保留 primary identity。只读文档仍允许选择操作，符合 Provider 契约。
+- `:editor-core:editor-runtime` 通过 API 依赖 `:core:actions:core`，让 Editor Runtime 实现 Actions Gateway 而不反向污染 Kotlin/JVM Actions Core。
+- 新增 JVM 单测源码覆盖只读选择、全选范围、多光标折叠、stale context 拒绝和 Context 版本绑定。
+- 状态：生产源码 + 测试源码已提交；当前 PR HEAD 的 Gradle 编译/测试尚待 CI。此批没有注册 Clipboard Provider，也没有声称 Compose Host 或 Phase 8 已完成。

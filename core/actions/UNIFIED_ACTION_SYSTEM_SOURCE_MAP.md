@@ -698,3 +698,15 @@ ActionTreeDefinition ----------> ActionTreeResolver
 - 先完成新 Editor Host composition root，再按 Editor/Text/Selection、Code Actions、Menu、File Tree/Git、Build、Preview、Sidebar/Navigation 分域迁移 Provider/Handler/Tree/Context 与实际 UI 调用方。
 - 当前 `editor-core/editor-core` 只有 `EditorLineIndex`、`SoraCodeEditor`、`SoraCodeEditorState` 等过渡渲染源码；`editor-api` 有 `EditorSession` / `EditorFacade` / `EditorEngine` 契约，但全仓尚未找到生产级 `EditorSession` 实现。不得以旧 `EditorHandlerActivity` 或旧 `editor/impl` 作为新 Host 兼容层。该缺口必须先由 Editor Host 实现解决。
 - 每个域的调用方完成迁移、行为回归通过后，删除对应旧 Action 类；所有旧 API 引用清零后再删除本节列出的 12 个 aggregate API 文件及旧 Android Navigation/Sora 依赖。
+
+
+## 1.4 新 Editor Session 的 Selection Action 接线（PR #632，2026-12-12）
+
+| 实际文件 | 职责 | 状态 |
+|---|---|---|
+| `editor-core/editor-runtime/.../actions/EditorActionContextFactory.kt` | 从同一 DocumentSnapshot / EditorState 版本捕获 ActionDocumentSnapshot 与方向性 UTF-8 byte selection；不复制文本、不持有快照 | 已实现；测试源码已添加 |
+| `editor-core/editor-runtime/.../actions/EditorSessionSelectionGateway.kt` | 将 Select All / Clear Selection 通过稳定 session resolver 直接委派给 EditorSession；执行前校验文档身份、版本、长度、只读元数据及选择端点 | 已实现；测试源码已添加 |
+| `editor-core/editor-runtime/build.gradle.kts` | 以 API 依赖暴露 Unified Actions Core 契约 | 已接入；CI 待验证 |
+| `EditorSelectionActionProvider` | 复用已有平台无关 Provider 定义，不复制 Action 定义或增加旧 API 适配 | Provider 已存在；本批提供真实 EditorSession Gateway |
+
+该接线只覆盖 Editor Selection Provider。Clipboard Provider、统一 Editor Runtime composition root、Compose Editor Host 注册/StateFlow 消费及旧 Sora/Legacy 调用链迁移仍未完成；不能将本批记为 Phase 8 验收。

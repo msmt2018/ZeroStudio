@@ -1,0 +1,88 @@
+package com.zerostudio.idea.editorcore.actions
+
+import com.zerostudio.idea.actions.core.context.ActionContext
+import com.zerostudio.idea.actions.core.context.ActionDocumentSnapshot
+import com.zerostudio.idea.actions.core.context.ActionSelectionSnapshot
+import com.zerostudio.idea.actions.core.model.ActionContextId
+import com.zerostudio.idea.actions.core.model.ActionRevision
+import com.zerostudio.idea.editor.api.session.EditorSession
+import java.net.URI
+import java.util.concurrent.ConcurrentModificationException
+import kotlinx.coroutines.yield
+
+/**
+ * Captures the immutable editor metadata consumed by Unified Actions.
+ *
+ * The document snapshot and EditorState are accepted only when they identify the same document
+ * version. The factory never copies document text or retains the snapshot/session. The caller
+ * owns [revision] and must advance it whenever any action-relevant context changes, including
+ * cursor/selection, focus, editability, project or active-file changes.
+ */
+class EditorActionContextFactory(
+  private val maxSnapshotAttempts: Int = DEFAULT_MAX_SNAPSHOT_ATTEMPTS,
+) {
+  init {
+    require(maxSnapshotAttempts in 1..MAX_ALLOWED_SNAPSHOT_ATTEMPTS) {
+      "maxSnapshotAttempts must be between 1 and $MAX_ALLOWED_SNAPSHOT_ATTEMPTS"
+    }
+  }
+
+  suspend fun capture(
+    sessionId: String,
+    contextId: ActionContextId,
+    revision: ActionRevision,
+    session: EditorSession,
+    projectId: String? = null,
+    windowId: String? = null,
+  ): ActionContext {
+    require(sessionId.isNotBlank()) { "Editor session identity cannot be blank" }
+
+    repeat(maxSnapshotAttempts) {
+      val snapshot = session.document.snapshot()
+      val captured = try {
+        val state = session.stateFlow.value
+        if (state.documentVersion != snapshot.version) {
+          null
+        } else {
+          val primary = state.cursor.primary
+          ActionContext(
+            id = contextId,
+            revision = revision,
+            projectId = projectId,
+            editorSessionId = sessionId,
+            windowId = windowId,
+            currentFileUri = snapshot.metadata.sourceName
+              ?.let { source -> runCatching { URI(source) }.getOrNull() },
+            document = ActionDocumentSnapshot(
+              documentId = snapshot.documentId.value,
+              version = snapshot.version.value,
+              byteLength = snapshot.byteLength,
+              lineCount = snapshot.lineCount,
+              isReadOnly = snapshot.metadata.isReadOnly || state.configuration.readOnly,
+            ),
+            selection = ActionSelectionSnapshot(
+              documentId = snapshot.documentId.value,
+              documentVersion = snapshot.version.value,
+              anchorByteOffset = primary.anchor.byteOffset,
+              activeByteOffset = primary.active.byteOffset,
+            ),
+          )
+        }
+      } finally {
+        snapshot.close()
+      }
+
+      if (captured != null) return captured
+      yield()
+    }
+
+    throw ConcurrentModificationException(
+      "Could not capture a consistent editor action context after $maxSnapshotAttempts attempts",
+    )
+  }
+
+  private companion object {
+    const val DEFAULT_MAX_SNAPSHOT_ATTEMPTS = 3
+    const val MAX_ALLOWED_SNAPSHOT_ATTEMPTS = 16
+  }
+}
