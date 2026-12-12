@@ -27,7 +27,7 @@ class ShortcutStroke(
     modifiers: Collection<ShortcutModifier> = emptySet(),
 ) {
     val modifiers: Set<ShortcutModifier> =
-        Collections.unmodifiableSet(modifiers.toSortedSet(compareBy(ShortcutModifier::ordinal)))
+        Collections.unmodifiableSet(modifiers.toSortedSet(compareBy { it.ordinal }))
 
     init {
         require(this.modifiers.size == modifiers.size) { "A shortcut stroke cannot repeat a modifier" }
@@ -51,7 +51,7 @@ class ShortcutStroke(
  */
 class Shortcut(
     strokes: Collection<ShortcutStroke>,
-    val scope: ShortcutScope = ShortcutScope.GLOBAL,
+    val scope: ShortcutScope,
     val priority: Int = 0,
 ) {
     val strokes: List<ShortcutStroke> = Collections.unmodifiableList(strokes.toList())
