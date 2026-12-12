@@ -36,7 +36,6 @@ import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.selects.onAwait
 import kotlinx.coroutines.selects.select
 
 /**
@@ -325,7 +324,6 @@ public class InMemoryEventBus(
     toClose.forEach { it.closedSignal.complete(Unit) }
   }
 
-
   private suspend fun <T : Event> emitUnlessClosed(
     stream: TopicStream<T>,
     envelope: EventEnvelope<T>,
@@ -451,7 +449,6 @@ public class InMemoryEventBus(
     }
   }
 
-
   private fun activeSubscriberCount(stream: TopicStream<*>): Int =
     synchronized(lock) {
       if (closed) 0 else stream.events.subscriptionCount.value
@@ -505,7 +502,6 @@ public class InMemoryEventBus(
     }
   }
 }
-
 
 /**
  * Validates delivery options against the guarantees implemented by [InMemoryEventBus].
