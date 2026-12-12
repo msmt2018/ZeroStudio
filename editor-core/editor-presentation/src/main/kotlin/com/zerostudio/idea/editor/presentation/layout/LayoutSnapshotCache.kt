@@ -49,7 +49,7 @@ class LayoutSnapshotCache(
 
   /**
    * Stores a defensive, immutable copy. Returns false when the snapshot exceeds this cache's
-   * aggregate row budget; an oversized snapshot remains usable by its caller but is not retained.
+   * row or caret-stop budget; an oversized snapshot remains usable by its caller but is not retained.
    */
   @Synchronized
   fun put(

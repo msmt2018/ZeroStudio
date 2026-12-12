@@ -2,6 +2,7 @@ package com.zerostudio.idea.editor.presentation.layout
 
 import com.zerostudio.idea.editor.api.layout.EditorLayoutConstraints
 import com.zerostudio.idea.editor.api.layout.EditorLayoutSnapshot
+import com.zerostudio.idea.editor.api.layout.TextCaretStopLayout
 import com.zerostudio.idea.editor.api.layout.TextRunLayout
 import com.zerostudio.idea.editor.api.layout.VisualLineLayout
 import com.zerostudio.idea.editor.api.model.DocumentVersion
@@ -36,16 +37,19 @@ class LayoutSnapshotCacheTest {
   fun storedSnapshotDoesNotAliasMutableInputCollections() {
     val cache = LayoutSnapshotCache()
     val runs = mutableListOf(TextRunLayout(range(0, 10), 0f, 10f, 12f))
-    val rows = mutableListOf(row(runs = runs))
+    val caretStops = mutableListOf(caretStop(5))
+    val rows = mutableListOf(row(runs = runs, caretStops = caretStops))
     val source = snapshot(rows = rows)
 
     cache.put(source, constraints())
     rows.clear()
     runs.clear()
+    caretStops.clear()
 
     val stored = cache.get(DocumentVersion(1), range(0, 100), constraints())!!
     assertEquals(1, stored.visualLines.size)
     assertEquals(1, stored.visualLines.single().runs.size)
+    assertEquals(1, stored.visualLines.single().caretStops.size)
   }
 
   @Test

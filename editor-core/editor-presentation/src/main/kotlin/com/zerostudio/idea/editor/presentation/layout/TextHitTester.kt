@@ -44,14 +44,19 @@ class TextHitTester {
     layout: EditorLayoutSnapshot,
     offset: TextOffset,
   ): Float? {
+    var fallback: Float? = null
     for (line in layout.visualLines) {
       val stops = line.caretStops
       stops.firstOrNull {
         it.offset.byteOffset == offset.byteOffset && it.affinity == HitTestAffinity.AFTER
       }?.let { return it.xPx }
-      stops.firstOrNull { it.offset.byteOffset == offset.byteOffset }?.let { return it.xPx }
+      if (fallback == null) {
+        fallback = stops.firstOrNull {
+          it.offset.byteOffset == offset.byteOffset
+        }?.xPx
+      }
     }
-    return null
+    return fallback
   }
 
   private fun findVisualLine(
