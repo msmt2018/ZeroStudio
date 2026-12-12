@@ -808,3 +808,16 @@ ActionTreeDefinition ----------> ActionTreeResolver
 | `core/actions/compose/src/androidTest/.../catalog/ComponentCatalogTest.kt` | 验证 Overflow Menu 的目录记录与测试源码状态 | 已更新 |
 
 **边界：** 该组件只提供完整的 Overflow 菜单入口，不负责自动测量 Toolbar 可用宽度或拆分主操作/溢出操作；拆分策略需要独立的确定性布局模型与窗口尺寸测试。expanded 由宿主持有，所有动作仍通过原 Action host callback 进入统一执行链。此批不代表 Phase 7 验收。
+
+
+## 1.10 Reusable Action Menu Item renderers（PR #632，2026-12-13）
+
+| 实际文件 | 职责 | 状态 |
+|---|---|---|
+| `core/actions/compose/.../components/ActionMenuItem.kt` | 独立渲染已解析 Action 的标准、Checkbox、Radio 菜单项；统一处理 parent enabled、disabledReason、destructive 文本语义、subtitle、icon、badge、loading、shortcut label 和 Checkbox 三态/Radio selected 语义 | 新增；CI 待验证 |
+| `core/actions/compose/.../components/ActionDropdownMenu.kt` | 移除内嵌重复菜单行实现，按 presentationKind 委派到 ActionMenuItem / ActionCheckboxMenuItem / ActionRadioMenuItem；树过滤、分组、子菜单、动态分页与 dismiss 语义保留 | 重构；CI 待验证 |
+| `core/actions/compose/src/androidTest/.../ActionMenuItemTest.kt` | 覆盖 Checkbox Indeterminate/Role、Radio selected/disabledReason、普通菜单项单次 dispatch | 新增；CI 待验证 |
+| `core/actions/compose/.../catalog/ActionComponentCatalog.kt` | 登记标准、Checkbox、Radio 三种菜单项组件与对应 Surface/PresentationKind/Material API | 已更新 |
+| `core/actions/compose/src/androidTest/.../catalog/ComponentCatalogTest.kt` | 验证三种菜单项目录项与测试源码状态 | 已更新 |
+
+**设计边界：** Menu Item renderer 只消费 immutable resolved node，不修改 ActionState、不持有 ActionHandler，也不直接调用 Dispatcher。Checkbox/Radio 的 checked/indeterminate 值来自宿主提供的 ActionState；Radio 分组互斥仍由 RadioMenu 模板校验。ActionDropdownMenu 只负责树遍历、分组/子菜单和 Surface 过滤，避免不同菜单模板各自复制状态语义。
