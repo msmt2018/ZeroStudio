@@ -1,3 +1,24 @@
+## Module consolidation update — 2026-12-12
+
+The 27 registered Editor Core projects have been physically consolidated into the 11 target projects defined in `EDITOR_CORE_MODULE_CONSOLIDATION_PLAN.md`. The migration branch is `refactor/editor-core-module-consolidation`; the latest source-tree cleanup commit is `3140133e134b26d3dd5f79e743c98abd113286fa`.
+
+| Target module | Migrated source modules |
+|---|---|
+| `document-engine` | document-model, document-storage, piecetable |
+| `document-paging` | paged-document-engine |
+| `document-io` | document-recovery |
+| `editor-runtime` | editor-model, editor-event, editor-command, editor-input |
+| `editor-presentation` | editor-layout, editor-viewport, editor-rendering, editor-decoration |
+| `editor-tools` | editor-search, editor-diff |
+| `editor-language` | editor-language-ats, editor-treesitter, editor-analysis |
+| `editor-lsp` | editor-lsp-model, editor-lsp-client |
+| `editor-core` | editor-compose |
+| `editor-api`, `sora-editor` | retained independently |
+
+**Validation status: UNVERIFIED.** The migration branch updates the settings include list and targeted workflow task paths, but no successful exact-head Gradle/CI run is recorded here. Document owner/fragment lease ownership, native Compose replacement of the Sora AndroidView host, 100 MiB byte-integrity and device performance acceptance remain open. Do not infer runtime completion from the source moves.
+
+---
+
 # editor-core implementation inventory and progress
 
 > Scope note: this file is an architecture/acceptance checklist, not a current repository-wide build report. Use the comprehensive source-file map and current Git Tree for physical source inventory. A source entry records implementation presence only; it does not imply wiring, compilation, tests, device validation or performance acceptance.
