@@ -18,8 +18,25 @@ task execution, or IPC.
 - Testing, benchmark, and diagnostics modules remain outside normal application runtime
   dependencies.
 
-Only the Core module is introduced by the P1 implementation. Other modules are not included until
-their production APIs and tests are implemented.
+The Core module owns the currently implemented event primitives. The Contracts, Android, Editor,
+and Runtime Gradle library projects are now registered as independently buildable module boundaries.
+Their production APIs remain subsequent implementation phases; module registration does not mean
+those APIs or their acceptance tests are complete. No placeholder event classes or fake runtime
+implementations are added merely to populate the source sets.
+
+The module dependency graph is intentionally acyclic:
+
+```text
+flow-event-core
+  ├── flow-event-contracts
+  │     ├── flow-event-editor
+  │     └── flow-event-runtime
+  └── flow-event-android
+```
+
+Contracts, Editor, and Runtime are Kotlin/JVM libraries. Android is an Android Library integrating
+Lifecycle and Compose runtime APIs. Testing, benchmark, and diagnostics remain separate planned
+modules and are not dependencies of ordinary application runtime.
 
 ## Core delivery contract
 
