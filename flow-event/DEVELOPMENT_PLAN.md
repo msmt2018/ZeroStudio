@@ -1,3 +1,5 @@
+> **本轮分支开发同步（2026-12-12）**：开发分支 `feat/flow-event-production` 基于 main HEAD `5f7c27b1cac06b3b918391f276a6c170f7d429f4`。已修复 Core 编译阻塞的源码根因：`Deferred.onAwait` 是 Deferred 的选择子句成员，不应导入不存在的 `kotlinx.coroutines.selects.onAwait`；`EventId` 与 `EventSequence` 分别由独立文件唯一声明，`EventIdentity.kt` 仅保留 CorrelationId/CausationId/ScopeId。事件 ID 生成已从 `UUID.randomUUID()` 调整为 ThreadLocalRandom 驱动的 UUID v4，并增加 10,000 个标识的格式/唯一性回归测试；同时清理重复的 Core Gradle include。分支 CI 尚未运行，不能标记 BUILD/UNIT_TEST 通过。以下 mainline 审计记录保留为历史基线。
+
 > **主线审计同步（2026-12-12）**：当前 Editor Core 与仓库源码基线统一以 [MAIN_BRANCH_SOURCE_AUDIT_2026-12-12.md](../docs/Development-Plan/editor/MAIN_BRANCH_SOURCE_AUDIT_2026-12-12.md) 为准。该审计所记录的源代码基准为 `8a6ef752b95da1387a72390a54809f9dbc2ef4b5`；本次后续文档提交没有改动 Flow Event 生产源码。当前 `:flow-event:flow-event-core` 在 Git Tree 中有 43 个生产 Kotlin 文件、20 个测试 Kotlin 文件；旧 EventBus 三模块仍存在，旧事件迁移未完成。当前 `settings.gradle.kts` 仍有重复 `:flow-event:flow-event-core` include。Actions Core/Editor Core 验证 #844 仍在较早 SHA `45553273682ff50803efd12446d24bc37d466adf` 上运行，不能作为当前 main HEAD 的通过证据。下方旧 HEAD 与 run 编号保留为历史审计记录，不再代表最新主线。
 
 # ZeroStudio Flow Event — 全场景开发计划与源码地图
@@ -815,14 +817,11 @@ Core 包含 `api`、`model`、`scope`、`stream`、`delivery`、`dispatch`、`su
 
 ### 13.3 当前阻塞与构建证据
 
-- Flow Event Core Verification #308（PR #620 head `15e1520b`，与合入的 Core 源码对应）在 `:flow-event:flow-event-core:compileKotlin` 失败，尚未进入测试执行：
-  - `InMemoryEventBus.kt:39`：`Unresolved reference 'onAwait'`。
-  - `EventId.kt` 与 `EventIdentity.kt` 重复声明 `EventId`。
-  - `EventSequence.kt` 与 `EventIdentity.kt` 重复声明 `EventSequence`。
-- 合入 main 后的 Flow Event Core Verification #309 被取消，不能视为通过。
-- 当前 `settings.gradle.kts` 第 213、215 行重复 include `:flow-event:flow-event-core`。需要单独清理重复声明；本轮仅记录，不改工程配置。
-- main 上的 Actions Core Validation #383 失败于 `:core:actions:compose:compileDebugAndroidTestKotlin`，缺少 `assertExists` / `assertDoesNotExist` 引用；APK Build #3313 失败于 `:editor-core:sora-editor:compileDebugKotlin`，涉及 `collection`、`IntSet`、资源 `R` 等 unresolved reference。这两项是仓库其他模块的构建问题，不应误记为 Flow Event Core 的测试结果。
-
+**分支修复状态（基于 main HEAD `5f7c27b1`）：**
+- Core Verification #322 的实际编译日志确认三处错误：`InMemoryEventBus.kt` 的 `onAwait` import unresolved；`EventId.kt` / `EventIdentity.kt` 重复声明 EventId；`EventSequence.kt` / `EventIdentity.kt` 重复声明 EventSequence。
+- 已在 `feat/flow-event-production` 修复：移除错误的 `onAwait` import（保留 `Deferred.onAwait` 成员调用）；从 `EventIdentity.kt` 移除 EventId/EventSequence 重复声明；将 ThreadLocalRandom UUID v4 实现归并到 `EventId.kt` 唯一实现；扩展 EventIdentityTest 的 10,000 ID 唯一性与 UUID v4/RFC 4122 variant 测试。
+- 同一分支已移除 `settings.gradle.kts` 中重复的 `:flow-event:flow-event-core` include。
+- 上述改动等待该分支的 GitHub Actions 验证；在结果返回前，Core BUILD 与 UNIT_TEST 仍为 UNVERIFIED。旧日志中关于重复声明的错误不能在未重新构建前标记已解决。
 ### 13.4 旧事件系统与迁移现状
 
 - 旧模块仍在 `settings.gradle.kts`：`:event:eventbus`、`:event:eventbus-android`、`:event:eventbus-events`。
