@@ -92,7 +92,7 @@ class LongLineLayoutSegmenter(
 
       val desiredContextStart = maxOf(windowStartUtf16, coreStart - contextUtf16Units.toLong())
       val contextStart = graphemes.floorBoundary(desiredContextStart)
-      val desiredContextEnd = minOf(windowEnd, Math.addExact(coreEnd, contextUtf16Units.toLong()))
+      val desiredContextEnd = coreEnd + minOf(windowEnd - coreEnd, contextUtf16Units.toLong())
       val contextEnd = graphemes.ceilBoundary(desiredContextEnd)
       require(contextEnd - contextStart <= maxSegmentUtf16Units.toLong()) {
         "Grapheme-safe context exceeds the configured shaping budget"
