@@ -197,6 +197,7 @@ class EditorSelectionActionProvider(
   }
 
   private companion object {
+    val GROUP_ID = ActionGroupId("ide.editor.selection")
     val PROVIDER_ID = ActionProviderId("ide.editor.selection")
 
     fun definition(
