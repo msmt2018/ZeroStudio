@@ -9,6 +9,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertThrows
 import org.junit.Test
 
 class PagedDocumentStateMachineTest {
@@ -35,6 +36,8 @@ class PagedDocumentStateMachineTest {
     val ready = machine.state() as PagedDocumentEngineState.Ready
     assertEquals(requested, ready.visibleRange)
     assertEquals(true, ready.visibleRangeComplete)
+    assertEquals(100L, ready.byteLength)
+    assertEquals(8L, ready.lineCount)
   }
 
   @Test
@@ -74,14 +77,14 @@ class PagedDocumentStateMachineTest {
     val request = TextRange(TextOffset(10L), TextOffset(50L))
     machine.beginWindowRead(attach.generation, request)
 
-    assertFalse(
+    assertThrows(IllegalArgumentException::class.java) {
       machine.completeWindowRead(
         attach.generation,
         DocumentVersion(1L),
         TextRange(TextOffset(10L), TextOffset(10L)),
         false,
-      ),
-    )
+      )
+    }
   }
 
   @Test
