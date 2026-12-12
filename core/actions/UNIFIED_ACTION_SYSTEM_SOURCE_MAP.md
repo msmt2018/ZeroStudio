@@ -109,10 +109,10 @@
 | .../provider/ActionProvider.kt | Feature Provider 契约 | 已实现 |
 | .../provider/ActionProviderRegistry.kt | Provider 批量注册、卸载与 generation handle | 已实现 |
 | .../runtime/ActionRuntime.kt | Core 运行时组合根；统一拥有 Action/Provider/State/Task/DynamicGroup/Shortcut Registry、Dispatcher 与 Tree Resolver；对外仅发布只读 StateFlow 快照，状态写入校验 Action 注册归属；生命周期串行化、provider lease 代际安全状态清理、规范 DynamicGroupContinuation 分页入口和幂等关闭 | 已实现；当前尚未由新 Editor Host 装配 |
-| .../feature/editor/EditorTextClipboardActionProvider.kt | Copy/Cut/Paste 定义、剪贴板/编辑器能力快照、Gateway 执行与会话校验 | Core Provider 源码已实现；仅在已废弃 editor/impl 历史 Runtime 中发现注册代码，不计为当前有效宿主接入 |
+| .../feature/editor/EditorTextClipboardActionProvider.kt | Copy/Cut/Paste 定义、剪贴板/编辑器能力快照、Gateway 执行与会话校验 | Core Provider 已由当前 EditorActionRuntime 注册；EditorSessionClipboardGateway 与 AndroidEditorClipboardPort 已接线；Compose Editor Host 实例化仍待完成 |
 | .../feature/editor/EditorTextClipboardActionProviderTest.kt | Clipboard Provider 定义、能力状态、无效会话、Action ID 与 Gateway 执行测试 | 已创建；#383 曾在旧提交通过，不能代表当前 main HEAD 验证 |
 
-| .../feature/editor/EditorSelectionActionProvider.kt | Select All/Clear Selection 生产 Provider；不可变能力快照、Context revision、宿主 Gateway、会话失效与取消语义 | 已实现；宿主接入待迁移 |
+| .../feature/editor/EditorSelectionActionProvider.kt | Select All/Clear Selection 生产 Provider；不可变能力快照、Context revision、宿主 Gateway、会话失效与取消语义 | 已由当前 EditorActionRuntime 注册；Compose Editor Host 实例化仍待完成 |
 | .../runtime/ActionRuntimeTest.kt | Runtime Provider 注册/lease 注销、状态清理、显式卸载、幂等关闭、关闭后拒绝注册、快捷键生命周期、未注册 Action 状态写入拒绝、ActionTree 快照解析，以及 stale Provider lease 不得清理新一代 Provider 状态的回归测试 | 已创建；当前 HEAD CI 待验 |
 | .../feature/editor/EditorSelectionActionProviderTest.kt | 稳定定义、空文档、全选状态、选择能力禁用、缺失会话、ID 校验与取消传播测试 | 已创建；#383 曾在旧提交通过；当前无有效 Editor Host 注册证据 |
 | .../execution/ActionDispatcherTest.kt | 成功/失败/取消/超时/去重/队列/进度、Schema defaults 与无 Schema 参数拒绝测试 | 已创建；Core JVM CI #383 通过 |
@@ -127,8 +127,8 @@
 | editor/impl/.../EditorActionRuntime.kt | 历史 View/Sora Editor Runtime；editor-core/README.md 明确说明根目录 editor/ 是 deprecated historical material | 不得作为新架构 Host 或 Phase 8 完成证据 |
 | editor-core/editor-core/build.gradle.kts | 新 :editor-core:editor-core 模块已注册，并依赖 editor-api/runtime/presentation/tools/language/LSP/document 模块 | Gradle 集成模块存在；当前未找到 Action Runtime/Action Renderer 接线 |
 | EditorRuntime.kt / EditorModuleGraph.kt | 在当前 main 搜索及目标模块预期路径核查中未发现对应生产源码 | 尚无新 Editor Host composition root 的可验证实现 |
-| EditorTextClipboardActionProvider.kt | Core Provider 与 JVM 测试源码存在；历史 editor/impl Runtime 中有 Gateway 注册代码 | Provider 定义已实现；当前有效 Host 注册未实现/未证实 |
-| EditorSelectionActionProvider.kt | Core Provider 与 JVM 测试源码存在 | 当前有效 Host 注册未实现/未证实 |
+| EditorTextClipboardActionProvider.kt | Core Provider、JVM 测试、EditorSessionClipboardGateway、AndroidEditorClipboardPort 均存在 | 当前 EditorActionRuntime 已注册；真实 Editor Host 装配仍未完成 |
+| EditorSelectionActionProvider.kt | Core Provider、JVM 测试和 EditorSessionSelectionGateway 均存在 | 当前 EditorActionRuntime 已注册；真实 Editor Host 装配仍未完成 |
 | core/actions/build.gradle.kts | 已新增 api(projects.core.actions.core) 与 api(projects.core.actions.compose)；旧 Navigation/Sora/Android UI 依赖暂留 | 聚合模块接线已完成；旧依赖需等业务调用链迁移后删除 |
 | 旧 Actions API 调用方 | 仍检索到 ActionMenuUtils、FileTreeActionHandler、EditorActionsMenu、SelectAllAction 等旧调用 | 迁移未完成；旧定义和调用链仍需逐域替换 |
 
@@ -709,7 +709,7 @@ ActionTreeDefinition ----------> ActionTreeResolver
 | `editor-core/editor-runtime/build.gradle.kts` | 以 API 依赖暴露 Unified Actions Core 契约 | 已接入；CI 待验证 |
 | `EditorSelectionActionProvider` | 复用已有平台无关 Provider 定义，不复制 Action 定义或增加旧 API 适配 | Provider 已存在；本批提供真实 EditorSession Gateway |
 
-该接线只覆盖 Editor Selection Provider。Clipboard Provider、统一 Editor Runtime composition root、Compose Editor Host 注册/StateFlow 消费及旧 Sora/Legacy 调用链迁移仍未完成；不能将本批记为 Phase 8 验收。
+历史记录：该阶段最初只覆盖 Editor Selection Provider。2026-12-13 后续批次已增加 Clipboard Gateway/Provider 和统一 Editor Runtime composition root；Compose Editor Host 注册/StateFlow 消费及旧 Sora/Legacy 调用链迁移仍未完成；不能将本批记为 Phase 8 验收。
 
 
 ## 1.5 当前 Editor Runtime 的 Actions 接线（PR #632）
