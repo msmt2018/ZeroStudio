@@ -595,9 +595,9 @@ ActionTreeDefinition ----------> ActionTreeResolver
 
 ## 9. 当前 main 接线与 CI 核对（2026-12-12）
 
-- 核对分支：main；源码审计基准：cf35246e85d074b8977a4313b78b1e3ef36cb41f。
+- 核对分支：main；源码审计基准：5bc52749c81eeb50badbc240b18204a5a50c38e9。
 - `settings.gradle.kts` 已注册 `:core:actions`、`:core:actions:core`、`:core:actions:compose`；新 Editor Core 当前注册 11 个 `:editor-core:*` project。
-- `core/actions/build.gradle.kts` 当前仍为旧 Android Library 依赖配置；没有 `api(projects.core.actions.core)` 或 `api(projects.core.actions.compose)`，并仍依赖 Navigation Fragment/UI、Sora 与 Android UI 相关库。
+- `core/actions/build.gradle.kts` 已通过 `api(projects.core.actions.core)` 与 `api(projects.core.actions.compose)` 接通新 Core/Renderer；旧 Navigation Fragment/UI、Sora 与 Android UI 依赖仍暂留，需待旧调用链直接迁移后清理。
 - `core/actions/core/build.gradle.kts` 是 Kotlin/JVM + Coroutines Core；`core/actions/compose/build.gradle.kts` 是 Android/Compose Renderer 并依赖 `projects.core.actions.core`。两个子模块各自存在不等于聚合模块已接通。
 - `editor-core/editor-core/build.gradle.kts` 已建立新编辑器集成模块及对 editor-api/runtime/presentation/tools/language/LSP/document 模块的依赖；本轮未发现 EditorRuntime/EditorModuleGraph 或 Unified Action Runtime/Renderer 的有效接线。`editor/impl` 属于废弃历史 View/Sora 栈。
 - 最新 push 工作流 Build Android APK #3332（Run ID `48936726678`）失败；APK build job `150511701811` 与 tests job `150511702072` 均在 `:editor-core:sora-editor:compileDebugKotlin` 失败。日志报告 `collection` / `IntSet` / `MutableIntList` 未解析，以及 Sora UI 源码中 `R` 未解析；APK 与 instrumentation 均未产出/执行。
@@ -632,3 +632,27 @@ ActionTreeDefinition ----------> ActionTreeResolver
 - Shortcut 快照读取与注册统一受 Runtime 生命周期保护；关闭后不再允许新快捷键注册或读取 Runtime 快捷键快照。
 - Provider registration lease 的 close 采用 `try/finally`，确保底层注销异常时仍执行 Runtime 侧状态清理。
 - Runtime 测试增加快捷键注册/注销生命周期和未注册 Action 状态发布拒绝用例。当前 CI 尚未验收。
+
+
+## 11. Compose Action Host binding（持续开发分支，2026-12-12）
+
+本批次在 `feat/unified-actions-production` 上新增正式 Compose Host binding，尚未合并至 main：
+
+| 文件 | 职责 | 当前状态 |
+|---|---|---|
+| `compose/src/main/.../host/ComposeActionHostState.kt` | 对外提供 Loading/Ready/Failed 不可变状态；Failed 仅保存诊断消息与异常类型，不在 Compose State 中保留 Throwable | 已实现，待 Android 编译与 instrumentation 验证 |
+| `compose/src/main/.../host/ComposeActionHost.kt` | 连接 ActionRuntime、ActionTaskOwner、ActionContext、ActionTreeDefinition、ActionInvoker；按 tree/context/registry revision 解析；拒绝过期树、不可见/禁用/不在当前树中的 Action；显式重试与异常回调 | 已实现，待 Android 编译与 instrumentation 验证 |
+| `compose/src/androidTest/.../host/ComposeActionHostTest.kt` | 使用真实 ActionRuntime/Provider/Dispatcher 验证树解析后由显式 Owner 执行动作 | 测试源码已添加，待 CI 执行 |
+
+**生命周期边界：** ComposeActionHost 不创建或关闭 ActionRuntime/ActionTaskOwner。离开 Composition 只取消本组件尚未完成的树解析，不会取消已经交给外部 Owner 的任务。Application/Project/Editor/Screen 宿主必须负责创建与关闭对应 Owner。
+
+**调用约束：** invoke 只接受当前解析树中的 ActionId，并核对 ActionContextId/Revision 与 Registry version；UI 层预检查不代替 ActionDispatcher 的执行前 evaluate。旧 ActionItem/ActionData/ActionsRegistry 未被包装或暴露；旧调用方迁移和旧源码删除仍未完成。
+
+## 12. 当前分支验证阻塞与修复记录（2026-12-12）
+
+- main 基线提交：`5bc52749c81eeb50badbc240b18204a5a50c38e9`。
+- Actions Core Validation Run #467（Run ID `48954201519`）：`:core:actions:core:compileKotlin`、`:core:actions:core:compileTestKotlin` 和隔离 Core JVM verification 成功；`:core:actions:compose:compileDebugAndroidTestKotlin` 失败。
+- 失败日志明确指出 `ActionContextMenuTemplateTest.kt`、`ActionMenuTemplateTest.kt`、`TaskProgressPanelTest.kt` 的 `assertExists` / `assertDoesNotExist` 导入无法解析，以及 `AndroidShortcutKeyMapperTest.kt` 的 KeyEvent 时间戳参数存在 Int/Long 类型不匹配。
+- 持续分支已将存在性断言改为受支持的显示语义断言，并通过 `onAllNodesWithText(...).fetchSemanticsNodes()` 验证缺失节点；KeyEvent 测试改用明确的 Long downTime/eventTime 构造参数。修复后结果待新 CI 证实。
+- 同一 main 提交的 Build Android APK Run #3492 中，APK build job 在 `apt-get update` 读取 Microsoft Ubuntu 源时收到 HTTP 403，尚未进入 Gradle APK 编译；tests job 在原生测试依赖构建步骤运行中。此环境失败不能归因于 Actions 源码，也不能作为构建成功证据。
+- 新增的 ComposeActionHost 与其 instrumentation 测试尚未执行。Phase 7/8 均未验收；Phase 9 Legacy Retirement 未开始。
