@@ -56,6 +56,7 @@ class EditorMinimapSampleProducer(
     val samples = ArrayList<EditorMinimapSample>(sampleCount)
     val context = currentCoroutineContext()
     var totalReadBytes = 0L
+    var totalSegments = 0
 
     for (sampleIndex in 0 until sampleCount) {
       context.ensureActive()
@@ -107,6 +108,10 @@ class EditorMinimapSampleProducer(
 
       require(segments.size <= EditorMinimapModel.MAX_SEGMENTS_PER_SAMPLE) {
         "Minimap classifier returned too many horizontal segments"
+      }
+      totalSegments = Math.addExact(totalSegments, segments.size)
+      require(totalSegments <= EditorMinimapModel.MAX_SEGMENTS) {
+        "Minimap classifier exceeded the aggregate horizontal segment budget"
       }
       samples += EditorMinimapSample(firstLine, endLineExclusive, segments)
     }
