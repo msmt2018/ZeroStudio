@@ -47,12 +47,6 @@ fun ActionMenuItem(
     iconContent: ActionIconContent? = null,
     shortcutLabel: ((ActionDefinition) -> String?)? = null,
 ) {
-    require(node.definition.presentationKind != ActionPresentationKind.CHECKBOX_MENU_ITEM) {
-        "ActionMenuItem cannot render CHECKBOX_MENU_ITEM; use ActionCheckboxMenuItem"
-    }
-    require(node.definition.presentationKind != ActionPresentationKind.RADIO_MENU_ITEM) {
-        "ActionMenuItem cannot render RADIO_MENU_ITEM; use ActionRadioMenuItem"
-    }
     ActionMenuItemContent(
         node = node,
         onClick = onClick,
@@ -61,7 +55,10 @@ fun ActionMenuItem(
         surface = surface,
         iconContent = iconContent,
         shortcutLabel = shortcutLabel,
-        selectionKind = null,
+        selectionKind = node.definition.presentationKind.takeIf {
+            it == ActionPresentationKind.CHECKBOX_MENU_ITEM ||
+                it == ActionPresentationKind.RADIO_MENU_ITEM
+        },
     )
 }
 
