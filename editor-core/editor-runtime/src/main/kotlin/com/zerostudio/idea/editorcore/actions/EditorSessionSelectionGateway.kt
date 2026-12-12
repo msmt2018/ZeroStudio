@@ -10,6 +10,8 @@ import com.zerostudio.idea.editor.api.model.EditorCursorSet
 import com.zerostudio.idea.editor.api.model.TextOffset
 import com.zerostudio.idea.editor.api.session.EditorSession
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 
 /**
  * Resolves editor-selection operations against the authoritative EditorSession.
@@ -23,6 +25,7 @@ class EditorSessionSelectionGateway(
 ) : EditorSelectionGateway {
 
   override suspend fun inspect(context: ActionContext): EditorSelectionSnapshot {
+    currentCoroutineContext().ensureActive()
     val current = resolveCurrent(context) ?: return EditorSelectionSnapshot.Unavailable
     return try {
       val cursor = current.sessionState.cursor.primary
@@ -46,6 +49,7 @@ class EditorSessionSelectionGateway(
     operation: EditorSelectionOperation,
     context: ActionContext,
   ): ActionResult {
+    currentCoroutineContext().ensureActive()
     val current = resolveCurrent(context)
       ?: return failure(
         code = STALE_CONTEXT,
@@ -83,6 +87,7 @@ class EditorSessionSelectionGateway(
         }
       }
 
+      currentCoroutineContext().ensureActive()
       current.session.updateCursors(nextCursors)
       ActionResult.Success()
     } catch (cancelled: CancellationException) {
