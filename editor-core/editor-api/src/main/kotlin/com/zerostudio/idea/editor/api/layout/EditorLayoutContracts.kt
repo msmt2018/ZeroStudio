@@ -1,6 +1,7 @@
 package com.zerostudio.idea.editor.api.layout
 
 import com.zerostudio.idea.editor.api.document.DocumentSnapshot
+import com.zerostudio.idea.editor.api.model.DocumentId
 import com.zerostudio.idea.editor.api.model.TextOffset
 import com.zerostudio.idea.editor.api.model.TextRange
 
@@ -69,6 +70,8 @@ data class EditorLayoutSnapshot(
   val contentHeightPx: Float,
   val hasMoreAbove: Boolean,
   val hasMoreBelow: Boolean,
+  /** Identity of the document whose snapshot produced this layout; null only for legacy/manual layouts. */
+  val documentId: DocumentId? = null,
 )
 
 data class EditorHitTestResult(
