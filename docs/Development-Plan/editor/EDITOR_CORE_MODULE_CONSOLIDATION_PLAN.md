@@ -1,3 +1,6 @@
+> **主线状态修订 — 2026-12-12**  
+> 本计划最初记录的“迁移分支已提交、尚未合入 main”已过时。当前 main 的 `settings.gradle.kts` 与 Git Tree 已实际呈现 11 个目标 Gradle project，原 27 个项目的源码已按下方映射收敛。当前 main 的精确源码盘点、文件数量和验证状态见 [MAIN_BRANCH_SOURCE_AUDIT_2026-12-12.md](MAIN_BRANCH_SOURCE_AUDIT_2026-12-12.md)。迁移合入不等于构建、测试或 100 MiB 设备验收通过。
+
 # ZeroStudio Editor Core 模块收敛与合并计划
 
 > 状态：源码与 Gradle 目录聚合已提交到 `refactor/editor-core-module-consolidation`；完整构建、消费者兼容性与设备验收仍待验证。
