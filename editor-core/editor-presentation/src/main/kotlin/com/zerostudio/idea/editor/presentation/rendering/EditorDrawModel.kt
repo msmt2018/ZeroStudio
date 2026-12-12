@@ -45,6 +45,10 @@ class EditorDrawFrame(
     require(this.lines.all { it.bottomPx >= 0f && it.topPx <= viewportHeightPx }) {
       "A draw frame may contain only visible or partially visible lines"
     }
+    require(this.lines.flatMap(EditorDrawLine::textRuns).all {
+      it.documentRange.start.byteOffset >= visibleRange.start.byteOffset &&
+        it.documentRange.end.byteOffset <= visibleRange.end.byteOffset
+    }) { "Glyph runs must be contained in the frame's visible document range" }
     require(this.selectionBackgrounds.all {
       it.leftPx >= 0f && it.topPx >= 0f &&
         it.rightPx <= viewportWidthPx && it.bottomPx <= viewportHeightPx
