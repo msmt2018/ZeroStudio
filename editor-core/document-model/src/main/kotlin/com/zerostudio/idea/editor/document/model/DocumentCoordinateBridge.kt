@@ -15,7 +15,7 @@ import com.zerostudio.idea.editor.document.storage.PieceTreeDocumentBuffer
  * The index itself rejects reads after the storage version changes. This class never casts or
  * truncates global byte offsets and never materializes the document text.
  */
-class DocumentCoordinateBridge(
+internal class DocumentCoordinateBridge(
   private val documentId: DocumentId,
   private val storage: PieceTreeDocumentBuffer,
 ) {
