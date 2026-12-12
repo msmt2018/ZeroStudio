@@ -31,7 +31,10 @@ import com.zerostudio.idea.actions.core.task.ActionTaskOwner
 import com.zerostudio.idea.actions.core.tree.ActionNode
 import com.zerostudio.idea.actions.core.tree.ActionTreeDefinition
 import java.util.concurrent.atomic.AtomicInteger
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -45,6 +48,8 @@ class ComposeActionHostTest {
         val actionId = ActionId("test.compose.host.execute")
         val providerId = ActionProviderId("test.compose.host.provider")
         val executions = AtomicInteger()
+        val executionStarted = CompletableDeferred<Unit>()
+        val finishExecution = CompletableDeferred<Unit>()
         val handler = object : ActionHandler {
             override val definition = ActionDefinition(
                 id = actionId,
@@ -56,6 +61,8 @@ class ComposeActionHostTest {
 
             override suspend fun execute(request: ActionExecutionRequest): ActionResult {
                 executions.incrementAndGet()
+                executionStarted.complete(Unit)
+                finishExecution.await()
                 return ActionResult.Success()
             }
         }
@@ -84,6 +91,7 @@ class ComposeActionHostTest {
             ),
         )
         var dispatchResult by mutableStateOf<ActionDispatchResult?>(null)
+        lateinit var retainedScope: ComposeActionHostScope
 
         try {
             composeRule.setContent {
@@ -94,6 +102,7 @@ class ComposeActionHostTest {
                         context = context,
                         tree = tree,
                     ) { host ->
+                        retainedScope = host
                         when (host.state) {
                             ComposeActionHostState.Loading -> Text("Resolving actions")
                             is ComposeActionHostState.Failed -> Text("Action resolution failed")
@@ -117,7 +126,24 @@ class ComposeActionHostTest {
             composeRule.runOnIdle {
                 assertTrue(dispatchResult is ActionDispatchResult.Started)
             }
-            composeRule.waitUntil(5_000) { executions.get() == 1 }
+            val startedTask = (dispatchResult as ActionDispatchResult.Started).task
+            composeRule.waitUntil(5_000) { executionStarted.isCompleted }
+
+            retainedScope.retry()
+            val retryRaceResult = retainedScope.invoke(actionId, ActionSource.MENU)
+            assertTrue(retryRaceResult is ActionDispatchResult.Rejected)
+
+            composeRule.setContent { }
+            composeRule.waitForIdle()
+            val disposedHostResult = retainedScope.invoke(actionId, ActionSource.MENU)
+            assertTrue(disposedHostResult is ActionDispatchResult.Rejected)
+
+            finishExecution.complete(Unit)
+            val completed = runBlocking {
+                withTimeout(5_000) { startedTask.await() }
+            }
+            assertTrue(completed is ActionResult.Success)
+            assertTrue(executions.get() == 1)
         } finally {
             owner.close()
             registration.close()
