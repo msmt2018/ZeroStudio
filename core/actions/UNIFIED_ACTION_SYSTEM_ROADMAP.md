@@ -41,7 +41,7 @@
 | Phase 4 — Action Tree | **源码已实现；验收未完成** | Tree/Resolver/DynamicGroup 与测试源码已提交；当前 CI 测试、边界压力和真实 Feature 集成未完成。 |
 | Phase 5 — Navigation | **Core 契约已实现；Host 迁移未完成** | Destination/Registry/ScreenNavigator 等 JVM Core 已存在；Activity/Fragment/View/Compose/Dialog/Sheet Host adapters、实际页面迁移与恢复回归未完成。 |
 | Phase 6 — Presentation Tokens | **Token Core 已实现；完整验收未完成** | Renderer-neutral Material 3 tokens/resolver 已存在；主题/样式覆盖与各窗口、RTL、fontScale、高对比验证未完成。 |
-| Phase 7 — Compose Renderer | **基础组件与 6 个菜单模板已实现；阶段未完成** | 已有 Theme、Toolbar、Dropdown、Selection Toolbar、Rail、Palette、Dialog、BottomSheet、Material/Action/Template Catalog；Standard Dropdown、Grouped Menu、Checkbox Menu、Radio Menu、Nested Menu、IconText Menu 已有正式模板入口和 instrumentation 测试源码；IconText 读取 Core Shortcut 契约并按平台格式化主快捷键。其他模板族、Gallery、Drawer、平台键事件到 ActionDispatcher 的宿主分派、Tooltip/Progress 和完整 UI/无障碍验收仍未完成。 |
+| Phase 7 — Compose Renderer | **基础组件与 9 个菜单模板已实现；阶段未完成** | 已有 Theme、Toolbar、Dropdown、Selection Toolbar、Rail、Palette、Dialog、BottomSheet、Material/Action/Template Catalog；Standard Dropdown、Grouped Menu、Checkbox Menu、Radio Menu、Nested Menu、IconText Menu，以及 Editor/File Tree/Tab 三种目标上下文菜单模板已有正式入口和 instrumentation 测试源码；IconText 读取 Core Shortcut 契约并按平台格式化主快捷键。其他模板族、Gallery、Drawer、平台键事件到 ActionDispatcher 的宿主分派、Tooltip/Progress 和完整 UI/无障碍验收仍未完成。 |
 | Phase 8 — Feature Migration | **业务迁移未开始验收** | Core Editor Clipboard Provider 源码存在，但没有接入当前有效 Editor Host；历史 Editor Host 已废弃并排除在开发范围外。旧 Actions 调用链仍待迁移，其他 Feature Provider 尚未迁移。 |
 | Phase 9 — Legacy Retirement | **未开始** | 旧 ActionItem/ActionData/ActionsRegistry/Menu 及调用方仍存在；不得标记完成。 |
 | Phase 10 — Hardening | **未开始** | 尚无可复现的完整压力、恢复、内存、设备与性能基准报告。 |
