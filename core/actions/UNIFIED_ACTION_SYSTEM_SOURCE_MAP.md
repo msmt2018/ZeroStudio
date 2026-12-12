@@ -731,8 +731,8 @@ ActionTreeDefinition ----------> ActionTreeResolver
 | 实际文件 | 职责 | 状态 |
 |---|---|---|
 | `editor-core/editor-runtime/.../actions/EditorActionSessionContextResolver.kt` | 统一验证 session ID、Context ID/Revision、Document ID/version/byteLength/lineCount/read-only、主光标方向性选择和完整 EditorState SHA-256 指纹；返回显式拥有 DocumentSnapshot lease 的对象 | 新增；CI 待验证 |
-| `editor-core/editor-runtime/.../actions/EditorClipboardPort.kt` | Host-owned suspend plain-text clipboard port；Core Runtime 不持有 Android Context/ClipboardManager | 新增；CI 待验证 |
-| `editor-core/editor-runtime/.../actions/EditorSessionClipboardGateway.kt` | Copy/Cut/Paste；多光标 selection coalesce；按 UTF-8 byte range 有界读取；1 MiB 默认/16 MiB 上限；Cut/Paste 经 AdvancedEditorCommand.ReplaceSelections 提交 | 新增；JVM 测试源码已添加 |
+| `editor-core/editor-runtime/.../actions/EditorClipboardPort.kt` | Host-owned suspend plain-text clipboard port；readPlainText(maxBytes) 在平台边界按 UTF-8 字节预算读取；Core Runtime 不持有 Android Context/ClipboardManager | 新增；CI 待验证 |
+| `editor-core/editor-runtime/.../actions/EditorSessionClipboardGateway.kt` | Copy/Cut/Paste；多光标 selection coalesce；按 UTF-8 byte range 有界读取；256 KiB 默认/512 KiB 上限；Cut/Paste 经 AdvancedEditorCommand.ReplaceSelections 提交 | 新增；JVM 测试源码已添加 |
 | `editor-core/editor-runtime/.../actions/EditorSessionSelectionGateway.kt` | 复用统一 Context Resolver；Select All / Clear Selection 在 mutation 前再次验证 Context | 重构；原有 JVM 测试需复验 |
 | `editor-core/editor-runtime/.../actions/EditorActionRuntime.kt` | 注册 Clipboard + Selection 两个正式 Provider；关闭时按逆注册顺序释放 Provider | 已接线；CI 待验证 |
 | `editor-core/editor-runtime/.../actions/EditorSessionClipboardGatewayTest.kt` | 多光标 Copy/Cut、事务命令、Paste、只读、过大文本、stale Context、非法 UTF-16 和取消传播测试 | 新增；CI 待验证 |
