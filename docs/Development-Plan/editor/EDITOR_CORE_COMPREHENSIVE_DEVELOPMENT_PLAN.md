@@ -256,7 +256,9 @@ DocumentSnapshot → StreamingEncoder → Atomic/Provider Output
 
 硬边界：Piece Tree/document owner 在 document-engine；page cache/lease 唯一 owner 在 document-paging；IO 编排在 document-io。PDE 仅为逻辑名称，不是 Gradle module。
 
-## 14. main 分支源码进度复核（2026-12-12；当前 exact HEAD 以审计文档为准）
+## 14. main 分支源码进度复核（2026-12-12；历史审计摘录）
+
+> **历史快照说明：** 本节的旧模块名称、旧 SHA、PR/CI run 与模块状态是当时审计记录，可能已经被后续 main 变化取代。当前 11 模块的物理清单、exact HEAD 和 CI 证据仅以 [MAIN_BRANCH_SOURCE_AUDIT_2026-12-12.md](MAIN_BRANCH_SOURCE_AUDIT_2026-12-12.md) 及当前 Git Tree 为准。§15 是当前目标架构的权威补充。
 
 > 本节以 main HEAD `170c0cd5bfb203c3b1b6d94b75452a0d60ba0da7` 为审计基准。若前文历史阶段记录与本节冲突，以本节和 Git Tree 为准。源码存在、测试源码存在、运行链路接通、构建通过和设备验收是不同状态。
 
