@@ -29,7 +29,7 @@ class EditorTextRenderer {
     if (clipRight <= 0f || clipBottom <= 0f) return
 
     clipRect(left = frame.gutterWidthPx, top = 0f, right = clipRight, bottom = clipBottom) {
-      frame.lines.forEach lineLoop@ { line ->
+      frame.lines.forEach { line ->
         line.textRuns.forEach runLoop@ { run ->
           if (run.text.isEmpty() || run.xPx >= clipRight) return@runLoop
           val maxWidthPx = (minOf(run.rightPx, clipRight) - run.xPx).coerceAtLeast(0f)
@@ -37,9 +37,9 @@ class EditorTextRenderer {
 
           val style = TextStyle(
             color = Color(run.colorArgb),
-            fontSize = (run.fontSizePx / density).sp,
+            fontSize = (run.fontSizePx / (density * fontScale)).sp,
             fontWeight = FontWeight(run.fontWeight),
-            letterSpacing = (run.letterSpacingPx / density).sp,
+            letterSpacing = (run.letterSpacingPx / (density * fontScale)).sp,
           )
           val layout = textMeasurer.measure(
             text = AnnotatedString(run.text),
