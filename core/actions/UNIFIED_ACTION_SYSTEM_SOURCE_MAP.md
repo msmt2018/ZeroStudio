@@ -22,8 +22,7 @@
 | `.../actions/SidebarActionItem.kt` | Fragment 页面绑定 | NavigationAction / DestinationDefinition |
 | `.../actions/EditorActionItem.kt` | 编辑器动作基类/接口 | EditorActionMetadata / Editor Context Adapter |
 | `.../actions/actionUtils.kt` | Action 辅助方法 | Core Utility 与 Android/Compose Adapter 拆分 |
-| `.../actions/ActionExecListener.kt` | 执行事件监听 | ActionExecutionEvent / Flow projection |
-| `.../actions/CodeActionsMenu.kt` | 代码动作菜单 | Editor ActionGroup Provider |
+| `.../actions/locations/CodeActionsMenu.kt` | 旧代码动作菜单 | Editor ActionGroup Provider；待确认当前调用方后直接迁移并删除旧实现 |
 
 注：以上省略公共前缀 `core/actions/src/main/java/com/zerostudio/idea/`。
 
