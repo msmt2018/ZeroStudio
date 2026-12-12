@@ -108,7 +108,7 @@ object AndroidShortcutKeyMapper {
     }
 
     fun map(event: AndroidKeyEvent): ShortcutStroke? {
-        if (event.action != AndroidKeyEvent.ACTION_DOWN) return null
+        if (event.action != AndroidKeyEvent.ACTION_DOWN || event.repeatCount > 0) return null
         val key = mapKeyCode(event.keyCode) ?: return null
         return ShortcutStroke(key, mapModifiers(event.metaState))
     }
