@@ -45,8 +45,8 @@ data class LongLineLayoutSegment(
  * contiguous and non-overlapping; context may overlap adjacent cores.
  */
 class LongLineLayoutSegmenter(
-  private val maxSegmentUtf16Units: Int = DEFAULT_MAX_SEGMENT_UTF16_UNITS,
-  private val contextUtf16Units: Int = DEFAULT_CONTEXT_UTF16_UNITS,
+  val maxSegmentUtf16Units: Int = DEFAULT_MAX_SEGMENT_UTF16_UNITS,
+  val contextUtf16Units: Int = DEFAULT_CONTEXT_UTF16_UNITS,
 ) {
   init {
     require(maxSegmentUtf16Units in 2..GlyphRunShaper.MAX_TEXT_UNITS)

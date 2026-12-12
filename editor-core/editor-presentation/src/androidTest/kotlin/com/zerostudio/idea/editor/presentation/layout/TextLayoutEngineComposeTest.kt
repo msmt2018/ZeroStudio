@@ -220,6 +220,37 @@ class TextLayoutEngineComposeTest {
   }
 
   @Test
+  fun boundsTabDenseSegmentsToTheComposeExpandedTextBudget() {
+    installTextMeasurer()
+    val source = "\t".repeat(600)
+    val snapshot = AsciiDocumentSnapshot(source)
+    val resultHolder = arrayOfNulls<com.zerostudio.idea.editor.api.layout.EditorLayoutSnapshot>(1)
+
+    composeRule.runOnIdle {
+      resultHolder[0] = runBlocking {
+        engine().layout(
+          snapshot,
+          TextRange(TextOffset(0), TextOffset(source.length.toLong())),
+          constraints(wordWrap = false, tabWidth = 32),
+        )
+      }
+    }
+
+    val result = checkNotNull(resultHolder[0])
+    assertTrue(result.visualLines.size > 1)
+    assertTrue(result.visualLines.zipWithNext().all { (left, right) ->
+      left.documentRange.end == right.documentRange.start
+    })
+    assertEquals(source.length.toLong(), result.visualLines.last().documentRange.end.byteOffset)
+    assertTrue(result.visualLines.all { row ->
+      row.caretStops.all { it.offset.byteOffset in
+        row.documentRange.start.byteOffset..row.documentRange.end.byteOffset
+      }
+    })
+    snapshot.close()
+  }
+
+  @Test
   fun carriesMeasuredTabColumnsAcrossNoWrapLongLineSegments() {
     installTextMeasurer()
     val source = "x".repeat(20_000) + "\tZ"
@@ -328,13 +359,14 @@ class TextLayoutEngineComposeTest {
   private fun constraints(
     wordWrap: Boolean,
     widthPx: Float = 320f,
+    tabWidth: Int = 4,
   ) = EditorLayoutConstraints(
     widthPx = widthPx,
     heightPx = 2_000f,
     density = 1f,
     fontSizePx = 16f,
     lineHeightPx = 20f,
-    tabWidth = 4,
+    tabWidth = tabWidth,
     wordWrap = wordWrap,
   )
 

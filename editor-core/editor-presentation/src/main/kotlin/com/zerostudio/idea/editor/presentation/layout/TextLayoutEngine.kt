@@ -187,10 +187,29 @@ class TextLayoutEngine(
           0
         }
         val sourceEndColumn = Math.addExact(chunkStartColumn, lineText.length.toLong())
+        // Tab expansion can increase a source window by up to tabWidth UTF-16
+        // spaces per source unit. Reduce the source segment budget before shaping
+        // so even a tab-dense segment remains inside GlyphRunShaper's 16 Ki limit.
+        val activeLongLineSegmenter = if (!constraints.wordWrap && '\t' in lineText) {
+          val tabSafeBudget = minOf(
+            longLineSegmenter.maxSegmentUtf16Units,
+            (GlyphRunShaper.MAX_TEXT_UNITS / constraints.tabWidth).coerceAtLeast(2),
+          )
+          val tabSafeContext = minOf(
+            longLineSegmenter.contextUtf16Units,
+            (tabSafeBudget - 1) / 2,
+          )
+          LongLineLayoutSegmenter(
+            maxSegmentUtf16Units = tabSafeBudget,
+            contextUtf16Units = tabSafeContext,
+          )
+        } else {
+          longLineSegmenter
+        }
         val segments = if (lineText.isEmpty()) {
           emptyList()
         } else {
-          longLineSegmenter.segment(chunkStartColumn, lineText)
+          activeLongLineSegmenter.segment(chunkStartColumn, lineText)
         }
 
         if (segments.isEmpty()) {
@@ -263,7 +282,7 @@ class TextLayoutEngine(
             } else {
               baseSegment
             }
-            val segmentText = longLineSegmenter.slice(lineText, chunkStartColumn, segment)
+            val segmentText = activeLongLineSegmenter.slice(lineText, chunkStartColumn, segment)
             val segmentRows = layoutSegment(
               snapshot = snapshot,
               logicalLine = logicalLine,
