@@ -64,6 +64,83 @@ class ShortcutTest {
     }
 
     @Test
+    fun registryRejectsOverlappingBindingsAndResolvesSiblingScopes() {
+        val app = ShortcutScope.application("zerostudio")
+        val projectA = ShortcutScope.project(app, "project-a")
+        val projectB = ShortcutScope.project(app, "project-b")
+        val editorA = ShortcutScope.editor(projectA, "editor-a")
+        val editorB = ShortcutScope.editor(projectB, "editor-b")
+        val key = listOf(ShortcutStroke(ShortcutKey.K, listOf(ShortcutModifier.CTRL)))
+        val registry = ShortcutRegistry()
+
+        val first = registry.register(
+            com.zerostudio.idea.actions.core.model.ActionId("editor.find"),
+            Shortcut(key, projectA),
+        )
+        assertTrue(first is ShortcutRegistrationResult.Registered)
+
+        val duplicate = registry.register(
+            com.zerostudio.idea.actions.core.model.ActionId("editor.find"),
+            Shortcut(key, projectA),
+        )
+        assertTrue(duplicate is ShortcutRegistrationResult.Duplicate)
+
+        val overlapping = registry.register(
+            com.zerostudio.idea.actions.core.model.ActionId("app.find"),
+            Shortcut(key, app),
+        )
+        assertTrue(overlapping is ShortcutRegistrationResult.Conflicted)
+        assertEquals(1, (overlapping as ShortcutRegistrationResult.Conflicted).conflicts.size)
+
+        val sibling = registry.register(
+            com.zerostudio.idea.actions.core.model.ActionId("other.find"),
+            Shortcut(key, projectB),
+        )
+        assertTrue(sibling is ShortcutRegistrationResult.Registered)
+        assertEquals(
+            com.zerostudio.idea.actions.core.model.ActionId("editor.find"),
+            registry.resolve(key, editorA)?.actionId,
+        )
+        assertEquals(
+            com.zerostudio.idea.actions.core.model.ActionId("other.find"),
+            registry.resolve(key, editorB)?.actionId,
+        )
+
+        val handle = (first as ShortcutRegistrationResult.Registered).handle
+        handle.close()
+        handle.close()
+        assertEquals(null, registry.resolve(key, editorA))
+        assertEquals(1, registry.snapshot().bindings.size)
+    }
+
+    @Test
+    fun registrySnapshotsAreImmutableAndClosedRegistryRejectsRegistration() {
+        val registry = ShortcutRegistry()
+        val scope = ShortcutScope.application("zerostudio")
+        val key = listOf(ShortcutStroke(ShortcutKey.P))
+        val registered = registry.register(
+            com.zerostudio.idea.actions.core.model.ActionId("editor.palette"),
+            Shortcut(key, scope),
+        ) as ShortcutRegistrationResult.Registered
+        val oldSnapshot = registered.snapshot
+
+        registered.handle.close()
+        assertEquals(1, oldSnapshot.bindings.size)
+        assertEquals(0, registry.snapshot().bindings.size)
+        assertThrows(UnsupportedOperationException::class.java) {
+            (oldSnapshot.bindings as MutableList).clear()
+        }
+
+        registry.close()
+        assertThrows(IllegalStateException::class.java) {
+            registry.register(
+                com.zerostudio.idea.actions.core.model.ActionId("editor.open"),
+                Shortcut(key, scope),
+            )
+        }
+    }
+
+    @Test
     fun actionDefinitionOrdersAlternativesAndEnforcesShortcutCapability() {
         val scope = ShortcutScope.application("zerostudio")
         val low = Shortcut(listOf(ShortcutStroke(ShortcutKey.P)), scope, priority = 1)
