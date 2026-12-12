@@ -11,6 +11,6 @@ android {
 
 dependencies {
   api(project(":editor-core:editor-api"))
-  implementation(libs.kotlinx.coroutines.core)
+  api(project(":flow-event:flow-event-core"))
   testImplementation(libs.tests.junit)
 }
