@@ -777,7 +777,14 @@ include(
 - 当前未实现源码：dispatch/error/util 层。`StateEventStream`、`ChannelEventStream`、`EventStreamFactory`、`EventVersion` 与 `EventOrigin` 已落入当前分支；CI #240 曾因 `ChannelEventStream.kt` 漏导入 delivery 包下的 `BufferPolicy` 而在编译阶段失败，该导入已在后续提交修正，新模型及测试也已提交，最新 head 仍待重新触发并通过 CI。已实现 `ScopedDeliveryResult.PartiallyAccepted`，明确表达 scoped tryPublish 的跨分区部分接纳；旧精确路由仍使用 `DeliveryResult`。Flow Event Core Verification #234 在提交 `17eb38b` 成功，覆盖该提交时的核心源码与测试；提交 `50cf63dc` 的 CI #240 因 `ChannelEventStream.kt` 未导入 `delivery.BufferPolicy` 而失败；该导入随后修正。head `897b7e70` 的 CI #245 编译成功但 56 tests 中 1 项失败：`EventStreamFactoryTest.stateStreamProvidesAtomicUpdatesAndReadOnlyState` 的 updateAndGet 期望值错误（执行前状态已由 getAndUpdate 从 1 更新为 2，故 updateAndGet 应返回 3 而非 2）；测试期望已在提交 `2489feb1` 修正。随后新增 `DeliveryMode.kt`、`OverflowPolicy.kt`、`BackpressurePolicy.kt` 及 `EventDeliveryPolicyTest.kt`；再新增 `ReliabilityLevel.kt`、`EventDeliveryOptions.kt` 和 `EventDeliveryOptionsTest.kt`，最新 head `e56cb770` 尚未获得 CI 结果。Editor Core API Validation 之前出现 `immutableMap` 未解析错误，是独立于 Flow Event Core 的仓库检查。当前分支与 main 比较为 132 ahead / 688 behind（diverged）；禁止盲目同步，先审查 main 变化范围并选择安全集成策略。P1 仍不得标记完成或用于旧业务迁移。
 - 旧 Greenrobot EventBus、Sora EventManager、ChatAI AppEventBus、ProjectFlowBus 和各专用 Listener/Flow 均未迁移或删除。
 
-下一步顺序：先在最新 head 重新运行 Core Verification，确认 BufferPolicy 导入修复、State/Channel/Factory 与 EventVersion/EventOrigin 契约测试，以及 delivery policy 类型；然后继续按源码地图补齐 dispatch/error/util 契约，针对 Registry 和 Channel 关闭/取消补充并发竞态、长时压力与基准验证。Editor Core API Validation 的 `immutableMap` 错误独立跟踪。对 688 commits behind 的主线差距先做变更范围与冲突审查，不执行盲目 merge/rebase。并行关闭 P0 剩余本地审计项并核实 Gradle/Version Catalog/Convention Plugins。P0 关闭且 P1 完成 CI、审查和验收后，再进入 P2 定义当前真实业务契约。不要批量生成 18 个业务域的空事件类，也不要提前迁移旧业务。
+本轮 P1 delivery 实施记录（2026-12-12；提交 6834a1ab、98c7322b、7c533fb0）：
+- 复核确认 DeliveryMode、OverflowPolicy、BackpressurePolicy、ReliabilityLevel、EventDeliveryOptions 已有独立类型，但此前 EventStreamFactory 未消费 EventDeliveryOptions，声明的策略尚未约束真实建流路径。
+- 已修改 `delivery/EventDeliveryOptions.kt`：STATE 配置现在严格要求 bufferCapacity=0、replay=1；StateFlow 的单一当前值语义不再允许被误配成队列容量或历史回放。
+- 已修改 `stream/EventStreamFactory.kt`：为 shared/state/channel 增加 EventDeliveryOptions 创建入口；将容量与 replay 映射到对应 Flow 原语，并在 backend 不支持时明确拒绝 lossy overflow、非挂起背压、ORDERED/DURABLE/ACKNOWLEDGED/REPLAYABLE 等未实现保证。SharedFlow replay 明确只是进程内缓存，不是持久回放。
+- 已扩展 `stream/EventStreamFactoryTest.kt`：验证三类选项映射、状态容量边界及不支持策略拒绝。
+- InMemoryEventBus 仍使用 BufferPolicy，未接入 EventDeliveryOptions；分区总线的实际 admission/backpressure 语义仍待单独完成。新增源码与测试尚未在当前 HEAD 的 pinned Gradle workflow 上验证，因此 P1 仍未验收。
+
+下一步顺序：将 EventDeliveryOptions 安全接入 InMemoryEventBus 的 partition 创建和实际接纳路径（或明确限定 bus 支持的 options 子集），保证 Topic/Scope/MatchMode 分区配置固定并拒绝配置冲突；覆盖 publish/tryPublish、满缓冲、close、取消及并发竞态。随后在最新 HEAD 重新运行 Core Verification，执行 `:flow-event:flow-event-core:test` 与 `:flow-event:flow-event-core:check`，并补齐 Registry/Channel 关闭取消竞态、长时压力与基准验证。Editor Core API Validation 的 `immutableMap` 错误独立跟踪。对 main 的分支差距先做变更范围与冲突审查，不执行盲目 merge/rebase；并行关闭 P0 剩余本地审计和 Gradle 基线。P0 关闭且 P1 完成 CI、审查和验收后，再进入 P2。不要批量生成 18 个业务域空事件类，也不要提前迁移旧业务。
 
 
 ## 14. 专属开发分支与 Pull Request 规范
