@@ -58,5 +58,52 @@ class ActionShortcutHandlerTest {
             assertEquals(actionId, observed.value)
         }
         registry.close()
+    }    
+    @Test
+    fun dispatchesDeferredExactBindingWhenChordContinuationDoesNotMatch() {
+        val registry = ShortcutRegistry()
+        val fallbackActionId = ActionId("editor.test.fallback")
+        val continuationActionId = ActionId("editor.test.continuation")
+        val scope = ShortcutScope.application("zerostudio")
+        registry.register(
+            fallbackActionId,
+            Shortcut(listOf(ShortcutStroke(ShortcutKey.A)), scope, priority = 1),
+        )
+        val registeredContinuation = registry.register(
+            continuationActionId,
+            Shortcut(
+                listOf(ShortcutStroke(ShortcutKey.A), ShortcutStroke(ShortcutKey.B)),
+                scope,
+            ),
+        )
+        val snapshot = (registeredContinuation as com.zerostudio.idea.actions.core.shortcut.ShortcutRegistrationResult.Registered).snapshot
+        val observed = mutableStateOf<ActionId?>(null)
+        val focusRequester = FocusRequester()
+
+        composeRule.setContent {
+            Box(
+                Modifier
+                    .testTag("shortcut-fallback-host")
+                    .focusRequester(focusRequester)
+                    .focusable()
+                    .actionShortcutHandler(snapshot, scope, onAction = { observed.value = it }),
+            )
+        }
+
+        composeRule.runOnIdle { focusRequester.requestFocus() }
+        composeRule.onNodeWithTag("shortcut-fallback-host").performKeyInput {
+            keyDown(Key.A)
+            keyUp(Key.A)
+        }
+        composeRule.onNodeWithTag("shortcut-fallback-host").performKeyInput {
+            keyDown(Key.C)
+            keyUp(Key.C)
+        }
+
+        composeRule.runOnIdle {
+            assertEquals(fallbackActionId, observed.value)
+        }
+        registry.close()
     }
+
 }
