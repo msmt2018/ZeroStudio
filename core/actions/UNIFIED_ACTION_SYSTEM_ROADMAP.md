@@ -1,6 +1,6 @@
 # Unified Action System — 实施路线图与验收标准
 
-> 当前状态：分阶段实施中；PR #600 与 PR #612 已合并至 `main`。仅对源码与验证均有证据的阶段更新状态。  
+> 当前状态：分阶段实施中；PR #600、#612、#618、#619 已合并至 `main`。仅对源码与验证均有证据的阶段更新状态。  
 > 基线：旧实现静态审查见 [CORE_ACTIONS_REVIEW.md](./CORE_ACTIONS_REVIEW.md)。
 
 ## 1. 实施原则
@@ -312,16 +312,17 @@
 
 ### Phase 8 — Feature Provider 迁移状态
 
-Core 中现有 `EditorTextClipboardActionProvider`（Copy/Cut/Paste）和本轮新增的 `EditorSelectionActionProvider`（Select All/Clear Selection），均采用不可变 ActionDefinition、Context revision、能力快照与注入式 Gateway；Selection Provider 配套 JVM 测试源码已添加，待当前 HEAD 的 CI 执行。这些源码只代表 Provider 层推进，不代表编辑器业务迁移已完成。
+Core 中现有 `EditorTextClipboardActionProvider`（Copy/Cut/Paste）与 `EditorSelectionActionProvider`（Select All/Clear Selection）均采用不可变 ActionDefinition、Context revision、能力快照和注入式 Gateway。两组 Provider 的 JVM 测试均包含在 Actions Core Validation #383 的成功步骤中。
 
-- 当前没有已确认、仍在使用的 Editor Host 可以承接该 Gateway；已废弃的历史 Editor Host 不属于当前开发目标，不得继续向其增加 Runtime、UI 或适配代码。
-- `DispatchedActionSelectionToolbar` 是 Compose Renderer 的通用 StateFlow/回调绑定组件；其存在不代表它已接入实际 Editor 页面。
-- 本轮未修改已废弃的 `editor/impl`，未新增旧 Actions 兼容层；Selection Provider 仅依赖 Core 的 `ActionContext` 和宿主 Gateway。
-- 旧 Copy/Cut/Paste Actions、旧注册点和调用方仍需在确认当前有效 Editor Host 后，直接迁移到新 Provider/Dispatcher/Renderer，并在新链路通过回归后删除旧源码。
-- 不得为旧 Actions 新建 Adapter、Facade 或兼容桥；不得把旧 ActionData/BaseEditorAction 包装进 Gateway。
+- **当前有效 Editor Host：** `editor/impl/src/main/java/com/zerostudio/idea/editor/ui/EditorActionRuntime.kt`。`IDEEditor.initEditor()` 创建 Runtime，`IDEEditor.release()` 关闭 Runtime。
+- Runtime 已注册 Clipboard Provider，构建 `clipboardActionTree`，并通过 `clipboardActions: StateFlow<ActionTreeSnapshot?>` 发布解析快照；`ActionInvoker` 和 `invoke()` 也已提供。
+- 当前仓库代码搜索只发现 Runtime 自身声明/更新 `clipboardActions`，未发现实际 Compose 页面订阅者；未发现 `actionRuntime.invoker` 或 `actionRuntime.invoke` 的业务调用点。因此 Provider 注册不等于页面已迁移。
+- `EditorSelectionActionProvider` 已有 Core 实现和 JVM 测试，但没有注册到当前 EditorActionRuntime，也没有实际 Editor UI 调用链。
+- `IDEEditor.initEditor()` 仍同时初始化旧 `EditorActionsMenu`；旧 Copy/Cut/Paste/Select All 和其他 Editor Actions 旧调用点仍需直接迁移。
+- `DispatchedActionSelectionToolbar` 只是通用 Renderer 组件，不能作为已接入 Editor 页面证据。
+- 不得新增旧 Actions Adapter、Facade 或兼容桥；迁移必须将实际调用方直接改为新 Provider/Dispatcher/Renderer，并在回归通过后删除对应旧源码。
 
-**阶段判定：** Phase 8 的 Editor 基础动作已推进到 Core Provider 源码层，但业务迁移仍未进入可验收状态。没有实际 Editor Host 接入、旧调用方迁移和端到端回归证据，不得将其计为完成的 Feature Migration。
-
+**阶段判定：** Phase 8 已从“只有 Core Provider”推进到“Clipboard Provider 已在有效 Editor Runtime 注册”；但 UI 消费、Selection Provider 接入、其余 Editor Feature Provider、旧菜单/调用方迁移和端到端回归仍未完成，故 Phase 8 不验收。
 ### 尚未完成阶段及边界
 
 - **Phase 5 Navigation：** DestinationDefinition/Registry、typed argument schema、Host Registry、ScreenEntry、NavigationSnapshot、ScreenNavigator、SINGLE_TOP/SINGLE_INSTANCE/REPLACE_TOP、popTo、事务回滚和恢复契约已有 Core 源码；Activity/Fragment/View/Compose/Dialog/BottomSheet/External Host adapters 与真实页面迁移仍未完成。
