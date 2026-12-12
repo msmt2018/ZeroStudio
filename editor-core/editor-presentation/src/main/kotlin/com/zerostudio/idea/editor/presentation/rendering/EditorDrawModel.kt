@@ -71,6 +71,9 @@ class EditorDrawFrame(
       "Decoration fragment count exceeds the frame budget"
     }
     require(this.inlineWidgets.size <= MAX_INLINE_WIDGETS) { "Inline widget count exceeds the frame budget" }
+    require(this.inlineWidgets.sumOf { it.label.length } <= MAX_INLINE_WIDGET_LABEL_UNITS) {
+      "Inline widget label payload exceeds the frame budget"
+    }
     require(this.whitespaceMarks.size <= MAX_WHITESPACE_MARKS) { "Whitespace mark count exceeds the frame budget" }
     require(this.indentGuides.size <= MAX_INDENT_GUIDES) { "Indent guide count exceeds the frame budget" }
     require(this.decorations.all { it.decoration.documentVersion == documentVersion }) {
@@ -125,6 +128,7 @@ class EditorDrawFrame(
     const val MAX_WHITESPACE_MARKS: Int = 64 * 1024
     const val MAX_INDENT_GUIDES: Int = 16 * 1024
     const val MAX_INLINE_WIDGETS: Int = 4 * 1024
+    const val MAX_INLINE_WIDGET_LABEL_UNITS: Int = 1024 * 1024
     const val MAX_TEXT_RUNS_PER_LINE: Int = 4 * 1024
     const val MAX_GUTTER_MARKERS_PER_LINE: Int = 16
 
@@ -334,6 +338,8 @@ class EditorErrorStripeGeometry(
 
 enum class EditorInlineWidgetKind { INLAY_HINT, CODE_LENS, PARAMETER_HINT, INLINE_COMPLETION, CUSTOM }
 
+private const val MAX_INLINE_WIDGET_LABEL_UTF16_UNITS = 4096
+
 /** Layout reserves [bounds]; this immutable snapshot supplies only the widget's paint payload. */
 class EditorInlineWidgetGeometry(
   val id: String,
@@ -348,6 +354,9 @@ class EditorInlineWidgetGeometry(
 ) {
   init {
     require(id.isNotBlank() && label.isNotEmpty())
+    require(label.length <= MAX_INLINE_WIDGET_LABEL_UTF16_UNITS) {
+      "Inline widget labels must be truncated by the layout/provider layer"
+    }
     require(bounds.leftPx < bounds.rightPx && bounds.topPx < bounds.bottomPx)
     require(fontSizePx.isFinite() && fontSizePx > 0f)
     require(horizontalPaddingPx.isFinite() && horizontalPaddingPx >= 0f)
