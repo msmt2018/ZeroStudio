@@ -267,6 +267,9 @@ class MeasuredDisplayColumnResolver(
         require(chunkEnd > chunkStart) {
           "Unable to advance display-column measurement at a grapheme boundary"
         }
+        require(chunkEnd - chunkStart <= maxMeasureUtf16Units) {
+          "A single grapheme cluster exceeds the bounded Compose measurement window"
+        }
 
         val chunk = text.substring(chunkStart, chunkEnd)
         val layout = measure(textMeasurer, chunk, style)
