@@ -7,7 +7,6 @@ import com.zerostudio.idea.editor.api.model.TextRange
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.assertThrows
 import org.junit.Test
@@ -97,6 +96,64 @@ class PagedDocumentStateMachineTest {
     assertTrue(machine.state() is PagedDocumentEngineState.Closed)
     assertEquals(closed, machine.close())
     assertThrowsClosed { machine.beginAttach(DocumentId("after-close")) }
+  }
+
+  @Test
+  fun partialWindowIsAcceptedAsContiguousPrefix() {
+    val machine = PagedDocumentStateMachine()
+    val attaching = machine.beginAttach(DocumentId("partial-prefix"))
+    assertTrue(machine.completeAttach(attaching.generation, DocumentVersion(2L), 100L, 6L))
+    val requested = TextRange(TextOffset(5L), TextOffset(45L))
+    machine.beginWindowRead(attaching.generation, requested)
+
+    val actual = TextRange(TextOffset(5L), TextOffset(25L))
+    assertTrue(
+      machine.completeWindowRead(
+        attaching.generation,
+        DocumentVersion(2L),
+        actual,
+        isComplete = false,
+      ),
+    )
+    val ready = machine.state() as PagedDocumentEngineState.Ready
+    assertEquals(actual, ready.visibleRange)
+    assertEquals(false, ready.visibleRangeComplete)
+    assertEquals(100L, ready.byteLength)
+    assertEquals(6L, ready.lineCount)
+  }
+
+  @Test
+  fun editDuringWindowReadRejectsLateCompletion() {
+    val machine = PagedDocumentStateMachine()
+    val attaching = machine.beginAttach(DocumentId("edit-during-read"))
+    machine.completeAttach(attaching.generation, DocumentVersion(10L), 100L, 10L)
+    val requested = TextRange(TextOffset(20L), TextOffset(40L))
+    machine.beginWindowRead(attaching.generation, requested)
+
+    assertTrue(machine.documentChanged(DocumentId("edit-during-read"), DocumentVersion(11L)))
+    assertFalse(
+      machine.completeWindowRead(
+        attaching.generation,
+        DocumentVersion(10L),
+        requested,
+        isComplete = true,
+      ),
+    )
+    val stale = machine.state() as PagedDocumentEngineState.Stale
+    assertEquals(DocumentVersion(11L), stale.currentVersion)
+  }
+
+  @Test
+  fun emptyWindowRequestIsRejected() {
+    val machine = PagedDocumentStateMachine()
+    val attaching = machine.beginAttach(DocumentId("empty-window"))
+    machine.completeAttach(attaching.generation, DocumentVersion(1L), 10L, 1L)
+    assertThrows(IllegalArgumentException::class.java) {
+      machine.beginWindowRead(
+        attaching.generation,
+        TextRange(TextOffset(4L), TextOffset(4L)),
+      )
+    }
   }
 
   private fun assertThrowsClosed(block: () -> Unit) {
