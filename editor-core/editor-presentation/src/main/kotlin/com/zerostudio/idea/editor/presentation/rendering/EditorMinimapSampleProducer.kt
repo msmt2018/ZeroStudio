@@ -120,6 +120,7 @@ class EditorMinimapSampleProducer(
       documentVersion = documentVersion,
       totalLogicalLines = totalLogicalLines,
       samples = samples,
+      documentId = snapshot.documentId,
     )
   }
 
