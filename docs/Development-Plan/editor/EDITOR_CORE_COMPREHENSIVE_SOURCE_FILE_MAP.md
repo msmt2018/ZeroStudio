@@ -595,7 +595,7 @@ main 只有 AndroidManifest、README、build.gradle.kts；editor-api 有 EditorL
 
 ### 目标生产文件
 - TextLayoutEngine.kt [NEW]：bounded text window -> visual rows/runs/hit-test geometry。
-- FontMetricsCache.kt [NEW]：font/typeface/size/scale metrics cache。
+- FontMetricsCache.kt [EXISTING]：renderer-local bounded Compose line-box metrics cache; actual implementation and test paths are recorded in the rendering inventory below.
 - GlyphRunShaper.kt [NEW]：shaping, ligature, fallback and BiDi run boundaries。
 - GraphemeLayoutIndex.kt [NEW]：grapheme boundary/display width mapping。
 - TabStopCalculator.kt [NEW]：configurable tab columns and visual x positions。
@@ -747,7 +747,9 @@ Tests: IME ordered composition/stale session, key chords/repeat, multi-caret nor
 
 ### A6. editor-presentation — partial production implementation; remaining target NEW
 Layout: TextLayoutEngine, GlyphRunShaper, FontMetricsCache, GraphemeLayoutIndex, BidiResolver, TabStopCalculator, LineWrapEngine, LongLineLayoutSegmenter, VisualLineIndex, LayoutInvalidationPlanner, LayoutSnapshotCache, TextHitTester.
-- EXISTING: `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/rendering/FontMetricsCache.kt` — bounded renderer-local LRU of Compose-measured one-line line-box metrics; key isolates TextMeasurer identity, full TextStyle, density, font scale and layout direction; metrics are explicitly not raw font-table values.\n- TEST SOURCE: `editor-core/editor-presentation/src/test/kotlin/com/zerostudio/idea/editor/presentation/rendering/FontMetricsCacheTest.kt` — capacity, clear lifecycle and metric geometry validation.\n- EXISTING: `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/layout/GraphemeLayoutIndex.kt` — bounded, window-scoped UTF-16 grapheme boundary index using the platform character BreakIterator; global offsets use Long and no document-wide text is retained. Unicode boundary behavior follows the runtime Unicode data version.
+- EXISTING: `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/rendering/FontMetricsCache.kt` — bounded renderer-local LRU of Compose-measured one-line line-box metrics; key isolates TextMeasurer identity, full TextStyle, density, font scale and layout direction; metrics are explicitly not raw font-table values.
+- TEST SOURCE: `editor-core/editor-presentation/src/test/kotlin/com/zerostudio/idea/editor/presentation/rendering/FontMetricsCacheTest.kt` — capacity, clear lifecycle and metric geometry validation.
+- EXISTING: `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/layout/GraphemeLayoutIndex.kt` — bounded, window-scoped UTF-16 grapheme boundary index using the platform character BreakIterator; global offsets use Long and no document-wide text is retained. Unicode boundary behavior follows the runtime Unicode data version.
 - TEST SOURCE: `editor-core/editor-presentation/src/test/kotlin/com/zerostudio/idea/editor/presentation/layout/GraphemeLayoutIndexTest.kt` — combining sequences, surrogate-pair navigation, Long global offsets, empty windows and window-budget rejection.
 Viewport: EditorViewportState, VisibleRangeCalculator, ScrollAnchor, ViewportScrollController, ViewportPrefetchPlanner, StickyScrollModel, MinimapViewportMapper, ViewportStateRestorer.
 Rendering — production source on main (SOURCE / TEST SOURCE; runtime verification pending):
