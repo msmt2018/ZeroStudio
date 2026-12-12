@@ -61,6 +61,8 @@ class PagedDocumentStateMachine {
       documentId = ready.documentId,
       version = ready.version,
       requestedRange = requestedRange,
+      byteLength = ready.byteLength,
+      lineCount = ready.lineCount,
       previousVisibleRange = ready.visibleRange,
       generation = generation,
     )
@@ -90,6 +92,7 @@ class PagedDocumentStateMachine {
       )
       return false
     }
+    require(!actualRange.isEmpty) { "A non-empty page request must make forward progress" }
     require(actualRange.start == loading.requestedRange.start) {
       "A page read must begin at the requested global byte offset"
     }
@@ -105,12 +108,8 @@ class PagedDocumentStateMachine {
     current = PagedDocumentEngineState.Ready(
       documentId = loading.documentId,
       version = loading.version,
-      byteLength = (current as? PagedDocumentEngineState.Loading)?.let {
-        // The original length is retained by the preceding Ready state in the request owner.
-        // The state machine does not infer document length from a partial window.
-        Long.MAX_VALUE
-      } ?: Long.MAX_VALUE,
-      lineCount = 1L,
+      byteLength = loading.byteLength,
+      lineCount = loading.lineCount,
       visibleRange = actualRange,
       visibleRangeComplete = isComplete,
       generation = generation,
