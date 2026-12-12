@@ -640,3 +640,16 @@ ActionTreeDefinition ----------> ActionTreeResolver
 - Version Catalog 新增 `libs.androidx.compose.ui.test`（`androidx.compose.ui:ui-test`），Compose 模块显式声明 `androidTestImplementation(libs.androidx.compose.ui.test)`，并保留 `ui-test-junit4` 的 JUnit4 Rule 集成。
 - `AndroidShortcutKeyMapperTest.kt` 改用 Android `KeyEvent(long, long, int, int, int, int)` 构造器，明确提供 downTime/eventTime，避免 Int/Long 参数错配。
 - 当前 Actions Core Validation #467（Run ID `48954201519`）在 Core JVM 步骤通过后，Compose instrumentation Kotlin 编译失败；日志还发现上述 UI test API 缺失和 KeyEvent 构造参数类型错误。修复已提交，但本轮修复后的 CI 尚待执行，不能标记 Compose Android Test 编译通过。
+
+
+### 1.4.2 Compose instrumentation assertion correction（main，2026-12-12）
+
+- Actions Core Validation #481（Run ID `48956265757`）的 Core JVM verification 成功；Compose instrumentation source compile 仍失败，剩余明确错误为 `assertDoesNotExist` unresolved。此前新增 `androidx.compose.ui:ui-test` 依赖并不能消除该符号错误，因此不再把问题归因为单纯缺少依赖。
+- 已将三个 Actions Compose instrumentation 测试中的不存在节点断言改为直接检查语义节点集合是否为空：`onAllNodesWithText(...).fetchSemanticsNodes().isEmpty()`，避免依赖当前构建环境无法解析的 `assertDoesNotExist` 扩展。
+- 修改文件：
+  - `compose/src/androidTest/.../ActionContextMenuTemplateTest.kt`
+  - `compose/src/androidTest/.../ActionMenuTemplateTest.kt`
+  - `compose/src/androidTest/.../templates/panels/TaskProgressPanelTest.kt`
+- 同时保留前一轮 `AndroidShortcutKeyMapperTest.kt` 的六参数 `KeyEvent` 构造器修复，以及 `:core:actions:compose` 显式 `ui-test` API 依赖。没有更改生产 Action/Shortcut 语义。
+- 最新修正已提交到 `main`，提交：`e186c9b`、`ef3bef9`、`9c6bd53`、`222b03a`、`a059d54`、`d60dde0`。前 3 个提交的替换表达式曾产生错误调用拼接，随后 3 个提交已逐文件修正；当前三个文件已复核，不含 `composeRuleassertTrue` 或 `assertDoesNotExist` 残留。
+- 修复后完整 Compose Kotlin 编译仍待新 HEAD CI 结果；Core JVM 成功不等于 Compose 编译、instrumentation 执行或 APK 构建成功。Phase 7 继续保持未验收。

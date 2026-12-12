@@ -477,3 +477,12 @@ Material 3 组件和模板不是附带样式任务，而是 Compose Renderer 的
   2. Mapper 测试改为六参数 Android KeyEvent 构造器，downTime/eventTime 明确使用 `0L`。
 - 本轮变更：1 个 Version Catalog 文件、1 个 Compose Gradle 文件、1 个 Android instrumentation 测试源码文件，以及 Source Map/Roadmap 两份文档。未改动 Core Shortcut 解析语义。
 - 修复后的 Actions Core Validation 与 APK workflow 尚未提供完成结果；Compose 编译、instrumentation 执行与 APK 构建继续标记为待验证。
+
+
+### Phase 7 增量记录：Compose instrumentation 节点缺失断言修正（2026-12-12）
+
+- Actions Core Validation #481（Run ID `48956265757`）确认 Core JVM verification 成功，但 Compose instrumentation Kotlin 编译仍因 `assertDoesNotExist` 无法解析而失败。新增 `ui-test` 依赖并未解决该符号问题。
+- 三个测试文件现改用 `onAllNodesWithText(...).fetchSemanticsNodes().isEmpty()` 检查节点不存在：`ActionContextMenuTemplateTest.kt`、`ActionMenuTemplateTest.kt`、`TaskProgressPanelTest.kt`。这属于测试 API 调用修正，不改变生产 Renderer 行为。
+- `AndroidShortcutKeyMapperTest.kt` 的 KeyEvent 参数类型修正和 `ui-test` 显式依赖继续保留。
+- 当前修正后的 Compose 编译/测试仍未取得成功证据；Phase 7 不验收，不能把测试源码存在写成 instrumentation 已通过。下一次验证必须针对最新 main HEAD。
+- 本轮仅修复现存测试源码的编译阻断，没有扩展新菜单模板或宣称 Phase 8 Editor Host 已接通。下一开发顺序仍为：先取得当前 HEAD Actions Core/Compose 验证，再进入 Editor Host 与旧调用方的直接迁移。
