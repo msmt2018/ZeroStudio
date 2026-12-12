@@ -199,6 +199,7 @@ include(
     ":editor-core:editor-search",
     ":editor-core:editor-treesitter",
     ":editor-core:editor-viewport",
+    ":editor-core:paged-document-engine",
     ":editor-core:piecetable",
     ":editor-core:sora-editor",
 

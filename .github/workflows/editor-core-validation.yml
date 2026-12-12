@@ -79,11 +79,16 @@ jobs:
             :editor-core:document-model:testDebugUnitTest \
             :editor-core:document-storage:testDebugUnitTest \
             :editor-core:document-paging:testDebugUnitTest \
+            :editor-core:paged-document-engine:testDebugUnitTest \
             :editor-core:editor-lsp-model:testDebugUnitTest \
             :editor-core:editor-lsp-client:testDebugUnitTest \
             :editor-core:editor-lsp-model:compileDebugKotlin \
             :editor-core:editor-lsp-client:compileDebugKotlin \
             :editor-core:editor-lsp:compileDebugKotlin \
+            :editor-core:document-model:compileDebugKotlin \
+            :editor-core:document-storage:compileDebugKotlin \
+            :editor-core:document-paging:compileDebugKotlin \
+            :editor-core:paged-document-engine:compileDebugKotlin \
             :editor-core:editor-analysis:compileDebugKotlin \
             :editor-core:sora-editor:compileDebugKotlin \
             :editor-core:editor-compose:compileDebugKotlin

@@ -674,3 +674,48 @@ editor-ui 目录存在但未 include，且没有 Kotlin/Java 生产源码；edit
 ---
 
 **维护要求：** 每次开发前先核对当前 main 与未合并 PR；完成文件后更新本地图中的状态、职责、测试和依赖。不要把本计划中的 NEW 项当成已存在文件，不要用空实现满足文件数量要求。
+
+
+## 30. paged-document-engine（新增架构扩展模块）
+
+> 该模块是对原 26 个模块地图的明确扩展，不改变 document-paging 的页面索引/缓存唯一所有权，也不复制 Piece Tree。
+
+### 模块定位
+
+- `:editor-core:paged-document-engine`：单文档分页会话协调、generation fencing、状态机、窗口请求、可见范围与预取调度。
+- `:editor-core:document-paging`：唯一页面索引、fragment cache、lease、pin、eviction、budget。
+- `:editor-core:document-model`：EditorDocument owner、事务、版本、dirty/savepoint。
+- `:editor-core:document-storage`：唯一 Piece Tree 和不可变 snapshot。
+- `:editor-core:document-io`：原始字节、流式解码/编码、source backing 和原子保存。
+
+### 当前源码
+
+- `paged-document-engine/src/main/kotlin/com/zerostudio/idea/editor/paged/engine/PagedDocumentEngineState.kt` [SOURCE]：Detached/Attaching/Ready/Loading/Stale/Failed/Closed 状态模型；包含 document version、byteLength、lineCount、visible range 和 generation。
+- `paged-document-engine/src/main/kotlin/com/zerostudio/idea/editor/paged/engine/PagedDocumentStateMachine.kt` [SOURCE]：同步线性化状态迁移、generation fencing、窗口范围连续性和 forward-progress 校验。
+- `paged-document-engine/src/test/kotlin/com/zerostudio/idea/editor/paged/engine/PagedDocumentStateMachineTest.kt` [TEST SOURCE]：attach/read/stale/version/generation/partial window/detach/close。
+- `paged-document-engine/build.gradle.kts` [SCAFFOLD]：Android library；依赖 editor-api、document-model、document-paging 和 coroutines。
+- `paged-document-engine/README.md` [DOC]：模块边界和实现状态。
+
+### 详细规划文档
+
+- `docs/Development-Plan/editor/paged-document-engine/PAGED_DOCUMENT_ENGINE_ARCHITECTURE.md`：逻辑文档模型、虚拟分页、Data Structures、Algorithms、状态机、内存预算、跨页文本处理和 100 MiB 验收。
+- `PAGED_DOCUMENT_ENGINE_DEVELOPMENT_PLAN.md`：PDE-0 至 PDE-8 分阶段实施计划。
+- `PAGED_DOCUMENT_ENGINE_SOURCE_FILE_MAP.md`：生产源码、迁移、集成适配和测试文件地图。
+- `PAGED_DOCUMENT_ENGINE_TEST_SOURCE_FILE_MAP.md`：单元、并发、集成、压力、设备和性能测试流程。
+
+### 后续文件地图
+
+- `PagedDocumentEngine.kt` [NEW]：真正的 session/request orchestration；尚未实现。
+- `PagedDocumentEngineConfig.kt` [NEW]、`PagedDocumentWindowController.kt` [NEW]、`PagedDocumentRequestToken.kt` [NEW]。
+- `PageDemand.kt` [NEW]、`PageRequestDeduplicator.kt` [NEW]、`PagePrefetchScheduler.kt` [NEW]。
+- `PagedTextWindow.kt` [NEW]、`PagedTextContinuation.kt` [NEW]、`LongLineWindowPlanner.kt` [NEW]、`CrossPageCarryState.kt` [NEW]。
+- 对应测试详见 `PAGED_DOCUMENT_ENGINE_TEST_SOURCE_FILE_MAP.md`。
+
+### 依赖约束
+
+`paged-document-engine -> document-model + document-paging + editor-api + coroutines`。
+禁止反向依赖；禁止 document-storage 依赖 PDE；禁止 PDE 自己持有第二个页面缓存或第二份文档文本。
+
+### 状态
+
+本轮只完成状态模型和状态机 SOURCE + TEST SOURCE。模块已 include 到 settings，但 WIRED / BUILD / UNIT_TEST / INTEGRATION / DEVICE / PERF 均未通过 exact-head 验证。当前 PieceTreeDocumentFragmentServer 仍在 document-storage；必须等 PieceTreeEditorDocument 迁移到 document-model 后再迁移 fragment server，避免依赖环。
