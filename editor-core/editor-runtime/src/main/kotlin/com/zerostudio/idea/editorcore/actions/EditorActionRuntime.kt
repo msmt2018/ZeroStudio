@@ -58,6 +58,18 @@ class EditorActionRuntime(
 
   val isClosed: Boolean get() = closed.get()
 
+  /**
+   * Returns whether [handle] is still attached to this exact runtime generation.
+   *
+   * Compose hosts use this check to reject a handle accidentally paired with another runtime or
+   * retained after detach. Session IDs alone are insufficient because they may be reused after
+   * the original handle has closed.
+   */
+  fun ownsSession(handle: EditorActionSessionHandle): Boolean =
+    !closed.get() &&
+      !handle.isClosed &&
+      sessions[handle.sessionId] === handle
+
   /** Attaches one live session under a host-generated stable session ID. */
   fun attachSession(
     sessionId: String,
