@@ -220,8 +220,10 @@ core/actions/compose/
 | `ActionSelectionToolbar.kt` | Selection surface 的工具栏适配 | 已写入，待 UI 验证 |
 | `DispatchedActionSelectionToolbar.kt` | 收集 Editor Runtime 的 `StateFlow<ActionTreeSnapshot?>`；将 Selection Toolbar 动作节点交给 Runtime `invoke` 边界，并向宿主返回 Started/Joined/Dropped/Replaced/Rejected 准入结果 | 已写入；待 Compose 编译和宿主集成验证 |
 | `ActionNavigationRail.kt` | Navigation surface 的 Material3 Rail 适配 | 已写入，待 UI 验证 |
+| `ActionNavigationDrawer.kt` | Material3 Modal/Dismissible/Permanent Drawer；消费 NAVIGATION Surface、checked selection、可见/禁用状态、祖先组禁用传播及宿主 hoist 的 DrawerState | 已实现；instrumentation 源码已添加，待 CI 验证 |
 | `ActionCommandPalette.kt` | context/tree/registry/provider revision 感知的多词搜索与限量结果 | 已写入，待 UI 验证 |
 | `ActionCommandPaletteTest.kt` | 多词匹配 title/keywords 并排除非匹配项 | 测试源码已修正；当前 HEAD 的 Actions Core Validation 尚未完成，待最终编译与执行结果 |
+| `ActionNavigationDrawerTest.kt` | Permanent/Modal/Dismissible Drawer、导航 Surface/visible 过滤、checked 语义、点击分派、内容呈现和父组禁用传播 | 测试源码已创建；待 CI 编译与执行 |
 | `ActionDialog.kt` | Dialog 容器和 ConfirmationRequest 呈现 | 已写入，待 UI 验证 |
 | `ActionBottomSheet.kt` | 可 hoist SheetState 的 Material3 ModalBottomSheet 容器 | 已写入，待 UI 验证 |
 | `ActionProgressIndicator.kt` | Material3 determinate/indeterminate 进度呈现；校验有限 0..1 进度值，暴露进度范围、标签与状态语义，不接管任务生命周期 | 已实现；instrumentation 源码已添加，待 CI 验证 |
