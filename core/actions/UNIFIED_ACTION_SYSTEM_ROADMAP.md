@@ -571,3 +571,15 @@ main Run #3492 的 Build job 在系统依赖安装阶段因 Microsoft Ubuntu apt
 - 本批新增 2 个生产 Kotlin 文件（EditorHistoryActionProvider、EditorSessionHistoryGateway）和 1 个 Provider JVM 测试文件；修改 2 个生产 Kotlin 文件（EditorActionTrees、EditorActionRuntime）及 2 个测试文件（EditorActionTreesTest、EditorSessionSelectionGatewayTest）。Source Map 与 Roadmap 同步。当前新增测试尚未在最新 HEAD CI 执行。
 - 验证阻塞记录：Actions Core Validation #49023172887 的 Core JVM 与 Compose Renderer/Android test-source compile 成功；Editor Runtime Gateway task 被 document-engine Kotlin 编译错误阻塞（PieceTreeUtf8CoordinateIndex 的 `forSnapshot`、`withStableRead`、`lineContent` 未解析）。Editor Core/Flow Event Validation #49023172909 被 flow-event-core 旧测试/API drift 阻塞。APK Build #49023172938 被 sora-editor 的 `collection` / `R` 未解析错误阻塞。以上均不代表 History Provider/Gateway 已通过集成验证。
 - 下一步继续补齐 Editor Host 的真实运行时消费和 History/Selection/Clipboard UI 绑定；但 EditorSession 具体实现和 document-engine 编译阻塞未解决前，不虚构 Compose Host 已装配或将 Phase 8 标为完成。
+
+
+### 1.4.8 Editor Compose Action Surface integration（PR #632，2026-12-13）
+
+- 新增 `EditorActionSurfaceHost`（活动模块 `:editor-core:editor-core`）：以 EditorActionSessionHandle.contextState 为唯一当前 Context 来源，订阅 Loading/Ready/Failed/Detached 状态；Ready 时把当前不可变 ActionContext、Session 的 ActionTaskOwner、ActionTree 和宿主执行策略接入 `ComposeActionHost`。UI callback 不直接调用 Handler，仍经 ActionInvoker/ActionDispatcher。
+- 新增 `EditorActionRuntime.ownsSession(handle)`，在 Runtime 生命周期锁内验证 exact handle identity、session attached 和 runtime open；跨 Runtime 误配、已关闭 Runtime 或 detached handle 不可 dispatch。
+- 强化 `EditorActionSessionHandle.close()`：新增终态 `EditorActionContextState.Detached`，并用 publication lock 串行化 Context StateFlow 发布与 close。正在进行的 Context capture 在 detach 后不得把 Loading/Ready/Failed 重新发布，解决 close 与 StateFlow collector/capture 的生命周期竞态。
+- 新增 `AndroidEditorActionRuntimeFactory`：仅持有 application Context，创建 AndroidEditorClipboardPort 并注入 EditorActionRuntime；ActionExecutionDispatchers、clipboard dispatcher 和 task dispatcher 均由宿主显式提供/控制；Factory 不拥有创建出的 Runtime。
+- `:editor-core:editor-core` 新增对 `:core:actions:compose` 的 API 依赖；新增 Android instrumentation test source 验证 Factory 注册七个 Editor built-in actions 并在 close 时注销。
+- 扩展 Editor Runtime JVM 测试：验证 session attach ownership、detach 后 Detached terminal state、Runtime close 后 owner/handle 清理和 ownership 拒绝。
+- 本批新增 2 个生产 Kotlin 文件（EditorActionSurfaceHost、AndroidEditorActionRuntimeFactory）、新增 1 个 Android instrumentation 测试文件、修改 2 个生产 Kotlin 文件（EditorActionSessionHandle、EditorActionRuntime）、修改 1 个 JVM 测试文件和 1 个 Gradle 配置文件；Source Map/Roadmap 同步。
+- **集成限制：** 这批补齐的是可消费真实 EditorSession 的 Action Surface 与 Android Runtime 装配入口，不是完整 Editor 页面或 EditorEngine 实现。当前 `:editor-core:editor-core` 仍没有已核验的生产 EditorEngine/EditorSession 实现，Sora 过渡桥接不能代替正式双向事务 Session。必须先由活动 Editor Engine/Session owner 创建 Runtime、attach Session 并挂载 Action Surface；不可将旧 `editor/impl` Runtime 复用为兼容层。旧 Actions 业务调用方迁移与源文件删除仍未完成，Phase 8/9 不验收。
