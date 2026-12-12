@@ -499,26 +499,36 @@ class InMemoryEventBusTest {
     val bus = InMemoryEventBus(BufferPolicy(capacity = 1))
     val topic = EventTopic.of<Signal>("test.close-unblocks-publisher")
     val scope = ScopeId("workspace:close-unblocks-publisher")
-    val received = CompletableDeferred<Unit>()
+    val handlerEntered = CompletableDeferred<Unit>()
+    val releaseHandler = CompletableDeferred<Unit>()
     val collector = launch {
       bus.events(topic, scope).collect {
-        received.complete(Unit)
-        awaitCancellation()
+        handlerEntered.complete(Unit)
+        releaseHandler.await()
       }
     }
     awaitSubscribers(bus, topic, scope)
-
     bus.publish(topic, Signal(1), metadata(scope))
-    received.await()
-    bus.publish(topic, Signal(2), metadata(scope))
-    assertTrue(bus.publish(topic, Signal(3), metadata(scope)) is DeliveryResult.Accepted)
+    handlerEntered.await()
 
-    val blockedPublisher = async { bus.publish(topic, Signal(4), metadata(scope)) }
-    yield()
-    assertTrue(blockedPublisher.isActive)
+    var value = 2
+    var acceptedCount = 0
+    while (true) {
+      val result = bus.tryPublish(topic, Signal(value++), metadata(scope))
+      if (result == DeliveryResult.Rejected(RejectionReason.BUFFER_FULL)) break
+      assertTrue("Expected bounded partition admission, got $result", result is DeliveryResult.Accepted)
+      assertTrue("Unexpectedly large in-flight buffer", ++acceptedCount <= 4)
+    }
+
+    val blockedPublisher = async { bus.publish(topic, Signal(value), metadata(scope)) }
+    withTimeout(2_000) {
+      while (
+        bus.tryPublish(topic, Signal(value + 1), metadata(scope)) !=
+        DeliveryResult.Rejected(RejectionReason.PUBLISH_IN_PROGRESS)
+      ) yield()
+    }
 
     bus.close()
-
     assertEquals(
       DeliveryResult.Rejected(RejectionReason.CLOSED),
       withTimeout(2_000) { blockedPublisher.await() },
@@ -526,9 +536,12 @@ class InMemoryEventBusTest {
     withTimeout(2_000) {
       while (bus.activeUpstreamCount != 0) yield()
     }
-    // The bus owns its internal upstream collector, not the caller's handler Job.
-    assertTrue("Bus close must not cancel the caller-owned collector", collector.isActive)
-    collector.cancelAndJoin()
+    assertTrue("Bus close must not cancel the caller-owned handler", collector.isActive)
+
+    releaseHandler.complete(Unit)
+    withTimeout(2_000) { collector.join() }
+    assertTrue("The caller-owned collection must complete normally", !collector.isCancelled)
+    assertEquals(0, bus.activePartitionCount)
   }
 
   private suspend fun awaitSubscribers(
