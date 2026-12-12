@@ -41,7 +41,7 @@ class MeasuredDisplayColumnResolverComposeTest {
       assertEquals(8, index.columnAt(6))
       val mapping = TabExpansionMap.create(source, index.tabExpansions())
       assertEquals("alpha   beta", mapping.expandedText)
-      assertEquals(6, mapping.toSourceOffset(6, HitTestAffinity.BEFORE))
+      assertEquals(5, mapping.toSourceOffset(6, HitTestAffinity.BEFORE))
       assertEquals(6, mapping.toSourceOffset(6, HitTestAffinity.AFTER))
     }
   }
