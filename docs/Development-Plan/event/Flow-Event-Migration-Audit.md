@@ -266,7 +266,7 @@ Latest audited main HEAD: `5f7c27b1cac06b3b918391f276a6c170f7d429f4`. The latest
 - `:editor-core:editor-runtime` is the active consolidated Editor runtime project. It owns the current editor-domain adapter source under `src/main/kotlin/com/zerostudio/idea/editorcore/event/` and depends on `:flow-event:flow-event-core`. There is no separate `:editor-core:editor-event` Gradle project. `editor/impl` is not included by current settings and must be treated as an unregistered legacy source tree.
 - Flow Event Core contains 43 production Kotlin files and 20 test Kotlin files. Historical verification #308 failed at compileKotlin due unresolved `onAwait` and duplicate `EventId` / `EventSequence`; tests did not run. Post-merge run #309 was cancelled.
 - The Editor adapter has 3 production files and 1 test file. It delegates to the shared Core bus and does not create a second bus. No document/session producer wiring has been identified.
-- Current main HEAD Flow Event Core #322 and Editor Core/Flow Event #846 are in progress; APK #3352 is pending. No successful exact-head validation is recorded at this audit snapshot.
+- Current main HEAD Flow Event Core #322 and Editor Core/Flow Event #846 both failed at `:flow-event:flow-event-core:compileKotlin` with unresolved `onAwait` and duplicate `EventId` / `EventSequence`; tests did not run. APK #3352 is pending. No successful exact-head validation is recorded.
 - `settings.gradle.kts` still contains two includes for `:flow-event:flow-event-core`.
 - The migration policy is direct migration without a Greenrobot compatibility bridge. The old modules remain only until active callers and generated-index dependencies are migrated and validated.
 
