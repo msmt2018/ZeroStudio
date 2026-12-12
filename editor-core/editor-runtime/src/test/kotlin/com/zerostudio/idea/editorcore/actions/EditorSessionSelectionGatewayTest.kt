@@ -3,6 +3,7 @@ package com.zerostudio.idea.editorcore.actions
 import com.zerostudio.idea.actions.core.context.ActionContext
 import com.zerostudio.idea.actions.core.context.ActionDocumentSnapshot
 import com.zerostudio.idea.actions.core.context.ActionSelectionSnapshot
+import com.zerostudio.idea.actions.core.context.ActionValue
 import com.zerostudio.idea.actions.core.execution.ActionExecutionDispatchers
 import com.zerostudio.idea.actions.core.model.ActionId
 import com.zerostudio.idea.actions.core.feature.editor.EditorSelectionOperation
@@ -122,7 +123,7 @@ class EditorSessionSelectionGatewayTest {
     val stale = actionContext(
       sessionId = SESSION_ID,
       documentVersion = DOCUMENT_VERSION - 1L,
-      cursor = fixture.session.state.cursor.primary,
+      cursors = fixture.session.state.cursor,
     )
 
     val result = fixture.gateway.execute(EditorSelectionOperation.SELECT_ALL, stale)
@@ -223,6 +224,32 @@ class EditorSessionSelectionGatewayTest {
     assertTrue(runtime.isClosed)
   }
 
+
+  @Test
+  fun gatewayRejectsSecondaryCursorOnlyChangesBeforeContextCollectorPublishes() = runBlocking {
+    val fixture = fixture()
+    val context = EditorActionContextFactory().capture(
+      sessionId = SESSION_ID,
+      contextId = ActionContextId("fingerprint-context"),
+      revision = ActionRevision(4L),
+      session = fixture.session,
+    )
+    fixture.session.updateCursors(
+      fixture.session.state.cursor.add(
+        EditorCursor(
+          id = EditorCursorId("secondary-fingerprint"),
+          anchor = TextOffset(5L),
+          active = TextOffset(9L),
+        ),
+      ),
+    )
+
+    val result = fixture.gateway.execute(EditorSelectionOperation.SELECT_ALL, context)
+
+    assertTrue(result is ActionResult.Failure)
+    assertEquals(EditorCursorSet.single(TextOffset(2L)), fixture.session.state.cursor)
+  }
+
   private fun fixture(
     cursor: EditorCursorSet = EditorCursorSet.single(TextOffset(2L)),
     readOnly: Boolean = false,
@@ -240,7 +267,7 @@ class EditorSessionSelectionGatewayTest {
       document = document,
       session = session,
       gateway = EditorSessionSelectionGateway { id -> if (id == SESSION_ID) session else null },
-      context = actionContext(SESSION_ID, DOCUMENT_VERSION, session.state.cursor.primary, readOnly),
+      context = actionContext(SESSION_ID, DOCUMENT_VERSION, cursor, readOnly),
       initialCursorSet = cursor,
     )
   }
@@ -248,9 +275,15 @@ class EditorSessionSelectionGatewayTest {
   private fun actionContext(
     sessionId: String,
     documentVersion: Long,
-    cursor: EditorCursor,
+    cursors: EditorCursorSet,
     readOnly: Boolean = false,
-  ) = ActionContext(
+  ): ActionContext {
+    val contextState = EditorState(
+      documentVersion = DocumentVersion(documentVersion),
+      cursor = cursors,
+      configuration = EditorConfiguration(readOnly = readOnly),
+    )
+    return ActionContext(
     id = ActionContextId("editor-context"),
     revision = ActionRevision(1L),
     editorSessionId = sessionId,
@@ -264,10 +297,15 @@ class EditorSessionSelectionGatewayTest {
     selection = ActionSelectionSnapshot(
       documentId = "document",
       documentVersion = documentVersion,
-      anchorByteOffset = cursor.anchor.byteOffset,
-      activeByteOffset = cursor.active.byteOffset,
+      anchorByteOffset = cursors.primary.anchor.byteOffset,
+      activeByteOffset = cursors.primary.active.byteOffset,
+    ),
+    attributes = mapOf(
+      EditorActionContextFactory.STATE_FINGERPRINT_ATTRIBUTE to
+        ActionValue.Text(EditorActionContextFactory.stateFingerprint(contextState)),
     ),
   )
+  }
 
   private fun cursorSet(vararg cursors: EditorCursor): EditorCursorSet =
     EditorCursorSet(cursors.toList(), EditorCursorId("primary"))
