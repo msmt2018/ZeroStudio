@@ -49,8 +49,7 @@ their production APIs and tests are implemented.
 - Cancelling a collection releases its registration. `SubscriptionHandle.close()` requests
   cancellation; `cancelAndJoin()` waits for upstream cleanup. Closing the bus completes active
   upstream collections without cancelling caller-owned collection jobs.
-- `EventId.random()` creates UUID v4 correlation identifiers using a per-thread non-cryptographic
-  generator; event IDs are not secrets and must never be used as credentials.
+- Event IDs are correlation identifiers, not secrets or authentication tokens. The current main tree contains conflicting duplicate `EventId` declarations with different `random()` implementations; consolidate them before treating identifier generation as a stable API.
 - `subscribeIn` gives each subscription a child `SupervisorJob`: an uncaught handler failure
   terminates that subscription, is reported to the inherited `CoroutineExceptionHandler`, and does
   not cancel the owner scope or sibling subscriptions. Direct `Flow.collect` calls retain normal
@@ -74,4 +73,21 @@ Run:
 
 ## Implementation and verification status
 
-The P1 Core source map is maintained in [`DEVELOPMENT_PLAN.md`](./DEVELOPMENT_PLAN.md#7-源码地图). A source-map checkbox means the file exists, not that it has passed review or CI. Flow Event Core Verification #234 passed on source head `17eb38b`; it covered the scoped routing and topology hardening tests. The current source head `383a68fe` adds `StateEventStream`, `ChannelEventStream`, `EventStreamFactory`, and their contract tests; these additions are awaiting CI and are not covered by #234. Editor Core API Validation previously failed with unresolved reference `immutableMap`; it is a separate outstanding repository check. The current branch comparison reports 119 commits ahead and 617 behind `main` (`diverged`). Do not blindly merge or rebase this substantially divergent branch; first review the mainline change range and choose a safe reconciliation strategy. Do not treat P1 as accepted or ready for business migration until all new stream tests, full checks, and integration review pass on a reconciled head.
+The P1 Core source map is maintained in [`DEVELOPMENT_PLAN.md`](./DEVELOPMENT_PLAN.md#7-源码地图). A source-map checkbox means the file exists, not that it has passed review or CI.
+
+## Mainline status (2026-12-12)
+
+Latest main HEAD at documentation refresh: `c37d5a7af99b0a9f47a031bb46d8914cd07b8c2e`. The intervening main commit only changed the Editor source-map document; Flow Event source/config evidence below was checked at its parent `170c0cd5bfb203c3b1b6d94b75452a0d60ba0da7`.
+
+- P1 Core was merged to `main` by PR [#620](https://github.com/msmt2018/ZeroStudio/pull/620), merge commit `11438aaac1497f63c52409a4dac027c45144ad9e`. The later merge of PR #597 added a duplicate `:flow-event:flow-event-core` include in `settings.gradle.kts`; see the development plan.
+- The current Core tree contains 43 production Kotlin files and 20 test Kotlin files. The contracts, Android, editor, runtime, testing, benchmark, and diagnostics modules remain planned and are not included in Gradle.
+- Flow Event Core Verification #308 failed during `:flow-event:flow-event-core:compileKotlin`, before tests ran. Reported blockers: unresolved `onAwait` in `InMemoryEventBus.kt`, duplicate `EventId` declarations in `EventId.kt` / `EventIdentity.kt`, and duplicate `EventSequence` declarations in `EventSequence.kt` / `EventIdentity.kt`. The post-merge main push run #309 was cancelled. There is no successful current-main Core verification to report.
+- The old Greenrobot EventBus modules and business call sites are still present. P0 audit is open; P1 is merged but not accepted. Do not migrate production callers until Core verification and P0 audit gates are closed.
+
+Run the focused Core checks after the compile blockers are fixed:
+
+```bash
+./gradlew :flow-event:flow-event-core:test :flow-event:flow-event-core:check
+```
+
+
