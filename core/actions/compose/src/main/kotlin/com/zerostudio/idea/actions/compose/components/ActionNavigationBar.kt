@@ -1,10 +1,13 @@
 package com.zerostudio.idea.actions.compose.components
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Badge
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.zerostudio.idea.actions.compose.ActionIconContent
@@ -24,6 +27,10 @@ private data class NavigationBarEntry(
  * from the resolved ActionState snapshot; it is never mutated by this renderer. Group and submenu
  * enabled state is inherited by descendants. Navigation requests, destination changes, back-stack
  * policy, state publication and task execution remain owned by the host.
+ *
+ * Badges are rendered as a Material 3 Badge overlay in the icon slot. This deliberately uses the
+ * stable NavigationBarItem API rather than relying on a badge parameter that is not part of that
+ * component's API.
  *
  * This component intentionally does not impose a destination-count limit: adaptive hosts decide
  * whether a NavigationBar, NavigationRail, Drawer or another navigation surface is appropriate
@@ -46,6 +53,7 @@ fun ActionNavigationBar(
             val enabled = node.state.isInteractable && entry.ancestorsEnabled
             val icon = definition.icon
             val resolver = iconContent
+            val badgeText = node.state.badge
 
             NavigationBarItem(
                 selected = node.state.checked,
@@ -54,19 +62,31 @@ fun ActionNavigationBar(
                 },
                 enabled = enabled,
                 icon = {
-                    if (icon != null && resolver != null) {
-                        resolver.Content(
-                            icon = icon,
-                            modifier = Modifier.size(24.dp),
-                            contentDescription = null,
-                        )
-                    } else {
-                        Text(definition.title.take(1).uppercase())
+                    Box(
+                        modifier = Modifier.size(24.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (icon != null && resolver != null) {
+                            resolver.Content(
+                                icon = icon,
+                                modifier = Modifier.size(24.dp),
+                                contentDescription = null,
+                            )
+                        } else {
+                            Text(definition.title.take(1).uppercase())
+                        }
+
+                        if (!badgeText.isNullOrBlank()) {
+                            Badge(
+                                modifier = Modifier.align(Alignment.TopEnd),
+                            ) {
+                                Text(badgeText)
+                            }
+                        }
                     }
                 },
                 label = { Text(definition.title) },
                 alwaysShowLabel = alwaysShowLabel,
-                badge = node.state.badge?.let { badge -> ({ Text(badge) }) },
             )
         }
     }
