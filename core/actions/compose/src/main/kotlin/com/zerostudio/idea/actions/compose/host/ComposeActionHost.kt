@@ -60,6 +60,7 @@ fun ComposeActionHost(
     var retryGeneration by remember(runtime) { mutableLongStateOf(0L) }
 
     val currentContext = rememberUpdatedState(context)
+    val currentTree = rememberUpdatedState(tree)
     val currentRegistrySnapshot = rememberUpdatedState(registrySnapshot)
     val currentParameters = rememberUpdatedState(parameters)
     val currentExecutionPolicy = rememberUpdatedState(executionPolicy)
@@ -91,7 +92,10 @@ fun ComposeActionHost(
     ) {
         value = ComposeActionHostState.Loading
         try {
-            value = ComposeActionHostState.Ready(runtime.resolveTree(tree, context))
+            value = ComposeActionHostState.Ready(
+                definition = tree,
+                snapshot = runtime.resolveTree(tree, context),
+            )
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (failure: Exception) {
@@ -115,6 +119,12 @@ fun ComposeActionHost(
                 ready == null -> ActionDispatchResult.Rejected(
                     "The action tree is not ready",
                 )
+                ready.definition != currentTree.value ||
+                    ready.snapshot.treeId != currentTree.value.id ||
+                    ready.snapshot.treeRevision != currentTree.value.revision ->
+                    ActionDispatchResult.Rejected(
+                        "The action tree belongs to an outdated tree definition",
+                    )
                 ready.snapshot.contextId != activeContext.id ||
                     ready.snapshot.contextRevision != activeContext.revision ->
                     ActionDispatchResult.Rejected(
