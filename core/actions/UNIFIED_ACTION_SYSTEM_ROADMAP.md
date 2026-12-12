@@ -486,3 +486,13 @@ Material 3 组件和模板不是附带样式任务，而是 Compose Renderer 的
 - `AndroidShortcutKeyMapperTest.kt` 的 KeyEvent 参数类型修正和 `ui-test` 显式依赖继续保留。
 - 当前修正后的 Compose 编译/测试仍未取得成功证据；Phase 7 不验收，不能把测试源码存在写成 instrumentation 已通过。下一次验证必须针对最新 main HEAD。
 - 本轮仅修复现存测试源码的编译阻断，没有扩展新菜单模板或宣称 Phase 8 Editor Host 已接通。下一开发顺序仍为：先取得当前 HEAD Actions Core/Compose 验证，再进入 Editor Host 与旧调用方的直接迁移。
+
+
+### Phase 7 增量记录：Compose UI test assertion API 对齐（2026-12-12）
+
+- Actions Core Validation #487（Run ID `48957491973`）确认 Core JVM verification 成功，但 Compose Android Test Kotlin 编译继续失败，新的准确错误为三个测试文件无法解析 `assertExists`。
+- 通过 AndroidX 当前 UI test API reference 核对，使用公开的 `SemanticsNodeInteractionCollection.assertCountEquals(expectedSize)` 替代旧断言；新增测试局部 `assertTextExists(text)` helper，内部通过 `onAllNodesWithText(text).assertCountEquals(1)` 检查唯一节点，缺失节点继续使用集合为空断言。
+- 修改文件：`ActionContextMenuTemplateTest.kt`、`ActionMenuTemplateTest.kt`、`TaskProgressPanelTest.kt`。删除 `assertExists` import，保留原有 Role/ToggleableState/Selected、点击、Action dispatch 与 Task Owner 断言。
+- 提交：`74ca8c2`。源码复核通过；当前最新 HEAD 的 Actions Core Validation 尚无完成证据。不得把测试源码编译、instrumentation 执行或 Phase 7 验收标记为通过。
+- 下一验证门槛：对最新 main HEAD 重新执行 Core JVM 与 Compose renderer/Android Test Kotlin 编译；通过后再继续 instrumentation/device test 与 Phase 8 Editor Host 迁移。
+
