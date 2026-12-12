@@ -178,7 +178,7 @@ class TaskProgressPanelTest {
                 }
             }
             composeRule.onNodeWithText("First owner task").assertExists()
-            composeRuleassertTrue(composeRule.onAllNodesWithText("Second owner task").fetchSemanticsNodes().isEmpty())
+            assertTrue(composeRule.onAllNodesWithText("Second owner task").fetchSemanticsNodes().isEmpty())
 
             composeRule.setContent {
                 MaterialTheme {
