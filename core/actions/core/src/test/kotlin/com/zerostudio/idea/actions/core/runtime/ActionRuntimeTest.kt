@@ -11,6 +11,12 @@ import com.zerostudio.idea.actions.core.model.ActionId
 import com.zerostudio.idea.actions.core.model.ActionProviderId
 import com.zerostudio.idea.actions.core.model.ActionRevision
 import com.zerostudio.idea.actions.core.provider.ActionProvider
+import com.zerostudio.idea.actions.core.shortcut.Shortcut
+import com.zerostudio.idea.actions.core.shortcut.ShortcutKey
+import com.zerostudio.idea.actions.core.shortcut.ShortcutModifier
+import com.zerostudio.idea.actions.core.shortcut.ShortcutRegistrationResult
+import com.zerostudio.idea.actions.core.shortcut.ShortcutScope
+import com.zerostudio.idea.actions.core.shortcut.ShortcutStroke
 import com.zerostudio.idea.actions.core.result.ActionResult
 import com.zerostudio.idea.actions.core.state.ActionState
 import com.zerostudio.idea.actions.core.state.ActionStateKey
@@ -89,6 +95,54 @@ class ActionRuntimeTest {
       throw AssertionError("Registration after close must fail")
     } catch (_: IllegalStateException) {
       // Expected lifecycle rejection.
+    }
+  }
+
+  @Test
+  fun shortcutRegistrationIsBoundToRegisteredActionsAndRuntimeLifetime() {
+    val runtime = newRuntime()
+    runtime.registerProvider(TestProvider())
+    val editorScope = ShortcutScope.editor(
+      ShortcutScope.project(ShortcutScope.application("application"), "project"),
+      "editor-session-1",
+    )
+    val shortcut = Shortcut(
+      strokes = listOf(
+        ShortcutStroke(ShortcutKey.C, setOf(ShortcutModifier.CTRL)),
+      ),
+      scope = editorScope,
+    )
+
+    val result = runtime.registerShortcut(TestProvider.ACTION_ID, shortcut)
+
+    assertTrue(result is ShortcutRegistrationResult.Registered)
+    assertEquals(1, runtime.shortcutSnapshot.bindings.size)
+    (result as ShortcutRegistrationResult.Registered).handle.close()
+    assertTrue(runtime.shortcutSnapshot.bindings.isEmpty())
+
+    runtime.close()
+    try {
+      runtime.registerShortcut(TestProvider.ACTION_ID, shortcut)
+      throw AssertionError("Shortcut registration after close must fail")
+    } catch (_: IllegalStateException) {
+      // Expected lifecycle rejection.
+    }
+  }
+
+  @Test
+  fun actionStateCannotBePublishedForAnUnregisteredAction() {
+    val runtime = newRuntime()
+    try {
+      runtime.publishActionState(
+        ActionId("missing.action"),
+        ActionContextId("editor-session-1"),
+        ActionState(revision = ActionRevision(1L)),
+      )
+      throw AssertionError("State for an unregistered action must be rejected")
+    } catch (_: IllegalArgumentException) {
+      // Expected registry ownership validation.
+    } finally {
+      runtime.close()
     }
   }
 
