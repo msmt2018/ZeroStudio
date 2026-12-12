@@ -27,6 +27,10 @@ public class StateEventStream<T>(
   /** Read-only hot state flow. */
   public val flow: StateFlow<T> = mutable.asStateFlow()
 
+  /** Compatibility alias for APIs that describe the exposed StateFlow as state. */
+  public val state: StateFlow<T>
+    get() = flow
+
   /** Latest state snapshot. */
   public val value: T
     get() = mutable.value
