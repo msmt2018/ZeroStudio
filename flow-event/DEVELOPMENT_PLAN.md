@@ -1,4 +1,4 @@
-> **分支开发同步（2026-12-12）**：`feat/flow-event-production` 当前最新 head `49a269a732ff7374e8c7a489ec15a42f7e396a44`。Core Verification Run #48969398613 已执行 118 项测试，其中新增的 Channel close/cancel 两项测试失败，生产源码与测试源码均已编译；失败原因是测试错误地假设 close 必须拒绝已挂起的 send，以及 cancel 的 undelivered callback 按 FIFO 回调。底层 Channel 在 close 转换时可接纳已经挂起的发送，cancel 会回调所有未交付元素但回调顺序不是队列处理顺序。本轮据此修正契约文档和测试断言，随后必须重新验证。此前 head `0493c9f23658482a10e11c1f0d83affeaae0f6be` 的 Core test/check 成功只作为历史基线，不代表当前 head 已通过。当前继续沿用 PR #631，不创建新分支或 PR。
+> **分支开发同步（2026-12-12）**：`feat/flow-event-production` 当前 head `d6e54b9f7903b954d13b212eaef44b88fbef8987`，沿用 PR #631（Open/Draft），不创建新分支或 PR。Core Verification Run #48975845735 在前一 head `7c0ece0174b40f8a8b7834ffbe4b9e611e973b4e` 上完成并通过，覆盖 scoped fan-out 在挂起期间 bus close 的部分接纳结果。当前 head 新增并发 close 幂等性与 scoped partition/upstream 释放回归测试，等待该 head 的新 CI 验证；P1 Core 的并发压力、长时压力和性能基准仍未验收。
 
 > **主线审计同步（2026-12-12）**：当前 Editor Core 与仓库源码基线统一以 [MAIN_BRANCH_SOURCE_AUDIT_2026-12-12.md](../docs/Development-Plan/editor/MAIN_BRANCH_SOURCE_AUDIT_2026-12-12.md) 为准。该审计所记录的源代码基准为 `8a6ef752b95da1387a72390a54809f9dbc2ef4b5`；本次后续文档提交没有改动 Flow Event 生产源码。当前 `:flow-event:flow-event-core` 在 Git Tree 中有 43 个生产 Kotlin 文件、20 个测试 Kotlin 文件；旧 EventBus 三模块仍存在，旧事件迁移未完成。当前 `settings.gradle.kts` 仍有重复 `:flow-event:flow-event-core` include。Actions Core/Editor Core 验证 #844 仍在较早 SHA `45553273682ff50803efd12446d24bc37d466adf` 上运行，不能作为当前 main HEAD 的通过证据。下方旧 HEAD 与 run 编号保留为历史审计记录，不再代表最新主线。
 
@@ -846,7 +846,7 @@ Core 包含 `api`、`model`、`scope`、`stream`、`delivery`、`dispatch`、`su
 
 ### 13.5 下一步顺序
 
-1. Channel close/cancel 回归测试已按底层 Channel 语义修正并通过 Run #48969671041。继续验证 scoped fan-out 在某一分区背压挂起期间关闭总线时的部分接纳结果：已接纳分区必须保留 Accepted 计数，未完成分区应明确计为 CLOSED；本轮新增对应竞态回归测试，等待新 head CI。
+1. Channel close/cancel 回归测试已按底层 Channel 语义修正并通过 Run #48969671041；scoped fan-out 在某一分区背压挂起期间关闭总线的部分接纳回归测试已通过 Run #48975845735。当前 head 新增并发 close 幂等性、全部 scoped partition/upstream 释放以及关闭后 publish/tryPublish 返回 CLOSED 的测试，等待新 head CI。
 2. 继续验证 InMemoryEventBus 并发 close、多分区 tryPublish 部分接纳、异常/取消竞态、长时压力和资源计数；任何失败继续在同一 `feat/flow-event-production` 分支修复，不创建第二个分支或 PR。
 3. 增加真实基准：吞吐、分配率、P50/P95/P99 延迟、取消延迟和不同订阅者/分区规模；没有实测结果不宣称性能提升。
 4. 完成 P0 本地全仓扫描、注解处理器/generated source 核验、生产者/订阅者逐调用点生命周期审查与构建基线。
