@@ -102,6 +102,15 @@ public class BackpressureLifecycleBenchmarkSupport {
     1
   }
 
+  /** Cancels the publisher owner and waits for its suspended emission child to terminate. */
+  public fun cancelPublisherWhileBackpressured(): Int = runBlocking {
+    blockedPublisherJob.cancelAndJoin()
+    check(blockedPublisherJob.isCancelled) {
+      "Expected caller cancellation to remain visible on the publisher Job"
+    }
+    1
+  }
+
   public fun tearDown() {
     bus.close()
     runBlocking {
