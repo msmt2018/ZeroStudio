@@ -286,12 +286,39 @@ class EditorRendererCoreTest {
     firstRequest.join(5_000)
 
     assertFalse(firstRequest.isAlive)
-    assertTrue(firstFailure.get() is IllegalStateException)
+    assertNull(firstFailure.get())
     assertEquals(listOf(newestGeneration), requested.toList())
     val pending = scheduler.consumePendingInvalidation()
     assertNotNull(pending)
     assertEquals(newestGeneration, pending!!.generation)
     assertFalse(pending.fullFrame)
+    assertEquals(2, pending.dirtyRectangles.size)
+  }
+
+  @Test
+  fun schedulerRetainsDirtyStateAndRearmsAfterTerminalDispatchFailure() {
+    val requested = mutableListOf<Long>()
+    var failFirstRequest = true
+    val scheduler = EditorDrawScheduler(requestFrame = { generation ->
+      if (failFirstRequest) {
+        failFirstRequest = false
+        throw IllegalStateException("dispatcher unavailable")
+      }
+      requested += generation
+    })
+
+    try {
+      scheduler.invalidate(rect(0f, 0f, 2f, 2f))
+      throw AssertionError("Expected the first frame request to fail")
+    } catch (_: IllegalStateException) {
+      // The dirty region remains pending even though no callback was accepted.
+    }
+
+    val nextGeneration = scheduler.invalidate(rect(10f, 10f, 12f, 12f))
+    assertEquals(listOf(nextGeneration), requested)
+    val pending = scheduler.consumePendingInvalidation()
+    assertNotNull(pending)
+    assertEquals(nextGeneration, pending!!.generation)
     assertEquals(2, pending.dirtyRectangles.size)
   }
 
