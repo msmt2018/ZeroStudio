@@ -341,7 +341,7 @@ main 上的 `EventBus.getDefault` 搜索仍命中以下生产代码：`BaseIDEAc
 
 - 历史 Flow Event Core Verification #308 在 `:flow-event:flow-event-core:compileKotlin` 失败，错误为 unresolved `onAwait`、重复声明 `EventId` 和重复声明 `EventSequence`；测试未运行。
 - 合并后的 Flow Event Core main push run #309 被取消。
-- 当前 main HEAD 的 Flow Event Core Verification #322（run ID `48940781142`）与 Editor Core/Flow Event Validation #846（run ID `48940781220`）均失败于 `:flow-event:flow-event-core:compileKotlin`，错误为 unresolved `onAwait` 与重复 `EventId` / `EventSequence`；测试未运行。Build Android APK #3352（run ID `48940781165`）仍为 pending。
+- 当前 main HEAD 的 Flow Event Core Verification #322（run ID `48940781142`）与 Editor Core/Flow Event Validation #846（run ID `48940781220`）均失败于 `:flow-event:flow-event-core:compileKotlin`，错误为 unresolved `onAwait` 与重复 `EventId` / `EventSequence`；测试未运行。Build Android APK #3352（run ID `48940781165`）当前为 in_progress。
 - 因此 Core 和 Editor Runtime 的 BUILD/UNIT_TEST 仍为待验证状态；待当前 run 完成后更新本节。
 
 ### 5.5 P0 关闭前仍需完成
