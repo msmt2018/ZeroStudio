@@ -1,7 +1,7 @@
 # ZeroStudio Flow Event — 全场景开发计划与源码地图
 
 > 状态：实施中（P0 审计未关闭；P1 Core 尚未完成验收）
-> 最新实施记录（2026-12-12，PR #597 当前 head `e56cb770d05a73199f60a9275500419da594a241`）：本轮按源码地图新增 `ReliabilityLevel.kt`（可靠性契约分类，明确 Durable/ACK/Replay 需底层能力支撑）与 `EventDeliveryOptions.kt`（不可变投递配置、缓冲边界校验及 mode/reliability/overflow/backpressure 组合约束），新增 `EventDeliveryOptionsTest.kt` 覆盖默认配置、工厂预设、非法容量/回放和语义组合拒绝。前序 `StateEventStream`、`ChannelEventStream`、`EventStreamFactory`、`EventVersion`、`EventOrigin` 和 Delivery policy taxonomy 已存在于分支。当前最新 head 尚无 CI 结果；不能视为验证通过。PR #597 open、非 Draft。最新 main 比较为 132 commits ahead / 688 commits behind（diverged）；禁止盲目 merge/rebase，先审查主线范围和冲突策略。源码地图 `[x]` 仅表示源码存在，不代表验收通过；P1 不得标记完成或迁移业务。
+> 最新实施记录（2026-12-12，PR #597 当前 head `307e2fe31ae81bd6facfaa562a9bba7c4b4bae66`）：依源码地图新增 `ReliabilityLevel.kt` 与 `EventDeliveryOptions.kt` 两个生产文件，并新增 `EventDeliveryOptionsTest.kt`。Options 对 mode/reliability/overflow/backpressure 组合及 replay/capacity 范围实施构造时校验；可靠性等级仅声明能力契约，Durable/ACK/Replayable 不被内存 Flow 原语虚假承诺。同步更新 delivery 源码地图、测试地图和下一步。查询当前文档 head 的 push/PR workflow runs 均未返回记录；此前 #234 成功仅验证其当时提交，#245 有一项测试失败且后续更正尚未获 CI 证实。PR #597 open、非 Draft。main compare 为 132 commits ahead / 688 commits behind（diverged）；禁止盲目 merge/rebase。源码地图 `[x]` 表示文件存在，不代表验收通过；P1 未完成且不可业务迁移。
 > 目标：为 ZeroStudio 建立统一、强类型、可组合、可观测、可测试的 Kotlin Flow 事件基础设施，覆盖 IDE 当前业务与未来扩展场景。
 > 约束：简单场景保持简单；复杂场景按需引入隔离、背压、顺序、持久化和恢复能力。事件系统不替代 UI 回调、Repository、数据库事务、任务执行器或 IPC。
 
