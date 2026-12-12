@@ -1,3 +1,6 @@
+> **MAIN BRANCH BASELINE UPDATE — 2026-12-12**  
+> 当前 main 的 Editor Core Gradle 布局已从 27 个 project 收敛为 11 个目标模块。本文中原先按 26 个/27 个独立模块编排的职责章节保留为来源模块的历史设计与迁移说明；当前实施状态、实际源码数量、当前 project path 和 exact-head CI 证据，以 [MAIN_BRANCH_SOURCE_AUDIT_2026-12-12.md](MAIN_BRANCH_SOURCE_AUDIT_2026-12-12.md) 为权威。模块聚合不是功能完成；未存在的实现不得标为已完成。
+
 # ZeroStudio Editor Core 全面开发计划与架构规范
 
 > 状态：基于 main 分支源码审计形成的目标计划，不是功能完成报告。
