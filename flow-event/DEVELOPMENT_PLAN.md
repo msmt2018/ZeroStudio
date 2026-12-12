@@ -1,4 +1,4 @@
-> **分支开发同步（2026-12-13）**：继续沿用 `feat/flow-event-production` 与 PR #631（Open/Draft），当前 head `c1bf582e645de42b9ad208fabd9386500021ec56`，不创建新分支或 PR。Run #49012382176 在 head `5469a456a5333e38bb96d9e2d89c6accb7a343ff` 上通过 Core 验证，覆盖 6-worker Registry 并发压力测试（6,000 次 dispatch、4,000 次注册/注销）。本轮新增 `ScopedEventBusTest.concurrentPublishersDeliverEveryEventToEveryMatchingPartition`：4 个并发 publisher 向 workspace 后代订阅与 project exact 订阅进行 1,000 次总投递，核对两个分区均收到完整且无重复的事件集合；新 head CI 待执行。Core 长时压力、端到端总线性能基准及 P0 旧 EventBus 调用点审计仍未验收。
+> **分支开发同步（2026-12-13）**：继续沿用 `feat/flow-event-production` 与 PR #631（Open/Draft），当前 head `a73e05b548b92597154e4c8934576779db9f2414`，不创建新分支或 PR。Run #49012382176 在 head `5469a456a5333e38bb96d9e2d89c6accb7a343ff` 上通过 Core 验证，覆盖 6-worker Registry 并发压力测试（6,000 次 dispatch、4,000 次注册/注销）。本轮新增 scoped bus 多 publisher / 多 matching partition 完整性测试，以及独立 JMH benchmark 模块首个 Registry 微基准；最新 head CI 正在验证。端到端 EventBus 性能、P50/P95/P99、取消延迟、长时内存压力与 P0 旧 EventBus 调用点审计仍未验收。
 
 > **主线审计同步（2026-12-12）**：当前 Editor Core 与仓库源码基线统一以 [MAIN_BRANCH_SOURCE_AUDIT_2026-12-12.md](../docs/Development-Plan/editor/MAIN_BRANCH_SOURCE_AUDIT_2026-12-12.md) 为准。该审计所记录的源代码基准为 `8a6ef752b95da1387a72390a54809f9dbc2ef4b5`；本次后续文档提交没有改动 Flow Event 生产源码。当前 `:flow-event:flow-event-core` 在 Git Tree 中有 43 个生产 Kotlin 文件、20 个测试 Kotlin 文件；旧 EventBus 三模块仍存在，旧事件迁移未完成。当前 `settings.gradle.kts` 仍有重复 `:flow-event:flow-event-core` include。Actions Core/Editor Core 验证 #844 仍在较早 SHA `45553273682ff50803efd12446d24bc37d466adf` 上运行，不能作为当前 main HEAD 的通过证据。下方旧 HEAD 与 run 编号保留为历史审计记录，不再代表最新主线。
 
@@ -847,9 +847,9 @@ Core 包含 `api`、`model`、`scope`、`stream`、`delivery`、`dispatch`、`su
 
 ### 13.5 下一步顺序
 
-1. Channel close/cancel、scoped fan-out 关闭期间部分接纳、并发 close 幂等及关闭后发布拒绝均已有对应回归测试；Run #48999069359 与 Run #49012382176 分别通过 scoped close 和 Registry 并发压力覆盖。当前新增多 publisher / 多 matching partition 完整性测试等待 head `c1bf582e645de42b9ad208fabd9386500021ec56` 的 CI。
-2. 继续验证 InMemoryEventBus 并发 close、多分区 tryPublish 部分接纳、异常/取消竞态、长时压力和资源计数；任何失败继续在同一 `feat/flow-event-production` 分支修复，不创建第二个分支或 PR。
-3. 增加真实基准：吞吐、分配率、P50/P95/P99 延迟、取消延迟和不同订阅者/分区规模；没有实测结果不宣称性能提升。
+1. Channel close/cancel、scoped fan-out 关闭期间部分接纳、并发 close 幂等及关闭后发布拒绝均已有对应回归测试；Run #48999069359 与 Run #49012382176 分别通过 scoped close 和 Registry 并发压力覆盖。多 publisher / 多 matching partition 完整性测试已提交；最新 head 同时验证其执行及 JMH benchmark 模块的 Java 编译。
+2. 继续验证 InMemoryEventBus 并发 close、多分区 tryPublish 部分接纳、异常/取消竞态、长时压力和资源计数；当前新增多 publisher / 多 partition 全量投递测试，任何失败继续在同一 `feat/flow-event-production` 分支修复，不创建第二个分支或 PR。
+3. 已建立独立 JMH benchmark 模块并加入 SubscriptionRegistryBenchmark，测量路由快照遍历与 register/unregister 快照重建；当前 CI 只验证 benchmark 编译，不产生性能实测。后续补齐端到端 publish/receive、扇出、P50/P95/P99、取消延迟、慢消费者和不同订阅者/分区规模基准；没有原始测量结果不宣称性能提升。
 4. 完成 P0 本地全仓扫描、注解处理器/generated source 核验、生产者/订阅者逐调用点生命周期审查与构建基线。
 5. P1 Core 完成压力/性能验收并关闭后，设计并实现 Contracts；按 Settings、Project、File、FileTree 等已审计真实场景逐域推进，明确稳定 ID、payload、schema、scope 和 state/command/event 区别。
 6. 再实现 Android/Runtime 适配，随后实现 Editor 增量协议与 Journal。
@@ -906,3 +906,11 @@ Core 包含 `api`、`model`、`scope`、`stream`、`delivery`、`dispatch`、`su
 - PR 合并后以最新 main 为基线创建下一阶段分支，避免多个长期分支产生不必要冲突。
 - P0 审计 PR 只提交审计文档、计划状态和必要的审计脚本；不提前修改旧业务调用点。
 - 旧 EventBus 只有在所有生产者/订阅者迁移、生成索引移除、全仓零引用且构建测试通过后才删除。
+
+本轮 P1 并发投递与基准设施（2026-12-13；提交 c1bf582e、7e588bd8、34df2f79、2f5c4023、5368e259、264ec48e、5cad789c、c2f73220、a73e05b5）：
+- 扩展 ScopedEventBusTest.kt：4 个并发 publisher 共发布 1,000 个事件，分别经 workspace descendant 与 project exact 两个独立分区接收；校验两个分区都收到完整事件集合且无重复。
+- 新增独立 :flow-event:flow-event-benchmark JVM 模块，采用 Version Catalog 中已有 JMH 1.37，不引入 JMH 依赖到 Core，也不进入 app runtime。
+- 新增 SubscriptionRegistryBenchmark.java，测量 1/8/32/128 个 registration 下的不可变快照 dispatch 与 register/unregister 快照重建；配置 JMH warmup、measurement、fork 与 GC profiler。
+- 新增 benchmark README，明确该基准只测 Registry 微路径，不代表端到端 EventBus/Android 性能，并规定可复现结果记录要求。
+- 更新 settings、Flow Event 验证工作流、README 与本源码地图；CI 增加 :flow-event:flow-event-benchmark:classes。
+- 最新 head 的测试执行与 Java/JMH annotation processing 编译仍待 CI 结果；未生成或声称任何性能数字。
