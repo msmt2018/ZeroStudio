@@ -87,7 +87,7 @@ Latest audited main HEAD: `5f7c27b1cac06b3b918391f276a6c170f7d429f4`. The produc
 - Editor-domain adapter inventory: 3 production Kotlin files and 1 test Kotlin file under `editor-core/editor-runtime`; this is a logical component of `:editor-core:editor-runtime`, not a standalone `:editor-core:editor-event` Gradle project.
 - Editor adapter uses the shared Core publisher/subscriber/topic/envelope/scope/subscription APIs. Document/session producer wiring is not present; it is not end-to-end integrated.
 - Historical Core Verification #308 failed before tests at `:flow-event:flow-event-core:compileKotlin`: unresolved `onAwait`, duplicate `EventId`, and duplicate `EventSequence` declarations. Post-merge Core run #309 was cancelled.
-- On current main HEAD, Flow Event Core Verification #322 and Editor Core/Flow Event Validation #846 are in progress; Build Android APK #3352 is pending. These are not successful results yet.
+- On current main HEAD, Editor Core/Flow Event Validation #846 failed at `:flow-event:flow-event-core:compileKotlin` with unresolved `onAwait` and duplicate `EventId` / `EventSequence` declarations; tests did not run. Flow Event Core Verification #322 remains in progress and Build Android APK #3352 is pending.
 - `settings.gradle.kts` still includes `:flow-event:flow-event-core` twice. Old Greenrobot EventBus modules and callers remain; P0 audit is open.
 - No `flow-event-compat` bridge is planned. Migrate real producers/consumers directly by domain; do not expose legacy EventBus APIs.
 
