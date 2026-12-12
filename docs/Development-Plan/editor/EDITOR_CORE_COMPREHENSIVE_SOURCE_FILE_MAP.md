@@ -6,6 +6,7 @@
 > 更新：2026-12-12（main HEAD 审计修订）。审计基准：main 分支 Git Tree；本文件以实际生产/测试路径为准。
 > 本地图同时记录真实存在文件和未来生产文件。文件名为规划项不代表源码已经创建。
 > 状态标记：EXISTING=main 已存在；MOVE=计划迁移 owner；REFACTOR=计划拆分/替换；NEW=尚未实现；TEST=测试计划；RETIRED=退役。
+> Gradle 模块合并说明：Editor event 是 `:editor-core:editor-runtime` 内的逻辑组件，不是独立 `:editor-core:editor-runtime` project；其真实源码路径以第 19 节为准。
 
 ## 0. 阅读规则与审计范围
 
@@ -31,7 +32,7 @@
 | editor-compose | 3 | 1 | Sora AndroidView bridge + bounded line index |
 | editor-decoration | 0 | 0 | Scaffold |
 | editor-diff | 0 | 0 | Scaffold |
-| editor-event | 3 | 1 | Typed Flow adapter; producer/session wiring pending |
+| editor-runtime / editor-event component | 3 | 1 | Typed Flow adapter inside consolidated runtime; producer/session wiring pending |
 | editor-input | 0 | 0 | Scaffold |
 | editor-language | 0 | 0 | Scaffold |
 | editor-language-ats | 0 | 0 | Scaffold |
@@ -501,14 +502,14 @@ main 只有 AndroidManifest、README、build.gradle.kts；没有生产源码或�
 
 ## 19. editor-event
 
-### 当前 main 源码（PR #617、#620 已合并）
+### 当前 main 源码（Editor event component；PR #617 已合并并随 editor-runtime consolidation 迁入）
 
 | 文件 | 状态 | 职责 |
 |---|---|---|
-| `editor-core/editor-event/src/main/kotlin/com/zerostudio/idea/editorcore/event/EditorDomainEvent.kt` | EXISTING / SOURCE | 不可变、带版本的 editor-domain payload，实现共享 Flow Event 的 Event marker。 |
+| `editor-core/editor-runtime/src/main/kotlin/com/zerostudio/idea/editorcore/event/EditorDomainEvent.kt` | EXISTING / SOURCE | 不可变、带版本的 editor-domain payload，实现共享 Flow Event 的 Event marker。 |
 | `editor-core/editor-event/src/main/kotlin/com/zerostudio/idea/editorcore/event/EditorEventBus.kt` | EXISTING / SOURCE | 编辑器侧 publish/collect/subscribe API；公开 envelope/topic/scope/subscription 类型来自 flow-event-core。 |
 | `editor-core/editor-event/src/main/kotlin/com/zerostudio/idea/editorcore/event/EditorEventHub.kt` | EXISTING / SOURCE | 适配 EventPublisher/EventSubscriber；使用 facade-local SubscriptionRegistry 管理本 facade 的订阅。 |
-| `editor-core/editor-event/src/test/kotlin/com/zerostudio/idea/editorcore/event/EditorEventHubTest.kt` | EXISTING / TEST SOURCE | envelope/sequence、document scope isolation、facade close ownership、managed subscription 和 payload validation。 |
+| `editor-core/editor-runtime/src/test/kotlin/com/zerostudio/idea/editorcore/event/EditorEventHubTest.kt` | EXISTING / TEST SOURCE | envelope/sequence、document scope isolation、facade close ownership、managed subscription 和 payload validation。 |
 
 ### 所有权与架构边界
 
