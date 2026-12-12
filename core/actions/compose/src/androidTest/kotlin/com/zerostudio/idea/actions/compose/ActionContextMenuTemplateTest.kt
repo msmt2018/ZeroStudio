@@ -4,7 +4,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.ui.test.assert
-import androidx.compose.ui.test.assertDoesNotExist
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.assertExists
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -24,6 +24,7 @@ import com.zerostudio.idea.actions.core.state.ActionState
 import com.zerostudio.idea.actions.core.tree.ActionTreeSnapshot
 import com.zerostudio.idea.actions.core.tree.ResolvedActionTreeNode
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Rule
@@ -69,8 +70,8 @@ class ActionContextMenuTemplateTest {
         }
 
         composeRule.onNodeWithText("Rename").assertExists().performClick()
-        composeRule.onNodeWithText("Copy").assertDoesNotExist()
-        composeRule.onNodeWithText("Close tab").assertDoesNotExist()
+        composeRuleassertTrue(composeRule.onAllNodesWithText("Copy").fetchSemanticsNodes().isEmpty())
+        composeRuleassertTrue(composeRule.onAllNodesWithText("Close tab").fetchSemanticsNodes().isEmpty())
         composeRule.runOnIdle {
             assertEquals(1, dispatched)
             assertEquals(1, dismissed)
@@ -128,7 +129,7 @@ class ActionContextMenuTemplateTest {
         }
 
         composeRule.onNodeWithText("Close tab").assertExists().performClick()
-        composeRule.onNodeWithText("Rename file").assertDoesNotExist()
+        composeRuleassertTrue(composeRule.onAllNodesWithText("Rename file").fetchSemanticsNodes().isEmpty())
         composeRule.runOnIdle { assertEquals(1, dispatched) }
     }
 
