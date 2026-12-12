@@ -1,4 +1,4 @@
-name: Flow Event Core Verification
+name: Flow Event Modules Verification
 
 on:
   push:
@@ -31,7 +31,7 @@ concurrency:
 
 jobs:
   core:
-    name: Kotlin/JVM Core tests and checks
+    name: Flow Event JVM and Android module verification
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     env:
@@ -54,4 +54,8 @@ jobs:
           ./gradlew --no-daemon --max-workers=2 --stacktrace --console=plain \
             -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g" \
             :flow-event:flow-event-core:test \
+            :flow-event:flow-event-contracts:test \
+            :flow-event:flow-event-editor:test \
+            :flow-event:flow-event-runtime:test \
+            :flow-event:flow-event-android:compileDebugKotlin \
             :flow-event:flow-event-core:check
