@@ -47,6 +47,34 @@ class EventDispatchersTest {
   }
 
   @Test
+  fun permitIsReleasedAfterHandlerFailure() = runBlocking {
+    val dispatcher = EventDispatchers.sequential()
+    val failed = dispatcher.dispatch(envelope()) {
+      throw IllegalArgumentException("expected failure")
+    }
+    val next = dispatcher.dispatch(envelope(2)) {}
+
+    assertTrue(failed is EventDispatchResult.Failed)
+    assertTrue(next is EventDispatchResult.Dispatched)
+  }
+
+  @Test
+  fun fatalErrorsAreNotConvertedToHandlerFailures() = runBlocking {
+    val fatal = AssertionError("fatal handler error")
+    var observed: AssertionError? = null
+
+    try {
+      EventDispatchers.sequential().dispatch(envelope()) {
+        throw fatal
+      }
+    } catch (failure: AssertionError) {
+      observed = failure
+    }
+
+    assertSame(fatal, observed)
+  }
+
+  @Test
   fun cancellationIsPropagatedInsteadOfConvertedToFailure() = runBlocking {
     val cancellation = CancellationException("consumer cancelled")
     var observed: CancellationException? = null
