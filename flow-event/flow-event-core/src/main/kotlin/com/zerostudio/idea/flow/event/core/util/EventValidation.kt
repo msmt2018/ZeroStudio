@@ -9,7 +9,7 @@ import com.zerostudio.idea.flow.event.core.model.EventMetadata
  * Central validation for the identity and schema boundary of typed event delivery.
  *
  * Validation is deliberately deterministic and allocation-light: it checks the topic identity,
- * runtime payload class, and schema version without serializing or inspecting arbitrary payload
+ * runtime payload class, and schemaVersion without serializing or inspecting arbitrary payload
  * fields. Domain-specific invariants belong to the event type or its owning domain.
  */
 public object EventValidation {
@@ -19,7 +19,7 @@ public object EventValidation {
     event: T?,
   ) {
     require(topic.id.isNotBlank()) { "Topic id must not be blank" }
-    require(topic.schema version > 0) { "Topic schema version must be positive" }
+    require(topic.schemaVersion > 0) { "Topic schemaVersion must be positive" }
     require(event != null) { "Event payload must not be null for topic '${topic.id}'" }
     require(topic.eventClass.isInstance(event)) {
       "Payload class ${event.javaClass.name} does not match topic '${topic.id}' " +
@@ -33,10 +33,10 @@ public object EventValidation {
     metadata: EventMetadata,
   ) {
     require(topic.id.isNotBlank()) { "Topic id must not be blank" }
-    require(topic.schema version > 0) { "Topic schema version must be positive" }
-    require(metadata.schema version == topic.schema version) {
-      "Metadata schema version ${metadata.schema version} does not match topic '${topic.id}' " +
-        "schema version ${topic.schema version}"
+    require(topic.schemaVersion > 0) { "Topic schemaVersion must be positive" }
+    require(metadata.schemaVersion == topic.schemaVersion) {
+      "Metadata schema version ${metadata.schemaVersion} does not match topic '${topic.id}' " +
+        "schema version ${topic.schemaVersion}"
     }
   }
 
