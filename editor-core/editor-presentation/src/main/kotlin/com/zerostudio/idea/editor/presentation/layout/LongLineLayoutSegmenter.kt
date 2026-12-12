@@ -77,7 +77,7 @@ class LongLineLayoutSegmenter(
     var coreStart = windowStartUtf16
 
     while (coreStart < windowEnd) {
-      val desiredEnd = minOf(windowEnd, Math.addExact(coreStart, coreBudget.toLong()))
+      val desiredEnd = coreStart + minOf(windowEnd - coreStart, coreBudget.toLong())
       var coreEnd = if (desiredEnd == windowEnd) {
         windowEnd
       } else {
