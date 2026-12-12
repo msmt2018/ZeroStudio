@@ -15,6 +15,18 @@ public class EventScope(
   public val type: EventScopeType,
   public val parent: EventScope? = null,
 ) {
+  public companion object {
+    /**
+     * Creates a scope from a plain string identifier.
+     *
+     * This factory preserves the value-class based Kotlin API while providing a stable,
+     * unmangled Java entry point for Java integrations and benchmark harnesses.
+     */
+    @JvmStatic
+    @JvmOverloads
+    public fun of(id: String, type: EventScopeType, parent: EventScope? = null): EventScope =
+      EventScope(EventScopeId(com.zerostudio.idea.flow.event.core.model.ScopeId(id)), type, parent)
+  }
   init {
     var ancestor = parent
     while (ancestor != null) {
