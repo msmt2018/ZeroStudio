@@ -28,7 +28,6 @@ class ActionTemplateCatalogTest {
         assertNotNull(catalog.find(ActionTemplateId("view.split.pane")))
         assertEquals(6, catalog.forSurface(ActionSurface.DROPDOWN_MENU).size)
         assertEquals(3, catalog.forSurface(ActionSurface.CONTEXT_MENU).size)
-        assertEquals(3, catalog.forSurface(ActionSurface.CONTEXT_MENU).size)
     }
 
     @Test
