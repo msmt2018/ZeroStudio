@@ -1,10 +1,10 @@
 # document-model implementation status
 
-> Branch: `feat/editor-model-p1-revision-state-dirty-tracker`
+> Main status: merged; audited at HEAD `170c0cd5bfb203c3b1b6d94b75452a0d60ba0da7`
 > Source map: `EDITOR_CORE_COMPREHENSIVE_SOURCE_FILE_MAP.md`, section 3.
 > Classification: SOURCE / TEST SOURCE. BUILD / UNIT_TEST are not verified.
 
-## Production sources
+## Main branch status\n\nThe P1 sources below are present on `main` after PR #616 and PR #618 merges. Current source inventory is 5 production files and 5 test files. This is not a BUILD/UNIT_TEST pass.\n\n## Production sources
 
 - `DocumentRevisionState.kt`: logical document version, lifecycle generation, dirty projection and external revision.
 - `DocumentDirtyTracker.kt`: serialized savepoint updates tied to exact persisted snapshot versions.
@@ -40,3 +40,12 @@ No Gradle build or unit-test run has been completed on this exact branch head. R
 - `:editor-core:document-storage:testDebugUnitTest`
 
 Do not mark BUILD or UNIT_TEST as passed without exact-head CI evidence.
+
+
+## Main integration audit — 2026-12-12
+
+- `DocumentTransactionCoordinator` is present but is not yet installed as the public `EditorDocument` owner/mutation gateway.
+- `PieceTreeEditorDocument.kt` remains in `:editor-core:document-storage`; migration to document-model is still required.
+- `DocumentSnapshotLeaseRegistry` is present, but all public snapshot acquisition paths still need to be routed through it.
+- Post-commit Flow Event publication remains unwired; add a publisher after successful commit and after releasing the transaction lock.
+- Targeted compile/unit-test status remains UNVERIFIED on the audited main HEAD. Full APK workflow failed earlier in `:editor-core:sora-editor`, which is not proof of a document-model-specific failure.
