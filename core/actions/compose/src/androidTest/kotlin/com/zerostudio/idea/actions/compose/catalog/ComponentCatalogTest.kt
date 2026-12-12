@@ -2,6 +2,7 @@ package com.zerostudio.idea.actions.compose.catalog
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.zerostudio.idea.actions.core.model.ActionSurface
+import com.zerostudio.idea.actions.core.model.ActionPresentationKind
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertThrows
@@ -134,6 +135,30 @@ class ComponentCatalogTest {
         assertNotNull(catalog.find(ActionComponentId("action.menu-item")))
         assertNotNull(catalog.find(ActionComponentId("action.checkbox-menu-item")))
         assertNotNull(catalog.find(ActionComponentId("action.radio-menu-item")))
+        assertEquals(
+            ActionComponentValidation.TEST_SOURCE_PRESENT,
+            catalog.find(ActionComponentId("action.switch-menu-item"))?.validation,
+        )
+        assertEquals(
+            setOf(ActionPresentationKind.SWITCH_MENU_ITEM),
+            catalog.find(ActionComponentId("action.switch-menu-item"))?.presentationKinds,
+        )
+        assertEquals(
+            ActionComponentValidation.TEST_SOURCE_PRESENT,
+            catalog.find(ActionComponentId("action.segmented-control"))?.validation,
+        )
+        assertEquals(
+            setOf(ActionPresentationKind.SEGMENTED_ITEM),
+            catalog.find(ActionComponentId("action.segmented-control"))?.presentationKinds,
+        )
+        assertEquals(
+            ActionComponentValidation.TEST_SOURCE_PRESENT,
+            catalog.find(ActionComponentId("action.chip"))?.validation,
+        )
+        assertEquals(
+            setOf(ActionPresentationKind.CHIP),
+            catalog.find(ActionComponentId("action.chip"))?.presentationKinds,
+        )
         assertEquals(
             ActionComponentValidation.TEST_SOURCE_PRESENT,
             catalog.find(ActionComponentId("action.menu-item"))?.validation,
