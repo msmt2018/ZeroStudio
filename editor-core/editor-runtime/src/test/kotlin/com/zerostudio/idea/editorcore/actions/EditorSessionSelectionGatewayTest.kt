@@ -10,7 +10,6 @@ import com.zerostudio.idea.actions.core.feature.editor.EditorSelectionOperation
 import com.zerostudio.idea.actions.core.model.ActionContextId
 import com.zerostudio.idea.actions.core.model.ActionRevision
 import com.zerostudio.idea.actions.core.result.ActionResult
-import com.zerostudio.idea.actions.core.feature.editor.EditorTextClipboardActionProvider
 import com.zerostudio.idea.editor.api.command.CommandResult
 import com.zerostudio.idea.editor.api.command.EditorCommand
 import com.zerostudio.idea.editor.api.document.DocumentChangeListener
@@ -167,6 +166,9 @@ class EditorSessionSelectionGatewayTest {
       }
 
       assertEquals(5, runtime.actions.actionSnapshots.value.actions.size)
+      checkNotNull(runtime.actions.actionSnapshots.value[ActionId("ide.editor.code.text.copy")]) {
+        "Copy action was not registered"
+      }
       assertEquals(SESSION_ID, context.editorSessionId)
       assertEquals("document", context.document?.documentId)
 
