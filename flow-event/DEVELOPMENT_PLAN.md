@@ -1,10 +1,10 @@
-> **主线审计同步（2026-12-12）**：当前 main HEAD 为 `5f7c27b1cac06b3b918391f276a6c170f7d429f4`；最近一次 Editor Core 源码盘点基准为 `8a6ef752b95da1387a72390a54809f9dbc2ef4b5`，其后 10 个提交均为文档更新，未改变本次核对的 Flow Event / Editor Runtime 生产源码。Flow Event Core 为 43 个生产 Kotlin 文件、20 个测试 Kotlin 文件；Editor-domain adapter 位于 `:editor-core:editor-runtime`（3 个生产文件、1 个测试文件），不属于独立 `:editor-core:editor-event` project。旧 EventBus 三模块仍存在，旧事件迁移未完成，settings 仍重复 include Core。当前 HEAD 的 Editor Core/Flow Event #846 已在 `:flow-event:flow-event-core:compileKotlin` 失败，Flow Event Core #322 仍在运行，APK #3352 等待中；Core 测试未执行，不得标记通过。下方旧 HEAD 与 run 编号保留为历史审计记录。
+> **主线审计同步（2026-12-12）**：当前 main HEAD 为 `5f7c27b1cac06b3b918391f276a6c170f7d429f4`；最近一次 Editor Core 源码盘点基准为 `8a6ef752b95da1387a72390a54809f9dbc2ef4b5`，其后 10 个提交均为文档更新，未改变本次核对的 Flow Event / Editor Runtime 生产源码。Flow Event Core 为 43 个生产 Kotlin 文件、20 个测试 Kotlin 文件；Editor-domain adapter 位于 `:editor-core:editor-runtime`（3 个生产文件、1 个测试文件），不属于独立 `:editor-core:editor-event` project。旧 EventBus 三模块仍存在，旧事件迁移未完成，settings 仍重复 include Core。当前 HEAD 的 Editor Core/Flow Event #846 已在 `:flow-event:flow-event-core:compileKotlin` 失败，Flow Event Core #322 仍在运行，APK #3352 正在运行；Core 测试未执行，不得标记通过。下方旧 HEAD 与 run 编号保留为历史审计记录。
 
 # ZeroStudio Flow Event — 全场景开发计划与源码地图
 
 > 状态：P1 Core 源码已合入 main，但编译验收仍阻塞；Editor-domain adapter 已存在于 `:editor-core:editor-runtime`，真实 document/session producer 尚未接线。P0 旧事件系统审计未关闭，P2 Contracts、Android 与通用 Runtime 模块未落地。
 > 核对基线：2026-12-12，main HEAD `5f7c27b1cac06b3b918391f276a6c170f7d429f4`；Flow/Event/Editor 生产源码基线 `8a6ef752b95da1387a72390a54809f9dbc2ef4b5`，之后仅文档变更。
-> 主线状态：PR #620 合入 P1 Core，PR #621 文档复核已合并。历史 Core Verification #308 编译失败、#309 被取消；当前 main 精确 HEAD 的 Core #322 与 Editor Core/Flow Event #846 均失败于 Core 编译，APK #3352 等待中，尚无成功验证结论。
+> 主线状态：PR #620 合入 P1 Core，PR #621 文档复核已合并。历史 Core Verification #308 编译失败、#309 被取消；当前 main 精确 HEAD 的 Core #322 与 Editor Core/Flow Event #846 均失败于 Core 编译，APK #3352 正在运行，尚无成功验证结论。
 > 目标：为 ZeroStudio 建立统一、强类型、可组合、可观测、可测试的 Kotlin Flow 事件基础设施，覆盖 IDE 当前业务与未来扩展场景。
 > 约束：简单场景保持简单；复杂场景按需引入隔离、背压、顺序、持久化和恢复能力。事件系统不替代 UI 回调、Repository、数据库事务、任务执行器或 IPC。
 
