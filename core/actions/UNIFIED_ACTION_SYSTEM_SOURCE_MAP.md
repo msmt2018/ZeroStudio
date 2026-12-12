@@ -667,3 +667,13 @@ ActionTreeDefinition ----------> ActionTreeResolver
 - 该提交尚无对应 Actions Core Validation 完成结果。Core JVM #487 通过不代表 Compose instrumentation source compile 已通过；Phase 7 继续未验收。
 - API 依据：[AndroidX Compose UI test package reference](https://developer.android.com/reference/kotlin/androidx/compose/ui/test/package-summary)。
 
+
+
+### 1.4.4 Compose test API 根因最终校正（main，2026-12-12）
+
+- 对照 AndroidX `SemanticsNodeInteraction` class API reference 后，确认 `assertExists()` 与 `assertDoesNotExist()` 是 `SemanticsNodeInteraction` 的公开成员方法，不是可导入的顶层扩展函数。#487 的实际编译错误来自三个测试文件中错误的 `import androidx.compose.ui.test.assertExists`，而非 Compose UI Test artifact 缺失。
+- 已从三个测试文件移除错误的成员方法 import，恢复直接成员调用 `.assertExists()`；移除临时 `assertTextExists` / `assertCountEquals` helper，避免对原有语义断言增加“必须恰好一个匹配节点”的额外约束。不存在节点检查保留语义节点集合为空的实现。
+- 修改文件：`ActionContextMenuTemplateTest.kt`、`ActionMenuTemplateTest.kt`、`TaskProgressPanelTest.kt`。复核结果：无 `assertExists` / `assertDoesNotExist` 错误 import、无临时 helper；三个文件共恢复 34 处直接 `assertExists()` 成员调用。
+- 对应修正提交：`92abe45`、`f7f2241`、`85601b9`。最新 main HEAD 的 Actions Core Validation 仍需重新核验；在最新 HEAD CI 完成前，Compose source compile 与 Phase 7 均不验收。
+- API 依据：[AndroidX SemanticsNodeInteraction API](https://developer.android.com/reference/kotlin/androidx/compose/ui/test/SemanticsNodeInteraction)。
+
