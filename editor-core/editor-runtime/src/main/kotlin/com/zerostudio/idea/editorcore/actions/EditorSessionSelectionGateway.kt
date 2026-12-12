@@ -1,7 +1,6 @@
 package com.zerostudio.idea.editorcore.actions
 
 import com.zerostudio.idea.actions.core.context.ActionContext
-import com.zerostudio.idea.actions.core.context.ActionValue
 import com.zerostudio.idea.actions.core.feature.editor.EditorSelectionGateway
 import com.zerostudio.idea.actions.core.feature.editor.EditorSelectionOperation
 import com.zerostudio.idea.actions.core.feature.editor.EditorSelectionSnapshot
@@ -9,7 +8,6 @@ import com.zerostudio.idea.actions.core.result.ActionFailure
 import com.zerostudio.idea.actions.core.result.ActionResult
 import com.zerostudio.idea.editor.api.model.EditorCursorSet
 import com.zerostudio.idea.editor.api.model.TextOffset
-import com.zerostudio.idea.editor.api.session.EditorSession
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -17,26 +15,28 @@ import kotlinx.coroutines.ensureActive
 /**
  * Resolves editor-selection operations against the authoritative EditorSession.
  *
- * The resolver must return only the currently active session for the supplied stable session ID.
- * It must stop resolving a session before that session is closed or replaced. No Activity, View,
- * renderer, or editor widget is retained by this gateway.
+ * Session identity, immutable document snapshot, directional selection and the complete editor
+ * state fingerprint are validated by the shared action-context resolver. No UI object or document
+ * text is retained by this gateway.
  */
 class EditorSessionSelectionGateway(
-  private val resolveSession: (sessionId: String) -> EditorSession?,
-  private val isCurrentContext: (ActionContext) -> Boolean = { true },
+  resolveSession: (sessionId: String) -> com.zerostudio.idea.editor.api.session.EditorSession?,
+  isCurrentContext: (ActionContext) -> Boolean = { true },
 ) : EditorSelectionGateway {
+  private val contextResolver = EditorActionSessionContextResolver(resolveSession, isCurrentContext)
 
   override suspend fun inspect(context: ActionContext): EditorSelectionSnapshot {
     currentCoroutineContext().ensureActive()
-    val current = resolveCurrent(context) ?: return EditorSelectionSnapshot.Unavailable
+    val current = contextResolver.resolve(context)
+      ?: return EditorSelectionSnapshot.Unavailable
     return try {
-      val cursorSet = current.sessionState.cursor
+      if (!current.isCurrent()) return EditorSelectionSnapshot.Unavailable
+      val cursorSet = current.state.cursor
       val cursor = cursorSet.primary
-      val hasSelection = cursorSet.cursors.any { !it.isCollapsed }
       EditorSelectionSnapshot(
         editorAvailable = true,
         documentHasContent = current.snapshot.byteLength > 0L,
-        hasSelection = hasSelection,
+        hasSelection = cursorSet.cursors.any { !it.isCollapsed },
         entireDocumentSelected = cursorSet.size == 1 &&
           !cursor.isCollapsed &&
           cursor.range.start.byteOffset == 0L &&
@@ -45,7 +45,7 @@ class EditorSessionSelectionGateway(
         canChangeSelection = true,
       )
     } finally {
-      current.snapshot.close()
+      current.close()
     }
   }
 
@@ -54,7 +54,7 @@ class EditorSessionSelectionGateway(
     context: ActionContext,
   ): ActionResult {
     currentCoroutineContext().ensureActive()
-    val current = resolveCurrent(context)
+    val current = contextResolver.resolve(context)
       ?: return failure(
         code = STALE_CONTEXT,
         message = "The editor session or selection snapshot is no longer current",
@@ -62,7 +62,15 @@ class EditorSessionSelectionGateway(
       )
 
     return try {
-      val state = current.sessionState
+      if (!current.isCurrent()) {
+        return failure(
+          code = STALE_CONTEXT,
+          message = "The editor changed before the selection action could execute",
+          retryable = true,
+        )
+      }
+
+      val cursorSet = current.state.cursor
       val nextCursors = when (operation) {
         EditorSelectionOperation.SELECT_ALL -> {
           if (current.snapshot.byteLength == 0L) {
@@ -71,27 +79,32 @@ class EditorSessionSelectionGateway(
               message = "An empty document cannot be selected",
             )
           }
-          state.cursor
+          cursorSet
             .retainPrimary()
             .select(
-              id = state.cursor.primaryCursorId,
+              id = cursorSet.primaryCursorId,
               anchor = TextOffset(0L),
               active = TextOffset(current.snapshot.byteLength),
             )
         }
 
         EditorSelectionOperation.CLEAR_SELECTION -> {
-          if (state.cursor.cursors.all { it.isCollapsed }) {
-            return ActionResult.Success()
-          }
+          if (cursorSet.cursors.all { it.isCollapsed }) return ActionResult.Success()
           EditorCursorSet(
-            cursors = state.cursor.cursors.map { it.collapseToCaret() },
-            primaryCursorId = state.cursor.primaryCursorId,
+            cursors = cursorSet.cursors.map { it.collapseToCaret() },
+            primaryCursorId = cursorSet.primaryCursorId,
           )
         }
       }
 
       currentCoroutineContext().ensureActive()
+      if (!current.isCurrent()) {
+        return failure(
+          code = STALE_CONTEXT,
+          message = "The editor changed while the selection action was being prepared",
+          retryable = true,
+        )
+      }
       current.session.updateCursors(nextCursors)
       ActionResult.Success()
     } catch (cancelled: CancellationException) {
@@ -105,53 +118,7 @@ class EditorSessionSelectionGateway(
         cause = cause,
       )
     } finally {
-      current.snapshot.close()
-    }
-  }
-
-  private fun resolveCurrent(context: ActionContext): CurrentSession? {
-    val sessionId = context.editorSessionId ?: return null
-    if (!isCurrentContext(context)) return null
-    val expectedDocument = context.document ?: return null
-    val expectedSelection = context.selection ?: return null
-    val session = resolveSession(sessionId) ?: return null
-    val snapshot = session.document.snapshot()
-
-    return try {
-      val state = session.stateFlow.value
-      val expectedFingerprint = (context.attribute(
-        EditorActionContextFactory.STATE_FINGERPRINT_ATTRIBUTE,
-      ) as? ActionValue.Text)?.value ?: run {
-        snapshot.close()
-        return null
-      }
-      if (expectedFingerprint != EditorActionContextFactory.stateFingerprint(state)) {
-        snapshot.close()
-        return null
-      }
-      val primary = state.cursor.primary
-      val isReadOnly = snapshot.metadata.isReadOnly || state.configuration.readOnly
-      val isCurrent =
-        snapshot.documentId.value == expectedDocument.documentId &&
-          snapshot.version.value == expectedDocument.version &&
-          state.documentVersion == snapshot.version &&
-          snapshot.byteLength == expectedDocument.byteLength &&
-          snapshot.lineCount == expectedDocument.lineCount &&
-          isReadOnly == expectedDocument.isReadOnly &&
-          expectedSelection.documentId == snapshot.documentId.value &&
-          expectedSelection.documentVersion == snapshot.version.value &&
-          expectedSelection.anchorByteOffset == primary.anchor.byteOffset &&
-          expectedSelection.activeByteOffset == primary.active.byteOffset
-
-      if (isCurrent) {
-        CurrentSession(session, snapshot, state)
-      } else {
-        snapshot.close()
-        null
-      }
-    } catch (failure: Throwable) {
-      snapshot.close()
-      throw failure
+      current.close()
     }
   }
 
@@ -161,18 +128,7 @@ class EditorSessionSelectionGateway(
     retryable: Boolean = false,
     cause: Throwable? = null,
   ) = ActionResult.Failure(
-    ActionFailure(
-      code = code,
-      message = message,
-      retryable = retryable,
-      cause = cause,
-    ),
-  )
-
-  private data class CurrentSession(
-    val session: EditorSession,
-    val snapshot: com.zerostudio.idea.editor.api.document.DocumentSnapshot,
-    val sessionState: com.zerostudio.idea.editor.api.session.EditorState,
+    ActionFailure(code = code, message = message, retryable = retryable, cause = cause),
   )
 
   private companion object {
