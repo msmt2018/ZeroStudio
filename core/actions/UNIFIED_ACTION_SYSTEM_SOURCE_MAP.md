@@ -107,10 +107,12 @@
 | .../task/ActionTaskRegistry.kt | 并发去重、队列/替换准入、有限终态历史 | 已实现 |
 | .../provider/ActionProvider.kt | Feature Provider 契约 | 已实现 |
 | .../provider/ActionProviderRegistry.kt | Provider 批量注册、卸载与 generation handle | 已实现 |
+| .../runtime/ActionRuntime.kt | Core 运行时组合根；统一拥有 Action/Provider/State/Task/DynamicGroup/Shortcut Registry、Dispatcher 与 Tree Resolver；生命周期串行化、provider lease 状态清理、快照解析和幂等关闭 | 已实现；当前尚未由新 Editor Host 装配 |
 | .../feature/editor/EditorTextClipboardActionProvider.kt | Copy/Cut/Paste 定义、剪贴板/编辑器能力快照、Gateway 执行与会话校验 | Core Provider 源码已实现；仅在已废弃 editor/impl 历史 Runtime 中发现注册代码，不计为当前有效宿主接入 |
 | .../feature/editor/EditorTextClipboardActionProviderTest.kt | Clipboard Provider 定义、能力状态、无效会话、Action ID 与 Gateway 执行测试 | 已创建；#383 曾在旧提交通过，不能代表当前 main HEAD 验证 |
 
 | .../feature/editor/EditorSelectionActionProvider.kt | Select All/Clear Selection 生产 Provider；不可变能力快照、Context revision、宿主 Gateway、会话失效与取消语义 | 已实现；宿主接入待迁移 |
+| .../runtime/ActionRuntimeTest.kt | Runtime Provider 注册/lease 注销、状态清理、显式卸载、幂等关闭、关闭后拒绝注册及 ActionTree 快照解析测试 | 已创建；当前 HEAD CI 待验 |
 | .../feature/editor/EditorSelectionActionProviderTest.kt | 稳定定义、空文档、全选状态、选择能力禁用、缺失会话、ID 校验与取消传播测试 | 已创建；#383 曾在旧提交通过；当前无有效 Editor Host 注册证据 |
 | .../execution/ActionDispatcherTest.kt | 成功/失败/取消/超时/去重/队列/进度、Schema defaults 与无 Schema 参数拒绝测试 | 已创建；Core JVM CI #383 通过 |
 | .../provider/ActionProviderRegistryTest.kt | Provider 原子注册、所有权和卸载测试 | 已创建；Core JVM CI #383 通过 |
@@ -609,3 +611,14 @@ ActionTreeDefinition ----------> ActionTreeResolver
 - 新增公开依赖：`api(projects.core.actions.core)`、`api(projects.core.actions.compose)`；确保聚合模块消费者可访问平台无关 Action contracts 与 Compose Material3 Renderer API。
 - 旧 Navigation Fragment/UI、Sora、Android UI 依赖尚未删除；在旧 Actions 调用方直接迁移并通过回归前，贸然移除会破坏当前调用图。此处是增量接线，不是 Legacy Retirement 完成。
 - 验证以本次代码提交触发的 Actions Core Validation 与 Android build run 为准；提交刚完成时 CI 尚未取得结论。
+
+
+### 1.3.2 Core Runtime composition root（main，2026-12-12）
+
+- 新增 `core/actions/core/.../runtime/ActionRuntime.kt`，将已有 ActionRegistry、ProviderRegistry、ActionStateStore、TaskRegistry、Dispatcher、DynamicGroupRegistry、ShortcutRegistry 与 ActionTreeResolver 装配为单一 Kotlin/JVM 生命周期对象。
+- Runtime 由宿主注入 `ActionExecutionDispatchers`；不创建 Android/Compose 对象，也不持有 Activity/Fragment/View。任务 Owner 仍由 Application/Project/Editor/Screen 宿主按生命周期创建和关闭。
+- Provider 注册/卸载与 Runtime close 串行化；注册 lease 关闭会同步清理该 Provider 的 ActionState；卸载 Provider 时取消其任务并清理状态。Runtime 对外只暴露 ActionRegistry 不可变 StateFlow 快照，不暴露可绕过 Runtime 生命周期的 Registry 写入口。
+- Tree resolve / next-page resolve 在 Runtime 生命周期锁内捕获不可变 ActionRegistry 与 DynamicGroupRegistry 快照，再在锁外执行 suspend 解析；已开始解析允许按已捕获快照完成，关闭后禁止新注册和新解析。
+- Runtime close 幂等，按 Provider → DynamicGroup → Shortcut → State → Resolver Cache → Action Registry 顺序释放。
+- 新增 `ActionRuntimeTest.kt`，覆盖 Provider 注册/lease 注销、状态清理、显式 Provider 卸载、幂等关闭、关闭后拒绝注册和 ActionTree 解析。
+- 边界：这只是 Actions Core 的正式组合根，不等于 `:editor-core:editor-core` 已建立 EditorRuntime/ModuleGraph，也不等于 Editor Clipboard/Selection Gateway 已连接真实编辑器文档与系统剪贴板。Phase 8 的新 Editor Host 装配和 Compose 页面接入仍未完成。
