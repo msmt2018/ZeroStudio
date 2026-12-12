@@ -47,7 +47,7 @@ class EditorRendererCoreTest {
   @Test
   fun schedulerCoalescesOverlappingInvalidationsAndRequestsOneFrame() {
     val requested = mutableListOf<Long>()
-    val scheduler = EditorDrawScheduler(requestFrame = requested::add)
+    val scheduler = EditorDrawScheduler(requestFrame = { requested += it })
 
     scheduler.invalidate(rect(0f, 0f, 10f, 10f))
     scheduler.invalidate(rect(8f, 8f, 20f, 20f))
@@ -96,4 +96,4 @@ class EditorRendererCoreTest {
     TextRange(TextOffset(start), TextOffset(end))
 
   private fun rect(left: Float, top: Float, right: Float, bottom: Float) =
-    EditorDrawRect(left, top, right, bottom, 0)
+    EditorDirtyRegion(left, top, right, bottom)
