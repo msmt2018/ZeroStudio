@@ -151,8 +151,10 @@ public class InMemoryEventBus(
           if (emitted) {
             stream.advanceSequence()
             synchronized(lock) {
-              sequenceCounters[TopicScopeKey(topic.id, eventScope.id, stream.mode)] =
-                stream.currentSequence()
+              if (!closed) {
+                sequenceCounters[TopicScopeKey(topic.id, stream.scopeId, stream.mode)] =
+                  stream.currentSequence()
+              }
             }
             acceptedSubscribers += count
           }
@@ -375,6 +377,7 @@ public class InMemoryEventBus(
       streams.clear()
       schemas.clear()
       topicPartitionCounts.clear()
+      sequenceCounters.clear()
       subscriptions.clear()
       active
     }
