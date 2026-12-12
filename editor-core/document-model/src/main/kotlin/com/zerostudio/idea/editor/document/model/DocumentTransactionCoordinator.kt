@@ -85,7 +85,7 @@ class DocumentTransactionCoordinator(
           )
 
         val committedVersion = DocumentVersion(receipt.version.toLong())
-        check(committedVersion > currentVersion) {
+        check(committedVersion.value > currentVersion.value) {
           "Piece Tree accepted an edit without advancing its document version"
         }
         dirtyTracker.onCommitted(committedVersion)
