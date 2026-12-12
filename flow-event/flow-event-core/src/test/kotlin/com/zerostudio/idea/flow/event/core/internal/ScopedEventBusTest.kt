@@ -363,6 +363,74 @@ class ScopedEventBusTest {
     ownerJob.cancelAndJoin()
   }
 
+  @Test
+  fun concurrentPublishersDeliverEveryEventToEveryMatchingPartition() = runBlocking {
+    val bus = InMemoryEventBus(BufferPolicy(capacity = 1_024))
+    val topic = EventTopic.of<Signal>("scoped.delivery.concurrent-publishers")
+    val workspace = scope("workspace-concurrent-publishers", EventScopeType.WORKSPACE)
+    val project = scope("project-concurrent-publishers", EventScopeType.PROJECT, workspace)
+    val ownerJob = SupervisorJob(coroutineContext[kotlinx.coroutines.Job])
+    val ownerScope = CoroutineScope(coroutineContext + ownerJob)
+    val workspaceReceived = Channel<Int>(Channel.UNLIMITED)
+    val projectReceived = Channel<Int>(Channel.UNLIMITED)
+
+    val workspaceCollector = ownerScope.launch {
+      bus.eventsScoped(
+        topic,
+        workspace,
+        EventScopeMatcher.Mode.SELF_AND_DESCENDANTS,
+      ).collect { workspaceReceived.send(it.payload.value) }
+    }
+    val projectCollector = ownerScope.launch {
+      bus.eventsScoped(topic, project, EventScopeMatcher.Mode.EXACT)
+        .collect { projectReceived.send(it.payload.value) }
+    }
+    awaitSubscribers(
+      bus,
+      topic,
+      workspace to EventScopeMatcher.Mode.SELF_AND_DESCENDANTS,
+      project to EventScopeMatcher.Mode.EXACT,
+    )
+
+    val producerCount = 4
+    val eventsPerProducer = 250
+    val expected = (0 until producerCount).flatMap { producer ->
+      (0 until eventsPerProducer).map { sequence -> producer * eventsPerProducer + sequence }
+    }.toSet()
+
+    val producers = List(producerCount) { producer ->
+      launch(Dispatchers.Default) {
+        repeat(eventsPerProducer) { sequence ->
+          val result = bus.publishScoped(
+            topic,
+            Signal(producer * eventsPerProducer + sequence),
+            project,
+            metadata(project.id),
+          )
+          assertEquals(ScopedDeliveryResult.Accepted(2), result)
+        }
+      }
+    }
+    producers.forEach { it.join() }
+
+    val workspaceValues = List(expected.size) {
+      withTimeout(5_000) { workspaceReceived.receive() }
+    }
+    val projectValues = List(expected.size) {
+      withTimeout(5_000) { projectReceived.receive() }
+    }
+    assertEquals(expected, workspaceValues.toSet())
+    assertEquals(expected, projectValues.toSet())
+    assertEquals(expected.size, workspaceValues.distinct().size)
+    assertEquals(expected.size, projectValues.distinct().size)
+
+    workspaceCollector.cancelAndJoin()
+    projectCollector.cancelAndJoin()
+    ownerJob.cancelAndJoin()
+    awaitPartitions(bus, 0)
+    bus.close()
+  }
+
   private suspend fun awaitSubscribers(
     bus: InMemoryEventBus,
     topic: EventTopic<Signal>,
