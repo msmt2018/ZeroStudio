@@ -41,7 +41,7 @@ class AndroidEditorClipboardPortTest {
     clip.addItem(ClipData.Item("third"))
     manager.setPrimaryClip(clip)
 
-    assertEquals("first\nsecond\nthird", port.readPlainText())
+    assertEquals("first\nsecond\nthird", port.readPlainText(512 * 1024))
   }
 
   @Test
