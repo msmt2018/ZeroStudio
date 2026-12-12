@@ -173,6 +173,9 @@ core/actions/compose/
     │   │   ├── RadioMenu.kt
     │   │   ├── IconTextMenu.kt
     │   │   └── NestedMenu.kt
+    │   ├── components/
+    │   │   ├── ActionProgressIndicator.kt
+    │   │   └── ActionTooltip.kt
     │   └── templates/panels/
     │       └── TaskProgressPanel.kt
     └── androidTest/kotlin/com/zerostudio/idea/actions/compose/
@@ -180,6 +183,8 @@ core/actions/compose/
         ├── ActionDropdownMenuTest.kt
         ├── ActionMenuTemplateTest.kt
         ├── ActionIconContentRegistryTest.kt
+        ├── ActionProgressIndicatorTest.kt
+        ├── ActionTooltipTest.kt
         └── templates/panels/TaskProgressPanelTest.kt
         └── keyboard/
             ├── AndroidShortcutKeyMapperTest.kt
@@ -220,6 +225,10 @@ core/actions/compose/
 | `ActionCommandPaletteTest.kt` | 多词匹配 title/keywords 并排除非匹配项 | 测试源码已修正；当前 HEAD 的 Actions Core Validation 尚未完成，待最终编译与执行结果 |
 | `ActionDialog.kt` | Dialog 容器和 ConfirmationRequest 呈现 | 已写入，待 UI 验证 |
 | `ActionBottomSheet.kt` | 可 hoist SheetState 的 Material3 ModalBottomSheet 容器 | 已写入，待 UI 验证 |
+| `ActionProgressIndicator.kt` | Material3 determinate/indeterminate 进度呈现；校验有限 0..1 进度值，暴露进度范围、标签与状态语义，不接管任务生命周期 | 已实现；instrumentation 源码已添加，待 CI 验证 |
+| `ActionTooltip.kt` | Material3 PlainTooltip 包装；支持调用方 hoist TooltipState，默认状态限于当前 Composition | 已实现；长按交互 instrumentation 源码已添加，待 CI 验证 |
+| `ActionProgressIndicatorTest.kt` | 确定/不确定进度、百分比、说明文本及无障碍状态语义 | 已创建；待 CI 编译与执行 |
+| `ActionTooltipTest.kt` | 验证长按 Action 控件显示 Tooltip | 已创建；待 CI 编译与执行 |
 | `templates/panels/TaskProgressPanel.kt` | 基于 ActionTaskRegistry/StateFlow 的任务面板；支持 Owner 过滤、活动/终态排序、进度、协作取消、结果摘要和宿主详情 slot；任务生命周期仍由 ActionTaskOwner 管理 | 已实现；instrumentation 源码已添加，待 CI 验证 |
 | `templates/panels/TaskProgressPanelTest.kt` | 真实 Dispatcher 任务的空状态、Owner 隔离、终态过滤和用户取消测试 | 测试源码已写入，待 CI 执行 |
 | `ActionListItemTest.kt` | 点击、禁用、选中语义测试 | 已写入，待 instrumentation 执行 |
@@ -535,7 +544,7 @@ ActionTreeDefinition ----------> ActionTreeResolver
 |---|---|---|
 | `compose/src/main/.../catalog/MaterialComponentVersion.kt` | 严格 SemVer 与 Compose BOM 日历版本解析；记录 catalog API、Material3、Adaptive 与 Adaptive Navigation Suite 的独立依赖基线 | 已实现；版本边界测试源码已写入 |
 | `compose/src/main/.../catalog/MaterialComponentCatalog.kt` | Material3/Compose UI 控件族目录；按类别、API 名称、依赖 artifact、稳定性、版本门槛、目录状态和文档链接检索 | 已实现；Adaptive Layout 需要明确 Adaptive 版本；Navigation Suite 独立 artifact 当前无显式版本，标记 planned |
-| `compose/src/main/.../catalog/ActionComponentCatalog.kt` | 登记当前真实存在的 Action-aware Compose 组件、源码路径、测试路径、Surface 与 Material 组件映射 | 已实现；不保存 Composable、Handler 或生命周期对象 |
+| `compose/src/main/.../catalog/ActionComponentCatalog.kt` | 登记当前真实存在的 Action-aware Compose 组件、源码路径、测试路径、Surface 与 Material 组件映射 | 已实现；不保存 Composable、Handler 或生命周期对象 | 新增 Progress Indicator 与 Tooltip 的源码/测试登记。
 | `compose/src/androidTest/.../catalog/ComponentCatalogTest.kt` | SemVer/BOM 解析、目录唯一性、检索、依赖版本门槛、组件源码/测试映射与验证状态 | 测试源码已写入；CI 尚未验证 |
 | `compose/src/main/.../catalog/ActionTemplateDefinition.kt` | 模板 ID、参数类型约束、slot 基数、依赖、Surface、preset/fallback 与源码/测试验证契约 | 已实现；模板本身仍为 planned |
 | `compose/src/main/.../catalog/ActionTemplateCatalog.kt` | 34 项菜单/视图模板元数据的不可变索引与查询 | 已实现；34 项中 9 项为 IMPLEMENTED / TEST_SOURCE_PRESENT、25 项仍为 PLANNED；不代表 CI 已验证 |
@@ -695,3 +704,12 @@ ActionTreeDefinition ----------> ActionTreeResolver
 - 新增 ActionDispatcherTest.serialAndQueuePoliciesRemainIndependentAcrossContexts：第一个任务持有共享 Serial lane 时，第二个不同 Context 的任务即使使用 QUEUE，也必须保持 QUEUED，直到第一个任务释放。
 - 修改文件：生产源码 ActionDispatcher.kt；测试源码 ActionDispatcherTest.kt。提交：1349f27、10737ad。
 - 此修复保留各策略原有身份范围：Serial 跨 Action/Context 共享 key；QUEUE 仅按 Action/Context/Owner 排队。当前 HEAD CI 尚待验证。
+
+
+### 1.4.1 Phase 7 — Progress 与 Tooltip 独立控件（main，2026-12-12）
+
+- 新增 `ActionProgressIndicator`：支持 indeterminate 与 determinate 两种状态；对进度值进行有限性及 0..1 范围校验；提供标签、辅助说明、百分比展示与 ProgressBarRangeInfo/stateDescription 无障碍语义。组件只渲染输入快照，不拥有任务或取消生命周期。
+- 新增 `ActionTooltip`：基于 Material3 `TooltipBox`/`PlainTooltip`，支持调用方提供 TooltipState 协调键盘/宿主状态；默认 TooltipState 为 Composition-scoped。
+- 新增对应 Android instrumentation tests，并将两项组件及其测试路径登记进 `ActionComponentCatalog.standard()`。
+- 修改/新增：`ActionProgressIndicator.kt`、`ActionTooltip.kt`、两个组件测试、`ActionComponentCatalog.kt`、`ComponentCatalogTest.kt`。
+- 本轮组件源码与测试已提交；最新 Actions Core Validation #504 只验证此前 HEAD，尚不包含本轮新增文件。当前 HEAD 必须等待后续 CI。
