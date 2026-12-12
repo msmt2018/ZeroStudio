@@ -124,7 +124,11 @@ class EditorRendererCoreTest {
     assertNull(scheduler.consumePendingInvalidation())
   }
 
-  private fun frame(\n    lines: List<EditorDrawLine>,\n    carets: List<EditorCaretGeometry> = emptyList(),\n    decorations: List<EditorDecorationGeometry> = emptyList(),\n  ) = EditorDrawFrame(
+  private fun frame(
+    lines: List<EditorDrawLine>,
+    carets: List<EditorCaretGeometry> = emptyList(),
+    decorations: List<EditorDecorationGeometry> = emptyList(),
+  ) = EditorDrawFrame(
     documentVersion = DocumentVersion(1),
     visibleRange = range(0, 3),
     viewportWidthPx = 320f,
@@ -138,6 +142,8 @@ class EditorRendererCoreTest {
     gutterMarkerRadiusPx = 4f,
     gutterMarkerGapPx = 3f,
     lines = lines,
+    carets = carets,
+    decorations = decorations,
   )
 
   private fun range(start: Long, end: Long) =
