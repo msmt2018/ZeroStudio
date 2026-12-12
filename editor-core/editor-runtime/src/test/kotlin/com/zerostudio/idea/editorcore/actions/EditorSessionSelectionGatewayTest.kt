@@ -207,6 +207,12 @@ class EditorSessionSelectionGatewayTest {
       }
 
       assertEquals(7, runtime.actions.actionSnapshots.value.actions.size)
+      checkNotNull(runtime.actions.actionSnapshots.value[ActionId("ide.editor.history.undo")]) {
+        "Undo action was not registered"
+      }
+      checkNotNull(runtime.actions.actionSnapshots.value[ActionId("ide.editor.history.redo")]) {
+        "Redo action was not registered"
+      }
       checkNotNull(runtime.actions.actionSnapshots.value[ActionId("ide.editor.code.text.copy")]) {
         "Copy action was not registered"
       }
