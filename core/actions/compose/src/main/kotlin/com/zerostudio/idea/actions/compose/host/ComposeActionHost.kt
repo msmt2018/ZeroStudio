@@ -18,13 +18,12 @@ import com.zerostudio.idea.actions.core.execution.ActionSource
 import com.zerostudio.idea.actions.core.model.ActionDefinition
 import com.zerostudio.idea.actions.core.model.ActionId
 import com.zerostudio.idea.actions.core.runtime.ActionRuntime
-import com.zerostudio.idea.actions.core.state.ActionState
 import com.zerostudio.idea.actions.core.task.ActionTaskOwner
 import com.zerostudio.idea.actions.core.tree.ActionTreeDefinition
 import com.zerostudio.idea.actions.core.tree.ActionTreeSnapshot
 import com.zerostudio.idea.actions.core.tree.ResolvedActionTreeNode
-import kotlinx.coroutines.CancellationException
 import java.util.ArrayDeque
+import kotlinx.coroutines.CancellationException
 
 /**
  * Binds one resolved ActionTree to an explicit host-owned runtime and task owner.
