@@ -198,9 +198,13 @@ class TextLayoutEngine(
           y = bottom
         } else {
           var fragmentIndex = 0
+          val logicalLineTopPx = y
+          val noWrapPositioner = if (constraints.wordWrap) null else NoWrapFragmentPositioner()
+          val firstLogicalLineRow = rows.size
           for (segment in segments) {
             coroutineContext.ensureActive()
-            if (rows.size >= MAX_VIEWPORT_VISUAL_LINES || y >= constraints.heightPx) {
+            if (rows.size >= MAX_VIEWPORT_VISUAL_LINES ||
+              (constraints.wordWrap && y >= constraints.heightPx)) {
               stoppedAtViewport = true
               break
             }
@@ -212,8 +216,9 @@ class TextLayoutEngine(
               segmentText = segmentText,
               style = style,
               constraints = constraints,
-              topOffsetPx = y,
+              topOffsetPx = if (constraints.wordWrap) y else logicalLineTopPx,
               firstFragmentIndex = fragmentIndex,
+              noWrapPositioner = noWrapPositioner,
             )
             val segmentCaretStops = segmentRows.fold(0) { count, row ->
               Math.addExact(count, row.caretStops.size)
@@ -228,14 +233,28 @@ class TextLayoutEngine(
                 break
               }
               rows += row
-              y = maxOf(y, row.bottomPx)
-              contentWidth = maxOf(
-                contentWidth,
-                row.runs.maxOfOrNull { maxOf(it.xStartPx, it.xEndPx) } ?: 0f,
-              )
+              if (constraints.wordWrap) {
+                y = maxOf(y, row.bottomPx)
+                contentWidth = maxOf(
+                  contentWidth,
+                  row.runs.maxOfOrNull { maxOf(it.xStartPx, it.xEndPx) } ?: 0f,
+                )
+              }
               fragmentIndex++
             }
             if (stoppedAtViewport) break
+          }
+          if (!constraints.wordWrap && rows.size > firstLogicalLineRow) {
+            val positioner = checkNotNull(noWrapPositioner)
+            val normalizationOffsetPx = positioner.normalizationOffsetPx
+            for (rowIndex in firstLogicalLineRow until rows.size) {
+              rows[rowIndex] = rows[rowIndex].translatedHorizontally(normalizationOffsetPx)
+            }
+            contentWidth = maxOf(contentWidth, positioner.contentWidthPx)
+            y = maxOf(
+              y,
+              rows.subList(firstLogicalLineRow, rows.size).maxOf { it.bottomPx },
+            )
           }
         }
       }
@@ -269,6 +288,7 @@ class TextLayoutEngine(
     constraints: EditorLayoutConstraints,
     topOffsetPx: Float,
     firstFragmentIndex: Int,
+    noWrapPositioner: NoWrapFragmentPositioner?,
   ): List<VisualLineLayout> {
     val contextStart = segment.contextStartUtf16
     val coreStart = segment.coreStartUtf16
@@ -292,6 +312,21 @@ class TextLayoutEngine(
         TextCoordinate(logicalLine, coreEnd, TextCoordinateEncoding.UTF16),
       )
       val baseline = topOffsetPx + layout.getLineBaseline(0)
+      val paragraphOrigin = when (shaped.bidi.paragraphDirection) {
+        BidiRunDirection.LTR -> layout.getLineLeft(0)
+        BidiRunDirection.RTL -> layout.getLineRight(0)
+      }
+      val coreStartX = paragraphOrigin + layout.getHorizontalPosition(
+        segment.coreStartInContext,
+        usePrimaryDirection = true,
+      )
+      val coreEndX = paragraphOrigin + layout.getHorizontalPosition(
+        segment.coreEndInContext,
+        usePrimaryDirection = true,
+      )
+      val fragmentTranslationPx = checkNotNull(noWrapPositioner) {
+        "No-wrap segment geometry requires a logical-line fragment positioner"
+      }.place(coreStartX, coreEndX)
       val caretStops = buildCaretStops(
         snapshot = snapshot,
         logicalLine = logicalLine,
@@ -302,6 +337,7 @@ class TextLayoutEngine(
         rangeStartUtf16 = coreStart,
         rangeEndUtf16 = coreEnd,
         horizontalScrollPx = constraints.horizontalScrollPx,
+        horizontalOffsetPx = fragmentTranslationPx,
       )
       val runs = shaped.bidi.logicalRuns
         .filter { it.startUtf16 < coreEnd && it.endUtf16 > coreStart }
@@ -317,8 +353,10 @@ class TextLayoutEngine(
           val rtl = run.direction == BidiRunDirection.RTL
           TextRunLayout(
             range = TextRange(byteStart, byteEnd),
-            xStartPx = (if (rtl) run.rightPx else run.leftPx) - constraints.horizontalScrollPx,
-            xEndPx = (if (rtl) run.leftPx else run.rightPx) - constraints.horizontalScrollPx,
+            xStartPx = (if (rtl) run.rightPx else run.leftPx) +
+              fragmentTranslationPx - constraints.horizontalScrollPx,
+            xEndPx = (if (rtl) run.leftPx else run.rightPx) +
+              fragmentTranslationPx - constraints.horizontalScrollPx,
             baselinePx = baseline,
           )
         }
@@ -428,6 +466,22 @@ class TextLayoutEngine(
     return result
   }
 
+  private fun VisualLineLayout.translatedHorizontally(offsetPx: Float): VisualLineLayout {
+    require(offsetPx.isFinite())
+    if (offsetPx == 0f) return this
+    return copy(
+      runs = runs.map { run ->
+        run.copy(
+          xStartPx = run.xStartPx + offsetPx,
+          xEndPx = run.xEndPx + offsetPx,
+        )
+      },
+      caretStops = caretStops.map { stop ->
+        stop.copy(xPx = stop.xPx + offsetPx)
+      },
+    )
+  }
+
   override fun hitTest(
     layout: EditorLayoutSnapshot,
     xPx: Float,
@@ -461,6 +515,7 @@ class TextLayoutEngine(
     rangeStartUtf16: Long,
     rangeEndUtf16: Long,
     horizontalScrollPx: Float,
+    horizontalOffsetPx: Float = 0f,
   ): List<TextCaretStopLayout> {
     require(rangeStartUtf16 <= rangeEndUtf16)
     val graphemes = GraphemeLayoutIndex(windowStartUtf16, text)
@@ -479,7 +534,7 @@ class TextLayoutEngine(
       if (text.isEmpty()) {
         result += TextCaretStopLayout(
           offset = documentOffset,
-          xPx = origin - horizontalScrollPx,
+          xPx = origin + horizontalOffsetPx - horizontalScrollPx,
           affinity = HitTestAffinity.AFTER,
         )
         continue
@@ -499,7 +554,7 @@ class TextLayoutEngine(
         origin + layout.getHorizontalPosition(
           localOffset,
           beforeDirection == paragraphDirection,
-        ) - horizontalScrollPx
+        ) + horizontalOffsetPx - horizontalScrollPx
       } else {
         null
       }
@@ -507,7 +562,7 @@ class TextLayoutEngine(
         origin + layout.getHorizontalPosition(
           localOffset,
           afterDirection == paragraphDirection,
-        ) - horizontalScrollPx
+        ) + horizontalOffsetPx - horizontalScrollPx
       } else {
         null
       }

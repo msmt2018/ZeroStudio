@@ -156,6 +156,50 @@ class TextLayoutEngineComposeTest {
   }
 
   @Test
+  fun keepsNoWrapLongLineFragmentsOnOneVisualRowAndJoinsMeasuredCoreBoundaries() {
+    installTextMeasurer()
+    val source = "x".repeat(24 * 1024)
+    val snapshot = AsciiDocumentSnapshot(source)
+    val engine = engine()
+
+    composeRule.runOnIdle {
+      val result = runBlocking {
+        engine.layout(
+          snapshot,
+          TextRange(TextOffset(0), TextOffset(source.length.toLong())),
+          constraints(wordWrap = false),
+        )
+      }
+
+      assertEquals(2, result.visualLines.size)
+      val first = result.visualLines[0]
+      val second = result.visualLines[1]
+      assertEquals(first.logicalLine, second.logicalLine)
+      assertEquals(0, first.fragmentIndex)
+      assertEquals(1, second.fragmentIndex)
+      assertEquals(first.topPx, second.topPx, 0f)
+      assertEquals(first.bottomPx, second.bottomPx, 0f)
+      assertEquals(first.documentRange.end, second.documentRange.start)
+      assertTrue(result.contentWidthPx > 320f)
+
+      val seamOffset = first.documentRange.end
+      val firstSeam = first.caretStops.first { it.offset == seamOffset }
+      val secondSeam = second.caretStops.first { it.offset == seamOffset }
+      assertEquals(firstSeam.xPx, secondSeam.xPx, 1f)
+
+      val target = second.caretStops.first { it.offset.byteOffset > seamOffset.byteOffset }
+      val hit = engine.hitTest(
+        result,
+        target.xPx,
+        (first.topPx + first.bottomPx) / 2f,
+      )
+      assertEquals(target.offset, hit?.offset)
+      assertEquals(1, hit?.visualLineIndex)
+    }
+    snapshot.close()
+  }
+
+  @Test
   fun segmentsLongLogicalLineWithoutReadingBeyondTheRequestedWindow() {
     installTextMeasurer()
     val source = "x".repeat(24 * 1024)

@@ -22,16 +22,30 @@ class TextHitTester {
     yPx: Float,
   ): EditorHitTestResult? {
     if (!xPx.isFinite() || !yPx.isFinite()) return null
-    val lineIndex = findVisualLine(layout, yPx) ?: return null
-    val stops = layout.visualLines[lineIndex].caretStops
-    val nearest = stops.minWithOrNull(
-      compareBy<TextCaretStopLayout> { abs(xPx - it.xPx) }
-        .thenBy { if (it.affinity == HitTestAffinity.AFTER) 0 else 1 },
-    ) ?: return null
+    val lineRange = findVisualLineGroup(layout, yPx) ?: return null
+    var nearest: TextCaretStopLayout? = null
+    var nearestLineIndex = lineRange.first
+    var nearestDistance = Float.POSITIVE_INFINITY
+    for (lineIndex in lineRange) {
+      val candidate = layout.visualLines[lineIndex].caretStops.minWithOrNull(
+        compareBy<TextCaretStopLayout> { abs(xPx - it.xPx) }
+          .thenBy { if (it.affinity == HitTestAffinity.AFTER) 0 else 1 },
+      ) ?: continue
+      val distance = abs(xPx - candidate.xPx)
+      if (distance < nearestDistance ||
+        (distance == nearestDistance &&
+          candidate.affinity == HitTestAffinity.AFTER &&
+          nearest?.affinity != HitTestAffinity.AFTER)) {
+        nearest = candidate
+        nearestLineIndex = lineIndex
+        nearestDistance = distance
+      }
+    }
+    val resolved = nearest ?: return null
     return EditorHitTestResult(
-      offset = nearest.offset,
-      affinity = nearest.affinity,
-      visualLineIndex = lineIndex,
+      offset = resolved.offset,
+      affinity = resolved.affinity,
+      visualLineIndex = nearestLineIndex,
     )
   }
 
@@ -59,24 +73,46 @@ class TextHitTester {
     return fallback
   }
 
-  private fun findVisualLine(
+  /**
+   * Returns every fragment sharing one visual line box. No-wrap long logical lines are
+   * represented by horizontally adjacent fragments with identical top/bottom geometry.
+   */
+  private fun findVisualLineGroup(
     layout: EditorLayoutSnapshot,
     yPx: Float,
-  ): Int? {
+  ): IntRange? {
     val lines = layout.visualLines
+    if (lines.isEmpty()) return null
+
+    // Find the first row whose bottom edge is below the pointer. Rows belonging to one
+    // unwrapped logical line share the same vertical interval and are expanded as a group.
     var low = 0
-    var high = lines.lastIndex
-    while (low <= high) {
+    var high = lines.size
+    while (low < high) {
       val middle = (low + high) ushr 1
-      val line = lines[middle]
-      when {
-        yPx < line.topPx -> high = middle - 1
-        yPx >= line.bottomPx -> low = middle + 1
-        else -> return middle
-      }
+      if (lines[middle].bottomPx <= yPx) low = middle + 1 else high = middle
     }
-    // Treat the final row's bottom edge as part of the final row, not as outside the viewport.
-    val last = lines.lastOrNull() ?: return null
-    return if (yPx == last.bottomPx) lines.lastIndex else null
+
+    val first = when {
+      low < lines.size && yPx >= lines[low].topPx -> low
+      yPx == lines.last().bottomPx -> {
+        var index = lines.lastIndex
+        while (index > 0 &&
+          lines[index - 1].topPx == lines.last().topPx &&
+          lines[index - 1].bottomPx == lines.last().bottomPx) {
+          index--
+        }
+        return index..lines.lastIndex
+      }
+      else -> return null
+    }
+    val target = lines[first]
+    var last = first
+    while (last + 1 < lines.size &&
+      lines[last + 1].topPx == target.topPx &&
+      lines[last + 1].bottomPx == target.bottomPx) {
+      last++
+    }
+    return first..last
   }
 }
