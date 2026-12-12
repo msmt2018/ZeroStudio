@@ -192,8 +192,6 @@ include(
     ":editor-core:editor-language-ats",
     ":editor-core:editor-layout",
     ":editor-core:editor-lsp",
-    ":editor-core:editor-lsp-client",
-    ":editor-core:editor-lsp-model",
     ":editor-core:editor-model",
     ":editor-core:editor-rendering",
     ":editor-core:editor-search",
