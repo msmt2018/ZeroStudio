@@ -75,6 +75,19 @@ class LayoutInvalidationPlannerTest {
   }
 
   @Test
+  fun oversizedChangeBatchForcesFullViewportRelayout() {
+    val changes = List(LayoutInvalidationPlanner.MAX_CHANGED_RANGES + 1) { range(200, 210) }
+    val plan = planner.plan(snapshot(), DocumentVersion(2), changes)
+    assertEquals(range(100, 500), plan.invalidatedRange)
+    assertEquals(LayoutInvalidationReason.TOO_MANY_CHANGED_RANGES, plan.reason)
+  }
+
+  @Test(expected = IllegalArgumentException::class)
+  fun rejectsVersionRegression() {
+    planner.plan(snapshot(), DocumentVersion(0), emptyList())
+  }
+
+  @Test
   fun changeRangesWithSameVersionAreTreatedAsInconsistent() {
     val plan = planner.plan(snapshot(), DocumentVersion(1), listOf(range(200, 210)))
     assertEquals(range(100, 500), plan.invalidatedRange)
