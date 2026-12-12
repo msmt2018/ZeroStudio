@@ -36,6 +36,8 @@ sealed interface PagedDocumentEngineState {
     val documentId: DocumentId,
     val version: DocumentVersion,
     val requestedRange: TextRange,
+    val byteLength: Long,
+    val lineCount: Long,
     val previousVisibleRange: TextRange?,
     override val generation: Long,
   ) : PagedDocumentEngineState
