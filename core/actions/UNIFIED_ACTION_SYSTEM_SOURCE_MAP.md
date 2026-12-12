@@ -718,9 +718,27 @@ ActionTreeDefinition ----------> ActionTreeResolver
 |---|---|---|
 | `editor-core/editor-runtime/.../actions/EditorActionContextFactory.kt` | 从同一版本的 DocumentSnapshot / EditorState 捕获不可变 ActionContext；有界重试；只携带文档元数据和主光标方向性端点 | 已实现；JVM 测试源码已存在 |
 | `editor-core/editor-runtime/.../actions/EditorSessionSelectionGateway.kt` | 每次操作通过 session ID 解析真实 EditorSession；重新验证 document ID/version/length/lineCount/read-only/主光标选区；实现 Select All / Clear Selection | 已实现；JVM 测试源码已存在 |
-| `editor-core/editor-runtime/.../actions/EditorActionRuntime.kt` | 真实 Editor Runtime composition root；统一创建 ActionRuntime 并注册 Selection Provider；按 session ID 管理会话句柄；串行关闭 Provider、Runtime 与会话 Owner | 本批新增；CI 待验证 |
+| `editor-core/editor-runtime/.../actions/EditorActionRuntime.kt` | 真实 Editor Runtime composition root；统一创建 ActionRuntime 并注册 Clipboard + Selection Provider；按 session ID 管理会话句柄；串行关闭 Provider、Runtime 与会话 Owner | 本批扩展；CI 待验证 |
 | `editor-core/editor-runtime/.../actions/EditorActionSessionHandle.kt` | 每个 EditorSession 独立的 ActionTaskOwner、单调递增 ContextRevision、Loading/Ready/Failed StateFlow Context 发布、固定长度 SHA-256 全 EditorState 指纹和 detach 生命周期 | 本批新增；CI 待验证 |
 | `editor-core/editor-runtime/.../actions/EditorSessionSelectionGatewayTest.kt` | Selection Gateway 与 Runtime Provider 注册、上下文发布、重复 session ID、owner 关闭和次级光标选区测试 | 已扩展；CI 待验证 |
 | `editor-core/editor-runtime/build.gradle.kts` | 暴露 Editor API 与 Actions Core；Android Coroutine dispatcher 依赖 | 已接线 |
 
-边界：该 composition root 当前仅注册 EditorSelectionActionProvider。Clipboard Gateway/Provider、Editor Runtime 在 `:editor-core:editor-core` 的实际 Compose Host 装配、树定义与 Renderer 消费，以及 Sora widget 到 EditorSession 的正式绑定仍未完成。历史 `editor/impl/EditorActionRuntime` 不属于本实现，也未被复用。
+边界：该 composition root 当前已注册 EditorSelectionActionProvider 与 EditorTextClipboardActionProvider。Compose Editor Host 的实际 Runtime/Tree/Renderer 装配、Sora widget 到 EditorSession 的正式绑定、旧业务调用链直接迁移仍未完成。历史 `editor/impl/EditorActionRuntime` 不属于本实现，也未被复用。
+
+
+## 1.6 Editor Session Clipboard Gateway（PR #632）
+
+| 实际文件 | 职责 | 状态 |
+|---|---|---|
+| `editor-core/editor-runtime/.../actions/EditorActionSessionContextResolver.kt` | 统一验证 session ID、Context ID/Revision、Document ID/version/byteLength/lineCount/read-only、主光标方向性选择和完整 EditorState SHA-256 指纹；返回显式拥有 DocumentSnapshot lease 的对象 | 新增；CI 待验证 |
+| `editor-core/editor-runtime/.../actions/EditorClipboardPort.kt` | Host-owned suspend plain-text clipboard port；Core Runtime 不持有 Android Context/ClipboardManager | 新增；CI 待验证 |
+| `editor-core/editor-runtime/.../actions/EditorSessionClipboardGateway.kt` | Copy/Cut/Paste；多光标 selection coalesce；按 UTF-8 byte range 有界读取；1 MiB 默认/16 MiB 上限；Cut/Paste 经 AdvancedEditorCommand.ReplaceSelections 提交 | 新增；JVM 测试源码已添加 |
+| `editor-core/editor-runtime/.../actions/EditorSessionSelectionGateway.kt` | 复用统一 Context Resolver；Select All / Clear Selection 在 mutation 前再次验证 Context | 重构；原有 JVM 测试需复验 |
+| `editor-core/editor-runtime/.../actions/EditorActionRuntime.kt` | 注册 Clipboard + Selection 两个正式 Provider；关闭时按逆注册顺序释放 Provider | 已接线；CI 待验证 |
+| `editor-core/editor-runtime/.../actions/EditorSessionClipboardGatewayTest.kt` | 多光标 Copy/Cut、事务命令、Paste、只读、过大文本、stale Context、非法 UTF-16 和取消传播测试 | 新增；CI 待验证 |
+| `editor-core/editor-core/.../clipboard/AndroidEditorClipboardPort.kt` | application-scoped Android ClipboardManager 实现；主线程访问；只读取 text/plain，不将 URI/Intent/HTML-only 强制转换为文本 | 新增；instrumentation 待执行 |
+| `editor-core/editor-core/.../clipboard/AndroidEditorClipboardPortTest.kt` | Android plain-text 读写、多条目顺序和非文本 payload 拒绝测试 | 新增；instrumentation 待执行 |
+
+**安全与资源边界：** Clipboard Gateway 只从同一版本的 DocumentSnapshot 读取被选中范围，不调用 document-wide text API；所有读取受最大字节数限制。Cut 先成功写入剪贴板，再提交 session 的 selection-replacement command，避免 clipboard 写入失败导致文档文本丢失。命令结果仍由 EditorSession/Document transaction pipeline 决定。Snapshot lease 在所有正常、失败和取消路径关闭。
+
+**尚未完成：** 当前 Editor Host 尚未装配 AndroidEditorClipboardPort、EditorActionRuntime、ComposeActionHost 和真实 ActionTree；Sora/旧业务调用链尚未迁移。此批不构成 Phase 8 或 Phase 9 验收。
