@@ -15,6 +15,7 @@ import org.junit.Test
 
 class FlowExtensionsTest {
   private data class Signal(val value: Int) : Event
+  private data class OtherSignal(val value: String) : Event
 
   @Test
   fun envelopeOperatorsPreserveIdentityAndApplyPayloadAndScopeFilters() = runBlocking {
@@ -75,6 +76,23 @@ class FlowExtensionsTest {
       topic,
       EventEnvelope(topic.id, metadata, event),
     )
+  }
+
+  @Test
+  fun validationRejectsRuntimePayloadClassMismatchAcrossErasedGenericBoundary() {
+    val signalTopic = EventTopic.of<Signal>("test.runtime-payload")
+    @Suppress("UNCHECKED_CAST")
+    val erasedTopic = signalTopic as EventTopic<Event>
+    val metadata = EventMetadata(
+      source = "flow-event-core-test",
+      scopeId = ScopeId("project:runtime-payload"),
+    )
+
+    val failure = assertThrows(IllegalArgumentException::class.java) {
+      EventValidation.validate(erasedTopic, OtherSignal("wrong payload"), metadata)
+    }
+
+    assertEquals(true, failure.message.orEmpty().contains("does not match topic"))
   }
 
   private fun envelope(
