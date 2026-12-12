@@ -33,6 +33,10 @@ dependencies {
   api(libs.androidx.nav.fragment)
   api(libs.androidx.nav.ui)
 
+  // Unified Actions API: expose the platform-neutral contracts and Compose Material3 renderer.
+  api(projects.core.actions.core)
+  api(projects.core.actions.compose)
+
   implementation(projects.core.common)
   implementation(projects.core.resources)
   implementation(projects.editorCore.soraEditor)
