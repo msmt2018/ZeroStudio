@@ -418,7 +418,7 @@ The fifth renderer slice adds bounded reuse of Compose paragraph measurements:
 - `layout/GlyphRunShaper.kt` measures one already-bounded visible line segment through a single Compose `TextMeasurer` paragraph call. It enforces a 16 Ki UTF-16-unit segment limit, rejects paragraph separators, and returns the shaped `TextLayoutResult` plus version-independent window geometry.
 - `layout/BidiResolver.kt` reads Compose's resolved paragraph/run directions and horizontal caret positions from that exact result. It returns immutable logical-order and visual-order runs with absolute Long UTF-16 window offsets.
 - Compose remains authoritative for the Unicode Bidirectional Algorithm, glyph shaping, contextual Arabic shaping, font fallback and ligatures. The implementation deliberately does not measure each directional run separately.
-- Android instrumentation source covers mixed LTR/RTL text, absolute offsets, full-paragraph cache reuse, and rejection of oversized or multi-paragraph input. Instrumentation execution, supported-device Unicode conformance and viewport/layout integration remain pending.
+- Android instrumentation source covers mixed LTR/RTL text, absolute offsets, full-paragraph cache reuse, and rejection of oversized, multi-paragraph or surrogate-splitting windows. The editor-core validation workflow now compiles `:editor-core:editor-presentation:compileDebugAndroidTestKotlin`; actual instrumentation execution, supported-device Unicode conformance and viewport/layout integration remain pending.
 - Status: SOURCE / INSTRUMENTATION SOURCE; WIRED, BUILD, UNIT_TEST, INSTRUMENTED, DEVICE and PERF are not inferred from source presence.
 
 #### 15.4.6 Bounded grapheme boundary index
