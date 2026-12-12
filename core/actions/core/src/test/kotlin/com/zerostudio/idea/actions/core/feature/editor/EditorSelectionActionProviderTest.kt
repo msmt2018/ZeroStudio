@@ -109,7 +109,7 @@ class EditorSelectionActionProviderTest {
   }
 
   @Test
-  fun readOnlyDocumentCanStillClearSelectionWhenHostAllowsIt() = runBlocking {
+  fun clearSelectionRemainsAvailableWhenHostAllowsSelectionChanges() = runBlocking {
     val gateway = FakeGateway(
       snapshot = EditorSelectionSnapshot(
         editorAvailable = true,
