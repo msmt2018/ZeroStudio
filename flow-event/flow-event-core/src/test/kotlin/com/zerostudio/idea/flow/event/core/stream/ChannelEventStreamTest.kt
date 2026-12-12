@@ -23,6 +23,7 @@ class ChannelEventStreamTest {
     val values = setOf(withTimeout(2_000) { first.await() }, withTimeout(2_000) { second.await() })
     assertEquals(setOf(10, 20), values)
     stream.close()
+    Unit
   }
 
   @Test
