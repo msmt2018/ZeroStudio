@@ -35,8 +35,8 @@ public object EventValidation {
     require(topic.id.isNotBlank()) { "Topic id must not be blank" }
     require(topic.schemaVersion > 0) { "Topic schemaVersion must be positive" }
     require(metadata.schemaVersion == topic.schemaVersion) {
-      "Metadata schema version ${metadata.schemaVersion} does not match topic '${topic.id}' " +
-        "schema version ${topic.schemaVersion}"
+      "Metadata schemaVersion ${metadata.schemaVersion} does not match topic '${topic.id}' " +
+        "schemaVersion ${topic.schemaVersion}"
     }
   }
 
