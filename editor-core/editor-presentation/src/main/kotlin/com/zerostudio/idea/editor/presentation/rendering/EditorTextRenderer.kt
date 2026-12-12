@@ -20,10 +20,22 @@ import androidx.compose.ui.geometry.Offset
  */
 class EditorTextRenderer(
   private val layoutCache: EditorTextLayoutCache = EditorTextLayoutCache(),
+  private val fontMetricsCache: FontMetricsCache = FontMetricsCache(),
 ) {
   fun clearLayoutCache() = layoutCache.clear()
 
   fun layoutCacheStatistics(): EditorTextLayoutCacheStatistics = layoutCache.statistics()
+
+  fun measureFontMetrics(
+    textMeasurer: TextMeasurer,
+    style: TextStyle,
+    density: androidx.compose.ui.unit.Density,
+    layoutDirection: androidx.compose.ui.unit.LayoutDirection,
+  ): EditorFontMetrics = fontMetricsCache.measure(textMeasurer, style, density, layoutDirection)
+
+  fun clearFontMetricsCache() = fontMetricsCache.clear()
+
+  fun fontMetricsCacheStatistics(): FontMetricsCacheStatistics = fontMetricsCache.statistics()
 
   fun DrawScope.draw(frame: EditorDrawFrame, textMeasurer: TextMeasurer) {
     val clipRight = frame.viewportWidthPx.coerceAtMost(size.width)
@@ -79,6 +91,18 @@ class EditorSurfaceRenderer(
 
   fun textLayoutCacheStatistics(): EditorTextLayoutCacheStatistics =
     textRenderer.layoutCacheStatistics()
+
+  fun measureFontMetrics(
+    textMeasurer: TextMeasurer,
+    style: TextStyle,
+    density: androidx.compose.ui.unit.Density,
+    layoutDirection: androidx.compose.ui.unit.LayoutDirection,
+  ): EditorFontMetrics = textRenderer.measureFontMetrics(textMeasurer, style, density, layoutDirection)
+
+  fun clearFontMetricsCache() = textRenderer.clearFontMetricsCache()
+
+  fun fontMetricsCacheStatistics(): FontMetricsCacheStatistics =
+    textRenderer.fontMetricsCacheStatistics()
 
   fun DrawScope.draw(frame: EditorDrawFrame, textMeasurer: TextMeasurer) {
     val clipRight = frame.viewportWidthPx.coerceAtMost(size.width)
