@@ -10,9 +10,13 @@ excluded from all application runtime dependency graphs.
 - `SubscriptionRegistryBenchmark.registerAndUnregister`: registration, immutable snapshot
   rebuild, and idempotent lease removal at the same registry sizes.
 
-These are registry microbenchmarks. They do not measure end-to-end EventBus throughput,
-SharedFlow fan-out, consumer processing latency, Android scheduling, or device performance.
-No performance improvement is claimed until reproducible result files are collected and compared.
+The module also contains end-to-end in-memory bus benchmarks:
+
+- `InMemoryEventBusBenchmark.publishBatchAdmission`: batches 64 suspending publishes and measures bounded partition admission for 1, 8, and 32 independent collectors.
+- `InMemoryEventBusBenchmark.publishBatchAndAwaitEveryCollector`: uses the same bounded topology but waits until every collector has received every event in the batch. This measures collector receipt, not completion of arbitrary application handler work.
+- The Java JMH entry points delegate coroutine lifecycle and suspend operations to `InMemoryEventBusBenchmarkSupport.kt`. JMH annotations remain on Java classes so the standard JMH annotation processor generates benchmark metadata without a Kotlin annotation-processing plugin.
+
+These measurements include event metadata/identity creation and coroutine bridging through `runBlocking` per batch. The admission benchmark stops at publish acceptance; the receipt benchmark includes fan-out scheduling and receipt polling. They do not measure Android scheduling or device performance. No performance improvement is claimed until reproducible raw results are collected and compared.
 
 ## Run
 
@@ -32,8 +36,4 @@ collected under different runtime or machine configurations as if they were dire
 
 ## Extension criteria
 
-Add end-to-end bus benchmarks only with explicit lifecycle setup/teardown, stable subscriber
-readiness, bounded buffers, and a clear distinction between admission, collector receipt, and
-handler completion. Include single/multiple publishers, subscriber counts, scope depth, partition
-counts, backpressure, cancellation latency, and allocation profiling. Keep all benchmark-only
-dependencies out of `:flow-event:flow-event-core` and app modules.
+Extend the end-to-end suite with multi-publisher contention, multiple scope partitions and hierarchy depth, slow-consumer saturation, cancellation/shutdown latency, P50/P95/P99 sample-time runs, and allocation profiling. The current fan-out benchmark uses one exact-scope partition and one JMH worker per state; it is not yet a multi-publisher or multi-partition benchmark. Keep all benchmark-only dependencies out of `:flow-event:flow-event-core` and app modules.
