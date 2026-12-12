@@ -130,7 +130,7 @@ class EditorSessionClipboardGateway(
 
         EditorTextClipboardOperation.PASTE -> {
           if (!editable) return failure(READ_ONLY, "The current document is read-only")
-          val text = clipboard.readPlainText()
+          val text = clipboard.readPlainText(maxClipboardBytes)
             ?: return failure(CLIPBOARD_TEXT_UNAVAILABLE, "The clipboard does not contain plain text")
           val bytes = utf8ByteLength(text)
           if (bytes == null || bytes > maxClipboardBytes.toLong()) {
