@@ -8,6 +8,7 @@ import androidx.compose.ui.unit.sp
 import com.zerostudio.idea.editor.api.layout.HitTestAffinity
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
@@ -27,20 +28,24 @@ class MeasuredDisplayColumnResolverComposeTest {
   @Test
   fun resolvesTabExpansionFromMeasuredParagraphColumns() {
     installTextMeasurer()
-    val source = "alpha\tbeta"
-    val index = MeasuredDisplayColumnResolver().resolve(
+    val source = "a\tb"
+    val index = MeasuredDisplayColumnResolver(
+      tabStopCalculator = TabStopCalculator(8),
+    ).resolve(
       text = source,
       textMeasurer = textMeasurer,
       style = TextStyle(fontSize = 16.sp),
+      initialDisplayColumn = 1,
     )
 
     composeRule.runOnIdle {
-      val spaces = index.spacesAtTab(5)
-      assertEquals(0, index.columnAt(6) % TabStopCalculator.DEFAULT_TAB_WIDTH_COLUMNS)
+      val spaces = index.spacesAtTab(1)
+      assertTrue(spaces > 1)
+      assertEquals(0, index.columnAt(2) % 8)
       val mapping = TabExpansionMap.create(source, index.tabExpansions())
-      assertEquals("alpha" + " ".repeat(spaces) + "beta", mapping.expandedText)
-      assertEquals(5, mapping.toSourceOffset(5 + spaces / 2, HitTestAffinity.BEFORE))
-      assertEquals(6, mapping.toSourceOffset(5 + spaces / 2, HitTestAffinity.AFTER))
+      assertEquals("a" + " ".repeat(spaces) + "b", mapping.expandedText)
+      assertEquals(1, mapping.toSourceOffset(1 + spaces / 2, HitTestAffinity.BEFORE))
+      assertEquals(2, mapping.toSourceOffset(1 + spaces / 2, HitTestAffinity.AFTER))
     }
   }
 
