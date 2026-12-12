@@ -62,7 +62,7 @@ class EditorMinimapSampleProducer(
       val firstLine = scaledBoundary(totalLogicalLines, sampleIndex, sampleCount)
       val endLineExclusive = scaledBoundary(totalLogicalLines, sampleIndex + 1, sampleCount)
       check(endLineExclusive > firstLine)
-      val representativeLine = firstLine + (endLineExclusive - firstLine - 1L) / 2L
+      val representativeLine = firstLine + (endLineExclusive - firstLine) / 2L
 
       val lineStart = snapshot.offsetAt(
         TextCoordinate(representativeLine, 0L, TextCoordinateEncoding.UTF16),
