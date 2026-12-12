@@ -164,7 +164,9 @@ core/actions/compose/
     │       ├── ActionNavigationRail.kt
     │       ├── ActionCommandPalette.kt
     │       ├── ActionDialog.kt
-    │       └── ActionBottomSheet.kt
+    │       ├── ActionBottomSheet.kt
+    │       ├── ActionProgressIndicator.kt
+    │       └── ActionTooltip.kt
     │   ├── templates/menu/
     │   │   ├── ActionMenuTemplate.kt
     │   │   ├── StandardDropdownMenu.kt
@@ -173,9 +175,6 @@ core/actions/compose/
     │   │   ├── RadioMenu.kt
     │   │   ├── IconTextMenu.kt
     │   │   └── NestedMenu.kt
-    │   ├── components/
-    │   │   ├── ActionProgressIndicator.kt
-    │   │   └── ActionTooltip.kt
     │   └── templates/panels/
     │       └── TaskProgressPanel.kt
     └── androidTest/kotlin/com/zerostudio/idea/actions/compose/
