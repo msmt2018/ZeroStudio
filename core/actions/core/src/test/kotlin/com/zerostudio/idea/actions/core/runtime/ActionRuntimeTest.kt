@@ -59,6 +59,28 @@ class ActionRuntimeTest {
   }
 
   @Test
+  fun staleProviderLeaseCannotClearStateOwnedByANewerRegistration() {
+    val runtime = newRuntime()
+    val staleRegistration = runtime.registerProvider(TestProvider())
+
+    assertTrue(runtime.unregisterProvider(TestProvider.PROVIDER_ID))
+    val currentRegistration = runtime.registerProvider(TestProvider())
+    val contextId = ActionContextId("editor-session-1")
+    val currentState = ActionState(revision = ActionRevision(2L))
+    runtime.publishActionState(TestProvider.ACTION_ID, contextId, currentState)
+
+    staleRegistration.close()
+
+    assertFalse(currentRegistration.isClosed)
+    assertNotNull(runtime.actionSnapshots.value[TestProvider.ACTION_ID])
+    assertEquals(currentState, runtime.actionState(TestProvider.ACTION_ID, contextId))
+
+    currentRegistration.close()
+    assertNull(runtime.actionState(TestProvider.ACTION_ID, contextId))
+    runtime.close()
+  }
+
+  @Test
   fun explicitProviderRemovalClearsProviderActionState() {
     val runtime = newRuntime()
     runtime.registerProvider(TestProvider())
