@@ -4,12 +4,15 @@ import com.zerostudio.idea.editor.api.model.DocumentId
 import com.zerostudio.idea.editor.api.model.DocumentVersion
 import com.zerostudio.idea.editor.api.model.TextOffset
 import com.zerostudio.idea.editor.api.model.TextRange
+import com.zerostudio.idea.flow.event.core.delivery.DeliveryResult
+import com.zerostudio.idea.flow.event.core.internal.InMemoryEventBus
+import com.zerostudio.idea.flow.event.core.model.ScopeId
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -18,47 +21,86 @@ class EditorEventHubTest {
   private val documentId = DocumentId("document:test")
 
   @Test
-  fun publishCreatesMonotonicVersionBoundEnvelopes() = runBlocking {
-    var now = 100L
-    val hub = EditorEventHub(clockEpochMillis = { now++ })
-    val first = async(start = CoroutineStart.UNDISPATCHED) { hub.events.first() }
+  fun publishUsesFlowEventEnvelopeAndCoreSequence() = runBlocking {
+    val core = InMemoryEventBus()
+    val hub = EditorEventHub(core, core, this)
+    val scope = EditorEventScopes.document(documentId)
+    val received = async(start = CoroutineStart.UNDISPATCHED) {
+      hub.events(scope).first()
+    }
 
-    assertTrue(hub.publish(documentChanged(version = 1L)))
-    val envelope = first.await()
-    assertEquals(1L, envelope.sequence)
-    assertEquals(100L, envelope.publishedAtEpochMillis)
-    assertEquals(DocumentVersion(1L), envelope.event.documentVersion)
+    val result = hub.publish(documentChanged(1L), scope)
+    assertTrue(result is DeliveryResult.Accepted)
 
-    val second = async(start = CoroutineStart.UNDISPATCHED) { hub.events.first() }
-    assertTrue(hub.publish(documentChanged(version = 2L)))
-    assertEquals(2L, second.await().sequence)
+    val envelope = received.await()
+    assertEquals(EditorEventHub.DOMAIN_TOPIC.id, envelope.topicId)
+    assertEquals(scope, envelope.metadata.scopeId)
+    assertNotNull(envelope.metadata.sequence)
+    assertEquals(DocumentVersion(1L), envelope.payload.documentVersion)
+
     hub.close()
+    core.close()
   }
 
   @Test
-  fun documentScopedFlowExcludesOtherDocuments() = runBlocking {
-    val hub = EditorEventHub()
+  fun documentConvenienceFlowUsesStableDocumentScope() = runBlocking {
+    val core = InMemoryEventBus()
+    val hub = EditorEventHub(core, core, this)
     val otherDocument = DocumentId("document:other")
-    val scoped = async(start = CoroutineStart.UNDISPATCHED) {
+    val scope = EditorEventScopes.document(documentId)
+    val otherScope = EditorEventScopes.document(otherDocument)
+    val received = async(start = CoroutineStart.UNDISPATCHED) {
       hub.eventsFor(documentId).first()
     }
 
-    assertTrue(hub.publish(EditorDomainEvent.DocumentChanged(
-      documentId = otherDocument,
-      documentVersion = DocumentVersion(1L),
-      changedRanges = listOf(TextRange(TextOffset(0L), TextOffset(1L))),
-    )))
-    assertTrue(hub.publish(documentChanged(version = 3L)))
-    assertEquals(documentId, scoped.await().event.documentId)
+    hub.publish(documentChanged(2L, otherDocument), otherScope)
+    hub.publish(documentChanged(3L), scope)
+
+    assertEquals(documentId, received.await().payload.documentId)
     hub.close()
+    core.close()
   }
 
   @Test
-  fun closeRejectsSubsequentPublication() = runBlocking {
-    val hub = EditorEventHub()
+  fun closingEditorFacadeDoesNotCloseSharedFlowEventBus() = runBlocking {
+    val core = InMemoryEventBus()
+    val first = EditorEventHub(core, core, this)
+    val scope = ScopeId("editor:test")
+    first.close()
+
+    val second = EditorEventHub(core, core, this)
+    val received = async(start = CoroutineStart.UNDISPATCHED) {
+      second.events(scope).first()
+    }
+    val result = second.publish(documentChanged(4L), scope)
+
+    assertTrue(result is DeliveryResult.Accepted)
+    assertEquals(DocumentVersion(4L), received.await().payload.documentVersion)
+
+    second.close()
+    core.close()
+  }
+
+  @Test
+  fun metadataCannotPublishIntoADifferentScope() = runBlocking {
+    val core = InMemoryEventBus()
+    val hub = EditorEventHub(core, core, this)
+    val requestedScope = ScopeId("editor:requested")
+    val metadataScope = ScopeId("editor:metadata")
+
+    try {
+      hub.publish(
+        documentChanged(1L),
+        requestedScope,
+        EditorEventMetadata.forScope(metadataScope),
+      )
+      throw AssertionError("Expected mismatched scope validation")
+    } catch (_: IllegalArgumentException) {
+      // Expected.
+    }
+
     hub.close()
-    assertFalse(hub.tryPublish(documentChanged(version = 1L)))
-    assertFalse(hub.publish(documentChanged(version = 1L)))
+    core.close()
   }
 
   @Test
@@ -83,8 +125,11 @@ class EditorEventHubTest {
     }
   }
 
-  private fun documentChanged(version: Long) = EditorDomainEvent.DocumentChanged(
-    documentId = documentId,
+  private fun documentChanged(
+    version: Long,
+    id: DocumentId = documentId,
+  ) = EditorDomainEvent.DocumentChanged(
+    documentId = id,
     documentVersion = DocumentVersion(version),
     changedRanges = listOf(TextRange(TextOffset(0L), TextOffset(2L))),
   )
