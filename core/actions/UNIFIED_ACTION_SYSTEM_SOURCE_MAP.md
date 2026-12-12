@@ -214,9 +214,9 @@ core/actions/compose/
 |---|---|---|
 | Core JVM cleanTest/test/check | Actions Core Validation #383，merge commit `170c0cd5bfb203c3b1b6d94db58b1a1a4c43ebc2` | 通过 |
 | Compose Android 主源码/Android Test Kotlin 编译 | 同一工作流的 `Compile Material3 Compose renderer and instrumentation test sources` 步骤 | 失败：`TaskProgressPanelTest.kt` unresolved reference `assertDoesNotExist` |
-| 当前 main HEAD | `0d0fbfea7df37dc59b6c38ef6712bca1b8642e68` | 对应 Actions Core Validation #386 已排队，尚无最终结果 |
+| 当前 main HEAD（本轮文档核对基线） | `d80f0665a9bdc7a1c943f2ee45b48199339d8085` | 后续文档提交触发的 #386/#387 被更新提交取消；最后一份完整结果仍为 #383，当前 HEAD 尚无成功验证结论 |
 
-CI 详情：[Actions Core Validation #383](https://github.com/msmt2018/ZeroStudio/actions/runs/48932481565)；当前 HEAD 验证：[Actions Core Validation #386](https://github.com/msmt2018/ZeroStudio/actions/runs/48934714134)，当前为 queued。因此 Core JVM 测试可记为 #383 通过；Compose 模块不得记为编译通过，instrumentation 也尚未执行。
+CI 详情：[Actions Core Validation #383](https://github.com/msmt2018/ZeroStudio/actions/runs/48932481565)；后续文档提交触发的验证 Run #386/#387 均因同一分支有更新提交而取消。因此 Core JVM 测试可记为 #383 通过；Compose 模块不得记为编译通过，instrumentation 也尚未执行。当前 HEAD 的验证结论待最新 Run。
 
 ## 2. 目标包结构
 
