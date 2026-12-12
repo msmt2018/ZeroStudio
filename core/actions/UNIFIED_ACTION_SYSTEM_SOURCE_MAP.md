@@ -737,8 +737,11 @@ ActionTreeDefinition ----------> ActionTreeResolver
 | `editor-core/editor-runtime/.../actions/EditorActionRuntime.kt` | 注册 Clipboard + Selection 两个正式 Provider；关闭时按逆注册顺序释放 Provider | 已接线；CI 待验证 |
 | `editor-core/editor-runtime/.../actions/EditorSessionClipboardGatewayTest.kt` | 多光标 Copy/Cut、事务命令、Paste、只读、过大文本、stale Context、非法 UTF-16 和取消传播测试 | 新增；CI 待验证 |
 | `editor-core/editor-core/.../clipboard/AndroidEditorClipboardPort.kt` | application-scoped Android ClipboardManager 实现；主线程访问；只读取 text/plain，不将 URI/Intent/HTML-only 强制转换为文本 | 新增；instrumentation 待执行 |
-| `editor-core/editor-core/.../clipboard/AndroidEditorClipboardPortTest.kt` | Android plain-text 读写、多条目顺序和非文本 payload 拒绝测试 | 新增；instrumentation 待执行 |
+| `editor-core/editor-core/.../clipboard/AndroidEditorClipboardPortTest.kt` | Android plain-text 读写、多条目顺序、非文本 payload 拒绝和调用方 byte budget 测试 | 新增；instrumentation 待执行 |
 
 **安全与资源边界：** Clipboard Gateway 只从同一版本的 DocumentSnapshot 读取被选中范围，不调用 document-wide text API；所有读取受最大字节数限制。Cut 先成功写入剪贴板，再提交 session 的 selection-replacement command，避免 clipboard 写入失败导致文档文本丢失。命令结果仍由 EditorSession/Document transaction pipeline 决定。Snapshot lease 在所有正常、失败和取消路径关闭。
+
+| `editor-core/editor-core/build.gradle.kts` | 以 API 依赖暴露 Editor Runtime host contracts；注册 Android instrumentation runner 与测试依赖 | 已接线；CI 待验证 |
+| `.github/workflows/actions-core-validation.yml` | 验证 Actions Core、Compose Renderer、Editor Runtime JVM Gateway、Android Editor clipboard adapter 及 instrumentation Kotlin source compile | 已扩展；CI 待验证 |
 
 **尚未完成：** 当前 Editor Host 尚未装配 AndroidEditorClipboardPort、EditorActionRuntime、ComposeActionHost 和真实 ActionTree；Sora/旧业务调用链尚未迁移。此批不构成 Phase 8 或 Phase 9 验收。
