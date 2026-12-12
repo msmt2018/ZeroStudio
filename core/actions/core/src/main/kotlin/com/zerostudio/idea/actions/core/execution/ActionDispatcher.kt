@@ -52,6 +52,7 @@ class ActionDispatcher(
   eventBufferCapacity: Int = 128,
 ) {
   private val serialLocks: Array<Mutex>
+  private val queueLocks: Array<Mutex>
   private val limitedSemaphores: Array<Semaphore> =
     Array(ActionExecutionPolicy.LimitedParallelism.Lane.entries.size * 64) { index ->
       Semaphore(index % 64 + 1)
@@ -69,6 +70,7 @@ class ActionDispatcher(
     require(serialStripeCount > 0) { "serialStripeCount must be greater than zero" }
     require(eventBufferCapacity > 0) { "eventBufferCapacity must be greater than zero" }
     serialLocks = Array(serialStripeCount) { Mutex() }
+    queueLocks = Array(serialStripeCount) { Mutex() }
   }
 
   fun dispatch(
@@ -140,16 +142,18 @@ class ActionDispatcher(
     concurrency: ActionConcurrencyPolicy,
     timeoutMillis: Long?,
   ) {
-    val lane = buildString {
-      if (policy is ActionExecutionPolicy.Serial) append("serial:").append(policy.key)
-      if (concurrency == ActionConcurrencyPolicy.QUEUE) {
-        if (isNotEmpty()) append('|')
-        append("queue:").append(request.actionId.value)
-          .append(':').append(request.context.id.value)
-          .append(':').append(owner.id)
-      }
-    }.takeIf(String::isNotEmpty)
-    val laneLock = lane?.let { serialLocks[Math.floorMod(it.hashCode(), serialLocks.size)] }
+    // Serial is a shared execution constraint across all actions/contexts that use the
+    // same key. QUEUE is a narrower per-action/context/owner constraint. They must use
+    // independent locks; composing both keys into one lane would accidentally allow work
+    // in different contexts to bypass a shared Serial lane.
+    val serialLock = (policy as? ActionExecutionPolicy.Serial)?.let {
+      serialLocks[Math.floorMod(it.key.hashCode(), serialLocks.size)]
+    }
+    val queueLock = if (concurrency == ActionConcurrencyPolicy.QUEUE) {
+      queueLocks[Math.floorMod(key.hashCode(), queueLocks.size)]
+    } else {
+      null
+    }
     val dispatcher = dispatchers.resolve(policy)
 
     val job = owner.scope.launch(dispatcher, start = CoroutineStart.LAZY) {
@@ -205,14 +209,20 @@ class ActionDispatcher(
           if (limitedSemaphore == null) execute()
           else limitedSemaphore.withPermit { execute() }
         }
-        val executeWithLane: suspend () -> ActionResult = {
-          if (laneLock == null) executeWithLimit()
-          else laneLock.withLock { executeWithLimit() }
+        val executeWithQueue: suspend () -> ActionResult = {
+          if (queueLock == null) executeWithLimit()
+          else queueLock.withLock { executeWithLimit() }
         }
+        val executeWithSerial: suspend () -> ActionResult = {
+          if (serialLock == null) executeWithQueue()
+          else serialLock.withLock { executeWithQueue() }
+        }
+        // Every invocation acquires locks in the same order: Serial -> Queue -> permit.
+        // This keeps combined policies deadlock-free while preserving each policy's scope.
         val completed = if (timeoutMillis == null) {
-          executeWithLane()
+          executeWithSerial()
         } else {
-          withTimeout(timeoutMillis) { executeWithLane() }
+          withTimeout(timeoutMillis) { executeWithSerial() }
         }
         complete(task, completed)
       } catch (cancelled: CancellationException) {
