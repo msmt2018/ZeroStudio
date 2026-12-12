@@ -343,7 +343,7 @@ Core 中现有 `EditorTextClipboardActionProvider`（Copy/Cut/Paste）与 `Edito
 3. 依赖 `:core:actions` 的 Android 编译。
 4. App Debug/Release 构建和 R8 检查。
 
-PR #600、#612、#618、#619 已合并。当前可确认的最新 Actions Core Validation 证据为 #383（merge commit `170c0cd5bfb203c3b1b6d94db58b1a1a4c43ebc2`）：`:core:actions:core:cleanTest`、`:core:actions:core:test`、`:core:actions:core:check` 成功；Compose Android 主源码/Android Test Kotlin 编译步骤失败，错误为 `TaskProgressPanelTest.kt` unresolved reference `assertDoesNotExist`。该 Run 不是当前 HEAD 的验证。源码地图更新后的 HEAD 为 `c6491ba6d3533ce68a3b660f823d0bc910652df0`，对应 Actions Core Validation #387 已触发，当前结果需以该 Run 的 Job/Step 最终状态为准。
+PR #600、#612、#618、#619 已合并。当前可确认的最新 Actions Core Validation 证据为 #383（merge commit `170c0cd5bfb203c3b1b6d94db58b1a1a4c43ebc2`）：`:core:actions:core:cleanTest`、`:core:actions:core:test`、`:core:actions:core:check` 成功；Compose Android 主源码/Android Test Kotlin 编译步骤失败，错误为 `TaskProgressPanelTest.kt` unresolved reference `assertDoesNotExist`。该 Run 不是当前 HEAD 的验证。随后文档核对提交触发的 Actions Core Validation #386/#387 均因同一分支继续产生新提交而取消；因此当前可确认的最后一份完整结果仍为 #383。不得将取消的 Run 视为通过，最新 HEAD 的验证仍待最终完成。
 
 ## 8. Material 3 Component Catalog、Templates 与 Showcase 交付
 
