@@ -828,7 +828,11 @@ Core 包含 `api`、`model`、`scope`、`stream`、`delivery`、`dispatch`、`su
 - Core Verification Run #48962877122（head `f4153022`）已通过生产与测试源码编译并执行 115 项测试，剩余 2 项关闭/背压测试失败：`InMemoryEventBusContractTest.closeReleasesPublisherSuspendedBySlowCollector` 与 `InMemoryEventBusTest.closingBusUnblocksPublisherSuspendedByFullPartitionBuffer`。此前 5 项失败中的 schema 诊断断言已通过，关闭问题仍未解决。
 - 复核发现关闭仅依赖挂起发布者选择 `closedSignal` 与 SharedFlow emission 竞速，未对分区当前正在执行的 emitter Job 建立直接的 shutdown 控制路径。已修改 `internal/InMemoryEventBus.kt`：每个分区记录唯一的 in-flight emitter（发布由 `publishMutex` 串行化）；close 先完成 close signal，再直接取消 emitter；发布端仅在确认分区已关闭时将该子任务取消转换为 `CLOSED`，调用者主动取消仍原样传播；在 emitter 完全停止前不释放 publish mutex。该变更已提交为 `d008376a`，等待最新 CI 验证。
 - `SubscriptionRegistry.forEachMatchingSuspending` 与 `InMemoryEventBus.publishInternal` 已改为直接遍历不可变路由快照，去除每次 publish 构造匹配分区临时 `ArrayList` 的分配；快照期间允许 action 挂起但不持有 Registry writer lock。新增测试覆盖挂起遍历期间并发注销时本次 dispatch 保留原快照、下一次 dispatch 采用新快照。该路径仍需压力测试验证延迟与分配表现，当前不宣称量化性能提升。
-- 当前最新分支 head 为 `d008376a`，Run #48962877122 仅验证其前一 head `f4153022`，结果失败；新 head 的完整 `:flow-event:flow-event-core:test` 与 `:flow-event:flow-event-core:check` 尚待执行。旧 Core Verification #322/#340/#344 失败记录保留为历史证据；只有最新分支 head 的所有必需任务成功，才能关闭 P1 Core 验收。
+- Run #48963716243（head `44ce8bb0`）已完成，生产源码与测试源码编译成功并执行 115 项测试，但仍有 2 项关闭/背压测试失败：`InMemoryEventBusContractTest.closeReleasesPublisherSuspendedBySlowCollector` 与 `InMemoryEventBusTest.closingBusUnblocksPublisherSuspendedByFullPartitionBuffer`。失败均为 `TimeoutCancellationException`，表明原有在 publisher 的局部 `coroutineScope` 内创建 emitter、再等待其取消完成的关闭路径仍不能保证及时退出。
+- 后续修复提交 `a065e13f`：将挂起的 SharedFlow emitter 改为由 bus 生命周期持有的 `SupervisorJob` 管理，创建 emitter 时继承发布者 dispatcher/context 但替换 caller Job；publisher 通过 close signal/emitter completion 竞速，caller cancellation 时主动取消并等待 emitter，bus close 时只发出取消、不在 publisher 路径 join emitter，避免关闭因子协程退出迟滞而阻塞。该隔离不使用 GlobalScope，所有 emitter 仍由 bus-owned Job 统一管理。
+- 提交 `f1c37684` 新增 caller cancellation 回归测试，验证挂起发布者主动取消后 partition publish mutex 被释放，tryPublish 返回真实 BUFFER_FULL 而非 PUBLISH_IN_PROGRESS。
+- 提交 `decc6b89` 补充 close 时取消整个 bus-owned emission SupervisorJob，覆盖 close 与 emitter 注册并发的窗口；close signal 先完成，再取消分区 emitter 和 bus owner。
+- 当前最新分支 head 为 `decc6b89`。上述新关闭实现与新增取消回归测试尚未获得该 head 的 GitHub Actions 验证；最新可确认 CI 仍是旧 head `44ce8bb0` 的 115 项测试、2 项失败。不得将新实现标记为通过；只有最新分支 head 的 Core test/check 成功，才能关闭 P1 Core 验收。
 
 ### 13.4 旧事件系统与迁移现状
 
@@ -840,7 +844,7 @@ Core 包含 `api`、`model`、`scope`、`stream`、`delivery`、`dispatch`、`su
 
 ### 13.5 下一步顺序
 
-1. 验证 `d008376a` 的 emitter shutdown 取消路径，确保慢消费者、满缓冲、并发 close、调用者取消和 caller-owned handler 生命周期契约全部通过；在同一 PR #631 分支重新运行完整 Core test/check。
+1. 验证 `decc6b89` 的 bus-owned emitter shutdown 取消路径，确保慢消费者、满缓冲、并发 close、调用者取消和 caller-owned handler 生命周期契约全部通过；在同一 PR #631 分支重新运行完整 Core test/check。当前可确认的 Run #48963716243 仍是旧 head `44ce8bb0` 的失败结果，不能作为新修复的验收证据。
 2. Core 全绿后继续并发 close、Channel close/cancel/drain、多分区 tryPublish 部分接纳、异常/取消竞态和长时压力测试；任何失败继续在同一 `feat/flow-event-production` 分支修复，不创建第二个分支或 PR。
 3. Core 全绿后继续 P1 的并发 close、Channel close/cancel/drain、多分区 tryPublish 部分接纳、异常/取消竞态和长时压力测试；补充基于真实吞吐、分配量、P95/P99 延迟的 benchmark，不能用估算替代测量。
 4. 完成 P0 本地全仓扫描、注解处理器/generated source 核验、生产者/订阅者逐调用点生命周期审查与构建基线。
