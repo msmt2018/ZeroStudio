@@ -1,7 +1,7 @@
 # ZeroStudio Flow Event — 全场景开发计划与源码地图
 
 > 状态：实施中（P0 审计未关闭；P1 Core 尚未完成验收）
-> 最新实施记录（2026-12-12，PR #597 最新实现提交 `663c9c4850def8142062c36f7543c40337c89af0`）：本轮按源码地图新增 `dispatch/EventDispatcher.kt`、`EventDispatchers.kt`、`EventDispatchResult.kt`，并新增 `dispatch/EventDispatchersTest.kt`。Dispatcher 仅控制 handler 并发，不切换调用者 CoroutineContext、不创建脱离结构化并发的后台 Job；每个 dispatcher 实例独立维护 Semaphore，sequential 在该实例内串行执行，concurrent 限制该实例最大并发；普通 handler Exception 显式返回失败结果，CancellationException 原样传播，Error 不吞噬。测试覆盖成功、异常、permit 释放、取消、Error 传播、并发上限和单并发串行。Core Verification #262 曾在连续推送时被取消（Checkout/JDK setup 尚未执行）；最新 head 仍待 CI。源码地图 `[x]` 表示文件存在，不代表验收通过。PR #597 保持 open；P1 仍未完成，不迁移业务。
+> 最新实施记录（2026-12-12，PR #597 当前开发分支）：已按源码地图落地 dispatch、error、util 三层。最新一轮新增 `util/EventValidation.kt`、`util/FlowExtensions.kt`，扩展 `internal/InMemoryEventBus.kt` 统一校验入口，并新增 `util/FlowExtensionsTest.kt`。Core Verification 最新 run #283（head `dcf693d`）已创建，等待执行结果；文件存在不代表 CI/压力验收通过。PR #597 保持 open；P1 仍未完成，不迁移业务。
 > 目标：为 ZeroStudio 建立统一、强类型、可组合、可观测、可测试的 Kotlin Flow 事件基础设施，覆盖 IDE 当前业务与未来扩展场景。
 > 约束：简单场景保持简单；复杂场景按需引入隔离、背压、顺序、持久化和恢复能力。事件系统不替代 UI 回调、Repository、数据库事务、任务执行器或 IPC。
 
@@ -422,8 +422,8 @@ error/
   [x] EventDeliveryException.kt     # payload-free 事件身份异常包装
   [x] SubscriberFailure.kt         # 不持有 payload 的不可变失败上下文
 util/
-  [ ] FlowExtensions.kt
-  [ ] EventValidation.kt
+  [x] FlowExtensions.kt          # 保持 cold/sequential；不引入 dispatcher、buffer 或 detached Job
+  [x] EventValidation.kt         # topic、payload runtime class、schemaVersion 与 envelope identity 校验
 internal/
   [x] InMemoryEventBus.kt         # Registry 层级路由；独立分区背压/序列；旧 ScopeId API 保持精确匹配
 ```
@@ -774,7 +774,7 @@ include(
 - P1 Core 已在 `feat/flow-event-p1-core-mainline` / PR #597 中建立 Kotlin/JVM 模块（PR 当前 open、非 Draft）。当前已存在类型化 EventTopic（含 schemaVersion）、Envelope/Metadata、精确 Topic/Scope 分区 SharedFlow 总线、显式投递结果、托管订阅句柄/选项/Registry、可复用 SharedEventStream，以及显式 EventScope-aware ScopedEventBus。此项表示源码实现已落入分支，不代表 P1 验收完成。
 - 本轮增加的 schema 契约：Topic ID 绑定 payload class 与 schemaVersion；publish/tryPublish 要求 EventMetadata.schemaVersion 与 Topic 一致；不同 Scope 中仍有活动 partition 时禁止同一 Topic ID 使用不同 schema。当前新增测试覆盖该约束。
 - `SubscriptionRegistry` 已接入 `InMemoryEventBus`：订阅分区按 topic/scope/match mode 注册，事件按 EventScope ancestry 最近作用域优先路由；SELF_AND_DESCENDANTS 覆盖任意深度后代，EXACT 保持隔离。新增拓扑快照按 Topic 跟踪已注册 Scope ID 的类型和 parent ID，拒绝冲突路径；注册时增加 ancestry 引用计数，最后一个引用关闭时清理。dispatch 在执行任何订阅回调前先完整校验 ancestry 拓扑，再遍历路由分区；校验直接比较快照字段，不构造临时拓扑对象，避免冲突路径导致部分回调已执行后才报错。旧 `ScopeId` API 继续仅做精确作用域匹配。
-- 当前未实现源码：util 层；dispatch 与 error 层已按源码地图落地，仍待 CI 与压力验收。`StateEventStream`、`ChannelEventStream`、`EventStreamFactory`、`EventVersion` 与 `EventOrigin` 已落入当前分支；CI #240 曾因 `ChannelEventStream.kt` 漏导入 delivery 包下的 `BufferPolicy` 而在编译阶段失败，该导入已在后续提交修正，新模型及测试也已提交，最新 head 仍待重新触发并通过 CI。已实现 `ScopedDeliveryResult.PartiallyAccepted`，明确表达 scoped tryPublish 的跨分区部分接纳；旧精确路由仍使用 `DeliveryResult`。Flow Event Core Verification #234 在提交 `17eb38b` 成功，覆盖该提交时的核心源码与测试；提交 `50cf63dc` 的 CI #240 因 `ChannelEventStream.kt` 未导入 `delivery.BufferPolicy` 而失败；该导入随后修正。head `897b7e70` 的 CI #245 编译成功但 56 tests 中 1 项失败：`EventStreamFactoryTest.stateStreamProvidesAtomicUpdatesAndReadOnlyState` 的 updateAndGet 期望值错误（执行前状态已由 getAndUpdate 从 1 更新为 2，故 updateAndGet 应返回 3 而非 2）；测试期望已在提交 `2489feb1` 修正。随后新增 `DeliveryMode.kt`、`OverflowPolicy.kt`、`BackpressurePolicy.kt` 及 `EventDeliveryPolicyTest.kt`；再新增 `ReliabilityLevel.kt`、`EventDeliveryOptions.kt` 和 `EventDeliveryOptionsTest.kt`，最新 head `e56cb770` 尚未获得 CI 结果。Editor Core API Validation 之前出现 `immutableMap` 未解析错误，是独立于 Flow Event Core 的仓库检查。当前分支与 main 比较为 132 ahead / 688 behind（diverged）；禁止盲目同步，先审查 main 变化范围并选择安全集成策略。P1 仍不得标记完成或用于旧业务迁移。
+- P1 Core 当前源码地图中的 api/model/scope/stream/delivery/dispatch/subscription/error/util/internal 文件均已落地；源码存在不等于功能验收。当前主要缺口转为并发取消/关闭竞态、错误边界组合、长时压力、性能基线及 P0 审计残项。`StateEventStream`、`ChannelEventStream`、`EventStreamFactory`、`EventVersion` 与 `EventOrigin` 已落入当前分支；CI #240 曾因 `ChannelEventStream.kt` 漏导入 delivery 包下的 `BufferPolicy` 而在编译阶段失败，该导入已在后续提交修正，新模型及测试也已提交，最新 head 仍待重新触发并通过 CI。已实现 `ScopedDeliveryResult.PartiallyAccepted`，明确表达 scoped tryPublish 的跨分区部分接纳；旧精确路由仍使用 `DeliveryResult`。Flow Event Core Verification #234 在提交 `17eb38b` 成功，覆盖该提交时的核心源码与测试；提交 `50cf63dc` 的 CI #240 因 `ChannelEventStream.kt` 未导入 `delivery.BufferPolicy` 而失败；该导入随后修正。head `897b7e70` 的 CI #245 编译成功但 56 tests 中 1 项失败：`EventStreamFactoryTest.stateStreamProvidesAtomicUpdatesAndReadOnlyState` 的 updateAndGet 期望值错误（执行前状态已由 getAndUpdate 从 1 更新为 2，故 updateAndGet 应返回 3 而非 2）；测试期望已在提交 `2489feb1` 修正。随后新增 `DeliveryMode.kt`、`OverflowPolicy.kt`、`BackpressurePolicy.kt` 及 `EventDeliveryPolicyTest.kt`；再新增 `ReliabilityLevel.kt`、`EventDeliveryOptions.kt` 和 `EventDeliveryOptionsTest.kt`，最新 head `e56cb770` 尚未获得 CI 结果。Editor Core API Validation 之前出现 `immutableMap` 未解析错误，是独立于 Flow Event Core 的仓库检查。当前分支与 main 比较为 132 ahead / 688 behind（diverged）；禁止盲目同步，先审查 main 变化范围并选择安全集成策略。P1 仍不得标记完成或用于旧业务迁移。
 - 旧 Greenrobot EventBus、Sora EventManager、ChatAI AppEventBus、ProjectFlowBus 和各专用 Listener/Flow 均未迁移或删除。
 
 本轮 P1 delivery 实施记录（2026-12-12；提交 6834a1ab、98c7322b、7c533fb0、302219f3、330bb992）：
@@ -793,7 +793,15 @@ include(
 - 扩展 `subscription/SubscriptionOptionsTest.kt`：覆盖结构化失败报告、事件身份/作用域/来源、原始异常保留、EventDeliveryException cause 以及 CONTINUE 行为。
 - 本轮生产实现涉及 5 个文件（3 个新增 error 契约 + 2 个订阅集成修改）；测试扩展 1 个文件。尚未在当前 HEAD 的 GitHub Actions/Gradle 验证通过，不能标记验收完成。
 
-下一步顺序：先运行当前最新 HEAD 的 Core Verification、`:flow-event:flow-event-core:test` 与 `:flow-event:flow-event-core:check`，修复编译/API/测试问题；随后按源码地图完成 `util/FlowExtensions.kt` 与 `util/EventValidation.kt`，再补 Registry/Channel/bus close、publish、tryPublish、取消竞态压力测试。长时压力和目标设备基准仍是 P1 验收门槛。Editor Core API Validation 的 `immutableMap` 错误独立跟踪。对 main 的分支差距先做变更范围与冲突审查，不执行盲目 merge/rebase；并行关闭 P0 剩余本地审计和 Gradle 基线。P0 关闭且 P1 完成 CI、审查和验收后，再进入 P2。不要批量生成 18 个业务域空事件类，也不要提前迁移旧业务。
+
+本轮 util 层实施记录（2026-12-12；提交 fb279cab、477f50f1、52fdb93d、dcf693d2）：
+- 新增 `util/EventValidation.kt`：集中校验 Topic ID、payload runtime class、metadata schemaVersion 与 envelope topic identity；不序列化或反射遍历 payload，也不将领域级约束错误放进通用 core。作用域匹配仍由 router 负责，以兼容祖先订阅接收后代 scope 的既定语义。
+- 新增 `util/FlowExtensions.kt`：提供 `validateFor`、`mapPayload`、`filterPayload`、`filterScope`、`onEachPayload`。所有操作保持 cold Flow 的顺序收集与上游背压；不启动新 Job、不切 dispatcher、不额外 buffer，不吞取消异常；校验失败显式向 collector 抛出，而不是静默丢弃。
+- 修改 `internal/InMemoryEventBus.kt`：publish/tryPublish 在 admission 前调用统一 EventValidation；事件离开分区进入 collector 前再次验证 envelope，避免不匹配 payload 在投递后才由单个订阅者发现。
+- 新增 `util/FlowExtensionsTest.kt`：覆盖 payload/scope 过滤与映射、suspending payload side-effect、匹配 topic/schema 成功、topic/schema 不匹配 fail-fast。
+- 以上源码已按 P1 源码地图勾选；当前最新 workflow run #283 尚待完成。此轮没有声称 CI 或压力测试通过。
+
+下一步顺序：先等待当前最新 HEAD 的 Core Verification（run #283）完成，确认 `:flow-event:flow-event-core:test` 与 `:flow-event:flow-event-core:check` 结果并修复失败；随后集中补 Registry/Channel/bus close、publish、tryPublish、取消竞态与错误边界组合压力测试。长时压力和目标设备基准仍是 P1 验收门槛。Editor Core API Validation 的 `immutableMap` 错误独立跟踪。对 main 的分支差距先做变更范围与冲突审查，不执行盲目 merge/rebase；并行关闭 P0 剩余本地审计和 Gradle 基线。P0 关闭且 P1 完成 CI、审查和验收后，再进入 P2。不要批量生成 18 个业务域空事件类，也不要提前迁移旧业务。
 
 
 ## 14. 专属开发分支与 Pull Request 规范
