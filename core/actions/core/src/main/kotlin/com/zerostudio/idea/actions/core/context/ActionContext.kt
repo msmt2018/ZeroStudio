@@ -11,14 +11,17 @@ sealed interface ActionValue {
   data class Flag(val value: Boolean) : ActionValue
   data class Integer(val value: Long) : ActionValue
   data class Decimal(val value: Double) : ActionValue {
-    init { require(value.isFinite()) { "Decimal context values must be finite" } }
+    init {
+      require(value.isFinite()) { "Decimal context values must be finite" }
+    }
   }
 
   class TextList private constructor(values: Collection<String>) : ActionValue {
     val values: List<String> = Collections.unmodifiableList(values.toList())
+
     override fun equals(other: Any?): Boolean = other is TextList && values == other.values
     override fun hashCode(): Int = values.hashCode()
-    override fun toString(): String = "TextList(values=" + values + ")"
+    override fun toString(): String = "TextList(values=$values)"
 
     companion object {
       fun copyOf(values: Collection<String>): TextList = TextList(values)
@@ -26,16 +29,52 @@ sealed interface ActionValue {
   }
 }
 
-data class ActionSelectionSnapshot(
-  val startOffset: Int,
-  val endOffset: Int,
-  val selectedText: String? = null,
+/**
+ * Immutable document identity and version captured for an action evaluation.
+ *
+ * Offsets and lengths use the editor's canonical UTF-8 byte coordinate space and 64-bit range.
+ * The snapshot contains metadata only; it never retains document text or a document/session
+ * implementation object.
+ */
+data class ActionDocumentSnapshot(
+  val documentId: String,
+  val version: Long,
+  val byteLength: Long,
+  val lineCount: Long,
+  val isReadOnly: Boolean,
 ) {
   init {
-    require(startOffset >= 0)
-    require(endOffset >= startOffset)
+    require(documentId.isNotBlank()) { "Action document identity cannot be blank" }
+    require(version >= 0L) { "Action document version cannot be negative" }
+    require(byteLength >= 0L) { "Action document byte length cannot be negative" }
+    require(lineCount > 0L) { "An action document snapshot must contain at least one logical line" }
   }
-  val isEmpty: Boolean get() = startOffset == endOffset
+}
+
+/**
+ * Primary selection endpoints bound to one immutable document version.
+ *
+ * Anchor/active order is preserved to retain selection direction. All offsets are canonical
+ * UTF-8 byte offsets, not UTF-16 indices, code points, grapheme indices, line/column positions,
+ * or pixel coordinates. Selected text is deliberately not embedded: action contexts remain
+ * bounded metadata snapshots and handlers must request bounded text through their host gateway.
+ */
+data class ActionSelectionSnapshot(
+  val anchorByteOffset: Long,
+  val activeByteOffset: Long,
+  val documentVersion: Long,
+) {
+  init {
+    require(anchorByteOffset >= 0L) { "Selection anchor cannot be negative" }
+    require(activeByteOffset >= 0L) { "Selection active offset cannot be negative" }
+    require(documentVersion >= 0L) { "Selection document version cannot be negative" }
+  }
+
+  val startByteOffset: Long get() = minOf(anchorByteOffset, activeByteOffset)
+  val endByteOffset: Long get() = maxOf(anchorByteOffset, activeByteOffset)
+  val selectedByteLength: Long get() = endByteOffset - startByteOffset
+  val isEmpty: Boolean get() = anchorByteOffset == activeByteOffset
+  val isReversed: Boolean get() = anchorByteOffset > activeByteOffset
 }
 
 class ActionContext(
@@ -46,6 +85,7 @@ class ActionContext(
   val windowId: String? = null,
   currentFileUri: URI? = null,
   val languageId: String? = null,
+  val document: ActionDocumentSnapshot? = null,
   val selection: ActionSelectionSnapshot? = null,
   attributes: Map<String, ActionValue> = emptyMap(),
 ) {
@@ -59,6 +99,18 @@ class ActionContext(
     require(windowId == null || windowId.isNotBlank())
     require(languageId == null || languageId.isNotBlank())
     require(this.attributes.keys.none(String::isBlank))
+
+    selection?.let { selected ->
+      val documentSnapshot = requireNotNull(document) {
+        "An action selection must be bound to a document snapshot"
+      }
+      require(selected.documentVersion == documentSnapshot.version) {
+        "Action selection version does not match its document snapshot"
+      }
+      require(selected.endByteOffset <= documentSnapshot.byteLength) {
+        "Action selection exceeds the document byte length"
+      }
+    }
   }
 
   fun attribute(key: String): ActionValue? = attributes[key]
@@ -67,10 +119,10 @@ class ActionContext(
     other is ActionContext && id == other.id && revision == other.revision &&
       projectId == other.projectId && editorSessionId == other.editorSessionId &&
       windowId == other.windowId && currentFileUri == other.currentFileUri &&
-      languageId == other.languageId && selection == other.selection &&
-      attributes == other.attributes
+      languageId == other.languageId && document == other.document &&
+      selection == other.selection && attributes == other.attributes
 
   override fun hashCode(): Int =
     listOf(id, revision, projectId, editorSessionId, windowId, currentFileUri,
-      languageId, selection, attributes).hashCode()
+      languageId, document, selection, attributes).hashCode()
 }
