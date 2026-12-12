@@ -812,7 +812,7 @@ Core 子树精确包含 43 个生产 Kotlin 文件、20 个测试 Kotlin 文件�
   - `EventId.kt` 与 `EventIdentity.kt` 重复声明 `EventId`。
   - `EventSequence.kt` 与 `EventIdentity.kt` 重复声明 `EventSequence`。
 - 合并后的 Flow Event Core main push run #309 被取消，不能视为通过。
-- 当前精确 main HEAD 的 Flow Event Core Verification #322（run ID `48940781142`）与 Editor Core/Flow Event Validation #846（run ID `48940781220`）均失败于 `:flow-event:flow-event-core:compileKotlin`，报告 unresolved `onAwait` 与重复 `EventId` / `EventSequence`；两者均未进入测试执行。Build Android APK #3352（run ID `48940781165`）仍处于 pending。
+- 当前精确 main HEAD 的 Flow Event Core Verification #322（run ID `48940781142`）与 Editor Core/Flow Event Validation #846（run ID `48940781220`）均失败于 `:flow-event:flow-event-core:compileKotlin`，报告 unresolved `onAwait` 与重复 `EventId` / `EventSequence`；两者均未进入测试执行。Build Android APK #3352（run ID `48940781165`）仍处于 in_progress。
 - `settings.gradle.kts` 仍重复 include `:flow-event:flow-event-core`（约第 197、199 行）。
 - 当前 HEAD 已有 #846 的复现证据，说明同一组 Core 编译阻塞仍存在；#322 的最终结论仍待完成。
 
