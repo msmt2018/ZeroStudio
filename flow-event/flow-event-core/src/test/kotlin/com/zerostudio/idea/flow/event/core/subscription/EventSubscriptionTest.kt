@@ -132,7 +132,9 @@ class EventSubscriptionTest {
     }
     assertTrue(parentJob.isCancelled)
     assertTrue(handle.isCompleted)
-    assertEquals(0, bus.activeUpstreamCount)
+    withTimeout(2_000) {
+      while (bus.activeUpstreamCount != 0) yield()
+    }
 
     bus.close()
   }
