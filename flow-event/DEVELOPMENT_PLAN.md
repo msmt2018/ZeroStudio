@@ -4,7 +4,7 @@
 
 # ZeroStudio Flow Event — 全场景开发计划与源码地图
 
-> 状态：P1 Core 基础实现已合入 main，PR #631 当前 head 的 Core test/check 已通过；P1 并发、关闭/排空、压力与性能验收仍未全部关闭。P0 旧事件系统审计未关闭；P2 Contracts、P3 Runtime、P4 Android、P5 Editor 尚未进入生产 API 实现阶段。
+> 状态：P1 Core 基础实现已合入 main，PR #631 当前 head 的 Core test/check 已通过；P1 scoped fan-out 关闭竞态、并发、压力与性能验收仍未全部关闭。P0 旧事件系统审计未关闭；P2 Contracts、P3 Runtime、P4 Android、P5 Editor 尚未进入生产 API 实现阶段。
 > 核对基线：2026-12-12，main HEAD `c37d5a7af99b0a9f47a031bb46d8914cd07b8c2e`。Flow Event 源码、Gradle 配置和代码搜索在前一 main HEAD `170c0cd5bfb203c3b1b6d94b75452a0d60ba0da7` 核验；其后 main 仅新增 Editor 源码地图文档提交，未改变本次核对的 Flow Event 源码/配置。
 > 最新主线核对：PR #620 于 `11438aaac1497f63c52409a4dac027c45144ad9e` 合入 P1 Core；PR #597 随后合并的额外差异仅为 `settings.gradle.kts` 再次 include `:flow-event:flow-event-core`，当前文件存在重复声明。Flow Event Core Verification #308 在编译阶段失败，main push run #309 被取消；当前没有可确认通过的 mainline Core 验证。
 > 目标：为 ZeroStudio 建立统一、强类型、可组合、可观测、可测试的 Kotlin Flow 事件基础设施，覆盖 IDE 当前业务与未来扩展场景。
@@ -846,7 +846,7 @@ Core 包含 `api`、`model`、`scope`、`stream`、`delivery`、`dispatch`、`su
 
 ### 13.5 下一步顺序
 
-1. 修正 Channel close/cancel 回归测试对底层 Channel 语义的错误假设：close 前已挂起的 send 可被接纳并排空，close 后的新 send 必须失败；cancel 回调应覆盖所有未交付元素，但不将回调顺序视作 FIFO。该修正已提交，等待新 head CI；随后补多消费者关闭完成语义。
+1. Channel close/cancel 回归测试已按底层 Channel 语义修正并通过 Run #48969671041。继续验证 scoped fan-out 在某一分区背压挂起期间关闭总线时的部分接纳结果：已接纳分区必须保留 Accepted 计数，未完成分区应明确计为 CLOSED；本轮新增对应竞态回归测试，等待新 head CI。
 2. 继续验证 InMemoryEventBus 并发 close、多分区 tryPublish 部分接纳、异常/取消竞态、长时压力和资源计数；任何失败继续在同一 `feat/flow-event-production` 分支修复，不创建第二个分支或 PR。
 3. 增加真实基准：吞吐、分配率、P50/P95/P99 延迟、取消延迟和不同订阅者/分区规模；没有实测结果不宣称性能提升。
 4. 完成 P0 本地全仓扫描、注解处理器/generated source 核验、生产者/订阅者逐调用点生命周期审查与构建基线。
