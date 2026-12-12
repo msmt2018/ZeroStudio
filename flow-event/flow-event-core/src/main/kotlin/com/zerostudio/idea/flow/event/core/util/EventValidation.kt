@@ -13,6 +13,33 @@ import com.zerostudio.idea.flow.event.core.model.EventMetadata
  * fields. Domain-specific invariants belong to the event type or its owning domain.
  */
 public object EventValidation {
+  /** Validates a payload against the topic's declared runtime event class. */
+  public fun <T : Event> validatePayload(
+    topic: EventTopic<T>,
+    event: T?,
+  ) {
+    require(topic.id.isNotBlank()) { "Topic id must not be blank" }
+    require(topic.schemaVersion > 0) { "Topic schemaVersion must be positive" }
+    require(event != null) { "Event payload must not be null for topic '${topic.id}'" }
+    require(topic.eventClass.isInstance(event)) {
+      "Payload class ${event.javaClass.name} does not match topic '${topic.id}' " +
+        "event class ${topic.eventClass.name}"
+    }
+  }
+
+  /** Validates metadata schema compatibility with the topic contract. */
+  public fun <T : Event> validateMetadata(
+    topic: EventTopic<T>,
+    metadata: EventMetadata,
+  ) {
+    require(topic.id.isNotBlank()) { "Topic id must not be blank" }
+    require(topic.schemaVersion > 0) { "Topic schemaVersion must be positive" }
+    require(metadata.schemaVersion == topic.schemaVersion) {
+      "Metadata schemaVersion ${metadata.schemaVersion} does not match topic '${topic.id}' " +
+        "schemaVersion ${topic.schemaVersion}"
+    }
+  }
+
   /**
    * Validates an event before it is admitted to a topic.
    *
@@ -26,16 +53,8 @@ public object EventValidation {
     event: T,
     metadata: EventMetadata,
   ) {
-    require(topic.id.isNotBlank()) { "Topic id must not be blank" }
-    require(topic.schemaVersion > 0) { "Topic schemaVersion must be positive" }
-    require(topic.eventClass.isInstance(event)) {
-      "Payload class ${event.javaClass.name} does not match topic '${topic.id}' " +
-        "event class ${topic.eventClass.name}"
-    }
-    require(metadata.schemaVersion == topic.schemaVersion) {
-      "Metadata schemaVersion ${metadata.schemaVersion} does not match topic '${topic.id}' " +
-        "schemaVersion ${topic.schemaVersion}"
-    }
+    validatePayload(topic, event)
+    validateMetadata(topic, metadata)
   }
 
   /**
