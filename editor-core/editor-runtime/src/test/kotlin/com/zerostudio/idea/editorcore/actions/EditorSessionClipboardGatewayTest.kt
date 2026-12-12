@@ -90,6 +90,47 @@ class EditorSessionClipboardGatewayTest {
   }
 
   @Test
+  fun copyRemainsAvailableInReadOnlyDocumentsWhileCutIsDisabled() = runBlocking {
+    val fixture = fixture(
+      text = "hello",
+      cursors = EditorCursorSet.single().select(
+        EditorCursorId("primary"),
+        TextOffset(0L),
+        TextOffset(5L),
+      ),
+      readOnly = true,
+    )
+
+    val snapshot = fixture.gateway.inspect(fixture.context)
+    assertTrue(snapshot.canCopy)
+    assertFalse(snapshot.canCut)
+
+    assertEquals(ActionResult.Success(),
+      fixture.gateway.execute(EditorTextClipboardOperation.COPY, fixture.context))
+    assertEquals("hello", fixture.clipboard.text)
+    assertTrue(fixture.gateway.execute(EditorTextClipboardOperation.CUT, fixture.context) is ActionResult.Failure)
+    assertTrue(fixture.session.executedCommands.isEmpty())
+  }
+
+  @Test
+  fun cutDoesNotSubmitDeletionWhenClipboardWriteFails() = runBlocking {
+    val fixture = fixture(
+      text = "hello",
+      cursors = EditorCursorSet.single().select(
+        EditorCursorId("primary"),
+        TextOffset(0L),
+        TextOffset(5L),
+      ),
+    )
+    fixture.clipboard.failure = IllegalStateException("clipboard unavailable")
+
+    val result = fixture.gateway.execute(EditorTextClipboardOperation.CUT, fixture.context)
+
+    assertTrue(result is ActionResult.Failure)
+    assertTrue(fixture.session.executedCommands.isEmpty())
+  }
+
+  @Test
   fun inspectionReflectsSelectionEditabilityAndClipboardCapabilities() = runBlocking {
     val fixture = fixture(
       text = "hello",
