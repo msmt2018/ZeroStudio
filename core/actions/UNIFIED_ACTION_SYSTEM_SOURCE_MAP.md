@@ -4,13 +4,13 @@
 
 ## 1. 当前模块入口
 
-基线说明（2026-12-12 main 核对）：旧 Actions 调用图以迁移前 main 为基线；PR #600、#612、#618、#619 已合并。当前 :core:actions 仍是 Android Library，但其实际 build.gradle.kts 尚未依赖 :core:actions:core 或 :core:actions:compose，仍保留旧 Navigation/Sora/Android UI 依赖；两个新子模块虽已单独注册，尚未通过聚合模块接通。editor/impl 已由 editor-core/README.md 明确标记为历史废弃目录，其中的 EditorActionRuntime 不属于当前有效 Editor Host。新编辑器活动 Gradle 模块为 :editor-core:editor-core；本轮未发现其与 Unified Action Runtime/Renderer 的实际接线。
+基线说明（2026-12-12 main 核对）：旧 Actions 调用图以迁移前 main 为基线；PR #600、#612、#618、#619 已合并。当前 :core:actions 仍是 Android Library；本轮已在 build.gradle.kts 通过 api(projects.core.actions.core) 与 api(projects.core.actions.compose) 接通两个新子模块。旧 Navigation/Sora/Android UI 依赖暂时保留，待旧调用方直接迁移后再清理。editor/impl 已由 editor-core/README.md 明确标记为历史废弃目录，其中的 EditorActionRuntime 不属于当前有效 Editor Host。新编辑器活动 Gradle 模块为 :editor-core:editor-core；本轮未发现其与 Unified Action Runtime/Renderer 的实际接线。
 
 ### 1.1 当前核心文件
 
 | 当前文件 | 当前职责 | 目标迁移方向 |
 |---|---|---|
-| `core/actions/build.gradle.kts` | 当前仍是旧 Android Library 依赖集合；实际依赖含 Navigation Fragment/UI、Sora、AndroidX/Material，未声明 projects.core.actions.core 或 projects.core.actions.compose | 必须完成聚合模块接线并清理旧耦合；不能仅凭 settings include 认为新系统已集成 |
+| `core/actions/build.gradle.kts` | 当前 Android Library 依赖集合含旧 Navigation Fragment/UI、Sora、AndroidX/Material；本轮新增 api(projects.core.actions.core) 与 api(projects.core.actions.compose)，新 Core/Renderer 已通过聚合模块公开 | 必须完成聚合模块接线并清理旧耦合；不能仅凭 settings include 认为新系统已集成 |
 | `.../actions/ActionItem.kt` | Action ID、文本、Drawable、View、执行与状态 | 拆为 ActionDefinition、ActionHandler、ActionState、IconSpec |
 | `.../actions/ActionMenu.kt` | 菜单及 MutableSet 子项 | ActionGroupDefinition、ActionTree |
 | `.../actions/ActionStyle.kt` | 少量尺寸/字体字段 | 完整 Presentation Token |
@@ -126,16 +126,16 @@
 | EditorRuntime.kt / EditorModuleGraph.kt | 在当前 main 搜索及目标模块预期路径核查中未发现对应生产源码 | 尚无新 Editor Host composition root 的可验证实现 |
 | EditorTextClipboardActionProvider.kt | Core Provider 与 JVM 测试源码存在；历史 editor/impl Runtime 中有 Gateway 注册代码 | Provider 定义已实现；当前有效 Host 注册未实现/未证实 |
 | EditorSelectionActionProvider.kt | Core Provider 与 JVM 测试源码存在 | 当前有效 Host 注册未实现/未证实 |
-| core/actions/build.gradle.kts | 未依赖 projects.core.actions.core 或 projects.core.actions.compose；仍依赖旧 Navigation/Sora/Android UI | 新 Core 与 Compose Renderer 尚未通过聚合模块接通 |
+| core/actions/build.gradle.kts | 已新增 api(projects.core.actions.core) 与 api(projects.core.actions.compose)；旧 Navigation/Sora/Android UI 依赖暂留 | 聚合模块接线已完成；旧依赖需等业务调用链迁移后删除 |
 | 旧 Actions API 调用方 | 仍检索到 ActionMenuUtils、FileTreeActionHandler、EditorActionsMenu、SelectAllAction 等旧调用 | 迁移未完成；旧定义和调用链仍需逐域替换 |
 
 **重要更正：** 先前把 editor/impl 中的 EditorActionRuntime 认定为当前有效 Editor Host 是错误的。该目录属于已废弃的历史 View/Sora 编辑器栈。新架构的活动入口是 :editor-core:editor-core，但本轮没有找到它与 Unified Action System 的真实运行时接线；不能把旧 Runtime 的 Provider 注册、StateFlow 或 invoker 暴露为新编辑器已集成。
 
-core/actions/core 与 core/actions/compose 的独立源码存在，不等于 :core:actions 聚合模块已经依赖它们，也不等于 app 页面已迁移。后续必须先完成聚合模块依赖接线和新 Editor Host 的生命周期/Context/Gateway 装配，再验证实际 Compose 页面订阅与 dispatch。
+本轮已完成 core/actions/core 与 core/actions/compose 到 :core:actions 聚合模块的 Gradle api 接线，但不代表业务页面已迁移。后续仍需完成新 Editor Host 的生命周期/Context/Gateway 装配，并验证真实 Compose 页面订阅与 dispatch。
 
 ## 1.4 main 已包含 Compose Renderer 模块
 
-当前 main 已注册物理 Android Library `:core:actions:compose`，并有独立 Kotlin/JVM Core `:core:actions:core`。但实际 `core/actions/build.gradle.kts` 尚未声明对这两个子模块的 project 依赖；因此不能写作“由 `:core:actions` 暴露”。Compose 模块自身依赖 Core 契约，Compose/Material3 类型不进入 JVM Core；聚合模块接线仍是待完成项。
+当前 main 已注册物理 Android Library `:core:actions:compose` 与独立 Kotlin/JVM Core `:core:actions:core`。`core/actions/build.gradle.kts` 已通过 `api(projects.core.actions.core)` 与 `api(projects.core.actions.compose)` 接通并向下游暴露两者。Compose 模块自身依赖 Core 契约，Compose/Material3 类型不进入 JVM Core。旧 Navigation/Sora/UI 依赖暂时保留，待调用链完成迁移后再退役。
 
 ```text
 core/actions/compose/
@@ -590,3 +590,10 @@ ActionTreeDefinition ----------> ActionTreeResolver
 - 旧调用入口仍包括 `ActionMenuUtils`、`FileTreeActionHandler`、`EditorActionsMenu`、`SelectAllAction`；Legacy Retirement 未完成。
 
 **地图结论：** Core contracts、Registry/Provider、Execution、Action Tree、Shortcut 与 Compose Renderer 的相当部分源码已存在；当前最大缺口不是继续堆叠组件数量，而是聚合模块依赖接线、新 Editor Host 装配、真实页面订阅/dispatch、旧调用链直接迁移，以及当前 HEAD 的独立构建和测试证据。
+
+## 10. 本轮聚合模块接线（2026-12-12）
+
+- 修改文件：`core/actions/build.gradle.kts`。
+- 新增公开依赖：`api(projects.core.actions.core)`、`api(projects.core.actions.compose)`；确保聚合模块消费者可访问平台无关 Action contracts 与 Compose Material3 Renderer API。
+- 旧 Navigation Fragment/UI、Sora、Android UI 依赖尚未删除；在旧 Actions 调用方直接迁移并通过回归前，贸然移除会破坏当前调用图。此处是增量接线，不是 Legacy Retirement 完成。
+- 验证以本次代码提交触发的 Actions Core Validation 与 Android build run 为准；提交刚完成时 CI 尚未取得结论。
