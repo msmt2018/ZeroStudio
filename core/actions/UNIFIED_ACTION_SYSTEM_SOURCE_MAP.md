@@ -196,7 +196,7 @@ core/actions/compose/
 | `keyboard/AndroidShortcutKeyMapper.kt` | Android KeyEvent KeyDown 到 ShortcutStroke 的平台语义映射；AltGraph 归一化及已支持键集 | 已实现；mapper instrumentation source 已创建，CI 待验 |
 | `keyboard/ActionShortcutHandler.kt` | Compose Preview key capture、active scope + immutable snapshot resolution、sequence timeout、Deferred fallback、ActionId callback；不直接调用 Handler | 已实现；Host instrumentation source 已创建，CI 待验 |
 | `keyboard/ActionShortcutInvoker.kt` | 将 ActionId callback 通过 host-provided definition resolver 接入 ActionInvoker.invoke(..., SHORTCUT)；对 lookup miss 与 dispatch exception 显式回调 | 已实现；Editor Host composition root 尚需提供实际 Registry resolver/callback wiring |
-| `keyboard/AndroidShortcutKeyMapperTest.kt` | Android key mapping、modifier normalization、AltGraph、KeyUp/repeat event suppression 和 numpad Enter 测试 | 已创建；CI 待验 |
+| `keyboard/AndroidShortcutKeyMapperTest.kt` | Android key mapping、modifier normalization、Ctrl+RightAlt AltGraph 判定、普通 Ctrl+Alt 保留、KeyUp/repeat event suppression 和 numpad Enter 测试 | 已创建；当前 HEAD CI 待验 |
 | `keyboard/ActionShortcutHandlerTest.kt` | Compose focus host 对单键 dispatch 及 chord mismatch 时 Deferred fallback 的 instrumentation | 已创建；CI 待验 |
 | `ActionButton.kt` | FilledTonalButton 与 IconButton 的 Action 状态适配 | 已写入，待 UI 验证 |
 | `ActionListItem.kt` | 列表项可见/禁用/选中/加载/进度/辅助文本/徽标/语义 | 已写入，含 instrumentation tests |
