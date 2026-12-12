@@ -7,7 +7,6 @@ import com.zerostudio.idea.actions.core.execution.ActionExecutionDispatchers
 import com.zerostudio.idea.actions.core.model.ActionId
 import kotlinx.coroutines.Dispatchers
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -42,6 +41,6 @@ class AndroidEditorActionRuntimeFactoryTest {
     }
 
     assertTrue(runtime.isClosed)
-    assertFalse(runtime.ownsSessionForTestOnly())
+    assertTrue(runtime.actions.actionSnapshots.value.actions.isEmpty())
   }
 }
