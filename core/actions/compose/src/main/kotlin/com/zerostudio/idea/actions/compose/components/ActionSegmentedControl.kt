@@ -39,7 +39,10 @@ fun ActionSegmentedControl(
     iconContent: ActionIconContent? = null,
 ) {
     val visible = actions.filter { it.state.visible }
-    require(visible.isNotEmpty()) { "ActionSegmentedControl requires at least one visible action" }
+    require(visible.size >= 2) { "ActionSegmentedControl requires at least two visible options" }
+    require(visible.all { !it.state.indeterminate }) {
+        "Single-choice segmented options cannot use indeterminate state"
+    }
     require(visible.all { it.definition.presentationKind == ActionPresentationKind.SEGMENTED_ITEM }) {
         "Every segmented option must use SEGMENTED_ITEM presentation"
     }
