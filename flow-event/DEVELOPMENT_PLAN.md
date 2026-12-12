@@ -1,4 +1,4 @@
-> **分支开发同步（2026-12-13）**：继续沿用 `feat/flow-event-production` 与 PR #631（Open/Draft），当前 head `6e19d0125d24d4e1c98f52f2123a84ca0a0860fc`，不创建新分支或 PR。Run #48999069359 在 head `c4a714e36dd33d8cd42c0f6e9a555c403b6aad0d` 上通过 Core test/check，验证 scoped collectors 的并发 close 幂等、upstream/partition 释放以及 close 后发布拒绝。随后扩展 `SubscriptionRegistryTest.kt`，新增 6-worker、6,000 次 dispatch 与 4,000 次 register/lease-close 并发压力回归，校验每个 routing snapshot 内 registration identity 不重复且结束后注册表清空；该新测试等待当前 head CI。Core 的长期压力与真实性能基准仍未验收。
+> **分支开发同步（2026-12-13）**：继续沿用 `feat/flow-event-production` 与 PR #631（Open/Draft），当前 head `c1bf582e645de42b9ad208fabd9386500021ec56`，不创建新分支或 PR。Run #49012382176 在 head `5469a456a5333e38bb96d9e2d89c6accb7a343ff` 上通过 Core 验证，覆盖 6-worker Registry 并发压力测试（6,000 次 dispatch、4,000 次注册/注销）。本轮新增 `ScopedEventBusTest.concurrentPublishersDeliverEveryEventToEveryMatchingPartition`：4 个并发 publisher 向 workspace 后代订阅与 project exact 订阅进行 1,000 次总投递，核对两个分区均收到完整且无重复的事件集合；新 head CI 待执行。Core 长时压力、端到端总线性能基准及 P0 旧 EventBus 调用点审计仍未验收。
 
 > **主线审计同步（2026-12-12）**：当前 Editor Core 与仓库源码基线统一以 [MAIN_BRANCH_SOURCE_AUDIT_2026-12-12.md](../docs/Development-Plan/editor/MAIN_BRANCH_SOURCE_AUDIT_2026-12-12.md) 为准。该审计所记录的源代码基准为 `8a6ef752b95da1387a72390a54809f9dbc2ef4b5`；本次后续文档提交没有改动 Flow Event 生产源码。当前 `:flow-event:flow-event-core` 在 Git Tree 中有 43 个生产 Kotlin 文件、20 个测试 Kotlin 文件；旧 EventBus 三模块仍存在，旧事件迁移未完成。当前 `settings.gradle.kts` 仍有重复 `:flow-event:flow-event-core` include。Actions Core/Editor Core 验证 #844 仍在较早 SHA `45553273682ff50803efd12446d24bc37d466adf` 上运行，不能作为当前 main HEAD 的通过证据。下方旧 HEAD 与 run 编号保留为历史审计记录，不再代表最新主线。
 
@@ -846,7 +846,7 @@ Core 包含 `api`、`model`、`scope`、`stream`、`delivery`、`dispatch`、`su
 
 ### 13.5 下一步顺序
 
-1. Channel close/cancel 回归测试已按底层 Channel 语义修正并通过 Run #48969671041；scoped fan-out 在某一分区背压挂起期间关闭总线的部分接纳回归测试已通过 Run #48975845735。新增并发 close 幂等性、全部 scoped partition/upstream 释放以及关闭后 publish/tryPublish 返回 CLOSED 的测试；首轮因错误使用订阅扩展 API 导致测试编译失败，现已改为直接收集 eventsScoped Flow，修正提交等待新 head CI。
+1. Channel close/cancel、scoped fan-out 关闭期间部分接纳、并发 close 幂等及关闭后发布拒绝均已有对应回归测试；Run #48999069359 与 Run #49012382176 分别通过 scoped close 和 Registry 并发压力覆盖。当前新增多 publisher / 多 matching partition 完整性测试等待 head `c1bf582e645de42b9ad208fabd9386500021ec56` 的 CI。
 2. 继续验证 InMemoryEventBus 并发 close、多分区 tryPublish 部分接纳、异常/取消竞态、长时压力和资源计数；任何失败继续在同一 `feat/flow-event-production` 分支修复，不创建第二个分支或 PR。
 3. 增加真实基准：吞吐、分配率、P50/P95/P99 延迟、取消延迟和不同订阅者/分区规模；没有实测结果不宣称性能提升。
 4. 完成 P0 本地全仓扫描、注解处理器/generated source 核验、生产者/订阅者逐调用点生命周期审查与构建基线。
