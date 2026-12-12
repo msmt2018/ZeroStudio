@@ -1,6 +1,7 @@
 package com.zerostudio.idea.editorcore.actions
 
 import com.zerostudio.idea.actions.core.context.ActionContext
+import com.zerostudio.idea.actions.core.context.ActionValue
 import com.zerostudio.idea.actions.core.feature.editor.EditorSelectionGateway
 import com.zerostudio.idea.actions.core.feature.editor.EditorSelectionOperation
 import com.zerostudio.idea.actions.core.feature.editor.EditorSelectionSnapshot
@@ -118,6 +119,16 @@ class EditorSessionSelectionGateway(
 
     return try {
       val state = session.stateFlow.value
+      val expectedFingerprint = (context.attribute(
+        EditorActionContextFactory.STATE_FINGERPRINT_ATTRIBUTE,
+      ) as? ActionValue.Text)?.value ?: run {
+        snapshot.close()
+        return null
+      }
+      if (expectedFingerprint != EditorActionContextFactory.stateFingerprint(state)) {
+        snapshot.close()
+        return null
+      }
       val primary = state.cursor.primary
       val isReadOnly = snapshot.metadata.isReadOnly || state.configuration.readOnly
       val isCurrent =
