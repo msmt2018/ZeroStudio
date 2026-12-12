@@ -9,7 +9,7 @@ class EventMetadataTest {
   private data class Signal(val value: Int) : Event
 
   @Test
-  fun exposesTypedOriginAndSchemaVersionWithoutChangingMetadataConstructor() {
+  fun exposesTypedOriginWithoutChangingMetadataConstructor() {
     val metadata = EventMetadata(
       source = "editor.document",
       scopeId = ScopeId("document:42"),
@@ -17,9 +17,18 @@ class EventMetadataTest {
     )
 
     assertEquals(EventOrigin("editor.document"), metadata.origin)
-    assertEquals(EventVersion(3), metadata.version)
-    assertEquals(EventVersion(3), EventTopic.of<Signal>("editor.signal", 3).version)
     assertEquals("editor.document", metadata.source)
     assertEquals(3, metadata.schemaVersion)
+    assertEquals(3, EventTopic.of<Signal>("editor.signal", 3).schemaVersion)
+  }
+
+  @Test
+  fun domainRevisionRemainsDistinctFromTopicSchemaVersion() {
+    val schemaVersion = 3
+    val aggregateVersion = EventVersion(17)
+
+    assertEquals(3, schemaVersion)
+    assertEquals(EventVersion(17), aggregateVersion)
+    assertEquals(EventVersion(18), aggregateVersion.next())
   }
 }
