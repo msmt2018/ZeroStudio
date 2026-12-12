@@ -26,4 +26,15 @@ public class BackpressureLifecycleBenchmarkSupportTest {
       support.tearDown()
     }
   }
+
+  @Test
+  public fun callerCancellationTerminatesSuspendedPublisherAndEmitter() {
+    val support = BackpressureLifecycleBenchmarkSupport()
+    support.setUp()
+    try {
+      assertEquals(1, support.cancelPublisherWhileBackpressured())
+    } finally {
+      support.tearDown()
+    }
+  }
 }
