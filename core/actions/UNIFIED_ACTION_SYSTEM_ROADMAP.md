@@ -429,6 +429,13 @@ Material 3 组件和模板不是附带样式任务，而是 Compose Renderer 的
 - **未完成边界：** Actions Core Runtime 并非 Editor Runtime。`editor-core/editor-core` 仍没有已核验的 `EditorRuntime` / `EditorModuleGraph` 接线；Clipboard/Selection Gateway、真实 Editor Context、TaskOwner 生命周期、Compose Renderer/ActionInvoker 页面订阅仍待完成。不得把本次 Core composition root 记为 Phase 8 完成。
 
 
+### Phase 8 增量记录：Provider lease generation-safe state cleanup（2026-12-12）
+
+- 修复 Runtime 包装层 Provider lease 的代际清理边界：当旧 lease 在显式卸载后关闭、而同一 ProviderId 已重新注册时，旧 lease 不得清除新一代 Provider 的 ActionState。
+- 清理操作在 Runtime lifecycle lock 内检查 ProviderRegistry 当前所有权；仅当 ProviderId 当前确实未注册时才清理该 lease 对应 ActionId 的状态。Runtime close 后不执行延迟清理。
+- 新增回归测试：旧 Provider lease → 显式 unregister → 同 ID 重新注册 → 发布新状态 → 关闭旧 lease，验证新 Action 与 ActionState 保留；关闭新 lease 后验证状态清理。
+- 本次变更尚未取得当前 HEAD 的 Gradle/CI 验证结果；在 Actions Core Validation 通过前不更新 Phase 8 验收状态。
+
 ### Phase 8 增量记录：Runtime mutable-state ownership hardening（2026-12-12）
 
 - 收紧 `ActionRuntime` 的封装边界：ActionRegistry、ActionStateStore、ActionTaskRegistry、ActionTreeResolver 均作为 Runtime 私有实现细节；宿主读取只读的 Action/ActionState/Task snapshots，通过 Runtime 方法发布状态。防止宿主绕过生命周期锁修改内部状态。
