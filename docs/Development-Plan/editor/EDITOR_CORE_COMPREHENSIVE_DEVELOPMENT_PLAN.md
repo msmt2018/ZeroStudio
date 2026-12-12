@@ -413,6 +413,14 @@ The fifth renderer slice adds bounded reuse of Compose paragraph measurements:
 - JVM tests cover capacity, clear lifecycle and metric geometry validation. Android instrumentation source now measures line-box metrics through the Compose paragraph backend and verifies cache hits, density/layout-direction key isolation and LRU eviction. Execution evidence remains pending.
 - Status: SOURCE / TEST SOURCE / INSTRUMENTATION SOURCE; exact-head build and Android instrumentation execution pending.
 
+#### 15.4.7 Bounded Compose paragraph shaping and BiDi geometry
+
+- `layout/GlyphRunShaper.kt` measures one already-bounded visible line segment through a single Compose `TextMeasurer` paragraph call. It enforces a 16 Ki UTF-16-unit segment limit, rejects paragraph separators, and returns the shaped `TextLayoutResult` plus version-independent window geometry.
+- `layout/BidiResolver.kt` reads Compose's resolved paragraph/run directions and horizontal caret positions from that exact result. It returns immutable logical-order and visual-order runs with absolute Long UTF-16 window offsets.
+- Compose remains authoritative for the Unicode Bidirectional Algorithm, glyph shaping, contextual Arabic shaping, font fallback and ligatures. The implementation deliberately does not measure each directional run separately.
+- Android instrumentation source covers mixed LTR/RTL text, absolute offsets, full-paragraph cache reuse, and rejection of oversized or multi-paragraph input. Instrumentation execution, supported-device Unicode conformance and viewport/layout integration remain pending.
+- Status: SOURCE / INSTRUMENTATION SOURCE; WIRED, BUILD, UNIT_TEST, INSTRUMENTED, DEVICE and PERF are not inferred from source presence.
+
 #### 15.4.6 Bounded grapheme boundary index
 
 - `layout/GraphemeLayoutIndex.kt` builds a character-boundary index for one already-sliced UTF-16 window, with a 1 Mi UTF-16-unit maximum. It exposes absolute Long UTF-16 boundary offsets, floor/ceil snapping and previous/next navigation.
@@ -420,7 +428,7 @@ The fifth renderer slice adds bounded reuse of Compose paragraph measurements:
 - Tests cover combining sequences, surrogate pairs, large absolute offsets, empty windows and oversized-window rejection. Complex emoji ZWJ conformance across supported Android versions still requires device/instrumented verification.
 - Status: SOURCE / TEST SOURCE; build, Unicode conformance matrix and device evidence remain pending.
 
-Next renderer work: implement GlyphRunShaper/BidiResolver against the single Compose paragraph shaping result (do not split contextual shaping into independently measured fragments), then end-to-end viewport/layout wiring, followed by incremental minimap sample production. Compose-backed cache verification now has Android instrumentation source, but its execution remains pending. The minimap sample producer must be fed by document/layout indexes and must never scan or materialize the whole document.
+GlyphRunShaper/BidiResolver now have production SOURCE and Android instrumentation SOURCE: each bounded line segment is measured as one Compose paragraph, and directional runs are metadata extracted from that same result. This preserves Compose's contextual shaping, font fallback, ligatures and BiDi resolution; directional fragments are never measured independently. The next renderer work is end-to-end viewport/layout wiring, including tab stops, wrapping, long-line segmentation, visual-line indexing and hit testing, followed by incremental minimap sample production. Compose-backed cache and shaping instrumentation execution remains pending. The minimap sample producer must be fed by document/layout indexes and must never scan or materialize the whole document.
 - Glyph shaping/font fallback/ligatures/BiDi/grapheme/emoji ZWJ/combining/East Asian width/tab stops.
 - Logical line ↔ visual row mapping, soft wrap, long-line segmentation, stable scroll anchors.
 - Gutter line numbers/relative numbers/markers/breakpoints/fold controls; error stripe; sticky enclosing declaration lines; breadcrumb/structure path.
