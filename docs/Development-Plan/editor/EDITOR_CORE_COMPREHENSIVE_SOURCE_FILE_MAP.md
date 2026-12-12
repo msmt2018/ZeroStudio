@@ -747,6 +747,8 @@ Tests: IME ordered composition/stale session, key chords/repeat, multi-caret nor
 
 ### A6. editor-presentation — partial production implementation; remaining target NEW
 Layout: TextLayoutEngine, GlyphRunShaper, FontMetricsCache, GraphemeLayoutIndex, BidiResolver, TabStopCalculator, LineWrapEngine, LongLineLayoutSegmenter, VisualLineIndex, LayoutInvalidationPlanner, LayoutSnapshotCache, TextHitTester.
+- EXISTING: `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/layout/GraphemeLayoutIndex.kt` — bounded, window-scoped UTF-16 grapheme boundary index using the platform character BreakIterator; global offsets use Long and no document-wide text is retained. Unicode boundary behavior follows the runtime Unicode data version.
+- TEST SOURCE: `editor-core/editor-presentation/src/test/kotlin/com/zerostudio/idea/editor/presentation/layout/GraphemeLayoutIndexTest.kt` — combining sequences, surrogate-pair navigation, Long global offsets, empty windows and window-budget rejection.
 Viewport: EditorViewportState, VisibleRangeCalculator, ScrollAnchor, ViewportScrollController, ViewportPrefetchPlanner, StickyScrollModel, MinimapViewportMapper, ViewportStateRestorer.
 Rendering — production source on main (SOURCE / TEST SOURCE; runtime verification pending):
 - EXISTING: `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorDrawModel.kt` — immutable, version-bound visible frame; bounded visible line/run/marker/selection/caret/decoration payload, including 64K frame text runs, 16K gutter markers and 2 Mi UTF-16 text payload; defensive collection snapshots; document range and viewport geometry; rejects stale decoration versions.
