@@ -1,7 +1,7 @@
 # ZeroStudio Flow Event — 全场景开发计划与源码地图
 
 > 状态：实施中（P0 审计未关闭；P1 Core 尚未完成验收）
-> 最新实施记录（2026-12-12，PR #597 当前开发分支）：已按源码地图落地 dispatch、error、util 三层。最新一轮新增 `util/EventValidation.kt`、`util/FlowExtensions.kt`，扩展 `internal/InMemoryEventBus.kt` 统一校验入口，并新增 `util/FlowExtensionsTest.kt`。Core Verification #287（head `7260e45`）在后续推送时被取消，未进入 Gradle 检查；当前最新 head `0d47e542` 尚未取得对应 workflow 结果。文件存在不代表 CI/压力验收通过。PR #597 保持 open；P1 仍未完成，不迁移业务。
+> 最新实施记录（2026-12-12，PR #597 当前开发分支）：dispatch、error、util 已按源码地图落地。本轮复核发现并修复 `tryPublish` 未调用统一 EventValidation 的缺口，并使满缓冲中的挂起 publish 能在 bus close 时及时退出；补充运行时 payload 类型与 close/backpressure 竞态测试。Core Verification #290 在 Gradle 依赖解析阶段因 Maven Central HTTP 429 限流失败，未进入 Kotlin 编译/测试；本轮最新提交需重新验证。文件存在不代表 CI/压力验收通过。PR #597 保持 open；P1 仍未完成，不迁移业务。
 > 目标：为 ZeroStudio 建立统一、强类型、可组合、可观测、可测试的 Kotlin Flow 事件基础设施，覆盖 IDE 当前业务与未来扩展场景。
 > 约束：简单场景保持简单；复杂场景按需引入隔离、背压、顺序、持久化和恢复能力。事件系统不替代 UI 回调、Repository、数据库事务、任务执行器或 IPC。
 
@@ -801,7 +801,16 @@ include(
 - 新增 `util/FlowExtensionsTest.kt`：覆盖 payload/scope 过滤与映射、suspending payload side-effect、匹配 topic/schema 成功、topic/schema 不匹配 fail-fast。
 - 以上源码已按 P1 源码地图勾选；当前最新 workflow run #283 尚待完成。此轮没有声称 CI 或压力测试通过。
 
-下一步顺序：先等待当前最新 HEAD 的 Core Verification（run #283）完成，确认 `:flow-event:flow-event-core:test` 与 `:flow-event:flow-event-core:check` 结果并修复失败；随后集中补 Registry/Channel/bus close、publish、tryPublish、取消竞态与错误边界组合压力测试。长时压力和目标设备基准仍是 P1 验收门槛。Editor Core API Validation 的 `immutableMap` 错误独立跟踪。对 main 的分支差距先做变更范围与冲突审查，不执行盲目 merge/rebase；并行关闭 P0 剩余本地审计和 Gradle 基线。P0 关闭且 P1 完成 CI、审查和验收后，再进入 P2。不要批量生成 18 个业务域空事件类，也不要提前迁移旧业务。
+
+本轮 P1 并发关闭与 admission 修复记录（2026-12-12；提交 da7f8479、2246718f、e69b3626、e97baae7、817c88ed、9bdbfb43、ac2edd46）：
+- 复核 `InMemoryEventBus.tryPublishInternal` 时发现它仍调用已不存在的 `validateMetadataSchema` 路径，而不是本轮已统一的 `EventValidation`；这会造成源码编译缺口，并且未覆盖 erased generic 边界下的 payload runtime class 校验。现已统一改为 `EventValidation.validate(topic, event, metadata)`，publish 与 tryPublish 使用相同的 Topic/payload/schema admission contract。
+- 修复挂起发布的 shutdown 退出路径：常见可立即接纳路径先在 bus lock 下执行 `tryEmit`，不为每条正常事件创建额外协程；只有缓冲区满、确实需要挂起时才建立结构化子协程，并通过 partition `closedSignal` 与 emission completion 竞速。bus close 会取消仍挂起的 emission 子任务并释放 partition publish mutex；调用者的 publisher Job 不会被 bus 直接取消。事件若已完成 emission，则按已完成结果计入接纳。
+- 将 tryPublish 的闭合检查与立即 admission 放入同一 bus lock 临界区，避免 close 与 tryEmit 之间出现“已关闭后仍新接纳”的非线性窗口；无匹配分区但并发 close 已发生时返回 CLOSED，而不是错误报告 NoSubscribers。
+- 新增/扩展 `internal/InMemoryEventBusTest.kt`：覆盖 tryPublish 的 erased generic runtime payload mismatch，以及满缓冲 publish 在 bus close 时被解除挂起并返回 CLOSED，同时验证 collector owner Job 正常结束。
+- Registry 的 immutable routing snapshot、registration lease 幂等 close、拓扑引用计数及回调锁外执行已复核；当前未发现需要修改其公开契约的理由。本轮不为满足文件数量而改动 Registry 或 Channel 源码。
+- Core Verification #290 在插件解析时遇到 Maven Central HTTP 429（`com.gradle.plugin-publish:2.2.1` 等依赖），没有到达 Kotlin compile/test 步骤；这是当前可确认的基础设施限流，不是源码测试通过/失败结论。最新提交仍必须等待新的完整 Core Verification。
+
+下一步顺序：先验证本轮最新 HEAD 的 Core Verification，确认 `:flow-event:flow-event-core:test` 与 `:flow-event:flow-event-core:check` 真正执行完成；随后补齐 Registry 注册/注销并发、Channel close/cancel/drain 竞争、tryPublish 多分区部分接纳与取消竞态、错误边界组合压力测试。长时压力和目标设备基准仍是 P1 验收门槛。Editor Core API Validation 的 `immutableMap` 错误独立跟踪。对 main 的分支差距先做变更范围与冲突审查，不执行盲目 merge/rebase；并行关闭 P0 剩余本地审计和 Gradle 基线。P0 关闭且 P1 完成 CI、审查和验收后，再进入 P2。不要批量生成 18 个业务域空事件类，也不要提前迁移旧业务。
 
 
 ## 14. 专属开发分支与 Pull Request 规范
