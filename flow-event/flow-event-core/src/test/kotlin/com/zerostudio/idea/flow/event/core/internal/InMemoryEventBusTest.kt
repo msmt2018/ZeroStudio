@@ -544,6 +544,54 @@ class InMemoryEventBusTest {
     assertEquals(0, bus.activePartitionCount)
   }
 
+  @Test
+  fun cancellingBlockedPublisherCancelsEmitterAndReleasesPartitionMutex() = runBlocking {
+    val bus = InMemoryEventBus(BufferPolicy(capacity = 1))
+    val topic = EventTopic.of<Signal>("test.cancel-blocked-publisher")
+    val scope = ScopeId("workspace:cancel-blocked-publisher")
+    val handlerEntered = CompletableDeferred<Unit>()
+    val releaseHandler = CompletableDeferred<Unit>()
+    val collector = launch {
+      bus.events(topic, scope).collect {
+        handlerEntered.complete(Unit)
+        releaseHandler.await()
+      }
+    }
+    awaitSubscribers(bus, topic, scope)
+    bus.publish(topic, Signal(1), metadata(scope))
+    handlerEntered.await()
+
+    var value = 2
+    while (true) {
+      val result = bus.tryPublish(topic, Signal(value++), metadata(scope))
+      if (result == DeliveryResult.Rejected(RejectionReason.BUFFER_FULL)) break
+      assertTrue("Expected bounded partition admission, got $result", result is DeliveryResult.Accepted)
+    }
+
+    val blockedPublisher = launch {
+      bus.publish(topic, Signal(value), metadata(scope))
+    }
+    withTimeout(2_000) {
+      while (
+        bus.tryPublish(topic, Signal(value + 1), metadata(scope)) !=
+        DeliveryResult.Rejected(RejectionReason.PUBLISH_IN_PROGRESS)
+      ) yield()
+    }
+
+    blockedPublisher.cancelAndJoin()
+    assertTrue("The publisher cancellation must remain observable", blockedPublisher.isCancelled)
+    assertEquals(
+      "Cancelling a publisher must release the partition admission mutex",
+      DeliveryResult.Rejected(RejectionReason.BUFFER_FULL),
+      bus.tryPublish(topic, Signal(value + 2), metadata(scope)),
+    )
+
+    bus.close()
+    releaseHandler.complete(Unit)
+    withTimeout(2_000) { collector.join() }
+    assertFalse("The collector owner Job must not be cancelled by bus close", collector.isCancelled)
+  }
+
   private suspend fun awaitSubscribers(
     bus: InMemoryEventBus,
     topic: EventTopic<Signal>,
