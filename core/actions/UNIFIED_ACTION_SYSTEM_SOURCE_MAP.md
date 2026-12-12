@@ -632,3 +632,11 @@ ActionTreeDefinition ----------> ActionTreeResolver
 - Shortcut 快照读取与注册统一受 Runtime 生命周期保护；关闭后不再允许新快捷键注册或读取 Runtime 快捷键快照。
 - Provider registration lease 的 close 采用 `try/finally`，确保底层注销异常时仍执行 Runtime 侧状态清理。
 - Runtime 测试增加快捷键注册/注销生命周期和未注册 Action 状态发布拒绝用例。当前 CI 尚未验收。
+
+
+### 1.4.1 Compose UI test runtime dependency correction（main，2026-12-12）
+
+- `:core:actions:compose` 的 instrumentation 测试源码直接使用 `SemanticsNodeInteraction` 的断言扩展；仅声明 `ui-test-junit4` 在当前 Compose BOM 依赖解析下没有把 UI test API 提供给该 source set。
+- Version Catalog 新增 `libs.androidx.compose.ui.test`（`androidx.compose.ui:ui-test`），Compose 模块显式声明 `androidTestImplementation(libs.androidx.compose.ui.test)`，并保留 `ui-test-junit4` 的 JUnit4 Rule 集成。
+- `AndroidShortcutKeyMapperTest.kt` 改用 Android `KeyEvent(long, long, int, int, int, int)` 构造器，明确提供 downTime/eventTime，避免 Int/Long 参数错配。
+- 当前 Actions Core Validation #467（Run ID `48954201519`）在 Core JVM 步骤通过后，Compose instrumentation Kotlin 编译失败；日志还发现上述 UI test API 缺失和 KeyEvent 构造参数类型错误。修复已提交，但本轮修复后的 CI 尚待执行，不能标记 Compose Android Test 编译通过。
