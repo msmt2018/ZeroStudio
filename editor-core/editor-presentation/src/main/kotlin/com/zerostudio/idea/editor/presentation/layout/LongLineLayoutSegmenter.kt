@@ -51,7 +51,7 @@ class LongLineLayoutSegmenter(
   init {
     require(maxSegmentUtf16Units in 2..GlyphRunShaper.MAX_TEXT_UNITS)
     require(contextUtf16Units >= 0)
-    require(contextUtf16Units * 2 < maxSegmentUtf16Units) {
+    require(contextUtf16Units.toLong() * 2L < maxSegmentUtf16Units.toLong()) {
       "Context budget must leave room for a non-empty segment core"
     }
   }
