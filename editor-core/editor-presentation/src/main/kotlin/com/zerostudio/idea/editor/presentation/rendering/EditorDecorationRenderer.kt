@@ -101,7 +101,7 @@ class EditorDecorationRenderer {
     if (width <= 0f) return
     val radius = (thicknessPx / 2f).coerceAtLeast(0.5f)
     val step = (thicknessPx * 3f).coerceAtLeast(3f)
-    val count = min(1024, (width / step).toInt() + 1)
+    val count = min(1024, ceil(width / step).toInt().coerceAtLeast(1))
     val y = rect.bottomPx - radius
     repeat(count) { index ->
       val x = rect.leftPx + index * step
