@@ -8,6 +8,7 @@ import com.zerostudio.idea.actions.core.model.ActionContextId
 import com.zerostudio.idea.actions.core.model.ActionRevision
 import com.zerostudio.idea.editor.api.session.EditorSession
 import java.net.URI
+import java.security.MessageDigest
 import java.util.concurrent.ConcurrentModificationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -95,12 +96,12 @@ class EditorActionContextFactory(
     const val STATE_FINGERPRINT_ATTRIBUTE = "editor.state-fingerprint"
 
     /**
-     * Collision-free, text-free encoding of action-relevant editor state. The gateway compares
-     * this against the synchronous session state before dispatch, closing the StateFlow collector
-     * scheduling window for secondary-cursor/configuration-only changes.
+     * Fixed-size SHA-256 fingerprint of action-relevant editor state. It contains no document
+     * text and lets the gateway compare against synchronous session state before dispatch,
+     * closing the StateFlow collector scheduling window for secondary-cursor/config-only changes.
      */
-    fun stateFingerprint(state: com.zerostudio.idea.editor.api.session.EditorState): String =
-      buildString {
+    fun stateFingerprint(state: com.zerostudio.idea.editor.api.session.EditorState): String {
+      val encoded = buildString {
         append(state.documentVersion.value).append(';')
         append(state.cursor.primaryCursorId.value.length).append(':')
           .append(state.cursor.primaryCursorId.value).append(';')
@@ -122,6 +123,16 @@ class EditorActionContextFactory(
         append(state.isSelecting).append(';')
         append(state.isBusy)
       }
+      val digest = MessageDigest.getInstance("SHA-256").digest(encoded.toByteArray(Charsets.UTF_8))
+      val hex = "0123456789abcdef"
+      return buildString(digest.size * 2) {
+        digest.forEach { byte ->
+          val value = byte.toInt() and 0xff
+          append(hex[value ushr 4])
+          append(hex[value and 0x0f])
+        }
+      }
+    }
 
     const val DEFAULT_MAX_SNAPSHOT_ATTEMPTS = 3
     const val MAX_ALLOWED_SNAPSHOT_ATTEMPTS = 16
