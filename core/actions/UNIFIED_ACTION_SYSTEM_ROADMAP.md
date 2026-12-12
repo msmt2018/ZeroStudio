@@ -41,8 +41,8 @@
 | Phase 4 — Action Tree | **Core JVM 验证通过；集成验收未完成** | Tree/Resolver/DynamicGroup 测试包含在 #383 Core JVM 成功步骤内；边界压力和真实 Feature 页面集成仍未完成。 |
 | Phase 5 — Navigation | **Core 契约已实现；Host 迁移未完成** | Destination/Registry/ScreenNavigator 等 JVM Core 已存在；Activity/Fragment/View/Compose/Dialog/Sheet Host adapters、实际页面迁移与恢复回归未完成。 |
 | Phase 6 — Presentation Tokens | **Token Core 已实现；完整验收未完成** | Renderer-neutral Material 3 tokens/resolver 已存在；主题/样式覆盖与各窗口、RTL、fontScale、高对比验证未完成。 |
-| Phase 7 — Compose Renderer | **组件与模板源码已实现；当前 CI 编译失败，阶段未验收** | 已有 Theme、Toolbar、Dropdown、Selection Toolbar、Rail、Palette、Dialog、BottomSheet、Material/Action/Template Catalog；9 个菜单模板与 `TaskProgressPanel` 有正式入口和 instrumentation 测试源码。#383 的 Core JVM 验证通过，但 Compose Android Test Kotlin 编译失败：`TaskProgressPanelTest.kt` 引用的 `assertDoesNotExist` 无法解析。Drawer、其余模板族、Gallery、平台键事件到 ActionDispatcher 的宿主分派、Tooltip/Progress 独立控件及完整 UI/无障碍验收仍未完成。 |
-| Phase 8 — Feature Migration | **Editor Clipboard 已接入 Runtime；页面消费与旧调用链迁移未验收** | `editor/impl` 当前存在 `EditorActionRuntime`，由 `IDEEditor.initEditor()` 创建并在 `release()` 关闭；Runtime 注册 `EditorTextClipboardActionProvider` 并解析 Clipboard ActionTree。但当前仓库搜索未发现 `clipboardActions` 的 Compose 订阅者或 Runtime invoker 的业务调用点；`EditorSelectionActionProvider` 尚未注册。旧 `EditorActionsMenu` 与旧 Actions API 仍存在。 |
+| Phase 7 — Compose Renderer | **Renderer 源码已存在；当前 main 未取得阶段级成功验证，且聚合模块未接通** | Theme、Toolbar、Dropdown、Selection Toolbar、Rail、Palette、Dialog、BottomSheet、Material/Action/Template Catalog 与部分模板源码已存在。历史 #383 的 Compose Android Test Kotlin 编译曾因 TaskProgressPanelTest.kt 的 assertDoesNotExist 无法解析而失败；该结果不是当前 HEAD 的验证。当前 main 的 Build Android APK #3332 在 :editor-core:sora-editor:compileDebugKotlin 失败，测试工作流同样失败，instrumentation 未执行。core/actions/build.gradle.kts 尚未依赖 core/actions/core 与 core/actions/compose。Drawer、Gallery、平台键事件到 ActionDispatcher 的宿主分派、Tooltip/Progress 独立控件及完整 UI/无障碍验收仍未完成。 |
+| Phase 8 — Feature Migration | **Provider Core 定义已实现；新 Editor Host 和业务页面迁移尚未接入** | EditorTextClipboardActionProvider 与 EditorSelectionActionProvider 及其 JVM 测试源码存在；但它们未接入当前有效的新 Editor Host。editor/impl 已由 editor-core/README.md 标记为历史废弃目录，其中 EditorActionRuntime 的注册不构成新架构接入。:editor-core:editor-core 已注册，但本轮未发现 EditorRuntime/EditorModuleGraph 或 Action Runtime/Renderer 接线。:core:actions 聚合模块也未依赖 :core:actions:core / :core:actions:compose。旧 EditorActionsMenu、ActionMenuUtils、FileTreeActionHandler、SelectAllAction 和旧 Actions API 调用方仍存在。 |
 | Phase 9 — Legacy Retirement | **未开始** | 旧 ActionItem/ActionData/ActionsRegistry/Menu 及调用方仍存在；不得标记完成。 |
 | Phase 10 — Hardening | **未开始** | 尚无可复现的完整压力、恢复、内存、设备与性能基准报告。 |
 
@@ -310,19 +310,18 @@
 
 **验收状态：** Compose Android 编译、instrumentation tests、RTL/fontScale/keyboard/accessibility/reduced-motion 以及多窗口验证尚待当前 main CI。此处不标记 Phase 7 完成。Action Navigation Drawer、其余模板族、完整 Gallery、平台键事件到 ActionDispatcher 的宿主分派、Tooltip/Progress 独立控件仍待实施。
 
-### Phase 8 — Feature Provider 迁移状态
+### Phase 8 — Feature Provider 迁移状态（main，2026-12-12）
 
-Core 中现有 `EditorTextClipboardActionProvider`（Copy/Cut/Paste）与 `EditorSelectionActionProvider`（Select All/Clear Selection）均采用不可变 ActionDefinition、Context revision、能力快照和注入式 Gateway。两组 Provider 的 JVM 测试均包含在 Actions Core Validation #383 的成功步骤中。
+Core 中现有 EditorTextClipboardActionProvider（Copy/Cut/Paste）与 EditorSelectionActionProvider（Select All/Clear Selection）均采用不可变 ActionDefinition、Context revision、能力快照和注入式 Gateway；对应 JVM 测试源码存在。历史 #383 曾通过 Core JVM 测试，但这不是当前 main HEAD 的验证。
 
-- **当前有效 Editor Host：** `editor/impl/src/main/java/com/zerostudio/idea/editor/ui/EditorActionRuntime.kt`。`IDEEditor.initEditor()` 创建 Runtime，`IDEEditor.release()` 关闭 Runtime。
-- Runtime 已注册 Clipboard Provider，构建 `clipboardActionTree`，并通过 `clipboardActions: StateFlow<ActionTreeSnapshot?>` 发布解析快照；`ActionInvoker` 和 `invoke()` 也已提供。
-- 当前仓库代码搜索只发现 Runtime 自身声明/更新 `clipboardActions`，未发现实际 Compose 页面订阅者；未发现 `actionRuntime.invoker` 或 `actionRuntime.invoke` 的业务调用点。因此 Provider 注册不等于页面已迁移。
-- `EditorSelectionActionProvider` 已有 Core 实现和 JVM 测试，但没有注册到当前 EditorActionRuntime，也没有实际 Editor UI 调用链。
-- `IDEEditor.initEditor()` 仍同时初始化旧 `EditorActionsMenu`；旧 Copy/Cut/Paste/Select All 和其他 Editor Actions 旧调用点仍需直接迁移。
-- `DispatchedActionSelectionToolbar` 只是通用 Renderer 组件，不能作为已接入 Editor 页面证据。
+- 根目录 editor/（包括 editor/impl）已由 editor-core/README.md 标记为历史废弃材料；其中 EditorActionRuntime 的 Clipboard 注册代码不能作为新架构 Host 接入证据。
+- 当前 settings.gradle.kts 注册 11 个 :editor-core:* 活动 Gradle project；:editor-core:editor-core 是新编辑器集成模块。其 build.gradle.kts 已依赖 editor-api/runtime/presentation/tools/language/LSP/document 模块，但本轮未发现它与 Unified Action Runtime/Renderer 的实际接线。
+- 当前 main 搜索未发现 EditorRuntime.kt / EditorModuleGraph.kt 的有效生产实现；EditorTextClipboardActionProvider 与 EditorSelectionActionProvider 均未发现由新 Editor Host 注册的证据。
+- core/actions/core 与 core/actions/compose 虽是独立 Gradle 子模块，但 core/actions/build.gradle.kts 目前没有依赖这两个模块，仍保留 Navigation Fragment/UI、Sora 与 Android UI 依赖。新 Core/Renderer 尚未通过聚合模块接通。
+- 旧 ActionMenuUtils、FileTreeActionHandler、EditorActionsMenu、SelectAllAction 及 ActionItem/ActionData/ActionsRegistry/ActionMenu 等旧定义/调用仍存在。
 - 不得新增旧 Actions Adapter、Facade 或兼容桥；迁移必须将实际调用方直接改为新 Provider/Dispatcher/Renderer，并在回归通过后删除对应旧源码。
 
-**阶段判定：** Phase 8 已从“只有 Core Provider”推进到“Clipboard Provider 已在有效 Editor Runtime 注册”；但 UI 消费、Selection Provider 接入、其余 Editor Feature Provider、旧菜单/调用方迁移和端到端回归仍未完成，故 Phase 8 不验收。
+**阶段判定：** 当前仅完成 Editor Clipboard/Selection Provider 的 Core 定义与局部 JVM 测试源码；尚未完成有效 Host 注册、ActionTree/StateFlow 页面消费、Compose dispatch 或旧调用链迁移。Phase 8 不验收。
 ### 尚未完成阶段及边界
 
 - **Phase 5 Navigation：** DestinationDefinition/Registry、typed argument schema、Host Registry、ScreenEntry、NavigationSnapshot、ScreenNavigator、SINGLE_TOP/SINGLE_INSTANCE/REPLACE_TOP、popTo、事务回滚和恢复契约已有 Core 源码；Activity/Fragment/View/Compose/Dialog/BottomSheet/External Host adapters 与真实页面迁移仍未完成。
@@ -393,3 +392,22 @@ Material 3 组件和模板不是附带样式任务，而是 Compose Renderer 的
 - 修复 `MaterialComponentVersion.hashCode()` 中 `BigInteger` 与整数相乘的 Compose 编译错误；该错误曾导致 HEAD `5e6c511` 的 Actions Core Validation 在 Compose Android 编译步骤失败，修复后仍需等待新 HEAD 对应 CI 复验。
 
 本轮没有触碰 `editor/impl`，没有建立旧 Actions 兼容 Adapter/Facade。旧 Actions 仍按 Phase 8/9 调用图直接迁移、替换和删除。
+
+## 10. 当前 main 审计与 CI 记录（2026-12-12）
+
+- 核对分支：main
+- 核对提交：cf35246e85d074b8977a4313b78b1e3ef36cb41f
+- 最新 push 工作流：Build Android APK #3332，Run ID 48936726678，结论 failure。
+- APK build job：150511701811，失败任务为 :editor-core:sora-editor:compileDebugKotlin。日志包含 IntSetUpdateRange.kt 的 unresolved collection / IntSet、RenderCache.kt 的 unresolved collection / MutableIntList，以及多个 Sora UI 源文件 unresolved reference R。APK 上传步骤全部 skipped。
+- tests job：150511702072，结论 failure；同样在 :editor-core:sora-editor:compileDebugKotlin 失败，Android instrumentation 步骤 skipped。
+- 因失败发生在 Sora Kotlin 编译阶段，本轮不能据此判断 Actions Core 或 Compose Renderer 自身已通过/失败；必须单独执行 :core:actions:core:test、:core:actions:compose:compileDebugKotlin、对应 Android Test Kotlin compile 与目标 app build。
+- Actions Core Validation #383 的 Core JVM 成功结果属于旧提交/旧验证基线；不得作为当前 main HEAD 的验证结论。旧 #383 的 Compose Test 编译错误也只保留为历史记录。
+- 本轮未发现当前 main HEAD 对应的 Actions 专项成功工作流；Phase 1–7 的历史源码/测试状态与当前 HEAD 构建验证必须分开标注。
+
+### 当前优先实施顺序
+
+1. 修复 core/actions/build.gradle.kts 的聚合依赖，使其正式接通 :core:actions:core 与 :core:actions:compose；在清理旧依赖前完成旧调用方盘点。
+2. 在新 :editor-core:editor-core 中建立真实 Editor Runtime/Module Graph 与 Action Host Gateway，注册 Clipboard/Selection Provider；不复用 editor/impl 历史 Runtime。
+3. 将 Editor 页面接入 ActionTree StateFlow、Compose Renderer 与 ActionInvoker，补齐会话隔离、只读、失效会话、取消和生命周期测试。
+4. 按调用图逐域迁移旧 Actions 调用方，回归通过后删除旧 ActionItem/ActionData/ActionsRegistry/Menu 与旧菜单实现。
+5. 独立运行 Actions Core、Compose Android 编译/测试和 app 构建；不能让 Sora 全仓构建失败掩盖 Actions 子模块的独立验证结果。
