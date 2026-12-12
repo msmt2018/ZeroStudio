@@ -112,7 +112,7 @@
 | .../feature/editor/EditorTextClipboardActionProviderTest.kt | Clipboard Provider 定义、能力状态、无效会话、Action ID 与 Gateway 执行测试 | 已创建；#383 曾在旧提交通过，不能代表当前 main HEAD 验证 |
 
 | .../feature/editor/EditorSelectionActionProvider.kt | Select All/Clear Selection 生产 Provider；不可变能力快照、Context revision、宿主 Gateway、会话失效与取消语义 | 已实现；宿主接入待迁移 |
-| .../runtime/ActionRuntimeTest.kt | Runtime Provider 注册/lease 注销、状态清理、显式卸载、幂等关闭、关闭后拒绝注册、快捷键生命周期、未注册 Action 状态写入拒绝及 ActionTree 快照解析测试 | 已创建；当前 HEAD CI 待验 |
+| .../runtime/ActionRuntimeTest.kt | Runtime Provider 注册/lease 注销、状态清理、显式卸载、幂等关闭、关闭后拒绝注册、快捷键生命周期、未注册 Action 状态写入拒绝、ActionTree 快照解析，以及 stale Provider lease 不得清理新一代 Provider 状态的回归测试 | 已创建；当前 HEAD CI 待验 |
 | .../feature/editor/EditorSelectionActionProviderTest.kt | 稳定定义、空文档、全选状态、选择能力禁用、缺失会话、ID 校验与取消传播测试 | 已创建；#383 曾在旧提交通过；当前无有效 Editor Host 注册证据 |
 | .../execution/ActionDispatcherTest.kt | 成功/失败/取消/超时/去重/队列/进度、Schema defaults 与无 Schema 参数拒绝测试 | 已创建；Core JVM CI #383 通过 |
 | .../provider/ActionProviderRegistryTest.kt | Provider 原子注册、所有权和卸载测试 | 已创建；Core JVM CI #383 通过 |
