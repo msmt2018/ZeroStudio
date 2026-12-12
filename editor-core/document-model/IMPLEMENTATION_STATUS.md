@@ -10,18 +10,26 @@
 - `DocumentDirtyTracker.kt`: serialized savepoint updates tied to exact persisted snapshot versions.
 - `DocumentCoordinateBridge.kt`: version-bound UTF-8 Long byte offset/range to Piece Tree UTF-16 Int offset/range.
 - `DocumentTransactionCoordinator.kt`: expectedVersion check, read-only gate, scalar-boundary preflight, atomic Piece Tree edit batch, revision/dirty advancement and post-commit changed ranges.
+- `DocumentSnapshotLeaseRegistry.kt`: per-document snapshot acquisition fence and retained lease lifecycle; rejects new acquisitions after owner close and defers backing snapshot release until active suspend operations finish.
 
 ## Test sources
 
 - `DocumentDirtyTrackerTest.kt`: exact savepoint, late/out-of-order save, replacement and invalid version cases.
 - `DocumentCoordinateBridgeTest.kt`: Unicode scalar boundary, byte/UTF-16 mapping, stale version and range mapping.
 - `DocumentTransactionCoordinatorTest.kt`: atomic edit, post-commit ranges, stale expectedVersion, read-only rejection and lifecycle-generation save fencing.
+- `DocumentSnapshotLeaseRegistryTest.kt`: snapshot validity after owner/storage close, new-acquisition rejection, idempotent release and close/read race.
 
 ## Wiring status
 
-The coordinator is a production transaction component but is not yet installed as the public `EditorDocument` owner. The current `PieceTreeEditorDocument.kt` in document-storage remains the active owner until its planned migration is completed. Storage must not be mutated outside this coordinator after it becomes the owner mutation gateway.
+The transaction coordinator is a production transaction component but is not yet installed as the public `EditorDocument` owner. The current `PieceTreeEditorDocument.kt` in document-storage remains the active owner until its planned migration is completed. Storage must not be mutated outside the coordinator after it becomes the owner mutation gateway.
 
-Post-commit Flow Event publication is not yet wired. The next planned source is `DocumentChangePublisher.kt`, which will publish only committed `EditResult` values through `:editor-core:editor-event` and `:flow-event:flow-event-core` after the transaction lock is released.
+The snapshot lease registry is implemented as an owner-side lifecycle primitive. The eventual `PieceTreeEditorDocument` migration must route every public `snapshot()` acquisition through this registry and call `closeOwner()` before releasing mutable storage. Existing snapshots must not be invalidated by owner close.
+
+Post-commit Flow Event publication is not yet wired. The planned `DocumentChangePublisher` will publish only committed `EditResult` values through `:editor-core:editor-event` and `:flow-event:flow-event-core` after the transaction lock is released.
+
+## Source-map delta
+
+See `docs/Development-Plan/editor/DOCUMENT_MODEL_P1_SNAPSHOT_LEASE_SOURCE_MAP_DELTA.md` for the lifecycle contract and exact planned-file alignment.
 
 ## Validation
 
