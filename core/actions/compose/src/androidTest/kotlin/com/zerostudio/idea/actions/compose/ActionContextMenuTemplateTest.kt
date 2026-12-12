@@ -4,8 +4,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.assertExists
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -33,6 +33,10 @@ import org.junit.Test
 class ActionContextMenuTemplateTest {
     @get:Rule
     val composeRule = createComposeRule()
+
+    private fun assertTextExists(text: String) {
+        composeRule.onAllNodesWithText(text).assertCountEquals(1)
+    }
 
     @Test
     fun canonicalContextMenuKindsResolveWithoutAliases() {
@@ -69,7 +73,9 @@ class ActionContextMenuTemplateTest {
             }
         }
 
-        composeRule.onNodeWithText("Rename").assertExists().performClick()
+        assertTextExists("Rename")
+
+        composeRule.onNodeWithText("Rename").performClick()
         assertTrue(composeRule.onAllNodesWithText("Copy").fetchSemanticsNodes().isEmpty())
         assertTrue(composeRule.onAllNodesWithText("Close tab").fetchSemanticsNodes().isEmpty())
         composeRule.runOnIdle {
@@ -98,9 +104,10 @@ class ActionContextMenuTemplateTest {
             }
         }
 
-        composeRule.onNodeWithText("Editor commands").assertExists()
-        composeRule.onNodeWithText("More editor commands").assertExists()
-        composeRule.onNodeWithText("Copy").assertExists().performClick()
+        assertTextExists("Editor commands")
+        assertTextExists("More editor commands")
+        assertTextExists("Copy")
+        composeRule.onNodeWithText("Copy").performClick()
         composeRule.runOnIdle {
             assertEquals(1, dispatched)
             assertEquals(0, dismissed)
@@ -128,7 +135,9 @@ class ActionContextMenuTemplateTest {
             }
         }
 
-        composeRule.onNodeWithText("Close tab").assertExists().performClick()
+        assertTextExists("Close tab")
+
+        composeRule.onNodeWithText("Close tab").performClick()
         assertTrue(composeRule.onAllNodesWithText("Rename file").fetchSemanticsNodes().isEmpty())
         composeRule.runOnIdle { assertEquals(1, dispatched) }
     }
