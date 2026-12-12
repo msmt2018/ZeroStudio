@@ -106,6 +106,7 @@ class ActionNavigationBarTest {
         val submenu = ResolvedActionTreeNode.Submenu(
             id = ActionNodeId("workspace.submenu"),
             title = "Workspace",
+            enabled = true,
             children = listOf(first, second),
             order = 0,
         )
