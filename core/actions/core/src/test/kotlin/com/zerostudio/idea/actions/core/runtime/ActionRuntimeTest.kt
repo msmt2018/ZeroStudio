@@ -1,0 +1,131 @@
+package com.zerostudio.idea.actions.core.runtime
+
+import com.zerostudio.idea.actions.core.context.ActionContext
+import com.zerostudio.idea.actions.core.execution.ActionExecutionDispatchers
+import com.zerostudio.idea.actions.core.execution.ActionExecutionRequest
+import com.zerostudio.idea.actions.core.handler.ActionHandler
+import com.zerostudio.idea.actions.core.model.ActionCapabilities
+import com.zerostudio.idea.actions.core.model.ActionContextId
+import com.zerostudio.idea.actions.core.model.ActionDefinition
+import com.zerostudio.idea.actions.core.model.ActionId
+import com.zerostudio.idea.actions.core.model.ActionProviderId
+import com.zerostudio.idea.actions.core.model.ActionRevision
+import com.zerostudio.idea.actions.core.provider.ActionProvider
+import com.zerostudio.idea.actions.core.result.ActionResult
+import com.zerostudio.idea.actions.core.state.ActionState
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class ActionRuntimeTest {
+  @Test
+  fun providerRegistrationAndRemovalAreOwnedByRuntime() {
+    val runtime = newRuntime()
+    val provider = TestProvider()
+    val registration = runtime.registerProvider(provider)
+
+    assertNotNull(runtime.actionRegistry.find(TestProvider.ACTION_ID))
+    assertTrue(runtime.providerRegistry.contains(TestProvider.PROVIDER_ID))
+    assertFalse(registration.isClosed)
+
+    registration.close()
+
+    assertNull(runtime.actionRegistry.find(TestProvider.ACTION_ID))
+    assertFalse(runtime.providerRegistry.contains(TestProvider.PROVIDER_ID))
+    assertTrue(registration.isClosed)
+    runtime.close()
+  }
+
+  @Test
+  fun explicitProviderRemovalClearsProviderActionState() {
+    val runtime = newRuntime()
+    runtime.registerProvider(TestProvider())
+    assertTrue(runtime.unregisterProvider(TestProvider.PROVIDER_ID))
+    assertNull(runtime.actionRegistry.find(TestProvider.ACTION_ID))
+    assertFalse(runtime.unregisterProvider(TestProvider.PROVIDER_ID))
+    runtime.close()
+  }
+
+  @Test
+  fun closeIsIdempotentAndRejectsNewRegistrations() {
+    val runtime = newRuntime()
+    runtime.registerProvider(TestProvider())
+
+    runtime.close()
+    runtime.close()
+
+    assertTrue(runtime.isClosed)
+    assertNull(runtime.actionRegistry.find(TestProvider.ACTION_ID))
+    try {
+      runtime.registerProvider(TestProvider())
+      throw AssertionError("Registration after close must fail")
+    } catch (_: IllegalStateException) {
+      // Expected lifecycle rejection.
+    }
+  }
+
+  @Test
+  fun resolvesAgainstThePublishedActionRegistrySnapshot() = runBlocking {
+    val runtime = newRuntime()
+    runtime.registerProvider(TestProvider())
+    val context = ActionContext(
+      id = ActionContextId("editor-session-1"),
+      revision = ActionRevision(1L),
+      editorSessionId = "editor-session-1",
+    )
+    val tree = com.zerostudio.idea.actions.core.tree.ActionTreeDefinition(
+      id = com.zerostudio.idea.actions.core.model.ActionTreeId("editor.context"),
+      children = listOf(
+        com.zerostudio.idea.actions.core.tree.ActionNode(
+          id = com.zerostudio.idea.actions.core.model.ActionNodeId("copy"),
+          actionId = TestProvider.ACTION_ID,
+        ),
+      ),
+    )
+
+    val snapshot = runtime.resolveTree(tree, context)
+
+    assertEquals(1, snapshot.nodes.size)
+    runtime.close()
+  }
+
+  private fun newRuntime() = ActionRuntime(
+    dispatchers = ActionExecutionDispatchers(
+      main = Dispatchers.Unconfined,
+      cpu = Dispatchers.Default,
+      io = Dispatchers.IO,
+      inherit = Dispatchers.Default,
+    ),
+  )
+
+  private class TestProvider : ActionProvider {
+    override val id = PROVIDER_ID
+    override fun actions(): Collection<ActionHandler> = listOf(
+      object : ActionHandler {
+        override val definition = ActionDefinition(
+          id = ACTION_ID,
+          providerId = PROVIDER_ID,
+          title = "Copy",
+          capabilities = ActionCapabilities(),
+        )
+
+        override suspend fun evaluate(context: ActionContext) = ActionState(
+          visible = true,
+          enabled = true,
+          revision = context.revision,
+        )
+
+        override suspend fun execute(request: ActionExecutionRequest) = ActionResult.Success()
+      },
+    )
+
+    companion object {
+      val PROVIDER_ID = ActionProviderId("test.editor")
+      val ACTION_ID = ActionId("test.editor.copy")
+    }
+  }
+}
