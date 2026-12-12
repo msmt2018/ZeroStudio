@@ -653,3 +653,17 @@ ActionTreeDefinition ----------> ActionTreeResolver
 - 同时保留前一轮 `AndroidShortcutKeyMapperTest.kt` 的六参数 `KeyEvent` 构造器修复，以及 `:core:actions:compose` 显式 `ui-test` API 依赖。没有更改生产 Action/Shortcut 语义。
 - 最新修正已提交到 `main`，提交：`e186c9b`、`ef3bef9`、`9c6bd53`、`222b03a`、`a059d54`、`d60dde0`。前 3 个提交的替换表达式曾产生错误调用拼接，随后 3 个提交已逐文件修正；当前三个文件已复核，不含 `composeRuleassertTrue` 或 `assertDoesNotExist` 残留。
 - 修复后完整 Compose Kotlin 编译仍待新 HEAD CI 结果；Core JVM 成功不等于 Compose 编译、instrumentation 执行或 APK 构建成功。Phase 7 继续保持未验收。
+
+
+### 1.4.3 Compose UI test assertion API alignment（main，2026-12-12）
+
+- Actions Core Validation #487（Run ID `48957491973`）的 Core JVM verification 成功；Compose instrumentation Kotlin 编译仍失败，日志明确指出三个测试文件中的 `assertExists` unresolved。此前仅替换 `assertDoesNotExist` 不足以通过当前依赖版本的编译。
+- 对照 AndroidX 当前 `androidx.compose.ui:ui-test` API reference，`assertCountEquals(expectedSize)` 是公开的 `SemanticsNodeInteractionCollection` 断言；当前 API reference 未列出 `assertExists`。测试源码已统一改为通过 `onAllNodesWithText(text).assertCountEquals(1)` 验证节点存在，通过语义节点集合为空验证节点不存在。
+- 三个测试文件均新增局部 `assertTextExists` helper，并删除 `assertExists` import；原有语义属性、交互点击和 Dispatcher 行为断言保持不变：
+  - `ActionContextMenuTemplateTest.kt`
+  - `ActionMenuTemplateTest.kt`
+  - `TaskProgressPanelTest.kt`
+- 修正提交：`74ca8c2`。复核三个文件均不再包含 `assertExists`、`assertDoesNotExist` 或先前误拼接的 `composeRuleassertTrue`。
+- 该提交尚无对应 Actions Core Validation 完成结果。Core JVM #487 通过不代表 Compose instrumentation source compile 已通过；Phase 7 继续未验收。
+- API 依据：[AndroidX Compose UI test package reference](https://developer.android.com/reference/kotlin/androidx/compose/ui/test/package-summary)。
+
