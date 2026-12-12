@@ -154,6 +154,14 @@ DocumentSnapshot → StreamingEncoder → Atomic/Provider Output
 ## 8. 当前 11 模块依赖 DAG（权威版本见 §15.8）
 原 26 模块 DAG 为迁移前历史；当前方向按 §15.8，并且每次修改都必须与 Gradle build scripts 核对。
 
+### 9.1 editor-presentation：软换行长行分段接缝（2026-12-12）
+
+- 新增 `WrappedFragmentSeamResolver`：只接纳完整的 Compose visual rows；当 segment context 在一行中途结束时，延迟最后一个可能被截断的 visual row，并从该 row 的起点继续测量。
+- `TextLayoutEngine` 在 word-wrap 路径中不再使用固定 overlap context 作为下一段的 shaping 起点；每段从上一个已提交 visual-row 边界开始，避免上下文重叠导致的 wrap phase 漂移、重复行和遗漏范围。
+- 每个 segment 仍受 `GlyphRunShaper.MAX_TEXT_UNITS` 和现有 viewport/read/caret-stop 预算约束；Piece Tree、DocumentSnapshot 和 UTF-8/UTF-16 坐标 owner 不变。
+- 若一个最大有界 context 内没有任何完整 visual row，resolver 明确失败而不输出损坏的行范围；超宽字体/极端宽度下的单行跨窗口情形仍需专门策略与设备验证。
+- 单元测试覆盖 seam ownership；Compose instrumentation 增加 24 KiB 长行跨 segment 的连续 byte range 与视觉行单调性验证。源码存在不等于 instrumentation 已执行通过。
+
 ## 9. 里程碑与依赖顺序
 
 | 阶段 | 目标 | 主要模块 | 出口条件 |

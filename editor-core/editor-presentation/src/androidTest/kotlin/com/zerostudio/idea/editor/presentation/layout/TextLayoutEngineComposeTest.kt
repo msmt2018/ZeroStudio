@@ -89,6 +89,36 @@ class TextLayoutEngineComposeTest {
   }
 
   @Test
+  fun wrapsLongLogicalLineAcrossBoundedSegmentsWithoutDuplicatingOrSkippingRows() {
+    installTextMeasurer()
+    val source = "x".repeat(24 * 1024)
+    val snapshot = AsciiDocumentSnapshot(source)
+    val engine = engine()
+
+    composeRule.runOnIdle {
+      val result = runBlocking {
+        engine.layout(
+          snapshot,
+          TextRange(TextOffset(0), TextOffset(source.length.toLong())),
+          constraints(wordWrap = true, widthPx = 140f),
+        )
+      }
+
+      assertTrue(result.visualLines.size > 100)
+      assertEquals(0L, result.visualLines.first().documentRange.start.byteOffset)
+      assertEquals(source.length.toLong(), result.visualLines.last().documentRange.end.byteOffset)
+      assertTrue(result.visualLines.zipWithNext().all { (left, right) ->
+        left.documentRange.end.byteOffset == right.documentRange.start.byteOffset &&
+          left.topPx <= right.topPx
+      })
+      assertTrue(result.visualLines.zipWithNext().all { (left, right) ->
+        left.topPx < right.topPx || left.bottomPx == right.bottomPx
+      })
+    }
+    snapshot.close()
+  }
+
+  @Test
   fun validatesSnapshotLeaseBeforeReturningCachedGeometryAndBindsDocumentIdentity() {
     installTextMeasurer()
     val snapshot = AsciiDocumentSnapshot("cached")

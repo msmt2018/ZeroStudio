@@ -47,6 +47,7 @@ class TextLayoutEngine(
   private val longLineSegmenter: LongLineLayoutSegmenter = LongLineLayoutSegmenter(),
   private val layoutSnapshotCache: LayoutSnapshotCache = LayoutSnapshotCache(),
   private val textHitTester: TextHitTester = TextHitTester(),
+  private val wrappedFragmentSeamResolver: WrappedFragmentSeamResolver = WrappedFragmentSeamResolver(),
 ) : EditorLayoutEngine {
   // The cache key is version/range/constraints; bind this engine to one document identity.
   private val ownerDocumentId = AtomicReference<DocumentId?>(null)
@@ -201,12 +202,30 @@ class TextLayoutEngine(
           val logicalLineTopPx = y
           val noWrapPositioner = if (constraints.wordWrap) null else NoWrapFragmentPositioner()
           val firstLogicalLineRow = rows.size
-          for (segment in segments) {
+          var expectedWrappedStartUtf16 = chunkStartColumn
+          for (baseSegment in segments) {
             coroutineContext.ensureActive()
             if (rows.size >= MAX_VIEWPORT_VISUAL_LINES ||
               (constraints.wordWrap && y >= constraints.heightPx)) {
               stoppedAtViewport = true
               break
+            }
+            if (constraints.wordWrap && expectedWrappedStartUtf16 >= baseSegment.coreEndUtf16) {
+              continue
+            }
+            // Wrapped paragraphs restart only at the last fully emitted Compose visual-row
+            // boundary. Fixed context overlap is deliberately removed from the shaping input:
+            // otherwise each segment can choose a different wrap phase and duplicate/skip rows.
+            val segment = if (constraints.wordWrap) {
+              LongLineLayoutSegment(
+                index = baseSegment.index,
+                contextStartUtf16 = expectedWrappedStartUtf16,
+                coreStartUtf16 = expectedWrappedStartUtf16,
+                coreEndUtf16 = baseSegment.coreEndUtf16,
+                contextEndUtf16 = baseSegment.contextEndUtf16,
+              )
+            } else {
+              baseSegment
             }
             val segmentText = longLineSegmenter.slice(lineText, chunkStartColumn, segment)
             val segmentRows = layoutSegment(
@@ -219,6 +238,7 @@ class TextLayoutEngine(
               topOffsetPx = if (constraints.wordWrap) y else logicalLineTopPx,
               firstFragmentIndex = fragmentIndex,
               noWrapPositioner = noWrapPositioner,
+              logicalLineEndUtf16 = sourceEndColumn,
             )
             val segmentCaretStops = segmentRows.fold(0) { count, row ->
               Math.addExact(count, row.caretStops.size)
@@ -228,7 +248,8 @@ class TextLayoutEngine(
             }
             totalCaretStops = Math.addExact(totalCaretStops, segmentCaretStops)
             for (row in segmentRows) {
-              if (rows.size >= MAX_VIEWPORT_VISUAL_LINES) {
+              if (rows.size >= MAX_VIEWPORT_VISUAL_LINES ||
+                (constraints.wordWrap && y >= constraints.heightPx && rows.isNotEmpty())) {
                 stoppedAtViewport = true
                 break
               }
@@ -241,6 +262,12 @@ class TextLayoutEngine(
                 )
               }
               fragmentIndex++
+            }
+            if (constraints.wordWrap && segmentRows.isNotEmpty()) {
+              expectedWrappedStartUtf16 = snapshot.coordinateAt(
+                segmentRows.last().documentRange.end,
+                TextCoordinateEncoding.UTF16,
+              ).column
             }
             if (stoppedAtViewport) break
           }
@@ -289,6 +316,7 @@ class TextLayoutEngine(
     topOffsetPx: Float,
     firstFragmentIndex: Int,
     noWrapPositioner: NoWrapFragmentPositioner?,
+    logicalLineEndUtf16: Long,
   ): List<VisualLineLayout> {
     val contextStart = segment.contextStartUtf16
     val coreStart = segment.coreStartUtf16
@@ -407,13 +435,15 @@ class TextLayoutEngine(
       layout = layout,
       windowStartUtf16 = contextStart,
     )
-    val result = ArrayList<VisualLineLayout>()
-    for (line in wrapped) {
-      // Context overlap is for shaping only. The segment whose core contains the visual
-      // fragment's leading offset owns that fragment, preventing duplicate rows.
-      val ownsStart = line.startUtf16 >= coreStart && line.startUtf16 < coreEnd
-      if (!ownsStart) continue
-
+    val seam = wrappedFragmentSeamResolver.resolve(
+      rows = wrapped,
+      expectedStartUtf16 = contextStart,
+      coreEndUtf16 = coreEnd,
+      contextEndUtf16 = segment.contextEndUtf16,
+      logicalLineEndUtf16 = logicalLineEndUtf16,
+    )
+    val result = ArrayList<VisualLineLayout>(seam.rows.size)
+    for (line in seam.rows) {
       val startColumn = line.startUtf16
       val endColumn = line.endUtf16
       val byteStart = snapshot.offsetAt(
