@@ -3,8 +3,9 @@ package com.zerostudio.idea.actions.compose
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -22,8 +23,8 @@ import com.zerostudio.idea.actions.core.model.ActionTreeId
 import com.zerostudio.idea.actions.core.state.ActionState
 import com.zerostudio.idea.actions.core.tree.ActionTreeSnapshot
 import com.zerostudio.idea.actions.core.tree.ResolvedActionTreeNode
-import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Rule
@@ -68,7 +69,7 @@ class ActionContextMenuTemplateTest {
             }
         }
 
-        composeRule.onNodeWithText("Rename").assertExists().performClick()
+        composeRule.onNodeWithText("Rename").assertIsDisplayed().performClick()
         assertTrue(composeRule.onAllNodesWithText("Copy").fetchSemanticsNodes().isEmpty())
         assertTrue(composeRule.onAllNodesWithText("Close tab").fetchSemanticsNodes().isEmpty())
         composeRule.runOnIdle {
@@ -97,9 +98,9 @@ class ActionContextMenuTemplateTest {
             }
         }
 
-        composeRule.onNodeWithText("Editor commands").assertExists()
-        composeRule.onNodeWithText("More editor commands").assertExists()
-        composeRule.onNodeWithText("Copy").assertExists().performClick()
+        composeRule.onNodeWithText("Editor commands").assertIsDisplayed()
+        composeRule.onNodeWithText("More editor commands").assertIsDisplayed()
+        composeRule.onNodeWithText("Copy").assertIsDisplayed().performClick()
         composeRule.runOnIdle {
             assertEquals(1, dispatched)
             assertEquals(0, dismissed)
@@ -127,7 +128,7 @@ class ActionContextMenuTemplateTest {
             }
         }
 
-        composeRule.onNodeWithText("Close tab").assertExists().performClick()
+        composeRule.onNodeWithText("Close tab").assertIsDisplayed().performClick()
         assertTrue(composeRule.onAllNodesWithText("Rename file").fetchSemanticsNodes().isEmpty())
         composeRule.runOnIdle { assertEquals(1, dispatched) }
     }

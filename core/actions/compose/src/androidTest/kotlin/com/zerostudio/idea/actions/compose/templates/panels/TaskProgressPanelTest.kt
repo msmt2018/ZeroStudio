@@ -1,6 +1,7 @@
 package com.zerostudio.idea.actions.compose.templates.panels
 
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -49,8 +50,8 @@ class TaskProgressPanelTest {
             }
         }
 
-        composeRule.onNodeWithText("Background tasks").assertExists()
-        composeRule.onNodeWithText("No background tasks").assertExists()
+        composeRule.onNodeWithText("Background tasks").assertIsDisplayed()
+        composeRule.onNodeWithText("No background tasks").assertIsDisplayed()
         actionRegistry.close()
     }
 
@@ -87,8 +88,8 @@ class TaskProgressPanelTest {
                 }
             }
 
-            composeRule.onNodeWithText("Cancelable operation").assertExists()
-            composeRule.onNodeWithText("Running").assertExists()
+            composeRule.onNodeWithText("Cancelable operation").assertIsDisplayed()
+            composeRule.onNodeWithText("Running").assertIsDisplayed()
             composeRule.onNodeWithText("Cancel").performClick()
 
             val result = withTimeout(5_000) { task.await() }
@@ -130,9 +131,9 @@ class TaskProgressPanelTest {
                     TaskProgressPanel(taskRegistry = dispatcher.tasks)
                 }
             }
-            composeRule.onNodeWithText("Index project").assertExists()
-            composeRule.onNodeWithText("42%").assertExists()
-            composeRule.onNodeWithText("Indexing sources").assertExists()
+            composeRule.onNodeWithText("Index project").assertIsDisplayed()
+            composeRule.onNodeWithText("42%").assertIsDisplayed()
+            composeRule.onNodeWithText("Indexing sources").assertIsDisplayed()
             release.complete(Unit)
             assertTrue(withTimeout(5_000) { task.await() } is ActionResult.Success)
         } finally {
@@ -176,7 +177,7 @@ class TaskProgressPanelTest {
                     )
                 }
             }
-            composeRule.onNodeWithText("First owner task").assertExists()
+            composeRule.onNodeWithText("First owner task").assertIsDisplayed()
             assertTrue(composeRule.onAllNodesWithText("Second owner task").fetchSemanticsNodes().isEmpty())
 
             composeRule.setContent {
@@ -184,8 +185,8 @@ class TaskProgressPanelTest {
                     TaskProgressPanel(taskRegistry = dispatcher.tasks)
                 }
             }
-            composeRule.onNodeWithText("Failed").assertExists()
-            composeRule.onNodeWithText("Read-only file system").assertExists()
+            composeRule.onNodeWithText("Failed").assertIsDisplayed()
+            composeRule.onNodeWithText("Read-only file system").assertIsDisplayed()
 
             composeRule.setContent {
                 MaterialTheme {
@@ -195,7 +196,7 @@ class TaskProgressPanelTest {
                     )
                 }
             }
-            composeRule.onNodeWithText("No background tasks").assertExists()
+            composeRule.onNodeWithText("No background tasks").assertIsDisplayed()
         } finally {
             firstOwner.close()
             secondOwner.close()

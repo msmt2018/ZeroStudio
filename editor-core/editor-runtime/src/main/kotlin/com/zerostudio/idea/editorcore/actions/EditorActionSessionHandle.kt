@@ -32,12 +32,7 @@ sealed interface EditorActionContextState {
   }
 }
 
-/**
- * Lifecycle handle for one EditorSession's Actions context and task owner.
- *
- * The handle never closes the EditorSession itself. Its owner is cancelled before the session is
- * removed from gateway lookup, so no new selection action can resolve a detaching session.
- */
+/** Lifecycle handle for one EditorSession's Actions context and task owner. */
 class EditorActionSessionHandle internal constructor(
   val sessionId: String,
   contextId: String,
@@ -81,8 +76,7 @@ class EditorActionSessionHandle internal constructor(
             projectId = projectId,
             windowId = windowId,
           )
-          // StateFlow may have advanced while the document snapshot was being captured. Never
-          // publish a context built for an older publication over a newer editor state.
+          // Never publish a context captured for a StateFlow publication that has since advanced.
           if (!closed.get() && session.stateFlow.value == emittedState) {
             mutableContext.value = EditorActionContextState.Ready(context)
           }
