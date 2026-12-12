@@ -6,7 +6,7 @@
 
 ## 1. 结论摘要
 
-当前事件系统并不只有 `event/` 下的三个模块。旧 EventBus 的实际使用横跨 `core/app`、`core/common`、`core/projects` 和 `editor/impl`，另外还存在自定义事件定义、注解处理器及生成索引。
+当前事件系统并不只有 `event/` 下的三个模块。旧 EventBus 的活动 Gradle 依赖与调用横跨 `core/app`、`core/common`、`core/projects`、`utilities/preferences` 和 annotation processor；`editor/impl` 旧目录仍有源码/Gradle 文件，但当前未被 settings include。另有自定义事件定义、注解处理器及生成索引。
 
 | 审计项 | 当前发现 |
 |---|---|
@@ -213,7 +213,8 @@
 
 ### 新增 / 重构
 
-- 新建 `event/flow-event`：自研 Flow Event 核心（Kotlin）。
+- `flow-event/flow-event-core`：自研 Flow Event 核心（Kotlin，已在 main，但编译验收仍阻塞）。
+- Editor-domain adapter 当前位于 `editor-core/editor-runtime`，不另建重复 bus。
 - 重构事件定义：将 `event/eventbus-events` 的有效领域事件迁移至新的事件包。
 - 迁移调用方：本文件第 4、5、6 节列出的所有发布者、订阅者和注册者。
 - 更新模块依赖：`core/app`、`core/common`、`core/projects`、`editor/impl`、注解处理配置及 Version Catalog / settings 配置。
@@ -254,3 +255,18 @@
 - 文件树重复事件的真实消费者范围。
 
 **最终方向：Flow Event 是唯一应用级事件总线；旧 EventBus 直接淘汰，不存在兼容桥。**
+
+
+## 12. 2026-12-12 latest main status refresh
+
+Latest audited main HEAD: `51eea4b8493dee89ed6df91552e8235c93099ec4`.
+
+- The three legacy modules remain included: `:event:eventbus`, `:event:eventbus-android`, `:event:eventbus-events`.
+- `:core:app` retains old dependencies and `AppEventsIndex`; `:core:common`, `:core:projects`, `:utilities:preferences` and `:annotation:processors` also retain old EventBus dependencies or processor configuration.
+- `:editor-core:editor-runtime` is the active consolidated Editor runtime project. It owns the current editor-domain adapter source under `src/main/kotlin/com/zerostudio/idea/editorcore/event/` and depends on `:flow-event:flow-event-core`. There is no separate `:editor-core:editor-event` Gradle project. `editor/impl` is not included by current settings and must be treated as an unregistered legacy source tree.
+- Flow Event Core contains 43 production Kotlin files and 20 test Kotlin files. Its verification #308 fails at compileKotlin due unresolved `onAwait` and duplicate `EventId` / `EventSequence`; tests did not run. Post-merge run #309 was cancelled.
+- The Editor adapter has 3 production files and 1 test file. It delegates to the shared Core bus and does not create a second bus. No document/session producer wiring has been identified; no exact-head BUILD/UNIT_TEST success is recorded.
+- Latest main Build Android APK #3340 and Actions Core Validation #396 are cancelled; neither provides a successful verification signal.
+- `settings.gradle.kts` still contains two includes for `:flow-event:flow-event-core`.
+- The migration policy is direct migration without a Greenrobot compatibility bridge. The old modules remain only until active callers and generated-index dependencies are migrated and validated.
+
