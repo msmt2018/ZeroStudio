@@ -1,8 +1,8 @@
 # P0 — 旧事件系统与现有事件流审计
 
-> 审计基线：`main`，commit `51d9c19bb3b1ddb83998a7548a9409f305b385ab`
-> 审计分支：`feat/flow-event-p0-audit`
-> 状态：初步源码盘点已完成；全仓本地静态扫描、构建验证和逐调用点生命周期核验仍待完成。
+> 审计基线：`main`，commit `170c0cd5bfb203c3b1b6d94b75452a0d60ba0da7`（2026-12-12 复核）
+> 历史审计分支：`feat/flow-event-p0-audit`
+> 状态：GitHub 索引层面的初步源码盘点已刷新；全仓本地静态扫描、生成源码/注解处理器核验、构建验证和逐调用点生命周期核验仍待完成，P0 未关闭。
 > 本文只记录仓库当前源码证据，不把规划中的 18 个业务域误认为现有代码已经实现。
 
 ## 1. 审计范围与方法
@@ -276,3 +276,31 @@ P0 关闭后：
 5. 用单测锁定 MAIN/ASYNC/顺序/异常/取消/缓冲语义后，再迁移 Settings、Project、FileTree。
 
 P0 不以“搜索命令返回 0 个结果”作为唯一关闭标准，必须完成逐调用点生命周期矩阵与构建验证。
+
+
+## 4. 2026-12-12 main 复核补充
+
+本节以 main commit `170c0cd5bfb203c3b1b6d94b75452a0d60ba0da7` 为核对基线，刷新 GitHub Code Search 与 Gradle 配置证据。GitHub 搜索结果受索引范围和结果数量限制；以下命中只能证明对应代码仍存在，不能证明未命中的调用点不存在。
+
+### 4.1 旧 EventBus 仍在工程依赖图中
+
+- `settings.gradle.kts` 仍 include `:event:eventbus`、`:event:eventbus-android`、`:event:eventbus-events`。
+- `core/app/build.gradle.kts` 仍 implementation 这三个模块，并保留 `kapt { arguments { arg("eventBusIndex", ...AppEventsIndex) } }`。
+- `core/common/build.gradle.kts` 仍 api 依赖 `eventbus-android` 和 `eventbus-events`。
+- `editor/impl/build.gradle.kts` 仍 implementation 依赖 `eventbus-android` 和 `eventbus-events`。
+- `settings.gradle.kts` 当前对 `:flow-event:flow-event-core` 有两处相同 include（约第 213、215 行）；这是主线配置重复项，应单独修复，不代表旧 EventBus 已迁移。
+
+### 4.2 仍可检索到的业务调用路径
+
+main 上的 `EventBus.getDefault` 搜索仍命中以下生产代码：`BaseIDEActivity`、`IDEApplication`、`FileTreeFragment`、`DataFileTreeFragment`、`BaseFileTreeAction`、`FileTreeActionHandler`、`NewFileAction`、`DeleteAction`、`RenameAction`、`InstallationResultReceiver`、`PreferenceManager`、`OptionsListFragment`、`GitProjectsFragment`、`CodeEditorView`、`IDEEditor`、`EditorEventDispatcher`、`EditorActivityLifecyclerObserver`、`ProjectManagerImpl`。main 上仍可检索到 IDE 业务类的 `@Subscribe` 方法和 `AppEventsIndex` 引用。
+
+`postSticky` 搜索命中旧 EventBus 实现自身的 API 文档/实现；本轮索引结果未提供足以证明业务层正在调用 sticky API 的证据。不得把“未检索到业务命中”写成“全仓确认没有使用”。
+
+### 4.3 P0 剩余验收项
+
+1. 在完整本地工作树执行不受 GitHub Code Search 限制的扫描：`EventBus.getDefault`、`@Subscribe`、`ThreadMode`、Sticky API、EventReceiver、生成索引、直接构造和反射注册路径。
+2. 检查所有模块的 Gradle 传递依赖、KAPT/KSP processor 配置、生成目录中的 `AppEventsIndex` / `EditorEventsIndex`，确认生成代码的来源与消费方。
+3. 对每个生产者/订阅者记录发布频率、线程模式、注册与注销时机、异常语义、负载对象所有权；重点验证 Fragment view 生命周期、Editor attach/detach/release、Application 进程级订阅和 ProjectManager 生命周期。
+4. 在旧系统仍存在时建立可复现的构建与测试基线；不能以 Flow Event Core 源码合入替代旧系统审计。
+5. Sora Editor EventManager、ChatAI AppEventBus、ViewModel UI Effect Flow、Gradle Tooling API、ADB/LSP/PTY 等专用事件/流继续逐项判断，不做按关键词的整体迁移。
+
