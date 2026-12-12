@@ -54,27 +54,35 @@ class ChannelEventStreamTest {
   }
 
   @Test
-  fun closeDrainsBufferedElementsAndRejectsSuspendedSenders() = runBlocking {
+  fun closeDrainsBufferedAndAlreadySuspendedSendsAndRejectsNewSenders() = runBlocking {
     val stream = ChannelEventStream<Int>(capacity = 1)
     stream.send(1)
 
-    val senderFailure = CompletableDeferred<Throwable>()
+    val senderCompleted = CompletableDeferred<Unit>()
     val sender = launch(start = CoroutineStart.UNDISPATCHED) {
-      try {
-        stream.send(2)
-        senderFailure.complete(AssertionError("A sender completed after the queue was full"))
-      } catch (failure: ClosedSendChannelException) {
-        senderFailure.complete(failure)
-      }
+      stream.send(2)
+      senderCompleted.complete(Unit)
     }
     assertTrue(sender.isActive)
 
     assertTrue(stream.close())
     assertFalse(stream.trySend(3).isSuccess)
-    assertEquals(listOf(1), stream.flow.toList())
+    assertEquals(listOf(1, 2), stream.flow.toList())
     sender.join()
+    withTimeout(2_000) { senderCompleted.await() }
 
-    assertTrue(withTimeout(2_000) { senderFailure.await() } is ClosedSendChannelException)
+    val rejectedSenderFailure = CompletableDeferred<Throwable>()
+    val rejectedSender = launch(start = CoroutineStart.UNDISPATCHED) {
+      try {
+        stream.send(4)
+        rejectedSenderFailure.complete(AssertionError("A new sender completed after close"))
+      } catch (failure: ClosedSendChannelException) {
+        rejectedSenderFailure.complete(failure)
+      }
+    }
+    rejectedSender.join()
+
+    assertTrue(withTimeout(2_000) { rejectedSenderFailure.await() } is ClosedSendChannelException)
     assertFalse(stream.close())
   }
 
@@ -99,7 +107,8 @@ class ChannelEventStreamTest {
     sender.join()
 
     assertTrue(withTimeout(2_000) { senderFailure.await() } is CancellationException)
-    assertEquals(listOf(1), undelivered)
+    assertEquals(2, undelivered.size)
+    assertEquals(setOf(1, 2), undelivered.toSet())
   }
 
   @Test
