@@ -351,6 +351,34 @@ class TextLayoutEngineComposeTest {
     snapshot.close()
   }
 
+  @Test
+  fun softWrapMapsExpandedTabsBackToContiguousSourceRanges() {
+    installTextMeasurer()
+    val source = "a\t" + "word".repeat(80)
+    val snapshot = AsciiDocumentSnapshot(source)
+
+    composeRule.runOnIdle {
+      val result = runBlocking {
+        engine().layout(
+          snapshot,
+          TextRange(TextOffset(0), TextOffset(source.length.toLong())),
+          constraints(wordWrap = true, widthPx = 96f, tabWidth = 4),
+        )
+      }
+
+      assertTrue(result.visualLines.size > 1)
+      assertEquals(0L, result.visualLines.first().documentRange.start.byteOffset)
+      assertEquals(source.length.toLong(), result.visualLines.last().documentRange.end.byteOffset)
+      assertTrue(result.visualLines.zipWithNext().all { (left, right) ->
+        left.documentRange.end.byteOffset == right.documentRange.start.byteOffset
+      })
+      assertTrue(result.visualLines.all { row ->
+        row.documentRange.start.byteOffset < row.documentRange.end.byteOffset
+      })
+    }
+    snapshot.close()
+  }
+
   private fun engine() = TextLayoutEngine(
     textMeasurer = textMeasurer,
     baseTextStyle = TextStyle(fontSize = 16.sp),

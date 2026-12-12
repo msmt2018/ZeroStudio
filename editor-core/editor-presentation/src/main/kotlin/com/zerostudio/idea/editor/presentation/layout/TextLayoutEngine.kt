@@ -163,7 +163,7 @@ class TextLayoutEngine(
         ).column
         val lineText = stripTrailingLineSeparator(chunk.text)
         val displayColumnAtChunkStart = if (
-          !constraints.wordWrap && '\t' in lineText && chunkStartColumn > 0L
+          '\t' in lineText && chunkStartColumn > 0L
         ) {
           val prefixBytes = readStart - lineStart
           require(prefixBytes <= MAX_LINE_READ_BYTES.toLong()) {
@@ -190,7 +190,7 @@ class TextLayoutEngine(
         // Tab expansion can increase a source window by up to tabWidth UTF-16
         // spaces per source unit. Reduce the source segment budget before shaping
         // so even a tab-dense segment remains inside GlyphRunShaper's 16 Ki limit.
-        val activeLongLineSegmenter = if (!constraints.wordWrap && '\t' in lineText) {
+        val activeLongLineSegmenter = if ('\t' in lineText) {
           val tabSafeBudget = minOf(
             longLineSegmenter.maxSegmentUtf16Units,
             (GlyphRunShaper.MAX_TEXT_UNITS / constraints.tabWidth).coerceAtLeast(2),
@@ -258,6 +258,7 @@ class TextLayoutEngine(
             emptyMap()
           }
           var expectedWrappedStartUtf16 = chunkStartColumn
+          var wrappedDisplayColumn = displayColumnAtChunkStart
           for (baseSegment in segments) {
             coroutineContext.ensureActive()
             if (rows.size >= MAX_VIEWPORT_VISUAL_LINES ||
@@ -294,7 +295,7 @@ class TextLayoutEngine(
               firstFragmentIndex = fragmentIndex,
               noWrapPositioner = noWrapPositioner,
               logicalLineEndUtf16 = sourceEndColumn,
-              initialDisplayColumn = segmentInitialDisplayColumns[baseSegment.index] ?: 0,
+              initialDisplayColumn = if (constraints.wordWrap && '\t' in lineText) wrappedDisplayColumn else segmentInitialDisplayColumns[baseSegment.index] ?: 0,
             )
             val segmentCaretStops = segmentRows.fold(0) { count, row ->
               Math.addExact(count, row.caretStops.size)
@@ -320,10 +321,22 @@ class TextLayoutEngine(
               fragmentIndex++
             }
             if (constraints.wordWrap && segmentRows.isNotEmpty()) {
+              val previousWrappedStartUtf16 = expectedWrappedStartUtf16
               expectedWrappedStartUtf16 = snapshot.coordinateAt(
                 segmentRows.last().documentRange.end,
                 TextCoordinateEncoding.UTF16,
               ).column
+              if ('\t' in lineText) {
+                val consumedStart = (previousWrappedStartUtf16 - chunkStartColumn).toInt()
+                val consumedEnd = (expectedWrappedStartUtf16 - chunkStartColumn).toInt()
+                require(consumedStart in 0..consumedEnd && consumedEnd <= lineText.length)
+                wrappedDisplayColumn = resolveDisplayColumnCarry(
+                  sourceText = lineText.substring(consumedStart, consumedEnd),
+                  style = style,
+                  tabWidth = constraints.tabWidth,
+                  initialDisplayColumn = wrappedDisplayColumn,
+                )
+              }
             }
             if (stoppedAtViewport) break
           }
@@ -526,8 +539,23 @@ class TextLayoutEngine(
       )
     }
 
+    val tabExpansionMap = if ('\t' in segmentText) {
+      val measuredColumns = MeasuredDisplayColumnResolver(
+        tabStopCalculator = TabStopCalculator(constraints.tabWidth),
+      ).resolve(
+        text = segmentText,
+        textMeasurer = textMeasurer,
+        style = style,
+        initialDisplayColumn = initialDisplayColumn,
+      )
+      TabExpansionMap.create(
+        sourceText = segmentText,
+        spacesByTabOffset = measuredColumns.tabExpansions(),
+      )
+    } else null
+    val shapedText = tabExpansionMap?.expandedText ?: segmentText
     layout = textMeasurer.measure(
-      text = AnnotatedString(segmentText),
+      text = AnnotatedString(shapedText),
       style = style,
       overflow = TextOverflow.Clip,
       softWrap = true,
@@ -536,20 +564,45 @@ class TextLayoutEngine(
         maxWidth = ceil(maxWidth).toInt().coerceAtLeast(1),
       ),
     )
-    val wrapped = lineWrapEngine.resolve(
-      text = segmentText,
-      layout = layout,
-      windowStartUtf16 = contextStart,
+    val expandedCoreEnd = Math.addExact(
+      contextStart,
+      (tabExpansionMap?.toExpandedOffset((coreEnd - contextStart).toInt())
+        ?: (coreEnd - contextStart).toInt()).toLong(),
     )
+    val expandedContextEnd = Math.addExact(contextStart, shapedText.length.toLong())
+    val expandedLogicalLineEnd = if (segment.contextEndUtf16 == logicalLineEndUtf16) {
+      expandedContextEnd
+    } else Math.addExact(expandedContextEnd, 1L)
+    val wrapped = lineWrapEngine.resolve(shapedText, layout, contextStart)
     val seam = wrappedFragmentSeamResolver.resolve(
       rows = wrapped,
       expectedStartUtf16 = contextStart,
-      coreEndUtf16 = coreEnd,
-      contextEndUtf16 = segment.contextEndUtf16,
-      logicalLineEndUtf16 = logicalLineEndUtf16,
+      coreEndUtf16 = expandedCoreEnd,
+      contextEndUtf16 = expandedContextEnd,
+      logicalLineEndUtf16 = expandedLogicalLineEnd,
     )
-    val result = ArrayList<VisualLineLayout>(seam.rows.size)
-    for (line in seam.rows) {
+    val sourceOwnedRows = seam.rows.map { expandedRow ->
+      val expandedStartLocal = (expandedRow.startUtf16 - contextStart).toInt()
+      val expandedEndLocal = (expandedRow.endUtf16 - contextStart).toInt()
+      val sourceStartLocal = tabExpansionMap?.toSourceOffset(expandedStartLocal, HitTestAffinity.BEFORE)
+        ?: expandedStartLocal
+      val sourceEndLocal = tabExpansionMap?.toSourceOffset(expandedEndLocal, HitTestAffinity.AFTER)
+        ?: expandedEndLocal
+      if (tabExpansionMap != null) {
+        require(
+          tabExpansionMap.toSourceOffset(expandedStartLocal, HitTestAffinity.BEFORE) ==
+            tabExpansionMap.toSourceOffset(expandedStartLocal, HitTestAffinity.AFTER) &&
+          tabExpansionMap.toSourceOffset(expandedEndLocal, HitTestAffinity.BEFORE) ==
+            tabExpansionMap.toSourceOffset(expandedEndLocal, HitTestAffinity.AFTER)
+        ) { "A source tab cannot be split across wrapped visual rows" }
+      }
+      expandedRow.copy(
+        startUtf16 = contextStart + sourceStartLocal,
+        endUtf16 = contextStart + sourceEndLocal,
+      )
+    }
+    val result = ArrayList<VisualLineLayout>(sourceOwnedRows.size)
+    for ((rowIndex, line) in sourceOwnedRows.withIndex()) {
       val startColumn = line.startUtf16
       val endColumn = line.endUtf16
       val byteStart = snapshot.offsetAt(
@@ -563,24 +616,29 @@ class TextLayoutEngine(
       val caretStops = buildCaretStops(
         snapshot = snapshot,
         logicalLine = logicalLine,
-        text = segmentText,
+        text = shapedText,
         layout = layout,
         visualLineIndex = line.index,
         windowStartUtf16 = contextStart,
         rangeStartUtf16 = line.startUtf16,
         rangeEndUtf16 = line.endUtf16,
         horizontalScrollPx = constraints.horizontalScrollPx,
+        tabExpansionMap = tabExpansionMap,
       )
       val bidiRuns = if (layout.lineCount == 1) {
-        bidiResolver.resolve(segmentText, layout, contextStart).logicalRuns.map { run ->
-          val runStart = maxOf(run.startUtf16, coreStart)
-          val runEnd = minOf(run.endUtf16, coreEnd)
-          if (runStart >= runEnd) null else {
+        bidiResolver.resolve(shapedText, layout, contextStart).logicalRuns.map { run ->
+          val runStartLocal = (run.startUtf16 - contextStart).toInt()
+          val runEndLocal = (run.endUtf16 - contextStart).toInt()
+          val runStart = contextStart + (tabExpansionMap?.toSourceOffset(runStartLocal, HitTestAffinity.BEFORE) ?: runStartLocal)
+          val runEnd = contextStart + (tabExpansionMap?.toSourceOffset(runEndLocal, HitTestAffinity.AFTER) ?: runEndLocal)
+          val ownedRunStart = maxOf(runStart, coreStart)
+          val ownedRunEnd = minOf(runEnd, coreEnd)
+          if (ownedRunStart >= ownedRunEnd) null else {
             val runByteStart = snapshot.offsetAt(
-              TextCoordinate(logicalLine, runStart, TextCoordinateEncoding.UTF16),
+              TextCoordinate(logicalLine, ownedRunStart, TextCoordinateEncoding.UTF16),
             )
             val runByteEnd = snapshot.offsetAt(
-              TextCoordinate(logicalLine, runEnd, TextCoordinateEncoding.UTF16),
+              TextCoordinate(logicalLine, ownedRunEnd, TextCoordinateEncoding.UTF16),
             )
             val rtl = run.direction == BidiRunDirection.RTL
             TextRunLayout(
