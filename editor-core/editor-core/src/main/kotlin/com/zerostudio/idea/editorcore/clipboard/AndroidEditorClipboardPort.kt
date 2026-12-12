@@ -33,24 +33,57 @@ class AndroidEditorClipboardPort(
     require(clipLabel.isNotBlank()) { "Clipboard label must not be blank" }
   }
 
-  override suspend fun readPlainText(): String? = withContext(clipboardDispatcher) {
+  override suspend fun readPlainText(maxBytes: Int): String? = withContext(clipboardDispatcher) {
+    require(maxBytes > 0) { "Clipboard read budget must be positive" }
     val clip = clipboardManager.primaryClip ?: return@withContext null
     if (!clip.description.hasMimeType(ClipDescription.MIMETYPE_TEXT_PLAIN)) {
       return@withContext null
     }
 
-    val items = ArrayList<String>(clip.itemCount)
+    val output = StringBuilder()
+    var consumedBytes = 0L
+    var itemCount = 0
     for (index in 0 until clip.itemCount) {
-      val text = clip.getItemAt(index).text?.toString()
-      if (!text.isNullOrEmpty()) items += text
+      val text = clip.getItemAt(index).text?.toString()?.takeIf(String::isNotEmpty) ?: continue
+      val textBytes = utf8ByteLength(text) ?: return@withContext null
+      val separatorBytes = if (itemCount == 0) 0L else 1L
+      if (textBytes + separatorBytes > maxBytes.toLong() - consumedBytes) {
+        return@withContext null
+      }
+      if (separatorBytes != 0L) output.append('\n')
+      output.append(text)
+      consumedBytes += textBytes + separatorBytes
+      itemCount++
     }
-    items.takeIf { it.isNotEmpty() }?.joinToString(separator = "\n")
+    output.toString().takeIf { itemCount > 0 }
   }
 
   override suspend fun writePlainText(text: String) {
     withContext(clipboardDispatcher) {
       clipboardManager.setPrimaryClip(ClipData.newPlainText(clipLabel, text))
     }
+  }
+
+  private fun utf8ByteLength(text: String): Long? {
+    var bytes = 0L
+    var index = 0
+    while (index < text.length) {
+      val char = text[index]
+      val width = when {
+        char.code <= 0x7f -> 1
+        char.code <= 0x7ff -> 2
+        Character.isHighSurrogate(char) -> {
+          if (index + 1 >= text.length || !Character.isLowSurrogate(text[index + 1])) return null
+          index++
+          4
+        }
+        Character.isLowSurrogate(char) -> return null
+        else -> 3
+      }
+      bytes = Math.addExact(bytes, width.toLong())
+      index++
+    }
+    return bytes
   }
 
   companion object {
