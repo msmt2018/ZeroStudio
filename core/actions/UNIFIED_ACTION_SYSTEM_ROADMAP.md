@@ -466,3 +466,40 @@ Material 3 组件和模板不是附带样式任务，而是 Compose Renderer 的
 - 已重写 `AndroidShortcutKeyMapperTest.kt`，覆盖 Ctrl+RightAlt、Ctrl+LeftAlt、无法区分的 Ctrl+Alt、KeyUp/repeat 抑制和 Enter 逻辑键归一化。
 - 本轮代码变更涉及 1 个生产 Kotlin 文件和 1 个 Android instrumentation 测试文件；Source Map 已同步。修复后的完整 CI 尚待运行，不能标记 Compose 编译或测试通过。
 - 不改变 Shortcut Core 的平台无关语义，不新增兼容层。Android 输入层负责把可观察的硬件 meta state 映射为 Core modifier vocabulary。
+
+
+## 8. 持续开发记录（2026-12-12，未合并分支）
+
+本轮从 main `5bc52749c81eeb50badbc240b18204a5a50c38e9` 建立唯一持续分支 `feat/unified-actions-production`。本记录描述该分支新增工作，不提前改变 main 的验收状态。
+
+### 8.1 Compose Host binding
+
+新增 `ComposeActionHostState` 与 `ComposeActionHost`：
+- 使用 ActionRuntime 的只读 Registry Snapshot 驱动树解析；Tree、Context ID/Revision、Registry version 或显式 retry 变化时重新解析。
+- 通过 ActionInvoker 将 ActionId 转为 ActionDispatcher 请求；不允许 Composable 直接调用业务 Handler。
+- dispatch 前验证当前树快照仍属于最新 Context 和 Registry，且 Action 存在并处于 interactable 状态；Dispatcher 仍执行权威的 handler evaluate。
+- 解析失败向宿主回调，Compose 状态只保留错误消息和异常类型。
+- Runtime 与 TaskOwner 均由宿主注入；Host 不创建/关闭它们，Composition dispose 不取消已经提交给 Owner 的任务。
+- 已增加真实 Runtime/Provider/Dispatcher instrumentation 测试源码，等待 CI 执行。
+
+### 8.2 Compose Android Test 编译阻塞
+
+main 基线 Actions Core Validation #467（Run ID `48954201519`）结果：
+- Kotlin/JVM Core 编译与隔离 JVM verification：成功。
+- Compose Android Test Kotlin 编译：失败。
+- 编译错误：三个 UI 测试文件导入的 `assertExists` / `assertDoesNotExist` 未解析；Android KeyEvent 测试使用 Int 作为 Long 时间戳参数。
+
+持续分支已修复上述测试源码。**修复是否有效以本分支最新 CI 为准；在 CI 成功前不将 Phase 7 标记完成。**
+
+### 8.3 APK 工作流环境失败
+
+main Run #3492 的 Build job 在系统依赖安装阶段因 Microsoft Ubuntu apt 源 HTTP 403 失败，尚未运行 Gradle APK 编译。测试 job 在原生依赖构建阶段仍运行中。此结果是 runner 软件源访问问题，不构成 Actions 代码通过或失败的证据。
+
+### 8.4 后续实施顺序
+
+1. 验证本分支 Compose test compile 和新 Host instrumentation；修复真实编译/运行问题。
+2. 将 Compose Host binding 接入新 `:editor-core:editor-core` composition root；不使用废弃的 `editor/impl` 作为宿主。
+3. 按源码地图直接迁移 Editor Selection/Clipboard、Code Actions 与 Editor Context Menu 调用链。
+4. 再迁移 File Tree、Sidebar/Navigation、Project、Build、Terminal、Git 等 Provider 与页面调用方。
+5. 每批新调用链回归通过后，删除对应旧 ActionItem/ActionData/ActionsRegistry/Menu 代码；不创建兼容 Adapter 或 Facade。
+6. 旧 API 全仓搜索清零并完成依赖清理后，才进入 Phase 9/10 的最终验收。
