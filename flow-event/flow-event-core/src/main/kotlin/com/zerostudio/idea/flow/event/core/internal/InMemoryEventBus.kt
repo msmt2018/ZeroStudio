@@ -121,7 +121,10 @@ public class InMemoryEventBus(
     EventValidation.validate(topic, event, metadata)
 
     val matching = matchingStreams(topic, eventScope, includeDescendants)
-    if (matching.isEmpty()) return ScopedDeliveryResult.NoSubscribers
+    if (matching.isEmpty()) {
+      return if (isClosed()) ScopedDeliveryResult.Rejected(RejectionReason.CLOSED)
+      else ScopedDeliveryResult.NoSubscribers
+    }
 
     var acceptedSubscribers = 0
     var rejectedPartitions = 0
@@ -231,7 +234,8 @@ public class InMemoryEventBus(
     }
 
     if (matchedPartitions == 0 || (acceptedSubscribers == 0 && rejectedPartitions == 0)) {
-      return ScopedDeliveryResult.NoSubscribers
+      return if (isClosed()) ScopedDeliveryResult.Rejected(RejectionReason.CLOSED)
+      else ScopedDeliveryResult.NoSubscribers
     }
     if (acceptedSubscribers > 0 && rejectedPartitions > 0) {
       return ScopedDeliveryResult.PartiallyAccepted(
