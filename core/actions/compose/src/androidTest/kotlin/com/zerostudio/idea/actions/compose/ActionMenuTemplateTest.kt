@@ -19,7 +19,6 @@ import com.zerostudio.idea.actions.compose.templates.menu.CheckboxMenu
 import com.zerostudio.idea.actions.compose.templates.menu.CheckboxMenuSelectAllState
 import com.zerostudio.idea.actions.compose.templates.menu.GroupedMenu
 import com.zerostudio.idea.actions.compose.templates.menu.IconTextMenu
-import com.zerostudio.idea.actions.compose.templates.menu.formatShortcut
 import com.zerostudio.idea.actions.compose.templates.menu.ShortcutDisplayPlatform
 import com.zerostudio.idea.actions.compose.templates.menu.RadioMenu
 import com.zerostudio.idea.actions.compose.templates.menu.NestedMenu
@@ -377,10 +376,22 @@ class ActionMenuTemplateTest {
                 listOf("Open, shortcut Ctrl+Shift+P"),
             ))
         composeRule.onNodeWithText("Ctrl+Shift+P").assertExists()
-        assertEquals("⌘⇧P", formatShortcut(node.definition.shortcuts.first(), ShortcutDisplayPlatform.APPLE))
         composeRule.onNodeWithText("Ctrl+O").assertDoesNotExist()
         composeRule.onNodeWithText("Open").performClick()
         composeRule.runOnIdle { assertEquals(1, invocations) }
+
+        composeRule.setContent {
+            MaterialTheme {
+                IconTextMenu(
+                    snapshot = snapshot(node),
+                    expanded = true,
+                    onDismissRequest = {},
+                    onAction = {},
+                    platform = ShortcutDisplayPlatform.APPLE,
+                )
+            }
+        }
+        composeRule.onNodeWithText("⌘⇧P").assertExists()
     }
 
     @Test
