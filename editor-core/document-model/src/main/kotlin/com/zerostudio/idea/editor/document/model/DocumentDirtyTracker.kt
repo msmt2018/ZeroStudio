@@ -18,18 +18,18 @@ class DocumentDirtyTracker(initialVersion: DocumentVersion, initiallySaved: Bool
   val isDirty: Boolean get() = savedVersion == null || savedVersion != currentVersion
 
   fun onCommitted(nextVersion: DocumentVersion) {
-    require(nextVersion > currentVersion) {
+    require(nextVersion.value > currentVersion.value) {
       "Committed document version must be strictly newer than current version"
     }
     currentVersion = nextVersion
   }
 
   fun onSaveCompleted(persistedVersion: DocumentVersion): SavepointResult {
-    require(persistedVersion <= currentVersion) {
+    require(persistedVersion.value <= currentVersion.value) {
       "Persisted version cannot be newer than the current document version"
     }
     val previous = savedVersion
-    if (previous != null && persistedVersion < previous) {
+    if (previous != null && persistedVersion.value < previous.value) {
       return SavepointResult.IGNORED_STALE_SAVE
     }
     savedVersion = persistedVersion
