@@ -108,12 +108,11 @@ class LayoutSnapshotCacheTest {
     assertEquals(0, cache.statistics().entries)
   }
 
-  @Test(expected = IllegalArgumentException::class)
-  fun rejectsSingleSnapshotExceedingCacheBudget() {
-    LayoutSnapshotCache(maxVisualLines = 1).put(
-      snapshot(rows = listOf(row(), row())),
-      constraints(),
-    )
+  @Test
+  fun skipsSingleSnapshotExceedingCacheBudgetWithoutThrowing() {
+    val cache = LayoutSnapshotCache(maxVisualLines = 1)
+    assertFalse(cache.put(snapshot(rows = listOf(row(), row())), constraints()))
+    assertEquals(0, cache.statistics().entries)
   }
 
   private fun constraints() = EditorLayoutConstraints(
