@@ -131,6 +131,13 @@ class ComponentCatalogTest {
         val catalog = ActionComponentCatalog.standard()
 
         assertNotNull(catalog.find(ActionComponentId("action.dropdown-menu")))
+        assertNotNull(catalog.find(ActionComponentId("action.menu-item")))
+        assertNotNull(catalog.find(ActionComponentId("action.checkbox-menu-item")))
+        assertNotNull(catalog.find(ActionComponentId("action.radio-menu-item")))
+        assertEquals(
+            ActionComponentValidation.TEST_SOURCE_PRESENT,
+            catalog.find(ActionComponentId("action.menu-item"))?.validation,
+        )
         assertNotNull(catalog.find(ActionComponentId("action.overflow-menu")))
         assertEquals(
             ActionComponentValidation.TEST_SOURCE_PRESENT,
