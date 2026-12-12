@@ -8,10 +8,10 @@ import com.zerostudio.idea.actions.core.shortcut.ShortcutStroke
 /**
  * Converts Android hardware-key events into the platform-neutral shortcut vocabulary.
  *
- * Only key-down events are intended to be passed to this mapper. Modifier state is taken from the
- * event's meta state (rather than the currently pressed-key set), so synthesized and repeat events
- * resolve consistently. AltGraph is normalized as a single semantic modifier because Android
- * devices commonly report it together with Ctrl+Alt.
+ * Android does not expose a META_ALT_GRAPH_ON flag. On hardware layouts that implement
+ * AltGraph as Ctrl+RightAlt, the right-Alt bit is the only reliable distinction from an
+ * ordinary Ctrl+Alt chord. Devices that report only Ctrl+Alt cannot be distinguished and
+ * intentionally retain those two modifiers rather than being guessed as AltGraph.
  */
 object AndroidShortcutKeyMapper {
     fun mapKeyCode(keyCode: Int): ShortcutKey? = when (keyCode) {
@@ -96,7 +96,9 @@ object AndroidShortcutKeyMapper {
     fun mapModifiers(metaState: Int): Set<ShortcutModifier> {
         val normalized = AndroidKeyEvent.normalizeMetaState(metaState)
         val modifiers = LinkedHashSet<ShortcutModifier>(5)
-        if (normalized and AndroidKeyEvent.META_ALT_GRAPH_ON != 0) {
+        val isAltGraph = normalized and AndroidKeyEvent.META_CTRL_ON != 0 &&
+            normalized and AndroidKeyEvent.META_ALT_RIGHT_ON != 0
+        if (isAltGraph) {
             modifiers += ShortcutModifier.ALT_GRAPH
         } else {
             if (normalized and AndroidKeyEvent.META_CTRL_ON != 0) modifiers += ShortcutModifier.CTRL
