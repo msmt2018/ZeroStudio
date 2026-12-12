@@ -832,7 +832,9 @@ Core 包含 `api`、`model`、`scope`、`stream`、`delivery`、`dispatch`、`su
 - 后续修复提交 `a065e13f`：将挂起的 SharedFlow emitter 改为由 bus 生命周期持有的 `SupervisorJob` 管理，创建 emitter 时继承发布者 dispatcher/context 但替换 caller Job；publisher 通过 close signal/emitter completion 竞速，caller cancellation 时主动取消并等待 emitter，bus close 时只发出取消、不在 publisher 路径 join emitter，避免关闭因子协程退出迟滞而阻塞。该隔离不使用 GlobalScope，所有 emitter 仍由 bus-owned Job 统一管理。
 - 提交 `f1c37684` 新增 caller cancellation 回归测试，验证挂起发布者主动取消后 partition publish mutex 被释放，tryPublish 返回真实 BUFFER_FULL 而非 PUBLISH_IN_PROGRESS。
 - 提交 `decc6b89` 补充 close 时取消整个 bus-owned emission SupervisorJob，覆盖 close 与 emitter 注册并发的窗口；close signal 先完成，再取消分区 emitter 和 bus owner。
-- 当前最新分支 head 为 `decc6b89`。上述新关闭实现与新增取消回归测试尚未获得该 head 的 GitHub Actions 验证；最新可确认 CI 仍是旧 head `44ce8bb0` 的 115 项测试、2 项失败。不得将新实现标记为通过；只有最新分支 head 的 Core test/check 成功，才能关闭 P1 Core 验收。
+- Run #48965090099（head `90725346`）在 `:flow-event:flow-event-core:compileKotlin` 阶段失败，尚未进入测试执行；编译器定位 `InMemoryEventBus.kt:463` 的 `Missing return statement`。已修复为显式返回 select 结果，并在 CancellationException 分支调用当前 publisher context 的 `ensureActive()`，保证 caller cancellation 与 close 同时发生时仍由 caller cancellation 优先。
+- 后续提交 `fee8344b` 调整 select 子句顺序：当 emitter 已完成、同时 close signal 也已完成时优先采用已完成的 emission 结果；若 close 取消 emitter，`Deferred.await` 仍进入取消分支，再根据 caller Job 与 close signal 判断是否转换为 CLOSED。此语义需要由竞态测试/CI 验证。
+- 当前最新分支 head 为 `fee8344b`。上述编译修复及 select 优先级调整尚未获得该 head 的 GitHub Actions 验证；最新已完成 CI 为旧 head `90725346` 的 compileKotlin 失败。不得将新实现标记为通过；只有最新分支 head 的 Core test/check 成功，才能关闭 P1 Core 验收。
 
 ### 13.4 旧事件系统与迁移现状
 
