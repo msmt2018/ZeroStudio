@@ -164,6 +164,10 @@ class EditorSessionClipboardGateway(
     var consumedBytes = 0L
 
     ranges.forEachIndexed { index, range ->
+      currentCoroutineContext().ensureActive()
+      if (range.start.byteOffset < 0L || range.end.byteOffset > current.snapshot.byteLength) {
+        return null
+      }
       if (index > 0) {
         if (consumedBytes >= maxClipboardBytes.toLong()) return null
         output.append('\n')
