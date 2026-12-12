@@ -1,5 +1,5 @@
-> **MAIN SOURCE MAP AUTHORITY — 2026-12-12**  
-> 当前 main 已将原 27 个 Gradle project 收敛为 11 个模块。此文档下方保留的 document-model/document-storage/editor-compose 等旧模块章节，现作为迁移前职责与文件来源索引；它们不是当前 Gradle project path。当前 11 模块、生产/测试文件计数、迁移映射和真实 main 路径，以 [MAIN_BRANCH_SOURCE_AUDIT_2026-12-12.md](MAIN_BRANCH_SOURCE_AUDIT_2026-12-12.md) 为准。不得把旧路径复制成新目录或据此误判模块缺失。
+ > **LEGACY SOURCE MAP NOTICE — 2026-12-12**  
+> 当前 main 已将原 27 个 Gradle project 收敛为 11 个模块。下方旧模块章节属于迁移前路径的历史来源地图，**不作为当前 project path 或实施入口**。文末新增「当前 11 模块权威地图」才是开发入口；当前实际文件计数、真实 main 路径和 exact-head CI 以 [MAIN_BRANCH_SOURCE_AUDIT_2026-12-12.md](MAIN_BRANCH_SOURCE_AUDIT_2026-12-12.md) 为准。
 
 # ZeroStudio Editor Core 全面源码文件地图
 
@@ -7,7 +7,7 @@
 > 本地图同时记录真实存在文件和未来生产文件。文件名为规划项不代表源码已经创建。
 > 状态标记：EXISTING=main 已存在；MOVE=计划迁移 owner；REFACTOR=计划拆分/替换；NEW=尚未实现；TEST=测试计划；RETIRED=退役。
 
-## 0. 阅读规则与审计范围
+## 0. 阅读规则与审计范围（旧章节为迁移历史；权威地图见文末）
 
 - 本地图覆盖用户指定的 26 个模块。
 - 真实文件以 Git Tree 路径为准；README 中的职责描述不自动视为源码实现。
@@ -709,46 +709,125 @@ editor-ui 目录存在但未 include，且没有 Kotlin/Java 生产源码；edit
 **维护要求：** 每次开发前先核对当前 main 与未合并 PR；完成文件后更新本地图中的状态、职责、测试和依赖。不要把本计划中的 NEW 项当成已存在文件，不要用空实现满足文件数量要求。
 
 
-## 30. paged-document-engine（新增架构扩展模块）
 
-> 该模块是对原 26 个模块地图的明确扩展，不改变 document-paging 的页面索引/缓存唯一所有权，也不复制 Piece Tree。
 
-### 模块定位
+# 当前 11 模块权威地图（2026-12-12）
 
-- `:editor-core:paged-document-engine`：单文档分页会话协调、generation fencing、状态机、窗口请求、可见范围与预取调度。
-- `:editor-core:document-paging`：唯一页面索引、fragment cache、lease、pin、eviction、budget。
-- `:editor-core:document-model`：EditorDocument owner、事务、版本、dirty/savepoint。
-- `:editor-core:document-storage`：唯一 Piece Tree 和不可变 snapshot。
-- `:editor-core:document-io`：原始字节、流式解码/编码、source backing 和原子保存。
+> 本节 supersedes the legacy module-by-module sections above for current development paths. Exact counts/head/CI evidence stay in MAIN_BRANCH_SOURCE_AUDIT. Target names below are planned unless marked EXISTING.
 
-### 当前源码
+## A. 11 Gradle modules and source map
 
-- `paged-document-engine/src/main/kotlin/com/zerostudio/idea/editor/paged/engine/PagedDocumentEngineState.kt` [SOURCE]：Detached/Attaching/Ready/Loading/Stale/Failed/Closed 状态模型；包含 document version、byteLength、lineCount、visible range 和 generation。
-- `paged-document-engine/src/main/kotlin/com/zerostudio/idea/editor/paged/engine/PagedDocumentStateMachine.kt` [SOURCE]：同步线性化状态迁移、generation fencing、窗口范围连续性和 forward-progress 校验。
-- `paged-document-engine/src/test/kotlin/com/zerostudio/idea/editor/paged/engine/PagedDocumentStateMachineTest.kt` [TEST SOURCE]：attach/read/stale/version/generation/partial window/detach/close。
-- `paged-document-engine/build.gradle.kts` [SCAFFOLD]：Android library；依赖 editor-api、document-model、document-paging 和 coroutines。
-- `paged-document-engine/README.md` [DOC]：模块边界和实现状态。
+### A1. editor-api — EXISTING contracts
+Physical root: `editor-core/editor-api/src/main/kotlin/com/zerostudio/idea/editor/api/`.
+Areas: command/document/encoding/engine/extension/facade/features/input/language/layout/lsp/model/session/textboundary/widget. Reuse `features/EditorFeatureContracts.kt`, `lsp/LspContracts.kt`, `lsp/LspPositionMapper.kt`; no duplicate contract or coordinate mapping layer. API additions only when source search confirms absence.
 
-### 详细规划文档
+### A2. document-engine — EXISTING Piece Tree/document base
+Verified roots:
+- `editor-core/document-engine/src/main/java/x/github/module/piecetable/` (Piece Tree primitives).
+- `.../src/main/kotlin/com/zerostudio/idea/editor/document/model/`: DocumentCoordinateBridge, DocumentDirtyTracker, DocumentRevisionState, DocumentSnapshotLeaseRegistry, DocumentTransactionCoordinator.
+- `.../src/main/kotlin/com/zerostudio/idea/editor/document/storage/`: PieceTreeDocumentBuffer, PieceTreeDocumentFragmentServer, PieceTreeDocumentSnapshot, PieceTreeEditorDocument, PieceTreeUtf8CoordinateIndex.
+Targets: single Document Owner/mutation gateway wiring, full snapshot lease acquisition/release, external-change reconciliation. PieceTreeEditorDocument currently in storage path; owner migration is logical/refactor task and must not create parallel owner. Fragment server cache/lease consolidation to document-paging only after dependency graph reviewed.
 
-- `docs/Development-Plan/editor/paged-document-engine/PAGED_DOCUMENT_ENGINE_ARCHITECTURE.md`：逻辑文档模型、虚拟分页、Data Structures、Algorithms、状态机、内存预算、跨页文本处理和 100 MiB 验收。
-- `PAGED_DOCUMENT_ENGINE_DEVELOPMENT_PLAN.md`：PDE-0 至 PDE-8 分阶段实施计划。
-- `PAGED_DOCUMENT_ENGINE_SOURCE_FILE_MAP.md`：生产源码、迁移、集成适配和测试文件地图。
-- `PAGED_DOCUMENT_ENGINE_TEST_SOURCE_FILE_MAP.md`：单元、并发、集成、压力、设备和性能测试流程。
+### A3. document-paging — EXISTING cache/state foundation; PDE logic here
+Verified:
+- `editor-core/document-paging/src/main/kotlin/com/zerostudio/idea/editor/document/paging/PieceTreePageCache.kt`
+- `.../paged/engine/PagedDocumentEngineState.kt`
+- `.../paged/engine/PagedDocumentStateMachine.kt`
+NEW targets: PagedDocumentEngine, PagedDocumentEngineConfig, PagedDocumentWindowController, PagedDocumentRequestToken, PageRequestDeduplicator, PagePrefetchScheduler, LongLineWindowPlanner, CrossPageCarryState. Add DocumentPageIndex or lease registry only if no equivalent exists; one global Long byte index/cache/lease owner. Tests: stale generation, cancellation, dedup, pin/evict/budget, UTF-8/CRLF cross-page, very-long-line/no-newline.
 
-### 后续文件地图
+### A4. document-io — scaffold; all below NEW
+DocumentStorageProvider, StreamingDocumentLoader/Saver, CharsetDetectionPolicy, DocumentEncodingMetadata, BomPolicy, LineEndingMetadata, InvalidBytePolicy, AtomicSaveCoordinator, SaveSnapshotVersionGuard, ExternalDocumentChangeWatcher/ConflictResolver, DocumentRecoveryJournal, RecoveryCheckpointStore, DocumentRecoveryCoordinator.
+Tests: byte-identical roundtrip, BOM/charset, mixed LF/CRLF/CR, final newline, invalid bytes, cancellation, atomic replace, concurrent save, external conflict, fault injection, 100 MiB heap bound.
 
-- `PagedDocumentEngine.kt` [NEW]：真正的 session/request orchestration；尚未实现。
-- `PagedDocumentEngineConfig.kt` [NEW]、`PagedDocumentWindowController.kt` [NEW]、`PagedDocumentRequestToken.kt` [NEW]。
-- `PageDemand.kt` [NEW]、`PageRequestDeduplicator.kt` [NEW]、`PagePrefetchScheduler.kt` [NEW]。
-- `PagedTextWindow.kt` [NEW]、`PagedTextContinuation.kt` [NEW]、`LongLineWindowPlanner.kt` [NEW]、`CrossPageCarryState.kt` [NEW]。
-- 对应测试详见 `PAGED_DOCUMENT_ENGINE_TEST_SOURCE_FILE_MAP.md`。
+### A5. editor-runtime — EXISTING event foundation
+Verified current source: `editor-core/editor-runtime/src/main/kotlin/com/zerostudio/idea/editor/runtime/event/{EditorDomainEvent,EditorEventBus,EditorEventHub}.kt` (paths individually audit-verified).
+NEW: DefaultEditorSession, EditorStateStore, EditorViewState, EditorStateReconciler, EditorNavigationHistory, EditorSessionRestorer; EditorCommandRegistry/Dispatcher/Context/TransactionExecutor/BuiltInEditingCommands; EditorInputRouter, ComposeTextInputAdapter, ImeCompositionController, HardwareKeyboardRouter, PointerSelectionController, MultiCaretInputController, SmartPairController, AutoIndentController, ClipboardController, DragDropController, AccessibilityInputAdapter; EditorNavigationController, EditorSelectionController, RectangularSelectionController, VirtualSpaceController, SmartHomeEndController, EditorActionRepeatController.
+Tests: IME ordered composition/stale session, key chords/repeat, multi-caret normalization/rebase, pointer device matrix, large clipboard, atomic command, Flow lifecycle/backpressure.
 
-### 依赖约束
+### A6. editor-presentation — scaffold; target NEW
+Layout: TextLayoutEngine, GlyphRunShaper, FontMetricsCache, GraphemeLayoutIndex, BidiResolver, TabStopCalculator, LineWrapEngine, LongLineLayoutSegmenter, VisualLineIndex, LayoutInvalidationPlanner, LayoutSnapshotCache, TextHitTester.
+Viewport: EditorViewportState, VisibleRangeCalculator, ScrollAnchor, ViewportScrollController, ViewportPrefetchPlanner, StickyScrollModel, MinimapViewportMapper, ViewportStateRestorer.
+Rendering: EditorDrawModel, EditorTextRenderer, EditorGutterRenderer, EditorSelectionRenderer, EditorDecorationRenderer, EditorWhitespaceRenderer, EditorMinimapRenderer, EditorErrorStripeRenderer, EditorInlineWidgetRenderer, EditorDrawScheduler.
+Folding: FoldingProviderRegistry, FoldingSnapshotMerger, FoldingRegionTree, FoldingRegionNormalizer, FoldingStateReconciler, FoldingEditRebaser, FoldingVisibilityIndex, FoldingCommandController, FoldingPersistenceAdapter.
+Decoration: DecorationStore, DecorationRangeTransformer, DecorationMerger, VisibleDecorationQuery, DecorationInvalidationCoordinator; data contracts stay editor-api.
+UX: EditorStickyLinesController, EditorBreadcrumbModel, EditorErrorStripeModel, EditorAccessibilitySemantics, EditorParameterHintRenderer, EditorInlineCompletionRenderer, EditorCodeVisionRenderer.
+Tests: layout/BiDi/ZWJ/grapheme, soft-wrap navigation, long-line bounded memory, screenshot/instrumented, fold merge/nesting/crossing/rebase, decoration priority/stale invalidation, accessibility.
 
-`paged-document-engine -> document-model + document-paging + editor-api + coroutines`。
-禁止反向依赖；禁止 document-storage 依赖 PDE；禁止 PDE 自己持有第二个页面缓存或第二份文档文本。
+### A7. editor-tools — scaffold; target NEW
+Search: SearchQuery, SearchRequest, SearchMatch, DocumentSearchEngine, RegexSearchEngine, TrigramIndex, WorkspaceSearchCoordinator, FuzzyFileSearch, FuzzySymbolSearch, SearchReplacePlanner, SearchResultStore.
+Diff: DiffRequest, DiffHunk, LineDiffEngine, PatienceDiffEngine, HistogramDiffEngine, IntralineDiffEngine, ThreeWayMergeEngine, DiffCoordinateMapper, MergeConflictResolver, DiffApplyCoordinator.
+Tests: cross-page search, regex time/result budgets, 100 MiB scan, replace preview/optimistic version, diff mapping, three-way conflict, atomic apply.
 
-### 状态
+### A8. editor-language — EXISTING symbol router; target NEW
+Existing: `editor-core/editor-language/src/main/kotlin/com/zerostudio/idea/editor/analysis/symbol/DocumentSymbolResolverImpl.kt`.
+Grammar: LanguageProfile, GrammarDescriptor, GrammarRegistry, LanguageFeatureResolver.
+Tree-sitter: TreeSitterRuntime, TreeSitterParserPool, TreeSitterDocumentSession, TreeSitterIncrementalParser, TreeSitterTextProvider, TreeSitterQueryCompiler/Executor, TreeSitterSyntaxErrorMapper, TreeSitterNativeResourceRegistry.
+ATS/TSH: TshLanguageProfileRegistry, TshHighlightProvider, TshTextAccessAdapter, TshRangeMapper, TshCaptureNormalizer, TshStyleResolver, TshIncrementalInvalidation, TshParserSessionOwner, TshProviderDiagnostics.
+Index/analysis: WorkspaceSymbolIndex, DocumentDeclarationIndex, ReferenceIndex, ImportDependencyIndex, CallHierarchyIndex, TypeHierarchyIndex, ProjectAnalysisCoordinator, IncrementalIndexUpdater, IndexPersistenceAdapter, IndexGenerationValidator.
+Local fold providers: AtsFoldingProvider, TreeSitterFoldingProvider, SymbolRangeFoldingProvider, RegionMarkerFoldingProvider, IndentationFoldingProvider, SyntaxFoldingRangeExtractor.
+Tests: grammar lifecycle, incremental parse equivalence, query budget, native close/cancel races, index consistency, confidence/incomplete states, bounded large-doc access.
 
-本轮只完成状态模型和状态机 SOURCE + TEST SOURCE。模块已 include 到 settings，但 WIRED / BUILD / UNIT_TEST / INTEGRATION / DEVICE / PERF 均未通过 exact-head 验证。当前 PieceTreeDocumentFragmentServer 仍在 document-storage；必须等 PieceTreeEditorDocument 迁移到 document-model 后再迁移 fragment server，避免依赖环。
+### A9. editor-lsp — EXISTING LSP4J foundation; target NEW/WIRE
+Physical package root: `editor-core/editor-lsp/src/main/kotlin/com/zerostudio/idea/editor/lsp/`; exact file list in audit.
+NEW/WIRE core: LspFeatureCoordinator, LspCapabilityResolver, LspRequestContext/Scheduler, LspResultVersionValidator, LspProviderRegistry, LspWorkspaceLifecycleCoordinator, LspRestartPolicy.
+Feature providers: completion/resolve, hover, signature help, navigation, references, document/workspace symbols, code action, rename, formatting, semantic tokens, inlay hints, code lens, document links, diagnostics, WorkspaceEdit.
+Folding: LspFoldingCapabilityResolver, LspFoldingRangeProvider, LspFoldingRangeMapper, LspFoldingRequestCoordinator, LspFoldingRefreshHandler, LspFoldingResultValidator.
+Tests: static/dynamic capability, feature resolve, cancellation/timeouts, stale document/workspace generations, restart, diagnostics order, WorkspaceEdit transaction, folding line encoding/Unicode/partial results/refresh/multi-server.
+
+### A10. editor-core — transitional Sora host; native Compose target
+Existing:
+- `editor-core/editor-core/src/main/kotlin/com/zerostudio/idea/editorcore/compose/SoraCodeEditor.kt`
+- `SoraCodeEditorState.kt`
+- `EditorLineIndex.kt`
+NEW/REFACTOR: EditorRuntime, EditorModuleGraph, EditorDocumentSessionFactory, EditorFeatureCoordinator, EditorWorkspaceBinding, EditorToolWindowBridge, EditorHostConfiguration, EditorRuntimeDiagnostics. Native Compose host composes runtime/presentation/input; must not wrap Sora AndroidView.
+Tests: composition graph, document factory, provider health, lifecycle, shared document/multi-pane, transition-host removal.
+
+### A11. sora-editor — transitional isolation
+Current large upstream module inventory and provenance are in audit. No new Editor Core feature should be implemented in this fork to meet native Compose goals. Do not flatten whole document for large-file mode. Retire/remove only after native editor feature and regression gates pass and upstream/consumer dependencies reviewed.
+
+## B. Cross-subsystem architecture contracts
+
+- Document truth: document-engine; bounded page cache/lease: document-paging; streaming persistence/recovery: document-io.
+- Global canonical offset: UTF-8 byte Long. Piece Tree UTF-16 offsets require explicit version-bound bridge. LSP Position uses negotiated encoding and existing mapper.
+- Separate byte, UTF-16, code point, grapheme, logical line/column, visual row/column and pixel coordinate spaces.
+- Every async result identifies documentId/documentVersion and applicable workspace/provider/session generation. Old semantic LSP result is not blindly rebased.
+- Provider snapshots independently track source/providerId, generation, version, computed range, completeness/status. Merger cannot replace full result with partial provider output.
+- Edit delta policy defines range affinity/stickiness/overlap invalidation. Deterministic close/cancel/lease lifecycle; no callbacks while document mutation lock held.
+- EventFlow reports committed facts outside locks; StateFlow/snapshot remains current-state authority.
+- No full-file String/CharArray/ByteArray in 100 MiB large-file path.
+
+## C. IDEA / Android Studio public editor parity checklist
+
+| Domain | Scope | Owner |
+|---|---|---|
+| Editor actions | smart Home/End, logical/visual movement, word/subword, multi-caret, column selection, virtual space, structural selection, recent locations | editor-runtime |
+| Presentation | shaping/fallback/ligature/BiDi, soft wrap, long line, sticky lines, breadcrumb, gutter, error stripe, minimap | editor-presentation |
+| Code intelligence | completion/resolve, hover/signature, definition/references/implementation, symbols/hierarchy, code actions, rename, formatting, semantic tokens, inlay hints, code lens | editor-lsp + language + runtime |
+| Search/refactor | fuzzy file/symbol, regex/structural search, replace preview, diff/three-way merge, safe transaction preview | editor-tools + language/LSP |
+| Project index | declaration/reference/import/dependency/call/type hierarchy, incremental workspace updates | editor-language + editor-lsp |
+| IDE host | build/test/debug/profile/Git/terminal/tool windows and project system | ZeroStudio host; editor-core bridge |
+| Quality | accessibility, keymap profiles, provider lifecycle, stale results, cancellation, concurrency, performance budget | owning modules |
+
+## D. Test evidence map
+
+Unit/property tests by module: document-engine (Piece Tree/coordinates/transaction/revision/lease); paging (state/cache/dedup/cross-page); IO (encoding/roundtrip/recovery/fault); runtime (IME/keyboard/selection/commands/events); presentation (layout/shaping/folding/decorations); tools (search/regex/diff/merge); language (grammar/incremental parse/index); LSP (capabilities/features/WorkspaceEdit/folding); core (composition/host wiring).
+
+Device/instrumented: Android API/device RAM tiers, density/font scaling, IME and hardware keyboard. Data fixtures 1/10/100 MiB, millions of lines, very long single line, no newline, CRLF-heavy, Unicode/ZWJ/BiDi. Measure typing-to-frame, first visible frame, scroll, jump, incremental layout/parse, search/save, Java/native heap, PSS/RSS and per-cache budgets; report P50/P95/P99 with SHA/device/OS/run id. Add property/fuzz, concurrency, cancellation and fault-injection tests.
+
+## E. Priority and exit evidence
+
+| Priority | Work | Exit evidence |
+|---|---|---|
+| P0 | plans/maps/settings/dependency inventory consistent | current Git Tree + Gradle project inventory match |
+| P1 | unique document owner/mutation gateway/snapshot leases | unit/property/concurrency tests; no bypass mutation |
+| P1 | page cache/fragment lease consolidation | single cache owner; cross-page/budget/lease tests |
+| P2 | streaming IO/external change/recovery | byte-preserving roundtrip and fault injection |
+| P2 | runtime/session/command/IME/input | IME/device interaction and event lifecycle tests |
+| P2 | native Compose presentation/folding/decorations | screenshot/instrumented/performance evidence; Sora host retired only after parity |
+| P2 | language grammar/Tree-sitter/ATS/index | incremental parse/index consistency |
+| P2 | LSP features/WorkspaceEdit/folding | LSP4J loopback + real server integration |
+| P3 | search/diff/merge | cross-page budgets/mapping/transaction tests |
+| P3 | host integration/accessibility/desktop editor interactions | capability matrix and device evidence |
+| P4 | 100 MiB performance/reliability | defined device budgets + byte integrity all pass |
+
+Supporting docs planned: EDITOR_ENGINE_MASTER_PLAN.md, EDITOR_SUBSYSTEM_CONSISTENCY_PROTOCOL.md, EDITOR_PERFORMANCE_BUDGET.md, EDITOR_INTEGRATION_TEST_MATRIX.md, and renderer/interaction/IME/document/decoration/folding ARCHITECTURE/DEVELOPMENT_PLAN/SOURCE_FILE_MAP/TEST_PLAN. Do not mark these as present unless Git Tree confirms.
