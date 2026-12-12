@@ -86,6 +86,19 @@ class GlyphRunShaperComposeTest {
   }
 
   @Test(expected = IllegalArgumentException::class)
+  fun rejectsWindowsThatSplitASurrogatePairBeforeComposeMeasurement() {
+    installComposeTextMeasurer()
+    composeRule.runOnIdle {
+      GlyphRunShaper().shape(
+        textMeasurer,
+        "\uD83D",
+        TextStyle(fontSize = 16.sp),
+        400f,
+      )
+    }
+  }
+
+  @Test(expected = IllegalArgumentException::class)
   fun rejectsOversizedSegmentsBeforeComposeMeasurement() {
     installComposeTextMeasurer()
     composeRule.runOnIdle {
