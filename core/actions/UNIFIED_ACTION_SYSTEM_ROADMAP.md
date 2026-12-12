@@ -489,7 +489,7 @@ main 基线 Actions Core Validation #467（Run ID `48954201519`）结果：
 - Compose Android Test Kotlin 编译：失败。
 - 编译错误：三个 UI 测试文件导入的 `assertExists` / `assertDoesNotExist` 未解析；Android KeyEvent 测试使用 Int 作为 Long 时间戳参数。
 
-持续分支已修复上述测试源码。PR #632 head `973257953b1d7438e772a57e964c2e1e7325cdc0` 的 Actions Core Validation Run #469（Run ID `48955098485`）已完成并成功：Core JVM verification、Compose Renderer assemble、Android Test Kotlin source compilation 全部通过。**该工作流只编译 instrumentation test sources，不执行设备测试；因此 Phase 7 仍未验收。**
+持续分支已修复上述测试源码。PR #632 head `973257953b1d7438e772a57e964c2e1e7325cdc0` 的 Actions Core Validation Run #469（Run ID `48955098485`）已完成并成功：Core JVM verification、Compose Renderer assemble、Android Test Kotlin source compilation 全部通过。**该工作流只编译 instrumentation test sources，不执行设备测试；因此 Phase 7 仍未验收。随后 head `57935077a3a7b2c6e332bf231506d9339513dfcd` 的 Run #475（Run ID `48955872623`）在加入 retry-generation、Host disposal guard、Owner 任务跨 dispose 完成测试并删除重复 identity 源码后也成功。
 
 ### 8.3 APK 工作流环境失败
 
@@ -503,3 +503,12 @@ main Run #3492 的 Build job 在系统依赖安装阶段因 Microsoft Ubuntu apt
 4. 再迁移 File Tree、Sidebar/Navigation、Project、Build、Terminal、Git 等 Provider 与页面调用方。
 5. 每批新调用链回归通过后，删除对应旧 ActionItem/ActionData/ActionsRegistry/Menu 代码；不创建兼容 Adapter 或 Facade。
 6. 旧 API 全仓搜索清零并完成依赖清理后，才进入 Phase 9/10 的最终验收。
+
+
+### 8.5 Legacy identity cleanup 与调用图基线
+
+- 已从 aggregate 旧模块删除 6 个未被外部引用的重复 Action identity/context 类型及其唯一旧测试；canonical IDs 只保留在新 Core module，没有添加任何 Adapter/Facade。
+- 基线调用图命中 `execAction(` 94 次，其中 85 个 app/actions 文件；目录分布为 FileTree 23、Editor 13、Menu 13、Preview/Other 13、Code 10、File 3、Build 3、Sidebar 3、Cursor 2、Text 2。另有 5 个 `ActionsRegistry.getInstance` 调用点和 10 个 `ActionData(` 命中。
+- 旧 aggregate API 仍有 12 个源码文件，尚未删除。旧 action 类和调用方将按功能域直接迁移到 Provider/Handler/Context/Tree/Host，完成行为回归后删除；不保留兼容包装。
+- **新 Editor Host 前置阻塞：** `editor-api` 已定义 EditorSession/EditorFacade/EditorEngine 契约，但 `editor-core/editor-core` 仍只有 Sora Compose 过渡桥接文件，全仓未发现生产级 EditorSession 实现。下一阶段先建立新的 Editor Host composition root 和正式 Session 实现，不把旧 EditorHandlerActivity 或 `editor/impl` 改造成兼容适配层。
+- PR #632 最新 Actions Core Validation Run #475 成功；Build Android APK Run #3500（Run ID `48955872518`）仍在运行，等待其 Gradle/Android 结果。instrumentation 测试源码已编译，尚无设备执行证据。
