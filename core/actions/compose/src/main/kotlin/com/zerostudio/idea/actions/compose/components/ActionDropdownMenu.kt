@@ -61,7 +61,9 @@ fun ActionDropdownMenu(
     shortcutLabel: ((ActionDefinition) -> String?)? = null,
     header: (@Composable ColumnScope.() -> Unit)? = null,
     footer: (@Composable ColumnScope.() -> Unit)? = null,
+    requiredSurfaces: Set<ActionSurface> = emptySet(),
 ) {
+    val requiredSurfaceSnapshot = requiredSurfaces.toSet()
     val expandedSubmenus = remember(
         snapshot.treeId,
         snapshot.contextId,
@@ -70,6 +72,7 @@ fun ActionDropdownMenu(
         snapshot.registryVersion,
         snapshot.dynamicGroupRegistryVersion,
         surface,
+        requiredSurfaceSnapshot,
     ) {
         mutableStateSetOf<String>()
     }
@@ -81,8 +84,9 @@ fun ActionDropdownMenu(
         snapshot.registryVersion,
         snapshot.dynamicGroupRegistryVersion,
         surface,
+        requiredSurfaceSnapshot,
     ) {
-        normalizeMenuNodes(snapshot.nodes, surface)
+        normalizeMenuNodes(snapshot.nodes, surface, requiredSurfaceSnapshot)
     }
     DropdownMenu(
         expanded = expanded,
@@ -296,14 +300,18 @@ private fun MenuNodes(
 private fun normalizeMenuNodes(
     nodes: List<ResolvedActionTreeNode>,
     surface: ActionSurface,
+    requiredSurfaces: Set<ActionSurface>,
 ): List<ResolvedActionTreeNode> {
     val visible = ArrayList<ResolvedActionTreeNode>(nodes.size)
     nodes.forEach { node ->
         when (node) {
             is ResolvedActionTreeNode.Action ->
-                if (node.state.visible && surface in node.definition.surfaces) visible += node
+                if (node.state.visible &&
+                    surface in node.definition.surfaces &&
+                    requiredSurfaces.all(node.definition.surfaces::contains)
+                ) visible += node
             is ResolvedActionTreeNode.Group -> {
-                val children = normalizeMenuNodes(node.children, surface)
+                val children = normalizeMenuNodes(node.children, surface, requiredSurfaces)
                 if (children.isNotEmpty() || node.continuation != null) {
                     visible += ResolvedActionTreeNode.Group(
                         id = node.id,
