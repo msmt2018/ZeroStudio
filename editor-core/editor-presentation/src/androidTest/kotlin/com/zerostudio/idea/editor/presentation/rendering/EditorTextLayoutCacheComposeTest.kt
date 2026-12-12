@@ -1,7 +1,5 @@
 package com.zerostudio.idea.editor.presentation.rendering
 
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
@@ -22,8 +20,6 @@ class EditorTextLayoutCacheComposeTest {
   private fun installComposeTextMeasurer() {
     composeRule.setContent {
       textMeasurer = rememberTextMeasurer()
-      LocalDensity.current
-      LocalLayoutDirection.current
     }
     composeRule.waitForIdle()
   }
