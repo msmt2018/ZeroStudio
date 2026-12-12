@@ -61,10 +61,11 @@ class EditorDrawScheduler(
         requestFrame(requestedGeneration)
         return
       } catch (failure: Throwable) {
-        if (firstFailure == null) {
+        val previousFailure = firstFailure
+        if (previousFailure == null) {
           firstFailure = failure
-        } else {
-          firstFailure.addSuppressed(failure)
+        } else if (previousFailure !== failure) {
+          previousFailure.addSuppressed(failure)
         }
 
         val retryGeneration = synchronized(lock) {
