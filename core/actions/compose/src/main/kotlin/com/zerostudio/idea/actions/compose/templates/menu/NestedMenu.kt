@@ -88,7 +88,7 @@ fun NestedMenu(
             )
             HorizontalDivider()
         }
-        renderLevel(current, path.size, maximumDepth, path, onAction, onLoadMore, onDismissRequest)
+        renderLevel(current, ancestorsEnabled = true, depth = path.size, maximumDepth = maximumDepth, path = path, onAction = onAction, onLoadMore = onLoadMore, onDismissRequest = onDismissRequest)
         footer?.invoke(this)
     }
 }
@@ -96,6 +96,7 @@ fun NestedMenu(
 @Composable
 private fun renderLevel(
     nodes: List<ResolvedActionTreeNode>,
+    ancestorsEnabled: Boolean,
     depth: Int,
     maximumDepth: Int,
     path: MutableList<ActionNodeId>,
@@ -110,18 +111,18 @@ private fun renderLevel(
                 DropdownMenuItem(
                     text = { Text(node.definition.title) },
                     onClick = { onAction(node); onDismissRequest() },
-                    enabled = node.state.isInteractable,
+                    enabled = ancestorsEnabled && node.state.isInteractable,
                 )
             }
             is ResolvedActionTreeNode.Group -> {
                 if (node.children.isNotEmpty() || node.continuation != null) {
                     node.title?.let { Text(it, style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.primary) }
-                    renderLevel(node.children, depth, maximumDepth, path, onAction, onLoadMore, onDismissRequest)
+                    renderLevel(node.children, ancestorsEnabled && node.enabled, depth, maximumDepth, path, onAction, onLoadMore, onDismissRequest)
                     node.continuation?.let { continuation ->
                         DropdownMenuItem(text = { Text("Load more") },
                             onClick = { onLoadMore?.invoke(node.id, continuation) },
-                            enabled = node.enabled && onLoadMore != null)
+                            enabled = ancestorsEnabled && node.enabled && onLoadMore != null)
                     }
                 }
             }
@@ -130,7 +131,7 @@ private fun renderLevel(
                 DropdownMenuItem(
                     text = { Text(node.title) },
                     onClick = { if (canOpen) path.add(node.id) },
-                    enabled = node.enabled && canOpen,
+                    enabled = ancestorsEnabled && node.enabled && canOpen,
                     trailingIcon = { Text(if (canOpen) "›" else "…") },
                     modifier = Modifier.semantics {
                         contentDescription = if (canOpen) "Open submenu ${node.title}"
@@ -146,21 +147,21 @@ private fun renderLevel(
 }
 
 private fun resolveLevel(root: List<ResolvedActionTreeNode>, path: List<ActionNodeId>): List<ResolvedActionTreeNode> {
-    var nodes = root
+    var nodes = normalizeNestedNodes(root)
     path.forEach { id ->
         val submenu = findSubmenu(nodes, id) ?: return emptyList()
-        nodes = submenu.children
+        nodes = normalizeNestedNodes(submenu.children)
     }
     return nodes
 }
 
 private fun resolveTitle(root: List<ResolvedActionTreeNode>, path: List<ActionNodeId>): String? {
-    var nodes = root
+    var nodes = normalizeNestedNodes(root)
     var title: String? = null
     path.forEach { id ->
         val submenu = findSubmenu(nodes, id) ?: return null
         title = submenu.title
-        nodes = submenu.children
+        nodes = normalizeNestedNodes(submenu.children)
     }
     return title
 }
@@ -179,4 +180,42 @@ private fun findSubmenu(nodes: List<ResolvedActionTreeNode>, id: ActionNodeId): 
 /** Validates the public maximum-depth contract independently of Composition. */
 internal fun validateNestedMenuMaximumDepth(maximumDepth: Int) {
     require(maximumDepth in 1..8) { "maximumDepth must be between 1 and 8" }
+}
+
+/** Projects a level onto Dropdown Menu visibility and removes redundant separators/empty groups. */
+private fun normalizeNestedNodes(nodes: List<ResolvedActionTreeNode>): List<ResolvedActionTreeNode> {
+    val projected = ArrayList<ResolvedActionTreeNode>(nodes.size)
+    nodes.forEach { node ->
+        when (node) {
+            is ResolvedActionTreeNode.Action ->
+                if (node.state.visible && ActionSurface.DROPDOWN_MENU in node.definition.surfaces) projected += node
+            is ResolvedActionTreeNode.Group -> {
+                val children = normalizeNestedNodes(node.children)
+                if (children.isNotEmpty() || node.continuation != null) {
+                    projected += ResolvedActionTreeNode.Group(
+                        id = node.id, title = node.title, enabled = node.enabled,
+                        children = children, order = node.order, continuation = node.continuation,
+                    )
+                }
+            }
+            is ResolvedActionTreeNode.Submenu -> {
+                val children = normalizeNestedNodes(node.children)
+                if (children.isNotEmpty()) projected += ResolvedActionTreeNode.Submenu(
+                    id = node.id, title = node.title, enabled = node.enabled,
+                    children = children, order = node.order,
+                )
+            }
+            is ResolvedActionTreeNode.Separator,
+            is ResolvedActionTreeNode.Header -> projected += node
+        }
+    }
+    val normalized = ArrayList<ResolvedActionTreeNode>(projected.size)
+    projected.forEach { node ->
+        if (node !is ResolvedActionTreeNode.Separator ||
+            (normalized.isNotEmpty() && normalized.last() !is ResolvedActionTreeNode.Separator)
+        ) normalized += node
+    }
+    while (normalized.firstOrNull() is ResolvedActionTreeNode.Separator) normalized.removeAt(0)
+    while (normalized.lastOrNull() is ResolvedActionTreeNode.Separator) normalized.removeAt(normalized.lastIndex)
+    return normalized
 }
