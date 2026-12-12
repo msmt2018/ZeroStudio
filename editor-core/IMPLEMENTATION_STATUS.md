@@ -1,5 +1,5 @@
 > **AUTHORITATIVE MAIN UPDATE — 2026-12-12**  
-> 当前 main HEAD 审计与 11 模块物理源码清单见 [MAIN_BRANCH_SOURCE_AUDIT_2026-12-12.md](../docs/Development-Plan/editor/MAIN_BRANCH_SOURCE_AUDIT_2026-12-12.md)。当前 main 已完成 27→11 的源码/Gradle 模块收敛；本文下方早期 27/18 模块统计、迁移分支名称和旧 HEAD 均为历史记录，不得当作当前布局。当前 11 模块的生产/测试文件数及真实路径以审计文档为准。当前 main HEAD `5f7c27b1` 的 Flow Event Core #322 与 Editor Core/Flow Event #846 均已在 `:flow-event:flow-event-core:compileKotlin` 失败，APK Build #3352 等待中；不得标记 BUILD/UNIT_TEST/DEVICE/PERF 已通过。
+> 当前 main HEAD 审计与 11 模块物理源码清单见 [MAIN_BRANCH_SOURCE_AUDIT_2026-12-12.md](../docs/Development-Plan/editor/MAIN_BRANCH_SOURCE_AUDIT_2026-12-12.md)。当前 main 已完成 27→11 的源码/Gradle 模块收敛；本文下方早期 27/18 模块统计、迁移分支名称和旧 HEAD 均为历史记录，不得当作当前布局。当前 11 模块的生产/测试文件数及真实路径以审计文档为准。当前 main HEAD `5f7c27b1` 的 Flow Event Core #322 与 Editor Core/Flow Event #846 均已在 `:flow-event:flow-event-core:compileKotlin` 失败，APK Build #3352 正在运行；不得标记 BUILD/UNIT_TEST/DEVICE/PERF 已通过。
 
 ## Module consolidation update — 2026-12-12
 
