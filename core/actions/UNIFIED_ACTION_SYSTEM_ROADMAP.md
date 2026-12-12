@@ -559,3 +559,15 @@ main Run #3492 的 Build job 在系统依赖安装阶段因 Microsoft Ubuntu apt
 - 新增 `EditorActionTrees`，提供独立且不可变的 Context Menu、Selection Toolbar、Command Palette 树定义。每个树只包含对应 surface 的动作；Context Menu/Palette 按 Selection 与 Clipboard 分组，Selection Toolbar 保持稳定顺序。
 - 新增 JVM 测试覆盖三种 surface 的 action membership、树身份隔离、节点 ID 唯一性与顺序。该批源码与测试已提交，等待 CI 编译/执行。
 - 该目录是 Core 领域 catalog，不包含 Compose/Android 类型，也不包装旧 ActionItem/Menu。它为后续真实 Editor Host 装配提供稳定输入，但不能替代 Editor Host；当前活动编辑器 UI 仍未把 EditorActionRuntime、AndroidEditorClipboardPort、ActionTree 与 ComposeActionHost 装配为运行中的页面。Phase 8 继续不验收。
+
+
+### 1.4.7 Editor Document History Provider/Gateway（PR #632，2026-12-13）
+
+- 新增平台无关 `EditorHistoryActionProvider`，提供 Undo/Redo 稳定 ActionId、Context Menu/Command Palette surface 元数据、文档历史能力状态和执行委派；缺失 session、Action ID 不匹配和协程取消均按明确契约处理。
+- 新增 `EditorSessionHistoryGateway`，复用共享 `EditorActionSessionContextResolver`，校验 session/document/version/selection/state fingerprint。能力评估读取当前 `EditorDocument.canUndo/canRedo`；执行前再次检查 Context 和能力，并直接调用 `EditorDocument.undo()/redo()`。
+- Undo/Redo 只委派文档自身的 History owner；没有增加 Editor Runtime 平行历史栈、兼容适配器或 UI 依赖。HistoryOperationResult.Applied/Unavailable/Failed 映射为明确 ActionResult；CancellationException 原样传播。
+- `EditorActionRuntime` 注册 History、Selection、Clipboard 三个 Provider，并按逆注册顺序释放注册句柄。EditorActionTrees 的 Context Menu/Command Palette 增加 History 分组，Selection Toolbar 保持只包含 Copy/Cut/Paste。
+- 新增 EditorHistoryActionProvider JVM 测试；扩展 EditorActionTreesTest 和 EditorSessionSelectionGatewayTest，覆盖 surface membership、history capability、delegate、stale context、不可用历史、Runtime Provider 注册。
+- 本批新增 3 个生产 Kotlin 文件、1 个 Provider JVM 测试文件，并修改 4 个 Kotlin 文件；Source Map 与 Roadmap 同步。当前新增测试尚未在最新 HEAD CI 执行。
+- 验证阻塞记录：Actions Core Validation #49023172887 的 Core JVM 与 Compose Renderer/Android test-source compile 成功；Editor Runtime Gateway task 被 document-engine Kotlin 编译错误阻塞（PieceTreeUtf8CoordinateIndex 的 `forSnapshot`、`withStableRead`、`lineContent` 未解析）。Editor Core/Flow Event Validation #49023172909 被 flow-event-core 旧测试/API drift 阻塞。APK Build #49023172938 被 sora-editor 的 `collection` / `R` 未解析错误阻塞。以上均不代表 History Provider/Gateway 已通过集成验证。
+- 下一步继续补齐 Editor Host 的真实运行时消费和 History/Selection/Clipboard UI 绑定；但 EditorSession 具体实现和 document-engine 编译阻塞未解决前，不虚构 Compose Host 已装配或将 Phase 8 标为完成。
