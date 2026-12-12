@@ -145,6 +145,10 @@ core/actions/compose/
     ├── main/kotlin/com/zerostudio/idea/actions/compose/
     │   ├── ActionIconContent.kt
     │   ├── ActionInvoker.kt
+    │   ├── keyboard/
+    │   │   ├── AndroidShortcutKeyMapper.kt
+    │   │   ├── ActionShortcutHandler.kt
+    │   │   └── ActionShortcutInvoker.kt
     │   ├── theme/ActionTheme.kt
     │   └── components/
     │       ├── ActionButton.kt
@@ -174,6 +178,9 @@ core/actions/compose/
         ├── ActionMenuTemplateTest.kt
         ├── ActionIconContentRegistryTest.kt
         └── templates/panels/TaskProgressPanelTest.kt
+        └── keyboard/
+            ├── AndroidShortcutKeyMapperTest.kt
+            └── ActionShortcutHandlerTest.kt
 ```
 
 | 文件 | 职责 | 状态 |
