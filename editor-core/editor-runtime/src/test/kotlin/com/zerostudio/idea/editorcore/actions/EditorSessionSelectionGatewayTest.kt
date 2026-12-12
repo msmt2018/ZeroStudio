@@ -326,7 +326,7 @@ class EditorSessionSelectionGatewayTest {
   private class TestClipboardPort : EditorClipboardPort {
     private var value: String? = null
 
-    override suspend fun readPlainText(): String? = value
+    override suspend fun readPlainText(maxBytes: Int): String? = value
 
     override suspend fun writePlainText(text: String) {
       value = text
