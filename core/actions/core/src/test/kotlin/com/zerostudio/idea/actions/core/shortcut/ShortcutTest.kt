@@ -40,9 +40,9 @@ class ShortcutTest {
         assertThrows(UnsupportedOperationException::class.java) {
             (shortcut.strokes as MutableList).clear()
         }
-        assertThrows(IllegalArgumentException::class.java) { Shortcut(emptyList()) }
+        assertThrows(IllegalArgumentException::class.java) { Shortcut(emptyList(), ShortcutScope.GLOBAL) }
         assertThrows(IllegalArgumentException::class.java) {
-            Shortcut(List(5) { ShortcutStroke(ShortcutKey.A) })
+            Shortcut(List(5) { ShortcutStroke(ShortcutKey.A) }, ShortcutScope.GLOBAL)
         }
     }
 
