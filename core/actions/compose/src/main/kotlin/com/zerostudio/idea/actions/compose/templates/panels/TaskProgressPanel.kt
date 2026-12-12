@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.weight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Card
@@ -55,7 +54,7 @@ fun TaskProgressPanel(
     ownerId: String? = null,
     includeTerminal: Boolean = true,
     maxVisibleTasks: Int = DEFAULT_MAX_VISIBLE_TASKS,
-    actionTitle: (ActionId) -> String = ActionId::value,
+    actionTitle: (ActionId) -> String = { it.value },
     onCancelTask: ((ActionTask) -> Unit)? = null,
     emptyContent: (@Composable () -> Unit)? = null,
     detailsContent: (@Composable (ActionTaskSnapshot) -> Unit)? = null,
