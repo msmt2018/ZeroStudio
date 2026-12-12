@@ -182,6 +182,10 @@ private fun ActionMenuItemContent(
                     role = Role.RadioButton
                     selected = state.checked
                 }
+                ActionPresentationKind.SWITCH_MENU_ITEM -> {
+                    role = Role.Switch
+                    toggleableState = if (state.checked) ToggleableState.On else ToggleableState.Off
+                }
                 else -> Unit
             }
             disabledReason?.let { stateDescription = it }
@@ -237,6 +241,11 @@ private fun ActionMenuItemContent(
                         ActionPresentationKind.RADIO_MENU_ITEM -> RadioButton(
                             selected = state.checked,
                             onClick = null,
+                            enabled = enabled,
+                        )
+                        ActionPresentationKind.SWITCH_MENU_ITEM -> Switch(
+                            checked = state.checked,
+                            onCheckedChange = null,
                             enabled = enabled,
                         )
                         else -> when {
