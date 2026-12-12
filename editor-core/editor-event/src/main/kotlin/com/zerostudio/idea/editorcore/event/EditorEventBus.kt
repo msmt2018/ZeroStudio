@@ -1,25 +1,43 @@
 package com.zerostudio.idea.editorcore.event
 
 import com.zerostudio.idea.editor.api.model.DocumentId
+import com.zerostudio.idea.flow.event.core.delivery.DeliveryResult
+import com.zerostudio.idea.flow.event.core.model.EventEnvelope
+import com.zerostudio.idea.flow.event.core.model.EventMetadata
+import com.zerostudio.idea.flow.event.core.model.ScopeId
+import com.zerostudio.idea.flow.event.core.subscription.SubscriptionHandle
+import com.zerostudio.idea.flow.event.core.subscription.SubscriptionOptions
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.SharedFlow
 
 /**
- * Public runtime boundary for publishing and observing discrete editor-domain events.
+ * Editor-domain facade over Flow Event.
  *
- * The bus is process-local and non-durable. Subscribers own their collection jobs; the bus never
- * creates or cancels a collector on their behalf.
+ * Event delivery, scope partitioning, buffering, sequencing, failure isolation and managed
+ * subscription jobs are owned by flow-event-core. This API supplies editor payloads and
+ * document-scope conventions; it does not create a second event bus.
  */
-interface EditorEventBus : AutoCloseable {
-  /** Hot broadcast stream; events emitted before collection are not replayed. */
-  val events: SharedFlow<EditorEventEnvelope>
+interface EditorEventBus {
+  suspend fun publish(
+    event: EditorDomainEvent,
+    scopeId: ScopeId,
+    metadata: EventMetadata = EditorEventMetadata.forScope(scopeId),
+  ): DeliveryResult
 
-  /** Publish with the configured backpressure policy. Coroutine cancellation propagates. */
-  suspend fun publish(event: EditorDomainEvent): Boolean
+  fun tryPublish(
+    event: EditorDomainEvent,
+    scopeId: ScopeId,
+    metadata: EventMetadata = EditorEventMetadata.forScope(scopeId),
+  ): DeliveryResult
 
-  /** Attempt publication without suspending. False means closed or admission failed. */
-  fun tryPublish(event: EditorDomainEvent): Boolean
+  /** Cold view of the shared Flow Event topic partition for the exact scope. */
+  fun events(scopeId: ScopeId): Flow<EventEnvelope<EditorDomainEvent>>
 
-  /** Cold stream limited to events whose logical document identity matches [documentId]. */
-  fun eventsFor(documentId: DocumentId): Flow<EditorEventEnvelope>
+  fun eventsFor(documentId: DocumentId): Flow<EventEnvelope<EditorDomainEvent>> =
+    events(EditorEventScopes.document(documentId))
+
+  fun subscribe(
+    scopeId: ScopeId,
+    options: SubscriptionOptions = SubscriptionOptions("editor-domain"),
+    handler: suspend (EventEnvelope<EditorDomainEvent>) -> Unit,
+  ): SubscriptionHandle
 }
