@@ -210,7 +210,7 @@ class TextLayoutEngineComposeTest {
     override suspend fun offsetAt(coordinate: TextCoordinate): TextOffset {
       check(!closed)
       require(coordinate.encoding == TextCoordinateEncoding.UTF16)
-      require(coordinate.line < lineStarts.size)
+      require(coordinate.line < lineStarts.size.toLong())
       val line = coordinate.line.toInt()
       val lineStart = lineStarts[line]
       val lineEnd = if (line + 1 < lineStarts.size) lineStarts[line + 1] - 1 else source.length
