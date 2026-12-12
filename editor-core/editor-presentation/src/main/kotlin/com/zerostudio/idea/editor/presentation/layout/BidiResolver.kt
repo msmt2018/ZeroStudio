@@ -77,6 +77,9 @@ class BidiResolver(
     require(text.none(::isParagraphBreak)) {
       "BiDi resolution accepts one logical line without paragraph separators"
     }
+    require(hasCompleteSurrogateBoundaries(text)) {
+      "BiDi windows must not begin or end inside a UTF-16 surrogate pair"
+    }
     require(layout.layoutInput.text.text == text) {
       "TextLayoutResult must have been measured from the exact supplied text"
     }
@@ -85,11 +88,10 @@ class BidiResolver(
     }
 
     val absoluteEnd = Math.addExact(windowStartUtf16, text.length.toLong())
-    if (text.isEmpty()) {
-      return BidiResolution(BidiRunDirection.LTR, emptyList(), emptyList())
-    }
-
     val paragraphDirection = layout.getParagraphDirection(0).toEditorDirection()
+    if (text.isEmpty()) {
+      return BidiResolution(paragraphDirection, emptyList(), emptyList())
+    }
     val logicalRuns = ArrayList<BidiRunGeometry>()
     var runStart = 0
     var cursor = 0
