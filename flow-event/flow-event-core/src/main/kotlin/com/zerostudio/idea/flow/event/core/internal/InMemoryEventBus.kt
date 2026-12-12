@@ -126,42 +126,45 @@ public class InMemoryEventBus(
     if (isClosedForTopic(topic)) return ScopedDeliveryResult.Rejected(RejectionReason.CLOSED)
     EventValidation.validate(topic, event, metadata)
 
-    val matching = matchingStreams(topic, eventScope, includeDescendants)
-    if (matching.isEmpty()) {
-      return if (isClosed()) ScopedDeliveryResult.Rejected(RejectionReason.CLOSED)
-      else ScopedDeliveryResult.NoSubscribers
-    }
-
+    var matchedPartitions = 0
     var acceptedSubscribers = 0
     var rejectedPartitions = 0
-    for (candidate in matching) {
-      @Suppress("UNCHECKED_CAST")
-      val stream = candidate as TopicStream<T>
-      val accepted = stream.publishMutex.withLock {
-        val count = activeSubscriberCount(stream)
-        if (count == 0) {
-          false
-        } else {
-          val envelope = EventEnvelope(
-            topicId = topic.id,
-            metadata = metadata.copy(sequence = stream.nextSequence()),
-            payload = event,
-          )
-          val emitted = emitUnlessClosed(stream, envelope)
-          if (emitted) {
-            stream.advanceSequence()
-            synchronized(lock) {
-              if (!closed) {
-                sequenceCounters[TopicScopeKey(topic.id, stream.scopeId, stream.mode)] =
-                  stream.currentSequence()
+    subscriptions.forEachMatchingSuspending(topic.id, eventScope) { candidate ->
+      if (includeDescendants || candidate.mode == EventScopeMatcher.Mode.EXACT) {
+        matchedPartitions++
+        @Suppress("UNCHECKED_CAST")
+        val stream = candidate as TopicStream<T>
+        val accepted = stream.publishMutex.withLock {
+          val count = activeSubscriberCount(stream)
+          if (count == 0) {
+            false
+          } else {
+            val envelope = EventEnvelope(
+              topicId = topic.id,
+              metadata = metadata.copy(sequence = stream.nextSequence()),
+              payload = event,
+            )
+            val emitted = emitUnlessClosed(stream, envelope)
+            if (emitted) {
+              stream.advanceSequence()
+              synchronized(lock) {
+                if (!closed) {
+                  sequenceCounters[TopicScopeKey(topic.id, stream.scopeId, stream.mode)] =
+                    stream.currentSequence()
+                }
               }
+              acceptedSubscribers += count
             }
-            acceptedSubscribers += count
+            emitted
           }
-          emitted
         }
+        if (!accepted && isClosed()) rejectedPartitions++
       }
-      if (!accepted && isClosed()) rejectedPartitions++
+    }
+
+    if (matchedPartitions == 0) {
+      return if (isClosed()) ScopedDeliveryResult.Rejected(RejectionReason.CLOSED)
+      else ScopedDeliveryResult.NoSubscribers
     }
 
     return when {
@@ -459,20 +462,6 @@ public class InMemoryEventBus(
       streams[key] = it
       topicPartitionCounts[topic.id] = (topicPartitionCounts[topic.id] ?: 0) + 1
     }
-  }
-
-  private fun <T : Event> matchingStreams(
-    topic: EventTopic<T>,
-    eventScope: EventScope,
-    includeDescendants: Boolean,
-  ): List<TopicStream<*>> {
-    val matches = ArrayList<TopicStream<*>>(4)
-    subscriptions.forEachMatching(topic.id, eventScope) { stream ->
-      if (includeDescendants || stream.mode == EventScopeMatcher.Mode.EXACT) {
-        matches.add(stream)
-      }
-    }
-    return matches
   }
 
   private fun <T : Event> isClosedForTopic(topic: EventTopic<T>): Boolean = synchronized(lock) {
