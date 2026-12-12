@@ -5,9 +5,9 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertExists
-import androidx.compose.ui.test.assertDoesNotExist
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -280,7 +280,7 @@ class ActionMenuTemplateTest {
         composeRule.onNodeWithText("File").assertExists().performClick()
         composeRule.onNodeWithText("Operations").assertExists().performClick()
         composeRule.onNodeWithText("Back").assertExists().performClick()
-        composeRule.onNodeWithText("Rename").assertDoesNotExist()
+        composeRuleassertTrue(composeRule.onAllNodesWithText("Rename").fetchSemanticsNodes().isEmpty())
         composeRule.onNodeWithText("Operations").assertExists().performClick()
         composeRule.onNodeWithText("Rename").assertExists().performClick()
 
@@ -376,7 +376,7 @@ class ActionMenuTemplateTest {
                 listOf("Open, shortcut Ctrl+Shift+P"),
             ))
         composeRule.onNodeWithText("Ctrl+Shift+P").assertExists()
-        composeRule.onNodeWithText("Ctrl+O").assertDoesNotExist()
+        composeRuleassertTrue(composeRule.onAllNodesWithText("Ctrl+O").fetchSemanticsNodes().isEmpty())
         composeRule.onNodeWithText("Open").performClick()
         composeRule.runOnIdle { assertEquals(1, invocations) }
 
@@ -431,7 +431,7 @@ class ActionMenuTemplateTest {
             }
         }
 
-        composeRule.onNodeWithText("Context-only command").assertDoesNotExist()
+        composeRuleassertTrue(composeRule.onAllNodesWithText("Context-only command").fetchSemanticsNodes().isEmpty())
     }
 
     @Test
@@ -464,7 +464,7 @@ class ActionMenuTemplateTest {
 
         composeRule.onNodeWithText("Menu header").assertExists()
         composeRule.onNodeWithText("Visible setting").assertExists()
-        composeRule.onNodeWithText("Hidden setting").assertDoesNotExist()
+        composeRuleassertTrue(composeRule.onAllNodesWithText("Hidden setting").fetchSemanticsNodes().isEmpty())
         composeRule.onNodeWithText("Menu footer").assertExists()
     }
 
