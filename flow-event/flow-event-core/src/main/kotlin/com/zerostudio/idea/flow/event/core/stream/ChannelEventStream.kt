@@ -1,9 +1,9 @@
 package com.zerostudio.idea.flow.event.core.stream
 
+import com.zerostudio.idea.flow.event.core.delivery.BufferPolicy
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.ChannelResult
-import com.zerostudio.idea.flow.event.core.delivery.BufferPolicy
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.receiveAsFlow
 import java.util.concurrent.CancellationException
@@ -26,10 +26,18 @@ import java.util.concurrent.CancellationException
  */
 public class ChannelEventStream<T>(
   public val bufferPolicy: BufferPolicy = BufferPolicy.Bounded,
+  onUndeliveredElement: ((T) -> Unit)? = null,
 ) {
+  /** Capacity-oriented constructor for callers that do not need a reusable policy value. */
+  public constructor(
+    capacity: Int,
+    onUndeliveredElement: ((T) -> Unit)? = null,
+  ) : this(BufferPolicy(capacity), onUndeliveredElement)
+
   private val channel: Channel<T> = Channel(
     capacity = bufferPolicy.capacity,
     onBufferOverflow = BufferOverflow.SUSPEND,
+    onUndeliveredElement = onUndeliveredElement,
   )
 
   /** Cold collection boundary over the shared channel; multiple collectors compete for elements. */
