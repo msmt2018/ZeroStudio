@@ -2,7 +2,6 @@ package com.zerostudio.idea.actions.compose.templates.panels
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -39,10 +38,6 @@ class TaskProgressPanelTest {
     @get:Rule
     val composeRule = createComposeRule()
 
-    private fun assertTextExists(text: String) {
-        composeRule.onAllNodesWithText(text).assertCountEquals(1)
-    }
-
     @Test
     fun emptyRegistryRendersTheExplicitEmptyState() {
         val actionRegistry = DefaultActionRegistry()
@@ -54,8 +49,8 @@ class TaskProgressPanelTest {
             }
         }
 
-        assertTextExists("Background tasks")
-        assertTextExists("No background tasks")
+        composeRule.onNodeWithText("Background tasks").assertExists()
+        composeRule.onNodeWithText("No background tasks").assertExists()
         actionRegistry.close()
     }
 
@@ -92,8 +87,8 @@ class TaskProgressPanelTest {
                 }
             }
 
-            assertTextExists("Cancelable operation")
-            assertTextExists("Running")
+            composeRule.onNodeWithText("Cancelable operation").assertExists()
+            composeRule.onNodeWithText("Running").assertExists()
             composeRule.onNodeWithText("Cancel").performClick()
 
             val result = withTimeout(5_000) { task.await() }
@@ -135,9 +130,9 @@ class TaskProgressPanelTest {
                     TaskProgressPanel(taskRegistry = dispatcher.tasks)
                 }
             }
-            assertTextExists("Index project")
-            assertTextExists("42%")
-            assertTextExists("Indexing sources")
+            composeRule.onNodeWithText("Index project").assertExists()
+            composeRule.onNodeWithText("42%").assertExists()
+            composeRule.onNodeWithText("Indexing sources").assertExists()
             release.complete(Unit)
             assertTrue(withTimeout(5_000) { task.await() } is ActionResult.Success)
         } finally {
@@ -181,7 +176,7 @@ class TaskProgressPanelTest {
                     )
                 }
             }
-            assertTextExists("First owner task")
+            composeRule.onNodeWithText("First owner task").assertExists()
             assertTrue(composeRule.onAllNodesWithText("Second owner task").fetchSemanticsNodes().isEmpty())
 
             composeRule.setContent {
@@ -189,8 +184,8 @@ class TaskProgressPanelTest {
                     TaskProgressPanel(taskRegistry = dispatcher.tasks)
                 }
             }
-            assertTextExists("Failed")
-            assertTextExists("Read-only file system")
+            composeRule.onNodeWithText("Failed").assertExists()
+            composeRule.onNodeWithText("Read-only file system").assertExists()
 
             composeRule.setContent {
                 MaterialTheme {
@@ -200,7 +195,7 @@ class TaskProgressPanelTest {
                     )
                 }
             }
-            assertTextExists("No background tasks")
+            composeRule.onNodeWithText("No background tasks").assertExists()
         } finally {
             firstOwner.close()
             secondOwner.close()
