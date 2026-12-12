@@ -65,10 +65,11 @@ class EditorActionRuntime(
    * retained after detach. Session IDs alone are insufficient because they may be reused after
    * the original handle has closed.
    */
-  fun ownsSession(handle: EditorActionSessionHandle): Boolean =
+  fun ownsSession(handle: EditorActionSessionHandle): Boolean = synchronized(lifecycleLock) {
     !closed.get() &&
       !handle.isClosed &&
       sessions[handle.sessionId] === handle
+  }
 
   /** Attaches one live session under a host-generated stable session ID. */
   fun attachSession(
