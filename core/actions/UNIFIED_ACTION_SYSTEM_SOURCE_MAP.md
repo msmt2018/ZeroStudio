@@ -243,10 +243,10 @@ core/actions/compose/
 | 验证项 | 证据 | 结果 |
 |---|---|---|
 | Core JVM cleanTest/test/check | Actions Core Validation #383，merge commit `170c0cd5bfb203c3b1b6d94db58b1a1a4c43ebc2` | 通过 |
-| Compose Android 主源码/Android Test Kotlin 编译 | 同一工作流的 `Compile Material3 Compose renderer and instrumentation test sources` 步骤 | 失败：`TaskProgressPanelTest.kt` unresolved reference `assertDoesNotExist` |
-| 当前 main HEAD（本轮文档核对基线） | `d80f0665a9bdc7a1c943f2ee45b48199339d8085` | 后续文档提交触发的 #386/#387 被更新提交取消；最后一份完整结果仍为 #383，当前 HEAD 尚无成功验证结论 |
+| Compose Android 主源码/Android Test Kotlin 编译 | Actions Core Validation #531（commit `58d83a2`）`Compile Material3 Compose renderer and instrumentation test sources` 步骤 | Core JVM 与 Compose 主源码/AAR assemble 通过；Android Test Kotlin 编译失败：`ActionNavigationDrawerTest.kt`、`ActionTooltipTest.kt` 错误导入 `assertExists`。错误 import 已在后续 main 提交删除；NavigationBar 新增也待新 HEAD 验证 |
+| 当前 main HEAD（本轮开发基线） | `58d83a22194472a7f39c3aedcad33c6897d30e54`；其后已有 test-import 修复与 NavigationBar 提交 | #531 在该旧 HEAD 失败；修复及新增组件尚无新 HEAD 结果。APK Build #3636 另因 Sora `androidx.collection`/`R` 编译问题失败。最新提交验证待执行 |
 
-CI 详情：[Actions Core Validation #383](https://github.com/msmt2018/ZeroStudio/actions/runs/48932481565)；后续文档提交触发的验证 Run #386/#387 均因同一分支有更新提交而取消。因此 Core JVM 测试可记为 #383 通过；Compose 模块不得记为编译通过，instrumentation 也尚未执行。当前 HEAD 的验证结论待最新 Run。
+CI 详情：[Actions Core Validation #531](https://github.com/msmt2018/ZeroStudio/actions/runs/48970205448)；该 Run 的 Core JVM 通过，Compose instrumentation source compile 因两个错误 `assertExists` imports 失败，主 Compose Renderer/AAR assemble 已成功。两个 import 已删除，NavigationBar 已新增，但这些后续提交尚未由新 HEAD CI 验证。APK Build #3636 失败在独立的 `:editor-core:sora-editor:compileDebugKotlin`，错误涉及 `androidx.collection` 类型与 Sora `R` 资源符号，不是 Actions 编译错误。instrumentation tests 本身没有在该 workflow 执行。
 
 ## 2. 目标包结构
 
