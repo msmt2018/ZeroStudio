@@ -34,7 +34,7 @@ class AndroidEditorActionRuntimeFactoryTest {
         "ide.editor.history.undo",
         "ide.editor.history.redo",
       ).forEach { id ->
-        assertTrue("Missing built-in Editor action $id", actions.containsKey(ActionId(id)))
+        assertTrue("Missing built-in Editor action $id", runtime.actions.actionSnapshots.value[ActionId(id)] != null)
       }
     } finally {
       runtime.close()
