@@ -1,8 +1,13 @@
 package com.zerostudio.idea.flow.event.core.stream
 
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.channels.ClosedSendChannelException
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
@@ -45,6 +50,54 @@ class ChannelEventStreamTest {
     stream.cancel()
 
     assertEquals(listOf(5), undelivered)
+  }
+
+  @Test
+  fun closeDrainsBufferedElementsAndRejectsSuspendedSenders() = runBlocking {
+    val stream = ChannelEventStream<Int>(capacity = 1)
+    stream.send(1)
+
+    val senderFailure = CompletableDeferred<Throwable>()
+    val sender = launch(start = CoroutineStart.UNDISPATCHED) {
+      try {
+        stream.send(2)
+        senderFailure.complete(AssertionError("A sender completed after the queue was full"))
+      } catch (failure: ClosedSendChannelException) {
+        senderFailure.complete(failure)
+      }
+    }
+    assertTrue(sender.isActive)
+
+    assertTrue(stream.close())
+    assertEquals(listOf(1), stream.flow.toList())
+    sender.join()
+
+    assertTrue(withTimeout(2_000) { senderFailure.await() } is ClosedSendChannelException)
+    assertFalse(stream.close())
+  }
+
+  @Test
+  fun cancelReleasesSuspendedSendersAndDiscardsBufferedElements() = runBlocking {
+    val undelivered = mutableListOf<Int>()
+    val stream = ChannelEventStream<Int>(capacity = 1, onUndeliveredElement = { undelivered.add(it) })
+    stream.send(1)
+
+    val senderFailure = CompletableDeferred<Throwable>()
+    val sender = launch(start = CoroutineStart.UNDISPATCHED) {
+      try {
+        stream.send(2)
+        senderFailure.complete(AssertionError("A sender completed after the queue was full"))
+      } catch (failure: ClosedSendChannelException) {
+        senderFailure.complete(failure)
+      }
+    }
+    assertTrue(sender.isActive)
+
+    stream.cancel()
+    sender.join()
+
+    assertTrue(withTimeout(2_000) { senderFailure.await() } is ClosedSendChannelException)
+    assertEquals(listOf(1), undelivered)
   }
 
   @Test
