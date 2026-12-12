@@ -8,6 +8,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.zerostudio.idea.actions.core.context.ActionContext
 import com.zerostudio.idea.actions.core.execution.ActionDispatchResult
+import com.zerostudio.idea.actions.core.execution.ActionExecutionContext
 import com.zerostudio.idea.actions.core.execution.ActionDispatcher
 import com.zerostudio.idea.actions.core.execution.ActionExecutionDispatchers
 import com.zerostudio.idea.actions.core.execution.ActionExecutionRequest
@@ -42,7 +43,6 @@ class TaskProgressPanelTest {
     fun emptyRegistryRendersTheExplicitEmptyState() {
         val actionRegistry = DefaultActionRegistry()
         val dispatcher = dispatcher(actionRegistry)
-        val owner = ActionTaskOwner("task-panel-empty")
 
         composeRule.setContent {
             MaterialTheme {
@@ -52,7 +52,6 @@ class TaskProgressPanelTest {
 
         composeRule.onNodeWithText("Background tasks").assertExists()
         composeRule.onNodeWithText("No background tasks").assertExists()
-        owner.close()
         actionRegistry.close()
     }
 
@@ -105,6 +104,46 @@ class TaskProgressPanelTest {
     }
 
     @Test
+    fun runningTaskRendersDeterminateProgressAndHostMessage() = runBlocking {
+        val actionRegistry = DefaultActionRegistry()
+        val started = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        val handler = TestHandler(
+            id = "ide.test.task.progress",
+            title = "Index project",
+            execute = { ActionResult.Success() },
+            executeWithContext = { execution ->
+                execution.reportProgress(0.42f, "Indexing sources")
+                started.complete(Unit)
+                release.await()
+                ActionResult.Success()
+            },
+        )
+        actionRegistry.register(handler)
+        val dispatcher = dispatcher(actionRegistry)
+        val owner = ActionTaskOwner("task-panel-progress", dispatcher = Dispatchers.Default)
+        val task = (dispatcher.dispatch(request(handler), owner) as ActionDispatchResult.Started).task
+
+        try {
+            withTimeout(5_000) { started.await() }
+            composeRule.setContent {
+                MaterialTheme {
+                    TaskProgressPanel(taskRegistry = dispatcher.tasks)
+                }
+            }
+            composeRule.onNodeWithText("Index project").assertExists()
+            composeRule.onNodeWithText("42%").assertExists()
+            composeRule.onNodeWithText("Indexing sources").assertExists()
+            release.complete(Unit)
+            assertTrue(withTimeout(5_000) { task.await() } is ActionResult.Success)
+        } finally {
+            release.complete(Unit)
+            owner.close()
+            actionRegistry.close()
+        }
+    }
+
+    @Test
     fun terminalTasksCanBeHiddenAndOwnerFilteringIsEnforced() = runBlocking {
         val actionRegistry = DefaultActionRegistry()
         val first = TestHandler(
@@ -115,7 +154,7 @@ class TaskProgressPanelTest {
         val second = TestHandler(
             id = "ide.test.task.owner.second",
             title = "Second owner task",
-            execute = { ActionResult.Success() },
+            execute = { ActionResult.Failure(com.zerostudio.idea.actions.core.result.ActionFailure("test.failure", "Read-only file system")) },
         )
         actionRegistry.registerAll(listOf(first, second))
         val dispatcher = dispatcher(actionRegistry)
@@ -140,6 +179,14 @@ class TaskProgressPanelTest {
             }
             composeRule.onNodeWithText("First owner task").assertExists()
             composeRule.onNodeWithText("Second owner task").assertDoesNotExist()
+
+            composeRule.setContent {
+                MaterialTheme {
+                    TaskProgressPanel(taskRegistry = dispatcher.tasks)
+                }
+            }
+            composeRule.onNodeWithText("Failed").assertExists()
+            composeRule.onNodeWithText("Read-only file system").assertExists()
 
             composeRule.setContent {
                 MaterialTheme {
@@ -176,6 +223,7 @@ class TaskProgressPanelTest {
         id: String,
         title: String,
         private val execute: suspend () -> ActionResult,
+        private val executeWithContext: (suspend (ActionExecutionContext) -> ActionResult)? = null,
     ) : ActionHandler {
         override val definition = ActionDefinition(
             id = ActionId(id),
@@ -186,5 +234,10 @@ class TaskProgressPanelTest {
         override suspend fun evaluate(context: ActionContext) = ActionState()
 
         override suspend fun execute(request: ActionExecutionRequest): ActionResult = execute()
+
+        override suspend fun execute(
+            request: ActionExecutionRequest,
+            execution: ActionExecutionContext,
+        ): ActionResult = executeWithContext?.invoke(execution) ?: execute()
     }
 }
