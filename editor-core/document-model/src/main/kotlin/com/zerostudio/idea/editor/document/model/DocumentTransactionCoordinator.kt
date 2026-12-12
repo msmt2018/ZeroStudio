@@ -34,13 +34,14 @@ class DocumentTransactionCoordinator(
 ) : AutoCloseable {
 
   private val lock = ReentrantLock()
+  private val initialVersion = DocumentVersion(storage.version.toLong())
   private val dirtyTracker = DocumentDirtyTracker(
-    initialVersion = DocumentVersion(storage.version.toLong()),
+    initialVersion = initialVersion,
     initiallySaved = initiallySaved,
   )
   private var revision = DocumentRevisionState.initial(
     documentId = documentId,
-    version = DocumentVersion(storage.version.toLong()),
+    version = initialVersion,
     generation = initialGeneration,
     isReadOnly = isReadOnly,
     initiallySaved = initiallySaved,
