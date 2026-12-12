@@ -10,6 +10,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ShortcutTest {
+    private fun Shortcut.copyShortcut(priority: Int): Shortcut = Shortcut(strokes, scope, priority)
+
     @Test
     fun scopeOverlapFollowsOwnershipHierarchyAndIsolatesSiblings() {
         val app = ShortcutScope.application("zerostudio")
@@ -160,6 +162,14 @@ class ShortcutTest {
                 title = "Disabled",
                 supportsShortcut = false,
                 shortcuts = listOf(low),
+            )
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            ActionDefinition(
+                id = ActionId("editor.ambiguous"),
+                providerId = ActionProviderId("editor.core"),
+                title = "Ambiguous",
+                shortcuts = listOf(low, low.copyShortcut(priority = 2)),
             )
         }
     }
