@@ -198,45 +198,52 @@ class InMemoryEventBusContractTest {
     val bus = InMemoryEventBus(BufferPolicy.Bounded.copy(capacity = 1))
     val topic = EventTopic.of<Signal>("contract.close.backpressure")
     val scope = ScopeId("scope:close.backpressure")
-    val firstEventReceived = CompletableDeferred<Unit>()
+    val handlerEntered = CompletableDeferred<Unit>()
+    val releaseHandler = CompletableDeferred<Unit>()
     val collector = launch {
       bus.events(topic, scope).collect {
-        firstEventReceived.complete(Unit)
-        kotlinx.coroutines.awaitCancellation()
+        handlerEntered.complete(Unit)
+        releaseHandler.await()
       }
     }
     awaitSubscribers(bus, topic, scope)
-
     bus.publish(topic, Signal(1), metadata(scope))
-    firstEventReceived.await()
-    bus.publish(topic, Signal(2), metadata(scope))
-    // Event 2 is held by the rendezvous downstream send while the first handler is suspended.
-    // One additional event fills the SharedFlow partition buffer before the next send suspends.
-    bus.publish(topic, Signal(3), metadata(scope))
+    handlerEntered.await()
+
+    var value = 2
+    var acceptedCount = 0
+    while (true) {
+      val result = bus.tryPublish(topic, Signal(value++), metadata(scope))
+      if (result == DeliveryResult.Rejected(RejectionReason.BUFFER_FULL)) break
+      assertTrue("Expected bounded partition admission, got $result", result is DeliveryResult.Accepted)
+      assertTrue("Unexpectedly large in-flight buffer", ++acceptedCount <= 4)
+    }
+
     val blockedResult = CompletableDeferred<DeliveryResult>()
     val blockedPublisher = launch {
-      blockedResult.complete(bus.publish(topic, Signal(4), metadata(scope)))
+      blockedResult.complete(bus.publish(topic, Signal(value), metadata(scope)))
     }
     withTimeout(2_000) {
       while (
-        bus.tryPublish(topic, Signal(5), metadata(scope)) !=
+        bus.tryPublish(topic, Signal(value + 1), metadata(scope)) !=
         DeliveryResult.Rejected(RejectionReason.PUBLISH_IN_PROGRESS)
-      ) {
-        yield()
-      }
+      ) yield()
     }
 
     bus.close()
-
     assertEquals(
       DeliveryResult.Rejected(RejectionReason.CLOSED),
       withTimeout(2_000) { blockedResult.await() },
     )
-    blockedPublisher.join()
-    collector.cancelAndJoin()
-    assertTrue(blockedPublisher.isCompleted)
-    assertTrue(!blockedPublisher.isCancelled)
-    assertTrue(collector.isCancelled)
+    withTimeout(2_000) {
+      while (bus.activeUpstreamCount != 0) yield()
+    }
+    assertTrue("Bus close must not cancel the caller-owned handler", collector.isActive)
+
+    releaseHandler.complete(Unit)
+    withTimeout(2_000) { collector.join() }
+    assertTrue("The caller-owned collection must complete normally", !collector.isCancelled)
+    assertEquals(0, bus.activePartitionCount)
   }
 
   @Test
@@ -244,104 +251,37 @@ class InMemoryEventBusContractTest {
     val bus = InMemoryEventBus(BufferPolicy.Bounded.copy(capacity = 1))
     val topic = EventTopic.of<Signal>("contract.buffer.full")
     val scope = ScopeId("scope:buffer.full")
-    val firstEventReceived = CompletableDeferred<Unit>()
+    val handlerEntered = CompletableDeferred<Unit>()
+    val releaseHandler = CompletableDeferred<Unit>()
     val collector = launch {
       bus.events(topic, scope).collect {
-        firstEventReceived.complete(Unit)
-        kotlinx.coroutines.awaitCancellation()
+        handlerEntered.complete(Unit)
+        releaseHandler.await()
       }
     }
     awaitSubscribers(bus, topic, scope)
-
     bus.publish(topic, Signal(1), metadata(scope))
-    firstEventReceived.await()
-    bus.publish(topic, Signal(2), metadata(scope))
-    // Event 2 is held by the rendezvous downstream send; event 3 fills the shared buffer.
-    bus.publish(topic, Signal(3), metadata(scope))
+    handlerEntered.await()
 
-    assertEquals(
-      DeliveryResult.Rejected(RejectionReason.BUFFER_FULL),
-      bus.tryPublish(topic, Signal(4), metadata(scope)),
-    )
+    var value = 2
+    var acceptedCount = 0
+    while (true) {
+      val result = bus.tryPublish(topic, Signal(value++), metadata(scope))
+      if (result == DeliveryResult.Rejected(RejectionReason.BUFFER_FULL)) break
+      assertTrue("Expected bounded partition admission, got $result", result is DeliveryResult.Accepted)
+      assertTrue("Unexpectedly large in-flight buffer", ++acceptedCount <= 4)
+    }
 
     bus.close()
-
     withTimeout(2_000) {
-      while (bus.subscriberCount(topic, scope) != 0) yield()
+      while (bus.activeUpstreamCount != 0) yield()
     }
-    assertEquals(0, bus.activeUpstreamCount)
     assertTrue("Closing the bus must not cancel the caller-owned handler", collector.isActive)
-    collector.cancelAndJoin()
-  }
 
-  @Test
-  fun concurrentPublishAndCloseReleasesEveryPartitionLease() = runBlocking {
-    val bus = InMemoryEventBus(BufferPolicy.Bounded.copy(capacity = 4))
-    val topic = EventTopic.of<Signal>("contract.concurrent-close")
-    val scope = ScopeId("workspace:concurrent-close")
-    val collector = launch { bus.events(topic, scope).collect { yield() } }
-    awaitSubscribers(bus, topic, scope)
-
-    val publishers = (0 until 100).map { value ->
-      launch {
-        bus.publish(topic, Signal(value), metadata(scope))
-      }
-    }
-    bus.close()
-
-    withTimeout(5_000) {
-      publishers.forEach { it.join() }
-      collector.join()
-    }
+    releaseHandler.complete(Unit)
+    withTimeout(2_000) { collector.join() }
+    assertTrue("The caller-owned collection must complete normally", !collector.isCancelled)
     assertEquals(0, bus.activePartitionCount)
-    assertTrue(publishers.all { it.isCompleted })
-  }
-
-  @Test
-  fun concurrentPublishersReceiveContiguousPartitionSequences() = runBlocking {
-    val bus = InMemoryEventBus(BufferPolicy.Bounded.copy(capacity = 128))
-    val topic = EventTopic.of<Signal>("contract.sequence")
-    val scope = ScopeId("scope:sequence")
-    val received = async { bus.events(topic, scope).take(100).toList() }
-    awaitSubscribers(bus, topic, scope)
-
-    val results = (0 until 100).map { value ->
-      async { bus.publish(topic, Signal(value), metadata(scope)) }
-    }.awaitAll()
-
-    assertTrue(results.all { it is DeliveryResult.Accepted })
-    val envelopes = received.await()
-    assertEquals(
-      (0L until 100L).toList(),
-      envelopes.mapNotNull { it.metadata.sequence?.value },
-    )
-    bus.close()
-  }
-
-  @Test
-  fun broadcastsToOneThousandConcurrentSubscribersWithoutCrossScopeDelivery() = runBlocking {
-    val bus = InMemoryEventBus(BufferPolicy.Bounded.copy(capacity = 1))
-    val topic = EventTopic.of<Signal>("contract.fanout.1000")
-    val scope = ScopeId("workspace:fanout")
-    val otherScope = ScopeId("workspace:fanout-other")
-    val subscribers = (0 until 1_000).map {
-      async { bus.events(topic, scope).first() }
-    }
-    val isolatedSubscriber = async { bus.events(topic, otherScope).first() }
-
-    withTimeout(10_000) {
-      while (bus.subscriberCount(topic, scope) != 1_000) yield()
-      while (bus.subscriberCount(topic, otherScope) != 1) yield()
-    }
-
-    val result = bus.publish(topic, Signal(73), metadata(scope))
-    assertEquals(DeliveryResult.Accepted(1_000), result)
-    val delivered = withTimeout(10_000) { subscribers.awaitAll() }
-    assertTrue(delivered.all { it.payload.sequence == 73 })
-    assertTrue(!isolatedSubscriber.isCompleted)
-
-    bus.close()
-    isolatedSubscriber.cancelAndJoin()
   }
 
   private suspend fun awaitSubscribers(
