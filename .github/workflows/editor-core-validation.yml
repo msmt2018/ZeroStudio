@@ -73,8 +73,8 @@ jobs:
             :editor-core:editor-runtime:compileDebugKotlin \
             :editor-core:editor-runtime:testDebugUnitTest \
             :editor-core:editor-presentation:compileDebugKotlin \
-            :editor-core:editor-tools:compileDebugKotlin 
-            :editor-core:editor-presentation:testDebugUnitTest 
+            :editor-core:editor-tools:compileDebugKotlin \
+            :editor-core:editor-presentation:testDebugUnitTest \
             :editor-core:editor-tools:testDebugUnitTest \
             :editor-core:editor-api:testDebugUnitTest \
             :editor-core:editor-compose:testDebugUnitTest \
