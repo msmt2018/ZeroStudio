@@ -20,6 +20,8 @@ class EditorActionTreesTest {
 
     assertEquals(
       setOf(
+        EditorActionIds.UNDO,
+        EditorActionIds.REDO,
         EditorActionIds.SELECT_ALL,
         EditorActionIds.CLEAR_SELECTION,
         EditorActionIds.COPY,
@@ -28,10 +30,11 @@ class EditorActionTreesTest {
       ),
       actionIds(tree.children),
     )
-    assertEquals(3, tree.children.size)
+    assertEquals(4, tree.children.size)
     assertTrue(tree.children[0] is GroupNode)
-    assertTrue(tree.children[1] is SeparatorNode)
-    assertTrue(tree.children[2] is GroupNode)
+    assertTrue(tree.children[1] is GroupNode)
+    assertTrue(tree.children[2] is SeparatorNode)
+    assertTrue(tree.children[3] is GroupNode)
   }
 
   @Test
@@ -50,6 +53,8 @@ class EditorActionTreesTest {
   fun commandPaletteContainsAllBuiltInEditorActions() {
     assertEquals(
       setOf(
+        EditorActionIds.UNDO,
+        EditorActionIds.REDO,
         EditorActionIds.SELECT_ALL,
         EditorActionIds.CLEAR_SELECTION,
         EditorActionIds.COPY,
