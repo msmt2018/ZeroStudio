@@ -52,9 +52,9 @@ class SemanticVersion private constructor(
             buildMetadata == other.buildMetadata
 
     override fun hashCode(): Int {
-        var result = major
-        result = 31 * result + minor
-        result = 31 * result + patch
+        var result = major.hashCode()
+        result = 31 * result + minor.hashCode()
+        result = 31 * result + patch.hashCode()
         result = 31 * result + preRelease.hashCode()
         result = 31 * result + (buildMetadata?.hashCode() ?: 0)
         return result
