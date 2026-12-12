@@ -796,3 +796,15 @@ ActionTreeDefinition ----------> ActionTreeResolver
 **生命周期边界：** EditorActionSurfaceHost 不创建/关闭 EditorActionRuntime 或 ActionTaskOwner。Runtime/Session handle 由 Editor owner 持有；handle detach 会先发布不可逆的 Detached 状态，再从 resolver 移除 session、关闭 task owner 和 collector。错误 runtime、已 detach handle 或已关闭 runtime 不得 dispatch。ComposeActionHost 仍执行 tree/context/registry revision 检查，ActionDispatcher 仍负责执行前权威 evaluate。
 
 **尚未完成且不可混淆：** 本批提供真实的 Editor Session → Compose Action Host 接线组件和 Android Runtime factory，但没有将其伪装成完整编辑器页面集成。当前 `:editor-core:editor-core` 尚未提供可核验的生产 EditorEngine/EditorSession 实现；现有 Sora Compose 过渡桥接不等于新的 EditorSession 双向事务实现。因此上层活动 Editor 页面仍需由真实 EditorSession/EditorEngine owner 创建 runtime、attach session、选择 EditorActionTrees 并消费 EditorActionSurfaceHost。旧 Editor Action 调用链也尚未迁移/删除。Phase 8/9 继续不验收。
+
+
+## 1.9 Action Overflow Menu surface（PR #632，2026-12-13）
+
+| 实际文件 | 职责 | 状态 |
+|---|---|---|
+| `core/actions/compose/.../components/ActionOverflowMenu.kt` | 受控状态的 Material3 Overflow Menu；默认垂直省略号触发器可替换；复用 ActionDropdownMenu 的 OVERFLOW_MENU Surface、动态分页、快捷键标签、头尾插槽、目标 Surface 过滤与 dispatch/dismiss 策略 | 新增；CI 待验证 |
+| `core/actions/compose/src/androidTest/.../ActionOverflowMenuTest.kt` | 覆盖受控展开/关闭、动作只分发一次、Surface 过滤与多选后保持打开 | 新增；CI 待验证 |
+| `core/actions/compose/.../catalog/ActionComponentCatalog.kt` | 将 action.overflow-menu 登记为真实组件，关联源码、Material3 DropdownMenu/IconButton 与测试路径 | 已更新 |
+| `core/actions/compose/src/androidTest/.../catalog/ComponentCatalogTest.kt` | 验证 Overflow Menu 的目录记录与测试源码状态 | 已更新 |
+
+**边界：** 该组件只提供完整的 Overflow 菜单入口，不负责自动测量 Toolbar 可用宽度或拆分主操作/溢出操作；拆分策略需要独立的确定性布局模型与窗口尺寸测试。expanded 由宿主持有，所有动作仍通过原 Action host callback 进入统一执行链。此批不代表 Phase 7 验收。
