@@ -55,6 +55,15 @@ class ActionSegmentedControlTest {
             }
             composeRule.waitForIdle()
         }
+        val single = listOf(
+            option("view.only", "Only", checked = true, order = 0),
+        )
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+            composeRule.setContent {
+                MaterialTheme { ActionSegmentedControl(actions = single, onAction = {}) }
+            }
+            composeRule.waitForIdle()
+        }
         val mixed = listOf(
             option("view.list", "List", checked = true, order = 0, group = "view.mode"),
             option("view.grid", "Grid", checked = false, order = 1, group = "view.layout"),
