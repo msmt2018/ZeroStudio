@@ -1,6 +1,6 @@
 # P0 — 旧事件系统与现有事件流审计
 
-> 审计基线：`main`，commit `170c0cd5bfb203c3b1b6d94b75452a0d60ba0da7`（2026-12-12 复核）
+> 审计基线：`main` HEAD `c37d5a7af99b0a9f47a031bb46d8914cd07b8c2e`（2026-12-12）；Flow Event 代码搜索与配置检查采集于其父提交 `170c0cd5bfb203c3b1b6d94b75452a0d60ba0da7`
 > 历史审计分支：`feat/flow-event-p0-audit`
 > 状态：GitHub 索引层面的初步源码盘点已刷新；全仓本地静态扫描、生成源码/注解处理器核验、构建验证和逐调用点生命周期核验仍待完成，P0 未关闭。
 > 本文只记录仓库当前源码证据，不把规划中的 18 个业务域误认为现有代码已经实现。
@@ -280,7 +280,7 @@ P0 不以“搜索命令返回 0 个结果”作为唯一关闭标准，必须�
 
 ## 4. 2026-12-12 main 复核补充
 
-本节以 main commit `170c0cd5bfb203c3b1b6d94b75452a0d60ba0da7` 为核对基线，刷新 GitHub Code Search 与 Gradle 配置证据。GitHub 搜索结果受索引范围和结果数量限制；以下命中只能证明对应代码仍存在，不能证明未命中的调用点不存在。
+本节记录 2026-12-12 的 mainline 复核：最新 main HEAD 为 `c37d5a7af99b0a9f47a031bb46d8914cd07b8c2e`；Flow Event GitHub Code Search 与 Gradle 配置证据采集于其父提交 `170c0cd5bfb203c3b1b6d94b75452a0d60ba0da7`。两者之间的 main 提交只修改 Editor 源码地图文档，未改变本节核对的 Flow Event 源码或 Gradle 配置。GitHub 搜索结果受索引范围和结果数量限制；以下命中只能证明对应代码仍存在，不能证明未命中的调用点不存在。
 
 ### 4.1 旧 EventBus 仍在工程依赖图中
 
