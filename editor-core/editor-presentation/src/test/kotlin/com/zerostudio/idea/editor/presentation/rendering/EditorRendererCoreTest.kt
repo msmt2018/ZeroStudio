@@ -1,5 +1,7 @@
 package com.zerostudio.idea.editor.presentation.rendering
 
+import com.zerostudio.idea.editor.api.features.DecorationKind
+import com.zerostudio.idea.editor.api.features.EditorDecoration
 import com.zerostudio.idea.editor.api.model.DocumentVersion
 import com.zerostudio.idea.editor.api.model.TextOffset
 import com.zerostudio.idea.editor.api.model.TextRange
@@ -61,6 +63,36 @@ class EditorRendererCoreTest {
   }
 
   @Test
+  fun drawFrameDefensivelyCopiesCaretAndDecorationGeometry() {
+    val carets = mutableListOf(EditorCaretGeometry(72f, 0f, 24f, 2f, 0xffeeeeee.toInt()))
+    val decorations = mutableListOf(decorationGeometry())
+    val frame = frame(lines = emptyList(), carets = carets, decorations = decorations)
+
+    carets.clear()
+    decorations.clear()
+
+    assertEquals(1, frame.carets.size)
+    assertEquals(1, frame.decorations.size)
+    assertEquals("diagnostic-1", frame.decorations.single().decoration.id)
+  }
+
+  @Test(expected = IllegalArgumentException::class)
+  fun drawFrameRejectsDecorationFromStaleDocumentVersion() {
+    frame(
+      lines = emptyList(),
+      decorations = listOf(decorationGeometry(version = DocumentVersion(2))),
+    )
+  }
+
+  @Test(expected = IllegalArgumentException::class)
+  fun drawFrameRejectsCaretOutsideViewport() {
+    frame(
+      lines = emptyList(),
+      carets = listOf(EditorCaretGeometry(319f, 0f, 24f, 2f, 0xffeeeeee.toInt())),
+    )
+  }
+
+  @Test
   fun schedulerCoalescesOverlappingInvalidationsAndRequestsOneFrame() {
     val requested = mutableListOf<Long>()
     val scheduler = EditorDrawScheduler(requestFrame = { requested += it })
@@ -92,7 +124,7 @@ class EditorRendererCoreTest {
     assertNull(scheduler.consumePendingInvalidation())
   }
 
-  private fun frame(lines: List<EditorDrawLine>) = EditorDrawFrame(
+  private fun frame(\n    lines: List<EditorDrawLine>,\n    carets: List<EditorCaretGeometry> = emptyList(),\n    decorations: List<EditorDecorationGeometry> = emptyList(),\n  ) = EditorDrawFrame(
     documentVersion = DocumentVersion(1),
     visibleRange = range(0, 3),
     viewportWidthPx = 320f,
@@ -110,6 +142,21 @@ class EditorRendererCoreTest {
 
   private fun range(start: Long, end: Long) =
     TextRange(TextOffset(start), TextOffset(end))
+
+  private fun decorationGeometry(version: DocumentVersion = DocumentVersion(1)) =
+    EditorDecorationGeometry(
+      decoration = EditorDecoration(
+        id = "diagnostic-1",
+        kind = DecorationKind.DIAGNOSTIC,
+        range = range(0, 3),
+        documentVersion = version,
+        priority = 10,
+      ),
+      fragments = listOf(EditorDrawRect(50f, 2f, 80f, 22f, 0xffff0000.toInt())),
+      style = EditorDecorationStyle.WAVY_UNDERLINE,
+      colorArgb = 0xffff0000.toInt(),
+      thicknessPx = 1.5f,
+    )
 
   private fun rect(left: Float, top: Float, right: Float, bottom: Float) =
     EditorDirtyRegion(left, top, right, bottom)
