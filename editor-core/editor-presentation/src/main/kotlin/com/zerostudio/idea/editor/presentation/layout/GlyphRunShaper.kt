@@ -26,8 +26,12 @@ class ShapedGlyphLine internal constructor(
     require(windowStartUtf16 >= 0L)
     require(layoutResult.layoutInput.text.text == text)
     require(layoutResult.lineCount == 1)
-    require(bidi.logicalRuns.firstOrNull()?.startUtf16 == if (text.isEmpty()) null else windowStartUtf16)
-    require(bidi.logicalRuns.lastOrNull()?.endUtf16 == if (text.isEmpty()) null else windowEndUtf16)
+    if (text.isEmpty()) {
+      require(bidi.logicalRuns.isEmpty() && bidi.visualRuns.isEmpty())
+    } else {
+      require(bidi.logicalRuns.firstOrNull()?.startUtf16 == windowStartUtf16)
+      require(bidi.logicalRuns.lastOrNull()?.endUtf16 == windowEndUtf16)
+    }
   }
 }
 
