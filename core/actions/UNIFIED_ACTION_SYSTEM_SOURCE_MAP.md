@@ -142,7 +142,7 @@ core/actions/compose/
     │       ├── GroupedMenu.kt
     │       ├── CheckboxMenu.kt
     │       ├── RadioMenu.kt
-    │       ├── IconTextMenu.kt (planned)
+    │       ├── IconTextMenu.kt
     │       ├── RadioMenu.kt
     │       └── NestedMenu.kt
     └── androidTest/kotlin/com/zerostudio/idea/actions/compose/
