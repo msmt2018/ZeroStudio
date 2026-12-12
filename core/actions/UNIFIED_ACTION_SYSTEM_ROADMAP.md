@@ -635,7 +635,7 @@ main Run #3492 的 Build job 在系统依赖安装阶段因 Microsoft Ubuntu apt
 
 - Core `ActionPresentationKind` 增加 `SWITCH_MENU_ITEM`、`SEGMENTED_ITEM`、`CHIP` 三种明确语义。
 - `ActionSwitchMenuItem` 使用 Material 3 Switch，checked 状态来自 resolved ActionState，父级禁用、loading、disabledReason 和无障碍 toggleable semantics 统一处理；接入 `ActionDropdownMenu`。
-- `ActionSegmentedControl` 使用 Material 3 SingleChoiceSegmentedButtonRow，校验同一非空 ActionGroupId、唯一 ActionId/NodeId 和恰好一个 checked visible option；状态由宿主更新。
+- `ActionSegmentedControl` 使用 Material 3 SingleChoiceSegmentedButtonRow，校验至少两个可见选项、同一非空 ActionGroupId、唯一 ActionId/NodeId、无 indeterminate 且恰好一个 checked visible option；状态由宿主更新。
 - `ActionChip` 使用 Material 3 FilterChip，支持选中、禁用、loading、badge、icon 与 Action surface tokens；明确拒绝 indeterminate state。
 - `ActionToolbar` 将 CHIP 节点委派给 ActionChip，不把 segmented group 拆成独立 toolbar buttons。
 - 更新 ActionComponentCatalog、Compose README，并新增/扩展 Switch、Segmented、Chip 和 Component Catalog instrumentation test sources。
