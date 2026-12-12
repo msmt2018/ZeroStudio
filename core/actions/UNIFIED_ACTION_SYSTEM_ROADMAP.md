@@ -286,7 +286,7 @@
 
 - **Phase 1 — Core Contracts：** 已建立独立 Kotlin/JVM 模块；实现强类型身份、不可变 Definition/Context/State/Parameters/Result、Handler evaluate/execute 契约、ActionCapabilities，以及带版本号、字段类型、默认值、必填项和未知字段策略的参数 Schema。Dispatcher 在任务准入前完成 Schema 版本与参数校验；未声明 Schema 的 Action 拒绝携带参数。扩展能力仍需按 Feature Provider 集成结果补齐。
 - **Phase 2 — Registry/Provider：** 已实现不可变 RegistrySnapshot、原子批量注册、显式替换、Provider 范围注销、generation-safe handles、Provider Registry 和并发测试源码。
-- **Phase 3 — Execution：** 已实现注入式 Main/CPU/IO/继承调度、Serial lane、Owner-scoped SupervisorJob、Task StateFlow、进度上报、取消/超时/异常转换、DROP/JOIN/REPLACE/QUEUE/PARALLEL 和事件流。TaskRegistry 已限制活动任务总量和终态历史容量，超出活动容量时以明确 Rejected 结果拒绝准入；队列任务也计入活动容量。Provider 卸载取消和 LimitedParallelism 已实现第一批机制。任务持久化/恢复策略、队列公平性压力验证及完整压力测试仍未完成。
+- **Phase 3 — Execution：** 已实现注入式 Main/CPU/IO/继承调度、Serial lane、Owner-scoped SupervisorJob、Task StateFlow、进度上报、取消/超时/异常转换、DROP/JOIN/REPLACE/QUEUE/PARALLEL 和事件流。TaskRegistry 已限制活动任务总量和终态历史容量，超出活动容量时以明确 Rejected 结果拒绝准入；队列任务也计入活动容量。Provider 卸载取消和 LimitedParallelism 已实现第一批机制。Dispatcher 已将 Serial（按共享 key 跨 Action/Context）与 QUEUE（按 Action/Context/Owner）拆为独立锁，并以固定 Serial → Queue → permit 顺序组合；新增跨 Context 组合回归测试源码，当前 HEAD 验证待执行。任务持久化/恢复策略、队列公平性压力验证及完整压力测试仍未完成。
 - **Phase 4 — Action Tree：** 已实现稳定节点、深度/节点数限制、有界 worker evaluate、重复 ActionId 单次求值、失败隔离、排序、Group/Submenu 可见/启用聚合、Separator 规范化、显式 opt-in revision cache，以及有界/可续页 DynamicGroup Provider、循环检测和动态错误隔离。仍需执行测试并补充真实 Feature Provider 集成与更全面的边界压力测试。
 - **自动化测试：** 已增加 Core/Registry/Provider/State/Tree/Execution 测试源码；尚无已确认通过的 Gradle 测试结果。
 
@@ -515,3 +515,11 @@ Material 3 组件和模板不是附带样式任务，而是 Compose Renderer 的
 - 新增回归测试覆盖两个旧任务被新任务替换、旧任务迟到完成、新任务仍 active、最终计数归零。
 - 变更文件：`ActionTaskRegistry.kt`、`ActionTaskRegistryTest.kt`；提交 `ea304fa`、`ef22c6a`。
 - 不改变任务去重、队列、取消或公开调用契约。最新 HEAD 的 Actions Core Validation 待验证；Phase 8 Host 接线仍未完成，不能以 Runtime 内部优化代替 Editor Host 集成。
+
+
+### Phase 3 增量记录：ActionDispatcher Serial/QUEUE 组合语义修复（2026-12-12）
+
+- 审查发现旧实现将 Serial key 与 QUEUE 的 Action/Context/Owner identity 拼接成单一 lane，错误地把两个独立约束变成复合约束；不同 Context 会因此绕过共享 Serial key。
+- ActionDispatcher.kt 现在分别维护有界 Serial 与 Queue Mutex stripes。所有组合策略按 Serial → Queue → LimitedParallelism permit 的固定顺序获取锁；只使用其中一种策略时不增加另一层锁。
+- 新增 ActionDispatcherTest.serialAndQueuePoliciesRemainIndependentAcrossContexts，验证两个不同 Context 在同一 Serial key 下不会并发执行，即使两者均启用 QUEUE。
+- 变更文件：ActionDispatcher.kt、ActionDispatcherTest.kt；提交 1349f27、10737ad。最新 HEAD 的 Actions Core Validation 尚待完成，不能提前标记 Phase 3 验收通过。
