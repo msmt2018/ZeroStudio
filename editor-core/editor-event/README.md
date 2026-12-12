@@ -7,7 +7,8 @@ Editor-domain event payloads and scope conventions built on the shared `:flow-ev
 - `flow-event-core` owns typed topics, envelopes, event identity/sequence, scope-partitioned delivery, bounded backpressure, dispatch policy, subscriber failure handling, managed subscription handles and registry lifecycle.
 - `editor-event` owns editor-domain payloads, the stable editor topic, document-to-scope mapping and an editor-session-scoped facade.
 - `EditorSession.stateFlow` remains the canonical conflated editor state stream. Discrete facts such as committed document changes remain domain events.
-- The editor facade closes only subscriptions registered through that facade. It never closes the shared application event bus or caller-owned coroutine scope.
+- The editor facade closes only subscriptions registered through `subscribe()`. Direct collectors of `events(scopeId)` remain caller-owned and must be cancelled by their collecting Job. It never closes the shared application event bus or caller-owned coroutine scope.
+- Use the returned `SubscriptionHandle.cancelAndJoin()` when teardown must wait for one managed collector to finish before releasing dependent resources.
 
 ## Delivery rules
 
