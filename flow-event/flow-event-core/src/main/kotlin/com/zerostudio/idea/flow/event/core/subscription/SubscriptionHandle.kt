@@ -1,6 +1,7 @@
 package com.zerostudio.idea.flow.event.core.subscription
 
 import com.zerostudio.idea.flow.event.core.api.Event
+import com.zerostudio.idea.flow.event.core.error.SubscriberFailure
 import com.zerostudio.idea.flow.event.core.model.EventEnvelope
 import com.zerostudio.idea.flow.event.core.api.EventSubscriber
 import com.zerostudio.idea.flow.event.core.api.EventSubscription
@@ -130,6 +131,7 @@ private fun <T : Event> launchManagedSubscription(
       } catch (failure: Exception) {
         try {
           options.onFailure(envelope, failure)
+          options.errorHandler?.handle(SubscriberFailure.from(envelope, failure))
         } catch (cancelled: CancellationException) {
           throw cancelled
         } catch (handlerFailure: Exception) {
