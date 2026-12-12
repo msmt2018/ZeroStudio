@@ -28,13 +28,15 @@ class EditorSessionSelectionGateway(
     currentCoroutineContext().ensureActive()
     val current = resolveCurrent(context) ?: return EditorSelectionSnapshot.Unavailable
     return try {
-      val cursor = current.sessionState.cursor.primary
-      val hasSelection = !cursor.isCollapsed
+      val cursorSet = current.sessionState.cursor
+      val cursor = cursorSet.primary
+      val hasSelection = cursorSet.cursors.any { !it.isCollapsed }
       EditorSelectionSnapshot(
         editorAvailable = true,
         documentHasContent = current.snapshot.byteLength > 0L,
         hasSelection = hasSelection,
-        entireDocumentSelected = hasSelection &&
+        entireDocumentSelected = cursorSet.size == 1 &&
+          !cursor.isCollapsed &&
           cursor.range.start.byteOffset == 0L &&
           cursor.range.end.byteOffset == current.snapshot.byteLength,
         // Selection and cursor movement remain available in read-only documents.
