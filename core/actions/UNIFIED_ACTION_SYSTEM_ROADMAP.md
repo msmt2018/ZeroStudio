@@ -506,3 +506,12 @@ Material 3 组件和模板不是附带样式任务，而是 Compose Renderer 的
 - AndroidX API 依据：[SemanticsNodeInteraction](https://developer.android.com/reference/kotlin/androidx/compose/ui/test/SemanticsNodeInteraction)。
 - 最新 main HEAD 的独立 Actions Core Validation 结果仍待确认。Phase 7 不验收；不得将 Core JVM 单独通过视为 Compose instrumentation 编译通过。
 
+
+
+### Phase 8 增量记录：ActionTaskRegistry active-count accounting（2026-12-12）
+
+- `ActionTaskRegistry.activeCount` 与并发容量准入此前每次都遍历 active buckets 求和。现改为在 registry lock 内维护 active task counter，active count 读取和容量计算为 O(1)。
+- 普通任务准入、REPLACE 原子替换和 finish 均在同一把锁内更新计数。旧任务被 REPLACE 从 active bucket 移除后，其异步 finish 回调不会再次扣减计数或影响新任务。
+- 新增回归测试覆盖两个旧任务被新任务替换、旧任务迟到完成、新任务仍 active、最终计数归零。
+- 变更文件：`ActionTaskRegistry.kt`、`ActionTaskRegistryTest.kt`；提交 `ea304fa`、`ef22c6a`。
+- 不改变任务去重、队列、取消或公开调用契约。最新 HEAD 的 Actions Core Validation 待验证；Phase 8 Host 接线仍未完成，不能以 Runtime 内部优化代替 Editor Host 集成。
