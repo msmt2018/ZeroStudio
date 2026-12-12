@@ -63,18 +63,6 @@ object AndroidShortcutKeyMapper {
         AndroidKeyEvent.KEYCODE_F10 -> ShortcutKey.F10
         AndroidKeyEvent.KEYCODE_F11 -> ShortcutKey.F11
         AndroidKeyEvent.KEYCODE_F12 -> ShortcutKey.F12
-        AndroidKeyEvent.KEYCODE_F13 -> ShortcutKey.F13
-        AndroidKeyEvent.KEYCODE_F14 -> ShortcutKey.F14
-        AndroidKeyEvent.KEYCODE_F15 -> ShortcutKey.F15
-        AndroidKeyEvent.KEYCODE_F16 -> ShortcutKey.F16
-        AndroidKeyEvent.KEYCODE_F17 -> ShortcutKey.F17
-        AndroidKeyEvent.KEYCODE_F18 -> ShortcutKey.F18
-        AndroidKeyEvent.KEYCODE_F19 -> ShortcutKey.F19
-        AndroidKeyEvent.KEYCODE_F20 -> ShortcutKey.F20
-        AndroidKeyEvent.KEYCODE_F21 -> ShortcutKey.F21
-        AndroidKeyEvent.KEYCODE_F22 -> ShortcutKey.F22
-        AndroidKeyEvent.KEYCODE_F23 -> ShortcutKey.F23
-        AndroidKeyEvent.KEYCODE_F24 -> ShortcutKey.F24
         AndroidKeyEvent.KEYCODE_ENTER, AndroidKeyEvent.KEYCODE_NUMPAD_ENTER -> ShortcutKey.ENTER
         AndroidKeyEvent.KEYCODE_ESCAPE -> ShortcutKey.ESCAPE
         AndroidKeyEvent.KEYCODE_SPACE -> ShortcutKey.SPACE
