@@ -1,6 +1,9 @@
 package com.zerostudio.idea.actions.compose
 
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -29,7 +32,7 @@ class ActionOverflowMenuTest {
 
     @Test
     fun triggerControlsExpandedStateAndActionDismissesExactlyOnce() {
-        var expanded = false
+        var expanded by mutableStateOf(false)
         var dispatches = 0
         val node = action("editor.copy", "Copy", ActionSurface.OVERFLOW_MENU)
         composeRule.setContent {
@@ -75,7 +78,7 @@ class ActionOverflowMenuTest {
 
     @Test
     fun hostCanKeepOverflowOpenAfterMultiActionSelection() {
-        var expanded = true
+        var expanded by mutableStateOf(true)
         var dispatches = 0
         composeRule.setContent {
             MaterialTheme {
