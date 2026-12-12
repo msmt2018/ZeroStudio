@@ -1,0 +1,88 @@
+package com.zerostudio.idea.actions.compose.components
+
+import androidx.compose.material3.Badge
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.unit.dp
+import com.zerostudio.idea.actions.compose.ActionIconContent
+import com.zerostudio.idea.actions.core.model.ActionPresentationKind
+import com.zerostudio.idea.actions.core.state.ActionState
+import com.zerostudio.idea.actions.core.tree.ResolvedActionTreeNode
+
+/**
+ * Action-aware Material 3 filter chip.
+ *
+ * Selection is read exclusively from the resolved immutable ActionState. The composable does not
+ * mutate checked state or retain an Action handler; the host publishes the next snapshot after
+ * [onClick] is dispatched. Visibility, task ownership and execution remain outside this renderer.
+ */
+@Composable
+fun ActionChip(
+    node: ResolvedActionTreeNode.Action,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    ancestorsEnabled: Boolean = true,
+    iconContent: ActionIconContent? = null,
+) {
+    require(node.definition.presentationKind == ActionPresentationKind.CHIP) {
+        "ActionChip requires CHIP presentation"
+    }
+    val definition = node.definition
+    val state = node.state
+    if (!state.visible) return
+    require(!state.indeterminate) {
+        "ActionChip does not support indeterminate selection state"
+    }
+
+    val enabled = ancestorsEnabled && state.isInteractable
+    val description = definition.accessibilityLabel ?: definition.title
+    val disabledReason = state.disabledReason
+        ?: if (!ancestorsEnabled) "Parent action group is disabled" else null
+
+    FilterChip(
+        selected = state.checked,
+        onClick = onClick,
+        enabled = enabled,
+        modifier = modifier.semantics {
+            contentDescription = description
+            disabledReason?.let { stateDescription = it }
+        },
+        label = {
+            Text(
+                text = definition.title,
+                maxLines = 1,
+                color = if (definition.destructive && enabled) {
+                    MaterialTheme.colorScheme.error
+                } else {
+                    MaterialTheme.colorScheme.onSurface
+                },
+            )
+        },
+        leadingIcon = if (definition.icon != null && iconContent != null) {
+            {
+                iconContent.Content(definition.icon, Modifier, null)
+            }
+        } else null,
+        trailingIcon = when {
+            state.loading -> {
+                {
+                    CircularProgressIndicator(
+                        modifier = Modifier.then(Modifier),
+                        strokeWidth = 2.dp,
+                    )
+                }
+            }
+            !state.badge.isNullOrBlank() -> {
+                { Badge { Text(state.badge) } }
+            }
+            else -> null
+        },
+    )
+}
