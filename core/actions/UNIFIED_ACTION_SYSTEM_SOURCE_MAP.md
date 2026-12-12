@@ -90,7 +90,12 @@
 | .../presentation/ActionPresentationTokens.kt | 颜色语义、布局、排版、形状、动效、Reduced Motion 与覆盖优先级 | 已实现 |
 | .../presentation/ActionPresentationOverride.kt（内嵌类型） | 可选样式字段覆盖与默认值合并 | 已实现 |
 | .../presentation/ActionPresentationResolver.kt | Definition/Surface/Kind 到最终样式 Token 解析 | 已实现 |
-| .../presentation/ActionPresentationTokensTest.kt | Token 优先级、不可变性、尺寸与无障碍约束测试 | 已创建，待执行 |\n| .../shortcut/Shortcut.kt | 平台无关的逻辑键、修饰键、1–4 段快捷键序列、优先级和冲突判断 | 已实现；JVM 测试源码已添加 |\n| .../shortcut/ShortcutScope.kt | Global/Application/Project/Editor/Component 层级作用域及祖先/后代冲突范围判定 | 已实现；JVM 测试源码已添加 |\n| .../shortcut/ShortcutConflict.kt | 冲突请求与既有绑定的完整身份/作用域报告 | 已实现 |\n| .../shortcut/ShortcutRegistry.kt | 原子注册、作用域冲突拒绝、不可变快照、按活动作用域解析、generation-safe 幂等注销与 close | 已实现；JVM 测试源码已添加 |\n| .../shortcut/ShortcutTest.kt | 作用域层级隔离、不可变序列、序列长度、冲突范围、注册冲突/解析/注销/关闭和 ActionDefinition 快捷键能力测试 | 已创建，待 JVM CI 执行 |
+| .../presentation/ActionPresentationTokensTest.kt | Token 优先级、不可变性、尺寸与无障碍约束测试 | 已创建，待执行 |
+| .../shortcut/Shortcut.kt | 平台无关的逻辑键、修饰键、1–4 段快捷键序列、优先级和冲突判断 | 已实现；JVM 测试源码已添加 |
+| .../shortcut/ShortcutScope.kt | Global/Application/Project/Editor/Component 层级作用域及祖先/后代冲突范围判定 | 已实现；JVM 测试源码已添加 |
+| .../shortcut/ShortcutConflict.kt | 冲突请求与既有绑定的完整身份/作用域报告 | 已实现 |
+| .../shortcut/ShortcutRegistry.kt | 原子注册、作用域冲突拒绝、不可变快照、按活动作用域解析、generation-safe 幂等注销与 close | 已实现；JVM 测试源码已添加 |
+| .../shortcut/ShortcutTest.kt | 作用域层级隔离、不可变序列、序列长度、冲突范围、注册冲突/解析/注销/关闭和 ActionDefinition 快捷键能力测试 | 已创建，待 JVM CI 执行 |
 | .../tree/ActionTreeNode.kt | DynamicGroupNode、Continuation、页大小限制 | 已实现 |
 | .../execution/ActionExecutionPolicy.kt | Main/CPU/IO/继承/Serial/LimitedParallelism 调度与 DROP/JOIN/REPLACE/QUEUE/PARALLEL 策略 | 已实现 |
 | .../execution/ActionExecutionContext.kt | Handler 进度上报与协程取消检查 | 已实现 |
@@ -163,7 +168,8 @@ core/actions/compose/
 | `GroupedMenu.kt` | 标题/分组/分隔线下拉模板入口 | 已实现；待 CI 验证 |
 | `CheckboxMenu.kt` | 多选下拉模板；要求当前 Dropdown Surface 上的可见项均为 CHECKBOX_MENU_ITEM；可选 TriStateCheckbox Select All，选择状态和回调均由 Host 管理，动作后保持打开 | 已实现；待 CI 验证 |
 | `RadioMenu.kt` | 单选下拉模板；可见 Dropdown Action 必须为 RADIO_MENU_ITEM、具有 ActionGroupId，且每个组恰好一个 checked 项；选择状态由 Host 管理 | 已实现；instrumentation 源码已添加，待 CI 验证 |
-| `NestedMenu.kt` | 有界逐层级联菜单；Stable NodeId 路径、maximumDepth 1–8、菜单内 Back row、Compose BackHandler 与 Escape/Back/Backspace 键盘返回；执行和动态分页由 Host 管理 | 已实现；instrumentation 源码已添加，待 CI 验证 |\n| `IconTextMenu.kt` | 图标/标题/辅助文本菜单；显示 ActionDefinition 中按优先级排序的主快捷键，支持 Apple/Windows/Linux/Android 修饰键标签，快捷键进入无障碍描述 | 已实现；instrumentation 源码已添加，待 CI 验证 |
+| `NestedMenu.kt` | 有界逐层级联菜单；Stable NodeId 路径、maximumDepth 1–8、菜单内 Back row、Compose BackHandler 与 Escape/Back/Backspace 键盘返回；执行和动态分页由 Host 管理 | 已实现；instrumentation 源码已添加，待 CI 验证 |
+| `IconTextMenu.kt` | 图标/标题/辅助文本菜单；显示 ActionDefinition 中按优先级排序的主快捷键，支持 Apple/Windows/Linux/Android 修饰键标签，快捷键进入无障碍描述 | 已实现；instrumentation 源码已添加，待 CI 验证 |
 | `ActionMenuTemplateTest.kt` | 模板 ID、复选/单选语义、TriState Select All、dispatch/dismiss 策略、IconText 快捷键平台格式/优先级、类型约束、Surface 过滤、隐藏节点和分隔线归一化测试 | 测试源码已写入；待 CI 执行 |
 | `ActionContextMenu.kt` | 指针偏移锚定的上下文菜单 | 已写入，待 UI 验证 |
 | `ActionSelectionToolbar.kt` | Selection surface 的工具栏适配 | 已写入，待 UI 验证 |
