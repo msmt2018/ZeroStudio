@@ -359,6 +359,18 @@ DocumentSnapshot → StreamingEncoder → Atomic/Provider Output
 - Context: read-only/preview, focus routing, keymap profiles, per-language behavior, split editor/shared document, per-view caret/fold/scroll state.
 
 ### 15.4 Renderer/presentation parity
+
+#### 15.4.1 Renderer implementation progress (2026-12-12)
+The first production renderer slice is implemented on main:
+- `EditorDrawFrame` is a versioned immutable visible-frame boundary. It defensively snapshots line/run/marker/selection collections and caps visible line/run/marker/selection counts plus each text run at 16 Ki UTF-16 units so long logical lines must be segmented upstream.
+- `EditorTextRenderer` delegates glyph shaping/layout to Compose `TextMeasurer`; `EditorSurfaceRenderer` composes document background, selection backgrounds, gutter and glyph layers in deterministic order.
+- `EditorGutterRenderer` draws line numbers and breakpoint/execution/diagnostic/warning/bookmark markers.
+- `EditorDrawScheduler` coalesces concurrent dirty-region invalidations, bounds queued regions, escalates overflow to a full-frame invalidation and supports cancellation/generation fencing.
+- The presentation module declares the Compose UI BOM/UI dependency and a JUnit test dependency. Renderer remains owned by `:editor-core:editor-presentation`; no extra Gradle module was added.
+- Tests authored: immutable frame snapshot, bounded glyph-run/marker payload rejection, dirty-region merge, frame-request coalescing, overflow escalation and cancellation.
+- Status discipline: SOURCE/TEST SOURCE only. BUILD/UNIT_TEST/INSTRUMENTED/DEVICE/PERF remain unverified until exact-head CI and device evidence are available.
+
+Next renderer work remains selection/caret painting, decoration composition and invalidation, whitespace/indent guides, minimap sampling, error stripe aggregation, inline widgets, glyph-run caching and integration with the layout/viewport pipeline.
 - Glyph shaping/font fallback/ligatures/BiDi/grapheme/emoji ZWJ/combining/East Asian width/tab stops.
 - Logical line ↔ visual row mapping, soft wrap, long-line segmentation, stable scroll anchors.
 - Gutter line numbers/relative numbers/markers/breakpoints/fold controls; error stripe; sticky enclosing declaration lines; breadcrumb/structure path.
