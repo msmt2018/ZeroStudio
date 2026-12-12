@@ -41,8 +41,8 @@
 | Phase 4 — Action Tree | **Core JVM 验证通过；集成验收未完成** | Tree/Resolver/DynamicGroup 测试包含在 #383 Core JVM 成功步骤内；边界压力和真实 Feature 页面集成仍未完成。 |
 | Phase 5 — Navigation | **Core 契约已实现；Host 迁移未完成** | Destination/Registry/ScreenNavigator 等 JVM Core 已存在；Activity/Fragment/View/Compose/Dialog/Sheet Host adapters、实际页面迁移与恢复回归未完成。 |
 | Phase 6 — Presentation Tokens | **Token Core 已实现；完整验收未完成** | Renderer-neutral Material 3 tokens/resolver 已存在；主题/样式覆盖与各窗口、RTL、fontScale、高对比验证未完成。 |
-| Phase 7 — Compose Renderer | **Renderer 源码已存在；当前 main 未取得阶段级成功验证，且聚合模块未接通** | Theme、Toolbar、Dropdown、Selection Toolbar、Rail、Palette、Dialog、BottomSheet、Material/Action/Template Catalog 与部分模板源码已存在。历史 #383 的 Compose Android Test Kotlin 编译曾因 TaskProgressPanelTest.kt 的 assertDoesNotExist 无法解析而失败；该结果不是当前 HEAD 的验证。当前 main 的 Build Android APK #3332 在 :editor-core:sora-editor:compileDebugKotlin 失败，测试工作流同样失败，instrumentation 未执行。core/actions/build.gradle.kts 尚未依赖 core/actions/core 与 core/actions/compose。Drawer、Gallery、平台键事件到 ActionDispatcher 的宿主分派、Tooltip/Progress 独立控件及完整 UI/无障碍验收仍未完成。 |
-| Phase 8 — Feature Migration | **Provider Core 定义已实现；新 Editor Host 和业务页面迁移尚未接入** | EditorTextClipboardActionProvider 与 EditorSelectionActionProvider 及其 JVM 测试源码存在；但它们未接入当前有效的新 Editor Host。editor/impl 已由 editor-core/README.md 标记为历史废弃目录，其中 EditorActionRuntime 的注册不构成新架构接入。:editor-core:editor-core 已注册，但本轮未发现 EditorRuntime/EditorModuleGraph 或 Action Runtime/Renderer 接线。:core:actions 聚合模块也未依赖 :core:actions:core / :core:actions:compose。旧 EditorActionsMenu、ActionMenuUtils、FileTreeActionHandler、SelectAllAction 和旧 Actions API 调用方仍存在。 |
+| Phase 7 — Compose Renderer | **Renderer 源码已存在；本轮已接通聚合模块，当前 main 尚未取得阶段级成功验证** | Theme、Toolbar、Dropdown、Selection Toolbar、Rail、Palette、Dialog、BottomSheet、Material/Action/Template Catalog 与部分模板源码已存在。历史 #383 的 Compose Android Test Kotlin 编译曾因 TaskProgressPanelTest.kt 的 assertDoesNotExist 无法解析而失败；该结果不是当前 HEAD 的验证。当前 main 的 Build Android APK #3332 在 :editor-core:sora-editor:compileDebugKotlin 失败，测试工作流同样失败，instrumentation 未执行。本轮已在 core/actions/build.gradle.kts 新增 api(projects.core.actions.core) 与 api(projects.core.actions.compose)，但本次接线提交的 CI 尚待结果。Drawer、Gallery、平台键事件到 ActionDispatcher 的宿主分派、Tooltip/Progress 独立控件及完整 UI/无障碍验收仍未完成。 |
+| Phase 8 — Feature Migration | **Provider Core 定义已实现；新 Editor Host 和业务页面迁移尚未接入** | EditorTextClipboardActionProvider 与 EditorSelectionActionProvider 及其 JVM 测试源码存在；但它们未接入当前有效的新 Editor Host。editor/impl 已由 editor-core/README.md 标记为历史废弃目录，其中 EditorActionRuntime 的注册不构成新架构接入。:editor-core:editor-core 已注册，但本轮未发现 EditorRuntime/EditorModuleGraph 或 Action Runtime/Renderer 接线。本轮已修改 :core:actions 聚合模块，新增对 :core:actions:core / :core:actions:compose 的 api 依赖；旧 UI/Sora/Navigation 依赖仍暂留。旧 EditorActionsMenu、ActionMenuUtils、FileTreeActionHandler、SelectAllAction 和旧 Actions API 调用方仍存在。 |
 | Phase 9 — Legacy Retirement | **未开始** | 旧 ActionItem/ActionData/ActionsRegistry/Menu 及调用方仍存在；不得标记完成。 |
 | Phase 10 — Hardening | **未开始** | 尚无可复现的完整压力、恢复、内存、设备与性能基准报告。 |
 
@@ -317,7 +317,7 @@ Core 中现有 EditorTextClipboardActionProvider（Copy/Cut/Paste）与 EditorSe
 - 根目录 editor/（包括 editor/impl）已由 editor-core/README.md 标记为历史废弃材料；其中 EditorActionRuntime 的 Clipboard 注册代码不能作为新架构 Host 接入证据。
 - 当前 settings.gradle.kts 注册 11 个 :editor-core:* 活动 Gradle project；:editor-core:editor-core 是新编辑器集成模块。其 build.gradle.kts 已依赖 editor-api/runtime/presentation/tools/language/LSP/document 模块，但本轮未发现它与 Unified Action Runtime/Renderer 的实际接线。
 - 当前 main 搜索未发现 EditorRuntime.kt / EditorModuleGraph.kt 的有效生产实现；EditorTextClipboardActionProvider 与 EditorSelectionActionProvider 均未发现由新 Editor Host 注册的证据。
-- core/actions/core 与 core/actions/compose 虽是独立 Gradle 子模块，但 core/actions/build.gradle.kts 目前没有依赖这两个模块，仍保留 Navigation Fragment/UI、Sora 与 Android UI 依赖。新 Core/Renderer 尚未通过聚合模块接通。
+- core/actions/core 与 core/actions/compose 已通过 core/actions/build.gradle.kts 的 api(projects.core.actions.core) / api(projects.core.actions.compose) 接通聚合模块。旧 Navigation Fragment/UI、Sora 与 Android UI 依赖仍暂留，待旧业务调用链直接迁移并回归后再删除。
 - 旧 ActionMenuUtils、FileTreeActionHandler、EditorActionsMenu、SelectAllAction 及 ActionItem/ActionData/ActionsRegistry/ActionMenu 等旧定义/调用仍存在。
 - 不得新增旧 Actions Adapter、Facade 或兼容桥；迁移必须将实际调用方直接改为新 Provider/Dispatcher/Renderer，并在回归通过后删除对应旧源码。
 
@@ -406,8 +406,15 @@ Material 3 组件和模板不是附带样式任务，而是 Compose Renderer 的
 
 ### 当前优先实施顺序
 
-1. 修复 core/actions/build.gradle.kts 的聚合依赖，使其正式接通 :core:actions:core 与 :core:actions:compose；在清理旧依赖前完成旧调用方盘点。
+1. 验证本轮 core/actions/build.gradle.kts 聚合依赖接线；通过后盘点并按调用图迁移旧调用方，再清理旧 Navigation/Sora/UI 依赖。
 2. 在新 :editor-core:editor-core 中建立真实 Editor Runtime/Module Graph 与 Action Host Gateway，注册 Clipboard/Selection Provider；不复用 editor/impl 历史 Runtime。
 3. 将 Editor 页面接入 ActionTree StateFlow、Compose Renderer 与 ActionInvoker，补齐会话隔离、只读、失效会话、取消和生命周期测试。
 4. 按调用图逐域迁移旧 Actions 调用方，回归通过后删除旧 ActionItem/ActionData/ActionsRegistry/Menu 与旧菜单实现。
 5. 独立运行 Actions Core、Compose Android 编译/测试和 app 构建；不能让 Sora 全仓构建失败掩盖 Actions 子模块的独立验证结果。
+
+## 11. 本轮开发记录：聚合模块正式接线（2026-12-12）
+
+- 已修改生产 Gradle 文件 `core/actions/build.gradle.kts`，新增 `api(projects.core.actions.core)` 与 `api(projects.core.actions.compose)`。这使 Android Library 聚合模块公开暴露 platform-neutral Core Contracts 与 Compose Material3 Renderer，而不要求下游分别声明两个子模块。
+- 保留旧 Navigation Fragment/UI、Sora 与 Android UI 依赖是当前迁移阶段的明确选择：现有调用方仍依赖旧 Actions 源码，直接提前删除依赖会造成破坏性编译失败。旧 Actions API 不增加 adapter/facade/bridge；后续按功能直接迁移并删除。
+- 变更文件数：1 个生产配置源码文件完整修改；同步更新 Source Map 与 Roadmap。
+- 本轮不宣称构建或测试通过。该提交触发的 Actions Core Validation 与 Android Build 工作流结果需要依据对应 HEAD/run 检查；验证失败时继续修复，不推进阶段验收。
