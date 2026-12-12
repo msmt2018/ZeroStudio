@@ -13,6 +13,7 @@ import com.zerostudio.idea.actions.core.model.ActionRevision
 import com.zerostudio.idea.actions.core.provider.ActionProvider
 import com.zerostudio.idea.actions.core.result.ActionResult
 import com.zerostudio.idea.actions.core.state.ActionState
+import com.zerostudio.idea.actions.core.state.ActionStateKey
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -29,14 +30,14 @@ class ActionRuntimeTest {
     val provider = TestProvider()
     val registration = runtime.registerProvider(provider)
 
-    assertNotNull(runtime.actionRegistry.find(TestProvider.ACTION_ID))
-    assertTrue(runtime.providerRegistry.contains(TestProvider.PROVIDER_ID))
+    assertNotNull(runtime.actionSnapshots.value[TestProvider.ACTION_ID])
+    assertTrue(runtime.actionSnapshots.value.actions.any { it.definition.providerId == TestProvider.PROVIDER_ID })
     assertFalse(registration.isClosed)
 
     registration.close()
 
-    assertNull(runtime.actionRegistry.find(TestProvider.ACTION_ID))
-    assertFalse(runtime.providerRegistry.contains(TestProvider.PROVIDER_ID))
+    assertNull(runtime.actionSnapshots.value[TestProvider.ACTION_ID])
+    assertFalse(runtime.actionSnapshots.value.actions.any { it.definition.providerId == TestProvider.PROVIDER_ID })
     assertTrue(registration.isClosed)
     runtime.close()
   }
