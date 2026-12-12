@@ -13,6 +13,10 @@ public data class EventMetadata(
   val sequence: EventSequence? = null,
   val schemaVersion: Int = 1,
 ) {
+  /** Typed view of the legacy source field; source remains the serialized constructor contract. */
+  public val origin: EventOrigin
+    get() = EventOrigin(source)
+
   init {
     require(source.isNotBlank()) { "source must not be blank" }
     require(schemaVersion > 0) { "schemaVersion must be positive" }
