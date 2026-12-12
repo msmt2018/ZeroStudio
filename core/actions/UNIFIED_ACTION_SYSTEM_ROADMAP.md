@@ -41,7 +41,7 @@
 | Phase 4 — Action Tree | **Core JVM 验证通过；集成验收未完成** | Tree/Resolver/DynamicGroup 测试包含在 #383 Core JVM 成功步骤内；边界压力和真实 Feature 页面集成仍未完成。 |
 | Phase 5 — Navigation | **Core 契约已实现；Host 迁移未完成** | Destination/Registry/ScreenNavigator 等 JVM Core 已存在；Activity/Fragment/View/Compose/Dialog/Sheet Host adapters、实际页面迁移与恢复回归未完成。 |
 | Phase 6 — Presentation Tokens | **Token Core 已实现；完整验收未完成** | Renderer-neutral Material 3 tokens/resolver 已存在；主题/样式覆盖与各窗口、RTL、fontScale、高对比验证未完成。 |
-| Phase 7 — Compose Renderer | **Renderer 源码已存在；本轮已接通聚合模块，当前 main 尚未取得阶段级成功验证** | Theme、Toolbar、Dropdown、Selection Toolbar、Rail、Palette、Dialog、BottomSheet、Material/Action/Template Catalog 与部分模板源码已存在。历史 #383 的 Compose Android Test Kotlin 编译曾因 TaskProgressPanelTest.kt 的 assertDoesNotExist 无法解析而失败；该结果不是当前 HEAD 的验证。当前 main 的 Build Android APK #3332 在 :editor-core:sora-editor:compileDebugKotlin 失败，测试工作流同样失败，instrumentation 未执行。本轮已在 core/actions/build.gradle.kts 新增 api(projects.core.actions.core) 与 api(projects.core.actions.compose)，但本次接线提交的 CI 尚待结果。Drawer、Gallery、Compose Android shortcut key capture/sequence timeout 已有实现；新增 ActionShortcutInvoker.kt 将 ActionId callback 经宿主提供的 ActionDefinition resolver 接入 ActionInvoker.invoke(..., ActionSource.SHORTCUT)；Android mapper 已忽略 KeyUp/重复 KeyDown，Deferred timeout 在 Registry revision/active scope 改变后阻止 stale dispatch；chord continuation 失配时先提交 pending exact fallback，再将当前 stroke 作为新序列起点解析，避免丢失回退动作或吞掉独立按键。新增 mapper 与真实 Compose focus host instrumentation test source（显式请求焦点）。此为可复用的正式 Host binding API，但新 Editor Host 尚未装配实际 Registry resolver、Owner/Context supplier 和失败回调；instrumentation 尚未由 CI 执行。Tooltip/Progress 独立控件及完整 UI/无障碍验收仍未完成。 |
+| Phase 7 — Compose Renderer | **Renderer 与聚合模块编译验证通过；阶段验收未完成** | Theme、Toolbar、Dropdown、Selection Toolbar、Rail、Palette、Dialog、BottomSheet、Material/Action/Template Catalog 与模板源码已存在。Actions Core Validation #504（commit `176e6a6`）的 Core JVM、Compose Renderer 编译和 instrumentation test 源码编译全部成功；该工作流未执行 instrumentation tests。新增 Progress Indicator/Tooltip 控件与测试源码已进入后续 HEAD，尚未由 CI 验证。Drawer、Gallery、剩余模板、平台键事件到 ActionDispatcher 的宿主分派及 RTL/fontScale/accessibility/reduced-motion/多窗口设备验证仍未完成。Shortcut key capture/sequence timeout、ActionShortcutInvoker、KeyUp/repeat 过滤和失配重解析逻辑已有实现；新 Editor Host 尚未装配实际 Registry resolver、Owner/Context supplier 和失败回调。 |
 | Phase 8 — Feature Migration | **Core Runtime composition root 已实现；新 Editor Host 和业务页面迁移尚未接入** | 新增 `ActionRuntime` 统一装配 Action/Provider/State/Task/DynamicGroup/Shortcut Registry、Dispatcher 与 Tree Resolver，含 Provider lease 状态清理和幂等生命周期；但 EditorTextClipboardActionProvider 与 EditorSelectionActionProvider 仍未接入当前有效的新 Editor Host。editor/impl 已由 editor-core/README.md 标记为历史废弃目录，其中 EditorActionRuntime 的注册不构成新架构接入。:editor-core:editor-core 已注册，但本轮未发现 EditorRuntime/EditorModuleGraph 或 Action Runtime/Renderer 接线。本轮已修改 :core:actions 聚合模块，新增对 :core:actions:core / :core:actions:compose 的 api 依赖；旧 UI/Sora/Navigation 依赖仍暂留。旧 EditorActionsMenu、ActionMenuUtils、FileTreeActionHandler、SelectAllAction 和旧 Actions API 调用方仍存在。 |
 | Phase 9 — Legacy Retirement | **未开始** | 旧 ActionItem/ActionData/ActionsRegistry/Menu 及调用方仍存在；不得标记完成。 |
 | Phase 10 — Hardening | **未开始** | 尚无可复现的完整压力、恢复、内存、设备与性能基准报告。 |
@@ -332,7 +332,7 @@ Core 中现有 EditorTextClipboardActionProvider（Copy/Cut/Paste）与 EditorSe
 
 - **Phase 5 Navigation：** DestinationDefinition/Registry、typed argument schema、Host Registry、ScreenEntry、NavigationSnapshot、ScreenNavigator、SINGLE_TOP/SINGLE_INSTANCE/REPLACE_TOP、popTo、事务回滚和恢复契约已有 Core 源码；Activity/Fragment/View/Compose/Dialog/BottomSheet/External Host adapters 与真实页面迁移仍未完成。
 - **Phase 6 Presentation Tokens：** renderer-neutral Material 3 语义颜色、布局/触控尺寸、Typography、Shape、Motion/Reduced Motion，以及 Default → Surface → Component Kind → Action Override 解析已有源码；完整 token 消费验证、主题覆盖矩阵与视觉验收仍未完成。
-- **Phase 7 Compose Renderer：** Renderer 基础组件、Material/Action Component Catalog 和模板元数据已实现；9 个菜单模板与 `view.task.progress` 有正式 Composable 入口及 instrumentation 测试源码。Actions Core Validation #383 的 Core JVM 步骤通过，但 Compose Android Test Kotlin 编译失败（`TaskProgressPanelTest.kt` unresolved reference `assertDoesNotExist`），因此 UI tests 尚未执行，Phase 7 不验收。其余模板、Gallery、Navigation Drawer、平台键事件宿主分派、Tooltip/Progress 独立控件和完整无障碍/窗口验证仍未完成。
+- **Phase 7 Compose Renderer：** Renderer 基础组件、Material/Action Component Catalog 和模板元数据已实现；菜单模板与 `view.task.progress` 有正式 Composable 入口及 instrumentation 测试源码。Actions Core Validation #504 已通过 Core JVM、Compose Renderer 编译和 instrumentation test 源码编译，但没有执行 instrumentation tests。新增 `ActionProgressIndicator`（确定/不确定进度及无障碍范围语义）和 `ActionTooltip`（Material3 TooltipBox/PlainTooltip、可 hoist TooltipState）及对应测试源码已进入后续 HEAD，尚待 CI 验证。其余模板、Gallery、Navigation Drawer、平台键事件宿主分派及完整无障碍/窗口验证仍未完成。
 - **Phase 8 Feature Migration：** `editor/impl` 的 `EditorActionRuntime` 已接入 Clipboard Provider，但目前未发现 Compose 页面订阅其 StateFlow 或业务调用 invoker；Selection Provider 未注册；旧 `EditorActionsMenu` 和旧 Actions 调用链仍存在。File/Project/Build/Terminal/Debugger/Git 等 Provider 尚未迁移。
 - **Phase 9 Legacy Retirement：** 尚未开始；旧 API 与旧 UI 调用链仍存在。
 - **Phase 10 Hardening：** 尚未开始；完整压力、恢复、内存、性能与设备验证尚无报告。
@@ -523,3 +523,12 @@ Material 3 组件和模板不是附带样式任务，而是 Compose Renderer 的
 - ActionDispatcher.kt 现在分别维护有界 Serial 与 Queue Mutex stripes。所有组合策略按 Serial → Queue → LimitedParallelism permit 的固定顺序获取锁；只使用其中一种策略时不增加另一层锁。
 - 新增 ActionDispatcherTest.serialAndQueuePoliciesRemainIndependentAcrossContexts，验证两个不同 Context 在同一 Serial key 下不会并发执行，即使两者均启用 QUEUE。
 - 变更文件：ActionDispatcher.kt、ActionDispatcherTest.kt；提交 1349f27、10737ad。最新 HEAD 的 Actions Core Validation 尚待完成，不能提前标记 Phase 3 验收通过。
+
+
+### Phase 7 增量记录：Progress Indicator 与 Tooltip 组件（2026-12-12）
+
+- 新增 `:core:actions:compose` 的 `ActionProgressIndicator` 与 `ActionTooltip` 两个正式 Material3 组件。
+- Progress Indicator 支持 indeterminate/determinate、严格进度范围校验、可选百分比和辅助文案、无障碍 progress range/state 描述；不承担任务生命周期。
+- Tooltip 使用 Material3 TooltipBox/PlainTooltip，支持宿主 hoist TooltipState；默认状态由 Composition 管理。
+- 新增两个 instrumentation test 文件，并将组件元数据纳入 ActionComponentCatalog；ComponentCatalogTest 增加登记和测试路径验证。
+- 最新已通过的 #504（commit 176e6a6）早于本轮变更；本轮 HEAD 的编译/测试尚待新 CI，不能提前宣称通过。
