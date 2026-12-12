@@ -65,16 +65,22 @@ fun ActionToolbar(
                         enabled = false,
                         disabledReason = node.state.disabledReason ?: "Parent action group is disabled",
                     )
-                    if (node.definition.presentationKind == ActionPresentationKind.ICON_BUTTON) {
-                        ActionIconButton(
+                    when (node.definition.presentationKind) {
+                        ActionPresentationKind.ICON_BUTTON -> ActionIconButton(
                             definition = node.definition,
                             state = state,
                             onClick = { onAction(node) },
                             surface = surface,
                             iconContent = iconContent,
                         )
-                    } else {
-                        ActionButton(
+                        ActionPresentationKind.CHIP -> ActionChip(
+                            node = node,
+                            onClick = { onAction(node) },
+                            ancestorsEnabled = entry.ancestorsEnabled,
+                            surface = surface,
+                            iconContent = iconContent,
+                        )
+                        else -> ActionButton(
                             definition = node.definition,
                             state = state,
                             onClick = { onAction(node) },
