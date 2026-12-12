@@ -21,6 +21,7 @@ import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -316,23 +317,16 @@ class ScopedEventBusTest {
     val ownerJob = SupervisorJob(coroutineContext[kotlinx.coroutines.Job])
     val ownerScope = CoroutineScope(coroutineContext + ownerJob)
 
-    val handles = listOf(
-      bus.subscribeIn(
-        topic = topic,
-        subscriptionScope = workspace,
-        mode = EventScopeMatcher.Mode.SELF_AND_DESCENDANTS,
-        ownerScope = ownerScope,
-      ) { },
-      bus.subscribeIn(
-        topic = topic,
-        subscriptionScope = firstProject,
-        ownerScope = ownerScope,
-      ) { },
-      bus.subscribeIn(
-        topic = topic,
-        subscriptionScope = secondProject,
-        ownerScope = ownerScope,
-      ) { },
+    val collectors = listOf(
+      ownerScope.launch {
+        bus.eventsScoped(topic, workspace, EventScopeMatcher.Mode.SELF_AND_DESCENDANTS).collect { }
+      },
+      ownerScope.launch {
+        bus.eventsScoped(topic, firstProject, EventScopeMatcher.Mode.EXACT).collect { }
+      },
+      ownerScope.launch {
+        bus.eventsScoped(topic, secondProject, EventScopeMatcher.Mode.EXACT).collect { }
+      },
     )
     awaitSubscribers(
       bus,
@@ -350,7 +344,7 @@ class ScopedEventBusTest {
       async(Dispatchers.Default) { bus.close() }
     }
     closeCalls.forEach { it.await() }
-    handles.forEach { it.join() }
+    collectors.forEach { withTimeout(2_000) { it.join() } }
 
     assertEquals(0, bus.activeUpstreamCount)
     assertEquals(0, bus.activePartitionCount)
