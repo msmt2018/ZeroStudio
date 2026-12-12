@@ -98,7 +98,9 @@ class EditorSessionClipboardGateway(
               code = SELECTION_UNAVAILABLE,
               message = "The current selection is empty or exceeds the clipboard byte budget",
             )
-          current.ensureCurrent()
+          if (!current.ensureCurrent()) {
+            return failure(STALE_CONTEXT, "The editor changed before the clipboard could be updated", true)
+          }
           clipboard.writePlainText(text)
           ActionResult.Success()
         }
@@ -112,10 +114,14 @@ class EditorSessionClipboardGateway(
               code = SELECTION_UNAVAILABLE,
               message = "The current selection is empty or exceeds the clipboard byte budget",
             )
-          current.ensureCurrent()
+          if (!current.ensureCurrent()) {
+            return failure(STALE_CONTEXT, "The editor changed before the clipboard could be updated", true)
+          }
           // Publish the clipboard value before deletion: a clipboard failure must never lose text.
           clipboard.writePlainText(text)
-          current.ensureCurrent()
+          if (!current.ensureCurrent()) {
+            return failure(STALE_CONTEXT, "The editor changed before the cut could be committed", true)
+          }
           commandResult(
             current.session.execute(AdvancedEditorCommand.ReplaceSelections("")),
             "The selected text could not be cut",
@@ -133,7 +139,9 @@ class EditorSessionClipboardGateway(
           if (text.isEmpty()) {
             return failure(CLIPBOARD_TEXT_EMPTY, "The clipboard contains no text to paste")
           }
-          current.ensureCurrent()
+          if (!current.ensureCurrent()) {
+            return failure(STALE_CONTEXT, "The editor changed before the paste could be committed", true)
+          }
           commandResult(
             current.session.execute(AdvancedEditorCommand.ReplaceSelections(text)),
             "The clipboard text could not be pasted",
@@ -211,9 +219,9 @@ class EditorSessionClipboardGateway(
       )
     }
 
-  private suspend fun ResolvedEditorActionSession.ensureCurrent() {
+  private suspend fun ResolvedEditorActionSession.ensureCurrent(): Boolean {
     currentCoroutineContext().ensureActive()
-    check(isCurrent()) { "The editor context changed during clipboard execution" }
+    return isCurrent()
   }
 
   private fun failure(
