@@ -176,5 +176,5 @@ The source inventory in this report was captured at `8a6ef752b95da1387a72390a548
 - Editor Core and Flow Event Validation #846: `failure`, head `5f7c27b1cac06b3b918391f276a6c170f7d429f4`; it failed at `:flow-event:flow-event-core:compileKotlin` due unresolved `onAwait` and duplicate `EventId` / `EventSequence` declarations. The workflow did not reach Editor Runtime's own compile/test tasks.
 - Build Android APK #3352: `in_progress`, head `5f7c27b1cac06b3b918391f276a6c170f7d429f4`.
 
-Both Core verification and Editor Core/Flow Event validation failed before tests/Editor Runtime compilation. The APK build remains pending. Keep BUILD/UNIT_TEST/DEVICE/PERF unverified until the remaining exact-head runs finish and their job logs are inspected. Historical #308/#309 and #383/#3313/#398/#3342 statuses must not be reused as current-head evidence.
+Both Core verification and Editor Core/Flow Event validation failed before tests/Editor Runtime compilation. The APK build remains in progress. Keep BUILD/UNIT_TEST/DEVICE/PERF unverified until the remaining exact-head runs finish and their job logs are inspected. Historical #308/#309 and #383/#3313/#398/#3342 statuses must not be reused as current-head evidence.
 
