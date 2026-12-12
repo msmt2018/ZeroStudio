@@ -54,6 +54,7 @@ class EditorSessionClipboardGateway(
         null
       }
 
+      if (!current.isCurrent()) return EditorTextClipboardSnapshot.Unavailable
       val clipboardBytes = clipboardText?.let(::utf8ByteLength)
       EditorTextClipboardSnapshot(
         editorAvailable = true,
