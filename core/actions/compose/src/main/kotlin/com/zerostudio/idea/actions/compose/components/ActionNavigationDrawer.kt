@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.DismissibleDrawerSheet
@@ -191,8 +192,8 @@ private fun ActionNavigationDrawerContent(
                         if (icon != null && actionIconContent != null) {
                             actionIconContent.Content(
                                 icon = icon,
-                                modifier = Modifier,
-                                contentDescription = definition.accessibilityLabel ?: definition.title,
+                                modifier = Modifier.size(24.dp),
+                                contentDescription = null,
                             )
                         } else {
                             Text(definition.title.take(1).uppercase())
