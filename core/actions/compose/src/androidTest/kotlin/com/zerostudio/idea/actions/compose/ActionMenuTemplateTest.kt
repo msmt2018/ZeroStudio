@@ -19,6 +19,7 @@ import com.zerostudio.idea.actions.compose.templates.menu.CheckboxMenuSelectAllS
 import com.zerostudio.idea.actions.compose.templates.menu.GroupedMenu
 import com.zerostudio.idea.actions.compose.templates.menu.RadioMenu
 import com.zerostudio.idea.actions.compose.templates.menu.NestedMenu
+import com.zerostudio.idea.actions.compose.templates.menu.validateNestedMenuMaximumDepth
 import com.zerostudio.idea.actions.compose.templates.menu.validateRadioMenu
 import com.zerostudio.idea.actions.compose.templates.menu.StandardDropdownMenu
 import com.zerostudio.idea.actions.compose.templates.menu.ActionMenuTemplateKind
@@ -312,10 +313,10 @@ class ActionMenuTemplateTest {
         composeRule.onNodeWithText("Root").performClick()
         composeRule.onNodeWithText("Deep").assertExists().assertIsNotEnabled()
         assertThrows(IllegalArgumentException::class.java) {
-            require(0 in 1..8) { "maximumDepth must be between 1 and 8" }
+            validateNestedMenuMaximumDepth(0)
         }
         assertThrows(IllegalArgumentException::class.java) {
-            require(9 in 1..8) { "maximumDepth must be between 1 and 8" }
+            validateNestedMenuMaximumDepth(9)
         }
     }
 
