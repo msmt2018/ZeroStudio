@@ -36,13 +36,17 @@ class ActionRuntimeTest {
       TestProvider.ACTION_ID,
       ActionContextId("editor-session-1"),
     )
-    runtime.actionStateStore.put(stateKey, ActionState(revision = ActionRevision(1L)))
+    runtime.publishActionState(
+      TestProvider.ACTION_ID,
+      stateKey.contextId,
+      ActionState(revision = ActionRevision(1L)),
+    )
     assertFalse(registration.isClosed)
 
     registration.close()
 
     assertNull(runtime.actionSnapshots.value[TestProvider.ACTION_ID])
-    assertNull(runtime.actionStateStore.get(stateKey))
+    assertNull(runtime.actionState(TestProvider.ACTION_ID, stateKey.contextId))
     assertFalse(runtime.actionSnapshots.value.actions.any { it.definition.providerId == TestProvider.PROVIDER_ID })
     assertTrue(registration.isClosed)
     runtime.close()
@@ -56,15 +60,16 @@ class ActionRuntimeTest {
       TestProvider.ACTION_ID,
       ActionContextId("editor-session-1"),
     )
-    runtime.actionStateStore.put(
-      stateKey,
+    runtime.publishActionState(
+      TestProvider.ACTION_ID,
+      stateKey.contextId,
       ActionState(revision = ActionRevision(1L)),
     )
-    assertNotNull(runtime.actionStateStore.get(stateKey))
+    assertNotNull(runtime.actionState(TestProvider.ACTION_ID, stateKey.contextId))
 
     assertTrue(runtime.unregisterProvider(TestProvider.PROVIDER_ID))
     assertNull(runtime.actionSnapshots.value[TestProvider.ACTION_ID])
-    assertNull(runtime.actionStateStore.get(stateKey))
+    assertNull(runtime.actionState(TestProvider.ACTION_ID, stateKey.contextId))
     assertFalse(runtime.unregisterProvider(TestProvider.PROVIDER_ID))
     runtime.close()
   }
