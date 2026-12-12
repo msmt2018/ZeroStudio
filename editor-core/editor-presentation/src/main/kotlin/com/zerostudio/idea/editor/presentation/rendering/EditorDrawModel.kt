@@ -47,7 +47,7 @@ class EditorDrawFrame(
     require(this.lines.all { it.bottomPx >= 0f && it.topPx <= viewportHeightPx }) {
       "A draw frame may contain only visible or partially visible lines"
     }
-    require(this.lines.flatMap(EditorDrawLine::textRuns).all {
+    require(this.lines.flatMap { it.textRuns }.all {
       it.documentRange.start.byteOffset >= visibleRange.start.byteOffset &&
         it.documentRange.end.byteOffset <= visibleRange.end.byteOffset
     }) { "Glyph runs must be contained in the frame's visible document range" }
@@ -104,7 +104,7 @@ class EditorDrawLine(
 ) {
   val textRuns: List<EditorDrawTextRun> = Collections.unmodifiableList(ArrayList(textRuns))
   val gutterMarkers: List<EditorGutterMarker> =
-    Collections.unmodifiableList(ArrayList(gutterMarkers))
+    Collections.unmodifiableList(gutterMarkers.sortedByDescending(EditorGutterMarker::priority))
 
   init {
     require(visualLineIndex >= 0L && logicalLine >= 0L)
