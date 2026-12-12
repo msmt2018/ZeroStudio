@@ -9,6 +9,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.Switch
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -57,7 +58,8 @@ fun ActionMenuItem(
         shortcutLabel = shortcutLabel,
         selectionKind = node.definition.presentationKind.takeIf {
             it == ActionPresentationKind.CHECKBOX_MENU_ITEM ||
-                it == ActionPresentationKind.RADIO_MENU_ITEM
+                it == ActionPresentationKind.RADIO_MENU_ITEM ||
+                it == ActionPresentationKind.SWITCH_MENU_ITEM
         },
     )
 }
@@ -85,6 +87,32 @@ fun ActionCheckboxMenuItem(
         iconContent = iconContent,
         shortcutLabel = shortcutLabel,
         selectionKind = ActionPresentationKind.CHECKBOX_MENU_ITEM,
+    )
+}
+
+/** Explicit switch menu item. The checked value is immutable host-published ActionState. */
+@Composable
+fun ActionSwitchMenuItem(
+    node: ResolvedActionTreeNode.Action,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    ancestorsEnabled: Boolean = true,
+    surface: ActionSurface = ActionSurface.DROPDOWN_MENU,
+    iconContent: ActionIconContent? = null,
+    shortcutLabel: ((ActionDefinition) -> String?)? = null,
+) {
+    require(node.definition.presentationKind == ActionPresentationKind.SWITCH_MENU_ITEM) {
+        "ActionSwitchMenuItem requires SWITCH_MENU_ITEM"
+    }
+    ActionMenuItemContent(
+        node = node,
+        onClick = onClick,
+        modifier = modifier,
+        ancestorsEnabled = ancestorsEnabled,
+        surface = surface,
+        iconContent = iconContent,
+        shortcutLabel = shortcutLabel,
+        selectionKind = ActionPresentationKind.SWITCH_MENU_ITEM,
     )
 }
 
