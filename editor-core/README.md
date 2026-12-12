@@ -1,3 +1,5 @@
+> **Main 分支审计更新（2026-12-12）**：当前 main 已实际收敛为 11 个 Gradle project。最新源码数量、当前模块路径、未实现模块和 exact-head CI 状态以 [main 分支源码审计](../docs/Development-Plan/editor/MAIN_BRANCH_SOURCE_AUDIT_2026-12-12.md) 为准。此前“迁移分支/尚未落 main”的历史描述不再适用于当前 main；模块收敛不代表功能或设备验收完成。
+
 # Editor Core
 
 ZeroStudio's new editor is organized as **11 Android Library modules**. The module consolidation preserves package names and implementation boundaries while reducing Gradle project overhead.
