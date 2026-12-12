@@ -3,6 +3,7 @@ import com.zerostudio.idea.build.config.BuildConfig
 plugins {
   id("com.android.library")
   id("org.jetbrains.kotlin.android")
+  alias(libs.plugins.org.jetbrains.kotlin.plugin.compose)
 }
 
 android {
