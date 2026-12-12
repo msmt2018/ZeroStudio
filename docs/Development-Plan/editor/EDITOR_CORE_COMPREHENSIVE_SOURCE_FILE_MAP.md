@@ -644,6 +644,10 @@ main 只有 AndroidManifest、README、build.gradle.kts；editor-api 没有具�
 - EditorDrawScheduler.kt [NEW]：dirty-region batching, frame scheduling and cancellation。
 - 测试：EditorDrawModelTest、EditorRendererSnapshotTest、EditorMinimapSamplingTest；Compose screenshot/instrumented tests。
 
+### Frame publication ordering (production implementation slice)
+- EXISTING: `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorDrawFrameGenerationGate.kt` — synchronized, allocation-free generation gate rejecting duplicate/out-of-order frame publication; retains only the last accepted generation; explicit reset on session replacement. The host producer must supply monotonically increasing `EditorDrawFrame.generation` values within one attached session. This gate does not infer or order document versions.
+- TEST GAP: dedicated JVM tests for first-frame acceptance, monotonic acceptance, duplicate/stale rejection, reset and concurrent publication are pending; source presence is not verification evidence.
+
 ## 26. editor-ui → editor-core integration
 
 ### 当前状态
