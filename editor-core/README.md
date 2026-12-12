@@ -109,3 +109,25 @@ These documents distinguish existing production sources from planned files, migr
 - [Compose Editor API and Sora adapter](../docs/Development-Plan/editor/COMPOSE_EDITOR_API_AND_SORA_ADAPTER.md)
 - [Editor API comprehensive plan](../docs/Development-Plan/editor/EDITOR_API_COMPREHENSIVE_PLAN.md)
 - [Compose BaseActivity specification](../docs/Development-Plan/core/COMPOSE_BASE_ACTIVITY_SPEC.md)
+
+
+## Current main implementation status — 2026-12-12
+
+Audited main HEAD: `170c0cd5bfb203c3b1b6d94b75452a0d60ba0da7`.
+
+The module table above defines target ownership and dependency boundaries; it is not a statement that every target runtime exists. Current source inventory and implementation state:
+
+- `:editor-core:document-model` contains the coordinate bridge, revision/dirty tracker, snapshot lease registry and transaction coordinator, with focused test sources. It has not yet replaced `PieceTreeEditorDocument` as the public document owner.
+- `:editor-core:editor-event` contains the typed editor-domain adapter over `:flow-event:flow-event-core`; document/session event producers are not wired yet.
+- `:editor-core:document-storage` still owns the Piece Tree and current `PieceTreeEditorDocument`; `:document-paging` owns a page cache, but fragment cache/lease ownership has not yet been consolidated there.
+- `:editor-core:paged-document-engine` currently has the state model and generation-fenced state machine; full request/window orchestration remains planned.
+- `:editor-core:editor-compose` currently contains `SoraCodeEditor`, which hosts the Sora CodeEditor through AndroidView. This is a transitional integration, not the final native Compose renderer specified above.
+- `:editor-core:sora-editor` is the language/input adapter boundary; it does not make the AndroidView host a native Compose editor.
+
+### Validation on the audited HEAD
+
+- Actions Core Validation #383 failed compiling Compose renderer/instrumentation test sources due to unresolved `assertDoesNotExist`.
+- Build Android APK #3313 failed at `:editor-core:sora-editor:compileDebugKotlin` due to unresolved Sora collection/IntSet types and resource `R` references. Native PuppyGit libraries had built successfully; instrumentation and APK upload were skipped.
+- No 100 MiB device/performance acceptance report is available. Do not mark the editor as build-verified or production-ready.
+
+See [comprehensive development plan](../docs/Development-Plan/editor/EDITOR_CORE_COMPREHENSIVE_DEVELOPMENT_PLAN.md), [comprehensive source map](../docs/Development-Plan/editor/EDITOR_CORE_COMPREHENSIVE_SOURCE_FILE_MAP.md) and [implementation inventory](IMPLEMENTATION_STATUS.md) for the prioritized migration sequence.
