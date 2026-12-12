@@ -120,7 +120,11 @@ class ActionRuntime(
         .mapTo(LinkedHashSet()) { it.definition.id }
       RuntimeProviderRegistration(registration) {
         synchronized(lifecycleLock) {
-          if (!closed.get()) actionIds.forEach(actionStateStore::removeAction)
+          // A stale lease must not clear state belonging to a newer registration that reused
+          // the same ProviderId and ActionIds after an explicit unregister/register cycle.
+          if (!closed.get() && !providerRegistry.contains(provider.id)) {
+            actionIds.forEach(actionStateStore::removeAction)
+          }
         }
       }
     }
