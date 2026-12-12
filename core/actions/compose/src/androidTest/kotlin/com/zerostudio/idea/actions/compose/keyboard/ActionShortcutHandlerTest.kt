@@ -9,7 +9,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.testTag
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.input.key.Key
 import com.zerostudio.idea.actions.core.model.ActionId
 import com.zerostudio.idea.actions.core.shortcut.Shortcut
