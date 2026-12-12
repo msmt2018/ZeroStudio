@@ -677,3 +677,12 @@ ActionTreeDefinition ----------> ActionTreeResolver
 - 对应修正提交：`92abe45`、`f7f2241`、`85601b9`。最新 main HEAD 的 Actions Core Validation 仍需重新核验；在最新 HEAD CI 完成前，Compose source compile 与 Phase 7 均不验收。
 - API 依据：[AndroidX SemanticsNodeInteraction API](https://developer.android.com/reference/kotlin/androidx/compose/ui/test/SemanticsNodeInteraction)。
 
+
+
+### 1.3.4 ActionTaskRegistry active-count accounting（main，2026-12-12）
+
+- 将 `ActionTaskRegistry.activeCount` 从每次遍历所有 active key 的 `sumOf` 改为锁内维护的 `activeTaskCount`，查询为 O(1)，准入容量检查也不再扫描所有 action/context/owner bucket。
+- 普通准入在锁内将计数增加 1；REPLACE 准入以被替换任务数量计算净活动数，并在原子替换 active bucket 后写入新计数；finish 仅当对应 taskId 确实从当前 bucket 移除时扣减，避免旧 REPLACE 任务延迟结束时误减新任务的计数。
+- 新增 `ActionTaskRegistryTest.replacementKeepsActiveCountConsistentWhenSupersededTasksFinishLater`，覆盖两个旧任务被替换、旧任务随后结束、新任务仍保持 active、最终归零的完整序列。
+- 修改文件：生产源码 `ActionTaskRegistry.kt`；测试源码 `ActionTaskRegistryTest.kt`。提交：`ea304fa`、`ef22c6a`。
+- 这是 Core Runtime 内部计数复杂度与替换生命周期一致性修复，不改变公开 ActionConcurrencyPolicy 行为。当前新提交 CI 尚待完成；不得提前标记为验证通过。
