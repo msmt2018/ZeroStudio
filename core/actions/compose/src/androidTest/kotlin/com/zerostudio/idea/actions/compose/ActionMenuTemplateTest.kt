@@ -18,6 +18,8 @@ import com.zerostudio.idea.actions.compose.templates.menu.ActionMenuTemplate
 import com.zerostudio.idea.actions.compose.templates.menu.CheckboxMenu
 import com.zerostudio.idea.actions.compose.templates.menu.CheckboxMenuSelectAllState
 import com.zerostudio.idea.actions.compose.templates.menu.GroupedMenu
+import com.zerostudio.idea.actions.compose.templates.menu.IconTextMenu
+import com.zerostudio.idea.actions.compose.templates.menu.ShortcutDisplayPlatform
 import com.zerostudio.idea.actions.compose.templates.menu.RadioMenu
 import com.zerostudio.idea.actions.compose.templates.menu.NestedMenu
 import com.zerostudio.idea.actions.compose.templates.menu.validateNestedMenuMaximumDepth
@@ -36,6 +38,11 @@ import com.zerostudio.idea.actions.core.model.ActionRevision
 import com.zerostudio.idea.actions.core.model.ActionSurface
 import com.zerostudio.idea.actions.core.model.ActionTreeId
 import com.zerostudio.idea.actions.core.state.ActionState
+import com.zerostudio.idea.actions.core.shortcut.Shortcut
+import com.zerostudio.idea.actions.core.shortcut.ShortcutKey
+import com.zerostudio.idea.actions.core.shortcut.ShortcutModifier
+import com.zerostudio.idea.actions.core.shortcut.ShortcutScope
+import com.zerostudio.idea.actions.core.shortcut.ShortcutStroke
 import com.zerostudio.idea.actions.core.tree.ActionTreeSnapshot
 import com.zerostudio.idea.actions.core.tree.ResolvedActionTreeNode
 import org.junit.Assert.assertEquals
@@ -319,6 +326,54 @@ class ActionMenuTemplateTest {
         assertThrows(IllegalArgumentException::class.java) {
             validateNestedMenuMaximumDepth(9)
         }
+    }
+
+    @Test
+    fun iconTextMenuRendersPriorityShortcutWithPlatformModifierOrder() {
+        var invocations = 0
+        val scope = ShortcutScope.application("zerostudio")
+        val node = ResolvedActionTreeNode.Action(
+            id = ActionNodeId("editor.open.node"),
+            definition = ActionDefinition(
+                id = ActionId("editor.open"),
+                providerId = ActionProviderId("editor.core"),
+                title = "Open",
+                shortcuts = listOf(
+                    Shortcut(
+                        listOf(ShortcutStroke(ShortcutKey.O, listOf(ShortcutModifier.CTRL))),
+                        scope,
+                        priority = 1,
+                    ),
+                    Shortcut(
+                        listOf(ShortcutStroke(ShortcutKey.P, listOf(
+                            ShortcutModifier.SHIFT, ShortcutModifier.CTRL,
+                        ))),
+                        scope,
+                        priority = 10,
+                    ),
+                ),
+            ),
+            state = ActionState(),
+            order = 0,
+        )
+
+        composeRule.setContent {
+            MaterialTheme {
+                IconTextMenu(
+                    snapshot = snapshot(node),
+                    expanded = true,
+                    onDismissRequest = {},
+                    onAction = { invocations++ },
+                    platform = ShortcutDisplayPlatform.WINDOWS,
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Open").assertExists()
+        composeRule.onNodeWithText("Ctrl+Shift+P").assertExists()
+        composeRule.onNodeWithText("Ctrl+O").assertDoesNotExist()
+        composeRule.onNodeWithText("Open").performClick()
+        composeRule.runOnIdle { assertEquals(1, invocations) }
     }
 
     @Test
