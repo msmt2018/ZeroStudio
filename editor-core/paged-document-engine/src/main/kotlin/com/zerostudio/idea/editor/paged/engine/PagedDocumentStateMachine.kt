@@ -54,7 +54,9 @@ class PagedDocumentStateMachine {
   ): PagedDocumentEngineState.Loading? = synchronized(monitor) {
     val ready = current as? PagedDocumentEngineState.Ready ?: return null
     if (ready.generation != generation) return null
-    require(!requestedRange.isEmpty) { "A page window request must be non-empty" }
+    require(
+      !requestedRange.isEmpty || ready.byteLength == 0L && requestedRange.start.byteOffset == 0L,
+    ) { "Only an empty document may request an empty page window" }
     require(requestedRange.end.byteOffset <= ready.byteLength) {
       "Requested page window exceeds the attached document"
     }
@@ -93,7 +95,13 @@ class PagedDocumentStateMachine {
       )
       return false
     }
-    require(!actualRange.isEmpty) { "A non-empty page request must make forward progress" }
+    if (loading.requestedRange.isEmpty) {
+      require(actualRange == loading.requestedRange && isComplete) {
+        "An empty document window must be empty and complete"
+      }
+    } else {
+      require(!actualRange.isEmpty) { "A non-empty page request must make forward progress" }
+    }
     require(actualRange.start == loading.requestedRange.start) {
       "A page read must begin at the requested global byte offset"
     }
