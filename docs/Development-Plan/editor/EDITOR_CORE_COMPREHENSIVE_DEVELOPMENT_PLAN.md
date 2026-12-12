@@ -413,6 +413,16 @@ The fifth renderer slice adds bounded reuse of Compose paragraph measurements:
 - JVM tests cover capacity, clear lifecycle and metric geometry validation. Android instrumentation source now measures line-box metrics through the Compose paragraph backend and verifies cache hits, density/layout-direction key isolation and LRU eviction. Execution evidence remains pending.
 - Status: SOURCE / TEST SOURCE / INSTRUMENTATION SOURCE; exact-head build and Android instrumentation execution pending.
 
+#### 15.4.8 Tab stops, soft wrapping and bounded long-line windows
+
+- `layout/TabStopCalculator.kt` resolves the next strictly-forward display-column tab stop from a caller-supplied logical display column, line origin and measured space advance. It intentionally does not infer Unicode grapheme/East Asian/emoji widths; those remain owned by the grapheme and shaping/layout layers. Pixel stop positions are anchored to the line origin rather than accumulated from previous floating-point advances.
+- `layout/LineWrapEngine.kt` maps the exact Compose `TextLayoutResult` for one bounded logical-line segment into contiguous visual-line ranges with absolute Long UTF-16 offsets, left/right extents and baseline geometry. Compose remains the authority for actual line breaking and paragraph shaping. Explicit EOL separators are rejected so document traversal retains EOL ownership.
+- `layout/LongLineLayoutSegmenter.kt` partitions one already-read source window into contiguous, non-overlapping grapheme-safe core ranges with bounded context overlap. It uses the existing `GraphemeLayoutIndex`, limits each source window to 1 Mi UTF-16 units and each context segment to the `GlyphRunShaper` 16 Ki budget, and does not retain source strings or read the Piece Tree itself.
+- Piece Tree integration rule: use `DocumentSnapshot.readBounded` from the existing immutable Piece Tree snapshot adapter. The reference builder in `docs/Development-Plan/editor/core/piecetable/src/main/java/x/github/module/piecetable/pieceTreeTextBufferBuilder.kt` demonstrates bounded chunk ingestion and carry of trailing CR/high-surrogate units across chunk boundaries. Do not duplicate the Piece Tree, bypass the document snapshot lease, or flatten the document.
+- Tests: JVM tests cover tab-stop arithmetic and bounded segment coverage/context/grapheme edges; Compose Android instrumentation source covers real soft-wrap mapping and line-range geometry. Source presence is not execution evidence; exact-head CI remains pending.
+- Remaining integration: `TextLayoutEngine` must orchestrate snapshot window reads, logical-line traversal, segment shaping, soft-wrap mapping and version-bound output without issuing unbounded reads. Then add `VisualLineIndex`, hit-testing and invalidation using the existing `editor-api/layout/EditorLayoutContracts.kt` contract.
+- Status: SOURCE / TEST SOURCE / INSTRUMENTATION SOURCE; WIRED / BUILD / UNIT_TEST / INSTRUMENTED / DEVICE / PERF remain separately gated.
+
 #### 15.4.7 Bounded Compose paragraph shaping and BiDi geometry
 
 - `layout/GlyphRunShaper.kt` measures one already-bounded visible line segment through a single Compose `TextMeasurer` paragraph call. It enforces a 16 Ki UTF-16-unit segment limit, rejects paragraph separators, and returns the shaped `TextLayoutResult` plus version-independent window geometry.
