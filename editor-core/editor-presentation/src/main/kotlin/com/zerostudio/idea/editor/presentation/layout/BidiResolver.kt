@@ -170,6 +170,10 @@ class BidiResolver(
   private fun isParagraphBreak(char: Char): Boolean =
     char == '\n' || char == '\r' || char == '\u2028' || char == '\u2029'
 
+  private fun hasCompleteSurrogateBoundaries(text: String): Boolean =
+    text.isEmpty() ||
+      (!Character.isLowSurrogate(text.first()) && !Character.isHighSurrogate(text.last()))
+
   private fun ResolvedTextDirection.toEditorDirection(): BidiRunDirection =
     when (this) {
       ResolvedTextDirection.Ltr -> BidiRunDirection.LTR
