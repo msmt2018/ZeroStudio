@@ -89,6 +89,47 @@ class TextLayoutEngineComposeTest {
   }
 
   @Test
+  fun validatesSnapshotLeaseBeforeReturningCachedGeometryAndBindsDocumentIdentity() {
+    installTextMeasurer()
+    val snapshot = AsciiDocumentSnapshot("cached")
+    val engine = engine()
+    val range = TextRange(TextOffset(0), TextOffset(6))
+
+    composeRule.runOnIdle {
+      runBlocking {
+        engine.layout(snapshot, range, constraints(wordWrap = false))
+      }
+    }
+    snapshot.close()
+
+    composeRule.runOnIdle {
+      var rejectedClosedSnapshot = false
+      try {
+        runBlocking {
+          engine.layout(snapshot, range, constraints(wordWrap = false))
+        }
+      } catch (_: IllegalStateException) {
+        rejectedClosedSnapshot = true
+      }
+      assertTrue(rejectedClosedSnapshot)
+
+      var rejectedDifferentDocument = false
+      try {
+        runBlocking {
+          engine.layout(
+            AsciiDocumentSnapshot("cached", DocumentId("different-document")),
+            range,
+            constraints(wordWrap = false),
+          )
+        }
+      } catch (_: IllegalArgumentException) {
+        rejectedDifferentDocument = true
+      }
+      assertTrue(rejectedDifferentDocument)
+    }
+  }
+
+  @Test
   fun segmentsLongLogicalLineWithoutReadingBeyondTheRequestedWindow() {
     installTextMeasurer()
     val source = "x".repeat(24 * 1024)
@@ -137,7 +178,9 @@ class TextLayoutEngineComposeTest {
    */
   private class AsciiDocumentSnapshot(
     private val source: String,
+    override val documentId: DocumentId = DocumentId("text-layout-compose-test"),
   ) : DocumentSnapshot {
+    private var closed = false
     private val bytes = source.toByteArray(StandardCharsets.UTF_8)
     private val lineStarts = buildList {
       add(0)
@@ -146,13 +189,13 @@ class TextLayoutEngineComposeTest {
       }
     }
 
-    override val documentId = DocumentId("text-layout-compose-test")
     override val version = DocumentVersion(7)
     override val byteLength = bytes.size.toLong()
     override val lineCount = lineStarts.size.toLong()
     override val metadata = DocumentMetadata()
 
     override suspend fun readBounded(range: TextRange, maxBytes: Int): TextChunk {
+      check(!closed)
       require(range.end.byteOffset <= byteLength)
       val start = range.start.byteOffset.toInt()
       val end = minOf(range.end.byteOffset, start.toLong() + maxBytes).toInt()
@@ -165,6 +208,7 @@ class TextLayoutEngineComposeTest {
     }
 
     override suspend fun offsetAt(coordinate: TextCoordinate): TextOffset {
+      check(!closed)
       require(coordinate.encoding == TextCoordinateEncoding.UTF16)
       require(coordinate.line < lineStarts.size)
       val line = coordinate.line.toInt()
@@ -178,6 +222,7 @@ class TextLayoutEngineComposeTest {
       offset: TextOffset,
       encoding: TextCoordinateEncoding,
     ): TextCoordinate {
+      check(!closed)
       require(encoding == TextCoordinateEncoding.UTF16)
       require(offset.byteOffset <= byteLength)
       val value = offset.byteOffset.toInt()
@@ -191,6 +236,6 @@ class TextLayoutEngineComposeTest {
       )
     }
 
-    override fun close() = Unit
+    override fun close() { closed = true }
   }
 }
