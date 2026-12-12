@@ -397,12 +397,12 @@ Material 3 组件和模板不是附带样式任务，而是 Compose Renderer 的
 
 - 核对分支：main
 - 核对提交：cf35246e85d074b8977a4313b78b1e3ef36cb41f
-- 最新 push 工作流：Build Android APK #3332，Run ID 48936726678，结论 failure。
+- 最近一次已完成的代码基线构建：Build Android APK #3332，Run ID 48936726678，结论 failure（对应审计源码提交 cf35246e85d074b8977a4313b78b1e3ef36cb41f）。当前文档更新提交 773ff9dda2eb7280a92d33bafe8b0615892b59e2 已触发 Build Android APK #3341（pending）与 Actions Core Validation #397（actions-core job in_progress）；两者尚无结论。
 - APK build job：150511701811，失败任务为 :editor-core:sora-editor:compileDebugKotlin。日志包含 IntSetUpdateRange.kt 的 unresolved collection / IntSet、RenderCache.kt 的 unresolved collection / MutableIntList，以及多个 Sora UI 源文件 unresolved reference R。APK 上传步骤全部 skipped。
 - tests job：150511702072，结论 failure；同样在 :editor-core:sora-editor:compileDebugKotlin 失败，Android instrumentation 步骤 skipped。
 - 因失败发生在 Sora Kotlin 编译阶段，本轮不能据此判断 Actions Core 或 Compose Renderer 自身已通过/失败；必须单独执行 :core:actions:core:test、:core:actions:compose:compileDebugKotlin、对应 Android Test Kotlin compile 与目标 app build。
 - Actions Core Validation #383 的 Core JVM 成功结果属于旧提交/旧验证基线；不得作为当前 main HEAD 的验证结论。旧 #383 的 Compose Test 编译错误也只保留为历史记录。
-- 本轮未发现当前 main HEAD 对应的 Actions 专项成功工作流；Phase 1–7 的历史源码/测试状态与当前 HEAD 构建验证必须分开标注。
+- 当前 main HEAD 尚无已完成的 Actions 专项成功工作流；#397 仍在执行，不能提前标记通过。Phase 1–7 的历史源码/测试状态与当前 HEAD 构建验证必须分开标注。
 
 ### 当前优先实施顺序
 
