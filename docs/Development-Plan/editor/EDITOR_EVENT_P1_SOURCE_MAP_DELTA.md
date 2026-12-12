@@ -57,6 +57,6 @@ The remaining integration gap is unchanged: document-model/editor-model producer
 - The adapter remains 3 production Kotlin files + 1 test Kotlin file under `editor-core/editor-runtime/src/`; it is part of the consolidated runtime project, not a separate Gradle module.
 - `editor-runtime/build.gradle.kts` exports `:flow-event:flow-event-core`.
 - Producer/session wiring remains pending. The adapter must publish DocumentChanged only after authoritative transaction commit; `EditorSession.stateFlow` remains the canonical cursor/selection/viewport state stream.
-- Editor Core/Flow Event validation #846 failed at `:flow-event:flow-event-core:compileKotlin` with unresolved `onAwait` and duplicate `EventId` / `EventSequence` declarations; Flow Event Core #322 remains in progress and APK #3352 is pending. Tests did not run; BUILD and UNIT_TEST remain unverified.
+- Flow Event Core #322 and Editor Core/Flow Event validation #846 both failed at `:flow-event:flow-event-core:compileKotlin` with unresolved `onAwait` and duplicate `EventId` / `EventSequence` declarations; tests did not run. APK #3352 is pending. Tests did not run; BUILD and UNIT_TEST remain unverified.
 - Target tasks: `:editor-core:editor-runtime:compileDebugKotlin` and `:editor-core:editor-runtime:testDebugUnitTest`.
 
