@@ -59,8 +59,9 @@ class EditorSessionClipboardGateway(
         editable = editable,
         canCopy = copyText != null,
         canCut = editable && copyText != null,
-        canPaste = editable && !clipboardText.isNullOrEmpty() &&
-          utf8ByteLength(clipboardText) in 1L..maxClipboardBytes.toLong(),
+        val clipboardBytes = clipboardText?.let(::utf8ByteLength)
+      canPaste = editable && clipboardBytes != null &&
+        clipboardBytes in 1L..maxClipboardBytes.toLong(),
       )
     } finally {
       current.close()
@@ -205,7 +206,7 @@ class EditorSessionClipboardGateway(
       )
     }
 
-  private fun ResolvedEditorActionSession.ensureCurrent() {
+  private suspend fun ResolvedEditorActionSession.ensureCurrent() {
     currentCoroutineContext().ensureActive()
     check(isCurrent()) { "The editor context changed during clipboard execution" }
   }
