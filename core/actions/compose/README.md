@@ -37,11 +37,12 @@ The template entry points live under `com.zerostudio.idea.actions.compose.templa
 - `CheckboxMenu`: multi-select dropdown with host-owned checked state, optional tri-state Select All, and no automatic dismissal after an item action.
 - `RadioMenu`: single-choice dropdown with required `ActionGroupId` boundaries and exactly one checked action per group; independent groups may be selected separately.
 - `NestedMenu`: bounded drill-down menu (maximum depth 1–8) with stable NodeId navigation, a Back row, Compose BackHandler and Escape/Back/Backspace support; the host retains action dispatch and dynamic pagination.
+- `IconTextMenu`: icon/title menu rows with priority-ordered Core shortcut metadata, platform-specific modifier labels (Android/Windows/Linux/Apple), and shortcut text included in accessibility descriptions. It displays the primary shortcut only; all alternatives remain available on `ActionDefinition.shortcuts`.
 - `ActionMenuTemplate`: shared dropdown template engine keyed by the canonical template IDs in `MATERIAL3_COMPONENT_CATALOG_AND_TEMPLATES.md`.
 
 Checkbox and radio actions must declare the matching `ActionPresentationKind`. A template rejects visible actions on its target surface that violate its presentation contract. The renderer filters actions by the requested `ActionSurface`, normalizes hidden/empty tree branches and redundant separators, and caches the normalized projection by immutable snapshot revisions. Selection mutations, dynamic-page loading and Action dispatch remain host responsibilities; templates do not write Action state.
 
-`RadioMenu` validates the complete host-projected selection invariant before rendering. `NestedMenu` now supplies a dedicated bounded drill-down navigation surface with Back/Escape behavior; its route state resets on tree/context/registry revisions. `IconTextMenu` remains planned until shortcut presentation is represented by a first-class Core shortcut contract.
+`RadioMenu` validates the complete host-projected selection invariant before rendering. `NestedMenu` supplies a dedicated bounded drill-down navigation surface with Back/Escape behavior; its route state resets on tree/context/registry revisions. Core shortcut definitions are immutable, platform-neutral key sequences with hierarchical scopes; `IconTextMenu` formats the highest-priority alternative without taking ownership of shortcut dispatch or conflict resolution.
 
 ## Validation
 
