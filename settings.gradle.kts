@@ -193,6 +193,10 @@ include(
     ":event:eventbus-android",
     ":event:eventbus-events",
     ":flow-event:flow-event-core",
+    ":flow-event:flow-event-contracts",
+    ":flow-event:flow-event-android",
+    ":flow-event:flow-event-editor",
+    ":flow-event:flow-event-runtime",
 
     ":java:javac-services",
     ":logging:idestats",
