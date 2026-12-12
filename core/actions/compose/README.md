@@ -58,5 +58,5 @@ The Actions Core workflow runs JVM Core tests/checks, assembles this Android lib
 - `ActionSwitchMenuItem` is a boolean menu row. It reads `ActionState.checked`, exposes Switch role/toggleable semantics and dispatches through the same host callback as other menu rows. It never mutates the switch value locally.
 - `ActionSegmentedControl` renders a single `ActionGroupId` using Material 3 `SingleChoiceSegmentedButtonRow`. It rejects mixed groups, duplicate action/node IDs, and any visible set that does not contain exactly one checked option.
 - `ActionChip` renders a Material 3 `FilterChip` from immutable resolved state. It supports checked, disabled, loading, badge and host-resolved icon presentation. Indeterminate state is rejected because FilterChip has binary selection semantics.
-- `ActionToolbar` routes CHIP nodes to `ActionChip`; segmented controls are rendered as a dedicated grouped component rather than splitting a single-choice group into unrelated toolbar buttons.
+- `ActionToolbar` routes CHIP nodes to `ActionChip`. A segmented group must be passed as a whole to `ActionSegmentedControl`; callers must not flatten one single-choice group into independent toolbar buttons.
 - The host remains authoritative for selection mutation, task ownership, Action dispatch and snapshot replacement.
