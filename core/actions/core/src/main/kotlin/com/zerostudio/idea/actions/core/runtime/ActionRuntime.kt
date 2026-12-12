@@ -83,6 +83,7 @@ class ActionRuntime(
   }
 
   val isClosed: Boolean get() = closed.get()
+  val shortcutSnapshot get() = shortcutRegistry.snapshot()
 
   fun registerProvider(provider: ActionProvider): ActionProviderRegistration =
     synchronized(lifecycleLock) {
