@@ -600,6 +600,7 @@ main 只有 AndroidManifest、README、build.gradle.kts；editor-api 已有 Edit
 - GraphemeLayoutIndex.kt [EXISTING]：bounded UTF-16 grapheme-boundary indexing; platform Unicode-version behavior is documented.
 - TabStopCalculator.kt [EXISTING]：strict-forward logical display-column tab stops and pixel positions based on measured space advance.
 - MeasuredDisplayColumnResolver (implemented in TabStopCalculator.kt) [EXISTING / NOT WIRED]：measures bounded grapheme advances through Compose paragraph caret geometry, resolves tab-separated runs against the active font's measured space advance, and exposes immutable UTF-16 boundary-to-display-column checkpoints; it uses no Unicode-width lookup table and rejects oversized grapheme measurement windows.
+- TEST SOURCE: `editor-core/editor-presentation/src/androidTest/kotlin/com/zerostudio/idea/editor/presentation/layout/MeasuredDisplayColumnResolverComposeTest.kt` — validates measured tab expansion, initial display-column carry and rejection of UTF-16 offsets inside supplementary graphemes.
 - LineWrapEngine.kt [EXISTING]：Compose soft-wrap visual-row mapping.
 - LongLineLayoutSegmenter.kt [EXISTING]：bounded grapheme-safe core/context segments.
 - VisualLineIndex.kt [EXISTING]：logical line ↔ visual row mapping.
