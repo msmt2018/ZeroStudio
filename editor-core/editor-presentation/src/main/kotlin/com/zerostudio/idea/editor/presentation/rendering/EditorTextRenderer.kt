@@ -70,6 +70,9 @@ class EditorSurfaceRenderer(
   private val gutterRenderer: EditorGutterRenderer = EditorGutterRenderer(),
   private val selectionRenderer: EditorSelectionRenderer = EditorSelectionRenderer(),
   private val decorationRenderer: EditorDecorationRenderer = EditorDecorationRenderer(),
+  private val whitespaceRenderer: EditorWhitespaceRenderer = EditorWhitespaceRenderer(),
+  private val inlineWidgetRenderer: EditorInlineWidgetRenderer = EditorInlineWidgetRenderer(),
+  private val errorStripeRenderer: EditorErrorStripeRenderer = EditorErrorStripeRenderer(),
 ) {
   fun DrawScope.draw(frame: EditorDrawFrame, textMeasurer: TextMeasurer) {
     val clipRight = frame.viewportWidthPx.coerceAtMost(size.width)
@@ -84,10 +87,14 @@ class EditorSurfaceRenderer(
       )
       with(selectionRenderer) { drawSelectionBackgrounds(frame) }
       with(decorationRenderer) { drawBackgrounds(frame) }
+      with(whitespaceRenderer) { drawIndentGuides(frame) }
       with(gutterRenderer) { draw(frame, textMeasurer) }
       with(textRenderer) { draw(frame, textMeasurer) }
+      with(whitespaceRenderer) { drawWhitespaceMarks(frame) }
       with(decorationRenderer) { drawForegrounds(frame) }
+      with(inlineWidgetRenderer) { draw(frame, textMeasurer) }
       with(selectionRenderer) { drawCarets(frame) }
+      with(errorStripeRenderer) { draw(frame) }
     }
   }
 }
