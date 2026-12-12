@@ -4,7 +4,7 @@
 
 > 状态：P1 Core 源码已合入 main，但编译验收仍阻塞；Editor-domain adapter 已存在于 `:editor-core:editor-runtime`，真实 document/session producer 尚未接线。P0 旧事件系统审计未关闭，P2 Contracts、Android 与通用 Runtime 模块未落地。
 > 核对基线：2026-12-12，main HEAD `5f7c27b1cac06b3b918391f276a6c170f7d429f4`；Flow/Event/Editor 生产源码基线 `8a6ef752b95da1387a72390a54809f9dbc2ef4b5`，之后仅文档变更。
-> 主线状态：PR #620 合入 P1 Core，PR #621 文档复核已合并。历史 Core Verification #308 编译失败、#309 被取消；当前 main 精确 HEAD 的 Editor Core/Flow Event #846 已失败于 Core 编译，Core #322 仍在运行，APK #3352 等待中，尚无成功验证结论。
+> 主线状态：PR #620 合入 P1 Core，PR #621 文档复核已合并。历史 Core Verification #308 编译失败、#309 被取消；当前 main 精确 HEAD 的 Core #322 与 Editor Core/Flow Event #846 均失败于 Core 编译，APK #3352 等待中，尚无成功验证结论。
 > 目标：为 ZeroStudio 建立统一、强类型、可组合、可观测、可测试的 Kotlin Flow 事件基础设施，覆盖 IDE 当前业务与未来扩展场景。
 > 约束：简单场景保持简单；复杂场景按需引入隔离、背压、顺序、持久化和恢复能力。事件系统不替代 UI 回调、Repository、数据库事务、任务执行器或 IPC。
 
@@ -791,7 +791,7 @@ include(
 | 阶段 | 当前状态 | 证据与边界 |
 |---|---|---|
 | P0 — 旧事件系统审计 | **进行中，未关闭** | main 仍 include 旧 EventBus 三模块；app/common/projects/preferences 和 annotation processor 仍有依赖或索引配置；Code Search 仍命中旧发布/订阅路径。未完成本地 exhaustive scan、生成源码核验和运行时生命周期验证。 |
-| P1 — Core | **源码已合入；编译验收阻塞** | `:flow-event:flow-event-core` 有 43 个生产 Kotlin 文件、20 个测试 Kotlin 文件。当前 HEAD 的 #846 已在 `compileKotlin` 失败（`onAwait` unresolved、EventId/EventSequence redeclaration）；#322 仍在运行，测试结果未出。 |
+| P1 — Core | **源码已合入；编译验收阻塞** | `:flow-event:flow-event-core` 有 43 个生产 Kotlin 文件、20 个测试 Kotlin 文件。当前 HEAD 的 #322/#846 均在 `compileKotlin` 失败（`onAwait` unresolved、EventId/EventSequence redeclaration）；测试未执行。 |
 | P2 — Contracts | **未开始实现** | 18 个业务域仍是规划地图；没有 `:flow-event:flow-event-contracts` include。 |
 | P3 — Android | **未开始实现** | Lifecycle、Compose、主线程 dispatcher、callbackFlow/listener adapters 未实现；没有 `:flow-event:flow-event-android` include。 |
 | P4 — Editor | **部分实现：Editor-domain adapter** | `:editor-core:editor-runtime` 内有 3 个生产文件 + 1 个测试文件；依赖 Core，已实现领域 payload、typed topic、scope helpers、publish/collect/subscribe facade。真实 document/session producers 未接线；不是独立 `:flow-event:flow-event-editor` 模块，也未实现增量 Journal/resync。 |
@@ -812,7 +812,7 @@ Core 子树精确包含 43 个生产 Kotlin 文件、20 个测试 Kotlin 文件�
   - `EventId.kt` 与 `EventIdentity.kt` 重复声明 `EventId`。
   - `EventSequence.kt` 与 `EventIdentity.kt` 重复声明 `EventSequence`。
 - 合并后的 Flow Event Core main push run #309 被取消，不能视为通过。
-- 当前精确 main HEAD 的 Editor Core/Flow Event Validation #846（run ID `48940781220`）已失败于 `:flow-event:flow-event-core:compileKotlin`，报告 unresolved `onAwait` 与重复 `EventId` / `EventSequence`；Flow Event Core Verification #322（run ID `48940781142`）仍在运行；Build Android APK #3352（run ID `48940781165`）处于 pending。#846 未进入测试执行。
+- 当前精确 main HEAD 的 Flow Event Core Verification #322（run ID `48940781142`）与 Editor Core/Flow Event Validation #846（run ID `48940781220`）均失败于 `:flow-event:flow-event-core:compileKotlin`，报告 unresolved `onAwait` 与重复 `EventId` / `EventSequence`；两者均未进入测试执行。Build Android APK #3352（run ID `48940781165`）仍处于 pending。
 - `settings.gradle.kts` 仍重复 include `:flow-event:flow-event-core`（约第 197、199 行）。
 - 当前 HEAD 已有 #846 的复现证据，说明同一组 Core 编译阻塞仍存在；#322 的最终结论仍待完成。
 
