@@ -67,7 +67,7 @@ class ActionTemplateCatalog private constructor(definitions: Collection<ActionTe
             ActionTemplateFallback.PARTIAL_SUCCESS,
             ActionTemplateFallback.CONTENT_OVERFLOW,
         )
-        private val IMPLEMENTED_DROPDOWN_TEMPLATE_SOURCES = mapOf(
+        private val IMPLEMENTED_TEMPLATE_SOURCES = mapOf(
             "menu.dropdown.standard" to listOf(
                 "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionDropdownMenu.kt",
                 "src/main/kotlin/com/zerostudio/idea/actions/compose/templates/menu/ActionMenuTemplate.kt",
@@ -96,9 +96,27 @@ class ActionTemplateCatalog private constructor(definitions: Collection<ActionTe
                 "src/main/kotlin/com/zerostudio/idea/actions/compose/templates/menu/ActionMenuTemplate.kt",
                 "src/main/kotlin/com/zerostudio/idea/actions/compose/templates/menu/IconTextMenu.kt",
             ),
+            "menu.context.editor" to listOf(
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionDropdownMenu.kt",
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionContextMenu.kt",
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/templates/menu/ContextMenu.kt",
+            ),
+            "menu.context.fileTree" to listOf(
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionDropdownMenu.kt",
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionContextMenu.kt",
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/templates/menu/ContextMenu.kt",
+            ),
+            "menu.context.tab" to listOf(
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionDropdownMenu.kt",
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionContextMenu.kt",
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/templates/menu/ContextMenu.kt",
+            ),
         )
-        private val DROPDOWN_IMPLEMENTATION_TESTS = listOf(
+        private val IMPLEMENTATION_TESTS = listOf(
             "src/androidTest/kotlin/com/zerostudio/idea/actions/compose/ActionMenuTemplateTest.kt",
+        )
+        private val CONTEXT_MENU_IMPLEMENTATION_TESTS = listOf(
+            "src/androidTest/kotlin/com/zerostudio/idea/actions/compose/ActionContextMenuTemplateTest.kt",
         )
 
         fun create(definitions: Collection<ActionTemplateDefinition>): ActionTemplateCatalog =
@@ -132,23 +150,24 @@ class ActionTemplateCatalog private constructor(definitions: Collection<ActionTe
                 displayName = name,
                 description = description,
                 apiVersion = API_VERSION,
-                status = if (id in IMPLEMENTED_DROPDOWN_TEMPLATE_SOURCES) {
+                status = if (id in IMPLEMENTED_TEMPLATE_SOURCES) {
                     ActionTemplateStatus.IMPLEMENTED
                 } else {
                     ActionTemplateStatus.PLANNED
                 },
-                validation = if (id in IMPLEMENTED_DROPDOWN_TEMPLATE_SOURCES) {
+                validation = if (id in IMPLEMENTED_TEMPLATE_SOURCES) {
                     ActionTemplateValidation.TEST_SOURCE_PRESENT
                 } else {
                     ActionTemplateValidation.NOT_COVERED
                 },
-                sourcePaths = if (id in IMPLEMENTED_DROPDOWN_TEMPLATE_SOURCES) {
-                    IMPLEMENTED_DROPDOWN_TEMPLATE_SOURCES.getValue(id)
+                sourcePaths = if (id in IMPLEMENTED_TEMPLATE_SOURCES) {
+                    IMPLEMENTED_TEMPLATE_SOURCES.getValue(id)
                 } else {
                     emptyList()
                 },
-                testPaths = if (id in IMPLEMENTED_DROPDOWN_TEMPLATE_SOURCES) {
-                    DROPDOWN_IMPLEMENTATION_TESTS
+                testPaths = if (id in IMPLEMENTED_TEMPLATE_SOURCES) {
+                    if (id.startsWith("menu.context.")) CONTEXT_MENU_IMPLEMENTATION_TESTS
+                    else IMPLEMENTATION_TESTS
                 } else {
                     emptyList()
                 },
