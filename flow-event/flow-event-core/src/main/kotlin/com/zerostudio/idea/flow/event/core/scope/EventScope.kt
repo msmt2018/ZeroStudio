@@ -25,7 +25,7 @@ public class EventScope(
     @JvmStatic
     @JvmOverloads
     public fun of(id: String, type: EventScopeType, parent: EventScope? = null): EventScope =
-      EventScope(EventScopeId(com.zerostudio.idea.flow.event.core.model.ScopeId(id)), type, parent)
+      EventScope(EventScopeId(id), type, parent)
   }
   init {
     var ancestor = parent
