@@ -507,8 +507,8 @@ main 只有 AndroidManifest、README、build.gradle.kts；没有生产源码或�
 | 文件 | 状态 | 职责 |
 |---|---|---|
 | `editor-core/editor-runtime/src/main/kotlin/com/zerostudio/idea/editorcore/event/EditorDomainEvent.kt` | EXISTING / SOURCE | 不可变、带版本的 editor-domain payload，实现共享 Flow Event 的 Event marker。 |
-| `editor-core/editor-event/src/main/kotlin/com/zerostudio/idea/editorcore/event/EditorEventBus.kt` | EXISTING / SOURCE | 编辑器侧 publish/collect/subscribe API；公开 envelope/topic/scope/subscription 类型来自 flow-event-core。 |
-| `editor-core/editor-event/src/main/kotlin/com/zerostudio/idea/editorcore/event/EditorEventHub.kt` | EXISTING / SOURCE | 适配 EventPublisher/EventSubscriber；使用 facade-local SubscriptionRegistry 管理本 facade 的订阅。 |
+| `editor-core/editor-runtime/src/main/kotlin/com/zerostudio/idea/editorcore/event/EditorEventBus.kt` | EXISTING / SOURCE | 编辑器侧 publish/collect/subscribe API；公开 envelope/topic/scope/subscription 类型来自 flow-event-core。 |
+| `editor-core/editor-runtime/src/main/kotlin/com/zerostudio/idea/editorcore/event/EditorEventHub.kt` | EXISTING / SOURCE | 适配 EventPublisher/EventSubscriber；使用 facade-local SubscriptionRegistry 管理本 facade 的订阅。 |
 | `editor-core/editor-runtime/src/test/kotlin/com/zerostudio/idea/editorcore/event/EditorEventHubTest.kt` | EXISTING / TEST SOURCE | envelope/sequence、document scope isolation、facade close ownership、managed subscription 和 payload validation。 |
 
 ### 所有权与架构边界
