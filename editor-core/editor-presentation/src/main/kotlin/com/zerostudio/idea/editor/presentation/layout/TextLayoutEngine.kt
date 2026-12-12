@@ -324,9 +324,10 @@ class TextLayoutEngine(
         segment.coreEndInContext,
         true,
       )
-      val fragmentTranslationPx = checkNotNull(noWrapPositioner) {
+      val fragmentPositioner = checkNotNull(noWrapPositioner) {
         "No-wrap segment geometry requires a logical-line fragment positioner"
-      }.place(coreStartX, coreEndX)
+      }
+      val fragmentTranslationPx = fragmentPositioner.place(coreStartX, coreEndX)
       val caretStops = buildCaretStops(
         snapshot = snapshot,
         logicalLine = logicalLine,
@@ -355,7 +356,7 @@ class TextLayoutEngine(
             runEndInContext,
             usePrimaryDirection,
           )
-          noWrapPositioner.includeVisualExtent(
+          fragmentPositioner.includeVisualExtent(
             minOf(runStartX, runEndX) + fragmentTranslationPx,
             maxOf(runStartX, runEndX) + fragmentTranslationPx,
           )
