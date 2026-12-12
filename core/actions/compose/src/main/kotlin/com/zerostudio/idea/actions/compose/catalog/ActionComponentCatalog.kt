@@ -189,6 +189,13 @@ class ActionComponentCatalog private constructor(descriptors: Collection<ActionC
                         surfaces = setOf(ActionSurface.SELECTION_TOOLBAR),
                     ),
                     component(
+                        "action.navigation-bar", "ActionNavigationBar", ActionComponentCategory.NAVIGATION,
+                        "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionNavigationBar.kt",
+                        surfaces = setOf(ActionSurface.NAVIGATION),
+                        tests = listOf("src/androidTest/kotlin/com/zerostudio/idea/actions/compose/ActionNavigationBarTest.kt"),
+                        material = setOf("material3.navigation-bar"),
+                    ),
+                    component(
                         "action.navigation-rail", "ActionNavigationRail", ActionComponentCategory.NAVIGATION,
                         "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionNavigationRail.kt",
                         surfaces = setOf(ActionSurface.NAVIGATION),
