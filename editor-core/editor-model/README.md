@@ -1,13 +1,16 @@
 # editor-model
 
-Editor session/state/configuration, selection and caret models, command metadata and presentation-independent editor state.
+Production document revision and savepoint bookkeeping primitives for the Editor Core document owner. The module consumes canonical `editor-api` identities and versions and does not create a second text store.
 
-## Status
+## Implemented sources
 
-Android Library module scaffold. Public APIs, implementation sources, dependency edges and tests will be introduced during the corresponding source-migration phase. This module intentionally has no placeholder runtime API and does not duplicate code from existing modules.
+- `DocumentRevisionState.kt`: immutable per-document revision snapshot, lifecycle generation guard, dirty projection and monotonic external revision.
+- `DocumentDirtyTracker.kt`: serialized revision/savepoint bookkeeping that records the exact version persisted by an asynchronous save and rejects stale out-of-order completions.
 
-## Constraints
+## Ownership and integration boundaries
 
-- Keep document offsets and versions consistent with the shared editor document model.
-- Do not perform unbounded whole-file allocations or blocking I/O on the main thread.
-- Preserve upstream license and provenance notices for migrated code.
+These primitives are intended to be owned by the forthcoming document-model transaction coordinator. They are not yet wired to `PieceTreeEditorDocument`, `EditorDocument.apply`, save handlers or session StateFlow. The coordinator must serialize calls and fence callbacks by document generation across reload/close/reopen. They do not own text, snapshots, transactions or I/O.
+
+## Validation
+
+`DocumentDirtyTrackerTest.kt` covers commit-to-dirty behavior, exact-version save completion, late/out-of-order saves and replacement baselines. Test execution/build status is reported separately; test source alone is not evidence of passing validation.
