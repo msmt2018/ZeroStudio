@@ -186,6 +186,72 @@ class TextLayoutEngineComposeTest {
   }
 
   @Test
+  fun expandsTabsFromMeasuredDisplayColumnsAndKeepsSourceDocumentOffsets() {
+    installTextMeasurer()
+    val source = "a\tb"
+    val snapshot = AsciiDocumentSnapshot(source)
+    val resultHolder = arrayOfNulls<com.zerostudio.idea.editor.api.layout.EditorLayoutSnapshot>(1)
+    composeRule.runOnIdle {
+      resultHolder[0] = runBlocking {
+        engine().layout(
+          snapshot,
+          TextRange(TextOffset(0), TextOffset(source.length.toLong())),
+          constraints(wordWrap = false),
+        )
+      }
+    }
+
+    val row = checkNotNull(resultHolder[0]).visualLines.single()
+    assertEquals(TextRange(TextOffset(0), TextOffset(3)), row.documentRange)
+    assertTrue(row.runs.isNotEmpty())
+    assertTrue(row.runs.all {
+      it.range.start.byteOffset >= 0L && it.range.end.byteOffset <= 3L
+    })
+    val tabLeading = row.caretStops.filter { it.offset.byteOffset == 1L }
+    val tabTrailing = row.caretStops.filter { it.offset.byteOffset == 2L }
+    assertTrue("Expanded tab must retain a source-leading caret", tabLeading.isNotEmpty())
+    assertTrue("Expanded tab must retain a source-trailing caret", tabTrailing.isNotEmpty())
+    assertTrue(
+      "Measured tab expansion must create a positive visual advance",
+      tabLeading.minOf { it.xPx } < tabTrailing.maxOf { it.xPx },
+    )
+    assertTrue(row.caretStops.all { it.offset.byteOffset in 0L..3L })
+    snapshot.close()
+  }
+
+  @Test
+  fun carriesMeasuredTabColumnsAcrossNoWrapLongLineSegments() {
+    installTextMeasurer()
+    val source = "x".repeat(20_000) + "\tZ"
+    val snapshot = AsciiDocumentSnapshot(source)
+    val resultHolder = arrayOfNulls<com.zerostudio.idea.editor.api.layout.EditorLayoutSnapshot>(1)
+
+    composeRule.runOnIdle {
+      resultHolder[0] = runBlocking {
+        engine().layout(
+          snapshot,
+          TextRange(TextOffset(0), TextOffset(source.length.toLong())),
+          constraints(wordWrap = false),
+        )
+      }
+    }
+
+    val result = checkNotNull(resultHolder[0])
+    assertEquals(2, result.visualLines.size)
+    assertTrue(result.visualLines.zipWithNext().all { (left, right) ->
+      left.documentRange.end == right.documentRange.start
+    })
+    val second = result.visualLines.last()
+    val tabLeading = second.caretStops.filter { it.offset.byteOffset == 20_000L }
+    val tabTrailing = second.caretStops.filter { it.offset.byteOffset == 20_001L }
+    assertTrue(tabLeading.isNotEmpty())
+    assertTrue(tabTrailing.isNotEmpty())
+    assertTrue(tabLeading.minOf { it.xPx } < tabTrailing.maxOf { it.xPx })
+    assertEquals(source.length.toLong(), second.documentRange.end.byteOffset)
+    snapshot.close()
+  }
+
+  @Test
   fun keepsNoWrapLongLineFragmentsOnOneVisualRowAndJoinsMeasuredCoreBoundaries() {
     installTextMeasurer()
     val source = "x".repeat(24 * 1024)

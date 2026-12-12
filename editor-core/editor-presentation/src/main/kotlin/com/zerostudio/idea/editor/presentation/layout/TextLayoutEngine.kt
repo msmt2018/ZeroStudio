@@ -162,6 +162,30 @@ class TextLayoutEngine(
           TextCoordinateEncoding.UTF16,
         ).column
         val lineText = stripTrailingLineSeparator(chunk.text)
+        val displayColumnAtChunkStart = if (
+          !constraints.wordWrap && '\t' in lineText && chunkStartColumn > 0L
+        ) {
+          val prefixBytes = readStart - lineStart
+          require(prefixBytes <= MAX_LINE_READ_BYTES.toLong()) {
+            "A mid-line tab layout requires a bounded display-column prefix; request a line-start window"
+          }
+          totalReadBytes = Math.addExact(totalReadBytes, prefixBytes)
+          require(totalReadBytes <= MAX_VIEWPORT_READ_BYTES.toLong()) {
+            "Viewport source window exceeds the aggregate bounded read budget"
+          }
+          val prefixRange = TextRange(TextOffset(lineStart), TextOffset(readStart))
+          val prefixChunk = snapshot.readBounded(prefixRange, prefixBytes.toInt())
+          require(prefixChunk.isComplete && prefixChunk.range == prefixRange) {
+            "DocumentSnapshot returned an incomplete tab display-column prefix"
+          }
+          resolveDisplayColumnCarry(
+            sourceText = stripTrailingLineSeparator(prefixChunk.text),
+            style = style,
+            tabWidth = constraints.tabWidth,
+          )
+        } else {
+          0
+        }
         val sourceEndColumn = Math.addExact(chunkStartColumn, lineText.length.toLong())
         val segments = if (lineText.isEmpty()) {
           emptyList()
@@ -202,6 +226,18 @@ class TextLayoutEngine(
           val logicalLineTopPx = y
           val noWrapPositioner = if (constraints.wordWrap) null else NoWrapFragmentPositioner()
           val firstLogicalLineRow = rows.size
+          val segmentInitialDisplayColumns = if (!constraints.wordWrap && '\t' in lineText) {
+            resolveSegmentInitialDisplayColumns(
+              sourceText = lineText,
+              sourceWindowStartUtf16 = chunkStartColumn,
+              segments = segments,
+              style = style,
+              tabWidth = constraints.tabWidth,
+              initialDisplayColumn = displayColumnAtChunkStart,
+            )
+          } else {
+            emptyMap()
+          }
           var expectedWrappedStartUtf16 = chunkStartColumn
           for (baseSegment in segments) {
             coroutineContext.ensureActive()
@@ -239,6 +275,7 @@ class TextLayoutEngine(
               firstFragmentIndex = fragmentIndex,
               noWrapPositioner = noWrapPositioner,
               logicalLineEndUtf16 = sourceEndColumn,
+              initialDisplayColumn = segmentInitialDisplayColumns[baseSegment.index] ?: 0,
             )
             val segmentCaretStops = segmentRows.fold(0) { count, row ->
               Math.addExact(count, row.caretStops.size)
@@ -317,6 +354,7 @@ class TextLayoutEngine(
     firstFragmentIndex: Int,
     noWrapPositioner: NoWrapFragmentPositioner?,
     logicalLineEndUtf16: Long,
+    initialDisplayColumn: Int,
   ): List<VisualLineLayout> {
     val contextStart = segment.contextStartUtf16
     val coreStart = segment.coreStartUtf16
@@ -325,9 +363,29 @@ class TextLayoutEngine(
     val layout: TextLayoutResult
 
     if (!constraints.wordWrap) {
+      // Expand tabs only inside this bounded source segment. Compose shapes the
+      // expanded paragraph once; source/document coordinates are restored through
+      // the reversible mapping before any public geometry is emitted.
+      val tabExpansionMap = if ('\t' in segmentText) {
+        val displayColumns = MeasuredDisplayColumnResolver(
+          tabStopCalculator = TabStopCalculator(constraints.tabWidth),
+        ).resolve(
+          text = segmentText,
+          textMeasurer = textMeasurer,
+          style = style,
+          initialDisplayColumn = initialDisplayColumn,
+        )
+        TabExpansionMap.create(
+          sourceText = segmentText,
+          spacesByTabOffset = displayColumns.tabExpansions(),
+        )
+      } else {
+        null
+      }
+      val shapedText = tabExpansionMap?.expandedText ?: segmentText
       val shaped = glyphRunShaper.shape(
         textMeasurer = textMeasurer,
-        text = segmentText,
+        text = shapedText,
         style = style,
         maxWidthPx = maxWidth,
         windowStartUtf16 = contextStart,
@@ -344,12 +402,22 @@ class TextLayoutEngine(
         BidiRunDirection.LTR -> layout.getLineLeft(0)
         BidiRunDirection.RTL -> layout.getLineRight(0)
       }
+      val sourceCoreStartInContext = segment.coreStartInContext
+      val sourceCoreEndInContext = segment.coreEndInContext
+      val expandedCoreStartInContext = tabExpansionMap?.toExpandedOffset(
+        sourceCoreStartInContext,
+      ) ?: sourceCoreStartInContext
+      val expandedCoreEndInContext = tabExpansionMap?.toExpandedOffset(
+        sourceCoreEndInContext,
+      ) ?: sourceCoreEndInContext
+      val expandedCoreStart = Math.addExact(contextStart, expandedCoreStartInContext.toLong())
+      val expandedCoreEnd = Math.addExact(contextStart, expandedCoreEndInContext.toLong())
       val coreStartX = paragraphOrigin + layout.getHorizontalPosition(
-        segment.coreStartInContext,
+        expandedCoreStartInContext,
         true,
       )
       val coreEndX = paragraphOrigin + layout.getHorizontalPosition(
-        segment.coreEndInContext,
+        expandedCoreEndInContext,
         true,
       )
       val fragmentPositioner = checkNotNull(noWrapPositioner) {
@@ -359,7 +427,7 @@ class TextLayoutEngine(
       val caretStops = buildCaretStops(
         snapshot = snapshot,
         logicalLine = logicalLine,
-        text = segmentText,
+        text = shapedText,
         layout = layout,
         visualLineIndex = 0,
         windowStartUtf16 = contextStart,
@@ -367,39 +435,58 @@ class TextLayoutEngine(
         rangeEndUtf16 = coreEnd,
         horizontalScrollPx = constraints.horizontalScrollPx,
         horizontalOffsetPx = fragmentTranslationPx,
+        tabExpansionMap = tabExpansionMap,
       )
       val runs = shaped.bidi.logicalRuns
-        .filter { it.startUtf16 < coreEnd && it.endUtf16 > coreStart }
-        .map { run ->
-          val runStart = maxOf(run.startUtf16, coreStart)
-          val runEnd = minOf(run.endUtf16, coreEnd)
-          val runStartInContext = (runStart - contextStart).toInt()
-          val runEndInContext = (runEnd - contextStart).toInt()
-          val usePrimaryDirection = run.direction == shaped.bidi.paragraphDirection
-          val runStartX = paragraphOrigin + layout.getHorizontalPosition(
-            runStartInContext,
-            usePrimaryDirection,
+        .filter { it.startUtf16 < expandedCoreEnd && it.endUtf16 > expandedCoreStart }
+        .mapNotNull { run ->
+          val expandedRunStart = maxOf(run.startUtf16, expandedCoreStart)
+          val expandedRunEnd = minOf(run.endUtf16, expandedCoreEnd)
+          val expandedRunStartLocal = (expandedRunStart - contextStart).toInt()
+          val expandedRunEndLocal = (expandedRunEnd - contextStart).toInt()
+          val runStart = contextStart + (
+            tabExpansionMap?.toSourceOffset(
+              expandedRunStartLocal,
+              HitTestAffinity.BEFORE,
+            ) ?: expandedRunStartLocal
           )
-          val runEndX = paragraphOrigin + layout.getHorizontalPosition(
-            runEndInContext,
-            usePrimaryDirection,
+          val runEnd = contextStart + (
+            tabExpansionMap?.toSourceOffset(
+              expandedRunEndLocal,
+              HitTestAffinity.AFTER,
+            ) ?: expandedRunEndLocal
           )
-          fragmentPositioner.includeVisualExtent(
-            minOf(runStartX, runEndX) + fragmentTranslationPx,
-            maxOf(runStartX, runEndX) + fragmentTranslationPx,
-          )
-          val byteStart = snapshot.offsetAt(
-            TextCoordinate(logicalLine, runStart, TextCoordinateEncoding.UTF16),
-          )
-          val byteEnd = snapshot.offsetAt(
-            TextCoordinate(logicalLine, runEnd, TextCoordinateEncoding.UTF16),
-          )
-          TextRunLayout(
-            range = TextRange(byteStart, byteEnd),
-            xStartPx = runStartX + fragmentTranslationPx - constraints.horizontalScrollPx,
-            xEndPx = runEndX + fragmentTranslationPx - constraints.horizontalScrollPx,
-            baselinePx = baseline,
-          )
+          val sourceRunStart = maxOf(runStart, coreStart)
+          val sourceRunEnd = minOf(runEnd, coreEnd)
+          if (sourceRunStart >= sourceRunEnd) {
+            null
+          } else {
+            val usePrimaryDirection = run.direction == shaped.bidi.paragraphDirection
+            val runStartX = paragraphOrigin + layout.getHorizontalPosition(
+              expandedRunStartLocal,
+              usePrimaryDirection,
+            )
+            val runEndX = paragraphOrigin + layout.getHorizontalPosition(
+              expandedRunEndLocal,
+              usePrimaryDirection,
+            )
+            fragmentPositioner.includeVisualExtent(
+              minOf(runStartX, runEndX) + fragmentTranslationPx,
+              maxOf(runStartX, runEndX) + fragmentTranslationPx,
+            )
+            val byteStart = snapshot.offsetAt(
+              TextCoordinate(logicalLine, sourceRunStart, TextCoordinateEncoding.UTF16),
+            )
+            val byteEnd = snapshot.offsetAt(
+              TextCoordinate(logicalLine, sourceRunEnd, TextCoordinateEncoding.UTF16),
+            )
+            TextRunLayout(
+              range = TextRange(byteStart, byteEnd),
+              xStartPx = runStartX + fragmentTranslationPx - constraints.horizontalScrollPx,
+              xEndPx = runEndX + fragmentTranslationPx - constraints.horizontalScrollPx,
+              baselinePx = baseline,
+            )
+          }
         }
       val top = topOffsetPx + layout.getLineTop(0)
       val bottom = maxOf(
@@ -509,6 +596,109 @@ class TextLayoutEngine(
     return result
   }
 
+  /**
+   * Measures the source prefix preceding a mid-line viewport window. The prefix is
+   * streamed through bounded Compose measurements and is never shaped as one paragraph.
+   */
+  private fun resolveDisplayColumnCarry(
+    sourceText: String,
+    style: TextStyle,
+    tabWidth: Int,
+    initialDisplayColumn: Int = 0,
+  ): Int {
+    require(initialDisplayColumn >= 0)
+    if (sourceText.isEmpty()) return initialDisplayColumn
+    val graphemes = GraphemeLayoutIndex(0L, sourceText)
+    val resolver = MeasuredDisplayColumnResolver(
+      tabStopCalculator = TabStopCalculator(tabWidth),
+    )
+    var measuredEnd = 0
+    var displayColumn = initialDisplayColumn
+    while (measuredEnd < sourceText.length) {
+      val desiredEnd = minOf(
+        sourceText.length,
+        measuredEnd + MeasuredDisplayColumnResolver.MAX_MEASURE_UTF16_UNITS,
+      )
+      var chunkEnd = graphemes.floorBoundary(desiredEnd.toLong()).toInt()
+      if (chunkEnd <= measuredEnd) {
+        chunkEnd = graphemes.nextBoundary(measuredEnd.toLong()).toInt()
+      }
+      require(chunkEnd > measuredEnd && chunkEnd - measuredEnd <=
+        MeasuredDisplayColumnResolver.MAX_MEASURE_UTF16_UNITS) {
+        "A grapheme cluster exceeds the bounded tab display-column measurement window"
+      }
+      val chunk = sourceText.substring(measuredEnd, chunkEnd)
+      val measured = resolver.resolve(
+        text = chunk,
+        textMeasurer = textMeasurer,
+        style = style,
+        initialDisplayColumn = displayColumn,
+      )
+      displayColumn = measured.columnAt(chunk.length)
+      measuredEnd = chunkEnd
+    }
+    return displayColumn
+  }
+
+  /**
+   * Resolves display-column carry at each segment context start in one forward pass.
+   * The source window is already bounded by MAX_LINE_READ_BYTES; each Compose
+   * measurement remains capped at MeasuredDisplayColumnResolver.MAX_MEASURE_UTF16_UNITS.
+   * Context overlap is intentional: each segment receives the exact display column
+   * at its own context start, not the previous segment's core-end column.
+   */
+  private fun resolveSegmentInitialDisplayColumns(
+    sourceText: String,
+    sourceWindowStartUtf16: Long,
+    segments: List<LongLineLayoutSegment>,
+    style: TextStyle,
+    tabWidth: Int,
+    initialDisplayColumn: Int,
+  ): Map<Int, Int> {
+    if (segments.isEmpty()) return emptyMap()
+    val graphemes = GraphemeLayoutIndex(sourceWindowStartUtf16, sourceText)
+    val resolver = MeasuredDisplayColumnResolver(
+      tabStopCalculator = TabStopCalculator(tabWidth),
+    )
+    val result = HashMap<Int, Int>(segments.size)
+    var measuredEnd = 0
+    var displayColumn = initialDisplayColumn
+    for (segment in segments) {
+      val target = (segment.contextStartUtf16 - sourceWindowStartUtf16).toInt()
+      require(target in measuredEnd..sourceText.length) {
+        "Long-line segment context starts must be monotonically ordered"
+      }
+      while (measuredEnd < target) {
+        val desiredEnd = minOf(
+          target,
+          measuredEnd + MeasuredDisplayColumnResolver.MAX_MEASURE_UTF16_UNITS,
+        )
+        var chunkEnd = graphemes.floorBoundary(
+          Math.addExact(sourceWindowStartUtf16, desiredEnd.toLong()),
+        ).minus(sourceWindowStartUtf16).toInt()
+        if (chunkEnd <= measuredEnd) {
+          chunkEnd = graphemes.nextBoundary(
+            Math.addExact(sourceWindowStartUtf16, measuredEnd.toLong()),
+          ).minus(sourceWindowStartUtf16).toInt()
+        }
+        require(chunkEnd > measuredEnd && chunkEnd <= target) {
+          "Unable to advance display-column carry at a grapheme boundary"
+        }
+        val chunk = sourceText.substring(measuredEnd, chunkEnd)
+        val measured = resolver.resolve(
+          text = chunk,
+          textMeasurer = textMeasurer,
+          style = style,
+          initialDisplayColumn = displayColumn,
+        )
+        displayColumn = measured.columnAt(chunk.length)
+        measuredEnd = chunkEnd
+      }
+      result[segment.index] = displayColumn
+    }
+    return result
+  }
+
   private fun VisualLineLayout.translatedHorizontally(offsetPx: Float): VisualLineLayout {
     require(offsetPx.isFinite())
     if (offsetPx == 0f) return this
@@ -559,22 +749,48 @@ class TextLayoutEngine(
     rangeEndUtf16: Long,
     horizontalScrollPx: Float,
     horizontalOffsetPx: Float = 0f,
+    tabExpansionMap: TabExpansionMap? = null,
   ): List<TextCaretStopLayout> {
     require(rangeStartUtf16 <= rangeEndUtf16)
-    val graphemes = GraphemeLayoutIndex(windowStartUtf16, text)
+    val graphemes = GraphemeLayoutIndex(0L, text)
     val paragraphDirection = layout.getParagraphDirection(visualLineIndex).toEditorDirection()
     val origin = when (paragraphDirection) {
       BidiRunDirection.LTR -> layout.getLineLeft(visualLineIndex)
       BidiRunDirection.RTL -> layout.getLineRight(visualLineIndex)
     }
     val result = ArrayList<TextCaretStopLayout>()
-    for (absoluteOffset in graphemes.boundaryOffsets()) {
-      if (absoluteOffset !in rangeStartUtf16..rangeEndUtf16) continue
-      val localOffset = (absoluteOffset - windowStartUtf16).toInt()
-      val documentOffset = snapshot.offsetAt(
-        TextCoordinate(logicalLine, absoluteOffset, TextCoordinateEncoding.UTF16),
+    for (localOffsetLong in graphemes.boundaryOffsets()) {
+      val localOffset = localOffsetLong.toInt()
+      val beforeSourceOffset = Math.addExact(
+        windowStartUtf16,
+        (tabExpansionMap?.toSourceOffset(localOffset, HitTestAffinity.BEFORE)
+          ?: localOffset).toLong(),
       )
+      val afterSourceOffset = Math.addExact(
+        windowStartUtf16,
+        (tabExpansionMap?.toSourceOffset(localOffset, HitTestAffinity.AFTER)
+          ?: localOffset).toLong(),
+      )
+      val beforeInRange = beforeSourceOffset in rangeStartUtf16..rangeEndUtf16
+      val afterInRange = afterSourceOffset in rangeStartUtf16..rangeEndUtf16
+      if (!beforeInRange && !afterInRange) continue
+
+      val beforeDocumentOffset = if (beforeInRange) {
+        snapshot.offsetAt(
+          TextCoordinate(logicalLine, beforeSourceOffset, TextCoordinateEncoding.UTF16),
+        )
+      } else {
+        null
+      }
+      val afterDocumentOffset = if (afterInRange) {
+        snapshot.offsetAt(
+          TextCoordinate(logicalLine, afterSourceOffset, TextCoordinateEncoding.UTF16),
+        )
+      } else {
+        null
+      }
       if (text.isEmpty()) {
+        val documentOffset = checkNotNull(afterDocumentOffset ?: beforeDocumentOffset)
         result += TextCaretStopLayout(
           offset = documentOffset,
           xPx = origin + horizontalOffsetPx - horizontalScrollPx,
@@ -593,7 +809,7 @@ class TextLayoutEngine(
       } else {
         paragraphDirection
       }
-      val beforeX = if (localOffset > 0) {
+      val beforeX = if (localOffset > 0 && beforeInRange) {
         origin + layout.getHorizontalPosition(
           localOffset,
           beforeDirection == paragraphDirection,
@@ -601,7 +817,7 @@ class TextLayoutEngine(
       } else {
         null
       }
-      val afterX = if (localOffset < text.length) {
+      val afterX = if (localOffset < text.length && afterInRange) {
         origin + layout.getHorizontalPosition(
           localOffset,
           afterDirection == paragraphDirection,
@@ -612,17 +828,24 @@ class TextLayoutEngine(
 
       when {
         beforeX == null && afterX != null -> result += TextCaretStopLayout(
-          documentOffset, afterX, HitTestAffinity.AFTER,
+          checkNotNull(afterDocumentOffset), afterX, HitTestAffinity.AFTER,
         )
         afterX == null && beforeX != null -> result += TextCaretStopLayout(
-          documentOffset, beforeX, HitTestAffinity.BEFORE,
+          checkNotNull(beforeDocumentOffset), beforeX, HitTestAffinity.BEFORE,
         )
         beforeX != null && afterX != null &&
+          beforeDocumentOffset == afterDocumentOffset &&
           kotlin.math.abs(beforeX - afterX) <= CARET_POSITION_EPSILON_PX ->
-          result += TextCaretStopLayout(documentOffset, afterX, HitTestAffinity.AFTER)
+          result += TextCaretStopLayout(
+            checkNotNull(afterDocumentOffset), afterX, HitTestAffinity.AFTER,
+          )
         beforeX != null && afterX != null -> {
-          result += TextCaretStopLayout(documentOffset, beforeX, HitTestAffinity.BEFORE)
-          result += TextCaretStopLayout(documentOffset, afterX, HitTestAffinity.AFTER)
+          result += TextCaretStopLayout(
+            checkNotNull(beforeDocumentOffset), beforeX, HitTestAffinity.BEFORE,
+          )
+          result += TextCaretStopLayout(
+            checkNotNull(afterDocumentOffset), afterX, HitTestAffinity.AFTER,
+          )
         }
       }
     }
