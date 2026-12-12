@@ -1,47 +1,66 @@
 package com.zerostudio.idea.flow.event.core.stream
 
-import com.zerostudio.idea.flow.event.core.api.EventStream
-import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.ChannelResult
-import kotlinx.coroutines.channels.BufferOverflow
+import com.zerostudio.idea.flow.event.core.delivery.BufferPolicy
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.receiveAsFlow
+import java.util.concurrent.CancellationException
 
 /**
- * Bounded work queue. Multiple collectors compete for elements; each element is received by at
- * most one collector. This is not broadcast and is not durable.
+ * A process-local bounded work queue backed by [Channel].
+ *
+ * Unlike [SharedEventStream], values are not broadcast: concurrent collectors of [receiveAsFlow]
+ * compete for elements, and each element is handed to at most one collector. A successful send
+ * means the channel accepted the element, not that a worker completed processing it. There is no
+ * acknowledgement, persistence, retry, or crash recovery.
+ *
+ * The queue uses suspending backpressure exclusively. [trySend] never suspends and reports a
+ * failed [ChannelResult] when the queue is full or closed. Capacity zero is a rendezvous channel:
+ * a send can proceed only when a receiver is ready.
+ *
+ * Closing prevents new sends and allows buffered elements to drain before [receiveAsFlow]
+ * completes. Cancelling discards buffered elements and cancels suspended senders/receivers.
+ * The owner is responsible for closing or cancelling the queue.
  */
 public class ChannelEventStream<T>(
-  capacity: Int = 64,
-  onUndeliveredElement: ((T) -> Unit)? = null,
-) : EventStream<T>, AutoCloseable {
-  private val channel = Channel(
-    capacity = capacity.also {
-      require(it >= 0) { "capacity must be non-negative" }
-      require(it != Channel.UNLIMITED) { "unbounded Channel capacity is not supported" }
-    },
+  public val bufferPolicy: BufferPolicy = BufferPolicy.Bounded,
+) {
+  private val channel: Channel<T> = Channel(
+    capacity = bufferPolicy.capacity,
     onBufferOverflow = BufferOverflow.SUSPEND,
-    onUndeliveredElement = onUndeliveredElement,
   )
 
-  /** Competing consumers share this receive queue. */
-  override val flow = channel.receiveAsFlow()
+  /** Cold collection boundary over the shared channel; multiple collectors compete for elements. */
+  public val flow: Flow<T> = channel.receiveAsFlow()
 
+  /** Sends one element, suspending until capacity or a receiver is available. */
   public suspend fun send(value: T) {
     channel.send(value)
   }
 
+  /** Attempts to enqueue one element without suspension. */
   public fun trySend(value: T): ChannelResult<Unit> = channel.trySend(value)
 
-  /** Closes the queue; buffered elements remain available to receivers. */
+  /**
+   * Closes the send side. Buffered values remain available to receivers.
+   *
+   * Returns true only for the call that transitions the channel from open to closed.
+   */
   public fun close(cause: Throwable? = null): Boolean = channel.close(cause)
 
-  /** Cancels the queue and invokes onUndeliveredElement for elements not delivered. */
+  /**
+   * Cancels the queue and discards buffered values.
+   *
+   * Unlike [close], cancellation does not allow buffered work to drain.
+   */
   public fun cancel(cause: CancellationException? = null) {
     channel.cancel(cause)
   }
 
-  override fun close() {
-    channel.close()
+  /** Registers the single close handler supported by the underlying Channel. */
+  public fun invokeOnClose(handler: (cause: Throwable?) -> Unit) {
+    channel.invokeOnClose(handler)
   }
 }

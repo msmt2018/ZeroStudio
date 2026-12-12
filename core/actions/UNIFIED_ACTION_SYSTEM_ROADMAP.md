@@ -294,7 +294,7 @@
 - `ActionDropdownMenu`：支持分组、Header、Separator、内联展开子菜单、禁用状态、动态分页 continuation、指针偏移定位和执行后关闭。
 - `RadioMenu`：新增独立单选模板入口；要求可见 Dropdown Action 使用 `RADIO_MENU_ITEM`、声明非空 `ActionGroupId`，并保证每个独立组恰好一个 checked Action；选择状态仍由 Host 提交，执行后关闭。配套 instrumentation 源码覆盖多组独立选择、语义、dispatch/dismiss 与无效分组拒绝。
 - `NestedMenu`：新增 drill-down 级联菜单入口；单层面板逐级导航，维护稳定 NodeId 路径，受 `maximumDepth`（1–8）约束；提供菜单内 Back row、Compose BackHandler 和 Escape/Back/Backspace 键盘返回，Revision 变化重置路径；Action dispatch 和动态分页仍归 Host。配套 instrumentation 覆盖逐级进入/返回、最大深度与参数边界。
-- Core Shortcut 契约：新增平台无关的 `Shortcut` / `ShortcutStroke` / `ShortcutKey` / `ShortcutModifier` 和层级 `ShortcutScope`；支持 1–4 段按键序列、不可变 modifier/stroke 集合、优先级、多备选绑定及作用域祖先/后代冲突判定；`ActionDefinition.shortcuts` 统一保存并按优先级排序，且与 `supportsShortcut` 能力约束一致。JVM 测试覆盖作用域、不可变性、序列边界、冲突范围和 Action Definition。`ShortcutRegistry` 已提供原子注册、作用域冲突拒绝、不可变快照、活动作用域解析、generation-safe 幂等注销和 close；`ShortcutConflict` 提供结构化冲突报告。平台键事件到 ActionDispatcher 的宿主分派仍未实现。
+- Core Shortcut 契约：新增平台无关的 `Shortcut` / `ShortcutStroke` / `ShortcutKey` / `ShortcutModifier` 和层级 `ShortcutScope`；支持 1–4 段按键序列、不可变 modifier/stroke 集合、优先级、多备选绑定及作用域祖先/后代冲突判定；`ActionDefinition.shortcuts` 统一保存并按优先级排序，且与 `supportsShortcut` 能力约束一致。JVM 测试覆盖作用域、不可变性、序列边界、冲突范围和 Action Definition。`ShortcutRegistry` 已提供原子注册、作用域冲突拒绝、不可变快照、活动作用域解析、generation-safe 幂等注销和 close；`ShortcutConflict` 提供结构化冲突报告。新增 `ShortcutSequenceResolver`，基于不可变快照区分完整匹配、严格前缀、完整键与更长序列并存时的延迟回退，以及异常重复精确匹配；候选按作用域深度、优先级和稳定 ID 排序。平台键事件捕获、超时状态持有及 ActionDispatcher 的宿主分派仍未实现。
 - `IconTextMenu`：新增独立正式模板入口，复用 Action Dropdown renderer；图标、标题、辅助文本、状态/徽标仍由既有 Action 模型渲染；快捷键从 `ActionDefinition.shortcuts` 读取，显示最高优先级绑定，支持 Android/Windows/Linux/Apple 修饰键标签，并写入行的无障碍描述；不在 Renderer 内执行快捷键或变更业务状态。配套 instrumentation 覆盖优先级、平台标签和 Action dispatch。
 - `ActionCommandPalette`：基于已解析快照做本地多词搜索，纳入 title/subtitle/description/keywords，按优先级排序，按 context/tree/registry/provider revision 失效，并限制返回条数。
 - `ActionInvoker`：为 Compose host 提供统一 Dispatcher 入口，要求显式 TaskOwner、Context supplier、参数、执行与并发策略；Renderer 不直接调用 Handler。
@@ -312,14 +312,15 @@
 
 ### Phase 8 — Feature Provider 迁移状态
 
-Core 中存在 `EditorTextClipboardActionProvider` 及其 JVM 测试源码，覆盖 Copy/Cut/Paste 的 ActionDefinition、Handler、Context 能力判断和注入式 Gateway 契约。这只证明 Core Provider 代码已存在，不代表编辑器业务迁移已完成。
+Core 中现有 `EditorTextClipboardActionProvider`（Copy/Cut/Paste）和本轮新增的 `EditorSelectionActionProvider`（Select All/Clear Selection），均采用不可变 ActionDefinition、Context revision、能力快照与注入式 Gateway；Selection Provider 配套 JVM 测试源码已添加，待当前 HEAD 的 CI 执行。这些源码只代表 Provider 层推进，不代表编辑器业务迁移已完成。
 
 - 当前没有已确认、仍在使用的 Editor Host 可以承接该 Gateway；已废弃的历史 Editor Host 不属于当前开发目标，不得继续向其增加 Runtime、UI 或适配代码。
 - `DispatchedActionSelectionToolbar` 是 Compose Renderer 的通用 StateFlow/回调绑定组件；其存在不代表它已接入实际 Editor 页面。
+- 本轮未修改已废弃的 `editor/impl`，未新增旧 Actions 兼容层；Selection Provider 仅依赖 Core 的 `ActionContext` 和宿主 Gateway。
 - 旧 Copy/Cut/Paste Actions、旧注册点和调用方仍需在确认当前有效 Editor Host 后，直接迁移到新 Provider/Dispatcher/Renderer，并在新链路通过回归后删除旧源码。
 - 不得为旧 Actions 新建 Adapter、Facade 或兼容桥；不得把旧 ActionData/BaseEditorAction 包装进 Gateway。
 
-**阶段判定：** Phase 8 的业务迁移尚未进入可验收状态。Core Provider 作为已存在的代码资产单独记录，不将其计为完成的 Feature Migration。
+**阶段判定：** Phase 8 的 Editor 基础动作已推进到 Core Provider 源码层，但业务迁移仍未进入可验收状态。没有实际 Editor Host 接入、旧调用方迁移和端到端回归证据，不得将其计为完成的 Feature Migration。
 
 ### 尚未完成阶段及边界
 

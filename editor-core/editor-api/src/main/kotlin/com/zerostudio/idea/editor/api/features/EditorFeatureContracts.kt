@@ -436,12 +436,12 @@ class WorkspaceEdit(
   resourceOperations: List<WorkspaceResourceOperation> = emptyList(),
   annotationDescriptions: Map<String, String> = emptyMap(),
 ) {
-  val expectedVersions: Map<DocumentId, DocumentVersion> = immutableMap(expectedVersions)
-  val edits: Map<DocumentId, List<RangeReplacement>> = immutableMap(
-    edits.mapValuesTo(LinkedHashMap()) { (_, replacements) -> immutableList(replacements) },
+  val expectedVersions: Map<DocumentId, DocumentVersion> = immutableFeatureMap(expectedVersions)
+  val edits: Map<DocumentId, List<RangeReplacement>> = immutableFeatureMap(
+    edits.mapValuesTo(LinkedHashMap()) { (_, replacements) -> immutableFeatureList(replacements) },
   )
-  val resourceOperations: List<WorkspaceResourceOperation> = immutableList(resourceOperations)
-  val annotationDescriptions: Map<String, String> = immutableMap(annotationDescriptions)
+  val resourceOperations: List<WorkspaceResourceOperation> = immutableFeatureList(resourceOperations)
+  val annotationDescriptions: Map<String, String> = immutableFeatureMap(annotationDescriptions)
 
   init {
     require(title.isNotBlank()) { "Workspace edit title must not be blank" }
@@ -535,9 +535,9 @@ class WorkspaceEditPreview(
   val changeCount: Int,
   warnings: List<String> = emptyList(),
 ) {
-  val affectedDocuments: Set<DocumentId> = immutableSet(affectedDocuments)
-  val affectedResources: Set<String> = immutableSet(affectedResources)
-  val warnings: List<String> = immutableList(warnings)
+  val affectedDocuments: Set<DocumentId> = immutableFeatureSet(affectedDocuments)
+  val affectedResources: Set<String> = immutableFeatureSet(affectedResources)
+  val warnings: List<String> = immutableFeatureList(warnings)
 
   init {
     require(title.isNotBlank()) { "Workspace edit preview title must not be blank" }
@@ -578,7 +578,7 @@ class WorkspaceEditPreview(
 }
 sealed interface WorkspaceEditApplyResult {
   class Applied(resultingVersions: Map<DocumentId, DocumentVersion>) : WorkspaceEditApplyResult {
-    val resultingVersions: Map<DocumentId, DocumentVersion> = immutableMap(resultingVersions)
+    val resultingVersions: Map<DocumentId, DocumentVersion> = immutableFeatureMap(resultingVersions)
 
     operator fun component1(): Map<DocumentId, DocumentVersion> = resultingVersions
     fun copy(resultingVersions: Map<DocumentId, DocumentVersion> = this.resultingVersions): Applied =
@@ -590,7 +590,7 @@ sealed interface WorkspaceEditApplyResult {
   class VersionConflict(
     conflicts: Map<DocumentId, Pair<DocumentVersion, DocumentVersion>>,
   ) : WorkspaceEditApplyResult {
-    val conflicts: Map<DocumentId, Pair<DocumentVersion, DocumentVersion>> = immutableMap(conflicts)
+    val conflicts: Map<DocumentId, Pair<DocumentVersion, DocumentVersion>> = immutableFeatureMap(conflicts)
 
     operator fun component1(): Map<DocumentId, Pair<DocumentVersion, DocumentVersion>> = conflicts
     fun copy(
@@ -631,8 +631,8 @@ class RefactoringPreview(
   warnings: List<String> = emptyList(),
   val confidence: Float? = null,
 ) {
-  val affectedDocuments: Set<DocumentId> = immutableSet(affectedDocuments)
-  val warnings: List<String> = immutableList(warnings)
+  val affectedDocuments: Set<DocumentId> = immutableFeatureSet(affectedDocuments)
+  val warnings: List<String> = immutableFeatureList(warnings)
 
   init {
     require(title.isNotBlank()) { "Refactoring preview title must not be blank" }
@@ -940,7 +940,7 @@ interface CodeLensProvider {
 private fun <T> immutableFeatureList(values: List<T>): List<T> =
   Collections.unmodifiableList(ArrayList(values))
 
-private fun immutableFeatureMap(values: Map<String, String>): Map<String, String> =
+private fun <K, V> immutableFeatureMap(values: Map<K, V>): Map<K, V> =
   Collections.unmodifiableMap(LinkedHashMap(values))
 
 private fun <T> immutableFeatureSet(values: Set<T>): Set<T> =

@@ -1,4 +1,4 @@
-name: Editor Core API Validation
+name: Editor Core and Flow Event Validation
 
 on:
   push:
@@ -6,6 +6,7 @@ on:
       - main
     paths:
       - "editor-core/**"
+      - "flow-event/**"
       - "settings.gradle.kts"
       - "gradle/libs.versions.toml"
       - "composite-builds/build-logic/**"
@@ -15,6 +16,7 @@ on:
       - main
     paths:
       - "editor-core/**"
+      - "flow-event/**"
       - "settings.gradle.kts"
       - "gradle/libs.versions.toml"
       - "composite-builds/build-logic/**"
@@ -29,13 +31,13 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  editor-api:
+  editor-core:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     env:
       NDK_VERSION: "29.0.14206865"
       ZEROSTUDIO_SKIP_NYX: "true"
-      GRADLE_OPTS: "-Dorg.gradle.jvmargs=-Xmx4g\ -XX:MaxMetaspaceSize=1g -Dorg.gradle.daemon=false"
+      GRADLE_OPTS: "-Dorg.gradle.jvmargs=-Xmx4g\\ -XX:MaxMetaspaceSize=1g -Dorg.gradle.daemon=false"
 
     steps:
       - name: Checkout repository
@@ -62,10 +64,14 @@ jobs:
           test -f "$ANDROID_HOME/platforms/android-37.1/android.jar"
           test -f "$ANDROID_HOME/ndk/$NDK_VERSION/source.properties"
 
-      - name: Run editor API and LSP4J verification
+      - name: Run Flow Event and Editor Core verification
         run: |
           chmod +x ./gradlew
           ./gradlew --no-daemon --stacktrace \
+            :flow-event:flow-event-core:test \
+            :flow-event:flow-event-core:check \
+            :editor-core:editor-event:compileDebugKotlin \
+            :editor-core:editor-event:testDebugUnitTest \
             :editor-core:editor-api:testDebugUnitTest \
             :editor-core:editor-compose:testDebugUnitTest \
             :editor-core:sora-editor:testDebugUnitTest \
@@ -73,11 +79,16 @@ jobs:
             :editor-core:document-model:testDebugUnitTest \
             :editor-core:document-storage:testDebugUnitTest \
             :editor-core:document-paging:testDebugUnitTest \
+            :editor-core:paged-document-engine:testDebugUnitTest \
             :editor-core:editor-lsp-model:testDebugUnitTest \
             :editor-core:editor-lsp-client:testDebugUnitTest \
             :editor-core:editor-lsp-model:compileDebugKotlin \
             :editor-core:editor-lsp-client:compileDebugKotlin \
             :editor-core:editor-lsp:compileDebugKotlin \
+            :editor-core:document-model:compileDebugKotlin \
+            :editor-core:document-storage:compileDebugKotlin \
+            :editor-core:document-paging:compileDebugKotlin \
+            :editor-core:paged-document-engine:compileDebugKotlin \
             :editor-core:editor-analysis:compileDebugKotlin \
             :editor-core:sora-editor:compileDebugKotlin \
             :editor-core:editor-compose:compileDebugKotlin

@@ -1,6 +1,6 @@
 # editor-core implementation inventory and progress
 
-> Scope note: this file is an architecture/acceptance checklist, not a current repository-wide source inventory or build report. Only the `editor-api` entry below was refreshed during the duplicate-source cleanup. Do not treat older module-presence assumptions as current evidence; inspect each module's current `src/main` and tests before assigning implementation status.
+> Scope note: this file is an architecture/acceptance checklist, not a current repository-wide build report. Use the comprehensive source-file map and current Git Tree for physical source inventory. A source entry records implementation presence only; it does not imply wiring, compilation, tests, device validation or performance acceptance.
 
 ## Canonical editor API
 
@@ -77,26 +77,37 @@ Focused tests added: `DocumentLifecycleContractTest` and `DocumentFragmentContra
 **Validation:** source review only. No Gradle test result is claimed until `:editor-core:editor-api:testDebugUnitTest` runs on this exact branch head.
 
 
-## PR #615 lifecycle / fragment contract reconciliation — 2026-12-12
 
-**Branch:** `feat/editor-api-p1-lifecycle-fragment-contracts`  
-**HEAD:** `ef8aca6886b98eb7bae5f6ce49b7229003e2e98a`  
-**PR:** Draft #615; base `main`; not merged.
+## PR #615 lifecycle / fragment contracts — merged
 
-### Reconciled status
+**PR:** [#615](https://github.com/msmt2018/ZeroStudio/pull/615)  
+**Merge commit:** `19cdbb82df9246a9945bbd0540ed519af0a0e12a`  
+**Status:** merged into `main`.
 
-| Item | Status | Evidence / boundary |
-|---|---|---|
-| `document/DocumentLifecycle.kt` | API complete | Open/save/save-as/reload/external change policies, ownership and cancellation contracts |
-| `document/DocumentFragmentServer.kt` | API complete | Immutable contiguous windows, progress/completeness and lease/cache lifecycle contracts |
-| `document/EditorDocument.kt` | API complete | Snapshot, transaction, listener ordering and exact-version save contracts |
-| `DocumentLifecycleContractTest.kt` | TEST source complete; execution blocked | New JUnit source exists; CI did not reach test task |
-| `DocumentFragmentContractTest.kt` | TEST source complete; execution blocked | New JUnit source exists; CI did not reach test task |
-| Gradle compile / unit tests | FAILED / not verified | Run #709 fails at editor-api Kotlin compile before tests |
-| Piece Tree owner / paging / streaming IO / 100 MiB acceptance | NOT IMPLEMENTED by this PR | Remain owned by document-storage, document-model, document-paging and document-io |
+The merged change strengthens the public API contracts in:
 
-### CI failure details
+- `editor-api/document/DocumentLifecycle.kt`
+- `editor-api/document/DocumentFragmentServer.kt`
+- `editor-api/document/EditorDocument.kt`
 
-GitHub Actions **Editor Core API Validation #709** (Run ID `48868035211`) completed with failure. JDK 21, Gradle 9.6 and Android SDK setup succeeded. The failing task is `:editor-core:editor-api:compileDebugKotlin`; Kotlin reports unresolved `immutableMap`, `immutableList` and `immutableSet` references in `features/EditorFeatureContracts.kt` (around lines 439–635). This file is not among PR #615's changed files. The added lifecycle and fragment test classes were not executed. Treat this as a compile blocker in the PR merge tree and rerun all validation after the helper issue is fixed.
+It also adds `DocumentLifecycleContractTest` and `DocumentFragmentContractTest`. These tests exist in source; they were not executed by the PR's failed validation run.
 
-No PR review submissions or inline review threads were returned. Keep PR #615 in Draft; do not mark BUILD or UNIT_TEST as passed.
+**Historical CI result:** Actions Run #709 failed at `:editor-core:editor-api:compileDebugKotlin` because `EditorFeatureContracts.kt` referenced unresolved `immutableMap`, `immutableList` and `immutableSet` symbols. The new lifecycle/fragment tests were not reached. The merge must not be interpreted as a successful build or test result.
+
+## Document model — coordinate and revision foundation
+
+**Branch:** `feat/document-model-coordinate-bridge`  
+**PR:** [#616](https://github.com/msmt2018/ZeroStudio/pull/616), draft, base `main`.  
+**Branch creation base:** `928c05912d364185c7e74e0cf035f2355bdfc3ec`.
+
+Production sources added:
+
+- `document-model/DocumentCoordinateBridge.kt`: version-bound bidirectional conversion between canonical UTF-8 byte offsets and Piece Tree UTF-16 offsets, plus explicit UTF-8/16/32 line-column conversion. Scalar, surrogate-pair, CRLF and stale-index checks delegate to the Piece Tree coordinate index.
+- `document-model/DocumentRevisionState.kt`: immutable document revision, generation, savepoint and external-change state transitions. Savepoints use opaque HistoryPosition identities rather than document versions, so undo/redo can return to a saved state; older asynchronous save completions cannot move the savepoint backwards; stale external observations/acknowledgements cannot overwrite newer state; reload advances the logical version.
+
+Tests added:
+
+- `DocumentCoordinateBridgeTest.kt`: UTF-8/16/32 conversion, supplementary scalars, CRLF boundaries, stale index and constructor-version mismatch.
+- `DocumentRevisionStateTest.kt`: commit/savepoint behavior, out-of-order save completion, external observation ordering, stale acknowledgement and reload version progression.
+
+**Validation:** source and test files have been added to the branch. No Gradle compile or unit-test result has been obtained for this exact branch head. Do not mark BUILD or UNIT_TEST as passed until `:editor-core:document-model:testDebugUnitTest` and `:editor-core:document-model:compileDebugKotlin` complete successfully.

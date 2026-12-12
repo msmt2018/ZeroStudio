@@ -422,3 +422,37 @@ DocumentSnapshot → StreamingEncoder → Atomic/Provider Output
 ---
 
 结论：先完成 A0-A3 的数据正确性和大文件底座，再建设输入/布局/呈现和语言索引。不能以快速铺满空 Kotlin 文件代替真实实现；每个模块都必须按职责实现、测试和集成。
+
+
+## 13. Paged Document Engine（架构扩展）
+
+原 26 个模块计划中，`:document-paging` 是唯一 page index/cache/fragment lease 所有者。为分离“页面缓存机制”和“分页会话运行时编排”，新增 `:editor-core:paged-document-engine`。这是显式架构扩展，不改变原模块职责，不允许第二份缓存或文本存储。
+
+### 职责
+
+- 单文档分页会话生命周期、状态机、generation fencing。
+- 对 immutable DocumentSnapshot 发起 bounded window demand。
+- 可见范围/overscan/preload 需求协调、请求去重、优先级和取消。
+- 编辑版本变化后的页面失效与 stale completion 拒绝。
+- 向 viewport/layout/search/parser 提供版本固定的有界窗口。
+
+### 关键边界
+
+- Piece Tree 仍是唯一逻辑文本权威存储。
+- document-paging 是唯一 page index/cache/lease/eviction/budget owner。
+- PDE 只协调，不缓存第二份页面文本，不直接修改 Piece Tree。
+- document-model 负责 EditorDocument、版本、事务和历史。
+- document-io 负责源文件、流式解码/编码、BOM/EOL、无损字节和原子保存。
+- 64 位全局坐标使用 UTF-8 byte offset Long；Piece Tree UTF-16 Int 仅在显式 mapper 内部使用。
+- 当前 Piece Tree 的低驻留 source-backed backing 尚未完成，因此不能仅凭 PDE 模块存在就宣称 100 MiB bounded-memory 已达成。
+
+### 交付计划与地图
+
+详细设计、Data Structures、Algorithms、虚拟分页机制、状态机、分页文本/长行处理、缓存预算、故障模型、100 MiB 验收、源码地图和测试地图统一维护在：
+
+- `docs/Development-Plan/editor/paged-document-engine/PAGED_DOCUMENT_ENGINE_ARCHITECTURE.md`
+- `PAGED_DOCUMENT_ENGINE_DEVELOPMENT_PLAN.md`
+- `PAGED_DOCUMENT_ENGINE_SOURCE_FILE_MAP.md`
+- `PAGED_DOCUMENT_ENGINE_TEST_SOURCE_FILE_MAP.md`
+
+当前仅完成 PDE-0 的 Android library module、状态模型、generation-fenced 状态机和单元测试源码。后续按 PDE-1 至 PDE-8 交付，不提前标记 WIRED / BUILD / UNIT_TEST / DEVICE / PERF。

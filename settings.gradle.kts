@@ -199,6 +199,7 @@ include(
     ":editor-core:editor-search",
     ":editor-core:editor-treesitter",
     ":editor-core:editor-viewport",
+    ":editor-core:paged-document-engine",
     ":editor-core:piecetable",
     ":editor-core:sora-editor",
 
@@ -209,6 +210,7 @@ include(
     ":event:eventbus",
     ":event:eventbus-android",
     ":event:eventbus-events",
+    ":flow-event:flow-event-core",
 
     ":flow-event:flow-event-core",
 

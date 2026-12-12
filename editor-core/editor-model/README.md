@@ -1,13 +1,14 @@
 # editor-model
 
-Editor session/state/configuration, selection and caret models, command metadata and presentation-independent editor state.
+Runtime implementations for editor-session state, cursor/selection state, pane state and presenter-independent editor configuration belong in this module.
 
-## Status
+Document revision, transaction, dirty/savepoint and Piece Tree coordinate ownership belong to `:editor-core:document-model`; they must not be duplicated here. The stable public contracts remain in `:editor-core:editor-api`.
 
-Android Library module scaffold. Public APIs, implementation sources, dependency edges and tests will be introduced during the corresponding source-migration phase. This module intentionally has no placeholder runtime API and does not duplicate code from existing modules.
+## Implementation boundary
 
-## Constraints
+- Consume `:editor-core:editor-api` contracts; do not redefine public document or session DTOs.
+- Do not own a second text buffer or Piece Tree instance.
+- Do not place Compose UI, Sora engine internals, LSP transport or storage-provider I/O here.
+- Session state must remain version-consistent with its referenced document and publish immutable snapshots.
 
-- Keep document offsets and versions consistent with the shared editor document model.
-- Do not perform unbounded whole-file allocations or blocking I/O on the main thread.
-- Preserve upstream license and provenance notices for migrated code.
+The document revision primitives were moved to `:editor-core:document-model` to match the comprehensive source map. This module remains reserved for editor-session runtime implementation.
