@@ -1,7 +1,7 @@
 # ZeroStudio Flow Event — 全场景开发计划与源码地图
 
 > 状态：实施中（P0 审计未关闭；P1 Core 尚未完成验收）
-> 最新实施记录（2026-12-12，PR #597 当前开发分支）：已按源码地图落地 dispatch、error、util 三层。最新一轮新增 `util/EventValidation.kt`、`util/FlowExtensions.kt`，扩展 `internal/InMemoryEventBus.kt` 统一校验入口，并新增 `util/FlowExtensionsTest.kt`。Core Verification 最新 run #283（head `dcf693d`）已创建，等待执行结果；文件存在不代表 CI/压力验收通过。PR #597 保持 open；P1 仍未完成，不迁移业务。
+> 最新实施记录（2026-12-12，PR #597 当前开发分支）：已按源码地图落地 dispatch、error、util 三层。最新一轮新增 `util/EventValidation.kt`、`util/FlowExtensions.kt`，扩展 `internal/InMemoryEventBus.kt` 统一校验入口，并新增 `util/FlowExtensionsTest.kt`。Core Verification 最新 run #287（head `7260e45`）已进入 Checkout，等待 Gradle 检查结果；文件存在不代表 CI/压力验收通过。PR #597 保持 open；P1 仍未完成，不迁移业务。
 > 目标：为 ZeroStudio 建立统一、强类型、可组合、可观测、可测试的 Kotlin Flow 事件基础设施，覆盖 IDE 当前业务与未来扩展场景。
 > 约束：简单场景保持简单；复杂场景按需引入隔离、背压、顺序、持久化和恢复能力。事件系统不替代 UI 回调、Repository、数据库事务、任务执行器或 IPC。
 
