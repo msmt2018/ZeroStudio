@@ -105,6 +105,22 @@ class EditorDrawFrameAssemblerTest {
   }
 
   @Test
+  fun rejectsLayoutFromAnotherDocumentEvenWhenVersionMatches() {
+    val snapshot = AsciiSnapshot("abc")
+    val foreignLayout = layout(
+      snapshot.version,
+      range(0, 3),
+      listOf(row(0, 0, 3, 0f, 20f, 15f, run(0, 3, 0f, 18f, 15f))),
+      documentId = DocumentId("different-document"),
+    )
+
+    assertThrows(IllegalArgumentException::class.java) {
+      runBlocking { assembler.assemble(snapshot, foreignLayout, style(), 2L) }
+    }
+    assertTrue(snapshot.readRanges.isEmpty())
+  }
+
+  @Test
   fun rejectsStaleLayoutBeforeReadingDocumentText() {
     val snapshot = AsciiSnapshot("abc")
     val staleLayout = layout(
@@ -185,6 +201,7 @@ class EditorDrawFrameAssemblerTest {
     version: DocumentVersion,
     visibleRange: TextRange,
     rows: List<VisualLineLayout>,
+    documentId: DocumentId = DocumentId("draw-frame-assembler-test"),
   ) = EditorLayoutSnapshot(
     documentVersion = version,
     visibleRange = visibleRange,
@@ -193,6 +210,7 @@ class EditorDrawFrameAssemblerTest {
     contentHeightPx = 40f,
     hasMoreAbove = false,
     hasMoreBelow = false,
+    documentId = documentId,
   )
 
   private fun row(
