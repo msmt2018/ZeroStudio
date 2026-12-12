@@ -338,13 +338,14 @@ public class InMemoryEventBus(
     if (stream.closedSignal.isCompleted) return false
 
     return coroutineScope {
+      if (stream.closedSignal.isCompleted) return@coroutineScope false
       val emission = async(start = CoroutineStart.UNDISPATCHED) {
         stream.events.emit(envelope)
       }
       select {
         stream.closedSignal.onAwait {
           emission.cancelAndJoin()
-          false
+          emission.isCompleted && !emission.isCancelled
         }
         emission.onAwait {
           true
