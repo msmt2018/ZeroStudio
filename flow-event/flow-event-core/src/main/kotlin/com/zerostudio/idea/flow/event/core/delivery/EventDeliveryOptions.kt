@@ -9,7 +9,7 @@ package com.zerostudio.idea.flow.event.core.delivery
  *
  * [bufferCapacity] is the bounded capacity beyond [replay] for broadcast backends, or queue
  * capacity for work queues. State streams do not use a queue capacity. [replay] is meaningful
- * only for broadcast backends.
+ * only for broadcast backends; the state topology reserves one current-value slot.
  */
 public data class EventDeliveryOptions(
   public val mode: DeliveryMode = DeliveryMode.BROADCAST,
@@ -40,11 +40,18 @@ public data class EventDeliveryOptions(
     require(reliability != ReliabilityLevel.STATE || mode == DeliveryMode.STATE) {
       "STATE reliability requires STATE delivery mode"
     }
+    require(mode != DeliveryMode.STATE || bufferCapacity == 0) {
+      "STATE mode does not have a queue buffer capacity"
+    }
+    require(mode != DeliveryMode.STATE || replay == STATE_REPLAY_CAPACITY) {
+      "STATE mode represents exactly one current value"
+    }
   }
 
   public companion object {
     public const val DEFAULT_BUFFER_CAPACITY: Int = 64
     public const val DEFAULT_REPLAY: Int = 0
+    public const val STATE_REPLAY_CAPACITY: Int = 1
 
     /** Options for shared broadcast with bounded capacity and suspending producers. */
     public val Broadcast: EventDeliveryOptions = EventDeliveryOptions()
@@ -61,7 +68,7 @@ public data class EventDeliveryOptions(
         overflow = OverflowPolicy.CONFLATE,
         backpressure = BackpressurePolicy.NONE,
         bufferCapacity = 0,
-        replay = 1,
+        replay = STATE_REPLAY_CAPACITY,
       )
   }
 }
