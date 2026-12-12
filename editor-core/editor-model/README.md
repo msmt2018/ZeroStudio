@@ -1,16 +1,14 @@
 # editor-model
 
-Production document revision and savepoint bookkeeping primitives for the Editor Core document owner. The module consumes canonical `editor-api` identities and versions and does not create a second text store.
+Runtime implementations for editor-session state, cursor/selection state, pane state and presenter-independent editor configuration belong in this module.
 
-## Implemented sources
+Document revision, transaction, dirty/savepoint and Piece Tree coordinate ownership belong to `:editor-core:document-model`; they must not be duplicated here. The stable public contracts remain in `:editor-core:editor-api`.
 
-- `DocumentRevisionState.kt`: immutable per-document revision snapshot, lifecycle generation guard, dirty projection and monotonic external revision.
-- `DocumentDirtyTracker.kt`: serialized revision/savepoint bookkeeping that records the exact version persisted by an asynchronous save and rejects stale out-of-order completions.
+## Implementation boundary
 
-## Ownership and integration boundaries
+- Consume `:editor-core:editor-api` contracts; do not redefine public document or session DTOs.
+- Do not own a second text buffer or Piece Tree instance.
+- Do not place Compose UI, Sora engine internals, LSP transport or storage-provider I/O here.
+- Session state must remain version-consistent with its referenced document and publish immutable snapshots.
 
-These primitives are intended to be owned by the forthcoming document-model transaction coordinator. They are not yet wired to `PieceTreeEditorDocument`, `EditorDocument.apply`, save handlers or session StateFlow. The coordinator must serialize calls and fence callbacks by document generation across reload/close/reopen. They do not own text, snapshots, transactions or I/O.
-
-## Validation
-
-`DocumentDirtyTrackerTest.kt` covers commit-to-dirty behavior, exact-version save completion, late/out-of-order saves and replacement baselines. Test execution/build status is reported separately; test source alone is not evidence of passing validation.
+The document revision primitives were moved to `:editor-core:document-model` to match the comprehensive source map. This module remains reserved for editor-session runtime implementation.
