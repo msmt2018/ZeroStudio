@@ -1,7 +1,7 @@
 # ZeroStudio Flow Event — 全场景开发计划与源码地图
 
 > 状态：实施中（P0 审计未关闭；P1 Core 尚未完成验收）
-> 最新实施记录（2026-12-12，PR #597 最新代码提交 `a125bf53a7bd45529255c721960a4c3e3256e109`）：本轮按源码地图新增 `dispatch/EventDispatcher.kt`、`EventDispatchers.kt`、`EventDispatchResult.kt`，并新增 `dispatch/EventDispatchersTest.kt`。Dispatcher 仅控制 handler 并发，不切换调用者 CoroutineContext、不创建脱离结构化并发的后台 Job；sequential 保证同一 dispatcher 实例串行执行，concurrent 使用 Semaphore 限制最大并发；普通 handler Exception 显式返回失败结果，CancellationException 原样传播，Error 不吞噬。测试覆盖成功、异常、permit 释放、取消、Error 传播和并发上限。提交 `5b4c77c` 的 Core Verification #262 已进入 pending；后续文档/清理提交的最终 head 仍需确认 CI。源码地图 `[x]` 表示文件存在，不代表验收通过。PR #597 保持 open；P1 仍未完成，不迁移业务。
+> 最新实施记录（2026-12-12，PR #597 最新实现提交 `663c9c4850def8142062c36f7543c40337c89af0`）：本轮按源码地图新增 `dispatch/EventDispatcher.kt`、`EventDispatchers.kt`、`EventDispatchResult.kt`，并新增 `dispatch/EventDispatchersTest.kt`。Dispatcher 仅控制 handler 并发，不切换调用者 CoroutineContext、不创建脱离结构化并发的后台 Job；每个 dispatcher 实例独立维护 Semaphore，sequential 在该实例内串行执行，concurrent 限制该实例最大并发；普通 handler Exception 显式返回失败结果，CancellationException 原样传播，Error 不吞噬。测试覆盖成功、异常、permit 释放、取消、Error 传播、并发上限和单并发串行。Core Verification #262 曾在连续推送时被取消（Checkout/JDK setup 尚未执行）；最新 head 仍待 CI。源码地图 `[x]` 表示文件存在，不代表验收通过。PR #597 保持 open；P1 仍未完成，不迁移业务。
 > 目标：为 ZeroStudio 建立统一、强类型、可组合、可观测、可测试的 Kotlin Flow 事件基础设施，覆盖 IDE 当前业务与未来扩展场景。
 > 约束：简单场景保持简单；复杂场景按需引入隔离、背压、顺序、持久化和恢复能力。事件系统不替代 UI 回调、Repository、数据库事务、任务执行器或 IPC。
 
