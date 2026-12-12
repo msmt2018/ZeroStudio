@@ -19,7 +19,7 @@ public object EventValidation {
     event: T?,
   ) {
     require(topic.id.isNotBlank()) { "Topic id must not be blank" }
-    require(topic.schemaVersion > 0) { "Topic schemaVersion must be positive" }
+    require(topic.schema version > 0) { "Topic schema version must be positive" }
     require(event != null) { "Event payload must not be null for topic '${topic.id}'" }
     require(topic.eventClass.isInstance(event)) {
       "Payload class ${event.javaClass.name} does not match topic '${topic.id}' " +
@@ -33,10 +33,10 @@ public object EventValidation {
     metadata: EventMetadata,
   ) {
     require(topic.id.isNotBlank()) { "Topic id must not be blank" }
-    require(topic.schemaVersion > 0) { "Topic schemaVersion must be positive" }
-    require(metadata.schemaVersion == topic.schemaVersion) {
-      "Metadata schemaVersion ${metadata.schemaVersion} does not match topic '${topic.id}' " +
-        "schemaVersion ${topic.schemaVersion}"
+    require(topic.schema version > 0) { "Topic schema version must be positive" }
+    require(metadata.schema version == topic.schema version) {
+      "Metadata schema version ${metadata.schema version} does not match topic '${topic.id}' " +
+        "schema version ${topic.schema version}"
     }
   }
 
