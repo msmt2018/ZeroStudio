@@ -30,7 +30,7 @@ class AndroidEditorClipboardPortTest {
     val text = "ZeroStudio clipboard\nUTF-8: 😀"
     port.writePlainText(text)
 
-    assertEquals(text, port.readPlainText())
+    assertEquals(text, port.readPlainText(512 * 1024))
     assertEquals(AndroidEditorClipboardPort.DEFAULT_CLIP_LABEL, manager.primaryClipDescription.label)
   }
 
