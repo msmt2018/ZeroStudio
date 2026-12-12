@@ -49,7 +49,7 @@ fun NestedMenu(
     header: (@Composable ColumnScope.() -> Unit)? = null,
     footer: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
-    require(maximumDepth in 1..8) { "maximumDepth must be between 1 and 8" }
+    validateNestedMenuMaximumDepth(maximumDepth)
 
     val path = remember(snapshot.treeId, snapshot.contextId, snapshot.contextRevision,
         snapshot.treeRevision, snapshot.registryVersion, snapshot.dynamicGroupRegistryVersion,
@@ -174,4 +174,9 @@ private fun findSubmenu(nodes: List<ResolvedActionTreeNode>, id: ActionNodeId): 
         }
     }
     return null
+}
+
+/** Validates the public maximum-depth contract independently of Composition. */
+internal fun validateNestedMenuMaximumDepth(maximumDepth: Int) {
+    require(maximumDepth in 1..8) { "maximumDepth must be between 1 and 8" }
 }
