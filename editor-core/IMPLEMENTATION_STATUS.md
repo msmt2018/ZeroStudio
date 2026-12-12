@@ -1,3 +1,6 @@
+> **AUTHORITATIVE MAIN UPDATE — 2026-12-12**  
+> 当前 main HEAD 审计与 11 模块物理源码清单见 [MAIN_BRANCH_SOURCE_AUDIT_2026-12-12.md](../docs/Development-Plan/editor/MAIN_BRANCH_SOURCE_AUDIT_2026-12-12.md)。当前 main 已完成 27→11 的源码/Gradle 模块收敛；本文下方早期 27/18 模块统计、迁移分支名称和旧 HEAD 均为历史记录，不得当作当前布局。当前 11 模块的生产/测试文件数及真实路径以审计文档为准。当前 exact-head Actions Core Validation #398 正在运行、APK Build #3342 等待中；不得标记 BUILD/UNIT_TEST/DEVICE/PERF 已通过。
+
 ## Module consolidation update — 2026-12-12
 
 The 27 registered Editor Core projects have been physically consolidated into the 11 target projects defined in `EDITOR_CORE_MODULE_CONSOLIDATION_PLAN.md`. The migration branch is `refactor/editor-core-module-consolidation`; the latest source-tree cleanup commit is `3140133e134b26d3dd5f79e743c98abd113286fa`.
