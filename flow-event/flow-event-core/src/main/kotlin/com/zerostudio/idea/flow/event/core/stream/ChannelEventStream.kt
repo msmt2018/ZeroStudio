@@ -38,7 +38,7 @@ public class ChannelEventStream<T>(
   public constructor(
     capacity: Int,
     onUndeliveredElement: ((T) -> Unit)? = null,
-  ) : this(BufferPolicy(capacity), onUndeliveredElement)
+  ) : this(capacity.toBoundedBufferPolicy(), onUndeliveredElement)
 
   private val channel: Channel<T> = Channel(
     capacity = bufferPolicy.capacity,
@@ -77,4 +77,11 @@ public class ChannelEventStream<T>(
   public fun invokeOnClose(handler: (cause: Throwable?) -> Unit) {
     channel.invokeOnClose(handler)
   }
+}
+
+private fun Int.toBoundedBufferPolicy(): BufferPolicy {
+  require(this != Channel.UNLIMITED) {
+    "unbounded Channel capacity is not supported"
+  }
+  return BufferPolicy(this)
 }
