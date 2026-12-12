@@ -1,29 +1,77 @@
 # ZeroStudio Flow Event
 
-This directory contains the planned Kotlin Flow event infrastructure. Module creation and migration follow the phase gates in [DEVELOPMENT_PLAN.md](DEVELOPMENT_PLAN.md); planned domains are not treated as implemented until their contracts, implementation, tests, and build evidence exist.
+Flow Event is the typed, in-process event infrastructure planned for ZeroStudio. It is built on
+Kotlin Coroutines and Flow; it does not replace repositories, database transactions, UI callbacks,
+task execution, or IPC.
 
-## Current implementation status
+## Module boundaries
 
-- **P0 legacy-system audit:** tracked in [PR #593](https://github.com/msmt2018/ZeroStudio/pull/593). The audit still has outstanding exhaustive local scan, lifecycle runtime verification, and build-baseline tasks.
-- **P1 core:** the dedicated feature branch now contains typed topics, metadata/envelopes and separately defined event identity/sequence/version/origin values, partitioned SharedFlow delivery, hierarchical scope matching, dispatcher policies, subscriber failure handling, managed subscription handles/registry, and reusable Shared/State/Channel stream primitives with explicit semantics.
-- **P1 contract tests:** cover scoped delivery, multi-collector broadcast, 1,000-subscriber fan-out, 1,000 inactive scopes without partition allocation, partition eviction and sequence continuity, explicit scope release, concurrent publish/close, concurrent subscription registration/registry close, buffer admission, close/backpressure behavior, publication ordering, subscription cancellation/registry ownership, scope matching, subscriber failure continuation/isolation, parent-scope cancellation propagation, handler CancellationException isolation, state updates, SharedFlow capacity arithmetic validation, competing Channel consumers, and undelivered Channel elements. CI run #90 (SHA `8ef7a5a8`) compiled production and test sources but failed two contract tests: close did not release a blocked publisher, and the fatal-dispatcher test depended on observing a `CoroutineExceptionHandler` callback. Both issues have been addressed on the feature branch; the latest head still requires a fresh, completed Gradle test/check run.
-- **Not implemented:** durable storage, acknowledgements, retry, replay, persistent journal, Android lifecycle/Compose adapters, business-domain contracts, legacy EventBus migration, diagnostics/benchmark modules.
+- `:flow-event:flow-event-core`: typed event contracts, metadata, scoped broadcast API, bounded
+  in-memory implementation, StateFlow state stream, Channel work queue, stream factory, and
+  subscription cancellation primitives.
+- `:flow-event:flow-event-contracts`: business-domain event contracts (subsequent phase).
+- `:flow-event:flow-event-android`: Android Lifecycle and Compose integration (subsequent phase).
+- `:flow-event:flow-event-editor`: ordered document changes, version checks, and editor journal
+  (subsequent phase).
+- `:flow-event:flow-event-runtime`: domain assembly and hierarchical lifecycle management
+  (subsequent phase).
+- Testing, benchmark, and diagnostics modules remain outside normal application runtime
+  dependencies.
 
-## Core semantics
+Only the Core module is introduced by the P1 implementation. Other modules are not included until
+their production APIs and tests are implemented.
 
-The in-memory bus partitions streams by `(topicId, scopeId)`. Partitions are created lazily when a flow is collected, not by unsuccessful publishes; the final collector/operation lease evicts the SharedFlow instance while retaining its sequence counter. The bus exposes active partition and retained sequence counts for diagnostics. A flow obtained before close but first collected after close completes empty. Scope owners call `releaseScope(scopeId)` after all child subscriptions and publishers stop to release that sequence metadata; the scope ID must not be reused after release. Each active partition serializes publishers and assigns contiguous, bus-owned sequence numbers in delivery order; caller-supplied sequence values are replaced at publication. Non-blocking publication reports `PUBLISH_IN_PROGRESS` when a suspending publisher currently owns the partition. A topic ID is bound to both its event class and positive schema version; reusing the ID with a different class or version is rejected. Publish validates payload runtime type and metadata schema version before admission. Payloads implement `Event` and are expected to be immutable, strongly typed values without Android UI objects or unbounded document snapshots.
+## Core delivery contract
 
-`publish` suspends according to the configured SharedFlow buffer capacity. `tryPublish` returns an explicit acceptance/rejection result. The current generic bus deliberately accepts only `SUSPEND` overflow: SharedFlow reports `tryEmit=true` for lossy overflow modes even when `DROP_LATEST` discards the new event, which would make an `Accepted` result dishonest. Lossy state/telemetry streams require a dedicated implementation with explicit drop accounting. A successful result does **not** mean every consumer completed processing. `NoSubscribers` means the event was not emitted because no collector was present at the point of admission. The stream is process-local and ephemeral: it does not persist, replay, or acknowledge events. Inactive partition instances are evicted after their final lease; scope sequence metadata is explicitly released by the scope owner. `close()` is an admission boundary: stream acquisition before close may finish, new publish attempts are rejected, active upstream subscriptions are cancelled, and an in-flight SharedFlow emission suspended by backpressure is cancelled through a bus-owned child operation and returns `Rejected(CLOSED)` without cancelling the caller's scope. The caller-owned collector job is not forcibly cancelled; its Flow completes after any in-flight downstream action returns. A previously obtained flow collected after close completes immediately.
+- Topics are strongly typed. A topic ID is bound to both payload class and positive
+  `schemaVersion` while any partition for that topic is active. Publish and tryPublish require
+  `EventMetadata.schemaVersion` to match the topic. The schema registry is released with the
+  final partition to avoid retaining plugin class loaders or dynamically created topic IDs.
+- The legacy `ScopeId` publisher/subscriber API remains exact-scope only. `ScopedEventBus` supports `EXACT` and `SELF_AND_DESCENDANTS` matching through the registered `EventScope` ancestry; each topic/scope/match-mode partition has an independent bounded SharedFlow and sequence.
+- Within one topic, a registered `ScopeId` must keep one stable scope type and parent identity. Conflicting event or subscription ancestry is rejected before dispatch callbacks run. Topology metadata is reference-counted and released with the final registration.
+- A partition exists only while it has active collectors and is removed after the last collector
+  leaves. Publishing with no active collectors does not allocate a partition.
+- Collectors in one partition share one bounded buffer. Backpressure is shared, not isolated per
+  collector.
+- `SharedEventStream` is a reusable typed broadcast primitive with configurable replay and bounded
+  extra capacity. Its admission results distinguish no-subscriber, accepted and buffer-full states.
+  `StateEventStream` is a conflated latest-value state holder with atomic updates; it does not
+  promise delivery of every intermediate value. `ChannelEventStream` is a bounded FIFO work queue:
+  multiple collectors compete for elements, each element is handed to at most one collector, and
+  close drains buffered work while cancel discards it. It is not a broadcast or durable queue.
+  `EventStreamFactory` creates the three primitives without taking ownership of their lifetimes.
+- The initial implementation uses suspending backpressure only. Lossy overflow modes are not
+  silently exposed.
+- `publish` may suspend while the shared buffer is full. `tryPublish` never suspends.
+- `Accepted` reports stream admission and the active collector count at admission time. It is not
+  an acknowledgement that handlers completed processing.
+- Bus events are ephemeral: no persistence, per-consumer acknowledgement, or retry is implied. The reusable `SharedEventStream` may be configured with in-memory replay; this is not durable delivery.
+- Cancelling a collection releases its registration. `SubscriptionHandle.close()` requests
+  cancellation; `cancelAndJoin()` waits for upstream cleanup. Closing the bus completes active
+  upstream collections without cancelling caller-owned collection jobs.
+- `EventId.random()` creates UUID v4 correlation identifiers using a per-thread non-cryptographic
+  generator; event IDs are not secrets and must never be used as credentials.
+- `subscribeIn` gives each subscription a child `SupervisorJob`: an uncaught handler failure
+  terminates that subscription, is reported to the inherited `CoroutineExceptionHandler`, and does
+  not cancel the owner scope or sibling subscriptions. Direct `Flow.collect` calls retain normal
+  Kotlin structured-concurrency exception propagation.
+- Cancellation is never converted into a delivery result or swallowed by the bus. Publisher
+  cancellation releases the partition publisher lock.
 
-Collectors in one `(topic, scope)` partition share a buffer. This is not per-subscriber backpressure isolation; high-volume work streams (editor edits, terminal output, build logs) must use domain-specific queue/stream designs with explicit ordering, resynchronization, and overflow contracts. The reusable `SharedEventStream` follows the same broadcast rule, `StateEventStream` exposes conflated current state with atomic updates, and `ChannelEventStream` is a competing-consumer work queue (not broadcast). Channel cancellation can report buffered undelivered elements through its `onUndeliveredElement` callback. SharedFlow subscriber counts are snapshots, not acknowledgements.
+## Dependencies
 
-## Build and verification
+Core is a Kotlin/JVM library. Its public API exposes Kotlin Coroutines Flow types and therefore
+exports `kotlinx-coroutines-core` as an API dependency. Android, Compose, and business modules are
+not dependencies of Core.
 
-The dedicated [Flow Event Validation workflow](../.github/workflows/flow-event-validation.yml) runs the module's `test` and `check` tasks for changes under this directory. Run the same repository-configured Gradle tasks locally:
+## Verification
 
-```shell
-./gradlew :flow-event:flow-event-core:test
-./gradlew :flow-event:flow-event-core:check
+Run:
+
+```bash
+./gradlew :flow-event:flow-event-core:test :flow-event:flow-event-core:check
 ```
 
-These commands are verification instructions, not a claim that they have been executed in this environment. Build and test results must be recorded in the PR before the phase is considered complete.
+## Implementation and verification status
+
+The P1 Core source map is maintained in [`DEVELOPMENT_PLAN.md`](./DEVELOPMENT_PLAN.md#7-源码地图). A source-map checkbox means the file exists, not that it has passed review or CI. Flow Event Core Verification #234 passed on source head `17eb38b`; it covered the scoped routing and topology hardening tests. The current source head `383a68fe` adds `StateEventStream`, `ChannelEventStream`, `EventStreamFactory`, and their contract tests; these additions are awaiting CI and are not covered by #234. Editor Core API Validation previously failed with unresolved reference `immutableMap`; it is a separate outstanding repository check. The current branch comparison reports 119 commits ahead and 617 behind `main` (`diverged`). Do not blindly merge or rebase this substantially divergent branch; first review the mainline change range and choose a safe reconciliation strategy. Do not treat P1 as accepted or ready for business migration until all new stream tests, full checks, and integration review pass on a reconciled head.

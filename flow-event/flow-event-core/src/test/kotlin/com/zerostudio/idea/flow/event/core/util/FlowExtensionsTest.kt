@@ -1,118 +1,110 @@
 package com.zerostudio.idea.flow.event.core.util
 
 import com.zerostudio.idea.flow.event.core.api.Event
+import com.zerostudio.idea.flow.event.core.api.EventTopic
 import com.zerostudio.idea.flow.event.core.model.EventEnvelope
 import com.zerostudio.idea.flow.event.core.model.EventMetadata
-import com.zerostudio.idea.flow.event.core.model.EventSequence
 import com.zerostudio.idea.flow.event.core.model.ScopeId
-import kotlinx.coroutines.flow.asFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Test
 
 class FlowExtensionsTest {
   private data class Signal(val value: Int) : Event
+  private data class OtherSignal(val value: String) : Event
 
   @Test
-  fun mapPayloadProjectsEnvelopePayloads() = runBlocking {
-    val scope = ScopeId("workspace:payload")
-    val envelopes = listOf(envelope("topic", scope, 1, 10), envelope("topic", scope, 2, 20))
+  fun envelopeOperatorsPreserveIdentityAndApplyPayloadAndScopeFilters() = runBlocking {
+    val topic = EventTopic.of<Signal>("test.flow-extensions")
+    val requestedScope = ScopeId("project:requested")
+    val otherScope = ScopeId("project:other")
+    val envelopes = flowOf(
+      envelope(topic, requestedScope, 1),
+      envelope(topic, otherScope, 2),
+      envelope(topic, requestedScope, 3),
+    )
+    val observed = ArrayList<Int>()
 
-    assertEquals(listOf(10, 20), envelopes.asFlow().mapPayload().toList().map { it.value })
+    val payloads = envelopes
+      .validateFor(topic)
+      .filterScope(requestedScope)
+      .filterPayload { it.value > 1 }
+      .onEachPayload { observed += it.value }
+      .mapPayload()
+      .toList()
+
+    assertEquals(listOf(3), payloads.map { it.value })
+    assertEquals(listOf(3), observed)
   }
 
   @Test
-  fun filterScopeKeepsOnlyMatchingScope() = runBlocking {
-    val alpha = ScopeId("project:alpha")
-    val beta = ScopeId("project:beta")
-    val envelopes = listOf(
-      envelope("topic", alpha, 0, 1),
-      envelope("topic", beta, 0, 2),
-      envelope("topic", alpha, 1, 3),
+  fun validateForRejectsTopicAndSchemaMismatchesInsteadOfDroppingThem() = runBlocking {
+    val expected = EventTopic.of<Signal>("test.expected", schemaVersion = 2)
+    val wrongTopic = EventTopic.of<Signal>("test.other", schemaVersion = 2)
+    val scope = ScopeId("project:validation")
+
+    val topicFailure = assertThrows(IllegalArgumentException::class.java) {
+      runBlocking {
+        flowOf(envelope(wrongTopic, scope, 1)).validateFor(expected).first()
+      }
+    }
+    assertEquals(true, topicFailure.message.orEmpty().contains("does not match expected topic"))
+
+    val schemaFailure = assertThrows(IllegalArgumentException::class.java) {
+      runBlocking {
+        flowOf(envelope(EventTopic.of<Signal>("test.expected"), scope, 2))
+          .validateFor(expected)
+          .first()
+      }
+    }
+    assertEquals(true, schemaFailure.message.orEmpty().contains("schemaVersion"))
+  }
+
+  @Test
+  fun validationAcceptsMatchingTopicAndMetadataSchema() {
+    val topic = EventTopic.of<Signal>("test.valid", schemaVersion = 3)
+    val scope = ScopeId("project:valid")
+    val event = Signal(9)
+    val metadata = EventMetadata(source = "test", scopeId = scope, schemaVersion = 3)
+
+    EventValidation.validate(topic, event, metadata)
+    EventValidation.validateEnvelope(
+      topic,
+      EventEnvelope(topic.id, metadata, event),
+    )
+  }
+
+  @Test
+  fun validationRejectsRuntimePayloadClassMismatchAcrossErasedGenericBoundary() {
+    val signalTopic = EventTopic.of<Signal>("test.runtime-payload")
+    @Suppress("UNCHECKED_CAST")
+    val erasedTopic = signalTopic as EventTopic<Event>
+    val metadata = EventMetadata(
+      source = "flow-event-core-test",
+      scopeId = ScopeId("project:runtime-payload"),
     )
 
-    assertEquals(
-      listOf(1, 3),
-      envelopes.asFlow().filterScope(alpha).toList().map { it.payload.value },
-    )
-  }
-
-  @Test
-  fun validatesContiguousSequencesPerTopicAndScope() = runBlocking {
-    val scopeA = ScopeId("document:a")
-    val scopeB = ScopeId("document:b")
-    val envelopes = listOf(
-      envelope("topic-a", scopeA, 4, 1),
-      envelope("topic-a", scopeB, 10, 2),
-      envelope("topic-a", scopeA, 5, 3),
-      envelope("topic-b", scopeA, 0, 4),
-      envelope("topic-a", scopeB, 11, 5),
-    )
-
-    assertEquals(5, envelopes.asFlow().validateContiguousSequences().toList().size)
-  }
-
-  @Test
-  fun rejectsGapsDuplicatesAndMissingSequence() = runBlocking {
-    val scope = ScopeId("document:ordered")
-    val gap = assertThrows(EventSequenceViolationException::class.java) {
-      runBlocking {
-        listOf(envelope("topic", scope, 1, 1), envelope("topic", scope, 3, 2))
-          .asFlow().validateContiguousSequences().toList()
-      }
+    val failure = assertThrows(IllegalArgumentException::class.java) {
+      EventValidation.validate(erasedTopic, OtherSignal("wrong payload"), metadata)
     }
-    assertEquals(2L, gap.expectedSequence)
-    assertEquals(3L, gap.actualSequence)
 
-    val duplicate = assertThrows(EventSequenceViolationException::class.java) {
-      runBlocking {
-        listOf(envelope("topic", scope, 1, 1), envelope("topic", scope, 1, 2))
-          .asFlow().validateContiguousSequences().toList()
-      }
-    }
-    assertEquals(2L, duplicate.expectedSequence)
-    assertEquals(1L, duplicate.actualSequence)
-
-    val missing = assertThrows(EventSequenceViolationException::class.java) {
-      runBlocking {
-        listOf(envelope("topic", scope, null, 1))
-          .asFlow().validateContiguousSequences().toList()
-      }
-    }
-    assertNull(missing.actualSequence)
-  }
-
-  @Test
-  fun validatesConfiguredInitialSequenceAndSequenceExhaustion() = runBlocking {
-    val scope = ScopeId("document:initial")
-    listOf(envelope("topic", scope, 50, 1))
-      .asFlow().validateContiguousSequences(initialSequence = 50).toList()
-
-    val exhausted = assertThrows(EventSequenceViolationException::class.java) {
-      runBlocking {
-        listOf(
-          envelope("topic", scope, Long.MAX_VALUE, 1),
-          envelope("topic", scope, Long.MAX_VALUE, 2),
-        ).asFlow().validateContiguousSequences().toList()
-      }
-    }
-    assertNull(exhausted.expectedSequence)
+    assertEquals(true, failure.message.orEmpty().contains("does not match topic"))
   }
 
   private fun envelope(
-    topicId: String,
-    scopeId: ScopeId,
-    sequence: Long?,
+    topic: EventTopic<Signal>,
+    scope: ScopeId,
     value: Int,
   ): EventEnvelope<Signal> = EventEnvelope(
-    topicId = topicId,
+    topicId = topic.id,
     metadata = EventMetadata(
-      source = "flow-extension-test",
-      scopeId = scopeId,
-      sequence = sequence?.let(::EventSequence),
+      source = "flow-event-core-test",
+      scopeId = scope,
+      schemaVersion = topic.schemaVersion,
     ),
     payload = Signal(value),
   )
