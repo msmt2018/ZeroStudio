@@ -138,7 +138,7 @@ public class InMemoryEventBus(
             metadata = metadata.copy(sequence = stream.nextSequence()),
             payload = event,
           )
-          val emitted = stream.emitUnlessClosed(envelope)
+          val emitted = emitUnlessClosed(stream, envelope)
           if (emitted) {
             stream.advanceSequence()
             acceptedSubscribers += count
@@ -314,6 +314,34 @@ public class InMemoryEventBus(
     toClose.forEach { it.closedSignal.complete(Unit) }
   }
 
+
+  private suspend fun <T : Event> emitUnlessClosed(
+    stream: TopicStream<T>,
+    envelope: EventEnvelope<T>,
+  ): Boolean {
+    val acceptedImmediately = synchronized(lock) {
+      if (closed) return false
+      stream.events.tryEmit(envelope)
+    }
+    if (acceptedImmediately) return true
+    if (stream.closedSignal.isCompleted) return false
+
+    return coroutineScope {
+      val emission = async(start = CoroutineStart.UNDISPATCHED) {
+        stream.events.emit(envelope)
+      }
+      select {
+        stream.closedSignal.onAwait {
+          emission.cancelAndJoin()
+          false
+        }
+        emission.onAwait {
+          true
+        }
+      }
+    }
+  }
+
   private fun <T : Event> acquireStream(
     topic: EventTopic<T>,
     scope: EventScope,
@@ -454,24 +482,6 @@ public class InMemoryEventBus(
     var activeCollectors: Int = 0
     var registration: SubscriptionRegistration? = null
     private var nextSequence: Long = 0
-
-
-    suspend fun emitUnlessClosed(envelope: EventEnvelope<T>): Boolean = coroutineScope {
-      if (closedSignal.isCompleted) return@coroutineScope false
-
-      val emission = async(start = CoroutineStart.UNDISPATCHED) {
-        events.emit(envelope)
-      }
-      select {
-        closedSignal.onAwait {
-          emission.cancelAndJoin()
-          false
-        }
-        emission.onAwait {
-          true
-        }
-      }
-    }
 
     fun nextSequence(): EventSequence {
       check(nextSequence < Long.MAX_VALUE) { "Event sequence exhausted for partition" }
