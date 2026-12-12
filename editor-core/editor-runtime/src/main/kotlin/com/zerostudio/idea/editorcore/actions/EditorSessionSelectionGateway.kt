@@ -22,6 +22,7 @@ import kotlinx.coroutines.ensureActive
  */
 class EditorSessionSelectionGateway(
   private val resolveSession: (sessionId: String) -> EditorSession?,
+  private val isCurrentContext: (ActionContext) -> Boolean = { true },
 ) : EditorSelectionGateway {
 
   override suspend fun inspect(context: ActionContext): EditorSelectionSnapshot {
@@ -109,6 +110,7 @@ class EditorSessionSelectionGateway(
 
   private fun resolveCurrent(context: ActionContext): CurrentSession? {
     val sessionId = context.editorSessionId ?: return null
+    if (!isCurrentContext(context)) return null
     val expectedDocument = context.document ?: return null
     val expectedSelection = context.selection ?: return null
     val session = resolveSession(sessionId) ?: return null
