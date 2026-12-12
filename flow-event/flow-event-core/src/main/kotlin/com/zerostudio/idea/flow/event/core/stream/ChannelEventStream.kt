@@ -28,6 +28,12 @@ public class ChannelEventStream<T>(
   public val bufferPolicy: BufferPolicy = BufferPolicy.Bounded,
   onUndeliveredElement: ((T) -> Unit)? = null,
 ) {
+  init {
+    require(bufferPolicy.capacity != Channel.UNLIMITED) {
+      "unbounded Channel capacity is not supported"
+    }
+  }
+
   /** Capacity-oriented constructor for callers that do not need a reusable policy value. */
   public constructor(
     capacity: Int,
