@@ -110,7 +110,8 @@ class EditorDrawFrame(
       it.bounds.isInside(viewportWidthPx, viewportHeightPx) && it.bounds.leftPx >= gutterWidthPx }) {
       "Inline widgets must match the frame version and viewport"
     }
-    require(errorStripe == null || errorStripe.isInside(viewportWidthPx, viewportHeightPx)) {
+    require(errorStripe == null || (errorStripe.leftPx >= gutterWidthPx &&
+      errorStripe.isInside(viewportWidthPx, viewportHeightPx))) {
       "Error stripe geometry must be clipped to the frame viewport"
     }
   }
