@@ -11,6 +11,7 @@ import com.zerostudio.idea.actions.core.provider.ActionProviderRegistration
 import com.zerostudio.idea.actions.core.provider.ActionProviderRegistry
 import com.zerostudio.idea.actions.core.registry.ActionQuery
 import com.zerostudio.idea.actions.core.registry.DefaultActionRegistry
+import com.zerostudio.idea.actions.core.registry.RegistrySnapshot
 import com.zerostudio.idea.actions.core.shortcut.Shortcut
 import com.zerostudio.idea.actions.core.shortcut.ShortcutRegistrationResult
 import com.zerostudio.idea.actions.core.shortcut.ShortcutRegistry
@@ -23,6 +24,7 @@ import com.zerostudio.idea.actions.core.tree.ActionDynamicGroupContinuation
 import com.zerostudio.idea.actions.core.tree.ActionTreeDefinition
 import com.zerostudio.idea.actions.core.tree.ActionTreeResolver
 import com.zerostudio.idea.actions.core.tree.ActionTreeSnapshot
+import com.zerostudio.idea.actions.core.tree.ActionDynamicGroupRegistrySnapshot
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
@@ -48,7 +50,8 @@ class ActionRuntime(
   private val lifecycleLock = Any()
   private val closed = AtomicBoolean(false)
 
-  val actionRegistry = DefaultActionRegistry()
+  private val actionRegistry = DefaultActionRegistry()
+  val actionSnapshots get() = actionRegistry.snapshots
   val actionStateStore = DefaultActionStateStore()
   val taskRegistry = ActionTaskRegistry(
     maxRetainedTasks = maxRetainedTasks,
@@ -61,10 +64,11 @@ class ActionRuntime(
     serialStripeCount = serialStripeCount,
     eventBufferCapacity = eventBufferCapacity,
   )
-  val providerRegistry = ActionProviderRegistry(actionRegistry, taskRegistry)
-  val dynamicGroupRegistry = ActionDynamicGroupRegistry()
-  val shortcutRegistry = ShortcutRegistry()
+  private val providerRegistry = ActionProviderRegistry(actionRegistry, taskRegistry)
+  private val dynamicGroupRegistry = ActionDynamicGroupRegistry()
+  private val shortcutRegistry = ShortcutRegistry()
   val treeResolver = ActionTreeResolver(
+    evaluationDispatcher = dispatchers.cpu,
     maxConcurrentEvaluations = maxConcurrentEvaluations,
     maxCachedSnapshots = maxCachedTreeSnapshots,
   )
@@ -83,7 +87,14 @@ class ActionRuntime(
   fun registerProvider(provider: ActionProvider): ActionProviderRegistration =
     synchronized(lifecycleLock) {
       ensureOpen()
-      providerRegistry.register(provider)
+      val registration = providerRegistry.register(provider)
+      val actionIds = actionRegistry.query(ActionQuery(providerIds = setOf(provider.id)))
+        .mapTo(LinkedHashSet()) { it.definition.id }
+      RuntimeProviderRegistration(registration) {
+        synchronized(lifecycleLock) {
+          if (!closed.get()) actionIds.forEach(actionStateStore::removeAction)
+        }
+      }
     }
 
   fun unregisterProvider(providerId: ActionProviderId): Boolean =
@@ -190,9 +201,25 @@ class ActionRuntime(
     check(!closed.get()) { "ActionRuntime is closed" }
   }
 
+  private class RuntimeProviderRegistration(
+    private val delegate: ActionProviderRegistration,
+    private val onClose: () -> Unit,
+  ) : ActionProviderRegistration {
+    private val closed = AtomicBoolean(false)
+    override val providerId: ActionProviderId get() = delegate.providerId
+    override val isClosed: Boolean get() = closed.get() || delegate.isClosed
+
+    override fun close() {
+      if (closed.compareAndSet(false, true)) {
+        delegate.close()
+        onClose()
+      }
+    }
+  }
+
   private data class ResolutionSnapshots(
-    val actions: com.zerostudio.idea.actions.core.registry.RegistrySnapshot,
-    val dynamicGroups: com.zerostudio.idea.actions.core.tree.ActionDynamicGroupRegistrySnapshot,
+    val actions: RegistrySnapshot,
+    val dynamicGroups: ActionDynamicGroupRegistrySnapshot,
   )
 
   private companion object {
