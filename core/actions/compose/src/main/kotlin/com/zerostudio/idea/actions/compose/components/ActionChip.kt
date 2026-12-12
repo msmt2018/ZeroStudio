@@ -14,6 +14,10 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import com.zerostudio.idea.actions.compose.ActionIconContent
 import com.zerostudio.idea.actions.core.model.ActionPresentationKind
+import com.zerostudio.idea.actions.core.model.ActionSurface
+import com.zerostudio.idea.actions.compose.theme.actionStyle
+import com.zerostudio.idea.actions.compose.theme.toComposeOverflow
+import com.zerostudio.idea.actions.compose.theme.toTextStyle
 import com.zerostudio.idea.actions.core.state.ActionState
 import com.zerostudio.idea.actions.core.tree.ResolvedActionTreeNode
 
@@ -68,7 +72,7 @@ fun ActionChip(
         },
         leadingIcon = if (definition.icon != null && iconContent != null) {
             {
-                iconContent.Content(definition.icon, Modifier.size(18.dp), null)
+                iconContent.Content(definition.icon, Modifier.size(style.layout.iconSizeDp.dp), null)
             }
         } else null,
         trailingIcon = when {
