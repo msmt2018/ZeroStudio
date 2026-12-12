@@ -4,6 +4,9 @@ import com.zerostudio.idea.flow.event.core.model.ScopeId
 import com.zerostudio.idea.flow.event.core.scope.EventScope
 import com.zerostudio.idea.flow.event.core.scope.EventScopeMatcher
 import com.zerostudio.idea.flow.event.core.scope.EventScopeType
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -76,6 +79,37 @@ class SubscriptionRegistryTest {
     calls.clear()
     registry.forEachMatching("events", project, calls::add)
     assertEquals(listOf("first"), calls)
+  }
+
+  @Test
+  fun suspendingDispatchRetainsSnapshotAcrossConcurrentUnregistration() = runBlocking {
+    val registry = SubscriptionRegistry<String>()
+    val project = scope("project", EventScopeType.PROJECT)
+    val entered = CompletableDeferred<Unit>()
+    val resume = CompletableDeferred<Unit>()
+    val calls = ArrayList<String>()
+    val removed = registry.register("events", project, value = "removed")
+    registry.register("events", project, value = "retained")
+
+    val dispatch = launch {
+      registry.forEachMatchingSuspending("events", project) { value ->
+        calls += value
+        if (value == "removed") {
+          entered.complete(Unit)
+          resume.await()
+        }
+      }
+    }
+
+    entered.await()
+    removed.close()
+    resume.complete(Unit)
+    dispatch.join()
+
+    assertEquals(listOf("removed", "retained"), calls)
+    calls.clear()
+    assertEquals(1, registry.forEachMatching("events", project, calls::add))
+    assertEquals(listOf("retained"), calls)
   }
 
   @Test
