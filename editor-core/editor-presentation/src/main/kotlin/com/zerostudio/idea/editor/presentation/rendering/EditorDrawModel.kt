@@ -29,6 +29,10 @@ class EditorDrawFrame(
   val generation: Long = 0L,
   carets: List<EditorCaretGeometry> = emptyList(),
   decorations: List<EditorDecorationGeometry> = emptyList(),
+  whitespaceMarks: List<EditorWhitespaceMark> = emptyList(),
+  indentGuides: List<EditorDrawRect> = emptyList(),
+  errorStripe: EditorErrorStripeGeometry? = null,
+  inlineWidgets: List<EditorInlineWidgetGeometry> = emptyList(),
 ) {
   val lines: List<EditorDrawLine> = immutableCopy(lines)
   val selectionBackgrounds: List<EditorDrawRect> = immutableCopy(selectionBackgrounds)
@@ -37,6 +41,9 @@ class EditorDrawFrame(
     decorations.sortedWith(compareByDescending<EditorDecorationGeometry> { it.decoration.priority }
       .thenBy { it.decoration.id }),
   )
+  val whitespaceMarks: List<EditorWhitespaceMark> = immutableCopy(whitespaceMarks)
+  val indentGuides: List<EditorDrawRect> = immutableCopy(indentGuides)
+  val inlineWidgets: List<EditorInlineWidgetGeometry> = immutableCopy(inlineWidgets)
 
   init {
     require(viewportWidthPx.isFinite() && viewportWidthPx > 0f)
@@ -63,6 +70,9 @@ class EditorDrawFrame(
     require(this.decorations.sumOf { it.fragments.size } <= MAX_DECORATION_FRAGMENTS) {
       "Decoration fragment count exceeds the frame budget"
     }
+    require(this.inlineWidgets.size <= MAX_INLINE_WIDGETS) { "Inline widget count exceeds the frame budget" }
+    require(this.whitespaceMarks.size <= MAX_WHITESPACE_MARKS) { "Whitespace mark count exceeds the frame budget" }
+    require(this.indentGuides.size <= MAX_INDENT_GUIDES) { "Indent guide count exceeds the frame budget" }
     require(this.decorations.all { it.decoration.documentVersion == documentVersion }) {
       "Decoration snapshots must match the draw frame document version"
     }
@@ -86,6 +96,20 @@ class EditorDrawFrame(
       it.xPx >= 0f && it.xPx <= viewportWidthPx && it.topPx >= 0f &&
         it.bottomPx <= viewportHeightPx && it.xPx + it.widthPx <= viewportWidthPx
     }) { "Caret geometry must be clipped to the frame viewport" }
+    require(this.whitespaceMarks.all { it.xPx >= gutterWidthPx && it.xPx + it.extentPx <= viewportWidthPx &&
+      it.centerYPx >= 0f && it.centerYPx <= viewportHeightPx }) {
+      "Whitespace geometry must be clipped to the text viewport"
+    }
+    require(this.indentGuides.all { it.isInside(viewportWidthPx, viewportHeightPx) && it.leftPx >= gutterWidthPx }) {
+      "Indent guides must be clipped to the text viewport"
+    }
+    require(this.inlineWidgets.all { it.documentVersion == documentVersion &&
+      it.bounds.isInside(viewportWidthPx, viewportHeightPx) && it.bounds.leftPx >= gutterWidthPx }) {
+      "Inline widgets must match the frame version and viewport"
+    }
+    require(errorStripe == null || errorStripe.isInside(viewportWidthPx, viewportHeightPx)) {
+      "Error stripe geometry must be clipped to the frame viewport"
+    }
   }
 
   companion object {
@@ -98,6 +122,9 @@ class EditorDrawFrame(
     const val MAX_CARETS: Int = 1024
     const val MAX_DECORATIONS: Int = 16 * 1024
     const val MAX_DECORATION_FRAGMENTS: Int = 64 * 1024
+    const val MAX_WHITESPACE_MARKS: Int = 64 * 1024
+    const val MAX_INDENT_GUIDES: Int = 16 * 1024
+    const val MAX_INLINE_WIDGETS: Int = 4 * 1024
     const val MAX_TEXT_RUNS_PER_LINE: Int = 4 * 1024
     const val MAX_GUTTER_MARKERS_PER_LINE: Int = 16
 
@@ -244,4 +271,86 @@ enum class EditorDecorationStyle {
   WAVY_UNDERLINE,
   DOTTED_UNDERLINE,
   OUTLINE,
+}
+
+
+enum class EditorWhitespaceKind { SPACE, TAB, LINE_BREAK }
+
+/** Layout-resolved whitespace glyph marker; no document text is scanned by the renderer. */
+data class EditorWhitespaceMark(
+  val xPx: Float,
+  val centerYPx: Float,
+  val extentPx: Float,
+  val radiusPx: Float,
+  val colorArgb: Int,
+  val kind: EditorWhitespaceKind,
+) {
+  init {
+    require(xPx.isFinite() && centerYPx.isFinite() && extentPx.isFinite() && radiusPx.isFinite())
+    require(extentPx > 0f && radiusPx > 0f)
+  }
+}
+
+enum class EditorErrorStripeKind { ERROR, WARNING, INFO, SEARCH, DIFF, BREAKPOINT }
+
+data class EditorErrorStripeMarker(
+  val startRatio: Float,
+  val endRatio: Float,
+  val colorArgb: Int,
+  val kind: EditorErrorStripeKind,
+  val occurrenceCount: Int = 1,
+) {
+  init {
+    require(startRatio.isFinite() && endRatio.isFinite())
+    require(startRatio in 0f..1f && endRatio in 0f..1f && startRatio < endRatio)
+    require(occurrenceCount > 0)
+  }
+}
+
+/** Marker ratios are pre-aggregated against the scrollable document extent by the viewport layer. */
+class EditorErrorStripeGeometry(
+  val leftPx: Float,
+  val topPx: Float,
+  val widthPx: Float,
+  val heightPx: Float,
+  val trackColorArgb: Int,
+  markers: List<EditorErrorStripeMarker>,
+) {
+  val markers: List<EditorErrorStripeMarker> = Collections.unmodifiableList(
+    markers.sortedWith(compareBy<EditorErrorStripeMarker> { it.startRatio }.thenByDescending { it.kind.ordinal }),
+  )
+
+  init {
+    require(leftPx.isFinite() && topPx.isFinite() && widthPx.isFinite() && heightPx.isFinite())
+    require(leftPx >= 0f && topPx >= 0f && widthPx > 0f && heightPx > 0f)
+    require(this.markers.size <= MAX_MARKERS)
+  }
+
+  fun isInside(viewportWidthPx: Float, viewportHeightPx: Float): Boolean =
+    leftPx + widthPx <= viewportWidthPx && topPx + heightPx <= viewportHeightPx
+
+  companion object { const val MAX_MARKERS = 8192 }
+}
+
+enum class EditorInlineWidgetKind { INLAY_HINT, CODE_LENS, PARAMETER_HINT, INLINE_COMPLETION, CUSTOM }
+
+/** Layout reserves [bounds]; this immutable snapshot supplies only the widget's paint payload. */
+class EditorInlineWidgetGeometry(
+  val id: String,
+  val documentVersion: DocumentVersion,
+  val kind: EditorInlineWidgetKind,
+  val bounds: EditorDrawRect,
+  val label: String,
+  val textArgb: Int,
+  val backgroundArgb: Int,
+  val fontSizePx: Float,
+  val horizontalPaddingPx: Float = 4f,
+) {
+  init {
+    require(id.isNotBlank() && label.isNotEmpty())
+    require(bounds.leftPx < bounds.rightPx && bounds.topPx < bounds.bottomPx)
+    require(fontSizePx.isFinite() && fontSizePx > 0f)
+    require(horizontalPaddingPx.isFinite() && horizontalPaddingPx >= 0f)
+    require(bounds.rightPx - bounds.leftPx >= horizontalPaddingPx * 2f)
+  }
 }
