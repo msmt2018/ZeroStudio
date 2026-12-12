@@ -66,6 +66,12 @@ class GlyphRunShaper(
     require(text.none { it == '\n' || it == '\r' || it == '\u2028' || it == '\u2029' }) {
       "GlyphRunShaper accepts one logical line segment without paragraph separators"
     }
+    require(
+      text.isEmpty() ||
+        (!Character.isLowSurrogate(text.first()) && !Character.isHighSurrogate(text.last())),
+    ) {
+      "Glyph segments must not begin or end inside a UTF-16 surrogate pair"
+    }
     require(maxWidthPx.isFinite() && maxWidthPx > 0f && maxWidthPx < Int.MAX_VALUE.toFloat())
     Math.addExact(windowStartUtf16, text.length.toLong())
 
