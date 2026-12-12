@@ -62,6 +62,25 @@ class EditorRendererCoreTest {
     )
   }
 
+  @Test(expected = IllegalArgumentException::class)
+  fun drawFrameRejectsAggregateVisibleTextPayloadOverflow() {
+    val runText = "x".repeat(EditorDrawFrame.MAX_TEXT_RUN_UTF16_UNITS)
+    val runs = List(129) { index ->
+      EditorDrawTextRun(
+        text = runText,
+        documentRange = range(0, 3),
+        xPx = 48f + index,
+        rightPx = 320f,
+        baselinePx = 18f,
+        fontSizePx = 14f,
+        colorArgb = 0xffeeeeee.toInt(),
+      )
+    }
+    frame(
+      lines = listOf(EditorDrawLine(0, 0, 0f, 24f, 18f, "1", runs)),
+    )
+  }
+
   @Test
   fun drawFrameDefensivelyCopiesCaretAndDecorationGeometry() {
     val carets = mutableListOf(EditorCaretGeometry(72f, 0f, 24f, 2f, 0xffeeeeee.toInt()))
