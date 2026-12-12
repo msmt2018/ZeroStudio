@@ -28,7 +28,7 @@ class EditorGutterRenderer {
 
     val numberStyle = TextStyle(
       color = Color(frame.lineNumberArgb),
-      fontSize = (frame.gutterFontSizePx / density).sp,
+      fontSize = (frame.gutterFontSizePx / (density * fontScale)).sp,
     )
 
     frame.lines.forEach { line ->
