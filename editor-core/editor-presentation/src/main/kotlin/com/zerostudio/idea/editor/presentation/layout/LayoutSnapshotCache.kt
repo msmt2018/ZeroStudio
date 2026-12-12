@@ -19,9 +19,11 @@ import java.util.LinkedHashMap
 class LayoutSnapshotCache(
   private val maxEntries: Int = DEFAULT_MAX_ENTRIES,
   private val maxVisualLines: Int = DEFAULT_MAX_VISUAL_LINES,
+  private val maxCaretStops: Int = DEFAULT_MAX_CARET_STOPS,
 ) {
   private val entries = LinkedHashMap<LayoutSnapshotCacheKey, EditorLayoutSnapshot>(16, 0.75f, true)
   private var visualLineCount = 0
+  private var caretStopCount = 0
   private var hits = 0L
   private var misses = 0L
   private var evictions = 0L
@@ -30,6 +32,7 @@ class LayoutSnapshotCache(
   init {
     require(maxEntries > 0)
     require(maxVisualLines > 0)
+    require(maxCaretStops > 0)
   }
 
   @Synchronized
@@ -53,21 +56,32 @@ class LayoutSnapshotCache(
     snapshot: EditorLayoutSnapshot,
     constraints: EditorLayoutConstraints,
   ): Boolean {
-    if (snapshot.visualLines.size > maxVisualLines) return false
+    val incomingCaretStops = snapshot.visualLines.fold(0) { count, line ->
+      Math.addExact(count, line.caretStops.size)
+    }
+    if (snapshot.visualLines.size > maxVisualLines || incomingCaretStops > maxCaretStops) return false
     val key = LayoutSnapshotCacheKey(snapshot.documentVersion, snapshot.visibleRange, constraints)
     val old = entries.remove(key)
-    if (old != null) visualLineCount -= old.visualLines.size
-
-    if (snapshot.visualLines.size > maxVisualLines - visualLineCount) {
-      evictUntilFits(snapshot.visualLines.size)
+    if (old != null) {
+      visualLineCount -= old.visualLines.size
+      caretStopCount -= old.visualLines.sumOf { it.caretStops.size }
     }
-    if (snapshot.visualLines.size > maxVisualLines - visualLineCount) {
+
+    if (snapshot.visualLines.size > maxVisualLines - visualLineCount ||
+      incomingCaretStops > maxCaretStops - caretStopCount
+    ) {
+      evictUntilFits(snapshot.visualLines.size, incomingCaretStops)
+    }
+    if (snapshot.visualLines.size > maxVisualLines - visualLineCount ||
+      incomingCaretStops > maxCaretStops - caretStopCount
+    ) {
       // This can only occur if a caller configured a budget smaller than the snapshot.
       return false
     }
 
     entries[key] = immutableSnapshot(snapshot)
     visualLineCount = Math.addExact(visualLineCount, snapshot.visualLines.size)
+    caretStopCount = Math.addExact(caretStopCount, incomingCaretStops)
     while (entries.size > maxEntries) evictLeastRecentlyUsed()
     return true
   }
@@ -92,6 +106,7 @@ class LayoutSnapshotCache(
   fun clear() {
     entries.clear()
     visualLineCount = 0
+    caretStopCount = 0
   }
 
   @Synchronized
@@ -105,8 +120,11 @@ class LayoutSnapshotCache(
       invalidations = invalidations,
     )
 
-  private fun evictUntilFits(incomingRows: Int) {
-    while (entries.isNotEmpty() && incomingRows > maxVisualLines - visualLineCount) {
+  private fun evictUntilFits(incomingRows: Int, incomingCaretStops: Int) {
+    while (entries.isNotEmpty() &&
+      (incomingRows > maxVisualLines - visualLineCount ||
+        incomingCaretStops > maxCaretStops - caretStopCount)
+    ) {
       evictLeastRecentlyUsed()
     }
   }
@@ -116,6 +134,7 @@ class LayoutSnapshotCache(
     if (!iterator.hasNext()) return
     val entry = iterator.next()
     visualLineCount -= entry.value.visualLines.size
+    caretStopCount -= entry.value.visualLines.sumOf { it.caretStops.size }
     iterator.remove()
     evictions = Math.addExact(evictions, 1L)
   }
@@ -129,6 +148,7 @@ class LayoutSnapshotCache(
       val entry = iterator.next()
       if (predicate(entry.key)) {
         visualLineCount -= entry.value.visualLines.size
+        caretStopCount -= entry.value.visualLines.sumOf { it.caretStops.size }
         iterator.remove()
         removed++
       }
@@ -156,6 +176,7 @@ class LayoutSnapshotCache(
   companion object {
     const val DEFAULT_MAX_ENTRIES = 64
     const val DEFAULT_MAX_VISUAL_LINES = 16 * 1024
+    const val DEFAULT_MAX_CARET_STOPS = 256 * 1024
     const val MAX_INVALIDATION_RANGES = 4096
   }
 }

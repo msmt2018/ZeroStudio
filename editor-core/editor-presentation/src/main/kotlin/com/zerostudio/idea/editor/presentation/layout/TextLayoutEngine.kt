@@ -110,6 +110,7 @@ class TextLayoutEngine(
     var y = 0f
     var contentWidth = 0f
     var totalReadBytes = 0L
+    var totalCaretStops = 0
     var stoppedAtViewport = false
 
     while (logicalLine <= lastLogicalLine && rows.size < MAX_VIEWPORT_VISUAL_LINES) {
@@ -168,6 +169,9 @@ class TextLayoutEngine(
         }
 
         if (segments.isEmpty()) {
+          require(totalCaretStops < MAX_VIEWPORT_CARET_STOPS) {
+            "Viewport caret-stop geometry exceeds the configured budget"
+          }
           val start = snapshot.offsetAt(
             TextCoordinate(logicalLine, chunkStartColumn, TextCoordinateEncoding.UTF16),
           )
@@ -190,6 +194,7 @@ class TextLayoutEngine(
               ),
             ),
           )
+          totalCaretStops++
           y = bottom
         } else {
           var fragmentIndex = 0
@@ -210,6 +215,13 @@ class TextLayoutEngine(
               topOffsetPx = y,
               firstFragmentIndex = fragmentIndex,
             )
+            val segmentCaretStops = segmentRows.fold(0) { count, row ->
+              Math.addExact(count, row.caretStops.size)
+            }
+            require(segmentCaretStops <= MAX_VIEWPORT_CARET_STOPS - totalCaretStops) {
+              "Viewport caret-stop geometry exceeds the configured budget"
+            }
+            totalCaretStops = Math.addExact(totalCaretStops, segmentCaretStops)
             for (row in segmentRows) {
               if (rows.size >= MAX_VIEWPORT_VISUAL_LINES) {
                 stoppedAtViewport = true
@@ -557,6 +569,7 @@ class TextLayoutEngine(
     const val MAX_LINE_READ_BYTES = 1024 * 1024
     const val MAX_VIEWPORT_READ_BYTES = 4 * 1024 * 1024
     const val MAX_VIEWPORT_VISUAL_LINES = 8 * 1024
+    const val MAX_VIEWPORT_CARET_STOPS = 64 * 1024
     const val MAX_SEGMENT_VISUAL_LINES = 4096
     private const val EMPTY_LINE_BASELINE_FRACTION = 0.8f
     private const val CARET_POSITION_EPSILON_PX = 0.01f

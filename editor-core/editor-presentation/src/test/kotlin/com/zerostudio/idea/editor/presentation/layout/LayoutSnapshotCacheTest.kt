@@ -109,6 +109,37 @@ class LayoutSnapshotCacheTest {
   }
 
   @Test
+  fun lruEvictsEntriesToRespectAggregateCaretStopBudget() {
+    val cache = LayoutSnapshotCache(maxEntries = 10, maxVisualLines = 10, maxCaretStops = 3)
+    cache.put(
+      snapshot(version = 1, rows = listOf(row(caretStops = listOf(
+        caretStop(0), caretStop(1),
+      )))),
+      constraints(),
+    )
+    cache.put(
+      snapshot(version = 2, rows = listOf(row(caretStops = listOf(
+        caretStop(0), caretStop(1),
+      )))),
+      constraints(),
+    )
+
+    assertNull(cache.get(DocumentVersion(1), range(0, 100), constraints()))
+    assertTrue(cache.get(DocumentVersion(2), range(0, 100), constraints()) != null)
+  }
+
+  @Test
+  fun skipsSingleSnapshotExceedingCaretStopBudgetWithoutThrowing() {
+    val cache = LayoutSnapshotCache(maxCaretStops = 2)
+    val oversized = snapshot(rows = listOf(row(caretStops = listOf(
+      caretStop(0), caretStop(1), caretStop(2),
+    ))))
+
+    assertFalse(cache.put(oversized, constraints()))
+    assertEquals(0, cache.statistics().entries)
+  }
+
+  @Test
   fun skipsSingleSnapshotExceedingCacheBudgetWithoutThrowing() {
     val cache = LayoutSnapshotCache(maxVisualLines = 1)
     assertFalse(cache.put(snapshot(rows = listOf(row(), row())), constraints()))
@@ -139,7 +170,10 @@ class LayoutSnapshotCacheTest {
     hasMoreBelow = false,
   )
 
-  private fun row(runs: List<TextRunLayout> = emptyList()) = VisualLineLayout(
+  private fun row(
+    runs: List<TextRunLayout> = emptyList(),
+    caretStops: List<TextCaretStopLayout> = emptyList(),
+  ) = VisualLineLayout(
     logicalLine = 0,
     fragmentIndex = 0,
     documentRange = range(0, 10),
@@ -147,6 +181,13 @@ class LayoutSnapshotCacheTest {
     bottomPx = 20f,
     baselinePx = 16f,
     runs = runs,
+    caretStops = caretStops,
+  )
+
+  private fun caretStop(offset: Long) = TextCaretStopLayout(
+    offset = TextOffset(offset),
+    xPx = offset.toFloat(),
+    affinity = com.zerostudio.idea.editor.api.layout.HitTestAffinity.AFTER,
   )
 
   private fun range(start: Long, end: Long) = TextRange(TextOffset(start), TextOffset(end))
