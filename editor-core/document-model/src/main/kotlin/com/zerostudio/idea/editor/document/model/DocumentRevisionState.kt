@@ -22,7 +22,7 @@ data class DocumentRevisionState(
   init {
     require(generation >= 0L)
     require(externalRevision >= 0L)
-    require(savedVersion == null || savedVersion <= version) {
+    require(savedVersion == null || savedVersion.value <= version.value) {
       "Saved version cannot be newer than the current document version"
     }
   }
@@ -34,13 +34,13 @@ data class DocumentRevisionState(
     this.documentId == documentId && this.version == version && this.generation == generation
 
   fun withCommittedVersion(nextVersion: DocumentVersion): DocumentRevisionState {
-    require(nextVersion > version) { "A committed mutation must advance the document version" }
+    require(nextVersion.value > version.value) { "A committed mutation must advance the document version" }
     return copy(version = nextVersion)
   }
 
   fun withSavedVersion(saved: DocumentVersion): DocumentRevisionState {
-    require(saved <= version) { "Cannot mark a future version as saved" }
-    require(savedVersion == null || saved >= savedVersion) {
+    require(saved.value <= version.value) { "Cannot mark a future version as saved" }
+    require(savedVersion == null || saved.value >= savedVersion.value) {
       "Saved version cannot move backwards"
     }
     return copy(savedVersion = saved)
