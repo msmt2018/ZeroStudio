@@ -51,4 +51,9 @@ public class BackpressureLifecycleBenchmark {
   public int closeBusAndUnblockPublisher() {
     return support.closeWhileBackpressured();
   }
+
+  @Benchmark
+  public int cancelPublisherAndReleaseEmitter() {
+    return support.cancelPublisherWhileBackpressured();
+  }
 }
