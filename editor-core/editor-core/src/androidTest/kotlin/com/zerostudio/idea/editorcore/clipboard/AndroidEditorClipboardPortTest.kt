@@ -48,6 +48,6 @@ class AndroidEditorClipboardPortTest {
   fun ignoresNonTextClipboardPayloads() = runBlocking {
     manager.setPrimaryClip(ClipData.newIntent("intent", Intent("com.zerostudio.TEST")))
 
-    assertNull(port.readPlainText())
+    assertNull(port.readPlainText(512 * 1024))
   }
 }
