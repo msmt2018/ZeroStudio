@@ -78,20 +78,20 @@ class ActionMenuItemTest {
     }
 
     @Test
-    fun genericMenuItemRejectsSelectionPresentationKinds() {
+    fun genericMenuItemRendersStandardActionAndDispatchesOnce() {
+        var dispatches = 0
         val node = action(
-            id = "editor.toggle-wrap",
-            title = "Word wrap",
-            kind = ActionPresentationKind.CHECKBOX_MENU_ITEM,
+            id = "editor.copy",
+            title = "Copy",
+            kind = ActionPresentationKind.MENU_ITEM,
         )
         composeRule.setContent {
             MaterialTheme {
-                ActionMenuItem(node = node, onClick = {})
+                ActionMenuItem(node = node, onClick = { dispatches++ })
             }
         }
-        composeRule.waitForIdle()
-        // The API contract is also enforced by the specialized renderer at composition time.
-        assertEquals(ActionPresentationKind.CHECKBOX_MENU_ITEM, node.definition.presentationKind)
+        composeRule.onNodeWithText("Copy").performClick()
+        composeRule.runOnIdle { assertEquals(1, dispatches) }
     }
 
     private fun action(
