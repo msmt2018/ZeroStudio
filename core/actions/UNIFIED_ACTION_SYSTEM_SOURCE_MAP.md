@@ -4,7 +4,7 @@
 
 ## 1. 当前模块入口
 
-基线说明：旧 Actions 调用图以迁移前 `main` 为基线；PR #600 与 PR #612 已合并，当前 Core/Compose 实施状态以 `main` 为准。`core/actions` 聚合模块仍为 Android Library，独立 `core` 子模块为 Kotlin/JVM，`compose` 子模块为 Android/Compose Renderer。历史 Editor Host 已废弃并排除在新 Actions 的开发与验收范围外。
+基线说明：旧 Actions 调用图以迁移前 `main` 为基线；PR #600、#612、#618、#619 已合并，当前实施状态以 `main` 为准。`core/actions` 聚合模块仍为 Android Library，独立 `core` 子模块为 Kotlin/JVM，`compose` 子模块为 Android/Compose Renderer。当前有效 Editor Host 位于 `editor/impl`：`IDEEditor` 创建并关闭 `EditorActionRuntime`；该 Runtime 已注册 Clipboard Provider，但新 Renderer 的实际页面消费与旧菜单退役仍未完成。
 
 ### 1.1 当前核心文件
 
@@ -56,13 +56,13 @@
 | .../model/ActionDefinition.kt | 不可变动作元数据、图标键、Surface、呈现语义、能力、参数 Schema 与快捷键绑定 | 已实现 |
 | .../model/ActionCapabilities.kt | 批量、撤销、进度、自动化、幂等性和前台能力声明 | 已实现 |
 | .../model/ActionParameterSchema.kt | 版本化参数字段、类型约束、默认值、未知参数策略与校验错误 | 已实现 |
-| .../model/ActionParameterSchemaTest.kt | 默认值、必填、类型、未知字段、重复字段和版本兼容测试 | 已创建，待执行 |
+| .../model/ActionParameterSchemaTest.kt | 默认值、必填、类型、未知字段、重复字段和版本兼容测试 | 已创建；Core JVM CI #383 通过 |
 | .../context/ActionContext.kt | UI 无关上下文、选择快照与受控值类型 | 已实现 |
 | .../state/ActionState.kt | 可见、启用、选择、加载、进度与禁用原因 | 已实现 |
 | .../state/ActionStateSnapshot.kt | 版本化不可变状态快照与 Context 投影 | 已实现 |
 | .../state/ActionStateStore.kt | ActionId + ContextId 状态存储契约 | 已实现 |
 | .../state/DefaultActionStateStore.kt | 线程安全 copy-on-write 状态存储与清理 | 已实现 |
-| .../state/DefaultActionStateStoreTest.kt | 多会话隔离、清理与版本测试 | 已创建，待执行 |
+| .../state/DefaultActionStateStoreTest.kt | 多会话隔离、清理与版本测试 | 已创建；Core JVM CI #383 通过 |
 | .../execution/ActionExecutionRequest.kt | 类型化参数、Schema ID/Version、默认值应用与执行触发来源 | 已实现 |
 | .../result/ActionResult.kt | 成功、失败、取消、导航、确认、输入、消息与部分成功 | 已实现 |
 | .../handler/ActionHandler.kt | evaluate/execute 分离的 Handler 契约 | 已实现 |
@@ -70,7 +70,7 @@
 | .../registry/DefaultActionRegistry.kt | 线程安全 copy-on-write Registry | 已实现 |
 | .../registry/RegistrySnapshot.kt | 不可变版本化快照与确定性查询 | 已实现 |
 | .../registry/ActionQuery.kt | Provider/Group/Surface/文本过滤 | 已实现 |
-| .../registry/DefaultActionRegistryTest.kt | Registry 生命周期、替换与并发测试 | 已创建，待执行 |
+| .../registry/DefaultActionRegistryTest.kt | Registry 生命周期、替换与并发测试 | 已创建；Core JVM CI #383 通过 |
 | .../tree/ActionTreeIdentity.kt | ActionTree 与 Node 稳定身份 | 已实现 |
 | .../tree/ActionTreeNode.kt | Action、Group、Submenu、Separator、Header 节点 | 已实现 |
 | .../tree/ActionTreeDefinition.kt | 不可变树定义与 NodeId 唯一性校验 | 已实现 |
@@ -78,23 +78,25 @@
 | .../tree/ActionTreeResolver.kt | 有界并发 evaluate、错误隔离、状态聚合、revision cache、动态组展开 | 已实现 |
 | .../tree/ActionDynamicGroupProvider.kt | 分页动态组 provider、请求/结果与失败契约 | 已实现 |
 | .../tree/ActionDynamicGroupRegistry.kt | 版本化动态组 Provider 注册表 | 已实现 |
-| .../tree/ActionDynamicGroupRegistryTest.kt | 快照不可变、generation handle、重复注册和关闭测试 | 已创建，待执行 |
+| .../tree/ActionDynamicGroupRegistryTest.kt | 快照不可变、generation handle、重复注册和关闭测试 | 已创建；Core JVM CI #383 通过 |
 | .../navigation/DestinationDefinition.kt | 目标类型、参数 schema、实例/恢复策略 | 已实现 |
 | .../navigation/DestinationRegistry.kt | 版本化、原子批量注册、Provider 注销 | 已实现 |
 | .../navigation/NavigationRequest.kt | 类型化目标参数与导航启动模式 | 已实现 |
 | .../navigation/NavigationHost.kt | Host/Entry/Snapshot/Host Registry 契约 | 已实现 |
 | .../navigation/ScreenNavigator.kt | 串行导航、Back Stack、SINGLE_TOP/SINGLE_INSTANCE/REPLACE_TOP、popTo、回滚与恢复 | 已实现 |
-| .../navigation/DestinationRegistryTest.kt | 目标注册原子性、参数类型/默认值、generation handle | 已创建，待执行 |
-| .../navigation/ScreenNavigatorTest.kt | 导航事务、回滚、并发、恢复和 Entry ID 唯一性 | 已创建，待执行 |
+| .../navigation/DestinationRegistryTest.kt | 目标注册原子性、参数类型/默认值、generation handle | 已创建；Core JVM CI #383 通过 |
+| .../navigation/ScreenNavigatorTest.kt | 导航事务、回滚、并发、恢复和 Entry ID 唯一性 | 已创建；Core JVM CI #383 通过 |
 | .../presentation/ActionPresentationTokens.kt | 颜色语义、布局、排版、形状、动效、Reduced Motion 与覆盖优先级 | 已实现 |
 | .../presentation/ActionPresentationOverride.kt（内嵌类型） | 可选样式字段覆盖与默认值合并 | 已实现 |
 | .../presentation/ActionPresentationResolver.kt | Definition/Surface/Kind 到最终样式 Token 解析 | 已实现 |
-| .../presentation/ActionPresentationTokensTest.kt | Token 优先级、不可变性、尺寸与无障碍约束测试 | 已创建，待执行 |
+| .../presentation/ActionPresentationTokensTest.kt | Token 优先级、不可变性、尺寸与无障碍约束测试 | 已创建；Core JVM CI #383 通过 |
 | .../shortcut/Shortcut.kt | 平台无关的逻辑键、修饰键、1–4 段快捷键序列、优先级和冲突判断 | 已实现；JVM 测试源码已添加 |
 | .../shortcut/ShortcutScope.kt | Global/Application/Project/Editor/Component 层级作用域及祖先/后代冲突范围判定 | 已实现；JVM 测试源码已添加 |
 | .../shortcut/ShortcutConflict.kt | 冲突请求与既有绑定的完整身份/作用域报告 | 已实现 |
-| .../shortcut/ShortcutRegistry.kt | 原子注册、作用域冲突拒绝、不可变快照、按活动作用域解析、generation-safe 幂等注销与 close | 已实现；JVM 测试源码已添加 |\n| .../shortcut/ShortcutSequenceResolver.kt | 基于不可变 RegistrySnapshot 的 1–4 段前缀解析；区分 NoMatch/Prefix/Complete/Deferred/Conflict，支持作用域隔离、确定性候选排序和不可变结果 | 已实现；JVM 测试源码已添加 |\n| .../shortcut/ShortcutSequenceResolverTest.kt | 覆盖前缀、完整序列、单键回退延迟、作用域隔离、候选排序、长度边界和结果不可变性 | 已创建，待 JVM CI 执行 |
-| .../shortcut/ShortcutTest.kt | 作用域层级隔离、不可变序列、序列长度、冲突范围、注册冲突/解析/注销/关闭和 ActionDefinition 快捷键能力测试 | 已创建，待 JVM CI 执行 |
+| .../shortcut/ShortcutRegistry.kt | 原子注册、作用域冲突拒绝、不可变快照、按活动作用域解析、generation-safe 幂等注销与 close | 已实现；JVM 测试源码已添加 |
+| .../shortcut/ShortcutSequenceResolver.kt | 基于不可变 RegistrySnapshot 的 1–4 段前缀解析；区分 NoMatch/Prefix/Complete/Deferred/Conflict，支持作用域隔离、确定性候选排序和不可变结果 | 已实现；JVM 测试源码已添加 |
+| .../shortcut/ShortcutSequenceResolverTest.kt | 覆盖前缀、完整序列、单键回退延迟、作用域隔离、候选排序、长度边界和结果不可变性 | 已创建；Core JVM CI #383 通过 |
+| .../shortcut/ShortcutTest.kt | 作用域层级隔离、不可变序列、序列长度、冲突范围、注册冲突/解析/注销/关闭和 ActionDefinition 快捷键能力测试 | 已创建；Core JVM CI #383 通过 |
 | .../tree/ActionTreeNode.kt | DynamicGroupNode、Continuation、页大小限制 | 已实现 |
 | .../execution/ActionExecutionPolicy.kt | Main/CPU/IO/继承/Serial/LimitedParallelism 调度与 DROP/JOIN/REPLACE/QUEUE/PARALLEL 策略 | 已实现 |
 | .../execution/ActionExecutionContext.kt | Handler 进度上报与协程取消检查 | 已实现 |
@@ -105,12 +107,28 @@
 | .../task/ActionTaskRegistry.kt | 并发去重、队列/替换准入、有限终态历史 | 已实现 |
 | .../provider/ActionProvider.kt | Feature Provider 契约 | 已实现 |
 | .../provider/ActionProviderRegistry.kt | Provider 批量注册、卸载与 generation handle | 已实现 |
+| .../feature/editor/EditorTextClipboardActionProvider.kt | Copy/Cut/Paste 定义、剪贴板/编辑器能力快照、Gateway 执行与会话校验 | 已实现；已由 editor/impl 的 EditorActionRuntime 注册 |
+| .../feature/editor/EditorTextClipboardActionProviderTest.kt | Clipboard Provider 定义、能力状态、无效会话、Action ID 与 Gateway 执行测试 | 已创建；Core JVM CI #383 通过 |
+
 | .../feature/editor/EditorSelectionActionProvider.kt | Select All/Clear Selection 生产 Provider；不可变能力快照、Context revision、宿主 Gateway、会话失效与取消语义 | 已实现；宿主接入待迁移 |
-| .../feature/editor/EditorSelectionActionProviderTest.kt | 稳定定义、空文档、全选状态、只读选择、能力禁用、缺失会话、ID 校验与取消传播测试 | 已创建；待 JVM CI 执行 |
-| .../execution/ActionDispatcherTest.kt | 成功/失败/取消/超时/去重/队列/进度、Schema defaults 与无 Schema 参数拒绝测试 | 已创建，待执行 |
-| .../provider/ActionProviderRegistryTest.kt | Provider 原子注册、所有权和卸载测试 | 已创建，待执行 |
+| .../feature/editor/EditorSelectionActionProviderTest.kt | 稳定定义、空文档、全选状态、选择能力禁用、缺失会话、ID 校验与取消传播测试 | 已创建；Core JVM CI #383 通过；当前未注册到 EditorActionRuntime |
+| .../execution/ActionDispatcherTest.kt | 成功/失败/取消/超时/去重/队列/进度、Schema defaults 与无 Schema 参数拒绝测试 | 已创建；Core JVM CI #383 通过 |
+| .../provider/ActionProviderRegistryTest.kt | Provider 原子注册、所有权和卸载测试 | 已创建；Core JVM CI #383 通过 |
 
 上述“已实现”仅指源码已写入重构分支；测试、编译、依赖集成验证完成前，不标记为已验收。旧 Android Action API 仍在迁移阶段，不能视为已完成替换。
+
+### 1.3.1 当前 Editor Host 接入核对（main）
+
+| 实际文件 | 当前职责/接入状态 | 状态 |
+|---|---|---|
+| `editor/impl/src/main/java/com/zerostudio/idea/editor/ui/EditorActionRuntime.kt` | 为单个 IDEEditor 会话创建 Registry、ProviderRegistry、Dispatcher、TaskOwner；注册 Clipboard Provider；维护剪贴板 ActionTree/StateFlow；释放订阅、任务和 Registry | 已接入 Clipboard Provider |
+| `editor/impl/src/main/java/com/zerostudio/idea/editor/ui/IDEEditor.kt` | initEditor 创建 EditorActionRuntime；release 关闭 Runtime；窗口附着/分离时刷新 Clipboard Action 状态 | 已接入 Runtime 生命周期 |
+| `EditorActionRuntime.clipboardActions` | 暴露解析后的 Clipboard ActionTreeSnapshot StateFlow | 当前仓库搜索未发现 Compose 页面订阅者 |
+| `EditorActionRuntime.invoker` / `invoke()` | 提供统一 Dispatcher 调用入口和已解析节点校验 | 当前仓库搜索未发现业务页面调用点 |
+| `EditorSelectionActionProvider.kt` | Select All/Clear Selection Provider | Core 已实现；尚未注册到 EditorActionRuntime |
+| `IDEEditor._actionsMenu / EditorActionsMenu` | 旧编辑器动作菜单仍在 initEditor 同时初始化，旧调用链尚未迁移完成 | 仍存在，不能标记 Legacy Retirement 完成 |
+
+因此，main 已有实际 Editor Runtime 和 Clipboard Provider 的宿主注册，不应再描述为“没有有效 Editor Host”；但当前仅达到 Runtime/Provider 接入层，尚未证明 Compose Renderer 页面消费、完整编辑器动作迁移或旧菜单删除。
 
 ## 1.4 main 已包含 Compose Renderer 模块
 
@@ -189,6 +207,16 @@ core/actions/compose/
 | `ActionListItemTest.kt` | 点击、禁用、选中语义测试 | 已写入，待 instrumentation 执行 |
 
 验证工作流现包含 `:core:actions:compose:assembleDebug` 和 `:core:actions:compose:compileDebugAndroidTestKotlin`；工作流通过前不得标记该模块编译或 UI 测试已验收。
+
+### 1.5 当前 main 验证证据
+
+| 验证项 | 证据 | 结果 |
+|---|---|---|
+| Core JVM cleanTest/test/check | Actions Core Validation #383，merge commit `170c0cd5bfb203c3b1b6d94db58b1a1a4c43ebc2` | 通过 |
+| Compose Android 主源码/Android Test Kotlin 编译 | 同一工作流的 `Compile Material3 Compose renderer and instrumentation test sources` 步骤 | 失败：`TaskProgressPanelTest.kt` unresolved reference `assertDoesNotExist` |
+| 当前 main HEAD | `d0e20721719ce5e5bdc203bb4acd584b54de6f90` | 文档提交位于该代码基线之后；没有新的 Actions Core Validation 成功记录可证明 Compose 编译已修复 |
+
+CI 详情：[Actions Core Validation #383](https://github.com/msmt2018/ZeroStudio/actions/runs/48932481565)。因此 Core JVM 测试可记为通过；Compose 模块不得记为编译通过，instrumentation 也尚未执行。
 
 ## 2. 目标包结构
 
