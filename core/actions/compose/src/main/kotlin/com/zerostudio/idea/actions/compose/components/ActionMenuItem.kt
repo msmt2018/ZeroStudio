@@ -1,0 +1,231 @@
+package com.zerostudio.idea.actions.compose.components
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.unit.dp
+import com.zerostudio.idea.actions.compose.ActionIconContent
+import com.zerostudio.idea.actions.compose.theme.actionStyle
+import com.zerostudio.idea.actions.compose.theme.toComposeOverflow
+import com.zerostudio.idea.actions.compose.theme.toTextStyle
+import com.zerostudio.idea.actions.core.model.ActionDefinition
+import com.zerostudio.idea.actions.core.model.ActionPresentationKind
+import com.zerostudio.idea.actions.core.model.ActionSurface
+import com.zerostudio.idea.actions.core.state.ActionState
+import com.zerostudio.idea.actions.core.tree.ResolvedActionTreeNode
+
+/**
+ * Material 3 menu-row renderer for one already-resolved Action.
+ *
+ * Visibility, parent-group enablement, state evaluation and dispatch ownership remain with the
+ * tree/host. The row only translates the immutable definition/state into Material semantics.
+ */
+@Composable
+fun ActionMenuItem(
+    node: ResolvedActionTreeNode.Action,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    ancestorsEnabled: Boolean = true,
+    surface: ActionSurface = ActionSurface.DROPDOWN_MENU,
+    iconContent: ActionIconContent? = null,
+    shortcutLabel: ((ActionDefinition) -> String?)? = null,
+) {
+    require(node.definition.presentationKind != ActionPresentationKind.CHECKBOX_MENU_ITEM) {
+        "ActionMenuItem cannot render CHECKBOX_MENU_ITEM; use ActionCheckboxMenuItem"
+    }
+    require(node.definition.presentationKind != ActionPresentationKind.RADIO_MENU_ITEM) {
+        "ActionMenuItem cannot render RADIO_MENU_ITEM; use ActionRadioMenuItem"
+    }
+    ActionMenuItemContent(
+        node = node,
+        onClick = onClick,
+        modifier = modifier,
+        ancestorsEnabled = ancestorsEnabled,
+        surface = surface,
+        iconContent = iconContent,
+        shortcutLabel = shortcutLabel,
+        selectionKind = null,
+    )
+}
+
+/** Explicit checkbox menu item; the ActionState remains authoritative and host-owned. */
+@Composable
+fun ActionCheckboxMenuItem(
+    node: ResolvedActionTreeNode.Action,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    ancestorsEnabled: Boolean = true,
+    surface: ActionSurface = ActionSurface.DROPDOWN_MENU,
+    iconContent: ActionIconContent? = null,
+    shortcutLabel: ((ActionDefinition) -> String?)? = null,
+) {
+    require(node.definition.presentationKind == ActionPresentationKind.CHECKBOX_MENU_ITEM) {
+        "ActionCheckboxMenuItem requires CHECKBOX_MENU_ITEM"
+    }
+    ActionMenuItemContent(
+        node = node,
+        onClick = onClick,
+        modifier = modifier,
+        ancestorsEnabled = ancestorsEnabled,
+        surface = surface,
+        iconContent = iconContent,
+        shortcutLabel = shortcutLabel,
+        selectionKind = ActionPresentationKind.CHECKBOX_MENU_ITEM,
+    )
+}
+
+/** Explicit radio menu item; group exclusivity is validated by the RadioMenu template. */
+@Composable
+fun ActionRadioMenuItem(
+    node: ResolvedActionTreeNode.Action,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    ancestorsEnabled: Boolean = true,
+    surface: ActionSurface = ActionSurface.DROPDOWN_MENU,
+    iconContent: ActionIconContent? = null,
+    shortcutLabel: ((ActionDefinition) -> String?)? = null,
+) {
+    require(node.definition.presentationKind == ActionPresentationKind.RADIO_MENU_ITEM) {
+        "ActionRadioMenuItem requires RADIO_MENU_ITEM"
+    }
+    ActionMenuItemContent(
+        node = node,
+        onClick = onClick,
+        modifier = modifier,
+        ancestorsEnabled = ancestorsEnabled,
+        surface = surface,
+        iconContent = iconContent,
+        shortcutLabel = shortcutLabel,
+        selectionKind = ActionPresentationKind.RADIO_MENU_ITEM,
+    )
+}
+
+@Composable
+private fun ActionMenuItemContent(
+    node: ResolvedActionTreeNode.Action,
+    onClick: () -> Unit,
+    modifier: Modifier,
+    ancestorsEnabled: Boolean,
+    surface: ActionSurface,
+    iconContent: ActionIconContent?,
+    shortcutLabel: ((ActionDefinition) -> String?)?,
+    selectionKind: ActionPresentationKind?,
+) {
+    if (!node.state.visible) return
+
+    val definition = node.definition
+    val state = node.state
+    val enabled = ancestorsEnabled && state.isInteractable
+    val style = actionStyle(definition, surface)
+    val shortcut = shortcutLabel?.invoke(definition)?.takeIf(String::isNotBlank)
+    val disabledReason = state.disabledReason
+        ?: if (!ancestorsEnabled) "Parent action group is disabled" else null
+
+    DropdownMenuItem(
+        modifier = modifier.semantics {
+            contentDescription = buildString {
+                append(definition.accessibilityLabel ?: definition.title)
+                shortcut?.let { append(", shortcut ").append(it) }
+            }
+            when (selectionKind) {
+                ActionPresentationKind.CHECKBOX_MENU_ITEM -> {
+                    role = Role.Checkbox
+                    toggleableState = when {
+                        state.indeterminate -> ToggleableState.Indeterminate
+                        state.checked -> ToggleableState.On
+                        else -> ToggleableState.Off
+                    }
+                }
+                ActionPresentationKind.RADIO_MENU_ITEM -> {
+                    role = Role.RadioButton
+                    selected = state.checked
+                }
+                else -> Unit
+            }
+            disabledReason?.let { stateDescription = it }
+        },
+        text = {
+            Column {
+                Text(
+                    text = definition.title,
+                    style = style.toTextStyle(),
+                    maxLines = style.typography.maxLines,
+                    overflow = style.typography.overflow.toComposeOverflow(),
+                    color = if (definition.destructive) MaterialTheme.colorScheme.error
+                    else MaterialTheme.colorScheme.onSurface,
+                )
+                val supporting = state.subtitle ?: definition.subtitle
+                if (!supporting.isNullOrBlank()) {
+                    Text(
+                        text = supporting,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        },
+        onClick = onClick,
+        enabled = enabled,
+        leadingIcon = if (definition.icon != null && iconContent != null) {
+            {
+                iconContent.Content(
+                    definition.icon,
+                    Modifier.size(style.layout.iconSizeDp.dp),
+                    null,
+                )
+            }
+        } else null,
+        trailingIcon = if (
+            selectionKind != null || state.loading || !state.badge.isNullOrBlank() || shortcut != null
+        ) {
+            {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    when (selectionKind) {
+                        ActionPresentationKind.CHECKBOX_MENU_ITEM -> Checkbox(
+                            checked = state.checked,
+                            onCheckedChange = null,
+                            enabled = enabled,
+                        )
+                        ActionPresentationKind.RADIO_MENU_ITEM -> RadioButton(
+                            selected = state.checked,
+                            onClick = null,
+                            enabled = enabled,
+                        )
+                        else -> when {
+                            state.loading -> androidx.compose.material3.CircularProgressIndicator()
+                            !state.badge.isNullOrBlank() ->
+                                androidx.compose.material3.Badge { Text(state.badge) }
+                        }
+                    }
+                    shortcut?.let {
+                        Text(
+                            text = it,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+        } else null,
+    )
+}
