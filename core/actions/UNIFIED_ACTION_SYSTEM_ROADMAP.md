@@ -489,11 +489,11 @@ main 基线 Actions Core Validation #467（Run ID `48954201519`）结果：
 - Compose Android Test Kotlin 编译：失败。
 - 编译错误：三个 UI 测试文件导入的 `assertExists` / `assertDoesNotExist` 未解析；Android KeyEvent 测试使用 Int 作为 Long 时间戳参数。
 
-持续分支已修复上述测试源码。**修复是否有效以本分支最新 CI 为准；在 CI 成功前不将 Phase 7 标记完成。**
+持续分支已修复上述测试源码。PR #632 head `973257953b1d7438e772a57e964c2e1e7325cdc0` 的 Actions Core Validation Run #469（Run ID `48955098485`）已完成并成功：Core JVM verification、Compose Renderer assemble、Android Test Kotlin source compilation 全部通过。**该工作流只编译 instrumentation test sources，不执行设备测试；因此 Phase 7 仍未验收。**
 
 ### 8.3 APK 工作流环境失败
 
-main Run #3492 的 Build job 在系统依赖安装阶段因 Microsoft Ubuntu apt 源 HTTP 403 失败，尚未运行 Gradle APK 编译。测试 job 在原生依赖构建阶段仍运行中。此结果是 runner 软件源访问问题，不构成 Actions 代码通过或失败的证据。
+main Run #3492 的 Build job 在系统依赖安装阶段因 Microsoft Ubuntu apt 源 HTTP 403 失败，尚未运行 Gradle APK 编译。此结果是 runner 软件源访问问题，不构成 Actions 代码通过或失败的证据。PR #632 head 对应 Build Android APK Run #3494（Run ID `48955098597`）已创建，目前 pending；需要等待该运行给出实际 Gradle/Android 构建结果。
 
 ### 8.4 后续实施顺序
 
