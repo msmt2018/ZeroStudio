@@ -1,5 +1,6 @@
 package com.zerostudio.idea.editor.presentation.rendering
 
+import com.zerostudio.idea.editor.api.features.EditorDecoration
 import com.zerostudio.idea.editor.api.model.DocumentVersion
 import com.zerostudio.idea.editor.api.model.TextRange
 import java.util.Collections
@@ -25,10 +26,14 @@ class EditorDrawFrame(
   val gutterMarkerGapPx: Float,
   lines: List<EditorDrawLine>,
   selectionBackgrounds: List<EditorDrawRect> = emptyList(),
+  carets: List<EditorCaretGeometry> = emptyList(),
+  decorations: List<EditorDecorationGeometry> = emptyList(),
   val generation: Long = 0L,
 ) {
   val lines: List<EditorDrawLine> = immutableCopy(lines)
   val selectionBackgrounds: List<EditorDrawRect> = immutableCopy(selectionBackgrounds)
+  val carets: List<EditorCaretGeometry> = immutableCopy(carets)
+  val decorations: List<EditorDecorationGeometry> = immutableCopy(decorations)
 
   init {
     require(viewportWidthPx.isFinite() && viewportWidthPx > 0f)
@@ -41,6 +46,11 @@ class EditorDrawFrame(
     require(generation >= 0L)
     require(this.lines.size <= MAX_VISIBLE_LINES) { "Visible line count exceeds the frame budget" }
     require(this.selectionBackgrounds.size <= MAX_SELECTION_RECTS) { "Selection rectangle count exceeds the frame budget" }
+    require(this.carets.size <= MAX_CARETS) { "Caret count exceeds the frame budget" }
+    require(this.decorations.size <= MAX_DECORATIONS) { "Decoration count exceeds the frame budget" }
+    require(this.decorations.all { it.decoration.documentVersion == documentVersion }) {
+      "Decoration snapshots must match the draw frame document version"
+    }
     require(this.lines.zipWithNext().all { (left, right) -> left.topPx <= right.topPx }) {
       "Visual lines must be ordered by top coordinate"
     }
@@ -51,16 +61,25 @@ class EditorDrawFrame(
       it.documentRange.start.byteOffset >= visibleRange.start.byteOffset &&
         it.documentRange.end.byteOffset <= visibleRange.end.byteOffset
     }) { "Glyph runs must be contained in the frame's visible document range" }
-    require(this.selectionBackgrounds.all {
-      it.leftPx >= 0f && it.topPx >= 0f &&
-        it.rightPx <= viewportWidthPx && it.bottomPx <= viewportHeightPx
-    }) { "Selection geometry must be clipped to the frame viewport" }
+    require(this.selectionBackgrounds.all { it.isInside(viewportWidthPx, viewportHeightPx) }) {
+      "Selection geometry must be clipped to the frame viewport"
+    }
+    require(this.decorations.flatMap { it.fragments }.all { it.isInside(viewportWidthPx, viewportHeightPx) }) {
+      "Decoration geometry must be clipped to the frame viewport"
+    }
+    require(this.carets.all {
+      it.xPx >= 0f && it.xPx <= viewportWidthPx && it.topPx >= 0f &&
+        it.bottomPx <= viewportHeightPx && it.widthPx <= viewportWidthPx
+    }) { "Caret geometry must be clipped to the frame viewport" }
   }
 
   companion object {
     const val MAX_TEXT_RUN_UTF16_UNITS: Int = 16 * 1024
     const val MAX_VISIBLE_LINES: Int = 8 * 1024
     const val MAX_SELECTION_RECTS: Int = 16 * 1024
+    const val MAX_CARETS: Int = 1024
+    const val MAX_DECORATIONS: Int = 16 * 1024
+    const val MAX_DECORATION_FRAGMENTS: Int = 64 * 1024
     const val MAX_TEXT_RUNS_PER_LINE: Int = 4 * 1024
     const val MAX_GUTTER_MARKERS_PER_LINE: Int = 16
 
@@ -147,4 +166,64 @@ data class EditorDrawRect(
     require(rightPx.isFinite() && bottomPx.isFinite())
     require(leftPx <= rightPx && topPx <= bottomPx)
   }
+}
+
+
+private fun EditorDrawRect.isInside(widthPx: Float, heightPx: Float): Boolean =
+  leftPx >= 0f && topPx >= 0f && rightPx <= widthPx && bottomPx <= heightPx
+
+/** Caret geometry is resolved by the layout layer; blink timing belongs to editor-runtime. */
+data class EditorCaretGeometry(
+  val xPx: Float,
+  val topPx: Float,
+  val bottomPx: Float,
+  val widthPx: Float,
+  val colorArgb: Int,
+  val shape: EditorCaretShape = EditorCaretShape.BAR,
+  val visible: Boolean = true,
+) {
+  init {
+    require(xPx.isFinite() && topPx.isFinite() && bottomPx.isFinite() && widthPx.isFinite())
+    require(topPx < bottomPx && widthPx > 0f)
+  }
+}
+
+enum class EditorCaretShape {
+  BAR,
+  BLOCK,
+  UNDERLINE,
+}
+
+/**
+ * A decoration and its already-resolved visual fragments. A logical range may
+ * produce several fragments after wrapping; byte-to-pixel mapping is not done here.
+ */
+class EditorDecorationGeometry(
+  val decoration: EditorDecoration,
+  fragments: List<EditorDrawRect>,
+  val style: EditorDecorationStyle,
+  val colorArgb: Int,
+  val backgroundArgb: Int? = null,
+  val thicknessPx: Float = 1f,
+) {
+  val fragments: List<EditorDrawRect> = Collections.unmodifiableList(ArrayList(fragments))
+
+  init {
+    require(this.fragments.isNotEmpty()) { "A visible decoration must have at least one geometry fragment" }
+    require(this.fragments.size <= EditorDrawFrame.MAX_DECORATION_FRAGMENTS) {
+      "Decoration fragment count exceeds the frame budget"
+    }
+    require(thicknessPx.isFinite() && thicknessPx > 0f)
+    require(style != EditorDecorationStyle.BACKGROUND || backgroundArgb != null) {
+      "Background decorations require a background color"
+    }
+  }
+}
+
+enum class EditorDecorationStyle {
+  BACKGROUND,
+  UNDERLINE,
+  WAVY_UNDERLINE,
+  DOTTED_UNDERLINE,
+  OUTLINE,
 }
