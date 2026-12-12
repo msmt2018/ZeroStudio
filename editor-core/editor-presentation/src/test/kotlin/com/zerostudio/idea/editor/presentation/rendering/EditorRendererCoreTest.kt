@@ -112,6 +112,65 @@ class EditorRendererCoreTest {
   }
 
   @Test
+  fun drawFrameDefensivelyCopiesWhitespaceGuidesAndInlineWidgets() {
+    val marks = mutableListOf(
+      EditorWhitespaceMark(60f, 12f, 4f, 1.5f, 0xff888888.toInt(), EditorWhitespaceKind.SPACE),
+    )
+    val guides = mutableListOf(EditorDrawRect(80f, 0f, 81f, 24f, 0xff555555.toInt()))
+    val widgets = mutableListOf(inlineWidgetGeometry())
+    val frame = frame(
+      lines = emptyList(),
+      whitespaceMarks = marks,
+      indentGuides = guides,
+      inlineWidgets = widgets,
+    )
+
+    marks.clear()
+    guides.clear()
+    widgets.clear()
+
+    assertEquals(1, frame.whitespaceMarks.size)
+    assertEquals(1, frame.indentGuides.size)
+    assertEquals(1, frame.inlineWidgets.size)
+  }
+
+  @Test(expected = IllegalArgumentException::class)
+  fun drawFrameRejectsWhitespaceInsideGutter() {
+    frame(
+      lines = emptyList(),
+      whitespaceMarks = listOf(
+        EditorWhitespaceMark(20f, 12f, 4f, 1.5f, 0xff888888.toInt(), EditorWhitespaceKind.TAB),
+      ),
+    )
+  }
+
+  @Test(expected = IllegalArgumentException::class)
+  fun drawFrameRejectsInlineWidgetFromStaleDocumentVersion() {
+    frame(
+      lines = emptyList(),
+      inlineWidgets = listOf(inlineWidgetGeometry(version = DocumentVersion(2))),
+    )
+  }
+
+  @Test
+  fun errorStripeSortsMarkersAndFrameBoundsTrackToViewport() {
+    val stripe = EditorErrorStripeGeometry(
+      leftPx = 310f,
+      topPx = 0f,
+      widthPx = 10f,
+      heightPx = 240f,
+      trackColorArgb = 0xff202020.toInt(),
+      markers = listOf(
+        EditorErrorStripeMarker(0.7f, 0.8f, 0xffff0000.toInt(), EditorErrorStripeKind.ERROR),
+        EditorErrorStripeMarker(0.1f, 0.2f, 0xffffff00.toInt(), EditorErrorStripeKind.WARNING),
+      ),
+    )
+    val frame = frame(lines = emptyList(), errorStripe = stripe)
+
+    assertEquals(0.1f, frame.errorStripe!!.markers.first().startRatio, 0f)
+  }
+
+  @Test
   fun schedulerCoalescesOverlappingInvalidationsAndRequestsOneFrame() {
     val requested = mutableListOf<Long>()
     val scheduler = EditorDrawScheduler(requestFrame = { requested += it })
@@ -147,6 +206,10 @@ class EditorRendererCoreTest {
     lines: List<EditorDrawLine>,
     carets: List<EditorCaretGeometry> = emptyList(),
     decorations: List<EditorDecorationGeometry> = emptyList(),
+    whitespaceMarks: List<EditorWhitespaceMark> = emptyList(),
+    indentGuides: List<EditorDrawRect> = emptyList(),
+    errorStripe: EditorErrorStripeGeometry? = null,
+    inlineWidgets: List<EditorInlineWidgetGeometry> = emptyList(),
   ) = EditorDrawFrame(
     documentVersion = DocumentVersion(1),
     visibleRange = range(0, 3),
@@ -163,6 +226,10 @@ class EditorRendererCoreTest {
     lines = lines,
     carets = carets,
     decorations = decorations,
+    whitespaceMarks = whitespaceMarks,
+    indentGuides = indentGuides,
+    errorStripe = errorStripe,
+    inlineWidgets = inlineWidgets,
   )
 
   private fun range(start: Long, end: Long) =
@@ -181,6 +248,18 @@ class EditorRendererCoreTest {
       style = EditorDecorationStyle.WAVY_UNDERLINE,
       colorArgb = 0xffff0000.toInt(),
       thicknessPx = 1.5f,
+    )
+
+  private fun inlineWidgetGeometry(version: DocumentVersion = DocumentVersion(1)) =
+    EditorInlineWidgetGeometry(
+      id = "hint-1",
+      documentVersion = version,
+      kind = EditorInlineWidgetKind.INLAY_HINT,
+      bounds = EditorDrawRect(80f, 0f, 160f, 24f, 0),
+      label = ": String",
+      textArgb = 0xffaaaaaa.toInt(),
+      backgroundArgb = 0xff303030.toInt(),
+      fontSizePx = 12f,
     )
 
   private fun rect(left: Float, top: Float, right: Float, bottom: Float) =
