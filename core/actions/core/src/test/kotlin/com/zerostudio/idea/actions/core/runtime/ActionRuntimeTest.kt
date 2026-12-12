@@ -32,11 +32,17 @@ class ActionRuntimeTest {
 
     assertNotNull(runtime.actionSnapshots.value[TestProvider.ACTION_ID])
     assertTrue(runtime.actionSnapshots.value.actions.any { it.definition.providerId == TestProvider.PROVIDER_ID })
+    val stateKey = ActionStateKey(
+      TestProvider.ACTION_ID,
+      ActionContextId("editor-session-1"),
+    )
+    runtime.actionStateStore.put(stateKey, ActionState(revision = ActionRevision(1L)))
     assertFalse(registration.isClosed)
 
     registration.close()
 
     assertNull(runtime.actionSnapshots.value[TestProvider.ACTION_ID])
+    assertNull(runtime.actionStateStore.get(stateKey))
     assertFalse(runtime.actionSnapshots.value.actions.any { it.definition.providerId == TestProvider.PROVIDER_ID })
     assertTrue(registration.isClosed)
     runtime.close()
