@@ -76,7 +76,7 @@ class VisualLineIndex(snapshot: EditorLayoutSnapshot) {
         groupStart = index
         groupLogicalLine = line.logicalLine
         firstFragment = line.fragmentIndex
-        expectedFragment = line.fragmentIndex + 1
+        expectedFragment = Math.addExact(line.fragmentIndex, 1)
       } else {
         require(line.fragmentIndex == expectedFragment) {
           "Fragments of one logical line must be consecutive and ordered"
