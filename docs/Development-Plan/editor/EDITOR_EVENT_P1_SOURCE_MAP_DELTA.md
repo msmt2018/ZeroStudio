@@ -1,6 +1,6 @@
 # Editor Core Source Map Delta — editor-event P1
 
-> Date: 2026-12-12. This addendum is authoritative for the `editor-event` increment on branch `feat/editor-event-p1-typed-flow-runtime`. It extends, but does not rewrite, the comprehensive source map.
+> Date: 2026-12-12. This addendum records the `editor-event` increment merged into `main` by PR #617 and follow-up PR #620. Audited HEAD: `170c0cd5bfb203c3b1b6d94b75452a0d60ba0da7`. It extends, but does not rewrite, the comprehensive source map.
 
 ## Architecture reconciliation
 
@@ -17,7 +17,7 @@ The editor event module must not implement a second SharedFlow bus. The shared `
 | Current editor state | `editor-api` / `EditorSession` | Cursor, selection and viewport remain in existing `EditorSession.stateFlow`; no duplicate `EditorStateStream` |
 | High-rate progress/state | Owning feature / `flow-event-core` | Use `StateEventStream` or a dedicated conflated stream, not the ordered domain-event topic |
 
-## Source status on this branch
+## Source status on main
 
 | Source path | Status | Responsibility |
 |---|---|---|
@@ -36,7 +36,14 @@ The editor event module must not implement a second SharedFlow bus. The shared `
 
 ## Acceptance and remaining work
 
-- Source and test source are present on this branch; BUILD and UNIT_TEST remain unverified.
+- Three production source files and one test source file are present on main; BUILD and UNIT_TEST remain unverified.
 - Runtime producers in `document-model` and `editor-model` are not wired yet.
 - Add workspace/project/session scope factories only when their owning model contracts are implemented.
 - Do not use the generic broadcast stream for high-volume ordered edit journals, terminal output or build logs. Those require dedicated queue/stream contracts and explicit overflow/resynchronization semantics.
+
+
+## Main merge reconciliation — 2026-12-12
+
+The P1 adapter is merged and is no longer a pending feature branch. PR #617 merged the typed editor Flow adapter; PR #620 merged the Flow Event mainline correction. Current main contains EditorDomainEvent, EditorEventBus, EditorEventHub and EditorEventHubTest.
+
+The remaining integration gap is unchanged: document-model/editor-model producers are not wired. The document transaction owner must publish DocumentChanged only after commit success and after releasing the transaction lock. Do not introduce a second event bus or duplicate EditorSession.stateFlow.
