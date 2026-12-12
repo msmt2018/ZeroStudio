@@ -69,6 +69,7 @@ class ChannelEventStreamTest {
     assertTrue(sender.isActive)
 
     assertTrue(stream.close())
+    assertFalse(stream.trySend(3).isSuccess)
     assertEquals(listOf(1), stream.flow.toList())
     sender.join()
 
