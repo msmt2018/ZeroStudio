@@ -15,7 +15,7 @@ class EditorDrawScheduler(
   private val requestFrame: (generation: Long) -> Unit,
 ) {
   private val lock = Any()
-  private val dirtyRectangles = ArrayList<EditorDrawRect>()
+  private val dirtyRectangles = ArrayList<EditorDirtyRegion>()
   private var fullFrameDirty = false
   private var frameRequested = false
   private var generation = 0L
@@ -24,7 +24,7 @@ class EditorDrawScheduler(
     require(maxDirtyRectangles > 0)
   }
 
-  fun invalidate(rectangle: EditorDrawRect? = null): Long {
+  fun invalidate(rectangle: EditorDirtyRegion? = null): Long {
     var shouldRequest = false
     val nextGeneration: Long
     synchronized(lock) {
@@ -77,7 +77,7 @@ class EditorDrawScheduler(
     }
   }
 
-  private fun addOrMerge(incoming: EditorDrawRect) {
+  private fun addOrMerge(incoming: EditorDirtyRegion) {
     var merged = incoming
     var index = 0
     while (index < dirtyRectangles.size) {
@@ -97,17 +97,16 @@ class EditorDrawScheduler(
     }
   }
 
-  private fun touches(a: EditorDrawRect, b: EditorDrawRect): Boolean =
+  private fun touches(a: EditorDirtyRegion, b: EditorDirtyRegion): Boolean =
     a.leftPx <= b.rightPx && a.rightPx >= b.leftPx &&
       a.topPx <= b.bottomPx && a.bottomPx >= b.topPx
 
-  private fun union(a: EditorDrawRect, b: EditorDrawRect): EditorDrawRect =
-    EditorDrawRect(
+  private fun union(a: EditorDirtyRegion, b: EditorDirtyRegion): EditorDirtyRegion =
+    EditorDirtyRegion(
       leftPx = minOf(a.leftPx, b.leftPx),
       topPx = minOf(a.topPx, b.topPx),
       rightPx = maxOf(a.rightPx, b.rightPx),
       bottomPx = maxOf(a.bottomPx, b.bottomPx),
-      colorArgb = 0,
     )
 
   companion object {
@@ -118,8 +117,23 @@ class EditorDrawScheduler(
 class EditorDrawInvalidation(
   val generation: Long,
   val fullFrame: Boolean,
-  dirtyRectangles: List<EditorDrawRect>,
+  dirtyRectangles: List<EditorDirtyRegion>,
 ) {
-  val dirtyRectangles: List<EditorDrawRect> =
+  val dirtyRectangles: List<EditorDirtyRegion> =
     Collections.unmodifiableList(ArrayList(dirtyRectangles))
+}
+
+
+/** Geometry-only invalidation; it intentionally carries no paint/style state. */
+data class EditorDirtyRegion(
+  val leftPx: Float,
+  val topPx: Float,
+  val rightPx: Float,
+  val bottomPx: Float,
+) {
+  init {
+    require(leftPx.isFinite() && topPx.isFinite())
+    require(rightPx.isFinite() && bottomPx.isFinite())
+    require(leftPx <= rightPx && topPx <= bottomPx)
+  }
 }
