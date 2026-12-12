@@ -10,7 +10,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.sp
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
@@ -67,7 +67,7 @@ class FontMetricsCacheComposeTest {
       }
       cache.measure(textMeasurer, style, density, oppositeDirection)
 
-      assertNotEquals(baseline.lineHeightPx, scaled.lineHeightPx)
+      assertTrue(kotlin.math.abs(baseline.lineHeightPx - scaled.lineHeightPx) > 0.5f)
       assertEquals(2, cache.statistics().entries)
       assertEquals(1L, cache.statistics().evictions)
       assertEquals(3L, cache.statistics().misses)
