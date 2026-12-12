@@ -604,6 +604,24 @@ main Run #3492 的 Build job 在系统依赖安装阶段因 Microsoft Ubuntu apt
 3. Action-aware menu item variants（checkbox/radio/switch/destructive/shortcut/submenu）。
 4. Navigation tabs、tab overflow 与 tab context menu。
 5. 完整 Empty/Error/Loading/Permission states、tooltip/progress/badge integration。
-6. 剩余正式视图模板与无障碍/键盘/RTL/fontScale/device UI 回归。
+6. 剩余正式视图模板与无障碍/键盘/RTL/fontScale/device UI 回归；本批进一步拆分并复用标准/Checkbox/Radio Menu Item renderer，DropdownMenu 不再维护重复的行级语义实现。
 
 在上述 Action 源码族、模板和测试全部完成前，不开始大规模 Feature Migration；Phase 8/9 保持未验收。
+
+
+## 1.10 Reusable Action Menu Item renderers（PR #632，2026-12-13）
+
+**本批完成：**
+- 新增标准 `ActionMenuItem`、`ActionCheckboxMenuItem`、`ActionRadioMenuItem` 三个可独立复用的 Material3 菜单项 renderer。
+- 菜单行统一处理父分组禁用、禁用原因语义、破坏性动作文字色、标题/副标题、图标、徽标、加载态、快捷键标签。
+- Checkbox 使用真实三态语义（Off/On/Indeterminate）；Radio 使用 RadioButton role 与 selected 语义。选中值只来自 Core ActionState，不在 UI 中维护第二份状态。
+- 重构 `ActionDropdownMenu`，由 presentationKind 选择对应菜单项组件，移除原本内嵌的重复行级 UI 与语义逻辑。
+- 增加 instrumentation source，覆盖 Checkbox/Radio 语义、禁用原因和标准菜单项单次 dispatch；同步组件目录、README 和源码地图。
+
+**边界：**
+- Radio 跨项互斥由 RadioMenu 模板校验，不由行组件自行修改状态。
+- 菜单项不持有 Handler/Dispatcher/生命周期对象，也不直接执行动作。
+- 当前测试只有源码，尚未在设备执行；本批尚无 CI 通过证据。
+- Switch/Segmented/Chip 等 Action-aware 输入控件、Cascading Menu、Quick Actions、Navigation Tabs 和剩余视图模板仍未完成。
+
+本批进一步完善 Phase 7 的菜单控件基础层；不进入 Phase 8 Feature Migration，也不代表 Phase 7 验收。
