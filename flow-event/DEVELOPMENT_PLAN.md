@@ -1,4 +1,4 @@
-> **分支开发同步（2026-12-13）**：继续沿用 `feat/flow-event-production` 与 PR #631（Open/Draft），本轮开发基线 `630f9c9102dbdcecb4f2d5502e54440835a08a42`，不创建新分支或 PR。Run #49012382176 在 head `5469a456a5333e38bb96d9e2d89c6accb7a343ff` 上通过 Core 验证，覆盖 6-worker Registry 并发压力测试（6,000 次 dispatch、4,000 次注册/注销）。多 publisher / 多 matching partition 完整性测试、Registry JMH 微基准及 EventScope Java 互操作工厂已加入。Run #49023094437 曾因 Java 无法直接访问 Kotlin value-class 构造器失败；已用 `EventScope.of` 修复。端到端 EventBus JMH 基准现已加入：覆盖 1/8/32 collectors 的批量 publish admission 和每个 collector 收齐批次的 fan-out receipt。Run #49025966095 对基线 `91e7ef04ce50c35d90a6d809123019a9c228f501` 仍在执行中；其结果不能代表本轮后续提交。P50/P95/P99、取消延迟、慢消费者、并发 publisher/多分区压力和 P0 旧 EventBus 调用点审计仍未验收。
+> **分支开发同步（2026-12-13）**：继续沿用 `feat/flow-event-production` 与 PR #631（Open/Draft），最近一次已通过 CI 的基线 `e1d6744e89be78edf13d12af6d5ffe6175690e66`，不创建新分支或 PR。Run #49012382176 在 head `5469a456a5333e38bb96d9e2d89c6accb7a343ff` 上通过 Core 验证，覆盖 6-worker Registry 并发压力测试（6,000 次 dispatch、4,000 次注册/注销）。多 publisher / 多 matching partition 完整性测试、Registry JMH 微基准及 EventScope Java 互操作工厂已加入。Run #49023094437 曾因 Java 无法直接访问 Kotlin value-class 构造器失败；已用 `EventScope.of` 修复。端到端 EventBus JMH 基准现已加入：覆盖 1/8/32 collectors 的批量 publish admission 和每个 collector 收齐批次的 fan-out receipt。Run #49026362874 在 head `e1d6744e89be78edf13d12af6d5ffe6175690e66` 上完成并通过 Flow Event JVM/Android module verification。已补共享状态多 publisher 单分区 contention 与多层祖先分区 fan-out 基准源码；这些基准尚未运行采集结果。P50/P95/P99、取消延迟、慢消费者、长时资源压力和 P0 旧 EventBus 调用点审计仍未验收。
 
 > **主线审计同步（2026-12-12）**：当前 Editor Core 与仓库源码基线统一以 [MAIN_BRANCH_SOURCE_AUDIT_2026-12-12.md](../docs/Development-Plan/editor/MAIN_BRANCH_SOURCE_AUDIT_2026-12-12.md) 为准。该审计所记录的源代码基准为 `8a6ef752b95da1387a72390a54809f9dbc2ef4b5`；本次后续文档提交没有改动 Flow Event 生产源码。当前 `:flow-event:flow-event-core` 在 Git Tree 中有 43 个生产 Kotlin 文件、20 个测试 Kotlin 文件；旧 EventBus 三模块仍存在，旧事件迁移未完成。当前 `settings.gradle.kts` 仍有重复 `:flow-event:flow-event-core` include。Actions Core/Editor Core 验证 #844 仍在较早 SHA `45553273682ff50803efd12446d24bc37d466adf` 上运行，不能作为当前 main HEAD 的通过证据。下方旧 HEAD 与 run 编号保留为历史审计记录，不再代表最新主线。
 
@@ -652,15 +652,19 @@ src/main/java/com/zerostudio/idea/flow/event/benchmark/
       # JMH：批量 publish admission 与多 collector 完整 receipt fan-out
   [x] ConcurrentPublishEventBusBenchmark.java
       # JMH：共享 bus 的多 publisher 并发 admission / partition contention
+  [x] ScopedPartitionEventBusBenchmark.java
+      # JMH：从叶子 scope 发布，扇出至多个祖先 SELF_AND_DESCENDANTS 独立分区
 src/main/kotlin/com/zerostudio/idea/flow/event/benchmark/
   [x] InMemoryEventBusBenchmarkSupport.kt
       # lifecycle/协程执行支持；JMH 注解位于 Java entry point，由标准 annotation processor 生成 BenchmarkList
       # 共享支持单事件并发发布；teardown 关闭 collector 子 Job 与专属 parent Job
+  [x] ScopedPartitionEventBusBenchmarkSupport.kt
+      # 多层 EventScope 链；每个祖先独立订阅分区；每次发布等待所有 collector receipt
 build.gradle.kts
   [x] Kotlin/JVM + 独立 JMH 运行入口（jmh task）；不进入普通 APK runtime
 ```
 
-已实现端到端 publish admission、单分区多 collector receipt fan-out，以及共享单分区的多 publisher contention 基准；subscriber 参数为 1/8/32。多 publisher 基准通过 `-PjmhThreads=1|4|8` 控制共享 JMH state 的并发 worker 数。尚未采集任何实测结果。待补充的基准源码（未实现，不计入完成度）：多 scope partition/hierarchy depth、P50/P95/P99 sample-time、取消/关闭延迟、SharedFlow 慢消费者/背压、分区规模、长时内存与设备侧性能。当前 JMH 任务尚只在 CI 中验证编译；不得将基准源码存在等同于性能验收。
+已实现端到端 publish admission、单分区多 collector receipt fan-out、共享单分区多 publisher contention，以及多层祖先分区 fan-out 基准。单分区 subscriber 参数为 1/8/32；并发 publisher worker 通过 `-PjmhThreads=1|4|8` 配置；层级 fan-out 参数为 depth 1/4/8、每分区 collector 1/4。所有 receipt 基准均等待相应 collector 收齐事件。尚未采集任何 JMH 实测结果。待补充的基准源码（未实现，不计入完成度）：P50/P95/P99 sample-time、取消/关闭延迟、SharedFlow 慢消费者/背压、分区规模扩展和长时内存/堆保留/设备侧性能。当前 CI 仅验证 benchmark 编译，不等于性能验收。
 
 指标：吞吐量、publish/receive/process latency、P50/P95/P99、分配量、GC、内存、丢弃数、队列深度、取消延迟。区分发布成功、消费者接收和业务处理完成。先测目标设备 baseline，再定义预算，不凭空设阈值。
 
@@ -929,3 +933,10 @@ Core 包含 `api`、`model`、`scope`、`stream`、`delivery`、`dispatch`、`su
 - 修改 benchmark Gradle task：通过 `-PjmhThreads=N` 映射 JMH `-t N`，可复现运行 1/4/8 publisher worker 对照组。
 - 更新 benchmark README 与本源码地图，说明该基准只覆盖单分区 contention，不代表多分区、慢消费者或端到端业务处理性能。
 - 本轮源码尚待 GitHub Actions 对最新提交完成编译与测试；没有采集 JMH 原始结果，不作性能提升结论。
+
+
+本轮 P1 多分区路由基准开发（2026-12-13；提交 fa29de51、b1fc87be、02ac865a）：
+- 新增 `ScopedPartitionEventBusBenchmarkSupport.kt`：构建显式父子 EventScope 链；每个祖先节点均创建独立的 `SELF_AND_DESCENDANTS` 分区订阅；从叶子 scope 发布时检查所有分区的接纳结果，并等待每一个 collector 收到该事件。对每次操作等待 receipt，避免仅测 admission 时长期积累未消费事件。
+- 新增 `ScopedPartitionEventBusBenchmark.java`：JMH 参数覆盖层级深度 1/4/8、每分区 collector 数 1/4，测量从叶子 scope 到多个祖先分区的完整路由与 collector receipt 路径。
+- 更新 benchmark README 与本节源码地图；明确当前基准只覆盖单发布者层级 fan-out，不覆盖多分区并发 publisher、慢消费者饱和或 tail latency。
+- 以上是基准源码开发，不代表已获得性能结果；等待最新分支 CI 验证编译和测试后，再决定下一项源码开发。
