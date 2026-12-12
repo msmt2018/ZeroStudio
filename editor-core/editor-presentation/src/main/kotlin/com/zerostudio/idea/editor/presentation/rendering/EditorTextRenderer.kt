@@ -24,11 +24,6 @@ class EditorTextRenderer(
   fun clearLayoutCache() = layoutCache.clear()
 
   fun layoutCacheStatistics(): EditorTextLayoutCacheStatistics = layoutCache.statistics()
-  fun clearTextLayoutCache() = textRenderer.clearLayoutCache()
-
-  fun textLayoutCacheStatistics(): EditorTextLayoutCacheStatistics =
-    textRenderer.layoutCacheStatistics()
-
   fun DrawScope.draw(frame: EditorDrawFrame, textMeasurer: TextMeasurer) {
     val clipRight = frame.viewportWidthPx.coerceAtMost(size.width)
     val clipBottom = frame.viewportHeightPx.coerceAtMost(size.height)
@@ -78,6 +73,11 @@ class EditorSurfaceRenderer(
   private val inlineWidgetRenderer: EditorInlineWidgetRenderer = EditorInlineWidgetRenderer(),
   private val errorStripeRenderer: EditorErrorStripeRenderer = EditorErrorStripeRenderer(),
 ) {
+  fun clearTextLayoutCache() = textRenderer.clearLayoutCache()
+
+  fun textLayoutCacheStatistics(): EditorTextLayoutCacheStatistics =
+    textRenderer.layoutCacheStatistics()
+
   fun DrawScope.draw(frame: EditorDrawFrame, textMeasurer: TextMeasurer) {
     val clipRight = frame.viewportWidthPx.coerceAtMost(size.width)
     val clipBottom = frame.viewportHeightPx.coerceAtMost(size.height)
