@@ -5,7 +5,6 @@ import com.zerostudio.idea.actions.core.model.ActionNodeId
 import com.zerostudio.idea.actions.core.model.ActionTreeId
 import com.zerostudio.idea.actions.core.tree.ActionNode
 import com.zerostudio.idea.actions.core.tree.ActionTreeDefinition
-import com.zerostudio.idea.actions.core.tree.ActionTreeNode
 import com.zerostudio.idea.actions.core.tree.GroupNode
 import com.zerostudio.idea.actions.core.tree.SeparatorNode
 
@@ -92,17 +91,4 @@ object EditorActionTrees {
     ),
   )
 
-  private fun actionIds(nodes: List<ActionTreeNode>): Set<ActionId> = buildSet {
-    nodes.forEach { node ->
-      when (node) {
-        is ActionNode -> add(node.actionId)
-        is GroupNode -> addAll(actionIds(node.children))
-        is com.zerostudio.idea.actions.core.tree.SubmenuNode ->
-          addAll(actionIds(node.children))
-        is com.zerostudio.idea.actions.core.tree.DynamicGroupNode,
-        is SeparatorNode,
-        is com.zerostudio.idea.actions.core.tree.HeaderNode -> Unit
-      }
-    }
-  }
 }
