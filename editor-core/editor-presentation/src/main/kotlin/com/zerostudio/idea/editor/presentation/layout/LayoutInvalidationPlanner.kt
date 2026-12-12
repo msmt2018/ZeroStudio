@@ -15,6 +15,10 @@ import com.zerostudio.idea.editor.api.model.TextRange
  * caller rebinds it to the new document version.
  */
 class LayoutInvalidationPlanner {
+  companion object {
+    const val MAX_CHANGED_RANGES = 4096
+  }
+
   fun plan(
     previous: EditorLayoutSnapshot?,
     targetVersion: DocumentVersion,
@@ -34,6 +38,9 @@ class LayoutInvalidationPlanner {
     }
 
     val sourceVersion = previous.documentVersion
+    require(targetVersion.value >= sourceVersion.value) {
+      "Layout invalidation cannot target an older document version"
+    }
     val visible = previous.visibleRange
     if (constraintsChanged) {
       return full(previous, targetVersion, LayoutInvalidationReason.CONSTRAINTS_CHANGED)
@@ -52,6 +59,9 @@ class LayoutInvalidationPlanner {
     }
     if (changedRanges.isEmpty()) {
       return full(previous, targetVersion, LayoutInvalidationReason.UNKNOWN_CHANGE_RANGE)
+    }
+    if (changedRanges.size > MAX_CHANGED_RANGES) {
+      return full(previous, targetVersion, LayoutInvalidationReason.TOO_MANY_CHANGED_RANGES)
     }
 
     val firstAffectingOffset = changedRanges.asSequence()
@@ -136,4 +146,5 @@ enum class LayoutInvalidationReason {
   CHANGE_BEFORE_VIEWPORT,
   CHANGE_IN_VIEWPORT,
   CHANGE_AT_VIEWPORT_END,
+  TOO_MANY_CHANGED_RANGES,
 }
