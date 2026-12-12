@@ -43,14 +43,44 @@ class EditorDrawScheduler(
     }
 
     if (shouldRequest) {
-      try {
-        requestFrame(nextGeneration)
-      } catch (failure: Throwable) {
-        synchronized(lock) { frameRequested = false }
-        throw failure
-      }
+      dispatchFrameRequest(nextGeneration)
     }
     return nextGeneration
+  }
+
+  /**
+   * Dispatches outside [lock]. If a failed callback raced with newer invalidations,
+   * retry once for the newest coalesced generation instead of leaving pending work
+   * marked as scheduled without an actual frame request.
+   */
+  private fun dispatchFrameRequest(initialGeneration: Long) {
+    var requestedGeneration = initialGeneration
+    var firstFailure: Throwable? = null
+    while (true) {
+      try {
+        requestFrame(requestedGeneration)
+        return
+      } catch (failure: Throwable) {
+        if (firstFailure == null) {
+          firstFailure = failure
+        } else {
+          firstFailure.addSuppressed(failure)
+        }
+
+        val retryGeneration = synchronized(lock) {
+          if (frameRequested && generation > requestedGeneration) {
+            generation
+          } else {
+            frameRequested = false
+            null
+          }
+        }
+        if (retryGeneration == null) {
+          throw checkNotNull(firstFailure)
+        }
+        requestedGeneration = retryGeneration
+      }
+    }
   }
 
   /** Returns and clears the pending invalidation; null means there is no work. */
