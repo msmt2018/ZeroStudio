@@ -5,7 +5,6 @@ import com.zerostudio.idea.actions.core.shortcut.ShortcutKey
 import com.zerostudio.idea.actions.core.shortcut.ShortcutModifier
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AndroidShortcutKeyMapperTest {
@@ -29,12 +28,30 @@ class AndroidShortcutKeyMapperTest {
     }
 
     @Test
-    fun altGraphIsNotExpandedIntoCtrlAndAlt() {
+    fun mapsCtrlRightAltAsAltGraphWithoutLeakingCtrlOrAlt() {
         val modifiers = AndroidShortcutKeyMapper.mapModifiers(
-            KeyEvent.META_ALT_GRAPH_ON or KeyEvent.META_CTRL_ON or KeyEvent.META_ALT_ON,
+            KeyEvent.META_CTRL_ON or KeyEvent.META_ALT_RIGHT_ON,
         )
 
         assertEquals(setOf(ShortcutModifier.ALT_GRAPH), modifiers)
+    }
+
+    @Test
+    fun preservesOrdinaryCtrlAltChordWhenAltIsOnTheLeft() {
+        val modifiers = AndroidShortcutKeyMapper.mapModifiers(
+            KeyEvent.META_CTRL_ON or KeyEvent.META_ALT_LEFT_ON,
+        )
+
+        assertEquals(setOf(ShortcutModifier.CTRL, ShortcutModifier.ALT), modifiers)
+    }
+
+    @Test
+    fun doesNotGuessAltGraphWhenDeviceReportsOnlyCtrlAlt() {
+        val modifiers = AndroidShortcutKeyMapper.mapModifiers(
+            KeyEvent.META_CTRL_ON or KeyEvent.META_ALT_ON,
+        )
+
+        assertEquals(setOf(ShortcutModifier.CTRL, ShortcutModifier.ALT), modifiers)
     }
 
     @Test
