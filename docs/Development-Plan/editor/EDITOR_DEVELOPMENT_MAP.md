@@ -2,7 +2,7 @@
 
 > **范围限定：仅覆盖 `:editor-core:editor-api`。**
 >
-> 本文依据分支 `feat/sora-codeeditor-compose-api`、审计基准 head `76069b3c362a55d762d6555056c219448fc6fa7d` 的模块源码、模块 README、Gradle 配置及现有测试目录整理。
+> 历史审计基线：分支 `feat/sora-codeeditor-compose-api`、head `76069b3c362a55d762d6555056c219448fc6fa7d`。当前公共 API 源码请以 main HEAD `170c0cd5bfb203c3b1b6d94b75452a0d60ba0da7` 的 Git Tree 为准。
 >
 > 本文不是整个 `editor-core` 的开发路线。它只规划本模块对外公共契约的正确性、完整性、稳定性、兼容性、文档和测试。其他模块中的实现工作不在本地图内；只有当它暴露出本模块契约缺失或不明确时，才记录对应 API 事项。
 
@@ -313,3 +313,18 @@ Contract tests cover caller-owned collection mutation, mutation through forced m
 `SymbolResolutionResult.validateAgainst(request)` now binds a provider result to the exact `DocumentSnapshot` identity and version. A mismatch throws `StaleSymbolResolutionException`; it is not normalized into `null` or an empty symbol list. Validation traverses the complete tree iteratively, enforces the total `maxSymbols` budget, ensures every symbol range fits within `snapshot.byteLength`, ensures every child range is contained by its parent, and enforces `includeChildren=false`.
 
 `DocumentSymbolResolver.resolveValidated(request)` is the checked host-facing path: it preserves `null` as the no-result outcome and validates every non-null result before returning it. The raw `resolve()` contract remains available for compatibility, so hosts must use the checked path or perform equivalent validation before publication. Provider priority selection, cancellation/close races and actual parser/index behavior remain outside this API-only change.
+
+
+## Main branch reconciliation — 2026-12-12
+
+本文件仍然只覆盖 `:editor-core:editor-api` 的公共契约，不是整个 Editor Core 的开发路线。历史分支/旧 SHA 只表示当时的审计基线，不表示当前开发分支。
+
+在 main HEAD `170c0cd5bfb203c3b1b6d94b75452a0d60ba0da7`：
+
+- editor-api 的生产契约和测试源码已经存在；这些仍属于 CONTRACT / TEST SOURCE，不能据此宣称 document-model、editor-input、editor-command、Compose renderer 或 language provider 已完成。
+- document-model 已有独立实现模块，但它的 transaction coordinator 尚未接管公共 EditorDocument owner。
+- editor-event 已有 Flow Event adapter，但文档/session producer 尚未接线。
+- 本模块后续只补足公共契约的明确性、正确性和兼容性；具体实现仍由各 owner 模块负责。
+- 当前 exact-head Actions Core Validation #383 失败于 Compose renderer/instrumentation test source 编译（`assertDoesNotExist` unresolved）。因此本模块相关 BUILD/UNIT_TEST 不能仅凭历史测试源码标记通过。
+
+完整模块进度与依赖顺序以 [Editor Core 全面开发计划](EDITOR_CORE_COMPREHENSIVE_DEVELOPMENT_PLAN.md) 和 [全面源码地图](EDITOR_CORE_COMPREHENSIVE_SOURCE_FILE_MAP.md) 为准。
