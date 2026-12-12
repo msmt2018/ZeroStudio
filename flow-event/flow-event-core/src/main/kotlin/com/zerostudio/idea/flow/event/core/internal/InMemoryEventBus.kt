@@ -201,19 +201,26 @@ public class InMemoryEventBus(
           if (firstRejection == null) firstRejection = RejectionReason.PUBLISH_IN_PROGRESS
         } else {
           try {
-            val count = activeSubscriberCount(stream)
-            if (count > 0) {
-              val envelope = EventEnvelope(
-                topicId = topic.id,
-                metadata = metadata.copy(sequence = stream.nextSequence()),
-                payload = event,
-              )
-              if (stream.events.tryEmit(envelope)) {
-                stream.advanceSequence()
-                acceptedSubscribers += count
-              } else {
+            synchronized(lock) {
+              if (closed) {
                 rejectedPartitions++
-                if (firstRejection == null) firstRejection = RejectionReason.BUFFER_FULL
+                if (firstRejection == null) firstRejection = RejectionReason.CLOSED
+              } else {
+                val count = stream.events.subscriptionCount.value
+                if (count > 0) {
+                  val envelope = EventEnvelope(
+                    topicId = topic.id,
+                    metadata = metadata.copy(sequence = stream.nextSequence()),
+                    payload = event,
+                  )
+                  if (stream.events.tryEmit(envelope)) {
+                    stream.advanceSequence()
+                    acceptedSubscribers += count
+                  } else {
+                    rejectedPartitions++
+                    if (firstRejection == null) firstRejection = RejectionReason.BUFFER_FULL
+                  }
+                }
               }
             }
           } finally {
