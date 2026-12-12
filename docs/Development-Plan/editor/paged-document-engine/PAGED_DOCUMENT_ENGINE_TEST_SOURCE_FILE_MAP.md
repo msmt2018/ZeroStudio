@@ -13,7 +13,7 @@
 
 | Test file | Test class | Required assertions |
 |---|---|---|
-| `PagedDocumentStateMachineTest.kt` | PagedDocumentStateMachineTest | legal transition, generation fencing, version invalidation, non-empty progress, retained document metrics, terminal close |
+| `PagedDocumentStateMachineTest.kt` | PagedDocumentStateMachineTest | legal transition, generation fencing, version invalidation, partial-prefix progress, empty-document window, edit-during-read fencing, retained document metrics, terminal close |
 | `PagedDocumentEngineLifecycleTest.kt` | PagedDocumentEngineLifecycleTest | snapshot/lease ownership, attach replacement, detach, close idempotence |
 | `PagedDocumentEngineConcurrencyTest.kt` | PagedDocumentEngineConcurrencyTest | request race, stale callback, close/read, exactly-once release |
 | `PagedDocumentWindowControllerTest.kt` | PagedDocumentWindowControllerTest | contiguous prefix, continuation offset, complete flag, no duplicate/missing byte |
