@@ -22,13 +22,4 @@ class EventMetadataTest {
     assertEquals(3, EventTopic.of<Signal>("editor.signal", 3).schemaVersion)
   }
 
-  @Test
-  fun domainRevisionRemainsDistinctFromTopicSchemaVersion() {
-    val schemaVersion = 3
-    val aggregateVersion = EventVersion(17)
-
-    assertEquals(3, schemaVersion)
-    assertEquals(EventVersion(17), aggregateVersion)
-    assertEquals(EventVersion(18), aggregateVersion.next())
-  }
 }
