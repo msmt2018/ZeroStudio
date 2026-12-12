@@ -51,6 +51,35 @@ class TextHitTesterTest {
   }
 
   @Test
+  fun hitTestsAcrossFragmentsThatShareOneNoWrapVisualRow() {
+    val layout = snapshot(
+      row(
+        top = 0f,
+        bottom = 20f,
+        stops = listOf(
+          stop(0, 0f, HitTestAffinity.AFTER),
+          stop(10, 80f, HitTestAffinity.BEFORE),
+        ),
+        fragmentIndex = 0,
+      ),
+      row(
+        top = 0f,
+        bottom = 20f,
+        stops = listOf(
+          stop(10, 80f, HitTestAffinity.AFTER),
+          stop(20, 160f, HitTestAffinity.BEFORE),
+        ),
+        fragmentIndex = 1,
+      ),
+    )
+
+    val hit = tester.hitTest(layout, 159f, 10f)
+
+    assertEquals(20L, hit?.offset?.byteOffset)
+    assertEquals(1, hit?.visualLineIndex)
+  }
+
+  @Test
   fun rejectsNonFiniteAndOutOfViewportCoordinates() {
     val layout = snapshot(row(0f, 20f, listOf(stop(0, 0f, HitTestAffinity.AFTER))))
 
@@ -96,9 +125,10 @@ class TextHitTesterTest {
     top: Float,
     bottom: Float,
     stops: List<TextCaretStopLayout>,
+    fragmentIndex: Int = 0,
   ) = VisualLineLayout(
     logicalLine = 0,
-    fragmentIndex = 0,
+    fragmentIndex = fragmentIndex,
     documentRange = TextRange(TextOffset(0), TextOffset(100)),
     topPx = top,
     bottomPx = bottom,
