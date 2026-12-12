@@ -174,6 +174,6 @@ No 100 MiB end-to-end device/performance evidence is present. Do not mark the ed
 - Actual production files: `EditorDomainEvent.kt`, `EditorEventBus.kt`, `EditorEventHub.kt`; actual test file: `EditorEventHubTest.kt`, all under `editor-core/editor-runtime/src/`.
 - The adapter depends on the shared `:flow-event:flow-event-core`; no second bus is introduced.
 - Document/session producer wiring remains pending. DocumentChanged must be emitted only after the authoritative document transaction commits.
-- Current main Flow Event Core #322 and Editor Core/Flow Event #846 both failed at `:flow-event:flow-event-core:compileKotlin` with unresolved `onAwait` and duplicate `EventId` / `EventSequence`; tests did not run. Build Android APK #3352 remains pending. No exact-head Editor Runtime build/test success is recorded.
+- Current main Flow Event Core #322 and Editor Core/Flow Event #846 both failed at `:flow-event:flow-event-core:compileKotlin` with unresolved `onAwait` and duplicate `EventId` / `EventSequence`; tests did not run. Build Android APK #3352 is in progress. No exact-head Editor Runtime build/test success is recorded.
 - Earlier #383/#3313 failures and #398/#3342 run states belong to earlier HEADs and are historical, not the latest HEAD result.
 
