@@ -39,6 +39,8 @@ class EditorDrawFrame(
     require(gutterMarkerRadiusPx.isFinite() && gutterMarkerRadiusPx > 0f)
     require(gutterMarkerGapPx.isFinite() && gutterMarkerGapPx >= 0f)
     require(generation >= 0L)
+    require(this.lines.size <= MAX_VISIBLE_LINES) { "Visible line count exceeds the frame budget" }
+    require(this.selectionBackgrounds.size <= MAX_SELECTION_RECTS) { "Selection rectangle count exceeds the frame budget" }
     require(this.lines.zipWithNext().all { (left, right) -> left.topPx <= right.topPx }) {
       "Visual lines must be ordered by top coordinate"
     }
@@ -57,13 +59,17 @@ class EditorDrawFrame(
 
   companion object {
     const val MAX_TEXT_RUN_UTF16_UNITS: Int = 16 * 1024
+    const val MAX_VISIBLE_LINES: Int = 8 * 1024
+    const val MAX_SELECTION_RECTS: Int = 16 * 1024
+    const val MAX_TEXT_RUNS_PER_LINE: Int = 4 * 1024
+    const val MAX_GUTTER_MARKERS_PER_LINE: Int = 16
 
     private fun <T> immutableCopy(source: List<T>): List<T> =
       Collections.unmodifiableList(ArrayList(source))
   }
 }
 
-/** A single already-shaped/positioned text segment; segment size is deliberately bounded. */
+/** A single positioned text segment; shaping is performed by the Compose text renderer. */
 data class EditorDrawTextRun(
   val text: String,
   val documentRange: TextRange,
@@ -105,6 +111,12 @@ class EditorDrawLine(
     require(topPx.isFinite() && bottomPx.isFinite() && baselinePx.isFinite())
     require(topPx < bottomPx)
     require(baselinePx >= topPx && baselinePx <= bottomPx)
+    require(this.textRuns.size <= EditorDrawFrame.MAX_TEXT_RUNS_PER_LINE) {
+      "Text-run count exceeds the per-line frame budget"
+    }
+    require(this.gutterMarkers.size <= EditorDrawFrame.MAX_GUTTER_MARKERS_PER_LINE) {
+      "Gutter marker count exceeds the per-line frame budget"
+    }
     require(this.textRuns.all { it.baselinePx.isFinite() })
   }
 }
