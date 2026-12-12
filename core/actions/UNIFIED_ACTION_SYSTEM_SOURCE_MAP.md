@@ -752,3 +752,14 @@ ActionTreeDefinition ----------> ActionTreeResolver
 - `ActionNavigationBar.kt` 的 `NavigationBarItem` 调用移除了当前 Material3 API 不存在的 `badge` named argument。该调用在 Actions Core Validation #558 的 Compose Renderer/Test Source Compile 步骤中导致 Kotlin 编译失败。
 - ActionState badge text 现由 icon slot 中的 `Box` + Material3 `Badge` overlay 呈现；图标/标题、checked/enabled state 和 host-owned action callback 语义保持原样。Badge 只在非空文本时渲染。
 - 这是基于当前 CI 编译诊断的 API 修复。修复提交后新 HEAD 的 Actions Core Validation 仍需重新运行；Phase 7 继续不验收。
+
+## 1.6 Editor action catalog and canonical surface trees (PR #632, 2026-12-13)
+
+| File | Responsibility | Status |
+|---|---|---|
+| `core/actions/core/src/main/kotlin/com/zerostudio/idea/actions/core/feature/editor/EditorActionTrees.kt` | Exposes stable `EditorActionIds` and immutable canonical ActionTree definitions for Editor context menu, selection toolbar and command palette; trees reference the registered provider action IDs and contain no Android/Compose dependencies | Added; JVM test source added |
+| `core/actions/core/src/test/kotlin/com/zerostudio/idea/actions/core/feature/editor/EditorActionTreesTest.kt` | Verifies per-surface action membership, stable tree identities, deterministic ordering and unique node IDs | Added; CI pending |
+| `.../EditorTextClipboardActionProvider.kt` | Uses shared `EditorActionIds` rather than private duplicated action ID literals | Refactored |
+| `.../EditorSelectionActionProvider.kt` | Uses shared `EditorActionIds` rather than private duplicated action ID literals | Refactored |
+
+**Integration boundary:** These canonical trees make the already registered Editor actions addressable from the new Core/Compose host without recreating legacy ActionItem/Menu objects. They are catalog definitions, not a claim that the active editor UI has been mounted; the real Editor Host still must supply live ActionContext, ActionTaskOwner, runtime lifecycle and ComposeActionHost binding. Legacy Sora runtime remains deprecated and is not used as an integration path.
