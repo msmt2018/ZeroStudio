@@ -387,7 +387,16 @@ The third renderer slice is implemented on main:
 - Tests cover defensive geometry snapshots, gutter exclusion, stale inline-widget version rejection and normalized error-stripe marker ordering.
 - Status remains SOURCE / TEST SOURCE; exact-head build and unit-test evidence is pending.
 
-Next renderer work: bounded Minimap overview model/viewport mapper, then glyph-run/layout cache integration and end-to-end viewport/layout wiring. The minimap must not trigger full-document layout or scan on the draw path.
+#### 15.4.4 Bounded minimap model, viewport mapping and rendering
+The fourth renderer slice is implemented on main:
+- `EditorMinimapModel.kt` owns only immutable sampled line buckets and horizontal color segments, bound to a `DocumentVersion`; it does not retain source text or enumerate the document. Budgets are 8,192 samples, 32 segments per sample and 32,768 aggregate segments.
+- `EditorMinimapViewportMapper.kt` maps logical-line viewport state to the minimap thumb and pointer Y coordinates back to logical lines. It uses Double intermediates to avoid integer overflow/precision loss for multi-million-line files, clamps at document boundaries and enforces a minimum thumb size.
+- `EditorMinimapRenderer.kt` draws only the pre-sampled buckets and viewport overlay. Its work is bounded by model budgets; it never performs full-document layout or scanning.
+- The minimap is a separate optional Compose surface. It is not forced into the main text compositor, so hosts can control visibility, sizing and placement.
+- Tests cover defensive sample snapshots/order, overlapping sample rejection, 20-million-line mapping, pointer clamping and end-of-document thumb sizing.
+- Status remains SOURCE / TEST SOURCE; exact-head build, unit-test, instrumented and device evidence is pending.
+
+Next renderer work: glyph-run/layout cache integration and end-to-end viewport/layout wiring. The minimap sample producer must be incremental and fed by document/layout indexes; do not add a whole-document scan to the rendering path.
 - Glyph shaping/font fallback/ligatures/BiDi/grapheme/emoji ZWJ/combining/East Asian width/tab stops.
 - Logical line ↔ visual row mapping, soft wrap, long-line segmentation, stable scroll anchors.
 - Gutter line numbers/relative numbers/markers/breakpoints/fold controls; error stripe; sticky enclosing declaration lines; breadcrumb/structure path.
