@@ -3,6 +3,8 @@ package com.zerostudio.idea.editor.presentation.rendering
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.drawRect
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
@@ -28,11 +30,11 @@ class EditorTextRenderer {
     if (clipRight <= 0f || clipBottom <= 0f) return
 
     clipRect(left = frame.gutterWidthPx, top = 0f, right = clipRight, bottom = clipBottom) {
-      frame.lines.forEach { line ->
-        line.textRuns.forEach { run ->
-          if (run.text.isEmpty() || run.xPx >= clipRight) return@forEach
-          val maxWidthPx = (clipRight - run.xPx).coerceAtLeast(0f)
-          if (maxWidthPx <= 0f) return@forEach
+      frame.lines.forEach lineLoop@ { line ->
+        line.textRuns.forEach runLoop@ { run ->
+          if (run.text.isEmpty() || run.xPx >= clipRight) return@runLoop
+          val maxWidthPx = (minOf(run.rightPx, clipRight) - run.xPx).coerceAtLeast(0f)
+          if (maxWidthPx <= 0f) return@runLoop
 
           val style = TextStyle(
             color = Color(run.colorArgb),
@@ -54,6 +56,40 @@ class EditorTextRenderer {
           )
         }
       }
+    }
+  }
+}
+
+
+/**
+ * Frame compositor used by the native Compose editor surface. It establishes
+ * deterministic layer order: document background, selection backgrounds,
+ * gutter, then glyph runs.
+ */
+class EditorSurfaceRenderer(
+  private val textRenderer: EditorTextRenderer = EditorTextRenderer(),
+  private val gutterRenderer: EditorGutterRenderer = EditorGutterRenderer(),
+) {
+  fun DrawScope.draw(frame: EditorDrawFrame, textMeasurer: TextMeasurer) {
+    val clipRight = frame.viewportWidthPx.coerceAtMost(size.width)
+    val clipBottom = frame.viewportHeightPx.coerceAtMost(size.height)
+    if (clipRight <= 0f || clipBottom <= 0f) return
+
+    clipRect(left = 0f, top = 0f, right = clipRight, bottom = clipBottom) {
+      drawRect(
+        color = Color(frame.backgroundArgb),
+        topLeft = Offset.Zero,
+        size = Size(clipRight, clipBottom),
+      )
+      frame.selectionBackgrounds.forEach { selection ->
+        drawRect(
+          color = Color(selection.colorArgb),
+          topLeft = Offset(selection.leftPx, selection.topPx),
+          size = Size(selection.rightPx - selection.leftPx, selection.bottomPx - selection.topPx),
+        )
+      }
+      with(gutterRenderer) { draw(frame, textMeasurer) }
+      with(textRenderer) { draw(frame, textMeasurer) }
     }
   }
 }
