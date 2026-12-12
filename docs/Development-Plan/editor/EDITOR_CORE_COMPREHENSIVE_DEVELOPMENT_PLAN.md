@@ -377,7 +377,17 @@ The next production slice is implemented on main:
 - Tests added for defensive overlay snapshots, stale decoration-version rejection, caret viewport bounds and aggregate visible-text budget overflow.
 - Status remains SOURCE / TEST SOURCE. BUILD / UNIT_TEST / INSTRUMENTED / DEVICE / PERF require exact-head CI or device evidence and are not inferred from committed test files.
 
-Next renderer work: whitespace/indent guides, minimap sampling, error stripe aggregation, inline widgets, glyph-run/layout cache integration and end-to-end viewport/layout wiring.
+#### 15.4.3 Whitespace, error stripe and inline widget renderers
+The third renderer slice is implemented on main:
+- `EditorDrawModel.kt` carries bounded whitespace marks, indentation-guide rectangles, pre-aggregated error-stripe markers and version-bound inline-widget geometry. Frame construction rejects out-of-viewport geometry, stale widget versions, and excessive counts/text payload.
+- `EditorWhitespaceRenderer.kt` paints space/tab/line-break indicators and indentation guides from layout-resolved geometry. It does not inspect source text or calculate tab stops.
+- `EditorErrorStripeRenderer.kt` paints normalized overview markers supplied by the viewport/model layer. It does not scan document contents or derive global positions.
+- `EditorInlineWidgetRenderer.kt` paints layout-reserved labels for Inlay Hint, Code Lens, parameter hint and inline-completion widgets. Layout owns space reservation; runtime/host owns activation, hit testing and accessibility semantics.
+- `EditorSurfaceRenderer` now orders the layers as selection/decor backgrounds → indent guides → gutter → glyphs → whitespace marks → decoration foreground → inline widgets → carets → error stripe.
+- Tests cover defensive geometry snapshots, gutter exclusion, stale inline-widget version rejection and normalized error-stripe marker ordering.
+- Status remains SOURCE / TEST SOURCE; exact-head build and unit-test evidence is pending.
+
+Next renderer work: bounded Minimap overview model/viewport mapper, then glyph-run/layout cache integration and end-to-end viewport/layout wiring. The minimap must not trigger full-document layout or scan on the draw path.
 - Glyph shaping/font fallback/ligatures/BiDi/grapheme/emoji ZWJ/combining/East Asian width/tab stops.
 - Logical line ↔ visual row mapping, soft wrap, long-line segmentation, stable scroll anchors.
 - Gutter line numbers/relative numbers/markers/breakpoints/fold controls; error stripe; sticky enclosing declaration lines; breadcrumb/structure path.
