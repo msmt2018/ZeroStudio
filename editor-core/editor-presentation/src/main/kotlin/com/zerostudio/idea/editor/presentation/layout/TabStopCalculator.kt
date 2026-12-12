@@ -211,7 +211,7 @@ class MeasuredDisplayColumnResolver(
   private val maxMeasureUtf16Units: Int = MAX_MEASURE_UTF16_UNITS,
 ) {
   init {
-    require(maxWindowUtf16Units in 1..GraphemeLayoutIndex.MAX_WINDOW_UTF16_UNITS)
+    require(maxWindowUtf16Units in 1..MAX_WINDOW_UTF16_UNITS)
     require(maxMeasureUtf16Units in 1..GlyphRunShaper.MAX_TEXT_UNITS)
     require(maxMeasureUtf16Units <= maxWindowUtf16Units)
   }
@@ -323,7 +323,7 @@ class MeasuredDisplayColumnResolver(
     char == '\n' || char == '\r' || char == '\u2028' || char == '\u2029'
 
   companion object {
-    const val MAX_WINDOW_UTF16_UNITS = GraphemeLayoutIndex.MAX_WINDOW_UTF16_UNITS
+    const val MAX_WINDOW_UTF16_UNITS = GlyphRunShaper.MAX_TEXT_UNITS
     const val MAX_MEASURE_UTF16_UNITS = GlyphRunShaper.MAX_TEXT_UNITS
     private const val INVALID_COLUMN = -1
     private const val MIN_VISIBLE_ADVANCE_PX = 0.01f
