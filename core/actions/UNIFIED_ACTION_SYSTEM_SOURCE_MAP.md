@@ -57,7 +57,8 @@
 | .../model/ActionCapabilities.kt | 批量、撤销、进度、自动化、幂等性和前台能力声明 | 已实现 |
 | .../model/ActionParameterSchema.kt | 版本化参数字段、类型约束、默认值、未知参数策略与校验错误 | 已实现 |
 | .../model/ActionParameterSchemaTest.kt | 默认值、必填、类型、未知字段、重复字段和版本兼容测试 | 已创建；Core JVM CI #383 通过 |
-| .../context/ActionContext.kt | UI 无关上下文、选择快照与受控值类型 | 已实现 |
+| .../context/ActionContext.kt | UI 无关上下文、不可变文档元数据快照、版本绑定选择快照与受控值类型；选择偏移统一为 Long UTF-8 字节偏移，拒绝无文档/版本不匹配/越界选择 | 已实现并补充测试 |
+| .../context/ActionContextTest.kt | 64-bit UTF-8 选择偏移、文档版本/长度约束、折叠选择和防御性快照测试 | 已创建；当前 HEAD CI 待验证 |
 | .../state/ActionState.kt | 可见、启用、选择、加载、进度与禁用原因 | 已实现 |
 | .../state/ActionStateSnapshot.kt | 版本化不可变状态快照与 Context 投影 | 已实现 |
 | .../state/ActionStateStore.kt | ActionId + ContextId 状态存储契约 | 已实现 |
