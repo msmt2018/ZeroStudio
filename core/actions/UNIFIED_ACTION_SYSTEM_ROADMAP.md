@@ -42,7 +42,7 @@
 | Phase 5 — Navigation | **Core 契约已实现；Host 迁移未完成** | Destination/Registry/ScreenNavigator 等 JVM Core 已存在；Activity/Fragment/View/Compose/Dialog/Sheet Host adapters、实际页面迁移与恢复回归未完成。 |
 | Phase 6 — Presentation Tokens | **Token Core 已实现；完整验收未完成** | Renderer-neutral Material 3 tokens/resolver 已存在；主题/样式覆盖与各窗口、RTL、fontScale、高对比验证未完成。 |
 | Phase 7 — Compose Renderer | **Renderer 源码已存在；本轮已接通聚合模块，当前 main 尚未取得阶段级成功验证** | Theme、Toolbar、Dropdown、Selection Toolbar、Rail、Palette、Dialog、BottomSheet、Material/Action/Template Catalog 与部分模板源码已存在。历史 #383 的 Compose Android Test Kotlin 编译曾因 TaskProgressPanelTest.kt 的 assertDoesNotExist 无法解析而失败；该结果不是当前 HEAD 的验证。当前 main 的 Build Android APK #3332 在 :editor-core:sora-editor:compileDebugKotlin 失败，测试工作流同样失败，instrumentation 未执行。本轮已在 core/actions/build.gradle.kts 新增 api(projects.core.actions.core) 与 api(projects.core.actions.compose)，但本次接线提交的 CI 尚待结果。Drawer、Gallery、Compose Android shortcut key capture/sequence timeout 已有实现；新增 ActionShortcutInvoker.kt 将 ActionId callback 经宿主提供的 ActionDefinition resolver 接入 ActionInvoker.invoke(..., ActionSource.SHORTCUT)；Android mapper 已忽略 KeyUp/重复 KeyDown，Deferred timeout 在 Registry revision/active scope 改变后阻止 stale dispatch；chord continuation 失配时先提交 pending exact fallback，再将当前 stroke 作为新序列起点解析，避免丢失回退动作或吞掉独立按键。新增 mapper 与真实 Compose focus host instrumentation test source（显式请求焦点）。此为可复用的正式 Host binding API，但新 Editor Host 尚未装配实际 Registry resolver、Owner/Context supplier 和失败回调；instrumentation 尚未由 CI 执行。Tooltip/Progress 独立控件及完整 UI/无障碍验收仍未完成。 |
-| Phase 8 — Feature Migration | **Core Runtime composition root 已实现；新 Editor Host 和业务页面迁移尚未接入** | 新增 `ActionRuntime` 统一装配 Action/Provider/State/Task/DynamicGroup/Shortcut Registry、Dispatcher 与 Tree Resolver，含 Provider lease 状态清理和幂等生命周期；但 EditorTextClipboardActionProvider 与 EditorSelectionActionProvider 仍未接入当前有效的新 Editor Host。editor/impl 已由 editor-core/README.md 标记为历史废弃目录，其中 EditorActionRuntime 的注册不构成新架构接入。:editor-core:editor-core 已注册，但本轮未发现 EditorRuntime/EditorModuleGraph 或 Action Runtime/Renderer 接线。本轮已修改 :core:actions 聚合模块，新增对 :core:actions:core / :core:actions:compose 的 api 依赖；旧 UI/Sora/Navigation 依赖仍暂留。旧 EditorActionsMenu、ActionMenuUtils、FileTreeActionHandler、SelectAllAction 和旧 Actions API 调用方仍存在。 |
+| Phase 8 — Feature Migration | **Editor Runtime Selection composition root 已实现；Clipboard 与 Compose Host 集成仍未完成** | PR #632 新增当前有效模块 `:editor-core:editor-runtime` 下的 `EditorActionRuntime` / `EditorActionSessionHandle`：统一创建 ActionRuntime、注册 EditorSelectionActionProvider，为每个 EditorSession 建立独立 ActionTaskOwner 与版本化 ActionContext StateFlow，并提供 session ID 的 Gateway 解析。Selection Gateway 已接入真实 EditorSession。Clipboard Provider 尚未接入；`:editor-core:editor-core` 尚未将该 runtime、树定义、ComposeActionHost 和 Renderer 装配为实际编辑器 UI；Sora widget 到 EditorSession 的正式绑定未完成。历史 `editor/impl/EditorActionRuntime` 仍为废弃代码，不属于当前实现。旧 EditorActionsMenu、ActionMenuUtils、FileTreeActionHandler、SelectAllAction 和旧 Actions API 调用方仍存在。当前批次测试源码已扩展，PR HEAD CI 尚无运行记录。 |
 | Phase 9 — Legacy Retirement | **未开始** | 旧 ActionItem/ActionData/ActionsRegistry/Menu 及调用方仍存在；不得标记完成。 |
 | Phase 10 — Hardening | **未开始** | 尚无可复现的完整压力、恢复、内存、设备与性能基准报告。 |
 
@@ -522,3 +522,13 @@ main Run #3492 的 Build job 在系统依赖安装阶段因 Microsoft Ubuntu apt
 - `:editor-core:editor-runtime` 通过 API 依赖 `:core:actions:core`，让 Editor Runtime 实现 Actions Gateway 而不反向污染 Kotlin/JVM Actions Core。
 - 新增 JVM 单测源码覆盖只读选择、全选范围、多光标折叠、stale context 拒绝和 Context 版本绑定。
 - 状态：生产源码 + 测试源码已提交；当前 PR HEAD 的 Gradle 编译/测试尚待 CI。此批没有注册 Clipboard Provider，也没有声称 Compose Host 或 Phase 8 已完成。
+
+
+### Phase 8 增量记录：当前 Editor Runtime Selection Composition Root（PR #632，2026-12-12）
+
+- 新增 `EditorActionRuntime`（位于活动的 `:editor-core:editor-runtime`，不是废弃的 `editor/impl`）：拥有一个 `ActionRuntime`，注册当前 Editor Selection Provider，并管理 session ID 到活动 EditorSession 的受控解析。
+- 新增 `EditorActionSessionHandle`：每个会话拥有独立 `ActionTaskOwner`、独立 ContextId、单调递增 ActionRevision 和 Context StateFlow（Loading/Ready/Failed）。Context 捕获与 session StateFlow 发布串行消费；如果捕获期间 StateFlow 已推进，则丢弃旧上下文，不允许旧版本覆盖新版本。
+- 会话 detach 时先从 Gateway resolver 移除，再关闭任务 Owner 和 Context collector；Runtime close 时关闭所有会话、Provider registration 和 ActionRuntime。Runtime 不持有 Activity、Fragment、View 或 Compose 对象，也不关闭 EditorSession 本身。
+- 扩展 `EditorSessionSelectionGatewayTest`：验证 Selection Provider 注册、真实 session Context 发布、关闭后 Gateway 不再暴露该 session、重复 session ID 拒绝及 Runtime close 时 Owner 清理。
+- 当前接线仅包含 Selection Provider。Clipboard Gateway/Provider、Compose Editor Host 装配、Sora 到 EditorSession 绑定、业务调用方迁移和旧 Actions 删除仍是开放任务。
+- 状态：本批 2 个生产 Kotlin 文件新增，1 个 JVM 测试文件扩展，2 份开发文档同步；CI 尚未执行，不声明编译或测试通过。

@@ -4,7 +4,7 @@
 
 ## 1. 当前模块入口
 
-基线说明（2026-12-12 main 核对）：旧 Actions 调用图以迁移前 main 为基线；PR #600、#612、#618、#619 已合并。当前 :core:actions 仍是 Android Library；本轮已在 build.gradle.kts 通过 api(projects.core.actions.core) 与 api(projects.core.actions.compose) 接通两个新子模块。旧 Navigation/Sora/Android UI 依赖暂时保留，待旧调用方直接迁移后再清理。editor/impl 已由 editor-core/README.md 明确标记为历史废弃目录，其中的 EditorActionRuntime 不属于当前有效 Editor Host。新编辑器活动 Gradle 模块为 :editor-core:editor-core；本轮未发现其与 Unified Action Runtime/Renderer 的实际接线。
+基线说明（2026-12-12 main 核对）：旧 Actions 调用图以迁移前 main 为基线；PR #600、#612、#618、#619 已合并。当前 :core:actions 仍是 Android Library；本轮已在 build.gradle.kts 通过 api(projects.core.actions.core) 与 api(projects.core.actions.compose) 接通两个新子模块。旧 Navigation/Sora/Android UI 依赖暂时保留，待旧调用方直接迁移后再清理。editor/impl 已由 editor-core/README.md 明确标记为历史废弃目录，其中的 EditorActionRuntime 不属于当前有效 Editor Host。新编辑器活动 Gradle 模块为 :editor-core:editor-core；:editor-core:editor-runtime 现包含 Unified Action 的 EditorSession Gateway、上下文工厂和本 PR 新增的 EditorActionRuntime composition root；:editor-core:editor-core/Compose Host 尚未装配该 runtime。
 
 ### 1.1 当前核心文件
 
@@ -710,3 +710,17 @@ ActionTreeDefinition ----------> ActionTreeResolver
 | `EditorSelectionActionProvider` | 复用已有平台无关 Provider 定义，不复制 Action 定义或增加旧 API 适配 | Provider 已存在；本批提供真实 EditorSession Gateway |
 
 该接线只覆盖 Editor Selection Provider。Clipboard Provider、统一 Editor Runtime composition root、Compose Editor Host 注册/StateFlow 消费及旧 Sora/Legacy 调用链迁移仍未完成；不能将本批记为 Phase 8 验收。
+
+
+## 1.5 当前 Editor Runtime 的 Actions 接线（PR #632）
+
+| 实际文件 | 职责 | 状态 |
+|---|---|---|
+| `editor-core/editor-runtime/.../actions/EditorActionContextFactory.kt` | 从同一版本的 DocumentSnapshot / EditorState 捕获不可变 ActionContext；有界重试；只携带文档元数据和主光标方向性端点 | 已实现；JVM 测试源码已存在 |
+| `editor-core/editor-runtime/.../actions/EditorSessionSelectionGateway.kt` | 每次操作通过 session ID 解析真实 EditorSession；重新验证 document ID/version/length/lineCount/read-only/主光标选区；实现 Select All / Clear Selection | 已实现；JVM 测试源码已存在 |
+| `editor-core/editor-runtime/.../actions/EditorActionRuntime.kt` | 真实 Editor Runtime composition root；统一创建 ActionRuntime 并注册 Selection Provider；按 session ID 管理会话句柄；串行关闭 Provider、Runtime 与会话 Owner | 本批新增；CI 待验证 |
+| `editor-core/editor-runtime/.../actions/EditorActionSessionHandle.kt` | 每个 EditorSession 独立的 ActionTaskOwner、单调递增 ContextRevision、StateFlow Context 发布及 detach 生命周期 | 本批新增；CI 待验证 |
+| `editor-core/editor-runtime/.../actions/EditorSessionSelectionGatewayTest.kt` | Selection Gateway 与 Runtime Provider 注册、上下文发布、重复 session ID、owner 关闭和次级光标选区测试 | 已扩展；CI 待验证 |
+| `editor-core/editor-runtime/build.gradle.kts` | 暴露 Editor API 与 Actions Core；Android Coroutine dispatcher 依赖 | 已接线 |
+
+边界：该 composition root 当前仅注册 EditorSelectionActionProvider。Clipboard Gateway/Provider、Editor Runtime 在 `:editor-core:editor-core` 的实际 Compose Host 装配、树定义与 Renderer 消费，以及 Sora widget 到 EditorSession 的正式绑定仍未完成。历史 `editor/impl/EditorActionRuntime` 不属于本实现，也未被复用。
