@@ -70,8 +70,10 @@ jobs:
           ./gradlew --no-daemon --stacktrace \
             :flow-event:flow-event-core:test \
             :flow-event:flow-event-core:check \
-            :editor-core:editor-event:compileDebugKotlin \
-            :editor-core:editor-event:testDebugUnitTest \
+            :editor-core:editor-runtime:compileDebugKotlin \
+            :editor-core:editor-runtime:testDebugUnitTest \
+            :editor-core:editor-presentation:compileDebugKotlin \
+            :editor-core:editor-tools:compileDebugKotlin \
             :editor-core:editor-api:testDebugUnitTest \
             :editor-core:editor-compose:testDebugUnitTest \
             :editor-core:sora-editor:testDebugUnitTest \
@@ -80,10 +82,10 @@ jobs:
             :editor-core:document-storage:testDebugUnitTest \
             :editor-core:document-paging:testDebugUnitTest \
             :editor-core:paged-document-engine:testDebugUnitTest \
-            :editor-core:editor-lsp-model:testDebugUnitTest \
-            :editor-core:editor-lsp-client:testDebugUnitTest \
-            :editor-core:editor-lsp-model:compileDebugKotlin \
-            :editor-core:editor-lsp-client:compileDebugKotlin \
+            :editor-core:editor-lsp:testDebugUnitTest \
+            :editor-core:editor-lsp:testDebugUnitTest \
+            :editor-core:editor-lsp:compileDebugKotlin \
+            :editor-core:editor-lsp:compileDebugKotlin \
             :editor-core:editor-lsp:compileDebugKotlin \
             :editor-core:document-model:compileDebugKotlin \
             :editor-core:document-storage:compileDebugKotlin \

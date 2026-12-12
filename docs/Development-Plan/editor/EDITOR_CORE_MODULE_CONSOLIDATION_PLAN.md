@@ -1,8 +1,11 @@
 # ZeroStudio Editor Core 模块收敛与合并计划
 
-> 状态：架构合并计划，尚未执行模块迁移。
+> 状态：Phase 1 源码与 Gradle 模块迁移已提交到工作分支；Phase 2–4 尚未执行，且 Phase 1 尚未完成真实构建验证。
 > 审计分支：`main`
-> 审计基准：`170c0cd5bfb203c3b1b6d94b75452a0d60ba0da7`（2026-12-12）
+> 初始审计基准：`cf35246e85d074b8977a4313b78b1e3ef36cb41f`（2026-12-12）
+> Phase 1 分支：`feat/editor-core-consolidation-phase1`
+> Phase 1 提交：`c00806065273f1a9053c48aaba13ecf006e89312`
+> 当前活动模块：18（27 → 18）；待后续 Phase 2–4 收敛至 11。
 > 目标：将 Editor Core 的 Gradle Library 收敛到 **11 个长期维护模块**，保留必要的架构边界与独立验证能力。
 
 ## 1. 结论与模块数量口径
@@ -263,7 +266,18 @@ sora-editor
 
 ### Phase 1 — 低风险纯实现聚合
 
-建议先合并：
+<badge color="success">源码迁移已提交，构建验证待执行</badge>
+
+已在 `feat/editor-core-consolidation-phase1` 完成以下 Gradle project path 聚合，保留原 package/FQCN，并迁移生产源码、测试源码和模块级说明文件：
+
+- `editor-lsp-model + editor-lsp-client + editor-lsp` → `editor-lsp`
+- `editor-model + editor-event + editor-command + editor-input` → `editor-runtime`
+- `editor-layout + editor-viewport + editor-rendering + editor-decoration` → `editor-presentation`
+- `editor-search + editor-diff` → `editor-tools`
+
+同时更新了 `settings.gradle.kts` 和 `editor-core-validation.yml` 中对应任务路径。当前阶段尚未运行 Gradle 编译/测试，不能标记为验证通过。
+
+建议后续合并顺序：
 - `editor-lsp-model + editor-lsp-client + editor-lsp` → `editor-lsp`
 - `editor-model + editor-event + editor-command + editor-input` → `editor-runtime`
 - `editor-layout + editor-viewport + editor-rendering + editor-decoration` → `editor-presentation`

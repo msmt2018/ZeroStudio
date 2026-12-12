@@ -24,40 +24,38 @@ The root-level `editor/` directory remains deprecated historical material and is
 
 ## Target module responsibilities
 
-| Module | Responsibility |
-| --- | --- |
-| `editor-api` | Stable public editor contracts; no Compose, Android View or Sora types. Public LSP contracts use official Eclipse LSP4J types. |
-| `sora-editor` | Sora language/analyzer capability adapter; must not subclass or embed `CodeEditor` |
-| `editor-core` | Integration/orchestration and final embeddable Compose editor UI |
-| `document-model` | Single logical document, versions, 64-bit offsets, transactions and snapshots |
-| `document-storage` | Authoritative Piece Tree/Piece Table storage |
-| `document-paging` | Global page index and bounded window cache; pages are never separate documents |\n| `paged-document-engine` | Versioned page-session orchestration, state machine, request fencing and prefetch coordination; no text/cache ownership |
-| `document-io` | Streaming load/save and byte-preserving metadata |
-| `document-recovery` | Recovery checkpoints and edit journal |
-| `editor-model` | Editor session and presentation-independent state |
-| `editor-event` | Typed editor-domain events |
-| `editor-command` | Typed commands and execution coordination |
-| `editor-input` | Keyboard, IME, selection and edit input pipeline |
-| `editor-viewport` | Visible ranges, scrolling and folding coordination |
-| `editor-layout` | Text measurement, line breaking and visual-row mapping |
-| `editor-rendering` | Compose-facing text/token/decorations rendering primitives |
-| `editor-decoration` | Versioned diagnostic/search/diff decorations |
-| `editor-search` | Incremental whole-document search across pages |
-| `editor-diff` | Document comparison and coordinate mapping |
-| `editor-language` | Language contracts and capabilities |
-| `editor-treesitter` / adapters | Parser runtime, grammar loading and TSH/ATS integration |
-| `editor-analysis` | Version-aware diagnostics and analysis |
-| `editor-lsp-model`, `editor-lsp-client`, `editor-lsp` | LSP4J protocol models/adapters, LSP4J launcher transport and session orchestration |
+The consolidation is being applied in phases. Phase 1 groups are now represented by the following physical Gradle modules:
 
-This is a responsibility map, not an instruction to create duplicate modules. Verify the actual Gradle project inventory before changing module paths.
+| Active module | Responsibility |
+| --- | --- |
+| `editor-api` | Stable public editor contracts; no Compose, Android View or Sora types. |
+| `document-model` | Logical document identity, revisions, transactions and snapshot leases (pending Phase 2 merge into `document-engine`). |
+| `document-storage` | Authoritative Piece Tree storage (pending Phase 2 merge into `document-engine`). |
+| `piecetable` | Piece Table/Piece Tree primitives (pending Phase 2 merge into `document-engine`). |
+| `document-paging` | Global page index and bounded window cache (pending Phase 3 merge with `paged-document-engine`). |
+| `paged-document-engine` | Versioned page-session state machine (pending Phase 3 merge into `document-paging`). |
+| `document-io` | Streaming load/save and byte-preserving metadata (pending Phase 3 merge with recovery). |
+| `document-recovery` | Recovery checkpoints and edit journal (pending Phase 3 merge into `document-io`). |
+| `editor-runtime` | Session model, typed events, commands and input pipeline. |
+| `editor-presentation` | Layout, viewport, rendering and decorations. |
+| `editor-tools` | Incremental search and diff. |
+| `editor-language` | Language contracts and Grammar-Kit generation (pending Phase 4 adapter consolidation). |
+| `editor-language-ats` | ATS/TSH adapter (pending Phase 4 merge into `editor-language`). |
+| `editor-treesitter` | Tree-sitter runtime adapter (pending Phase 4 merge into `editor-language`). |
+| `editor-analysis` | Version-aware symbol resolver (pending Phase 4 merge into `editor-language`). |
+| `editor-lsp` | LSP4J models, transport, document sync and session orchestration. |
+| `editor-core` | Final embeddable Compose integration (renamed from `editor-compose` in Phase 4). |
+| `sora-editor` | Separate upstream Sora source/compatibility boundary. |
+
+The Phase 1 consolidation removed 12 old project paths and introduced three new target projects, reducing the active inventory from 27 to 18. The remaining 7-module reduction is scheduled for Phases 2–4. This table records Gradle ownership, not feature-completion status.
 
 ## LSP4J is mandatory
 
 All Language Server Protocol work—public API types, initialization, capabilities, requests, notifications, JSON-RPC, serialization, transport launchers and lifecycle—must use Eclipse LSP4J. The version catalog currently pins `lsp4jVersion = 1.0.0`.
 
 - `editor-api` exposes official `org.eclipse.lsp4j` protocol types in its public LSP contracts.
-- `editor-lsp-model` owns versioned position/edit/document-sync adapters and uses official LSP4J data classes.
-- `editor-lsp-client` uses `LSPLauncher` / `Launcher` and LSP4J JSON-RPC; stdio stdout is reserved for protocol frames and stderr is drained separately.
+- `editor-lsp` owns versioned position/edit/document-sync adapters and uses official LSP4J data classes.
+- `editor-lsp` uses `LSPLauncher` / `Launcher` and LSP4J JSON-RPC; stdio stdout is reserved for protocol frames and stderr is drained separately.
 - `editor-lsp` owns session initialization, capability negotiation, shutdown and orchestration.
 - Do not implement a parallel JSON-RPC parser, Content-Length framing, LSP DTO model or method registry.
 - LSP positions use UTF-16 line/character coordinates; document storage remains 64-bit UTF-8 byte-offset based. Convert only through a version-bound mapper.
@@ -88,8 +86,8 @@ Current production sources in this branch include:
 - `document-storage/PieceTreeDocumentBuffer`: streaming Piece Tree loading, immutable snapshots, bounded windows, slice-backed undo/redo, bounded search, streaming save and threshold-driven compaction.
 - `document-paging/PieceTreePageCache`: existing version-aware UTF-16 LRU cache; scheduled for consolidation into the single Long-byte fragment cache path.\n- `paged-document-engine`: production lifecycle state model and generation-fenced page-window state machine; request orchestration remains planned.
 - `editor-api`: document lifecycle, input/layout, feature and atomic WorkspaceEdit contracts; official LSP4J public types.
-- `editor-lsp-model`: position/edit/document-sync adapters, capability negotiation, JSONC server definitions and persistent per-server registry.
-- `editor-lsp-client`: official LSP4J launcher, LanguageClient forwarding, stdio process transport, process/socket/auto resolution and Termux RUN_COMMAND bridge.
+- `editor-lsp`: position/edit/document-sync adapters, capability negotiation, JSONC server definitions and persistent per-server registry.
+- `editor-lsp`: official LSP4J launcher, LanguageClient forwarding, stdio process transport, process/socket/auto resolution and Termux RUN_COMMAND bridge.
 - `editor-lsp`: LSP lifecycle, session registry, document sync and registered-server session manager.
 
 These are real implementations, not demos. Remaining work includes the public byte-offset ↔ Piece Tree UTF-16 document adapter, complete LSP feature facade, WorkspaceEdit transaction executor, host Toolchain process-launch integration and 100 MiB device validation. Build/test status must be read from the latest CI run; source presence alone is not a pass.
@@ -113,7 +111,7 @@ These documents distinguish existing production sources from planned files, migr
 
 ## Current main implementation status — 2026-12-12
 
-Audited main HEAD: `170c0cd5bfb203c3b1b6d94b75452a0d60ba0da7`.
+Consolidation base: `cf35246e85d074b8977a4313b78b1e3ef36cb41f`; Phase 1 working branch: `feat/editor-core-consolidation-phase1`.
 
 The module table above defines target ownership and dependency boundaries; it is not a statement that every target runtime exists. Current source inventory and implementation state:
 

@@ -1,5 +1,7 @@
 # editor-core implementation inventory and progress
 
+> Module consolidation update (2026-12-12): Phase 1 source aggregation is committed on `feat/editor-core-consolidation-phase1` at `c00806065273f1a9053c48aaba13ecf006e89312`. The active Gradle inventory is reduced from 27 to 18 projects. This is a source/layout migration only; Gradle compile, unit tests, Android packaging and runtime acceptance have not yet been verified. See `docs/Development-Plan/editor/EDITOR_CORE_MODULE_CONSOLIDATION_PLAN.md` for the remaining phases.
+
 > Scope note: this file is an architecture/acceptance checklist, not a current repository-wide build report. Use the comprehensive source-file map and current Git Tree for physical source inventory. A source entry records implementation presence only; it does not imply wiring, compilation, tests, device validation or performance acceptance.
 
 ## Canonical editor API
