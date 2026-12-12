@@ -644,6 +644,10 @@ main 只有 AndroidManifest、README、build.gradle.kts；editor-api 没有具�
 - EditorDrawScheduler.kt [NEW]：dirty-region batching, frame scheduling and cancellation。
 - 测试：EditorDrawModelTest、EditorRendererSnapshotTest、EditorMinimapSamplingTest；Compose screenshot/instrumented tests。
 
+### Frame publication ordering (production implementation slice)
+- EXISTING: `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorDrawFrameGenerationGate.kt` — synchronized, allocation-free generation gate rejecting duplicate/out-of-order frame publication; retains only the last accepted generation; explicit reset on session replacement. The host producer must supply monotonically increasing `EditorDrawFrame.generation` values within one attached session. This gate does not infer or order document versions.
+- TEST GAP: dedicated JVM tests for first-frame acceptance, monotonic acceptance, duplicate/stale rejection, reset and concurrent publication are pending; source presence is not verification evidence.
+
 ## 26. editor-ui → editor-core integration
 
 ### 当前状态
@@ -792,6 +796,8 @@ Rendering — production source on main (SOURCE / TEST SOURCE; runtime verificat
 - EXISTING: `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorTextLayoutCache.kt` — renderer-local Compose `TextLayoutResult` LRU; key is TextMeasurer identity + visible run text + full TextStyle + width constraint; bounded to 2,048 entries / 512 Ki UTF-16 units; exposes hit/miss/eviction statistics and explicit clear.
 - EXISTING: `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorGutterRenderer.kt` — line numbers and breakpoint/execution/diagnostic/warning/bookmark marker rendering.
 - EXISTING: `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorDrawScheduler.kt` — thread-safe dirty-region coalescing, bounded rectangle count, full-frame escalation, generation and cancellation.
+- EXISTING: `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorDrawFrameGenerationGate.kt` — synchronized monotonic frame-generation acceptance; rejects duplicate/out-of-order frame publication, retains only the last accepted generation and resets explicitly on editor-session replacement. Producer generation assignment remains a host responsibility; the gate does not compare document versions.
+- TEST SOURCE: `editor-core/editor-presentation/src/test/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorDrawFrameGenerationGateTest.kt` — JVM coverage for first/increasing frame acceptance, duplicate/stale rejection, reset/session sequence restart and concurrent duplicate publication (exact-head execution remains unverified).
 - EXISTING: `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorSelectionRenderer.kt` — selection backgrounds and BAR/BLOCK/UNDERLINE caret painting; blink timing/visibility remains editor-runtime owned.
 - EXISTING: `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorDecorationRenderer.kt` — background, solid/wavy/dotted underline and outline decoration painting; bounded path/dot work; layout supplies wrapped visual fragments.
 - TEST SOURCE: `editor-core/editor-presentation/src/test/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorRendererCoreTest.kt` — immutable frame snapshots, aggregate payload budgets, stale decoration/widget rejection, caret/whitespace viewport bounds, error-stripe ordering, invalidation coalescing/overflow/cancel.

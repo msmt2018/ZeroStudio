@@ -476,6 +476,13 @@ GlyphRunShaper/BidiResolver now have production SOURCE and Android instrumentati
 - Minimap bounded by sampled summary/viewport; never whole-file layout.
 - Native Compose draw/input is final target; Sora AndroidView is transitional.
 
+#### 15.4.9 Frame publication ordering gate
+
+- `rendering/EditorDrawFrameGenerationGate.kt` is a production presentation-boundary guard for duplicate or out-of-order draw frame publication. It accepts the first generation, then only strictly increasing `EditorDrawFrame.generation` values; reset is explicit when an editor session is detached or replaced.
+- The gate is synchronized and retains only one nullable Long. It does not retain frames, snapshots, text payloads or Compose state, and it does not compare `DocumentVersion` values. Document revision ordering remains the document model's responsibility; frame generation also covers layout/configuration-only updates.
+- The host frame producer must assign monotonically increasing generations within an attached session. Existing frame generation defaults remain source-compatible; callers that leave the default unchanged will naturally be rejected after the first publication, so production host wiring must assign generations.
+- Dedicated JVM coverage for first acceptance, increasing values, duplicate/stale rejection, reset and concurrent access is still pending. This source is not evidence of build or runtime validation.
+
 ### 15.5 Language intelligence/workspace features
 - Completion (basic/smart/statement where provider supports), filtering/sorting/resolve/insert-replace ranges/commit characters/cancellation.
 - Definition/declaration/implementation/type definition/references, document/workspace symbols, type/call hierarchy, recent locations.
