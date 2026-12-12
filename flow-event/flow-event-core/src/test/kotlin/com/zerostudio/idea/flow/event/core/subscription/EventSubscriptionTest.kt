@@ -129,6 +129,7 @@ class EventSubscriptionTest {
 
     withTimeout(2_000) {
       while (bus.subscriberCount(topic, scopeId) != 0) yield()
+      handle.join()
     }
     assertTrue(parentJob.isCancelled)
     assertTrue(handle.isCompleted)
