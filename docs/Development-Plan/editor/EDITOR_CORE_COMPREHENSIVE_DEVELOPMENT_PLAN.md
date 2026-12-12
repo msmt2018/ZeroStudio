@@ -374,6 +374,7 @@ The first production renderer slice is implemented on main:
 - `EditorTextRenderer` delegates glyph layout to Compose `TextMeasurer`; `EditorSurfaceRenderer` composes background, selection, gutter and text layers.
 - `EditorGutterRenderer` draws line numbers and breakpoint/execution/diagnostic/warning/bookmark markers.
 - `EditorDrawScheduler` coalesces concurrent dirty-region invalidations, bounds queued regions, escalates overflow to full-frame invalidation and supports cancellation/generation fencing.
+- Dispatch-failure race hardening: when a frame-request callback fails while a newer invalidation is coalesced, the scheduler retries the newest generation outside its lock. If no newer request exists or retry also fails, it clears only the scheduled flag, propagates the failure and retains dirty state so a later invalidation can request another frame. A deterministic concurrency regression test covers this handoff.
 - `editor-presentation` declares Compose UI BOM/UI and JUnit. No new Gradle module was introduced.
 
 #### 15.4.2 Selection, caret and decoration renderers
@@ -481,7 +482,7 @@ GlyphRunShaper/BidiResolver now have production SOURCE and Android instrumentati
 - `rendering/EditorDrawFrameGenerationGate.kt` is a production presentation-boundary guard for duplicate or out-of-order draw frame publication. It accepts the first generation, then only strictly increasing `EditorDrawFrame.generation` values; reset is explicit when an editor session is detached or replaced.
 - The gate is synchronized and retains only one nullable Long. It does not retain frames, snapshots, text payloads or Compose state, and it does not compare `DocumentVersion` values. Document revision ordering remains the document model's responsibility; frame generation also covers layout/configuration-only updates.
 - The host frame producer must assign monotonically increasing generations within an attached session. Existing frame generation defaults remain source-compatible; callers that leave the default unchanged will naturally be rejected after the first publication, so production host wiring must assign generations.
-- Dedicated JVM coverage for first acceptance, increasing values, duplicate/stale rejection, reset and concurrent access is still pending. This source is not evidence of build or runtime validation.
+- JVM test source: `rendering/EditorDrawFrameGenerationGateTest.kt` covers first/increasing generations, duplicate/stale rejection, reset and concurrent duplicate publication. The test is committed; exact-head test execution remains pending and is not inferred from source presence.
 
 ### 15.5 Language intelligence/workspace features
 - Completion (basic/smart/statement where provider supports), filtering/sorting/resolve/insert-replace ranges/commit characters/cancellation.
