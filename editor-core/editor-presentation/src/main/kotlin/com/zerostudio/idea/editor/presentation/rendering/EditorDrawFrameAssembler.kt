@@ -31,6 +31,9 @@ class EditorDrawFrameAssembler {
     inlineWidgets: List<EditorInlineWidgetGeometry> = emptyList(),
   ): EditorDrawFrame {
     require(generation >= 0L)
+    require(layout.documentId == snapshot.documentId) {
+      "Layout and document snapshot identities must match before frame assembly"
+    }
     require(layout.documentVersion == snapshot.version) {
       "Layout and document snapshot versions must match before frame assembly"
     }
