@@ -14,9 +14,10 @@ class ActionContextTest {
     val context = context(
       document = document(byteLength = start + 64L),
       selection = ActionSelectionSnapshot(
+        documentId = "document-1",
+        documentVersion = 12L,
         anchorByteOffset = start + 64L,
         activeByteOffset = start,
-        documentVersion = 12L,
       ),
     )
 
@@ -33,9 +34,10 @@ class ActionContextTest {
     val context = context(
       document = document(byteLength = 32L),
       selection = ActionSelectionSnapshot(
+        documentId = "document-1",
+        documentVersion = 12L,
         anchorByteOffset = 16L,
         activeByteOffset = 16L,
-        documentVersion = 12L,
       ),
     )
 
@@ -47,7 +49,7 @@ class ActionContextTest {
   fun selectionRequiresDocumentSnapshot() {
     context(
       document = null,
-      selection = ActionSelectionSnapshot(0L, 0L, 12L),
+      selection = ActionSelectionSnapshot("document-1", 12L, 0L, 0L),
     )
   }
 
@@ -55,7 +57,15 @@ class ActionContextTest {
   fun selectionMustMatchDocumentVersion() {
     context(
       document = document(version = 12L, byteLength = 32L),
-      selection = ActionSelectionSnapshot(0L, 1L, 11L),
+      selection = ActionSelectionSnapshot("document-1", 11L, 0L, 1L),
+    )
+  }
+
+  @Test(expected = IllegalArgumentException::class)
+  fun selectionMustMatchDocumentIdentity() {
+    context(
+      document = document(byteLength = 32L),
+      selection = ActionSelectionSnapshot("other-document", 12L, 0L, 1L),
     )
   }
 
@@ -63,7 +73,7 @@ class ActionContextTest {
   fun selectionMustNotExceedDocumentByteLength() {
     context(
       document = document(byteLength = 32L),
-      selection = ActionSelectionSnapshot(8L, 33L, 12L),
+      selection = ActionSelectionSnapshot("document-1", 12L, 8L, 33L),
     )
   }
 
