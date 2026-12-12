@@ -6,19 +6,19 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
 import androidx.compose.foundation.layout.size
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import com.zerostudio.idea.actions.compose.ActionIconContent
-import com.zerostudio.idea.actions.core.model.ActionPresentationKind
-import com.zerostudio.idea.actions.core.model.ActionSurface
 import com.zerostudio.idea.actions.compose.theme.actionStyle
 import com.zerostudio.idea.actions.compose.theme.toComposeOverflow
 import com.zerostudio.idea.actions.compose.theme.toTextStyle
-import com.zerostudio.idea.actions.core.state.ActionState
+import com.zerostudio.idea.actions.core.model.ActionPresentationKind
+import com.zerostudio.idea.actions.core.model.ActionSurface
 import com.zerostudio.idea.actions.core.tree.ResolvedActionTreeNode
 
 /**
@@ -35,6 +35,7 @@ fun ActionChip(
     modifier: Modifier = Modifier,
     ancestorsEnabled: Boolean = true,
     iconContent: ActionIconContent? = null,
+    surface: ActionSurface = ActionSurface.QUICK_ACTIONS,
 ) {
     require(node.definition.presentationKind == ActionPresentationKind.CHIP) {
         "ActionChip requires CHIP presentation"
@@ -47,6 +48,7 @@ fun ActionChip(
     }
 
     val enabled = ancestorsEnabled && state.isInteractable
+    val style = actionStyle(definition, surface)
     val description = definition.accessibilityLabel ?: definition.title
     val disabledReason = state.disabledReason
         ?: if (!ancestorsEnabled) "Parent action group is disabled" else null
@@ -62,11 +64,13 @@ fun ActionChip(
         label = {
             Text(
                 text = definition.title,
-                maxLines = 1,
+                style = style.toTextStyle(),
+                maxLines = style.typography.maxLines,
+                overflow = style.typography.overflow.toComposeOverflow(),
                 color = if (definition.destructive && enabled) {
                     MaterialTheme.colorScheme.error
                 } else {
-                    MaterialTheme.colorScheme.onSurface
+                    Color.Unspecified
                 },
             )
         },
