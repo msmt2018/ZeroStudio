@@ -16,7 +16,7 @@ enum class ActionSurface {
 }
 enum class ActionPresentationKind {
   AUTOMATIC, BUTTON, ICON_BUTTON, MENU_ITEM, CHECKBOX_MENU_ITEM,
-  RADIO_MENU_ITEM, LIST_ITEM, NAVIGATION_ITEM, COMMAND,
+  RADIO_MENU_ITEM, SWITCH_MENU_ITEM, SEGMENTED_ITEM, CHIP, LIST_ITEM, NAVIGATION_ITEM, COMMAND,
 }
 /** Immutable action metadata. Runtime state and UI framework objects are intentionally absent. */
 class ActionDefinition(
