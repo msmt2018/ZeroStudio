@@ -87,6 +87,32 @@ public class InMemoryEventBusBenchmarkSupport(
     1
   }
 
+  /**
+   * Measures one publish through admission and receipt by every independent collector.
+   *
+   * This operation is intended for JMH sample-time mode so the distribution includes
+   * publisher coroutine bridging, routing, bounded-stream admission, fan-out and receipt.
+   */
+  public fun publishOneAndAwaitEveryCollector(): Int = runBlocking {
+    val eventId = nextEventId.getAndIncrement()
+    val result = bus.publish(
+      topic = topic,
+      event = BenchmarkEvent(eventId),
+      metadata = EventMetadata(source = SOURCE, scopeId = scopeId),
+    )
+    check(result == DeliveryResult.Accepted(subscriberCount)) {
+      "Expected admission to all $subscriberCount subscribers, received $result"
+    }
+
+    val expectedReceiptCount = eventId + 1L
+    withTimeout(RECEIPT_TIMEOUT_MILLIS) {
+      while (!allCollectorsReceived(expectedReceiptCount)) {
+        yield()
+      }
+    }
+    1
+  }
+
   /** Measures publish admission into the bounded in-memory broadcast stream. */
   public fun publishBatchAdmission(): Int = runBlocking {
     repeat(BATCH_SIZE) {
