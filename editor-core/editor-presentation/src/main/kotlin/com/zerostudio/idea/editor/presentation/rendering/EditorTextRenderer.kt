@@ -68,6 +68,8 @@ class EditorTextRenderer {
 class EditorSurfaceRenderer(
   private val textRenderer: EditorTextRenderer = EditorTextRenderer(),
   private val gutterRenderer: EditorGutterRenderer = EditorGutterRenderer(),
+  private val selectionRenderer: EditorSelectionRenderer = EditorSelectionRenderer(),
+  private val decorationRenderer: EditorDecorationRenderer = EditorDecorationRenderer(),
 ) {
   fun DrawScope.draw(frame: EditorDrawFrame, textMeasurer: TextMeasurer) {
     val clipRight = frame.viewportWidthPx.coerceAtMost(size.width)
@@ -80,15 +82,12 @@ class EditorSurfaceRenderer(
         topLeft = Offset.Zero,
         size = Size(clipRight, clipBottom),
       )
-      frame.selectionBackgrounds.forEach { selection ->
-        drawRect(
-          color = Color(selection.colorArgb),
-          topLeft = Offset(selection.leftPx, selection.topPx),
-          size = Size(selection.rightPx - selection.leftPx, selection.bottomPx - selection.topPx),
-        )
-      }
+      with(selectionRenderer) { drawSelectionBackgrounds(frame) }
+      with(decorationRenderer) { drawBackgrounds(frame) }
       with(gutterRenderer) { draw(frame, textMeasurer) }
       with(textRenderer) { draw(frame, textMeasurer) }
+      with(decorationRenderer) { drawForegrounds(frame) }
+      with(selectionRenderer) { drawCarets(frame) }
     }
   }
 }
