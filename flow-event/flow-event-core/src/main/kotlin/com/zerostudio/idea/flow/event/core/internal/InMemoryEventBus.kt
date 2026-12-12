@@ -23,6 +23,10 @@ import com.zerostudio.idea.flow.event.core.subscription.SubscriptionRegistration
 import com.zerostudio.idea.flow.event.core.subscription.SubscriptionRegistry
 import com.zerostudio.idea.flow.event.core.util.EventValidation
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -32,6 +36,7 @@ import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.selects.select
 
 /**
  * In-process typed broadcast bus with independently buffered hierarchical scope partitions.
@@ -132,10 +137,12 @@ public class InMemoryEventBus(
             metadata = metadata.copy(sequence = stream.nextSequence()),
             payload = event,
           )
-          stream.events.emit(envelope)
-          stream.advanceSequence()
-          acceptedSubscribers += count
-          true
+          val emitted = stream.emitUnlessClosed(envelope)
+          if (emitted) {
+            stream.advanceSequence()
+            acceptedSubscribers += count
+          }
+          emitted
         }
       }
       if (!accepted && isClosed()) rejectedPartitions++
@@ -176,7 +183,7 @@ public class InMemoryEventBus(
   ): ScopedDeliveryResult {
     validateEventScope(eventScope, metadata)
     if (isClosedForTopic(topic)) return ScopedDeliveryResult.Rejected(RejectionReason.CLOSED)
-    validateMetadataSchema(topic, metadata)
+    EventValidation.validate(topic, event, metadata)
 
     var matchedPartitions = 0
     var acceptedSubscribers = 0
@@ -446,6 +453,24 @@ public class InMemoryEventBus(
     var activeCollectors: Int = 0
     var registration: SubscriptionRegistration? = null
     private var nextSequence: Long = 0
+
+
+    suspend fun emitUnlessClosed(envelope: EventEnvelope<T>): Boolean = coroutineScope {
+      if (closedSignal.isCompleted) return@coroutineScope false
+
+      val emission = async(start = CoroutineStart.UNDISPATCHED) {
+        events.emit(envelope)
+      }
+      select {
+        closedSignal.onAwait {
+          emission.cancelAndJoin()
+          false
+        }
+        emission.onAwait {
+          true
+        }
+      }
+    }
 
     fun nextSequence(): EventSequence {
       check(nextSequence < Long.MAX_VALUE) { "Event sequence exhausted for partition" }
