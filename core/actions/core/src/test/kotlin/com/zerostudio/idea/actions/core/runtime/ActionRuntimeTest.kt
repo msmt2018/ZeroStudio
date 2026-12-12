@@ -20,6 +20,13 @@ import com.zerostudio.idea.actions.core.shortcut.ShortcutStroke
 import com.zerostudio.idea.actions.core.result.ActionResult
 import com.zerostudio.idea.actions.core.state.ActionState
 import com.zerostudio.idea.actions.core.state.ActionStateKey
+import com.zerostudio.idea.actions.core.model.ActionNodeId
+import com.zerostudio.idea.actions.core.model.ActionTreeId
+import com.zerostudio.idea.actions.core.tree.ActionDynamicGroupProvider
+import com.zerostudio.idea.actions.core.tree.ActionDynamicGroupRequest
+import com.zerostudio.idea.actions.core.tree.ActionDynamicGroupResult
+import com.zerostudio.idea.actions.core.tree.ActionTreeDefinition
+import com.zerostudio.idea.actions.core.tree.DynamicGroupNode
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -166,6 +173,78 @@ class ActionRuntimeTest {
     } finally {
       runtime.close()
     }
+  }
+
+  @Test
+  fun resolvesDynamicGroupContinuationThroughRuntimeOwnedProviderSnapshot() = runBlocking {
+    val runtime = newRuntime()
+    runtime.registerProvider(TestProvider())
+    val providerId = ActionProviderId("test.editor.dynamic")
+    val requestedTokens = mutableListOf<String?>()
+    runtime.registerDynamicGroupProvider(object : ActionDynamicGroupProvider {
+      override val providerId = providerId
+
+      override suspend fun resolve(
+        request: ActionDynamicGroupRequest,
+        context: ActionContext,
+      ): ActionDynamicGroupResult {
+        requestedTokens += request.pageToken
+        return if (request.pageToken == null) {
+          ActionDynamicGroupResult(
+            nodes = listOf(
+              com.zerostudio.idea.actions.core.tree.ActionNode(
+                ActionNodeId("dynamic.first"),
+                TestProvider.ACTION_ID,
+              ),
+            ),
+            nextPageToken = "page.2",
+          )
+        } else {
+          ActionDynamicGroupResult(
+            nodes = listOf(
+              com.zerostudio.idea.actions.core.tree.ActionNode(
+                ActionNodeId("dynamic.second"),
+                TestProvider.ACTION_ID,
+              ),
+            ),
+          )
+        }
+      }
+    })
+    val context = ActionContext(
+      id = ActionContextId("editor-session-1"),
+      revision = ActionRevision(1L),
+      editorSessionId = "editor-session-1",
+    )
+    val tree = ActionTreeDefinition(
+      id = ActionTreeId("editor.dynamic"),
+      children = listOf(
+        DynamicGroupNode(
+          id = ActionNodeId("dynamic.group"),
+          providerId = providerId,
+          groupKey = "recent",
+          pageSize = 10,
+        ),
+      ),
+    )
+
+    val firstPage = runtime.resolveTree(tree, context)
+    val firstGroup = firstPage.nodes.single() as
+      com.zerostudio.idea.actions.core.tree.ResolvedActionTreeNode.Group
+    val continuation = requireNotNull(firstGroup.continuation)
+    assertEquals("page.2", continuation.nextPageToken)
+
+    val secondPage = runtime.resolveNextPage(continuation, tree, context)
+
+    assertEquals(listOf(null, "page.2"), requestedTokens)
+    assertEquals(1, secondPage.nodes.size)
+    assertEquals(
+      ActionNodeId("dynamic.second"),
+      (secondPage.nodes.single() as
+        com.zerostudio.idea.actions.core.tree.ResolvedActionTreeNode.Action).id,
+    )
+    assertNull(secondPage.continuation)
+    runtime.close()
   }
 
   @Test
