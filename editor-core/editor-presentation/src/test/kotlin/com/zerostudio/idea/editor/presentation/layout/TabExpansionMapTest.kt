@@ -96,7 +96,7 @@ class TabExpansionMapTest {
 
   @Test
   fun rejectsExpansionThatExceedsTheWindowBudget() {
-    val source = "\t".repeat(17)
+    val source = "\t".repeat(5)
     val expansions = (0 until source.length).associateWith {
       TabExpansionMap.MAX_SPACES_PER_TAB
     }

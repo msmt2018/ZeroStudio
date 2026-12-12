@@ -120,8 +120,8 @@ class TabExpansionMap private constructor(
   )
 
   companion object {
-    const val MAX_SOURCE_UTF16_UNITS = 16 * 1024
-    const val MAX_EXPANDED_UTF16_UNITS = 64 * 1024
+    const val MAX_SOURCE_UTF16_UNITS = GlyphRunShaper.MAX_TEXT_UNITS
+    const val MAX_EXPANDED_UTF16_UNITS = GlyphRunShaper.MAX_TEXT_UNITS
     const val MAX_SPACES_PER_TAB = 4 * 1024
 
     /**
