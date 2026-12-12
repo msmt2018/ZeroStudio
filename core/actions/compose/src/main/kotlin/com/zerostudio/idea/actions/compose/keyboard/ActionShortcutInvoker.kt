@@ -33,16 +33,17 @@ fun Modifier.actionShortcutInvoker(
 ): Modifier = actionShortcutHandler(
     registrySnapshot = registrySnapshot,
     activeScope = activeScope,
-    sequenceTimeoutMillis = sequenceTimeoutMillis,
-) { actionId ->
-    val definition = definitionForAction(actionId)
-    if (definition == null) {
-        onMissingDefinition(actionId)
-    } else {
-        try {
-            invoker.invoke(definition, ActionSource.SHORTCUT)
-        } catch (failure: Exception) {
-            onDispatchFailure(actionId, failure)
+    onAction = { actionId ->
+        val definition = definitionForAction(actionId)
+        if (definition == null) {
+            onMissingDefinition(actionId)
+        } else {
+            try {
+                invoker.invoke(definition, ActionSource.SHORTCUT)
+            } catch (failure: Exception) {
+                onDispatchFailure(actionId, failure)
+            }
         }
-    }
+    },
+    sequenceTimeoutMillis = sequenceTimeoutMillis,
 }
