@@ -95,6 +95,7 @@ class DocumentTransactionCoordinatorTest {
       coordinator.close()
       storage.close()
       readOnly.close()
+      readOnlyStorage.close()
     }
   }
 
