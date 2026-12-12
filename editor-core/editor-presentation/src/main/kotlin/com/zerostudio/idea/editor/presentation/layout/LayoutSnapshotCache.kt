@@ -53,9 +53,7 @@ class LayoutSnapshotCache(
     snapshot: EditorLayoutSnapshot,
     constraints: EditorLayoutConstraints,
   ): Boolean {
-    require(snapshot.visualLines.size <= maxVisualLines) {
-      "A single layout snapshot exceeds the cache visual-line budget"
-    }
+    if (snapshot.visualLines.size > maxVisualLines) return false
     val key = LayoutSnapshotCacheKey(snapshot.documentVersion, snapshot.visibleRange, constraints)
     val old = entries.remove(key)
     if (old != null) visualLineCount -= old.visualLines.size
