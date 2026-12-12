@@ -2,7 +2,6 @@ package com.zerostudio.idea.flow.event.core.dispatch
 
 import com.zerostudio.idea.flow.event.core.api.Event
 import com.zerostudio.idea.flow.event.core.model.EventEnvelope
-import com.zerostudio.idea.flow.event.core.model.EventId
 import java.time.Instant
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Semaphore
