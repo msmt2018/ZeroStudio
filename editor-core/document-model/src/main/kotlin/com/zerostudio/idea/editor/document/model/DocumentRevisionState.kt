@@ -40,6 +40,9 @@ data class DocumentRevisionState(
 
   fun withSavedVersion(saved: DocumentVersion): DocumentRevisionState {
     require(saved <= version) { "Cannot mark a future version as saved" }
+    require(savedVersion == null || saved >= savedVersion) {
+      "Saved version cannot move backwards"
+    }
     return copy(savedVersion = saved)
   }
 
