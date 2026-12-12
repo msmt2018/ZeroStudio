@@ -369,11 +369,29 @@ class ActionMenuTemplateTest {
             }
         }
 
-        composeRule.onNodeWithText("Open").assertExists()
+        composeRule.onNodeWithText("Open")
+            .assertExists()
+            .assert(SemanticsMatcher.expectValue(
+                SemanticsProperties.ContentDescription,
+                listOf("Open, shortcut Ctrl+Shift+P"),
+            ))
         composeRule.onNodeWithText("Ctrl+Shift+P").assertExists()
         composeRule.onNodeWithText("Ctrl+O").assertDoesNotExist()
         composeRule.onNodeWithText("Open").performClick()
         composeRule.runOnIdle { assertEquals(1, invocations) }
+
+        composeRule.setContent {
+            MaterialTheme {
+                IconTextMenu(
+                    snapshot = snapshot(node),
+                    expanded = true,
+                    onDismissRequest = {},
+                    onAction = {},
+                    platform = ShortcutDisplayPlatform.APPLE,
+                )
+            }
+        }
+        composeRule.onNodeWithText("⌘⇧P").assertExists()
     }
 
     @Test

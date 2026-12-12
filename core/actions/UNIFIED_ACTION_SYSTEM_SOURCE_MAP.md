@@ -94,7 +94,7 @@
 | .../shortcut/Shortcut.kt | 平台无关的逻辑键、修饰键、1–4 段快捷键序列、优先级和冲突判断 | 已实现；JVM 测试源码已添加 |
 | .../shortcut/ShortcutScope.kt | Global/Application/Project/Editor/Component 层级作用域及祖先/后代冲突范围判定 | 已实现；JVM 测试源码已添加 |
 | .../shortcut/ShortcutConflict.kt | 冲突请求与既有绑定的完整身份/作用域报告 | 已实现 |
-| .../shortcut/ShortcutRegistry.kt | 原子注册、作用域冲突拒绝、不可变快照、按活动作用域解析、generation-safe 幂等注销与 close | 已实现；JVM 测试源码已添加 |
+| .../shortcut/ShortcutRegistry.kt | 原子注册、作用域冲突拒绝、不可变快照、按活动作用域解析、generation-safe 幂等注销与 close | 已实现；JVM 测试源码已添加 |\n| .../shortcut/ShortcutSequenceResolver.kt | 基于不可变 RegistrySnapshot 的 1–4 段前缀解析；区分 NoMatch/Prefix/Complete/Deferred/Conflict，支持作用域隔离、确定性候选排序和不可变结果 | 已实现；JVM 测试源码已添加 |\n| .../shortcut/ShortcutSequenceResolverTest.kt | 覆盖前缀、完整序列、单键回退延迟、作用域隔离、候选排序、长度边界和结果不可变性 | 已创建，待 JVM CI 执行 |
 | .../shortcut/ShortcutTest.kt | 作用域层级隔离、不可变序列、序列长度、冲突范围、注册冲突/解析/注销/关闭和 ActionDefinition 快捷键能力测试 | 已创建，待 JVM CI 执行 |
 | .../tree/ActionTreeNode.kt | DynamicGroupNode、Continuation、页大小限制 | 已实现 |
 | .../execution/ActionExecutionPolicy.kt | Main/CPU/IO/继承/Serial/LimitedParallelism 调度与 DROP/JOIN/REPLACE/QUEUE/PARALLEL 策略 | 已实现 |
@@ -106,6 +106,8 @@
 | .../task/ActionTaskRegistry.kt | 并发去重、队列/替换准入、有限终态历史 | 已实现 |
 | .../provider/ActionProvider.kt | Feature Provider 契约 | 已实现 |
 | .../provider/ActionProviderRegistry.kt | Provider 批量注册、卸载与 generation handle | 已实现 |
+| .../feature/editor/EditorSelectionActionProvider.kt | Select All/Clear Selection 生产 Provider；不可变能力快照、Context revision、宿主 Gateway、会话失效与取消语义 | 已实现；宿主接入待迁移 |
+| .../feature/editor/EditorSelectionActionProviderTest.kt | 稳定定义、空文档、全选状态、只读选择、能力禁用、缺失会话、ID 校验与取消传播测试 | 已创建；待 JVM CI 执行 |
 | .../execution/ActionDispatcherTest.kt | 成功/失败/取消/超时/去重/队列/进度、Schema defaults 与无 Schema 参数拒绝测试 | 已创建，待执行 |
 | .../provider/ActionProviderRegistryTest.kt | Provider 原子注册、所有权和卸载测试 | 已创建，待执行 |
 
@@ -142,7 +144,7 @@ core/actions/compose/
     │       ├── GroupedMenu.kt
     │       ├── CheckboxMenu.kt
     │       ├── RadioMenu.kt
-    │       ├── IconTextMenu.kt (planned)
+    │       ├── IconTextMenu.kt
     │       ├── RadioMenu.kt
     │       └── NestedMenu.kt
     └── androidTest/kotlin/com/zerostudio/idea/actions/compose/
@@ -171,7 +173,9 @@ core/actions/compose/
 | `NestedMenu.kt` | 有界逐层级联菜单；Stable NodeId 路径、maximumDepth 1–8、菜单内 Back row、Compose BackHandler 与 Escape/Back/Backspace 键盘返回；执行和动态分页由 Host 管理 | 已实现；instrumentation 源码已添加，待 CI 验证 |
 | `IconTextMenu.kt` | 图标/标题/辅助文本菜单；显示 ActionDefinition 中按优先级排序的主快捷键，支持 Apple/Windows/Linux/Android 修饰键标签，快捷键进入无障碍描述 | 已实现；instrumentation 源码已添加，待 CI 验证 |
 | `ActionMenuTemplateTest.kt` | 模板 ID、复选/单选语义、TriState Select All、dispatch/dismiss 策略、IconText 快捷键平台格式/优先级、类型约束、Surface 过滤、隐藏节点和分隔线归一化测试 | 测试源码已写入；待 CI 执行 |
-| `ActionContextMenu.kt` | 指针偏移锚定的上下文菜单 | 已写入，待 UI 验证 |
+| `ActionContextMenu.kt` | 指针偏移锚定的上下文菜单，支持目标 Surface 交集过滤、header/footer、快捷键标签和 Host 控制的关闭策略 | 已实现，待 UI 验证 |
+| `ContextMenu.kt` | Editor/File Tree/Tab 三种规范上下文菜单模板；同时要求 CONTEXT_MENU 与目标 Surface，防止跨目标动作泄漏 | 已实现；instrumentation 源码已添加，待 CI 验证 |
+| `ActionContextMenuTemplateTest.kt` | 上下文模板 ID、文件树目标过滤、dispatch/dismiss、slot 行为测试 | 测试源码已写入，待 CI 执行 |
 | `ActionSelectionToolbar.kt` | Selection surface 的工具栏适配 | 已写入，待 UI 验证 |
 | `DispatchedActionSelectionToolbar.kt` | 收集 Editor Runtime 的 `StateFlow<ActionTreeSnapshot?>`；将 Selection Toolbar 动作节点交给 Runtime `invoke` 边界，并向宿主返回 Started/Joined/Dropped/Replaced/Rejected 准入结果 | 已写入；待 Compose 编译和宿主集成验证 |
 | `ActionNavigationRail.kt` | Navigation surface 的 Material3 Rail 适配 | 已写入，待 UI 验证 |
@@ -485,7 +489,7 @@ ActionTreeDefinition ----------> ActionTreeResolver
 | `compose/src/main/.../catalog/ActionComponentCatalog.kt` | 登记当前真实存在的 Action-aware Compose 组件、源码路径、测试路径、Surface 与 Material 组件映射 | 已实现；不保存 Composable、Handler 或生命周期对象 |
 | `compose/src/androidTest/.../catalog/ComponentCatalogTest.kt` | SemVer/BOM 解析、目录唯一性、检索、依赖版本门槛、组件源码/测试映射与验证状态 | 测试源码已写入；CI 尚未验证 |
 | `compose/src/main/.../catalog/ActionTemplateDefinition.kt` | 模板 ID、参数类型约束、slot 基数、依赖、Surface、preset/fallback 与源码/测试验证契约 | 已实现；模板本身仍为 planned |
-| `compose/src/main/.../catalog/ActionTemplateCatalog.kt` | 34 项菜单/视图模板元数据的不可变索引与查询 | 已实现；34 项中 6 项为 IMPLEMENTED / TEST_SOURCE_PRESENT、28 项仍为 PLANNED；不代表 CI 已验证 |
+| `compose/src/main/.../catalog/ActionTemplateCatalog.kt` | 34 项菜单/视图模板元数据的不可变索引与查询 | 已实现；34 项中 9 项为 IMPLEMENTED / TEST_SOURCE_PRESENT、25 项仍为 PLANNED；不代表 CI 已验证 |
 | `compose/src/androidTest/.../catalog/ActionTemplateCatalogTest.kt` | 模板全集、检索、依赖、唯一性、不可变性和参数/验证约束 | 测试源码已写入；待 CI 执行 |
 
 目录 API 版本目前为 `1.0.0`。当前 Version Catalog 基线为 Compose BOM `2026.11.01`、Material3 `1.5.0`、Material3 Adaptive `1.3.0`。Navigation Suite 使用独立的 `androidx.compose.material3:material3-adaptive-navigation-suite` artifact；当前 Version Catalog 没有该 artifact 的明确版本，因此目录保留为 planned。Material3/Compose BOM 版本由调用方从 Version Catalog 显式提供；目录不参与 Gradle 依赖解析，也不宣称测试已通过。
@@ -522,7 +526,7 @@ ActionTreeDefinition ----------> ActionTreeResolver
 - `catalog/ActionTemplateCatalog.kt`：标准模板元数据索引，覆盖规范文档 §5 的 16 个菜单模板和 18 个视图模板，共 34 项；支持 ID、类别、Surface、状态、验证等级和文本/依赖检索。
 - `catalog/ActionTemplateCatalogTest.kt`：目录完整性、状态真实性、查询、重复 ID、不可变性、参数约束和验证证据测试源码。
 
-**状态边界：** 34 项目录中，标准下拉、分组下拉、复选下拉、单选下拉、有界级联下拉和 IconText 下拉 6 项已有具体模板入口，标记为 `IMPLEMENTED` / `TEST_SOURCE_PRESENT`；其余 28 项仍为 `PLANNED`。`ActionMenuTemplate.kt` 提供共享渲染引擎，`ActionDropdownMenu.kt` 负责 Material3 组件呈现。Radio 已有独立模板入口并强制每个 ActionGroupId 恰好一个 checked 项；NestedMenu 已提供逐层 drill-down 导航、NodeId 路径、深度边界与 Back/Escape 返回；当前菜单呈现为一层面板并通过 Back row 恢复上级，而非同时弹出多个浮层。Core 已建立平台无关的 Shortcut/ShortcutScope 数据契约，并由 ActionDefinition 暴露有序快捷键备选项；IconText 显示优先级最高的快捷键。快捷键注册与冲突报告已由 ShortcutRegistry/ShortcutConflict 实现；平台键事件到 ActionDispatcher 的宿主分派仍未实现。Gallery、Drawer、独立 Shortcut/Tooltip/Progress 控件与完整无障碍/窗口矩阵仍未完成。目录不会实例化 Composable，不保存业务 Handler、回调或生命周期对象，也不会把依赖条目标记为已实现。
+**状态边界：** 34 项目录中，标准下拉、分组下拉、复选下拉、单选下拉、有界级联下拉和 IconText 下拉 6 项已有具体模板入口，标记为 `IMPLEMENTED` / `TEST_SOURCE_PRESENT`；其余 28 项仍为 `PLANNED`。`ActionMenuTemplate.kt` 提供共享渲染引擎，`ActionDropdownMenu.kt` 负责 Material3 组件呈现。Radio 已有独立模板入口并强制每个 ActionGroupId 恰好一个 checked 项；NestedMenu 已提供逐层 drill-down 导航、NodeId 路径、深度边界与 Back/Escape 返回；当前菜单呈现为一层面板并通过 Back row 恢复上级，而非同时弹出多个浮层。Core 已建立平台无关的 Shortcut/ShortcutScope 数据契约，并由 ActionDefinition 暴露有序快捷键备选项；IconText 显示优先级最高的快捷键。快捷键注册与冲突报告已由 ShortcutRegistry/ShortcutConflict 实现；Core 的 ShortcutSequenceResolver 已补齐多段序列前缀匹配、单键回退延迟判定和冲突保护；平台键事件捕获、超时状态持有及 ActionDispatcher 的宿主分派仍未实现。Gallery、Drawer、独立 Shortcut/Tooltip/Progress 控件与完整无障碍/窗口矩阵仍未完成。目录不会实例化 Composable，不保存业务 Handler、回调或生命周期对象，也不会把依赖条目标记为已实现。
 
 ### 8.2 构建基线修复
 

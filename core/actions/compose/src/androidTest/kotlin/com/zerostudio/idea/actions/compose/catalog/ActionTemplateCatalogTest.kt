@@ -27,16 +27,17 @@ class ActionTemplateCatalogTest {
         assertNotNull(catalog.find(ActionTemplateId("view.task.progress")))
         assertNotNull(catalog.find(ActionTemplateId("view.split.pane")))
         assertEquals(6, catalog.forSurface(ActionSurface.DROPDOWN_MENU).size)
+        assertEquals(3, catalog.forSurface(ActionSurface.CONTEXT_MENU).size)
     }
 
     @Test
     fun standardCatalogDoesNotClaimUnimplementedTemplatesAreAvailable() {
         val catalog = ActionTemplateCatalog.standard()
 
-        assertEquals(28, catalog.withStatus(ActionTemplateStatus.PLANNED).size)
-        assertEquals(6, catalog.withStatus(ActionTemplateStatus.IMPLEMENTED).size)
-        assertEquals(28, catalog.withValidation(ActionTemplateValidation.NOT_COVERED).size)
-        assertEquals(6, catalog.withValidation(ActionTemplateValidation.TEST_SOURCE_PRESENT).size)
+        assertEquals(25, catalog.withStatus(ActionTemplateStatus.PLANNED).size)
+        assertEquals(9, catalog.withStatus(ActionTemplateStatus.IMPLEMENTED).size)
+        assertEquals(25, catalog.withValidation(ActionTemplateValidation.NOT_COVERED).size)
+        assertEquals(9, catalog.withValidation(ActionTemplateValidation.TEST_SOURCE_PRESENT).size)
         assertTrue(catalog.withStatus(ActionTemplateStatus.IMPLEMENTED).all {
             it.sourcePaths.isNotEmpty() && it.testPaths.size == 1
         })

@@ -38,9 +38,9 @@ class ActionDefinition(
   val destructive: Boolean = false,
   val requiresConfirmation: Boolean = false,
   val supportsShortcut: Boolean = true,
-  shortcuts: Collection<Shortcut> = emptyList(),
   val supportsCommandPalette: Boolean = true,
   val presentationOverride: ActionPresentationOverride? = null,
+  shortcuts: Collection<Shortcut> = emptyList(),
 ) {
   val keywords: List<String> =
     Collections.unmodifiableList(keywords.map(String::trim).filter(String::isNotEmpty).distinct())
@@ -54,6 +54,11 @@ class ActionDefinition(
     require(description == null || description.isNotBlank())
     require(accessibilityLabel == null || accessibilityLabel.isNotBlank())
     require(this.shortcuts.distinct().size == this.shortcuts.size) { "Action '$id' contains duplicate shortcuts" }
+    this.shortcuts.forEachIndexed { index, shortcut ->
+      require(this.shortcuts.drop(index + 1).none(shortcut::conflictsWith)) {
+        "Action '$id' declares overlapping shortcut alternatives"
+      }
+    }
     require(supportsShortcut || this.shortcuts.isEmpty()) {
       "Action '$id' declares shortcuts while supportsShortcut is false"
     }

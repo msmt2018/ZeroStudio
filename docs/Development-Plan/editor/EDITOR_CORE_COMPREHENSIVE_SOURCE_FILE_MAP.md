@@ -82,7 +82,14 @@
 ## 3. document-model
 
 ### 当前状态
-main 只有 AndroidManifest，无 Kotlin/Java 生产源码和测试。README 说明该模块依赖 document-storage，负责公共文档身份/版本/事务/dirty state；PieceTreeEditorDocument 的完整 owner 实现仍是实际工作。
+main 基线只有 AndroidManifest，无 Kotlin/Java 生产源码和测试。README 说明该模块依赖 document-storage，负责公共文档身份/版本/事务/dirty state；PieceTreeEditorDocument 的完整 owner 实现仍是实际工作。当前开发分支 `feat/document-model-coordinate-bridge` 新增了下列首批生产实现，尚未合并到 main。
+
+### 当前开发分支增量（PR #616，待验证）
+
+- `src/main/kotlin/com/zerostudio/idea/editor/document/model/DocumentCoordinateBridge.kt` [NEW / SOURCE]：将公共 UTF-8 byte offset、UTF-8/16/32 line-column 与 Piece Tree UTF-16 Int offset 做版本绑定的双向转换；通过 Piece Tree 稀疏索引验证 scalar、surrogate pair 和 CRLF 边界。
+- `src/main/kotlin/com/zerostudio/idea/editor/document/model/DocumentRevisionState.kt` [NEW / SOURCE]：不可变文档 revision/generation/savepoint/external-change 状态；savepoint 使用 HistoryPosition 而非 DocumentVersion，正确支持 undo/redo 返回保存点、被裁剪的保存点、旧 snapshot 保存完成、外部观察乱序和 reload 版本推进。
+- 测试：`DocumentCoordinateBridgeTest.kt`、`DocumentRevisionStateTest.kt` [TEST SOURCE]：覆盖 UTF-8/16/32、Unicode/CRLF、过期索引、保存竞争、undo/redo 保存点身份、被裁剪保存点和外部变更状态迁移。
+- 当前状态：源码与测试已写入 PR #616；尚未取得该分支 Gradle 编译/单元测试结果，不标记 BUILD 或 UNIT_TEST 通过。
 
 ### 目标生产文件
 
@@ -243,19 +250,13 @@ main 只有 AndroidManifest、README、build.gradle.kts；没有生产源码和�
 - widget/EditorWidgetConfigurationTest.kt
 
 
-### PR #615 分支增量状态（未合并，2026-12-12）
+### PR #615 生命周期 / Fragment 契约（已合并）
 
-审计分支：`feat/editor-api-p1-lifecycle-fragment-contracts`，HEAD `ef8aca6886b98eb7bae5f6ce49b7229003e2e98a`。以下是相对 main 的分支增量，不改变上方“main 当前源码盘点摘要”的统计口径。
-
-| 路径 | 分支变更 | 状态 | 不代表 |
-| --- | --- | --- | --- |
-| `document/DocumentLifecycle.kt` | 完善 open/save/saveAs/reload/external change 的生产 API 契约 | API 完成 | 文件打开/保存执行器、SAF/provider、原子写入未实现 |
-| `document/DocumentFragmentServer.kt` | 完善 Fragment window 不变量、不可变集合、Lease 和 cache 生命周期契约 | API 完成 | Piece Tree fragment server 或 document-paging 运行时未新增 |
-| `document/EditorDocument.kt` | 完善 Snapshot/owner、事务、listener 和 save 版本契约 | API 完成 | Piece Tree-backed EditorDocument owner 未新增 |
-| `DocumentLifecycleContractTest.kt` | 新增参数和 external source 约束测试 | TEST source；未运行 | UNIT_TEST 未通过/未验证 |
-| `DocumentFragmentContractTest.kt` | 新增窗口进展、连续性、版本身份和集合不可变性测试 | TEST source；未运行 | Lease/cache 并发集成测试未完成 |
-
-PR #615 分支 editor-api 测试源码数量为 26（main 基线统计仍为 24；PR 未合并，勿修改 main 基线计数）。GitHub Actions Run #709 在 `EditorFeatureContracts.kt` 的 immutableMap/immutableList/immutableSet unresolved references 处停止，新增测试没有执行。BUILD 与 UNIT_TEST 状态保持未验证/失败，直到修复该编译阻塞并重跑成功。
+- PR #615：`feat/editor-api-p1-lifecycle-fragment-contracts` → `main`，已于 2026-12-11 合并；合并提交：`19cdbb82df9246a9945bbd0540ed519af0a0e12a`。
+- 已合并文件：`DocumentLifecycle.kt`、`DocumentFragmentServer.kt`、`EditorDocument.kt`，以及 `DocumentLifecycleContractTest.kt`、`DocumentFragmentContractTest.kt`。
+- 主分支 editor-api 当前 Git Tree 统计：42 个 Kotlin/Java 生产文件、30 个 Kotlin/Java 测试文件。
+- 历史验证结果：PR #615 的 Actions Run #709 在 `EditorFeatureContracts.kt` 的 immutableMap/immutableList/immutableSet unresolved references 处失败，新增测试未执行。合并状态不等于验证通过；必须在后续修复后对当前精确 commit 重新运行验证。
+- 本轮分支不得把 PR #615 标记为未合并，也不得将其失败记录误写为当前分支的测试结果。
 
 ### editor-api 后续扩展文件
 

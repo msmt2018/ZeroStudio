@@ -1,15 +1,30 @@
 package com.zerostudio.idea.flow.event.core.scope
 
-/** Immutable event-scope node. It stores stable IDs, never live Android or domain objects. */
-public data class EventScope(
+/**
+ * Immutable node in the event-scope ownership hierarchy.
+ *
+ * Parent links are explicit and immutable. They allow subscribers to opt into receiving events
+ * from descendant scopes without introducing global string-prefix matching or allocating a
+ * flattened path for every event. Scope identifiers must be unique along one ancestry chain.
+ *
+ * Constructing a scope is an infrequent lifecycle operation; matching is allocation-free and
+ * walks only the parent chain.
+ */
+public class EventScope(
   public val id: EventScopeId,
   public val type: EventScopeType,
-  public val parentId: EventScopeId? = null,
+  public val parent: EventScope? = null,
 ) {
   init {
-    require(parentId != id) { "An event scope cannot be its own parent" }
-    require((type == EventScopeType.APPLICATION) == (parentId == null)) {
-      "Only APPLICATION scopes may be roots, and APPLICATION scopes must not have a parent"
+    var ancestor = parent
+    while (ancestor != null) {
+      require(ancestor.id != id) {
+        "Scope id '${id.value}' is already present in the parent hierarchy"
+      }
+      ancestor = ancestor.parent
     }
   }
+
+  override fun toString(): String =
+    "EventScope(id=${id.value}, type=$type, parentId=${parent?.id?.value})"
 }

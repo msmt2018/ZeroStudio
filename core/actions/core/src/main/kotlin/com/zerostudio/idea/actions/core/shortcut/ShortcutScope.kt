@@ -29,7 +29,7 @@ class ShortcutScope private constructor(
             Level.EDITOR -> require(parent?.level == Level.PROJECT) {
                 "Editor shortcut scopes must be children of a project scope"
             }
-            Level.COMPONENT -> require(parent?.level in setOf(Level.APPLICATION, Level.PROJECT, Level.EDITOR)) {
+            Level.COMPONENT -> require(parent != null && parent.level in setOf(Level.APPLICATION, Level.PROJECT, Level.EDITOR)) {
                 "Component shortcut scopes must be children of an application, project or editor scope"
             }
         }

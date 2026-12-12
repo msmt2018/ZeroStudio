@@ -1,129 +1,191 @@
 package com.zerostudio.idea.flow.event.core.subscription
 
-import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.cancelAndJoin
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.yield
+import com.zerostudio.idea.flow.event.core.model.ScopeId
+import com.zerostudio.idea.flow.event.core.scope.EventScope
+import com.zerostudio.idea.flow.event.core.scope.EventScopeMatcher
+import com.zerostudio.idea.flow.event.core.scope.EventScopeType
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SubscriptionRegistryTest {
   @Test
-  fun closeCancelsOwnedJobsAndIsIdempotent() = runBlocking {
-    val registry = SubscriptionRegistry()
-    val started = CompletableDeferred<Unit>()
-    val job = launch {
-      started.complete(Unit)
-      kotlinx.coroutines.awaitCancellation()
-    }
-    registry.register(job)
-    started.await()
-    assertEquals(1, registry.activeCount)
+  fun exactAndDescendantRegistrationsMatchWithoutCrossingSiblingScopes() {
+    val registry = SubscriptionRegistry<String>()
+    val application = scope("app", EventScopeType.APPLICATION)
+    val workspace = scope("workspace", EventScopeType.WORKSPACE, application)
+    val projectA = scope("project-a", EventScopeType.PROJECT, workspace)
+    val documentA = scope("document-a", EventScopeType.DOCUMENT, projectA)
+    val editorA = scope("editor-a", EventScopeType.EDITOR_INSTANCE, documentA)
+    val projectB = scope("project-b", EventScopeType.PROJECT, workspace)
 
-    registry.close()
-    registry.close()
-    job.join()
+    registry.register("editor.events", application, EventScopeMatcher.Mode.SELF_AND_DESCENDANTS, "app")
+    registry.register("editor.events", projectA, EventScopeMatcher.Mode.SELF_AND_DESCENDANTS, "project-a")
+    registry.register("editor.events", documentA, EventScopeMatcher.Mode.EXACT, "document-a")
+    registry.register("editor.events", projectB, EventScopeMatcher.Mode.SELF_AND_DESCENDANTS, "project-b")
 
-    assertTrue(registry.isClosed)
-    assertEquals(0, registry.activeCount)
-    assertTrue(job.isCancelled)
+    val received = ArrayList<String>()
+    assertEquals(2, registry.forEachMatching("editor.events", editorA, received::add))
+    assertEquals(listOf("project-a", "app"), received)
+
+    received.clear()
+    assertEquals(3, registry.forEachMatching("editor.events", documentA, received::add))
+    assertEquals(listOf("document-a", "project-a", "app"), received)
+
+    received.clear()
+    assertEquals(2, registry.forEachMatching("editor.events", projectB, received::add))
+    assertEquals(listOf("project-b", "app"), received)
   }
 
   @Test
-  fun handleCancelAndJoinWaitsForOwnedJobTermination() = runBlocking {
-    val registry = SubscriptionRegistry()
-    val started = CompletableDeferred<Unit>()
-    val cleanupEntered = CompletableDeferred<Unit>()
-    val finishCleanup = CompletableDeferred<Unit>()
-    val job = launch {
-      started.complete(Unit)
-      try {
-        kotlinx.coroutines.awaitCancellation()
-      } finally {
-        cleanupEntered.complete(Unit)
-        kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) {
-          finishCleanup.await()
-        }
-      }
-    }
-    val handle = registry.register(job)
-    started.await()
+  fun closingRegistrationIsIdempotentAndUpdatesFutureDispatches() {
+    val registry = SubscriptionRegistry<Int>()
+    val project = scope("project", EventScopeType.PROJECT)
+    val document = scope("document", EventScopeType.DOCUMENT, project)
+    val registration = registry.register(
+      "document.changed",
+      project,
+      EventScopeMatcher.Mode.SELF_AND_DESCENDANTS,
+      7,
+    )
 
-    val cancellation = launch { handle.cancelAndJoin() }
-    cleanupEntered.await()
-    assertFalse(cancellation.isCompleted)
-    finishCleanup.complete(Unit)
-    cancellation.join()
+    assertEquals(1, registry.size)
+    assertEquals(1, registry.forEachMatching("document.changed", document) { })
+    registration.close()
+    registration.close()
 
-    assertTrue(job.isCancelled)
-    assertEquals(0, registry.activeCount)
-    assertTrue(!registry.isClosed)
-    registry.close()
+    assertTrue(registration.isClosed)
+    assertEquals(0, registry.size)
+    assertEquals(0, registry.forEachMatching("document.changed", document) { })
   }
 
   @Test
-  fun cancelAllKeepsRegistryReusable() = runBlocking {
-    val registry = SubscriptionRegistry()
-    val first = launch { kotlinx.coroutines.awaitCancellation() }
-    registry.register(first)
-    registry.cancelAll()
-    first.join()
+  fun dispatchUsesStableSnapshotWhenCallbackMutatesRegistry() {
+    val registry = SubscriptionRegistry<String>()
+    val project = scope("project", EventScopeType.PROJECT)
+    val calls = ArrayList<String>()
+    val second = registry.register("events", project, value = "second")
+    registry.register("events", project, value = "first")
 
-    assertFalse(registry.isClosed)
-    val second = launch { kotlinx.coroutines.awaitCancellation() }
-    registry.register(second)
-    yield()
-    assertEquals(1, registry.activeCount)
-    registry.close()
-    second.cancelAndJoin()
+    registry.forEachMatching("events", project) { value ->
+      calls += value
+      if (value == "first") second.close()
+    }
+
+    assertEquals(listOf("second", "first"), calls)
+    calls.clear()
+    registry.forEachMatching("events", project, calls::add)
+    assertEquals(listOf("first"), calls)
   }
 
   @Test
-  fun concurrentRegistrationAndCloseNeverLeaveOwnedJobsActive() = runBlocking {
-    val registry = SubscriptionRegistry()
-    val jobs = java.util.Collections.synchronizedList(mutableListOf<Job>())
-    val registrar = launch {
-      repeat(500) {
-        val job = Job()
-        jobs += job
-        try {
-          registry.register(job)
-        } catch (_: IllegalStateException) {
-          assertTrue(registry.isClosed)
-        }
-      }
-    }
-    val closer = launch {
-      yield()
-      registry.close()
-    }
+  fun clearRemovesAllTopicsAndMakesExistingHandlesSafeToClose() {
+    val registry = SubscriptionRegistry<String>()
+    val scope = scope("workspace", EventScopeType.WORKSPACE)
+    val first = registry.register("one", scope, value = "1")
+    val second = registry.register("two", scope, value = "2")
 
-    registrar.join()
-    closer.join()
-    registry.close()
+    registry.clear()
+    first.close()
+    second.close()
 
-    assertTrue(jobs.all { it.isCancelled })
-    assertEquals(0, registry.activeCount)
+    assertEquals(0, registry.size)
+    assertEquals(0, registry.forEachMatching("one", scope) { })
+    assertEquals(0, registry.forEachMatching("two", scope) { })
+    assertTrue(first.isClosed)
+    assertTrue(second.isClosed)
   }
 
   @Test
-  fun registrationAfterCloseCancelsJobAndFailsExplicitly() = runBlocking {
-    val registry = SubscriptionRegistry()
-    registry.close()
-    val job = Job()
+  fun ignoresUnrelatedTopicsAndReturnsZeroForNoMatches() {
+    val registry = SubscriptionRegistry<String>()
+    val registeredScope = scope("project", EventScopeType.PROJECT)
+    val otherScope = scope("other", EventScopeType.PROJECT)
+    registry.register("topic.one", registeredScope, value = "one")
+
+    assertEquals(0, registry.forEachMatching("topic.two", registeredScope) { })
+    assertEquals(0, registry.forEachMatching("topic.one", otherScope) { })
+  }
+
+  @Test
+  fun rejectsConflictingParentTopologyForAnAlreadyRegisteredScopeIdentity() {
+    val registry = SubscriptionRegistry<String>()
+    val application = scope("app", EventScopeType.APPLICATION)
+    val workspace = scope("workspace", EventScopeType.WORKSPACE, application)
+    val registeredProject = scope("project", EventScopeType.PROJECT, workspace)
+    registry.register(
+      "project.events",
+      registeredProject,
+      EventScopeMatcher.Mode.SELF_AND_DESCENDANTS,
+      "project-listener",
+    )
+
+    val otherWorkspace = scope("other-workspace", EventScopeType.WORKSPACE, application)
+    val conflictingProject = scope("project", EventScopeType.PROJECT, otherWorkspace)
+    val conflictingDocument = scope("document", EventScopeType.DOCUMENT, conflictingProject)
 
     try {
-      registry.register(job)
-      throw AssertionError("Expected a closed registry to reject registration")
-    } catch (expected: IllegalStateException) {
-      assertTrue(expected.message.orEmpty().contains("closed"))
+      registry.forEachMatching("project.events", conflictingDocument) { }
+      throw AssertionError("Expected conflicting scope topology to be rejected")
+    } catch (expected: IllegalArgumentException) {
+      assertTrue(expected.message.orEmpty().contains("Conflicting event scope topology"))
+    }
+  }
+
+  @Test
+  fun releasesScopeTopologyWhenItsLastRegistrationIsClosed() {
+    val registry = SubscriptionRegistry<String>()
+    val application = scope("app", EventScopeType.APPLICATION)
+    val workspace = scope("workspace", EventScopeType.WORKSPACE, application)
+    val project = scope("project", EventScopeType.PROJECT, workspace)
+    val registration = registry.register(
+      "project.events",
+      project,
+      EventScopeMatcher.Mode.SELF_AND_DESCENDANTS,
+      "listener",
+    )
+
+    registration.close()
+
+    val alternateWorkspace = scope("alternate-workspace", EventScopeType.WORKSPACE, application)
+    val alternateProject = scope("project", EventScopeType.PROJECT, alternateWorkspace)
+    val received = ArrayList<String>()
+    registry.register(
+      "project.events",
+      alternateProject,
+      EventScopeMatcher.Mode.SELF_AND_DESCENDANTS,
+      "alternate-listener",
+    )
+    assertEquals(1, registry.forEachMatching("project.events", alternateProject, received::add))
+    assertEquals(listOf("alternate-listener"), received)
+  }
+
+  @Test
+  fun rejectsConflictingTopologyDuringRegistrationWithoutPartialMutation() {
+    val registry = SubscriptionRegistry<String>()
+    val application = scope("app", EventScopeType.APPLICATION)
+    val workspace = scope("workspace", EventScopeType.WORKSPACE, application)
+    val project = scope("project", EventScopeType.PROJECT, workspace)
+    registry.register("project.events", project, value = "original")
+
+    val otherWorkspace = scope("other-workspace", EventScopeType.WORKSPACE, application)
+    val conflictingProject = scope("project", EventScopeType.PROJECT, otherWorkspace)
+    try {
+      registry.register("project.events", conflictingProject, value = "conflicting")
+      throw AssertionError("Expected conflicting registration topology to be rejected")
+    } catch (expected: IllegalArgumentException) {
+      assertTrue(expected.message.orEmpty().contains("Conflicting scope topology"))
     }
 
-    assertTrue(job.isCancelled)
-    assertEquals(0, registry.activeCount)
+    assertEquals(1, registry.size)
+    val received = ArrayList<String>()
+    assertEquals(1, registry.forEachMatching("project.events", project, received::add))
+    assertEquals(listOf("original"), received)
   }
+
+  private fun scope(
+    id: String,
+    type: EventScopeType,
+    parent: EventScope? = null,
+  ) = EventScope(ScopeId(id), type, parent)
 }

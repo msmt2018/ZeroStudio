@@ -210,6 +210,7 @@ include(
     ":event:eventbus",
     ":event:eventbus-android",
     ":event:eventbus-events",
+    ":flow-event:flow-event-core",
 
     ":flow-event:flow-event-core",
 
