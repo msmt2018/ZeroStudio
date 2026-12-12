@@ -1,6 +1,7 @@
 package com.zerostudio.idea.editorcore.actions
 
 import com.zerostudio.idea.actions.core.execution.ActionExecutionDispatchers
+import com.zerostudio.idea.actions.core.feature.editor.EditorHistoryActionProvider
 import com.zerostudio.idea.actions.core.feature.editor.EditorSelectionActionProvider
 import com.zerostudio.idea.actions.core.feature.editor.EditorTextClipboardActionProvider
 import com.zerostudio.idea.actions.core.runtime.ActionRuntime
@@ -17,7 +18,7 @@ import kotlinx.coroutines.CoroutineDispatcher
  * Production composition root for actions attached to live EditorSession instances.
  *
  * The runtime owns the framework-independent action services, editor selection/clipboard
- * providers and their registrations. The host injects the platform clipboard port; this class
+ * history, selection and clipboard providers and their registrations. The host injects the platform clipboard port; this class
  * never obtains Android services or retains Compose state. Each attached editor session receives
  * an independent task owner and context stream.
  *
@@ -39,6 +40,12 @@ class EditorActionRuntime(
     actions.registerProvider(
       EditorTextClipboardActionProvider(
         EditorSessionClipboardGateway(::resolveSession, ::isCurrentContext, clipboard),
+      ),
+    )
+  private val historyProviderRegistration =
+    actions.registerProvider(
+      EditorHistoryActionProvider(
+        EditorSessionHistoryGateway(::resolveSession, ::isCurrentContext),
       ),
     )
   private val selectionProviderRegistration =
@@ -106,6 +113,12 @@ class EditorActionRuntime(
     }
     try {
       selectionProviderRegistration.close()
+    } catch (closeFailure: Throwable) {
+      if (failure == null) failure = closeFailure
+      else failure?.addSuppressed(closeFailure)
+    }
+    try {
+      historyProviderRegistration.close()
     } catch (closeFailure: Throwable) {
       if (failure == null) failure = closeFailure
       else failure?.addSuppressed(closeFailure)
