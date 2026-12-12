@@ -3,6 +3,9 @@ package com.zerostudio.idea.actions.compose
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.assertExists
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.semantics.SemanticsMatcher
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import com.zerostudio.idea.actions.compose.components.ActionProgressIndicator
@@ -43,7 +46,9 @@ class ActionProgressIndicatorTest {
         }
 
         composeRule.onNodeWithContentDescription("Connecting").assertExists()
-        composeRule.onNodeWithText("In progress").assertExists()
+        composeRule.onNodeWithContentDescription("Connecting").assert(
+            SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "In progress"),
+        )
         composeRule.onNodeWithText("Waiting for the remote host").assertExists()
     }
 }
