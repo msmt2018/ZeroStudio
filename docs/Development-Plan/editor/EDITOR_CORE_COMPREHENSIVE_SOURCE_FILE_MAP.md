@@ -1,6 +1,6 @@
 # ZeroStudio Editor Core 全面源码文件地图
 
-> 更新：2026-12-12。审计基准：main 分支 Git Tree。
+> 更新：2026-12-12（main HEAD 审计修订）。审计基准：main 分支 Git Tree；本文件以实际生产/测试路径为准。
 > 本地图同时记录真实存在文件和未来生产文件。文件名为规划项不代表源码已经创建。
 > 状态标记：EXISTING=main 已存在；MOVE=计划迁移 owner；REFACTOR=计划拆分/替换；NEW=尚未实现；TEST=测试计划；RETIRED=退役。
 
@@ -18,7 +18,7 @@
 | 模块 | Kotlin/Java 生产文件 | 测试文件 | main 当前状态 |
 |---|---:|---:|---|
 | document-io | 0 | 0 | Scaffold |
-| document-model | 0 | 0 | Scaffold |
+| document-model | 5 | 5 | Production transaction/revision/snapshot-lease foundation; owner migration pending |
 | document-paging | 1 | 1 | Partial implementation |
 | document-recovery | 0 | 0 | Scaffold |
 | document-storage | 5 | 6 | Production storage adapter |
@@ -28,7 +28,7 @@
 | editor-compose | 3 | 1 | Sora AndroidView bridge + bounded line index |
 | editor-decoration | 0 | 0 | Scaffold |
 | editor-diff | 0 | 0 | Scaffold |
-| editor-event | 0 | 0 | Scaffold |
+| editor-event | 3 | 1 | Typed Flow adapter; producer/session wiring pending |
 | editor-input | 0 | 0 | Scaffold |
 | editor-language | 0 | 0 | Scaffold |
 | editor-language-ats | 0 | 0 | Scaffold |
@@ -81,31 +81,44 @@
 
 ## 3. document-model
 
-### 当前状态
-main 基线只有 AndroidManifest，无 Kotlin/Java 生产源码和测试。README 说明该模块依赖 document-storage，负责公共文档身份/版本/事务/dirty state；PieceTreeEditorDocument 的完整 owner 实现仍是实际工作。当前开发分支 `feat/document-model-coordinate-bridge` 新增了下列首批生产实现，尚未合并到 main。
+### 当前 main 源码（PR #616、#618 已合并）
 
-### 当前开发分支增量（PR #616，待验证）
+| 文件 | 状态 | 职责 |
+|---|---|---|
+| `src/main/kotlin/com/zerostudio/idea/editor/document/model/DocumentCoordinateBridge.kt` | EXISTING / SOURCE | 版本绑定的 UTF-8 Long byte offset/range 与 Piece Tree UTF-16 Int offset/range 双向映射；拒绝 Unicode scalar、surrogate、CRLF 和 stale-index 非法边界。 |
+| `src/main/kotlin/com/zerostudio/idea/editor/document/model/DocumentDirtyTracker.kt` | EXISTING / SOURCE | 精确 snapshot version 的 savepoint 跟踪；拒绝乱序/过期保存完成；维护替换文档基线。 |
+| `src/main/kotlin/com/zerostudio/idea/editor/document/model/DocumentRevisionState.kt` | EXISTING / SOURCE | 逻辑文档 revision、generation、dirty projection、savepoint identity 和 external revision 状态。 |
+| `src/main/kotlin/com/zerostudio/idea/editor/document/model/DocumentSnapshotLeaseRegistry.kt` | EXISTING / SOURCE | owner close 后拒绝新 snapshot acquisition；保留活动 lease，待 suspend read 完成后释放 backing snapshot。 |
+| `src/main/kotlin/com/zerostudio/idea/editor/document/model/DocumentTransactionCoordinator.kt` | EXISTING / SOURCE | expectedVersion/read-only admission、坐标 preflight、原子 Piece Tree batch、revision/dirty advancement 和 post-commit changed ranges。 |
 
-- `src/main/kotlin/com/zerostudio/idea/editor/document/model/DocumentCoordinateBridge.kt` [NEW / SOURCE]：将公共 UTF-8 byte offset、UTF-8/16/32 line-column 与 Piece Tree UTF-16 Int offset 做版本绑定的双向转换；通过 Piece Tree 稀疏索引验证 scalar、surrogate pair 和 CRLF 边界。
-- `src/main/kotlin/com/zerostudio/idea/editor/document/model/DocumentRevisionState.kt` [NEW / SOURCE]：不可变文档 revision/generation/savepoint/external-change 状态；savepoint 使用 HistoryPosition 而非 DocumentVersion，正确支持 undo/redo 返回保存点、被裁剪的保存点、旧 snapshot 保存完成、外部观察乱序和 reload 版本推进。
-- 测试：`DocumentCoordinateBridgeTest.kt`、`DocumentRevisionStateTest.kt` [TEST SOURCE]：覆盖 UTF-8/16/32、Unicode/CRLF、过期索引、保存竞争、undo/redo 保存点身份、被裁剪保存点和外部变更状态迁移。
-- 当前状态：源码与测试已写入 PR #616；尚未取得该分支 Gradle 编译/单元测试结果，不标记 BUILD 或 UNIT_TEST 通过。
+### 当前 main 测试源码
 
-### 目标生产文件
+- `DocumentCoordinateBridgeTest.kt`：UTF-8/16/32、补充平面字符、CRLF、stale index 和版本错配。
+- `DocumentDirtyTrackerTest.kt`：精确保存点、乱序/晚到保存、替换基线和非法版本。
+- `DocumentRevisionStateTest.kt`：revision/savepoint/external observation/reload 状态迁移。
+- `DocumentSnapshotLeaseRegistryTest.kt`：owner/storage close 后快照有效性、新 acquisition 拒绝、幂等 release 和 close/read race。
+- `DocumentTransactionCoordinatorTest.kt`：原子编辑、post-commit ranges、stale expectedVersion、scalar boundary、read-only 和 generation-fenced save。
 
-- PieceTreeEditorDocument.kt [MOVE]：从 document-storage 接管 EditorDocument owner、snapshot、history、listener 和 savepoint 编排。
-- DocumentTransactionCoordinator.kt [NEW]：expectedVersion 检查、范围预检、编辑冲突检测、原子提交和 EditResult。
-- DocumentCoordinateBridge.kt [NEW]：公共 UTF-8 byte offset 与 Piece Tree UTF-16 Int 的版本绑定转换；禁止 cast/truncate。
-- DocumentRevisionState.kt [NEW]：DocumentId、DocumentVersion、generation、dirty/savepoint 和外部变更 revision。
-- DocumentDirtyTracker.kt [NEW]：savepoint identity、异步保存完成后 markSaved 的版本映射。
-- DocumentChangePublisher.kt [NEW]：确定性的 DocumentChange 通知；定义坐标属于旧/新版本及回调顺序。
-- DocumentSnapshotLeaseRegistry.kt [NEW]：owner close 后保留既有 snapshot lease，阻止新 lease。
-- MultiDocumentTransactionCoordinator.kt [NEW]：多文档 expectedVersions、预览、提交/补偿；与 WorkspaceEdit 共用。
-- DocumentModelFactory.kt [NEW]：根据 storage/provider 创建文档 owner。
-- 测试：DocumentTransactionCoordinatorTest、DocumentCoordinateBridgeTest、DocumentDirtyTrackerTest、DocumentSnapshotLeaseRegistryTest、MultiDocumentTransactionTest、DocumentModelIntegrationTest。
+### 当前接线边界
+
+- 上述 5 个生产文件与 5 个测试文件已经在 main；不是待合并分支源码。
+- `PieceTreeEditorDocument.kt` 仍在 document-storage，是当前公共 EditorDocument owner；DocumentTransactionCoordinator 尚未成为公共 EditorDocument 唯一 mutation gateway。
+- DocumentSnapshotLeaseRegistry 已实现，但现有公共 `snapshot()` 路径尚未全部通过该 registry。
+- post-commit Flow Event publisher 尚未接线；必须在 Piece Tree commit 成功且事务锁释放后发布，不得在失败事务或锁内发布。
+- document-model 不拥有第二份文本 buffer；document-storage 仍是唯一 Piece Tree 权威存储。
+
+### 后续目标文件
+
+- `PieceTreeEditorDocument.kt` [MOVE]：迁入 document-model，统一 owner、snapshot、history、listener、savepoint 和事务生命周期。
+- `DocumentChangePublisher.kt` [NEW]：在成功 commit 后桥接 editor-event/flow-event-core。
+- `MultiDocumentTransactionCoordinator.kt` [NEW]：多文档 expectedVersions、preview、commit/compensation。
+- `DocumentModelFactory.kt` [NEW]：根据 storage/provider 创建 owner。
+- 集成测试：owner close/snapshot lease、事务 gateway 唯一性、并发保存、事件顺序和失败不发布。
 
 ### 关键不变量
-一个 DocumentId 对应一个逻辑文档；所有页/窗口共享版本；transaction 原子；异步结果版本不匹配必须拒绝；snapshot 可在 owner close 后按 lease 规则继续读取；多文档事务必须有可审计失败/补偿状态。
+
+一个 DocumentId 对应一个逻辑文档；所有页/窗口共享版本；事务原子；异步结果版本不匹配必须拒绝；snapshot 按 lease 规则跨 owner close；所有文本修改最终经唯一 DocumentTransactionCoordinator。
+
 
 ## 4. document-paging
 
@@ -485,20 +498,37 @@ main 只有 AndroidManifest、README、build.gradle.kts；没有生产源码或�
 
 ## 19. editor-event
 
-### 当前状态
-main 只有 AndroidManifest、README、build.gradle.kts；没有生产源码或测试。
+### 当前 main 源码（PR #617、#620 已合并）
 
-### 目标生产文件
-- EditorEvent.kt [NEW]：sealed typed domain events with document/session versions。
-- EditorEventBus.kt [NEW]：subscription API over Kotlin Flow。
-- EditorEventHub.kt [NEW]：event producer and subscriber lifecycle。
-- EditorStateStream.kt [NEW]：StateFlow snapshots for current state, distinct from one-shot events。
-- EditorEventBufferPolicy.kt [NEW]：replay/buffer/overflow/backpressure policy。
-- EditorEventDispatcher.kt [NEW]：ordered dispatch and exception isolation。
-- EditorEventMetrics.kt [NEW]：subscriber lag/drop/error counters。
-- 测试：EditorEventOrderingTest、EditorEventBackpressureTest、EditorEventCancellationTest、EditorEventCloseRaceTest。
+| 文件 | 状态 | 职责 |
+|---|---|---|
+| `editor-core/editor-event/src/main/kotlin/com/zerostudio/idea/editorcore/event/EditorDomainEvent.kt` | EXISTING / SOURCE | 不可变、带版本的 editor-domain payload，实现共享 Flow Event 的 Event marker。 |
+| `editor-core/editor-event/src/main/kotlin/com/zerostudio/idea/editorcore/event/EditorEventBus.kt` | EXISTING / SOURCE | 编辑器侧 publish/collect/subscribe API；公开 envelope/topic/scope/subscription 类型来自 flow-event-core。 |
+| `editor-core/editor-event/src/main/kotlin/com/zerostudio/idea/editorcore/event/EditorEventHub.kt` | EXISTING / SOURCE | 适配 EventPublisher/EventSubscriber；使用 facade-local SubscriptionRegistry 管理本 facade 的订阅。 |
+| `editor-core/editor-event/src/test/kotlin/com/zerostudio/idea/editorcore/event/EditorEventHubTest.kt` | EXISTING / TEST SOURCE | envelope/sequence、document scope isolation、facade close ownership、managed subscription 和 payload validation。 |
 
-规则：状态用 StateFlow；一次性事件按语义选择 SharedFlow/Channel；不得把无界 buffer 当成可靠性方案；必须明确慢订阅者的 suspend/drop/conflate 策略。
+### 所有权与架构边界
+
+- 通用事件投递机制由 `:flow-event:flow-event-core` 拥有；editor-event 只拥有 editor-domain 事件语义和薄适配层。
+- EditorEventHub 不隐式创建/关闭 application-scoped bus，也不关闭调用方 CoroutineScope。
+- EditorEventHub.close() 只取消本 facade 注册的订阅。
+- DocumentChanged 只能在 authoritative document transaction 成功提交后发布，payload DocumentVersion 必须是已提交版本。
+- Cursor、selection、viewport 等当前状态继续由 EditorSession.stateFlow 提供；不重复建立 EditorStateStream。
+- 高频 progress/state 应使用 StateEventStream 或专门 conflated stream；ordered domain event topic 不承载终端输出、build log 或 edit journal。
+
+### 当前接线与验证缺口
+
+- 3 个生产源码和 1 个测试源码已经在 main；不再是 scaffold。
+- document-model/editor-model 尚未接入真实 runtime producer；当前属于 SOURCE / TEST SOURCE，不是端到端 WIRED。
+- workspace/project/session scope factory、指标和 durable delivery 不应在没有 owner/产品语义时虚构；当前不承诺 durable replay/acknowledgement。
+- exact-head BUILD / UNIT_TEST 未验证；需要同时验证 flow-event-core 与 editor-event 的 compile/test。
+
+### 后续文件规划
+
+- DocumentChangePublisher [NEW]：由 document-model 在成功 commit 后调用。
+- Workspace/Project scope factory [NEW]：待对应模型 owner 存在后增加。
+- 高速状态流与 ordered domain event 分离；不得用无界 buffer 代替可靠性设计。
+
 
 ## 20. editor-command
 
