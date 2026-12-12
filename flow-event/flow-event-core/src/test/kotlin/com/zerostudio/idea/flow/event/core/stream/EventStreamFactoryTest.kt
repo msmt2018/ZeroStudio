@@ -1,6 +1,11 @@
 package com.zerostudio.idea.flow.event.core.stream
 
+import com.zerostudio.idea.flow.event.core.delivery.BackpressurePolicy
 import com.zerostudio.idea.flow.event.core.delivery.BufferPolicy
+import com.zerostudio.idea.flow.event.core.delivery.DeliveryMode
+import com.zerostudio.idea.flow.event.core.delivery.EventDeliveryOptions
+import com.zerostudio.idea.flow.event.core.delivery.OverflowPolicy
+import com.zerostudio.idea.flow.event.core.delivery.ReliabilityLevel
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
@@ -10,6 +15,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.yield
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -105,6 +111,71 @@ class EventStreamFactoryTest {
     val received = setOf(first.await(), second.await())
     assertEquals(setOf(10, 20), received)
     assertTrue(queue.close())
+  }
+
+  @Test
+  fun deliveryOptionsConfigureTheMatchingStreamBackend() {
+    val broadcast = EventStreamFactory.shared<Int>(
+      EventDeliveryOptions(
+        bufferCapacity = 128,
+        replay = 4,
+      ),
+    )
+    val state = EventStreamFactory.state("ready", EventDeliveryOptions.State)
+    val queue = EventStreamFactory.channel<Int>(
+      EventDeliveryOptions(
+        mode = DeliveryMode.WORK_QUEUE,
+        bufferCapacity = 32,
+      ),
+    )
+
+    assertEquals(128, broadcast.config.extraBufferCapacity)
+    assertEquals(4, broadcast.config.replay)
+    assertEquals("ready", state.value)
+    assertEquals(32, queue.bufferPolicy.capacity)
+  }
+
+  @Test
+  fun factoryRejectsDeliveryGuaranteesNotImplementedByItsBackend() {
+    assertThrows(IllegalArgumentException::class.java) {
+      EventStreamFactory.shared<Int>(
+        EventDeliveryOptions(overflow = OverflowPolicy.DROP_OLDEST),
+      )
+    }
+    assertThrows(IllegalArgumentException::class.java) {
+      EventStreamFactory.shared<Int>(
+        EventDeliveryOptions(reliability = ReliabilityLevel.DURABLE),
+      )
+    }
+    assertThrows(IllegalArgumentException::class.java) {
+      EventStreamFactory.channel<Int>(
+        EventDeliveryOptions(
+          mode = DeliveryMode.WORK_QUEUE,
+          backpressure = BackpressurePolicy.FAIL_FAST,
+        ),
+      )
+    }
+    assertThrows(IllegalArgumentException::class.java) {
+      EventStreamFactory.channel<Int>(
+        EventDeliveryOptions(
+          mode = DeliveryMode.WORK_QUEUE,
+          reliability = ReliabilityLevel.ACKNOWLEDGED,
+        ),
+      )
+    }
+  }
+
+  @Test
+  fun stateOptionsRejectQueueCapacityAndInvalidCurrentValueSlots() {
+    assertThrows(IllegalArgumentException::class.java) {
+      EventDeliveryOptions.State.copy(bufferCapacity = 1)
+    }
+    assertThrows(IllegalArgumentException::class.java) {
+      EventDeliveryOptions.State.copy(replay = 0)
+    }
+    assertThrows(IllegalArgumentException::class.java) {
+      EventStreamFactory.state(0, EventDeliveryOptions.Broadcast)
+    }
   }
 
   @Test
