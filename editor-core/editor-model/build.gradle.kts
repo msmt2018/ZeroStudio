@@ -11,5 +11,4 @@ android {
 
 dependencies {
   api(project(":editor-core:editor-api"))
-  testImplementation(libs.tests.junit)
 }
