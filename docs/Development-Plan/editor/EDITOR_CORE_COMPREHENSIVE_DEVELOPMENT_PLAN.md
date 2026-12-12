@@ -22,15 +22,15 @@ Android Studio / IntelliJ IDEA 公开展示的代码补全、快速修复、检�
 
 ### 2.1 当前源码基线
 
-main 分支 26 个指定模块的目录审计结果：
+main 分支审计基准：`170c0cd5bfb203c3b1b6d94b75452a0d60ba0da7`（2026-12-12）。当前 26 个指定模块的物理源码状态以 Git Tree 为准：
 
-- 有 Kotlin/Java 生产源码：document-storage、document-paging、editor-api、editor-analysis、editor-compose、editor-lsp、editor-lsp-client、editor-lsp-model。
-- 未发现 Kotlin/Java 生产源码：document-io、document-model、document-recovery、editor-command、editor-decoration、editor-diff、editor-event、editor-input、editor-language、editor-language-ats、editor-layout、editor-model、editor-rendering、editor-search、editor-treesitter、editor-viewport。
-- editor-ui 与 editor-view 物理目录存在，但没有 Kotlin/Java 实现；当前 settings.gradle.kts 未 include 这两个项目。
-- editor-api 有较完整的契约源代码和测试，但它是公共契约层，不代表相应 runtime provider 已接通。
-- editor-analysis 当前仅有 DocumentSymbolResolverImpl；不能据此称为项目索引或语义分析引擎。
-- editor-compose 当前只有 SoraCodeEditor、SoraCodeEditorState 和 EditorLineIndex；SoraCodeEditor 使用 AndroidView，且 README 明确没有 Piece Tree 双向事务桥接。
-- editor-lsp / client / model 已有真实 LSP4J 基础实现，但完整功能 facade、WorkspaceEdit 执行、重启策略、工作区镜像和端到端测试仍有缺口。
+- 有 Kotlin/Java 生产源码的模块包括：document-model（5）、document-paging（1）、document-storage（5）、editor-analysis（1）、editor-api、editor-compose（3）、editor-event（3）、editor-lsp、editor-lsp-client、editor-lsp-model。
+- document-model 与 editor-event 已有真实生产源码和测试源码，不再是 scaffold；两者的生产接线和 exact-head 验证仍未完成。
+- 仍为 scaffold/无 Kotlin/Java 生产源码的主要模块：document-io、document-recovery、editor-command、editor-decoration、editor-diff、editor-input、editor-language、editor-language-ats、editor-layout、editor-model、editor-rendering、editor-search、editor-treesitter、editor-viewport。
+- editor-ui 与 editor-view 仍是物理目录/历史壳，不属于当前 settings include 的新编辑器运行链路；editor-view 目标为 RETIRED。
+- editor-analysis 仍只有 DocumentSymbolResolverImpl 这一类符号 provider router，不等于完整项目索引或语义分析引擎。
+- editor-compose 仍通过 AndroidView 承载 Sora CodeEditor；这是当前过渡 host，不满足最终原生 Compose 输入/布局/绘制目标，也未形成 Piece Tree 双向事务闭环。
+- editor-lsp / client / model 已有 LSP4J 基础实现；WorkspaceEdit 执行、完整 feature facade、workspace sync、重启策略和端到端验证仍有缺口。
 
 ### 2.2 架构冲突处理决定
 
@@ -456,3 +456,61 @@ DocumentSnapshot → StreamingEncoder → Atomic/Provider Output
 - `PAGED_DOCUMENT_ENGINE_TEST_SOURCE_FILE_MAP.md`
 
 当前仅完成 PDE-0 的 Android library module、状态模型、generation-fenced 状态机和单元测试源码。后续按 PDE-1 至 PDE-8 交付，不提前标记 WIRED / BUILD / UNIT_TEST / DEVICE / PERF。
+
+## 14. main 分支源码进度复核（2026-12-12）
+
+> 本节以 main HEAD `170c0cd5bfb203c3b1b6d94b75452a0d60ba0da7` 为审计基准。若前文历史阶段记录与本节冲突，以本节和 Git Tree 为准。源码存在、测试源码存在、运行链路接通、构建通过和设备验收是不同状态。
+
+### 14.1 已合并到 main 的近期增量
+
+| 合并 | main 合并提交 | 实际进展 | 当前边界 |
+|---|---|---|---|
+| PR #616 | `7d3166ccb31a43b6a8080861678a381417add28f` | 文档坐标桥接与 revision state 基础 | 仍未替代 document-storage 中的公共 EditorDocument owner |
+| PR #617 | `a180f7eaf92d28998d9f8210f31ba4115e3cfb3b` | editor-event typed Flow adapter | 尚无 document-model/editor-model 的生产发布者接线 |
+| PR #618 | `6ed099b9dabfff4b0325b7b59615c30079a82094` | document-model P1 revision/dirty tracker、transaction 与 snapshot lease 源码 | 事务协调器尚未成为公共 EditorDocument 唯一 mutation gateway |
+| PR #620 | `11438aaac1497f63c52409a4dac027c45144ad9e` | Flow Event P1 mainline 修复合并 | 必须以 exact-head CI 证明构建和测试 |
+| PR #619 | `170c0cd5bfb203c3b1b6d94b75452a0d60ba0da7` | Material 3 Task Progress Panel | Actions Core 验证仍失败，不能标记 BUILD/UNIT_TEST 通过 |
+
+### 14.2 当前模块进度
+
+| 模块/能力 | main 源码事实 | 状态 | 仍需完成 |
+|---|---|---|---|
+| `:editor-core:editor-api` | 稳定 API、document/history、cursor/multi-cursor、input、language、LSP、encoding、text-boundary 等契约及测试源码 | CONTRACT / TEST SOURCE | 真实 owner、provider、命令与输入链路集成；exact-head 测试 |
+| `:editor-core:document-storage` | Piece Tree buffer、snapshot、UTF-8 coordinate index、PieceTreeEditorDocument、fragment server | SOURCE / PARTIAL | 保持唯一文本存储；把 owner 迁入 document-model，把 fragment cache/lease 迁入 document-paging |
+| `:editor-core:document-model` | 5 个生产源码：DocumentCoordinateBridge、DocumentDirtyTracker、DocumentRevisionState、DocumentSnapshotLeaseRegistry、DocumentTransactionCoordinator；5 个测试源码 | SOURCE / TEST SOURCE | 接管公共 EditorDocument owner；统一 snapshot lease 入口；完成提交后事件发布；接入实际调用方 |
+| `:editor-core:document-paging` | PieceTreePageCache 及测试 | SOURCE / PARTIAL | 合并 fragment server 的唯一缓存/lease owner；跨页、pin/eviction、预算和并发验证 |
+| `:editor-core:paged-document-engine` | PagedDocumentEngineState、PagedDocumentStateMachine 及测试 | SOURCE / TEST SOURCE | 完成 request/window orchestration、去重、prefetch、取消和 viewport 接线 |
+| `:editor-core:editor-event` | EditorDomainEvent、EditorEventBus、EditorEventHub 及 EditorEventHubTest；依赖 `:flow-event:flow-event-core` | SOURCE / TEST SOURCE | 从已提交文档事务发布；接入 session lifecycle；workspace/project scope 按 owner 逐步增加 |
+| `:editor-core:editor-analysis` | DocumentSymbolResolverImpl 与测试 | SOURCE / PARTIAL | Tree-sitter/ATS provider、项目索引、诊断和语义事实仍未完成 |
+| `:editor-core:editor-compose` / `:sora-editor` | SoraCodeEditor AndroidView host、state、line index；Sora adapter 源码 | SOURCE / PARTIAL | 当前不是纯 Compose 原生渲染；目标 Compose 输入/布局/绘制和 Piece Tree 双向事务链路未完成 |
+| `:editor-core:editor-lsp*` | LSP4J model、client transport 和 session 基础源码 | SOURCE / PARTIAL | WorkspaceEdit 执行、feature facade、workspace sync、重启和端到端验证 |
+| 其余 editor interaction/presentation 模块 | 多个目录仍只有 Gradle scaffold/README/Manifest | SPEC / SCAFFOLD | 按依赖顺序实现，不创建空类充数 |
+
+### 14.3 运行链路与验证边界
+
+当前 main 的两个相关 Actions 运行均失败，不能将本次合并视为构建通过：
+
+- **Actions Core Validation #383**，Run `48932481565`，HEAD `170c0cd5`：Core JVM verification 成功；Material3 Compose renderer/instrumentation test source 编译失败，日志报 `Unresolved reference 'assertDoesNotExist'`。
+- **Build Android APK #3313**，Run `48932481597`，同一 HEAD：Native PuppyGit libraries 构建步骤成功；Gradle 验证在 `:editor-core:sora-editor:compileDebugKotlin` 失败。主要错误为 `collection`、`IntSet`、`MutableIntList` 未解析，以及 Sora 源码中资源符号 `R` 未解析；后续测试与 APK 上传步骤被跳过。
+- 本次没有取得 document-model/editor-event 的 exact-head 专项测试成功记录。相关 BUILD、UNIT_TEST 均保持 UNVERIFIED。
+- 没有 100 MiB 完整打开/编辑/撤销/搜索/保存的设备报告；DEVICE/PERF 仍为 MISSING。
+
+### 14.4 修正后的实施优先级
+
+1. **P0 — owner 收敛：** 将 PieceTreeEditorDocument 的公共 owner、事务、history、listener、savepoint 迁入 document-model；所有 mutation 只能经过 DocumentTransactionCoordinator；将 snapshot() 统一接入 DocumentSnapshotLeaseRegistry。
+2. **P0 — event 接线：** 在事务锁释放且 Piece Tree commit 成功后，通过 editor-event/Flow Event 发布 DocumentChanged；失败事务不得发布；补并发、顺序和关闭竞态集成测试。
+3. **P1 — 唯一分页 owner：** 将 PieceTreeDocumentFragmentServer 的 cache/lease/pin/eviction/prefetch 迁至 document-paging；禁止 document-storage 与 document-paging 并行持有权威缓存。
+4. **P1 — IO 与恢复：** 实现 document-io 的 provider/encoding/BOM/EOL/streaming save 和 document-recovery journal/checkpoint；解决混合换行和非法字节的无损表示。
+5. **P2 — session/command/input：** 实现 editor-model、editor-command、editor-input，并接入 EditorSession、EditorState 与 editor-event；明确 StateFlow 当前状态和事实事件的边界。
+6. **P2 — Compose 主编辑器：** 完成 editor-viewport/layout/rendering/decoration 与原生 Compose 编辑表面；移除对 Sora AndroidView 作为最终 UI 的依赖，保留 Sora 仅作为语言/分析适配边界。
+7. **P3 — 语言与检索：** 接入 Tree-sitter/TSH/ATS、增量分析、跨页 search/diff、LSP4J WorkspaceEdit。
+8. **P4 — 验收：** exact-head Gradle、JVM 单测、Compose instrumentation、100 MiB/百万行/超长行、字节无损、内存/RSS、取消/恢复和真机性能。
+
+### 14.5 状态标记纪律
+
+- `SOURCE`：生产源码文件真实存在。
+- `TEST SOURCE`：测试源码真实存在，不代表已执行。
+- `WIRED`：调用方/生产 owner 已接入真实链路并有集成证据。
+- `BUILD` / `UNIT_TEST`：必须有 exact-head 成功运行。
+- `DEVICE` / `PERF`：必须有设备、OS、数据集、SHA 和可复现指标。
+- 合并 PR、存在 README、模块已 include 或测试文件已提交，均不能单独升级为功能完成。
