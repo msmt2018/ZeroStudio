@@ -44,6 +44,22 @@ class EditorRendererCoreTest {
     )
   }
 
+  @Test(expected = IllegalArgumentException::class)
+  fun drawLineRejectsUnboundedMarkerPayload() {
+    EditorDrawLine(
+      visualLineIndex = 0,
+      logicalLine = 0,
+      topPx = 0f,
+      bottomPx = 24f,
+      baselinePx = 18f,
+      gutterLabel = "1",
+      textRuns = emptyList(),
+      gutterMarkers = List(EditorDrawFrame.MAX_GUTTER_MARKERS_PER_LINE + 1) {
+        EditorGutterMarker(EditorGutterMarkerKind.BOOKMARK, 0xff00ff00.toInt())
+      },
+    )
+  }
+
   @Test
   fun schedulerCoalescesOverlappingInvalidationsAndRequestsOneFrame() {
     val requested = mutableListOf<Long>()
