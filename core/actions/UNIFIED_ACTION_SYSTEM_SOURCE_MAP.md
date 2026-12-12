@@ -102,7 +102,7 @@
 | .../execution/ActionExecutionPolicy.kt | Main/CPU/IO/继承/Serial/LimitedParallelism 调度与 DROP/JOIN/REPLACE/QUEUE/PARALLEL 策略 | 已实现 |
 | .../execution/ActionExecutionContext.kt | Handler 进度上报与协程取消检查 | 已实现 |
 | .../execution/ActionExecutionEvent.kt | 有界 SharedFlow 生命周期事件 | 已实现 |
-| .../execution/ActionDispatcher.kt | Schema 强制校验、执行前状态复核、任务调度、超时、异常/取消转换 | 已实现 |
+| .../execution/ActionDispatcher.kt | Schema 强制校验、执行前状态复核、任务调度、超时、异常/取消转换；Serial 与 QUEUE 使用独立有序锁约束 | 已实现 |
 | .../task/ActionTask.kt | StateFlow 任务状态、进度、await 与取消 | 已实现 |
 | .../task/ActionTaskOwner.kt | SupervisorJob owner 生命周期与取消传播 | 已实现 |
 | .../task/ActionTaskRegistry.kt | 并发去重、队列/替换准入、有限终态历史 | 已实现 |
@@ -115,7 +115,7 @@
 | .../feature/editor/EditorSelectionActionProvider.kt | Select All/Clear Selection 生产 Provider；不可变能力快照、Context revision、宿主 Gateway、会话失效与取消语义 | 已实现；宿主接入待迁移 |
 | .../runtime/ActionRuntimeTest.kt | Runtime Provider 注册/lease 注销、状态清理、显式卸载、幂等关闭、关闭后拒绝注册、快捷键生命周期、未注册 Action 状态写入拒绝、ActionTree 快照解析，以及 stale Provider lease 不得清理新一代 Provider 状态的回归测试 | 已创建；当前 HEAD CI 待验 |
 | .../feature/editor/EditorSelectionActionProviderTest.kt | 稳定定义、空文档、全选状态、选择能力禁用、缺失会话、ID 校验与取消传播测试 | 已创建；#383 曾在旧提交通过；当前无有效 Editor Host 注册证据 |
-| .../execution/ActionDispatcherTest.kt | 成功/失败/取消/超时/去重/队列/进度、Schema defaults 与无 Schema 参数拒绝测试 | 已创建；Core JVM CI #383 通过 |
+| .../execution/ActionDispatcherTest.kt | 成功/失败/取消/超时/去重/队列/进度、Schema defaults、无 Schema 参数拒绝，以及 Serial + QUEUE 跨 Context 组合约束测试 | 已创建；当前 HEAD CI 待验证 |
 | .../provider/ActionProviderRegistryTest.kt | Provider 原子注册、所有权和卸载测试 | 已创建；Core JVM CI #383 通过 |
 
 上述“已实现”仅指源码已写入重构分支；测试、编译、依赖集成验证完成前，不标记为已验收。旧 Android Action API 仍在迁移阶段，不能视为已完成替换。
@@ -686,3 +686,12 @@ ActionTreeDefinition ----------> ActionTreeResolver
 - 新增 `ActionTaskRegistryTest.replacementKeepsActiveCountConsistentWhenSupersededTasksFinishLater`，覆盖两个旧任务被替换、旧任务随后结束、新任务仍保持 active、最终归零的完整序列。
 - 修改文件：生产源码 `ActionTaskRegistry.kt`；测试源码 `ActionTaskRegistryTest.kt`。提交：`ea304fa`、`ef22c6a`。
 - 这是 Core Runtime 内部计数复杂度与替换生命周期一致性修复，不改变公开 ActionConcurrencyPolicy 行为。当前新提交 CI 尚待完成；不得提前标记为验证通过。
+
+
+### 1.3.5 ActionDispatcher independent Serial/QUEUE lanes（main，2026-12-12）
+
+- 修复 ActionDispatcher 将 ActionExecutionPolicy.Serial(key) 与 ActionConcurrencyPolicy.QUEUE 拼接为单一复合 lane 的缺陷。复合键会导致相同 Serial key 下不同 Action Context 的任务获得不同 Mutex，从而绕过本应跨 Context 生效的串行约束。
+- 现在使用两组独立的有界 Mutex stripe：Serial lane 由 Serial.key 决定；Queue lane 由 ActionExecutionKey(actionId, contextId, ownerId) 决定。任务始终按 Serial → Queue → LimitedParallelism permit 的固定顺序获取约束，避免锁顺序反转。
+- 新增 ActionDispatcherTest.serialAndQueuePoliciesRemainIndependentAcrossContexts：第一个任务持有共享 Serial lane 时，第二个不同 Context 的任务即使使用 QUEUE，也必须保持 QUEUED，直到第一个任务释放。
+- 修改文件：生产源码 ActionDispatcher.kt；测试源码 ActionDispatcherTest.kt。提交：1349f27、10737ad。
+- 此修复保留各策略原有身份范围：Serial 跨 Action/Context 共享 key；QUEUE 仅按 Action/Context/Owner 排队。当前 HEAD CI 尚待验证。
