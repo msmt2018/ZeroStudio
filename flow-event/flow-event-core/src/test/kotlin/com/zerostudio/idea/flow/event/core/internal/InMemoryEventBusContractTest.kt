@@ -210,13 +210,16 @@ class InMemoryEventBusContractTest {
     bus.publish(topic, Signal(1), metadata(scope))
     firstEventReceived.await()
     bus.publish(topic, Signal(2), metadata(scope))
+    // Event 2 is held by the rendezvous downstream send while the first handler is suspended.
+    // One additional event fills the SharedFlow partition buffer before the next send suspends.
+    bus.publish(topic, Signal(3), metadata(scope))
     val blockedResult = CompletableDeferred<DeliveryResult>()
     val blockedPublisher = launch {
-      blockedResult.complete(bus.publish(topic, Signal(3), metadata(scope)))
+      blockedResult.complete(bus.publish(topic, Signal(4), metadata(scope)))
     }
     withTimeout(2_000) {
       while (
-        bus.tryPublish(topic, Signal(4), metadata(scope)) !=
+        bus.tryPublish(topic, Signal(5), metadata(scope)) !=
         DeliveryResult.Rejected(RejectionReason.PUBLISH_IN_PROGRESS)
       ) {
         yield()
@@ -253,10 +256,12 @@ class InMemoryEventBusContractTest {
     bus.publish(topic, Signal(1), metadata(scope))
     firstEventReceived.await()
     bus.publish(topic, Signal(2), metadata(scope))
+    // Event 2 is held by the rendezvous downstream send; event 3 fills the shared buffer.
+    bus.publish(topic, Signal(3), metadata(scope))
 
     assertEquals(
       DeliveryResult.Rejected(RejectionReason.BUFFER_FULL),
-      bus.tryPublish(topic, Signal(3), metadata(scope)),
+      bus.tryPublish(topic, Signal(4), metadata(scope)),
     )
 
     bus.close()

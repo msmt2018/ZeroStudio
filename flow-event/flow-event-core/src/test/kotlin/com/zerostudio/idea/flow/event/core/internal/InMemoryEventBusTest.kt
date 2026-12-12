@@ -523,7 +523,12 @@ class InMemoryEventBusTest {
       DeliveryResult.Rejected(RejectionReason.CLOSED),
       withTimeout(2_000) { blockedPublisher.await() },
     )
-    withTimeout(2_000) { collector.join() }
+    withTimeout(2_000) {
+      while (bus.activeUpstreamCount != 0) yield()
+    }
+    // The bus owns its internal upstream collector, not the caller's handler Job.
+    assertTrue("Bus close must not cancel the caller-owned collector", collector.isActive)
+    collector.cancelAndJoin()
   }
 
   private suspend fun awaitSubscribers(

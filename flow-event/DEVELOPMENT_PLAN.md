@@ -1,4 +1,4 @@
-> **本轮分支开发同步（2026-12-12）**：开发分支 `feat/flow-event-production` 基于 main HEAD `5f7c27b1cac06b3b918391f276a6c170f7d429f4`。已修复 Core 编译阻塞的源码根因：`Deferred.onAwait` 是 Deferred 的选择子句成员，不应导入不存在的 `kotlinx.coroutines.selects.onAwait`；`EventId` 与 `EventSequence` 分别由独立文件唯一声明，`EventIdentity.kt` 仅保留 CorrelationId/CausationId/ScopeId。事件 ID 生成已从 `UUID.randomUUID()` 调整为 ThreadLocalRandom 驱动的 UUID v4，并增加 10,000 个标识的格式/唯一性回归测试；同时清理重复的 Core Gradle include。分支 CI 尚未运行，不能标记 BUILD/UNIT_TEST 通过。以下 mainline 审计记录保留为历史基线。
+> **本轮分支开发同步（2026-12-12）**：开发分支 `feat/flow-event-production` 基于 main HEAD `5f7c27b1cac06b3b918391f276a6c170f7d429f4`。已修复 Core 编译阻塞的源码根因：`Deferred.onAwait` 是 Deferred 的选择子句成员，不应导入不存在的 `kotlinx.coroutines.selects.onAwait`；`EventId` 与 `EventSequence` 分别由独立文件唯一声明，`EventIdentity.kt` 仅保留 CorrelationId/CausationId/ScopeId。事件 ID 生成已从 `UUID.randomUUID()` 调整为 ThreadLocalRandom 驱动的 UUID v4，并增加 10,000 个标识的格式/唯一性回归测试；同时清理重复的 Core Gradle include。最新分支 head `f0625f891a59ed94f9677c177ee2c609c6855510` 的 Core Verification Run #489 已编译生产与测试源码并执行 117 项测试，其中 5 项失败；失败集中于两处关闭/背压测试场景建模和两处 schema 诊断断言（关闭/背压测试共 3 项）。本轮正在修复，不得标记 BUILD/UNIT_TEST 通过。以下 mainline 审计记录保留为历史基线。
 
 > **主线审计同步（2026-12-12）**：当前 Editor Core 与仓库源码基线统一以 [MAIN_BRANCH_SOURCE_AUDIT_2026-12-12.md](../docs/Development-Plan/editor/MAIN_BRANCH_SOURCE_AUDIT_2026-12-12.md) 为准。该审计所记录的源代码基准为 `8a6ef752b95da1387a72390a54809f9dbc2ef4b5`；本次后续文档提交没有改动 Flow Event 生产源码。当前 `:flow-event:flow-event-core` 在 Git Tree 中有 43 个生产 Kotlin 文件、20 个测试 Kotlin 文件；旧 EventBus 三模块仍存在，旧事件迁移未完成。当前 `settings.gradle.kts` 仍有重复 `:flow-event:flow-event-core` include。Actions Core/Editor Core 验证 #844 仍在较早 SHA `45553273682ff50803efd12446d24bc37d466adf` 上运行，不能作为当前 main HEAD 的通过证据。下方旧 HEAD 与 run 编号保留为历史审计记录，不再代表最新主线。
 
@@ -801,7 +801,7 @@ include(
 | 阶段 | 当前状态 | 证据与边界 |
 |---|---|---|
 | P0 — 旧事件系统审计 | **进行中，未关闭** | GitHub 索引仍命中旧 EventBus 生产者、订阅者和注册入口；`:core/app`、`:core/common`、`:editor/impl` 仍有旧模块依赖，`AppEventsIndex` 仍由 app 的 kapt 配置生成。缺本地 exhaustive scan、generated source 核验、完整构建基线和运行时生命周期测试。 |
-| P1 — Core | **源码已合入 main；分支测试契约修复与复验中** | `:flow-event:flow-event-core` 有 43 个生产 Kotlin 文件、20 个测试 Kotlin 文件。PR #620 合入主线；PR #631 修复 bus 生命周期契约，并根据 Run #344 的 `compileTestKotlin` 结果继续统一生产 API 与既有测试契约；当前 head 尚无全绿验证。 |
+| P1 — Core | **源码已合入 main；117 项测试已执行，5 项失败待修复** | `:flow-event:flow-event-core` 有 43 个生产 Kotlin 文件、20 个测试 Kotlin 文件。PR #631 head `f0625f89` 的 Run #489 已完成生产/测试编译并执行 117 项测试；3 项关闭/背压测试与 2 项 schema 诊断断言失败，不能标记 BUILD/UNIT_TEST 通过。 |
 | P2 — Contracts | **未开始实现** | 18 个业务域事件地图是设计清单，不是已交付 API；当前没有 `:flow-event:flow-event-contracts` include。 |
 | P3 — Android | **未开始实现** | Lifecycle、Compose、主线程 dispatcher、callbackFlow/listener adapter 尚未落地；没有 `:flow-event:flow-event-android` include。 |
 | P4 — Editor | **未开始实现** | DocumentChange、版本校验、事务、增量合并、重同步、Journal 和 Sora adapter 仍是规划；没有 `:flow-event:flow-event-editor` include。 |
@@ -825,7 +825,7 @@ Core 包含 `api`、`model`、`scope`、`stream`、`delivery`、`dispatch`、`su
 - Run #344（commit `38def812`）已完成但失败于 `:flow-event:flow-event-core:compileTestKotlin`，生产 `compileKotlin` 与 jar 已成功。测试编译暴露多处测试/API 版本漂移：EventMetadata 的 typed origin/version 断言、ChannelEventStream 的 capacity/undelivered callback 入口、StateEventStream 的 state 别名、EventValidation 的 payload/metadata 独立校验，以及 EventSubscriptionTest 仍使用旧 subscribe/registry/dispatcher API。失败未进入测试执行。
 - 当前分支已补齐生产 API 中合理且不改变核心语义的入口：EventMetadata.origin 是 source 的类型化视图；ChannelEventStream 支持 BufferPolicy 与 capacity 构造并透传 onUndeliveredElement；StateEventStream.state 作为 flow 的只读别名；EventValidation 拆分 validatePayload/validateMetadata 并由 validate 统一组合。EventVersion 与 schemaVersion 保持不同语义，不将 topic schema 错当作领域状态修订号。
 - 已将 EventMetadataTest 与 EventSubscriptionTest 改为当前 API 语义，并修正 ChannelEventStreamTest 的回调类型歧义。以上修复尚未获得新 head 的 CI 结果，不得标记 BUILD/UNIT_TEST 通过。
-- 旧 Core Verification #322/#340/#344 失败记录保留为历史证据；只有最新分支 head 的 `:flow-event:flow-event-core:test` 与 `:flow-event:flow-event-core:check` 全部成功，才能关闭 P1 Core 验收。
+- Core Verification Run #489（head `f0625f89`）已通过生产与测试源码编译并运行 117 项测试，5 项失败：`InMemoryEventBusContractTest.closeReleasesPublisherSuspendedBySlowCollector`、`InMemoryEventBusContractTest.closeReleasesUpstreamWithoutCancellingCallerOwnedHandler`、`InMemoryEventBusTest.closingBusUnblocksPublisherSuspendedByFullPartitionBuffer`、`EventValidationTest.rejectsMetadataWithDifferentTopicSchemaVersion`、`EventValidationTest.rejectsMetadataWithDifferentSchemaVersion`。关闭/背压测试暴露了对 rendezvous 下游发送与 SharedFlow 缓冲区的容量建模错误；旧关闭测试还错误地要求 bus close 结束调用方拥有的 handler Job。schema 测试失败是诊断字符串不符合既有契约。本轮修正测试负载顺序、调用方 Job 所有权断言和 schema 诊断用语。旧 Core Verification #322/#340/#344 失败记录保留为历史证据；只有最新分支 head 的 `:flow-event:flow-event-core:test` 与 `:flow-event:flow-event-core:check` 全部成功，才能关闭 P1 Core 验收。
 
 ### 13.4 旧事件系统与迁移现状
 
@@ -837,8 +837,8 @@ Core 包含 `api`、`model`、`scope`、`stream`、`delivery`、`dispatch`、`su
 
 ### 13.5 下一步顺序
 
-1. 完成 PR #631 当前 Core 修复的 CI 验收：确认 bus 上游计数、分区序列保留、releaseScope、Channel close/cancel/drain、订阅异常/取消和 EventValidation 契约全部编译并通过测试。
-2. Run #344 已揭示测试源码/API 漂移；先验证当前 head 的完整 test/check。若仍有失败，继续在同一 `feat/flow-event-production` 分支修复；不创建第二个分支或 PR。
+1. 修复 Run #489 暴露的关闭/背压测试场景与 schema 诊断契约，并在同一 PR #631 分支重新运行完整 Core test/check。
+2. Core 全绿后继续并发 close、Channel close/cancel/drain、多分区 tryPublish 部分接纳、异常/取消竞态和长时压力测试；任何失败继续在同一 `feat/flow-event-production` 分支修复，不创建第二个分支或 PR。
 3. Core 全绿后继续 P1 的并发 close、Channel close/cancel/drain、多分区 tryPublish 部分接纳、异常/取消竞态和长时压力测试；补充基于真实吞吐、分配量、P95/P99 延迟的 benchmark，不能用估算替代测量。
 4. 完成 P0 本地全仓扫描、注解处理器/generated source 核验、生产者/订阅者逐调用点生命周期审查与构建基线。
 5. 设计并实现 Contracts；按 Settings、Project、File、FileTree 等已审计真实场景逐域推进，优先定义稳定 ID、payload、schema、scope 和 state/command/event 区别。
