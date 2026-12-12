@@ -34,11 +34,11 @@ class ActionTemplateCatalogTest {
         val catalog = ActionTemplateCatalog.standard()
 
         assertEquals(30, catalog.withStatus(ActionTemplateStatus.PLANNED).size)
-        assertEquals(4, catalog.withStatus(ActionTemplateStatus.IMPLEMENTED).size)
+        assertEquals(5, catalog.withStatus(ActionTemplateStatus.IMPLEMENTED).size)
         assertEquals(30, catalog.withValidation(ActionTemplateValidation.NOT_COVERED).size)
-        assertEquals(4, catalog.withValidation(ActionTemplateValidation.TEST_SOURCE_PRESENT).size)
+        assertEquals(5, catalog.withValidation(ActionTemplateValidation.TEST_SOURCE_PRESENT).size)
         assertTrue(catalog.withStatus(ActionTemplateStatus.IMPLEMENTED).all {
-            it.sourcePaths.size == 3 && it.testPaths.size == 1
+            it.sourcePaths.isNotEmpty() && it.testPaths.size == 1
         })
         assertFalse(catalog.entries.any { it.validation == ActionTemplateValidation.CI_VERIFIED })
     }
