@@ -54,14 +54,14 @@ class EditorSessionClipboardGateway(
         null
       }
 
+      val clipboardBytes = clipboardText?.let(::utf8ByteLength)
       EditorTextClipboardSnapshot(
         editorAvailable = true,
         editable = editable,
         canCopy = copyText != null,
         canCut = editable && copyText != null,
-        val clipboardBytes = clipboardText?.let(::utf8ByteLength)
-      canPaste = editable && clipboardBytes != null &&
-        clipboardBytes in 1L..maxClipboardBytes.toLong(),
+        canPaste = editable && clipboardBytes != null &&
+          clipboardBytes in 1L..maxClipboardBytes.toLong(),
       )
     } finally {
       current.close()
