@@ -280,7 +280,7 @@ class ActionMenuTemplateTest {
         composeRule.onNodeWithText("File").assertExists().performClick()
         composeRule.onNodeWithText("Operations").assertExists().performClick()
         composeRule.onNodeWithText("Back").assertExists().performClick()
-        composeRuleassertTrue(composeRule.onAllNodesWithText("Rename").fetchSemanticsNodes().isEmpty())
+        assertTrue(composeRule.onAllNodesWithText("Rename").fetchSemanticsNodes().isEmpty())
         composeRule.onNodeWithText("Operations").assertExists().performClick()
         composeRule.onNodeWithText("Rename").assertExists().performClick()
 
@@ -376,7 +376,7 @@ class ActionMenuTemplateTest {
                 listOf("Open, shortcut Ctrl+Shift+P"),
             ))
         composeRule.onNodeWithText("Ctrl+Shift+P").assertExists()
-        composeRuleassertTrue(composeRule.onAllNodesWithText("Ctrl+O").fetchSemanticsNodes().isEmpty())
+        assertTrue(composeRule.onAllNodesWithText("Ctrl+O").fetchSemanticsNodes().isEmpty())
         composeRule.onNodeWithText("Open").performClick()
         composeRule.runOnIdle { assertEquals(1, invocations) }
 
@@ -431,7 +431,7 @@ class ActionMenuTemplateTest {
             }
         }
 
-        composeRuleassertTrue(composeRule.onAllNodesWithText("Context-only command").fetchSemanticsNodes().isEmpty())
+        assertTrue(composeRule.onAllNodesWithText("Context-only command").fetchSemanticsNodes().isEmpty())
     }
 
     @Test
@@ -464,7 +464,7 @@ class ActionMenuTemplateTest {
 
         composeRule.onNodeWithText("Menu header").assertExists()
         composeRule.onNodeWithText("Visible setting").assertExists()
-        composeRuleassertTrue(composeRule.onAllNodesWithText("Hidden setting").fetchSemanticsNodes().isEmpty())
+        assertTrue(composeRule.onAllNodesWithText("Hidden setting").fetchSemanticsNodes().isEmpty())
         composeRule.onNodeWithText("Menu footer").assertExists()
     }
 
