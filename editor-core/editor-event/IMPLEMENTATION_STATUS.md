@@ -1,27 +1,31 @@
 # editor-event P1 implementation status
 
 > Branch: `feat/editor-event-p1-typed-flow-runtime`
-> Current source head at status creation: `f16dab4eb0811a5e8aa6026c9c3a07172bf981ca`
+> Flow Event dependency: `:flow-event:flow-event-core`
 > State: SOURCE / TEST SOURCE. BUILD and UNIT_TEST are not yet verified.
 
 ## Production implementation
 
-- `EditorDomainEvent.kt`: validated immutable event types and sequence/timestamp envelope.
-- `EditorEventBus.kt`: public API for event publication and subscription via Kotlin Flow.
-- `EditorEventHub.kt`: bounded in-process SharedFlow implementation, configurable overflow, atomic sequence IDs, document scoped stream and explicit close admission behavior.
+- `EditorDomainEvent.kt`: validated editor-domain payloads implementing the shared Flow Event `Event` marker. Event identity, sequence and envelope metadata are not duplicated here.
+- `EditorEventBus.kt`: editor-facing API for publishing, scoped Flow collection and managed subscription handles. Its public delivery types come from flow-event-core.
+- `EditorEventHub.kt`: adapter over `EventPublisher` and `EventSubscriber`; it delegates to the shared typed topic and uses a private `SubscriptionRegistry` for this facade's collectors. Closing the facade does not close the application-scoped core bus or caller-owned CoroutineScope.
+- `EditorEventScopes`: stable application/document scope IDs. The document scope is derived from `DocumentId` and shared across editor instances for the same logical document.
+- `EditorEventMetadata`: default provenance factory. Document revision remains in the domain payload; Flow Event schema version remains a separate contract version.
 
 ## Test source
 
-- `EditorEventHubTest.kt`: envelope metadata/sequence, scoped filtering, close rejection and event payload invariant checks.
+- `EditorEventHubTest.kt`: verifies core envelope/sequence use, document-scope isolation, adapter close ownership, scope metadata validation and domain payload invariants.
 
 ## Integration gap
 
-This increment is a production event runtime primitive, not end-to-end session wiring. `EditorDocument`/`EditorSession` owners must emit only after successful commit, and stale document versions must not be published as current. Subscriber-owned collection jobs are not closed by the hub. Event delivery is non-durable, replay-free, and overflow policy must be selected consciously.
+This increment is a production adapter and event contract, not end-to-end session wiring. `EditorDocument`/`EditorSession` owners must publish only after successful commits and must not publish stale document versions as current. Workspace/project/session scopes and high-frequency state streams still need explicit owners. No durable delivery, replay or acknowledgement is claimed.
 
 ## Validation
 
-No Gradle execution is available through the current GitHub connector operation. Required CI tasks:
+No Gradle build or unit test execution has been performed on this exact branch head. Required CI tasks:
 
+- `:flow-event:flow-event-core:test`
+- `:flow-event:flow-event-core:check`
 - `:editor-core:editor-event:compileDebugKotlin`
 - `:editor-core:editor-event:testDebugUnitTest`
 
