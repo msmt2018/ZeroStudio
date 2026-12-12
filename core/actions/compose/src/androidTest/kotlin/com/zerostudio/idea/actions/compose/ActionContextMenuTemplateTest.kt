@@ -70,8 +70,8 @@ class ActionContextMenuTemplateTest {
         }
 
         composeRule.onNodeWithText("Rename").assertExists().performClick()
-        composeRuleassertTrue(composeRule.onAllNodesWithText("Copy").fetchSemanticsNodes().isEmpty())
-        composeRuleassertTrue(composeRule.onAllNodesWithText("Close tab").fetchSemanticsNodes().isEmpty())
+        assertTrue(composeRule.onAllNodesWithText("Copy").fetchSemanticsNodes().isEmpty())
+        assertTrue(composeRule.onAllNodesWithText("Close tab").fetchSemanticsNodes().isEmpty())
         composeRule.runOnIdle {
             assertEquals(1, dispatched)
             assertEquals(1, dismissed)
@@ -129,7 +129,7 @@ class ActionContextMenuTemplateTest {
         }
 
         composeRule.onNodeWithText("Close tab").assertExists().performClick()
-        composeRuleassertTrue(composeRule.onAllNodesWithText("Rename file").fetchSemanticsNodes().isEmpty())
+        assertTrue(composeRule.onAllNodesWithText("Rename file").fetchSemanticsNodes().isEmpty())
         composeRule.runOnIdle { assertEquals(1, dispatched) }
     }
 
