@@ -360,17 +360,24 @@ DocumentSnapshot → StreamingEncoder → Atomic/Provider Output
 
 ### 15.4 Renderer/presentation parity
 
-#### 15.4.1 Renderer implementation progress (2026-12-12)
-The first production renderer slice is implemented on branch `feat/editor-renderer-core-current` and is not yet merged to main:
-- `EditorDrawFrame` is a versioned immutable visible-frame boundary. It defensively snapshots line/run/marker/selection collections and caps visible line/run/marker/selection counts plus each text run at 16 Ki UTF-16 units so long logical lines must be segmented upstream.
-- `EditorTextRenderer` delegates glyph shaping/layout to Compose `TextMeasurer`; `EditorSurfaceRenderer` composes document background, selection backgrounds, gutter and glyph layers in deterministic order.
+#### 15.4.1 Renderer frame, text, gutter and scheduling foundation
+The first production renderer slice is implemented on main:
+- `EditorDrawFrame` is a versioned immutable visible-frame boundary with defensive snapshots and bounded visible-line/run/marker/selection payloads.
+- `EditorTextRenderer` delegates glyph layout to Compose `TextMeasurer`; `EditorSurfaceRenderer` composes background, selection, gutter and text layers.
 - `EditorGutterRenderer` draws line numbers and breakpoint/execution/diagnostic/warning/bookmark markers.
-- `EditorDrawScheduler` coalesces concurrent dirty-region invalidations, bounds queued regions, escalates overflow to a full-frame invalidation and supports cancellation/generation fencing.
-- The presentation module now declares the Compose UI BOM/UI dependency and a JUnit test dependency. It does not add a new Gradle module; renderer remains owned by `:editor-core:editor-presentation`.
-- Tests authored: immutable frame snapshot, bounded glyph-run/marker payload rejection, dirty-region merge, frame-request coalescing, overflow escalation and cancellation.
-- Status discipline: SOURCE/TEST SOURCE only. BUILD/UNIT_TEST/INSTRUMENTED/DEVICE/PERF remain unverified until exact-branch CI and device evidence are available.
+- `EditorDrawScheduler` coalesces concurrent dirty-region invalidations, bounds queued regions, escalates overflow to full-frame invalidation and supports cancellation/generation fencing.
+- `editor-presentation` declares Compose UI BOM/UI and JUnit. No new Gradle module was introduced.
 
-Next renderer work remains selection/caret painting, decoration composition and invalidation, whitespace/indent guides, minimap sampling, error stripe aggregation, inline widgets, glyph-run caching and integration with the layout/viewport pipeline.
+#### 15.4.2 Selection, caret and decoration renderers
+The next production slice is implemented on main:
+- `EditorDrawModel.kt` now carries immutable caret and decoration geometry. Decoration snapshots must match the frame's exact `DocumentVersion`; caret, selection, decoration count and aggregate fragment budgets are validated at frame construction.
+- `EditorSelectionRenderer.kt` paints selection backgrounds and BAR/BLOCK/UNDERLINE carets. Caret blink scheduling and visibility policy remain owned by `editor-runtime`; rendering is deterministic and clock-free.
+- `EditorDecorationRenderer.kt` paints background, solid underline, bounded wavy underline, bounded dotted underline and outline styles. Layout supplies visual fragments for wrapped ranges; renderer does not translate UTF-8 offsets to pixels.
+- `EditorSurfaceRenderer` now composes the order: document background → selection/decor backgrounds → gutter → glyphs → decoration foreground → carets.
+- Tests added for defensive overlay snapshots, stale decoration-version rejection and caret viewport bounds.
+- Status remains SOURCE / TEST SOURCE. BUILD / UNIT_TEST / INSTRUMENTED / DEVICE / PERF require exact-head CI or device evidence and are not inferred from committed test files.
+
+Next renderer work: whitespace/indent guides, minimap sampling, error stripe aggregation, inline widgets, glyph-run/layout cache integration and end-to-end viewport/layout wiring.
 - Glyph shaping/font fallback/ligatures/BiDi/grapheme/emoji ZWJ/combining/East Asian width/tab stops.
 - Logical line ↔ visual row mapping, soft wrap, long-line segmentation, stable scroll anchors.
 - Gutter line numbers/relative numbers/markers/breakpoints/fold controls; error stripe; sticky enclosing declaration lines; breadcrumb/structure path.
