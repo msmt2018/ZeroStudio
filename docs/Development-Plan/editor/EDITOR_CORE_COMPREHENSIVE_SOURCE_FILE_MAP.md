@@ -1022,3 +1022,13 @@ Device/instrumented: Android API/device RAM tiers, density/font scaling, IME and
 | P4 | 100 MiB performance/reliability | defined device budgets + byte integrity all pass |
 
 Supporting docs planned: EDITOR_ENGINE_MASTER_PLAN.md, EDITOR_SUBSYSTEM_CONSISTENCY_PROTOCOL.md, EDITOR_PERFORMANCE_BUDGET.md, EDITOR_INTEGRATION_TEST_MATRIX.md, and renderer/interaction/IME/document/decoration/folding ARCHITECTURE/DEVELOPMENT_PLAN/SOURCE_FILE_MAP/TEST_PLAN. Do not mark these as present unless Git Tree confirms.
+
+
+#### A6.5 Viewport-to-frame coordinator — PR #633 follow-up (2026-12-13)
+
+- NEW production source: `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorViewportFrameCoordinator.kt`.
+- The coordinator is the presentation owner for one viewport request transaction: it invokes `LayoutInvalidationPlanner`, reuses geometry only when the edit is proven to be strictly after the previous visible range and the requested range/constraints remain compatible, otherwise calls the existing `EditorLayoutEngine`; it then assembles the bounded draw payload and publishes only through `EditorDrawFrameGenerationGate`.
+- A newer request cancels the previous request Job. Detach cancels in-flight work and resets the publication gate; frame generations remain monotonic across detach/reattach for the coordinator lifetime. Close is terminal.
+- `EditorViewportFrameRequest` defensively snapshots all overlay and marker collections before any suspending work. The supplied `DocumentSnapshot` remains caller-owned and must remain open until `render` returns.
+- NEW JVM test source: `editor-core/editor-presentation/src/test/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorViewportFrameCoordinatorTest.kt`. Coverage includes initial layout/publication, safe post-viewport geometry reuse, in-viewport edit invalidation, constraint invalidation, superseding cancellation, detach/reset and foreign-document layout rejection.
+- This is the first concrete viewport-to-frame coordinator, not completion of viewport/session integration. Scroll-anchor calculation, visible-range calculation, scroll-controller/prefetch, state restoration, document-change subscription wiring and Android device/performance validation remain open.
