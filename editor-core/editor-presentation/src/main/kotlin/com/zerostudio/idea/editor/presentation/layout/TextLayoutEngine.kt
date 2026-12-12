@@ -29,8 +29,8 @@ import kotlin.math.ceil
  * Piece Tree ownership, snapshot leases and byte/UTF-16 conversion remain exclusively in the
  * DocumentSnapshot implementation.
  *
- * This class retains only the text-free EditorLayoutSnapshot in its public cache. TextLayoutResult
- * and source strings are local to one layout invocation and are not retained after it returns.
+ * The viewport cache retains only text-free EditorLayoutSnapshot values. The existing bounded
+ * EditorTextLayoutCache inside GlyphRunShaper may retain its explicitly budgeted shaping inputs.
  */
 class TextLayoutEngine(
   private val textMeasurer: TextMeasurer,
@@ -55,7 +55,10 @@ class TextLayoutEngine(
     layoutSnapshotCache.retainVersion(snapshot.version)
     layoutSnapshotCache.get(snapshot.version, visibleRange, constraints)?.let { return it }
 
-    if (visibleRange.isEmpty || constraints.widthPx == 0f || constraints.heightPx == 0f) {
+    val emptyDocumentViewport = visibleRange.isEmpty && snapshot.byteLength == 0L &&
+      snapshot.lineCount > 0L
+    if ((visibleRange.isEmpty && !emptyDocumentViewport) ||
+      constraints.widthPx == 0f || constraints.heightPx == 0f) {
       return emptySnapshot(snapshot, visibleRange).also {
         layoutSnapshotCache.put(it, constraints)
       }
@@ -69,8 +72,12 @@ class TextLayoutEngine(
       visibleRange.end,
       TextCoordinateEncoding.UTF16,
     )
+    val endIsTrailingEmptyLine = visibleRange.end.byteOffset == snapshot.byteLength &&
+      endCoordinate.line == snapshot.lineCount - 1L
     val lastLogicalLine = if (
-      endCoordinate.column == 0L && endCoordinate.line > startCoordinate.line
+      endCoordinate.column == 0L &&
+      endCoordinate.line > startCoordinate.line &&
+      !endIsTrailingEmptyLine
     ) {
       endCoordinate.line - 1L
     } else {
@@ -107,7 +114,11 @@ class TextLayoutEngine(
 
       val readStart = maxOf(lineStart, visibleRange.start.byteOffset)
       val readEnd = minOf(lineEnd, visibleRange.end.byteOffset)
-      if (readEnd > readStart) {
+      val includeEmptyFinalLine = readEnd == readStart &&
+        logicalLine == lastLogicalLine &&
+        logicalLine == snapshot.lineCount - 1L &&
+        visibleRange.end.byteOffset == snapshot.byteLength
+      if (readEnd > readStart || includeEmptyFinalLine) {
         val requestedBytes = readEnd - readStart
         require(requestedBytes <= MAX_LINE_READ_BYTES.toLong()) {
           "A visible logical-line window exceeds the bounded read budget; request a narrower viewport"
@@ -118,7 +129,10 @@ class TextLayoutEngine(
         }
 
         val requestedRange = TextRange(TextOffset(readStart), TextOffset(readEnd))
-        val chunk = snapshot.readBounded(requestedRange, requestedBytes.toInt())
+        val chunk = snapshot.readBounded(
+          requestedRange,
+          requestedBytes.toInt().coerceAtLeast(1),
+        )
         require(chunk.isComplete && chunk.range == requestedRange) {
           "DocumentSnapshot returned an incomplete viewport line; narrow the visible byte range"
         }
@@ -163,7 +177,6 @@ class TextLayoutEngine(
             val segmentRows = layoutSegment(
               snapshot = snapshot,
               logicalLine = logicalLine,
-              sourceStartColumn = chunkStartColumn,
               segment = segment,
               segmentText = segmentText,
               style = style,
@@ -212,7 +225,6 @@ class TextLayoutEngine(
   private suspend fun layoutSegment(
     snapshot: DocumentSnapshot,
     logicalLine: Long,
-    sourceStartColumn: Long,
     segment: LongLineLayoutSegment,
     segmentText: String,
     style: TextStyle,
