@@ -62,7 +62,7 @@ internal class DocumentCoordinateBridge(
     }
 }
 
-data class PieceTreeUtf16Offset(
+internal data class PieceTreeUtf16Offset(
   val documentId: DocumentId,
   val documentVersion: DocumentVersion,
   val source: TextOffset,
