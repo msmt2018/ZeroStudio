@@ -543,4 +543,5 @@ main Run #3492 的 Build job 在系统依赖安装阶段因 Microsoft Ubuntu apt
 - 新增 `AndroidEditorClipboardPort`：仅持有 application Context/ClipboardManager，平台访问切换到 Main dispatcher，只读取明确声明 text/plain 的 ClipData，不将 URI/Intent/HTML-only 内容隐式转换为文本；在拼接多条目之前逐项验证 UTF-8 字节预算。
 - `EditorActionRuntime` 现在同时注册 Clipboard 与 Selection Provider，并按逆注册顺序注销。Selection Gateway 已重构为复用共享 Context Resolver。
 - 新增 Clipboard Gateway JVM 测试覆盖多光标 Copy/Cut、ReplaceSelections 命令、Paste、只读拒绝、超大选择、stale secondary cursor、非法 UTF-16 和取消传播；Android instrumentation 测试覆盖纯文本读写、多条目和非文本 payload。
+- `:editor-core:editor-core` 现在通过 API 依赖暴露 `:editor-core:editor-runtime` host contracts；Actions Core Validation 的路径过滤覆盖 `editor-core/editor-core/**`，并显式编译 Android clipboard adapter 与 instrumentation test sources。Android instrumentation 尚未设备执行。
 - 当前仅完成 Runtime Provider/Gateway 与 Android clipboard port 的接线源码；新 Editor Host 尚未装配该 Runtime/Port/ActionTree/ComposeActionHost，Sora 与旧业务调用链尚未直接迁移。Phase 8/9 不验收。CI 尚待当前 HEAD 运行，不声明编译或设备测试通过。
