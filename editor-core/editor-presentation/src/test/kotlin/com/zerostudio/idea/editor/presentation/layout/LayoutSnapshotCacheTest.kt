@@ -88,6 +88,26 @@ class LayoutSnapshotCacheTest {
     assertTrue(cache.get(DocumentVersion(2), range(0, 100), constraints()) != null)
   }
 
+  @Test
+  fun insertionAtSharedViewportBoundaryInvalidatesBothAdjacentEntries() {
+    val cache = LayoutSnapshotCache()
+    cache.put(snapshot(version = 1, visible = range(0, 100)), constraints())
+    cache.put(snapshot(version = 1, visible = range(100, 200)), constraints())
+
+    assertEquals(2, cache.invalidate(listOf(range(100, 100))))
+    assertEquals(0, cache.statistics().entries)
+  }
+
+  @Test
+  fun pathologicalInvalidationBatchFallsBackToClearingTheBoundedCache() {
+    val cache = LayoutSnapshotCache()
+    cache.put(snapshot(version = 1), constraints())
+
+    val ranges = List(LayoutSnapshotCache.MAX_INVALIDATION_RANGES + 1) { range(1, 2) }
+    assertEquals(1, cache.invalidate(ranges))
+    assertEquals(0, cache.statistics().entries)
+  }
+
   @Test(expected = IllegalArgumentException::class)
   fun rejectsSingleSnapshotExceedingCacheBudget() {
     LayoutSnapshotCache(maxVisualLines = 1).put(
