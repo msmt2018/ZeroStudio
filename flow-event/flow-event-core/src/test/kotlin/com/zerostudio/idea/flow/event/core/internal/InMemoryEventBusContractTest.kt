@@ -8,6 +8,7 @@ import com.zerostudio.idea.flow.event.core.delivery.RejectionReason
 import com.zerostudio.idea.flow.event.core.model.EventMetadata
 import com.zerostudio.idea.flow.event.core.model.ScopeId
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.launch
@@ -220,15 +221,12 @@ class InMemoryEventBusContractTest {
     }
 
     val blockedResult = CompletableDeferred<DeliveryResult>()
-    val blockedPublisher = launch {
+    // UNDISPATCHED enters publish synchronously and returns only when the bounded emitter
+    // suspends. This avoids inferring publisher ownership from a racing tryPublish poll.
+    val blockedPublisher = launch(start = CoroutineStart.UNDISPATCHED) {
       blockedResult.complete(bus.publish(topic, Signal(value), metadata(scope)))
     }
-    withTimeout(2_000) {
-      while (
-        bus.tryPublish(topic, Signal(value + 1), metadata(scope)) !=
-        DeliveryResult.Rejected(RejectionReason.PUBLISH_IN_PROGRESS)
-      ) yield()
-    }
+    assertTrue("The publisher must be suspended by the full partition buffer", blockedPublisher.isActive)
 
     bus.close()
     assertEquals(
