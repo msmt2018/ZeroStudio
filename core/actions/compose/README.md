@@ -23,7 +23,7 @@ Implement `ActionIconContent` in the host application. Resolve Core `ActionIcon.
 
 - Theme: `ActionTheme`
 - Buttons: `ActionButton`, `ActionIconButton`
-- Lists: `ActionListItem`
+- Lists and menu rows: `ActionListItem`, `ActionMenuItem`, `ActionCheckboxMenuItem`, `ActionRadioMenuItem`
 - Surfaces: `ActionToolbar`, `ActionSelectionToolbar`, `ActionOverflowMenu`, `ActionDropdownMenu`, `ActionContextMenu`, `ActionNavigationBar`, `ActionNavigationRail`, `ActionNavigationDrawer`, `ActionCommandPalette`, `ActionDialog`, `ActionConfirmationDialog`, `ActionBottomSheet`
 
 All components consume resolved Core snapshots and remain stateless with respect to business behavior. Host-owned presentation state (expanded, selected navigation destination, DrawerState, sheet state, focus and pointer coordinates) is passed or hoisted explicitly. ActionNavigationDrawer supports modal, dismissible and permanent Material 3 layouts; the host selects the mode from its window-size policy and decides whether to close the drawer after navigation.
