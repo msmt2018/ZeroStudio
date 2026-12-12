@@ -1,3 +1,5 @@
+> **主线审计同步（2026-12-12）**：当前 Editor Core 与仓库源码基线统一以 [MAIN_BRANCH_SOURCE_AUDIT_2026-12-12.md](../docs/Development-Plan/editor/MAIN_BRANCH_SOURCE_AUDIT_2026-12-12.md) 为准。该审计所记录的源代码基准为 `8a6ef752b95da1387a72390a54809f9dbc2ef4b5`；本次后续文档提交没有改动 Flow Event 生产源码。当前 `:flow-event:flow-event-core` 在 Git Tree 中有 43 个生产 Kotlin 文件、20 个测试 Kotlin 文件；旧 EventBus 三模块仍存在，旧事件迁移未完成。当前 `settings.gradle.kts` 仍有重复 `:flow-event:flow-event-core` include。Actions Core/Editor Core 验证 #844 仍在较早 SHA `45553273682ff50803efd12446d24bc37d466adf` 上运行，不能作为当前 main HEAD 的通过证据。下方旧 HEAD 与 run 编号保留为历史审计记录，不再代表最新主线。
+
 # ZeroStudio Flow Event — 全场景开发计划与源码地图
 
 > 状态：P1 Core 源码已合入 main；当前验收阻塞于 Kotlin 编译错误。P0 旧事件系统审计未关闭，P2 及后续模块尚未进入实现阶段。
