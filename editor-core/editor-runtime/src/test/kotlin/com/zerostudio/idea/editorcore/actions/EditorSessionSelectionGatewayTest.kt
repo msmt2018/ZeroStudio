@@ -64,6 +64,21 @@ class EditorSessionSelectionGatewayTest {
     assertTrue(state.canChangeSelection)
   }
 
+
+  @Test
+  fun inspectFindsSecondarySelectionWhenPrimaryCursorIsCollapsed() = runBlocking {
+    val cursors = cursorSet(
+      EditorCursor(EditorCursorId("primary"), TextOffset(2L), TextOffset(2L)),
+      EditorCursor(EditorCursorId("secondary"), TextOffset(6L), TextOffset(8L)),
+    )
+    val fixture = fixture(cursor = cursors)
+
+    val state = fixture.gateway.inspect(fixture.context)
+
+    assertTrue(state.editorAvailable)
+    assertTrue(state.hasSelection)
+  }
+
   @Test
   fun selectAllCollapsesSecondaryCursorsAndSelectsExactDocumentByteRange() = runBlocking {
     val cursors = cursorSet(
