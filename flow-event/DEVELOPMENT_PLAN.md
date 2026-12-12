@@ -1,10 +1,10 @@
-> **主线审计同步（2026-12-12）**：当前 Editor Core 与仓库源码基线统一以 [MAIN_BRANCH_SOURCE_AUDIT_2026-12-12.md](../docs/Development-Plan/editor/MAIN_BRANCH_SOURCE_AUDIT_2026-12-12.md) 为准。该审计所记录的源代码基准为 `8a6ef752b95da1387a72390a54809f9dbc2ef4b5`；本次后续文档提交没有改动 Flow Event 生产源码。当前 `:flow-event:flow-event-core` 在 Git Tree 中有 43 个生产 Kotlin 文件、20 个测试 Kotlin 文件；旧 EventBus 三模块仍存在，旧事件迁移未完成。当前 `settings.gradle.kts` 仍有重复 `:flow-event:flow-event-core` include。Actions Core/Editor Core 验证 #844 仍在较早 SHA `45553273682ff50803efd12446d24bc37d466adf` 上运行，不能作为当前 main HEAD 的通过证据。下方旧 HEAD 与 run 编号保留为历史审计记录，不再代表最新主线。
+> **主线审计同步（2026-12-12）**：当前 main HEAD 为 `5f7c27b1cac06b3b918391f276a6c170f7d429f4`；最近一次 Editor Core 源码盘点基准为 `8a6ef752b95da1387a72390a54809f9dbc2ef4b5`，其后 10 个提交均为文档更新，未改变本次核对的 Flow Event / Editor Runtime 生产源码。Flow Event Core 为 43 个生产 Kotlin 文件、20 个测试 Kotlin 文件；Editor-domain adapter 位于 `:editor-core:editor-runtime`（3 个生产文件、1 个测试文件），不属于独立 `:editor-core:editor-event` project。旧 EventBus 三模块仍存在，旧事件迁移未完成，settings 仍重复 include Core。当前 HEAD 的 Editor Core/Flow Event #846 已在 `:flow-event:flow-event-core:compileKotlin` 失败，Flow Event Core #322 仍在运行，APK #3352 正在运行；Core 测试未执行，不得标记通过。下方旧 HEAD 与 run 编号保留为历史审计记录。
 
 # ZeroStudio Flow Event — 全场景开发计划与源码地图
 
-> 状态：P1 Core 源码已合入 main；当前验收阻塞于 Kotlin 编译错误。P0 旧事件系统审计未关闭，P2 及后续模块尚未进入实现阶段。
-> 核对基线：2026-12-12，main HEAD `c37d5a7af99b0a9f47a031bb46d8914cd07b8c2e`。Flow Event 源码、Gradle 配置和代码搜索在前一 main HEAD `170c0cd5bfb203c3b1b6d94b75452a0d60ba0da7` 核验；其后 main 仅新增 Editor 源码地图文档提交，未改变本次核对的 Flow Event 源码/配置。
-> 最新主线核对：PR #620 于 `11438aaac1497f63c52409a4dac027c45144ad9e` 合入 P1 Core；PR #597 随后合并的额外差异仅为 `settings.gradle.kts` 再次 include `:flow-event:flow-event-core`，当前文件存在重复声明。Flow Event Core Verification #308 在编译阶段失败，main push run #309 被取消；当前没有可确认通过的 mainline Core 验证。
+> 状态：P1 Core 源码已合入 main，但编译验收仍阻塞；Editor-domain adapter 已存在于 `:editor-core:editor-runtime`，真实 document/session producer 尚未接线。P0 旧事件系统审计未关闭，P2 Contracts、Android 与通用 Runtime 模块未落地。
+> 核对基线：2026-12-12，main HEAD `5f7c27b1cac06b3b918391f276a6c170f7d429f4`；Flow/Event/Editor 生产源码基线 `8a6ef752b95da1387a72390a54809f9dbc2ef4b5`，之后仅文档变更。
+> 主线状态：PR #620 合入 P1 Core，PR #621 文档复核已合并。历史 Core Verification #308 编译失败、#309 被取消；当前 main 精确 HEAD 的 Core #322 与 Editor Core/Flow Event #846 均失败于 Core 编译，APK #3352 正在运行，尚无成功验证结论。
 > 目标：为 ZeroStudio 建立统一、强类型、可组合、可观测、可测试的 Kotlin Flow 事件基础设施，覆盖 IDE 当前业务与未来扩展场景。
 > 约束：简单场景保持简单；复杂场景按需引入隔离、背压、顺序、持久化和恢复能力。事件系统不替代 UI 回调、Repository、数据库事务、任务执行器或 IPC。
 
@@ -31,7 +31,7 @@
 
 ## 2. 总体模块地图
 
-最终建议 8 个正式模块，另有一个迁移期兼容模块：
+目标为 8 个正式模块；不创建旧 EventBus API 兼容桥：
 
 ```text
 ZeroStudio/
@@ -45,7 +45,6 @@ ZeroStudio/
     ├── flow-event-testing/             # Fake、测试工具和契约测试
     ├── flow-event-benchmark/           # 性能与压力基准
     ├── flow-event-diagnostics/         # 诊断、追踪、拓扑、泄漏检测
-    ├── flow-event-compat/              # 临时旧 EventBus 兼容桥，最终删除
     ├── DEVELOPMENT_PLAN.md             # 本计划与源码地图
     └── README.md                       # 模块使用、依赖和迁移说明
 ```
@@ -62,7 +61,7 @@ editor     runtime
 testing   diagnostics
    ↑
 benchmark（测试/基准，不进入普通 APK runtime）
-compat → core + contracts + 旧 event（仅迁移期）
+旧 EventBus 调用方按领域直接迁移到新 API；必要的业务适配器不得暴露旧 EventBus API
 ```
 
 建议依赖规则：
@@ -74,7 +73,6 @@ compat → core + contracts + 旧 event（仅迁移期）
 - testing：测试工具模块，不进入生产 APK。
 - benchmark：独立基准模块，不进入生产 APK。
 - diagnostics：可选依赖，不强制普通业务模块引入。
-- compat：仅迁移期存在，不能成为新业务 API。
 
 ## 3. 全场景业务事件地图（18 个业务域）
 
@@ -553,6 +551,8 @@ util/
 
 ### 7.4 flow-event-editor
 
+**当前状态：没有独立的 `:flow-event:flow-event-editor` Gradle 模块。** Editor-domain 事件适配器已作为 `editor-runtime` 内的逻辑组件实现，真实路径为 `editor-core/editor-runtime/src/main/kotlin/com/zerostudio/idea/editorcore/event/`（3 个生产 Kotlin 文件、1 个测试文件）。它通过 `:flow-event:flow-event-core` 复用统一投递；当前没有 document/session producer 接线。此处规划的 `flow-event-editor` 仅指未来可选的独立增量编辑/Journal 模块，不应重复实现 `EditorEventHub`。
+
 包：`com.zerostudio.idea.flow.event.editor`
 
 ```text
@@ -676,17 +676,9 @@ internal/
 
 诊断模块可选启用；默认生产模式控制采样和开销；导出报告必须脱敏。
 
-### 7.9 flow-event-compat（临时）
+### 7.9 旧 EventBus 兼容桥（不创建）
 
-```text
-legacy/
-  LegacyEventAdapter.kt
-  LegacyEventPublisher.kt
-  LegacyEventSubscriber.kt
-  LegacySubscriptionBridge.kt
-```
-
-需要方向控制、来源标识、去重和循环检测，防止新旧系统双向桥接造成重复事件。Sora Editor 自身 EventManager 是独立机制，通过 Editor Adapter 接入，不与旧全局 EventBus 混为一谈。
+不建立 `flow-event-compat`、LegacyEventPublisher/Subscriber 或旧 API facade。迁移按领域和调用点分阶段直接改为 Flow Event API；确有边界需要时，只允许新 API 内部的业务适配器，不保留 `EventBus.getDefault()`、`@Subscribe`、`ThreadMode`、`EventReceiver` 等旧入口。Sora Editor 自身 EventManager 是独立机制，通过专用 adapter 选择性桥接，不与旧全局 EventBus 混为一谈。
 
 ## 8. 旧 EventBus 迁移地图
 
@@ -702,12 +694,12 @@ legacy/
 迁移步骤：
 1. 全仓搜索 EventBus.getDefault、@Subscribe、EventReceiver、register/unregister/post、ThreadMode、Sticky、Event.get/put；记录每个生产者/消费者、线程语义和生命周期。
 2. 按调用点建立迁移清单和事件契约映射；检查是否有反射注册、粘性事件、优先级依赖。
-3. 实现 compat 桥，先保证新旧系统可分阶段迁移，防止重复投递和循环。
+3. 按领域直接迁移生产者与消费者；每次迁移保持单一发布路径，避免双重投递，不建立通用兼容桥。
 4. 迁移 Settings、Project、File/FileTree。
 5. 迁移 Editor；独立处理 Sora EventManager 和文档增量协议。
 6. 迁移 Terminal、Build、Debugger、LSP、Tasks 等模块。
 7. 全仓搜索旧 API 和依赖；运行构建、单测、集成测试。
-8. 确认无调用后删除旧三模块及 compat。
+8. 确认无调用后删除旧三模块及注解处理器配置。
 9. 清理 settings.gradle.kts、Version Catalog、依赖声明和文档。
 
 不能在迁移初期直接删除旧模块，否则现有注册/发布代码会构建失败或运行时失效。
@@ -728,7 +720,7 @@ include(
 )
 ```
 
-迁移阶段再临时 include `:flow-event:flow-event-compat`。
+不 include 旧 EventBus 兼容模块；迁移期间旧三模块仅因未迁移调用方而暂时保留。
 
 - 优先使用仓库现有 Version Catalog 和 Convention Plugins。
 - core/contracts/editor 核心/testing 优先 Kotlin/JVM + java-library。
@@ -792,60 +784,77 @@ include(
 
 ## 13. 当前状态与下一步
 
-核对基线：2026-12-12，main HEAD `c37d5a7af99b0a9f47a031bb46d8914cd07b8c2e`；Flow Event 源码与配置证据采集于前一 main HEAD `170c0cd5bfb203c3b1b6d94b75452a0d60ba0da7`，其后仅有 Editor 源码地图文档变更。以下状态以 main 当前文件树、Gradle 配置、GitHub 代码搜索和 Actions 运行记录为依据；未执行本地工作树 exhaustive scan，不把索引搜索当作全仓零引用证明。
+核对基线：2026-12-12，main HEAD `5f7c27b1cac06b3b918391f276a6c170f7d429f4`；最近源码基线 `8a6ef752b95da1387a72390a54809f9dbc2ef4b5`，其后 10 个 main 提交均为文档变更。本节核对 Flow Event Tree、Gradle include/依赖、关键源码、Editor Runtime adapter 和当前 Actions 状态。GitHub Tree API 对全仓返回 truncated，因此文件数量仅按 Flow Event Core 子树精确统计；代码搜索不替代本地全仓扫描。
 
 ### 13.1 阶段状态
 
 | 阶段 | 当前状态 | 证据与边界 |
 |---|---|---|
-| P0 — 旧事件系统审计 | **进行中，未关闭** | GitHub 索引仍命中旧 EventBus 生产者、订阅者和注册入口；`:core/app`、`:core/common`、`:editor/impl` 仍有旧模块依赖，`AppEventsIndex` 仍由 app 的 kapt 配置生成。缺本地 exhaustive scan、generated source 核验、完整构建基线和运行时生命周期测试。 |
-| P1 — Core | **源码已合入 main；验收阻塞** | `:flow-event:flow-event-core` 有 43 个生产 Kotlin 文件、20 个测试 Kotlin 文件。PR #620 合入主线；#308 编译失败，#309 main push 验证取消，尚无当前 main Core 全绿结果。 |
-| P2 — Contracts | **未开始实现** | 18 个业务域事件地图是设计清单，不是已交付 API；当前没有 `:flow-event:flow-event-contracts` include。 |
-| P3 — Android | **未开始实现** | Lifecycle、Compose、主线程 dispatcher、callbackFlow/listener adapter 尚未落地；没有 `:flow-event:flow-event-android` include。 |
-| P4 — Editor | **未开始实现** | DocumentChange、版本校验、事务、增量合并、重同步、Journal 和 Sora adapter 仍是规划；没有 `:flow-event:flow-event-editor` include。 |
-| P5 — Runtime | **未开始实现** | Hub、Domain、Scope 生命周期管理和恢复/监控组装仍是规划；没有 `:flow-event:flow-event-runtime` include。 |
-| Testing / Benchmark / Diagnostics | **未开始实现** | 独立测试工具、性能基准和诊断模块尚未纳入工程。 |
-| Legacy retirement | **未开始** | 旧 EventBus 三模块仍 include，业务依赖和调用点仍存在。 |
+| P0 — 旧事件系统审计 | **进行中，未关闭** | main 仍 include 旧 EventBus 三模块；app/common/projects/preferences 和 annotation processor 仍有依赖或索引配置；Code Search 仍命中旧发布/订阅路径。未完成本地 exhaustive scan、生成源码核验和运行时生命周期验证。 |
+| P1 — Core | **源码已合入；编译验收阻塞** | `:flow-event:flow-event-core` 有 43 个生产 Kotlin 文件、20 个测试 Kotlin 文件。当前 HEAD 的 #322/#846 均在 `compileKotlin` 失败（`onAwait` unresolved、EventId/EventSequence redeclaration）；测试未执行。 |
+| P2 — Contracts | **未开始实现** | 18 个业务域仍是规划地图；没有 `:flow-event:flow-event-contracts` include。 |
+| P3 — Android | **未开始实现** | Lifecycle、Compose、主线程 dispatcher、callbackFlow/listener adapters 未实现；没有 `:flow-event:flow-event-android` include。 |
+| P4 — Editor | **部分实现：Editor-domain adapter** | `:editor-core:editor-runtime` 内有 3 个生产文件 + 1 个测试文件；依赖 Core，已实现领域 payload、typed topic、scope helpers、publish/collect/subscribe facade。真实 document/session producers 未接线；不是独立 `:flow-event:flow-event-editor` 模块，也未实现增量 Journal/resync。 |
+| P5 — 通用 Runtime | **未开始实现** | EditorEventHub 仅为 editor 专属 facade；通用 Hub/Domain/Scope lifecycle/recovery/monitoring 未落地；没有 `:flow-event:flow-event-runtime` include。 |
+| Testing / Benchmark / Diagnostics | **未开始实现** | 独立 Fake/contract test、benchmark、diagnostics modules 未纳入 Gradle。Core 内部已有测试源码，但当前 HEAD CI 尚未完成。 |
+| Legacy retirement | **未开始** | 旧三模块仍 include；业务调用点和注解索引仍存在。 |
 
 ### 13.2 当前 main 已确认的 Core 源码
 
-Core 包含 `api`、`model`、`scope`、`stream`、`delivery`、`dispatch`、`subscription`、`error`、`util`、`internal` 十个源码层。已实现的源码契约包括强类型 Topic/schema、Envelope/Metadata/identity、Scope ancestry、分区 SharedFlow bus、Shared/State/Channel stream、投递策略配置、结构化 dispatch/error、托管订阅 Registry、EventValidation 与 cold Flow 扩展。
+Core 子树精确包含 43 个生产 Kotlin 文件、20 个测试 Kotlin 文件。生产层包括 `api`、`model`、`scope`、`stream`、`delivery`、`dispatch`、`subscription`、`error`、`util`、`internal`。现有实现覆盖 typed Topic/schema、Envelope/Metadata/identity、Scope ancestry、分区 SharedFlow bus、Shared/State/Channel streams、delivery policy、dispatch/error、managed subscription registry、validation 和 cold Flow extensions。
 
-这些内容只表示源码进入 main，不代表 API 已稳定、并发语义已完成验收或可供旧业务迁移。当前源文件数量和测试文件清单见第 7.1 节。
+源码存在只代表 SOURCE/TEST SOURCE，不代表编译、测试、并发保证或生产迁移验收通过。
 
 ### 13.3 当前阻塞与构建证据
 
-- Flow Event Core Verification #308（PR #620 head `15e1520b`，与合入的 Core 源码对应）在 `:flow-event:flow-event-core:compileKotlin` 失败，尚未进入测试执行：
+- Flow Event Core Verification #308（PR #620 head `15e1520b`）在 `:flow-event:flow-event-core:compileKotlin` 失败，尚未运行测试：
   - `InMemoryEventBus.kt:39`：`Unresolved reference 'onAwait'`。
   - `EventId.kt` 与 `EventIdentity.kt` 重复声明 `EventId`。
   - `EventSequence.kt` 与 `EventIdentity.kt` 重复声明 `EventSequence`。
-- 合入 main 后的 Flow Event Core Verification #309 被取消，不能视为通过。
-- 当前 `settings.gradle.kts` 第 213、215 行重复 include `:flow-event:flow-event-core`。需要单独清理重复声明；本轮仅记录，不改工程配置。
-- main 上的 Actions Core Validation #383 失败于 `:core:actions:compose:compileDebugAndroidTestKotlin`，缺少 `assertExists` / `assertDoesNotExist` 引用；APK Build #3313 失败于 `:editor-core:sora-editor:compileDebugKotlin`，涉及 `collection`、`IntSet`、资源 `R` 等 unresolved reference。这两项是仓库其他模块的构建问题，不应误记为 Flow Event Core 的测试结果。
+- 合并后的 Flow Event Core main push run #309 被取消，不能视为通过。
+- 当前精确 main HEAD 的 Flow Event Core Verification #322（run ID `48940781142`）与 Editor Core/Flow Event Validation #846（run ID `48940781220`）均失败于 `:flow-event:flow-event-core:compileKotlin`，报告 unresolved `onAwait` 与重复 `EventId` / `EventSequence`；两者均未进入测试执行。Build Android APK #3352（run ID `48940781165`）仍处于 in_progress。
+- `settings.gradle.kts` 仍重复 include `:flow-event:flow-event-core`（约第 197、199 行）。
+- 当前 HEAD 已有 #846 的复现证据，说明同一组 Core 编译阻塞仍存在；#322 的最终结论仍待完成。
 
-### 13.4 旧事件系统与迁移现状
+### 13.4 Editor adapter 的当前真实位置与边界
 
-- 旧模块仍在 `settings.gradle.kts`：`:event:eventbus`、`:event:eventbus-android`、`:event:eventbus-events`。
-- `core/app/build.gradle.kts` 仍依赖上述三个模块，并保留 `AppEventsIndex` 的 kapt 参数；`core/common` 和 `editor/impl` 也仍依赖旧 EventBus Android/events 模块。
-- 当前 main 的 GitHub 代码搜索仍命中 `IDEApplication`、`BaseIDEActivity`、`FileTreeFragment`、`DataFileTreeFragment`、`FileTreeActionHandler`、`BaseFileTreeAction`、`PreferenceManager`、`EditorEventDispatcher`、`IDEEditor`、`ProjectManagerImpl`、`InstallationResultReceiver` 等旧事件路径。
-- Sora Editor EventManager、ChatAI AppEventBus、ViewModel UI Effect Flow、构建/ADB/LSP 等专用流仍需按各自所有权和语义独立评估，不因引入 Core 而整体替换。
-- 不创建 18 个业务域空事件类，不开始批量迁移；先完成 P1 验收与 P0 调用点审计。
+- Editor 事件实现不是独立 Gradle project `:editor-core:editor-event`。main 只 include `:editor-core:editor-runtime`；Editor 事件源码位于 `editor-core/editor-runtime/src/main/kotlin/com/zerostudio/idea/editorcore/event/`。
+- 当前文件：`EditorDomainEvent.kt`、`EditorEventBus.kt`、`EditorEventHub.kt`；测试为 `editor-core/editor-runtime/src/test/kotlin/com/zerostudio/idea/editorcore/event/EditorEventHubTest.kt`。
+- `EditorDomainEvent.DocumentChanged` 要求 ranges 非空或显式 full replacement；事件携带 DocumentId/DocumentVersion/ranges，不保留 snapshot/text buffer/UI object。
+- `EditorEventHub` 通过 Flow Event 的 EventPublisher/EventSubscriber 和 Topic 使用共享 Core；自身只关闭 facade-local SubscriptionRegistry，不关闭共享 bus 或调用方 CoroutineScope。
+- Cursor/selection/viewport 仍由 `EditorSession.stateFlow` 提供，不重复转成离散广播事件。
+- 当前没有 document-model/editor-model 的真实 producer 接线。DocumentChanged 必须在 authoritative transaction 成功提交后发布；不能在 commit 前、锁内或使用 stale version 发布。
+- `editor-runtime` 聚合 editor-model/editor-event/editor-command/editor-input 逻辑；不要把它误记为新增独立 `:editor-core:editor-event` project。
 
-### 13.5 下一步顺序
+### 13.5 旧事件系统与迁移现状
 
-1. 修复 Core 编译阻塞：统一 `EventId` 与 `EventSequence` 的唯一声明位置，解决 `onAwait` 的正确 API/导入用法。
-2. 清理 `settings.gradle.kts` 中重复的 Core include，并触发 mainline Core Verification。
-3. 只有 `:flow-event:flow-event-core:test` 与 `:flow-event:flow-event-core:check` 在当前 mainline head 全部通过后，才继续并发关闭、Channel close/cancel/drain、多分区 tryPublish 部分接纳和长时压力测试。
-4. 完成 P0 本地全仓扫描、注解处理器/generated source 核验、生产者/订阅者逐调用点生命周期审查与构建基线。
-5. 设计并实现 Contracts；按 Settings、Project、File、FileTree 等已审计真实场景逐域推进，优先定义稳定 ID、payload、schema、scope 和 state/command/event 区别。
-6. 再实现 Android/Runtime 适配，随后实现 Editor 增量协议与 Journal。
-7. 每个阶段单独 PR；全部生产者/订阅者迁移、生成索引移除、全仓零引用且构建测试通过后，才删除旧 EventBus 三模块。
+- `settings.gradle.kts` 仍 include `:event:eventbus`、`:event:eventbus-android`、`:event:eventbus-events`，且 Core include 重复。
+- `:core:app` 仍依赖旧三模块并配置 `AppEventsIndex`；`:core:common` 仍 api 依赖旧 Android/events；`:core:projects` 仍 api 依赖旧 EventBus/events 并生成 `ProjectsApiEventsIndex`；`:utilities:preferences` 仍依赖旧 events；`:annotation:processors` 仍依赖旧 EventBus。
+- 当前 main Code Search 仍命中 `EventBus.getDefault`、`@Subscribe` 和 `AppEventsIndex`；具体生产者/订阅者命中清单见 `flow-event/audit/P0_EVENTBUS_AUDIT.md`。搜索结果不能替代本地完整扫描。
+- `editor/impl` 源目录/Gradle 文件仍可检索到旧引用，但该模块当前未出现在 `settings.gradle.kts` include 列表；应标记为未注册/历史来源，不与当前活动 Gradle project 依赖混为一谈。
+- Sora Editor EventManager、ChatAI AppEventBus、ViewModel UI Effect Flow、Gradle Tooling API、ADB/LSP/PTY 专用流按各自所有权评估，不按关键词全局替换。
+- 不创建 `flow-event-compat`，不批量创建空业务事件类；按真实调用点直接迁移。
+
+### 13.6 下一步顺序
+
+1. 先等待并分析当前 main #322 的 Core 编译/测试结果；若失败，按实际日志修复 `onAwait`、重复 EventId/Sequence 等阻塞项。
+2. 删除 `settings.gradle.kts` 重复 Core include；重新运行 Core Verification。
+3. 通过 `:flow-event:flow-event-core:test` 与 `:flow-event:flow-event-core:check` 后，补齐并发关闭、Channel close/cancel/drain、多分区 tryPublish 和长时压力验收。
+4. 完成 P0 本地全仓扫描、annotation processor/generated source 核验、逐调用点生命周期矩阵。
+5. 完成 Editor adapter 的真实 producer 接线：定位 document transaction owner，在成功 commit 后发布 DocumentChanged；补充 commit ordering、version monotonicity、cancel/close race 测试。
+6. 按审计后的真实使用优先实现 Contracts 与 Android Lifecycle adapter；不先创建无调用者的空模块。
+7. 只有存在明确增量编辑需求时，再设计独立 editor stream/Journal/resync 模块；避免重复现有 EditorEventHub。
+8. 所有旧 EventBus producer/consumer 迁移并通过全仓构建测试后，移除旧模块和 annotation processor 引用。
+
+### 13.7 历史实施记录
+
+以下 delivery、error、util、admission 实施记录保留为开发历史。记录中的分支 head、CI run 和“最新”字样均为当时上下文，不代表当前 main 的验证状态；当前状态以本节 13.1–13.6 为准。
 
 ### 13.6 历史实施记录
 
 以下 delivery、error、util、admission 实施记录保留为 2026-12-12 合入前的开发历史。记录中的分支 head、CI run 和“最新”字样均为当时上下文，不代表当前 main 的验证状态；当前状态以本节 13.1–13.5 为准。
 
-本轮 P1 delivery 实施记录（2026-12-12；提交 6834a1ab、98c7322b、7c533fb0、302219f3、330bb992）：
+历史 P1 delivery 实施记录（2026-12-12；提交 6834a1ab、98c7322b、7c533fb0、302219f3、330bb992）：
 - 复核确认 DeliveryMode、OverflowPolicy、BackpressurePolicy、ReliabilityLevel、EventDeliveryOptions 已有独立类型，但此前 EventStreamFactory 未消费 EventDeliveryOptions，声明的策略尚未约束真实建流路径。
 - 已修改 `delivery/EventDeliveryOptions.kt`：STATE 配置严格要求 bufferCapacity=0、replay=1；StateFlow 的单一当前值语义不允许被误配成队列容量或历史回放。
 - 已修改 `stream/EventStreamFactory.kt`：为 shared/state/channel 增加 EventDeliveryOptions 创建入口；将容量与 replay 映射到对应 Flow 原语，并在 backend 不支持时明确拒绝 lossy overflow、非挂起背压、ORDERED/DURABLE/ACKNOWLEDGED/REPLAYABLE 等未实现保证。SharedFlow replay 明确只是进程内缓存，不是持久回放。
@@ -853,7 +862,7 @@ Core 包含 `api`、`model`、`scope`、`stream`、`delivery`、`dispatch`、`su
 - 已扩展 `stream/EventStreamFactoryTest.kt` 与 `internal/InMemoryEventBusTest.kt`：覆盖配置映射、STATE 容量边界、bus 满缓冲行为和不支持策略拒绝。
 - 当前实现仍不支持 lossy admission、ordered concurrent-producer contract、durable/ACK/replay。新增源码与测试尚未在当前 HEAD 的 pinned Gradle workflow 上验证，因此 P1 仍未验收。
 
-本轮 error 契约实施记录（提交 cec3dd4e、1989d62e、37e79cf5、3d814ed3、601e3957、fc71ba08、82bac3c8）：
+历史 error 契约实施记录（提交 cec3dd4e、1989d62e、37e79cf5、3d814ed3、601e3957、fc71ba08、82bac3c8）：
 - 新增 `error/SubscriberFailure.kt`：构建不可变、payload-free 的订阅失败上下文，保留 topicId、eventId、scopeId、来源、事件时间、失败时间和原始 Exception；不持有事件负载，避免诊断记录延长业务对象生命周期或泄露敏感负载。允许跨时钟来源时间偏差，不错误要求 failedAt 必须晚于 occurredAt。
 - 新增 `error/EventDeliveryException.kt`：提供异常式边界包装，保留原始 handler Exception 为 cause，并暴露 topic/event 稳定身份；明确它不是持久化 ACK 或其他消费者完成证明。
 - 新增 `error/EventErrorHandler.kt`：提供 suspend 函数式错误处理契约；不创建脱离结构化并发的后台任务，不隐式规定日志、重试或持久化策略。

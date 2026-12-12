@@ -6,7 +6,7 @@
 
 ## 1. 结论摘要
 
-当前事件系统并不只有 `event/` 下的三个模块。旧 EventBus 的实际使用横跨 `core/app`、`core/common`、`core/projects` 和 `editor/impl`，另外还存在自定义事件定义、注解处理器及生成索引。
+当前事件系统并不只有 `event/` 下的三个模块。旧 EventBus 的活动 Gradle 依赖与调用横跨 `core/app`、`core/common`、`core/projects`、`utilities/preferences` 和 annotation processor；`editor/impl` 旧目录仍有源码/Gradle 文件，但当前未被 settings include。另有自定义事件定义、注解处理器及生成索引。
 
 | 审计项 | 当前发现 |
 |---|---|
@@ -213,7 +213,8 @@
 
 ### 新增 / 重构
 
-- 新建 `event/flow-event`：自研 Flow Event 核心（Kotlin）。
+- `flow-event/flow-event-core`：自研 Flow Event 核心（Kotlin，已在 main，但编译验收仍待当前 CI）。
+- Editor-domain adapter 当前位于 `editor-core/editor-runtime`，不另建重复 bus。
 - 重构事件定义：将 `event/eventbus-events` 的有效领域事件迁移至新的事件包。
 - 迁移调用方：本文件第 4、5、6 节列出的所有发布者、订阅者和注册者。
 - 更新模块依赖：`core/app`、`core/common`、`core/projects`、`editor/impl`、注解处理配置及 Version Catalog / settings 配置。
@@ -254,3 +255,18 @@
 - 文件树重复事件的真实消费者范围。
 
 **最终方向：Flow Event 是唯一应用级事件总线；旧 EventBus 直接淘汰，不存在兼容桥。**
+
+
+## 12. 2026-12-12 latest main status refresh
+
+Latest audited main HEAD: `5f7c27b1cac06b3b918391f276a6c170f7d429f4`. The latest Editor Core source inventory baseline is `8a6ef752b95da1387a72390a54809f9dbc2ef4b5`; subsequent commits to the current main HEAD changed documentation only.
+
+- The three legacy modules remain included: `:event:eventbus`, `:event:eventbus-android`, `:event:eventbus-events`.
+- `:core:app` retains old dependencies and `AppEventsIndex`; `:core:common`, `:core:projects`, `:utilities:preferences` and `:annotation:processors` also retain old EventBus dependencies or processor configuration.
+- `:editor-core:editor-runtime` is the active consolidated Editor runtime project. It owns the current editor-domain adapter source under `src/main/kotlin/com/zerostudio/idea/editorcore/event/` and depends on `:flow-event:flow-event-core`. There is no separate `:editor-core:editor-event` Gradle project. `editor/impl` is not included by current settings and must be treated as an unregistered legacy source tree.
+- Flow Event Core contains 43 production Kotlin files and 20 test Kotlin files. Historical verification #308 failed at compileKotlin due unresolved `onAwait` and duplicate `EventId` / `EventSequence`; tests did not run. Post-merge run #309 was cancelled.
+- The Editor adapter has 3 production files and 1 test file. It delegates to the shared Core bus and does not create a second bus. No document/session producer wiring has been identified.
+- Current main HEAD Flow Event Core #322 and Editor Core/Flow Event #846 both failed at `:flow-event:flow-event-core:compileKotlin` with unresolved `onAwait` and duplicate `EventId` / `EventSequence`; tests did not run. APK #3352 is in progress. No successful exact-head validation is recorded.
+- `settings.gradle.kts` still contains two includes for `:flow-event:flow-event-core`.
+- The migration policy is direct migration without a Greenrobot compatibility bridge. The old modules remain only until active callers and generated-index dependencies are migrated and validated.
+

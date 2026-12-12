@@ -1,5 +1,5 @@
 > **AUTHORITATIVE MAIN UPDATE — 2026-12-12**  
-> 当前 main HEAD 审计与 11 模块物理源码清单见 [MAIN_BRANCH_SOURCE_AUDIT_2026-12-12.md](../docs/Development-Plan/editor/MAIN_BRANCH_SOURCE_AUDIT_2026-12-12.md)。当前 main 已完成 27→11 的源码/Gradle 模块收敛；本文下方早期 27/18 模块统计、迁移分支名称和旧 HEAD 均为历史记录，不得当作当前布局。当前 11 模块的生产/测试文件数及真实路径以审计文档为准。当前 exact-head Actions Core Validation #398 正在运行、APK Build #3342 等待中；不得标记 BUILD/UNIT_TEST/DEVICE/PERF 已通过。
+> 当前 main HEAD 审计与 11 模块物理源码清单见 [MAIN_BRANCH_SOURCE_AUDIT_2026-12-12.md](../docs/Development-Plan/editor/MAIN_BRANCH_SOURCE_AUDIT_2026-12-12.md)。当前 main 已完成 27→11 的源码/Gradle 模块收敛；本文下方早期 27/18 模块统计、迁移分支名称和旧 HEAD 均为历史记录，不得当作当前布局。当前 11 模块的生产/测试文件数及真实路径以审计文档为准。当前 main HEAD `5f7c27b1` 的 Flow Event Core #322 与 Editor Core/Flow Event #846 均已在 `:flow-event:flow-event-core:compileKotlin` 失败，APK Build #3352 正在运行；不得标记 BUILD/UNIT_TEST/DEVICE/PERF 已通过。
 
 ## Module consolidation update — 2026-12-12
 
@@ -141,14 +141,14 @@ Tests added:
 
 ## Main branch audit update — 2026-12-12
 
-**Audited HEAD:** `170c0cd5bfb203c3b1b6d94b75452a0d60ba0da7`.
+**Historical audited HEAD:** `170c0cd5bfb203c3b1b6d94b75452a0d60ba0da7`.
 
 The main branch now contains the merged document-model and editor-event increments; historical branch-only wording in earlier sections must not be used to infer current main contents.
 
 | Module | Current source inventory | Current assessment |
 |---|---|---|
 | `:editor-core:document-model` | 5 production Kotlin files + 5 test Kotlin files | SOURCE / TEST SOURCE; owner migration and public facade wiring pending |
-| `:editor-core:editor-event` | 3 production Kotlin files + 1 test Kotlin file | SOURCE / TEST SOURCE; document/session producers pending |
+| `:editor-core:editor-runtime` (editor-event component) | 3 production Kotlin files + 1 test Kotlin file under `src/{main,test}/.../editorcore/event/` | SOURCE / TEST SOURCE; adapter present, document/session producers pending; not a standalone Gradle module |
 | `:editor-core:document-storage` | Piece Tree buffer/snapshot/index, PieceTreeEditorDocument owner and fragment server remain | Existing authoritative storage; owner and fragment migration pending |
 | `:editor-core:document-paging` | PieceTreePageCache + unit test | Partial cache implementation; fragment lease consolidation pending |
 | `:editor-core:paged-document-engine` | state model/state machine + unit test | State foundation only; request orchestration not WIRED |
@@ -164,3 +164,16 @@ The main branch now contains the merged document-model and editor-event incremen
 ### Remaining acceptance
 
 No 100 MiB end-to-end device/performance evidence is present. Do not mark the editor production-ready until the public document owner, page lease ownership, event producer path, streaming byte-preserving I/O, native Compose input/rendering, exact-head tests and device benchmarks are complete.
+
+
+## Main branch re-audit — 2026-12-12
+
+**Latest main HEAD:** `5f7c27b1cac06b3b918391f276a6c170f7d429f4`. The Editor Core physical source inventory baseline is `8a6ef752b95da1387a72390a54809f9dbc2ef4b5`; ten subsequent main commits changed documentation only.
+
+- The editor-event adapter is physically owned by `:editor-core:editor-runtime`; `:editor-core:editor-event` is not a registered standalone Gradle project.
+- Actual production files: `EditorDomainEvent.kt`, `EditorEventBus.kt`, `EditorEventHub.kt`; actual test file: `EditorEventHubTest.kt`, all under `editor-core/editor-runtime/src/`.
+- The adapter depends on the shared `:flow-event:flow-event-core`; no second bus is introduced.
+- Document/session producer wiring remains pending. DocumentChanged must be emitted only after the authoritative document transaction commits.
+- Current main Flow Event Core #322 and Editor Core/Flow Event #846 both failed at `:flow-event:flow-event-core:compileKotlin` with unresolved `onAwait` and duplicate `EventId` / `EventSequence`; tests did not run. Build Android APK #3352 is in progress. No exact-head Editor Runtime build/test success is recorded.
+- Earlier #383/#3313 failures and #398/#3342 run states belong to earlier HEADs and are historical, not the latest HEAD result.
+

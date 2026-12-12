@@ -2,7 +2,7 @@
 
 > **范围限定：仅覆盖 `:editor-core:editor-api`。**
 >
-> 历史审计基线：分支 `feat/sora-codeeditor-compose-api`、head `76069b3c362a55d762d6555056c219448fc6fa7d`。当前公共 API 源码请以 main HEAD `170c0cd5bfb203c3b1b6d94b75452a0d60ba0da7` 的 Git Tree 为准。
+> 历史审计基线：分支 `feat/sora-codeeditor-compose-api`、head `76069b3c362a55d762d6555056c219448fc6fa7d`。当前公共 API 源码请以 main HEAD `5f7c27b1cac06b3b918391f276a6c170f7d429f4` 的 Git Tree 为准。
 >
 > 本文不是整个 `editor-core` 的开发路线。它只规划本模块对外公共契约的正确性、完整性、稳定性、兼容性、文档和测试。其他模块中的实现工作不在本地图内；只有当它暴露出本模块契约缺失或不明确时，才记录对应 API 事项。
 
@@ -319,7 +319,7 @@ Contract tests cover caller-owned collection mutation, mutation through forced m
 
 本文件仍然只覆盖 `:editor-core:editor-api` 的公共契约，不是整个 Editor Core 的开发路线。历史分支/旧 SHA 只表示当时的审计基线，不表示当前开发分支。
 
-在 main HEAD `170c0cd5bfb203c3b1b6d94b75452a0d60ba0da7`：
+在历史 main HEAD `170c0cd5bfb203c3b1b6d94b75452a0d60ba0da7`：
 
 - editor-api 的生产契约和测试源码已经存在；这些仍属于 CONTRACT / TEST SOURCE，不能据此宣称 document-model、editor-input、editor-command、Compose renderer 或 language provider 已完成。
 - document-model 已有独立实现模块，但它的 transaction coordinator 尚未接管公共 EditorDocument owner。
@@ -328,3 +328,9 @@ Contract tests cover caller-owned collection mutation, mutation through forced m
 - 当前 exact-head Actions Core Validation #383 失败于 Compose renderer/instrumentation test source 编译（`assertDoesNotExist` unresolved）。因此本模块相关 BUILD/UNIT_TEST 不能仅凭历史测试源码标记通过。
 
 完整模块进度与依赖顺序以 [Editor Core 全面开发计划](EDITOR_CORE_COMPREHENSIVE_DEVELOPMENT_PLAN.md) 和 [全面源码地图](EDITOR_CORE_COMPREHENSIVE_SOURCE_FILE_MAP.md) 为准。
+
+
+## Latest main validation note — 2026-12-12
+
+Latest main HEAD is `5f7c27b1cac06b3b918391f276a6c170f7d429f4`; its production source baseline is `8a6ef752b95da1387a72390a54809f9dbc2ef4b5`. Flow Event Core Verification #322 and Editor Core/Flow Event Validation #846 both failed during `:flow-event:flow-event-core:compileKotlin` (unresolved `onAwait`, duplicate `EventId` and `EventSequence`); tests did not run. Build Android APK #3352 is in progress. The Editor Runtime task did not reach its own compile/test phase; no successful exact-head editor-api/Editor Runtime validation is recorded. The editor-domain Flow adapter is owned by `:editor-core:editor-runtime`, not a standalone `:editor-core:editor-event` project.
+
