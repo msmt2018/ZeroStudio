@@ -1,10 +1,10 @@
 # editor-event P1 implementation status
 
-> Branch: `feat/editor-event-p1-typed-flow-runtime`
+> Main status: merged via PR #617 and follow-up PR #620; audited at HEAD `170c0cd5bfb203c3b1b6d94b75452a0d60ba0da7`
 > Flow Event dependency: `:flow-event:flow-event-core`
 > State: SOURCE / TEST SOURCE. BUILD and UNIT_TEST are not yet verified.
 
-## Production implementation
+## Main branch status\n\nThe editor-event P1 adapter is present on `main`: 3 production Kotlin files and 1 test Kotlin file. The module is no longer a scaffold. Source presence does not mean producers are wired or tests have passed.\n\n## Production implementation
 
 - `EditorDomainEvent.kt`: validated committed-document and session-lifecycle payloads implementing the shared Flow Event `Event` marker. Event identity, sequence and envelope metadata are not duplicated here.
 - `EditorEventBus.kt`: editor-facing API for publishing, scoped Flow collection and managed subscription handles. Its public delivery types come from flow-event-core.
@@ -36,3 +36,12 @@ No Gradle build or unit test execution has been completed on this exact branch h
 - `:editor-core:editor-event:testDebugUnitTest`
 
 Do not label BUILD or UNIT_TEST passed until exact-head workflow evidence exists.
+
+
+## Main integration audit — 2026-12-12
+
+- `:flow-event:flow-event-core` owns generic typed delivery, envelope, scope, sequence, bounded backpressure and managed subscriber mechanics.
+- `:editor-core:editor-event` owns editor-domain payloads and the adapter only; do not add a second SharedFlow bus.
+- No document-model/editor-model runtime producer is wired yet. DocumentChanged must be published only after a successful authoritative commit.
+- `EditorSession.stateFlow` remains the canonical current-state stream for cursor/selection/viewport; do not duplicate it as discrete events.
+- Targeted `:flow-event:flow-event-core:test`, `:flow-event:flow-event-core:check`, `:editor-core:editor-event:compileDebugKotlin` and `:editor-core:editor-event:testDebugUnitTest` remain required. No exact-head success is recorded.
