@@ -89,14 +89,14 @@ class TabExpansionMapTest {
 
   @Test
   fun rejectsExpansionThatExceedsTheWindowBudget() {
+    val source = "\t".repeat(17)
+    val expansions = (0 until source.length).associateWith {
+      TabExpansionMap.MAX_SPACES_PER_TAB
+    }
     assertThrows(IllegalArgumentException::class.java) {
-      TabExpansionMap.create(
-        sourceText = "\t",
-        spacesByTabOffset = mapOf(0 to TabExpansionMap.MAX_SPACES_PER_TAB),
-      )
+      TabExpansionMap.create(source, expansions)
     }
   }
-
   @Test
   fun rejectsOffsetsOutsideEitherCoordinateSpace() {
     val mapping = TabExpansionMap.create("a\tb", mapOf(1 to 2))
