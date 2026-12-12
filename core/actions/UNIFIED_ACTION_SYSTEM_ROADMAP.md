@@ -42,7 +42,7 @@
 | Phase 5 — Navigation | **Core 契约已实现；Host 迁移未完成** | Destination/Registry/ScreenNavigator 等 JVM Core 已存在；Activity/Fragment/View/Compose/Dialog/Sheet Host adapters、实际页面迁移与恢复回归未完成。 |
 | Phase 6 — Presentation Tokens | **Token Core 已实现；完整验收未完成** | Renderer-neutral Material 3 tokens/resolver 已存在；主题/样式覆盖与各窗口、RTL、fontScale、高对比验证未完成。 |
 | Phase 7 — Compose Renderer | **基础组件与 9 个菜单模板已实现；阶段未完成** | 已有 Theme、Toolbar、Dropdown、Selection Toolbar、Rail、Palette、Dialog、BottomSheet、Material/Action/Template Catalog；Standard Dropdown、Grouped Menu、Checkbox Menu、Radio Menu、Nested Menu、IconText Menu，以及 Editor/File Tree/Tab 三种目标上下文菜单模板已有正式入口和 instrumentation 测试源码；IconText 读取 Core Shortcut 契约并按平台格式化主快捷键。其他模板族、Gallery、Drawer、平台键事件到 ActionDispatcher 的宿主分派、Tooltip/Progress 和完整 UI/无障碍验收仍未完成。 |
-| Phase 8 — Feature Migration | **业务迁移未开始验收** | Core Editor Clipboard Provider 源码存在，但没有接入当前有效 Editor Host；历史 Editor Host 已废弃并排除在开发范围外。旧 Actions 调用链仍待迁移，其他 Feature Provider 尚未迁移。 |
+| Phase 8 — Feature Migration | **Editor 基础 Provider 源码推进中；业务迁移未验收** | Core 已有 Clipboard 与 Selection Provider 契约及 JVM 测试源码；Selection Provider 本轮新增。尚无已确认的当前有效 Editor Host 完成接入，旧 Actions 调用链仍待直接迁移，其他 Feature Provider 尚未迁移。 |
 | Phase 9 — Legacy Retirement | **未开始** | 旧 ActionItem/ActionData/ActionsRegistry/Menu 及调用方仍存在；不得标记完成。 |
 | Phase 10 — Hardening | **未开始** | 尚无可复现的完整压力、恢复、内存、设备与性能基准报告。 |
 
@@ -312,14 +312,15 @@
 
 ### Phase 8 — Feature Provider 迁移状态
 
-Core 中存在 `EditorTextClipboardActionProvider` 及其 JVM 测试源码，覆盖 Copy/Cut/Paste 的 ActionDefinition、Handler、Context 能力判断和注入式 Gateway 契约。这只证明 Core Provider 代码已存在，不代表编辑器业务迁移已完成。
+Core 中现有 `EditorTextClipboardActionProvider`（Copy/Cut/Paste）和本轮新增的 `EditorSelectionActionProvider`（Select All/Clear Selection），均采用不可变 ActionDefinition、Context revision、能力快照与注入式 Gateway；Selection Provider 配套 JVM 测试源码已添加，待当前 HEAD 的 CI 执行。这些源码只代表 Provider 层推进，不代表编辑器业务迁移已完成。
 
 - 当前没有已确认、仍在使用的 Editor Host 可以承接该 Gateway；已废弃的历史 Editor Host 不属于当前开发目标，不得继续向其增加 Runtime、UI 或适配代码。
 - `DispatchedActionSelectionToolbar` 是 Compose Renderer 的通用 StateFlow/回调绑定组件；其存在不代表它已接入实际 Editor 页面。
+- 本轮未修改已废弃的 `editor/impl`，未新增旧 Actions 兼容层；Selection Provider 仅依赖 Core 的 `ActionContext` 和宿主 Gateway。
 - 旧 Copy/Cut/Paste Actions、旧注册点和调用方仍需在确认当前有效 Editor Host 后，直接迁移到新 Provider/Dispatcher/Renderer，并在新链路通过回归后删除旧源码。
 - 不得为旧 Actions 新建 Adapter、Facade 或兼容桥；不得把旧 ActionData/BaseEditorAction 包装进 Gateway。
 
-**阶段判定：** Phase 8 的业务迁移尚未进入可验收状态。Core Provider 作为已存在的代码资产单独记录，不将其计为完成的 Feature Migration。
+**阶段判定：** Phase 8 的 Editor 基础动作已推进到 Core Provider 源码层，但业务迁移仍未进入可验收状态。没有实际 Editor Host 接入、旧调用方迁移和端到端回归证据，不得将其计为完成的 Feature Migration。
 
 ### 尚未完成阶段及边界
 
