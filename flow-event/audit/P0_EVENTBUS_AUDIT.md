@@ -1,6 +1,6 @@
 # P0 — 旧事件系统与现有事件流审计
 
-> 审计基线：`main` HEAD `c37d5a7af99b0a9f47a031bb46d8914cd07b8c2e`（2026-12-12）；Flow Event 代码搜索与配置检查采集于其父提交 `170c0cd5bfb203c3b1b6d94b75452a0d60ba0da7`
+> 审计基线：`main` HEAD `5f7c27b1cac06b3b918391f276a6c170f7d429f4`（2026-12-12）；生产源码基线 `8a6ef752b95da1387a72390a54809f9dbc2ef4b5`，之后 10 个提交仅修改文档。
 > 历史审计分支：`feat/flow-event-p0-audit`
 > 状态：GitHub 索引层面的初步源码盘点已刷新；全仓本地静态扫描、生成源码/注解处理器核验、构建验证和逐调用点生命周期核验仍待完成，P0 未关闭。
 > 本文只记录仓库当前源码证据，不把规划中的 18 个业务域误认为现有代码已经实现。
@@ -303,4 +303,52 @@ main 上的 `EventBus.getDefault` 搜索仍命中以下生产代码：`BaseIDEAc
 3. 对每个生产者/订阅者记录发布频率、线程模式、注册与注销时机、异常语义、负载对象所有权；重点验证 Fragment view 生命周期、Editor attach/detach/release、Application 进程级订阅和 ProjectManager 生命周期。
 4. 在旧系统仍存在时建立可复现的构建与测试基线；不能以 Flow Event Core 源码合入替代旧系统审计。
 5. Sora Editor EventManager、ChatAI AppEventBus、ViewModel UI Effect Flow、Gradle Tooling API、ADB/LSP/PTY 等专用事件/流继续逐项判断，不做按关键词的整体迁移。
+
+
+
+## 5. 2026-12-12 latest main re-audit
+
+本节以 main HEAD `5f7c27b1cac06b3b918391f276a6c170f7d429f4` 为文档/配置核对基线；生产源码最后一次独立盘点基准为 `8a6ef752b95da1387a72390a54809f9dbc2ef4b5`，其后 10 个提交均为文档更新，未改变 Flow Event 与 Editor Runtime 生产源码。Flow Event Core 子树包含 43 个生产 Kotlin 文件和 20 个测试 Kotlin 文件。全仓递归 Tree API 返回 truncated，GitHub Code Search 也受索引限制；本节不替代本地 exhaustive scan。
+
+### 5.1 当前 Gradle 模块与依赖
+
+- `settings.gradle.kts` include 旧模块 `:event:eventbus`、`:event:eventbus-android`、`:event:eventbus-events`。
+- 同一 settings 文件仍重复 include `:flow-event:flow-event-core`（约第 197、199 行）。
+- `:core:app` 仍依赖旧三模块并保留 `AppEventsIndex` KAPT 参数。
+- `:core:common` 仍 api 依赖 `eventbus-android` 和 `eventbus-events`。
+- `:core:projects` 仍 api 依赖 `eventbus` 和 `eventbus-events`，并配置 `ProjectsApiEventsIndex`。
+- `:utilities:preferences` 仍依赖 `eventbus-events`；`:annotation:processors` 仍依赖旧 `eventbus`。
+- `:editor-core:editor-runtime` api 依赖 `:flow-event:flow-event-core`；Editor event adapter 位于该模块，不存在单独的 `:editor-core:editor-event` include。
+- `editor/impl` 目录及其 Gradle 文件仍可能包含旧引用，但该模块不在当前 settings include 列表中；其源码命中应单独标为未注册/历史来源。
+
+### 5.2 当前旧 API 搜索证据
+
+当前 main 的 GitHub Code Search（审计时刻）：
+- `EventBus.getDefault`：23 个结果，包含文档/审计与生产源码。
+- `@Subscribe`：16 个结果，包含业务订阅者和框架/处理器源码。
+- `AppEventsIndex`：4 个结果。
+
+可确认的生产源码命中包括 `BaseIDEActivity`、`IDEApplication`、`FileTreeFragment`、`DataFileTreeFragment`、`FileTreeActionHandler`、`InstallationResultReceiver`、`PreferenceManager`、`IDEEditor`、`EditorEventDispatcher`、`ProjectManagerImpl` 等。搜索结果可能含重复或非活动模块；不能将其直接等同于活跃 Gradle 调用点总数。
+
+### 5.3 Flow Event 与 Editor adapter 状态
+
+- Core 有 43 个生产文件和 20 个测试文件；Core 级源码尚未取得成功构建/测试证据。
+- Editor-domain adapter 有 `EditorDomainEvent.kt`、`EditorEventBus.kt`、`EditorEventHub.kt` 和 `EditorEventHubTest.kt`，均位于 `:editor-core:editor-runtime` 的 source tree。
+- Editor adapter 复用 Flow Event Core，不创建第二个 SharedFlow bus；真实 document/session producer 尚未接线。
+- `EditorSession.stateFlow` 继续作为 cursor/selection/viewport 的 canonical state stream；离散 DocumentChanged 事件只在 authoritative transaction commit 后发布。
+
+### 5.4 最新构建证据
+
+- 历史 Flow Event Core Verification #308 在 `:flow-event:flow-event-core:compileKotlin` 失败，错误为 unresolved `onAwait`、重复声明 `EventId` 和重复声明 `EventSequence`；测试未运行。
+- 合并后的 Flow Event Core main push run #309 被取消。
+- 当前 main HEAD 的 Flow Event Core Verification #322（run ID `48940781142`）与 Editor Core/Flow Event Validation #846（run ID `48940781220`）处于 in_progress；Build Android APK #3352（run ID `48940781165`）处于 pending。审计时刻没有任何一个可以记为成功。
+- 因此 Core 和 Editor Runtime 的 BUILD/UNIT_TEST 仍为待验证状态；待当前 run 完成后更新本节。
+
+### 5.5 P0 关闭前仍需完成
+
+1. 在完整 checkout 运行本地 exhaustive search，并区分活动 Gradle 模块、未注册旧目录、第三方/归档源码、文档。
+2. 核对 `AppEventsIndex`、`ProjectsApiEventsIndex`、`EditorEventsIndex` 的生成来源、processor 和注册入口。
+3. 对活动生产者/订阅者补齐线程、payload ownership、生命周期、重复注册和取消测试。
+4. 复核 `editor-core:editor-runtime` adapter 的真实 producer wiring 与 transaction commit 时序；不要将 adapter source 存在误报为端到端迁移。
+5. 完成可复现的 Gradle compile/test 基线后，才能制定旧三模块删除窗口。
 
