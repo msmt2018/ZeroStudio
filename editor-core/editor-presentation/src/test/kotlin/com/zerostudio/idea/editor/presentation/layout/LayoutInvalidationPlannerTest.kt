@@ -63,7 +63,8 @@ class LayoutInvalidationPlannerTest {
   fun insertionAtViewportEndIsConservativelyInvalidated() {
     val plan = planner.plan(snapshot(), DocumentVersion(2), listOf(range(500, 500)))
     assertTrue(plan.requiresLayout)
-    assertEquals(range(500, 500), plan.invalidatedRange)
+    assertEquals(range(100, 500), plan.invalidatedRange)
+    assertEquals(LayoutInvalidationReason.CHANGE_AT_VIEWPORT_END, plan.reason)
   }
 
   @Test
