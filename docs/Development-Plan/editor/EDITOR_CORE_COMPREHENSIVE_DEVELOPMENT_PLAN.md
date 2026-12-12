@@ -535,3 +535,18 @@ Add/maintain `EDITOR_SUBSYSTEM_CONSISTENCY_PROTOCOL.md` (version/coordinate/edit
 - Request overlay collections are defensively copied before suspension. Frame publication is fenced by request generation and the frame generation gate; only the newest attached request can publish.
 - JVM tests cover initial publication, strictly-after-viewport geometry reuse, in-viewport invalidation, constraint changes, superseding cancellation, detach/reset and foreign-document layout rejection.
 - Scope boundary: this establishes the request-to-frame coordinator only. A complete host still must supply visible-range/scroll-anchor policy, document-change subscriptions, viewport prefetch/restoration, selection/decoration/widget state, and Android lifecycle binding. BUILD, UNIT_TEST, INSTRUMENTED, DEVICE and PERF remain separate acceptance gates until exact-head CI/device evidence exists.
+
+
+#### 15.4.13 Reuse policy for `docs/Development-Plan/editor/core` reference sources
+
+The renderer implementation must directly study and port the production algorithms from the checked-in `core/editor` reference tree where they fit the current architecture. The port is algorithm-level reuse, not a wholesale Android View dependency:
+
+- **Frame scheduling:** port `FrameBudget`'s elapsed-time accounting, first-work progress guarantee and deferred-work signal. Connect deferral to `EditorDrawScheduler` so remaining work requests a later frame.
+- **No visual flicker:** port `RowCache`'s five-state row lifecycle and action selection. Existing styled content must remain visible while replacement styles are unavailable; edited text is urgent, style-only refresh can wait. Adapt row identity to Long logical lines, document versions and edit transforms.
+- **Visible row rendering:** port `TextRenderer`'s single visible-row traversal, bounded per-row recording reuse and direct-draw fallback. Android `RenderNode` is a reference implementation detail; the Compose production path must use Compose-supported layer/draw caching and retain the current bounded `TextMeasurer` path.
+- **Style segmentation:** port `StyledTextPainter`'s style-boundary run segmentation while keeping draw inputs immutable and avoiding shared mutable Paint state.
+- **Gutter/layout consistency:** port `Gutter` and `LineStyler`'s shared geometry/readiness rules. Gutter and line numbers remain in the same viewport frame; syntax style readiness is tied to exact document/grammar revisions.
+- **Layout lifecycle:** reuse `LayoutCoordinator`'s cancellation and atomic replacement principles. Unlike its whole-buffer mutable layout, the new engine lays out immutable version-pinned snapshots; edits are not blocked by background viewport layout.
+- **Piece Tree:** use `core/piecetable` as the implementation reference for storage semantics only. The existing `:editor-core:document-engine` remains the sole Piece Tree owner. Renderer code must use bounded `DocumentSnapshot` reads and must not add another Piece Tree, fork or full-text String.
+
+This reference mapping is a development constraint for subsequent renderer batches. It does not claim these components have already been ported; the production source inventory and acceptance gates remain authoritative.

@@ -1032,3 +1032,21 @@ Supporting docs planned: EDITOR_ENGINE_MASTER_PLAN.md, EDITOR_SUBSYSTEM_CONSISTE
 - `EditorViewportFrameRequest` defensively snapshots all overlay and marker collections before any suspending work. The supplied `DocumentSnapshot` remains caller-owned and must remain open until `render` returns.
 - NEW JVM test source: `editor-core/editor-presentation/src/test/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorViewportFrameCoordinatorTest.kt`. Coverage includes initial layout/publication, safe post-viewport geometry reuse, in-viewport edit invalidation, constraint invalidation, superseding cancellation, detach/reset and foreign-document layout rejection.
 - This is the first concrete viewport-to-frame coordinator, not completion of viewport/session integration. Scroll-anchor calculation, visible-range calculation, scroll-controller/prefetch, state restoration, document-change subscription wiring and Android device/performance validation remain open.
+
+
+#### A6.6 Reusable source implementation traceability — `docs/Development-Plan/editor/core`
+
+The checked-in reference sources are implementation references, not a second runtime module. Port their proven algorithms and state transitions into the active `:editor-core:editor-presentation` architecture; preserve their license headers and record any required attribution when code is actually ported.
+
+| Reference source | Reusable production behavior | Required adaptation in editor-presentation |
+|---|---|---|
+| `core/editor/.../render/FrameBudget.kt` | Per-frame elapsed-time budget, guaranteed first unit of work, deferred-work signal | Integrate with `EditorDrawScheduler`; deferred work must re-arm a later frame and never replace already-visible styled text with a plain frame |
+| `core/editor/.../render/RowCache.kt` | NEW/PLAIN/CURRENT/STALE_STYLES/STALE_TEXT state machine; distinguish record, urgent re-record and deferred restyle; reuse row recordings when rows shift | Use Long logical-line/version-aware identities and document edit transforms; retain bounded cache state only, not document snapshots or a duplicate text buffer |
+| `core/editor/.../render/TextRenderer.kt` | One visible-row traversal; cached row replay versus direct draw fallback; keep expensive styling out of scroll hot path | Replace Android View/Canvas RenderNode ownership with supported Compose drawing/layer primitives and the existing TextMeasurer pipeline; retain bounded long-row fallback |
+| `core/editor/.../render/StyledTextPainter.kt` | Split text by style boundaries and paint only the required styled runs; isolate mutable paint state | Resolve immutable Compose TextStyle/TextPaint payloads per run; no shared mutable Paint in concurrent layout/draw work |
+| `core/editor/.../render/Gutter.kt`, `LineStyler.kt` | Gutter metrics and line-number rendering; readiness-aware styling | Keep gutter geometry in the same viewport/layout coordinate system; syntax readiness is version-bound and must not flicker |
+| `core/editor/.../layout/LayoutCoordinator.kt` | Supersede obsolete background relayouts and publish a complete replacement layout atomically | Use coroutine cancellation, immutable snapshots and request/document generation fencing; do not block document edits behind a whole-document relayout lock |
+| `core/editor/.../layout/TextLayout.kt`, `TextMetrics.kt`, `TabStops.kt`, `UnwrappedLayout.kt`, `WordwrapLayout.kt`, `FoldedLayout.kt` | Logical/visual row mapping, line metrics, tab stops, wrapping and folded-row semantics | Preserve the current UTF-8 Long public coordinate contract and reuse current `TextLayoutEngine` / `EditorLayoutSnapshot` rather than adding a second layout model |
+| `core/piecetable/.../pieceTreeTextBuffer.kt`, `pieceTreeSnapshot.kt`, `pieceTreeTextBufferBuilder.kt`, `textSlice.kt` | Piece Tree balancing/edit/snapshot/slice-backed history implementation reference | Piece Tree remains owned by `document-engine`; presentation reads only `DocumentSnapshot` and must never fork or copy the Piece Tree |
+
+The source map remains the current module/path authority. The reference tree is not included as a Gradle dependency and its Android View implementation is not copied wholesale into the Compose renderer.
