@@ -23,7 +23,8 @@ Implement `ActionIconContent` in the host application. Resolve Core `ActionIcon.
 
 - Theme: `ActionTheme`
 - Buttons: `ActionButton`, `ActionIconButton`
-- Lists and menu rows: `ActionListItem`, `ActionMenuItem`, `ActionCheckboxMenuItem`, `ActionRadioMenuItem`
+- Lists and menu rows: `ActionListItem`, `ActionMenuItem`, `ActionCheckboxMenuItem`, `ActionRadioMenuItem`, `ActionSwitchMenuItem`
+- Selection controls: `ActionSegmentedControl`, `ActionChip`
 - Surfaces: `ActionToolbar`, `ActionSelectionToolbar`, `ActionOverflowMenu`, `ActionDropdownMenu`, `ActionContextMenu`, `ActionNavigationBar`, `ActionNavigationRail`, `ActionNavigationDrawer`, `ActionCommandPalette`, `ActionDialog`, `ActionConfirmationDialog`, `ActionBottomSheet`
 
 All components consume resolved Core snapshots and remain stateless with respect to business behavior. Host-owned presentation state (expanded, selected navigation destination, DrawerState, sheet state, focus and pointer coordinates) is passed or hoisted explicitly. ActionNavigationDrawer supports modal, dismissible and permanent Material 3 layouts; the host selects the mode from its window-size policy and decides whether to close the drawer after navigation.
@@ -50,3 +51,12 @@ Core shortcut bindings use immutable `Shortcut` sequences and explicit hierarchi
 ## Validation
 
 The Actions Core workflow runs JVM Core tests/checks, assembles this Android library and compiles its Android instrumentation test sources. UI behavior still requires emulator instrumentation and accessibility/device-matrix validation before Phase 7 is accepted.
+
+
+## Action-aware selection controls
+
+- `ActionSwitchMenuItem` is a boolean menu row. It reads `ActionState.checked`, exposes Switch role/toggleable semantics and dispatches through the same host callback as other menu rows. It never mutates the switch value locally.
+- `ActionSegmentedControl` renders a single `ActionGroupId` using Material 3 `SingleChoiceSegmentedButtonRow`. It rejects mixed groups, duplicate action/node IDs, and any visible set that does not contain exactly one checked option.
+- `ActionChip` renders a Material 3 `FilterChip` from immutable resolved state. It supports checked, disabled, loading, badge and host-resolved icon presentation. Indeterminate state is rejected because FilterChip has binary selection semantics.
+- `ActionToolbar` routes CHIP nodes to `ActionChip`; segmented controls are rendered as a dedicated grouped component rather than splitting a single-choice group into unrelated toolbar buttons.
+- The host remains authoritative for selection mutation, task ownership, Action dispatch and snapshot replacement.
