@@ -178,7 +178,6 @@ include(
     ":editor-core:document-io",
     ":editor-core:document-model",
     ":editor-core:document-paging",
-    ":editor-core:paged-document-engine",
     ":editor-core:document-recovery",
     ":editor-core:document-storage",
     ":editor-core:editor-analysis",
@@ -200,6 +199,7 @@ include(
     ":editor-core:editor-search",
     ":editor-core:editor-treesitter",
     ":editor-core:editor-viewport",
+    ":editor-core:paged-document-engine",
     ":editor-core:piecetable",
     ":editor-core:sora-editor",
 
