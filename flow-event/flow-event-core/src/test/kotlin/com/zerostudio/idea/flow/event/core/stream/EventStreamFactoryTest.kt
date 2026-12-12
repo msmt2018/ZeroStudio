@@ -20,7 +20,7 @@ class EventStreamFactoryTest {
 
     assertEquals(1, state.value)
     assertEquals(1, state.getAndUpdate { it + 1 })
-    assertEquals(2, state.updateAndGet { it + 1 })
+    assertEquals(3, state.updateAndGet { it + 1 })
     assertFalse(state.compareAndSet(expect = 1, update = 10))
     assertTrue(state.compareAndSet(expect = 3, update = 4))
     state.set(5)
