@@ -46,4 +46,4 @@ fun Modifier.actionShortcutInvoker(
         }
     },
     sequenceTimeoutMillis = sequenceTimeoutMillis,
-}
+)
