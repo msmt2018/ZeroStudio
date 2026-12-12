@@ -17,14 +17,15 @@ import com.zerostudio.idea.actions.core.shortcut.ShortcutRegistrationResult
 import com.zerostudio.idea.actions.core.shortcut.ShortcutRegistry
 import com.zerostudio.idea.actions.core.state.ActionState
 import com.zerostudio.idea.actions.core.state.ActionStateKey
+import com.zerostudio.idea.actions.core.state.ActionStateSnapshot
 import com.zerostudio.idea.actions.core.state.DefaultActionStateStore
 import com.zerostudio.idea.actions.core.task.ActionTask
 import com.zerostudio.idea.actions.core.task.ActionTaskRegistry
-import kotlinx.coroutines.flow.StateFlow
+import com.zerostudio.idea.actions.core.tree.ActionDynamicGroupContinuation
+import com.zerostudio.idea.actions.core.tree.ActionDynamicGroupPageSnapshot
 import com.zerostudio.idea.actions.core.tree.ActionDynamicGroupProvider
 import com.zerostudio.idea.actions.core.tree.ActionDynamicGroupRegistry
-import com.zerostudio.idea.actions.core.tree.ActionDynamicGroupPageSnapshot
-import com.zerostudio.idea.actions.core.tree.ActionDynamicGroupContinuation
+import kotlinx.coroutines.flow.StateFlow
 import com.zerostudio.idea.actions.core.tree.ActionTreeDefinition
 import com.zerostudio.idea.actions.core.tree.ActionTreeResolver
 import com.zerostudio.idea.actions.core.tree.ActionTreeSnapshot
@@ -87,7 +88,7 @@ class ActionRuntime(
 
   /** Read-only, versioned views; mutations are available only through this runtime. */
   val actionSnapshots: StateFlow<RegistrySnapshot> = actionRegistry.snapshots
-  val actionStateSnapshots = actionStateStore.snapshots
+  val actionStateSnapshots: StateFlow<ActionStateSnapshot> = actionStateStore.snapshots
   val taskSnapshots: StateFlow<List<ActionTask>> = taskRegistry.tasks
   val shortcutSnapshot get() = synchronized(lifecycleLock) {
     ensureOpen()
