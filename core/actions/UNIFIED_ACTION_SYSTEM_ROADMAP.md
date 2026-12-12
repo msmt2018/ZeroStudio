@@ -41,7 +41,7 @@
 | Phase 4 — Action Tree | **Core JVM 验证通过；集成验收未完成** | Tree/Resolver/DynamicGroup 测试包含在 #383 Core JVM 成功步骤内；边界压力和真实 Feature 页面集成仍未完成。 |
 | Phase 5 — Navigation | **Core 契约已实现；Host 迁移未完成** | Destination/Registry/ScreenNavigator 等 JVM Core 已存在；Activity/Fragment/View/Compose/Dialog/Sheet Host adapters、实际页面迁移与恢复回归未完成。 |
 | Phase 6 — Presentation Tokens | **Token Core 已实现；完整验收未完成** | Renderer-neutral Material 3 tokens/resolver 已存在；主题/样式覆盖与各窗口、RTL、fontScale、高对比验证未完成。 |
-| Phase 7 — Compose Renderer | **Renderer 源码已存在；本轮已接通聚合模块，当前 main 尚未取得阶段级成功验证** | Theme、Toolbar、Dropdown、Selection Toolbar、Rail、Palette、Dialog、BottomSheet、Material/Action/Template Catalog 与部分模板源码已存在。历史 #383 的 Compose Android Test Kotlin 编译曾因 TaskProgressPanelTest.kt 的 assertDoesNotExist 无法解析而失败；该结果不是当前 HEAD 的验证。当前 main 的 Build Android APK #3332 在 :editor-core:sora-editor:compileDebugKotlin 失败，测试工作流同样失败，instrumentation 未执行。本轮已在 core/actions/build.gradle.kts 新增 api(projects.core.actions.core) 与 api(projects.core.actions.compose)，但本次接线提交的 CI 尚待结果。Drawer、Gallery、Compose Android shortcut key capture/sequence timeout 已有实现；新增 ActionShortcutInvoker.kt 将 ActionId callback 经宿主提供的 ActionDefinition resolver 接入 ActionInvoker.invoke(..., ActionSource.SHORTCUT)；Android mapper 已忽略 KeyUp/重复 KeyDown，Deferred timeout 在 Registry revision/active scope 改变后阻止 stale dispatch；chord continuation 失配时先提交 pending exact fallback，再将当前 stroke 作为新序列起点解析，避免丢失回退动作或吞掉独立按键。新增 mapper 与真实 Compose focus host instrumentation test source（显式请求焦点）。此为可复用的正式 Host binding API，但新 Editor Host 尚未装配实际 Registry resolver、Owner/Context supplier 和失败回调；instrumentation 尚未由 CI 执行。Tooltip/Progress 独立控件及完整 UI/无障碍验收仍未完成。 |
+| Phase 7 — Compose Renderer | **Renderer 源码已存在；本轮已接通聚合模块，当前 main 尚未取得阶段级成功验证** | Theme、Toolbar、Dropdown、Selection Toolbar、Rail、Palette、Dialog、BottomSheet、Material/Action/Template Catalog 与部分模板源码已存在。历史 #383 的 Compose Android Test Kotlin 编译曾因 TaskProgressPanelTest.kt 的 assertDoesNotExist 无法解析而失败；该结果不是当前 HEAD 的验证。当前 main 的 Build Android APK #3332 在 :editor-core:sora-editor:compileDebugKotlin 失败，测试工作流同样失败，instrumentation 未执行。本轮已在 core/actions/build.gradle.kts 新增 api(projects.core.actions.core) 与 api(projects.core.actions.compose)，但本次接线提交的 CI 尚待结果。Drawer、Gallery、Compose Android shortcut key capture/sequence timeout 已有实现；新增 ActionShortcutInvoker.kt 将 ActionId callback 经宿主提供的 ActionDefinition resolver 接入 ActionInvoker.invoke(..., ActionSource.SHORTCUT)；Android mapper 已忽略 KeyUp/重复 KeyDown，Deferred timeout 在 Registry revision/active scope 改变后阻止 stale dispatch；chord continuation 失配时先提交 pending exact fallback，再将当前 stroke 作为新序列起点解析，避免丢失回退动作或吞掉独立按键。新增 mapper 与真实 Compose focus host instrumentation test source（显式请求焦点）。此为可复用的正式 Host binding API，但新 Editor Host 尚未装配实际 Registry resolver、Owner/Context supplier 和失败回调；instrumentation 尚未由 CI 执行。Tooltip/Progress 独立控件及完整 UI/无障碍验收仍未完成；PR #632 本批新增受控 ActionOverflowMenu 及对应目录/测试，工具栏自适应溢出分配、Quick Actions 面板、Navigation Tabs/Overflow 和其余菜单/视图模板仍未完成。 |
 | Phase 8 — Feature Migration | **Editor Runtime 已注册 Clipboard + Selection Provider；Compose Host 与业务调用链迁移仍未完成** | PR #632 在活动 `:editor-core:editor-runtime` 中实现 EditorActionRuntime、EditorActionSessionHandle、共享 EditorActionSessionContextResolver、EditorSessionSelectionGateway 与 EditorSessionClipboardGateway；Runtime 注册 EditorTextClipboardActionProvider 和 EditorSelectionActionProvider。Clipboard 使用 host-owned EditorClipboardPort，AndroidEditorClipboardPort 位于活动 `:editor-core:editor-core`，Copy/Cut/Paste 通过有界 DocumentSnapshot 读取和 EditorSession.ReplaceSelections 命令执行。当前新增 JVM/Android instrumentation 测试源码，尚待 CI。`:editor-core:editor-core` 尚未把 Runtime、Android clipboard port、ActionTree、ComposeActionHost 和 Renderer 装配为实际编辑器 UI；Sora widget 到 EditorSession 的正式绑定未完成。历史 `editor/impl/EditorActionRuntime` 仍为废弃代码，不属于当前实现。旧 EditorActionsMenu、ActionMenuUtils、FileTreeActionHandler、SelectAllAction 和旧 Actions API 调用方仍存在。Phase 8 不验收。 |
 | Phase 9 — Legacy Retirement | **未开始** | 旧 ActionItem/ActionData/ActionsRegistry/Menu 及调用方仍存在；不得标记完成。 |
 | Phase 10 — Hardening | **未开始** | 尚无可复现的完整压力、恢复、内存、设备与性能基准报告。 |
@@ -583,3 +583,27 @@ main Run #3492 的 Build job 在系统依赖安装阶段因 Microsoft Ubuntu apt
 - 扩展 Editor Runtime JVM 测试：验证 session attach ownership、detach 后 Detached terminal state、Runtime close 后 owner/handle 清理和 ownership 拒绝。
 - 本批新增 2 个生产 Kotlin 文件（EditorActionSurfaceHost、AndroidEditorActionRuntimeFactory）、新增 1 个 Android instrumentation 测试文件、修改 2 个生产 Kotlin 文件（EditorActionSessionHandle、EditorActionRuntime）、修改 1 个 JVM 测试文件和 1 个 Gradle 配置文件；Source Map/Roadmap 同步。
 - **集成限制：** 这批补齐的是可消费真实 EditorSession 的 Action Surface 与 Android Runtime 装配入口，不是完整 Editor 页面或 EditorEngine 实现。当前 `:editor-core:editor-core` 仍没有已核验的生产 EditorEngine/EditorSession 实现，Sora 过渡桥接不能代替正式双向事务 Session。必须先由活动 Editor Engine/Session owner 创建 Runtime、attach Session 并挂载 Action Surface；不可将旧 `editor/impl` Runtime 复用为兼容层。旧 Actions 业务调用方迁移与源文件删除仍未完成，Phase 8/9 不验收。
+
+
+## 1.9 Action Overflow Menu surface（PR #632，2026-12-13）
+
+**本批完成：**
+- 新增 `ActionOverflowMenu`：expanded 由宿主控制，默认提供无障碍标注的 More actions 触发器，并支持自定义触发器 slot。
+- 菜单本体复用 `ActionDropdownMenu`，固定使用 `ActionSurface.OVERFLOW_MENU`；支持目标 Surface 约束、动态分页回调、快捷键标签、header/footer、执行后关闭或保持打开。
+- 新增 Compose instrumentation test source，覆盖展开/关闭状态、一次性 dispatch、Surface 过滤和多动作菜单保持打开。
+- 更新 Action Component Catalog 与 Compose README、源码地图。
+
+**未完成边界：**
+- 当前只实现可复用的 Overflow Menu surface，不宣称已完成 Toolbar 自适应溢出算法。主操作/溢出操作拆分必须基于实际测量宽度、优先级、最小触控尺寸和窗口变化，并覆盖重排/RTL/字体缩放测试。
+- Quick Actions、Navigation Tabs/Tab Overflow、Cascading Menu、ActionMenuItem/Checkbox/Radio/Switch/Segmented/Chip 等 Action-aware 控件族，以及其余模板仍需逐项落地。
+- 新增 instrumentation 目前是测试源码；尚未在设备执行。CI 仍需重新验证。
+
+**后续 Phase 7 顺序：**
+1. Toolbar overflow allocation model + responsive toolbar integration。
+2. Action Quick Actions / recent-pinned-frequent action panel。
+3. Action-aware menu item variants（checkbox/radio/switch/destructive/shortcut/submenu）。
+4. Navigation tabs、tab overflow 与 tab context menu。
+5. 完整 Empty/Error/Loading/Permission states、tooltip/progress/badge integration。
+6. 剩余正式视图模板与无障碍/键盘/RTL/fontScale/device UI 回归。
+
+在上述 Action 源码族、模板和测试全部完成前，不开始大规模 Feature Migration；Phase 8/9 保持未验收。
