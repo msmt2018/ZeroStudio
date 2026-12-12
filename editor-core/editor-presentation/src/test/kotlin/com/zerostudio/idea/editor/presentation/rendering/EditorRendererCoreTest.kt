@@ -14,7 +14,7 @@ class EditorRendererCoreTest {
   @Test
   fun drawFrameDefensivelyCopiesVisibleLineCollections() {
     val runs = mutableListOf(
-      EditorDrawTextRun("val", range(0, 3), 40f, 18f, 14f, 0xffeeeeee.toInt()),
+      EditorDrawTextRun("val", range(0, 3), 40f, 70f, 18f, 14f, 0xffeeeeee.toInt()),
     )
     val markers = mutableListOf(EditorGutterMarker(EditorGutterMarkerKind.BREAKPOINT, 0xffff0000.toInt()))
     val lines = mutableListOf(
