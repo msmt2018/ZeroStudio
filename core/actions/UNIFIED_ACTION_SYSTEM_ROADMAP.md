@@ -61,9 +61,9 @@
 
 ### Phase 1 — Core Contracts
 
-- ActionContext 的文档/选择元数据已收敛到编辑器的规范坐标契约：文档长度和选择端点使用 Long UTF-8 byte offsets；选择快照必须绑定同版本文档快照，并在构造边界校验版本一致与 byteLength 上界。
+- ActionContext 的文档/选择元数据已收敛到编辑器的规范坐标契约：文档长度和选择端点使用 Long UTF-8 byte offsets；选择快照必须绑定相同 documentId 和 version 的文档快照，并在构造边界校验文档身份、版本一致与 byteLength 上界。
 - ActionContext 不再内嵌 selectedText，避免把任意大小文本复制进跨动作上下文；需要文本的 Handler 必须经宿主 Gateway 执行有界读取。
-- 新增 ActionContextTest 覆盖超过 Int.MAX_VALUE 的偏移、反向/折叠选择、缺失文档、版本不匹配、越界和属性防御性复制。当前 HEAD 构建/测试待验证。
+- 新增 ActionContextTest 覆盖超过 Int.MAX_VALUE 的偏移、反向/折叠选择、缺失文档、跨文档错配、版本不匹配、越界和属性防御性复制。当前 HEAD 构建/测试待验证。
 
 
 
