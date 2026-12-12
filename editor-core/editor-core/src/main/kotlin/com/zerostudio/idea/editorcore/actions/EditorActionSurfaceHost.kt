@@ -9,7 +9,6 @@ import com.zerostudio.idea.actions.core.context.ActionContext
 import com.zerostudio.idea.actions.core.execution.ActionConcurrencyPolicy
 import com.zerostudio.idea.actions.core.execution.ActionExecutionPolicy
 import com.zerostudio.idea.actions.core.execution.ActionParameters
-import com.zerostudio.idea.actions.core.execution.ActionSource
 import com.zerostudio.idea.actions.core.model.ActionDefinition
 import com.zerostudio.idea.actions.core.model.ActionId
 import com.zerostudio.idea.actions.core.tree.ActionTreeDefinition
