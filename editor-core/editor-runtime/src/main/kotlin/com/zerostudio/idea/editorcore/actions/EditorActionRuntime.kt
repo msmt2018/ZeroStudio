@@ -22,7 +22,7 @@ import kotlinx.coroutines.CoroutineDispatcher
  * an independent task owner and context stream.
  *
  * The host must close each [EditorActionSessionHandle] before closing its EditorSession. Closing
- * this runtime closes every remaining handle, unregisters the provider and then closes ActionRuntime.
+ * this runtime closes every remaining handle, unregisters both providers and then closes ActionRuntime.
  */
 class EditorActionRuntime(
   dispatchers: ActionExecutionDispatchers,
