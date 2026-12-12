@@ -111,12 +111,18 @@ class ActionTemplateCatalog private constructor(definitions: Collection<ActionTe
                 "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionContextMenu.kt",
                 "src/main/kotlin/com/zerostudio/idea/actions/compose/templates/menu/ContextMenu.kt",
             ),
+            "view.task.progress" to listOf(
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/templates/panels/TaskProgressPanel.kt",
+            ),
         )
         private val IMPLEMENTATION_TESTS = listOf(
             "src/androidTest/kotlin/com/zerostudio/idea/actions/compose/ActionMenuTemplateTest.kt",
         )
         private val CONTEXT_MENU_IMPLEMENTATION_TESTS = listOf(
             "src/androidTest/kotlin/com/zerostudio/idea/actions/compose/ActionContextMenuTemplateTest.kt",
+        )
+        private val TASK_PROGRESS_IMPLEMENTATION_TESTS = listOf(
+            "src/androidTest/kotlin/com/zerostudio/idea/actions/compose/templates/panels/TaskProgressPanelTest.kt",
         )
 
         fun create(definitions: Collection<ActionTemplateDefinition>): ActionTemplateCatalog =
@@ -166,8 +172,11 @@ class ActionTemplateCatalog private constructor(definitions: Collection<ActionTe
                     emptyList()
                 },
                 testPaths = if (id in IMPLEMENTED_TEMPLATE_SOURCES) {
-                    if (id.startsWith("menu.context.")) CONTEXT_MENU_IMPLEMENTATION_TESTS
-                    else IMPLEMENTATION_TESTS
+                    when {
+                        id == "view.task.progress" -> TASK_PROGRESS_IMPLEMENTATION_TESTS
+                        id.startsWith("menu.context.") -> CONTEXT_MENU_IMPLEMENTATION_TESTS
+                        else -> IMPLEMENTATION_TESTS
+                    }
                 } else {
                     emptyList()
                 },
