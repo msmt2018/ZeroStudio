@@ -3,7 +3,6 @@ package com.zerostudio.idea.editorcore.actions
 import com.zerostudio.idea.actions.core.execution.ActionExecutionDispatchers
 import com.zerostudio.idea.actions.core.feature.editor.EditorSelectionActionProvider
 import com.zerostudio.idea.actions.core.runtime.ActionRuntime
-import com.zerostudio.idea.actions.core.task.ActionTaskOwner
 import com.zerostudio.idea.editor.api.session.EditorSession
 import java.io.Closeable
 import java.util.UUID
@@ -36,7 +35,9 @@ class EditorActionRuntime(
   val actions: ActionRuntime = ActionRuntime(dispatchers)
   private val selectionProviderRegistration =
     actions.registerProvider(
-      EditorSelectionActionProvider(EditorSessionSelectionGateway(::resolveSession)),
+      EditorSelectionActionProvider(
+        EditorSessionSelectionGateway(::resolveSession, ::isCurrentContext),
+      ),
     )
 
   val isClosed: Boolean get() = closed.get()
@@ -72,6 +73,13 @@ class EditorActionRuntime(
 
   private fun resolveSession(sessionId: String): EditorSession? =
     sessions[sessionId]?.takeUnless { it.isClosed }?.session
+
+  private fun isCurrentContext(context: com.zerostudio.idea.actions.core.context.ActionContext): Boolean {
+    val sessionId = context.editorSessionId ?: return false
+    val handle = sessions[sessionId]?.takeUnless { it.isClosed } ?: return false
+    val current = handle.contextState.value as? EditorActionContextState.Ready ?: return false
+    return current.context.id == context.id && current.context.revision == context.revision
+  }
 
   override fun close() {
     val toClose = synchronized(lifecycleLock) {
