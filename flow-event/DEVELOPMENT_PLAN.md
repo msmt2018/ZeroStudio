@@ -1,4 +1,4 @@
-> **分支开发同步（2026-12-13）**：继续沿用 `feat/flow-event-production` 与 PR #631（Open/Draft），当前 head `9296325b58f6743ed5ff5cee0b6b8ed161d9a9d9`，不创建新分支或 PR。Run #49012382176 在 head `5469a456a5333e38bb96d9e2d89c6accb7a343ff` 上通过 Core 验证，覆盖 6-worker Registry 并发压力测试（6,000 次 dispatch、4,000 次注册/注销）。多 publisher / 多 matching partition 完整性测试与 JMH Registry 微基准已加入；Run #49023094437 在 Java 编译阶段失败，原因是 Java 基准代码无法直接访问 Kotlin value-class 参数构造器。现增加 `EventScope.of(String, EventScopeType, EventScope?)` Java 互操作工厂并更新基准调用与工厂测试；Run #49025510649 针对修复后 head 正在排队，尚无编译/测试结论。端到端 EventBus 性能、P50/P95/P99、取消延迟、长时内存压力与 P0 旧 EventBus 调用点审计仍未验收。
+> **分支开发同步（2026-12-13）**：继续沿用 `feat/flow-event-production` 与 PR #631（Open/Draft），当前 head `c03472545c7d265ce7cb358c1b02384748990167`，不创建新分支或 PR。Run #49012382176 在 head `5469a456a5333e38bb96d9e2d89c6accb7a343ff` 上通过 Core 验证，覆盖 6-worker Registry 并发压力测试（6,000 次 dispatch、4,000 次注册/注销）。多 publisher / 多 matching partition 完整性测试、Registry JMH 微基准及 EventScope Java 互操作工厂已加入。Run #49023094437 曾因 Java 无法直接访问 Kotlin value-class 构造器失败；已用 `EventScope.of` 修复。端到端 EventBus JMH 基准现已加入：覆盖 1/8/32 collectors 的批量 publish admission 和每个 collector 收齐批次的 fan-out receipt。最新 Run #49025874045 针对当前 head 排队中，尚无编译/测试结论。P50/P95/P99、取消延迟、慢消费者、并发 publisher/多分区压力和 P0 旧 EventBus 调用点审计仍未验收。
 
 > **主线审计同步（2026-12-12）**：当前 Editor Core 与仓库源码基线统一以 [MAIN_BRANCH_SOURCE_AUDIT_2026-12-12.md](../docs/Development-Plan/editor/MAIN_BRANCH_SOURCE_AUDIT_2026-12-12.md) 为准。该审计所记录的源代码基准为 `8a6ef752b95da1387a72390a54809f9dbc2ef4b5`；本次后续文档提交没有改动 Flow Event 生产源码。当前 `:flow-event:flow-event-core` 在 Git Tree 中有 43 个生产 Kotlin 文件、20 个测试 Kotlin 文件；旧 EventBus 三模块仍存在，旧事件迁移未完成。当前 `settings.gradle.kts` 仍有重复 `:flow-event:flow-event-core` include。Actions Core/Editor Core 验证 #844 仍在较早 SHA `45553273682ff50803efd12446d24bc37d466adf` 上运行，不能作为当前 main HEAD 的通过证据。下方旧 HEAD 与 run 编号保留为历史审计记录，不再代表最新主线。
 
@@ -647,12 +647,20 @@ tests/
 ```text
 src/main/java/com/zerostudio/idea/flow/event/benchmark/
   [x] SubscriptionRegistryBenchmark.java
+  [x] InMemoryEventBusBenchmark.java
+src/main/kotlin/com/zerostudio/idea/flow/event/benchmark/
+  [x] InMemoryEventBusBenchmarkSupport.kt
       # JMH：不可变路由快照 dispatch 与 register/unregister 快照重建
+  [x] InMemoryEventBusBenchmark.java
+      # JMH：批量 publish admission 与多 collector 完整 receipt fan-out
+src/main/kotlin/com/zerostudio/idea/flow/event/benchmark/
+  [x] InMemoryEventBusBenchmarkSupport.kt
+      # 生命周期/协程执行支持；JMH 注解保留在 Java entry point 以使用标准 annotation processor
 build.gradle.kts
-  [x] 独立 JMH 运行入口（jmh task）；不进入普通 APK runtime
+  [x] Kotlin/JVM + 独立 JMH 运行入口（jmh task）；不进入普通 APK runtime
 ```
 
-待补充的基准源码（未实现，不计入完成度）：端到端 publish/receive、scope fan-out、P50/P95/P99 延迟、取消延迟、SharedFlow 慢消费者/背压、订阅规模与分区规模、分配率/GC。当前基准只隔离测量 SubscriptionRegistry，不代表 EventBus 端到端吞吐或 Android 设备性能。
+已实现端到端 publish admission 与单分区多 collector receipt fan-out 基准，但尚未采集任何实测结果。待补充的基准源码（未实现，不计入完成度）：多 publisher contention、多 scope partition/hierarchy depth、P50/P95/P99 sample-time、取消/关闭延迟、SharedFlow 慢消费者/背压、分区规模、长时内存与设备侧性能。当前 JMH 任务尚只在 CI 中验证编译；不得将基准源码存在等同于性能验收。
 
 指标：吞吐量、publish/receive/process latency、P50/P95/P99、分配量、GC、内存、丢弃数、队列深度、取消延迟。区分发布成功、消费者接收和业务处理完成。先测目标设备 baseline，再定义预算，不凭空设阈值。
 
@@ -847,9 +855,9 @@ Core 包含 `api`、`model`、`scope`、`stream`、`delivery`、`dispatch`、`su
 
 ### 13.5 下一步顺序
 
-1. Channel close/cancel、scoped fan-out 关闭期间部分接纳、并发 close 幂等及关闭后发布拒绝均已有对应回归测试；Run #48999069359 与 Run #49012382176 分别通过 scoped close 和 Registry 并发压力覆盖。多 publisher / 多 matching partition 完整性测试已提交；最新 head 的首次 Java 编译暴露 EventScope 构造器互操作问题；已增加 Java 静态工厂并将基准迁移至该工厂，修复后 Run #49025510649 尚待执行结果。
+1. Channel close/cancel、scoped fan-out 关闭期间部分接纳、并发 close 幂等及关闭后发布拒绝均已有对应回归测试；Run #48999069359 与 Run #49012382176 分别通过 scoped close 和 Registry 并发压力覆盖。多 publisher / 多 matching partition 完整性测试已提交；首次 Java 编译暴露 EventScope 构造器互操作问题；已增加 Java 静态工厂并将基准迁移至该工厂。新增端到端 JMH 基准与 Kotlin coroutine support，JMH 注解留在 Java entry point，避免依赖 Kotlin annotation processor。当前 Run #49025874045 排队中，尚待编译/测试结果。
 2. 继续验证 InMemoryEventBus 并发 close、多分区 tryPublish 部分接纳、异常/取消竞态、长时压力和资源计数；当前新增多 publisher / 多 partition 全量投递测试，任何失败继续在同一 `feat/flow-event-production` 分支修复，不创建第二个分支或 PR。
-3. 已建立独立 JMH benchmark 模块并加入 SubscriptionRegistryBenchmark，测量路由快照遍历与 register/unregister 快照重建；当前 CI 只验证 benchmark 编译，不产生性能实测。后续补齐端到端 publish/receive、扇出、P50/P95/P99、取消延迟、慢消费者和不同订阅者/分区规模基准；没有原始测量结果不宣称性能提升。
+3. 已建立独立 JMH benchmark 模块，包含 SubscriptionRegistryBenchmark 和 InMemoryEventBusBenchmark。后者区分 publish admission 与所有 collector 收到完整批次两种测量，并覆盖 1/8/32 collectors；当前 CI 仅验证 benchmark 编译，不产生性能实测。后续补齐多 publisher、多分区、P50/P95/P99、取消延迟、慢消费者和长时内存压力；没有原始测量结果不宣称性能提升。
 4. 完成 P0 本地全仓扫描、注解处理器/generated source 核验、生产者/订阅者逐调用点生命周期审查与构建基线。
 5. P1 Core 完成压力/性能验收并关闭后，设计并实现 Contracts；按 Settings、Project、File、FileTree 等已审计真实场景逐域推进，明确稳定 ID、payload、schema、scope 和 state/command/event 区别。
 6. 再实现 Android/Runtime 适配，随后实现 Editor 增量协议与 Journal。
