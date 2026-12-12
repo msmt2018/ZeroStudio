@@ -28,4 +28,10 @@ tasks.register<JavaExec>("jmh") {
     "-prof",
     "gc",
   )
+  providers.gradleProperty("jmhThreads").orNull?.let { threads ->
+    require(threads.toIntOrNull()?.let { it > 0 } == true) {
+      "jmhThreads must be a positive integer"
+    }
+    args("-t", threads)
+  }
 }
