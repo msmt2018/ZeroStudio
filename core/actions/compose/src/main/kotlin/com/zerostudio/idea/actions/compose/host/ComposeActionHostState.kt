@@ -19,7 +19,12 @@ sealed interface ComposeActionHostState {
     data class Ready(
         val definition: ActionTreeDefinition,
         val snapshot: ActionTreeSnapshot,
-    ) : ComposeActionHostState
+        val resolutionGeneration: Long,
+    ) : ComposeActionHostState {
+        init {
+            require(resolutionGeneration >= 0L)
+        }
+    }
 
     data class Failed(
         val message: String,
