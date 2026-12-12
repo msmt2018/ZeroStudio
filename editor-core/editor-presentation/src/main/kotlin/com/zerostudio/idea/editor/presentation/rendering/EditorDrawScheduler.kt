@@ -1,0 +1,125 @@
+package com.zerostudio.idea.editor.presentation.rendering
+
+import java.util.Collections
+
+/**
+ * Thread-safe invalidation coalescer.
+ *
+ * Producers may invalidate from document, analysis, input, or viewport threads.
+ * At most one frame request is outstanding until the consumer calls
+ * [consumePendingInvalidation]. Dirty rectangles are merged and bounded; an
+ * overflow degrades to a full-frame invalidation rather than unbounded growth.
+ */
+class EditorDrawScheduler(
+  private val maxDirtyRectangles: Int = DEFAULT_MAX_DIRTY_RECTANGLES,
+  private val requestFrame: (generation: Long) -> Unit,
+) {
+  private val lock = Any()
+  private val dirtyRectangles = ArrayList<EditorDrawRect>()
+  private var fullFrameDirty = false
+  private var frameRequested = false
+  private var generation = 0L
+
+  init {
+    require(maxDirtyRectangles > 0)
+  }
+
+  fun invalidate(rectangle: EditorDrawRect? = null): Long {
+    var shouldRequest = false
+    val nextGeneration: Long
+    synchronized(lock) {
+      generation = Math.addExact(generation, 1L)
+      nextGeneration = generation
+      if (rectangle == null) {
+        fullFrameDirty = true
+        dirtyRectangles.clear()
+      } else if (!fullFrameDirty) {
+        addOrMerge(rectangle)
+      }
+      if (!frameRequested) {
+        frameRequested = true
+        shouldRequest = true
+      }
+    }
+
+    if (shouldRequest) {
+      try {
+        requestFrame(nextGeneration)
+      } catch (failure: Throwable) {
+        synchronized(lock) { frameRequested = false }
+        throw failure
+      }
+    }
+    return nextGeneration
+  }
+
+  /** Returns and clears the pending invalidation; null means there is no work. */
+  fun consumePendingInvalidation(): EditorDrawInvalidation? = synchronized(lock) {
+    if (!frameRequested) return@synchronized null
+    val result = EditorDrawInvalidation(
+      generation = generation,
+      fullFrame = fullFrameDirty,
+      dirtyRectangles = Collections.unmodifiableList(ArrayList(dirtyRectangles)),
+    )
+    frameRequested = false
+    fullFrameDirty = false
+    dirtyRectangles.clear()
+    result
+  }
+
+  /** Drops queued work, typically when the owning editor surface is detached. */
+  fun cancelPending() {
+    synchronized(lock) {
+      generation = Math.addExact(generation, 1L)
+      frameRequested = false
+      fullFrameDirty = false
+      dirtyRectangles.clear()
+    }
+  }
+
+  private fun addOrMerge(incoming: EditorDrawRect) {
+    var merged = incoming
+    var index = 0
+    while (index < dirtyRectangles.size) {
+      val current = dirtyRectangles[index]
+      if (touches(current, merged)) {
+        merged = union(current, merged)
+        dirtyRectangles.removeAt(index)
+        index = 0
+      } else {
+        index++
+      }
+    }
+    dirtyRectangles += merged
+    if (dirtyRectangles.size > maxDirtyRectangles) {
+      dirtyRectangles.clear()
+      fullFrameDirty = true
+    }
+  }
+
+  private fun touches(a: EditorDrawRect, b: EditorDrawRect): Boolean =
+    a.leftPx <= b.rightPx && a.rightPx >= b.leftPx &&
+      a.topPx <= b.bottomPx && a.bottomPx >= b.topPx
+
+  private fun union(a: EditorDrawRect, b: EditorDrawRect): EditorDrawRect =
+    EditorDrawRect(
+      leftPx = minOf(a.leftPx, b.leftPx),
+      topPx = minOf(a.topPx, b.topPx),
+      rightPx = maxOf(a.rightPx, b.rightPx),
+      bottomPx = maxOf(a.bottomPx, b.bottomPx),
+      colorArgb = 0,
+    )
+
+  companion object {
+    const val DEFAULT_MAX_DIRTY_RECTANGLES = 32
+  }
+}
+
+class EditorDrawInvalidation(
+  val generation: Long,
+  val fullFrame: Boolean,
+  dirtyRectangles: List<EditorDrawRect>,
+) {
+  val dirtyRectangles: List<EditorDrawRect> =
+    Collections.unmodifiableList(ArrayList(dirtyRectangles))
+}
