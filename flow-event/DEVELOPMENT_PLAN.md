@@ -667,11 +667,14 @@ src/main/kotlin/com/zerostudio/idea/flow/event/benchmark/
   [x] BackpressureLifecycleBenchmarkSupport.kt
       # 每个 JMH invocation 创建独立 capacity=1 bus；阻塞首个 handler、填满缓冲、第三个 publisher 确认挂起
       # 分别测量释放 handler 后 publisher 接纳完成、close 后 publisher 返回 CLOSED；teardown 完整取消协程树
+src/test/kotlin/com/zerostudio/idea/flow/event/benchmark/
+  [x] BackpressureLifecycleBenchmarkSupportTest.kt
+      # JUnit 回归验证慢消费者释放后的 publisher 恢复/三条 receipt，以及 close 后 publisher CLOSED
 build.gradle.kts
   [x] Kotlin/JVM + 独立 JMH 运行入口（jmh task）；不进入普通 APK runtime
 ```
 
-已实现端到端 publish admission、单分区多 collector receipt fan-out、共享单分区多 publisher contention、多层祖先分区 fan-out、独立 SampleTime 事件延迟，以及确定性慢消费者背压释放/关闭唤醒延迟基准。单分区 subscriber 参数为 1/8/32；并发 publisher worker 通过 `-PjmhThreads=1|4|8` 配置；层级 fan-out 参数为 depth 1/4/8、每分区 collector 1/4。事件 SampleTime 基准每个样本发布一个事件并等待所有 collector receipt；背压基准每个 invocation 使用 capacity=1 的新 bus，首个 collector handler 被 gate 阻塞，第二个事件占据缓冲槽，第三个 publisher 必须通过 `PUBLISH_IN_PROGRESS` 探针确认已真实挂起，再测量 gate 释放到 publisher Accepted、或 close 到 publisher CLOSED 的时延。receipt 仍不代表任意业务 handler 完成。尚未采集任何 JMH 实测结果。待补充的基准源码（未实现，不计入完成度）：caller cancellation 延迟、多分区并发 publisher、分区规模扩展和长时内存/堆保留/设备侧性能。当前 CI 仅验证 benchmark 编译，不等于性能验收。
+已实现端到端 publish admission、单分区多 collector receipt fan-out、共享单分区多 publisher contention、多层祖先分区 fan-out、独立 SampleTime 事件延迟，以及确定性慢消费者背压释放/关闭唤醒延迟基准。单分区 subscriber 参数为 1/8/32；并发 publisher worker 通过 `-PjmhThreads=1|4|8` 配置；层级 fan-out 参数为 depth 1/4/8、每分区 collector 1/4。事件 SampleTime 基准每个样本发布一个事件并等待所有 collector receipt；背压基准每个 invocation 使用 capacity=1 的新 bus，首个 collector handler 被 gate 阻塞，第二个事件占据缓冲槽，第三个 publisher 必须通过 `PUBLISH_IN_PROGRESS` 探针确认已真实挂起，再测量 gate 释放到 publisher Accepted、或 close 到 publisher CLOSED 的时延。receipt 仍不代表任意业务 handler 完成。尚未采集任何 JMH 实测结果。待补充的基准源码（未实现，不计入完成度）：caller cancellation 延迟、多分区并发 publisher、分区规模扩展和长时内存/堆保留/设备侧性能。当前 CI 执行 benchmark fixture JUnit 测试并验证 benchmark 编译，不等于 JMH 性能验收。
 
 指标：吞吐量、publish/receive/process latency、P50/P95/P99、分配量、GC、内存、丢弃数、队列深度、取消延迟。区分发布成功、消费者接收和业务处理完成。先测目标设备 baseline，再定义预算，不凭空设阈值。
 
@@ -962,3 +965,9 @@ Core 包含 `api`、`model`、`scope`、`stream`、`delivery`、`dispatch`、`su
 - 新增 `BackpressureLifecycleBenchmark.java`：JMH SampleTime 分别测量释放慢消费者后 publisher 从挂起恢复并完成接纳/collector receipt 的时延，以及关闭饱和 bus 后 publisher 观察到 CLOSED 的时延。invocation fixture 建立与销毁不计入 benchmark method 样本；样本仍包含协程恢复与调度成本，不代表纯内部指令耗时。
 - 更新 benchmark README 与本节源码地图；明确当前尚未覆盖 caller cancellation、多分区并发 publisher 和长时堆保留分析。
 - 本轮源码尚待最新 CI 编译验证；未运行 JMH，未生成性能数据，也不宣称性能提升。
+
+
+本轮 P1 背压基准确定性测试与 CI 接入（2026-12-13；提交 4abdf600、5c07dd3e、9c5b3542）：
+- 为 benchmark 模块增加 JUnit 4 测试依赖与 `test` 任务配置；新增 `BackpressureLifecycleBenchmarkSupportTest.kt`，分别验证释放慢消费者后挂起 publisher 成功接纳且三条事件均被 collector 收到，以及关闭饱和 bus 后挂起 publisher 返回 CLOSED。
+- 将 `:flow-event:flow-event-benchmark:test` 纳入 `.github/workflows/flow-event-validation.yml`，避免只检查 JMH Java/Kotlin 源码能否编译，而不执行背压 fixture 的行为断言。
+- 最新 head 的 Actions 尚待执行；本轮测试源码不能在 CI 结束前标记通过，JMH 仍未实测。
