@@ -496,3 +496,13 @@ Material 3 组件和模板不是附带样式任务，而是 Compose Renderer 的
 - 提交：`74ca8c2`。源码复核通过；当前最新 HEAD 的 Actions Core Validation 尚无完成证据。不得把测试源码编译、instrumentation 执行或 Phase 7 验收标记为通过。
 - 下一验证门槛：对最新 main HEAD 重新执行 Core JVM 与 Compose renderer/Android Test Kotlin 编译；通过后再继续 instrumentation/device test 与 Phase 8 Editor Host 迁移。
 
+
+
+### Phase 7 增量记录：Compose assertion member API 根因校正（2026-12-12）
+
+- #487 日志中 `assertExists` unresolved 的准确根因是测试文件错误导入了成员方法：AndroidX `SemanticsNodeInteraction.assertExists()` 与 `assertDoesNotExist()` 是类的 public member functions，不应写成 `import androidx.compose.ui.test.assertExists` / `assertDoesNotExist`。
+- 已删除三个测试文件中的错误 import，恢复直接 `.assertExists()` 调用；移除临时 `assertTextExists` helper 与 `assertCountEquals(1)` 额外约束，保留原有测试语义。不存在节点断言继续通过语义节点集合为空进行检查。
+- 修改文件：`ActionContextMenuTemplateTest.kt`、`ActionMenuTemplateTest.kt`、`TaskProgressPanelTest.kt`；提交 `92abe45`、`f7f2241`、`85601b9`。
+- AndroidX API 依据：[SemanticsNodeInteraction](https://developer.android.com/reference/kotlin/androidx/compose/ui/test/SemanticsNodeInteraction)。
+- 最新 main HEAD 的独立 Actions Core Validation 结果仍待确认。Phase 7 不验收；不得将 Core JVM 单独通过视为 Compose instrumentation 编译通过。
+
