@@ -2,6 +2,7 @@ package com.zerostudio.idea.editorcore.actions
 
 import com.zerostudio.idea.actions.core.context.ActionContext
 import com.zerostudio.idea.actions.core.context.ActionDocumentSnapshot
+import com.zerostudio.idea.actions.core.context.ActionValue
 import com.zerostudio.idea.actions.core.context.ActionSelectionSnapshot
 import com.zerostudio.idea.actions.core.model.ActionContextId
 import com.zerostudio.idea.actions.core.model.ActionRevision
@@ -69,6 +70,9 @@ class EditorActionContextFactory(
               anchorByteOffset = primary.anchor.byteOffset,
               activeByteOffset = primary.active.byteOffset,
             ),
+            attributes = mapOf(
+              STATE_FINGERPRINT_ATTRIBUTE to ActionValue.Text(stateFingerprint(state)),
+            ),
           )
         }
       } finally {
@@ -87,7 +91,38 @@ class EditorActionContextFactory(
     )
   }
 
-  private companion object {
+  internal companion object {
+    const val STATE_FINGERPRINT_ATTRIBUTE = "editor.state-fingerprint"
+
+    /**
+     * Collision-free, text-free encoding of action-relevant editor state. The gateway compares
+     * this against the synchronous session state before dispatch, closing the StateFlow collector
+     * scheduling window for secondary-cursor/configuration-only changes.
+     */
+    fun stateFingerprint(state: com.zerostudio.idea.editor.api.session.EditorState): String =
+      buildString {
+        append(state.documentVersion.value).append(';')
+        append(state.cursor.primaryCursorId.value.length).append(':')
+          .append(state.cursor.primaryCursorId.value).append(';')
+        state.cursor.cursors.forEach { cursor ->
+          append(cursor.id.value.length).append(':').append(cursor.id.value).append(';')
+          append(cursor.anchor.byteOffset).append(';')
+          append(cursor.active.byteOffset).append(';')
+          append(cursor.affinity.name).append(';')
+          append(cursor.anchorAffinity.name).append(';')
+          append(cursor.activeAffinity.name).append(';')
+          val preferred = cursor.preferredColumn
+          if (preferred == null) append("-;")
+          else append(preferred.value).append(':').append(preferred.encoding.name).append(';')
+        }
+        append(state.configuration.toString().length).append(':')
+          .append(state.configuration.toString()).append(';')
+        append(state.isFocused).append(';')
+        append(state.isComposing).append(';')
+        append(state.isSelecting).append(';')
+        append(state.isBusy)
+      }
+
     const val DEFAULT_MAX_SNAPSHOT_ATTEMPTS = 3
     const val MAX_ALLOWED_SNAPSHOT_ATTEMPTS = 16
   }
