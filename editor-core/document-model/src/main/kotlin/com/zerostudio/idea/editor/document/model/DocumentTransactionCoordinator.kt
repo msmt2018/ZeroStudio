@@ -104,6 +104,13 @@ class DocumentTransactionCoordinator(
         EditApplyResult.Rejected(invalid.message ?: "Invalid document transaction")
       } catch (overflow: ArithmeticException) {
         EditApplyResult.Rejected(overflow.message ?: "Document coordinate exceeds Piece Tree range")
+      } catch (stale: IllegalStateException) {
+        val actualVersion = runCatching { DocumentVersion(storage.version.toLong()) }.getOrNull()
+        if (actualVersion != null && actualVersion != currentVersion) {
+          EditApplyResult.VersionConflict(transaction.expectedVersion, actualVersion)
+        } else {
+          EditApplyResult.Failed(stale)
+        }
       } catch (failure: Exception) {
         EditApplyResult.Failed(failure)
       }
