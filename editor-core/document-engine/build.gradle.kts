@@ -51,6 +51,7 @@ dependencies {
     testImplementation(libs.tests.junit)
     testImplementation("org.jetbrains.kotlin:kotlin-test-junit5:2.4.21")
     testRuntimeOnly(libs.tests.junit.platformLauncher)
+    testRuntimeOnly(libs.tests.junit.vintage)
 
     androidTestImplementation("org.jetbrains.kotlin:kotlin-test-junit:2.4.21")
     androidTestImplementation(libs.tests.androidx.junit)
