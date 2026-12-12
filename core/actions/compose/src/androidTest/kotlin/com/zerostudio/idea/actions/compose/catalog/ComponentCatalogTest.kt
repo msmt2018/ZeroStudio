@@ -133,6 +133,16 @@ class ComponentCatalogTest {
         assertNotNull(catalog.find(ActionComponentId("action.dropdown-menu")))
         assertNotNull(catalog.find(ActionComponentId("action.confirmation-dialog")))
         assertNotNull(catalog.find(ActionComponentId("action.dispatched-selection-toolbar")))
+        assertNotNull(catalog.find(ActionComponentId("action.progress-indicator")))
+        assertNotNull(catalog.find(ActionComponentId("action.tooltip")))
+        assertEquals(
+            ActionComponentValidation.TEST_SOURCE_PRESENT,
+            catalog.find(ActionComponentId("action.progress-indicator"))?.validation,
+        )
+        assertEquals(
+            ActionComponentValidation.TEST_SOURCE_PRESENT,
+            catalog.find(ActionComponentId("action.tooltip"))?.validation,
+        )
         assertEquals(2, catalog.forSurface(ActionSurface.SELECTION_TOOLBAR).size)
         assertEquals(
             ActionComponentValidation.TEST_SOURCE_PRESENT,
