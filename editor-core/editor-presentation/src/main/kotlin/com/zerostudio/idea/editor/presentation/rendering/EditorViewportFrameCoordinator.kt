@@ -91,10 +91,11 @@ class EditorViewportFrameCoordinator(
         constraintsChanged = constraintsChanged,
       )
 
-      val canReuse = previous != null &&
+      val layout = if (
+        previous != null &&
         plan.canReuseGeometry &&
         previous.visibleRange == request.visibleRange
-      val layout = if (canReuse) {
+      ) {
         previous.copy(
           documentVersion = snapshot.version,
           documentId = snapshot.documentId,

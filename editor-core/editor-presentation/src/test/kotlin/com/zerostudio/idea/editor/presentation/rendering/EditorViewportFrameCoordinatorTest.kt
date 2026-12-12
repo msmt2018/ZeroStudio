@@ -63,11 +63,12 @@ class EditorViewportFrameCoordinatorTest {
     )
 
     assertNotNull(reused)
+    val reusedFrame = checkNotNull(reused)
     assertEquals(1, engine.layoutCalls)
     assertEquals(2, published.size)
-    assertEquals(2L, reused!!.generation)
-    assertEquals(DocumentVersion(2L), reused.documentVersion)
-    assertEquals("abc", reused.lines.single().textRuns.single().text)
+    assertEquals(2L, reusedFrame.generation)
+    assertEquals(DocumentVersion(2L), reusedFrame.documentVersion)
+    assertEquals("abc", reusedFrame.lines.single().textRuns.single().text)
     coordinator.close()
   }
 
