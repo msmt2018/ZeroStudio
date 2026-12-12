@@ -358,7 +358,9 @@ DocumentSnapshot → StreamingEncoder → Atomic/Provider Output
 - Input: IME composition/commit ordering, hardware keyboard/chords/repeat, mouse/trackpad/pen/touch, drag selection, accessibility actions.
 - Context: read-only/preview, focus routing, keymap profiles, per-language behavior, split editor/shared document, per-view caret/fold/scroll state.
 
-### 15.4.1 Renderer implementation progress (2026-12-12)
+### 15.4 Renderer/presentation parity
+
+#### 15.4.1 Renderer implementation progress (2026-12-12)
 The first production renderer slice is implemented on branch `feat/editor-renderer-core` and is not yet merged to main:
 - `EditorDrawFrame` is a versioned immutable visible-frame boundary. It defensively snapshots line/run/marker/selection collections and caps each text run at 16 Ki UTF-16 units so long logical lines must be segmented upstream.
 - `EditorTextRenderer` delegates glyph shaping/layout to Compose `TextMeasurer`; `EditorSurfaceRenderer` composes document background, selection backgrounds, gutter and glyph layers in deterministic order.
@@ -369,8 +371,6 @@ The first production renderer slice is implemented on branch `feat/editor-render
 - Status discipline: SOURCE/TEST SOURCE only. BUILD/UNIT_TEST/INSTRUMENTED/DEVICE/PERF remain unverified until exact-branch CI and device evidence are available.
 
 Next renderer work remains selection/caret painting, decoration composition and invalidation, whitespace/indent guides, minimap sampling, error stripe aggregation, inline widgets, glyph-run caching and integration with the layout/viewport pipeline.
-
-### 15.4 Renderer/presentation parity
 - Glyph shaping/font fallback/ligatures/BiDi/grapheme/emoji ZWJ/combining/East Asian width/tab stops.
 - Logical line ↔ visual row mapping, soft wrap, long-line segmentation, stable scroll anchors.
 - Gutter line numbers/relative numbers/markers/breakpoints/fold controls; error stripe; sticky enclosing declaration lines; breadcrumb/structure path.
