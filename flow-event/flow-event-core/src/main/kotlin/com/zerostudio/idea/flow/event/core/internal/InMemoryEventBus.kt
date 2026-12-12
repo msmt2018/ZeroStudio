@@ -4,7 +4,12 @@ import com.zerostudio.idea.flow.event.core.api.Event
 import com.zerostudio.idea.flow.event.core.api.EventTopic
 import com.zerostudio.idea.flow.event.core.api.ScopedDeliveryResult
 import com.zerostudio.idea.flow.event.core.api.ScopedEventBus
+import com.zerostudio.idea.flow.event.core.delivery.BackpressurePolicy
 import com.zerostudio.idea.flow.event.core.delivery.BufferPolicy
+import com.zerostudio.idea.flow.event.core.delivery.DeliveryMode
+import com.zerostudio.idea.flow.event.core.delivery.EventDeliveryOptions
+import com.zerostudio.idea.flow.event.core.delivery.OverflowPolicy
+import com.zerostudio.idea.flow.event.core.delivery.ReliabilityLevel
 import com.zerostudio.idea.flow.event.core.delivery.DeliveryResult
 import com.zerostudio.idea.flow.event.core.delivery.RejectionReason
 import com.zerostudio.idea.flow.event.core.model.EventEnvelope
@@ -41,6 +46,14 @@ import kotlinx.coroutines.sync.withLock
 public class InMemoryEventBus(
   private val bufferPolicy: BufferPolicy = BufferPolicy.Bounded,
 ) : ScopedEventBus, AutoCloseable {
+  /**
+   * Creates a bus using the supported subset of the shared-broadcast delivery contract.
+   *
+   * This bus has no replay store and does not implement lossy overflow, ordered concurrent
+   * producers, durability, acknowledgements, or non-suspending producer flow control.
+   */
+  public constructor(options: EventDeliveryOptions) : this(options.toInMemoryBufferPolicy())
+
   private val lock = Any()
   private var closed: Boolean = false
   private val schemas = HashMap<String, TopicSchema>()
@@ -451,4 +464,30 @@ public class InMemoryEventBus(
       nextSequence++
     }
   }
+}
+
+
+/**
+ * Validates delivery options against the guarantees implemented by [InMemoryEventBus].
+ *
+ * Keeping this conversion at construction time makes the policy immutable for every topic/scope
+ * partition owned by the bus and prevents runtime partition configuration drift.
+ */
+private fun EventDeliveryOptions.toInMemoryBufferPolicy(): BufferPolicy {
+  require(mode == DeliveryMode.BROADCAST) {
+    "InMemoryEventBus requires BROADCAST delivery mode"
+  }
+  require(reliability == ReliabilityLevel.EPHEMERAL) {
+    "InMemoryEventBus only supports EPHEMERAL reliability"
+  }
+  require(overflow == OverflowPolicy.SUSPEND) {
+    "InMemoryEventBus only supports SUSPEND overflow"
+  }
+  require(backpressure == BackpressurePolicy.SUSPEND) {
+    "InMemoryEventBus only supports suspending producer backpressure"
+  }
+  require(replay == 0) {
+    "InMemoryEventBus does not support replay"
+  }
+  return BufferPolicy(bufferCapacity)
 }
