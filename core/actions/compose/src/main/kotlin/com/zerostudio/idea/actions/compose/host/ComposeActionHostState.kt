@@ -3,6 +3,7 @@ package com.zerostudio.idea.actions.compose.host
 import com.zerostudio.idea.actions.core.execution.ActionDispatchResult
 import com.zerostudio.idea.actions.core.execution.ActionSource
 import com.zerostudio.idea.actions.core.model.ActionId
+import com.zerostudio.idea.actions.core.tree.ActionTreeDefinition
 import com.zerostudio.idea.actions.core.tree.ActionTreeSnapshot
 
 /**
@@ -16,6 +17,7 @@ sealed interface ComposeActionHostState {
     data object Loading : ComposeActionHostState
 
     data class Ready(
+        val definition: ActionTreeDefinition,
         val snapshot: ActionTreeSnapshot,
     ) : ComposeActionHostState
 
