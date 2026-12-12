@@ -653,6 +653,6 @@ ActionTreeDefinition ----------> ActionTreeResolver
 - main 基线提交：`5bc52749c81eeb50badbc240b18204a5a50c38e9`。
 - Actions Core Validation Run #467（Run ID `48954201519`）：`:core:actions:core:compileKotlin`、`:core:actions:core:compileTestKotlin` 和隔离 Core JVM verification 成功；`:core:actions:compose:compileDebugAndroidTestKotlin` 失败。
 - 失败日志明确指出 `ActionContextMenuTemplateTest.kt`、`ActionMenuTemplateTest.kt`、`TaskProgressPanelTest.kt` 的 `assertExists` / `assertDoesNotExist` 导入无法解析，以及 `AndroidShortcutKeyMapperTest.kt` 的 KeyEvent 时间戳参数存在 Int/Long 类型不匹配。
-- 持续分支已将存在性断言改为受支持的显示语义断言，并通过 `onAllNodesWithText(...).fetchSemanticsNodes()` 验证缺失节点；KeyEvent 测试改用明确的 Long downTime/eventTime 构造参数。修复后结果待新 CI 证实。
+- 持续分支已将存在性断言改为受支持的显示语义断言，并通过 `onAllNodesWithText(...).fetchSemanticsNodes()` 验证缺失节点；KeyEvent 测试改用明确的 Long downTime/eventTime 构造参数。PR #632 head `973257953b1d7438e772a57e964c2e1e7325cdc0` 的 Actions Core Validation Run #469（Run ID `48955098485`）已成功：Core JVM verification、Compose Renderer assemble 与 Android Test Kotlin source compilation 全部成功。instrumentation 测试只完成源码编译，尚未在设备上执行。
 - 同一 main 提交的 Build Android APK Run #3492 中，APK build job 在 `apt-get update` 读取 Microsoft Ubuntu 源时收到 HTTP 403，尚未进入 Gradle APK 编译；tests job 在原生测试依赖构建步骤运行中。此环境失败不能归因于 Actions 源码，也不能作为构建成功证据。
-- 新增的 ComposeActionHost 与其 instrumentation 测试尚未执行。Phase 7/8 均未验收；Phase 9 Legacy Retirement 未开始。
+- 新增的 ComposeActionHost instrumentation 测试源码已由 Run #469 编译，但尚未在设备上执行。PR #632 head 对应 Build Android APK Run #3494（Run ID `48955098597`）目前 pending。Phase 7/8 均未验收；Phase 9 Legacy Retirement 未开始。
