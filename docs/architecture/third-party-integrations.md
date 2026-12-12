@@ -1,3 +1,15 @@
+## 2.1 main 分支来源路径核对（2026-12-12）
+
+以下是当前 main 的具体源码位置和已知上游状态；它们比“项目已集成”这一笼统表述更准确：
+
+| 来源 | 当前 main 路径 | 核对结果 |
+|---|---|---|
+| PuppyGit | `core/git/` | 存在独立 Git engine/library；`core/git/UPSTREAM.md` 记录同步 revision `00657bd0ec6513b15ecc43e24676d0966464d97e`，并记录 libgit2/libssh2/OpenSSL/NDK/CMake 版本。应用层 UI、导航和编辑器不应混入此库。 |
+| RikkaHub | `core/chatai/{ai,app,common,document,highlight,material3,search,speech,web,workspace}/` | 当前 Gradle settings 注册 10 个 ChatAI 子模块。需继续逐模块核对代码来源、改造补丁、许可证与宿主依赖，不能把上游 App 等同于一个独立 SDK。 |
+| zero-Symbol-input-view | 用户登记的上游来源为 `https://github.com/msmt2018/zero-Symbol-input-view/tree/main/zero-Symbol-input-view` | 本次 main Git Tree 未发现 `modules/zero-symbol-input-v2-compose/` 物理目录，但 `settings.gradle.kts` 仍包含 `:modules:zero-symbol-input-v2-compose`。这是 include 与源码目录不一致的待核实项；在目录/映射修复前，不得宣称 Compose 符号工具栏模块已在当前 main 可构建。 |
+
+完整 Editor Core 当前模块与 CI 基线见 [main 分支源码审计](../Development-Plan/editor/MAIN_BRANCH_SOURCE_AUDIT_2026-12-12.md)。
+
 # 第三方项目与外部能力集成
 
 ## 1. 目的
