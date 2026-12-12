@@ -934,7 +934,7 @@ The following are planned production components, not implemented files. Do not m
 - `EditorInlineCompletionRenderer.kt`
 - `EditorCodeVisionRenderer.kt`
 
-**Minimap sampling production (PR #633 / pending merge):** `EditorMinimapSampleProducer.kt` consumes an immutable `DocumentSnapshot`, samples at most 2,048 evenly distributed logical-line buckets by default, reads at most 256 UTF-8 bytes per sample and 2 MiB aggregate by default, passes truncation state to an injected syntax-aware classifier, and emits the existing version-bound `EditorMinimapModel`. It does not own/close the snapshot or scan every document line. `EditorMinimapSampleProducerTest.kt` covers even sampling, empty/trailing-empty lines, aggregate/per-sample budgets, truncation and classifier segment limits. Main still lacks this producer until PR #633 merges.
+**Minimap sampling production (PR #633 / pending merge):** `EditorMinimapSampleProducer.kt` consumes an immutable `DocumentSnapshot`, samples at most 2,048 evenly distributed logical-line buckets by default, reads at most 256 UTF-8 bytes per sample and 2 MiB aggregate by default, passes truncation state to an injected syntax-aware classifier, and emits the existing version-bound `EditorMinimapModel`. It does not own/close the snapshot or scan every document line. `EditorMinimapSampleProducerTest.kt` covers even sampling, empty/trailing-empty lines, aggregate/per-sample read budgets, truncation, per-sample classifier limits and aggregate segment overflow. Main still lacks this producer until PR #633 merges.
 
 #### A6.4 Integration and verification gaps (not source-file completion)
 
