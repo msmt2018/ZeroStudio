@@ -397,6 +397,17 @@ The fifth renderer slice adds bounded reuse of Compose paragraph measurements:
 - Tests currently cover capacity validation, bounded defaults and safe clearing. A Compose-backed measurement test and benchmark are still required before claiming runtime cache-hit or frame-time improvements.
 - Status: SOURCE / TEST SOURCE; exact-head build, Compose-backed cache behavior, benchmark, instrumented and device evidence remain pending.
 
+
+#### 15.4.5 Bounded visible glyph layout cache
+
+The fifth renderer slice adds bounded reuse of Compose paragraph measurements:
+- `EditorTextLayoutCache.kt` caches `TextLayoutResult` by TextMeasurer identity, visible run text, complete `TextStyle` and integer width constraint. This prevents cross-font-resolver, theme/color, font-metric and width reuse.
+- The access-ordered LRU is bounded by both 2,048 entries and 512 Ki UTF-16 units. Oversized individual runs are measured but not retained; eviction releases least-recently-used visible-run layouts.
+- `EditorTextRenderer` now uses the cache instead of measuring every run on every draw. Hosts can explicitly clear it after renderer/font configuration changes and inspect hit/miss/eviction counters.
+- The cache is renderer-local and never owns document snapshots, full-file strings, glyph source buffers or layout indexes. Document/layout invalidation and viewport generation remain upstream responsibilities.
+- Tests currently cover capacity validation, bounded defaults and safe clearing. A Compose-backed measurement test and benchmark are still required before claiming runtime cache-hit or frame-time improvements.
+- Status: SOURCE / TEST SOURCE; exact-head build, Compose-backed cache behavior, benchmark, instrumented and device evidence remain pending.
+
 #### 15.4.4 Bounded minimap model, viewport mapping and rendering
 The fourth renderer slice is implemented on main:
 - `EditorMinimapModel.kt` owns only immutable sampled line buckets and horizontal color segments, bound to a `DocumentVersion`; it does not retain source text or enumerate the document. Budgets are 8,192 samples, 32 segments per sample and 32,768 aggregate segments.
@@ -406,7 +417,14 @@ The fourth renderer slice is implemented on main:
 - Tests cover defensive sample snapshots/order, overlapping sample rejection, 20-million-line mapping, pointer clamping and end-of-document thumb sizing.
 - Status remains SOURCE / TEST SOURCE; exact-head build, unit-test, instrumented and device evidence is pending.
 
-Next renderer work: Compose-backed cache verification and end-to-end viewport/layout wiring, followed by incremental minimap sample production. Do not add a whole-document scan to the rendering path. The minimap sample producer must be incremental and fed by document/layout indexes; do not add a whole-document scan to the rendering path.
+#### 15.4.6 Bounded grapheme boundary index
+
+- `layout/GraphemeLayoutIndex.kt` builds a character-boundary index for one already-sliced UTF-16 window, with a 1 Mi UTF-16-unit maximum. It exposes absolute Long UTF-16 boundary offsets, floor/ceil snapping and previous/next navigation.
+- The index does not read the document or create a full-file string. Its boundary rules are supplied by the platform `BreakIterator` and therefore follow the runtime's Unicode data version; callers must not assume identical results across Android/JDK Unicode versions.
+- Tests cover combining sequences, surrogate pairs, large absolute offsets, empty windows and oversized-window rejection. Complex emoji ZWJ conformance across supported Android versions still requires device/instrumented verification.
+- Status: SOURCE / TEST SOURCE; build, Unicode conformance matrix and device evidence remain pending.
+
+Next renderer work: Compose-backed cache verification, FontMetricsCache, GlyphRunShaper/BidiResolver and end-to-end viewport/layout wiring, followed by incremental minimap sample production. Do not add a whole-document scan to the rendering path. The minimap sample producer must be incremental and fed by document/layout indexes; do not add a whole-document scan to the rendering path.
 - Glyph shaping/font fallback/ligatures/BiDi/grapheme/emoji ZWJ/combining/East Asian width/tab stops.
 - Logical line ↔ visual row mapping, soft wrap, long-line segmentation, stable scroll anchors.
 - Gutter line numbers/relative numbers/markers/breakpoints/fold controls; error stripe; sticky enclosing declaration lines; breadcrumb/structure path.
