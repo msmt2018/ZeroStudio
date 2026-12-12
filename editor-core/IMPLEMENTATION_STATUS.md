@@ -94,11 +94,11 @@ It also adds `DocumentLifecycleContractTest` and `DocumentFragmentContractTest`.
 
 **Historical CI result:** Actions Run #709 failed at `:editor-core:editor-api:compileDebugKotlin` because `EditorFeatureContracts.kt` referenced unresolved `immutableMap`, `immutableList` and `immutableSet` symbols. The new lifecycle/fragment tests were not reached. The merge must not be interpreted as a successful build or test result.
 
-## Document model — coordinate and revision foundation
+## Historical document-model increment — PR #616 merged into main
 
-**Branch:** `feat/document-model-coordinate-bridge`  
-**PR:** [#616](https://github.com/msmt2018/ZeroStudio/pull/616), draft, base `main`.  
-**Branch creation base:** `928c05912d364185c7e74e0cf035f2355bdfc3ec`.
+**Historical branch:** `feat/document-model-coordinate-bridge`  
+**PR:** [#616](https://github.com/msmt2018/ZeroStudio/pull/616), merged via `7d3166ccb31a43b6a8080861678a381417add28f`.  
+**Branch creation base:** `928c05912d364185c7e74e0cf035f2355bdfc3ec`. This subsection records the original P1 slice; the current five-file inventory and current integration state are recorded in the main audit update above.
 
 Production sources added:
 
@@ -110,7 +110,7 @@ Tests added:
 - `DocumentCoordinateBridgeTest.kt`: UTF-8/16/32 conversion, supplementary scalars, CRLF boundaries, stale index and constructor-version mismatch.
 - `DocumentRevisionStateTest.kt`: commit/savepoint behavior, out-of-order save completion, external observation ordering, stale acknowledgement and reload version progression.
 
-**Validation:** source and test files have been added to the branch. No Gradle compile or unit-test result has been obtained for this exact branch head. Do not mark BUILD or UNIT_TEST as passed until `:editor-core:document-model:testDebugUnitTest` and `:editor-core:document-model:compileDebugKotlin` complete successfully.
+**Historical validation note:** the PR branch source/test files were not validated on that historical head. For current main validation status, use the exact-head CI evidence in the main audit update above; document-model targeted BUILD/UNIT_TEST remain UNVERIFIED.
 
 
 ## Main branch audit update — 2026-12-12
