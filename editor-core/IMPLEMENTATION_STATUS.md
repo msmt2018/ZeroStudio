@@ -138,14 +138,14 @@ Tests added:
 
 ## Main branch audit update — 2026-12-12
 
-**Audited HEAD:** `170c0cd5bfb203c3b1b6d94b75452a0d60ba0da7`.
+**Historical audited HEAD:** `170c0cd5bfb203c3b1b6d94b75452a0d60ba0da7`.
 
 The main branch now contains the merged document-model and editor-event increments; historical branch-only wording in earlier sections must not be used to infer current main contents.
 
 | Module | Current source inventory | Current assessment |
 |---|---|---|
 | `:editor-core:document-model` | 5 production Kotlin files + 5 test Kotlin files | SOURCE / TEST SOURCE; owner migration and public facade wiring pending |
-| `:editor-core:editor-event` | 3 production Kotlin files + 1 test Kotlin file | SOURCE / TEST SOURCE; document/session producers pending |
+| `:editor-core:editor-runtime` (editor-event component) | 3 production Kotlin files + 1 test Kotlin file under `src/{main,test}/.../editorcore/event/` | SOURCE / TEST SOURCE; adapter present, document/session producers pending; not a standalone Gradle module |
 | `:editor-core:document-storage` | Piece Tree buffer/snapshot/index, PieceTreeEditorDocument owner and fragment server remain | Existing authoritative storage; owner and fragment migration pending |
 | `:editor-core:document-paging` | PieceTreePageCache + unit test | Partial cache implementation; fragment lease consolidation pending |
 | `:editor-core:paged-document-engine` | state model/state machine + unit test | State foundation only; request orchestration not WIRED |
@@ -161,3 +161,16 @@ The main branch now contains the merged document-model and editor-event incremen
 ### Remaining acceptance
 
 No 100 MiB end-to-end device/performance evidence is present. Do not mark the editor production-ready until the public document owner, page lease ownership, event producer path, streaming byte-preserving I/O, native Compose input/rendering, exact-head tests and device benchmarks are complete.
+
+
+## Main branch re-audit — 2026-12-12
+
+**Latest audited HEAD:** `51eea4b8493dee89ed6df91552e8235c93099ec4`.
+
+- The editor-event adapter is physically owned by `:editor-core:editor-runtime`; `:editor-core:editor-event` is not a registered standalone Gradle project.
+- Actual production files: `EditorDomainEvent.kt`, `EditorEventBus.kt`, `EditorEventHub.kt`; actual test file: `EditorEventHubTest.kt`, all under `editor-core/editor-runtime/src/`.
+- The adapter depends on the shared `:flow-event:flow-event-core`; no second bus is introduced.
+- Document/session producer wiring remains pending. DocumentChanged must be emitted only after the authoritative document transaction commits.
+- Latest main Build Android APK #3340 and Actions Core Validation #396 were cancelled; no exact-head Editor Runtime build/test success is recorded.
+- The prior #383/#3313 failures belong to the earlier `170c0cd5` validation baseline and are historical, not the latest HEAD result.
+
