@@ -54,6 +54,9 @@ data class ActionDocumentSnapshot(
 /**
  * Primary selection endpoints bound to one immutable document version.
  *
+ * [documentId] and [documentVersion] must identify the exact [ActionDocumentSnapshot] carried
+ * by the enclosing [ActionContext]. This prevents an otherwise numerically valid selection from
+ * being applied to a different document that happens to have the same version number.
  * Anchor/active order is preserved to retain selection direction. All offsets are canonical
  * UTF-8 byte offsets, not UTF-16 indices, code points, grapheme indices, line/column positions,
  * or pixel coordinates. Selected text is deliberately not embedded: action contexts remain
