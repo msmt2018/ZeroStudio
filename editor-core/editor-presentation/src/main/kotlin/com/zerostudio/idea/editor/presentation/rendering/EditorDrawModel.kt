@@ -46,7 +46,8 @@ class EditorDrawFrame(
       "A draw frame may contain only visible or partially visible lines"
     }
     require(this.selectionBackgrounds.all {
-      it.rightPx <= viewportWidthPx && it.bottomPx <= viewportHeightPx
+      it.leftPx >= 0f && it.topPx >= 0f &&
+        it.rightPx <= viewportWidthPx && it.bottomPx <= viewportHeightPx
     }) { "Selection geometry must be clipped to the frame viewport" }
   }
 
@@ -63,6 +64,7 @@ data class EditorDrawTextRun(
   val text: String,
   val documentRange: TextRange,
   val xPx: Float,
+  val rightPx: Float,
   val baselinePx: Float,
   val fontSizePx: Float,
   val colorArgb: Int,
@@ -73,7 +75,7 @@ data class EditorDrawTextRun(
     require(text.length <= EditorDrawFrame.MAX_TEXT_RUN_UTF16_UNITS) {
       "Text runs must be segmented before they reach the renderer"
     }
-    require(xPx.isFinite() && baselinePx.isFinite())
+    require(xPx.isFinite() && rightPx.isFinite() && xPx <= rightPx && baselinePx.isFinite())
     require(fontSizePx.isFinite() && fontSizePx > 0f)
     require(fontWeight in 1..1000)
     require(letterSpacingPx.isFinite())
