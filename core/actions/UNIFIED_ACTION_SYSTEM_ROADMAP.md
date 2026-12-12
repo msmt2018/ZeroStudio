@@ -314,7 +314,7 @@
 
 **目录元数据新增：** `MaterialComponentVersion` 提供严格 SemVer、Compose BOM 日历版本与分离的 Material3/Adaptive/Adaptive Navigation Suite 依赖版本；`MaterialComponentCatalog` 记录 Material3/Compose UI 控件族、官方 API 名称、artifact、稳定性、版本门槛和状态；`ActionComponentCatalog` 记录当前实际 Action Compose 组件、源码/测试路径与 Surface 映射。新增 `ActionTemplateDefinition` 与 `ActionTemplateCatalog`：以不可变 typed contract 描述模板 ID、类别、API 版本、组件依赖、Action Surface、slots、参数约束、预设、fallback 和源码/测试验证状态；标准目录登记规范文档 §5 中全部 34 个菜单/视图模板条目，当前均明确标记为 `PLANNED`，不将元数据登记误报为模板实现。新增 instrumentation 测试源码覆盖模板集合、检索、依赖映射、重复 ID、不可变性和参数/验证约束。Adaptive Navigation Suite 是独立 artifact；当前 Version Catalog 未提供该 artifact 的明确版本，因此 Material Catalog 将该条目标记为 planned。
 
-**验收状态：** Compose Android 编译、instrumentation tests、RTL/fontScale/keyboard/accessibility/reduced-motion 以及多窗口验证尚待当前 main CI。此处不标记 Phase 7 完成。Action Navigation Drawer、其余模板族、完整 Gallery、平台键事件到 ActionDispatcher 的宿主分派、Tooltip/Progress 独立控件仍待实施。
+**验收状态：** Actions Core Validation #504 已通过 Core JVM、Compose Renderer 编译和 instrumentation test 源码编译；但未执行 instrumentation tests。Progress Indicator/Tooltip 的新增源码尚待下一次 CI。RTL/fontScale/keyboard/accessibility/reduced-motion 与多窗口设备验证仍未完成。此处不标记 Phase 7 完成。Action Navigation Drawer、其余模板族、完整 Gallery、平台键事件到 ActionDispatcher 的宿主分派仍待实施。
 
 ### Phase 8 — Feature Provider 迁移状态（main，2026-12-12）
 
