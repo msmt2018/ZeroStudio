@@ -6,6 +6,7 @@ on:
       - main
     paths:
       - "core/actions/**"
+      - "editor-core/editor-runtime/**"
       - "settings.gradle.kts"
       - "gradle/libs.versions.toml"
       - "composite-builds/build-logic/**"
@@ -73,3 +74,9 @@ jobs:
           ./gradlew --no-daemon --max-workers=2 --stacktrace --console=plain \
             :core:actions:compose:assembleDebug \
             :core:actions:compose:compileDebugAndroidTestKotlin
+
+      - name: Verify Editor Runtime Actions gateway
+        run: |
+          ./gradlew --no-daemon --max-workers=2 --stacktrace --console=plain \
+            :editor-core:editor-runtime:assembleDebug \
+            :editor-core:editor-runtime:testDebugUnitTest
