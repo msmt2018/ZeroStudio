@@ -387,27 +387,6 @@ The third renderer slice is implemented on main:
 - Tests cover defensive geometry snapshots, gutter exclusion, stale inline-widget version rejection and normalized error-stripe marker ordering.
 - Status remains SOURCE / TEST SOURCE; exact-head build and unit-test evidence is pending.
 
-#### 15.4.5 Bounded visible glyph layout cache
-
-The fifth renderer slice adds bounded reuse of Compose paragraph measurements:
-- `EditorTextLayoutCache.kt` caches `TextLayoutResult` by TextMeasurer identity, visible run text, complete `TextStyle` and integer width constraint. This prevents cross-font-resolver, theme/color, font-metric and width reuse.
-- The access-ordered LRU is bounded by both 2,048 entries and 512 Ki UTF-16 units. Oversized individual runs are measured but not retained; eviction releases least-recently-used visible-run layouts.
-- `EditorTextRenderer` now uses the cache instead of measuring every run on every draw. Hosts can explicitly clear it after renderer/font configuration changes and inspect hit/miss/eviction counters.
-- The cache is renderer-local and never owns document snapshots, full-file strings, glyph source buffers or layout indexes. Document/layout invalidation and viewport generation remain upstream responsibilities.
-- Tests currently cover capacity validation, bounded defaults and safe clearing. A Compose-backed measurement test and benchmark are still required before claiming runtime cache-hit or frame-time improvements.
-- Status: SOURCE / TEST SOURCE; exact-head build, Compose-backed cache behavior, benchmark, instrumented and device evidence remain pending.
-
-
-#### 15.4.5 Bounded visible glyph layout cache
-
-The fifth renderer slice adds bounded reuse of Compose paragraph measurements:
-- `EditorTextLayoutCache.kt` caches `TextLayoutResult` by TextMeasurer identity, visible run text, complete `TextStyle` and integer width constraint. This prevents cross-font-resolver, theme/color, font-metric and width reuse.
-- The access-ordered LRU is bounded by both 2,048 entries and 512 Ki UTF-16 units. Oversized individual runs are measured but not retained; eviction releases least-recently-used visible-run layouts.
-- `EditorTextRenderer` now uses the cache instead of measuring every run on every draw. Hosts can explicitly clear it after renderer/font configuration changes and inspect hit/miss/eviction counters.
-- The cache is renderer-local and never owns document snapshots, full-file strings, glyph source buffers or layout indexes. Document/layout invalidation and viewport generation remain upstream responsibilities.
-- Tests currently cover capacity validation, bounded defaults and safe clearing. A Compose-backed measurement test and benchmark are still required before claiming runtime cache-hit or frame-time improvements.
-- Status: SOURCE / TEST SOURCE; exact-head build, Compose-backed cache behavior, benchmark, instrumented and device evidence remain pending.
-
 #### 15.4.4 Bounded minimap model, viewport mapping and rendering
 The fourth renderer slice is implemented on main:
 - `EditorMinimapModel.kt` owns only immutable sampled line buckets and horizontal color segments, bound to a `DocumentVersion`; it does not retain source text or enumerate the document. Budgets are 8,192 samples, 32 segments per sample and 32,768 aggregate segments.
@@ -416,6 +395,16 @@ The fourth renderer slice is implemented on main:
 - The minimap is a separate optional Compose surface. It is not forced into the main text compositor, so hosts can control visibility, sizing and placement.
 - Tests cover defensive sample snapshots/order, overlapping sample rejection, 20-million-line mapping, pointer clamping and end-of-document thumb sizing.
 - Status remains SOURCE / TEST SOURCE; exact-head build, unit-test, instrumented and device evidence is pending.
+
+#### 15.4.5 Bounded visible glyph layout cache
+
+The fifth renderer slice adds bounded reuse of Compose paragraph measurements:
+- `EditorTextLayoutCache.kt` caches `TextLayoutResult` by TextMeasurer identity, visible run text, complete `TextStyle` and integer width constraint. This prevents cross-font-resolver, theme/color, font-metric and width reuse.
+- The access-ordered LRU is bounded by both 2,048 entries and 512 Ki UTF-16 units. Oversized individual runs are measured but not retained; eviction releases least-recently-used visible-run layouts.
+- `EditorTextRenderer` now uses the cache instead of measuring every run on every draw. Hosts can explicitly clear it after renderer/font configuration changes and inspect hit/miss/eviction counters.
+- The cache is renderer-local and never owns document snapshots, full-file strings, glyph source buffers or layout indexes. Document/layout invalidation and viewport generation remain upstream responsibilities.
+- Tests currently cover capacity validation, bounded defaults and safe clearing. A Compose-backed measurement test and benchmark are still required before claiming runtime cache-hit or frame-time improvements.
+- Status: SOURCE / TEST SOURCE; exact-head build, Compose-backed cache behavior, benchmark, instrumented and device evidence remain pending.
 
 #### 15.4.6 Bounded grapheme boundary index
 
