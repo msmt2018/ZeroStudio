@@ -125,6 +125,14 @@ private fun MenuNodes(
                             iconContent = iconContent,
                             shortcutLabel = shortcutLabel,
                         )
+                        ActionPresentationKind.SWITCH_MENU_ITEM -> ActionSwitchMenuItem(
+                            node = node,
+                            onClick = dispatch,
+                            ancestorsEnabled = ancestorsEnabled,
+                            surface = surface,
+                            iconContent = iconContent,
+                            shortcutLabel = shortcutLabel,
+                        )
                         else -> ActionMenuItem(
                             node = node,
                             onClick = dispatch,
