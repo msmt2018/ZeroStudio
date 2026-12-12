@@ -69,7 +69,7 @@ internal data class PieceTreeUtf16Offset(
   val utf16Offset: Int,
 )
 
-data class PieceTreeUtf16Range(
+internal data class PieceTreeUtf16Range(
   val documentId: DocumentId,
   val documentVersion: DocumentVersion,
   val source: TextRange,
