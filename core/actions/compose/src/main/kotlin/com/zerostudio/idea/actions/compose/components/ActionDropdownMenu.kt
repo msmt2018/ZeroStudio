@@ -324,7 +324,7 @@ private fun normalizeMenuNodes(
                 }
             }
             is ResolvedActionTreeNode.Submenu -> {
-                val children = normalizeMenuNodes(node.children, surface)
+                val children = normalizeMenuNodes(node.children, surface, requiredSurfaces)
                 if (children.isNotEmpty()) {
                     visible += ResolvedActionTreeNode.Submenu(
                         id = node.id,
