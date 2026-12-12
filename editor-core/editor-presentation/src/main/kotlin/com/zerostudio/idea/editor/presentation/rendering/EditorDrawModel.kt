@@ -48,6 +48,15 @@ class EditorDrawFrame(
     require(gutterMarkerGapPx.isFinite() && gutterMarkerGapPx >= 0f)
     require(generation >= 0L)
     require(this.lines.size <= MAX_VISIBLE_LINES) { "Visible line count exceeds the frame budget" }
+    require(this.lines.sumOf { it.textRuns.size } <= MAX_TEXT_RUNS_PER_FRAME) {
+      "Text-run count exceeds the frame budget"
+    }
+    require(this.lines.sumOf { it.gutterMarkers.size } <= MAX_GUTTER_MARKERS_PER_FRAME) {
+      "Gutter marker count exceeds the frame budget"
+    }
+    require(this.lines.sumOf { line -> line.textRuns.sumOf { it.text.length } } <= MAX_TEXT_UNITS_PER_FRAME) {
+      "Visible text payload exceeds the frame memory budget"
+    }
     require(this.selectionBackgrounds.size <= MAX_SELECTION_RECTS) { "Selection rectangle count exceeds the frame budget" }
     require(this.carets.size <= MAX_CARETS) { "Caret count exceeds the frame budget" }
     require(this.decorations.size <= MAX_DECORATIONS) { "Decoration count exceeds the frame budget" }
@@ -81,6 +90,9 @@ class EditorDrawFrame(
 
   companion object {
     const val MAX_TEXT_RUN_UTF16_UNITS: Int = 16 * 1024
+    const val MAX_TEXT_RUNS_PER_FRAME: Int = 64 * 1024
+    const val MAX_GUTTER_MARKERS_PER_FRAME: Int = 16 * 1024
+    const val MAX_TEXT_UNITS_PER_FRAME: Int = 2 * 1024 * 1024
     const val MAX_VISIBLE_LINES: Int = 8 * 1024
     const val MAX_SELECTION_RECTS: Int = 16 * 1024
     const val MAX_CARETS: Int = 1024
