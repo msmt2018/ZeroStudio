@@ -19,6 +19,13 @@ class TabExpansionMapTest {
       listOf(0, 1, 4, 5, 7),
       (0..mapping.sourceText.length).map(mapping::toExpandedOffset),
     )
+    for (sourceOffset in 0..mapping.sourceText.length) {
+      val expandedOffset = mapping.toExpandedOffset(sourceOffset)
+      assertEquals(
+        sourceOffset,
+        mapping.toSourceOffset(expandedOffset, HitTestAffinity.AFTER),
+      )
+    }
   }
 
   @Test
@@ -97,6 +104,7 @@ class TabExpansionMapTest {
       TabExpansionMap.create(source, expansions)
     }
   }
+
   @Test
   fun rejectsOffsetsOutsideEitherCoordinateSpace() {
     val mapping = TabExpansionMap.create("a\tb", mapOf(1 to 2))
