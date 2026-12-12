@@ -46,8 +46,19 @@ class ActionRuntimeTest {
   fun explicitProviderRemovalClearsProviderActionState() {
     val runtime = newRuntime()
     runtime.registerProvider(TestProvider())
+    val stateKey = ActionStateKey(
+      TestProvider.ACTION_ID,
+      ActionContextId("editor-session-1"),
+    )
+    runtime.actionStateStore.put(
+      stateKey,
+      ActionState(revision = ActionRevision(1L)),
+    )
+    assertNotNull(runtime.actionStateStore.get(stateKey))
+
     assertTrue(runtime.unregisterProvider(TestProvider.PROVIDER_ID))
-    assertNull(runtime.actionRegistry.find(TestProvider.ACTION_ID))
+    assertNull(runtime.actionSnapshots.value[TestProvider.ACTION_ID])
+    assertNull(runtime.actionStateStore.get(stateKey))
     assertFalse(runtime.unregisterProvider(TestProvider.PROVIDER_ID))
     runtime.close()
   }
@@ -61,7 +72,7 @@ class ActionRuntimeTest {
     runtime.close()
 
     assertTrue(runtime.isClosed)
-    assertNull(runtime.actionRegistry.find(TestProvider.ACTION_ID))
+    assertNull(runtime.actionSnapshots.value[TestProvider.ACTION_ID])
     try {
       runtime.registerProvider(TestProvider())
       throw AssertionError("Registration after close must fail")
