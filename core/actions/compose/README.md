@@ -60,3 +60,6 @@ The Actions Core workflow runs JVM Core tests/checks, assembles this Android lib
 - `ActionChip` renders a Material 3 `FilterChip` from immutable resolved state. It supports checked, disabled, loading, badge and host-resolved icon presentation. Indeterminate state is rejected because FilterChip has binary selection semantics.
 - `ActionToolbar` routes CHIP nodes to `ActionChip`. A segmented group must be passed as a whole to `ActionSegmentedControl`; callers must not flatten one single-choice group into independent toolbar buttons.
 - The host remains authoritative for selection mutation, task ownership, Action dispatch and snapshot replacement.
+
+
+Segmented-control validation is intentionally strict: at least two visible options, one shared non-null `ActionGroupId`, unique ActionId/NodeId values, no indeterminate values and exactly one checked option. The component is passed the entire group; callers must not split a single-choice group into independent toolbar actions.
