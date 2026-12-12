@@ -37,6 +37,7 @@ class EditorRendererCoreTest {
       text = "x".repeat(EditorDrawFrame.MAX_TEXT_RUN_UTF16_UNITS + 1),
       documentRange = range(0, EditorDrawFrame.MAX_TEXT_RUN_UTF16_UNITS.toLong() + 1),
       xPx = 0f,
+      rightPx = (EditorDrawFrame.MAX_TEXT_RUN_UTF16_UNITS + 1).toFloat(),
       baselinePx = 16f,
       fontSizePx = 14f,
       colorArgb = 0xff000000.toInt(),
