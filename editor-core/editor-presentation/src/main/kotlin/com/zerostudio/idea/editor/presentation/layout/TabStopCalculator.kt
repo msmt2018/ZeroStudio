@@ -61,18 +61,15 @@ class TabStopCalculator(
       "Next tab stop exceeds the supported display-column range"
     }
 
-    val advanceColumns = nextColumn - currentColumn.toLong()
-    val advancePx = advanceColumns.toDouble() * spaceAdvancePx.toDouble()
-    val nextX = currentXPx.toDouble() + advancePx
-    require(advancePx.isFinite() && nextX.isFinite() &&
-      nextX <= Float.MAX_VALUE.toDouble() && nextX >= -Float.MAX_VALUE.toDouble()) {
-      "Tab stop pixel position is not representable"
+    val nextX = lineOriginXPx.toDouble() +
+      nextColumn.toDouble() * spaceAdvancePx.toDouble()
+    val advancePx = nextX - currentXPx.toDouble()
+    require(advancePx.isFinite() && advancePx > 0.0 &&
+      nextX.isFinite() && nextX <= Float.MAX_VALUE.toDouble() &&
+      nextX >= -Float.MAX_VALUE.toDouble() && advancePx <= Float.MAX_VALUE.toDouble()) {
+      "Current x/column inputs do not resolve to a representable next tab stop"
     }
 
-    // The origin is validated as part of the coordinate contract. Keeping the
-    // current measured x avoids accumulating float rounding from a recomputed
-    // column-to-pixel conversion.
-    require((currentXPx.toDouble() - lineOriginXPx.toDouble()).isFinite())
     return TabStopPosition(
       column = nextColumn.toInt(),
       xPx = nextX.toFloat(),
