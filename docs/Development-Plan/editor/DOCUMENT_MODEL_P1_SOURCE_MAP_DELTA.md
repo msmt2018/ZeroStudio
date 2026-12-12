@@ -1,14 +1,14 @@
 # Document Model P1 — Source Map Delta
 
 > Date: 2026-12-12.
-> Branch: `feat/editor-model-p1-revision-state-dirty-tracker`.
+> Main status: merged into `main` through PR #616 and PR #618. Audited HEAD: `170c0cd5bfb203c3b1b6d94b75452a0d60ba0da7`.
 > Baseline: `EDITOR_CORE_COMPREHENSIVE_SOURCE_FILE_MAP.md`, section 3 (`document-model`).
 
 ## Scope alignment
 
 This increment implements four planned production files in the document-model owner module:
 
-| Planned source | Branch status | Responsibility |
+| Source | Main status | Responsibility |
 |---|---|---|
 | `DocumentRevisionState.kt` | SOURCE | Immutable document revision, generation fencing, dirty projection and external revision. |
 | `DocumentDirtyTracker.kt` | SOURCE | Exact-version savepoint tracking, stale asynchronous save rejection and replacement baseline. |
@@ -16,7 +16,7 @@ This increment implements four planned production files in the document-model ow
 | `DocumentTransactionCoordinator.kt` | SOURCE | Expected-version admission, coordinate preflight, atomic Piece Tree commit, revision/dirty advancement and post-commit range calculation. |
 | `DocumentDirtyTrackerTest.kt` | TEST SOURCE | Commit/savepoint ordering, late saves, replacement baseline and invalid versions. |
 | `DocumentCoordinateBridgeTest.kt` | TEST SOURCE | UTF-8 scalar boundaries, UTF-16 mapping, version mismatch and range mapping. |
-| `DocumentTransactionCoordinatorTest.kt` | TEST SOURCE | Atomic edit, stale expectedVersion, scalar-boundary rejection, read-only policy and generation-fenced save completion. |
+| `DocumentTransactionCoordinatorTest.kt` | TEST SOURCE | Atomic edit, stale expectedVersion, scalar-boundary rejection, read-only policy and generation-fenced save completion. |\n| `DocumentSnapshotLeaseRegistry.kt` | SOURCE | Owner-side snapshot acquisition fence and retained lease lifecycle. |\n| `DocumentSnapshotLeaseRegistryTest.kt` | TEST SOURCE | Snapshot validity across owner/storage close, acquisition rejection and close/read races. |
 
 ## Ownership rules
 
@@ -39,3 +39,12 @@ This increment implements four planned production files in the document-model ow
 ## Validation state
 
 Source and test source are present. BUILD and UNIT_TEST are not marked passed until Gradle tasks run successfully against the exact branch head.
+
+
+## Main merge reconciliation — 2026-12-12
+
+This delta is now a record of code already present on main, not a pending branch proposal. The current inventory is five production sources and five test sources. PR #616 supplied the coordinate/revision bridge foundation; PR #618 added the dirty tracker, transaction coordinator and snapshot lease work.
+
+The implementation boundary remains unchanged: Piece Tree is still owned by document-storage, and `PieceTreeEditorDocument.kt` is still the public owner there. The document-model transaction coordinator and snapshot lease registry are not yet fully wired into the public EditorDocument path. Flow Event publication is also not yet connected to successful document commits.
+
+Validation is still SOURCE / TEST SOURCE only. Do not mark BUILD or UNIT_TEST passed without exact-head Gradle results for document-model and document-storage.
