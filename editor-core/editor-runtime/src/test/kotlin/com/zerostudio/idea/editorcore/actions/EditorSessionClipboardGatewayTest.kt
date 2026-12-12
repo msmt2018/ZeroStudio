@@ -223,9 +223,9 @@ class EditorSessionClipboardGatewayTest {
     var text: String? = null
     var failure: Throwable? = null
 
-    override suspend fun readPlainText(): String? {
+    override suspend fun readPlainText(maxBytes: Int): String? {
       failure?.let { throw it }
-      return text
+      return text?.takeIf { EditorSessionClipboardGateway.utf8ByteLength(it)?.let { bytes -> bytes <= maxBytes } == true }
     }
 
     override suspend fun writePlainText(text: String) {
