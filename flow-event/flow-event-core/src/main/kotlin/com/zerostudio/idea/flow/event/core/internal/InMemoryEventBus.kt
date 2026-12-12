@@ -21,6 +21,7 @@ import com.zerostudio.idea.flow.event.core.scope.EventScopeMatcher
 import com.zerostudio.idea.flow.event.core.scope.EventScopeType
 import com.zerostudio.idea.flow.event.core.subscription.SubscriptionRegistration
 import com.zerostudio.idea.flow.event.core.subscription.SubscriptionRegistry
+import com.zerostudio.idea.flow.event.core.util.EventValidation
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -111,7 +112,7 @@ public class InMemoryEventBus(
   ): ScopedDeliveryResult {
     validateEventScope(eventScope, metadata)
     if (isClosedForTopic(topic)) return ScopedDeliveryResult.Rejected(RejectionReason.CLOSED)
-    validateMetadataSchema(topic, metadata)
+    EventValidation.validate(topic, event, metadata)
 
     val matching = matchingStreams(topic, eventScope, includeDescendants)
     if (matching.isEmpty()) return ScopedDeliveryResult.NoSubscribers
@@ -248,7 +249,7 @@ public class InMemoryEventBus(
 
     val eventJob = launch {
       stream.events.collect { envelope ->
-        topic.eventClass.cast(envelope.payload)
+        EventValidation.validateEnvelope(topic, envelope)
         send(envelope)
       }
     }
@@ -402,15 +403,6 @@ public class InMemoryEventBus(
     }
   }
 
-  private fun <T : Event> validateMetadataSchema(
-    topic: EventTopic<T>,
-    metadata: EventMetadata,
-  ) {
-    require(metadata.schemaVersion == topic.schemaVersion) {
-      "Event metadata schemaVersion ${metadata.schemaVersion} does not match " +
-        "topic '${topic.id}' schemaVersion ${topic.schemaVersion}"
-    }
-  }
 
   private fun activeSubscriberCount(stream: TopicStream<*>): Int =
     synchronized(lock) {
