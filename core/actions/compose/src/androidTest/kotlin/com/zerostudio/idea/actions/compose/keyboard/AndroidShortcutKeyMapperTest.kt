@@ -43,6 +43,9 @@ class AndroidShortcutKeyMapperTest {
         assertNull(AndroidShortcutKeyMapper.map(
             KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_C),
         ))
+        assertNull(AndroidShortcutKeyMapper.map(
+            KeyEvent(0L, 0L, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_C, 1, KeyEvent.META_CTRL_ON),
+        ))
     }
 
     @Test
