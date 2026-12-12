@@ -77,7 +77,7 @@ class EditorDrawFrameAssemblerTest {
   }
 
   @Test
-  fun rejectsStaleLayoutBeforeReadingDocumentText() = runBlocking {
+  fun rejectsStaleLayoutBeforeReadingDocumentText() {
     val snapshot = AsciiSnapshot("abc")
     val staleLayout = layout(
       DocumentVersion(snapshot.version.value + 1L),
@@ -92,7 +92,7 @@ class EditorDrawFrameAssemblerTest {
   }
 
   @Test
-  fun rejectsRunsAboveTheBoundedUtf16PayloadBeforeReading() = runBlocking {
+  fun rejectsRunsAboveTheBoundedUtf16PayloadBeforeReading() {
     val source = "x".repeat(EditorDrawFrame.MAX_TEXT_RUN_UTF16_UNITS + 1)
     val snapshot = AsciiSnapshot(source)
     val layout = layout(
@@ -111,7 +111,7 @@ class EditorDrawFrameAssemblerTest {
   }
 
   @Test
-  fun rejectsIncompleteSnapshotReadsInsteadOfPublishingPartialGlyphText() = runBlocking {
+  fun rejectsIncompleteSnapshotReadsInsteadOfPublishingPartialGlyphText() {
     val snapshot = AsciiSnapshot("abc", truncateReads = true)
     val layout = layout(
       snapshot.version,
