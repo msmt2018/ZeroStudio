@@ -1,7 +1,6 @@
 package com.zerostudio.idea.editorcore.actions
 
 import com.zerostudio.idea.actions.core.context.ActionContext
-import com.zerostudio.idea.actions.core.execution.ActionExecutionRequest
 import com.zerostudio.idea.actions.core.feature.editor.EditorSelectionGateway
 import com.zerostudio.idea.actions.core.feature.editor.EditorSelectionOperation
 import com.zerostudio.idea.actions.core.feature.editor.EditorSelectionSnapshot
@@ -88,13 +87,13 @@ class EditorSessionSelectionGateway(
       ActionResult.Success()
     } catch (cancelled: CancellationException) {
       throw cancelled
-    } catch (failure: Exception) {
+    } catch (cause: Exception) {
       failure(
         code = EXECUTION_FAILED,
-        message = failure.message?.takeIf(String::isNotBlank)
+        message = cause.message?.takeIf(String::isNotBlank)
           ?: "The editor selection could not be updated",
         retryable = true,
-        cause = failure,
+        cause = cause,
       )
     } finally {
       current.snapshot.close()
