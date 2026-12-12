@@ -9,6 +9,7 @@ import com.zerostudio.idea.actions.core.model.ActionId
 import com.zerostudio.idea.actions.core.model.ActionProviderId
 import com.zerostudio.idea.actions.core.model.ActionRevision
 import com.zerostudio.idea.actions.core.model.ActionTaskId
+import com.zerostudio.idea.actions.core.result.ActionCancellation
 import com.zerostudio.idea.actions.core.result.ActionResult
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -57,6 +58,51 @@ class ActionTaskRegistryTest {
       ActionTaskAdmission.Start)
     assertEquals(rejected, registry.find(rejected.taskId))
     assertEquals(1, registry.activeCount)
+  }
+
+
+  @Test
+  fun replacementKeepsActiveCountConsistentWhenSupersededTasksFinishLater() {
+    val registry = ActionTaskRegistry(maxRetainedTasks = 8, maxActiveTasks = 4)
+    val key = ActionExecutionKey(
+      ActionId("editor.capacity"),
+      ActionContextId("editor.capacity"),
+      "owner.capacity",
+    )
+    val first = task("task.replace.first")
+    val second = task("task.replace.second")
+    val replacement = task("task.replace.new")
+
+    assertTrue(registry.admit(first, key, ActionConcurrencyPolicy.PARALLEL) is
+      ActionTaskAdmission.Start)
+    assertTrue(registry.admit(second, key, ActionConcurrencyPolicy.PARALLEL) is
+      ActionTaskAdmission.Start)
+    assertEquals(2, registry.activeCount)
+
+    val admission = registry.admit(
+      replacement,
+      key,
+      ActionConcurrencyPolicy.REPLACE,
+    ) as ActionTaskAdmission.Start
+
+    assertEquals(listOf(first, second), admission.replaced)
+    assertEquals(1, registry.activeCount)
+
+    first.complete(ActionResult.Cancelled(ActionCancellation.SUPERSEDED))
+    registry.finish(first, key)
+    second.complete(ActionResult.Cancelled(ActionCancellation.SUPERSEDED))
+    registry.finish(second, key)
+
+    assertEquals(1, registry.activeCount)
+    assertEquals(listOf(replacement), registry.active(
+      ActionId("editor.capacity"),
+      ActionContextId("editor.capacity"),
+      "owner.capacity",
+    ))
+
+    replacement.complete(ActionResult.Success())
+    registry.finish(replacement, key)
+    assertEquals(0, registry.activeCount)
   }
 
   @Test
