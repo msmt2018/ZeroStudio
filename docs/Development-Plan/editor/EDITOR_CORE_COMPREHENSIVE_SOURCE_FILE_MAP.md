@@ -883,11 +883,13 @@ The following lists are generated from the recursive Git Tree for main `2e862a70
 
 #### A6.2 PR #633 pending-main source
 
-PR #633 branch `feat/editor-renderer-production`, HEAD `fd5a566f1b52047f2d63829da1f289273b2905ca`, adds two production files and two JVM test files to the main baseline:
+PR #633 branch `feat/editor-renderer-production` adds three production files and three JVM test files to the main baseline (HEAD changes as commits land):
 - `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorDrawFrameAssembler.kt`
 - `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorDrawFrameGenerationGate.kt`
 - `editor-core/editor-presentation/src/test/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorDrawFrameAssemblerTest.kt`
 - `editor-core/editor-presentation/src/test/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorDrawFrameGenerationGateTest.kt`
+- `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorMinimapSampleProducer.kt`
+- `editor-core/editor-presentation/src/test/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorMinimapSampleProducerTest.kt`
 
 PR #633 also modifies `EditorLayoutContracts.kt`, `TextLayoutEngine.kt`, `EditorDrawModel.kt`, `EditorTextRenderer.kt`, `EditorDrawScheduler.kt`, `EditorRendererCoreTest.kt` and both editor development documents. These changes are not main until the PR is merged.
 
@@ -896,7 +898,7 @@ PR #633 also modifies `EditorLayoutContracts.kt`, `TextLayoutEngine.kt`, `Editor
 The following are planned production components, not implemented files. Do not mark them EXISTING or create placeholder classes.
 
 **Viewport / host coordination (NEW):**
-- `EditorViewportState.kt`
+- API CONTRACT / EXISTING: `editor-core/editor-api/src/main/kotlin/com/zerostudio/idea/editor/api/model/EditorTypes.kt` already defines `EditorViewportState`; do not create a duplicate presentation type.
 - `VisibleRangeCalculator.kt`
 - `ScrollAnchor.kt`
 - `ViewportScrollController.kt`
@@ -932,7 +934,7 @@ The following are planned production components, not implemented files. Do not m
 - `EditorInlineCompletionRenderer.kt`
 - `EditorCodeVisionRenderer.kt`
 
-**Minimap sampling production (NEW):** a bounded `MinimapSampleProducer`/equivalent that consumes document/layout indexes and emits the existing `EditorMinimapModel`; current renderer/model only consume pre-sampled data and do not produce a document-wide overview.
+**Minimap sampling production (PR #633 / pending merge):** `EditorMinimapSampleProducer.kt` consumes an immutable `DocumentSnapshot`, samples at most 2,048 evenly distributed logical-line buckets by default, reads at most 256 UTF-8 bytes per sample and 2 MiB aggregate by default, passes truncation state to an injected syntax-aware classifier, and emits the existing version-bound `EditorMinimapModel`. It does not own/close the snapshot or scan every document line. `EditorMinimapSampleProducerTest.kt` covers even sampling, empty/trailing-empty lines, aggregate/per-sample budgets, truncation and classifier segment limits. Main still lacks this producer until PR #633 merges.
 
 #### A6.4 Integration and verification gaps (not source-file completion)
 
