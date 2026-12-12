@@ -23,12 +23,16 @@ class EditorMinimapViewportMapper {
     require(minimumThumbHeightPx.isFinite() && minimumThumbHeightPx > 0f)
 
     val trackHeight = track.bottomPx - track.topPx
+    require(trackHeight.isFinite()) { "Minimap track height must be finite" }
+    val totalLines = totalLogicalLines.toDouble()
     val visibleEndExclusive = min(
-      totalLogicalLines.toDouble(),
+      totalLines,
       firstVisibleLogicalLine.toDouble() + visibleLogicalLineCount.toDouble(),
     )
-    val rawTop = track.topPx + (firstVisibleLogicalLine.toDouble() / totalLogicalLines) * trackHeight
-    val rawHeight = ((visibleEndExclusive - firstVisibleLogicalLine) / totalLogicalLines) * trackHeight
+    val rawTop = track.topPx.toDouble() +
+      (firstVisibleLogicalLine.toDouble() / totalLines) * trackHeight.toDouble()
+    val rawHeight = ((visibleEndExclusive - firstVisibleLogicalLine.toDouble()) / totalLines) *
+      trackHeight.toDouble()
     val thumbHeight = min(trackHeight.toDouble(), max(minimumThumbHeightPx.toDouble(), rawHeight))
     val top = rawTop.coerceIn(track.topPx.toDouble(), (track.bottomPx - thumbHeight).coerceAtLeast(track.topPx.toDouble()))
     return EditorDrawRect(track.leftPx, top.toFloat(), track.rightPx, (top + thumbHeight).toFloat(), 0)
@@ -43,7 +47,8 @@ class EditorMinimapViewportMapper {
     require(totalLogicalLines > 0L)
     require(pointerYPx.isFinite() && trackTopPx.isFinite())
     require(trackHeightPx.isFinite() && trackHeightPx > 0f)
-    val ratio = ((pointerYPx - trackTopPx) / trackHeightPx).toDouble().coerceIn(0.0, 1.0)
+    val ratio = ((pointerYPx.toDouble() - trackTopPx.toDouble()) / trackHeightPx.toDouble())
+      .coerceIn(0.0, 1.0)
     return (ratio * totalLogicalLines.toDouble()).toLong().coerceIn(0L, totalLogicalLines - 1L)
   }
 }
