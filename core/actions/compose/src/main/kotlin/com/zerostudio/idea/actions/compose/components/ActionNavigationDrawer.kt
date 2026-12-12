@@ -20,7 +20,9 @@ import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.zerostudio.idea.actions.compose.ActionIconContent
@@ -160,15 +162,20 @@ private fun ColumnScope.ActionNavigationDrawerContent(
                 val definition = node.definition
                 val icon = definition.icon
                 val actionIconContent = iconContent
+                val isEnabled = node.state.isInteractable && entry.ancestorsEnabled
 
                 NavigationDrawerItem(
                     label = { Text(definition.title) },
                     selected = node.state.checked,
-                    onClick = { onAction(node) },
+                    onClick = {
+                        if (isEnabled) onAction(node)
+                    },
                     modifier = Modifier
                         .fillMaxWidth()
+                        .graphicsLayer { alpha = if (isEnabled) 1f else 0.38f }
                         .semantics {
                             contentDescription = definition.accessibilityLabel ?: definition.title
+                            if (!isEnabled) disabled()
                         },
                     icon = {
                         if (icon != null && actionIconContent != null) {
@@ -182,7 +189,6 @@ private fun ColumnScope.ActionNavigationDrawerContent(
                         }
                     },
                     badge = node.state.badge?.let { badge -> ({ Text(badge) }) },
-                    enabled = node.state.isInteractable && entry.ancestorsEnabled,
                 )
             }
 
