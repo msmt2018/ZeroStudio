@@ -1,6 +1,7 @@
 package com.zerostudio.idea.actions.core.model
 
 import com.zerostudio.idea.actions.core.presentation.ActionPresentationOverride
+import com.zerostudio.idea.actions.core.shortcut.Shortcut
 import java.util.Collections
 
 sealed interface ActionIcon {
@@ -37,16 +38,24 @@ class ActionDefinition(
   val destructive: Boolean = false,
   val requiresConfirmation: Boolean = false,
   val supportsShortcut: Boolean = true,
+  shortcuts: Collection<Shortcut> = emptyList(),
   val supportsCommandPalette: Boolean = true,
   val presentationOverride: ActionPresentationOverride? = null,
 ) {
   val keywords: List<String> =
     Collections.unmodifiableList(keywords.map(String::trim).filter(String::isNotEmpty).distinct())
   val surfaces: Set<ActionSurface> = Collections.unmodifiableSet(surfaces.toSet())
+  val shortcuts: List<Shortcut> = Collections.unmodifiableList(
+    shortcuts.sortedWith(compareByDescending<Shortcut> { it.priority }.thenBy { it.toString() }),
+  )
   init {
     require(title.isNotBlank())
     require(subtitle == null || subtitle.isNotBlank())
     require(description == null || description.isNotBlank())
     require(accessibilityLabel == null || accessibilityLabel.isNotBlank())
+    require(this.shortcuts.distinct().size == this.shortcuts.size) { "Action '$id' contains duplicate shortcuts" }
+    require(supportsShortcut || this.shortcuts.isEmpty()) {
+      "Action '$id' declares shortcuts while supportsShortcut is false"
+    }
   }
 }
