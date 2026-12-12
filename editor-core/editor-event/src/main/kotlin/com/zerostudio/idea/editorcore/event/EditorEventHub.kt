@@ -1,82 +1,113 @@
 package com.zerostudio.idea.editorcore.event
 
 import com.zerostudio.idea.editor.api.model.DocumentId
-import kotlinx.coroutines.channels.BufferOverflow
+import com.zerostudio.idea.flow.event.core.api.EventPublisher
+import com.zerostudio.idea.flow.event.core.api.EventSubscriber
+import com.zerostudio.idea.flow.event.core.api.EventTopic
+import com.zerostudio.idea.flow.event.core.api.subscribe
+import com.zerostudio.idea.flow.event.core.delivery.DeliveryResult
+import com.zerostudio.idea.flow.event.core.model.EventEnvelope
+import com.zerostudio.idea.flow.event.core.model.EventMetadata
+import com.zerostudio.idea.flow.event.core.model.ScopeId
+import com.zerostudio.idea.flow.event.core.subscription.SubscriptionHandle
+import com.zerostudio.idea.flow.event.core.subscription.SubscriptionOptions
+import com.zerostudio.idea.flow.event.core.subscription.SubscriptionRegistry
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.SharedFlow
-import kotlinx.coroutines.flow.asSharedFlow
-import kotlinx.coroutines.flow.filter
 import java.util.concurrent.atomic.AtomicBoolean
-import java.util.concurrent.atomic.AtomicLong
 
 /**
- * Bounded, in-process broadcast hub for discrete editor-domain facts.
+ * Editor-specific adapter over the shared Flow Event core.
  *
- * The hub owns no session, document, collector or coroutine scope. Callers own collection jobs.
- * Publication is serialized by the SharedFlow implementation; envelope sequence numbers are
- * allocated atomically and therefore remain unique and strictly increasing in allocation order.
- * Under concurrent publication, sequence order is the order in which envelopes are allocated,
- * not a promise that independent producer coroutines complete in that same order.
- *
- * Events are not durable. With no subscribers, replay is zero and accepted events are discarded.
- * Overflow behavior is explicit and bounded by [extraBufferCapacity] and [onBufferOverflow].
- * A publish already admitted before close races may complete; calls beginning after close are
- * rejected. Existing collectors remain active and are caller-owned.
+ * The supplied publisher/subscriber may be the same application-level InMemoryEventBus. This
+ * facade owns only its SubscriptionRegistry and never closes the shared bus or caller CoroutineScope.
+ * Scope owners release Flow Event scope metadata after all publishers and subscriptions have stopped.
  */
 class EditorEventHub(
-  extraBufferCapacity: Int = DEFAULT_BUFFER_CAPACITY,
-  onBufferOverflow: BufferOverflow = BufferOverflow.SUSPEND,
-  private val clockEpochMillis: () -> Long = System::currentTimeMillis,
-) : EditorEventBus {
-
-  init {
-    require(extraBufferCapacity > 0) { "extraBufferCapacity must be positive" }
-  }
+  private val publisher: EventPublisher,
+  private val subscriber: EventSubscriber,
+  private val coroutineScope: CoroutineScope,
+  private val subscriptions: SubscriptionRegistry = SubscriptionRegistry(),
+) : EditorEventBus, AutoCloseable {
 
   private val closed = AtomicBoolean(false)
-  private val sequence = AtomicLong(0L)
 
-  private val mutableEvents = MutableSharedFlow<EditorEventEnvelope>(
-    replay = 0,
-    extraBufferCapacity = extraBufferCapacity,
-    onBufferOverflow = onBufferOverflow,
-  )
+  val activeSubscriptionCount: Int
+    get() = subscriptions.activeCount
 
-  override val events: SharedFlow<EditorEventEnvelope> = mutableEvents.asSharedFlow()
-
-  override suspend fun publish(event: EditorDomainEvent): Boolean {
-    if (closed.get()) return false
-    val envelope = newEnvelope(event) ?: return false
-    mutableEvents.emit(envelope)
-    return true
-  }
-
-  override fun tryPublish(event: EditorDomainEvent): Boolean {
-    if (closed.get()) return false
-    val envelope = newEnvelope(event) ?: return false
-    return mutableEvents.tryEmit(envelope)
-  }
-
-  override fun eventsFor(documentId: DocumentId): Flow<EditorEventEnvelope> =
-    events.filter { it.event.documentId == documentId }
-
-  private fun newEnvelope(event: EditorDomainEvent): EditorEventEnvelope? {
-    if (closed.get()) return null
-    val next = sequence.updateAndGet { current ->
-      check(current < Long.MAX_VALUE) { "Editor event sequence exhausted" }
-      current + 1L
+  override suspend fun publish(
+    event: EditorDomainEvent,
+    scopeId: ScopeId,
+    metadata: EventMetadata,
+  ): DeliveryResult {
+    checkOpen()
+    require(metadata.scopeId == scopeId) {
+      "Event metadata scopeId must match the requested editor event scope"
     }
-    val timestamp = clockEpochMillis()
-    require(timestamp >= 0L) { "clockEpochMillis must return a non-negative epoch timestamp" }
-    return EditorEventEnvelope(next, timestamp, event)
+    return publisher.publish(DOMAIN_TOPIC, event, metadata)
   }
+
+  override fun tryPublish(
+    event: EditorDomainEvent,
+    scopeId: ScopeId,
+    metadata: EventMetadata,
+  ): DeliveryResult {
+    checkOpen()
+    require(metadata.scopeId == scopeId) {
+      "Event metadata scopeId must match the requested editor event scope"
+    }
+    return publisher.tryPublish(DOMAIN_TOPIC, event, metadata)
+  }
+
+  override fun events(scopeId: ScopeId): Flow<EventEnvelope<EditorDomainEvent>> {
+    checkOpen()
+    return subscriber.events(DOMAIN_TOPIC, scopeId)
+  }
+
+  override fun subscribe(
+    scopeId: ScopeId,
+    options: SubscriptionOptions,
+    handler: suspend (EventEnvelope<EditorDomainEvent>) -> Unit,
+  ): SubscriptionHandle {
+    checkOpen()
+    return subscriber.subscribe(
+      topic = DOMAIN_TOPIC,
+      scopeId = scopeId,
+      coroutineScope = coroutineScope,
+      registry = subscriptions,
+      options = options,
+      handler = handler,
+    )
+  }
+
+  override fun eventsFor(documentId: DocumentId): Flow<EventEnvelope<EditorDomainEvent>> =
+    events(EditorEventScopes.document(documentId))
 
   override fun close() {
-    closed.set(true)
+    if (closed.compareAndSet(false, true)) {
+      // The publisher/subscriber are normally application-scoped and shared.
+      subscriptions.close()
+    }
+  }
+
+  private fun checkOpen() {
+    check(!closed.get()) { "Editor event hub is closed" }
   }
 
   companion object {
-    const val DEFAULT_BUFFER_CAPACITY: Int = 64
+    val DOMAIN_TOPIC: EventTopic<EditorDomainEvent> =
+      EventTopic.of("zerostudio.editor.domain", schemaVersion = 1)
   }
+}
+
+object EditorEventScopes {
+  val APPLICATION: ScopeId = ScopeId("editor:application")
+
+  fun document(documentId: DocumentId): ScopeId =
+    ScopeId("editor:document:${documentId.value}")
+}
+
+object EditorEventMetadata {
+  fun forScope(scopeId: ScopeId): EventMetadata =
+    EventMetadata(source = "editor-core", scopeId = scopeId)
 }
