@@ -3,6 +3,8 @@ package com.zerostudio.idea.flow.event.core.internal
 import com.zerostudio.idea.flow.event.core.api.Event
 import com.zerostudio.idea.flow.event.core.api.EventTopic
 import com.zerostudio.idea.flow.event.core.delivery.BufferPolicy
+import com.zerostudio.idea.flow.event.core.delivery.EventDeliveryOptions
+import com.zerostudio.idea.flow.event.core.delivery.OverflowPolicy
 import com.zerostudio.idea.flow.event.core.delivery.DeliveryResult
 import com.zerostudio.idea.flow.event.core.delivery.RejectionReason
 import com.zerostudio.idea.flow.event.core.model.EventMetadata
@@ -27,6 +29,7 @@ import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.yield
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -218,7 +221,7 @@ class InMemoryEventBusTest {
 
   @Test
   fun tryPublishRejectsWhenTheSharedBufferIsFull() = runBlocking {
-    val bus = InMemoryEventBus(BufferPolicy(capacity = 1))
+    val bus = InMemoryEventBus(EventDeliveryOptions(bufferCapacity = 1))
     val topic = EventTopic.of<Signal>("test.backpressure")
     val scope = ScopeId("workspace:backpressure")
     val received = CompletableDeferred<Unit>()
@@ -240,6 +243,16 @@ class InMemoryEventBusTest {
 
     collector.cancelAndJoin()
     bus.close()
+  }
+
+  @Test
+  fun deliveryOptionsRejectUnsupportedBusGuarantees() {
+    assertThrows(IllegalArgumentException::class.java) {
+      InMemoryEventBus(EventDeliveryOptions(overflow = OverflowPolicy.DROP_LATEST))
+    }
+    assertThrows(IllegalArgumentException::class.java) {
+      InMemoryEventBus(EventDeliveryOptions(replay = 1))
+    }
   }
 
   @Test
