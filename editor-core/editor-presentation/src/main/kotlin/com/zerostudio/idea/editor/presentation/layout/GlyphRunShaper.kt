@@ -5,7 +5,6 @@ import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import com.zerostudio.idea.editor.presentation.rendering.EditorTextLayoutCache
 import com.zerostudio.idea.editor.presentation.rendering.EditorTextLayoutCacheStatistics
-import kotlin.math.ceil
 
 /**
  * A single bounded line segment after Compose paragraph shaping and BiDi
