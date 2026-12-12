@@ -89,7 +89,7 @@ class ActionRuntime(
   fun unregisterProvider(providerId: ActionProviderId): Boolean =
     synchronized(lifecycleLock) {
       ensureOpen()
-      val actionIds = actionRegistry.query(ActionQuery.Provider(providerId))
+      val actionIds = actionRegistry.query(ActionQuery(providerIds = setOf(providerId)))
         .map { it.definition.id }
       val removed = providerRegistry.unregister(providerId)
       if (removed) actionIds.forEach(actionStateStore::removeAction)
@@ -179,7 +179,7 @@ class ActionRuntime(
 
     closeResource(providerRegistry)
     closeResource(dynamicGroupRegistry)
-    closeResource(shortcutRegistry)
+    shortcutRegistry.close()
     closeResource(actionStateStore)
     treeResolver.clearCache()
     closeResource(actionRegistry)
