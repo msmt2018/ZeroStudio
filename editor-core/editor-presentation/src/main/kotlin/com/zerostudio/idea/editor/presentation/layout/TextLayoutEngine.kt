@@ -1,0 +1,432 @@
+package com.zerostudio.idea.editor.presentation.layout
+
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.TextMeasurer
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.TextOverflow
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.sp
+import com.zerostudio.idea.editor.api.document.DocumentSnapshot
+import com.zerostudio.idea.editor.api.layout.EditorHitTestResult
+import com.zerostudio.idea.editor.api.layout.EditorLayoutConstraints
+import com.zerostudio.idea.editor.api.layout.EditorLayoutEngine
+import com.zerostudio.idea.editor.api.layout.EditorLayoutSnapshot
+import com.zerostudio.idea.editor.api.layout.HitTestAffinity
+import com.zerostudio.idea.editor.api.layout.TextRunLayout
+import com.zerostudio.idea.editor.api.layout.VisualLineLayout
+import com.zerostudio.idea.editor.api.model.TextCoordinate
+import com.zerostudio.idea.editor.api.model.TextCoordinateEncoding
+import com.zerostudio.idea.editor.api.model.TextOffset
+import com.zerostudio.idea.editor.api.model.TextRange
+import kotlin.math.ceil
+
+/**
+ * Compose-backed viewport layout engine over an immutable document snapshot.
+ *
+ * The engine reads only the requested canonical UTF-8 byte range, one logical line at a time.
+ * Every decoded read is bounded; long lines are segmented into grapheme-safe shaping windows.
+ * Piece Tree ownership, snapshot leases and byte/UTF-16 conversion remain exclusively in the
+ * DocumentSnapshot implementation.
+ *
+ * This class retains only the text-free EditorLayoutSnapshot in its public cache. TextLayoutResult
+ * and source strings are local to one layout invocation and are not retained after it returns.
+ */
+class TextLayoutEngine(
+  private val textMeasurer: TextMeasurer,
+  private val baseTextStyle: TextStyle,
+  private val glyphRunShaper: GlyphRunShaper = GlyphRunShaper(),
+  private val bidiResolver: BidiResolver = BidiResolver(),
+  private val lineWrapEngine: LineWrapEngine = LineWrapEngine(),
+  private val longLineSegmenter: LongLineLayoutSegmenter = LongLineLayoutSegmenter(),
+  private val layoutSnapshotCache: LayoutSnapshotCache = LayoutSnapshotCache(),
+) : EditorLayoutEngine {
+
+  override suspend fun layout(
+    snapshot: DocumentSnapshot,
+    visibleRange: TextRange,
+    constraints: EditorLayoutConstraints,
+  ): EditorLayoutSnapshot {
+    require(visibleRange.start.byteOffset >= 0L)
+    require(visibleRange.end.byteOffset <= snapshot.byteLength) {
+      "Visible layout range exceeds the snapshot byte length"
+    }
+
+    layoutSnapshotCache.retainVersion(snapshot.version)
+    layoutSnapshotCache.get(snapshot.version, visibleRange, constraints)?.let { return it }
+
+    if (visibleRange.isEmpty || constraints.widthPx == 0f || constraints.heightPx == 0f) {
+      return emptySnapshot(snapshot, visibleRange).also {
+        layoutSnapshotCache.put(it, constraints)
+      }
+    }
+
+    val startCoordinate = snapshot.coordinateAt(
+      visibleRange.start,
+      TextCoordinateEncoding.UTF16,
+    )
+    val endCoordinate = snapshot.coordinateAt(
+      visibleRange.end,
+      TextCoordinateEncoding.UTF16,
+    )
+    val lastLogicalLine = if (
+      endCoordinate.column == 0L && endCoordinate.line > startCoordinate.line
+    ) {
+      endCoordinate.line - 1L
+    } else {
+      endCoordinate.line
+    }
+
+    val style = baseTextStyle.copy(
+      fontSize = (constraints.fontSizePx / constraints.density).sp,
+      lineHeight = (constraints.lineHeightPx / constraints.density).sp,
+    )
+    val rows = ArrayList<VisualLineLayout>()
+    var logicalLine = startCoordinate.line
+    var y = 0f
+    var contentWidth = 0f
+    var totalReadBytes = 0L
+    var stoppedAtViewport = false
+
+    while (logicalLine <= lastLogicalLine && rows.size < MAX_VIEWPORT_VISUAL_LINES) {
+      if (y >= constraints.heightPx && rows.isNotEmpty()) {
+        stoppedAtViewport = true
+        break
+      }
+
+      val lineStart = snapshot.offsetAt(
+        TextCoordinate(logicalLine, 0L, TextCoordinateEncoding.UTF16),
+      ).byteOffset
+      val lineEnd = if (logicalLine + 1L < snapshot.lineCount) {
+        snapshot.offsetAt(
+          TextCoordinate(logicalLine + 1L, 0L, TextCoordinateEncoding.UTF16),
+        ).byteOffset
+      } else {
+        snapshot.byteLength
+      }
+
+      val readStart = maxOf(lineStart, visibleRange.start.byteOffset)
+      val readEnd = minOf(lineEnd, visibleRange.end.byteOffset)
+      if (readEnd > readStart) {
+        val requestedBytes = readEnd - readStart
+        require(requestedBytes <= MAX_LINE_READ_BYTES.toLong()) {
+          "A visible logical-line window exceeds the bounded read budget; request a narrower viewport"
+        }
+        totalReadBytes = Math.addExact(totalReadBytes, requestedBytes)
+        require(totalReadBytes <= MAX_VIEWPORT_READ_BYTES.toLong()) {
+          "Viewport source window exceeds the aggregate bounded read budget"
+        }
+
+        val requestedRange = TextRange(TextOffset(readStart), TextOffset(readEnd))
+        val chunk = snapshot.readBounded(requestedRange, requestedBytes.toInt())
+        require(chunk.isComplete && chunk.range == requestedRange) {
+          "DocumentSnapshot returned an incomplete viewport line; narrow the visible byte range"
+        }
+
+        val chunkStartColumn = snapshot.coordinateAt(
+          chunk.range.start,
+          TextCoordinateEncoding.UTF16,
+        ).column
+        val lineText = stripTrailingLineSeparator(chunk.text)
+        val sourceEndColumn = Math.addExact(chunkStartColumn, lineText.length.toLong())
+        val segments = if (lineText.isEmpty()) {
+          emptyList()
+        } else {
+          longLineSegmenter.segment(chunkStartColumn, lineText)
+        }
+
+        if (segments.isEmpty()) {
+          val start = snapshot.offsetAt(
+            TextCoordinate(logicalLine, chunkStartColumn, TextCoordinateEncoding.UTF16),
+          )
+          val end = snapshot.offsetAt(
+            TextCoordinate(logicalLine, sourceEndColumn, TextCoordinateEncoding.UTF16),
+          )
+          val bottom = y + constraints.lineHeightPx
+          rows += VisualLineLayout(
+            logicalLine = logicalLine,
+            fragmentIndex = 0,
+            documentRange = TextRange(start, end),
+            topPx = y,
+            bottomPx = bottom,
+            baselinePx = y + constraints.lineHeightPx * EMPTY_LINE_BASELINE_FRACTION,
+          )
+          y = bottom
+        } else {
+          var fragmentIndex = 0
+          for (segment in segments) {
+            if (rows.size >= MAX_VIEWPORT_VISUAL_LINES || y >= constraints.heightPx) {
+              stoppedAtViewport = true
+              break
+            }
+            val segmentText = longLineSegmenter.slice(lineText, chunkStartColumn, segment)
+            val segmentRows = layoutSegment(
+              snapshot = snapshot,
+              logicalLine = logicalLine,
+              sourceStartColumn = chunkStartColumn,
+              segment = segment,
+              segmentText = segmentText,
+              style = style,
+              constraints = constraints,
+              topOffsetPx = y,
+              firstFragmentIndex = fragmentIndex,
+            )
+            for (row in segmentRows) {
+              if (rows.size >= MAX_VIEWPORT_VISUAL_LINES) {
+                stoppedAtViewport = true
+                break
+              }
+              rows += row
+              y = maxOf(y, row.bottomPx)
+              contentWidth = maxOf(
+                contentWidth,
+                row.runs.maxOfOrNull { maxOf(it.xStartPx, it.xEndPx) } ?: 0f,
+              )
+              fragmentIndex++
+            }
+            if (stoppedAtViewport) break
+          }
+        }
+      }
+
+      if (stoppedAtViewport) break
+      logicalLine = Math.addExact(logicalLine, 1L)
+    }
+
+    val hasMoreBelow = stoppedAtViewport ||
+      logicalLine <= lastLogicalLine ||
+      visibleRange.end.byteOffset < snapshot.byteLength
+    val result = EditorLayoutSnapshot(
+      documentVersion = snapshot.version,
+      visibleRange = visibleRange,
+      visualLines = rows.toList(),
+      contentWidthPx = maxOf(contentWidth, constraints.widthPx),
+      contentHeightPx = minOf(y, constraints.heightPx),
+      hasMoreAbove = visibleRange.start.byteOffset > 0L,
+      hasMoreBelow = hasMoreBelow,
+    )
+    layoutSnapshotCache.put(result, constraints)
+    return result
+  }
+
+  private suspend fun layoutSegment(
+    snapshot: DocumentSnapshot,
+    logicalLine: Long,
+    sourceStartColumn: Long,
+    segment: LongLineLayoutSegment,
+    segmentText: String,
+    style: TextStyle,
+    constraints: EditorLayoutConstraints,
+    topOffsetPx: Float,
+    firstFragmentIndex: Int,
+  ): List<VisualLineLayout> {
+    val contextStart = segment.contextStartUtf16
+    val contextEnd = segment.contextEndUtf16
+    val coreStart = segment.coreStartUtf16
+    val coreEnd = segment.coreEndUtf16
+    val maxWidth = maxOf(1f, constraints.widthPx)
+    val layout: TextLayoutResult
+
+    if (!constraints.wordWrap) {
+      val shaped = glyphRunShaper.shape(
+        textMeasurer = textMeasurer,
+        text = segmentText,
+        style = style,
+        maxWidthPx = maxWidth,
+        windowStartUtf16 = contextStart,
+      )
+      layout = shaped.layoutResult
+      val start = snapshot.offsetAt(
+        TextCoordinate(logicalLine, coreStart, TextCoordinateEncoding.UTF16),
+      )
+      val end = snapshot.offsetAt(
+        TextCoordinate(logicalLine, coreEnd, TextCoordinateEncoding.UTF16),
+      )
+      val baseline = topOffsetPx + layout.getLineBaseline(0)
+      val runs = shaped.bidi.logicalRuns
+        .filter { it.startUtf16 < coreEnd && it.endUtf16 > coreStart }
+        .map { run ->
+          val runStart = maxOf(run.startUtf16, coreStart)
+          val runEnd = minOf(run.endUtf16, coreEnd)
+          val byteStart = snapshot.offsetAt(
+            TextCoordinate(logicalLine, runStart, TextCoordinateEncoding.UTF16),
+          )
+          val byteEnd = snapshot.offsetAt(
+            TextCoordinate(logicalLine, runEnd, TextCoordinateEncoding.UTF16),
+          )
+          val rtl = run.direction == BidiRunDirection.RTL
+          TextRunLayout(
+            range = TextRange(byteStart, byteEnd),
+            xStartPx = (if (rtl) run.rightPx else run.leftPx) - constraints.horizontalScrollPx,
+            xEndPx = (if (rtl) run.leftPx else run.rightPx) - constraints.horizontalScrollPx,
+            baselinePx = baseline,
+          )
+        }
+      val top = topOffsetPx + layout.getLineTop(0)
+      val bottom = maxOf(
+        topOffsetPx + layout.getLineBottom(0),
+        topOffsetPx + constraints.lineHeightPx,
+      )
+      return listOf(
+        VisualLineLayout(
+          logicalLine = logicalLine,
+          fragmentIndex = firstFragmentIndex,
+          documentRange = TextRange(start, end),
+          topPx = top,
+          bottomPx = bottom,
+          baselinePx = baseline,
+          runs = runs,
+        ),
+      )
+    }
+
+    layout = textMeasurer.measure(
+      text = AnnotatedString(segmentText),
+      style = style,
+      overflow = TextOverflow.Clip,
+      softWrap = true,
+      maxLines = MAX_SEGMENT_VISUAL_LINES,
+      constraints = Constraints(
+        maxWidth = ceil(maxWidth).toInt().coerceAtLeast(1),
+      ),
+    )
+    val wrapped = lineWrapEngine.resolve(
+      text = segmentText,
+      layout = layout,
+      windowStartUtf16 = contextStart,
+    )
+    val result = ArrayList<VisualLineLayout>()
+    for (line in wrapped) {
+      // Context overlap is for shaping only. The segment whose core contains the visual
+      // fragment's leading offset owns that fragment, preventing duplicate rows.
+      val ownsStart = line.startUtf16 >= coreStart &&
+        (line.startUtf16 < coreEnd || (line.startUtf16 == coreEnd && coreEnd == sourceStartColumn + segmentText.length))
+      if (!ownsStart) continue
+
+      val startColumn = line.startUtf16
+      val endColumn = line.endUtf16
+      val byteStart = snapshot.offsetAt(
+        TextCoordinate(logicalLine, startColumn, TextCoordinateEncoding.UTF16),
+      )
+      val byteEnd = snapshot.offsetAt(
+        TextCoordinate(logicalLine, endColumn, TextCoordinateEncoding.UTF16),
+      )
+      val top = topOffsetPx + line.topPx
+      val bottom = topOffsetPx + line.bottomPx
+      val bidiRuns = if (layout.lineCount == 1) {
+        bidiResolver.resolve(segmentText, layout, contextStart).logicalRuns.map { run ->
+          val runStart = maxOf(run.startUtf16, coreStart)
+          val runEnd = minOf(run.endUtf16, coreEnd)
+          if (runStart >= runEnd) null else {
+            val runByteStart = snapshot.offsetAt(
+              TextCoordinate(logicalLine, runStart, TextCoordinateEncoding.UTF16),
+            )
+            val runByteEnd = snapshot.offsetAt(
+              TextCoordinate(logicalLine, runEnd, TextCoordinateEncoding.UTF16),
+            )
+            val rtl = run.direction == BidiRunDirection.RTL
+            TextRunLayout(
+              range = TextRange(runByteStart, runByteEnd),
+              xStartPx = (if (rtl) run.rightPx else run.leftPx) - constraints.horizontalScrollPx,
+              xEndPx = (if (rtl) run.leftPx else run.rightPx) - constraints.horizontalScrollPx,
+              baselinePx = topOffsetPx + line.baselinePx,
+            )
+          }
+        }.filterNotNull()
+      } else {
+        listOf(
+          TextRunLayout(
+            range = TextRange(byteStart, byteEnd),
+            xStartPx = line.leftPx - constraints.horizontalScrollPx,
+            xEndPx = line.rightPx - constraints.horizontalScrollPx,
+            baselinePx = topOffsetPx + line.baselinePx,
+          ),
+        )
+      }
+      result += VisualLineLayout(
+        logicalLine = logicalLine,
+        fragmentIndex = firstFragmentIndex + result.size,
+        documentRange = TextRange(byteStart, byteEnd),
+        topPx = top,
+        bottomPx = bottom,
+        baselinePx = topOffsetPx + line.baselinePx,
+        runs = bidiRuns,
+      )
+    }
+    return result
+  }
+
+  override fun hitTest(
+    layout: EditorLayoutSnapshot,
+    xPx: Float,
+    yPx: Float,
+  ): EditorHitTestResult? {
+    if (!xPx.isFinite() || !yPx.isFinite()) return null
+    val lineIndex = layout.visualLines.indexOfFirst { yPx in it.topPx..it.bottomPx }
+    if (lineIndex < 0) return null
+    val line = layout.visualLines[lineIndex]
+    val nearest = line.runs.minByOrNull { run ->
+      minOf(kotlin.math.abs(xPx - run.xStartPx), kotlin.math.abs(xPx - run.xEndPx))
+    } ?: return EditorHitTestResult(
+      offset = line.documentRange.start,
+      affinity = HitTestAffinity.BEFORE,
+      visualLineIndex = lineIndex,
+    )
+    val startDistance = kotlin.math.abs(xPx - nearest.xStartPx)
+    val endDistance = kotlin.math.abs(xPx - nearest.xEndPx)
+    return if (startDistance <= endDistance) {
+      EditorHitTestResult(nearest.range.start, HitTestAffinity.BEFORE, lineIndex)
+    } else {
+      EditorHitTestResult(nearest.range.end, HitTestAffinity.AFTER, lineIndex)
+    }
+  }
+
+  override fun horizontalPosition(
+    layout: EditorLayoutSnapshot,
+    offset: TextOffset,
+  ): Float? {
+    for (line in layout.visualLines) {
+      for (run in line.runs) {
+        if (offset.byteOffset == run.range.start.byteOffset) return run.xStartPx
+        if (offset.byteOffset == run.range.end.byteOffset) return run.xEndPx
+      }
+    }
+    return null
+  }
+
+  override fun verticalPosition(
+    layout: EditorLayoutSnapshot,
+    offset: TextOffset,
+  ): Float? = layout.visualLines.firstOrNull { line ->
+    offset.byteOffset in line.documentRange.start.byteOffset..line.documentRange.end.byteOffset
+  }?.baselinePx
+
+  private fun emptySnapshot(
+    snapshot: DocumentSnapshot,
+    visibleRange: TextRange,
+  ) = EditorLayoutSnapshot(
+    documentVersion = snapshot.version,
+    visibleRange = visibleRange,
+    visualLines = emptyList(),
+    contentWidthPx = 0f,
+    contentHeightPx = 0f,
+    hasMoreAbove = visibleRange.start.byteOffset > 0L,
+    hasMoreBelow = visibleRange.end.byteOffset < snapshot.byteLength,
+  )
+
+  private fun stripTrailingLineSeparator(text: String): String = when {
+    text.endsWith("\r\n") -> text.dropLast(2)
+    text.endsWith("\n") || text.endsWith("\r") ||
+      text.endsWith("\u2028") || text.endsWith("\u2029") -> text.dropLast(1)
+    else -> text
+  }
+
+  companion object {
+    const val MAX_LINE_READ_BYTES = 1024 * 1024
+    const val MAX_VIEWPORT_READ_BYTES = 4 * 1024 * 1024
+    const val MAX_VIEWPORT_VISUAL_LINES = 8 * 1024
+    const val MAX_SEGMENT_VISUAL_LINES = 4096
+    private const val EMPTY_LINE_BASELINE_FRACTION = 0.8f
+  }
+}
