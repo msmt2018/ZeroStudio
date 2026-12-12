@@ -53,12 +53,19 @@ class EditorDrawFrameAssembler {
 
     for ((visualLineIndex, row) in visibleRows.withIndex()) {
       require(row.logicalLine >= 0L)
+      require(row.documentRange.start.byteOffset >= layout.visibleRange.start.byteOffset &&
+        row.documentRange.end.byteOffset <= layout.visibleRange.end.byteOffset &&
+        row.documentRange.end.byteOffset <= snapshot.byteLength) {
+        "A visual row must remain inside the layout's visible document range"
+      }
       val drawRuns = ArrayList<EditorDrawTextRun>(row.runs.size)
       for (run in row.runs) {
         val byteStart = run.range.start.byteOffset
         val byteEnd = run.range.end.byteOffset
         require(byteStart >= layout.visibleRange.start.byteOffset &&
           byteEnd <= layout.visibleRange.end.byteOffset &&
+          byteStart >= row.documentRange.start.byteOffset &&
+          byteEnd <= row.documentRange.end.byteOffset &&
           byteEnd <= snapshot.byteLength) {
           "A measured glyph run must remain inside the requested visible document range"
         }
