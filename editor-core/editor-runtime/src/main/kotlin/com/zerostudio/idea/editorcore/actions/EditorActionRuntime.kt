@@ -17,13 +17,14 @@ import kotlinx.coroutines.CoroutineDispatcher
 /**
  * Production composition root for actions attached to live EditorSession instances.
  *
- * The runtime owns the framework-independent action services, editor selection/clipboard
- * history, selection and clipboard providers and their registrations. The host injects the platform clipboard port; this class
+ * The runtime owns the framework-independent action services, history/selection/clipboard
+ * providers and their registrations. The host injects the platform clipboard port; this class
  * never obtains Android services or retains Compose state. Each attached editor session receives
  * an independent task owner and context stream.
  *
  * The host must close each [EditorActionSessionHandle] before closing its EditorSession. Closing
- * this runtime closes every remaining handle, unregisters both providers and then closes ActionRuntime.
+ * this runtime closes every remaining handle, unregisters providers in reverse registration order,
+ * and then closes ActionRuntime.
  */
 class EditorActionRuntime(
   dispatchers: ActionExecutionDispatchers,
