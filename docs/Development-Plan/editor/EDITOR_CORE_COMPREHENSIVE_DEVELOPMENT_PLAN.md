@@ -23,17 +23,8 @@ Android Studio / IntelliJ IDEA 公开展示的代码补全、快速修复、检�
 
 ## 2. 已审计基线与必须纠正的冲突
 
-### 2.1 当前源码基线
-
-main 分支审计基准：`170c0cd5bfb203c3b1b6d94b75452a0d60ba0da7`（2026-12-12）。当前 26 个指定模块的物理源码状态以 Git Tree 为准：
-
-- 有 Kotlin/Java 生产源码的模块包括：document-model（5）、document-paging（1）、document-storage（5）、editor-analysis（1）、editor-api、editor-compose（3）、editor-event（3）、editor-lsp、editor-lsp-client、editor-lsp-model。
-- document-model 与 editor-event 已有真实生产源码和测试源码，不再是 scaffold；两者的生产接线和 exact-head 验证仍未完成。
-- 仍为 scaffold/无 Kotlin/Java 生产源码的主要模块：document-io、document-recovery、editor-command、editor-decoration、editor-diff、editor-input、editor-language、editor-language-ats、editor-layout、editor-model、editor-rendering、editor-search、editor-treesitter、editor-viewport。
-- editor-ui 与 editor-view 仍是物理目录/历史壳，不属于当前 settings include 的新编辑器运行链路；editor-view 目标为 RETIRED。
-- editor-analysis 仍只有 DocumentSymbolResolverImpl 这一类符号 provider router，不等于完整项目索引或语义分析引擎。
-- editor-compose 仍通过 AndroidView 承载 Sora CodeEditor；这是当前过渡 host，不满足最终原生 Compose 输入/布局/绘制目标，也未形成 Piece Tree 双向事务闭环。
-- editor-lsp / client / model 已有 LSP4J 基础实现；WorkspaceEdit 执行、完整 feature facade、workspace sync、重启策略和端到端验证仍有缺口。
+### 2.1 当前源码基线（当前 11 模块权威布局）
+当前 project paths、生产/测试文件数量、物理源码及 exact-head CI 以 [MAIN_BRANCH_SOURCE_AUDIT_2026-12-12.md](MAIN_BRANCH_SOURCE_AUDIT_2026-12-12.md) 为唯一权威。当前 11 modules：editor-api、document-engine、document-paging、document-io、editor-runtime、editor-presentation、editor-tools、editor-language、editor-lsp、editor-core、sora-editor。旧 26/27 modules 仅作来源模块历史标识。模块收敛不表示功能已实现、接线、构建或设备验收完成。
 
 ### 2.2 架构冲突处理决定
 
@@ -143,157 +134,8 @@ DocumentSnapshot → StreamingEncoder → Atomic/Provider Output
 
 “对标”是公开能力覆盖目标，不承诺复制 Android Studio/IntelliJ 的私有索引、语言前端、商业插件或平台服务。每项能力都必须记录实际语言支持矩阵与 provider 来源。
 
-## 6. 26 个模块的职责、交付与依赖方向
-
-### 6.1 Document modules
-
-#### document-storage
-- 唯一权威 Piece Tree adapter；持久化树根快照、原子编辑批次、历史 Slice 引用、compaction 和 storage metrics。
-- 负责 Piece Tree UTF-16 内部坐标与内部版本；公开 byte offset 转换只能通过显式 index adapter。
-- 不负责 file URI、SAF、文件编码策略、页面预取或 UI。
-- 当前 PieceTreeDocumentBuffer.kt、PieceTreeDocumentSnapshot.kt、PieceTreeUtf8CoordinateIndex.kt 保留并逐步拆分；PieceTreeDocumentFragmentServer.kt 迁至 paging；PieceTreeEditorDocument.kt 迁至 document-model。
-- 验收：并发 snapshot、写锁/读锁、历史 Slice 生命周期、compaction 安全、版本单调性、100 MiB 流式编辑压力。
-
-#### document-model
-- 实现 EditorDocument owner、DocumentId/Version、事务协调、dirty/savepoint、外部版本冲突和跨模块 snapshot lifetime。
-- 负责 byte-offset ↔ Piece Tree UTF-16 bridge 的协调和 transaction preflight；不实现第二套 buffer。
-- 验收：事务原子性、版本冲突、cursor/delta mapping、savepoint、listener 顺序、owner close 与 snapshot lease 生命周期。
-
-#### document-paging
-- 唯一页面窗口体系：全局 byte/page index、页窗口读取、lease/pin、LRU/segmented LRU、预算、预取、淘汰、失效、超长行 continuation。
-- 页面不是文档；缓存键必须包含 DocumentId、DocumentVersion、页范围/策略版本。
-- 迁入 fragment cache，替换只按 UTF-16 Int 计算的孤立页缓存。
-- 验收：跨页 UTF-8 scalar/CRLF、dirty edit、pin/eviction、invalidate race、prefetch cancellation、预算稳定。
-
-#### document-io
-- StorageProvider、文件/SAF/ContentResolver provider、streaming loader/saver、decoder/encoder、BOM/EOL/final newline、编码探测与转换、原子保存、外部文件变化和冲突报告。
-- 明确输入/输出流所有权；分块处理；处理短读、部分写、取消、磁盘满、权限撤销、URI 失效。
-- 非法字节采取显式策略，默认不得静默替换后声称无损。
-- 验收：编码/EOL/BOM byte-for-byte round trip、100 MiB 流式保存、取消和 provider failure。
-
-#### document-recovery
-- append-only edit journal、周期 checkpoint、checksum、序列号、base revision、恢复验证、损坏尾部隔离、retention/compaction、成功保存后的清理。
-- 与 Undo/Redo 分离；恢复日志不能作为普通历史栈替代品。
-- 验收：进程被杀、写一半崩溃、重复恢复、日志截断/损坏、跨版本和大文档恢复。
-
-### 6.2 Editor interaction modules
-
-#### editor-api
-- 唯一稳定公共契约层：模型、document/session/command/input/language/features/layout/LSP/encoding/extension contracts。
-- 不放 Piece Tree、Compose View、ATS Native runtime、LSP transport、搜索索引实现。
-- 延续现有 EDITOR_DEVELOPMENT_MAP.md 的 P0-P6 审计顺序；所有公共 API 标明坐标单位、版本、线程、取消、错误、所有权和兼容策略。
-- 验收：API compile fixture、兼容性检查、契约/属性测试、KDoc 完整性。
-
-#### editor-model
-- 具体 EditorSession/EditorState 实现、光标/选择/多 pane 状态、编辑器配置、状态快照、会话恢复和 presenter-independent state。
-- 与 editor-api 分离：API 定义契约，model 提供运行态实现；禁止第二套 Document model。
-- 验收：StateFlow 发布一致性、并发 cursor/document version 协调、状态恢复和多视图共享文档。
-
-#### editor-event
-- 类型化领域事件流：DocumentChanged、SelectionChanged、ViewportChanged、DiagnosticsUpdated、IndexingProgress、LanguageCapabilitiesChanged、SessionLifecycle 等。
-- 状态使用 StateFlow；一次性事实事件使用 SharedFlow/Channel；明确 replay、buffer、overflow、顺序、subscriber cancellation、异常隔离和关闭。
-- 不复制 EventBus 的隐式全局状态；不允许 UI 层持有唯一事件真相。
-- 验收：多订阅者、慢订阅者、背压、取消、顺序、关闭竞态。
-
-#### editor-command
-- CommandId/descriptor/arguments/context/result、注册与冲突策略、优先级、enabled/visible、handler chain、事务包装、取消、repeat/macro 和 undo 关联。
-- 覆盖行操作、注释、缩进、格式化、选择、导航、折叠、搜索替换、重构、生成、快捷键命令。
-- 所有修改必须走 DocumentTransactionCoordinator；不能直接改 Piece Tree。
-- 验收：handler 短路/失败/取消、重复注册、事务失败回滚、命令可重放策略。
-
-#### editor-input
-- Compose/Android 输入适配：IME composing/commit/delete、硬件键盘、鼠标、触控、触控笔、selection handle、矩形选择、drag/drop、剪贴板、Magnifier、无障碍输入。
-- Keymap resolver、chord、平台快捷键、冲突/上下文、key repeat。
-- Smart pair/overtype、auto-close、surround、auto-indent、electric character、multi-caret typing。
-- 输入事件只产生命令/编辑意图；所有 edit 走 command/document model。
-- 验收：Gboard/第三方 IME、UTF-16 surrogate、composition cancel、hardware keyboard、pointer gesture race、多光标和矩形选择。
-
-#### editor-compose
-- 最终原生 Jetpack Compose 编辑器 surface；负责文本输入宿主、selection/caret/gesture/semantics 和组合各 rendering/layout/viewport 模块。
-- 不再通过 AndroidView 包装 Sora CodeEditor；不持有全文件 String；通过 bounded page window 与 document transaction API 交互。
-- 提供嵌入式编辑器、只读文本、代码编辑、Diff editor、可配置 Gutter/Minimap/软换行等。
-- 验收：IME、触控、硬件键盘、无障碍、窗口自适应、超长行、100 MiB 文件可见窗口交互。
-
-#### editor-ui
-- 目标职责迁移为 editor-core 集成/编排模块；当前目录未 include。维护 EditorRuntime/EditorComponentGraph、依赖注入、session 生命周期、模块组装、工具面板/宿主集成 facade。
-- 按 NEW_EDITOR_ARCHITECTURE 迁移为 :editor-core:editor-core 后，再将本文路径统一更新；不长期保留 editor-ui/editor-core 两套重复模块。
-
-#### editor-view
-- 退役模块。新架构禁止 Android View 编辑器主表面；不规划新的生产 View 源码。
-- 删除前清点外部依赖、settings include、README 和历史迁移记录；所有能力迁入 editor-compose / editor-core。
-- 不将 Sora AndroidView wrapper 当成 editor-view 的正式实现。
-
-### 6.3 Layout, viewport and presentation
-
-#### editor-viewport
-- VisibleRange/ViewportState、scroll anchor、vertical/horizontal scroll、fold state、sticky scroll、overscan、prefetch hints、minimap mapping 和 viewport restoration。
-- 只消费逻辑文档范围和布局几何，不测量 glyph、不绘制。
-- 验收：百万行跳转、滚动锚定、折叠/展开、跨页滚动、缩放和窗口 resize。
-
-#### editor-layout
-- TextMeasurer adapter、font metrics、glyph/run layout、BiDi、grapheme boundaries、tab stops、line wrapping、visual row mapping、long-line segment index、hit test 和 incremental invalidation。
-- Layout cache key 包含 documentVersion、font/config revision、wrap width、fold revision、viewport scale。
-- 验收：混合 Unicode、BiDi、emoji ZWJ、ligatures、tab、软换行、极长行和字体回退。
-
-#### editor-rendering
-- Compose drawing primitives：text runs、syntax/semantic colors、selection/caret、current line、gutter、fold markers、whitespace、indent guides、error stripe、minimap sampling、inline widgets。
-- 只消费 bounded LayoutSnapshot 和 DecorationBatch；不自行解析文档或扫描全文。
-- 验收：局部重绘、帧时间/分配监测、动态主题、对比度、无障碍绘制语义。
-
-#### editor-decoration
-- Versioned Decoration model/layers：syntax, semantic, diagnostic, search, diff, breakpoint, execution, bookmark, user annotation。
-- Range transform/stickiness、source priority、merge/conflict、viewport query、stale invalidation。
-- 验收：编辑映射、跨页、重叠层优先级、批量更新和可见范围过滤。
-
-### 6.4 Language, parsing, search and analysis
-
-#### editor-language
-- Language registry/descriptor、extension/MIME/file-name mapping、language capabilities、provider routing、feature aggregation、formatting/indent/pair rules、injection regions。
-- 不实现 parser、ATS runtime 或 LSP transport。
-- 验收：语言冲突、provider priority、能力变化、文件重载和动态注册。
-
-#### editor-treesitter
-- Native Tree-sitter runtime、grammar registry/ABI compatibility、parser lifecycle/pool、incremental tree edit/parse、query compile/execute、syntax error recovery、cancellation、native resource release。
-- 不实现 ATS DSL，不承担语义类型推断。
-- 验收：JNI/native crash、grammar mismatch、incremental edit correctness、large file parse budget、parser pool close race。
-
-#### editor-language-ats
-- Windbell TSH/ATS 适配器：profile discovery/load、ATS selector、embedded Tree-sitter Query、独立 optional Oniguruma Regex、capture normalization、style/theme mapping、versioned cache/invalidation。
-- TSH 不是 Outline、Reference、Completion 或 LSP server；不把 Regex/ATS/Tree-sitter Query 混为一套语法。
-- 验收：真实 TSH engine integration、UTF-16→UTF-8 range map、取消、profile reload、capture completeness 和 Native lifecycle。
-
-#### editor-analysis
-- Project analysis coordinator、declaration/symbol index、reference/read-write index、import/call/inheritance graph、workspace symbol search、diagnostic/inspection engine、quick-fix/refactoring planner、change impact、API surface and architecture rules。
-- 与 core project/indexing 模块协作；先审计现有 core:indexing-api/core，不重复实现通用文件索引。
-- 语义来源标记 EXACT/SEMANTIC/SYNTAX_DERIVED/HEURISTIC/INCOMPLETE；无语义证据不得提供“安全重构”。
-- 验收：多模块 fixture、增量索引、索引重建、并发查询、跨文件 rename preview 和 stale result discard。
-
-#### editor-search
-- Document/workspace search、literal/regex/whole word/case/Unicode normalization、incremental cross-page scan、trigram index、fuzzy file/symbol search、replace preview、result navigation。
-- 正则必须设置时间/步数/结果预算，避免灾难性回溯；搜索结果携带版本和精确 byte range。
-- 验收：跨页/超长行/Unicode、100 MiB 搜索、取消、增量索引更新和替换版本冲突。
-
-#### editor-diff
-- Line diff (Myers + patience/histogram strategy)、intraline diff、two-way/three-way merge、hunk mapping、conflict model、apply preview 和 document coordinate transform。
-- 大文档使用分块/分层 diff 与预算；不得强制把两个文件都 materialize 成 String。
-- 验收：相同内容、移动块、空白/EOL、Unicode、binary detection、三方冲突和跨页映射。
-
-### 6.5 LSP modules
-
-#### editor-lsp-model
-- LSP4J official DTO mapping、capability model、URI/workspace mapping、document sync plans、WorkspaceEdit validation model、server definition/config schema。
-- 不负责启动进程/Socket，不实现 JSON-RPC。
-- 验收：UTF-16/UTF-8/UTF-32、dynamic capabilities、sync modes、workspace URI and edit validation。
-
-#### editor-lsp-client
-- LSP4J LSPLauncher/Launcher、stdio/process/socket/Termux transports、LanguageClient forwarding、process exit/timeout/stderr、transport ownership and shutdown。
-- Process execution 必须经过 workspace trust、executable policy、environment filtering、working-directory policy；stdout 仅供 JSON-RPC。
-- 验收：loopback server、stderr flood、unexpected exit、cancel、process leak、transport close race。
-
-#### editor-lsp
-- Server session manager、initialize/capability negotiation、dynamic registration、document sync coordinator、request registry、feature facade、workspace routing、restart/backoff、progress and diagnostics integration。
-- 所有请求能力门控，结果绑定 documentVersion/sessionGeneration；WorkspaceEdit 回交 document transaction coordinator。
-- 验收：真实 LSP4J loopback、多服务器、多工作区、增量同步、full-sync threshold、restart and stale request rejection。
+## 6. 当前 11 模块职责（历史 26/27 模块章节已被当前地图取代）
+当前模块职责和目标 DAG 以新增 §15.8 为权威。旧 26/27 module map 仅为迁移前来源说明；禁止据其创建当前 project 或复刻旧路径。
 
 ## 7. 目标源文件地图与命名规则
 
@@ -309,36 +151,8 @@ DocumentSnapshot → StreamingEncoder → Atomic/Provider Output
 
 新增文件必须先检索现有源码与 API，避免重复实现。计划文件不是创建空 class 的任务单；每个新文件必须承载可测试的生产职责。
 
-## 8. 建议依赖 DAG
-
-允许的方向（具体 Gradle project accessor 以 settings.gradle.kts 和 build scripts 为准）：
-
-- document-storage → piecetable + editor-api contracts
-- document-model → editor-api + document-storage
-- document-paging → editor-api + document-storage
-- document-io → editor-api + document-model + document-storage
-- document-recovery → editor-api + document-model + document-io
-- editor-model → editor-api + document-model
-- editor-event → editor-api + coroutines
-- editor-command → editor-api + editor-model + document-model + editor-event
-- editor-input → editor-api + editor-model + editor-command + editor-event
-- editor-viewport → editor-api + editor-model + document-paging
-- editor-layout → editor-api + document-paging + editor-viewport
-- editor-decoration → editor-api + editor-event + editor-viewport
-- editor-rendering → editor-api + editor-layout + editor-viewport + editor-decoration + Compose UI graphics
-- editor-language → editor-api + editor-event
-- editor-treesitter → editor-api + document-paging + native Tree-sitter runtime
-- editor-language-ats → editor-api + editor-language + editor-treesitter + Windbell TSH runtime
-- editor-search → editor-api + document-model + document-paging
-- editor-diff → editor-api + document-model + document-paging
-- editor-analysis → editor-api + document-model + editor-language + editor-treesitter + editor-search
-- editor-lsp-model → editor-api + LSP4J
-- editor-lsp-client → editor-api + editor-lsp-model + LSP4J JSON-RPC
-- editor-lsp → editor-api + editor-model + editor-lsp-model + editor-lsp-client + editor-analysis
-- editor-compose → editor-api + editor-model + editor-input + editor-viewport + editor-layout + editor-rendering + editor-decoration
-- editor-core integration (renamed from editor-ui) → compose host + orchestration services
-
-依赖边必须保持无环。若某能力需要反向回调，使用 editor-api port/interface 或 event，不建立 implementation module 循环依赖。editor-view 不在 DAG 中。
+## 8. 当前 11 模块依赖 DAG（权威版本见 §15.8）
+原 26 模块 DAG 为迁移前历史；当前方向按 §15.8，并且每次修改都必须与 Gradle build scripts 核对。
 
 ## 9. 里程碑与依赖顺序
 
@@ -427,40 +241,22 @@ DocumentSnapshot → StreamingEncoder → Atomic/Provider Output
 结论：先完成 A0-A3 的数据正确性和大文件底座，再建设输入/布局/呈现和语言索引。不能以快速铺满空 Kotlin 文件代替真实实现；每个模块都必须按职责实现、测试和集成。
 
 
-## 13. Paged Document Engine（架构扩展）
+## 13. Paged Document Engine — document-paging 内的逻辑子系统（非独立模块）
 
-原 26 个模块计划中，`:document-paging` 是唯一 page index/cache/fragment lease 所有者。为分离“页面缓存机制”和“分页会话运行时编排”，新增 `:editor-core:paged-document-engine`。这是显式架构扩展，不改变原模块职责，不允许第二份缓存或文本存储。
+原 `paged-document-engine` 状态机和协调职责归入当前 `:editor-core:document-paging`。不创建独立 Gradle project，不拥有第二份文本或 page cache。
 
-### 职责
+职责：单文档分页 session 生命周期、generation fencing、版本检查、窗口请求状态机、Page demand/request dedup/priority/cancellation、viewport/velocity bounded prefetch、long-line continuation/cross-page carry state。Page index/cache/lease/pin/eviction 的唯一 owner 仍是 document-paging。
 
-- 单文档分页会话生命周期、状态机、generation fencing。
-- 对 immutable DocumentSnapshot 发起 bounded window demand。
-- 可见范围/overscan/preload 需求协调、请求去重、优先级和取消。
-- 编辑版本变化后的页面失效与 stale completion 拒绝。
-- 向 viewport/layout/search/parser 提供版本固定的有界窗口。
+当前路径：
+- `editor-core/document-paging/src/main/kotlin/com/zerostudio/idea/editor/document/paging/PieceTreePageCache.kt`
+- `editor-core/document-paging/src/main/kotlin/com/zerostudio/idea/editor/paged/engine/PagedDocumentEngineState.kt`
+- `editor-core/document-paging/src/main/kotlin/com/zerostudio/idea/editor/paged/engine/PagedDocumentStateMachine.kt`
 
-### 关键边界
+目标逻辑源码 [NEW]：`PagedDocumentEngine.kt`、`PagedDocumentEngineConfig.kt`、`PagedDocumentWindowController.kt`、`PagedDocumentRequestToken.kt`、`PageRequestDeduplicator.kt`、`PagePrefetchScheduler.kt`、`LongLineWindowPlanner.kt`、`CrossPageCarryState.kt`。配套测试覆盖状态转换、stale generation、取消竞态、去重、lease/cache budget、跨页 UTF-8/CRLF、超长行和 forward progress。
 
-- Piece Tree 仍是唯一逻辑文本权威存储。
-- document-paging 是唯一 page index/cache/lease/eviction/budget owner。
-- PDE 只协调，不缓存第二份页面文本，不直接修改 Piece Tree。
-- document-model 负责 EditorDocument、版本、事务和历史。
-- document-io 负责源文件、流式解码/编码、BOM/EOL、无损字节和原子保存。
-- 64 位全局坐标使用 UTF-8 byte offset Long；Piece Tree UTF-16 Int 仅在显式 mapper 内部使用。
-- 当前 Piece Tree 的低驻留 source-backed backing 尚未完成，因此不能仅凭 PDE 模块存在就宣称 100 MiB bounded-memory 已达成。
+硬边界：Piece Tree/document owner 在 document-engine；page cache/lease 唯一 owner 在 document-paging；IO 编排在 document-io。PDE 仅为逻辑名称，不是 Gradle module。
 
-### 交付计划与地图
-
-详细设计、Data Structures、Algorithms、虚拟分页机制、状态机、分页文本/长行处理、缓存预算、故障模型、100 MiB 验收、源码地图和测试地图统一维护在：
-
-- `docs/Development-Plan/editor/paged-document-engine/PAGED_DOCUMENT_ENGINE_ARCHITECTURE.md`
-- `PAGED_DOCUMENT_ENGINE_DEVELOPMENT_PLAN.md`
-- `PAGED_DOCUMENT_ENGINE_SOURCE_FILE_MAP.md`
-- `PAGED_DOCUMENT_ENGINE_TEST_SOURCE_FILE_MAP.md`
-
-当前仅完成 PDE-0 的 Android library module、状态模型、generation-fenced 状态机和单元测试源码。后续按 PDE-1 至 PDE-8 交付，不提前标记 WIRED / BUILD / UNIT_TEST / DEVICE / PERF。
-
-## 14. main 分支源码进度复核（2026-12-12）
+## 14. main 分支源码进度复核（2026-12-12；当前 exact HEAD 以审计文档为准）
 
 > 本节以 main HEAD `170c0cd5bfb203c3b1b6d94b75452a0d60ba0da7` 为审计基准。若前文历史阶段记录与本节冲突，以本节和 Git Tree 为准。源码存在、测试源码存在、运行链路接通、构建通过和设备验收是不同状态。
 
@@ -517,3 +313,74 @@ DocumentSnapshot → StreamingEncoder → Atomic/Provider Output
 - `BUILD` / `UNIT_TEST`：必须有 exact-head 成功运行。
 - `DEVICE` / `PERF`：必须有设备、OS、数据集、SHA 和可复现指标。
 - 合并 PR、存在 README、模块已 include 或测试文件已提交，均不能单独升级为功能完成。
+
+
+## 15. 当前 11 模块架构收敛与桌面级 IDEA / Android Studio 对标补充（权威）
+
+### 15.1 对标边界
+目标对标 IntelliJ IDEA / Android Studio **公开可见的编辑器能力、编辑行为与工程质量**，不复刻 JetBrains 私有实现，也不要求 Editor Core 承担整个 IDE 平台。Project view、Build/Run/Test、Terminal、Debugger、Profiler、Git、Decompiler、Database、Device/Emulator 由 ZeroStudio 宿主模块负责；Editor Core 提供编辑上下文、导航、命令、问题定位、Diff/Decoration 和工具窗口桥接。
+能力状态分层：SPEC、CONTRACT、SOURCE、WIRED、BUILD、UNIT_TEST、INSTRUMENTED、DEVICE、PERF；状态不可互相推断。
+
+### 15.2 当前模块职责和目标 DAG
+| 当前 Gradle module | 唯一职责 |
+|---|---|
+| editor-api | 稳定平台无关 Document/Session/Command/Input/Layout/Language/LSP/Folding/Decoration contracts |
+| document-engine | Piece Tree、Document Owner、Revision、Transaction、Snapshot、Coordinate Bridge；唯一文档真相和 mutation gateway |
+| document-paging | Page index/cache/lease/pin/eviction/prefetch、PDE 状态机、request dedup/generation fencing；唯一 page cache/lease owner |
+| document-io | streaming load/save、encoding/BOM/EOL、SAF/provider、atomic save、external change、journal/checkpoint/recovery |
+| editor-runtime | Session/state、command dispatch、Flow events、IME、keyboard/keymap、pointer、caret/selection、clipboard |
+| editor-presentation | Compose-native layout/viewport/renderer、glyph shaping、gutter、folding tree/state/visible-line mapping、decoration、minimap、sticky lines |
+| editor-tools | cross-page search/regex/replace preview、diff/three-way merge、mapping、transactional apply |
+| editor-language | Grammar、Tree-sitter/ATS-TSH、incremental parsing、syntax captures、syntax-derived symbols/diagnostics/local folding |
+| editor-lsp | LSP4J lifecycle/transport/capability/features/document sync/WorkspaceEdit/diagnostics/LSP folding |
+| editor-core | runtime composition root、document/session factory、feature/provider coordinator、workspace binding、host bridge、native Compose host |
+| sora-editor | 上游隔离和过渡兼容；不得成为最终 Compose 编辑器核心 |
+
+目标依赖方向（每次需对照 Gradle dependencies；无环）：
+- editor-api 是基础契约，无 implementation dependencies。
+- document-engine → editor-api。
+- document-paging → editor-api + document-engine。
+- document-io → editor-api + document-engine + document-paging。
+- editor-runtime → editor-api + document-engine + document-paging。
+- editor-language → editor-api + document-engine + document-paging。
+- editor-lsp → editor-api + document-engine + editor-language；反向调用经 API ports/events。
+- editor-tools → editor-api + document-engine + document-paging + editor-runtime。
+- editor-presentation → editor-api + document-engine + document-paging + editor-runtime + editor-language；LSP output via contracts/snapshots, avoid direct protocol dependency.
+- editor-core → active feature modules; no lower module depends on editor-core.
+- sora-editor only transitional host; native Compose target removes Sora AndroidView.
+
+### 15.3 编辑器行为对标矩阵
+- Caret/navigation: logical/visual line, word/subword, smart Home/End, Page navigation, scope navigation, recent locations.
+- Selection: stream/column selection, multi-caret, structural selection, selection history, virtual space, overlapping range canonicalization.
+- Editing: line operations, transpose, surround, smart pair, electric characters, auto-indent, comment/uncomment, format-on-type, paste policy, undo grouping.
+- Input: IME composition/commit ordering, hardware keyboard/chords/repeat, mouse/trackpad/pen/touch, drag selection, accessibility actions.
+- Context: read-only/preview, focus routing, keymap profiles, per-language behavior, split editor/shared document, per-view caret/fold/scroll state.
+
+### 15.4 Renderer/presentation parity
+- Glyph shaping/font fallback/ligatures/BiDi/grapheme/emoji ZWJ/combining/East Asian width/tab stops.
+- Logical line ↔ visual row mapping, soft wrap, long-line segmentation, stable scroll anchors.
+- Gutter line numbers/relative numbers/markers/breakpoints/fold controls; error stripe; sticky enclosing declaration lines; breadcrumb/structure path.
+- Layered syntax/semantic/diagnostic/search/diff/execution/bookmark decorations with deterministic priority and revision invalidation.
+- Inline completion, inlay hints, Code Lens/Code Vision, parameter hints, fold placeholder/collapsed text.
+- Minimap bounded by sampled summary/viewport; never whole-file layout.
+- Native Compose draw/input is final target; Sora AndroidView is transitional.
+
+### 15.5 Language intelligence/workspace features
+- Completion (basic/smart/statement where provider supports), filtering/sorting/resolve/insert-replace ranges/commit characters/cancellation.
+- Definition/declaration/implementation/type definition/references, document/workspace symbols, type/call hierarchy, recent locations.
+- Diagnostics, quick fixes/intentions, code actions, rename, formatting, organize imports, safe delete/extract/move only with semantic proof; preview + expected-version transaction mandatory.
+- File/fuzzy symbol/text/regex/structural search, bounded result store, replace preview and workspace transaction.
+- Declaration/reference/import/dependency/call/type hierarchy indexes; persistent schema/generation/fingerprint, incremental updates/rebuild/incomplete status.
+- LSP capability gating/dynamic registration, document/workspace lifecycle, versioned diagnostics, partial results, cancellation/timeouts, restart, WorkspaceEdit and provider health.
+
+### 15.6 Reliability/accessibility/configuration
+- Async results carry documentId/documentVersion plus applicable workspace/provider/session generation; stale results rejected or explicitly rebased.
+- Provider lifecycle includes close/cancel, bounded work/result budget, status and provenance.
+- Read-only, concurrent edit, split panes/shared doc, close/reopen, server restart, provider failure and external change are first-class tests.
+- Accessibility semantics for caret/selection/line/gutter/diagnostics, screen-reader announcements, navigation actions and non-color-only cues.
+- Editor profiles/per-language overrides for theme/font/spacing/keymap/soft-wrap/folding; deterministic precedence and persistence migration.
+
+### 15.7 Performance gates
+Create/maintain `EDITOR_PERFORMANCE_BUDGET.md`: measure P50/P95/P99 for cold open/first visible frame, typing-to-frame, caret navigation, scroll, incremental layout/parse, search/save/LSP. Track Java heap, native heap, PSS/RSS and cache categories independently. Fixtures: 1/10/100 MiB, multi-million lines, no-newline, very long line, CRLF-heavy, Unicode/ZWJ/BiDi. Thresholds must be measured on defined device classes (not guessed); publish regression tolerance, SHA/device/OS/run id.
+
+Add/maintain `EDITOR_SUBSYSTEM_CONSISTENCY_PROTOCOL.md` (version/coordinate/edit delta/invalidation/lease/provider lifecycle) and `EDITOR_INTEGRATION_TEST_MATRIX.md` (unit/property/fuzz/instrumented/device/fault injection/evidence), plus six logical capability plans (renderer/interaction/IME/document/decoration/folding). These files are planning artifacts until confirmed in Git Tree.
