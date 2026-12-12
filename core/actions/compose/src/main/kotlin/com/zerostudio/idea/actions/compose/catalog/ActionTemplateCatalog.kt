@@ -88,6 +88,9 @@ class ActionTemplateCatalog private constructor(definitions: Collection<ActionTe
                 "src/main/kotlin/com/zerostudio/idea/actions/compose/templates/menu/ActionMenuTemplate.kt",
                 "src/main/kotlin/com/zerostudio/idea/actions/compose/templates/menu/RadioMenu.kt",
             ),
+            "menu.dropdown.nested" to listOf(
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/templates/menu/NestedMenu.kt",
+            ),
         )
         private val DROPDOWN_IMPLEMENTATION_TESTS = listOf(
             "src/androidTest/kotlin/com/zerostudio/idea/actions/compose/ActionMenuTemplateTest.kt",
