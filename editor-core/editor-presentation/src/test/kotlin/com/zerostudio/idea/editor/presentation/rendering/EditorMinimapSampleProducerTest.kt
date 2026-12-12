@@ -65,7 +65,7 @@ class EditorMinimapSampleProducerTest {
   }
 
   @Test
-  fun preservesEmptyLineBucketsWithoutIssuingEmptyReads() = runBlocking {
+  fun preservesEmptyLineBucketsAndStripsLineTerminators() = runBlocking {
     val snapshot = AsciiSnapshot("\n\n")
     val classified = ArrayList<Pair<Long, String>>()
     val model = EditorMinimapSampleProducer(
@@ -79,7 +79,7 @@ class EditorMinimapSampleProducerTest {
 
     assertEquals(3, model.samples.size)
     assertEquals(listOf(0L to "", 1L to "", 2L to ""), classified)
-    assertTrue(snapshot.readRanges.isEmpty())
+    assertEquals(2, snapshot.readRanges.size)
   }
 
   @Test(expected = IllegalArgumentException::class)
