@@ -5,8 +5,12 @@ import com.zerostudio.idea.flow.event.core.scope.EventScope
 import com.zerostudio.idea.flow.event.core.scope.EventScopeMatcher
 import com.zerostudio.idea.flow.event.core.scope.EventScopeType
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.joinAll
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicInteger
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -215,6 +219,46 @@ class SubscriptionRegistryTest {
     val received = ArrayList<String>()
     assertEquals(1, registry.forEachMatching("project.events", project, received::add))
     assertEquals(listOf("original"), received)
+  }
+
+  @Test
+  fun concurrentRegistrationRemovalAndSnapshotDispatchRemainConsistent() = runBlocking {
+    val registry = SubscriptionRegistry<Int>()
+    val project = scope("stress-project", EventScopeType.PROJECT)
+    val identities = AtomicInteger()
+    val dispatchCount = AtomicInteger()
+
+    val workers = List(6) { worker ->
+      launch(Dispatchers.Default) {
+        repeat(1_000) {
+          if (worker < 4) {
+            val value = identities.incrementAndGet()
+            val lease = registry.register("stress.events", project, value = value)
+            // Dispatch sees one immutable snapshot; each registration identity must occur
+            // no more than once even while other workers rebuild and publish snapshots.
+            val seen = ConcurrentHashMap.newKeySet<Int>()
+            registry.forEachMatching("stress.events", project) { matched ->
+              check(seen.add(matched)) { "Duplicate registration in one routing snapshot: $matched" }
+            }
+            dispatchCount.incrementAndGet()
+            lease.close()
+            lease.close()
+          } else {
+            val seen = ConcurrentHashMap.newKeySet<Int>()
+            registry.forEachMatching("stress.events", project) { matched ->
+              check(seen.add(matched)) { "Duplicate registration in one routing snapshot: $matched" }
+            }
+            dispatchCount.incrementAndGet()
+          }
+        }
+      }
+    }
+    workers.joinAll()
+
+    assertEquals(4_000, identities.get())
+    assertEquals(6_000, dispatchCount.get())
+    assertEquals(0, registry.size)
+    assertEquals(0, registry.forEachMatching("stress.events", project) { })
   }
 
   private fun scope(
