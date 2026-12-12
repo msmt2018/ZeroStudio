@@ -13,8 +13,9 @@ The editor event module must not implement a second SharedFlow bus. The shared `
 | Scope-partitioned Flow broadcast and bounded backpressure | `flow-event-core` | Stable `ScopeId` derived from logical `DocumentId` |
 | Subscriber dispatch, failure isolation and managed handles | `flow-event-core` | `EditorEventHub` delegates to `EventSubscriber.subscribe` |
 | Facade-local subscription ownership | `editor-event` | `EditorEventHub` owns a `SubscriptionRegistry`, not the shared bus |
-| Editor event payloads and document scope convention | `editor-event` | Document, selection, viewport, lifecycle and indexing events |
-| Current editor state | `editor-api` / `EditorSession` | Existing `EditorSession.stateFlow`; no duplicate `EditorStateStream` |
+| Editor event payloads and document scope convention | `editor-event` | Committed document changes and session lifecycle facts |
+| Current editor state | `editor-api` / `EditorSession` | Cursor, selection and viewport remain in existing `EditorSession.stateFlow`; no duplicate `EditorStateStream` |
+| High-rate progress/state | Owning feature / `flow-event-core` | Use `StateEventStream` or a dedicated conflated stream, not the ordered domain-event topic |
 
 ## Source status on this branch
 
@@ -23,7 +24,7 @@ The editor event module must not implement a second SharedFlow bus. The shared `
 | `editor-core/editor-event/src/main/kotlin/com/zerostudio/idea/editorcore/event/EditorDomainEvent.kt` | SOURCE | Immutable typed editor-domain payloads implementing Flow Event's `Event` marker. |
 | `editor-core/editor-event/src/main/kotlin/com/zerostudio/idea/editorcore/event/EditorEventBus.kt` | SOURCE | Editor-facing publish/collect/subscribe contract using Flow Event delivery and envelope types. |
 | `editor-core/editor-event/src/main/kotlin/com/zerostudio/idea/editorcore/event/EditorEventHub.kt` | SOURCE | Adapter over core publisher/subscriber; facade-local managed subscription registry and document scope helpers. |
-| `editor-core/editor-event/src/test/kotlin/com/zerostudio/idea/editorcore/event/EditorEventHubTest.kt` | TEST SOURCE | Core envelope integration, scope isolation, facade close ownership and payload validation. |
+| `editor-core/editor-event/src/test/kotlin/com/zerostudio/idea/editorcore/event/EditorEventHubTest.kt` | TEST SOURCE | Core envelope integration, scope isolation, facade close ownership, managed subscription and payload validation. |
 
 ## Dependency and integration rules
 
