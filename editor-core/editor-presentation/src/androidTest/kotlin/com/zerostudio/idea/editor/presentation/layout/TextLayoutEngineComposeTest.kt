@@ -1,0 +1,196 @@
+package com.zerostudio.idea.editor.presentation.layout
+
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.text.TextMeasurer
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.sp
+import com.zerostudio.idea.editor.api.document.DocumentSnapshot
+import com.zerostudio.idea.editor.api.document.TextChunk
+import com.zerostudio.idea.editor.api.layout.EditorLayoutConstraints
+import com.zerostudio.idea.editor.api.model.DocumentId
+import com.zerostudio.idea.editor.api.model.DocumentMetadata
+import com.zerostudio.idea.editor.api.model.DocumentVersion
+import com.zerostudio.idea.editor.api.model.TextCoordinate
+import com.zerostudio.idea.editor.api.model.TextCoordinateEncoding
+import com.zerostudio.idea.editor.api.model.TextOffset
+import com.zerostudio.idea.editor.api.model.TextRange
+import java.nio.charset.StandardCharsets
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+
+class TextLayoutEngineComposeTest {
+  @get:Rule
+  val composeRule = createComposeRule()
+
+  private lateinit var textMeasurer: TextMeasurer
+
+  private fun installTextMeasurer() {
+    composeRule.setContent {
+      textMeasurer = rememberTextMeasurer()
+    }
+    composeRule.waitForIdle()
+  }
+
+  @Test
+  fun laysOutMultipleLogicalLinesUsingCanonicalByteRanges() {
+    installTextMeasurer()
+    val source = "alpha\nbeta\ngamma"
+    val snapshot = AsciiDocumentSnapshot(source)
+
+    composeRule.runOnIdle {
+      val result = runBlocking {
+        engine().layout(
+          snapshot,
+          TextRange(TextOffset(0), TextOffset(source.length.toLong())),
+          constraints(wordWrap = false),
+        )
+      }
+
+      assertEquals(DocumentVersion(7), result.documentVersion)
+      assertEquals(3, result.visualLines.size)
+      assertEquals(listOf(0L, 6L, 11L), result.visualLines.map { it.documentRange.start.byteOffset })
+      assertTrue(result.visualLines.zipWithNext().all { (left, right) ->
+        left.logicalLine < right.logicalLine && left.topPx < right.topPx
+      })
+      assertFalse(result.hasMoreAbove)
+      assertFalse(result.hasMoreBelow)
+    }
+    snapshot.close()
+  }
+
+  @Test
+  fun wrapsLongLogicalLineIntoContiguousVisualRows() {
+    installTextMeasurer()
+    val source = "wrap this paragraph without losing any source offsets ".repeat(12)
+    val snapshot = AsciiDocumentSnapshot(source)
+
+    composeRule.runOnIdle {
+      val result = runBlocking {
+        engine().layout(
+          snapshot,
+          TextRange(TextOffset(0), TextOffset(source.length.toLong())),
+          constraints(wordWrap = true, widthPx = 140f),
+        )
+      }
+
+      assertTrue(result.visualLines.size > 1)
+      assertEquals(0L, result.visualLines.first().documentRange.start.byteOffset)
+      assertEquals(source.length.toLong(), result.visualLines.last().documentRange.end.byteOffset)
+      assertTrue(result.visualLines.zipWithNext().all { (left, right) ->
+        left.documentRange.end.byteOffset == right.documentRange.start.byteOffset
+      })
+    }
+    snapshot.close()
+  }
+
+  @Test
+  fun segmentsLongLogicalLineWithoutReadingBeyondTheRequestedWindow() {
+    installTextMeasurer()
+    val source = "x".repeat(24 * 1024)
+    val snapshot = AsciiDocumentSnapshot(source)
+
+    composeRule.runOnIdle {
+      val result = runBlocking {
+        engine().layout(
+          snapshot,
+          TextRange(TextOffset(0), TextOffset(source.length.toLong())),
+          constraints(wordWrap = false),
+        )
+      }
+
+      assertTrue(result.visualLines.size >= 2)
+      assertEquals(0L, result.visualLines.first().documentRange.start.byteOffset)
+      assertEquals(source.length.toLong(), result.visualLines.last().documentRange.end.byteOffset)
+      assertTrue(result.visualLines.zipWithNext().all { (left, right) ->
+        left.documentRange.end.byteOffset == right.documentRange.start.byteOffset
+      })
+    }
+    snapshot.close()
+  }
+
+  private fun engine() = TextLayoutEngine(
+    textMeasurer = textMeasurer,
+    baseTextStyle = TextStyle(fontSize = 16.sp),
+  )
+
+  private fun constraints(
+    wordWrap: Boolean,
+    widthPx: Float = 320f,
+  ) = EditorLayoutConstraints(
+    widthPx = widthPx,
+    heightPx = 2_000f,
+    density = 1f,
+    fontSizePx = 16f,
+    lineHeightPx = 20f,
+    tabWidth = 4,
+    wordWrap = wordWrap,
+  )
+
+  /**
+   * Small ASCII-only snapshot fixture. Production layout always uses the real Piece Tree-backed
+   * DocumentSnapshot; this fixture verifies the public byte/coordinate contract in Compose tests.
+   */
+  private class AsciiDocumentSnapshot(
+    private val source: String,
+  ) : DocumentSnapshot {
+    private val bytes = source.toByteArray(StandardCharsets.UTF_8)
+    private val lineStarts = buildList {
+      add(0)
+      source.forEachIndexed { index, char ->
+        if (char == '\n') add(index + 1)
+      }
+    }
+
+    override val documentId = DocumentId("text-layout-compose-test")
+    override val version = DocumentVersion(7)
+    override val byteLength = bytes.size.toLong()
+    override val lineCount = lineStarts.size.toLong()
+    override val metadata = DocumentMetadata()
+
+    override suspend fun readBounded(range: TextRange, maxBytes: Int): TextChunk {
+      require(range.end.byteOffset <= byteLength)
+      val start = range.start.byteOffset.toInt()
+      val end = minOf(range.end.byteOffset, start.toLong() + maxBytes).toInt()
+      val actual = bytes.copyOfRange(start, end)
+      return TextChunk(
+        range = TextRange(TextOffset(start.toLong()), TextOffset(end.toLong())),
+        text = String(actual, StandardCharsets.UTF_8),
+        isComplete = end.toLong() == range.end.byteOffset,
+      )
+    }
+
+    override suspend fun offsetAt(coordinate: TextCoordinate): TextOffset {
+      require(coordinate.encoding == TextCoordinateEncoding.UTF16)
+      require(coordinate.line < lineStarts.size)
+      val line = coordinate.line.toInt()
+      val lineStart = lineStarts[line]
+      val lineEnd = if (line + 1 < lineStarts.size) lineStarts[line + 1] - 1 else source.length
+      require(coordinate.column <= (lineEnd - lineStart).toLong())
+      return TextOffset((lineStart + coordinate.column.toInt()).toLong())
+    }
+
+    override suspend fun coordinateAt(
+      offset: TextOffset,
+      encoding: TextCoordinateEncoding,
+    ): TextCoordinate {
+      require(encoding == TextCoordinateEncoding.UTF16)
+      require(offset.byteOffset <= byteLength)
+      val value = offset.byteOffset.toInt()
+      var line = lineStarts.binarySearch(value)
+      if (line < 0) line = -line - 2
+      line = line.coerceAtLeast(0)
+      return TextCoordinate(
+        line = line.toLong(),
+        column = (value - lineStarts[line]).toLong(),
+        encoding = encoding,
+      )
+    }
+
+    override fun close() = Unit
+  }
+}
