@@ -791,7 +791,7 @@ ActionTreeDefinition ----------> ActionTreeResolver
 | `editor-core/editor-core/.../actions/EditorActionSurfaceHost.kt` | 新增正式 Compose Editor Action Surface：订阅 Session Context StateFlow；处理 Loading/Failed/Detached；Ready 时将当前 context、session owner、ActionTree 和策略传给 ComposeActionHost；所有调用仍经 ActionInvoker/Dispatcher | 新增；由 Editor Core Android compile 验证 |
 | `editor-core/editor-core/.../actions/AndroidEditorActionRuntimeFactory.kt` | 使用 application Context 创建 AndroidEditorClipboardPort 并注入 EditorActionRuntime；dispatchers 和 clipboard dispatcher 可注入；Factory 不拥有创建出的 Runtime | 新增 |
 | `editor-core/editor-core/src/androidTest/.../actions/AndroidEditorActionRuntimeFactoryTest.kt` | 验证 Android factory 创建的 Runtime 注册 Copy/Cut/Paste、Selection、Undo/Redo 七个 built-in actions，close 后注销 Provider | 新增；instrumentation source compile 待 CI |
-| `editor-core/editor-core/build.gradle.kts` | 以 API 依赖暴露 `:core:actions:compose`，让 Editor Host 公共 Composable API 可被上层消费 | 已修改 |
+| `editor-core/editor-core/build.gradle.kts` | 以 API 依赖暴露 `:core:actions:compose`，并显式声明 Android Coroutines dispatcher artifact，支持默认 Main.immediate clipboard dispatch | 已修改 |
 
 **生命周期边界：** EditorActionSurfaceHost 不创建/关闭 EditorActionRuntime 或 ActionTaskOwner。Runtime/Session handle 由 Editor owner 持有；handle detach 会先发布不可逆的 Detached 状态，再从 resolver 移除 session、关闭 task owner 和 collector。错误 runtime、已 detach handle 或已关闭 runtime 不得 dispatch。ComposeActionHost 仍执行 tree/context/registry revision 检查，ActionDispatcher 仍负责执行前权威 evaluate。
 
