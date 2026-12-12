@@ -1,55 +1,81 @@
 package com.zerostudio.idea.flow.event.core.stream
 
-import com.zerostudio.idea.flow.event.core.api.EventStream
-
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 
 /**
- * Multi-subscriber broadcast with one shared buffer.
+ * Multi-subscriber broadcast stream backed by one thread-safe SharedFlow.
  *
- * This is intentionally not a per-subscriber queue. A slow collector can apply backpressure to
- * publishers and other collectors according to SharedFlow semantics. It has no completion or
- * persistence semantics; cancel collectors through their owning CoroutineScope.
+ * All collectors share the same bounded buffer. A slow collector can therefore apply backpressure
+ * to publishers and other collectors. This class is process-local and ephemeral: it does not
+ * persist events, acknowledge handler completion, or complete its flow. Collection lifetime is
+ * owned by the caller's CoroutineScope.
+ *
+ * The [subscriberCount] and [replayCache] accessors are observation snapshots, not synchronization
+ * barriers. Admission results likewise report the subscriber count observed before emission.
  */
 public class SharedEventStream<T>(
   public val config: EventStreamConfig = EventStreamConfig(),
-) : EventStream<T> {
+) {
   private val mutable = MutableSharedFlow<T>(
     replay = config.replay,
     extraBufferCapacity = config.extraBufferCapacity,
     onBufferOverflow = config.overflow,
   )
 
-  override val flow = mutable.asSharedFlow()
+  /** Read-only broadcast flow shared by every collector. */
+  public val flow: SharedFlow<T> = mutable.asSharedFlow()
 
-  /** Current number of active collectors; this is not a processing acknowledgement. */
+  /** Current collector count; this is not a processing acknowledgement. */
   public val subscriberCount: Int
     get() = mutable.subscriptionCount.value
 
+  /** Observable collector-count changes for optional diagnostics. */
+  public val subscriptionCount: StateFlow<Int>
+    get() = mutable.subscriptionCount
+
+  /** Current replay cache snapshot. */
+  public val replayCache: List<T>
+    get() = mutable.replayCache
+
   /**
-   * Suspends according to the configured shared buffer. The reported subscriber count is a
-   * pre-emission snapshot; collectors may cancel concurrently and acceptance is not an ACK.
+   * Emits to all active collectors, suspending while the shared buffer is full.
+   *
+   * With no active collectors and no replay slots, SharedFlow would discard the value immediately;
+   * this method reports [StreamEmissionResult.NoSubscribers] instead.
    */
   public suspend fun emit(value: T): StreamEmissionResult {
     val subscribers = subscriberCount
     if (subscribers == 0 && config.replay == 0) {
       return StreamEmissionResult.NoSubscribers
     }
+
     mutable.emit(value)
     return StreamEmissionResult.Accepted(subscribers)
   }
 
-  /** Attempts admission without suspension; the reported subscriber count is a pre-emission snapshot. */
+  /**
+   * Attempts admission without suspension.
+   *
+   * Returns [StreamEmissionResult.BufferFull] when an active slow collector prevents admission.
+   * When replay is enabled, values can be accepted even while no collector is active.
+   */
   public fun tryEmit(value: T): StreamEmissionResult {
     val subscribers = subscriberCount
     if (subscribers == 0 && config.replay == 0) {
       return StreamEmissionResult.NoSubscribers
     }
+
     return if (mutable.tryEmit(value)) {
       StreamEmissionResult.Accepted(subscribers)
     } else {
       StreamEmissionResult.BufferFull
     }
   }
+
+  /** Exposes the stream as a cold collection boundary without exposing its mutable producer. */
+  public fun asFlow(): Flow<T> = flow
 }

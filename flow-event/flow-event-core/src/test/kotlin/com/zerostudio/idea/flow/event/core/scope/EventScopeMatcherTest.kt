@@ -6,33 +6,56 @@ import org.junit.Test
 
 class EventScopeMatcherTest {
   @Test
-  fun exactMatcherDoesNotCrossScopeBoundaries() {
-    val project = EventScope(EventScopeId("project:a"), EventScopeType.PROJECT, ScopeId("workspace:a"))
-    assertTrue(EventScopeMatcher.Exact.matches(project, project.copy()))
-    assertFalse(EventScopeMatcher.Exact.matches(project, project.copy(id = ScopeId("project:b"))))
+  fun exactModeMatchesOnlyTheSameScopeIdentity() {
+    val application = EventScope(EventScopeId("app"), EventScopeType.APPLICATION)
+    val workspace = EventScope(EventScopeId("workspace"), EventScopeType.WORKSPACE, application)
+    val otherWorkspace = EventScope(EventScopeId("workspace-other"), EventScopeType.WORKSPACE, application)
+
+    assertTrue(EventScopeMatcher.matches(workspace, workspace))
+    assertFalse(EventScopeMatcher.matches(workspace, application))
+    assertFalse(EventScopeMatcher.matches(workspace, otherWorkspace))
   }
 
   @Test
-  fun descendantMatcherWalksParentChainAndStopsAtCycles() {
-    val app = ScopeId("app")
-    val workspace = ScopeId("workspace")
-    val project = ScopeId("project")
-    val document = EventScope(ScopeId("document"), EventScopeType.DOCUMENT, project)
-    val parents = mapOf(workspace to app, project to workspace)
-    val matcher = EventScopeMatcher.sameOrDescendant { parents[it] }
-    val workspaceScope = EventScope(workspace, EventScopeType.WORKSPACE, app)
+  fun descendantModeMatchesEveryAncestorWithoutCrossingSiblingBranches() {
+    val application = EventScope(EventScopeId("app"), EventScopeType.APPLICATION)
+    val workspace = EventScope(EventScopeId("workspace"), EventScopeType.WORKSPACE, application)
+    val project = EventScope(EventScopeId("project"), EventScopeType.PROJECT, workspace)
+    val document = EventScope(EventScopeId("document"), EventScopeType.DOCUMENT, project)
+    val editor = EventScope(EventScopeId("editor"), EventScopeType.EDITOR_INSTANCE, document)
+    val otherProject = EventScope(EventScopeId("project-other"), EventScopeType.PROJECT, workspace)
 
-    assertTrue(matcher.matches(document, workspaceScope))
-    assertFalse(matcher.matches(document, EventScope(ScopeId("other"), EventScopeType.PROJECT, workspace)))
+    assertTrue(
+      EventScopeMatcher.matches(
+        editor,
+        application,
+        EventScopeMatcher.Mode.SELF_AND_DESCENDANTS,
+      ),
+    )
+    assertTrue(
+      EventScopeMatcher.matches(
+        editor,
+        project,
+        EventScopeMatcher.Mode.SELF_AND_DESCENDANTS,
+      ),
+    )
+    assertFalse(
+      EventScopeMatcher.matches(
+        editor,
+        otherProject,
+        EventScopeMatcher.Mode.SELF_AND_DESCENDANTS,
+      ),
+    )
+  }
 
-    val cyclic = EventScope(ScopeId("cycle-event"), EventScopeType.DOCUMENT, ScopeId("cycle-a"))
-    val cyclicMatcher = EventScopeMatcher.sameOrDescendant {
-      when (it.value) {
-        "cycle-a" -> ScopeId("cycle-b")
-        "cycle-b" -> ScopeId("cycle-a")
-        else -> null
-      }
+  @Test
+  fun rejectsDuplicateScopeIdentityInOneAncestryChain() {
+    val parent = EventScope(EventScopeId("duplicate"), EventScopeType.PROJECT)
+    try {
+      EventScope(EventScopeId("duplicate"), EventScopeType.DOCUMENT, parent)
+      throw AssertionError("Expected duplicate ancestor identity to be rejected")
+    } catch (expected: IllegalArgumentException) {
+      assertTrue(expected.message.orEmpty().contains("already present"))
     }
-    assertFalse(cyclicMatcher.matches(cyclic, workspaceScope))
   }
 }
