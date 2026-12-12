@@ -362,7 +362,7 @@ DocumentSnapshot → StreamingEncoder → Atomic/Provider Output
 
 #### 15.4.1 Renderer frame, text, gutter and scheduling foundation
 The first production renderer slice is implemented on main:
-- `EditorDrawFrame` is a versioned immutable visible-frame boundary with defensive snapshots and bounded visible-line/run/marker/selection payloads.
+- `EditorDrawFrame` is a versioned immutable visible-frame boundary with defensive snapshots and bounded visible-line/run/marker/selection payloads, including 64K text runs, 16K gutter markers and a 2 Mi UTF-16 visible-text budget.
 - `EditorTextRenderer` delegates glyph layout to Compose `TextMeasurer`; `EditorSurfaceRenderer` composes background, selection, gutter and text layers.
 - `EditorGutterRenderer` draws line numbers and breakpoint/execution/diagnostic/warning/bookmark markers.
 - `EditorDrawScheduler` coalesces concurrent dirty-region invalidations, bounds queued regions, escalates overflow to full-frame invalidation and supports cancellation/generation fencing.
@@ -374,7 +374,7 @@ The next production slice is implemented on main:
 - `EditorSelectionRenderer.kt` paints selection backgrounds and BAR/BLOCK/UNDERLINE carets. Caret blink scheduling and visibility policy remain owned by `editor-runtime`; rendering is deterministic and clock-free.
 - `EditorDecorationRenderer.kt` paints background, solid underline, bounded wavy underline, bounded dotted underline and outline styles. Layout supplies visual fragments for wrapped ranges; renderer does not translate UTF-8 offsets to pixels.
 - `EditorSurfaceRenderer` now composes the order: document background → selection/decor backgrounds → gutter → glyphs → decoration foreground → carets.
-- Tests added for defensive overlay snapshots, stale decoration-version rejection and caret viewport bounds.
+- Tests added for defensive overlay snapshots, stale decoration-version rejection, caret viewport bounds and aggregate visible-text budget overflow.
 - Status remains SOURCE / TEST SOURCE. BUILD / UNIT_TEST / INSTRUMENTED / DEVICE / PERF require exact-head CI or device evidence and are not inferred from committed test files.
 
 Next renderer work: whitespace/indent guides, minimap sampling, error stripe aggregation, inline widgets, glyph-run/layout cache integration and end-to-end viewport/layout wiring.
