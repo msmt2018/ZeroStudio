@@ -2,6 +2,7 @@ package com.zerostudio.idea.editorcore.actions
 
 import com.zerostudio.idea.actions.core.execution.ActionExecutionDispatchers
 import com.zerostudio.idea.actions.core.feature.editor.EditorSelectionActionProvider
+import com.zerostudio.idea.actions.core.feature.editor.EditorTextClipboardActionProvider
 import com.zerostudio.idea.actions.core.runtime.ActionRuntime
 import com.zerostudio.idea.editor.api.session.EditorSession
 import java.io.Closeable
@@ -15,16 +16,17 @@ import kotlinx.coroutines.CoroutineDispatcher
 /**
  * Production composition root for actions attached to live EditorSession instances.
  *
- * The runtime owns the framework-independent action services and the selection provider
- * registration. Each attached editor session receives an independent task owner and context
- * stream. Android Views, Compose state and editor widgets are deliberately absent from this
- * lifecycle boundary.
+ * The runtime owns the framework-independent action services, editor selection/clipboard
+ * providers and their registrations. The host injects the platform clipboard port; this class
+ * never obtains Android services or retains Compose state. Each attached editor session receives
+ * an independent task owner and context stream.
  *
  * The host must close each [EditorActionSessionHandle] before closing its EditorSession. Closing
  * this runtime closes every remaining handle, unregisters the provider and then closes ActionRuntime.
  */
 class EditorActionRuntime(
   dispatchers: ActionExecutionDispatchers,
+  clipboard: EditorClipboardPort,
   private val taskDispatcher: CoroutineDispatcher = dispatchers.main,
 ) : Closeable {
   private val closed = AtomicBoolean(false)
@@ -33,6 +35,12 @@ class EditorActionRuntime(
   private val sessions = ConcurrentHashMap<String, EditorActionSessionHandle>()
 
   val actions: ActionRuntime = ActionRuntime(dispatchers)
+  private val clipboardProviderRegistration =
+    actions.registerProvider(
+      EditorTextClipboardActionProvider(
+        EditorSessionClipboardGateway(::resolveSession, ::isCurrentContext, clipboard),
+      ),
+    )
   private val selectionProviderRegistration =
     actions.registerProvider(
       EditorSelectionActionProvider(
@@ -98,6 +106,12 @@ class EditorActionRuntime(
     }
     try {
       selectionProviderRegistration.close()
+    } catch (closeFailure: Throwable) {
+      if (failure == null) failure = closeFailure
+      else failure?.addSuppressed(closeFailure)
+    }
+    try {
+      clipboardProviderRegistration.close()
     } catch (closeFailure: Throwable) {
       if (failure == null) failure = closeFailure
       else failure?.addSuppressed(closeFailure)
