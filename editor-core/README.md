@@ -31,7 +31,7 @@ The root-level `editor/` directory remains deprecated historical material and is
 | `editor-core` | Integration/orchestration and final embeddable Compose editor UI |
 | `document-model` | Single logical document, versions, 64-bit offsets, transactions and snapshots |
 | `document-storage` | Authoritative Piece Tree/Piece Table storage |
-| `document-paging` | Global page index and bounded window cache; pages are never separate documents |
+| `document-paging` | Global page index and bounded window cache; pages are never separate documents |\n| `paged-document-engine` | Versioned page-session orchestration, state machine, request fencing and prefetch coordination; no text/cache ownership |
 | `document-io` | Streaming load/save and byte-preserving metadata |
 | `document-recovery` | Recovery checkpoints and edit journal |
 | `editor-model` | Editor session and presentation-independent state |
@@ -86,7 +86,7 @@ The presence of Gradle scaffolds or README entries does not mean the module is i
 
 Current production sources in this branch include:
 - `document-storage/PieceTreeDocumentBuffer`: streaming Piece Tree loading, immutable snapshots, bounded windows, slice-backed undo/redo, bounded search, streaming save and threshold-driven compaction.
-- `document-paging/PieceTreePageCache`: version-aware bounded LRU page cache over Piece Tree snapshots.
+- `document-paging/PieceTreePageCache`: existing version-aware UTF-16 LRU cache; scheduled for consolidation into the single Long-byte fragment cache path.\n- `paged-document-engine`: production lifecycle state model and generation-fenced page-window state machine; request orchestration remains planned.
 - `editor-api`: document lifecycle, input/layout, feature and atomic WorkspaceEdit contracts; official LSP4J public types.
 - `editor-lsp-model`: position/edit/document-sync adapters, capability negotiation, JSONC server definitions and persistent per-server registry.
 - `editor-lsp-client`: official LSP4J launcher, LanguageClient forwarding, stdio process transport, process/socket/auto resolution and Termux RUN_COMMAND bridge.
