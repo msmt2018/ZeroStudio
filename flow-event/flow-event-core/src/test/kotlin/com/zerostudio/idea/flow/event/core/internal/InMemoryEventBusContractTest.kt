@@ -101,6 +101,7 @@ class InMemoryEventBusContractTest {
     val scope = ScopeId("scope:cancel")
     val collector = async { bus.events(topic, scope).collect { yield() } }
     awaitSubscribers(bus, topic, scope)
+    assertEquals(1, bus.activeUpstreamCount)
 
     collector.cancelAndJoin()
     assertEquals(0, bus.subscriberCount(topic, scope))
@@ -166,7 +167,7 @@ class InMemoryEventBusContractTest {
     assertTrue(collector.await().isEmpty())
     assertEquals(0, bus.subscriberCount(topic, scope))
     assertEquals(0, bus.activeUpstreamCount)
-    assertEquals(0, bus.activeUpstreamCount)
+    assertEquals(0, bus.activePartitionCount)
     assertEquals(
       DeliveryResult.Rejected(RejectionReason.CLOSED),
       bus.tryPublish(topic, Signal(1), metadata(scope)),
