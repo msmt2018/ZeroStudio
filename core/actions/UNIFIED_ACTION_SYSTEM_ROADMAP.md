@@ -466,3 +466,14 @@ Material 3 组件和模板不是附带样式任务，而是 Compose Renderer 的
 - 已重写 `AndroidShortcutKeyMapperTest.kt`，覆盖 Ctrl+RightAlt、Ctrl+LeftAlt、无法区分的 Ctrl+Alt、KeyUp/repeat 抑制和 Enter 逻辑键归一化。
 - 本轮代码变更涉及 1 个生产 Kotlin 文件和 1 个 Android instrumentation 测试文件；Source Map 已同步。修复后的完整 CI 尚待运行，不能标记 Compose 编译或测试通过。
 - 不改变 Shortcut Core 的平台无关语义，不新增兼容层。Android 输入层负责把可观察的硬件 meta state 映射为 Core modifier vocabulary。
+
+
+### Phase 7 增量记录：Compose Android Test 编译依赖修复（2026-12-12）
+
+- 修复依据：Actions Core Validation #467（Run ID `48954201519`）日志。独立 Actions Core JVM verification 成功；Compose instrumentation source compile 失败。
+- 失败包含两类明确问题：多个测试文件无法解析 `androidx.compose.ui.test.assertExists/assertDoesNotExist`；`AndroidShortcutKeyMapperTest` 使用的 KeyEvent 构造器参数把 Int 传入 downTime/eventTime 的 Long 位置。
+- 根因与修复：
+  1. `:core:actions:compose` 只声明 `ui-test-junit4`，未显式声明 UI test API artifact。参考仓库中已正常使用 Compose UI test 的 Compose 模块依赖结构，新增 Version Catalog alias `androidx-compose-ui-test`，并在 actions Compose 的 androidTest source set 显式依赖 `ui-test`。
+  2. Mapper 测试改为六参数 Android KeyEvent 构造器，downTime/eventTime 明确使用 `0L`。
+- 本轮变更：1 个 Version Catalog 文件、1 个 Compose Gradle 文件、1 个 Android instrumentation 测试源码文件，以及 Source Map/Roadmap 两份文档。未改动 Core Shortcut 解析语义。
+- 修复后的 Actions Core Validation 与 APK workflow 尚未提供完成结果；Compose 编译、instrumentation 执行与 APK 构建继续标记为待验证。
