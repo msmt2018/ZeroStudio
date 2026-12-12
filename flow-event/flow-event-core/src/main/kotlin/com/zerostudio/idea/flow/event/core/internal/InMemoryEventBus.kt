@@ -385,10 +385,14 @@ public class InMemoryEventBus(
       schemas.clear()
       topicPartitionCounts.clear()
       sequenceCounters.clear()
-      subscriptions.clear()
       active
     }
+
+    // Wake suspended publishers before taking the registry writer lock to tear down routing
+    // metadata. Registry cleanup is independent of the close signal and remains idempotent with
+    // collectors concurrently releasing their registration leases.
     toClose.forEach { it.closedSignal.complete(Unit) }
+    subscriptions.clear()
   }
 
   private suspend fun <T : Event> emitUnlessClosed(
