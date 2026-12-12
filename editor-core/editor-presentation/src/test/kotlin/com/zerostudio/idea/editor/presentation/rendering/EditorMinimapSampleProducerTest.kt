@@ -39,6 +39,7 @@ class EditorMinimapSampleProducerTest {
     assertEquals(listOf(0L, 2L, 5L, 7L), model.samples.map { it.firstLogicalLine })
     assertEquals(listOf(2L, 5L, 7L, 10L), model.samples.map { it.endLogicalLineExclusive })
     assertEquals(DocumentVersion(7L), model.documentVersion)
+    assertEquals(DocumentId("minimap-test"), model.documentId)
     assertFalse(snapshot.closed)
   }
 
@@ -168,7 +169,7 @@ class EditorMinimapSampleProducerTest {
     override suspend fun offsetAt(coordinate: TextCoordinate): TextOffset {
       require(coordinate.encoding == TextCoordinateEncoding.UTF16)
       require(coordinate.column == 0L)
-      require(coordinate.line in 0 until lineCount)
+      require(coordinate.line >= 0L && coordinate.line < lineCount)
       return TextOffset(lineStarts[coordinate.line.toInt()].toLong())
     }
 
