@@ -1,4 +1,4 @@
- > **LEGACY SOURCE MAP NOTICE — 2026-12-12**  
+> **LEGACY SOURCE MAP NOTICE — 2026-12-12**  
 > 当前 main 已将原 27 个 Gradle project 收敛为 11 个模块。下方旧模块章节属于迁移前路径的历史来源地图，**不作为当前 project path 或实施入口**。文末新增「当前 11 模块权威地图」才是开发入口；当前实际文件计数、真实 main 路径和 exact-head CI 以 [MAIN_BRANCH_SOURCE_AUDIT_2026-12-12.md](MAIN_BRANCH_SOURCE_AUDIT_2026-12-12.md) 为准。
 
 # ZeroStudio Editor Core 全面源码文件地图
