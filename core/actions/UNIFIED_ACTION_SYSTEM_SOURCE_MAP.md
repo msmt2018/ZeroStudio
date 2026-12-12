@@ -745,3 +745,10 @@ ActionTreeDefinition ----------> ActionTreeResolver
 | `.github/workflows/actions-core-validation.yml` | 验证 Actions Core、Compose Renderer、Editor Runtime JVM Gateway、Android Editor clipboard adapter 及 instrumentation Kotlin source compile | 已扩展；CI 待验证 |
 
 **尚未完成：** 当前 Editor Host 尚未装配 AndroidEditorClipboardPort、EditorActionRuntime、ComposeActionHost 和真实 ActionTree；Sora/旧业务调用链尚未迁移。此批不构成 Phase 8 或 Phase 9 验收。
+
+
+## 1.5 Material3 NavigationBar badge API correction (PR #632, 2026-12-13)
+
+- `ActionNavigationBar.kt` 的 `NavigationBarItem` 调用移除了当前 Material3 API 不存在的 `badge` named argument。该调用在 Actions Core Validation #558 的 Compose Renderer/Test Source Compile 步骤中导致 Kotlin 编译失败。
+- ActionState badge text 现由 icon slot 中的 `Box` + Material3 `Badge` overlay 呈现；图标/标题、checked/enabled state 和 host-owned action callback 语义保持原样。Badge 只在非空文本时渲染。
+- 这是基于当前 CI 编译诊断的 API 修复。修复提交后新 HEAD 的 Actions Core Validation 仍需重新运行；Phase 7 继续不验收。
