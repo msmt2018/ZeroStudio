@@ -4,7 +4,6 @@ import com.zerostudio.idea.editor.api.document.DocumentSnapshot
 import com.zerostudio.idea.editor.api.layout.EditorLayoutSnapshot
 import com.zerostudio.idea.editor.api.model.TextCoordinateEncoding
 import com.zerostudio.idea.editor.api.model.TextRange
-import com.zerostudio.idea.editor.api.model.TextOffset
 
 /**
  * Converts one immutable layout snapshot into the bounded paint payload consumed by
