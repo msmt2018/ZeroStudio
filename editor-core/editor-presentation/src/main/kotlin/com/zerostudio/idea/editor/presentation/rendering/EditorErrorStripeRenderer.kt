@@ -31,9 +31,10 @@ class EditorErrorStripeRenderer {
       stripe.markers.forEach { marker ->
         val markerTop = stripe.topPx + marker.startRatio * stripe.heightPx
         val markerBottom = stripe.topPx + marker.endRatio * stripe.heightPx
+        if (markerBottom <= stripe.topPx || markerTop >= stripeBottom) return@forEach
         val minHeight = 2f.coerceAtMost(stripe.heightPx)
-        val visibleTop = markerTop.coerceAtMost(stripeBottom - minHeight)
-        val visibleBottom = (markerBottom.coerceAtLeast(visibleTop + minHeight)).coerceAtMost(stripeBottom)
+        val visibleTop = markerTop.coerceAtLeast(stripe.topPx)
+        val visibleBottom = markerBottom.coerceAtLeast(visibleTop + minHeight).coerceAtMost(stripeBottom)
         drawRect(
           color = Color(marker.colorArgb),
           topLeft = Offset(stripe.leftPx, visibleTop),
