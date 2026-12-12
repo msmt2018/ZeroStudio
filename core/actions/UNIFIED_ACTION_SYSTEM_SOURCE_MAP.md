@@ -135,7 +135,7 @@ core/actions/core 与 core/actions/compose 的独立源码存在，不等于 :co
 
 ## 1.4 main 已包含 Compose Renderer 模块
 
-当前分支新增物理 Android Library：`:core:actions:compose`，由 `:core:actions` 通过 `api(projects.core.actions.compose)` 暴露。该模块只依赖 platform-neutral `:core:actions:core` 作为领域契约；Compose/Material3 类型不进入 JVM Core。
+当前 main 已注册物理 Android Library `:core:actions:compose`，并有独立 Kotlin/JVM Core `:core:actions:core`。但实际 `core/actions/build.gradle.kts` 尚未声明对这两个子模块的 project 依赖；因此不能写作“由 `:core:actions` 暴露”。Compose 模块自身依赖 Core 契约，Compose/Material3 类型不进入 JVM Core；聚合模块接线仍是待完成项。
 
 ```text
 core/actions/compose/
@@ -577,3 +577,16 @@ ActionTreeDefinition ----------> ActionTreeResolver
 ### 8.4 验证记录
 
 测试文件已提交不等于测试已执行。Actions Core Validation、Compose instrumentation、Android 编译和 APK 构建的状态，以当前 main HEAD 对应的 GitHub Actions run/job/step 为准；没有对应成功记录时一律标记为待验证。
+
+## 9. 当前 main 接线与 CI 核对（2026-12-12）
+
+- 核对分支：main；源码审计基准：cf35246e85d074b8977a4313b78b1e3ef36cb41f。
+- `settings.gradle.kts` 已注册 `:core:actions`、`:core:actions:core`、`:core:actions:compose`；新 Editor Core 当前注册 11 个 `:editor-core:*` project。
+- `core/actions/build.gradle.kts` 当前仍为旧 Android Library 依赖配置；没有 `api(projects.core.actions.core)` 或 `api(projects.core.actions.compose)`，并仍依赖 Navigation Fragment/UI、Sora 与 Android UI 相关库。
+- `core/actions/core/build.gradle.kts` 是 Kotlin/JVM + Coroutines Core；`core/actions/compose/build.gradle.kts` 是 Android/Compose Renderer 并依赖 `projects.core.actions.core`。两个子模块各自存在不等于聚合模块已接通。
+- `editor-core/editor-core/build.gradle.kts` 已建立新编辑器集成模块及对 editor-api/runtime/presentation/tools/language/LSP/document 模块的依赖；本轮未发现 EditorRuntime/EditorModuleGraph 或 Unified Action Runtime/Renderer 的有效接线。`editor/impl` 属于废弃历史 View/Sora 栈。
+- 最新 push 工作流 Build Android APK #3332（Run ID `48936726678`）失败；APK build job `150511701811` 与 tests job `150511702072` 均在 `:editor-core:sora-editor:compileDebugKotlin` 失败。日志报告 `collection` / `IntSet` / `MutableIntList` 未解析，以及 Sora UI 源码中 `R` 未解析；APK 与 instrumentation 均未产出/执行。
+- Actions Core Validation #383 的 Core JVM 通过属于旧提交历史证据，不代表当前 main HEAD。当前 HEAD 未取得 Actions Core / Compose Renderer 独立成功验证。
+- 旧调用入口仍包括 `ActionMenuUtils`、`FileTreeActionHandler`、`EditorActionsMenu`、`SelectAllAction`；Legacy Retirement 未完成。
+
+**地图结论：** Core contracts、Registry/Provider、Execution、Action Tree、Shortcut 与 Compose Renderer 的相当部分源码已存在；当前最大缺口不是继续堆叠组件数量，而是聚合模块依赖接线、新 Editor Host 装配、真实页面订阅/dispatch、旧调用链直接迁移，以及当前 HEAD 的独立构建和测试证据。
