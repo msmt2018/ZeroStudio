@@ -15,6 +15,7 @@ import com.zerostudio.idea.actions.core.result.ActionResult
 import com.zerostudio.idea.actions.core.state.ActionState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -90,6 +91,7 @@ class ActionRuntimeTest {
     val snapshot = runtime.resolveTree(tree, context)
 
     assertEquals(1, snapshot.nodes.size)
+    assertTrue(snapshot.nodes.single() is com.zerostudio.idea.actions.core.tree.ResolvedActionTreeNode.Action)
     runtime.close()
   }
 
