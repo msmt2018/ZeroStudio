@@ -4,6 +4,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.ResolvedTextDirection
 import androidx.compose.ui.text.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.sp
@@ -13,6 +14,7 @@ import com.zerostudio.idea.editor.api.layout.EditorLayoutConstraints
 import com.zerostudio.idea.editor.api.layout.EditorLayoutEngine
 import com.zerostudio.idea.editor.api.layout.EditorLayoutSnapshot
 import com.zerostudio.idea.editor.api.layout.HitTestAffinity
+import com.zerostudio.idea.editor.api.layout.TextCaretStopLayout
 import com.zerostudio.idea.editor.api.layout.TextRunLayout
 import com.zerostudio.idea.editor.api.layout.VisualLineLayout
 import com.zerostudio.idea.editor.api.model.DocumentId
@@ -44,6 +46,7 @@ class TextLayoutEngine(
   private val lineWrapEngine: LineWrapEngine = LineWrapEngine(),
   private val longLineSegmenter: LongLineLayoutSegmenter = LongLineLayoutSegmenter(),
   private val layoutSnapshotCache: LayoutSnapshotCache = LayoutSnapshotCache(),
+  private val textHitTester: TextHitTester = TextHitTester(),
 ) : EditorLayoutEngine {
   // The cache key is version/range/constraints; bind this engine to one document identity.
   private val ownerDocumentId = AtomicReference<DocumentId?>(null)
@@ -179,6 +182,13 @@ class TextLayoutEngine(
             topPx = y,
             bottomPx = bottom,
             baselinePx = y + constraints.lineHeightPx * EMPTY_LINE_BASELINE_FRACTION,
+            caretStops = listOf(
+              TextCaretStopLayout(
+                offset = start,
+                xPx = -constraints.horizontalScrollPx,
+                affinity = HitTestAffinity.AFTER,
+              ),
+            ),
           )
           y = bottom
         } else {
@@ -270,6 +280,17 @@ class TextLayoutEngine(
         TextCoordinate(logicalLine, coreEnd, TextCoordinateEncoding.UTF16),
       )
       val baseline = topOffsetPx + layout.getLineBaseline(0)
+      val caretStops = buildCaretStops(
+        snapshot = snapshot,
+        logicalLine = logicalLine,
+        text = segmentText,
+        layout = layout,
+        visualLineIndex = 0,
+        windowStartUtf16 = contextStart,
+        rangeStartUtf16 = coreStart,
+        rangeEndUtf16 = coreEnd,
+        horizontalScrollPx = constraints.horizontalScrollPx,
+      )
       val runs = shaped.bidi.logicalRuns
         .filter { it.startUtf16 < coreEnd && it.endUtf16 > coreStart }
         .map { run ->
@@ -303,6 +324,7 @@ class TextLayoutEngine(
           bottomPx = bottom,
           baselinePx = baseline,
           runs = runs,
+          caretStops = caretStops,
         ),
       )
     }
@@ -339,6 +361,17 @@ class TextLayoutEngine(
       )
       val top = topOffsetPx + line.topPx
       val bottom = topOffsetPx + line.bottomPx
+      val caretStops = buildCaretStops(
+        snapshot = snapshot,
+        logicalLine = logicalLine,
+        text = segmentText,
+        layout = layout,
+        visualLineIndex = line.index,
+        windowStartUtf16 = contextStart,
+        rangeStartUtf16 = line.startUtf16,
+        rangeEndUtf16 = line.endUtf16,
+        horizontalScrollPx = constraints.horizontalScrollPx,
+      )
       val bidiRuns = if (layout.lineCount == 1) {
         bidiResolver.resolve(segmentText, layout, contextStart).logicalRuns.map { run ->
           val runStart = maxOf(run.startUtf16, coreStart)
@@ -377,6 +410,7 @@ class TextLayoutEngine(
         bottomPx = bottom,
         baselinePx = topOffsetPx + line.baselinePx,
         runs = bidiRuns,
+        caretStops = caretStops,
       )
     }
     return result
@@ -386,39 +420,12 @@ class TextLayoutEngine(
     layout: EditorLayoutSnapshot,
     xPx: Float,
     yPx: Float,
-  ): EditorHitTestResult? {
-    if (!xPx.isFinite() || !yPx.isFinite()) return null
-    val lineIndex = layout.visualLines.indexOfFirst { yPx in it.topPx..it.bottomPx }
-    if (lineIndex < 0) return null
-    val line = layout.visualLines[lineIndex]
-    val nearest = line.runs.minByOrNull { run ->
-      minOf(kotlin.math.abs(xPx - run.xStartPx), kotlin.math.abs(xPx - run.xEndPx))
-    } ?: return EditorHitTestResult(
-      offset = line.documentRange.start,
-      affinity = HitTestAffinity.BEFORE,
-      visualLineIndex = lineIndex,
-    )
-    val startDistance = kotlin.math.abs(xPx - nearest.xStartPx)
-    val endDistance = kotlin.math.abs(xPx - nearest.xEndPx)
-    return if (startDistance <= endDistance) {
-      EditorHitTestResult(nearest.range.start, HitTestAffinity.BEFORE, lineIndex)
-    } else {
-      EditorHitTestResult(nearest.range.end, HitTestAffinity.AFTER, lineIndex)
-    }
-  }
+  ): EditorHitTestResult? = textHitTester.hitTest(layout, xPx, yPx)
 
   override fun horizontalPosition(
     layout: EditorLayoutSnapshot,
     offset: TextOffset,
-  ): Float? {
-    for (line in layout.visualLines) {
-      for (run in line.runs) {
-        if (offset.byteOffset == run.range.start.byteOffset) return run.xStartPx
-        if (offset.byteOffset == run.range.end.byteOffset) return run.xEndPx
-      }
-    }
-    return null
-  }
+  ): Float? = textHitTester.horizontalPosition(layout, offset)
 
   override fun verticalPosition(
     layout: EditorLayoutSnapshot,
@@ -426,6 +433,105 @@ class TextLayoutEngine(
   ): Float? = layout.visualLines.firstOrNull { line ->
     offset.byteOffset in line.documentRange.start.byteOffset..line.documentRange.end.byteOffset
   }?.baselinePx
+
+  /**
+   * Materializes caret geometry only at grapheme boundaries in the current bounded segment.
+   * Compose supplies both adjacent-run caret positions at BiDi boundaries; those positions
+   * are retained separately when they differ, while ordinary boundaries are stored once.
+   */
+  private suspend fun buildCaretStops(
+    snapshot: DocumentSnapshot,
+    logicalLine: Long,
+    text: String,
+    layout: TextLayoutResult,
+    visualLineIndex: Int,
+    windowStartUtf16: Long,
+    rangeStartUtf16: Long,
+    rangeEndUtf16: Long,
+    horizontalScrollPx: Float,
+  ): List<TextCaretStopLayout> {
+    require(rangeStartUtf16 <= rangeEndUtf16)
+    val graphemes = GraphemeLayoutIndex(windowStartUtf16, text)
+    val paragraphDirection = layout.getParagraphDirection(visualLineIndex).toEditorDirection()
+    val origin = when (paragraphDirection) {
+      BidiRunDirection.LTR -> layout.getLineLeft(visualLineIndex)
+      BidiRunDirection.RTL -> layout.getLineRight(visualLineIndex)
+    }
+    val result = ArrayList<TextCaretStopLayout>()
+    for (absoluteOffset in graphemes.boundaryOffsets()) {
+      if (absoluteOffset !in rangeStartUtf16..rangeEndUtf16) continue
+      val localOffset = (absoluteOffset - windowStartUtf16).toInt()
+      val documentOffset = snapshot.offsetAt(
+        TextCoordinate(logicalLine, absoluteOffset, TextCoordinateEncoding.UTF16),
+      )
+      if (text.isEmpty()) {
+        result += TextCaretStopLayout(
+          offset = documentOffset,
+          xPx = origin - horizontalScrollPx,
+          affinity = HitTestAffinity.AFTER,
+        )
+        continue
+      }
+
+      val beforeDirection = if (localOffset > 0) {
+        layout.getBidiRunDirection(previousCodePointStart(text, localOffset)).toEditorDirection()
+      } else {
+        paragraphDirection
+      }
+      val afterDirection = if (localOffset < text.length) {
+        layout.getBidiRunDirection(localOffset).toEditorDirection()
+      } else {
+        paragraphDirection
+      }
+      val beforeX = if (localOffset > 0) {
+        origin + layout.getHorizontalPosition(
+          localOffset,
+          beforeDirection == paragraphDirection,
+        ) - horizontalScrollPx
+      } else {
+        null
+      }
+      val afterX = if (localOffset < text.length) {
+        origin + layout.getHorizontalPosition(
+          localOffset,
+          afterDirection == paragraphDirection,
+        ) - horizontalScrollPx
+      } else {
+        null
+      }
+
+      when {
+        beforeX == null && afterX != null -> result += TextCaretStopLayout(
+          documentOffset, afterX, HitTestAffinity.AFTER,
+        )
+        afterX == null && beforeX != null -> result += TextCaretStopLayout(
+          documentOffset, beforeX, HitTestAffinity.BEFORE,
+        )
+        beforeX != null && afterX != null &&
+          kotlin.math.abs(beforeX - afterX) <= CARET_POSITION_EPSILON_PX ->
+          result += TextCaretStopLayout(documentOffset, afterX, HitTestAffinity.AFTER)
+        beforeX != null && afterX != null -> {
+          result += TextCaretStopLayout(documentOffset, beforeX, HitTestAffinity.BEFORE)
+          result += TextCaretStopLayout(documentOffset, afterX, HitTestAffinity.AFTER)
+        }
+      }
+    }
+    return result
+  }
+
+  private fun previousCodePointStart(text: String, utf16Offset: Int): Int =
+    if (utf16Offset >= 2 && Character.isLowSurrogate(text[utf16Offset - 1]) &&
+      Character.isHighSurrogate(text[utf16Offset - 2])) {
+      utf16Offset - 2
+    } else {
+      utf16Offset - 1
+    }
+
+  private fun ResolvedTextDirection.toEditorDirection(): BidiRunDirection =
+    when (this) {
+      ResolvedTextDirection.Ltr -> BidiRunDirection.LTR
+      ResolvedTextDirection.Rtl -> BidiRunDirection.RTL
+    }
 
   private fun emptySnapshot(
     snapshot: DocumentSnapshot,
@@ -453,5 +559,6 @@ class TextLayoutEngine(
     const val MAX_VIEWPORT_VISUAL_LINES = 8 * 1024
     const val MAX_SEGMENT_VISUAL_LINES = 4096
     private const val EMPTY_LINE_BASELINE_FRACTION = 0.8f
+    private const val CARET_POSITION_EPSILON_PX = 0.01f
   }
 }

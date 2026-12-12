@@ -130,6 +130,32 @@ class TextLayoutEngineComposeTest {
   }
 
   @Test
+  fun exposesComposeMeasuredGraphemeCaretStopsToHitTesting() {
+    installTextMeasurer()
+    val source = "abcd"
+    val snapshot = AsciiDocumentSnapshot(source)
+    val engine = engine()
+
+    composeRule.runOnIdle {
+      val result = runBlocking {
+        engine.layout(
+          snapshot,
+          TextRange(TextOffset(0), TextOffset(source.length.toLong())),
+          constraints(wordWrap = false),
+        )
+      }
+      val row = result.visualLines.single()
+      assertEquals(5, row.caretStops.size)
+      val stop = row.caretStops.first { it.offset.byteOffset == 2L }
+      val hit = engine.hitTest(result, stop.xPx, (row.topPx + row.bottomPx) / 2f)
+      assertEquals(stop.offset, hit?.offset)
+      assertEquals(stop.affinity, hit?.affinity)
+      assertEquals(stop.xPx, engine.horizontalPosition(result, stop.offset)!!, 0.5f)
+    }
+    snapshot.close()
+  }
+
+  @Test
   fun segmentsLongLogicalLineWithoutReadingBeyondTheRequestedWindow() {
     installTextMeasurer()
     val source = "x".repeat(24 * 1024)

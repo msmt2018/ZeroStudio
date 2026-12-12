@@ -591,21 +591,21 @@ main 只有 AndroidManifest、README、build.gradle.kts；editor-api 已有 Edit
 ## 23. editor-layout
 
 ### 当前状态
-main 只有 AndroidManifest、README、build.gradle.kts；editor-api 有 EditorLayoutContracts。
+`editor-core/editor-presentation` 已有 Compose 布局生产组件；当前执行链为有界 `DocumentSnapshot` 读取 → `TextLayoutEngine` → 视觉行与文本缓存。完整接入仍受 Tab Stop、增量失效协调、长行软换行接缝和设备级验证约束。
 
-### 目标生产文件
-- TextLayoutEngine.kt [NEW]：bounded text window -> visual rows/runs/hit-test geometry。
-- FontMetricsCache.kt [EXISTING]：renderer-local bounded Compose line-box metrics cache; actual implementation and test paths are recorded in the rendering inventory below.
-- GlyphRunShaper.kt [NEW]：shaping, ligature, fallback and BiDi run boundaries。
-- GraphemeLayoutIndex.kt [NEW]：grapheme boundary/display width mapping。
-- TabStopCalculator.kt [NEW]：configurable tab columns and visual x positions。
-- LineWrapEngine.kt [NEW]：soft-wrap break opportunities and visual row mapping。
-- LongLineLayoutSegmenter.kt [NEW]：bounded layout segments for very long lines。
-- VisualLineIndex.kt [NEW]：logical line ↔ visual row mapping。
-- LayoutInvalidationPlanner.kt [NEW]：edit range/font/width/fold changes to affected rows。
-- LayoutSnapshotCache.kt [NEW]：version/config/viewport keyed bounded cache。
-- TextHitTester.kt [NEW]：pixel coordinate -> byte offset via layout + snapshot mapper。
-- 测试：GraphemeLayoutIndexTest、GlyphRunShaperTest、LineWrapEngineTest、LongLineLayoutSegmenterTest、VisualLineIndexTest、TextHitTesterTest。
+### 目标生产文件与当前状态
+- TextLayoutEngine.kt [EXISTING / PARTIAL]：bounded snapshot window -> visual rows/runs/caret geometry；尚未完成 viewport seam 与 tab expansion。
+- FontMetricsCache.kt [EXISTING]：renderer-local bounded Compose line-box metrics cache.
+- GlyphRunShaper.kt [EXISTING]：single-paragraph shaping, ligature, fallback and BiDi run boundaries.
+- GraphemeLayoutIndex.kt [EXISTING]：bounded UTF-16 grapheme-boundary indexing; platform Unicode-version behavior is documented.
+- TabStopCalculator.kt [EXISTING / NOT WIRED]：measured space advance + display-column tab-stop geometry; TextLayoutEngine expansion remains pending.
+- LineWrapEngine.kt [EXISTING]：Compose soft-wrap visual-row mapping.
+- LongLineLayoutSegmenter.kt [EXISTING]：bounded grapheme-safe core/context segments.
+- VisualLineIndex.kt [EXISTING]：logical line ↔ visual row mapping.
+- LayoutInvalidationPlanner.kt [EXISTING / NOT WIRED TO VIEWPORT COORDINATOR]：post-commit byte-range invalidation decisions.
+- LayoutSnapshotCache.kt [EXISTING]：version/config/viewport keyed bounded cache.
+- TextHitTester.kt [EXISTING]：pixel coordinate -> grapheme-boundary byte offset using Compose-measured caret stops, including dual visual positions at BiDi boundaries.
+- Tests: `TextHitTesterTest.kt`, `TextLayoutEngineComposeTest.kt` and the existing layout component suites.
 
 ## 24. editor-viewport
 
@@ -746,7 +746,7 @@ NEW: DefaultEditorSession, EditorStateStore, EditorViewState, EditorStateReconci
 Tests: IME ordered composition/stale session, key chords/repeat, multi-caret normalization/rebase, pointer device matrix, large clipboard, atomic command, Flow lifecycle/backpressure.
 
 ### A6. editor-presentation — partial production implementation; remaining target NEW
-Layout: TextLayoutEngine [EXISTING / PARTIAL INTEGRATION], GlyphRunShaper [EXISTING], FontMetricsCache [EXISTING], GraphemeLayoutIndex [EXISTING], BidiResolver [EXISTING], TabStopCalculator [EXISTING], LineWrapEngine [EXISTING], LongLineLayoutSegmenter [EXISTING], VisualLineIndex [EXISTING], LayoutInvalidationPlanner [EXISTING], LayoutSnapshotCache [EXISTING], TextHitTester [NEW].
+Layout: TextLayoutEngine [EXISTING / PARTIAL INTEGRATION], GlyphRunShaper [EXISTING], FontMetricsCache [EXISTING], GraphemeLayoutIndex [EXISTING], BidiResolver [EXISTING], TabStopCalculator [EXISTING / NOT WIRED], LineWrapEngine [EXISTING], LongLineLayoutSegmenter [EXISTING], VisualLineIndex [EXISTING], LayoutInvalidationPlanner [EXISTING / NOT WIRED TO VIEWPORT COORDINATOR], LayoutSnapshotCache [EXISTING], TextHitTester [EXISTING].
 - EXISTING: `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/rendering/FontMetricsCache.kt` — bounded renderer-local LRU of Compose-measured one-line line-box metrics; key isolates TextMeasurer identity, full TextStyle, density, font scale and layout direction; metrics are explicitly not raw font-table values; EditorTextRenderer/EditorSurfaceRenderer expose measure, clear and statistics APIs.
 - TEST SOURCE: `editor-core/editor-presentation/src/test/kotlin/com/zerostudio/idea/editor/presentation/rendering/FontMetricsCacheTest.kt` — capacity, clear lifecycle and metric geometry validation.
 - INSTRUMENTATION SOURCE: `editor-core/editor-presentation/src/androidTest/kotlin/com/zerostudio/idea/editor/presentation/rendering/FontMetricsCacheComposeTest.kt` — Compose-backed line-box measurement, cache-hit reuse, density/layout-direction key isolation and bounded LRU eviction. Execution on an Android test device is pending.
@@ -764,8 +764,12 @@ Layout: TextLayoutEngine [EXISTING / PARTIAL INTEGRATION], GlyphRunShaper [EXIST
 - EXISTING: `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/layout/LayoutSnapshotCache.kt` — document-scoped LRU for immutable viewport layout snapshots; key includes document version, exact canonical byte range and all layout constraints; defensive copies nested visual-line/run lists; bounds entry count and aggregate visual rows; exposes hit/miss/eviction/invalidation statistics and range/version invalidation; pathological invalidation batches above 4,096 ranges fall back to clearing the bounded cache. It never retains document snapshots or source text.
 - TEST SOURCE: `editor-core/editor-presentation/src/test/kotlin/com/zerostudio/idea/editor/presentation/layout/LayoutSnapshotCacheTest.kt` — exact-key isolation, defensive-copy behavior, entry/row-budget LRU eviction, half-open range invalidation, insertion-boundary invalidation and version retention.
 - EXISTING: `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/layout/LayoutInvalidationPlanner.kt` — computes conservative viewport relayout ranges from post-commit UTF-8 byte ranges; changes before/inside/at the viewport end invalidate affected geometry, strictly later changes permit geometry reuse after version rebinding, and unknown/mismatched version data forces full viewport invalidation; edit batches above 4,096 ranges are bounded by a full-viewport fallback, and version regression is rejected.
-- EXISTING / PARTIAL INTEGRATION: `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/layout/TextLayoutEngine.kt` — implements the `EditorLayoutEngine` contract with Compose `TextMeasurer`; traverses logical lines from one immutable `DocumentSnapshot`, reads only bounded canonical UTF-8 viewport slices, maps line-local UTF-16 shaping ranges back through snapshot `offsetAt`, segments long lines, shapes bounded contexts, maps soft-wrap rows and BiDi runs, and caches text-free version/range/constraint snapshots. Limits one logical-line read to 1 MiB, aggregate viewport reads to 4 MiB and output to 8,192 rows; does not own Piece Tree state or close the caller's snapshot. Current limitations: tab-stop expansion is not yet integrated; hit testing is run-edge based rather than glyph-accurate; edit-range invalidation remains a separate planner because the public layout contract has no change-set input; wrapped long-line segment seam behavior still needs dedicated stress coverage.
+- EXISTING / PARTIAL INTEGRATION: `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/layout/TextLayoutEngine.kt` — implements the `EditorLayoutEngine` contract with Compose `TextMeasurer`; traverses logical lines from one immutable `DocumentSnapshot`, reads only bounded canonical UTF-8 viewport slices, maps line-local UTF-16 shaping ranges back through snapshot `offsetAt`, segments long lines, shapes bounded contexts, maps soft-wrap rows and BiDi runs, and caches text-free version/range/constraint snapshots. Limits one logical-line read to 1 MiB, aggregate viewport reads to 4 MiB and output to 8,192 rows; does not own Piece Tree state or close the caller's snapshot. Current limitations: tab-stop expansion is not yet integrated; edit-range invalidation remains a separate planner because the public layout contract has no change-set input; wrapped long-line segment seam behavior still needs dedicated stress coverage; viewport windows beginning mid-logical-line still require stable preceding shaping/wrap context.
 - INSTRUMENTATION SOURCE: `editor-core/editor-presentation/src/androidTest/kotlin/com/zerostudio/idea/editor/presentation/layout/TextLayoutEngineComposeTest.kt` — exercises multi-line byte-range mapping, Compose soft wrapping and long-line segmentation using a bounded DocumentSnapshot fixture. Source presence is not execution evidence.
+- EXISTING: `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/layout/TextHitTester.kt` — resolves pointer coordinates against visual-row caret stops; binary-searches the visual row by y and selects the nearest Compose-measured grapheme-boundary x position, preserving BEFORE/AFTER affinity at BiDi boundaries. It does not estimate glyph widths or read document text.
+- API CONTRACT: `editor-core/editor-api/src/main/kotlin/com/zerostudio/idea/editor/api/layout/EditorLayoutContracts.kt` — `TextCaretStopLayout` and `VisualLineLayout.caretStops` carry immutable byte-offset caret geometry.
+- TEST SOURCE: `editor-core/editor-presentation/src/test/kotlin/com/zerostudio/idea/editor/presentation/layout/TextHitTesterTest.kt` — nearest-stop/affinity, visual-row selection, invalid coordinates, BiDi dual positions and empty geometry.
+- CACHE: `LayoutSnapshotCache` defensively copies caret-stop collections together with runs and rows.
 - TEST SOURCE: `editor-core/editor-presentation/src/test/kotlin/com/zerostudio/idea/editor/presentation/layout/LayoutInvalidationPlannerTest.kt` — initial/unchanged layout, constraint changes, edits before/inside/after viewport, viewport-end insertion and inconsistent/missing change-range handling.
 - TEST SOURCE: `editor-core/editor-presentation/src/test/kotlin/com/zerostudio/idea/editor/presentation/layout/LongLineLayoutSegmenterTest.kt` — exact core coverage, context overlap, combining/surrogate boundaries, bounded slice extraction, empty windows and pathological cluster rejection.
 - INSTRUMENTATION SOURCE: `editor-core/editor-presentation/src/androidTest/kotlin/com/zerostudio/idea/editor/presentation/layout/GlyphRunShaperComposeTest.kt` — mixed LTR/RTL run extraction, absolute offsets, paragraph-cache reuse and rejection of paragraph separators, oversized segments and windows split inside surrogate pairs. Device execution remains pending.

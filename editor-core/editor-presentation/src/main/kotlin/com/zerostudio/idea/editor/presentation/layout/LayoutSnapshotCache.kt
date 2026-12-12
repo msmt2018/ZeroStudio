@@ -139,7 +139,10 @@ class LayoutSnapshotCache(
 
   private fun immutableSnapshot(source: EditorLayoutSnapshot): EditorLayoutSnapshot {
     val lines = source.visualLines.map { line ->
-      line.copy(runs = Collections.unmodifiableList(ArrayList(line.runs)))
+      line.copy(
+        runs = Collections.unmodifiableList(ArrayList(line.runs)),
+        caretStops = Collections.unmodifiableList(ArrayList(line.caretStops)),
+      )
     }
     return source.copy(visualLines = Collections.unmodifiableList(lines))
   }
