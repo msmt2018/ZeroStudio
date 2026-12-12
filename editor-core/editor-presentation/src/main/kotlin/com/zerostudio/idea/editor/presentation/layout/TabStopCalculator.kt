@@ -36,6 +36,24 @@ class TabStopCalculator(
   }
 
   /**
+   * Returns the number of literal spaces required to reach the next logical
+   * tab column. [currentColumn] must come from the caller's display-column
+   * model; this method intentionally performs no Unicode-width estimation.
+   */
+  fun spacesToNextStop(currentColumn: Int): Int {
+    require(currentColumn >= 0)
+    val width = tabWidthColumns.toLong()
+    val nextColumn = Math.multiplyExact(
+      Math.addExact(currentColumn.toLong() / width, 1L),
+      width,
+    )
+    require(nextColumn <= Int.MAX_VALUE.toLong()) {
+      "Next tab stop exceeds the supported display-column range"
+    }
+    return Math.subtractExact(nextColumn, currentColumn.toLong()).toInt()
+  }
+
+  /**
    * Returns the next strictly-greater tab stop after [currentColumn].
    *
    * A cursor already on a tab stop advances to the following stop. The
