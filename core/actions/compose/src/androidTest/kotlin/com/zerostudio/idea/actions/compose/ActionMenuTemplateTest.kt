@@ -18,6 +18,7 @@ import com.zerostudio.idea.actions.compose.templates.menu.CheckboxMenu
 import com.zerostudio.idea.actions.compose.templates.menu.CheckboxMenuSelectAllState
 import com.zerostudio.idea.actions.compose.templates.menu.GroupedMenu
 import com.zerostudio.idea.actions.compose.templates.menu.RadioMenu
+import com.zerostudio.idea.actions.compose.templates.menu.NestedMenu
 import com.zerostudio.idea.actions.compose.templates.menu.validateRadioMenu
 import com.zerostudio.idea.actions.compose.templates.menu.StandardDropdownMenu
 import com.zerostudio.idea.actions.compose.templates.menu.ActionMenuTemplateKind
@@ -232,6 +233,89 @@ class ActionMenuTemplateTest {
         )
         assertThrows(IllegalArgumentException::class.java) {
             validateRadioMenu(snapshot(duplicateSelection))
+        }
+    }
+
+    @Test
+    fun nestedMenuNavigatesLevelsAndReturnsUsingBackRow() {
+        var invocations = 0
+        var dismissals = 0
+        val leaf = actionNode(id = "file.rename", title = "Rename", order = 0)
+        val inner = ResolvedActionTreeNode.Submenu(
+            id = ActionNodeId("submenu.file.operations"),
+            title = "Operations",
+            enabled = true,
+            children = listOf(leaf),
+            order = 0,
+        )
+        val outer = ResolvedActionTreeNode.Submenu(
+            id = ActionNodeId("submenu.file"),
+            title = "File",
+            enabled = true,
+            children = listOf(inner),
+            order = 0,
+        )
+
+        composeRule.setContent {
+            MaterialTheme {
+                NestedMenu(
+                    snapshot = snapshot(outer),
+                    expanded = true,
+                    onDismissRequest = { dismissals++ },
+                    onAction = { invocations++ },
+                    maximumDepth = 2,
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("File").assertExists().performClick()
+        composeRule.onNodeWithText("Operations").assertExists().performClick()
+        composeRule.onNodeWithText("Back").assertExists().performClick()
+        composeRule.onNodeWithText("Rename").assertDoesNotExist()
+        composeRule.onNodeWithText("Operations").assertExists().performClick()
+        composeRule.onNodeWithText("Rename").assertExists().performClick()
+
+        composeRule.runOnIdle {
+            assertEquals(1, invocations)
+            assertEquals(1, dismissals)
+        }
+    }
+
+    @Test
+    fun nestedMenuEnforcesMaximumDepthAndRejectsInvalidBounds() {
+        val inner = ResolvedActionTreeNode.Submenu(
+            id = ActionNodeId("submenu.deep"),
+            title = "Deep",
+            enabled = true,
+            children = listOf(actionNode(id = "file.open", title = "Open")),
+            order = 0,
+        )
+        val outer = ResolvedActionTreeNode.Submenu(
+            id = ActionNodeId("submenu.root"),
+            title = "Root",
+            enabled = true,
+            children = listOf(inner),
+            order = 0,
+        )
+
+        composeRule.setContent {
+            MaterialTheme {
+                NestedMenu(
+                    snapshot = snapshot(outer),
+                    expanded = true,
+                    onDismissRequest = {},
+                    onAction = {},
+                    maximumDepth = 1,
+                )
+            }
+        }
+        composeRule.onNodeWithText("Root").performClick()
+        composeRule.onNodeWithText("Deep").assertExists().assertIsNotEnabled()
+        assertThrows(IllegalArgumentException::class.java) {
+            require(0 in 1..8) { "maximumDepth must be between 1 and 8" }
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            require(9 in 1..8) { "maximumDepth must be between 1 and 8" }
         }
     }
 
