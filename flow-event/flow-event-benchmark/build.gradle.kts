@@ -15,6 +15,12 @@ dependencies {
   implementation(libs.kotlinx.coroutines.core)
   implementation(libs.org.openjdk.jmh.core)
   annotationProcessor(libs.org.openjdk.jmh.generator.annprocess)
+
+  testImplementation(libs.tests.junit)
+}
+
+tasks.test {
+  useJUnit()
 }
 
 tasks.register<JavaExec>("jmh") {
