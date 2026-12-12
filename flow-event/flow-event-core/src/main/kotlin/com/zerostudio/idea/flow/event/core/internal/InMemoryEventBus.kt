@@ -275,48 +275,55 @@ public class InMemoryEventBus(
     topic: EventTopic<T>,
     subscriptionScope: EventScope,
     mode: EventScopeMatcher.Mode,
-  ): Flow<EventEnvelope<T>> = channelFlow {
-    val key = TopicScopeKey(topic.id, subscriptionScope.id, mode)
+  ): Flow<EventEnvelope<T>> {
+    // Preserve the eager API contract for subscriptions created after shutdown. A Flow obtained
+    // before shutdown remains collectable and completes empty if collection starts afterwards.
     synchronized(lock) {
-      activeUpstreamCollectors++
-      activeUpstreamByScope[subscriptionScope.id] =
-        (activeUpstreamByScope[subscriptionScope.id] ?: 0) + 1
+      check(!closed) { "Event bus is closed" }
     }
 
-    var stream: TopicStream<T>? = null
-    try {
-      stream = acquireStream(topic, subscriptionScope, mode)
-        ?: throw IllegalStateException("Event bus is closed")
-
-      val activeStream = stream
-      val eventJob = launch {
-        activeStream.events.collect { envelope ->
-          EventValidation.validateEnvelope(topic, envelope)
-          send(envelope)
+    return channelFlow {
+      val key = TopicScopeKey(topic.id, subscriptionScope.id, mode)
+      val activeStream = synchronized(lock) {
+        val acquired = acquireStream(topic, subscriptionScope, mode)
+        if (acquired != null) {
+          activeUpstreamCollectors++
+          activeUpstreamByScope[subscriptionScope.id] =
+            (activeUpstreamByScope[subscriptionScope.id] ?: 0) + 1
         }
-      }
-      val closeJob = launch {
-        activeStream.closedSignal.await()
-        eventJob.cancel()
-      }
+        acquired
+      } ?: return@channelFlow
 
       try {
-        eventJob.join()
+        val eventJob = launch {
+          activeStream.events.collect { envelope ->
+            EventValidation.validateEnvelope(topic, envelope)
+            send(envelope)
+          }
+        }
+
+        try {
+          select<Unit> {
+            eventJob.onJoin { }
+            activeStream.closedSignal.onAwait {
+              eventJob.cancel()
+            }
+          }
+        } finally {
+          eventJob.cancelAndJoin()
+        }
       } finally {
-        closeJob.cancel()
-        eventJob.cancel()
+        releaseStream(key, activeStream)
+        synchronized(lock) {
+          activeUpstreamCollectors--
+          check(activeUpstreamCollectors >= 0) { "Active upstream collector count underflow" }
+          val remaining = (activeUpstreamByScope[subscriptionScope.id] ?: 1) - 1
+          if (remaining == 0) activeUpstreamByScope.remove(subscriptionScope.id)
+          else activeUpstreamByScope[subscriptionScope.id] = remaining
+        }
       }
-    } finally {
-      stream?.let { releaseStream(key, it) }
-      synchronized(lock) {
-        activeUpstreamCollectors--
-        check(activeUpstreamCollectors >= 0) { "Active upstream collector count underflow" }
-        val remaining = (activeUpstreamByScope[subscriptionScope.id] ?: 1) - 1
-        if (remaining == 0) activeUpstreamByScope.remove(subscriptionScope.id)
-        else activeUpstreamByScope[subscriptionScope.id] = remaining
-      }
-    }
-  }.buffer(Channel.RENDEZVOUS)
+    }.buffer(Channel.RENDEZVOUS)
+  }
 
   /** Active collectors in the exact topic/scope partition; not a processing acknowledgement. */
   public fun <T : Event> subscriberCount(topic: EventTopic<T>, scopeId: ScopeId): Int {
@@ -399,15 +406,17 @@ public class InMemoryEventBus(
       if (stream.closedSignal.isCompleted) return@coroutineScope false
       val emission = async(start = CoroutineStart.UNDISPATCHED) {
         stream.events.emit(envelope)
+        true
       }
-      select {
-        stream.closedSignal.onAwait {
-          emission.cancelAndJoin()
-          emission.isCompleted && !emission.isCancelled
+      try {
+        select {
+          stream.closedSignal.onAwait { false }
+          emission.onAwait { it }
         }
-        emission.onAwait {
-          true
-        }
+      } finally {
+        // The close signal and producer completion race. Always join the emitter so the publish
+        // mutex is released before this call returns, including cancellation of the publisher.
+        if (!emission.isCompleted) emission.cancelAndJoin()
       }
     }
   }
