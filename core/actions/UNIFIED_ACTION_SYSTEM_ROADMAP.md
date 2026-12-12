@@ -552,3 +552,10 @@ main Run #3492 的 Build job 在系统依赖安装阶段因 Microsoft Ubuntu apt
 - Actions Core Validation #558 在 Compose Renderer/Test Source Compile 报出 `ActionNavigationBar.kt:69` 的 `No parameter with name 'badge' found`，并因该错误产生后续 Composable-context 编译诊断。
 - 已将 badge 渲染从不受支持的 `NavigationBarItem(badge = ...)` 参数迁移到 icon slot 内的 Material3 `Badge` overlay；仅对非空 badge 文本显示。Action 的 checked/enabled、筛选、导航 callback 保持不变。
 - 新修复提交后需要以当前 PR HEAD 重跑 Actions Core Validation；该 CI 结果尚未取得，Phase 7 仍保持未验收。同期 Editor Core/Flow Event 与 APK build workflow 的失败包含 `InMemoryEventBus.activeUpstreamCount` 未解析错误，属于独立 Flow Event/Mainline build gate，不作为 Actions Compose 源码修复的成功/失败依据；仍需单独处理并重新验证。
+
+### 1.4.6 Editor feature action catalog and surface trees (PR #632, 2026-12-13)
+
+- 新增 `EditorActionIds`，集中定义 Copy/Cut/Paste/Select All/Clear Selection 的稳定 ActionId。两个 Editor Provider 改为引用同一身份常量，避免 Provider、Tree、Shortcut 和 UI 调用方分别维护字符串字面量。
+- 新增 `EditorActionTrees`，提供独立且不可变的 Context Menu、Selection Toolbar、Command Palette 树定义。每个树只包含对应 surface 的动作；Context Menu/Palette 按 Selection 与 Clipboard 分组，Selection Toolbar 保持稳定顺序。
+- 新增 JVM 测试覆盖三种 surface 的 action membership、树身份隔离、节点 ID 唯一性与顺序。该批源码与测试已提交，等待 CI 编译/执行。
+- 该目录是 Core 领域 catalog，不包含 Compose/Android 类型，也不包装旧 ActionItem/Menu。它为后续真实 Editor Host 装配提供稳定输入，但不能替代 Editor Host；当前活动编辑器 UI 仍未把 EditorActionRuntime、AndroidEditorClipboardPort、ActionTree 与 ComposeActionHost 装配为运行中的页面。Phase 8 继续不验收。
