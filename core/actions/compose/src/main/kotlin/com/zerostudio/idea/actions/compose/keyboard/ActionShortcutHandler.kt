@@ -1,5 +1,6 @@
 package com.zerostudio.idea.actions.compose.keyboard
 
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -30,6 +31,7 @@ import kotlinx.coroutines.launch
  * [sequenceTimeoutMillis] is the maximum interval between strokes, and also the delay before a
  * complete binding that has longer continuations is dispatched as its fallback.
  */
+@Composable
 fun Modifier.actionShortcutHandler(
     registrySnapshot: ShortcutRegistrySnapshot,
     activeScope: ShortcutScope,
