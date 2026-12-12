@@ -3,14 +3,16 @@ package com.zerostudio.idea.editorcore.event
 import com.zerostudio.idea.editor.api.model.DocumentId
 import com.zerostudio.idea.editor.api.model.DocumentVersion
 import com.zerostudio.idea.editor.api.model.TextRange
+import com.zerostudio.idea.flow.event.core.api.Event
 
 /**
  * Immutable editor-domain facts published after their owning state transition has committed.
  *
- * Events are intentionally small: they identify affected state and ranges but do not retain
- * document snapshots, text payloads, UI objects, or provider implementations.
+ * Flow Event owns event identity, schema validation, scope partitioning, sequence assignment and
+ * subscriber lifecycle. Editor events identify affected state and ranges; they never retain
+ * snapshots, text buffers, Android UI objects or provider implementations.
  */
-sealed interface EditorDomainEvent {
+sealed interface EditorDomainEvent : Event {
   val documentId: DocumentId?
   val documentVersion: DocumentVersion?
 
@@ -33,9 +35,7 @@ sealed interface EditorDomainEvent {
     val selectionCount: Int,
     val primaryRange: TextRange,
   ) : EditorDomainEvent {
-    init {
-      require(selectionCount > 0)
-    }
+    init { require(selectionCount > 0) }
   }
 
   data class ViewportChanged(
@@ -68,17 +68,5 @@ sealed interface EditorDomainEvent {
       require(completedUnits >= 0L)
       require(totalUnits == null || totalUnits >= completedUnits)
     }
-  }
-}
-
-/** Envelope with monotonic in-hub sequence identity and publication time. */
-data class EditorEventEnvelope(
-  val sequence: Long,
-  val publishedAtEpochMillis: Long,
-  val event: EditorDomainEvent,
-) {
-  init {
-    require(sequence > 0L)
-    require(publishedAtEpochMillis >= 0L)
   }
 }
