@@ -102,6 +102,7 @@ fun ActionDropdownMenu(
             iconContent = iconContent,
             surface = surface,
             onLoadMore = onLoadMore,
+            shortcutLabel = shortcutLabel,
         )
         footer?.invoke(this)
     }
@@ -116,6 +117,7 @@ private fun MenuNodes(
     iconContent: ActionIconContent?,
     surface: ActionSurface,
     onLoadMore: ((ActionNodeId, DynamicGroupContinuation) -> Unit)?,
+    shortcutLabel: ((ActionDefinition) -> String?)?,
 ) {
     nodes.forEach { node ->
         when (node) {
@@ -237,6 +239,7 @@ private fun MenuNodes(
                         iconContent = iconContent,
                         surface = surface,
                         onLoadMore = onLoadMore,
+                        shortcutLabel = shortcutLabel,
                     )
                     val continuation = node.continuation
                     if (continuation != null) {
