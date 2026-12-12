@@ -24,7 +24,6 @@ import com.zerostudio.idea.editor.api.model.DocumentVersion
 import com.zerostudio.idea.editor.api.model.EditorCursor
 import com.zerostudio.idea.editor.api.model.EditorCursorId
 import com.zerostudio.idea.editor.api.model.EditorCursorSet
-import com.zerostudio.idea.editor.api.model.EditorStateSubscription
 import com.zerostudio.idea.editor.api.model.EditorViewportState
 import com.zerostudio.idea.editor.api.model.TextCoordinate
 import com.zerostudio.idea.editor.api.model.TextCoordinateEncoding
@@ -34,6 +33,7 @@ import com.zerostudio.idea.editor.api.session.EditorConfiguration
 import com.zerostudio.idea.editor.api.session.EditorSession
 import com.zerostudio.idea.editor.api.session.EditorState
 import com.zerostudio.idea.editor.api.session.EditorStateListener
+import com.zerostudio.idea.editor.api.session.EditorStateSubscription
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.runBlocking
@@ -145,7 +145,7 @@ class EditorSessionSelectionGatewayTest {
       document = document,
       session = session,
       gateway = EditorSessionSelectionGateway { id -> if (id == SESSION_ID) session else null },
-      context = actionContext(SESSION_ID, DOCUMENT_VERSION, session.state.cursor.primary),
+      context = actionContext(SESSION_ID, DOCUMENT_VERSION, session.state.cursor.primary, readOnly),
       initialCursorSet = cursor,
     )
   }
@@ -154,6 +154,7 @@ class EditorSessionSelectionGatewayTest {
     sessionId: String,
     documentVersion: Long,
     cursor: EditorCursor,
+    readOnly: Boolean = false,
   ) = ActionContext(
     id = ActionContextId("editor-context"),
     revision = ActionRevision(1L),
@@ -163,7 +164,7 @@ class EditorSessionSelectionGatewayTest {
       version = documentVersion,
       byteLength = 10L,
       lineCount = 1L,
-      isReadOnly = false,
+      isReadOnly = readOnly,
     ),
     selection = ActionSelectionSnapshot(
       documentId = "document",
