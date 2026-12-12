@@ -545,3 +545,10 @@ main Run #3492 的 Build job 在系统依赖安装阶段因 Microsoft Ubuntu apt
 - 新增 Clipboard Gateway JVM 测试覆盖多光标 Copy/Cut、ReplaceSelections 命令、Paste、只读拒绝、超大选择、stale secondary cursor、非法 UTF-16 和取消传播；Android instrumentation 测试覆盖纯文本读写、多条目和非文本 payload。
 - `:editor-core:editor-core` 现在通过 API 依赖暴露 `:editor-core:editor-runtime` host contracts；Actions Core Validation 的路径过滤覆盖 `editor-core/editor-core/**`，并显式编译 Android clipboard adapter 与 instrumentation test sources。Android instrumentation 尚未设备执行。
 - 当前仅完成 Runtime Provider/Gateway 与 Android clipboard port 的接线源码；新 Editor Host 尚未装配该 Runtime/Port/ActionTree/ComposeActionHost，Sora 与旧业务调用链尚未直接迁移。Phase 8/9 不验收。CI 尚待当前 HEAD 运行，不声明编译或设备测试通过。
+
+
+### 1.4.5 Material3 NavigationBar badge API correction (PR #632, 2026-12-13)
+
+- Actions Core Validation #558 在 Compose Renderer/Test Source Compile 报出 `ActionNavigationBar.kt:69` 的 `No parameter with name 'badge' found`，并因该错误产生后续 Composable-context 编译诊断。
+- 已将 badge 渲染从不受支持的 `NavigationBarItem(badge = ...)` 参数迁移到 icon slot 内的 Material3 `Badge` overlay；仅对非空 badge 文本显示。Action 的 checked/enabled、筛选、导航 callback 保持不变。
+- 新修复提交后需要以当前 PR HEAD 重跑 Actions Core Validation；该 CI 结果尚未取得，Phase 7 仍保持未验收。同期 Editor Core/Flow Event 与 APK build workflow 的失败包含 `InMemoryEventBus.activeUpstreamCount` 未解析错误，属于独立 Flow Event/Mainline build gate，不作为 Actions Compose 源码修复的成功/失败依据；仍需单独处理并重新验证。
