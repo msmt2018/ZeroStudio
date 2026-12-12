@@ -21,7 +21,7 @@ import com.zerostudio.idea.actions.core.state.ActionStateSnapshot
 import com.zerostudio.idea.actions.core.state.DefaultActionStateStore
 import com.zerostudio.idea.actions.core.task.ActionTask
 import com.zerostudio.idea.actions.core.task.ActionTaskRegistry
-import com.zerostudio.idea.actions.core.tree.ActionDynamicGroupContinuation
+import com.zerostudio.idea.actions.core.tree.DynamicGroupContinuation
 import com.zerostudio.idea.actions.core.tree.ActionDynamicGroupPageSnapshot
 import com.zerostudio.idea.actions.core.tree.ActionDynamicGroupProvider
 import com.zerostudio.idea.actions.core.tree.ActionDynamicGroupRegistry
@@ -176,7 +176,7 @@ class ActionRuntime(
   }
 
   suspend fun resolveNextPage(
-    continuation: ActionDynamicGroupContinuation,
+    continuation: DynamicGroupContinuation,
     definition: ActionTreeDefinition,
     context: ActionContext,
   ): ActionDynamicGroupPageSnapshot {
