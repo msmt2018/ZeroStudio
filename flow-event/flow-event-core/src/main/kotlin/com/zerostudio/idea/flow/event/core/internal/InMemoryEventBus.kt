@@ -22,6 +22,7 @@ import com.zerostudio.idea.flow.event.core.scope.EventScopeType
 import com.zerostudio.idea.flow.event.core.subscription.SubscriptionRegistration
 import com.zerostudio.idea.flow.event.core.subscription.SubscriptionRegistry
 import com.zerostudio.idea.flow.event.core.util.EventValidation
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
@@ -34,6 +35,7 @@ import kotlinx.coroutines.flow.buffer
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.selects.select
@@ -394,7 +396,12 @@ public class InMemoryEventBus(
     // Wake suspended publishers before taking the registry writer lock to tear down routing
     // metadata. Registry cleanup is independent of the close signal and remains idempotent with
     // collectors concurrently releasing their registration leases.
-    toClose.forEach { it.closedSignal.complete(Unit) }
+    toClose.forEach { stream ->
+      // Complete the state signal first so a cancelled emission can distinguish bus shutdown
+      // from caller cancellation and translate it to a CLOSED delivery result.
+      stream.closedSignal.complete(Unit)
+      stream.activeEmission?.cancel()
+    }
     subscriptions.clear()
   }
 
@@ -415,14 +422,25 @@ public class InMemoryEventBus(
         stream.events.emit(envelope)
         true
       }
+      stream.activeEmission = emission
+      // Close may have completed between the initial check and publishing the child Job.
+      if (stream.closedSignal.isCompleted) emission.cancel()
       try {
-        select {
-          stream.closedSignal.onAwait { false }
-          emission.onAwait { it }
+        try {
+          select {
+            stream.closedSignal.onAwait { false }
+            emission.onAwait { it }
+          }
+        } catch (cancelled: CancellationException) {
+          // close() explicitly cancels the in-flight SharedFlow emitter to guarantee prompt
+          // shutdown even when the select continuation is queued behind a slow collector.
+          // Preserve normal structured cancellation when the caller, rather than the bus, cancels.
+          if (!stream.closedSignal.isCompleted) throw cancelled
+          false
         }
       } finally {
-        // The close signal and producer completion race. Always join the emitter so the publish
-        // mutex is released before this call returns, including cancellation of the publisher.
+        if (stream.activeEmission === emission) stream.activeEmission = null
+        // Do not release the partition publish mutex until the SharedFlow emitter has stopped.
         if (!emission.isCompleted) emission.cancelAndJoin()
       }
     }
@@ -559,6 +577,8 @@ public class InMemoryEventBus(
     )
     val publishMutex = Mutex()
     val closedSignal = CompletableDeferred<Unit>()
+    @Volatile
+    var activeEmission: Job? = null
     var activeCollectors: Int = 0
     var registration: SubscriptionRegistration? = null
     private var nextSequence: Long = initialSequence
