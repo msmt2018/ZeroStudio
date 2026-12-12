@@ -26,9 +26,9 @@ class EditorDrawFrame(
   val gutterMarkerGapPx: Float,
   lines: List<EditorDrawLine>,
   selectionBackgrounds: List<EditorDrawRect> = emptyList(),
+  val generation: Long = 0L,
   carets: List<EditorCaretGeometry> = emptyList(),
   decorations: List<EditorDecorationGeometry> = emptyList(),
-  val generation: Long = 0L,
 ) {
   val lines: List<EditorDrawLine> = immutableCopy(lines)
   val selectionBackgrounds: List<EditorDrawRect> = immutableCopy(selectionBackgrounds)
