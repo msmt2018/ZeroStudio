@@ -48,6 +48,9 @@ class EditorDrawFrame(
     require(this.selectionBackgrounds.size <= MAX_SELECTION_RECTS) { "Selection rectangle count exceeds the frame budget" }
     require(this.carets.size <= MAX_CARETS) { "Caret count exceeds the frame budget" }
     require(this.decorations.size <= MAX_DECORATIONS) { "Decoration count exceeds the frame budget" }
+    require(this.decorations.sumOf { it.fragments.size } <= MAX_DECORATION_FRAGMENTS) {
+      "Decoration fragment count exceeds the frame budget"
+    }
     require(this.decorations.all { it.decoration.documentVersion == documentVersion }) {
       "Decoration snapshots must match the draw frame document version"
     }
@@ -69,7 +72,7 @@ class EditorDrawFrame(
     }
     require(this.carets.all {
       it.xPx >= 0f && it.xPx <= viewportWidthPx && it.topPx >= 0f &&
-        it.bottomPx <= viewportHeightPx && it.widthPx <= viewportWidthPx
+        it.bottomPx <= viewportHeightPx && it.xPx + it.widthPx <= viewportWidthPx
     }) { "Caret geometry must be clipped to the frame viewport" }
   }
 
@@ -79,6 +82,7 @@ class EditorDrawFrame(
     const val MAX_SELECTION_RECTS: Int = 16 * 1024
     const val MAX_CARETS: Int = 1024
     const val MAX_DECORATIONS: Int = 16 * 1024
+    const val MAX_DECORATION_FRAGMENTS: Int = 64 * 1024
     const val MAX_DECORATION_FRAGMENTS: Int = 64 * 1024
     const val MAX_TEXT_RUNS_PER_LINE: Int = 4 * 1024
     const val MAX_GUTTER_MARKERS_PER_LINE: Int = 16
