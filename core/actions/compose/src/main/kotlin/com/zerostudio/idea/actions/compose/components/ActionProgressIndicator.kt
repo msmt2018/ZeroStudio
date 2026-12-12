@@ -49,7 +49,7 @@ fun ActionProgressIndicator(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .semantics(mergeDescendants = true) {
+            .semantics {
                 contentDescription = semanticDescription
                 stateDescription = semanticState
                 if (progress != null) {
