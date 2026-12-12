@@ -21,7 +21,7 @@ dependencies {
   implementation(project(":editor-core:document-engine"))
   implementation(project(":editor-core:document-paging"))
   implementation(project(":editor-core:document-io"))
-  implementation(project(":editor-core:sora-editor"))
+  api(project(":editor-core:sora-editor"))
 
   implementation(platform(libs.androidx.compose.bom))
   implementation(libs.androidx.compose.foundation)
