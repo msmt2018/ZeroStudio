@@ -60,14 +60,16 @@ data class ActionDocumentSnapshot(
  * bounded metadata snapshots and handlers must request bounded text through their host gateway.
  */
 data class ActionSelectionSnapshot(
+  val documentId: String,
+  val documentVersion: Long,
   val anchorByteOffset: Long,
   val activeByteOffset: Long,
-  val documentVersion: Long,
 ) {
   init {
+    require(documentId.isNotBlank()) { "Selection document identity cannot be blank" }
+    require(documentVersion >= 0L) { "Selection document version cannot be negative" }
     require(anchorByteOffset >= 0L) { "Selection anchor cannot be negative" }
     require(activeByteOffset >= 0L) { "Selection active offset cannot be negative" }
-    require(documentVersion >= 0L) { "Selection document version cannot be negative" }
   }
 
   val startByteOffset: Long get() = minOf(anchorByteOffset, activeByteOffset)
@@ -103,6 +105,9 @@ class ActionContext(
     selection?.let { selected ->
       val documentSnapshot = requireNotNull(document) {
         "An action selection must be bound to a document snapshot"
+      }
+      require(selected.documentId == documentSnapshot.documentId) {
+        "Action selection document identity does not match its document snapshot"
       }
       require(selected.documentVersion == documentSnapshot.version) {
         "Action selection version does not match its document snapshot"
