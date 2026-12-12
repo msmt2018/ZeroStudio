@@ -31,6 +31,7 @@ dependencies {
   implementation(libs.androidx.compose.foundation)
   implementation(libs.androidx.compose.ui)
   implementation(libs.androidx.compose.ui.graphics)
+  implementation(libs.common.kotlin.coroutines.android)
 
   testImplementation(libs.tests.junit)
 
