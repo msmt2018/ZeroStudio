@@ -455,3 +455,14 @@ Material 3 组件和模板不是附带样式任务，而是 Compose Renderer 的
 - Provider registration lease 关闭使用 `try/finally` 确保状态清理不会因底层注销异常而跳过。
 - 新增测试覆盖快捷键 lease、Runtime close 后拒绝注册、未注册 Action 状态写入拒绝。源码地图已同步。
 - 本次没有把 Editor Host 标记为完成：`editor-core/editor-runtime` 当前只有事件基础设施，`EditorSession` 仍是 API 契约；`editor-core/editor-core` 的 Sora Compose 包装也明确没有 Piece Tree 双向事务桥。直接创建 Clipboard/Selection Gateway 并假定底层 EditorSession 已可执行，会产生虚假的集成完成度，因此 Host 接线须等待真实 document/session command 实现或在该模块先完成所缺的正式实现。
+
+
+
+### Phase 7/8 增量记录：Android Shortcut Modifier 编译修复（2026-12-12）
+
+- Actions Core Validation #454（Run ID `48952200464`）中，隔离 `:core:actions:core:test` 与 Core JVM 验证步骤成功；Compose Renderer / Android Test 源码编译失败。
+- 失败根因是 Android `KeyEvent` API 不存在 `META_ALT_GRAPH_ON`。Android 不提供独立 AltGraph meta flag，不能直接依赖该常量，也不能把所有 Ctrl+Alt 组合猜测为 AltGraph。
+- 已修改 `AndroidShortcutKeyMapper.kt`：仅在 Ctrl 与 Right-Alt 同时存在时映射为单一 `ALT_GRAPH`；普通 Left-Alt + Ctrl 保留为两个独立修饰键；设备仅上报 Ctrl+Alt 时不做猜测。
+- 已重写 `AndroidShortcutKeyMapperTest.kt`，覆盖 Ctrl+RightAlt、Ctrl+LeftAlt、无法区分的 Ctrl+Alt、KeyUp/repeat 抑制和 Enter 逻辑键归一化。
+- 本轮代码变更涉及 1 个生产 Kotlin 文件和 1 个 Android instrumentation 测试文件；Source Map 已同步。修复后的完整 CI 尚待运行，不能标记 Compose 编译或测试通过。
+- 不改变 Shortcut Core 的平台无关语义，不新增兼容层。Android 输入层负责把可观察的硬件 meta state 映射为 Core modifier vocabulary。
