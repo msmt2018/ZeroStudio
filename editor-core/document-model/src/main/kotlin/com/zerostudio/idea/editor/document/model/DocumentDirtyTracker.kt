@@ -9,7 +9,7 @@ import com.zerostudio.idea.editor.api.model.DocumentVersion
  * never the current version at callback time. The owning transaction coordinator serializes
  * access and fences callbacks by lifecycle generation.
  */
-class DocumentDirtyTracker(initialVersion: DocumentVersion, initiallySaved: Boolean = true) {
+internal class DocumentDirtyTracker(initialVersion: DocumentVersion, initiallySaved: Boolean = true) {
   private var currentVersion: DocumentVersion = initialVersion
   private var savedVersion: DocumentVersion? = if (initiallySaved) initialVersion else null
 
