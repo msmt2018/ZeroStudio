@@ -171,6 +171,74 @@ class EditorRendererCoreTest {
   }
 
   @Test
+  fun minimapModelDefensivelyCopiesAndOrdersSamples() {
+    val samples = mutableListOf(
+      EditorMinimapSample(
+        firstLogicalLine = 500L,
+        endLogicalLineExclusive = 750L,
+        segments = listOf(EditorMinimapSegment(0.1f, 0.8f, 0xff00ff00.toInt())),
+      ),
+      EditorMinimapSample(
+        firstLogicalLine = 0L,
+        endLogicalLineExclusive = 250L,
+        segments = listOf(EditorMinimapSegment(0.2f, 0.6f, 0xffaaaaaa.toInt())),
+      ),
+    )
+    val model = EditorMinimapModel(DocumentVersion(1), 1_000_000L, samples)
+    samples.clear()
+
+    assertEquals(2, model.samples.size)
+    assertEquals(0L, model.samples.first().firstLogicalLine)
+  }
+
+  @Test(expected = IllegalArgumentException::class)
+  fun minimapModelRejectsOverlappingSamples() {
+    EditorMinimapModel(
+      DocumentVersion(1),
+      100L,
+      listOf(
+        EditorMinimapSample(0L, 60L, emptyList()),
+        EditorMinimapSample(50L, 80L, emptyList()),
+      ),
+    )
+  }
+
+  @Test
+  fun minimapViewportMapperMapsMultiMillionLineDocumentsWithoutIntegerOverflow() {
+    val mapper = EditorMinimapViewportMapper()
+    val track = EditorDrawRect(0f, 10f, 20f, 1010f, 0)
+    val thumb = mapper.mapViewport(
+      totalLogicalLines = 20_000_000L,
+      firstVisibleLogicalLine = 10_000_000L,
+      visibleLogicalLineCount = 200L,
+      track = track,
+    )
+
+    assertEquals(510f, thumb.topPx, 0.1f)
+    assertTrue(thumb.bottomPx > thumb.topPx)
+    assertEquals(
+      19_999_999L,
+      mapper.logicalLineAt(2_000f, 20_000_000L, 10f, 1_000f),
+    )
+    assertEquals(0L, mapper.logicalLineAt(-100f, 20_000_000L, 10f, 1_000f))
+  }
+
+  @Test
+  fun minimapViewportMappingClampsEndOfDocumentAndMinimumThumb() {
+    val mapper = EditorMinimapViewportMapper()
+    val thumb = mapper.mapViewport(
+      totalLogicalLines = 100L,
+      firstVisibleLogicalLine = 95L,
+      visibleLogicalLineCount = 20L,
+      track = EditorDrawRect(0f, 0f, 12f, 100f, 0),
+      minimumThumbHeightPx = 15f,
+    )
+
+    assertEquals(85f, thumb.topPx, 0.001f)
+    assertEquals(100f, thumb.bottomPx, 0.001f)
+  }
+
+  @Test
   fun schedulerCoalescesOverlappingInvalidationsAndRequestsOneFrame() {
     val requested = mutableListOf<Long>()
     val scheduler = EditorDrawScheduler(requestFrame = { requested += it })
