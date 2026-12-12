@@ -1,0 +1,83 @@
+package com.zerostudio.idea.actions.compose.components
+
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.unit.dp
+import com.zerostudio.idea.actions.compose.ActionIconContent
+import com.zerostudio.idea.actions.core.model.ActionPresentationKind
+import com.zerostudio.idea.actions.core.tree.ResolvedActionTreeNode
+
+/**
+ * Material 3 single-choice segmented control for one resolved ActionGroup.
+ *
+ * The supplied list is already ordered by the canonical ActionTree. It must contain one non-null
+ * group identity, unique action/node identities, and exactly one checked visible option. The
+ * selected value and all enabled states remain host-published; this component only dispatches the
+ * selected Action and never changes local selection state.
+ */
+@Composable
+fun ActionSegmentedControl(
+    actions: List<ResolvedActionTreeNode.Action>,
+    onAction: (ResolvedActionTreeNode.Action) -> Unit,
+    modifier: Modifier = Modifier,
+    ancestorsEnabled: Boolean = true,
+    iconContent: ActionIconContent? = null,
+) {
+    val visible = actions.filter { it.state.visible }
+    require(visible.isNotEmpty()) { "ActionSegmentedControl requires at least one visible action" }
+    require(visible.all { it.definition.presentationKind == ActionPresentationKind.SEGMENTED_ITEM }) {
+        "Every segmented option must use SEGMENTED_ITEM presentation"
+    }
+    val groupId = visible.first().definition.groupId
+    require(groupId != null && visible.all { it.definition.groupId == groupId }) {
+        "All segmented options must belong to the same non-null ActionGroupId"
+    }
+    require(visible.map { it.definition.id }.distinct().size == visible.size) {
+        "Segmented options must have unique ActionIds"
+    }
+    require(visible.map { it.id }.distinct().size == visible.size) {
+        "Segmented options must have unique ActionNodeIds"
+    }
+    require(visible.count { it.state.checked } == 1) {
+        "A single-choice segmented control requires exactly one checked option"
+    }
+
+    SingleChoiceSegmentedButtonRow(modifier = modifier) {
+        visible.forEachIndexed { index, node ->
+            val definition = node.definition
+            val state = node.state
+            val enabled = ancestorsEnabled && state.isInteractable
+            val disabledReason = state.disabledReason
+                ?: if (!ancestorsEnabled) "Parent action group is disabled" else null
+            SegmentedButton(
+                selected = state.checked,
+                onClick = { onAction(node) },
+                enabled = enabled,
+                shape = SegmentedButtonDefaults.itemShape(index = index, count = visible.size),
+                modifier = Modifier.semantics {
+                    contentDescription = definition.accessibilityLabel ?: definition.title
+                    disabledReason?.let { stateDescription = it }
+                },
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (definition.icon != null && iconContent != null) {
+                        iconContent.Content(definition.icon, Modifier, null)
+                        Spacer(Modifier.width(4.dp))
+                    }
+                    Text(definition.title, maxLines = 1)
+                }
+            }
+        }
+    }
+}
