@@ -49,6 +49,20 @@ class ShortcutTest {
     }
 
     @Test
+    fun shortcutRejectsAmbiguousAltGraphModifierCombination() {
+        val scope = ShortcutScope.application("zerostudio")
+        assertThrows(IllegalArgumentException::class.java) {
+            Shortcut(
+                listOf(ShortcutStroke(
+                    ShortcutKey.Q,
+                    listOf(ShortcutModifier.CTRL, ShortcutModifier.ALT_GRAPH),
+                )),
+                scope,
+            )
+        }
+    }
+
+    @Test
     fun identicalSequencesConflictOnlyWhenTheirScopesOverlap() {
         val app = ShortcutScope.application("zerostudio")
         val project = ShortcutScope.project(app, "project")
