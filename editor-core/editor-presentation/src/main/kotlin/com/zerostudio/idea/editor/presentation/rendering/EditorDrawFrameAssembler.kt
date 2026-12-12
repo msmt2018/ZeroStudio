@@ -49,6 +49,7 @@ class EditorDrawFrameAssembler {
     var totalTextUnits = 0
     var totalTextRuns = 0
     var totalGutterMarkers = 0
+    var previousLogicalLine: Long? = null
 
     for ((visualLineIndex, row) in visibleRows.withIndex()) {
       require(row.logicalLine >= 0L)
@@ -119,7 +120,8 @@ class EditorDrawFrameAssembler {
         totalTextRuns = Math.addExact(totalTextRuns, 1)
       }
 
-      val markers = gutterMarkersByLogicalLine[row.logicalLine].orEmpty()
+      val beginsLogicalLine = previousLogicalLine != row.logicalLine
+      val markers = if (beginsLogicalLine) gutterMarkersByLogicalLine[row.logicalLine].orEmpty() else emptyList()
       require(markers.size <= EditorDrawFrame.MAX_GUTTER_MARKERS_PER_LINE) {
         "A logical line has more gutter markers than the renderer permits"
       }
@@ -134,10 +136,11 @@ class EditorDrawFrameAssembler {
         topPx = row.topPx,
         bottomPx = row.bottomPx,
         baselinePx = row.baselinePx,
-        gutterLabel = Math.addExact(row.logicalLine, 1L).toString(),
+        gutterLabel = if (beginsLogicalLine) Math.addExact(row.logicalLine, 1L).toString() else null,
         textRuns = drawRuns,
         gutterMarkers = markers,
       )
+      previousLogicalLine = row.logicalLine
     }
 
     return EditorDrawFrame(
