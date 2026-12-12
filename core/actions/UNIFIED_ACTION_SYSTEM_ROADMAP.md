@@ -41,7 +41,7 @@
 | Phase 4 — Action Tree | **Core JVM 验证通过；集成验收未完成** | Tree/Resolver/DynamicGroup 测试包含在 #383 Core JVM 成功步骤内；边界压力和真实 Feature 页面集成仍未完成。 |
 | Phase 5 — Navigation | **Core 契约已实现；Host 迁移未完成** | Destination/Registry/ScreenNavigator 等 JVM Core 已存在；Activity/Fragment/View/Compose/Dialog/Sheet Host adapters、实际页面迁移与恢复回归未完成。 |
 | Phase 6 — Presentation Tokens | **Token Core 已实现；完整验收未完成** | Renderer-neutral Material 3 tokens/resolver 已存在；主题/样式覆盖与各窗口、RTL、fontScale、高对比验证未完成。 |
-| Phase 7 — Compose Renderer | **Renderer 与聚合模块编译验证通过；阶段验收未完成** | Theme、Toolbar、Dropdown、Selection Toolbar、Rail、Palette、Dialog、BottomSheet、Material/Action/Template Catalog 与模板源码已存在。Actions Core Validation #504（commit `176e6a6`）的 Core JVM、Compose Renderer 编译和 instrumentation test 源码编译全部成功；该工作流未执行 instrumentation tests。新增 Progress Indicator/Tooltip 控件与测试源码已进入后续 HEAD，尚未由 CI 验证。Drawer、Gallery、剩余模板、平台键事件到 ActionDispatcher 的宿主分派及 RTL/fontScale/accessibility/reduced-motion/多窗口设备验证仍未完成。Shortcut key capture/sequence timeout、ActionShortcutInvoker、KeyUp/repeat 过滤和失配重解析逻辑已有实现；新 Editor Host 尚未装配实际 Registry resolver、Owner/Context supplier 和失败回调。 |
+| Phase 7 — Compose Renderer | **Renderer 与聚合模块编译验证通过；阶段验收未完成** | Theme、Toolbar、Dropdown、Selection Toolbar、Rail、Palette、Dialog、BottomSheet、Material/Action/Template Catalog 与模板源码已存在。Actions Core Validation #504（commit `176e6a6`）的 Core JVM、Compose Renderer 编译和 instrumentation test 源码编译全部成功；该工作流未执行 instrumentation tests。新增 Progress Indicator/Tooltip 控件与测试源码已进入后续 HEAD，尚未由 CI 验证。Gallery、剩余模板、平台键事件到 ActionDispatcher 的宿主分派及 RTL/fontScale/accessibility/reduced-motion/多窗口设备验证仍未完成。Shortcut key capture/sequence timeout、ActionShortcutInvoker、KeyUp/repeat 过滤和失配重解析逻辑已有实现；新 Editor Host 尚未装配实际 Registry resolver、Owner/Context supplier 和失败回调。 |
 | Phase 8 — Feature Migration | **Core Runtime composition root 已实现；新 Editor Host 和业务页面迁移尚未接入** | 新增 `ActionRuntime` 统一装配 Action/Provider/State/Task/DynamicGroup/Shortcut Registry、Dispatcher 与 Tree Resolver，含 Provider lease 状态清理和幂等生命周期；但 EditorTextClipboardActionProvider 与 EditorSelectionActionProvider 仍未接入当前有效的新 Editor Host。editor/impl 已由 editor-core/README.md 标记为历史废弃目录，其中 EditorActionRuntime 的注册不构成新架构接入。:editor-core:editor-core 已注册，但本轮未发现 EditorRuntime/EditorModuleGraph 或 Action Runtime/Renderer 接线。本轮已修改 :core:actions 聚合模块，新增对 :core:actions:core / :core:actions:compose 的 api 依赖；旧 UI/Sora/Navigation 依赖仍暂留。旧 EditorActionsMenu、ActionMenuUtils、FileTreeActionHandler、SelectAllAction 和旧 Actions API 调用方仍存在。 |
 | Phase 9 — Legacy Retirement | **未开始** | 旧 ActionItem/ActionData/ActionsRegistry/Menu 及调用方仍存在；不得标记完成。 |
 | Phase 10 — Hardening | **未开始** | 尚无可复现的完整压力、恢复、内存、设备与性能基准报告。 |
@@ -314,7 +314,7 @@
 
 **目录元数据新增：** `MaterialComponentVersion` 提供严格 SemVer、Compose BOM 日历版本与分离的 Material3/Adaptive/Adaptive Navigation Suite 依赖版本；`MaterialComponentCatalog` 记录 Material3/Compose UI 控件族、官方 API 名称、artifact、稳定性、版本门槛和状态；`ActionComponentCatalog` 记录当前实际 Action Compose 组件、源码/测试路径与 Surface 映射。新增 `ActionTemplateDefinition` 与 `ActionTemplateCatalog`：以不可变 typed contract 描述模板 ID、类别、API 版本、组件依赖、Action Surface、slots、参数约束、预设、fallback 和源码/测试验证状态；标准目录登记规范文档 §5 中全部 34 个菜单/视图模板条目，当前均明确标记为 `PLANNED`，不将元数据登记误报为模板实现。新增 instrumentation 测试源码覆盖模板集合、检索、依赖映射、重复 ID、不可变性和参数/验证约束。Adaptive Navigation Suite 是独立 artifact；当前 Version Catalog 未提供该 artifact 的明确版本，因此 Material Catalog 将该条目标记为 planned。
 
-**验收状态：** Actions Core Validation #504 已通过 Core JVM、Compose Renderer 编译和 instrumentation test 源码编译；但未执行 instrumentation tests。Progress Indicator/Tooltip 的新增源码尚待下一次 CI。RTL/fontScale/keyboard/accessibility/reduced-motion 与多窗口设备验证仍未完成。此处不标记 Phase 7 完成。Action Navigation Drawer、其余模板族、完整 Gallery、平台键事件到 ActionDispatcher 的宿主分派仍待实施。
+**验收状态：** Actions Core Validation #504 已通过 Core JVM、Compose Renderer 编译和 instrumentation test 源码编译；但未执行 instrumentation tests。Progress Indicator/Tooltip 的新增源码尚待下一次 CI。RTL/fontScale/keyboard/accessibility/reduced-motion 与多窗口设备验证仍未完成。此处不标记 Phase 7 完成。其余模板族、完整 Gallery、平台键事件到 ActionDispatcher 的宿主分派仍待实施。Action Navigation Drawer 已有正式 Material3 Modal/Dismissible/Permanent 组件入口，待 CI 与设备矩阵验证。
 
 ### Phase 8 — Feature Provider 迁移状态（main，2026-12-12）
 
@@ -532,3 +532,12 @@ Material 3 组件和模板不是附带样式任务，而是 Compose Renderer 的
 - Tooltip 使用 Material3 TooltipBox/PlainTooltip，支持宿主 hoist TooltipState；默认状态由 Composition 管理。
 - 新增两个 instrumentation test 文件，并将组件元数据纳入 ActionComponentCatalog；ComponentCatalogTest 增加登记和测试路径验证。
 - 最新已通过的 #504（commit 176e6a6）早于本轮变更；本轮 HEAD 的编译/测试尚待新 CI，不能提前宣称通过。
+
+
+### Phase 7 增量记录：Material 3 Action Navigation Drawer（2026-12-12）
+
+- 新增正式生产组件 `compose/components/ActionNavigationDrawer.kt`，使用 Material3 `ModalNavigationDrawer`、`DismissibleNavigationDrawer`、`PermanentNavigationDrawer` 及对应 DrawerSheet；布局模式由宿主窗口策略选择，不在 Renderer 内另建导航栈。
+- Drawer 仅呈现可见且声明 `ActionSurface.NAVIGATION` 的 Action；读取 `ActionState.checked` 作为选中状态，继承 Group/Submenu 的禁用状态，规范化分隔线，并支持宿主提供的 header/footer、图标解析器和 hoisted DrawerState。
+- 选择动作只回调已解析的 Action 节点；路由变更、Drawer 自动关闭策略、动态分页和 Action 执行仍由宿主负责。PERMANENT 模式不消费 DrawerState/手势设置。
+- 新增 `ActionNavigationDrawerTest.kt`，覆盖导航 Surface/visible 过滤、选中语义、动作分派、三种 Drawer 模式和父组禁用传播；登记到 ActionComponentCatalog。
+- 同步 Compose README 与 Source Map。当前提交尚未取得 CI 结果；不宣称 Android 编译或 instrumentation 通过，也不更新 Phase 7 验收状态。
