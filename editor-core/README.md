@@ -8,7 +8,7 @@ The root-level `editor/` directory is deprecated historical material and is not 
 
 ## Active modules
 
-The consolidation is being applied in phases. Phase 1 groups are now represented by the following physical Gradle modules:
+The 11-module consolidation is now physically present on main. The remaining phases refer to implementation and acceptance work, not pending directory migration:
 
 | Active module | Responsibility |
 | --- | --- |
