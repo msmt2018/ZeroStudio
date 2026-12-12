@@ -65,7 +65,7 @@ class EditorRendererCoreTest {
   @Test
   fun schedulerEscalatesOverflowToFullFrameAndCanBeCancelled() {
     val requested = mutableListOf<Long>()
-    val scheduler = EditorDrawScheduler(maxDirtyRectangles = 1, requestFrame = requested::add)
+    val scheduler = EditorDrawScheduler(maxDirtyRectangles = 1, requestFrame = { requested += it })
 
     scheduler.invalidate(rect(0f, 0f, 2f, 2f))
     scheduler.invalidate(rect(10f, 10f, 12f, 12f))
