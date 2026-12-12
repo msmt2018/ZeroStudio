@@ -654,17 +654,19 @@ src/main/java/com/zerostudio/idea/flow/event/benchmark/
       # JMH：共享 bus 的多 publisher 并发 admission / partition contention
   [x] ScopedPartitionEventBusBenchmark.java
       # JMH：从叶子 scope 发布，扇出至多个祖先 SELF_AND_DESCENDANTS 独立分区
+  [x] EventBusLatencyBenchmark.java
+      # JMH SampleTime：单事件 publish + 所有 collector receipt，输出延迟分布
 src/main/kotlin/com/zerostudio/idea/flow/event/benchmark/
   [x] InMemoryEventBusBenchmarkSupport.kt
       # lifecycle/协程执行支持；JMH 注解位于 Java entry point，由标准 annotation processor 生成 BenchmarkList
-      # 共享支持单事件并发发布；teardown 关闭 collector 子 Job 与专属 parent Job
+      # 共享支持单事件并发发布、单事件完整 receipt；teardown 关闭 collector 子 Job 与专属 parent Job
   [x] ScopedPartitionEventBusBenchmarkSupport.kt
       # 多层 EventScope 链；每个祖先独立订阅分区；每次发布等待所有 collector receipt
 build.gradle.kts
   [x] Kotlin/JVM + 独立 JMH 运行入口（jmh task）；不进入普通 APK runtime
 ```
 
-已实现端到端 publish admission、单分区多 collector receipt fan-out、共享单分区多 publisher contention，以及多层祖先分区 fan-out 基准。单分区 subscriber 参数为 1/8/32；并发 publisher worker 通过 `-PjmhThreads=1|4|8` 配置；层级 fan-out 参数为 depth 1/4/8、每分区 collector 1/4。所有 receipt 基准均等待相应 collector 收齐事件。尚未采集任何 JMH 实测结果。待补充的基准源码（未实现，不计入完成度）：P50/P95/P99 sample-time、取消/关闭延迟、SharedFlow 慢消费者/背压、分区规模扩展和长时内存/堆保留/设备侧性能。当前 CI 仅验证 benchmark 编译，不等于性能验收。
+已实现端到端 publish admission、单分区多 collector receipt fan-out、共享单分区多 publisher contention、多层祖先分区 fan-out，以及独立 SampleTime 延迟基准。单分区 subscriber 参数为 1/8/32；并发 publisher worker 通过 `-PjmhThreads=1|4|8` 配置；层级 fan-out 参数为 depth 1/4/8、每分区 collector 1/4。SampleTime 基准每个样本发布一个事件并等待所有 collector receipt，JMH 报告延迟分位数；receipt 仍不代表业务 handler 完成。尚未采集任何 JMH 实测结果。待补充的基准源码（未实现，不计入完成度）：取消/关闭延迟、SharedFlow 慢消费者/背压、分区规模扩展和长时内存/堆保留/设备侧性能。当前 CI 仅验证 benchmark 编译，不等于性能验收。
 
 指标：吞吐量、publish/receive/process latency、P50/P95/P99、分配量、GC、内存、丢弃数、队列深度、取消延迟。区分发布成功、消费者接收和业务处理完成。先测目标设备 baseline，再定义预算，不凭空设阈值。
 
@@ -940,3 +942,10 @@ Core 包含 `api`、`model`、`scope`、`stream`、`delivery`、`dispatch`、`su
 - 新增 `ScopedPartitionEventBusBenchmark.java`：JMH 参数覆盖层级深度 1/4/8、每分区 collector 数 1/4，测量从叶子 scope 到多个祖先分区的完整路由与 collector receipt 路径。
 - 更新 benchmark README 与本节源码地图；明确当前基准只覆盖单发布者层级 fan-out，不覆盖多分区并发 publisher、慢消费者饱和或 tail latency。
 - 以上是基准源码开发，不代表已获得性能结果；等待最新分支 CI 验证编译和测试后，再决定下一项源码开发。
+
+
+本轮 P1 多分区与延迟基准扩展（2026-12-13；提交 b6296cb4、e8ede220、19e8cc8b）：
+- 扩展 `InMemoryEventBusBenchmarkSupport.kt`：增加单事件完整 receipt 方法；一个 JMH 样本包含 publish admission 与所有配置 collector 的接收确认。
+- 新增 `EventBusLatencyBenchmark.java`：采用 JMH `Mode.SampleTime`，覆盖 1/8/32 collectors，输出样本延迟分布；避免将 Throughput 模式均值误报为 P50/P95/P99。
+- 更新 benchmark README 与源码地图，说明延迟口径是 collector receipt，不是业务 handler 完成；不把协程桥接、路由、调度等子阶段延迟混称为纯 bus 内核耗时。
+- 当前 benchmark 仍需真实运行并保存 JMH JSON 原始结果；取消/关闭时延、慢消费者背压和长期堆保留仍未覆盖。
