@@ -409,6 +409,9 @@ public class InMemoryEventBus(
       stream.closedSignal.complete(Unit)
       stream.activeEmission?.cancel()
     }
+    // Also covers the close/register race where an emitter was created after the stream
+    // snapshot but before its publisher observed the completed close signal.
+    emissionOwner.cancel()
     subscriptions.clear()
   }
 
