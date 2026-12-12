@@ -444,8 +444,11 @@ public class InMemoryEventBus(
     return try {
       try {
         select {
-          stream.closedSignal.onAwait { false }
+          // Prefer an emission that has already completed before shutdown became observable.
+          // If shutdown cancelled the emitter, onAwait throws and the close-aware catch below
+          // translates only that bus-owned cancellation into CLOSED.
           emission.onAwait { it }
+          stream.closedSignal.onAwait { false }
         }
       } catch (cancelled: CancellationException) {
         // Caller cancellation wins even if bus shutdown races with cancellation delivery.
