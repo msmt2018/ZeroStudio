@@ -15,8 +15,9 @@ task execution, or IPC.
   (subsequent phase).
 - `:flow-event:flow-event-runtime`: domain assembly and hierarchical lifecycle management
   (subsequent phase).
-- Testing, benchmark, and diagnostics modules remain outside normal application runtime
-  dependencies.
+- `:flow-event:flow-event-benchmark`: isolated JVM JMH microbenchmarks; never a normal application
+  runtime dependency.
+- Testing and diagnostics remain separate planned modules and are not application runtime dependencies.
 
 The Core module owns the currently implemented event primitives. The Contracts, Android, Editor,
 and Runtime Gradle library projects are now registered as independently buildable module boundaries.
@@ -35,8 +36,8 @@ flow-event-core
 ```
 
 Contracts, Editor, and Runtime are Kotlin/JVM libraries. Android is an Android Library integrating
-Lifecycle and Compose runtime APIs. Testing, benchmark, and diagnostics remain separate planned
-modules and are not dependencies of ordinary application runtime.
+Lifecycle and Compose runtime APIs. Benchmark is registered as an isolated JVM module and depends on Core only for measurement; it is
+not an application runtime dependency. Testing and diagnostics remain separate planned modules.
 
 ## Core delivery contract
 
@@ -85,7 +86,8 @@ not dependencies of Core.
 Run:
 
 ```bash
-./gradlew :flow-event:flow-event-core:test :flow-event:flow-event-core:check
+./gradlew :flow-event:flow-event-core:test :flow-event:flow-event-core:check \\
+  :flow-event:flow-event-benchmark:classes
 ```
 
 ## Implementation and verification status
