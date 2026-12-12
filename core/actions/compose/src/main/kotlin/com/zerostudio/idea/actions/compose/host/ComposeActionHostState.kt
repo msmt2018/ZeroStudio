@@ -1,5 +1,8 @@
 package com.zerostudio.idea.actions.compose.host
 
+import com.zerostudio.idea.actions.core.execution.ActionDispatchResult
+import com.zerostudio.idea.actions.core.execution.ActionSource
+import com.zerostudio.idea.actions.core.model.ActionId
 import com.zerostudio.idea.actions.core.tree.ActionTreeSnapshot
 
 /**
@@ -35,9 +38,7 @@ sealed interface ComposeActionHostState {
  */
 class ComposeActionHostScope internal constructor(
     val state: ComposeActionHostState,
-    private val invokeAction: (com.zerostudio.idea.actions.core.model.ActionId,
-        com.zerostudio.idea.actions.core.execution.ActionSource) ->
-        com.zerostudio.idea.actions.core.execution.ActionDispatchResult,
+    private val invokeAction: (ActionId, ActionSource) -> ActionDispatchResult,
     private val retryResolution: () -> Unit,
 ) {
     /**
@@ -45,9 +46,9 @@ class ComposeActionHostScope internal constructor(
      * The dispatcher independently re-evaluates the handler before execution.
      */
     fun invoke(
-        actionId: com.zerostudio.idea.actions.core.model.ActionId,
-        source: com.zerostudio.idea.actions.core.execution.ActionSource,
-    ): com.zerostudio.idea.actions.core.execution.ActionDispatchResult =
+        actionId: ActionId,
+        source: ActionSource,
+    ): ActionDispatchResult =
         invokeAction(actionId, source)
 
     /** Retries a failed or stale tree resolution without changing the tree or context revision. */
