@@ -390,7 +390,7 @@ api/
   [x] ScopedEventBus.kt             # EventScope-aware publish/subscribe 与部分扇出结果
 model/
   [x] EventEnvelope.kt
-  [x] EventMetadata.kt
+  [x] EventMetadata.kt           # legacy source + typed EventOrigin view; schemaVersion remains distinct from EventVersion
   [x] EventId.kt                 # 单个事件实例的稳定标识
   [x] EventIdentity.kt           # CorrelationId / CausationId / ScopeId
   [x] EventSequence.kt           # topic/scope partition 内的投递序号
@@ -403,8 +403,8 @@ scope/
   [x] EventScopeMatcher.kt       # 已接入 Registry 路由；按 ScopeId ancestry 匹配
 stream/
   [x] SharedEventStream.kt
-  [x] StateEventStream.kt          # MutableStateFlow；原子 set/update/CAS；状态相等合并，不承诺中间值逐条投递
-  [x] ChannelEventStream.kt        # 有界 Channel；FIFO、挂起背压、竞争消费者、close drain/cancel discard
+  [x] StateEventStream.kt          # MutableStateFlow；原子 set/update/CAS；flow/state 只读别名；状态相等合并，不承诺中间值逐条投递
+  [x] ChannelEventStream.kt        # 有界 Channel；FIFO、挂起背压、竞争消费者、close drain/cancel discard；支持 BufferPolicy 与容量构造、undelivered callback
   [x] EventStreamConfig.kt
   [x] EventStreamFactory.kt        # 创建 Shared/State/Channel 三种不同语义的 stream
   [x] StreamEmissionResult.kt
@@ -430,7 +430,7 @@ error/
   [x] SubscriberFailure.kt         # 不持有 payload 的不可变失败上下文
 util/
   [x] FlowExtensions.kt          # 保持 cold/sequential；不引入 dispatcher、buffer 或 detached Job
-  [x] EventValidation.kt         # topic、payload runtime class、schemaVersion 与 envelope identity 校验
+  [x] EventValidation.kt         # topic、payload runtime class、schemaVersion 与 envelope identity 校验；提供独立 payload/metadata 校验入口
 internal/
   [x] InMemoryEventBus.kt         # Registry 层级路由；独立分区背压；上游订阅计数；分区序列跨空闲回收保留并由 releaseScope 显式释放；旧 ScopeId API 保持精确匹配
 ```
@@ -801,7 +801,7 @@ include(
 | 阶段 | 当前状态 | 证据与边界 |
 |---|---|---|
 | P0 — 旧事件系统审计 | **进行中，未关闭** | GitHub 索引仍命中旧 EventBus 生产者、订阅者和注册入口；`:core/app`、`:core/common`、`:editor/impl` 仍有旧模块依赖，`AppEventsIndex` 仍由 app 的 kapt 配置生成。缺本地 exhaustive scan、generated source 核验、完整构建基线和运行时生命周期测试。 |
-| P1 — Core | **源码已合入 main；分支修复与复验中** | `:flow-event:flow-event-core` 有 43 个生产 Kotlin 文件、20 个测试 Kotlin 文件。PR #620 合入主线；PR #631 修复编译错误及 InMemoryEventBus 资源/序列生命周期契约，Run #340 暴露 activeUpstreamCount 缺失；Run #343 正在验证最新分支提交，尚无全绿结果。 |
+| P1 — Core | **源码已合入 main；分支测试契约修复与复验中** | `:flow-event:flow-event-core` 有 43 个生产 Kotlin 文件、20 个测试 Kotlin 文件。PR #620 合入主线；PR #631 修复 bus 生命周期契约，并根据 Run #344 的 `compileTestKotlin` 结果继续统一生产 API 与既有测试契约；当前 head 尚无全绿验证。 |
 | P2 — Contracts | **未开始实现** | 18 个业务域事件地图是设计清单，不是已交付 API；当前没有 `:flow-event:flow-event-contracts` include。 |
 | P3 — Android | **未开始实现** | Lifecycle、Compose、主线程 dispatcher、callbackFlow/listener adapter 尚未落地；没有 `:flow-event:flow-event-android` include。 |
 | P4 — Editor | **未开始实现** | DocumentChange、版本校验、事务、增量合并、重同步、Journal 和 Sora adapter 仍是规划；没有 `:flow-event:flow-event-editor` include。 |
@@ -822,8 +822,10 @@ Core 包含 `api`、`model`、`scope`、`stream`、`delivery`、`dispatch`、`su
 - 对照既有 `InMemoryEventBusContractTest.kt`，发现当前 bus 源码还缺少契约要求的 `releaseScope`、`retainedSequenceCount`、`activeUpstreamCount` 与 `activePartitionCount` 属性；同时原分区被最后一个 collector 释放后会丢失 sequence，导致同一作用域重新订阅时序号从 0 重置。
 - 已修改 `internal/InMemoryEventBus.kt`：按实际冷 Flow 收集生命周期统计上游 collector 数量及每个 ScopeId 的活跃数；最后一个 collector 退出时只释放 SharedFlow partition/Registry lease，按 topic/scope/mode 保留下一个 sequence；`releaseScope` 仅在该 scope 没有活跃 upstream/partition 时回收所有序列状态；增加 `retainedSequenceCount`、`activeUpstreamCount`、`activePartitionCount` 查询；bus close 清空 retained sequence 并通过 close signal 结束上游收集，不取消 collector 的调用者 Job。
 - 扩展 `InMemoryEventBusContractTest.kt`：明确验证 collector 活跃期间 upstream 计数为 1，取消或 bus close 后计数归零；保留原有序列跨 idle eviction、releaseScope 后重置的回归测试，并清除重复断言。
-- 最新验证 Run #343（commit `ec26d26d`）正在执行。此轮 BUILD/UNIT_TEST 状态仍为 IN_PROGRESS，未宣称通过。
-- 旧 Core Verification #322/#340 失败记录保留为历史证据；只有最新分支 head 的 `:flow-event:flow-event-core:test` 与 `:flow-event:flow-event-core:check` 全部成功，才能关闭 P1 Core 验收。
+- Run #344（commit `38def812`）已完成但失败于 `:flow-event:flow-event-core:compileTestKotlin`，生产 `compileKotlin` 与 jar 已成功。测试编译暴露多处测试/API 版本漂移：EventMetadata 的 typed origin/version 断言、ChannelEventStream 的 capacity/undelivered callback 入口、StateEventStream 的 state 别名、EventValidation 的 payload/metadata 独立校验，以及 EventSubscriptionTest 仍使用旧 subscribe/registry/dispatcher API。失败未进入测试执行。
+- 当前分支已补齐生产 API 中合理且不改变核心语义的入口：EventMetadata.origin 是 source 的类型化视图；ChannelEventStream 支持 BufferPolicy 与 capacity 构造并透传 onUndeliveredElement；StateEventStream.state 作为 flow 的只读别名；EventValidation 拆分 validatePayload/validateMetadata 并由 validate 统一组合。EventVersion 与 schemaVersion 保持不同语义，不将 topic schema 错当作领域状态修订号。
+- 已将 EventMetadataTest 与 EventSubscriptionTest 改为当前 API 语义，并修正 ChannelEventStreamTest 的回调类型歧义。以上修复尚未获得新 head 的 CI 结果，不得标记 BUILD/UNIT_TEST 通过。
+- 旧 Core Verification #322/#340/#344 失败记录保留为历史证据；只有最新分支 head 的 `:flow-event:flow-event-core:test` 与 `:flow-event:flow-event-core:check` 全部成功，才能关闭 P1 Core 验收。
 
 ### 13.4 旧事件系统与迁移现状
 
@@ -835,8 +837,8 @@ Core 包含 `api`、`model`、`scope`、`stream`、`delivery`、`dispatch`、`su
 
 ### 13.5 下一步顺序
 
-1. 完成 PR #631 当前 Core 修复的 CI 验收：确认 `activeUpstreamCount`、`activePartitionCount`、`retainedSequenceCount`、`releaseScope` 与序列跨 idle partition 生命周期契约全部编译并通过测试。
-2. 若 Run #343 暴露新编译/测试问题，继续在同一 `feat/flow-event-production` 分支修复；不创建第二个分支或 PR。
+1. 完成 PR #631 当前 Core 修复的 CI 验收：确认 bus 上游计数、分区序列保留、releaseScope、Channel close/cancel/drain、订阅异常/取消和 EventValidation 契约全部编译并通过测试。
+2. Run #344 已揭示测试源码/API 漂移；先验证当前 head 的完整 test/check。若仍有失败，继续在同一 `feat/flow-event-production` 分支修复；不创建第二个分支或 PR。
 3. Core 全绿后继续 P1 的并发 close、Channel close/cancel/drain、多分区 tryPublish 部分接纳、异常/取消竞态和长时压力测试；补充基于真实吞吐、分配量、P95/P99 延迟的 benchmark，不能用估算替代测量。
 4. 完成 P0 本地全仓扫描、注解处理器/generated source 核验、生产者/订阅者逐调用点生命周期审查与构建基线。
 5. 设计并实现 Contracts；按 Settings、Project、File、FileTree 等已审计真实场景逐域推进，优先定义稳定 ID、payload、schema、scope 和 state/command/event 区别。
