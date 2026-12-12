@@ -83,6 +83,10 @@ class LayoutSnapshotCache(
   @Synchronized
   fun invalidate(ranges: List<TextRange>): Int {
     if (ranges.isEmpty()) return 0
+    if (ranges.size > MAX_INVALIDATION_RANGES) {
+      // Pathological edit batches are cheaper and safer to handle by dropping this small cache.
+      return removeEntries { true }
+    }
     return removeEntries { key -> ranges.any { it.intersectsForLayout(key.visibleRange) } }
   }
 
@@ -151,6 +155,7 @@ class LayoutSnapshotCache(
   companion object {
     const val DEFAULT_MAX_ENTRIES = 64
     const val DEFAULT_MAX_VISUAL_LINES = 16 * 1024
+    const val MAX_INVALIDATION_RANGES = 4096
   }
 }
 
