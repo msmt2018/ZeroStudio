@@ -222,6 +222,18 @@ class ActionComponentCatalog private constructor(descriptors: Collection<ActionC
                         "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionBottomSheet.kt",
                         material = setOf("material3.bottom-sheet"),
                     ),
+                    component(
+                        "action.progress-indicator", "ActionProgressIndicator", ActionComponentCategory.ACTIONS,
+                        "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionProgressIndicator.kt",
+                        tests = listOf("src/androidTest/kotlin/com/zerostudio/idea/actions/compose/ActionProgressIndicatorTest.kt"),
+                        material = setOf("material3.progress-indicator"),
+                    ),
+                    component(
+                        "action.tooltip", "ActionTooltip", ActionComponentCategory.CONTAINMENT,
+                        "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionTooltip.kt",
+                        tests = listOf("src/androidTest/kotlin/com/zerostudio/idea/actions/compose/ActionTooltipTest.kt"),
+                        material = setOf("material3.tooltip"),
+                    ),
                 ),
             )
         }
