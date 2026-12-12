@@ -1,0 +1,107 @@
+package com.zerostudio.idea.editorcore.actions
+
+import com.zerostudio.idea.actions.core.execution.ActionExecutionDispatchers
+import com.zerostudio.idea.actions.core.feature.editor.EditorSelectionActionProvider
+import com.zerostudio.idea.actions.core.runtime.ActionRuntime
+import com.zerostudio.idea.actions.core.task.ActionTaskOwner
+import com.zerostudio.idea.editor.api.session.EditorSession
+import java.io.Closeable
+import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicBoolean
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.CoroutineDispatcher
+
+/**
+ * Production composition root for actions attached to live EditorSession instances.
+ *
+ * The runtime owns the framework-independent action services and the selection provider
+ * registration. Each attached editor session receives an independent task owner and context
+ * stream. Android Views, Compose state and editor widgets are deliberately absent from this
+ * lifecycle boundary.
+ *
+ * The host must close each [EditorActionSessionHandle] before closing its EditorSession. Closing
+ * this runtime closes every remaining handle, unregisters the provider and then closes ActionRuntime.
+ */
+class EditorActionRuntime(
+  dispatchers: ActionExecutionDispatchers,
+  private val taskDispatcher: CoroutineDispatcher = dispatchers.main,
+) : Closeable {
+  private val closed = AtomicBoolean(false)
+  private val lifecycleLock = Any()
+  private val runtimeJob = SupervisorJob()
+  private val sessions = ConcurrentHashMap<String, EditorActionSessionHandle>()
+
+  val actions: ActionRuntime = ActionRuntime(dispatchers)
+  private val selectionProviderRegistration =
+    actions.registerProvider(
+      EditorSelectionActionProvider(EditorSessionSelectionGateway(::resolveSession)),
+    )
+
+  val isClosed: Boolean get() = closed.get()
+
+  /** Attaches one live session under a host-generated stable session ID. */
+  fun attachSession(
+    sessionId: String,
+    session: EditorSession,
+    projectId: String? = null,
+    windowId: String? = null,
+  ): EditorActionSessionHandle = synchronized(lifecycleLock) {
+    check(!closed.get()) { "EditorActionRuntime is closed" }
+    require(sessionId.isNotBlank()) { "Editor session ID cannot be blank" }
+
+    val handle = EditorActionSessionHandle(
+      sessionId = sessionId,
+      contextId = "editor-session:${UUID.randomUUID()}",
+      session = session,
+      contextFactory = EditorActionContextFactory(),
+      projectId = projectId,
+      windowId = windowId,
+      parentJob = runtimeJob,
+      taskDispatcher = taskDispatcher,
+      onClose = { closing -> sessions.remove(sessionId, closing) },
+    )
+    check(sessions.putIfAbsent(sessionId, handle) == null) {
+      handle.close()
+      "An EditorSession is already attached with ID '$sessionId'"
+    }
+    handle.start()
+    handle
+  }
+
+  private fun resolveSession(sessionId: String): EditorSession? =
+    sessions[sessionId]?.takeUnless { it.isClosed }?.session
+
+  override fun close() {
+    val toClose = synchronized(lifecycleLock) {
+      if (!closed.compareAndSet(false, true)) return
+      sessions.values.toList()
+    }
+
+    var failure: Throwable? = null
+    toClose.forEach { handle ->
+      try {
+        handle.close()
+      } catch (closeFailure: Throwable) {
+        if (failure == null) failure = closeFailure
+        else failure?.addSuppressed(closeFailure)
+      }
+    }
+    try {
+      selectionProviderRegistration.close()
+    } catch (closeFailure: Throwable) {
+      if (failure == null) failure = closeFailure
+      else failure?.addSuppressed(closeFailure)
+    }
+    try {
+      actions.close()
+    } catch (closeFailure: Throwable) {
+      if (failure == null) failure = closeFailure
+      else failure?.addSuppressed(closeFailure)
+    } finally {
+      runtimeJob.cancel()
+    }
+    failure?.let { throw it }
+  }
+}
