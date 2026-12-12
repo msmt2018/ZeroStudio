@@ -537,7 +537,7 @@ Material 3 组件和模板不是附带样式任务，而是 Compose Renderer 的
 ### Phase 7 增量记录：Material 3 Action Navigation Drawer（2026-12-12）
 
 - 新增正式生产组件 `compose/components/ActionNavigationDrawer.kt`，使用 Material3 `ModalNavigationDrawer`、`DismissibleNavigationDrawer`、`PermanentNavigationDrawer` 及对应 DrawerSheet；布局模式由宿主窗口策略选择，不在 Renderer 内另建导航栈。
-- Drawer 仅呈现可见且声明 `ActionSurface.NAVIGATION` 的 Action；读取 `ActionState.checked` 作为选中状态，继承 Group/Submenu 的禁用状态，规范化分隔线，并支持宿主提供的 header/footer、图标解析器和 hoisted DrawerState。
+- Drawer 仅呈现可见且声明 `ActionSurface.NAVIGATION` 的 Action；读取 `ActionState.checked` 作为选中状态，继承 Group/Submenu 的禁用状态，规范化分隔线，并支持宿主提供的 header/footer、图标解析器、可滚动内容和 hoisted DrawerState。
 - 选择动作只回调已解析的 Action 节点；路由变更、Drawer 自动关闭策略、动态分页和 Action 执行仍由宿主负责。PERMANENT 模式不消费 DrawerState/手势设置。
 - 新增 `ActionNavigationDrawerTest.kt`，覆盖导航 Surface/visible 过滤、选中语义、动作分派、三种 Drawer 模式和父组禁用传播；登记到 ActionComponentCatalog。
 - 同步 Compose README 与 Source Map。当前提交尚未取得 CI 结果；不宣称 Android 编译或 instrumentation 通过，也不更新 Phase 7 验收状态。
