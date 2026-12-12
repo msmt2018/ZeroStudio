@@ -54,6 +54,11 @@ class ActionDefinition(
     require(description == null || description.isNotBlank())
     require(accessibilityLabel == null || accessibilityLabel.isNotBlank())
     require(this.shortcuts.distinct().size == this.shortcuts.size) { "Action '$id' contains duplicate shortcuts" }
+    this.shortcuts.forEachIndexed { index, shortcut ->
+      require(this.shortcuts.drop(index + 1).none(shortcut::conflictsWith)) {
+        "Action '$id' declares overlapping shortcut alternatives"
+      }
+    }
     require(supportsShortcut || this.shortcuts.isEmpty()) {
       "Action '$id' declares shortcuts while supportsShortcut is false"
     }
