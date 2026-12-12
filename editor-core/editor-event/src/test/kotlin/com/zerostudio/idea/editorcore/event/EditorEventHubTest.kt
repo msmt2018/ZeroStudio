@@ -131,25 +131,26 @@ class EditorEventHubTest {
   }
 
   @Test
-  fun eventModelsRejectInvalidProgressAndSelectionCounts() {
+  fun documentChangeRequiresRangesUnlessItIsAFullReplacement() {
     try {
-      EditorDomainEvent.IndexingProgress(documentId, DocumentVersion(1L), 4L, 3L)
-      throw AssertionError("Expected totalUnits validation")
+      EditorDomainEvent.DocumentChanged(
+        documentId = documentId,
+        documentVersion = DocumentVersion(1L),
+        changedRanges = emptyList(),
+      )
+      throw AssertionError("Expected empty-range validation")
     } catch (_: IllegalArgumentException) {
       // Expected.
     }
 
-    try {
-      EditorDomainEvent.SelectionChanged(
-        documentId,
-        DocumentVersion(1L),
-        selectionCount = 0,
-        primaryRange = TextRange(TextOffset(0L), TextOffset(0L)),
-      )
-      throw AssertionError("Expected selectionCount validation")
-    } catch (_: IllegalArgumentException) {
-      // Expected.
-    }
+    assertTrue(
+      EditorDomainEvent.DocumentChanged(
+        documentId = documentId,
+        documentVersion = DocumentVersion(2L),
+        changedRanges = emptyList(),
+        isFullReplacement = true,
+      ).isFullReplacement,
+    )
   }
 
   private fun documentChanged(
