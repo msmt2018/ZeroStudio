@@ -716,7 +716,7 @@ legacy/
 
 ## 9. Gradle 与工程约束
 
-计划 include：
+当前生产开发分支 `feat/flow-event-production` 已注册以下生产模块；该清单不代表各阶段生产 API 已完成：
 ```kotlin
 include(
     ":flow-event:flow-event-core",
@@ -802,10 +802,10 @@ include(
 |---|---|---|
 | P0 — 旧事件系统审计 | **进行中，未关闭** | GitHub 索引仍命中旧 EventBus 生产者、订阅者和注册入口；`:core/app`、`:core/common`、`:editor/impl` 仍有旧模块依赖，`AppEventsIndex` 仍由 app 的 kapt 配置生成。缺本地 exhaustive scan、generated source 核验、完整构建基线和运行时生命周期测试。 |
 | P1 — Core | **源码已合入 main；117 项测试已执行，5 项失败待修复** | `:flow-event:flow-event-core` 有 43 个生产 Kotlin 文件、20 个测试 Kotlin 文件。PR #631 head `f0625f89` 的 Run #489 已完成生产/测试编译并执行 117 项测试；3 项关闭/背压测试与 2 项 schema 诊断断言失败，不能标记 BUILD/UNIT_TEST 通过。 |
-| P2 — Contracts | **未开始实现** | 18 个业务域事件地图是设计清单，不是已交付 API；当前没有 `:flow-event:flow-event-contracts` include。 |
-| P3 — Android | **未开始实现** | Lifecycle、Compose、主线程 dispatcher、callbackFlow/listener adapter 尚未落地；没有 `:flow-event:flow-event-android` include。 |
-| P4 — Editor | **未开始实现** | DocumentChange、版本校验、事务、增量合并、重同步、Journal 和 Sora adapter 仍是规划；没有 `:flow-event:flow-event-editor` include。 |
-| P5 — Runtime | **未开始实现** | Hub、Domain、Scope 生命周期管理和恢复/监控组装仍是规划；没有 `:flow-event:flow-event-runtime` include。 |
+| P2 — Contracts | **Gradle 模块已注册；生产 API 未开始** | `:flow-event:flow-event-contracts` 已作为 Kotlin/JVM library include，依赖 Core；18 个业务域事件地图仍是设计清单，契约源码与测试尚未交付。 |
+| P3 — Android | **Gradle 模块已注册；生产 API 未开始** | `:flow-event:flow-event-android` 已作为 Android Library include，并声明 Core、Lifecycle Runtime 与 Compose Runtime 依赖；Lifecycle/Compose collector、dispatcher、callbackFlow/listener adapter 及测试尚未落地。 |
+| P4 — Editor | **Gradle 模块已注册；生产 API 未开始** | `:flow-event:flow-event-editor` 已作为 Kotlin/JVM library include，并依赖 Core 与 Contracts；DocumentChange、版本校验、事务、增量合并、重同步、Journal 和 adapter 仍待实现。 |
+| P5 — Runtime | **Gradle 模块已注册；生产 API 未开始** | `:flow-event:flow-event-runtime` 已作为 Kotlin/JVM library include，并依赖 Core 与 Contracts；Hub、Domain、Scope 生命周期管理、shutdown、恢复/监控组装及测试仍待实现。 |
 | Testing / Benchmark / Diagnostics | **未开始实现** | 独立测试工具、性能基准和诊断模块尚未纳入工程。 |
 | Legacy retirement | **未开始** | 旧 EventBus 三模块仍 include，业务依赖和调用点仍存在。 |
 
