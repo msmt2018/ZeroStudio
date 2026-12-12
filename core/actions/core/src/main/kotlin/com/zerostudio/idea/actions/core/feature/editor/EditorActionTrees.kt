@@ -20,6 +20,8 @@ object EditorActionIds {
   val PASTE = ActionId("ide.editor.code.text.paste")
   val SELECT_ALL = ActionId("ide.editor.selection.select-all")
   val CLEAR_SELECTION = ActionId("ide.editor.selection.clear")
+  val UNDO = ActionId("ide.editor.history.undo")
+  val REDO = ActionId("ide.editor.history.redo")
 }
 
 /**
@@ -34,6 +36,15 @@ object EditorActionTrees {
   val contextMenu: ActionTreeDefinition = ActionTreeDefinition(
     id = ActionTreeId("ide.editor.context-menu"),
     children = listOf(
+      GroupNode(
+        id = ActionNodeId("editor.context.history"),
+        title = "History",
+        order = 5,
+        children = listOf(
+          ActionNode(ActionNodeId("editor.context.undo"), EditorActionIds.UNDO, 10),
+          ActionNode(ActionNodeId("editor.context.redo"), EditorActionIds.REDO, 20),
+        ),
+      ),
       GroupNode(
         id = ActionNodeId("editor.context.selection"),
         title = "Selection",
@@ -69,6 +80,15 @@ object EditorActionTrees {
   val commandPalette: ActionTreeDefinition = ActionTreeDefinition(
     id = ActionTreeId("ide.editor.command-palette"),
     children = listOf(
+      GroupNode(
+        id = ActionNodeId("editor.palette.history"),
+        title = "History",
+        order = 5,
+        children = listOf(
+          ActionNode(ActionNodeId("editor.palette.undo"), EditorActionIds.UNDO, 10),
+          ActionNode(ActionNodeId("editor.palette.redo"), EditorActionIds.REDO, 20),
+        ),
+      ),
       GroupNode(
         id = ActionNodeId("editor.palette.selection"),
         title = "Selection",
