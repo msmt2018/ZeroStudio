@@ -201,6 +201,7 @@ class EditorSessionSelectionGatewayTest {
     )
     try {
       val handle = runtime.attachSession(SESSION_ID, fixture.session)
+      assertTrue(runtime.ownsSession(handle))
       val context = withTimeout(2_000L) {
         (handle.contextState.first { it is EditorActionContextState.Ready }
           as EditorActionContextState.Ready).context
@@ -245,6 +246,8 @@ class EditorSessionSelectionGatewayTest {
       assertTrue(selectAll.handler.evaluate(refreshedContext).visible)
 
       handle.close()
+      assertFalse(runtime.ownsSession(handle))
+      assertEquals(EditorActionContextState.Detached, handle.contextState.value)
       assertTrue(handle.owner.isClosed)
       assertFalse(selectAll.handler.evaluate(context).visible)
     } finally {
@@ -272,6 +275,8 @@ class EditorSessionSelectionGatewayTest {
     }
 
     assertTrue(handle.isClosed)
+    assertEquals(EditorActionContextState.Detached, handle.contextState.value)
+    assertFalse(runtime.ownsSession(handle))
     assertTrue(handle.owner.isClosed)
     assertTrue(runtime.isClosed)
   }
