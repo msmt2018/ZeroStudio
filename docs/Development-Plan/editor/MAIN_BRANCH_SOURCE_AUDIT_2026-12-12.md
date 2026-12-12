@@ -147,3 +147,12 @@ main 已将 Editor Core 从原先 27 个 Gradle project 物理收敛为 11 个�
 3. 模块迁移后同步更新 `settings.gradle.kts`、本文件、综合开发计划、综合源码地图、`editor-core/README.md` 和 `editor-core/IMPLEMENTATION_STATUS.md`。
 4. 任何历史分支/旧 HEAD 的数量、路径和 CI 状态必须显式标记为历史，不得写成当前 main。
 5. 100 MiB 支持只有在完整性、内存、性能和真机测试全部有证据后才能标记验收完成。
+
+
+## 9. 文档更新后的主线状态（2026-12-12）
+
+本次审计文档及索引更新提交后，main 文档提交头为 `f7afd2d1a8f8366f1ae344072f5ea76c60aeacd8`；随后 README 状态措辞修订形成新的文档提交。以上仅修改文档，没有改变本节第 2–4 节所盘点的 Editor Core 生产源码布局。
+
+- Editor Core and Flow Event Validation #844：`in_progress`，head 为 `45553273682ff50803efd12446d24bc37d466adf`，不是当前文档更新后的 HEAD。
+- Build Android APK #3348：`cancelled`，head 为 `70fc326cedf5a270ef6112e5b4493fbe6f3c0adb`，不是当前文档更新后的 HEAD。
+- 因此文档更新后的最终 main HEAD 尚无可确认的 exact-head 全量构建/验证结果。不要把 #844 的运行中状态或其他 SHA 的结果标记为当前 HEAD 通过。
