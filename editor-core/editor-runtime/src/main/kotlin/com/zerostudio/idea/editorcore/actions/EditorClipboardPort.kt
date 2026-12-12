@@ -9,7 +9,12 @@ package com.zerostudio.idea.editorcore.actions
  * before copying or inserting clipboard text.
  */
 interface EditorClipboardPort {
-  suspend fun readPlainText(): String?
+  /**
+   * Reads plain text only when its complete UTF-8 representation fits [maxBytes]. Implementations
+   * must stop before joining/retaining an over-budget multi-item clip and return null for absent,
+   * non-text, malformed or over-budget content.
+   */
+  suspend fun readPlainText(maxBytes: Int): String?
 
   suspend fun writePlainText(text: String)
 }
