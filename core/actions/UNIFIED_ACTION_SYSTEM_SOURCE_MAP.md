@@ -830,7 +830,7 @@ ActionTreeDefinition ----------> ActionTreeResolver
 | `core/actions/core/.../model/ActionDefinition.kt` | 扩展 `ActionPresentationKind`：`SWITCH_MENU_ITEM`、`SEGMENTED_ITEM`、`CHIP`；Core 仍不依赖 Compose | 已修改 |
 | `core/actions/compose/.../components/ActionMenuItem.kt` | 新增 `ActionSwitchMenuItem`；使用宿主发布的 checked 状态，提供 Switch role/toggleableState、disabledReason、图标、快捷键和加载语义 | 已实现；instrumentation 源码已添加 |
 | `core/actions/compose/.../components/ActionDropdownMenu.kt` | 将 `SWITCH_MENU_ITEM` 路由到独立 Switch row，保持统一 Action callback 与 dismiss policy | 已修改 |
-| `core/actions/compose/.../components/ActionSegmentedControl.kt` | 使用 Material 3 SingleChoiceSegmentedButtonRow；校验单一非空 ActionGroupId、唯一 ActionId/NodeId 和恰好一个 checked option；不在本地修改选择状态 | 新增；instrumentation 源码已添加 |
+| `core/actions/compose/.../components/ActionSegmentedControl.kt` | 使用 Material 3 SingleChoiceSegmentedButtonRow；校验至少两个可见选项、单一非空 ActionGroupId、唯一 ActionId/NodeId、无 indeterminate 且恰好一个 checked option；不在本地修改选择状态 | 新增；instrumentation 源码已添加 |
 | `core/actions/compose/.../components/ActionChip.kt` | 使用 Material 3 FilterChip；读取 checked/visible/enabled/loading/badge，拒绝不兼容的 indeterminate 状态；支持 Action surface tokens | 新增；instrumentation 源码已添加 |
 | `core/actions/compose/.../components/ActionToolbar.kt` | 将 CHIP presentation 路由到 ActionChip；其他按钮继续走既有 Button/IconButton renderer | 已修改 |
 | `core/actions/compose/.../catalog/ActionComponentCatalog.kt` | 登记 Switch Menu Item、Segmented Control 和 Action Chip 的真实源码、Surface、PresentationKind、Material3 对应控件及测试路径 | 已修改 |
