@@ -44,7 +44,7 @@ No durable delivery, replay or acknowledgement is claimed.
 
 Historical Flow Event Core Verification #308 failed before tests due unresolved `onAwait`, duplicate `EventId`, and duplicate `EventSequence` declarations. The post-merge Core run #309 was cancelled.
 
-Editor Core/Flow Event Validation #846 failed at `:flow-event:flow-event-core:compileKotlin` with unresolved `onAwait` and duplicate `EventId` / `EventSequence` declarations; tests did not run. Flow Event Core Verification #322 remains in progress and Build Android APK #3352 is pending. No exact-head build or unit-test success is recorded.
+Both exact-head Flow Event Core Verification #322 and Editor Core/Flow Event Validation #846 failed at `:flow-event:flow-event-core:compileKotlin` with unresolved `onAwait` and duplicate `EventId` / `EventSequence` declarations; tests did not run. Build Android APK #3352 remains pending. No exact-head Editor Runtime build or unit-test success is recorded.
 
 Required tasks after Core compile blockers are resolved:
 
