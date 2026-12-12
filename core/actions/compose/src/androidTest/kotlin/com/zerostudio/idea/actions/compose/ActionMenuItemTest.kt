@@ -15,6 +15,7 @@ import androidx.compose.ui.test.performClick
 import com.zerostudio.idea.actions.compose.components.ActionCheckboxMenuItem
 import com.zerostudio.idea.actions.compose.components.ActionMenuItem
 import com.zerostudio.idea.actions.compose.components.ActionRadioMenuItem
+import com.zerostudio.idea.actions.compose.components.ActionSwitchMenuItem
 import com.zerostudio.idea.actions.core.model.ActionDefinition
 import com.zerostudio.idea.actions.core.model.ActionId
 import com.zerostudio.idea.actions.core.model.ActionPresentationKind
@@ -75,6 +76,32 @@ class ActionMenuItemTest {
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.Selected, true))
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Editor is locked"))
             .assertIsNotEnabled()
+    }
+
+    @Test
+    fun switchMenuItemExposesSwitchSemanticsAndDispatchesOnce() {
+        var dispatches = 0
+        val node = action(
+            id = "editor.toggle-wrap",
+            title = "Word wrap",
+            kind = ActionPresentationKind.SWITCH_MENU_ITEM,
+            state = ActionState(checked = true),
+        )
+        composeRule.setContent {
+            MaterialTheme {
+                ActionSwitchMenuItem(node = node, onClick = { dispatches++ })
+            }
+        }
+
+        composeRule.onNodeWithContentDescription("Word wrap")
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Switch))
+            .assert(SemanticsMatcher.expectValue(
+                SemanticsProperties.ToggleableState,
+                ToggleableState.On,
+            ))
+            .assertIsEnabled()
+            .performClick()
+        composeRule.runOnIdle { assertEquals(1, dispatches) }
     }
 
     @Test
