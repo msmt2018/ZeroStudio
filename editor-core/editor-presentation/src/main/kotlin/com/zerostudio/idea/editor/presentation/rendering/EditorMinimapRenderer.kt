@@ -30,9 +30,9 @@ class EditorMinimapRenderer {
       val trackHeight = bounds.bottomPx - bounds.topPx
       frame.model.samples.forEach { sample ->
         val sampleTop = bounds.topPx +
-          (sample.firstLogicalLine.toDouble() / documentLines * trackHeight).toFloat()
+          (sample.firstLogicalLine.toDouble() / documentLines * trackHeight.toDouble()).toFloat()
         val sampleBottom = bounds.topPx +
-          (sample.endLogicalLineExclusive.toDouble() / documentLines * trackHeight).toFloat()
+          (sample.endLogicalLineExclusive.toDouble() / documentLines * trackHeight.toDouble()).toFloat()
         val yTop = sampleTop.coerceIn(top, bottom)
         val yBottom = sampleBottom.coerceIn(yTop, bottom)
         if (yBottom <= yTop) return@forEach
