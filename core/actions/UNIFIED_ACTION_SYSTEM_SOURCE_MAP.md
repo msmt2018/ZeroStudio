@@ -780,3 +780,19 @@ ActionTreeDefinition ----------> ActionTreeResolver
 **历史权威边界：** 新 Provider/Gateway 不创建平行 undo stack，不缓存历史游标，也不直接修改 Piece Tree。文档历史仍由 `EditorDocument` 独占；Gateway 只在当前 Context 有效时调用 `undo()` / `redo()`。UI 的 enabled 状态是快照提示，执行边界再次读取 canUndo/canRedo，且仍处理文档并发导致的 HistoryOperationResult.Unavailable。
 
 **当前验证状态：** 最新提交前一轮 Actions Core Validation 的 Core JVM 与 Compose Renderer 编译步骤成功，但 Editor Runtime Gateway 步骤被 `:editor-core:document-engine:compileDebugKotlin` 中的 PieceTreeUtf8CoordinateIndex 未解析符号阻塞；当前新增 History Provider/Gateway 尚未取得 CI 验证。Editor Host Compose 页面装配、历史快捷键绑定与旧 Action caller 迁移仍未完成。Phase 8/9 不验收。
+
+
+## 1.8 Editor Compose Action Surface integration（PR #632，2026-12-13）
+
+| 实际文件 | 职责 | 状态 |
+|---|---|---|
+| `editor-core/editor-runtime/.../actions/EditorActionSessionHandle.kt` | 新增终态 `EditorActionContextState.Detached`；使用 publication lock 将 closed 标记与 Detached 状态原子发布，避免正在执行的 Context capture 在 detach 后重新发布 Ready/Failed/Loading | 已修改；JVM 回归测试已扩展 |
+| `editor-core/editor-runtime/.../actions/EditorActionRuntime.kt` | 新增 `ownsSession(handle)`，在 runtime 生命周期锁内验证 exact handle identity、attached 状态与 runtime open 状态 | 已修改；JVM 回归测试已扩展 |
+| `editor-core/editor-core/.../actions/EditorActionSurfaceHost.kt` | 新增正式 Compose Editor Action Surface：订阅 Session Context StateFlow；处理 Loading/Failed/Detached；Ready 时将当前 context、session owner、ActionTree 和策略传给 ComposeActionHost；所有调用仍经 ActionInvoker/Dispatcher | 新增；由 Editor Core Android compile 验证 |
+| `editor-core/editor-core/.../actions/AndroidEditorActionRuntimeFactory.kt` | 使用 application Context 创建 AndroidEditorClipboardPort 并注入 EditorActionRuntime；dispatchers 和 clipboard dispatcher 可注入；Factory 不拥有创建出的 Runtime | 新增 |
+| `editor-core/editor-core/src/androidTest/.../actions/AndroidEditorActionRuntimeFactoryTest.kt` | 验证 Android factory 创建的 Runtime 注册 Copy/Cut/Paste、Selection、Undo/Redo 七个 built-in actions，close 后注销 Provider | 新增；instrumentation source compile 待 CI |
+| `editor-core/editor-core/build.gradle.kts` | 以 API 依赖暴露 `:core:actions:compose`，让 Editor Host 公共 Composable API 可被上层消费 | 已修改 |
+
+**生命周期边界：** EditorActionSurfaceHost 不创建/关闭 EditorActionRuntime 或 ActionTaskOwner。Runtime/Session handle 由 Editor owner 持有；handle detach 会先发布不可逆的 Detached 状态，再从 resolver 移除 session、关闭 task owner 和 collector。错误 runtime、已 detach handle 或已关闭 runtime 不得 dispatch。ComposeActionHost 仍执行 tree/context/registry revision 检查，ActionDispatcher 仍负责执行前权威 evaluate。
+
+**尚未完成且不可混淆：** 本批提供真实的 Editor Session → Compose Action Host 接线组件和 Android Runtime factory，但没有将其伪装成完整编辑器页面集成。当前 `:editor-core:editor-core` 尚未提供可核验的生产 EditorEngine/EditorSession 实现；现有 Sora Compose 过渡桥接不等于新的 EditorSession 双向事务实现。因此上层活动 Editor 页面仍需由真实 EditorSession/EditorEngine owner 创建 runtime、attach session、选择 EditorActionTrees 并消费 EditorActionSurfaceHost。旧 Editor Action 调用链也尚未迁移/删除。Phase 8/9 继续不验收。
