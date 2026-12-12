@@ -274,6 +274,7 @@ private fun MenuNodes(
                             iconContent = iconContent,
                             surface = surface,
                             onLoadMore = onLoadMore,
+                            shortcutLabel = shortcutLabel,
                         )
                     }
                 }
