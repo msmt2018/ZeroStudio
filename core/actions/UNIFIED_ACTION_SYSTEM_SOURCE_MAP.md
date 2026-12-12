@@ -705,7 +705,7 @@ ActionTreeDefinition ----------> ActionTreeResolver
 | 实际文件 | 职责 | 状态 |
 |---|---|---|
 | `editor-core/editor-runtime/.../actions/EditorActionContextFactory.kt` | 从同一 DocumentSnapshot / EditorState 版本捕获 ActionDocumentSnapshot 与方向性 UTF-8 byte selection；不复制文本、不持有快照 | 已实现；测试源码已添加 |
-| `editor-core/editor-runtime/.../actions/EditorSessionSelectionGateway.kt` | 将 Select All / Clear Selection 通过稳定 session resolver 直接委派给 EditorSession；执行前校验文档身份、版本、长度、只读元数据及选择端点 | 已实现；测试源码已添加 |
+| `editor-core/editor-runtime/.../actions/EditorSessionSelectionGateway.kt` | 将 Select All / Clear Selection 通过稳定 session resolver 直接委派给 EditorSession；执行前校验文档身份、版本、长度、只读元数据及主光标方向性选择端点，并以全部光标判断是否存在选区 | 已实现；测试源码已添加 |
 | `editor-core/editor-runtime/build.gradle.kts` | 以 API 依赖暴露 Unified Actions Core 契约 | 已接入；CI 待验证 |
 | `EditorSelectionActionProvider` | 复用已有平台无关 Provider 定义，不复制 Action 定义或增加旧 API 适配 | Provider 已存在；本批提供真实 EditorSession Gateway |
 
