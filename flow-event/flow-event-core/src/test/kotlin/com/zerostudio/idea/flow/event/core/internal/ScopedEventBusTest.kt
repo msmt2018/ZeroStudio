@@ -14,6 +14,7 @@ import com.zerostudio.idea.flow.event.core.subscription.SubscriptionOptions
 import com.zerostudio.idea.flow.event.core.subscription.subscribeIn
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelAndJoin
@@ -302,6 +303,69 @@ class ScopedEventBusTest {
     releaseSlow.complete(Unit)
     slow.cancelAndJoin()
     fast.cancelAndJoin()
+    ownerJob.cancelAndJoin()
+  }
+
+  @Test
+  fun concurrentCloseCallsReleaseEveryScopedPartitionIdempotently() = runBlocking {
+    val bus = InMemoryEventBus()
+    val topic = EventTopic.of<Signal>("scoped.lifecycle.concurrent-close")
+    val workspace = scope("workspace-concurrent-close", EventScopeType.WORKSPACE)
+    val firstProject = scope("project-concurrent-close-a", EventScopeType.PROJECT, workspace)
+    val secondProject = scope("project-concurrent-close-b", EventScopeType.PROJECT, workspace)
+    val ownerJob = SupervisorJob(coroutineContext[kotlinx.coroutines.Job])
+    val ownerScope = CoroutineScope(coroutineContext + ownerJob)
+
+    val handles = listOf(
+      bus.subscribeIn(
+        topic = topic,
+        subscriptionScope = workspace,
+        mode = EventScopeMatcher.Mode.SELF_AND_DESCENDANTS,
+        ownerScope = ownerScope,
+      ) { },
+      bus.subscribeIn(
+        topic = topic,
+        subscriptionScope = firstProject,
+        ownerScope = ownerScope,
+      ) { },
+      bus.subscribeIn(
+        topic = topic,
+        subscriptionScope = secondProject,
+        ownerScope = ownerScope,
+      ) { },
+    )
+    awaitSubscribers(
+      bus,
+      topic,
+      workspace to EventScopeMatcher.Mode.SELF_AND_DESCENDANTS,
+      firstProject to EventScopeMatcher.Mode.EXACT,
+      secondProject to EventScopeMatcher.Mode.EXACT,
+    )
+    assertEquals(3, bus.activePartitionCount)
+    assertEquals(3, bus.activeUpstreamCount)
+
+    // close() is a public, thread-safe lifecycle boundary. Concurrent callers must all observe
+    // the same terminal state while every registered upstream is released exactly once.
+    val closeCalls = List(8) {
+      async(Dispatchers.Default) { bus.close() }
+    }
+    closeCalls.forEach { it.await() }
+    handles.forEach { it.join() }
+
+    assertEquals(0, bus.activeUpstreamCount)
+    assertEquals(0, bus.activePartitionCount)
+    assertTrue("Closing the bus must not cancel the subscription owner", ownerJob.isActive)
+    assertEquals(
+      ScopedDeliveryResult.Rejected(RejectionReason.CLOSED),
+      bus.tryPublishScoped(topic, Signal(1), firstProject, metadata(firstProject.id)),
+    )
+    assertEquals(
+      ScopedDeliveryResult.Rejected(RejectionReason.CLOSED),
+      bus.publishScoped(topic, Signal(2), secondProject, metadata(secondProject.id)),
+    )
+
+    // Repeated close remains harmless after all upstream collections have completed.
+    bus.close()
     ownerJob.cancelAndJoin()
   }
 
