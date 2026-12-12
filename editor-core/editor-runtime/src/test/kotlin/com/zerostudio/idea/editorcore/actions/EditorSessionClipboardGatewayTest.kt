@@ -330,7 +330,7 @@ class EditorSessionClipboardGatewayTest {
       require(start in 0..bytes.size && requestedEnd in start..bytes.size)
       var end = minOf(requestedEnd, start + maxBytes)
       while (end > start && end < bytes.size && (bytes[end].toInt() and 0xc0) == 0x80) end--
-      val value = bytes.copyOfRange(start, end).toString(Charsets.UTF_8)
+      val value = String(bytes.copyOfRange(start, end), Charsets.UTF_8)
       return TextChunk(
         range = TextRange(TextOffset(start.toLong()), TextOffset(end.toLong())),
         text = value,
