@@ -429,6 +429,12 @@ Material 3 组件和模板不是附带样式任务，而是 Compose Renderer 的
 - **未完成边界：** Actions Core Runtime 并非 Editor Runtime。`editor-core/editor-core` 仍没有已核验的 `EditorRuntime` / `EditorModuleGraph` 接线；Clipboard/Selection Gateway、真实 Editor Context、TaskOwner 生命周期、Compose Renderer/ActionInvoker 页面订阅仍待完成。不得把本次 Core composition root 记为 Phase 8 完成。
 
 
+### Phase 8 增量记录：Dynamic Group continuation API 编译修复（2026-12-12）
+
+- Actions Core Validation #450（Run ID `48950893238`）已执行隔离 Core JVM 验证并失败；日志明确指出 `ActionRuntime.kt` 引用了不存在的 `ActionDynamicGroupContinuation`。
+- 对照 `ActionDynamicGroupProvider.kt` 的正式契约，实际分页 continuation 类型为 `DynamicGroupContinuation`。已修正 Runtime import 与 `resolveNextPage` 参数类型，不新增别名或兼容类型。
+- 失败发生于 Kotlin 编译阶段，JVM tests 尚未运行，Compose 编译步骤被跳过；本次修复后的验证必须以新 HEAD 工作流结果为准。
+
 ### Phase 8 增量记录：Provider lease generation-safe state cleanup（2026-12-12）
 
 - 修复 Runtime 包装层 Provider lease 的代际清理边界：当旧 lease 在显式卸载后关闭、而同一 ProviderId 已重新注册时，旧 lease 不得清除新一代 Provider 的 ActionState。
