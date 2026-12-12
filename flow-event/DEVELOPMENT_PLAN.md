@@ -1,4 +1,4 @@
-> **分支开发同步（2026-12-12）**：`feat/flow-event-production` 当前已验证 head `0493c9f23658482a10e11c1f0d83affeaae0f6be`。Core Verification Run #48967587115 在该 head 上完成成功，日志确认 `:flow-event:flow-event-core:test`、`:flow-event:flow-event-core:check` 均执行成功，Gradle 输出 `BUILD SUCCESSFUL`。本次验证通过的是当前 Core JVM test/check 工作流，不代表 P1 Core 全部压力、性能和并发验收已经完成；Channel close/drain 与挂起 sender 的回归覆盖仍在补齐。当前继续沿用 PR #631，不创建新分支或 PR。
+> **分支开发同步（2026-12-12）**：`feat/flow-event-production` 当前最新 head `49a269a732ff7374e8c7a489ec15a42f7e396a44`。Core Verification Run #48969398613 已执行 118 项测试，其中新增的 Channel close/cancel 两项测试失败，生产源码与测试源码均已编译；失败原因是测试错误地假设 close 必须拒绝已挂起的 send，以及 cancel 的 undelivered callback 按 FIFO 回调。底层 Channel 在 close 转换时可接纳已经挂起的发送，cancel 会回调所有未交付元素但回调顺序不是队列处理顺序。本轮据此修正契约文档和测试断言，随后必须重新验证。此前 head `0493c9f23658482a10e11c1f0d83affeaae0f6be` 的 Core test/check 成功只作为历史基线，不代表当前 head 已通过。当前继续沿用 PR #631，不创建新分支或 PR。
 
 > **主线审计同步（2026-12-12）**：当前 Editor Core 与仓库源码基线统一以 [MAIN_BRANCH_SOURCE_AUDIT_2026-12-12.md](../docs/Development-Plan/editor/MAIN_BRANCH_SOURCE_AUDIT_2026-12-12.md) 为准。该审计所记录的源代码基准为 `8a6ef752b95da1387a72390a54809f9dbc2ef4b5`；本次后续文档提交没有改动 Flow Event 生产源码。当前 `:flow-event:flow-event-core` 在 Git Tree 中有 43 个生产 Kotlin 文件、20 个测试 Kotlin 文件；旧 EventBus 三模块仍存在，旧事件迁移未完成。当前 `settings.gradle.kts` 仍有重复 `:flow-event:flow-event-core` include。Actions Core/Editor Core 验证 #844 仍在较早 SHA `45553273682ff50803efd12446d24bc37d466adf` 上运行，不能作为当前 main HEAD 的通过证据。下方旧 HEAD 与 run 编号保留为历史审计记录，不再代表最新主线。
 
@@ -801,7 +801,7 @@ include(
 | 阶段 | 当前状态 | 证据与边界 |
 |---|---|---|
 | P0 — 旧事件系统审计 | **进行中，未关闭** | GitHub 索引仍命中旧 EventBus 生产者、订阅者和注册入口；`:core/app`、`:core/common`、`:editor/impl` 仍有旧模块依赖，`AppEventsIndex` 仍由 app 的 kapt 配置生成。缺本地 exhaustive scan、generated source 核验、完整构建基线和运行时生命周期测试。 |
-| P1 — Core | **源码已合入 main；117 项测试已执行，5 项失败待修复** | `:flow-event:flow-event-core` 有 43 个生产 Kotlin 文件、20 个测试 Kotlin 文件。PR #631 head `f0625f89` 的 Run #489 已完成生产/测试编译并执行 117 项测试；3 项关闭/背压测试与 2 项 schema 诊断断言失败，不能标记 BUILD/UNIT_TEST 通过。 |
+| P1 — Core | **源码已合入 main；分支持续验收中** | `:flow-event:flow-event-core` 有 43 个生产 Kotlin 文件、20 个测试 Kotlin 文件。PR #631 当前 head `49a269a7` 的 Run #48969398613 已编译生产/测试源码并执行 118 项测试；新增的 2 项 Channel close/cancel 测试因测试假设不符合底层 Channel 语义而失败，不能标记 BUILD/UNIT_TEST 通过。 |
 | P2 — Contracts | **Gradle 模块已注册；生产 API 未开始** | `:flow-event:flow-event-contracts` 已作为 Kotlin/JVM library include，依赖 Core；18 个业务域事件地图仍是设计清单，契约源码与测试尚未交付。 |
 | P3 — Android | **Gradle 模块已注册；生产 API 未开始** | `:flow-event:flow-event-android` 已作为 Android Library include，并声明 Core、Lifecycle Runtime 与 Compose Runtime 依赖；Lifecycle/Compose collector、dispatcher、callbackFlow/listener adapter 及测试尚未落地。 |
 | P4 — Editor | **Gradle 模块已注册；生产 API 未开始** | `:flow-event:flow-event-editor` 已作为 Kotlin/JVM library include，并依赖 Core 与 Contracts；DocumentChange、版本校验、事务、增量合并、重同步、Journal 和 adapter 仍待实现。 |
@@ -846,7 +846,7 @@ Core 包含 `api`、`model`、`scope`、`stream`、`delivery`、`dispatch`、`su
 
 ### 13.5 下一步顺序
 
-1. 在当前已通过 Core test/check 的基础上，补齐 Channel close/drain、满缓冲挂起 sender 在 close/cancel 下的退出，以及多消费者关闭完成语义；当前回归测试已覆盖 Channel close 排空和挂起 sender 释放，等待新 head CI。
+1. 修正 Channel close/cancel 回归测试对底层 Channel 语义的错误假设：close 前已挂起的 send 可被接纳并排空，close 后的新 send 必须失败；cancel 回调应覆盖所有未交付元素，但不将回调顺序视作 FIFO。该修正已提交，等待新 head CI；随后补多消费者关闭完成语义。
 2. 继续验证 InMemoryEventBus 并发 close、多分区 tryPublish 部分接纳、异常/取消竞态、长时压力和资源计数；任何失败继续在同一 `feat/flow-event-production` 分支修复，不创建第二个分支或 PR。
 3. 增加真实基准：吞吐、分配率、P50/P95/P99 延迟、取消延迟和不同订阅者/分区规模；没有实测结果不宣称性能提升。
 4. 完成 P0 本地全仓扫描、注解处理器/generated source 核验、生产者/订阅者逐调用点生命周期审查与构建基线。
