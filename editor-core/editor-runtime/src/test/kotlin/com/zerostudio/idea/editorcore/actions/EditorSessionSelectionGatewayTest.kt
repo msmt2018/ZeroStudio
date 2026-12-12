@@ -6,6 +6,7 @@ import com.zerostudio.idea.actions.core.context.ActionSelectionSnapshot
 import com.zerostudio.idea.actions.core.context.ActionValue
 import com.zerostudio.idea.actions.core.execution.ActionExecutionDispatchers
 import com.zerostudio.idea.actions.core.model.ActionId
+import com.zerostudio.idea.actions.core.feature.editor.EditorHistoryOperation
 import com.zerostudio.idea.actions.core.feature.editor.EditorSelectionOperation
 import com.zerostudio.idea.actions.core.model.ActionContextId
 import com.zerostudio.idea.actions.core.model.ActionRevision
@@ -133,6 +134,46 @@ class EditorSessionSelectionGatewayTest {
   }
 
   @Test
+  fun historyGatewayDelegatesUndoAndRedoToDocumentHistory() = runBlocking {
+    val fixture = fixture()
+    fixture.document.undoAvailable = true
+    fixture.document.redoAvailable = true
+    val gateway = EditorSessionHistoryGateway(
+      resolveSession = { id -> if (id == SESSION_ID) fixture.session else null },
+      isCurrentContext = { true },
+    )
+
+    val capabilities = gateway.inspect(fixture.context)
+    assertTrue(capabilities.editorAvailable)
+    assertTrue(capabilities.canUndo)
+    assertTrue(capabilities.canRedo)
+
+    assertEquals(ActionResult.Success(), gateway.execute(EditorHistoryOperation.UNDO, fixture.context))
+    assertEquals(ActionResult.Success(), gateway.execute(EditorHistoryOperation.REDO, fixture.context))
+    assertEquals(1, fixture.document.undoCalls)
+    assertEquals(1, fixture.document.redoCalls)
+  }
+
+  @Test
+  fun historyGatewayRejectsUnavailableHistoryAndStaleContexts() = runBlocking {
+    val fixture = fixture()
+    val gateway = EditorSessionHistoryGateway(
+      resolveSession = { id -> if (id == SESSION_ID) fixture.session else null },
+      isCurrentContext = { true },
+    )
+
+    assertTrue(gateway.execute(EditorHistoryOperation.UNDO, fixture.context) is ActionResult.Failure)
+    val stale = actionContext(
+      sessionId = SESSION_ID,
+      documentVersion = DOCUMENT_VERSION - 1L,
+      cursors = fixture.session.state.cursor,
+    )
+    assertTrue(gateway.execute(EditorHistoryOperation.REDO, stale) is ActionResult.Failure)
+    assertEquals(0, fixture.document.undoCalls)
+    assertEquals(0, fixture.document.redoCalls)
+  }
+
+  @Test
   fun contextFactoryBindsSelectionToTheCapturedDocumentVersion() = runBlocking {
     val fixture = fixture()
     val context = EditorActionContextFactory().capture(
@@ -165,7 +206,7 @@ class EditorSessionSelectionGatewayTest {
           as EditorActionContextState.Ready).context
       }
 
-      assertEquals(5, runtime.actions.actionSnapshots.value.actions.size)
+      assertEquals(7, runtime.actions.actionSnapshots.value.actions.size)
       checkNotNull(runtime.actions.actionSnapshots.value[ActionId("ide.editor.code.text.copy")]) {
         "Copy action was not registered"
       }
@@ -343,8 +384,26 @@ class EditorSessionSelectionGatewayTest {
     override val lineCount = 1L
     override val history: DocumentHistory get() = error("History is not used by this test")
     override val isDirty = false
-    override val canUndo = false
-    override val canRedo = false
+    var undoAvailable = false
+    var redoAvailable = false
+    var undoCalls = 0
+    var redoCalls = 0
+    override val canUndo: Boolean get() = undoAvailable
+    override val canRedo: Boolean get() = redoAvailable
+
+    override suspend fun undo(): com.zerostudio.idea.editor.api.document.HistoryOperationResult {
+      undoCalls++
+      if (!undoAvailable) return com.zerostudio.idea.editor.api.document.HistoryOperationResult.Unavailable(version)
+      undoAvailable = false
+      return com.zerostudio.idea.editor.api.document.HistoryOperationResult.Applied(version)
+    }
+
+    override suspend fun redo(): com.zerostudio.idea.editor.api.document.HistoryOperationResult {
+      redoCalls++
+      if (!redoAvailable) return com.zerostudio.idea.editor.api.document.HistoryOperationResult.Unavailable(version)
+      redoAvailable = false
+      return com.zerostudio.idea.editor.api.document.HistoryOperationResult.Applied(version)
+    }
 
     override fun snapshot(): DocumentSnapshot = FakeSnapshot(
       documentId = id,
