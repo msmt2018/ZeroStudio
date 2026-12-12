@@ -1,6 +1,7 @@
 package com.zerostudio.idea.actions.compose.host
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
@@ -24,6 +25,7 @@ import com.zerostudio.idea.actions.core.tree.ActionTreeSnapshot
 import com.zerostudio.idea.actions.core.tree.ResolvedActionTreeNode
 import java.util.ArrayDeque
 import kotlinx.coroutines.CancellationException
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Binds one resolved ActionTree to an explicit host-owned runtime and task owner.
@@ -58,6 +60,10 @@ fun ComposeActionHost(
 ) {
     val registrySnapshot by runtime.actionSnapshots.collectAsState()
     var retryGeneration by remember(runtime) { mutableLongStateOf(0L) }
+    val hostActive = remember(runtime, owner) { AtomicBoolean(true) }
+    DisposableEffect(hostActive) {
+        onDispose { hostActive.set(false) }
+    }
 
     val currentContext = rememberUpdatedState(context)
     val currentTree = rememberUpdatedState(tree)
@@ -95,6 +101,7 @@ fun ComposeActionHost(
             value = ComposeActionHostState.Ready(
                 definition = tree,
                 snapshot = runtime.resolveTree(tree, context),
+                resolutionGeneration = retryGeneration,
             )
         } catch (cancelled: CancellationException) {
             throw cancelled
@@ -116,9 +123,16 @@ fun ComposeActionHost(
             val activeRegistry = currentRegistrySnapshot.value
 
             when {
+                !hostActive.get() -> ActionDispatchResult.Rejected(
+                    "The action host is no longer active",
+                )
                 ready == null -> ActionDispatchResult.Rejected(
                     "The action tree is not ready",
                 )
+                ready.resolutionGeneration != retryGeneration ->
+                    ActionDispatchResult.Rejected(
+                        "The action tree has been invalidated and is being resolved again",
+                    )
                 ready.definition != currentTree.value ||
                     ready.snapshot.treeId != currentTree.value.id ||
                     ready.snapshot.treeRevision != currentTree.value.revision ->
@@ -161,8 +175,12 @@ fun ComposeActionHost(
         }
     }
 
-    val retry = remember(runtime) {
-        { retryGeneration = Math.incrementExact(retryGeneration) }
+    val retry = remember(runtime, owner) {
+        {
+            if (hostActive.get()) {
+                retryGeneration = Math.incrementExact(retryGeneration)
+            }
+        }
     }
 
     val scope = remember(state, invokeAction, retry) {
