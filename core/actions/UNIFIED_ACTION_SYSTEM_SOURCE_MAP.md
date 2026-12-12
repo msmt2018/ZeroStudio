@@ -148,6 +148,9 @@ core/actions/compose/
     ├── main/kotlin/com/zerostudio/idea/actions/compose/
     │   ├── ActionIconContent.kt
     │   ├── ActionInvoker.kt
+    │   ├── host/
+    │   │   ├── ComposeActionHost.kt
+    │   │   └── ComposeActionHostState.kt
     │   ├── keyboard/
     │   │   ├── AndroidShortcutKeyMapper.kt
     │   │   ├── ActionShortcutHandler.kt
@@ -180,7 +183,9 @@ core/actions/compose/
         ├── ActionDropdownMenuTest.kt
         ├── ActionMenuTemplateTest.kt
         ├── ActionIconContentRegistryTest.kt
-        └── templates/panels/TaskProgressPanelTest.kt
+        ├── templates/panels/TaskProgressPanelTest.kt
+        ├── host/
+        │   └── ComposeActionHostTest.kt
         └── keyboard/
             ├── AndroidShortcutKeyMapperTest.kt
             └── ActionShortcutHandlerTest.kt
@@ -193,6 +198,8 @@ core/actions/compose/
 | `ActionIconContentRegistry.kt` | copy-on-write resolver snapshot、duplicate rejection、generation-safe unregister、close 与 accessible fallback | 已写入，待 Android 编译和 instrumentation 验证 |
 | `ActionIconContentRegistryTest.kt` | resolver dispatch、missing-route fallback、duplicate key、generation handle 幂等及动态注册/注销触发 Compose 重组 | 已写入，待 instrumentation 执行 |
 | `ActionInvoker.kt` | 显式 TaskOwner/Context/Policy/Parameters 到 ActionDispatcher 的入口 | 已写入，待生命周期集成验证 |
+| `host/ComposeActionHost.kt` | 生命周期中立的 Compose Host binding；按 tree/context/registry/retry generation 解析；拒绝过期快照与不可交互动作；禁止在 Host dispose 后再次派发 | Run #475 编译通过；instrumentation 尚未设备执行 |
+| `host/ComposeActionHostState.kt` | Loading/Ready/Failed 状态；Ready 固定 tree definition 与 resolution generation；Failed 不保留 Throwable | Run #475 编译通过 |
 | `keyboard/AndroidShortcutKeyMapper.kt` | Android KeyEvent KeyDown 到 ShortcutStroke 的平台语义映射；AltGraph 归一化及已支持键集 | 已实现；mapper instrumentation source 已创建，CI 待验 |
 | `keyboard/ActionShortcutHandler.kt` | Compose Preview key capture、active scope + immutable snapshot resolution、sequence timeout、Deferred fallback、ActionId callback；不直接调用 Handler | 已实现；Host instrumentation source 已创建，CI 待验 |
 | `keyboard/ActionShortcutInvoker.kt` | 将 ActionId callback 通过 host-provided definition resolver 接入 ActionInvoker.invoke(..., SHORTCUT)；对 lookup miss 与 dispatch exception 显式回调 | 已实现；Editor Host composition root 尚需提供实际 Registry resolver/callback wiring |
@@ -223,6 +230,7 @@ core/actions/compose/
 | `templates/panels/TaskProgressPanel.kt` | 基于 ActionTaskRegistry/StateFlow 的任务面板；支持 Owner 过滤、活动/终态排序、进度、协作取消、结果摘要和宿主详情 slot；任务生命周期仍由 ActionTaskOwner 管理 | 已实现；instrumentation 源码已添加，待 CI 验证 |
 | `templates/panels/TaskProgressPanelTest.kt` | 真实 Dispatcher 任务的空状态、Owner 隔离、终态过滤和用户取消测试 | 测试源码已写入，待 CI 执行 |
 | `ActionListItemTest.kt` | 点击、禁用、选中语义测试 | 已写入，待 instrumentation 执行 |
+| `host/ComposeActionHostTest.kt` | 验证 Runtime/Provider/Dispatcher 实际派发、retry 期间旧快照拒绝、Host dispose 后拒绝新派发且已提交任务继续完成 | Run #475 编译通过；未在设备执行 |
 
 验证工作流现包含 `:core:actions:compose:assembleDebug` 和 `:core:actions:compose:compileDebugAndroidTestKotlin`；工作流通过前不得标记该模块编译或 UI 测试已验收。
 
@@ -640,9 +648,9 @@ ActionTreeDefinition ----------> ActionTreeResolver
 
 | 文件 | 职责 | 当前状态 |
 |---|---|---|
-| `compose/src/main/.../host/ComposeActionHostState.kt` | 对外提供 Loading/Ready/Failed 不可变状态；Failed 仅保存诊断消息与异常类型，不在 Compose State 中保留 Throwable | 已实现，待 Android 编译与 instrumentation 验证 |
-| `compose/src/main/.../host/ComposeActionHost.kt` | 连接 ActionRuntime、ActionTaskOwner、ActionContext、ActionTreeDefinition、ActionInvoker；按 tree/context/registry revision 解析；拒绝过期树、不可见/禁用/不在当前树中的 Action；显式重试与异常回调 | 已实现，待 Android 编译与 instrumentation 验证 |
-| `compose/src/androidTest/.../host/ComposeActionHostTest.kt` | 使用真实 ActionRuntime/Provider/Dispatcher 验证树解析后由显式 Owner 执行动作 | 测试源码已添加，待 CI 执行 |
+| `core/actions/compose/src/main/kotlin/com/zerostudio/idea/actions/compose/host/ComposeActionHostState.kt` | Loading/Ready/Failed 状态；Ready 固定 tree definition 与 retry generation；Failed 不保留 Throwable | Run #475 编译通过 |
+| `core/actions/compose/src/main/kotlin/com/zerostudio/idea/actions/compose/host/ComposeActionHost.kt` | 连接 ActionRuntime、ActionTaskOwner、ActionContext、ActionTreeDefinition、ActionInvoker；按 tree/context/registry/retry generation 解析；拒绝过期树、不可交互动作和 dispose 后派发 | Run #475 编译通过 |
+| `core/actions/compose/src/androidTest/kotlin/com/zerostudio/idea/actions/compose/host/ComposeActionHostTest.kt` | 使用真实 Runtime/Provider/Dispatcher 验证派发、retry 失效、Owner 任务跨 Composition dispose 完成 | Run #475 编译通过；未在设备执行 |
 
 **生命周期边界：** ComposeActionHost 不创建或关闭 ActionRuntime/ActionTaskOwner。离开 Composition 只取消本组件尚未完成的树解析，不会取消已经交给外部 Owner 的任务。Application/Project/Editor/Screen 宿主必须负责创建与关闭对应 Owner。
 
@@ -656,3 +664,37 @@ ActionTreeDefinition ----------> ActionTreeResolver
 - 持续分支已将存在性断言改为受支持的显示语义断言，并通过 `onAllNodesWithText(...).fetchSemanticsNodes()` 验证缺失节点；KeyEvent 测试改用明确的 Long downTime/eventTime 构造参数。PR #632 head `973257953b1d7438e772a57e964c2e1e7325cdc0` 的 Actions Core Validation Run #469（Run ID `48955098485`）已成功：Core JVM verification、Compose Renderer assemble 与 Android Test Kotlin source compilation 全部成功。instrumentation 测试只完成源码编译，尚未在设备上执行。
 - 同一 main 提交的 Build Android APK Run #3492 中，APK build job 在 `apt-get update` 读取 Microsoft Ubuntu 源时收到 HTTP 403，尚未进入 Gradle APK 编译；tests job 在原生测试依赖构建步骤运行中。此环境失败不能归因于 Actions 源码，也不能作为构建成功证据。
 - 新增的 ComposeActionHost instrumentation 测试源码已由 Run #469 编译，但尚未在设备上执行。PR #632 head 对应 Build Android APK Run #3494（Run ID `48955098597`）目前 pending。Phase 7/8 均未验收；Phase 9 Legacy Retirement 未开始。
+
+
+## 13. Legacy API 清理与调用图审计（基线 main `5bc52749c81eeb50badbc240b18204a5a50c38e9`）
+
+### 13.1 已删除的重复身份源码
+
+以下 6 个位于 aggregate 旧模块 `core/actions/src/main/java/.../actions/core/` 的重复身份类型，与新 `:core:actions:core` 的 `model` 类型并存，且 GitHub 全仓代码搜索未发现外部调用；原唯一测试只验证这些旧副本，已一并删除：
+
+- `core/actions/src/main/java/com/zerostudio/idea/actions/core/context/ActionContextId.kt`
+- `core/actions/src/main/java/com/zerostudio/idea/actions/core/context/ActionRevision.kt`
+- `core/actions/src/main/java/com/zerostudio/idea/actions/core/identity/ActionId.kt`
+- `core/actions/src/main/java/com/zerostudio/idea/actions/core/identity/ActionGroupId.kt`
+- `core/actions/src/main/java/com/zerostudio/idea/actions/core/identity/ActionProviderId.kt`
+- `core/actions/src/main/java/com/zerostudio/idea/actions/core/identity/ActionTaskId.kt`
+- 对应旧测试 `core/actions/src/test/java/com/zerostudio/idea/actions/core/identity/ActionIdentityTest.kt`
+
+这些不是兼容层，也没有保留包装类；canonical identity 类型只保留在新 Core 模块。
+
+### 13.2 Legacy 调用图搜索基线
+
+基于 main 基线的 GitHub code search，后续迁移必须覆盖实际调用方，而不是只重写 core API：
+
+- `execAction(`：94 个仓库命中，其中 85 个位于 `core/app/src/main/java/com/zerostudio/idea/actions/`。目录分布：`filetree` 23、`editor` 13、`menu` 13、`etc` 13、`code` 10、`file` 3、`build` 3、`sidebar` 3、`cursor` 2、`text` 2。
+- `ActionsRegistry.getInstance`：5 个调用点；包含 `ActionMenuUtils`、`EditorSidebarActions`、`EditorActivityActions`、`FileTreeActionHandler` 与 Markdown preview 注册路径。
+- `ActionData(`：10 个命中，集中于 `ActionMenuUtils`、`EditorSidebarActions`、`FileTreeActionHandler`、`EditorHandlerActivity`。
+- `ActionItem`：55 个仓库命中，48 个位于 app/actions 与旧核心调用路径。
+- 旧 aggregate API 源码仍有 12 个文件：`ActionData.java`、`ActionItem.kt`、`ActionMenu.kt`、`ActionStyle.kt`、`ActionsRegistry.kt`、`EditorActionItem.kt`、`SidebarActionItem.kt`、`FillMenuParams.kt`、`OnActionClickListener.kt`、`actionUtils.kt`、`internal/DefaultActionsRegistry.kt`、`locations/CodeActionsMenu.kt`。
+
+### 13.3 直接迁移规则与前置条件
+
+- 不得建立 `ActionItemAdapter`、`ActionDataAdapter`、旧 `ActionsRegistry` Facade 或双写注册机制。
+- 先完成新 Editor Host composition root，再按 Editor/Text/Selection、Code Actions、Menu、File Tree/Git、Build、Preview、Sidebar/Navigation 分域迁移 Provider/Handler/Tree/Context 与实际 UI 调用方。
+- 当前 `editor-core/editor-core` 只有 `EditorLineIndex`、`SoraCodeEditor`、`SoraCodeEditorState` 等过渡渲染源码；`editor-api` 有 `EditorSession` / `EditorFacade` / `EditorEngine` 契约，但全仓尚未找到生产级 `EditorSession` 实现。不得以旧 `EditorHandlerActivity` 或旧 `editor/impl` 作为新 Host 兼容层。该缺口必须先由 Editor Host 实现解决。
+- 每个域的调用方完成迁移、行为回归通过后，删除对应旧 Action 类；所有旧 API 引用清零后再删除本节列出的 12 个 aggregate API 文件及旧 Android Navigation/Sora 依赖。
