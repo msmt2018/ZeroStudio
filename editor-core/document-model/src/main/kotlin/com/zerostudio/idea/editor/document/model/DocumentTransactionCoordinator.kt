@@ -25,7 +25,7 @@ import kotlin.concurrent.withLock
  * publish events while holding its transaction lock; the owner publishes the returned committed
  * EditResult through DocumentChangePublisher after apply() returns.
  */
-class DocumentTransactionCoordinator(
+internal class DocumentTransactionCoordinator(
   private val documentId: DocumentId,
   private val storage: PieceTreeDocumentBuffer,
   initialGeneration: Long = 0L,
