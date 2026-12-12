@@ -35,14 +35,14 @@
 | 阶段 | 当前状态 | 完成/未完成边界 |
 |---|---|---|
 | Phase 0 — Baseline | **未验收** | 当前 main 尚未提供可复现的完整构建基线、全仓旧 API 调用图和基线性能数据。 |
-| Phase 1 — Core Contracts | **源码已实现；验收未完成** | Kotlin/JVM 契约与测试源码已提交；必须以当前 HEAD 的 JVM 测试、API 与依赖边界审查结果验收。 |
-| Phase 2 — Registry/Provider | **源码已实现；验收未完成** | Registry、Snapshot、Provider 生命周期与并发测试源码已提交；并发/卸载压力与泄漏验证未完成。 |
-| Phase 3 — Execution Engine | **源码已实现；验收未完成** | Dispatcher、Task Owner、策略、取消/超时和容量控制已实现；持久化恢复、公平性压力和全量运行验证未完成。 |
-| Phase 4 — Action Tree | **源码已实现；验收未完成** | Tree/Resolver/DynamicGroup 与测试源码已提交；当前 CI 测试、边界压力和真实 Feature 集成未完成。 |
+| Phase 1 — Core Contracts | **Core JVM 验证通过；阶段验收未完成** | Actions Core Validation #383 的 `cleanTest`、`test`、`check` 通过；API 稳定性、依赖边界和完整主线回归仍需持续核验。 |
+| Phase 2 — Registry/Provider | **Core JVM 验证通过；压力验收未完成** | Registry、Snapshot、Provider 生命周期测试包含在 #383 Core JVM 成功步骤内；高并发注册/卸载压力、泄漏与长期运行验证仍未完成。 |
+| Phase 3 — Execution Engine | **Core JVM 验证通过；硬化验收未完成** | Dispatcher、Task Owner、策略、取消/超时和容量控制测试包含在 #383 Core JVM 成功步骤内；持久化恢复、公平性压力和长时压力验证仍未完成。 |
+| Phase 4 — Action Tree | **Core JVM 验证通过；集成验收未完成** | Tree/Resolver/DynamicGroup 测试包含在 #383 Core JVM 成功步骤内；边界压力和真实 Feature 页面集成仍未完成。 |
 | Phase 5 — Navigation | **Core 契约已实现；Host 迁移未完成** | Destination/Registry/ScreenNavigator 等 JVM Core 已存在；Activity/Fragment/View/Compose/Dialog/Sheet Host adapters、实际页面迁移与恢复回归未完成。 |
 | Phase 6 — Presentation Tokens | **Token Core 已实现；完整验收未完成** | Renderer-neutral Material 3 tokens/resolver 已存在；主题/样式覆盖与各窗口、RTL、fontScale、高对比验证未完成。 |
-| Phase 7 — Compose Renderer | **基础组件、9 个菜单模板与 1 个任务进度面板模板已实现；阶段未完成** | 已有 Theme、Toolbar、Dropdown、Selection Toolbar、Rail、Palette、Dialog、BottomSheet、Material/Action/Template Catalog；Standard Dropdown、Grouped Menu、Checkbox Menu、Radio Menu、Nested Menu、IconText Menu，以及 Editor/File Tree/Tab 三种目标上下文菜单模板已有正式入口和 instrumentation 测试源码；IconText 读取 Core Shortcut 契约并按平台格式化主快捷键。其余面板/表单/状态模板、Gallery、Drawer、平台键事件到 ActionDispatcher 的宿主分派、Tooltip/Progress 独立控件和完整 UI/无障碍验收仍未完成。 |
-| Phase 8 — Feature Migration | **业务迁移未开始验收** | Core Editor Clipboard Provider 源码存在，但没有接入当前有效 Editor Host；历史 Editor Host 已废弃并排除在开发范围外。旧 Actions 调用链仍待迁移，其他 Feature Provider 尚未迁移。 |
+| Phase 7 — Compose Renderer | **组件与模板源码已实现；当前 CI 编译失败，阶段未验收** | 已有 Theme、Toolbar、Dropdown、Selection Toolbar、Rail、Palette、Dialog、BottomSheet、Material/Action/Template Catalog；9 个菜单模板与 `TaskProgressPanel` 有正式入口和 instrumentation 测试源码。#383 的 Core JVM 验证通过，但 Compose Android Test Kotlin 编译失败：`TaskProgressPanelTest.kt` 引用的 `assertDoesNotExist` 无法解析。Drawer、其余模板族、Gallery、平台键事件到 ActionDispatcher 的宿主分派、Tooltip/Progress 独立控件及完整 UI/无障碍验收仍未完成。 |
+| Phase 8 — Feature Migration | **Editor Clipboard 已接入 Runtime；页面消费与旧调用链迁移未验收** | `editor/impl` 当前存在 `EditorActionRuntime`，由 `IDEEditor.initEditor()` 创建并在 `release()` 关闭；Runtime 注册 `EditorTextClipboardActionProvider` 并解析 Clipboard ActionTree。但当前仓库搜索未发现 `clipboardActions` 的 Compose 订阅者或 Runtime invoker 的业务调用点；`EditorSelectionActionProvider` 尚未注册。旧 `EditorActionsMenu` 与旧 Actions API 仍存在。 |
 | Phase 9 — Legacy Retirement | **未开始** | 旧 ActionItem/ActionData/ActionsRegistry/Menu 及调用方仍存在；不得标记完成。 |
 | Phase 10 — Hardening | **未开始** | 尚无可复现的完整压力、恢复、内存、设备与性能基准报告。 |
 
@@ -326,8 +326,8 @@ Core 中现有 `EditorTextClipboardActionProvider`（Copy/Cut/Paste）和本轮�
 
 - **Phase 5 Navigation：** DestinationDefinition/Registry、typed argument schema、Host Registry、ScreenEntry、NavigationSnapshot、ScreenNavigator、SINGLE_TOP/SINGLE_INSTANCE/REPLACE_TOP、popTo、事务回滚和恢复契约已有 Core 源码；Activity/Fragment/View/Compose/Dialog/BottomSheet/External Host adapters 与真实页面迁移仍未完成。
 - **Phase 6 Presentation Tokens：** renderer-neutral Material 3 语义颜色、布局/触控尺寸、Typography、Shape、Motion/Reduced Motion，以及 Default → Surface → Component Kind → Action Override 解析已有源码；完整 token 消费验证、主题覆盖矩阵与视觉验收仍未完成。
-- **Phase 7 Compose Renderer：** Renderer 基础组件、Material/Action Component Catalog 和 34 项模板元数据已实现；其中 9 个菜单模板（6 个 Dropdown、3 个目标上下文菜单）和 `view.task.progress` 任务进度面板共 10 项有正式 Composable 入口，状态为 `IMPLEMENTED` / `TEST_SOURCE_PRESENT`，不代表 CI 已验证。其余 24 项仍为 `PLANNED`；其他面板/表单/状态模板、Gallery、Navigation Drawer、平台键事件到 ActionDispatcher 的宿主分派、Tooltip/Progress 独立控件、完整 UI instrumentation 与 CI 验收仍未完成。
-- **Phase 8 Feature Migration：** Core Editor Clipboard Provider 仅有 Core 层源码；没有当前有效 Editor Host 接入，业务迁移未验收。历史 Editor Host 已废弃并排除在开发范围外。File/Project/Build/Terminal/Debugger/Git 等 Provider 也尚未迁移。
+- **Phase 7 Compose Renderer：** Renderer 基础组件、Material/Action Component Catalog 和模板元数据已实现；9 个菜单模板与 `view.task.progress` 有正式 Composable 入口及 instrumentation 测试源码。Actions Core Validation #383 的 Core JVM 步骤通过，但 Compose Android Test Kotlin 编译失败（`TaskProgressPanelTest.kt` unresolved reference `assertDoesNotExist`），因此 UI tests 尚未执行，Phase 7 不验收。其余模板、Gallery、Navigation Drawer、平台键事件宿主分派、Tooltip/Progress 独立控件和完整无障碍/窗口验证仍未完成。
+- **Phase 8 Feature Migration：** `editor/impl` 的 `EditorActionRuntime` 已接入 Clipboard Provider，但目前未发现 Compose 页面订阅其 StateFlow 或业务调用 invoker；Selection Provider 未注册；旧 `EditorActionsMenu` 和旧 Actions 调用链仍存在。File/Project/Build/Terminal/Debugger/Git 等 Provider 尚未迁移。
 - **Phase 9 Legacy Retirement：** 尚未开始；旧 API 与旧 UI 调用链仍存在。
 - **Phase 10 Hardening：** 尚未开始；完整压力、恢复、内存、性能与设备验证尚无报告。
 
@@ -342,7 +342,7 @@ Core 中现有 `EditorTextClipboardActionProvider`（Copy/Cut/Paste）和本轮�
 3. 依赖 `:core:actions` 的 Android 编译。
 4. App Debug/Release 构建和 R8 检查。
 
-PR #600 已合并，当前验收必须针对 `main` 最新提交。文档位于 `core/actions/**`，文档提交本身也会改变 HEAD；因此不得固定复用旧 Run ID 或 PR 期间的状态。当前主线提交尚未取得可确认的 Actions Core Validation、Compose Android 编译和 APK 构建成功结果；在查询到对应提交的 Run/Job/Step 并取得成功结论前，相关项目继续标记为未验收。
+PR #600、#612、#618、#619 已合并。当前可确认的最新 Actions Core Validation 证据为 #383（merge commit `170c0cd5bfb203c3b1b6d94db58b1a1a4c43ebc2`）：`:core:actions:core:cleanTest`、`:core:actions:core:test`、`:core:actions:core:check` 成功；Compose Android 主源码/Android Test Kotlin 编译步骤失败，错误为 `TaskProgressPanelTest.kt` unresolved reference `assertDoesNotExist`。该 Run 不是当前文档更新后的 HEAD 验证，不能据此宣称当前 HEAD 全部通过；文档更新提交后应重新检查对应 Workflow Run。
 
 ## 8. Material 3 Component Catalog、Templates 与 Showcase 交付
 
