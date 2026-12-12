@@ -1,6 +1,8 @@
 package com.zerostudio.idea.actions.compose.components
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Checkbox
@@ -13,6 +15,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateSetOf
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -28,6 +31,7 @@ import com.zerostudio.idea.actions.compose.ActionIconContent
 import com.zerostudio.idea.actions.compose.theme.actionStyle
 import com.zerostudio.idea.actions.compose.theme.toTextStyle
 import com.zerostudio.idea.actions.compose.theme.toComposeOverflow
+import com.zerostudio.idea.actions.core.model.ActionDefinition
 import com.zerostudio.idea.actions.core.model.ActionNodeId
 import com.zerostudio.idea.actions.core.model.ActionPresentationKind
 import com.zerostudio.idea.actions.core.model.ActionSurface
@@ -54,6 +58,7 @@ fun ActionDropdownMenu(
     surface: ActionSurface = ActionSurface.OVERFLOW_MENU,
     onLoadMore: ((ActionNodeId, DynamicGroupContinuation) -> Unit)? = null,
     dismissOnAction: Boolean = true,
+    shortcutLabel: ((ActionDefinition) -> String?)? = null,
     header: (@Composable ColumnScope.() -> Unit)? = null,
     footer: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
@@ -120,10 +125,13 @@ private fun MenuNodes(
                     val style = actionStyle(node.definition, surface)
                     val badge = node.state.badge
                     val presentation = node.definition.presentationKind
+                    val shortcutText = shortcutLabel?.invoke(node.definition)?.takeIf(String::isNotBlank)
                     DropdownMenuItem(
                         modifier = Modifier.semantics {
-                            contentDescription = node.definition.accessibilityLabel
-                                ?: node.definition.title
+                            contentDescription = buildString {
+                                append(node.definition.accessibilityLabel ?: node.definition.title)
+                                shortcutText?.let { append(", shortcut ").append(it) }
+                            }
                             when (presentation) {
                                 ActionPresentationKind.CHECKBOX_MENU_ITEM -> {
                                     role = Role.Checkbox
@@ -170,33 +178,42 @@ private fun MenuNodes(
                                 )
                             }
                         } else null,
-                        trailingIcon = when {
-                            presentation == ActionPresentationKind.CHECKBOX_MENU_ITEM -> {
-                                {
-                                    Checkbox(
-                                        checked = node.state.checked,
-                                        onCheckedChange = null,
-                                        enabled = enabled,
-                                    )
+                        trailingIcon = if (
+                            presentation == ActionPresentationKind.CHECKBOX_MENU_ITEM ||
+                            presentation == ActionPresentationKind.RADIO_MENU_ITEM ||
+                            node.state.loading || !badge.isNullOrBlank() || shortcutText != null
+                        ) {
+                            {
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    when {
+                                        presentation == ActionPresentationKind.CHECKBOX_MENU_ITEM ->
+                                            Checkbox(
+                                                checked = node.state.checked,
+                                                onCheckedChange = null,
+                                                enabled = enabled,
+                                            )
+                                        presentation == ActionPresentationKind.RADIO_MENU_ITEM ->
+                                            RadioButton(
+                                                selected = node.state.checked,
+                                                onClick = null,
+                                                enabled = enabled,
+                                            )
+                                        node.state.loading -> androidx.compose.material3.CircularProgressIndicator()
+                                        !badge.isNullOrBlank() -> androidx.compose.material3.Badge { Text(badge) }
+                                    }
+                                    shortcutText?.let {
+                                        Text(
+                                            text = it,
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
                                 }
                             }
-                            presentation == ActionPresentationKind.RADIO_MENU_ITEM -> {
-                                {
-                                    RadioButton(
-                                        selected = node.state.checked,
-                                        onClick = null,
-                                        enabled = enabled,
-                                    )
-                                }
-                            }
-                            node.state.loading -> {
-                                { androidx.compose.material3.CircularProgressIndicator() }
-                            }
-                            !badge.isNullOrBlank() -> {
-                                { androidx.compose.material3.Badge { Text(badge) } }
-                            }
-                            else -> null
-                        },
+                        } else null,
                     )
                 }
             }
