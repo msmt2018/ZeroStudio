@@ -1,6 +1,7 @@
 package com.zerostudio.idea.flow.event.core.subscription
 
 import com.zerostudio.idea.flow.event.core.api.Event
+import com.zerostudio.idea.flow.event.core.error.EventErrorHandler
 import com.zerostudio.idea.flow.event.core.model.EventEnvelope
 import kotlinx.coroutines.CoroutineStart
 
@@ -16,15 +17,17 @@ import kotlinx.coroutines.CoroutineStart
  * subscriber callback. [kotlinx.coroutines.CancellationException] is always rethrown and is never
  * reported as a subscriber failure. JVM [Error] instances are not intercepted.
  *
- * The failure callback itself is a terminal boundary: if it throws, the subscription terminates.
- * When it throws an ordinary exception, the original subscriber failure is attached as suppressed
- * context to the callback failure.
+ * [onFailure] is the compatibility callback and runs before [errorHandler]. Either reporting
+ * callback is a terminal boundary: if it throws, the subscription terminates. When a reporting
+ * callback throws an ordinary exception, the original subscriber failure is attached as
+ * suppressed context to the reporting exception.
  */
 public class SubscriptionOptions<T : Event>(
   public val start: CoroutineStart = CoroutineStart.DEFAULT,
   public val filter: suspend (EventEnvelope<T>) -> Boolean = { true },
   public val failurePolicy: SubscriptionFailurePolicy = SubscriptionFailurePolicy.CANCEL,
   public val onFailure: suspend (EventEnvelope<T>, Exception) -> Unit = { _, _ -> },
+  public val errorHandler: EventErrorHandler? = null,
 )
 
 /**
