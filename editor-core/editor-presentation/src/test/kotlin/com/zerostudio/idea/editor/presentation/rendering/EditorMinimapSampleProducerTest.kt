@@ -96,6 +96,21 @@ class EditorMinimapSampleProducerTest {
     ).produce(snapshot)
   }
 
+  @Test(expected = IllegalArgumentException::class)
+  fun rejectsAggregateSegmentOverflowBeforeConstructingTheModel() = runBlocking {
+    val snapshot = AsciiSnapshot(List(1_025) { "x" }.joinToString("\\n"))
+    val segments = List(EditorMinimapModel.MAX_SEGMENTS_PER_SAMPLE) { index ->
+      EditorMinimapSegment(index / 32f, (index + 1) / 32f, index)
+    }
+
+    EditorMinimapSampleProducer(
+      classifier = EditorMinimapLineClassifier { _, _, _ -> segments },
+      maxSamples = 1_025,
+      maxBytesPerSample = 1,
+      maxTotalReadBytes = 1_025,
+    ).produce(snapshot)
+  }
+
   @Test
   fun samplesTrailingEmptyLogicalLineAndKeepsSnapshotOwnershipWithCaller() = runBlocking {
     val snapshot = AsciiSnapshot("first\n")
