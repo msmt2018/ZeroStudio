@@ -136,20 +136,22 @@ core/actions/compose/
     │       ├── ActionCommandPalette.kt
     │       ├── ActionDialog.kt
     │       └── ActionBottomSheet.kt
-    │   └── templates/menu/
-    │       ├── ActionMenuTemplate.kt
-    │       ├── StandardDropdownMenu.kt
-    │       ├── GroupedMenu.kt
-    │       ├── CheckboxMenu.kt
-    │       ├── RadioMenu.kt
-    │       ├── IconTextMenu.kt
-    │       ├── RadioMenu.kt
-    │       └── NestedMenu.kt
+    │   ├── templates/menu/
+    │   │   ├── ActionMenuTemplate.kt
+    │   │   ├── StandardDropdownMenu.kt
+    │   │   ├── GroupedMenu.kt
+    │   │   ├── CheckboxMenu.kt
+    │   │   ├── RadioMenu.kt
+    │   │   ├── IconTextMenu.kt
+    │   │   └── NestedMenu.kt
+    │   └── templates/panels/
+    │       └── TaskProgressPanel.kt
     └── androidTest/kotlin/com/zerostudio/idea/actions/compose/
         ├── ActionListItemTest.kt
         ├── ActionDropdownMenuTest.kt
         ├── ActionMenuTemplateTest.kt
-        └── ActionIconContentRegistryTest.kt
+        ├── ActionIconContentRegistryTest.kt
+        └── templates/panels/TaskProgressPanelTest.kt
 ```
 
 | 文件 | 职责 | 状态 |
@@ -181,6 +183,8 @@ core/actions/compose/
 | `ActionCommandPaletteTest.kt` | 多词匹配 title/keywords 并排除非匹配项 | 测试源码已修正；当前 HEAD 的 Actions Core Validation 尚未完成，待最终编译与执行结果 |
 | `ActionDialog.kt` | Dialog 容器和 ConfirmationRequest 呈现 | 已写入，待 UI 验证 |
 | `ActionBottomSheet.kt` | 可 hoist SheetState 的 Material3 ModalBottomSheet 容器 | 已写入，待 UI 验证 |
+| `templates/panels/TaskProgressPanel.kt` | 基于 ActionTaskRegistry/StateFlow 的任务面板；支持 Owner 过滤、活动/终态排序、进度、协作取消、结果摘要和宿主详情 slot；任务生命周期仍由 ActionTaskOwner 管理 | 已实现；instrumentation 源码已添加，待 CI 验证 |
+| `templates/panels/TaskProgressPanelTest.kt` | 真实 Dispatcher 任务的空状态、Owner 隔离、终态过滤和用户取消测试 | 测试源码已写入，待 CI 执行 |
 | `ActionListItemTest.kt` | 点击、禁用、选中语义测试 | 已写入，待 instrumentation 执行 |
 
 验证工作流现包含 `:core:actions:compose:assembleDebug` 和 `:core:actions:compose:compileDebugAndroidTestKotlin`；工作流通过前不得标记该模块编译或 UI 测试已验收。
@@ -524,7 +528,7 @@ ActionTreeDefinition ----------> ActionTreeResolver
 - `catalog/ActionTemplateCatalog.kt`：标准模板元数据索引，覆盖规范文档 §5 的 16 个菜单模板和 18 个视图模板，共 34 项；支持 ID、类别、Surface、状态、验证等级和文本/依赖检索。
 - `catalog/ActionTemplateCatalogTest.kt`：目录完整性、状态真实性、查询、重复 ID、不可变性、参数约束和验证证据测试源码。
 
-**状态边界：** 34 项目录中，标准下拉、分组下拉、复选下拉、单选下拉、有界级联下拉和 IconText 下拉 6 项已有具体模板入口，标记为 `IMPLEMENTED` / `TEST_SOURCE_PRESENT`；其余 28 项仍为 `PLANNED`。`ActionMenuTemplate.kt` 提供共享渲染引擎，`ActionDropdownMenu.kt` 负责 Material3 组件呈现。Radio 已有独立模板入口并强制每个 ActionGroupId 恰好一个 checked 项；NestedMenu 已提供逐层 drill-down 导航、NodeId 路径、深度边界与 Back/Escape 返回；当前菜单呈现为一层面板并通过 Back row 恢复上级，而非同时弹出多个浮层。Core 已建立平台无关的 Shortcut/ShortcutScope 数据契约，并由 ActionDefinition 暴露有序快捷键备选项；IconText 显示优先级最高的快捷键。快捷键注册与冲突报告已由 ShortcutRegistry/ShortcutConflict 实现；平台键事件到 ActionDispatcher 的宿主分派仍未实现。Gallery、Drawer、独立 Shortcut/Tooltip/Progress 控件与完整无障碍/窗口矩阵仍未完成。目录不会实例化 Composable，不保存业务 Handler、回调或生命周期对象，也不会把依赖条目标记为已实现。
+**状态边界：** 34 项目录中，9 个菜单模板（6 个 Dropdown 模板及 Editor/File Tree/Tab 三种上下文菜单）和 1 个视图模板（Task Progress Panel）已有正式入口，共 10 项标记为 `IMPLEMENTED` / `TEST_SOURCE_PRESENT`；其余 24 项仍为 `PLANNED`。`ActionMenuTemplate.kt` 提供共享渲染引擎，`ActionDropdownMenu.kt` 负责 Material3 组件呈现。Radio 已有独立模板入口并强制每个 ActionGroupId 恰好一个 checked 项；NestedMenu 已提供逐层 drill-down 导航、NodeId 路径、深度边界与 Back/Escape 返回；当前菜单呈现为一层面板并通过 Back row 恢复上级，而非同时弹出多个浮层。Core 已建立平台无关的 Shortcut/ShortcutScope 数据契约，并由 ActionDefinition 暴露有序快捷键备选项；IconText 显示优先级最高的快捷键。快捷键注册与冲突报告已由 ShortcutRegistry/ShortcutConflict 实现；平台键事件到 ActionDispatcher 的宿主分派仍未实现。Gallery、Drawer、独立 Shortcut/Tooltip/Progress 控件与完整无障碍/窗口矩阵仍未完成。目录不会实例化 Composable，不保存业务 Handler、回调或生命周期对象，也不会把依赖条目标记为已实现。
 
 ### 8.2 构建基线修复
 
