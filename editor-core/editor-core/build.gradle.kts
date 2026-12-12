@@ -17,6 +17,7 @@ android {
 dependencies {
   api(project(":editor-core:editor-api"))
   api(project(":editor-core:editor-runtime"))
+  api(project(":core:actions:compose"))
   implementation(project(":editor-core:editor-presentation"))
   implementation(project(":editor-core:editor-tools"))
   implementation(project(":editor-core:editor-language"))
