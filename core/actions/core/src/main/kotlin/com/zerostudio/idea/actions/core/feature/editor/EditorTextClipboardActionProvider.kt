@@ -210,6 +210,7 @@ class EditorTextClipboardActionProvider(
   }
 
   private companion object {
+    val GROUP_ID = ActionGroupId("ide.editor.text.clipboard")
     val PROVIDER_ID = ActionProviderId("ide.editor.text.clipboard")
 
     fun definition(
