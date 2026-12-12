@@ -1,5 +1,6 @@
 package com.zerostudio.idea.editorcore.event
 
+import com.zerostudio.idea.editor.api.model.DocumentId
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -20,12 +21,14 @@ import java.util.concurrent.atomic.AtomicLong
  *
  * Events are not durable. With no subscribers, replay is zero and accepted events are discarded.
  * Overflow behavior is explicit and bounded by [extraBufferCapacity] and [onBufferOverflow].
+ * A publish already admitted before close races may complete; calls beginning after close are
+ * rejected. Existing collectors remain active and are caller-owned.
  */
 class EditorEventHub(
   extraBufferCapacity: Int = DEFAULT_BUFFER_CAPACITY,
   onBufferOverflow: BufferOverflow = BufferOverflow.SUSPEND,
   private val clockEpochMillis: () -> Long = System::currentTimeMillis,
-) : AutoCloseable {
+) : EditorEventBus {
 
   init {
     require(extraBufferCapacity > 0) { "extraBufferCapacity must be positive" }
@@ -40,35 +43,22 @@ class EditorEventHub(
     onBufferOverflow = onBufferOverflow,
   )
 
-  /** Hot, read-only broadcast stream. A collector receives only events emitted after collection. */
-  val events: SharedFlow<EditorEventEnvelope> = mutableEvents.asSharedFlow()
+  override val events: SharedFlow<EditorEventEnvelope> = mutableEvents.asSharedFlow()
 
-  /**
-   * Publishes an event, suspending when the configured buffer policy requires backpressure.
-   * Returns false if the hub was already closed. Cancellation is propagated unchanged.
-   */
-  suspend fun publish(event: EditorDomainEvent): Boolean {
+  override suspend fun publish(event: EditorDomainEvent): Boolean {
     if (closed.get()) return false
     val envelope = newEnvelope(event) ?: return false
     mutableEvents.emit(envelope)
     return true
   }
 
-  /**
-   * Attempts publication without suspending.
-   *
-   * False means the hub is closed or the configured SUSPEND policy cannot admit the event
-   * immediately. DROP_OLDEST/DROP_LATEST policies can accept while dropping an event; callers
-   * choosing those policies explicitly accept lossy delivery.
-   */
-  fun tryPublish(event: EditorDomainEvent): Boolean {
+  override fun tryPublish(event: EditorDomainEvent): Boolean {
     if (closed.get()) return false
     val envelope = newEnvelope(event) ?: return false
     return mutableEvents.tryEmit(envelope)
   }
 
-  /** A cold filtered stream scoped to one logical document identity. */
-  fun eventsFor(documentId: com.zerostudio.idea.editor.api.model.DocumentId): Flow<EditorEventEnvelope> =
+  override fun eventsFor(documentId: DocumentId): Flow<EditorEventEnvelope> =
     events.filter { it.event.documentId == documentId }
 
   private fun newEnvelope(event: EditorDomainEvent): EditorEventEnvelope? {
@@ -82,7 +72,6 @@ class EditorEventHub(
     return EditorEventEnvelope(next, timestamp, event)
   }
 
-  /** Prevents future publication. Existing collectors remain active and are caller-owned. */
   override fun close() {
     closed.set(true)
   }
