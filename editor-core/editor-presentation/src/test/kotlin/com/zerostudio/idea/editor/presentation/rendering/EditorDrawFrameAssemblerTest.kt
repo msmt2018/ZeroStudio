@@ -139,6 +139,21 @@ class EditorDrawFrameAssemblerTest {
   }
 
   @Test
+  fun rejectsGlyphRangesThatEscapeTheirOwningVisualRow() {
+    val snapshot = AsciiSnapshot("abcdef")
+    val layout = layout(
+      snapshot.version,
+      range(0, 6),
+      listOf(row(0, 0, 3, 0f, 20f, 15f, run(3, 6, 0f, 18f, 15f))),
+    )
+
+    assertThrows(IllegalArgumentException::class.java) {
+      runBlocking { assembler.assemble(snapshot, layout, style(), 5L) }
+    }
+    assertTrue(snapshot.readRanges.isEmpty())
+  }
+
+  @Test
   fun rejectsIncompleteSnapshotReadsInsteadOfPublishingPartialGlyphText() {
     val snapshot = AsciiSnapshot("abc", truncateReads = true)
     val layout = layout(
