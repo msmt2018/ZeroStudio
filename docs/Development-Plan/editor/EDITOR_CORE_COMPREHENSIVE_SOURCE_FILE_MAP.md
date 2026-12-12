@@ -744,10 +744,16 @@ Verified current source: `editor-core/editor-runtime/src/main/kotlin/com/zerostu
 NEW: DefaultEditorSession, EditorStateStore, EditorViewState, EditorStateReconciler, EditorNavigationHistory, EditorSessionRestorer; EditorCommandRegistry/Dispatcher/Context/TransactionExecutor/BuiltInEditingCommands; EditorInputRouter, ComposeTextInputAdapter, ImeCompositionController, HardwareKeyboardRouter, PointerSelectionController, MultiCaretInputController, SmartPairController, AutoIndentController, ClipboardController, DragDropController, AccessibilityInputAdapter; EditorNavigationController, EditorSelectionController, RectangularSelectionController, VirtualSpaceController, SmartHomeEndController, EditorActionRepeatController.
 Tests: IME ordered composition/stale session, key chords/repeat, multi-caret normalization/rebase, pointer device matrix, large clipboard, atomic command, Flow lifecycle/backpressure.
 
-### A6. editor-presentation — scaffold; target NEW
+### A6. editor-presentation — partial production implementation; remaining target NEW
 Layout: TextLayoutEngine, GlyphRunShaper, FontMetricsCache, GraphemeLayoutIndex, BidiResolver, TabStopCalculator, LineWrapEngine, LongLineLayoutSegmenter, VisualLineIndex, LayoutInvalidationPlanner, LayoutSnapshotCache, TextHitTester.
 Viewport: EditorViewportState, VisibleRangeCalculator, ScrollAnchor, ViewportScrollController, ViewportPrefetchPlanner, StickyScrollModel, MinimapViewportMapper, ViewportStateRestorer.
-Rendering: EditorDrawModel, EditorTextRenderer, EditorGutterRenderer, EditorSelectionRenderer, EditorDecorationRenderer, EditorWhitespaceRenderer, EditorMinimapRenderer, EditorErrorStripeRenderer, EditorInlineWidgetRenderer, EditorDrawScheduler.
+Rendering — initial production implementation on `feat/editor-renderer-core` (not yet merged to main):
+- EXISTING: `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorDrawModel.kt` — immutable visible-frame model; defensive collection snapshots; document version/range; viewport and gutter geometry; bounded 16 Ki UTF-16 glyph-run payload; marker and selection geometry.
+- EXISTING: `.../EditorTextRenderer.kt` — Compose TextMeasurer glyph rendering plus `EditorSurfaceRenderer` layer compositor (background → selection → gutter → text); clipping is viewport-bounded.
+- EXISTING: `.../EditorGutterRenderer.kt` — line-number and breakpoint/execution/diagnostic/warning/bookmark marker rendering.
+- EXISTING: `.../EditorDrawScheduler.kt` — thread-safe dirty-region coalescing, bounded rectangle count, full-frame escalation, generation and cancellation.
+- TEST SOURCE: `editor-core/editor-presentation/src/test/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorRendererCoreTest.kt` — immutable frame snapshot, glyph-run size bound, invalidation coalescing/overflow/cancel.
+- NEW: EditorSelectionRenderer, EditorDecorationRenderer, EditorWhitespaceRenderer, EditorMinimapRenderer, EditorErrorStripeRenderer, EditorInlineWidgetRenderer; keep each renderer consuming bounded frame/layout snapshots, never a full document buffer.
 Folding: FoldingProviderRegistry, FoldingSnapshotMerger, FoldingRegionTree, FoldingRegionNormalizer, FoldingStateReconciler, FoldingEditRebaser, FoldingVisibilityIndex, FoldingCommandController, FoldingPersistenceAdapter.
 Decoration: DecorationStore, DecorationRangeTransformer, DecorationMerger, VisibleDecorationQuery, DecorationInvalidationCoordinator; data contracts stay editor-api.
 UX: EditorStickyLinesController, EditorBreadcrumbModel, EditorErrorStripeModel, EditorAccessibilitySemantics, EditorParameterHintRenderer, EditorInlineCompletionRenderer, EditorCodeVisionRenderer.
