@@ -1,4 +1,4 @@
-> **分支开发同步（2026-12-12）**：`feat/flow-event-production` 当前 head `d6e54b9f7903b954d13b212eaef44b88fbef8987`，沿用 PR #631（Open/Draft），不创建新分支或 PR。Core Verification Run #48975845735 在前一 head `7c0ece0174b40f8a8b7834ffbe4b9e611e973b4e` 上完成并通过，覆盖 scoped fan-out 在挂起期间 bus close 的部分接纳结果。当前 head 新增并发 close 幂等性与 scoped partition/upstream 释放回归测试，等待该 head 的新 CI 验证；P1 Core 的并发压力、长时压力和性能基准仍未验收。
+> **分支开发同步（2026-12-12）**：`feat/flow-event-production` 当前 head `6fba2bb4c6c80ebf9002957826cd06e926492a92`，沿用 PR #631（Open/Draft），不创建新分支或 PR。Run #48975845735 在前一 head `7c0ece0174b40f8a8b7834ffbe4b9e611e973b4e` 上通过，验证 scoped fan-out 在背压挂起期间关闭总线时的部分接纳结果。Run #48977336294 在 head `7fcd4765ad227ab84b2d47df57232d855895ce30` 上因新增测试错误使用不存在的 `subscribeIn(subscriptionScope, mode, ...)` 重载而在 `compileTestKotlin` 失败；测试现已改用正式 `eventsScoped(...).collect` API，并新增并发 close 幂等性及资源释放断言，等待新 head CI。P1 Core 的并发压力、长时压力和性能基准仍未验收。
 
 > **主线审计同步（2026-12-12）**：当前 Editor Core 与仓库源码基线统一以 [MAIN_BRANCH_SOURCE_AUDIT_2026-12-12.md](../docs/Development-Plan/editor/MAIN_BRANCH_SOURCE_AUDIT_2026-12-12.md) 为准。该审计所记录的源代码基准为 `8a6ef752b95da1387a72390a54809f9dbc2ef4b5`；本次后续文档提交没有改动 Flow Event 生产源码。当前 `:flow-event:flow-event-core` 在 Git Tree 中有 43 个生产 Kotlin 文件、20 个测试 Kotlin 文件；旧 EventBus 三模块仍存在，旧事件迁移未完成。当前 `settings.gradle.kts` 仍有重复 `:flow-event:flow-event-core` include。Actions Core/Editor Core 验证 #844 仍在较早 SHA `45553273682ff50803efd12446d24bc37d466adf` 上运行，不能作为当前 main HEAD 的通过证据。下方旧 HEAD 与 run 编号保留为历史审计记录，不再代表最新主线。
 
@@ -846,7 +846,7 @@ Core 包含 `api`、`model`、`scope`、`stream`、`delivery`、`dispatch`、`su
 
 ### 13.5 下一步顺序
 
-1. Channel close/cancel 回归测试已按底层 Channel 语义修正并通过 Run #48969671041；scoped fan-out 在某一分区背压挂起期间关闭总线的部分接纳回归测试已通过 Run #48975845735。当前 head 新增并发 close 幂等性、全部 scoped partition/upstream 释放以及关闭后 publish/tryPublish 返回 CLOSED 的测试，等待新 head CI。
+1. Channel close/cancel 回归测试已按底层 Channel 语义修正并通过 Run #48969671041；scoped fan-out 在某一分区背压挂起期间关闭总线的部分接纳回归测试已通过 Run #48975845735。新增并发 close 幂等性、全部 scoped partition/upstream 释放以及关闭后 publish/tryPublish 返回 CLOSED 的测试；首轮因错误使用订阅扩展 API 导致测试编译失败，现已改为直接收集 eventsScoped Flow，修正提交等待新 head CI。
 2. 继续验证 InMemoryEventBus 并发 close、多分区 tryPublish 部分接纳、异常/取消竞态、长时压力和资源计数；任何失败继续在同一 `feat/flow-event-production` 分支修复，不创建第二个分支或 PR。
 3. 增加真实基准：吞吐、分配率、P50/P95/P99 延迟、取消延迟和不同订阅者/分区规模；没有实测结果不宣称性能提升。
 4. 完成 P0 本地全仓扫描、注解处理器/generated source 核验、生产者/订阅者逐调用点生命周期审查与构建基线。
