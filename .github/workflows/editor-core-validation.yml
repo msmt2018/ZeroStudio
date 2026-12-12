@@ -87,6 +87,7 @@ jobs:
             :editor-core:document-io:compileDebugKotlin \
             :editor-core:editor-runtime:compileDebugKotlin \
             :editor-core:editor-presentation:compileDebugKotlin \
+            :editor-core:editor-presentation:compileDebugAndroidTestKotlin \
             :editor-core:editor-tools:compileDebugKotlin \
             :editor-core:editor-language:compileDebugKotlin \
             :editor-core:editor-lsp:compileDebugKotlin \

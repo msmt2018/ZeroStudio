@@ -39,6 +39,7 @@ class ActionTaskRegistry(
   private val lock = Any()
   private val retained = LinkedHashMap<ActionTaskId, ActionTask>()
   private val active = LinkedHashMap<ActionExecutionKey, LinkedHashMap<ActionTaskId, ActionTask>>()
+  private var activeTaskCount = 0
   private val mutableTasks = MutableStateFlow<List<ActionTask>>(emptyList())
 
   init {
@@ -46,7 +47,7 @@ class ActionTaskRegistry(
     require(maxActiveTasks > 0)
   }
 
-  val activeCount: Int get() = synchronized(lock) { active.values.sumOf { it.size } }
+  val activeCount: Int get() = synchronized(lock) { activeTaskCount }
 
   /** A stable list of retained task handles; collect each task's state for live status updates. */
   val tasks: StateFlow<List<ActionTask>> = mutableTasks.asStateFlow()
@@ -95,7 +96,7 @@ class ActionTaskRegistry(
     }
 
     val replaced = if (policy == ActionConcurrencyPolicy.REPLACE) existing else emptyList()
-    val currentActiveCount = active.values.sumOf { it.size } - replaced.size
+    val currentActiveCount = activeTaskCount - replaced.size
     if (currentActiveCount >= maxActiveTasks) {
       return@synchronized ActionTaskAdmission.Reject(
         "Action task capacity reached ($maxActiveTasks active tasks)"
@@ -105,6 +106,7 @@ class ActionTaskRegistry(
     retained[task.taskId] = task
     if (replaced.isNotEmpty()) active.remove(key)
     active.getOrPut(key) { LinkedHashMap() }[task.taskId] = task
+    activeTaskCount = currentActiveCount + 1
     trimHistory()
     publish()
     ActionTaskAdmission.Start(Collections.unmodifiableList(replaced))
@@ -113,7 +115,10 @@ class ActionTaskRegistry(
   internal fun finish(task: ActionTask, key: ActionExecutionKey) {
     synchronized(lock) {
       active[key]?.let { running ->
-        running.remove(task.taskId)
+        if (running.remove(task.taskId) != null) {
+          activeTaskCount--
+          check(activeTaskCount >= 0) { "Active action task count cannot become negative" }
+        }
         if (running.isEmpty()) active.remove(key)
       }
       trimHistory()
