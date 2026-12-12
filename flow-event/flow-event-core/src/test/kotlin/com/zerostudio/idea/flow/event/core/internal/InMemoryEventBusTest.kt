@@ -472,6 +472,60 @@ class InMemoryEventBusTest {
     }
   }
 
+
+  @Test
+  fun tryPublishRejectsRuntimePayloadMismatchAcrossErasedGenericBoundary() = runBlocking {
+    data class OtherSignal(val value: String) : Event
+
+    val bus = InMemoryEventBus()
+    val scope = ScopeId("workspace:erased-payload")
+    val signalTopic = EventTopic.of<Signal>("test.erased-payload")
+    @Suppress("UNCHECKED_CAST")
+    val erasedTopic = signalTopic as EventTopic<Event>
+
+    try {
+      bus.tryPublish(erasedTopic, OtherSignal("wrong"), metadata(scope))
+      throw AssertionError("Expected runtime payload class mismatch to be rejected")
+    } catch (expected: IllegalArgumentException) {
+      assertTrue(expected.message.orEmpty().contains("does not match topic"))
+    }
+
+    assertEquals(0, bus.activePartitionCount())
+    bus.close()
+  }
+
+  @Test
+  fun closingBusUnblocksPublisherSuspendedByFullPartitionBuffer() = runBlocking {
+    val bus = InMemoryEventBus(BufferPolicy(capacity = 1))
+    val topic = EventTopic.of<Signal>("test.close-unblocks-publisher")
+    val scope = ScopeId("workspace:close-unblocks-publisher")
+    val received = CompletableDeferred<Unit>()
+    val collector = launch {
+      bus.events(topic, scope).collect {
+        received.complete(Unit)
+        awaitCancellation()
+      }
+    }
+    awaitSubscribers(bus, topic, scope)
+
+    bus.publish(topic, Signal(1), metadata(scope))
+    received.await()
+    bus.publish(topic, Signal(2), metadata(scope))
+    assertTrue(bus.publish(topic, Signal(3), metadata(scope)) is DeliveryResult.Accepted)
+
+    val blockedPublisher = async { bus.publish(topic, Signal(4), metadata(scope)) }
+    yield()
+    assertTrue(blockedPublisher.isActive)
+
+    bus.close()
+
+    assertEquals(
+      DeliveryResult.Rejected(RejectionReason.CLOSED),
+      withTimeout(2_000) { blockedPublisher.await() },
+    )
+    withTimeout(2_000) { collector.join() }
+  }
+
   private suspend fun awaitSubscribers(
     bus: InMemoryEventBus,
     topic: EventTopic<Signal>,
