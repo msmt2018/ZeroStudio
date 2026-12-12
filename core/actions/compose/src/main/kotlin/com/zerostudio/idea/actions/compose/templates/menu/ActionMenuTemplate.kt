@@ -7,6 +7,7 @@ import androidx.compose.ui.unit.DpOffset
 import com.zerostudio.idea.actions.compose.ActionIconContent
 import com.zerostudio.idea.actions.compose.components.ActionDropdownMenu
 import com.zerostudio.idea.actions.compose.catalog.ActionTemplateId
+import com.zerostudio.idea.actions.core.model.ActionDefinition
 import com.zerostudio.idea.actions.core.model.ActionNodeId
 import com.zerostudio.idea.actions.core.model.ActionPresentationKind
 import com.zerostudio.idea.actions.core.model.ActionSurface
@@ -82,6 +83,7 @@ fun ActionMenuTemplate(
     onLoadMore: ((ActionNodeId, DynamicGroupContinuation) -> Unit)? = null,
     header: (@Composable ColumnScope.() -> Unit)? = null,
     footer: (@Composable ColumnScope.() -> Unit)? = null,
+    shortcutLabel: ((ActionDefinition) -> String?)? = null,
 ) {
     validateActionMenuTemplate(kind, snapshot)
 
@@ -96,6 +98,7 @@ fun ActionMenuTemplate(
         surface = ActionSurface.DROPDOWN_MENU,
         onLoadMore = onLoadMore,
         dismissOnAction = kind.dismissOnAction,
+        shortcutLabel = shortcutLabel,
         header = header,
         footer = footer,
     )
