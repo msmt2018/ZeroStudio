@@ -165,8 +165,11 @@ private fun ActionMenuItemContent(
                     style = style.toTextStyle(),
                     maxLines = style.typography.maxLines,
                     overflow = style.typography.overflow.toComposeOverflow(),
-                    color = if (definition.destructive) MaterialTheme.colorScheme.error
-                    else MaterialTheme.colorScheme.onSurface,
+                    color = when {
+                        !enabled -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+                        definition.destructive -> MaterialTheme.colorScheme.error
+                        else -> MaterialTheme.colorScheme.onSurface
+                    },
                 )
                 val supporting = state.subtitle ?: definition.subtitle
                 if (!supporting.isNullOrBlank()) {
