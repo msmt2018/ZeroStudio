@@ -200,18 +200,18 @@ class DecorationStore(
       "Aggregate decoration capacity exceeded: $aggregateCount > $maxDecorations"
     }
 
-    val nextCoveredRanges = if (snapshot.computedRange == null) {
+    val wholeDocumentComplete = if (snapshot.computedRange == null) {
+      true
+    } else {
+      previous?.isWholeDocumentComplete == true
+    }
+    val nextCoveredRanges = if (snapshot.computedRange == null || wholeDocumentComplete) {
       emptyList()
     } else {
       val retained = previous?.coveredRanges.orEmpty().filterNot {
         intersects(it, snapshot.computedRange)
       }
       DecorationMerger.coalesceRanges(retained + snapshot.computedRange)
-    }
-    val wholeDocumentComplete = if (snapshot.computedRange == null) {
-      true
-    } else {
-      previous?.isWholeDocumentComplete == true
     }
     sources[snapshot.sourceId] = DecorationSourceState(
       sourceId = snapshot.sourceId,
