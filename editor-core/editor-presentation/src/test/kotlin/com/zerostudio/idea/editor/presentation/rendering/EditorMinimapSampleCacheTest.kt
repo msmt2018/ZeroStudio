@@ -70,6 +70,20 @@ class EditorMinimapSampleCacheTest {
     assertEquals(0, cache.snapshot(version)!!.samples.size)
   }
 
+  @Test(expected = IllegalArgumentException::class)
+  fun resetRejectsVersionRegression() {
+    val cache = EditorMinimapSampleCache(maxSamples = 8)
+    cache.reset(DocumentVersion(2), 1_000L)
+    cache.reset(DocumentVersion(1), 1_000L)
+  }
+
+  @Test(expected = IllegalArgumentException::class)
+  fun oneVersionCannotHaveTwoDifferentLineExtents() {
+    val cache = EditorMinimapSampleCache(maxSamples = 8)
+    cache.reset(DocumentVersion(2), 1_000L)
+    cache.reset(DocumentVersion(2), 1_001L)
+  }
+
   @Test
   fun resetOnNewDocumentVersionDropsAllPriorSamples() {
     val cache = EditorMinimapSampleCache(maxSamples = 8)
