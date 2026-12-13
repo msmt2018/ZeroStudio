@@ -98,6 +98,37 @@ class EditorRenderFramePipelineTest {
     )
   }
 
+
+  @Test
+  fun failedFrameBuildRequeuesDirtyWorkForTheCurrentSession() {
+    val requestedGenerations = mutableListOf<Long>()
+    val pipeline = EditorRenderFramePipeline(
+      requestFrame = { generation -> requestedGenerations.add(generation) },
+    )
+    val session = pipeline.attach(DocumentId("pipeline-document"))
+
+    try {
+      pipeline.renderNextFrame(session) { _, _ ->
+        throw IllegalStateException("temporary frame assembly failure")
+      }
+      throw AssertionError("Frame build failure must be propagated")
+    } catch (expected: IllegalStateException) {
+      assertEquals("temporary frame assembly failure", expected.message)
+    }
+
+    assertEquals("A failed frame must schedule one retry", 2, requestedGenerations.size)
+    assertTrue(requestedGenerations[1] > requestedGenerations[0])
+    assertNull(pipeline.snapshot(session))
+
+    val retry = pipeline.renderNextFrame(session) { invalidation, _ ->
+      frame(version = 1L, generation = invalidation.generation)
+    }
+    assertNotNull(retry)
+    assertTrue(retry!!.published)
+    assertEquals(requestedGenerations[1], retry.invalidationGeneration)
+    assertNull(pipeline.renderNextFrame(session) { _, _ -> error("Retry must consume pending work") })
+  }
+
   @Test(expected = IllegalArgumentException::class)
   fun frameMustCarryTheConsumedInvalidationGeneration() {
     val pipeline = EditorRenderFramePipeline(requestFrame = {})
