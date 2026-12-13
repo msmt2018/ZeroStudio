@@ -25,6 +25,7 @@ import com.zerostudio.idea.actions.core.model.ActionSurface
 import com.zerostudio.idea.actions.compose.ActionIconContent
 import com.zerostudio.idea.actions.core.model.ActionDefinition
 import com.zerostudio.idea.actions.compose.components.ActionMenuItem
+import com.zerostudio.idea.actions.compose.components.ActionSubmenuItem
 import com.zerostudio.idea.actions.core.tree.ActionTreeSnapshot
 import com.zerostudio.idea.actions.core.tree.DynamicGroupContinuation
 import com.zerostudio.idea.actions.core.tree.ResolvedActionTreeNode
