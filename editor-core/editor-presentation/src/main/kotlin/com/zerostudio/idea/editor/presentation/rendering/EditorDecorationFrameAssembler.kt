@@ -42,6 +42,12 @@ class EditorDecorationFrameAssembler(
     }
     require(layout.visibleRange.start.byteOffset >= 0L)
     require(layout.visibleRange.end.byteOffset >= layout.visibleRange.start.byteOffset)
+    require(layout.visualLines.all { line ->
+      line.documentRange.start.byteOffset >= layout.visibleRange.start.byteOffset &&
+        line.documentRange.end.byteOffset <= layout.visibleRange.end.byteOffset
+    }) {
+      "Every visual line must be contained in the layout's visible document range"
+    }
 
     val entries = visibleQuery.query(
       snapshot = decorations,
