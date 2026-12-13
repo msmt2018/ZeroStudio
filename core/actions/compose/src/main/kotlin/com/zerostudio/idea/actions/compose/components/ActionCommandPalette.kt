@@ -111,7 +111,7 @@ fun ActionCommandPalette(
             )
     }
     val normalizedQuery = query.trim().lowercase(Locale.ROOT)
-    val filtered = remember(actions, normalizedQuery, maxResults) {
+    val groupedResults = remember(actions, normalizedQuery, maxResults) {
         val matching = if (normalizedQuery.isEmpty()) {
             actions.asSequence()
         } else {
@@ -127,9 +127,14 @@ fun ActionCommandPalette(
                 terms.all { term -> searchable.contains(term) }
             }
         }
-        matching.take(maxResults).mapIndexed { index, entry -> entry.copy(resultIndex = index) }
+        var resultIndex = 0
+        matching.take(maxResults)
+            .groupBy(PaletteAction::groupPath)
+            .mapValues { (_, entries) ->
+                entries.map { entry -> entry.copy(resultIndex = resultIndex++) }
+            }
     }
-    val groupedResults = remember(filtered) { filtered.groupBy(PaletteAction::groupPath) }
+    val filtered = remember(groupedResults) { groupedResults.values.flatten() }
     LaunchedEffect(filtered) {
         selectedIndex = filtered.indexOfFirst { it.state.isInteractable }.takeIf { it >= 0 } ?: 0
     }
