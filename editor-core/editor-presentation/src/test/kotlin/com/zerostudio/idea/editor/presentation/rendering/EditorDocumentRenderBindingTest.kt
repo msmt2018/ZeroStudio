@@ -25,6 +25,7 @@ class EditorDocumentRenderBindingTest {
     val requests = mutableListOf<Long>()
     val pipeline = EditorRenderFramePipeline(requestFrame = { generation -> requests.add(generation) })
     val session = pipeline.attach(document.id)
+    renderInitialFrame(pipeline, session)
     requests.clear()
 
     val binding = EditorDocumentRenderBinding.bind(document.editorDocument, pipeline, session)
@@ -156,6 +157,32 @@ class EditorDocumentRenderBindingTest {
 
     assertTrue(failure is IllegalArgumentException)
     assertFalse(document.listenerRegistered)
+  }
+
+  private fun renderInitialFrame(
+    pipeline: EditorRenderFramePipeline,
+    session: EditorRenderSession,
+  ) {
+    val outcome = pipeline.renderNextFrame(session) { invalidation, _ ->
+      EditorDrawFrame(
+        documentId = session.documentId,
+        documentVersion = DocumentVersion(1L),
+        visibleRange = TextRange(TextOffset(0L), TextOffset(0L)),
+        viewportWidthPx = 320f,
+        viewportHeightPx = 640f,
+        gutterWidthPx = 48f,
+        backgroundArgb = 0xff101010.toInt(),
+        gutterBackgroundArgb = 0xff181818.toInt(),
+        lineNumberArgb = 0xffaaaaaa.toInt(),
+        gutterFontSizePx = 12f,
+        gutterHorizontalPaddingPx = 4f,
+        gutterMarkerRadiusPx = 3f,
+        gutterMarkerGapPx = 2f,
+        lines = emptyList(),
+        generation = invalidation.generation,
+      )
+    }
+    assertTrue(outcome?.published == true)
   }
 
   private class FakeDocument(
