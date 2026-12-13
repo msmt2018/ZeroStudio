@@ -7,6 +7,7 @@ import com.zerostudio.idea.flow.event.core.subscription.SubscriptionHandle
 import com.zerostudio.idea.flow.event.core.subscription.SubscriptionOptions
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.mapNotNull
+import kotlinx.coroutines.flow.map
 
 /**
  * Typed, domain-specific subscription surfaces over the shared EditorEventHub topic.
@@ -22,44 +23,101 @@ import kotlinx.coroutines.flow.mapNotNull
  */
 
 /** Committed text transactions for one document; payloads never contain inserted/deleted text. */
+fun EditorEventHub.textEventEnvelopesFor(
+  documentId: DocumentId,
+): Flow<EventEnvelope<EditorTextEvent.TransactionCommitted>> =
+  eventsFor(documentId).mapNotNull { envelope ->
+    if (envelope.payload is EditorTextEvent.TransactionCommitted) {
+      @Suppress("UNCHECKED_CAST")
+      envelope as EventEnvelope<EditorTextEvent.TransactionCommitted>
+    } else {
+      null
+    }
+  }
+
+/** Committed text transactions without envelope metadata, for simple consumers. */
 fun EditorEventHub.textEventsFor(
   documentId: DocumentId,
 ): Flow<EditorTextEvent.TransactionCommitted> =
-  eventsFor(documentId).mapNotNull { envelope ->
-    envelope.payload as? EditorTextEvent.TransactionCommitted
-  }
+  textEventEnvelopesFor(documentId).map { it.payload }
 
 /** Coarse committed document changes for consumers that do not need transaction receipts. */
+fun EditorEventHub.documentChangeEnvelopesFor(
+  documentId: DocumentId,
+): Flow<EventEnvelope<EditorDomainEvent.DocumentChanged>> =
+  eventsFor(documentId).mapNotNull { envelope ->
+    if (envelope.payload is EditorDomainEvent.DocumentChanged) {
+      @Suppress("UNCHECKED_CAST")
+      envelope as EventEnvelope<EditorDomainEvent.DocumentChanged>
+    } else {
+      null
+    }
+  }
+
 fun EditorEventHub.documentChangesFor(
   documentId: DocumentId,
 ): Flow<EditorDomainEvent.DocumentChanged> =
+  documentChangeEnvelopesFor(documentId).map { it.payload }
+
+/** Editor session lifecycle facts scoped to the logical document identity. */
+fun EditorEventHub.sessionLifecycleEventsFor(
+  documentId: DocumentId,
+): Flow<EditorDomainEvent.SessionLifecycle> =
   eventsFor(documentId).mapNotNull { envelope ->
-    envelope.payload as? EditorDomainEvent.DocumentChanged
+    envelope.payload as? EditorDomainEvent.SessionLifecycle
   }
 
 /** File/provider facts scoped to a workspace's resource tree. */
+fun EditorEventHub.fileEventEnvelopesForWorkspace(
+  workspaceId: String,
+): Flow<EventEnvelope<EditorFileEvent>> =
+  events(EditorEventScopes.workspace(workspaceId)).mapNotNull { envelope ->
+    if (envelope.payload is EditorFileEvent) {
+      @Suppress("UNCHECKED_CAST")
+      envelope as EventEnvelope<EditorFileEvent>
+    } else {
+      null
+    }
+  }
+
 fun EditorEventHub.fileEventsForWorkspace(
   workspaceId: String,
-): Flow<EditorFileEvent> =
-  events(EditorEventScopes.workspace(workspaceId)).mapNotNull { envelope ->
-    envelope.payload as? EditorFileEvent
-  }
+): Flow<EditorFileEvent> = fileEventEnvelopesForWorkspace(workspaceId).map { it.payload }
 
 /** File/provider facts scoped to one opaque file identity, never a raw path or URI. */
-fun EditorEventHub.fileEventsForFile(
+fun EditorEventHub.fileEventEnvelopesForFile(
   fileId: String,
-): Flow<EditorFileEvent> =
+): Flow<EventEnvelope<EditorFileEvent>> =
   events(EditorEventScopes.file(fileId)).mapNotNull { envelope ->
-    envelope.payload as? EditorFileEvent
+    if (envelope.payload is EditorFileEvent) {
+      @Suppress("UNCHECKED_CAST")
+      envelope as EventEnvelope<EditorFileEvent>
+    } else {
+      null
+    }
   }
 
+fun EditorEventHub.fileEventsForFile(
+  fileId: String,
+): Flow<EditorFileEvent> = fileEventEnvelopesForFile(fileId).map { it.payload }
+
 /** Android host lifecycle facts scoped to one opaque host identity. */
+fun EditorEventHub.hostLifecycleEventEnvelopesFor(
+  hostId: String,
+): Flow<EventEnvelope<AndroidHostLifecycleChanged>> =
+  events(EditorEventScopes.host(hostId)).mapNotNull { envelope ->
+    if (envelope.payload is AndroidHostLifecycleChanged) {
+      @Suppress("UNCHECKED_CAST")
+      envelope as EventEnvelope<AndroidHostLifecycleChanged>
+    } else {
+      null
+    }
+  }
+
 fun EditorEventHub.hostLifecycleEventsFor(
   hostId: String,
 ): Flow<AndroidHostLifecycleChanged> =
-  events(EditorEventScopes.host(hostId)).mapNotNull { envelope ->
-    envelope.payload as? AndroidHostLifecycleChanged
-  }
+  hostLifecycleEventEnvelopesFor(hostId).map { it.payload }
 
 /**
  * Managed text transaction subscription retaining Flow Event metadata for tracing/correlation.
