@@ -1220,3 +1220,19 @@ Catalogs now register all six component/template source and instrumentation path
 | `catalog/ActionComponentCatalog.kt` | Registers `action.feedback-glyph` with exact production/test source paths | Updated |
 
 This complements existing `ActionStatusIndicator`, `ActionMessageCard` and `ActionProgressIndicator` APIs; it does not duplicate their label/badge/progress roles. Glyph status is purely visual and must not be used as a substitute for authoritative ActionTask/ActionResult state. Source/test presence is not CI/device verification. Phase 7 remains unaccepted; Phase 8/9 migration and legacy retirement remain open.
+
+
+## 1.35 Feedback-aware message, status and menu renderers — PR #632 continuation (2026-12-14)
+
+| File | Responsibility | State |
+|---|---|---|
+| `compose/.../components/ActionMessageCard.kt` | Reworked severity-aware message surface with INLINE/COMPACT/BANNER/CARD treatments, semantic status descriptions, severity border/container colors and host-owned dismiss/follow-up intents | Updated |
+| `compose/.../templates/state/ActionStatusTemplate.kt` | Expanded operation status template with INLINE/COMPACT/BANNER/CARD/OUTLINED_CARD, all nine feedback states, determinate/indeterminate progress, LINEAR/CIRCULAR/RING/DOTS, percentage, host labels, details and cancellation intents | Updated |
+| `compose/.../components/ActionFeedbackMenuItem.kt` | New menu-row facade for STANDARD/STATUS/PROGRESS presentations; requires host-published status for STATUS and authoritative loading/progress state for PROGRESS; dispatch/cancel remain host-owned | Added |
+| `compose/src/androidTest/.../templates/state/ActionFeedbackTemplatesTest.kt` | Covers message severity/dismissal, custom palette, indeterminate dots, determinate ring/percentage, terminal-state independence and queued circular progress semantics | Expanded |
+| `compose/src/androidTest/.../ActionFeedbackMenuItemTest.kt` | Covers standard dispatch, explicit status rendering and progress/cancel intents | Added |
+| `catalog/ActionComponentCatalog.kt` | Registers `action.feedback-menu-item` with exact source/test paths and Material3 dependencies | Updated |
+
+The status template deliberately keeps task status independent from progress. A full progress value does not imply success; callers must publish the terminal status from the execution owner. Indeterminate progress is represented by `showProgress=true` and `progress=null`. Status color defaults are resolved by the shared feedback palette and can be overridden through `ActionFeedbackColors`; message/status renderers do not own execution lifecycle or automatic dismissal.
+
+Source/test inventory only. Exact-head CI, Android instrumentation execution, TalkBack, RTL, fontScale, adaptive-window and animation-interruption validation remain pending. Phase 7 is not accepted; Phase 8/9 migration and legacy retirement remain frozen.
