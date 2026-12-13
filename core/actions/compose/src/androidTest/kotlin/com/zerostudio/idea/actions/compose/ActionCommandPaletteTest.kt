@@ -7,6 +7,10 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.test.keyDown
+import androidx.compose.ui.test.keyUp
 import com.zerostudio.idea.actions.compose.templates.menu.CommandPaletteTemplate
 import com.zerostudio.idea.actions.core.model.ActionContextId
 import com.zerostudio.idea.actions.core.model.ActionDefinition
@@ -48,17 +52,25 @@ class ActionCommandPaletteTest {
             contextRevision = ActionRevision(1L),
             registryVersion = 1L,
             nodes = listOf(
-                ResolvedActionTreeNode.Action(
-                    id = ActionNodeId("copy.node"),
-                    definition = copy,
-                    state = ActionState(),
+                ResolvedActionTreeNode.Group(
+                    id = ActionNodeId("clipboard.group"),
+                    title = "Clipboard",
+                    enabled = true,
+                    children = listOf(
+                        ResolvedActionTreeNode.Action(
+                            id = ActionNodeId("copy.node"),
+                            definition = copy,
+                            state = ActionState(),
+                            order = 0,
+                        ),
+                        ResolvedActionTreeNode.Action(
+                            id = ActionNodeId("paste.node"),
+                            definition = paste,
+                            state = ActionState(),
+                            order = 1,
+                        ),
+                    ),
                     order = 0,
-                ),
-                ResolvedActionTreeNode.Action(
-                    id = ActionNodeId("paste.node"),
-                    definition = paste,
-                    state = ActionState(),
-                    order = 1,
                 ),
             ),
             failures = emptyList(),
@@ -81,6 +93,7 @@ class ActionCommandPaletteTest {
         composeRule.onNodeWithText("Find command").assertExists()
         composeRule.onNode(hasSetTextAction()).performTextInput("clipboard paste")
         composeRule.onNodeWithText("Paste").assertExists()
+        composeRule.onNodeWithText("Clipboard").assertExists()
         composeRule.onAllNodesWithText("Copy").assertCountEquals(0)
     }
 }
