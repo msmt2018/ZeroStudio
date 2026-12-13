@@ -197,6 +197,10 @@ class TaskProgressPanelTest {
                 }
             }
             composeRule.onNodeWithText("No background tasks").assertIsDisplayed()
+            composeRule.onNodeWithText("Overall task progress").assertIsDisplayed()
+            composeRule.onNodeWithText("0 active · 2 total").assertIsDisplayed()
+            composeRule.onNodeWithText("1 Completed · 1 Failed").assertIsDisplayed()
+            composeRule.onNodeWithText("Overall progress · 100%").assertIsDisplayed()
         } finally {
             firstOwner.close()
             secondOwner.close()
