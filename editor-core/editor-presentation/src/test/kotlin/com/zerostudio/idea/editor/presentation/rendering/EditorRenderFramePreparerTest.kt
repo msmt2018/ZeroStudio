@@ -2,9 +2,14 @@ package com.zerostudio.idea.editor.presentation.rendering
 
 import com.zerostudio.idea.editor.api.document.DocumentSnapshot
 import com.zerostudio.idea.editor.api.document.EditorDocument
+import com.zerostudio.idea.editor.api.features.DecorationKind
+import com.zerostudio.idea.editor.api.features.EditorDecoration
 import com.zerostudio.idea.editor.api.layout.EditorLayoutConstraints
 import com.zerostudio.idea.editor.api.layout.EditorLayoutEngine
 import com.zerostudio.idea.editor.api.layout.EditorLayoutSnapshot
+import com.zerostudio.idea.editor.api.layout.HitTestAffinity
+import com.zerostudio.idea.editor.api.layout.TextCaretStopLayout
+import com.zerostudio.idea.editor.api.layout.VisualLineLayout
 import com.zerostudio.idea.editor.presentation.layout.EditorViewportLayoutCoordinator
 import com.zerostudio.idea.editor.api.model.DocumentId
 import com.zerostudio.idea.editor.api.model.DocumentVersion
@@ -84,6 +89,91 @@ class EditorRenderFramePreparerTest {
     assertEquals(2, requested.size)
     assertTrue(snapshotState.closed)
     assertEquals(null, pipeline.snapshot(session))
+  }
+
+  @Test
+  fun obtainsVersionMatchedDecorationSnapshotAndPublishesDecoratedFrame() = runBlocking {
+    val documentId = DocumentId("frame-preparer-decoration")
+    val version = DocumentVersion(1L)
+    val snapshotState = FakeSnapshot(documentId, version, byteLength = 3L)
+    val document = fakeDocument(documentId, { version }, snapshotState.snapshot)
+    val layout = EditorLayoutSnapshot(
+      documentVersion = version,
+      visibleRange = TextRange(TextOffset(0L), TextOffset(3L)),
+      visualLines = listOf(
+        VisualLineLayout(
+          logicalLine = 0L,
+          fragmentIndex = 0,
+          documentRange = TextRange(TextOffset(0L), TextOffset(3L)),
+          topPx = 0f,
+          bottomPx = 24f,
+          baselinePx = 18f,
+          caretStops = listOf(
+            TextCaretStopLayout(TextOffset(0L), 48f, HitTestAffinity.AFTER),
+            TextCaretStopLayout(TextOffset(3L), 72f, HitTestAffinity.BEFORE),
+          ),
+        ),
+      ),
+      contentWidthPx = 72f,
+      contentHeightPx = 24f,
+      hasMoreAbove = false,
+      hasMoreBelow = false,
+    )
+    val store = DecorationStore(documentId, version).apply {
+      replace(
+        DecorationSourceSnapshot(
+          sourceId = "diagnostics",
+          documentId = documentId,
+          documentVersion = version,
+          generation = 1L,
+          decorations = listOf(
+            EditorDecoration(
+              id = "diagnostic",
+              kind = DecorationKind.DIAGNOSTIC,
+              range = TextRange(TextOffset(0L), TextOffset(3L)),
+              documentVersion = version,
+              priority = 50,
+            ),
+          ),
+        ),
+      )
+    }
+    val pipeline = EditorRenderFramePipeline(requestFrame = {})
+    val session = pipeline.attach(documentId)
+    val preparer = EditorRenderFramePreparer(
+      document = document,
+      layoutEngine = fakeLayoutEngine(layout),
+      frameAssembler = EditorDrawFrameAssembler(
+        textStyleResolver = { EditorDrawTextStyle(0xffeeeeee.toInt(), 14f) },
+        decorationFrameAssembler = EditorDecorationFrameAssembler(
+          styleResolver = {
+            EditorDecorationPaintStyle(
+              style = EditorDecorationStyle.WAVY_UNDERLINE,
+              colorArgb = 0xffff5555.toInt(),
+            )
+          },
+        ),
+      ),
+      pipeline = pipeline,
+      decorationSnapshotProvider = { requestedDocumentId, requestedVersion ->
+        assertEquals(documentId, requestedDocumentId)
+        assertEquals(version, requestedVersion)
+        store.snapshot()
+      },
+    )
+
+    val outcome = preparer.prepare(
+      session = session,
+      visibleRange = TextRange(TextOffset(0L), TextOffset(3L)),
+      constraints = constraints(),
+      viewport = viewport(),
+    )
+
+    assertNotNull(outcome)
+    assertTrue(outcome!!.published)
+    assertEquals(1, pipeline.snapshot(session)!!.decorations.size)
+    assertEquals("diagnostic", pipeline.snapshot(session)!!.decorations.single().decoration.id)
+    assertTrue(snapshotState.closed)
   }
 
   @Test
@@ -181,6 +271,7 @@ class EditorRenderFramePreparerTest {
   private class FakeSnapshot(
     documentId: DocumentId,
     version: DocumentVersion,
+    byteLength: Long = 0L,
   ) {
     var closed = false
       private set
@@ -192,7 +283,7 @@ class EditorRenderFramePreparerTest {
       when (method.name) {
         "getDocumentId" -> documentId
         "getVersion" -> version
-        "getByteLength" -> 0L
+        "getByteLength" -> byteLength
         "getLineCount" -> 1L
         "close" -> {
           closed = true
