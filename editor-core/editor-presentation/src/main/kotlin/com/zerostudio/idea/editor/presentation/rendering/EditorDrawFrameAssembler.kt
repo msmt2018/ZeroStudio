@@ -51,6 +51,7 @@ class EditorDrawFrameAssembler(
     var sourceBytes = 0L
     var textRunCount = 0L
     var textUnits = 0L
+    var lastMarkerLogicalLine: Long? = null
 
     layout.visualLines.forEachIndexed { visualIndex, visualLine ->
       require(visualLine.documentRange.start.byteOffset >= layout.visibleRange.start.byteOffset &&
@@ -110,19 +111,28 @@ class EditorDrawFrameAssembler(
         )
       }
 
-      val markers = gutterMarkerProvider(visualLine.logicalLine)
+      val markers = if (lastMarkerLogicalLine != visualLine.logicalLine) {
+        lastMarkerLogicalLine = visualLine.logicalLine
+        gutterMarkerProvider(visualLine.logicalLine)
+      } else {
+        emptyList()
+      }
       require(markers.size <= EditorDrawFrame.MAX_GUTTER_MARKERS_PER_LINE) {
         "Gutter marker provider exceeded the per-line marker budget"
+      }
+      val gutterLabel = if (visualLine.fragmentIndex == 0) {
+        gutterLabelProvider(visualLine.logicalLine)
+      } else {
+        null
+      }
+      require(gutterLabel == null || gutterLabel.length <= MAX_GUTTER_LABEL_UTF16_UNITS) {
+        "Gutter line labels exceed the bounded label payload"
       }
       outputLines += visualLine.toDrawLine(
         visualIndex = visualIndex,
         textRuns = drawRuns,
         markers = markers,
-        gutterLabel = if (visualLine.fragmentIndex == 0) {
-          gutterLabelProvider(visualLine.logicalLine)
-        } else {
-          null
-        },
+        gutterLabel = gutterLabel,
       )
     }
 
@@ -183,6 +193,7 @@ class EditorDrawFrameAssembler(
     /** Hard upper bound on all UTF-8 source bytes materialized for one visible frame. */
     const val MAX_FRAME_SOURCE_BYTES: Long =
       EditorDrawFrame.MAX_TEXT_UNITS_PER_FRAME.toLong() * 4L
+    const val MAX_GUTTER_LABEL_UTF16_UNITS: Int = 64
   }
 }
 
