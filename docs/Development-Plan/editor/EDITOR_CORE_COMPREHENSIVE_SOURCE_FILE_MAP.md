@@ -1122,3 +1122,6 @@ Status: 4 production Kotlin files and 4 JVM test files added; one existing produ
 
 
 A6.6 follow-up invariants: a viewport wholly inside a collapsed body has zero visible rows and hidden-row-to-visible mapping returns null when no preceding row exists; no synthetic row index is invented. Partial provider snapshots may omit previously collapsed out-of-scope IDs: visibility mapping ignores those IDs for the current viewport while retaining them in user state, and `foldAll` adds current regions without discarding retained out-of-scope collapse choices. Persistence encoding preflights the aggregate encoded byte budget before allocating the record body.
+
+
+The byte-offset-to-logical-position resolver is itself fenced by DocumentId and DocumentVersion. A layout cannot be combined with a coordinate resolver sampled from another document revision.

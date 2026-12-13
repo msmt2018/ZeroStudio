@@ -100,6 +100,20 @@ class FoldingVisibilityIndexTest {
   }
 
   @Test
+  fun rejectsLineResolverFromAnotherDocumentVersion() {
+    val snapshot = snapshot(region("block", 0, 20))
+    val state = FoldingState(documentId, version, setOf("block"))
+    val staleResolver = FoldingLineResolver(DocumentId("other"), version) {
+      TextPosition(0, 0)
+    }
+    assertTrue(runCatching {
+      FoldingVisibilityIndex.build(
+        snapshot, state, visualIndex(line(0, 0, 0, 20)), staleResolver,
+      )
+    }.exceptionOrNull() is IllegalArgumentException)
+  }
+
+  @Test
   fun uncollapsedStateLeavesAllRowsVisible() {
     val index = FoldingVisibilityIndex.build(
       snapshot(region("block", 0, 20)),
@@ -153,9 +167,10 @@ class FoldingVisibilityIndexTest {
   private fun visualIndex(vararg lines: VisualLineLayout) = VisualLineIndex(
     EditorLayoutSnapshot(version, range(0, 100), lines.toList(), 100f, 10f, false, false),
   )
-  private fun resolver(vararg positions: Pair<Long, TextPosition>) = FoldingLineResolver { offset ->
-    positions.firstOrNull { it.first == offset.byteOffset }?.second
-      ?: error("No test coordinate for byte offset " + offset.byteOffset)
-  }
+  private fun resolver(vararg positions: Pair<Long, TextPosition>) =
+    FoldingLineResolver(documentId, version) { offset ->
+      positions.firstOrNull { it.first == offset.byteOffset }?.second
+        ?: error("No test coordinate for byte offset " + offset.byteOffset)
+    }
   private fun range(start: Long, end: Long) = TextRange(TextOffset(start), TextOffset(end))
 }

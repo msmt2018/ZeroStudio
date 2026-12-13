@@ -9,8 +9,12 @@ import com.zerostudio.idea.editor.api.model.TextPosition
 import com.zerostudio.idea.editor.presentation.layout.VisualLineIndex
 import java.util.Collections
 
-fun interface FoldingLineResolver {
-  fun positionAt(offset: TextOffset): TextPosition
+class FoldingLineResolver(
+  val documentId: DocumentId,
+  val documentVersion: DocumentVersion,
+  private val resolver: (TextOffset) -> TextPosition,
+) {
+  fun positionAt(offset: TextOffset): TextPosition = resolver(offset)
 }
 
 data class FoldingPlaceholderAnchor(
@@ -140,6 +144,10 @@ class FoldingVisibilityIndex private constructor(
       require(snapshot.documentVersion == state.documentVersion &&
         snapshot.documentVersion == visualLines.documentVersion
       ) { "Folding state, snapshot and layout must use the same document version" }
+
+      require(lineResolver.documentId == snapshot.documentId &&
+        lineResolver.documentVersion == snapshot.documentVersion
+      ) { "Folding line resolver must use the exact document snapshot version" }
 
       // A range-scoped provider snapshot may omit collapsed IDs outside its computed range.
       // Retain those IDs in state; only regions present in this snapshot contribute viewport rows.

@@ -746,3 +746,6 @@ Remaining A6 integration work: expose placeholder anchors and hidden-row mapping
 
 
 A6.6 hardening: `FoldingVisibilityIndex.toVisibleIndex` returns null for a hidden row when the viewport contains no visible row above it (including a viewport entirely inside a collapsed body). Out-of-scope collapsed IDs retained by partial snapshots are ignored for the current viewport rather than rejected; `foldAll` preserves those IDs. The codec estimates aggregate encoded size before allocating its output buffer.
+
+
+The byte-offset-to-logical-position resolver is itself fenced by DocumentId and DocumentVersion. A layout cannot be combined with a coordinate resolver sampled from another document revision.

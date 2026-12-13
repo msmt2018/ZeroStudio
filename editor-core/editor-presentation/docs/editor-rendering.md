@@ -66,3 +66,6 @@ The mapping follows the checked-in legacy `FoldingModel` / `FoldedLayout` behavi
 
 
 Viewport edge handling is explicit: if every row in the current viewport belongs to a collapsed body whose fold start is outside the viewport, the visibility index reports zero visible rows and no placeholder anchor. It returns no visible-row index for hidden rows without a preceding visible row. Partial provider snapshots do not invalidate retained out-of-scope user collapse IDs.
+
+
+The byte-offset-to-logical-position resolver is itself fenced by DocumentId and DocumentVersion. A layout cannot be combined with a coordinate resolver sampled from another document revision.
