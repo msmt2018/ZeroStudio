@@ -174,7 +174,6 @@ include(
     ":core:chatai:workspace",
     ":core:chatai:material3",
     
-
     ":editor-core:document-engine",
     ":editor-core:document-io",
     ":editor-core:document-paging",
@@ -190,13 +189,15 @@ include(
     ":editor:lexers",
     ":editor:ide-language",
     
-
     ":event:eventbus",
     ":event:eventbus-android",
     ":event:eventbus-events",
     ":flow-event:flow-event-core",
-
-    ":flow-event:flow-event-core",
+    ":flow-event:flow-event-contracts",
+    ":flow-event:flow-event-android",
+    ":flow-event:flow-event-benchmark",
+    ":flow-event:flow-event-editor",
+    ":flow-event:flow-event-runtime",
 
     ":java:javac-services",
     ":logging:idestats",

@@ -6,6 +6,22 @@ import org.junit.Test
 
 class EventScopeMatcherTest {
   @Test
+  fun javaFriendlyFactoryCreatesEquivalentScopeHierarchy() {
+    val workspace = EventScope.of("factory-workspace", EventScopeType.WORKSPACE)
+    val project = EventScope.of("factory-project", EventScopeType.PROJECT, workspace)
+    val document = EventScope.of("factory-document", EventScopeType.DOCUMENT, project)
+
+    assertTrue(
+      EventScopeMatcher.matches(
+        document,
+        workspace,
+        EventScopeMatcher.Mode.SELF_AND_DESCENDANTS,
+      ),
+    )
+    assertTrue(document.parent === project)
+  }
+
+  @Test
   fun exactModeMatchesOnlyTheSameScopeIdentity() {
     val application = EventScope(EventScopeId("app"), EventScopeType.APPLICATION)
     val workspace = EventScope(EventScopeId("workspace"), EventScopeType.WORKSPACE, application)

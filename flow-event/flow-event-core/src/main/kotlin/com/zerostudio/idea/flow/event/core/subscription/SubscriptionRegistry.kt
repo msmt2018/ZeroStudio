@@ -143,6 +143,52 @@ public class SubscriptionRegistry<T : Any> {
     return visited
   }
 
+  /**
+   * Visits a stable routing snapshot while allowing the action to suspend.
+   *
+   * This is the allocation-free dispatch path for producers that must apply suspending
+   * backpressure to several matching partitions. The snapshot is captured once; concurrent
+   * registration changes affect the next dispatch, while values already in this snapshot remain
+   * visible until this traversal completes. No registry lock is held across [action].
+   *
+   * @return the number of values visited.
+   */
+  internal suspend fun forEachMatchingSuspending(
+    topicId: String,
+    eventScope: EventScope,
+    action: suspend (T) -> Unit,
+  ): Int {
+    val topicSnapshot = routingSnapshot[topicId] ?: return 0
+    validateTopology(topicId, topicSnapshot.topologies, eventScope)
+    val bucketsByScope = topicSnapshot.buckets
+    var visited = 0
+    var current: EventScope? = eventScope
+    var isEventScope = true
+
+    while (current != null) {
+      val bucket = bucketsByScope[current.id]
+      if (bucket != null) {
+        if (isEventScope) {
+          val exact = bucket.exact
+          for (index in exact.indices) {
+            action(exact[index].value)
+            visited++
+          }
+        }
+
+        val descendants = bucket.descendants
+        for (index in descendants.indices) {
+          action(descendants[index].value)
+          visited++
+        }
+      }
+      isEventScope = false
+      current = current.parent
+    }
+
+    return visited
+  }
+
   /** Removes every registration and publishes an empty routing snapshot. */
   public fun clear() {
     synchronized(writerLock) {
