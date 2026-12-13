@@ -4,6 +4,8 @@ import com.zerostudio.idea.editor.api.document.EditorDocument
 import com.zerostudio.idea.editor.api.layout.EditorLayoutConstraints
 import com.zerostudio.idea.editor.api.layout.EditorLayoutEngine
 import com.zerostudio.idea.editor.api.layout.EditorLayoutSnapshot
+import com.zerostudio.idea.editor.api.model.DocumentId
+import com.zerostudio.idea.editor.api.model.DocumentVersion
 import com.zerostudio.idea.editor.api.model.TextRange
 
 /**
@@ -23,7 +25,7 @@ class EditorRenderFramePreparer(
   private val layoutEngine: EditorLayoutEngine,
   private val frameAssembler: EditorDrawFrameAssembler,
   private val pipeline: EditorRenderFramePipeline,
-  private val decorationSnapshotProvider: ((com.zerostudio.idea.editor.api.model.DocumentId, com.zerostudio.idea.editor.api.model.DocumentVersion) -> DecorationStoreSnapshot?)? = null,
+  private val decorationSnapshotProvider: ((DocumentId, DocumentVersion) -> DecorationStoreSnapshot?)? = null,
 ) {
   suspend fun prepare(
     session: EditorRenderSession,
