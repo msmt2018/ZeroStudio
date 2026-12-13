@@ -60,10 +60,10 @@ public class ScopeReleaseBenchmarkSupport(
 
       runBlocking { awaitQuiescence(backgroundScopes) }
       check(bus.activePartitionCount == 0) {
-        "Background fixture retained live partitions"
+        "Background fixture retained ${bus.activePartitionCount} live partitions"
       }
       check(bus.activeUpstreamCount == 0) {
-        "Background fixture retained upstream collectors"
+        "Background fixture retained ${bus.activeUpstreamCount} upstream collectors"
       }
       check(bus.retainedSequenceCount == backgroundScopeCount) {
         "Expected $backgroundScopeCount background sequence keys, found " + bus.retainedSequenceCount
@@ -130,10 +130,10 @@ public class ScopeReleaseBenchmarkSupport(
         )
       }
       check(bus.activePartitionCount == 0) {
-        "Scope-release benchmark teardown found live partitions"
+        "Scope-release benchmark teardown found ${bus.activePartitionCount} live partitions"
       }
       check(bus.activeUpstreamCount == 0) {
-        "Scope-release benchmark teardown found upstream collectors"
+        "Scope-release benchmark teardown found ${bus.activeUpstreamCount} upstream collectors"
       }
       check(bus.retainedSequenceCount == backgroundScopeCount) {
         "Expected only background sequence keys before bus close; " +
@@ -156,8 +156,12 @@ public class ScopeReleaseBenchmarkSupport(
           }
         }
       }
-      check(bus.activePartitionCount == 0)
-      check(bus.retainedSequenceCount == 0)
+      check(bus.activePartitionCount == 0) {
+        "Bus close left ${bus.activePartitionCount} live partitions"
+      }
+      check(bus.retainedSequenceCount == 0) {
+        "Bus close left ${bus.retainedSequenceCount} retained sequence keys"
+      }
     } catch (caught: Throwable) {
       if (failure == null) failure = caught else failure.addSuppressed(caught)
     }
