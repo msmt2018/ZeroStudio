@@ -1303,3 +1303,10 @@ Source/test registration is present; exact-head CI, Android device instrumentati
 **Ownership:** The host owns notification ordering, immutable snapshot publication, unread-state mutation, persistence, retention, timeout policy, navigation and all action execution. The renderer never mutates the input collection or treats dismiss as local removal. A stable unique ID is required for every visible entry. A collection exceeding `maxVisibleItems` must provide the host expansion callback; no entries are silently made unreachable.
 
 **Catalog correction:** The live template definition/source map contained 42 implemented IDs, while `ActionTemplateCatalogTest` still asserted 41 implemented entries. This batch corrects the baseline assertion and promotes `view.message.center`, yielding 43 total / 43 implemented / 0 planned. This is source/test registration, not CI_VERIFIED or device acceptance.
+
+
+## Actions Core Validation follow-up — Compose compile corrections
+
+- The exact-head run for `b72dfb21f460952657ada3a66f0728d3d74de21a` passed isolated Core JVM verification but failed Compose Kotlin compilation on two actionable source issues: Canvas `drawArc` overload argument mismatch in `ActionFeedbackGlyph.kt` and unresolved `ActionTaskAggregate` in `ActionTaskQueueMenu.kt` due to a missing import.
+- This increment fixes both issues and strengthens the existing instrumentation source assertions for status semantics and failure-vs-work-completion distinction.
+- Re-trigger and inspect Actions Core Validation against the updated exact branch head. Do not claim the fix passes until that run completes. Phase 7 remains open; migration and legacy retirement remain deferred.
