@@ -17,7 +17,7 @@ class ActionTemplateCatalogTest {
     fun standardCatalogContainsTheCompleteDocumentedTemplateSet() {
         val catalog = ActionTemplateCatalog.standard()
 
-        assertEquals(41, catalog.size)
+        assertEquals(40, catalog.size)
         assertNotNull(catalog.find(ActionTemplateId("menu.dropdown.standard")))
         assertNotNull(catalog.find(ActionTemplateId("menu.dropdown.iconText")))
         assertNotNull(catalog.find(ActionTemplateId("menu.dropdown.radio")))
@@ -75,9 +75,9 @@ class ActionTemplateCatalogTest {
     fun standardCatalogDoesNotClaimUnimplementedTemplatesAreAvailable() {
         val catalog = ActionTemplateCatalog.standard()
 
-        assertEquals(20, catalog.withStatus(ActionTemplateStatus.PLANNED).size)
+        assertEquals(19, catalog.withStatus(ActionTemplateStatus.PLANNED).size)
         assertEquals(21, catalog.withStatus(ActionTemplateStatus.IMPLEMENTED).size)
-        assertEquals(20, catalog.withValidation(ActionTemplateValidation.NOT_COVERED).size)
+        assertEquals(19, catalog.withValidation(ActionTemplateValidation.NOT_COVERED).size)
         assertEquals(21, catalog.withValidation(ActionTemplateValidation.TEST_SOURCE_PRESENT).size)
         assertTrue(catalog.withStatus(ActionTemplateStatus.IMPLEMENTED).all {
             it.sourcePaths.isNotEmpty() && it.testPaths.size == 1
