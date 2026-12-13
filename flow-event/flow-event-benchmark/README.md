@@ -48,7 +48,7 @@ The task runs JMH with the GC profiler. JMH prints throughput and allocation/GC 
 ```
 
 Run the shared-state contention benchmark separately at 1, 4, and 8 workers for a comparable scaling curve. The single-threaded per-thread benchmarks remain useful for baseline admission/fan-out cost.
-The dedicated event latency entry point uses sample-time mode and measures end-to-end collector receipt. The backpressure lifecycle entry point measures the time from releasing a deliberately stalled handler until the blocked publisher completes, and the time from closing a saturated bus until that publisher observes CLOSED, and caller cancellation until the publisher plus its bus-owned suspended emitter terminate. Invocation fixture construction is excluded from the measured operation; these samples include coroutine resumption/scheduling and are not pure internal instruction timings. Neither benchmark measures arbitrary application handler completion beyond the explicit test handler.
+The dedicated event latency entry point uses sample-time mode and measures end-to-end collector receipt. The backpressure lifecycle entry point measures the time from releasing a deliberately stalled handler until the blocked publisher completes, and the time from closing a saturated bus until that publisher observes CLOSED, and caller cancellation until the publisher plus its bus-owned suspended emitter terminate. The fixture accounts for both the SharedFlow subscriber and the rendezvous channelFlow forwarding hand-off: it gates the first downstream handler, admits a second event into the forwarding stage, then measures the third publisher while it is suspended. Invocation fixture construction is excluded from the measured operation; these samples include coroutine resumption/scheduling and are not pure internal instruction timings. Neither benchmark measures arbitrary application handler completion beyond the explicit test handler.
 
 For reproducible comparisons, record the commit SHA, JDK vendor/version, VM flags, CPU model,
 operating system, JMH warmup/measurement/fork settings, and raw JSON output. Do not compare results
@@ -91,3 +91,10 @@ The benchmark suite now covers concurrent publishers over both one shared partit
 ## Backpressure lifecycle fixture
 
 The close/cancellation fixture uses a zero-extra-buffer rendezvous partition. A gated first handler deterministically blocks the next publisher; release, close and caller-cancellation paths assert the expected delivery result and lease cleanup. Repeated lifecycle fixture tests are correctness checks only; no JMH result is claimed until the manual benchmark matrix uploads raw measurements and environment metadata.
+
+
+## Fixture lifecycle and owner-quiescence checks
+
+The backpressure fixture's setup sequence is intentionally two-stage. A gated first handler prevents downstream progress; a second event can be taken from SharedFlow and wait in the channelFlow forwarding hand-off; the measured publisher is then required to suspend behind that in-flight hand-off. The fixture records all admitted IDs and verifies exactly-once receipts after release. Cancellation, close and release are repeated in the stress suite.
+
+The scope-release fixture does not treat `activePartitionCount(scopeId) == 0` as sufficient proof that a scope is quiescent. The bus evicts the final partition immediately before decrementing the upstream collection count. The fixture waits for the upstream count, partition count and publisher lease count to drain before calling `releaseScope`, preventing a teardown race from being misreported as a sequence-index failure. `ScopeReleaseBenchmarkSupportStressTest` covers 128 unrelated owners, 16 target keys and repeated invocation scopes. These are correctness tests only; exact-head CI, JMH raw JSON and long-duration heap-retention profiling remain separate acceptance gates.
