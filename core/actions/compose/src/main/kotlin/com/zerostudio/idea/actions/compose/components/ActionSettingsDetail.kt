@@ -100,7 +100,7 @@ private fun DetailEntry(entry: ActionSettingsEntry) {
                 entry.statusLabel?.let { Text(it, style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.tertiary) }
             }
-            entry.control?.let { Spacer(Modifier.width(12.dp)); it() }
+            entry.control?.let { control -> Spacer(Modifier.width(12.dp)); control(entry.enabled) }
         }
     }
 }
