@@ -1125,3 +1125,16 @@ A6.6 follow-up invariants: a viewport wholly inside a collapsed body has zero vi
 
 
 The byte-offset-to-logical-position resolver is itself fenced by DocumentId and DocumentVersion. A layout cannot be combined with a coordinate resolver sampled from another document revision.
+
+
+## A6 viewport state/anchor production increment (PR #634 continuation)
+
+Implemented under the authoritative consolidated module `:editor-core:editor-presentation` (package `com.zerostudio.idea.editor.presentation.viewport`):
+- `ScrollAnchor.kt` [SOURCE]: revision-bound canonical UTF-8 byte bookmark with viewport-relative Y and BiDi hit-test affinity.
+- `ScrollAnchorResolver.kt` [SOURCE]: resolves only when the host-supplied DocumentId and layout DocumentVersion both match; layout API currently lacks DocumentId, so identity is not inferred.
+- `VisibleRangeCalculator.kt` [SOURCE]: intersects measured visual rows with viewport bounds and returns a half-open document byte range plus visual-row interval; empty intersection remains explicit.
+- `ViewportStateRestorer.kt` [SOURCE]: restores scroll and row bounds with clamp against current viewport snapshot; preserves horizontal/vertical coordinates.
+- `ViewportScrollStateController.kt` [SOURCE]: synchronized immutable state snapshots, delta scrolling with origin clamp, update and reset.
+- TEST SOURCE: `VisibleRangeCalculatorTest.kt`, `ViewportScrollStateControllerTest.kt`, `ScrollAnchorResolverTest.kt`.
+
+Status: SOURCE and TEST SOURCE committed on the persistent PR branch. Exact-head Gradle/CI validation is required before BUILD/UNIT_TEST status can be raised. This slice does not yet claim viewport integration with Compose host scroll callbacks or per-document persistence.
