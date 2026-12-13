@@ -1,6 +1,5 @@
 package com.zerostudio.idea.editor.presentation.decoration
 
-import com.zerostudio.idea.editor.api.features.EditorDecoration
 import com.zerostudio.idea.editor.api.model.DocumentId
 import com.zerostudio.idea.editor.api.model.DocumentVersion
 import com.zerostudio.idea.editor.api.model.TextOffset
@@ -26,28 +25,28 @@ class DecorationEditBatch(
     var cumulativeDelta = 0L
     for (edit in this.edits) {
       require(edit.oldRange.start.byteOffset >= previousEnd) { "Edit mappings overlap or are unordered" }
-      val expectedNewStart = safeAdd(edit.oldRange.start.byteOffset, cumulativeDelta)
-      require(edit.newRange.start.byteOffset == expectedNewStart) {
+      val expectedNewStart = safeSignedAdd(edit.oldRange.start.byteOffset, cumulativeDelta)
+      require(expectedNewStart >= 0L && edit.newRange.start.byteOffset == expectedNewStart) {
         "New edit range does not match the cumulative prior byte delta"
       }
       previousEnd = edit.oldRange.end.byteOffset
-      cumulativeDelta = safeAdd(cumulativeDelta, edit.byteDelta)
+      cumulativeDelta = safeSignedAdd(cumulativeDelta, edit.byteDelta)
     }
   }
 
-  private fun safeAdd(left: Long, right: Long): Long {
+  private fun safeSignedAdd(left: Long, right: Long): Long {
     val result = left + right
-    require((right >= 0L && result >= left) || (right < 0L && result <= left))
-    require(result >= 0L)
+    require(!((right > 0L && result < left) || (right < 0L && result > left))) {
+      "Cumulative byte delta overflow"
+    }
     return result
   }
 }
 
 /**
- * Rebases provider decorations through one exact committed edit batch.
- * Decorations touched by an edit are discarded; unaffected ranges before edits stay fixed and
- * ranges after edits shift by cumulative byte delta. Partial provider shards are discarded when
- * any edit touches their computed scope because their completeness guarantee is then stale.
+ * Rebases provider decorations through one exact committed edit batch. Touched decorations are
+ * discarded; unaffected ranges after edits shift by cumulative byte delta. A partial shard is
+ * discarded if an edit touches its computed scope because its completeness guarantee is stale.
  */
 class DecorationRangeTransformer {
   fun transform(batch: DecorationBatch, edits: DecorationEditBatch): DecorationBatch? {
@@ -56,38 +55,28 @@ class DecorationRangeTransformer {
     if (scope != null && edits.edits.any { intersectsOrTouchesScope(it.oldRange, scope) }) return null
 
     val mappedDecorations = batch.decorations.mapNotNull { decoration ->
-      transformRange(decoration.range, edits.edits)?.let { decoration.copy(
-        range = it,
-        documentVersion = edits.toVersion,
-      ) }
+      transformRange(decoration.range, edits.edits)?.let {
+        decoration.copy(range = it, documentVersion = edits.toVersion)
+      }
     }
     val mappedScope = scope?.let { transformRange(it, edits.edits) ?: return null }
-    return DecorationBatch(
-      documentId = batch.documentId,
-      documentVersion = edits.toVersion,
-      sourceId = batch.sourceId,
-      sourcePriority = batch.sourcePriority,
-      decorations = mappedDecorations,
-      computedRange = mappedScope,
-    )
+    return DecorationBatch(batch.documentId, edits.toVersion, batch.sourceId, batch.sourcePriority,
+      mappedDecorations, mappedScope)
   }
 
-  private fun transformRange(
-    range: TextRange,
-    mappings: List<DecorationEditMapping>,
-  ): TextRange? {
+  private fun transformRange(range: TextRange, mappings: List<DecorationEditMapping>): TextRange? {
     var delta = 0L
     for (mapping in mappings) {
       val old = mapping.oldRange
       if (range.end.byteOffset <= old.start.byteOffset) break
       if (range.start.byteOffset >= old.end.byteOffset) {
-        delta = safeAdd(delta, mapping.byteDelta) ?: return null
+        delta = safeSignedAdd(delta, mapping.byteDelta) ?: return null
         continue
       }
       return null
     }
-    val start = safeAdd(range.start.byteOffset, delta) ?: return null
-    val end = safeAdd(range.end.byteOffset, delta) ?: return null
+    val start = safeOffsetAdd(range.start.byteOffset, delta) ?: return null
+    val end = safeOffsetAdd(range.end.byteOffset, delta) ?: return null
     return TextRange(TextOffset(start), TextOffset(end))
   }
 
@@ -95,9 +84,14 @@ class DecorationRangeTransformer {
     if (edit.isEmpty) edit.start.byteOffset in scope.start.byteOffset..scope.end.byteOffset
     else edit.start.byteOffset < scope.end.byteOffset && scope.start.byteOffset < edit.end.byteOffset
 
-  private fun safeAdd(left: Long, right: Long): Long? {
+  private fun safeSignedAdd(left: Long, right: Long): Long? {
     val result = left + right
-    if ((right >= 0L && result < left) || (right < 0L && result > left) || result < 0L) return null
+    if ((right > 0L && result < left) || (right < 0L && result > left)) return null
     return result
+  }
+
+  private fun safeOffsetAdd(offset: Long, delta: Long): Long? {
+    val result = safeSignedAdd(offset, delta) ?: return null
+    return result.takeIf { it >= 0L }
   }
 }
