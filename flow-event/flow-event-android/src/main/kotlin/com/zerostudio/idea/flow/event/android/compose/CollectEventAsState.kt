@@ -6,6 +6,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.zerostudio.idea.flow.event.android.requireValidMinActiveState
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -19,8 +20,11 @@ public fun <T> Flow<T>.collectEventAsState(
   initialValue: T,
   lifecycleOwner: LifecycleOwner = LocalLifecycleOwner.current,
   minActiveState: Lifecycle.State = Lifecycle.State.STARTED,
-): State<T> = collectAsStateWithLifecycle(
-  initialValue = initialValue,
-  lifecycle = lifecycleOwner.lifecycle,
-  minActiveState = minActiveState,
-)
+): State<T> {
+  minActiveState.requireValidMinActiveState()
+  return collectAsStateWithLifecycle(
+    initialValue = initialValue,
+    lifecycle = lifecycleOwner.lifecycle,
+    minActiveState = minActiveState,
+  )
+}
