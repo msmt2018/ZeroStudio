@@ -34,6 +34,12 @@ class EditorEventSubscriptionsTest {
     val text = async(start = CoroutineStart.UNDISPATCHED) {
       hub.textEventsFor(documentId).take(1).toList()
     }
+    val textEnvelope = async(start = CoroutineStart.UNDISPATCHED) {
+      hub.textEventEnvelopesFor(documentId).take(1).toList()
+    }
+    val session = async(start = CoroutineStart.UNDISPATCHED) {
+      hub.sessionLifecycleEventsFor(documentId).take(1).toList()
+    }
     val file = async(start = CoroutineStart.UNDISPATCHED) {
       hub.fileEventsForWorkspace(workspaceId).take(1).toList()
     }
@@ -63,12 +69,22 @@ class EditorEventSubscriptionsTest {
       hostId = hostId,
       transition = AndroidHostLifecycleChanged.Transition.STARTED,
     )
+    val sessionEvent = EditorDomainEvent.SessionLifecycle(
+      documentId = documentId,
+      documentVersion = DocumentVersion(2L),
+      transition = EditorDomainEvent.SessionLifecycle.Transition.CREATED,
+    )
 
-    assertTrue(hub.tryPublish(textEvent, documentScope, EditorEventMetadata.forScope(documentScope)) is DeliveryResult.Accepted)
+    val textMetadata = EditorEventMetadata.forScope(documentScope)
+    assertTrue(hub.tryPublish(textEvent, documentScope, textMetadata) is DeliveryResult.Accepted)
+    assertTrue(hub.tryPublish(sessionEvent, documentScope, textMetadata) is DeliveryResult.Accepted)
     assertTrue(hub.tryPublish(fileEvent, workspaceScope, EditorEventMetadata.forScope(workspaceScope)) is DeliveryResult.Accepted)
     assertTrue(hub.tryPublish(hostEvent, hostScope, EditorEventMetadata.forScope(hostScope)) is DeliveryResult.Accepted)
 
     assertEquals(textEvent, text.await().single())
+    assertEquals(textEvent, textEnvelope.await().single().payload)
+    assertEquals(textMetadata, textEnvelope.await().single().metadata)
+    assertEquals(sessionEvent, session.await().single())
     assertEquals(fileEvent, file.await().single())
     assertEquals(hostEvent, host.await().single())
 
