@@ -76,10 +76,18 @@ public class EditorDrawFrameAssembler(
         return@forEachIndexed
       }
 
-      val drawRuns = if (visualLine.runs.isEmpty() || visualLine.documentRange.isEmpty) {
-        // Empty logical lines and empty layout runs have no source payload to read.
-        emptyList()
-      } else {
+      val drawRuns = when {
+        visualLine.documentRange.isEmpty -> {
+          require(visualLine.runs.all { run ->
+            run.range.isEmpty &&
+              run.range.start.byteOffset == visualLine.documentRange.start.byteOffset
+          }) {
+            "An empty visual line cannot contain non-empty text runs"
+          }
+          emptyList()
+        }
+        visualLine.runs.isEmpty() -> emptyList()
+        else -> {
         val requestedBytes = visualLine.documentRange.length
         require(requestedBytes <= maxSourceBytesPerVisualLine.toLong()) {
           "Visual line ${visualLine.logicalLine}/${visualLine.fragmentIndex} exceeds the bounded source-window budget; layout must segment it"
