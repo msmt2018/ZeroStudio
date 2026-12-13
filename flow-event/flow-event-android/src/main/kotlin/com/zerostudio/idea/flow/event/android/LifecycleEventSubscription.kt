@@ -10,6 +10,7 @@ import com.zerostudio.idea.flow.event.core.model.ScopeId
 import com.zerostudio.idea.flow.event.core.subscription.SubscriptionHandle
 import com.zerostudio.idea.flow.event.core.subscription.SubscriptionOptions
 import com.zerostudio.idea.flow.event.core.subscription.subscribeIn
+import com.zerostudio.idea.flow.event.android.lifecycle.LifecycleSubscription
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
@@ -35,13 +36,13 @@ public fun <T : Event> EventSubscriber.subscribeWhileAtLeast(
   minActiveState: Lifecycle.State = Lifecycle.State.STARTED,
   options: SubscriptionOptions<T> = SubscriptionOptions(),
   handler: suspend (EventEnvelope<T>) -> Unit,
-): Job {
+): LifecycleSubscription {
   require(minActiveState != Lifecycle.State.DESTROYED) {
     "DESTROYED is not a valid minimum active state"
   }
 
   val subscriber = this
-  return ownerScope.launch {
+  val job = ownerScope.launch {
     lifecycle.repeatOnLifecycle(minActiveState) {
       val subscription: SubscriptionHandle =
         subscriber.subscribeIn(topic, scopeId, this, options, handler)
@@ -54,4 +55,5 @@ public fun <T : Event> EventSubscriber.subscribeWhileAtLeast(
       }
     }
   }
+  return LifecycleSubscription(job)
 }
