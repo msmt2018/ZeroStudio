@@ -1,4 +1,4 @@
-> **本轮开发同步（2026-12-13）**：沿用 `feat/flow-event-production` 与现有 PR #631，不创建新分支或 PR。本轮新增多分区并发 publisher 的端到端基准、确定性并发完整性测试及源码地图记录；提交后等待当前 head 的 CI，未运行 JMH 原始性能测量前不宣称性能提升。
+> **本轮开发同步（2026-12-13）**：沿用 `feat/flow-event-production` 与现有 PR #631，不创建新分支或 PR。head `54d7a0ea738199b52352c256cf24c13cc33db1d5` 的 Workflow Run #49052901052（run #499）已通过，覆盖当前工作流中的 Core/Contracts/Editor/Runtime/Android/Benchmark 测试与编译检查。本轮继续补齐 Benchmark 分区规模生命周期基准：1/8/32/128 个稳定分区下创建临时分区、接收事件、取消订阅并释放 sequence 状态；新增确定性 1/32/128 分区清理测试。源码与地图已同步提交。长时 heap-retention/JMH 原始测量尚未执行，不宣称内存稳定或性能提升。
 
 > **分支开发同步（2026-12-13）**：继续沿用 `feat/flow-event-production` 与 PR #631（Open/Draft），最近一次已通过 CI 的基线 `e1d6744e89be78edf13d12af6d5ffe6175690e66`，不创建新分支或 PR。Run #49012382176 在 head `5469a456a5333e38bb96d9e2d89c6accb7a343ff` 上通过 Core 验证，覆盖 6-worker Registry 并发压力测试（6,000 次 dispatch、4,000 次注册/注销）。多 publisher / 多 matching partition 完整性测试、Registry JMH 微基准及 EventScope Java 互操作工厂已加入。Run #49023094437 曾因 Java 无法直接访问 Kotlin value-class 构造器失败；已用 `EventScope.of` 修复。端到端 EventBus JMH 基准现已加入：覆盖 1/8/32 collectors 的批量 publish admission 和每个 collector 收齐批次的 fan-out receipt。Run #49026362874 在 head `e1d6744e89be78edf13d12af6d5ffe6175690e66` 上完成并通过 Flow Event JVM/Android module verification。已补共享状态多 publisher 单分区 contention 与多层祖先分区 fan-out 基准源码；这些基准尚未运行采集结果。P50/P95/P99、取消延迟、慢消费者、长时资源压力和 P0 旧 EventBus 调用点审计仍未验收。
 
@@ -660,6 +660,10 @@ src/main/java/com/zerostudio/idea/flow/event/benchmark/
       # JMH SampleTime：单事件 publish + 所有 collector receipt，输出延迟分布
   [x] BackpressureLifecycleBenchmark.java
       # JMH SampleTime：确定性慢消费者饱和后测量解除背压与 bus close 唤醒 publisher 的延迟
+  [x] MultiPartitionConcurrentPublishEventBusBenchmark.java
+      # JMH：多 publisher 在多个独立祖先分区并发发布并等待每个 collector 的精确事件 receipt
+  [x] PartitionLifecycleEventBusBenchmark.java
+      # JMH：1/8/32/128 个稳定分区下的临时分区创建、投递、注销与 sequence 状态释放
 src/main/kotlin/com/zerostudio/idea/flow/event/benchmark/
   [x] InMemoryEventBusBenchmarkSupport.kt
       # lifecycle/协程执行支持；JMH 注解位于 Java entry point，由标准 annotation processor 生成 BenchmarkList
@@ -669,14 +673,22 @@ src/main/kotlin/com/zerostudio/idea/flow/event/benchmark/
   [x] BackpressureLifecycleBenchmarkSupport.kt
       # 每个 JMH invocation 创建独立 capacity=1 bus；阻塞首个 handler，持续 tryPublish 直到 BUFFER_FULL（覆盖 SharedFlow extra buffer 与下游 rendezvous hand-off），再启动 publisher 并用 PUBLISH_IN_PROGRESS 确认挂起
       # 分别测量释放 handler 后 publisher 接纳完成、close 后 publisher 返回 CLOSED、caller cancellation 后 publisher 与 bus-owned emitter 终止；teardown 完整取消协程树
+  [x] MultiPartitionConcurrentPublishBenchmarkSupport.kt
+      # 多 publisher / 多祖先分区；逐事件 receipt barrier 覆盖全部分区 collector，测试模式可校验每个 collector 的完整事件 ID 集合
+  [x] PartitionLifecycleBenchmarkSupport.kt
+      # 保持 1–128 个稳定分区；每轮创建临时分区、接收单事件、取消 collector、校验活跃分区/upstream 回到基线并显式释放 sequence 状态
 src/test/kotlin/com/zerostudio/idea/flow/event/benchmark/
   [x] BackpressureLifecycleBenchmarkSupportTest.kt
-      # JUnit 回归验证慢消费者释放后的 publisher 恢复/三条 receipt，以及 close 后 publisher CLOSED
+      # JUnit 回归验证慢消费者释放、bus close、caller cancellation 三条背压退出路径
+  [x] MultiPartitionConcurrentPublishBenchmarkSupportTest.kt
+      # 并发 publisher 对每个祖先分区/collector 的事件 ID 完整性与无重复校验
+  [x] PartitionLifecycleBenchmarkSupportTest.kt
+      # JUnit 在 1/32/128 个稳定分区规模下重复生命周期 churn 并验证每轮资源计数回到基线
 build.gradle.kts
   [x] Kotlin/JVM + 独立 JMH 运行入口（jmh task）；不进入普通 APK runtime
 ```
 
-已实现端到端 publish admission、单分区多 collector receipt fan-out、共享单分区多 publisher contention、多层祖先分区 fan-out、独立 SampleTime 事件延迟，以及确定性慢消费者背压释放/关闭唤醒延迟基准。单分区 subscriber 参数为 1/8/32；并发 publisher worker 通过 `-PjmhThreads=1|4|8` 配置；层级 fan-out 参数为 depth 1/4/8、每分区 collector 1/4。事件 SampleTime 基准每个样本发布一个事件并等待所有 collector receipt；背压基准每个 invocation 使用 capacity=1 的新 bus，首个 collector handler 被 gate 阻塞，setup 通过 `tryPublish` 持续填充全部在途容量直到 `BUFFER_FULL`（包括 SharedFlow extra buffer 与下游 rendezvous hand-off），随后启动挂起 publisher 并通过 `PUBLISH_IN_PROGRESS` 探针确认真实挂起，再测量 gate 释放到 publisher Accepted、或 close 到 publisher CLOSED 的时延。receipt 仍不代表任意业务 handler 完成。尚未采集任何 JMH 实测结果。待补充的基准源码（未实现，不计入完成度）：多分区并发 publisher、分区规模扩展和长时内存/堆保留/设备侧性能。当前 CI 执行 benchmark fixture JUnit 测试并验证 benchmark 编译，不等于 JMH 性能验收。
+已实现端到端 publish admission、单分区多 collector receipt fan-out、共享单分区多 publisher contention、多层祖先分区 fan-out、多分区并发 publisher、独立 SampleTime 事件延迟、确定性慢消费者背压退出，以及分区规模生命周期 churn 基准。单分区 subscriber 参数为 1/8/32；并发 publisher worker 通过 `-PjmhThreads=1|4|8` 配置；层级 fan-out 参数为 depth 1/4/8、每分区 collector 1/4；分区生命周期基准保持 1/8/32/128 个稳定 exact-scope 分区。事件 SampleTime 基准每个样本发布一个事件并等待所有 collector receipt；背压基准每个 invocation 使用 capacity=1 的新 bus，首个 collector handler 被 gate 阻塞，setup 通过 `tryPublish` 持续填充全部在途容量直到 `BUFFER_FULL`（包括 SharedFlow extra buffer 与下游 rendezvous hand-off），随后启动挂起 publisher 并通过 `PUBLISH_IN_PROGRESS` 探针确认真实挂起，再测量 gate 释放到 publisher Accepted、close 到 publisher CLOSED、以及 caller cancellation 的时延。分区生命周期基准每轮创建临时分区、接收事件、取消并 join collector、验证 active partition/upstream 数回到稳定基线，再调用 `releaseScope` 回收序列计数。receipt 仍不代表任意业务 handler 完成。当前 head 的 Workflow Run #49052901052 已通过工作流定义的测试/编译检查；尚未采集任何 JMH 实测结果。剩余基准缺口：长时 allocation/heap-retention profiling 与 Android 设备侧性能。当前 CI 执行 benchmark fixture JUnit 测试并验证 benchmark 编译，不等于 JMH 性能验收。
 
 指标：吞吐量、publish/receive/process latency、P50/P95/P99、分配量、GC、内存、丢弃数、队列深度、取消延迟。区分发布成功、消费者接收和业务处理完成。先测目标设备 baseline，再定义预算，不凭空设阈值。
 
@@ -873,7 +885,7 @@ Core 包含 `api`、`model`、`scope`、`stream`、`delivery`、`dispatch`、`su
 
 1. Channel close/cancel、scoped fan-out 关闭期间部分接纳、并发 close 幂等及关闭后发布拒绝均已有对应回归测试；Run #48999069359 与 Run #49012382176 分别通过 scoped close 和 Registry 并发压力覆盖。多 publisher / 多 matching partition 完整性测试已提交；首次 Java 编译暴露 EventScope 构造器互操作问题；已增加 Java 静态工厂并将基准迁移至该工厂。新增端到端 JMH 基准与 Kotlin coroutine support，JMH 注解留在 Java entry point，避免依赖 Kotlin annotation processor。当前 Run #49025874045 排队中，尚待编译/测试结果。
 2. 继续验证 InMemoryEventBus 并发 close、多分区 tryPublish 部分接纳、异常/取消竞态、长时压力和资源计数；当前新增多 publisher / 多 partition 全量投递测试，任何失败继续在同一 `feat/flow-event-production` 分支修复，不创建第二个分支或 PR。
-3. 已建立独立 JMH benchmark 模块，包含 Registry 微基准、EventBus 批量 admission/receipt、共享状态多 publisher contention、多 scope hierarchy fan-out、SampleTime 事件延迟，以及确定性慢消费者背压释放/close 唤醒延迟基准。当前 CI 仅验证 benchmark 编译，不产生性能实测。后续补齐多分区并发 publisher、分区规模扩展与长时内存压力；没有原始测量结果不宣称性能提升。
+3. 已建立独立 JMH benchmark 模块，包含 Registry 微基准、EventBus 批量 admission/receipt、共享状态多 publisher contention、多 scope hierarchy fan-out、SampleTime 事件延迟、慢消费者背压退出、多分区并发 publisher，以及 1/8/32/128 稳定分区下的临时分区 lifecycle churn。CI 已验证 JUnit fixture 与 benchmark 编译，但没有执行 JMH 原始测量。下一步补齐长时 allocation/heap-retention profiling；Android 设备性能需在目标设备上另行测量。没有原始测量结果不宣称性能提升。
 4. 完成 P0 本地全仓扫描、注解处理器/generated source 核验、生产者/订阅者逐调用点生命周期审查与构建基线。
 5. P1 Core 完成压力/性能验收并关闭后，设计并实现 Contracts；按 Settings、Project、File、FileTree 等已审计真实场景逐域推进，明确稳定 ID、payload、schema、scope 和 state/command/event 区别。
 6. 再实现 Android/Runtime 适配，随后实现 Editor 增量协议与 Journal。
@@ -1011,3 +1023,11 @@ Core 包含 `api`、`model`、`scope`、`stream`、`delivery`、`dispatch`、`su
 - Root cause isolation: both failing cases share the same fixture setup path, which used a one-shot `tryPublish` probe and assumed the partition publish mutex would already be observable as `PUBLISH_IN_PROGRESS` immediately after starting the publisher. That assertion was not sufficiently robust against the asynchronous collector/dispatcher scheduling boundary.
 - Updated `BackpressureLifecycleBenchmarkSupport.setUp()` to use a bounded, timeout-protected probe loop. It distinguishes accepted probe events, `BUFFER_FULL`, and `PUBLISH_IN_PROGRESS`; every accepted probe is counted in the expected receipt total, and unexpected delivery results fail with an explicit diagnostic. The fixture additionally verifies that the publisher remains active and its result is still pending once contention is observed. Probe event IDs advance monotonically from `Long.MIN_VALUE`, avoiding decrement overflow while keeping setup probes distinct from the positive benchmark event IDs.
 - This changes benchmark fixture synchronization only; it does not weaken the production bus contract or infer delivery from a timing sleep. Re-run the exact branch head before accepting the correction. No benchmark performance measurements or P1 performance acceptance are claimed.
+
+
+## Follow-up — partition-scale lifecycle benchmark (2026-12-13)
+
+- 新增 `flow-event-benchmark/src/main/kotlin/com/zerostudio/idea/flow/event/benchmark/PartitionLifecycleBenchmarkSupport.kt`：每个 JMH worker 独立拥有 bus 和 SupervisorJob；setup 建立 1–128 个稳定 exact-scope 分区。每次操作创建唯一 ephemeral ScopeId 与 collector，等待订阅注册，publish 一个唯一事件并等待该 collector 的精确 receipt，随后 cancelAndJoin、等待 active partition/upstream 计数回到稳定基线，并调用 `releaseScope` 清除该 scope 的 retained sequence counter。
+- 新增 `PartitionLifecycleEventBusBenchmark.java`：JMH Throughput 参数覆盖 1/8/32/128 个稳定分区，使用 thread-scoped state 避免多个 JMH worker 误共享同一个非并发 fixture；测量范围是注册/投递/注销/sequence release 的完整生命周期，不将其称为 heap-retention 测量。
+- 新增 `PartitionLifecycleBenchmarkSupportTest.kt`：在 1、32、128 个稳定分区下分别重复 128 次临时分区生命周期，验证每轮 active partition、upstream 和 retained sequence 状态均回到基线；teardown 关闭 bus 并 join 所有 collector/owner Job。
+- 更新 Benchmark README 与本节源码地图。CI 对新增源码的最新验证尚待执行；长时 allocation/heap-retention profiling 与 Android 设备测量仍未实现/验收。未运行 JMH，不宣称性能提升或内存稳定。
