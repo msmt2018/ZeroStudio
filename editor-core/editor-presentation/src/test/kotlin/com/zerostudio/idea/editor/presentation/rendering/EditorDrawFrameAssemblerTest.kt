@@ -39,8 +39,8 @@ class EditorDrawFrameAssemblerTest {
       layout,
       viewport(),
       generation = 9L,
-      selections = listOf(EditorSelectionRequest(range(0, 3), 0x663399ff)),
-      carets = listOf(EditorCaretRequest(TextOffset(3L), 0xffffffff.toInt())),
+      selections = listOf(EditorSelectionRequest(DocumentVersion(1L), range(0, 3), 0x663399ff)),
+      carets = listOf(EditorCaretRequest(DocumentVersion(1L), TextOffset(3L), 0xffffffff.toInt())),
     )
 
     assertEquals(snapshot.documentId, frame.documentId)
