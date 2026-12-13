@@ -63,9 +63,18 @@ fun ActionFeedbackGlyph(
                     androidx.compose.ui.geometry.Offset(center.x,this.size.height*.55f),strokeWidth,cap=StrokeCap.Round)
                 drawCircle(foreground,strokeWidth*.65f,androidx.compose.ui.geometry.Offset(center.x,this.size.height*.72f))
             }
-            ActionFeedbackStatus.RUNNING -> drawArc(foreground,-90f,250f,false,
-                androidx.compose.ui.geometry.Offset(inset,inset),
-                androidx.compose.ui.geometry.Size(this.size.width-inset*2f,this.size.height-inset*2f),stroke)
+            ActionFeedbackStatus.RUNNING -> drawArc(
+                color = foreground,
+                startAngle = -90f,
+                sweepAngle = 250f,
+                useCenter = false,
+                topLeft = androidx.compose.ui.geometry.Offset(inset, inset),
+                size = androidx.compose.ui.geometry.Size(
+                    this.size.width - inset * 2f,
+                    this.size.height - inset * 2f,
+                ),
+                style = stroke,
+            )
             ActionFeedbackStatus.QUEUED -> {
                 drawCircle(color = foreground, radius = radius * .72f, center = center, style = stroke)
                 drawLine(foreground,center,androidx.compose.ui.geometry.Offset(center.x,center.y-radius*.42f),strokeWidth,cap=StrokeCap.Round)
