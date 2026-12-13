@@ -159,7 +159,7 @@ The canonical template catalog entries are `view.empty.error`, `view.state.permi
 - Search is scoped to actions that explicitly target `COMMAND_PALETTE` and opt into command-palette presentation. Results retain their resolved Group/Submenu ancestry and render stable section headings.
 - Up/Down navigation skips disabled actions and wraps through interactable results; Enter dispatches only the selected interactable action and Escape dismisses. Keyboard selection scrolls the corresponding row into view.
 - Hosts can supply a shortcut-label resolver; shortcuts are rendered as trailing metadata without suppressing the built-in loading indicator.
-- The canonical catalog now contains 47 templates: 31 implemented with source/test paths and 16 planned. Navigation Drawer and Navigation Rail now have dedicated canonical template entry points and a shared navigation-surface instrumentation suite. This is source registration only; CI and device verification remain separate gates.
+- The canonical catalog now contains 47 templates: 32 implemented with source/test paths and 15 planned. Navigation Drawer and Navigation Rail now have dedicated canonical template entry points and a shared navigation-surface instrumentation suite. This is source registration only; CI and device verification remain separate gates.
 
 
 ## Action panel template
@@ -219,3 +219,17 @@ The canonical `view.selection.manager` template provides grouped, virtualized mu
 Bulk select/invert operations affect only the currently projected selectable rows and preserve selected IDs outside the projection. Clear selection intentionally clears the complete host selection. Disabled and non-selectable rows remain visible but cannot emit selection changes. The renderer never executes a batch operation, owns selection state or invokes Action handlers; the host receives immutable selection snapshots and supplies any batch Action toolbar through the `selectionActions` slot.
 
 The canonical catalog now contains 47 templates: 31 implemented with source/test paths and 16 planned. Registration is source/test evidence only; CI and device verification remain separate gates.
+
+
+## Command Details template
+
+The canonical `view.command.details` template is implemented by `ActionCommandDetails` and `CommandDetailsTemplate`.
+
+- Presents host-localized command title/description and grouped, stable-keyed detail rows in a bounded virtualized list.
+- Detail sections and item IDs are validated; item lists are defensively copied. Sensitive values are redacted by default and can be revealed only through an explicit host-controlled parameter.
+- The host supplies an immutable `ActionCommandExecutionPresentation` containing status, optional determinate progress, progress copy and explicit run/cancel capabilities. Progress is valid only for RUNNING; QUEUED/RUNNING cannot be run again; cancellation is valid only for QUEUED/RUNNING.
+- Run and Cancel buttons are rendered only when callbacks are supplied, and enabled only when the corresponding host capability is true. A capability cannot be advertised without its callback.
+- RUNNING reuses the shared LINEAR / CIRCULAR / RING / DOTS progress renderer and semantic feedback palette. 100% never implies success; the explicit host status remains authoritative.
+- Parameter resolution, validation, execution, cancellation, task ownership, state publication and persistence remain outside the renderer. Header, details and footer slots are presentation-only.
+- Instrumentation source covers grouped details, run/cancel intent boundaries, progress/status, redaction and invalid projection contracts. Catalog status is TEST_SOURCE_PRESENT, not CI_VERIFIED.
+- Canonical template catalog: 47 total, 32 implemented / 15 planned.
