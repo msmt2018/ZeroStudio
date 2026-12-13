@@ -11,7 +11,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelAndJoin
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.yield
@@ -111,11 +110,16 @@ public class ManagedSubscriptionLifecycleBenchmarkSupport(
 
   private suspend fun awaitSubscriberCount(expected: Int) {
     withTimeout(SETUP_TIMEOUT_MILLIS) {
-      while (bus.subscriberCount(topic, scope) != expected) yield()
+      while (
+        bus.subscriberCount(topic, scope) != expected ||
+          bus.activeUpstreamCount != expected
+      ) {
+        yield()
+      }
     }
   }
 
-  private data class Signal(val sequence: Long) : Event
+  private object Signal : Event
 
   private companion object {
     const val SETUP_TIMEOUT_MILLIS = 5_000L
