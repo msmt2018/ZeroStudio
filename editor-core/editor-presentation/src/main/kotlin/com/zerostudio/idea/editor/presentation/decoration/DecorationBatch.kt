@@ -16,37 +16,27 @@ class DecorationBatch(
   val computedRange: TextRange? = null,
 ) {
   val decorations: List<EditorDecoration> = Collections.unmodifiableList(ArrayList(decorations))
-
   init {
     require(sourceId.isNotBlank())
     require(computedRange == null || !computedRange.isEmpty) { "Partial decoration scope must not be empty" }
-    require(this.decorations.map(EditorDecoration::id).toSet().size == this.decorations.size) {
-      "Decoration ids must be unique within a provider batch"
-    }
-    require(this.decorations.all { it.documentVersion == documentVersion }) {
-      "Every decoration must match its batch document version"
-    }
-    require(computedRange == null || this.decorations.all { intersects(it.range, computedRange) }) {
-      "Partial batches may contain only decorations intersecting their computed range"
-    }
+    require(this.decorations.map(EditorDecoration::id).toSet().size == this.decorations.size)
+    require(this.decorations.all { it.documentVersion == documentVersion })
+    require(computedRange == null || this.decorations.all { intersects(it.range, computedRange) })
   }
-
   private fun intersects(left: TextRange, right: TextRange): Boolean =
-    if (left.isEmpty) left.start.byteOffset >= right.start.byteOffset &&
-      left.start.byteOffset < right.end.byteOffset
+    if (left.isEmpty) left.start.byteOffset >= right.start.byteOffset && left.start.byteOffset < right.end.byteOffset
     else left.start.byteOffset < right.end.byteOffset && right.start.byteOffset < left.end.byteOffset
 }
 
-/** Immutable read view of all source batches for one document revision. */
+/** Immutable read view of all source batches for one document revision and store generation. */
 class DocumentDecorationSnapshot(
   val documentId: DocumentId,
   val documentVersion: DocumentVersion,
+  val generation: Long,
   batches: List<DecorationBatch>,
 ) {
   val batches: List<DecorationBatch> = Collections.unmodifiableList(ArrayList(batches))
   val decorations: List<SourcedDecoration> = Collections.unmodifiableList(
-    this.batches.flatMap { batch ->
-      batch.decorations.map { SourcedDecoration(batch.sourceId, batch.sourcePriority, it) }
-    },
+    this.batches.flatMap { batch -> batch.decorations.map { SourcedDecoration(batch.sourceId, batch.sourcePriority, it) } },
   )
 }
