@@ -1,3 +1,7 @@
+## Current implementation status (2026-12-14)
+
+The continuing implementation line is PR [#636](https://github.com/msmt2018/ZeroStudio/pull/636), branch `fix/flow-event-core-compilation`; PR #631 has already merged into main. Core remains the active module. The current PR adds publisher lifecycle protection, owner-local partition/sequence indexes, deterministic regression/stress tests and a scope-release JMH benchmark. The current PR head has no recorded exact-head CI result yet, and JMH/heap-retention measurements have not been collected. P0 legacy EventBus exhaustive audit remains open; Contracts and the remaining production modules must not be treated as implemented.
+
 ## Scope-owned lifecycle indexes (2026-12-14)
 
 The in-memory bus maintains per-`ScopeId` reverse indexes for live partitions and retained sequence keys. `activePartitionCount(scopeId)` and `retainedSequenceCount(scopeId)` provide owner-local lifecycle diagnostics. `releaseScope(scopeId)` reclaims only that owner's sequence keys instead of scanning unrelated scopes. The canonical stream and sequence maps remain authoritative; reverse-index mutation is serialized by the bus lock. The implementation and five regression/stress tests are on PR [#636](https://github.com/msmt2018/ZeroStudio/pull/636) and await exact-head CI. No performance improvement is claimed before JMH and heap-retention measurements.
