@@ -163,6 +163,24 @@ class ComponentCatalogTest {
             ActionComponentValidation.TEST_SOURCE_PRESENT,
             catalog.find(ActionComponentId("action.menu-item"))?.validation,
         )
+        assertEquals(
+            ActionComponentValidation.TEST_SOURCE_PRESENT,
+            catalog.find(ActionComponentId("action.submenu-item"))?.validation,
+        )
+        assertEquals(
+            ActionComponentValidation.TEST_SOURCE_PRESENT,
+            catalog.find(ActionComponentId("action.badge"))?.validation,
+        )
+        assertEquals(
+            ActionComponentValidation.TEST_SOURCE_PRESENT,
+            catalog.find(ActionComponentId("action.progress-item"))?.validation,
+        )
+        assertEquals(
+            ActionComponentValidation.TEST_SOURCE_PRESENT,
+            catalog.find(ActionComponentId("action.status-item"))?.validation,
+        )
+        assertTrue(catalog.find(ActionComponentId("action.submenu-item"))!!.surfaces.contains(ActionSurface.DROPDOWN_MENU))
+        assertTrue(catalog.find(ActionComponentId("action.progress-item"))!!.surfaces.contains(ActionSurface.COMMAND_PALETTE))
         assertNotNull(catalog.find(ActionComponentId("action.overflow-menu")))
         assertEquals(
             ActionComponentValidation.TEST_SOURCE_PRESENT,
