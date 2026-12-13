@@ -17,10 +17,16 @@ class ActionTemplateCatalogTest {
     fun standardCatalogContainsTheCompleteDocumentedTemplateSet() {
         val catalog = ActionTemplateCatalog.standard()
 
-        assertEquals(40, catalog.size)
+        assertEquals(41, catalog.size)
         assertNotNull(catalog.find(ActionTemplateId("menu.dropdown.standard")))
         assertNotNull(catalog.find(ActionTemplateId("menu.dropdown.iconText")))
         assertNotNull(catalog.find(ActionTemplateId("menu.dropdown.radio")))
+        val taskQueue = catalog.find(ActionTemplateId("menu.task.queue"))!!
+        assertEquals(ActionTemplateStatus.IMPLEMENTED, taskQueue.status)
+        assertTrue(taskQueue.sourcePaths.any { it.endsWith("/ActionTaskQueueMenu.kt") })
+        assertTrue(taskQueue.sourcePaths.any { it.endsWith("/TaskQueueMenuTemplate.kt") })
+        assertTrue(taskQueue.testPaths.single().endsWith("/TaskQueueMenuTest.kt"))
+        assertTrue(ActionSurface.OVERFLOW_MENU in taskQueue.surfaces)
         val multiAction = catalog.find(ActionTemplateId("menu.multi.action"))!!
         assertEquals(ActionTemplateStatus.IMPLEMENTED, multiAction.status)
         assertTrue(multiAction.sourcePaths.any { it.endsWith("/MultiActionMenu.kt") })
@@ -138,9 +144,9 @@ class ActionTemplateCatalogTest {
         val catalog = ActionTemplateCatalog.standard()
 
         assertEquals(0, catalog.withStatus(ActionTemplateStatus.PLANNED).size)
-        assertEquals(40, catalog.withStatus(ActionTemplateStatus.IMPLEMENTED).size)
+        assertEquals(41, catalog.withStatus(ActionTemplateStatus.IMPLEMENTED).size)
         assertEquals(0, catalog.withValidation(ActionTemplateValidation.NOT_COVERED).size)
-        assertEquals(40, catalog.withValidation(ActionTemplateValidation.TEST_SOURCE_PRESENT).size)
+        assertEquals(41, catalog.withValidation(ActionTemplateValidation.TEST_SOURCE_PRESENT).size)
         assertTrue(catalog.find(ActionTemplateId("view.filter.panel"))!!.sourcePaths.any { it.endsWith("FilterPanelTemplate.kt") })
         assertTrue(catalog.find(ActionTemplateId("view.filter.panel"))!!.testPaths.single().endsWith("FilterPanelTemplateTest.kt"))
         val searchResults = catalog.find(ActionTemplateId("view.search.results"))!!
