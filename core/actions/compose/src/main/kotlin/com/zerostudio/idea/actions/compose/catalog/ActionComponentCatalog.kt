@@ -215,6 +215,14 @@ class ActionComponentCatalog private constructor(descriptors: Collection<ActionC
                         material = setOf("material3.badge", "material3.surface"),
                     ),
                     component(
+                        "action.feedback-menu-item", "ActionFeedbackMenuItem", ActionComponentCategory.MENUS,
+                        "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionFeedbackMenuItem.kt",
+                        surfaces = setOf(ActionSurface.DROPDOWN_MENU, ActionSurface.OVERFLOW_MENU, ActionSurface.CONTEXT_MENU),
+                        kinds = setOf(ActionPresentationKind.MENU_ITEM, ActionPresentationKind.LIST_ITEM),
+                        tests = listOf("src/androidTest/kotlin/com/zerostudio/idea/actions/compose/ActionFeedbackMenuItemTest.kt"),
+                        material = setOf("material3.dropdown-menu", "material3.progress-indicator", "material3.badge"),
+                    ),
+                    component(
                         "action.checkbox-menu-item", "ActionCheckboxMenuItem", ActionComponentCategory.MENUS,
                         "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionMenuItem.kt",
                         surfaces = setOf(ActionSurface.DROPDOWN_MENU, ActionSurface.OVERFLOW_MENU, ActionSurface.CONTEXT_MENU),
