@@ -734,7 +734,7 @@ main Run #3492 的 Build job 在系统依赖安装阶段因 Microsoft Ubuntu apt
 - 完成既有 `ActionSelectionToolbar` 的正式模板入口 `FloatingSelectionToolbarTemplate`，对齐目录中原有 `menu.selection.floating` 计划项，不新增重复模板 ID。
 - 模板使用 Material 3 elevated Surface 作为浮动容器，支持宿主控制 visible、Alignment、DpOffset、底层内容和图标解析；仅呈现 `SELECTION_TOOLBAR` surface 的 resolved Action。
 - 选区坐标、碰撞避让、焦点、可见时机和选区更新仍由 Editor Host 管理；模板不监听指针、不推断选区几何、不修改 ActionState，点击只回传原始 resolved node。
-- 新增 instrumentation source 覆盖显示/隐藏、selection surface 过滤和 dispatch；更新 Template Catalog 与 catalog test。目录总数 40，20 implemented / 20 planned。
+- 新增 instrumentation source 覆盖显示/隐藏、selection surface 过滤和 dispatch；更新 Template Catalog 与 catalog test。目录总数 39，20 implemented / 19 planned。
 - 当前仅有测试源码，需由最新 HEAD Actions Core Validation 编译验证；设备 UI、RTL、窗口边缘碰撞和 TalkBack 验证未完成。Phase 7 未验收，Phase 8/9 仍冻结。
 
 
@@ -745,7 +745,7 @@ main Run #3492 的 Build job 在系统依赖安装阶段因 Microsoft Ubuntu apt
 - 新增 `ActionProgressItem`：仅接受 loading 或确定进度状态；支持 LINEAR / DOTS / CIRCULAR / RING。进度快照和取消仍由宿主控制，禁止从 100% 推断任务成功。
 - 新增 `ActionStatusItem`：由 Host 显式提供 ActionFeedbackStatus，支持 DOT / BADGE / INLINE 和只读/可点击状态；不构建第二套执行状态机。
 - 新增 instrumentation tests，覆盖徽标截断/无障碍描述、DOT 描述、进度行 dispatch、状态展示和子菜单祖先禁用/打开意图；组件目录与 README、Source Map 同步。
-- 本批新增 4 个生产组件文件与 1 个 instrumentation test 文件，修改 ActionDropdownMenu、ComponentCatalog、ComponentCatalogTest 及文档。模板目录仍为 40 项（20 implemented / 20 planned），本批不虚增模板数量。
+- 本批新增 4 个生产组件文件与 1 个 instrumentation test 文件，修改 ActionDropdownMenu、ComponentCatalog、ComponentCatalogTest 及文档。模板目录仍为 39 项（20 implemented / 19 planned），本批不虚增模板数量。
 - 当前状态为 TEST_SOURCE_PRESENT；必须等待最新 HEAD Actions Core Validation 的 Core JVM、Compose Renderer 和 instrumentation source compilation 结果。设备运行、TalkBack、RTL、fontScale 和窄窗口测试仍未完成。
 - Phase 7 继续推进；Phase 8 Feature Migration 与 Phase 9 Legacy Retirement 继续冻结，直到完整 Actions 源码族、模板和验证矩阵完成。
 
