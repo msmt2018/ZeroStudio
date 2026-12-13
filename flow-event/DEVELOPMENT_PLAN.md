@@ -1421,3 +1421,84 @@ This review broadens the design to cover plausible application conditions and th
 8. **Legacy removal**：全仓源码、生成代码、反射/注解处理和运行时注册均为零引用后才删除旧 EventBus。
 
 每个模块维护独立状态：`DESIGN`、`IMPLEMENTING`、`TESTED`、`CI_VERIFIED`、`ACCEPTED`。文档存在、Gradle include 存在或文件数量不能单独提升状态。CI 状态必须写明准确 commit SHA、workflow run 和覆盖任务。
+
+
+## 16. 八模块计划与 18 业务域逐项对齐修订（2026-12-13）
+
+> 本节是对上一版第 15.2/15.3 简化矩阵的纠偏和细化。若第 15 节的概括性矩阵与本节或八份模块计划存在粒度差异，以第 3 节原始 18 域事件清单、第 4–6 节通用语义、第 7 节既定源码地图及本节的逐域职责说明为准。不得用“主/适/测”标签代替事件子场景设计。
+
+### 16.1 纠偏原则
+
+上一版八份独立计划虽然列出了 18 个域，但没有充分把第 3 节每个域的子场景映射到模块 API、流类型、生命周期、失败恢复、测试和观测。现已重写八份计划，修订原则如下：
+
+1. **18 个业务域仍严格为 18 个**：不把 account、operation、resource、configuration、telemetry、system、messaging 等横切契约族扩张为第 19–25 个业务域。它们按职责并入原 18 域（第 16.3 节）。
+2. **原始子场景不得丢失**：01–18 每域的事件类别/示例仍以第 3 节原文为覆盖清单；八模块计划逐项说明各自提供的原语、契约、平台适配、专用协议、生命周期、测试、测量或诊断职责。
+3. **四级模型是共同约束**：L1 简单事件、L2 普通业务事件、L3 高频/有序流、L4 可靠事件在每个模块都要有对应边界，不得把所有业务都送入统一复杂 Hub。
+4. **Flow operator 与投递策略必须匹配数据语义**：SharedFlow/StateFlow/Channel/callbackFlow/combine/merge/flatMapLatest/conflate/debounce/buffer，以及 SUSPEND/DROP_OLDEST/DROP_LATEST/CONFLATE/REJECT/RESYNC 必须说明使用位置与禁止位置。
+5. **可靠性等级必须逐层声明**：Ephemeral、State、Ordered、Durable、Acknowledged、Replayable；Core 的 in-memory admission/receipt 不得写成业务 handler 完成或持久化 ACK。
+6. **统一作用域模型**：Application/Workspace/Project/Document/EditorInstance 与 TerminalSession、Build/Task、DebugSession、Plugin/LanguageServer 等必须按实际 owner 隔离；Scope 不是授权机制。
+7. **源码地图是候选职责地图，不是空文件生成清单**：以第 7 节已有源码地图为基础，新增候选文件按第 14.3 节 review gate 决定；不为满足文件数量而创建空壳。
+8. **验收遵循第 10–12、14.6 节**：producer/consumer、payload、scope、频率、顺序、取消/恢复、隐私、测试和 exact-head CI 必须有证据。
+
+### 16.2 八份模块计划的正确阅读顺序与责任
+
+| 模块 | 对 18 域的实际职责 | 计划文档 |
+|---|---|---|
+| Core | 18 域共享的事件身份、Topic、Scope、广播/状态/队列、背压、取消、订阅、投递阶段语义；不定义业务事件 | [FLOW_EVENT_CORE_MODULE_PLAN.md](./modules/FLOW_EVENT_CORE_MODULE_PLAN.md) |
+| Contracts | 按 18 域定义业务 Fact/State/Command/Progress/Outcome 类型、稳定 ID、revision/correlation、隐私和 schema 规则 | [FLOW_EVENT_CONTRACTS_MODULE_PLAN.md](./modules/FLOW_EVENT_CONTRACTS_MODULE_PLAN.md) |
+| Android | 只处理 18 域中确实来自 Android 的 Lifecycle、Compose collector、window/IME/permission/network/system callback 注册与释放 | [FLOW_EVENT_ANDROID_MODULE_PLAN.md](./modules/FLOW_EVENT_ANDROID_MODULE_PLAN.md) |
+| Editor | 拥有 Editor 内容增量、transaction、revision、Journal、snapshot/resync、EditorInstance 状态；协调 File/LSP/Git/AI/Preview/Collaboration 版本边界 | [FLOW_EVENT_EDITOR_MODULE_PLAN.md](./modules/FLOW_EVENT_EDITOR_MODULE_PLAN.md) |
+| Runtime | 拥有 Hub/Domain/Scope、订阅 owner、跨域 operation/request correlation、shutdown、startup rollback、resource lease 和恢复策略组装 | [FLOW_EVENT_RUNTIME_MODULE_PLAN.md](./modules/FLOW_EVENT_RUNTIME_MODULE_PLAN.md) |
+| Testing | 为 18 域提供 fake/fixture、契约、并发、生命周期、fault injection、property、device 与真实 durable adapter 测试分层 | [FLOW_EVENT_TESTING_MODULE_PLAN.md](./modules/FLOW_EVENT_TESTING_MODULE_PLAN.md) |
+| Benchmark | 为 18 域的通用投递、专用流、状态、生命周期、分配、背压和 adapter 成本建立可复现测量；不把 JVM 结果等同 Android 性能 | [FLOW_EVENT_BENCHMARK_MODULE_PLAN.md](./modules/FLOW_EVENT_BENCHMARK_MODULE_PLAN.md) |
+| Diagnostics | 对 18 域观测 admission/receipt/processing/ACK、lag、错误、scope、生命周期、泄漏、隐私和 cardinality | [FLOW_EVENT_DIAGNOSTICS_MODULE_PLAN.md](./modules/FLOW_EVENT_DIAGNOSTICS_MODULE_PLAN.md) |
+
+### 16.3 七个横切契约族并入原 18 域的归属
+
+| 横切族 | 主要归属域 | 说明 |
+|---|---|---|
+| Account/Profile/Session/Tenant | 15 Security/Auth；03 Workspace；04 Project；18 Collaboration | 仅稳定 ID 和状态，不携带 credential；多账号隔离由 Runtime scope + 授权层共同保证 |
+| Operation/Workflow | 04 Build、05 Terminal、07 Network、08 Storage、12 Git、14 AI；通用跨域状态归 17/Runtime | 每个业务操作有 operationId、progress、terminal outcome；Runtime 不执行实际业务，也不等同 Saga engine |
+| Resource lease/availability | 03 File/Workspace、08 Storage、16 Preview、17 Lifecycle/Resource | 事件通知不能替代 close/dispose/lease owner |
+| Configuration/Feature flag/Runtime mode | 09 Settings/Configuration/Theme | immutable snapshot + revision；Repository 为权威来源 |
+| Telemetry consent/Audit | 15 Security/Privacy；运行诊断由 Diagnostics | consent 与业务事件投递解耦；audit allowlist/redaction/retention 由安全 owner 定义 |
+| System pressure/App mode | 06 Debugger/Profiler/Runtime；17 Application/Lifecycle | memory/CPU/queue/storage pressure、degraded mode、recovery；Android callback 由 Android adapter |
+| In-app messaging/notification | 15 Notification/Permission/Auth/Security | 通知持久化仍由通知 Repository 管理，不用全局 EventBus 代替通知系统 |
+
+### 16.4 18 域跨模块端到端映射
+
+下表不是要求八模块都为每个域创建类，而是给出每个域从产生到消费的模块边界。没有真实 producer/consumer 的场景仍保持规划状态。
+
+| # / 业务域 | Contracts 语义 | Core 投递模型 | Android / Editor / Runtime 责任 | Testing / Benchmark / Diagnostics 重点 |
+|---|---|---|---|---|
+| 01 IDE 基础交互 | Interaction/Navigation/Window/Dialog/Tab/Panel facts 与必要 state | L1 callback/state；跨模块 L2 topic/scope | Android window/back/IME；Runtime window scope；局部交互不入总线 | callback 不误发布、重复订阅、window routing、dispatch latency |
+| 02 Editor | Document lifecycle/save/dirty 等粗粒度事实 | L2 facts；L3 document delta 专用流；L4 Journal 需存储实现 | Editor 管 transaction/revision/journal/resync；Android 输入适配；Runtime 管 document/editor scopes | transaction/gap/resync/undo/redo、delta batch、revision lag、正文脱敏 |
+| 03 File/Directory/FileTree/Workspace | File/Directory/Watcher/Tree/Workspace/Operation contracts | L2 scoped facts；tree state 用 State；大结果分页 | Android SAF permission；Runtime workspace/project scope；Editor 外部修改协调 | watcher reconnect、external conflict、tree batch、path redaction |
+| 04 Project/Module/Gradle/Build | Project/Module/Gradle/Build/Task/Artifact/Environment facts/state/outcome | L2 scope + L3 progress/log；终态可靠性由 owner 定义 | Runtime project/build/task scope 与 operation correlation；Android 前后台只影响 UI collector | task terminal outcome、cancel、progress fan-out、日志批量、stalls |
+| 05 Terminal/Shell/ADB/Fastboot | Terminal/Session/Command/Output/Pty/DeviceBridge | L2 lifecycle facts + L3 bounded output stream | Runtime terminal session scope/teardown；Android IME/Insets；PTY owner 执行命令 | slow collector、chunk loss marker、命令终态、disconnect cleanup |
+| 06 Debugger/Profiler/Runtime/Inspection | Debugger/Profiler/Process/Crash/Inspection/Performance | L2 facts/state；L3 sampled/batched stream | Runtime DebugSession scope；Android memory pressure adapter | sampling/lag/frame jank、crash terminal fact、allocation |
+| 07 Network/HTTP/WebSocket | Connectivity/Request/Transfer/Retry/Auth outcome | L1 connectivity state；L2 operation facts；L3 transfer progress | Android Connectivity callback；Runtime request deadline/correlation；网络 owner 执行请求 | timeout/late response/retry、header redaction、in-flight cost |
+| 08 Database/Storage/Cache/Persistence | Database/Storage/Cache/Persistence/Migration/Snapshot outcomes | State + L2 facts；L4 需真实 storage | Runtime persistence operation ownership；Android storage availability；数据库 owner 管事务 | transaction failure、storage full、migration fault、仅真实 adapter 测持久化 |
+| 09 Settings/Configuration/Theme | Preference/config/theme/shortcut/feature flag/language state/facts | StateFlow 当前值 + L2 change facts | Android locale/font scale/dynamic color adapter；Runtime config snapshot revision | atomic update、invalid config、state contention、敏感 preference redaction |
+| 10 Plugin/Extension/Service/Provider | Plugin/Extension/Service/Capability/Provider lifecycle facts | L2 plugin scope topic | Runtime unload/ownership cleanup；Android service bind/unbind | classloader GC、callback/subscription cleanup、capability revoke |
+| 11 LSP/Language Server | Server/request/result/diagnostic/semantic token | L2 lifecycle + L3 request/result stream | Runtime server/document request scope；Editor documentVersion gate；Android UI collector | stale response、cancel/late response、server crash/restart |
+| 12 Git/VCS | Repository/Branch/Commit/Remote/Merge/Stash/Status | L2 repository scope + operation progress/outcome | Runtime operation correlation；Editor merge conflict/version apply | repo isolation、conflict IDs、remote credential redaction |
+| 13 Search/Index/Symbol/Workspace Scan | Search/Index/Symbol/ReferenceIndex/WorkspaceScan | L2 lifecycle + L3 paged/incremental results | Runtime operation scope；Editor version invalidation | page throughput、cancel、index backlog、query redaction |
+| 14 AI/Conversation/Agent/Tool | Conversation/Message/Stream/Tool/Agent/Approval/Model | L2 conversation scope + L3 token chunks；approval fact/result | Runtime correlation/operation; Editor patch expectedRevision; Android UI collector | chunk order/batch、approval timeout/revoke、partial outcome、prompt redaction |
+| 15 Notification/Permission/Auth/Security | Notification/Permission/Auth/Security/Account/Session/Audit/Consent | L1 current state + L2 security facts | Android permission/system auth callback；Runtime account/session isolation；安全 owner 再授权 | permission revoke/auth expiry、audit redaction、secret leakage |
+| 16 Preview/WebView/Design/Layout | Preview/WebView/Design/Resource facts/state | L2 preview scope；layout state 可 conflate | Android WebView/window adapter；Runtime preview scope；Editor source revision | reload failure、preview teardown、renderer callback cost |
+| 17 Application/Lifecycle/Resource | Application/Activity/Service/Resource/Subscription/SystemPressure/Operation | State + L2 lifecycle facts；diagnostics bounded | Android Lifecycle/process callback；Runtime startup/shutdown/lease/degraded mode | recreate/start-stop/partial rollback/leaks/pressure recovery |
+| 18 Collaboration/Remote/Sync | RemoteSession/Collaboration/Presence/RemoteDocument/Sync/Conflict | L2 session scope；L3 ordered revision stream；L4 durability requires storage/transport | Runtime session isolation；Editor revision/conflict integration；Android connectivity adapter | disconnect/reconnect/resync/actor revision lag；不虚称 CRDT/OT |
+
+### 16.5 对第 4–6 节的强制落地映射
+
+- L1：模块内部轻量 SharedFlow/StateFlow 或 callback；不强制 Runtime。
+- L2：跨模块 Topic + Scope + SubscriptionHandle；必须提供 scope owner 和 teardown。
+- L3：Editor delta、Terminal output、Build log、LSP stream、AI token chunk 等专用有界流；明确 sequence/version、batch、buffer、slow consumer 和 resync。
+- L4：Journal/持久化队列/ACK/retry/replay/IPC 只能在 storage/transport adapter 与 protocol 真正存在时实现和宣称。
+
+所有模块计划中的 Flow 原语选型必须遵循第 4.3 节：SharedFlow 广播、StateFlow 最新状态、Channel 单消费者队列、callbackFlow 外部 callback、combine/merge 派生组合、flatMapLatest 最新请求、conflate 可合并状态、debounce 可丢弃中间输入、buffer 有界缓冲。DROP_OLDEST/DROP_LATEST 仅用于业务允许损失的数据；RESYNC 是业务恢复策略，不是 Flow overflow 常量。
+
+### 16.6 本轮文档修订范围与实现状态边界
+
+本轮重写了八份独立计划，补齐各模块 18 域责任、L1–L4、Flow 原语/策略、作用域、模块协作、源码候选树、测试/测量/诊断与验收。该提交只更新计划文档；不代表 Contracts/Android/Editor/Runtime/Testing/Diagnostics 已实现，也不改变父计划 P0–P12 的实施门槛。Core 与 Benchmark 的既有实现/验证状态仍以第 13 节 exact SHA 和 workflow evidence 为准。
