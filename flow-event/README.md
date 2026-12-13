@@ -19,10 +19,9 @@ task execution, or IPC.
 - Testing, benchmark, and diagnostics modules remain outside normal application runtime
   dependencies.
 
-The active development branch includes `:flow-event:flow-event-core` and `:flow-event:flow-event-android` under `flow-event/`. Editor-domain
-`EditorDomainEvent` / `EditorEventBus` / `EditorEventHub` are implemented as a component of
-`:editor-core:editor-runtime`, which exports the Core dependency. Contracts, Android integration,
-generic Runtime, testing utilities, benchmark and diagnostics remain unimplemented.
+The active development branch includes `:flow-event:flow-event-core` and `:flow-event:flow-event-android` under `flow-event/`. The Android module provides cold `Lifecycle.asEventFlow()` callback streams and lifecycle-state-scoped managed Flow Event subscriptions; it does not own an event bus or Android application state.
+
+Editor-domain `EditorDomainEvent` / `EditorEventBus` / `EditorEventHub` and the typed subscription facade live inside `:editor-core:editor-runtime`, which exports the Core dependency. The facade exposes document commit, text transaction, document-session, workspace/file resource and Android host lifecycle streams, including envelope-preserving and managed subscriptions. Android host callbacks are translated by the editor-runtime adapter without retaining Activity/Fragment/View/Context objects. Authoritative text transaction and file-provider/watch producers remain integration work; contracts, generic Runtime, testing utilities, benchmark and diagnostics remain future phases.
 
 ## Core delivery contract
 
