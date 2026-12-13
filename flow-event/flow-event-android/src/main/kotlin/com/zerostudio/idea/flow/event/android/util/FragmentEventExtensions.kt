@@ -35,3 +35,29 @@ public fun <T : Event> EventSubscriber.subscribeWhileFragmentAtLeast(
   options = options,
   handler = handler,
 )
+
+/**
+ * Subscribes while the Fragment's view lifecycle is at least [minActiveState].
+ *
+ * Call only after onViewCreated, while viewLifecycleOwner is available. This is the preferred
+ * variant for handlers that access views or view-bound state.
+ */
+public fun <T : Event> EventSubscriber.subscribeWhileFragmentViewAtLeast(
+  topic: EventTopic<T>,
+  scopeId: ScopeId,
+  fragment: Fragment,
+  minActiveState: Lifecycle.State = Lifecycle.State.STARTED,
+  options: SubscriptionOptions<T> = SubscriptionOptions(),
+  handler: suspend (EventEnvelope<T>) -> Unit,
+): LifecycleSubscription {
+  val viewOwner = fragment.viewLifecycleOwner
+  return subscribeWhileAtLeast(
+    topic = topic,
+    scopeId = scopeId,
+    lifecycle = viewOwner.lifecycle,
+    ownerScope = viewOwner.lifecycleScope,
+    minActiveState = minActiveState,
+    options = options,
+    handler = handler,
+  )
+}
