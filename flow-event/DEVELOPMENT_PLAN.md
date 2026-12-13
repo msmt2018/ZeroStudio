@@ -677,6 +677,7 @@ src/main/kotlin/com/zerostudio/idea/flow/event/benchmark/
   [x] BackpressureLifecycleBenchmarkSupport.kt
       # 每个 JMH invocation 创建独立 capacity=1 bus；阻塞首个 handler，持续 tryPublish 直到 BUFFER_FULL（覆盖 SharedFlow extra buffer 与下游 rendezvous hand-off），再启动 publisher 并用 PUBLISH_IN_PROGRESS 确认挂起
       # 分别测量释放 handler 后 publisher 接纳完成、close 后 publisher 返回 CLOSED、caller cancellation 后 publisher 与 bus-owned emitter 终止；teardown 完整取消协程树
+      # 恢复路径逐事件记录成功 admission 的 event ID，检查 collector receipt ID 集合完整且总 receipt 数与唯一 ID 数一致，以检测遗漏与重复
   [x] MultiPartitionConcurrentPublishBenchmarkSupport.kt
       # 多 publisher / 多祖先分区；逐事件 receipt barrier 覆盖全部分区 collector，测试模式可校验每个 collector 的完整事件 ID 集合
   [x] PartitionLifecycleBenchmarkSupport.kt
@@ -690,8 +691,6 @@ src/test/kotlin/com/zerostudio/idea/flow/event/benchmark/
       # 并发 publisher 对每个祖先分区/collector 的事件 ID 完整性与无重复校验
   [x] PartitionLifecycleBenchmarkSupportTest.kt
       # JUnit 在 1/32/128 个稳定分区规模下重复生命周期 churn 并验证每轮资源计数回到基线
-  [x] ManagedSubscriptionLifecycleBenchmarkSupportTest.kt
-      # JUnit 在 1/8/32/128 个稳定 collector 下重复 managed subscription 创建/取消并验证 teardown 幂等
   [x] ManagedSubscriptionLifecycleBenchmarkSupportTest.kt
       # JUnit 在 1/8/32/128 个稳定 collector 下重复 managed subscription 创建/取消并验证 teardown 幂等
 build.gradle.kts
@@ -1059,3 +1058,11 @@ Core 包含 `api`、`model`、`scope`、`stream`、`delivery`、`dispatch`、`su
 - 在 `EventSubscription` 增加 `start(): Boolean` 生命周期操作，并由 `JobSubscriptionHandle` 委托到真实 Job 的 `start()`。只有从 New 状态成功转换为已启动时返回 true；重复启动、非 LAZY 已启动订阅、已完成或已取消订阅返回 false。
 - 新增 `EventSubscriptionTest.lazySubscriptionStartsOnlyWhenExplicitlyRequested`：验证 LAZY 创建后无 upstream registration、显式 start 后完成注册、事件能够被消费、重复 start 不产生二次启动、取消后再次 start 被拒绝。
 - 该修复只扩展 Core subscription lifecycle API，不改变 SharedFlow 分区缓冲、广播顺序、背压或异常隔离语义。最新验证 Run #49069409931（run #671）在本次源码提交 head `d672ec97b0b4203850866969e5f1c4eb9b934b9e` 上排队；源码地图已同步，最终文档提交后的 exact-head CI 仍需复核。
+
+
+## Follow-up — exact event receipt accounting in backpressure lifecycle fixture (2026-12-13)
+
+- CI Run #49069479718 (workflow run #680) failed in `:flow-event:flow-event-benchmark:test` at `BackpressureLifecycleBenchmarkSupportTest.releasingSlowConsumerResumesPublisherAndDrainsAllReceipts` with a `TimeoutCancellationException`. The available job log does not expose a more specific assertion/root-cause stack, so the timeout is recorded as a verified symptom rather than a proven underlying bus defect.
+- Updated `BackpressureLifecycleBenchmarkSupport.kt` to replace the aggregate expected-receipt count as the sole completion barrier with explicit admission/receipt event-ID sets. Setup and probe IDs are recorded only after `tryPublish` returns Accepted; the blocked publisher's event ID is included and release-path completion requires all admitted IDs to be present in collector receipts and total receipt count to equal the unique expected ID count. This detects both missing receipts and duplicate deliveries while avoiding a brittle count estimate.
+- Updated the benchmark README and this source map to describe the exact receipt invariant. Removed a duplicate test-map entry for `ManagedSubscriptionLifecycleBenchmarkSupportTest.kt`.
+- The fix is committed on the existing `feat/flow-event-production` branch as part of PR #631. It has not yet been validated by an exact-head workflow run. No JMH raw measurements or performance improvement are claimed.
