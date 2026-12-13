@@ -4,6 +4,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
@@ -26,7 +27,7 @@ class EditorRenderSurfaceComposeTest {
     composeRule.setContent {
       EditorRenderSurface(
         frame = frameState.value,
-        modifier = Modifier.testTag("editor-render-surface"),
+        modifier = fixedSurfaceModifier(),
       )
     }
     composeRule.waitForIdle()
@@ -64,6 +65,11 @@ class EditorRenderSurfaceComposeTest {
     val pixel = composeRule.onRoot().captureToImage().toPixelMap()[4, 4]
     assertEquals(Color.Transparent, pixel)
   }
+
+  private fun fixedSurfaceModifier(): Modifier =
+    Modifier.layout { _, _ ->
+      layout(64, 64) {}
+    }.testTag("editor-render-surface")
 
   private fun frame(background: Int, generation: Long = 1L) = EditorDrawFrame(
     documentId = DocumentId("render-surface-test"),
