@@ -98,7 +98,6 @@ class FoldingRegionTree private constructor(
       val normalized = normalizer.normalize(snapshot.regions)
       val mutable = ArrayList<MutableNode>(normalized.size)
       val stack = ArrayList<Int>()
-      val indexById = HashMap<String, Int>(normalized.size)
 
       normalized.forEach { region ->
         val start = region.range.start.byteOffset
@@ -120,9 +119,6 @@ class FoldingRegionTree private constructor(
           // Root indices are collected below in canonical order.
         } else {
           mutable[parentIndex].children += index
-        }
-        check(indexById.put(region.id, index) == null) {
-          "Folding region IDs must be unique"
         }
         stack += index
       }
