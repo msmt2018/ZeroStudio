@@ -1,5 +1,6 @@
 package com.zerostudio.idea.actions.compose.components
 
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -21,6 +22,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -36,6 +42,8 @@ private data class PaletteAction(
     val node: ResolvedActionTreeNode.Action,
     val state: ActionState,
     val order: Int,
+    val groupPath: List<Pair<String, String>>,
+    val resultIndex: Int = -1,
 )
 
 /**
@@ -74,6 +82,10 @@ fun ActionCommandPalette(
     ) {
         mutableStateOf("")
     }
+    var selectedIndex by remember(snapshot.treeId, snapshot.contextId, snapshot.contextRevision,
+        snapshot.treeRevision, snapshot.registryVersion, snapshot.dynamicGroupRegistryVersion) {
+        mutableStateOf(0)
+    }
     val focusRequester = remember { FocusRequester() }
     val actions = remember(
         snapshot.treeId,
@@ -111,7 +123,11 @@ fun ActionCommandPalette(
                 terms.all { term -> searchable.contains(term) }
             }
         }
-        matching.take(maxResults).toList()
+        matching.take(maxResults).mapIndexed { index, entry -> entry.copy(resultIndex = index) }
+    }
+    val groupedResults = remember(filtered) { filtered.groupBy(PaletteAction::groupPath) }
+    LaunchedEffect(normalizedQuery, filtered.size) {
+        selectedIndex = selectedIndex.coerceIn(0, (filtered.size - 1).coerceAtLeast(0))
     }
 
     Dialog(onDismissRequest = onDismissRequest) {
@@ -130,10 +146,37 @@ fun ActionCommandPalette(
                 if (header != null) header()
                 OutlinedTextField(
                     value = query,
-                    onValueChange = { query = it },
+                    onValueChange = { query = it; selectedIndex = 0 },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .focusRequester(focusRequester),
+                        .focusRequester(focusRequester)
+                        .onPreviewKeyEvent { event ->
+                            if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                            when (event.key) {
+                                Key.DirectionDown -> {
+                                    if (filtered.isNotEmpty()) selectedIndex =
+                                        (selectedIndex + 1).coerceAtMost(filtered.lastIndex)
+                                    true
+                                }
+                                Key.DirectionUp -> {
+                                    if (filtered.isNotEmpty()) selectedIndex =
+                                        (selectedIndex - 1).coerceAtLeast(0)
+                                    true
+                                }
+                                Key.Enter -> {
+                                    filtered.getOrNull(selectedIndex)?.let { entry ->
+                                        onAction(entry.node)
+                                        onDismissRequest()
+                                    }
+                                    filtered.isNotEmpty()
+                                }
+                                Key.Escape -> {
+                                    onDismissRequest()
+                                    true
+                                }
+                                else -> false
+                            }
+                        },
                     label = { Text(searchLabel) },
                     singleLine = true,
                     trailingIcon = {
@@ -152,20 +195,42 @@ fun ActionCommandPalette(
                     )
                 } else {
                     LazyColumn {
-                        items(
-                            items = filtered,
-                            key = { it.node.definition.id.value },
-                        ) { entry ->
-                            ActionListItem(
-                                definition = entry.node.definition,
-                                state = entry.state,
-                                onClick = {
-                                    onAction(entry.node)
-                                    onDismissRequest()
-                                },
-                                surface = ActionSurface.COMMAND_PALETTE,
-                                iconContent = iconContent,
-                            )
+                        groupedResults.forEach { (groupPath, entries) ->
+                            if (groupPath.isNotEmpty()) {
+                                item(key = "group:" + groupPath.joinToString("/") { it.first }) {
+                                    Text(
+                                        text = groupPath.last().second,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.fillMaxWidth().padding(
+                                            start = 8.dp,
+                                            top = 12.dp,
+                                            bottom = 4.dp,
+                                        ),
+                                    )
+                                }
+                            }
+                            items(
+                                items = entries,
+                                key = { it.node.definition.id.value },
+                            ) { entry ->
+                                val focused = entry.resultIndex == selectedIndex
+                                ActionListItem(
+                                    definition = entry.node.definition,
+                                    state = entry.state,
+                                    onClick = {
+                                        onAction(entry.node)
+                                        onDismissRequest()
+                                    },
+                                    modifier = if (focused) Modifier.border(
+                                        width = 1.dp,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        shape = MaterialTheme.shapes.medium,
+                                    ) else Modifier,
+                                    surface = ActionSurface.COMMAND_PALETTE,
+                                    iconContent = iconContent,
+                                )
+                            }
                         }
                     }
                 }
@@ -178,6 +243,7 @@ fun ActionCommandPalette(
 private fun collectPaletteActions(
     nodes: List<ResolvedActionTreeNode>,
     ancestorsEnabled: Boolean = true,
+    groupPath: List<Pair<String, String>> = emptyList(),
 ): List<PaletteAction> = buildList {
     nodes.forEachIndexed { index, node ->
         when (node) {
@@ -187,13 +253,21 @@ private fun collectPaletteActions(
                         enabled = false,
                         disabledReason = node.state.disabledReason ?: "Parent action group is disabled",
                     )
-                    add(PaletteAction(node, state, index))
+                    add(PaletteAction(node, state, index, groupPath))
                 }
             }
             is ResolvedActionTreeNode.Group ->
-                addAll(collectPaletteActions(node.children, ancestorsEnabled && node.enabled))
+                addAll(collectPaletteActions(
+                    node.children,
+                    ancestorsEnabled && node.enabled,
+                    if (node.title.isNullOrBlank()) groupPath else groupPath + (node.id.value to node.title),
+                ))
             is ResolvedActionTreeNode.Submenu ->
-                addAll(collectPaletteActions(node.children, ancestorsEnabled && node.enabled))
+                addAll(collectPaletteActions(
+                    node.children,
+                    ancestorsEnabled && node.enabled,
+                    groupPath + (node.id.value to node.title),
+                ))
             is ResolvedActionTreeNode.Separator,
             is ResolvedActionTreeNode.Header -> Unit
         }
