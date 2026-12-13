@@ -197,3 +197,16 @@ The reusable `action.properties-inspector` component is indexed in the component
 ### Filter Panel template
 
 `view.filter.panel` provides a controlled Material 3 query field, selectable filter facets, optional advanced-filter slot, result-count label, and explicit Apply/Reset callbacks. The host owns query draft/commit semantics, criteria persistence and result computation. Facet IDs are unique and disabled facets do not emit selection intents.
+
+## Search Results template
+
+The canonical `view.search.results` template is implemented by `ActionSearchResults` and `SearchResultsTemplate`.
+
+- Query text and monotonically increasing query revision are host-controlled. Debounce, query execution, stale-response rejection, cancellation and result production are not performed in composition.
+- Results are grouped by stable group IDs and stable result IDs, rendered through a virtualized `LazyColumn`, and bounded by a configurable maximum of 1–5,000 visible entries (default 500).
+- The host receives result-selection callbacks. Disabled results are non-interactive; the renderer never dispatches an Action Handler directly.
+- Initial, empty, searching, error and result states are distinct. Searching requires an explicit host cancellation callback; error text and retry callback must be supplied together.
+- Progress presentation reuses the shared LINEAR / CIRCULAR / RING / DOTS vocabulary. Pagination is host-owned and requires an explicit callback; loading-more state disables repeat requests.
+- Localized labels, result count, header/footer, empty content, retry, cancellation and pagination remain host inputs.
+
+The template is registered in the canonical Component and Template catalogs with its instrumentation source path. Catalog registration records source/test presence only; CI and device validation remain separate acceptance gates.
