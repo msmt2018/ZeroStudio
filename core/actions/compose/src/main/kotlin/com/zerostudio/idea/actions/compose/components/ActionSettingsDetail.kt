@@ -3,8 +3,6 @@ package com.zerostudio.idea.actions.compose.components
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -50,48 +48,58 @@ fun ActionSettingsDetail(
                         color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 }
             }
-            if (sections.isEmpty()) item(key = "settings-detail-empty") {
-                Text(emptySectionsLabel, style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-            } else items(sections, key = { it.id }) { SectionContent(it) }
+            if (sections.isEmpty()) {
+                item(key = "settings-detail-empty") {
+                    Text(emptySectionsLabel, style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            } else sections.forEach { section ->
+                item(key = "section:" + section.id) { SectionHeading(section) }
+                if (section.entries.isEmpty()) {
+                    item(key = "section-empty:" + section.id) {
+                        Text("No settings in this section", style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                } else {
+                    items(section.entries, key = { "entry:" + section.id + ":" + it.id }) { entry ->
+                        DetailEntry(entry)
+                    }
+                }
+            }
         }
         footer?.invoke()
     }
 }
 
 @Composable
-private fun SectionContent(section: ActionSettingsDetailSection) {
-    Surface(Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surfaceContainerLow,
-        shape = MaterialTheme.shapes.large) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(section.title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
-            section.supportingText?.let { Text(it, style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant) }
-            if (section.entries.isEmpty()) {
-                Text("No settings in this section", style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-            } else section.entries.forEachIndexed { index, entry ->
-                DetailEntry(entry)
-                if (index < section.entries.lastIndex) HorizontalDivider()
-            }
-        }
+private fun SectionHeading(section: ActionSettingsDetailSection) {
+    Column(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 2.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(section.title, style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.semantics { heading() })
+        section.supportingText?.let { Text(it, style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant) }
     }
 }
 
 @Composable
 private fun DetailEntry(entry: ActionSettingsEntry) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-        Column(Modifier.weight(1f).then(if (entry.onClick != null) Modifier.clickable(
-            enabled = entry.enabled, onClick = entry.onClick) else Modifier),
-            verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(entry.title, style = MaterialTheme.typography.titleSmall)
-            entry.supportingText?.let { Text(it, style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant) }
-            entry.validationMessage?.let { Text(it, style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.error) }
-            entry.statusLabel?.let { Text(it, style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.tertiary) }
+    Surface(Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surfaceContainerLow,
+        shape = MaterialTheme.shapes.medium) {
+        Row(Modifier.padding(12.dp).fillMaxWidth(),
+            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            Column(Modifier.weight(1f).then(if (entry.onClick != null) Modifier.clickable(
+                enabled = entry.enabled, onClick = entry.onClick) else Modifier),
+                verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(entry.title, style = MaterialTheme.typography.titleSmall)
+                entry.supportingText?.let { Text(it, style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                entry.validationMessage?.let { Text(it, style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error) }
+                entry.statusLabel?.let { Text(it, style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.tertiary) }
+            }
+            entry.control?.let { Spacer(Modifier.width(12.dp)); it() }
         }
-        entry.control?.let { Spacer(Modifier.width(12.dp)); it() }
     }
 }
