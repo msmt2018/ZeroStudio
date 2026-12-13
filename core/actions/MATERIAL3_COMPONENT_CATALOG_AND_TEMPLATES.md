@@ -401,3 +401,12 @@ The existing `ActionNavigationRail` renderer is exposed through `NavigationRailT
 The toolbar accepts only the supplied immutable ActionTreeSnapshot and filters to `ActionSurface.TOOLBAR`. It returns the original resolved Action node to the host; it does not execute handlers or mutate state. Snapshot and callback are an all-or-nothing pair. The host owns expansion state, localization, task lifecycle, navigation and snapshot publication. The template supports MaterialTheme defaults with explicit container/content color, shape, tonal elevation and body-padding overrides.
 
 The catalog now contains 44 templates: 25 implemented with source/test paths and 19 planned. This source/test registration does not claim CI_VERIFIED or device acceptance.
+
+
+### 13.7 Settings category and settings detail templates
+
+The canonical `view.settings.category` entry provides a Material 3 settings category surface through `ActionSettingsCategory` / `SettingsCategoryTemplate`. Host-supplied category IDs and selected ID are authoritative. The renderer supports two-pane category navigation and a single-pane horizontal FilterChip selector, category supporting text/badges/disabled entries, stable-key LazyColumn setting rows, empty-state copy and explicit category-selection callbacks. The host determines adaptive layout from its WindowSizeClass policy; the renderer does not infer breakpoints or persist selection.
+
+The canonical `view.settings.detail` entry provides grouped settings sections through `ActionSettingsDetail` / `SettingsDetailTemplate`. It uses stable-key virtualized sections, semantic section headings, supporting text, status and validation messages, and optional header/footer slots. Each setting may expose a host intent and/or typed Composable control slot; concrete Switch, Checkbox, Slider, TextField or selector widgets and their state are not created as an internal preference store. Persistence, validation logic, enabled policy and state transitions remain host-owned. Public boundaries validate unique category/section/entry IDs, selection validity and nonblank labels.
+
+Instrumentation source `SettingsTemplatesTest` covers category intent dispatch, both layouts, disabled category blocking, grouped detail projection, validation messaging, control slot composition and empty/footer cases. The standard catalog is now 46 entries (27 implemented /19 planned); TEST_SOURCE_PRESENT is not CI_VERIFIED or device acceptance.
