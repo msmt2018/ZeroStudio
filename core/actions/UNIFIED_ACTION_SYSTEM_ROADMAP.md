@@ -897,3 +897,11 @@ Added six renderer files, six canonical template entry points, one instrumentati
 This is **source-inventory completion only**, not Phase 7 acceptance. The exact current branch head must pass Actions Core Validation (Core JVM tests, Compose Android compilation and instrumentation-source compilation). Device instrumentation, TalkBack, RTL, fontScale, keyboard/mouse, window-size/adaptive layout, animation interruption and performance evidence remain separate acceptance gates. Do not promote catalog validation to CI_VERIFIED without exact-head workflow evidence.
 
 No legacy caller migration, compatibility adapter, old ActionItem/ActionData wrapper, old source deletion or Phase 8/9 work was performed. Continue all Actions implementation and hardening on the existing `feat/unified-actions-production` branch and PR #632.
+
+
+## Continued production increment — accessible feedback glyph (2026-12-14)
+
+- Added `ActionFeedbackGlyph` as a Canvas-based, font-independent feedback symbol for the existing nine semantic feedback states. It supports SYMBOL/FILLED/OUTLINED treatments, palette-driven status color and an explicit color override, plus accessible content/state descriptions.
+- Added Compose instrumentation source covering accessible status semantics, custom color/palette acceptance and status-state coverage. Registered the component in `ActionComponentCatalog` and synchronized the source map.
+- The glyph is presentation-only. It does not derive terminal success from progress=100%, mutate ActionState, create tasks or replace ActionResult/ActionTask status. Existing status indicator, message-card and progress APIs remain canonical for their respective use cases.
+- Current commit: `03dc9dbc37266cfda5df5b560fa7a458e5d84d62`. Exact-head Actions Core Validation has not yet been checked for this increment; no compilation, test, device or accessibility pass is claimed. Phase 7 acceptance and Phase 8/9 remain open. All continuation remains on `feat/unified-actions-production` / PR #632.
