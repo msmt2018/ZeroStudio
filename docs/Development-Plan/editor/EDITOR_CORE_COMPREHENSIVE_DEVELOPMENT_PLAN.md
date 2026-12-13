@@ -760,3 +760,17 @@ Production source added in `:editor-core:editor-presentation`:
 - synchronized `ViewportScrollStateController` with immutable snapshots and finite delta validation.
 
 JVM regression sources cover row intersection/empty viewport/inverted bounds, scroll state update/delta clamp/reset, and anchor identity/version rejection. These files are SOURCE/TEST SOURCE only until the current branch head's Gradle jobs complete. Host scroll callback wiring and durable per-document viewport persistence remain subsequent tasks; this increment does not mark them WIRED.
+
+
+### 18.23 Viewport scroll, prefetch and layout coordination — 2026-12-14
+
+Implemented the next viewport owners in the existing `:editor-core:editor-presentation` module, reusing the public `EditorViewportState`, `EditorLayoutSnapshot`, `EditorLayoutEngine` and `LayoutInvalidationPlanner` contracts:
+
+- Scroll bounds are derived from measured content extents minus viewport dimensions. A bounded controller applies absolute and delta scroll requests and immediately clamps after layout bounds change.
+- Prefetch planning consumes signed pixel velocity and a caller-provided measured byte estimate per viewport. It caps both velocity amplification and requested bytes, emits only the adjacent range in the direction of travel, and clamps to the document's canonical UTF-8 byte length.
+- Anchor capture uses the measured visual row intersecting the viewport top and preserves document ID, document version, canonical byte offset and affinity.
+- Viewport layout coordination now connects post-commit changed ranges to `LayoutInvalidationPlanner` and `EditorLayoutEngine`. Geometry reuse is permitted only when the host confirms the same DocumentId and the planner proves that changes are strictly after the visible range. Otherwise it requests the invalidated range, bounded to the snapshot byte length, and rejects a layout result for the wrong document version. Snapshot ownership and closure remain with the caller.
+
+Added five JVM regression source files for bounds, scroll clamping, prefetch direction/budgets, anchor capture and layout reuse/invalidation. The coordinator intentionally does not invent a global visual-row index or duplicate the public viewport state contract.
+
+Remaining integration: wire actual Compose scroll callbacks and viewport dimensions to the controller; connect prefetch plans to document-paging request/cancellation; route frame generations through the renderer's publication gate; persist viewport state per document/session. SOURCE / TEST SOURCE do not imply BUILD / UNIT_TEST / INSTRUMENTED / DEVICE / PERF; those require exact-head evidence.
