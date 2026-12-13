@@ -104,7 +104,7 @@ padding; they must not estimate from a title alone.
 - Stale IDs, hidden actions and actions that do not explicitly target `ActionSurface.QUICK_ACTIONS` are ignored. Disabled ancestor groups/submenus disable their descendants.
 - The host owns localized section/empty-state labels, persistence, ranking policy and dispatch. `QuickActionsTemplate` only composes the reusable surface and optional header/footer/empty slots.
 - Each section is bounded to 1–20 entries (default 5) to keep the panel predictable and avoid unbounded composition. The component uses the shared `ActionListItem` renderer, including checked/loading/progress/badge semantics.
-- At the multi-action-menu batch, the catalog contains 41 templates: 21 implemented / 20 planned. Catalog status means implementation and instrumentation source paths exist; it does not mean CI_VERIFIED or device execution.
+- At the multi-action-menu batch, the catalog contains 40 templates: 21 implemented / 19 planned. Catalog status means implementation and instrumentation source paths exist; it does not mean CI_VERIFIED or device execution.
 
 
 ## Navigation tabs and destination overflow
