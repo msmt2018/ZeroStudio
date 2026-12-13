@@ -125,6 +125,22 @@ class ActionTemplateCatalog private constructor(definitions: Collection<ActionTe
                 "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionProgressIndicator.kt",
                 "src/main/kotlin/com/zerostudio/idea/actions/compose/templates/state/ActionStatusTemplate.kt",
             ),
+            "view.empty.error" to listOf(
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionContentStatePanel.kt",
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/templates/state/ActionContentStateTemplates.kt",
+            ),
+            "view.state.permission" to listOf(
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionContentStatePanel.kt",
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/templates/state/ActionContentStateTemplates.kt",
+            ),
+            "view.state.offline" to listOf(
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionContentStatePanel.kt",
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/templates/state/ActionContentStateTemplates.kt",
+            ),
+            "view.state.read-only" to listOf(
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionContentStatePanel.kt",
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/templates/state/ActionContentStateTemplates.kt",
+            ),
             "menu.quick.actions" to listOf(
                 "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionQuickActions.kt",
                 "src/main/kotlin/com/zerostudio/idea/actions/compose/templates/menu/QuickActionsTemplate.kt",
@@ -152,6 +168,9 @@ class ActionTemplateCatalog private constructor(definitions: Collection<ActionTe
         private val ACTION_FEEDBACK_TEMPLATE_TESTS = listOf(
             "src/androidTest/kotlin/com/zerostudio/idea/actions/compose/templates/state/ActionFeedbackTemplatesTest.kt",
         );
+        private val ACTION_CONTENT_STATE_TEMPLATE_TESTS = listOf(
+            "src/androidTest/kotlin/com/zerostudio/idea/actions/compose/templates/state/ActionContentStateTemplatesTest.kt",
+        )
         private val QUICK_ACTIONS_IMPLEMENTATION_TESTS = listOf(
             "src/androidTest/kotlin/com/zerostudio/idea/actions/compose/ActionQuickActionsTest.kt",
         )
@@ -210,6 +229,9 @@ class ActionTemplateCatalog private constructor(definitions: Collection<ActionTe
                         id == "view.task.progress" -> TASK_PROGRESS_IMPLEMENTATION_TESTS
                         id == "menu.toolbar.overflow" -> TOOLBAR_OVERFLOW_IMPLEMENTATION_TESTS
                         id == "view.message.notice" || id == "view.state.status" -> ACTION_FEEDBACK_TEMPLATE_TESTS
+                        id == "view.empty.error" || id == "view.state.permission" ||
+                            id == "view.state.offline" || id == "view.state.read-only" ->
+                            ACTION_CONTENT_STATE_TEMPLATE_TESTS
                         id == "menu.quick.actions" -> QUICK_ACTIONS_IMPLEMENTATION_TESTS
                         id == "menu.navigation.tabs" -> NAVIGATION_TABS_IMPLEMENTATION_TESTS
                         id.startsWith("menu.context.") -> CONTEXT_MENU_IMPLEMENTATION_TESTS
@@ -472,11 +494,44 @@ class ActionTemplateCatalog private constructor(definitions: Collection<ActionTe
                         keywords = setOf("status", "state", "progress", "running", "completed", "failed", "cancel"),
                     ),
                     template(
-                        "view.empty.error", ActionTemplateCategory.STATE, "Empty and error state",
-                        "Consistent empty, loading, failure and recovery presentation with optional retry actions.",
-                        materials = setOf("surface", "button", "progress-indicator"),
-                        slots = listOf(ActionTemplateSlotDescriptor("leadingContent"), ActionTemplateSlotDescriptor("actions")),
-                        keywords = setOf("empty", "error", "loading", "retry", "offline"),
+                        "view.empty.error", ActionTemplateCategory.STATE, "Empty, loading and error states",
+                        "A shared state surface for empty content, indeterminate or determinate loading, failures and host-owned recovery actions.",
+                        materials = setOf("card", "surface", "badge", "button", "progress-indicator"),
+                        slots = listOf(
+                            ActionTemplateSlotDescriptor("leadingContent"),
+                            ActionTemplateSlotDescriptor("detailsContent"),
+                            ActionTemplateSlotDescriptor("actionsContent"),
+                        ),
+                        parameters = listOf(
+                            ActionTemplateParameterDescriptor("kind", ActionTemplateParameterType.ENUM, required = true,
+                                allowedValues = setOf("EMPTY", "LOADING", "ERROR")),
+                            ActionTemplateParameterDescriptor("style", ActionTemplateParameterType.ENUM,
+                                allowedValues = setOf("INLINE", "CARD", "OUTLINED_CARD")),
+                            ActionTemplateParameterDescriptor("progressStyle", ActionTemplateParameterType.ENUM,
+                                allowedValues = setOf("LINEAR", "CIRCULAR", "RING", "DOTS")),
+                        ),
+                        keywords = setOf("empty", "error", "loading", "retry", "progress", "recovery"),
+                    ),
+                    template(
+                        "view.state.permission", ActionTemplateCategory.STATE, "Permission required state",
+                        "Access-control state with explicit host-owned permission request and optional alternative actions.",
+                        materials = setOf("card", "surface", "badge", "button"),
+                        slots = listOf(ActionTemplateSlotDescriptor("detailsContent"), ActionTemplateSlotDescriptor("actionsContent")),
+                        keywords = setOf("permission", "access", "authorization", "request"),
+                    ),
+                    template(
+                        "view.state.offline", ActionTemplateCategory.STATE, "Offline state",
+                        "Connectivity-aware empty or blocked-content state with explicit retry intent and host-owned network policy.",
+                        materials = setOf("card", "surface", "badge", "button"),
+                        slots = listOf(ActionTemplateSlotDescriptor("detailsContent"), ActionTemplateSlotDescriptor("actionsContent")),
+                        keywords = setOf("offline", "network", "retry", "connectivity"),
+                    ),
+                    template(
+                        "view.state.read-only", ActionTemplateCategory.STATE, "Read-only state",
+                        "Read-only content state with explicit host-owned edit-access request and no implicit permission mutation.",
+                        materials = setOf("card", "surface", "badge", "button"),
+                        slots = listOf(ActionTemplateSlotDescriptor("detailsContent"), ActionTemplateSlotDescriptor("actionsContent")),
+                        keywords = setOf("read-only", "locked", "edit-access", "permission"),
                     ),
                     template(
                         "view.tool.window", ActionTemplateCategory.PANEL, "Tool window",
