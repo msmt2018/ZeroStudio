@@ -824,3 +824,16 @@ main Run #3492 的 Build job 在系统依赖安装阶段因 Microsoft Ubuntu apt
 - Implemented canonical `view.filter.panel` and reusable `action.filter-panel` with a controlled query field, stable-ID facet chips, optional advanced filters, result-count text and explicit Apply/Reset intents.
 - Host owns criteria, draft/commit semantics, debounce, persistence and result computation; disabled facets do not emit callbacks.
 - Added instrumentation source and catalog/source-map/spec/README synchronization. Catalog status is `TEST_SOURCE_PRESENT`; CI and device execution remain pending.
+
+### Phase 7 continuation — Search Results template (PR #632 follow-up, 2026-12-13)
+
+- Implemented `ActionSearchResults` and canonical `SearchResultsTemplate` for the existing `view.search.results` roadmap entry.
+- Added immutable result/group projection types with nonblank-field validation, unique group IDs and globally unique result IDs. Results use stable lazy keys and a bounded visible-item limit (1–5,000; default 500).
+- Added explicit initial, empty, searching, error and populated states. Active search requires a host cancellation callback; error text and retry callback are paired; pagination requires a host callback and loading-more disables duplicate requests.
+- Query text and revision are host-controlled. The renderer does not execute queries, debounce, reject stale responses, own cancellation jobs, rank results or persist history. A revision change resets the lazy result viewport.
+- Reused shared LINEAR / CIRCULAR / RING / DOTS progress presentation. Disabled results expose no click action; enabled selection is returned to the host as an intent.
+- Added instrumentation source for grouped rendering, enabled/disabled result behavior, query clearing, cancellation, error/retry and pagination state. Updated Action Component/Template Catalogs, catalog assertions, Compose README, Material3 specification and Source Map.
+- Template catalog accounting is now 47 total: 30 implemented / 17 planned. This promotion is TEST_SOURCE_PRESENT only; CI compilation and device execution are pending.
+- No legacy consumer migration, compatibility adapter/facade or Legacy Retirement was performed. Phase 8/9 remain frozen until all planned Actions source families and verification matrices are complete.
+
+**Current validation boundary:** the latest branch head must complete Actions Core Validation (Core JVM, Compose Android library and instrumentation Kotlin compilation) before this batch is considered compile-verified. Device instrumentation, TalkBack, RTL, fontScale, adaptive-window and physical keyboard/mouse checks remain separate acceptance requirements.
