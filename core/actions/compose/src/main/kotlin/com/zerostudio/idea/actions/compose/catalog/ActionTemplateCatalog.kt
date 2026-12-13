@@ -91,6 +91,10 @@ class ActionTemplateCatalog private constructor(definitions: Collection<ActionTe
             "menu.dropdown.nested" to listOf(
                 "src/main/kotlin/com/zerostudio/idea/actions/compose/templates/menu/NestedMenu.kt",
             ),
+            "menu.multi.action" to listOf(
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionDropdownMenu.kt",
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/templates/menu/MultiActionMenu.kt",
+            ),
             "menu.dropdown.iconText" to listOf(
                 "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionDropdownMenu.kt",
                 "src/main/kotlin/com/zerostudio/idea/actions/compose/templates/menu/ActionMenuTemplate.kt",
@@ -242,6 +246,9 @@ class ActionTemplateCatalog private constructor(definitions: Collection<ActionTe
                         id == "menu.quick.actions" -> QUICK_ACTIONS_IMPLEMENTATION_TESTS
                         id == "menu.navigation.tabs" -> NAVIGATION_TABS_IMPLEMENTATION_TESTS
                         id == "menu.selection.floating" -> SELECTION_TOOLBAR_IMPLEMENTATION_TESTS
+                        id == "menu.multi.action" -> listOf(
+                            "src/androidTest/kotlin/com/zerostudio/idea/actions/compose/templates/menu/MultiActionMenuTest.kt",
+                        )
                         id.startsWith("menu.context.") -> CONTEXT_MENU_IMPLEMENTATION_TESTS
                         else -> IMPLEMENTATION_TESTS
                     }
@@ -318,6 +325,13 @@ class ActionTemplateCatalog private constructor(definitions: Collection<ActionTe
                         setOf("dropdown-menu"), headerFooter + contentStates,
                         listOf(ActionTemplateParameterDescriptor("maximumDepth", ActionTemplateParameterType.INTEGER,
                             minimum = 1.0, maximum = 8.0)), setOf("nested", "submenu", "cascading"),
+                    ),
+                    template(
+                        "menu.multi.action", ActionTemplateCategory.MENU, "Multi-action menu",
+                        "Reusable command menu that can dispatch successive independent actions without closing.",
+                        setOf(ActionSurface.DROPDOWN_MENU), setOf("dropdown-menu", "menu-item", "submenu-item"),
+                        setOf("dropdown-menu", "badge", "progress-indicator"), headerFooter,
+                        keywords = setOf("multi-action", "commands", "keep-open", "batch-workflow"),
                     ),
                     template(
                         "menu.context.editor", ActionTemplateCategory.MENU, "Editor context menu",
