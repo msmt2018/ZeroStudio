@@ -116,3 +116,12 @@ Production benchmark sources:
 The JMH SampleTime benchmark measures only `releaseScope(targetScope)`. Trial setup creates 1/8/32/128 unrelated background scopes, each retaining one sequence key. Invocation setup prepares 1/4/16 retained keys for the target scope outside the measured method. Invocation teardown checks that target keys are gone and unrelated owner keys remain unchanged. This measures the reverse-index reclamation path independently from SharedFlow delivery and coroutine setup.
 
 The benchmark source is not a performance result. It must be run through the manual 1/4/8-worker JMH workflow, and the raw JSON plus environment metadata must be retained before evaluating latency distributions or claiming an improvement.
+
+
+## Scope-release fixture validation and compile correction (2026-12-14, PR #636)
+
+The first exact-head verification of the benchmark source failed during Kotlin compilation because Kotlin value classes cannot be declared with `lateinit`. `ScopeReleaseBenchmarkSupport` now stores the target ScopeId's canonical string and exposes a checked computed ScopeId. The fixture also enforces one prepared/unreleased target per JMH invocation, rejects duplicate release, closes its bus on partial setup failure, and guarantees bus close during teardown even when fixture invariants fail.
+
+Added `src/test/kotlin/com/zerostudio/idea/flow/event/benchmark/ScopeReleaseBenchmarkSupportTest.kt` to verify representative owner/key topologies, invocation-state transitions, duplicate preparation/release rejection, and invalid parameter rejection.
+
+The corrected exact-head workflow is pending. The benchmark source and fixture tests are not evidence of measured performance; raw JMH JSON and environment metadata remain required.
