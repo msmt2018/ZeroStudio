@@ -56,11 +56,8 @@ fun ActionFilterPanel(
     require(facets.map(ActionFilterFacet::id).distinct().size == facets.size) {
         "Filter facet IDs must be unique"
     }
-    require(facets.all { it.selected || !it.selected }) // State is explicit; callbacks own transitions.
-    require(onApply != null || applyLabel.isBlank()) { "Apply label requires an apply callback" }
-    require(onReset != null || resetLabel.isBlank()) { "Reset label requires a reset callback" }
 
-    Column(modifier.fillMaxWidth().then(modifier), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         header?.invoke()
         Text(title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
         OutlinedTextField(
