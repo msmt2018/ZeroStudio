@@ -708,3 +708,14 @@ main Run #3492 的 Build job 在系统依赖安装阶段因 Microsoft Ubuntu apt
 - 新增 Compose instrumentation source 覆盖 fixed/scrollable、Surface/visible 过滤、selected semantics、overflow dispatch、selected tab 保留和 disabled ancestor；更新 Component/Template Catalog、README、Source Map。
 - 当前 PR HEAD 的 Actions Core JVM 与 Compose Android test-source 编译尚未完成验证；测试源码存在不等同于 CI 通过或设备执行。后续继续补充 RTL、fontScale、窗口宽度、键盘焦点/方向键、TalkBack 和快速 snapshot 更新测试。
 - 下一批按计划继续 Empty/Error/Loading/Permission/Offline/ReadOnly 状态模板、Cascading/Context/Multi-action 菜单族与 Tab Context Menu；Phase 8/9 继续冻结，不迁移旧调用方。
+
+
+### Phase 7 continuation — Content-state template family（PR #632，2026-12-13）
+
+- 新增统一 `ActionContentStatePanel`，覆盖 EMPTY、LOADING、ERROR、PERMISSION_REQUIRED、OFFLINE、READ_ONLY 六类状态，支持 INLINE/CARD/OUTLINED_CARD 三种容器样式。
+- 新增六个正式模板入口：`ActionEmptyStateTemplate`、`ActionLoadingStateTemplate`、`ActionErrorStateTemplate`、`ActionPermissionStateTemplate`、`ActionOfflineStateTemplate`、`ActionReadOnlyStateTemplate`。
+- Loading 模板复用共享进度组件，支持不确定进度、百分比、LINEAR/CIRCULAR/RING/DOTS、语义色板和取消意图。错误/离线重试、权限申请、只读访问申请均只回调宿主，不自行执行副作用。
+- 主/次操作按钮要求 label/callback 成对提供；进度只允许用于 LOADING 且约束为有限 0..1。状态标签可由宿主本地化，状态颜色允许覆盖。
+- 将 `view.empty.error` 提升为 IMPLEMENTED；新增 `view.state.permission`、`view.state.offline`、`view.state.read-only`。模板总数 39，当前 19 implemented / 20 planned。
+- 新增 instrumentation source 覆盖六种状态与回调，更新 Component/Template Catalog、README、Source Map 和 Roadmap。当前提交的 CI 尚未完成验证，TEST_SOURCE_PRESENT 不代表 CI_VERIFIED。
+- 下一批继续 Cascading/Nested Menu、Context Menu 和 Multi-action Menu 生产实现，随后补齐 Tooltip/Badge/Gallery 与可访问性测试；旧调用方迁移继续冻结。
