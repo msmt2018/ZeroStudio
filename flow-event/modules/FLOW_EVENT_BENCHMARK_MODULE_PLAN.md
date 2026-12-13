@@ -62,6 +62,7 @@ flow-event-benchmark/
 │   ├── ScopeReleaseBenchmarkSupportTest.kt
 │   ├── ScopeReleaseBenchmarkSupportStressTest.kt
 │   ├── BenchmarkFixtureTestSupport.kt
+│   ├── BenchmarkFixtureTestSupportTest.kt
 │   ├── MultiPartitionConcurrentPublishBenchmarkSupportTest.kt
 │   ├── PartitionLifecycleBenchmarkSupportTest.kt
 │   └── ManagedSubscriptionLifecycleBenchmarkSupportTest.kt
@@ -141,3 +142,11 @@ The corrected exact-head workflow is pending. The benchmark source and fixture t
 - The previous exact-head run failed four benchmark fixture tests. The failure summary did not expose assertion messages; this change addresses the observed setup/teardown boundary without claiming that the diagnosis is proven. All added tests remain pending a new exact-head CI run.
 
 - `BenchmarkFixtureTestSupport.kt` is the shared test-only lifecycle wrapper; it preserves setup/operation exceptions and adds teardown exceptions as suppressed failures instead of masking the primary cause.
+
+
+## 8. Exact-head compile defect correction and fixture harness tests (2026-12-14)
+
+- Push #848 / PR #849 exact-head verification failed during Kotlin compilation because `SECOND_EVENT_ID` was declared twice in `BackpressureLifecycleBenchmarkSupport.kt`. The duplicate declaration is removed; the fixture KDoc and Java JMH entry documentation now describe the observed saturation probe rather than a fixed in-flight event count.
+- `BenchmarkFixtureTestSupportTest.kt` verifies setup-failure cleanup, preservation of the primary operation exception, propagation of teardown-only failure, and avoidance of self-suppression.
+- `BackpressureLifecycleBenchmarkSupportTest.kt` adds idempotent teardown coverage after a cancellation transition; the stress test repeats fixture startup/teardown to detect publisher lease leaks.
+- Exact-head CI remains the acceptance gate. These are compile/test source corrections, not JMH measurement results.
