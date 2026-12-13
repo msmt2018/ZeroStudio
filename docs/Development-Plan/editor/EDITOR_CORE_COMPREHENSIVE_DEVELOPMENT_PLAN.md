@@ -684,3 +684,18 @@ JVM test source: `DecorationPipelineTest` covers partial source replacement, pro
 Integration boundary: the coordinator requires exact old/new edit-range pairs from an authoritative transaction receipt. The current public `EditResult.changedRanges` alone is not sufficient to synthesize those pairs. The returned dirty byte ranges are ready for the existing layout invalidation pipeline but are not yet pixel rectangles; the host remains responsible for connecting provider publications and decoration snapshots to frame assembly.
 
 Status: five production SOURCE files and one JVM TEST SOURCE file are committed on the existing renderer/Flow Event PR branch. Exact-head Gradle build and test execution, Android instrumentation, provider integration, and device/performance verification remain separate gates; no pass is inferred from source presence.
+
+
+### 18.19 Provider decoration to immutable Compose frame integration — 2026-12-13
+
+Implemented the next A6 rendering integration boundary in `:editor-core:editor-presentation`:
+
+- `EditorDecorationFrameAssembler` consumes a `DecorationStoreSnapshot` only when its DocumentId and DocumentVersion match the active document/layout. It performs the existing bounded `VisibleDecorationQuery`, resolves paint style through an injected provider-aware resolver, and maps each decoration to one or more visible wrapped-row fragments using exact measured `TextCaretStopLayout` endpoints.
+- Geometry is clipped to the text viewport and the gutter boundary. Missing grapheme-safe endpoints do not get approximated; that fragment is omitted. Unsupported decoration kinds/styles are omitted by an explicit nullable resolver result rather than assigned invented colors or visual semantics.
+- `EditorDrawFrameAssembler` now accepts an optional `DecorationStoreSnapshot` and delegates to the decoration frame assembler. The resulting immutable `EditorDecorationGeometry` list is included in `EditorDrawFrame`, which is already consumed by `EditorRenderSurface` and the existing background/foreground decoration paint passes.
+- The injected style resolver is deliberate: `EditorDecoration` is a semantic API contract and does not define color, underline style or theme policy. The renderer must not infer presentation colors from diagnostic kinds or provider metadata without an explicit theme/provider mapping.
+- Added JVM regression coverage for wrapped decorations producing multiple visual fragments, clipping to the text viewport, stale document/version rejection, unsupported style filtering, and the full `DecorationStoreSnapshot → EditorDrawFrameAssembler → EditorDrawFrame` path.
+
+Integration remains opt-in at the host call site: the owner must supply the current store snapshot and a resolver tied to the active editor theme/provider policy. No document text is read by the decoration mapper, no Piece Tree implementation is referenced, and no pixel mapping is added to the paint renderer.
+
+Validation status: source and test files are committed on the existing PR branch. Exact-head Gradle BUILD / UNIT_TEST and Android instrumentation have not yet been observed; this section does not claim they passed.
