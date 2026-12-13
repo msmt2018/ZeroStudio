@@ -69,3 +69,11 @@ Generic Android integration is implemented in `:flow-event:flow-event-android` t
 Producer readiness is deliberately narrower than API readiness: coarse DocumentChanged is connected to the authoritative post-commit listener. Rich TransactionCommitted still requires a transaction receipt with stable transaction ID, origin and exact UTF-8 inserted/deleted byte deltas. File resource events still require real storage-provider/watch/operation outcome integrations. These facts are not inferred from UI requests.
 
 Branch status remains SOURCE + TEST SOURCE pending exact-head CI. No BUILD / UNIT_TEST success is claimed until the current PR head completes validation.
+
+
+
+## Scoped file event publication gateway
+
+`EditorFileEventPublisher` now provides workspace-scoped and opaque-file-scoped publication for `EditorFileEvent` facts. Both suspending and non-blocking paths surface the underlying `DeliveryResult`. It is a publication boundary only: storage providers, watchers and operation coordinators remain the authoritative producers and must publish after observing real outcomes. No filesystem observation or inferred event is claimed by this adapter.
+
+The workspace publication test now exercises both `tryPublish` and suspending publication through this gateway. Exact-head build and test execution remain pending.
