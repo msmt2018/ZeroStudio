@@ -60,10 +60,12 @@ public class InMemoryEventBusSequenceIndexStressTest {
     awaitCondition { bus.activePartitionCount == 0 }
     assertEquals(SCOPE_COUNT * TOPIC_COUNT, bus.retainedSequenceCount)
 
-    scopes.forEach { scopeId ->
+    scopes.asReversed().forEachIndexed { index, scopeId ->
       assertEquals(TOPIC_COUNT, bus.retainedSequenceCount(scopeId))
       assertTrue(bus.releaseScope(scopeId))
       assertEquals(0, bus.retainedSequenceCount(scopeId))
+      val remainingOwners = scopes.size - index - 1
+      assertEquals(remainingOwners * TOPIC_COUNT, bus.retainedSequenceCount)
     }
     assertEquals(0, bus.retainedSequenceCount)
     bus.close()
