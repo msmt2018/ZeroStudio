@@ -182,14 +182,16 @@ private fun MenuNodes(
                 if (children.isNotEmpty()) {
                     val key = node.id.value
                     val isExpanded = key in expandedSubmenus
-                    DropdownMenuItem(
-                        text = { Text(node.title) },
-                        onClick = {
+                    ActionSubmenuItem(
+                        node = node,
+                        onOpen = {
                             if (isExpanded) expandedSubmenus.remove(key)
                             else expandedSubmenus.add(key)
                         },
-                        enabled = ancestorsEnabled && node.enabled,
-                        trailingIcon = { Text(if (isExpanded) "⌄" else "›") },
+                        ancestorsEnabled = ancestorsEnabled,
+                        trailingContent = {
+                            Text(if (isExpanded) "⌄" else "›")
+                        },
                     )
                     if (isExpanded) {
                         MenuNodes(
