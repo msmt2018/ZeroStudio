@@ -338,6 +338,12 @@ class ActionComponentCatalog private constructor(descriptors: Collection<ActionC
                         material = setOf("material3.list-item", "material3.divider", "material3.surface"),
                     ),
                     component(
+                        "action.selection-manager", "ActionSelectionManager", ActionComponentCategory.SELECTION,
+                        "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionSelectionManager.kt",
+                        tests = listOf("src/androidTest/kotlin/com/zerostudio/idea/actions/compose/templates/panels/SelectionManagerTemplateTest.kt"),
+                        material = setOf("material3.checkbox", "material3.list-item", "material3.surface", "material3.button"),
+                    ),
+                    component(
                         "action.panel", "ActionPanel", ActionComponentCategory.CONTAINMENT,
                         "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionPanel.kt",
                         tests = listOf("src/androidTest/kotlin/com/zerostudio/idea/actions/compose/templates/panels/ActionPanelTemplateTest.kt"),
