@@ -69,6 +69,81 @@ class EditorRenderFrameStoreTest {
   }
 
   @Test
+  fun observationCapturesInitialStateAndPushesPublishedFrames() {
+    val store = EditorRenderFrameStore()
+    val session = store.attach(DocumentId("document-A"))
+    val updates = mutableListOf<EditorRenderFrameStore.Snapshot>()
+    val observation = store.observe(session, updates::add)
+
+    assertEquals(session, observation.initialSnapshot.session)
+    assertTrue(observation.initialSnapshot.isCurrentSession)
+    assertNull(observation.initialSnapshot.frame)
+    assertTrue(updates.isEmpty())
+
+    val frame = frame(version = 1L, generation = 1L)
+    assertTrue(store.publish(session, frame))
+    assertEquals(1, updates.size)
+    assertSame(frame, updates.single().frame)
+    assertTrue(updates.single().revision > observation.initialSnapshot.revision)
+
+    observation.close()
+    assertEquals(0, store.statistics().observerCount)
+  }
+
+  @Test
+  fun replacementAndDetachPushExplicitStaleSessionState() {
+    val store = EditorRenderFrameStore()
+    val first = store.attach(DocumentId("document-A"))
+    val updates = mutableListOf<EditorRenderFrameStore.Snapshot>()
+    val observation = store.observe(first, updates::add)
+    store.publish(first, frame(version = 1L, generation = 1L))
+
+    store.attach(DocumentId("document-B"))
+    assertFalse(updates.last().isCurrentSession)
+    assertNull(updates.last().frame)
+
+    val second = store.attach(DocumentId("document-C"))
+    assertTrue(store.detach(second))
+    assertFalse(store.stateSnapshot(second).isCurrentSession)
+    assertFalse(updates.last().isCurrentSession)
+
+    observation.close()
+  }
+
+  @Test
+  fun closedObservationDoesNotReceiveLaterPublication() {
+    val store = EditorRenderFrameStore()
+    val session = store.attach(DocumentId("document-A"))
+    var callbackCount = 0
+    val observation = store.observe(session) { callbackCount++ }
+
+    observation.close()
+    observation.close()
+    assertTrue(store.publish(session, frame(version = 1L, generation = 1L)))
+    assertEquals(0, callbackCount)
+    assertEquals(0, store.statistics().observerCount)
+  }
+
+  @Test
+  fun staleInitialSnapshotCannotReplaceNewerObserverRevision() {
+    val store = EditorRenderFrameStore()
+    val session = store.attach(DocumentId("document-A"))
+    val received = mutableListOf<EditorRenderFrameStore.Snapshot>()
+    val observation = store.observe(session, received::add)
+
+    store.publish(session, frame(version = 1L, generation = 1L))
+    store.publish(session, frame(version = 2L, generation = 2L))
+    val deliveredRevision = received.last().revision
+
+    // The subscription's initial value is older than both push notifications.
+    assertTrue(observation.initialSnapshot.revision < deliveredRevision)
+    assertEquals(2L, received.last().frame?.documentVersion?.value)
+    assertTrue(received.zipWithNext().all { (left, right) -> left.revision < right.revision })
+
+    observation.close()
+  }
+
+  @Test
   fun detachClearsRetainedFrameAndCannotBeRepeatedAsAnotherSession() {
     val store = EditorRenderFrameStore()
     val session = store.attach(DocumentId("document-A"))
