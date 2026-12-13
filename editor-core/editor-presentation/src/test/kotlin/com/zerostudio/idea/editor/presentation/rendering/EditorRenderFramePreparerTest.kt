@@ -36,16 +36,19 @@ class EditorRenderFramePreparerTest {
       pipeline = pipeline,
     )
 
+    var installedLayout: EditorLayoutSnapshot? = null
     val outcome = preparer.prepare(
       session = session,
       visibleRange = emptyRange(),
       constraints = constraints(),
       viewport = viewport(),
+      onLayoutPrepared = { installedLayout = it },
     )
 
     assertNotNull(outcome)
     assertTrue(outcome!!.published)
     assertEquals(DocumentVersion(1L), pipeline.snapshot(session)!!.documentVersion)
+    assertEquals(layout, installedLayout)
     assertTrue("Snapshot lease must be closed after assembly", snapshotState.closed)
   }
 
