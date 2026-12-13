@@ -48,6 +48,7 @@ class EditorDrawFrameAssemblerTest {
     assertEquals(EditorGutterMarkerKind.BREAKPOINT, frame.lines.single().gutterMarkers.single().kind)
     assertEquals(1, snapshot.reads.size)
     assertEquals(range(0, 6), snapshot.reads.single())
+    assertEquals(snapshot.documentId, frame.documentId)
     assertFalse(snapshot.closed)
   }
 
@@ -57,6 +58,7 @@ class EditorDrawFrameAssemblerTest {
     val layout = EditorLayoutSnapshot(
       documentVersion = snapshot.version,
       visibleRange = range(0, snapshot.byteLength),
+      documentId = snapshot.documentId,
       visualLines = listOf(
         VisualLineLayout(0, 0, range(0, 5), -30f, -6f, -12f, listOf(run(0, 5, 0f, 30f))),
         VisualLineLayout(1, 0, range(5, snapshot.byteLength), 0f, 24f, 18f, listOf(run(5, snapshot.byteLength, 0f, 40f))),
@@ -98,6 +100,31 @@ class EditorDrawFrameAssemblerTest {
 
     kotlinx.coroutines.runBlocking {
       EditorDrawFrameAssembler().assemble(snapshot, layout, style())
+    }
+  }
+
+  @Test(expected = IllegalArgumentException::class)
+  fun rejectsLayoutFromAnotherDocumentEvenWhenVersionsMatch() {
+    val layoutOwner = MemorySnapshot("abc", documentId = DocumentId("layout-owner"))
+    val otherDocument = MemorySnapshot("abc", documentId = DocumentId("other-document"))
+    val layout = layout(layoutOwner, runs = listOf(run(0, 3, 40f, 60f)))
+
+    kotlinx.coroutines.runBlocking {
+      EditorDrawFrameAssembler().assemble(otherDocument, layout, style())
+    }
+  }
+
+  @Test(expected = IllegalArgumentException::class)
+  fun rejectsOverlayFromAnotherDocumentEvenWhenVersionsMatch() {
+    val snapshot = MemorySnapshot("abc")
+    val layout = layout(snapshot, runs = listOf(run(0, 3, 40f, 60f)))
+    val overlay = EditorDrawFrameOverlay(
+      documentVersion = snapshot.version,
+      documentId = DocumentId("other-document"),
+    )
+
+    kotlinx.coroutines.runBlocking {
+      EditorDrawFrameAssembler().assemble(snapshot, layout, style(), overlay)
     }
   }
 
