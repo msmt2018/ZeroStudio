@@ -7,10 +7,8 @@ enum class DecorationStoreResult { APPLIED, STALE_VERSION, SCOPE_CONFLICT, BUDGE
 
 /**
  * Thread-safe, revision-fenced owner for provider decoration batches.
- *
- * Complete batches replace all prior batches from that source. Partial batches are independent
- * range shards; a source cannot mix complete and partial batches at one revision because doing so
- * would make completeness and stale-range removal ambiguous.
+ * Complete batches replace all batches from their source. Partial batches are independently
+ * replaceable range shards; complete and partial modes cannot be mixed for one source/revision.
  */
 class DecorationStore(
   private val maxSourcesPerDocument: Int = 128,
@@ -18,27 +16,20 @@ class DecorationStore(
   private val maxDecorationsPerDocument: Int = 100_000,
 ) {
   private data class ShardKey(val sourceId: String, val start: Long?, val end: Long?)
-  private data class Entry(
-    val version: DocumentVersion,
-    val batches: LinkedHashMap<ShardKey, DecorationBatch>,
-  )
-
+  private data class Entry(val version: DocumentVersion, val batches: LinkedHashMap<ShardKey, DecorationBatch>)
   private val documents = LinkedHashMap<DocumentId, Entry>()
 
-  init {
-    require(maxSourcesPerDocument > 0 && maxBatchesPerDocument > 0 && maxDecorationsPerDocument > 0)
-  }
+  init { require(maxSourcesPerDocument > 0 && maxBatchesPerDocument > 0 && maxDecorationsPerDocument > 0) }
 
   @Synchronized
   fun replace(batch: DecorationBatch): DecorationStoreResult {
-    var entry = documents[batch.documentId]
-    if (entry != null && batch.documentVersion.value < entry.version.value) {
+    val existing = documents[batch.documentId]
+    if (existing != null && batch.documentVersion.value < existing.version.value) {
       return DecorationStoreResult.STALE_VERSION
     }
-    if (entry == null || batch.documentVersion.value > entry.version.value) {
-      entry = Entry(batch.documentVersion, LinkedHashMap())
-      documents[batch.documentId] = entry
-    }
+    val entry = if (existing == null || batch.documentVersion.value > existing.version.value) {
+      Entry(batch.documentVersion, LinkedHashMap())
+    } else existing
 
     val sourceBatches = entry.batches.values.filter { it.sourceId == batch.sourceId }
     val hasComplete = sourceBatches.any { it.computedRange == null }
@@ -51,9 +42,7 @@ class DecorationStore(
       ShardKey(batch.sourceId, it.start.byteOffset, it.end.byteOffset)
     } ?: ShardKey(batch.sourceId, null, null)
     val replacement = LinkedHashMap(entry.batches)
-    if (batch.computedRange == null) {
-      replacement.keys.removeAll { it.sourceId == batch.sourceId }
-    }
+    if (batch.computedRange == null) replacement.keys.removeAll { it.sourceId == batch.sourceId }
     replacement[key] = batch
 
     val sourceCount = replacement.values.map(DecorationBatch::sourceId).toSet().size
@@ -62,7 +51,7 @@ class DecorationStore(
       decorationCount > maxDecorationsPerDocument
     ) return DecorationStoreResult.BUDGET_EXCEEDED
 
-    documents[batch.documentId] = Entry(entry.version, replacement)
+    documents[batch.documentId] = Entry(batch.documentVersion, replacement)
     return DecorationStoreResult.APPLIED
   }
 
@@ -81,7 +70,7 @@ class DecorationStore(
     return removed
   }
 
-  /** Optimistic atomic revision advance; callers must transform every retained source batch first. */
+  /** Optimistic atomic revision advance; every retained batch must already be transformed. */
   @Synchronized
   fun advanceDocument(
     documentId: DocumentId,
@@ -93,7 +82,11 @@ class DecorationStore(
     if (entry.version != expectedVersion || targetVersion.value <= expectedVersion.value) return false
     if (batches.any { it.documentId != documentId || it.documentVersion != targetVersion }) return false
     val uniqueKeys = LinkedHashMap<ShardKey, DecorationBatch>()
+    val sourceModes = HashMap<String, Boolean>()
     for (batch in batches) {
+      val partial = batch.computedRange != null
+      val previousMode = sourceModes.putIfAbsent(batch.sourceId, partial)
+      if (previousMode != null && previousMode != partial) return false
       val key = batch.computedRange?.let {
         ShardKey(batch.sourceId, it.start.byteOffset, it.end.byteOffset)
       } ?: ShardKey(batch.sourceId, null, null)
@@ -107,6 +100,5 @@ class DecorationStore(
     return true
   }
 
-  @Synchronized
-  fun removeDocument(documentId: DocumentId): Boolean = documents.remove(documentId) != null
+  @Synchronized fun removeDocument(documentId: DocumentId): Boolean = documents.remove(documentId) != null
 }
