@@ -344,6 +344,12 @@ class ActionComponentCatalog private constructor(descriptors: Collection<ActionC
                         material = setOf("material3.checkbox", "material3.list-item", "material3.surface", "material3.button"),
                     ),
                     component(
+                        "action.command-details", "ActionCommandDetails", ActionComponentCategory.CONTAINMENT,
+                        "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionCommandDetails.kt",
+                        tests = listOf("src/androidTest/kotlin/com/zerostudio/idea/actions/compose/templates/panels/CommandDetailsTemplateTest.kt"),
+                        material = setOf("material3.card", "material3.list-item", "material3.progress-indicator", "material3.button"),
+                    ),
+                    component(
                         "action.panel", "ActionPanel", ActionComponentCategory.CONTAINMENT,
                         "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionPanel.kt",
                         tests = listOf("src/androidTest/kotlin/com/zerostudio/idea/actions/compose/templates/panels/ActionPanelTemplateTest.kt"),
