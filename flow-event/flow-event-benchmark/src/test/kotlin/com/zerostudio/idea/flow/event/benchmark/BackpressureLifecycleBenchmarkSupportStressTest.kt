@@ -31,6 +31,19 @@ public class BackpressureLifecycleBenchmarkSupportStressTest {
     }
   }
 
+  @Test
+  public fun repeatedReleaseCyclesDrainBothRendezvousStagesExactlyOnce() {
+    repeat(CYCLE_COUNT) {
+      val support = BackpressureLifecycleBenchmarkSupport()
+      try {
+        support.setUp()
+        assertEquals(1, support.releaseBackpressure())
+      } finally {
+        support.tearDown()
+      }
+    }
+  }
+
   private companion object {
     const val CYCLE_COUNT = 12
   }
