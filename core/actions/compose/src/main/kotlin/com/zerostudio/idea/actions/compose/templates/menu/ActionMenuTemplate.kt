@@ -87,21 +87,37 @@ fun ActionMenuTemplate(
 ) {
     validateActionMenuTemplate(kind, snapshot)
 
-    ActionDropdownMenu(
-        snapshot = snapshot,
-        expanded = expanded,
-        onDismissRequest = onDismissRequest,
-        onAction = onAction,
-        modifier = modifier,
-        offset = offset,
-        iconContent = iconContent,
-        surface = ActionSurface.DROPDOWN_MENU,
-        onLoadMore = onLoadMore,
-        dismissOnAction = kind.dismissOnAction,
-        shortcutLabel = shortcutLabel,
-        header = header,
-        footer = footer,
-    )
+    if (kind == ActionMenuTemplateKind.NESTED) {
+        NestedMenu(
+            snapshot = snapshot,
+            expanded = expanded,
+            onDismissRequest = onDismissRequest,
+            onAction = onAction,
+            modifier = modifier,
+            offset = offset,
+            onLoadMore = onLoadMore,
+            shortcutLabel = shortcutLabel,
+            iconContent = iconContent,
+            header = header,
+            footer = footer,
+        )
+    } else {
+        ActionDropdownMenu(
+            snapshot = snapshot,
+            expanded = expanded,
+            onDismissRequest = onDismissRequest,
+            onAction = onAction,
+            modifier = modifier,
+            offset = offset,
+            iconContent = iconContent,
+            surface = ActionSurface.DROPDOWN_MENU,
+            onLoadMore = onLoadMore,
+            dismissOnAction = kind.dismissOnAction,
+            shortcutLabel = shortcutLabel,
+            header = header,
+            footer = footer,
+        )
+    }
 }
 
 private fun ActionTreeSnapshot.hasOnlyPresentationKind(
