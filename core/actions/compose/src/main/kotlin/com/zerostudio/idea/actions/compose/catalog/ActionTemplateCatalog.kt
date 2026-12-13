@@ -540,7 +540,10 @@ class ActionTemplateCatalog private constructor(definitions: Collection<ActionTe
                         "view.command.details", ActionTemplateCategory.PANEL, "Command details",
                         "Command metadata, typed parameter inputs and dispatcher-backed run/cancel actions.",
                         actions = setOf("button", "list-item"), materials = setOf("text-field", "card", "progress-indicator"),
-                        slots = headerFooter + contentStates + listOf(ActionTemplateSlotDescriptor("detailsContent")),
+                        slots = headerFooter + contentStates + listOf(
+                            ActionTemplateSlotDescriptor("parametersContent"),
+                            ActionTemplateSlotDescriptor("detailsContent"),
+                        ),
                         keywords = setOf("command", "parameters", "run", "cancel"),
                     ),
                     template(
