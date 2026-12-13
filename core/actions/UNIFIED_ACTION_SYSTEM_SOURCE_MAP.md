@@ -1236,3 +1236,6 @@ This complements existing `ActionStatusIndicator`, `ActionMessageCard` and `Acti
 The status template deliberately keeps task status independent from progress. A full progress value does not imply success; callers must publish the terminal status from the execution owner. Indeterminate progress is represented by `showProgress=true` and `progress=null`. Status color defaults are resolved by the shared feedback palette and can be overridden through `ActionFeedbackColors`; message/status renderers do not own execution lifecycle or automatic dismissal.
 
 Source/test inventory only. Exact-head CI, Android instrumentation execution, TalkBack, RTL, fontScale, adaptive-window and animation-interruption validation remain pending. Phase 7 is not accepted; Phase 8/9 migration and legacy retirement remain frozen.
+
+- Additional catalog verification: `compose/src/androidTest/.../catalog/ActionComponentCatalogTest.kt` asserts that both feedback components are uniquely discoverable, marked IMPLEMENTED, and linked to their exact source and instrumentation paths.
+
