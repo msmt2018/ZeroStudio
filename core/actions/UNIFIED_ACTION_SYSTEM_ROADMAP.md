@@ -802,7 +802,7 @@ main Run #3492 的 Build job 在系统依赖安装阶段因 Microsoft Ubuntu apt
 - 公共参数边界检查空白 ID/label、重复 category/section/entry IDs、selected ID 不存在或指向 disabled category；交互只向 Host 发出显式类别或行 intent。
 - 新增 SettingsTemplatesTest instrumentation source，覆盖双栏/单栏类别切换、禁用类别阻断、分组detail/control slot、validation 与 empty/footer。Component/Template Catalog、catalog tests、README、Material3 spec、Source Map 同步。
 - 模板目录累计 46 项：27 implemented /19 planned。当前只登记 production source/test paths；CI/设备测试仍须独立验证，不标记 CI_VERIFIED。
-- Phase 7 继续推进。Inspector、Filter、Search Results、Selection Manager、Command Details、Form、Destructive Confirmation、Tool Window、Side Inspector、Picker、Split Pane、Recent Items 等计划项仍未全部完成；Phase 8/9 继续冻结。
+- Phase 7 继续推进。Form、Destructive Confirmation、Tool Window、Side Inspector、Bottom Sheet Actions、Dialog Picker、Split Pane、Recent Items 等计划项仍未全部完成；Phase 8/9 继续冻结。
 
 
 ### Phase 7 follow-up — Properties Inspector
