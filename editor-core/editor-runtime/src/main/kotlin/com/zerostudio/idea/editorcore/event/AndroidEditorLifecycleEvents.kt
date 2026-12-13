@@ -2,8 +2,12 @@ package com.zerostudio.idea.editorcore.event
 
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
+import com.zerostudio.idea.editor.api.model.DocumentId
+import com.zerostudio.idea.editor.api.model.DocumentVersion
 import com.zerostudio.idea.flow.event.core.delivery.DeliveryResult
+import com.zerostudio.idea.flow.event.core.model.EventEnvelope
 import com.zerostudio.idea.flow.event.core.model.ScopeId
 import com.zerostudio.idea.flow.event.core.subscription.SubscriptionHandle
 import com.zerostudio.idea.flow.event.core.subscription.SubscriptionOptions
@@ -22,8 +26,8 @@ data class AndroidHostLifecycleChanged(
   val hostId: String,
   val transition: Transition,
 ) : EditorDomainEvent {
-  override val documentId = null
-  override val documentVersion = null
+  override val documentId: DocumentId? = null
+  override val documentVersion: DocumentVersion? = null
 
   init {
     require(hostId.isNotBlank() && hostId.length <= MAX_HOST_ID_LENGTH)
@@ -41,7 +45,7 @@ data class AndroidHostLifecycleChanged(
  *
  * Lifecycle callbacks are synchronous, so this adapter uses tryPublish and reports every
  * admission result to the caller. It never blocks the main thread or silently claims delivery.
- * The returned observer must be removed by its owner on detach/destroy.
+ * The observer does not self-register: its owner must add/remove it with the host Lifecycle.
  */
 class AndroidEditorLifecycleEventObserver(
   private val hub: EditorEventHub,
@@ -53,7 +57,7 @@ class AndroidEditorLifecycleEventObserver(
     require(hostId.isNotBlank() && hostId.length <= AndroidHostLifecycleChanged.MAX_HOST_ID_LENGTH)
   }
 
-  override fun onStateChanged(source: androidx.lifecycle.LifecycleOwner, event: Lifecycle.Event) {
+  override fun onStateChanged(source: LifecycleOwner, event: Lifecycle.Event) {
     val transition = when (event) {
       Lifecycle.Event.ON_CREATE -> AndroidHostLifecycleChanged.Transition.CREATED
       Lifecycle.Event.ON_START -> AndroidHostLifecycleChanged.Transition.STARTED
@@ -63,8 +67,7 @@ class AndroidEditorLifecycleEventObserver(
       Lifecycle.Event.ON_DESTROY -> AndroidHostLifecycleChanged.Transition.DESTROYED
       Lifecycle.Event.ON_ANY -> return
     }
-    val result = hub.tryPublish(AndroidHostLifecycleChanged(hostId, transition), scopeId)
-    onDeliveryResult(result)
+    onDeliveryResult(hub.tryPublish(AndroidHostLifecycleChanged(hostId, transition), scopeId))
   }
 }
 
@@ -79,7 +82,7 @@ fun EditorEventHub.subscribeWhileStarted(
   ownerScope: CoroutineScope,
   scopeId: ScopeId,
   options: SubscriptionOptions = SubscriptionOptions("editor-lifecycle"),
-  handler: suspend (com.zerostudio.idea.flow.event.core.model.EventEnvelope<EditorDomainEvent>) -> Unit,
+  handler: suspend (EventEnvelope<EditorDomainEvent>) -> Unit,
 ): Job = ownerScope.launch {
   lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
     val subscription: SubscriptionHandle = subscribe(scopeId, options, handler)
