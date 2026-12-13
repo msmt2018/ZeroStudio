@@ -542,7 +542,7 @@ The canonical Notification Center is implemented by `ActionNotificationCenter` a
 - The renderer preserves the exact host-provided order. The host decides whether that order represents newest-first, severity-first or another product policy.
 - Presentation density: STACKED, COMPACT, BANNER and INLINE. These styles alter only the Material 3 message-row treatment and spacing; they do not alter severity or authoritative result status.
 - Unread count is derived from host-published `unread` flags. The renderer never marks notifications read.
-- Collapsed presentation is bounded by `maxVisibleItems` (1–100); the entire list is height-bounded by `maxHeight` and rendered with LazyColumn stable keys. When entries exceed the collapsed limit, an accessible Show More / Show Less control is mandatory and delegates expansion state to the host.
+- Collapsed presentation is bounded by `maxVisibleItems` (1–100); the entire list is height-bounded by `maxHeight` (finite 1–4096 dp, default 480 dp) and rendered with LazyColumn stable keys. When entries exceed the collapsed limit, an accessible Show More / Show Less control is mandatory and delegates expansion state to the host.
 - Each entry can expose a host-provided action slot. Dismissal returns the stable notification ID; it does not remove the entry locally.
 - Empty copy, title, dismiss labels and expansion labels are host-localized. Severity colors use the shared `ActionFeedbackColors` palette and can be overridden.
 - No automatic timeout, sorting, deduplication, persistence, notification stream subscription or navigation occurs in Compose.
