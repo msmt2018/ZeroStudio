@@ -2,6 +2,7 @@ package com.zerostudio.idea.actions.compose.components
 
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgeDefaults
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
