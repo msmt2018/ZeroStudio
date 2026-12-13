@@ -34,6 +34,14 @@ class DecorationStoreTest {
     assertEquals(2, store.snapshot(id)!!.decorations.size)
   }
 
+  @Test fun overlappingPartialShardsAreRejected() {
+    val store = DecorationStore()
+    store.replace(DecorationBatch(id, DocumentVersion(1), "syntax", 0, emptyList(),
+      TextRange(TextOffset(0), TextOffset(10))))
+    assertEquals(DecorationStoreResult.SCOPE_CONFLICT, store.replace(DecorationBatch(id, DocumentVersion(1),
+      "syntax", 0, emptyList(), TextRange(TextOffset(9), TextOffset(20)))))
+  }
+
   @Test fun staleRevisionCannotReplaceCurrentData() {
     val store = DecorationStore()
     store.replace(DecorationBatch(id, DocumentVersion(2), "syntax", 0, emptyList()))
