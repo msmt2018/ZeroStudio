@@ -55,7 +55,9 @@ public class InMemoryEventBusScopeIndexTest {
       awaitCondition { bus.activePartitionCount == 0 }
       assertEquals(0, bus.activePartitionCount(otherId))
       assertTrue(bus.releaseScope(ownerId))
+      assertTrue(bus.releaseScope(ownerId))
       assertTrue(bus.releaseScope(otherId))
+      assertTrue(bus.releaseScope(ScopeId("workspace:never-registered")))
     } finally {
       exact.cancelAndJoin()
       descendants.cancelAndJoin()
