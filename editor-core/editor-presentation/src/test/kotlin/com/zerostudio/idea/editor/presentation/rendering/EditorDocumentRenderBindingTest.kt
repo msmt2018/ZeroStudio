@@ -89,9 +89,10 @@ class EditorDocumentRenderBindingTest {
       onFailure = failures::add,
     )
 
+    val requestsAfterBinding = requests.size
     document.emit(2L, DocumentId("other-document"))
 
-    assertEquals(0, requests.size)
+    assertEquals(requestsAfterBinding, requests.size)
     assertEquals(1, failures.size)
     assertTrue(failures.single() is IllegalArgumentException)
     assertNotNull(binding.observedVersion)
