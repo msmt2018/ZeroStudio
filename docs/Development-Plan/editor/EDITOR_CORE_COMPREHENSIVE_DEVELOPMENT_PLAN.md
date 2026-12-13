@@ -563,7 +563,7 @@ JVM test source covers fake-clock budget behavior, mandatory/deferred work, fram
 - Invalidations are accepted only for the current session and retain the scheduler's bounded dirty-region/full-frame semantics.
 - A frame callback consumes one invalidation and receives the frame budget. The layout/frame builder remains responsible for bounded snapshot reads and can distinguish mandatory work from deferrable styling/sampling.
 - A published frame must carry the exact generation of the consumed invalidation. The frame store then applies session identity and document-version fencing.
-- If the builder defers optional work, the pipeline requests another frame after publishing the current complete frame. A stale session cannot publish or detach a newer session.
+- If the builder defers optional work, the pipeline requests another frame after publishing the current complete frame. A stale session cannot publish or detach a newer session. Session attach/invalidate/detach operations are serialized; a document switch racing a frame build preserves the new session's pending invalidation and rejects the old frame at publication.
 - The pipeline does not perform layout, read document text, dispatch background work or draw pixels. The Compose host still must call `renderNextFrame` from its actual frame callback; source presence alone does not mark the host path WIRED.
 
 JVM test source covers initial frame request, publication generation matching, deferred-work rescheduling, document switch, stale session and detach. BUILD / UNIT_TEST remain pending exact-head CI.
