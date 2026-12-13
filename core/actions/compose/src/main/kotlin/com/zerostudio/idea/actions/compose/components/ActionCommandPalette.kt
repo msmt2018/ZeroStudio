@@ -311,7 +311,7 @@ private fun collectPaletteActions(
                 addAll(collectPaletteActions(
                     node.children,
                     ancestorsEnabled && node.enabled,
-                    if (node.title.isNullOrBlank()) groupPath else groupPath + (node.id.value to node.title),
+                    if (node.title.isNullOrBlank()) groupPath else groupPath + (node.id.value to (node.title?.takeIf(String::isNotBlank) ?: node.id.value)),
                 ))
             is ResolvedActionTreeNode.Submenu ->
                 addAll(collectPaletteActions(
