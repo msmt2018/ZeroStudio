@@ -671,8 +671,3 @@ main Run #3492 的 Build job 在系统依赖安装阶段因 Microsoft Ubuntu apt
 - 扩展 `ActionToolbar` 的 itemSpacing 参数，确保规划时的间距与实际渲染一致；更新 Component Catalog、Compose README、Source Map。
 - 新增 planner JVM 逻辑的 instrumentation test source 与 adaptive toolbar Compose integration test source，覆盖优先级、稳定排序、mandatory action、零宽度、重复 NodeId 和 overflow dispatch。
 - 测试尚未在当前 HEAD 编译或设备执行；需要继续覆盖 resize、RTL、fontScale、不同 density 和 mandatory actions 超出可用宽度的滚动场景。该批不代表 Phase 7 验收，Phase 8/9 仍不开始。
-
-
-#### Template catalog synchronization — Toolbar overflow
-
-menu.toolbar.overflow is promoted to IMPLEMENTED because the adaptive toolbar, overflow surface, deterministic allocator and integration test source now exist. ActionTemplateCatalogTest asserts the source/test evidence and updated counts (11 implemented, 23 planned). This does not imply CI_VERIFIED; no catalog entry is promoted to CI_VERIFIED from source presence alone.

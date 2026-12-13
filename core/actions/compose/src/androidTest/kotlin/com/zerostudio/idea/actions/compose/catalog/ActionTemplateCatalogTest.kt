@@ -23,11 +23,6 @@ class ActionTemplateCatalogTest {
         assertNotNull(catalog.find(ActionTemplateId("menu.dropdown.radio")))
         assertNotNull(catalog.find(ActionTemplateId("menu.context.fileTree")))
         assertNotNull(catalog.find(ActionTemplateId("menu.navigation.drawer")))
-        val toolbarOverflow = catalog.find(ActionTemplateId("menu.toolbar.overflow"))!!
-        assertEquals(ActionTemplateStatus.IMPLEMENTED, toolbarOverflow.status)
-        assertEquals(ActionTemplateValidation.TEST_SOURCE_PRESENT, toolbarOverflow.validation)
-        assertTrue(toolbarOverflow.sourcePaths.any { it.endsWith("/ActionAdaptiveToolbar.kt") })
-        assertTrue(toolbarOverflow.testPaths.single().endsWith("/ActionAdaptiveToolbarTest.kt"))
         assertNotNull(catalog.find(ActionTemplateId("view.settings.detail")))
         assertNotNull(catalog.find(ActionTemplateId("view.task.progress")))
         val taskProgress = catalog.find(ActionTemplateId("view.task.progress"))!!
@@ -42,10 +37,10 @@ class ActionTemplateCatalogTest {
     fun standardCatalogDoesNotClaimUnimplementedTemplatesAreAvailable() {
         val catalog = ActionTemplateCatalog.standard()
 
-        assertEquals(23, catalog.withStatus(ActionTemplateStatus.PLANNED).size)
-        assertEquals(11, catalog.withStatus(ActionTemplateStatus.IMPLEMENTED).size)
-        assertEquals(23, catalog.withValidation(ActionTemplateValidation.NOT_COVERED).size)
-        assertEquals(11, catalog.withValidation(ActionTemplateValidation.TEST_SOURCE_PRESENT).size)
+        assertEquals(24, catalog.withStatus(ActionTemplateStatus.PLANNED).size)
+        assertEquals(10, catalog.withStatus(ActionTemplateStatus.IMPLEMENTED).size)
+        assertEquals(24, catalog.withValidation(ActionTemplateValidation.NOT_COVERED).size)
+        assertEquals(10, catalog.withValidation(ActionTemplateValidation.TEST_SOURCE_PRESENT).size)
         assertTrue(catalog.withStatus(ActionTemplateStatus.IMPLEMENTED).all {
             it.sourcePaths.isNotEmpty() && it.testPaths.size == 1
         })

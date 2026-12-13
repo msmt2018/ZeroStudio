@@ -47,7 +47,7 @@ object ActionToolbarLayoutPlanner {
         val mandatoryWidth = widthOf(mandatory.map(items::get), itemSpacingPx)
         val primaryBudget = (availableWidthPx - overflowTriggerWidthPx - itemSpacingPx).coerceAtLeast(0)
         val selected = LinkedHashSet<Int>()
-        mandatory.forEach(selected::add)
+        mandatory.forEach { index -> selected.add(index) }
         val mandatoryCannotFit = mandatoryWidth > primaryBudget
 
         if (!mandatoryCannotFit) {
