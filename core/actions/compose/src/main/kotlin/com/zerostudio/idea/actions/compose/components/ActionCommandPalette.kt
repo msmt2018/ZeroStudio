@@ -2,6 +2,7 @@ package com.zerostudio.idea.actions.compose.components
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
@@ -51,8 +52,16 @@ fun ActionCommandPalette(
     modifier: Modifier = Modifier,
     iconContent: ActionIconContent? = null,
     maxResults: Int = 200,
+    searchLabel: String = "Search actions",
+    clearLabel: String = "Clear",
+    emptyMessage: String = "No matching actions",
+    header: (@Composable ColumnScope.() -> Unit)? = null,
+    footer: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
-    require(maxResults > 0)
+    require(maxResults in 1..5_000) { "Command palette maxResults must be between 1 and 5000" }
+    require(searchLabel.isNotBlank()) { "Command palette search label cannot be blank" }
+    require(clearLabel.isNotBlank()) { "Command palette clear label cannot be blank" }
+    require(emptyMessage.isNotBlank()) { "Command palette empty message cannot be blank" }
     if (!expanded) return
 
     var query by remember(
@@ -118,17 +127,18 @@ fun ActionCommandPalette(
                 modifier = Modifier.padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
+                if (header != null) header()
                 OutlinedTextField(
                     value = query,
                     onValueChange = { query = it },
                     modifier = Modifier
                         .fillMaxWidth()
                         .focusRequester(focusRequester),
-                    label = { Text("Search actions") },
+                    label = { Text(searchLabel) },
                     singleLine = true,
                     trailingIcon = {
                         if (query.isNotEmpty()) {
-                            TextButton(onClick = { query = "" }) { Text("Clear") }
+                            TextButton(onClick = { query = "" }) { Text(clearLabel) }
                         }
                     },
                 )
@@ -136,7 +146,7 @@ fun ActionCommandPalette(
 
                 if (filtered.isEmpty()) {
                     Text(
-                        text = "No matching actions",
+                        text = emptyMessage,
                         style = MaterialTheme.typography.bodyMedium,
                         modifier = Modifier.padding(vertical = 24.dp),
                     )
@@ -159,6 +169,7 @@ fun ActionCommandPalette(
                         }
                     }
                 }
+                if (footer != null) footer()
             }
         }
     }
