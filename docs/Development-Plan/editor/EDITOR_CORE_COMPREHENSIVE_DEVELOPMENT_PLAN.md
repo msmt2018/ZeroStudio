@@ -832,3 +832,8 @@ Added production paging primitives for the planned very-long-line and cross-page
 - JVM regression sources validate centered/clamped windows, Long offset handling, overflow rejection, and carry-state limits/validation.
 
 This is SOURCE / TEST SOURCE only. Window edges are raw byte planning outputs and are not independently guaranteed scalar/CRLF boundaries; the consumer must use the existing `PageBoundaryResolver` with supplied overlap. These classes are not yet connected to an authoritative paged line reader, grammar/token carry adapter, viewport prefetch, or the page-cache lease path. Exact-head Gradle build and tests are not asserted. Next integration should preserve the single Piece Tree owner and route all text access through snapshot-bounded reads.
+
+
+### 18.28 Neutral prefetch Long-extent arithmetic hardening — 2026-12-14 (PR #634)
+
+Adjusted neutral-direction page planning to use bounded left/right distance arithmetic rather than unchecked `anchor + distance` comparisons. This prevents wraparound at Long document/page extents. Also capped eager result-list initial capacity while retaining the configured output bound. Added a near-`Long.MAX_VALUE` regression test. Source-level change only; exact-head BUILD / UNIT_TEST remains unverified.
