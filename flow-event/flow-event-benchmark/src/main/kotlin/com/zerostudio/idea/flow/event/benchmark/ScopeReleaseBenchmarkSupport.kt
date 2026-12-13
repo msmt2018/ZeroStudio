@@ -44,7 +44,7 @@ public class ScopeReleaseBenchmarkSupport(
 
     bus = InMemoryEventBus()
     topics = List(MAX_TARGET_KEYS) { index ->
-      EventTopic.of("benchmark.scope-release.topic-$index")
+      EventTopic.of<SequenceEvent>("benchmark.scope-release.topic-$index")
     }
     backgroundScopes = List(backgroundScopeCount) { index ->
       ScopeId("jmh-scope-release-background-$index")
