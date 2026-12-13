@@ -1161,3 +1161,24 @@ Status: 5 production Kotlin files + 5 JVM test files committed. These are SOURCE
 
 
 Viewport restoration correction (same PR): `ViewportStateRestorer` no longer clamps a document-global visual-row index to `layout.visualLines.lastIndex`. The layout snapshot is a bounded viewport window and cannot establish the document-global final row. Restore now preserves saved row indices unless the caller supplies an authoritative `maxVisualLineIndex` from a document-wide visual-line index. Added `ViewportStateRestorerTest.kt` for large global row preservation, explicit maximum clamping and invalid maximum rejection.
+
+
+## A6 decoration data/query/invalidation increment (PR #634 continuation)
+
+Implemented the decoration data pipeline in the existing `:editor-core:editor-presentation` module; public `EditorDecoration` / `DecorationKind` contracts remain owned by `:editor-core:editor-api`:
+
+- `decoration/DecorationBatch.kt` [SOURCE] binds provider output to DocumentId, DocumentVersion, source identity/priority and optional non-empty partial-computation range. Input lists are immutable and batch IDs/version/scope are validated.
+- `decoration/DecorationStore.kt` [SOURCE] owns complete provider snapshots or independently replaceable partial range shards, rejects stale versions and mixed complete/partial source modes, enforces source/batch/decoration budgets, and exposes immutable snapshots with a monotonic store generation. Failed budget/scope updates do not mutate the current revision.
+- `decoration/DecorationRangeTransformer.kt` [SOURCE] validates exact old/new UTF-8 Long edit mappings, rebases untouched decoration ranges through cumulative insert/delete deltas, drops touched decorations and invalidates partial shards whose computation scope intersects an edit.
+- `decoration/DecorationMerger.kt` [SOURCE] deduplicates source-scoped identities and applies deterministic decoration/provider priority and stable ordering.
+- `decoration/VisibleDecorationQuery.kt` [SOURCE] builds a reusable version-filtered interval index with prefix maximum end offsets; viewport queries use binary search, half-open overlap semantics and result limits.
+- `decoration/DecorationInvalidationCoordinator.kt` [SOURCE] advances stored batches after committed edits. It uses both document version and store generation as an optimistic fence, preventing an in-flight rebase from overwriting a concurrent same-version provider update.
+
+JVM TEST SOURCE:
+- `DecorationStoreTest.kt`: complete-source replacement, partial shards, scope-mode conflicts, stale versions and atomic budget failure.
+- `DecorationRangeTransformerTest.kt`: insert/delete delta rebasing, touched-range removal, partial-scope invalidation and foreign revision rejection.
+- `DecorationMergerTest.kt`: source-scoped deduplication and deterministic priority.
+- `VisibleDecorationQueryTest.kt`: long-range overlap, stale-version filtering, half-open boundaries and result limits.
+- `DecorationInvalidationCoordinatorTest.kt`: revision advance, stale event rejection, partial shard invalidation and same-version concurrent-update fencing.
+
+Status: 6 production Kotlin files + 5 JVM test files committed. SOURCE / TEST SOURCE only. Remaining integration is to feed these immutable query results into draw-frame assembly and renderer overlays, and to connect diagnostics/search/diff/LSP providers. BUILD / UNIT_TEST / INSTRUMENTED / DEVICE / PERF remain separate gates.
