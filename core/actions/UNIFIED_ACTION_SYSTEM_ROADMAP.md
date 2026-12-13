@@ -924,7 +924,7 @@ No legacy caller migration, compatibility adapter, old ActionItem/ActionData wra
 - Fixed the confirmed Actions Compose compile error in `ActionFeedbackGlyph.kt`: Canvas circle outlines now pass the `Stroke` through the named `style` parameter rather than the positional radius parameter.
 - Added a pure Kotlin `ActionTaskAggregate` projection with count consistency, unique task identity, weighted work-completion progress, terminal-work accounting, rounded percentage and indeterminate propagation when any running task has not published progress. Failed/partial/cancelled outcomes remain independent from the aggregate completion fraction.
 - Added the Material3 `ActionTaskQueueMenu` and canonical `TaskQueueMenuTemplate`. The menu supports aggregate progress in LINEAR/CIRCULAR/RING/DOTS styles, per-task status/progress, bounded task rows, explicit open/cancel/clear intents, host-provided labels and feedback palette overrides.
-- Added JVM aggregate tests, Compose instrumentation source for determinate/indeterminate progress and host intent boundaries, and Component/Template Catalog assertions. The canonical template catalog now contains **41 templates / 41 implemented / 0 planned**; source/test registration is not CI_VERIFIED.
+- Added JVM aggregate tests, Compose instrumentation source for determinate/indeterminate progress and host intent boundaries, and Component/Template Catalog assertions. The canonical template catalog at that batch contained **41 templates / 41 implemented / 0 planned**; source/test registration is not CI_VERIFIED.
 - Updated the Compose README and source map. No feature migration, compatibility facade or legacy source retirement was performed.
 
 ### Validation status
