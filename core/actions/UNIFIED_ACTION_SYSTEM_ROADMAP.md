@@ -1003,3 +1003,10 @@ The latest source batch has not yet completed exact-head CI. Do not mark Compose
 ### Validation status
 
 The implementation and instrumentation source files are registered on the existing `feat/unified-actions-production` branch / PR #632. Exact-head Actions Core Validation has not yet been observed for this batch; Compose compilation and instrumentation-source compilation are not claimed. Device execution, RTL, fontScale, TalkBack and adaptive-window validation remain outstanding. Phase 7 remains open; Phase 8 Feature Migration and Phase 9 Legacy Retirement remain frozen.
+
+
+## Actions Core Validation follow-up — Compose compile corrections
+
+- The exact-head run for `b72dfb21f460952657ada3a66f0728d3d74de21a` passed isolated Core JVM verification but failed Compose Kotlin compilation on two actionable source issues: Canvas `drawArc` overload argument mismatch in `ActionFeedbackGlyph.kt` and unresolved `ActionTaskAggregate` in `ActionTaskQueueMenu.kt` due to a missing import.
+- This increment fixes both issues and strengthens the existing instrumentation source assertions for status semantics and failure-vs-work-completion distinction.
+- Re-trigger and inspect Actions Core Validation against the updated exact branch head. Do not claim the fix passes until that run completes. Phase 7 remains open; migration and legacy retirement remain deferred.
