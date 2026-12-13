@@ -1238,3 +1238,11 @@ Status: 3 production sources + 3 JVM test sources added. Prefetch is not yet wir
 - `LongLineWindowPlannerTest.kt` and `CrossPageCarryStateTest.kt` [PR TEST SOURCE]: cover window center/edge behavior, empty lines, Long offsets, extent overflow, UTF-8 prefix classes, continuation limits and invalid prefixes.
 
 Status: 2 production files + 2 JVM test sources. This increment is not wired to a line reader, tokenizer/parser carry producer, or paged editor viewport. Tests are source-present only; exact-head BUILD / UNIT_TEST / integration / device / PERF remain unverified. The comprehensive development plan now records the boundary and next wiring tasks.
+
+
+### A7 neutral-direction prefetch Long-boundary hardening — 2026-12-14 (PR #634)
+
+- `PagePrefetchPolicy.kt` [PR SOURCE MODIFIED]: neutral-direction planning now computes remaining left/right distances before offset addition, avoiding signed Long overflow near the maximum page extent; initial list capacity is capped to avoid allocating the entire configured demand budget eagerly.
+- `PagePrefetchPolicyTest.kt` [PR TEST SOURCE MODIFIED]: added a near-`Long.MAX_VALUE` regression case for alternating neutral-direction prefetch.
+
+SOURCE / TEST SOURCE only; no exact-head build/test run is returned yet.
