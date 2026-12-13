@@ -2,9 +2,10 @@ package com.zerostudio.idea.actions.compose.templates.panels
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.ui.test.assertDoesNotExist
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.zerostudio.idea.actions.core.model.ActionContextId
@@ -82,8 +83,8 @@ class ActionPanelTemplateTest {
 
         composeRule.onNodeWithText("Diagnostics").assertIsDisplayed()
         composeRule.onNodeWithText("Refresh").assertIsDisplayed()
-        composeRule.onNodeWithText("Hidden body").assertDoesNotExist()
-        composeRule.onNodeWithText("Hidden footer").assertDoesNotExist()
+        composeRule.onAllNodesWithText("Hidden body").assertCountEquals(0)
+        composeRule.onAllNodesWithText("Hidden footer").assertCountEquals(0)
         composeRule.onNodeWithText("Expand").performClick()
 
         composeRule.runOnIdle { assertEquals(true, requestedExpansion) }
@@ -117,7 +118,7 @@ class ActionPanelTemplateTest {
         }
 
         composeRule.onNodeWithText("Refresh").assertIsDisplayed()
-        composeRule.onNodeWithText("Delete").assertDoesNotExist()
+        composeRule.onAllNodesWithText("Delete").assertCountEquals(0)
     }
 
     private fun actionNode(id: String, title: String) = ResolvedActionTreeNode.Action(
