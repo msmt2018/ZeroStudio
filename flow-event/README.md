@@ -126,7 +126,7 @@ Verification target:
 ## Android adapter behavior
 
 - Callback-based APIs use `callbackFlowFromListener` with a finite buffer and an idempotent `ListenerRegistration`. Since callback threads cannot suspend, a full buffer closes the Flow with `CallbackFlowOverflowException` rather than silently dropping events or allocating an unbounded queue.
-- `subscribeWhileAtLeast` creates a managed Core subscription only during active lifecycle intervals and joins it on stop/destroy. `LifecycleSubscription.close()` is non-blocking; `cancelAndJoin()` waits for teardown.
+- `subscribeWhileAtLeast` creates a managed Core subscription only during active lifecycle intervals and joins it on stop/destroy. `LifecycleSubscription.close()` is non-blocking; `cancelAndJoin()` waits for teardown. All lifecycle collection entry points reject `INITIALIZED` and `DESTROYED` as minimum active states before starting collection, matching AndroidX `repeatOnLifecycle` constraints.
 - Compose helpers use AndroidX Lifecycle Compose collection semantics. They do not replay events emitted while stopped; use StateFlow for recoverable current state.
 - `MainThreadEventDispatcher` provides thread affinity for short UI handlers only. It does not replace ordered delivery, backpressure, or durable acknowledgement.
 - Fragment helpers distinguish Fragment lifecycle from `viewLifecycleOwner`; view-bound handlers should use the view-lifecycle variant.
