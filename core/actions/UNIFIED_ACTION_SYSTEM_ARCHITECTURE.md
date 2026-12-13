@@ -845,8 +845,12 @@ Core 只保存可序列化的模板 ID、参数模型和语义 metadata；Compos
 - 不以静态 Preview 代替真实交互、无障碍、窗口和性能测试。
 
 
-## 15. Android Widget Catalog integration boundary
+## 15. Material 3 常用控件组合边界
 
-Android 系统控件、AndroidX/Material 控件、第三方组件和用户自定义 View/Compose 组件由独立 Widget Catalog 管理，不扩张 ActionDefinition 或 ActionRegistry 的职责。Widget Core 只保存纯 Kotlin 元数据、类型化属性/布局 Schema、兼容性和稳定 Provider 身份；View/Compose 实例化由可信 renderer provider 执行。Widget 事件通过显式 WidgetEventBinding 指向 ActionId，执行仍经过现有 Dispatcher/Host。
+Unified Actions 的 UI 范围是常用 Jetpack Compose Material 3 控件组合与明确用途的菜单/面板模板，不建设覆盖全部 Android/AndroidX/Material/第三方 View 与 Compose 控件的通用 Widget Catalog 或 Widget Designer。
 
-Widget Catalog 的推荐模块边界、KSP/构建期目录生成、反射限制、属性面板、第三方 Provider、View/Compose 生命周期和完整菜单表现扩展见 [ANDROID_WIDGET_EXTENSION_AND_ACTION_SURFACES.md](./ANDROID_WIDGET_EXTENSION_AND_ACTION_SURFACES.md)。该文档定义目标架构，不表示 Widget 模块已实现。
+Action、Provider、ActionTree、Composable renderer 和模板由普通 Kotlin API 显式声明与注册。Material Component/Template Catalog 是静态维护的元数据索引，不是运行时自动发现系统。禁止运行时反射/classpath 扫描、自定义注解批量发现、KSP Processor、自动生成 Provider Registry，以及从项目 JSON 动态加载任意类。Compose UI 通过类型明确的参数和 slot 组合；确有业务需要的第三方控件由业务模块显式依赖和适配。
+
+当前范围包括常用 Dropdown（标准/分组/复选/单选/嵌套）、Context Menu、Selection Toolbar、Toolbar/Overflow、NavigationBar/Rail/Drawer、BottomSheet、Dialog/Picker、Command Palette、Settings/Filter/Properties、Snackbar/Banner/Inline Notice、Badge/Progress/Task Feedback。通用 WidgetPropertySchema/WidgetLayoutSchema 编辑平台、`:core:widgets:*`、`:editor-core:widget-designer`、Radial/Pie Menu 与 Expandable FAB 均不属于当前实施计划。
+
+具体控件范围、显式注册规则和验收要求见 [ANDROID_WIDGET_EXTENSION_AND_ACTION_SURFACES.md](./ANDROID_WIDGET_EXTENSION_AND_ACTION_SURFACES.md)。
