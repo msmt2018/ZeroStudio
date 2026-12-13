@@ -8,8 +8,8 @@ import java.util.Collections
  * Canonicalizes provider fold ranges into a deterministic, strictly nested hierarchy.
  *
  * Ranges use canonical UTF-8 byte offsets and half-open containment. Nested and disjoint ranges
- * are supported; crossing ranges, duplicate IDs and duplicate ranges fail closed. Provider-supplied
- * parent IDs are validated by FoldingSnapshot before this component is called. The normalized
+ * are supported; crossing ranges, duplicate IDs and duplicate ranges fail closed. Explicit
+ * provider-supplied parent IDs are checked for existence and strict containment. The normalized
  * parent is always the nearest geometric ancestor, which gives the layout and gutter one
  * unambiguous hierarchy even when a provider points at a more distant ancestor.
  */
