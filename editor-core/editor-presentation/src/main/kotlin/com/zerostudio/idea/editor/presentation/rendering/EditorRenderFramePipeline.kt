@@ -134,7 +134,11 @@ class EditorRenderFramePipeline(
     }
 
     val candidate = try {
-      buildFrame(invalidation)
+      buildFrame(invalidation).also { frame ->
+        require(frame == null || frame.generation == invalidation.generation) {
+          "Prepared draw frame generation must match the consumed invalidation generation"
+        }
+      }
     } catch (failure: Throwable) {
       try {
         synchronized(sessionLock) {
@@ -150,16 +154,13 @@ class EditorRenderFramePipeline(
       return Outcome(
         invalidationGeneration = invalidation.generation,
         published = false,
-        anotherFrameRequested = false,
+        anotherFrameRequested = scheduler.hasPendingInvalidation(),
       )
-    }
-    require(candidate.generation == invalidation.generation) {
-      "Prepared draw frame generation must match the consumed invalidation generation"
     }
     return Outcome(
       invalidationGeneration = invalidation.generation,
       published = frameStore.publish(session, candidate),
-      anotherFrameRequested = false,
+      anotherFrameRequested = scheduler.hasPendingInvalidation(),
     )
   }
 
