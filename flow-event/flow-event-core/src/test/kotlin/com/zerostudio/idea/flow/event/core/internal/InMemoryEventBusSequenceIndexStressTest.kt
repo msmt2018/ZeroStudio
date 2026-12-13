@@ -53,6 +53,10 @@ public class InMemoryEventBusSequenceIndexStressTest {
 
     val received = receivers.awaitAll()
     assertEquals(SCOPE_COUNT * TOPIC_COUNT, received.size)
+    received.forEach { (envelope, ownerAndTopic) ->
+      assertEquals(ownerAndTopic.second, envelope.payload.value)
+      assertEquals(ownerAndTopic.first, envelope.metadata.scopeId)
+    }
     awaitCondition { bus.activePartitionCount == 0 }
     assertEquals(SCOPE_COUNT * TOPIC_COUNT, bus.retainedSequenceCount)
 
