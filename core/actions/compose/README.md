@@ -23,12 +23,21 @@ Implement `ActionIconContent` in the host application. Resolve Core `ActionIcon.
 
 - Theme: `ActionTheme`
 - Task feedback: `ActionTaskAggregateSummary` (INLINE/COMPACT/BANNER/CARD/OUTLINED_CARD, LINEAR/CIRCULAR/RING/DOTS, status-count breakdown and determinate/indeterminate aggregate progress), `TaskProgressPanel`, `ActionTaskQueueMenu`
+- Message feedback: `ActionMessageCard` and `ActionNotificationCenter` (STACKED/COMPACT/BANNER/INLINE, unread count, host-controlled expansion, per-entry dismiss/action intents)
 - Buttons: `ActionButton`, `ActionIconButton`
 - Lists and menu rows: `ActionListItem`, `ActionMenuItem`, `ActionCheckboxMenuItem`, `ActionRadioMenuItem`, `ActionSwitchMenuItem`
 - Selection controls: `ActionSegmentedControl`, `ActionChip`
 - Surfaces: `ActionToolbar`, `ActionSelectionToolbar`, `ActionOverflowMenu`, `ActionDropdownMenu`, `ActionContextMenu`, `ActionNavigationBar`, `ActionNavigationRail`, `ActionNavigationDrawer`, `ActionCommandPalette`, `ActionDialog`, `ActionConfirmationDialog`, `ActionBottomSheet`
 
 All components consume resolved Core snapshots and remain stateless with respect to business behavior. Host-owned presentation state (expanded, selected navigation destination, DrawerState, sheet state, focus and pointer coordinates) is passed or hoisted explicitly. ActionNavigationDrawer supports modal, dismissible and permanent Material 3 layouts; the host selects the mode from its window-size policy and decides whether to close the drawer after navigation.
+
+## Message and notification feedback
+
+- `ActionMessageCard` renders one immutable domain `ActionMessage` with severity-aware Material 3 feedback colors and INLINE/COMPACT/BANNER/CARD treatments.
+- `ActionNotificationCenter` renders a host-ordered collection of stable notification entries. It supports STACKED/COMPACT/BANNER/INLINE density, unread-count projection, bounded collapsed presentation and host-controlled expand/collapse.
+- Dismissal is an ID-based host intent. Per-entry actions are supplied through a Composable slot. The renderer never marks entries read, removes them, sorts them, starts timers, persists them or subscribes to notification streams.
+- The host must provide unique stable IDs and an immutable ordering policy. If the list exceeds the visible limit, it must provide the expansion callback; the renderer never silently truncates without an accessible way to reveal the remaining entries.
+- `NotificationCenterTemplate` is the canonical `view.message.center` entry point. User-facing labels and localized empty/show-more/show-less copy are supplied by the host.
 
 ## Menu templates
 
