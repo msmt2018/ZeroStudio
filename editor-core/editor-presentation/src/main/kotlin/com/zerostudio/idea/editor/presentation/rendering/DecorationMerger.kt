@@ -19,18 +19,18 @@ class DecorationMerger(
     require(snapshot.entries.size <= maxDecorations) {
       "Merged decoration count exceeds the configured renderer budget"
     }
-    val ordered = snapshot.entries.sortedWith(
+    return snapshot.entries
+  }
+
+  companion object {
+    internal val ENTRY_ORDER: Comparator<DecorationEntry> =
       compareBy<DecorationEntry> { it.decoration.range.start.byteOffset }
         .thenByDescending { it.decoration.priority }
         .thenBy { it.decoration.range.end.byteOffset }
         .thenBy { it.decoration.kind.ordinal }
         .thenBy { it.sourceId }
-        .thenBy { it.decoration.id },
-    )
-    return Collections.unmodifiableList(ordered)
-  }
+        .thenBy { it.decoration.id }
 
-  companion object {
     /** Merges overlapping or adjacent half-open ranges without widening across a gap. */
     fun coalesceRanges(ranges: List<TextRange>): List<TextRange> {
       if (ranges.isEmpty()) return emptyList()
