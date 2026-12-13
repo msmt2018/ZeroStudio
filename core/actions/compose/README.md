@@ -159,4 +159,4 @@ The canonical template catalog entries are `view.empty.error`, `view.state.permi
 - Search is scoped to actions that explicitly target `COMMAND_PALETTE` and opt into command-palette presentation. Results retain their resolved Group/Submenu ancestry and render stable section headings.
 - Up/Down navigation skips disabled actions and wraps through interactable results; Enter dispatches only the selected interactable action and Escape dismisses. Keyboard selection scrolls the corresponding row into view.
 - Hosts can supply a shortcut-label resolver; shortcuts are rendered as trailing metadata without suppressing the built-in loading indicator.
-- The canonical catalog now contains 41 templates: 22 implemented with source/test paths and 19 planned. This is source registration only; CI and device verification remain separate gates.
+- The canonical catalog now contains 43 templates: 24 implemented with source/test paths and 19 planned. Navigation Drawer and Navigation Rail now have dedicated canonical template entry points and a shared navigation-surface instrumentation suite. This is source registration only; CI and device verification remain separate gates.
