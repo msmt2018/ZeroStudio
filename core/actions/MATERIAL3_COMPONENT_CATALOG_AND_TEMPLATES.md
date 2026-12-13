@@ -510,3 +510,20 @@ Android platform Views, AndroidX/Material widgets, third-party UI libraries and 
 The full WidgetDefinition / WidgetPropertySchema / WidgetLayoutSchema design, provider modules, KSP/build-time generation, safe View/Compose factory rules, property inspector integration and third-party adapter policy are specified in [ANDROID_WIDGET_EXTENSION_AND_ACTION_SURFACES.md](./ANDROID_WIDGET_EXTENSION_AND_ACTION_SURFACES.md).
 
 The six Action surface families are also tracked there with current repository evidence and remaining work. Existing Grouped/Nested dropdown, BottomSheet, CommandPalette, NavigationRail and Toolbar implementations must be extended instead of duplicated. Floating selection context bar requires robust anchor/overflow handling; responsive toolbar overflow requires a shared priority allocator; radial menu remains optional and requires an accessible linear alternative. Source presence alone is not acceptance.
+
+
+## 16. Aggregate task feedback surface
+
+The Actions Compose renderer now exposes a reusable `ActionTaskAggregateSummary` component and canonical `view.task.aggregate-summary` template.
+
+- Container treatments: INLINE, COMPACT, BANNER, CARD and OUTLINED_CARD.
+- Progress treatments: LINEAR, CIRCULAR, RING and DOTS.
+- Status/outcome breakdown: queued, running, completed, partial, failed and cancelled.
+- Progress is aggregate work completion, not success rate. Failed/cancelled terminal tasks count as completed work while remaining visible in independent outcome counts.
+- Any running task without a progress fraction keeps the aggregate indeterminate; the renderer never invents 0%.
+- Feedback palette and localized labels are host-configurable.
+- The component consumes immutable `ActionTaskAggregate`; it does not own task subscriptions, execution, cancellation or history persistence.
+- `TaskProgressPanel` uses owner-scoped aggregation. Its terminal-card visibility filter does not change the aggregate scope or denominator.
+- `ActionTaskQueueMenu` reuses the same summary component to keep task progress and status semantics consistent across surfaces.
+
+Catalog registration and instrumentation sources exist. They are not a CI/device test pass; exact-head workflow, device instrumentation, accessibility, RTL and adaptive-window verification remain outstanding.
