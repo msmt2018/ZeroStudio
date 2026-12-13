@@ -495,3 +495,35 @@ GlyphRunShaper/BidiResolver now have production SOURCE and Android instrumentati
 Create/maintain `EDITOR_PERFORMANCE_BUDGET.md`: measure P50/P95/P99 for cold open/first visible frame, typing-to-frame, caret navigation, scroll, incremental layout/parse, search/save/LSP. Track Java heap, native heap, PSS/RSS and cache categories independently. Fixtures: 1/10/100 MiB, multi-million lines, no-newline, very long line, CRLF-heavy, Unicode/ZWJ/BiDi. Thresholds must be measured on defined device classes (not guessed); publish regression tolerance, SHA/device/OS/run id.
 
 Add/maintain `EDITOR_SUBSYSTEM_CONSISTENCY_PROTOCOL.md` (version/coordinate/edit delta/invalidation/lease/provider lifecycle) and `EDITOR_INTEGRATION_TEST_MATRIX.md` (unit/property/fuzz/instrumented/device/fault injection/evidence), plus six logical capability plans (renderer/interaction/IME/document/decoration/folding). These files are planning artifacts until confirmed in Git Tree.
+
+
+## 18. 2026-12-13 execution increment — editor events and renderer
+
+### 18.1 Delivered source
+
+The current implementation remains inside the consolidated projects:
+- Editor event payloads and Android lifecycle adapters belong to `:editor-core:editor-runtime`; do not create a duplicate editor-event Gradle project or a second SharedFlow bus.
+- Renderer sample retention belongs to `:editor-core:editor-presentation`; do not create a duplicate editor-renderer Gradle project.
+
+Implemented contracts:
+1. Text transaction events are metadata-only, document-versioned and range-bounded. They describe committed changes; they do not carry inserted/deleted strings.
+2. File events cover resource change facts and operation terminal outcomes using absolute opaque URIs. They avoid Android object references and cap collection payloads.
+3. Android lifecycle observation maps host transitions to the shared editor topic using non-blocking `tryPublish`; admission is surfaced to the caller. Lifecycle-bound subscriptions are active only while STARTED and join managed handles during teardown.
+4. Workspace, opaque file and Android host scope helpers isolate event partitions. The editor domain topic schema version is now 2.
+5. Minimap samples have a bounded, synchronized, version-fenced cache. Stale producers are rejected; overlapping sample replacements and changed-line invalidation cannot leave contradictory ranges.
+
+### 18.2 Required follow-through — not yet implemented
+
+- Wire the authoritative document transaction owner to publish `EditorTextEvent.TransactionCommitted` after commit and after releasing transaction locks. Failed, rejected or rolled-back transactions must publish nothing.
+- Keep `EditorDomainEvent.DocumentChanged` as the coarse invalidation fact only where consumers need it; avoid double-applying one transaction through both event variants. Define the canonical publication policy before wiring producers.
+- Add file event producers at DocumentStorageProvider / SAF / filesystem watcher / workspace operation boundaries. Preserve provider revision and stable operation IDs; do not infer success from request submission.
+- Add a dedicated `flow-event-android` module only when Android lifecycle, Compose and platform callback adapters are sufficiently broad to justify the module boundary. The current lifecycle adapter is intentionally housed in editor-runtime because it is editor-host-specific.
+- Add contract tests for lifecycle STARTED/STOPPED teardown against LifecycleRegistry and verify observer removal by the real host owner.
+- Build a minimap sample producer from existing sparse document/layout indexes. It must be incremental, version-fenced and bounded; it must not enumerate all logical lines or materialize document text.
+- Wire minimap cache invalidation to canonical post-commit changed ranges and layout invalidation generation.
+- Continue renderer implementation against existing Compose TextMeasurer, DrawFrame and layout contracts. Do not add pixel-to-document offset calculations to paint renderers; those belong to layout/hit-testing.
+- Add Android instrumentation and performance measurements for real paragraph drawing, clipping, decorations, minimap sampling and frame invalidation.
+
+### 18.3 Validation status
+
+The new production and test source files are present on the development branch. No Gradle build, unit test, Android instrumentation, device test or benchmark result is claimed here. In particular, the independently documented Flow Event Core compilation blocker must be resolved before editor-event end-to-end validation can pass.
