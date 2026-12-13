@@ -1,0 +1,112 @@
+package com.zerostudio.idea.editor.presentation.rendering
+
+import com.zerostudio.idea.editor.api.model.DocumentId
+
+/**
+ * Coordinates invalidation, bounded frame work and immutable frame publication for one
+ * Compose editor surface.
+ *
+ * [EditorDrawScheduler] owns dirty-region coalescing and frame requests. [EditorFrameWorkBudget]
+ * bounds optional work during the frame callback. [EditorRenderFrameStore] fences the resulting
+ * frame against document switches and stale asynchronous producers. The supplied builder owns
+ * layout/snapshot access and must return only a complete, bounded [EditorDrawFrame].
+ *
+ * This class does not read document text, perform layout, dispatch background work or draw pixels.
+ * Its frame callback must run on one stable frame thread because the work budget is frame-thread
+ * confined.
+ */
+class EditorRenderFramePipeline(
+  requestFrame: (generation: Long) -> Unit,
+  maxDirtyRectangles: Int = EditorDrawScheduler.DEFAULT_MAX_DIRTY_RECTANGLES,
+  private val frameStore: EditorRenderFrameStore = EditorRenderFrameStore(),
+  private val frameBudget: EditorFrameWorkBudget = EditorFrameWorkBudget(),
+) {
+  private val scheduler = EditorDrawScheduler(maxDirtyRectangles, requestFrame)
+
+  /** Attaches a document, drops pending work from the previous session and requests its first frame. */
+  fun attach(documentId: DocumentId): EditorRenderSession {
+    scheduler.cancelPending()
+    val session = frameStore.attach(documentId)
+    scheduler.invalidate()
+    return session
+  }
+
+  /** Adds a dirty region or escalates to a full-frame invalidation when [region] is null. */
+  fun invalidate(
+    session: EditorRenderSession,
+    region: EditorDirtyRegion? = null,
+  ): Long {
+    check(frameStore.isCurrentSession(session)) { "Cannot invalidate a detached or replaced render session" }
+    return scheduler.invalidate(region)
+  }
+
+  /**
+   * Builds and publishes one frame if invalidation is pending.
+   *
+   * The builder may use [EditorFrameWorkBudget.runRequired] and [EditorFrameWorkBudget.runDeferred]
+   * to keep mandatory work visible while postponing expensive optional styling/sampling. A returned
+   * frame must carry the consumed invalidation generation. If optional work was deferred, another
+   * frame is requested after publication.
+   *
+   * Returns null when there is no pending invalidation or the session is stale.
+   */
+  fun renderNextFrame(
+    session: EditorRenderSession,
+    buildFrame: (
+      invalidation: EditorDrawInvalidation,
+      budget: EditorFrameWorkBudget,
+    ) -> EditorDrawFrame?,
+  ): Outcome? {
+    if (!frameStore.isCurrentSession(session)) return null
+    val invalidation = scheduler.consumePendingInvalidation() ?: return null
+
+    frameBudget.beginFrame()
+    var candidate: EditorDrawFrame? = null
+    var failure: Throwable? = null
+    try {
+      candidate = buildFrame(invalidation, frameBudget)
+    } catch (throwable: Throwable) {
+      failure = throwable
+    }
+
+    val deferred = frameBudget.finishFrame()
+    if (failure == null && candidate != null) {
+      if (candidate.generation != invalidation.generation) {
+        failure = IllegalArgumentException(
+          "Draw frame generation must match the consumed invalidation generation",
+        )
+      }
+    }
+
+    var published = false
+    if (failure == null && candidate != null) {
+      published = frameStore.publish(session, candidate)
+    }
+
+    if (deferred) scheduler.invalidate()
+    failure?.let { throw it }
+
+    return Outcome(
+      invalidationGeneration = invalidation.generation,
+      published = published,
+      anotherFrameRequested = deferred,
+    )
+  }
+
+  /** Returns the latest immutable frame for [session], or null for stale/unpublished sessions. */
+  fun snapshot(session: EditorRenderSession): EditorDrawFrame? =
+    frameStore.snapshot(session)
+
+  /** Detaches only the exact active session and cancels any pending invalidation. */
+  fun detach(session: EditorRenderSession): Boolean {
+    if (!frameStore.detach(session)) return false
+    scheduler.cancelPending()
+    return true
+  }
+
+  data class Outcome(
+    val invalidationGeneration: Long,
+    val published: Boolean,
+    val anotherFrameRequested: Boolean,
+  )
+}
