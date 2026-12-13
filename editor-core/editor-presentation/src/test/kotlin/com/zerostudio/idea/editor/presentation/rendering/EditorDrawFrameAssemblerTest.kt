@@ -94,6 +94,19 @@ class EditorDrawFrameAssemblerTest {
   }
 
   @Test(expected = IllegalArgumentException::class)
+  fun rejectsNonEmptyTextRunOnAnEmptyVisualLine() {
+    val snapshot = MemorySnapshot("")
+    val layout = layout(
+      snapshot,
+      runs = listOf(run(0, 1, 40f, 50f)),
+    )
+
+    kotlinx.coroutines.runBlocking {
+      EditorDrawFrameAssembler().assemble(snapshot, layout, style())
+    }
+  }
+
+  @Test(expected = IllegalArgumentException::class)
   fun rejectsSnapshotAndLayoutVersionMismatchBeforeReading() {
     val snapshot = MemorySnapshot("abc", version = DocumentVersion(4))
     val layout = layout(snapshot, runs = listOf(run(0, 3, 40f, 60f)), version = DocumentVersion(5))
