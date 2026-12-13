@@ -572,3 +572,12 @@ JVM test source covers initial frame request, publication generation matching, d
 ### 18.8 Render-frame document identity fencing
 
 The visible-frame model now carries both `DocumentId` and `DocumentVersion`. The frame store rejects a candidate whose document identity differs from the active render-session token, before applying monotonic version and frame-generation checks. This closes the cross-document collision case where two independent documents happen to expose the same numeric revision. Store and pipeline test fixtures now bind frames to their owning session, and a regression test proves a mismatched document frame is rejected without replacing the current frame. This is a correctness guard only; it does not change Piece Tree ownership, layout coordinate semantics, scheduling, or the Compose paint path. BUILD / UNIT_TEST remain pending exact-head CI.
+
+
+### 18.9 Authoritative document commit invalidation
+
+`EditorDocumentRenderBinding` connects the production `EditorDocument.addChangeListener` contract to one attached `EditorRenderSession`. It requests renderer invalidation only from post-commit `EditResult` notifications, after the document owner has published the committed version outside its mutation lock. The binding does not publish edit requests, duplicate Flow Event transport, retain document text, or own the document/session lifecycle.
+
+Registration precedes the baseline version read. Notifications arriving during that interval are coalesced to the greatest observed version and compared with the captured baseline, so commits cannot disappear in the registration race and commits already represented by the baseline do not cause redundant invalidations. Foreign DocumentIds are reported; duplicate or regressing versions are ignored. The binding owns only its listener subscription and should be closed before detaching the render session.
+
+Changed UTF-8 ranges are intentionally escalated to full-frame invalidation here. Mapping them to dirty pixel rectangles requires the current version-matched layout/viewport snapshot and remains the viewport coordinator's responsibility. JVM test source covers commit publication, duplicate/regressing versions, registration/baseline race, foreign document identity and mismatched initial attachment. Exact-head BUILD / UNIT_TEST evidence is still required.
