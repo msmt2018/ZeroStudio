@@ -1103,3 +1103,18 @@ CI diagnosis: Actions Core Validation #618 isolated Core JVM verification succee
 
 - Added `ActionFilterPanel` and canonical `FilterPanelTemplate` for `view.filter.panel`, including controlled query, facet chips, count text and host slots.
 - Query/facet values and commit/reset semantics remain host-owned. Stable facet ID uniqueness and disabled-state intent blocking are enforced. Added instrumentation test source and synchronized both catalog indexes and documentation.
+
+## 1.28 Search Results renderer and canonical template (PR #632 follow-up)
+
+| File | Responsibility | Status |
+|---|---|---|
+| `compose/.../components/ActionSearchResults.kt` | Controlled Material 3 query field; grouped, stable-keyed LazyColumn results; initial/empty/searching/error/result states; progress variants; bounded pagination; host callbacks | Added; CI pending |
+| `compose/.../templates/panels/SearchResultsTemplate.kt` | Canonical `view.search.results` entry point delegating to the single renderer | Added; CI pending |
+| `compose/src/androidTest/.../templates/panels/SearchResultsTemplateTest.kt` | Group projection, enabled/disabled activation, query clear, cancellation, error/retry and pagination-state tests | Added; CI pending |
+| `compose/.../catalog/ActionComponentCatalog.kt` | Registers `action.search-results` and exact source/test paths | Updated |
+| `compose/.../catalog/ActionTemplateCatalog.kt` | Promotes `view.search.results` from PLANNED to IMPLEMENTED / TEST_SOURCE_PRESENT | Updated |
+| Catalog instrumentation tests | Assert component/template registration and update canonical counts | Updated |
+
+**Ownership boundary:** Host owns query execution, debounce, query revision increments, stale-response rejection, cancellation implementation, result ranking, pagination and persistence. The renderer accepts immutable projections and emits selection/retry/cancel/load-more intents only. Search work is never started by a Composable, and result rows do not retain Action handlers or task owners.
+
+**Catalog accounting:** 47 templates total; 30 IMPLEMENTED / 17 PLANNED. TEST_SOURCE_PRESENT is not CI_VERIFIED. Phase 7 remains open; Phase 8/9 remain frozen.
