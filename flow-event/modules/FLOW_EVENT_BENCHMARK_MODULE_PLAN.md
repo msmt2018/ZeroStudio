@@ -46,17 +46,21 @@ flow-event-benchmark/
 │   ├── BackpressureLifecycleBenchmark.java
 │   ├── MultiPartitionConcurrentPublishEventBusBenchmark.java
 │   ├── PartitionLifecycleEventBusBenchmark.java
-│   └── ManagedSubscriptionLifecycleBenchmark.java
+│   ├── ManagedSubscriptionLifecycleBenchmark.java
+│   └── ScopeReleaseEventBusBenchmark.java
 ├── src/main/kotlin/com/zerostudio/idea/flow/event/benchmark/
 │   ├── InMemoryEventBusBenchmarkSupport.kt
 │   ├── ScopedPartitionEventBusBenchmarkSupport.kt
 │   ├── BackpressureLifecycleBenchmarkSupport.kt
 │   ├── MultiPartitionConcurrentPublishBenchmarkSupport.kt
 │   ├── PartitionLifecycleBenchmarkSupport.kt
-│   └── ManagedSubscriptionLifecycleBenchmarkSupport.kt
+│   ├── ManagedSubscriptionLifecycleBenchmarkSupport.kt
+│   └── ScopeReleaseBenchmarkSupport.kt
 ├── src/test/kotlin/com/zerostudio/idea/flow/event/benchmark/
 │   ├── BackpressureLifecycleBenchmarkSupportTest.kt
-   ├── BackpressureLifecycleBenchmarkSupportStressTest.kt
+│   ├── BackpressureLifecycleBenchmarkSupportStressTest.kt
+│   ├── ScopeReleaseBenchmarkSupportTest.kt
+│   ├── ScopeReleaseBenchmarkSupportStressTest.kt
 │   ├── MultiPartitionConcurrentPublishBenchmarkSupportTest.kt
 │   ├── PartitionLifecycleBenchmarkSupportTest.kt
 │   └── ManagedSubscriptionLifecycleBenchmarkSupportTest.kt
