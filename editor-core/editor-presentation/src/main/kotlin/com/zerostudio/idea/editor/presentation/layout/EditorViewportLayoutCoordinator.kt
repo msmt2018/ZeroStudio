@@ -3,9 +3,6 @@ package com.zerostudio.idea.editor.presentation.layout
 import com.zerostudio.idea.editor.api.document.EditResult
 import com.zerostudio.idea.editor.api.model.DocumentId
 import com.zerostudio.idea.editor.api.model.DocumentVersion
-import com.zerostudio.idea.editor.presentation.layout.LayoutInvalidationPlan
-import com.zerostudio.idea.editor.presentation.layout.LayoutInvalidationPlanner
-import com.zerostudio.idea.editor.presentation.layout.LayoutInvalidationReason
 import com.zerostudio.idea.editor.api.layout.EditorLayoutSnapshot
 
 /**
