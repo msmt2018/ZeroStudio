@@ -133,6 +133,16 @@ fun ActionSelectionManager(
 
     fun selectVisible() {
         val next = LinkedHashSet(selection)
+        selectableIds.forEach { id ->
+            if (id !in next && (maxSelection == null || next.size < maxSelection)) {
+                next += id
+            }
+        }
+        publish(next)
+    }
+
+    fun toggleVisibleSelection() {
+        val next = LinkedHashSet(selection)
         if (selectedVisibleCount == selectableIds.size) {
             next.removeAll(selectableIds.toSet())
         } else {
@@ -183,7 +193,7 @@ fun ActionSelectionManager(
         ) {
             TriStateCheckbox(
                 state = selectAllState,
-                onClick = if (selectableIds.isEmpty()) null else ::selectVisible,
+                onClick = if (selectableIds.isEmpty()) null else ::toggleVisibleSelection,
             )
             Text(
                 selectedLabel,
