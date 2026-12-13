@@ -838,12 +838,12 @@ include(
 | 阶段 | 当前状态 | 证据与边界 |
 |---|---|---|
 | P0 — 旧事件系统审计 | **进行中，未关闭** | GitHub 索引仍命中旧 EventBus 生产者、订阅者和注册入口；`:core/app`、`:core/common`、`:editor/impl` 仍有旧模块依赖，`AppEventsIndex` 仍由 app 的 kapt 配置生成。缺本地 exhaustive scan、generated source 核验、完整构建基线和运行时生命周期测试。 |
-| P1 — Core | **源码已合入 main；分支持续验收中** | `:flow-event:flow-event-core` 有 43 个生产 Kotlin 文件、20 个测试 Kotlin 文件。PR #631 当前 head `49a269a7` 的 Run #48969398613 已编译生产/测试源码并执行 118 项测试；新增的 2 项 Channel close/cancel 测试因测试假设不符合底层 Channel 语义而失败，不能标记 BUILD/UNIT_TEST 通过。 |
+| P1 — Core | **基础测试/检查已通过；并发与性能验收仍进行中** | PR #631 当前验证 head `54d7a0ea738199b52352c256cf24c13cc33db1d5` 的 Run #49052901052（run #499）已通过现有 Flow Event JVM/Android module verification。分区并发、背压、关闭竞态和多 publisher 完整性测试已纳入；JMH 原始性能测量、长时堆保留和 P0 旧 EventBus 调用点审计仍未完成。最新追加的 partition lifecycle benchmark 由后续 head 的 Run #49058154821 单独验证。 |
 | P2 — Contracts | **Gradle 模块已注册；生产 API 未开始** | `:flow-event:flow-event-contracts` 已作为 Kotlin/JVM library include，依赖 Core；18 个业务域事件地图仍是设计清单，契约源码与测试尚未交付。 |
 | P3 — Android | **Gradle 模块已注册；生产 API 未开始** | `:flow-event:flow-event-android` 已作为 Android Library include，并声明 Core、Lifecycle Runtime 与 Compose Runtime 依赖；Lifecycle/Compose collector、dispatcher、callbackFlow/listener adapter 及测试尚未落地。 |
 | P4 — Editor | **Gradle 模块已注册；生产 API 未开始** | `:flow-event:flow-event-editor` 已作为 Kotlin/JVM library include，并依赖 Core 与 Contracts；DocumentChange、版本校验、事务、增量合并、重同步、Journal 和 adapter 仍待实现。 |
 | P5 — Runtime | **Gradle 模块已注册；生产 API 未开始** | `:flow-event:flow-event-runtime` 已作为 Kotlin/JVM library include，并依赖 Core 与 Contracts；Hub、Domain、Scope 生命周期管理、shutdown、恢复/监控组装及测试仍待实现。 |
-| Testing / Benchmark / Diagnostics | **未开始实现** | 独立测试工具、性能基准和诊断模块尚未纳入工程。 |
+| Testing / Benchmark / Diagnostics | **Benchmark 已实现主体基准；Testing 与 Diagnostics 未开始** | `:flow-event:flow-event-benchmark` 已有 Registry、端到端 admission/receipt、并发 publisher、多分区、延迟、背压和 partition lifecycle 基准及 JUnit fixture。独立 testing/diagnostics 生产模块仍未实现；JMH 原始数据与长时 heap-retention 证据仍缺失。 |
 | Legacy retirement | **未开始** | 旧 EventBus 三模块仍 include，业务依赖和调用点仍存在。 |
 
 ### 13.2 当前 main 已确认的 Core 源码
