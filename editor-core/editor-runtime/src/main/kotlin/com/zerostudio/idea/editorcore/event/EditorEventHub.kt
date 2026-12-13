@@ -122,7 +122,7 @@ object EditorEventScopes {
     require(value.isNotBlank() && value.length <= 128) {
       "Editor scope tokens must contain 1..128 characters"
     }
-    require(value.none(Char::isISOControl)) { "Editor scope tokens cannot contain control characters" }
+    require(value.none { it.isISOControl() }) { "Editor scope tokens cannot contain control characters" }
     return value
   }
 }
