@@ -835,7 +835,7 @@ Folding production sources:
 - `.../FoldingRegionTree.kt` [SOURCE] — immutable nested interval tree, iterative construction safe for deep nesting, binary-search point lookup, containing path and ancestor queries; version/document pinned.
 - `.../FoldingSnapshotMerger.kt` [SOURCE] — exact document/version/scope validation, provider ID namespacing, deterministic priority resolution for duplicate ranges, bounded merge input and fail-closed crossing-range validation.
 - `editor-core/editor-presentation/src/test/kotlin/com/zerostudio/idea/editor/presentation/folding/FoldingPipelineTest.kt` [TEST SOURCE] — provider lifecycle/order, stale handle safety, normalization, deep nesting, half-open interval lookup, duplicate-range priority and cross-provider conflict validation.
-Remaining folding owners: FoldingStateReconciler, FoldingEditRebaser, FoldingVisibilityIndex, FoldingCommandController, FoldingPersistenceAdapter, plus integration with TextLayoutEngine/VisualLineIndex and fold-placeholder rendering.
+Folding state/rebase/visibility/command/persistence owners are implemented on the active PR branch. Remaining integration owners: fold-placeholder draw-frame/gutter/selection/accessibility wiring, provider invalidation and syntax/LSP provider adapters.
 Decoration: DecorationStore [PR SOURCE], DecorationRangeTransformer [PR SOURCE], DecorationMerger [PR SOURCE], VisibleDecorationQuery [PR SOURCE], DecorationInvalidationCoordinator [PR SOURCE]; data contracts stay editor-api.
 Decoration production sources:
 - `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/rendering/DecorationStore.kt` [SOURCE] — document/version-fenced provider snapshots; source-local generation ordering; complete full-document replacement; complete range-scoped replacement preserving entries outside the computed range; immutable snapshots; source and aggregate capacity limits.
@@ -1097,3 +1097,25 @@ Reference adaptation: the legacy `FoldingModel.onTextChanged` rule (move folds a
 Next A6 folding owners remain `FoldingVisibilityIndex`, command/state controller and persistence adapter. This increment does not claim those integrations are complete.
 
 Status: 2 production SOURCE files and 2 JVM TEST SOURCE files added. BUILD / UNIT_TEST / Android instrumentation / DEVICE / PERF require exact-head evidence and are not inferred from source presence.
+
+
+#### A6.6 Folding visibility, commands and durable state — PR #634 continuation
+
+Production sources added under `:editor-core:editor-presentation`:
+
+- `folding/FoldingVisibilityIndex.kt` — converts collapsed UTF-8 fold ranges to logical hidden-line intervals through an injected exact-snapshot `FoldingLineResolver`; merges nested/adjacent hidden intervals; maps viewport unfolded visual rows to folded visible rows and back with binary-search run tables; retains the fold-start logical line, all of its wrapped fragments and a placeholder anchor on its final visible fragment. It rejects document/state/layout version mismatches and does not read text or mutate the layout.
+- `folding/FoldingCommandController.kt` — thread-safe owner for one active immutable provider snapshot and user state; implements fold/unfold/toggle, recursive fold/unfold, fold-all/unfold-all and reveal-at-byte-offset. Commands update a monotonic generation only when state changes. Provider refresh uses the reconciler and rejects document/version regression.
+- `folding/FoldingStateCodec.kt` — deterministic schema-versioned binary persistence record. Stores known region IDs separately from collapsed IDs to preserve explicit expansion across sessions; enforces byte/count budgets, strict UTF-8, unique IDs, collapsed-subset invariants, no trailing bytes and CRC32 integrity.
+- `folding/FoldingPersistenceAdapter.kt` — storage-port adapter with serialized suspend I/O, atomic-store contract, complete-vs-range snapshot reconciliation, one-time defaults for newly discovered IDs, corruption reporting without destructive deletion, and full/partial save behavior.
+
+JVM tests:
+- `FoldingVisibilityIndexTest.kt` — wrapped start lines, nested/adjacent collapse union, placeholder suppression under a collapsed ancestor, bidirectional row mapping, half-open end-line semantics and stale version rejection.
+- `FoldingCommandControllerTest.kt` — command generation, recursive commands, all-fold operations, reveal semantics and provider version fencing.
+- `FoldingStateCodecTest.kt` — deterministic Unicode round-trip, checksum corruption, malformed/oversized records, duplicate and subset rejection.
+- `FoldingPersistenceAdapterTest.kt` — missing/corrupt records, full-snapshot pruning, explicit expansion preservation and partial-snapshot ID retention.
+
+Reference adaptation: `docs/Development-Plan/editor/core/editor/src/main/java/x/github/module/editor/structure/FoldingModel.kt` supplies user-state separation and reveal/edit behavior; `.../layout/FoldedLayout.kt` supplies hidden-row run mapping and placeholder-row affinity. The implementation uses canonical UTF-8 Long byte ranges, zero-based Long logical lines, immutable versioned snapshots and Compose `VisualLineIndex`; it does not import legacy View, Canvas or mutable line-based storage.
+
+The `FoldingStateReconciler` invariant was corrected: a newer partial snapshot may carry forward collapsed IDs outside the previous provider snapshot's computed range, so those retained user-state IDs are no longer incorrectly rejected on the next reconciliation.
+
+Status: 4 production Kotlin files and 4 JVM test files added; one existing production reconciler corrected; presentation module declares its coroutine Mutex dependency explicitly. Placeholder painting/interaction wiring into draw-frame, gutter, selection and accessibility surfaces remains a separate integration task. Exact-head BUILD / UNIT_TEST / Android instrumentation / DEVICE / PERF are not inferred from source presence.

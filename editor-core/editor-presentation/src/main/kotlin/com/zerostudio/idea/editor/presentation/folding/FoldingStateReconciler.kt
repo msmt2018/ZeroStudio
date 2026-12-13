@@ -34,10 +34,8 @@ class FoldingStateReconciler {
     require(nextSnapshot.documentVersion.value >= previousSnapshot.documentVersion.value) {
       "A stale folding snapshot cannot replace newer folding state"
     }
-    require(previousState.collapsedRegionIds.all { previousSnapshot.region(it) != null }) {
-      "Previous folding state contains an ID absent from its snapshot"
-    }
-
+    // Newer partial snapshots may retain collapsed IDs outside the prior provider result's
+    // computed range. Those IDs are user state, not invalid references.
     val previousIds = previousSnapshot.regions.mapTo(HashSet(), FoldRegion::id)
     val nextIds = nextSnapshot.regions.mapTo(HashSet(), FoldRegion::id)
     val retained = LinkedHashSet<String>()

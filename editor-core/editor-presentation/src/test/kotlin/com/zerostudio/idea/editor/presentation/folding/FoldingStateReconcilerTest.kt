@@ -119,6 +119,37 @@ class FoldingStateReconcilerTest {
     }.exceptionOrNull() is IllegalArgumentException)
   }
 
+  @Test
+  fun retainedOutOfScopeIdsSurviveSubsequentPartialRefreshes() {
+    val previous = FoldingSnapshot(
+      documentId,
+      version,
+      listOf(region("inside", 20, 40)),
+      computedRange = range(0, 100),
+      isComplete = false,
+    )
+    val retainedState = FoldingState(documentId, version, setOf("inside", "outside"))
+    val next = FoldingSnapshot(
+      documentId,
+      DocumentVersion(21L),
+      listOf(region("new-inside", 25, 45)),
+      computedRange = range(0, 100),
+      isComplete = false,
+    )
+    val nextState = FoldingStateReconciler().reconcile(previous, retainedState, next)
+    assertEquals(setOf("inside", "outside"), nextState.collapsedRegionIds)
+
+    val following = FoldingSnapshot(
+      documentId,
+      DocumentVersion(22L),
+      listOf(region("newer-inside", 30, 50)),
+      computedRange = range(0, 100),
+      isComplete = false,
+    )
+    val followingState = FoldingStateReconciler().reconcile(next, nextState, following)
+    assertEquals(setOf("inside", "outside"), followingState.collapsedRegionIds)
+  }
+
   private fun snapshot(vararg regions: FoldRegion) =
     FoldingSnapshot(documentId, version, regions.toList())
 

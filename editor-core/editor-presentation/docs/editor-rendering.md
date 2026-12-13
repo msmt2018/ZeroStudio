@@ -54,3 +54,12 @@ The folding subsystem now has two additional production owners:
 - `FoldingStateReconciler` reconciles user collapse choices without allowing partial provider refreshes to erase out-of-scope state. It prunes removed IDs from full snapshots, prunes only the refreshed range for same-version partial results, and conservatively retains state across newer partial versions when no exact edit mapping is available. Default-collapsed state is applied only to newly discovered region IDs.
 
 Both implementations use the existing API's immutable versioned folding snapshots and canonical UTF-8 Long coordinates. Their JVM tests cover multi-edit mapping, half-open insertion affinity, invalidated folds, partial-snapshot completeness, Long offsets, state pruning and version/document fences. Build/test status must be read from exact-head CI; source presence is not a passing result.
+
+
+## Folding visibility and state ownership
+
+The folding visibility adapter converts version-matched fold state into a bounded viewport row mapping. `FoldingVisibilityIndex` receives the unfolded `VisualLineIndex` and a byte-offset-to-logical-position resolver backed by the same document snapshot. It merges hidden logical-line intervals, hides every wrapped fragment after the fold-start line, maps inner/folded visual row indices in both directions, and exposes visible placeholder anchors at the final wrapped fragment of each fold's start line. A placeholder whose start line is hidden by a collapsed ancestor is omitted.
+
+`FoldingCommandController` owns immutable state transitions for fold/unfold/toggle, recursive commands, all-fold commands and reveal-at-offset, with a monotonic generation and version fencing. `FoldingStateCodec` and `FoldingPersistenceAdapter` persist stable known IDs separately from collapsed IDs, preserving explicit expansion across sessions and preventing partial provider results from pruning out-of-scope state.
+
+The mapping follows the checked-in legacy `FoldingModel` / `FoldedLayout` behavior but uses the current API's UTF-8 byte ranges, Long logical lines and Compose visual-line index. Placeholder paint geometry and gutter/selection/accessibility integration remain explicit follow-up owners; the index does not mutate or re-layout the underlying `EditorLayoutSnapshot`.

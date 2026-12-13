@@ -728,3 +728,18 @@ The next planned folding owners are implemented in the existing `:editor-core:ed
 The behavior is adapted from the legacy `FoldingModel.onTextChanged` and `FoldedLayout` sources, while preserving the current architecture's UTF-8 Long coordinates, immutable versioned snapshots and Compose-native separation. No legacy Android View/Canvas type is imported.
 
 Remaining folding work: visible-row/hidden-range indexing, fold command controller, persistence adapter, and wiring provider/state changes into the active viewport/layout invalidation pipeline. Source and test presence are not build or device evidence; exact-head CI remains the verification gate.
+
+
+### 18.22 Folding visibility, command control and persistence — 2026-12-14
+
+Completed the next four folding owners from the authoritative source map in the existing `:editor-core:editor-presentation` module:
+
+- `FoldingVisibilityIndex` consumes an exact-version `FoldingSnapshot`, `FoldingState`, `VisualLineIndex` and an injected byte-offset-to-`TextPosition` resolver. It translates collapsed regions into hidden logical lines after the visible start line, excludes a line beginning exactly at the half-open fold end, merges nested/adjacent ranges, hides every wrapped fragment of hidden logical lines, and builds binary-search run tables for visible↔unfolded row conversion. Fold placeholders anchor to the final visible wrapped fragment of the start line; anchors hidden by a collapsed ancestor are suppressed. It never reads document text or owns a layout engine.
+- `FoldingCommandController` is the synchronized command owner for the active snapshot/state pair. It implements fold, unfold, toggle, recursive fold/unfold, fold-all, unfold-all and reveal at a canonical UTF-8 byte offset. Its generation changes only when a snapshot/state transition is accepted; provider refresh is reconciled and stale document versions are rejected.
+- `FoldingStateCodec` persists stable known region IDs separately from collapsed IDs in a deterministic schema-v1 binary record. It uses strict UTF-8, bounded ID/record sizes, duplicate/subset validation, trailing-byte rejection and CRC32.
+- `FoldingPersistenceAdapter` serializes suspend storage operations behind a coroutine mutex. It preserves explicit expansion through known IDs, applies defaults only to newly discovered IDs, prunes deleted IDs only with a complete document snapshot, retains out-of-scope state for partial snapshots, and reports corrupt records without deleting user data.
+- Corrected `FoldingStateReconciler` so retained IDs outside a prior partial provider snapshot are accepted on subsequent reconciliations; they are user state and cannot be required to exist in a range-scoped provider result.
+
+Added four JVM test files covering visibility/row mapping, command semantics, codec integrity and persistence reconciliation. The reference behavior is taken from the checked-in legacy `FoldingModel.kt` and `FoldedLayout.kt`, while the implementation remains on the current UTF-8 Long/Compose/immutable-snapshot architecture.
+
+Remaining A6 integration work: expose placeholder anchors and hidden-row mapping to final draw-frame/gutter/selection/accessibility surfaces; connect provider computation invalidation to the current document/viewport owner; add syntax/LSP provider adapters and device/performance acceptance. Exact-head build and test evidence remains required.
