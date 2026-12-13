@@ -157,6 +157,29 @@ class DecorationPipelineTest {
   }
 
   @Test
+  fun visibleQueryUsesPrefixMaximumIndexForLongSpanningRanges() {
+    val store = DecorationStore(documentId, DocumentVersion(1))
+    store.replace(
+      source(
+        "provider",
+        1,
+        listOf(
+          decoration("long-span", 0, 100),
+          decoration("expired", 1, 3),
+          decoration("visible", 50, 55),
+          decoration("after", 90, 95),
+        ),
+      ),
+    )
+
+    assertEquals(
+      setOf("long-span", "visible"),
+      VisibleDecorationQuery().query(store.snapshot(), range(50, 60))
+        .map { it.decoration.id }.toSet(),
+    )
+  }
+
+  @Test
   fun mergerNamespacesProviderIdsAndCoalescesOnlyTouchingRanges() {
     val store = DecorationStore(documentId, DocumentVersion(1))
     store.replace(source("one", 1, listOf(decoration("same", 0, 2))))
