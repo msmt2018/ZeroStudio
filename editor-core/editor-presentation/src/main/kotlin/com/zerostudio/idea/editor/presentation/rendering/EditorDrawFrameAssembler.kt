@@ -22,6 +22,7 @@ class EditorDrawFrameAssembler(
   private val gutterLabelProvider: (logicalLine: Long) -> String? = { line ->
     if (line == Long.MAX_VALUE) null else (line + 1L).toString()
   },
+  private val decorationFrameAssembler: EditorDecorationFrameAssembler? = null,
 ) {
   /**
    * Builds one complete frame from the exact snapshot used by the layout pass.
@@ -36,6 +37,7 @@ class EditorDrawFrameAssembler(
     generation: Long,
     selections: List<EditorSelectionRequest> = emptyList(),
     carets: List<EditorCaretRequest> = emptyList(),
+    decorationSnapshot: DecorationStoreSnapshot? = null,
   ): EditorDrawFrame {
     require(snapshot.version == layout.documentVersion) {
       "Layout and document snapshot versions must match"
@@ -136,6 +138,18 @@ class EditorDrawFrameAssembler(
       )
     }
 
+    val decorationGeometry = decorationSnapshot?.let { storeSnapshot ->
+      requireNotNull(decorationFrameAssembler) {
+        "A decoration snapshot requires an EditorDecorationFrameAssembler"
+      }.assemble(
+        documentId = snapshot.documentId,
+        documentVersion = snapshot.version,
+        layout = layout,
+        viewport = viewport,
+        decorations = storeSnapshot,
+      )
+    }.orEmpty()
+
     return EditorDrawFrame(
       documentId = snapshot.documentId,
       documentVersion = snapshot.version,
@@ -165,6 +179,7 @@ class EditorDrawFrameAssembler(
         viewportWidthPx = viewport.widthPx,
         viewportHeightPx = viewport.heightPx,
       ),
+      decorations = decorationGeometry,
       generation = generation,
     )
   }
