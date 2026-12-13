@@ -6,10 +6,7 @@ import com.zerostudio.idea.editor.api.model.DocumentVersion
 import com.zerostudio.idea.editor.api.model.TextRange
 import java.util.Collections
 
-/**
- * One provider-owned decoration result. A null [computedRange] denotes a complete source
- * snapshot; a non-null range denotes one independently replaceable partial shard.
- */
+/** One provider-owned decoration result; null scope means complete, non-null means one partial shard. */
 class DecorationBatch(
   val documentId: DocumentId,
   val documentVersion: DocumentVersion,
@@ -18,11 +15,11 @@ class DecorationBatch(
   decorations: List<EditorDecoration>,
   val computedRange: TextRange? = null,
 ) {
-  val decorations: List<EditorDecoration> =
-    Collections.unmodifiableList(ArrayList(decorations))
+  val decorations: List<EditorDecoration> = Collections.unmodifiableList(ArrayList(decorations))
 
   init {
     require(sourceId.isNotBlank())
+    require(computedRange == null || !computedRange.isEmpty) { "Partial decoration scope must not be empty" }
     require(this.decorations.map(EditorDecoration::id).toSet().size == this.decorations.size) {
       "Decoration ids must be unique within a provider batch"
     }
