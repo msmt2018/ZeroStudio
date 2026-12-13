@@ -32,6 +32,7 @@ class EditorRenderFramePreparer(
     selections: List<EditorSelectionRequest> = emptyList(),
     carets: List<EditorCaretRequest> = emptyList(),
     reusableLayout: EditorLayoutSnapshot? = null,
+    onLayoutPrepared: ((EditorLayoutSnapshot) -> Unit)? = null,
   ): EditorRenderFramePipeline.Outcome? {
     require(document.id == session.documentId) {
       "Document and render session identities must match"
@@ -66,6 +67,10 @@ class EditorRenderFramePreparer(
           pipeline.invalidate(session)
           null
         } else {
+          // Installation is version-fenced by the viewport coordinator. If a commit races
+          // this callback, either the older layout is rejected or the subsequent receipt
+          // invalidates it; it can never replace geometry for a newer document version.
+          onLayoutPrepared?.invoke(layout)
           frame
         }
       } finally {
