@@ -137,8 +137,8 @@ The canonical template catalog entries are `view.empty.error`, `view.state.permi
 
 ## Reusable Action badge, progress, status and submenu rows
 
-- `ActionSubmenuItem` is the shared Material 3 submenu navigation row. It exposes only an open intent; the owning menu retains submenu path, keyboard Back handling, popup placement and dismissal policy. `ActionDropdownMenu` now delegates submenu-row rendering to this component.
+- `ActionSubmenuItem` is the shared Material 3 submenu navigation row. It exposes only an open intent; the owning menu retains submenu path, keyboard Back handling, popup placement and dismissal policy. Both `ActionDropdownMenu` and `NestedMenu` delegate submenu-row rendering to this component; maximum-depth restrictions are exposed as disabled-state semantics.
 - `ActionBadge` supports text labels, bounded numeric counts (for example `99+`) and accessible dot-only badges. Optional `ActionFeedbackStatus` selects the shared success/warning/error/info/neutral palette; the full count remains available to accessibility even when the visible value is capped.
-- `ActionProgressItem` is a long-running Action row. It requires a resolved loading or progress state and supports LINEAR, DOTS, CIRCULAR and RING presentation. The host publishes progress/completion snapshots and owns cancellation; the row never infers success from 100%.
+- `ActionProgressItem` is a long-running Action row. It requires a resolved loading or progress state and supports LINEAR, DOTS, CIRCULAR and RING presentation. The host publishes progress/completion snapshots and owns cancellation; an optional localized cancel callback is shown only during loading. The row never infers success from 100%.
 - `ActionStatusItem` presents an explicit host-supplied feedback status beside an Action title and supporting text. It supports DOT/BADGE/INLINE status indicators and optional read-only presentation; it does not create a second task lifecycle or derive status from progress.
 - All four components consume resolved immutable Action data or explicit presentation values. They do not retain handlers, modify ActionState or bypass the host dispatch boundary.
