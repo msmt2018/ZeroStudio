@@ -25,6 +25,10 @@ fun CommandDetailsTemplate(
     onRun: (() -> Unit)? = null,
     onCancel: (() -> Unit)? = null,
     header: (@Composable () -> Unit)? = null,
+    parametersContent: (@Composable () -> Unit)? = null,
+    emptyContent: (@Composable () -> Unit)? = null,
+    loadingContent: (@Composable () -> Unit)? = null,
+    errorContent: (@Composable () -> Unit)? = null,
     detailsContent: (@Composable () -> Unit)? = null,
     footer: (@Composable () -> Unit)? = null,
 ) {
@@ -43,6 +47,10 @@ fun CommandDetailsTemplate(
         onRun = onRun,
         onCancel = onCancel,
         header = header,
+        parametersContent = parametersContent,
+        emptyContent = emptyContent,
+        loadingContent = loadingContent,
+        errorContent = errorContent,
         detailsContent = detailsContent,
         footer = footer,
     )
