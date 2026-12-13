@@ -84,8 +84,10 @@ fun ActionMenuTemplate(
     header: (@Composable ColumnScope.() -> Unit)? = null,
     footer: (@Composable ColumnScope.() -> Unit)? = null,
     shortcutLabel: ((ActionDefinition) -> String?)? = null,
+    maximumDepth: Int = 5,
 ) {
     validateActionMenuTemplate(kind, snapshot)
+    if (kind == ActionMenuTemplateKind.NESTED) validateNestedMenuMaximumDepth(maximumDepth)
 
     if (kind == ActionMenuTemplateKind.NESTED) {
         NestedMenu(
@@ -98,6 +100,7 @@ fun ActionMenuTemplate(
             onLoadMore = onLoadMore,
             shortcutLabel = shortcutLabel,
             iconContent = iconContent,
+            maximumDepth = maximumDepth,
             header = header,
             footer = footer,
         )
