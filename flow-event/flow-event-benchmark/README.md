@@ -45,7 +45,7 @@ collected under different runtime or machine configurations as if they were dire
 
 ## Extension criteria
 
-The suite now covers shared-state multi-publisher contention on one exact-scope partition, multi-partition ancestor fan-out over scope hierarchy depths 1/4/8, and deterministic slow-consumer backpressure release plus close-unblock latency. Remaining gaps are multi-partition concurrent publishers, partition-scale expansion, and long-duration allocation/heap-retention profiling. The source suite compiles in CI, but no JMH performance results have yet been collected. Keep all benchmark-only dependencies out of `:flow-event:flow-event-core` and app modules.
+The suite covers shared-state multi-publisher contention on one exact-scope partition, multi-partition ancestor fan-out, deterministic slow-consumer backpressure release/close/cancellation, and concurrent publishers across multiple independently buffered ancestor partitions. `PartitionLifecycleEventBusBenchmark.createPublishAndReleasePartition` adds registry-scale lifecycle churn at 1/8/32/128 simultaneously registered stable partitions. Each measured operation creates an ephemeral exact-scope partition, waits for its event receipt, cancels its collector, verifies active partition/upstream counts return to baseline, and explicitly releases the retained sequence counter. This measures registration/lifecycle overhead under registry scale; it is not a heap-retention measurement. The source suite compiles in CI, but no JMH performance results have yet been collected. Keep all benchmark-only dependencies out of `:flow-event:flow-event-core` and app modules.
 
 
 ## Multi-partition concurrent publisher coverage
@@ -56,3 +56,11 @@ The suite now covers shared-state multi-publisher contention on one exact-scope 
 - `MultiPartitionConcurrentPublishBenchmarkSupportTest` runs four concurrent publishers across several hierarchy/collector configurations and verifies the exact event-ID set independently at every collector. This is a correctness test, not a substitute for JMH performance measurements.
 
 The benchmark suite now covers concurrent publishers over both one shared partition and multiple independently buffered ancestor partitions. Remaining gaps are partition-count/registration-scale expansion and long-duration allocation/heap-retention profiling. The new benchmark has not been run for raw performance measurements; no throughput or latency improvement is claimed.
+
+
+## Partition-scale lifecycle coverage
+
+- `PartitionLifecycleEventBusBenchmark.createPublishAndReleasePartition` uses thread-scoped JMH state so each worker owns an independent bus and coroutine tree.
+- The `backgroundPartitionCount` parameter covers 1, 8, 32, and 128 live exact-scope partitions. Each measured operation creates one ephemeral partition, receives one uniquely identified event, cancels and joins the collector, waits for active partition/upstream counts to return to the stable baseline, then calls `releaseScope` to reclaim its retained sequence state.
+- `PartitionLifecycleBenchmarkSupportTest` repeats the lifecycle at 1, 32, and 128 stable partitions and checks that each cycle returns to the baseline. The test is a deterministic lifecycle/counter regression check, not a substitute for long-duration heap profiling.
+- The benchmark deliberately distinguishes registry/lifecycle churn from heap-retention evidence. Long-duration allocation/heap-retention profiling and Android device measurements remain open; do not claim memory stability or performance improvement until raw profiler output is collected.
