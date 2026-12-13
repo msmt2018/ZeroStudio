@@ -44,6 +44,55 @@ class EditorDrawFrameAssemblerTest {
     assertTrue(frame.lines.size == 1)
   }
 
+
+  @Test
+  fun wrappedFragmentsDoNotDuplicateGutterLabelsOrMarkers() = runBlockingTest {
+    val snapshot = AsciiSnapshot("abcdef")
+    var markerRequests = 0
+    val layout = EditorLayoutSnapshot(
+      documentVersion = snapshot.version,
+      visibleRange = range(0, 6),
+      visualLines = listOf(
+        VisualLineLayout(
+          logicalLine = 0L,
+          fragmentIndex = 0,
+          documentRange = range(0, 3),
+          topPx = 0f,
+          bottomPx = 24f,
+          baselinePx = 18f,
+          runs = listOf(TextRunLayout(range(0, 3), 48f, 72f, 18f)),
+        ),
+        VisualLineLayout(
+          logicalLine = 0L,
+          fragmentIndex = 1,
+          documentRange = range(3, 6),
+          topPx = 24f,
+          bottomPx = 48f,
+          baselinePx = 42f,
+          runs = listOf(TextRunLayout(range(3, 6), 48f, 72f, 42f)),
+        ),
+      ),
+      contentWidthPx = 72f,
+      contentHeightPx = 48f,
+      hasMoreAbove = false,
+      hasMoreBelow = false,
+    )
+    val assembler = EditorDrawFrameAssembler(
+      textStyleResolver = { EditorDrawTextStyle(0xffeeeeee.toInt(), 16f) },
+      gutterMarkerProvider = {
+        markerRequests++
+        listOf(EditorGutterMarker(EditorGutterMarkerKind.BOOKMARK, 0xff00ff00.toInt()))
+      },
+    )
+
+    val frame = assembler.assemble(snapshot, layout, viewport(), generation = 2L)
+
+    assertEquals(1, markerRequests)
+    assertEquals(1, frame.lines.count { it.gutterLabel != null })
+    assertEquals(1, frame.lines.sumOf { it.gutterMarkers.size })
+    assertEquals(listOf("abc", "def"), frame.lines.map { it.textRuns.single().text })
+  }
+
   @Test
   fun refusesToAssembleLayoutFromAnotherDocumentVersion() = runBlockingTest {
     val snapshot = AsciiSnapshot("val")
