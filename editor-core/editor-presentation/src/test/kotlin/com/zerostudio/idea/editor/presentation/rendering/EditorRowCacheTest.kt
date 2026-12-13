@@ -87,7 +87,7 @@ class EditorRowCacheTest {
     val first = cache.entryFor(0L, 0L..2L)
     cache.entryFor(1L, 1L..2L)
     cache.entryFor(2L, 1L..2L)
-    val reused = cache.entryFor(3L, 1L..2L)
+    val reused = cache.entryFor(3L, 1L..3L)
     assertSame(first, reused)
     assertEquals(3L, reused.row)
     assertEquals(3, created)
