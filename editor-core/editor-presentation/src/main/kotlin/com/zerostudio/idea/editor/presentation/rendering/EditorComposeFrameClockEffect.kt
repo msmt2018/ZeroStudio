@@ -32,7 +32,7 @@ class EditorComposeFrameRequestQueue : AutoCloseable {
     return requests.trySend(generation).isSuccess
   }
 
-  internal suspend fun receiveRequest(): Long = requests.receive()
+  internal suspend fun receiveRequest(): Long? = requests.receiveCatching().getOrNull()
 
   override fun close() {
     requests.close()
@@ -65,7 +65,7 @@ fun EditorComposeFrameClockEffect(
 
   LaunchedEffect(queue) {
     while (true) {
-      val generation = queue.receiveRequest()
+      val generation = queue.receiveRequest() ?: break
       withFrameNanos { frameTimeNanos ->
         try {
           latestOnFrame.value(generation, frameTimeNanos)
