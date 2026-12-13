@@ -96,7 +96,7 @@ class EditorEventHub(
 
   companion object {
     val DOMAIN_TOPIC: EventTopic<EditorDomainEvent> =
-      EventTopic.of("zerostudio.editor.domain", schemaVersion = 1)
+      EventTopic.of("zerostudio.editor.domain", schemaVersion = 2)
   }
 }
 
@@ -105,6 +105,26 @@ object EditorEventScopes {
 
   fun document(documentId: DocumentId): ScopeId =
     ScopeId("editor:document:${documentId.value}")
+
+  /** Stable scope for a workspace-owned file tree or file operation stream. */
+  fun workspace(workspaceId: String): ScopeId =
+    ScopeId("editor:workspace:${requireScopeToken(workspaceId)}")
+
+  /** Stable scope for one opaque file/resource identity; never use a raw path or URI. */
+  fun file(fileId: String): ScopeId =
+    ScopeId("editor:file:${requireScopeToken(fileId)}")
+
+  /** Isolates Android host lifecycle events without retaining the host object. */
+  fun host(hostId: String): ScopeId =
+    ScopeId("editor:host:${requireScopeToken(hostId)}")
+
+  private fun requireScopeToken(value: String): String {
+    require(value.isNotBlank() && value.length <= 128) {
+      "Editor scope tokens must contain 1..128 characters"
+    }
+    require(value.none(Char::isISOControl)) { "Editor scope tokens cannot contain control characters" }
+    return value
+  }
 }
 
 object EditorEventMetadata {
