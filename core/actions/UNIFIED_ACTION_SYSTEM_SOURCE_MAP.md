@@ -1126,7 +1126,7 @@ CI diagnosis: Actions Core Validation #618 isolated Core JVM verification succee
 |---|---|---|
 | `compose/.../components/ActionSelectionManager.kt` | Grouped, stable-keyed LazyColumn selection renderer; immutable item/group projections; select-visible, invert-visible, clear-all; selection-limit enforcement; off-projection ID preservation; optional host batch-Action slot | Added; CI pending |
 | `compose/.../templates/panels/SelectionManagerTemplate.kt` | Canonical `view.selection.manager` entry point delegating to the single renderer | Added; CI pending |
-| `compose/src/androidTest/.../templates/panels/SelectionManagerTemplateTest.kt` | Covers grouped rendering, per-item selection, select-visible, disabled rows, hidden-ID preservation, max-selection boundary and clear-all | Added; CI pending |
+| `compose/src/androidTest/.../templates/panels/SelectionManagerTemplateTest.kt` | Covers grouped rendering, per-item selection, select-visible, invert-visible, disabled/non-selectable rows, hidden-ID preservation, max-selection boundary and clear-all | Added; CI pending |
 | `compose/.../catalog/ActionComponentCatalog.kt` | Registers `action.selection-manager` and Material3 Checkbox/ListItem/Surface/Button dependencies | Updated |
 | `compose/.../catalog/ActionTemplateCatalog.kt` | Promotes `view.selection.manager` with exact production/test paths | Updated |
 | Catalog instrumentation tests | Assert the component/template source and test ownership and updated totals | Updated |
