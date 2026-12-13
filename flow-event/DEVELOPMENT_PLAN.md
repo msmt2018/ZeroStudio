@@ -984,3 +984,9 @@ Core 包含 `api`、`model`、`scope`、`stream`、`delivery`、`dispatch`、`su
 - 最新验证 #49033461202 在 `:flow-event:flow-event-benchmark:test` 中 3 项测试有 2 项失败：close-unblock 与 caller-cancellation 两条路径。进一步对照 Core 已有 `closingBusUnblocksPublisherSuspendedByFullPartitionBuffer` 测试发现，Core 的订阅上游经过 `channelFlow` 和 `Channel.RENDEZVOUS` 下游交接，故在 SharedFlow extraBufferCapacity=1 时，实际在途容量不等于“首事件处理中 + 第二事件占用缓冲”这一简化假设；第三次发布可能仍被接纳，导致基准并未进入真实挂起状态。
 - 修正 `BackpressureLifecycleBenchmarkSupport.kt`：setup 不再假设固定事件数量，而是重复 `tryPublish` 直到得到 `BUFFER_FULL`，并对最大在途事件数设置上限；随后以 undispatched publisher 进入 suspend 路径，并用 `PUBLISH_IN_PROGRESS` 探针确认 mutex 真实持有。恢复路径等待按 setup 实际接纳数计算的全部 receipt。
 - README 与源码地图同步更新实际容量构造机制。该修正尚待新 CI 验证；不得将失败 run 计为通过。
+
+
+本轮 CI 编译失败诊断与修复（2026-12-13；提交 4dc3a0e9）：
+- Run #49045534638 在 `:flow-event:flow-event-benchmark:compileKotlin` 阶段失败，唯一明确的 Kotlin 编译诊断为 `BackpressureLifecycleBenchmarkSupport.kt:98` 引用了未声明的 `PROBE_EVENT_ID`。Core 与其它后续任务未能因该编译阻塞得到完整验证结论；此 run 不计为通过。
+- 已在 benchmark support 的 companion object 中定义专用探针事件 ID（`Long.MIN_VALUE`），与正向递增的 setup/publisher 事件 ID 空间隔离，避免探针复用真实投递事件标识；饱和状态与 `PUBLISH_IN_PROGRESS` 断言逻辑保持不变。
+- 修复提交后必须重新运行完整模块验证；在新 run 通过前，背压 fixture、benchmark 模块和 P1 Core 均保持待验证/未验收状态。下一项仍为多分区并发 publisher 基准，不提前进入 Contracts 生产 API 实现。
