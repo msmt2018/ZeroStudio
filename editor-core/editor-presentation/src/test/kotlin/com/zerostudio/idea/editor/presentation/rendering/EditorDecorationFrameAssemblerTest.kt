@@ -26,8 +26,8 @@ class EditorDecorationFrameAssemblerTest {
     val layout = layout(
       visibleRange = range(0, 6),
       lines = listOf(
-        visualLine(0, 3, top = 0f, bottom = 20f, startX = 50f, endX = 80f),
-        visualLine(3, 6, top = 20f, bottom = 40f, startX = 50f, endX = 80f, intermediateOffset = 5L),
+        visualLine(0, 3, top = 0f, bottom = 20f, startX = 50f, endX = 80f, intermediateOffsets = listOf(1L)),
+        visualLine(3, 6, top = 20f, bottom = 40f, startX = 50f, endX = 80f, intermediateOffsets = listOf(5L)),
       ),
     )
     val assembler = assembler()
@@ -183,7 +183,7 @@ class EditorDecorationFrameAssemblerTest {
     bottom: Float,
     startX: Float,
     endX: Float,
-    intermediateOffset: Long? = null,
+    intermediateOffsets: List<Long> = emptyList(),
   ) = VisualLineLayout(
     logicalLine = 0L,
     fragmentIndex = if (start == 0L) 0 else 1,
@@ -193,7 +193,8 @@ class EditorDecorationFrameAssemblerTest {
     baselinePx = top + 18f,
     caretStops = buildList {
       add(TextCaretStopLayout(TextOffset(start), startX, HitTestAffinity.AFTER))
-      intermediateOffset?.let { offset ->
+      intermediateOffsets.forEach { offset ->
+        require(offset > start && offset < end)
         val fraction = (offset - start).toFloat() / (end - start).toFloat()
         add(
           TextCaretStopLayout(
