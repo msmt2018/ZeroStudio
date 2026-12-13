@@ -875,3 +875,10 @@ CI diagnosis: Actions Core Validation #618 isolated Core JVM verification succee
 **分配规则：** 只有同时声明 TOOLBAR 和 OVERFLOW_MENU 的 Action 才能从主工具栏移入溢出菜单；仅声明 OVERFLOW_MENU 的动作始终显示在溢出菜单；其余工具栏动作是 mandatory，不会被静默隐藏。溢出触发器宽度和主工具栏/触发器间距会在 optional allocation 前预留。优先级相同时保留树中的原始顺序。
 
 **限制与验证：** 宿主必须提供每个 Action 的完整实际宽度（包括控件自身水平 padding）；该组件不通过标题字符数估算尺寸。mandatory actions 无法在剩余宽度内放下时，主工具栏保留这些动作并依赖其既有横向滚动，不会将其错误地移入 overflow。当前新增测试只有源码，尚未执行；需要对窄屏/宽屏、动态窗口 resize、RTL、fontScale 和不同触控密度继续扩展测试。Phase 7 不验收，Phase 8/9 不推进。
+
+
+### 1.12.1 Toolbar overflow template catalog promotion
+
+- menu.toolbar.overflow is now promoted from PLANNED to IMPLEMENTED in ActionTemplateCatalog.
+- Its implementation evidence maps to ActionAdaptiveToolbar, ActionOverflowMenu, and ActionToolbarLayoutPlanner; its instrumentation evidence maps to ActionAdaptiveToolbarTest.
+- Catalog counts are synchronized: 11 implemented / 23 planned of 34 templates. This is source/test-path evidence only; CI verification remains pending.

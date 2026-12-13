@@ -111,6 +111,11 @@ class ActionTemplateCatalog private constructor(definitions: Collection<ActionTe
                 "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionContextMenu.kt",
                 "src/main/kotlin/com/zerostudio/idea/actions/compose/templates/menu/ContextMenu.kt",
             ),
+            "menu.toolbar.overflow" to listOf(
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionAdaptiveToolbar.kt",
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionOverflowMenu.kt",
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionToolbarLayoutPlanner.kt",
+            ),
             "view.task.progress" to listOf(
                 "src/main/kotlin/com/zerostudio/idea/actions/compose/templates/panels/TaskProgressPanel.kt",
             ),
@@ -123,6 +128,9 @@ class ActionTemplateCatalog private constructor(definitions: Collection<ActionTe
         )
         private val TASK_PROGRESS_IMPLEMENTATION_TESTS = listOf(
             "src/androidTest/kotlin/com/zerostudio/idea/actions/compose/templates/panels/TaskProgressPanelTest.kt",
+        )
+        private val TOOLBAR_OVERFLOW_IMPLEMENTATION_TESTS = listOf(
+            "src/androidTest/kotlin/com/zerostudio/idea/actions/compose/ActionAdaptiveToolbarTest.kt",
         )
 
         fun create(definitions: Collection<ActionTemplateDefinition>): ActionTemplateCatalog =
@@ -174,6 +182,7 @@ class ActionTemplateCatalog private constructor(definitions: Collection<ActionTe
                 testPaths = if (id in IMPLEMENTED_TEMPLATE_SOURCES) {
                     when {
                         id == "view.task.progress" -> TASK_PROGRESS_IMPLEMENTATION_TESTS
+                        id == "menu.toolbar.overflow" -> TOOLBAR_OVERFLOW_IMPLEMENTATION_TESTS
                         id.startsWith("menu.context.") -> CONTEXT_MENU_IMPLEMENTATION_TESTS
                         else -> IMPLEMENTATION_TESTS
                     }

@@ -163,6 +163,11 @@ class ComponentCatalogTest {
             ActionComponentValidation.TEST_SOURCE_PRESENT,
             catalog.find(ActionComponentId("action.menu-item"))?.validation,
         )
+        assertNotNull(catalog.find(ActionComponentId("action.adaptive-toolbar")))
+        assertEquals(
+            ActionComponentValidation.TEST_SOURCE_PRESENT,
+            catalog.find(ActionComponentId("action.adaptive-toolbar"))?.validation,
+        )
         assertNotNull(catalog.find(ActionComponentId("action.overflow-menu")))
         assertEquals(
             ActionComponentValidation.TEST_SOURCE_PRESENT,
