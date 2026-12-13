@@ -75,9 +75,18 @@ fun ActionSettingsCategory(
         header?.invoke()
         when (layout) {
             ActionSettingsCategoryLayout.TWO_PANE -> Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-                Column(Modifier.width(categoryPaneWidth), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
-                    categories.forEach { CategoryNavigationItem(it, it.id == selectedCategoryId, onCategorySelected) }
+                LazyColumn(
+                    Modifier.width(categoryPaneWidth),
+                    contentPadding = PaddingValues(vertical = 4.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    item(key = "settings-categories-heading") {
+                        Text(title, style = MaterialTheme.typography.titleMedium,
+                            modifier = Modifier.semantics { heading() })
+                    }
+                    items(categories, key = { it.id }) { category ->
+                        CategoryNavigationItem(category, category.id == selectedCategoryId, onCategorySelected)
+                    }
                 }
                 VerticalDivider()
                 SettingsEntries(selected, entries, emptyEntriesLabel, contentPadding, Modifier.weight(1f))
