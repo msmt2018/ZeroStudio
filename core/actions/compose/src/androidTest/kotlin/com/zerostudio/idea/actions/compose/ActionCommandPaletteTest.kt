@@ -7,10 +7,6 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performTextInput
-import androidx.compose.ui.test.performKeyInput
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.test.keyDown
-import androidx.compose.ui.test.keyUp
 import com.zerostudio.idea.actions.compose.templates.menu.CommandPaletteTemplate
 import com.zerostudio.idea.actions.core.model.ActionContextId
 import com.zerostudio.idea.actions.core.model.ActionDefinition
