@@ -112,7 +112,7 @@ The in-memory Core bus also retains scoped sequence cursors across idle partitio
 
 The editor renderer now has a separate suspendable snapshot/layout preparation path. That work is part of `editor-core:editor-presentation`, not a Flow Event dependency: Flow Event transports invalidation facts, while the versioned document/layout snapshots remain authoritative.
 
-- `Lifecycle.asEventFlow()` exposes immutable lifecycle signals as a cold Flow. Each collector registers one observer and removes it when collection ends. ON_ANY is omitted; ON_DESTROY is delivered before completion.
+- `Lifecycle.asEventFlow()` exposes immutable lifecycle signals as a cold Flow. Each collector registers one observer and removes it when collection ends. ON_ANY is omitted; ON_DESTROY is delivered before completion. If collection begins after the owner is already DESTROYED, the flow completes immediately; Lifecycle does not replay a historical ON_DESTROY callback to late observers, so no synthetic transition is emitted.
 - `EventSubscriber.subscribeWhileAtLeast(...)` creates a managed subscription only while the lifecycle is at least the requested state. When the state drops, the handle is cancelled and joined.
 - UI state collection in Compose should use the AndroidX Lifecycle Compose integration already provided by the platform; this module focuses on event/callback lifecycle semantics.
 
