@@ -33,6 +33,7 @@ public class ScopeReleaseBenchmarkSupport(
   private lateinit var topics: List<EventTopic<SequenceEvent>>
   private lateinit var backgroundScopes: List<ScopeId>
   private var targetScopeValue: String? = null
+  private var targetScopeReleased: Boolean = true
   private val targetScope: ScopeId
     get() = ScopeId(checkNotNull(targetScopeValue) { "Target scope has not been prepared" })
 
@@ -71,7 +72,11 @@ public class ScopeReleaseBenchmarkSupport(
 
   /** Prepares target state outside the measured JMH invocation. */
   public fun prepareTargetScope() {
+    check(targetScopeValue == null || targetScopeReleased) {
+      "Previous target scope must be released before preparing another invocation"
+    }
     targetScopeValue = "jmh-scope-release-target-" + generation.incrementAndGet()
+    targetScopeReleased = false
     repeat(targetSequenceKeyCount) { index ->
       retainSequence(topics[index], targetScope, index.toLong())
     }
@@ -85,14 +90,19 @@ public class ScopeReleaseBenchmarkSupport(
 
   /** Measures only the target owner's indexed sequence-key reclamation. */
   public fun releaseTargetScope(): Int {
+    check(!targetScopeReleased) { "Target scope has already been released" }
     check(bus.releaseScope(targetScope)) {
       "Target scope " + targetScope + " could not be released"
     }
+    targetScopeReleased = true
     return 1
   }
 
   /** Verifies the operation did not mutate any unrelated owner state. */
   public fun verifyTargetScopeReleased() {
+    check(targetScopeValue != null && targetScopeReleased) {
+      "Target scope must be prepared and released before invocation verification"
+    }
     check(bus.retainedSequenceCount(targetScope) == 0) {
       "Target scope " + targetScope + " retained sequence keys after the measured operation"
     }
