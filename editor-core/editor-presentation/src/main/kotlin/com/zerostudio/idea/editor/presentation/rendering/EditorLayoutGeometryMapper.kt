@@ -25,16 +25,16 @@ class EditorLayoutGeometryMapper {
     require(selections.size <= MAX_SELECTIONS) { "Selection count exceeds the geometry budget" }
     val result = ArrayList<EditorDrawRect>()
 
-    selections.forEach { selection ->
-      if (selection.range.isEmpty) return@forEach
-      layout.visualLines.forEach { line ->
+    selections.forEach selectionLoop@ { selection ->
+      if (selection.range.isEmpty) return@selectionLoop
+      layout.visualLines.forEach lineLoop@ { line ->
         val start = maxOf(selection.range.start.byteOffset, line.documentRange.start.byteOffset)
         val end = minOf(selection.range.end.byteOffset, line.documentRange.end.byteOffset)
-        if (start >= end) return@forEach
+        if (start >= end) return@lineLoop
 
         val startStop = line.findStop(TextOffset(start), HitTestAffinity.AFTER)
           ?: line.findStop(TextOffset(start), HitTestAffinity.BEFORE)
-          ?: return@forEach
+          ?: return@lineLoop
         val endStop = line.findStop(TextOffset(end), HitTestAffinity.BEFORE)
           ?: line.findStop(TextOffset(end), HitTestAffinity.AFTER)
           ?: return@forEach
