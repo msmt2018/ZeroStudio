@@ -916,3 +916,5 @@ No legacy caller migration, compatibility adapter, old ActionItem/ActionData wra
 - Latest source-map update commit: `5c2aabb196a3f8d4689578d8eaa89bf912910475`. Exact-head CI and instrumentation have not been verified. This is not a Phase 7 acceptance claim.
 - Keep status independent from progress: progress=1.0 is not terminal success. The execution owner must publish SUCCESS/ERROR/CANCELLED explicitly. Message auto-dismiss, retry, cancel, navigation and persistence remain host-owned.
 - Continue on `feat/unified-actions-production` / PR #632. No old Action API adapters, caller migration or legacy source deletion has been started; Phase 8/9 remain deferred until the complete Actions renderer/template inventory is implemented and validated.
+
+- Added `ActionComponentCatalogTest` to verify unique catalog registration and exact production/test paths for the feedback glyph and feedback-aware menu row. Source inventory and catalog tests are updated; the latest exact-head CI result is still pending.
