@@ -65,6 +65,8 @@ public class InMemoryEventBus(
   private var closed: Boolean = false
   private val schemas = HashMap<String, TopicSchema>()
   private val topicPartitionCounts = HashMap<String, Int>()
+  /** Last committed sequence per topic/scope/matching mode, retained across idle stream eviction. */
+  private val retainedSequences = HashMap<TopicScopeKey, Long>()
   private val streams = HashMap<TopicScopeKey, TopicStream<*>>()
   private val subscriptions = SubscriptionRegistry<TopicStream<*>>()
 
@@ -311,6 +313,24 @@ public class InMemoryEventBus(
   /** Number of live topic/scope/mode partitions. */
   public fun activePartitionCount(): Int = synchronized(lock) { streams.size }
 
+  /** Number of active upstream collector registrations across live partitions. */
+  public val activeUpstreamCount: Int
+    get() = synchronized(lock) { streams.values.sumOf { it.activeCollectors } }
+
+  /** Number of idle sequence cursors retained for scopes whose streams were evicted. */
+  public val retainedSequenceCount: Int
+    get() = synchronized(lock) { retainedSequences.size }
+
+  /**
+   * Releases sequence continuity state for [scopeId]. Active scopes cannot be released; callers
+   * must first cancel and join every collector in that scope. Returns false when still active.
+   */
+  public fun releaseScope(scopeId: ScopeId): Boolean = synchronized(lock) {
+    if (streams.keys.any { it.scopeId == scopeId }) return@synchronized false
+    retainedSequences.keys.removeAll { it.scopeId == scopeId }
+    true
+  }
+
   override fun close() {
     val toClose = synchronized(lock) {
       if (closed) return
@@ -319,6 +339,7 @@ public class InMemoryEventBus(
       streams.clear()
       schemas.clear()
       topicPartitionCounts.clear()
+      retainedSequences.clear()
       subscriptions.clear()
       active
     }
@@ -375,7 +396,13 @@ public class InMemoryEventBus(
       return@synchronized typed
     }
 
-    TopicStream(topic.eventClass, topic.schemaVersion, mode, bufferPolicy).also {
+    TopicStream(
+      topic.eventClass,
+      topic.schemaVersion,
+      mode,
+      bufferPolicy,
+      retainedSequences[key] ?: 0L,
+    ).also {
       it.activeCollectors = 1
       it.registration = subscriptions.register(topic.id, scope, mode, it)
       streams[key] = it
@@ -433,6 +460,7 @@ public class InMemoryEventBus(
       if (stream.activeCollectors > 0) stream.activeCollectors--
       if (!closed && stream.activeCollectors == 0 && streams[key] === stream) {
         streams.remove(key)
+        retainedSequences[key] = stream.currentSequence()
         stream.registration?.close()
         val remainingPartitions = (topicPartitionCounts[key.topicId] ?: 1) - 1
         if (remainingPartitions == 0) {
@@ -484,6 +512,7 @@ public class InMemoryEventBus(
     val schemaVersion: Int,
     val mode: EventScopeMatcher.Mode,
     policy: BufferPolicy,
+    initialSequence: Long,
   ) {
     val events = MutableSharedFlow<EventEnvelope<T>>(
       replay = 0,
@@ -493,7 +522,7 @@ public class InMemoryEventBus(
     val closedSignal = CompletableDeferred<Unit>()
     var activeCollectors: Int = 0
     var registration: SubscriptionRegistration? = null
-    private var nextSequence: Long = 0
+    private var nextSequence: Long = initialSequence
 
     fun nextSequence(): EventSequence {
       check(nextSequence < Long.MAX_VALUE) { "Event sequence exhausted for partition" }
@@ -503,6 +532,8 @@ public class InMemoryEventBus(
     fun advanceSequence() {
       nextSequence++
     }
+
+    fun currentSequence(): Long = nextSequence
   }
 }
 
