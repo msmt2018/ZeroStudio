@@ -14,6 +14,7 @@ dependencies {
   api(project(":flow-event:flow-event-core"))
   implementation(project(":editor-core:document-engine"))
   implementation(libs.common.kotlin.coroutines.android)
+  implementation(libs.androidx.lifecycle.runtime.ktx)
 
   testImplementation(libs.tests.junit)
 }
