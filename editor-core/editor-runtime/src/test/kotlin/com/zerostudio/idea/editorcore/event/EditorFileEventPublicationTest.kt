@@ -16,21 +16,22 @@ class EditorFileEventPublicationTest {
   fun resourceAndOperationFactsUseWorkspaceScopeWithoutFilePayloads() = runBlocking {
     val core = InMemoryEventBus()
     val hub = EditorEventHub(core, core, this)
-    val scope = EditorEventScopes.workspace("workspace-1")
+    val publisher = EditorFileEventPublisher(hub)
     val received = async(start = CoroutineStart.UNDISPATCHED) {
-      hub.events(scope).take(2).toList()
+      hub.events(EditorEventScopes.workspace("workspace-1")).take(2).toList()
     }
 
-    val resourceResult = hub.tryPublish(
+    val resourceResult = publisher.tryPublishWorkspaceEvent(
+      "workspace-1",
       EditorFileEvent.ResourceChanged(
         resourceUri = "content://provider/tree/source.txt",
         change = EditorFileEvent.Change.MODIFIED,
         isDirectory = false,
         providerRevision = "revision-9",
       ),
-      scope,
     )
-    val operationResult = hub.tryPublish(
+    val operationResult = publisher.publishWorkspaceEvent(
+      "workspace-1",
       EditorFileEvent.OperationCompleted(
         operationId = "copy-transaction-9",
         operation = EditorFileEvent.OperationCompleted.Operation.COPY,
@@ -42,7 +43,6 @@ class EditorFileEventPublicationTest {
           "content://provider/tree/copy.txt",
         ),
       ),
-      scope,
     )
 
     assertTrue(resourceResult is DeliveryResult.Accepted)
