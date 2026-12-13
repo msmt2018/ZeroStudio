@@ -54,7 +54,7 @@ fun ActionBadge(
 
     val accessibleLabel = contentDescription ?: when (style) {
         ActionBadgeStyle.LABEL -> text!!
-        ActionBadgeStyle.COUNT -> count.toString() + " notifications"
+        ActionBadgeStyle.COUNT -> count!!.toString() + " notifications"
         ActionBadgeStyle.DOT -> "Notification"
     }
     val palette = feedbackColors ?: actionFeedbackColors()
