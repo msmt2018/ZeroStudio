@@ -10,6 +10,8 @@ import com.zerostudio.idea.editor.api.model.TextCoordinateEncoding
 import com.zerostudio.idea.editor.api.model.TextOffset
 import com.zerostudio.idea.editor.api.model.TextRange
 import com.zerostudio.idea.editor.api.layout.EditorLayoutSnapshot
+import com.zerostudio.idea.editor.api.layout.HitTestAffinity
+import com.zerostudio.idea.editor.api.layout.TextCaretStopLayout
 import com.zerostudio.idea.editor.api.layout.TextRunLayout
 import com.zerostudio.idea.editor.api.layout.VisualLineLayout
 import org.junit.Assert.assertEquals
@@ -32,7 +34,14 @@ class EditorDrawFrameAssemblerTest {
       },
     )
 
-    val frame = assembler.assemble(snapshot, layout, viewport(), generation = 9L)
+    val frame = assembler.assemble(
+      snapshot,
+      layout,
+      viewport(),
+      generation = 9L,
+      selections = listOf(EditorSelectionRequest(range(0, 3), 0x663399ff)),
+      carets = listOf(EditorCaretRequest(TextOffset(3L), 0xffffffff.toInt())),
+    )
 
     assertEquals(snapshot.documentId, frame.documentId)
     assertEquals(snapshot.version, frame.documentVersion)
@@ -40,6 +49,8 @@ class EditorDrawFrameAssemblerTest {
     assertEquals("1", frame.lines.single().gutterLabel)
     assertEquals("val", frame.lines.single().textRuns.single().text)
     assertEquals(1, frame.lines.single().gutterMarkers.size)
+    assertEquals(1, frame.selectionBackgrounds.size)
+    assertEquals(1, frame.carets.size)
     assertEquals(listOf(range(0, 3)), snapshot.readRanges)
     assertTrue(frame.lines.size == 1)
   }
@@ -151,6 +162,10 @@ class EditorDrawFrameAssemblerTest {
         bottomPx = 24f,
         baselinePx = 18f,
         runs = listOf(TextRunLayout(runRange, 48f, 72f, 18f, "keyword")),
+        caretStops = listOf(
+          TextCaretStopLayout(runRange.start, 48f, HitTestAffinity.AFTER),
+          TextCaretStopLayout(runRange.end, 72f, HitTestAffinity.BEFORE),
+        ),
       ),
     ),
     contentWidthPx = 72f,
