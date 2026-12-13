@@ -842,3 +842,19 @@ ActionTreeDefinition ----------> ActionTreeResolver
 **行为边界：** Switch/Chip/Segmented 的 checked 状态均来自不可变 ResolvedActionTreeNode.ActionState。UI 只发起 Action callback，不自行更新 Core 状态。Segmented Control 是单选 ActionGroup renderer，不能把同组节点拆成独立按钮；ActionChip 是二态 FilterChip，不接受 indeterminate。该批只补齐三个控件族，不代表 Phase 7 完成。
 
 **验证状态：** 本批源码与测试已推送至 PR #632 当前分支；当前 HEAD 的 Actions Core Validation 尚未取得结果。instrumentation test source compile 与设备执行必须分别记录，不提前标记通过。
+
+
+### 1.11 Nested dropdown template integration and renderer compilation corrections (PR #632, 2026-12-13)
+
+| 文件 | 修改职责 | 状态 |
+|---|---|---|
+| `compose/.../templates/menu/ActionMenuTemplate.kt` | `NESTED` template ID routes to `NestedMenu` drill-down renderer; exposes and validates maximumDepth 1–8 (default 5) | 已修改 |
+| `compose/.../templates/menu/NestedMenu.kt` | Leaf rows use shared `ActionMenuItem`, reusing selection semantics, destructive style, shortcut labels, badge/loading, icons and disabled reasons; host-owned dispatch | 已修改 |
+| `compose/.../components/ActionChip.kt` | Cache cross-module nullable icon/badge properties in locals to fix Kotlin smart-cast compile errors | 已修改 |
+| `compose/.../components/ActionMenuItem.kt` | Cache cross-module nullable icon/badge properties in locals to fix Kotlin smart-cast compile errors | 已修改 |
+| `compose/.../components/ActionSegmentedControl.kt` | Cache cross-module nullable icon property in local to fix Kotlin smart-cast compile error | 已修改 |
+| `compose/.../components/ActionDropdownMenu.kt` | Add explicit Material3 `DropdownMenuItem` import | 已修改 |
+| `compose/.../androidTest/.../ActionMenuTemplateTest.kt` | Exercise nested traversal through canonical `ActionMenuTemplateKind.NESTED` and configured depth; retain direct boundary coverage | 已修改 |
+| `compose/README.md` | Document NestedMenu routing, state/dispatch ownership and depth contract | 已更新 |
+
+CI diagnosis: Actions Core Validation #618 isolated Core JVM verification succeeded, but Compose renderer Kotlin compilation failed on the above smart-cast and missing-import diagnostics. These fixes are pushed; only a workflow run against the new HEAD can verify compilation. The old failure is not marked passed.
