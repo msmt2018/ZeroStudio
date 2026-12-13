@@ -444,7 +444,7 @@ The canonical Search Results template is implemented by `ActionSearchResults` / 
 - Result activation is emitted as a host intent. Disabled results have no click action. Query execution, debounce, stale revision rejection, cancellation, pagination, ranking and result persistence remain host-owned.
 - Results are bounded to 1–5,000 visible items (default 500); load-more is an explicit host callback and cannot be invoked repeatedly while loading.
 
-The standard template catalog now contains 48 entries: 31 implemented with production/test source paths and 16 planned. `TEST_SOURCE_PRESENT` is source registration, not CI_VERIFIED or device acceptance.
+The standard template catalog now contains 47 entries: 31 implemented with production/test source paths and 16 planned. `TEST_SOURCE_PRESENT` is source registration, not CI_VERIFIED or device acceptance.
 
 
 ## 13.5 Selection Manager implementation
@@ -456,4 +456,4 @@ The planned `view.selection.manager` template is implemented by `ActionSelection
 - Disabled/non-selectable rows remain visible but cannot be changed. Optional `maxSelection` prevents adding beyond the limit while allowing existing selected rows to be deselected.
 - The `selectionActions` slot receives the selected count so the host can render ActionToolbar/ActionMenu controls and dispatch each batch command through the unified ActionDispatcher. The component does not implement batch transaction, execution, persistence or rollback semantics.
 - Instrumentation source covers grouped rows, individual selection, bulk projection operations, disabled items, selection limits and clear-all. Catalog status is TEST_SOURCE_PRESENT, not CI_VERIFIED.
-- Canonical template catalog: 48 total, 31 implemented / 16 planned.
+- Canonical template catalog: 47 total, 31 implemented / 16 planned.
