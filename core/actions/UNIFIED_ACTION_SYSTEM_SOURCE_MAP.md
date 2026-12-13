@@ -951,3 +951,12 @@ CI diagnosis: Actions Core Validation #618 isolated Core JVM verification succee
 **生产约束：** 模板只发出 retry/request-permission/request-edit 等用户意图，不直接调用权限 API、不执行重试、不探测网络、不更改只读策略。按钮文案与回调必须成对提供；进度仅允许用于 LOADING 状态且必须为有限 0..1 数值。状态颜色使用共享语义色板，支持宿主覆盖和状态标签本地化。
 
 **验证边界：** instrumentation source 已创建并登记为 TEST_SOURCE_PRESENT；尚未取得当前 HEAD 的 CI 编译/测试通过结果。还需设备级验证 TalkBack、字体缩放、RTL、窄宽布局和减少动态效果。
+
+
+## 1.17 Content-state instrumentation compile correction（PR #632，2026-12-13）
+
+| 文件 | 变更 | 状态 |
+|---|---|---|
+| `compose/src/androidTest/.../templates/state/ActionContentStateTemplatesTest.kt` | 增加缺失的 `ActionContentStatePanel` import，修复直接调用统一状态面板时的 Unresolved reference | 已提交；新 HEAD CI 待复验 |
+
+**CI 证据：** Actions Core Validation Run #49058222330 的 isolated Core JVM verification 成功；Compose/Android Test Kotlin compilation 在该测试文件报出唯一已定位的 `Unresolved reference 'ActionContentStatePanel'`。生产 `ActionContentStatePanel.kt` 已进入 renderer 编译步骤，日志没有报告其自身符号错误。修复提交为 `442c4651375a0b41753f5d6429492597003feb57`。此记录不代表新 HEAD 已通过编译，也不代表 instrumentation 已在设备执行。
