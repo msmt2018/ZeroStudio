@@ -24,6 +24,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import java.util.Collections
 
 /** Immutable search result supplied by the query owner. */
 data class ActionSearchResultItem(
@@ -45,12 +46,13 @@ data class ActionSearchResultItem(
 }
 
 /** A stable, independently headed result group. */
-data class ActionSearchResultGroup(
+class ActionSearchResultGroup(
     val id: String,
     val title: String,
     val supportingText: String? = null,
-    val results: List<ActionSearchResultItem>,
+    results: List<ActionSearchResultItem>,
 ) {
+    val results: List<ActionSearchResultItem> = Collections.unmodifiableList(results.toList())
     init {
         require(id.isNotBlank() && title.isNotBlank())
         require(supportingText == null || supportingText.isNotBlank())
@@ -108,8 +110,8 @@ fun ActionSearchResults(
     require(maxResults in 1..MAX_RESULTS) { "maxResults must be between 1 and $MAX_RESULTS" }
     require(errorMessage == null || errorMessage.isNotBlank())
     require(resultCountLabel == null || resultCountLabel.isNotBlank())
-    require((errorMessage == null) == (onRetry == null)) {
-        "Error message and retry callback must be provided together"
+    require(onRetry == null || errorMessage != null) {
+        "A retry callback requires an error message"
     }
     require(!isSearching || errorMessage == null) {
         "A search cannot be loading and failed at the same time"
@@ -138,7 +140,7 @@ fun ActionSearchResults(
             if (remaining == 0) return@mapNotNull null
             val visible = group.results.take(remaining)
             remaining -= visible.size
-            if (visible.isEmpty()) null else group.copy(results = visible)
+            if (visible.isEmpty()) null else ActionSearchResultGroup(group.id, group.title, group.supportingText, visible)
         }
     }
     val visibleCount = remember(visibleGroups) {
@@ -198,7 +200,7 @@ fun ActionSearchResults(
             errorMessage != null -> {
                 Text(errorMessage, color = MaterialTheme.colorScheme.error,
                     style = MaterialTheme.typography.bodyMedium)
-                TextButton(onClick = onRetry!!) { Text(retryLabel) }
+                if (onRetry != null) TextButton(onClick = onRetry) { Text(retryLabel) }
             }
             visibleCount == 0 -> {
                 if (query.isBlank()) {
@@ -281,7 +283,12 @@ private fun SearchResultRow(
                     Text(it, style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                Text(result.title, style = MaterialTheme.typography.titleSmall)
+                Text(
+                    result.title,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = if (result.enabled) MaterialTheme.colorScheme.onSurface
+                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
                 result.subtitle?.let {
                     Text(it, style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
