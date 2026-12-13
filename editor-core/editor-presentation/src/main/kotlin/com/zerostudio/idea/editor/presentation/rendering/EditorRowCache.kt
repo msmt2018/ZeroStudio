@@ -54,6 +54,7 @@ class EditorRowCache<N>(
     require(visibleRows.last - visibleRows.first < MAX_VISIBLE_ROWS) {
       "Visible row range exceeds the renderer row budget"
     }
+    require(row in visibleRows) { "Requested recording row must belong to the visible range" }
     byRow[row]?.let { return it }
     val configuredCapacity = capacity()
     require(configuredCapacity > 0) { "Row recording capacity must be positive" }
@@ -85,14 +86,7 @@ class EditorRowCache<N>(
   fun recorded(entry: Entry<N>, styled: Boolean) {
     requireOwnedAndAssigned(entry)
     val row = checkNotNull(entry.row)
-    require(
-      styled || (
-        entry.state != State.STALE_TEXT &&
-          entry.state != State.STALE_STYLES &&
-          entry.state != State.PLAIN &&
-          !isUrgent(row)
-        ),
-    ) {
+    require(styled || (entry.state == State.NEW && !isUrgent(row))) {
       "A stale or previously recorded row cannot be replaced with an unstyled recording"
     }
     entry.state = if (styled) State.CURRENT else State.PLAIN
@@ -135,6 +129,12 @@ class EditorRowCache<N>(
    */
   fun onEdited(firstRow: Long, lastRowBefore: Long, lastRowAfter: Long) {
     require(firstRow >= 0L && lastRowBefore >= -1L && lastRowAfter >= -1L)
+    require(lastRowBefore == firstRow - 1L || lastRowBefore >= firstRow) {
+      "The replaced row range must be empty or start at firstRow"
+    }
+    require(lastRowAfter == firstRow - 1L || lastRowAfter >= firstRow) {
+      "The replacement row range must be empty or start at firstRow"
+    }
     val delta = Math.subtractExact(lastRowAfter, lastRowBefore)
     val below = ArrayList<Pair<Entry<N>, Long>>()
     val released = ArrayList<Entry<N>>()

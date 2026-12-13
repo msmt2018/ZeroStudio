@@ -84,7 +84,7 @@ class EditorRowCacheTest {
   @Test fun farthestOffscreenRecordingIsReused() {
     var created = 0
     val cache = EditorRowCache(capacity = { 3 }) { ++created }
-    val first = cache.entryFor(0L, 1L..2L)
+    val first = cache.entryFor(0L, 0L..2L)
     cache.entryFor(1L, 1L..2L)
     cache.entryFor(2L, 1L..2L)
     val reused = cache.entryFor(3L, 1L..2L)
@@ -111,6 +111,21 @@ class EditorRowCacheTest {
     }
     val invalid = EditorRowCache(capacity = { 0 }) { Any() }
     assertThrows(IllegalArgumentException::class.java) { invalid.entryFor(0L, 0L..0L) }
+  }
+
+
+  @Test fun longLogicalRowsAreNotTruncatedToIntAndOverflowDoesNotPartiallyShift() {
+    val cache = cache()
+    val largeRow = 3_000_000_000L
+    val entry = cache.entryFor(largeRow, largeRow..(largeRow + 2L))
+    assertEquals(largeRow, entry.row)
+
+    val edge = cache.entryFor(Long.MAX_VALUE, (Long.MAX_VALUE - 1L)..Long.MAX_VALUE)
+    assertThrows(ArithmeticException::class.java) {
+      cache.onEdited(Long.MAX_VALUE, Long.MAX_VALUE - 1L, Long.MAX_VALUE)
+    }
+    assertSame(edge, cache.peek(Long.MAX_VALUE))
+    assertEquals(largeRow, cache.peek(largeRow)?.row)
   }
 
   private fun cache() = EditorRowCache(capacity = { 8 }) { Any() }
