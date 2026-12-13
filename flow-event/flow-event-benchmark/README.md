@@ -9,6 +9,7 @@ excluded from all application runtime dependency graphs.
   1, 8, 32, and 128 registrations, including ancestor/descendant scope routing.
 - `SubscriptionRegistryBenchmark.registerAndUnregister`: registration, immutable snapshot
   rebuild, and idempotent lease removal at the same registry sizes.
+- `SubscriptionRegistryBenchmark.registerBatchAndUnregister`: validates and installs 1/8/32/128 prebuilt subscription specifications, publishes one routing snapshot, then removes the whole group with one replacement snapshot. Compare this with the single-registration method at the same registry sizes; the benchmark excludes specification construction from the measured operation.
 
 - `ManagedSubscriptionLifecycleBenchmark.subscribeAndCancel`: creates and joins one managed
   subscription while 1, 8, 32, or 128 stable collectors remain active in the same partition.
@@ -76,3 +77,8 @@ The benchmark suite now covers concurrent publishers over both one shared partit
 - The `backgroundPartitionCount` parameter covers 1, 8, 32, and 128 live exact-scope partitions. Each measured operation creates one ephemeral partition, receives one uniquely identified event, cancels and joins the collector, waits for active partition/upstream counts to return to the stable baseline, then calls `releaseScope` to reclaim its retained sequence state.
 - `PartitionLifecycleBenchmarkSupportTest` repeats the lifecycle at 1, 32, and 128 stable partitions and checks that each cycle returns to the baseline. The test is a deterministic lifecycle/counter regression check, not a substitute for long-duration heap profiling.
 - The benchmark deliberately distinguishes registry/lifecycle churn from heap-retention evidence. Long-duration allocation/heap-retention profiling and Android device measurements remain open; do not claim memory stability or performance improvement until raw profiler output is collected.
+
+
+## Batch subscription lifecycle coverage
+
+`SubscriptionRegistry.registerAll` is intended for lifecycle owners that activate many subscriptions together, such as a plugin or Runtime Domain. The API validates every topic/scope topology before mutating registry state, then publishes one immutable routing snapshot. `SubscriptionRegistrationGroup.close` removes the entire group under one writer-lock acquisition and publishes one replacement snapshot. `SubscriptionRegistryBatchTest` verifies all-or-nothing validation, stable dispatch order, 1,024-entry visibility, and idempotent teardown. The JMH batch method reuses specifications prepared in trial setup and measures only registry registration/removal work. No speedup is claimed until the same environment's single-entry and batch-entry raw JMH results are compared.
