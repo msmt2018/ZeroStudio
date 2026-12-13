@@ -17,7 +17,7 @@ class ActionTemplateCatalogTest {
     fun standardCatalogContainsTheCompleteDocumentedTemplateSet() {
         val catalog = ActionTemplateCatalog.standard()
 
-        assertEquals(36, catalog.size)
+        assertEquals(39, catalog.size)
         assertNotNull(catalog.find(ActionTemplateId("menu.dropdown.standard")))
         assertNotNull(catalog.find(ActionTemplateId("menu.dropdown.iconText")))
         assertNotNull(catalog.find(ActionTemplateId("menu.dropdown.radio")))
@@ -34,6 +34,17 @@ class ActionTemplateCatalogTest {
         assertTrue(catalog.find(ActionTemplateId("menu.toolbar.overflow"))!!.sourcePaths.any { it.endsWith("/ActionAdaptiveToolbar.kt") })
         assertNotNull(catalog.find(ActionTemplateId("view.message.notice")))
         assertNotNull(catalog.find(ActionTemplateId("view.state.status")))
+        val emptyError = catalog.find(ActionTemplateId("view.empty.error"))!!
+        assertEquals(ActionTemplateStatus.IMPLEMENTED, emptyError.status)
+        assertTrue(emptyError.sourcePaths.any { it.endsWith("/ActionContentStatePanel.kt") })
+        assertTrue(emptyError.sourcePaths.any { it.endsWith("/ActionContentStateTemplates.kt") })
+        assertTrue(emptyError.testPaths.single().endsWith("/ActionContentStateTemplatesTest.kt"))
+        listOf("permission", "offline", "read-only").forEach { state ->
+            val template = catalog.find(ActionTemplateId("view.state.$state"))!!
+            assertEquals(ActionTemplateStatus.IMPLEMENTED, template.status)
+            assertTrue(template.sourcePaths.any { it.endsWith("/ActionContentStateTemplates.kt") })
+            assertTrue(template.testPaths.single().endsWith("/ActionContentStateTemplatesTest.kt"))
+        }
         val quickActions = catalog.find(ActionTemplateId("menu.quick.actions"))!!
         assertEquals(ActionTemplateStatus.IMPLEMENTED, quickActions.status)
         assertTrue(quickActions.sourcePaths.any { it.endsWith("/ActionQuickActions.kt") })
@@ -53,10 +64,10 @@ class ActionTemplateCatalogTest {
     fun standardCatalogDoesNotClaimUnimplementedTemplatesAreAvailable() {
         val catalog = ActionTemplateCatalog.standard()
 
-        assertEquals(21, catalog.withStatus(ActionTemplateStatus.PLANNED).size)
-        assertEquals(15, catalog.withStatus(ActionTemplateStatus.IMPLEMENTED).size)
-        assertEquals(21, catalog.withValidation(ActionTemplateValidation.NOT_COVERED).size)
-        assertEquals(15, catalog.withValidation(ActionTemplateValidation.TEST_SOURCE_PRESENT).size)
+        assertEquals(20, catalog.withStatus(ActionTemplateStatus.PLANNED).size)
+        assertEquals(19, catalog.withStatus(ActionTemplateStatus.IMPLEMENTED).size)
+        assertEquals(20, catalog.withValidation(ActionTemplateValidation.NOT_COVERED).size)
+        assertEquals(19, catalog.withValidation(ActionTemplateValidation.TEST_SOURCE_PRESENT).size)
         assertTrue(catalog.withStatus(ActionTemplateStatus.IMPLEMENTED).all {
             it.sourcePaths.isNotEmpty() && it.testPaths.size == 1
         })
