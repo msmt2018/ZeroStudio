@@ -2,7 +2,6 @@ package com.zerostudio.idea.flow.event.android.lifecycle
 
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
-import kotlinx.coroutines.joinAll
 
 /**
  * Handle for work whose collection is controlled by an Android Lifecycle.
