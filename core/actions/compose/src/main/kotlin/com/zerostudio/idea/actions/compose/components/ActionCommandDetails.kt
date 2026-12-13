@@ -74,7 +74,7 @@ data class ActionCommandExecutionPresentation(
     val progress: Float? = null,
     val progressText: String? = null,
     val statusLabel: String? = null,
-    val canRun: Boolean = true,
+    val canRun: Boolean = false,
     val canCancel: Boolean = false,
 ) {
     init {
