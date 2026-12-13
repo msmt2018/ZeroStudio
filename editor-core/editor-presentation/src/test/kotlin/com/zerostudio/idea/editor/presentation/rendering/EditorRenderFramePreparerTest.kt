@@ -46,7 +46,6 @@ class EditorRenderFramePreparerTest {
     assertTrue(outcome!!.published)
     assertEquals(DocumentVersion(1L), pipeline.snapshot(session)!!.documentVersion)
     assertTrue("Snapshot lease must be closed after assembly", snapshotState.closed)
-    liveVersion = DocumentVersion(2L)
   }
 
   @Test
@@ -59,7 +58,7 @@ class EditorRenderFramePreparerTest {
       liveVersion = DocumentVersion(2L)
     }
     val requested = mutableListOf<Long>()
-    val pipeline = EditorRenderFramePipeline(requestFrame = requested::add)
+    val pipeline = EditorRenderFramePipeline(requestFrame = { generation -> requested.add(generation) })
     val session = pipeline.attach(documentId)
     val preparer = EditorRenderFramePreparer(
       document = document,
