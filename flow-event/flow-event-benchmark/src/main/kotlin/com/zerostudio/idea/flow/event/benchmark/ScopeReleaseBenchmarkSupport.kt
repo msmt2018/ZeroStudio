@@ -1,0 +1,151 @@
+package com.zerostudio.idea.flow.event.benchmark
+
+import com.zerostudio.idea.flow.event.core.api.Event
+import com.zerostudio.idea.flow.event.core.api.EventTopic
+import com.zerostudio.idea.flow.event.core.delivery.DeliveryResult
+import com.zerostudio.idea.flow.event.core.internal.InMemoryEventBus
+import com.zerostudio.idea.flow.event.core.model.EventMetadata
+import com.zerostudio.idea.flow.event.core.model.ScopeId
+import java.util.concurrent.atomic.AtomicLong
+import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.yield
+
+/**
+ * Isolates owner-local sequence reclamation cost from unrelated retained application scopes.
+ *
+ * Trial setup creates [backgroundScopeCount] unrelated scopes with retained sequence state.
+ * Invocation setup creates one target scope with [targetSequenceKeyCount] retained topic keys.
+ * The measured operation calls only releaseScope(targetScope); invocation teardown verifies that
+ * the target's keys were removed and every background owner's keys remain intact.
+ *
+ * Flow collection and publication used to prepare the retained state are outside the measured
+ * operation. This benchmark measures reclamation complexity, not event delivery throughput.
+ */
+public class ScopeReleaseBenchmarkSupport(
+  private val backgroundScopeCount: Int,
+  private val targetSequenceKeyCount: Int,
+) {
+  private val generation = AtomicLong()
+  private lateinit var bus: InMemoryEventBus
+  private lateinit var topics: List<EventTopic<SequenceEvent>>
+  private lateinit var backgroundScopes: List<ScopeId>
+  private lateinit var targetScope: ScopeId
+
+  public fun setUp() {
+    require(backgroundScopeCount in MIN_BACKGROUND_SCOPES..MAX_BACKGROUND_SCOPES) {
+      "backgroundScopeCount must be between $MIN_BACKGROUND_SCOPES and $MAX_BACKGROUND_SCOPES"
+    }
+    require(targetSequenceKeyCount in MIN_TARGET_KEYS..MAX_TARGET_KEYS) {
+      "targetSequenceKeyCount must be between $MIN_TARGET_KEYS and $MAX_TARGET_KEYS"
+    }
+
+    bus = InMemoryEventBus()
+    topics = List(MAX_TARGET_KEYS) { index ->
+      EventTopic.of("benchmark.scope-release.topic-$index")
+    }
+    backgroundScopes = List(backgroundScopeCount) { index ->
+      ScopeId("jmh-scope-release-background-$index")
+    }
+
+    backgroundScopes.forEachIndexed { index, scopeId ->
+      retainSequence(topics.first(), scopeId, index.toLong())
+    }
+
+    check(bus.activePartitionCount == 0) {
+      "Background fixture retained live partitions"
+    }
+    check(bus.retainedSequenceCount == backgroundScopeCount) {
+      "Expected $backgroundScopeCount background sequence keys, found " + bus.retainedSequenceCount
+    }
+  }
+
+  /** Prepares target state outside the measured JMH invocation. */
+  public fun prepareTargetScope() {
+    targetScope = ScopeId("jmh-scope-release-target-" + generation.incrementAndGet())
+    repeat(targetSequenceKeyCount) { index ->
+      retainSequence(topics[index], targetScope, index.toLong())
+    }
+    check(bus.activePartitionCount(targetScope) == 0) {
+      "Target fixture must not retain a live partition"
+    }
+    check(bus.retainedSequenceCount(targetScope) == targetSequenceKeyCount) {
+      "Target fixture sequence-key count is incorrect"
+    }
+  }
+
+  /** Measures only the target owner's indexed sequence-key reclamation. */
+  public fun releaseTargetScope(): Int {
+    check(bus.releaseScope(targetScope)) {
+      "Target scope " + targetScope + " could not be released"
+    }
+    check(bus.retainedSequenceCount(targetScope) == 0) {
+      "Target scope " + targetScope + " retained sequence keys after release"
+    }
+    return 1
+  }
+
+  /** Verifies the operation did not mutate any unrelated owner state. */
+  public fun verifyTargetScopeReleased() {
+    check(bus.retainedSequenceCount(targetScope) == 0) {
+      "Target scope " + targetScope + " retained sequence keys after the measured operation"
+    }
+    backgroundScopes.forEach { scopeId ->
+      check(bus.retainedSequenceCount(scopeId) == 1) {
+        "Releasing " + targetScope + " changed unrelated background scope " + scopeId
+      }
+    }
+  }
+
+  public fun tearDown() {
+    if (!this::bus.isInitialized) return
+    check(bus.activePartitionCount == 0) {
+      "Scope-release benchmark teardown found live partitions"
+    }
+    check(bus.retainedSequenceCount == backgroundScopeCount) {
+      "Expected only background sequence keys before bus close"
+    }
+    bus.close()
+    check(bus.activePartitionCount == 0)
+    check(bus.retainedSequenceCount == 0)
+  }
+
+  private fun retainSequence(
+    topic: EventTopic<SequenceEvent>,
+    scopeId: ScopeId,
+    value: Long,
+  ) = runBlocking {
+    val receiver = async { bus.events(topic, scopeId).first() }
+    withTimeout(TIMEOUT_MILLIS) {
+      while (bus.subscriberCount(topic, scopeId) != 1) yield()
+    }
+    val result = bus.publish(
+      topic,
+      SequenceEvent(value),
+      EventMetadata(source = SOURCE, scopeId = scopeId),
+    )
+    check(result == DeliveryResult.Accepted(1)) {
+      "Expected one receiver for scope " + scopeId + ", received " + result
+    }
+    check(withTimeout(TIMEOUT_MILLIS) { receiver.await() }.payload.value == value)
+    withTimeout(TIMEOUT_MILLIS) {
+      while (bus.activePartitionCount(scopeId) != 0) yield()
+    }
+    check(bus.retainedSequenceCount(scopeId) == 1) {
+      "Expected exactly one retained sequence key for scope " + scopeId
+    }
+  }
+
+  private data class SequenceEvent(val value: Long) : Event
+
+  private companion object {
+    const val SOURCE = "flow-event-jmh-scope-release"
+    const val MIN_BACKGROUND_SCOPES = 1
+    const val MAX_BACKGROUND_SCOPES = 128
+    const val MIN_TARGET_KEYS = 1
+    const val MAX_TARGET_KEYS = 16
+    const val TIMEOUT_MILLIS = 10_000L
+  }
+}
