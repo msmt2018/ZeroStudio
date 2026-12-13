@@ -896,4 +896,22 @@ CI diagnosis: Actions Core Validation #618 isolated Core JVM verification succee
 
 **进度规则：** `null` 表示 indeterminate；有限 0..1 表示 determinate。LINEAR/CIRCULAR 使用 Material3 ProgressIndicator；RING 使用 Canvas 圆弧以支持完整轨道和中心内容；DOTS 提供低占用的简约反馈。所有样式都保留 ProgressBarRangeInfo/stateDescription。Reduced Motion 下 DOTS 停止脉冲动画。
 
-**模板目录：** 本批把已有 `menu.toolbar.overflow` 提升为已实现，并新增 `view.message.notice`、`view.state.status`。目录总数 36：13 implemented / 23 planned。状态仅代表源码与测试路径存在，不代表 CI_VERIFIED 或设备 UI 验收。
+**模板目录：** 本批把已有 `menu.toolbar.overflow` 提升为已实现，并新增 `view.message.notice`、`view.state.status`。目录总数 36：14 implemented / 22 planned。状态仅代表源码与测试路径存在，不代表 CI_VERIFIED 或设备 UI 验收。
+
+
+
+
+## 1.14 Action Quick Actions surface and template（PR #632，2026-12-13）
+
+| 文件 | 职责 | 状态 |
+|---|---|---|
+| `compose/.../components/ActionQuickActions.kt` | 新增正式 Quick Actions 面板；基于不可变 ActionTreeSnapshot，只呈现显式声明 QUICK_ACTIONS surface 的可见动作；宿主提供 pinned/recent/frequent/suggested 四类稳定 NodeId 排序 | 新增；CI 待验证 |
+| `compose/.../templates/menu/QuickActionsTemplate.kt` | 实现 `menu.quick.actions` 正式模板入口；提供 host-owned header/footer/empty slots、可本地化分组标签和每组数量上限 | 新增；CI 待验证 |
+| `compose/src/androidTest/.../ActionQuickActionsTest.kt` | 覆盖宿主排序、跨分组去重、过期/隐藏/非 QUICK_ACTIONS 节点过滤、父级禁用传播、空状态 slot 与重复排名拒绝 | 新增；CI 待验证 |
+| `catalog/ActionComponentCatalog.kt` | 登记 action.quick-actions、QUICK_ACTIONS surface、Material3 ListItem/Surface 依赖与测试路径 | 修改 |
+| `catalog/ActionTemplateCatalog.kt` | 将既有 `menu.quick.actions` 从 PLANNED 提升为 IMPLEMENTED / TEST_SOURCE_PRESENT；总计 36 项，14 implemented / 22 planned | 修改 |
+| Catalog instrumentation / README / Roadmap | 验证组件与模板映射、更新模板计数和生命周期/排序契约 | 修改；CI 待验证 |
+
+**数据与生命周期边界：** 最近使用、频率统计、固定项持久化、建议排序和数据同步由宿主负责；UI 不写入偏好、不自行更新 ActionState、不调用 Handler/Dispatcher。排名使用 NodeId 绑定当前树，树变化后无法解析的旧 NodeId 会被安全忽略。跨分组重复节点只显示在优先级最高的第一个分组（Pinned → Recent → Frequent → Suggested）。所有 dispatch 仍将原始 ResolvedActionTreeNode.Action 交还宿主。
+
+**验证状态：** 当前提交只声明 TEST_SOURCE_PRESENT。Actions Core Validation 的 Core JVM 与 Compose Renderer/Android test-source compile 曾通过；Editor Runtime Gateway 被 document-engine 的 `PieceTreeUtf8CoordinateIndex.forSnapshot` 未解析引用阻塞。Quick Actions 新增测试需要在最新 HEAD 重跑，不标记 CI_VERIFIED 或设备测试通过。
