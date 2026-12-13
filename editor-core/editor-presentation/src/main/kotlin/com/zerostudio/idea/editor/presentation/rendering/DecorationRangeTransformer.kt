@@ -30,12 +30,16 @@ class DecorationEditBatch(
     Collections.unmodifiableList(ArrayList(edits))
 
   init {
-    require(newVersion.value > previousVersion.value) {
-      "Decoration edit batches must advance the document version"
+    require(
+      previousVersion.value < Long.MAX_VALUE &&
+        newVersion.value == previousVersion.value + 1L
+    ) {
+      "Decoration edit batches must describe exactly one contiguous document version transition"
     }
     var previousOldEnd = -1L
     var previousOldStart = -1L
     var previousNewEnd = -1L
+    var previousNewStart = -1L
     this.edits.forEach { edit ->
       val oldStart = edit.oldRange.start.byteOffset
       val oldEnd = edit.oldRange.end.byteOffset
@@ -44,11 +48,12 @@ class DecorationEditBatch(
       require(oldStart > previousOldStart && oldStart >= previousOldEnd) {
         "Old edit ranges must be sorted, unique and non-overlapping"
       }
-      require(newStart >= previousNewEnd) {
-        "New edit ranges must be sorted and non-overlapping"
+      require(newStart > previousNewStart && newStart >= previousNewEnd) {
+        "New edit ranges must be sorted, unique and non-overlapping"
       }
       previousOldStart = oldStart
       previousOldEnd = oldEnd
+      previousNewStart = newStart
       previousNewEnd = newEnd
     }
   }
