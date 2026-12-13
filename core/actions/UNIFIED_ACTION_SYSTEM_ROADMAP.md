@@ -697,3 +697,14 @@ main Run #3492 的 Build job 在系统依赖安装阶段因 Microsoft Ubuntu apt
 - 提供可本地化分组标签、空状态 slot、header/footer slots 和每组最大显示量约束；复用 ActionListItem，保持 checked/loading/progress/badge 与无障碍语义一致。
 - 同步 ActionComponentCatalog、ActionTemplateCatalog、instrumentation tests、README 与 Source Map。模板总数仍为 36；实现数更新为 14 implemented / 22 planned。
 - 本批源码和测试已提交，当前 HEAD 的新 CI 尚待执行。目录只标记 TEST_SOURCE_PRESENT，不提前标记 CI_VERIFIED；Phase 7 仍未验收，Phase 8/9 不开始调用方迁移。
+
+
+### Phase 7 continuation — Navigation Tabs and destination overflow（PR #632，2026-12-13）
+
+- 新增 `ActionNavigationTabs`，基于 Material 3 `PrimaryTabRow` / `PrimaryScrollableTabRow` 提供固定与可滚动标签布局；只消费 resolved `NAVIGATION` ActionTree snapshot。
+- 选中项必须且只能有一个，状态来自唯一 checked ActionState，不在 Compose 内保存第二份 selected destination。导航点击只回调原始 ResolvedActionTreeNode.Action；DestinationRegistry、ScreenNavigator、back stack 和恢复仍由宿主负责。
+- 新增受控 Tab Overflow：宿主可设置 1–50 的 `maximumVisibleTabs`；超出项进入 DropdownMenu，当前 selected destination 即使位于截断区也会被保留在 TabRow。溢出项维持原树顺序、badge、enabled 和父级禁用传播。
+- 新增 `NavigationTabsTemplate`，将既有 `menu.navigation.tabs` 从 PLANNED 提升为 IMPLEMENTED / TEST_SOURCE_PRESENT；36 个模板当前为 15 implemented / 21 planned。
+- 新增 Compose instrumentation source 覆盖 fixed/scrollable、Surface/visible 过滤、selected semantics、overflow dispatch、selected tab 保留和 disabled ancestor；更新 Component/Template Catalog、README、Source Map。
+- 当前 PR HEAD 的 Actions Core JVM 与 Compose Android test-source 编译尚未完成验证；测试源码存在不等同于 CI 通过或设备执行。后续继续补充 RTL、fontScale、窗口宽度、键盘焦点/方向键、TalkBack 和快速 snapshot 更新测试。
+- 下一批按计划继续 Empty/Error/Loading/Permission/Offline/ReadOnly 状态模板、Cascading/Context/Multi-action 菜单族与 Tab Context Menu；Phase 8/9 继续冻结，不迁移旧调用方。
