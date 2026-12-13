@@ -105,3 +105,12 @@ padding; they must not estimate from a title alone.
 - The host owns localized section/empty-state labels, persistence, ranking policy and dispatch. `QuickActionsTemplate` only composes the reusable surface and optional header/footer/empty slots.
 - Each section is bounded to 1–20 entries (default 5) to keep the panel predictable and avoid unbounded composition. The component uses the shared `ActionListItem` renderer, including checked/loading/progress/badge semantics.
 - The catalog now contains 36 templates: 14 implemented / 22 planned. The new template is marked TEST_SOURCE_PRESENT, not CI_VERIFIED, until the current HEAD passes its validation workflow.
+
+
+## Navigation tabs and destination overflow
+
+`ActionNavigationTabs` and `NavigationTabsTemplate` provide fixed and horizontally scrollable Material 3 primary tabs from the resolved `NAVIGATION` Action surface. The renderer requires exactly one checked visible destination when the navigation projection is non-empty; selected state is never duplicated in local UI state. The host owns destination identity, navigation/back-stack changes and restoration.
+
+Set `maximumVisibleTabs` to a bounded value (1–50) to move the remaining destinations into a dropdown overflow menu. The currently selected destination is retained in the tab row even when its original position is beyond the visible limit. Overflow rows preserve tree order, badge state, enabled state and disabled-ancestor propagation. The host receives the original resolved Action node when a destination is chosen.
+
+Use `FIXED` when the destination set is intentionally compact and `SCROLLABLE` when the tab row should retain all configured visible destinations. The overflow menu is a presentation affordance only; it does not register destinations or create a second navigation stack. The `menu.navigation.tabs` template is the canonical wrapper for this component.
