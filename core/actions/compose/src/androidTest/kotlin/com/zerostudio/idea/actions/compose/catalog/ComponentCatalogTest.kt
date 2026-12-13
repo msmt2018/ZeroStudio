@@ -209,6 +209,10 @@ class ComponentCatalogTest {
             ActionComponentValidation.TEST_SOURCE_PRESENT,
             catalog.find(ActionComponentId("action.content-state-panel"))?.validation,
         )
+        val actionPanel = catalog.find(ActionComponentId("action.panel"))!!
+        assertEquals(ActionComponentValidation.TEST_SOURCE_PRESENT, actionPanel.validation)
+        assertTrue(actionPanel.sourcePath.endsWith("/ActionPanel.kt"))
+        assertTrue(actionPanel.testPaths.single().endsWith("/ActionPanelTemplateTest.kt"))
         assertNotNull(catalog.find(ActionComponentId("action.confirmation-dialog")))
         assertNotNull(catalog.find(ActionComponentId("action.dispatched-selection-toolbar")))
         assertNotNull(catalog.find(ActionComponentId("action.progress-indicator")))
