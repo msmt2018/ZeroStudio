@@ -128,6 +128,10 @@ class ActionTemplateCatalog private constructor(definitions: Collection<ActionTe
                 "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionMessageCard.kt",
                 "src/main/kotlin/com/zerostudio/idea/actions/compose/templates/state/ActionMessageTemplate.kt",
             ),
+            "view.message.center" to listOf(
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionNotificationCenter.kt",
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/templates/state/NotificationCenterTemplate.kt",
+            ),
             "view.state.status" to listOf(
                 "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionStatusIndicator.kt",
                 "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionProgressIndicator.kt",
@@ -283,6 +287,9 @@ class ActionTemplateCatalog private constructor(definitions: Collection<ActionTe
         )
         private val ACTION_FEEDBACK_TEMPLATE_TESTS = listOf(
             "src/androidTest/kotlin/com/zerostudio/idea/actions/compose/templates/state/ActionFeedbackTemplatesTest.kt",
+        )
+        private val NOTIFICATION_CENTER_IMPLEMENTATION_TESTS = listOf(
+            "src/androidTest/kotlin/com/zerostudio/idea/actions/compose/templates/state/NotificationCenterTemplateTest.kt",
         );
         private val ACTION_CONTENT_STATE_TEMPLATE_TESTS = listOf(
             "src/androidTest/kotlin/com/zerostudio/idea/actions/compose/templates/state/ActionContentStateTemplatesTest.kt",
@@ -368,6 +375,7 @@ class ActionTemplateCatalog private constructor(definitions: Collection<ActionTe
                             ADVANCED_SURFACES_IMPLEMENTATION_TESTS
                         id == "menu.toolbar.overflow" -> TOOLBAR_OVERFLOW_IMPLEMENTATION_TESTS
                         id == "view.message.notice" || id == "view.state.status" -> ACTION_FEEDBACK_TEMPLATE_TESTS
+                        id == "view.message.center" -> NOTIFICATION_CENTER_IMPLEMENTATION_TESTS
                         id == "view.empty.error" || id == "view.state.permission" ||
                             id == "view.state.offline" || id == "view.state.read-only" ->
                             ACTION_CONTENT_STATE_TEMPLATE_TESTS
@@ -650,6 +658,23 @@ class ActionTemplateCatalog private constructor(definitions: Collection<ActionTe
                             allowedValues = setOf("INLINE", "COMPACT", "BANNER", "CARD"),
                         )),
                         keywords = setOf("message", "notice", "success", "warning", "error", "information"),
+                    ),
+                    template(
+                        "view.message.center", ActionTemplateCategory.STATE, "Notification center",
+                        "Host-ordered notification collection with unread count, bounded expansion, severity-aware message rows and explicit dismiss/action intents.",
+                        materials = setOf("surface", "card", "badge", "divider", "button"),
+                        slots = listOf(ActionTemplateSlotDescriptor("actionContent")),
+                        parameters = listOf(
+                            ActionTemplateParameterDescriptor(
+                                "style", ActionTemplateParameterType.ENUM,
+                                allowedValues = setOf("STACKED", "COMPACT", "BANNER", "INLINE"),
+                            ),
+                            ActionTemplateParameterDescriptor(
+                                "maxVisibleItems", ActionTemplateParameterType.INTEGER,
+                                minimum = 1.0, maximum = 100.0,
+                            ),
+                        ),
+                        keywords = setOf("notification", "message", "inbox", "unread", "dismiss", "notice"),
                     ),
                     template(
                         "view.state.status", ActionTemplateCategory.STATE, "Operation status",
