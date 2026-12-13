@@ -104,3 +104,15 @@ The revised fixture and tests await exact-head CI. JMH remains unexecuted; this 
 ## 7. Rendezvous backpressure fixture correction (2026-12-14)
 
 The lifecycle fixture now uses `BufferPolicy.Rendezvous` and a gated first handler. The next publisher suspends on the actual zero-extra-buffer SharedFlow contract. This removes the prior fill-until-full probe loop and assumptions about SharedFlow/channelFlow in-flight occupancy. The stress test repeats cancellation and close cycles 12 times each. The fixture correction awaits exact-head CI and does not constitute a JMH result.
+
+
+## Scope-local sequence reclamation benchmark (2026-12-14, PR #636)
+
+Production benchmark sources:
+
+- `src/main/java/com/zerostudio/idea/flow/event/benchmark/ScopeReleaseEventBusBenchmark.java`
+- `src/main/kotlin/com/zerostudio/idea/flow/event/benchmark/ScopeReleaseBenchmarkSupport.kt`
+
+The JMH SampleTime benchmark measures only `releaseScope(targetScope)`. Trial setup creates 1/8/32/128 unrelated background scopes, each retaining one sequence key. Invocation setup prepares 1/4/16 retained keys for the target scope outside the measured method. Invocation teardown checks that target keys are gone and unrelated owner keys remain unchanged. This measures the reverse-index reclamation path independently from SharedFlow delivery and coroutine setup.
+
+The benchmark source is not a performance result. It must be run through the manual 1/4/8-worker JMH workflow, and the raw JSON plus environment metadata must be retained before evaluating latency distributions or claiming an improvement.
