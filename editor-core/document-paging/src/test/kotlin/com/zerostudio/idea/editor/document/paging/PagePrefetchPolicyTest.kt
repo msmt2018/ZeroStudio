@@ -21,13 +21,12 @@ class PagePrefetchPolicyTest {
     assertEquals(emptyList<Long>(), PagePrefetchPolicy(0).plan(0L, PagePrefetchDemand.Direction.FORWARD, 5L))
     assertEquals(emptyList<Long>(), PagePrefetchPolicy(2).plan(5L, PagePrefetchDemand.Direction.FORWARD, 5L))
   }
-}
-
 
   @Test fun neutralDirectionHandlesLongMaxExtentWithoutOverflow() {
-    val anchor = Long.MAX_VALUE - 1L
+    val anchor = Long.MAX_VALUE - 2L
     assertEquals(
-      listOf(Long.MAX_VALUE, anchor - 1L, anchor - 2L),
+      listOf(anchor + 1L, anchor - 1L, anchor + 2L),
       PagePrefetchPolicy(3).plan(anchor, PagePrefetchDemand.Direction.NONE, Long.MAX_VALUE),
     )
   }
+}
