@@ -13,7 +13,6 @@ import com.zerostudio.idea.editor.api.layout.EditorLayoutSnapshot
 import com.zerostudio.idea.editor.api.layout.TextRunLayout
 import com.zerostudio.idea.editor.api.layout.VisualLineLayout
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -68,10 +67,12 @@ class EditorDrawFrameAssemblerTest {
 
   @Test
   fun rejectsVisibleSourcePayloadThatExceedsPerRunBoundBeforeReading() = runBlockingTest {
-    val snapshot = AsciiSnapshot("val")
+    val oversizedByteCount = EditorDrawFrameAssembler.MAX_TEXT_RUN_SOURCE_BYTES.toLong() + 1L
+    val snapshot = AsciiSnapshot("x".repeat(oversizedByteCount.toInt()))
     val oversized = layout(
       snapshot.version,
-      runRange = range(0, EditorDrawFrameAssembler.MAX_TEXT_RUN_SOURCE_BYTES.toLong() + 1L),
+      visibleRange = range(0, oversizedByteCount),
+      runRange = range(0, oversizedByteCount),
     )
     val failure = runCatching {
       assembler().assemble(snapshot, oversized, viewport(), generation = 1L)
@@ -87,15 +88,16 @@ class EditorDrawFrameAssemblerTest {
 
   private fun layout(
     version: DocumentVersion,
+    visibleRange: TextRange = range(0, 3),
     runRange: TextRange = range(0, 3),
   ) = EditorLayoutSnapshot(
     documentVersion = version,
-    visibleRange = range(0, 3),
+    visibleRange = visibleRange,
     visualLines = listOf(
       VisualLineLayout(
         logicalLine = 0L,
         fragmentIndex = 0,
-        documentRange = range(0, 3),
+        documentRange = visibleRange,
         topPx = 0f,
         bottomPx = 24f,
         baselinePx = 18f,
