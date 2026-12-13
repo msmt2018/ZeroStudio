@@ -52,13 +52,18 @@ fun ActionBadge(
         }
     }
 
+    val accessibleLabel = contentDescription ?: when (style) {
+        ActionBadgeStyle.LABEL -> text!!
+        ActionBadgeStyle.COUNT -> count.toString() + " notifications"
+        ActionBadgeStyle.DOT -> "Notification"
+    }
     val palette = feedbackColors ?: actionFeedbackColors()
     val containerColor = status?.let(palette::containerColorFor) ?: BadgeDefaults.containerColor
     val contentColor = status?.let(palette::colorFor) ?: BadgeDefaults.contentColor
 
     Badge(
         modifier = modifier.semantics {
-            this.contentDescription = contentDescription ?: text ?: "Notification"
+            this.contentDescription = accessibleLabel
         },
         containerColor = containerColor,
         contentColor = contentColor,
