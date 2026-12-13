@@ -13,6 +13,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.yield
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** Verifies the O(1) owner-scope partition index across topics and matching modes. */
@@ -48,13 +49,13 @@ public class InMemoryEventBusScopeIndexTest {
       descendants.cancelAndJoin()
       awaitCondition { bus.activePartitionCount(ownerId) == 0 }
       assertEquals(1, bus.activePartitionCount(otherId))
-      assertEquals(0, bus.activePartitionCount)
+      assertEquals(1, bus.activePartitionCount)
 
       otherScope.cancelAndJoin()
       awaitCondition { bus.activePartitionCount == 0 }
       assertEquals(0, bus.activePartitionCount(otherId))
-      assertTrueRelease(bus, ownerId)
-      assertTrueRelease(bus, otherId)
+      assertTrue(bus.releaseScope(ownerId))
+      assertTrue(bus.releaseScope(otherId))
     } finally {
       exact.cancelAndJoin()
       descendants.cancelAndJoin()
@@ -67,10 +68,6 @@ public class InMemoryEventBusScopeIndexTest {
     withTimeout(TIMEOUT_MILLIS) {
       while (!condition()) yield()
     }
-  }
-
-  private fun assertTrueRelease(bus: InMemoryEventBus, scopeId: ScopeId) {
-    check(bus.releaseScope(scopeId)) { "Scope $scopeId should be reclaimable after partition teardown" }
   }
 
   private companion object {
