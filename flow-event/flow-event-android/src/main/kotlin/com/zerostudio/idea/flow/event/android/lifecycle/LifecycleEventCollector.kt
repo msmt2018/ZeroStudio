@@ -2,6 +2,7 @@ package com.zerostudio.idea.flow.event.android.lifecycle
 
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.repeatOnLifecycle
+import com.zerostudio.idea.flow.event.android.requireValidMinActiveState
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.collect
 
@@ -16,9 +17,7 @@ public suspend fun <T> Flow<T>.collectWhileAtLeast(
   minActiveState: Lifecycle.State = Lifecycle.State.STARTED,
   collector: suspend (T) -> Unit,
 ) {
-  require(minActiveState != Lifecycle.State.DESTROYED) {
-    "DESTROYED is not a valid minimum active state"
-  }
+  minActiveState.requireValidMinActiveState()
   lifecycle.repeatOnLifecycle(minActiveState) {
     this@collectWhileAtLeast.collect(collector)
   }
