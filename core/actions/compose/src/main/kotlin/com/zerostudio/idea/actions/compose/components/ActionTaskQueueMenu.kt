@@ -186,10 +186,13 @@ fun ActionTaskQueueMenu(
                                     }
                                 }
                             } else null,
-                            enabled = onOpenTask != null,
+                            enabled = onOpenTask != null ||
+                                (task.status.isQueueActive() && onCancelTask != null),
                             onClick = {
-                                onOpenTask?.invoke(task.taskId)
-                                onExpandedChange(false)
+                                if (onOpenTask != null) {
+                                    onOpenTask(task.taskId)
+                                    onExpandedChange(false)
+                                }
                             },
                         )
                     }
