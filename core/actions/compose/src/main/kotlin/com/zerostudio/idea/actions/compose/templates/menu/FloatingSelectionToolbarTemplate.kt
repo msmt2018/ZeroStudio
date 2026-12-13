@@ -2,6 +2,7 @@ package com.zerostudio.idea.actions.compose.templates.menu
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -10,7 +11,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.offset
 import com.zerostudio.idea.actions.compose.ActionIconContent
 import com.zerostudio.idea.actions.compose.components.ActionSelectionToolbar
 import com.zerostudio.idea.actions.core.tree.ActionTreeSnapshot
