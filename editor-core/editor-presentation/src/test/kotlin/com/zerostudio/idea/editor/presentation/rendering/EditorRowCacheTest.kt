@@ -114,6 +114,47 @@ class EditorRowCacheTest {
   }
 
 
+  @Test fun sparePoolIsBoundedAndExcessHandlesAreReleased() {
+    val released = ArrayList<Int>()
+    var next = 0
+    val cache = EditorRowCache(
+      capacity = { 2 },
+      create = { ++next },
+      release = { released.add(it) },
+    )
+    cache.entryFor(0L, 0L..2L)
+    cache.entryFor(1L, 0L..2L)
+    cache.entryFor(2L, 0L..2L)
+
+    cache.onEdited(firstRow = 0L, lastRowBefore = 2L, lastRowAfter = -1L)
+
+    assertEquals(0, cache.assignedRowCount)
+    assertEquals(2, cache.size)
+    assertEquals(1, released.size)
+    assertTrue(released.single() in 1..3)
+  }
+
+  @Test fun editOverflowIsPreflightedBeforeAnyCachedStateChanges() {
+    val cache = cache()
+    val first = cache.entryFor(Long.MAX_VALUE - 1L, (Long.MAX_VALUE - 1L)..Long.MAX_VALUE)
+    val second = cache.entryFor(Long.MAX_VALUE, (Long.MAX_VALUE - 1L)..Long.MAX_VALUE)
+    cache.recorded(first, styled = true)
+    cache.recorded(second, styled = true)
+
+    assertThrows(ArithmeticException::class.java) {
+      cache.onEdited(
+        firstRow = Long.MAX_VALUE - 1L,
+        lastRowBefore = Long.MAX_VALUE - 1L,
+        lastRowAfter = Long.MAX_VALUE,
+      )
+    }
+
+    assertEquals(EditorRowCache.State.CURRENT, first.state)
+    assertEquals(EditorRowCache.State.CURRENT, second.state)
+    assertSame(first, cache.peek(Long.MAX_VALUE - 1L))
+    assertSame(second, cache.peek(Long.MAX_VALUE))
+  }
+
   @Test fun longLogicalRowsAreNotTruncatedToIntAndOverflowDoesNotPartiallyShift() {
     val cache = cache()
     val largeRow = 3_000_000_000L

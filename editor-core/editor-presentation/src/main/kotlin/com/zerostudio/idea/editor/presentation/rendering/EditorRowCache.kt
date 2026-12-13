@@ -157,16 +157,26 @@ class EditorRowCache<N>(
     val spareCapacity = capacity()
     require(spareCapacity > 0) { "Row recording capacity must be positive" }
     val delta = Math.subtractExact(lastRowAfter, lastRowBefore)
+    val edited = ArrayList<Entry<N>>()
     val below = ArrayList<Pair<Entry<N>, Long>>()
     val released = ArrayList<Entry<N>>()
+    val resultingRows = HashSet<Long>(byRow.size)
 
+    // Preflight every resulting row key and every arithmetic operation before changing state.
     byRow.values.forEach { entry ->
       val row = checkNotNull(entry.row)
       when {
-        row < firstRow -> Unit
-        row <= lastRowBefore && row <= lastRowAfter -> markTextChanged(entry)
+        row < firstRow -> check(resultingRows.add(row)) { "Duplicate cached row $row" }
+        row <= lastRowBefore && row <= lastRowAfter -> {
+          edited += entry
+          check(resultingRows.add(row)) { "Edit produced duplicate cached row $row" }
+        }
         row <= lastRowBefore -> released += entry
-        else -> below += entry to Math.addExact(row, delta)
+        else -> {
+          val shiftedRow = Math.addExact(row, delta)
+          check(resultingRows.add(shiftedRow)) { "Edit produced duplicate cached row $shiftedRow" }
+          below += entry to shiftedRow
+        }
       }
     }
 
@@ -176,6 +186,8 @@ class EditorRowCache<N>(
       first..last
     }
 
+    // All validation succeeded; the following section applies the edit atomically to cache state.
+    edited.forEach(::markTextChanged)
     released.forEach { entry ->
       byRow.remove(checkNotNull(entry.row))
       entry.row = null
