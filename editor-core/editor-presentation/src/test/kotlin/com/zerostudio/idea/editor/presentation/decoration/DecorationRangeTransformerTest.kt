@@ -16,8 +16,7 @@ class DecorationRangeTransformerTest {
   private fun batch() = DecorationBatch(id, DocumentVersion(1), "syntax", 0, listOf(
     EditorDecoration("before", DecorationKind.SEMANTIC, range(1, 3), DocumentVersion(1)),
     EditorDecoration("after", DecorationKind.SEMANTIC, range(20, 25), DocumentVersion(1)),
-    EditorDecoration("touched", DecorationKind.SEMANTIC, range(8, 12), DocumentVersion(1)),
-  ))
+    EditorDecoration("touched", DecorationKind.SEMANTIC, range(8, 12), DocumentVersion(1))))
 
   @Test fun shiftsOnlyDecorationsAfterCommittedInsertAndDropsTouchedRanges() {
     val edits = DecorationEditBatch(id, DocumentVersion(1), DocumentVersion(2),
@@ -34,6 +33,17 @@ class DecorationRangeTransformerTest {
       listOf(DecorationEditMapping(range(10, 15), range(10, 12))))
     val result = DecorationRangeTransformer().transform(batch(), edits)!!
     assertEquals(range(17, 22), result.decorations.first { it.id == "after" }.range)
+  }
+
+  @Test fun rejectsMultipleInsertionsAtOneAmbiguousOffset() {
+    try {
+      DecorationEditBatch(id, DocumentVersion(1), DocumentVersion(2), listOf(
+        DecorationEditMapping(range(5, 5), range(5, 6)),
+        DecorationEditMapping(range(5, 5), range(6, 7))))
+      throw AssertionError("Expected ambiguous insertion mappings to be rejected")
+    } catch (_: IllegalArgumentException) {
+      // Expected.
+    }
   }
 
   @Test fun invalidatesPartialShardWhenEditTouchesItsComputedScope() {
