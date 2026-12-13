@@ -5,35 +5,39 @@ import com.zerostudio.idea.editor.api.document.DocumentChangeSubscription
 import com.zerostudio.idea.editor.api.document.EditResult
 import com.zerostudio.idea.editor.api.document.EditorDocument
 import com.zerostudio.idea.editor.api.model.DocumentVersion
+import com.zerostudio.idea.editor.presentation.layout.EditorViewportLayoutCoordinator
 
 /**
  * Connects the authoritative document commit stream to one attached rendering session.
  *
  * EditorDocument listeners are invoked only after a successful commit and outside the
- * document mutation lock. This binding therefore invalidates the renderer from committed
- * facts, never from an edit request or a speculative UI action. The renderer deliberately
- * escalates byte ranges to a full-frame invalidation: converting document ranges to pixel
- * rectangles requires the current layout snapshot and belongs to the viewport coordinator.
+ * document mutation lock. This binding invalidates from committed facts, never from an edit
+ * request or speculative UI action. Byte ranges are escalated to frame invalidation here;
+ * when a viewport coordinator is supplied, it also computes whether existing visible layout
+ * geometry can be safely reused for the committed version.
  *
  * Registration is race-safe. A commit delivered between listener registration and the
- * initial version read is coalesced and compared with that baseline, so no committed change
- * can be lost and no already-included change causes a redundant invalidation.
+ * baseline version read is retained as a complete receipt and processed after the baseline is
+ * installed. If multiple commits raced registration, a version gap is detected by the viewport
+ * coordinator and incremental geometry reuse is rejected conservatively.
  *
  * The binding owns only its DocumentChangeSubscription. It does not own the document,
- * render pipeline, session, coroutine scope, or host lifecycle.
+ * render pipeline, session, viewport coordinator, coroutine scope, or host lifecycle.
  */
 class EditorDocumentRenderBinding private constructor(
   private val document: EditorDocument,
   private val pipeline: EditorRenderFramePipeline,
   private val session: EditorRenderSession,
   private val onFailure: (Exception) -> Unit,
+  private val viewportLayoutCoordinator: EditorViewportLayoutCoordinator?,
+  private val onLayoutInvalidation: (EditorViewportLayoutCoordinator.Decision) -> Unit,
 ) : AutoCloseable {
   private val lock = Any()
   private var subscription: DocumentChangeSubscription? = null
   private var initialized = false
   private var closed = false
   private var lastObservedVersion: DocumentVersion? = null
-  private var pendingVersion: DocumentVersion? = null
+  private var pendingChange: EditResult? = null
 
   /** Latest committed document version observed by this binding, when initialized. */
   val observedVersion: DocumentVersion?
@@ -42,6 +46,13 @@ class EditorDocumentRenderBinding private constructor(
   private fun start() {
     require(document.id == session.documentId) {
       "Document and render session identities must match"
+    }
+    require(
+      viewportLayoutCoordinator == null ||
+        viewportLayoutCoordinator.snapshot().documentVersion == null ||
+        viewportLayoutCoordinator.snapshot().documentVersion == document.version,
+    ) {
+      "Viewport layout coordinator must target the same document version at binding time"
     }
 
     val registered = document.addChangeListener(
@@ -61,23 +72,18 @@ class EditorDocumentRenderBinding private constructor(
     }
 
     try {
-      // Read after registration. A concurrent callback is held in pendingVersion until
-      // this baseline is installed, then compared against the captured version.
+      // Read after registration. A concurrent callback is retained until this baseline is
+      // installed, then replayed as a complete commit receipt rather than just a version.
       val baseline = document.version
-      val invalidate = synchronized(lock) {
+      val pending = synchronized(lock) {
         if (closed) return
         lastObservedVersion = baseline
         initialized = true
-        val pending = pendingVersion
-        pendingVersion = null
-        if (pending != null && pending.value > baseline.value) {
-          lastObservedVersion = pending
-          true
-        } else {
-          false
-        }
+        pendingChange.also { pendingChange = null }
+          ?.takeIf { it.newVersion.value > baseline.value }
       }
-      if (invalidate) invalidateCurrentSession()
+      viewportLayoutCoordinator?.advanceBaseline(baseline)
+      pending?.let(::processAcceptedChange)
     } catch (failure: Exception) {
       close()
       throw failure
@@ -94,13 +100,13 @@ class EditorDocumentRenderBinding private constructor(
       return
     }
 
-    val shouldInvalidate = synchronized(lock) {
+    val accepted = synchronized(lock) {
       if (closed) {
         false
       } else if (!initialized) {
-        val pending = pendingVersion
-        if (pending == null || change.newVersion.value > pending.value) {
-          pendingVersion = change.newVersion
+        val pending = pendingChange
+        if (pending == null || change.newVersion.value > pending.newVersion.value) {
+          pendingChange = change
         }
         false
       } else {
@@ -114,7 +120,19 @@ class EditorDocumentRenderBinding private constructor(
       }
     }
 
-    if (shouldInvalidate) invalidateCurrentSession()
+    if (accepted) processAcceptedChange(change)
+  }
+
+  private fun processAcceptedChange(change: EditResult) {
+    val coordinator = viewportLayoutCoordinator
+    if (coordinator != null) {
+      try {
+        coordinator.onDocumentChanged(change)?.let(onLayoutInvalidation)
+      } catch (failure: Exception) {
+        reportFailure(failure)
+      }
+    }
+    invalidateCurrentSession()
   }
 
   private fun invalidateCurrentSession() {
@@ -126,7 +144,11 @@ class EditorDocumentRenderBinding private constructor(
   }
 
   private fun reportFailure(failure: Exception) {
-    onFailure(failure)
+    try {
+      onFailure(failure)
+    } catch (reportingFailure: Exception) {
+      if (reportingFailure !== failure) failure.addSuppressed(reportingFailure)
+    }
   }
 
   /**
@@ -139,7 +161,7 @@ class EditorDocumentRenderBinding private constructor(
     val registered = synchronized(lock) {
       if (closed) return
       closed = true
-      pendingVersion = null
+      pendingChange = null
       subscription.also { subscription = null }
     }
     registered?.close()
@@ -149,14 +171,27 @@ class EditorDocumentRenderBinding private constructor(
     /**
      * Registers a binding for [session]. The document must be the exact document attached
      * to the session; callers should close the returned binding before detaching the session.
+     *
+     * When [viewportLayoutCoordinator] is supplied, committed receipts also produce a
+     * version-aware layout invalidation decision. The callback executes on the document
+     * listener thread and must not perform layout or drawing.
      */
     fun bind(
       document: EditorDocument,
       pipeline: EditorRenderFramePipeline,
       session: EditorRenderSession,
       onFailure: (Exception) -> Unit = {},
+      viewportLayoutCoordinator: EditorViewportLayoutCoordinator? = null,
+      onLayoutInvalidation: (EditorViewportLayoutCoordinator.Decision) -> Unit = {},
     ): EditorDocumentRenderBinding {
-      val binding = EditorDocumentRenderBinding(document, pipeline, session, onFailure)
+      val binding = EditorDocumentRenderBinding(
+        document = document,
+        pipeline = pipeline,
+        session = session,
+        onFailure = onFailure,
+        viewportLayoutCoordinator = viewportLayoutCoordinator,
+        onLayoutInvalidation = onLayoutInvalidation,
+      )
       binding.start()
       return binding
     }
