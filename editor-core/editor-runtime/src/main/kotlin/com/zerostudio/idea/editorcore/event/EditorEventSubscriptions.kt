@@ -134,6 +134,26 @@ fun EditorEventHub.subscribeTextEvents(
   }
 }
 
+/** Managed coarse document-commit subscription for consumers that do not need transaction deltas. */
+fun EditorEventHub.subscribeDocumentChanges(
+  documentId: DocumentId,
+  options: SubscriptionOptions,
+  handler: suspend (EditorDomainEvent.DocumentChanged, EventMetadata) -> Unit,
+): SubscriptionHandle = subscribe(EditorEventScopes.document(documentId), options) { envelope ->
+  val event = envelope.payload
+  if (event is EditorDomainEvent.DocumentChanged) handler(event, envelope.metadata)
+}
+
+/** Managed editor-session lifecycle subscription for one logical document. */
+fun EditorEventHub.subscribeSessionLifecycleEvents(
+  documentId: DocumentId,
+  options: SubscriptionOptions,
+  handler: suspend (EditorDomainEvent.SessionLifecycle, EventMetadata) -> Unit,
+): SubscriptionHandle = subscribe(EditorEventScopes.document(documentId), options) { envelope ->
+  val event = envelope.payload
+  if (event is EditorDomainEvent.SessionLifecycle) handler(event, envelope.metadata)
+}
+
 /**
  * Managed workspace file subscription. The handler receives the original event metadata and
  * only EditorFileEvent payloads; unrelated editor-domain events are ignored.
