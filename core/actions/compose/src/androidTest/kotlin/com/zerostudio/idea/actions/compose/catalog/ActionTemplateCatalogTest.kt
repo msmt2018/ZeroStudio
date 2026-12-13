@@ -17,10 +17,15 @@ class ActionTemplateCatalogTest {
     fun standardCatalogContainsTheCompleteDocumentedTemplateSet() {
         val catalog = ActionTemplateCatalog.standard()
 
-        assertEquals(41, catalog.size)
+        assertEquals(42, catalog.size)
         assertNotNull(catalog.find(ActionTemplateId("menu.dropdown.standard")))
         assertNotNull(catalog.find(ActionTemplateId("menu.dropdown.iconText")))
         assertNotNull(catalog.find(ActionTemplateId("menu.dropdown.radio")))
+        val aggregateSummary = catalog.find(ActionTemplateId("view.task.aggregate-summary"))!!
+        assertEquals(ActionTemplateStatus.IMPLEMENTED, aggregateSummary.status)
+        assertTrue(aggregateSummary.sourcePaths.any { it.endsWith("/ActionTaskAggregateSummary.kt") })
+        assertTrue(aggregateSummary.sourcePaths.any { it.endsWith("/TaskAggregateSummaryTemplate.kt") })
+        assertTrue(aggregateSummary.testPaths.single().endsWith("/TaskAggregateSummaryTemplateTest.kt"))
         val taskQueue = catalog.find(ActionTemplateId("menu.task.queue"))!!
         assertEquals(ActionTemplateStatus.IMPLEMENTED, taskQueue.status)
         assertTrue(taskQueue.sourcePaths.any { it.endsWith("/ActionTaskQueueMenu.kt") })
