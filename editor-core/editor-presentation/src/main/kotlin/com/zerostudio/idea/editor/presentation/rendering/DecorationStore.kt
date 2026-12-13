@@ -91,8 +91,39 @@ class DecorationStoreSnapshot internal constructor(
   val sources: List<DecorationSourceState> =
     Collections.unmodifiableList(ArrayList(sources))
   val entries: List<DecorationEntry> = Collections.unmodifiableList(
-    this.sources.flatMap { it.entries },
+    this.sources.flatMap { it.entries }.sortedWith(DecorationMerger.ENTRY_ORDER),
   )
+  private val prefixMaximumEnd = LongArray(entries.size).also { prefix ->
+    var maximum = -1L
+    entries.forEachIndexed { index, entry ->
+      maximum = maxOf(maximum, entry.decoration.range.end.byteOffset)
+      prefix[index] = maximum
+    }
+  }
+
+  /** First possible interval candidate; prefix maxima keep long spanning ranges discoverable. */
+  internal fun firstCandidateIndex(visibleStart: Long): Int {
+    var low = 0
+    var high = prefixMaximumEnd.size
+    while (low < high) {
+      val middle = (low + high) ushr 1
+      if (prefixMaximumEnd[middle] >= visibleStart) high = middle else low = middle + 1
+    }
+    return low
+  }
+
+  /** Exclusive upper bound by start offset; empty viewports include entries starting at the point. */
+  internal fun endCandidateIndex(visibleEnd: Long, includeEqualStart: Boolean): Int {
+    var low = 0
+    var high = entries.size
+    while (low < high) {
+      val middle = (low + high) ushr 1
+      val start = entries[middle].decoration.range.start.byteOffset
+      val beyond = if (includeEqualStart) start > visibleEnd else start >= visibleEnd
+      if (beyond) high = middle else low = middle + 1
+    }
+    return low
+  }
 }
 
 enum class DecorationStoreUpdate {
@@ -159,10 +190,13 @@ class DecorationStore(
         intersects(it.decoration.range, snapshot.computedRange)
       } + incoming
     }
+    require(nextEntries.map { it.decoration.id }.toSet().size == nextEntries.size) {
+      "Decoration ids must remain unique within one provider source"
+    }
     val aggregateCount = sources.asSequence()
       .filterNot { it.key == snapshot.sourceId }
-      .sumOf { it.value.entries.size } + nextEntries.size
-    require(aggregateCount <= maxDecorations) {
+      .sumOf { it.value.entries.size.toLong() } + nextEntries.size.toLong()
+    require(aggregateCount <= maxDecorations.toLong()) {
       "Aggregate decoration capacity exceeded: $aggregateCount > $maxDecorations"
     }
 
