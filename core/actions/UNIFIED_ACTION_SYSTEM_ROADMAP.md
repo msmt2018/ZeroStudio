@@ -980,3 +980,26 @@ The latest source batch has not yet completed exact-head CI. Do not mark Compose
 - **验收方向**：以实际页面复用、Action 状态语义、稳定交互、无障碍、键盘/鼠标/触控、RTL/fontScale 和窗口适配为准，不以控件覆盖数量或自动发现率为指标。
 
 该修订不改变现有 Actions Core/Registry/Execution/Tree 契约，也不影响已实现的 Material 3 组件；只取消超出当前产品目标的通用 Widget 自动发现与编辑平台规划。
+
+
+## Phase 7 continuation — Notification Center and message collection (PR #632, 2026-12-14)
+
+### Production implementation
+
+- Add `ActionNotificationEntry`, a UI projection with a stable host ID, immutable `ActionMessage`, optional title and host-published unread flag. The Core `ActionMessage` model is unchanged.
+- Add `ActionNotificationCenter` with STACKED/CARD, COMPACT, BANNER and INLINE message treatments; host order is preserved and unread count is derived only from the supplied snapshot.
+- Add bounded collapsed presentation (`maxVisibleItems` 1–100), mandatory host-controlled Show More / Show Less behavior when overflow exists, ID-based dismiss intents and a per-entry Composable action slot.
+- Add canonical `NotificationCenterTemplate` / `view.message.center` and explicit component/template Catalog registration.
+- Add component/template instrumentation sources for ordering, unread semantics, expansion, dismissal, action slots, custom feedback palette and empty state.
+- Correct the existing template catalog test accounting: the prior 42 registered entries were all IMPLEMENTED, but one assertion still expected 41. The new canonical count is 43 total / 43 implemented / 0 planned.
+
+### Ownership and safety boundaries
+
+- Notification ordering, deduplication, read/unread mutation, persistence, retention, timeout, navigation and Action execution remain host-owned.
+- Dismissal emits the stable entry ID and does not mutate or remove the notification inside the renderer.
+- The host must publish unique IDs and provide an expansion callback whenever the collection exceeds the visible limit.
+- Severity presentation reuses the shared feedback palette. A notification's severity is not a substitute for authoritative task or Action execution state.
+
+### Validation status
+
+The implementation and instrumentation source files are registered on the existing `feat/unified-actions-production` branch / PR #632. Exact-head Actions Core Validation has not yet been observed for this batch; Compose compilation and instrumentation-source compilation are not claimed. Device execution, RTL, fontScale, TalkBack and adaptive-window validation remain outstanding. Phase 7 remains open; Phase 8 Feature Migration and Phase 9 Legacy Retirement remain frozen.
