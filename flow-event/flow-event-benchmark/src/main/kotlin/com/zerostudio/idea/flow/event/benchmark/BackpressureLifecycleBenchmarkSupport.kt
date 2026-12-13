@@ -111,7 +111,7 @@ public class BackpressureLifecycleBenchmarkSupport {
               // A probe accepted before the blocked publisher acquires the mutex is a real
               // admitted event and must be included in the receipt-drain assertion.
               expectedReceiptCount++
-              probeEventId--
+              probeEventId++
             }
             DeliveryResult.Rejected(RejectionReason.PUBLISH_IN_PROGRESS) -> break
             DeliveryResult.Rejected(RejectionReason.BUFFER_FULL) -> yield()
