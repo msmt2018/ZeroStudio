@@ -1287,3 +1287,19 @@ No legacy Actions migration, compatibility adapter or legacy deletion was perfor
 **Behavioral contract:** the aggregate is a pure projection of immutable task snapshots. The summary does not subscribe to task owners or issue cancel/clear/open commands. A terminal failure can have 100% completed-work progress while its aggregate status remains ERROR. Unknown progress from any running task remains indeterminate. In TaskProgressPanel, owner filtering defines the aggregate scope; hiding terminal cards does not rewrite the aggregate's denominator or outcomes.
 
 Source/test registration is present; exact-head CI, Android device instrumentation, RTL/fontScale/TalkBack and visual verification remain pending. Phase 7 is not accepted. Phase 8/9 migration and legacy retirement remain frozen.
+
+
+## 1.39 Notification Center — message collection surface (PR #632 continuation)
+
+| File | Responsibility | Status |
+|---|---|---|
+| `compose/.../components/ActionNotificationCenter.kt` | Host-ordered notification collection; stable IDs; STACKED/COMPACT/BANNER/INLINE presentation; unread count; bounded expansion; explicit per-ID dismiss and per-entry action slots; no persistence/timer/read-state ownership | Added; exact-head CI pending |
+| `compose/.../templates/state/NotificationCenterTemplate.kt` | Canonical `view.message.center` wrapper over the shared notification renderer | Added; exact-head CI pending |
+| `compose/src/androidTest/.../ActionNotificationCenterTest.kt` | Host ordering, unread semantics, bounded expand/collapse, stable-ID dismissal, style/palette/action slot and empty state | Added; exact-head CI pending |
+| `compose/src/androidTest/.../templates/state/NotificationCenterTemplateTest.kt` | Canonical template projection, host-controlled expansion/dismissal and per-entry action slot | Added; exact-head CI pending |
+| `catalog/ActionComponentCatalog.kt` / `ActionTemplateCatalog.kt` | Registers `action.notification-center` and `view.message.center` with exact production/test paths | Updated |
+| Catalog instrumentation tests | Assert component/template identity, source/test paths and the corrected 43-template total | Updated |
+
+**Ownership:** The host owns notification ordering, immutable snapshot publication, unread-state mutation, persistence, retention, timeout policy, navigation and all action execution. The renderer never mutates the input collection or treats dismiss as local removal. A stable unique ID is required for every visible entry. A collection exceeding `maxVisibleItems` must provide the host expansion callback; no entries are silently made unreachable.
+
+**Catalog correction:** The live template definition/source map contained 42 implemented IDs, while `ActionTemplateCatalogTest` still asserted 41 implemented entries. This batch corrects the baseline assertion and promotes `view.message.center`, yielding 43 total / 43 implemented / 0 planned. This is source/test registration, not CI_VERIFIED or device acceptance.
