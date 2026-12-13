@@ -17,6 +17,7 @@ import com.zerostudio.idea.actions.compose.components.ActionNotificationCenterSt
 import com.zerostudio.idea.actions.compose.components.ActionNotificationEntry
 import com.zerostudio.idea.actions.core.result.ActionMessage
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -113,6 +114,17 @@ class ActionNotificationCenterTest {
         composeRule.onNodeWithText("Open notification").performClick()
         composeRule.runOnIdle { assertEquals("build", actionId) }
 
+    }
+
+    @Test
+    fun notificationEntryRequiresStableIdentityAndNonblankTitle() {
+        val message = ActionMessage("Build completed", ActionMessage.Severity.SUCCESS)
+        assertThrows(IllegalArgumentException::class.java) {
+            ActionNotificationEntry("", message)
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            ActionNotificationEntry("build", message, title = " ")
+        }
     }
 
     @Test
