@@ -769,5 +769,5 @@ main Run #3492 的 Build job 在系统依赖安装阶段因 Microsoft Ubuntu apt
 - 扩展既有 instrumentation source，通过模板入口验证搜索和本地化搜索标签；Catalog 登记正式 source/test paths。
 - 模板目录累计 41 项：22 implemented / 19 planned。该状态只代表生产入口和测试源码已登记，不代表 CI_VERIFIED 或设备测试通过。
 - 当前 Actions Core Validation 的新 HEAD run 尚未完成；在取得该提交对应的 Core JVM、Compose Renderer 和 Android Test Kotlin 编译结果前，不得宣称本批通过。
-- 当前 Palette renderer 尚需继续完成分组标题、键盘方向导航/Enter/Escape、快捷键展示及 RTL/TalkBack/窗口尺寸验证；这些验收项未完成前，不将 Command Palette 视为 Phase 7 全面验收。
+- 当前 Palette renderer 已完成分组标题、键盘方向导航/Enter/Escape、快捷键展示和选中项滚动；RTL/TalkBack/fontScale/窗口尺寸、焦点恢复及设备 UI 验证仍未完成，不将 Command Palette 视为 Phase 7 全面验收。
 - Phase 8/9 继续冻结，不迁移旧 Actions 调用方，不添加兼容 Adapter/Facade。
