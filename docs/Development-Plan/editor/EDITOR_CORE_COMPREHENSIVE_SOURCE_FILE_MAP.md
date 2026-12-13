@@ -626,23 +626,18 @@ main 只有 AndroidManifest、README、build.gradle.kts；editor-api 有 viewpor
 - ViewportStateRestorer.kt [NEW]：per-document scroll/fold restore。
 - 测试：VisibleRangeCalculatorTest、ScrollAnchorTest、FoldRegionControllerTest、ViewportPrefetchPlannerTest、MinimapViewportMapperTest。
 
-## 25. editor-rendering
+## 25. editor-rendering（已合并至 :editor-core:editor-presentation）
 
 ### 当前状态
-main 只有 AndroidManifest、README、build.gradle.kts；editor-api 没有具体 Compose drawing API。
+原 `editor-rendering` 是来源职责，不是当前独立 Gradle project。main 已将 layout、viewport、rendering、decoration 统一收敛至 `:editor-core:editor-presentation`。不得重新创建重复的 `:editor-core:editor-renderer` project；渲染实现包为 `com.zerostudio.idea.editor.presentation.rendering`。
 
-### 目标生产文件
-- EditorDrawModel.kt [NEW]：bounded immutable draw frame。
-- EditorTextRenderer.kt [NEW]：text glyph runs and syntax/semantic styles。
-- EditorGutterRenderer.kt [NEW]：line numbers, relative numbers, markers and fold controls。
-- EditorSelectionRenderer.kt [NEW]：selection/rectangular/multi-caret drawing。
-- EditorDecorationRenderer.kt [NEW]：diagnostics/search/diff/breakpoint/inline decorations。
-- EditorWhitespaceRenderer.kt [NEW]：spaces/tabs/line endings/indent guides。
-- EditorMinimapRenderer.kt [NEW]：sampled minimap, not full-file layout。
-- EditorErrorStripeRenderer.kt [NEW]：diagnostic/search/diff marker summary。
-- EditorInlineWidgetRenderer.kt [NEW]：inlay hints/code lens/inline completion slots。
-- EditorDrawScheduler.kt [NEW]：dirty-region batching, frame scheduling and cancellation。
-- 测试：EditorDrawModelTest、EditorRendererSnapshotTest、EditorMinimapSamplingTest；Compose screenshot/instrumented tests。
+生产绘制层已具备不可变有界 draw frame、Compose TextMeasurer glyph renderer、gutter、selection/caret、decoration、whitespace、error stripe、inline widget、minimap、draw invalidation scheduler 和有界文本/字体度量缓存。最新新增的 DocumentSnapshot → draw frame 装配及 Compose surface 入口，详见 A6 的 Rendering 源码清单。
+
+### 当前生产职责与剩余门槛
+- Frame assembly：按版本固定的 DocumentSnapshot + EditorLayoutSnapshot 生成可绘制帧；每个可见 visual-line range 一次有界读取；UTF-8 scalar 边界映射；禁止全文件读取。
+- Compose surface：主文本 surface 与可选 minimap surface 分开组合；绘制阶段不做 I/O、解析、坐标转换或状态变更。
+- Renderer：只消费已解析的 bounded immutable geometry；不拥有 Piece Tree、不解析语法、不将 byte offset 映射为像素。
+- Tests：JVM assembler Unicode/range/budget/version tests；Android Compose Canvas instrumentation；设备执行、帧时间/分配量/内存基线仍需实测。
 
 ## 26. editor-ui → editor-core integration
 
@@ -788,6 +783,10 @@ Rendering — production source on main (SOURCE / TEST SOURCE; runtime verificat
 - SOURCE BASIS: `docs/Development-Plan/editor/core/piecetable/src/main/java/x/github/module/piecetable/pieceTreeTextBufferBuilder.kt` documents the upstream builder's bounded 64 KiB chunking and carry of trailing CR / high-surrogate code units across input chunk boundaries. `editor-core/document-engine/.../PieceTreeDocumentSnapshot.kt` exposes the production `DocumentSnapshot.readBounded` UTF-8-byte-range contract over immutable Piece Tree snapshots. Renderer layout must consume these bounded snapshot windows; it must not clone Piece Tree or materialize full-document strings.
 - BUILD CONFIG: `editor-core/editor-presentation/build.gradle.kts` — enables the Kotlin Compose compiler plugin and Android Compose test runner; declares `ui-test-junit4`/manifest test dependencies. `.github/workflows/editor-core-validation.yml` compiles `:editor-core:editor-presentation:compileDebugAndroidTestKotlin`; no device execution is implied.
 - EXISTING: `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorDrawModel.kt` — immutable, version-bound visible frame; bounded visible line/run/marker/selection/caret/decoration payload, including 64K frame text runs, 16K gutter markers and 2 Mi UTF-16 text payload; defensive collection snapshots; document range and viewport geometry; rejects stale decoration versions.
+- EXISTING: `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorDrawFrameAssembler.kt` — assembles a draw frame from a version-matched `DocumentSnapshot` and `EditorLayoutSnapshot`; reads each visible visual-line range once, caps each line at 64 KiB and the frame at 4 MiB, maps run byte ranges through scalar-safe UTF-8 boundary indexes, rejects stale/incomplete/mismatched windows and never closes the caller's snapshot.
+- EXISTING: `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorRenderSurface.kt` — native Compose Canvas entry points for the main editor surface and separately optional minimap; remembers TextMeasurer/renderers and clears bounded text/font caches on surface disposal; no document I/O in draw.
+- TEST SOURCE: `editor-core/editor-presentation/src/test/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorDrawFrameAssemblerTest.kt` — one read per visual line, Unicode supplementary scalar slicing, style resolution, overlay versioning, stale snapshot, incomplete read, scalar-interior rejection and line-window budget.
+- INSTRUMENTATION SOURCE: `editor-core/editor-presentation/src/androidTest/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorRenderSurfaceComposeTest.kt` — verifies document/gutter background layers through a real Compose Canvas capture; source presence is not device execution evidence.
 - EXISTING: `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorTextRenderer.kt` — Compose TextMeasurer glyph rendering and deterministic surface compositor. Layer order: document background → selection/decor backgrounds → indent guides → gutter → glyphs → whitespace marks → decoration foreground → inline widgets → carets → error stripe. Minimap remains a separately composed optional surface.
 - EXISTING: `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorTextLayoutCache.kt` — renderer-local Compose `TextLayoutResult` LRU; key is TextMeasurer identity + visible run text + full TextStyle + width constraint; bounded to 2,048 entries / 512 Ki UTF-16 units; exposes hit/miss/eviction statistics and explicit clear.
 - EXISTING: `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorGutterRenderer.kt` — line numbers and breakpoint/execution/diagnostic/warning/bookmark marker rendering.
