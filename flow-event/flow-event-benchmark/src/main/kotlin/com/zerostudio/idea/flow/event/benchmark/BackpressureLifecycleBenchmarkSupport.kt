@@ -24,8 +24,9 @@ import kotlinx.coroutines.yield
 /**
  * Deterministic saturated-partition fixture for shutdown and backpressure latency benchmarks.
  *
- * The first event is held inside the collector, the second occupies the sole extra buffer slot,
- * and a third publisher is started undispatched until it suspends in the bus admission path.
+ * The first event is held inside the collector. Setup then fills all bounded in-flight capacity,
+ * accounting for both the SharedFlow extra buffer and the downstream rendezvous hand-off, before
+ * starting a publisher undispatched until it suspends in the bus admission path.
  * Each JMH invocation receives a fresh bus so samples cannot inherit queued work from prior runs.
  */
 public class BackpressureLifecycleBenchmarkSupport {
@@ -40,6 +41,7 @@ public class BackpressureLifecycleBenchmarkSupport {
   private lateinit var topic: EventTopic<BackpressureEvent>
   private lateinit var collectorJob: Job
   private lateinit var blockedPublisherJob: Job
+  private var expectedReceiptCount: Int = 0
 
   public fun setUp() {
     bus = InMemoryEventBus(BufferPolicy(capacity = 1))
@@ -62,10 +64,33 @@ public class BackpressureLifecycleBenchmarkSupport {
       firstHandlerEntered.await()
       publishSetupEvent(SECOND_EVENT_ID)
 
+      // The bus has a rendezvous hand-off between SharedFlow and the downstream collector.
+      // Therefore one event can be in that hand-off in addition to the configured SharedFlow
+      // extra buffer. Fill by observing BUFFER_FULL instead of assuming a fixed event count.
+      var nextEventId = BLOCKED_EVENT_ID
+      var admittedEventCount = 2
+      while (true) {
+        val admission = bus.tryPublish(
+          topic,
+          BackpressureEvent(nextEventId),
+          EventMetadata(source = SOURCE, scopeId = scopeId),
+        )
+        if (admission == DeliveryResult.Rejected(RejectionReason.BUFFER_FULL)) break
+        check(admission == DeliveryResult.Accepted(1)) {
+          "Expected bounded setup admission or BUFFER_FULL, received $admission"
+        }
+        admittedEventCount++
+        nextEventId++
+        check(admittedEventCount <= MAX_SETUP_EVENTS) {
+          "Backpressure setup exceeded the bounded in-flight event allowance"
+        }
+      }
+      expectedReceiptCount = admittedEventCount + 1
+
       // UNDISPATCHED guarantees the publisher reaches the actual suspended publish path before
       // setup returns; the lock-contention probe below verifies that state instead of sleeping.
       blockedPublisherJob = scope.launch(start = CoroutineStart.UNDISPATCHED) {
-        blockedPublisherResult.complete(publish(BLOCKED_EVENT_ID))
+        blockedPublisherResult.complete(publish(nextEventId))
       }
       check(
         bus.tryPublish(
@@ -87,7 +112,7 @@ public class BackpressureLifecycleBenchmarkSupport {
       "Expected blocked publish to be accepted after the consumer resumed, received $result"
     }
     withTimeout(OPERATION_TIMEOUT_MILLIS) {
-      while (receiptCount.get() != 3) yield()
+      while (receiptCount.get() != expectedReceiptCount) yield()
     }
     1
   }
@@ -142,7 +167,7 @@ public class BackpressureLifecycleBenchmarkSupport {
     const val FIRST_EVENT_ID = 1L
     const val SECOND_EVENT_ID = 2L
     const val BLOCKED_EVENT_ID = 3L
-    const val PROBE_EVENT_ID = 4L
+    const val MAX_SETUP_EVENTS = 8
     const val SETUP_TIMEOUT_MILLIS = 10_000L
     const val OPERATION_TIMEOUT_MILLIS = 10_000L
   }
