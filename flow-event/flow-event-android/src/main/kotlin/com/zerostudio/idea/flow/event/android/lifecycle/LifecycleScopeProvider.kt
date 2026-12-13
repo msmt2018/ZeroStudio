@@ -4,6 +4,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import com.zerostudio.idea.flow.event.android.requireValidMinActiveState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
@@ -26,9 +27,7 @@ public fun LifecycleOwner.launchWhileAtLeast(
   minActiveState: Lifecycle.State = Lifecycle.State.STARTED,
   block: suspend CoroutineScope.() -> Unit,
 ): LifecycleSubscription {
-  require(minActiveState != Lifecycle.State.DESTROYED) {
-    "DESTROYED is not a valid minimum active state"
-  }
+  minActiveState.requireValidMinActiveState()
   val job = lifecycleEventScope.launch {
     lifecycle.repeatOnLifecycle(minActiveState, block)
   }
