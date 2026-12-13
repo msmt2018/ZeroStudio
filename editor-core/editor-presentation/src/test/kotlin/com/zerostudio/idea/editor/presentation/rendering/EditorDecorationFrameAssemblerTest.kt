@@ -82,6 +82,38 @@ class EditorDecorationFrameAssemblerTest {
   }
 
   @Test
+  fun doesNotApproximateDecorationEndpointsMissingFromMeasuredCaretStops() {
+    val store = store(listOf(decoration("unresolvable", 1, 5)))
+    val layout = layout(
+      visibleRange = range(0, 6),
+      lines = listOf(
+        VisualLineLayout(
+          logicalLine = 0L,
+          fragmentIndex = 0,
+          documentRange = range(0, 6),
+          topPx = 0f,
+          bottomPx = 24f,
+          baselinePx = 18f,
+          caretStops = listOf(
+            TextCaretStopLayout(TextOffset(0), 48f, HitTestAffinity.AFTER),
+            TextCaretStopLayout(TextOffset(6), 108f, HitTestAffinity.BEFORE),
+          ),
+        ),
+      ),
+    )
+
+    val result = assembler().assemble(
+      documentId,
+      version,
+      layout,
+      viewport(),
+      store.snapshot(),
+    )
+
+    assertTrue(result.isEmpty())
+  }
+
+  @Test
   fun rejectsDecorationSnapshotFromAnotherDocumentOrVersion() {
     val layout = layout(range(0, 6), listOf(visualLine(0, 6, 0f, 24f, 48f, 108f)))
     val wrongDocument = DecorationStore(
