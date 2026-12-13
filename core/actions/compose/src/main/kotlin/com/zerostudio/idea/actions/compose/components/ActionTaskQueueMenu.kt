@@ -16,13 +16,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import com.zerostudio.idea.actions.core.model.ActionTaskId
-import com.zerostudio.idea.actions.core.task.ActionTaskAggregate
 import com.zerostudio.idea.actions.core.task.ActionTaskSnapshot
 import com.zerostudio.idea.actions.core.task.ActionTaskStatus
-import com.zerostudio.idea.actions.compose.components.ActionTaskAggregateStyle
-import com.zerostudio.idea.actions.compose.components.ActionTaskAggregateSummary
 
 /**
  * Bounded Material 3 task-queue menu. All state and effects are host-owned:
@@ -178,16 +178,6 @@ fun ActionTaskQueueMenu(
     }
 }
 
-private fun ActionTaskAggregate.toFeedbackStatus(): ActionFeedbackStatus = when {
-    totalCount == 0 -> ActionFeedbackStatus.IDLE
-    runningCount > 0 -> ActionFeedbackStatus.RUNNING
-    queuedCount > 0 -> ActionFeedbackStatus.QUEUED
-    failedCount > 0 -> ActionFeedbackStatus.ERROR
-    partiallySucceededCount > 0 -> ActionFeedbackStatus.PARTIAL_SUCCESS
-    cancelledCount > 0 -> ActionFeedbackStatus.CANCELLED
-    else -> ActionFeedbackStatus.SUCCESS
-}
-
 private fun ActionTaskStatus.toFeedbackStatus(): ActionFeedbackStatus = when (this) {
     ActionTaskStatus.QUEUED -> ActionFeedbackStatus.QUEUED
     ActionTaskStatus.RUNNING -> ActionFeedbackStatus.RUNNING
@@ -223,25 +213,6 @@ private fun ActionTaskStatus.queueLabel(
     ActionTaskStatus.PARTIALLY_SUCCEEDED -> partial
     ActionTaskStatus.FAILED -> failed
     ActionTaskStatus.CANCELLED -> cancelled
-}
-
-private fun ActionFeedbackStatus.queueLabel(
-    queued: String,
-    running: String,
-    succeeded: String,
-    partial: String,
-    failed: String,
-    cancelled: String,
-): String = when (this) {
-    ActionFeedbackStatus.QUEUED -> queued
-    ActionFeedbackStatus.RUNNING -> running
-    ActionFeedbackStatus.SUCCESS -> succeeded
-    ActionFeedbackStatus.PARTIAL_SUCCESS -> partial
-    ActionFeedbackStatus.ERROR -> failed
-    ActionFeedbackStatus.CANCELLED -> cancelled
-    ActionFeedbackStatus.IDLE -> "Idle"
-    ActionFeedbackStatus.INFO -> "Information"
-    ActionFeedbackStatus.WARNING -> "Warning"
 }
 
 private const val DEFAULT_MAX_VISIBLE_TASKS = 20
