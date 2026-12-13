@@ -124,12 +124,14 @@ fun ActionCommandDetails(
     runLabel: String = "Run",
     cancelLabel: String = "Cancel",
     revealSensitiveValues: Boolean = false,
+    parametersEnabled: Boolean = execution.status != ActionFeedbackStatus.RUNNING &&
+        execution.status != ActionFeedbackStatus.QUEUED,
     progressStyle: ActionProgressStyle = ActionProgressStyle.LINEAR,
     feedbackColors: ActionFeedbackColors? = null,
     onRun: (() -> Unit)? = null,
     onCancel: (() -> Unit)? = null,
     header: (@Composable () -> Unit)? = null,
-    parametersContent: (@Composable () -> Unit)? = null,
+    parametersContent: (@Composable (enabled: Boolean) -> Unit)? = null,
     emptyContent: (@Composable () -> Unit)? = null,
     loadingContent: (@Composable () -> Unit)? = null,
     errorContent: (@Composable () -> Unit)? = null,
@@ -222,7 +224,7 @@ fun ActionCommandDetails(
             }
             if (execution.status == ActionFeedbackStatus.ERROR) errorContent?.invoke()
 
-            parametersContent?.invoke()
+            parametersContent?.invoke(parametersEnabled)
 
             if (sections.isEmpty()) {
                 if (emptyContent != null) {
