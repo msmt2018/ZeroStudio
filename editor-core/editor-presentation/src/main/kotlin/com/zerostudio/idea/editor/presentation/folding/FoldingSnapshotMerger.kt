@@ -74,9 +74,6 @@ class FoldingSnapshotMerger(
     val acceptedRanges = HashSet<RangeKey>()
     val candidates = ArrayList<FoldRegion>()
     orderedResults.forEach { result ->
-      val idMap = result.snapshot.regions.associate { region ->
-        region.id to namespacedId(result.providerId, region.id)
-      }
       result.snapshot.regions.forEach { region ->
         val key = RangeKey(region.range.start.byteOffset, region.range.end.byteOffset)
         if (acceptedRanges.add(key)) {
