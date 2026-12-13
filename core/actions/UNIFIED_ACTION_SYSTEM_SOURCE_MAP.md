@@ -960,3 +960,18 @@ CI diagnosis: Actions Core Validation #618 isolated Core JVM verification succee
 | `compose/src/androidTest/.../templates/state/ActionContentStateTemplatesTest.kt` | 增加缺失的 `ActionContentStatePanel` import，修复直接调用统一状态面板时的 Unresolved reference | 已提交；新 HEAD CI 待复验 |
 
 **CI 证据：** Actions Core Validation Run #49058222330 的 isolated Core JVM verification 成功；Compose/Android Test Kotlin compilation 在该测试文件报出唯一已定位的 `Unresolved reference 'ActionContentStatePanel'`。生产 `ActionContentStatePanel.kt` 已进入 renderer 编译步骤，日志没有报告其自身符号错误。修复提交为 `442c4651375a0b41753f5d6429492597003feb57`。此记录不代表新 HEAD 已通过编译，也不代表 instrumentation 已在设备执行。
+
+
+## 1.18 Floating selection toolbar template（PR #632，2026-12-13）
+
+| 文件 | 职责 | 状态 |
+|---|---|---|
+| `compose/.../templates/menu/FloatingSelectionToolbarTemplate.kt` | 使用 Material 3 elevated Surface 将 ActionSelectionToolbar 叠加在宿主内容上；visible/alignment/offset/底层内容由 Host 控制；只呈现 SELECTION_TOOLBAR surface | 新增；最新 HEAD CI 待验证 |
+| `compose/src/androidTest/.../templates/menu/FloatingSelectionToolbarTemplateTest.kt` | 覆盖显示/隐藏、底层内容持续呈现、非 selection surface 过滤和原始 Action dispatch | 新增；最新 HEAD CI 待验证 |
+| `compose/.../catalog/ActionTemplateCatalog.kt` | 将原计划项 `menu.selection.floating` 绑定到真实模板/组件/test source | 修改 |
+| `compose/src/androidTest/.../catalog/ActionTemplateCatalogTest.kt` | 校验模板实现状态、源码/测试路径、SELECTION_TOOLBAR surface 与目录数量 | 修改 |
+| `compose/README.md` | 记录 host-owned selection geometry、窗口碰撞策略和模板职责边界 | 更新 |
+
+**模板目录：** 40 项，20 implemented / 20 planned。IMPLEMENTED/TEST_SOURCE_PRESENT 仅表示源码和测试路径存在，不代表 CI_VERIFIED 或设备运行通过。
+
+**布局契约：** Host 必须提供根据选区和窗口尺寸计算的 Alignment/DpOffset；模板不读取 pointer position、不负责碰撞避让、不持有 selection state。隐藏时仅不组合浮动 toolbar，底层内容仍正常组合。动作只通过宿主回调返回原始 resolved Action 节点。
