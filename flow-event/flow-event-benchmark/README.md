@@ -46,3 +46,13 @@ collected under different runtime or machine configurations as if they were dire
 ## Extension criteria
 
 The suite now covers shared-state multi-publisher contention on one exact-scope partition, multi-partition ancestor fan-out over scope hierarchy depths 1/4/8, and deterministic slow-consumer backpressure release plus close-unblock latency. Remaining gaps are multi-partition concurrent publishers, partition-scale expansion, and long-duration allocation/heap-retention profiling. The source suite compiles in CI, but no JMH performance results have yet been collected. Keep all benchmark-only dependencies out of `:flow-event:flow-event-core` and app modules.
+
+
+## Multi-partition concurrent publisher coverage
+
+- `MultiPartitionConcurrentPublishEventBusBenchmark.publishOneFromSharedPublisherPoolToEveryPartition` shares one bus across JMH worker threads. Each worker publishes from the leaf of a 1/4/8-level EventScope hierarchy; every ancestor owns an independent `SELF_AND_DESCENDANTS` partition with 1 or 4 collectors.
+- Every operation waits for the exact event's receipt barrier to reach all collectors in all matching partitions. The barrier is registered before publication and removed only after all receipts arrive, so concurrent completion order cannot make a missing event look delivered. The JMH path does not retain event IDs after receipt.
+- Run comparable publisher scaling curves with `-PjmhThreads=1`, `-PjmhThreads=4`, and `-PjmhThreads=8`. Record the hierarchy and collector parameters together with the worker count.
+- `MultiPartitionConcurrentPublishBenchmarkSupportTest` runs four concurrent publishers across several hierarchy/collector configurations and verifies the exact event-ID set independently at every collector. This is a correctness test, not a substitute for JMH performance measurements.
+
+The benchmark suite now covers concurrent publishers over both one shared partition and multiple independently buffered ancestor partitions. Remaining gaps are partition-count/registration-scale expansion and long-duration allocation/heap-retention profiling. The new benchmark has not been run for raw performance measurements; no throughput or latency improvement is claimed.

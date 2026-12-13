@@ -1,3 +1,5 @@
+> **本轮开发同步（2026-12-13）**：沿用 `feat/flow-event-production` 与现有 PR #631，不创建新分支或 PR。本轮新增多分区并发 publisher 的端到端基准、确定性并发完整性测试及源码地图记录；提交后等待当前 head 的 CI，未运行 JMH 原始性能测量前不宣称性能提升。
+
 > **分支开发同步（2026-12-13）**：继续沿用 `feat/flow-event-production` 与 PR #631（Open/Draft），最近一次已通过 CI 的基线 `e1d6744e89be78edf13d12af6d5ffe6175690e66`，不创建新分支或 PR。Run #49012382176 在 head `5469a456a5333e38bb96d9e2d89c6accb7a343ff` 上通过 Core 验证，覆盖 6-worker Registry 并发压力测试（6,000 次 dispatch、4,000 次注册/注销）。多 publisher / 多 matching partition 完整性测试、Registry JMH 微基准及 EventScope Java 互操作工厂已加入。Run #49023094437 曾因 Java 无法直接访问 Kotlin value-class 构造器失败；已用 `EventScope.of` 修复。端到端 EventBus JMH 基准现已加入：覆盖 1/8/32 collectors 的批量 publish admission 和每个 collector 收齐批次的 fan-out receipt。Run #49026362874 在 head `e1d6744e89be78edf13d12af6d5ffe6175690e66` 上完成并通过 Flow Event JVM/Android module verification。已补共享状态多 publisher 单分区 contention 与多层祖先分区 fan-out 基准源码；这些基准尚未运行采集结果。P50/P95/P99、取消延迟、慢消费者、长时资源压力和 P0 旧 EventBus 调用点审计仍未验收。
 
 > **主线审计同步（2026-12-12）**：当前 Editor Core 与仓库源码基线统一以 [MAIN_BRANCH_SOURCE_AUDIT_2026-12-12.md](../docs/Development-Plan/editor/MAIN_BRANCH_SOURCE_AUDIT_2026-12-12.md) 为准。该审计所记录的源代码基准为 `8a6ef752b95da1387a72390a54809f9dbc2ef4b5`；本次后续文档提交没有改动 Flow Event 生产源码。当前 `:flow-event:flow-event-core` 在 Git Tree 中有 43 个生产 Kotlin 文件、20 个测试 Kotlin 文件；旧 EventBus 三模块仍存在，旧事件迁移未完成。当前 `settings.gradle.kts` 仍有重复 `:flow-event:flow-event-core` include。Actions Core/Editor Core 验证 #844 仍在较早 SHA `45553273682ff50803efd12446d24bc37d466adf` 上运行，不能作为当前 main HEAD 的通过证据。下方旧 HEAD 与 run 编号保留为历史审计记录，不再代表最新主线。
@@ -990,3 +992,15 @@ Core 包含 `api`、`model`、`scope`、`stream`、`delivery`、`dispatch`、`su
 - Run #49045534638 在 `:flow-event:flow-event-benchmark:compileKotlin` 阶段失败，唯一明确的 Kotlin 编译诊断为 `BackpressureLifecycleBenchmarkSupport.kt:98` 引用了未声明的 `PROBE_EVENT_ID`。Core 与其它后续任务未能因该编译阻塞得到完整验证结论；此 run 不计为通过。
 - 已在 benchmark support 的 companion object 中定义专用探针事件 ID（`Long.MIN_VALUE`），与正向递增的 setup/publisher 事件 ID 空间隔离，避免探针复用真实投递事件标识；饱和状态与 `PUBLISH_IN_PROGRESS` 断言逻辑保持不变。
 - 修复提交后必须重新运行完整模块验证；在新 run 通过前，背压 fixture、benchmark 模块和 P1 Core 均保持待验证/未验收状态。下一项仍为多分区并发 publisher 基准，不提前进入 Contracts 生产 API 实现。
+
+
+本轮 P1 多分区并发 publisher 完整性与基准（2026-12-13）：
+- 新增 `flow-event-benchmark/src/main/kotlin/com/zerostudio/idea/flow/event/benchmark/MultiPartitionConcurrentPublishBenchmarkSupport.kt`：构建 1–8 层不可变 EventScope 链，每个祖先层拥有独立的 `SELF_AND_DESCENDANTS` 分区及 1–4 个 collector；多个并发 publisher 从叶子 scope 发布，逐事件等待全部分区 collector receipt。每个事件使用独立的 `CompletableDeferred` receipt barrier 与原子计数，不以全局累计计数或后续事件的 receipt 掩盖缺失事件；JMH 默认关闭事件 ID 留存，测试开启逐 collector ID 集合校验。
+- 新增 `flow-event-benchmark/src/main/java/com/zerostudio/idea/flow/event/benchmark/MultiPartitionConcurrentPublishEventBusBenchmark.java`：JMH shared benchmark state，worker 共享同一 EventBus，参数覆盖层级深度 1/4/8、每分区 collector 数 1/4；测量并发发布、祖先路由、独立分区 admission 与全部 collector receipt 的完整路径。
+- 新增 `flow-event-benchmark/src/test/kotlin/com/zerostudio/idea/flow/event/benchmark/MultiPartitionConcurrentPublishBenchmarkSupportTest.kt`：4 个 publisher 并发执行完整投递，在 1/4/8 层及不同 collector 拓扑下核验每个 collector 收到完整且无重复的事件 ID 集合；每次操作等待逐事件 receipt，避免测试本身积累未消费事件。
+- 更新 benchmark README：新增多分区并发基准的参数、度量边界、事件 receipt 语义与测试覆盖；剩余缺口收敛为分区规模扩展和长时 allocation/heap-retention 压力。
+- 本轮只扩展 benchmark 与测试设施，没有更改 Core 生产 API 或改变现有 SharedFlow/Channel 背压契约。CI 尚未对本轮 head 验证；JMH 尚未采集原始数据，P1 Core 仍未完成性能验收，不能进入 Contracts 实现阶段。
+- 源码地图新增文件：
+  - Production benchmark support：`MultiPartitionConcurrentPublishBenchmarkSupport.kt`
+  - JMH entry point：`MultiPartitionConcurrentPublishEventBusBenchmark.java`
+  - Deterministic integrity test：`MultiPartitionConcurrentPublishBenchmarkSupportTest.kt`
