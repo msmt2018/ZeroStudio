@@ -829,7 +829,14 @@ Rendering — production source on main (SOURCE / TEST SOURCE; runtime verificat
 - EXISTING: `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorMinimapRenderer.kt` — draws pre-sampled buckets and viewport thumb with bounded work; no full-document scanning/layout. Minimap is composed as a separate optional surface, not unconditionally inside the text surface.
 - TEST SOURCE: `editor-core/editor-presentation/src/test/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorRendererCoreTest.kt` — also covers minimap sample ordering/immutability, overlap rejection, large-document mapping and viewport clamping.
 Folding: FoldingProviderRegistry, FoldingSnapshotMerger, FoldingRegionTree, FoldingRegionNormalizer, FoldingStateReconciler, FoldingEditRebaser, FoldingVisibilityIndex, FoldingCommandController, FoldingPersistenceAdapter.
-Decoration: DecorationStore, DecorationRangeTransformer, DecorationMerger, VisibleDecorationQuery, DecorationInvalidationCoordinator; data contracts stay editor-api.
+Decoration: DecorationStore [SOURCE], DecorationRangeTransformer [SOURCE], DecorationMerger [SOURCE], VisibleDecorationQuery [SOURCE], DecorationInvalidationCoordinator [SOURCE]; data contracts stay editor-api.
+Decoration production sources:
+- `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/rendering/DecorationStore.kt` [SOURCE] — document/version-fenced provider snapshots; source-local generation ordering; complete full-document replacement; complete range-scoped replacement preserving entries outside the computed range; immutable snapshots; source and aggregate capacity limits.
+- `.../DecorationRangeTransformer.kt` [SOURCE] — explicit old/new canonical UTF-8 range mapping; Long-safe shifts; invalidation for edits touching decorated text; stable insertion affinity at decoration boundaries. Does not infer edit deltas from post-commit changed ranges.
+- `.../DecorationMerger.kt` [SOURCE] — deterministic priority/range ordering with provider-ID namespaces and half-open range coalescing.
+- `.../VisibleDecorationQuery.kt` [SOURCE] — bounded half-open viewport range selection; no pixel mapping or text reads.
+- `.../DecorationInvalidationCoordinator.kt` [SOURCE] — applies contiguous committed edit mappings, rebases unaffected annotations, returns dirty UTF-8 ranges and provider refresh requirements.
+- TEST SOURCE: `editor-core/editor-presentation/src/test/kotlin/com/zerostudio/idea/editor/presentation/rendering/DecorationPipelineTest.kt` — partial replacement, source/version/generation fences, incomplete-result retention, insertion affinity, edit rebase/invalidation, half-open viewport query, provider namespace and range coalescing.
 UX: EditorStickyLinesController, EditorBreadcrumbModel, EditorErrorStripeModel, EditorAccessibilitySemantics, EditorParameterHintRenderer, EditorInlineCompletionRenderer, EditorCodeVisionRenderer.
 Tests: layout/BiDi/ZWJ/grapheme, soft-wrap navigation, long-line bounded memory, screenshot/instrumented, fold merge/nesting/crossing/rebase, decoration priority/stale invalidation, accessibility.
 
