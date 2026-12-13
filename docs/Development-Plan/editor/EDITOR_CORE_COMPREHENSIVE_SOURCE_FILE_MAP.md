@@ -836,7 +836,7 @@ Decoration production sources:
 - `.../DecorationMerger.kt` [SOURCE] — deterministic priority/range ordering with provider-ID namespaces and half-open range coalescing.
 - `.../VisibleDecorationQuery.kt` [SOURCE] — bounded half-open viewport range selection using the immutable snapshot's start-sorted entries and prefix-maximum-end candidate index; no pixel mapping or text reads.
 - `.../DecorationInvalidationCoordinator.kt` [SOURCE] — applies contiguous committed edit mappings, rebases unaffected annotations, returns dirty UTF-8 ranges and provider refresh requirements.
-- TEST SOURCE: `editor-core/editor-presentation/src/test/kotlin/com/zerostudio/idea/editor/presentation/rendering/DecorationPipelineTest.kt` — partial replacement, source/version/generation fences, incomplete-result retention, insertion affinity, edit rebase/invalidation, half-open viewport query, provider namespace and range coalescing.
+- TEST SOURCE: `editor-core/editor-presentation/src/test/kotlin/com/zerostudio/idea/editor/presentation/rendering/DecorationPipelineTest.kt` — partial replacement, source/version/generation fences, incomplete-result retention, insertion affinity, edit rebase/invalidation, half-open viewport query, provider namespace, range coalescing and concurrent generation fencing.
 UX: EditorStickyLinesController, EditorBreadcrumbModel, EditorErrorStripeModel, EditorAccessibilitySemantics, EditorParameterHintRenderer, EditorInlineCompletionRenderer, EditorCodeVisionRenderer.
 Tests: layout/BiDi/ZWJ/grapheme, soft-wrap navigation, long-line bounded memory, screenshot/instrumented, fold merge/nesting/crossing/rebase, decoration priority/stale invalidation, accessibility.
 
