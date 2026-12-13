@@ -53,7 +53,29 @@ class DocumentPageCacheTest {
     assertTrue(cache.invalidatePage(0))
   }
 
-  @Test fun lruAdmissionEvictsOnlyEnoughEntriesToFit() {\n    val cache = DocumentPageCache(PageCacheBudget(40))\n    cache.bind(id, version)\n    cache.put(resident(0, 20))\n    cache.put(resident(1, 20))\n    assertEquals(PageCacheAdmission.CACHED, cache.put(resident(2, 20)))\n    assertEquals(40L, cache.statistics().residentBytes)\n    assertNull(cache.acquire(0))\n    assertTrue(cache.acquire(1) != null)\n    cache.acquire(1)!!.close()\n  }\n\n  @Test fun replacementCanEvictMultiplePagesAndMaintainExactAccounting() {\n    val cache = DocumentPageCache(PageCacheBudget(50))\n    cache.bind(id, version)\n    cache.put(resident(0, 20))\n    cache.put(resident(1, 20))\n    cache.put(resident(2, 10))\n    assertEquals(PageCacheAdmission.CACHED, cache.put(resident(2, 30, "replacement")))\n    assertEquals(50L, cache.statistics().residentBytes)\n    assertEquals(2, cache.statistics().cachedPages)\n  }\n\n  @Test fun replacingPageDoesNotSubtractResidentBytesTwice() {
+  @Test fun lruAdmissionEvictsOnlyEnoughEntriesToFit() {
+    val cache = DocumentPageCache(PageCacheBudget(40))
+    cache.bind(id, version)
+    cache.put(resident(0, 20))
+    cache.put(resident(1, 20))
+    assertEquals(PageCacheAdmission.CACHED, cache.put(resident(2, 20)))
+    assertEquals(40L, cache.statistics().residentBytes)
+    assertNull(cache.acquire(0))
+    cache.acquire(1)!!.close()
+  }
+
+  @Test fun replacementCanEvictMultiplePagesAndMaintainExactAccounting() {
+    val cache = DocumentPageCache(PageCacheBudget(50))
+    cache.bind(id, version)
+    cache.put(resident(0, 20))
+    cache.put(resident(1, 20))
+    cache.put(resident(2, 10))
+    assertEquals(PageCacheAdmission.CACHED, cache.put(resident(2, 30, "replacement")))
+    assertEquals(50L, cache.statistics().residentBytes)
+    assertEquals(2, cache.statistics().cachedPages)
+  }
+
+  @Test fun replacingPageDoesNotSubtractResidentBytesTwice() {
     val cache = DocumentPageCache(PageCacheBudget(40))
     cache.bind(id, version)
     cache.put(resident(0, 20))
