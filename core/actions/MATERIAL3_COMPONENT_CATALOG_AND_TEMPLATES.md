@@ -377,4 +377,4 @@ The catalog and contract types are implemented. Of the 34 standard templates, `m
 
 新增 `menu.multi.action` 正式模板入口 `MultiActionMenu`。该模板复用 `ActionDropdownMenu`，继承 resolved Action tree 的分组、子菜单、Surface 过滤、动态分页和 ActionMenuItem 状态呈现。默认 `KEEP_OPEN`，支持显式 `DISMISS_AFTER_ACTION`。每次选择只向 Host 回传一个 resolved Action；它不是隐式批处理事务，也不拥有任务并发、部分失败或多动作执行顺序。
 
-新增 instrumentation test source 验证多次独立 dispatch、默认保持菜单打开、非 Dropdown Surface 过滤和可选动作后关闭策略。目录当前为 41 项（21 implemented / 20 planned）；仍未达到 Phase 7 验收，CI_VERIFIED 与设备测试状态必须独立记录。
+新增 instrumentation test source 验证多次独立 dispatch、默认保持菜单打开、非 Dropdown Surface 过滤和可选动作后关闭策略。目录当前为 40 项（21 implemented / 19 planned）；仍未达到 Phase 7 验收，CI_VERIFIED 与设备测试状态必须独立记录。
