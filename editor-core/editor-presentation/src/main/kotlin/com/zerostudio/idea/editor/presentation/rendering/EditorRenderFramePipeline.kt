@@ -113,6 +113,56 @@ class EditorRenderFramePipeline(
     )
   }
 
+  /**
+   * Prepares a frame from suspendable snapshot/layout work before the Compose draw callback.
+   *
+   * Unlike [renderNextFrame], this path does not execute the frame-thread-confined work budget:
+   * document reads and layout may suspend and must run in a caller-owned preparation coroutine.
+   * The draw callback should only read [snapshot] and paint the immutable frame. A failed
+   * preparation re-arms the consumed invalidation for the same still-attached session.
+   *
+   * Returning null means the producer deliberately deferred publication; it must enqueue a
+   * concrete later invalidation/readiness signal rather than relying on an implicit busy retry.
+   */
+  suspend fun prepareNextFrame(
+    session: EditorRenderSession,
+    buildFrame: suspend (invalidation: EditorDrawInvalidation) -> EditorDrawFrame?,
+  ): Outcome? {
+    val invalidation = synchronized(sessionLock) {
+      if (!frameStore.isCurrentSession(session)) return null
+      scheduler.consumePendingInvalidation() ?: return null
+    }
+
+    val candidate = try {
+      buildFrame(invalidation)
+    } catch (failure: Throwable) {
+      try {
+        synchronized(sessionLock) {
+          if (frameStore.isCurrentSession(session)) scheduler.invalidate()
+        }
+      } catch (retryFailure: Throwable) {
+        if (retryFailure !== failure) failure.addSuppressed(retryFailure)
+      }
+      throw failure
+    }
+
+    if (candidate == null) {
+      return Outcome(
+        invalidationGeneration = invalidation.generation,
+        published = false,
+        anotherFrameRequested = false,
+      )
+    }
+    require(candidate.generation == invalidation.generation) {
+      "Prepared draw frame generation must match the consumed invalidation generation"
+    }
+    return Outcome(
+      invalidationGeneration = invalidation.generation,
+      published = frameStore.publish(session, candidate),
+      anotherFrameRequested = false,
+    )
+  }
+
   /** Returns the latest immutable frame for [session], or null for stale/unpublished sessions. */
   fun snapshot(session: EditorRenderSession): EditorDrawFrame? =
     frameStore.snapshot(session)
