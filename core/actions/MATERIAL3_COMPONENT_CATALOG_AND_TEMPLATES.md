@@ -459,7 +459,7 @@ The planned `view.selection.manager` template is implemented by `ActionSelection
 - Canonical template catalog: 47 total, 31 implemented / 16 planned.
 
 
-## 13.6 Command Details — `view.command.details`
+## 13.8 Command Details — `view.command.details`
 
 The canonical Command Details template is implemented by `ActionCommandDetails` and `CommandDetailsTemplate`.
 
@@ -468,6 +468,7 @@ The canonical Command Details template is implemented by `ActionCommandDetails` 
 - `ActionCommandExecutionPresentation` is an immutable host-published snapshot with explicit feedback status, optional determinate progress, status/progress labels and run/cancel capabilities. Progress must be finite and within 0..1 and is accepted only while RUNNING. QUEUED/RUNNING cannot be run again; cancellation is available only for QUEUED/RUNNING.
 - A run/cancel capability requires the corresponding callback. The control is absent when no callback is supplied and disabled when the host capability is false.
 - RUNNING uses the shared `ActionProgressIndicator` (LINEAR / CIRCULAR / RING / DOTS) and semantic feedback palette. A 100% progress value does not imply success; the explicit status field remains authoritative.
+- `parametersContent` accepts host-owned typed Material3 parameter controls; `emptyContent`, `loadingContent` and `errorContent` override their matching content states. The renderer does not keep field values or validation state.
 - Parameter resolution, validation, dispatch, task lifecycle, cancellation policy, persistence and state publication remain host-owned. Header/details/footer are presentation slots only.
 - Instrumentation source covers projection rendering, run/cancel intents, progress/status, secret redaction and invalid state/identity contracts. The catalog status is TEST_SOURCE_PRESENT, not CI_VERIFIED.
 - Canonical catalog: 47 templates total, 32 implemented / 15 planned.
