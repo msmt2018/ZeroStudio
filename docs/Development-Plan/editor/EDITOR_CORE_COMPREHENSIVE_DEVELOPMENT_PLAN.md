@@ -814,3 +814,10 @@ The document-paging component now has a production bounded fragment reader that 
 A separate `PageBoundaryResolver` aligns a requested local window to UTF-8 scalar and CRLF boundaries, bounded by the actual supplied bytes; callers must supply overlap when a boundary may straddle the window. Regression source covers scalar continuation endpoints, CRLF splits, invalid ranges and fully-consumed windows.
 
 Cache admission hardening fixes projected byte-budget accounting during iterative eviction and adds tests for LRU fit and page replacement. These remain SOURCE / TEST SOURCE; exact-head Gradle BUILD / UNIT_TEST is not yet verified. Follow-up: implement the authoritative page producer that obtains boundary-safe descriptors, prefetch cancellation/dedup, and migration/unification of legacy UTF-16 cache and fragment-server owners as map specifies.
+
+
+### 18.26 Bounded page-prefetch demand and scheduler — 2026-12-14
+
+Added production demand/policy/scheduler source and JVM regression sources to document-paging. Prefetch demand is immutable and fenced by document ID, exact version and engine generation; page indices are unique, bounded and ordered by explicit direction. The policy emits bounded ahead/behind windows with edge clamps. Scheduler limits simultaneous loaders using a coroutine Semaphore and shares in-flight loads for the same revision/generation/page through a deferred result.
+
+Integration status: SOURCE / TEST SOURCE only. The scheduler is not yet connected to editor-viewport visible range/overscan, cache byte reservation, or PDE attach/detach lifecycle. Next tasks: robust cancellation ownership and byte reservation; add request deduplicator abstraction with cancellation refcounts; wire generation lifecycle and diagnostics; migrate legacy PieceTree page cache/fragment server only after tests establish single cache authority. BUILD / UNIT_TEST not asserted.
