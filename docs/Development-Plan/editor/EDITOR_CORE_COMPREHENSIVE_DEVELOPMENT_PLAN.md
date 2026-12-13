@@ -798,3 +798,10 @@ Decoration correctness follow-up (same PR): added per-document store-generation 
 
 
 Viewport coordinator follow-up: geometry reuse is now fenced by exact requested-range equality in addition to DocumentId/version. A scroll to a different byte window cannot accidentally return the prior viewport's geometry merely because the latest edit occurred after that old window. Added regression coverage.
+
+
+### 18.25 Long-offset document paging metadata and resident cache — 2026-12-14
+
+Added six production paging sources and five JVM regression sources on the persistent PR #634 branch. This increment supplies revision-bound canonical UTF-8 page descriptors/indexing, Long byte-offset binary lookup, byte-budget admission, pinned-aware deterministic LRU policy, immutable resident page records and explicit idempotent leases. Page boundaries are not synthesized by cutting raw byte offsets: the index validates a contiguous page sequence emitted by a boundary-aware producer.
+
+Important integration boundary: the pre-existing `PieceTreePageCache` remains UTF-16/Int-based, and the storage-owned `PieceTreeDocumentFragmentServer` remains in place. This new paging cache is not yet connected to a DocumentSnapshot fragment reader or unified with those legacy caches. Next planned owner work is page-boundary resolution, DocumentFragmentReader, cache/lease integration and prefetch request deduplication/cancellation, followed by removal/migration of duplicate legacy cache ownership. No build/test success is implied by source presence.
