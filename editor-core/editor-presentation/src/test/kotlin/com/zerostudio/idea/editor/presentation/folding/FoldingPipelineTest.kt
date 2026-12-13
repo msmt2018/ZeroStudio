@@ -11,7 +11,6 @@ import com.zerostudio.idea.editor.api.model.TextRange
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -35,7 +34,7 @@ class FoldingPipelineTest {
     highZ.close()
     assertEquals(listOf("a-high", "z-low"), registry.snapshot().providers.map { it.id })
     assertEquals(4L, registry.snapshot().generation)
-    assertFalse(highZ.isClosed.not())
+    assertTrue(highZ.isClosed)
     low.close()
     highA.close()
     assertTrue(registry.snapshot().providers.isEmpty())
@@ -168,8 +167,12 @@ class FoldingPipelineTest {
     )
   }
 
-  private fun provider() = FoldingProvider { id, docVersion, range ->
-    FoldingSnapshot(id, docVersion, emptyList(), computedRange = range)
+  private fun provider() = object : FoldingProvider {
+    override suspend fun computeFoldRegions(
+      documentId: DocumentId,
+      version: DocumentVersion,
+      range: TextRange?,
+    ) = FoldingSnapshot(documentId, version, emptyList(), computedRange = range)
   }
 
   private fun result(id: String, priority: Int, regions: List<FoldRegion>) =
