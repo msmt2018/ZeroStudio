@@ -19,9 +19,9 @@ class DecorationInvalidationCoordinatorTest {
     val store = DecorationStore()
     store.replace(DecorationBatch(id, DocumentVersion(1), "syntax", 0, listOf(
       EditorDecoration("later", DecorationKind.SEMANTIC, range(20, 25), DocumentVersion(1)))))
-    val coordinator = DecorationInvalidationCoordinator(store)
-    assertTrue(coordinator.onDocumentEdited(DecorationEditBatch(id, DocumentVersion(1), DocumentVersion(2),
-      listOf(DecorationEditMapping(range(10, 12), range(10, 15))))))
+    assertTrue(DecorationInvalidationCoordinator(store).onDocumentEdited(
+      DecorationEditBatch(id, DocumentVersion(1), DocumentVersion(2),
+        listOf(DecorationEditMapping(range(10, 12), range(10, 15))))))
     val snapshot = store.snapshot(id)!!
     assertEquals(DocumentVersion(2), snapshot.documentVersion)
     assertEquals(range(23, 28), snapshot.decorations.single().decoration.range)
@@ -42,5 +42,13 @@ class DecorationInvalidationCoordinatorTest {
       DecorationEditBatch(id, DocumentVersion(1), DocumentVersion(2),
         listOf(DecorationEditMapping(range(5, 5), range(5, 6))))))
     assertTrue(store.snapshot(id)!!.batches.isEmpty())
+  }
+
+  @Test fun sameVersionProviderUpdateFencesAnInFlightRebase() {
+    val store = DecorationStore()
+    store.replace(DecorationBatch(id, DocumentVersion(1), "syntax", 0, emptyList()))
+    val captured = store.snapshot(id)!!
+    store.replace(DecorationBatch(id, DocumentVersion(1), "lsp", 1, emptyList()))
+    assertFalse(store.advanceDocument(id, DocumentVersion(1), captured.generation, DocumentVersion(2), emptyList()))
   }
 }
