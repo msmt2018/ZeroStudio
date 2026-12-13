@@ -461,6 +461,12 @@ class ActionComponentCatalog private constructor(descriptors: Collection<ActionC
                         material = setOf("material3.progress-indicator"),
                     ),
                     component(
+                        "action.task-aggregate-summary", "ActionTaskAggregateSummary", ActionComponentCategory.ACTIONS,
+                        "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionTaskAggregateSummary.kt",
+                        tests = listOf("src/androidTest/kotlin/com/zerostudio/idea/actions/compose/ActionTaskAggregateSummaryTest.kt"),
+                        material = setOf("material3.progress-indicator", "material3.badge", "material3.surface"),
+                    ),
+                    component(
                         "action.task-queue-menu", "ActionTaskQueueMenu", ActionComponentCategory.ACTIONS,
                         "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionTaskQueueMenu.kt",
                         surfaces = setOf(ActionSurface.OVERFLOW_MENU),
