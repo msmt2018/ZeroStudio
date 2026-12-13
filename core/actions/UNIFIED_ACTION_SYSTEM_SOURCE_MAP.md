@@ -1007,7 +1007,7 @@ CI diagnosis: Actions Core Validation #618 isolated Core JVM verification succee
 | `MATERIAL3_COMPONENT_CATALOG_AND_TEMPLATES.md` | §5.1 新增 menu.multi.action；§13.3 记录其职责边界 | 更新 |
 | `compose/README.md` | 记录多命令菜单连续 dispatch 和宿主执行边界 | 更新 |
 
-**模板目录最新计数：** 41 项，21 implemented / 20 planned。较早的 1.18/1.19 节保留其提交时的历史计数；本节为当前累计状态。
+**模板目录最新计数：** 40 项，21 implemented / 19 planned。较早的 1.18/1.19 节保留其提交时的历史计数；本节为当前累计状态。
 
 ### 同批组件完善
 
