@@ -1022,9 +1022,9 @@ CI diagnosis: Actions Core Validation #618 isolated Core JVM verification succee
 | 文件 | 职责 | 状态 |
 |---|---|---|
 | `compose/.../components/ActionBadge.kt` | 修复 Material3 Badge 默认 content color API：使用 `MaterialTheme.colorScheme.onErrorContainer`，状态覆盖仍使用共享语义色 | 已提交；新 HEAD CI 待复验 |
-| `compose/.../components/ActionCommandPalette.kt` | 增加可本地化 search/clear/empty 文案、Host Header/Footer slots；限制结果数 1–5,000；保留 immutable snapshot 搜索和 COMMAND_PALETTE surface 过滤 | 已修改；CI 待验证 |
+| `compose/.../components/ActionCommandPalette.kt` | 增加可本地化文案、Host Header/Footer slots、快捷键标签；保留 Group/Submenu 分组标题；Up/Down 跳过禁用项并循环、Enter 安全分派、Escape dismiss，键盘选中项自动滚动；结果数限制 1–5,000 | 已修改；CI 待验证 |
 | `compose/.../templates/menu/CommandPaletteTemplate.kt` | 新增 canonical `menu.command.palette` 生产模板入口，委托既有 renderer，不创建第二套 Action Tree/dispatch | 新增；CI 待验证 |
-| `compose/src/androidTest/.../ActionCommandPaletteTest.kt` | 将搜索测试改为通过模板入口执行，并验证宿主注入的本地化搜索标签 | 已修改；CI 待验证 |
+| `compose/src/androidTest/.../ActionCommandPaletteTest.kt` | 通过模板入口验证搜索过滤、分组标题、本地化搜索标签、快捷键呈现和 Enter dispatch | 已修改；CI 待验证 |
 | `compose/.../catalog/ActionTemplateCatalog.kt` | 为 `menu.command.palette` 登记组件源文件、模板入口和专用 instrumentation source | 已修改 |
 | `compose/src/androidTest/.../catalog/ActionTemplateCatalogTest.kt` | 校验 Command Palette 模板状态、源码路径、测试路径、surface 与累计数量 | 已修改；CI 待验证 |
 | `compose/README.md` | 记录模板入口、结果上限、Host 文案/slot 和执行责任边界 | 已更新 |
@@ -1032,4 +1032,4 @@ CI diagnosis: Actions Core Validation #618 isolated Core JVM verification succee
 
 **目录累计：** 41 项，22 implemented / 19 planned。此处 IMPLEMENTED / TEST_SOURCE_PRESENT 仅说明生产入口和测试源码路径存在；不等同于 CI_VERIFIED、设备执行或 Phase 7 验收。
 
-**剩余 Palette 验收项：** 分组标题、方向键/Enter/Escape 键盘导航、快捷键呈现、焦点恢复、RTL、TalkBack、fontScale 与窗口尺寸变化。Phase 8/9 继续冻结。
+**剩余 Palette 验收项：** 焦点恢复、RTL、TalkBack、fontScale、窗口尺寸变化与设备级键盘/鼠标测试。Phase 8/9 继续冻结。
