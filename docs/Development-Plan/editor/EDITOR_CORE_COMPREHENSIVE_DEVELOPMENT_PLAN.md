@@ -601,3 +601,11 @@ Failure is atomic: stale versions, invalid geometry ranges, oversized source win
 Wrapped selections are intersected with each visible visual row and produce clipped per-row rectangles. Carets resolve against the requested affinity and are clipped to the visible text viewport. Selection count, rectangle count and caret count are bounded by the existing draw-frame model. `EditorDrawFrameAssembler` now accepts immutable selection/caret requests and includes the resolved geometry in the final version-bound frame.
 
 JVM tests cover multi-row wrapped selections, gutter clipping, BiDi affinity, caret geometry and unavailable grapheme-interior endpoints. Exact-head BUILD / UNIT_TEST remains unverified.
+
+
+
+### 18.12 File-event publication and renderer failure recovery
+
+The editor runtime now exposes `EditorFileEventPublisher`, a scoped publication gateway for authoritative file-provider facts. It supports workspace and opaque file scopes, with both suspending publication (honouring the configured Flow Event backpressure policy) and non-blocking `tryPublish`. Both return the original `DeliveryResult`; accepted admission is not subscriber acknowledgement. The gateway deliberately does not watch storage, infer resource changes from UI intent, or retain file bytes/Android objects. Provider, watcher and operation owners must publish only after their actual outcome is known.
+
+The renderer frame pipeline now restores pending invalidation when frame construction throws after consuming the prior request. It retries only while the exact render session remains current, propagates the original frame failure, and attaches any retry-dispatch failure as suppressed. A detached/replaced session is not re-armed. A null frame without deferred work is not automatically retried, preventing an unbounded frame loop when the producer has no publishable snapshot. JVM regression source covers retry generation and subsequent successful publication. Exact-head BUILD / UNIT_TEST remains unverified.
