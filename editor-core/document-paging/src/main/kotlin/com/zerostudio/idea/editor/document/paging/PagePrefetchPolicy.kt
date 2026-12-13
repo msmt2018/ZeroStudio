@@ -15,7 +15,7 @@ class PagePrefetchPolicy(
     if (maximumPages == 0 || availablePageCount == 0L || anchorPageIndex >= availablePageCount) {
       return emptyList()
     }
-    val result = ArrayList<Long>(maximumPages)
+    val result = ArrayList<Long>(minOf(maximumPages, 64))
     when (direction) {
       PagePrefetchDemand.Direction.FORWARD -> {
         var next = anchorPageIndex
@@ -33,10 +33,18 @@ class PagePrefetchPolicy(
       }
       PagePrefetchDemand.Direction.NONE -> {
         var distance = 1L
-        while (result.size < maximumPages &&
-          (anchorPageIndex - distance >= 0L || anchorPageIndex + distance < availablePageCount)) {
-          if (anchorPageIndex + distance < availablePageCount) result += anchorPageIndex + distance
-          if (result.size < maximumPages && anchorPageIndex - distance >= 0L) result += anchorPageIndex - distance
+        val rightDistanceAvailable = availablePageCount - 1L - anchorPageIndex
+        while (result.size < maximumPages && (distance <= anchorPageIndex || distance <= rightDistanceAvailable)) {
+          if (distance <= rightDistanceAvailable) {
+            result += Math.addExact(anchorPageIndex, distance)
+          }
+          if (result.size < maximumPages && distance <= anchorPageIndex) {
+            result += anchorPageIndex - distance
+          }
+          if (result.size < maximumPages &&
+            (distance == Long.MAX_VALUE || distance > anchorPageIndex && distance > rightDistanceAvailable)) {
+            break
+          }
           distance = Math.addExact(distance, 1L)
         }
       }
