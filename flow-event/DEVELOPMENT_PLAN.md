@@ -387,9 +387,7 @@ api/
 model/
   [x] EventEnvelope.kt
   [x] EventMetadata.kt
-  [x] EventId.kt                 # 单个事件实例的稳定标识
-  [x] EventIdentity.kt           # CorrelationId / CausationId / ScopeId
-  [x] EventSequence.kt           # topic/scope partition 内的投递序号
+  [x] EventIdentity.kt           # EventId / CorrelationId / CausationId / ScopeId / EventSequence；当前唯一声明位置
   [x] EventVersion.kt            # 领域状态修订号；与投递序列和 schemaVersion 分离
   [x] EventOrigin.kt             # 类型化、非敏感来源标识；兼容旧 source String
 scope/
@@ -816,7 +814,7 @@ include(
 | P0 — 旧事件系统审计 | **进行中，未关闭** | main 仍 include 旧 EventBus 三模块；app/common/projects/preferences 和 annotation processor 仍有依赖或索引配置；Code Search 仍命中旧发布/订阅路径。未完成本地 exhaustive scan、生成源码核验和运行时生命周期验证。 |
 | P1 — Core | **源码已合入；编译验收阻塞** | `:flow-event:flow-event-core` 有 43 个生产 Kotlin 文件、20 个测试 Kotlin 文件。当前 HEAD 的 #322/#846 均在 `compileKotlin` 失败（`onAwait` unresolved、EventId/EventSequence redeclaration）；测试未执行。 |
 | P2 — Contracts | **未开始实现** | 18 个业务域仍是规划地图；没有 `:flow-event:flow-event-contracts` include。 |
-| P3 — Android | **未开始实现** | Lifecycle、Compose、主线程 dispatcher、callbackFlow/listener adapters 未实现；没有 `:flow-event:flow-event-android` include。 |
+| P3 — Android | **生产源码已落地于开发分支；待精确 HEAD 验收** | `:flow-event:flow-event-android` 已 include；Lifecycle、Compose、主线程 dispatcher、bounded callbackFlow、listener teardown、Activity/Fragment/viewLifecycleOwner adapters 和对应 JVM 测试源码已按 7.3 地图实现。当前仍需 CI compile/test；未验证前不标记模块完成。 |
 | P4 — Editor | **部分实现：Editor-domain adapter** | `:editor-core:editor-runtime` 内有 3 个生产文件 + 1 个测试文件；依赖 Core，已实现领域 payload、typed topic、scope helpers、publish/collect/subscribe facade。真实 document/session producers 未接线；不是独立 `:flow-event:flow-event-editor` 模块，也未实现增量 Journal/resync。 |
 | P5 — 通用 Runtime | **未开始实现** | EditorEventHub 仅为 editor 专属 facade；通用 Hub/Domain/Scope lifecycle/recovery/monitoring 未落地；没有 `:flow-event:flow-event-runtime` include。 |
 | Testing / Benchmark / Diagnostics | **未开始实现** | 独立 Fake/contract test、benchmark、diagnostics modules 未纳入 Gradle。Core 内部已有测试源码，但当前 HEAD CI 尚未完成。 |
