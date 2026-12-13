@@ -24,15 +24,20 @@ fun ActionSubmenuItem(
     onOpen: () -> Unit,
     modifier: Modifier = Modifier,
     ancestorsEnabled: Boolean = true,
+    enabledOverride: Boolean = true,
     trailingContent: (@Composable () -> Unit)? = null,
     openSubmenuLabel: (String) -> String = { "Open submenu " + it },
     disabledReason: String? = null,
 ) {
     if (node.children.isEmpty()) return
 
-    val enabled = ancestorsEnabled && node.enabled
-    val reason = disabledReason
-        ?: if (!ancestorsEnabled) "Parent action group is disabled" else null
+    val enabled = ancestorsEnabled && node.enabled && enabledOverride
+    val reason = disabledReason ?: when {
+        !ancestorsEnabled -> "Parent action group is disabled"
+        !node.enabled -> "Submenu is disabled"
+        !enabledOverride -> "Submenu cannot be opened in the current navigation state"
+        else -> null
+    }
 
     DropdownMenuItem(
         modifier = modifier.semantics {
