@@ -38,9 +38,6 @@ data class ActionSettingsEntry(
         require(supportingText == null || supportingText.isNotBlank())
         require(statusLabel == null || statusLabel.isNotBlank())
         require(validationMessage == null || validationMessage.isNotBlank())
-        require(onClick != null || control != null) {
-            "Settings entry must expose an interaction callback or control slot"
-        }
     }
 }
 
