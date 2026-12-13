@@ -32,6 +32,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.unit.dp
 import com.zerostudio.idea.actions.compose.ActionIconContent
+import com.zerostudio.idea.actions.core.model.ActionDefinition
 import com.zerostudio.idea.actions.core.model.ActionSurface
 import com.zerostudio.idea.actions.core.tree.ActionTreeSnapshot
 import com.zerostudio.idea.actions.core.tree.ResolvedActionTreeNode
@@ -65,6 +66,7 @@ fun ActionCommandPalette(
     emptyMessage: String = "No matching actions",
     header: (@Composable ColumnScope.() -> Unit)? = null,
     footer: (@Composable ColumnScope.() -> Unit)? = null,
+    shortcutLabel: ((ActionDefinition) -> String?)? = null,
 ) {
     require(maxResults in 1..5_000) { "Command palette maxResults must be between 1 and 5000" }
     require(searchLabel.isNotBlank()) { "Command palette search label cannot be blank" }
@@ -127,7 +129,7 @@ fun ActionCommandPalette(
     }
     val groupedResults = remember(filtered) { filtered.groupBy(PaletteAction::groupPath) }
     LaunchedEffect(normalizedQuery, filtered.size) {
-        selectedIndex = selectedIndex.coerceIn(0, (filtered.size - 1).coerceAtLeast(0))
+        selectedIndex = filtered.indexOfFirst { it.state.isInteractable }.takeIf { it >= 0 } ?: 0
     }
 
     Dialog(onDismissRequest = onDismissRequest) {
@@ -154,21 +156,19 @@ fun ActionCommandPalette(
                             if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
                             when (event.key) {
                                 Key.DirectionDown -> {
-                                    if (filtered.isNotEmpty()) selectedIndex =
-                                        (selectedIndex + 1).coerceAtMost(filtered.lastIndex)
-                                    true
+                                    nextInteractableIndex(filtered, selectedIndex, 1)?.let { selectedIndex = it }
+                                    filtered.isNotEmpty()
                                 }
                                 Key.DirectionUp -> {
-                                    if (filtered.isNotEmpty()) selectedIndex =
-                                        (selectedIndex - 1).coerceAtLeast(0)
-                                    true
+                                    nextInteractableIndex(filtered, selectedIndex, -1)?.let { selectedIndex = it }
+                                    filtered.isNotEmpty()
                                 }
                                 Key.Enter -> {
-                                    filtered.getOrNull(selectedIndex)?.let { entry ->
+                                    filtered.getOrNull(selectedIndex)?.takeIf { it.state.isInteractable }?.let { entry ->
                                         onAction(entry.node)
                                         onDismissRequest()
-                                    }
-                                    filtered.isNotEmpty()
+                                        true
+                                    } ?: false
                                 }
                                 Key.Escape -> {
                                     onDismissRequest()
@@ -229,6 +229,17 @@ fun ActionCommandPalette(
                                     ) else Modifier,
                                     surface = ActionSurface.COMMAND_PALETTE,
                                     iconContent = iconContent,
+                                    trailingContent = shortcutLabel?.invoke(entry.node.definition)
+                                        ?.takeIf { it.isNotBlank() && !entry.state.loading }
+                                        ?.let { shortcut ->
+                                            {
+                                                Text(
+                                                    text = shortcut,
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                )
+                                            }
+                                        },
                                 )
                             }
                         }
@@ -238,6 +249,20 @@ fun ActionCommandPalette(
             }
         }
     }
+}
+
+private fun nextInteractableIndex(
+    actions: List<PaletteAction>,
+    currentIndex: Int,
+    direction: Int,
+): Int? {
+    if (actions.isEmpty()) return null
+    require(direction == -1 || direction == 1)
+    for (step in 1..actions.size) {
+        val candidate = (currentIndex + direction * step).mod(actions.size)
+        if (actions[candidate].state.isInteractable) return candidate
+    }
+    return null
 }
 
 private fun collectPaletteActions(
