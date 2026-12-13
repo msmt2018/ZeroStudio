@@ -1239,3 +1239,19 @@ Source/test inventory only. Exact-head CI, Android instrumentation execution, Ta
 
 - Additional catalog verification: `compose/src/androidTest/.../catalog/ActionComponentCatalogTest.kt` asserts that both feedback components are uniquely discoverable, marked IMPLEMENTED, and linked to their exact source and instrumentation paths.
 
+## 1.36 Task queue menu and aggregate progress (PR #632)
+
+| File | Responsibility | Status |
+|---|---|---|
+| `core/actions/core/src/main/.../task/ActionTaskAggregate.kt` | Pure Kotlin immutable aggregate of queued/running/succeeded/partial/failed/cancelled task snapshots; deterministic work-completion fraction, indeterminate propagation, percentage and count invariants | Added; JVM test source added |
+| `core/actions/core/src/test/.../task/ActionTaskAggregateTest.kt` | Weighted progress, unknown running progress, terminal failure semantics, empty aggregate and duplicate identity tests | Added; CI pending |
+| `core/actions/compose/src/main/.../components/ActionTaskQueueMenu.kt` | Host-controlled Material3 task queue dropdown; bounded stable task projection, aggregate summary, status/progress rows and explicit open/cancel/clear intents | Added; instrumentation source added |
+| `core/actions/compose/src/main/.../templates/menu/TaskQueueMenuTemplate.kt` | Canonical `menu.task.queue` template entry point | Added |
+| `core/actions/compose/src/androidTest/.../templates/menu/TaskQueueMenuTest.kt` | Aggregate percentage, indeterminate state, task status, cancellation and clear-history intent tests | Added; CI pending |
+| `compose/catalog/ActionTemplateCatalog.kt` / `ActionComponentCatalog.kt` | Register task queue template/component source, test path, OVERFLOW_MENU surface and Material3 dependencies | Updated |
+| `ActionTemplateCatalogTest.kt` / `ActionComponentCatalogTest.kt` | Verify 41 canonical templates and unique task-queue component/template registrations | Updated; CI pending |
+| `ActionFeedbackGlyph.kt` | Correct Canvas `drawCircle` calls to pass Stroke through the named `style` argument | CI failure fix committed; exact-head verification pending |
+
+**Aggregate semantics:** progress is completed work, not successful work. Queued tasks count as zero; running tasks contribute only a known fraction; terminal tasks count as complete work while failure/partial/cancelled counts remain independently visible. Unknown progress from any running task makes the aggregate indeterminate. The host remains the sole owner of task lifecycle and side effects.
+
+No legacy Actions migration, compatibility adapter or legacy deletion was performed. Phase 8/9 remain frozen until the full Actions source family and verification matrix are complete.
