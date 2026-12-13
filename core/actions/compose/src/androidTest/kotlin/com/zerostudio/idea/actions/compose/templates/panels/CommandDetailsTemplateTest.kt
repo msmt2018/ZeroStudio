@@ -131,6 +131,27 @@ class CommandDetailsTemplateTest {
     }
 
     @Test
+    fun hostCanExplicitlyOverrideParameterEnabledPolicyDuringExecution() {
+        composeRule.setContent {
+            MaterialTheme {
+                CommandDetailsTemplate(
+                    title = "Build parameters",
+                    sections = emptyList(),
+                    execution = ActionCommandExecutionPresentation(
+                        status = ActionFeedbackStatus.RUNNING,
+                        canRun = false,
+                    ),
+                    parametersEnabled = true,
+                    parametersContent = { enabled ->
+                        Text(if (enabled) "Host enabled parameters" else "Host disabled parameters")
+                    },
+                )
+            }
+        }
+        composeRule.onNodeWithText("Host enabled parameters").assertIsDisplayed()
+    }
+
+    @Test
     fun sensitiveValuesAreRedactedUnlessHostExplicitlyRevealsThem() {
         composeRule.setContent {
             MaterialTheme {
