@@ -26,7 +26,16 @@ class EditorMinimapSampleCache(
   fun reset(version: DocumentVersion, totalLines: Long) {
     require(totalLines > 0L)
     synchronized(lock) {
-      if (documentVersion == version && totalLogicalLines == totalLines) return
+      val currentVersion = documentVersion
+      if (currentVersion == version) {
+        require(totalLogicalLines == totalLines) {
+          "A document version cannot describe two different logical-line extents"
+        }
+        return
+      }
+      require(currentVersion == null || version.value > currentVersion.value) {
+        "Minimap cache version cannot move backwards"
+      }
       documentVersion = version
       totalLogicalLines = totalLines
       samples.clear()
