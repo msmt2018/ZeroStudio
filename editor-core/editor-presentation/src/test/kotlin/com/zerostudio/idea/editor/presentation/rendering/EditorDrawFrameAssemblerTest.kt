@@ -38,7 +38,7 @@ class EditorDrawFrameAssemblerTest {
     )
 
     val frame = kotlinx.coroutines.runBlocking {
-      assembler.assemble(snapshot, layout, style(), overlay(snapshot.version))
+      assembler.assemble(snapshot, layout, style(), overlay(snapshot))
     }
 
     assertEquals(listOf("A", "😀", "B"), frame.lines.single().textRuns.map { it.text })
@@ -139,6 +139,7 @@ class EditorDrawFrameAssemblerTest {
   ) = EditorLayoutSnapshot(
     documentVersion = version,
     visibleRange = range(0, snapshot.byteLength),
+    documentId = snapshot.documentId,
     visualLines = listOf(
       VisualLineLayout(
         logicalLine = 0,
@@ -183,8 +184,9 @@ class EditorDrawFrameAssemblerTest {
     ),
   )
 
-  private fun overlay(version: DocumentVersion) = EditorDrawFrameOverlay(
-    documentVersion = version,
+  private fun overlay(snapshot: MemorySnapshot) = EditorDrawFrameOverlay(
+    documentVersion = snapshot.version,
+    documentId = snapshot.documentId,
     gutterMarkersByLogicalLine = mapOf(
       0L to listOf(EditorGutterMarker(EditorGutterMarkerKind.BREAKPOINT, 0xffff0000.toInt())),
     ),
@@ -198,8 +200,8 @@ class EditorDrawFrameAssemblerTest {
     private val text: String,
     override val version: DocumentVersion = DocumentVersion(1),
     private val completeReads: Boolean = true,
+    override val documentId: DocumentId = DocumentId("draw-frame-test"),
   ) : DocumentSnapshot {
-    override val documentId = DocumentId("draw-frame-test")
     override val byteLength: Long = text.toByteArray(StandardCharsets.UTF_8).size.toLong()
     override val lineCount: Long = 1L
     override val metadata = DocumentMetadata()
