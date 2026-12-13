@@ -1079,3 +1079,21 @@ Host integration guidance: use this effect for session attachment, `rememberEdit
 - INSTRUMENTATION SOURCE: `editor-core/editor-presentation/src/androidTest/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorComposeFrameClockEffectTest.kt` — covers frame-boundary dispatch, conflation/close behavior and recovery after callback failure. Instrumentation execution remains pending.
 - Integration contract: construct the pipeline with `queue::requestFrame`, keep the queue alive for the attached Compose surface, and consume frame ticks via this effect. On composition disposal the queue closes; a later independently attached host must use a fresh queue.
 - Verification status: source/tests added, but no exact-head CI/device execution is claimed.
+
+
+#### A6.5 Folding edit rebasing and user-state reconciliation — PR #634 continuation
+
+Production source added on the persistent renderer branch:
+
+- `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/folding/FoldingEditRebaser.kt` — `FoldingEditDelta` and `FoldingEditBatch` represent exact simultaneous old/new UTF-8 byte-range mappings bound to one document/version transition. Batch validation enforces strictly ordered, non-overlapping ranges and verifies each new range start against the cumulative prior byte delta. The rebaser shifts untouched folds after edits, preserves folds before edits, drops folds touched by edits, recomputes nearest parent IDs, and rejects stale snapshots. A range-scoped provider snapshot is rejected if an edit intersects its computation scope; no partial-completeness claim is carried across a touched scope.
+- `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/folding/FoldingStateReconciler.kt` — reconciles user-owned collapsed IDs independently from provider-owned ranges. Complete document snapshots prune removed IDs; same-version partial refreshes prune only IDs previously intersecting the refreshed scope; newer partial snapshots preserve prior IDs unless an exact edit rebase has already supplied a trustworthy coordinate mapping. Newly discovered `collapsedByDefault` regions are applied once and do not override a prior explicit expansion.
+
+JVM test source:
+- `FoldingEditRebaserTest.kt` — multi-edit cumulative mapping, nested parent recomputation, touched-fold invalidation, insertion affinity at both half-open boundaries, range-scope invalidation, Long offsets, stale versions and malformed edit maps.
+- `FoldingStateReconcilerTest.kt` — full-snapshot pruning, same-version scoped pruning, newer partial conservatism, one-time default collapse and document/version fencing.
+
+Reference adaptation: the legacy `FoldingModel.onTextChanged` rule (move folds after an edit, preserve folds before it, open folds touched by the edit) is retained, but the new implementation uses exact canonical UTF-8 Long byte ranges and immutable versioned snapshots rather than 1-based line/Int offsets or mutable main-thread state.
+
+Next A6 folding owners remain `FoldingVisibilityIndex`, command/state controller and persistence adapter. This increment does not claim those integrations are complete.
+
+Status: 2 production SOURCE files and 2 JVM TEST SOURCE files added. BUILD / UNIT_TEST / Android instrumentation / DEVICE / PERF require exact-head evidence and are not inferred from source presence.

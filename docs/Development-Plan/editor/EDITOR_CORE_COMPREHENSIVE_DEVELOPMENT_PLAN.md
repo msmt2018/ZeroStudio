@@ -716,3 +716,15 @@ Reference reuse: `core/editor/structure/Folding.kt` supplies the provider-owned 
 Integration boundary: this batch establishes provider registration, canonical nested structure and deterministic provider merging. It does not yet rebase user collapse state across edits, compute visible-line/fold-placeholder geometry, persist fold choices, or wire syntax/LSP providers. Those remain the next A6 folding owners; no existing layout or renderer is bypassed.
 
 Validation status: production and JVM test sources are committed. Exact-head Gradle BUILD / UNIT_TEST and Android/device validation must be confirmed independently; source presence is not test execution evidence.
+
+### 18.21 Folding edit rebasing and user-state reconciliation — 2026-12-13
+
+The next planned folding owners are implemented in the existing `:editor-core:editor-presentation` module:
+
+- `FoldingEditRebaser` accepts an exact document/version-bound batch of old/new canonical UTF-8 byte ranges. It validates cumulative coordinate consistency and rejects ambiguous or overlapping edits. Fold ranges strictly after the edit batch shift by the accumulated byte delta; ranges before remain unchanged; folds touched by edits are removed so they reopen. Nested parent IDs are recomputed after mapping. A range-scoped provider snapshot is discarded if the edit intersects its computation scope because its completeness guarantee is no longer valid.
+- `FoldingStateReconciler` keeps user collapse state separate from provider candidates. Complete snapshots prune removed IDs. Same-version partial snapshots prune only prior folds intersecting the refreshed scope. Newer partial snapshots conservatively retain prior IDs until an exact edit mapping or full snapshot makes pruning safe. `collapsedByDefault` is applied only to newly discovered IDs, preserving explicit user expansion.
+- Added `FoldingEditRebaserTest` and `FoldingStateReconcilerTest` JVM regression suites covering transaction mapping, boundary affinity, touched-fold invalidation, range completeness, large Long offsets, state retention/pruning and stale/foreign document rejection.
+
+The behavior is adapted from the legacy `FoldingModel.onTextChanged` and `FoldedLayout` sources, while preserving the current architecture's UTF-8 Long coordinates, immutable versioned snapshots and Compose-native separation. No legacy Android View/Canvas type is imported.
+
+Remaining folding work: visible-row/hidden-range indexing, fold command controller, persistence adapter, and wiring provider/state changes into the active viewport/layout invalidation pipeline. Source and test presence are not build or device evidence; exact-head CI remains the verification gate.

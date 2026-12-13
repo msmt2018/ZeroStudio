@@ -44,3 +44,13 @@ JVM and Compose test sources exist for renderer models, caches, layout, frame bu
 ## Failure recovery
 
 When a frame builder throws after `EditorDrawScheduler` has handed off an invalidation, `EditorRenderFramePipeline` re-arms the dirty work for the same still-attached render session before propagating the original failure. The retry receives a newer generation; a replaced or detached session is never re-armed. If scheduling the retry also fails, the dispatch failure is attached as a suppressed exception so the original assembly failure remains primary. A null frame without deferred work is not retried automatically; the producer must signal readiness with a later invalidation to avoid a busy frame loop.
+
+
+## Folding transaction rebasing and state reconciliation
+
+The folding subsystem now has two additional production owners:
+
+- `FoldingEditRebaser` consumes exact old/new UTF-8 byte-range mappings for one committed version transition. It verifies cumulative coordinate consistency, shifts untouched regions after edits, preserves regions before edits, drops touched regions, and rebuilds nearest-parent relationships. Range-scoped snapshots are rejected when their computation scope intersects an edit.
+- `FoldingStateReconciler` reconciles user collapse choices without allowing partial provider refreshes to erase out-of-scope state. It prunes removed IDs from full snapshots, prunes only the refreshed range for same-version partial results, and conservatively retains state across newer partial versions when no exact edit mapping is available. Default-collapsed state is applied only to newly discovered region IDs.
+
+Both implementations use the existing API's immutable versioned folding snapshots and canonical UTF-8 Long coordinates. Their JVM tests cover multi-edit mapping, half-open insertion affinity, invalidated folds, partial-snapshot completeness, Long offsets, state pruning and version/document fences. Build/test status must be read from exact-head CI; source presence is not a passing result.
