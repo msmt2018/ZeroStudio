@@ -159,7 +159,7 @@ The canonical template catalog entries are `view.empty.error`, `view.state.permi
 - Search is scoped to actions that explicitly target `COMMAND_PALETTE` and opt into command-palette presentation. Results retain their resolved Group/Submenu ancestry and render stable section headings.
 - Up/Down navigation skips disabled actions and wraps through interactable results; Enter dispatches only the selected interactable action and Escape dismisses. Keyboard selection scrolls the corresponding row into view.
 - Hosts can supply a shortcut-label resolver; shortcuts are rendered as trailing metadata without suppressing the built-in loading indicator.
-- The canonical catalog now contains 44 templates: 25 implemented with source/test paths and 19 planned. Navigation Drawer and Navigation Rail now have dedicated canonical template entry points and a shared navigation-surface instrumentation suite. This is source registration only; CI and device verification remain separate gates.
+- The canonical catalog now contains 46 templates: 27 implemented with source/test paths and 19 planned. Navigation Drawer and Navigation Rail now have dedicated canonical template entry points and a shared navigation-surface instrumentation suite. This is source registration only; CI and device verification remain separate gates.
 
 
 ## Action panel template
@@ -173,3 +173,12 @@ The canonical template catalog entries are `view.empty.error`, `view.state.permi
 - Container/content colors, shape, tonal elevation and body padding can be overridden without bypassing MaterialTheme defaults.
 
 The template and its instrumentation source are registered in the canonical component/template catalogs. Source registration is not CI or device verification.
+
+
+## Settings category and detail templates
+
+The canonical `view.settings.category` entry is implemented by `ActionSettingsCategory` and `SettingsCategoryTemplate`. It provides host-selected category identity, a two-pane category navigation mode and a single-pane horizontal category selector, supporting text/badges, disabled categories, and a keyed LazyColumn settings list. Empty category content has an explicit host-localizable message.
+
+The canonical `view.settings.detail` entry is implemented by `ActionSettingsDetail` and `SettingsDetailTemplate`. It renders keyed virtualized grouped sections, explanatory text, status labels, validation messages, and header/footer slots. Concrete Switch/Checkbox/Slider/TextField/selector controls are supplied through typed Composable slots; value ownership, persistence, validation state and preference mutation remain host-owned. Both renderers validate unique identities and selected category/configuration at public boundaries. Instrumentation covers category dispatch, single/two-pane layouts, disabled navigation, grouped detail content, validation and empty states.
+
+Catalog count: 46 total (27 implemented / 19 planned). Registration indicates source/test presence only; it is not CI or device verification.
