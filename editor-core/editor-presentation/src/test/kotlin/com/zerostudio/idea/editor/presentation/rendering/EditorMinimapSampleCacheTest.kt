@@ -71,6 +71,14 @@ class EditorMinimapSampleCacheTest {
   }
 
   @Test(expected = IllegalArgumentException::class)
+  fun cacheRejectsSamplesOutsideTheCurrentDocumentExtent() {
+    val cache = EditorMinimapSampleCache(maxSamples = 8)
+    val version = DocumentVersion(1)
+    cache.reset(version, 100L)
+    cache.put(version, sample(90, 101))
+  }
+
+  @Test(expected = IllegalArgumentException::class)
   fun resetRejectsVersionRegression() {
     val cache = EditorMinimapSampleCache(maxSamples = 8)
     cache.reset(DocumentVersion(2), 1_000L)
