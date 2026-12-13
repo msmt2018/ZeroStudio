@@ -21,8 +21,8 @@ public fun <T : Any> callbackFlowFromListener(
   capacity: Int = Channel.BUFFERED,
   register: (emit: (T) -> Boolean) -> ListenerRegistration,
 ): Flow<T> {
-  require(capacity == Channel.BUFFERED || capacity >= 0) {
-    "capacity must be non-negative or Channel.BUFFERED"
+  require(capacity == Channel.BUFFERED || capacity in 0..MAX_CALLBACK_BUFFER_CAPACITY) {
+    "capacity must be Channel.BUFFERED or between 0 and $MAX_CALLBACK_BUFFER_CAPACITY"
   }
 
   return callbackFlow {
@@ -45,6 +45,8 @@ public fun <T : Any> callbackFlowFromListener(
     awaitClose { registration.close() }
   }.buffer(capacity)
 }
+
+private const val MAX_CALLBACK_BUFFER_CAPACITY: Int = 65_536
 
 /** Raised when an external callback outruns its bounded Flow collector. */
 public class CallbackFlowOverflowException(
