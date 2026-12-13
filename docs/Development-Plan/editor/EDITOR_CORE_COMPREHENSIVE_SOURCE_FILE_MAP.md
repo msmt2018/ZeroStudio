@@ -1209,3 +1209,13 @@ JVM TEST SOURCE:
 - `DocumentPageLeaseTest.kt`: idempotent release and page lease identity.
 
 This increment does not yet replace or migrate `PieceTreePageCache.kt` or `PieceTreeDocumentFragmentServer.kt`; those legacy adapters remain the currently used paths until a source-reader/lease adapter and migration tests are implemented. SOURCE / TEST SOURCE only; BUILD, UNIT_TEST, integration, stress, device and performance gates are not claimed.
+
+
+### A7 paging reader and boundary alignment follow-up — 2026-12-14 (PR #634 continuation)
+
+- `PageBoundaryResolver.kt` [PR SOURCE]: resolves requested byte windows against an explicitly supplied contiguous byte window, avoiding UTF-8 continuation-byte cuts and CRLF splits. It does not claim to infer a safe boundary outside supplied overlap bytes.
+- `DocumentFragmentReader.kt` [PR SOURCE]: reads an exact page descriptor through the immutable revision-bound `DocumentSnapshot.readBounded` API, verifies document/version/range/completeness and creates a resident payload with UTF-16 heap-byte accounting. Snapshot lifecycle remains caller-owned.
+- `PageBoundaryResolverTest.kt` and `DocumentFragmentReaderTest.kt` [PR TEST SOURCE]: cover scalar and CRLF endpoints, invalid windows, exact bounded read, stale revisions and incomplete chunk rejection.
+- `DocumentPageCache.kt` [PR SOURCE hardening]: admission now updates projected resident bytes after each eviction; previously a static projection could over-evict and reject an otherwise admissible insert/replacement. Cache tests include LRU fit and replacement accounting; the test's touch lease is closed.
+
+Status: 2 new production files + 2 new JVM tests and 2 modified cache sources/tests. This is source-level work only; no Gradle build/test evidence is asserted. The page producer's safe-boundary construction, prefetch scheduling/deduplication, and consolidation with legacy PieceTree caches remain open map items.
