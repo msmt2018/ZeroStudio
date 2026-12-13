@@ -5,6 +5,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import com.zerostudio.idea.actions.compose.components.ActionContentStatePanel
 import com.zerostudio.idea.actions.compose.components.ActionContentStateStyle
 import com.zerostudio.idea.actions.compose.components.ActionProgressStyle
 import org.junit.Assert.assertEquals
