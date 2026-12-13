@@ -592,3 +592,12 @@ The assembler rejects a document/layout version mismatch before reading any text
 Style identifiers are resolved through an injected renderer style resolver; line-number labels and gutter markers are supplied through bounded visible-line callbacks. Fragmented long logical lines emit their gutter label only on fragment zero to avoid repeated line numbers. The returned frame carries the snapshot DocumentId/DocumentVersion and caller-supplied invalidation generation, allowing the existing `EditorRenderFramePipeline` and `EditorRenderFrameStore` to enforce session/version/generation fencing.
 
 Failure is atomic: stale versions, invalid geometry ranges, oversized source windows and incomplete reads abort frame assembly rather than publishing a frame with silently missing glyphs. The snapshot lease remains caller-owned and must stay open until assembly returns. JVM tests cover visible-range reads, style/gutter resolution, version mismatch, incomplete reads and the actual per-run source-byte limit. Exact-head CI must establish BUILD / UNIT_TEST status.
+
+
+### 18.11 Measured selection and caret geometry
+
+`EditorLayoutGeometryMapper` converts selection ranges and caret requests into renderer geometry using only the exact `TextCaretStopLayout` entries emitted by Compose paragraph shaping. It never estimates glyph widths, reads document text or queries Piece Tree internals. Exact byte-offset matches are required; offsets inside grapheme clusters are not rounded to arbitrary pixels. BiDi boundary affinity is honored so one logical byte offset can resolve to its distinct leading/trailing visual positions.
+
+Wrapped selections are intersected with each visible visual row and produce clipped per-row rectangles. Carets resolve against the requested affinity and are clipped to the visible text viewport. Selection count, rectangle count and caret count are bounded by the existing draw-frame model. `EditorDrawFrameAssembler` now accepts immutable selection/caret requests and includes the resolved geometry in the final version-bound frame.
+
+JVM tests cover multi-row wrapped selections, gutter clipping, BiDi affinity, caret geometry and unavailable grapheme-interior endpoints. Exact-head BUILD / UNIT_TEST remains unverified.
