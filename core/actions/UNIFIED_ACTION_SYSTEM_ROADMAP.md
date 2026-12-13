@@ -661,3 +661,13 @@ main Run #3492 的 Build job 在系统依赖安装阶段因 Microsoft Ubuntu apt
 - Fix Kotlin cross-module smart-cast diagnostics in ActionChip, ActionMenuItem and ActionSegmentedControl by caching nullable API properties into local immutable values. Add the missing Material3 DropdownMenuItem import to ActionDropdownMenu.
 - Extend ActionMenuTemplate instrumentation source to cover the canonical NESTED template route and configured depth; direct NestedMenu boundary tests remain.
 - Validation: prior Actions Core Validation #618 isolated Core JVM task passed but Compose renderer compile failed on the listed errors. Fixes are committed on this same PR #632; a new HEAD workflow is required before marking compile verified. No instrumentation device execution is claimed.
+
+
+### Phase 7 continuation — Adaptive Toolbar overflow allocation（PR #632，2026-12-13）
+
+- 新增纯 Kotlin `ActionToolbarLayoutPlanner`： mandatory primary actions 不会被移除；可溢出 actions 按宿主优先级降序分配，同优先级保留 ActionTree 原始顺序；在分配前预留 overflow trigger 和 inter-item spacing；拒绝重复 NodeId、非法宽度和 Int 宽度累加溢出。
+- 新增 `ActionAdaptiveToolbar`：使用实际父约束宽度和宿主提供的完整 action width footprint，拆分主工具栏与 overflow；仅同时声明 TOOLBAR + OVERFLOW_MENU 的 action 可移动；仅声明 OVERFLOW_MENU 的 action 固定进入 overflow。
+- 过滤后的 presentation snapshot 保留原 tree/context/contextRevision/registryVersion/treeRevision/dynamicGroupRegistryVersion；不创建新的 Action runtime/dispatch 路径。Overflow expanded state、动态组加载、action state 和执行仍由宿主持有。
+- 扩展 `ActionToolbar` 的 itemSpacing 参数，确保规划时的间距与实际渲染一致；更新 Component Catalog、Compose README、Source Map。
+- 新增 planner JVM 逻辑的 instrumentation test source 与 adaptive toolbar Compose integration test source，覆盖优先级、稳定排序、mandatory action、零宽度、重复 NodeId 和 overflow dispatch。
+- 测试尚未在当前 HEAD 编译或设备执行；需要继续覆盖 resize、RTL、fontScale、不同 density 和 mandatory actions 超出可用宽度的滚动场景。该批不代表 Phase 7 验收，Phase 8/9 仍不开始。

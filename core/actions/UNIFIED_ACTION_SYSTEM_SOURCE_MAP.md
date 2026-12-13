@@ -858,3 +858,20 @@ ActionTreeDefinition ----------> ActionTreeResolver
 | `compose/README.md` | Document NestedMenu routing, state/dispatch ownership and depth contract | 已更新 |
 
 CI diagnosis: Actions Core Validation #618 isolated Core JVM verification succeeded, but Compose renderer Kotlin compilation failed on the above smart-cast and missing-import diagnostics. These fixes are pushed; only a workflow run against the new HEAD can verify compilation. The old failure is not marked passed.
+
+
+## 1.12 Adaptive Action Toolbar overflow allocation（PR #632，2026-12-13）
+
+| 文件 | 职责 | 状态 |
+|---|---|---|
+| `compose/.../components/ActionToolbarLayoutPlanner.kt` | 纯 Kotlin 确定性宽度分配；强制主操作、可溢出操作、优先级与稳定顺序；预留溢出触发器和间距；检查重复 NodeId、负宽度与整数溢出 | 新增；CI 待验证 |
+| `compose/.../components/ActionAdaptiveToolbar.kt` | 使用 BoxWithConstraints 获取可用宽度；按 host 提供的完整 action footprint 分配主工具栏与溢出菜单；保留原 snapshot 的 Context/Tree/Registry revision；过滤后继续复用 ActionToolbar/ActionOverflowMenu | 新增；CI 待验证 |
+| `compose/.../components/ActionToolbar.kt` | 新增可配置 itemSpacing，使测量分配和实际 Toolbar spacing 使用同一值 | 修改；CI 待验证 |
+| `compose/.../catalog/ActionComponentCatalog.kt` | 注册 action.adaptive-toolbar、Material3 Row/DropdownMenu 依赖和 instrumentation source | 修改 |
+| `compose/src/androidTest/.../ActionToolbarLayoutPlannerTest.kt` | 覆盖无溢出、优先级与稳定顺序、强制主操作、零宽度和重复身份 | 新增；CI 待验证 |
+| `compose/src/androidTest/.../ActionAdaptiveToolbarTest.kt` | 覆盖受限宽度下动作进入溢出菜单以及宿主 dispatch 回调 | 新增；CI 待验证 |
+| `compose/README.md` | 记录 actionWidth 测量契约、overflow eligibility、优先级、状态与生命周期边界 | 更新 |
+
+**分配规则：** 只有同时声明 TOOLBAR 和 OVERFLOW_MENU 的 Action 才能从主工具栏移入溢出菜单；仅声明 OVERFLOW_MENU 的动作始终显示在溢出菜单；其余工具栏动作是 mandatory，不会被静默隐藏。溢出触发器宽度和主工具栏/触发器间距会在 optional allocation 前预留。优先级相同时保留树中的原始顺序。
+
+**限制与验证：** 宿主必须提供每个 Action 的完整实际宽度（包括控件自身水平 padding）；该组件不通过标题字符数估算尺寸。mandatory actions 无法在剩余宽度内放下时，主工具栏保留这些动作并依赖其既有横向滚动，不会将其错误地移入 overflow。当前新增测试只有源码，尚未执行；需要对窄屏/宽屏、动态窗口 resize、RTL、fontScale 和不同触控密度继续扩展测试。Phase 7 不验收，Phase 8/9 不推进。

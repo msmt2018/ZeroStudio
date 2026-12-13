@@ -11,6 +11,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.zerostudio.idea.actions.compose.ActionIconContent
 import com.zerostudio.idea.actions.core.model.ActionPresentationKind
@@ -41,6 +42,7 @@ fun ActionToolbar(
     iconContent: ActionIconContent? = null,
     surface: ActionSurface = ActionSurface.TOOLBAR,
     contentDescription: String? = null,
+    itemSpacing: Dp = 4.dp,
 ) {
     val entries = flatten(snapshot.nodes, true).filter { entry ->
         entry !is ToolbarEntry.Action || surface in entry.node.definition.surfaces
@@ -50,7 +52,7 @@ fun ActionToolbar(
             .horizontalScroll(rememberScrollState())
             .semantics { this.contentDescription = contentDescription ?: "Actions toolbar" },
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(itemSpacing),
     ) {
         entries.forEachIndexed { index, entry ->
             when (entry) {

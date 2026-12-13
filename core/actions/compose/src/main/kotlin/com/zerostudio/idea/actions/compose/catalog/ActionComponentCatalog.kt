@@ -171,6 +171,13 @@ class ActionComponentCatalog private constructor(descriptors: Collection<ActionC
                         surfaces = setOf(ActionSurface.TOOLBAR, ActionSurface.OVERFLOW_MENU),
                     ),
                     component(
+                        "action.adaptive-toolbar", "ActionAdaptiveToolbar", ActionComponentCategory.MENUS,
+                        "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionAdaptiveToolbar.kt",
+                        surfaces = setOf(ActionSurface.TOOLBAR, ActionSurface.OVERFLOW_MENU),
+                        tests = listOf("src/androidTest/kotlin/com/zerostudio/idea/actions/compose/ActionAdaptiveToolbarTest.kt"),
+                        material = setOf("material3.row", "material3.dropdown-menu"),
+                    ),
+                    component(
                         "action.menu-item", "ActionMenuItem", ActionComponentCategory.MENUS,
                         "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionMenuItem.kt",
                         surfaces = setOf(ActionSurface.DROPDOWN_MENU, ActionSurface.OVERFLOW_MENU, ActionSurface.CONTEXT_MENU),

@@ -68,3 +68,19 @@ Segmented-control validation is intentionally strict: at least two visible optio
 ## Nested dropdown menu template
 
 The canonical `ActionMenuTemplateKind.NESTED` entry routes to the dedicated `NestedMenu` drill-down renderer rather than inline-expanding submenu rows inside the parent dropdown. It exposes `maximumDepth` (1–8; default 5), preserves stable `ActionNodeId` navigation paths across a level, resets path state when tree/context/registry revisions change, and provides Back row plus Android Back/Escape/Backspace handling. Leaf rows use the shared `ActionMenuItem` renderer so checked/switch/radio semantics, destructive styling, shortcut labels, badge/loading, icons and disabled reasons remain consistent. Action invocation and dynamic-page requests are forwarded to the host; the menu does not mutate ActionState.
+
+
+## Adaptive Toolbar overflow
+
+`ActionAdaptiveToolbar` combines the primary `ActionToolbar` with the controlled `ActionOverflowMenu`.
+The host supplies each action's complete rendered width through `actionWidth`; this avoids intrinsic
+measurement guesses and makes allocation deterministic. Only actions whose definitions declare both
+`TOOLBAR` and `OVERFLOW_MENU` are eligible to move. Actions without overflow support remain in the
+primary surface, even when that requires horizontal scrolling.
+
+The pure `ActionToolbarLayoutPlanner` reserves the overflow trigger before admitting optional items,
+uses descending host-defined priority with source-order tie breaking, rejects duplicate node IDs and
+guards integer width overflow. The toolbar retains the original tree/context/registry revisions when
+creating presentation-only filtered snapshots. Overflow expansion, action dispatch and dynamic-group
+loading remain host-owned. Width callbacks must report the full horizontal footprint, including item
+padding; they must not estimate from a title alone.
