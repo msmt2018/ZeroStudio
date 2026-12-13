@@ -975,3 +975,22 @@ CI diagnosis: Actions Core Validation #618 isolated Core JVM verification succee
 **模板目录：** 40 项，20 implemented / 20 planned。IMPLEMENTED/TEST_SOURCE_PRESENT 仅表示源码和测试路径存在，不代表 CI_VERIFIED 或设备运行通过。
 
 **布局契约：** Host 必须提供根据选区和窗口尺寸计算的 Alignment/DpOffset；模板不读取 pointer position、不负责碰撞避让、不持有 selection state。隐藏时仅不组合浮动 toolbar，底层内容仍正常组合。动作只通过宿主回调返回原始 resolved Action 节点。
+
+
+## 1.19 Reusable Action badge / progress / status / submenu rows（PR #632，2026-12-13）
+
+| 文件 | 职责 | 状态 |
+|---|---|---|
+| `compose/.../components/ActionSubmenuItem.kt` | Material 3 submenu row；祖先禁用传播、可访问的打开子菜单语义、宿主自定义 trailing slot；只发出 open intent | 新增；最新 HEAD CI 待验证 |
+| `compose/.../components/ActionBadge.kt` | LABEL / COUNT / DOT 三种徽标；数字上限显示、完整数量无障碍描述、可选语义状态色 | 新增；最新 HEAD CI 待验证 |
+| `compose/.../components/ActionProgressItem.kt` | 要求 ActionState.loading 或 progress；LINEAR / DOTS / CIRCULAR / RING；宿主负责进度快照和取消 | 新增；最新 HEAD CI 待验证 |
+| `compose/.../components/ActionStatusItem.kt` | 明确接收宿主 ActionFeedbackStatus；DOT / BADGE / INLINE；支持只读和可点击状态 | 新增；最新 HEAD CI 待验证 |
+| `compose/.../components/ActionDropdownMenu.kt` | 子菜单入口改为复用 ActionSubmenuItem，避免重复实现菜单行语义 | 修改；最新 HEAD CI 待验证 |
+| `compose/src/androidTest/.../components/ActionAuxiliaryComponentsTest.kt` | 覆盖数字徽标截断与完整无障碍值、DOT 描述、进度行 dispatch、显式成功状态、子菜单祖先禁用及打开回调 | 新增；最新 HEAD CI 待验证 |
+| `compose/.../catalog/ActionComponentCatalog.kt` | 登记 action.submenu-item / action.badge / action.progress-item / action.status-item 和 Material3 依赖 | 修改 |
+| `compose/src/androidTest/.../catalog/ComponentCatalogTest.kt` | 验证四个组件的 TEST_SOURCE_PRESENT 与 surface 契约 | 修改 |
+| `compose/README.md` | 记录状态/进度来源、徽标语义和 host-owned 行为边界 | 更新 |
+
+**状态边界：** ActionProgressItem 不把 100% 自动解释为 SUCCESS；ActionStatusItem 的 status 必须由 Host 明确提供。Badge 的 COUNT 可视觉截断，但 contentDescription 保留原始数值。SubmenuItem 只发出打开意图，路径状态仍由 NestedMenu/菜单 Host 持有。
+
+**验证边界：** 本节登记源码和 instrumentation source；不表示当前 HEAD 已通过 Kotlin 编译、Android Test 执行或设备 UI 验收。模板数量不变，仍为 40 项（20 implemented / 20 planned）。本批不迁移任何旧 Actions 调用方。
