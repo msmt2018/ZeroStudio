@@ -233,3 +233,11 @@ The canonical `view.command.details` template is implemented by `ActionCommandDe
 - Parameter resolution, validation, execution, cancellation, task ownership, state publication and persistence remain outside the renderer. Header, parameter, details, empty, loading, error and footer slots are presentation-only.
 - Instrumentation source covers grouped details, run/cancel intent boundaries, progress/status, redaction and invalid projection contracts. Catalog status is TEST_SOURCE_PRESENT, not CI_VERIFIED.
 - Canonical template catalog: 47 total, 32 implemented / 15 planned.
+
+## Standard Form template
+
+The canonical view.form.standard entry is implemented by ActionForm and StandardForm. The renderer accepts stable-ID sections and fields, host-provided Material 3 input slots, required/supporting/validation copy, explicit form validity/enabled state, submit/cancel intents and a host-published submission state. During an active submission it reuses the shared LINEAR/CIRCULAR/RING/DOTS progress renderer and exposes cancellation only when the host supplies a cancellation callback. A full progress fraction does not imply success.
+
+The host owns field values, validation computation, IME/focus policy, submission jobs, cancellation, persistence and the final result state. The form renderer does not create a second state store or execute work. Field and section IDs are validated globally, field slots receive the effective enabled policy, and lazy keys are stable.
+
+Current canonical catalog accounting: 47 templates total, 33 implemented / 14 planned. TEST_SOURCE_PRESENT is source/test registration only; exact-head CI, device, accessibility and visual verification remain separate gates.

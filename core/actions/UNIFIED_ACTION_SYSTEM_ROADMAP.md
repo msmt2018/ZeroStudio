@@ -861,3 +861,13 @@ main Run #3492 的 Build job 在系统依赖安装阶段因 Microsoft Ubuntu apt
 - Added instrumentation source for grouped rendering, slots, run/cancel intent boundaries, progress, status, redaction, invalid state combinations and duplicate identities. Registered the component/template in canonical catalogs and synchronized catalog tests, README, Material3 specification and source map.
 - Catalog now contains 47 templates: 32 implemented / 15 planned. Status remains TEST_SOURCE_PRESENT until exact-head CI completes; no device/accessibility/visual pass is claimed.
 - No legacy caller migration, compatibility adapter/facade or legacy source deletion. Phase 8/9 remain frozen.
+
+### Phase 7 continuation — Standard Form template (PR #632, 2026-12-13)
+
+- Implemented the existing canonical view.form.standard plan item with production ActionForm and StandardForm.
+- Added immutable section/field projections with defensive section-field list ownership, section-local and form-global stable-ID validation, stable lazy keys, required/supporting/validation presentation and host-provided typed Material 3 input slots.
+- Submit is emitted only through the host callback and is gated by host-published validity, global enabled state and active submission state. Secondary action and active-submission cancellation are distinct intents; cancellation is exposed only while submitting and only when the host supplies a callback.
+- Active submission reuses the shared LINEAR/CIRCULAR/RING/DOTS progress renderer and semantic RUNNING color. Determinate progress is finite 0..1 and valid only while submitting; 100% never infers success.
+- Added instrumentation source for grouped fields, validation, submit/cancel, disabled/invalid policy, active RING progress and empty/error presentation. Promoted the existing catalog entry and registered the reusable component; synchronized README, Material3 specification and source map.
+- Catalog remains 47 templates total and advances to 33 implemented / 14 planned. Status is TEST_SOURCE_PRESENT only; exact-head CI and device/accessibility/visual verification are still required.
+- Host retains field values, validation computation, IME/focus policy, submission jobs, cancellation implementation, persistence and result publication. No legacy caller migration, compatibility adapter/facade or source deletion; Phase 8/9 remain frozen.

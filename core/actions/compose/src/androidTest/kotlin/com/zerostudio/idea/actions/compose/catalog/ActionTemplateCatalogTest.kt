@@ -100,6 +100,11 @@ class ActionTemplateCatalogTest {
         assertTrue(commandDetails.sourcePaths.any { it.endsWith("/ActionCommandDetails.kt") })
         assertTrue(commandDetails.sourcePaths.any { it.endsWith("/CommandDetailsTemplate.kt") })
         assertTrue(commandDetails.testPaths.single().endsWith("/CommandDetailsTemplateTest.kt"))
+        val standardForm = catalog.find(ActionTemplateId("view.form.standard"))!!
+        assertEquals(ActionTemplateStatus.IMPLEMENTED, standardForm.status)
+        assertTrue(standardForm.sourcePaths.any { it.endsWith("/ActionForm.kt") })
+        assertTrue(standardForm.sourcePaths.any { it.endsWith("/StandardForm.kt") })
+        assertTrue(standardForm.testPaths.single().endsWith("/StandardFormTest.kt"))
         val selectionManager = catalog.find(ActionTemplateId("view.selection.manager"))!!
         assertEquals(ActionTemplateStatus.IMPLEMENTED, selectionManager.status)
         assertTrue(selectionManager.sourcePaths.any { it.endsWith("/ActionSelectionManager.kt") })
@@ -114,10 +119,10 @@ class ActionTemplateCatalogTest {
     fun standardCatalogDoesNotClaimUnimplementedTemplatesAreAvailable() {
         val catalog = ActionTemplateCatalog.standard()
 
-        assertEquals(15, catalog.withStatus(ActionTemplateStatus.PLANNED).size)
-        assertEquals(32, catalog.withStatus(ActionTemplateStatus.IMPLEMENTED).size)
-        assertEquals(15, catalog.withValidation(ActionTemplateValidation.NOT_COVERED).size)
-        assertEquals(32, catalog.withValidation(ActionTemplateValidation.TEST_SOURCE_PRESENT).size)
+        assertEquals(14, catalog.withStatus(ActionTemplateStatus.PLANNED).size)
+        assertEquals(33, catalog.withStatus(ActionTemplateStatus.IMPLEMENTED).size)
+        assertEquals(14, catalog.withValidation(ActionTemplateValidation.NOT_COVERED).size)
+        assertEquals(33, catalog.withValidation(ActionTemplateValidation.TEST_SOURCE_PRESENT).size)
         assertTrue(catalog.find(ActionTemplateId("view.filter.panel"))!!.sourcePaths.any { it.endsWith("FilterPanelTemplate.kt") })
         assertTrue(catalog.find(ActionTemplateId("view.filter.panel"))!!.testPaths.single().endsWith("FilterPanelTemplateTest.kt"))
         val searchResults = catalog.find(ActionTemplateId("view.search.results"))!!

@@ -472,3 +472,9 @@ The canonical Command Details template is implemented by `ActionCommandDetails` 
 - Parameter resolution, validation, dispatch, task lifecycle, cancellation policy, persistence and state publication remain host-owned. Header/details/footer are presentation slots only.
 - Instrumentation source covers projection rendering, run/cancel intents, progress/status, secret redaction and invalid state/identity contracts. The catalog status is TEST_SOURCE_PRESENT, not CI_VERIFIED.
 - Canonical catalog: 47 templates total, 32 implemented / 15 planned.
+
+### 5.3 Standard Form — view.form.standard
+
+The canonical form uses a Material 3 surface container with a semantic title/description, grouped field sections, required markers, supporting and validation text, host-provided typed input slots, and a stable bottom action row. The renderer supports INLINE, CARD and OUTLINED_CARD container treatments. During host-published submission it reuses the shared progress family (LINEAR, CIRCULAR, RING or DOTS), status copy and optional host cancellation intent.
+
+The form is deliberately controlled: field values, validation rules, focus order, IME actions, keyboard navigation, submission/cancellation jobs, persistence and final success/error state belong to the host. A determinate 100% value is still only progress and must not be interpreted as success. Section and field IDs must be stable and unique across the form; field slots receive the effective enabled state.

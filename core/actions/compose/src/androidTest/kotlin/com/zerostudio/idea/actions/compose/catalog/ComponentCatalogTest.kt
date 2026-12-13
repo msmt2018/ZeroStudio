@@ -186,6 +186,11 @@ class ComponentCatalogTest {
             ActionComponentValidation.TEST_SOURCE_PRESENT,
             catalog.find(ActionComponentId("action.overflow-menu"))?.validation,
         )
+        val form = catalog.find(ActionComponentId("action.form"))!!
+        assertEquals(ActionComponentValidation.TEST_SOURCE_PRESENT, form.validation)
+        assertTrue(form.sourcePath.endsWith("/ActionForm.kt"))
+        assertTrue(form.testPaths.single().endsWith("/StandardFormTest.kt"))
+        assertTrue(form.materialComponentIds.contains(MaterialComponentId("material3.text-field")))
         val commandDetails = catalog.find(ActionComponentId("action.command-details"))!!
         assertEquals(ActionComponentValidation.TEST_SOURCE_PRESENT, commandDetails.validation)
         assertTrue(commandDetails.sourcePath.endsWith("/ActionCommandDetails.kt"))

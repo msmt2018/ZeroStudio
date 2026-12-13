@@ -1156,3 +1156,19 @@ CI diagnosis: Actions Core Validation #618 isolated Core JVM verification succee
 **Execution boundary:** the host supplies the current immutable execution presentation and owns parameter resolution, validation, ActionInvoker/Dispatcher invocation, task lifetime, cancellation policy and subsequent state publication. The renderer never starts work, changes execution state or treats 100% as success. Sensitive values are redacted unless the host explicitly enables their display.
 
 **Migration boundary:** no legacy caller migration, compatibility adapter/facade or legacy source retirement was performed. Phase 8/9 remain frozen until all planned Actions source families and verification gates are complete.
+
+## 1.31 Standard Form template (PR #632 continuation, 2026-12-13)
+
+| File | Responsibility | Status |
+|---|---|---|
+| compose/.../components/ActionForm.kt | Material 3 form container; immutable section/field projections; globally unique stable IDs; host-owned input slots with effective enabled policy; required/supporting/validation presentation; explicit submit/cancel intents; active-submission progress and host cancellation | Added; exact-head CI pending |
+| compose/.../templates/forms/StandardForm.kt | Canonical view.form.standard entry point delegating to the single form renderer | Added; exact-head CI pending |
+| compose/src/androidTest/.../templates/forms/StandardFormTest.kt | Grouped fields, validation copy, submit/cancel, disabled/invalid policy, active RING progress/cancellation and empty/error state | Added; exact-head CI pending |
+| compose/.../catalog/ActionComponentCatalog.kt | Registers action.form with Material3 Card/TextField/Button/Divider/Progress dependencies and exact test path | Updated |
+| compose/.../catalog/ActionTemplateCatalog.kt | Promotes existing view.form.standard planned entry with exact production/test paths | Updated |
+| Catalog instrumentation tests | Assert component/template registration and updated planned/implemented counts | Updated |
+| Compose README / Material3 specification / Roadmap | Document form structure, host ownership and validation boundaries | Updated |
+
+Catalog accounting: 47 templates total; 33 implemented / 14 planned. This promotes an existing planned template ID; it does not increase the total. Source/test registration is not CI_VERIFIED or device acceptance.
+
+Ownership boundary: Form values, validation computation, IME/focus traversal, submit work, cancellation implementation, persistence and result publication remain host-owned. The renderer emits only submit/cancel intents and never treats 100% progress as successful completion. No legacy Actions caller migration or compatibility adapter was introduced; Phase 8/9 remain frozen.

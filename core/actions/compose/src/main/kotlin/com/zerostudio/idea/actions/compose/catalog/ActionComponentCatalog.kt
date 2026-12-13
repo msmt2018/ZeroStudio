@@ -350,6 +350,12 @@ class ActionComponentCatalog private constructor(descriptors: Collection<ActionC
                         material = setOf("material3.card", "material3.list-item", "material3.progress-indicator", "material3.button"),
                     ),
                     component(
+                        "action.form", "ActionForm", ActionComponentCategory.CONTAINMENT,
+                        "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionForm.kt",
+                        tests = listOf("src/androidTest/kotlin/com/zerostudio/idea/actions/compose/templates/forms/StandardFormTest.kt"),
+                        material = setOf("material3.card", "material3.text-field", "material3.button", "material3.divider", "material3.progress-indicator"),
+                    ),
+                    component(
                         "action.panel", "ActionPanel", ActionComponentCategory.CONTAINMENT,
                         "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionPanel.kt",
                         tests = listOf("src/androidTest/kotlin/com/zerostudio/idea/actions/compose/templates/panels/ActionPanelTemplateTest.kt"),
