@@ -167,6 +167,7 @@ public class BackpressureLifecycleBenchmarkSupport {
     const val FIRST_EVENT_ID = 1L
     const val SECOND_EVENT_ID = 2L
     const val BLOCKED_EVENT_ID = 3L
+    const val PROBE_EVENT_ID = Long.MIN_VALUE
     const val MAX_SETUP_EVENTS = 8
     const val SETUP_TIMEOUT_MILLIS = 10_000L
     const val OPERATION_TIMEOUT_MILLIS = 10_000L
