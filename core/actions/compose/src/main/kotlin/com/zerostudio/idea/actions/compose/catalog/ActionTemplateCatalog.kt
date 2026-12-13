@@ -172,6 +172,10 @@ class ActionTemplateCatalog private constructor(definitions: Collection<ActionTe
             "view.task.progress" to listOf(
                 "src/main/kotlin/com/zerostudio/idea/actions/compose/templates/panels/TaskProgressPanel.kt",
             ),
+            "view.action.panel" to listOf(
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionPanel.kt",
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/templates/panels/ActionPanelTemplate.kt",
+            ),
         )
         private val IMPLEMENTATION_TESTS = listOf(
             "src/androidTest/kotlin/com/zerostudio/idea/actions/compose/ActionMenuTemplateTest.kt",
@@ -181,6 +185,9 @@ class ActionTemplateCatalog private constructor(definitions: Collection<ActionTe
         )
         private val TASK_PROGRESS_IMPLEMENTATION_TESTS = listOf(
             "src/androidTest/kotlin/com/zerostudio/idea/actions/compose/templates/panels/TaskProgressPanelTest.kt",
+        )
+        private val ACTION_PANEL_IMPLEMENTATION_TESTS = listOf(
+            "src/androidTest/kotlin/com/zerostudio/idea/actions/compose/templates/panels/ActionPanelTemplateTest.kt",
         )
         private val TOOLBAR_OVERFLOW_IMPLEMENTATION_TESTS = listOf(
             "src/androidTest/kotlin/com/zerostudio/idea/actions/compose/ActionAdaptiveToolbarTest.kt",
@@ -256,6 +263,7 @@ class ActionTemplateCatalog private constructor(definitions: Collection<ActionTe
                 testPaths = if (id in IMPLEMENTED_TEMPLATE_SOURCES) {
                     when {
                         id == "view.task.progress" -> TASK_PROGRESS_IMPLEMENTATION_TESTS
+                        id == "view.action.panel" -> ACTION_PANEL_IMPLEMENTATION_TESTS
                         id == "menu.toolbar.overflow" -> TOOLBAR_OVERFLOW_IMPLEMENTATION_TESTS
                         id == "view.message.notice" || id == "view.state.status" -> ACTION_FEEDBACK_TEMPLATE_TESTS
                         id == "view.empty.error" || id == "view.state.permission" ||
