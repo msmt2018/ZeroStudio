@@ -2,6 +2,8 @@ package com.zerostudio.idea.editor.presentation.rendering
 
 import com.zerostudio.idea.editor.api.document.DocumentSnapshot
 import com.zerostudio.idea.editor.api.document.TextChunk
+import com.zerostudio.idea.editor.api.features.DecorationKind
+import com.zerostudio.idea.editor.api.features.EditorDecoration
 import com.zerostudio.idea.editor.api.model.DocumentId
 import com.zerostudio.idea.editor.api.model.DocumentMetadata
 import com.zerostudio.idea.editor.api.model.DocumentVersion
@@ -55,6 +57,53 @@ class EditorDrawFrameAssemblerTest {
     assertTrue(frame.lines.size == 1)
   }
 
+
+  @Test
+  fun frameAssemblyConsumesVersionMatchedDecorationStoreSnapshot() = runBlockingTest {
+    val snapshot = AsciiSnapshot("val hidden-document-tail")
+    val store = DecorationStore(snapshot.documentId, snapshot.version)
+    store.replace(
+      DecorationSourceSnapshot(
+        sourceId = "diagnostics",
+        documentId = snapshot.documentId,
+        documentVersion = snapshot.version,
+        generation = 1L,
+        decorations = listOf(
+          EditorDecoration(
+            id = "diagnostic-1",
+            kind = DecorationKind.DIAGNOSTIC,
+            range = range(0, 3),
+            documentVersion = snapshot.version,
+            priority = 50,
+          ),
+        ),
+      ),
+    )
+    val assembler = EditorDrawFrameAssembler(
+      textStyleResolver = { EditorDrawTextStyle(0xffeeeeee.toInt(), 16f) },
+      decorationFrameAssembler = EditorDecorationFrameAssembler(
+        styleResolver = { entry ->
+          assertEquals("diagnostics", entry.sourceId)
+          EditorDecorationPaintStyle(
+            style = EditorDecorationStyle.WAVY_UNDERLINE,
+            colorArgb = 0xffff5555.toInt(),
+          )
+        },
+      ),
+    )
+
+    val frame = assembler.assemble(
+      snapshot = snapshot,
+      layout = layout(snapshot.version),
+      viewport = viewport(),
+      generation = 11L,
+      decorationSnapshot = store.snapshot(),
+    )
+
+    assertEquals(1, frame.decorations.size)
+    assertEquals("diagnostic-1", frame.decorations.single().decoration.id)
+    assertEquals(EditorDecorationStyle.WAVY_UNDERLINE, frame.decorations.single().style)
+  }
 
   @Test
   fun wrappedFragmentsDoNotDuplicateGutterLabelsOrMarkers() = runBlockingTest {
