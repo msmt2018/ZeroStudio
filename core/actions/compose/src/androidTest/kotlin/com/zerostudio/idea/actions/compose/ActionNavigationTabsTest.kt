@@ -46,8 +46,8 @@ class ActionNavigationTabsTest {
             }
         }
 
-        composeRule.onAllNodesWithText("Dashboard").assertIsSelected()
-        composeRule.onAllNodesWithText("Settings").performClick()
+        composeRule.onNodeWithText("Dashboard").assertIsSelected()
+        composeRule.onNodeWithText("Settings").performClick()
         composeRule.onAllNodesWithText("Toolbar").assertCountEquals(0)
         composeRule.onAllNodesWithText("Hidden").assertCountEquals(0)
         composeRule.runOnIdle { assertEquals("navigation.settings", invoked) }
@@ -69,9 +69,9 @@ class ActionNavigationTabsTest {
             }
         }
 
-        composeRule.onAllNodesWithText("Selected").assertIsSelected()
-        composeRule.onAllNodesWithText("First").assertExists()
-        composeRule.onAllNodesWithText("Last").assertExists()
+        composeRule.onNodeWithText("Selected").assertIsSelected()
+        composeRule.onNodeWithText("First").assertExists()
+        composeRule.onNodeWithText("Last").assertExists()
     }
 
     @Test
@@ -93,9 +93,9 @@ class ActionNavigationTabsTest {
             }
         }
 
-        composeRule.onAllNodesWithText("Selected").assertIsSelected()
-        composeRule.onAllNodesWithText("More destinations").performClick()
-        composeRule.onAllNodesWithText("Last").performClick()
+        composeRule.onNodeWithText("Selected").assertIsSelected()
+        composeRule.onNodeWithText("More destinations").performClick()
+        composeRule.onNodeWithText("Last").performClick()
         composeRule.runOnIdle { assertEquals("navigation.last", invoked) }
     }
 
@@ -122,8 +122,8 @@ class ActionNavigationTabsTest {
             }
         }
 
-        composeRule.onAllNodesWithText("More").performClick()
-        composeRule.onAllNodesWithText("Restricted").assertIsNotEnabled().performClick()
+        composeRule.onNodeWithText("More").performClick()
+        composeRule.onNodeWithText("Restricted").assertIsNotEnabled().performClick()
         composeRule.runOnIdle { assertEquals(false, invoked) }
     }
 
