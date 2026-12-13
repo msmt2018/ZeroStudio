@@ -17,6 +17,7 @@ import com.zerostudio.idea.actions.compose.components.ActionFeedbackStatus
 import com.zerostudio.idea.actions.compose.components.validateActionCommandDetailSections
 import com.zerostudio.idea.actions.compose.components.ActionProgressStyle
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
 import org.junit.Rule
 import org.junit.Test
@@ -178,6 +179,11 @@ class CommandDetailsTemplateTest {
             assertEquals(0, runCalls)
             assertEquals(0, cancelCalls)
         }
+    }
+
+    @Test
+    fun runCapabilityIsOptInByDefault() {
+        assertFalse(ActionCommandExecutionPresentation().canRun)
     }
 
     @Test
