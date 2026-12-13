@@ -160,6 +160,8 @@ private fun ActionMenuItemContent(
     val enabled = ancestorsEnabled && state.isInteractable
     val style = actionStyle(definition, surface)
     val shortcut = shortcutLabel?.invoke(definition)?.takeIf(String::isNotBlank)
+    val actionIcon = definition.icon
+    val badgeText = state.badge
     val disabledReason = state.disabledReason
         ?: if (!ancestorsEnabled) "Parent action group is disabled" else null
 
@@ -215,17 +217,17 @@ private fun ActionMenuItemContent(
         },
         onClick = onClick,
         enabled = enabled,
-        leadingIcon = if (definition.icon != null && iconContent != null) {
+        leadingIcon = if (actionIcon != null && iconContent != null) {
             {
                 iconContent.Content(
-                    definition.icon,
+                    actionIcon,
                     Modifier.size(style.layout.iconSizeDp.dp),
                     null,
                 )
             }
         } else null,
         trailingIcon = if (
-            selectionKind != null || state.loading || !state.badge.isNullOrBlank() || shortcut != null
+            selectionKind != null || state.loading || !badgeText.isNullOrBlank() || shortcut != null
         ) {
             {
                 Row(
@@ -250,8 +252,8 @@ private fun ActionMenuItemContent(
                         )
                         else -> when {
                             state.loading -> androidx.compose.material3.CircularProgressIndicator()
-                            !state.badge.isNullOrBlank() ->
-                                androidx.compose.material3.Badge { Text(state.badge) }
+                            !badgeText.isNullOrBlank() ->
+                                androidx.compose.material3.Badge { Text(badgeText) }
                         }
                     }
                     shortcut?.let {
