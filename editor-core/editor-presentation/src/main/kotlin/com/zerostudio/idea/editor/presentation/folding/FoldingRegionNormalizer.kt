@@ -65,7 +65,7 @@ class FoldingRegionNormalizer(
       while (ancestors.isNotEmpty() && start >= ancestors.last().range.end.byteOffset) {
         ancestors.removeLast()
       }
-      val parent = ancestors.lastOrNull()
+      val parent = ancestors.peekLast()
       if (parent != null) {
         require(end <= parent.range.end.byteOffset) {
           "Crossing folding ranges are not supported: '${parent.id}' and '${region.id}'"
