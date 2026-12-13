@@ -750,7 +750,7 @@ Tests: byte-identical roundtrip, BOM/charset, mixed LF/CRLF/CR, final newline, i
 ### A5. editor-runtime — EXISTING event foundation
 
 Verified current event sources: `editor-core/editor-runtime/src/main/kotlin/com/zerostudio/idea/editorcore/event/` — `EditorDomainEvent.kt`, `EditorEventBus.kt`, `EditorEventHub.kt`, `EditorTextEvent.kt`, `EditorFileEvent.kt`, `AndroidEditorLifecycleEvents.kt`, `EditorDocumentEventBinding.kt`, and `EditorEventSubscriptions.kt`.
-- `EditorEventSubscriptions.kt` [SOURCE] adds typed cold Flow views for committed text transactions, coarse document changes, workspace/file resource events and Android host lifecycle events. It also adds managed text/file/host subscriptions that preserve original `EventMetadata` and use the existing hub subscription registry.
+- `EditorEventSubscriptions.kt` [SOURCE] adds typed cold Flow views for committed text transactions, coarse document changes, workspace/file resource events and Android host lifecycle events. It also adds managed text/file/host subscriptions that preserve original `EventMetadata` and use the existing hub subscription registry. The API now also exposes envelope-preserving cold streams for text, document, file and host facts, plus document-scoped session lifecycle streams and managed document/session subscriptions.
 - `EditorEventSubscriptionsTest.kt` [TEST SOURCE] verifies typed payload filtering, document/workspace/host routing and independent workspace/file scopes.
 - Typed subscription APIs do not imply producer readiness: rich text transaction receipts and provider/watch file producers remain pending until authoritative source facts exist. No event payload contains document text, file bytes, Android Context or UI objects.
 
