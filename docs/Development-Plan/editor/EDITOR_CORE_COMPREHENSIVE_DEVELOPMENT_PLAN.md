@@ -821,3 +821,14 @@ Cache admission hardening fixes projected byte-budget accounting during iterativ
 Added production demand/policy/scheduler source and JVM regression sources to document-paging. Prefetch demand is immutable and fenced by document ID, exact version and engine generation; page indices are unique, bounded and ordered by explicit direction. The policy emits bounded ahead/behind windows with edge clamps. Scheduler limits simultaneous loaders using a coroutine Semaphore and shares in-flight loads for the same revision/generation/page through a deferred result.
 
 Integration status: SOURCE / TEST SOURCE only. The scheduler is not yet connected to editor-viewport visible range/overscan, cache byte reservation, or PDE attach/detach lifecycle. Next tasks: robust cancellation ownership and byte reservation; add request deduplicator abstraction with cancellation refcounts; wire generation lifecycle and diagnostics; migrate legacy PieceTree page cache/fragment server only after tests establish single cache authority. BUILD / UNIT_TEST not asserted.
+
+
+### 18.27 Bounded long-line window and cross-page continuation primitives — 2026-12-14 (PR #634)
+
+Added production paging primitives for the planned very-long-line and cross-page state path:
+
+- `LongLineWindowPlanner` selects a bounded Long-byte window around a target position, including EOF caret and empty-line cases, using checked arithmetic and no line-text allocation.
+- `CrossPageCarryState` represents incomplete UTF-8 scalar prefixes, pending CR at an EOL seam, and bounded opaque parser/token continuations. UTF-8 prefix validation excludes malformed sequences and complete scalars; caller payloads have explicit configurable limits.
+- JVM regression sources validate centered/clamped windows, Long offset handling, overflow rejection, and carry-state limits/validation.
+
+This is SOURCE / TEST SOURCE only. Window edges are raw byte planning outputs and are not independently guaranteed scalar/CRLF boundaries; the consumer must use the existing `PageBoundaryResolver` with supplied overlap. These classes are not yet connected to an authoritative paged line reader, grammar/token carry adapter, viewport prefetch, or the page-cache lease path. Exact-head Gradle build and tests are not asserted. Next integration should preserve the single Piece Tree owner and route all text access through snapshot-bounded reads.
