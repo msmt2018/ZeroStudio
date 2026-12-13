@@ -1,3 +1,7 @@
+## Scope-local sequence reclamation benchmark
+
+`ScopeReleaseEventBusBenchmark.releaseOneScopeSequenceState` uses JMH SampleTime to measure only `InMemoryEventBus.releaseScope(targetScope)`. Trial setup retains one sequence key for each unrelated background scope (1/8/32/128); invocation setup creates 1/4/16 keys for the target scope outside the measured method. Invocation teardown verifies that target keys were removed and every unrelated scope's key remains. This isolates owner-local reclamation cost from coroutine scheduling and event delivery. Run the manual JMH workflow and compare raw JSON distributions before making performance claims; no benchmark result is currently claimed.
+
 # Flow Event Core JVM Benchmarks
 
 This module contains isolated JMH benchmarks for Core routing internals. It is deliberately
