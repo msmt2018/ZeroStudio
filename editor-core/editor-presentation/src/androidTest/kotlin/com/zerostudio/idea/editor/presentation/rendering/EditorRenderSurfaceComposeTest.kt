@@ -50,7 +50,7 @@ class EditorRenderSurfaceComposeTest {
     composeRule.setContent {
       EditorRenderSurface(
         frame = frameState.value,
-        modifier = Modifier.testTag("editor-render-surface"),
+        modifier = fixedSurfaceModifier(),
       )
     }
     composeRule.waitForIdle()
