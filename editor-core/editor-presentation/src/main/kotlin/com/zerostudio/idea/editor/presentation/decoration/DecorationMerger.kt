@@ -3,20 +3,12 @@ package com.zerostudio.idea.editor.presentation.decoration
 import com.zerostudio.idea.editor.api.features.EditorDecoration
 import java.util.Collections
 
-/** A decoration with the provider identity and priority needed for deterministic arbitration. */
-data class SourcedDecoration(
-  val sourceId: String,
-  val sourcePriority: Int,
-  val decoration: EditorDecoration,
-) {
+/** A decoration with provider identity and priority for deterministic arbitration. */
+data class SourcedDecoration(val sourceId: String, val sourcePriority: Int, val decoration: EditorDecoration) {
   init { require(sourceId.isNotBlank()) }
 }
 
-/**
- * Deterministic merge of provider output. Duplicate IDs are scoped by source; higher decoration
- * priority wins first, then provider priority, then stable lexical identity. Distinct providers
- * may intentionally publish the same ID without overwriting each other.
- */
+/** Stable provider merge with source-scoped identity and deterministic priority arbitration. */
 class DecorationMerger {
   fun merge(input: List<SourcedDecoration>, maxDecorations: Int = 16_384): List<SourcedDecoration> {
     require(maxDecorations > 0)
@@ -38,13 +30,13 @@ class DecorationMerger {
     return Collections.unmodifiableList(merged)
   }
 
-  private fun compareWinner(left: SourcedDecoration, right: SourcedDecoration): Int =
-    compareValuesBy(
-      left, right,
-      { -it.decoration.priority },
-      { -it.sourcePriority },
-      { it.decoration.range.start.byteOffset },
-      { it.decoration.range.end.byteOffset },
-      { it.decoration.label ?: "" },
-    )
+  private fun compareWinner(left: SourcedDecoration, right: SourcedDecoration): Int {
+    compareValues(right.decoration.priority, left.decoration.priority).let { if (it != 0) return it }
+    compareValues(right.sourcePriority, left.sourcePriority).let { if (it != 0) return it }
+    compareValues(left.decoration.range.start.byteOffset, right.decoration.range.start.byteOffset)
+      .let { if (it != 0) return it }
+    compareValues(left.decoration.range.end.byteOffset, right.decoration.range.end.byteOffset)
+      .let { if (it != 0) return it }
+    return compareValues(left.decoration.label ?: "", right.decoration.label ?: "")
+  }
 }
