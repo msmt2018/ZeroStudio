@@ -673,6 +673,10 @@ class ActionTemplateCatalog private constructor(definitions: Collection<ActionTe
                                 "maxVisibleItems", ActionTemplateParameterType.INTEGER,
                                 minimum = 1.0, maximum = 100.0,
                             ),
+                            ActionTemplateParameterDescriptor(
+                                "maxHeight", ActionTemplateParameterType.DECIMAL,
+                                minimum = 1.0, maximum = 4096.0,
+                            ),
                         ),
                         keywords = setOf("notification", "message", "inbox", "unread", "dismiss", "notice"),
                     ),
