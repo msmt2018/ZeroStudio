@@ -192,3 +192,8 @@ Catalog count: 46 total (27 implemented / 19 planned). Registration indicates so
 ### Properties Inspector component
 
 The reusable `action.properties-inspector` component is indexed in the component catalog. Its implementation and instrumentation source are registered; catalog status indicates test source present, not that CI or device execution has passed.
+
+
+### Filter Panel template
+
+`view.filter.panel` provides a controlled Material 3 query field, selectable filter facets, optional advanced-filter slot, result-count label, and explicit Apply/Reset callbacks. The host owns query draft/commit semantics, criteria persistence and result computation. Facet IDs are unique and disabled facets do not emit selection intents.

@@ -424,3 +424,11 @@ Instrumentation source `SettingsTemplatesTest` covers category intent dispatch, 
 ### Action component — Properties Inspector
 
 Catalog ID: `action.properties-inspector` (`ActionPropertiesInspector`). Material3 dependencies are limited to surface, list-item semantics and badge presentation. It provides grouped virtualized property rows with host-localized formatted values, status and validation feedback, and explicit composable editor slots. Host owns property data, schema conversion, mutation and persistence. Component and template instrumentation source paths are cataloged as present; no CI/device validation is asserted here.
+
+
+### Filter Panel — `view.filter.panel`
+
+- Controlled search query with host-supplied value/change callback; query commit is explicit via Apply callback.
+- Facet chips with unique stable IDs, selected/enabled projection and per-facet intent callbacks. Disabled facets do not emit changes.
+- Host-localized title, labels and result count; optional advanced-filter/header/footer slots and Reset/Apply actions.
+- Filter criteria, debounce, committed-vs-draft policy, persistence and result calculation are outside the renderer. Instrumentation source validates intent boundaries; CI/device verification remains pending.

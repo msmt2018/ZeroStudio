@@ -1097,3 +1097,9 @@ CI diagnosis: Actions Core Validation #618 isolated Core JVM verification succee
 
 - Registered `action.properties-inspector` with production source and instrumentation path in `ActionComponentCatalog`.
 - Added `ComponentCatalogTest` assertions for source path, test path and `TEST_SOURCE_PRESENT` validation. Material3 dependency references are limited to existing `surface`, `list-item`, and `badge` catalog entries.
+
+
+### 1.27 Filter Panel template
+
+- Added `ActionFilterPanel` and canonical `FilterPanelTemplate` for `view.filter.panel`, including controlled query, facet chips, count text and host slots.
+- Query/facet values and commit/reset semantics remain host-owned. Stable facet ID uniqueness and disabled-state intent blocking are enforced. Added instrumentation test source and synchronized both catalog indexes and documentation.

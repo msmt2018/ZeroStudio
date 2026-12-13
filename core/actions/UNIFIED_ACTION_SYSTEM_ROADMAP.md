@@ -817,3 +817,10 @@ main Run #3492 的 Build job 在系统依赖安装阶段因 Microsoft Ubuntu apt
 
 - Promoted the reusable renderer as `action.properties-inspector` in the canonical Action Component Catalog, with exact production/test paths and supported Material3 dependency IDs.
 - Added catalog contract assertions. Catalog status remains `TEST_SOURCE_PRESENT`; CI and device execution results are pending.
+
+
+### Phase 7 follow-up — Filter Panel
+
+- Implemented canonical `view.filter.panel` and reusable `action.filter-panel` with a controlled query field, stable-ID facet chips, optional advanced filters, result-count text and explicit Apply/Reset intents.
+- Host owns criteria, draft/commit semantics, debounce, persistence and result computation; disabled facets do not emit callbacks.
+- Added instrumentation source and catalog/source-map/spec/README synchronization. Catalog status is `TEST_SOURCE_PRESENT`; CI and device execution remain pending.
