@@ -138,15 +138,17 @@ private fun renderLevel(
             }
             is ResolvedActionTreeNode.Submenu -> if (node.children.isNotEmpty()) {
                 val canOpen = depth < maximumDepth
-                DropdownMenuItem(
-                    text = { Text(node.title) },
-                    onClick = { if (canOpen) path.add(node.id) },
-                    enabled = ancestorsEnabled && node.enabled && canOpen,
-                    trailingIcon = { Text(if (canOpen) "›" else "…") },
-                    modifier = Modifier.semantics {
-                        contentDescription = if (canOpen) "Open submenu ${node.title}"
-                        else "Submenu ${node.title}, maximum depth reached"
+                ActionSubmenuItem(
+                    node = node,
+                    onOpen = { if (canOpen) path.add(node.id) },
+                    ancestorsEnabled = ancestorsEnabled,
+                    enabledOverride = canOpen,
+                    trailingContent = { Text(if (canOpen) "›" else "…") },
+                    openSubmenuLabel = { title ->
+                        if (canOpen) "Open submenu " + title
+                        else "Submenu " + title + ", maximum depth reached"
                     },
+                    disabledReason = if (canOpen) null else "Maximum submenu depth reached",
                 )
             }
             is ResolvedActionTreeNode.Separator -> HorizontalDivider()
