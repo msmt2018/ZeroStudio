@@ -176,6 +176,14 @@ class ActionTemplateCatalog private constructor(definitions: Collection<ActionTe
                 "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionPanel.kt",
                 "src/main/kotlin/com/zerostudio/idea/actions/compose/templates/panels/ActionPanelTemplate.kt",
             ),
+            "view.settings.category" to listOf(
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionSettingsCategory.kt",
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/templates/settings/SettingsCategoryTemplate.kt",
+            ),
+            "view.settings.detail" to listOf(
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionSettingsDetail.kt",
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/templates/settings/SettingsDetailTemplate.kt",
+            ),
         )
         private val IMPLEMENTATION_TESTS = listOf(
             "src/androidTest/kotlin/com/zerostudio/idea/actions/compose/ActionMenuTemplateTest.kt",
@@ -188,6 +196,9 @@ class ActionTemplateCatalog private constructor(definitions: Collection<ActionTe
         )
         private val ACTION_PANEL_IMPLEMENTATION_TESTS = listOf(
             "src/androidTest/kotlin/com/zerostudio/idea/actions/compose/templates/panels/ActionPanelTemplateTest.kt",
+        )
+        private val SETTINGS_TEMPLATE_IMPLEMENTATION_TESTS = listOf(
+            "src/androidTest/kotlin/com/zerostudio/idea/actions/compose/templates/settings/SettingsTemplatesTest.kt",
         )
         private val TOOLBAR_OVERFLOW_IMPLEMENTATION_TESTS = listOf(
             "src/androidTest/kotlin/com/zerostudio/idea/actions/compose/ActionAdaptiveToolbarTest.kt",
@@ -264,6 +275,7 @@ class ActionTemplateCatalog private constructor(definitions: Collection<ActionTe
                     when {
                         id == "view.task.progress" -> TASK_PROGRESS_IMPLEMENTATION_TESTS
                         id == "view.action.panel" -> ACTION_PANEL_IMPLEMENTATION_TESTS
+                        id == "view.settings.category" || id == "view.settings.detail" -> SETTINGS_TEMPLATE_IMPLEMENTATION_TESTS
                         id == "menu.toolbar.overflow" -> TOOLBAR_OVERFLOW_IMPLEMENTATION_TESTS
                         id == "view.message.notice" || id == "view.state.status" -> ACTION_FEEDBACK_TEMPLATE_TESTS
                         id == "view.empty.error" || id == "view.state.permission" ||
