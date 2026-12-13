@@ -17,7 +17,7 @@ class ActionTemplateCatalogTest {
     fun standardCatalogContainsTheCompleteDocumentedTemplateSet() {
         val catalog = ActionTemplateCatalog.standard()
 
-        assertEquals(47, catalog.size)
+        assertEquals(48, catalog.size)
         assertNotNull(catalog.find(ActionTemplateId("menu.dropdown.standard")))
         assertNotNull(catalog.find(ActionTemplateId("menu.dropdown.iconText")))
         assertNotNull(catalog.find(ActionTemplateId("menu.dropdown.radio")))
@@ -95,6 +95,11 @@ class ActionTemplateCatalogTest {
         val taskProgress = catalog.find(ActionTemplateId("view.task.progress"))!!
         assertTrue(taskProgress.sourcePaths.single().endsWith("/TaskProgressPanel.kt"))
         assertTrue(taskProgress.testPaths.single().endsWith("/TaskProgressPanelTest.kt"))
+        val selectionManager = catalog.find(ActionTemplateId("view.selection.manager"))!!
+        assertEquals(ActionTemplateStatus.IMPLEMENTED, selectionManager.status)
+        assertTrue(selectionManager.sourcePaths.any { it.endsWith("/ActionSelectionManager.kt") })
+        assertTrue(selectionManager.sourcePaths.any { it.endsWith("/SelectionManagerTemplate.kt") })
+        assertTrue(selectionManager.testPaths.single().endsWith("/SelectionManagerTemplateTest.kt"))
         assertNotNull(catalog.find(ActionTemplateId("view.split.pane")))
         assertEquals(7, catalog.forSurface(ActionSurface.DROPDOWN_MENU).size)
         assertEquals(3, catalog.forSurface(ActionSurface.CONTEXT_MENU).size)
@@ -105,9 +110,9 @@ class ActionTemplateCatalogTest {
         val catalog = ActionTemplateCatalog.standard()
 
         assertEquals(16, catalog.withStatus(ActionTemplateStatus.PLANNED).size)
-        assertEquals(30, catalog.withStatus(ActionTemplateStatus.IMPLEMENTED).size)
+        assertEquals(31, catalog.withStatus(ActionTemplateStatus.IMPLEMENTED).size)
         assertEquals(16, catalog.withValidation(ActionTemplateValidation.NOT_COVERED).size)
-        assertEquals(30, catalog.withValidation(ActionTemplateValidation.TEST_SOURCE_PRESENT).size)
+        assertEquals(31, catalog.withValidation(ActionTemplateValidation.TEST_SOURCE_PRESENT).size)
         assertTrue(catalog.find(ActionTemplateId("view.filter.panel"))!!.sourcePaths.any { it.endsWith("FilterPanelTemplate.kt") })
         assertTrue(catalog.find(ActionTemplateId("view.filter.panel"))!!.testPaths.single().endsWith("FilterPanelTemplateTest.kt"))
         val searchResults = catalog.find(ActionTemplateId("view.search.results"))!!
