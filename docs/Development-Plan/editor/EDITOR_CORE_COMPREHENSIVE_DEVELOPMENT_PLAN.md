@@ -699,3 +699,20 @@ Implemented the next A6 rendering integration boundary in `:editor-core:editor-p
 Integration remains opt-in at the host call site: the owner must supply the current store snapshot and a resolver tied to the active editor theme/provider policy. No document text is read by the decoration mapper, no Piece Tree implementation is referenced, and no pixel mapping is added to the paint renderer.
 
 Validation status: source and test files are committed on the existing PR branch. Exact-head Gradle BUILD / UNIT_TEST and Android instrumentation have not yet been observed; this section does not claim they passed.
+
+
+### 18.20 Production folding provider and interval-tree foundation — 2026-12-13
+
+Implemented the first production folding subsystem owners in `:editor-core:editor-presentation`, following A6's planned folding sequence and reusing the checked-in `docs/Development-Plan/editor/core` folding semantics:
+
+- `FoldingProviderRegistry` owns thread-safe provider registration for one presentation instance. Registry snapshots are immutable and ordered by descending priority then stable provider ID. Registration handles are idempotent and token-fenced, so closing an obsolete handle cannot unregister a later registration with the same ID. It deliberately does not launch provider jobs or own coroutine scopes.
+- `FoldingRegionNormalizer` canonicalizes canonical-UTF-8 half-open ranges, enforces a configurable region budget, rejects duplicate IDs/ranges and crossing intervals, validates explicit parent references, and derives the nearest geometric parent. Nested and disjoint regions remain valid.
+- `FoldingRegionTree` builds an immutable document/version-pinned hierarchy iteratively (no recursive tree construction), exposes node lookup, ancestor lookup, deepest-containing lookup and outer-to-inner containing paths. Sibling queries use binary search and half-open end semantics. It retains no text, document snapshot or layout.
+- `FoldingSnapshotMerger` validates exact DocumentId, DocumentVersion and computation-scope agreement; rejects incomplete or mixed-scope provider results; namespaces provider-local region IDs; resolves identical ranges by descending provider priority and stable provider ID; and rejects crossing ranges rather than silently discarding structural data. Aggregate provider/region input is bounded before merge allocation.
+- `FoldingPipelineTest` adds JVM regression source for provider ordering/lifecycle, stale registration-handle isolation, parent validation/normalization, deep nesting, interval lookup and half-open boundaries, provider ID namespacing, duplicate-range priority and cross-provider crossing rejection.
+
+Reference reuse: `core/editor/structure/Folding.kt` supplies the provider-owned fold-range concept; `core/editor/structure/FoldingModel.kt` establishes the separation between provider candidates and user collapse state; `core/editor/layout/FoldedLayout.kt` demonstrates hiding folded rows through a layout adapter rather than teaching the renderer to reinterpret text. The new implementation changes the reference's 1-based line/Int model to the editor API's version-pinned UTF-8 byte/Long model and keeps the Piece Tree as the sole document storage owner.
+
+Integration boundary: this batch establishes provider registration, canonical nested structure and deterministic provider merging. It does not yet rebase user collapse state across edits, compute visible-line/fold-placeholder geometry, persist fold choices, or wire syntax/LSP providers. Those remain the next A6 folding owners; no existing layout or renderer is bypassed.
+
+Validation status: production and JVM test sources are committed. Exact-head Gradle BUILD / UNIT_TEST and Android/device validation must be confirmed independently; source presence is not test execution evidence.
