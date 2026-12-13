@@ -92,6 +92,11 @@ class DecorationPipelineTest {
     assertNull(transformer.transformRange(range(11, 15), batch))
   }
 
+  @Test(expected = IllegalArgumentException::class)
+  fun editBatchRejectsVersionGapsWithoutAnExactTransformChain() {
+    batch(1, 3, DecorationEditDelta(range(4, 5), range(4, 5)))
+  }
+
   @Test
   fun insertionAtDecorationStartMovesItButInsertionAtEndDoesNotExpandIt() {
     val transformer = DecorationRangeTransformer()
