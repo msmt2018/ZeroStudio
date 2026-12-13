@@ -186,7 +186,12 @@ class ComponentCatalogTest {
             ActionComponentValidation.TEST_SOURCE_PRESENT,
             catalog.find(ActionComponentId("action.overflow-menu"))?.validation,
         )
-        assertNotNull(catalog.find(ActionComponentId("action.navigation-drawer")))
+        val navigationDrawer = catalog.find(ActionComponentId("action.navigation-drawer"))!!
+        assertEquals(ActionComponentValidation.TEST_SOURCE_PRESENT, navigationDrawer.validation)
+        assertTrue(navigationDrawer.testPaths.single().endsWith("/ActionNavigationDrawerTest.kt"))
+        val navigationRail = catalog.find(ActionComponentId("action.navigation-rail"))!!
+        assertEquals(ActionComponentValidation.TEST_SOURCE_PRESENT, navigationRail.validation)
+        assertTrue(navigationRail.testPaths.single().endsWith("/NavigationSurfaceTemplatesTest.kt"))
         assertEquals(
             ActionComponentValidation.TEST_SOURCE_PRESENT,
             catalog.find(ActionComponentId("action.navigation-rail"))?.validation,
