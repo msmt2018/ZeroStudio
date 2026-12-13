@@ -49,7 +49,7 @@ class EditorMinimapSampleCache(
           sample.firstLogicalLine < existing.endLogicalLineExclusive
       }
       .map(EditorMinimapSample::firstLogicalLine)
-    overlaps.forEach(samples::remove)
+    overlaps.forEach { samples.remove(it) }
 
     samples[sample.firstLogicalLine] = sample
     while (samples.size > maxSamples) {
@@ -73,7 +73,7 @@ class EditorMinimapSampleCache(
       val affected = samples.values
         .filter { it.firstLogicalLine < endLineExclusive && firstLine < it.endLogicalLineExclusive }
         .map(EditorMinimapSample::firstLogicalLine)
-      affected.forEach(samples::remove)
+      affected.forEach { samples.remove(it) }
       true
     }
 
