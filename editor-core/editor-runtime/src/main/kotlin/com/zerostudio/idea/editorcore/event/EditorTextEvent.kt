@@ -12,7 +12,7 @@ import java.util.Collections
  * versioned DocumentSnapshot API and must reject results whose documentVersion is stale.
  */
 sealed interface EditorTextEvent : EditorDomainEvent {
-  data class TransactionCommitted(
+  class TransactionCommitted(
     override val documentId: DocumentId,
     override val documentVersion: DocumentVersion,
     val transactionId: String,
@@ -41,18 +41,8 @@ sealed interface EditorTextEvent : EditorDomainEvent {
   }
 
   enum class EditOrigin {
-    KEYBOARD,
-    IME,
-    PASTE,
-    CUT,
-    COMMAND,
-    FORMATTER,
-    COMPLETION,
-    WORKSPACE_EDIT,
-    UNDO,
-    REDO,
-    EXTERNAL_RELOAD,
-    UNKNOWN,
+    KEYBOARD, IME, PASTE, CUT, COMMAND, FORMATTER, COMPLETION,
+    WORKSPACE_EDIT, UNDO, REDO, EXTERNAL_RELOAD, UNKNOWN,
   }
 
   companion object {
