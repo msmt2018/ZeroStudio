@@ -551,3 +551,19 @@ The renderer now has two additional production primitives inside `:editor-core:e
 These primitives adapt the legacy editor-core FrameBudget progress guarantee while keeping the new implementation Compose-native and independent of Android Canvas/RenderNode. They do not replace `EditorDrawScheduler`: the scheduler coalesces invalidation requests; the budget bounds deferrable frame work; the frame store fences the final immutable frame hand-off.
 
 JVM test source covers fake-clock budget behavior, mandatory/deferred work, frame reset, exception accounting, session replacement, stale detach, version ordering and generation ordering. Tests have not been executed in this increment. Renderer integration must next connect the host's frame callback to the budget and store, and use the existing `EditorDrawScheduler` generation as the frame generation. Do not mark the frame pipeline WIRED until that host path is implemented and verified.
+
+
+### 18.7 Renderer frame pipeline coordination
+
+`EditorRenderFramePipeline` now connects the three production primitives:
+
+`EditorDrawScheduler → EditorFrameWorkBudget → EditorRenderFrameStore`
+
+- Attaching a document creates a new opaque render-session token, drops pending work from the prior attachment and requests the first full frame.
+- Invalidations are accepted only for the current session and retain the scheduler's bounded dirty-region/full-frame semantics.
+- A frame callback consumes one invalidation and receives the frame budget. The layout/frame builder remains responsible for bounded snapshot reads and can distinguish mandatory work from deferrable styling/sampling.
+- A published frame must carry the exact generation of the consumed invalidation. The frame store then applies session identity and document-version fencing.
+- If the builder defers optional work, the pipeline requests another frame after publishing the current complete frame. A stale session cannot publish or detach a newer session.
+- The pipeline does not perform layout, read document text, dispatch background work or draw pixels. The Compose host still must call `renderNextFrame` from its actual frame callback; source presence alone does not mark the host path WIRED.
+
+JVM test source covers initial frame request, publication generation matching, deferred-work rescheduling, document switch, stale session and detach. BUILD / UNIT_TEST remain pending exact-head CI.
