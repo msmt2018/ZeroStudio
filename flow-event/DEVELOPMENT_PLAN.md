@@ -993,3 +993,14 @@ The generic module deliberately does not duplicate the editor-domain adapter. It
 - `EditorEventSubscriptionsTest.kt` covers typed payload delivery, independent workspace/file scope routing and host lifecycle filtering.
 
 This completes the typed subscription API surface, not the authoritative producer pipeline. The rich text event still requires a transaction receipt containing stable transaction ID, origin and UTF-8 byte deltas; file events still require actual provider/watch/operation outcomes. No producer facts are synthesized from UI requests or changed-range guesses. Exact-head BUILD / UNIT_TEST results remain pending.
+
+
+### 15.8 Envelope-preserving and session lifecycle subscriptions
+
+The typed editor subscription facade now includes envelope-preserving cold streams for text transactions, coarse document changes, workspace/file events and Android host lifecycle facts. Consumers that need only the domain payload can use the corresponding payload-only Flow projections. Event metadata remains available for correlation, source attribution and schema-aware diagnostics without requiring every consumer to subscribe to the untyped domain topic.
+
+Document-scoped session lifecycle subscriptions are also exposed through `sessionLifecycleEventsFor` and `subscribeSessionLifecycleEvents`. Managed coarse document-change subscriptions are available through `subscribeDocumentChanges`. Both managed adapters preserve the original `EventMetadata` and use the existing `EditorEventHub` registry.
+
+The generic Android module remains responsible for `Lifecycle.asEventFlow` and lifecycle-state-scoped Flow Event subscriptions. `AndroidEditorLifecycleEventObserver` remains the editor-domain producer adapter: it translates real AndroidX lifecycle callbacks into host facts without retaining Activity/Fragment/View/Context objects. Application connectivity, permission and storage event families are not synthesized; they require concrete platform producers and consumers.
+
+JVM tests now cover session lifecycle payload routing, envelope metadata preservation and managed document/session subscriptions. Exact-head BUILD / UNIT_TEST status remains pending.
