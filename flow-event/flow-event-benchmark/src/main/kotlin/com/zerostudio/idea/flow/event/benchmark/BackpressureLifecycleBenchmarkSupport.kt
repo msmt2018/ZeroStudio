@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.yield
 
 /**
@@ -143,8 +144,14 @@ public class BackpressureLifecycleBenchmarkSupport {
     check(result == DeliveryResult.Accepted(1)) {
       "Expected blocked publish to be accepted after the consumer resumed, received $result"
     }
-    withTimeout(OPERATION_TIMEOUT_MILLIS) {
+    val receiptsDrained = withTimeoutOrNull(OPERATION_TIMEOUT_MILLIS) {
       while (!receivedEventIds.containsAll(expectedEventIds)) yield()
+      true
+    } ?: false
+    check(receiptsDrained) {
+      "Timed out waiting for admitted event receipts; " +
+        "missing=${expectedEventIds.filterNot(receivedEventIds::contains)}, " +
+        "receivedCount=${receiptCount.get()}, expectedUniqueCount=${expectedEventIds.size}"
     }
     check(receivedEventIds.all(expectedEventIds::contains)) {
       "Collector received event IDs that were not admitted: " +
