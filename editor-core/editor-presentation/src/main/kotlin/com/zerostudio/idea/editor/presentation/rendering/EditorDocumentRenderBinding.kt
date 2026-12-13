@@ -76,7 +76,19 @@ class EditorDocumentRenderBinding private constructor(
           ?.also { lastObservedVersion = it.newVersion }
       }
       viewportLayoutCoordinator?.advanceBaseline(baseline)
-      pending?.let(::processAcceptedChange)
+      if (pending != null) {
+        processAcceptedChange(pending)
+      } else {
+        // Listener registration does not replay historical commits. If this binding is
+        // attached after a commit, compare the captured baseline with the currently retained
+        // frame so an already-committed change cannot leave stale pixels on screen.
+        val currentFrame = pipeline.snapshot(session)
+        if (currentFrame == null ||
+          currentFrame.documentVersion.value < baseline.value
+        ) {
+          invalidateCurrentSession()
+        }
+      }
     } catch (failure: Exception) {
       close()
       throw failure
