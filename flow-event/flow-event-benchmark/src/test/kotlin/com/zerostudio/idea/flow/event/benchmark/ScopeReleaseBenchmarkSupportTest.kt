@@ -50,6 +50,24 @@ public class ScopeReleaseBenchmarkSupportTest {
   }
 
   @Test
+  public fun repeatedTargetReclamationDoesNotAccumulateOwnerKeys() {
+    val support = ScopeReleaseBenchmarkSupport(
+      backgroundScopeCount = 8,
+      targetSequenceKeyCount = 4,
+    )
+    support.setUp()
+    try {
+      repeat(16) {
+        support.prepareTargetScope()
+        assertEquals(1, support.releaseTargetScope())
+        support.verifyTargetScopeReleased()
+      }
+    } finally {
+      support.tearDown()
+    }
+  }
+
+  @Test
   public fun fixtureRejectsUnsupportedTopologyBeforeAllocatingBus() {
     assertThrows(IllegalArgumentException::class.java) {
       ScopeReleaseBenchmarkSupport(
