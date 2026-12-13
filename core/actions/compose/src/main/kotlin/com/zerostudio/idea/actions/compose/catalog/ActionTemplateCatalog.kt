@@ -129,6 +129,10 @@ class ActionTemplateCatalog private constructor(definitions: Collection<ActionTe
                 "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionQuickActions.kt",
                 "src/main/kotlin/com/zerostudio/idea/actions/compose/templates/menu/QuickActionsTemplate.kt",
             ),
+            "menu.navigation.tabs" to listOf(
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionNavigationTabs.kt",
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/templates/menu/NavigationTabsTemplate.kt",
+            ),
             "view.task.progress" to listOf(
                 "src/main/kotlin/com/zerostudio/idea/actions/compose/templates/panels/TaskProgressPanel.kt",
             ),
@@ -150,6 +154,9 @@ class ActionTemplateCatalog private constructor(definitions: Collection<ActionTe
         );
         private val QUICK_ACTIONS_IMPLEMENTATION_TESTS = listOf(
             "src/androidTest/kotlin/com/zerostudio/idea/actions/compose/ActionQuickActionsTest.kt",
+        )
+        private val NAVIGATION_TABS_IMPLEMENTATION_TESTS = listOf(
+            "src/androidTest/kotlin/com/zerostudio/idea/actions/compose/ActionNavigationTabsTest.kt",
         )
 
         fun create(definitions: Collection<ActionTemplateDefinition>): ActionTemplateCatalog =
@@ -204,6 +211,7 @@ class ActionTemplateCatalog private constructor(definitions: Collection<ActionTe
                         id == "menu.toolbar.overflow" -> TOOLBAR_OVERFLOW_IMPLEMENTATION_TESTS
                         id == "view.message.notice" || id == "view.state.status" -> ACTION_FEEDBACK_TEMPLATE_TESTS
                         id == "menu.quick.actions" -> QUICK_ACTIONS_IMPLEMENTATION_TESTS
+                        id == "menu.navigation.tabs" -> NAVIGATION_TABS_IMPLEMENTATION_TESTS
                         id.startsWith("menu.context.") -> CONTEXT_MENU_IMPLEMENTATION_TESTS
                         else -> IMPLEMENTATION_TESTS
                     }
