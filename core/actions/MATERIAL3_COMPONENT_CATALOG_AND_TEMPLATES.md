@@ -503,14 +503,19 @@ All six are controlled renderers. Their hosts own durable state, navigation, sel
 The current canonical Action Template Catalog contains **40 entries: 40 implemented and 0 planned**. Implementation metadata and instrumentation-source presence do not establish CI/device verification. Phase 7 remains open until exact-head compilation and UI test execution plus accessibility/adaptive-device acceptance are recorded.
 
 
-## 15. Android Widget catalog and extended Action surfaces
+## 15. Material 3 常用控件组合范围
 
-Android platform Views, AndroidX/Material widgets, third-party UI libraries and custom View/Compose components are not Action components. They belong to the separate Widget Catalog / Widget Runtime. The Actions renderer consumes immutable ActionTreeSnapshot and projects Actions onto menu/navigation surfaces; widget events refer to ActionId through an explicit binding. Do not merge widget property schemas into ActionDefinition.
+Actions Compose 只负责常见 Material 3 控件的可复用组合与 Action 交互投影，不建设通用 Android Widget Catalog / Designer。
 
-The full WidgetDefinition / WidgetPropertySchema / WidgetLayoutSchema design, provider modules, KSP/build-time generation, safe View/Compose factory rules, property inspector integration and third-party adapter policy are specified in [ANDROID_WIDGET_EXTENSION_AND_ACTION_SURFACES.md](./ANDROID_WIDGET_EXTENSION_AND_ACTION_SURFACES.md).
+- 常用基础控件：Button、IconButton、ListItem、Card、Surface、Checkbox、RadioButton、Switch、Slider、FilterChip、TextField、ProgressIndicator、Badge、Snackbar。
+- 常用菜单/导航：DropdownMenu（标准/分组/复选/单选/嵌套）、Context Menu、Selection Toolbar、TopAppBar/Toolbar、NavigationBar/Rail/Drawer。
+- 常用容器/流程：ModalBottomSheet、Dialog、Confirmation Dialog、Picker、Command Palette、Settings、Filter、Properties Inspector、Task/Status panels。
+- 使用普通 Kotlin 定义、显式 Provider/Registry 注册和明确 Composable/slot 组合。Catalog 是静态维护的元数据索引，不执行运行时发现。
+- 不引入运行时反射扫描、自定义注解批量发现、KSP Processor、自动生成 Provider Registry 或任意控件的全量目录。
+- 不规划 `:core:widgets:*`、Widget Designer、通用 WidgetPropertySchema/WidgetLayoutSchema 和第三方控件批量适配。若具体业务页面确实需要第三方控件，由该业务模块显式依赖并提供受控 adapter/slot。
+- Radial/Pie Menu 与 Expandable FAB 不作为当前必做菜单类型。
 
-The six Action surface families are also tracked there with current repository evidence and remaining work. Existing Grouped/Nested dropdown, BottomSheet, CommandPalette, NavigationRail and Toolbar implementations must be extended instead of duplicated. Floating selection context bar requires robust anchor/overflow handling; responsive toolbar overflow requires a shared priority allocator; radial menu remains optional and requires an accessible linear alternative. Source presence alone is not acceptance.
-
+详细决策见 [Material 3 常用控件组合与 Action 表现边界](./ANDROID_WIDGET_EXTENSION_AND_ACTION_SURFACES.md)。
 
 ## 16. Aggregate task feedback surface
 
