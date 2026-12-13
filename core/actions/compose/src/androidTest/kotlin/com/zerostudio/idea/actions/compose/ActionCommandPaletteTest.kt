@@ -103,8 +103,10 @@ class ActionCommandPaletteTest {
         composeRule.onNodeWithText("Copy").assertExists()
         composeRule.onNodeWithText("Paste").assertExists()
         composeRule.onNode(hasSetTextAction()).performKeyInput {
-            pressKey(Key.DirectionDown)
-            pressKey(Key.Enter)
+            keyDown(Key.DirectionDown)
+            keyUp(Key.DirectionDown)
+            keyDown(Key.Enter)
+            keyUp(Key.Enter)
         }
         composeRule.runOnIdle { assertEquals(ActionId("editor.paste"), dispatchedAction) }
     }
