@@ -47,14 +47,6 @@ class EditorDocumentRenderBinding private constructor(
     require(document.id == session.documentId) {
       "Document and render session identities must match"
     }
-    require(
-      viewportLayoutCoordinator == null ||
-        viewportLayoutCoordinator.snapshot().documentVersion == null ||
-        viewportLayoutCoordinator.snapshot().documentVersion == document.version,
-    ) {
-      "Viewport layout coordinator must target the same document version at binding time"
-    }
-
     val registered = document.addChangeListener(
       DocumentChangeListener(::onDocumentChanged),
     )
@@ -81,6 +73,7 @@ class EditorDocumentRenderBinding private constructor(
         initialized = true
         pendingChange.also { pendingChange = null }
           ?.takeIf { it.newVersion.value > baseline.value }
+          ?.also { lastObservedVersion = it.newVersion }
       }
       viewportLayoutCoordinator?.advanceBaseline(baseline)
       pending?.let(::processAcceptedChange)
