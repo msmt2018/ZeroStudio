@@ -756,6 +756,6 @@ main Run #3492 的 Build job 在系统依赖安装阶段因 Microsoft Ubuntu apt
 - 默认 `KEEP_OPEN`，允许连续触发多个独立命令；可显式切换 `DISMISS_AFTER_ACTION`。每次点击仅向宿主回传一个原始 ResolvedActionTreeNode.Action，不把多个 Handler 隐式包装为批处理事务。
 - 复用 ActionDropdownMenu 的 ActionSurface 过滤、Group/Submenu、动态分页、header/footer、快捷键、ActionState 与行级 Renderer，不创建重复菜单引擎。
 - 新增 instrumentation source，覆盖两次独立 dispatch、保持打开、Surface 排除和动作后关闭；扩展模板目录断言并更新 §5.1 规范、README 和 Source Map。
-- 模板目录累计 41 项：21 implemented / 20 planned。组件目录另外登记 ActionSubmenuItem、ActionBadge、ActionProgressItem、ActionStatusItem；它们不是额外模板项。
+- 模板目录累计 40 项：21 implemented / 19 planned。组件目录另外登记 ActionSubmenuItem、ActionBadge、ActionProgressItem、ActionStatusItem；它们不是额外模板项。
 - 同批补强 ActionProgressItem 的宿主取消入口：仅 loading 时呈现独立 Cancel Button，避免 loading 父级 clickable 语义吞掉取消按钮；NestedMenu 与普通 DropdownMenu 统一复用 ActionSubmenuItem。
 - 最新代码/测试仍需 Actions Core Validation 完整执行。不得把模板目录 IMPLEMENTED 或测试源码存在解释为 CI_VERIFIED/设备验收。Phase 8/9 继续冻结。
