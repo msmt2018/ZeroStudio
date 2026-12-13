@@ -166,6 +166,7 @@ core/actions/compose/
     │       ├── DispatchedActionSelectionToolbar.kt
     │       ├── ActionNavigationRail.kt
 │       ├── ActionNavigationTabs.kt
+│       ├── ActionContentStatePanel.kt
     │       ├── ActionCommandPalette.kt
     │       ├── ActionDialog.kt
     │       └── ActionBottomSheet.kt
@@ -501,6 +502,7 @@ ActionTreeDefinition ----------> ActionTreeResolver
     │   │   │   ├── RadioMenu.kt
     │   │   │   ├── NestedMenu.kt
 │   │   ├── NavigationTabsTemplate.kt
+│   │   ├── ActionContentStateTemplates.kt
     │   │   │   ├── ContextMenu.kt
     │   │   │   ├── SelectionToolbar.kt
     │   │   │   ├── OverflowMenu.kt
@@ -933,3 +935,19 @@ CI diagnosis: Actions Core Validation #618 isolated Core JVM verification succee
 **行为约束：** 非空导航树必须且只能有一个 checked destination；该状态完全来自 Core ActionState。设置 `maximumVisibleTabs`（1–50）后，当前选中目标始终保留在 TabRow，其他目标进入 DropdownMenu；可见和溢出目标均保留原始树顺序。祖先 Group/Submenu 禁用会向下传播。所有点击均将原始 ResolvedActionTreeNode.Action 交还宿主，组件不操作 DestinationRegistry/ScreenNavigator，也不维护第二份 back stack。
 
 **验证边界：** 本批新增 instrumentation source 并登记为 TEST_SOURCE_PRESENT，不代表设备执行或 CI_VERIFIED。还需覆盖 RTL、fontScale、不同窗口宽度、键盘焦点/方向键、TalkBack 和快速切换时的状态快照更新。Phase 7 未验收；Phase 8/9 不开始迁移。
+
+
+## 1.16 Empty / Loading / Error / Permission / Offline / Read-only templates（PR #632，2026-12-13）
+
+| 文件 | 职责 | 状态 |
+|---|---|---|
+| `compose/.../components/ActionContentStatePanel.kt` | 统一 EMPTY/LOADING/ERROR/PERMISSION_REQUIRED/OFFLINE/READ_ONLY 状态呈现；INLINE/CARD/OUTLINED_CARD；状态 Badge、进度、leading/details/actions slots、主次操作回调与语义状态颜色 | 新增；当前 HEAD CI 待验证 |
+| `compose/.../templates/state/ActionContentStateTemplates.kt` | 提供 Empty、Loading、Error、Permission、Offline、ReadOnly 六个正式模板 API；状态副作用全部由宿主处理 | 新增；当前 HEAD CI 待验证 |
+| `compose/src/androidTest/.../ActionContentStateTemplatesTest.kt` | 覆盖空态主操作、加载百分比/取消、错误重试、权限申请、离线重试、只读访问请求和 Inline/Dots/本地化状态标签 | 新增；当前 HEAD CI 待验证 |
+| `catalog/ActionComponentCatalog.kt` | 登记 `action.content-state-panel` 与 Material3 Card/Badge/Button/Progress 依赖 | 修改 |
+| `catalog/ActionTemplateCatalog.kt` | 实现 `view.empty.error`，新增 `view.state.permission` / `view.state.offline` / `view.state.read-only`；模板总数 39，当前 19 implemented / 20 planned | 修改 |
+| Catalog instrumentation / Compose README / Source Map / Roadmap | 对齐组件、模板源文件、测试路径、状态语义和宿主责任边界 | 修改；CI 待验证 |
+
+**生产约束：** 模板只发出 retry/request-permission/request-edit 等用户意图，不直接调用权限 API、不执行重试、不探测网络、不更改只读策略。按钮文案与回调必须成对提供；进度仅允许用于 LOADING 状态且必须为有限 0..1 数值。状态颜色使用共享语义色板，支持宿主覆盖和状态标签本地化。
+
+**验证边界：** instrumentation source 已创建并登记为 TEST_SOURCE_PRESENT；尚未取得当前 HEAD 的 CI 编译/测试通过结果。还需设备级验证 TalkBack、字体缩放、RTL、窄宽布局和减少动态效果。
