@@ -1274,3 +1274,23 @@ No legacy Actions migration, compatibility adapter or legacy deletion was perfor
 **Menu coverage:** Grouped/Nested dropdown, BottomSheet, CommandPalette, NavigationRail and Toolbar have existing source; FloatingContextBar/BubbleMenu anchoring/overflow, responsive priority-based toolbar allocation, pinyin-aware indexed search and radial/expandable-FAB accessibility/geometry remain explicit work items. Radial menu is optional, not a mandatory baseline.
 
 **Inventory note:** Existing documents currently report different Action Template Catalog totals (the roadmap and Material3 catalog/source-map snapshots are not synchronized). Reconcile the live catalog implementation and catalog tests before using a numeric total as a completion metric. Do not infer catalog completion from a count in documentation.
+
+
+## 1.38 Reusable aggregate task feedback surface — PR #632 continuation
+
+| File | Responsibility | Status |
+|---|---|---|
+| `compose/.../components/ActionTaskAggregateSummary.kt` | Reusable accessible aggregate summary with INLINE/COMPACT/BANNER/CARD/OUTLINED_CARD, LINEAR/CIRCULAR/RING/DOTS, custom feedback palette, explicit localized labels, status breakdown, indeterminate propagation and work-completion semantics | Added |
+| `compose/.../templates/panels/TaskAggregateSummaryTemplate.kt` | Canonical `view.task.aggregate-summary` wrapper over an immutable `ActionTaskAggregate`; no task owner or execution lifecycle | Added |
+| `compose/.../templates/panels/TaskProgressPanel.kt` | Adds owner-scoped aggregate summary while preserving the aggregate across the display-only `includeTerminal=false` filter | Updated |
+| `compose/.../components/ActionTaskQueueMenu.kt` | Reuses the canonical aggregate summary instead of maintaining a separate status/progress header implementation | Updated |
+| `compose/src/androidTest/.../ActionTaskAggregateSummaryTest.kt` | Determinate weighted work progress, independent failure outcome, indeterminate DOTS, empty state and custom palette coverage | Added |
+| `compose/src/androidTest/.../templates/panels/TaskAggregateSummaryTemplateTest.kt` | Verifies canonical template parameter projection and aggregate display | Added |
+| `compose/src/androidTest/.../templates/panels/TaskProgressPanelTest.kt` | Verifies owner-scoped aggregation and that hidden terminal rows remain included in aggregate status/progress | Updated |
+| `compose/src/androidTest/.../templates/menu/TaskQueueMenuTest.kt` | Updated assertions for the shared aggregate summary surface | Updated |
+| `catalog/ActionComponentCatalog.kt` / `catalog/ActionTemplateCatalog.kt` | Registers the summary component and `view.task.aggregate-summary` template with exact source/test paths; canonical template catalog becomes 42 entries | Updated |
+| `compose/src/androidTest/.../catalog/ActionComponentCatalogTest.kt` / `ActionTemplateCatalogTest.kt` | Verifies unique component/template registration and source/test paths | Updated |
+
+**Behavioral contract:** the aggregate is a pure projection of immutable task snapshots. The summary does not subscribe to task owners or issue cancel/clear/open commands. A terminal failure can have 100% completed-work progress while its aggregate status remains ERROR. Unknown progress from any running task remains indeterminate. In TaskProgressPanel, owner filtering defines the aggregate scope; hiding terminal cards does not rewrite the aggregate's denominator or outcomes.
+
+Source/test registration is present; exact-head CI, Android device instrumentation, RTL/fontScale/TalkBack and visual verification remain pending. Phase 7 is not accepted. Phase 8/9 migration and legacy retirement remain frozen.
