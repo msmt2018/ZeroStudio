@@ -1,0 +1,50 @@
+package com.zerostudio.idea.actions.compose.components
+
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import com.zerostudio.idea.actions.core.tree.ResolvedActionTreeNode
+
+/**
+ * Material 3 row for a resolved submenu node.
+ *
+ * The component only exposes navigation intent. It never owns the active submenu path, popup
+ * placement, dismissal policy or Action dispatch; those remain with the menu host.
+ */
+@Composable
+fun ActionSubmenuItem(
+    node: ResolvedActionTreeNode.Submenu,
+    onOpen: () -> Unit,
+    modifier: Modifier = Modifier,
+    ancestorsEnabled: Boolean = true,
+    trailingContent: (@Composable () -> Unit)? = null,
+    openSubmenuLabel: (String) -> String = { "Open submenu " + it },
+    disabledReason: String? = null,
+) {
+    if (node.children.isEmpty()) return
+
+    val enabled = ancestorsEnabled && node.enabled
+    val reason = disabledReason
+        ?: if (!ancestorsEnabled) "Parent action group is disabled" else null
+
+    DropdownMenuItem(
+        modifier = modifier.semantics {
+            role = Role.Button
+            contentDescription = openSubmenuLabel(node.title)
+            reason?.let { stateDescription = it }
+        },
+        text = { Text(node.title, style = MaterialTheme.typography.bodyLarge) },
+        onClick = onOpen,
+        enabled = enabled,
+        trailingIcon = trailingContent ?: {
+            Text("›", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        },
+    )
+}
