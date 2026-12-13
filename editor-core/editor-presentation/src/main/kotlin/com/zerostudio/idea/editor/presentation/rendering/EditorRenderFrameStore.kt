@@ -41,7 +41,7 @@ class EditorRenderFrameStore {
    * duplicate/regressing frame generations at the same document version.
    */
   fun publish(session: EditorRenderSession, frame: EditorDrawFrame): Boolean = synchronized(lock) {
-    if (activeSession != session) return@synchronized false
+    if (activeSession !== session) return@synchronized false
 
     val current = latestFrame
     if (current != null) {
@@ -96,7 +96,7 @@ class EditorRenderFrameStore {
 }
 
 /** Opaque identity for one attachment of a document to an editor rendering surface. */
-data class EditorRenderSession internal constructor(
+class EditorRenderSession internal constructor(
   val documentId: DocumentId,
   val generation: Long,
 ) {
