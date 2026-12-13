@@ -49,6 +49,12 @@ For reproducible comparisons, record the commit SHA, JDK vendor/version, VM flag
 operating system, JMH warmup/measurement/fork settings, and raw JSON output. Do not compare results
 collected under different runtime or machine configurations as if they were directly equivalent.
 
+The `Flow Event Modules Verification` workflow also exposes a manual benchmark run. Dispatch it
+against the branch under test to execute the JMH suite with 1, 4, and 8 worker threads. Each matrix
+job uploads `flow-event-jmh.json` (including the GC profiler metrics) and an environment record
+containing the commit, JDK version and CPU information. The normal push/pull-request verification
+does not run the longer JMH measurement matrix.
+
 ## Extension criteria
 
 The suite covers shared-state multi-publisher contention on one exact-scope partition, multi-partition ancestor fan-out, deterministic slow-consumer backpressure release/close/cancellation, and concurrent publishers across multiple independently buffered ancestor partitions. `PartitionLifecycleEventBusBenchmark.createPublishAndReleasePartition` adds registry-scale lifecycle churn at 1/8/32/128 simultaneously registered stable partitions. Each measured operation creates an ephemeral exact-scope partition, waits for its event receipt, cancels its collector, verifies active partition/upstream counts return to baseline, and explicitly releases the retained sequence counter. This measures registration/lifecycle overhead under registry scale; it is not a heap-retention measurement. The source suite compiles in CI, but no JMH performance results have yet been collected. Keep all benchmark-only dependencies out of `:flow-event:flow-event-core` and app modules.
