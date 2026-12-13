@@ -186,6 +186,11 @@ class ComponentCatalogTest {
             ActionComponentValidation.TEST_SOURCE_PRESENT,
             catalog.find(ActionComponentId("action.overflow-menu"))?.validation,
         )
+        val commandDetails = catalog.find(ActionComponentId("action.command-details"))!!
+        assertEquals(ActionComponentValidation.TEST_SOURCE_PRESENT, commandDetails.validation)
+        assertTrue(commandDetails.sourcePath.endsWith("/ActionCommandDetails.kt"))
+        assertTrue(commandDetails.testPaths.single().endsWith("/CommandDetailsTemplateTest.kt"))
+        assertTrue(commandDetails.materialComponentIds.contains(MaterialComponentId("material3.progress-indicator")))
         val selectionManager = catalog.find(ActionComponentId("action.selection-manager"))!!
         assertEquals(ActionComponentValidation.TEST_SOURCE_PRESENT, selectionManager.validation)
         assertTrue(selectionManager.sourcePath.endsWith("/ActionSelectionManager.kt"))
