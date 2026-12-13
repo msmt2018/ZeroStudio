@@ -45,6 +45,7 @@ public class BackpressureLifecycleBenchmarkSupport {
   private lateinit var topic: EventTopic<BackpressureEvent>
   private lateinit var collectorJob: Job
   private lateinit var blockedPublisherJob: Job
+  private var blockedEventId: Long = BLOCKED_EVENT_ID
 
   public fun setUp() {
     bus = InMemoryEventBus(BufferPolicy.Rendezvous)
@@ -70,15 +71,45 @@ public class BackpressureLifecycleBenchmarkSupport {
       expectedEventIds.add(FIRST_EVENT_ID)
       withTimeout(SETUP_TIMEOUT_MILLIS) { firstHandlerEntered.await() }
 
-      // channelFlow's rendezvous hand-off is a second in-flight stage: one event can be
-      // accepted by SharedFlow while its forwarding send is waiting for the downstream handler.
-      // Fill that stage explicitly, then the next publisher must suspend on the real bus path.
-      publishSetupEvent(SECOND_EVENT_ID)
-      expectedEventIds.add(SECOND_EVENT_ID)
+      // Fill every immediately available slot without assuming how many events can be held
+      // across SharedFlow and channelFlow's rendezvous hand-off. BUFFER_FULL is the observed
+      // saturation boundary; the following suspending publisher must wait for downstream progress.
+      var nextEventId = SECOND_EVENT_ID
+      var admittedSetupEvents = 0
+      while (true) {
+        when (
+          val admission = bus.tryPublish(
+            topic,
+            BackpressureEvent(nextEventId),
+            EventMetadata(source = SOURCE, scopeId = scopeId),
+          )
+        ) {
+          is DeliveryResult.Accepted -> {
+            check(admission.subscriberCount == 1) {
+              "Expected one collector while filling rendezvous capacity, received $admission"
+            }
+            expectedEventIds.add(nextEventId)
+            admittedSetupEvents++
+            check(admittedSetupEvents <= MAX_SETUP_EVENTS) {
+              "Rendezvous setup exceeded its bounded in-flight event allowance"
+            }
+            nextEventId++
+          }
+          DeliveryResult.Rejected(RejectionReason.BUFFER_FULL) -> break
+          else -> error(
+            "Expected setup admission or BUFFER_FULL before starting the blocked publisher; " +
+              "received $admission",
+          )
+        }
+      }
 
-      expectedEventIds.add(BLOCKED_EVENT_ID)
+      check(bus.activePublisherCount(scopeId) == 0) {
+        "Non-suspending setup admissions must release every publisher lease"
+      }
+      blockedEventId = nextEventId
+      expectedEventIds.add(blockedEventId)
       blockedPublisherJob = scope.launch(start = CoroutineStart.UNDISPATCHED) {
-        blockedPublisherResult.complete(publish(BLOCKED_EVENT_ID))
+        blockedPublisherResult.complete(publish(blockedEventId))
       }
 
       check(blockedPublisherJob.isActive && !blockedPublisherResult.isCompleted) {
@@ -169,7 +200,7 @@ public class BackpressureLifecycleBenchmarkSupport {
   }
 
   private suspend fun publishSetupEvent(id: Long) {
-    val result = publish(id)
+    val result = withTimeout(SETUP_TIMEOUT_MILLIS) { publish(id) }
     check(result == DeliveryResult.Accepted(1)) {
       "Expected setup event $id to be admitted to one collector, received $result"
     }
@@ -187,8 +218,10 @@ public class BackpressureLifecycleBenchmarkSupport {
     const val SOURCE = "flow-event-jmh"
     const val FIRST_EVENT_ID = 1L
     const val SECOND_EVENT_ID = 2L
+    const val SECOND_EVENT_ID = 2L
     const val BLOCKED_EVENT_ID = 3L
     const val PROBE_EVENT_ID = Long.MIN_VALUE
+    const val MAX_SETUP_EVENTS = 8
     const val SETUP_TIMEOUT_MILLIS = 20_000L
     const val OPERATION_TIMEOUT_MILLIS = 20_000L
   }
