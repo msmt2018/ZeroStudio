@@ -144,10 +144,15 @@ public class BackpressureLifecycleBenchmarkSupport {
       "Expected blocked publish to be accepted after the consumer resumed, received $result"
     }
     withTimeout(OPERATION_TIMEOUT_MILLIS) {
-      while (
-        !receivedEventIds.containsAll(expectedEventIds) ||
-          receiptCount.get() != expectedEventIds.size
-      ) yield()
+      while (!receivedEventIds.containsAll(expectedEventIds)) yield()
+    }
+    check(receivedEventIds.all(expectedEventIds::contains)) {
+      "Collector received event IDs that were not admitted: " +
+        receivedEventIds.filterNot(expectedEventIds::contains)
+    }
+    check(receiptCount.get() == expectedEventIds.size) {
+      "Expected exactly one receipt for each admitted event ID; " +
+        "expected=${expectedEventIds.size}, actual=${receiptCount.get()}"
     }
     1
   }
