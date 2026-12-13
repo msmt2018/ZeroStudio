@@ -94,6 +94,14 @@ fun ActionNotificationCenter(
 
     val visible = if (expanded) notifications else notifications.take(maxVisibleItems)
     val unreadCount = notifications.count(ActionNotificationEntry::unread)
+    val expansionLabel = when {
+        !hasOverflow -> null
+        expanded -> showLessLabel
+        else -> showMoreLabel(notifications.size - visible.size)
+    }
+    require(expansionLabel == null || expansionLabel.isNotBlank()) {
+        "Notification center expansion label cannot be blank"
+    }
 
     LazyColumn(
         modifier = modifier.heightIn(max = maxHeight),
@@ -162,7 +170,7 @@ fun ActionNotificationCenter(
                     onClick = { onExpandedChange?.invoke(!expanded) },
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Text(if (expanded) showLessLabel else showMoreLabel(notifications.size - visible.size))
+                    Text(requireNotNull(expansionLabel))
                 }
             }
         }
