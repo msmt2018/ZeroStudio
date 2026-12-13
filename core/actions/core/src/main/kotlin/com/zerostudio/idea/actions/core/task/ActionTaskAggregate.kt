@@ -1,6 +1,7 @@
 package com.zerostudio.idea.actions.core.task
 
 import java.util.Collections
+import kotlin.math.roundToInt
 
 /**
  * Immutable aggregate projection for a bounded set of Action task snapshots.
@@ -26,7 +27,7 @@ data class ActionTaskAggregate(
     val hasFailures: Boolean get() = failedCount > 0
     val hasPartialSuccess: Boolean get() = partiallySucceededCount > 0
     val isTerminal: Boolean get() = totalCount > 0 && activeCount == 0
-    val completionPercent: Int? get() = progress?.let { (it * 100f).toInt().coerceIn(0, 100) }
+    val completionPercent: Int? get() = progress?.let { (it * 100f).roundToInt().coerceIn(0, 100) }
 
     init {
         require(listOf(
@@ -39,6 +40,15 @@ data class ActionTaskAggregate(
         }
         require(progress == null || (progress.isFinite() && progress in 0f..1f)) {
             "Aggregate progress must be finite and between 0 and 1"
+        }
+        require(totalCount != 0 || progress == null) {
+            "An empty task aggregate cannot publish progress"
+        }
+        require(totalCount == 0 || activeCount != 0 || progress == 1f) {
+            "A terminal task aggregate must report complete work progress"
+        }
+        require(activeCount == 0 || runningCount != 0 || progress == 0f) {
+            "A queue containing only queued tasks must report zero progress"
         }
         require(totalCount == 0 || activeCount == 0 || progress != null || runningCount > 0) {
             "A non-empty aggregate with active work must either be determinate or running"
