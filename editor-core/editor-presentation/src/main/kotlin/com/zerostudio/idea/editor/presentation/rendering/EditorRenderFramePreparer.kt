@@ -23,6 +23,7 @@ class EditorRenderFramePreparer(
   private val layoutEngine: EditorLayoutEngine,
   private val frameAssembler: EditorDrawFrameAssembler,
   private val pipeline: EditorRenderFramePipeline,
+  private val decorationSnapshotProvider: ((com.zerostudio.idea.editor.api.model.DocumentId, com.zerostudio.idea.editor.api.model.DocumentVersion) -> DecorationStoreSnapshot?)? = null,
 ) {
   suspend fun prepare(
     session: EditorRenderSession,
@@ -52,6 +53,10 @@ class EditorRenderFramePreparer(
             "Reusable layout must describe the requested visible range"
           }
         } ?: layoutEngine.layout(snapshot, visibleRange, constraints)
+        val decorationSnapshot = decorationSnapshotProvider?.invoke(
+          snapshot.documentId,
+          snapshot.version,
+        )
         val frame = frameAssembler.assemble(
           snapshot = snapshot,
           layout = layout,
@@ -59,6 +64,7 @@ class EditorRenderFramePreparer(
           generation = invalidation.generation,
           selections = selections,
           carets = carets,
+          decorationSnapshot = decorationSnapshot,
         )
 
         if (document.version != snapshot.version) {
