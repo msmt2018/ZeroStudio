@@ -641,7 +641,7 @@ main 只有 AndroidManifest、README、build.gradle.kts；editor-api 有 viewpor
 
 ### 本轮新增生产源码
 - `EditorFrameWorkBudget.kt`：可延后绘制工作的帧时间预算；第一项延后工作保证推进，超预算后返回明确的延后信号。
-- `EditorRenderFrameStore.kt`：单编辑器会话的最新帧存储，按文档身份、会话代次、文档版本和帧 generation 拒绝陈旧异步结果。
+- `EditorRenderFrameStore.kt`：单编辑器会话的最新帧存储；帧自身携带 DocumentId，并与活动会话 DocumentId、会话代次、文档版本和帧 generation 一并校验，拒绝跨文档及陈旧异步结果。
 - `EditorRenderFramePipeline.kt`：将脏区调度、帧预算和最新帧发布串成真实渲染帧协调流程，校验帧 generation 并为延后工作请求下一帧。
 
 ### 测试与验证
@@ -802,7 +802,7 @@ Rendering — production source on main (SOURCE / TEST SOURCE; runtime verificat
 - EXISTING: `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorRenderFrameStore.kt` — retains one immutable frame per exact render-session token; rejects stale session, regressing document version and non-increasing same-version frame generation; clears on replacement/detach.
 - EXISTING: `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorRenderFramePipeline.kt` — coordinates scheduler invalidation, bounded frame building, budget completion and frame publication; verifies the consumed invalidation generation, serializes session invalidation/detach and schedules continuation when work is deferred.
 - TEST SOURCE: `editor-core/editor-presentation/src/test/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorFrameWorkBudgetTest.kt` — fake-clock mandatory/deferred work, progress guarantee, frame reset and exception accounting.
-- TEST SOURCE: `editor-core/editor-presentation/src/test/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorRenderFrameStoreTest.kt` — attachment identity, stale producer rejection, version/generation ordering and detach.
+- TEST SOURCE: `editor-core/editor-presentation/src/test/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorRenderFrameStoreTest.kt` — attachment identity, mismatched frame DocumentId rejection, stale producer rejection, version/generation ordering and detach.
 - TEST SOURCE: `editor-core/editor-presentation/src/test/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorRenderFramePipelineTest.kt` — first frame, publication generation, deferred rescheduling, document switch during frame building, stale-session rejection and preservation of the new session's pending invalidation.
 
 - EXISTING: `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorSelectionRenderer.kt` — selection backgrounds and BAR/BLOCK/UNDERLINE caret painting; blink timing/visibility remains editor-runtime owned.
@@ -931,7 +931,7 @@ Tests:
 The cache is a renderer-side retention component, not a minimap sampler. Sample generation remains owned by document/layout indexes and must publish bounded `EditorMinimapSample` values; it must not flatten or traverse the full document. Existing `EditorMinimapModel` and `EditorMinimapRenderer` remain the source of sample geometry and Compose drawing.
 
 - `rendering/EditorFrameWorkBudget.kt` | NEW / SOURCE | Frame-thread-confined nanosecond budget for deferrable renderer work. Guarantees the first unit of frame work makes progress, counts mandatory work, reports deferred work at frame completion and leaves scheduling to the host. Adapted from legacy editor-core FrameBudget semantics without Android Canvas or View dependencies.
-- `rendering/EditorRenderFrameStore.kt` | NEW / SOURCE | One-frame bounded hand-off store per attached editor session. Fences stale asynchronous producers by DocumentId + session generation, rejects document-version regressions and non-increasing frame generations, and releases the retained immutable frame on document switch/detach.
+- `rendering/EditorRenderFrameStore.kt` | NEW / SOURCE | One-frame bounded hand-off store per attached editor session. Fences stale asynchronous producers by the frame's DocumentId, active session DocumentId and session generation, rejects document-version regressions and non-increasing frame generations, and releases the retained immutable frame on document switch/detach.
 - `rendering/EditorRenderFramePipeline.kt` | NEW / SOURCE | Coordinates EditorDrawScheduler invalidation consumption, frame-thread budget execution and EditorRenderFrameStore publication. Requires the produced frame generation to equal the consumed invalidation generation; requests another frame when deferrable work remains.
 - TEST SOURCE: `rendering/EditorRenderFramePipelineTest.kt` | verifies initial frame request/publication, deferred-work rescheduling, stale-session rejection, detach and invalidation-generation consistency.
 - TEST SOURCE: `rendering/EditorFrameWorkBudgetTest.kt` | deterministic fake-clock coverage for mandatory/deferred work, first-operation progress, frame reset and exceptional work accounting.

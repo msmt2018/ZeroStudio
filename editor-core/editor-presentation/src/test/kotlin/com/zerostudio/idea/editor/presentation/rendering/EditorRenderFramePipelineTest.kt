@@ -93,7 +93,7 @@ class EditorRenderFramePipelineTest {
     assertNull(pipeline.snapshot(first))
     assertTrue(
       pipeline.renderNextFrame(current) { invalidation, _ ->
-        frame(version = 1L, generation = invalidation.generation)
+        frame(documentId = current.documentId, version = 1L, generation = invalidation.generation)
       }!!.published,
     )
   }
