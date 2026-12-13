@@ -365,6 +365,7 @@ class TextLayoutEngine(
     val result = EditorLayoutSnapshot(
       documentVersion = snapshot.version,
       visibleRange = visibleRange,
+      documentId = snapshot.documentId,
       visualLines = rows.toList(),
       contentWidthPx = maxOf(contentWidth, constraints.widthPx),
       contentHeightPx = minOf(y, constraints.heightPx),
@@ -949,6 +950,7 @@ class TextLayoutEngine(
   ) = EditorLayoutSnapshot(
     documentVersion = snapshot.version,
     visibleRange = visibleRange,
+    documentId = snapshot.documentId,
     visualLines = emptyList(),
     contentWidthPx = 0f,
     contentHeightPx = 0f,

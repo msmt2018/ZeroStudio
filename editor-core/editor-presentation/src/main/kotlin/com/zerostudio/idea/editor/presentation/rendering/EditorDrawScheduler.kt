@@ -43,13 +43,60 @@ class EditorDrawScheduler(
     }
 
     if (shouldRequest) {
+      dispatchFrameRequest(nextGeneration)
+    }
+    return nextGeneration
+  }
+
+  /**
+   * Dispatches outside [lock]. If a failed callback raced with newer invalidations,
+   * retry once for the newest coalesced generation instead of leaving pending work
+   * marked as scheduled without an actual frame request.
+   */
+  private fun dispatchFrameRequest(initialGeneration: Long) {
+    var requestedGeneration = initialGeneration
+    var firstFailure: Throwable? = null
+    while (true) {
       try {
-        requestFrame(nextGeneration)
+        requestFrame(requestedGeneration)
+        return
       } catch (failure: Throwable) {
-        synchronized(lock) { frameRequested = false }
-        throw failure
+        val previousFailure = firstFailure
+        if (previousFailure == null) {
+          firstFailure = failure
+        } else if (previousFailure !== failure) {
+          previousFailure.addSuppressed(failure)
+        }
+
+        val retryGeneration = synchronized(lock) {
+          if (frameRequested && generation > requestedGeneration) {
+            generation
+          } else {
+            frameRequested = false
+            null
+          }
+        }
+        if (retryGeneration == null) {
+          throw checkNotNull(firstFailure)
+        }
+        requestedGeneration = retryGeneration
       }
     }
+  }
+
+  /** Requests a continuation frame for deferred renderer work without dirtying the viewport. */
+  fun requestDeferredFrame(): Long {
+    var shouldRequest = false
+    val nextGeneration: Long
+    synchronized(lock) {
+      generation = Math.addExact(generation, 1L)
+      nextGeneration = generation
+      if (!frameRequested) {
+        frameRequested = true
+        shouldRequest = true
+      }
+    }
+    if (shouldRequest) dispatchFrameRequest(nextGeneration)
     return nextGeneration
   }
 

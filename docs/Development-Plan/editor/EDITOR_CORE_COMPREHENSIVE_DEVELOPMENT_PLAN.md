@@ -374,6 +374,7 @@ The first production renderer slice is implemented on main:
 - `EditorTextRenderer` delegates glyph layout to Compose `TextMeasurer`; `EditorSurfaceRenderer` composes background, selection, gutter and text layers.
 - `EditorGutterRenderer` draws line numbers and breakpoint/execution/diagnostic/warning/bookmark markers.
 - `EditorDrawScheduler` coalesces concurrent dirty-region invalidations, bounds queued regions, escalates overflow to full-frame invalidation and supports cancellation/generation fencing.
+- Dispatch-failure race hardening: when a frame-request callback fails while a newer invalidation is coalesced, the scheduler retries the newest generation outside its lock. If no newer request exists or retry also fails, it clears only the scheduled flag, propagates the failure and retains dirty state so a later invalidation can request another frame. A deterministic concurrency regression test covers this handoff.
 - `editor-presentation` declares Compose UI BOM/UI and JUnit. No new Gradle module was introduced.
 
 #### 15.4.2 Selection, caret and decoration renderers
@@ -476,6 +477,34 @@ GlyphRunShaper/BidiResolver now have production SOURCE and Android instrumentati
 - Minimap bounded by sampled summary/viewport; never whole-file layout.
 - Native Compose draw/input is final target; Sora AndroidView is transitional.
 
+#### 15.4.9 Frame publication ordering gate (PR #633; pending merge)
+
+- `rendering/EditorDrawFrameGenerationGate.kt` adds a production presentation-boundary guard for duplicate or out-of-order draw frame publication. It accepts the first generation, then only strictly increasing `EditorDrawFrame.generation` values; reset is explicit when an editor session is detached or replaced.
+- The gate is synchronized and retains only one nullable Long. It does not retain frames, snapshots, text payloads or Compose state, and it does not compare `DocumentVersion` values. Document revision ordering remains the document model's responsibility; frame generation also covers layout/configuration-only updates.
+- The host frame producer must assign monotonically increasing generations within an attached session. Existing frame generation defaults remain source-compatible; callers that leave the default unchanged will naturally be rejected after the first publication, so production host wiring must assign generations.
+- JVM test source: `rendering/EditorDrawFrameGenerationGateTest.kt` covers first/increasing generations, duplicate/stale rejection, reset and concurrent duplicate publication. The test is committed; exact-head test execution remains pending and is not inferred from source presence.
+
+#### 15.4.10 Version-pinned layout-to-draw-frame assembly (PR #633; pending merge)
+
+- `rendering/EditorDrawFrameAssembler.kt` adds the production bridge from `EditorLayoutSnapshot` to the immutable `EditorDrawFrame` consumed by `EditorSurfaceRenderer`. It requires an exact document identity and document-version match (the public layout contract now carries an optional document identity for compatibility; `TextLayoutEngine` always populates it, while the assembler rejects unbound/foreign layouts) and validates the layout's canonical UTF-8 byte range against the supplied immutable `DocumentSnapshot` before reading any paint text.
+- Glyph payload is fetched one measured `TextRunLayout.range` at a time through `DocumentSnapshot.readBounded`; the returned range must be complete/exact and decoded UTF-16 length must match the snapshot coordinate bridge. Scalar-safe UTF-16 endpoints must belong to the row's logical line, and each glyph byte range must also be contained in that exact visual row's document range. Per-run 16 Ki UTF-16 and aggregate 2 Mi UTF-16 / 64 Ki run-count budgets are enforced before publication; no document-wide String, second buffer, Piece Tree access or snapshot ownership is introduced.
+- The assembler translates text-run x coordinates from the text viewport into surface coordinates by adding the gutter width, assigns 1-based logical line labels and caller-supplied gutter markers only to the first visible fragment of each logical line, and carries already-resolved selection/caret/decoration/whitespace/widget/error-stripe geometry without reinterpreting it.
+- `EditorDrawTextRun` carries LTR/RTL direction inferred from the measured logical start/end x positions. `EditorTextRenderer` applies Compose `TextDirection` while measuring each isolated run; the full `TextStyle` (including direction) remains part of the layout-cache key.
+- JVM test source covers bounded exact reads, multi-line gutter mapping, generation propagation, RTL edge normalization, first-fragment-only gutter ownership across soft-wrap rows, per-row glyph-range ownership, cross-document and stale-version layout rejection before text access, oversized run rejection and incomplete read rejection. Exact-head Gradle execution and Compose/device rendering verification remain pending.
+- Boundary: frame generation is supplied by the host/scheduler and later checked by `EditorDrawFrameGenerationGate`; this assembler does not allocate generations, publish Compose state, close snapshots, infer decorations, or own the document/session lifecycle.
+
+
+#### 15.4.11 Production source inventory and remaining implementation ledger (2026-12-13)
+
+- Main baseline is audited from recursive Git Tree `2e862a70d85742c2a35b1fba9ff7daac42d0b08e`: 28 production Kotlin files, 13 JVM test files and 6 Android instrumentation files under `:editor-core:editor-presentation`.
+- PR #633 currently adds six production files and six JVM test files beyond the main baseline: frame assembler/generation gate/minimap sampler/viewport coordinator/frame budget/row cache. It also modifies the scheduler and existing presentation contracts/renderers. These remain pending merge; they are not counted as main production files.
+- The complete path-by-path main inventory and explicit NEW source targets are recorded in `EDITOR_CORE_COMPREHENSIVE_SOURCE_FILE_MAP.md`, section A6.1–A6.4. That section is the current file-existence ledger; do not duplicate it here.
+- Remaining production source: viewport/session host coordinator; viewport state/visible-range/scroll-anchor/scroll-controller/prefetch/sticky-scroll/restoration components; folding registry/tree/normalization/merge/rebase/visibility/command/persistence; decoration store/range-transform/merge/visible-query/invalidation; sticky-lines/breadcrumb/error-stripe model/accessibility semantics/parameter hints/inline completion/Code Vision; bounded minimap sample producer (implemented on PR #633; pending merge).
+- Existing `EditorDecorationRenderer`, `EditorMinimapModel`, `EditorMinimapRenderer` and `EditorMinimapViewportMapper` are paint/model consumers, not substitutes for the missing decoration data pipeline, minimap sampler or viewport owner.
+- Integration still required: route post-commit document changes through `LayoutInvalidationPlanner`; connect viewport request/cancellation and `TextLayoutEngine`; assign monotonically increasing frame generations; assemble `EditorDrawFrame`; publish only through `EditorDrawFrameGenerationGate`; source overlays from authoritative selection/decoration/widget state.
+- Layout corrections: `TabExpansionMap` is already wired into both no-wrap and soft-wrapped segment shaping. The remaining tab issue is large mid-line prefix reconstruction (currently bounded at 1 MiB), not an entirely missing wrapped-tab path. `EditorViewportState` already exists as an API model in `EditorTypes.kt`; presentation must reuse it rather than add a duplicate `EditorViewportState.kt`. Wrapped long-line seam stress, Unicode/CRLF/BiDi/tab combinations, cancellation, 100 MiB and multi-million-line viewport tests remain incomplete.
+- Acceptance gates remain separate: source exists, compile succeeds, JVM tests pass, Android instrumentation executes, device matrix passes, and measured performance budgets are published. Never infer a later gate from an earlier one.
+
 ### 15.5 Language intelligence/workspace features
 - Completion (basic/smart/statement where provider supports), filtering/sorting/resolve/insert-replace ranges/commit characters/cancellation.
 - Definition/declaration/implementation/type definition/references, document/workspace symbols, type/call hierarchy, recent locations.
@@ -495,3 +524,41 @@ GlyphRunShaper/BidiResolver now have production SOURCE and Android instrumentati
 Create/maintain `EDITOR_PERFORMANCE_BUDGET.md`: measure P50/P95/P99 for cold open/first visible frame, typing-to-frame, caret navigation, scroll, incremental layout/parse, search/save/LSP. Track Java heap, native heap, PSS/RSS and cache categories independently. Fixtures: 1/10/100 MiB, multi-million lines, no-newline, very long line, CRLF-heavy, Unicode/ZWJ/BiDi. Thresholds must be measured on defined device classes (not guessed); publish regression tolerance, SHA/device/OS/run id.
 
 Add/maintain `EDITOR_SUBSYSTEM_CONSISTENCY_PROTOCOL.md` (version/coordinate/edit delta/invalidation/lease/provider lifecycle) and `EDITOR_INTEGRATION_TEST_MATRIX.md` (unit/property/fuzz/instrumented/device/fault injection/evidence), plus six logical capability plans (renderer/interaction/IME/document/decoration/folding). These files are planning artifacts until confirmed in Git Tree.
+
+
+#### 15.4.12 Viewport-to-frame production coordinator (PR #633 follow-up; 2026-12-13)
+
+- Add `EditorViewportFrameCoordinator` in `:editor-core:editor-presentation` as the concrete presentation boundary between host viewport requests, `LayoutInvalidationPlanner`, `EditorLayoutEngine`, `EditorDrawFrameAssembler`, `EditorDrawFrameGenerationGate` and the host frame callback.
+- Every request is tied to one caller-owned immutable `DocumentSnapshot`, exact visible UTF-8 byte range, layout constraints and frame style. The snapshot is never retained beyond the request or closed by the coordinator; the host must keep its lease valid through request completion.
+- New requests cancel older in-flight request Jobs. Detach cancels pending work and resets the frame publication gate. The coordinator's frame generation counter remains monotonic across detach/reattach, independent of document version.
+- Geometry reuse is permitted only when document identity matches, the visible byte range is unchanged, constraints are unchanged, and the invalidation planner proves the change does not affect the viewport. Otherwise the existing layout engine is invoked. Every produced layout is checked for exact document identity, version and visible range before frame assembly.
+- Request overlay collections are defensively copied before suspension. Frame publication is fenced by request generation and the frame generation gate; only the newest attached request can publish.
+- JVM tests cover initial publication, strictly-after-viewport geometry reuse, in-viewport invalidation, constraint changes, superseding cancellation, detach/reset and foreign-document layout rejection.
+- Scope boundary: this establishes the request-to-frame coordinator only. A complete host still must supply visible-range/scroll-anchor policy, document-change subscriptions, viewport prefetch/restoration, selection/decoration/widget state, and Android lifecycle binding. BUILD, UNIT_TEST, INSTRUMENTED, DEVICE and PERF remain separate acceptance gates until exact-head CI/device evidence exists.
+
+
+#### 15.4.13 Reuse policy for `docs/Development-Plan/editor/core` reference sources
+
+The renderer implementation must directly study and port the production algorithms from the checked-in `core/editor` reference tree where they fit the current architecture. The port is algorithm-level reuse, not a wholesale Android View dependency:
+
+- **Frame scheduling:** port `FrameBudget`'s elapsed-time accounting, first-work progress guarantee and deferred-work signal. Connect deferral to `EditorDrawScheduler` so remaining work requests a later frame.
+- **No visual flicker:** port `RowCache`'s five-state row lifecycle and action selection. Existing styled content must remain visible while replacement styles are unavailable; edited text is urgent, style-only refresh can wait. Adapt row identity to Long logical lines, document versions and edit transforms.
+- **Visible row rendering:** port `TextRenderer`'s single visible-row traversal, bounded per-row recording reuse and direct-draw fallback. Android `RenderNode` is a reference implementation detail; the Compose production path must use Compose-supported layer/draw caching and retain the current bounded `TextMeasurer` path.
+- **Style segmentation:** port `StyledTextPainter`'s style-boundary run segmentation while keeping draw inputs immutable and avoiding shared mutable Paint state.
+- **Gutter/layout consistency:** port `Gutter` and `LineStyler`'s shared geometry/readiness rules. Gutter and line numbers remain in the same viewport frame; syntax style readiness is tied to exact document/grammar revisions.
+- **Layout lifecycle:** reuse `LayoutCoordinator`'s cancellation and atomic replacement principles. Unlike its whole-buffer mutable layout, the new engine lays out immutable version-pinned snapshots; edits are not blocked by background viewport layout.
+- **Piece Tree:** use `core/piecetable` as the implementation reference for storage semantics only. The existing `:editor-core:document-engine` remains the sole Piece Tree owner. Renderer code must use bounded `DocumentSnapshot` reads and must not add another Piece Tree, fork or full-text String.
+
+This reference mapping is a development constraint for subsequent renderer batches. It does not claim these components have already been ported; the production source inventory and acceptance gates remain authoritative.
+
+
+#### 15.4.14 Frame-budgeted row recording and no-flicker invalidation (PR #633 follow-up; 2026-12-13)
+
+- `rendering/EditorFrameBudget.kt` ports the reference `FrameBudget` behavior: monotonic nanosecond accounting, finite non-negative budget validation, first-work progress guarantee, overflow-safe accumulated time, explicit deferred-work state and reset per frame. The first operation is never starved, including a zero-millisecond budget.
+- Optional renderer work uses `tryRun`; when the deadline has been consumed, work is deferred and `scheduleDeferredFrame(EditorDrawScheduler)` requests a continuation. `EditorDrawScheduler.requestDeferredFrame()` coalesces with any queued frame but does not convert style-only continuation into a full-frame dirty invalidation.
+- `rendering/EditorRowCache.kt` ports the reference five-state recording lifecycle: NEW, PLAIN, CURRENT, STALE_STYLES and STALE_TEXT, with NONE/RECORD/RECORD_STYLED/RESTYLE actions. It uses zero-based Long logical row keys, abstract caller-owned recording handles, a bounded visible-row input contract and farthest-offscreen reuse.
+- Style-only invalidation marks CURRENT as STALE_STYLES and keeps the old recording visible until a styled replacement is ready. The cache rejects attempts to replace STALE_STYLES, STALE_TEXT, PLAIN, CURRENT or urgent rows with an unstyled recording. Removed handles enter a spare pool capped by the configured capacity; excess handles are released through the caller-supplied callback. Edited styled rows become STALE_TEXT and must be recorded styled immediately; NEW rows inside the edit urgency window are also urgent.
+- `onEdited` moves unchanged rows below the edit with their recording handles intact, releases rows removed by a join/delete, and preflights Long arithmetic before mutating row keys. This preserves cache contents for unaffected rows without retaining document text or layout snapshots.
+- `EditorFrameBudgetTest` and `EditorRowCacheTest` cover deadline accounting, deferred-frame scheduling, cache state transitions, no-flicker behavior, row insertion/deletion transforms, offscreen reuse and bounds/ownership validation.
+- Source provenance: algorithmic behavior is adapted from `docs/Development-Plan/editor/core/editor/src/main/java/x/github/module/editor/render/FrameBudget.kt` and `RowCache.kt`. The Compose implementation deliberately does not copy Android View/Canvas/`RenderNode` ownership; recording handles remain backend-neutral.
+- Status: production SOURCE and JVM TEST SOURCE committed on PR #633. Exact-head build/test, actual visible-row traversal, recording backend integration, Android instrumentation, device and performance evidence remain separate acceptance gates.
