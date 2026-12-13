@@ -159,4 +159,17 @@ The canonical template catalog entries are `view.empty.error`, `view.state.permi
 - Search is scoped to actions that explicitly target `COMMAND_PALETTE` and opt into command-palette presentation. Results retain their resolved Group/Submenu ancestry and render stable section headings.
 - Up/Down navigation skips disabled actions and wraps through interactable results; Enter dispatches only the selected interactable action and Escape dismisses. Keyboard selection scrolls the corresponding row into view.
 - Hosts can supply a shortcut-label resolver; shortcuts are rendered as trailing metadata without suppressing the built-in loading indicator.
-- The canonical catalog now contains 43 templates: 24 implemented with source/test paths and 19 planned. Navigation Drawer and Navigation Rail now have dedicated canonical template entry points and a shared navigation-surface instrumentation suite. This is source registration only; CI and device verification remain separate gates.
+- The canonical catalog now contains 44 templates: 25 implemented with source/test paths and 19 planned. Navigation Drawer and Navigation Rail now have dedicated canonical template entry points and a shared navigation-surface instrumentation suite. This is source registration only; CI and device verification remain separate gates.
+
+
+## Action panel template
+
+`ActionPanelTemplate` is the canonical `view.action.panel` entry point. It composes a Material 3 panel surface with a semantic title/subtitle header, optional host-provided header content, an optional resolved Action toolbar, a body slot and an optional footer slot.
+
+- The panel's expanded state is controlled by the host. A collapsed panel retains its header and toolbar while removing body/footer composition.
+- Header actions are projected only from the supplied immutable snapshot and only when their definitions support `TOOLBAR`; dispatch returns the original resolved Action node.
+- Close and expand/collapse are explicit host callbacks. The panel does not own navigation, task execution, persistence or Action state.
+- Snapshot and dispatch callback must be supplied together. Localized labels for expand, collapse and close are host parameters.
+- Container/content colors, shape, tonal elevation and body padding can be overridden without bypassing MaterialTheme defaults.
+
+The template and its instrumentation source are registered in the canonical component/template catalogs. Source registration is not CI or device verification.
