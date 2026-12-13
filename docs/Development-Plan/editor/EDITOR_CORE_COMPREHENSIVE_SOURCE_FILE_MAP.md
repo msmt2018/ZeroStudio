@@ -923,3 +923,13 @@ The cache is a renderer-side retention component, not a minimap sampler. Sample 
 - TEST SOURCE: added in this increment.
 - BUILD / UNIT_TEST / ANDROID_INSTRUMENTED / DEVICE / PERF: NOT VERIFIED in this increment.
 - Flow Event Core currently has a separately documented compile blocker on main; editor-domain integration verification must not be marked green until that blocker is repaired and exact-head validation completes.
+
+
+### 20.4 Post-commit document event producer
+
+| File | Status | Responsibility / contract |
+|---|---|---|
+| `event/EditorDocumentEventBinding.kt` | NEW / SOURCE | Attaches to the public `EditorDocument.addChangeListener` contract and publishes `EditorDomainEvent.DocumentChanged` through the shared editor topic. The document contract guarantees post-commit, outside-lock listener delivery. The binding carries only document ID/version/changed ranges, surfaces `DeliveryResult` and callback failures, and has idempotent subscription teardown. |
+| `event/EditorDocumentEventBindingTest.kt` | NEW / TEST SOURCE | Uses the production PieceTree document owner to assert a successful mutation emits the committed version/range and an accepted Flow Event admission. |
+
+This wires the coarse post-commit document-change fact. It does **not** yet publish the richer `EditorTextEvent.TransactionCommitted` because the current `EditResult` contract does not expose transaction ID, byte deltas or the original edit origin. Do not synthesize those values. Failed/conflicted transactions do not reach the document change listener and therefore publish no change event.
