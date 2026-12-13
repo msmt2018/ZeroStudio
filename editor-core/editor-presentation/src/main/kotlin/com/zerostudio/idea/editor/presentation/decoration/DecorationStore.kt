@@ -35,6 +35,10 @@ class DecorationStore(
     if ((batch.computedRange == null && hasPartial) || (batch.computedRange != null && hasComplete)) {
       return DecorationStoreResult.SCOPE_CONFLICT
     }
+    if (batch.computedRange != null && sourceBatches.any { previous ->
+        previous.computedRange?.let { overlaps(it, batch.computedRange) } == true &&
+          previous.computedRange != batch.computedRange
+      }) return DecorationStoreResult.SCOPE_CONFLICT
 
     val key = batch.computedRange?.let { ShardKey(batch.sourceId, it.start.byteOffset, it.end.byteOffset) }
       ?: ShardKey(batch.sourceId, null, null)
@@ -82,11 +86,18 @@ class DecorationStore(
 
     val uniqueKeys = LinkedHashMap<ShardKey, DecorationBatch>()
     val sourceModes = HashMap<String, Boolean>()
+    val sourceScopes = HashMap<String, MutableList<com.zerostudio.idea.editor.api.model.TextRange>>()
     for (batch in batches) {
       val partial = batch.computedRange != null
       val previousMode = sourceModes.putIfAbsent(batch.sourceId, partial)
       if (previousMode != null && previousMode != partial) return false
-      val key = batch.computedRange?.let { ShardKey(batch.sourceId, it.start.byteOffset, it.end.byteOffset) }
+      val scope = batch.computedRange
+      if (scope != null) {
+        val scopes = sourceScopes.getOrPut(batch.sourceId) { ArrayList() }
+        if (scopes.any { overlaps(it, scope) }) return false
+        scopes += scope
+      }
+      val key = scope?.let { ShardKey(batch.sourceId, it.start.byteOffset, it.end.byteOffset) }
         ?: ShardKey(batch.sourceId, null, null)
       if (uniqueKeys.put(key, batch) != null) return false
     }
@@ -99,4 +110,9 @@ class DecorationStore(
   }
 
   @Synchronized fun removeDocument(documentId: DocumentId): Boolean = documents.remove(documentId) != null
+
+  private fun overlaps(
+    left: com.zerostudio.idea.editor.api.model.TextRange,
+    right: com.zerostudio.idea.editor.api.model.TextRange,
+  ): Boolean = left.start.byteOffset < right.end.byteOffset && right.start.byteOffset < left.end.byteOffset
 }
