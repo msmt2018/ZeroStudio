@@ -4,6 +4,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -33,7 +35,7 @@ class SettingsTemplatesTest {
                 )
             }
         }
-        composeRule.onNodeWithText("Editor").assertIsDisplayed()
+        composeRule.onAllNodesWithText("Editor").assertCountEquals(2)
         composeRule.onNodeWithText("Appearance").assertIsDisplayed().performClick()
         composeRule.onNodeWithText("Word wrap").assertIsDisplayed()
         composeRule.onNodeWithText("Enabled").assertIsDisplayed()
