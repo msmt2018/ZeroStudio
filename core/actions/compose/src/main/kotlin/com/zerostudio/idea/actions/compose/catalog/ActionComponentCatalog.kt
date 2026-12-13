@@ -196,7 +196,7 @@ class ActionComponentCatalog private constructor(descriptors: Collection<ActionC
                         "action.badge", "ActionBadge", ActionComponentCategory.ACTIONS,
                         "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionBadge.kt",
                         tests = listOf("src/androidTest/kotlin/com/zerostudio/idea/actions/compose/components/ActionAuxiliaryComponentsTest.kt"),
-                        material = setOf("material3.badge", "material3.badged-box"),
+                        material = setOf("material3.badge"),
                     ),
                     component(
                         "action.progress-item", "ActionProgressItem", ActionComponentCategory.ACTIONS,
