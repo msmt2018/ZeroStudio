@@ -492,6 +492,12 @@ class ActionComponentCatalog private constructor(descriptors: Collection<ActionC
                         material = setOf("material3.surface", "material3.button"),
                     ),
                     component(
+                        "action.notification-center", "ActionNotificationCenter", ActionComponentCategory.ACTIONS,
+                        "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionNotificationCenter.kt",
+                        tests = listOf("src/androidTest/kotlin/com/zerostudio/idea/actions/compose/ActionNotificationCenterTest.kt"),
+                        material = setOf("material3.surface", "material3.card", "material3.badge", "material3.divider", "material3.button"),
+                    ),
+                    component(
                         "action.tooltip", "ActionTooltip", ActionComponentCategory.CONTAINMENT,
                         "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionTooltip.kt",
                         tests = listOf("src/androidTest/kotlin/com/zerostudio/idea/actions/compose/ActionTooltipTest.kt"),
