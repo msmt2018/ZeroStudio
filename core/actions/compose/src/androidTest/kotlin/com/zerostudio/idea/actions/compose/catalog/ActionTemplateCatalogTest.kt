@@ -29,6 +29,12 @@ class ActionTemplateCatalogTest {
         assertTrue(catalog.find(ActionTemplateId("menu.toolbar.overflow"))!!.sourcePaths.any { it.endsWith("/ActionAdaptiveToolbar.kt") })
         assertNotNull(catalog.find(ActionTemplateId("view.message.notice")))
         assertNotNull(catalog.find(ActionTemplateId("view.state.status")))
+        val quickActions = catalog.find(ActionTemplateId("menu.quick.actions"))!!
+        assertEquals(ActionTemplateStatus.IMPLEMENTED, quickActions.status)
+        assertTrue(quickActions.sourcePaths.any { it.endsWith("/ActionQuickActions.kt") })
+        assertTrue(quickActions.sourcePaths.any { it.endsWith("/QuickActionsTemplate.kt") })
+        assertTrue(quickActions.testPaths.single().endsWith("/ActionQuickActionsTest.kt"))
+        assertTrue(ActionSurface.QUICK_ACTIONS in quickActions.surfaces)
         assertNotNull(catalog.find(ActionTemplateId("view.task.progress")))
         val taskProgress = catalog.find(ActionTemplateId("view.task.progress"))!!
         assertTrue(taskProgress.sourcePaths.single().endsWith("/TaskProgressPanel.kt"))
@@ -42,10 +48,10 @@ class ActionTemplateCatalogTest {
     fun standardCatalogDoesNotClaimUnimplementedTemplatesAreAvailable() {
         val catalog = ActionTemplateCatalog.standard()
 
-        assertEquals(23, catalog.withStatus(ActionTemplateStatus.PLANNED).size)
-        assertEquals(13, catalog.withStatus(ActionTemplateStatus.IMPLEMENTED).size)
-        assertEquals(23, catalog.withValidation(ActionTemplateValidation.NOT_COVERED).size)
-        assertEquals(13, catalog.withValidation(ActionTemplateValidation.TEST_SOURCE_PRESENT).size)
+        assertEquals(22, catalog.withStatus(ActionTemplateStatus.PLANNED).size)
+        assertEquals(14, catalog.withStatus(ActionTemplateStatus.IMPLEMENTED).size)
+        assertEquals(22, catalog.withValidation(ActionTemplateValidation.NOT_COVERED).size)
+        assertEquals(14, catalog.withValidation(ActionTemplateValidation.TEST_SOURCE_PRESENT).size)
         assertTrue(catalog.withStatus(ActionTemplateStatus.IMPLEMENTED).all {
             it.sourcePaths.isNotEmpty() && it.testPaths.size == 1
         })
