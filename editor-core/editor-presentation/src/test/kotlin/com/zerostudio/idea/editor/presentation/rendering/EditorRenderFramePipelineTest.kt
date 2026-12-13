@@ -36,7 +36,7 @@ class EditorRenderFramePipelineTest {
     val requestedGenerations = mutableListOf<Long>()
     val budget = EditorFrameWorkBudget(budgetNanos = 5L, nanoTime = { now })
     val pipeline = EditorRenderFramePipeline(
-      requestFrame = requestedGenerations::add,
+      requestFrame = { generation -> requestedGenerations.add(generation) },
       frameBudget = budget,
     )
     val session = pipeline.attach(DocumentId("pipeline-document"))
