@@ -380,7 +380,7 @@ Application
 
 包：`com.zerostudio.idea.flow.event.core`
 
-当前 main 生产源码状态（`[x]` 表示文件存在）。核对 main 的 Core 子树共 43 个生产 Kotlin 文件、20 个测试 Kotlin 文件。文件存在不等于代码审查、构建、测试或性能验收通过；当前 CI 验证状态见第 13 节。
+当前 main 生产源码状态（`[x]` 表示文件存在）。核对 main 基线的 Core 子树共 43 个生产 Kotlin 文件、20 个测试 Kotlin 文件；当前 `feat/flow-event-production` 分支在该基线上新增 2 个生产 Kotlin 文件与 1 个测试 Kotlin 文件，分支当前应为 45 个生产文件、21 个测试文件。文件存在不等于代码审查、构建、测试或性能验收通过；当前 CI 验证状态见第 13 节。
 
 ```text
 api/
@@ -427,6 +427,8 @@ subscription/
   [x] SubscriptionHandle.kt         # 支持 EventScope 层级订阅及结构化生命周期
   [x] SubscriptionOptions.kt
   [x] SubscriptionRegistry.kt     # Topic + EventScope + MatchMode 路由；不可变拓扑快照、拓扑冲突校验及引用计数释放
+  [x] SubscriptionSpec.kt         # 批量注册的不可变 topic/scope/mode/value 规格
+  [x] SubscriptionRegistrationGroup.kt # 批量注册的单一幂等生命周期 lease
 error/
   [x] EventErrorHandler.kt          # 订阅边界结构化失败回调；保留调用者协程上下文
   [x] EventDeliveryException.kt     # payload-free 事件身份异常包装
@@ -471,6 +473,7 @@ subscription/
   [x] EventSubscriptionTest.kt
   [x] SubscriptionOptionsTest.kt
   [x] SubscriptionRegistryTest.kt
+  [x] SubscriptionRegistryBatchTest.kt # 分支新增：批量拓扑预检、无部分 mutation、1,024 条注册与 group teardown
 util/
   [x] EventValidationTest.kt
   [x] FlowExtensionsTest.kt
