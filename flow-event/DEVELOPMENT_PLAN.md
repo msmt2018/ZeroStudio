@@ -829,7 +829,7 @@ include(
 | 阶段 | 当前状态 | 证据与边界 |
 |---|---|---|
 | P0 — 旧事件系统审计 | **进行中，未关闭** | main 仍 include 旧 EventBus 三模块；app/common/projects/preferences 和 annotation processor 仍有依赖或索引配置；Code Search 仍命中旧发布/订阅路径。未完成本地 exhaustive scan、生成源码核验和运行时生命周期验证。 |
-| P1 — Core | **源码已合入；当前开发分支修复待 CI** | main 盘点有 43 个生产 Kotlin 文件、20 个测试 Kotlin 文件。分支已为 `InMemoryEventBus.kt` 补充 `kotlinx.coroutines.selects.onAwait` 导入。重新核对的 main 源树中 `EventId` 与 `EventSequence` 均只在 `EventIdentity.kt` 声明，独立 `EventId.kt` / `EventSequence.kt` 文件不存在；旧 CI duplicate 报告作为历史证据保留，当前分支仍需精确 HEAD 构建确认。 |
+| P1 — Core | **源码已合入；当前开发分支修复待 CI** | main 盘点有 43 个生产 Kotlin 文件、20 个测试 Kotlin 文件。分支已移除错误的 `kotlinx.coroutines.selects.onAwait` package-level 导入；`Deferred.onAwait` 使用 Deferred 成员 select clause。重新核对的 main 源树中 `EventId` 与 `EventSequence` 均只在 `EventIdentity.kt` 声明，独立 `EventId.kt` / `EventSequence.kt` 文件不存在；旧 CI duplicate 报告作为历史证据保留，当前分支仍需精确 HEAD 构建确认。 |
 | P2 — Contracts | **未开始实现** | 18 个业务域仍是规划地图；没有 `:flow-event:flow-event-contracts` include。 |
 | P3 — Android | **生产源码已落地于开发分支；待精确 HEAD 验收** | `:flow-event:flow-event-android` 已 include；Lifecycle、Compose、主线程 dispatcher、bounded callbackFlow、listener teardown、Activity/Fragment/viewLifecycleOwner adapters 和对应 JVM 测试源码已按 7.3 地图实现。当前仍需 CI compile/test；未验证前不标记模块完成。 |
 | P4 — Editor | **部分实现：Editor-domain adapter** | `:editor-core:editor-runtime` 内有 3 个生产文件 + 1 个测试文件；依赖 Core，已实现领域 payload、typed topic、scope helpers、publish/collect/subscribe facade。真实 document/session producers 未接线；不是独立 `:flow-event:flow-event-editor` 模块，也未实现增量 Journal/resync。 |
@@ -1038,10 +1038,15 @@ The editor-specific `AndroidEditorLifecycleEventObserver` remains a producer ada
 
 本节记录 `feat/editor-renderer-flow-event-expansion` 的实际分支状态，不覆盖上文 main 审计基线。当前分支的 `settings.gradle.kts` 已只保留一个 `:flow-event:flow-event-core` include，并 include `:flow-event:flow-event-android`。
 
-- Core：`InMemoryEventBus.kt` 已补入 `kotlinx.coroutines.selects.onAwait` 导入。只有精确 HEAD 的 Gradle 结果才能证明 Core 编译通过。
+- Core：`InMemoryEventBus.kt` 已移除无效的 `kotlinx.coroutines.selects.onAwait` 导入；`Deferred.onAwait` 作为成员 select clause 使用。只有精确 HEAD 的 Gradle 结果才能证明 Core 编译通过。
 - Identity：main 源树中 `EventId`、`EventSequence` 定义于同一个 `model/EventIdentity.kt`。源码地图不再把它们虚构为两个独立源码文件。旧 workflow duplicate 报告仍保留为历史构建证据，需通过本轮 workflow 确认是否仍可复现。
 - Android：本分支已完成 16 个生产 Kotlin 源文件及 6 个测试源码文件。文件状态为 SOURCE / TEST SOURCE；当前没有声称测试已执行通过。
 - Callback bridge 使用有界缓冲。Android callback 无法挂起，因此缓冲满时以 `CallbackFlowOverflowException` 终止当前流；不会静默 DROP 或创建无界队列。ListenerRegistration 的 close 是线程安全幂等的。
 - Lifecycle subscription 的停止路径使用 `repeatOnLifecycle`，离开活动状态时取消并 join 当前 Core SubscriptionHandle；Fragment view 订阅单独绑定 `viewLifecycleOwner`。`Lifecycle.asEventFlow()` 对已经 DESTROYED 的 owner 在注册后立即完成，避免 Lifecycle 不重放历史 ON_DESTROY 导致冷流永久挂起；测试覆盖 late collection 与取消时 observer 清理。所有 `repeatOnLifecycle` / `flowWithLifecycle` / Compose collection 入口统一拒绝 INITIALIZED 与 DESTROYED 阈值，避免 AndroidX 内部启动后才抛出参数错误。
 - MainThreadEventDispatcher 只承诺 handler 在注入的主线程 dispatcher 执行，不承诺跨生产者全局顺序或 ACK。
 - 本分支 Android 模块待执行：`./gradlew :flow-event:flow-event-android:testDebugUnitTest :flow-event:flow-event-android:compileDebugKotlin`；Core 验收：`./gradlew :flow-event:flow-event-core:test :flow-event:flow-event-core:check`。
+
+
+### Exact-head compile correction — 2026-12-13
+
+The prior Editor Core and Flow Event run on head `37b505332595c5b398c138b456d840078a51fd39` failed in `:flow-event:flow-event-core:compileKotlin` because `kotlinx.coroutines.selects.onAwait` could not be resolved. The branch now removes that invalid package-level import and uses the existing `Deferred.onAwait` member clause. The duplicate Core Gradle include is already absent on this branch (one `:flow-event:flow-event-core` entry remains). This is a source correction only; exact-head Core and Editor Core workflows must still execute before BUILD / UNIT_TEST can be marked successful.
