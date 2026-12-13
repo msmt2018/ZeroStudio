@@ -50,7 +50,7 @@ class EditorDecorationFrameAssemblerTest {
   }
 
   @Test
-  fun clipsProviderGeometryToTextViewportAndSkipsUnresolvableGraphemeEndpoints() {
+  fun clipsProviderGeometryToTextViewport() {
     val store = store(listOf(decoration("clipped", 0, 3)))
     val layout = layout(
       visibleRange = range(0, 3),
