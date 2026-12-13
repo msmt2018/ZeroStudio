@@ -539,3 +539,15 @@ The richer `EditorTextEvent.TransactionCommitted` remains a contract only. Curre
 ### 18.5 Invariant hardening
 
 The coarse `DocumentChanged` payload now owns an immutable sorted range snapshot and rejects overlapping ranges. The minimap cache now enforces monotonic document versions and a single logical-line extent per version; regression and same-version extent mismatch have explicit test cases.
+
+
+### 18.6 Renderer frame execution and publication increment
+
+The renderer now has two additional production primitives inside `:editor-core:editor-presentation`:
+
+- `EditorFrameWorkBudget` applies a measured monotonic-nanosecond budget to work that can safely continue on a later frame. Mandatory work is never skipped; the first deferrable operation is admitted to guarantee progress; later work is deferred once the frame budget is consumed. It reports whether the host must request another frame and does not own a scheduler or run background work.
+- `EditorRenderFrameStore` retains at most one immutable visible frame for one attached editor session. The session token binds a DocumentId and monotonically increasing attachment generation. It rejects stale-session publications, document-version regressions and duplicate/regressing frame generations, and releases the retained frame on replacement/detach.
+
+These primitives adapt the legacy editor-core FrameBudget progress guarantee while keeping the new implementation Compose-native and independent of Android Canvas/RenderNode. They do not replace `EditorDrawScheduler`: the scheduler coalesces invalidation requests; the budget bounds deferrable frame work; the frame store fences the final immutable frame hand-off.
+
+JVM test source covers fake-clock budget behavior, mandatory/deferred work, frame reset, exception accounting, session replacement, stale detach, version ordering and generation ordering. Tests have not been executed in this increment. Renderer integration must next connect the host's frame callback to the budget and store, and use the existing `EditorDrawScheduler` generation as the frame generation. Do not mark the frame pipeline WIRED until that host path is implemented and verified.
