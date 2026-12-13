@@ -91,6 +91,10 @@ class ActionTemplateCatalog private constructor(definitions: Collection<ActionTe
             "menu.dropdown.nested" to listOf(
                 "src/main/kotlin/com/zerostudio/idea/actions/compose/templates/menu/NestedMenu.kt",
             ),
+            "menu.command.palette" to listOf(
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionCommandPalette.kt",
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/templates/menu/CommandPaletteTemplate.kt",
+            ),
             "menu.multi.action" to listOf(
                 "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionDropdownMenu.kt",
                 "src/main/kotlin/com/zerostudio/idea/actions/compose/templates/menu/MultiActionMenu.kt",
@@ -185,6 +189,9 @@ class ActionTemplateCatalog private constructor(definitions: Collection<ActionTe
         private val NAVIGATION_TABS_IMPLEMENTATION_TESTS = listOf(
             "src/androidTest/kotlin/com/zerostudio/idea/actions/compose/ActionNavigationTabsTest.kt",
         )
+        private val COMMAND_PALETTE_IMPLEMENTATION_TESTS = listOf(
+            "src/androidTest/kotlin/com/zerostudio/idea/actions/compose/ActionCommandPaletteTest.kt",
+        )
         private val SELECTION_TOOLBAR_IMPLEMENTATION_TESTS = listOf(
             "src/androidTest/kotlin/com/zerostudio/idea/actions/compose/templates/menu/FloatingSelectionToolbarTemplateTest.kt",
         )
@@ -246,6 +253,7 @@ class ActionTemplateCatalog private constructor(definitions: Collection<ActionTe
                         id == "menu.quick.actions" -> QUICK_ACTIONS_IMPLEMENTATION_TESTS
                         id == "menu.navigation.tabs" -> NAVIGATION_TABS_IMPLEMENTATION_TESTS
                         id == "menu.selection.floating" -> SELECTION_TOOLBAR_IMPLEMENTATION_TESTS
+                        id == "menu.command.palette" -> COMMAND_PALETTE_IMPLEMENTATION_TESTS
                         id == "menu.multi.action" -> listOf(
                             "src/androidTest/kotlin/com/zerostudio/idea/actions/compose/templates/menu/MultiActionMenuTest.kt",
                         )
