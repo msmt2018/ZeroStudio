@@ -116,3 +116,18 @@ Run the focused Core checks after the compile blockers are fixed:
 ```
 
 
+
+## Eight module plans and source maps
+
+The complete design set is maintained as eight separate documents. These are design/source-map artifacts, not proof that the corresponding Gradle modules or APIs have been implemented:
+
+1. [Core — event primitives and delivery semantics](./modules/FLOW_EVENT_CORE_MODULE_PLAN.md)
+2. [Contracts — 18-domain business event/state contracts](./modules/FLOW_EVENT_CONTRACTS_MODULE_PLAN.md)
+3. [Android — Lifecycle, Compose and platform callback adapters](./modules/FLOW_EVENT_ANDROID_MODULE_PLAN.md)
+4. [Editor — document deltas, revisions and Journal](./modules/FLOW_EVENT_EDITOR_MODULE_PLAN.md)
+5. [Runtime — Hub, Domain, Scope and subscription ownership](./modules/FLOW_EVENT_RUNTIME_MODULE_PLAN.md)
+6. [Testing — deterministic fakes, virtual time and contract fixtures](./modules/FLOW_EVENT_TESTING_MODULE_PLAN.md)
+7. [Benchmark — JMH, throughput, latency, allocation and stress](./modules/FLOW_EVENT_BENCHMARK_MODULE_PLAN.md)
+8. [Diagnostics — tracing, topology, redaction and leak detection](./modules/FLOW_EVENT_DIAGNOSTICS_MODULE_PLAN.md)
+
+The [development plan](./DEVELOPMENT_PLAN.md#15-八模块独立源码地图与开发计划索引2026-12-13) contains the 18-domain responsibility matrix, dependency rules, module collaboration flow, acceptance gates and criteria for considering an additional Gradle library. No ninth module or `flow-event-compat` is planned by default.
