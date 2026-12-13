@@ -1009,3 +1009,13 @@ The pipeline intentionally does not spin when a builder returns `null` without r
 | `rendering/EditorRenderFramePreparerTest.kt` | NEW / TEST SOURCE | Verifies snapshot lease closure after frame assembly and stale-candidate discard/re-invalidation when the live document commits during layout. |
 
 This separates expensive suspendable document/layout work from the Compose `DrawScope` callback. The draw callback must read the already-published immutable frame and paint it through `EditorSurfaceRenderer`; it must not acquire snapshots, read document text or run layout. The preparer intentionally does not own a CoroutineScope, host lifecycle, document or layout engine lifetime. The caller controls cancellation and invokes it from its renderer preparation scope. A null result does not spin; producers must issue a later readiness/invalidation signal. Exact-head BUILD / UNIT_TEST remains pending.
+
+
+### 20.9 Compose immutable-frame paint boundary
+
+| File | Status | Responsibility / contract |
+|---|---|---|
+| `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorRenderSurface.kt` | NEW / SOURCE | Terminal Compose paint component. Consumes the host's latest immutable `EditorDrawFrame` and invokes `EditorSurfaceRenderer` through `Modifier.drawBehind`. Does not read document data, perform layout, collect events, launch coroutines or schedule frames. Renderer and TextMeasurer are retained at the composable surface lifetime. |
+| `editor-core/editor-presentation/src/androidTest/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorRenderSurfaceComposeTest.kt` | NEW / INSTRUMENTATION SOURCE | Verifies actual Compose background painting, recomposition to a newer immutable frame and clearing when the host supplies a null frame. Execution remains pending. |
+
+The host owns frame publication observation, session lifecycle, input/scroll/IME and accessibility semantics. The surface is deliberately a paint-only boundary. It must not poll `EditorRenderFrameStore`; the next integration increment must provide a push-based Compose-observable frame handoff without retaining Activity/Context or adding a second renderer state owner.
