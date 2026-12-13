@@ -178,6 +178,10 @@ class ComponentCatalogTest {
             setOf(ActionSurface.NAVIGATION),
             catalog.find(ActionComponentId("action.navigation-tabs"))?.surfaces,
         )
+        assertEquals(
+            ActionComponentValidation.TEST_SOURCE_PRESENT,
+            catalog.find(ActionComponentId("action.content-state-panel"))?.validation,
+        )
         assertNotNull(catalog.find(ActionComponentId("action.confirmation-dialog")))
         assertNotNull(catalog.find(ActionComponentId("action.dispatched-selection-toolbar")))
         assertNotNull(catalog.find(ActionComponentId("action.progress-indicator")))
