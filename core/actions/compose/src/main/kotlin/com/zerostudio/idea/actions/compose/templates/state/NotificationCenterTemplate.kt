@@ -2,6 +2,8 @@ package com.zerostudio.idea.actions.compose.templates.state
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import com.zerostudio.idea.actions.compose.components.ActionFeedbackColors
 import com.zerostudio.idea.actions.compose.components.ActionNotificationCenter
 import com.zerostudio.idea.actions.compose.components.ActionNotificationCenterStyle
@@ -23,6 +25,7 @@ fun NotificationCenterTemplate(
     style: ActionNotificationCenterStyle = ActionNotificationCenterStyle.STACKED,
     expanded: Boolean = false,
     maxVisibleItems: Int = 4,
+    maxHeight: Dp = 480.dp,
     showMoreLabel: (Int) -> String = { count -> "Show $count more" },
     showLessLabel: String = "Show less",
     dismissLabel: String = "Dismiss",
@@ -40,6 +43,7 @@ fun NotificationCenterTemplate(
         style = style,
         expanded = expanded,
         maxVisibleItems = maxVisibleItems,
+        maxHeight = maxHeight,
         showMoreLabel = showMoreLabel,
         showLessLabel = showLessLabel,
         dismissLabel = dismissLabel,
