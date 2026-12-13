@@ -149,6 +149,10 @@ class ActionTemplateCatalog private constructor(definitions: Collection<ActionTe
                 "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionNavigationTabs.kt",
                 "src/main/kotlin/com/zerostudio/idea/actions/compose/templates/menu/NavigationTabsTemplate.kt",
             ),
+            "menu.selection.floating" to listOf(
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionSelectionToolbar.kt",
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/templates/menu/FloatingSelectionToolbarTemplate.kt",
+            ),
             "view.task.progress" to listOf(
                 "src/main/kotlin/com/zerostudio/idea/actions/compose/templates/panels/TaskProgressPanel.kt",
             ),
@@ -176,6 +180,9 @@ class ActionTemplateCatalog private constructor(definitions: Collection<ActionTe
         )
         private val NAVIGATION_TABS_IMPLEMENTATION_TESTS = listOf(
             "src/androidTest/kotlin/com/zerostudio/idea/actions/compose/ActionNavigationTabsTest.kt",
+        )
+        private val SELECTION_TOOLBAR_IMPLEMENTATION_TESTS = listOf(
+            "src/androidTest/kotlin/com/zerostudio/idea/actions/compose/templates/menu/FloatingSelectionToolbarTemplateTest.kt",
         )
 
         fun create(definitions: Collection<ActionTemplateDefinition>): ActionTemplateCatalog =
@@ -234,6 +241,7 @@ class ActionTemplateCatalog private constructor(definitions: Collection<ActionTe
                             ACTION_CONTENT_STATE_TEMPLATE_TESTS
                         id == "menu.quick.actions" -> QUICK_ACTIONS_IMPLEMENTATION_TESTS
                         id == "menu.navigation.tabs" -> NAVIGATION_TABS_IMPLEMENTATION_TESTS
+                        id == "menu.selection.floating" -> SELECTION_TOOLBAR_IMPLEMENTATION_TESTS
                         id.startsWith("menu.context.") -> CONTEXT_MENU_IMPLEMENTATION_TESTS
                         else -> IMPLEMENTATION_TESTS
                     }
