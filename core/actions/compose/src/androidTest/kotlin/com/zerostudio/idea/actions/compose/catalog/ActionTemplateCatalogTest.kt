@@ -17,7 +17,7 @@ class ActionTemplateCatalogTest {
     fun standardCatalogContainsTheCompleteDocumentedTemplateSet() {
         val catalog = ActionTemplateCatalog.standard()
 
-        assertEquals(42, catalog.size)
+        assertEquals(43, catalog.size)
         assertNotNull(catalog.find(ActionTemplateId("menu.dropdown.standard")))
         assertNotNull(catalog.find(ActionTemplateId("menu.dropdown.iconText")))
         assertNotNull(catalog.find(ActionTemplateId("menu.dropdown.radio")))
@@ -84,6 +84,12 @@ class ActionTemplateCatalogTest {
         assertEquals(ActionTemplateStatus.IMPLEMENTED, catalog.find(ActionTemplateId("menu.toolbar.overflow"))?.status)
         assertTrue(catalog.find(ActionTemplateId("menu.toolbar.overflow"))!!.sourcePaths.any { it.endsWith("/ActionAdaptiveToolbar.kt") })
         assertNotNull(catalog.find(ActionTemplateId("view.message.notice")))
+        val notificationCenter = catalog.find(ActionTemplateId("view.message.center"))!!
+        assertEquals(ActionTemplateStatus.IMPLEMENTED, notificationCenter.status)
+        assertTrue(notificationCenter.sourcePaths.any { it.endsWith("/ActionNotificationCenter.kt") })
+        assertTrue(notificationCenter.sourcePaths.any { it.endsWith("/NotificationCenterTemplate.kt") })
+        assertTrue(notificationCenter.testPaths.single().endsWith("/NotificationCenterTemplateTest.kt"))
+        assertTrue(notificationCenter.description.contains("unread count"))
         assertNotNull(catalog.find(ActionTemplateId("view.state.status")))
         val emptyError = catalog.find(ActionTemplateId("view.empty.error"))!!
         assertEquals(ActionTemplateStatus.IMPLEMENTED, emptyError.status)
@@ -149,9 +155,9 @@ class ActionTemplateCatalogTest {
         val catalog = ActionTemplateCatalog.standard()
 
         assertEquals(0, catalog.withStatus(ActionTemplateStatus.PLANNED).size)
-        assertEquals(41, catalog.withStatus(ActionTemplateStatus.IMPLEMENTED).size)
+        assertEquals(43, catalog.withStatus(ActionTemplateStatus.IMPLEMENTED).size)
         assertEquals(0, catalog.withValidation(ActionTemplateValidation.NOT_COVERED).size)
-        assertEquals(41, catalog.withValidation(ActionTemplateValidation.TEST_SOURCE_PRESENT).size)
+        assertEquals(43, catalog.withValidation(ActionTemplateValidation.TEST_SOURCE_PRESENT).size)
         assertTrue(catalog.find(ActionTemplateId("view.filter.panel"))!!.sourcePaths.any { it.endsWith("FilterPanelTemplate.kt") })
         assertTrue(catalog.find(ActionTemplateId("view.filter.panel"))!!.testPaths.single().endsWith("FilterPanelTemplateTest.kt"))
         val searchResults = catalog.find(ActionTemplateId("view.search.results"))!!
