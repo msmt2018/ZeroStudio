@@ -129,6 +129,10 @@ fun ActionCommandDetails(
     onRun: (() -> Unit)? = null,
     onCancel: (() -> Unit)? = null,
     header: (@Composable () -> Unit)? = null,
+    parametersContent: (@Composable () -> Unit)? = null,
+    emptyContent: (@Composable () -> Unit)? = null,
+    loadingContent: (@Composable () -> Unit)? = null,
+    errorContent: (@Composable () -> Unit)? = null,
     detailsContent: (@Composable () -> Unit)? = null,
     footer: (@Composable () -> Unit)? = null,
 ) {
@@ -202,24 +206,35 @@ fun ActionCommandDetails(
             }
 
             if (execution.status == ActionFeedbackStatus.RUNNING) {
-                ActionProgressIndicator(
-                    progress = execution.progress,
-                    label = execution.progressText,
-                    supportingText = null,
-                    style = progressStyle,
-                    status = execution.status,
-                    feedbackColors = feedbackColors,
-                    showPercentage = true,
-                )
+                if (loadingContent != null) {
+                    loadingContent()
+                } else {
+                    ActionProgressIndicator(
+                        progress = execution.progress,
+                        label = execution.progressText,
+                        supportingText = null,
+                        style = progressStyle,
+                        status = execution.status,
+                        feedbackColors = feedbackColors,
+                        showPercentage = true,
+                    )
+                }
             }
+            if (execution.status == ActionFeedbackStatus.ERROR) errorContent?.invoke()
+
+            parametersContent?.invoke()
 
             if (sections.isEmpty()) {
-                Text(
-                    emptyLabel,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
-                )
+                if (emptyContent != null) {
+                    emptyContent()
+                } else {
+                    Text(
+                        emptyLabel,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                    )
+                }
             } else {
                 LazyColumn(
                     modifier = Modifier.fillMaxWidth().heightIn(max = 280.dp),
