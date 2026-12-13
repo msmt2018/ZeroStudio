@@ -165,3 +165,8 @@ The complete design set is maintained as eight separate documents. These are des
 8. [Diagnostics — tracing, topology, redaction and leak detection](./modules/FLOW_EVENT_DIAGNOSTICS_MODULE_PLAN.md)
 
 The [development plan](./DEVELOPMENT_PLAN.md#15-八模块独立源码地图与开发计划索引2026-12-13) contains the 18-domain responsibility matrix, dependency rules, module collaboration flow, acceptance gates and criteria for considering an additional Gradle library. No ninth module or `flow-event-compat` is planned by default.
+
+
+## Scope release benchmark
+
+The Benchmark module contains `ScopeReleaseEventBusBenchmark`, a JMH SampleTime measurement of `releaseScope(targetScope)` with 1/8/32/128 unrelated retained scopes and 1/4/16 target sequence keys. Fixture creation is excluded from the measured method. Raw JMH output is still required; the source addition is not evidence of a performance gain.
