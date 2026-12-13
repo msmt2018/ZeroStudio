@@ -67,6 +67,7 @@ fun ActionSegmentedControl(
             val enabled = ancestorsEnabled && state.isInteractable
             val disabledReason = state.disabledReason
                 ?: if (!ancestorsEnabled) "Parent action group is disabled" else null
+            val actionIcon = definition.icon
             SegmentedButton(
                 selected = state.checked,
                 onClick = { onAction(node) },
@@ -80,8 +81,8 @@ fun ActionSegmentedControl(
                 },
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (definition.icon != null && iconContent != null) {
-                        iconContent.Content(definition.icon, Modifier.size(18.dp), null)
+                    if (actionIcon != null && iconContent != null) {
+                        iconContent.Content(actionIcon, Modifier.size(18.dp), null)
                         Spacer(Modifier.width(4.dp))
                     }
                     Text(definition.title, maxLines = 1)
