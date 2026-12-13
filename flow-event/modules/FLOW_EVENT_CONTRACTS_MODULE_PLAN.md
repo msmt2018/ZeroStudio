@@ -272,8 +272,72 @@ flow-event/flow-event-contracts/
 - **Event explosion:** Domain map is broad but event families must be justified by producer/consumer scenarios; don't implement every listed noun as a separate event prematurely.
 - **Ordering/reliability:** Contracts declare semantics, Core/Runtime enforce delivery behavior; no implicit exactly-once or durable delivery.
 - **Privacy:** payload schemas and diagnostic output need redaction policy before AI, security, network and terminal events are wired.
-- **Legacy migration:** policy audit indicates direct migration may be preferred over a Greenrobot bridge; compat module remains conditional, not assumed.
+- **Legacy migration:** there is no `flow-event-compat` module. Old EventBus callers are migrated directly by owning feature modules under the parent plan's audited migration procedure.
 
 ## 9. Definition of done
 
 Contracts is done only when the module is buildable, all contract source files and tests are reviewed, public API and compatibility semantics are documented, module dependency constraints are verified, downstream consumers compile, exact-head CI is green, and the parent plan/source map is updated with actual implementation status. Design-only checklist completion is not implementation completion.
+
+
+## 10. Parent-plan audit additions — expanded contract coverage
+
+The parent `flow-event/DEVELOPMENT_PLAN.md` review identified application-wide scenarios not yet represented as explicit Contracts source families. These remain conditional on a repository producer/consumer audit; do not generate empty event classes simply to fill this map.
+
+### Additional planned contract packages
+
+```text
+account/
+  AccountEvents.kt
+  AccountState.kt
+  SessionEvents.kt
+operation/
+  OperationEvents.kt
+  OperationState.kt
+  OperationProgress.kt
+  OperationOutcome.kt
+resource/
+  ResourceLeaseEvents.kt
+  ResourceAvailabilityEvents.kt
+configuration/
+  ConfigurationEvents.kt
+  FeatureFlagEvents.kt
+  RuntimeModeEvents.kt
+telemetry/
+  AuditEvents.kt
+  TelemetryConsentEvents.kt
+system/
+  SystemPressureEvents.kt
+  AppModeEvents.kt
+messaging/
+  InAppNotificationEvents.kt
+```
+
+### Contract scenario requirements
+
+- **Account/session/tenant switching:** stable non-secret IDs, account/workspace context and session lifecycle; never carry authentication credentials or tokens.
+- **Long-running operation/workflow:** operationId, requested/queued/running/paused/resume/cancel-requested/cancelled/completed/failed/partial outcome; step/compensation details only if an actual workflow owner defines them. Event notifications do not themselves implement a saga engine.
+- **Resource lifecycle:** lease/resource identity, owner reference, acquire/release/unavailable/recreated; event contract is not a substitute for the resource's close/dispose interface.
+- **Configuration/feature flag/runtime mode:** config revision, source and validation result; state snapshot is owned by configuration store. Avoid mutable global event-driven config with unclear atomicity.
+- **Audit/telemetry consent:** explicit consent and sanitized audit facts; telemetry must not be coupled to business delivery and payloads must be minimized/redacted.
+- **System pressure/app mode:** low-memory/storage, foreground/background, degraded/safe/developer mode; rates and thresholds must be documented and platform values normalized.
+- **In-app notification:** action intent and notification state only if durable notification owner exists; event delivery must not imply persistence/read receipt.
+- **Cross-cutting identity:** when necessary, use stable account/session/window/operation identity, but do not add a universal metadata envelope duplicating Core EventMetadata.
+- **Command vs query vs event:** commands express intent and have an owner/terminal outcome; queries use direct suspend/Repository APIs unless a real asynchronous correlation pattern is justified; events express immutable facts. Contracts cannot make a command's execution successful merely because the request event was admitted.
+- **Request/response:** RequestId alone is not a request coordinator. Define timeout, cancellation, late response, stale response, single completion and result typing in Runtime; Contracts may define request/result payload types only after Core/Runtime API review.
+- **Multi-process/offline:** schema version and stable IDs may make a payload serializable, but do not imply IPC, durable queue, replay, ACK or process-death recovery. These require explicit transport/storage adapters and separate acceptance tests.
+
+### Additional contract test map
+
+```text
+account/AccountContractTest.kt
+operation/OperationContractTest.kt
+resource/ResourceContractTest.kt
+configuration/ConfigurationContractTest.kt
+telemetry/TelemetryContractTest.kt
+system/SystemContractTest.kt
+messaging/NotificationContractTest.kt
+compatibility/PublicContractEvolutionTest.kt
+security/ContractPayloadRedactionTest.kt
+```
+
+Tests must assert semantics and safe payload shape, not delivery guarantees owned by Core/Runtime. Public contracts should have KDoc for lifecycle, identity, units, bounds, nullability, privacy and terminal outcomes. Each new family is added to the parent map and acceptance table only after concrete use cases are audited.
