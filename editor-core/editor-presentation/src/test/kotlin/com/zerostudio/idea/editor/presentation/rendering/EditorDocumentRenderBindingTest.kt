@@ -6,6 +6,11 @@ import com.zerostudio.idea.editor.api.document.EditResult
 import com.zerostudio.idea.editor.api.document.EditorDocument
 import com.zerostudio.idea.editor.api.model.DocumentId
 import com.zerostudio.idea.editor.api.model.DocumentVersion
+import com.zerostudio.idea.editor.api.model.TextOffset
+import com.zerostudio.idea.editor.api.model.TextRange
+import com.zerostudio.idea.editor.api.layout.EditorLayoutSnapshot
+import com.zerostudio.idea.editor.presentation.layout.EditorViewportLayoutCoordinator
+import com.zerostudio.idea.editor.presentation.layout.LayoutInvalidationReason
 import java.lang.reflect.Proxy
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -94,6 +99,51 @@ class EditorDocumentRenderBindingTest {
   }
 
   @Test
+  fun committedChangesFeedViewportCoordinatorAndExposeReusableGeometry() {
+    val document = FakeDocument()
+    val requests = mutableListOf<Long>()
+    val decisions = mutableListOf<EditorViewportLayoutCoordinator.Decision>()
+    val pipeline = EditorRenderFramePipeline(
+      requestFrame = { generation -> requests.add(generation) },
+    )
+    val session = pipeline.attach(document.id)
+    requests.clear()
+    val coordinator = EditorViewportLayoutCoordinator(
+      documentId = document.id,
+      initialDocumentVersion = DocumentVersion(1L),
+    )
+    assertTrue(
+      coordinator.installLayout(
+        EditorLayoutSnapshot(
+          documentVersion = DocumentVersion(1L),
+          visibleRange = TextRange(TextOffset(0L), TextOffset(10L)),
+          visualLines = emptyList(),
+          contentWidthPx = 320f,
+          contentHeightPx = 640f,
+          hasMoreAbove = false,
+          hasMoreBelow = false,
+        ),
+      ),
+    )
+
+    val binding = EditorDocumentRenderBinding.bind(
+      document = document.editorDocument,
+      pipeline = pipeline,
+      session = session,
+      viewportLayoutCoordinator = coordinator,
+      onLayoutInvalidation = decisions::add,
+    )
+    document.emit(2L, ranges = listOf(TextRange(TextOffset(20L), TextOffset(24L))))
+
+    assertEquals(1, decisions.size)
+    assertEquals(LayoutInvalidationReason.CHANGES_AFTER_VIEWPORT, decisions.single().plan.reason)
+    assertEquals(DocumentVersion(2L), decisions.single().reusableLayout?.documentVersion)
+    assertEquals(DocumentVersion(2L), binding.observedVersion)
+    assertEquals(1, requests.size)
+    binding.close()
+  }
+
+  @Test
   fun attachingBindingToDifferentDocumentIsRejectedBeforeRegistration() {
     val document = FakeDocument()
     val pipeline = EditorRenderFramePipeline(requestFrame = {})
@@ -147,7 +197,11 @@ class EditorDocumentRenderBindingTest {
       }
     } as EditorDocument
 
-    fun emit(version: Long, eventDocumentId: DocumentId = id) {
+    fun emit(
+      version: Long,
+      eventDocumentId: DocumentId = id,
+      ranges: List<TextRange> = emptyList(),
+    ) {
       val previous = currentVersion
       val next = DocumentVersion(version)
       currentVersion = next
@@ -156,7 +210,7 @@ class EditorDocumentRenderBindingTest {
           documentId = eventDocumentId,
           previousVersion = previous,
           newVersion = next,
-          changedRanges = emptyList(),
+          changedRanges = ranges,
         ),
       )
     }
