@@ -49,6 +49,8 @@ fun ActionChip(
 
     val enabled = ancestorsEnabled && state.isInteractable
     val style = actionStyle(definition, surface)
+    val actionIcon = definition.icon
+    val badgeText = state.badge
     val description = definition.accessibilityLabel ?: definition.title
     val disabledReason = state.disabledReason
         ?: if (!ancestorsEnabled) "Parent action group is disabled" else null
@@ -74,9 +76,9 @@ fun ActionChip(
                 },
             )
         },
-        leadingIcon = if (definition.icon != null && iconContent != null) {
+        leadingIcon = if (actionIcon != null && iconContent != null) {
             {
-                iconContent.Content(definition.icon, Modifier.size(style.layout.iconSizeDp.dp), null)
+                iconContent.Content(actionIcon, Modifier.size(style.layout.iconSizeDp.dp), null)
             }
         } else null,
         trailingIcon = when {
@@ -88,8 +90,8 @@ fun ActionChip(
                     )
                 }
             }
-            !state.badge.isNullOrBlank() -> {
-                { Badge { Text(state.badge) } }
+            !badgeText.isNullOrBlank() -> {
+                { Badge { Text(badgeText) } }
             }
             else -> null
         },
