@@ -63,3 +63,8 @@ The Actions Core workflow runs JVM Core tests/checks, assembles this Android lib
 
 
 Segmented-control validation is intentionally strict: at least two visible options, one shared non-null `ActionGroupId`, unique ActionId/NodeId values, no indeterminate values and exactly one checked option. The component is passed the entire group; callers must not split a single-choice group into independent toolbar actions.
+
+
+## Nested dropdown menu template
+
+The canonical `ActionMenuTemplateKind.NESTED` entry routes to the dedicated `NestedMenu` drill-down renderer rather than inline-expanding submenu rows inside the parent dropdown. It exposes `maximumDepth` (1–8; default 5), preserves stable `ActionNodeId` navigation paths across a level, resets path state when tree/context/registry revisions change, and provides Back row plus Android Back/Escape/Backspace handling. Leaf rows use the shared `ActionMenuItem` renderer so checked/switch/radio semantics, destructive styling, shortcut labels, badge/loading, icons and disabled reasons remain consistent. Action invocation and dynamic-page requests are forwarded to the host; the menu does not mutate ActionState.
