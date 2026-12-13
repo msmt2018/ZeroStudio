@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.Divider
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
@@ -17,14 +16,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import com.zerostudio.idea.actions.core.model.ActionTaskId
 import com.zerostudio.idea.actions.core.task.ActionTaskAggregate
 import com.zerostudio.idea.actions.core.task.ActionTaskSnapshot
 import com.zerostudio.idea.actions.core.task.ActionTaskStatus
+import com.zerostudio.idea.actions.compose.components.ActionTaskAggregateStyle
+import com.zerostudio.idea.actions.compose.components.ActionTaskAggregateSummary
 
 /**
  * Bounded Material 3 task-queue menu. All state and effects are host-owned:
@@ -76,7 +74,6 @@ fun ActionTaskQueueMenu(
         ).take(maxVisibleTasks)
     }
     val palette = feedbackColors ?: actionFeedbackColors()
-    val aggregateStatus = aggregate.toFeedbackStatus()
 
     Column(modifier = modifier) {
         Button(
@@ -97,51 +94,20 @@ fun ActionTaskQueueMenu(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                Column(
-                    modifier = Modifier.semantics {
-                        contentDescription = "Task queue summary"
-                        stateDescription = "${aggregate.activeCount} active of ${aggregate.totalCount}"
-                    },
-                ) {
-                    Text(
-                        text = "${aggregate.totalCount} total · ${aggregate.activeCount} active",
-                        style = MaterialTheme.typography.titleSmall,
-                    )
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        ActionStatusIndicator(
-                            status = aggregateStatus,
-                            label = aggregateStatus.queueLabel(
-                                queuedLabel, runningLabel, succeededLabel, partialLabel, failedLabel, cancelledLabel,
-                            ),
-                            colors = palette,
-                        )
-                        if (aggregate.hasFailures) {
-                            Text(
-                                text = " · ${aggregate.failedCount} failed",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = palette.colorFor(ActionFeedbackStatus.ERROR),
-                            )
-                        }
-                        if (aggregate.hasPartialSuccess) {
-                            Text(
-                                text = " · ${aggregate.partiallySucceededCount} partial",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = palette.colorFor(ActionFeedbackStatus.PARTIAL_SUCCESS),
-                            )
-                        }
-                    }
-                    if (aggregate.totalCount > 0) {
-                        ActionProgressIndicator(
-                            progress = aggregate.progress,
-                            style = progressStyle,
-                            status = aggregateStatus,
-                            feedbackColors = palette,
-                            showPercentage = true,
-                            label = if (aggregate.progress == null) "Overall progress" else
-                                "Overall progress · ${aggregate.completionPercent}%",
-                        )
-                    }
-                }
+                ActionTaskAggregateSummary(
+                    aggregate = aggregate,
+                    title = "Task queue summary",
+                    emptyLabel = emptyLabel,
+                    queuedLabel = queuedLabel,
+                    runningLabel = runningLabel,
+                    succeededLabel = succeededLabel,
+                    partialLabel = partialLabel,
+                    failedLabel = failedLabel,
+                    cancelledLabel = cancelledLabel,
+                    style = ActionTaskAggregateStyle.INLINE,
+                    progressStyle = progressStyle,
+                    feedbackColors = palette,
+                )
                 Divider()
                 if (visibleTasks.isEmpty()) {
                     Text(
