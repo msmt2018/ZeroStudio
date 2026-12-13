@@ -1310,3 +1310,10 @@ Source/test registration is present; exact-head CI, Android device instrumentati
 - The exact-head run for `b72dfb21f460952657ada3a66f0728d3d74de21a` passed isolated Core JVM verification but failed Compose Kotlin compilation on two actionable source issues: Canvas `drawArc` overload argument mismatch in `ActionFeedbackGlyph.kt` and unresolved `ActionTaskAggregate` in `ActionTaskQueueMenu.kt` due to a missing import.
 - This increment fixes both issues and strengthens the existing instrumentation source assertions for status semantics and failure-vs-work-completion distinction.
 - Re-trigger and inspect Actions Core Validation against the updated exact branch head. Do not claim the fix passes until that run completes. Phase 7 remains open; migration and legacy retirement remain deferred.
+
+
+## Exact-head Actions Core Validation follow-up — Kotlin test source syntax
+
+- Run `49156358833` on head `9a454ce85138315110a0a8a512bb6112c1986c6c`: isolated Actions Core JVM verification succeeded; Compose renderer + instrumentation Kotlin compilation failed at `ActionFeedbackMenuItemTest.kt:52` because one test body contained literal `\\n` escape sequences instead of line breaks.
+- Rewrote that test as ordinary formatted Kotlin while preserving its semantics assertion for host-published ERROR state (`Failed`) and action title.
+- This source correction is committed on the same PR branch. A new exact-head workflow result is required; this record does not claim compilation/test success. Phase 7 remains unaccepted; migration and legacy retirement remain frozen.
