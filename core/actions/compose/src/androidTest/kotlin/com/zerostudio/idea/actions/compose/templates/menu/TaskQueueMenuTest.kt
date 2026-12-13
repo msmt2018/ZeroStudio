@@ -104,6 +104,25 @@ class TaskQueueMenuTest {
         assertTrue(composeRule.onAllNodesWithText("Overall progress · 0%").fetchSemanticsNodes().isEmpty())
     }
 
+    @Test
+    fun terminalFailureRemainsFailureWhenAggregateWorkReachesOneHundredPercent() {
+        composeRule.setContent {
+            MaterialTheme {
+                TaskQueueMenuTemplate(
+                    expanded = true,
+                    onExpandedChange = {},
+                    tasks = listOf(
+                        snapshot("done", ActionTaskStatus.SUCCEEDED, 1f),
+                        snapshot("failed", ActionTaskStatus.FAILED, null),
+                    ),
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Failed").assertIsDisplayed()
+        composeRule.onNodeWithText("Overall progress · 100%").assertIsDisplayed()
+    }
+
     private fun snapshot(
         id: String,
         status: ActionTaskStatus,
