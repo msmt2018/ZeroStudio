@@ -38,3 +38,9 @@ The host owns frame scheduling and attachment lifecycle. The layout engine owns 
 ## Verification status
 
 JVM and Compose test sources exist for renderer models, caches, layout, frame budget, frame-store fencing and frame-pipeline coordination. Source presence is not execution evidence. BUILD, UNIT_TEST, ANDROID_INSTRUMENTED, DEVICE and PERF states require exact-head CI/device reports.
+
+
+
+## Failure recovery
+
+When a frame builder throws after `EditorDrawScheduler` has handed off an invalidation, `EditorRenderFramePipeline` re-arms the dirty work for the same still-attached render session before propagating the original failure. The retry receives a newer generation; a replaced or detached session is never re-armed. If scheduling the retry also fails, the dispatch failure is attached as a suppressed exception so the original assembly failure remains primary. A null frame without deferred work is not retried automatically; the producer must signal readiness with a later invalidation to avoid a busy frame loop.
