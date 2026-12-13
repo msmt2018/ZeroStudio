@@ -22,8 +22,14 @@ class VisibleDecorationQuery(
   ): List<DecorationEntry> {
     require(limit > 0)
     val ordered = merger.merge(snapshot)
-    val result = ArrayList<DecorationEntry>(minOf(limit, ordered.size))
-    for (entry in ordered) {
+    val first = snapshot.firstCandidateIndex(visibleRange.start.byteOffset)
+    val endExclusive = snapshot.endCandidateIndex(
+      visibleRange.end.byteOffset,
+      includeEqualStart = visibleRange.isEmpty,
+    )
+    val result = ArrayList<DecorationEntry>(minOf(limit, (endExclusive - first).coerceAtLeast(0)))
+    for (index in first until endExclusive) {
+      val entry = ordered[index]
       if (intersects(entry.decoration.range, visibleRange)) {
         result += entry
         if (result.size == limit) break
