@@ -994,3 +994,24 @@ CI diagnosis: Actions Core Validation #618 isolated Core JVM verification succee
 **状态边界：** ActionProgressItem 不把 100% 自动解释为 SUCCESS；ActionStatusItem 的 status 必须由 Host 明确提供。Badge 的 COUNT 可视觉截断，但 contentDescription 保留原始数值。SubmenuItem 只发出打开意图，路径状态仍由 NestedMenu/菜单 Host 持有。
 
 **验证边界：** 本节登记源码和 instrumentation source；不表示当前 HEAD 已通过 Kotlin 编译、Android Test 执行或设备 UI 验收。模板数量不变，仍为 40 项（20 implemented / 20 planned）。本批不迁移任何旧 Actions 调用方。
+
+
+## 1.20 Multi-action command menu template（PR #632，2026-12-13）
+
+| 文件 | 职责 | 状态 |
+|---|---|---|
+| `compose/.../templates/menu/MultiActionMenu.kt` | 规范 `menu.multi.action` 模板；KEEP_OPEN / DISMISS_AFTER_ACTION 两种显式关闭策略；复用 ActionDropdownMenu，不引入第二套 Action Tree 或 dispatch | 新增；最新 HEAD CI 待验证 |
+| `compose/src/androidTest/.../templates/menu/MultiActionMenuTest.kt` | 验证连续独立动作 dispatch、默认保持打开、Surface 过滤和显式关闭策略 | 新增；最新 HEAD CI 待验证 |
+| `compose/.../catalog/ActionTemplateCatalog.kt` | 增加 canonical template ID、source/test path 与 IMPLEMENTED / TEST_SOURCE_PRESENT 登记 | 修改 |
+| `compose/src/androidTest/.../catalog/ActionTemplateCatalogTest.kt` | 验证 MultiActionMenu source/test path、surface 和目录总量 | 修改 |
+| `MATERIAL3_COMPONENT_CATALOG_AND_TEMPLATES.md` | §5.1 新增 menu.multi.action；§13.3 记录其职责边界 | 更新 |
+| `compose/README.md` | 记录多命令菜单连续 dispatch 和宿主执行边界 | 更新 |
+
+**模板目录最新计数：** 41 项，21 implemented / 20 planned。较早的 1.18/1.19 节保留其提交时的历史计数；本节为当前累计状态。
+
+### 同批组件完善
+
+- `ActionProgressItem` 新增可选 `onCancel` 与可本地化 `cancelLabel`，仅在 loading 时呈现宿主取消按钮。loading 状态不再通过父级 disabled clickable 阻断子级 Cancel Button；普通动作点击仅在非 loading 时启用。
+- `NestedMenu` 与 `ActionDropdownMenu` 统一复用 `ActionSubmenuItem`；最大深度由 `enabledOverride` 映射为 disabled semantics，菜单路径和 Back/Escape 仍由 NestedMenu 管理。
+- 新增相应 cancellation test，并补齐 NestedMenu 对 ActionSubmenuItem 的显式 import。
+- 最新 HEAD Actions Core Validation 需要在上述所有代码和文档提交后重新完成；历史 run 不能作为当前 HEAD 的编译证据。
