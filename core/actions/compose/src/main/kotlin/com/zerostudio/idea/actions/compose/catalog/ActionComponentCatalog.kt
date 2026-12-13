@@ -272,6 +272,13 @@ class ActionComponentCatalog private constructor(descriptors: Collection<ActionC
                         material = setOf("material3.navigation-drawer"),
                     ),
                     component(
+                        "action.quick-actions", "ActionQuickActions", ActionComponentCategory.MENUS,
+                        "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionQuickActions.kt",
+                        surfaces = setOf(ActionSurface.QUICK_ACTIONS),
+                        tests = listOf("src/androidTest/kotlin/com/zerostudio/idea/actions/compose/ActionQuickActionsTest.kt"),
+                        material = setOf("material3.list-item", "material3.surface"),
+                    ),
+                    component(
                         "action.command-palette", "ActionCommandPalette", ActionComponentCategory.COMMAND,
                         "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionCommandPalette.kt",
                         surfaces = setOf(ActionSurface.COMMAND_PALETTE),
