@@ -14,12 +14,13 @@ The module contains the production rendering path components:
 - `EditorDrawScheduler`: thread-safe dirty-region coalescing, bounded rectangle retention, full-frame escalation and cancellation.
 - `EditorFrameWorkBudget`: frame-thread-confined time budget for deferrable work, with guaranteed first-operation progress and an explicit deferred-work signal.
 - `EditorRenderFrameStore`: one-frame immutable hand-off per editor session, fenced by document identity, attachment generation, document version and frame generation.
+- `EditorRenderFramePipeline`: production coordinator joining dirty-region scheduling, frame-budgeted work and version/session-fenced frame publication.
 
 ## Pipeline boundaries
 
 The intended frame path is:
 
-`post-commit document/layout invalidation → EditorDrawScheduler → bounded layout snapshot → EditorFrameWorkBudget → EditorDrawFrame → EditorRenderFrameStore → Compose DrawScope renderer`
+`post-commit document/layout invalidation → EditorRenderFramePipeline / EditorDrawScheduler → bounded layout snapshot → EditorFrameWorkBudget → EditorDrawFrame → EditorRenderFrameStore → Compose DrawScope renderer`
 
 The host owns frame scheduling and attachment lifecycle. The layout engine owns byte-offset/pixel geometry and visible text extraction. Renderers only paint the immutable frame. The Flow Event subsystem may notify invalidation consumers, but the current document state remains authoritative in the versioned document/layout snapshots.
 
@@ -36,4 +37,4 @@ The host owns frame scheduling and attachment lifecycle. The layout engine owns 
 
 ## Verification status
 
-JVM and Compose test sources exist for renderer models, caches, layout, frame budget and frame-store fencing. Source presence is not execution evidence. BUILD, UNIT_TEST, ANDROID_INSTRUMENTED, DEVICE and PERF states require exact-head CI/device reports.
+JVM and Compose test sources exist for renderer models, caches, layout, frame budget, frame-store fencing and frame-pipeline coordination. Source presence is not execution evidence. BUILD, UNIT_TEST, ANDROID_INSTRUMENTED, DEVICE and PERF states require exact-head CI/device reports.
