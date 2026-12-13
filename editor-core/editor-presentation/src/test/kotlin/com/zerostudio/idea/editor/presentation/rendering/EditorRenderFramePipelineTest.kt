@@ -73,6 +73,31 @@ class EditorRenderFramePipelineTest {
     assertTrue(pipeline.detach(second))
   }
 
+  @Test
+  fun documentSwitchDuringBuildCannotPublishStaleFrameOrConsumeNewInvalidation() {
+    val pipeline = EditorRenderFramePipeline(requestFrame = {})
+    val first = pipeline.attach(DocumentId("first"))
+    var second: EditorRenderSession? = null
+
+    val outcome = pipeline.renderNextFrame(first) { invalidation, _ ->
+      val switch = Thread {
+        second = pipeline.attach(DocumentId("second"))
+      }
+      switch.start()
+      switch.join()
+      frame(version = 1L, generation = invalidation.generation)
+    }
+
+    assertFalse(outcome!!.published)
+    val current = requireNotNull(second)
+    assertNull(pipeline.snapshot(first))
+    assertTrue(
+      pipeline.renderNextFrame(current) { invalidation, _ ->
+        frame(version = 1L, generation = invalidation.generation)
+      }!!.published,
+    )
+  }
+
   @Test(expected = IllegalArgumentException::class)
   fun frameMustCarryTheConsumedInvalidationGeneration() {
     val pipeline = EditorRenderFramePipeline(requestFrame = {})
