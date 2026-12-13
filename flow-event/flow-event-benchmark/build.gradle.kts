@@ -23,16 +23,26 @@ tasks.test {
   useJUnit()
 }
 
+val jmhReport = layout.buildDirectory.file("reports/jmh/flow-event-jmh.json")
+
 tasks.register<JavaExec>("jmh") {
   group = "verification"
-  description = "Runs the Flow Event Core JMH benchmarks."
+  description = "Runs the Flow Event Core JMH benchmarks and writes a machine-readable JSON report."
   dependsOn(tasks.named("classes"))
   classpath = sourceSets.main.get().runtimeClasspath
   mainClass.set("org.openjdk.jmh.Main")
+  outputs.file(jmhReport)
+  doFirst {
+    jmhReport.get().asFile.parentFile.mkdirs()
+  }
   args(
     "com.zerostudio.idea.flow.event.benchmark.*Benchmark",
     "-prof",
     "gc",
+    "-rf",
+    "json",
+    "-rff",
+    jmhReport.get().asFile.absolutePath,
   )
   providers.gradleProperty("jmhThreads").orNull?.let { threads ->
     require(threads.toIntOrNull()?.let { it > 0 } == true) {
