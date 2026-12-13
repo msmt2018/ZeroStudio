@@ -21,15 +21,21 @@ class DecorationEditBatch(
 
   init {
     require(toVersion.value > fromVersion.value)
-    var previousEnd = -1L
+    var previous: TextRange? = null
     var cumulativeDelta = 0L
     for (edit in this.edits) {
-      require(edit.oldRange.start.byteOffset >= previousEnd) { "Edit mappings overlap or are unordered" }
+      val prior = previous
+      if (prior != null) {
+        require(edit.oldRange.start.byteOffset >= prior.end.byteOffset) { "Edit mappings overlap or are unordered" }
+        require(!(prior.isEmpty && edit.oldRange.start == prior.start)) {
+          "Multiple edits at the same insertion point are ambiguous"
+        }
+      }
       val expectedNewStart = safeSignedAdd(edit.oldRange.start.byteOffset, cumulativeDelta)
       require(expectedNewStart >= 0L && edit.newRange.start.byteOffset == expectedNewStart) {
         "New edit range does not match the cumulative prior byte delta"
       }
-      previousEnd = edit.oldRange.end.byteOffset
+      previous = edit.oldRange
       cumulativeDelta = safeSignedAdd(cumulativeDelta, edit.byteDelta)
     }
   }
@@ -43,17 +49,12 @@ class DecorationEditBatch(
   }
 }
 
-/**
- * Rebases provider decorations through one exact committed edit batch. Touched decorations are
- * discarded; unaffected ranges after edits shift by cumulative byte delta. A partial shard is
- * discarded if an edit touches its computed scope because its completeness guarantee is stale.
- */
+/** Rebases decorations across exact committed edits; touched ranges are discarded. */
 class DecorationRangeTransformer {
   fun transform(batch: DecorationBatch, edits: DecorationEditBatch): DecorationBatch? {
     if (batch.documentId != edits.documentId || batch.documentVersion != edits.fromVersion) return null
     val scope = batch.computedRange
     if (scope != null && edits.edits.any { intersectsOrTouchesScope(it.oldRange, scope) }) return null
-
     val mappedDecorations = batch.decorations.mapNotNull { decoration ->
       transformRange(decoration.range, edits.edits)?.let {
         decoration.copy(range = it, documentVersion = edits.toVersion)
