@@ -38,3 +38,8 @@ These are production state-management components, not sample code. Full request 
 - Cache, prefetch, active leases and all downstream windows have explicit budgets.
 - No full-file String/CharArray/ByteArray in the large-document path.
 - 100 MiB bounded-memory support remains unverified until backing-source storage and device profiling pass.
+
+
+## Prefetch source increment
+
+The document-paging module includes bounded directional page demand, a prefetch policy, and a coroutine scheduler that limits active loads and shares an in-flight result for matching document/version/generation/page keys. This implementation is a source milestone only. It remains unconnected to viewport/PDE lifecycle and byte-reservation accounting; it is not claimed fully wired or validated.
