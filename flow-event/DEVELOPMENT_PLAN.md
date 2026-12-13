@@ -1317,3 +1317,107 @@ Before any domain or module is marked complete:
 ### 14.8 Scope of this review
 
 This review broadens the design to cover plausible application conditions and the system-wide functional dimensions. It does not claim that any additional event types, Core primitives, Runtime APIs, Android adapters, durable transports, IPC, or collaboration engine already exist. The next design/implementation unit remains one module at a time, with its own detailed plan, source map, dependency review, tests and acceptance evidence.
+
+
+## 15. 八模块独立源码地图与开发计划索引（2026-12-13）
+
+本节将本文件的 18 个业务域地图落到八个正式 Gradle library 模块的独立设计文档。每份文档均包含模块边界、18 域职责映射、候选源码树、模块协作、依赖/Gradle 约束、实施顺序、测试与验收。源码树中的文件名均为**目标地图/候选文件**，不是“文件已存在”或“功能已实现”的证明。
+
+### 15.1 八份模块计划
+
+| 模块 | 独立开发计划与源码地图 | 核心交付边界 |
+|---|---|---|
+| Core | [FLOW_EVENT_CORE_MODULE_PLAN.md](./modules/FLOW_EVENT_CORE_MODULE_PLAN.md) | 纯 Kotlin 事件身份、Topic、Scope、广播/状态/队列、投递与订阅语义 |
+| Contracts | [FLOW_EVENT_CONTRACTS_MODULE_PLAN.md](./modules/FLOW_EVENT_CONTRACTS_MODULE_PLAN.md) | 18 域业务事实、状态、命令结果及稳定类型契约 |
+| Android | [FLOW_EVENT_ANDROID_MODULE_PLAN.md](./modules/FLOW_EVENT_ANDROID_MODULE_PLAN.md) | Lifecycle、Compose 收集、平台回调注册/释放 |
+| Editor | [FLOW_EVENT_EDITOR_MODULE_PLAN.md](./modules/FLOW_EVENT_EDITOR_MODULE_PLAN.md) | 文档增量、事务、revision、Journal、重同步与外部修改冲突 |
+| Runtime | [FLOW_EVENT_RUNTIME_MODULE_PLAN.md](./modules/FLOW_EVENT_RUNTIME_MODULE_PLAN.md) | Hub、Domain、Scope ownership、订阅管理、请求/操作生命周期和 shutdown |
+| Testing | [FLOW_EVENT_TESTING_MODULE_PLAN.md](./modules/FLOW_EVENT_TESTING_MODULE_PLAN.md) | Fake、虚拟时钟、契约断言、竞态/压力 fixture |
+| Benchmark | [FLOW_EVENT_BENCHMARK_MODULE_PLAN.md](./modules/FLOW_EVENT_BENCHMARK_MODULE_PLAN.md) | JMH、吞吐/延迟/分配/GC、生命周期 churn 与压力基准 |
+| Diagnostics | [FLOW_EVENT_DIAGNOSTICS_MODULE_PLAN.md](./modules/FLOW_EVENT_DIAGNOSTICS_MODULE_PLAN.md) | Observer、追踪、拓扑、背压指标、脱敏和泄漏检测 |
+
+### 15.2 18 个业务域的模块责任矩阵
+
+符号说明：**主** = 该模块拥有该域的核心专属模型/能力；**适** = 提供适配或通用支撑；**测** = 提供测试/测量/观测；**—** = 不应承接业务实现。每个业务域都必须由 feature owner 提供 producer/consumer 证据，矩阵不是强制每个模块都实现该域。
+
+| # / 业务域 | Core | Contracts | Android | Editor | Runtime | Testing | Benchmark | Diagnostics |
+|---|---|---|---|---|---|---|---|---|
+| 01 IDE 交互 | 适 | 主 | 适 | 适 | 适 | 测 | 测 | 测 |
+| 02 Editor | 适 | 适 | 适 | 主 | 适 | 测 | 测 | 测 |
+| 03 File/Directory/Workspace | 适 | 主 | 适 | 适 | 适 | 测 | 测 | 测 |
+| 04 Project/Module/Gradle/Build | 适 | 主 | 适 | — | 适 | 测 | 测 | 测 |
+| 05 Terminal/Shell/ADB/Fastboot | 适 | 主 | 适 | — | 适 | 测 | 测 | 测 |
+| 06 Debugger/Profiler/Runtime | 适 | 主 | 适 | 适 | 适 | 测 | 测 | 测 |
+| 07 Network/HTTP/WebSocket | 适 | 主 | 适 | — | 适 | 测 | 测 | 测 |
+| 08 Database/Storage/Cache | 适 | 主 | 适 | 适 | 适 | 测 | 测 | 测 |
+| 09 Settings/Configuration/Theme | 适 | 主 | 适 | 适 | 适 | 测 | 测 | 测 |
+| 10 Plugin/Extension/Provider | 适 | 主 | 适 | 适 | 主 | 测 | 测 | 测 |
+| 11 LSP/Language Server | 适 | 主 | 适 | 主（版本关联） | 适 | 测 | 测 | 测 |
+| 12 Git/VCS | 适 | 主 | — | 适 | 适 | 测 | 测 | 测 |
+| 13 Search/Index/Symbol | 适 | 主 | 适 | 适 | 适 | 测 | 测 | 测 |
+| 14 AI/Conversation/Agent/Tool | 适 | 主 | 适 | 适（patch/revision） | 适 | 测 | 测 | 测 |
+| 15 Notification/Permission/Auth/Security | 适 | 主 | 主（平台权限适配） | — | 适 | 测 | 测 | 主（脱敏审计） |
+| 16 Preview/WebView/Design/Layout | 适 | 主 | 主（平台回调） | 适（revision/source map） | 适 | 测 | 测 | 测 |
+| 17 Application/Lifecycle/Resource | 适 | 主 | 主（Android lifecycle） | 适（editor instance） | 主（domain teardown） | 测 | 测 | 主（leak diagnostics） |
+| 18 Collaboration/Remote/Sync | 适 | 主 | 适（connectivity） | 主（document revision/conflict） | 主（session scope） | 测 | 测 | 测 |
+
+### 15.3 跨模块协作与依赖规则
+
+```text
+                         ┌────────────────────────────┐
+                         │ feature owners / producers │
+                         └─────────────┬──────────────┘
+                                       │ publish/consume
+                    ┌──────────────────▼──────────────────┐
+                    │ Contracts: stable business meanings │
+                    └──────────────────┬──────────────────┘
+                                       │
+                    ┌──────────────────▼──────────────────┐
+                    │ Runtime: Hub / Domain / Scope owner │
+                    └──────────────────┬──────────────────┘
+                                       │ uses primitives
+                    ┌──────────────────▼──────────────────┐
+                    │ Core: typed Flow delivery semantics │
+                    └─────────────────────────────────────┘
+
+ Android adapters ─────┐        Editor delta/journal ──┐
+ Testing fixtures ─────┼─ validate│ Benchmark suite ──┼─ measure
+ Diagnostics observer ─┘        feature integrations ─┘
+```
+
+正式依赖规则：
+- Core 不依赖任何其余七模块。
+- Contracts 只依赖 Core 中实际需要的稳定公共类型；若无需 Core 类型则不强制依赖。
+- Android 依赖 Core；平台生命周期与 Compose 是可选边界，避免为了少量 API 强制引入 UI runtime。
+- Editor 依赖必要的 Contracts/Core 类型；其增量和 Journal 不由通用 Runtime 替代。
+- Runtime 依赖 Core + Contracts；不依赖具体 feature 实现。
+- Testing 仅作为 testImplementation/测试 fixture 使用，禁止进入生产 APK。
+- Benchmark 独立 JVM/JMH，不进入生产 APK。
+- Diagnostics 是可选依赖，通过 observer SPI 接入；默认关闭，不阻塞发布路径。
+- 禁止循环依赖；禁止将八模块变成一个巨型 API facade。
+
+### 15.4 是否新增 Gradle library 模块的决策
+
+当前八模块已经覆盖 Core、业务契约、平台适配、编辑器专属高频协议、运行时组装、测试、性能和诊断八类边界。**本轮不新增第九个 Gradle 模块**，也不创建 `flow-event-compat`。
+
+仅在以下条件同时或大部分成立时才提出新模块 ADR：
+1. 存在可明确描述的独立职责，不是为了拆文件/目录。
+2. 有独立依赖隔离需求（例如 Android API、数据库/持久化、IPC transport、特定平台 SDK）。
+3. 至少两个真实消费者，或有独立发布/版本治理需求。
+4. 单独模块能减少依赖泄漏/构建成本，而非增加循环依赖。
+5. 有可执行的测试矩阵、维护 owner 和迁移路径。
+6. 已审计真实 producer/consumer，证明不是预留空壳。
+候选未来边界（如 durable transport/IPC）暂留在 ADR，不预建模块；若最终落地，再判断是否成为独立 library。
+
+### 15.5 全模块实施门禁与状态同步
+
+1. **Core first**：修复并验证 Core 的编译、投递语义、并发、取消、资源清理和精确 CI。
+2. **Contracts second**：完成 18 域调用点审计后，按首个真实 producer/consumer 闭环实施，不批量生成空事件类型。
+3. **Runtime third**：先做显式 Hub/Domain/Scope ownership，再做订阅 teardown；request-response 仅在真实调用点支持时实现。
+4. **Android / Editor**：Android 生命周期适配与 Editor revision/Journal 分别验收，不互相泄漏平台类型。
+5. **Testing**：为每个生产模块同步建立 deterministic tests；测试工具不得反向成为生产依赖。
+6. **Benchmark / Diagnostics**：功能正确后建立基线；原始结果和脱敏审查齐全才可标记完成。
+7. **Business migration**：按 18 域逐个迁移旧 EventBus 调用点；每次迁移需有 producer/consumer 清单、语义映射、线程/优先级/sticky 对照和回滚方案。
+8. **Legacy removal**：全仓源码、生成代码、反射/注解处理和运行时注册均为零引用后才删除旧 EventBus。
+
+每个模块维护独立状态：`DESIGN`、`IMPLEMENTING`、`TESTED`、`CI_VERIFIED`、`ACCEPTED`。文档存在、Gradle include 存在或文件数量不能单独提升状态。CI 状态必须写明准确 commit SHA、workflow run 和覆盖任务。
