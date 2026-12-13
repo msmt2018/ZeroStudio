@@ -62,7 +62,7 @@ class FoldingRegionNormalizer(
     ordered.forEach { region ->
       val start = region.range.start.byteOffset
       val end = region.range.end.byteOffset
-      while (ancestors.isNotEmpty() && start >= ancestors.last().range.end.byteOffset) {
+      while (ancestors.peekLast()?.let { start >= it.range.end.byteOffset } == true) {
         ancestors.removeLast()
       }
       val parent = ancestors.peekLast()
