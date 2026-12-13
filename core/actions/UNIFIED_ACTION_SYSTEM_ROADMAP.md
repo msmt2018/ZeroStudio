@@ -719,3 +719,11 @@ main Run #3492 的 Build job 在系统依赖安装阶段因 Microsoft Ubuntu apt
 - 将 `view.empty.error` 提升为 IMPLEMENTED；新增 `view.state.permission`、`view.state.offline`、`view.state.read-only`。模板总数 39，当前 19 implemented / 20 planned。
 - 新增 instrumentation source 覆盖六种状态与回调，更新 Component/Template Catalog、README、Source Map 和 Roadmap。当前提交的 CI 尚未完成验证，TEST_SOURCE_PRESENT 不代表 CI_VERIFIED。
 - 下一批继续 Cascading/Nested Menu、Context Menu 和 Multi-action Menu 生产实现，随后补齐 Tooltip/Badge/Gallery 与可访问性测试；旧调用方迁移继续冻结。
+
+
+### Phase 7 continuation — Content-state instrumentation compile correction (PR #632，2026-12-13)
+
+- Actions Core Validation Run #49058222330 的 Core JVM 验证步骤通过；Compose Renderer 与 Android instrumentation Kotlin 编译步骤失败。
+- 唯一已定位的 Kotlin 编译错误为 `ActionContentStateTemplatesTest.kt` 在直接调用 `ActionContentStatePanel` 时遗漏对应组件 import。该错误位于 instrumentation test source，不是 `ActionContentStatePanel.kt` 生产组件源码。
+- 已在同一分支提交 import 修复（commit `442c4651375a0b41753f5d6429492597003feb57`）。必须等待该新 HEAD 的 Actions Core Validation 重跑；在此之前仅记录为“修复已提交、CI 待复验”，不标记 Compose 编译通过。
+- 本次未改变 39 个模板的目录统计（19 implemented / 20 planned），未推进 Phase 8/9，也未迁移旧调用方。
