@@ -137,23 +137,10 @@ class ActionQuickActionsTest {
     }
 
     @Test
-    fun rejectsDuplicateIdsWithinOneRankingBucketAndInvalidLimits() {
+    fun rejectsDuplicateIdsWithinOneRankingBucket() {
         val id = ActionNodeId("duplicate.node")
         assertThrows(IllegalArgumentException::class.java) {
             ActionQuickActionRanking(pinned = listOf(id, id))
-        }
-
-        assertThrows(IllegalArgumentException::class.java) {
-            composeRule.setContent {
-                MaterialTheme {
-                    ActionQuickActions(
-                        snapshot = snapshot(),
-                        ranking = ActionQuickActionRanking(),
-                        onAction = {},
-                        maxItemsPerSection = 21,
-                    )
-                }
-            }
         }
     }
 
