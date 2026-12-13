@@ -7,7 +7,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performTextInput
-import com.zerostudio.idea.actions.compose.components.ActionCommandPalette
+import com.zerostudio.idea.actions.compose.templates.menu.CommandPaletteTemplate
 import com.zerostudio.idea.actions.core.model.ActionContextId
 import com.zerostudio.idea.actions.core.model.ActionDefinition
 import com.zerostudio.idea.actions.core.model.ActionId
@@ -66,15 +66,19 @@ class ActionCommandPaletteTest {
 
         composeRule.setContent {
             MaterialTheme {
-                ActionCommandPalette(
+                CommandPaletteTemplate(
                     snapshot = snapshot,
                     expanded = true,
                     onDismissRequest = {},
                     onAction = {},
+                    searchLabel = "Find command",
+                    clearLabel = "Reset query",
+                    emptyMessage = "No commands match",
                 )
             }
         }
 
+        composeRule.onNodeWithText("Find command").assertExists()
         composeRule.onNode(hasSetTextAction()).performTextInput("clipboard paste")
         composeRule.onNodeWithText("Paste").assertExists()
         composeRule.onAllNodesWithText("Copy").assertCountEquals(0)
