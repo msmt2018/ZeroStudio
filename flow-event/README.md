@@ -67,6 +67,10 @@ not an application runtime dependency. Testing and diagnostics remain separate p
 - Cancelling a collection releases its registration. `SubscriptionHandle.close()` requests
   cancellation; `cancelAndJoin()` waits for upstream cleanup. Closing the bus completes active
   upstream collections without cancelling caller-owned collection jobs.
+- Managed subscriptions created with `CoroutineStart.LAZY` remain uncollected until the returned
+  `SubscriptionHandle.start()` succeeds. `start()` returns false for an already-started,
+  completed, or cancelled subscription; default/non-lazy subscriptions start according to their
+  configured coroutine start policy and do not require an explicit call.
 - Event IDs are correlation identifiers, not secrets or authentication tokens. The current main tree contains conflicting duplicate `EventId` declarations with different `random()` implementations; consolidate them before treating identifier generation as a stable API.
 - `subscribeIn` gives each subscription a child `SupervisorJob`: an uncaught handler failure
   terminates that subscription, is reported to the inherited `CoroutineExceptionHandler`, and does
