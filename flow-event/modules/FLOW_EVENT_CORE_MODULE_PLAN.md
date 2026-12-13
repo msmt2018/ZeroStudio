@@ -187,7 +187,7 @@ Production additions:
 - `SubscriptionRegistry.registerAll` / `removeAll` in `subscription/SubscriptionRegistry.kt`
 
 Test addition:
-- `SubscriptionRegistryBatchTest.kt`：批量注册整批拓扑预检、无部分 mutation、exact/descendant 顺序、1,024 条注册、幂等 group close。
+- `SubscriptionRegistryBatchTest.kt`：批量注册整批拓扑预检、无部分 mutation、exact/descendant 顺序、1,024 条注册、幂等 group close，以及 close 与已捕获 immutable snapshot 并发时的稳定遍历。
 
 Benchmark addition:
 - `SubscriptionRegistryBenchmark.registerBatchAndUnregister` compares batch snapshot publication/removal with the existing single-entry lifecycle at 1/8/32/128 entries.
