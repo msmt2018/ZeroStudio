@@ -17,7 +17,7 @@ class ActionTemplateCatalogTest {
     fun standardCatalogContainsTheCompleteDocumentedTemplateSet() {
         val catalog = ActionTemplateCatalog.standard()
 
-        assertEquals(44, catalog.size)
+        assertEquals(46, catalog.size)
         assertNotNull(catalog.find(ActionTemplateId("menu.dropdown.standard")))
         assertNotNull(catalog.find(ActionTemplateId("menu.dropdown.iconText")))
         assertNotNull(catalog.find(ActionTemplateId("menu.dropdown.radio")))
@@ -59,7 +59,16 @@ class ActionTemplateCatalogTest {
         assertTrue(actionPanel.sourcePaths.any { it.endsWith("/ActionPanel.kt") })
         assertTrue(actionPanel.sourcePaths.any { it.endsWith("/ActionPanelTemplate.kt") })
         assertTrue(actionPanel.testPaths.single().endsWith("/ActionPanelTemplateTest.kt"))
-        assertNotNull(catalog.find(ActionTemplateId("view.settings.detail")))
+        val settingsCategory = catalog.find(ActionTemplateId("view.settings.category"))!!
+        assertEquals(ActionTemplateStatus.IMPLEMENTED, settingsCategory.status)
+        assertTrue(settingsCategory.sourcePaths.any { it.endsWith("/ActionSettingsCategory.kt") })
+        assertTrue(settingsCategory.sourcePaths.any { it.endsWith("/SettingsCategoryTemplate.kt") })
+        assertTrue(settingsCategory.testPaths.single().endsWith("/SettingsTemplatesTest.kt"))
+        val settingsDetail = catalog.find(ActionTemplateId("view.settings.detail"))!!
+        assertEquals(ActionTemplateStatus.IMPLEMENTED, settingsDetail.status)
+        assertTrue(settingsDetail.sourcePaths.any { it.endsWith("/ActionSettingsDetail.kt") })
+        assertTrue(settingsDetail.sourcePaths.any { it.endsWith("/SettingsDetailTemplate.kt") })
+        assertTrue(settingsDetail.testPaths.single().endsWith("/SettingsTemplatesTest.kt"))
         assertNotNull(catalog.find(ActionTemplateId("menu.toolbar.overflow")))
         assertEquals(ActionTemplateStatus.IMPLEMENTED, catalog.find(ActionTemplateId("menu.toolbar.overflow"))?.status)
         assertTrue(catalog.find(ActionTemplateId("menu.toolbar.overflow"))!!.sourcePaths.any { it.endsWith("/ActionAdaptiveToolbar.kt") })
@@ -96,9 +105,9 @@ class ActionTemplateCatalogTest {
         val catalog = ActionTemplateCatalog.standard()
 
         assertEquals(19, catalog.withStatus(ActionTemplateStatus.PLANNED).size)
-        assertEquals(25, catalog.withStatus(ActionTemplateStatus.IMPLEMENTED).size)
+        assertEquals(27, catalog.withStatus(ActionTemplateStatus.IMPLEMENTED).size)
         assertEquals(19, catalog.withValidation(ActionTemplateValidation.NOT_COVERED).size)
-        assertEquals(25, catalog.withValidation(ActionTemplateValidation.TEST_SOURCE_PRESENT).size)
+        assertEquals(27, catalog.withValidation(ActionTemplateValidation.TEST_SOURCE_PRESENT).size)
         assertTrue(catalog.withStatus(ActionTemplateStatus.IMPLEMENTED).all {
             it.sourcePaths.isNotEmpty() && it.testPaths.size == 1
         })
