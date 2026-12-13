@@ -196,6 +196,10 @@ class ActionTemplateCatalog private constructor(definitions: Collection<ActionTe
                 "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionSettingsDetail.kt",
                 "src/main/kotlin/com/zerostudio/idea/actions/compose/templates/settings/SettingsDetailTemplate.kt",
             ),
+            "view.selection.manager" to listOf(
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionSelectionManager.kt",
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/templates/panels/SelectionManagerTemplate.kt",
+            ),
         )
         private val IMPLEMENTATION_TESTS = listOf(
             "src/androidTest/kotlin/com/zerostudio/idea/actions/compose/ActionMenuTemplateTest.kt",
@@ -208,6 +212,9 @@ class ActionTemplateCatalog private constructor(definitions: Collection<ActionTe
         )
         private val SEARCH_RESULTS_IMPLEMENTATION_TESTS = listOf(
             "src/androidTest/kotlin/com/zerostudio/idea/actions/compose/templates/panels/SearchResultsTemplateTest.kt",
+        )
+        private val SELECTION_MANAGER_IMPLEMENTATION_TESTS = listOf(
+            "src/androidTest/kotlin/com/zerostudio/idea/actions/compose/templates/panels/SelectionManagerTemplateTest.kt",
         )
         private val ACTION_PANEL_IMPLEMENTATION_TESTS = listOf(
             "src/androidTest/kotlin/com/zerostudio/idea/actions/compose/templates/panels/ActionPanelTemplateTest.kt",
@@ -294,6 +301,7 @@ class ActionTemplateCatalog private constructor(definitions: Collection<ActionTe
                         id == "view.inspector.properties" -> listOf("src/androidTest/kotlin/com/zerostudio/idea/actions/compose/templates/panels/PropertiesInspectorTemplateTest.kt")
                         id == "view.filter.panel" -> listOf("src/androidTest/kotlin/com/zerostudio/idea/actions/compose/templates/panels/FilterPanelTemplateTest.kt")
                         id == "view.search.results" -> SEARCH_RESULTS_IMPLEMENTATION_TESTS
+                        id == "view.selection.manager" -> SELECTION_MANAGER_IMPLEMENTATION_TESTS
                         id == "menu.toolbar.overflow" -> TOOLBAR_OVERFLOW_IMPLEMENTATION_TESTS
                         id == "view.message.notice" || id == "view.state.status" -> ACTION_FEEDBACK_TEMPLATE_TESTS
                         id == "view.empty.error" || id == "view.state.permission" ||
