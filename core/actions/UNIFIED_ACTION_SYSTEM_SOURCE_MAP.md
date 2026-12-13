@@ -1118,3 +1118,22 @@ CI diagnosis: Actions Core Validation #618 isolated Core JVM verification succee
 **Ownership boundary:** Host owns query execution, debounce, query revision increments, stale-response rejection, cancellation implementation, result ranking, pagination and persistence. The renderer accepts immutable projections and emits selection/retry/cancel/load-more intents only. Search work is never started by a Composable, and result rows do not retain Action handlers or task owners.
 
 **Catalog accounting:** 47 templates total; 30 IMPLEMENTED / 17 PLANNED. TEST_SOURCE_PRESENT is not CI_VERIFIED. Phase 7 remains open; Phase 8/9 remain frozen.
+
+
+## 1.29 Selection Manager template (PR #632 continuation, 2026-12-13)
+
+| File | Responsibility | Status |
+|---|---|---|
+| `compose/.../components/ActionSelectionManager.kt` | Grouped, stable-keyed LazyColumn selection renderer; immutable item/group projections; select-visible, invert-visible, clear-all; selection-limit enforcement; off-projection ID preservation; optional host batch-Action slot | Added; CI pending |
+| `compose/.../templates/panels/SelectionManagerTemplate.kt` | Canonical `view.selection.manager` entry point delegating to the single renderer | Added; CI pending |
+| `compose/src/androidTest/.../templates/panels/SelectionManagerTemplateTest.kt` | Covers grouped rendering, per-item selection, select-visible, disabled rows, hidden-ID preservation, max-selection boundary and clear-all | Added; CI pending |
+| `compose/.../catalog/ActionComponentCatalog.kt` | Registers `action.selection-manager` and Material3 Checkbox/ListItem/Surface/Button dependencies | Updated |
+| `compose/.../catalog/ActionTemplateCatalog.kt` | Promotes `view.selection.manager` with exact production/test paths | Updated |
+| Catalog instrumentation tests | Assert the component/template source and test ownership and updated totals | Updated |
+| Compose README / Material3 specification / Roadmap | Record host ownership, projection semantics and implementation evidence | Updated |
+
+**Current catalog accounting:** 48 templates total; 31 implemented / 16 planned. `TEST_SOURCE_PRESENT` means production and instrumentation source paths are registered; it does not mean CI compilation, device execution, accessibility or visual verification has passed.
+
+**Selection contract:** Selection is host-controlled. Select-visible and invert-visible preserve selected IDs not present in the current projection; clear-selection clears the full selected-ID set. The optional `selectionActions` slot receives the selected count so the host can render the canonical Action toolbar and route commands through ActionDispatcher. The renderer does not execute batch work or infer transaction semantics.
+
+**Migration boundary:** No old Actions callers were migrated, no compatibility adapter/facade was added, and no legacy source was deleted. Phase 8/9 remain frozen until all planned Actions source families and verification gates are complete.
