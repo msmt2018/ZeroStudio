@@ -127,6 +127,50 @@ class EditorEventSubscriptionsTest {
     core.close()
   }
 
+
+  @Test
+  fun managedDocumentAndSessionSubscriptionsPreserveMetadata() = runBlocking {
+    val core = InMemoryEventBus()
+    val hub = EditorEventHub(core, core, this)
+    val documentId = DocumentId("document-session-subscriptions")
+    val scope = EditorEventScopes.document(documentId)
+    val metadata = EditorEventMetadata.forScope(scope)
+    val documentEvent = EditorDomainEvent.DocumentChanged(
+      documentId = documentId,
+      documentVersion = DocumentVersion(3L),
+      changedRanges = listOf(TextRange(TextOffset(1L), TextOffset(2L))),
+    )
+    val sessionEvent = EditorDomainEvent.SessionLifecycle(
+      documentId = documentId,
+      documentVersion = DocumentVersion(3L),
+      transition = EditorDomainEvent.SessionLifecycle.Transition.CLOSED,
+    )
+    val documentReceived = CompletableDeferred<Pair<EditorDomainEvent.DocumentChanged, EventMetadata>>()
+    val sessionReceived = CompletableDeferred<Pair<EditorDomainEvent.SessionLifecycle, EventMetadata>>()
+    val documentHandle = hub.subscribeDocumentChanges(
+      documentId,
+      SubscriptionOptions("document-change-subscription"),
+    ) { event, eventMetadata ->
+      documentReceived.complete(event to eventMetadata)
+    }
+    val sessionHandle = hub.subscribeSessionLifecycleEvents(
+      documentId,
+      SubscriptionOptions("session-lifecycle-subscription"),
+    ) { event, eventMetadata ->
+      sessionReceived.complete(event to eventMetadata)
+    }
+
+    assertTrue(hub.tryPublish(documentEvent, scope, metadata) is DeliveryResult.Accepted)
+    assertTrue(hub.tryPublish(sessionEvent, scope, metadata) is DeliveryResult.Accepted)
+    assertEquals(documentEvent to metadata, withTimeout(2_000L) { documentReceived.await() })
+    assertEquals(sessionEvent to metadata, withTimeout(2_000L) { sessionReceived.await() })
+
+    documentHandle.cancelAndJoin()
+    sessionHandle.cancelAndJoin()
+    hub.close()
+    core.close()
+  }
+
   @Test
   fun workspaceAndFileScopesRemainIndependent() = runBlocking {
     val core = InMemoryEventBus()
