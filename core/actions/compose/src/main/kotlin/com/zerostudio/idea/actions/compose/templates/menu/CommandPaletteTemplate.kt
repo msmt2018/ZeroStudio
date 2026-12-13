@@ -5,6 +5,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import com.zerostudio.idea.actions.compose.ActionIconContent
 import com.zerostudio.idea.actions.compose.components.ActionCommandPalette
+import com.zerostudio.idea.actions.core.model.ActionDefinition
 import com.zerostudio.idea.actions.core.tree.ActionTreeSnapshot
 import com.zerostudio.idea.actions.core.tree.ResolvedActionTreeNode
 
@@ -28,6 +29,7 @@ fun CommandPaletteTemplate(
     emptyMessage: String,
     header: (@Composable ColumnScope.() -> Unit)? = null,
     footer: (@Composable ColumnScope.() -> Unit)? = null,
+    shortcutLabel: ((ActionDefinition) -> String?)? = null,
 ) {
     ActionCommandPalette(
         snapshot = snapshot,
@@ -42,5 +44,6 @@ fun CommandPaletteTemplate(
         emptyMessage = emptyMessage,
         header = header,
         footer = footer,
+        shortcutLabel = shortcutLabel,
     )
 }
