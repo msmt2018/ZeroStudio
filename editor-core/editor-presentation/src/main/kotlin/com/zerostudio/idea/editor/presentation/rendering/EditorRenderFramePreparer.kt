@@ -3,6 +3,7 @@ package com.zerostudio.idea.editor.presentation.rendering
 import com.zerostudio.idea.editor.api.document.EditorDocument
 import com.zerostudio.idea.editor.api.layout.EditorLayoutConstraints
 import com.zerostudio.idea.editor.api.layout.EditorLayoutEngine
+import com.zerostudio.idea.editor.api.layout.EditorLayoutSnapshot
 import com.zerostudio.idea.editor.api.model.TextRange
 
 /**
@@ -30,6 +31,7 @@ class EditorRenderFramePreparer(
     viewport: EditorRenderViewport,
     selections: List<EditorSelectionRequest> = emptyList(),
     carets: List<EditorCaretRequest> = emptyList(),
+    reusableLayout: EditorLayoutSnapshot? = null,
   ): EditorRenderFramePipeline.Outcome? {
     require(document.id == session.documentId) {
       "Document and render session identities must match"
@@ -41,7 +43,14 @@ class EditorRenderFramePreparer(
         require(snapshot.documentId == session.documentId) {
           "Snapshot and render session identities must match"
         }
-        val layout = layoutEngine.layout(snapshot, visibleRange, constraints)
+        val layout = reusableLayout?.also {
+          require(it.documentVersion == snapshot.version) {
+            "Reusable layout and document snapshot versions must match"
+          }
+          require(it.visibleRange == visibleRange) {
+            "Reusable layout must describe the requested visible range"
+          }
+        } ?: layoutEngine.layout(snapshot, visibleRange, constraints)
         val frame = frameAssembler.assemble(
           snapshot = snapshot,
           layout = layout,
