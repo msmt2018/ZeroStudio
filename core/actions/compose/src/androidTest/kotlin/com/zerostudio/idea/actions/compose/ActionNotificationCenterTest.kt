@@ -12,7 +12,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import com.zerostudio.idea.actions.compose.components.ActionFeedbackColors
-import com.zerostudio.idea.actions.compose.components.ActionMessageStyle
 import com.zerostudio.idea.actions.compose.components.ActionNotificationCenter
 import com.zerostudio.idea.actions.compose.components.ActionNotificationCenterStyle
 import com.zerostudio.idea.actions.compose.components.ActionNotificationEntry
@@ -113,10 +112,7 @@ class ActionNotificationCenterTest {
 
         composeRule.onNodeWithText("Open notification").performClick()
         composeRule.runOnIdle { assertEquals("build", actionId) }
-        assertEquals(ActionMessageStyle.COMPACT, ActionNotificationCenterStyle.COMPACT.let {
-            // The public style mapping is intentionally exercised through the rendered contract.
-            ActionMessageStyle.COMPACT
-        })
+
     }
 
     @Test
