@@ -3,6 +3,7 @@ package com.zerostudio.idea.editor.presentation.rendering
 import com.zerostudio.idea.editor.api.layout.EditorLayoutSnapshot
 import com.zerostudio.idea.editor.api.layout.HitTestAffinity
 import com.zerostudio.idea.editor.api.layout.VisualLineLayout
+import com.zerostudio.idea.editor.api.model.DocumentVersion
 import com.zerostudio.idea.editor.api.model.TextOffset
 import com.zerostudio.idea.editor.api.model.TextRange
 
@@ -23,6 +24,9 @@ class EditorLayoutGeometryMapper {
   ): List<EditorDrawRect> {
     validateViewport(gutterWidthPx, viewportWidthPx, viewportHeightPx)
     require(selections.size <= MAX_SELECTIONS) { "Selection count exceeds the geometry budget" }
+    require(selections.all { it.documentVersion == layout.documentVersion }) {
+      "Selection requests must match the layout document version"
+    }
     val result = ArrayList<EditorDrawRect>()
 
     selections.forEach selectionLoop@ { selection ->
@@ -63,6 +67,9 @@ class EditorLayoutGeometryMapper {
   ): List<EditorCaretGeometry> {
     validateViewport(gutterWidthPx, viewportWidthPx, viewportHeightPx)
     require(carets.size <= EditorDrawFrame.MAX_CARETS) { "Caret count exceeds the geometry budget" }
+    require(carets.all { it.documentVersion == layout.documentVersion }) {
+      "Caret requests must match the layout document version"
+    }
     return buildList(carets.size) {
       carets.forEach { request ->
         val match = layout.visualLines.firstNotNullOfOrNull { line ->
@@ -108,11 +115,13 @@ class EditorLayoutGeometryMapper {
 }
 
 data class EditorSelectionRequest(
+  val documentVersion: DocumentVersion,
   val range: TextRange,
   val colorArgb: Int,
 )
 
 data class EditorCaretRequest(
+  val documentVersion: DocumentVersion,
   val offset: TextOffset,
   val colorArgb: Int,
   val widthPx: Float = 1.5f,
