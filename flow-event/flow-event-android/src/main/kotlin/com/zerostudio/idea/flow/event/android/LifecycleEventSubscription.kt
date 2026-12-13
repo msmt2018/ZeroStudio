@@ -3,6 +3,7 @@ package com.zerostudio.idea.flow.event.android
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import com.zerostudio.idea.flow.event.android.lifecycle.LifecycleSubscription
+import com.zerostudio.idea.flow.event.android.requireValidMinActiveState
 import com.zerostudio.idea.flow.event.core.api.Event
 import com.zerostudio.idea.flow.event.core.api.EventSubscriber
 import com.zerostudio.idea.flow.event.core.api.EventTopic
@@ -36,9 +37,7 @@ public fun <T : Event> EventSubscriber.subscribeWhileAtLeast(
   options: SubscriptionOptions<T> = SubscriptionOptions(),
   handler: suspend (EventEnvelope<T>) -> Unit,
 ): LifecycleSubscription {
-  require(minActiveState != Lifecycle.State.DESTROYED) {
-    "DESTROYED is not a valid minimum active state"
-  }
+  minActiveState.requireValidMinActiveState()
 
   val subscriber = this
   val job = ownerScope.launch {
