@@ -629,20 +629,24 @@ main 只有 AndroidManifest、README、build.gradle.kts；editor-api 有 viewpor
 ## 25. editor-rendering
 
 ### 当前状态
-main 只有 AndroidManifest、README、build.gradle.kts；editor-api 没有具体 Compose drawing API。
+`:editor-core:editor-presentation` 已包含 Compose 原生可见帧模型、文本与 Gutter 绘制、选择/多光标、装饰、空白符、行内 Widget、Error Stripe、Minimap、文本测量缓存和脏区帧调度。该模块不是独立的 `:editor-renderer` Gradle project；渲染职责统一归属 editor-presentation。
 
-### 目标生产文件
-- EditorDrawModel.kt [NEW]：bounded immutable draw frame。
-- EditorTextRenderer.kt [NEW]：text glyph runs and syntax/semantic styles。
-- EditorGutterRenderer.kt [NEW]：line numbers, relative numbers, markers and fold controls。
-- EditorSelectionRenderer.kt [NEW]：selection/rectangular/multi-caret drawing。
-- EditorDecorationRenderer.kt [NEW]：diagnostics/search/diff/breakpoint/inline decorations。
-- EditorWhitespaceRenderer.kt [NEW]：spaces/tabs/line endings/indent guides。
-- EditorMinimapRenderer.kt [NEW]：sampled minimap, not full-file layout。
-- EditorErrorStripeRenderer.kt [NEW]：diagnostic/search/diff marker summary。
-- EditorInlineWidgetRenderer.kt [NEW]：inlay hints/code lens/inline completion slots。
-- EditorDrawScheduler.kt [NEW]：dirty-region batching, frame scheduling and cancellation。
-- 测试：EditorDrawModelTest、EditorRendererSnapshotTest、EditorMinimapSamplingTest；Compose screenshot/instrumented tests。
+### 已有生产源码
+- `EditorDrawModel.kt`：有界、不可变、版本绑定的可见帧模型；禁止全文件文本载荷。
+- `EditorTextRenderer.kt`：Compose TextMeasurer 字形绘制与确定性 Surface 合成。
+- `EditorGutterRenderer.kt`、`EditorSelectionRenderer.kt`、`EditorDecorationRenderer.kt`、`EditorWhitespaceRenderer.kt`、`EditorInlineWidgetRenderer.kt`、`EditorErrorStripeRenderer.kt`：各自消费布局已解析的可见几何，不负责文本坐标换算。
+- `EditorMinimapModel.kt`、`EditorMinimapRenderer.kt`、`EditorMinimapViewportMapper.kt`、`EditorMinimapSampleCache.kt`：仅使用有界预采样，不扫描/布局整个文档。
+- `EditorTextLayoutCache.kt`、`FontMetricsCache.kt`：有界 Compose 测量缓存。
+- `EditorDrawScheduler.kt`：脏区合并、矩形上限、整帧升级、generation 与取消。
+
+### 本轮新增生产源码
+- `EditorFrameWorkBudget.kt`：可延后绘制工作的帧时间预算；第一项延后工作保证推进，超预算后返回明确的延后信号。
+- `EditorRenderFrameStore.kt`：单编辑器会话的最新帧存储，按文档身份、会话代次、文档版本和帧 generation 拒绝陈旧异步结果。
+
+### 测试与验证
+- JVM 测试：EditorRendererCoreTest、EditorTextLayoutCacheTest、EditorFrameWorkBudgetTest、EditorRenderFrameStoreTest。
+- Compose instrumentation 源码覆盖实际 TextMeasurer/布局行为；设备执行仍须以精确提交 SHA 的 CI/测试报告为准。
+- 当前新增测试仅标记 TEST SOURCE；没有真实 Gradle 执行结果前，不得标记 BUILD、UNIT_TEST、DEVICE 或 PERF。
 
 ## 26. editor-ui → editor-core integration
 
@@ -916,6 +920,12 @@ Tests:
 | `rendering/EditorMinimapSampleCacheTest.kt` | NEW / TEST SOURCE | Covers version rejection, overlap replacement, bounded eviction, range invalidation and reset semantics. |
 
 The cache is a renderer-side retention component, not a minimap sampler. Sample generation remains owned by document/layout indexes and must publish bounded `EditorMinimapSample` values; it must not flatten or traverse the full document. Existing `EditorMinimapModel` and `EditorMinimapRenderer` remain the source of sample geometry and Compose drawing.
+
+- `rendering/EditorFrameWorkBudget.kt` | NEW / SOURCE | Frame-thread-confined nanosecond budget for deferrable renderer work. Guarantees the first deferrable unit makes progress, counts mandatory work, reports deferred work at frame completion and leaves scheduling to the host. Adapted from legacy editor-core FrameBudget semantics without Android Canvas or View dependencies.
+- `rendering/EditorRenderFrameStore.kt` | NEW / SOURCE | One-frame bounded hand-off store per attached editor session. Fences stale asynchronous producers by DocumentId + session generation, rejects document-version regressions and non-increasing frame generations, and releases the retained immutable frame on document switch/detach.
+- TEST SOURCE: `rendering/EditorFrameWorkBudgetTest.kt` | deterministic fake-clock coverage for mandatory/deferred work, first-operation progress, frame reset and exceptional work accounting.
+- TEST SOURCE: `rendering/EditorRenderFrameStoreTest.kt` | session replacement/detach races, stale producer rejection, monotonic document versions and frame-generation fencing.
+
 
 ### 20.3 Verification state
 
