@@ -31,7 +31,7 @@ data class ActionSettingsEntry(
     val id: String, val title: String, val supportingText: String? = null,
     val enabled: Boolean = true, val statusLabel: String? = null,
     val validationMessage: String? = null, val onClick: (() -> Unit)? = null,
-    val control: (@Composable () -> Unit)? = null,
+    val control: (@Composable (enabled: Boolean) -> Unit)? = null,
 ) {
     init {
         require(id.isNotBlank() && title.isNotBlank())
@@ -166,7 +166,7 @@ private fun SettingsEntryRow(entry: ActionSettingsEntry) {
                 entry.statusLabel?.let { Text(it, style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.tertiary) }
             }
-            entry.control?.let { Spacer(Modifier.width(12.dp)); it() }
+            entry.control?.let { control -> Spacer(Modifier.width(12.dp)); control(entry.enabled) }
         }
     }
 }
