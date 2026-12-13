@@ -265,6 +265,13 @@ class ActionComponentCatalog private constructor(descriptors: Collection<ActionC
                         material = setOf("material3.navigation-rail"),
                     ),
                     component(
+                        "action.navigation-tabs", "ActionNavigationTabs", ActionComponentCategory.NAVIGATION,
+                        "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionNavigationTabs.kt",
+                        surfaces = setOf(ActionSurface.NAVIGATION),
+                        tests = listOf("src/androidTest/kotlin/com/zerostudio/idea/actions/compose/ActionNavigationTabsTest.kt"),
+                        material = setOf("material3.tabs", "material3.dropdown-menu", "material3.badge"),
+                    ),
+                    component(
                         "action.navigation-drawer", "ActionNavigationDrawer", ActionComponentCategory.NAVIGATION,
                         "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionNavigationDrawer.kt",
                         surfaces = setOf(ActionSurface.NAVIGATION),
