@@ -117,6 +117,39 @@ class ActionNotificationCenterTest {
     }
 
     @Test
+    fun inlineDensityPreservesEveryVisibleMessage() {
+        composeRule.setContent {
+            MaterialTheme {
+                ActionNotificationCenter(
+                    notifications = notifications().take(2),
+                    style = ActionNotificationCenterStyle.INLINE,
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Build completed").assertIsDisplayed()
+        composeRule.onNodeWithText("Sync needs attention").assertIsDisplayed()
+    }
+
+    @Test
+    fun emptySlotOverridesFallbackMessage() {
+        composeRule.setContent {
+            MaterialTheme {
+                ActionNotificationCenter(
+                    notifications = emptyList(),
+                    emptyMessage = "Fallback empty copy",
+                    emptyContent = {
+                        androidx.compose.material3.Text("Custom empty presentation")
+                    },
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Custom empty presentation").assertIsDisplayed()
+        assertTrue(composeRule.onAllNodesWithText("Fallback empty copy").fetchSemanticsNodes().isEmpty())
+    }
+
+    @Test
     fun notificationEntryRequiresStableIdentityAndNonblankTitle() {
         val message = ActionMessage("Build completed", ActionMessage.Severity.SUCCESS)
         assertThrows(IllegalArgumentException::class.java) {
