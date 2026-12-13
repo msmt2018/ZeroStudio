@@ -4,6 +4,9 @@ import com.zerostudio.idea.flow.event.core.model.ScopeId
 import com.zerostudio.idea.flow.event.core.scope.EventScope
 import com.zerostudio.idea.flow.event.core.scope.EventScopeMatcher
 import com.zerostudio.idea.flow.event.core.scope.EventScopeType
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
@@ -136,6 +139,41 @@ class SubscriptionRegistryBatchTest {
     group.close()
     assertEquals(0, registry.size)
     assertEquals(0, registry.forEachMatching("workspace.events", workspace) { })
+  }
+
+  @Test
+  fun closingBatchKeepsAnAlreadyCapturedDispatchSnapshotStable() = runBlocking {
+    val registry = SubscriptionRegistry<String>()
+    val workspace = scope("workspace", EventScopeType.WORKSPACE)
+    val entered = CompletableDeferred<Unit>()
+    val resume = CompletableDeferred<Unit>()
+    val received = ArrayList<String>()
+    val group = registry.registerAll(
+      listOf(
+        SubscriptionSpec("events", workspace, value = "first"),
+        SubscriptionSpec("events", workspace, value = "second"),
+      ),
+    )
+
+    val dispatch = launch {
+      registry.forEachMatchingSuspending("events", workspace) { value ->
+        received += value
+        if (value == "first") {
+          entered.complete(Unit)
+          resume.await()
+        }
+      }
+    }
+
+    entered.await()
+    group.close()
+    resume.complete(Unit)
+    dispatch.join()
+
+    assertEquals(2, received.size)
+    assertEquals(setOf("first", "second"), received.toSet())
+    assertEquals(0, registry.size)
+    assertEquals(0, registry.forEachMatching("events", workspace) { })
   }
 
   @Test
