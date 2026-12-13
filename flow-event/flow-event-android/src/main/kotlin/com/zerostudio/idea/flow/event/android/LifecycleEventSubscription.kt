@@ -2,6 +2,7 @@ package com.zerostudio.idea.flow.event.android
 
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.repeatOnLifecycle
+import com.zerostudio.idea.flow.event.android.lifecycle.LifecycleSubscription
 import com.zerostudio.idea.flow.event.core.api.Event
 import com.zerostudio.idea.flow.event.core.api.EventSubscriber
 import com.zerostudio.idea.flow.event.core.api.EventTopic
@@ -10,9 +11,7 @@ import com.zerostudio.idea.flow.event.core.model.ScopeId
 import com.zerostudio.idea.flow.event.core.subscription.SubscriptionHandle
 import com.zerostudio.idea.flow.event.core.subscription.SubscriptionOptions
 import com.zerostudio.idea.flow.event.core.subscription.subscribeIn
-import com.zerostudio.idea.flow.event.android.lifecycle.LifecycleSubscription
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.launch
