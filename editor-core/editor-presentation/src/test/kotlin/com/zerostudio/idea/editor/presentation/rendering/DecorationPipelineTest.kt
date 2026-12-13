@@ -42,6 +42,9 @@ class DecorationPipelineTest {
       setOf("syntax-a", "syntax-c", "search-a"),
       entries.map { it.decoration.id }.toSet(),
     )
+    val syntaxState = store.snapshot().sources.single { it.sourceId == "syntax" }
+    assertTrue(syntaxState.isWholeDocumentComplete)
+    assertTrue(syntaxState.coveredRanges.isEmpty())
   }
 
   @Test
