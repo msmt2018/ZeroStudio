@@ -1,9 +1,10 @@
 package com.zerostudio.idea.actions.compose.templates.menu
 
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.ui.test.assertDoesNotExist
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.zerostudio.idea.actions.core.model.ActionContextId
@@ -48,9 +49,9 @@ class MultiActionMenuTest {
             }
         }
 
-        composeRule.onNodeWithText("Save").assertIsDisplayed().performClick()
-        composeRule.onNodeWithText("Format").assertIsDisplayed().performClick()
-        composeRule.onNodeWithText("Publish").assertDoesNotExist()
+        composeRule.onAllNodesWithText("Save").assertIsDisplayed().performClick()
+        composeRule.onAllNodesWithText("Format").assertIsDisplayed().performClick()
+        composeRule.onAllNodesWithText("Publish").assertCountEquals(0)
 
         composeRule.runOnIdle {
             assertEquals(listOf("file.save", "file.format"), dispatched)
@@ -76,7 +77,7 @@ class MultiActionMenuTest {
             }
         }
 
-        composeRule.onNodeWithText("Save").assertIsDisplayed().performClick()
+        composeRule.onAllNodesWithText("Save").assertIsDisplayed().performClick()
         composeRule.runOnIdle {
             assertEquals(listOf("file.save"), dispatched)
             assertEquals(1, dismissals)
