@@ -989,3 +989,17 @@ Before reporting catalog coverage, reconcile ActionTemplateCatalog.kt, ActionCom
 ### Validation status
 
 The latest source batch has not yet completed exact-head CI. Do not mark Compose renderer acceptance based on source presence or instrumentation compilation alone. Device instrumentation, RTL, large font scale, TalkBack, reduced-motion and adaptive-window checks remain required.
+
+
+## 架构范围修订 — Material 3 常用控件组合（2026-12-14）
+
+根据产品范围收敛，取消此前宽泛 Android Widget Catalog / Widget Designer 方向，Actions 以常用 Material 3 控件组合和明确用途的模板为交付范围。
+
+- **禁止自动发现路线**：不实现运行时反射/classpath/包扫描，不实现自定义注解批量扫描，不引入 KSP Processor、自动生成 Provider Registry 或 Gradle 自动合并控件元数据。
+- **显式注册**：Action、Provider、ActionTree、Composable renderer 和模板均由普通 Kotlin API 明确声明；Registry 只接受显式注册。Catalog 是静态元数据索引，用测试校验注册项与源码/测试路径。
+- **组件范围**：优先完成 Dropdown（标准/分组/复选/单选/嵌套）、Context Menu、Selection Toolbar、Toolbar/Overflow、NavigationBar/Rail/Drawer、BottomSheet、Dialog/Picker、Command Palette、Settings/Filter/Properties、Snackbar/Banner/Inline Notice、Badge/Progress/Task Feedback。
+- **取消规划**：`:core:widgets:*`、`:editor-core:widget-designer`、全量 Android/AndroidX/Material/第三方控件 Catalog、WidgetPropertySchema/WidgetLayoutSchema 通用编辑器、KSP/Processor、Radial/Pie Menu、Expandable FAB 均不属于当前实施计划；不得据此创建模块或引入依赖。
+- **扩展边界**：确有业务需求的第三方 View/Compose 控件由对应业务模块直接依赖，通过类型明确的参数、slot 或显式 adapter 接入；不做全局扫描和任意类实例化。
+- **验收方向**：以实际页面复用、Action 状态语义、稳定交互、无障碍、键盘/鼠标/触控、RTL/fontScale 和窗口适配为准，不以控件覆盖数量或自动发现率为指标。
+
+该修订不改变现有 Actions Core/Registry/Execution/Tree 契约，也不影响已实现的 Material 3 组件；只取消超出当前产品目标的通用 Widget 自动发现与编辑平台规划。
