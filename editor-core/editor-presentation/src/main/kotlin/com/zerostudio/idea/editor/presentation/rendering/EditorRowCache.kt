@@ -181,8 +181,8 @@ class EditorRowCache<N>(
     }
 
     val shiftedUrgent = urgentRange?.let { range ->
-      val first = if (range.first > lastRowBefore) Math.addExact(range.first, delta) else range.first
-      val last = if (range.last > lastRowBefore) Math.addExact(range.last, delta) else range.last
+      val first = if (range.first > lastRowBefore) shiftUrgentEndpoint(range.first, delta) else range.first
+      val last = if (range.last > lastRowBefore) shiftUrgentEndpoint(range.last, delta) else range.last
       first..last
     }
 
@@ -246,6 +246,9 @@ class EditorRowCache<N>(
       State.NEW, State.PLAIN -> State.NEW
     }
   }
+
+  private fun shiftUrgentEndpoint(row: Long, delta: Long): Long =
+    if (row == Long.MAX_VALUE) Long.MAX_VALUE else Math.addExact(row, delta)
 
   private fun addUrgent(first: Long, last: Long) {
     if (last < first) return

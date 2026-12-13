@@ -134,6 +134,22 @@ class EditorRowCacheTest {
     assertTrue(released.single() in 1..3)
   }
 
+  @Test fun allRowsUrgencySentinelSurvivesPositiveLineDelta() {
+    val cache = cache()
+    val edited = cache.entryFor(5L, 5L..8L)
+    val shifted = cache.entryFor(6L, 5L..8L)
+    cache.recorded(edited, styled = true)
+    cache.recorded(shifted, styled = true)
+    cache.invalidateAllText()
+
+    cache.onEdited(firstRow = 5L, lastRowBefore = 5L, lastRowAfter = 6L)
+
+    assertEquals(EditorRowCache.State.STALE_TEXT, edited.state)
+    assertEquals(7L, shifted.row)
+    val inserted = cache.entryFor(6L, 5L..8L)
+    assertEquals(EditorRowCache.Action.RECORD_STYLED, cache.actionFor(inserted, false))
+  }
+
   @Test fun editOverflowIsPreflightedBeforeAnyCachedStateChanges() {
     val cache = cache()
     val first = cache.entryFor(Long.MAX_VALUE - 1L, (Long.MAX_VALUE - 1L)..Long.MAX_VALUE)
