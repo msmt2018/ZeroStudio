@@ -148,3 +148,32 @@ P1.1 API/identity/schema/scope 语义核验；P1.2 Shared/State/Channel 行为�
 测试矩阵必须覆盖 0/1/100/1000 subscribers、重复订阅/发布、并发发布、顺序/缺口/乱序、慢消费者、满缓冲、策略边界、取消/异常、close、父 scope 取消、事件循环、递归发布、插件 classloader 引用释放。禁止用固定 sleep 作为并发屏障。
 
 **状态门禁：** Core exact-head compile/test/check 通过只证明对应任务；JMH 未运行不能宣称性能提升；Android 生命周期、Durable/ACK/IPC、业务事件迁移均不属于 Core 的完成声明。
+
+
+## 9. 批量订阅注册与生命周期（P1 Core 扩展）
+
+### 9.1 生产场景与边界
+
+插件启用、Runtime Domain 启动和多组件 feature activation 可能在同一生命周期边界一次安装多条 topic/scope subscription。逐条调用 `register` 会为每条注册分别复制并发布完整路由快照；逐条关闭也会重复执行相同的全量快照重建。批量 API 将该写入成本收敛为一次批次校验、一次索引修改和一次快照发布。
+
+该能力只优化 Registry 写路径，不改变读路径：
+- `registerAll` 在 writer lock 内先校验整批 topic/scope topology；任一冲突时不修改 registry。
+- 所有条目通过校验后才分配 registration identity、更新 bucket/topology reference count，并只发布一次 immutable routing snapshot。
+- 返回的 `SubscriptionRegistrationGroup` 是单一幂等 owner lease；`close` 在一个 writer lock 临界区移除所有成员，并只发布一次新快照。
+- 正在遍历旧 snapshot 的 dispatch 可以完成旧快照中的回调；close 返回后开始的 dispatch 不再看到已移除条目。
+- 单条注册仍使用原 `register` API；不为少量订阅强制构建批次。
+
+### 9.2 新增源码
+
+- `subscription/SubscriptionSpec.kt`：topic、scope、matching mode 与 registry value 的不可变注册规格。
+- `subscription/SubscriptionRegistrationGroup.kt`：批次注册的幂等关闭句柄；关闭后释放批次闭包引用。
+- `SubscriptionRegistry.registerAll`：整批拓扑预检、单次快照发布；`removeAll` 通过单次快照发布完成批量注销。
+
+### 9.3 验收测试与性能基准
+
+- 同一批次包含 exact 与 descendant scopes 时，dispatch 次序和原始 registry 规则一致。
+- 当前 registry 或同一批次内出现 scope identity topology 冲突时，整批失败且无部分注册。
+- 1,024 条注册在一个完整快照中可见，关闭组句柄后全部不可见。
+- 空批次返回可幂等关闭的 no-op lease。
+- `SubscriptionRegistryBenchmark.registerBatchAndUnregister` 与单条 `registerAndUnregister` 对照；规格对象在 JMH trial setup 预构建，不将 fixture allocation 混入测量。
+- JMH 原始数据仍须通过手动 workflow 采集；源码和 CI 通过不等同于性能提升。
