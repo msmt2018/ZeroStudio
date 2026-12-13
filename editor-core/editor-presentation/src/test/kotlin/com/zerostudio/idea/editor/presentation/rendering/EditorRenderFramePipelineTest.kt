@@ -58,7 +58,7 @@ class EditorRenderFramePipelineTest {
     val pipeline = EditorRenderFramePipeline(requestFrame = {})
     val first = pipeline.attach(DocumentId("first"))
     pipeline.renderNextFrame(first) { invalidation, _ ->
-      frame(version = 1L, generation = invalidation.generation)
+      frame(documentId = first.documentId, version = 1L, generation = invalidation.generation)
     }
 
     val second = pipeline.attach(DocumentId("second"))
@@ -66,7 +66,7 @@ class EditorRenderFramePipelineTest {
     assertNull(pipeline.renderNextFrame(first) { _, _ -> error("Stale session must not render") })
     assertTrue(
       pipeline.renderNextFrame(second) { invalidation, _ ->
-        frame(version = 1L, generation = invalidation.generation)
+        frame(documentId = second.documentId, version = 1L, generation = invalidation.generation)
       }!!.published,
     )
     assertFalse(pipeline.detach(first))
@@ -85,7 +85,7 @@ class EditorRenderFramePipelineTest {
       }
       switch.start()
       switch.join()
-      frame(version = 1L, generation = invalidation.generation)
+      frame(documentId = first.documentId, version = 1L, generation = invalidation.generation)
     }
 
     assertFalse(outcome!!.published)
@@ -108,7 +108,12 @@ class EditorRenderFramePipelineTest {
     }
   }
 
-  private fun frame(version: Long, generation: Long) = EditorDrawFrame(
+  private fun frame(
+    version: Long,
+    generation: Long,
+    documentId: DocumentId = DocumentId("pipeline-document"),
+  ) = EditorDrawFrame(
+    documentId = documentId,
     documentVersion = DocumentVersion(version),
     visibleRange = TextRange(TextOffset(0L), TextOffset(0L)),
     viewportWidthPx = 320f,

@@ -42,6 +42,7 @@ class EditorRenderFrameStore {
    */
   fun publish(session: EditorRenderSession, frame: EditorDrawFrame): Boolean = synchronized(lock) {
     if (activeSession !== session) return@synchronized false
+    if (frame.documentId != session.documentId) return@synchronized false
 
     val current = latestFrame
     if (current != null) {

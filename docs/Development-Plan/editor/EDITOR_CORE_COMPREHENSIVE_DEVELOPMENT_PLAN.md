@@ -567,3 +567,8 @@ JVM test source covers fake-clock budget behavior, mandatory/deferred work, fram
 - The pipeline does not perform layout, read document text, dispatch background work or draw pixels. The Compose host still must call `renderNextFrame` from its actual frame callback; source presence alone does not mark the host path WIRED.
 
 JVM test source covers initial frame request, publication generation matching, deferred-work rescheduling, document switch, stale session and detach. BUILD / UNIT_TEST remain pending exact-head CI.
+
+
+### 18.8 Render-frame document identity fencing
+
+The visible-frame model now carries both `DocumentId` and `DocumentVersion`. The frame store rejects a candidate whose document identity differs from the active render-session token, before applying monotonic version and frame-generation checks. This closes the cross-document collision case where two independent documents happen to expose the same numeric revision. Store and pipeline test fixtures now bind frames to their owning session, and a regression test proves a mismatched document frame is rejected without replacing the current frame. This is a correctness guard only; it does not change Piece Tree ownership, layout coordinate semantics, scheduling, or the Compose paint path. BUILD / UNIT_TEST remain pending exact-head CI.

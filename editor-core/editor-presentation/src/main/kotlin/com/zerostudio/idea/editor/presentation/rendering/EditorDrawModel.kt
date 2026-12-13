@@ -1,6 +1,7 @@
 package com.zerostudio.idea.editor.presentation.rendering
 
 import com.zerostudio.idea.editor.api.features.EditorDecoration
+import com.zerostudio.idea.editor.api.model.DocumentId
 import com.zerostudio.idea.editor.api.model.DocumentVersion
 import com.zerostudio.idea.editor.api.model.TextRange
 import java.util.Collections
@@ -12,6 +13,7 @@ import java.util.Collections
  * document-wide String or derive text by materializing the backing document.
  */
 class EditorDrawFrame(
+  val documentId: DocumentId,
   val documentVersion: DocumentVersion,
   val visibleRange: TextRange,
   val viewportWidthPx: Float,

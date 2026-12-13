@@ -35,8 +35,23 @@ class EditorRenderFrameStoreTest {
     assertNull(store.snapshot(second))
     assertFalse(store.publish(first, frame(version = 2L, generation = 2L)))
     assertFalse(store.detach(first))
-    assertTrue(store.publish(second, frame(version = 1L, generation = 1L)))
+    assertTrue(store.publish(second, frame(documentId = second.documentId, version = 1L, generation = 1L)))
     assertEquals(DocumentId("document-B"), store.statistics().documentId)
+  }
+
+  @Test
+  fun rejectsFrameFromAnotherDocumentEvenWhenTheSessionIsCurrent() {
+    val store = EditorRenderFrameStore()
+    val session = store.attach(DocumentId("document-A"))
+
+    assertFalse(
+      store.publish(
+        session,
+        frame(documentId = DocumentId("document-B"), version = 1L, generation = 1L),
+      ),
+    )
+    assertNull(store.snapshot(session))
+    assertTrue(store.publish(session, frame(documentId = session.documentId, version = 1L, generation = 1L)))
   }
 
   @Test
@@ -66,7 +81,12 @@ class EditorRenderFrameStoreTest {
     assertFalse(store.statistics().hasFrame)
   }
 
-  private fun frame(version: Long, generation: Long) = EditorDrawFrame(
+  private fun frame(
+    version: Long,
+    generation: Long,
+    documentId: DocumentId = DocumentId("document-A"),
+  ) = EditorDrawFrame(
+    documentId = documentId,
     documentVersion = DocumentVersion(version),
     visibleRange = TextRange(TextOffset(0L), TextOffset(0L)),
     viewportWidthPx = 320f,
