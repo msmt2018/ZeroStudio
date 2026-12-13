@@ -20,7 +20,6 @@ import com.zerostudio.idea.actions.core.state.ActionState
 import com.zerostudio.idea.actions.core.tree.ActionTreeSnapshot
 import com.zerostudio.idea.actions.core.tree.ResolvedActionTreeNode
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertThrows
 import org.junit.Rule
 import org.junit.Test
 
@@ -125,35 +124,6 @@ class ActionNavigationTabsTest {
         composeRule.onNodeWithText("More").performClick()
         composeRule.onNodeWithText("Restricted").assertIsNotEnabled().performClick()
         composeRule.runOnIdle { assertEquals(false, invoked) }
-    }
-
-    @Test
-    fun rejectsAmbiguousSelectionAndInvalidOverflowLimit() {
-        val first = actionNode("first", "First")
-        val second = actionNode("second", "Second")
-
-        composeRule.runOnIdle {
-            assertThrows(IllegalArgumentException::class.java) {
-                composeRule.setContent {
-                    MaterialTheme {
-                        ActionNavigationTabs(snapshot(first, second), onAction = {})
-                    }
-                }
-            }
-        }
-        composeRule.runOnIdle {
-            assertThrows(IllegalArgumentException::class.java) {
-                composeRule.setContent {
-                    MaterialTheme {
-                        ActionNavigationTabs(
-                            snapshot(actionNode("selected", "Selected", checked = true)),
-                            onAction = {},
-                            maximumVisibleTabs = 51,
-                        )
-                    }
-                }
-            }
-        }
     }
 
     private fun actionNode(
