@@ -110,3 +110,8 @@ The module must not depend on Compose, Sora, LSP4J transport, Tree-sitter native
 | DEVICE | Android device/OS test report |
 | PERF | repeatable large-file memory/latency report |
 
+
+
+### PDE prefetch milestone continuation
+
+The document-paging module now provides a first production prefetch demand/policy/scheduler layer. It is intentionally not marked WIRED: the viewport overscan adapter, PDE generation lifecycle, byte budget reservation, and cancellation reference-count proof are still required before it becomes an authoritative production path. Update acceptance to require integration-level tests with real snapshot reads, stale generation rejection, and release of all in-flight/lease counters after cancellation.
