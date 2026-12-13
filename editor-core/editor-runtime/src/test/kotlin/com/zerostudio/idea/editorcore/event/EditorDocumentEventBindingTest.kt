@@ -36,8 +36,8 @@ class EditorDocumentEventBindingTest {
     val binding = EditorDocumentEventBinding(
       document = document,
       hub = hub,
-      onDeliveryResult = deliveryResults::add,
-      onFailure = failures::add,
+      onDeliveryResult = { deliveryResults += it },
+      onFailure = { failures += it },
     )
     try {
       val received = async(start = CoroutineStart.UNDISPATCHED) {
