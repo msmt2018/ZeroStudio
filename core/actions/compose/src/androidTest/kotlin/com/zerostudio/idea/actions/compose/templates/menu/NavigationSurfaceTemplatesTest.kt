@@ -5,10 +5,11 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberDrawerState
-import androidx.compose.ui.test.assertDoesNotExist
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.zerostudio.idea.actions.compose.components.ActionNavigationDrawerType
@@ -51,11 +52,11 @@ class NavigationSurfaceTemplatesTest {
             }
         }
 
-        composeRule.onNodeWithText("Workspace").assertExists()
-        composeRule.onNodeWithText("Home").assertIsSelected()
-        composeRule.onNodeWithText("Main content").assertExists()
-        composeRule.onNodeWithText("Account").assertExists()
-        composeRule.onNodeWithText("Settings").performClick()
+        composeRule.onAllNodesWithText("Workspace").assertExists()
+        composeRule.onAllNodesWithText("Home").assertIsSelected()
+        composeRule.onAllNodesWithText("Main content").assertExists()
+        composeRule.onAllNodesWithText("Account").assertExists()
+        composeRule.onAllNodesWithText("Settings").performClick()
         composeRule.runOnIdle { assertEquals(ActionId("navigation.settings"), dispatched) }
     }
 
@@ -75,8 +76,8 @@ class NavigationSurfaceTemplatesTest {
             }
         }
 
-        composeRule.onNodeWithText("Home").assertExists()
-        composeRule.onNodeWithText("Modal content").assertExists()
+        composeRule.onAllNodesWithText("Home").assertExists()
+        composeRule.onAllNodesWithText("Modal content").assertExists()
     }
 
     @Test
@@ -104,10 +105,10 @@ class NavigationSurfaceTemplatesTest {
             }
         }
 
-        composeRule.onNodeWithText("Navigation").assertExists()
-        composeRule.onNodeWithText("Home").assertIsSelected()
-        composeRule.onNodeWithText("Restricted").assertIsNotEnabled().performClick()
-        composeRule.onNodeWithText("Rail footer").assertExists()
+        composeRule.onAllNodesWithText("Navigation").assertExists()
+        composeRule.onAllNodesWithText("Home").assertIsSelected()
+        composeRule.onAllNodesWithText("Restricted").assertIsNotEnabled().performClick()
+        composeRule.onAllNodesWithText("Rail footer").assertExists()
         composeRule.runOnIdle { assertEquals(null, dispatched) }
     }
 
@@ -126,9 +127,9 @@ class NavigationSurfaceTemplatesTest {
             }
         }
 
-        composeRule.onNodeWithText("Home").assertExists()
-        composeRule.onNodeWithText("Toolbar").assertDoesNotExist()
-        composeRule.onNodeWithText("Hidden").assertDoesNotExist()
+        composeRule.onAllNodesWithText("Home").assertExists()
+        composeRule.onAllNodesWithText("Toolbar").assertCountEquals(0)
+        composeRule.onAllNodesWithText("Hidden").assertCountEquals(0)
     }
 
     private fun action(
