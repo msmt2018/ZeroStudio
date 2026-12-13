@@ -45,8 +45,8 @@ class FloatingSelectionToolbarTemplateTest {
             }
         }
 
-        composeRule.onAllNodesWithText("Editor content").assertIsDisplayed()
-        composeRule.onAllNodesWithText("Copy").assertIsDisplayed().performClick()
+        composeRule.onNodeWithText("Editor content").assertIsDisplayed()
+        composeRule.onNodeWithText("Copy").assertIsDisplayed().performClick()
         composeRule.onAllNodesWithText("Build").assertCountEquals(0)
         composeRule.runOnIdle { assertEquals("selection.copy", dispatched) }
     }
@@ -67,7 +67,7 @@ class FloatingSelectionToolbarTemplateTest {
             }
         }
 
-        composeRule.onAllNodesWithText("Editor content").assertIsDisplayed()
+        composeRule.onNodeWithText("Editor content").assertIsDisplayed()
         composeRule.onAllNodesWithText("Copy").assertCountEquals(0)
     }
 
