@@ -759,3 +759,15 @@ main Run #3492 的 Build job 在系统依赖安装阶段因 Microsoft Ubuntu apt
 - 模板目录累计 40 项：21 implemented / 19 planned。组件目录另外登记 ActionSubmenuItem、ActionBadge、ActionProgressItem、ActionStatusItem；它们不是额外模板项。
 - 同批补强 ActionProgressItem 的宿主取消入口：仅 loading 时呈现独立 Cancel Button，避免 loading 父级 clickable 语义吞掉取消按钮；NestedMenu 与普通 DropdownMenu 统一复用 ActionSubmenuItem。
 - 最新代码/测试仍需 Actions Core Validation 完整执行。不得把模板目录 IMPLEMENTED 或测试源码存在解释为 CI_VERIFIED/设备验收。Phase 8/9 继续冻结。
+
+
+### Phase 7 continuation — Command Palette template and Material3 compile correction（PR #632，2026-12-13）
+
+- 修复 Actions Core Validation 暴露的 Material3 API 编译错误：`ActionBadge` 不再引用不存在的 `BadgeDefaults.contentColor`，默认文字色改用与 Badge 默认容器匹配的 `MaterialTheme.colorScheme.onErrorContainer`；显式状态色仍由共享语义色板提供。
+- 将既有 `ActionCommandPalette` 正式封装为 `CommandPaletteTemplate`，纳入 canonical `menu.command.palette` 模板入口。
+- 搜索标签、清除标签、空结果文案由 Host 注入；增加 Header/Footer slots；结果数限制为 1–5,000，默认 200；搜索仍只针对当前不可变 resolved snapshot 中明确支持 COMMAND_PALETTE 的动作。
+- 扩展既有 instrumentation source，通过模板入口验证搜索和本地化搜索标签；Catalog 登记正式 source/test paths。
+- 模板目录累计 41 项：22 implemented / 19 planned。该状态只代表生产入口和测试源码已登记，不代表 CI_VERIFIED 或设备测试通过。
+- 当前 Actions Core Validation 的新 HEAD run 尚未完成；在取得该提交对应的 Core JVM、Compose Renderer 和 Android Test Kotlin 编译结果前，不得宣称本批通过。
+- 当前 Palette renderer 尚需继续完成分组标题、键盘方向导航/Enter/Escape、快捷键展示及 RTL/TalkBack/窗口尺寸验证；这些验收项未完成前，不将 Command Palette 视为 Phase 7 全面验收。
+- Phase 8/9 继续冻结，不迁移旧 Actions 调用方，不添加兼容 Adapter/Facade。
