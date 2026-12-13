@@ -22,6 +22,7 @@ Implement `ActionIconContent` in the host application. Resolve Core `ActionIcon.
 ## Current component surface
 
 - Theme: `ActionTheme`
+- Task feedback: `ActionTaskAggregateSummary` (INLINE/COMPACT/BANNER/CARD/OUTLINED_CARD, LINEAR/CIRCULAR/RING/DOTS, status-count breakdown and determinate/indeterminate aggregate progress), `TaskProgressPanel`, `ActionTaskQueueMenu`
 - Buttons: `ActionButton`, `ActionIconButton`
 - Lists and menu rows: `ActionListItem`, `ActionMenuItem`, `ActionCheckboxMenuItem`, `ActionRadioMenuItem`, `ActionSwitchMenuItem`
 - Selection controls: `ActionSegmentedControl`, `ActionChip`
