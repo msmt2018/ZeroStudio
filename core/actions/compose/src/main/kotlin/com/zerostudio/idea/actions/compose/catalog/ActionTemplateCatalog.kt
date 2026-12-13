@@ -682,7 +682,7 @@ class ActionTemplateCatalog private constructor(definitions: Collection<ActionTe
                     template(
                         "view.tool.window", ActionTemplateCategory.PANEL, "Tool window",
                         "Dockable tool-window frame with title actions, content, status and host-owned docking behavior.",
-                        actions = setOf("toolbar", "list-item"), materials = setOf("app-bar", "surface", "scaffold"),
+                        actions = setOf("tool-window", "toolbar", "list-item"), materials = setOf("app-bar", "surface", "scaffold"),
                         slots = headerFooter + listOf(ActionTemplateSlotDescriptor("content", required = true),
                             ActionTemplateSlotDescriptor("leadingContent"), ActionTemplateSlotDescriptor("trailingContent")),
                         keywords = setOf("tool-window", "dock", "panel"),
@@ -690,20 +690,20 @@ class ActionTemplateCatalog private constructor(definitions: Collection<ActionTe
                     template(
                         "view.side.inspector", ActionTemplateCategory.PANEL, "Side inspector",
                         "Collapsible side inspector with grouped details and adaptive width behavior.",
-                        actions = setOf("list-item"), materials = setOf("card", "list-item", "divider"),
+                        actions = setOf("side-inspector", "list-item"), materials = setOf("card", "list-item", "divider"),
                         slots = headerFooter + listOf(ActionTemplateSlotDescriptor("content", required = true)),
                         keywords = setOf("side-panel", "inspector", "adaptive"),
                     ),
                     template(
                         "view.bottom.sheet.actions", ActionTemplateCategory.PANEL, "Bottom sheet actions",
                         "Modal action sheet with stable Action tree, host-controlled SheetState and dismiss reasons.",
-                        actions = setOf("bottom-sheet", "list-item"), materials = setOf("bottom-sheet", "list-item"),
+                        actions = setOf("bottom-sheet-actions", "bottom-sheet", "list-item"), materials = setOf("bottom-sheet", "list-item"),
                         slots = headerFooter + contentStates, keywords = setOf("bottom-sheet", "modal", "actions"),
                     ),
                     template(
                         "view.dialog.picker", ActionTemplateCategory.FORM, "Dialog picker",
                         "Searchable single- or multi-select picker with staged edits and explicit commit/cancel.",
-                        actions = setOf("dialog", "list-item"),
+                        actions = setOf("dialog-picker", "dialog", "list-item"),
                         materials = setOf("dialog", "search", "checkbox", "radio-button"),
                         slots = headerFooter + contentStates,
                         parameters = listOf(
@@ -716,7 +716,7 @@ class ActionTemplateCatalog private constructor(definitions: Collection<ActionTe
                         "view.split.pane", ActionTemplateCategory.NAVIGATION, "Split pane",
                         "Adaptive master-detail layout with independently retained pane state and destination identity.",
                         surfaces = setOf(ActionSurface.NAVIGATION),
-                        materials = setOf("adaptive-layout", "scaffold"),
+                        actions = setOf("split-pane"), materials = setOf("adaptive-layout", "scaffold"),
                         slots = listOf(ActionTemplateSlotDescriptor("primaryPane", required = true),
                             ActionTemplateSlotDescriptor("secondaryPane", required = true),
                             ActionTemplateSlotDescriptor("tertiaryPane")),
@@ -727,7 +727,7 @@ class ActionTemplateCatalog private constructor(definitions: Collection<ActionTe
                     template(
                         "view.recent.items", ActionTemplateCategory.PANEL, "Recent items",
                         "Recent and pinned destinations with stable ordering and explicit remove/unpin actions.",
-                        actions = setOf("list-item", "button"), materials = setOf("list-item", "card"),
+                        actions = setOf("recent-items", "list-item", "button"), materials = setOf("list-item", "card"),
                         slots = headerFooter + contentStates, parameters = listOf(itemLimitParameter),
                         keywords = setOf("recent", "history", "pinned"),
                     ),
