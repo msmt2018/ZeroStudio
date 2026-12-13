@@ -4,7 +4,9 @@ import com.zerostudio.idea.flow.event.core.scope.EventScope;
 import com.zerostudio.idea.flow.event.core.scope.EventScopeMatcher;
 import com.zerostudio.idea.flow.event.core.scope.EventScopeType;
 import com.zerostudio.idea.flow.event.core.subscription.SubscriptionRegistration;
+import com.zerostudio.idea.flow.event.core.subscription.SubscriptionRegistrationGroup;
 import com.zerostudio.idea.flow.event.core.subscription.SubscriptionRegistry;
+import com.zerostudio.idea.flow.event.core.subscription.SubscriptionSpec;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
@@ -45,6 +47,7 @@ public class SubscriptionRegistryBenchmark {
   private SubscriptionRegistry<Long> registry;
   private EventScope eventScope;
   private final List<SubscriptionRegistration> registrations = new ArrayList<>();
+  private List<SubscriptionSpec<Long>> batchSpecifications;
   private long nextValue;
   private final BlackholeConsumer consumer = new BlackholeConsumer();
 
@@ -58,6 +61,7 @@ public class SubscriptionRegistryBenchmark {
     eventScope = EventScope.of("benchmark-editor", EventScopeType.EDITOR_INSTANCE, document);
 
     EventScope[] ancestors = {workspace, project, document, eventScope};
+    batchSpecifications = new ArrayList<>(registrationCount);
     for (int index = 0; index < registrationCount; index++) {
       EventScope subscriptionScope = ancestors[index % ancestors.length];
       registrations.add(
@@ -66,6 +70,12 @@ public class SubscriptionRegistryBenchmark {
               subscriptionScope,
               EventScopeMatcher.Mode.SELF_AND_DESCENDANTS,
               (long) index));
+      batchSpecifications.add(
+          new SubscriptionSpec<>(
+              TOPIC,
+              subscriptionScope,
+              EventScopeMatcher.Mode.SELF_AND_DESCENDANTS,
+              (long) (registrationCount + index)));
     }
   }
 
@@ -96,6 +106,19 @@ public class SubscriptionRegistryBenchmark {
             nextValue++);
     registration.close();
     return registration.isClosed();
+  }
+
+  /**
+   * Measures atomic batch registration and one-snapshot removal for domain/plugin activation.
+   *
+   * <p>Specifications are prepared during trial setup so the measured operation isolates registry
+   * validation, index mutation, and immutable snapshot publication rather than fixture creation.
+   */
+  @Benchmark
+  public boolean registerBatchAndUnregister() {
+    SubscriptionRegistrationGroup group = registry.registerAll(batchSpecifications);
+    group.close();
+    return group.isClosed() && group.getSize() == registrationCount;
   }
 
   private static final class BlackholeConsumer implements Function1<Long, Unit> {
