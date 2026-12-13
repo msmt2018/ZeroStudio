@@ -16,13 +16,10 @@ public class ScopeReleaseBenchmarkSupportStressTest {
       backgroundScopeCount = MAX_BACKGROUND_SCOPES,
       targetSequenceKeyCount = MAX_TARGET_KEYS,
     )
-    support.setUp()
-    try {
+    withBenchmarkFixture(support::setUp, support::tearDown) {
       support.prepareTargetScope()
       assertEquals(1, support.releaseTargetScope())
       support.verifyTargetScopeReleased()
-    } finally {
-      support.tearDown()
     }
   }
 
@@ -32,15 +29,12 @@ public class ScopeReleaseBenchmarkSupportStressTest {
       backgroundScopeCount = 32,
       targetSequenceKeyCount = 16,
     )
-    support.setUp()
-    try {
+    withBenchmarkFixture(support::setUp, support::tearDown) {
       repeat(RECLAMATION_CYCLES) {
         support.prepareTargetScope()
         assertEquals(1, support.releaseTargetScope())
         support.verifyTargetScopeReleased()
       }
-    } finally {
-      support.tearDown()
     }
   }
 
