@@ -36,12 +36,14 @@ public class BackpressureLifecycleBenchmarkSupport {
   private val firstHandlerEntered = CompletableDeferred<Unit>()
   private val blockedPublisherResult = CompletableDeferred<DeliveryResult>()
   private val receiptCount = java.util.concurrent.atomic.AtomicInteger()
+  private val receivedEventIds = java.util.concurrent.ConcurrentHashMap.newKeySet<Long>()
+  private val expectedEventIds = java.util.concurrent.ConcurrentHashMap.newKeySet<Long>()
 
   private lateinit var bus: InMemoryEventBus
   private lateinit var topic: EventTopic<BackpressureEvent>
   private lateinit var collectorJob: Job
   private lateinit var blockedPublisherJob: Job
-  private var expectedReceiptCount: Int = 0
+  private var blockedEventId: Long = BLOCKED_EVENT_ID
 
   public fun setUp() {
     bus = InMemoryEventBus(BufferPolicy(capacity = 1))
@@ -52,6 +54,7 @@ public class BackpressureLifecycleBenchmarkSupport {
           firstHandlerEntered.complete(Unit)
           handlerGate.await()
         }
+        receivedEventIds.add(envelope.payload.id)
         receiptCount.incrementAndGet()
       }
     }
@@ -61,8 +64,10 @@ public class BackpressureLifecycleBenchmarkSupport {
         while (bus.subscriberCount(topic, scopeId) != 1) yield()
       }
       publishSetupEvent(FIRST_EVENT_ID)
+      expectedEventIds.add(FIRST_EVENT_ID)
       firstHandlerEntered.await()
       publishSetupEvent(SECOND_EVENT_ID)
+      expectedEventIds.add(SECOND_EVENT_ID)
 
       // The bus has a rendezvous hand-off between SharedFlow and the downstream collector.
       // Therefore one event can be in that hand-off in addition to the configured SharedFlow
@@ -79,19 +84,21 @@ public class BackpressureLifecycleBenchmarkSupport {
         check(admission == DeliveryResult.Accepted(1)) {
           "Expected bounded setup admission or BUFFER_FULL, received $admission"
         }
+        expectedEventIds.add(nextEventId)
         admittedEventCount++
         nextEventId++
         check(admittedEventCount <= MAX_SETUP_EVENTS) {
           "Backpressure setup exceeded the bounded in-flight event allowance"
         }
       }
-      expectedReceiptCount = admittedEventCount + 1
+      blockedEventId = nextEventId
+      expectedEventIds.add(blockedEventId)
 
       // UNDISPATCHED starts the publisher on this thread until its first suspension. The
       // bounded probe loop then observes the actual mutex ownership without assuming that
       // dispatcher scheduling and SharedFlow admission become visible in the same instruction.
       blockedPublisherJob = scope.launch(start = CoroutineStart.UNDISPATCHED) {
-        blockedPublisherResult.complete(publish(nextEventId))
+        blockedPublisherResult.complete(publish(blockedEventId))
       }
 
       var probeEventId = PROBE_EVENT_ID
@@ -110,7 +117,7 @@ public class BackpressureLifecycleBenchmarkSupport {
               }
               // A probe accepted before the blocked publisher acquires the mutex is a real
               // admitted event and must be included in the receipt-drain assertion.
-              expectedReceiptCount++
+              expectedEventIds.add(probeEventId)
               probeEventId++
             }
             DeliveryResult.Rejected(RejectionReason.PUBLISH_IN_PROGRESS) -> break
@@ -129,7 +136,7 @@ public class BackpressureLifecycleBenchmarkSupport {
     }
   }
 
-  /** Releases the slow handler and waits for the blocked publisher and all three receipts. */
+  /** Releases the slow handler and verifies receipt of every admitted event exactly once. */
   public fun releaseBackpressure(): Int = runBlocking {
     handlerGate.complete(Unit)
     val result = withTimeout(OPERATION_TIMEOUT_MILLIS) { blockedPublisherResult.await() }
@@ -137,7 +144,10 @@ public class BackpressureLifecycleBenchmarkSupport {
       "Expected blocked publish to be accepted after the consumer resumed, received $result"
     }
     withTimeout(OPERATION_TIMEOUT_MILLIS) {
-      while (receiptCount.get() != expectedReceiptCount) yield()
+      while (
+        !receivedEventIds.containsAll(expectedEventIds) ||
+          receiptCount.get() != expectedEventIds.size
+      ) yield()
     }
     1
   }
