@@ -9,7 +9,6 @@ import com.zerostudio.idea.editor.api.model.DocumentVersion
 import com.zerostudio.idea.editor.api.model.TextOffset
 import com.zerostudio.idea.editor.api.model.TextRange
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -119,6 +118,22 @@ class FoldingPipelineTest {
   }
 
   @Test
+  fun normalizerRejectsUnknownOrNonContainingExplicitParents() {
+    val unknownParent = region("child", 10, 20, parentId = "missing")
+    assertTrue(runCatching {
+      FoldingRegionNormalizer().normalize(listOf(unknownParent))
+    }.exceptionOrNull() is IllegalArgumentException)
+
+    val invalidParent = listOf(
+      region("parent", 0, 10),
+      region("child", 5, 20, parentId = "parent"),
+    )
+    assertTrue(runCatching {
+      FoldingRegionNormalizer().normalize(invalidParent)
+    }.exceptionOrNull() is IllegalArgumentException)
+  }
+
+  @Test
   fun mergerNamespacesIdsAndResolvesDuplicateRangesByPriority() {
     val merged = FoldingSnapshotMerger().merge(
       documentId,
@@ -133,6 +148,30 @@ class FoldingPipelineTest {
     assertEquals(listOf("4:syntax:same", "4:syntax:child", "4:lsp:lsp-child"), merged.regions.map { it.id })
     assertEquals("4:syntax:same", merged.regions[1].parentId)
     assertEquals("4:syntax:same", merged.regions[2].parentId)
+  }
+
+  @Test
+  fun mergerReparentsSurvivingChildrenWhenDuplicateParentComesFromHigherPriorityProvider() {
+    val merged = FoldingSnapshotMerger().merge(
+      documentId,
+      version,
+      listOf(
+        result("lsp", 20, listOf(region("shared-parent", 0, 100))),
+        result(
+          "syntax",
+          10,
+          listOf(
+            region("shared-parent", 0, 100),
+            region("syntax-child", 20, 40, parentId = "shared-parent"),
+          ),
+        ),
+      ),
+    )
+
+    assertEquals(2, merged.regions.size)
+    assertEquals("3:lsp:shared-parent", merged.regions[0].id)
+    assertEquals("6:syntax:syntax-child", merged.regions[1].id)
+    assertEquals("3:lsp:shared-parent", merged.regions[1].parentId)
   }
 
   @Test(expected = IllegalArgumentException::class)
