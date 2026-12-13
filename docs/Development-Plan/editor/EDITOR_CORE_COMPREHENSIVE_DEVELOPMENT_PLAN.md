@@ -654,3 +654,10 @@ The coordinator retains one immutable visible `EditorLayoutSnapshot` with a docu
 The document binding preserves a complete highest-version change receipt if a commit races listener registration and the baseline version read. The coordinator detects any skipped version link and falls back to full layout invalidation. Its decision callback executes on the document listener thread and must remain short; scheduling, cancellation and actual layout remain host responsibilities.
 
 JVM tests cover safe post-viewport reuse, visible edits, version gaps, duplicate/regressing receipts, constraint changes, stale layout rejection, binding integration and preparer reuse. Exact-head CI, Android instrumentation, device behavior and performance acceptance remain pending until independently verified.
+
+
+### 18.16 Compose render-session lifetime owner
+
+Added production `EditorRenderSessionEffect` in `:editor-core:editor-presentation`. The composable attaches a render session when its `(pipeline, documentId)` effect keys become active, then detaches that exact opaque session token on disposal or key replacement. It publishes the session/null lifecycle through a caller callback kept current with `rememberUpdatedState`; the callback is required to stay lightweight.
+
+The effect is deliberately not a frame scheduler or preparation owner. Compose host composition now has a lifecycle binding primitive, while frame observation remains with `rememberEditorRenderFrameState`, snapshot/layout preparation remains with the caller-owned coroutine and `EditorRenderFramePreparer`, and painting remains with `EditorRenderSurface`. This separation avoids coupling attachment cleanup to drawing or implicitly creating a coroutine scope. Source-map entry added at §20.12. Validation is pending exact-head CI; no BUILD / UNIT_TEST / INSTRUMENTED / DEVICE claim is made.
