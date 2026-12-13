@@ -685,3 +685,15 @@ main Run #3492 的 Build job 在系统依赖安装阶段因 Microsoft Ubuntu apt
 - 新增/扩展 instrumentation sources 覆盖 determinate/indeterminate、Circular/Ring/Dots、状态语义、消息与状态模板回调、菜单 loading/progress；实际 CI 与设备执行待验证。
 - 官方依据：Android Developers Jetpack Compose Progress 文档定义 determinate/indeterminate 与 linear/circular 两个基础维度；官方 LoadingIndicator 页面中的 morphing LoadingIndicator 标注 Experimental，因此不把该 API 直接作为稳定核心依赖。后续可在独立可选 expressive renderer 中评估。
 - Phase 7 仍未验收；Quick Actions、Navigation Tabs/Tab Overflow、Empty/Error/Permission/Offline 状态模板、Gallery、其余菜单模板与全面无障碍/RTL/fontScale/resize 验证仍待完成。Phase 8/9 不推进。
+
+
+
+
+### Phase 7 continuation — Quick Actions panel and menu template（PR #632，2026-12-13）
+
+- 完成 `ActionQuickActions` 生产组件和 `QuickActionsTemplate` 模板入口；覆盖 pinned / recent / frequent / suggested 四类宿主排名。
+- 分组顺序和组内顺序由宿主提供，组件不持久化访问历史、不维护使用频率、不修改 ActionState。跨分组重复动作只显示一次，优先级为 Pinned → Recent → Frequent → Suggested。
+- 只解析当前 ActionTreeSnapshot 中可见且显式声明 QUICK_ACTIONS surface 的节点；忽略过期 NodeId、隐藏动作和不属于该 surface 的动作；禁用祖先组会禁用所有子动作。
+- 提供可本地化分组标签、空状态 slot、header/footer slots 和每组最大显示量约束；复用 ActionListItem，保持 checked/loading/progress/badge 与无障碍语义一致。
+- 同步 ActionComponentCatalog、ActionTemplateCatalog、instrumentation tests、README 与 Source Map。模板总数仍为 36；实现数更新为 14 implemented / 22 planned。
+- 本批源码和测试已提交，当前 HEAD 的新 CI 尚待执行。目录只标记 TEST_SOURCE_PRESENT，不提前标记 CI_VERIFIED；Phase 7 仍未验收，Phase 8/9 不开始调用方迁移。
