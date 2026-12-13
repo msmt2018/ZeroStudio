@@ -2,9 +2,9 @@ package com.zerostudio.idea.actions.compose
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertDoesNotExist
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onAllNodesWithText
 import com.zerostudio.idea.actions.compose.components.ActionFeedbackColors
 import com.zerostudio.idea.actions.compose.components.ActionProgressStyle
 import com.zerostudio.idea.actions.compose.components.ActionTaskAggregateStyle
@@ -16,6 +16,7 @@ import com.zerostudio.idea.actions.core.task.ActionTaskAggregate
 import com.zerostudio.idea.actions.core.task.ActionTaskSnapshot
 import com.zerostudio.idea.actions.core.task.ActionTaskStatus
 import java.time.Instant
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
@@ -70,7 +71,7 @@ class ActionTaskAggregateSummaryTest {
         }
 
         composeRule.onNodeWithText("Overall progress").assertIsDisplayed()
-        composeRule.onNodeWithText("Overall progress · 0%").assertDoesNotExist()
+        assertTrue(composeRule.onAllNodesWithText("Overall progress · 0%").fetchSemanticsNodes().isEmpty())
     }
 
     @Test
@@ -114,7 +115,7 @@ class ActionTaskAggregateSummaryTest {
         }
 
         composeRule.onNodeWithText("Nothing queued").assertIsDisplayed()
-        composeRule.onNodeWithText("Overall progress").assertDoesNotExist()
+        assertTrue(composeRule.onAllNodesWithText("Overall progress").fetchSemanticsNodes().isEmpty())
     }
 
     private fun snapshot(
