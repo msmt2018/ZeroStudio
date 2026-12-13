@@ -10,6 +10,12 @@ excluded from all application runtime dependency graphs.
 - `SubscriptionRegistryBenchmark.registerAndUnregister`: registration, immutable snapshot
   rebuild, and idempotent lease removal at the same registry sizes.
 
+- `ManagedSubscriptionLifecycleBenchmark.subscribeAndCancel`: creates and joins one managed
+  subscription while 1, 8, 32, or 128 stable collectors remain active in the same partition.
+  Every invocation waits for the upstream subscriber count to reach the expected value before
+  cancellation, then verifies that cancellation restores the baseline before returning. This
+  isolates subscription Job/handle/registry lifecycle overhead from event payload dispatch.
+
 The module also contains end-to-end in-memory bus benchmarks:
 
 - `InMemoryEventBusBenchmark.publishBatchAdmission`: batches 64 suspending publishes and measures bounded partition admission for 1, 8, and 32 independent collectors.
