@@ -87,7 +87,7 @@ class SettingsTemplatesTest {
                         ActionSettingsDetailSection("display", "Display", "Visual preferences",
                             listOf(ActionSettingsEntry("minimap", "Minimap", "Show document overview",
                                 validationMessage = "Unavailable in compact mode",
-                                control = { Switch(checked, onCheckedChange = { checked = it }) }))),
+                                control = { enabled -> Switch(checked, onCheckedChange = { checked = it }, enabled = enabled) }))),
                         ActionSettingsDetailSection("editing", "Editing",
                             entries = listOf(ActionSettingsEntry("auto-indent", "Auto indent", statusLabel = "Recommended", onClick = {}))),
                     ),
