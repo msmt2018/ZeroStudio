@@ -888,3 +888,38 @@ Device/instrumented: Android API/device RAM tiers, density/font scaling, IME and
 | P4 | 100 MiB performance/reliability | defined device budgets + byte integrity all pass |
 
 Supporting docs planned: EDITOR_ENGINE_MASTER_PLAN.md, EDITOR_SUBSYSTEM_CONSISTENCY_PROTOCOL.md, EDITOR_PERFORMANCE_BUDGET.md, EDITOR_INTEGRATION_TEST_MATRIX.md, and renderer/interaction/IME/document/decoration/folding ARCHITECTURE/DEVELOPMENT_PLAN/SOURCE_FILE_MAP/TEST_PLAN. Do not mark these as present unless Git Tree confirms.
+
+
+## 20. 2026-12-13 production increment — editor-domain events and renderer cache
+
+### 20.1 Editor-domain event extensions (inside :editor-core:editor-runtime)
+
+| File | Status | Responsibility / contract |
+|---|---|---|
+| `event/EditorTextEvent.kt` | NEW / SOURCE | `TransactionCommitted` carries transaction ID, document ID/version, sorted immutable canonical UTF-8 changed ranges, edit count, inserted/deleted byte counts and edit origin. It never embeds text. Empty ranges are legal only for full replacement; ranges must be ordered and non-overlapping. |
+| `event/EditorFileEvent.kt` | NEW / SOURCE | `ResourceChanged` and `OperationCompleted` cover URI-backed file/provider changes and copy/move/delete/import/export outcomes. URIs must be absolute; affected URI lists are copied and capped; failure/cancel outcomes require a stable failure code. No file bytes, file descriptors or Android Context are retained. |
+| `event/AndroidEditorLifecycleEvents.kt` | NEW / SOURCE | Android lifecycle event payload, synchronous `LifecycleEventObserver` → shared Flow Event `tryPublish` adapter with explicit admission-result callback, and `subscribeWhileStarted` helper that joins managed subscriptions on stop. Host identity is an opaque ID; Activity/Fragment/View/Context are never retained. |
+| `event/EditorEventHub.kt` | EXISTING / MODIFIED | Adds isolated workspace, opaque file and host scopes; domain topic schema version advances to 2 for the added payload variants. No second event bus is introduced. |
+| `editor-runtime/build.gradle.kts` | EXISTING / MODIFIED | Adds the catalogued `androidx.lifecycle.runtime.ktx` dependency for lifecycle-aware Android subscription integration. |
+
+Tests:
+- `event/EditorDomainEventContractTest.kt` [NEW / TEST SOURCE]: immutable/sorted text ranges, overlap rejection, URI validation, file-operation failure contracts and Android host lifecycle payload.
+- Existing `event/EditorEventHubTest.kt` remains the core publisher/subscriber scope and lifecycle-independent contract suite.
+
+**Integration boundary:** event payloads and Android subscription adapters now exist, but authoritative producers are not yet connected. The next producer work is to publish `EditorTextEvent.TransactionCommitted` only after successful document transaction commit and lock release; connect file-provider/watch events at the document-io/workspace boundary; and register/remove Android lifecycle observers at actual host attachment boundaries. A present event type is not proof of end-to-end event delivery.
+
+### 20.2 Renderer increment (inside :editor-core:editor-presentation)
+
+| File | Status | Responsibility / contract |
+|---|---|---|
+| `rendering/EditorMinimapSampleCache.kt` | NEW / SOURCE | Thread-safe, version-fenced LRU for pre-aggregated minimap samples. Default 2,048 samples; hard bound is configurable up to the existing model cap. Replaces overlapping sample ranges atomically, invalidates changed line ranges, clears on document-version transition and returns immutable model snapshots. It never reads text or scans document lines. |
+| `rendering/EditorMinimapSampleCacheTest.kt` | NEW / TEST SOURCE | Covers version rejection, overlap replacement, bounded eviction, range invalidation and reset semantics. |
+
+The cache is a renderer-side retention component, not a minimap sampler. Sample generation remains owned by document/layout indexes and must publish bounded `EditorMinimapSample` values; it must not flatten or traverse the full document. Existing `EditorMinimapModel` and `EditorMinimapRenderer` remain the source of sample geometry and Compose drawing.
+
+### 20.3 Verification state
+
+- SOURCE: added in this increment.
+- TEST SOURCE: added in this increment.
+- BUILD / UNIT_TEST / ANDROID_INSTRUMENTED / DEVICE / PERF: NOT VERIFIED in this increment.
+- Flow Event Core currently has a separately documented compile blocker on main; editor-domain integration verification must not be marked green until that blocker is repaired and exact-head validation completes.
