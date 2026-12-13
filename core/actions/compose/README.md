@@ -260,3 +260,15 @@ The canonical template catalog now includes the full set of 40 menu/view templat
 - `RecentItemsTemplate` / `ActionRecentItems`: grouped recent/pinned items with explicit host callbacks.
 
 These renderers are projections and intent emitters. Hosts own navigation, docking, selection persistence, ordering, task lifecycle, cancellation and final operation results. The catalog reports `TEST_SOURCE_PRESENT` when instrumentation source is registered; this is not a claim that CI or device tests have passed.
+
+## Task queue menu and aggregate progress
+
+The canonical `menu.task.queue` template is implemented by `TaskQueueMenuTemplate` and `ActionTaskQueueMenu`. It renders a host-controlled Material 3 dropdown with a bounded, stable task projection, aggregate status counts, a shared progress indicator, per-task status/progress, explicit open/cancel intents and an optional clear-terminal-history intent.
+
+- The host supplies immutable `ActionTaskSnapshot` values and owns expansion, task navigation, cancellation and history cleanup. The menu never creates tasks, holds an `ActionTaskOwner`, or invokes an Action handler.
+- `ActionTaskAggregate` computes deterministic work-completion progress. Queued work contributes zero; running work contributes its published fraction; terminal work contributes one. If any running task has unknown progress, aggregate progress is indeterminate.
+- Failed, partially successful and cancelled tasks remain distinct status counts. A failed task contributes completed work to the aggregate fraction but does not turn the queue into a success state.
+- The menu bounds visible rows to 1–100 (default 20), rejects duplicate task IDs and requires explicit callbacks for opening tasks. Cancellation is shown only for queued/running tasks and only when the host provides a callback.
+- Progress style can be LINEAR, CIRCULAR, RING or DOTS. Status colors use the shared semantic palette and accept host overrides.
+
+Catalog registration records source and instrumentation paths; it is not CI or device verification.
