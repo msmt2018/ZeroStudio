@@ -165,6 +165,8 @@ core/actions/compose/
     │       ├── ActionSelectionToolbar.kt
     │       ├── DispatchedActionSelectionToolbar.kt
     │       ├── ActionNavigationRail.kt
+│       ├── ActionNavigationDrawer.kt
+│       ├── ActionNavigationBar.kt
 │       ├── ActionNavigationTabs.kt
 │       ├── ActionContentStatePanel.kt
     │       ├── ActionCommandPalette.kt
@@ -177,7 +179,9 @@ core/actions/compose/
     │   │   ├── CheckboxMenu.kt
     │   │   ├── RadioMenu.kt
     │   │   ├── IconTextMenu.kt
-    │   │   └── NestedMenu.kt
+    │   │   ├── NestedMenu.kt
+│   │   ├── NavigationDrawerTemplate.kt
+│   │   ├── NavigationRailTemplate.kt
     │   └── templates/panels/
     │       └── TaskProgressPanel.kt
     └── androidTest/kotlin/com/zerostudio/idea/actions/compose/
@@ -1033,3 +1037,17 @@ CI diagnosis: Actions Core Validation #618 isolated Core JVM verification succee
 **目录累计：** 41 项，22 implemented / 19 planned。此处 IMPLEMENTED / TEST_SOURCE_PRESENT 仅说明生产入口和测试源码路径存在；不等同于 CI_VERIFIED、设备执行或 Phase 7 验收。
 
 **剩余 Palette 验收项：** 焦点恢复、RTL、TalkBack、fontScale、窗口尺寸变化与设备级键盘/鼠标测试。Phase 8/9 继续冻结。
+
+
+## 1.22 Navigation Drawer / Rail canonical templates（PR #632，2026-12-13）
+
+| 文件 | 职责 | 状态 |
+|---|---|---|
+| `compose/.../templates/menu/NavigationDrawerTemplate.kt` | 为 `menu.navigation.drawer` 提供正式模板入口；将 adaptive mode、hoisted DrawerState、gesture policy、header/footer 与 resolved NAVIGATION snapshot 传入既有 Material3 Drawer renderer | 新增；当前 HEAD CI 待验证 |
+| `compose/.../templates/menu/NavigationRailTemplate.kt` | 为 `menu.navigation.rail` 提供正式模板入口；暴露 icon resolver、alwaysShowLabel、header/footer，不创建第二份 selected destination 或 back stack | 新增；当前 HEAD CI 待验证 |
+| `compose/src/androidTest/.../templates/menu/NavigationSurfaceTemplatesTest.kt` | 覆盖 Permanent/Modal Drawer、Host DrawerState、header/footer、选中状态、Rail 的 surface/visible 过滤、祖先禁用传播与原始 Action dispatch | 新增；当前 HEAD CI 待验证 |
+| `catalog/ActionTemplateCatalog.kt` | 将既有 `menu.navigation.drawer` / `menu.navigation.rail` 计划项提升为 IMPLEMENTED / TEST_SOURCE_PRESENT，登记组件/模板/测试路径 | 修改 |
+| `catalog/ActionComponentCatalog.kt` | 为 ActionNavigationRail 登记导航模板 instrumentation 路径 | 修改 |
+| Catalog tests / Compose README / Source Map / Roadmap / Material3 spec | 同步模板状态、文件地图、Material3 布局模式与宿主责任边界 | 修改；CI 待验证 |
+
+**模板目录：** 43 项，24 implemented / 19 planned。Drawer 模式（MODAL / DISMISSIBLE / PERMANENT）仍由 Host 的窗口尺寸策略决定；DrawerState、导航、选中状态恢复和点击后的关闭行为仍由 Host 拥有。Rail 只呈现 resolved NAVIGATION surface，继承祖先禁用状态。目录 TEST_SOURCE_PRESENT 不等同于 CI_VERIFIED 或设备 UI 验收。
