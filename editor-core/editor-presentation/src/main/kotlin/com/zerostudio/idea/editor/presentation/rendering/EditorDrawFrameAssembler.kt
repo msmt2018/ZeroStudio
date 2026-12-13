@@ -18,6 +18,7 @@ import com.zerostudio.idea.editor.api.layout.VisualLineLayout
 class EditorDrawFrameAssembler(
   private val textStyleResolver: (styleId: String?) -> EditorDrawTextStyle,
   private val gutterMarkerProvider: (logicalLine: Long) -> List<EditorGutterMarker> = { emptyList() },
+  private val geometryMapper: EditorLayoutGeometryMapper = EditorLayoutGeometryMapper(),
   private val gutterLabelProvider: (logicalLine: Long) -> String? = { line ->
     if (line == Long.MAX_VALUE) null else (line + 1L).toString()
   },
@@ -33,6 +34,8 @@ class EditorDrawFrameAssembler(
     layout: EditorLayoutSnapshot,
     viewport: EditorRenderViewport,
     generation: Long,
+    selections: List<EditorSelectionRequest> = emptyList(),
+    carets: List<EditorCaretRequest> = emptyList(),
   ): EditorDrawFrame {
     require(snapshot.version == layout.documentVersion) {
       "Layout and document snapshot versions must match"
@@ -138,6 +141,20 @@ class EditorDrawFrameAssembler(
       gutterMarkerRadiusPx = viewport.gutterMarkerRadiusPx,
       gutterMarkerGapPx = viewport.gutterMarkerGapPx,
       lines = outputLines,
+      selectionBackgrounds = geometryMapper.mapSelections(
+        layout = layout,
+        selections = selections,
+        gutterWidthPx = viewport.gutterWidthPx,
+        viewportWidthPx = viewport.widthPx,
+        viewportHeightPx = viewport.heightPx,
+      ),
+      carets = geometryMapper.mapCarets(
+        layout = layout,
+        carets = carets,
+        gutterWidthPx = viewport.gutterWidthPx,
+        viewportWidthPx = viewport.widthPx,
+        viewportHeightPx = viewport.heightPx,
+      ),
       generation = generation,
     )
   }
