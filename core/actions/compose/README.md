@@ -114,3 +114,17 @@ padding; they must not estimate from a title alone.
 Set `maximumVisibleTabs` to a bounded value (1–50) to move the remaining destinations into a dropdown overflow menu. The currently selected destination is retained in the tab row even when its original position is beyond the visible limit. Overflow rows preserve tree order, badge state, enabled state and disabled-ancestor propagation. The host receives the original resolved Action node when a destination is chosen.
 
 Use `FIXED` when the destination set is intentionally compact and `SCROLLABLE` when the tab row should retain all configured visible destinations. The overflow menu is a presentation affordance only; it does not register destinations or create a second navigation stack. The `menu.navigation.tabs` template is the canonical wrapper for this component.
+
+
+## Content-state templates: empty, loading, error, permission, offline and read-only
+
+`ActionContentStatePanel` is the shared renderer for semantic content states. The `ActionEmptyStateTemplate`, `ActionLoadingStateTemplate`, `ActionErrorStateTemplate`, `ActionPermissionStateTemplate`, `ActionOfflineStateTemplate` and `ActionReadOnlyStateTemplate` wrappers define the state-specific public API while sharing the same layout, state badge, progress treatment and action slots.
+
+- Container styles: `INLINE`, `CARD`, `OUTLINED_CARD`.
+- Loading progress: indeterminate or finite 0..1 progress, with `LINEAR`, `CIRCULAR`, `RING` and `DOTS` renderers.
+- Status feedback uses the shared semantic palette. Hosts can override success, warning, error, info and neutral colors and can provide a localized `stateLabel`.
+- Primary/secondary labels and callbacks are an atomic pair. A button cannot be rendered without its host callback.
+- Retry, permission request and edit-access request are intents only. The host owns permission APIs, network checks, retry policy, persistence and access-control decisions; the renderer never performs these side effects.
+- Optional leading/details/action slots allow host-specific illustrations, diagnostic details and secondary controls without coupling the shared component to an icon or business layer.
+
+The canonical template catalog entries are `view.empty.error`, `view.state.permission`, `view.state.offline` and `view.state.read-only`. The first covers EMPTY/LOADING/ERROR variants; the remaining entries give access/connectivity states explicit discoverable template identities.
