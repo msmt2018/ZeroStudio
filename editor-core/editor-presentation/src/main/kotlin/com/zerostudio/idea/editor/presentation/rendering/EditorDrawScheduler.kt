@@ -84,6 +84,22 @@ class EditorDrawScheduler(
     }
   }
 
+  /** Requests a continuation frame for deferred renderer work without dirtying the viewport. */
+  fun requestDeferredFrame(): Long {
+    var shouldRequest = false
+    val nextGeneration: Long
+    synchronized(lock) {
+      generation = Math.addExact(generation, 1L)
+      nextGeneration = generation
+      if (!frameRequested) {
+        frameRequested = true
+        shouldRequest = true
+      }
+    }
+    if (shouldRequest) dispatchFrameRequest(nextGeneration)
+    return nextGeneration
+  }
+
   /** Returns and clears the pending invalidation; null means there is no work. */
   fun consumePendingInvalidation(): EditorDrawInvalidation? = synchronized(lock) {
     if (!frameRequested) return@synchronized null

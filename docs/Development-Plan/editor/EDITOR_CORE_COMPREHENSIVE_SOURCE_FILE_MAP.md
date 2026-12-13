@@ -883,13 +883,19 @@ The following lists are generated from the recursive Git Tree for main `2e862a70
 
 #### A6.2 PR #633 pending-main source
 
-PR #633 branch `feat/editor-renderer-production` adds three production files and three JVM test files to the main baseline (HEAD changes as commits land):
+PR #633 branch `feat/editor-renderer-production` adds six production files and six JVM test files beyond the main baseline (HEAD changes as commits land):
 - `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorDrawFrameAssembler.kt`
 - `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorDrawFrameGenerationGate.kt`
+- `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorMinimapSampleProducer.kt`
+- `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorViewportFrameCoordinator.kt`
+- `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorFrameBudget.kt`
+- `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorRowCache.kt`
 - `editor-core/editor-presentation/src/test/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorDrawFrameAssemblerTest.kt`
 - `editor-core/editor-presentation/src/test/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorDrawFrameGenerationGateTest.kt`
-- `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorMinimapSampleProducer.kt`
 - `editor-core/editor-presentation/src/test/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorMinimapSampleProducerTest.kt`
+- `editor-core/editor-presentation/src/test/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorViewportFrameCoordinatorTest.kt`
+- `editor-core/editor-presentation/src/test/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorFrameBudgetTest.kt`
+- `editor-core/editor-presentation/src/test/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorRowCacheTest.kt`
 
 PR #633 also modifies `EditorLayoutContracts.kt`, `TextLayoutEngine.kt`, `EditorDrawModel.kt`, `EditorTextRenderer.kt`, `EditorDrawScheduler.kt`, `EditorMinimapModel.kt`, `EditorRendererCoreTest.kt` and both editor development documents. These changes are not main until the PR is merged.
 
@@ -1050,3 +1056,18 @@ The checked-in reference sources are implementation references, not a second run
 | `core/piecetable/.../pieceTreeTextBuffer.kt`, `pieceTreeSnapshot.kt`, `pieceTreeTextBufferBuilder.kt`, `textSlice.kt` | Piece Tree balancing/edit/snapshot/slice-backed history implementation reference | Piece Tree remains owned by `document-engine`; presentation reads only `DocumentSnapshot` and must never fork or copy the Piece Tree |
 
 The source map remains the current module/path authority. The reference tree is not included as a Gradle dependency and its Android View implementation is not copied wholesale into the Compose renderer.
+
+
+#### A6.7 Frame-budgeted row-recording cache — PR #633 pending main
+
+| Path | State | Production responsibility |
+|---|---|---|
+| `rendering/EditorFrameBudget.kt` | NEW / SOURCE | Monotonic nanosecond accounting for optional frame work; always admits the first work unit; exposes deferred-work state and requests a continuation frame without forcing a full viewport invalidation. |
+| `rendering/EditorRowCache.kt` | NEW / SOURCE | Compose-backend-neutral recording-handle cache with NEW/PLAIN/CURRENT/STALE_STYLES/STALE_TEXT states, RECORD/RECORD_STYLED/RESTYLE/NONE actions, Long zero-based row identity, farthest-offscreen reuse and edit-row rebasing. |
+| `rendering/EditorDrawScheduler.kt` | MODIFIED / SOURCE | Adds `requestDeferredFrame()`; continuation requests coalesce with pending invalidations and do not set `fullFrameDirty`. |
+| `rendering/EditorFrameBudgetTest.kt` | TEST / SOURCE | First-work guarantee, deadline accounting, reset, saturation, invalid inputs and deferred scheduler coalescing. |
+| `rendering/EditorRowCacheTest.kt` | TEST / SOURCE | State transitions, no-flicker style invalidation, urgent edit redraw, insertion/deletion row movement, offscreen reuse, owner isolation and viewport/capacity bounds. |
+
+Reference provenance: the state/action semantics and row movement strategy are adapted from `docs/Development-Plan/editor/core/editor/src/main/java/x/github/module/editor/render/RowCache.kt`; time-budget behavior is adapted from the adjacent `FrameBudget.kt`. The port intentionally changes 1-based Int rows to zero-based Long rows and keeps recording handles abstract: it has no Android `RenderNode`, View, Canvas, text buffer or snapshot dependency.
+
+Integration boundary: these files establish the budget and row-cache production primitives. `EditorSurfaceRenderer` does not yet own a recording backend or a visible-row recording traversal; that is the next renderer integration step. A host must call `EditorFrameBudget.scheduleDeferredFrame` after a frame that deferred optional work and must call `EditorRowCache.endFrame` only after the frame completes.
