@@ -164,7 +164,7 @@ fun ActionCommandDetails(
 
             Row(
                 modifier = Modifier.fillMaxWidth().semantics {
-                    stateDescription = execution.statusLabel ?: execution.status.defaultLabel()
+                    stateDescription = execution.statusLabel ?: execution.status.name
                 },
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
