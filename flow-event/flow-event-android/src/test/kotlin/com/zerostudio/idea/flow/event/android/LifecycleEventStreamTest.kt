@@ -6,8 +6,11 @@ import androidx.lifecycle.LifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -62,6 +65,33 @@ class LifecycleEventStreamTest {
     lifecycle.dispatch(Lifecycle.Event.ON_CREATE)
 
     assertEquals(1, signals.await().size)
+    assertEquals(0, lifecycle.observerCount)
+  }
+
+
+  @Test
+  fun collectorCancellationRemovesItsObserver() = runBlocking {
+    val lifecycle = TestLifecycle()
+    val collector = launch(start = CoroutineStart.UNDISPATCHED) {
+      lifecycle.asEventFlow().collect { }
+    }
+
+    assertEquals(1, lifecycle.observerCount)
+    collector.cancelAndJoin()
+
+    assertEquals(0, lifecycle.observerCount)
+  }
+
+  @Test
+  fun collectionAfterDestroyCompletesWithoutWaitingForAnUnreplayableCallback() = runBlocking {
+    val lifecycle = TestLifecycle()
+    lifecycle.dispatch(Lifecycle.Event.ON_DESTROY)
+
+    val signals = async(start = CoroutineStart.UNDISPATCHED) {
+      lifecycle.asEventFlow().toList()
+    }
+
+    assertEquals(emptyList<LifecycleSignal>(), signals.await())
     assertEquals(0, lifecycle.observerCount)
   }
 
