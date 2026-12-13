@@ -32,6 +32,19 @@ class EditorDomainEventContractTest {
     assertEquals(EditorTextEvent.EditOrigin.IME, event.origin)
   }
 
+  @Test
+  fun documentChangeDefensivelyCopiesCommittedRanges() {
+    val source = mutableListOf(range(0, 2))
+    val event = EditorDomainEvent.DocumentChanged(
+      documentId = documentId,
+      documentVersion = DocumentVersion(8),
+      changedRanges = source,
+    )
+    source.clear()
+    assertEquals(1, event.changedRanges.size)
+    assertEquals(2L, event.changedRanges.single().end.byteOffset)
+  }
+
   @Test(expected = IllegalArgumentException::class)
   fun textTransactionRejectsOverlappingRanges() {
     EditorTextEvent.TransactionCommitted(
