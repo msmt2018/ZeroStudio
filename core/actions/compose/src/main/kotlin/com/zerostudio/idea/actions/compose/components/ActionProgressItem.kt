@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -48,6 +49,8 @@ fun ActionProgressItem(
     feedbackColors: ActionFeedbackColors? = null,
     showPercentage: Boolean = true,
     indicatorSize: Dp = 24.dp,
+    onCancel: (() -> Unit)? = null,
+    cancelLabel: String = "Cancel",
 ) {
     val definition = node.definition
     val state = node.state
@@ -56,6 +59,7 @@ fun ActionProgressItem(
         "ActionProgressItem requires a loading or determinate progress state"
     }
     require(indicatorSize > 0.dp) { "Progress item indicator size must be positive" }
+    require(cancelLabel.isNotBlank()) { "Progress item cancel label cannot be blank" }
 
     val style = actionStyle(definition, surface)
     val enabled = ancestorsEnabled && state.isInteractable
@@ -66,7 +70,7 @@ fun ActionProgressItem(
 
     Surface(
         onClick = onClick,
-        enabled = enabled,
+        enabled = ancestorsEnabled && state.isInteractable,
         modifier = modifier
             .fillMaxWidth()
             .semantics {
@@ -107,6 +111,14 @@ fun ActionProgressItem(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
+                    }
+                }
+                if (onCancel != null && state.loading) {
+                    TextButton(
+                        onClick = onCancel,
+                        enabled = ancestorsEnabled && state.enabled,
+                    ) {
+                        Text(cancelLabel, style = MaterialTheme.typography.labelLarge)
                     }
                 }
                 if (compactIndicator) {
