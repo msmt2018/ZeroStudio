@@ -1,10 +1,12 @@
 package com.zerostudio.idea.actions.compose.components
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.Badge
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -15,12 +17,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.zerostudio.idea.actions.core.result.ActionMessage
 
 /**
  * One immutable notification projection. The stable [id] is supplied by the host and is used
- * exclusively for dismiss intents and Compose item identity; ActionMessage intentionally remains
+ * exclusively for dismiss intents and stable lazy-list item identity; ActionMessage remains
  * a domain result without UI-specific identity or timestamp fields.
  */
 data class ActionNotificationEntry(
@@ -49,7 +52,8 @@ enum class ActionNotificationCenterStyle {
  * The input order is preserved exactly; callers should supply newest-first or priority-first
  * ordering according to their product policy. This renderer does not sort, deduplicate, persist,
  * time out, mark notifications read, or remove entries. Dismiss and expand/collapse are explicit
- * host intents. The center only renders the bounded visible projection.
+ * host intents. The list is height-bounded and virtualized so expanding a large notification
+ * history does not compose every entry at once.
  */
 @Composable
 fun ActionNotificationCenter(
@@ -60,6 +64,7 @@ fun ActionNotificationCenter(
     style: ActionNotificationCenterStyle = ActionNotificationCenterStyle.STACKED,
     expanded: Boolean = false,
     maxVisibleItems: Int = 4,
+    maxHeight: Dp = 480.dp,
     showMoreLabel: (Int) -> String = { count -> "Show $count more" },
     showLessLabel: String = "Show less",
     dismissLabel: String = "Dismiss",
@@ -74,6 +79,7 @@ fun ActionNotificationCenter(
     require(showLessLabel.isNotBlank()) { "Notification center show-less label cannot be blank" }
     require(dismissLabel.isNotBlank()) { "Notification dismiss label cannot be blank" }
     require(maxVisibleItems in 1..100) { "maxVisibleItems must be within 1..100" }
+    require(maxHeight > 0.dp) { "Notification center maxHeight must be positive" }
     require(notifications.map(ActionNotificationEntry::id).distinct().size == notifications.size) {
         "Notification ids must be unique within a center snapshot"
     }
@@ -89,44 +95,52 @@ fun ActionNotificationCenter(
     val visible = if (expanded) notifications else notifications.take(maxVisibleItems)
     val unreadCount = notifications.count(ActionNotificationEntry::unread)
 
-    Column(
-        modifier = modifier,
+    LazyColumn(
+        modifier = modifier.heightIn(max = maxHeight),
         verticalArrangement = Arrangement.spacedBy(style.itemSpacing()),
     ) {
         if (title != null || unreadCount > 0) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                if (title != null) {
-                    Text(
-                        text = title,
-                        modifier = Modifier.weight(1f),
-                        style = MaterialTheme.typography.titleMedium,
-                    )
-                }
-                if (unreadCount > 0) {
-                    Badge(
-                        modifier = Modifier.semantics {
-                            contentDescription = "$unreadCount unread notifications"
-                        },
-                    ) {
-                        Text(if (unreadCount > 99) "99+" else unreadCount.toString())
+            item(key = "notification-center-header") {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (title != null) {
+                        Text(
+                            text = title,
+                            modifier = Modifier.weight(1f),
+                            style = MaterialTheme.typography.titleMedium,
+                        )
+                    }
+                    if (unreadCount > 0) {
+                        Badge(
+                            modifier = Modifier.semantics {
+                                contentDescription = "$unreadCount unread notifications"
+                            },
+                        ) {
+                            Text(if (unreadCount > 99) "99+" else unreadCount.toString())
+                        }
                     }
                 }
             }
         }
 
         if (visible.isEmpty()) {
-            emptyContent?.invoke() ?: Text(
-                text = emptyMessage,
-                modifier = Modifier.padding(vertical = 8.dp),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            item(key = "notification-center-empty") {
+                emptyContent?.invoke() ?: Text(
+                    text = emptyMessage,
+                    modifier = Modifier.padding(vertical = 8.dp),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         } else {
-            visible.forEachIndexed { index, notification ->
+            itemsIndexed(
+                items = visible,
+                key = { _, notification -> notification.id },
+                contentType = { _, _ -> "notification-message" },
+            ) { index, notification ->
                 ActionMessageCard(
                     message = notification.message,
                     title = notification.title,
@@ -143,11 +157,13 @@ fun ActionNotificationCenter(
         }
 
         if (hasOverflow) {
-            TextButton(
-                onClick = { onExpandedChange?.invoke(!expanded) },
-                modifier = Modifier.align(Alignment.End),
-            ) {
-                Text(if (expanded) showLessLabel else showMoreLabel(notifications.size - visible.size))
+            item(key = "notification-center-expansion") {
+                TextButton(
+                    onClick = { onExpandedChange?.invoke(!expanded) },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(if (expanded) showLessLabel else showMoreLabel(notifications.size - visible.size))
+                }
             }
         }
     }
