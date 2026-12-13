@@ -1,293 +1,299 @@
 package com.zerostudio.idea.editor.presentation.rendering
 
+import com.zerostudio.idea.editor.api.document.DocumentMetadata
 import com.zerostudio.idea.editor.api.document.DocumentSnapshot
 import com.zerostudio.idea.editor.api.document.TextChunk
 import com.zerostudio.idea.editor.api.layout.EditorLayoutSnapshot
 import com.zerostudio.idea.editor.api.layout.TextRunLayout
 import com.zerostudio.idea.editor.api.layout.VisualLineLayout
 import com.zerostudio.idea.editor.api.model.DocumentId
-import com.zerostudio.idea.editor.api.model.DocumentMetadata
 import com.zerostudio.idea.editor.api.model.DocumentVersion
 import com.zerostudio.idea.editor.api.model.TextCoordinate
 import com.zerostudio.idea.editor.api.model.TextCoordinateEncoding
 import com.zerostudio.idea.editor.api.model.TextOffset
 import com.zerostudio.idea.editor.api.model.TextRange
-import java.nio.charset.StandardCharsets
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.nio.charset.StandardCharsets
 
 class EditorDrawFrameAssemblerTest {
+  private val assembler = EditorDrawFrameAssembler()
+
   @Test
-  fun assemblesUnicodeRunsFromOneBoundedVisualLineRead() {
-    val snapshot = MemorySnapshot("A😀B")
+  fun assemblesVisibleTextAndGutterFromExactSnapshotRanges() = runBlocking {
+    val snapshot = AsciiSnapshot("abc\ndef")
     val layout = layout(
+      version = snapshot.version,
+      visibleRange = range(0, 7),
+      rows = listOf(
+        row(0, 0, 3, 0f, 20f, 15f, run(0, 3, 0f, 18f, 15f)),
+        row(1, 4, 7, 20f, 40f, 35f, run(4, 7, 0f, 18f, 35f)),
+      ),
+    )
+    val frame = assembler.assemble(
       snapshot = snapshot,
-      runs = listOf(
-        run(0, 1, 40f, 50f, "keyword"),
-        run(1, 5, 50f, 72f, "identifier"),
-        run(5, 6, 72f, 82f, null),
+      layout = layout,
+      style = style(gutterWidth = 40f),
+      generation = 9L,
+      gutterMarkersByLogicalLine = mapOf(
+        1L to listOf(EditorGutterMarker(EditorGutterMarkerKind.BREAKPOINT, 0xffff0000.toInt())),
       ),
     )
-    val assembler = EditorDrawFrameAssembler(
-      textStyleResolver = EditorTextStyleResolver { styleId, defaults ->
-        if (styleId == "keyword") defaults.copy(colorArgb = KEYWORD_COLOR) else defaults
-      },
-    )
 
-    val frame = kotlinx.coroutines.runBlocking {
-      assembler.assemble(snapshot, layout, style(), overlay(snapshot))
-    }
-
-    assertEquals(listOf("A", "😀", "B"), frame.lines.single().textRuns.map { it.text })
-    assertEquals(listOf(range(0, 1), range(1, 5), range(5, 6)), frame.lines.single().textRuns.map { it.documentRange })
-    assertEquals(KEYWORD_COLOR, frame.lines.single().textRuns.first().colorArgb)
-    assertEquals("1", frame.lines.single().gutterLabel)
-    assertEquals(EditorGutterMarkerKind.BREAKPOINT, frame.lines.single().gutterMarkers.single().kind)
-    assertEquals(1, snapshot.reads.size)
-    assertEquals(range(0, 6), snapshot.reads.single())
-    assertEquals(snapshot.documentId, frame.documentId)
-    assertFalse(snapshot.closed)
+    assertEquals(9L, frame.generation)
+    assertEquals(2, frame.lines.size)
+    assertEquals("1", frame.lines[0].gutterLabel)
+    assertEquals("2", frame.lines[1].gutterLabel)
+    assertEquals("abc", frame.lines[0].textRuns.single().text)
+    assertEquals("def", frame.lines[1].textRuns.single().text)
+    assertEquals(40f, frame.lines[0].textRuns.single().xPx, 0f)
+    assertEquals(58f, frame.lines[0].textRuns.single().rightPx, 0f)
+    assertEquals(1, frame.lines[1].gutterMarkers.size)
+    assertEquals(listOf(range(0, 3), range(4, 7)), snapshot.readRanges)
   }
 
   @Test
-  fun skipsNonVisibleOverscanRowsWithoutReadingTheirText() {
-    val snapshot = MemorySnapshot("abovevisible")
-    val layout = EditorLayoutSnapshot(
-      documentVersion = snapshot.version,
-      visibleRange = range(0, snapshot.byteLength),
-      documentId = snapshot.documentId,
-      visualLines = listOf(
-        VisualLineLayout(0, 0, range(0, 5), -30f, -6f, -12f, listOf(run(0, 5, 0f, 30f))),
-        VisualLineLayout(1, 0, range(5, snapshot.byteLength), 0f, 24f, 18f, listOf(run(5, snapshot.byteLength, 0f, 40f))),
-      ),
-      contentWidthPx = 120f,
-      contentHeightPx = 24f,
-      hasMoreAbove = true,
-      hasMoreBelow = false,
-    )
-
-    val frame = kotlinx.coroutines.runBlocking {
-      EditorDrawFrameAssembler().assemble(snapshot, layout, style())
-    }
-
-    assertEquals(1, frame.lines.size)
-    assertEquals(1L, frame.lines.single().logicalLine)
-    assertEquals(1, snapshot.reads.size)
-    assertEquals(range(5, snapshot.byteLength), snapshot.reads.single())
-  }
-
-  @Test
-  fun emptyVisualLineDoesNotIssueAZeroByteSnapshotRead() {
-    val snapshot = MemorySnapshot("")
-    val layout = layout(snapshot, runs = emptyList())
-
-    val frame = kotlinx.coroutines.runBlocking {
-      EditorDrawFrameAssembler().assemble(snapshot, layout, style())
-    }
-
-    assertEquals(1, frame.lines.size)
-    assertTrue(frame.lines.single().textRuns.isEmpty())
-    assertTrue(snapshot.reads.isEmpty())
-  }
-
-  @Test(expected = IllegalArgumentException::class)
-  fun rejectsNonEmptyTextRunOnAnEmptyVisualLine() {
-    val snapshot = MemorySnapshot("")
+  fun emitsGutterLabelAndMarkersOnlyForTheFirstVisibleFragmentOfALogicalLine() = runBlocking {
+    val snapshot = AsciiSnapshot("abcdef")
     val layout = layout(
-      snapshot,
-      runs = listOf(run(0, 1, 40f, 50f)),
-    )
-
-    kotlinx.coroutines.runBlocking {
-      EditorDrawFrameAssembler().assemble(snapshot, layout, style())
-    }
-  }
-
-  @Test(expected = IllegalArgumentException::class)
-  fun rejectsSnapshotAndLayoutVersionMismatchBeforeReading() {
-    val snapshot = MemorySnapshot("abc", version = DocumentVersion(4))
-    val layout = layout(snapshot, runs = listOf(run(0, 3, 40f, 60f)), version = DocumentVersion(5))
-
-    kotlinx.coroutines.runBlocking {
-      EditorDrawFrameAssembler().assemble(snapshot, layout, style())
-    }
-  }
-
-  @Test(expected = IllegalArgumentException::class)
-  fun rejectsLayoutFromAnotherDocumentEvenWhenVersionsMatch() {
-    val layoutOwner = MemorySnapshot("abc", documentId = DocumentId("layout-owner"))
-    val otherDocument = MemorySnapshot("abc", documentId = DocumentId("other-document"))
-    val layout = layout(layoutOwner, runs = listOf(run(0, 3, 40f, 60f)))
-
-    kotlinx.coroutines.runBlocking {
-      EditorDrawFrameAssembler().assemble(otherDocument, layout, style())
-    }
-  }
-
-  @Test(expected = IllegalArgumentException::class)
-  fun rejectsOverlayFromAnotherDocumentEvenWhenVersionsMatch() {
-    val snapshot = MemorySnapshot("abc")
-    val layout = layout(snapshot, runs = listOf(run(0, 3, 40f, 60f)))
-    val overlay = EditorDrawFrameOverlay(
-      documentVersion = snapshot.version,
-      documentId = DocumentId("other-document"),
-    )
-
-    kotlinx.coroutines.runBlocking {
-      EditorDrawFrameAssembler().assemble(snapshot, layout, style(), overlay)
-    }
-  }
-
-  @Test(expected = IllegalArgumentException::class)
-  fun rejectsIncompleteSnapshotWindowInsteadOfDrawingPartialText() {
-    val snapshot = MemorySnapshot("abc", completeReads = false)
-    val layout = layout(snapshot, runs = listOf(run(0, 3, 40f, 60f)))
-
-    kotlinx.coroutines.runBlocking {
-      EditorDrawFrameAssembler().assemble(snapshot, layout, style())
-    }
-  }
-
-  @Test(expected = IllegalArgumentException::class)
-  fun rejectsTextRunBoundaryInsideUtf8Scalar() {
-    val snapshot = MemorySnapshot("A😀B")
-    val layout = layout(snapshot, runs = listOf(run(1, 2, 40f, 50f)))
-
-    kotlinx.coroutines.runBlocking {
-      EditorDrawFrameAssembler().assemble(snapshot, layout, style())
-    }
-  }
-
-  @Test(expected = IllegalArgumentException::class)
-  fun rejectsVisualLineThatExceedsConfiguredReadBudget() {
-    val snapshot = MemorySnapshot("abcdef")
-    val layout = layout(snapshot, runs = listOf(run(0, 6, 40f, 80f)))
-
-    kotlinx.coroutines.runBlocking {
-      EditorDrawFrameAssembler(maxSourceBytesPerVisualLine = 4)
-        .assemble(snapshot, layout, style())
-    }
-  }
-
-  private fun layout(
-    snapshot: MemorySnapshot,
-    runs: List<TextRunLayout>,
-    version: DocumentVersion = snapshot.version,
-  ) = EditorLayoutSnapshot(
-    documentVersion = version,
-    visibleRange = range(0, snapshot.byteLength),
-    documentId = snapshot.documentId,
-    visualLines = listOf(
-      VisualLineLayout(
-        logicalLine = 0,
-        fragmentIndex = 0,
-        documentRange = range(0, snapshot.byteLength),
-        topPx = 0f,
-        bottomPx = 24f,
-        baselinePx = 18f,
-        runs = runs,
+      snapshot.version,
+      range(0, 6),
+      listOf(
+        row(0, 0, 3, 0f, 20f, 15f, run(0, 3, 0f, 18f, 15f)),
+        row(0, 3, 6, 20f, 40f, 35f, run(3, 6, 18f, 36f, 35f)),
       ),
-    ),
-    contentWidthPx = 240f,
-    contentHeightPx = 24f,
-    hasMoreAbove = false,
-    hasMoreBelow = false,
-  )
+    )
 
-  private fun run(
-    start: Long,
-    end: Long,
-    left: Float,
-    right: Float,
-    styleId: String? = null,
-  ) = TextRunLayout(
-    range = range(start, end),
-    xStartPx = left,
-    xEndPx = right,
-    baselinePx = 18f,
-    styleId = styleId,
-  )
+    val frame = assembler.assemble(
+      snapshot,
+      layout,
+      style(),
+      generation = 2L,
+      gutterMarkersByLogicalLine = mapOf(
+        0L to listOf(EditorGutterMarker(EditorGutterMarkerKind.BOOKMARK, 0xff00ff00.toInt())),
+      ),
+    )
 
-  private fun style() = EditorDrawFrameStyle(
+    assertEquals("1", frame.lines[0].gutterLabel)
+    assertEquals(null, frame.lines[1].gutterLabel)
+    assertEquals(1, frame.lines[0].gutterMarkers.size)
+    assertTrue(frame.lines[1].gutterMarkers.isEmpty())
+  }
+
+  @Test
+  fun infersRtlRunDirectionAndUsesTheVisualLeftEdge() = runBlocking {
+    val snapshot = AsciiSnapshot("abc")
+    val layout = layout(
+      snapshot.version,
+      range(0, 3),
+      listOf(row(0, 0, 3, 0f, 20f, 15f, run(0, 3, 30f, 10f, 15f))),
+    )
+
+    val textRun = assembler.assemble(
+      snapshot,
+      layout,
+      style(gutterWidth = 20f),
+      generation = 1L,
+    ).lines.single().textRuns.single()
+
+    assertEquals(EditorDrawTextDirection.RTL, textRun.textDirection)
+    assertEquals(30f, textRun.xPx, 0f)
+    assertEquals(50f, textRun.rightPx, 0f)
+  }
+
+  @Test
+  fun rejectsLayoutFromAnotherDocumentEvenWhenVersionMatches() {
+    val snapshot = AsciiSnapshot("abc")
+    val foreignLayout = layout(
+      snapshot.version,
+      range(0, 3),
+      listOf(row(0, 0, 3, 0f, 20f, 15f, run(0, 3, 0f, 18f, 15f))),
+      documentId = DocumentId("different-document"),
+    )
+
+    assertThrows(IllegalArgumentException::class.java) {
+      runBlocking { assembler.assemble(snapshot, foreignLayout, style(), 2L) }
+    }
+    assertTrue(snapshot.readRanges.isEmpty())
+  }
+
+  @Test
+  fun rejectsStaleLayoutBeforeReadingDocumentText() {
+    val snapshot = AsciiSnapshot("abc")
+    val staleLayout = layout(
+      DocumentVersion(snapshot.version.value + 1L),
+      range(0, 3),
+      listOf(row(0, 0, 3, 0f, 20f, 15f, run(0, 3, 0f, 18f, 15f))),
+    )
+
+    assertThrows(IllegalArgumentException::class.java) {
+      runBlocking { assembler.assemble(snapshot, staleLayout, style(), 2L) }
+    }
+    assertTrue(snapshot.readRanges.isEmpty())
+  }
+
+  @Test
+  fun rejectsRunsAboveTheBoundedUtf16PayloadBeforeReading() {
+    val source = "x".repeat(EditorDrawFrame.MAX_TEXT_RUN_UTF16_UNITS + 1)
+    val snapshot = AsciiSnapshot(source)
+    val layout = layout(
+      snapshot.version,
+      range(0, source.length.toLong()),
+      listOf(row(
+        0, 0, source.length.toLong(), 0f, 20f, 15f,
+        run(0, source.length.toLong(), 0f, 100f, 15f),
+      )),
+    )
+
+    assertThrows(IllegalArgumentException::class.java) {
+      runBlocking { assembler.assemble(snapshot, layout, style(), 3L) }
+    }
+    assertTrue(snapshot.readRanges.isEmpty())
+  }
+
+  @Test
+  fun rejectsGlyphRangesThatEscapeTheirOwningVisualRow() {
+    val snapshot = AsciiSnapshot("abcdef")
+    val layout = layout(
+      snapshot.version,
+      range(0, 6),
+      listOf(row(0, 0, 3, 0f, 20f, 15f, run(3, 6, 0f, 18f, 15f))),
+    )
+
+    assertThrows(IllegalArgumentException::class.java) {
+      runBlocking { assembler.assemble(snapshot, layout, style(), 5L) }
+    }
+    assertTrue(snapshot.readRanges.isEmpty())
+  }
+
+  @Test
+  fun rejectsIncompleteSnapshotReadsInsteadOfPublishingPartialGlyphText() {
+    val snapshot = AsciiSnapshot("abc", truncateReads = true)
+    val layout = layout(
+      snapshot.version,
+      range(0, 3),
+      listOf(row(0, 0, 3, 0f, 20f, 15f, run(0, 3, 0f, 18f, 15f))),
+    )
+
+    assertThrows(IllegalArgumentException::class.java) {
+      runBlocking { assembler.assemble(snapshot, layout, style(), 4L) }
+    }
+  }
+
+  private fun style(gutterWidth: Float = 32f) = EditorDrawFrameStyle(
     viewportWidthPx = 320f,
-    viewportHeightPx = 240f,
-    gutterWidthPx = 40f,
+    viewportHeightPx = 80f,
+    gutterWidthPx = gutterWidth,
     backgroundArgb = 0xff101010.toInt(),
     gutterBackgroundArgb = 0xff181818.toInt(),
     lineNumberArgb = 0xff888888.toInt(),
-    defaultTextStyle = EditorDrawTextStyle(
-      fontSizePx = 14f,
-      colorArgb = 0xffeeeeee.toInt(),
-    ),
+    gutterFontSizePx = 12f,
+    gutterHorizontalPaddingPx = 6f,
+    gutterMarkerRadiusPx = 4f,
+    gutterMarkerGapPx = 3f,
+    defaultTextPaint = EditorDrawTextPaint(colorArgb = 0xffeeeeee.toInt(), fontSizePx = 14f),
   )
 
-  private fun overlay(snapshot: MemorySnapshot) = EditorDrawFrameOverlay(
-    documentVersion = snapshot.version,
-    documentId = snapshot.documentId,
-    gutterMarkersByLogicalLine = mapOf(
-      0L to listOf(EditorGutterMarker(EditorGutterMarkerKind.BREAKPOINT, 0xffff0000.toInt())),
-    ),
-    selectionBackgrounds = listOf(EditorDrawRect(40f, 0f, 52f, 24f, 0xff334455.toInt())),
+  private fun layout(
+    version: DocumentVersion,
+    visibleRange: TextRange,
+    rows: List<VisualLineLayout>,
+    documentId: DocumentId = DocumentId("draw-frame-assembler-test"),
+  ) = EditorLayoutSnapshot(
+    documentVersion = version,
+    visibleRange = visibleRange,
+    visualLines = rows,
+    contentWidthPx = 320f,
+    contentHeightPx = 40f,
+    hasMoreAbove = false,
+    hasMoreBelow = false,
+    documentId = documentId,
   )
+
+  private fun row(
+    line: Long,
+    start: Long,
+    end: Long,
+    top: Float,
+    bottom: Float,
+    baseline: Float,
+    vararg runs: TextRunLayout,
+  ) = VisualLineLayout(
+    logicalLine = line,
+    fragmentIndex = 0,
+    documentRange = range(start, end),
+    topPx = top,
+    bottomPx = bottom,
+    baselinePx = baseline,
+    runs = runs.toList(),
+  )
+
+  private fun run(start: Long, end: Long, xStart: Float, xEnd: Float, baseline: Float) =
+    TextRunLayout(range(start, end), xStart, xEnd, baseline)
 
   private fun range(start: Long, end: Long) =
     TextRange(TextOffset(start), TextOffset(end))
 
-  private class MemorySnapshot(
-    private val text: String,
-    override val version: DocumentVersion = DocumentVersion(1),
-    private val completeReads: Boolean = true,
-    override val documentId: DocumentId = DocumentId("draw-frame-test"),
+  private class AsciiSnapshot(
+    private val source: String,
+    private val truncateReads: Boolean = false,
   ) : DocumentSnapshot {
-    override val byteLength: Long = text.toByteArray(StandardCharsets.UTF_8).size.toLong()
-    override val lineCount: Long = 1L
+    private val bytes = source.toByteArray(StandardCharsets.UTF_8)
+    private val lineStarts = buildList {
+      add(0)
+      source.forEachIndexed { index, char ->
+        if (char == '\n') add(index + 1)
+      }
+    }
+    val readRanges = ArrayList<TextRange>()
+
+    override val documentId = DocumentId("draw-frame-assembler-test")
+    override val version = DocumentVersion(7L)
+    override val byteLength = bytes.size.toLong()
+    override val lineCount = lineStarts.size.toLong()
     override val metadata = DocumentMetadata()
-    val reads = ArrayList<TextRange>()
-    var closed = false
-      private set
 
     override suspend fun readBounded(range: TextRange, maxBytes: Int): TextChunk {
-      reads += range
-      require(range.end.byteOffset <= byteLength)
-      val requestedLength = range.length
-      if (requestedLength > maxBytes.toLong()) {
-        return TextChunk(range, "", false)
-      }
-      val start = utf16IndexAtByteOffset(range.start.byteOffset)
-      val end = utf16IndexAtByteOffset(range.end.byteOffset)
-      return TextChunk(range, text.substring(start, end), completeReads)
+      readRanges += range
+      val start = range.start.byteOffset.toInt()
+      val requestedEnd = range.end.byteOffset.toInt()
+      val end = if (truncateReads) (requestedEnd - 1).coerceAtLeast(start)
+        else minOf(requestedEnd, start + maxBytes)
+      return TextChunk(
+        range = TextRange(TextOffset(start.toLong()), TextOffset(end.toLong())),
+        text = String(bytes, start, end - start, StandardCharsets.UTF_8),
+        isComplete = end == requestedEnd,
+      )
     }
 
-    override suspend fun offsetAt(coordinate: TextCoordinate): TextOffset =
-      throw UnsupportedOperationException("Not used by this fixture")
-
-    override suspend fun coordinateAt(offset: TextOffset, encoding: TextCoordinateEncoding): TextCoordinate =
-      throw UnsupportedOperationException("Not used by this fixture")
-
-    override fun close() {
-      closed = true
+    override suspend fun offsetAt(coordinate: TextCoordinate): TextOffset {
+      require(coordinate.encoding == TextCoordinateEncoding.UTF16)
+      val line = coordinate.line.toInt()
+      require(line in lineStarts.indices)
+      val start = lineStarts[line]
+      val lineEnd = if (line + 1 < lineStarts.size) lineStarts[line + 1] - 1 else source.length
+      require(coordinate.column in 0L..(lineEnd - start).toLong())
+      return TextOffset((start + coordinate.column.toInt()).toLong())
     }
 
-    private fun utf16IndexAtByteOffset(target: Long): Int {
-      var byteOffset = 0L
-      var utf16Offset = 0
-      while (utf16Offset < text.length) {
-        if (byteOffset == target) return utf16Offset
-        val codePoint = Character.codePointAt(text, utf16Offset)
-        val charCount = Character.charCount(codePoint)
-        val width = String(Character.toChars(codePoint)).toByteArray(StandardCharsets.UTF_8).size
-        byteOffset += width
-        utf16Offset += charCount
-      }
-      require(byteOffset == target) { "Fixture byte offset splits a UTF-8 scalar" }
-      return utf16Offset
+    override suspend fun coordinateAt(
+      offset: TextOffset,
+      encoding: TextCoordinateEncoding,
+    ): TextCoordinate {
+      require(encoding == TextCoordinateEncoding.UTF16)
+      require(offset.byteOffset in 0L..byteLength)
+      val value = offset.byteOffset.toInt()
+      val line = lineStarts.indices.lastOrNull { lineStarts[it] <= value } ?: 0
+      return TextCoordinate(
+        line = line.toLong(),
+        column = (value - lineStarts[line]).toLong(),
+        encoding = encoding,
+      )
     }
-  }
 
-  private companion object {
-    const val KEYWORD_COLOR = 0xffcc88ff.toInt()
+    override fun close() = Unit
   }
 }

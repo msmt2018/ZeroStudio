@@ -70,7 +70,7 @@ data class EditorLayoutSnapshot(
   val contentHeightPx: Float,
   val hasMoreAbove: Boolean,
   val hasMoreBelow: Boolean,
-  /** Exact document identity; null is reserved for legacy/manual unbound snapshots. */
+  /** Identity of the document whose snapshot produced this layout; null only for legacy/manual layouts. */
   val documentId: DocumentId? = null,
 )
 

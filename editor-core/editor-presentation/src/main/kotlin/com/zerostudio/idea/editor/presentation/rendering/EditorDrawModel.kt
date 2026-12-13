@@ -140,6 +140,9 @@ class EditorDrawFrame(
   }
 }
 
+/** Resolved paragraph direction for an isolated visible glyph run. */
+enum class EditorDrawTextDirection { LTR, RTL }
+
 /** A single positioned text segment; shaping is performed by the Compose text renderer. */
 data class EditorDrawTextRun(
   val text: String,
@@ -151,6 +154,7 @@ data class EditorDrawTextRun(
   val colorArgb: Int,
   val fontWeight: Int = 400,
   val letterSpacingPx: Float = 0f,
+  val textDirection: EditorDrawTextDirection = EditorDrawTextDirection.LTR,
 ) {
   init {
     require(text.length <= EditorDrawFrame.MAX_TEXT_RUN_UTF16_UNITS) {
