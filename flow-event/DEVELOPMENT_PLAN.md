@@ -901,3 +901,35 @@ Core 子树精确包含 43 个生产 Kotlin 文件、20 个测试 Kotlin 文件�
 - PR 合并后以最新 main 为基线创建下一阶段分支，避免多个长期分支产生不必要冲突。
 - P0 审计 PR 只提交审计文档、计划状态和必要的审计脚本；不提前修改旧业务调用点。
 - 旧 EventBus 只有在所有生产者/订阅者迁移、生成索引移除、全仓零引用且构建测试通过后才删除。
+
+
+## 15. 2026-12-13 Editor / Android / File event extension status
+
+The editor-specific increment adds typed domain payloads and Android lifecycle integration without changing Flow Event Core delivery ownership.
+
+### 15.1 Added editor-domain contracts
+
+- `EditorTextEvent.TransactionCommitted`: committed transaction metadata, stable transaction ID, document ID/version, canonical UTF-8 changed ranges, edit counts/byte deltas and origin. No text payload. Producers must publish after commit and after transaction-lock release.
+- `EditorFileEvent.ResourceChanged`: provider/resource URI change fact with optional document/version and provider revision.
+- `EditorFileEvent.OperationCompleted`: terminal copy/move/create/delete/rename/import/export/refresh result with bounded affected URI list and explicit failure code for failed/cancelled operations.
+- `AndroidHostLifecycleChanged`: opaque host ID plus lifecycle transition. It does not retain Android UI objects.
+
+These types are delivered through the existing editor-domain topic. `EditorEventHub.DOMAIN_TOPIC` schema version is advanced to 2. Scope helpers now include workspace, opaque file identity and host partitions in addition to document/application scopes.
+
+### 15.2 Android adapter status
+
+`editor-core/editor-runtime/event/AndroidEditorLifecycleEvents.kt` adds:
+- LifecycleEventObserver mapping of ON_CREATE/START/RESUME/PAUSE/STOP/DESTROY.
+- Non-blocking `tryPublish` with an explicit callback for the actual DeliveryResult; the adapter does not claim that admission equals consumer acknowledgement.
+- `subscribeWhileStarted`, which uses repeatOnLifecycle and joins the managed SubscriptionHandle on cancellation.
+- Lifecycle runtime KTX dependency through the version catalog.
+
+This is an editor-host adapter, not yet the planned generic `:flow-event:flow-event-android` module. The dedicated module remains a future P2/P3 item for generic Lifecycle, Compose and Android callback bridges. Application-wide Android event domains (connectivity, permissions, activity/process lifecycle, intents, storage/media and service state) remain unimplemented and must be added only with concrete producers and consumers.
+
+### 15.3 File and text producer status
+
+The event contracts exist; source producers are not yet wired. Document transaction publication must use the authoritative transaction result and occur after lock release. File events must originate from actual provider/watch/operation outcomes, not from UI button clicks or operation requests. High-rate cursor/selection/viewport remain state/conflation streams rather than discrete event floods.
+
+### 15.4 Validation
+
+New event contract tests are source only. The current mainline Flow Event Core compile failure (duplicate EventId/EventSequence and unresolved onAwait, as recorded in the mainline audit) remains a hard validation blocker. No test or build success is claimed for this increment.
