@@ -87,19 +87,44 @@ public class BackpressureLifecycleBenchmarkSupport {
       }
       expectedReceiptCount = admittedEventCount + 1
 
-      // UNDISPATCHED guarantees the publisher reaches the actual suspended publish path before
-      // setup returns; the lock-contention probe below verifies that state instead of sleeping.
+      // UNDISPATCHED starts the publisher on this thread until its first suspension. The
+      // bounded probe loop then observes the actual mutex ownership without assuming that
+      // dispatcher scheduling and SharedFlow admission become visible in the same instruction.
       blockedPublisherJob = scope.launch(start = CoroutineStart.UNDISPATCHED) {
         blockedPublisherResult.complete(publish(nextEventId))
       }
-      check(
-        bus.tryPublish(
-          topic,
-          BackpressureEvent(PROBE_EVENT_ID),
-          EventMetadata(source = SOURCE, scopeId = scopeId),
-        ) == DeliveryResult.Rejected(RejectionReason.PUBLISH_IN_PROGRESS),
-      ) {
-        "Expected the third publisher to own the partition publish mutex while backpressured"
+
+      var probeEventId = PROBE_EVENT_ID
+      withTimeout(SETUP_TIMEOUT_MILLIS) {
+        while (true) {
+          when (
+            val probe = bus.tryPublish(
+              topic,
+              BackpressureEvent(probeEventId),
+              EventMetadata(source = SOURCE, scopeId = scopeId),
+            )
+          ) {
+            is DeliveryResult.Accepted -> {
+              check(probe.subscriberCount == 1) {
+                "Backpressure probe reached an unexpected subscriber count: $probe"
+              }
+              // A probe accepted before the blocked publisher acquires the mutex is a real
+              // admitted event and must be included in the receipt-drain assertion.
+              expectedReceiptCount++
+              probeEventId--
+            }
+            DeliveryResult.Rejected(RejectionReason.PUBLISH_IN_PROGRESS) -> break
+            DeliveryResult.Rejected(RejectionReason.BUFFER_FULL) -> yield()
+            else -> error(
+              "Expected a probe admission, bounded-buffer rejection, or publisher contention; " +
+                "received $probe",
+            )
+          }
+        }
+      }
+
+      check(blockedPublisherJob.isActive && !blockedPublisherResult.isCompleted) {
+        "The publisher must remain suspended after the partition contention probe"
       }
     }
   }
