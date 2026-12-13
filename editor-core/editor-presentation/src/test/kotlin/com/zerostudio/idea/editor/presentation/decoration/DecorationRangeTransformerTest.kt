@@ -19,7 +19,7 @@ class DecorationRangeTransformerTest {
     EditorDecoration("touched", DecorationKind.SEMANTIC, range(8, 12), DocumentVersion(1)),
   ))
 
-  @Test fun shiftsOnlyDecorationsAfterCommittedEditsAndDropsTouchedRanges() {
+  @Test fun shiftsOnlyDecorationsAfterCommittedInsertAndDropsTouchedRanges() {
     val edits = DecorationEditBatch(id, DocumentVersion(1), DocumentVersion(2),
       listOf(DecorationEditMapping(range(10, 12), range(10, 15))))
     val result = DecorationRangeTransformer().transform(batch(), edits)!!
@@ -27,6 +27,13 @@ class DecorationRangeTransformerTest {
     assertEquals(range(23, 28), result.decorations.first { it.id == "after" }.range)
     assertEquals(setOf("before", "after"), result.decorations.map { it.id }.toSet())
     assertEquals(DocumentVersion(2), result.documentVersion)
+  }
+
+  @Test fun shiftsLaterDecorationsBackwardAfterDeletion() {
+    val edits = DecorationEditBatch(id, DocumentVersion(1), DocumentVersion(2),
+      listOf(DecorationEditMapping(range(10, 15), range(10, 12))))
+    val result = DecorationRangeTransformer().transform(batch(), edits)!!
+    assertEquals(range(17, 22), result.decorations.first { it.id == "after" }.range)
   }
 
   @Test fun invalidatesPartialShardWhenEditTouchesItsComputedScope() {
