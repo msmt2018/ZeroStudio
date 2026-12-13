@@ -22,7 +22,7 @@
 
 # ZeroStudio Flow Event — 全场景开发计划与源码地图
 
-> 状态：P1 Core 基础实现已合入 main，PR #631 当前 head 的 Core test/check 已通过；P1 scoped fan-out 关闭竞态、并发、压力与性能验收仍未全部关闭。P0 旧事件系统审计未关闭；P2 Contracts、P3 Runtime、P4 Android、P5 Editor 尚未进入生产 API 实现阶段。
+> 当前状态（2026-12-14）：PR #631 已合入 main；单一持续开发 PR 为 #636，分支 `fix/flow-event-core-compilation`。Core 基础 API 与既有基础验证已完成，但当前 PR 的 publisher lease、scope-index、取消/关闭竞态及新增测试尚无 exact-head CI 结果；JMH/heap-retention 原始测量未完成，P1 Core 尚未 ACCEPTED。P0 旧 EventBus exhaustive audit 仍未关闭；Contracts/Runtime/Android/Editor 生产 API 尚未开始，按计划不得提前进入下一模块。
 > 核对基线：2026-12-12，main HEAD `c37d5a7af99b0a9f47a031bb46d8914cd07b8c2e`。Flow Event 源码、Gradle 配置和代码搜索在前一 main HEAD `170c0cd5bfb203c3b1b6d94b75452a0d60ba0da7` 核验；其后 main 仅新增 Editor 源码地图文档提交，未改变本次核对的 Flow Event 源码/配置。
 > 最新主线核对：PR #620 于 `11438aaac1497f63c52409a4dac027c45144ad9e` 合入 P1 Core；PR #597 随后合并的额外差异仅为 `settings.gradle.kts` 再次 include `:flow-event:flow-event-core`，当前文件存在重复声明。Flow Event Core Verification #308 在编译阶段失败，main push run #309 被取消；当前没有可确认通过的 mainline Core 验证。
 > 目标：为 ZeroStudio 建立统一、强类型、可组合、可观测、可测试的 Kotlin Flow 事件基础设施，覆盖 IDE 当前业务与未来扩展场景。
