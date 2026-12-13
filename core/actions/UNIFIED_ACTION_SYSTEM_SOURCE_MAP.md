@@ -1015,3 +1015,21 @@ CI diagnosis: Actions Core Validation #618 isolated Core JVM verification succee
 - `NestedMenu` 与 `ActionDropdownMenu` 统一复用 `ActionSubmenuItem`；最大深度由 `enabledOverride` 映射为 disabled semantics，菜单路径和 Back/Escape 仍由 NestedMenu 管理。
 - 新增相应 cancellation test，并补齐 NestedMenu 对 ActionSubmenuItem 的显式 import。
 - 最新 HEAD Actions Core Validation 需要在上述所有代码和文档提交后重新完成；历史 run 不能作为当前 HEAD 的编译证据。
+
+
+## 1.21 Command Palette template entry point and badge API correction（PR #632，2026-12-13）
+
+| 文件 | 职责 | 状态 |
+|---|---|---|
+| `compose/.../components/ActionBadge.kt` | 修复 Material3 Badge 默认 content color API：使用 `MaterialTheme.colorScheme.onErrorContainer`，状态覆盖仍使用共享语义色 | 已提交；新 HEAD CI 待复验 |
+| `compose/.../components/ActionCommandPalette.kt` | 增加可本地化 search/clear/empty 文案、Host Header/Footer slots；限制结果数 1–5,000；保留 immutable snapshot 搜索和 COMMAND_PALETTE surface 过滤 | 已修改；CI 待验证 |
+| `compose/.../templates/menu/CommandPaletteTemplate.kt` | 新增 canonical `menu.command.palette` 生产模板入口，委托既有 renderer，不创建第二套 Action Tree/dispatch | 新增；CI 待验证 |
+| `compose/src/androidTest/.../ActionCommandPaletteTest.kt` | 将搜索测试改为通过模板入口执行，并验证宿主注入的本地化搜索标签 | 已修改；CI 待验证 |
+| `compose/.../catalog/ActionTemplateCatalog.kt` | 为 `menu.command.palette` 登记组件源文件、模板入口和专用 instrumentation source | 已修改 |
+| `compose/src/androidTest/.../catalog/ActionTemplateCatalogTest.kt` | 校验 Command Palette 模板状态、源码路径、测试路径、surface 与累计数量 | 已修改；CI 待验证 |
+| `compose/README.md` | 记录模板入口、结果上限、Host 文案/slot 和执行责任边界 | 已更新 |
+| `UNIFIED_ACTION_SYSTEM_ROADMAP.md` | 记录本批完成内容、验证边界与未完成的键盘/分组/无障碍工作 | 已更新 |
+
+**目录累计：** 41 项，22 implemented / 19 planned。此处 IMPLEMENTED / TEST_SOURCE_PRESENT 仅说明生产入口和测试源码路径存在；不等同于 CI_VERIFIED、设备执行或 Phase 7 验收。
+
+**剩余 Palette 验收项：** 分组标题、方向键/Enter/Escape 键盘导航、快捷键呈现、焦点恢复、RTL、TalkBack、fontScale 与窗口尺寸变化。Phase 8/9 继续冻结。
