@@ -2,7 +2,7 @@
 
 # ZeroStudio Flow Event — 全场景开发计划与源码地图
 
-> 状态：P1 Core 源码已合入 main，但编译验收仍阻塞；Editor-domain adapter 已存在于 `:editor-core:editor-runtime`，真实 document/session producer 尚未接线。P0 旧事件系统审计未关闭，P2 Contracts、Android 与通用 Runtime 模块未落地。
+> 状态：P1 Core 源码已合入 main，但编译验收仍阻塞；Editor-domain adapter 已存在于 `:editor-core:editor-runtime`，真实 document/session producer 尚未接线。P0 旧事件系统审计未关闭，P2 Contracts 与通用 Runtime 模块未落地；Android lifecycle adapter module 已在当前开发分支落地，尚待精确提交构建验证。
 > 核对基线：2026-12-12，main HEAD `5f7c27b1cac06b3b918391f276a6c170f7d429f4`；Flow/Event/Editor 生产源码基线 `8a6ef752b95da1387a72390a54809f9dbc2ef4b5`，之后仅文档变更。
 > 主线状态：PR #620 合入 P1 Core，PR #621 文档复核已合并。历史 Core Verification #308 编译失败、#309 被取消；当前 main 精确 HEAD 的 Core #322 与 Editor Core/Flow Event #846 均失败于 Core 编译，APK #3352 正在运行，尚无成功验证结论。
 > 目标：为 ZeroStudio 建立统一、强类型、可组合、可观测、可测试的 Kotlin Flow 事件基础设施，覆盖 IDE 当前业务与未来扩展场景。
@@ -924,7 +924,14 @@ These types are delivered through the existing editor-domain topic. `EditorEvent
 - `subscribeWhileStarted`, which uses repeatOnLifecycle and joins the managed SubscriptionHandle on cancellation.
 - Lifecycle runtime KTX dependency through the version catalog.
 
-This is an editor-host adapter, not yet the planned generic `:flow-event:flow-event-android` module. The dedicated module remains a future P2/P3 item for generic Lifecycle, Compose and Android callback bridges. Application-wide Android event domains (connectivity, permissions, activity/process lifecycle, intents, storage/media and service state) remain unimplemented and must be added only with concrete producers and consumers.
+The generic `:flow-event:flow-event-android` module is now present on the active development branch. It provides:
+- `Lifecycle.asEventFlow()`: a cold callback Flow with one observer per collector, bounded callbackFlow buffering, ON_ANY filtering, ON_DESTROY completion and guaranteed observer removal on cancellation.
+- `EventSubscriber.subscribeWhileAtLeast()`: lifecycle-state-scoped managed subscriptions using the core `subscribeIn` contract; each inactive transition cancels and joins the subscription before releasing the lifecycle block.
+- Lifecycle stream contract tests for registration, event ordering, destroy completion and observer teardown.
+
+The editor-host adapter remains in `:editor-core:editor-runtime` because it publishes editor-specific host facts to the editor topic. The generic module contains no second bus and no editor business types. It is included in `settings.gradle.kts` and exports only the Flow Event Core, AndroidX Lifecycle and Coroutines APIs required by its public surface. Compose UI state collection should continue to use AndroidX Lifecycle Compose APIs rather than adding a competing state bridge here.
+
+Application-wide Android event domains (connectivity, permissions, activity/process lifecycle, intents, storage/media and service state) remain unimplemented and must be added only with concrete producers and consumers.
 
 ### 15.3 File and text producer status
 
@@ -940,3 +947,13 @@ New event contract tests are source only. The current mainline Flow Event Core c
 `EditorDocumentEventBinding` now subscribes to the public `EditorDocument.addChangeListener` contract and publishes the existing coarse `EditorDomainEvent.DocumentChanged` fact. The underlying document contract guarantees that listeners run after commit and outside the mutation lock. Delivery results and callback failures are surfaced to the binding owner.
 
 The richer `EditorTextEvent.TransactionCommitted` is not yet emitted: the current `EditResult` lacks a stable transaction ID, inserted/deleted UTF-8 byte counts and original edit origin. Those fields must be added to the authoritative transaction receipt before publishing the richer payload. Do not infer them from changed ranges.
+
+
+### 15.6 Generic Android module implementation increment
+
+The new `:flow-event:flow-event-android` module is included in the active branch:
+- `LifecycleEventStream.kt` exposes a cold Lifecycle callback stream with per-collector observer ownership and deterministic teardown.
+- `LifecycleEventSubscription.kt` scopes managed topic subscriptions to a minimum Lifecycle state and joins the handle when the lifecycle falls below that state.
+- `LifecycleEventStreamTest.kt` verifies observer registration/removal, ordered transitions, ON_ANY filtering and ON_DESTROY completion.
+
+The generic module deliberately does not duplicate the editor-domain adapter. Its APIs are transport-neutral over the existing EventSubscriber/EventTopic contracts. BUILD and UNIT_TEST remain unverified until the exact-head workflow completes.
