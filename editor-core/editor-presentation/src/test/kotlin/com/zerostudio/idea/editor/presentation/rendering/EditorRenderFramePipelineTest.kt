@@ -15,7 +15,7 @@ class EditorRenderFramePipelineTest {
   @Test
   fun attachRequestsFrameAndPublishesOnlyMatchingGeneration() {
     val requestedGenerations = mutableListOf<Long>()
-    val pipeline = EditorRenderFramePipeline(requestFrame = requestedGenerations::add)
+    val pipeline = EditorRenderFramePipeline(requestFrame = { generation -> requestedGenerations.add(generation) })
     val session = pipeline.attach(DocumentId("pipeline-document"))
 
     assertEquals(1, requestedGenerations.size)
