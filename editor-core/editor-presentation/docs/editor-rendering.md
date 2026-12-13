@@ -63,3 +63,6 @@ The folding visibility adapter converts version-matched fold state into a bounde
 `FoldingCommandController` owns immutable state transitions for fold/unfold/toggle, recursive commands, all-fold commands and reveal-at-offset, with a monotonic generation and version fencing. `FoldingStateCodec` and `FoldingPersistenceAdapter` persist stable known IDs separately from collapsed IDs, preserving explicit expansion across sessions and preventing partial provider results from pruning out-of-scope state.
 
 The mapping follows the checked-in legacy `FoldingModel` / `FoldedLayout` behavior but uses the current API's UTF-8 byte ranges, Long logical lines and Compose visual-line index. Placeholder paint geometry and gutter/selection/accessibility integration remain explicit follow-up owners; the index does not mutate or re-layout the underlying `EditorLayoutSnapshot`.
+
+
+Viewport edge handling is explicit: if every row in the current viewport belongs to a collapsed body whose fold start is outside the viewport, the visibility index reports zero visible rows and no placeholder anchor. It returns no visible-row index for hidden rows without a preceding visible row. Partial provider snapshots do not invalidate retained out-of-scope user collapse IDs.

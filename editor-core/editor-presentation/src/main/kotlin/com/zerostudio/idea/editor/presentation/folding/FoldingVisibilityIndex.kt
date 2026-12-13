@@ -141,11 +141,8 @@ class FoldingVisibilityIndex private constructor(
         snapshot.documentVersion == visualLines.documentVersion
       ) { "Folding state, snapshot and layout must use the same document version" }
 
-      val regionsById = snapshot.regions.associateBy { it.id }
-      require(state.collapsedRegionIds.all { it in regionsById }) {
-        "Folding state contains a region absent from the supplied snapshot"
-      }
-
+      // A range-scoped provider snapshot may omit collapsed IDs outside its computed range.
+      // Retain those IDs in state; only regions present in this snapshot contribute viewport rows.
       val logicalRanges = ArrayList<LongRange>()
       val anchors = ArrayList<FoldingPlaceholderAnchor>()
       snapshot.regions.asSequence()

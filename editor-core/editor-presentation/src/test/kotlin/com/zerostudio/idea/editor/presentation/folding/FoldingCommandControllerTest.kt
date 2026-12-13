@@ -73,6 +73,25 @@ class FoldingCommandControllerTest {
     }.exceptionOrNull() is IllegalArgumentException)
   }
 
+  @Test
+  fun foldAllKeepsCollapsedIdsOutsidePartialProviderSnapshot() {
+    val controller = FoldingCommandController()
+    controller.install(snapshot())
+    controller.fold("outer")
+    val partial = FoldingSnapshot(
+      documentId,
+      DocumentVersion(2L),
+      listOf(region("visible", 110, 150)),
+      computedRange = range(100, 200),
+      isComplete = false,
+    )
+    controller.install(partial)
+    assertEquals(
+      setOf("outer", "visible"),
+      controller.foldAll().state.collapsedRegionIds,
+    )
+  }
+
   private fun snapshot() = FoldingSnapshot(documentId, version, listOf(
     region("outer", 0, 100), region("middle", 10, 80), region("inner", 20, 40),
   ))

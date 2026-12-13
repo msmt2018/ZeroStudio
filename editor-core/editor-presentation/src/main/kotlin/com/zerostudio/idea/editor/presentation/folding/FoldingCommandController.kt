@@ -31,7 +31,7 @@ data class FoldingCommandSnapshot(
  */
 class FoldingCommandController(
   private val stateReconciler: FoldingStateReconciler = FoldingStateReconciler(),
-  private val regionTreeFactory: (FoldingSnapshot) -> FoldingRegionTree = FoldingRegionTree::build,
+  private val regionTreeFactory: (FoldingSnapshot) -> FoldingRegionTree = { FoldingRegionTree.build(it) },
 ) {
   private val lock = Any()
   private var current: FoldingCommandSnapshot? = null
@@ -96,7 +96,9 @@ class FoldingCommandController(
     FoldingState(
       snapshot.documentId,
       snapshot.documentVersion,
-      snapshot.regions.mapTo(LinkedHashSet()) { it.id },
+      LinkedHashSet(state.collapsedRegionIds).apply {
+        addAll(snapshot.regions.map { it.id })
+      },
     )
   }
 

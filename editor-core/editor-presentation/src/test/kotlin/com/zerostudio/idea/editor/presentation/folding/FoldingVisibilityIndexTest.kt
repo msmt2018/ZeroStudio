@@ -13,6 +13,7 @@ import com.zerostudio.idea.editor.api.model.TextRange
 import com.zerostudio.idea.editor.presentation.layout.VisualLineIndex
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -113,6 +114,23 @@ class FoldingVisibilityIndexTest {
   }
 
   @Test
+  fun partialSnapshotIgnoresOutOfScopeCollapsedIdsForViewportMapping() {
+    val snapshot = FoldingSnapshot(
+      documentId, version, listOf(region("block", 0, 30)),
+      computedRange = range(0, 40), isComplete = false,
+    )
+    val state = FoldingState(documentId, version, setOf("block", "outside-viewport"))
+    val index = FoldingVisibilityIndex.build(
+      snapshot,
+      state,
+      visualIndex(line(0, 0, 0, 10), line(1, 0, 10, 20), line(2, 0, 20, 30)),
+      resolver(0L to TextPosition(0, 0), 30L to TextPosition(3, 0)),
+    )
+    assertEquals(1, index.visibleVisualLineCount)
+    assertEquals(2, index.hiddenVisualLineCount)
+  }
+
+  @Test
   fun viewportEntirelyInsideCollapsedBodyHasNoInventedVisibleRow() {
     val snapshot = snapshot(region("block", 0, 100))
     val state = FoldingState(documentId, version, setOf("block"))
@@ -123,7 +141,7 @@ class FoldingVisibilityIndexTest {
       resolver(0L to TextPosition(0, 0), 100L to TextPosition(10, 0)),
     )
     assertEquals(0, index.visibleVisualLineCount)
-    assertEquals(null, index.toVisibleIndex(0))
+    assertNull(index.toVisibleIndex(0))
     assertTrue(index.placeholders.isEmpty())
   }
 

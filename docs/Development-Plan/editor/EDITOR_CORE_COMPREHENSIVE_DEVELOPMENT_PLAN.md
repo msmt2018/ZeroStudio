@@ -743,3 +743,6 @@ Completed the next four folding owners from the authoritative source map in the 
 Added four JVM test files covering visibility/row mapping, command semantics, codec integrity and persistence reconciliation. The reference behavior is taken from the checked-in legacy `FoldingModel.kt` and `FoldedLayout.kt`, while the implementation remains on the current UTF-8 Long/Compose/immutable-snapshot architecture.
 
 Remaining A6 integration work: expose placeholder anchors and hidden-row mapping to final draw-frame/gutter/selection/accessibility surfaces; connect provider computation invalidation to the current document/viewport owner; add syntax/LSP provider adapters and device/performance acceptance. Exact-head build and test evidence remains required.
+
+
+A6.6 hardening: `FoldingVisibilityIndex.toVisibleIndex` returns null for a hidden row when the viewport contains no visible row above it (including a viewport entirely inside a collapsed body). Out-of-scope collapsed IDs retained by partial snapshots are ignored for the current viewport rather than rejected; `foldAll` preserves those IDs. The codec estimates aggregate encoded size before allocating its output buffer.

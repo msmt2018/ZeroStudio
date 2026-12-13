@@ -1119,3 +1119,6 @@ Reference adaptation: `docs/Development-Plan/editor/core/editor/src/main/java/x/
 The `FoldingStateReconciler` invariant was corrected: a newer partial snapshot may carry forward collapsed IDs outside the previous provider snapshot's computed range, so those retained user-state IDs are no longer incorrectly rejected on the next reconciliation.
 
 Status: 4 production Kotlin files and 4 JVM test files added; one existing production reconciler corrected; presentation module declares its coroutine Mutex dependency explicitly. Placeholder painting/interaction wiring into draw-frame, gutter, selection and accessibility surfaces remains a separate integration task. Exact-head BUILD / UNIT_TEST / Android instrumentation / DEVICE / PERF are not inferred from source presence.
+
+
+A6.6 follow-up invariants: a viewport wholly inside a collapsed body has zero visible rows and hidden-row-to-visible mapping returns null when no preceding row exists; no synthetic row index is invented. Partial provider snapshots may omit previously collapsed out-of-scope IDs: visibility mapping ignores those IDs for the current viewport while retaining them in user state, and `foldAll` adds current regions without discarding retained out-of-scope collapse choices. Persistence encoding preflights the aggregate encoded byte budget before allocating the record body.
