@@ -34,7 +34,7 @@ All components consume resolved Core snapshots and remain stateless with respect
 ## Message and notification feedback
 
 - `ActionMessageCard` renders one immutable domain `ActionMessage` with severity-aware Material 3 feedback colors and INLINE/COMPACT/BANNER/CARD treatments.
-- `ActionNotificationCenter` renders a host-ordered collection of stable notification entries. It supports STACKED/COMPACT/BANNER/INLINE density, unread-count projection, bounded collapsed presentation and host-controlled expand/collapse.
+- `ActionNotificationCenter` renders a host-ordered collection of stable notification entries. It supports STACKED/COMPACT/BANNER/INLINE density, unread-count projection, bounded collapsed presentation, a height-limited virtualized list and host-controlled expand/collapse.
 - Dismissal is an ID-based host intent. Per-entry actions are supplied through a Composable slot. The renderer never marks entries read, removes them, sorts them, starts timers, persists them or subscribes to notification streams.
 - The host must provide unique stable IDs and an immutable ordering policy. If the list exceeds the visible limit, it must provide the expansion callback; the renderer never silently truncates without an accessible way to reveal the remaining entries.
 - `NotificationCenterTemplate` is the canonical `view.message.center` entry point. User-facing labels and localized empty/show-more/show-less copy are supplied by the host.
