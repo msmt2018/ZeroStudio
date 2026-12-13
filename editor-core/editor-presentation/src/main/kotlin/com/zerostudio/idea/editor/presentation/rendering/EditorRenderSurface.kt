@@ -17,7 +17,9 @@ import androidx.compose.ui.text.rememberTextMeasurer
  *
  * The supplied [EditorSurfaceRenderer] owns bounded paragraph/font-metric caches and can be shared
  * across recompositions for the lifetime of one editor surface. Callers that share a renderer
- * across multiple independent surfaces must provide independent instances instead.
+ * across multiple independent surfaces must provide independent instances instead. The default
+ * renderer is keyed to [textMeasurer], so replacing the Compose measurer also releases caches
+ * tied to the old paragraph measurer instead of retaining obsolete measurer identities.
  *
  * Accessibility semantics, pointer input, scrolling, selection handles and IME integration belong
  * to the enclosing editor host; this component intentionally exposes only deterministic painting.
@@ -26,8 +28,8 @@ import androidx.compose.ui.text.rememberTextMeasurer
 fun EditorRenderSurface(
   frame: EditorDrawFrame?,
   modifier: Modifier = Modifier,
-  renderer: EditorSurfaceRenderer = remember { EditorSurfaceRenderer() },
   textMeasurer: TextMeasurer = rememberTextMeasurer(),
+  renderer: EditorSurfaceRenderer = remember(textMeasurer) { EditorSurfaceRenderer() },
 ) {
   modifier.drawBehind {
     val currentFrame = frame
