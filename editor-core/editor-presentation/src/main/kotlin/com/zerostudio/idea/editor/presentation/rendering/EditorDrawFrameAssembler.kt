@@ -69,7 +69,8 @@ public class EditorDrawFrameAssembler(
         return@forEachIndexed
       }
 
-      val drawRuns = if (visualLine.runs.isEmpty()) {
+      val drawRuns = if (visualLine.runs.isEmpty() || visualLine.documentRange.isEmpty) {
+        // Empty logical lines and empty layout runs have no source payload to read.
         emptyList()
       } else {
         val requestedBytes = visualLine.documentRange.length
