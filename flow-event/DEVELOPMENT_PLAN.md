@@ -1,3 +1,5 @@
+> **Core error-boundary regression expansion (2026-12-14)**: Flow Event Modules Verification run #769 (49139400736, head 4e1c5cddb1e20553d72db24f89e7e0547819b104) passed its Core verification job. Three additional error-package tests cover payload-free failure context, stable exception identity/cause chaining, and callback/cancellation propagation. These three additions await exact-head CI. Editor Core and Flow Event validation run #1559 remains in progress as of this update.
+
 > **Publisher lease regression matrix extension (2026-12-14)**: Added five Core test source files covering bus close during suspended publisher admission, scope reclamation refusal while a live partition exists, explicit scope-release sequence reset, accepted tryPublish lease cleanup, and BUFFER_FULL lease cleanup. These additions are pending exact-head CI; source presence is not a test pass and does not replace JMH, GC/heap-retention, or P0 legacy EventBus audit acceptance.
 
 > **Publisher 生命周期与 Scope sequence 回收修订（2026-12-14）**：在 InMemoryEventBus 的 suspend/tryPublish 分区路径增加按 subscription ScopeId 计数的 in-flight publisher lease。lease 覆盖 publishMutex 等待、SharedFlow 背压、接纳、拒绝和取消清理；Registry 旧 immutable snapshot 只有在 bus 当前仍持有相同 topic/scope/mode stream 时才能取得 lease。releaseScope 现在会拒绝在 upstream、publisher 或 live partition 仍活跃时回收 sequence，避免最后一个 collector 退出与旧 snapshot publisher 竞态导致 sequence counter 被重新创建。新增 activePublisherCount(scopeId) 生命周期诊断 API、publisher lease 专项并发测试，并将 partition benchmark fixture 的释放清理纳入断言。该修订待 PR exact-head CI；不代表 JMH 已运行或性能提升已量化。
@@ -384,7 +386,7 @@ Application
 
 包：`com.zerostudio.idea.flow.event.core`
 
-当前 main 生产源码状态（`[x]` 表示文件存在）。核对当前 main Core 子树共 45 个生产 Kotlin 文件、21 个测试 Kotlin 文件；本 PR 在该基线上新增 1 个测试文件，当前分支在本轮新增 5 个测试文件后应为 45 个生产文件、27 个测试文件。文件存在不等于代码审查、构建、测试或性能验收通过；当前 CI 验证状态见第 13 节。
+当前 main 生产源码状态（`[x]` 表示文件存在）。核对当前 main Core 子树共 45 个生产 Kotlin 文件、21 个测试 Kotlin 文件；本 PR 在该基线上新增 1 个测试文件，当前分支在本轮新增 5 个测试文件后应为 45 个生产文件、30 个测试文件。文件存在不等于代码审查、构建、测试或性能验收通过；当前 CI 验证状态见第 13 节。
 
 ```text
 api/
@@ -448,7 +450,7 @@ internal/
 
 ### 7.1.1 main 当前已存在的测试源码
 
-main 的 Core 测试树当前包含以下 21 个测试文件（文件存在，不代表已通过执行）；当前 PR 另新增 InMemoryEventBusPublisherLeaseTest.kt：
+main 的 Core 测试树当前包含以下 21 个测试文件（文件存在，不代表已通过执行）；当前 PR 另新增 publisher lease 与 error-contract 测试，分支测试源码总量为 30：
 
 ```text
 api/
@@ -462,12 +464,16 @@ internal/
   [x] InMemoryEventBusContractTest.kt
   [x] InMemoryEventBusTest.kt
   [x] InMemoryEventBusPublisherLeaseTest.kt # 当前 PR 新增：publisher lease、背压竞争、取消清理与 Scope 隔离
-  [ ] InMemoryEventBusCloseLeaseTest.kt # 本轮新增：close 期间挂起 publisher 的 CLOSED 与 lease teardown
-  [ ] InMemoryEventBusScopeReleaseTest.kt # 本轮新增：live partition 生命周期阻止 sequence 回收
-  [ ] InMemoryEventBusSequenceReclamationTest.kt # 本轮新增：owner 显式 release 后 sequence 重置边界
-  [ ] InMemoryEventBusTryPublishLeaseTest.kt # 本轮新增：tryPublish accepted lease 即时回收
-  [ ] InMemoryEventBusTryPublishBackpressureLeaseTest.kt # 本轮新增：BUFFER_FULL reject lease 即时回收
+  [x] InMemoryEventBusCloseLeaseTest.kt # 本轮新增：close 期间挂起 publisher 的 CLOSED 与 lease teardown
+  [x] InMemoryEventBusScopeReleaseTest.kt # 本轮新增：live partition 生命周期阻止 sequence 回收
+  [x] InMemoryEventBusSequenceReclamationTest.kt # 本轮新增：owner 显式 release 后 sequence 重置边界
+  [x] InMemoryEventBusTryPublishLeaseTest.kt # 本轮新增：tryPublish accepted lease 即时回收
+  [x] InMemoryEventBusTryPublishBackpressureLeaseTest.kt # 本轮新增：BUFFER_FULL reject lease 即时回收
   [x] ScopedEventBusTest.kt
+error/
+  [ ] EventErrorHandlerTest.kt # callback exception and CancellationException propagation
+  [ ] EventDeliveryExceptionTest.kt # stable event identity and original cause
+  [ ] SubscriberFailureTest.kt # payload-free context construction and cancellation classification
 model/
   [x] EventIdentityTest.kt
   [x] EventMetadataTest.kt
@@ -487,6 +493,9 @@ subscription/
 util/
   [x] EventValidationTest.kt
   [x] FlowExtensionsTest.kt
+  [ ] EventErrorHandlerTest.kt
+  [ ] EventDeliveryExceptionTest.kt
+  [ ] SubscriberFailureTest.kt
 ```
 
 测试源码覆盖 API、事件身份/元数据/版本、作用域匹配、Shared/State/Channel 三类流、Factory 配置、投递策略、分发、订阅与 Registry、ScopedEventBus、publisher lease 生命周期、EventValidation 和 Flow 扩展。还需通过实际 CI 确认这些测试能编译并执行；当前 #308 在 `:flow-event:flow-event-core:compileKotlin` 阶段失败，因此本轮没有任何 Core 测试结果可报告为通过。

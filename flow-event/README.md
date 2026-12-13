@@ -1,3 +1,7 @@
+## Core error-boundary regression coverage (2026-12-14)
+
+Dedicated Core tests cover SubscriberFailure payload-free construction and cancellation classification, EventDeliveryException stable identity/cause preservation, and EventErrorHandler callback exception/cancellation propagation. These tests await exact-head CI.
+
 ## Publisher lease regression coverage (2026-12-14)
 
 Five focused Core test classes have been added to the source map: shutdown while a suspending publisher owns a lease, live-partition scope-release refusal, explicit sequence reclamation, immediate `tryPublish` lease cleanup on acceptance, and lease cleanup on `BUFFER_FULL`. These sources await exact-head CI; their presence is not a passing test claim. JMH and GC/heap-retention acceptance remain separate gates.

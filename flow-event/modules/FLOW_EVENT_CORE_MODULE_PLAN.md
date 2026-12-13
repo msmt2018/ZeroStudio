@@ -223,3 +223,12 @@ Five independently scoped Core tests have been added:
 - `internal/InMemoryEventBusTryPublishBackpressureLeaseTest.kt`: bounded-buffer rejection returns `BUFFER_FULL` and does not retain a publisher lease.
 
 These test sources remain unverified until exact-head CI completes. They do not close JMH, long-duration heap-retention, Android device, or legacy EventBus P0 gates.
+
+
+## 12. Core error-boundary regression source-map additions (2026-12-14)
+
+- `error/SubscriberFailureTest.kt`: verifies metadata/event identity copying, payload-free field shape, original exception retention, cancellation classification, and constructor validation.
+- `error/EventDeliveryExceptionTest.kt`: verifies stable topic/event/scope identity in the wrapper and original exception cause chaining.
+- `error/EventErrorHandlerTest.kt`: verifies exact failure-record delivery and propagation of reporter exceptions and cancellation.
+
+The three tests await exact-head CI. Flow Event Modules Verification #769 passed Core verification at the prior exact head; this does not establish these new tests pass.
