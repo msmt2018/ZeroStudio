@@ -205,7 +205,7 @@ The canonical `view.search.results` template is implemented by `ActionSearchResu
 - Query text and monotonically increasing query revision are host-controlled. Debounce, query execution, stale-response rejection, cancellation and result production are not performed in composition.
 - Results are grouped by stable group IDs and stable result IDs, rendered through a virtualized `LazyColumn`, and bounded by a configurable maximum of 1–5,000 visible entries (default 500).
 - The host receives result-selection callbacks. Disabled results are non-interactive; the renderer never dispatches an Action Handler directly.
-- Initial, empty, searching, error and result states are distinct. Searching requires an explicit host cancellation callback; error text and retry callback must be supplied together.
+- Initial, empty, searching, error and result states are distinct. Searching requires an explicit host cancellation callback; An error can be rendered without a retry affordance; retry is shown only when its host callback is supplied..
 - Progress presentation reuses the shared LINEAR / CIRCULAR / RING / DOTS vocabulary. Pagination is host-owned and requires an explicit callback; loading-more state disables repeat requests.
 - Localized labels, result count, header/footer, empty content, retry, cancellation and pagination remain host inputs.
 
