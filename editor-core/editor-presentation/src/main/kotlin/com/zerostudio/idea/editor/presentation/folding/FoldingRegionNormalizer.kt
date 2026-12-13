@@ -35,6 +35,22 @@ class FoldingRegionNormalizer(
       }
     }
 
+    val regionsById = regions.associateBy(FoldRegion::id)
+    regions.forEach { region ->
+      val explicitParentId = region.parentId ?: return@forEach
+      val explicitParent = regionsById[explicitParentId]
+        ?: throw IllegalArgumentException(
+          "Unknown folding parent '" + explicitParentId + "' for '" + region.id + "'",
+        )
+      require(
+        explicitParent.range.start.byteOffset <= region.range.start.byteOffset &&
+          region.range.end.byteOffset <= explicitParent.range.end.byteOffset &&
+          explicitParent.range != region.range
+      ) {
+        "Folding parent '" + explicitParentId + "' must strictly contain '" + region.id + "'"
+      }
+    }
+
     val ordered = regions.sortedWith(
       compareBy<FoldRegion> { it.range.start.byteOffset }
         .thenByDescending { it.range.end.byteOffset }
