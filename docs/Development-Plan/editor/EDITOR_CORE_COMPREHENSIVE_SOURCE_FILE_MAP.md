@@ -1182,3 +1182,6 @@ JVM TEST SOURCE:
 - `DecorationInvalidationCoordinatorTest.kt`: revision advance, stale event rejection, partial shard invalidation and same-version concurrent-update fencing.
 
 Status: 6 production Kotlin files + 5 JVM test files committed. SOURCE / TEST SOURCE only. Remaining integration is to feed these immutable query results into draw-frame assembly and renderer overlays, and to connect diagnostics/search/diff/LSP providers. BUILD / UNIT_TEST / INSTRUMENTED / DEVICE / PERF remain separate gates.
+
+
+Decoration pipeline hardening (same PR): the store now exposes a monotonic per-document generation in every snapshot. The invalidation coordinator supplies both expected document version and expected store generation to the atomic advance, so same-version provider writes cannot be lost to a concurrent rebase. Partial shards from one provider may not overlap; empty scopes and ambiguous multiple insertions at one old byte offset are rejected. Signed cumulative deltas now explicitly support deletions as well as insertions, with overflow and negative resulting offsets rejected.
