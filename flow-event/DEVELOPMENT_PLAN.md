@@ -680,6 +680,29 @@ internal/
 
 不建立 `flow-event-compat`、LegacyEventPublisher/Subscriber 或旧 API facade。迁移按领域和调用点分阶段直接改为 Flow Event API；确有边界需要时，只允许新 API 内部的业务适配器，不保留 `EventBus.getDefault()`、`@Subscribe`、`ThreadMode`、`EventReceiver` 等旧入口。Sora Editor 自身 EventManager 是独立机制，通过专用 adapter 选择性桥接，不与旧全局 EventBus 混为一谈。
 
+### 7.2 flow-event-android
+
+包：`com.zerostudio.idea.flow.event.android`
+
+当前开发分支已新增 Android Library module；文件存在不等于构建或设备验收通过。
+
+```text
+flow-event-android/
+  build.gradle.kts
+  src/main/AndroidManifest.xml
+  src/main/kotlin/com/zerostudio/idea/flow/event/android/
+    LifecycleEventStream.kt
+    LifecycleEventSubscription.kt
+  src/test/kotlin/com/zerostudio/idea/flow/event/android/
+    LifecycleEventStreamTest.kt
+```
+
+- `LifecycleEventStream.kt`：cold callback Flow；每个 collector 独立注册 observer，ON_ANY 不作为实际事件，ON_DESTROY 发出后关闭，取消时通过 awaitClose 移除 observer。
+- `LifecycleEventSubscription.kt`：通用 EventSubscriber lifecycle subscription；低于指定 Lifecycle.State 时 cancelAndJoin，重新进入活跃态时创建新 handle。
+- `LifecycleEventStreamTest.kt`：observer 注册/移除、事件顺序、ON_ANY 过滤、ON_DESTROY 终止测试。
+- Gradle include：`:flow-event:flow-event-android`；依赖方向仅为 Android adapter → Core，不创建第二个 bus。
+- Compose state collection 继续使用 AndroidX Lifecycle Compose API；此模块不重造 collectAsStateWithLifecycle。
+
 ## 8. 旧 EventBus 迁移地图
 
 旧模块：
