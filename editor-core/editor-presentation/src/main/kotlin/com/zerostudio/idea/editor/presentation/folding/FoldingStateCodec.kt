@@ -39,7 +39,19 @@ class FoldingPersistenceRecord(
  */
 class FoldingStateCodec {
   fun encode(record: FoldingPersistenceRecord): ByteArray {
-    val bodyStream = ByteArrayOutputStream()
+    var estimatedSize = MIN_RECORD_BYTES
+    estimatedSize = Math.addExact(
+      estimatedSize,
+      utf8Length(record.documentId.value, MAX_DOCUMENT_ID_BYTES),
+    )
+    (record.knownRegionIds.asSequence() + record.collapsedRegionIds.asSequence()).forEach { id ->
+      estimatedSize = Math.addExact(estimatedSize, utf8Length(id, MAX_REGION_ID_BYTES))
+    }
+    require(estimatedSize <= MAX_RECORD_BYTES) {
+      "Folding persistence record exceeds the maximum encoded size"
+    }
+
+    val bodyStream = ByteArrayOutputStream(estimatedSize - CHECKSUM_BYTES)
     DataOutputStream(bodyStream).use { output ->
       output.writeInt(MAGIC)
       output.writeShort(SCHEMA_VERSION)
@@ -98,6 +110,20 @@ class FoldingStateCodec {
     } catch (failure: Exception) {
       throw IllegalArgumentException("Malformed folding persistence record", failure)
     }
+  }
+
+  private fun utf8Length(value: String, maxBytes: Int): Int {
+    require(value.isNotBlank())
+    val length = try {
+      StandardCharsets.UTF_8.newEncoder()
+        .onMalformedInput(CodingErrorAction.REPORT)
+        .onUnmappableCharacter(CodingErrorAction.REPORT)
+        .encode(CharBuffer.wrap(value)).remaining()
+    } catch (failure: CharacterCodingException) {
+      throw IllegalArgumentException("Folding persistence strings must be valid Unicode", failure)
+    }
+    require(length in 1..maxBytes) { "Folding persistence string exceeds its byte limit" }
+    return length
   }
 
   private fun writeString(output: DataOutputStream, value: String, maxBytes: Int) {

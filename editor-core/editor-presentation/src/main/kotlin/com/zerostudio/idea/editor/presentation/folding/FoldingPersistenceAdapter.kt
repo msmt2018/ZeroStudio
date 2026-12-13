@@ -93,7 +93,7 @@ class FoldingPersistenceAdapter(
         addAll(currentIds)
       }
     }
-    knownIds.addAll(state.collapsedRegionIds)
+    if (!full) knownIds.addAll(state.collapsedRegionIds)
     val collapsedIds = if (full) {
       state.collapsedRegionIds.filterTo(LinkedHashSet()) { it in currentIds }
     } else {
