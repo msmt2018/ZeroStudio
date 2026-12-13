@@ -4,7 +4,6 @@ import com.zerostudio.idea.editor.api.features.FoldRegion
 import com.zerostudio.idea.editor.api.features.FoldingSnapshot
 import com.zerostudio.idea.editor.api.model.DocumentId
 import com.zerostudio.idea.editor.api.model.DocumentVersion
-import java.util.Collections
 
 /**
  * One provider result plus deterministic conflict-resolution metadata.
