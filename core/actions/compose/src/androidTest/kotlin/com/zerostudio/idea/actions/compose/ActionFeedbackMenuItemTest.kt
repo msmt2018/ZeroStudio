@@ -49,7 +49,22 @@ class ActionFeedbackMenuItemTest {
         composeRule.onNodeWithText("Completed").assertIsDisplayed()
     }
 
-    @Test fun statusPresentationPublishesAccessibleState() {\n        composeRule.setContent {\n            MaterialTheme {\n                ActionFeedbackMenuItem(\n                    node = node(), onClick = {},\n                    presentation = ActionFeedbackMenuPresentation.STATUS,\n                    status = ActionFeedbackStatus.ERROR,\n                )\n            }\n        }\n        composeRule.onNodeWithText("Open project").assertIsDisplayed()\n        composeRule.onNodeWithText("Failed").assertIsDisplayed()\n    }\n\n    @Test fun progressPresentationUsesActionStateAndHostCancellation() {
+    @Test
+    fun statusPresentationPublishesAccessibleState() {
+        composeRule.setContent {
+            MaterialTheme {
+                ActionFeedbackMenuItem(
+                    node = node(),
+                    onClick = {},
+                    presentation = ActionFeedbackMenuPresentation.STATUS,
+                    status = ActionFeedbackStatus.ERROR,
+                )
+            }
+        }
+        composeRule.onNodeWithText("Open project").assertIsDisplayed()
+        composeRule.onNodeWithText("Failed").assertIsDisplayed()
+    }
+\n    @Test fun progressPresentationUsesActionStateAndHostCancellation() {
         var cancellations = 0
         composeRule.setContent {
             MaterialTheme {
