@@ -997,3 +997,14 @@ The storage provider, workspace watcher or completed file-operation owner remain
 - `rendering/EditorRenderFramePipelineTest.kt` | UPDATED / TEST SOURCE | Verifies the failed frame is not published, the dirty work is re-requested with a newer generation, the subsequent frame publishes successfully, and no duplicate pending work remains.
 
 The pipeline intentionally does not spin when a builder returns `null` without reporting deferred work: a producer that is temporarily unable to assemble a frame must wait for a concrete later invalidation/readiness signal.
+
+
+### 20.8 Suspendable snapshot-to-frame preparation
+
+| File | Status | Responsibility / contract |
+|---|---|---|
+| `rendering/EditorRenderFramePipeline.kt` | UPDATED / SOURCE | Adds `prepareNextFrame`, a suspendable preparation path separate from the frame-thread-confined synchronous budget path. It consumes one invalidation, accepts suspendable bounded preparation, validates generation, publishes through the existing session/version-fenced store and re-arms the same current session after failures. |
+| `rendering/EditorRenderFramePreparer.kt` | NEW / SOURCE | Connects `EditorDocument`, `EditorLayoutEngine`, `EditorDrawFrameAssembler` and `EditorRenderFramePipeline`. It acquires one immutable document snapshot, computes layout and visible glyph payload against that same version, closes the snapshot lease in `finally`, and discards/re-invalidates if a document commit races frame assembly. |
+| `rendering/EditorRenderFramePipelineTest.kt` | UPDATED / TEST SOURCE | Covers suspended asynchronous preparation, no premature frame publication, successful generation-matched publication and retry after a suspendable preparation failure. |
+
+This separates expensive suspendable document/layout work from the Compose `DrawScope` callback. The draw callback must read the already-published immutable frame and paint it through `EditorSurfaceRenderer`; it must not acquire snapshots, read document text or run layout. The preparer intentionally does not own a CoroutineScope, host lifecycle, document or layout engine lifetime. The caller controls cancellation and invokes it from its renderer preparation scope. A null result does not spin; producers must issue a later readiness/invalidation signal. Exact-head BUILD / UNIT_TEST remains pending.
