@@ -87,3 +87,14 @@ src/androidTest/.../
 ## 5. Gradle/CI 与验收
 
 JMH plugin/version 从 Version Catalog 管理；普通 push 做 compile + fixture tests；完整性能 matrix 通过 workflow_dispatch/专用 runner 执行并上传 JSON 与环境元数据。AndroidX Benchmark/Macrobenchmark 单独在明确设备、OS、build variant 下运行。验收需要原始数据、环境元数据、正确性 receipt、baseline 对比和结果解释。没有结果标记“待测”。
+
+
+## 6. Backpressure lifecycle fixture correction (2026-12-14)
+
+- `BackpressureLifecycleBenchmarkSupport.kt` now uses `BufferPolicy.Rendezvous` and a gated first handler. The next publisher's suspension follows the actual rendezvous contract; setup no longer fills a one-slot buffer by polling `tryPublish` until a scheduler-sensitive rejection boundary.
+- `BackpressureLifecycleBenchmark.java` documents the zero-extra-buffer scenario and retains invocation-scoped fresh fixtures.
+- `BackpressureLifecycleBenchmarkSupportTest.kt` wraps setup inside try/finally so teardown is attempted even when setup fails.
+- `BackpressureLifecycleBenchmarkSupportStressTest.kt` repeats cancellation and close teardown 12 times each.
+- Core `InMemoryEventBusCallerCancellationCloseRaceTest.kt` verifies caller cancellation is not translated into CLOSED when bus close follows the cancellation request.
+
+The revised fixture and tests await exact-head CI. JMH remains unexecuted; this correction establishes deterministic scenario setup, not a performance result.

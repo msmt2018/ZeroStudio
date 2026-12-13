@@ -15,11 +15,11 @@ import org.openjdk.jmh.annotations.Measurement;
 import org.openjdk.jmh.annotations.Fork;
 
 /**
- * Sample-time measurements for a publisher blocked by a deliberately saturated partition.
+ * Sample-time measurements for a publisher blocked by a rendezvous partition whose downstream handler is deliberately gated.
  *
  * Invocation-level fixture creation is excluded from the measured operation. Each sample starts
- * with a fresh one-slot bus, a collector blocked in its first handler, one queued event, and a
- * third publisher suspended on admission.
+ * with a fresh zero-extra-buffer bus, a collector blocked in its first handler, and a second
+ * publisher suspended on admission.
  */
 @BenchmarkMode(Mode.SampleTime)
 @OutputTimeUnit(TimeUnit.MICROSECONDS)

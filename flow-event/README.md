@@ -1,3 +1,7 @@
+## Backpressure benchmark fixture
+
+The shutdown/cancellation lifecycle fixture uses a zero-extra-buffer rendezvous partition: a gated first handler blocks the next publisher without relying on a guessed buffer occupancy. The benchmark measures release, close and caller-cancellation transitions, and validates publisher lease cleanup. Fixture correctness tests repeat cancellation and close cycles; this is not a JMH measurement result.
+
 ## Core error-boundary regression coverage (2026-12-14)
 
 Dedicated Core tests cover SubscriberFailure payload-free construction and cancellation classification, EventDeliveryException stable identity/cause preservation, and EventErrorHandler callback exception/cancellation propagation. These tests await exact-head CI.

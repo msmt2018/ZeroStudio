@@ -19,16 +19,17 @@ import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
-import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.yield
 
 /**
- * Deterministic saturated-partition fixture for shutdown and backpressure latency benchmarks.
+ * Deterministic rendezvous-backpressure fixture for shutdown and cancellation benchmarks.
  *
- * The first event is held inside the collector. Setup then fills all bounded in-flight capacity,
- * accounting for both the SharedFlow extra buffer and the downstream rendezvous hand-off, before
- * starting a publisher undispatched until it suspends in the bus admission path.
- * Each JMH invocation receives a fresh bus so samples cannot inherit queued work from prior runs.
+ * The first event is held inside the downstream handler. With zero extra SharedFlow capacity,
+ * the next publisher cannot be admitted until that handler resumes. This avoids inferring a
+ * saturation depth from scheduler timing or repeatedly probing a mutable buffer.
+ *
+ * Every invocation owns a fresh bus and structured coroutine scope. Setup and teardown use
+ * lifecycle counters and completion barriers; no fixed sleeps or detached jobs are used.
  */
 public class BackpressureLifecycleBenchmarkSupport {
   private val scopeId = ScopeId("jmh-backpressure-lifecycle")
@@ -44,10 +45,9 @@ public class BackpressureLifecycleBenchmarkSupport {
   private lateinit var topic: EventTopic<BackpressureEvent>
   private lateinit var collectorJob: Job
   private lateinit var blockedPublisherJob: Job
-  private var blockedEventId: Long = BLOCKED_EVENT_ID
 
   public fun setUp() {
-    bus = InMemoryEventBus(BufferPolicy(capacity = 1))
+    bus = InMemoryEventBus(BufferPolicy.Rendezvous)
     topic = EventTopic.of("benchmark.backpressure-lifecycle")
     collectorJob = scope.launch {
       bus.events(topic, scopeId).collect { envelope ->
@@ -55,7 +55,9 @@ public class BackpressureLifecycleBenchmarkSupport {
           firstHandlerEntered.complete(Unit)
           handlerGate.await()
         }
-        receivedEventIds.add(envelope.payload.id)
+        check(receivedEventIds.add(envelope.payload.id)) {
+          "Collector received duplicate event ID ${envelope.payload.id}"
+        }
         receiptCount.incrementAndGet()
       }
     }
@@ -66,63 +68,35 @@ public class BackpressureLifecycleBenchmarkSupport {
       }
       publishSetupEvent(FIRST_EVENT_ID)
       expectedEventIds.add(FIRST_EVENT_ID)
-      firstHandlerEntered.await()
-      publishSetupEvent(SECOND_EVENT_ID)
-      expectedEventIds.add(SECOND_EVENT_ID)
+      withTimeout(SETUP_TIMEOUT_MILLIS) { firstHandlerEntered.await() }
 
-      // The bus has a rendezvous hand-off between SharedFlow and the downstream collector.
-      // Therefore one event can be in that hand-off in addition to the configured SharedFlow
-      // extra buffer. Fill by observing BUFFER_FULL instead of assuming a fixed event count.
-      var nextEventId = BLOCKED_EVENT_ID
-      var admittedEventCount = 2
-      while (true) {
-        val admission = bus.tryPublish(
-          topic,
-          BackpressureEvent(nextEventId),
-          EventMetadata(source = SOURCE, scopeId = scopeId),
-        )
-        if (admission == DeliveryResult.Rejected(RejectionReason.BUFFER_FULL)) break
-        check(admission == DeliveryResult.Accepted(1)) {
-          "Expected bounded setup admission or BUFFER_FULL, received $admission"
-        }
-        expectedEventIds.add(nextEventId)
-        admittedEventCount++
-        nextEventId++
-        check(admittedEventCount <= MAX_SETUP_EVENTS) {
-          "Backpressure setup exceeded the bounded in-flight event allowance"
-        }
-      }
-      blockedEventId = nextEventId
-      expectedEventIds.add(blockedEventId)
-
-      // UNDISPATCHED starts the publisher on this thread until its first suspension. The
-      // bounded probe loop then observes the actual mutex ownership without assuming that
-      // dispatcher scheduling and SharedFlow admission become visible in the same instruction.
+      expectedEventIds.add(BLOCKED_EVENT_ID)
       blockedPublisherJob = scope.launch(start = CoroutineStart.UNDISPATCHED) {
-        blockedPublisherResult.complete(publish(blockedEventId))
+        blockedPublisherResult.complete(publish(BLOCKED_EVENT_ID))
       }
 
       check(blockedPublisherJob.isActive && !blockedPublisherResult.isCompleted) {
-        "The publisher must remain suspended after the partition saturation setup"
+        "Rendezvous publisher must remain suspended while the first handler is gated"
       }
       check(bus.activePublisherCount(scopeId) == 1) {
-        "The undispatched publisher must own exactly one scope lease before the contention probe"
+        "The suspended publisher must own exactly one scope lease"
       }
+
       val contentionProbe = bus.tryPublish(
         topic,
         BackpressureEvent(PROBE_EVENT_ID),
         EventMetadata(source = SOURCE, scopeId = scopeId),
       )
       check(contentionProbe == DeliveryResult.Rejected(RejectionReason.PUBLISH_IN_PROGRESS)) {
-        "Expected the in-flight publisher to own the partition mutex; received $contentionProbe"
+        "Expected the suspended publisher to own the partition mutex; received $contentionProbe"
       }
       check(bus.activePublisherCount(scopeId) == 1) {
-        "The non-suspending contention probe leaked or released the blocked publisher lease"
+        "The non-suspending contention probe leaked or released the publisher lease"
       }
     }
   }
 
-  /** Releases the slow handler and verifies receipt of every admitted event exactly once. */
+  /** Releases the slow handler and verifies every admitted event is received exactly once. */
   public fun releaseBackpressure(): Int = runBlocking {
     handlerGate.complete(Unit)
     val result = withTimeout(OPERATION_TIMEOUT_MILLIS) { blockedPublisherResult.await() }
@@ -132,27 +106,19 @@ public class BackpressureLifecycleBenchmarkSupport {
     check(bus.activePublisherCount(scopeId) == 0) {
       "Successful backpressure release left an active publisher lease"
     }
-    val receiptsDrained = withTimeoutOrNull(OPERATION_TIMEOUT_MILLIS) {
+    withTimeout(OPERATION_TIMEOUT_MILLIS) {
       while (!receivedEventIds.containsAll(expectedEventIds)) yield()
-      true
-    } ?: false
-    check(receiptsDrained) {
-      "Timed out waiting for admitted event receipts; " +
-        "missing=${expectedEventIds.filterNot(receivedEventIds::contains)}, " +
-        "receivedCount=${receiptCount.get()}, expectedUniqueCount=${expectedEventIds.size}"
     }
-    check(receivedEventIds.all(expectedEventIds::contains)) {
-      "Collector received event IDs that were not admitted: " +
-        receivedEventIds.filterNot(expectedEventIds::contains)
+    check(receivedEventIds == expectedEventIds) {
+      "Receipt set differs from admitted IDs: expected=$expectedEventIds, received=$receivedEventIds"
     }
     check(receiptCount.get() == expectedEventIds.size) {
-      "Expected exactly one receipt for each admitted event ID; " +
-        "expected=${expectedEventIds.size}, actual=${receiptCount.get()}"
+      "Expected exactly one receipt per admitted event: expected=${expectedEventIds.size}, actual=${receiptCount.get()}"
     }
     1
   }
 
-  /** Closes a saturated bus and measures how quickly its suspended publisher observes CLOSED. */
+  /** Closes a rendezvous-saturated bus and measures how quickly its publisher observes CLOSED. */
   public fun closeWhileBackpressured(): Int = runBlocking {
     bus.close()
     val result = withTimeout(OPERATION_TIMEOUT_MILLIS) { blockedPublisherResult.await() }
@@ -165,7 +131,7 @@ public class BackpressureLifecycleBenchmarkSupport {
     1
   }
 
-  /** Cancels the publisher owner and waits for its suspended emission child to terminate. */
+  /** Cancels the caller-owned publisher and waits for its suspended emission to terminate. */
   public fun cancelPublisherWhileBackpressured(): Int = runBlocking {
     blockedPublisherJob.cancelAndJoin()
     check(blockedPublisherJob.isCancelled) {
@@ -178,11 +144,16 @@ public class BackpressureLifecycleBenchmarkSupport {
   }
 
   public fun tearDown() {
+    if (!this::bus.isInitialized) return
     bus.close()
     runBlocking {
       withTimeout(OPERATION_TIMEOUT_MILLIS) {
-        blockedPublisherJob.cancelAndJoin()
-        collectorJob.cancelAndJoin()
+        if (this@BackpressureLifecycleBenchmarkSupport::blockedPublisherJob.isInitialized) {
+          blockedPublisherJob.cancelAndJoin()
+        }
+        if (this@BackpressureLifecycleBenchmarkSupport::collectorJob.isInitialized) {
+          collectorJob.cancelAndJoin()
+        }
         scope.coroutineContext[Job]?.cancelAndJoin()
         check(bus.activePublisherCount(scopeId) == 0) {
           "Fixture teardown left an active publisher lease"
@@ -209,9 +180,7 @@ public class BackpressureLifecycleBenchmarkSupport {
   private companion object {
     const val SOURCE = "flow-event-jmh"
     const val FIRST_EVENT_ID = 1L
-    const val SECOND_EVENT_ID = 2L
     const val BLOCKED_EVENT_ID = 3L
-    const val MAX_SETUP_EVENTS = 8
     const val PROBE_EVENT_ID = Long.MIN_VALUE
     const val SETUP_TIMEOUT_MILLIS = 20_000L
     const val OPERATION_TIMEOUT_MILLIS = 20_000L
