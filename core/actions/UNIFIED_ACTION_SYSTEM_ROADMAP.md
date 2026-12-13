@@ -803,3 +803,11 @@ main Run #3492 的 Build job 在系统依赖安装阶段因 Microsoft Ubuntu apt
 - 新增 SettingsTemplatesTest instrumentation source，覆盖双栏/单栏类别切换、禁用类别阻断、分组detail/control slot、validation 与 empty/footer。Component/Template Catalog、catalog tests、README、Material3 spec、Source Map 同步。
 - 模板目录累计 46 项：27 implemented /19 planned。当前只登记 production source/test paths；CI/设备测试仍须独立验证，不标记 CI_VERIFIED。
 - Phase 7 继续推进。Inspector、Filter、Search Results、Selection Manager、Command Details、Form、Destructive Confirmation、Tool Window、Side Inspector、Picker、Split Pane、Recent Items 等计划项仍未全部完成；Phase 8/9 继续冻结。
+
+
+### Phase 7 follow-up — Properties Inspector
+
+- Implemented canonical `view.inspector.properties` on the existing PR #632 branch: grouped, stable-keyed virtualized Material 3 property projection with host-owned formatted values, validation/status feedback, optional editor slots and header/footer/empty states.
+- Property mutation, persistence, schema conversion and localization remain host responsibilities. Read-only rows reject activation; editor slots are passed an explicit effective-enabled policy.
+- Added instrumentation source and catalog/source-map/spec synchronization. Template catalog promotion is `TEST_SOURCE_PRESENT`, not CI/device verified.
+- Phase 7 remains open; no Feature migration or Legacy Retirement was started.

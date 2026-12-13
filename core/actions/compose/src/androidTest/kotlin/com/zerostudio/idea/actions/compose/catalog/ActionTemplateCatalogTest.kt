@@ -104,10 +104,12 @@ class ActionTemplateCatalogTest {
     fun standardCatalogDoesNotClaimUnimplementedTemplatesAreAvailable() {
         val catalog = ActionTemplateCatalog.standard()
 
-        assertEquals(19, catalog.withStatus(ActionTemplateStatus.PLANNED).size)
-        assertEquals(27, catalog.withStatus(ActionTemplateStatus.IMPLEMENTED).size)
-        assertEquals(19, catalog.withValidation(ActionTemplateValidation.NOT_COVERED).size)
-        assertEquals(27, catalog.withValidation(ActionTemplateValidation.TEST_SOURCE_PRESENT).size)
+        assertEquals(18, catalog.withStatus(ActionTemplateStatus.PLANNED).size)
+        assertEquals(28, catalog.withStatus(ActionTemplateStatus.IMPLEMENTED).size)
+        assertEquals(18, catalog.withValidation(ActionTemplateValidation.NOT_COVERED).size)
+        assertEquals(28, catalog.withValidation(ActionTemplateValidation.TEST_SOURCE_PRESENT).size)
+        assertTrue(catalog.find(ActionTemplateId("view.inspector.properties"))!!.sourcePaths.any { it.endsWith("PropertiesInspectorTemplate.kt") })
+        assertTrue(catalog.find(ActionTemplateId("view.inspector.properties"))!!.testPaths.single().endsWith("PropertiesInspectorTemplateTest.kt"))
         assertTrue(catalog.withStatus(ActionTemplateStatus.IMPLEMENTED).all {
             it.sourcePaths.isNotEmpty() && it.testPaths.size == 1
         })

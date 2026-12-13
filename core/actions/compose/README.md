@@ -182,3 +182,8 @@ The canonical `view.settings.category` entry is implemented by `ActionSettingsCa
 The canonical `view.settings.detail` entry is implemented by `ActionSettingsDetail` and `SettingsDetailTemplate`. It renders keyed virtualized grouped sections, explanatory text, status labels, validation messages, and header/footer slots. Concrete Switch/Checkbox/Slider/TextField/selector controls are supplied through typed Composable slots; value ownership, persistence, validation state and preference mutation remain host-owned. Both renderers validate unique identities and selected category/configuration at public boundaries. Instrumentation covers category dispatch, single/two-pane layouts, disabled navigation, grouped detail content, validation and empty states.
 
 Catalog count: 46 total (27 implemented / 19 planned). Registration indicates source/test presence only; it is not CI or device verification.
+
+
+### Properties Inspector template
+
+`view.inspector.properties` is implemented with a virtualized, stable-keyed Material 3 inspector. Host-supplied property projections provide localized labels/values, status and validation copy, and optional editor composable slots. The renderer does not own property persistence, mutation, schema conversion or validation; read-only rows reject activation callbacks and editor slots receive the effective enabled policy.

@@ -180,6 +180,10 @@ class ActionTemplateCatalog private constructor(definitions: Collection<ActionTe
                 "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionSettingsCategory.kt",
                 "src/main/kotlin/com/zerostudio/idea/actions/compose/templates/settings/SettingsCategoryTemplate.kt",
             ),
+            "view.inspector.properties" to listOf(
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionPropertiesInspector.kt",
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/templates/panels/PropertiesInspectorTemplate.kt",
+            ),
             "view.settings.detail" to listOf(
                 "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionSettingsDetail.kt",
                 "src/main/kotlin/com/zerostudio/idea/actions/compose/templates/settings/SettingsDetailTemplate.kt",
@@ -276,6 +280,7 @@ class ActionTemplateCatalog private constructor(definitions: Collection<ActionTe
                         id == "view.task.progress" -> TASK_PROGRESS_IMPLEMENTATION_TESTS
                         id == "view.action.panel" -> ACTION_PANEL_IMPLEMENTATION_TESTS
                         id == "view.settings.category" || id == "view.settings.detail" -> SETTINGS_TEMPLATE_IMPLEMENTATION_TESTS
+                        id == "view.inspector.properties" -> listOf("src/androidTest/kotlin/com/zerostudio/idea/actions/compose/templates/panels/PropertiesInspectorTemplateTest.kt")
                         id == "menu.toolbar.overflow" -> TOOLBAR_OVERFLOW_IMPLEMENTATION_TESTS
                         id == "view.message.notice" || id == "view.state.status" -> ACTION_FEEDBACK_TEMPLATE_TESTS
                         id == "view.empty.error" || id == "view.state.permission" ||

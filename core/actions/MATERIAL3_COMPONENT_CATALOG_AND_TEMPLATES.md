@@ -410,3 +410,12 @@ The canonical `view.settings.category` entry provides a Material 3 settings cate
 The canonical `view.settings.detail` entry provides grouped settings sections through `ActionSettingsDetail` / `SettingsDetailTemplate`. It uses stable-key virtualized sections, semantic section headings, supporting text, status and validation messages, and optional header/footer slots. Each setting may expose a host intent and/or typed Composable control slot; concrete Switch, Checkbox, Slider, TextField or selector widgets and their state are not created as an internal preference store. Persistence, validation logic, enabled policy and state transitions remain host-owned. Public boundaries validate unique category/section/entry IDs, selection validity and nonblank labels.
 
 Instrumentation source `SettingsTemplatesTest` covers category intent dispatch, both layouts, disabled category blocking, grouped detail projection, validation messaging, control slot composition and empty/footer cases. The standard catalog is now 46 entries (27 implemented /19 planned); TEST_SOURCE_PRESENT is not CI_VERIFIED or device acceptance.
+
+
+### Properties Inspector — `view.inspector.properties`
+
+- Grouped property rows with stable group/property IDs and uniqueness checks across the complete projection.
+- Virtualized LazyColumn rendering, semantic headings, host header/footer, empty projection handling, status badges and validation copy.
+- Values and all user-facing strings are host-localized. Optional typed editor slots receive an effective enabled boolean; property data and mutation remain outside the renderer.
+- Read-only rows cannot expose activation callbacks; editor slot and display value are mutually exclusive to prevent ambiguous dual rendering.
+- Instrumentation source covers grouped content, status/validation, empty state and slots. CI/device validation remains pending until workflow evidence is available.

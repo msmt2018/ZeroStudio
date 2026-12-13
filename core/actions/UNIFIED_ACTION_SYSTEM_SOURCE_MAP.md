@@ -1083,3 +1083,11 @@ CI diagnosis: Actions Core Validation #618 isolated Core JVM verification succee
 | Compose README / Material3 specification / Roadmap | 同步宿主责任、UI 结构、状态与验收边界 | 修改 |
 
 **模板目录累计：** 46 项，27 implemented /19 planned。Switch/Checkbox/Slider/TextField/selector 由 Host 提供 control slot；renderer 不内建 preferences store、mutation 或 navigation state。TEST_SOURCE_PRESENT 仅登记源码与测试源码，不标记 CI_VERIFIED。Phase 8/9 仍冻结。
+
+
+### 1.25 Properties Inspector template (PR #632 follow-up)
+
+- Added `ActionPropertiesInspector` and canonical `PropertiesInspectorTemplate` for `view.inspector.properties`.
+- Property groups/items validate stable unique identities; renderer virtualizes rows, presents host-localized values/supporting/status/validation text, and forwards explicit activation/editor slots without owning data mutation or persistence.
+- Read-only activation is prohibited by contract; editor slot receives enabled policy and cannot be combined with a display value. Header/footer and empty projection are supported.
+- Added `PropertiesInspectorTemplateTest` for grouped projection, status/validation, empty state and slots. Catalog source/test paths and counts are synchronized.
