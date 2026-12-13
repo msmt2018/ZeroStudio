@@ -103,6 +103,15 @@ Run focused checks after resolving the compile blockers:
 
 The Android module is an adapter over the existing Core; it does not create a second event bus.
 
+
+### Current development branch additions
+
+The ongoing editor/Flow Event integration branch extends the Android adapter beyond the base Lifecycle stream with callback registration adapters, main-thread dispatch, Activity/Fragment conveniences and Compose collection/effect helpers. It also adds editor-scoped typed subscriptions for committed document changes, session lifecycle, text transaction receipts, workspace/file-provider facts and Android host lifecycle events. These remain adapters over the same Core topic/scope/metadata contract; they do not create another event bus.
+
+The in-memory Core bus also retains scoped sequence cursors across idle partition eviction and exposes explicit scope release plus bounded lifecycle diagnostics. This state is ephemeral and is cleared by explicit scope release or bus close; it is not a durable event journal.
+
+The editor renderer now has a separate suspendable snapshot/layout preparation path. That work is part of `editor-core:editor-presentation`, not a Flow Event dependency: Flow Event transports invalidation facts, while the versioned document/layout snapshots remain authoritative.
+
 - `Lifecycle.asEventFlow()` exposes immutable lifecycle signals as a cold Flow. Each collector registers one observer and removes it when collection ends. ON_ANY is omitted; ON_DESTROY is delivered before completion.
 - `EventSubscriber.subscribeWhileAtLeast(...)` creates a managed subscription only while the lifecycle is at least the requested state. When the state drops, the handle is cancelled and joined.
 - UI state collection in Compose should use the AndroidX Lifecycle Compose integration already provided by the platform; this module focuses on event/callback lifecycle semantics.
