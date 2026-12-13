@@ -384,7 +384,7 @@ Application
 
 包：`com.zerostudio.idea.flow.event.core`
 
-当前 main 生产源码状态（`[x]` 表示文件存在）。核对当前 main Core 子树共 45 个生产 Kotlin 文件、21 个测试 Kotlin 文件；本 PR 在该基线上新增 1 个测试文件，当前分支应为 45 个生产文件、22 个测试文件。文件存在不等于代码审查、构建、测试或性能验收通过；当前 CI 验证状态见第 13 节。
+当前 main 生产源码状态（`[x]` 表示文件存在）。核对当前 main Core 子树共 45 个生产 Kotlin 文件、21 个测试 Kotlin 文件；本 PR 在该基线上新增 1 个测试文件，当前分支在本轮新增 5 个测试文件后应为 45 个生产文件、27 个测试文件。文件存在不等于代码审查、构建、测试或性能验收通过；当前 CI 验证状态见第 13 节。
 
 ```text
 api/
@@ -462,6 +462,11 @@ internal/
   [x] InMemoryEventBusContractTest.kt
   [x] InMemoryEventBusTest.kt
   [x] InMemoryEventBusPublisherLeaseTest.kt # 当前 PR 新增：publisher lease、背压竞争、取消清理与 Scope 隔离
+  [ ] InMemoryEventBusCloseLeaseTest.kt # 本轮新增：close 期间挂起 publisher 的 CLOSED 与 lease teardown
+  [ ] InMemoryEventBusScopeReleaseTest.kt # 本轮新增：live partition 生命周期阻止 sequence 回收
+  [ ] InMemoryEventBusSequenceReclamationTest.kt # 本轮新增：owner 显式 release 后 sequence 重置边界
+  [ ] InMemoryEventBusTryPublishLeaseTest.kt # 本轮新增：tryPublish accepted lease 即时回收
+  [ ] InMemoryEventBusTryPublishBackpressureLeaseTest.kt # 本轮新增：BUFFER_FULL reject lease 即时回收
   [x] ScopedEventBusTest.kt
 model/
   [x] EventIdentityTest.kt
