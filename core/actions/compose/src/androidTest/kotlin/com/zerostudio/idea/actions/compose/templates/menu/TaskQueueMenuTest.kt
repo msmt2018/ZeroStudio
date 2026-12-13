@@ -3,6 +3,7 @@ package com.zerostudio.idea.actions.compose.templates.menu
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -13,6 +14,7 @@ import com.zerostudio.idea.actions.core.task.ActionTaskSnapshot
 import com.zerostudio.idea.actions.core.task.ActionTaskStatus
 import java.time.Instant
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -98,7 +100,7 @@ class TaskQueueMenuTest {
         }
 
         composeRule.onNodeWithText("Overall progress").assertIsDisplayed()
-        composeRule.onNodeWithText("Overall progress · 0%").assertDoesNotExistCompat()
+        assertTrue(composeRule.onAllNodesWithText("Overall progress · 0%").fetchSemanticsNodes().isEmpty())
     }
 
     private fun snapshot(
