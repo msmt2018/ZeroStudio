@@ -267,12 +267,12 @@ class ActionMenuTemplateTest {
 
         composeRule.setContent {
             MaterialTheme {
-                NestedMenu(
+                ActionMenuTemplate(
                     snapshot = snapshot(outer),
+                    kind = ActionMenuTemplateKind.NESTED,
                     expanded = true,
                     onDismissRequest = { dismissals++ },
                     onAction = { invocations++ },
-                    maximumDepth = 2,
                 )
             }
         }
