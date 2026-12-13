@@ -11,6 +11,7 @@
 | [源码文件地图](./UNIFIED_ACTION_SYSTEM_SOURCE_MAP.md) | 当前源码入口、调用方地图、目标包结构、文件职责、迁移映射 |
 | [实施路线图与验收标准](./UNIFIED_ACTION_SYSTEM_ROADMAP.md) | 阶段、依赖顺序、测试矩阵、性能基准和完成门槛 |
 | [Material 3 组件目录与模板库](./MATERIAL3_COMPONENT_CATALOG_AND_TEMPLATES.md) | 官方 Material 3 控件族、Action 组件、菜单/工具视图模板、样例画廊和版本治理 |
+| [Android Widget 扩展与 Action 表现体系](./ANDROID_WIDGET_EXTENSION_AND_ACTION_SURFACES.md) | Android 系统/AndroidX/Material/第三方/自定义控件目录、属性 Schema、View/Compose Provider、动态属性面板，以及六类菜单表现体系的完整架构与实施门槛 |
 | [现状源码评审](./CORE_ACTIONS_REVIEW.md) | 当前 main 分支旧实现的静态评审与风险记录 |
 
 ## 目标与边界
@@ -40,3 +41,10 @@
 图标资源由宿主实现 `ActionIconContent`；动作调用通过 `ActionInvoker` 或宿主提供的 Dispatcher callback。任务 owner 必须由 Project/Editor/Host 生命周期创建和关闭，不能由短暂菜单或 Dialog composition 拥有。
 
 该模块仍在 Phase 7 实施中。Android 编译、instrumentation、键盘/鼠标/触控、RTL/fontScale、TalkBack、IME、reduced-motion、窗口边界和生命周期验证完成前，不视为验收完成。
+
+
+## Android Widget Catalog 边界
+
+Android Widget Catalog 是编辑器/动态 UI 的独立领域子系统，不属于 Action Core。它以纯数据 WidgetDefinition、WidgetPropertySchema、WidgetLayoutSchema 和 WidgetDocumentNode 描述可编辑控件，并通过可信 Provider 注册 View/Compose renderer。Widget 的点击/选择等事件通过 WidgetEventBinding 映射到 ActionId，再由现有 Actions Host/Dispatcher 执行。禁止将 Android View、Compose lambda、Context、Drawable 或第三方实例放入 ActionDefinition/WidgetDefinition，也禁止从项目 JSON 反射加载任意类。
+
+完整控件覆盖、生成策略、第三方隔离、菜单表现扩展和阶段门槛见 [Android Widget 扩展与 Action 表现体系](./ANDROID_WIDGET_EXTENSION_AND_ACTION_SURFACES.md)。
