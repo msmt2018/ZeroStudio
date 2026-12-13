@@ -1,7 +1,7 @@
 # Flow Event Core — 核心模块开发计划与源码地图
 
 > 规范来源：`flow-event/DEVELOPMENT_PLAN.md` 第 1、2、4、5、6、7.1、10、11、12、13、14.3、14.4 节。
-> 模块状态：P1 Core 基础实现与既有 main exact-head 基础验证已通过；当前 PR #636 继续验收 publisher 生命周期、Scope sequence 回收与索引成本。2026-12-14 新增按 ScopeId 的 active partition / retained sequence reverse index，避免 releaseScope 对全局 partition 和 sequence map 做线性扫描；新增五个 owner-local lifecycle/stress/close 测试。该批源码等待 PR exact-head CI，JMH 原始性能和长时 heap-retention 仍未验收。
+> 模块状态：P1 Core 仍在 PR #636 验收中。2026-12-14 新增按 ScopeId 的 active partition / retained sequence reverse index 及五个 owner-local lifecycle/stress/close 测试。PR head `0b3995c` 的 CI 曾因 Benchmark fixture 将 inline/value-class `ScopeId` 声明为 `lateinit` 而在 Kotlin 编译阶段失败；已修正为受检的 String-backed scope holder，并强化 fixture 状态机与 teardown。修订 head `c087510` 的 exact-head CI 正在执行，不能提前标记通过。JMH 原始性能和长时 heap-retention 仍未验收。
 > Gradle project：`:flow-event:flow-event-core`；Package：`com.zerostudio.idea.flow.event.core`。
 > 依赖：Kotlin/JVM + kotlinx-coroutines-core；禁止 Android、Compose、业务 Contracts、Runtime、数据库、网络和持久化依赖。
 
@@ -259,6 +259,11 @@ The three tests await exact-head CI. Flow Event Modules Verification #769 passed
   - `internal/InMemoryEventBusScopeIndexStressTest.kt` — 48 scopes / 96 partitions with deterministic owner teardown.
   - `internal/InMemoryEventBusSequenceIndexStressTest.kt` — 24 scopes / 96 topic partitions with per-owner sequence reclamation.
   - `internal/InMemoryEventBusIndexCloseTest.kt` — bus shutdown clears both reverse indexes and canonical retained state.
+- `internal/InMemoryEventBusScopeIndexTest.kt` — verifies idempotent release for populated and never-registered scopes.
+- `internal/InMemoryEventBusSequenceIndexTest.kt` — verifies repeated release does not disturb another owner's retained keys.
+- `internal/InMemoryEventBusScopeIndexStressTest.kt` — interleaves cancellation across 48 owners and verifies untouched partitions remain active.
+- `internal/InMemoryEventBusSequenceIndexStressTest.kt` — verifies reverse-order release and exact remaining-key cardinality.
+- `internal/InMemoryEventBusIndexCloseTest.kt` — additionally asserts publisher lease counts drain for each owner.
 
 ### Acceptance boundary
 
