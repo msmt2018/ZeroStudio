@@ -1045,3 +1045,11 @@ The observer is a latest-state subscription, not a durable event stream: under c
 | `editor-core/editor-presentation/src/test/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorRenderFramePreparerTest.kt` | UPDATED / TEST SOURCE | Verifies a proven version-rebound layout is reused without invoking the layout engine again, while frame text is still assembled from the current document snapshot and its lease is closed. |
 
 The coordinator is a bounded geometry owner, not a document-text cache or scheduler. The host must install a layout only after successful preparation and pass `Decision.reusableLayout` back to the preparer for the matching visible range. The binding callback runs on the document listener thread and must remain non-blocking. A version gap always forces a full visible-layout rebuild; no missing edit range is inferred.
+
+### 20.12 Compose render-session attachment lifecycle
+
+| File | Status | Responsibility / contract |
+|---|---|---|
+| `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorRenderSessionEffect.kt` | NEW / SOURCE | `EditorRenderSessionEffect` binds one `EditorRenderSession` to the keyed Compose host effect lifecycle. It attaches on effect entry, detaches the exact session token on disposal/document or pipeline key change, and emits nullable session changes through a lightweight callback. It does not own frame preparation, observation, coroutine scope, document state, or Android host objects. |
+
+Host integration guidance: use this effect for session attachment, `rememberEditorRenderFrameState` for push observation, `EditorRenderFramePreparer` from a caller-owned preparation coroutine, and `EditorRenderSurface` for terminal paint. These boundaries intentionally remain separate; source integration does not claim end-to-end host/device verification.
