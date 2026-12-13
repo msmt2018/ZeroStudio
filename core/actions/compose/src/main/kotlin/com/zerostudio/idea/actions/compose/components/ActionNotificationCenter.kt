@@ -79,7 +79,7 @@ fun ActionNotificationCenter(
     require(showLessLabel.isNotBlank()) { "Notification center show-less label cannot be blank" }
     require(dismissLabel.isNotBlank()) { "Notification dismiss label cannot be blank" }
     require(maxVisibleItems in 1..100) { "maxVisibleItems must be within 1..100" }
-    require(maxHeight > 0.dp) { "Notification center maxHeight must be positive" }
+    require(maxHeight.value.isFinite() && maxHeight > 0.dp) { "Notification center maxHeight must be finite and positive" }
     require(notifications.map(ActionNotificationEntry::id).distinct().size == notifications.size) {
         "Notification ids must be unique within a center snapshot"
     }
