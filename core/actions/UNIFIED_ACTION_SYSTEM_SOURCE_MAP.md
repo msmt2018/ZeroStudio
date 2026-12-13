@@ -993,7 +993,7 @@ CI diagnosis: Actions Core Validation #618 isolated Core JVM verification succee
 
 **状态边界：** ActionProgressItem 不把 100% 自动解释为 SUCCESS；ActionStatusItem 的 status 必须由 Host 明确提供。Badge 的 COUNT 可视觉截断，但 contentDescription 保留原始数值。SubmenuItem 只发出打开意图，路径状态仍由 NestedMenu/菜单 Host 持有。
 
-**验证边界：** 本节登记源码和 instrumentation source；不表示当前 HEAD 已通过 Kotlin 编译、Android Test 执行或设备 UI 验收。模板数量不变，仍为 40 项（20 implemented / 20 planned）。本批不迁移任何旧 Actions 调用方。
+**验证边界：** 本节登记源码和 instrumentation source；不表示当前 HEAD 已通过 Kotlin 编译、Android Test 执行或设备 UI 验收。模板数量不变，仍为 39 项（20 implemented / 19 planned）。本批不迁移任何旧 Actions 调用方。
 
 
 ## 1.20 Multi-action command menu template（PR #632，2026-12-13）
