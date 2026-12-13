@@ -7,6 +7,7 @@ import com.zerostudio.idea.flow.event.core.internal.InMemoryEventBus
 import com.zerostudio.idea.flow.event.core.model.EventMetadata
 import com.zerostudio.idea.flow.event.core.model.ScopeId
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -17,6 +18,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.yield
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -42,6 +44,40 @@ class EventSubscriptionTest {
     handle.cancelAndJoin()
     awaitNoSubscribers(bus, topic, scopeId)
     assertTrue(handle.isCompleted)
+    parent.cancel()
+    bus.close()
+  }
+
+  @Test
+  fun lazySubscriptionStartsOnlyWhenExplicitlyRequested() = runBlocking {
+    val bus = InMemoryEventBus()
+    val topic = EventTopic.of<Signal>("subscription.lazy")
+    val scopeId = ScopeId("project:lazy")
+    val parent = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    val received = CompletableDeferred<Int>()
+
+    val handle = bus.subscribeIn(
+      topic = topic,
+      scopeId = scopeId,
+      ownerScope = parent,
+      options = SubscriptionOptions(start = CoroutineStart.LAZY),
+    ) {
+      received.complete(it.payload.value)
+    }
+
+    assertFalse(handle.isActive)
+    assertFalse(handle.isCompleted)
+    assertEquals(0, bus.subscriberCount(topic, scopeId))
+    assertTrue(handle.start())
+    assertFalse(handle.start())
+    awaitSubscribers(bus, topic, scopeId)
+
+    bus.publish(topic, Signal(41), EventMetadata(source = "test", scopeId = scopeId))
+    assertEquals(41, withTimeout(2_000) { received.await() })
+
+    handle.cancelAndJoin()
+    assertFalse(handle.start())
+    awaitNoSubscribers(bus, topic, scopeId)
     parent.cancel()
     bus.close()
   }
