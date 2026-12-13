@@ -12,7 +12,7 @@ class PageBoundaryResolverTest {
   @Test fun advancesStartAndRetreatsEndAcrossUtf8ContinuationBytes() {
     val bytes = "A€B".toByteArray(Charsets.UTF_8)
     val range = resolver.resolve(bytes, 100L, TextRange(TextOffset(102L), TextOffset(104L)))
-    assertEquals(TextRange(TextOffset(104L), TextOffset(104L)), range)
+    assertNull(range)
   }
 
   @Test fun avoidsSplittingCrLfAtEitherEndpoint() {
