@@ -156,5 +156,7 @@ The canonical template catalog entries are `view.empty.error`, `view.state.permi
 - Hosts provide localized search, clear and empty-result labels. Header and footer slots allow application-specific context without coupling the shared component to feature UI.
 - Results are bounded to 1–5,000 entries (default 200); search matches title, subtitle, description and keywords against the immutable resolved snapshot.
 - Action eligibility and checked/loading/progress/badge state remain projections of the resolved tree. The host receives the original resolved Action node and remains responsible for invoking the unified dispatcher.
-- Search is scoped to actions that explicitly target `COMMAND_PALETTE` and opt into command-palette presentation.
+- Search is scoped to actions that explicitly target `COMMAND_PALETTE` and opt into command-palette presentation. Results retain their resolved Group/Submenu ancestry and render stable section headings.
+- Up/Down navigation skips disabled actions and wraps through interactable results; Enter dispatches only the selected interactable action and Escape dismisses. Keyboard selection scrolls the corresponding row into view.
+- Hosts can supply a shortcut-label resolver; shortcuts are rendered as trailing metadata without suppressing the built-in loading indicator.
 - The canonical catalog now contains 41 templates: 22 implemented with source/test paths and 19 planned. This is source registration only; CI and device verification remain separate gates.
