@@ -153,6 +153,14 @@ class ActionTemplateCatalog private constructor(definitions: Collection<ActionTe
                 "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionQuickActions.kt",
                 "src/main/kotlin/com/zerostudio/idea/actions/compose/templates/menu/QuickActionsTemplate.kt",
             ),
+            "menu.navigation.drawer" to listOf(
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionNavigationDrawer.kt",
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/templates/menu/NavigationDrawerTemplate.kt",
+            ),
+            "menu.navigation.rail" to listOf(
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionNavigationRail.kt",
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/templates/menu/NavigationRailTemplate.kt",
+            ),
             "menu.navigation.tabs" to listOf(
                 "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionNavigationTabs.kt",
                 "src/main/kotlin/com/zerostudio/idea/actions/compose/templates/menu/NavigationTabsTemplate.kt",
@@ -185,6 +193,9 @@ class ActionTemplateCatalog private constructor(definitions: Collection<ActionTe
         )
         private val QUICK_ACTIONS_IMPLEMENTATION_TESTS = listOf(
             "src/androidTest/kotlin/com/zerostudio/idea/actions/compose/ActionQuickActionsTest.kt",
+        )
+        private val NAVIGATION_SURFACE_IMPLEMENTATION_TESTS = listOf(
+            "src/androidTest/kotlin/com/zerostudio/idea/actions/compose/templates/menu/NavigationSurfaceTemplatesTest.kt",
         )
         private val NAVIGATION_TABS_IMPLEMENTATION_TESTS = listOf(
             "src/androidTest/kotlin/com/zerostudio/idea/actions/compose/ActionNavigationTabsTest.kt",
@@ -252,6 +263,8 @@ class ActionTemplateCatalog private constructor(definitions: Collection<ActionTe
                             ACTION_CONTENT_STATE_TEMPLATE_TESTS
                         id == "menu.quick.actions" -> QUICK_ACTIONS_IMPLEMENTATION_TESTS
                         id == "menu.navigation.tabs" -> NAVIGATION_TABS_IMPLEMENTATION_TESTS
+                        id == "menu.navigation.drawer" || id == "menu.navigation.rail" ->
+                            NAVIGATION_SURFACE_IMPLEMENTATION_TESTS
                         id == "menu.selection.floating" -> SELECTION_TOOLBAR_IMPLEMENTATION_TESTS
                         id == "menu.command.palette" -> COMMAND_PALETTE_IMPLEMENTATION_TESTS
                         id == "menu.multi.action" -> listOf(
