@@ -98,6 +98,14 @@ data class ActionCommandExecutionPresentation(
 }
 
 /**
+ * Validates the complete command-detail projection independently of Compose.
+ * Item IDs are globally unique because LazyColumn keys share one namespace.
+ */
+internal fun validateActionCommandDetailSections(sections: List<ActionCommandDetailSection>) {
+    validateActionCommandDetailSections(sections)
+}
+
+/**
  * Material 3 command detail surface.
  *
  * This component renders immutable command metadata and an explicit host-published execution
