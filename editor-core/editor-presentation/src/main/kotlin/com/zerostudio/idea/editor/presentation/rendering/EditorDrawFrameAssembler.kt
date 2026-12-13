@@ -42,6 +42,9 @@ public class EditorDrawFrameAssembler(
     style: EditorDrawFrameStyle,
     overlays: EditorDrawFrameOverlay? = null,
   ): EditorDrawFrame {
+    require(layout.documentId == snapshot.documentId) {
+      "Layout snapshot is not bound to document ${snapshot.documentId.value}"
+    }
     require(snapshot.version == layout.documentVersion) {
       "Layout version ${layout.documentVersion.value} does not match snapshot version ${snapshot.version.value}"
     }
@@ -52,7 +55,10 @@ public class EditorDrawFrameAssembler(
       "Layout visual-line count exceeds the draw-frame budget"
     }
 
-    val overlay = overlays ?: EditorDrawFrameOverlay.empty(layout.documentVersion)
+    val overlay = overlays ?: EditorDrawFrameOverlay.empty(snapshot.documentId, layout.documentVersion)
+    require(overlay.documentId == snapshot.documentId) {
+      "Overlay document ${overlay.documentId?.value ?: "<unbound>"} does not match snapshot document ${snapshot.documentId.value}"
+    }
     require(overlay.documentVersion == layout.documentVersion) {
       "Overlay version ${overlay.documentVersion.value} does not match layout version ${layout.documentVersion.value}"
     }
@@ -173,6 +179,7 @@ public class EditorDrawFrameAssembler(
       indentGuides = overlay.indentGuides,
       errorStripe = overlay.errorStripe,
       inlineWidgets = overlay.inlineWidgets,
+      documentId = snapshot.documentId,
     )
   }
 
@@ -332,6 +339,7 @@ public class EditorDrawFrameOverlay(
   public val errorStripe: EditorErrorStripeGeometry? = null,
   inlineWidgets: List<EditorInlineWidgetGeometry> = emptyList(),
   public val generation: Long = 0L,
+  public val documentId: DocumentId? = null,
 ) {
   public val gutterMarkersByLogicalLine: Map<Long, List<EditorGutterMarker>> =
     Collections.unmodifiableMap(
@@ -360,8 +368,8 @@ public class EditorDrawFrameOverlay(
   }
 
   public companion object {
-    public fun empty(documentVersion: DocumentVersion): EditorDrawFrameOverlay =
-      EditorDrawFrameOverlay(documentVersion = documentVersion)
+    public fun empty(documentId: DocumentId, documentVersion: DocumentVersion): EditorDrawFrameOverlay =
+      EditorDrawFrameOverlay(documentVersion = documentVersion, documentId = documentId)
   }
 }
 
