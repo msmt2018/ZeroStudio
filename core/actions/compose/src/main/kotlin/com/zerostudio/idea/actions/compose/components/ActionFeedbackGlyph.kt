@@ -42,7 +42,7 @@ fun ActionFeedbackGlyph(
         val radius = this.size.minDimension / 2f - inset
         val stroke = Stroke(strokeWidth, cap = StrokeCap.Round, join = StrokeJoin.Round)
         if (style == ActionFeedbackGlyphStyle.FILLED) drawCircle(resolvedColor, radius, center)
-        if (style == ActionFeedbackGlyphStyle.OUTLINED) drawCircle(resolvedColor, radius, center, stroke)
+        if (style == ActionFeedbackGlyphStyle.OUTLINED) drawCircle(color = resolvedColor, radius = radius, center = center, style = stroke)
         val foreground = if (style == ActionFeedbackGlyphStyle.FILLED) Color.White else resolvedColor
         val path = Path()
         when (status) {
@@ -67,17 +67,17 @@ fun ActionFeedbackGlyph(
                 androidx.compose.ui.geometry.Offset(inset,inset),
                 androidx.compose.ui.geometry.Size(this.size.width-inset*2f,this.size.height-inset*2f),stroke)
             ActionFeedbackStatus.QUEUED -> {
-                drawCircle(foreground,radius*.72f,center,stroke)
+                drawCircle(color = foreground, radius = radius * .72f, center = center, style = stroke)
                 drawLine(foreground,center,androidx.compose.ui.geometry.Offset(center.x,center.y-radius*.42f),strokeWidth,cap=StrokeCap.Round)
                 drawLine(foreground,center,androidx.compose.ui.geometry.Offset(center.x+radius*.35f,center.y),strokeWidth,cap=StrokeCap.Round)
             }
             ActionFeedbackStatus.INFO -> {
-                drawCircle(foreground,radius,center,stroke)
+                drawCircle(color = foreground, radius = radius, center = center, style = stroke)
                 drawCircle(foreground,strokeWidth*.65f,androidx.compose.ui.geometry.Offset(center.x,this.size.height*.34f))
                 drawLine(foreground,androidx.compose.ui.geometry.Offset(center.x,this.size.height*.46f),
                     androidx.compose.ui.geometry.Offset(center.x,this.size.height*.72f),strokeWidth,cap=StrokeCap.Round)
             }
-            ActionFeedbackStatus.IDLE, ActionFeedbackStatus.CANCELLED -> drawCircle(foreground,radius*.68f,center,stroke)
+            ActionFeedbackStatus.IDLE, ActionFeedbackStatus.CANCELLED -> drawCircle(color = foreground, radius = radius * .68f, center = center, style = stroke)
         }
     }
 }
