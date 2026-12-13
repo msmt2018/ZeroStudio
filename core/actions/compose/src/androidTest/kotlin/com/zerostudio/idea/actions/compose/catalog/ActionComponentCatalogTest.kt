@@ -10,9 +10,11 @@ class ActionComponentCatalogTest {
         val catalog = ActionComponentCatalog.standard()
         val glyph = catalog.find(ActionComponentId("action.feedback-glyph"))
         val menuItem = catalog.find(ActionComponentId("action.feedback-menu-item"))
+        val taskQueue = catalog.find(ActionComponentId("action.task-queue-menu"))
 
         assertNotNull(glyph)
         assertNotNull(menuItem)
+        assertNotNull(taskQueue)
         assertEquals(ActionComponentStatus.IMPLEMENTED, glyph!!.status)
         assertEquals(ActionComponentStatus.IMPLEMENTED, menuItem!!.status)
         assertEquals(ActionComponentValidation.TEST_SOURCE_PRESENT, glyph.validation)
@@ -21,6 +23,11 @@ class ActionComponentCatalogTest {
         assertTrue(glyph.testPaths.single().endsWith("/ActionFeedbackGlyphTest.kt"))
         assertTrue(menuItem.sourcePath.endsWith("/ActionFeedbackMenuItem.kt"))
         assertTrue(menuItem.testPaths.single().endsWith("/ActionFeedbackMenuItemTest.kt"))
+        assertEquals(ActionComponentStatus.IMPLEMENTED, taskQueue!!.status)
+        assertEquals(ActionComponentValidation.TEST_SOURCE_PRESENT, taskQueue.validation)
+        assertTrue(taskQueue.sourcePath.endsWith("/ActionTaskQueueMenu.kt"))
+        assertTrue(taskQueue.testPaths.single().endsWith("/TaskQueueMenuTest.kt"))
+        assertTrue(catalog.entries.count { it.id == taskQueue.id } == 1)
         assertTrue(catalog.entries.count { it.id == glyph.id } == 1)
         assertTrue(catalog.entries.count { it.id == menuItem.id } == 1)
     }
