@@ -1,7 +1,7 @@
 # Flow Event Core — 核心模块开发计划与源码地图
 
 > 规范来源：`flow-event/DEVELOPMENT_PLAN.md` 第 1、2、4、5、6、7.1、10、11、12、13、14.3、14.4 节。
-> 模块状态：P1 Core 基础实现已进入主线；scoped fan-out 关闭竞态、并发、压力和性能验收仍需逐项按父计划证据关闭。本文不是“所有能力均已实现”的声明。
+> 模块状态：P1 Core 基础实现已进入主线；本分支增加了批量订阅注册/注销 API 与对应测试/JMH 对照。批量 API 尚待 exact-head CI，JMH 原始性能数据、长时 heap retention 与并发压力验收仍未关闭。本文不是“所有能力均已实现”的声明。
 > Gradle project：`:flow-event:flow-event-core`；Package：`com.zerostudio.idea.flow.event.core`。
 > 依赖：Kotlin/JVM + kotlinx-coroutines-core；禁止 Android、Compose、业务 Contracts、Runtime、数据库、网络和持久化依赖。
 
@@ -177,3 +177,17 @@ P1.1 API/identity/schema/scope 语义核验；P1.2 Shared/State/Channel 行为�
 - 空批次返回可幂等关闭的 no-op lease。
 - `SubscriptionRegistryBenchmark.registerBatchAndUnregister` 与单条 `registerAndUnregister` 对照；规格对象在 JMH trial setup 预构建，不将 fixture allocation 混入测量。
 - JMH 原始数据仍须通过手动 workflow 采集；源码和 CI 通过不等同于性能提升。
+
+
+### Branch-only source map additions (feat/flow-event-production)
+
+Production additions:
+- `subscription/SubscriptionSpec.kt`
+- `subscription/SubscriptionRegistrationGroup.kt`
+- `SubscriptionRegistry.registerAll` / `removeAll` in `subscription/SubscriptionRegistry.kt`
+
+Test addition:
+- `SubscriptionRegistryBatchTest.kt`：批量注册整批拓扑预检、无部分 mutation、exact/descendant 顺序、1,024 条注册、幂等 group close。
+
+Benchmark addition:
+- `SubscriptionRegistryBenchmark.registerBatchAndUnregister` compares batch snapshot publication/removal with the existing single-entry lifecycle at 1/8/32/128 entries.
