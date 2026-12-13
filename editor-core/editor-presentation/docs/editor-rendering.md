@@ -1,13 +1,39 @@
-# editor-rendering
+# editor-presentation rendering
 
-Visible text/token rendering primitives and draw scheduling; consumes bounded viewport/layout output.
+Compose-native visible-frame rendering primitives and frame scheduling for the ZeroStudio Editor Core.
 
-## Status
+## Production implementation
 
-Android Library module scaffold. Public APIs, implementation sources, dependency edges and tests will be introduced during the corresponding source-migration phase. This module intentionally has no placeholder runtime API and does not duplicate code from existing modules.
+The module contains the production rendering path components:
 
-## Constraints
+- `EditorDrawFrame`: immutable, version-bound visible frame with bounded glyph, selection, caret, decoration, whitespace, widget and gutter payloads.
+- `EditorTextRenderer` / `EditorSurfaceRenderer`: Compose `TextMeasurer` glyph rendering and deterministic surface layer composition.
+- Gutter, selection, decoration, whitespace, inline-widget and error-stripe renderers: consume already-resolved viewport geometry; they do not convert pixels to document offsets.
+- Minimap model, renderer, viewport mapper and sample cache: consume bounded pre-aggregated samples; they never enumerate the full document or materialize source text.
+- Text-layout and font-metrics caches: bounded renderer-local caches with explicit statistics and clear operations.
+- `EditorDrawScheduler`: thread-safe dirty-region coalescing, bounded rectangle retention, full-frame escalation and cancellation.
+- `EditorFrameWorkBudget`: frame-thread-confined time budget for deferrable work, with guaranteed first-operation progress and an explicit deferred-work signal.
+- `EditorRenderFrameStore`: one-frame immutable hand-off per editor session, fenced by document identity, attachment generation, document version and frame generation.
 
-- Keep document offsets and versions consistent with the shared editor document model.
-- Do not perform unbounded whole-file allocations or blocking I/O on the main thread.
-- Preserve upstream license and provenance notices for migrated code.
+## Pipeline boundaries
+
+The intended frame path is:
+
+`post-commit document/layout invalidation → EditorDrawScheduler → bounded layout snapshot → EditorFrameWorkBudget → EditorDrawFrame → EditorRenderFrameStore → Compose DrawScope renderer`
+
+The host owns frame scheduling and attachment lifecycle. The layout engine owns byte-offset/pixel geometry and visible text extraction. Renderers only paint the immutable frame. The Flow Event subsystem may notify invalidation consumers, but the current document state remains authoritative in the versioned document/layout snapshots.
+
+## Correctness and resource constraints
+
+- Never create a document-wide `String`, `CharArray` or `ByteArray` for rendering.
+- Every frame is bounded by `EditorDrawFrame` payload limits and belongs to one `DocumentVersion`.
+- Reject stale asynchronous frame publications after document switch, detach or version regression.
+- Use the existing `EditorDrawScheduler` generation as the host frame generation when wiring the frame store.
+- Mandatory work is not skipped. Deferrable styling/sampling may continue on later frames; callers must request another frame when the budget reports deferred work.
+- Keep previously visible styled content until replacement geometry is ready; do not flash stale rows as unstyled content during deferred work.
+- Pixel-to-document hit testing remains in layout/hit-testing components, not paint renderers.
+- Minimap samples are produced by sparse document/layout indexes and are never synthesized by scanning the complete file.
+
+## Verification status
+
+JVM and Compose test sources exist for renderer models, caches, layout, frame budget and frame-store fencing. Source presence is not execution evidence. BUILD, UNIT_TEST, ANDROID_INSTRUMENTED, DEVICE and PERF states require exact-head CI/device reports.
