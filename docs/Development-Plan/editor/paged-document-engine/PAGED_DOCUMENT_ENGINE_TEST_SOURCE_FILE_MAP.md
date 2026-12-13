@@ -82,3 +82,12 @@ Instrumented/performance tasks must run on explicit devices and publish:
 - raw test output and pass/fail thresholds.
 
 CI unit tests do not establish device memory/performance acceptance. Never mark the 100 MiB goal PERF or DEVICE without the artifacts above.
+
+
+### Prefetch tests added — 2026-12-14
+
+- `PagePrefetchDemandTest.kt`: bounded ordered request acceptance; duplicates, wrong priority order and over-budget list rejection.
+- `PagePrefetchPolicyTest.kt`: forward/backward/neutral priority, edges and empty/out-of-range demand.
+- `PagePrefetchSchedulerTest.kt`: bounded concurrent loader count.
+
+These are test sources only; exact-head UNIT_TEST remains unverified.
