@@ -1004,3 +1004,16 @@ Document-scoped session lifecycle subscriptions are also exposed through `sessio
 The generic Android module remains responsible for `Lifecycle.asEventFlow` and lifecycle-state-scoped Flow Event subscriptions. `AndroidEditorLifecycleEventObserver` remains the editor-domain producer adapter: it translates real AndroidX lifecycle callbacks into host facts without retaining Activity/Fragment/View/Context objects. Application connectivity, permission and storage event families are not synthesized; they require concrete platform producers and consumers.
 
 JVM tests now cover session lifecycle payload routing, envelope metadata preservation and managed document/session subscriptions. Exact-head BUILD / UNIT_TEST status remains pending.
+
+
+### 15.9 Core scoped sequence retention and lifecycle diagnostics
+
+The in-memory scoped bus now retains each topic/scope/matching-mode sequence cursor after its idle upstream partition is evicted. Recreating a collector in the same scope therefore continues the monotonic sequence instead of restarting at zero. `releaseScope(scopeId)` explicitly clears retained sequence cursors only after all active partitions for that scope have ended; it returns false while any collector remains active. `activeUpstreamCount`, `activePartitionCount()` and `retainedSequenceCount` expose bounded lifecycle diagnostics for tests and runtime inspection. Bus close clears all retained state. These are in-memory diagnostics and sequence continuity only; they do not add persistence, replay or durable delivery.
+
+The Core contract tests cover collector cancellation, active-scope release rejection, sequence continuity across idle partition eviction, explicit scope release and bus-close cleanup. Exact-head Core compile/test status must be established by CI; do not mark these contracts verified before the new branch head passes.
+
+### 15.10 Android callback and Compose event adapters
+
+The Android adapter now has distinct production surfaces for listener/callback conversion, main-thread dispatch, AndroidX Lifecycle collection, Activity/Fragment lifecycle conveniences and Compose collection/effects. The Compose APIs are in the `compose` package (`CollectEventAsState`, `CollectEventWithLifecycle`, `EventEffect`); they bind collection to the supplied lifecycle/owner and keep callback registration and cancellation in the adapter layer. The generic adapter does not retain Activity, Fragment, View or Context in event payloads and does not create a parallel bus.
+
+The editor-specific `AndroidEditorLifecycleEventObserver` remains a producer adapter that converts actual host lifecycle callbacks into typed host-scope events. Generic Android collection and editor-specific event payloads remain separate layers. Unit tests and Android instrumentation must validate observer removal, lifecycle transitions, cancellation, dispatcher affinity and Compose recomposition behavior; source presence alone is not runtime verification.
