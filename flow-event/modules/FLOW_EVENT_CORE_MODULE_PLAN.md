@@ -211,3 +211,15 @@ rejection and cancellation cleanup. It is released in a finally block on every p
   and scope-local accounting. Partition lifecycle fixtures assert publisher leases return to zero.
 - These checks establish lifecycle accounting and reclamation correctness; they do not replace
   JMH throughput/latency measurements or long-duration heap-retention profiling.
+
+
+## 11. Publisher lease regression source-map additions (2026-12-14)
+
+Five independently scoped Core tests have been added:
+- `internal/InMemoryEventBusCloseLeaseTest.kt`: bus close unblocks the suspended publisher as `Rejected(CLOSED)`, and scope publisher/upstream/partition accounting drains.
+- `internal/InMemoryEventBusScopeReleaseTest.kt`: release is refused while a live collector partition exists and succeeds idempotently after final teardown.
+- `internal/InMemoryEventBusSequenceReclamationTest.kt`: retained sequence survives idle partition eviction and resets only after explicit owner release.
+- `internal/InMemoryEventBusTryPublishLeaseTest.kt`: successful non-suspending admission releases its lease synchronously while sequence state remains retained until release.
+- `internal/InMemoryEventBusTryPublishBackpressureLeaseTest.kt`: bounded-buffer rejection returns `BUFFER_FULL` and does not retain a publisher lease.
+
+These test sources remain unverified until exact-head CI completes. They do not close JMH, long-duration heap-retention, Android device, or legacy EventBus P0 gates.
