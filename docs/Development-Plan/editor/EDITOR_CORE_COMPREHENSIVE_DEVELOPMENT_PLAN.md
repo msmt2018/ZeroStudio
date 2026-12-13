@@ -774,3 +774,6 @@ Implemented the next viewport owners in the existing `:editor-core:editor-presen
 Added five JVM regression source files for bounds, scroll clamping, prefetch direction/budgets, anchor capture and layout reuse/invalidation. The coordinator intentionally does not invent a global visual-row index or duplicate the public viewport state contract.
 
 Remaining integration: wire actual Compose scroll callbacks and viewport dimensions to the controller; connect prefetch plans to document-paging request/cancellation; route frame generations through the renderer's publication gate; persist viewport state per document/session. SOURCE / TEST SOURCE do not imply BUILD / UNIT_TEST / INSTRUMENTED / DEVICE / PERF; those require exact-head evidence.
+
+
+Viewport restore correctness follow-up (same PR): corrected an invalid local-window/global-index assumption. A bounded `EditorLayoutSnapshot.visualLines` list cannot be used as the maximum global visual-row index, so restoration now preserves saved indices by default and clamps only when an authoritative document-wide maximum is supplied. Added JVM regression coverage for large global row indices and explicit clamping.
