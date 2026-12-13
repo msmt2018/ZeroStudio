@@ -1,12 +1,14 @@
 package com.zerostudio.idea.actions.compose
 
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performKeyInput
 import com.zerostudio.idea.actions.compose.templates.menu.CommandPaletteTemplate
 import com.zerostudio.idea.actions.core.model.ActionContextId
 import com.zerostudio.idea.actions.core.model.ActionDefinition
@@ -19,6 +21,7 @@ import com.zerostudio.idea.actions.core.model.ActionTreeId
 import com.zerostudio.idea.actions.core.state.ActionState
 import com.zerostudio.idea.actions.core.tree.ActionTreeSnapshot
 import com.zerostudio.idea.actions.core.tree.ResolvedActionTreeNode
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 
@@ -72,13 +75,15 @@ class ActionCommandPaletteTest {
             failures = emptyList(),
         )
 
+        var dispatchedAction: ActionId? = null
         composeRule.setContent {
             MaterialTheme {
                 CommandPaletteTemplate(
                     snapshot = snapshot,
                     expanded = true,
                     onDismissRequest = {},
-                    onAction = {},
+                    onAction = { dispatchedAction = it.definition.id },
+                    shortcutLabel = { definition -> if (definition.id == paste.id) "Ctrl+V" else null },
                     searchLabel = "Find command",
                     clearLabel = "Reset query",
                     emptyMessage = "No commands match",
@@ -91,5 +96,8 @@ class ActionCommandPaletteTest {
         composeRule.onNodeWithText("Paste").assertExists()
         composeRule.onNodeWithText("Clipboard").assertExists()
         composeRule.onAllNodesWithText("Copy").assertCountEquals(0)
+        composeRule.onNodeWithText("Ctrl+V").assertExists()
+        composeRule.onNode(hasSetTextAction()).performKeyInput { pressKey(Key.Enter) }
+        composeRule.runOnIdle { assertEquals(ActionId("editor.paste"), dispatchedAction) }
     }
 }
