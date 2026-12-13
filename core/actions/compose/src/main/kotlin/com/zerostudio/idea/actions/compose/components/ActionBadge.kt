@@ -60,7 +60,7 @@ fun ActionBadge(
     }
     val palette = feedbackColors ?: actionFeedbackColors()
     val containerColor = status?.let(palette::containerColorFor) ?: BadgeDefaults.containerColor
-    val contentColor = status?.let(palette::colorFor) ?: MaterialTheme.colorScheme.onErrorContainer
+    val contentColor = status?.let(palette::colorFor) ?: MaterialTheme.colorScheme.onError
 
     Badge(
         modifier = modifier.semantics {
