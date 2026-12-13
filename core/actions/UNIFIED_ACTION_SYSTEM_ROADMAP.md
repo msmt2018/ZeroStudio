@@ -987,7 +987,7 @@ The latest source batch has not yet completed exact-head CI. Do not mark Compose
 ### Production implementation
 
 - Add `ActionNotificationEntry`, a UI projection with a stable host ID, immutable `ActionMessage`, optional title and host-published unread flag. The Core `ActionMessage` model is unchanged.
-- Add `ActionNotificationCenter` with STACKED/CARD, COMPACT, BANNER and INLINE message treatments; host order is preserved, unread count is derived only from the supplied snapshot, and a max-height LazyColumn with stable notification IDs virtualizes expanded history.
+- Add `ActionNotificationCenter` with STACKED/CARD, COMPACT, BANNER and INLINE message treatments; host order is preserved, unread count is derived only from the supplied snapshot, and a max-height LazyColumn (finite 1–4096 dp, default 480 dp) with stable notification IDs virtualizes expanded history.
 - Add bounded collapsed presentation (`maxVisibleItems` 1–100), mandatory host-controlled Show More / Show Less behavior when overflow exists, ID-based dismiss intents and a per-entry Composable action slot.
 - Add canonical `NotificationCenterTemplate` / `view.message.center` and explicit component/template Catalog registration.
 - Add component/template instrumentation sources for ordering, unread semantics, expansion, dismissal, action slots, custom feedback palette and empty state.
