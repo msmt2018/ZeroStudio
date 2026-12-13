@@ -79,6 +79,19 @@ class ViewportLayoutCoordinatorTest {
     assertEquals(TextRange(TextOffset(0), TextOffset(100)), engine.range)
   }
 
+  @Test fun movedViewportDoesNotReusePreviousWindowEvenWhenEditsAreAfterIt() {
+    val engine = Engine()
+    val requested = TextRange(TextOffset(400), TextOffset(500))
+    val result = kotlinx.coroutines.runBlocking {
+      ViewportLayoutCoordinator(engine).layout(
+        Snapshot(id, DocumentVersion(2)), requested, constraints,
+        previousDocumentId = id, previousLayout = layout(1),
+        changedRanges = listOf(TextRange(TextOffset(200), TextOffset(220))))
+    }
+    assertFalse(result.reusedGeometry)
+    assertEquals(requested, engine.range)
+  }
+
   @Test fun visibleChangeUsesPostCommitInvalidationRange() {
     val engine = Engine()
     kotlinx.coroutines.runBlocking {
