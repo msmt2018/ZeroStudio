@@ -17,7 +17,7 @@ class ActionTemplateCatalogTest {
     fun standardCatalogContainsTheCompleteDocumentedTemplateSet() {
         val catalog = ActionTemplateCatalog.standard()
 
-        assertEquals(46, catalog.size)
+        assertEquals(47, catalog.size)
         assertNotNull(catalog.find(ActionTemplateId("menu.dropdown.standard")))
         assertNotNull(catalog.find(ActionTemplateId("menu.dropdown.iconText")))
         assertNotNull(catalog.find(ActionTemplateId("menu.dropdown.radio")))
@@ -104,12 +104,17 @@ class ActionTemplateCatalogTest {
     fun standardCatalogDoesNotClaimUnimplementedTemplatesAreAvailable() {
         val catalog = ActionTemplateCatalog.standard()
 
-        assertEquals(17, catalog.withStatus(ActionTemplateStatus.PLANNED).size)
-        assertEquals(29, catalog.withStatus(ActionTemplateStatus.IMPLEMENTED).size)
-        assertEquals(17, catalog.withValidation(ActionTemplateValidation.NOT_COVERED).size)
-        assertEquals(29, catalog.withValidation(ActionTemplateValidation.TEST_SOURCE_PRESENT).size)
+        assertEquals(16, catalog.withStatus(ActionTemplateStatus.PLANNED).size)
+        assertEquals(30, catalog.withStatus(ActionTemplateStatus.IMPLEMENTED).size)
+        assertEquals(16, catalog.withValidation(ActionTemplateValidation.NOT_COVERED).size)
+        assertEquals(30, catalog.withValidation(ActionTemplateValidation.TEST_SOURCE_PRESENT).size)
         assertTrue(catalog.find(ActionTemplateId("view.filter.panel"))!!.sourcePaths.any { it.endsWith("FilterPanelTemplate.kt") })
         assertTrue(catalog.find(ActionTemplateId("view.filter.panel"))!!.testPaths.single().endsWith("FilterPanelTemplateTest.kt"))
+        val searchResults = catalog.find(ActionTemplateId("view.search.results"))!!
+        assertEquals(ActionTemplateStatus.IMPLEMENTED, searchResults.status)
+        assertTrue(searchResults.sourcePaths.any { it.endsWith("ActionSearchResults.kt") })
+        assertTrue(searchResults.sourcePaths.any { it.endsWith("SearchResultsTemplate.kt") })
+        assertTrue(searchResults.testPaths.single().endsWith("SearchResultsTemplateTest.kt"))
         assertTrue(catalog.find(ActionTemplateId("view.inspector.properties"))!!.sourcePaths.any { it.endsWith("PropertiesInspectorTemplate.kt") })
         assertTrue(catalog.find(ActionTemplateId("view.inspector.properties"))!!.testPaths.single().endsWith("PropertiesInspectorTemplateTest.kt"))
         assertTrue(catalog.withStatus(ActionTemplateStatus.IMPLEMENTED).all {
