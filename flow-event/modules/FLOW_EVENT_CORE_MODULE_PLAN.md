@@ -1,7 +1,7 @@
 # Flow Event Core — 核心模块开发计划与源码地图
 
 > 规范来源：`flow-event/DEVELOPMENT_PLAN.md` 第 1、2、4、5、6、7.1、10、11、12、13、14.3、14.4 节。
-> 模块状态：P1 Core 基础实现与当前 main exact-head 基础验证已通过；并发关闭、publisher 生命周期、长时 heap retention 与 JMH 原始性能测量仍属于验收项。InMemoryEventBus 增加按 ScopeId 统计的 in-flight publisher lease，并在 releaseScope 中防止仍在等待分区锁/背压的 publisher 之后重建已释放的 sequence 状态。该修订等待 PR exact-head CI，不提前标记通过。
+> 模块状态：P1 Core 基础实现与既有 main exact-head 基础验证已通过；当前 PR #636 继续验收 publisher 生命周期、Scope sequence 回收与索引成本。2026-12-14 新增按 ScopeId 的 active partition / retained sequence reverse index，避免 releaseScope 对全局 partition 和 sequence map 做线性扫描；新增五个 owner-local lifecycle/stress/close 测试。该批源码等待 PR exact-head CI，JMH 原始性能和长时 heap-retention 仍未验收。
 > Gradle project：`:flow-event:flow-event-core`；Package：`com.zerostudio.idea.flow.event.core`。
 > 依赖：Kotlin/JVM + kotlinx-coroutines-core；禁止 Android、Compose、业务 Contracts、Runtime、数据库、网络和持久化依赖。
 
@@ -238,3 +238,30 @@ The three tests await exact-head CI. Flow Event Modules Verification #769 passed
 
 - `internal/InMemoryEventBusCallerCancellationCloseRaceTest.kt` verifies that a caller-cancelled publisher remains cancelled when bus close follows the cancellation request, and that the scope publisher lease returns to zero.
 - This test has not yet passed exact-head CI.
+
+
+## 14. Scope-owned lifecycle indexes (2026-12-14, PR #636)
+
+### Production source change
+
+- `internal/InMemoryEventBus.kt` now maintains `activePartitionsByScope` alongside the canonical `streams` map. Partition creation increments the owner count; final collector eviction decrements it; bus close clears the index atomically with the stream map.
+- `activePartitionCount(scopeId)` exposes the number of live topic/scope/mode partitions owned by one scope. The existing global property and method remain unchanged.
+- `sequenceKeysByScope` indexes every retained `TopicScopeKey` by owner scope. Successful suspending and non-suspending admissions update the canonical sequence map and its reverse index under the same bus lock.
+- `retainedSequenceCount(scopeId)` exposes owner-local retained sequence state. `releaseScope` now removes only the selected owner's keys rather than scanning all keys belonging to unrelated scopes.
+- The reverse indexes are diagnostics/lifecycle accelerators, not alternate sources of event delivery truth. `streams` and `sequenceCounters` remain canonical; all index mutations occur under the existing bus lock.
+
+### Source map additions
+
+- Modified production: `flow-event-core/src/main/kotlin/com/zerostudio/idea/flow/event/core/internal/InMemoryEventBus.kt`.
+- Added tests:
+  - `internal/InMemoryEventBusScopeIndexTest.kt` — independent counts for exact/descendant partitions and unrelated scopes.
+  - `internal/InMemoryEventBusSequenceIndexTest.kt` — release of one scope does not remove another scope's retained sequence keys.
+  - `internal/InMemoryEventBusScopeIndexStressTest.kt` — 48 scopes / 96 partitions with deterministic owner teardown.
+  - `internal/InMemoryEventBusSequenceIndexStressTest.kt` — 24 scopes / 96 topic partitions with per-owner sequence reclamation.
+  - `internal/InMemoryEventBusIndexCloseTest.kt` — bus shutdown clears both reverse indexes and canonical retained state.
+
+### Acceptance boundary
+
+- The tests assert counts and cleanup against the public bus lifecycle diagnostics; they do not assert throughput or allocation improvements.
+- Exact-head Core test/check and complete Flow Event module verification are required before marking this batch CI_VERIFIED.
+- JMH must separately compare releaseScope cost across unrelated retained scopes, and heap-retention profiling must verify the reverse index does not retain released ScopeIds or TopicScopeKeys.
