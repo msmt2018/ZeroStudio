@@ -875,3 +875,25 @@ CI diagnosis: Actions Core Validation #618 isolated Core JVM verification succee
 **分配规则：** 只有同时声明 TOOLBAR 和 OVERFLOW_MENU 的 Action 才能从主工具栏移入溢出菜单；仅声明 OVERFLOW_MENU 的动作始终显示在溢出菜单；其余工具栏动作是 mandatory，不会被静默隐藏。溢出触发器宽度和主工具栏/触发器间距会在 optional allocation 前预留。优先级相同时保留树中的原始顺序。
 
 **限制与验证：** 宿主必须提供每个 Action 的完整实际宽度（包括控件自身水平 padding）；该组件不通过标题字符数估算尺寸。mandatory actions 无法在剩余宽度内放下时，主工具栏保留这些动作并依赖其既有横向滚动，不会将其错误地移入 overflow。当前新增测试只有源码，尚未执行；需要对窄屏/宽屏、动态窗口 resize、RTL、fontScale 和不同触控密度继续扩展测试。Phase 7 不验收，Phase 8/9 不推进。
+
+
+## 1.13 Action message / status / progress feedback system（PR #632，2026-12-13）
+
+| 文件 | 职责 | 状态 |
+|---|---|---|
+| `components/ActionFeedbackColors.kt` | ActionFeedbackStatus 与 success/warning/error/info/neutral 颜色映射；默认绿色成功、琥珀色警告、Material error、primary 信息色；支持宿主逐项覆盖 | 新增；CI 待验证 |
+| `components/ActionStatusIndicator.kt` | DOT / BADGE / INLINE 三种状态样式；统一无障碍 contentDescription/stateDescription | 新增；CI 待验证 |
+| `components/ActionMessageCard.kt` | INLINE / COMPACT / BANNER / CARD 消息样式；severity 映射语义色；dismiss/action slot 由宿主负责 | 新增；CI 待验证 |
+| `components/ActionProgressIndicator.kt` | LINEAR / CIRCULAR / RING / DOTS；determinate/indeterminate、中心百分比、尺寸/线宽/颜色、reduced-motion dots 与进度语义 | 重构；CI 待验证 |
+| `templates/state/ActionMessageTemplate.kt` | 消息模板：标题、样式、色板、宿主动作与关闭回调 | 新增；CI 待验证 |
+| `templates/state/ActionStatusTemplate.kt` | 状态卡片：状态、说明、进度样式、取消、详情与动作 slots | 新增；CI 待验证 |
+| `theme/ActionTheme.kt` | 增加菜单进度样式与反馈色板覆盖；暴露 reduced-motion 读取边界 | 修改；CI 待验证 |
+| `components/ActionMenuItem.kt` | 将 ActionState.loading/progress/progressText 接入共享进度 Renderer | 修改；CI 待验证 |
+| `templates/panels/TaskProgressPanel.kt` | 复用统一状态和进度 Renderer，开放样式与颜色配置 | 修改；CI 待验证 |
+| Catalog / instrumentation / README / Roadmap | 注册组件与模板、覆盖状态/颜色/进度样式和回调测试，更新开发地图 | 修改；CI 待验证 |
+
+**状态映射：** SUCCESS→绿色；WARNING/PARTIAL_SUCCESS→琥珀色；ERROR→Material error；RUNNING/INFO→primary；QUEUED/IDLE/CANCELLED→neutral。状态事实仍来自 Core ActionMessage/ActionTaskSnapshot，颜色只属于 Renderer 投影。
+
+**进度规则：** `null` 表示 indeterminate；有限 0..1 表示 determinate。LINEAR/CIRCULAR 使用 Material3 ProgressIndicator；RING 使用 Canvas 圆弧以支持完整轨道和中心内容；DOTS 提供低占用的简约反馈。所有样式都保留 ProgressBarRangeInfo/stateDescription。Reduced Motion 下 DOTS 停止脉冲动画。
+
+**模板目录：** 本批把已有 `menu.toolbar.overflow` 提升为已实现，并新增 `view.message.notice`、`view.state.status`。目录总数 36：13 implemented / 23 planned。状态仅代表源码与测试路径存在，不代表 CI_VERIFIED 或设备 UI 验收。

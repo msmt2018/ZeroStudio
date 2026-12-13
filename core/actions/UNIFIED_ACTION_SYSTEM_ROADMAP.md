@@ -671,3 +671,17 @@ main Run #3492 的 Build job 在系统依赖安装阶段因 Microsoft Ubuntu apt
 - 扩展 `ActionToolbar` 的 itemSpacing 参数，确保规划时的间距与实际渲染一致；更新 Component Catalog、Compose README、Source Map。
 - 新增 planner JVM 逻辑的 instrumentation test source 与 adaptive toolbar Compose integration test source，覆盖优先级、稳定排序、mandatory action、零宽度、重复 NodeId 和 overflow dispatch。
 - 测试尚未在当前 HEAD 编译或设备执行；需要继续覆盖 resize、RTL、fontScale、不同 density 和 mandatory actions 超出可用宽度的滚动场景。该批不代表 Phase 7 验收，Phase 8/9 仍不开始。
+
+
+### Phase 7 continuation — Action feedback renderers and state templates（PR #632，2026-12-13）
+
+- 新增 ActionFeedbackStatus / ActionFeedbackColors；状态与颜色分离，默认提供绿色成功、琥珀警告、Material error、primary 信息/运行、neutral 排队/取消/空闲；允许宿主逐语义覆盖。
+- 新增 ActionStatusIndicator DOT/BADGE/INLINE；ActionMessageCard INLINE/COMPACT/BANNER/CARD；消息 severity 只映射展示色，dismiss/action slot 回调仍由宿主持有。
+- 扩展 ActionProgressIndicator 为 LINEAR/CIRCULAR/RING/DOTS。null 进度是不确定状态，0..1 有限值是确定状态；Circular/Ring 可在中心显示百分比；DOTS 支持简约等待/进度表达并尊重 reducedMotion；可配置 indicator/track 色、尺寸、线宽和 dot count。
+- ActionTheme 新增全局菜单进度样式与可选反馈色板；ActionMenuItem 对 ActionState.loading/progress/progressText 提供统一反馈。LINEAR 在标题/副标题下方呈现，其余样式在 trailing slot 呈现。
+- TaskProgressPanel 统一复用 ActionStatusIndicator/ActionProgressIndicator，开放样式与颜色参数。
+- 新增 ActionMessageTemplate / ActionStatusTemplate；模板只投影状态，不拥有任务启动、取消、重试、持久化或 Action dispatch。
+- 模板目录登记 menu.toolbar.overflow、view.message.notice、view.state.status；总计 36 个模板，13 implemented / 23 planned。Catalog tests 只验证源码/测试证据，不宣称 CI_VERIFIED。
+- 新增/扩展 instrumentation sources 覆盖 determinate/indeterminate、Circular/Ring/Dots、状态语义、消息与状态模板回调、菜单 loading/progress；实际 CI 与设备执行待验证。
+- 官方依据：Android Developers Jetpack Compose Progress 文档定义 determinate/indeterminate 与 linear/circular 两个基础维度；官方 LoadingIndicator 页面中的 morphing LoadingIndicator 标注 Experimental，因此不把该 API 直接作为稳定核心依赖。后续可在独立可选 expressive renderer 中评估。
+- Phase 7 仍未验收；Quick Actions、Navigation Tabs/Tab Overflow、Empty/Error/Permission/Offline 状态模板、Gallery、其余菜单模板与全面无障碍/RTL/fontScale/resize 验证仍待完成。Phase 8/9 不推进。

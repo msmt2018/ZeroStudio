@@ -84,3 +84,14 @@ guards integer width overflow. The toolbar retains the original tree/context/reg
 creating presentation-only filtered snapshots. Overflow expansion, action dispatch and dynamic-group
 loading remain host-owned. Width callbacks must report the full horizontal footprint, including item
 padding; they must not estimate from a title alone.
+
+
+## Action message, status and progress feedback
+
+- `ActionFeedbackStatus` is renderer vocabulary derived from Action messages or task snapshots; it does not replace Core execution state.
+- `ActionFeedbackColors` maps success, warning/partial success, error, information/running and neutral states. Defaults are theme-aware; hosts can override each semantic color.
+- `ActionStatusIndicator` supports DOT, BADGE and INLINE. `ActionMessageCard` supports INLINE, COMPACT, BANNER and CARD with host-owned action/dismiss slots.
+- `ActionProgressIndicator` supports LINEAR, CIRCULAR, RING and DOTS. Null progress is indeterminate; finite 0..1 is determinate. Circular/ring variants can show a center percentage. DOTS is a compact minimal treatment. All variants retain progress accessibility semantics and support explicit indicator/track colors.
+- `ActionTheme` supplies a default menu progress style and optional feedback palette. Action menu items now render ActionState.loading/progress/progressText. LINEAR is placed under the title; other styles use a compact trailing indicator.
+- `TaskProgressPanel` reuses the same status/progress renderers and exposes progress style/palette configuration.
+- `ActionMessageTemplate` and `ActionStatusTemplate` are reusable state templates. They never own execution, cancellation, retry or persistence.

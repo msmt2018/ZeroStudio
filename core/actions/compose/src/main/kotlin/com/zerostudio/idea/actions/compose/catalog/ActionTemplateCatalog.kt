@@ -111,6 +111,20 @@ class ActionTemplateCatalog private constructor(definitions: Collection<ActionTe
                 "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionContextMenu.kt",
                 "src/main/kotlin/com/zerostudio/idea/actions/compose/templates/menu/ContextMenu.kt",
             ),
+            "menu.toolbar.overflow" to listOf(
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionAdaptiveToolbar.kt",
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionOverflowMenu.kt",
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionToolbarLayoutPlanner.kt",
+            ),
+            "view.message.notice" to listOf(
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionMessageCard.kt",
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/templates/state/ActionMessageTemplate.kt",
+            ),
+            "view.state.status" to listOf(
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionStatusIndicator.kt",
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionProgressIndicator.kt",
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/templates/state/ActionStatusTemplate.kt",
+            ),
             "view.task.progress" to listOf(
                 "src/main/kotlin/com/zerostudio/idea/actions/compose/templates/panels/TaskProgressPanel.kt",
             ),
@@ -123,6 +137,12 @@ class ActionTemplateCatalog private constructor(definitions: Collection<ActionTe
         )
         private val TASK_PROGRESS_IMPLEMENTATION_TESTS = listOf(
             "src/androidTest/kotlin/com/zerostudio/idea/actions/compose/templates/panels/TaskProgressPanelTest.kt",
+        )
+        private val TOOLBAR_OVERFLOW_IMPLEMENTATION_TESTS = listOf(
+            "src/androidTest/kotlin/com/zerostudio/idea/actions/compose/ActionAdaptiveToolbarTest.kt",
+        )
+        private val ACTION_FEEDBACK_TEMPLATE_TESTS = listOf(
+            "src/androidTest/kotlin/com/zerostudio/idea/actions/compose/templates/state/ActionFeedbackTemplatesTest.kt",
         )
 
         fun create(definitions: Collection<ActionTemplateDefinition>): ActionTemplateCatalog =
@@ -174,6 +194,8 @@ class ActionTemplateCatalog private constructor(definitions: Collection<ActionTe
                 testPaths = if (id in IMPLEMENTED_TEMPLATE_SOURCES) {
                     when {
                         id == "view.task.progress" -> TASK_PROGRESS_IMPLEMENTATION_TESTS
+                        id == "menu.toolbar.overflow" -> TOOLBAR_OVERFLOW_IMPLEMENTATION_TESTS
+                        id == "view.message.notice" || id == "view.state.status" -> ACTION_FEEDBACK_TEMPLATE_TESTS
                         id.startsWith("menu.context.") -> CONTEXT_MENU_IMPLEMENTATION_TESTS
                         else -> IMPLEMENTATION_TESTS
                     }
@@ -403,6 +425,35 @@ class ActionTemplateCatalog private constructor(definitions: Collection<ActionTe
                         actions = setOf("confirmation-dialog"), materials = setOf("dialog", "button"),
                         slots = headerFooter + listOf(ActionTemplateSlotDescriptor("detailsContent")),
                         keywords = setOf("confirmation", "delete", "overwrite", "reset"),
+                    ),
+                    template(
+                        "view.message.notice", ActionTemplateCategory.STATE, "Action message",
+                        "Severity-aware information, success, warning and error messages with host-owned dismissal and follow-up actions.",
+                        materials = setOf("surface", "badge", "button"),
+                        slots = headerFooter + listOf(ActionTemplateSlotDescriptor("actionContent")),
+                        parameters = listOf(ActionTemplateParameterDescriptor(
+                            "style", ActionTemplateParameterType.ENUM,
+                            allowedValues = setOf("INLINE", "COMPACT", "BANNER", "CARD"),
+                        )),
+                        keywords = setOf("message", "notice", "success", "warning", "error", "information"),
+                    ),
+                    template(
+                        "view.state.status", ActionTemplateCategory.STATE, "Operation status",
+                        "Reusable operation-state card with semantic status colors, selectable progress presentation and host-owned cancel/details actions.",
+                        materials = setOf("surface", "badge", "progress-indicator", "button"),
+                        slots = headerFooter + listOf(
+                            ActionTemplateSlotDescriptor("detailsContent"),
+                            ActionTemplateSlotDescriptor("actionsContent"),
+                        ),
+                        parameters = listOf(
+                            ActionTemplateParameterDescriptor("progressStyle", ActionTemplateParameterType.ENUM,
+                                allowedValues = setOf("LINEAR", "CIRCULAR", "RING", "DOTS")),
+                            ActionTemplateParameterDescriptor("status", ActionTemplateParameterType.ENUM,
+                                required = true,
+                                allowedValues = setOf("IDLE", "QUEUED", "RUNNING", "INFO", "SUCCESS",
+                                    "PARTIAL_SUCCESS", "WARNING", "ERROR", "CANCELLED")),
+                        ),
+                        keywords = setOf("status", "state", "progress", "running", "completed", "failed", "cancel"),
                     ),
                     template(
                         "view.empty.error", ActionTemplateCategory.STATE, "Empty and error state",
