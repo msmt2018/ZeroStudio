@@ -1,5 +1,6 @@
 package com.zerostudio.idea.actions.compose.templates.panels
 
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
@@ -11,6 +12,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import com.zerostudio.idea.actions.compose.templates.forms.DialogPickerTemplate
 import com.zerostudio.idea.actions.compose.components.ActionDialogPickerMode
 import com.zerostudio.idea.actions.compose.components.ActionDialogPickerOption
 import com.zerostudio.idea.actions.compose.components.ActionRecentItem
@@ -19,6 +21,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 
+@OptIn(ExperimentalMaterial3Api::class)
 class AdvancedActionSurfacesTest {
     @get:Rule val composeRule = createComposeRule()
 
