@@ -104,7 +104,7 @@ padding; they must not estimate from a title alone.
 - Stale IDs, hidden actions and actions that do not explicitly target `ActionSurface.QUICK_ACTIONS` are ignored. Disabled ancestor groups/submenus disable their descendants.
 - The host owns localized section/empty-state labels, persistence, ranking policy and dispatch. `QuickActionsTemplate` only composes the reusable surface and optional header/footer/empty slots.
 - Each section is bounded to 1–20 entries (default 5) to keep the panel predictable and avoid unbounded composition. The component uses the shared `ActionListItem` renderer, including checked/loading/progress/badge semantics.
-- At the floating-selection-template batch, the catalog contains 40 templates: 20 implemented / 20 planned. Catalog status means implementation and instrumentation source paths exist; it does not mean CI_VERIFIED or device execution.
+- At the multi-action-menu batch, the catalog contains 41 templates: 21 implemented / 20 planned. Catalog status means implementation and instrumentation source paths exist; it does not mean CI_VERIFIED or device execution.
 
 
 ## Navigation tabs and destination overflow
@@ -142,3 +142,8 @@ The canonical template catalog entries are `view.empty.error`, `view.state.permi
 - `ActionProgressItem` is a long-running Action row. It requires a resolved loading or progress state and supports LINEAR, DOTS, CIRCULAR and RING presentation. The host publishes progress/completion snapshots and owns cancellation; an optional localized cancel callback is shown only during loading. The row never infers success from 100%.
 - `ActionStatusItem` presents an explicit host-supplied feedback status beside an Action title and supporting text. It supports DOT/BADGE/INLINE status indicators and optional read-only presentation; it does not create a second task lifecycle or derive status from progress.
 - All four components consume resolved immutable Action data or explicit presentation values. They do not retain handlers, modify ActionState or bypass the host dispatch boundary.
+
+
+## Multi-action command menu
+
+`MultiActionMenu` is the canonical `menu.multi.action` template for workflows that invoke multiple independent commands from one menu session. It reuses the shared ActionDropdownMenu renderer, preserves tree order/group/submenu/dynamic-page behavior and filters by the dropdown surface. `KEEP_OPEN` is the default dispatch policy; `DISMISS_AFTER_ACTION` is available when the host wants conventional one-shot behavior. Each selection is dispatched exactly once to the host. This is not a batch transaction or implicit multi-select operation: sequencing, partial failure, task ownership and state publication remain explicit host/Core responsibilities.
