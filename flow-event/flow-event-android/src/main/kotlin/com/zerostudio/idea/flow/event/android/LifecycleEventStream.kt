@@ -46,5 +46,8 @@ public fun Lifecycle.asEventFlow(): Flow<LifecycleSignal> = callbackFlow {
   }
 
   addObserver(observer)
+  // LifecycleRegistry does not replay ON_DESTROY to observers registered after destruction.
+  // Complete immediately in that case; otherwise the cold Flow would remain suspended forever.
+  if (currentState == Lifecycle.State.DESTROYED) close()
   awaitClose { removeObserver(observer) }
 }
