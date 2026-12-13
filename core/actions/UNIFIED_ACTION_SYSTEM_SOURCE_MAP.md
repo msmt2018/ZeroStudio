@@ -165,6 +165,7 @@ core/actions/compose/
     │       ├── ActionSelectionToolbar.kt
     │       ├── DispatchedActionSelectionToolbar.kt
     │       ├── ActionNavigationRail.kt
+│       ├── ActionNavigationTabs.kt
     │       ├── ActionCommandPalette.kt
     │       ├── ActionDialog.kt
     │       └── ActionBottomSheet.kt
@@ -499,6 +500,7 @@ ActionTreeDefinition ----------> ActionTreeResolver
     │   │   │   ├── CheckboxMenu.kt
     │   │   │   ├── RadioMenu.kt
     │   │   │   ├── NestedMenu.kt
+│   │   ├── NavigationTabsTemplate.kt
     │   │   │   ├── ContextMenu.kt
     │   │   │   ├── SelectionToolbar.kt
     │   │   │   ├── OverflowMenu.kt
@@ -915,3 +917,19 @@ CI diagnosis: Actions Core Validation #618 isolated Core JVM verification succee
 **数据与生命周期边界：** 最近使用、频率统计、固定项持久化、建议排序和数据同步由宿主负责；UI 不写入偏好、不自行更新 ActionState、不调用 Handler/Dispatcher。排名使用 NodeId 绑定当前树，树变化后无法解析的旧 NodeId 会被安全忽略。跨分组重复节点只显示在优先级最高的第一个分组（Pinned → Recent → Frequent → Suggested）。所有 dispatch 仍将原始 ResolvedActionTreeNode.Action 交还宿主。
 
 **验证状态：** 当前提交只声明 TEST_SOURCE_PRESENT。Actions Core Validation 的 Core JVM 与 Compose Renderer/Android test-source compile 曾通过；Editor Runtime Gateway 被 document-engine 的 `PieceTreeUtf8CoordinateIndex.forSnapshot` 未解析引用阻塞。Quick Actions 新增测试需要在最新 HEAD 重跑，不标记 CI_VERIFIED 或设备测试通过。
+
+
+## 1.15 Navigation Tabs surface and template（PR #632，2026-12-13）
+
+| 文件 | 职责 | 状态 |
+|---|---|---|
+| `compose/.../components/ActionNavigationTabs.kt` | 新增 Material 3 固定/可滚动 Primary Tabs；消费不可变 NAVIGATION snapshot，唯一 checked destination 作为选中项；支持图标、Badge、禁用祖先传播与宿主回调 | 新增；当前 HEAD CI 待验证 |
+| `compose/.../templates/menu/NavigationTabsTemplate.kt` | 实现规范模板 `menu.navigation.tabs`，只配置 tabs 的布局和 overflow 上限，不创建导航栈 | 新增；当前 HEAD CI 待验证 |
+| `compose/src/androidTest/.../ActionNavigationTabsTest.kt` | 覆盖 fixed/scrollable、Surface/visible 过滤、resolved selection、overflow 选中项保留、溢出目标 dispatch 和禁用祖先传播 | 新增；当前 HEAD CI 待验证 |
+| `catalog/ActionComponentCatalog.kt` | 登记 `action.navigation-tabs`、NAVIGATION surface、Material3 tabs/dropdown/badge 依赖及测试路径 | 修改 |
+| `catalog/ActionTemplateCatalog.kt` | 将既有 `menu.navigation.tabs` 提升为 IMPLEMENTED / TEST_SOURCE_PRESENT；模板总数 36，当前 15 implemented / 21 planned | 修改 |
+| Catalog instrumentation / Compose README / Source Map / Roadmap | 对齐组件与模板证据路径、API 使用边界和当前进度 | 修改；CI 待验证 |
+
+**行为约束：** 非空导航树必须且只能有一个 checked destination；该状态完全来自 Core ActionState。设置 `maximumVisibleTabs`（1–50）后，当前选中目标始终保留在 TabRow，其他目标进入 DropdownMenu；可见和溢出目标均保留原始树顺序。祖先 Group/Submenu 禁用会向下传播。所有点击均将原始 ResolvedActionTreeNode.Action 交还宿主，组件不操作 DestinationRegistry/ScreenNavigator，也不维护第二份 back stack。
+
+**验证边界：** 本批新增 instrumentation source 并登记为 TEST_SOURCE_PRESENT，不代表设备执行或 CI_VERIFIED。还需覆盖 RTL、fontScale、不同窗口宽度、键盘焦点/方向键、TalkBack 和快速切换时的状态快照更新。Phase 7 未验收；Phase 8/9 不开始迁移。
