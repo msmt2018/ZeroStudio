@@ -1209,3 +1209,14 @@ Contracts:
 - Recent Items accepts immutable host projections, stable unique IDs, sections, optional search, pin/remove/open/clear intents and host-localized timestamp labels. Ordering, recency computation and persistence remain host-owned.
 
 Catalogs now register all six component/template source and instrumentation paths. Canonical template catalog accounting is **40 total / 40 implemented / 0 planned**. `TEST_SOURCE_PRESENT` is source inventory only; exact-head CI, device execution, accessibility, RTL, fontScale and adaptive-window validation are still required. Phase 8/9 migration and legacy retirement remain frozen.
+
+
+## 1.34 Accessible status feedback glyph — PR #632 continuation
+
+| File | Responsibility | State |
+|---|---|---|
+| `compose/.../components/ActionFeedbackGlyph.kt` | Canvas-based status glyph for IDLE/QUEUED/RUNNING/INFO/SUCCESS/PARTIAL_SUCCESS/WARNING/ERROR/CANCELLED; SYMBOL/FILLED/OUTLINED treatment; palette and direct color override; accessible label/state semantics; no icon-font dependency or task-state ownership | Added; exact-head CI pending |
+| `compose/src/androidTest/.../ActionFeedbackGlyphTest.kt` | Verifies status semantics, custom palette/color override, outlined/filled modes and status enum coverage | Added; test source compilation pending |
+| `catalog/ActionComponentCatalog.kt` | Registers `action.feedback-glyph` with exact production/test source paths | Updated |
+
+This complements existing `ActionStatusIndicator`, `ActionMessageCard` and `ActionProgressIndicator` APIs; it does not duplicate their label/badge/progress roles. Glyph status is purely visual and must not be used as a substitute for authoritative ActionTask/ActionResult state. Source/test presence is not CI/device verification. Phase 7 remains unaccepted; Phase 8/9 migration and legacy retirement remain open.
