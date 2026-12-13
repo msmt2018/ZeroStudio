@@ -6,6 +6,16 @@ import org.junit.Test
 /** Repeats lifecycle transitions to detect leaked leases and order-dependent fixture state. */
 public class BackpressureLifecycleBenchmarkSupportStressTest {
   @Test
+  public fun repeatedCollectorStartupAndTeardownLeavesNoActivePublisherLease() {
+    repeat(CYCLE_COUNT) {
+      val support = BackpressureLifecycleBenchmarkSupport()
+      withBenchmarkFixture(support::setUp, support::tearDown) {
+        // Setup establishes one suspended publisher; teardown must cancel it and drain its lease.
+      }
+    }
+  }
+
+  @Test
   public fun repeatedCancellationCyclesReturnEveryPublisherLeaseToZero() {
     repeat(CYCLE_COUNT) {
       val support = BackpressureLifecycleBenchmarkSupport()
