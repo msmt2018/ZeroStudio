@@ -48,6 +48,7 @@ class FoldingProviderRegistry {
     synchronized(lock) {
       require(!registrations.containsKey(id)) { "Folding provider '$id' is already registered" }
       check(nextToken < Long.MAX_VALUE) { "Folding provider registration token exhausted" }
+      ensureCanAdvanceGeneration()
       val token = ++nextToken
       val descriptor = FoldingProviderDescriptor(id, priority, provider, token)
       registrations[id] = descriptor
@@ -65,7 +66,9 @@ class FoldingProviderRegistry {
   }
 
   fun unregister(id: String): Boolean = synchronized(lock) {
-    if (registrations.remove(id) == null) return@synchronized false
+    if (!registrations.containsKey(id)) return@synchronized false
+    ensureCanAdvanceGeneration()
+    registrations.remove(id)
     advanceGeneration()
     true
   }
@@ -73,13 +76,17 @@ class FoldingProviderRegistry {
   private fun unregister(id: String, token: Long): Boolean = synchronized(lock) {
     val current = registrations[id] ?: return@synchronized false
     if (current.registrationToken != token) return@synchronized false
+    ensureCanAdvanceGeneration()
     registrations.remove(id)
     advanceGeneration()
     true
   }
 
-  private fun advanceGeneration() {
+  private fun ensureCanAdvanceGeneration() {
     check(generation < Long.MAX_VALUE) { "Folding provider registry generation exhausted" }
+  }
+
+  private fun advanceGeneration() {
     generation++
   }
 
