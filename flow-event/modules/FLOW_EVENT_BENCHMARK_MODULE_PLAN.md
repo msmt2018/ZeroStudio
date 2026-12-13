@@ -125,3 +125,12 @@ The first exact-head verification of the benchmark source failed during Kotlin c
 Added `src/test/kotlin/com/zerostudio/idea/flow/event/benchmark/ScopeReleaseBenchmarkSupportTest.kt` to verify representative owner/key topologies, invocation-state transitions, duplicate preparation/release rejection, and invalid parameter rejection.
 
 The corrected exact-head workflow is pending. The benchmark source and fixture tests are not evidence of measured performance; raw JMH JSON and environment metadata remain required.
+
+
+## 2026-12-14 fixture quiescence and scope-reclamation regression coverage
+
+- `BackpressureLifecycleBenchmarkSupport.kt` models both stages of the rendezvous path: the first event is held by the downstream handler, a second event occupies the SharedFlow-to-`channelFlow` forwarding hand-off, and the next publisher is the operation whose suspension is measured. The receipt assertion includes all admitted setup events and the blocked event.
+- `BackpressureLifecycleBenchmarkSupportStressTest.kt` repeats release, close and caller-cancellation teardown cycles; each fixture must return the scope publisher lease count to zero.
+- `ScopeReleaseBenchmarkSupport.kt` now waits for upstream collection, live partition and publisher lease counts to reach zero before considering a scope quiescent. Partition eviction occurs immediately before the upstream counter decrement, so partition count alone is not a sufficient teardown barrier.
+- `ScopeReleaseBenchmarkSupportTest.kt` verifies repeated target-scope reclamation; `ScopeReleaseBenchmarkSupportStressTest.kt` covers the maximum supported background topology (128 owners × 16 target keys) and repeated invocation scopes.
+- The previous exact-head run failed four benchmark fixture tests. The failure summary did not expose assertion messages; this change addresses the observed setup/teardown boundary without claiming that the diagnosis is proven. All added tests remain pending a new exact-head CI run.
