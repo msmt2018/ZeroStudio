@@ -177,5 +177,5 @@ class EditorDrawFrameAssemblerTest {
 }
 
 /** Keeps the tests independent of kotlinx-coroutines-test; assembler reads are deterministic. */
-private suspend fun <T> runBlockingTest(block: suspend () -> T): T =
+private fun <T> runBlockingTest(block: suspend () -> T): T =
   kotlinx.coroutines.runBlocking { block() }
