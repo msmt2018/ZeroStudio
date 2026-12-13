@@ -52,11 +52,11 @@ class NavigationSurfaceTemplatesTest {
             }
         }
 
-        composeRule.onAllNodesWithText("Workspace").assertExists()
-        composeRule.onAllNodesWithText("Home").assertIsSelected()
-        composeRule.onAllNodesWithText("Main content").assertExists()
-        composeRule.onAllNodesWithText("Account").assertExists()
-        composeRule.onAllNodesWithText("Settings").performClick()
+        composeRule.onNodeWithText("Workspace").assertExists()
+        composeRule.onNodeWithText("Home").assertIsSelected()
+        composeRule.onNodeWithText("Main content").assertExists()
+        composeRule.onNodeWithText("Account").assertExists()
+        composeRule.onNodeWithText("Settings").performClick()
         composeRule.runOnIdle { assertEquals(ActionId("navigation.settings"), dispatched) }
     }
 
@@ -76,8 +76,8 @@ class NavigationSurfaceTemplatesTest {
             }
         }
 
-        composeRule.onAllNodesWithText("Home").assertExists()
-        composeRule.onAllNodesWithText("Modal content").assertExists()
+        composeRule.onNodeWithText("Home").assertExists()
+        composeRule.onNodeWithText("Modal content").assertExists()
     }
 
     @Test
@@ -105,10 +105,10 @@ class NavigationSurfaceTemplatesTest {
             }
         }
 
-        composeRule.onAllNodesWithText("Navigation").assertExists()
-        composeRule.onAllNodesWithText("Home").assertIsSelected()
-        composeRule.onAllNodesWithText("Restricted").assertIsNotEnabled().performClick()
-        composeRule.onAllNodesWithText("Rail footer").assertExists()
+        composeRule.onNodeWithText("Navigation").assertExists()
+        composeRule.onNodeWithText("Home").assertIsSelected()
+        composeRule.onNodeWithText("Restricted").assertIsNotEnabled().performClick()
+        composeRule.onNodeWithText("Rail footer").assertExists()
         composeRule.runOnIdle { assertEquals(null, dispatched) }
     }
 
@@ -127,7 +127,7 @@ class NavigationSurfaceTemplatesTest {
             }
         }
 
-        composeRule.onAllNodesWithText("Home").assertExists()
+        composeRule.onNodeWithText("Home").assertExists()
         composeRule.onAllNodesWithText("Toolbar").assertCountEquals(0)
         composeRule.onAllNodesWithText("Hidden").assertCountEquals(0)
     }
