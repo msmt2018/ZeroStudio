@@ -44,6 +44,11 @@ class FoldingSnapshotMerger(
     }
     if (results.isEmpty()) return FoldingSnapshot(documentId, documentVersion, emptyList())
 
+    val totalRegionCount = results.sumOf { it.snapshot.regions.size.toLong() }
+    require(totalRegionCount <= FoldingRegionNormalizer.DEFAULT_MAX_REGIONS.toLong()) {
+      "Merged folding region count exceeds the configured budget"
+    }
+
     results.forEach { result ->
       val snapshot = result.snapshot
       require(snapshot.documentId == documentId) {
