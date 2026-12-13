@@ -213,6 +213,10 @@ class ComponentCatalogTest {
         assertEquals(ActionComponentValidation.TEST_SOURCE_PRESENT, filterPanel.validation)
         assertTrue(filterPanel.sourcePath.endsWith("/ActionFilterPanel.kt"))
         assertTrue(filterPanel.testPaths.single().endsWith("/FilterPanelTemplateTest.kt"))
+        val searchResults = catalog.find(ActionComponentId("action.search-results"))!!
+        assertEquals(ActionComponentValidation.TEST_SOURCE_PRESENT, searchResults.validation)
+        assertTrue(searchResults.sourcePath.endsWith("/ActionSearchResults.kt"))
+        assertTrue(searchResults.testPaths.single().endsWith("/SearchResultsTemplateTest.kt"))
         val propertiesInspector = catalog.find(ActionComponentId("action.properties-inspector"))!!
         assertEquals(ActionComponentValidation.TEST_SOURCE_PRESENT, propertiesInspector.validation)
         assertTrue(propertiesInspector.sourcePath.endsWith("/ActionPropertiesInspector.kt"))
