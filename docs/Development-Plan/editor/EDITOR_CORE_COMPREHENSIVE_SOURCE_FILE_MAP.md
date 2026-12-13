@@ -933,3 +933,9 @@ The cache is a renderer-side retention component, not a minimap sampler. Sample 
 | `event/EditorDocumentEventBindingTest.kt` | NEW / TEST SOURCE | Uses the production PieceTree document owner to assert a successful mutation emits the committed version/range and an accepted Flow Event admission. |
 
 This wires the coarse post-commit document-change fact. It does **not** yet publish the richer `EditorTextEvent.TransactionCommitted` because the current `EditResult` contract does not expose transaction ID, byte deltas or the original edit origin. Do not synthesize those values. Failed/conflicted transactions do not reach the document change listener and therefore publish no change event.
+
+
+### 20.5 Invariant hardening
+
+- `EditorDomainEvent.DocumentChanged` now defensively snapshots and sorts changed ranges and rejects overlaps, preventing a mutable producer list from changing an already-published event.
+- `EditorMinimapSampleCache.reset` now rejects document-version regression and rejects two different line extents for one version. Its tests cover both cases.
