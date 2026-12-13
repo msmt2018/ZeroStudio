@@ -1229,3 +1229,12 @@ Status: 2 new production files + 2 new JVM tests and 2 modified cache sources/te
 - `PagePrefetchDemandTest.kt`, `PagePrefetchPolicyTest.kt`, `PagePrefetchSchedulerTest.kt` [PR TEST SOURCE]: validate request ordering/budget, edge clamps and concurrency cap.
 
 Status: 3 production sources + 3 JVM test sources added. Prefetch is not yet wired to viewport demand, page cache admission or the PDE state machine; no build/test execution evidence is claimed. Remaining issues include byte-reservation accounting, cancellation/refcount stress, generation-wide cancellation of unshared flights, starvation policy, diagnostics and legacy cache consolidation.
+
+
+### A7 bounded long-line and cross-page continuation primitives — 2026-12-14 (PR #634 continuation)
+
+- `LongLineWindowPlanner.kt` [PR SOURCE]: plans a bounded UTF-8 byte window around a target byte offset for a logical line whose extent may exceed a page. It uses Long offsets and checked extent arithmetic, handles caret-at-line-end and empty lines, and does not materialize line text. Window edges are explicitly not declared UTF-8/CRLF-safe; callers must pass through `PageBoundaryResolver` with actual overlap bytes before decode.
+- `CrossPageCarryState.kt` [PR SOURCE]: carries a bounded incomplete UTF-8 scalar prefix (0–3 bytes), pending CR state, and caller-bounded opaque parser/token continuation payloads. It rejects invalid, complete, overlong, surrogate and out-of-range UTF-8 prefixes; continuation payload bounds are validated at construction. A defensive next-page copy prevents array alias mutation.
+- `LongLineWindowPlannerTest.kt` and `CrossPageCarryStateTest.kt` [PR TEST SOURCE]: cover window center/edge behavior, empty lines, Long offsets, extent overflow, UTF-8 prefix classes, continuation limits and invalid prefixes.
+
+Status: 2 production files + 2 JVM test sources. This increment is not wired to a line reader, tokenizer/parser carry producer, or paged editor viewport. Tests are source-present only; exact-head BUILD / UNIT_TEST / integration / device / PERF remain unverified. The comprehensive development plan now records the boundary and next wiring tasks.
