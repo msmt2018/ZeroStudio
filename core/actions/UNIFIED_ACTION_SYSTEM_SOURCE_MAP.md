@@ -1143,7 +1143,7 @@ CI diagnosis: Actions Core Validation #618 isolated Core JVM verification succee
 
 | File | Responsibility | Status |
 |---|---|---|
-| `compose/.../components/ActionCommandDetails.kt` | Material3 command detail renderer; immutable section/item projections; globally unique lazy keys; sensitive-value redaction; host-owned typed parameter slot with explicit enabled policy; empty/loading/error state slots; explicit host-published execution presentation; shared status/progress rendering; run/cancel capability enforcement; header/details/footer slots | Added; exact-head CI pending |
+| `compose/.../components/ActionCommandDetails.kt` | Material3 command detail renderer; immutable section/item projections; globally unique lazy keys; sensitive-value redaction; host-owned typed parameter slot with explicit enabled policy; empty/loading/error state slots; explicit host-published execution presentation with opt-in run capability; shared status/progress rendering; run/cancel capability enforcement; header/details/footer slots | Added; exact-head CI pending |
 | `compose/.../templates/panels/CommandDetailsTemplate.kt` | Canonical `view.command.details` entry point delegating to the renderer | Added; exact-head CI pending |
 | `compose/src/androidTest/.../templates/panels/CommandDetailsTemplateTest.kt` | Covers grouped metadata, host slots, run/cancel callbacks, RUNNING progress, disabled capabilities, sensitive redaction, invalid progress/status combinations and duplicate IDs | Added; exact-head CI pending |
 | `compose/.../catalog/ActionTemplateCatalog.kt` | Promotes existing `view.command.details` planned entry with production/test source paths | Updated |
