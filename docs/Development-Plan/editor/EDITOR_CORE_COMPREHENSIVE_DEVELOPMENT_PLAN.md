@@ -749,3 +749,14 @@ A6.6 hardening: `FoldingVisibilityIndex.toVisibleIndex` returns null for a hidde
 
 
 The byte-offset-to-logical-position resolver is itself fenced by DocumentId and DocumentVersion. A layout cannot be combined with a coordinate resolver sampled from another document revision.
+
+
+### Continued implementation — viewport state and anchor foundation (PR #634)
+
+Production source added in `:editor-core:editor-presentation`:
+- revision-bound `ScrollAnchor` and identity/version-fenced `ScrollAnchorResolver`;
+- viewport geometry intersection `VisibleRangeCalculator` operating on the existing measured `EditorLayoutSnapshot` and visual rows;
+- clamped `ViewportStateRestorer` for the public `EditorViewportState` contract;
+- synchronized `ViewportScrollStateController` with immutable snapshots and finite delta validation.
+
+JVM regression sources cover row intersection/empty viewport/inverted bounds, scroll state update/delta clamp/reset, and anchor identity/version rejection. These files are SOURCE/TEST SOURCE only until the current branch head's Gradle jobs complete. Host scroll callback wiring and durable per-document viewport persistence remain subsequent tasks; this increment does not mark them WIRED.
