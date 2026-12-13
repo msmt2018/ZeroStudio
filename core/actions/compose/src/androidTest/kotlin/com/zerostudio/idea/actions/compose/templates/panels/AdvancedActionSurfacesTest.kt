@@ -2,6 +2,9 @@ package com.zerostudio.idea.actions.compose.templates.panels
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -20,8 +23,8 @@ class AdvancedActionSurfacesTest {
     @get:Rule val composeRule = createComposeRule()
 
     @Test fun toolWindowControlsAreHostOwnedAndCollapsedContentIsRemoved() {
-        var expanded = true
-        var pinned = false
+        var expanded by mutableStateOf(true)
+        var pinned by mutableStateOf(false)
         var closed = 0
         composeRule.setContent {
             MaterialTheme {
