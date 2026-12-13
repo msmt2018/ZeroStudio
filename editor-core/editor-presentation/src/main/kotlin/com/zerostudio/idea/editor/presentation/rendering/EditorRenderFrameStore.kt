@@ -109,7 +109,7 @@ class EditorRenderFrameStore {
       nextObserverId = Math.addExact(nextObserverId, 1L)
       val registration = ObserverRegistration(session, observer)
       observers[nextObserverId] = registration
-      Observation(snapshotLocked(session), nextObserverId, registration)
+      RegisteredObservation(snapshotLocked(session), nextObserverId, registration)
     }
     return ObservationHandle(registered.initialSnapshot) {
       closeObserver(registered.observerId, registered.registration)
@@ -171,6 +171,12 @@ class EditorRenderFrameStore {
       if (observers[id] === registration) observers.remove(id)
     }
   }
+
+  private data class RegisteredObservation(
+    val initialSnapshot: Snapshot,
+    val observerId: Long,
+    val registration: ObserverRegistration,
+  )
 
   private data class Notification(
     val registration: ObserverRegistration,
