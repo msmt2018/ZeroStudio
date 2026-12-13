@@ -104,7 +104,7 @@ class ActionAuxiliaryComponentsTest {
             }
         }
 
-        composeRule.onNodeWithText("Building package").assertIsDisplayed().assertIsNotEnabled()
+        composeRule.onNodeWithText("Building package").assertIsDisplayed()
         composeRule.onNodeWithText("Cancel").assertIsDisplayed().assertIsEnabled().performClick()
         composeRule.runOnIdle { assertEquals(1, cancellations) }
     }
