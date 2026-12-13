@@ -70,6 +70,12 @@ public class BackpressureLifecycleBenchmarkSupport {
       expectedEventIds.add(FIRST_EVENT_ID)
       withTimeout(SETUP_TIMEOUT_MILLIS) { firstHandlerEntered.await() }
 
+      // channelFlow's rendezvous hand-off is a second in-flight stage: one event can be
+      // accepted by SharedFlow while its forwarding send is waiting for the downstream handler.
+      // Fill that stage explicitly, then the next publisher must suspend on the real bus path.
+      publishSetupEvent(SECOND_EVENT_ID)
+      expectedEventIds.add(SECOND_EVENT_ID)
+
       expectedEventIds.add(BLOCKED_EVENT_ID)
       blockedPublisherJob = scope.launch(start = CoroutineStart.UNDISPATCHED) {
         blockedPublisherResult.complete(publish(BLOCKED_EVENT_ID))
@@ -180,6 +186,7 @@ public class BackpressureLifecycleBenchmarkSupport {
   private companion object {
     const val SOURCE = "flow-event-jmh"
     const val FIRST_EVENT_ID = 1L
+    const val SECOND_EVENT_ID = 2L
     const val BLOCKED_EVENT_ID = 3L
     const val PROBE_EVENT_ID = Long.MIN_VALUE
     const val SETUP_TIMEOUT_MILLIS = 20_000L
