@@ -727,3 +727,12 @@ main Run #3492 的 Build job 在系统依赖安装阶段因 Microsoft Ubuntu apt
 - 唯一已定位的 Kotlin 编译错误为 `ActionContentStateTemplatesTest.kt` 在直接调用 `ActionContentStatePanel` 时遗漏对应组件 import。该错误位于 instrumentation test source，不是 `ActionContentStatePanel.kt` 生产组件源码。
 - 已在同一分支提交 import 修复（commit `442c4651375a0b41753f5d6429492597003feb57`）。必须等待该新 HEAD 的 Actions Core Validation 重跑；在此之前仅记录为“修复已提交、CI 待复验”，不标记 Compose 编译通过。
 - 本次未改变 39 个模板的目录统计（19 implemented / 20 planned），未推进 Phase 8/9，也未迁移旧调用方。
+
+
+### Phase 7 continuation — Floating selection toolbar template（PR #632，2026-12-13）
+
+- 完成既有 `ActionSelectionToolbar` 的正式模板入口 `FloatingSelectionToolbarTemplate`，对齐目录中原有 `menu.selection.floating` 计划项，不新增重复模板 ID。
+- 模板使用 Material 3 elevated Surface 作为浮动容器，支持宿主控制 visible、Alignment、DpOffset、底层内容和图标解析；仅呈现 `SELECTION_TOOLBAR` surface 的 resolved Action。
+- 选区坐标、碰撞避让、焦点、可见时机和选区更新仍由 Editor Host 管理；模板不监听指针、不推断选区几何、不修改 ActionState，点击只回传原始 resolved node。
+- 新增 instrumentation source 覆盖显示/隐藏、selection surface 过滤和 dispatch；更新 Template Catalog 与 catalog test。目录总数 40，20 implemented / 20 planned。
+- 当前仅有测试源码，需由最新 HEAD Actions Core Validation 编译验证；设备 UI、RTL、窗口边缘碰撞和 TalkBack 验证未完成。Phase 7 未验收，Phase 8/9 仍冻结。
