@@ -918,3 +918,17 @@ No legacy caller migration, compatibility adapter, old ActionItem/ActionData wra
 - Continue on `feat/unified-actions-production` / PR #632. No old Action API adapters, caller migration or legacy source deletion has been started; Phase 8/9 remain deferred until the complete Actions renderer/template inventory is implemented and validated.
 
 - Added `ActionComponentCatalogTest` to verify unique catalog registration and exact production/test paths for the feedback glyph and feedback-aware menu row. Source inventory and catalog tests are updated; the latest exact-head CI result is still pending.
+
+## Follow-up batch — Task queue menu and aggregate progress (PR #632)
+
+- Fixed the confirmed Actions Compose compile error in `ActionFeedbackGlyph.kt`: Canvas circle outlines now pass the `Stroke` through the named `style` parameter rather than the positional radius parameter.
+- Added a pure Kotlin `ActionTaskAggregate` projection with count consistency, unique task identity, weighted work-completion progress, terminal-work accounting, rounded percentage and indeterminate propagation when any running task has not published progress. Failed/partial/cancelled outcomes remain independent from the aggregate completion fraction.
+- Added the Material3 `ActionTaskQueueMenu` and canonical `TaskQueueMenuTemplate`. The menu supports aggregate progress in LINEAR/CIRCULAR/RING/DOTS styles, per-task status/progress, bounded task rows, explicit open/cancel/clear intents, host-provided labels and feedback palette overrides.
+- Added JVM aggregate tests, Compose instrumentation source for determinate/indeterminate progress and host intent boundaries, and Component/Template Catalog assertions. The canonical template catalog now contains **41 templates / 41 implemented / 0 planned**; source/test registration is not CI_VERIFIED.
+- Updated the Compose README and source map. No feature migration, compatibility facade or legacy source retirement was performed.
+
+### Validation status
+
+- The previous exact-head Actions Core Validation run on `e7f21ef6b1514a65e04e24309e0a1b9a10f929b7` passed isolated Core JVM verification but failed Compose compilation in `ActionFeedbackGlyph.kt`; the above fix is committed afterward.
+- The same run's Editor Renderer job failed on unrelated existing editor-presentation unresolved references and dependency/model integration errors. Editor Runtime verification was blocked by Maven Central HTTP 429. These failures are not Actions source passes.
+- This batch has not yet been validated by a completed workflow against its final HEAD. No Compose compilation, instrumentation device execution, accessibility or visual QA pass is claimed.
