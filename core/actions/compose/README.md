@@ -282,3 +282,10 @@ The canonical `menu.task.queue` template is implemented by `TaskQueueMenuTemplat
 - Progress style can be LINEAR, CIRCULAR, RING or DOTS. Status colors use the shared semantic palette and accept host overrides.
 
 Catalog registration records source and instrumentation paths; it is not CI or device verification.
+
+
+## Exact-head compile correction follow-up (PR #632)
+
+- The Actions Core Validation run for head `b72dfb21f460952657ada3a66f0728d3d74de21a` reported Compose renderer compile failures in `ActionFeedbackGlyph` (Canvas `drawArc` argument binding) and `ActionTaskQueueMenu` (missing import for the Core `ActionTaskAggregate` model).
+- Corrected the drawArc invocation using explicit named parameters and added the required aggregate model import. Instrumentation sources now include coverage for the running glyph and the distinction between 100% work completion and failure outcome.
+- The correction is source-level; rerun exact-head CI is required before claiming compilation or test success.
