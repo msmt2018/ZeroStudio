@@ -829,7 +829,7 @@ main Run #3492 的 Build job 在系统依赖安装阶段因 Microsoft Ubuntu apt
 
 - Implemented `ActionSearchResults` and canonical `SearchResultsTemplate` for the existing `view.search.results` roadmap entry.
 - Added immutable result/group projection types with nonblank-field validation, unique group IDs and globally unique result IDs. Results use stable lazy keys and a bounded visible-item limit (1–5,000; default 500).
-- Added explicit initial, empty, searching, error and populated states. Active search requires a host cancellation callback; error text and retry callback are paired; pagination requires a host callback and loading-more disables duplicate requests.
+- Added explicit initial, empty, searching, error and populated states. Active search requires a host cancellation callback; error text may be shown without retry; the retry affordance appears only when a host callback is supplied; pagination requires a host callback and loading-more disables duplicate requests.
 - Query text and revision are host-controlled. The renderer does not execute queries, debounce, reject stale responses, own cancellation jobs, rank results or persist history. A revision change resets the lazy result viewport.
 - Reused shared LINEAR / CIRCULAR / RING / DOTS progress presentation. Disabled results expose no click action; enabled selection is returned to the host as an intent.
 - Added instrumentation source for grouped rendering, enabled/disabled result behavior, query clearing, cancellation, error/retry and pagination state. Updated Action Component/Template Catalogs, catalog assertions, Compose README, Material3 specification and Source Map.
