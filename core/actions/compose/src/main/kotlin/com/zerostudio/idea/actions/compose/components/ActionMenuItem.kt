@@ -282,6 +282,18 @@ private fun ActionMenuItemContent(
                             !badgeText.isNullOrBlank() -> androidx.compose.material3.Badge { Text(badgeText) }
                         }
                     }
+                    if (showTrailingProgress && selectionKind != null) {
+                        ActionProgressIndicator(
+                            progress = state.progress,
+                            modifier = Modifier.size(20.dp),
+                            style = progressStyle,
+                            status = ActionFeedbackStatus.RUNNING,
+                            feedbackColors = feedbackColors,
+                            showPercentage = false,
+                            indicatorSize = 20.dp,
+                            strokeWidth = 2.dp,
+                        )
+                    }
                     shortcut?.let {
                         Text(
                             text = it,
