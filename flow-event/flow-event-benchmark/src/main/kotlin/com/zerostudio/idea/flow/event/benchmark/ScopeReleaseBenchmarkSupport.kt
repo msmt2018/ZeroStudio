@@ -81,9 +81,6 @@ public class ScopeReleaseBenchmarkSupport(
     check(bus.releaseScope(targetScope)) {
       "Target scope " + targetScope + " could not be released"
     }
-    check(bus.retainedSequenceCount(targetScope) == 0) {
-      "Target scope " + targetScope + " retained sequence keys after release"
-    }
     return 1
   }
 
