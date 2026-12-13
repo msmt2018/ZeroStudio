@@ -61,3 +61,55 @@ jobs:
             :flow-event:flow-event-core:check \
             :flow-event:flow-event-benchmark:test \
             :flow-event:flow-event-benchmark:classes
+
+  jmh:
+    name: Flow Event JMH benchmark (threads=${{ matrix.threads }})
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        threads: [1, 4, 8]
+    env:
+      ZEROSTUDIO_SKIP_NYX: "true"
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: zulu
+          java-version: "17"
+          cache: gradle
+
+      - name: Run JMH with GC profiler and JSON output
+        run: |
+          chmod +x ./gradlew
+          ./gradlew --no-daemon --max-workers=2 --stacktrace --console=plain \
+            -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g" \
+            :flow-event:flow-event-benchmark:jmh \
+            -PjmhThreads=${{ matrix.threads }}
+
+      - name: Capture benchmark environment
+        if: always()
+        run: |
+          mkdir -p flow-event/flow-event-benchmark/build/reports/jmh
+          {
+            printf 'commit=%s\n' "$(git rev-parse HEAD)"
+            printf 'jmh_threads=%s\n' "${{ matrix.threads }}"
+            java -version 2>&1
+            lscpu | grep -E 'Model name|CPU\(s\)|Architecture|Thread|Core|Socket'
+          } > flow-event/flow-event-benchmark/build/reports/jmh/environment.txt
+
+      - name: Upload raw JMH results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: flow-event-jmh-threads-${{ matrix.threads }}
+          if-no-files-found: warn
+          path: |
+            flow-event/flow-event-benchmark/build/reports/jmh/flow-event-jmh.json
+            flow-event/flow-event-benchmark/build/reports/jmh/environment.txt
