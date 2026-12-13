@@ -77,6 +77,20 @@ class EditorDrawFrameAssemblerTest {
     assertEquals(range(5, snapshot.byteLength), snapshot.reads.single())
   }
 
+  @Test
+  fun emptyVisualLineDoesNotIssueAZeroByteSnapshotRead() {
+    val snapshot = MemorySnapshot("")
+    val layout = layout(snapshot, runs = emptyList())
+
+    val frame = kotlinx.coroutines.runBlocking {
+      EditorDrawFrameAssembler().assemble(snapshot, layout, style())
+    }
+
+    assertEquals(1, frame.lines.size)
+    assertTrue(frame.lines.single().textRuns.isEmpty())
+    assertTrue(snapshot.reads.isEmpty())
+  }
+
   @Test(expected = IllegalArgumentException::class)
   fun rejectsSnapshotAndLayoutVersionMismatchBeforeReading() {
     val snapshot = MemorySnapshot("abc", version = DocumentVersion(4))
