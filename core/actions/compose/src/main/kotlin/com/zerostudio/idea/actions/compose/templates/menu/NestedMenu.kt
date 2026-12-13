@@ -22,6 +22,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.DpOffset
 import com.zerostudio.idea.actions.core.model.ActionNodeId
 import com.zerostudio.idea.actions.core.model.ActionSurface
+import com.zerostudio.idea.actions.compose.ActionIconContent
+import com.zerostudio.idea.actions.core.model.ActionDefinition
+import com.zerostudio.idea.actions.compose.components.ActionMenuItem
 import com.zerostudio.idea.actions.core.tree.ActionTreeSnapshot
 import com.zerostudio.idea.actions.core.tree.DynamicGroupContinuation
 import com.zerostudio.idea.actions.core.tree.ResolvedActionTreeNode
@@ -45,6 +48,8 @@ fun NestedMenu(
     modifier: Modifier = Modifier,
     offset: DpOffset = DpOffset.Zero,
     onLoadMore: ((ActionNodeId, DynamicGroupContinuation) -> Unit)? = null,
+    shortcutLabel: ((ActionDefinition) -> String?)? = null,
+    iconContent: ActionIconContent? = null,
     maximumDepth: Int = 5,
     header: (@Composable ColumnScope.() -> Unit)? = null,
     footer: (@Composable ColumnScope.() -> Unit)? = null,
@@ -88,7 +93,7 @@ fun NestedMenu(
             )
             HorizontalDivider()
         }
-        renderLevel(current, ancestorsEnabled = true, depth = path.size, maximumDepth = maximumDepth, path = path, onAction = onAction, onLoadMore = onLoadMore, onDismissRequest = onDismissRequest)
+        renderLevel(current, ancestorsEnabled = true, depth = path.size, maximumDepth = maximumDepth, path = path, onAction = onAction, onLoadMore = onLoadMore, onDismissRequest = onDismissRequest, shortcutLabel = shortcutLabel, iconContent = iconContent)
         footer?.invoke(this)
     }
 }
@@ -103,22 +108,27 @@ private fun renderLevel(
     onAction: (ResolvedActionTreeNode.Action) -> Unit,
     onLoadMore: ((ActionNodeId, DynamicGroupContinuation) -> Unit)?,
     onDismissRequest: () -> Unit,
+    shortcutLabel: ((ActionDefinition) -> String?)?,
+    iconContent: ActionIconContent?,
 ) {
     nodes.forEach { node ->
         when (node) {
             is ResolvedActionTreeNode.Action -> if (node.state.visible &&
                 ActionSurface.DROPDOWN_MENU in node.definition.surfaces) {
-                DropdownMenuItem(
-                    text = { Text(node.definition.title) },
+                ActionMenuItem(
+                    node = node,
                     onClick = { onAction(node); onDismissRequest() },
-                    enabled = ancestorsEnabled && node.state.isInteractable,
+                    ancestorsEnabled = ancestorsEnabled,
+                    surface = ActionSurface.DROPDOWN_MENU,
+                    iconContent = iconContent,
+                    shortcutLabel = shortcutLabel,
                 )
             }
             is ResolvedActionTreeNode.Group -> {
                 if (node.children.isNotEmpty() || node.continuation != null) {
                     node.title?.let { Text(it, style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.primary) }
-                    renderLevel(node.children, ancestorsEnabled && node.enabled, depth, maximumDepth, path, onAction, onLoadMore, onDismissRequest)
+                    renderLevel(node.children, ancestorsEnabled && node.enabled, depth, maximumDepth, path, onAction, onLoadMore, onDismissRequest, shortcutLabel, iconContent)
                     node.continuation?.let { continuation ->
                         DropdownMenuItem(text = { Text("Load more") },
                             onClick = { onLoadMore?.invoke(node.id, continuation) },
