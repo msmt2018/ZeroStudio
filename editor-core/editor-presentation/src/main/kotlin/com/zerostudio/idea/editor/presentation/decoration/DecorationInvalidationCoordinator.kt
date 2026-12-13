@@ -2,10 +2,7 @@ package com.zerostudio.idea.editor.presentation.decoration
 
 import com.zerostudio.idea.editor.api.model.DocumentId
 
-/**
- * Applies committed edit mappings to all stored provider batches using optimistic revision
- * advancement. A stale event or concurrent provider update is rejected without partial mutation.
- */
+/** Applies committed mappings with document-version and store-generation fencing. */
 class DecorationInvalidationCoordinator(
   private val store: DecorationStore,
   private val transformer: DecorationRangeTransformer = DecorationRangeTransformer(),
@@ -17,10 +14,10 @@ class DecorationInvalidationCoordinator(
     return store.advanceDocument(
       documentId = edits.documentId,
       expectedVersion = edits.fromVersion,
+      expectedGeneration = current.generation,
       targetVersion = edits.toVersion,
       batches = rebased,
     )
   }
-
   fun removeDocument(documentId: DocumentId): Boolean = store.removeDocument(documentId)
 }
