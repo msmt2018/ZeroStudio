@@ -10,7 +10,7 @@ task execution, or IPC.
   in-memory implementation, StateFlow state stream, Channel work queue, stream factory, and
   subscription cancellation primitives.
 - `:flow-event:flow-event-contracts`: business-domain event contracts (subsequent phase).
-- `:flow-event:flow-event-android`: Android Lifecycle and Compose integration (subsequent phase).
+- `:flow-event:flow-event-android`: AndroidX Lifecycle callback Flow and lifecycle-scoped managed subscriptions. Compose state collection remains delegated to AndroidX Lifecycle Compose APIs.
 - Editor-domain adapter source currently lives inside `:editor-core:editor-runtime` (not a separate
   `:flow-event:flow-event-editor` project). A separate incremental editor stream/journal module is
   only a future option after producer and recovery requirements are validated.
@@ -19,7 +19,7 @@ task execution, or IPC.
 - Testing, benchmark, and diagnostics modules remain outside normal application runtime
   dependencies.
 
-Only `:flow-event:flow-event-core` is currently included under `flow-event/`. Editor-domain
+The active development branch includes `:flow-event:flow-event-core` and `:flow-event:flow-event-android` under `flow-event/`. Editor-domain
 `EditorDomainEvent` / `EditorEventBus` / `EditorEventHub` are implemented as a component of
 `:editor-core:editor-runtime`, which exports the Core dependency. Contracts, Android integration,
 generic Runtime, testing utilities, benchmark and diagnostics remain unimplemented.
@@ -98,3 +98,18 @@ Run focused checks after resolving the compile blockers:
 ./gradlew :editor-core:editor-runtime:compileDebugKotlin :editor-core:editor-runtime:testDebugUnitTest
 ```
 
+
+
+## Android Lifecycle adapter
+
+The Android module is an adapter over the existing Core; it does not create a second event bus.
+
+- `Lifecycle.asEventFlow()` exposes immutable lifecycle signals as a cold Flow. Each collector registers one observer and removes it when collection ends. ON_ANY is omitted; ON_DESTROY is delivered before completion.
+- `EventSubscriber.subscribeWhileAtLeast(...)` creates a managed subscription only while the lifecycle is at least the requested state. When the state drops, the handle is cancelled and joined.
+- UI state collection in Compose should use the AndroidX Lifecycle Compose integration already provided by the platform; this module focuses on event/callback lifecycle semantics.
+
+Verification target:
+
+```bash
+./gradlew :flow-event:flow-event-android:testDebugUnitTest :flow-event:flow-event-android:compileDebugKotlin
+```
