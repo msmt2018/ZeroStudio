@@ -1063,7 +1063,7 @@ The source map remains the current module/path authority. The reference tree is 
 | Path | State | Production responsibility |
 |---|---|---|
 | `rendering/EditorFrameBudget.kt` | NEW / SOURCE | Monotonic nanosecond accounting for optional frame work; always admits the first work unit; exposes deferred-work state and requests a continuation frame without forcing a full viewport invalidation. |
-| `rendering/EditorRowCache.kt` | NEW / SOURCE | Compose-backend-neutral recording-handle cache with NEW/PLAIN/CURRENT/STALE_STYLES/STALE_TEXT states, RECORD/RECORD_STYLED/RESTYLE/NONE actions, Long zero-based row identity, farthest-offscreen reuse and edit-row rebasing. |
+| `rendering/EditorRowCache.kt` | NEW / SOURCE | Compose-backend-neutral recording-handle cache with NEW/PLAIN/CURRENT/STALE_STYLES/STALE_TEXT states, RECORD/RECORD_STYLED/RESTYLE/NONE actions, Long zero-based row identity, farthest-offscreen reuse, edit-row rebasing and a capacity-bounded spare pool with an explicit handle-release callback. |
 | `rendering/EditorDrawScheduler.kt` | MODIFIED / SOURCE | Adds `requestDeferredFrame()`; continuation requests coalesce with pending invalidations and do not set `fullFrameDirty`. |
 | `rendering/EditorFrameBudgetTest.kt` | TEST / SOURCE | First-work guarantee, deadline accounting, reset, saturation, invalid inputs and deferred scheduler coalescing. |
 | `rendering/EditorRowCacheTest.kt` | TEST / SOURCE | State transitions, no-flicker style invalidation, urgent edit redraw, insertion/deletion row movement, offscreen reuse, owner isolation and viewport/capacity bounds. |

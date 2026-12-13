@@ -83,7 +83,7 @@ class EditorRowCacheTest {
 
   @Test fun farthestOffscreenRecordingIsReused() {
     var created = 0
-    val cache = EditorRowCache(capacity = { 3 }) { ++created }
+    val cache = EditorRowCache(capacity = { 3 }, create = { ++created })
     val first = cache.entryFor(0L, 0L..2L)
     cache.entryFor(1L, 1L..2L)
     cache.entryFor(2L, 1L..2L)
@@ -109,7 +109,7 @@ class EditorRowCacheTest {
     assertThrows(IllegalArgumentException::class.java) {
       cache.entryFor(0L, 0L..EditorRowCache.MAX_VISIBLE_ROWS)
     }
-    val invalid = EditorRowCache(capacity = { 0 }) { Any() }
+    val invalid = EditorRowCache(capacity = { 0 }, create = { Any() })
     assertThrows(IllegalArgumentException::class.java) { invalid.entryFor(0L, 0L..0L) }
   }
 
@@ -128,5 +128,5 @@ class EditorRowCacheTest {
     assertEquals(largeRow, cache.peek(largeRow)?.row)
   }
 
-  private fun cache() = EditorRowCache(capacity = { 8 }) { Any() }
+  private fun cache() = EditorRowCache(capacity = { 8 }, create = { Any() })
 }

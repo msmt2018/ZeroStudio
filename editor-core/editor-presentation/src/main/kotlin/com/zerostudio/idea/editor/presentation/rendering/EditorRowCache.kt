@@ -1,3 +1,20 @@
+/*
+ * Copyright © 2026 Github Lzhiyong
+ * Algorithmic adaptation by ZeroStudio contributors.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
 package com.zerostudio.idea.editor.presentation.rendering
 
 import java.util.Collections
@@ -16,6 +33,7 @@ import java.util.Collections
 class EditorRowCache<N>(
   private val capacity: () -> Int,
   private val create: () -> N,
+  private val release: (N) -> Unit = {},
 ) {
   enum class State { NEW, PLAIN, CURRENT, STALE_STYLES, STALE_TEXT }
   enum class Action { NONE, RECORD, RECORD_STYLED, RESTYLE }
@@ -58,6 +76,7 @@ class EditorRowCache<N>(
     byRow[row]?.let { return it }
     val configuredCapacity = capacity()
     require(configuredCapacity > 0) { "Row recording capacity must be positive" }
+    trimSpare(configuredCapacity)
 
     val entry = when {
       spare.isNotEmpty() -> spare.removeAt(spare.lastIndex)
@@ -135,6 +154,8 @@ class EditorRowCache<N>(
     require(lastRowAfter == firstRow - 1L || lastRowAfter >= firstRow) {
       "The replacement row range must be empty or start at firstRow"
     }
+    val spareCapacity = capacity()
+    require(spareCapacity > 0) { "Row recording capacity must be positive" }
     val delta = Math.subtractExact(lastRowAfter, lastRowBefore)
     val below = ArrayList<Pair<Entry<N>, Long>>()
     val released = ArrayList<Entry<N>>()
@@ -159,7 +180,7 @@ class EditorRowCache<N>(
       byRow.remove(checkNotNull(entry.row))
       entry.row = null
       entry.state = State.NEW
-      spare += entry
+      if (spare.size < spareCapacity) spare += entry else release(entry.node)
     }
     if (delta != 0L) {
       below.forEach { (entry, _) -> byRow.remove(checkNotNull(entry.row)) }
@@ -180,6 +201,13 @@ class EditorRowCache<N>(
     spare.clear()
     urgentRange = null
     return released
+  }
+
+  private fun trimSpare(maximum: Int) {
+    while (spare.size > maximum) {
+      val excess = spare.removeAt(spare.lastIndex)
+      release(excess.node)
+    }
   }
 
   private fun takeFarthestOffscreen(visibleRows: LongRange): Entry<N>? {
