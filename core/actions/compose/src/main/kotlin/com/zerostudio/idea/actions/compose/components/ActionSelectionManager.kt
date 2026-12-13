@@ -93,7 +93,6 @@ fun ActionSelectionManager(
 ) {
     require(title.isNotBlank())
     require(supportingText == null || supportingText.isNotBlank())
-    require(selectedCountLabel(0).isNotBlank())
     require(selectVisibleLabel.isNotBlank() && invertVisibleLabel.isNotBlank())
     require(clearSelectionLabel.isNotBlank() && emptyLabel.isNotBlank())
     require(maxSelection == null || maxSelection > 0) {
@@ -113,6 +112,8 @@ fun ActionSelectionManager(
     require(maxSelection == null || selection.size <= maxSelection) {
         "The host selection exceeds maxSelection"
     }
+    val selectedLabel = selectedCountLabel(selection.size)
+    require(selectedLabel.isNotBlank()) { "Selected count label cannot be blank" }
     val selectableIds = remember(allItems) {
         allItems.filter { it.enabled && it.selectable }.map(ActionSelectionItem::id)
     }
@@ -185,7 +186,7 @@ fun ActionSelectionManager(
                 onClick = if (selectableIds.isEmpty()) null else ::selectVisible,
             )
             Text(
-                selectedCountLabel(selection.size),
+                selectedLabel,
                 style = MaterialTheme.typography.labelLarge,
                 modifier = Modifier.weight(1f),
             )
@@ -199,7 +200,7 @@ fun ActionSelectionManager(
         }
         if (selection.isNotEmpty()) selectionActions?.invoke(selection.size)
 
-        if (allItems.none { it.enabled && it.selectable }) {
+        if (allItems.isEmpty()) {
             Text(
                 emptyLabel,
                 modifier = Modifier.fillMaxWidth().padding(16.dp),
@@ -214,7 +215,7 @@ fun ActionSelectionManager(
             ) {
                 groups.forEach { group ->
                     if (group.items.isNotEmpty()) {
-                        item(key = "selection-group:\u0024{group.id}") {
+                        item(key = "selection-group:" + group.id) {
                             Column(modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
                                 Text(
                                     group.title,
@@ -227,7 +228,7 @@ fun ActionSelectionManager(
                                 }
                             }
                         }
-                        items(group.items, key = { "selection-item:\u0024{it.id}" }) { item ->
+                        items(group.items, key = { "selection-item:" + it.id }) { item ->
                             val checked = item.id in selection
                             val canAdd = checked || maxSelection == null || selection.size < maxSelection
                             val rowEnabled = item.enabled && item.selectable && canAdd
