@@ -49,8 +49,8 @@ class MultiActionMenuTest {
             }
         }
 
-        composeRule.onAllNodesWithText("Save").assertIsDisplayed().performClick()
-        composeRule.onAllNodesWithText("Format").assertIsDisplayed().performClick()
+        composeRule.onNodeWithText("Save").assertIsDisplayed().performClick()
+        composeRule.onNodeWithText("Format").assertIsDisplayed().performClick()
         composeRule.onAllNodesWithText("Publish").assertCountEquals(0)
 
         composeRule.runOnIdle {
@@ -77,7 +77,7 @@ class MultiActionMenuTest {
             }
         }
 
-        composeRule.onAllNodesWithText("Save").assertIsDisplayed().performClick()
+        composeRule.onNodeWithText("Save").assertIsDisplayed().performClick()
         composeRule.runOnIdle {
             assertEquals(listOf("file.save"), dispatched)
             assertEquals(1, dismissals)
