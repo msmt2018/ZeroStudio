@@ -60,9 +60,9 @@ class EditorEventSubscriptionsTest {
       transition = AndroidHostLifecycleChanged.Transition.STARTED,
     )
 
-    assertTrue(hub.tryPublish(textEvent, documentScope) is DeliveryResult.Accepted)
-    assertTrue(hub.tryPublish(fileEvent, workspaceScope) is DeliveryResult.Accepted)
-    assertTrue(hub.tryPublish(hostEvent, hostScope) is DeliveryResult.Accepted)
+    assertTrue(hub.tryPublish(textEvent, documentScope, EditorEventMetadata.forScope(documentScope)) is DeliveryResult.Accepted)
+    assertTrue(hub.tryPublish(fileEvent, workspaceScope, EditorEventMetadata.forScope(workspaceScope)) is DeliveryResult.Accepted)
+    assertTrue(hub.tryPublish(hostEvent, hostScope, EditorEventMetadata.forScope(hostScope)) is DeliveryResult.Accepted)
 
     assertEquals(textEvent, text.await().single())
     assertEquals(fileEvent, file.await().single())
@@ -97,8 +97,8 @@ class EditorEventSubscriptionsTest {
       isDirectory = false,
     )
 
-    assertTrue(hub.tryPublish(workspaceEvent, workspaceScope) is DeliveryResult.Accepted)
-    assertTrue(hub.tryPublish(fileEvent, fileScope) is DeliveryResult.Accepted)
+    assertTrue(hub.tryPublish(workspaceEvent, workspaceScope, EditorEventMetadata.forScope(workspaceScope)) is DeliveryResult.Accepted)
+    assertTrue(hub.tryPublish(fileEvent, fileScope, EditorEventMetadata.forScope(fileScope)) is DeliveryResult.Accepted)
     assertEquals(workspaceEvent, workspaceEvents.await().single())
     assertEquals(fileEvent, fileEvents.await().single())
 
