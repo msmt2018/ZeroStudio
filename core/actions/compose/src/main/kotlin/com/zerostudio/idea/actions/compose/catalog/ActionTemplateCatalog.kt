@@ -176,6 +176,10 @@ class ActionTemplateCatalog private constructor(definitions: Collection<ActionTe
                 "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionTaskQueueMenu.kt",
                 "src/main/kotlin/com/zerostudio/idea/actions/compose/templates/menu/TaskQueueMenuTemplate.kt",
             ),
+            "view.task.aggregate-summary" to listOf(
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionTaskAggregateSummary.kt",
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/templates/panels/TaskAggregateSummaryTemplate.kt",
+            ),
             "view.action.panel" to listOf(
                 "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionPanel.kt",
                 "src/main/kotlin/com/zerostudio/idea/actions/compose/templates/panels/ActionPanelTemplate.kt",
@@ -349,6 +353,7 @@ class ActionTemplateCatalog private constructor(definitions: Collection<ActionTe
                     when {
                         id == "view.task.progress" -> TASK_PROGRESS_IMPLEMENTATION_TESTS
                         id == "menu.task.queue" -> listOf("src/androidTest/kotlin/com/zerostudio/idea/actions/compose/templates/menu/TaskQueueMenuTest.kt")
+                        id == "view.task.aggregate-summary" -> listOf("src/androidTest/kotlin/com/zerostudio/idea/actions/compose/templates/panels/TaskAggregateSummaryTemplateTest.kt")
                         id == "view.action.panel" -> ACTION_PANEL_IMPLEMENTATION_TESTS
                         id == "view.settings.category" || id == "view.settings.detail" -> SETTINGS_TEMPLATE_IMPLEMENTATION_TESTS
                         id == "view.inspector.properties" -> listOf("src/androidTest/kotlin/com/zerostudio/idea/actions/compose/templates/panels/PropertiesInspectorTemplateTest.kt")
@@ -586,6 +591,13 @@ class ActionTemplateCatalog private constructor(definitions: Collection<ActionTe
                         actions = setOf("list-item"), materials = setOf("search", "list-item"),
                         slots = headerFooter + contentStates, parameters = listOf(searchParameter, itemLimitParameter),
                         keywords = setOf("search", "results", "query"),
+                    ),
+                    template(
+                        "view.task.aggregate-summary", ActionTemplateCategory.PANEL, "Task aggregate summary",
+                        "Accessible aggregate task-state surface with determinate or indeterminate work progress and independent outcome counts.",
+                        actions = setOf("progress-indicator", "badge", "card"),
+                        materials = setOf("progress-indicator", "badge", "surface"),
+                        keywords = setOf("task", "aggregate", "overall-progress", "queue", "completion"),
                     ),
                     template(
                         "view.task.progress", ActionTemplateCategory.PANEL, "Task progress",
