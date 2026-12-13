@@ -748,7 +748,12 @@ DocumentStorageProvider, StreamingDocumentLoader/Saver, CharsetDetectionPolicy, 
 Tests: byte-identical roundtrip, BOM/charset, mixed LF/CRLF/CR, final newline, invalid bytes, cancellation, atomic replace, concurrent save, external conflict, fault injection, 100 MiB heap bound.
 
 ### A5. editor-runtime — EXISTING event foundation
-Verified current source: `editor-core/editor-runtime/src/main/kotlin/com/zerostudio/idea/editor/runtime/event/{EditorDomainEvent,EditorEventBus,EditorEventHub}.kt` (paths individually audit-verified).
+
+Verified current event sources: `editor-core/editor-runtime/src/main/kotlin/com/zerostudio/idea/editorcore/event/` — `EditorDomainEvent.kt`, `EditorEventBus.kt`, `EditorEventHub.kt`, `EditorTextEvent.kt`, `EditorFileEvent.kt`, `AndroidEditorLifecycleEvents.kt`, `EditorDocumentEventBinding.kt`, and `EditorEventSubscriptions.kt`.
+- `EditorEventSubscriptions.kt` [SOURCE] adds typed cold Flow views for committed text transactions, coarse document changes, workspace/file resource events and Android host lifecycle events. It also adds managed text/file/host subscriptions that preserve original `EventMetadata` and use the existing hub subscription registry.
+- `EditorEventSubscriptionsTest.kt` [TEST SOURCE] verifies typed payload filtering, document/workspace/host routing and independent workspace/file scopes.
+- Typed subscription APIs do not imply producer readiness: rich text transaction receipts and provider/watch file producers remain pending until authoritative source facts exist. No event payload contains document text, file bytes, Android Context or UI objects.
+
 NEW: DefaultEditorSession, EditorStateStore, EditorViewState, EditorStateReconciler, EditorNavigationHistory, EditorSessionRestorer; EditorCommandRegistry/Dispatcher/Context/TransactionExecutor/BuiltInEditingCommands; EditorInputRouter, ComposeTextInputAdapter, ImeCompositionController, HardwareKeyboardRouter, PointerSelectionController, MultiCaretInputController, SmartPairController, AutoIndentController, ClipboardController, DragDropController, AccessibilityInputAdapter; EditorNavigationController, EditorSelectionController, RectangularSelectionController, VirtualSpaceController, SmartHomeEndController, EditorActionRepeatController.
 Tests: IME ordered composition/stale session, key chords/repeat, multi-caret normalization/rebase, pointer device matrix, large clipboard, atomic command, Flow lifecycle/backpressure.
 
