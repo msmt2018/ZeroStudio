@@ -218,7 +218,7 @@ The canonical `view.selection.manager` template provides grouped, virtualized mu
 
 Bulk select/invert operations affect only the currently projected selectable rows and preserve selected IDs outside the projection. Clear selection intentionally clears the complete host selection. Disabled and non-selectable rows remain visible but cannot emit selection changes. The renderer never executes a batch operation, owns selection state or invokes Action handlers; the host receives immutable selection snapshots and supplies any batch Action toolbar through the `selectionActions` slot.
 
-The canonical catalog now contains 47 templates: 31 implemented with source/test paths and 16 planned. Registration is source/test evidence only; CI and device verification remain separate gates.
+The canonical catalog now contains 47 templates: 32 implemented with source/test paths and 15 planned. Registration is source/test evidence only; CI and device verification remain separate gates.
 
 
 ## Command Details template
