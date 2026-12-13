@@ -105,6 +105,58 @@ class SelectionManagerTemplateTest {
     }
 
     @Test
+    fun invertVisiblePreservesHiddenSelectionAndTogglesOnlySelectableRows() {
+        var nextSelection: Set<String>? = null
+        composeRule.setContent {
+            MaterialTheme {
+                SelectionManagerTemplate(
+                    title = "Files",
+                    groups = listOf(
+                        ActionSelectionGroup(
+                            id = "files",
+                            title = "Files",
+                            items = listOf(
+                                ActionSelectionItem("a", "Alpha"),
+                                ActionSelectionItem("b", "Beta"),
+                                ActionSelectionItem("blocked", "Blocked", selectable = false),
+                            ),
+                        ),
+                    ),
+                    selectedIds = setOf("a", "hidden"),
+                    onSelectionChange = { nextSelection = it },
+                )
+            }
+        }
+        composeRule.onNodeWithText("Invert visible").performClick()
+        composeRule.runOnIdle { assert(nextSelection == setOf("hidden", "b")) }
+        composeRule.onNodeWithText("Blocked").assertIsDisplayed()
+    }
+
+    @Test
+    fun disabledRowsRemainVisibleAndCannotEmitSelectionChanges() {
+        var nextSelection: Set<String>? = null
+        composeRule.setContent {
+            MaterialTheme {
+                SelectionManagerTemplate(
+                    title = "Files",
+                    groups = listOf(
+                        ActionSelectionGroup(
+                            id = "files",
+                            title = "Files",
+                            items = listOf(ActionSelectionItem("blocked", "Blocked", enabled = false)),
+                        ),
+                    ),
+                    selectedIds = emptySet(),
+                    onSelectionChange = { nextSelection = it },
+                    emptyLabel = "No selectable items",
+                )
+            }
+        }
+        composeRule.onNodeWithText("Blocked").assertIsDisplayed().performClick()
+        composeRule.runOnIdle { assert(nextSelection == null) }
+    }
+
+    @Test
     fun clearSelectionRemovesHiddenAndVisibleSelection() {
         var nextSelection: Set<String>? = null
         composeRule.setContent {
