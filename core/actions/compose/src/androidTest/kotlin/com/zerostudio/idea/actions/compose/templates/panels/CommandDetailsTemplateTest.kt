@@ -45,7 +45,7 @@ class CommandDetailsTemplateTest {
                     execution = ActionCommandExecutionPresentation(canRun = true),
                     onRun = { runCalls++ },
                     header = { Text("Header slot") },
-                    parametersContent = { Text("Typed parameters") },
+                    parametersContent = { enabled -> Text(if (enabled) "Typed parameters enabled" else "Typed parameters disabled") },
                     detailsContent = { Text("Additional details") },
                     footer = { Text("Footer slot") },
                 )
@@ -55,7 +55,7 @@ class CommandDetailsTemplateTest {
         composeRule.onNodeWithText("Target").assertIsDisplayed()
         composeRule.onNodeWithText("/tmp/project.zip").assertIsDisplayed()
         composeRule.onNodeWithText("Header slot").assertIsDisplayed()
-        composeRule.onNodeWithText("Typed parameters").assertIsDisplayed()
+        composeRule.onNodeWithText("Typed parameters enabled").assertIsDisplayed()
         composeRule.onNodeWithText("Additional details").assertIsDisplayed()
         composeRule.onNodeWithText("Footer slot").assertIsDisplayed()
         composeRule.onNodeWithText("Run").assertIsEnabled().performClick()
@@ -104,12 +104,14 @@ class CommandDetailsTemplateTest {
                         canRun = false,
                     ),
                     loadingContent = { Text("Host loading surface") },
+                    parametersContent = { enabled -> Text(if (enabled) "Fields enabled" else "Fields disabled") },
                     emptyContent = { Text("Host empty surface") },
                 )
             }
         }
         composeRule.onNodeWithText("Host loading surface").assertIsDisplayed()
         composeRule.onNodeWithText("Host empty surface").assertIsDisplayed()
+        composeRule.onNodeWithText("Fields disabled").assertIsDisplayed()
 
         composeRule.setContent {
             MaterialTheme {
