@@ -933,3 +933,10 @@ The event contracts exist; source producers are not yet wired. Document transact
 ### 15.4 Validation
 
 New event contract tests are source only. The current mainline Flow Event Core compile failure (duplicate EventId/EventSequence and unresolved onAwait, as recorded in the mainline audit) remains a hard validation blocker. No test or build success is claimed for this increment.
+
+
+### 15.5 Post-commit document producer increment
+
+`EditorDocumentEventBinding` now subscribes to the public `EditorDocument.addChangeListener` contract and publishes the existing coarse `EditorDomainEvent.DocumentChanged` fact. The underlying document contract guarantees that listeners run after commit and outside the mutation lock. Delivery results and callback failures are surfaced to the binding owner.
+
+The richer `EditorTextEvent.TransactionCommitted` is not yet emitted: the current `EditResult` lacks a stable transaction ID, inserted/deleted UTF-8 byte counts and original edit origin. Those fields must be added to the authoritative transaction receipt before publishing the richer payload. Do not infer them from changed ranges.
