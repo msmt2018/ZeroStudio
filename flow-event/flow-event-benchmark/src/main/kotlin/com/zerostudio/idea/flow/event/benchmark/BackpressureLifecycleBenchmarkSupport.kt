@@ -24,9 +24,10 @@ import kotlinx.coroutines.yield
 /**
  * Deterministic rendezvous-backpressure fixture for shutdown and cancellation benchmarks.
  *
- * The first event is held inside the downstream handler. With zero extra SharedFlow capacity,
- * the next publisher cannot be admitted until that handler resumes. This avoids inferring a
- * saturation depth from scheduler timing or repeatedly probing a mutable buffer.
+ * The first event is held inside the downstream handler. Setup discovers the actual in-flight
+ * capacity across SharedFlow and the channelFlow hand-off by issuing non-suspending admissions
+ * until BUFFER_FULL; it then starts the measured suspending publisher. No fixed hand-off depth
+ * or scheduler timing is assumed.
  *
  * Every invocation owns a fresh bus and structured coroutine scope. Setup and teardown use
  * lifecycle counters and completion barriers; no fixed sleeps or detached jobs are used.
@@ -217,7 +218,6 @@ public class BackpressureLifecycleBenchmarkSupport {
   private companion object {
     const val SOURCE = "flow-event-jmh"
     const val FIRST_EVENT_ID = 1L
-    const val SECOND_EVENT_ID = 2L
     const val SECOND_EVENT_ID = 2L
     const val BLOCKED_EVENT_ID = 3L
     const val PROBE_EVENT_ID = Long.MIN_VALUE
