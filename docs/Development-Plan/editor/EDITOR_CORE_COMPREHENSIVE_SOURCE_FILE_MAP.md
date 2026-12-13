@@ -1138,3 +1138,23 @@ Implemented under the authoritative consolidated module `:editor-core:editor-pre
 - TEST SOURCE: `VisibleRangeCalculatorTest.kt`, `ViewportScrollStateControllerTest.kt`, `ScrollAnchorResolverTest.kt`.
 
 Status: SOURCE and TEST SOURCE committed on the persistent PR branch. Exact-head Gradle/CI validation is required before BUILD/UNIT_TEST status can be raised. This slice does not yet claim viewport integration with Compose host scroll callbacks or per-document persistence.
+
+
+## A6 viewport scroll/layout coordination increment (PR #634 continuation)
+
+Implemented in the existing `:editor-core:editor-presentation` owner; no duplicate API viewport model or new Gradle module was introduced:
+
+- `viewport/ViewportScrollBounds.kt` [SOURCE] derives finite horizontal/vertical maximum offsets from measured content and viewport dimensions; smaller-than-viewport content has zero scroll range.
+- `viewport/ViewportScrollController.kt` [SOURCE] applies absolute/relative scroll requests against replaceable measured bounds and clamps existing offsets immediately after resize/content shrink.
+- `viewport/ViewportPrefetchPlanner.kt` [SOURCE] turns signed scroll velocity plus a caller-measured byte-per-viewport estimate into one direction-aware UTF-8 byte range; velocity amplification and requested bytes are independently capped, and document boundaries are respected.
+- `viewport/ViewportAnchorCapture.kt` [SOURCE] captures the visual row intersecting the viewport top into a document/version-bound canonical byte anchor using actual measured row geometry.
+- `viewport/ViewportLayoutCoordinator.kt` [SOURCE] connects `LayoutInvalidationPlanner` to `EditorLayoutEngine`: it rejects cross-document geometry reuse, reuses geometry only for proven after-viewport changes, measures the invalidated range otherwise, clamps ranges to snapshot byte length and rejects stale engine output. It does not own or close the caller's snapshot.
+
+JVM TEST SOURCE:
+- `ViewportScrollBoundsTest.kt`: content/viewport extents, zero-scroll content and axis clamps.
+- `ViewportScrollControllerTest.kt`: absolute/relative bounds, immediate clamp after content shrink.
+- `ViewportPrefetchPlannerTest.kt`: direction, velocity amplification, byte budget and document edges.
+- `ViewportAnchorCaptureTest.kt`: measured row anchor, document revision metadata and empty layout.
+- `ViewportLayoutCoordinatorTest.kt`: same-document after-viewport reuse, foreign-document rejection and post-commit invalidation layout.
+
+Status: 5 production Kotlin files + 5 JVM test files committed. These are SOURCE / TEST SOURCE only until exact-head Gradle jobs execute successfully. Compose host callback integration, request cancellation/frame-generation publication, per-document durable viewport state and device/performance acceptance remain open; this increment does not mark them WIRED.
