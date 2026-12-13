@@ -169,6 +169,7 @@ core/actions/compose/
     │       ├── ActionNavigationBar.kt
     │       ├── ActionNavigationTabs.kt
     │       ├── ActionContentStatePanel.kt
+    │       ├── ActionPanel.kt
     │       ├── ActionCommandPalette.kt
     │       ├── ActionDialog.kt
     │       └── ActionBottomSheet.kt
@@ -183,12 +184,14 @@ core/actions/compose/
     │   │   ├── NavigationDrawerTemplate.kt
     │   │   ├── NavigationRailTemplate.kt
     │   └── templates/panels/
+    │       ├── ActionPanelTemplate.kt
     │       └── TaskProgressPanel.kt
     └── androidTest/kotlin/com/zerostudio/idea/actions/compose/
         ├── ActionListItemTest.kt
         ├── ActionDropdownMenuTest.kt
         ├── ActionMenuTemplateTest.kt
         ├── ActionIconContentRegistryTest.kt
+        ├── templates/panels/ActionPanelTemplateTest.kt
         ├── templates/panels/TaskProgressPanelTest.kt
         ├── host/
         │   └── ComposeActionHostTest.kt
@@ -1052,3 +1055,16 @@ CI diagnosis: Actions Core Validation #618 isolated Core JVM verification succee
 | Catalog tests / Compose README / Source Map / Roadmap / Material3 spec | 同步模板状态、文件地图、Material3 布局模式与宿主责任边界 | 修改；CI 待验证 |
 
 **模板目录：** 43 项，24 implemented / 19 planned。Drawer 模式（MODAL / DISMISSIBLE / PERMANENT）仍由 Host 的窗口尺寸策略决定；DrawerState、导航、选中状态恢复和点击后的关闭行为仍由 Host 拥有。Rail 只呈现 resolved NAVIGATION surface，继承祖先禁用状态。目录 TEST_SOURCE_PRESENT 不等同于 CI_VERIFIED 或设备 UI 验收。
+
+
+## 1.23 Action panel template（PR #632，2026-12-13）
+
+| 文件 | 职责 | 状态 |
+|---|---|---|
+| `compose/.../components/ActionPanel.kt` | Material3 面板容器：语义标题/副标题、可选 header slot、resolved TOOLBAR actions、body/footer slots；受控展开/关闭、主题色/shape/elevation/padding 覆盖 | 新增；当前 HEAD CI 待验证 |
+| `compose/.../templates/panels/ActionPanelTemplate.kt` | canonical `view.action.panel` 入口，保持模板参数显式并委托唯一 renderer | 新增；当前 HEAD CI 待验证 |
+| `compose/src/androidTest/.../templates/panels/ActionPanelTemplateTest.kt` | 覆盖 header/body/footer、Action dispatch、关闭意图、折叠后 body/footer 不组合及非 TOOLBAR action 过滤 | 新增；当前 HEAD CI 待验证 |
+| `catalog/ActionComponentCatalog.kt` / `ActionTemplateCatalog.kt` | 登记 `action.panel` 与 `view.action.panel` 的真实 source/test paths | 修改 |
+| Catalog tests / Compose README / Material3 spec / Source Map / Roadmap | 同步实现证据、模板职责与累计计数 | 修改；CI 待验证 |
+
+**模板目录：** 44 项，25 implemented / 19 planned。面板不拥有展开状态、导航、任务或业务 Action 状态；折叠时保留 header/toolbar，body/footer 不组合。动作快照和回调必须成对提供，ActionToolbar 仅投影 `TOOLBAR` surface 并向 Host 回传原始 resolved node。当前仅登记源码和 instrumentation source，尚未标记 CI_VERIFIED 或设备验收。
