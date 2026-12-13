@@ -56,6 +56,7 @@ flow-event-benchmark/
 │   └── ManagedSubscriptionLifecycleBenchmarkSupport.kt
 ├── src/test/kotlin/com/zerostudio/idea/flow/event/benchmark/
 │   ├── BackpressureLifecycleBenchmarkSupportTest.kt
+   ├── BackpressureLifecycleBenchmarkSupportStressTest.kt
 │   ├── MultiPartitionConcurrentPublishBenchmarkSupportTest.kt
 │   ├── PartitionLifecycleBenchmarkSupportTest.kt
 │   └── ManagedSubscriptionLifecycleBenchmarkSupportTest.kt
@@ -98,3 +99,8 @@ JMH plugin/version 从 Version Catalog 管理；普通 push 做 compile + fixtur
 - Core `InMemoryEventBusCallerCancellationCloseRaceTest.kt` verifies caller cancellation is not translated into CLOSED when bus close follows the cancellation request.
 
 The revised fixture and tests await exact-head CI. JMH remains unexecuted; this correction establishes deterministic scenario setup, not a performance result.
+
+
+## 7. Rendezvous backpressure fixture correction (2026-12-14)
+
+The lifecycle fixture now uses `BufferPolicy.Rendezvous` and a gated first handler. The next publisher suspends on the actual zero-extra-buffer SharedFlow contract. This removes the prior fill-until-full probe loop and assumptions about SharedFlow/channelFlow in-flight occupancy. The stress test repeats cancellation and close cycles 12 times each. The fixture correction awaits exact-head CI and does not constitute a JMH result.

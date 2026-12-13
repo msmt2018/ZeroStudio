@@ -82,3 +82,8 @@ The benchmark suite now covers concurrent publishers over both one shared partit
 ## Batch subscription lifecycle coverage
 
 `SubscriptionRegistry.registerAll` is intended for lifecycle owners that activate many subscriptions together, such as a plugin or Runtime Domain. The API validates every topic/scope topology before mutating registry state, then publishes one immutable routing snapshot. `SubscriptionRegistrationGroup.close` removes the entire group under one writer-lock acquisition and publishes one replacement snapshot. `SubscriptionRegistryBatchTest` verifies all-or-nothing validation, stable dispatch order, 1,024-entry visibility, and idempotent teardown. The JMH batch method reuses specifications prepared in trial setup and measures only registry registration/removal work. No speedup is claimed until the same environment's single-entry and batch-entry raw JMH results are compared.
+
+
+## Backpressure lifecycle fixture
+
+The close/cancellation fixture uses a zero-extra-buffer rendezvous partition. A gated first handler deterministically blocks the next publisher; release, close and caller-cancellation paths assert the expected delivery result and lease cleanup. Repeated lifecycle fixture tests are correctness checks only; no JMH result is claimed until the manual benchmark matrix uploads raw measurements and environment metadata.

@@ -232,3 +232,9 @@ These test sources remain unverified until exact-head CI completes. They do not 
 - `error/EventErrorHandlerTest.kt`: verifies exact failure-record delivery and propagation of reporter exceptions and cancellation.
 
 The three tests await exact-head CI. Flow Event Modules Verification #769 passed Core verification at the prior exact head; this does not establish these new tests pass.
+
+
+## 13. Caller cancellation versus bus-close race test
+
+- `internal/InMemoryEventBusCallerCancellationCloseRaceTest.kt` verifies that a caller-cancelled publisher remains cancelled when bus close follows the cancellation request, and that the scope publisher lease returns to zero.
+- This test has not yet passed exact-head CI.

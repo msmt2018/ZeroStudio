@@ -1,3 +1,5 @@
+> **Rendezvous backpressure fixture correction (2026-12-14, commit 0cdf2fcc)**: Replaced the scheduler-sensitive one-slot fill-until-full setup with a gated zero-extra-buffer rendezvous partition. Added a 12-cycle benchmark fixture cancellation/close stress test and a Core cancellation-vs-close precedence regression. The exact-head workflow is pending. This improves fixture determinism only; JMH remains skipped on ordinary PR runs and no throughput/latency result is claimed.
+
 > **Backpressure benchmark fixture stabilization (2026-12-14)**: Replaced the one-slot fill-until-full fixture with a zero-extra-buffer rendezvous fixture. The first handler is held by a completion gate; the next publisher must suspend on the real SharedFlow rendezvous contract. This removes scheduler-sensitive assumptions about the number of events residing across the SharedFlow buffer and channelFlow handoff. Setup/teardown is exception-safe for partially initialized jobs, and a 12-cycle cancellation/close regression test is added. A Core regression test asserts caller cancellation remains CancellationException when close follows the cancellation request. Awaiting exact-head CI; no JMH measurements or performance claims are made.
 
 > **Core error-boundary regression expansion (2026-12-14)**: Flow Event Modules Verification run #769 (49139400736, head 4e1c5cddb1e20553d72db24f89e7e0547819b104) passed its Core verification job. Three additional error-package tests cover payload-free failure context, stable exception identity/cause chaining, and callback/cancellation propagation. These three additions await exact-head CI. Editor Core and Flow Event validation run #1559 remains in progress as of this update.
@@ -388,7 +390,7 @@ Application
 
 包：`com.zerostudio.idea.flow.event.core`
 
-当前 main 生产源码状态（`[x]` 表示文件存在）。核对当前 main Core 子树共 45 个生产 Kotlin 文件、21 个测试 Kotlin 文件；本 PR 在该基线上新增 1 个测试文件，当前分支在本轮新增 5 个测试文件后应为 45 个生产文件、30 个测试文件。文件存在不等于代码审查、构建、测试或性能验收通过；当前 CI 验证状态见第 13 节。
+当前 main 生产源码状态（`[x]` 表示文件存在）。核对当前 main Core 子树共 45 个生产 Kotlin 文件、21 个测试 Kotlin 文件；本 PR 在该基线上新增 1 个测试文件，当前分支在本轮新增 5 个测试文件后应为 45 个生产文件、31 个测试文件。文件存在不等于代码审查、构建、测试或性能验收通过；当前 CI 验证状态见第 13 节。
 
 ```text
 api/
@@ -476,6 +478,7 @@ error/
   [ ] EventErrorHandlerTest.kt # callback exception and CancellationException propagation
   [ ] EventDeliveryExceptionTest.kt # stable event identity and original cause
   [ ] SubscriberFailureTest.kt # payload-free context construction and cancellation classification
+  [ ] InMemoryEventBusCallerCancellationCloseRaceTest.kt # caller cancellation precedence when close follows cancellation
 model/
   [x] EventIdentityTest.kt
   [x] EventMetadataTest.kt
@@ -698,7 +701,7 @@ src/main/kotlin/com/zerostudio/idea/flow/event/benchmark/
   [x] ScopedPartitionEventBusBenchmarkSupport.kt
       # 多层 EventScope 链；每个祖先独立订阅分区；每次发布等待所有 collector receipt
   [x] BackpressureLifecycleBenchmarkSupport.kt
-      # 每个 JMH invocation 创建独立 capacity=1 bus；阻塞首个 handler，持续 tryPublish 直到 BUFFER_FULL（覆盖 SharedFlow extra buffer 与下游 rendezvous hand-off），再启动 publisher 并用 PUBLISH_IN_PROGRESS 确认挂起
+      # 每个 JMH invocation 创建独立 BufferPolicy.Rendezvous；阻塞首个 handler 后启动第二个 publisher，以零 extra buffer 的 SharedFlow rendezvous 保证其挂起，再用 PUBLISH_IN_PROGRESS 确认 mutex 持有
       # 分别测量释放 handler 后 publisher 接纳完成、close 后 publisher 返回 CLOSED、caller cancellation 后 publisher 与 bus-owned emitter 终止；teardown 完整取消协程树
       # 恢复路径逐事件记录成功 admission 的 event ID，检查 collector receipt ID 集合完整且总 receipt 数与唯一 ID 数一致，以检测遗漏与重复
   [x] MultiPartitionConcurrentPublishBenchmarkSupport.kt
@@ -710,6 +713,8 @@ src/main/kotlin/com/zerostudio/idea/flow/event/benchmark/
 src/test/kotlin/com/zerostudio/idea/flow/event/benchmark/
   [x] BackpressureLifecycleBenchmarkSupportTest.kt
       # JUnit 回归验证慢消费者释放、bus close、caller cancellation 三条背压退出路径
+  [ ] BackpressureLifecycleBenchmarkSupportStressTest.kt
+      # 12 轮重复 cancellation/close，验证 fixture 无 lease 残留与跨轮状态污染
   [x] MultiPartitionConcurrentPublishBenchmarkSupportTest.kt
       # 并发 publisher 对每个祖先分区/collector 的事件 ID 完整性与无重复校验
   [x] PartitionLifecycleBenchmarkSupportTest.kt
