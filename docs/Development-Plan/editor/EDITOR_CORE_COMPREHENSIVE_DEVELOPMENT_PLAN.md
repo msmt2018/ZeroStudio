@@ -667,3 +667,20 @@ The effect is deliberately not a frame scheduler or preparation owner. Compose h
 Implemented production `EditorComposeFrameRequestQueue` and `EditorComposeFrameClockEffect` in `:editor-core:editor-presentation`. The bridge connects the pipeline's generation callback to the Compose frame clock without an Android View/Choreographer dependency. Requests are thread-safe and conflated; dispatch is at `withFrameNanos`, queue capacity is bounded to one, consumer close is handled without leaking a closed-channel exception, and callback exceptions are reported while the consumer remains usable. Coroutine cancellation is preserved. The callback is not a suspendable preparation location: snapshot/layout work must be handed to the host's preparation coroutine, while frame-thread confined rendering stays bounded.
 
 Added Compose instrumentation source covering frame-clock dispatch, latest-generation conflation, queue closure and callback-failure recovery. Source presence is not test execution evidence; exact-head CI and device execution remain pending. The source-map entry is §20.13.
+
+
+### 18.18 Production decoration data pipeline — 2026-12-13
+
+Implemented the five planned decoration pipeline owners in `:editor-core:editor-presentation`:
+
+- `DecorationStore` keeps immutable provider snapshots per source, rejects stale document versions and non-increasing source generations, applies complete full-document publications atomically, and replaces only the requested range for complete range-scoped publications. Incomplete range results are ignored so a provider refresh cannot blank previously rendered diagnostics/search results. Source count and aggregate decoration count are bounded.
+- `DecorationRangeTransformer` accepts an explicit, contiguous old/new edit-range mapping in canonical UTF-8 byte coordinates. It shifts annotations after edits, invalidates annotations whose text was touched, and defines insertion affinity: insertions at a decoration start move it after inserted bytes; insertions at its end do not expand it. It deliberately does not derive edit deltas from `EditResult.changedRanges`, which contains post-commit ranges only.
+- `DecorationMerger` provides deterministic start/priority/end/kind/source/id ordering and coalesces overlapping or adjacent invalidation ranges. Provider-local IDs remain namespaced by source.
+- `VisibleDecorationQuery` selects only decorations intersecting the requested half-open visible byte range and enforces a result limit. It does not perform pixel mapping or read document text.
+- `DecorationInvalidationCoordinator` advances the store through one contiguous committed edit batch, retains and rebases unaffected decorations, drops touched decorations, and returns post-commit dirty ranges plus the provider sources that must refresh.
+
+JVM test source: `DecorationPipelineTest` covers partial source replacement, provider isolation, stale document/source generations, incomplete-result retention, Long byte-range transformation, insertion boundary affinity, touched-range invalidation, visible half-open queries, result budgets and range coalescing.
+
+Integration boundary: the coordinator requires exact old/new edit-range pairs from an authoritative transaction receipt. The current public `EditResult.changedRanges` alone is not sufficient to synthesize those pairs. The returned dirty byte ranges are ready for the existing layout invalidation pipeline but are not yet pixel rectangles; the host remains responsible for connecting provider publications and decoration snapshots to frame assembly.
+
+Status: five production SOURCE files and one JVM TEST SOURCE file are committed on the existing renderer/Flow Event PR branch. Exact-head Gradle build and test execution, Android instrumentation, provider integration, and device/performance verification remain separate gates; no pass is inferred from source presence.
