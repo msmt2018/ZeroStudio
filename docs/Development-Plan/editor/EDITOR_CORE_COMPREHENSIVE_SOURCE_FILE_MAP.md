@@ -979,3 +979,21 @@ This wires the coarse post-commit document-change fact. It does **not** yet publ
 
 - `EditorDomainEvent.DocumentChanged` now defensively snapshots and sorts changed ranges and rejects overlaps, preventing a mutable producer list from changing an already-published event.
 - `EditorMinimapSampleCache.reset` now rejects document-version regression and rejects two different line extents for one version. Its tests cover both cases.
+
+
+
+### 20.6 Scoped file-event publication gateway
+
+| File | Status | Responsibility / contract |
+|---|---|---|
+| `event/EditorFileEventPublisher.kt` | NEW / SOURCE | Routes authoritative `EditorFileEvent` facts through the existing `EditorEventHub` to either a workspace scope or one opaque file scope. Exposes suspending backpressure-aware and non-blocking `tryPublish` entry points and returns the original `DeliveryResult`; it does not observe filesystems or synthesize events from UI requests. |
+| `event/EditorFileEventPublicationTest.kt` | UPDATED / TEST SOURCE | Exercises workspace-scoped resource and operation publication through the new gateway, including both `tryPublish` and suspending publish paths. |
+
+The storage provider, workspace watcher or completed file-operation owner remains responsible for constructing the event only after the real outcome is known. Workspace and file subscriptions are deliberately isolated; a caller must choose the scope that owns the authoritative event. No file bytes, descriptors, Android Context or raw URI-derived scope token are retained.
+
+### 20.7 Renderer retry after frame-build failure
+
+- `rendering/EditorRenderFramePipeline.kt` | UPDATED / SOURCE | If a frame builder throws after the scheduler has consumed its invalidation, the pipeline re-arms one invalidation for the still-current session before propagating the original failure. If retry scheduling also fails, that failure is attached as suppressed; a replaced/detached session is never re-armed.
+- `rendering/EditorRenderFramePipelineTest.kt` | UPDATED / TEST SOURCE | Verifies the failed frame is not published, the dirty work is re-requested with a newer generation, the subsequent frame publishes successfully, and no duplicate pending work remains.
+
+The pipeline intentionally does not spin when a builder returns `null` without reporting deferred work: a producer that is temporarily unable to assemble a frame must wait for a concrete later invalidation/readiness signal.
