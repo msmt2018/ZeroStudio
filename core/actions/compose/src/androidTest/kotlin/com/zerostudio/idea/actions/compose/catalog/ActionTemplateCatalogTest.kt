@@ -23,6 +23,11 @@ class ActionTemplateCatalogTest {
         assertNotNull(catalog.find(ActionTemplateId("menu.dropdown.radio")))
         assertNotNull(catalog.find(ActionTemplateId("menu.context.fileTree")))
         assertNotNull(catalog.find(ActionTemplateId("menu.navigation.drawer")))
+        val navigationTabs = catalog.find(ActionTemplateId("menu.navigation.tabs"))!!
+        assertEquals(ActionTemplateStatus.IMPLEMENTED, navigationTabs.status)
+        assertTrue(navigationTabs.sourcePaths.any { it.endsWith("/ActionNavigationTabs.kt") })
+        assertTrue(navigationTabs.sourcePaths.any { it.endsWith("/NavigationTabsTemplate.kt") })
+        assertTrue(navigationTabs.testPaths.single().endsWith("/ActionNavigationTabsTest.kt"))
         assertNotNull(catalog.find(ActionTemplateId("view.settings.detail")))
         assertNotNull(catalog.find(ActionTemplateId("menu.toolbar.overflow")))
         assertEquals(ActionTemplateStatus.IMPLEMENTED, catalog.find(ActionTemplateId("menu.toolbar.overflow"))?.status)
@@ -48,10 +53,10 @@ class ActionTemplateCatalogTest {
     fun standardCatalogDoesNotClaimUnimplementedTemplatesAreAvailable() {
         val catalog = ActionTemplateCatalog.standard()
 
-        assertEquals(22, catalog.withStatus(ActionTemplateStatus.PLANNED).size)
-        assertEquals(14, catalog.withStatus(ActionTemplateStatus.IMPLEMENTED).size)
-        assertEquals(22, catalog.withValidation(ActionTemplateValidation.NOT_COVERED).size)
-        assertEquals(14, catalog.withValidation(ActionTemplateValidation.TEST_SOURCE_PRESENT).size)
+        assertEquals(21, catalog.withStatus(ActionTemplateStatus.PLANNED).size)
+        assertEquals(15, catalog.withStatus(ActionTemplateStatus.IMPLEMENTED).size)
+        assertEquals(21, catalog.withValidation(ActionTemplateValidation.NOT_COVERED).size)
+        assertEquals(15, catalog.withValidation(ActionTemplateValidation.TEST_SOURCE_PRESENT).size)
         assertTrue(catalog.withStatus(ActionTemplateStatus.IMPLEMENTED).all {
             it.sourcePaths.isNotEmpty() && it.testPaths.size == 1
         })
