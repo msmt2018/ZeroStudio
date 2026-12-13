@@ -2,6 +2,7 @@ package com.zerostudio.idea.flow.event.android.lifecycle
 
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.flowWithLifecycle
+import com.zerostudio.idea.flow.event.android.requireValidMinActiveState
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -15,8 +16,6 @@ public fun <T> Flow<T>.flowWhileAtLeast(
   lifecycle: Lifecycle,
   minActiveState: Lifecycle.State = Lifecycle.State.STARTED,
 ): Flow<T> {
-  require(minActiveState != Lifecycle.State.DESTROYED) {
-    "DESTROYED is not a valid minimum active state"
-  }
+  minActiveState.requireValidMinActiveState()
   return flowWithLifecycle(lifecycle, minActiveState)
 }
