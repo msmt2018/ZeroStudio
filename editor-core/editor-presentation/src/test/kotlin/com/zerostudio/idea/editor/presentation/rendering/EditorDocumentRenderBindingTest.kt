@@ -78,6 +78,27 @@ class EditorDocumentRenderBindingTest {
   }
 
   @Test
+  fun bindingAfterAnUnobservedCommitInvalidatesAnOlderRetainedFrame() {
+    val document = FakeDocument()
+    val requests = mutableListOf<Long>()
+    val pipeline = EditorRenderFramePipeline(
+      requestFrame = { generation -> requests.add(generation) },
+    )
+    val session = pipeline.attach(document.id)
+    renderInitialFrame(pipeline, session)
+    requests.clear()
+
+    // The document listener is not installed yet, so this commit is represented only
+    // by the version baseline read when the binding starts.
+    document.emit(2L)
+    val binding = EditorDocumentRenderBinding.bind(document.editorDocument, pipeline, session)
+
+    assertEquals(DocumentVersion(2L), binding.observedVersion)
+    assertEquals("A retained frame behind the captured document version must be invalidated", 1, requests.size)
+    binding.close()
+  }
+
+  @Test
   fun changesFromAnotherDocumentAreReportedWithoutInvalidating() {
     val document = FakeDocument()
     val requests = mutableListOf<Long>()
