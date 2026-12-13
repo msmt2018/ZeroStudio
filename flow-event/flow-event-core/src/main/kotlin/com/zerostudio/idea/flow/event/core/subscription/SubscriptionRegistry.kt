@@ -296,14 +296,65 @@ public class SubscriptionRegistry<T : Any> {
     true
   }
 
-  /** Removes a batch under one writer-lock acquisition and publishes one routing snapshot. */
+  /**
+   * Removes a batch with one pass over each affected bucket and publishes one routing snapshot.
+   *
+   * Filtering each bucket once is important: repeatedly removing individual IDs from the same
+   * ArrayList would turn a large batch close into quadratic work.
+   */
   private fun removeAll(ids: List<Long>) {
     synchronized(writerLock) {
-      var changed = false
+      if (ids.isEmpty()) return@synchronized
+
+      val removedIds = HashSet<Long>(ids.size)
+      val removed = ArrayList<Registration<T>>(ids.size)
+      val affectedBuckets = HashSet<RegistrationBucketKey>()
+      val affectedTopics = HashSet<String>()
+
       for (id in ids) {
-        if (removeRegistrationLocked(id)) changed = true
+        val registration = registrations.remove(id) ?: continue
+        removedIds += id
+        removed += registration
+        affectedBuckets += RegistrationBucketKey(
+          registration.topicId,
+          registration.scopeId,
+          registration.mode,
+        )
+        affectedTopics += registration.topicId
       }
-      if (changed) publishSnapshot()
+      if (removed.isEmpty()) return@synchronized
+
+      // Release topology references for every removed registration.
+      for (registration in removed) {
+        val topicTopology = mutableTopologies[registration.topicId]
+        for (entry in registration.topology) {
+          val topology = topicTopology?.get(entry.id) ?: continue
+          topology.referenceCount--
+          check(topology.referenceCount >= 0) { "Scope topology reference count underflow" }
+          if (topology.referenceCount == 0) topicTopology.remove(entry.id)
+        }
+      }
+
+      // Each exact/descendant bucket is compacted at most once for this batch.
+      for (key in affectedBuckets) {
+        val topicBuckets = mutableTopics[key.topicId] ?: continue
+        val bucket = topicBuckets[key.scopeId] ?: continue
+        when (key.mode) {
+          EventScopeMatcher.Mode.EXACT ->
+            bucket.exact.removeAll { it.id in removedIds }
+          EventScopeMatcher.Mode.SELF_AND_DESCENDANTS ->
+            bucket.descendants.removeAll { it.id in removedIds }
+        }
+        if (bucket.isEmpty) topicBuckets.remove(key.scopeId)
+        if (topicBuckets.isEmpty()) mutableTopics.remove(key.topicId)
+      }
+
+      for (topicId in affectedTopics) {
+        if (mutableTopologies[topicId]?.isEmpty() == true) {
+          mutableTopologies.remove(topicId)
+        }
+      }
+      publishSnapshot()
     }
   }
 
@@ -394,6 +445,12 @@ public class SubscriptionRegistry<T : Any> {
 
   private fun EventScope.toTopologyEntry(): ScopeTopologyEntry =
     ScopeTopologyEntry(id, type, parent?.id)
+
+  private data class RegistrationBucketKey(
+    val topicId: String,
+    val scopeId: ScopeId,
+    val mode: EventScopeMatcher.Mode,
+  )
 
   private data class PreparedRegistration<T : Any>(
     val specification: SubscriptionSpec<T>,
