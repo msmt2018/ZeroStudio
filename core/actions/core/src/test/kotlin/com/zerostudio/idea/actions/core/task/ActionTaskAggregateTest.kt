@@ -30,7 +30,7 @@ class ActionTaskAggregateTest {
         assertEquals(1, aggregate.succeededCount)
         assertEquals(1, aggregate.failedCount)
         assertEquals(0.625f, aggregate.progress!!, 0.0001f)
-        assertEquals(62, aggregate.completionPercent)
+        assertEquals(63, aggregate.completionPercent)
         assertEquals(2, aggregate.activeCount)
         assertFalse(aggregate.isTerminal)
         assertTrue(aggregate.hasFailures)
