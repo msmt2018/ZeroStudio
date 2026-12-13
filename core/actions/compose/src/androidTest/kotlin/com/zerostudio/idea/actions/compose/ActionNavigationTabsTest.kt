@@ -4,6 +4,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.zerostudio.idea.actions.compose.components.ActionNavigationTabs
@@ -45,10 +46,10 @@ class ActionNavigationTabsTest {
             }
         }
 
-        composeRule.onNodeWithText("Dashboard").assertIsSelected()
-        composeRule.onNodeWithText("Settings").performClick()
-        composeRule.onNodeWithText("Toolbar").assertDoesNotExist()
-        composeRule.onNodeWithText("Hidden").assertDoesNotExist()
+        composeRule.onAllNodesWithText("Dashboard").assertIsSelected()
+        composeRule.onAllNodesWithText("Settings").performClick()
+        composeRule.onAllNodesWithText("Toolbar").assertCountEquals(0)
+        composeRule.onAllNodesWithText("Hidden").assertCountEquals(0)
         composeRule.runOnIdle { assertEquals("navigation.settings", invoked) }
     }
 
@@ -68,9 +69,9 @@ class ActionNavigationTabsTest {
             }
         }
 
-        composeRule.onNodeWithText("Selected").assertIsSelected()
-        composeRule.onNodeWithText("First").assertExists()
-        composeRule.onNodeWithText("Last").assertExists()
+        composeRule.onAllNodesWithText("Selected").assertIsSelected()
+        composeRule.onAllNodesWithText("First").assertExists()
+        composeRule.onAllNodesWithText("Last").assertExists()
     }
 
     @Test
@@ -92,9 +93,9 @@ class ActionNavigationTabsTest {
             }
         }
 
-        composeRule.onNodeWithText("Selected").assertIsSelected()
-        composeRule.onNodeWithText("More destinations").performClick()
-        composeRule.onNodeWithText("Last").performClick()
+        composeRule.onAllNodesWithText("Selected").assertIsSelected()
+        composeRule.onAllNodesWithText("More destinations").performClick()
+        composeRule.onAllNodesWithText("Last").performClick()
         composeRule.runOnIdle { assertEquals("navigation.last", invoked) }
     }
 
@@ -121,8 +122,8 @@ class ActionNavigationTabsTest {
             }
         }
 
-        composeRule.onNodeWithText("More").performClick()
-        composeRule.onNodeWithText("Restricted").assertIsNotEnabled().performClick()
+        composeRule.onAllNodesWithText("More").performClick()
+        composeRule.onAllNodesWithText("Restricted").assertIsNotEnabled().performClick()
         composeRule.runOnIdle { assertEquals(false, invoked) }
     }
 
