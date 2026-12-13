@@ -1132,7 +1132,7 @@ CI diagnosis: Actions Core Validation #618 isolated Core JVM verification succee
 | Catalog instrumentation tests | Assert the component/template source and test ownership and updated totals | Updated |
 | Compose README / Material3 specification / Roadmap | Record host ownership, projection semantics and implementation evidence | Updated |
 
-**Current catalog accounting:** 48 templates total; 31 implemented / 16 planned. `TEST_SOURCE_PRESENT` means production and instrumentation source paths are registered; it does not mean CI compilation, device execution, accessibility or visual verification has passed.
+**Current catalog accounting:** 47 templates total; 31 implemented / 16 planned. `TEST_SOURCE_PRESENT` means production and instrumentation source paths are registered; it does not mean CI compilation, device execution, accessibility or visual verification has passed.
 
 **Selection contract:** Selection is host-controlled. Select-visible and invert-visible preserve selected IDs not present in the current projection; clear-selection clears the full selected-ID set. The optional `selectionActions` slot receives the selected count so the host can render the canonical Action toolbar and route commands through ActionDispatcher. The renderer does not execute batch work or infer transaction semantics.
 
