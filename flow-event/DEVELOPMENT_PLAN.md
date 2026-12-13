@@ -1004,3 +1004,10 @@ Core 包含 `api`、`model`、`scope`、`stream`、`delivery`、`dispatch`、`su
   - Production benchmark support：`MultiPartitionConcurrentPublishBenchmarkSupport.kt`
   - JMH entry point：`MultiPartitionConcurrentPublishEventBusBenchmark.java`
   - Deterministic integrity test：`MultiPartitionConcurrentPublishBenchmarkSupportTest.kt`
+
+## Follow-up — deterministic benchmark backpressure fixture (2026-12-13)
+
+- Latest branch head before this correction: `f343542bd06da9a15af62a3503d6fba7e40f0e92`. Flow Event Modules Verification run `49052048083` failed only in `:flow-event:flow-event-benchmark:test`: `BackpressureLifecycleBenchmarkSupportTest.closingSaturatedBusUnblocksPublisherWithClosedResult` and `callerCancellationTerminatesSuspendedPublisherAndEmitter` both threw `IllegalStateException` during fixture setup. Core production/test compilation and the preceding module tasks completed; this run is not a green module verification.
+- Root cause isolation: both failing cases share the same fixture setup path, which used a one-shot `tryPublish` probe and assumed the partition publish mutex would already be observable as `PUBLISH_IN_PROGRESS` immediately after starting the publisher. That assertion was not sufficiently robust against the asynchronous collector/dispatcher scheduling boundary.
+- Updated `BackpressureLifecycleBenchmarkSupport.setUp()` to use a bounded, timeout-protected probe loop. It distinguishes accepted probe events, `BUFFER_FULL`, and `PUBLISH_IN_PROGRESS`; every accepted probe is counted in the expected receipt total, and unexpected delivery results fail with an explicit diagnostic. The fixture additionally verifies that the publisher remains active and its result is still pending once contention is observed.
+- This changes benchmark fixture synchronization only; it does not weaken the production bus contract or infer delivery from a timing sleep. Re-run the exact branch head before accepting the correction. No benchmark performance measurements or P1 performance acceptance are claimed.
