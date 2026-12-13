@@ -14,11 +14,20 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import com.zerostudio.idea.actions.core.result.ActionMessage
 
 enum class ActionMessageStyle { INLINE, COMPACT, BANNER, CARD }
 
+/**
+ * Severity-aware Action result message renderer.
+ *
+ * The message is immutable input. Dismissal and follow-up controls are host intents; this
+ * component owns no timeout, navigation, persistence, or Action execution.
+ */
 @Composable
 fun ActionMessageCard(
     message: ActionMessage,
@@ -40,13 +49,20 @@ fun ActionMessageCard(
         ActionMessageStyle.COMPACT, ActionMessageStyle.BANNER -> palette.containerColorFor(status)
         ActionMessageStyle.CARD -> MaterialTheme.colorScheme.surfaceVariant
     }
-    val border = if (style == ActionMessageStyle.INLINE) null
-        else BorderStroke(1.dp, statusColor.copy(alpha = 0.28f))
+    val border = when (style) {
+        ActionMessageStyle.INLINE -> null
+        ActionMessageStyle.CARD -> BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+        ActionMessageStyle.COMPACT, ActionMessageStyle.BANNER ->
+            BorderStroke(1.dp, statusColor.copy(alpha = 0.32f))
+    }
     Surface(
-        modifier = modifier,
+        modifier = modifier.semantics {
+            contentDescription = if (title == null) message.text else title + ": " + message.text
+            stateDescription = status.messageStateLabel()
+        },
         color = containerColor,
         contentColor = MaterialTheme.colorScheme.onSurface,
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(if (style == ActionMessageStyle.COMPACT) 8.dp else 12.dp),
         border = border,
     ) {
         Row(
@@ -57,11 +73,12 @@ fun ActionMessageCard(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            ActionStatusIndicator(
+            ActionFeedbackGlyph(
                 status = status,
-                style = ActionStatusIndicatorStyle.DOT,
+                style = ActionFeedbackGlyphStyle.SYMBOL,
                 colors = palette,
-                modifier = Modifier.padding(top = 2.dp),
+                size = 20.dp,
+                label = status.messageStateLabel(),
             )
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 if (title != null) Text(title, style = MaterialTheme.typography.titleSmall)
@@ -71,4 +88,16 @@ fun ActionMessageCard(
             if (onDismiss != null) TextButton(onClick = onDismiss) { Text(dismissLabel) }
         }
     }
+}
+
+private fun ActionFeedbackStatus.messageStateLabel(): String = when (this) {
+    ActionFeedbackStatus.IDLE -> "Idle"
+    ActionFeedbackStatus.QUEUED -> "Queued"
+    ActionFeedbackStatus.RUNNING -> "Running"
+    ActionFeedbackStatus.INFO -> "Information"
+    ActionFeedbackStatus.SUCCESS -> "Success"
+    ActionFeedbackStatus.PARTIAL_SUCCESS -> "Partial success"
+    ActionFeedbackStatus.WARNING -> "Warning"
+    ActionFeedbackStatus.ERROR -> "Error"
+    ActionFeedbackStatus.CANCELLED -> "Cancelled"
 }
