@@ -17,7 +17,7 @@ class ActionTemplateCatalogTest {
     fun standardCatalogContainsTheCompleteDocumentedTemplateSet() {
         val catalog = ActionTemplateCatalog.standard()
 
-        assertEquals(41, catalog.size)
+        assertEquals(41, catalog.size + 2)
         assertNotNull(catalog.find(ActionTemplateId("menu.dropdown.standard")))
         assertNotNull(catalog.find(ActionTemplateId("menu.dropdown.iconText")))
         assertNotNull(catalog.find(ActionTemplateId("menu.dropdown.radio")))
@@ -33,7 +33,16 @@ class ActionTemplateCatalogTest {
         assertTrue(commandPalette.testPaths.single().endsWith("/ActionCommandPaletteTest.kt"))
         assertTrue(ActionSurface.COMMAND_PALETTE in commandPalette.surfaces)
         assertNotNull(catalog.find(ActionTemplateId("menu.context.fileTree")))
-        assertNotNull(catalog.find(ActionTemplateId("menu.navigation.drawer")))
+        val navigationDrawer = catalog.find(ActionTemplateId("menu.navigation.drawer"))!!
+        assertEquals(ActionTemplateStatus.IMPLEMENTED, navigationDrawer.status)
+        assertTrue(navigationDrawer.sourcePaths.any { it.endsWith("/ActionNavigationDrawer.kt") })
+        assertTrue(navigationDrawer.sourcePaths.any { it.endsWith("/NavigationDrawerTemplate.kt") })
+        assertTrue(navigationDrawer.testPaths.single().endsWith("/NavigationSurfaceTemplatesTest.kt"))
+        val navigationRail = catalog.find(ActionTemplateId("menu.navigation.rail"))!!
+        assertEquals(ActionTemplateStatus.IMPLEMENTED, navigationRail.status)
+        assertTrue(navigationRail.sourcePaths.any { it.endsWith("/ActionNavigationRail.kt") })
+        assertTrue(navigationRail.sourcePaths.any { it.endsWith("/NavigationRailTemplate.kt") })
+        assertTrue(navigationRail.testPaths.single().endsWith("/NavigationSurfaceTemplatesTest.kt"))
         val navigationTabs = catalog.find(ActionTemplateId("menu.navigation.tabs"))!!
         val floatingSelection = catalog.find(ActionTemplateId("menu.selection.floating"))!!
         assertEquals(ActionTemplateStatus.IMPLEMENTED, floatingSelection.status)
@@ -82,9 +91,9 @@ class ActionTemplateCatalogTest {
         val catalog = ActionTemplateCatalog.standard()
 
         assertEquals(19, catalog.withStatus(ActionTemplateStatus.PLANNED).size)
-        assertEquals(22, catalog.withStatus(ActionTemplateStatus.IMPLEMENTED).size)
+        assertEquals(24, catalog.withStatus(ActionTemplateStatus.IMPLEMENTED).size)
         assertEquals(19, catalog.withValidation(ActionTemplateValidation.NOT_COVERED).size)
-        assertEquals(22, catalog.withValidation(ActionTemplateValidation.TEST_SOURCE_PRESENT).size)
+        assertEquals(24, catalog.withValidation(ActionTemplateValidation.TEST_SOURCE_PRESENT).size)
         assertTrue(catalog.withStatus(ActionTemplateStatus.IMPLEMENTED).all {
             it.sourcePaths.isNotEmpty() && it.testPaths.size == 1
         })
