@@ -532,20 +532,49 @@ collaboration/
 
 ### 7.3 flow-event-android
 
+Gradle project: :flow-event:flow-event-android (Android Library). Package root:
+com.zerostudio.idea.flow.event.android. This adapter depends on Core and AndroidX lifecycle;
+it must not create another event bus or retain Activity/Fragment/View/Context in event payloads.
+
 ```text
+[x] LifecycleEventStream.kt              # cold Lifecycle callback Flow; observer removed on cancellation
+[x] LifecycleEventSubscription.kt        # repeatOnLifecycle-managed Flow Event subscription
 lifecycle/
-  LifecycleEventCollector.kt  LifecycleSubscription.kt
-  LifecycleScopeProvider.kt  LifecycleFlowExtensions.kt
+  [x] LifecycleEventCollector.kt         # lifecycle-gated suspend Flow collection
+  [x] LifecycleSubscription.kt           # idempotent cancel / cancelAndJoin handle
+  [x] LifecycleScopeProvider.kt          # LifecycleOwner-bound scope and repeat helper
+  [x] LifecycleFlowExtensions.kt         # flowWithLifecycle boundary; no replay promise
 compose/
-  CollectEventAsState.kt  CollectEventWithLifecycle.kt
-  EventEffect.kt
+  [x] CollectEventAsState.kt             # collectAsStateWithLifecycle projection
+  [x] CollectEventWithLifecycle.kt       # composition + lifecycle scoped collector
+  [x] EventEffect.kt                     # typed EventSubscriber topic effect
 dispatcher/
-  AndroidEventDispatchers.kt  MainThreadEventDispatcher.kt
+  [x] AndroidEventDispatchers.kt         # Main/Main.immediate/IO/Default
+  [x] MainThreadEventDispatcher.kt       # EventDispatcher implementation on Main.immediate
 callback/
-  CallbackFlowAdapter.kt  ListenerRegistration.kt
+  [x] CallbackFlowAdapter.kt             # bounded callback bridge; overflow fails, never silently drops
+  [x] ListenerRegistration.kt            # thread-safe idempotent listener teardown
 util/
-  ActivityEventExtensions.kt  FragmentEventExtensions.kt
+  [x] ActivityEventExtensions.kt         # ComponentActivity lifecycle subscription
+  [x] FragmentEventExtensions.kt         # Fragment + viewLifecycleOwner subscriptions
 ```
+
+Tests:
+```text
+[x] LifecycleEventStreamTest.kt
+[x] callback/CallbackFlowAdapterTest.kt
+[x] dispatcher/MainThreadEventDispatcherTest.kt
+[x] lifecycle/LifecycleSubscriptionTest.kt
+```
+
+The callback bridge is deliberately bounded. Callback sources cannot suspend, so a full buffer closes
+the stream with CallbackFlowOverflowException rather than silently losing ordered events or growing
+an unbounded queue. Listener teardown is idempotent and owned by awaitClose. Main-thread dispatch
+controls thread affinity only; it does not claim event ordering or processing acknowledgement.
+
+Compose adapters depend on AndroidX Lifecycle Compose and Compose Runtime. Activity/Fragment helpers
+use their corresponding lifecycle scopes; view-bound Fragment work must use
+subscribeWhileFragmentViewAtLeast, not the Fragment's longer-lived lifecycle.
 
 ### 7.4 flow-event-editor
 
