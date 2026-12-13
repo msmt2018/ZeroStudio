@@ -90,6 +90,10 @@ class ActionTemplateCatalogTest {
         assertTrue(notificationCenter.sourcePaths.any { it.endsWith("/NotificationCenterTemplate.kt") })
         assertTrue(notificationCenter.testPaths.single().endsWith("/NotificationCenterTemplateTest.kt"))
         assertTrue(notificationCenter.description.contains("unread count"))
+        assertEquals(1.0, notificationCenter.parameters.single { it.name == "maxVisibleItems" }.minimum)
+        assertEquals(100.0, notificationCenter.parameters.single { it.name == "maxVisibleItems" }.maximum)
+        assertEquals(1.0, notificationCenter.parameters.single { it.name == "maxHeight" }.minimum)
+        assertEquals(4096.0, notificationCenter.parameters.single { it.name == "maxHeight" }.maximum)
         assertNotNull(catalog.find(ActionTemplateId("view.state.status")))
         val emptyError = catalog.find(ActionTemplateId("view.empty.error"))!!
         assertEquals(ActionTemplateStatus.IMPLEMENTED, emptyError.status)
