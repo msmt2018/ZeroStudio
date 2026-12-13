@@ -5,13 +5,16 @@ import androidx.compose.material3.Text
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.zerostudio.idea.actions.compose.components.ActionCommandDetailItem
 import com.zerostudio.idea.actions.compose.components.ActionCommandDetailSection
 import com.zerostudio.idea.actions.compose.components.ActionCommandExecutionPresentation
 import com.zerostudio.idea.actions.compose.components.ActionFeedbackStatus
+import com.zerostudio.idea.actions.compose.components.validateActionCommandDetailSections
 import com.zerostudio.idea.actions.compose.components.ActionProgressStyle
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
@@ -82,7 +85,7 @@ class CommandDetailsTemplateTest {
         composeRule.onNodeWithText("Building").assertIsDisplayed()
         composeRule.onNodeWithText("42%").assertIsDisplayed()
         composeRule.onNodeWithText("Compiling Kotlin sources").assertIsDisplayed()
-        composeRule.onNodeWithText("Run").assertDoesNotExist()
+        composeRule.onAllNodesWithText("Run").assertCountEquals(0)
         composeRule.onNodeWithText("Cancel").assertIsEnabled().performClick()
         composeRule.runOnIdle { assertEquals(1, cancelCalls) }
     }
@@ -108,7 +111,7 @@ class CommandDetailsTemplateTest {
         }
         composeRule.onNodeWithText("Access token").assertIsDisplayed()
         composeRule.onNodeWithText("••••••••").assertIsDisplayed()
-        composeRule.onNodeWithText("secret-value").assertDoesNotExist()
+        composeRule.onAllNodesWithText("secret-value").assertCountEquals(0)
     }
 
     @Test
@@ -167,7 +170,7 @@ class CommandDetailsTemplateTest {
     }
 
     @Test
-    fun duplicateSectionAndItemIdsAreRejected() {
+    fun duplicateSectionAndItemIdsAreRejectedBeforeComposition() {
         assertThrows(IllegalArgumentException::class.java) {
             ActionCommandDetailSection(
                 "same",
@@ -179,13 +182,11 @@ class CommandDetailsTemplateTest {
             )
         }
         assertThrows(IllegalArgumentException::class.java) {
-            ActionCommandDetails(
-                title = "Invalid",
-                sections = listOf(
+            validateActionCommandDetailSections(
+                listOf(
                     ActionCommandDetailSection("a", "A", listOf(ActionCommandDetailItem("x", "X", "1"))),
                     ActionCommandDetailSection("b", "B", listOf(ActionCommandDetailItem("x", "X2", "2"))),
                 ),
-                execution = ActionCommandExecutionPresentation(canRun = false),
             )
         }
     }
