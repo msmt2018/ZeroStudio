@@ -109,6 +109,27 @@ class ActionAuxiliaryComponentsTest {
     }
 
     @Test
+    fun enabledSubmenuItemEmitsOpenIntentExactlyOnce() {
+        var opens = 0
+        val submenu = ResolvedActionTreeNode.Submenu(
+            id = ActionNodeId("project.file.operations"),
+            title = "File operations",
+            enabled = true,
+            children = listOf(actionNode("file.rename", "Rename", ActionState())),
+            order = 0,
+        )
+
+        composeRule.setContent {
+            MaterialTheme {
+                ActionSubmenuItem(node = submenu, onOpen = { opens++ })
+            }
+        }
+
+        composeRule.onNodeWithText("File operations").assertIsEnabled().performClick()
+        composeRule.runOnIdle { assertEquals(1, opens) }
+    }
+
+    @Test
     fun submenuItemPropagatesAncestorDisabledStateAndReturnsOpenIntent() {
         var opens = 0
         val submenu = ResolvedActionTreeNode.Submenu(
