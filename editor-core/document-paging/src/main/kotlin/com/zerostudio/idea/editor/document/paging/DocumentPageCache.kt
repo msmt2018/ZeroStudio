@@ -38,8 +38,8 @@ class DocumentPageCache(
     val old = entries[page.descriptor.pageIndex]
     if (old != null && old.pins > 0 && old.page != page) return PageCacheAdmission.REJECTED_PINNED_BUDGET
     val oldBytes = old?.page?.residentBytes ?: 0L
-    val targetBytes = residentBytes - oldBytes
-    while (!budget.admits(targetBytes, page.residentBytes)) {
+    var projectedResidentBytes = residentBytes - oldBytes
+    while (!budget.admits(projectedResidentBytes, page.residentBytes)) {
       val candidates = entries.asSequence()
         .filter { it.key != page.descriptor.pageIndex }
         .map { (index, entry) ->
@@ -49,6 +49,7 @@ class DocumentPageCache(
         ?: return PageCacheAdmission.REJECTED_PINNED_BUDGET
       val removed = entries.remove(candidate) ?: continue
       residentBytes -= removed.page.residentBytes
+      projectedResidentBytes -= removed.page.residentBytes
     }
     if (old != null) {
       entries.remove(page.descriptor.pageIndex)
