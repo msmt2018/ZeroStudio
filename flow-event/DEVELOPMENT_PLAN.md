@@ -692,6 +692,8 @@ src/test/kotlin/com/zerostudio/idea/flow/event/benchmark/
       # JUnit 在 1/32/128 个稳定分区规模下重复生命周期 churn 并验证每轮资源计数回到基线
   [x] ManagedSubscriptionLifecycleBenchmarkSupportTest.kt
       # JUnit 在 1/8/32/128 个稳定 collector 下重复 managed subscription 创建/取消并验证 teardown 幂等
+  [x] ManagedSubscriptionLifecycleBenchmarkSupportTest.kt
+      # JUnit 在 1/8/32/128 个稳定 collector 下重复 managed subscription 创建/取消并验证 teardown 幂等
 build.gradle.kts
   [x] Kotlin/JVM + 独立 JMH 运行入口（jmh task）；不进入普通 APK runtime
 ```
@@ -846,7 +848,7 @@ include(
 | 阶段 | 当前状态 | 证据与边界 |
 |---|---|---|
 | P0 — 旧事件系统审计 | **进行中，未关闭** | GitHub 索引仍命中旧 EventBus 生产者、订阅者和注册入口；`:core/app`、`:core/common`、`:editor/impl` 仍有旧模块依赖，`AppEventsIndex` 仍由 app 的 kapt 配置生成。缺本地 exhaustive scan、generated source 核验、完整构建基线和运行时生命周期测试。 |
-| P1 — Core | **基础测试/检查已通过；并发与性能验收仍进行中** | PR #631 当前验证 head `54d7a0ea738199b52352c256cf24c13cc33db1d5` 的 Run #49052901052（run #499）已通过现有 Flow Event JVM/Android module verification。分区并发、背压、关闭竞态和多 publisher 完整性测试已纳入；JMH 原始性能测量、长时堆保留和 P0 旧 EventBus 调用点审计仍未完成。最新追加的 partition lifecycle benchmark 由后续 head 的 Run #49058154821 单独验证。 |
+| P1 — Core | **基础测试/检查已通过；并发与性能验收仍进行中** | 最近一次已通过的 Flow Event JVM/Android module verification 是 Run #49052901052，验证 head `54d7a0ea738199b52352c256cf24c13cc33db1d5`。后续 Run #49058154821 已取消，不计为验证。当前 managed subscription benchmark、JSON JMH 报告和手动 1/4/8 worker workflow 的最新提交正在等待 exact-head CI；JMH 原始性能测量、长时堆保留、Android 设备性能和 P0 旧 EventBus 调用点审计仍未完成。 |
 | P2 — Contracts | **Gradle 模块已注册；生产 API 未开始** | `:flow-event:flow-event-contracts` 已作为 Kotlin/JVM library include，依赖 Core；18 个业务域事件地图仍是设计清单，契约源码与测试尚未交付。 |
 | P3 — Android | **Gradle 模块已注册；生产 API 未开始** | `:flow-event:flow-event-android` 已作为 Android Library include，并声明 Core、Lifecycle Runtime 与 Compose Runtime 依赖；Lifecycle/Compose collector、dispatcher、callbackFlow/listener adapter 及测试尚未落地。 |
 | P4 — Editor | **Gradle 模块已注册；生产 API 未开始** | `:flow-event:flow-event-editor` 已作为 Kotlin/JVM library include，并依赖 Core 与 Contracts；DocumentChange、版本校验、事务、增量合并、重同步、Journal 和 adapter 仍待实现。 |
