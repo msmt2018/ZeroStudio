@@ -33,7 +33,17 @@ public class InMemoryEventBusScopeIndexStressTest {
       awaitCondition { bus.activePartitionCount == SCOPE_COUNT * topics.size }
       scopes.forEach { scopeId -> assertEquals(2, bus.activePartitionCount(scopeId)) }
 
-      collectors.forEach { it.cancelAndJoin() }
+      collectors.forEachIndexed { index, job ->
+        if (index % 2 == 0) job.cancelAndJoin()
+      }
+      awaitCondition { scopes.filterIndexed { index, _ -> index % 2 == 0 }
+        .all { bus.activePartitionCount(it) == 0 } }
+      scopes.filterIndexed { index, _ -> index % 2 == 1 }.forEach {
+        assertEquals(2, bus.activePartitionCount(it))
+      }
+      collectors.forEachIndexed { index, job ->
+        if (index % 2 == 1) job.cancelAndJoin()
+      }
       awaitCondition { bus.activePartitionCount == 0 }
 
       scopes.forEach { scopeId ->
