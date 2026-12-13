@@ -411,6 +411,42 @@ class ActionComponentCatalog private constructor(descriptors: Collection<ActionC
                         material = setOf("material3.bottom-sheet"),
                     ),
                     component(
+                        "action.tool-window", "ActionToolWindow", ActionComponentCategory.CONTAINMENT,
+                        "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionToolWindow.kt",
+                        tests = listOf("src/androidTest/kotlin/com/zerostudio/idea/actions/compose/templates/panels/AdvancedActionSurfacesTest.kt"),
+                        material = setOf("material3.surface", "material3.app-bar", "material3.button"),
+                    ),
+                    component(
+                        "action.side-inspector", "ActionSideInspector", ActionComponentCategory.CONTAINMENT,
+                        "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionSideInspector.kt",
+                        tests = listOf("src/androidTest/kotlin/com/zerostudio/idea/actions/compose/templates/panels/AdvancedActionSurfacesTest.kt"),
+                        material = setOf("material3.surface", "material3.list-item", "material3.button"),
+                    ),
+                    component(
+                        "action.bottom-sheet-actions", "ActionBottomSheetActions", ActionComponentCategory.CONTAINMENT,
+                        "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionBottomSheetActions.kt",
+                        tests = listOf("src/androidTest/kotlin/com/zerostudio/idea/actions/compose/templates/panels/AdvancedActionSurfacesTest.kt"),
+                        material = setOf("material3.bottom-sheet", "material3.list-item", "material3.button"),
+                    ),
+                    component(
+                        "action.dialog-picker", "ActionDialogPicker", ActionComponentCategory.CONTAINMENT,
+                        "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionDialogPicker.kt",
+                        tests = listOf("src/androidTest/kotlin/com/zerostudio/idea/actions/compose/templates/panels/AdvancedActionSurfacesTest.kt"),
+                        material = setOf("material3.dialog", "material3.search", "material3.checkbox", "material3.radio-button"),
+                    ),
+                    component(
+                        "action.split-pane", "ActionSplitPane", ActionComponentCategory.NAVIGATION,
+                        "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionSplitPane.kt",
+                        tests = listOf("src/androidTest/kotlin/com/zerostudio/idea/actions/compose/templates/panels/AdvancedActionSurfacesTest.kt"),
+                        material = setOf("material3.adaptive-layout", "material3.scaffold"),
+                    ),
+                    component(
+                        "action.recent-items", "ActionRecentItems", ActionComponentCategory.CONTAINMENT,
+                        "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionRecentItems.kt",
+                        tests = listOf("src/androidTest/kotlin/com/zerostudio/idea/actions/compose/templates/panels/AdvancedActionSurfacesTest.kt"),
+                        material = setOf("material3.list-item", "material3.card", "material3.text-field", "material3.button"),
+                    ),
+                    component(
                         "action.progress-indicator", "ActionProgressIndicator", ActionComponentCategory.ACTIONS,
                         "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionProgressIndicator.kt",
                         tests = listOf("src/androidTest/kotlin/com/zerostudio/idea/actions/compose/ActionProgressIndicatorTest.kt"),

@@ -212,6 +212,30 @@ class ActionTemplateCatalog private constructor(definitions: Collection<ActionTe
                 "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionDestructiveConfirmationDialog.kt",
                 "src/main/kotlin/com/zerostudio/idea/actions/compose/templates/forms/DestructiveConfirmation.kt",
             ),
+            "view.tool.window" to listOf(
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionToolWindow.kt",
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/templates/panels/ToolWindowTemplate.kt",
+            ),
+            "view.side.inspector" to listOf(
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionSideInspector.kt",
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/templates/panels/SideInspectorTemplate.kt",
+            ),
+            "view.bottom.sheet.actions" to listOf(
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionBottomSheetActions.kt",
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/templates/panels/BottomSheetActionsTemplate.kt",
+            ),
+            "view.dialog.picker" to listOf(
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionDialogPicker.kt",
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/templates/forms/DialogPickerTemplate.kt",
+            ),
+            "view.split.pane" to listOf(
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionSplitPane.kt",
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/templates/panels/SplitPaneTemplate.kt",
+            ),
+            "view.recent.items" to listOf(
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionRecentItems.kt",
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/templates/panels/RecentItemsTemplate.kt",
+            ),
         )
         private val IMPLEMENTATION_TESTS = listOf(
             "src/androidTest/kotlin/com/zerostudio/idea/actions/compose/ActionMenuTemplateTest.kt",
@@ -236,6 +260,9 @@ class ActionTemplateCatalog private constructor(definitions: Collection<ActionTe
         )
         private val DESTRUCTIVE_CONFIRMATION_IMPLEMENTATION_TESTS = listOf(
             "src/androidTest/kotlin/com/zerostudio/idea/actions/compose/templates/forms/DestructiveConfirmationTemplateTest.kt",
+        )
+        private val ADVANCED_SURFACES_IMPLEMENTATION_TESTS = listOf(
+            "src/androidTest/kotlin/com/zerostudio/idea/actions/compose/templates/panels/AdvancedActionSurfacesTest.kt",
         )
         private val ACTION_PANEL_IMPLEMENTATION_TESTS = listOf(
             "src/androidTest/kotlin/com/zerostudio/idea/actions/compose/templates/panels/ActionPanelTemplateTest.kt",
@@ -326,6 +353,9 @@ class ActionTemplateCatalog private constructor(definitions: Collection<ActionTe
                         id == "view.command.details" -> COMMAND_DETAILS_IMPLEMENTATION_TESTS
                         id == "view.form.standard" -> FORM_TEMPLATE_IMPLEMENTATION_TESTS
                         id == "view.confirmation.destructive" -> DESTRUCTIVE_CONFIRMATION_IMPLEMENTATION_TESTS
+                        id in setOf("view.tool.window", "view.side.inspector", "view.bottom.sheet.actions",
+                            "view.dialog.picker", "view.split.pane", "view.recent.items") ->
+                            ADVANCED_SURFACES_IMPLEMENTATION_TESTS
                         id == "menu.toolbar.overflow" -> TOOLBAR_OVERFLOW_IMPLEMENTATION_TESTS
                         id == "view.message.notice" || id == "view.state.status" -> ACTION_FEEDBACK_TEMPLATE_TESTS
                         id == "view.empty.error" || id == "view.state.permission" ||

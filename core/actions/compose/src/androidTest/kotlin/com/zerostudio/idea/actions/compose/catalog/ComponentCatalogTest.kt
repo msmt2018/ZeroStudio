@@ -252,6 +252,20 @@ class ComponentCatalogTest {
         val destructiveConfirmation = catalog.find(ActionComponentId("action.destructive-confirmation"))!!
         assertEquals(ActionComponentValidation.TEST_SOURCE_PRESENT, destructiveConfirmation.validation)
         assertTrue(destructiveConfirmation.sourcePath.endsWith("/ActionDestructiveConfirmationDialog.kt"))
+        val advancedComponents = mapOf(
+            "action.tool-window" to "ActionToolWindow.kt",
+            "action.side-inspector" to "ActionSideInspector.kt",
+            "action.bottom-sheet-actions" to "ActionBottomSheetActions.kt",
+            "action.dialog-picker" to "ActionDialogPicker.kt",
+            "action.split-pane" to "ActionSplitPane.kt",
+            "action.recent-items" to "ActionRecentItems.kt",
+        )
+        advancedComponents.forEach { (id, sourceName) ->
+            val descriptor = catalog.find(ActionComponentId(id))!!
+            assertEquals(ActionComponentValidation.TEST_SOURCE_PRESENT, descriptor.validation)
+            assertTrue(descriptor.sourcePath.endsWith("/" + sourceName))
+            assertTrue(descriptor.testPaths.single().endsWith("/AdvancedActionSurfacesTest.kt"))
+        }
         assertTrue(destructiveConfirmation.testPaths.single().endsWith("/DestructiveConfirmationTemplateTest.kt"))
         assertNotNull(catalog.find(ActionComponentId("action.dispatched-selection-toolbar")))
         assertNotNull(catalog.find(ActionComponentId("action.progress-indicator")))

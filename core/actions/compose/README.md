@@ -247,3 +247,16 @@ Current canonical catalog accounting: 47 templates total, 33 implemented / 14 pl
 The canonical `view.confirmation.destructive` template uses `ActionDestructiveConfirmationDialog`. It provides an explicit risk summary, optional exact-phrase challenge, safe initial focus on Cancel, host-owned confirm/dismiss intents, host-published busy/error state and optional details/footer slots. A mismatched phrase disables confirmation. While busy, confirm/cancel and Back/outside dismissal are blocked to prevent duplicate or ambiguous destructive requests.
 
 The component does not execute deletion, overwrite, reset or other destructive work. The host owns authorization, target revalidation, idempotency, execution, cancellation policy, final state publication and dialog visibility. The canonical catalog now contains 47 templates: 34 implemented and 13 planned; the implemented status indicates registered source/test paths, not CI/device acceptance.
+
+## Additional canonical surfaces
+
+The canonical template catalog now includes the full set of 40 menu/view templates. The final six source families are:
+
+- `ToolWindowTemplate` / `ActionToolWindow`: embedded tool-window pane with host-controlled docking-related presentation controls.
+- `SideInspectorTemplate` / `ActionSideInspector`: side inspector shell for property/detail content.
+- `BottomSheetActionsTemplate` / `ActionBottomSheetActions`: Material3 modal sheet with a resolved Action toolbar.
+- `DialogPickerTemplate` / `ActionDialogPicker`: controlled searchable single- and multi-select dialog.
+- `SplitPaneTemplate` / `ActionSplitPane`: horizontal/vertical split layout with accessible draggable divider.
+- `RecentItemsTemplate` / `ActionRecentItems`: grouped recent/pinned items with explicit host callbacks.
+
+These renderers are projections and intent emitters. Hosts own navigation, docking, selection persistence, ordering, task lifecycle, cancellation and final operation results. The catalog reports `TEST_SOURCE_PRESENT` when instrumentation source is registered; this is not a claim that CI or device tests have passed.

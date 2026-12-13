@@ -1187,3 +1187,25 @@ Ownership boundary: Form values, validation computation, IME/focus traversal, su
 Catalog: 47 total; 34 implemented / 13 planned. TEST_SOURCE_PRESENT does not imply CI_VERIFIED or device acceptance. No legacy caller migration or compatibility adapter was introduced; Phase 8/9 remain frozen.
 
 Safety boundary: host must revalidate target identity and authorization immediately before dispatch, make destructive operations idempotent where possible, own the operation lifecycle and close the dialog only after publishing a terminal state. The renderer emits intents only.
+
+## 1.33 Complete canonical surface-template implementation — PR #632 continuation (2026-12-14)
+
+The six remaining canonical entries in the existing template catalog are now implemented. This closes the planned-source inventory for the current 40-entry catalog; it does not mark Phase 7 acceptance complete.
+
+| Canonical template | Production component | Template entry | Instrumentation source |
+|---|---|---|---|
+| `view.tool.window` | `components/ActionToolWindow.kt` | `templates/panels/ToolWindowTemplate.kt` | `templates/panels/AdvancedActionSurfacesTest.kt` |
+| `view.side.inspector` | `components/ActionSideInspector.kt` | `templates/panels/SideInspectorTemplate.kt` | same |
+| `view.bottom.sheet.actions` | `components/ActionBottomSheetActions.kt` | `templates/panels/BottomSheetActionsTemplate.kt` | same |
+| `view.dialog.picker` | `components/ActionDialogPicker.kt` | `templates/forms/DialogPickerTemplate.kt` | same |
+| `view.split.pane` | `components/ActionSplitPane.kt` | `templates/panels/SplitPaneTemplate.kt` | same |
+| `view.recent.items` | `components/ActionRecentItems.kt` | `templates/panels/RecentItemsTemplate.kt` | same |
+
+Contracts:
+- Tool Window and Side Inspector expose host-controlled expansion, pinning, close and optional Action toolbar projection. Workspace docking, focus, persistence and task ownership remain outside the renderer.
+- Bottom Sheet Actions reuses the single Material3 sheet host and resolved Action toolbar. Sheet visibility/state and all action execution remain host-owned.
+- Dialog Picker is controlled and supports single/multiple selection, bounded search input, disabled options and a maximum selection count. The host owns selection staging, validation, commit and dismissal.
+- Split Pane supports horizontal/vertical orientation, a controlled ratio, minimum pane fraction and a draggable divider with range/state semantics. Pane navigation and state restoration remain host-owned.
+- Recent Items accepts immutable host projections, stable unique IDs, sections, optional search, pin/remove/open/clear intents and host-localized timestamp labels. Ordering, recency computation and persistence remain host-owned.
+
+Catalogs now register all six component/template source and instrumentation paths. Canonical template catalog accounting is **40 total / 40 implemented / 0 planned**. `TEST_SOURCE_PRESENT` is source inventory only; exact-head CI, device execution, accessibility, RTL, fontScale and adaptive-window validation are still required. Phase 8/9 migration and legacy retirement remain frozen.

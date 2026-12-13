@@ -880,3 +880,20 @@ main Run #3492 的 Build job 在系统依赖安装阶段因 Microsoft Ubuntu apt
 - Added instrumentation source for safe focus, confirm/dismiss intent isolation, phrase mismatch/match, busy lockout, error/details/footer and hidden state. Promoted the existing template ID and registered the dedicated component.
 - Catalog remains 47 templates total and advances to 34 implemented / 13 planned. TEST_SOURCE_PRESENT only; exact-head CI and device/accessibility/visual verification remain outstanding.
 - Host must revalidate target and authorization at dispatch time, own idempotency and operation lifecycle, and publish terminal state. No legacy caller migration, compatibility adapter or old source deletion; Phase 8/9 remain frozen.
+
+## 12. Phase 7 source-inventory completion — PR #632 continuation (2026-12-14)
+
+Completed the six remaining entries already defined in the canonical Action Template Catalog:
+
+- `view.tool.window`: dockable tool-window surface with host-controlled expansion/pinning/close and optional resolved Action toolbar.
+- `view.side.inspector`: side-inspector shell using the same pane contract without duplicating workspace state.
+- `view.bottom.sheet.actions`: Action-aware Material3 modal sheet reusing the existing bottom-sheet host.
+- `view.dialog.picker`: controlled searchable single/multiple picker with disabled-item and maximum-selection enforcement.
+- `view.split.pane`: horizontal/vertical two-pane layout with bounded controlled divider ratio and accessibility range/state semantics.
+- `view.recent.items`: stable-keyed recent/pinned item projection with open/pin/remove/clear intents and host-supplied time labels.
+
+Added six renderer files, six canonical template entry points, one instrumentation suite, six component-catalog entries and six template-catalog source/test registrations. Updated catalog assertions from the previous partial inventory to **40 templates total, 40 implemented, 0 planned**. The source map and Material3 specification now identify the exact ownership boundaries and paths.
+
+This is **source-inventory completion only**, not Phase 7 acceptance. The exact current branch head must pass Actions Core Validation (Core JVM tests, Compose Android compilation and instrumentation-source compilation). Device instrumentation, TalkBack, RTL, fontScale, keyboard/mouse, window-size/adaptive layout, animation interruption and performance evidence remain separate acceptance gates. Do not promote catalog validation to CI_VERIFIED without exact-head workflow evidence.
+
+No legacy caller migration, compatibility adapter, old ActionItem/ActionData wrapper, old source deletion or Phase 8/9 work was performed. Continue all Actions implementation and hardening on the existing `feat/unified-actions-production` branch and PR #632.

@@ -17,7 +17,7 @@ class ActionTemplateCatalogTest {
     fun standardCatalogContainsTheCompleteDocumentedTemplateSet() {
         val catalog = ActionTemplateCatalog.standard()
 
-        assertEquals(47, catalog.size)
+        assertEquals(40, catalog.size)
         assertNotNull(catalog.find(ActionTemplateId("menu.dropdown.standard")))
         assertNotNull(catalog.find(ActionTemplateId("menu.dropdown.iconText")))
         assertNotNull(catalog.find(ActionTemplateId("menu.dropdown.radio")))
@@ -115,7 +115,20 @@ class ActionTemplateCatalogTest {
         assertTrue(selectionManager.sourcePaths.any { it.endsWith("/ActionSelectionManager.kt") })
         assertTrue(selectionManager.sourcePaths.any { it.endsWith("/SelectionManagerTemplate.kt") })
         assertTrue(selectionManager.testPaths.single().endsWith("/SelectionManagerTemplateTest.kt"))
-        assertNotNull(catalog.find(ActionTemplateId("view.split.pane")))
+        val advanced = mapOf(
+            "view.tool.window" to "ToolWindowTemplate.kt",
+            "view.side.inspector" to "SideInspectorTemplate.kt",
+            "view.bottom.sheet.actions" to "BottomSheetActionsTemplate.kt",
+            "view.dialog.picker" to "DialogPickerTemplate.kt",
+            "view.split.pane" to "SplitPaneTemplate.kt",
+            "view.recent.items" to "RecentItemsTemplate.kt",
+        )
+        advanced.forEach { (id, sourceName) ->
+            val definition = catalog.find(ActionTemplateId(id))!!
+            assertEquals(ActionTemplateStatus.IMPLEMENTED, definition.status)
+            assertTrue(definition.sourcePaths.any { it.endsWith(sourceName) })
+            assertTrue(definition.testPaths.single().endsWith("AdvancedActionSurfacesTest.kt"))
+        }
         assertEquals(7, catalog.forSurface(ActionSurface.DROPDOWN_MENU).size)
         assertEquals(3, catalog.forSurface(ActionSurface.CONTEXT_MENU).size)
     }
@@ -124,10 +137,10 @@ class ActionTemplateCatalogTest {
     fun standardCatalogDoesNotClaimUnimplementedTemplatesAreAvailable() {
         val catalog = ActionTemplateCatalog.standard()
 
-        assertEquals(13, catalog.withStatus(ActionTemplateStatus.PLANNED).size)
-        assertEquals(34, catalog.withStatus(ActionTemplateStatus.IMPLEMENTED).size)
-        assertEquals(13, catalog.withValidation(ActionTemplateValidation.NOT_COVERED).size)
-        assertEquals(34, catalog.withValidation(ActionTemplateValidation.TEST_SOURCE_PRESENT).size)
+        assertEquals(0, catalog.withStatus(ActionTemplateStatus.PLANNED).size)
+        assertEquals(40, catalog.withStatus(ActionTemplateStatus.IMPLEMENTED).size)
+        assertEquals(0, catalog.withValidation(ActionTemplateValidation.NOT_COVERED).size)
+        assertEquals(40, catalog.withValidation(ActionTemplateValidation.TEST_SOURCE_PRESENT).size)
         assertTrue(catalog.find(ActionTemplateId("view.filter.panel"))!!.sourcePaths.any { it.endsWith("FilterPanelTemplate.kt") })
         assertTrue(catalog.find(ActionTemplateId("view.filter.panel"))!!.testPaths.single().endsWith("FilterPanelTemplateTest.kt"))
         val searchResults = catalog.find(ActionTemplateId("view.search.results"))!!
