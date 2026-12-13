@@ -426,7 +426,7 @@ public class InMemoryEventBus(
 
     // Remove only this owner's keys. A global scan would make teardown cost depend on unrelated
     // workspaces/projects/documents retained by the same application-level bus.
-    sequenceKeysByScope.remove(scopeId)?.forEach(sequenceCounters::remove)
+    sequenceKeysByScope.remove(scopeId)?.forEach { key -> sequenceCounters.remove(key) }
     true
   }
 
