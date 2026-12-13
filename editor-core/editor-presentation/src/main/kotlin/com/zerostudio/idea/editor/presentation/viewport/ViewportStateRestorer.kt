@@ -16,9 +16,9 @@ class ViewportStateRestorer {
     maxVisualLineIndex: Long? = null,
   ): EditorViewportState {
     require(maxVisualLineIndex == null || maxVisualLineIndex >= 0L)
-    val first = maxVisualLineIndex?.let(saved.firstVisibleVisualLine::coerceAtMost)
+    val first = maxVisualLineIndex?.let { minOf(saved.firstVisibleVisualLine, it) }
       ?: saved.firstVisibleVisualLine
-    val last = maxVisualLineIndex?.let(saved.lastVisibleVisualLine::coerceAtMost)
+    val last = maxVisualLineIndex?.let { minOf(saved.lastVisibleVisualLine, it) }
       ?: saved.lastVisibleVisualLine
     return EditorViewportState(
       firstVisibleVisualLine = first,
