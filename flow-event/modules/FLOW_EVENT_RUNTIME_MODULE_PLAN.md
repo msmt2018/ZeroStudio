@@ -1,79 +1,105 @@
-# Flow Event Runtime — Hub/Domain/Scope/订阅运行时开发计划与源码地图
+# Flow Event Runtime — Hub / Domain / Scope / Subscription 生命周期开发计划与源码地图
 
-> 状态：设计计划；不得把目标类当作当前生产 API。Gradle project：`:flow-event:flow-event-runtime`；Package：`com.zerostudio.idea.flow.event.runtime`。
-> 依赖 Core + Contracts；Android Lifecycle 集成通过 Android adapter 或显式可选边界。禁止 Runtime 反向依赖业务 feature modules。
+> 规范来源：父计划第 1–7、10–14 节，特别是 18 业务域、作用域树、L1–L4、shutdown/recovery 横切场景。
+> 状态：P3 设计阶段；Gradle module 注册不代表 Runtime production API 已实现。
+> Gradle project：`:flow-event:flow-event-runtime`；Package：`com.zerostudio.idea.flow.event.runtime`。
+> 依赖：Core + Contracts；Android Lifecycle 通过 Android module 的可选边界接入；不依赖具体业务 feature。
 
-## 1. 职责
+## 1. 模块职责
 
-Runtime 是组装与生命周期管理层：提供按应用/窗口/账户/项目/文档/会话隔离的 EventDomain、Hub、Scope 注册、订阅管理、请求-响应协调（仅在必要场景）、operation correlation、shutdown 和资源释放。它不重新实现 Core bus，不执行 Build/AI/Git 业务，也不成为全局 Service Locator。
+Runtime 负责显式组装 EventHub、EventDomain、Scope tree、订阅 owner、request-response（仅在真实场景需要时）、operation lifecycle、资源租约、health/recovery policy、partial startup rollback 和有序 shutdown。它不是第二套 EventBus，不是 Service Locator，不执行 Build/Git/AI/Terminal 操作，不代替数据库或 Saga engine。
 
-设计原则：
-- Hub 是显式依赖注入对象；按 app/window/account/project/document/session 建立域，禁止隐式全局单例造成跨账号/项目串流。
-- Scope 身份与授权分离：Scope 过滤不构成安全访问控制。
-- command/request/query/event 分层；Command 由明确 handler 执行，Query 优先直接 suspend API，Event 表示已发生事实。
-- request-response 需要超时、取消传播、late response 丢弃、单次完成、关联 ID 和错误类型。
-- operation 状态机表达 queued/running/paused/cancel-requested/cancelled/completed/failed/partial；不假装拥有 Saga 持久化。
-- plugin/window/project unload 时关闭全部订阅、子 Job、回调、资源租约；shutdown 支持部分初始化失败回滚。
+Hub 必须由依赖注入显式创建；按 Application/Workspace/Project/Document/EditorInstance/TerminalSession/BuildTask/DebugSession/Plugin/LanguageServer 等身份隔离。Scope 是路由过滤，不是 ACL。切换账号/项目/窗口时不能跨域串流。
 
-## 2. 18 域映射
+## 2. L1–L4 Runtime 装配策略
 
-| 域 | Runtime 责任 |
-|---|---|
-| 01 IDE 交互 | window/route scope 与订阅协调 |
-| 02 Editor | document/editor instance scope、版本上下文传递 |
-| 03 File/Workspace | workspace/project scope 生命周期 |
-| 04 Build | build operation scope、progress/result correlation |
-| 05 Terminal | terminal/session scope 与退出清理 |
-| 06 Debugger | debug session scope、采样消费者隔离 |
-| 07 Network | request correlation、deadline、retry owner 协作 |
-| 08 Storage | persistence operation 生命周期；事务仍由 DB owner |
-| 09 Settings | configuration snapshot/revision 注入 |
-| 10 Plugin | plugin domain unload 与订阅清理 |
-| 11 LSP | server/document request scope、stale response gate |
-| 12 Git | repository/operation scope |
-| 13 Search | query/index job scope 与取消 |
-| 14 AI | conversation/agent/tool scope、审批 request correlation |
-| 15 Security | account/permission context 注入与审计边界 |
-| 16 Preview | preview instance scope |
-| 17 Lifecycle | app/window/process shutdown、资源压力降级 |
-| 18 Collaboration | remote session/actor scope；传输断线恢复由 transport owner |
+- L1：模块内部直接用 SharedFlow/StateFlow，无需创建全局 Hub。
+- L2：跨模块事实才组装 Topic + Domain/Scope + Subscription ownership。
+- L3：Editor delta、Terminal output、Build log、LSP stream 由专用有界 stream 承载；Runtime 管生命周期与域路由，不重新实现协议。
+- L4：durable/ACK/replay/IPC 需要显式 storage/transport adapter 和独立协议；无实现时能力探测必须返回 unsupported，不得静默降级成 SharedFlow。
 
-## 3. 源码地图（目标）
+## 3. 18 业务域 Runtime 责任地图
+
+| # / 业务域 | Domain/Scope/协调责任 | 业务执行仍归 |
+|---|---|---|
+| 01 IDE Interaction | Window/route scope、导航协调订阅 owner、UI lifecycle group | UI callback/Navigation |
+| 02 Editor | Document + EditorInstance 双层 scope；document shared content vs instance-local view state | Editor revision/Journal |
+| 03 File/Workspace | Workspace/Project/File scope；关闭顺序、watcher owner、外部修改 operation correlation | File Repository/watcher |
+| 04 Project/Build | Project/Build/Task operation scope；progress/result correlation、cancel routing | Gradle/Build executor |
+| 05 Terminal | TerminalSession/PTY/process scope；detach/exit/close teardown | PTY/Shell/ADB process |
+| 06 Debugger | DebugSession/Inspection scope、sample consumer lifecycle | Debugger/Profiler executor |
+| 07 Network | Request correlation、deadline、timeout/cancel/late response；网络 owner retry 协作 | HTTP/WebSocket client |
+| 08 Storage | persistence operation lifecycle、transaction result correlation、resource pressure | DB/Storage transaction |
+| 09 Settings | immutable config snapshot/revision、atomic swap、invalid config outcome | Settings Repository |
+| 10 Plugin | Plugin domain unload、subscription/job/callback/resource cleanup、capability snapshot | Plugin loader/provider |
+| 11 LSP | server/document request scope、request cancel、stale response coordination | LSP protocol transport |
+| 12 Git | Repository/operation scope、merge/rebase conflict correlation | Git executor |
+| 13 Search | Search/Index operation scope、分页结果与取消生命周期 | Search/index service |
+| 14 AI | Conversation/Agent/ToolCall scope、approval correlation、partial outcome | AI provider/Agent/Tool executor |
+| 15 Notification/Security | account/session isolation、permission/auth operation correlation、audit owner | Security/auth/notification service |
+| 16 Preview | Preview instance scope、renderer lifecycle、reload failure | WebView/renderer |
+| 17 Application/Lifecycle/Resource | application/window/domain tree、startup/shutdown、resource lease、system pressure degraded mode | Android adapter/resource owner |
+| 18 Collaboration/Remote/Sync | remote session/actor/document scope、disconnect/reconnect/resync coordination | collaboration transport/engine |
+
+## 4. 核心状态机
+
+Subscription：Created → Active → Closing → Closed；注册失败、handler failure、父 scope close、重复 cancel 必须定义。取消幂等；cancelAndJoin 等待子工作终止。
+
+Domain：New → Starting → Open → Closing → Closed；部分启动失败需 rollback 已注册资源。Closing 后拒绝新 publish/register/request；close 支持重复调用与并发调用。
+
+Request（仅在需要时）：Created → Sent → Completed | Failed | TimedOut | Cancelled；只能终结一次；late response 不覆盖终态；deadline 用 monotonic clock；取消传播到真实调用。
+
+Operation：Created → Queued → Running → Paused → CancelRequested → Cancelled | Completed | Failed | Partial；业务 executor 拥有执行，Runtime 只协调生命周期与关联。Partial 不得压成 Completed。
+
+Resource lease：Acquired → Active → Releasing → Released/Unavailable；owner dispose 时释放，重复释放幂等。
+
+## 5. 横切能力和边界
+
+- Request/Response：仅跨模块请求确需统一协调时实现；Query 优先直接 suspend API，Command 必须由显式 handler 执行，Event 表示事实。
+- Idempotency/dedupe：定义 key scope、TTL、重复结果策略；不宣称跨进程 exactly-once。
+- Retry/recovery：策略由业务 owner 定义，Runtime 负责 deadline/attempt/correlation；默认不自动重试不可逆命令。
+- Backpressure/fairness：Domain capacity、慢消费者、关键终态与低优先级诊断隔离；不暗中破坏 partition 顺序。
+- Multi-window/account/session：scope 隔离与授权分离。
+- Plugin unload：清理订阅、Job、callback、resource lease 和 classloader references。
+- Offline/restart：只有 durable adapter 存在时才提供 checkpoint/recovery；内存域关闭不等于持久恢复。
+- Saga/workflow：可协调 operation steps/partial result；不承担通用 Saga persistence/compensation engine。
+- Shutdown：ordered close phases、await vs nonblocking close、partial startup rollback、publish during close 语义明确。
+- Config/feature flags：immutable config snapshot + revision，避免隐式可变全局配置。
+- Clock/deadline：monotonic duration 与 UTC instant 区分；测试注入 fake clock。
+- Security：scope 不作为权限；操作边界再次授权，诊断脱敏。
+
+## 6. 目标源码地图
 
 ```text
 flow-event-runtime/src/main/kotlin/com/zerostudio/idea/flow/event/runtime/
-├── hub/          EventHub.kt, HubFactory.kt
-├── domain/       EventDomain.kt, DomainId.kt, DomainRegistry.kt
-├── scope/        DomainScope.kt, ScopeFactory.kt, ScopeOwnership.kt
-├── subscription/ ManagedSubscription.kt, SubscriptionRegistry.kt
-├── request/      RequestCoordinator.kt, RequestPolicy.kt, PendingRequest.kt
-├── operation/    OperationCoordinator.kt, OperationState.kt
-├── context/      EventContext.kt, CorrelationContext.kt
-├── lifecycle/    DomainLifecycle.kt, ShutdownCoordinator.kt
+├── hub/          FlowEventHub.kt, EventHubFactory.kt, EventHubRegistry.kt,
+│                 EventHubConfig.kt, EventHubLifecycle.kt, EventHubShutdownCoordinator.kt
+├── domain/       EventDomain.kt, EventDomainRegistry.kt, DomainCapabilities.kt,
+│                 DomainHealth.kt, EditorEventDomain.kt, ProjectEventDomain.kt,
+│                 FileEventDomain.kt, TerminalEventDomain.kt, DebuggerEventDomain.kt,
+│                 BuildEventDomain.kt
+├── scope/        WorkspaceScopeManager.kt, ProjectScopeManager.kt,
+│                 DocumentScopeManager.kt, ScopeLifecycleManager.kt,
+│                 AccountScopeManager.kt, WindowScopeManager.kt, SessionScopeManager.kt
+├── subscription/ SubscriptionManager.kt, SubscriptionGroup.kt,
+│                 SubscriptionDisposer.kt, SubscriptionOwnership.kt,
+│                 SubscriptionPolicyResolver.kt
+├── request/      RequestResponseCoordinator.kt, PendingRequestRegistry.kt
+├── operation/    OperationCoordinator.kt, OperationLifecycleRegistry.kt
 ├── resource/     ResourceLeaseRegistry.kt
-├── failure/      RuntimeFailure.kt, StartupRollback.kt
-└── internal/     RegistryCleanup.kt, DeadlineClock.kt
-src/test/          domain isolation, lifecycle, request race, unload, shutdown tests
+├── recovery/     EventRecoveryManager.kt, StateResynchronizer.kt,
+│                 ConsumerHealthMonitor.kt, RecoveryCheckpoint.kt,
+│                 RetryPolicy.kt, IdempotencyCoordinator.kt
+├── monitoring/   EventMetrics.kt, EventTrace.kt, EventMonitor.kt,
+│                 EventLatencyTracker.kt, EventDropCounter.kt
+├── failure/      RuntimeFailure.kt, StartupRollback.kt, ClosePhase.kt
+└── internal/     DomainRegistryImpl.kt, ScopedEventHub.kt, RuntimeShutdown.kt
 ```
 
-## 4. 关键状态机
+## 7. 七模块协作
 
-订阅：Created -> Active -> Closing -> Closed；启动失败/handler failure 分支需定义。取消幂等，close 与 cancelAndJoin 的等待语义一致。
-Request：Created -> Sent -> Completed | Failed | TimedOut | Cancelled；只能终结一次；迟到结果不覆盖终态；deadline 使用 monotonic clock，测试使用 fake clock。
-Operation：Created -> Queued -> Running -> Paused/CancelRequested -> terminal；PartialOutcome 不能被压成 Completed。实际执行仍属于业务 Executor。
-Domain：Open -> Closing -> Closed；关闭时拒绝新注册/请求，按依赖顺序释放子域，初始化中途失败要回滚已注册资源。
-隔离：切换 account/project/window 后不得把旧域事件送到新域；权限校验由调用方/授权层负责，不能把 scope 当 ACL。
+Core 提供 primitives；Contracts 提供领域类型；Android 管理平台生命周期；Editor 独立处理增量版本；Testing 提供 deterministic fixtures；Benchmark 测 Runtime churn/isolations；Diagnostics 通过 observer SPI 观察。Runtime 不可反向依赖 app feature 或让 Diagnostics/Testing 进入热路径。
 
-## 5. 18 域协作路径
+## 8. 验收
 
-统一链路建议：Feature producer -> Contracts fact/command DTO -> Runtime 选择 Domain/Scope/handler -> Core 投递 -> Feature consumer；Android 只适配平台生命周期；Editor 高频增量绕开通用大广播，走 Editor stream。Testing 提供 deterministic fake；Diagnostics 通过 observer 接入，不阻塞发布路径；Benchmark 不进入 APK。
-
-## 6. Gradle 与实现顺序
-
-Kotlin/JVM library。先完成 Hub/Domain/Scope 的显式注入和隔离，再订阅 Registry/teardown，再做 RequestCoordinator（仅当存在真实 request-response producer/consumer），最后 operation lifecycle/shutdown/resource lease。不可先创建万能 EventBus facade。
-新增模块判断：如果 request coordinator 与 runtime 共用生命周期/依赖，不拆；若 IPC/持久化 transport 将来需要独立依赖边界，单独 ADR 论证后再新增，不预建空模块。
-
-## 7. 测试与验收
-
-并发创建/销毁域、跨账号/项目隔离、嵌套 scope、订阅重复关闭、handler 异常、request timeout/cancel/late response/race、fake monotonic clock、partial startup rollback、plugin unload classloader GC、domain shutdown、系统压力降级、操作 partial outcome、资源 lease 双重释放、并发 publisher 事件循环/重入检测。
-验收必须证明无泄漏、无跨域投递、关闭后无新工作、请求 exactly-one terminal result（仅限协调器内存生命周期），且不宣称跨进程 exactly-once。
+跨账号/project/window/document 隔离；父子 scope 关闭顺序；并发 register/publish/cancel/close；重复 shutdown；partial startup rollback；handler 异常；request timeout/cancel/late response/race；fake monotonic clock；operation partial outcome；plugin unload classloader GC；resource lease 双重释放；system pressure degraded mode；关闭后拒绝新工作；无跨域投递；exact-head CI。Durable recovery 仅在真实 storage adapter 集成后验收。
