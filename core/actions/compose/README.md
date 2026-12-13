@@ -104,7 +104,7 @@ padding; they must not estimate from a title alone.
 - Stale IDs, hidden actions and actions that do not explicitly target `ActionSurface.QUICK_ACTIONS` are ignored. Disabled ancestor groups/submenus disable their descendants.
 - The host owns localized section/empty-state labels, persistence, ranking policy and dispatch. `QuickActionsTemplate` only composes the reusable surface and optional header/footer/empty slots.
 - Each section is bounded to 1–20 entries (default 5) to keep the panel predictable and avoid unbounded composition. The component uses the shared `ActionListItem` renderer, including checked/loading/progress/badge semantics.
-- The catalog now contains 36 templates: 14 implemented / 22 planned. The new template is marked TEST_SOURCE_PRESENT, not CI_VERIFIED, until the current HEAD passes its validation workflow.
+- At the floating-selection-template batch, the catalog contains 40 templates: 20 implemented / 20 planned. Catalog status means implementation and instrumentation source paths exist; it does not mean CI_VERIFIED or device execution.
 
 
 ## Navigation tabs and destination overflow
@@ -128,3 +128,8 @@ Use `FIXED` when the destination set is intentionally compact and `SCROLLABLE` w
 - Optional leading/details/action slots allow host-specific illustrations, diagnostic details and secondary controls without coupling the shared component to an icon or business layer.
 
 The canonical template catalog entries are `view.empty.error`, `view.state.permission`, `view.state.offline` and `view.state.read-only`. The first covers EMPTY/LOADING/ERROR variants; the remaining entries give access/connectivity states explicit discoverable template identities.
+
+
+## Floating selection toolbar template
+
+`FloatingSelectionToolbarTemplate` composes the existing `ActionSelectionToolbar` above host content in a Material 3 elevated Surface. The host controls visibility, alignment and offset using its selection geometry and window collision policy; the template does not infer pointer coordinates or mutate selection state. It filters actions through the dedicated `SELECTION_TOOLBAR` surface and returns the original resolved Action node to the host callback. The base content remains composed while the selection toolbar is hidden.
