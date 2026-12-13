@@ -1293,7 +1293,7 @@ Source/test registration is present; exact-head CI, Android device instrumentati
 
 | File | Responsibility | Status |
 |---|---|---|
-| `compose/.../components/ActionNotificationCenter.kt` | Host-ordered notification collection; stable LazyColumn keys; STACKED/COMPACT/BANNER/INLINE presentation; unread count; max-height virtualization; bounded expansion; explicit per-ID dismiss and per-entry action slots; no persistence/timer/read-state ownership | Added; exact-head CI pending |
+| `compose/.../components/ActionNotificationCenter.kt` | Host-ordered notification collection; stable LazyColumn keys; STACKED/COMPACT/BANNER/INLINE presentation; unread count; finite positive max-height virtualization (1–4096 dp); bounded expansion; explicit per-ID dismiss and per-entry action slots; no persistence/timer/read-state ownership | Added; exact-head CI pending |
 | `compose/.../templates/state/NotificationCenterTemplate.kt` | Canonical `view.message.center` wrapper over the shared notification renderer | Added; exact-head CI pending |
 | `compose/src/androidTest/.../ActionNotificationCenterTest.kt` | Host ordering, unread semantics, bounded expand/collapse, stable-ID dismissal, style/palette/action slot and empty state | Added; exact-head CI pending |
 | `compose/src/androidTest/.../templates/state/NotificationCenterTemplateTest.kt` | Canonical template projection, host-controlled expansion/dismissal and per-entry action slot | Added; exact-head CI pending |
