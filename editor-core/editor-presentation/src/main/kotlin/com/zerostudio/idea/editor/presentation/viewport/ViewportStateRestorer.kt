@@ -1,31 +1,28 @@
 package com.zerostudio.idea.editor.presentation.viewport
 
-import com.zerostudio.idea.editor.api.layout.EditorLayoutSnapshot
 import com.zerostudio.idea.editor.api.model.EditorViewportState
 
 /**
- * Restores scroll state only against a matching document layout.
- * Visual-row bounds are clamped to the rows represented by the current viewport snapshot.
+ * Restores a per-document viewport snapshot without confusing a bounded layout window with the
+ * document's global visual-row index.
+ *
+ * [maxVisualLineIndex] must come from an authoritative document-wide visual-line index. When it
+ * is absent, saved row indices are preserved: an EditorLayoutSnapshot contains only a viewport
+ * window and its list indices cannot safely clamp global visual-row positions.
  */
 class ViewportStateRestorer {
   fun restore(
     saved: EditorViewportState,
-    layout: EditorLayoutSnapshot,
+    maxVisualLineIndex: Long? = null,
   ): EditorViewportState {
-    if (layout.visualLines.isEmpty()) {
-      return EditorViewportState(
-        firstVisibleVisualLine = 0L,
-        lastVisibleVisualLine = 0L,
-        horizontalScrollPx = saved.horizontalScrollPx,
-        verticalScrollPx = saved.verticalScrollPx,
-      )
-    }
-    val lastIndex = layout.visualLines.lastIndex.toLong()
-    val first = saved.firstVisibleVisualLine.coerceAtMost(lastIndex)
-    val last = saved.lastVisibleVisualLine.coerceAtLeast(first).coerceAtMost(lastIndex)
+    require(maxVisualLineIndex == null || maxVisualLineIndex >= 0L)
+    val first = maxVisualLineIndex?.let(saved.firstVisibleVisualLine::coerceAtMost)
+      ?: saved.firstVisibleVisualLine
+    val last = maxVisualLineIndex?.let(saved.lastVisibleVisualLine::coerceAtMost)
+      ?: saved.lastVisibleVisualLine
     return EditorViewportState(
       firstVisibleVisualLine = first,
-      lastVisibleVisualLine = last,
+      lastVisibleVisualLine = last.coerceAtLeast(first),
       horizontalScrollPx = saved.horizontalScrollPx,
       verticalScrollPx = saved.verticalScrollPx,
     )
