@@ -90,8 +90,8 @@ class EditorViewportLayoutCoordinatorTest {
       initialDocumentVersion = DocumentVersion(2L),
     )
 
+    assertNull(coordinator.onDocumentChanged(change(previous = 2L, next = 3L)))
     assertNull(coordinator.onDocumentChanged(change(previous = 1L, next = 2L)))
-    assertNull(coordinator.onDocumentChanged(change(previous = 1L, next = 1L)))
     assertEquals(DocumentVersion(2L), coordinator.snapshot().documentVersion)
   }
 
