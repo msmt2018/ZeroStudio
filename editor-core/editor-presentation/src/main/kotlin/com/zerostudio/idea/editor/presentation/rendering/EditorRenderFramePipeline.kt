@@ -91,7 +91,20 @@ class EditorRenderFramePipeline(
         if (frameStore.isCurrentSession(session)) scheduler.invalidate()
       }
     }
-    failure?.let { throw it }
+
+    // The consumed invalidation is no longer queued. If frame construction failed, preserve
+    // the dirty work and request a new frame for the same still-attached session. A document
+    // switch already schedules its own first frame, so stale sessions are never re-armed.
+    failure?.let { buildFailure ->
+      try {
+        synchronized(sessionLock) {
+          if (frameStore.isCurrentSession(session)) scheduler.invalidate()
+        }
+      } catch (retryFailure: Throwable) {
+        if (retryFailure !== buildFailure) buildFailure.addSuppressed(retryFailure)
+      }
+      throw buildFailure
+    }
 
     return Outcome(
       invalidationGeneration = invalidation.generation,
