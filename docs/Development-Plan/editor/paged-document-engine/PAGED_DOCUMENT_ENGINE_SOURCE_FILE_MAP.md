@@ -74,3 +74,11 @@
 ## 5. File creation rule
 
 Create a planned file only when its contract, ownership, cancellation behavior, version identity, memory budget and test cases are clear. Do not create empty placeholder classes to satisfy the map. Each source increment must include the corresponding tests or explicitly explain why the behavior is covered by an existing integration suite.
+
+
+### Prefetch production increment — 2026-12-14
+
+- `PagePrefetchDemand.kt` [NEW SOURCE]: bounded demand contract fenced by DocumentId, DocumentVersion and generation; validates unique indices and priority order.
+- `PagePrefetchPolicy.kt` [NEW SOURCE]: directional bounded page selection with neutral alternation and end-of-document clamping.
+- `PagePrefetchScheduler.kt` [NEW SOURCE]: concurrency-bounded coroutine loading, keyed in-flight deferred sharing, generation cancellation entrypoint and terminal close admission.
+- Follow-up must connect scheduler into the real viewport/PDE lifecycle and prove cancellation/refcount/byte-budget behavior. Not yet WIRED or BUILD verified.
