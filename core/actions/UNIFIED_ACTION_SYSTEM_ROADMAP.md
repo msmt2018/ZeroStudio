@@ -905,3 +905,14 @@ No legacy caller migration, compatibility adapter, old ActionItem/ActionData wra
 - Added Compose instrumentation source covering accessible status semantics, custom color/palette acceptance and status-state coverage. Registered the component in `ActionComponentCatalog` and synchronized the source map.
 - The glyph is presentation-only. It does not derive terminal success from progress=100%, mutate ActionState, create tasks or replace ActionResult/ActionTask status. Existing status indicator, message-card and progress APIs remain canonical for their respective use cases.
 - Current commit: `03dc9dbc37266cfda5df5b560fa7a458e5d84d62`. Exact-head Actions Core Validation has not yet been checked for this increment; no compilation, test, device or accessibility pass is claimed. Phase 7 acceptance and Phase 8/9 remain open. All continuation remains on `feat/unified-actions-production` / PR #632.
+
+
+## Continued production increment — feedback menus and state surfaces (2026-12-14)
+
+- Reworked `ActionMessageCard` to expose severity semantics, consistent severity-aware container/border treatments and the existing INLINE/COMPACT/BANNER/CARD variants. Dismissal and follow-up actions remain explicit host intents.
+- Expanded `ActionStatusTemplate` with five surface treatments, all nine feedback statuses, LINEAR/CIRCULAR/RING/DOTS progress presentations, determinate and indeterminate progress, optional percentage/label, details content, details intent and cancellation intent.
+- Added `ActionFeedbackMenuItem` to render STANDARD, STATUS and PROGRESS action rows. STATUS requires an explicit host-published status. PROGRESS requires loading or determinate progress in the immutable ActionState. No lifecycle is inferred from the visual percentage.
+- Expanded the feedback-template instrumentation source and added dedicated menu-row tests. Updated ActionComponentCatalog and the source map.
+- Latest source-map update commit: `5c2aabb196a3f8d4689578d8eaa89bf912910475`. Exact-head CI and instrumentation have not been verified. This is not a Phase 7 acceptance claim.
+- Keep status independent from progress: progress=1.0 is not terminal success. The execution owner must publish SUCCESS/ERROR/CANCELLED explicitly. Message auto-dismiss, retry, cancel, navigation and persistence remain host-owned.
+- Continue on `feat/unified-actions-production` / PR #632. No old Action API adapters, caller migration or legacy source deletion has been started; Phase 8/9 remain deferred until the complete Actions renderer/template inventory is implemented and validated.
