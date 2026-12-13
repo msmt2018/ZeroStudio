@@ -1185,3 +1185,6 @@ Status: 6 production Kotlin files + 5 JVM test files committed. SOURCE / TEST SO
 
 
 Decoration pipeline hardening (same PR): the store now exposes a monotonic per-document generation in every snapshot. The invalidation coordinator supplies both expected document version and expected store generation to the atomic advance, so same-version provider writes cannot be lost to a concurrent rebase. Partial shards from one provider may not overlap; empty scopes and ambiguous multiple insertions at one old byte offset are rejected. Signed cumulative deltas now explicitly support deletions as well as insertions, with overflow and negative resulting offsets rejected.
+
+
+Viewport layout reuse correction (same PR): `ViewportLayoutCoordinator` now requires the exact requested byte window to equal the prior layout's `visibleRange` before considering geometry reuse. A moved viewport always performs a fresh layout for its requested range, even when the document edits themselves occurred after the old viewport. Added a regression test for this case.
