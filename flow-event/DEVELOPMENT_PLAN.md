@@ -565,11 +565,12 @@ Tests:
 [x] LifecycleEventStreamTest.kt          # per-collector observer ownership, ON_ANY filtering, destroy completion, cancellation cleanup, late-after-destroy completion
 [x] LifecycleStateValidationTest.kt      # repeatOnLifecycle-compatible threshold validation
 [x] callback/CallbackFlowAdapterTest.kt
+[x] callback/ListenerRegistrationTest.kt    # concurrent close invokes unregister exactly once
 [x] dispatcher/MainThreadEventDispatcherTest.kt
 [x] lifecycle/LifecycleSubscriptionTest.kt
 ```
 
-Android adapter test inventory is now six JVM test source files. The Lifecycle stream handles a late
+Android adapter test inventory is now seven JVM test source files. The Lifecycle stream handles a late
 collector explicitly: AndroidX Lifecycle does not replay an earlier ON_DESTROY callback to a newly
 registered observer, so a collector attached after the owner is already DESTROYED completes
 immediately instead of remaining suspended indefinitely. The event stream cannot reconstruct a
@@ -1039,7 +1040,7 @@ The editor-specific `AndroidEditorLifecycleEventObserver` remains a producer ada
 
 - Core：`InMemoryEventBus.kt` 已补入 `kotlinx.coroutines.selects.onAwait` 导入。只有精确 HEAD 的 Gradle 结果才能证明 Core 编译通过。
 - Identity：main 源树中 `EventId`、`EventSequence` 定义于同一个 `model/EventIdentity.kt`。源码地图不再把它们虚构为两个独立源码文件。旧 workflow duplicate 报告仍保留为历史构建证据，需通过本轮 workflow 确认是否仍可复现。
-- Android：本分支已完成 16 个生产 Kotlin 源文件及 6 个测试源码文件。文件状态为 SOURCE / TEST SOURCE；当前没有声称测试已执行通过。
+- Android：本分支已完成 16 个生产 Kotlin 源文件及 7 个测试源码文件。文件状态为 SOURCE / TEST SOURCE；当前没有声称测试已执行通过。
 - Callback bridge 使用有界缓冲。Android callback 无法挂起，因此缓冲满时以 `CallbackFlowOverflowException` 终止当前流；不会静默 DROP 或创建无界队列。ListenerRegistration 的 close 是线程安全幂等的。
 - Lifecycle subscription 的停止路径使用 `repeatOnLifecycle`，离开活动状态时取消并 join 当前 Core SubscriptionHandle；Fragment view 订阅单独绑定 `viewLifecycleOwner`。`Lifecycle.asEventFlow()` 对已经 DESTROYED 的 owner 在注册后立即完成，避免 Lifecycle 不重放历史 ON_DESTROY 导致冷流永久挂起；测试覆盖 late collection 与取消时 observer 清理。所有 `repeatOnLifecycle` / `flowWithLifecycle` / Compose collection 入口统一拒绝 INITIALIZED 与 DESTROYED 阈值，避免 AndroidX 内部启动后才抛出参数错误。
 - MainThreadEventDispatcher 只承诺 handler 在注入的主线程 dispatcher 执行，不承诺跨生产者全局顺序或 ACK。
