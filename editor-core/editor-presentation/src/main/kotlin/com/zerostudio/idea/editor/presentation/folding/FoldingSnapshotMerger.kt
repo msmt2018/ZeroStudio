@@ -82,7 +82,9 @@ class FoldingSnapshotMerger(
         if (acceptedRanges.add(key)) {
           candidates += region.copy(
             id = idMap.getValue(region.id),
-            parentId = region.parentId?.let(idMap::getValue),
+            // Parentage is recomputed against the merged interval set. A provider's parent may
+            // have been de-duplicated in favor of a higher-priority provider's same range.
+            parentId = null,
           )
         }
       }
