@@ -1,7 +1,7 @@
 # Flow Event Core — 核心模块开发计划与源码地图
 
 > 规范来源：`flow-event/DEVELOPMENT_PLAN.md` 第 1、2、4、5、6、7.1、10、11、12、13、14.3、14.4 节。
-> 模块状态：P1 Core 仍在 PR #636 验收中。2026-12-14 新增按 ScopeId 的 active partition / retained sequence reverse index 及五个 owner-local lifecycle/stress/close 测试。PR head `0b3995c` 的 CI 曾因 Benchmark fixture 将 inline/value-class `ScopeId` 声明为 `lateinit` 而在 Kotlin 编译阶段失败；已修正为受检的 String-backed scope holder，并强化 fixture 状态机与 teardown。修订 head `c087510` 的 exact-head CI 正在执行，不能提前标记通过。JMH 原始性能和长时 heap-retention 仍未验收。
+> 模块状态：P1 Core 仍在 PR #636 验收中。当前 PR head `3eedbc1fea95f07e1507701b46f7552317ed9225` 的 Push run `49150626401`、PR run `49150631835` 与 Editor Core/Flow Event run `49150631860` 正在执行；不能提前标记 CI_VERIFIED。前一 exact-head `122dffff16a30c03f8eb54ac75c4a6e349d3817a` 的 Flow Event 两个 run 在 Benchmark fixture 测试阶段失败（14 项中 4 项失败）；当前提交补充 rendezvous hand-off 的第二阶段、upstream/publisher quiescence barrier、release/close/cancel stress 与最大 Scope topology stress。Core 源码地图为 45 个生产 Kotlin 文件、36 个测试 Kotlin 文件（20 个审计基线 + 16 个 PR 新增）；文件存在不等于验收通过。JMH 原始性能和长时 heap-retention 仍未验收。
 > Gradle project：`:flow-event:flow-event-core`；Package：`com.zerostudio.idea.flow.event.core`。
 > 依赖：Kotlin/JVM + kotlinx-coroutines-core；禁止 Android、Compose、业务 Contracts、Runtime、数据库、网络和持久化依赖。
 
@@ -265,3 +265,12 @@ The three tests are present in the PR branch source tree. Their execution status
 - The tests assert counts and cleanup against the public bus lifecycle diagnostics; they do not assert throughput or allocation improvements.
 - Exact-head Core test/check and complete Flow Event module verification are required before marking this batch CI_VERIFIED.
 - JMH must separately compare releaseScope cost across unrelated retained scopes, and heap-retention profiling must verify the reverse index does not retain released ScopeIds or TopicScopeKeys.
+
+
+## 15. Exact-head benchmark fixture hardening (2026-12-14, PR #636)
+
+- The previous exact-head Flow Event runs on `122dffff16a30c03f8eb54ac75c4a6e349d3817a` completed with four failures in `:flow-event:flow-event-benchmark:test`. The job summary exposed fixture setup/stress and scope-release teardown stack locations but not assertion messages; this plan records the observed failure without claiming an unverified root cause.
+- Backpressure fixture now gates the first downstream handler, admits a second event into the SharedFlow-to-`channelFlow` rendezvous hand-off, and then starts the publisher whose suspension/close/cancellation is measured. Receipt validation includes all admitted event IDs.
+- Scope-release benchmark fixture waits for global upstream collection quiescence and owner-local partition/publisher lease quiescence before calling `releaseScope` or reusing a target owner. Teardown drains owners before validating canonical sequence counts and closing the bus.
+- Benchmark source map now includes `ScopeReleaseBenchmarkSupportTest.kt` and `ScopeReleaseBenchmarkSupportStressTest.kt`; the latter covers 128 background scopes × 16 target keys and repeated invocation scope reclamation.
+- This is fixture correctness coverage, not a Core throughput or memory-retention result. Exact-head CI is pending; JMH raw JSON and long-duration heap profiling remain required.
