@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -89,6 +90,7 @@ fun ActionCommandPalette(
         mutableStateOf(0)
     }
     val focusRequester = remember { FocusRequester() }
+    val listState = rememberLazyListState()
     val actions = remember(
         snapshot.treeId,
         snapshot.contextId,
@@ -128,8 +130,19 @@ fun ActionCommandPalette(
         matching.take(maxResults).mapIndexed { index, entry -> entry.copy(resultIndex = index) }
     }
     val groupedResults = remember(filtered) { filtered.groupBy(PaletteAction::groupPath) }
-    LaunchedEffect(normalizedQuery, filtered.size) {
+    LaunchedEffect(filtered) {
         selectedIndex = filtered.indexOfFirst { it.state.isInteractable }.takeIf { it >= 0 } ?: 0
+    }
+    val selectedListIndex = if (filtered.isEmpty()) {
+        0
+    } else {
+        val selected = filtered[selectedIndex.coerceIn(0, filtered.lastIndex)]
+        val groupIndex = groupedResults.keys.indexOf(selected.groupPath)
+        val headersBeforeOrAtSelection = groupedResults.keys.take(groupIndex + 1).count { it.isNotEmpty() }
+        selected.resultIndex + headersBeforeOrAtSelection
+    }
+    LaunchedEffect(selectedListIndex, filtered.isEmpty()) {
+        if (filtered.isNotEmpty()) listState.animateScrollToItem(selectedListIndex)
     }
 
     Dialog(onDismissRequest = onDismissRequest) {
@@ -194,7 +207,7 @@ fun ActionCommandPalette(
                         modifier = Modifier.padding(vertical = 24.dp),
                     )
                 } else {
-                    LazyColumn {
+                    LazyColumn(state = listState) {
                         groupedResults.forEach { (groupPath, entries) ->
                             if (groupPath.isNotEmpty()) {
                                 item(key = "group:" + groupPath.joinToString("/") { it.first }) {
