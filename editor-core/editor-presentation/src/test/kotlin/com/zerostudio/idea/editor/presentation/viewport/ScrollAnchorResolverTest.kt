@@ -27,12 +27,12 @@ class ScrollAnchorResolverTest {
 
   @Test fun resolvesAnchorToViewportRelativeLayoutPosition() {
     val anchor = ScrollAnchor(DocumentId("doc"), DocumentVersion(2), TextOffset(5), 3f)
-    assertEquals(7f, ScrollAnchorResolver().resolve(anchor, layout)!!, 0f)
+    assertEquals(7f, ScrollAnchorResolver().resolve(anchor, DocumentId("doc"), layout)!!, 0f)
   }
 
   @Test fun rejectsStaleLayoutVersion() {
     val anchor = ScrollAnchor(DocumentId("doc"), DocumentVersion(1), TextOffset(5), 3f)
-    assertNull(ScrollAnchorResolver().resolve(anchor, layout))
+    assertNull(ScrollAnchorResolver().resolve(anchor, DocumentId("doc"), layout))
   }
 
   @Test fun affinityIsRetainedAsBookmarkMetadata() {
