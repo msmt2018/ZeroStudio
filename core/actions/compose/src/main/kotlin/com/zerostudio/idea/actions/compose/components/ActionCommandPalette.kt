@@ -317,7 +317,7 @@ private fun collectPaletteActions(
                 addAll(collectPaletteActions(
                     node.children,
                     ancestorsEnabled && node.enabled,
-                    groupPath + (node.id.value to node.title),
+                    groupPath + (node.id.value to (node.title?.takeIf(String::isNotBlank) ?: node.id.value)),
                 ))
             is ResolvedActionTreeNode.Separator,
             is ResolvedActionTreeNode.Header -> Unit
