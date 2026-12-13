@@ -934,48 +934,25 @@ No legacy caller migration, compatibility adapter, old ActionItem/ActionData wra
 - This batch has not yet been validated by a completed workflow against its final HEAD. No Compose compilation, instrumentation device execution, accessibility or visual QA pass is claimed.
 
 
-## 13. Cross-cutting extension track — Android Widget Catalog and full Action surfaces
+## 13. Material 3 常用控件组合范围（修订）
 
-This is a new architecture track alongside the Unified Actions phases. It does not move Actions Core or Compose Renderer into acceptance, and it does not authorize legacy migration. The full specification is [ANDROID_WIDGET_EXTENSION_AND_ACTION_SURFACES.md](./ANDROID_WIDGET_EXTENSION_AND_ACTION_SURFACES.md).
+此前的 Android Widget Catalog / Widget Designer / Processor 扩展轨道已取消，不再作为 Unified Actions 的并行实施阶段。旧版 W0–W7 工作包、Widget Core/Renderer/Property Inspector 全量建设计划及自动生成目录方案均已废止。
 
-### 13.1 Widget Catalog work packages
+当前只维护常见 Material 3 控件组合和用途明确的 Actions 模板：
 
-| Work package | Deliverable | Exit gate |
-|---|---|---|
-| W0 Inventory | Reconcile current editor/dynamic renderer modules, AndroidX/Material dependencies, custom View/Compose components, third-party licenses and current property editing APIs | Repository module/dependency/source inventory reviewed; duplicate and unsupported report |
-| W1 Pure Core | WidgetId, WidgetDefinition, WidgetCategory, WidgetProviderId, WidgetValue, WidgetPropertySchema, WidgetLayoutSchema, WidgetDocumentNode, WidgetEventSchema, compatibility/capability descriptors | JVM tests for schema validation, immutable snapshots, duplicate registration, provider lifecycle and versioning |
-| W2 Metadata generation | Curated Android platform metadata, provider annotations/KSP, Gradle catalog generation, deterministic JSON/Kotlin output | Repeatable generation, API/dependency compatibility validation, schema/default/property reference tests |
-| W3 View backend | Allowlisted View factories, typed codecs, parent-specific LayoutParams, lifecycle/disposal, failure placeholder | Instrumentation for supported API levels, process/configuration lifecycle, recycling and property round trips |
-| W4 Compose backend | Typed composable provider registry, Material3 primitives, AndroidView interoperability for missing View components | Compose tests for recomposition, stable keys, semantics, lifecycle, reset/release and state hoisting |
-| W5 Property inspector | Schema-driven General/Layout/Appearance/Typography/Behavior/Accessibility/Events/Advanced groups; multi-selection and document transactions | Validation, mixed-value, undo/redo, resource resolution and preview/source parity tests |
-| W6 Provider packs | AndroidX/Material metadata and optional third-party adapters | License, maintenance, dependency, security, compatibility, accessibility and memory review per provider |
-| W7 Editor integration | Canvas, dynamic renderer, import/export, event binding to ActionId | End-to-end preview/runtime parity, persistence migration and no arbitrary class loading |
+1. Dropdown：标准、分组、复选、单选、嵌套菜单。
+2. Context Menu 与 Selection Toolbar。
+3. Toolbar/Overflow、NavigationBar、NavigationRail、NavigationDrawer。
+4. ModalBottomSheet、Dialog、Confirmation Dialog、Picker。
+5. Command Palette 与 Search Results。
+6. Settings、Filter、Properties Inspector、Tool Window、Side Inspector。
+7. Snackbar、Banner、Inline Notice、Badge、Progress、Task Aggregate Summary。
 
-### 13.2 Action surface completion packages
+**注册规则：** 普通 Kotlin API 显式声明 Action/Provider/Template；Registry 仅接受显式注册；Catalog 为静态维护的文档与测试索引。禁止运行时反射/classpath 扫描、自定义注解批量发现、KSP Processor、自动生成 Provider Registry，以及从项目数据动态加载任意类。
 
-1. **Dropdown / Grouped / Cascading:** preserve existing STANDARD/GROUPED/ICON_TEXT/CHECKBOX/RADIO/NESTED templates; complete desktop hover/focus, submenu keyboard policy, search filtering and shortcut/checked semantics.
-2. **BottomSheetActionMenu:** add LIST and GRID layouts, section headers, safe max-height and explicit destructive confirmation; reuse existing sheet host.
-3. **FloatingContextBar / BubbleMenu:** build anchor geometry, collision/inset handling, overflow collapse and selection invalidation around existing selection-toolbar contracts; do not intercept editor gestures with a full-screen popup.
-4. **CommandPaletteMenu:** extract reusable bounded indexed search/ranking; exact/prefix/alias/category/shortcut/recent/frequent and provider-supplied pinyin/transliteration tokens; keep persistence host-owned.
-5. **NavigationRailActions / ToolbarActionBar:** share priority/order-based responsive allocation and overflow projection; integrate official Material3 adaptive navigation where it matches window configuration.
-6. **RadialPieMenu / ExpandableFabMenu:** optional; define bounded sectors, edge-safe geometry, reduced-motion, back/dismiss, touch and keyboard semantics plus a complete linear accessibility alternative before implementation.
+**不纳入当前范围：** `:core:widgets:*`、`:editor-core:widget-designer`、全量 Android/AndroidX/Material/第三方控件目录、通用 WidgetPropertySchema/WidgetLayoutSchema 编辑平台、Radial/Pie Menu、Expandable FAB 和批量第三方适配。具体业务确有需要时，由业务模块显式依赖并接入，不建立全局发现机制。
 
-Additional menu types include context menus, inline editor/gutter action rows, multi-selection action bars, grid/share sheets, split-button/segmented actions, message/status/task menus and responsive overflow. All surfaces consume the same ActionTreeSnapshot and invoke the same host dispatcher.
-
-### 13.3 Ordering and non-goals
-
-- First complete W0 inventory and reconcile existing modules. Do not create speculative Gradle modules before dependency/source graph review.
-- Keep Widget Core independent from Actions Core. Shared icon metadata must be renderer-neutral; the current ActionIconResolverKey is defined in Compose and must not be imported into a pure Kotlin Widget Core. If a shared icon key is needed, promote a neutral descriptor to an appropriate common metadata contract in a separately reviewed change.
-- Do not scan the runtime classpath or Class.forName arbitrary project-supplied names. Use curated metadata + KSP/build-time generation + allowlisted provider factories.
-- Do not instantiate Compose content by reflection. Register typed composable renderer providers.
-- Do not add third-party UI dependencies to the base app merely to advertise catalog coverage.
-- Do not mark a widget supported until metadata, schema validation, factory, property application, lifecycle and tests all exist.
-- Do not migrate old Actions or remove legacy sources until all current Actions renderer/template sources and verification gates are complete.
-
-### 13.4 Documentation consistency gate
-
-Before reporting catalog coverage, reconcile ActionTemplateCatalog.kt, ActionComponentCatalog.kt, their tests, Material3 catalog, roadmap and source map from the same branch HEAD. Current documentation snapshots contain conflicting template totals; the live source/test pair is authoritative. A count is not an acceptance result.
-
+详细边界见 [Material 3 常用控件组合与 Action 表现边界](./ANDROID_WIDGET_EXTENSION_AND_ACTION_SURFACES.md)。本修订不改变 Actions Core、Registry、Execution、Tree 与现有 Compose Renderer 的既有契约。
 
 ## Follow-up batch — Reusable aggregate task feedback surface (PR #632)
 
