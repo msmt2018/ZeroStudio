@@ -871,3 +871,12 @@ main Run #3492 的 Build job 在系统依赖安装阶段因 Microsoft Ubuntu apt
 - Added instrumentation source for grouped fields, validation, submit/cancel, disabled/invalid policy, active RING progress and empty/error presentation. Promoted the existing catalog entry and registered the reusable component; synchronized README, Material3 specification and source map.
 - Catalog remains 47 templates total and advances to 33 implemented / 14 planned. Status is TEST_SOURCE_PRESENT only; exact-head CI and device/accessibility/visual verification are still required.
 - Host retains field values, validation computation, IME/focus policy, submission jobs, cancellation implementation, persistence and result publication. No legacy caller migration, compatibility adapter/facade or source deletion; Phase 8/9 remain frozen.
+
+### Phase 7 continuation — Destructive Confirmation (PR #632, 2026-12-13)
+
+- Implemented the existing `view.confirmation.destructive` roadmap entry with a dedicated Material 3 component and canonical template wrapper.
+- Cancel receives initial focus to establish a safe default. The optional exact-phrase challenge compares the host-controlled input exactly and disables confirmation until it matches. Confirm also requires host enablement and a non-busy state.
+- Busy state disables both action buttons and suppresses Back/outside dismissal; progress/busy copy, failure copy, risk summary, details and footer are host-published. The renderer does not execute or own destructive work.
+- Added instrumentation source for safe focus, confirm/dismiss intent isolation, phrase mismatch/match, busy lockout, error/details/footer and hidden state. Promoted the existing template ID and registered the dedicated component.
+- Catalog remains 47 templates total and advances to 34 implemented / 13 planned. TEST_SOURCE_PRESENT only; exact-head CI and device/accessibility/visual verification remain outstanding.
+- Host must revalidate target and authorization at dispatch time, own idempotency and operation lifecycle, and publish terminal state. No legacy caller migration, compatibility adapter or old source deletion; Phase 8/9 remain frozen.

@@ -1172,3 +1172,18 @@ CI diagnosis: Actions Core Validation #618 isolated Core JVM verification succee
 Catalog accounting: 47 templates total; 33 implemented / 14 planned. This promotes an existing planned template ID; it does not increase the total. Source/test registration is not CI_VERIFIED or device acceptance.
 
 Ownership boundary: Form values, validation computation, IME/focus traversal, submit work, cancellation implementation, persistence and result publication remain host-owned. The renderer emits only submit/cancel intents and never treats 100% progress as successful completion. No legacy Actions caller migration or compatibility adapter was introduced; Phase 8/9 remain frozen.
+
+## 1.32 Destructive confirmation template (PR #632 continuation, 2026-12-13)
+
+| File | Responsibility | Status |
+|---|---|---|
+| `compose/.../components/ActionDestructiveConfirmationDialog.kt` | Material 3 destructive confirmation; warning semantics; optional exact phrase challenge; Cancel receives initial focus; confirm guarded by phrase, host enablement and busy state; Back/outside dismissal and both actions blocked while busy; details/footer/error slots | Added; exact-head CI pending |
+| `compose/.../templates/forms/DestructiveConfirmation.kt` | Canonical `view.confirmation.destructive` template forwarding the complete controlled contract | Added; exact-head CI pending |
+| `compose/src/androidTest/.../templates/forms/DestructiveConfirmationTemplateTest.kt` | Safe focus, host intent isolation, phrase mismatch/match, busy lockout, error/details/footer and hidden state | Added; exact-head CI pending |
+| `ActionTemplateCatalog.kt` / template instrumentation | Registers component/template source/test paths and promotes the existing planned template | Updated |
+| `ActionComponentCatalog.kt` / component instrumentation | Registers dedicated destructive-confirmation component and Material 3 dependency metadata | Updated |
+| README / Roadmap / Material3 specification | Documents safety contract, Host ownership and catalog status | Updated |
+
+Catalog: 47 total; 34 implemented / 13 planned. TEST_SOURCE_PRESENT does not imply CI_VERIFIED or device acceptance. No legacy caller migration or compatibility adapter was introduced; Phase 8/9 remain frozen.
+
+Safety boundary: host must revalidate target identity and authorization immediately before dispatch, make destructive operations idempotent where possible, own the operation lifecycle and close the dialog only after publishing a terminal state. The renderer emits intents only.

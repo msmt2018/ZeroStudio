@@ -241,3 +241,9 @@ The canonical view.form.standard entry is implemented by ActionForm and Standard
 The host owns field values, validation computation, IME/focus policy, submission jobs, cancellation, persistence and the final result state. The form renderer does not create a second state store or execute work. Field and section IDs are validated globally, field slots receive the effective enabled policy, and lazy keys are stable.
 
 Current canonical catalog accounting: 47 templates total, 33 implemented / 14 planned. TEST_SOURCE_PRESENT is source/test registration only; exact-head CI, device, accessibility and visual verification remain separate gates.
+
+## Destructive confirmation template
+
+The canonical `view.confirmation.destructive` template uses `ActionDestructiveConfirmationDialog`. It provides an explicit risk summary, optional exact-phrase challenge, safe initial focus on Cancel, host-owned confirm/dismiss intents, host-published busy/error state and optional details/footer slots. A mismatched phrase disables confirmation. While busy, confirm/cancel and Back/outside dismissal are blocked to prevent duplicate or ambiguous destructive requests.
+
+The component does not execute deletion, overwrite, reset or other destructive work. The host owns authorization, target revalidation, idempotency, execution, cancellation policy, final state publication and dialog visibility. The canonical catalog now contains 47 templates: 34 implemented and 13 planned; the implemented status indicates registered source/test paths, not CI/device acceptance.

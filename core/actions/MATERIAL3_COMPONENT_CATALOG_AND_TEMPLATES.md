@@ -478,3 +478,9 @@ The canonical Command Details template is implemented by `ActionCommandDetails` 
 The canonical form uses a Material 3 surface container with a semantic title/description, grouped field sections, required markers, supporting and validation text, host-provided typed input slots, and a stable bottom action row. The renderer supports INLINE, CARD and OUTLINED_CARD container treatments. During host-published submission it reuses the shared progress family (LINEAR, CIRCULAR, RING or DOTS), status copy and optional host cancellation intent.
 
 The form is deliberately controlled: field values, validation rules, focus order, IME actions, keyboard navigation, submission/cancellation jobs, persistence and final success/error state belong to the host. A determinate 100% value is still only progress and must not be interpreted as success. Section and field IDs must be stable and unique across the form; field slots receive the effective enabled state.
+
+### 5.4 Destructive confirmation — view.confirmation.destructive
+
+The dedicated confirmation surface is for irreversible or high-impact operations such as deleting, overwriting or resetting data. It uses a Material 3 AlertDialog, error-colored primary action, explicit risk summary, optional exact-phrase challenge, details/footer slots and host-published error/busy feedback. Cancel receives initial focus; confirmation is disabled unless the host permits it and any configured phrase matches exactly. Busy state blocks both buttons and Back/outside dismissal, avoiding repeated dispatch or an ambiguous dismissal while the operation is active.
+
+This component is a presentation boundary, not a security/authorization boundary. The host must re-resolve the target, re-check authorization and current state immediately before invoking the operation, own idempotency/cancellation policy and publish the terminal result. The dialog never starts a task or assumes success.

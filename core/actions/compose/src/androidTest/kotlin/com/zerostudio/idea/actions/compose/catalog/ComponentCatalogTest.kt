@@ -249,6 +249,10 @@ class ComponentCatalogTest {
         assertTrue(actionPanel.sourcePath.endsWith("/ActionPanel.kt"))
         assertTrue(actionPanel.testPaths.single().endsWith("/ActionPanelTemplateTest.kt"))
         assertNotNull(catalog.find(ActionComponentId("action.confirmation-dialog")))
+        val destructiveConfirmation = catalog.find(ActionComponentId("action.destructive-confirmation"))!!
+        assertEquals(ActionComponentValidation.TEST_SOURCE_PRESENT, destructiveConfirmation.validation)
+        assertTrue(destructiveConfirmation.sourcePath.endsWith("/ActionDestructiveConfirmationDialog.kt"))
+        assertTrue(destructiveConfirmation.testPaths.single().endsWith("/DestructiveConfirmationTemplateTest.kt"))
         assertNotNull(catalog.find(ActionComponentId("action.dispatched-selection-toolbar")))
         assertNotNull(catalog.find(ActionComponentId("action.progress-indicator")))
         assertEquals(ActionComponentValidation.TEST_SOURCE_PRESENT, catalog.find(ActionComponentId("action.status-indicator"))?.validation)

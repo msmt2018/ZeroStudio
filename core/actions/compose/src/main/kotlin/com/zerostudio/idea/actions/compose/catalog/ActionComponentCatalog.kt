@@ -383,6 +383,13 @@ class ActionComponentCatalog private constructor(descriptors: Collection<ActionC
                         tests = listOf("src/androidTest/kotlin/com/zerostudio/idea/actions/compose/ActionCommandPaletteTest.kt"),
                     ),
                     component(
+                        "action.destructive-confirmation", "ActionDestructiveConfirmationDialog",
+                        ActionComponentCategory.CONTAINMENT,
+                        "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionDestructiveConfirmationDialog.kt",
+                        tests = listOf("src/androidTest/kotlin/com/zerostudio/idea/actions/compose/templates/forms/DestructiveConfirmationTemplateTest.kt"),
+                        material = setOf("material3.dialog", "material3.text-field", "material3.button", "material3.progress-indicator", "material3.badge"),
+                    ),
+                    component(
                         "action.dialog", "ActionDialog", ActionComponentCategory.CONTAINMENT,
                         "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionDialog.kt",
                         material = setOf("material3.dialog"),
