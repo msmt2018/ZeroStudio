@@ -176,6 +176,15 @@ class ComponentCatalogTest {
         assertEquals(ActionComponentValidation.TEST_SOURCE_PRESENT, catalog.find(ActionComponentId("action.status-indicator"))?.validation)
         assertEquals(ActionComponentValidation.TEST_SOURCE_PRESENT, catalog.find(ActionComponentId("action.message-card"))?.validation)
         assertNotNull(catalog.find(ActionComponentId("action.tooltip")))
+        assertNotNull(catalog.find(ActionComponentId("action.quick-actions")))
+        assertEquals(
+            ActionComponentValidation.TEST_SOURCE_PRESENT,
+            catalog.find(ActionComponentId("action.quick-actions"))?.validation,
+        )
+        assertEquals(
+            setOf(ActionSurface.QUICK_ACTIONS),
+            catalog.find(ActionComponentId("action.quick-actions"))?.surfaces,
+        )
         assertEquals(
             ActionComponentValidation.TEST_SOURCE_PRESENT,
             catalog.find(ActionComponentId("action.progress-indicator"))?.validation,
