@@ -651,3 +651,13 @@ main Run #3492 的 Build job 在系统依赖安装阶段因 Microsoft Ubuntu apt
 ### 验证状态
 
 源码已提交到原 PR #632。当前提交尚未取得 Actions Core Validation 的完整结果；新 instrumentation tests 需先通过 Android Test Kotlin source compilation，再由设备测试验证行为。不得将源码存在或测试源码编译等同于设备运行通过。
+
+
+### Phase 7 continuation: Nested Menu template routing and Compose compile fixes (PR #632, 2026-12-13)
+
+- `ActionMenuTemplateKind.NESTED` routes to the dedicated bounded drill-down `NestedMenu` renderer. Standard/grouped/checkbox/radio/icon-text templates continue to use the generic dropdown renderer; nested menus no longer depend on inline submenu expansion.
+- Expose `maximumDepth` on `ActionMenuTemplate` (range 1–8, default 5), validate it before composition and pass it to NestedMenu. Relevant tree/context/registry revisions reset navigation path state.
+- NestedMenu leaf rows now use shared `ActionMenuItem`, preserving checked-state semantics, destructive presentation, shortcut labels, icon/badge/loading and disabled-reason behavior consistently.
+- Fix Kotlin cross-module smart-cast diagnostics in ActionChip, ActionMenuItem and ActionSegmentedControl by caching nullable API properties into local immutable values. Add the missing Material3 DropdownMenuItem import to ActionDropdownMenu.
+- Extend ActionMenuTemplate instrumentation source to cover the canonical NESTED template route and configured depth; direct NestedMenu boundary tests remain.
+- Validation: prior Actions Core Validation #618 isolated Core JVM task passed but Compose renderer compile failed on the listed errors. Fixes are committed on this same PR #632; a new HEAD workflow is required before marking compile verified. No instrumentation device execution is claimed.
