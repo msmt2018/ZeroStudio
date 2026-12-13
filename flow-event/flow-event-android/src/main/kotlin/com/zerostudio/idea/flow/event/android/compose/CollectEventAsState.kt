@@ -3,9 +3,9 @@ package com.zerostudio.idea.flow.event.android.compose
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.LifecycleOwner
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -15,7 +15,7 @@ import kotlinx.coroutines.flow.Flow
  * Compose state; this helper does not buffer or replay values emitted while inactive.
  */
 @Composable
-public fun <T : Any> Flow<T>.collectEventAsState(
+public fun <T> Flow<T>.collectEventAsState(
   initialValue: T,
   lifecycleOwner: LifecycleOwner = LocalLifecycleOwner.current,
   minActiveState: Lifecycle.State = Lifecycle.State.STARTED,
