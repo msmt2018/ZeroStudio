@@ -61,6 +61,7 @@ flow-event-benchmark/
 │   ├── BackpressureLifecycleBenchmarkSupportStressTest.kt
 │   ├── ScopeReleaseBenchmarkSupportTest.kt
 │   ├── ScopeReleaseBenchmarkSupportStressTest.kt
+│   ├── BenchmarkFixtureTestSupport.kt
 │   ├── MultiPartitionConcurrentPublishBenchmarkSupportTest.kt
 │   ├── PartitionLifecycleBenchmarkSupportTest.kt
 │   └── ManagedSubscriptionLifecycleBenchmarkSupportTest.kt
@@ -96,7 +97,7 @@ JMH plugin/version 从 Version Catalog 管理；普通 push 做 compile + fixtur
 
 ## 6. Backpressure lifecycle fixture correction (2026-12-14)
 
-- `BackpressureLifecycleBenchmarkSupport.kt` now uses `BufferPolicy.Rendezvous` and a gated first handler. The next publisher's suspension follows the actual rendezvous contract; setup no longer fills a one-slot buffer by polling `tryPublish` until a scheduler-sensitive rejection boundary.
+- `BackpressureLifecycleBenchmarkSupport.kt` uses `BufferPolicy.Rendezvous` and a gated first handler. Setup calls non-suspending `tryPublish` until the bus reports `BUFFER_FULL`, then starts the suspending publisher. The fixture discovers the actual SharedFlow/channelFlow in-flight capacity rather than assuming a fixed event count; no fixed sleeps or scheduler-time polling are used.
 - `BackpressureLifecycleBenchmark.java` documents the zero-extra-buffer scenario and retains invocation-scoped fresh fixtures.
 - `BackpressureLifecycleBenchmarkSupportTest.kt` wraps setup inside try/finally so teardown is attempted even when setup fails.
 - `BackpressureLifecycleBenchmarkSupportStressTest.kt` repeats cancellation and close teardown 12 times each.
@@ -107,7 +108,7 @@ The revised fixture and tests await exact-head CI. JMH remains unexecuted; this 
 
 ## 7. Rendezvous backpressure fixture correction (2026-12-14)
 
-The lifecycle fixture now uses `BufferPolicy.Rendezvous` and a gated first handler. The next publisher suspends on the actual zero-extra-buffer SharedFlow contract. This removes the prior fill-until-full probe loop and assumptions about SharedFlow/channelFlow in-flight occupancy. The stress test repeats cancellation and close cycles 12 times each. The fixture correction awaits exact-head CI and does not constitute a JMH result.
+The lifecycle fixture uses `BufferPolicy.Rendezvous` and a gated first handler. It uses `tryPublish` to fill all immediately available in-flight capacity until `BUFFER_FULL`, then verifies the next suspending publisher owns the partition mutex and scope lease. This avoids assuming a particular number of SharedFlow/channelFlow in-flight slots. Stress tests repeat cancellation, close and release cycles 12 times each. The fixture correction awaits exact-head CI and does not constitute a JMH result.
 
 
 ## Scope-local sequence reclamation benchmark (2026-12-14, PR #636)
@@ -133,8 +134,10 @@ The corrected exact-head workflow is pending. The benchmark source and fixture t
 
 ## 2026-12-14 fixture quiescence and scope-reclamation regression coverage
 
-- `BackpressureLifecycleBenchmarkSupport.kt` models both stages of the rendezvous path: the first event is held by the downstream handler, a second event occupies the SharedFlow-to-`channelFlow` forwarding hand-off, and the next publisher is the operation whose suspension is measured. The receipt assertion includes all admitted setup events and the blocked event.
+- `BackpressureLifecycleBenchmarkSupport.kt` gates the first downstream handler, repeatedly uses non-suspending `tryPublish` to fill whatever capacity is immediately available across SharedFlow and the `channelFlow` hand-off, and stops only at the explicit `BUFFER_FULL` result. The next suspending publisher is then the measured operation. The fixture does not hard-code the number of admitted setup events; the receipt assertion includes every admitted ID and the blocked event.
 - `BackpressureLifecycleBenchmarkSupportStressTest.kt` repeats release, close and caller-cancellation teardown cycles; each fixture must return the scope publisher lease count to zero.
 - `ScopeReleaseBenchmarkSupport.kt` now waits for upstream collection, live partition and publisher lease counts to reach zero before considering a scope quiescent. Partition eviction occurs immediately before the upstream counter decrement, so partition count alone is not a sufficient teardown barrier.
 - `ScopeReleaseBenchmarkSupportTest.kt` verifies repeated target-scope reclamation; `ScopeReleaseBenchmarkSupportStressTest.kt` covers the maximum supported background topology (128 owners × 16 target keys) and repeated invocation scopes.
 - The previous exact-head run failed four benchmark fixture tests. The failure summary did not expose assertion messages; this change addresses the observed setup/teardown boundary without claiming that the diagnosis is proven. All added tests remain pending a new exact-head CI run.
+
+- `BenchmarkFixtureTestSupport.kt` is the shared test-only lifecycle wrapper; it preserves setup/operation exceptions and adds teardown exceptions as suppressed failures instead of masking the primary cause.
