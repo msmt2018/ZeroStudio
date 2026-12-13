@@ -209,6 +209,10 @@ class ComponentCatalogTest {
             ActionComponentValidation.TEST_SOURCE_PRESENT,
             catalog.find(ActionComponentId("action.content-state-panel"))?.validation,
         )
+        val propertiesInspector = catalog.find(ActionComponentId("action.properties-inspector"))!!
+        assertEquals(ActionComponentValidation.TEST_SOURCE_PRESENT, propertiesInspector.validation)
+        assertTrue(propertiesInspector.sourcePath.endsWith("/ActionPropertiesInspector.kt"))
+        assertTrue(propertiesInspector.testPaths.single().endsWith("/PropertiesInspectorTemplateTest.kt"))
         val settingsCategory = catalog.find(ActionComponentId("action.settings-category"))!!
         assertEquals(ActionComponentValidation.TEST_SOURCE_PRESENT, settingsCategory.validation)
         assertTrue(settingsCategory.sourcePath.endsWith("/ActionSettingsCategory.kt"))

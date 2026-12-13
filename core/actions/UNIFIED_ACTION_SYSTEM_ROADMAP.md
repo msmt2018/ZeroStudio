@@ -811,3 +811,9 @@ main Run #3492 的 Build job 在系统依赖安装阶段因 Microsoft Ubuntu apt
 - Property mutation, persistence, schema conversion and localization remain host responsibilities. Read-only rows reject activation; editor slots are passed an explicit effective-enabled policy.
 - Added instrumentation source and catalog/source-map/spec synchronization. Template catalog promotion is `TEST_SOURCE_PRESENT`, not CI/device verified.
 - Phase 7 remains open; no Feature migration or Legacy Retirement was started.
+
+
+### Component catalog synchronization — Properties Inspector
+
+- Promoted the reusable renderer as `action.properties-inspector` in the canonical Action Component Catalog, with exact production/test paths and supported Material3 dependency IDs.
+- Added catalog contract assertions. Catalog status remains `TEST_SOURCE_PRESENT`; CI and device execution results are pending.

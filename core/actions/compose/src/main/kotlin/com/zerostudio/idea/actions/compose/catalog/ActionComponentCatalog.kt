@@ -308,6 +308,12 @@ class ActionComponentCatalog private constructor(descriptors: Collection<ActionC
                         material = setOf("material3.card", "material3.badge", "material3.button", "material3.progress-indicator"),
                     ),
                     component(
+                        "action.properties-inspector", "ActionPropertiesInspector", ActionComponentCategory.CONTAINMENT,
+                        "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionPropertiesInspector.kt",
+                        tests = listOf("src/androidTest/kotlin/com/zerostudio/idea/actions/compose/templates/panels/PropertiesInspectorTemplateTest.kt"),
+                        material = setOf("material3.surface", "material3.list-item", "material3.badge"),
+                    ),
+                    component(
                         "action.settings-category", "ActionSettingsCategory", ActionComponentCategory.CONTAINMENT,
                         "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionSettingsCategory.kt",
                         tests = listOf("src/androidTest/kotlin/com/zerostudio/idea/actions/compose/templates/settings/SettingsTemplatesTest.kt"),

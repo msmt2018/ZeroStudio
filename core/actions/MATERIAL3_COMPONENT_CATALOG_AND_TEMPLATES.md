@@ -419,3 +419,8 @@ Instrumentation source `SettingsTemplatesTest` covers category intent dispatch, 
 - Values and all user-facing strings are host-localized. Optional typed editor slots receive an effective enabled boolean; property data and mutation remain outside the renderer.
 - Read-only rows cannot expose activation callbacks; editor slot and display value are mutually exclusive to prevent ambiguous dual rendering.
 - Instrumentation source covers grouped content, status/validation, empty state and slots. CI/device validation remains pending until workflow evidence is available.
+
+
+### Action component — Properties Inspector
+
+Catalog ID: `action.properties-inspector` (`ActionPropertiesInspector`). Material3 dependencies are limited to surface, list-item semantics and badge presentation. It provides grouped virtualized property rows with host-localized formatted values, status and validation feedback, and explicit composable editor slots. Host owns property data, schema conversion, mutation and persistence. Component and template instrumentation source paths are cataloged as present; no CI/device validation is asserted here.

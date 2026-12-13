@@ -1091,3 +1091,9 @@ CI diagnosis: Actions Core Validation #618 isolated Core JVM verification succee
 - Property groups/items validate stable unique identities; renderer virtualizes rows, presents host-localized values/supporting/status/validation text, and forwards explicit activation/editor slots without owning data mutation or persistence.
 - Read-only activation is prohibited by contract; editor slot receives enabled policy and cannot be combined with a display value. Header/footer and empty projection are supported.
 - Added `PropertiesInspectorTemplateTest` for grouped projection, status/validation, empty state and slots. Catalog source/test paths and counts are synchronized.
+
+
+### 1.26 Action Component Catalog — Properties Inspector
+
+- Registered `action.properties-inspector` with production source and instrumentation path in `ActionComponentCatalog`.
+- Added `ComponentCatalogTest` assertions for source path, test path and `TEST_SOURCE_PRESENT` validation. Material3 dependency references are limited to existing `surface`, `list-item`, and `badge` catalog entries.

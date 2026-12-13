@@ -187,3 +187,8 @@ Catalog count: 46 total (27 implemented / 19 planned). Registration indicates so
 ### Properties Inspector template
 
 `view.inspector.properties` is implemented with a virtualized, stable-keyed Material 3 inspector. Host-supplied property projections provide localized labels/values, status and validation copy, and optional editor composable slots. The renderer does not own property persistence, mutation, schema conversion or validation; read-only rows reject activation callbacks and editor slots receive the effective enabled policy.
+
+
+### Properties Inspector component
+
+The reusable `action.properties-inspector` component is indexed in the component catalog. Its implementation and instrumentation source are registered; catalog status indicates test source present, not that CI or device execution has passed.
