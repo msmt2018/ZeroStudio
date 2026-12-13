@@ -40,6 +40,17 @@ class FoldingPipelineTest {
   }
 
   @Test
+  fun registryEnforcesProviderCapacityBeforeMutation() {
+    val registry = FoldingProviderRegistry(maxProviders = 1)
+    registry.register("first", provider())
+    assertTrue(runCatching {
+      registry.register("second", provider())
+    }.exceptionOrNull() is IllegalArgumentException)
+    assertEquals(1, registry.snapshot().providers.size)
+    assertEquals(1L, registry.snapshot().generation)
+  }
+
+  @Test
   fun staleRegistrationHandleCannotRemoveAReusedProviderId() {
     val registry = FoldingProviderRegistry()
     val old = registry.register("syntax", provider())
