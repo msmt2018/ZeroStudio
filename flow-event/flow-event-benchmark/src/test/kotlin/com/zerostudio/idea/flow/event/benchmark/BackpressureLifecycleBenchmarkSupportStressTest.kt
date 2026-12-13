@@ -9,11 +9,8 @@ public class BackpressureLifecycleBenchmarkSupportStressTest {
   public fun repeatedCancellationCyclesReturnEveryPublisherLeaseToZero() {
     repeat(CYCLE_COUNT) {
       val support = BackpressureLifecycleBenchmarkSupport()
-      try {
-        support.setUp()
+      withBenchmarkFixture(support::setUp, support::tearDown) {
         assertEquals(1, support.cancelPublisherWhileBackpressured())
-      } finally {
-        support.tearDown()
       }
     }
   }
@@ -22,11 +19,8 @@ public class BackpressureLifecycleBenchmarkSupportStressTest {
   public fun repeatedCloseCyclesReturnEveryPublisherLeaseToZero() {
     repeat(CYCLE_COUNT) {
       val support = BackpressureLifecycleBenchmarkSupport()
-      try {
-        support.setUp()
+      withBenchmarkFixture(support::setUp, support::tearDown) {
         assertEquals(1, support.closeWhileBackpressured())
-      } finally {
-        support.tearDown()
       }
     }
   }
@@ -35,11 +29,8 @@ public class BackpressureLifecycleBenchmarkSupportStressTest {
   public fun repeatedReleaseCyclesDrainBothRendezvousStagesExactlyOnce() {
     repeat(CYCLE_COUNT) {
       val support = BackpressureLifecycleBenchmarkSupport()
-      try {
-        support.setUp()
+      withBenchmarkFixture(support::setUp, support::tearDown) {
         assertEquals(1, support.releaseBackpressure())
-      } finally {
-        support.tearDown()
       }
     }
   }
