@@ -18,8 +18,8 @@ data class ViewportLayoutResult(
 
 /**
  * Coordinates version-fenced layout reuse and bounded relayout for one viewport.
- * Geometry reuse requires the host-supplied DocumentId to match and the invalidation planner
- * to prove that every committed change is strictly after the visible range.
+ * Geometry reuse requires the host-supplied DocumentId and exact requested byte window to match
+ * the previous layout, and the invalidation planner to prove all committed changes are outside it.
  */
 class ViewportLayoutCoordinator(
   private val layoutEngine: EditorLayoutEngine,
@@ -37,7 +37,9 @@ class ViewportLayoutCoordinator(
     require(requestedRange.end.byteOffset <= snapshot.byteLength) {
       "Requested viewport range exceeds the snapshot byte length"
     }
-    val reusablePrevious = previousLayout.takeIf { previousDocumentId == snapshot.documentId }
+    val reusablePrevious = previousLayout.takeIf {
+      previousDocumentId == snapshot.documentId && it.visibleRange == requestedRange
+    }
     val invalidation = invalidationPlanner.plan(
       reusablePrevious, snapshot.version, changedRanges, constraintsChanged,
     )
@@ -47,6 +49,8 @@ class ViewportLayoutCoordinator(
       return ViewportLayoutResult(previous.copy(documentVersion = snapshot.version), invalidation, true)
     }
 
+    // For the same viewport, an edit may require layout from the earliest affected byte through
+    // the viewport end. For a moved viewport, reusablePrevious is null and requestedRange wins.
     val targetRange = (invalidation.invalidatedRange ?: requestedRange).clampTo(snapshot.byteLength)
     val measured = layoutEngine.layout(snapshot, targetRange, constraints)
     check(measured.documentVersion == snapshot.version) {
