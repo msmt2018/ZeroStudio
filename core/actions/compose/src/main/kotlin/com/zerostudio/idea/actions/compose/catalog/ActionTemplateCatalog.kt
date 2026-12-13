@@ -457,7 +457,6 @@ class ActionTemplateCatalog private constructor(definitions: Collection<ActionTe
                         "Bounded task queue menu with aggregate progress, explicit status counts and host-owned open/cancel/clear intents.",
                         setOf(ActionSurface.OVERFLOW_MENU), setOf("dropdown-menu", "list-item", "progress-indicator"),
                         setOf("dropdown-menu", "badge", "progress-indicator", "button"),
-                        slots = listOf(ActionTemplateSlotDescriptor("taskDetailsContent")),
                         parameters = listOf(
                             ActionTemplateParameterDescriptor("maxVisibleTasks", ActionTemplateParameterType.INTEGER,
                                 minimum = 1.0, maximum = 100.0),
