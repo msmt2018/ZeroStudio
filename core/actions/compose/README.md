@@ -95,3 +95,13 @@ padding; they must not estimate from a title alone.
 - `ActionTheme` supplies a default menu progress style and optional feedback palette. Action menu items now render ActionState.loading/progress/progressText. LINEAR is placed under the title; other styles use a compact trailing indicator.
 - `TaskProgressPanel` reuses the same status/progress renderers and exposes progress style/palette configuration.
 - `ActionMessageTemplate` and `ActionStatusTemplate` are reusable state templates. They never own execution, cancellation, retry or persistence.
+
+
+## Quick Actions surface and template
+
+- `ActionQuickActions` renders the canonical `QUICK_ACTIONS` surface from an immutable `ActionTreeSnapshot`; it does not persist usage history, pin state or ranking.
+- The host supplies `ActionQuickActionRanking` with stable node identities for pinned, recent, frequent and suggested buckets. Bucket order is retained; cross-bucket duplicates are assigned to the first bucket in Pinned → Recent → Frequent → Suggested order.
+- Stale IDs, hidden actions and actions that do not explicitly target `ActionSurface.QUICK_ACTIONS` are ignored. Disabled ancestor groups/submenus disable their descendants.
+- The host owns localized section/empty-state labels, persistence, ranking policy and dispatch. `QuickActionsTemplate` only composes the reusable surface and optional header/footer/empty slots.
+- Each section is bounded to 1–20 entries (default 5) to keep the panel predictable and avoid unbounded composition. The component uses the shared `ActionListItem` renderer, including checked/loading/progress/badge semantics.
+- The catalog now contains 36 templates: 14 implemented / 22 planned. The new template is marked TEST_SOURCE_PRESENT, not CI_VERIFIED, until the current HEAD passes its validation workflow.
