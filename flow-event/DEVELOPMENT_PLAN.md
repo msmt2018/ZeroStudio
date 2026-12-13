@@ -390,7 +390,7 @@ api/
   [x] EventSubscriber.kt
   [x] EventStream.kt
   [x] EventTopic.kt              # 含 eventClass + schemaVersion
-  [x] EventSubscription.kt
+  [x] EventSubscription.kt          # 显式 start() 支持 CoroutineStart.LAZY；join/cancelAndJoin/close 生命周期语义
   [x] ScopedEventBus.kt             # EventScope-aware publish/subscribe 与部分扇出结果
 model/
   [x] EventEnvelope.kt
@@ -1051,3 +1051,11 @@ Core 包含 `api`、`model`、`scope`、`stream`、`delivery`、`dispatch`、`su
 - 修改 benchmark Gradle task：输出 `build/reports/jmh/flow-event-jmh.json`，包含 JMH JSON 结果与 GC profiler 指标。
 - 修改 `.github/workflows/flow-event-validation.yml`：常规 push/PR 保持快速验证；手动 workflow_dispatch 额外运行 1/4/8 worker JMH matrix，并上传 JSON 结果和 JDK/CPU/commit 元数据。
 - 本批源码地图、Benchmark README 和开发计划已同步。新批次尚未获得 exact-head CI 或 JMH 原始测量结果；不宣称性能提升、内存稳定或全部 Core 性能验收通过。
+
+
+## Follow-up — explicit lazy subscription lifecycle control (2026-12-13)
+
+- 修复托管订阅 API 的生命周期缺口：`SubscriptionOptions.start` 已公开接受 `CoroutineStart.LAZY`，但此前 `EventSubscription` 没有任何启动操作，调用方只能得到一个永远不开始收集的 Job。
+- 在 `EventSubscription` 增加 `start(): Boolean` 生命周期操作，并由 `JobSubscriptionHandle` 委托到真实 Job 的 `start()`。只有从 New 状态成功转换为已启动时返回 true；重复启动、非 LAZY 已启动订阅、已完成或已取消订阅返回 false。
+- 新增 `EventSubscriptionTest.lazySubscriptionStartsOnlyWhenExplicitlyRequested`：验证 LAZY 创建后无 upstream registration、显式 start 后完成注册、事件能够被消费、重复 start 不产生二次启动、取消后再次 start 被拒绝。
+- 该修复只扩展 Core subscription lifecycle API，不改变 SharedFlow 分区缓冲、广播顺序、背压或异常隔离语义。最新验证 Run #49069409931（run #671）在本次源码提交 head `d672ec97b0b4203850866969e5f1c4eb9b934b9e` 上排队；源码地图已同步，最终文档提交后的 exact-head CI 仍需复核。
