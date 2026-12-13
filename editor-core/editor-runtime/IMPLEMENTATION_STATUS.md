@@ -52,3 +52,20 @@ Required tasks after Core compile blockers are resolved:
 ./gradlew :flow-event:flow-event-core:test :flow-event:flow-event-core:check
 ./gradlew :editor-core:editor-runtime:compileDebugKotlin :editor-core:editor-runtime:testDebugUnitTest
 ```
+
+
+## Active PR #634 branch delta
+
+The branch `feat/editor-renderer-flow-event-expansion` extends the mainline adapter without creating a second Gradle module or bus:
+
+- `EditorTextEvent.kt` and `EditorFileEvent.kt` define metadata-only committed text transaction and file/provider event contracts.
+- `AndroidEditorLifecycleEvents.kt` maps real AndroidX Lifecycle callbacks into host-scoped editor-domain facts and provides lifecycle-bound managed subscriptions.
+- `EditorDocumentEventBinding.kt` publishes coarse `DocumentChanged` only from post-commit document listener notifications.
+- `EditorEventSubscriptions.kt` adds typed cold Flow and managed subscription surfaces for text transactions, coarse document changes, session lifecycle, workspace/file resource events and Android host lifecycle. Envelope-preserving projections retain `EventMetadata`.
+- `EditorEventSubscriptionsTest.kt` verifies typed scope routing, file/workspace isolation, Android host events, envelope metadata and managed document/session subscriptions.
+
+Generic Android integration is implemented in `:flow-event:flow-event-android` through `Lifecycle.asEventFlow()` and `EventSubscriber.subscribeWhileAtLeast()`. The generic module does not import editor business types. Editor-specific host lifecycle publication remains in editor-runtime.
+
+Producer readiness is deliberately narrower than API readiness: coarse DocumentChanged is connected to the authoritative post-commit listener. Rich TransactionCommitted still requires a transaction receipt with stable transaction ID, origin and exact UTF-8 inserted/deleted byte deltas. File resource events still require real storage-provider/watch/operation outcome integrations. These facts are not inferred from UI requests.
+
+Branch status remains SOURCE + TEST SOURCE pending exact-head CI. No BUILD / UNIT_TEST success is claimed until the current PR head completes validation.
