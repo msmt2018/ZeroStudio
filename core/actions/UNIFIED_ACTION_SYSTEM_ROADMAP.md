@@ -792,3 +792,14 @@ main Run #3492 的 Build job 在系统依赖安装阶段因 Microsoft Ubuntu apt
 - 新增 instrumentation source 覆盖完整面板结构、Action dispatch、关闭回调、折叠内容移除和非 TOOLBAR action 过滤；同步 Component/Template Catalog、README、Material3 规范和 Source Map。
 - 模板目录累计 44 项：25 implemented / 19 planned。IMPLEMENTED / TEST_SOURCE_PRESENT 仅代表生产源码与测试源码登记；当前 HEAD CI 待验证，不标记 CI_VERIFIED。
 - Phase 7 继续推进；其余 view/settings/inspector/filter/search/selection/form/tool-window/picker/split/recent 模板尚未完成。Phase 8/9 继续冻结，不迁移旧调用方。
+
+
+### Phase 7 continuation — Settings Category / Detail templates（PR #632，2026-12-13）
+
+- 将标准模板计划项 `view.settings.category` 与 `view.settings.detail` 落地为生产 Material 3 renderer + canonical template wrappers。
+- Category renderer 支持 host-owned selected category，TWO_PANE 类别导航列表、SINGLE_PANE FilterChip selector、supporting text/badge/disabled state、keyed LazyColumn 设置列表、状态/validation 文案和 host control slots。窗口断点与类别持久化不由 renderer 决定。
+- Detail renderer 支持 stable-key virtualized sections、semantic headings、supporting/status/validation copy、empty state、header/footer；设置值和具体 Switch/Checkbox/Slider/TextField/selectors 均通过宿主提供 control slot，renderer 不建立 preferences store，不执行持久化或 mutation。
+- 公共参数边界检查空白 ID/label、重复 category/section/entry IDs、selected ID 不存在或指向 disabled category；交互只向 Host 发出显式类别或行 intent。
+- 新增 SettingsTemplatesTest instrumentation source，覆盖双栏/单栏类别切换、禁用类别阻断、分组detail/control slot、validation 与 empty/footer。Component/Template Catalog、catalog tests、README、Material3 spec、Source Map 同步。
+- 模板目录累计 46 项：27 implemented /19 planned。当前只登记 production source/test paths；CI/设备测试仍须独立验证，不标记 CI_VERIFIED。
+- Phase 7 继续推进。Inspector、Filter、Search Results、Selection Manager、Command Details、Form、Destructive Confirmation、Tool Window、Side Inspector、Picker、Split Pane、Recent Items 等计划项仍未全部完成；Phase 8/9 继续冻结。
