@@ -24,6 +24,11 @@ import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.dp
 import com.zerostudio.idea.actions.compose.ActionIconContent
 import com.zerostudio.idea.actions.compose.theme.actionStyle
+import com.zerostudio.idea.actions.compose.theme.actionProgressStyle
+import com.zerostudio.idea.actions.compose.theme.actionFeedbackColorsOverride
+import com.zerostudio.idea.actions.compose.components.ActionFeedbackStatus
+import com.zerostudio.idea.actions.compose.components.ActionProgressIndicator
+import com.zerostudio.idea.actions.compose.components.ActionProgressStyle
 import com.zerostudio.idea.actions.compose.theme.toComposeOverflow
 import com.zerostudio.idea.actions.compose.theme.toTextStyle
 import com.zerostudio.idea.actions.core.model.ActionDefinition
@@ -164,6 +169,10 @@ private fun ActionMenuItemContent(
     val badgeText = state.badge
     val disabledReason = state.disabledReason
         ?: if (!ancestorsEnabled) "Parent action group is disabled" else null
+    val hasProgress = state.loading || state.progress != null
+    val progressStyle = actionProgressStyle()
+    val feedbackColors = actionFeedbackColorsOverride()
+    val showTrailingProgress = hasProgress && progressStyle != ActionProgressStyle.LINEAR
 
     DropdownMenuItem(
         modifier = modifier.semantics {
@@ -205,12 +214,21 @@ private fun ActionMenuItemContent(
                         else -> MaterialTheme.colorScheme.onSurface
                     },
                 )
-                val supporting = state.subtitle ?: definition.subtitle
+                val supporting = state.progressText ?: state.subtitle ?: definition.subtitle
                 if (!supporting.isNullOrBlank()) {
                     Text(
                         text = supporting,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                if (hasProgress && progressStyle == ActionProgressStyle.LINEAR) {
+                    ActionProgressIndicator(
+                        progress = state.progress,
+                        style = ActionProgressStyle.LINEAR,
+                        status = ActionFeedbackStatus.RUNNING,
+                        feedbackColors = feedbackColors,
+                        showPercentage = state.progress != null,
                     )
                 }
             }
@@ -227,7 +245,7 @@ private fun ActionMenuItemContent(
             }
         } else null,
         trailingIcon = if (
-            selectionKind != null || state.loading || !badgeText.isNullOrBlank() || shortcut != null
+            selectionKind != null || showTrailingProgress || !badgeText.isNullOrBlank() || shortcut != null
         ) {
             {
                 Row(
@@ -251,9 +269,17 @@ private fun ActionMenuItemContent(
                             enabled = enabled,
                         )
                         else -> when {
-                            state.loading -> androidx.compose.material3.CircularProgressIndicator()
-                            !badgeText.isNullOrBlank() ->
-                                androidx.compose.material3.Badge { Text(badgeText) }
+                            showTrailingProgress -> ActionProgressIndicator(
+                                progress = state.progress,
+                                modifier = Modifier.size(20.dp),
+                                style = progressStyle,
+                                status = ActionFeedbackStatus.RUNNING,
+                                feedbackColors = feedbackColors,
+                                showPercentage = false,
+                                indicatorSize = 20.dp,
+                                strokeWidth = 2.dp,
+                            )
+                            !badgeText.isNullOrBlank() -> androidx.compose.material3.Badge { Text(badgeText) }
                         }
                     }
                     shortcut?.let {

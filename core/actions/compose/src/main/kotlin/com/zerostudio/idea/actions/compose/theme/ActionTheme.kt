@@ -22,6 +22,8 @@ import com.zerostudio.idea.actions.core.presentation.ActionPresentationResolver
 import com.zerostudio.idea.actions.core.presentation.ActionPresentationTokens
 import com.zerostudio.idea.actions.core.presentation.ActionShapeKind
 import com.zerostudio.idea.actions.core.presentation.ActionStyleTokens
+import com.zerostudio.idea.actions.compose.components.ActionFeedbackColors
+import com.zerostudio.idea.actions.compose.components.ActionProgressStyle
 
 /**
  * Compose boundary for the renderer-neutral Action design tokens.
@@ -34,19 +36,34 @@ private val LocalActionPresentationTokens =
     staticCompositionLocalOf { ActionPresentationTokens.material3Defaults() }
 
 private val LocalActionReducedMotion = staticCompositionLocalOf { false }
+private val LocalActionProgressStyle = staticCompositionLocalOf { ActionProgressStyle.LINEAR }
+private val LocalActionFeedbackColors = staticCompositionLocalOf<ActionFeedbackColors?> { null }
 
 @Composable
 fun ActionTheme(
     tokens: ActionPresentationTokens = ActionPresentationTokens.material3Defaults(),
     reducedMotion: Boolean = false,
+    progressStyle: ActionProgressStyle = ActionProgressStyle.LINEAR,
+    feedbackColors: ActionFeedbackColors? = null,
     content: @Composable () -> Unit,
 ) {
     CompositionLocalProvider(
         LocalActionPresentationTokens provides tokens,
         LocalActionReducedMotion provides reducedMotion,
+        LocalActionProgressStyle provides progressStyle,
+        LocalActionFeedbackColors provides feedbackColors,
         content = content,
     )
 }
+
+@Composable
+internal fun actionProgressStyle(): ActionProgressStyle = LocalActionProgressStyle.current
+
+@Composable
+internal fun actionFeedbackColorsOverride(): ActionFeedbackColors? = LocalActionFeedbackColors.current
+
+@Composable
+internal fun actionReducedMotionEnabled(): Boolean = LocalActionReducedMotion.current
 
 @Composable
 internal fun actionStyle(

@@ -16,6 +16,8 @@ import com.zerostudio.idea.actions.compose.components.ActionCheckboxMenuItem
 import com.zerostudio.idea.actions.compose.components.ActionMenuItem
 import com.zerostudio.idea.actions.compose.components.ActionRadioMenuItem
 import com.zerostudio.idea.actions.compose.components.ActionSwitchMenuItem
+import com.zerostudio.idea.actions.compose.components.ActionProgressStyle
+import com.zerostudio.idea.actions.compose.theme.ActionTheme
 import com.zerostudio.idea.actions.core.model.ActionDefinition
 import com.zerostudio.idea.actions.core.model.ActionId
 import com.zerostudio.idea.actions.core.model.ActionPresentationKind
@@ -102,6 +104,26 @@ class ActionMenuItemTest {
             .assertIsEnabled()
             .performClick()
         composeRule.runOnIdle { assertEquals(1, dispatches) }
+    }
+
+    @Test
+    fun loadingMenuItemUsesThemeConfiguredProgressRenderer() {
+        val node = action(
+            id = "project.sync",
+            title = "Synchronize project",
+            kind = ActionPresentationKind.MENU_ITEM,
+            state = ActionState(loading = true, progress = 0.35f, progressText = "Downloading dependencies"),
+        )
+        composeRule.setContent {
+            MaterialTheme {
+                ActionTheme(progressStyle = ActionProgressStyle.LINEAR) {
+                    ActionMenuItem(node = node, onClick = {})
+                }
+            }
+        }
+        composeRule.onNodeWithText("Synchronize project").assertExists()
+        composeRule.onNodeWithText("Downloading dependencies").assertExists()
+        composeRule.onNodeWithText("35%").assertExists()
     }
 
     @Test
