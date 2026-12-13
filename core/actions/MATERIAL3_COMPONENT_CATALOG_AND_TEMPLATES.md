@@ -392,3 +392,12 @@ The renderer now preserves Group/Submenu ancestry as section headings, supports 
 The existing Material 3 `ActionNavigationDrawer` renderer is now exposed through the canonical `NavigationDrawerTemplate` for `menu.navigation.drawer`. It supports MODAL, DISMISSIBLE and PERMANENT drawer modes, optional host-hoisted `DrawerState`, gesture enablement and header/footer slots. The host selects the mode from its adaptive window policy and owns navigation, selected destination restoration and close-after-selection behavior.
 
 The existing `ActionNavigationRail` renderer is exposed through `NavigationRailTemplate` for `menu.navigation.rail`, including icon resolver, always-show-label policy and header/footer slots. Both templates consume only the resolved NAVIGATION Action surface; they do not create a second navigation stack or mutate ActionState. A shared instrumentation suite covers drawer modes/state ownership, slot composition, rail filtering, ancestor-disabled propagation and dispatch. The catalog now contains 43 templates (24 implemented / 19 planned); this is source/test registration only, not CI_VERIFIED or device acceptance.
+
+
+### 13.6 Action panel template
+
+`view.action.panel` is implemented by `ActionPanel` and the canonical `ActionPanelTemplate` wrapper. The Material 3 container provides a semantic title/subtitle header, optional host header slot, resolved Action toolbar, content body and optional footer. Expansion and close are controlled callbacks; a collapsed panel keeps its header and action toolbar composed but does not compose the body or footer.
+
+The toolbar accepts only the supplied immutable ActionTreeSnapshot and filters to `ActionSurface.TOOLBAR`. It returns the original resolved Action node to the host; it does not execute handlers or mutate state. Snapshot and callback are an all-or-nothing pair. The host owns expansion state, localization, task lifecycle, navigation and snapshot publication. The template supports MaterialTheme defaults with explicit container/content color, shape, tonal elevation and body-padding overrides.
+
+The catalog now contains 44 templates: 25 implemented with source/test paths and 19 planned. This source/test registration does not claim CI_VERIFIED or device acceptance.
