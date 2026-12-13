@@ -168,6 +168,22 @@ class EditorRenderFramePipeline(
   fun snapshot(session: EditorRenderSession): EditorDrawFrame? =
     frameStore.snapshot(session)
 
+  /** Returns a revisioned state snapshot suitable for an observable host state holder. */
+  fun stateSnapshot(session: EditorRenderSession): EditorRenderFrameStore.Snapshot =
+    frameStore.stateSnapshot(session)
+
+  /**
+   * Registers a push-based observer for [session].
+   *
+   * The returned observation includes an initial snapshot captured atomically with
+   * registration. Notifications may arrive on the thread that publishes or changes the
+   * session; observers must keep callbacks short and must not perform layout or drawing.
+   */
+  fun observe(
+    session: EditorRenderSession,
+    observer: (EditorRenderFrameStore.Snapshot) -> Unit,
+  ): EditorRenderFrameStore.Observation = frameStore.observe(session, observer)
+
   /** Detaches only the exact active session and cancels any pending invalidation. */
   fun detach(session: EditorRenderSession): Boolean = synchronized(sessionLock) {
     if (!frameStore.detach(session)) return@synchronized false
