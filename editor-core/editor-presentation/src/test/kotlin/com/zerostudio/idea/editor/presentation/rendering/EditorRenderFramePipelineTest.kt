@@ -10,6 +10,10 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.yield
 
 class EditorRenderFramePipelineTest {
   @Test
@@ -127,6 +131,59 @@ class EditorRenderFramePipelineTest {
     assertTrue(retry!!.published)
     assertEquals(requestedGenerations[1], retry.invalidationGeneration)
     assertNull(pipeline.renderNextFrame(session) { _, _ -> error("Retry must consume pending work") })
+  }
+
+  @Test
+  fun suspendablePreparationPublishesAfterItsAsyncWorkCompletes() = runBlocking {
+    val requestedGenerations = mutableListOf<Long>()
+    val pipeline = EditorRenderFramePipeline(
+      requestFrame = { generation -> requestedGenerations.add(generation) },
+    )
+    val session = pipeline.attach(DocumentId("pipeline-document"))
+    val gate = CompletableDeferred<Unit>()
+
+    val preparation = async {
+      pipeline.prepareNextFrame(session) { invalidation ->
+        gate.await()
+        frame(version = 1L, generation = invalidation.generation)
+      }
+    }
+    yield()
+    assertFalse("Preparation must remain suspended until its inputs are ready", preparation.isCompleted)
+    assertNull(pipeline.snapshot(session))
+
+    gate.complete(Unit)
+    val outcome = preparation.await()
+    assertNotNull(outcome)
+    assertTrue(outcome!!.published)
+    assertEquals(requestedGenerations.single(), outcome.invalidationGeneration)
+    assertEquals(outcome.invalidationGeneration, pipeline.snapshot(session)!!.generation)
+  }
+
+  @Test
+  fun failedSuspendablePreparationRequeuesTheConsumedInvalidation() = runBlocking {
+    val requestedGenerations = mutableListOf<Long>()
+    val pipeline = EditorRenderFramePipeline(
+      requestFrame = { generation -> requestedGenerations.add(generation) },
+    )
+    val session = pipeline.attach(DocumentId("pipeline-document"))
+
+    try {
+      pipeline.prepareNextFrame(session) {
+        throw IllegalStateException("suspendable frame preparation failed")
+      }
+      throw AssertionError("Preparation failure must be propagated")
+    } catch (expected: IllegalStateException) {
+      assertEquals("suspendable frame preparation failed", expected.message)
+    }
+
+    assertEquals(2, requestedGenerations.size)
+    assertTrue(requestedGenerations[1] > requestedGenerations[0])
+    val retry = pipeline.prepareNextFrame(session) { invalidation ->
+      frame(version = 1L, generation = invalidation.generation)
+    }
+    assertNotNull(retry)
+    assertTrue(retry!!.published)
   }
 
   @Test(expected = IllegalArgumentException::class)
