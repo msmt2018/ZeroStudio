@@ -7,6 +7,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.LifecycleOwner
+import com.zerostudio.idea.flow.event.android.requireValidMinActiveState
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.collect
 
@@ -23,6 +24,7 @@ public fun <T> Flow<T>.CollectEventWithLifecycle(
   minActiveState: Lifecycle.State = Lifecycle.State.STARTED,
   onEvent: (T) -> Unit,
 ) {
+  minActiveState.requireValidMinActiveState()
   val currentOnEvent = rememberUpdatedState(onEvent)
   LaunchedEffect(this, lifecycleOwner, minActiveState) {
     lifecycleOwner.lifecycle.repeatOnLifecycle(minActiveState) {
