@@ -273,6 +273,7 @@ class ActionMenuTemplateTest {
                     expanded = true,
                     onDismissRequest = { dismissals++ },
                     onAction = { invocations++ },
+                    maximumDepth = 2,
                 )
             }
         }
