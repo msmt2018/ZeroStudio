@@ -32,7 +32,9 @@ public class ScopeReleaseBenchmarkSupport(
   private lateinit var bus: InMemoryEventBus
   private lateinit var topics: List<EventTopic<SequenceEvent>>
   private lateinit var backgroundScopes: List<ScopeId>
-  private lateinit var targetScope: ScopeId
+  private var targetScopeValue: String? = null
+  private val targetScope: ScopeId
+    get() = ScopeId(checkNotNull(targetScopeValue) { "Target scope has not been prepared" })
 
   public fun setUp() {
     require(backgroundScopeCount in MIN_BACKGROUND_SCOPES..MAX_BACKGROUND_SCOPES) {
@@ -43,28 +45,33 @@ public class ScopeReleaseBenchmarkSupport(
     }
 
     bus = InMemoryEventBus()
-    topics = List(MAX_TARGET_KEYS) { index ->
-      EventTopic.of<SequenceEvent>("benchmark.scope-release.topic-$index")
-    }
-    backgroundScopes = List(backgroundScopeCount) { index ->
-      ScopeId("jmh-scope-release-background-$index")
-    }
+    try {
+      topics = List(MAX_TARGET_KEYS) { index ->
+        EventTopic.of<SequenceEvent>("benchmark.scope-release.topic-$index")
+      }
+      backgroundScopes = List(backgroundScopeCount) { index ->
+        ScopeId("jmh-scope-release-background-$index")
+      }
 
-    backgroundScopes.forEachIndexed { index, scopeId ->
-      retainSequence(topics.first(), scopeId, index.toLong())
-    }
+      backgroundScopes.forEachIndexed { index, scopeId ->
+        retainSequence(topics.first(), scopeId, index.toLong())
+      }
 
-    check(bus.activePartitionCount == 0) {
-      "Background fixture retained live partitions"
-    }
-    check(bus.retainedSequenceCount == backgroundScopeCount) {
-      "Expected $backgroundScopeCount background sequence keys, found " + bus.retainedSequenceCount
+      check(bus.activePartitionCount == 0) {
+        "Background fixture retained live partitions"
+      }
+      check(bus.retainedSequenceCount == backgroundScopeCount) {
+        "Expected $backgroundScopeCount background sequence keys, found " + bus.retainedSequenceCount
+      }
+    } catch (failure: Throwable) {
+      bus.close()
+      throw failure
     }
   }
 
   /** Prepares target state outside the measured JMH invocation. */
   public fun prepareTargetScope() {
-    targetScope = ScopeId("jmh-scope-release-target-" + generation.incrementAndGet())
+    targetScopeValue = "jmh-scope-release-target-" + generation.incrementAndGet()
     repeat(targetSequenceKeyCount) { index ->
       retainSequence(topics[index], targetScope, index.toLong())
     }
@@ -98,15 +105,26 @@ public class ScopeReleaseBenchmarkSupport(
 
   public fun tearDown() {
     if (!this::bus.isInitialized) return
-    check(bus.activePartitionCount == 0) {
-      "Scope-release benchmark teardown found live partitions"
+    var failure: Throwable? = null
+    try {
+      check(bus.activePartitionCount == 0) {
+        "Scope-release benchmark teardown found live partitions"
+      }
+      check(bus.retainedSequenceCount == backgroundScopeCount) {
+        "Expected only background sequence keys before bus close"
+      }
+    } catch (caught: Throwable) {
+      failure = caught
     }
-    check(bus.retainedSequenceCount == backgroundScopeCount) {
-      "Expected only background sequence keys before bus close"
+
+    try {
+      bus.close()
+      check(bus.activePartitionCount == 0)
+      check(bus.retainedSequenceCount == 0)
+    } catch (caught: Throwable) {
+      if (failure == null) failure = caught else failure.addSuppressed(caught)
     }
-    bus.close()
-    check(bus.activePartitionCount == 0)
-    check(bus.retainedSequenceCount == 0)
+    failure?.let { throw it }
   }
 
   private fun retainSequence(
