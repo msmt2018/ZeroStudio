@@ -5,6 +5,7 @@ import com.zerostudio.idea.editor.api.document.EditorDocument
 import com.zerostudio.idea.editor.api.layout.EditorLayoutConstraints
 import com.zerostudio.idea.editor.api.layout.EditorLayoutEngine
 import com.zerostudio.idea.editor.api.layout.EditorLayoutSnapshot
+import com.zerostudio.idea.editor.presentation.layout.EditorViewportLayoutCoordinator
 import com.zerostudio.idea.editor.api.model.DocumentId
 import com.zerostudio.idea.editor.api.model.DocumentVersion
 import com.zerostudio.idea.editor.api.model.TextOffset
@@ -80,6 +81,57 @@ class EditorRenderFramePreparerTest {
     assertEquals(2, requested.size)
     assertTrue(snapshotState.closed)
     assertEquals(null, pipeline.snapshot(session))
+  }
+
+  @Test
+  fun reusesVersionReboundLayoutWithoutRunningLayoutEngineAgain() = runBlocking {
+    val documentId = DocumentId("frame-preparer-reuse")
+    var liveVersion = DocumentVersion(2L)
+    val snapshotState = FakeSnapshot(documentId, DocumentVersion(2L))
+    val document = fakeDocument(documentId, { liveVersion }, snapshotState.snapshot)
+    var layoutCalls = 0
+    val cachedLayout = emptyLayout(DocumentVersion(1L))
+    val layoutEngine = fakeLayoutEngine(cachedLayout) { layoutCalls++ }
+    val pipeline = EditorRenderFramePipeline(requestFrame = {})
+    val session = pipeline.attach(documentId)
+    val viewportCoordinator = EditorViewportLayoutCoordinator(
+      documentId = documentId,
+      initialDocumentVersion = DocumentVersion(1L),
+    )
+    assertTrue(viewportCoordinator.installLayout(cachedLayout))
+    val decision = requireNotNull(
+      viewportCoordinator.onDocumentChanged(
+        com.zerostudio.idea.editor.api.document.EditResult(
+          documentId = documentId,
+          previousVersion = DocumentVersion(1L),
+          newVersion = DocumentVersion(2L),
+          changedRanges = listOf(
+            TextRange(TextOffset(20L), TextOffset(24L)),
+          ),
+        ),
+      ),
+    )
+    val reusableLayout = requireNotNull(decision.reusableLayout)
+    val preparer = EditorRenderFramePreparer(
+      document = document,
+      layoutEngine = layoutEngine,
+      frameAssembler = assembler(),
+      pipeline = pipeline,
+    )
+
+    val outcome = preparer.prepare(
+      session = session,
+      visibleRange = emptyRange(),
+      constraints = constraints(),
+      viewport = viewport(),
+      reusableLayout = reusableLayout,
+    )
+
+    assertNotNull(outcome)
+    assertTrue(outcome!!.published)
+    assertEquals(0, layoutCalls)
+    assertEquals(DocumentVersion(2L), pipeline.snapshot(session)!!.documentVersion)
+    assertTrue(snapshotState.closed)
   }
 
   private fun assembler() = EditorDrawFrameAssembler(
