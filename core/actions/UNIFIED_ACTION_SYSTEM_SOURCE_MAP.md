@@ -1164,7 +1164,7 @@ CI diagnosis: Actions Core Validation #618 isolated Core JVM verification succee
 | compose/.../components/ActionForm.kt | Material 3 form container; immutable section/field projections; globally unique stable IDs; host-owned input slots with effective enabled policy; required/supporting/validation presentation; explicit submit/cancel intents; active-submission progress and host cancellation | Added; exact-head CI pending |
 | compose/.../templates/forms/StandardForm.kt | Canonical view.form.standard entry point delegating to the single form renderer | Added; exact-head CI pending |
 | compose/src/androidTest/.../templates/forms/StandardFormTest.kt | Grouped fields, validation copy, submit/cancel, disabled/invalid policy, active RING progress/cancellation and empty/error state | Added; exact-head CI pending |
-| compose/.../catalog/ActionComponentCatalog.kt | Registers action.form with Material3 Card/TextField/Button/Divider/Progress dependencies and exact test path | Updated |
+| compose/.../catalog/ActionComponentCatalog.kt | Registers action.form with Material3 Surface/TextField/Button/Progress dependencies and exact test path | Updated |
 | compose/.../catalog/ActionTemplateCatalog.kt | Promotes existing view.form.standard planned entry with exact production/test paths | Updated |
 | Catalog instrumentation tests | Assert component/template registration and updated planned/implemented counts | Updated |
 | Compose README / Material3 specification / Roadmap | Document form structure, host ownership and validation boundaries | Updated |
