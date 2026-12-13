@@ -73,7 +73,7 @@ class EditorRenderFrameStoreTest {
     val store = EditorRenderFrameStore()
     val session = store.attach(DocumentId("document-A"))
     val updates = mutableListOf<EditorRenderFrameStore.Snapshot>()
-    val observation = store.observe(session, updates::add)
+    val observation = store.observe(session) { updates.add(it) }
 
     assertEquals(session, observation.initialSnapshot.session)
     assertTrue(observation.initialSnapshot.isCurrentSession)
@@ -95,7 +95,7 @@ class EditorRenderFrameStoreTest {
     val store = EditorRenderFrameStore()
     val first = store.attach(DocumentId("document-A"))
     val updates = mutableListOf<EditorRenderFrameStore.Snapshot>()
-    val observation = store.observe(first, updates::add)
+    val observation = store.observe(first) { updates.add(it) }
     store.publish(first, frame(version = 1L, generation = 1L))
 
     store.attach(DocumentId("document-B"))
@@ -129,7 +129,7 @@ class EditorRenderFrameStoreTest {
     val store = EditorRenderFrameStore()
     val session = store.attach(DocumentId("document-A"))
     val received = mutableListOf<EditorRenderFrameStore.Snapshot>()
-    val observation = store.observe(session, received::add)
+    val observation = store.observe(session) { received.add(it) }
 
     store.publish(session, frame(version = 1L, generation = 1L))
     store.publish(session, frame(version = 2L, generation = 2L))
