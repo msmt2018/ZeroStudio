@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.yield
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -25,6 +26,7 @@ class CallbackFlowAdapterTest {
     }
 
     val first = async { flow.take(2).toList() }
+    while (emit == null) yield()
     assertTrue(checkNotNull(emit).invoke(1))
     assertTrue(checkNotNull(emit).invoke(2))
 
@@ -42,7 +44,7 @@ class CallbackFlowAdapterTest {
     }
 
     val collector = launch { flow.collect { } }
-    while (emit == null) kotlinx.coroutines.yield()
+    while (emit == null) yield()
     assertTrue(checkNotNull(emit).invoke(7))
     collector.cancelAndJoin()
 
@@ -54,6 +56,7 @@ class CallbackFlowAdapterTest {
   fun fullCallbackBufferFailsInsteadOfSilentlyDroppingEvents() = runBlocking {
     var emit: ((Int) -> Boolean)? = null
     val received = CompletableDeferred<Unit>()
+    val releaseCollector = CompletableDeferred<Unit>()
     val result = async {
       try {
         callbackFlowFromListener<Int>(capacity = 1) { callback ->
@@ -61,7 +64,7 @@ class CallbackFlowAdapterTest {
           ListenerRegistration.once { }
         }.collect {
           received.complete(Unit)
-          awaitCancellation()
+          releaseCollector.await()
         }
         false
       } catch (_: CallbackFlowOverflowException) {
@@ -69,11 +72,12 @@ class CallbackFlowAdapterTest {
       }
     }
 
-    while (emit == null) kotlinx.coroutines.yield()
+    while (emit == null) yield()
     assertTrue(checkNotNull(emit).invoke(1))
     received.await()
     assertTrue(checkNotNull(emit).invoke(2))
     assertFalse(checkNotNull(emit).invoke(3))
+    releaseCollector.complete(Unit)
     assertTrue(result.await())
   }
 }
