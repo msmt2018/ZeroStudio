@@ -439,7 +439,7 @@ The canonical Search Results template is implemented by `ActionSearchResults` / 
 
 - Uses a controlled Material 3 query field and grouped, stable-keyed, virtualized result rows.
 - Validates nonblank labels, unique group IDs, globally unique result IDs, query revision bounds, result limits and consistent loading/error/pagination callback contracts.
-- Distinguishes initial-query, empty, searching, error and populated states. Error/retry and active-search/cancel contracts are explicit pairs.
+- Distinguishes initial-query, empty, searching, error and populated states. retry is optional and appears only with a host callback; active search requires an explicit host cancellation callback..
 - Supports LINEAR, CIRCULAR, RING and DOTS progress feedback through the shared progress renderer; determinate/indeterminate semantics remain consistent with the shared progress component.
 - Result activation is emitted as a host intent. Disabled results have no click action. Query execution, debounce, stale revision rejection, cancellation, pagination, ranking and result persistence remain host-owned.
 - Results are bounded to 1–5,000 visible items (default 500); load-more is an explicit host callback and cannot be invoked repeatedly while loading.
