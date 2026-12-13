@@ -77,6 +77,48 @@ class DecorationPipelineTest {
   }
 
   @Test
+  fun concurrentProviderPublicationsKeepTheHighestAcceptedGeneration() {
+    val store = DecorationStore(documentId, DocumentVersion(1))
+    val workers = 12
+    val ready = java.util.concurrent.CountDownLatch(workers)
+    val start = java.util.concurrent.CountDownLatch(1)
+    val finished = java.util.concurrent.CountDownLatch(workers)
+    val executor = java.util.concurrent.Executors.newFixedThreadPool(workers)
+    val outcomes = java.util.concurrent.ConcurrentLinkedQueue<DecorationStoreUpdate>()
+
+    try {
+      repeat(workers) { index ->
+        val generation = (index + 1).toLong()
+        executor.execute {
+          ready.countDown()
+          try {
+            check(start.await(5, java.util.concurrent.TimeUnit.SECONDS))
+            outcomes += store.replace(
+              source(
+                "concurrent-provider",
+                generation,
+                listOf(decoration("generation-$generation", generation, generation + 1L)),
+              ),
+            )
+          } finally {
+            finished.countDown()
+          }
+        }
+      }
+
+      assertTrue("provider workers did not become ready", ready.await(5, java.util.concurrent.TimeUnit.SECONDS))
+      start.countDown()
+      assertTrue("provider workers did not finish", finished.await(5, java.util.concurrent.TimeUnit.SECONDS))
+      assertEquals(workers, outcomes.size)
+      assertEquals(12L, store.snapshot().sources.single().generation)
+      assertEquals(listOf("generation-12"), store.snapshot().entries.map { it.decoration.id })
+    } finally {
+      executor.shutdownNow()
+      assertTrue("provider executor did not terminate", executor.awaitTermination(5, java.util.concurrent.TimeUnit.SECONDS))
+    }
+  }
+
+  @Test
   fun rangeTransformerShiftsBeforeRangesAndUsesStableBoundaryAffinity() {
     val batch = batch(
       1,
