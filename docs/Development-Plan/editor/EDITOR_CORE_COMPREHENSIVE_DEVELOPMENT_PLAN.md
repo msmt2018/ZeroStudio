@@ -635,3 +635,22 @@ Android Compose instrumentation source verifies initial background painting, fra
 - The host passes `state.value.frame` to `EditorRenderSurface`. A stale/detached session is represented explicitly by `isCurrentSession=false` and `frame=null`; the paint surface remains a terminal immutable-frame consumer.
 
 Observer callbacks execute on the thread that mutates the store and must remain short. The Compose bridge only updates Compose state; all snapshot acquisition, layout and bounded frame assembly remain in the host's preparation path. JVM tests cover observer registration, revision ordering, replacement, detach and close. Android instrumentation source covers the complete publication-to-paint path and detach clearing. Exact-head BUILD / UNIT_TEST / ANDROID_INSTRUMENTED remains pending until CI executes successfully.
+
+
+### 18.15 Version-aware viewport layout invalidation and geometry reuse
+
+The existing `LayoutInvalidationPlanner` is now connected to committed document changes through `EditorViewportLayoutCoordinator` and the optional viewport-coordinator integration on `EditorDocumentRenderBinding`.
+
+The coordinator retains one immutable visible `EditorLayoutSnapshot` with a document-version fence. On each accepted post-commit `EditResult`, it verifies the version chain before passing changed byte ranges to the planner:
+
+- A contiguous change strictly after the half-open visible range leaves visible geometry unchanged. The coordinator creates a version-rebound immutable layout snapshot for the new document version; the host may pass this exact snapshot to `EditorRenderFramePreparer`.
+- A change before, inside, or exactly at the visible-range end invalidates retained layout and requires fresh measurement.
+- A missed/out-of-order version link is treated as unknown changed ranges and forces a full visible-layout rebuild. The coordinator never guesses missing edit ranges.
+- A viewport-constraint change (size, density, font metrics, wrapping or equivalent layout input) discards geometry even when the document version is unchanged.
+- An older asynchronous layout result cannot overwrite a newer installed layout.
+
+`EditorRenderFramePreparer` accepts an optional reusable layout only when its document version and visible range exactly match the acquired immutable document snapshot and requested range. It still assembles glyph text from the current snapshot, closes the snapshot lease in `finally`, and publishes through the existing session/generation fence. This optimization reuses geometry only; it does not reuse stale text payloads or materialize whole-document content.
+
+The document binding preserves a complete highest-version change receipt if a commit races listener registration and the baseline version read. The coordinator detects any skipped version link and falls back to full layout invalidation. Its decision callback executes on the document listener thread and must remain short; scheduling, cancellation and actual layout remain host responsibilities.
+
+JVM tests cover safe post-viewport reuse, visible edits, version gaps, duplicate/regressing receipts, constraint changes, stale layout rejection, binding integration and preparer reuse. Exact-head CI, Android instrumentation, device behavior and performance acceptance remain pending until independently verified.
