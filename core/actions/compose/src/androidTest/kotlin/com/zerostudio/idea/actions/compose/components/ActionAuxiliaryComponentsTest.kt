@@ -34,14 +34,13 @@ class ActionAuxiliaryComponentsTest {
                     style = ActionBadgeStyle.COUNT,
                     count = 124,
                     maxCount = 99,
-                    contentDescription = "124 unread notifications",
                     status = ActionFeedbackStatus.WARNING,
                 )
             }
         }
 
         composeRule.onNodeWithText("99+").assertIsDisplayed()
-        composeRule.onNodeWithContentDescription("124 unread notifications").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("124 notifications").assertIsDisplayed()
     }
 
     @Test
