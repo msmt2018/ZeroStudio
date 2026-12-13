@@ -1255,3 +1255,22 @@ Source/test inventory only. Exact-head CI, Android instrumentation execution, Ta
 **Aggregate semantics:** progress is completed work, not successful work. Queued tasks count as zero; running tasks contribute only a known fraction; terminal tasks count as complete work while failure/partial/cancelled counts remain independently visible. Unknown progress from any running task makes the aggregate indeterminate. The host remains the sole owner of task lifecycle and side effects.
 
 No legacy Actions migration, compatibility adapter or legacy deletion was performed. Phase 8/9 remain frozen until the full Actions source family and verification matrix are complete.
+
+
+## 1.37 Android Widget Catalog and expanded Action surfaces — architecture specification
+
+| Target / document | Responsibility | Status |
+|---|---|---|
+| `core/actions/ANDROID_WIDGET_EXTENSION_AND_ACTION_SURFACES.md` | Full Android Widget Catalog architecture, provider boundaries, typed property/layout schemas, build-time metadata generation, View/Compose renderers, third-party adapters, property inspector, Action surface inventory and implementation gates | Architecture document added; no Widget runtime source claimed |
+| `:core:widgets:core` | Pure Kotlin WidgetDefinition, WidgetPropertySchema, WidgetLayoutSchema, WidgetDocumentNode, WidgetValue, WidgetEventSchema and immutable provider registry | Planned; module creation gated on Gradle graph audit |
+| `:core:widgets:catalog-android` / `:core:widgets:processor` | Curated Android/AndroidX/Material metadata packs and KSP/Gradle deterministic catalog generation | Planned |
+| `:core:widgets:android` / `:core:widgets:compose` | Allowlisted View factories/property codecs and typed Compose provider renderers | Planned |
+| `:core:widgets:extensions:*` | Optional Lottie, image, chart, refresh and Media3 provider adapters | Planned; no third-party base dependencies |
+| `:editor-core:widget-designer` | Widget document/canvas, schema-driven inspector, preview and Action event binding | Planned; must be reconciled with existing editor modules before creation |
+| `:core:actions:compose` | Existing ActionTreeSnapshot-based dropdown, nested menu, command palette, bottom sheet, navigation rail and toolbar; add missing surface behaviors without duplicate Action registries | Existing partial surface implementation; remaining work detailed in architecture document |
+
+**Architecture decisions:** Widget metadata and Action execution remain separate. Widget Definition is serializable pure data; actual View/Compose instantiation is performed only by trusted registered providers. Catalog generation is build-time/curated + KSP, not unrestricted runtime classpath scanning. Widget events dispatch through ActionInvoker/Dispatcher.
+
+**Menu coverage:** Grouped/Nested dropdown, BottomSheet, CommandPalette, NavigationRail and Toolbar have existing source; FloatingContextBar/BubbleMenu anchoring/overflow, responsive priority-based toolbar allocation, pinyin-aware indexed search and radial/expandable-FAB accessibility/geometry remain explicit work items. Radial menu is optional, not a mandatory baseline.
+
+**Inventory note:** Existing documents currently report different Action Template Catalog totals (the roadmap and Material3 catalog/source-map snapshots are not synchronized). Reconcile the live catalog implementation and catalog tests before using a numeric total as a completion metric. Do not infer catalog completion from a count in documentation.
