@@ -63,12 +63,12 @@ sealed interface EditorFileEvent : EditorDomainEvent {
     const val MAX_AFFECTED_URIS = 256
     const val MAX_REVISION_LENGTH = 256
     const val MAX_FAILURE_CODE_LENGTH = 96
+  }
+}
 
-    private fun requireValidResourceUri(value: String) {
-      require(value.isNotBlank() && value.length <= 8_192) { "Resource URI is empty or too long" }
-      require(runCatching { URI(value).scheme?.isNotBlank() == true }.getOrDefault(false)) {
-        "Resource URI must be an absolute URI"
-      }
-    }
+private fun requireValidResourceUri(value: String) {
+  require(value.isNotBlank() && value.length <= 8_192) { "Resource URI is empty or too long" }
+  require(runCatching { URI(value).scheme?.isNotBlank() == true }.getOrDefault(false)) {
+    "Resource URI must be an absolute URI"
   }
 }
