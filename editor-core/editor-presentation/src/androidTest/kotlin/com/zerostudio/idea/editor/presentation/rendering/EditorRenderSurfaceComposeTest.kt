@@ -14,6 +14,7 @@ import com.zerostudio.idea.editor.api.model.DocumentVersion
 import com.zerostudio.idea.editor.api.model.TextOffset
 import com.zerostudio.idea.editor.api.model.TextRange
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
@@ -64,6 +65,51 @@ class EditorRenderSurfaceComposeTest {
 
     val pixel = composeRule.onRoot().captureToImage().toPixelMap()[4, 4]
     assertEquals(Color.Transparent, pixel)
+  }
+
+  @Test
+  fun observesPipelinePublicationAndClearsOnSessionDetach() {
+    val pipeline = EditorRenderFramePipeline(requestFrame = {})
+    val session = pipeline.attach(DocumentId("render-surface-test"))
+
+    composeRule.setContent {
+      val frameState = rememberEditorRenderFrameState(pipeline, session)
+      EditorRenderSurface(
+        frame = frameState.value.frame,
+        modifier = fixedSurfaceModifier(),
+      )
+    }
+    composeRule.waitForIdle()
+    assertEquals(Color.Transparent, composeRule.onRoot().captureToImage().toPixelMap()[4, 4])
+
+    composeRule.runOnIdle {
+      val outcome = pipeline.renderNextFrame(session) { invalidation, _ ->
+        frame(background = 0xff234567.toInt(), generation = invalidation.generation)
+      }
+      assertTrue(outcome?.published == true)
+    }
+    composeRule.waitForIdle()
+    assertEquals(
+      Color(0xff234567),
+      composeRule.onRoot().captureToImage().toPixelMap()[4, 4],
+    )
+
+    composeRule.runOnIdle {
+      pipeline.invalidate(session)
+      val outcome = pipeline.renderNextFrame(session) { invalidation, _ ->
+        frame(background = 0xff765432.toInt(), generation = invalidation.generation)
+      }
+      assertTrue(outcome?.published == true)
+    }
+    composeRule.waitForIdle()
+    assertEquals(
+      Color(0xff765432),
+      composeRule.onRoot().captureToImage().toPixelMap()[4, 4],
+    )
+
+    composeRule.runOnIdle { assertTrue(pipeline.detach(session)) }
+    composeRule.waitForIdle()
+    assertEquals(Color.Transparent, composeRule.onRoot().captureToImage().toPixelMap()[4, 4])
   }
 
   private fun fixedSurfaceModifier(): Modifier =
