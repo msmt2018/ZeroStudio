@@ -18,7 +18,7 @@ class EditorDocumentRenderBindingTest {
   fun committedChangesInvalidateOnlyTheMatchingActiveSession() {
     val document = FakeDocument()
     val requests = mutableListOf<Long>()
-    val pipeline = EditorRenderFramePipeline(requestFrame = requests::add)
+    val pipeline = EditorRenderFramePipeline(requestFrame = { generation -> requests.add(generation) })
     val session = pipeline.attach(document.id)
     requests.clear()
 
@@ -39,7 +39,7 @@ class EditorDocumentRenderBindingTest {
   fun duplicateAndRegressingCommitNotificationsAreIgnored() {
     val document = FakeDocument()
     val requests = mutableListOf<Long>()
-    val pipeline = EditorRenderFramePipeline(requestFrame = requests::add)
+    val pipeline = EditorRenderFramePipeline(requestFrame = { generation -> requests.add(generation) })
     val session = pipeline.attach(document.id)
     requests.clear()
     val binding = EditorDocumentRenderBinding.bind(document.editorDocument, pipeline, session)
@@ -57,7 +57,7 @@ class EditorDocumentRenderBindingTest {
   fun commitBetweenListenerRegistrationAndBaselineReadIsNotLost() {
     val document = FakeDocument()
     val requests = mutableListOf<Long>()
-    val pipeline = EditorRenderFramePipeline(requestFrame = requests::add)
+    val pipeline = EditorRenderFramePipeline(requestFrame = { generation -> requests.add(generation) })
     val session = pipeline.attach(document.id)
     requests.clear()
     document.afterVersionRead = { document.emit(2L) }
@@ -74,7 +74,7 @@ class EditorDocumentRenderBindingTest {
     val document = FakeDocument()
     val requests = mutableListOf<Long>()
     val failures = mutableListOf<Exception>()
-    val pipeline = EditorRenderFramePipeline(requestFrame = requests::add)
+    val pipeline = EditorRenderFramePipeline(requestFrame = { generation -> requests.add(generation) })
     val session = pipeline.attach(document.id)
     requests.clear()
     val binding = EditorDocumentRenderBinding.bind(
