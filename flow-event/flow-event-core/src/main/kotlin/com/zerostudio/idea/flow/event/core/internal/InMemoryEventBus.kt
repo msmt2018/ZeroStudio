@@ -399,8 +399,8 @@ public class InMemoryEventBus(
   /**
    * Releases all retained partition sequence state owned by [scopeId].
    *
-   * Returns false while any upstream collection for the scope is active. This prevents a caller
-   * from resetting sequence identity while publishers or collectors can still observe the scope.
+   * Returns false while an upstream collection, in-flight publisher, or live partition for the
+   * scope is active. The owner can reclaim sequence state only after all publishers have unwound.
    * The operation is idempotent; releasing an unknown or already released scope succeeds.
    */
   public fun releaseScope(scopeId: ScopeId): Boolean = synchronized(lock) {

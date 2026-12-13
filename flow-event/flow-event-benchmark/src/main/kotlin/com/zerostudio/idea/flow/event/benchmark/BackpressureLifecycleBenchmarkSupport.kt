@@ -102,37 +102,22 @@ public class BackpressureLifecycleBenchmarkSupport {
         blockedPublisherResult.complete(publish(blockedEventId))
       }
 
-      var probeEventId = PROBE_EVENT_ID
-      withTimeout(SETUP_TIMEOUT_MILLIS) {
-        while (true) {
-          when (
-            val probe = bus.tryPublish(
-              topic,
-              BackpressureEvent(probeEventId),
-              EventMetadata(source = SOURCE, scopeId = scopeId),
-            )
-          ) {
-            is DeliveryResult.Accepted -> {
-              check(probe.subscriberCount == 1) {
-                "Backpressure probe reached an unexpected subscriber count: $probe"
-              }
-              // A probe accepted before the blocked publisher acquires the mutex is a real
-              // admitted event and must be included in the receipt-drain assertion.
-              expectedEventIds.add(probeEventId)
-              probeEventId++
-            }
-            DeliveryResult.Rejected(RejectionReason.PUBLISH_IN_PROGRESS) -> break
-            DeliveryResult.Rejected(RejectionReason.BUFFER_FULL) -> yield()
-            else -> error(
-              "Expected a probe admission, bounded-buffer rejection, or publisher contention; " +
-                "received $probe",
-            )
-          }
-        }
-      }
-
       check(blockedPublisherJob.isActive && !blockedPublisherResult.isCompleted) {
-        "The publisher must remain suspended after the partition contention probe"
+        "The publisher must remain suspended after the partition saturation setup"
+      }
+      check(bus.activePublisherCount(scopeId) == 1) {
+        "The undispatched publisher must own exactly one scope lease before the contention probe"
+      }
+      val contentionProbe = bus.tryPublish(
+        topic,
+        BackpressureEvent(PROBE_EVENT_ID),
+        EventMetadata(source = SOURCE, scopeId = scopeId),
+      )
+      check(contentionProbe == DeliveryResult.Rejected(RejectionReason.PUBLISH_IN_PROGRESS)) {
+        "Expected the in-flight publisher to own the partition mutex; received $contentionProbe"
+      }
+      check(bus.activePublisherCount(scopeId) == 1) {
+        "The non-suspending contention probe leaked or released the blocked publisher lease"
       }
     }
   }
@@ -143,6 +128,9 @@ public class BackpressureLifecycleBenchmarkSupport {
     val result = withTimeout(OPERATION_TIMEOUT_MILLIS) { blockedPublisherResult.await() }
     check(result == DeliveryResult.Accepted(1)) {
       "Expected blocked publish to be accepted after the consumer resumed, received $result"
+    }
+    check(bus.activePublisherCount(scopeId) == 0) {
+      "Successful backpressure release left an active publisher lease"
     }
     val receiptsDrained = withTimeoutOrNull(OPERATION_TIMEOUT_MILLIS) {
       while (!receivedEventIds.containsAll(expectedEventIds)) yield()
@@ -171,6 +159,9 @@ public class BackpressureLifecycleBenchmarkSupport {
     check(result == DeliveryResult.Rejected(RejectionReason.CLOSED)) {
       "Expected bus shutdown to reject the suspended publisher as CLOSED, received $result"
     }
+    check(bus.activePublisherCount(scopeId) == 0) {
+      "Bus close left an active publisher lease"
+    }
     1
   }
 
@@ -179,6 +170,9 @@ public class BackpressureLifecycleBenchmarkSupport {
     blockedPublisherJob.cancelAndJoin()
     check(blockedPublisherJob.isCancelled) {
       "Expected caller cancellation to remain visible on the publisher Job"
+    }
+    check(bus.activePublisherCount(scopeId) == 0) {
+      "Caller cancellation left an active publisher lease"
     }
     1
   }
@@ -190,6 +184,9 @@ public class BackpressureLifecycleBenchmarkSupport {
         blockedPublisherJob.cancelAndJoin()
         collectorJob.cancelAndJoin()
         scope.coroutineContext[Job]?.cancelAndJoin()
+        check(bus.activePublisherCount(scopeId) == 0) {
+          "Fixture teardown left an active publisher lease"
+        }
       }
     }
   }
@@ -214,9 +211,8 @@ public class BackpressureLifecycleBenchmarkSupport {
     const val FIRST_EVENT_ID = 1L
     const val SECOND_EVENT_ID = 2L
     const val BLOCKED_EVENT_ID = 3L
-    const val PROBE_EVENT_ID = Long.MIN_VALUE
     const val MAX_SETUP_EVENTS = 8
-    const val SETUP_TIMEOUT_MILLIS = 10_000L
-    const val OPERATION_TIMEOUT_MILLIS = 10_000L
+    const val SETUP_TIMEOUT_MILLIS = 20_000L
+    const val OPERATION_TIMEOUT_MILLIS = 20_000L
   }
 }

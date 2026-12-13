@@ -382,7 +382,7 @@ Application
 
 包：`com.zerostudio.idea.flow.event.core`
 
-当前 main 生产源码状态（`[x]` 表示文件存在）。核对 main 基线的 Core 子树共 43 个生产 Kotlin 文件、20 个测试 Kotlin 文件；当前 `feat/flow-event-production` 分支在该基线上新增 2 个生产 Kotlin 文件与 1 个测试 Kotlin 文件，分支当前应为 45 个生产文件、21 个测试文件。文件存在不等于代码审查、构建、测试或性能验收通过；当前 CI 验证状态见第 13 节。
+当前 main 生产源码状态（`[x]` 表示文件存在）。核对当前 main Core 子树共 45 个生产 Kotlin 文件、21 个测试 Kotlin 文件；本 PR 在该基线上新增 1 个测试文件，当前分支应为 45 个生产文件、22 个测试文件。文件存在不等于代码审查、构建、测试或性能验收通过；当前 CI 验证状态见第 13 节。
 
 ```text
 api/
@@ -439,14 +439,14 @@ util/
   [x] FlowExtensions.kt          # 保持 cold/sequential；不引入 dispatcher、buffer 或 detached Job
   [x] EventValidation.kt         # topic、payload runtime class、schemaVersion 与 envelope identity 校验；提供独立 payload/metadata 校验入口
 internal/
-  [x] InMemoryEventBus.kt         # Registry 层级路由；独立分区背压；上游订阅计数；分区序列跨空闲回收保留并由 releaseScope 显式释放；旧 ScopeId API 保持精确匹配
+  [x] InMemoryEventBus.kt         # Registry 层级路由；独立分区背压；upstream/publisher scope 计数；当前分区身份 lease；sequence 释放防旧 snapshot 回写；旧 ScopeId API 保持精确匹配
 ```
 
 模块构建文件：`flow-event/flow-event-core/build.gradle.kts`（Kotlin/JVM，导出仓库 Version Catalog 中的 Coroutines Core）。
 
 ### 7.1.1 main 当前已存在的测试源码
 
-main 的 Core 测试树当前包含以下 20 个测试文件（文件存在，不代表已通过执行）：
+main 的 Core 测试树当前包含以下 21 个测试文件（文件存在，不代表已通过执行）；当前 PR 另新增 InMemoryEventBusPublisherLeaseTest.kt：
 
 ```text
 api/
@@ -459,6 +459,7 @@ dispatch/
 internal/
   [x] InMemoryEventBusContractTest.kt
   [x] InMemoryEventBusTest.kt
+  [x] InMemoryEventBusPublisherLeaseTest.kt # 当前 PR 新增：publisher lease、背压竞争、取消清理与 Scope 隔离
   [x] ScopedEventBusTest.kt
 model/
   [x] EventIdentityTest.kt
@@ -481,7 +482,7 @@ util/
   [x] FlowExtensionsTest.kt
 ```
 
-测试源码覆盖 API、事件身份/元数据/版本、作用域匹配、Shared/State/Channel 三类流、Factory 配置、投递策略、分发、订阅与 Registry、ScopedEventBus、EventValidation 和 Flow 扩展。还需通过实际 CI 确认这些测试能编译并执行；当前 #308 在 `:flow-event:flow-event-core:compileKotlin` 阶段失败，因此本轮没有任何 Core 测试结果可报告为通过。
+测试源码覆盖 API、事件身份/元数据/版本、作用域匹配、Shared/State/Channel 三类流、Factory 配置、投递策略、分发、订阅与 Registry、ScopedEventBus、publisher lease 生命周期、EventValidation 和 Flow 扩展。还需通过实际 CI 确认这些测试能编译并执行；当前 #308 在 `:flow-event:flow-event-core:compileKotlin` 阶段失败，因此本轮没有任何 Core 测试结果可报告为通过。
 
 ### 7.2 flow-event-contracts
 

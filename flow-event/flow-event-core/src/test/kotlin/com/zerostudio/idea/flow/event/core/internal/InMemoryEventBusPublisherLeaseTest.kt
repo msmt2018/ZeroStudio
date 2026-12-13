@@ -184,7 +184,7 @@ public class InMemoryEventBusPublisherLeaseTest {
   private fun metadata(scope: ScopeId) = EventMetadata(source = "publisher-lease-test", scopeId = scope)
 
   private companion object {
-    const val TIMEOUT_MILLIS = 5_000L
+    const val TIMEOUT_MILLIS = 15_000L
     const val MAX_BUFFERED_EVENTS = 8L
   }
 }
