@@ -453,6 +453,12 @@ class ActionComponentCatalog private constructor(descriptors: Collection<ActionC
                         material = setOf("material3.progress-indicator"),
                     ),
                     component(
+                        "action.feedback-glyph", "ActionFeedbackGlyph", ActionComponentCategory.ACTIONS,
+                        "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionFeedbackGlyph.kt",
+                        tests = listOf("src/androidTest/kotlin/com/zerostudio/idea/actions/compose/ActionFeedbackGlyphTest.kt"),
+                        material = setOf("material3.badge", "material3.surface"),
+                    ),
+                    component(
                         "action.status-indicator", "ActionStatusIndicator", ActionComponentCategory.ACTIONS,
                         "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionStatusIndicator.kt",
                         tests = listOf("src/androidTest/kotlin/com/zerostudio/idea/actions/compose/ActionFeedbackComponentsTest.kt"),
