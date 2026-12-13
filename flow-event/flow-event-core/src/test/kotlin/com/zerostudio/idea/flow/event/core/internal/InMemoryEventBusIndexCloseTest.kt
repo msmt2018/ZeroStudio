@@ -55,6 +55,7 @@ public class InMemoryEventBusIndexCloseTest {
       scopes.forEach { scopeId ->
         assertEquals(0, bus.activePartitionCount(scopeId))
         assertEquals(0, bus.retainedSequenceCount(scopeId))
+        assertEquals(0, bus.activePublisherCount(scopeId))
         assertTrue(bus.releaseScope(scopeId))
       }
       assertEquals(0, bus.activeUpstreamCount)
