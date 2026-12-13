@@ -165,10 +165,10 @@ core/actions/compose/
     │       ├── ActionSelectionToolbar.kt
     │       ├── DispatchedActionSelectionToolbar.kt
     │       ├── ActionNavigationRail.kt
-│       ├── ActionNavigationDrawer.kt
-│       ├── ActionNavigationBar.kt
-│       ├── ActionNavigationTabs.kt
-│       ├── ActionContentStatePanel.kt
+    │       ├── ActionNavigationDrawer.kt
+    │       ├── ActionNavigationBar.kt
+    │       ├── ActionNavigationTabs.kt
+    │       ├── ActionContentStatePanel.kt
     │       ├── ActionCommandPalette.kt
     │       ├── ActionDialog.kt
     │       └── ActionBottomSheet.kt
@@ -180,8 +180,8 @@ core/actions/compose/
     │   │   ├── RadioMenu.kt
     │   │   ├── IconTextMenu.kt
     │   │   ├── NestedMenu.kt
-│   │   ├── NavigationDrawerTemplate.kt
-│   │   ├── NavigationRailTemplate.kt
+    │   │   ├── NavigationDrawerTemplate.kt
+    │   │   ├── NavigationRailTemplate.kt
     │   └── templates/panels/
     │       └── TaskProgressPanel.kt
     └── androidTest/kotlin/com/zerostudio/idea/actions/compose/
@@ -228,7 +228,8 @@ core/actions/compose/
 | `ActionContextMenuTemplateTest.kt` | 上下文模板 ID、文件树目标过滤、dispatch/dismiss、slot 行为测试 | 测试源码已写入，待 CI 执行 |
 | `ActionSelectionToolbar.kt` | Selection surface 的工具栏适配 | 已写入，待 UI 验证 |
 | `DispatchedActionSelectionToolbar.kt` | 收集 Editor Runtime 的 `StateFlow<ActionTreeSnapshot?>`；将 Selection Toolbar 动作节点交给 Runtime `invoke` 边界，并向宿主返回 Started/Joined/Dropped/Replaced/Rejected 准入结果 | 已写入；待 Compose 编译和宿主集成验证 |
-| `ActionNavigationRail.kt` | Navigation surface 的 Material3 Rail 适配 | 已写入，待 UI 验证 |
+| `ActionNavigationRail.kt` | Navigation surface 的 Material3 Rail 适配；祖先 Group/Submenu 禁用状态向下传播 | 已写入；模板和 instrumentation source 已登记，待 CI 验证 |
+| `ActionNavigationDrawer.kt` | Material3 Modal/Dismissible/Permanent Drawer；消费 NAVIGATION Surface、checked selection、可见/禁用状态、祖先组禁用传播、可滚动内容及宿主 hoist 的 DrawerState | 已实现；模板和 instrumentation source 已登记，待 CI 验证 |
 | `ActionCommandPalette.kt` | context/tree/registry/provider revision 感知的多词搜索与限量结果 | 已写入，待 UI 验证 |
 | `ActionCommandPaletteTest.kt` | 多词匹配 title/keywords 并排除非匹配项 | 测试源码已修正；当前 HEAD 的 Actions Core Validation 尚未完成，待最终编译与执行结果 |
 | `ActionDialog.kt` | Dialog 容器和 ConfirmationRequest 呈现 | 已写入，待 UI 验证 |
