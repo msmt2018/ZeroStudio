@@ -3,8 +3,6 @@ package com.zerostudio.idea.editor.presentation.rendering
 import com.zerostudio.idea.editor.api.document.DocumentSnapshot
 import com.zerostudio.idea.editor.api.layout.EditorLayoutSnapshot
 import com.zerostudio.idea.editor.api.layout.VisualLineLayout
-import com.zerostudio.idea.editor.api.model.DocumentVersion
-import com.zerostudio.idea.editor.api.model.TextRange
 
 /**
  * Converts a version-matched, viewport-bounded layout snapshot into the immutable paint model.
