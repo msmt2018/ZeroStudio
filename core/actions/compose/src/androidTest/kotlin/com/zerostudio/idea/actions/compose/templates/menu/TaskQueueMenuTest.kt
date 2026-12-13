@@ -43,7 +43,8 @@ class TaskQueueMenuTest {
             }
         }
 
-        composeRule.onNodeWithText("2 total · 1 active").assertIsDisplayed()
+        composeRule.onNodeWithText("1 active · 2 total").assertIsDisplayed()
+        composeRule.onNodeWithText("Task queue summary").assertIsDisplayed()
         composeRule.onNodeWithText("Overall progress · 75%").assertIsDisplayed()
         composeRule.onNodeWithText("Index project").assertIsDisplayed()
         composeRule.onNodeWithText("Indexing source files").assertIsDisplayed()
