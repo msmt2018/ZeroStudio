@@ -22,6 +22,15 @@ public class BackpressureLifecycleBenchmarkSupportTest {
   }
 
   @Test
+  public fun teardownRemainsIdempotentAfterLifecycleOperationCompletes() {
+    val support = BackpressureLifecycleBenchmarkSupport()
+    withBenchmarkFixture(support::setUp, support::tearDown) {
+      assertEquals(1, support.cancelPublisherWhileBackpressured())
+      support.tearDown()
+    }
+  }
+
+  @Test
   public fun callerCancellationTerminatesSuspendedPublisherAndEmitter() {
     val support = BackpressureLifecycleBenchmarkSupport()
     withBenchmarkFixture(support::setUp, support::tearDown) {
