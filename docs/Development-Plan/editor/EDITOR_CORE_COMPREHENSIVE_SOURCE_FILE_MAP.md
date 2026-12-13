@@ -1188,3 +1188,24 @@ Decoration pipeline hardening (same PR): the store now exposes a monotonic per-d
 
 
 Viewport layout reuse correction (same PR): `ViewportLayoutCoordinator` now requires the exact requested byte window to equal the prior layout's `visibleRange` before considering geometry reuse. A moved viewport always performs a fresh layout for its requested range, even when the document edits themselves occurred after the old viewport. Added a regression test for this case.
+
+
+## A7 document-paging long-offset cache increment (PR #634 continuation)
+
+Implemented a revision-bound page metadata and residency/cache layer in the authoritative consolidated module `:editor-core:document-paging`:
+
+- `DocumentPageDescriptor.kt` [PR SOURCE]: immutable page identity using DocumentId, DocumentVersion, dense Long page index and canonical UTF-8 byte range; optional logical-line boundary metadata is validated.
+- `DocumentPageIndex.kt` [PR SOURCE]: immutable complete byte-extent index; validates dense order, contiguous/non-overlapping ranges, exact document coverage, document/version identity and page-count budget. Long byte-offset lookup uses binary search; range lookup is half-open and result-bounded. It intentionally receives already boundary-safe descriptors from a page producer rather than pretending arbitrary byte cuts are UTF-8/CRLF safe.
+- `PageCacheBudget.kt` [PR SOURCE]: overflow-safe byte admission check.
+- `PageEvictionPolicy.kt` [PR SOURCE]: metadata-only eviction contract and deterministic LRU policy that excludes pinned entries.
+- `DocumentPageLease.kt` [PR SOURCE]: resident page payload model with explicit resident-byte accounting and idempotent thread-safe lease close.
+- `DocumentPageCache.kt` [PR SOURCE]: synchronized revision-bound cache, pin-aware replacement/invalidation, LRU eviction, exact byte budget and cache statistics. Document/version switch is rejected while leases are active rather than silently releasing pinned page references.
+
+JVM TEST SOURCE:
+- `DocumentPageIndexTest.kt`: Long (>Int) offsets, page half-open boundary lookup, bounded range queries, invalid gap/extent/version, empty document.
+- `PageCacheBudgetTest.kt`: exact budget edge and overflow-safe arithmetic.
+- `PageEvictionPolicyTest.kt`: LRU deterministic tie break and pinned exclusion.
+- `DocumentPageCacheTest.kt`: document/version fencing, budget eviction, lease pin, revision switch, invalidate and replacement accounting.
+- `DocumentPageLeaseTest.kt`: idempotent release and page lease identity.
+
+This increment does not yet replace or migrate `PieceTreePageCache.kt` or `PieceTreeDocumentFragmentServer.kt`; those legacy adapters remain the currently used paths until a source-reader/lease adapter and migration tests are implemented. SOURCE / TEST SOURCE only; BUILD, UNIT_TEST, integration, stress, device and performance gates are not claimed.
