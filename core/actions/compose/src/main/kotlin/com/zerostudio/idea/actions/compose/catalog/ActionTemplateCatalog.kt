@@ -184,6 +184,10 @@ class ActionTemplateCatalog private constructor(definitions: Collection<ActionTe
                 "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionFilterPanel.kt",
                 "src/main/kotlin/com/zerostudio/idea/actions/compose/templates/panels/FilterPanelTemplate.kt",
             ),
+            "view.search.results" to listOf(
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionSearchResults.kt",
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/templates/panels/SearchResultsTemplate.kt",
+            ),
             "view.inspector.properties" to listOf(
                 "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionPropertiesInspector.kt",
                 "src/main/kotlin/com/zerostudio/idea/actions/compose/templates/panels/PropertiesInspectorTemplate.kt",
@@ -201,6 +205,9 @@ class ActionTemplateCatalog private constructor(definitions: Collection<ActionTe
         )
         private val TASK_PROGRESS_IMPLEMENTATION_TESTS = listOf(
             "src/androidTest/kotlin/com/zerostudio/idea/actions/compose/templates/panels/TaskProgressPanelTest.kt",
+        )
+        private val SEARCH_RESULTS_IMPLEMENTATION_TESTS = listOf(
+            "src/androidTest/kotlin/com/zerostudio/idea/actions/compose/templates/panels/SearchResultsTemplateTest.kt",
         )
         private val ACTION_PANEL_IMPLEMENTATION_TESTS = listOf(
             "src/androidTest/kotlin/com/zerostudio/idea/actions/compose/templates/panels/ActionPanelTemplateTest.kt",
@@ -286,6 +293,7 @@ class ActionTemplateCatalog private constructor(definitions: Collection<ActionTe
                         id == "view.settings.category" || id == "view.settings.detail" -> SETTINGS_TEMPLATE_IMPLEMENTATION_TESTS
                         id == "view.inspector.properties" -> listOf("src/androidTest/kotlin/com/zerostudio/idea/actions/compose/templates/panels/PropertiesInspectorTemplateTest.kt")
                         id == "view.filter.panel" -> listOf("src/androidTest/kotlin/com/zerostudio/idea/actions/compose/templates/panels/FilterPanelTemplateTest.kt")
+                        id == "view.search.results" -> SEARCH_RESULTS_IMPLEMENTATION_TESTS
                         id == "menu.toolbar.overflow" -> TOOLBAR_OVERFLOW_IMPLEMENTATION_TESTS
                         id == "view.message.notice" || id == "view.state.status" -> ACTION_FEEDBACK_TEMPLATE_TESTS
                         id == "view.empty.error" || id == "view.state.permission" ||
