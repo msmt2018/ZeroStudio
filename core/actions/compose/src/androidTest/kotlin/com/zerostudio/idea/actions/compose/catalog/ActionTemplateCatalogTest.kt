@@ -17,13 +17,19 @@ class ActionTemplateCatalogTest {
     fun standardCatalogContainsTheCompleteDocumentedTemplateSet() {
         val catalog = ActionTemplateCatalog.standard()
 
-        assertEquals(39, catalog.size)
+        assertEquals(40, catalog.size)
         assertNotNull(catalog.find(ActionTemplateId("menu.dropdown.standard")))
         assertNotNull(catalog.find(ActionTemplateId("menu.dropdown.iconText")))
         assertNotNull(catalog.find(ActionTemplateId("menu.dropdown.radio")))
         assertNotNull(catalog.find(ActionTemplateId("menu.context.fileTree")))
         assertNotNull(catalog.find(ActionTemplateId("menu.navigation.drawer")))
         val navigationTabs = catalog.find(ActionTemplateId("menu.navigation.tabs"))!!
+        val floatingSelection = catalog.find(ActionTemplateId("menu.selection.floating"))!!
+        assertEquals(ActionTemplateStatus.IMPLEMENTED, floatingSelection.status)
+        assertTrue(floatingSelection.sourcePaths.any { it.endsWith("/ActionSelectionToolbar.kt") })
+        assertTrue(floatingSelection.sourcePaths.any { it.endsWith("/FloatingSelectionToolbarTemplate.kt") })
+        assertTrue(floatingSelection.testPaths.single().endsWith("/FloatingSelectionToolbarTemplateTest.kt"))
+        assertTrue(ActionSurface.SELECTION_TOOLBAR in floatingSelection.surfaces)
         assertEquals(ActionTemplateStatus.IMPLEMENTED, navigationTabs.status)
         assertTrue(navigationTabs.sourcePaths.any { it.endsWith("/ActionNavigationTabs.kt") })
         assertTrue(navigationTabs.sourcePaths.any { it.endsWith("/NavigationTabsTemplate.kt") })
@@ -65,9 +71,9 @@ class ActionTemplateCatalogTest {
         val catalog = ActionTemplateCatalog.standard()
 
         assertEquals(20, catalog.withStatus(ActionTemplateStatus.PLANNED).size)
-        assertEquals(19, catalog.withStatus(ActionTemplateStatus.IMPLEMENTED).size)
+        assertEquals(20, catalog.withStatus(ActionTemplateStatus.IMPLEMENTED).size)
         assertEquals(20, catalog.withValidation(ActionTemplateValidation.NOT_COVERED).size)
-        assertEquals(19, catalog.withValidation(ActionTemplateValidation.TEST_SOURCE_PRESENT).size)
+        assertEquals(20, catalog.withValidation(ActionTemplateValidation.TEST_SOURCE_PRESENT).size)
         assertTrue(catalog.withStatus(ActionTemplateStatus.IMPLEMENTED).all {
             it.sourcePaths.isNotEmpty() && it.testPaths.size == 1
         })
