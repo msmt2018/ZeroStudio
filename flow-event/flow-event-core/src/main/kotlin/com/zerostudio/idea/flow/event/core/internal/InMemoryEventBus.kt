@@ -80,8 +80,12 @@ public class InMemoryEventBus(
    * [releaseScope] when its lifetime ends so these small counters can be reclaimed explicitly.
    */
   private val sequenceCounters = HashMap<TopicScopeKey, Long>()
+  /** Reverse index keeps explicit scope reclamation proportional to that scope's retained keys. */
+  private val sequenceKeysByScope = HashMap<ScopeId, MutableSet<TopicScopeKey>>()
   private val activeUpstreamByScope = HashMap<ScopeId, Int>()
   private val activePublishersByScope = HashMap<ScopeId, Int>()
+  /** Live partition count by owner scope; avoids scanning every topic during scope teardown. */
+  private val activePartitionsByScope = HashMap<ScopeId, Int>()
   private var activeUpstreamCollectors: Int = 0
   private val subscriptions = SubscriptionRegistry<TopicStream<*>>()
 
@@ -162,8 +166,10 @@ public class InMemoryEventBus(
                   stream.advanceSequence()
                   synchronized(lock) {
                     if (!closed) {
-                      sequenceCounters[TopicScopeKey(topic.id, stream.scopeId, stream.mode)] =
-                        stream.currentSequence()
+                      retainSequenceCounterLocked(
+                        TopicScopeKey(topic.id, stream.scopeId, stream.mode),
+                        stream.currentSequence(),
+                      )
                     }
                   }
                   acceptedSubscribers += count
@@ -252,8 +258,10 @@ public class InMemoryEventBus(
                       )
                       if (stream.events.tryEmit(envelope)) {
                         stream.advanceSequence()
-                        sequenceCounters[TopicScopeKey(topic.id, stream.scopeId, stream.mode)] =
-                          stream.currentSequence()
+                        retainSequenceCounterLocked(
+                          TopicScopeKey(topic.id, stream.scopeId, stream.mode),
+                          stream.currentSequence(),
+                        )
                         acceptedSubscribers += count
                       } else {
                         rejectedPartitions++
@@ -385,6 +393,14 @@ public class InMemoryEventBus(
   public fun activePublisherCount(scopeId: ScopeId): Int =
     synchronized(lock) { activePublishersByScope[scopeId] ?: 0 }
 
+  /** Number of live topic/scope/mode partitions owned by [scopeId]. */
+  public fun activePartitionCount(scopeId: ScopeId): Int =
+    synchronized(lock) { activePartitionsByScope[scopeId] ?: 0 }
+
+  /** Number of retained sequence counters owned by [scopeId]. */
+  public fun retainedSequenceCount(scopeId: ScopeId): Int =
+    synchronized(lock) { sequenceKeysByScope[scopeId]?.size ?: 0 }
+
   /** Number of live topic/scope/mode partitions. */
   public val activePartitionCount: Int
     get() = synchronized(lock) { streams.size }
@@ -406,8 +422,11 @@ public class InMemoryEventBus(
   public fun releaseScope(scopeId: ScopeId): Boolean = synchronized(lock) {
     if ((activeUpstreamByScope[scopeId] ?: 0) > 0) return@synchronized false
     if ((activePublishersByScope[scopeId] ?: 0) > 0) return@synchronized false
-    if (streams.keys.any { it.scopeId == scopeId }) return@synchronized false
-    sequenceCounters.keys.removeAll { it.scopeId == scopeId }
+    if ((activePartitionsByScope[scopeId] ?: 0) > 0) return@synchronized false
+
+    // Remove only this owner's keys. A global scan would make teardown cost depend on unrelated
+    // workspaces/projects/documents retained by the same application-level bus.
+    sequenceKeysByScope.remove(scopeId)?.forEach(sequenceCounters::remove)
     true
   }
 
@@ -420,6 +439,8 @@ public class InMemoryEventBus(
       schemas.clear()
       topicPartitionCounts.clear()
       sequenceCounters.clear()
+      sequenceKeysByScope.clear()
+      activePartitionsByScope.clear()
       active
     }
 
@@ -520,6 +541,7 @@ public class InMemoryEventBus(
     ).also {
       it.activeCollectors = 1
       it.registration = subscriptions.register(topic.id, scope, mode, it)
+      incrementActivePartitionLocked(scope.id)
       streams[key] = it
       topicPartitionCounts[topic.id] = (topicPartitionCounts[topic.id] ?: 0) + 1
     }
@@ -561,6 +583,7 @@ public class InMemoryEventBus(
       if (stream.activeCollectors > 0) stream.activeCollectors--
       if (!closed && stream.activeCollectors == 0 && streams[key] === stream) {
         streams.remove(key)
+        decrementActivePartitionLocked(key.scopeId)
         stream.registration?.close()
         val remainingPartitions = (topicPartitionCounts[key.topicId] ?: 1) - 1
         if (remainingPartitions == 0) {
@@ -571,6 +594,30 @@ public class InMemoryEventBus(
         }
       }
     }
+  }
+
+  /** Must be called while [lock] is held. */
+  private fun retainSequenceCounterLocked(key: TopicScopeKey, nextSequence: Long) {
+    sequenceCounters[key] = nextSequence
+    sequenceKeysByScope.getOrPut(key.scopeId) { HashSet() }.add(key)
+  }
+
+  /** Must be called while [lock] is held. */
+  private fun incrementActivePartitionLocked(scopeId: ScopeId) {
+    val active = activePartitionsByScope[scopeId] ?: 0
+    check(active < Int.MAX_VALUE) {
+      "Active partition count exhausted for scope " + scopeId
+    }
+    activePartitionsByScope[scopeId] = active + 1
+  }
+
+  /** Must be called while [lock] is held. */
+  private fun decrementActivePartitionLocked(scopeId: ScopeId) {
+    val active = activePartitionsByScope[scopeId]
+      ?: error("Missing active partition count for scope " + scopeId)
+    check(active > 0) { "Active partition count underflow for scope " + scopeId }
+    if (active == 1) activePartitionsByScope.remove(scopeId)
+    else activePartitionsByScope[scopeId] = active - 1
   }
 
   private fun validateEventScope(eventScope: EventScope, metadata: EventMetadata) {
