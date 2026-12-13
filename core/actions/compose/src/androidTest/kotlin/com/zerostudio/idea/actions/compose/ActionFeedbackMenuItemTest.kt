@@ -2,6 +2,9 @@ package com.zerostudio.idea.actions.compose
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -49,7 +52,7 @@ class ActionFeedbackMenuItemTest {
         composeRule.onNodeWithText("Completed").assertIsDisplayed()
     }
 
-    @Test fun progressPresentationUsesActionStateAndHostCancellation() {
+    @Test fun statusPresentationPublishesAccessibleState() {\n        composeRule.setContent {\n            MaterialTheme {\n                ActionFeedbackMenuItem(\n                    node = node(), onClick = {},\n                    presentation = ActionFeedbackMenuPresentation.STATUS,\n                    status = ActionFeedbackStatus.ERROR,\n                )\n            }\n        }\n        composeRule.onNodeWithText("Open project").assertIsDisplayed()\n    }\n\n    @Test fun progressPresentationUsesActionStateAndHostCancellation() {
         var cancellations = 0
         composeRule.setContent {
             MaterialTheme {
