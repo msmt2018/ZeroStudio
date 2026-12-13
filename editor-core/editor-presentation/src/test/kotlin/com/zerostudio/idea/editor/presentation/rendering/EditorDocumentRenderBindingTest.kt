@@ -131,7 +131,7 @@ class EditorDocumentRenderBindingTest {
       pipeline = pipeline,
       session = session,
       viewportLayoutCoordinator = coordinator,
-      onLayoutInvalidation = decisions::add,
+      onLayoutInvalidation = { decisions.add(it) },
     )
     document.emit(2L, ranges = listOf(TextRange(TextOffset(20L), TextOffset(24L))))
 
