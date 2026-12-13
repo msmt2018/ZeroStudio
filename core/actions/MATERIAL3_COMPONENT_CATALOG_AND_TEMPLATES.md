@@ -432,3 +432,16 @@ Catalog ID: `action.properties-inspector` (`ActionPropertiesInspector`). Materia
 - Facet chips with unique stable IDs, selected/enabled projection and per-facet intent callbacks. Disabled facets do not emit changes.
 - Host-localized title, labels and result count; optional advanced-filter/header/footer slots and Reset/Apply actions.
 - Filter criteria, debounce, committed-vs-draft policy, persistence and result calculation are outside the renderer. Instrumentation source validates intent boundaries; CI/device verification remains pending.
+
+### Search Results — `view.search.results`
+
+The canonical Search Results template is implemented by `ActionSearchResults` / `SearchResultsTemplate`.
+
+- Uses a controlled Material 3 query field and grouped, stable-keyed, virtualized result rows.
+- Validates nonblank labels, unique group IDs, globally unique result IDs, query revision bounds, result limits and consistent loading/error/pagination callback contracts.
+- Distinguishes initial-query, empty, searching, error and populated states. Error/retry and active-search/cancel contracts are explicit pairs.
+- Supports LINEAR, CIRCULAR, RING and DOTS progress feedback through the shared progress renderer; determinate/indeterminate semantics remain consistent with the shared progress component.
+- Result activation is emitted as a host intent. Disabled results have no click action. Query execution, debounce, stale revision rejection, cancellation, pagination, ranking and result persistence remain host-owned.
+- Results are bounded to 1–5,000 visible items (default 500); load-more is an explicit host callback and cannot be invoked repeatedly while loading.
+
+The standard template catalog now contains 47 entries: 30 implemented with production/test source paths and 17 planned. `TEST_SOURCE_PRESENT` is source registration, not CI_VERIFIED or device acceptance.
