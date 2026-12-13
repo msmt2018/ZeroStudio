@@ -37,7 +37,7 @@
 
 ## 2. 总体模块地图
 
-最终建议 8 个正式模块，另有一个迁移期兼容模块：
+最终固定为 8 个正式模块；不设置 `flow-event-compat` 迁移桥模块。旧 EventBus 迁移通过逐调用点直接适配与阶段性双轨验证完成，不能增加 compat 模块：
 
 ```text
 ZeroStudio/
@@ -51,7 +51,6 @@ ZeroStudio/
     ├── flow-event-testing/             # Fake、测试工具和契约测试
     ├── flow-event-benchmark/           # 性能与压力基准
     ├── flow-event-diagnostics/         # 诊断、追踪、拓扑、泄漏检测
-    ├── flow-event-compat/              # 临时旧 EventBus 兼容桥，最终删除
     ├── DEVELOPMENT_PLAN.md             # 本计划与源码地图
     └── README.md                       # 模块使用、依赖和迁移说明
 ```
@@ -68,7 +67,6 @@ editor     runtime
 testing   diagnostics
    ↑
 benchmark（测试/基准，不进入普通 APK runtime）
-compat → core + contracts + 旧 event（仅迁移期）
 ```
 
 建议依赖规则：
@@ -80,7 +78,6 @@ compat → core + contracts + 旧 event（仅迁移期）
 - testing：测试工具模块，不进入生产 APK。
 - benchmark：独立基准模块，不进入生产 APK。
 - diagnostics：可选依赖，不强制普通业务模块引入。
-- compat：仅迁移期存在，不能成为新业务 API。
 
 ## 3. 全场景业务事件地图（18 个业务域）
 
@@ -724,18 +721,6 @@ internal/
 
 诊断模块可选启用；默认生产模式控制采样和开销；导出报告必须脱敏。
 
-### 7.9 flow-event-compat（临时）
-
-```text
-legacy/
-  LegacyEventAdapter.kt
-  LegacyEventPublisher.kt
-  LegacyEventSubscriber.kt
-  LegacySubscriptionBridge.kt
-```
-
-需要方向控制、来源标识、去重和循环检测，防止新旧系统双向桥接造成重复事件。Sora Editor 自身 EventManager 是独立机制，通过 Editor Adapter 接入，不与旧全局 EventBus 混为一谈。
-
 ## 8. 旧 EventBus 迁移地图
 
 旧模块：
@@ -750,12 +735,12 @@ legacy/
 迁移步骤：
 1. 全仓搜索 EventBus.getDefault、@Subscribe、EventReceiver、register/unregister/post、ThreadMode、Sticky、Event.get/put；记录每个生产者/消费者、线程语义和生命周期。
 2. 按调用点建立迁移清单和事件契约映射；检查是否有反射注册、粘性事件、优先级依赖。
-3. 实现 compat 桥，先保证新旧系统可分阶段迁移，防止重复投递和循环。
+3. 对迁移中的调用点制定明确的单向生产/消费切换与灰度验证步骤；不得建立统一 compat 桥模块或双向转发机制。
 4. 迁移 Settings、Project、File/FileTree。
 5. 迁移 Editor；独立处理 Sora EventManager 和文档增量协议。
 6. 迁移 Terminal、Build、Debugger、LSP、Tasks 等模块。
 7. 全仓搜索旧 API 和依赖；运行构建、单测、集成测试。
-8. 确认无调用后删除旧三模块及 compat。
+8. 确认无调用后删除旧三模块及其生成索引/依赖。
 9. 清理 settings.gradle.kts、Version Catalog、依赖声明和文档。
 
 不能在迁移初期直接删除旧模块，否则现有注册/发布代码会构建失败或运行时失效。
@@ -776,7 +761,7 @@ include(
 )
 ```
 
-迁移阶段再临时 include `:flow-event:flow-event-compat`。
+不 include compat 模块；迁移通过旧调用点的直接替换、明确的临时局部适配代码（限定在所属业务模块且有删除期限）及逐阶段验证完成。
 
 - 优先使用仓库现有 Version Catalog 和 Convention Plugins。
 - core/contracts/editor 核心/testing 优先 Kotlin/JVM + java-library。
@@ -820,7 +805,7 @@ include(
 - P9 扩展业务：Network、Storage、Plugin、AI、Security、Preview、Collaboration。
 - P10 Diagnostics + Benchmark：拓扑、追踪、泄漏、性能基线。
 - P11 Durable/Replay：仅为明确需要可靠保证的业务引入持久化队列、ACK、重试和回放。
-- P12 清除旧 EventBus：全仓零引用、构建与测试通过后移除旧模块和 compat。
+- P12 清除旧 EventBus：全仓零引用、生成索引移除、构建与测试通过后移除旧模块。
 
 每阶段交付：源码、API 文档、测试、构建验证、迁移记录和已知限制。不得以只创建空目录/空类作为阶段完成。
 
@@ -1066,3 +1051,269 @@ Core 包含 `api`、`model`、`scope`、`stream`、`delivery`、`dispatch`、`su
 - Updated `BackpressureLifecycleBenchmarkSupport.kt` to replace the aggregate expected-receipt count as the sole completion barrier with explicit admission/receipt event-ID sets. Setup and probe IDs are recorded only after `tryPublish` returns Accepted; the blocked publisher's event ID is included and release-path completion requires all admitted IDs to be present in collector receipts and total receipt count to equal the unique expected ID count. This detects both missing receipts and duplicate deliveries while avoiding a brittle count estimate. The bounded receipt wait now reports missing IDs and observed/expected totals directly on timeout rather than yielding only a generic timeout stack.
 - Updated the benchmark README and this source map to describe the exact receipt invariant. Removed a duplicate test-map entry for `ManagedSubscriptionLifecycleBenchmarkSupportTest.kt`.
 - The fix is committed on the existing `feat/flow-event-production` branch as part of PR #631. It has not yet been validated by an exact-head workflow run. No JMH raw measurements or performance improvement are claimed.
+
+
+## 14. 全面场景复核与补充设计（2026-12-13）
+
+本节是在既有 18 个业务域、Core API 与各模块地图基础上的缺口审查。它**扩展原计划**，不把所有能力宣称为 Core 已支持；所有新增能力必须按下述语义归属、优先级和验收逐项实现。模块总数仍固定为 8，明确不建立 `:flow-event-compat`。
+
+### 14.1 复核结论：原计划已覆盖主业务面，但下列横切使用场景尚需明确
+
+| 缺口/易被误用的场景 | 必须明确的设计与使用规则 | 主要归属 |
+|---|---|---|
+| Request/Response 与异步命令 | requestId、响应类型、超时、取消传播、请求者生命周期、late response/stale response、单次完成与错误结果；事件广播不替代直接 suspend API | Core contracts + Runtime + Testing |
+| Command/Query/Event 分离 | 命令有执行者与终态，Query 优先直接 API/Repository，Event 表示事实；禁止把三者混成万能 Event | Contracts/Runtime |
+| 幂等、重复、重放、乱序 | 幂等键域、去重窗口/存储边界、sequence/key ordering、重复处理语义；Core 现有 sequence 不等于去重或全局顺序 | Core/Runtime/Testing |
+| 事件循环与递归发布 | causation/correlation 链、深度/循环诊断、禁止隐式同步递归；明确 dispatcher/handler re-entrancy | Core/Runtime/Diagnostics |
+| 多进程、IPC、跨设备 | 传输协议与 Core 内存 bus 分层；序列化 schema、身份、权限、断连、重连、缓冲、ACK、兼容性与安全边界；不宣称 SharedFlow 可跨进程 | 未来 adapter/Contracts；不强加新模块 |
+| Offline-first 与进程死亡 | 进程内事件与持久任务区分；恢复点、事务 outbox/inbox、durable ACK、重试、过期、死信、崩溃窗口与数据一致性 | Runtime + Contracts，必要时由 Repository/WorkManager/DB |
+| UI 单次 effect 与状态恢复 | Snackbar/navigation/permission prompt 等一次性 effect 与 state 区分；重建/旋转/后台返回后是否重播须由业务定义；Lifecycle STOP/START 不自动补发 | Android + Contracts + Testing |
+| 多窗口、多实例、多用户/账户 | Application/Workspace/Project/Document/Editor/Window/Session/Account 的身份边界，防止同类型事件跨实例泄漏 | Contracts + Runtime + Android |
+| 插件动态卸载与 classloader | unload 后取消订阅、Job、listener、缓存引用；避免 event type Class/serializer 对插件 ClassLoader 的永久持有 | Core Registry + Runtime + Diagnostics |
+| 背压隔离与优先级 | shared buffer 与 per-subscriber isolation 明确；关键终态与低优先级 telemetry 不应竞争同一无限制通道；priority 不得暗中破坏顺序 | Core/Runtime/Testing |
+| 数据安全、隐私与审计 | payload classification、redaction、allowlist、PII/secret policy、permission boundary、audit event retention/export; 诊断不导出敏感 payload | Contracts + Diagnostics + Security-owning services |
+| 可观测性与 tracing context | traceId/spanId/correlationId propagation、跨 coroutine boundary 的 context 规则、采样、clock source、trace completeness | Core/Runtime/Diagnostics |
+| 系统资源压力与降级 | memory pressure、queue saturation、low storage、app background restrictions、producer throttling、degraded mode 与 recovery | Android + Runtime + Diagnostics |
+| Accessibility/localization/theme | 无障碍动作、语言/locale、RTL、字体缩放、主题/动态色变化若确需跨模块协调才作为 contract；局部 UI 变化保持 State/Callback | Contracts + Android |
+| Workflow/Saga 与多步骤操作 | operationId、step state、compensation、partial failure、cancel/timeout、resume semantics；事件通知不是 workflow engine | Runtime + business operation owner |
+| Cache invalidation 与资源所有权 | cache key/domain/version、invalidate reason、resource lease/dispose、owner identity；事件不可替代资源 owner 的 dispose API | Contracts + Runtime |
+| 实时/高频数据 | frame/sample batching, rate limit, conflate policy, bounded memory, sequence/gap, downstream demand; 仅允许可损失数据用 lossy policy | Core/Testing/Benchmark |
+| 数据批量、分页与大负载 | chunk id, offset/range, batch boundaries, bounded payload, terminal marker; 文件/日志/搜索输出通过专用 stream/handle，不作为巨型事件 | Contracts + Editor/Runtime |
+| 外部系统集成与 callback failure | callback registration/unregistration idempotence, callback threading, adapter close, callback exception mapping | Android adapters + Testing |
+| Clock、时间和期限 | monotonic duration vs wall-clock instant, deadlines, timeout propagation, fake clock; no reliance on sleeps | Core/Testing |
+| Schema/API evolution | event compatibility matrix, source/binary/wire evolution, deprecation window, serializer version, unknown-field/unknown-event behavior | Contracts + Testing |
+| Shutdown 与 partial startup | ordered close phases, await vs nonblocking close, startup rollback, child ownership, repeated close, publish during close semantics | Core + Runtime + Testing |
+| Configuration/feature flags | runtime configuration snapshot/version, atomic configuration change, validation failure, rollout toggles; do not make config bus mutable implicitly | Contracts + Runtime |
+| Error taxonomy | validation/admission/handler/transport/timeout/cancel/recovery errors distinguished; preserve original cause and avoid payload-retaining exception | Core/Runtime/Diagnostics |
+| Observability cost | metrics cardinality limit, sampling, trace buffers bounds, opt-in debug, no per-event string allocation assumed free | Diagnostics + Benchmark |
+
+### 14.2 业务域地图补充（不扩张为“每种 UI 操作一个全局事件”）
+
+既有 18 域中，建议明确覆盖以下真实应用情况，事件按具体业务需要落地：
+- **账户与会话**：account/profile selected/changed, session expired/re-authentication required, tenant/workspace switching。身份数据仅传稳定 ID，不携带认证凭据。
+- **多窗口/多编辑器**：window focus and active workspace transitions; document shared model vs editor-instance-local viewport/cursor/selection.
+- **权限与能力**：capability grant/revoke, permission prompt outcome, plugin/service capability availability; permission checking remains at actual operation boundary.
+- **应用配置与运行模式**：locale/RTL, accessibility/font scale, theme, feature flags, developer mode, safe mode, configuration reload/rejection.
+- **任务编排**：operation lifecycle, queued/running/paused/resumed/cancel requested/cancelled/completed/partial failure; each long-running operation has stable operationId and terminal result.
+- **资源管理**：resource lease acquired/released, owner disposed, resource unavailable/recreated; avoid events as substitute for close/dispose.
+- **离线/恢复/同步**：connectivity state, sync cursor, conflict detected/resolved, stale data and resync request; distinguish online connectivity from operation success.
+- **应用内消息/通知**：notification action intent, delivery/read/dismissed state if business needs it; avoid using global event to persist notifications.
+- **Telemetry/audit**：explicit opt-in telemetry lifecycle, sanitized audit facts, bounded dimensions; do not couple product analytics to business bus or leak private source data.
+- **Accessibility**：cross-component semantic action only if coordination required; standard accessibility semantics remain UI toolkit responsibility.
+- **Resource pressure**：memory/CPU/queue/storage pressure, degraded operation, recovery; rate-limited diagnostic channels.
+- **External integrations**：provider/plugin adapter readiness, handshake, capability update, rate limit, retry exhausted, disconnect/reconnect.
+- **Data conflict**：local-vs-external file modification, revision conflict, merge required, resolution applied; editor resync and file watcher are separate contracts coordinated by operationId/document revision.
+- **Build/terminal interoperation**：build task starts terminal process, process streams output, operation cancel/exit terminal result correlated; never rely on event ordering across independent topics unless explicit barrier exists.
+- **AI tool approval**：request/approval/deny/timeout/revocation and tool execution outcome linked with causation/correlation; approval UI is not a trusted authority by itself.
+- **Collaboration**：actor identity, presence expiry, document revision/vector/operation IDs and conflict resolution strategy; no guarantee of CRDT/OT unless editor collaboration engine implements it.
+
+### 14.3 模块职责及源码地图补充（planned additions）
+
+以下是源码地图的**补充候选文件**。实际创建前须在各模块独立设计文档中确认是否必要、与既有文件合并/拆分及依赖方向。不得为了清单数量创建空文件。
+
+#### flow-event-core — semantics and primitives
+```text
+api/
+  EventRequest.kt                 # request/response contract abstraction only if Core existing API justifies it
+  EventPublisherCapabilities.kt    # report supported semantics, not promise unimplemented features
+model/
+  EventTraceContext.kt            # optional trace/span correlation context, bounded and non-sensitive
+delivery/
+  PartitionOrdering.kt             # per-key/partition ordering contract; distinguish admission sequence from processing order
+  EventPriority.kt                 # only if priority is designed without weakening fairness/ordering
+error/
+  EventTimeoutException.kt         # explicit timeout category; cancellation remains CancellationException
+internal/
+  ReentrantPublishGuard.kt         # optional loop/depth detection with deterministic policy
+```
+Review gate: Core currently only provides in-memory ephemeral delivery. Request-response, dedupe, durable ACK, priority scheduling, IPC and replay are not implied by these planned files; implement only after API review and contract tests.
+
+#### flow-event-contracts — additional cohesive contract families
+```text
+account/
+  AccountEvents.kt  AccountState.kt  SessionEvents.kt
+operation/
+  OperationEvents.kt  OperationState.kt  OperationProgress.kt  OperationOutcome.kt
+resource/
+  ResourceLeaseEvents.kt  ResourceAvailabilityEvents.kt
+configuration/
+  ConfigurationEvents.kt  FeatureFlagEvents.kt  RuntimeModeEvents.kt
+telemetry/
+  AuditEvents.kt  TelemetryConsentEvents.kt
+system/
+  SystemPressureEvents.kt  AppModeEvents.kt
+messaging/
+  InAppNotificationEvents.kt
+```
+These are only added if there are audited producers/consumers. Credentials and raw PII remain forbidden.
+
+#### flow-event-android — lifecycle and platform edge cases
+```text
+lifecycle/
+  ProcessLifecycleEventCollector.kt  ViewModelLifecycleScopeProvider.kt
+compose/
+  CollectEventEffect.kt  CollectEventWithLifecycle.kt
+dispatcher/
+  AndroidDispatchersProvider.kt
+callback/
+  CallbackRegistrationGuard.kt
+util/
+  SavedStateEventPolicy.kt  MultiWindowEventScope.kt
+```
+Add tests for Activity/Fragment recreation, lifecycle START/STOP repeated transitions, ViewModel clearing, process foreground/background, callback unregister-on-close, Main dispatcher confinement and multi-window isolation. SavedState handles only explicitly selected UI state/effect policy, not arbitrary event queues.
+
+#### flow-event-editor — revision and conflict robustness
+```text
+change/
+  DocumentTransactionValidator.kt  DocumentConflictResolver.kt
+recovery/
+  DocumentSnapshotProvider.kt  DocumentResyncSession.kt  ExternalModificationReconciler.kt
+journal/
+  JournalRetentionPolicy.kt  JournalIntegrityVerifier.kt
+state/
+  DocumentDirtyStateTracker.kt  DocumentSaveStateStore.kt
+adapter/
+  FileWatcherDocumentAdapter.kt
+```
+Acceptance: edits are transaction ordered, multi-edit ranges have unambiguous coordinate basis, undo/redo and save results correlate to revision, external file modification produces conflict/resync, journal retention and truncation are explicit, no silent edit loss.
+
+#### flow-event-runtime — lifecycle orchestration and operational correctness
+```text
+hub/
+  EventHubLifecycle.kt  EventHubShutdownCoordinator.kt
+domain/
+  DomainCapabilities.kt  DomainHealth.kt
+scope/
+  AccountScopeManager.kt  WindowScopeManager.kt  SessionScopeManager.kt
+subscription/
+  SubscriptionOwnership.kt  SubscriptionPolicyResolver.kt
+recovery/
+  RecoveryCheckpoint.kt  RetryPolicy.kt  IdempotencyCoordinator.kt
+request/
+  RequestResponseCoordinator.kt  PendingRequestRegistry.kt
+operation/
+  OperationCoordinator.kt  OperationLifecycleRegistry.kt
+internal/
+  StartupRollback.kt  ClosePhase.kt
+```
+Runtime must define ownership, child-scope close ordering, partial startup rollback, pending request timeout/cancel/late-response behavior, operation terminal state uniqueness, policy resolution, and capability-based rejection of unsupported semantics. Durable recovery is only provided if storage-backed implementation is actually integrated.
+
+#### flow-event-testing — deterministic and broad verification
+```text
+assertions/
+  EventContractAssertions.kt  EventOrderingAssertions.kt  EventOutcomeAssertions.kt
+clock/
+  TestDeadlineController.kt
+concurrency/
+  RaceScenarioRunner.kt  CoroutineLeakAssertions.kt
+property/
+  EventSequencePropertyTest.kt  ScopeIsolationPropertyTest.kt
+compatibility/
+  EventSchemaCompatibilityTest.kt
+integration/
+  RequestResponseIntegrationTest.kt  MultiWindowIsolationTest.kt  ProcessRecoveryContractTest.kt
+```
+Required techniques: kotlinx-coroutines-test virtual time; no arbitrary sleep; property-based generators where repository dependency policy permits; stress/race runs separated from deterministic unit tests; fault injection for publisher/collector cancellation, partial close, callback failures, clock/deadline and recovery. Process-restart tests require an actual storage adapter, not in-memory fake claims.
+
+#### flow-event-benchmark — fill missing measurement classes
+```text
+src/main/java/.../benchmark/
+  AllocationRateBenchmark.java  LongRunningRetentionBenchmark.java
+  FanOutIsolationBenchmark.java  HighFrequencyBatchBenchmark.java
+src/androidTest/.../
+  EventAndroidBenchmark.kt
+```
+Measure allocation/op, GC, retained heap after churn, subscriber isolation under slow collector, batch size/rate, cancellation and close latency; AndroidX Benchmark/Macrobenchmark on explicitly identified device/build. JMH output includes raw JSON and environment. CI compile/test is not performance evidence.
+
+#### flow-event-diagnostics — complete observability without leaking data
+```text
+metrics/
+  EventQueueDepthTracker.kt  EventAdmissionMetrics.kt  EventProcessingMetrics.kt
+  EventCardinalityLimiter.kt
+tracing/
+  EventTraceContextPropagator.kt  EventSpanRecorder.kt
+health/
+  EventRuntimeHealth.kt  EventBackpressureHealth.kt
+redaction/
+  EventDiagnosticRedactor.kt  DiagnosticDataPolicy.kt
+export/
+  DiagnosticExportLimiter.kt
+```
+Diagnostics must distinguish publish admission, collector receipt, handler start/completion and durable acknowledgement. Use bounded metric labels, sampled spans, opt-in detailed traces, redaction by allowlist, and bounded export. No payload dumps by default.
+
+### 14.4 Support matrix: what is built-in vs business-owned vs future
+
+| Capability | Core built-in current scope | Runtime/module/business responsibility | Must not claim absent implementation |
+|---|---|---|---|
+| typed in-process publish/subscribe | yes, subject to current Core verification | Domain/topic assembly and policy | cross-process delivery |
+| SharedFlow broadcast / StateFlow state / Channel work queue | primitives exist | select correct semantic and own lifetime | durable queue or per-consumer isolated broadcast by default |
+| scoped ancestry matching | Core scope matcher and scoped bus | construct domain tree, close scopes | authorization/security boundary |
+| bounded backpressure / suspend / try admission | Core supports implemented buffer behavior | per-domain capacity and overload policy | unlimited capacity or universal overflow modes |
+| subscriber cancellation / managed lifecycle | Core handle/registry APIs | Android lifecycle ownership and runtime disposer | automatic Activity/Process lifecycle awareness in Core |
+| event metadata and sequence | Core has identity/metadata/partition sequence | correlation across operations, revision protocols | global order, idempotency, duplicate suppression |
+| handler failure context | Core failure APIs | retry/recovery, health and diagnostics integration | automatic retry or dead letter |
+| editor revision resync/journal | not Core | Editor module + document store | lossless edit journal from generic bus alone |
+| durable, ACK, replay | not currently built-in | storage-backed implementation and explicit protocol | SharedFlow replay == durable replay |
+| request-response | not currently built-in | Runtime coordinator with timeout/cancel tests | response guaranteed on publish |
+| Android Lifecycle/Compose | not Core | Android module | lifecycle cancellation from plain JVM Core |
+| observability and leak detection | not Core built-in | Diagnostics optional module | zero-overhead / complete tracing |
+| compatibility migration | no compat module | direct per-callsite migration plan | global bridge module |
+
+### 14.5 Revised fixed module tree and dependency policy
+
+```text
+flow-event/
+├── flow-event-core/
+├── flow-event-contracts/
+├── flow-event-android/
+├── flow-event-editor/
+├── flow-event-runtime/
+├── flow-event-testing/
+├── flow-event-benchmark/
+├── flow-event-diagnostics/
+├── DEVELOPMENT_PLAN.md
+└── README.md
+```
+
+Dependency direction:
+- core: pure Kotlin/JVM.
+- contracts: core only when canonical Core types are actually referenced.
+- android: core + Android lifecycle/Compose adapters; no business runtime dependency.
+- editor: core + contracts; editor platform adapters only through explicitly bounded adapter dependencies.
+- runtime: core + contracts; android dependency optional only when concrete lifecycle integration requires it.
+- testing: test-only support; must not be a production APK dependency.
+- benchmark: Core benchmark dependencies isolated; Android benchmark is separately configured and never app runtime.
+- diagnostics: optional; depends on core and runtime public interfaces only, no reverse dependency from core.
+- No cycles. No compat module.
+
+### 14.6 Updated acceptance checklist and audit method
+
+Before any domain or module is marked complete:
+1. List concrete producers, consumers, payload ownership, scope, frequency and whether operation is request/command/fact/state.
+2. Specify admission vs receipt vs handler completion vs durable ACK semantics.
+3. Define ordering key, idempotency/dedupe boundary, cancellation, timeout, retry, resync and shutdown behavior where relevant.
+4. Identify lifecycle owner and who releases subscription, Job, callback, resource and classloader references.
+5. Declare privacy classification, payload size limit, redaction, metric cardinality and export policy.
+6. Cover normal path plus no-subscriber, duplicate, stale/late, out-of-order, overload, cancellation, exception, partial shutdown, restart/recovery and multi-scope isolation as applicable.
+7. Add deterministic unit tests and exact-head CI evidence; stress/benchmark evidence is separate.
+8. Update module-specific design/source map and the parent DEVELOPMENT_PLAN; planned, implemented, tested, benchmarked and accepted statuses are distinct.
+9. Use repository source audit to derive concrete usage: full grep/AST call-site inventory, Gradle dependency graph, generated source/kapt inspection, callback ownership and runtime lifecycle walkthrough. Domain lists are hypotheses until producer/consumer evidence is found.
+10. No compat bridge: migrate each old EventBus call site to its target contract and owner. If a temporary local adapter is unavoidable, keep it inside the owning feature module, single-direction, explicitly time-bounded, covered by tests, and delete it in the same migration phase or documented follow-up.
+
+### 14.7 Revised implementation priorities
+
+- P0: complete exhaustive old EventBus audit and baseline; include generated EventBus index/kapt, thread mode, priority, sticky behavior, subscriber lifetimes, and dedicated event systems (Sora/ChatAI/UI effects) classification.
+- P1: Core exact-head compile/test, concurrency/shutdown/partition correctness, deterministic race suite, then performance baseline; no unimplemented guarantees in API.
+- P2: Contracts module design review then implement only audited first-use domains; add contract families in 14.3 only when justified.
+- P3: Runtime module design and implementation with scope ownership, lifecycle, request-response, shutdown, recovery policy.
+- P4: Android lifecycle/Compose/callback integration, recreation/multi-window/foreground/background.
+- P5: Editor revision/transaction/journal/resync plus external file conflict.
+- P6: Testing module virtual-time, property/stress/race, contract fixtures.
+- P7/P8/P9: migrate audited business domains in increasing complexity; local direct adapters only, no compat module.
+- P10: Diagnostics + benchmark, redaction and measured baselines.
+- P11: durable/ACK/replay/IPC only where business requirements and storage/protocol implementation exist.
+- P12: remove legacy EventBus and generated index after zero-reference exhaustive evidence.
+
+### 14.8 Scope of this review
+
+This review broadens the design to cover plausible application conditions and the system-wide functional dimensions. It does not claim that any additional event types, Core primitives, Runtime APIs, Android adapters, durable transports, IPC, or collaboration engine already exist. The next design/implementation unit remains one module at a time, with its own detailed plan, source map, dependency review, tests and acceptance evidence.
