@@ -2,6 +2,7 @@ package com.zerostudio.idea.actions.compose.templates.panels
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -47,7 +48,7 @@ class SearchResultsTemplateTest {
         composeRule.onNodeWithText("Symbols").assertIsDisplayed()
         composeRule.onNodeWithText("ActionDispatcher").assertIsDisplayed()
         composeRule.onNodeWithText("README.md").performClick()
-        composeRule.onNodeWithText("Restricted file").performClick()
+        composeRule.onNodeWithText("Restricted file").assertHasNoClickAction()
         composeRule.runOnIdle { assertEquals(listOf("readme"), selected) }
     }
 
@@ -114,7 +115,7 @@ class SearchResultsTemplateTest {
                 )
             }
         }
-        composeRule.onNodeWithText("Searching").assertIsDisplayed()
+        composeRule.onNodeWithText("Loading more").assertIsDisplayed()
         composeRule.onNodeWithText("More").assertIsNotEnabled()
         composeRule.runOnIdle { assertEquals(0, loads) }
     }
