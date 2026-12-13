@@ -527,3 +527,10 @@ Implemented contracts:
 ### 18.3 Validation status
 
 The new production and test source files are present on the development branch. No Gradle build, unit test, Android instrumentation, device test or benchmark result is claimed here. In particular, the independently documented Flow Event Core compilation blocker must be resolved before editor-event end-to-end validation can pass.
+
+
+### 18.4 Post-commit producer wiring increment
+
+`EditorDocumentEventBinding` now bridges the existing `EditorDocument.addChangeListener` contract to `EditorEventHub`. The authoritative document owner notifies listeners only after a committed transition and outside the mutation lock; the binding publishes the committed document ID, version and changed ranges. It exposes the Flow Event `DeliveryResult` and callback failures rather than treating `tryPublish` admission as consumer acknowledgement. Its subscription teardown is idempotent.
+
+The richer `EditorTextEvent.TransactionCommitted` remains a contract only. Current `EditResult` does not carry a stable transaction ID, inserted/deleted byte counts or original edit origin, so the adapter intentionally does not invent those values. Extend the authoritative transaction receipt first, then publish the richer event from the post-commit boundary.
