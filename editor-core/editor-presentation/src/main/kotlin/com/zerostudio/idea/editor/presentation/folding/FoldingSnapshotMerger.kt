@@ -78,7 +78,7 @@ class FoldingSnapshotMerger(
         val key = RangeKey(region.range.start.byteOffset, region.range.end.byteOffset)
         if (acceptedRanges.add(key)) {
           candidates += region.copy(
-            id = idMap.getValue(region.id),
+            id = namespacedId(result.providerId, region.id),
             // Parentage is recomputed against the merged interval set. A provider's parent may
             // have been de-duplicated in favor of a higher-priority provider's same range.
             parentId = null,
