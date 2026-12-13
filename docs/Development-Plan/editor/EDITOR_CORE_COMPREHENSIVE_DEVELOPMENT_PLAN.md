@@ -777,3 +777,18 @@ Remaining integration: wire actual Compose scroll callbacks and viewport dimensi
 
 
 Viewport restore correctness follow-up (same PR): corrected an invalid local-window/global-index assumption. A bounded `EditorLayoutSnapshot.visualLines` list cannot be used as the maximum global visual-row index, so restoration now preserves saved indices by default and clamps only when an authoritative document-wide maximum is supplied. Added JVM regression coverage for large global row indices and explicit clamping.
+
+
+### 18.24 Revision-aware decoration storage and query pipeline — 2026-12-14
+
+Implemented the five planned decoration pipeline owners in `:editor-core:editor-presentation`, plus the shared immutable batch model:
+
+- Provider batches are bound to document identity, exact document revision, source identity/priority and optional range scope. Complete source snapshots replace their prior source output; partial results are stored as independently replaceable shards, and complete/partial modes cannot be mixed for one source revision.
+- The store enforces source, shard and decoration budgets and publishes immutable snapshots with a monotonic generation. Updates are prepared off to the side and committed only after validation; stale, conflicting or over-budget updates leave the existing state unchanged.
+- Exact edit mappings rebase decorations across canonical UTF-8 byte offsets. Decorations intersecting edits are discarded; unaffected later ranges shift through signed cumulative byte deltas. Partial provider shards are invalidated when an edit touches their computed scope.
+- Provider output is merged with source-scoped identity and deterministic decoration/provider priority. A reusable interval index filters one document version and uses prefix-maximum end offsets plus binary search for bounded visible-range queries.
+- Edit invalidation uses both document version and store generation. If a provider writes another batch while an edit rebase is being prepared, the stale rebase is rejected rather than overwriting that same-version update.
+
+Added five JVM regression sources covering store ownership/budgets, insertion and deletion rebasing, merge precedence, visible interval queries and concurrent invalidation fencing.
+
+Integration still pending: wire the query index into `EditorDrawFrame` assembly and the existing `EditorDecorationRenderer`; add real diagnostic/search/diff/LSP provider adapters and viewport invalidation producers. These components do not read or materialize document text. SOURCE / TEST SOURCE does not imply successful build or test execution.
