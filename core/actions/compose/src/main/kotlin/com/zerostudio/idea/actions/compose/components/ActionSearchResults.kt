@@ -94,6 +94,7 @@ fun ActionSearchResults(
     hasMore: Boolean = false,
     isLoadingMore: Boolean = false,
     loadMoreLabel: String = "Load more",
+    loadingMoreLabel: String = "Loading more",
     onLoadMore: (() -> Unit)? = null,
     header: (@Composable () -> Unit)? = null,
     footer: (@Composable () -> Unit)? = null,
@@ -102,7 +103,7 @@ fun ActionSearchResults(
     require(title.isNotBlank() && queryLabel.isNotBlank() && clearLabel.isNotBlank())
     require(searchingLabel.isNotBlank() && cancelLabel.isNotBlank())
     require(initialMessage.isNotBlank() && emptyMessage.isNotBlank())
-    require(retryLabel.isNotBlank() && loadMoreLabel.isNotBlank())
+    require(retryLabel.isNotBlank() && loadMoreLabel.isNotBlank() && loadingMoreLabel.isNotBlank())
     require(queryRevision >= 0L) { "Search query revision cannot be negative" }
     require(maxResults in 1..MAX_RESULTS) { "maxResults must be between 1 and $MAX_RESULTS" }
     require(errorMessage == null || errorMessage.isNotBlank())
@@ -244,7 +245,7 @@ fun ActionSearchResults(
                                 enabled = !isLoadingMore,
                                 modifier = Modifier.fillMaxWidth(),
                             ) {
-                                Text(if (isLoadingMore) searchingLabel else loadMoreLabel)
+                                Text(if (isLoadingMore) loadingMoreLabel else loadMoreLabel)
                             }
                         }
                     }
