@@ -40,10 +40,13 @@ class DocumentPageCache(
     val oldBytes = old?.page?.residentBytes ?: 0L
     val targetBytes = residentBytes - oldBytes
     while (!budget.admits(targetBytes, page.residentBytes)) {
-      val candidate = evictionPolicy.selectCandidate(entries.map { (index, entry) ->
-        PageEvictionCandidate(index, entry.lastAccess, entry.page.residentBytes, entry.pins)
-      }) ?: return PageCacheAdmission.REJECTED_PINNED_BUDGET
-      if (candidate == page.descriptor.pageIndex && old != null) return PageCacheAdmission.REJECTED_PINNED_BUDGET
+      val candidates = entries.asSequence()
+        .filter { it.key != page.descriptor.pageIndex }
+        .map { (index, entry) ->
+          PageEvictionCandidate(index, entry.lastAccess, entry.page.residentBytes, entry.pins)
+        }.toList()
+      val candidate = evictionPolicy.selectCandidate(candidates)
+        ?: return PageCacheAdmission.REJECTED_PINNED_BUDGET
       val removed = entries.remove(candidate) ?: continue
       residentBytes -= removed.page.residentBytes
     }
