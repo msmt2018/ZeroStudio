@@ -317,7 +317,7 @@ class ActionComponentCatalog private constructor(descriptors: Collection<ActionC
                         "action.search-results", "ActionSearchResults", ActionComponentCategory.CONTAINMENT,
                         "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionSearchResults.kt",
                         tests = listOf("src/androidTest/kotlin/com/zerostudio/idea/actions/compose/templates/panels/SearchResultsTemplateTest.kt"),
-                        material = setOf("material3.text-field", "material3.list-item", "material3.badge", "material3.progress-indicator"),
+                        material = setOf("material3.surface", "material3.text-field", "material3.badge", "material3.progress-indicator", "material3.button"),
                     ),
                     component(
                         "action.properties-inspector", "ActionPropertiesInspector", ActionComponentCategory.CONTAINMENT,
