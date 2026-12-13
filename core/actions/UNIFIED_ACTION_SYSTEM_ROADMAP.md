@@ -781,3 +781,14 @@ main Run #3492 的 Build job 在系统依赖安装阶段因 Microsoft Ubuntu apt
 - 新增 `NavigationSurfaceTemplatesTest` 覆盖 Permanent/Modal Drawer、Host DrawerState、slots、resolved selection、Rail surface/visible 过滤、禁用祖先和 Action dispatch。
 - Template Catalog 将两个既有计划项提升为 IMPLEMENTED / TEST_SOURCE_PRESENT；当前总数 43，24 implemented / 19 planned。Component Catalog 为 NavigationRail 增加对应测试路径。
 - 当前最新 HEAD 的 Actions Core Validation 尚未完成；不得将 TEST_SOURCE_PRESENT 标记为 CI_VERIFIED。RTL、TalkBack、fontScale、窗口宽度、键盘导航和实际设备动画/手势仍待验收。Phase 8/9 继续冻结。
+
+
+### Phase 7 continuation — Action panel template（PR #632，2026-12-13）
+
+- 按 §5.2 的 `view.action.panel` 计划项新增生产 `ActionPanel` renderer 和 `ActionPanelTemplate` canonical 入口。
+- 面板采用 Material 3 Surface；提供语义标题/副标题、可选 header slot、resolved Action toolbar、body/footer slots，以及 host-controlled expand/collapse/close。折叠状态保留 header 与 toolbar，但不组合 body/footer。
+- Action toolbar 只接受不可变 resolved snapshot，并过滤 `ActionSurface.TOOLBAR`；dispatch 返回原始 resolved Action node，不在组件内执行 Handler 或修改 ActionState。snapshot 与 onAction 必须成对提供。
+- 支持 MaterialTheme 默认颜色/shape/elevation，以及局部 container/content color、shape、tonal elevation、body padding 覆盖。展开状态、文案本地化、导航和任务生命周期由 Host 管理。
+- 新增 instrumentation source 覆盖完整面板结构、Action dispatch、关闭回调、折叠内容移除和非 TOOLBAR action 过滤；同步 Component/Template Catalog、README、Material3 规范和 Source Map。
+- 模板目录累计 44 项：25 implemented / 19 planned。IMPLEMENTED / TEST_SOURCE_PRESENT 仅代表生产源码与测试源码登记；当前 HEAD CI 待验证，不标记 CI_VERIFIED。
+- Phase 7 继续推进；其余 view/settings/inspector/filter/search/selection/form/tool-window/picker/split/recent 模板尚未完成。Phase 8/9 继续冻结，不迁移旧调用方。
