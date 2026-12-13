@@ -289,3 +289,10 @@ Catalog registration records source and instrumentation paths; it is not CI or d
 - The Actions Core Validation run for head `b72dfb21f460952657ada3a66f0728d3d74de21a` reported Compose renderer compile failures in `ActionFeedbackGlyph` (Canvas `drawArc` argument binding) and `ActionTaskQueueMenu` (missing import for the Core `ActionTaskAggregate` model).
 - Corrected the drawArc invocation using explicit named parameters and added the required aggregate model import. Instrumentation sources now include coverage for the running glyph and the distinction between 100% work completion and failure outcome.
 - The correction is source-level; rerun exact-head CI is required before claiming compilation or test success.
+
+
+## Exact-head Actions Core Validation follow-up — Kotlin test source syntax
+
+- Run `49156358833` on head `9a454ce85138315110a0a8a512bb6112c1986c6c`: isolated Actions Core JVM verification succeeded; Compose renderer + instrumentation Kotlin compilation failed at `ActionFeedbackMenuItemTest.kt:52` because one test body contained literal `\\n` escape sequences instead of line breaks.
+- Rewrote that test as ordinary formatted Kotlin while preserving its semantics assertion for host-published ERROR state (`Failed`) and action title.
+- This source correction is committed on the same PR branch. A new exact-head workflow result is required; this record does not claim compilation/test success. Phase 7 remains unaccepted; migration and legacy retirement remain frozen.
