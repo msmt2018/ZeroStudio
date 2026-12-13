@@ -5,6 +5,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
@@ -13,6 +14,7 @@ import kotlinx.coroutines.yield
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertThrows
 import org.junit.Test
 
 class CallbackFlowAdapterTest {
@@ -80,4 +82,17 @@ class CallbackFlowAdapterTest {
     releaseCollector.complete(Unit)
     assertTrue(result.await())
   }
+  @Test
+  fun rejectsUnboundedAndUnsupportedCallbackBufferCapacities() {
+    assertThrows(IllegalArgumentException::class.java) {
+      callbackFlowFromListener<Int>(capacity = Channel.UNLIMITED) { ListenerRegistration.once { } }
+    }
+    assertThrows(IllegalArgumentException::class.java) {
+      callbackFlowFromListener<Int>(capacity = Channel.CONFLATED) { ListenerRegistration.once { } }
+    }
+    assertThrows(IllegalArgumentException::class.java) {
+      callbackFlowFromListener<Int>(capacity = 65_537) { ListenerRegistration.once { } }
+    }
+  }
+
 }
