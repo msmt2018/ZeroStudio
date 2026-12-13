@@ -23,7 +23,7 @@ class EditorLayoutGeometryMapperTest {
 
     val rectangles = mapper.mapSelections(
       layout = layout,
-      selections = listOf(EditorSelectionRequest(range(2, 8), 0x663399ff)),
+      selections = listOf(EditorSelectionRequest(DocumentVersion(1L), range(2, 8), 0x663399ff)),
       gutterWidthPx = 10f,
       viewportWidthPx = 100f,
       viewportHeightPx = 40f,
@@ -57,14 +57,14 @@ class EditorLayoutGeometryMapperTest {
 
     val before = mapper.mapCarets(
       layout,
-      listOf(EditorCaretRequest(TextOffset(2), 0xff00ff00.toInt(), affinity = HitTestAffinity.BEFORE)),
+      listOf(EditorCaretRequest(DocumentVersion(1L), TextOffset(2), 0xff00ff00.toInt(), affinity = HitTestAffinity.BEFORE)),
       10f,
       100f,
       40f,
     )
     val after = mapper.mapCarets(
       layout,
-      listOf(EditorCaretRequest(TextOffset(2), 0xff00ff00.toInt(), affinity = HitTestAffinity.AFTER)),
+      listOf(EditorCaretRequest(DocumentVersion(1L), TextOffset(2), 0xff00ff00.toInt(), affinity = HitTestAffinity.AFTER)),
       10f,
       100f,
       40f,
@@ -84,6 +84,7 @@ class EditorLayoutGeometryMapperTest {
       layout,
       listOf(
         EditorCaretRequest(
+          documentVersion = DocumentVersion(1L),
           offset = TextOffset(3),
           colorArgb = 0xffffffff.toInt(),
           widthPx = 2f,
@@ -111,14 +112,14 @@ class EditorLayoutGeometryMapperTest {
 
     val rectangles = mapper.mapSelections(
       layout,
-      listOf(EditorSelectionRequest(range(1, 3), 0x663399ff)),
+      listOf(EditorSelectionRequest(DocumentVersion(1L), range(1, 3), 0x663399ff)),
       10f,
       100f,
       40f,
     )
     val carets = mapper.mapCarets(
       layout,
-      listOf(EditorCaretRequest(TextOffset(2), 0xffffffff.toInt())),
+      listOf(EditorCaretRequest(DocumentVersion(1L), TextOffset(2), 0xffffffff.toInt())),
       10f,
       100f,
       40f,
