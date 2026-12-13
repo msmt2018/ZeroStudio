@@ -596,7 +596,7 @@ Failure is atomic: stale versions, invalid geometry ranges, oversized source win
 
 ### 18.11 Measured selection and caret geometry
 
-`EditorLayoutGeometryMapper` converts selection ranges and caret requests into renderer geometry using only the exact `TextCaretStopLayout` entries emitted by Compose paragraph shaping. It never estimates glyph widths, reads document text or queries Piece Tree internals. Exact byte-offset matches are required; offsets inside grapheme clusters are not rounded to arbitrary pixels. BiDi boundary affinity is honored so one logical byte offset can resolve to its distinct leading/trailing visual positions.
+`EditorLayoutGeometryMapper` converts selection ranges and caret requests into renderer geometry using only the exact `TextCaretStopLayout` entries emitted by Compose paragraph shaping. It never estimates glyph widths, reads document text or queries Piece Tree internals. Selection and caret requests carry a DocumentVersion and are rejected unless it exactly matches the layout snapshot. Exact byte-offset matches are required; offsets inside grapheme clusters are not rounded to arbitrary pixels. BiDi boundary affinity is honored so one logical byte offset can resolve to its distinct leading/trailing visual positions.
 
 Wrapped selections are intersected with each visible visual row and produce clipped per-row rectangles. Carets resolve against the requested affinity and are clipped to the visible text viewport. Selection count, rectangle count and caret count are bounded by the existing draw-frame model. `EditorDrawFrameAssembler` now accepts immutable selection/caret requests and includes the resolved geometry in the final version-bound frame.
 
