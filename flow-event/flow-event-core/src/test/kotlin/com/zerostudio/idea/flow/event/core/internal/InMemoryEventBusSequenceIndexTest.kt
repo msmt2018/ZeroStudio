@@ -52,6 +52,7 @@ public class InMemoryEventBusSequenceIndexTest {
     assertEquals(1, bus.retainedSequenceCount)
 
     assertTrue(bus.releaseScope(other))
+    assertTrue(bus.releaseScope(other))
     assertEquals(0, bus.retainedSequenceCount)
     bus.close()
   }
