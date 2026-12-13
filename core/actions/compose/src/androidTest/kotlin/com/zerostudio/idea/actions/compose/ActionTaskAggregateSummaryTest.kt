@@ -75,6 +75,39 @@ class ActionTaskAggregateSummaryTest {
     }
 
     @Test
+    fun hostLabelsAndPercentageVisibilityAreIndependentPresentationInputs() {
+        val aggregate = ActionTaskAggregate.from(
+            listOf(
+                snapshot("running-localized", ActionTaskStatus.RUNNING, 0.25f),
+                snapshot("queued-localized", ActionTaskStatus.QUEUED, null),
+            ),
+        )
+
+        composeRule.setContent {
+            MaterialTheme {
+                ActionTaskAggregateSummary(
+                    aggregate = aggregate,
+                    title = "Procesos",
+                    queuedLabel = "En cola",
+                    runningLabel = "Ejecutando",
+                    succeededLabel = "Listo",
+                    partialLabel = "Parcial",
+                    failedLabel = "Error",
+                    cancelledLabel = "Cancelado",
+                    style = ActionTaskAggregateStyle.INLINE,
+                    progressStyle = ActionProgressStyle.LINEAR,
+                    showPercentage = false,
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Procesos").assertIsDisplayed()
+        composeRule.onNodeWithText("1 Ejecutando · 1 En cola").assertIsDisplayed()
+        composeRule.onNodeWithText("Overall progress").assertIsDisplayed()
+        assertTrue(composeRule.onAllNodesWithText("Overall progress · 13%").fetchSemanticsNodes().isEmpty())
+    }
+
+    @Test
     fun terminalFailureKeepsFailureStatusWhileWorkCompletionReachesOneHundredPercent() {
         val aggregate = ActionTaskAggregate.from(
             listOf(
