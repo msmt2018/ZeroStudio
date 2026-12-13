@@ -1068,3 +1068,18 @@ CI diagnosis: Actions Core Validation #618 isolated Core JVM verification succee
 | Catalog tests / Compose README / Material3 spec / Source Map / Roadmap | 同步实现证据、模板职责与累计计数 | 修改；CI 待验证 |
 
 **模板目录：** 44 项，25 implemented / 19 planned。面板不拥有展开状态、导航、任务或业务 Action 状态；折叠时保留 header/toolbar，body/footer 不组合。动作快照和回调必须成对提供，ActionToolbar 仅投影 `TOOLBAR` surface 并向 Host 回传原始 resolved node。当前仅登记源码和 instrumentation source，尚未标记 CI_VERIFIED 或设备验收。
+
+
+## 1.24 Settings Category / Detail canonical templates（PR #632，2026-12-13）
+
+| 文件 | 职责 | 状态 |
+|---|---|---|
+| `compose/.../components/ActionSettingsCategory.kt` | settings category renderer：host-controlled selected category；TWO_PANE navigation list 与 SINGLE_PANE FilterChip selector；keyed LazyColumn setting list、badge/status/validation、control slot、empty state | 新增；CI 待验证 |
+| `compose/.../templates/settings/SettingsCategoryTemplate.kt` | canonical `view.settings.category` 模板入口，不持有 preference/navigation state | 新增；CI 待验证 |
+| `compose/.../components/ActionSettingsDetail.kt` | grouped settings detail renderer：section virtualization、semantic heading、status/validation、host controls/header/footer | 新增；CI 待验证 |
+| `compose/.../templates/settings/SettingsDetailTemplate.kt` | canonical `view.settings.detail` 模板入口 | 新增；CI 待验证 |
+| `compose/src/androidTest/.../templates/settings/SettingsTemplatesTest.kt` | 双栏/单栏分类选择、禁用分类阻断、control slot、section/validation/empty/footer | 新增；CI 待验证 |
+| Action Component/Template Catalog + Catalog tests | 登记 renderer/template/test paths 与累计数量 | 修改；CI 待验证 |
+| Compose README / Material3 specification / Roadmap | 同步宿主责任、UI 结构、状态与验收边界 | 修改 |
+
+**模板目录累计：** 46 项，27 implemented /19 planned。Switch/Checkbox/Slider/TextField/selector 由 Host 提供 control slot；renderer 不内建 preferences store、mutation 或 navigation state。TEST_SOURCE_PRESENT 仅登记源码与测试源码，不标记 CI_VERIFIED。Phase 8/9 仍冻结。
