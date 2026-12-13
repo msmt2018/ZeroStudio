@@ -21,6 +21,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import com.zerostudio.idea.actions.compose.ActionIconContent
 import com.zerostudio.idea.actions.core.model.ActionSurface
 import com.zerostudio.idea.actions.core.tree.ActionTreeSnapshot
@@ -67,7 +69,7 @@ fun ActionNavigationTabs(
         "overflowContentDescription cannot be blank"
     }
 
-    val entries = collectNavigationTabs(snapshot.nodes)
+    val entries = remember(snapshot.nodes) { collectNavigationTabs(snapshot.nodes) }
     val selectedIndices = entries.indices.filter { entries[it].node.state.checked }
     require(entries.isEmpty() || selectedIndices.size == 1) {
         "Navigation tabs require exactly one checked destination when destinations exist"
@@ -131,7 +133,10 @@ fun ActionNavigationTabs(
 
         if (overflowEntries.isNotEmpty()) {
             Box {
-                TextButton(onClick = { overflowExpanded = true }) {
+                TextButton(
+                    onClick = { overflowExpanded = true },
+                    modifier = Modifier.semantics { contentDescription = overflowContentDescription },
+                ) {
                     Text(overflowLabel)
                 }
                 DropdownMenu(
