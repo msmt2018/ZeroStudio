@@ -1,74 +1,85 @@
-# Flow Event Testing — Fake/测试工具/契约测试模块开发计划与源码地图
+# Flow Event Testing — Fake / 虚拟时钟 / 契约测试 / 并发验证计划与源码地图
 
-> 状态：设计计划。Gradle project：`:flow-event:flow-event-testing`；仅测试/开发依赖，不进入普通 APK runtime。
-> Package：`com.zerostudio.idea.flow.event.testing`。
+> 规范来源：父计划第 3–7、10–12、14.3–14.4 节。
+> 状态：Testing 模块设计；只作为 testImplementation/fixture，不进入普通 APK runtime。
+> Gradle project：`:flow-event:flow-event-testing`；Package：`com.zerostudio.idea.flow.event.testing`。
 
-## 1. 职责
+## 1. 模块职责
 
-提供确定性测试替身、虚拟时钟、事件记录器、可控 collector、背压/取消探针、Contracts 契约断言、生命周期 fake 和可重复压力场景。Testing 不拥有生产事件逻辑，不通过 fake 证明真实 Android/文件系统/Gradle/PTY/网络服务可用。
+提供生产语义一致的 Fake、Recording publisher/subscriber、虚拟时钟、TestDispatcher、事件序列/终态断言、可控 collector、背压探针、scope fixture、fault injection、property/race/stress fixture。Fake 不能替代真实 Android、Gradle、PTY、LSP、数据库、网络或 AI provider 集成测试。
 
-## 2. 18 域覆盖矩阵
+## 2. 四级模型测试层次
 
-| 域 | Fake / contract fixture |
-|---|---|
-| 01 IDE 交互 | 可控交互事件源、顺序断言 |
-| 02 Editor | fake revision source、delta recorder、journal fixture |
-| 03 File/Workspace | 文件变化 fixture、外部修改/冲突注入 |
-| 04 Build | fake task progress、取消/失败终态 |
-| 05 Terminal | 有界输出 producer、PTY disconnect 模拟 |
-| 06 Debugger | 可控高频 sample producer |
-| 07 Network | request timeout、断连、乱序响应 |
-| 08 Storage | transaction result fixture、存储不足/迁移失败 |
-| 09 Settings | configuration snapshot/revision fixture |
-| 10 Plugin | plugin load/unload 和 classloader cleanup fixture |
-| 11 LSP | stale version、late response、server crash fixture |
-| 12 Git | merge conflict、remote failure fixture |
-| 13 Search | 分页、增量结果、取消 fixture |
-| 14 AI | token chunk、tool approval、agent partial failure fixture |
-| 15 Security | permission denied、redaction assertions |
-| 16 Preview | reload/renderer failure fixture |
-| 17 Lifecycle | fake lifecycle、重复 start/stop/destroy |
-| 18 Collaboration | actor revision、disconnect/reconnect、conflict fixture |
+- L1：SharedFlow/StateFlow 局部事件和状态测试。
+- L2：Topic/Scope/Subscription、跨模块契约和多域隔离测试。
+- L3：有序流、batch、buffer、sequence/revision gap、slow consumer、resync、cancel 测试。
+- L4：只有接入真实 durable storage/transport 后才测试 restart、ACK、retry、replay、dedupe；纯内存 Fake 不得伪造进程重启持久性。
 
-## 3. 源码地图（目标）
+## 3. 18 个业务域的 fixture 和必测情况
+
+| # / 业务域 | Fixture | 关键断言/故障注入 |
+|---|---|---|
+| 01 IDE Interaction | ControlledInteractionSource、NavigationFixture、WindowFixture | local callback 不误发布；route/window scope；重复/乱序 focus、tab close |
+| 02 Editor | FakeDocumentSource、RevisionFixture、JournalFixture | multi-edit transaction、undo/redo、gap/resync、stale snapshot、multi-editor isolation |
+| 03 File/Workspace | FileChangeFixture、WatcherFixture、WorkspaceFixture | external modify/delete/rename、watcher reconnect、large tree paging、conflict |
+| 04 Project/Build | FakeGradleTask、BuildProgressFixture | queued/running/cancel/fail/partial terminal outcome、日志 burst、取消真实 Job |
+| 05 Terminal/ADB | OutputProducer、PtyDisconnectFixture、DeviceBridgeFixture | bounded output、slow UI collector、chunk loss marker、command terminal outcome、disconnect cleanup |
+| 06 Debugger/Profiler | SampleProducer、DebugSessionFixture | high-frequency batch, sampling, consumer lag, crash/ANR terminal facts |
+| 07 Network | FakeRequestTransport、ConnectivityFixture | timeout、disconnect、late/out-of-order response、retry exhausted、credential redaction |
+| 08 Storage | TransactionOutcomeFixture、StoragePressureFixture | transaction rollback/failure、full storage、migration failure、snapshot state |
+| 09 Settings | ConfigurationSnapshotFixture | atomic config revision、invalid config、theme/locale/RTL/accessibility update |
+| 10 Plugin | PluginLifecycleFixture、ClassLoaderLeakFixture | load/unload、capability revoke、subscription/job/callback cleanup |
+| 11 LSP | LspRequestFixture、ServerCrashFixture | stale documentVersion、late response、request cancel、server restart |
+| 12 Git | RepositoryFixture、MergeConflictFixture | repo isolation、fetch/push failure、merge/rebase conflict、operation ID |
+| 13 Search | PagedSearchFixture、IndexFixture | paging, incremental result, cancellation, index invalidation |
+| 14 AI | ConversationStreamFixture、ToolApprovalFixture | chunk ordering/batching、approval grant/deny/timeout/revoke、partial agent failure、prompt redaction |
+| 15 Notification/Security | PermissionFixture、AuthSessionFixture、AuditFixture | permission revoke、auth expiry、notification action、secret/PII redaction |
+| 16 Preview | PreviewRendererFixture、WebViewCallbackFixture | reload/failure/navigation callback、preview instance teardown |
+| 17 Lifecycle/Resource | FakeLifecycleOwner、ResourceLeaseFixture | START/STOP/recreate、double close、partial startup rollback、leak cleanup |
+| 18 Collaboration | RemoteSessionFixture、ActorRevisionFixture | disconnect/reconnect、presence expiry、revision conflict、resync; no CRDT claims without engine |
+
+## 4. 目标源码地图
 
 ```text
 flow-event-testing/src/main/kotlin/com/zerostudio/idea/flow/event/testing/
-├── bus/          FakeEventBus.kt, RecordingEventBus.kt
-├── stream/       ControlledSharedFlow.kt, ProbeCollector.kt
-├── clock/        TestClock.kt, FakeMonotonicClock.kt
-├── lifecycle/    FakeLifecycleOwner.kt, SubscriptionProbe.kt
+├── bus/          FakeEventPublisher.kt, FakeEventSubscriber.kt, RecordingEventBus.kt
+├── stream/       ControlledSharedFlow.kt, ProbeCollector.kt, ControlledChannel.kt
+├── clock/        FakeEventClock.kt, TestClock.kt, FakeMonotonicClock.kt, TestDeadlineController.kt
+├── dispatcher/   TestEventDispatcher.kt
+├── scope/        EventTestScope.kt, DomainFixtures.kt, ScopeFixture.kt
+├── assertions/   EventAssertions.kt, EventSequenceVerifier.kt,
+│                 EventContractAssertions.kt, EventOrderingAssertions.kt,
+│                 EventOutcomeAssertions.kt
+├── concurrency/  RaceScenarioRunner.kt, CoroutineLeakAssertions.kt
+├── property/     EventSequencePropertyTest.kt, ScopeIsolationPropertyTest.kt
+├── compatibility/ EventSchemaCompatibilityTest.kt
 ├── backpressure/ SlowConsumer.kt, BufferProbe.kt
-├── contract/     EventContractAssertions.kt, SchemaAssertions.kt
 ├── journal/      FakeJournalStore.kt, RevisionFixture.kt
 ├── privacy/      RedactionAssertions.kt
-└── fixture/      DomainFixtures.kt, EventScenario.kt
-src/test/          helper self-tests; integration fixtures in consumer modules
+└── fixture/      TestDocumentEventSource.kt, EventScenario.kt
 ```
 
-## 4. 确定性测试规则
+## 5. 确定性与质量规则
 
-- 禁止以固定 sleep 作为并发正确性屏障；使用 CompletableDeferred、Channel barrier、latch、subscriber count 或显式 scheduler。
-- 所有 timeout 测试使用可控 monotonic clock；真实 timeout 只做少量 integration test。
-- Fake 的语义必须与 Core/Runtime 合同一致；不提供“更宽松”的假实现。
-- 记录事件时保存稳定 ID、sequence、scope、timestamp 和 payload 摘要；默认不记录敏感正文。
-- 每个测试可重放 seed；随机测试失败需输出 seed 和最小复现轨迹。
-- 测试工具不把内部实现细节泄漏成生产 API。
+- 并发同步使用 CompletableDeferred、Channel barrier、latch、subscriber count、explicit scheduler；禁止固定 sleep 作为正确性屏障。
+- Timeout/deadline 测试使用 fake monotonic clock；真实 timeout 只保留少量 integration test。
+- 每个随机/属性测试记录 seed；失败输出可重放轨迹。
+- Fake 的 overflow、cancel、close、ordering 语义必须与生产 Core/Runtime 一致。
+- 事件 recorder 只保存 ID/sequence/scope/type 和安全摘要；默认不保存文档正文、prompt、terminal raw output、token。
+- 区分 publish admission、collector receipt、handler completion、durable ACK 四个断言层次。
+- Stress/race、unit、device、JMH 分开报告，不能以 Fake 通过替代端到端验收。
 
-## 5. 测试层级
+## 6. 测试层级与模块协作
 
-Unit：纯函数、identity、schema、delta、状态机。
-Contract：producer/consumer 对事件字段、终态、顺序、redaction 的共同约定。
-Concurrency：publish/register/cancel/close race，重复关闭、并发请求。
-Integration：真实模块组合、Lifecycle、Compose、编辑器、Gradle adapter。
-Stress/soak：慢消费者、高频流、长时注册/注销、内存回收。
-Device：真实 Android 生命周期、系统回调和平台权限。
-每层结果分开报告，不以 Fake 通过替代设备验证。
+Unit：纯模型、ID、schema、状态机、policy。
+Contract：producer/consumer 的字段、终态、顺序、redaction。
+Concurrency：publish/register/cancel/close race、request race、multi-scope isolation。
+Integration：Core+Contracts+Runtime+Editor+Android 真实组合。
+Device：Activity/Fragment/Compose/permission/system callback。
+Fault injection：partial startup、callback failure、storage failure、server crash、disconnect、clock jumps。
+Stress/soak：slow consumer、high frequency、long-lived subscriptions、GC/leak。
+Durable/restart：必须使用真实持久化 adapter。
 
-## 6. Gradle 与依赖
+## 7. Gradle 与验收
 
-Kotlin/JVM 测试库优先；仅当需要 Android Lifecycle fake/Instrumentation helper 时增加 androidTest fixture source set，不能让普通测试工具引入 Android runtime。依赖 Core/Contracts/Runtime/Editor 的测试 API 通过最小 compileOnly/testImplementation 边界组织；避免循环依赖。测试模块不应被生产模块 api/implementation 引用。
-
-## 7. 验收
-
-验证 fake 行为、虚拟时钟单调性、事件断言对顺序/重复/丢失敏感、敏感数据默认脱敏、并发测试无固定 sleep、测试隔离与清理、跨模块 consumer contract test 可复用。CI 必须包含该模块测试但 APK dependency graph 不得包含该模块。
+Kotlin/JVM testing library 优先；只有设备测试工具确需时才引入 Android test fixture source set。生产模块不得 api/implementation Testing；应用 APK dependency graph 必须排除本模块。验收要求 fixture self-tests、virtual time、event ordering/outcome、redaction、concurrency 无 sleep、scope cleanup、consumer contract reusable、exact-head CI。
