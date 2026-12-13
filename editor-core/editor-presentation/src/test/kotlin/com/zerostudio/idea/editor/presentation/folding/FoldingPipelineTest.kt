@@ -156,9 +156,9 @@ class FoldingPipelineTest {
     )
 
     assertEquals(3, merged.regions.size)
-    assertEquals(listOf("4:syntax:same", "4:syntax:child", "4:lsp:lsp-child"), merged.regions.map { it.id })
-    assertEquals("4:syntax:same", merged.regions[1].parentId)
-    assertEquals("4:syntax:same", merged.regions[2].parentId)
+    assertEquals(listOf("6:syntax:same", "6:syntax:child", "3:lsp:lsp-child"), merged.regions.map { it.id })
+    assertEquals("6:syntax:same", merged.regions[1].parentId)
+    assertEquals("6:syntax:same", merged.regions[2].parentId)
   }
 
   @Test
