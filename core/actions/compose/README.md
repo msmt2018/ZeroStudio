@@ -225,11 +225,11 @@ The canonical catalog now contains 47 templates: 32 implemented with source/test
 
 The canonical `view.command.details` template is implemented by `ActionCommandDetails` and `CommandDetailsTemplate`.
 
-- Presents host-localized command title/description and grouped, stable-keyed detail rows in a bounded virtualized list.
+- Presents host-localized command title/description and grouped, stable-keyed detail rows in a bounded virtualized list. A dedicated `parametersContent` slot accepts host-owned typed Material3 input controls; `emptyContent`, `loadingContent` and `errorContent` override the corresponding state presentation.
 - Detail sections and item IDs are validated; item lists are defensively copied. Sensitive values are redacted by default and can be revealed only through an explicit host-controlled parameter.
 - The host supplies an immutable `ActionCommandExecutionPresentation` containing status, optional determinate progress, progress copy and explicit run/cancel capabilities. Progress is valid only for RUNNING; QUEUED/RUNNING cannot be run again; cancellation is valid only for QUEUED/RUNNING.
 - Run and Cancel buttons are rendered only when callbacks are supplied, and enabled only when the corresponding host capability is true. A capability cannot be advertised without its callback.
 - RUNNING reuses the shared LINEAR / CIRCULAR / RING / DOTS progress renderer and semantic feedback palette. 100% never implies success; the explicit host status remains authoritative.
-- Parameter resolution, validation, execution, cancellation, task ownership, state publication and persistence remain outside the renderer. Header, details and footer slots are presentation-only.
+- Parameter resolution, validation, execution, cancellation, task ownership, state publication and persistence remain outside the renderer. Header, parameter, details, empty, loading, error and footer slots are presentation-only.
 - Instrumentation source covers grouped details, run/cancel intent boundaries, progress/status, redaction and invalid projection contracts. Catalog status is TEST_SOURCE_PRESENT, not CI_VERIFIED.
 - Canonical template catalog: 47 total, 32 implemented / 15 planned.
