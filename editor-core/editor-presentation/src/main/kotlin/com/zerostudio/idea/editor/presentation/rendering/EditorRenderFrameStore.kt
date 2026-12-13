@@ -57,6 +57,11 @@ class EditorRenderFrameStore {
     true
   }
 
+  /** Returns true only for the exact attachment token currently owned by this store. */
+  fun isCurrentSession(session: EditorRenderSession): Boolean = synchronized(lock) {
+    activeSession === session
+  }
+
   /** Returns the current frame only to the session that owns it. */
   fun snapshot(session: EditorRenderSession): EditorDrawFrame? = synchronized(lock) {
     if (activeSession != session) null else latestFrame
