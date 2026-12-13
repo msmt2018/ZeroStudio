@@ -114,7 +114,7 @@ class SearchResultsTemplateTest {
             }
         }
         composeRule.onNodeWithText("Loading more").assertIsDisplayed()
-        composeRule.onNodeWithText("More").assertIsNotEnabled()
+        composeRule.onNodeWithText("Loading more").assertIsNotEnabled()
         composeRule.runOnIdle { assertEquals(0, loads) }
     }
 }
