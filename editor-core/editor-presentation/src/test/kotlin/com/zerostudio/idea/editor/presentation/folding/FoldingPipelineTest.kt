@@ -197,24 +197,46 @@ class FoldingPipelineTest {
     )
   }
 
-  @Test(expected = IllegalArgumentException::class)
+  @Test
   fun mergerRejectsMixedDocumentVersionsAndScopes() {
-    FoldingSnapshotMerger().merge(
-      documentId,
-      version,
-      listOf(
-        result("syntax", 10, listOf(region("a", 0, 20))),
-        FoldingProviderResult(
-          "lsp",
-          5,
-          FoldingSnapshot(
-            documentId,
-            DocumentVersion(3),
-            listOf(region("b", 30, 40)),
+    assertTrue(runCatching {
+      FoldingSnapshotMerger().merge(
+        documentId,
+        version,
+        listOf(
+          result("syntax", 10, listOf(region("a", 0, 20))),
+          FoldingProviderResult(
+            "lsp",
+            5,
+            FoldingSnapshot(
+              documentId,
+              DocumentVersion(3),
+              listOf(region("b", 30, 40)),
+            ),
           ),
         ),
-      ),
-    )
+      )
+    }.exceptionOrNull() is IllegalArgumentException)
+
+    assertTrue(runCatching {
+      FoldingSnapshotMerger().merge(
+        documentId,
+        version,
+        listOf(
+          result("syntax", 10, listOf(region("a", 0, 20))),
+          FoldingProviderResult(
+            "lsp",
+            5,
+            FoldingSnapshot(
+              documentId,
+              version,
+              listOf(region("b", 2, 4)),
+              computedRange = range(0, 10),
+            ),
+          ),
+        ),
+      )
+    }.exceptionOrNull() is IllegalArgumentException)
   }
 
   private fun provider() = object : FoldingProvider {
