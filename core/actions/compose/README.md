@@ -159,7 +159,7 @@ The canonical template catalog entries are `view.empty.error`, `view.state.permi
 - Search is scoped to actions that explicitly target `COMMAND_PALETTE` and opt into command-palette presentation. Results retain their resolved Group/Submenu ancestry and render stable section headings.
 - Up/Down navigation skips disabled actions and wraps through interactable results; Enter dispatches only the selected interactable action and Escape dismisses. Keyboard selection scrolls the corresponding row into view.
 - Hosts can supply a shortcut-label resolver; shortcuts are rendered as trailing metadata without suppressing the built-in loading indicator.
-- The canonical catalog now contains 48 templates: 31 implemented with source/test paths and 16 planned. Navigation Drawer and Navigation Rail now have dedicated canonical template entry points and a shared navigation-surface instrumentation suite. This is source registration only; CI and device verification remain separate gates.
+- The canonical catalog now contains 47 templates: 31 implemented with source/test paths and 16 planned. Navigation Drawer and Navigation Rail now have dedicated canonical template entry points and a shared navigation-surface instrumentation suite. This is source registration only; CI and device verification remain separate gates.
 
 
 ## Action panel template
@@ -218,4 +218,4 @@ The canonical `view.selection.manager` template provides grouped, virtualized mu
 
 Bulk select/invert operations affect only the currently projected selectable rows and preserve selected IDs outside the projection. Clear selection intentionally clears the complete host selection. Disabled and non-selectable rows remain visible but cannot emit selection changes. The renderer never executes a batch operation, owns selection state or invokes Action handlers; the host receives immutable selection snapshots and supplies any batch Action toolbar through the `selectionActions` slot.
 
-The canonical catalog now contains 48 templates: 31 implemented with source/test paths and 16 planned. Registration is source/test evidence only; CI and device verification remain separate gates.
+The canonical catalog now contains 47 templates: 31 implemented with source/test paths and 16 planned. Registration is source/test evidence only; CI and device verification remain separate gates.
