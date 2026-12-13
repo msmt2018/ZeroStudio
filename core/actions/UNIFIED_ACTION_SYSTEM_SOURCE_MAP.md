@@ -1137,3 +1137,22 @@ CI diagnosis: Actions Core Validation #618 isolated Core JVM verification succee
 **Selection contract:** Selection is host-controlled. Select-visible and invert-visible preserve selected IDs not present in the current projection; clear-selection clears the full selected-ID set. The optional `selectionActions` slot receives the selected count so the host can render the canonical Action toolbar and route commands through ActionDispatcher. The renderer does not execute batch work or infer transaction semantics.
 
 **Migration boundary:** No old Actions callers were migrated, no compatibility adapter/facade was added, and no legacy source was deleted. Phase 8/9 remain frozen until all planned Actions source families and verification gates are complete.
+
+
+## 1.30 Command Details template (PR #632 continuation, 2026-12-13)
+
+| File | Responsibility | Status |
+|---|---|---|
+| `compose/.../components/ActionCommandDetails.kt` | Material3 command detail renderer; immutable section/item projections; globally unique lazy keys; sensitive-value redaction; explicit host-published execution presentation; shared status/progress rendering; run/cancel capability enforcement; header/details/footer slots | Added; exact-head CI pending |
+| `compose/.../templates/panels/CommandDetailsTemplate.kt` | Canonical `view.command.details` entry point delegating to the renderer | Added; exact-head CI pending |
+| `compose/src/androidTest/.../templates/panels/CommandDetailsTemplateTest.kt` | Covers grouped metadata, host slots, run/cancel callbacks, RUNNING progress, disabled capabilities, sensitive redaction, invalid progress/status combinations and duplicate IDs | Added; exact-head CI pending |
+| `compose/.../catalog/ActionTemplateCatalog.kt` | Promotes existing `view.command.details` planned entry with production/test source paths | Updated |
+| `compose/.../catalog/ActionComponentCatalog.kt` | Registers reusable `action.command-details` renderer and Material3 dependencies | Updated |
+| Catalog instrumentation tests | Assert template/component status, exact source/test paths and current 47-template totals | Updated |
+| Compose README / Material3 specification / Roadmap | Document execution ownership, sensitive-data defaults, status/progress contract and current counts | Updated |
+
+**Catalog accounting:** 47 templates total; 32 implemented / 15 planned. This is a promotion of an existing planned ID, not a new template ID. TEST_SOURCE_PRESENT means source/test paths are registered; it is not a CI/device verification claim.
+
+**Execution boundary:** the host supplies the current immutable execution presentation and owns parameter resolution, validation, ActionInvoker/Dispatcher invocation, task lifetime, cancellation policy and subsequent state publication. The renderer never starts work, changes execution state or treats 100% as success. Sensitive values are redacted unless the host explicitly enables their display.
+
+**Migration boundary:** no legacy caller migration, compatibility adapter/facade or legacy source retirement was performed. Phase 8/9 remain frozen until all planned Actions source families and verification gates are complete.
