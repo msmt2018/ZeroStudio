@@ -795,3 +795,6 @@ Integration still pending: wire the query index into `EditorDrawFrame` assembly 
 
 
 Decoration correctness follow-up (same PR): added per-document store-generation fencing to prevent lost same-version provider updates during rebase; rejected overlapping partial source shards and ambiguous same-offset insertion mappings; hardened signed delta arithmetic for deletion cases. Regression sources now cover these conditions.
+
+
+Viewport coordinator follow-up: geometry reuse is now fenced by exact requested-range equality in addition to DocumentId/version. A scroll to a different byte window cannot accidentally return the prior viewport's geometry merely because the latest edit occurred after that old window. Added regression coverage.
