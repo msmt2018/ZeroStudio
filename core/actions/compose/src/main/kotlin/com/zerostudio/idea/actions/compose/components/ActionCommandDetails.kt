@@ -102,7 +102,13 @@ data class ActionCommandExecutionPresentation(
  * Item IDs are globally unique because LazyColumn keys share one namespace.
  */
 internal fun validateActionCommandDetailSections(sections: List<ActionCommandDetailSection>) {
-    validateActionCommandDetailSections(sections)
+    require(sections.map(ActionCommandDetailSection::id).distinct().size == sections.size) {
+        "Command detail section IDs must be unique"
+    }
+    val allItems = sections.flatMap(ActionCommandDetailSection::items)
+    require(allItems.map(ActionCommandDetailItem::id).distinct().size == allItems.size) {
+        "Command detail item IDs must be unique across sections"
+    }
 }
 
 /**
@@ -141,13 +147,7 @@ fun ActionCommandDetails(
     require(title.isNotBlank())
     require(description == null || description.isNotBlank())
     require(emptyLabel.isNotBlank() && runLabel.isNotBlank() && cancelLabel.isNotBlank())
-    require(sections.map(ActionCommandDetailSection::id).distinct().size == sections.size) {
-        "Command detail section IDs must be unique"
-    }
-    val allItems = sections.flatMap(ActionCommandDetailSection::items)
-    require(allItems.map(ActionCommandDetailItem::id).distinct().size == allItems.size) {
-        "Command detail item IDs must be unique across sections"
-    }
+    validateActionCommandDetailSections(sections)
     require(!execution.canRun || onRun != null) {
         "A runnable command requires a host run callback"
     }
