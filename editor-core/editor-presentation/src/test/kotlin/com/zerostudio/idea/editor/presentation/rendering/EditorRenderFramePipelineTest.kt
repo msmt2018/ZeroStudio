@@ -1,0 +1,102 @@
+package com.zerostudio.idea.editor.presentation.rendering
+
+import com.zerostudio.idea.editor.api.model.DocumentId
+import com.zerostudio.idea.editor.api.model.DocumentVersion
+import com.zerostudio.idea.editor.api.model.TextOffset
+import com.zerostudio.idea.editor.api.model.TextRange
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class EditorRenderFramePipelineTest {
+  @Test
+  fun attachRequestsFrameAndPublishesOnlyMatchingGeneration() {
+    val requestedGenerations = mutableListOf<Long>()
+    val pipeline = EditorRenderFramePipeline(requestFrame = requestedGenerations::add)
+    val session = pipeline.attach(DocumentId("pipeline-document"))
+
+    assertEquals(1, requestedGenerations.size)
+    val outcome = pipeline.renderNextFrame(session) { invalidation, _ ->
+      frame(version = 1L, generation = invalidation.generation)
+    }
+
+    assertNotNull(outcome)
+    assertTrue(outcome!!.published)
+    assertFalse(outcome.anotherFrameRequested)
+    assertEquals(outcome.invalidationGeneration, pipeline.snapshot(session)!!.generation)
+    assertNull(pipeline.renderNextFrame(session) { _, _ -> error("No invalidation is pending") })
+  }
+
+  @Test
+  fun deferredWorkRequestsAnotherFrameAfterPublishingCurrentFrame() {
+    var now = 0L
+    val requestedGenerations = mutableListOf<Long>()
+    val budget = EditorFrameWorkBudget(budgetNanos = 5L, nanoTime = { now })
+    val pipeline = EditorRenderFramePipeline(
+      requestFrame = requestedGenerations::add,
+      frameBudget = budget,
+    )
+    val session = pipeline.attach(DocumentId("pipeline-document"))
+
+    val outcome = pipeline.renderNextFrame(session) { invalidation, workBudget ->
+      workBudget.runRequired { now += 10L }
+      assertNull(workBudget.runDeferred { "deferred syntax styling" })
+      frame(version = 1L, generation = invalidation.generation)
+    }
+
+    assertTrue(outcome!!.published)
+    assertTrue(outcome.anotherFrameRequested)
+    assertEquals(2, requestedGenerations.size)
+    assertNotNull(pipeline.snapshot(session))
+  }
+
+  @Test
+  fun documentSwitchRejectsOldSessionAndDropsItsFrame() {
+    val pipeline = EditorRenderFramePipeline(requestFrame = {})
+    val first = pipeline.attach(DocumentId("first"))
+    pipeline.renderNextFrame(first) { invalidation, _ ->
+      frame(version = 1L, generation = invalidation.generation)
+    }
+
+    val second = pipeline.attach(DocumentId("second"))
+    assertNull(pipeline.snapshot(first))
+    assertNull(pipeline.renderNextFrame(first) { _, _ -> error("Stale session must not render") })
+    assertTrue(
+      pipeline.renderNextFrame(second) { invalidation, _ ->
+        frame(version = 1L, generation = invalidation.generation)
+      }!!.published,
+    )
+    assertFalse(pipeline.detach(first))
+    assertTrue(pipeline.detach(second))
+  }
+
+  @Test(expected = IllegalArgumentException::class)
+  fun frameMustCarryTheConsumedInvalidationGeneration() {
+    val pipeline = EditorRenderFramePipeline(requestFrame = {})
+    val session = pipeline.attach(DocumentId("pipeline-document"))
+
+    pipeline.renderNextFrame(session) { _, _ ->
+      frame(version = 1L, generation = 99L)
+    }
+  }
+
+  private fun frame(version: Long, generation: Long) = EditorDrawFrame(
+    documentVersion = DocumentVersion(version),
+    visibleRange = TextRange(TextOffset(0L), TextOffset(0L)),
+    viewportWidthPx = 320f,
+    viewportHeightPx = 640f,
+    gutterWidthPx = 48f,
+    backgroundArgb = 0xff101010.toInt(),
+    gutterBackgroundArgb = 0xff181818.toInt(),
+    lineNumberArgb = 0xffaaaaaa.toInt(),
+    gutterFontSizePx = 12f,
+    gutterHorizontalPaddingPx = 4f,
+    gutterMarkerRadiusPx = 3f,
+    gutterMarkerGapPx = 2f,
+    lines = emptyList(),
+    generation = generation,
+  )
+}
