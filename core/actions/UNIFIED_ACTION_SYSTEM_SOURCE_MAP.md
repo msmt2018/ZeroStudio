@@ -972,7 +972,7 @@ CI diagnosis: Actions Core Validation #618 isolated Core JVM verification succee
 | `compose/src/androidTest/.../catalog/ActionTemplateCatalogTest.kt` | 校验模板实现状态、源码/测试路径、SELECTION_TOOLBAR surface 与目录数量 | 修改 |
 | `compose/README.md` | 记录 host-owned selection geometry、窗口碰撞策略和模板职责边界 | 更新 |
 
-**模板目录：** 40 项，20 implemented / 20 planned。IMPLEMENTED/TEST_SOURCE_PRESENT 仅表示源码和测试路径存在，不代表 CI_VERIFIED 或设备运行通过。
+**模板目录：** 39 项，20 implemented / 19 planned。IMPLEMENTED/TEST_SOURCE_PRESENT 仅表示源码和测试路径存在，不代表 CI_VERIFIED 或设备运行通过。
 
 **布局契约：** Host 必须提供根据选区和窗口尺寸计算的 Alignment/DpOffset；模板不读取 pointer position、不负责碰撞避让、不持有 selection state。隐藏时仅不组合浮动 toolbar，底层内容仍正常组合。动作只通过宿主回调返回原始 resolved Action 节点。
 
