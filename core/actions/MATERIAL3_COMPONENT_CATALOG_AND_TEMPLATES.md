@@ -358,3 +358,15 @@ These files establish metadata discovery only. They do not constitute the Action
 The current Compose catalog contains 34 metadata entries matching the menu and view template IDs in §5. Each definition declares its category, API version, Action/Material component dependencies, supported Action surfaces where applicable, typed parameter constraints, named slots, supported presets, fallback states, implementation paths, test paths and validation level.
 
 The catalog and contract types are implemented. Of the 34 standard templates, `menu.dropdown.standard`, `menu.dropdown.grouped`, `menu.dropdown.checkbox`, `menu.dropdown.radio`, `menu.dropdown.nested` and `menu.dropdown.iconText` now have dedicated production Composable entry points and are recorded as `IMPLEMENTED` / `TEST_SOURCE_PRESENT`; the other 28 templates remain `PLANNED`. The shared `ActionMenuTemplate` engine and Material3 `ActionDropdownMenu` renderer provide typed presentation contracts, checkbox/radio semantics, optional host-controlled tri-state Select All, grouped and nested tree rendering, dynamic-page callbacks, header/footer slots, surface filtering, and explicit dismissal policy. `IconTextMenu` consumes the Core `Shortcut` / `ShortcutScope` contract through `ActionDefinition.shortcuts`, renders the highest-priority alternative with platform-aware modifier labels, and exposes the shortcut in accessibility semantics. Core `ShortcutRegistry` performs atomic scoped registration, rejects overlapping sequence conflicts, publishes immutable snapshots and resolves against the active scope; platform key-event capture and ActionDispatcher invocation remain Host responsibilities. RadioMenu requires each visible radio action to declare an `ActionGroupId` and enforces exactly one checked action per group; independent groups remain independently selectable. `NestedMenu` implements bounded drill-down levels (maximumDepth 1–8), stable NodeId navigation paths, an explicit Back row, Compose BackHandler and Escape/Back/Backspace handling. It replaces the prior inline-expansion interaction for this dedicated template; host owns dispatch and dynamic pagination. Instrumentation sources cover nested traversal, returning to the previous level and depth boundaries. CI verification remains pending. No entry is marked `CI_VERIFIED` until a corresponding main-HEAD workflow succeeds. The catalog never retains UI lambdas, business handlers, mutable runtime state or lifecycle owners.
+
+
+### 13.2 Phase 7 component implementation delta（PR #632，2026-12-13）
+
+本轮补齐 §4.1 中可复用 Action 控件的独立 renderer：
+
+- `ActionSubmenuItem`：Material 3 子菜单导航行；祖先禁用传播、打开意图和无障碍描述统一处理。NestedMenu 仍拥有逐层路径、Back/Escape 行为和菜单生命周期。
+- `ActionBadge`：LABEL / COUNT / DOT；数字可限制视觉显示长度，但无障碍描述保留真实计数；可映射共享语义反馈色。
+- `ActionProgressItem`：基于 resolved ActionState.loading/progress；LINEAR / DOTS / CIRCULAR / RING；任务状态、进度发布和取消由 Host 管理，不从 100% 推断成功。
+- `ActionStatusItem`：显式接收 Host 提供的 ActionFeedbackStatus；DOT / BADGE / INLINE；允许只读状态行，不引入第二执行状态机。
+
+以上实现已登记到 ActionComponentCatalog，并有 instrumentation test source。当前只标记 TEST_SOURCE_PRESENT；未取得最新 HEAD CI/设备测试证据前，不得标记 CI_VERIFIED。该批不增加 §5 的标准模板数量，也不代表 Gallery、完整菜单族或 Phase 7 验收完成。
