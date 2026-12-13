@@ -975,3 +975,17 @@ Additional menu types include context menus, inline editor/gutter action rows, m
 ### 13.4 Documentation consistency gate
 
 Before reporting catalog coverage, reconcile ActionTemplateCatalog.kt, ActionComponentCatalog.kt, their tests, Material3 catalog, roadmap and source map from the same branch HEAD. Current documentation snapshots contain conflicting template totals; the live source/test pair is authoritative. A count is not an acceptance result.
+
+
+## Follow-up batch — Reusable aggregate task feedback surface (PR #632)
+
+- Added `ActionTaskAggregateSummary` as the shared aggregate presentation primitive. It supports five container treatments (INLINE/COMPACT/BANNER/CARD/OUTLINED_CARD), all four progress renderers (LINEAR/CIRCULAR/RING/DOTS), caller-provided feedback colors and labels, status breakdowns, and accessible aggregate semantics.
+- Added the canonical `TaskAggregateSummaryTemplate` / `view.task.aggregate-summary` catalog entry. The template consumes immutable `ActionTaskAggregate` data and does not own task subscriptions or execution lifecycle.
+- Integrated the summary into `TaskProgressPanel` and refactored `ActionTaskQueueMenu` to reuse the same component, removing divergent aggregate-header rendering.
+- The TaskProgressPanel aggregate is scoped by owner ID, but is intentionally independent of the `includeTerminal` card-visibility filter. A hidden terminal task still contributes to total work and outcome counts.
+- Added component/template instrumentation sources and extended TaskProgressPanel, TaskQueueMenu and both catalog tests. The canonical template catalog count is now 42 based on the live source registration and test assertion.
+- No task owner lifecycle, cancel/clear intent, legacy Action API migration or legacy source deletion was introduced.
+
+### Validation status
+
+The latest source batch has not yet completed exact-head CI. Do not mark Compose renderer acceptance based on source presence or instrumentation compilation alone. Device instrumentation, RTL, large font scale, TalkBack, reduced-motion and adaptive-window checks remain required.
