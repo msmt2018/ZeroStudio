@@ -341,3 +341,76 @@ security/ContractPayloadRedactionTest.kt
 ```
 
 Tests must assert semantics and safe payload shape, not delivery guarantees owned by Core/Runtime. Public contracts should have KDoc for lifecycle, identity, units, bounds, nullability, privacy and terminal outcomes. Each new family is added to the parent map and acceptance table only after concrete use cases are audited.
+
+
+## 11. 全 18 业务域的 Contracts 源码地图
+
+Contracts 只定义跨模块稳定共享的业务事实、状态快照、命令参数/结果类型（若确有异步协调需要），不实现事件投递和业务动作。按领域拆包，避免一个全局 Events.kt：
+
+```text
+flow-event-contracts/src/main/kotlin/com/zerostudio/idea/flow/event/contracts/
+├── interaction/   InteractionEvents.kt, NavigationEvents.kt, WindowEvents.kt
+├── editor/        DocumentLifecycleEvents.kt, EditorState.kt
+├── filesystem/    FileSystemEvents.kt, FileOperationContracts.kt
+├── workspace/     WorkspaceEvents.kt, ProjectEvents.kt, ModuleEvents.kt
+├── build/         BuildEvents.kt, BuildState.kt, BuildOutcome.kt
+├── terminal/      TerminalEvents.kt, SessionEvents.kt, CommandOutcome.kt
+├── debugger/      DebugSessionEvents.kt, RuntimeFailureEvents.kt
+├── network/       ConnectivityState.kt, TransferEvents.kt, RequestOutcome.kt
+├── storage/       StorageEvents.kt, PersistenceOutcome.kt
+├── settings/      ConfigurationEvents.kt, ThemeEvents.kt
+├── plugin/        PluginLifecycleEvents.kt, CapabilityEvents.kt
+├── lsp/           LanguageServerEvents.kt, LanguageRequestContracts.kt
+├── git/           RepositoryEvents.kt, VcsOperationOutcome.kt
+├── search/        SearchEvents.kt, IndexEvents.kt
+├── ai/            ConversationEvents.kt, ToolCallContracts.kt, ApprovalEvents.kt
+├── security/      PermissionEvents.kt, AuthenticationState.kt, TrustEvents.kt
+├── preview/       PreviewEvents.kt, DesignState.kt
+├── lifecycle/     ApplicationState.kt, ResourceEvents.kt
+├── collaboration/ RemoteSessionEvents.kt, PresenceEvents.kt, SyncConflict.kt
+├── account/       AccountEvents.kt, SessionEvents.kt
+├── operation/     OperationEvents.kt, OperationOutcome.kt
+├── resource/      ResourceLeaseEvents.kt
+├── configuration/ FeatureFlagEvents.kt, RuntimeModeEvents.kt
+├── telemetry/     AuditEvents.kt, TelemetryConsentEvents.kt
+├── system/        SystemPressureEvents.kt, AppModeEvents.kt
+└── messaging/     InAppNotificationEvents.kt
+```
+
+上图是候选职责归属。若现有仓库已有稳定契约，应复用/迁移而非复制；如果一个类型只被单一 feature 使用，则留在该 feature，不因地图存在就提升为公共 API。
+
+## 12. 事件分类、身份与字段规范
+
+每个公开类型必须在 KDoc 中标记以下类别之一：**Fact**（已发生事实）、**State snapshot**（当前状态）、**Command**（请求执行）、**Progress**（进度）、**Terminal outcome**（终态结果）。不得把命令请求误命名为已完成事实。
+
+通用字段按真实需求选择，不做所有事件强制携带的巨型 envelope：
+- 稳定业务 ID：document/project/repository/session/operation 等。
+- correlation/request ID：只用于关联；超时、取消、late response 和 exactly-one completion 由 Runtime 协调器负责。
+- revision/sequence：只在领域顺序有意义时提供；注明作用域、起点、单调性和单位。
+- 时间：若需业务时间使用明确 UTC instant；性能耗时使用 monotonic clock，不能混用。
+- payload：小型、不可变、边界明确；大结果使用分页 token/resource reference。
+- 隐私：禁止 token/password/private key/完整 credential；AI prompt、文档正文、终端原始输出、HTTP header 默认不进入公共事件和日志。
+
+## 13. 与其余七模块的协作合同
+
+| 协作方 | Contracts 提供 | Contracts 不负责 |
+|---|---|---|
+| Core | 只使用 Core 稳定的 Event/Topic/ID API（若确实需要） | 投递、缓冲、背压、取消 |
+| Android | 可供 adapter 发布的纯 Kotlin 状态/事实 | Activity/Context/Intent/Uri 平台对象 |
+| Editor | Document/Workspace 业务身份和粗粒度事实 | 高频 delta、revision gate、Journal 算法 |
+| Runtime | 事件类型、命令结果、operation 状态名 | Domain/Scope/handler 生命周期、request timeout |
+| Testing | 可断言的稳定字段与语义 | Fake bus/clock/collector 实现 |
+| Benchmark | 轻量 payload/事件类型样本 | 性能数据和测量结论 |
+| Diagnostics | 可安全观测的 ID/状态语义 | tracing backend、metrics 和泄漏扫描 |
+
+## 14. 实施分批与验收
+
+1. **契约审计**：对 18 域逐个记录 producer、consumer、现有类型、线程/生命周期、调用频率、payload 大小、失败终态、隐私分类；没有双端证据的候选类型不实现。
+2. **基础域**：workspace/project/file/settings/lifecycle；先确定 ID、状态快照和事实边界。
+3. **操作域**：build/terminal/network/storage/git/search；明确 operationId、progress、terminal outcome 和取消语义。
+4. **复杂域**：editor/LSP/debugger/plugin/AI/security/preview/collaboration；增加 revision、correlation、redaction、stale result 和冲突字段。
+5. **扩展域**：account/operation/resource/configuration/telemetry/system/messaging；只在真实调用点审计支持时实现。
+6. **公共 API 审查**：重复 ID、重复 envelope、序列化承诺、二进制兼容、toString/log 泄漏和平台类型泄漏。
+7. **验证**：Kotlin/JVM compile/test、API surface、dependency graph、consumer compile、exact-head CI；同步父计划的逐文件状态。
+
+不得在 Contracts 阶段宣称 IPC、持久化、离线补发、ACK、Exactly-once、CRDT 或业务命令执行已具备。
