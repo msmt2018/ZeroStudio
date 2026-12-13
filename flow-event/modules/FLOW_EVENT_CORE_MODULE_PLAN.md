@@ -231,7 +231,7 @@ These test sources remain unverified until exact-head CI completes. They do not 
 - `error/EventDeliveryExceptionTest.kt`: verifies stable topic/event/scope identity in the wrapper and original exception cause chaining.
 - `error/EventErrorHandlerTest.kt`: verifies exact failure-record delivery and propagation of reporter exceptions and cancellation.
 
-The three tests await exact-head CI. Flow Event Modules Verification #769 passed Core verification at the prior exact head; this does not establish these new tests pass.
+The three tests are present in the PR branch source tree. Their execution status is determined only by the corrected exact-head CI run; the earlier #769 success predates these changes.
 
 
 ## 13. Caller cancellation versus bus-close race test
@@ -259,11 +259,6 @@ The three tests await exact-head CI. Flow Event Modules Verification #769 passed
   - `internal/InMemoryEventBusScopeIndexStressTest.kt` — 48 scopes / 96 partitions with deterministic owner teardown.
   - `internal/InMemoryEventBusSequenceIndexStressTest.kt` — 24 scopes / 96 topic partitions with per-owner sequence reclamation.
   - `internal/InMemoryEventBusIndexCloseTest.kt` — bus shutdown clears both reverse indexes and canonical retained state.
-- `internal/InMemoryEventBusScopeIndexTest.kt` — verifies idempotent release for populated and never-registered scopes.
-- `internal/InMemoryEventBusSequenceIndexTest.kt` — verifies repeated release does not disturb another owner's retained keys.
-- `internal/InMemoryEventBusScopeIndexStressTest.kt` — interleaves cancellation across 48 owners and verifies untouched partitions remain active.
-- `internal/InMemoryEventBusSequenceIndexStressTest.kt` — verifies reverse-order release and exact remaining-key cardinality.
-- `internal/InMemoryEventBusIndexCloseTest.kt` — additionally asserts publisher lease counts drain for each owner.
 
 ### Acceptance boundary
 
