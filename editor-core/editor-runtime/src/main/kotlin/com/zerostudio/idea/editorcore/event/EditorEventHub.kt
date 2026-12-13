@@ -129,5 +129,5 @@ object EditorEventScopes {
 
 object EditorEventMetadata {
   fun forScope(scopeId: ScopeId): EventMetadata =
-    EventMetadata(source = "editor-core", scopeId = scopeId)
+    EventMetadata(source = "editor-core", scopeId = scopeId, schemaVersion = EditorEventHub.DOMAIN_TOPIC.schemaVersion)
 }
