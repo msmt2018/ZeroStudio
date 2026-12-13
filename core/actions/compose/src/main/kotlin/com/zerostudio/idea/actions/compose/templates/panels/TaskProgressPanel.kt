@@ -30,10 +30,13 @@ import com.zerostudio.idea.actions.compose.components.ActionProgressIndicator
 import com.zerostudio.idea.actions.compose.components.ActionProgressStyle
 import com.zerostudio.idea.actions.compose.components.ActionStatusIndicator
 import com.zerostudio.idea.actions.compose.components.ActionStatusIndicatorStyle
+import com.zerostudio.idea.actions.compose.components.ActionTaskAggregateStyle
+import com.zerostudio.idea.actions.compose.components.ActionTaskAggregateSummary
 import com.zerostudio.idea.actions.core.model.ActionId
 import com.zerostudio.idea.actions.core.result.ActionCancellation
 import com.zerostudio.idea.actions.core.result.ActionResult
 import com.zerostudio.idea.actions.core.task.ActionTask
+import com.zerostudio.idea.actions.core.task.ActionTaskAggregate
 import com.zerostudio.idea.actions.core.task.ActionTaskRegistry
 import com.zerostudio.idea.actions.core.task.ActionTaskSnapshot
 import com.zerostudio.idea.actions.core.task.ActionTaskStatus
@@ -61,6 +64,8 @@ fun TaskProgressPanel(
     maxVisibleTasks: Int = DEFAULT_MAX_VISIBLE_TASKS,
     progressStyle: ActionProgressStyle = ActionProgressStyle.LINEAR,
     feedbackColors: ActionFeedbackColors? = null,
+    showAggregateSummary: Boolean = true,
+    aggregateStyle: ActionTaskAggregateStyle = ActionTaskAggregateStyle.COMPACT,
     actionTitle: (ActionId) -> String = { it.value },
     onCancelTask: ((ActionTask) -> Unit)? = null,
     emptyContent: (@Composable () -> Unit)? = null,
@@ -85,16 +90,19 @@ fun TaskProgressPanel(
         }
     }
 
+    val scopedSnapshots = remember(taskSnapshots, ownerId) {
+        taskSnapshots.filter { ownerId == null || it.ownerId == ownerId }
+    }
+    val aggregate = remember(scopedSnapshots) { ActionTaskAggregate.from(scopedSnapshots) }
+
     val visibleTasks = remember(
         taskHandles,
-        taskSnapshots,
-        ownerId,
+        scopedSnapshots,
         includeTerminal,
         maxVisibleTasks,
     ) {
         val handlesById = taskHandles.associateBy { it.taskId }
-        taskSnapshots.asSequence()
-            .filter { ownerId == null || it.ownerId == ownerId }
+        scopedSnapshots.asSequence()
             .filter { includeTerminal || it.status.isActive() }
             .sortedWith(
                 compareBy<ActionTaskSnapshot> { it.status.displayOrder() }
@@ -127,6 +135,18 @@ fun TaskProgressPanel(
                     text = visibleTasks.size.toString(),
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+
+        if (showAggregateSummary && scopedSnapshots.isNotEmpty()) {
+            item(key = "task-progress-panel-aggregate") {
+                ActionTaskAggregateSummary(
+                    aggregate = aggregate,
+                    title = "Overall task progress",
+                    style = aggregateStyle,
+                    progressStyle = progressStyle,
+                    feedbackColors = feedbackColors,
                 )
             }
         }
