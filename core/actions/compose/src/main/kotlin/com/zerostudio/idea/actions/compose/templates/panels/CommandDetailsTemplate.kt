@@ -5,6 +5,7 @@ import androidx.compose.ui.Modifier
 import com.zerostudio.idea.actions.compose.components.ActionCommandDetailSection
 import com.zerostudio.idea.actions.compose.components.ActionCommandDetails
 import com.zerostudio.idea.actions.compose.components.ActionCommandExecutionPresentation
+import com.zerostudio.idea.actions.compose.components.ActionFeedbackStatus
 import com.zerostudio.idea.actions.compose.components.ActionFeedbackColors
 import com.zerostudio.idea.actions.compose.components.ActionProgressStyle
 
