@@ -848,3 +848,16 @@ main Run #3492 的 Build job 在系统依赖安装阶段因 Microsoft Ubuntu apt
 - Catalog accounting is now 47 templates: 31 implemented / 16 planned. The catalog state is TEST_SOURCE_PRESENT only; exact-head Actions Core Validation and device execution remain required.
 - The host owns selection state, batch command execution, partial-failure semantics, confirmation and task lifetime. The renderer never runs a handler or constructs a batch transaction.
 - No legacy consumer migration, compatibility adapter/facade or Legacy Retirement was performed. Phase 8/9 remain frozen.
+
+
+### Phase 7 continuation — Command Details template (PR #632, 2026-12-13)
+
+- Implemented the existing canonical `view.command.details` roadmap entry through `ActionCommandDetails` and `CommandDetailsTemplate`.
+- Added immutable command detail item/section projections with defensive list ownership, section-local and cross-section identity validation, stable lazy keys and bounded virtualized detail rendering.
+- Sensitive values are redacted by default. Revealing them requires an explicit host-controlled parameter; the renderer does not infer authorization or reveal state.
+- Added `ActionCommandExecutionPresentation`: explicit host-published status, optional finite 0..1 progress, localized progress/status copy and run/cancel capabilities. Determinate progress is accepted only for RUNNING; QUEUED/RUNNING cannot advertise run capability; cancellation can be advertised only for QUEUED/RUNNING.
+- Run/Cancel controls require corresponding callbacks and are enabled only when the host capability is true. RUNNING reuses the shared LINEAR/CIRCULAR/RING/DOTS indicator and semantic feedback colors. Completion is determined only by explicit status, never by 100%.
+- Parameter resolution, validation, Action dispatch, task ownership, cancellation policy, state publication and persistence remain host-owned. Header/details/footer slots are presentation-only.
+- Added instrumentation source for grouped rendering, slots, run/cancel intent boundaries, progress, status, redaction, invalid state combinations and duplicate identities. Registered the component/template in canonical catalogs and synchronized catalog tests, README, Material3 specification and source map.
+- Catalog now contains 47 templates: 32 implemented / 15 planned. Status remains TEST_SOURCE_PRESENT until exact-head CI completes; no device/accessibility/visual pass is claimed.
+- No legacy caller migration, compatibility adapter/facade or legacy source deletion. Phase 8/9 remain frozen.
