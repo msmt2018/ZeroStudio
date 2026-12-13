@@ -85,6 +85,31 @@ class ActionAuxiliaryComponentsTest {
     }
 
     @Test
+    fun loadingProgressItemExposesOnlyExplicitHostCancellationAction() {
+        var cancellations = 0
+        val node = actionNode(
+            id = "build.package",
+            title = "Building package",
+            state = ActionState(loading = true, progressText = "Preparing compiler"),
+        )
+
+        composeRule.setContent {
+            MaterialTheme {
+                ActionProgressItem(
+                    node = node,
+                    onClick = {},
+                    onCancel = { cancellations++ },
+                    progressStyle = ActionProgressStyle.CIRCULAR,
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Building package").assertIsDisplayed().assertIsNotEnabled()
+        composeRule.onNodeWithText("Cancel").assertIsDisplayed().assertIsEnabled().performClick()
+        composeRule.runOnIdle { assertEquals(1, cancellations) }
+    }
+
+    @Test
     fun statusItemUsesExplicitHostStatusAndCanBeReadOnly() {
         val node = actionNode(
             id = "sync.workspace",
