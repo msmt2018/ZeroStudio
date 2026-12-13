@@ -1257,24 +1257,17 @@ Source/test inventory only. Exact-head CI, Android instrumentation execution, Ta
 No legacy Actions migration, compatibility adapter or legacy deletion was performed. Phase 8/9 remain frozen until the full Actions source family and verification matrix are complete.
 
 
-## 1.37 Android Widget Catalog and expanded Action surfaces — architecture specification
+## 1.37 Material 3 常用控件组合范围与自动发现方案取消
 
-| Target / document | Responsibility | Status |
+| 文件/模块 | 职责 | 状态 |
 |---|---|---|
-| `core/actions/ANDROID_WIDGET_EXTENSION_AND_ACTION_SURFACES.md` | Full Android Widget Catalog architecture, provider boundaries, typed property/layout schemas, build-time metadata generation, View/Compose renderers, third-party adapters, property inspector, Action surface inventory and implementation gates | Architecture document added; no Widget runtime source claimed |
-| `:core:widgets:core` | Pure Kotlin WidgetDefinition, WidgetPropertySchema, WidgetLayoutSchema, WidgetDocumentNode, WidgetValue, WidgetEventSchema and immutable provider registry | Planned; module creation gated on Gradle graph audit |
-| `:core:widgets:catalog-android` / `:core:widgets:processor` | Curated Android/AndroidX/Material metadata packs and KSP/Gradle deterministic catalog generation | Planned |
-| `:core:widgets:android` / `:core:widgets:compose` | Allowlisted View factories/property codecs and typed Compose provider renderers | Planned |
-| `:core:widgets:extensions:*` | Optional Lottie, image, chart, refresh and Media3 provider adapters | Planned; no third-party base dependencies |
-| `:editor-core:widget-designer` | Widget document/canvas, schema-driven inspector, preview and Action event binding | Planned; must be reconciled with existing editor modules before creation |
-| `:core:actions:compose` | Existing ActionTreeSnapshot-based dropdown, nested menu, command palette, bottom sheet, navigation rail and toolbar; add missing surface behaviors without duplicate Action registries | Existing partial surface implementation; remaining work detailed in architecture document |
+| `core/actions/ANDROID_WIDGET_EXTENSION_AND_ACTION_SURFACES.md` | 常用 Material 3 控件组合、显式注册、Host/Renderer 边界及自动发现非目标决策 | 已更新；替代此前宽泛 Widget Catalog 方案 |
+| `:core:actions:compose` | 基于 ActionTreeSnapshot 的常用菜单、工具栏、导航、Dialog/Sheet、Command Palette、设置/筛选/属性/任务反馈模板 | 持续实现；优先完善已有组件 |
+| `:core:widgets:*` / `:editor-core:widget-designer` | 通用 Widget Catalog、Processor、任意控件设计器与批量适配 | **取消规划；不创建模块、不引入依赖** |
 
-**Architecture decisions:** Widget metadata and Action execution remain separate. Widget Definition is serializable pure data; actual View/Compose instantiation is performed only by trusted registered providers. Catalog generation is build-time/curated + KSP, not unrestricted runtime classpath scanning. Widget events dispatch through ActionInvoker/Dispatcher.
+**架构决策（2026-12-14）：** 不做运行时反射/classpath 扫描，不做自定义注解批量发现，不做 KSP Processor 或自动生成 Provider Registry。Action、Provider、模板和 renderer 均通过普通 Kotlin API 显式声明与注册。Material Component/Template Catalog 是静态维护的文档与测试索引，不是运行时发现系统。Compose 组件通过类型明确的 Composable 参数/slot 组合；业务需要的第三方控件由业务模块显式依赖和适配。
 
-**Menu coverage:** Grouped/Nested dropdown, BottomSheet, CommandPalette, NavigationRail and Toolbar have existing source; FloatingContextBar/BubbleMenu anchoring/overflow, responsive priority-based toolbar allocation, pinyin-aware indexed search and radial/expandable-FAB accessibility/geometry remain explicit work items. Radial menu is optional, not a mandatory baseline.
-
-**Inventory note:** Existing documents currently report different Action Template Catalog totals (the roadmap and Material3 catalog/source-map snapshots are not synchronized). Reconcile the live catalog implementation and catalog tests before using a numeric total as a completion metric. Do not infer catalog completion from a count in documentation.
-
+**范围收敛：** 保留常用 Material 3 菜单、工具栏、导航、BottomSheet、Dialog、Command Palette、Settings、Filter、Properties、Task/Status 等控件组合。取消全量 Android/AndroidX/Material/第三方控件目录、通用 WidgetPropertySchema/WidgetLayoutSchema、Widget Designer、Radial/Pie Menu 与 Expandable FAB 的当前交付计划。具体产品需求出现后再单独立项，不纳入 Unified Actions 默认架构。
 
 ## 1.38 Reusable aggregate task feedback surface — PR #632 continuation
 
