@@ -72,7 +72,7 @@ class EditorRenderFrameStore {
 
       latestFrame = frame
       stateRevision = Math.addExact(stateRevision, 1L)
-      observerNotificationsLocked()
+      observerNotificationsLocked(session)
     } ?: return false
 
     dispatch(notifications)
@@ -126,7 +126,7 @@ class EditorRenderFrameStore {
       activeSession = null
       latestFrame = null
       stateRevision = Math.addExact(stateRevision, 1L)
-      observerNotificationsLocked()
+      observerNotificationsLocked(session)
     } ?: return false
 
     dispatch(notifications)
@@ -156,10 +156,13 @@ class EditorRenderFrameStore {
     )
   }
 
-  private fun observerNotificationsLocked(): List<Notification> =
-    observers.values.map { registration ->
-      Notification(registration, snapshotLocked(registration.session))
-    }
+  private fun observerNotificationsLocked(
+    onlySession: EditorRenderSession? = null,
+  ): List<Notification> =
+    observers.values.asSequence()
+      .filter { onlySession == null || it.session === onlySession }
+      .map { registration -> Notification(registration, snapshotLocked(registration.session)) }
+      .toList()
 
   private fun dispatch(notifications: List<Notification>) {
     notifications.forEach { it.registration.deliver(it.snapshot) }
