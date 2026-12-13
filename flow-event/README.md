@@ -19,11 +19,13 @@ task execution, or IPC.
   runtime dependency.
 - Testing and diagnostics remain separate planned modules and are not application runtime dependencies.
 
-The Core module owns the currently implemented event primitives. The Contracts, Android, Editor,
-and Runtime Gradle library projects are now registered as independently buildable module boundaries.
-Their production APIs remain subsequent implementation phases; module registration does not mean
-those APIs or their acceptance tests are complete. No placeholder event classes or fake runtime
-implementations are added merely to populate the source sets.
+The Core module owns the event primitives under active completion and acceptance. Contracts is
+the first independent unimplemented module being designed in detail; its design/source map is
+[FLOW_EVENT_CONTRACTS_MODULE_PLAN.md](./modules/FLOW_EVENT_CONTRACTS_MODULE_PLAN.md).
+Android, Editor, Runtime, Testing, and Diagnostics are subsequent modules and must be designed and
+implemented one at a time. Module registration (where present) is not evidence that production APIs
+or acceptance tests are complete. No placeholder event classes or fake runtime implementations are
+added merely to populate source sets.
 
 The module dependency graph is intentionally acyclic:
 
