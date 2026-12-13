@@ -837,3 +837,14 @@ main Run #3492 的 Build job 在系统依赖安装阶段因 Microsoft Ubuntu apt
 - No legacy consumer migration, compatibility adapter/facade or Legacy Retirement was performed. Phase 8/9 remain frozen until all planned Actions source families and verification matrices are complete.
 
 **Current validation boundary:** the latest branch head must complete Actions Core Validation (Core JVM, Compose Android library and instrumentation Kotlin compilation) before this batch is considered compile-verified. Device instrumentation, TalkBack, RTL, fontScale, adaptive-window and physical keyboard/mouse checks remain separate acceptance requirements.
+
+
+### Phase 7 continuation — Selection Manager template (PR #632 continuation, 2026-12-13)
+
+- Implemented the planned canonical `view.selection.manager` entry as `ActionSelectionManager` plus `SelectionManagerTemplate`.
+- The renderer accepts immutable grouped item projections and a host-published selected-ID set. It provides individual selection, select-visible, invert-visible and clear-all intents; a configurable maximum selection count; selected-count text; header/footer; and an optional `selectionActions` slot for host-rendered batch Actions.
+- Bulk select/invert are projection-scoped and preserve selected IDs outside the currently displayed projection. Clear-all intentionally clears the entire selected-ID set. Disabled and non-selectable items remain visible but cannot emit selection changes. Group/item IDs are validated and lazy keys are stable.
+- Added instrumentation source for grouped rendering, item selection, select-visible with hidden-ID preservation, disabled items, max-selection behavior and clear-all. Component and template catalogs plus their tests now register the exact source/test paths.
+- Catalog accounting is now 48 templates: 31 implemented / 16 planned. The catalog state is TEST_SOURCE_PRESENT only; exact-head Actions Core Validation and device execution remain required.
+- The host owns selection state, batch command execution, partial-failure semantics, confirmation and task lifetime. The renderer never runs a handler or constructs a batch transaction.
+- No legacy consumer migration, compatibility adapter/facade or Legacy Retirement was performed. Phase 8/9 remain frozen.
