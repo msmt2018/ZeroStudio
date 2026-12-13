@@ -843,3 +843,10 @@ Core 只保存可序列化的模板 ID、参数模型和语义 metadata；Compos
 - 不让模板持有 Activity/View/Fragment 或业务 Handler 的强引用。
 - 不让菜单和模板的每个 UI 项自行创建 Scope、Dispatcher 或 Task Runtime。
 - 不以静态 Preview 代替真实交互、无障碍、窗口和性能测试。
+
+
+## 15. Android Widget Catalog integration boundary
+
+Android 系统控件、AndroidX/Material 控件、第三方组件和用户自定义 View/Compose 组件由独立 Widget Catalog 管理，不扩张 ActionDefinition 或 ActionRegistry 的职责。Widget Core 只保存纯 Kotlin 元数据、类型化属性/布局 Schema、兼容性和稳定 Provider 身份；View/Compose 实例化由可信 renderer provider 执行。Widget 事件通过显式 WidgetEventBinding 指向 ActionId，执行仍经过现有 Dispatcher/Host。
+
+Widget Catalog 的推荐模块边界、KSP/构建期目录生成、反射限制、属性面板、第三方 Provider、View/Compose 生命周期和完整菜单表现扩展见 [ANDROID_WIDGET_EXTENSION_AND_ACTION_SURFACES.md](./ANDROID_WIDGET_EXTENSION_AND_ACTION_SURFACES.md)。该文档定义目标架构，不表示 Widget 模块已实现。
