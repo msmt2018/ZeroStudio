@@ -45,7 +45,7 @@ class FoldingStateCodec {
       utf8Length(record.documentId.value, MAX_DOCUMENT_ID_BYTES),
     )
     (record.knownRegionIds.asSequence() + record.collapsedRegionIds.asSequence()).forEach { id ->
-      estimatedSize = Math.addExact(estimatedSize, utf8Length(id, MAX_REGION_ID_BYTES))
+      estimatedSize = Math.addExact(estimatedSize, 4 + utf8Length(id, MAX_REGION_ID_BYTES))
     }
     require(estimatedSize <= MAX_RECORD_BYTES) {
       "Folding persistence record exceeds the maximum encoded size"

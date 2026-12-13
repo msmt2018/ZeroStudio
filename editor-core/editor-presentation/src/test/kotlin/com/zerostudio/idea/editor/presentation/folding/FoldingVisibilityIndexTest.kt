@@ -112,6 +112,21 @@ class FoldingVisibilityIndexTest {
     assertTrue(index.hiddenVisualLineRanges().isEmpty())
   }
 
+  @Test
+  fun viewportEntirelyInsideCollapsedBodyHasNoInventedVisibleRow() {
+    val snapshot = snapshot(region("block", 0, 100))
+    val state = FoldingState(documentId, version, setOf("block"))
+    val index = FoldingVisibilityIndex.build(
+      snapshot,
+      state,
+      visualIndex(line(5, 0, 50, 60), line(6, 0, 60, 70), line(7, 0, 70, 80)),
+      resolver(0L to TextPosition(0, 0), 100L to TextPosition(10, 0)),
+    )
+    assertEquals(0, index.visibleVisualLineCount)
+    assertEquals(null, index.toVisibleIndex(0))
+    assertTrue(index.placeholders.isEmpty())
+  }
+
   private fun snapshot(vararg regions: FoldRegion) =
     FoldingSnapshot(documentId, version, regions.toList())
   private fun region(id: String, start: Long, end: Long) = FoldRegion(id, range(start, end))

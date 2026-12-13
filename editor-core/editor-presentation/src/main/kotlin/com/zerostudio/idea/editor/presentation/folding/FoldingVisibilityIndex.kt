@@ -78,12 +78,12 @@ class FoldingVisibilityIndex private constructor(
     return run >= 0 && innerVisualLineIndex < hiddenEndsExclusive[run]
   }
 
-  fun toVisibleIndex(innerVisualLineIndex: Int): Int {
+  fun toVisibleIndex(innerVisualLineIndex: Int): Int? {
     require(innerVisualLineIndex in 0 until innerVisualLineCount)
     val run = lastRunStartingAtOrBefore(innerVisualLineIndex)
     if (run < 0) return innerVisualLineIndex
     if (innerVisualLineIndex < hiddenEndsExclusive[run]) {
-      return (visibleBefore[run] - 1).coerceAtLeast(0)
+      return (visibleBefore[run] - 1).takeIf { it >= 0 }
     }
     return innerVisualLineIndex - hiddenThrough[run]
   }
