@@ -548,3 +548,8 @@ The canonical Notification Center is implemented by `ActionNotificationCenter` a
 - No automatic timeout, sorting, deduplication, persistence, notification stream subscription or navigation occurs in Compose.
 
 The canonical catalog now contains **43 templates / 43 implemented / 0 planned**. This records production and instrumentation source registration only; it does not claim exact-head CI success or device/accessibility acceptance.
+
+
+## Renderer compile correction record
+
+The source implementation uses named Canvas `drawArc` arguments to select the Compose DrawScope overload and imports the canonical Core `ActionTaskAggregate` model explicitly. The task-queue and glyph instrumentation sources cover running-state rendering and terminal failure remaining distinct from 100% completed work. Exact-head CI is the validation gate; source registration alone is not verification.
