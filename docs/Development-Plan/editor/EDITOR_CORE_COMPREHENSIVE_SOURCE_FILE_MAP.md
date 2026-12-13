@@ -1158,3 +1158,6 @@ JVM TEST SOURCE:
 - `ViewportLayoutCoordinatorTest.kt`: same-document after-viewport reuse, foreign-document rejection and post-commit invalidation layout.
 
 Status: 5 production Kotlin files + 5 JVM test files committed. These are SOURCE / TEST SOURCE only until exact-head Gradle jobs execute successfully. Compose host callback integration, request cancellation/frame-generation publication, per-document durable viewport state and device/performance acceptance remain open; this increment does not mark them WIRED.
+
+
+Viewport restoration correction (same PR): `ViewportStateRestorer` no longer clamps a document-global visual-row index to `layout.visualLines.lastIndex`. The layout snapshot is a bounded viewport window and cannot establish the document-global final row. Restore now preserves saved row indices unless the caller supplies an authoritative `maxVisualLineIndex` from a document-wide visual-line index. Added `ViewportStateRestorerTest.kt` for large global row preservation, explicit maximum clamping and invalid maximum rejection.
