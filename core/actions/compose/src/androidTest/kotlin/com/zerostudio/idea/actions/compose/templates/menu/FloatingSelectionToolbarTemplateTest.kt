@@ -2,9 +2,10 @@ package com.zerostudio.idea.actions.compose.templates.menu
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.ui.test.assertDoesNotExist
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.zerostudio.idea.actions.core.model.ActionContextId
@@ -44,9 +45,9 @@ class FloatingSelectionToolbarTemplateTest {
             }
         }
 
-        composeRule.onNodeWithText("Editor content").assertIsDisplayed()
-        composeRule.onNodeWithText("Copy").assertIsDisplayed().performClick()
-        composeRule.onNodeWithText("Build").assertDoesNotExist()
+        composeRule.onAllNodesWithText("Editor content").assertIsDisplayed()
+        composeRule.onAllNodesWithText("Copy").assertIsDisplayed().performClick()
+        composeRule.onAllNodesWithText("Build").assertCountEquals(0)
         composeRule.runOnIdle { assertEquals("selection.copy", dispatched) }
     }
 
@@ -66,8 +67,8 @@ class FloatingSelectionToolbarTemplateTest {
             }
         }
 
-        composeRule.onNodeWithText("Editor content").assertIsDisplayed()
-        composeRule.onNodeWithText("Copy").assertDoesNotExist()
+        composeRule.onAllNodesWithText("Editor content").assertIsDisplayed()
+        composeRule.onAllNodesWithText("Copy").assertCountEquals(0)
     }
 
     private fun actionNode(
