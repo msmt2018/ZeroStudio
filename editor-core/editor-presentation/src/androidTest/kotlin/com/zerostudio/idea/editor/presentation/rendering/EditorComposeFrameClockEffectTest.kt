@@ -62,7 +62,7 @@ class EditorComposeFrameClockEffectTest {
           if (generation == 1L) throw IllegalStateException("frame callback failed")
           delivered += generation
         },
-        onFrameFailure = reported::add,
+        onFrameFailure = { reported += it },
       )
     }
 
