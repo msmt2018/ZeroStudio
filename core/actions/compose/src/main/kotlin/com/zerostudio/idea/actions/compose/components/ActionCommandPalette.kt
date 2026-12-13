@@ -133,14 +133,7 @@ fun ActionCommandPalette(
     LaunchedEffect(filtered) {
         selectedIndex = filtered.indexOfFirst { it.state.isInteractable }.takeIf { it >= 0 } ?: 0
     }
-    val selectedListIndex = if (filtered.isEmpty()) {
-        0
-    } else {
-        val selected = filtered[selectedIndex.coerceIn(0, filtered.lastIndex)]
-        val groupIndex = groupedResults.keys.indexOf(selected.groupPath)
-        val headersBeforeOrAtSelection = groupedResults.keys.take(groupIndex + 1).count { it.isNotEmpty() }
-        selected.resultIndex + headersBeforeOrAtSelection
-    }
+    val selectedListIndex = if (filtered.isEmpty()) 0 else paletteLazyIndex(groupedResults, selectedIndex)
     LaunchedEffect(selectedListIndex, filtered.isEmpty()) {
         if (filtered.isNotEmpty()) listState.animateScrollToItem(selectedListIndex)
     }
@@ -262,6 +255,21 @@ fun ActionCommandPalette(
             }
         }
     }
+}
+
+private fun paletteLazyIndex(
+    groups: Map<List<Pair<String, String>>, List<PaletteAction>>,
+    selectedIndex: Int,
+): Int {
+    var lazyIndex = 0
+    var selectedLazyIndex = 0
+    groups.forEach { (groupPath, entries) ->
+        if (groupPath.isNotEmpty()) lazyIndex++
+        val position = entries.indexOfFirst { it.resultIndex == selectedIndex }
+        if (position >= 0) selectedLazyIndex = lazyIndex + position
+        lazyIndex += entries.size
+    }
+    return selectedLazyIndex
 }
 
 private fun nextInteractableIndex(
