@@ -553,3 +553,10 @@ The canonical catalog now contains **43 templates / 43 implemented / 0 planned**
 ## Renderer compile correction record
 
 The source implementation uses named Canvas `drawArc` arguments to select the Compose DrawScope overload and imports the canonical Core `ActionTaskAggregate` model explicitly. The task-queue and glyph instrumentation sources cover running-state rendering and terminal failure remaining distinct from 100% completed work. Exact-head CI is the validation gate; source registration alone is not verification.
+
+
+## Exact-head Actions Core Validation follow-up — Kotlin test source syntax
+
+- Run `49156358833` on head `9a454ce85138315110a0a8a512bb6112c1986c6c`: isolated Actions Core JVM verification succeeded; Compose renderer + instrumentation Kotlin compilation failed at `ActionFeedbackMenuItemTest.kt:52` because one test body contained literal `\\n` escape sequences instead of line breaks.
+- Rewrote that test as ordinary formatted Kotlin while preserving its semantics assertion for host-published ERROR state (`Failed`) and action title.
+- This source correction is committed on the same PR branch. A new exact-head workflow result is required; this record does not claim compilation/test success. Phase 7 remains unaccepted; migration and legacy retirement remain frozen.
