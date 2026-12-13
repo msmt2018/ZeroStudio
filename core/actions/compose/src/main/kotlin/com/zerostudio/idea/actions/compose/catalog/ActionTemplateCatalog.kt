@@ -172,6 +172,10 @@ class ActionTemplateCatalog private constructor(definitions: Collection<ActionTe
             "view.task.progress" to listOf(
                 "src/main/kotlin/com/zerostudio/idea/actions/compose/templates/panels/TaskProgressPanel.kt",
             ),
+            "menu.task.queue" to listOf(
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionTaskQueueMenu.kt",
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/templates/menu/TaskQueueMenuTemplate.kt",
+            ),
             "view.action.panel" to listOf(
                 "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionPanel.kt",
                 "src/main/kotlin/com/zerostudio/idea/actions/compose/templates/panels/ActionPanelTemplate.kt",
@@ -344,6 +348,7 @@ class ActionTemplateCatalog private constructor(definitions: Collection<ActionTe
                 testPaths = if (id in IMPLEMENTED_TEMPLATE_SOURCES) {
                     when {
                         id == "view.task.progress" -> TASK_PROGRESS_IMPLEMENTATION_TESTS
+                        id == "menu.task.queue" -> listOf("src/androidTest/kotlin/com/zerostudio/idea/actions/compose/templates/menu/TaskQueueMenuTest.kt")
                         id == "view.action.panel" -> ACTION_PANEL_IMPLEMENTATION_TESTS
                         id == "view.settings.category" || id == "view.settings.detail" -> SETTINGS_TEMPLATE_IMPLEMENTATION_TESTS
                         id == "view.inspector.properties" -> listOf("src/androidTest/kotlin/com/zerostudio/idea/actions/compose/templates/panels/PropertiesInspectorTemplateTest.kt")
@@ -446,6 +451,20 @@ class ActionTemplateCatalog private constructor(definitions: Collection<ActionTe
                         setOf("dropdown-menu"), headerFooter + contentStates,
                         listOf(ActionTemplateParameterDescriptor("maximumDepth", ActionTemplateParameterType.INTEGER,
                             minimum = 1.0, maximum = 8.0)), setOf("nested", "submenu", "cascading"),
+                    ),
+                    template(
+                        "menu.task.queue", ActionTemplateCategory.MENU, "Task queue menu",
+                        "Bounded task queue menu with aggregate progress, explicit status counts and host-owned open/cancel/clear intents.",
+                        setOf(ActionSurface.OVERFLOW_MENU), setOf("dropdown-menu", "list-item", "progress-indicator"),
+                        setOf("dropdown-menu", "badge", "progress-indicator", "button"),
+                        slots = listOf(ActionTemplateSlotDescriptor("taskDetailsContent")),
+                        parameters = listOf(
+                            ActionTemplateParameterDescriptor("maxVisibleTasks", ActionTemplateParameterType.INTEGER,
+                                minimum = 1.0, maximum = 100.0),
+                            ActionTemplateParameterDescriptor("progressStyle", ActionTemplateParameterType.ENUM,
+                                allowedValues = setOf("LINEAR", "CIRCULAR", "RING", "DOTS")),
+                        ),
+                        keywords = setOf("task-queue", "background-tasks", "aggregate-progress", "cancel", "build"),
                     ),
                     template(
                         "menu.multi.action", ActionTemplateCategory.MENU, "Multi-action menu",
