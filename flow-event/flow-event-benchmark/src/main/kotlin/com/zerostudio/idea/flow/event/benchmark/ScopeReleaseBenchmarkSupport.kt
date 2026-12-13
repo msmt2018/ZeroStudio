@@ -31,7 +31,7 @@ public class ScopeReleaseBenchmarkSupport(
   private val generation = AtomicLong()
   private lateinit var bus: InMemoryEventBus
   private lateinit var topics: List<EventTopic<SequenceEvent>>
-  private lateinit var backgroundScopes: List<ScopeId>
+  private var backgroundScopes: List<ScopeId> = emptyList()
   private var targetScopeValue: String? = null
   private var targetScopeReleased: Boolean = true
   private val targetScope: ScopeId
@@ -58,8 +58,12 @@ public class ScopeReleaseBenchmarkSupport(
         retainSequence(topics.first(), scopeId, index.toLong())
       }
 
+      runBlocking { awaitQuiescence(backgroundScopes) }
       check(bus.activePartitionCount == 0) {
         "Background fixture retained live partitions"
+      }
+      check(bus.activeUpstreamCount == 0) {
+        "Background fixture retained upstream collectors"
       }
       check(bus.retainedSequenceCount == backgroundScopeCount) {
         "Expected $backgroundScopeCount background sequence keys, found " + bus.retainedSequenceCount
@@ -117,11 +121,23 @@ public class ScopeReleaseBenchmarkSupport(
     if (!this::bus.isInitialized) return
     var failure: Throwable? = null
     try {
+      runBlocking {
+        awaitQuiescence(
+          buildList {
+            addAll(backgroundScopes)
+            targetScopeValue?.let { add(ScopeId(it)) }
+          },
+        )
+      }
       check(bus.activePartitionCount == 0) {
         "Scope-release benchmark teardown found live partitions"
       }
+      check(bus.activeUpstreamCount == 0) {
+        "Scope-release benchmark teardown found upstream collectors"
+      }
       check(bus.retainedSequenceCount == backgroundScopeCount) {
-        "Expected only background sequence keys before bus close"
+        "Expected only background sequence keys before bus close; " +
+          "found ${bus.retainedSequenceCount}"
       }
     } catch (caught: Throwable) {
       failure = caught
@@ -129,6 +145,17 @@ public class ScopeReleaseBenchmarkSupport(
 
     try {
       bus.close()
+      runBlocking {
+        withTimeout(TIMEOUT_MILLIS) {
+          while (
+            bus.activeUpstreamCount != 0 ||
+            backgroundScopes.any { bus.activePublisherCount(it) != 0 } ||
+            (targetScopeValue?.let { bus.activePublisherCount(ScopeId(it)) != 0 } ?: false)
+          ) {
+            yield()
+          }
+        }
+      }
       check(bus.activePartitionCount == 0)
       check(bus.retainedSequenceCount == 0)
     } catch (caught: Throwable) {
@@ -155,11 +182,27 @@ public class ScopeReleaseBenchmarkSupport(
       "Expected one receiver for scope " + scopeId + ", received " + result
     }
     check(withTimeout(TIMEOUT_MILLIS) { receiver.await() }.payload.value == value)
-    withTimeout(TIMEOUT_MILLIS) {
-      while (bus.activePartitionCount(scopeId) != 0) yield()
-    }
+    awaitQuiescence(listOf(scopeId))
     check(bus.retainedSequenceCount(scopeId) == 1) {
       "Expected exactly one retained sequence key for scope " + scopeId
+    }
+  }
+
+  /**
+   * Waits for every stage of a one-shot collection to release its owner before the fixture
+   * reuses that owner or calls releaseScope. Partition eviction happens immediately before the
+   * upstream collection counter is decremented, so checking only activePartitionCount is racy.
+   */
+  private suspend fun awaitQuiescence(scopes: List<ScopeId>) {
+    withTimeout(TIMEOUT_MILLIS) {
+      while (
+        bus.activeUpstreamCount != 0 ||
+        scopes.any { scopeId ->
+          bus.activePartitionCount(scopeId) != 0 || bus.activePublisherCount(scopeId) != 0
+        }
+      ) {
+        yield()
+      }
     }
   }
 
