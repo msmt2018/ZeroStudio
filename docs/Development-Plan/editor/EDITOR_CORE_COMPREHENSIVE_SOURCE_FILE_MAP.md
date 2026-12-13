@@ -823,6 +823,15 @@ Decoration: DecorationStore, DecorationRangeTransformer, DecorationMerger, Visib
 UX: EditorStickyLinesController, EditorBreadcrumbModel, EditorErrorStripeModel, EditorAccessibilitySemantics, EditorParameterHintRenderer, EditorInlineCompletionRenderer, EditorCodeVisionRenderer.
 Tests: layout/BiDi/ZWJ/grapheme, soft-wrap navigation, long-line bounded memory, screenshot/instrumented, fold merge/nesting/crossing/rebase, decoration priority/stale invalidation, accessibility.
 
+#### Authoritative document-to-render invalidation binding — SOURCE / TEST SOURCE
+
+- `EditorDocumentRenderBinding.kt` [SOURCE] subscribes to the public `EditorDocument.addChangeListener` contract and invalidates the exact attached `EditorRenderSession` only after committed document changes. It does not publish speculative edit requests or create another event bus.
+- Listener registration is followed by a version baseline read. Notifications racing that read are coalesced by version and reconciled against the baseline, preventing a lost commit or duplicate initial invalidation.
+- Document identity is checked before admission; duplicate/regressing versions are ignored. The binding owns only its listener subscription and must be closed before its render session is detached.
+- Pixel dirty-rectangle mapping remains with the layout/viewport coordinator. This adapter deliberately requests a full-frame invalidation because UTF-8 document ranges are not pixel geometry.
+- `EditorDocumentRenderBindingTest.kt` [TEST SOURCE] covers committed invalidation, duplicate/regressing notifications, registration/baseline race, foreign document identity and mismatched initial attachment.
+- BUILD / UNIT_TEST remain pending exact-head CI; source presence is not a test pass.
+
 ### A7. editor-tools — scaffold; target NEW
 Search: SearchQuery, SearchRequest, SearchMatch, DocumentSearchEngine, RegexSearchEngine, TrigramIndex, WorkspaceSearchCoordinator, FuzzyFileSearch, FuzzySymbolSearch, SearchReplacePlanner, SearchResultStore.
 Diff: DiffRequest, DiffHunk, LineDiffEngine, PatienceDiffEngine, HistogramDiffEngine, IntralineDiffEngine, ThreeWayMergeEngine, DiffCoordinateMapper, MergeConflictResolver, DiffApplyCoordinator.
