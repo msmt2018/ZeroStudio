@@ -67,6 +67,9 @@ class EditorMinimapSampleCache(
     synchronized(lock) {
       if (documentVersion != version) return@synchronized false
       require(firstLine >= 0L && endLineExclusive > firstLine)
+      require(endLineExclusive <= totalLogicalLines) {
+        "Invalidation range exceeds the current document line extent"
+      }
       val affected = samples.values
         .filter { it.firstLogicalLine < endLineExclusive && firstLine < it.endLogicalLineExclusive }
         .map(EditorMinimapSample::firstLogicalLine)
