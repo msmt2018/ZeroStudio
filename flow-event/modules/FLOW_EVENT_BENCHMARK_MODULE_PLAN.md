@@ -1,0 +1,89 @@
+# Flow Event Benchmark — 18 业务域性能 / 压力 / 分配与资源基准计划
+
+> 规范来源：父计划第 3–7、10–12、14.3–14.4 节。
+> 状态：Benchmark 已有 JVM/JMH 基准主体与 fixture 测试；JMH 原始测量、长时 heap retention 和 Android 设备基准仍待执行。没有原始数据不得宣称性能提升。
+> Gradle project：`:flow-event:flow-event-benchmark`；JVM/JMH 独立模块，不进入 APK runtime。
+
+## 1. 测量边界和原则
+
+测量 Core admission/receipt/fan-out、Scope matching、Registry churn、Runtime domain lifecycle、Editor delta/Journal、Android adapter（设备侧）、Diagnostics enabled/disabled overhead。基准必须验证完整 receipt/资源清理，不能把 publish admission 当 handler completion；业务系统/外网/真实 Gradle/PTY 不在纯 Core 微基准中假装测量。
+
+## 2. 18 业务域基准矩阵
+
+| # / 业务域 | 基准场景 | 关键参数/指标 |
+|---|---|---|
+| 01 IDE Interaction | 高频轻量 topic dispatch、多个 window scope | 1/8/32/128 collectors；P50/P95/P99、allocation/op |
+| 02 Editor | delta batch apply、merge、revision gate、Journal append/replay、resync snapshot | edit count、batch size、document size、gap frequency、allocation/GC |
+| 03 File/Workspace | scope churn、watcher event burst、workspace tree incremental batch | depth、node batch、scope count、retained heap |
+| 04 Project/Build | build progress fan-out、task state transitions、日志 batch throughput | producer count、log chunk、slow collector、terminal receipt |
+| 05 Terminal | stdout/stderr chunk throughput、slow UI collector、backpressure recovery | chunk size、buffer capacity、batch rate、drop/reject/latency |
+| 06 Debugger/Profiler | sample aggregation、frame sample batching、consumer lag | sample rate、batch size、collector count、allocation |
+| 07 Network | request correlation/deadline bookkeeping、callback adapter overhead（不测外网） | in-flight count、timeout/cancel/late response cost |
+| 08 Storage | Journal serialization/append only after real storage adapter exists; state update contention | record size、batch size、transaction latency; no invented persistence backend |
+| 09 Settings | State update/read contention、configuration snapshot swap | readers/writers、snapshot size、revision update latency |
+| 10 Plugin | plugin scope register/unregister、subscription cleanup/classloader retention | plugin count、subscriber count、GC/retained references |
+| 11 LSP | multi-document request routing、stale response gate、cancel latency | document count、request fan-out、late response rate |
+| 12 Git | repository scope isolation、status/diff event burst | repo count、batch size、scope depth |
+| 13 Search | paged result throughput、incremental result and cancellation | page size、result count、consumer lag |
+| 14 AI | token chunk batching、conversation fan-out、approval lifecycle bookkeeping | chunk size/rate、conversation count、allocation |
+| 15 Notification/Security | permission/auth state fan-out、redaction cost | event size, labels, diagnostics overhead |
+| 16 Preview | preview instance churn、layout state conflate、renderer callback adapter device cost | instance count、update rate、teardown latency |
+| 17 Lifecycle/Resource | subscription start/stop, domain close, lease release, partition churn | 1/8/32/128 owners; close/cancel latency, retained heap |
+| 18 Collaboration | remote delta routing/conflict bookkeeping (no network simulation claims) | actor/document count、revision update rate、batch size |
+
+## 3. 已存在基准与目标源码地图
+
+父计划 7.7 已列出当前已实现的 JVM 基准入口（应按实际分支核验）：
+
+```text
+flow-event-benchmark/
+├── src/main/java/com/zerostudio/idea/flow/event/benchmark/
+│   ├── SubscriptionRegistryBenchmark.java
+│   ├── InMemoryEventBusBenchmark.java
+│   ├── ConcurrentPublishEventBusBenchmark.java
+│   ├── ScopedPartitionEventBusBenchmark.java
+│   ├── EventBusLatencyBenchmark.java
+│   ├── BackpressureLifecycleBenchmark.java
+│   ├── MultiPartitionConcurrentPublishEventBusBenchmark.java
+│   ├── PartitionLifecycleEventBusBenchmark.java
+│   └── ManagedSubscriptionLifecycleBenchmark.java
+├── src/main/kotlin/com/zerostudio/idea/flow/event/benchmark/
+│   ├── InMemoryEventBusBenchmarkSupport.kt
+│   ├── ScopedPartitionEventBusBenchmarkSupport.kt
+│   ├── BackpressureLifecycleBenchmarkSupport.kt
+│   ├── MultiPartitionConcurrentPublishBenchmarkSupport.kt
+│   ├── PartitionLifecycleBenchmarkSupport.kt
+│   └── ManagedSubscriptionLifecycleBenchmarkSupport.kt
+├── src/test/kotlin/com/zerostudio/idea/flow/event/benchmark/
+│   ├── BackpressureLifecycleBenchmarkSupportTest.kt
+│   ├── MultiPartitionConcurrentPublishBenchmarkSupportTest.kt
+│   ├── PartitionLifecycleBenchmarkSupportTest.kt
+│   └── ManagedSubscriptionLifecycleBenchmarkSupportTest.kt
+└── build.gradle.kts
+```
+
+父计划 14.3 的候选增补：
+```text
+src/main/java/.../benchmark/
+  AllocationRateBenchmark.java
+  LongRunningRetentionBenchmark.java
+  FanOutIsolationBenchmark.java
+  HighFrequencyBatchBenchmark.java
+src/androidTest/.../
+  EventAndroidBenchmark.kt
+```
+候选文件只有在能复现测量且依赖边界合理时才创建。
+
+## 4. 测量协议
+
+- JMH forks/warmup/measurement/threads 固定；覆盖 1/4/8 worker（受 runner 资源限制）。
+- 参数：1/8/32/128 subscribers/partitions、payload size、buffer capacity、publisher count、scope depth、slow consumer ratio、batch size。
+- 输出 throughput、SampleTime、P50/P95/P99、allocation/op、GC count/time、retained heap、queue depth、drop/reject/suspend、cancel/close latency。
+- 记录 exact commit SHA、runner OS/CPU、JDK、Gradle、heap、GC、JMH 参数和原始 JSON。
+- 用 receipt/sequence barrier 确认所有预期元素；禁止固定 sleep 估计 drain。
+- 同一环境比较 baseline/change，报告波动/置信区间；不选择性展示最好一次。
+- JMH compile/test 通过不等于 JMH 实测完成；JVM 结果不代表 Android 设备性能。
+
+## 5. Gradle/CI 与验收
+
+JMH plugin/version 从 Version Catalog 管理；普通 push 做 compile + fixture tests；完整性能 matrix 通过 workflow_dispatch/专用 runner 执行并上传 JSON 与环境元数据。AndroidX Benchmark/Macrobenchmark 单独在明确设备、OS、build variant 下运行。验收需要原始数据、环境元数据、正确性 receipt、baseline 对比和结果解释。没有结果标记“待测”。

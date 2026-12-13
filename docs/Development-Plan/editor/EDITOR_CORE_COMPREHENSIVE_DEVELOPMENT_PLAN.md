@@ -422,6 +422,18 @@ The fifth renderer slice adds bounded reuse of Compose paragraph measurements:
 - JVM tests cover capacity, clear lifecycle and metric geometry validation. Android instrumentation source now measures line-box metrics through the Compose paragraph backend and verifies cache hits, density/layout-direction key isolation and LRU eviction. Execution evidence remains pending.
 - Status: SOURCE / TEST SOURCE / INSTRUMENTATION SOURCE; exact-head build and Android instrumentation execution pending.
 
+#### 15.4.6 Bounded document-to-frame assembly and native Compose surfaces
+
+The sixth renderer slice closes the missing bridge between the versioned layout output and the Compose paint surface:
+
+- `rendering/EditorDrawFrameAssembler.kt` accepts one immutable `DocumentSnapshot` and one `EditorLayoutSnapshot`; snapshot/layout/overlay versions must match exactly. The caller retains snapshot ownership and the assembler never closes it.
+- The assembler performs at most one `readBounded` call for each visible visual-line range, not one read per style/BiDi run. Each line window is capped at 64 KiB and aggregate frame source reads at 4 MiB. Completely offscreen overscan rows are skipped before reading.
+- A compact scalar-boundary index maps canonical UTF-8 byte offsets to UTF-16 substring indices. A run boundary inside a UTF-8 scalar, an unpaired surrogate, mismatched provider range, incomplete read, stale revision or budget overflow fails the frame rather than painting truncated or revision-mixed text. `EditorLayoutSnapshot` now carries its originating `DocumentId`; `TextLayoutEngine` binds both normal and empty snapshots to the source document and fences an engine instance to one document. The assembler rejects layout or overlay data from another document even when the numeric `DocumentVersion` happens to match, and the resulting `EditorDrawFrame` retains the document identity.
+- `EditorDrawFrameStyle` owns viewport/gutter/default paint metrics; `EditorTextStyleResolver` maps layout style IDs to immutable syntax/semantic paint styles. `EditorDrawFrameOverlay` defensively snapshots already-resolved geometry and requires the exact layout revision. Byte-to-pixel mapping remains in layout/viewport/decorations, not the renderer.
+- `rendering/EditorRenderSurface.kt` exposes a native Compose Canvas surface for the main editor and a separate optional minimap surface. It remembers Compose TextMeasurer and renderer instances, clears bounded renderer caches on disposal, and performs no snapshot reads, parsing, coordinate conversion or state mutation during drawing. Accessibility semantics and hit testing remain host/input responsibilities.
+- JVM tests cover one-read-per-line behavior, supplementary Unicode scalar slicing, style resolution, stale snapshot rejection, same-version cross-document layout/overlay rejection, incomplete provider reads, scalar-interior range rejection and per-line read budget. Android instrumentation source captures the real Compose Canvas and verifies document/gutter layer colors.
+- Status: SOURCE / TEST SOURCE / INSTRUMENTATION SOURCE. Exact-head build/unit-test, Android instrumentation execution, device frame-time/allocation profiling and 100 MiB scroll/typing measurements remain separate acceptance gates.
+
 #### 15.4.8 Tab stops, soft wrapping and bounded long-line windows
 
 - `layout/TabStopCalculator.kt` resolves the next strictly-forward display-column tab stop from a caller-supplied logical display column, line origin and measured space advance. It intentionally does not infer Unicode grapheme/East Asian/emoji widths; those remain owned by the grapheme and shaping/layout layers. Pixel stop positions are anchored to the line origin rather than accumulated from previous floating-point advances.

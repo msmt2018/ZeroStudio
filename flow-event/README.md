@@ -1,6 +1,6 @@
 # ZeroStudio Flow Event
 
-Flow Event is ZeroStudio's typed, in-process event infrastructure. The Core source is on main; exact-head compile/test verification is pending. It is built on
+Flow Event is the typed, in-process event infrastructure planned for ZeroStudio. It is built on
 Kotlin Coroutines and Flow; it does not replace repositories, database transactions, UI callbacks,
 task execution, or IPC.
 
@@ -11,18 +11,35 @@ task execution, or IPC.
   subscription cancellation primitives.
 - `:flow-event:flow-event-contracts`: business-domain event contracts (subsequent phase).
 - `:flow-event:flow-event-android`: Android Lifecycle and Compose integration (subsequent phase).
-- Editor-domain adapter source currently lives inside `:editor-core:editor-runtime` (not a separate
-  `:flow-event:flow-event-editor` project). A separate incremental editor stream/journal module is
-  only a future option after producer and recovery requirements are validated.
+- `:flow-event:flow-event-editor`: ordered document changes, version checks, and editor journal
+  (subsequent phase).
 - `:flow-event:flow-event-runtime`: domain assembly and hierarchical lifecycle management
   (subsequent phase).
-- Testing, benchmark, and diagnostics modules remain outside normal application runtime
-  dependencies.
+- `:flow-event:flow-event-benchmark`: isolated JVM JMH microbenchmarks; never a normal application
+  runtime dependency.
+- Testing and diagnostics remain separate planned modules and are not application runtime dependencies.
 
-Only `:flow-event:flow-event-core` is currently included under `flow-event/`. Editor-domain
-`EditorDomainEvent` / `EditorEventBus` / `EditorEventHub` are implemented as a component of
-`:editor-core:editor-runtime`, which exports the Core dependency. Contracts, Android integration,
-generic Runtime, testing utilities, benchmark and diagnostics remain unimplemented.
+The Core module owns the event primitives under active completion and acceptance. Contracts is
+the first independent unimplemented module being designed in detail; its design/source map is
+[FLOW_EVENT_CONTRACTS_MODULE_PLAN.md](./modules/FLOW_EVENT_CONTRACTS_MODULE_PLAN.md).
+Android, Editor, Runtime, Testing, and Diagnostics are subsequent modules and must be designed and
+implemented one at a time. Module registration (where present) is not evidence that production APIs
+or acceptance tests are complete. No placeholder event classes or fake runtime implementations are
+added merely to populate source sets.
+
+The module dependency graph is intentionally acyclic:
+
+```text
+flow-event-core
+  ├── flow-event-contracts
+  │     ├── flow-event-editor
+  │     └── flow-event-runtime
+  └── flow-event-android
+```
+
+Contracts, Editor, and Runtime are Kotlin/JVM libraries. Android is an Android Library integrating
+Lifecycle and Compose runtime APIs. Benchmark is registered as an isolated JVM module and depends on Core only for measurement; it is
+not an application runtime dependency. Testing and diagnostics remain separate planned modules.
 
 ## Core delivery contract
 
@@ -52,6 +69,10 @@ generic Runtime, testing utilities, benchmark and diagnostics remain unimplement
 - Cancelling a collection releases its registration. `SubscriptionHandle.close()` requests
   cancellation; `cancelAndJoin()` waits for upstream cleanup. Closing the bus completes active
   upstream collections without cancelling caller-owned collection jobs.
+- Managed subscriptions created with `CoroutineStart.LAZY` remain uncollected until the returned
+  `SubscriptionHandle.start()` succeeds. `start()` returns false for an already-started,
+  completed, or cancelled subscription; default/non-lazy subscriptions start according to their
+  configured coroutine start policy and do not require an explicit call.
 - Event IDs are correlation identifiers, not secrets or authentication tokens. The current main tree contains conflicting duplicate `EventId` declarations with different `random()` implementations; consolidate them before treating identifier generation as a stable API.
 - `subscribeIn` gives each subscription a child `SupervisorJob`: an uncaught handler failure
   terminates that subscription, is reported to the inherited `CoroutineExceptionHandler`, and does
@@ -71,7 +92,8 @@ not dependencies of Core.
 Run:
 
 ```bash
-./gradlew :flow-event:flow-event-core:test :flow-event:flow-event-core:check
+./gradlew :flow-event:flow-event-core:test :flow-event:flow-event-core:check \\
+  :flow-event:flow-event-benchmark:classes
 ```
 
 ## Implementation and verification status
@@ -80,21 +102,32 @@ The P1 Core source map is maintained in [`DEVELOPMENT_PLAN.md`](./DEVELOPMENT_PL
 
 ## Mainline status (2026-12-12)
 
-Latest audited main HEAD: `5f7c27b1cac06b3b918391f276a6c170f7d429f4`. The production source baseline is `8a6ef752b95da1387a72390a54809f9dbc2ef4b5`; ten later main commits changed documentation only.
+Latest main HEAD at documentation refresh: `c37d5a7af99b0a9f47a031bb46d8914cd07b8c2e`. The intervening main commit only changed the Editor source-map document; Flow Event source/config evidence below was checked at its parent `170c0cd5bfb203c3b1b6d94b75452a0d60ba0da7`.
 
-- PR [#620](https://github.com/msmt2018/ZeroStudio/pull/620) merged the P1 Core source into main. PR [#621](https://github.com/msmt2018/ZeroStudio/pull/621) merged the prior documentation refresh.
-- Core source inventory: 43 production Kotlin files and 20 test Kotlin files.
-- Editor-domain adapter inventory: 3 production Kotlin files and 1 test Kotlin file under `editor-core/editor-runtime`; this is a logical component of `:editor-core:editor-runtime`, not a standalone `:editor-core:editor-event` Gradle project.
-- Editor adapter uses the shared Core publisher/subscriber/topic/envelope/scope/subscription APIs. Document/session producer wiring is not present; it is not end-to-end integrated.
-- Historical Core Verification #308 failed before tests at `:flow-event:flow-event-core:compileKotlin`: unresolved `onAwait`, duplicate `EventId`, and duplicate `EventSequence` declarations. Post-merge Core run #309 was cancelled.
-- On current main HEAD, both exact-head Flow Event Core Verification #322 and Editor Core/Flow Event Validation #846 failed at `:flow-event:flow-event-core:compileKotlin` with unresolved `onAwait` and duplicate `EventId` / `EventSequence` declarations; tests did not run. Build Android APK #3352 is in progress.
-- `settings.gradle.kts` still includes `:flow-event:flow-event-core` twice. Old Greenrobot EventBus modules and callers remain; P0 audit is open.
-- No `flow-event-compat` bridge is planned. Migrate real producers/consumers directly by domain; do not expose legacy EventBus APIs.
+- P1 Core was merged to `main` by PR [#620](https://github.com/msmt2018/ZeroStudio/pull/620), merge commit `11438aaac1497f63c52409a4dac027c45144ad9e`. The later merge of PR #597 added a duplicate `:flow-event:flow-event-core` include in `settings.gradle.kts`; see the development plan.
+- The current Core tree contains 43 production Kotlin files and 20 test Kotlin files. The contracts, Android, editor, runtime, testing, benchmark, and diagnostics modules remain planned and are not included in Gradle.
+- Flow Event Core Verification #308 failed during `:flow-event:flow-event-core:compileKotlin`, before tests ran. Reported blockers: unresolved `onAwait` in `InMemoryEventBus.kt`, duplicate `EventId` declarations in `EventId.kt` / `EventIdentity.kt`, and duplicate `EventSequence` declarations in `EventSequence.kt` / `EventIdentity.kt`. The post-merge main push run #309 was cancelled. There is no successful current-main Core verification to report.
+- The old Greenrobot EventBus modules and business call sites are still present. P0 audit is open; P1 is merged but not accepted. Do not migrate production callers until Core verification and P0 audit gates are closed.
 
-Run focused checks after resolving the compile blockers:
+Run the focused Core checks after the compile blockers are fixed:
 
 ```bash
 ./gradlew :flow-event:flow-event-core:test :flow-event:flow-event-core:check
-./gradlew :editor-core:editor-runtime:compileDebugKotlin :editor-core:editor-runtime:testDebugUnitTest
 ```
 
+
+
+## Eight module plans and source maps
+
+The complete design set is maintained as eight separate documents. These are design/source-map artifacts, not proof that the corresponding Gradle modules or APIs have been implemented:
+
+1. [Core — event primitives and delivery semantics](./modules/FLOW_EVENT_CORE_MODULE_PLAN.md)
+2. [Contracts — 18-domain business event/state contracts](./modules/FLOW_EVENT_CONTRACTS_MODULE_PLAN.md)
+3. [Android — Lifecycle, Compose and platform callback adapters](./modules/FLOW_EVENT_ANDROID_MODULE_PLAN.md)
+4. [Editor — document deltas, revisions and Journal](./modules/FLOW_EVENT_EDITOR_MODULE_PLAN.md)
+5. [Runtime — Hub, Domain, Scope and subscription ownership](./modules/FLOW_EVENT_RUNTIME_MODULE_PLAN.md)
+6. [Testing — deterministic fakes, virtual time and contract fixtures](./modules/FLOW_EVENT_TESTING_MODULE_PLAN.md)
+7. [Benchmark — JMH, throughput, latency, allocation and stress](./modules/FLOW_EVENT_BENCHMARK_MODULE_PLAN.md)
+8. [Diagnostics — tracing, topology, redaction and leak detection](./modules/FLOW_EVENT_DIAGNOSTICS_MODULE_PLAN.md)
+
+The [development plan](./DEVELOPMENT_PLAN.md#15-八模块独立源码地图与开发计划索引2026-12-13) contains the 18-domain responsibility matrix, dependency rules, module collaboration flow, acceptance gates and criteria for considering an additional Gradle library. No ninth module or `flow-event-compat` is planned by default.

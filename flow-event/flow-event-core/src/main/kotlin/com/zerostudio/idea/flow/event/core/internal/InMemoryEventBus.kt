@@ -22,12 +22,17 @@ import com.zerostudio.idea.flow.event.core.scope.EventScopeType
 import com.zerostudio.idea.flow.event.core.subscription.SubscriptionRegistration
 import com.zerostudio.idea.flow.event.core.subscription.SubscriptionRegistry
 import com.zerostudio.idea.flow.event.core.util.EventValidation
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.buffer
@@ -61,10 +66,22 @@ public class InMemoryEventBus(
   public constructor(options: EventDeliveryOptions) : this(options.toInMemoryBufferPolicy())
 
   private val lock = Any()
+  /**
+   * Owns suspended SharedFlow emitters independently from publisher Jobs. Closing the bus
+   * cancels this parent without cancelling caller-owned publisher or collector Jobs.
+   */
+  private val emissionOwner = SupervisorJob()
   private var closed: Boolean = false
   private val schemas = HashMap<String, TopicSchema>()
   private val topicPartitionCounts = HashMap<String, Int>()
   private val streams = HashMap<TopicScopeKey, TopicStream<*>>()
+  /**
+   * Sequence counters intentionally outlive idle stream partitions. A scope owner must call
+   * [releaseScope] when its lifetime ends so these small counters can be reclaimed explicitly.
+   */
+  private val sequenceCounters = HashMap<TopicScopeKey, Long>()
+  private val activeUpstreamByScope = HashMap<ScopeId, Int>()
+  private var activeUpstreamCollectors: Int = 0
   private val subscriptions = SubscriptionRegistry<TopicStream<*>>()
 
   override suspend fun <T : Event> publish(
@@ -119,36 +136,45 @@ public class InMemoryEventBus(
     if (isClosedForTopic(topic)) return ScopedDeliveryResult.Rejected(RejectionReason.CLOSED)
     EventValidation.validate(topic, event, metadata)
 
-    val matching = matchingStreams(topic, eventScope, includeDescendants)
-    if (matching.isEmpty()) {
-      return if (isClosed()) ScopedDeliveryResult.Rejected(RejectionReason.CLOSED)
-      else ScopedDeliveryResult.NoSubscribers
-    }
-
+    var matchedPartitions = 0
     var acceptedSubscribers = 0
     var rejectedPartitions = 0
-    for (candidate in matching) {
-      @Suppress("UNCHECKED_CAST")
-      val stream = candidate as TopicStream<T>
-      val accepted = stream.publishMutex.withLock {
-        val count = activeSubscriberCount(stream)
-        if (count == 0) {
-          false
-        } else {
-          val envelope = EventEnvelope(
-            topicId = topic.id,
-            metadata = metadata.copy(sequence = stream.nextSequence()),
-            payload = event,
-          )
-          val emitted = emitUnlessClosed(stream, envelope)
-          if (emitted) {
-            stream.advanceSequence()
-            acceptedSubscribers += count
+    subscriptions.forEachMatchingSuspending(topic.id, eventScope) { candidate ->
+      if (includeDescendants || candidate.mode == EventScopeMatcher.Mode.EXACT) {
+        matchedPartitions++
+        @Suppress("UNCHECKED_CAST")
+        val stream = candidate as TopicStream<T>
+        val accepted = stream.publishMutex.withLock {
+          val count = activeSubscriberCount(stream)
+          if (count == 0) {
+            false
+          } else {
+            val envelope = EventEnvelope(
+              topicId = topic.id,
+              metadata = metadata.copy(sequence = stream.nextSequence()),
+              payload = event,
+            )
+            val emitted = emitUnlessClosed(stream, envelope)
+            if (emitted) {
+              stream.advanceSequence()
+              synchronized(lock) {
+                if (!closed) {
+                  sequenceCounters[TopicScopeKey(topic.id, stream.scopeId, stream.mode)] =
+                    stream.currentSequence()
+                }
+              }
+              acceptedSubscribers += count
+            }
+            emitted
           }
-          emitted
         }
+        if (!accepted && isClosed()) rejectedPartitions++
       }
-      if (!accepted && isClosed()) rejectedPartitions++
+    }
+
+    if (matchedPartitions == 0) {
+      return if (isClosed()) ScopedDeliveryResult.Rejected(RejectionReason.CLOSED)
+      else ScopedDeliveryResult.NoSubscribers
     }
 
     return when {
@@ -217,6 +243,8 @@ public class InMemoryEventBus(
                   )
                   if (stream.events.tryEmit(envelope)) {
                     stream.advanceSequence()
+                    sequenceCounters[TopicScopeKey(topic.id, stream.scopeId, stream.mode)] =
+                      stream.currentSequence()
                     acceptedSubscribers += count
                   } else {
                     rejectedPartitions++
@@ -260,30 +288,55 @@ public class InMemoryEventBus(
     topic: EventTopic<T>,
     subscriptionScope: EventScope,
     mode: EventScopeMatcher.Mode,
-  ): Flow<EventEnvelope<T>> = channelFlow {
-    val key = TopicScopeKey(topic.id, subscriptionScope.id, mode)
-    val stream = acquireStream(topic, subscriptionScope, mode)
-      ?: throw IllegalStateException("Event bus is closed")
+  ): Flow<EventEnvelope<T>> {
+    // Preserve the eager API contract for subscriptions created after shutdown. A Flow obtained
+    // before shutdown remains collectable and completes empty if collection starts afterwards.
+    synchronized(lock) {
+      check(!closed) { "Event bus is closed" }
+    }
 
-    val eventJob = launch {
-      stream.events.collect { envelope ->
-        EventValidation.validateEnvelope(topic, envelope)
-        send(envelope)
+    return channelFlow {
+      val key = TopicScopeKey(topic.id, subscriptionScope.id, mode)
+      val activeStream = synchronized(lock) {
+        val acquired = acquireStream(topic, subscriptionScope, mode)
+        if (acquired != null) {
+          activeUpstreamCollectors++
+          activeUpstreamByScope[subscriptionScope.id] =
+            (activeUpstreamByScope[subscriptionScope.id] ?: 0) + 1
+        }
+        acquired
+      } ?: return@channelFlow
+
+      try {
+        val eventJob = launch {
+          activeStream.events.collect { envelope ->
+            EventValidation.validateEnvelope(topic, envelope)
+            send(envelope)
+          }
+        }
+
+        try {
+          select<Unit> {
+            eventJob.onJoin { }
+            activeStream.closedSignal.onAwait {
+              eventJob.cancel()
+            }
+          }
+        } finally {
+          eventJob.cancelAndJoin()
+        }
+      } finally {
+        releaseStream(key, activeStream)
+        synchronized(lock) {
+          activeUpstreamCollectors--
+          check(activeUpstreamCollectors >= 0) { "Active upstream collector count underflow" }
+          val remaining = (activeUpstreamByScope[subscriptionScope.id] ?: 1) - 1
+          if (remaining == 0) activeUpstreamByScope.remove(subscriptionScope.id)
+          else activeUpstreamByScope[subscriptionScope.id] = remaining
+        }
       }
-    }
-    val closeJob = launch {
-      stream.closedSignal.await()
-      eventJob.cancel()
-    }
-
-    try {
-      eventJob.join()
-    } finally {
-      closeJob.cancel()
-      eventJob.cancel()
-      releaseStream(key, stream)
-    }
-  }.buffer(Channel.RENDEZVOUS)
+    }.buffer(Channel.RENDEZVOUS)
+  }
 
   /** Active collectors in the exact topic/scope partition; not a processing acknowledgement. */
   public fun <T : Event> subscriberCount(topic: EventTopic<T>, scopeId: ScopeId): Int {
@@ -307,8 +360,34 @@ public class InMemoryEventBus(
     return stream.events.subscriptionCount.value
   }
 
+  /** Number of upstream cold-flow collections currently attached to this bus. */
+  public val activeUpstreamCount: Int
+    get() = synchronized(lock) { activeUpstreamCollectors }
+
   /** Number of live topic/scope/mode partitions. */
-  public fun activePartitionCount(): Int = synchronized(lock) { streams.size }
+  public val activePartitionCount: Int
+    get() = synchronized(lock) { streams.size }
+
+  /** Backwards-compatible method form for callers that prefer an explicit query. */
+  public fun activePartitionCount(): Int = activePartitionCount
+
+  /** Number of retained per-partition sequence counters awaiting their scope owner release. */
+  public val retainedSequenceCount: Int
+    get() = synchronized(lock) { sequenceCounters.size }
+
+  /**
+   * Releases all retained partition sequence state owned by [scopeId].
+   *
+   * Returns false while any upstream collection for the scope is active. This prevents a caller
+   * from resetting sequence identity while publishers or collectors can still observe the scope.
+   * The operation is idempotent; releasing an unknown or already released scope succeeds.
+   */
+  public fun releaseScope(scopeId: ScopeId): Boolean = synchronized(lock) {
+    if ((activeUpstreamByScope[scopeId] ?: 0) > 0) return@synchronized false
+    if (streams.keys.any { it.scopeId == scopeId }) return@synchronized false
+    sequenceCounters.keys.removeAll { it.scopeId == scopeId }
+    true
+  }
 
   override fun close() {
     val toClose = synchronized(lock) {
@@ -318,12 +397,24 @@ public class InMemoryEventBus(
       streams.clear()
       schemas.clear()
       topicPartitionCounts.clear()
-      subscriptions.clear()
+      sequenceCounters.clear()
       active
     }
-    toClose.forEach { it.closedSignal.complete(Unit) }
-  }
 
+    // Wake suspended publishers before taking the registry writer lock to tear down routing
+    // metadata. Registry cleanup is independent of the close signal and remains idempotent with
+    // collectors concurrently releasing their registration leases.
+    toClose.forEach { stream ->
+      // Complete the state signal first so a cancelled emission can distinguish bus shutdown
+      // from caller cancellation and translate it to a CLOSED delivery result.
+      stream.closedSignal.complete(Unit)
+      stream.activeEmission?.cancel()
+    }
+    // Also covers the close/register race where an emitter was created after the stream
+    // snapshot but before its publisher observed the completed close signal.
+    emissionOwner.cancel()
+    subscriptions.clear()
+  }
 
   private suspend fun <T : Event> emitUnlessClosed(
     stream: TopicStream<T>,
@@ -336,19 +427,42 @@ public class InMemoryEventBus(
     if (acceptedImmediately) return true
     if (stream.closedSignal.isCompleted) return false
 
-    return coroutineScope {
-      if (stream.closedSignal.isCompleted) return@coroutineScope false
-      val emission = async(start = CoroutineStart.UNDISPATCHED) {
-        stream.events.emit(envelope)
+    if (stream.closedSignal.isCompleted) return false
+
+    // The emitter belongs to the bus lifetime, not the publisher Job. A child of a local
+    // coroutineScope would make that scope wait for SharedFlow.emit to finish even after close
+    // selected the shutdown signal. The bus-owned SupervisorJob lets close release publishers
+    // immediately while still cancelling every in-flight emitter.
+    val emitterScope = CoroutineScope(currentCoroutineContext().minusKey(Job) + emissionOwner)
+    val emission = emitterScope.async(start = CoroutineStart.UNDISPATCHED) {
+      stream.events.emit(envelope)
+      true
+    }
+    stream.activeEmission = emission
+    // Close may race between the state check and registration of the active emitter.
+    if (stream.closedSignal.isCompleted) emission.cancel()
+    return try {
+      try {
+        select {
+          // Prefer an emission that has already completed before shutdown became observable.
+          // If shutdown cancelled the emitter, onAwait throws and the close-aware catch below
+          // translates only that bus-owned cancellation into CLOSED.
+          emission.onAwait { it }
+          stream.closedSignal.onAwait { false }
+        }
+      } catch (cancelled: CancellationException) {
+        // Caller cancellation wins even if bus shutdown races with cancellation delivery.
+        currentCoroutineContext().ensureActive()
+        if (!stream.closedSignal.isCompleted) throw cancelled
+        false
       }
-      select {
-        stream.closedSignal.onAwait {
-          emission.cancelAndJoin()
-          emission.isCompleted && !emission.isCancelled
-        }
-        emission.onAwait {
-          true
-        }
+    } finally {
+      if (stream.activeEmission === emission) stream.activeEmission = null
+      if (!emission.isCompleted) {
+        emission.cancel()
+        // On shutdown the bus owner has already cancelled the emitter. Do not join it here:
+        // SharedFlow's suspended emitter must not keep the caller's publish mutex or Job alive.
+        if (!stream.closedSignal.isCompleted) emission.cancelAndJoin()
       }
     }
   }
@@ -374,26 +488,19 @@ public class InMemoryEventBus(
       return@synchronized typed
     }
 
-    TopicStream(topic.eventClass, topic.schemaVersion, mode, bufferPolicy).also {
+    TopicStream(
+      eventClass = topic.eventClass,
+      schemaVersion = topic.schemaVersion,
+      mode = mode,
+      scopeId = scope.id,
+      initialSequence = sequenceCounters[key] ?: 0L,
+      policy = bufferPolicy,
+    ).also {
       it.activeCollectors = 1
       it.registration = subscriptions.register(topic.id, scope, mode, it)
       streams[key] = it
       topicPartitionCounts[topic.id] = (topicPartitionCounts[topic.id] ?: 0) + 1
     }
-  }
-
-  private fun <T : Event> matchingStreams(
-    topic: EventTopic<T>,
-    eventScope: EventScope,
-    includeDescendants: Boolean,
-  ): List<TopicStream<*>> {
-    val matches = ArrayList<TopicStream<*>>(4)
-    subscriptions.forEachMatching(topic.id, eventScope) { stream ->
-      if (includeDescendants || stream.mode == EventScopeMatcher.Mode.EXACT) {
-        matches.add(stream)
-      }
-    }
-    return matches
   }
 
   private fun <T : Event> isClosedForTopic(topic: EventTopic<T>): Boolean = synchronized(lock) {
@@ -450,7 +557,6 @@ public class InMemoryEventBus(
     }
   }
 
-
   private fun activeSubscriberCount(stream: TopicStream<*>): Int =
     synchronized(lock) {
       if (closed) 0 else stream.events.subscriptionCount.value
@@ -482,6 +588,8 @@ public class InMemoryEventBus(
     val eventClass: Class<T>,
     val schemaVersion: Int,
     val mode: EventScopeMatcher.Mode,
+    val scopeId: ScopeId,
+    initialSequence: Long,
     policy: BufferPolicy,
   ) {
     val events = MutableSharedFlow<EventEnvelope<T>>(
@@ -490,9 +598,11 @@ public class InMemoryEventBus(
     )
     val publishMutex = Mutex()
     val closedSignal = CompletableDeferred<Unit>()
+    @Volatile
+    var activeEmission: Job? = null
     var activeCollectors: Int = 0
     var registration: SubscriptionRegistration? = null
-    private var nextSequence: Long = 0
+    private var nextSequence: Long = initialSequence
 
     fun nextSequence(): EventSequence {
       check(nextSequence < Long.MAX_VALUE) { "Event sequence exhausted for partition" }
@@ -500,11 +610,13 @@ public class InMemoryEventBus(
     }
 
     fun advanceSequence() {
+      check(nextSequence < Long.MAX_VALUE) { "Event sequence exhausted for partition" }
       nextSequence++
     }
+
+    fun currentSequence(): Long = nextSequence
   }
 }
-
 
 /**
  * Validates delivery options against the guarantees implemented by [InMemoryEventBus].

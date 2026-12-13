@@ -1,6 +1,7 @@
 package com.zerostudio.idea.editor.presentation.rendering
 
 import com.zerostudio.idea.editor.api.features.EditorDecoration
+import com.zerostudio.idea.editor.api.model.DocumentId
 import com.zerostudio.idea.editor.api.model.DocumentVersion
 import com.zerostudio.idea.editor.api.model.TextRange
 import java.util.Collections
@@ -33,6 +34,7 @@ class EditorDrawFrame(
   indentGuides: List<EditorDrawRect> = emptyList(),
   errorStripe: EditorErrorStripeGeometry? = null,
   inlineWidgets: List<EditorInlineWidgetGeometry> = emptyList(),
+  val documentId: DocumentId? = null,
 ) {
   val lines: List<EditorDrawLine> = immutableCopy(lines)
   val selectionBackgrounds: List<EditorDrawRect> = immutableCopy(selectionBackgrounds)

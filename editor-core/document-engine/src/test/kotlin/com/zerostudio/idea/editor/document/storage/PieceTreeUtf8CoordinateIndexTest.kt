@@ -94,6 +94,32 @@ class PieceTreeUtf8CoordinateIndexTest {
   }
 
   @Test
+  fun snapshotBoundIndexRemainsStableAfterSubsequentEdits() {
+    val buffer = PieceTreeDocumentBuffer.fromText("a\n😀\nz", defaultEol = EndOfLine.LF)
+    try {
+      val captured = buffer.snapshotWithCoordinateIndex()
+      buffer.applyEdits(
+        listOf(SingleEditOperation(Range(1, 1, 1, 1), "x")),
+      )
+
+      assertEquals(
+        6L,
+        captured.coordinateIndex.offsetAt(1, 2, PieceTreeCoordinateEncoding.UTF16),
+      )
+      assertEquals(
+        PieceTreeTextCoordinate(1, 2, PieceTreeCoordinateEncoding.UTF16),
+        captured.coordinateIndex.coordinateAt(6L, PieceTreeCoordinateEncoding.UTF16),
+      )
+      assertEquals(
+        7L,
+        buffer.createUtf8CoordinateIndex().offsetAt(1, 2, PieceTreeCoordinateEncoding.UTF16),
+      )
+    } finally {
+      buffer.close()
+    }
+  }
+
+  @Test
   fun indexRejectsReadsAfterDocumentVersionChanges() {
     val buffer = PieceTreeDocumentBuffer.fromText("abc")
     try {

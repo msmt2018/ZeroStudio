@@ -34,6 +34,8 @@ public interface SubscriptionHandle : EventSubscription {
 private class JobSubscriptionHandle(
   private val job: Job,
 ) : SubscriptionHandle {
+  override fun start(): Boolean = job.start()
+
   override val isActive: Boolean
     get() = job.isActive
 

@@ -1,0 +1,21 @@
+import com.zerostudio.idea.build.config.BuildConfig
+
+plugins {
+  id("com.android.library")
+  id("org.jetbrains.kotlin.android")
+  alias(libs.plugins.org.jetbrains.kotlin.plugin.compose)
+}
+
+android {
+  namespace = "${BuildConfig.packageName}.flow.event.android"
+}
+
+dependencies {
+  api(project(":flow-event:flow-event-core"))
+
+  api(libs.androidx.lifecycle.runtime.ktx)
+  api(libs.androidx.lifecycle.runtime.compose)
+  api(libs.androidx.compose.runtime)
+
+  testImplementation(libs.tests.junit)
+}
