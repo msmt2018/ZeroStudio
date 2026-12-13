@@ -147,3 +147,14 @@ The canonical template catalog entries are `view.empty.error`, `view.state.permi
 ## Multi-action command menu
 
 `MultiActionMenu` is the canonical `menu.multi.action` template for workflows that invoke multiple independent commands from one menu session. It reuses the shared ActionDropdownMenu renderer, preserves tree order/group/submenu/dynamic-page behavior and filters by the dropdown surface. `KEEP_OPEN` is the default dispatch policy; `DISMISS_AFTER_ACTION` is available when the host wants conventional one-shot behavior. Each selection is dispatched exactly once to the host. This is not a batch transaction or implicit multi-select operation: sequencing, partial failure, task ownership and state publication remain explicit host/Core responsibilities.
+
+
+## Command palette template
+
+`CommandPaletteTemplate` is the canonical `menu.command.palette` entry point. It delegates tree projection, search, focus acquisition and command dispatch to `ActionCommandPalette`; it does not own command execution, task lifecycle, shortcut registration or navigation.
+
+- Hosts provide localized search, clear and empty-result labels. Header and footer slots allow application-specific context without coupling the shared component to feature UI.
+- Results are bounded to 1–5,000 entries (default 200); search matches title, subtitle, description and keywords against the immutable resolved snapshot.
+- Action eligibility and checked/loading/progress/badge state remain projections of the resolved tree. The host receives the original resolved Action node and remains responsible for invoking the unified dispatcher.
+- Search is scoped to actions that explicitly target `COMMAND_PALETTE` and opt into command-palette presentation.
+- The canonical catalog now contains 41 templates: 22 implemented with source/test paths and 19 planned. This is source registration only; CI and device verification remain separate gates.
