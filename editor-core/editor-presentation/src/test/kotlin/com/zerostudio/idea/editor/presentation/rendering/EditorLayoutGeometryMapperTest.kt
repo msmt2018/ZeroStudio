@@ -129,6 +129,36 @@ class EditorLayoutGeometryMapperTest {
     assertTrue(carets.isEmpty())
   }
 
+
+  @Test
+  fun staleSelectionAndCaretRequestsAreRejectedBeforeGeometryPublication() {
+    val layout = layout(
+      row(0, 3, 0f, 20f, listOf(stop(0, 10f), stop(3, 40f))),
+    )
+
+    val selectionFailure = runCatching {
+      mapper.mapSelections(
+        layout,
+        listOf(EditorSelectionRequest(DocumentVersion(2L), range(0, 3), 0x663399ff)),
+        10f,
+        100f,
+        40f,
+      )
+    }.exceptionOrNull()
+    val caretFailure = runCatching {
+      mapper.mapCarets(
+        layout,
+        listOf(EditorCaretRequest(DocumentVersion(2L), TextOffset(3), 0xffffffff.toInt())),
+        10f,
+        100f,
+        40f,
+      )
+    }.exceptionOrNull()
+
+    assertTrue(selectionFailure is IllegalArgumentException)
+    assertTrue(caretFailure is IllegalArgumentException)
+  }
+
   private fun layout(vararg lines: VisualLineLayout) = EditorLayoutSnapshot(
     documentVersion = DocumentVersion(1L),
     visibleRange = range(0, 10),
