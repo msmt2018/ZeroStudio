@@ -805,3 +805,12 @@ Viewport coordinator follow-up: geometry reuse is now fenced by exact requested-
 Added six production paging sources and five JVM regression sources on the persistent PR #634 branch. This increment supplies revision-bound canonical UTF-8 page descriptors/indexing, Long byte-offset binary lookup, byte-budget admission, pinned-aware deterministic LRU policy, immutable resident page records and explicit idempotent leases. Page boundaries are not synthesized by cutting raw byte offsets: the index validates a contiguous page sequence emitted by a boundary-aware producer.
 
 Important integration boundary: the pre-existing `PieceTreePageCache` remains UTF-16/Int-based, and the storage-owned `PieceTreeDocumentFragmentServer` remains in place. This new paging cache is not yet connected to a DocumentSnapshot fragment reader or unified with those legacy caches. Next planned owner work is page-boundary resolution, DocumentFragmentReader, cache/lease integration and prefetch request deduplication/cancellation, followed by removal/migration of duplicate legacy cache ownership. No build/test success is implied by source presence.
+
+
+### Continued A7 implementation — boundary-aware fragment reader (PR #634)
+
+The document-paging component now has a production bounded fragment reader that consumes the public immutable `DocumentSnapshot` contract. It enforces descriptor DocumentId/DocumentVersion equality, document extent, caller maxBytes, complete chunk response and exact byte-range match before constructing a resident page. It does not close or retain the caller's snapshot. Resident byte accounting uses UTF-16 payload storage size rather than canonical UTF-8 byte range length.
+
+A separate `PageBoundaryResolver` aligns a requested local window to UTF-8 scalar and CRLF boundaries, bounded by the actual supplied bytes; callers must supply overlap when a boundary may straddle the window. Regression source covers scalar continuation endpoints, CRLF splits, invalid ranges and fully-consumed windows.
+
+Cache admission hardening fixes projected byte-budget accounting during iterative eviction and adds tests for LRU fit and page replacement. These remain SOURCE / TEST SOURCE; exact-head Gradle BUILD / UNIT_TEST is not yet verified. Follow-up: implement the authoritative page producer that obtains boundary-safe descriptors, prefetch cancellation/dedup, and migration/unification of legacy UTF-16 cache and fragment-server owners as map specifies.
