@@ -1,3 +1,5 @@
+> **Publisher 生命周期与 Scope sequence 回收修订（2026-12-14）**：在 InMemoryEventBus 的 suspend/tryPublish 分区路径增加按 subscription ScopeId 计数的 in-flight publisher lease。lease 覆盖 publishMutex 等待、SharedFlow 背压、接纳、拒绝和取消清理；Registry 旧 immutable snapshot 只有在 bus 当前仍持有相同 topic/scope/mode stream 时才能取得 lease。releaseScope 现在会拒绝在 upstream、publisher 或 live partition 仍活跃时回收 sequence，避免最后一个 collector 退出与旧 snapshot publisher 竞态导致 sequence counter 被重新创建。新增 activePublisherCount(scopeId) 生命周期诊断 API、publisher lease 专项并发测试，并将 partition benchmark fixture 的释放清理纳入断言。该修订待 PR exact-head CI；不代表 JMH 已运行或性能提升已量化。
+
 > **Core 批量订阅注册扩展（2026-12-13）**：在现有单条 SubscriptionRegistry.register API 之外，新增 SubscriptionSpec、SubscriptionRegistrationGroup 和 registerAll/removeAll。整批 topic/scope topology 在写入前完成预检；注册只发布一次 immutable routing snapshot；组句柄关闭时批量移除并只发布一次新快照。新增 1,024 条批量注册、批次内/对现有拓扑冲突全量回滚、exact/descendant 顺序和幂等 teardown 测试；Registry JMH 增加 registerBatchAndUnregister，与逐条注册对照。该扩展优化生命周期写路径，不改变 lock-free snapshot dispatch、SharedFlow partition 或事件顺序语义。新源码尚待 exact-head CI；JMH 原始结果未采集，不宣称性能提升。
 
 > **本轮订阅生命周期基准扩展（2026-12-13）**：继续沿用 `feat/flow-event-production` 与 PR #631。新增 `ManagedSubscriptionLifecycleBenchmark`，在 1/8/32/128 个稳定 collector 的同一广播分区中反复创建、注册、取消并 join 临时托管订阅；每轮通过 subscriber/upstream 计数屏障确认回到基线，不使用固定 sleep。新增 JUnit 生命周期 churn 与幂等 teardown 测试。JMH 任务现在输出 GC profiler + JSON 原始报告；Flow Event 验证工作流增加仅在手动 dispatch 时运行的 1/4/8 worker JMH matrix，并上传结果和环境元数据。当前新提交尚未获得 CI/JMH 结果，不宣称编译通过或性能提升。
@@ -849,7 +851,7 @@ include(
 
 Core 包含 `api`、`model`、`scope`、`stream`、`delivery`、`dispatch`、`subscription`、`error`、`util`、`internal` 十个源码层。已实现的源码契约包括强类型 Topic/schema、Envelope/Metadata/identity、Scope ancestry、分区 SharedFlow bus、Shared/State/Channel stream、投递策略配置、结构化 dispatch/error、托管订阅 Registry、EventValidation 与 cold Flow 扩展。
 
-这些内容只表示源码进入 main，不代表 API 已稳定、并发语义已完成验收或可供旧业务迁移。当前源文件数量和测试文件清单见第 7.1 节。
+这些内容只表示源码进入 main，不代表 API 已稳定、并发语义已完成验收或可供旧业务迁移。当前源文件数量和测试文件清单见第 7.1 节。InMemoryEventBus 还需对照 publisher lease 修订验证：每个匹配分区必须在当前 stream identity 仍有效时取得 scope-local publisher lease；releaseScope 必须等待该 scope 的 upstream 与 publisher lease 全部释放。
 
 ### 13.3 当前阻塞与构建证据
 

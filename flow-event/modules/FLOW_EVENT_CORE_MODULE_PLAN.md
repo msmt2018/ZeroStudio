@@ -1,7 +1,7 @@
 # Flow Event Core — 核心模块开发计划与源码地图
 
 > 规范来源：`flow-event/DEVELOPMENT_PLAN.md` 第 1、2、4、5、6、7.1、10、11、12、13、14.3、14.4 节。
-> 模块状态：P1 Core 基础实现已进入主线；本分支增加了批量订阅注册/注销 API 与对应测试/JMH 对照。批量 API 尚待 exact-head CI，JMH 原始性能数据、长时 heap retention 与并发压力验收仍未关闭。本文不是“所有能力均已实现”的声明。
+> 模块状态：P1 Core 基础实现与当前 main exact-head 基础验证已通过；并发关闭、publisher 生命周期、长时 heap retention 与 JMH 原始性能测量仍属于验收项。InMemoryEventBus 增加按 ScopeId 统计的 in-flight publisher lease，并在 releaseScope 中防止仍在等待分区锁/背压的 publisher 之后重建已释放的 sequence 状态。该修订等待 PR exact-head CI，不提前标记通过。
 > Gradle project：`:flow-event:flow-event-core`；Package：`com.zerostudio.idea.flow.event.core`。
 > 依赖：Kotlin/JVM + kotlinx-coroutines-core；禁止 Android、Compose、业务 Contracts、Runtime、数据库、网络和持久化依赖。
 
@@ -118,7 +118,7 @@ flow-event-core/src/main/kotlin/com/zerostudio/idea/flow/event/core/
 ├── error/        EventErrorHandler.kt, EventDeliveryException.kt,
 │                 SubscriberFailure.kt
 ├── util/         FlowExtensions.kt, EventValidation.kt
-└── internal/     InMemoryEventBus.kt
+└── internal/     InMemoryEventBus.kt  # publisher leases, scope-safe sequence reclamation
 ```
 
 父计划 14.3 的候选增补（不是现有 API 声明）：
@@ -191,3 +191,23 @@ Test addition:
 
 Benchmark addition:
 - `SubscriptionRegistryBenchmark.registerBatchAndUnregister` compares batch snapshot publication/removal with the existing single-entry lifecycle at 1/8/32/128 entries.
+
+
+## 10. In-flight publisher ownership and scope sequence reclamation
+
+A publisher lease is acquired for each matching partition only while the partition is still the
+current live stream in the bus. The lease covers mutex wait, bounded-buffer suspension, admission,
+rejection and cancellation cleanup. It is released in a finally block on every path.
+
+- InMemoryEventBus.activePublisherCount(scopeId) reports in-flight publishers for one
+  subscription scope. It is a lifecycle diagnostic only; it is not an admission receipt or handler
+  acknowledgement.
+- releaseScope(scopeId) returns false while an upstream collection, in-flight publisher or live
+  partition still owns that scope. This prevents a publisher that captured an older immutable
+  Registry snapshot from recreating sequence state after the scope owner reclaimed it.
+- A stale immutable Registry snapshot cannot publish through an evicted partition: the bus checks
+  the current topic/scope/mode stream identity before acquiring the publisher lease.
+- InMemoryEventBusPublisherLeaseTest.kt covers suspending backpressure, contention, cancellation,
+  and scope-local accounting. Partition lifecycle fixtures assert publisher leases return to zero.
+- These checks establish lifecycle accounting and reclamation correctness; they do not replace
+  JMH throughput/latency measurements or long-duration heap-retention profiling.

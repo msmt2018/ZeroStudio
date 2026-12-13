@@ -81,6 +81,7 @@ public class InMemoryEventBus(
    */
   private val sequenceCounters = HashMap<TopicScopeKey, Long>()
   private val activeUpstreamByScope = HashMap<ScopeId, Int>()
+  private val activePublishersByScope = HashMap<ScopeId, Int>()
   private var activeUpstreamCollectors: Int = 0
   private val subscriptions = SubscriptionRegistry<TopicStream<*>>()
 
@@ -141,34 +142,40 @@ public class InMemoryEventBus(
     var rejectedPartitions = 0
     subscriptions.forEachMatchingSuspending(topic.id, eventScope) { candidate ->
       if (includeDescendants || candidate.mode == EventScopeMatcher.Mode.EXACT) {
-        matchedPartitions++
         @Suppress("UNCHECKED_CAST")
         val stream = candidate as TopicStream<T>
-        val accepted = stream.publishMutex.withLock {
-          val count = activeSubscriberCount(stream)
-          if (count == 0) {
-            false
-          } else {
-            val envelope = EventEnvelope(
-              topicId = topic.id,
-              metadata = metadata.copy(sequence = stream.nextSequence()),
-              payload = event,
-            )
-            val emitted = emitUnlessClosed(stream, envelope)
-            if (emitted) {
-              stream.advanceSequence()
-              synchronized(lock) {
-                if (!closed) {
-                  sequenceCounters[TopicScopeKey(topic.id, stream.scopeId, stream.mode)] =
-                    stream.currentSequence()
+        if (beginPublish(topic.id, stream)) {
+          try {
+            matchedPartitions++
+            val accepted = stream.publishMutex.withLock {
+              val count = activeSubscriberCount(stream)
+              if (count == 0) {
+                false
+              } else {
+                val envelope = EventEnvelope(
+                  topicId = topic.id,
+                  metadata = metadata.copy(sequence = stream.nextSequence()),
+                  payload = event,
+                )
+                val emitted = emitUnlessClosed(stream, envelope)
+                if (emitted) {
+                  stream.advanceSequence()
+                  synchronized(lock) {
+                    if (!closed) {
+                      sequenceCounters[TopicScopeKey(topic.id, stream.scopeId, stream.mode)] =
+                        stream.currentSequence()
+                    }
+                  }
+                  acceptedSubscribers += count
                 }
+                emitted
               }
-              acceptedSubscribers += count
             }
-            emitted
+            if (!accepted && isClosed()) rejectedPartitions++
+          } finally {
+            endPublish(stream)
           }
         }
-        if (!accepted && isClosed()) rejectedPartitions++
       }
     }
 
@@ -221,40 +228,46 @@ public class InMemoryEventBus(
 
     subscriptions.forEachMatching(topic.id, eventScope) { candidate ->
       if (includeDescendants || candidate.mode == EventScopeMatcher.Mode.EXACT) {
-        matchedPartitions++
         @Suppress("UNCHECKED_CAST")
         val stream = candidate as TopicStream<T>
-        if (!stream.publishMutex.tryLock()) {
-          rejectedPartitions++
-          if (firstRejection == null) firstRejection = RejectionReason.PUBLISH_IN_PROGRESS
-        } else {
+        if (beginPublish(topic.id, stream)) {
           try {
-            synchronized(lock) {
-              if (closed) {
-                rejectedPartitions++
-                if (firstRejection == null) firstRejection = RejectionReason.CLOSED
-              } else {
-                val count = stream.events.subscriptionCount.value
-                if (count > 0) {
-                  val envelope = EventEnvelope(
-                    topicId = topic.id,
-                    metadata = metadata.copy(sequence = stream.nextSequence()),
-                    payload = event,
-                  )
-                  if (stream.events.tryEmit(envelope)) {
-                    stream.advanceSequence()
-                    sequenceCounters[TopicScopeKey(topic.id, stream.scopeId, stream.mode)] =
-                      stream.currentSequence()
-                    acceptedSubscribers += count
-                  } else {
+            matchedPartitions++
+            if (!stream.publishMutex.tryLock()) {
+              rejectedPartitions++
+              if (firstRejection == null) firstRejection = RejectionReason.PUBLISH_IN_PROGRESS
+            } else {
+              try {
+                synchronized(lock) {
+                  if (closed) {
                     rejectedPartitions++
-                    if (firstRejection == null) firstRejection = RejectionReason.BUFFER_FULL
+                    if (firstRejection == null) firstRejection = RejectionReason.CLOSED
+                  } else {
+                    val count = stream.events.subscriptionCount.value
+                    if (count > 0) {
+                      val envelope = EventEnvelope(
+                        topicId = topic.id,
+                        metadata = metadata.copy(sequence = stream.nextSequence()),
+                        payload = event,
+                      )
+                      if (stream.events.tryEmit(envelope)) {
+                        stream.advanceSequence()
+                        sequenceCounters[TopicScopeKey(topic.id, stream.scopeId, stream.mode)] =
+                          stream.currentSequence()
+                        acceptedSubscribers += count
+                      } else {
+                        rejectedPartitions++
+                        if (firstRejection == null) firstRejection = RejectionReason.BUFFER_FULL
+                      }
+                    }
                   }
                 }
+              } finally {
+                stream.publishMutex.unlock()
               }
             }
           } finally {
-            stream.publishMutex.unlock()
+            endPublish(stream)
           }
         }
       }
@@ -364,6 +377,14 @@ public class InMemoryEventBus(
   public val activeUpstreamCount: Int
     get() = synchronized(lock) { activeUpstreamCollectors }
 
+  /**
+   * Number of in-flight publishers targeting [scopeId], including publishers waiting for a
+   * partition mutex or bounded-buffer capacity. This is a lifecycle diagnostic, not a delivery
+   * acknowledgement.
+   */
+  public fun activePublisherCount(scopeId: ScopeId): Int =
+    synchronized(lock) { activePublishersByScope[scopeId] ?: 0 }
+
   /** Number of live topic/scope/mode partitions. */
   public val activePartitionCount: Int
     get() = synchronized(lock) { streams.size }
@@ -384,6 +405,7 @@ public class InMemoryEventBus(
    */
   public fun releaseScope(scopeId: ScopeId): Boolean = synchronized(lock) {
     if ((activeUpstreamByScope[scopeId] ?: 0) > 0) return@synchronized false
+    if ((activePublishersByScope[scopeId] ?: 0) > 0) return@synchronized false
     if (streams.keys.any { it.scopeId == scopeId }) return@synchronized false
     sequenceCounters.keys.removeAll { it.scopeId == scopeId }
     true
@@ -554,6 +576,35 @@ public class InMemoryEventBus(
   private fun validateEventScope(eventScope: EventScope, metadata: EventMetadata) {
     require(metadata.scopeId == eventScope.id) {
       "Event metadata scopeId '${metadata.scopeId.value}' does not match event scope '${eventScope.id.value}'"
+    }
+  }
+
+  /**
+   * Acquires a scope-owned publisher lease only while the stream is still the live partition.
+   * An older immutable Registry snapshot may outlive the final collector; checking current
+   * stream identity prevents that stale snapshot from publishing through an evicted partition.
+   */
+  private fun beginPublish(topicId: String, stream: TopicStream<*>): Boolean =
+    synchronized(lock) {
+      if (closed) return@synchronized false
+      val key = TopicScopeKey(topicId, stream.scopeId, stream.mode)
+      if (streams[key] !== stream) return@synchronized false
+      val active = activePublishersByScope[stream.scopeId] ?: 0
+      check(active < Int.MAX_VALUE) {
+        "Active publisher count exhausted for scope " + stream.scopeId
+      }
+      activePublishersByScope[stream.scopeId] = active + 1
+      true
+    }
+
+  /** Releases a publisher lease after admission, rejection or cancellation has fully unwound. */
+  private fun endPublish(stream: TopicStream<*>) {
+    synchronized(lock) {
+      val active = activePublishersByScope[stream.scopeId]
+        ?: error("Missing publisher lease for scope " + stream.scopeId)
+      check(active > 0) { "Active publisher count underflow for scope " + stream.scopeId }
+      if (active == 1) activePublishersByScope.remove(stream.scopeId)
+      else activePublishersByScope[stream.scopeId] = active - 1
     }
   }
 
