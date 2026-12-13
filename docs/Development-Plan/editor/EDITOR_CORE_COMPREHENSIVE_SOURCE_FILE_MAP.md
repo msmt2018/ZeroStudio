@@ -1219,3 +1219,13 @@ This increment does not yet replace or migrate `PieceTreePageCache.kt` or `Piece
 - `DocumentPageCache.kt` [PR SOURCE hardening]: admission now updates projected resident bytes after each eviction; previously a static projection could over-evict and reject an otherwise admissible insert/replacement. Cache tests include LRU fit and replacement accounting; the test's touch lease is closed.
 
 Status: 2 new production files + 2 new JVM tests and 2 modified cache sources/tests. This is source-level work only; no Gradle build/test evidence is asserted. The page producer's safe-boundary construction, prefetch scheduling/deduplication, and consolidation with legacy PieceTree caches remain open map items.
+
+
+### A7 prefetch coordination increment — 2026-12-14 (PR #634)
+
+- `PagePrefetchDemand.kt` [PR SOURCE]: immutable document/version/generation keyed demand; validates bounded unique page indices and explicit directional priority order.
+- `PagePrefetchPolicy.kt` [PR SOURCE]: derives a bounded page window from the visible anchor, scroll direction and page-count extent; handles edges and neutral alternating priority.
+- `PagePrefetchScheduler.kt` [PR SOURCE]: coroutine-based bounded concurrent page load coordinator using a Semaphore and in-flight CompletableDeferred sharing keyed by DocumentId/version/generation/page. Generation demand can be cancelled; close prevents further admission.
+- `PagePrefetchDemandTest.kt`, `PagePrefetchPolicyTest.kt`, `PagePrefetchSchedulerTest.kt` [PR TEST SOURCE]: validate request ordering/budget, edge clamps and concurrency cap.
+
+Status: 3 production sources + 3 JVM test sources added. Prefetch is not yet wired to viewport demand, page cache admission or the PDE state machine; no build/test execution evidence is claimed. Remaining issues include byte-reservation accounting, cancellation/refcount stress, generation-wide cancellation of unshared flights, starvation policy, diagnostics and legacy cache consolidation.
