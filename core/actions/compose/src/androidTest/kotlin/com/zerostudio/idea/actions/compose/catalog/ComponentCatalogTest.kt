@@ -187,6 +187,10 @@ class ComponentCatalogTest {
             catalog.find(ActionComponentId("action.overflow-menu"))?.validation,
         )
         assertNotNull(catalog.find(ActionComponentId("action.navigation-drawer")))
+        assertEquals(
+            ActionComponentValidation.TEST_SOURCE_PRESENT,
+            catalog.find(ActionComponentId("action.navigation-rail"))?.validation,
+        )
         assertNotNull(catalog.find(ActionComponentId("action.navigation-bar")))
         assertEquals(
             ActionComponentValidation.TEST_SOURCE_PRESENT,
