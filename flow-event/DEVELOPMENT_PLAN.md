@@ -980,3 +980,16 @@ The new `:flow-event:flow-event-android` module is included in the active branch
 - `LifecycleEventStreamTest.kt` verifies observer registration/removal, ordered transitions, ON_ANY filtering and ON_DESTROY completion.
 
 The generic module deliberately does not duplicate the editor-domain adapter. Its APIs are transport-neutral over the existing EventSubscriber/EventTopic contracts. BUILD and UNIT_TEST remain unverified until the exact-head workflow completes.
+
+
+### 15.7 Typed editor-domain subscription surfaces
+
+`EditorEventSubscriptions.kt` adds production typed subscriptions over the existing `EditorEventHub.DOMAIN_TOPIC` and scope model:
+
+- Cold Flow projections: `textEventsFor(documentId)`, `documentChangesFor(documentId)`, `fileEventsForWorkspace(workspaceId)`, `fileEventsForFile(fileId)`, and `hostLifecycleEventsFor(hostId)`.
+- Managed subscriptions: `subscribeTextEvents`, `subscribeWorkspaceFileEvents`, `subscribeFileEvents`, and `subscribeHostLifecycleEvents`. Managed handlers receive the typed payload plus the original `EventMetadata`; their `SubscriptionHandle` remains owned by the existing hub registry and caller scope.
+- Filtering is performed on the existing typed domain topic. The implementation adds no second bus, unbounded queue, hidden scope owner or alternate delivery guarantee. Cold Flow collectors preserve Flow Event cancellation and backpressure.
+- Document, workspace, opaque file ID and opaque Android host ID remain separate scopes. File IDs are not raw paths/URIs. Producers must publish into the matching scope.
+- `EditorEventSubscriptionsTest.kt` covers typed payload delivery, independent workspace/file scope routing and host lifecycle filtering.
+
+This completes the typed subscription API surface, not the authoritative producer pipeline. The rich text event still requires a transaction receipt containing stable transaction ID, origin and UTF-8 byte deltas; file events still require actual provider/watch/operation outcomes. No producer facts are synthesized from UI requests or changed-range guesses. Exact-head BUILD / UNIT_TEST results remain pending.
