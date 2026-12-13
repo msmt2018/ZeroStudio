@@ -792,3 +792,6 @@ Implemented the five planned decoration pipeline owners in `:editor-core:editor-
 Added five JVM regression sources covering store ownership/budgets, insertion and deletion rebasing, merge precedence, visible interval queries and concurrent invalidation fencing.
 
 Integration still pending: wire the query index into `EditorDrawFrame` assembly and the existing `EditorDecorationRenderer`; add real diagnostic/search/diff/LSP provider adapters and viewport invalidation producers. These components do not read or materialize document text. SOURCE / TEST SOURCE does not imply successful build or test execution.
+
+
+Decoration correctness follow-up (same PR): added per-document store-generation fencing to prevent lost same-version provider updates during rebase; rejected overlapping partial source shards and ambiguous same-offset insertion mappings; hardened signed delta arithmetic for deletion cases. Regression sources now cover these conditions.
