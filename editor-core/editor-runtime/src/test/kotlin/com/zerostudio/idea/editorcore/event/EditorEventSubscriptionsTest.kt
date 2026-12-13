@@ -6,11 +6,15 @@ import com.zerostudio.idea.editor.api.model.TextOffset
 import com.zerostudio.idea.editor.api.model.TextRange
 import com.zerostudio.idea.flow.event.core.delivery.DeliveryResult
 import com.zerostudio.idea.flow.event.core.internal.InMemoryEventBus
+import com.zerostudio.idea.flow.event.core.model.EventMetadata
+import com.zerostudio.idea.flow.event.core.subscription.SubscriptionOptions
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -68,6 +72,41 @@ class EditorEventSubscriptionsTest {
     assertEquals(fileEvent, file.await().single())
     assertEquals(hostEvent, host.await().single())
 
+    hub.close()
+    core.close()
+  }
+
+  @Test
+  fun managedTextSubscriptionPreservesEventMetadata() = runBlocking {
+    val core = InMemoryEventBus()
+    val hub = EditorEventHub(core, core, this)
+    val documentId = DocumentId("managed-text-document")
+    val scope = EditorEventScopes.document(documentId)
+    val event = EditorTextEvent.TransactionCommitted(
+      documentId = documentId,
+      documentVersion = DocumentVersion(2L),
+      transactionId = "managed-transaction",
+      changedRanges = listOf(TextRange(TextOffset(0L), TextOffset(3L))),
+      editCount = 1,
+      insertedUtf8Bytes = 3L,
+      deletedUtf8Bytes = 0L,
+      origin = EditorTextEvent.EditOrigin.KEYBOARD,
+    )
+    val metadata = EditorEventMetadata.forScope(scope)
+    val received = CompletableDeferred<Pair<EditorTextEvent.TransactionCommitted, EventMetadata>>()
+    val handle = hub.subscribeTextEvents(
+      documentId = documentId,
+      options = SubscriptionOptions("managed-text-subscription"),
+    ) { payload, eventMetadata ->
+      received.complete(payload to eventMetadata)
+    }
+
+    assertTrue(hub.tryPublish(event, scope, metadata) is DeliveryResult.Accepted)
+    val (actualEvent, actualMetadata) = withTimeout(2_000L) { received.await() }
+    assertEquals(event, actualEvent)
+    assertEquals(metadata, actualMetadata)
+
+    handle.cancelAndJoin()
     hub.close()
     core.close()
   }
