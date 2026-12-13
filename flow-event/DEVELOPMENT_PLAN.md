@@ -665,7 +665,7 @@ src/main/kotlin/com/zerostudio/idea/flow/event/benchmark/
   [x] ScopedPartitionEventBusBenchmarkSupport.kt
       # 多层 EventScope 链；每个祖先独立订阅分区；每次发布等待所有 collector receipt
   [x] BackpressureLifecycleBenchmarkSupport.kt
-      # 每个 JMH invocation 创建独立 capacity=1 bus；阻塞首个 handler、填满缓冲、第三个 publisher 确认挂起
+      # 每个 JMH invocation 创建独立 capacity=1 bus；阻塞首个 handler，持续 tryPublish 直到 BUFFER_FULL（覆盖 SharedFlow extra buffer 与下游 rendezvous hand-off），再启动 publisher 并用 PUBLISH_IN_PROGRESS 确认挂起
       # 分别测量释放 handler 后 publisher 接纳完成、close 后 publisher 返回 CLOSED、caller cancellation 后 publisher 与 bus-owned emitter 终止；teardown 完整取消协程树
 src/test/kotlin/com/zerostudio/idea/flow/event/benchmark/
   [x] BackpressureLifecycleBenchmarkSupportTest.kt
@@ -674,7 +674,7 @@ build.gradle.kts
   [x] Kotlin/JVM + 独立 JMH 运行入口（jmh task）；不进入普通 APK runtime
 ```
 
-已实现端到端 publish admission、单分区多 collector receipt fan-out、共享单分区多 publisher contention、多层祖先分区 fan-out、独立 SampleTime 事件延迟，以及确定性慢消费者背压释放/关闭唤醒延迟基准。单分区 subscriber 参数为 1/8/32；并发 publisher worker 通过 `-PjmhThreads=1|4|8` 配置；层级 fan-out 参数为 depth 1/4/8、每分区 collector 1/4。事件 SampleTime 基准每个样本发布一个事件并等待所有 collector receipt；背压基准每个 invocation 使用 capacity=1 的新 bus，首个 collector handler 被 gate 阻塞，第二个事件占据缓冲槽，第三个 publisher 必须通过 `PUBLISH_IN_PROGRESS` 探针确认已真实挂起，再测量 gate 释放到 publisher Accepted、或 close 到 publisher CLOSED 的时延。receipt 仍不代表任意业务 handler 完成。尚未采集任何 JMH 实测结果。待补充的基准源码（未实现，不计入完成度）：多分区并发 publisher、分区规模扩展和长时内存/堆保留/设备侧性能。当前 CI 执行 benchmark fixture JUnit 测试并验证 benchmark 编译，不等于 JMH 性能验收。
+已实现端到端 publish admission、单分区多 collector receipt fan-out、共享单分区多 publisher contention、多层祖先分区 fan-out、独立 SampleTime 事件延迟，以及确定性慢消费者背压释放/关闭唤醒延迟基准。单分区 subscriber 参数为 1/8/32；并发 publisher worker 通过 `-PjmhThreads=1|4|8` 配置；层级 fan-out 参数为 depth 1/4/8、每分区 collector 1/4。事件 SampleTime 基准每个样本发布一个事件并等待所有 collector receipt；背压基准每个 invocation 使用 capacity=1 的新 bus，首个 collector handler 被 gate 阻塞，setup 通过 `tryPublish` 持续填充全部在途容量直到 `BUFFER_FULL`（包括 SharedFlow extra buffer 与下游 rendezvous hand-off），随后启动挂起 publisher 并通过 `PUBLISH_IN_PROGRESS` 探针确认真实挂起，再测量 gate 释放到 publisher Accepted、或 close 到 publisher CLOSED 的时延。receipt 仍不代表任意业务 handler 完成。尚未采集任何 JMH 实测结果。待补充的基准源码（未实现，不计入完成度）：多分区并发 publisher、分区规模扩展和长时内存/堆保留/设备侧性能。当前 CI 执行 benchmark fixture JUnit 测试并验证 benchmark 编译，不等于 JMH 性能验收。
 
 指标：吞吐量、publish/receive/process latency、P50/P95/P99、分配量、GC、内存、丢弃数、队列深度、取消延迟。区分发布成功、消费者接收和业务处理完成。先测目标设备 baseline，再定义预算，不凭空设阈值。
 
@@ -978,3 +978,9 @@ Core 包含 `api`、`model`、`scope`、`stream`、`delivery`、`dispatch`、`su
 - 扩展 `BackpressureLifecycleBenchmark.java`：增加 `cancelPublisherAndReleaseEmitter` SampleTime 入口。
 - 扩展 JUnit 回归测试，验证主动取消路径正常结束；更新 README 和源码地图。P1 基准目前覆盖慢消费者释放、bus close 与 caller cancellation 三类背压退出路径。
 - 多分区并发 publisher、分区规模扩展、长时内存/堆保留仍未覆盖；JMH 尚未运行，不能将 benchmark 源码覆盖等同于性能验收。
+
+
+本轮背压 fixture CI 失败诊断与修正（2026-12-13；提交 1b82c02e、94512232）：
+- 最新验证 #49033461202 在 `:flow-event:flow-event-benchmark:test` 中 3 项测试有 2 项失败：close-unblock 与 caller-cancellation 两条路径。进一步对照 Core 已有 `closingBusUnblocksPublisherSuspendedByFullPartitionBuffer` 测试发现，Core 的订阅上游经过 `channelFlow` 和 `Channel.RENDEZVOUS` 下游交接，故在 SharedFlow extraBufferCapacity=1 时，实际在途容量不等于“首事件处理中 + 第二事件占用缓冲”这一简化假设；第三次发布可能仍被接纳，导致基准并未进入真实挂起状态。
+- 修正 `BackpressureLifecycleBenchmarkSupport.kt`：setup 不再假设固定事件数量，而是重复 `tryPublish` 直到得到 `BUFFER_FULL`，并对最大在途事件数设置上限；随后以 undispatched publisher 进入 suspend 路径，并用 `PUBLISH_IN_PROGRESS` 探针确认 mutex 真实持有。恢复路径等待按 setup 实际接纳数计算的全部 receipt。
+- README 与源码地图同步更新实际容量构造机制。该修正尚待新 CI 验证；不得将失败 run 计为通过。
