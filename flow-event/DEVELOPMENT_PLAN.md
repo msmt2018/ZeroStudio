@@ -456,7 +456,7 @@ internal/
 
 ### 7.1.1 main 当前已存在的测试源码
 
-main 的 Core 测试树当前包含以下 21 个测试文件（文件存在，不代表已通过执行）；当前 PR 另新增 publisher lease 与 error-contract 测试，分支测试源码总量为 30：
+main 的 Core 测试树在 2026-12-12 审计基线包含 20 个测试文件；PR #636 在此基础上新增 16 个 Core 测试文件，当前分支源码地图合计 36 个 Core 测试文件。文件存在不代表已通过执行，CI 状态必须按 exact head 记录：
 
 ```text
 api/
@@ -475,12 +475,18 @@ internal/
   [x] InMemoryEventBusSequenceReclamationTest.kt # 本轮新增：owner 显式 release 后 sequence 重置边界
   [x] InMemoryEventBusTryPublishLeaseTest.kt # 本轮新增：tryPublish accepted lease 即时回收
   [x] InMemoryEventBusTryPublishBackpressureLeaseTest.kt # 本轮新增：BUFFER_FULL reject lease 即时回收
+  [x] InMemoryEventBusCallerCancellationCloseRaceTest.kt # 本轮新增：caller cancellation 优先于后续 bus close
+  [x] InMemoryEventBusScopeIndexTest.kt # 本轮新增：owner-local partition counts 与幂等 scope release
+  [x] InMemoryEventBusSequenceIndexTest.kt # 本轮新增：跨 Scope sequence key 隔离与幂等回收
+  [x] InMemoryEventBusScopeIndexStressTest.kt # 本轮新增：48 Scope / 96 partitions 交错注销
+  [x] InMemoryEventBusSequenceIndexStressTest.kt # 本轮新增：24 Scope / 96 keys 反序回收
+  [x] InMemoryEventBusIndexCloseTest.kt # 本轮新增：close 清理索引与 publisher lease 诊断
   [x] ScopedEventBusTest.kt
 error/
-  [ ] EventErrorHandlerTest.kt # callback exception and CancellationException propagation
-  [ ] EventDeliveryExceptionTest.kt # stable event identity and original cause
-  [ ] SubscriberFailureTest.kt # payload-free context construction and cancellation classification
-  [ ] InMemoryEventBusCallerCancellationCloseRaceTest.kt # caller cancellation precedence when close follows cancellation
+  [x] EventErrorHandlerTest.kt # callback exception and CancellationException propagation
+  [x] EventDeliveryExceptionTest.kt # stable event identity and original cause
+  [x] SubscriberFailureTest.kt # payload-free context construction and cancellation classification
+  [x] InMemoryEventBusCallerCancellationCloseRaceTest.kt # caller cancellation precedence when close follows cancellation
 model/
   [x] EventIdentityTest.kt
   [x] EventMetadataTest.kt
@@ -500,12 +506,9 @@ subscription/
 util/
   [x] EventValidationTest.kt
   [x] FlowExtensionsTest.kt
-  [ ] EventErrorHandlerTest.kt
-  [ ] EventDeliveryExceptionTest.kt
-  [ ] SubscriberFailureTest.kt
 ```
 
-测试源码覆盖 API、事件身份/元数据/版本、作用域匹配、Shared/State/Channel 三类流、Factory 配置、投递策略、分发、订阅与 Registry、ScopedEventBus、publisher lease 生命周期、EventValidation 和 Flow 扩展。还需通过实际 CI 确认这些测试能编译并执行；当前 #308 在 `:flow-event:flow-event-core:compileKotlin` 阶段失败，因此本轮没有任何 Core 测试结果可报告为通过。
+测试源码覆盖 API、事件身份/元数据/版本、作用域匹配、Shared/State/Channel 三类流、Factory 配置、投递策略、分发、订阅与 Registry、ScopedEventBus、publisher lease 生命周期、EventValidation 和 Flow 扩展。还需通过实际 CI 确认这些测试能编译并执行；此前 exact-head #790/#791 在 `:flow-event:flow-event-benchmark:compileKotlin` 阶段因 `lateinit ScopeId` 失败；该编译错误已修正，修订 head 的 exact-head CI 仍需确认。未通过的 CI 不能计作测试通过。
 
 ### 7.2 flow-event-contracts
 
