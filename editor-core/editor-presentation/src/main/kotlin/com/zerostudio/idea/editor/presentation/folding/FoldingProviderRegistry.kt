@@ -33,7 +33,15 @@ class FoldingProviderRegistrySnapshot internal constructor(
  * stable provider ID. Closing a registration handle only removes the exact registration it
  * created, so closing an old handle cannot unregister a later replacement with the same ID.
  */
-class FoldingProviderRegistry {
+class FoldingProviderRegistry(
+  private val maxProviders: Int = MAX_PROVIDERS,
+) {
+  init {
+    require(maxProviders in 1..MAX_PROVIDERS) {
+      "maxProviders must be between 1 and $MAX_PROVIDERS"
+    }
+  }
+
   private val lock = Any()
   private val registrations = LinkedHashMap<String, FoldingProviderDescriptor>()
   private var generation = 0L
@@ -47,6 +55,9 @@ class FoldingProviderRegistry {
     require(id.isNotBlank()) { "Folding provider ID must not be blank" }
     synchronized(lock) {
       require(!registrations.containsKey(id)) { "Folding provider '$id' is already registered" }
+      require(registrations.size < maxProviders) {
+        "Folding provider count exceeds the configured budget: $maxProviders"
+      }
       check(nextToken < Long.MAX_VALUE) { "Folding provider registration token exhausted" }
       ensureCanAdvanceGeneration()
       val token = ++nextToken
@@ -88,6 +99,10 @@ class FoldingProviderRegistry {
 
   private fun advanceGeneration() {
     generation++
+  }
+
+  companion object {
+    const val MAX_PROVIDERS = 256
   }
 
   class Registration internal constructor(
