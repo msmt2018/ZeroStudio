@@ -45,6 +45,7 @@ class CommandDetailsTemplateTest {
                     execution = ActionCommandExecutionPresentation(canRun = true),
                     onRun = { runCalls++ },
                     header = { Text("Header slot") },
+                    parametersContent = { Text("Typed parameters") },
                     detailsContent = { Text("Additional details") },
                     footer = { Text("Footer slot") },
                 )
@@ -54,6 +55,7 @@ class CommandDetailsTemplateTest {
         composeRule.onNodeWithText("Target").assertIsDisplayed()
         composeRule.onNodeWithText("/tmp/project.zip").assertIsDisplayed()
         composeRule.onNodeWithText("Header slot").assertIsDisplayed()
+        composeRule.onNodeWithText("Typed parameters").assertIsDisplayed()
         composeRule.onNodeWithText("Additional details").assertIsDisplayed()
         composeRule.onNodeWithText("Footer slot").assertIsDisplayed()
         composeRule.onNodeWithText("Run").assertIsEnabled().performClick()
@@ -88,6 +90,41 @@ class CommandDetailsTemplateTest {
         composeRule.onAllNodesWithText("Run").assertCountEquals(0)
         composeRule.onNodeWithText("Cancel").assertIsEnabled().performClick()
         composeRule.runOnIdle { assertEquals(1, cancelCalls) }
+    }
+
+    @Test
+    fun hostLoadingAndErrorSlotsOverrideDefaultStateContent() {
+        composeRule.setContent {
+            MaterialTheme {
+                CommandDetailsTemplate(
+                    title = "Indexing",
+                    sections = emptyList(),
+                    execution = ActionCommandExecutionPresentation(
+                        status = ActionFeedbackStatus.RUNNING,
+                        canRun = false,
+                    ),
+                    loadingContent = { Text("Host loading surface") },
+                    emptyContent = { Text("Host empty surface") },
+                )
+            }
+        }
+        composeRule.onNodeWithText("Host loading surface").assertIsDisplayed()
+        composeRule.onNodeWithText("Host empty surface").assertIsDisplayed()
+
+        composeRule.setContent {
+            MaterialTheme {
+                CommandDetailsTemplate(
+                    title = "Index failed",
+                    sections = emptyList(),
+                    execution = ActionCommandExecutionPresentation(
+                        status = ActionFeedbackStatus.ERROR,
+                        canRun = false,
+                    ),
+                    errorContent = { Text("Host error diagnostics") },
+                )
+            }
+        }
+        composeRule.onNodeWithText("Host error diagnostics").assertIsDisplayed()
     }
 
     @Test
