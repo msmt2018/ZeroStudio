@@ -5,9 +5,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.assert
-import androidx.compose.ui.test.assertExists
-import androidx.compose.ui.test.assertDoesNotExist
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -88,8 +87,7 @@ class ActionMenuTemplateTest {
             }
         }
 
-        composeRule.onNodeWithText("Show logs")
-            .assertExists()
+        composeRule.onNodeWithText("Show logs").assertExists()
             .assertIsEnabled()
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Checkbox))
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.ToggleableState, ToggleableState.On))
@@ -127,8 +125,7 @@ class ActionMenuTemplateTest {
             }
         }
 
-        composeRule.onNodeWithText("Select all")
-            .assertExists()
+        composeRule.onNodeWithText("Select all").assertExists()
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Checkbox))
             .assert(SemanticsMatcher.expectValue(
                 SemanticsProperties.ToggleableState,
@@ -165,8 +162,7 @@ class ActionMenuTemplateTest {
             }
         }
 
-        composeRule.onNodeWithText("Sort by name")
-            .assertExists()
+        composeRule.onNodeWithText("Sort by name").assertExists()
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton))
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.Selected, true))
             .performClick()
@@ -199,15 +195,12 @@ class ActionMenuTemplateTest {
             }
         }
 
-        composeRule.onNodeWithText("Sort by name")
-            .assertExists()
+        composeRule.onNodeWithText("Sort by name").assertExists()
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton))
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.Selected, true))
-        composeRule.onNodeWithText("List layout")
-            .assertExists()
+        composeRule.onNodeWithText("List layout").assertExists()
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.Selected, false))
-        composeRule.onNodeWithText("Grid layout")
-            .assertExists()
+        composeRule.onNodeWithText("Grid layout").assertExists()
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.Selected, true))
             .performClick()
 
@@ -280,7 +273,7 @@ class ActionMenuTemplateTest {
         composeRule.onNodeWithText("File").assertExists().performClick()
         composeRule.onNodeWithText("Operations").assertExists().performClick()
         composeRule.onNodeWithText("Back").assertExists().performClick()
-        composeRule.onNodeWithText("Rename").assertDoesNotExist()
+        assertTrue(composeRule.onAllNodesWithText("Rename").fetchSemanticsNodes().isEmpty())
         composeRule.onNodeWithText("Operations").assertExists().performClick()
         composeRule.onNodeWithText("Rename").assertExists().performClick()
 
@@ -369,14 +362,13 @@ class ActionMenuTemplateTest {
             }
         }
 
-        composeRule.onNodeWithText("Open")
-            .assertExists()
+        composeRule.onNodeWithText("Open").assertExists()
             .assert(SemanticsMatcher.expectValue(
                 SemanticsProperties.ContentDescription,
                 listOf("Open, shortcut Ctrl+Shift+P"),
             ))
         composeRule.onNodeWithText("Ctrl+Shift+P").assertExists()
-        composeRule.onNodeWithText("Ctrl+O").assertDoesNotExist()
+        assertTrue(composeRule.onAllNodesWithText("Ctrl+O").fetchSemanticsNodes().isEmpty())
         composeRule.onNodeWithText("Open").performClick()
         composeRule.runOnIdle { assertEquals(1, invocations) }
 
@@ -431,7 +423,7 @@ class ActionMenuTemplateTest {
             }
         }
 
-        composeRule.onNodeWithText("Context-only command").assertDoesNotExist()
+        assertTrue(composeRule.onAllNodesWithText("Context-only command").fetchSemanticsNodes().isEmpty())
     }
 
     @Test
@@ -464,7 +456,7 @@ class ActionMenuTemplateTest {
 
         composeRule.onNodeWithText("Menu header").assertExists()
         composeRule.onNodeWithText("Visible setting").assertExists()
-        composeRule.onNodeWithText("Hidden setting").assertDoesNotExist()
+        assertTrue(composeRule.onAllNodesWithText("Hidden setting").fetchSemanticsNodes().isEmpty())
         composeRule.onNodeWithText("Menu footer").assertExists()
     }
 

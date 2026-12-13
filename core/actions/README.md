@@ -34,7 +34,7 @@
 
 - ActionTheme、ActionButton、ActionIconButton、ActionListItem
 - ActionToolbar、ActionDropdownMenu、ActionContextMenu、ActionSelectionToolbar
-- ActionNavigationRail、ActionCommandPalette、ActionDialog、ActionConfirmationDialog、ActionBottomSheet
+- ActionNavigationBar、ActionNavigationRail、ActionCommandPalette、ActionDialog、ActionConfirmationDialog、ActionBottomSheet
 - ActionIconContent 图标 resolver contract、ActionInvoker Dispatcher bridge
 
 图标资源由宿主实现 `ActionIconContent`；动作调用通过 `ActionInvoker` 或宿主提供的 Dispatcher callback。任务 owner 必须由 Project/Editor/Host 生命周期创建和关闭，不能由短暂菜单或 Dialog composition 拥有。

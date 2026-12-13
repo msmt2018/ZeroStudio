@@ -5,18 +5,18 @@ import com.zerostudio.idea.actions.core.shortcut.ShortcutKey
 import com.zerostudio.idea.actions.core.shortcut.ShortcutModifier
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AndroidShortcutKeyMapperTest {
     @Test
     fun mapsLetterAndNormalizedCtrlShiftModifiers() {
         val event = KeyEvent(
+            0L,
+            0L,
             KeyEvent.ACTION_DOWN,
             KeyEvent.KEYCODE_C,
             0,
             KeyEvent.META_CTRL_ON or KeyEvent.META_SHIFT_ON,
-            0,
         )
 
         val stroke = AndroidShortcutKeyMapper.map(event)
@@ -29,23 +29,59 @@ class AndroidShortcutKeyMapperTest {
     }
 
     @Test
-    fun altGraphIsNotExpandedIntoCtrlAndAlt() {
+    fun mapsCtrlRightAltAsAltGraphWithoutLeakingCtrlOrAlt() {
         val modifiers = AndroidShortcutKeyMapper.mapModifiers(
-            KeyEvent.META_ALT_GRAPH_ON or KeyEvent.META_CTRL_ON or KeyEvent.META_ALT_ON,
+            KeyEvent.META_CTRL_ON or KeyEvent.META_ALT_RIGHT_ON,
         )
 
         assertEquals(setOf(ShortcutModifier.ALT_GRAPH), modifiers)
     }
 
     @Test
+    fun preservesOrdinaryCtrlAltChordWhenAltIsOnTheLeft() {
+        val modifiers = AndroidShortcutKeyMapper.mapModifiers(
+            KeyEvent.META_CTRL_ON or KeyEvent.META_ALT_LEFT_ON,
+        )
+
+        assertEquals(setOf(ShortcutModifier.CTRL, ShortcutModifier.ALT), modifiers)
+    }
+
+    @Test
+    fun doesNotGuessAltGraphWhenDeviceReportsOnlyCtrlAlt() {
+        val modifiers = AndroidShortcutKeyMapper.mapModifiers(
+            KeyEvent.META_CTRL_ON or KeyEvent.META_ALT_ON,
+        )
+
+        assertEquals(setOf(ShortcutModifier.CTRL, ShortcutModifier.ALT), modifiers)
+    }
+
+    @Test
     fun unsupportedKeysAndKeyUpEventsAreIgnored() {
         assertNull(AndroidShortcutKeyMapper.mapKeyCode(KeyEvent.KEYCODE_UNKNOWN))
-        assertNull(AndroidShortcutKeyMapper.map(
-            KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_C),
-        ))
-        assertNull(AndroidShortcutKeyMapper.map(
-            KeyEvent(0L, 0L, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_C, 1, KeyEvent.META_CTRL_ON),
-        ))
+        assertNull(
+            AndroidShortcutKeyMapper.map(
+                KeyEvent(
+                    0L,
+                    0L,
+                    KeyEvent.ACTION_UP,
+                    KeyEvent.KEYCODE_C,
+                    0,
+                    KeyEvent.META_CTRL_ON,
+                ),
+            ),
+        )
+        assertNull(
+            AndroidShortcutKeyMapper.map(
+                KeyEvent(
+                    0L,
+                    0L,
+                    KeyEvent.ACTION_DOWN,
+                    KeyEvent.KEYCODE_C,
+                    1,
+                    KeyEvent.META_CTRL_ON,
+                ),
+            ),
+        )
     }
 
     @Test

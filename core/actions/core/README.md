@@ -22,6 +22,7 @@ The :core:actions:core module is the framework-independent Kotlin/JVM domain and
 - Action Tree resolution with bounded worker count, failure isolation, deterministic ordering, visibility/enabled propagation, separator normalization, opt-in context-revision caching and provider-backed paginated DynamicGroups with recursion/node/page limits.
 - Host-neutral destination contracts, typed argument schemas/defaults, versioned DestinationRegistry, Activity/Fragment/View/Compose/Dialog/BottomSheet/External Host boundary, transactional ScreenNavigator back stack, single-top/single-instance policies, pop-to rollback, bounded stack and state restoration.
 - Renderer-neutral Material 3 semantic tokens for color roles, touch/layout geometry, typography, shapes, motion/reduced-motion, surface/component/action override precedence.
+- `ActionRuntime` composition root that owns the registries, dispatcher and tree resolver; serializes provider lifecycle against shutdown, clears provider-scoped ActionState on lease removal, exposes immutable action snapshots, and resolves trees from captured immutable registry snapshots.
 
 ## Runtime guarantees
 
@@ -34,7 +35,7 @@ The :core:actions:core module is the framework-independent Kotlin/JVM domain and
 
 ## Verification
 
-The module owns JVM unit tests for contracts, state isolation/stale revisions, duplicate and batch registration, replacement, stale handles, provider ownership, deterministic query ordering, concurrent registration, tree resolution/cache safety, execution lifecycle, cancellation, timeout, duplicate invocation policies and progress. Navigation hosts must treat rejected open/close operations as no-op and restore as an atomic replacement. Android/Compose Host adapters are separate modules and are not yet implemented. These tests are source coverage only until CI executes them. A module is not considered validated until its Gradle test task and dependent Android compilation have completed successfully.
+The module owns JVM unit tests for contracts, state isolation/stale revisions, duplicate and batch registration, replacement, stale handles, provider ownership, deterministic query ordering, concurrent registration, tree resolution/cache safety, execution lifecycle, cancellation, timeout, duplicate invocation policies and progress. Navigation hosts must treat rejected open/close operations as no-op and restore as an atomic replacement. Android/Compose Host adapters are separate modules and are not yet implemented. `ActionRuntime` is the Core service composition root only; it does not construct the new Editor Host, supply editor-session Context/Gateway implementations, or bind Compose pages. These tests are source coverage only until CI executes them. A module is not considered validated until its Gradle test task and dependent Android compilation have completed successfully.
 
 ## Action Tree resolution
 

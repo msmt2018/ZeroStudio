@@ -156,3 +156,25 @@ main 已将 Editor Core 从原先 27 个 Gradle project 物理收敛为 11 个�
 - Editor Core and Flow Event Validation #844：`in_progress`，head 为 `45553273682ff50803efd12446d24bc37d466adf`，不是当前文档更新后的 HEAD。
 - Build Android APK #3348：`cancelled`，head 为 `70fc326cedf5a270ef6112e5b4493fbe6f3c0adb`，不是当前文档更新后的 HEAD。
 - 因此文档更新后的最终 main HEAD 尚无可确认的 exact-head 全量构建/验证结果。不要把 #844 的运行中状态或其他 SHA 的结果标记为当前 HEAD 通过。
+
+
+## 10. Latest main status reconciliation — 2026-12-12
+
+The source inventory in this report was captured at `8a6ef752b95da1387a72390a54809f9dbc2ef4b5`. Current main HEAD has advanced to `5f7c27b1cac06b3b918391f276a6c170f7d429f4`; the ten commits between those SHAs changed documentation only, so the production source counts and module paths in Sections 2–4 remain the source baseline for this HEAD.
+
+### Flow Event / Editor adapter cross-check
+
+- `:flow-event:flow-event-core` remains at 43 production Kotlin files and 20 test Kotlin files.
+- The editor-domain adapter remains 3 production Kotlin files and 1 test Kotlin file inside `:editor-core:editor-runtime`; it is not a separate `:editor-core:editor-event` Gradle project.
+- `editor-runtime/build.gradle.kts` exports `:flow-event:flow-event-core`. The adapter source exists, but document/session producers are not wired.
+- The root `settings.gradle.kts` still has duplicate `:flow-event:flow-event-core` include entries.
+- Old EventBus modules and active dependencies remain; see `flow-event/audit/P0_EVENTBUS_AUDIT.md` for the detailed P0 dependency/call-site inventory.
+
+### Current exact-main Actions snapshot
+
+- Flow Event Core Verification #322: `failure`, head `5f7c27b1cac06b3b918391f276a6c170f7d429f4`; it failed at `:flow-event:flow-event-core:compileKotlin` with unresolved `onAwait` and duplicate `EventId` / `EventSequence` declarations; tests did not run.
+- Editor Core and Flow Event Validation #846: `failure`, head `5f7c27b1cac06b3b918391f276a6c170f7d429f4`; it failed at `:flow-event:flow-event-core:compileKotlin` due unresolved `onAwait` and duplicate `EventId` / `EventSequence` declarations. The workflow did not reach Editor Runtime's own compile/test tasks.
+- Build Android APK #3352: `in_progress`, head `5f7c27b1cac06b3b918391f276a6c170f7d429f4`.
+
+Both Core verification and Editor Core/Flow Event validation failed before tests/Editor Runtime compilation. The APK build remains in progress. Keep BUILD/UNIT_TEST/DEVICE/PERF unverified until the remaining exact-head runs finish and their job logs are inspected. Historical #308/#309 and #383/#3313/#398/#3342 statuses must not be reused as current-head evidence.
+

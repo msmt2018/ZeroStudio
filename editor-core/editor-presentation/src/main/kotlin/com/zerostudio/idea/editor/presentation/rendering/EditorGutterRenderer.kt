@@ -49,9 +49,7 @@ class EditorGutterRenderer {
         )
       }
 
-      line.gutterMarkers
-        .sortedByDescending(EditorGutterMarker::priority)
-        .forEachIndexed { index, marker ->
+      line.gutterMarkers.forEachIndexed { index, marker ->
           val radius = frame.gutterMarkerRadiusPx
           val center = Offset(
             x = frame.gutterHorizontalPaddingPx + radius + index * (radius * 2f + frame.gutterMarkerGapPx),

@@ -189,10 +189,24 @@ class ActionComponentCatalog private constructor(descriptors: Collection<ActionC
                         surfaces = setOf(ActionSurface.SELECTION_TOOLBAR),
                     ),
                     component(
+                        "action.navigation-bar", "ActionNavigationBar", ActionComponentCategory.NAVIGATION,
+                        "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionNavigationBar.kt",
+                        surfaces = setOf(ActionSurface.NAVIGATION),
+                        tests = listOf("src/androidTest/kotlin/com/zerostudio/idea/actions/compose/ActionNavigationBarTest.kt"),
+                        material = setOf("material3.navigation-bar"),
+                    ),
+                    component(
                         "action.navigation-rail", "ActionNavigationRail", ActionComponentCategory.NAVIGATION,
                         "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionNavigationRail.kt",
                         surfaces = setOf(ActionSurface.NAVIGATION),
                         material = setOf("material3.navigation-rail"),
+                    ),
+                    component(
+                        "action.navigation-drawer", "ActionNavigationDrawer", ActionComponentCategory.NAVIGATION,
+                        "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionNavigationDrawer.kt",
+                        surfaces = setOf(ActionSurface.NAVIGATION),
+                        tests = listOf("src/androidTest/kotlin/com/zerostudio/idea/actions/compose/ActionNavigationDrawerTest.kt"),
+                        material = setOf("material3.navigation-drawer"),
                     ),
                     component(
                         "action.command-palette", "ActionCommandPalette", ActionComponentCategory.COMMAND,
@@ -221,6 +235,18 @@ class ActionComponentCatalog private constructor(descriptors: Collection<ActionC
                         "action.bottom-sheet", "ActionBottomSheet", ActionComponentCategory.CONTAINMENT,
                         "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionBottomSheet.kt",
                         material = setOf("material3.bottom-sheet"),
+                    ),
+                    component(
+                        "action.progress-indicator", "ActionProgressIndicator", ActionComponentCategory.ACTIONS,
+                        "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionProgressIndicator.kt",
+                        tests = listOf("src/androidTest/kotlin/com/zerostudio/idea/actions/compose/ActionProgressIndicatorTest.kt"),
+                        material = setOf("material3.progress-indicator"),
+                    ),
+                    component(
+                        "action.tooltip", "ActionTooltip", ActionComponentCategory.CONTAINMENT,
+                        "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionTooltip.kt",
+                        tests = listOf("src/androidTest/kotlin/com/zerostudio/idea/actions/compose/ActionTooltipTest.kt"),
+                        material = setOf("material3.tooltip"),
                     ),
                 ),
             )

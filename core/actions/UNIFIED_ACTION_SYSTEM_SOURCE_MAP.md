@@ -57,7 +57,8 @@
 | .../model/ActionCapabilities.kt | 批量、撤销、进度、自动化、幂等性和前台能力声明 | 已实现 |
 | .../model/ActionParameterSchema.kt | 版本化参数字段、类型约束、默认值、未知参数策略与校验错误 | 已实现 |
 | .../model/ActionParameterSchemaTest.kt | 默认值、必填、类型、未知字段、重复字段和版本兼容测试 | 已创建；Core JVM CI #383 通过 |
-| .../context/ActionContext.kt | UI 无关上下文、选择快照与受控值类型 | 已实现 |
+| .../context/ActionContext.kt | UI 无关上下文、不可变文档元数据快照、版本绑定选择快照与受控值类型；选择偏移统一为 Long UTF-8 字节偏移，拒绝无文档/文档身份或版本不匹配/越界选择 | 已实现并补充测试 |
+| .../context/ActionContextTest.kt | 64-bit UTF-8 选择偏移、文档版本/长度约束、折叠选择和防御性快照测试 | 已创建；当前 HEAD CI 待验证 |
 | .../state/ActionState.kt | 可见、启用、选择、加载、进度与禁用原因 | 已实现 |
 | .../state/ActionStateSnapshot.kt | 版本化不可变状态快照与 Context 投影 | 已实现 |
 | .../state/ActionStateStore.kt | ActionId + ContextId 状态存储契约 | 已实现 |
@@ -101,18 +102,20 @@
 | .../execution/ActionExecutionPolicy.kt | Main/CPU/IO/继承/Serial/LimitedParallelism 调度与 DROP/JOIN/REPLACE/QUEUE/PARALLEL 策略 | 已实现 |
 | .../execution/ActionExecutionContext.kt | Handler 进度上报与协程取消检查 | 已实现 |
 | .../execution/ActionExecutionEvent.kt | 有界 SharedFlow 生命周期事件 | 已实现 |
-| .../execution/ActionDispatcher.kt | Schema 强制校验、执行前状态复核、任务调度、超时、异常/取消转换 | 已实现 |
+| .../execution/ActionDispatcher.kt | Schema 强制校验、执行前状态复核、任务调度、超时、异常/取消转换；Serial 与 QUEUE 使用独立有序锁约束 | 已实现 |
 | .../task/ActionTask.kt | StateFlow 任务状态、进度、await 与取消 | 已实现 |
 | .../task/ActionTaskOwner.kt | SupervisorJob owner 生命周期与取消传播 | 已实现 |
 | .../task/ActionTaskRegistry.kt | 并发去重、队列/替换准入、有限终态历史 | 已实现 |
 | .../provider/ActionProvider.kt | Feature Provider 契约 | 已实现 |
 | .../provider/ActionProviderRegistry.kt | Provider 批量注册、卸载与 generation handle | 已实现 |
+| .../runtime/ActionRuntime.kt | Core 运行时组合根；统一拥有 Action/Provider/State/Task/DynamicGroup/Shortcut Registry、Dispatcher 与 Tree Resolver；对外仅发布只读 StateFlow 快照，状态写入校验 Action 注册归属；生命周期串行化、provider lease 代际安全状态清理、规范 DynamicGroupContinuation 分页入口和幂等关闭 | 已实现；当前尚未由新 Editor Host 装配 |
 | .../feature/editor/EditorTextClipboardActionProvider.kt | Copy/Cut/Paste 定义、剪贴板/编辑器能力快照、Gateway 执行与会话校验 | Core Provider 源码已实现；仅在已废弃 editor/impl 历史 Runtime 中发现注册代码，不计为当前有效宿主接入 |
 | .../feature/editor/EditorTextClipboardActionProviderTest.kt | Clipboard Provider 定义、能力状态、无效会话、Action ID 与 Gateway 执行测试 | 已创建；#383 曾在旧提交通过，不能代表当前 main HEAD 验证 |
 
 | .../feature/editor/EditorSelectionActionProvider.kt | Select All/Clear Selection 生产 Provider；不可变能力快照、Context revision、宿主 Gateway、会话失效与取消语义 | 已实现；宿主接入待迁移 |
+| .../runtime/ActionRuntimeTest.kt | Runtime Provider 注册/lease 注销、状态清理、显式卸载、幂等关闭、关闭后拒绝注册、快捷键生命周期、未注册 Action 状态写入拒绝、ActionTree 快照解析，以及 stale Provider lease 不得清理新一代 Provider 状态的回归测试 | 已创建；当前 HEAD CI 待验 |
 | .../feature/editor/EditorSelectionActionProviderTest.kt | 稳定定义、空文档、全选状态、选择能力禁用、缺失会话、ID 校验与取消传播测试 | 已创建；#383 曾在旧提交通过；当前无有效 Editor Host 注册证据 |
-| .../execution/ActionDispatcherTest.kt | 成功/失败/取消/超时/去重/队列/进度、Schema defaults 与无 Schema 参数拒绝测试 | 已创建；Core JVM CI #383 通过 |
+| .../execution/ActionDispatcherTest.kt | 成功/失败/取消/超时/去重/队列/进度、Schema defaults、无 Schema 参数拒绝，以及 Serial + QUEUE 跨 Context 组合约束测试 | 已创建；当前 HEAD CI 待验证 |
 | .../provider/ActionProviderRegistryTest.kt | Provider 原子注册、所有权和卸载测试 | 已创建；Core JVM CI #383 通过 |
 
 上述“已实现”仅指源码已写入重构分支；测试、编译、依赖集成验证完成前，不标记为已验收。旧 Android Action API 仍在迁移阶段，不能视为已完成替换。
@@ -161,7 +164,9 @@ core/actions/compose/
     │       ├── ActionNavigationRail.kt
     │       ├── ActionCommandPalette.kt
     │       ├── ActionDialog.kt
-    │       └── ActionBottomSheet.kt
+    │       ├── ActionBottomSheet.kt
+    │       ├── ActionProgressIndicator.kt
+    │       └── ActionTooltip.kt
     │   ├── templates/menu/
     │   │   ├── ActionMenuTemplate.kt
     │   │   ├── StandardDropdownMenu.kt
@@ -177,6 +182,8 @@ core/actions/compose/
         ├── ActionDropdownMenuTest.kt
         ├── ActionMenuTemplateTest.kt
         ├── ActionIconContentRegistryTest.kt
+        ├── ActionProgressIndicatorTest.kt
+        ├── ActionTooltipTest.kt
         └── templates/panels/TaskProgressPanelTest.kt
         └── keyboard/
             ├── AndroidShortcutKeyMapperTest.kt
@@ -193,7 +200,7 @@ core/actions/compose/
 | `keyboard/AndroidShortcutKeyMapper.kt` | Android KeyEvent KeyDown 到 ShortcutStroke 的平台语义映射；AltGraph 归一化及已支持键集 | 已实现；mapper instrumentation source 已创建，CI 待验 |
 | `keyboard/ActionShortcutHandler.kt` | Compose Preview key capture、active scope + immutable snapshot resolution、sequence timeout、Deferred fallback、ActionId callback；不直接调用 Handler | 已实现；Host instrumentation source 已创建，CI 待验 |
 | `keyboard/ActionShortcutInvoker.kt` | 将 ActionId callback 通过 host-provided definition resolver 接入 ActionInvoker.invoke(..., SHORTCUT)；对 lookup miss 与 dispatch exception 显式回调 | 已实现；Editor Host composition root 尚需提供实际 Registry resolver/callback wiring |
-| `keyboard/AndroidShortcutKeyMapperTest.kt` | Android key mapping、modifier normalization、AltGraph、KeyUp/repeat event suppression 和 numpad Enter 测试 | 已创建；CI 待验 |
+| `keyboard/AndroidShortcutKeyMapperTest.kt` | Android key mapping、modifier normalization、Ctrl+RightAlt AltGraph 判定、普通 Ctrl+Alt 保留、KeyUp/repeat event suppression 和 numpad Enter 测试 | 已创建；当前 HEAD CI 待验 |
 | `keyboard/ActionShortcutHandlerTest.kt` | Compose focus host 对单键 dispatch 及 chord mismatch 时 Deferred fallback 的 instrumentation | 已创建；CI 待验 |
 | `ActionButton.kt` | FilledTonalButton 与 IconButton 的 Action 状态适配 | 已写入，待 UI 验证 |
 | `ActionListItem.kt` | 列表项可见/禁用/选中/加载/进度/辅助文本/徽标/语义 | 已写入，含 instrumentation tests |
@@ -212,11 +219,19 @@ core/actions/compose/
 | `ActionContextMenuTemplateTest.kt` | 上下文模板 ID、文件树目标过滤、dispatch/dismiss、slot 行为测试 | 测试源码已写入，待 CI 执行 |
 | `ActionSelectionToolbar.kt` | Selection surface 的工具栏适配 | 已写入，待 UI 验证 |
 | `DispatchedActionSelectionToolbar.kt` | 收集 Editor Runtime 的 `StateFlow<ActionTreeSnapshot?>`；将 Selection Toolbar 动作节点交给 Runtime `invoke` 边界，并向宿主返回 Started/Joined/Dropped/Replaced/Rejected 准入结果 | 已写入；待 Compose 编译和宿主集成验证 |
+| `ActionNavigationBar.kt` | Material3 Bottom Navigation；消费 NAVIGATION Surface、checked/visible/enabled 状态、祖先 Group/Submenu 禁用传播、badge 与宿主动作回调 | 已实现；instrumentation 源码已添加，待 CI 验证 |
 | `ActionNavigationRail.kt` | Navigation surface 的 Material3 Rail 适配 | 已写入，待 UI 验证 |
+| `ActionNavigationDrawer.kt` | Material3 Modal/Dismissible/Permanent Drawer；消费 NAVIGATION Surface、checked selection、可见/禁用状态、祖先组禁用传播、可滚动内容及宿主 hoist 的 DrawerState | 已实现；instrumentation 源码已添加，待 CI 验证 |
 | `ActionCommandPalette.kt` | context/tree/registry/provider revision 感知的多词搜索与限量结果 | 已写入，待 UI 验证 |
 | `ActionCommandPaletteTest.kt` | 多词匹配 title/keywords 并排除非匹配项 | 测试源码已修正；当前 HEAD 的 Actions Core Validation 尚未完成，待最终编译与执行结果 |
+| `ActionNavigationBarTest.kt` | Navigation Surface/visible 过滤、checked 语义、动作分派、祖先禁用阻断与 Submenu 展平 | 测试源码已创建；待 CI 编译与执行 |
+| `ActionNavigationDrawerTest.kt` | Permanent/Modal/Dismissible Drawer、导航 Surface/visible 过滤、checked 语义、点击分派、内容呈现和父组禁用传播 | 测试源码已创建；待 CI 编译与执行 |
 | `ActionDialog.kt` | Dialog 容器和 ConfirmationRequest 呈现 | 已写入，待 UI 验证 |
 | `ActionBottomSheet.kt` | 可 hoist SheetState 的 Material3 ModalBottomSheet 容器 | 已写入，待 UI 验证 |
+| `ActionProgressIndicator.kt` | Material3 determinate/indeterminate 进度呈现；校验有限 0..1 进度值，暴露进度范围、标签与状态语义，不接管任务生命周期 | 已实现；instrumentation 源码已添加，待 CI 验证 |
+| `ActionTooltip.kt` | Material3 PlainTooltip 包装；支持调用方 hoist TooltipState，默认状态限于当前 Composition | 已实现；长按交互 instrumentation 源码已添加，待 CI 验证 |
+| `ActionProgressIndicatorTest.kt` | 确定/不确定进度、百分比、说明文本及无障碍状态语义 | 已创建；待 CI 编译与执行 |
+| `ActionTooltipTest.kt` | 验证长按 Action 控件显示 Tooltip | 已创建；待 CI 编译与执行 |
 | `templates/panels/TaskProgressPanel.kt` | 基于 ActionTaskRegistry/StateFlow 的任务面板；支持 Owner 过滤、活动/终态排序、进度、协作取消、结果摘要和宿主详情 slot；任务生命周期仍由 ActionTaskOwner 管理 | 已实现；instrumentation 源码已添加，待 CI 验证 |
 | `templates/panels/TaskProgressPanelTest.kt` | 真实 Dispatcher 任务的空状态、Owner 隔离、终态过滤和用户取消测试 | 测试源码已写入，待 CI 执行 |
 | `ActionListItemTest.kt` | 点击、禁用、选中语义测试 | 已写入，待 instrumentation 执行 |
@@ -228,10 +243,10 @@ core/actions/compose/
 | 验证项 | 证据 | 结果 |
 |---|---|---|
 | Core JVM cleanTest/test/check | Actions Core Validation #383，merge commit `170c0cd5bfb203c3b1b6d94db58b1a1a4c43ebc2` | 通过 |
-| Compose Android 主源码/Android Test Kotlin 编译 | 同一工作流的 `Compile Material3 Compose renderer and instrumentation test sources` 步骤 | 失败：`TaskProgressPanelTest.kt` unresolved reference `assertDoesNotExist` |
-| 当前 main HEAD（本轮文档核对基线） | `d80f0665a9bdc7a1c943f2ee45b48199339d8085` | 后续文档提交触发的 #386/#387 被更新提交取消；最后一份完整结果仍为 #383，当前 HEAD 尚无成功验证结论 |
+| Compose Android 主源码/Android Test Kotlin 编译 | Actions Core Validation #531（commit `58d83a2`）`Compile Material3 Compose renderer and instrumentation test sources` 步骤 | Core JVM 与 Compose 主源码/AAR assemble 通过；Android Test Kotlin 编译失败：`ActionNavigationDrawerTest.kt`、`ActionTooltipTest.kt` 错误导入 `assertExists`。错误 import 已在后续 main 提交删除；NavigationBar 新增也待新 HEAD 验证 |
+| 当前 main HEAD（本轮开发基线） | `58d83a22194472a7f39c3aedcad33c6897d30e54`；其后已有 test-import 修复与 NavigationBar 提交 | #531 在该旧 HEAD 失败；修复及新增组件尚无新 HEAD 结果。APK Build #3636 另因 Sora `androidx.collection`/`R` 编译问题失败。最新提交验证待执行 |
 
-CI 详情：[Actions Core Validation #383](https://github.com/msmt2018/ZeroStudio/actions/runs/48932481565)；后续文档提交触发的验证 Run #386/#387 均因同一分支有更新提交而取消。因此 Core JVM 测试可记为 #383 通过；Compose 模块不得记为编译通过，instrumentation 也尚未执行。当前 HEAD 的验证结论待最新 Run。
+CI 详情：[Actions Core Validation #531](https://github.com/msmt2018/ZeroStudio/actions/runs/48970205448)；该 Run 的 Core JVM 通过，Compose instrumentation source compile 因两个错误 `assertExists` imports 失败，主 Compose Renderer/AAR assemble 已成功。两个 import 已删除，NavigationBar 已新增，但这些后续提交尚未由新 HEAD CI 验证。APK Build #3636 失败在独立的 `:editor-core:sora-editor:compileDebugKotlin`，错误涉及 `androidx.collection` 类型与 Sora `R` 资源符号，不是 Actions 编译错误。instrumentation tests 本身没有在该 workflow 执行。
 
 ## 2. 目标包结构
 
@@ -532,7 +547,7 @@ ActionTreeDefinition ----------> ActionTreeResolver
 |---|---|---|
 | `compose/src/main/.../catalog/MaterialComponentVersion.kt` | 严格 SemVer 与 Compose BOM 日历版本解析；记录 catalog API、Material3、Adaptive 与 Adaptive Navigation Suite 的独立依赖基线 | 已实现；版本边界测试源码已写入 |
 | `compose/src/main/.../catalog/MaterialComponentCatalog.kt` | Material3/Compose UI 控件族目录；按类别、API 名称、依赖 artifact、稳定性、版本门槛、目录状态和文档链接检索 | 已实现；Adaptive Layout 需要明确 Adaptive 版本；Navigation Suite 独立 artifact 当前无显式版本，标记 planned |
-| `compose/src/main/.../catalog/ActionComponentCatalog.kt` | 登记当前真实存在的 Action-aware Compose 组件、源码路径、测试路径、Surface 与 Material 组件映射 | 已实现；不保存 Composable、Handler 或生命周期对象 |
+| `compose/src/main/.../catalog/ActionComponentCatalog.kt` | 登记当前真实存在的 Action-aware Compose 组件、源码路径、测试路径、Surface 与 Material 组件映射 | 已实现；不保存 Composable、Handler 或生命周期对象 | 新增 Progress Indicator 与 Tooltip 的源码/测试登记。
 | `compose/src/androidTest/.../catalog/ComponentCatalogTest.kt` | SemVer/BOM 解析、目录唯一性、检索、依赖版本门槛、组件源码/测试映射与验证状态 | 测试源码已写入；CI 尚未验证 |
 | `compose/src/main/.../catalog/ActionTemplateDefinition.kt` | 模板 ID、参数类型约束、slot 基数、依赖、Surface、preset/fallback 与源码/测试验证契约 | 已实现；模板本身仍为 planned |
 | `compose/src/main/.../catalog/ActionTemplateCatalog.kt` | 34 项菜单/视图模板元数据的不可变索引与查询 | 已实现；34 项中 9 项为 IMPLEMENTED / TEST_SOURCE_PRESENT、25 项仍为 PLANNED；不代表 CI 已验证 |
@@ -572,7 +587,7 @@ ActionTreeDefinition ----------> ActionTreeResolver
 - `catalog/ActionTemplateCatalog.kt`：标准模板元数据索引，覆盖规范文档 §5 的 16 个菜单模板和 18 个视图模板，共 34 项；支持 ID、类别、Surface、状态、验证等级和文本/依赖检索。
 - `catalog/ActionTemplateCatalogTest.kt`：目录完整性、状态真实性、查询、重复 ID、不可变性、参数约束和验证证据测试源码。
 
-**状态边界：** 34 项目录中，9 个菜单模板（6 个 Dropdown 模板及 Editor/File Tree/Tab 三种上下文菜单）和 1 个视图模板（Task Progress Panel）已有正式入口，共 10 项标记为 `IMPLEMENTED` / `TEST_SOURCE_PRESENT`；其余 24 项仍为 `PLANNED`。`ActionMenuTemplate.kt` 提供共享渲染引擎，`ActionDropdownMenu.kt` 负责 Material3 组件呈现。Radio 已有独立模板入口并强制每个 ActionGroupId 恰好一个 checked 项；NestedMenu 已提供逐层 drill-down 导航、NodeId 路径、深度边界与 Back/Escape 返回；当前菜单呈现为一层面板并通过 Back row 恢复上级，而非同时弹出多个浮层。Core 已建立平台无关的 Shortcut/ShortcutScope 数据契约，并由 ActionDefinition 暴露有序快捷键备选项；IconText 显示优先级最高的快捷键。快捷键注册与冲突报告已由 ShortcutRegistry/ShortcutConflict 实现。本轮新增 compose/keyboard/AndroidShortcutKeyMapper.kt（Android KeyEvent 到平台无关 ShortcutStroke 的规范化映射，覆盖字母/数字/F1-F12/常见控制键及 AltGraph 归一化；过滤 KeyUp 与硬件长按 repeat events）、ActionShortcutHandler.kt（Compose Preview Key Event 捕获、作用域/快照 revision 失效、1–4 stroke 前缀匹配、可配置超时/Deferred fallback、失配时提交 fallback 并将当前 stroke 重新按 root binding 解析，向宿主发出 ActionId 而不直接调用业务 Handler）及 AndroidShortcutKeyMapperTest.kt（映射/修饰键/AltGraph/KeyUp/数字键盘 Enter instrumentation 测试源码）。该宿主层仅完成事件解析与 callback 发出；ActionId 到 ActionDispatcher/ActionInvoker 的 Editor Host composition root 绑定、焦点/生命周期实机验证尚未完成，不能标记快捷键功能验收。Gallery、Drawer、独立 Shortcut/Tooltip/Progress 控件与完整无障碍/窗口矩阵仍未完成。目录不会实例化 Composable，不保存业务 Handler、回调或生命周期对象，也不会把依赖条目标记为已实现。
+**状态边界：** 34 项目录中，9 个菜单模板（6 个 Dropdown 模板及 Editor/File Tree/Tab 三种上下文菜单）和 1 个视图模板（Task Progress Panel）已有正式入口，共 10 项标记为 `IMPLEMENTED` / `TEST_SOURCE_PRESENT`；其余 24 项仍为 `PLANNED`。`ActionMenuTemplate.kt` 提供共享渲染引擎，`ActionDropdownMenu.kt` 负责 Material3 组件呈现。Radio 已有独立模板入口并强制每个 ActionGroupId 恰好一个 checked 项；NestedMenu 已提供逐层 drill-down 导航、NodeId 路径、深度边界与 Back/Escape 返回；当前菜单呈现为一层面板并通过 Back row 恢复上级，而非同时弹出多个浮层。Core 已建立平台无关的 Shortcut/ShortcutScope 数据契约，并由 ActionDefinition 暴露有序快捷键备选项；IconText 显示优先级最高的快捷键。快捷键注册与冲突报告已由 ShortcutRegistry/ShortcutConflict 实现。本轮新增 compose/keyboard/AndroidShortcutKeyMapper.kt（Android KeyEvent 到平台无关 ShortcutStroke 的规范化映射，覆盖字母/数字/F1-F12/常见控制键及 AltGraph 归一化；过滤 KeyUp 与硬件长按 repeat events）、ActionShortcutHandler.kt（Compose Preview Key Event 捕获、作用域/快照 revision 失效、1–4 stroke 前缀匹配、可配置超时/Deferred fallback、失配时提交 fallback 并将当前 stroke 重新按 root binding 解析，向宿主发出 ActionId 而不直接调用业务 Handler）及 AndroidShortcutKeyMapperTest.kt（映射/修饰键/AltGraph/KeyUp/数字键盘 Enter instrumentation 测试源码）。该宿主层仅完成事件解析与 callback 发出；ActionId 到 ActionDispatcher/ActionInvoker 的 Editor Host composition root 绑定、焦点/生命周期实机验证尚未完成，不能标记快捷键功能验收。Gallery、独立 Shortcut 控件与完整无障碍/窗口矩阵仍未完成；Action Navigation Drawer、Tooltip 与 Progress Indicator 已有正式组件入口，仍待 CI/设备验证。目录不会实例化 Composable，不保存业务 Handler、回调或生命周期对象，也不会把依赖条目标记为已实现。
 
 ### 8.2 构建基线修复
 
@@ -609,3 +624,95 @@ ActionTreeDefinition ----------> ActionTreeResolver
 - 新增公开依赖：`api(projects.core.actions.core)`、`api(projects.core.actions.compose)`；确保聚合模块消费者可访问平台无关 Action contracts 与 Compose Material3 Renderer API。
 - 旧 Navigation Fragment/UI、Sora、Android UI 依赖尚未删除；在旧 Actions 调用方直接迁移并通过回归前，贸然移除会破坏当前调用图。此处是增量接线，不是 Legacy Retirement 完成。
 - 验证以本次代码提交触发的 Actions Core Validation 与 Android build run 为准；提交刚完成时 CI 尚未取得结论。
+
+
+### 1.3.2 Core Runtime composition root（main，2026-12-12）
+
+- 新增 `core/actions/core/.../runtime/ActionRuntime.kt`，将已有 ActionRegistry、ProviderRegistry、ActionStateStore、TaskRegistry、Dispatcher、DynamicGroupRegistry、ShortcutRegistry 与 ActionTreeResolver 装配为单一 Kotlin/JVM 生命周期对象。
+- Runtime 由宿主注入 `ActionExecutionDispatchers`；不创建 Android/Compose 对象，也不持有 Activity/Fragment/View。任务 Owner 仍由 Application/Project/Editor/Screen 宿主按生命周期创建和关闭。
+- Provider 注册/卸载与 Runtime close 串行化；注册 lease 关闭会同步清理该 Provider 的 ActionState；卸载 Provider 时取消其任务并清理状态。Runtime 对外只暴露 ActionRegistry 不可变 StateFlow 快照，不暴露可绕过 Runtime 生命周期的 Registry 写入口。
+- Tree resolve / next-page resolve 在 Runtime 生命周期锁内捕获不可变 ActionRegistry 与 DynamicGroupRegistry 快照，再在锁外执行 suspend 解析；已开始解析允许按已捕获快照完成，关闭后禁止新注册和新解析。
+- Runtime close 幂等，按 Provider → DynamicGroup → Shortcut → State → Resolver Cache → Action Registry 顺序释放。
+- 新增 `ActionRuntimeTest.kt`，覆盖 Provider 注册/lease 注销、状态清理、显式 Provider 卸载、幂等关闭、关闭后拒绝注册和 ActionTree 解析。
+- 边界：这只是 Actions Core 的正式组合根，不等于 `:editor-core:editor-core` 已建立 EditorRuntime/ModuleGraph，也不等于 Editor Clipboard/Selection Gateway 已连接真实编辑器文档与系统剪贴板。Phase 8 的新 Editor Host 装配和 Compose 页面接入仍未完成。
+
+
+### 1.3.3 Runtime API ownership hardening（main，2026-12-12）
+
+- `ActionRuntime` 不再公开可直接写入的 `ActionStateStore`、`ActionTaskRegistry`、`ActionTreeResolver` 或 `ActionRegistry` 实例；对宿主公开 `actionSnapshots`、`actionStateSnapshots`、`taskSnapshots` 等只读 StateFlow/快照视图，Action Dispatcher 仍作为唯一执行入口公开。
+- 新增 `publishActionState(actionId, contextId, state)`，在 Runtime 生命周期锁内校验 Action 仍注册后才允许写入；`actionState(...)` 提供只读单项查询。Provider lease 注销仍清除该 Provider 所有 ActionState。
+- Shortcut 快照读取与注册统一受 Runtime 生命周期保护；关闭后不再允许新快捷键注册或读取 Runtime 快捷键快照。
+- Provider registration lease 的 close 采用 `try/finally`，确保底层注销异常时仍执行 Runtime 侧状态清理。
+- Runtime 测试增加快捷键注册/注销生命周期和未注册 Action 状态发布拒绝用例。当前 CI 尚未验收。
+
+
+### 1.4.1 Compose UI test runtime dependency correction（main，2026-12-12）
+
+- `:core:actions:compose` 的 instrumentation 测试源码直接使用 `SemanticsNodeInteraction` 的断言扩展；仅声明 `ui-test-junit4` 在当前 Compose BOM 依赖解析下没有把 UI test API 提供给该 source set。
+- Version Catalog 新增 `libs.androidx.compose.ui.test`（`androidx.compose.ui:ui-test`），Compose 模块显式声明 `androidTestImplementation(libs.androidx.compose.ui.test)`，并保留 `ui-test-junit4` 的 JUnit4 Rule 集成。
+- `AndroidShortcutKeyMapperTest.kt` 改用 Android `KeyEvent(long, long, int, int, int, int)` 构造器，明确提供 downTime/eventTime，避免 Int/Long 参数错配。
+- 当前 Actions Core Validation #467（Run ID `48954201519`）在 Core JVM 步骤通过后，Compose instrumentation Kotlin 编译失败；日志还发现上述 UI test API 缺失和 KeyEvent 构造参数类型错误。修复已提交，但本轮修复后的 CI 尚待执行，不能标记 Compose Android Test 编译通过。
+
+
+### 1.4.2 Compose instrumentation assertion correction（main，2026-12-12）
+
+- Actions Core Validation #481（Run ID `48956265757`）的 Core JVM verification 成功；Compose instrumentation source compile 仍失败，剩余明确错误为 `assertDoesNotExist` unresolved。此前新增 `androidx.compose.ui:ui-test` 依赖并不能消除该符号错误，因此不再把问题归因为单纯缺少依赖。
+- 已将三个 Actions Compose instrumentation 测试中的不存在节点断言改为直接检查语义节点集合是否为空：`onAllNodesWithText(...).fetchSemanticsNodes().isEmpty()`，避免依赖当前构建环境无法解析的 `assertDoesNotExist` 扩展。
+- 修改文件：
+  - `compose/src/androidTest/.../ActionContextMenuTemplateTest.kt`
+  - `compose/src/androidTest/.../ActionMenuTemplateTest.kt`
+  - `compose/src/androidTest/.../templates/panels/TaskProgressPanelTest.kt`
+- 同时保留前一轮 `AndroidShortcutKeyMapperTest.kt` 的六参数 `KeyEvent` 构造器修复，以及 `:core:actions:compose` 显式 `ui-test` API 依赖。没有更改生产 Action/Shortcut 语义。
+- 最新修正已提交到 `main`，提交：`e186c9b`、`ef3bef9`、`9c6bd53`、`222b03a`、`a059d54`、`d60dde0`。前 3 个提交的替换表达式曾产生错误调用拼接，随后 3 个提交已逐文件修正；当前三个文件已复核，不含 `composeRuleassertTrue` 或 `assertDoesNotExist` 残留。
+- 修复后完整 Compose Kotlin 编译仍待新 HEAD CI 结果；Core JVM 成功不等于 Compose 编译、instrumentation 执行或 APK 构建成功。Phase 7 继续保持未验收。
+
+
+### 1.4.3 Compose UI test assertion API alignment（main，2026-12-12）
+
+- Actions Core Validation #487（Run ID `48957491973`）的 Core JVM verification 成功；Compose instrumentation Kotlin 编译仍失败，日志明确指出三个测试文件中的 `assertExists` unresolved。此前仅替换 `assertDoesNotExist` 不足以通过当前依赖版本的编译。
+- 对照 AndroidX 当前 `androidx.compose.ui:ui-test` API reference，`assertCountEquals(expectedSize)` 是公开的 `SemanticsNodeInteractionCollection` 断言；当前 API reference 未列出 `assertExists`。测试源码已统一改为通过 `onAllNodesWithText(text).assertCountEquals(1)` 验证节点存在，通过语义节点集合为空验证节点不存在。
+- 三个测试文件均新增局部 `assertTextExists` helper，并删除 `assertExists` import；原有语义属性、交互点击和 Dispatcher 行为断言保持不变：
+  - `ActionContextMenuTemplateTest.kt`
+  - `ActionMenuTemplateTest.kt`
+  - `TaskProgressPanelTest.kt`
+- 修正提交：`74ca8c2`。复核三个文件均不再包含 `assertExists`、`assertDoesNotExist` 或先前误拼接的 `composeRuleassertTrue`。
+- 该提交尚无对应 Actions Core Validation 完成结果。Core JVM #487 通过不代表 Compose instrumentation source compile 已通过；Phase 7 继续未验收。
+- API 依据：[AndroidX Compose UI test package reference](https://developer.android.com/reference/kotlin/androidx/compose/ui/test/package-summary)。
+
+
+
+### 1.4.4 Compose test API 根因最终校正（main，2026-12-12）
+
+- 对照 AndroidX `SemanticsNodeInteraction` class API reference 后，确认 `assertExists()` 与 `assertDoesNotExist()` 是 `SemanticsNodeInteraction` 的公开成员方法，不是可导入的顶层扩展函数。#487 的实际编译错误来自三个测试文件中错误的 `import androidx.compose.ui.test.assertExists`，而非 Compose UI Test artifact 缺失。
+- 已从三个测试文件移除错误的成员方法 import，恢复直接成员调用 `.assertExists()`；移除临时 `assertTextExists` / `assertCountEquals` helper，避免对原有语义断言增加“必须恰好一个匹配节点”的额外约束。不存在节点检查保留语义节点集合为空的实现。
+- 修改文件：`ActionContextMenuTemplateTest.kt`、`ActionMenuTemplateTest.kt`、`TaskProgressPanelTest.kt`。复核结果：无 `assertExists` / `assertDoesNotExist` 错误 import、无临时 helper；三个文件共恢复 34 处直接 `assertExists()` 成员调用。
+- 对应修正提交：`92abe45`、`f7f2241`、`85601b9`。最新 main HEAD 的 Actions Core Validation 仍需重新核验；在最新 HEAD CI 完成前，Compose source compile 与 Phase 7 均不验收。
+- API 依据：[AndroidX SemanticsNodeInteraction API](https://developer.android.com/reference/kotlin/androidx/compose/ui/test/SemanticsNodeInteraction)。
+
+
+
+### 1.3.4 ActionTaskRegistry active-count accounting（main，2026-12-12）
+
+- 将 `ActionTaskRegistry.activeCount` 从每次遍历所有 active key 的 `sumOf` 改为锁内维护的 `activeTaskCount`，查询为 O(1)，准入容量检查也不再扫描所有 action/context/owner bucket。
+- 普通准入在锁内将计数增加 1；REPLACE 准入以被替换任务数量计算净活动数，并在原子替换 active bucket 后写入新计数；finish 仅当对应 taskId 确实从当前 bucket 移除时扣减，避免旧 REPLACE 任务延迟结束时误减新任务的计数。
+- 新增 `ActionTaskRegistryTest.replacementKeepsActiveCountConsistentWhenSupersededTasksFinishLater`，覆盖两个旧任务被替换、旧任务随后结束、新任务仍保持 active、最终归零的完整序列。
+- 修改文件：生产源码 `ActionTaskRegistry.kt`；测试源码 `ActionTaskRegistryTest.kt`。提交：`ea304fa`、`ef22c6a`。
+- 这是 Core Runtime 内部计数复杂度与替换生命周期一致性修复，不改变公开 ActionConcurrencyPolicy 行为。当前新提交 CI 尚待完成；不得提前标记为验证通过。
+
+
+### 1.3.5 ActionDispatcher independent Serial/QUEUE lanes（main，2026-12-12）
+
+- 修复 ActionDispatcher 将 ActionExecutionPolicy.Serial(key) 与 ActionConcurrencyPolicy.QUEUE 拼接为单一复合 lane 的缺陷。复合键会导致相同 Serial key 下不同 Action Context 的任务获得不同 Mutex，从而绕过本应跨 Context 生效的串行约束。
+- 现在使用两组独立的有界 Mutex stripe：Serial lane 由 Serial.key 决定；Queue lane 由 ActionExecutionKey(actionId, contextId, ownerId) 决定。任务始终按 Serial → Queue → LimitedParallelism permit 的固定顺序获取约束，避免锁顺序反转。
+- 新增 ActionDispatcherTest.serialAndQueuePoliciesRemainIndependentAcrossContexts：第一个任务持有共享 Serial lane 时，第二个不同 Context 的任务即使使用 QUEUE，也必须保持 QUEUED，直到第一个任务释放。
+- 修改文件：生产源码 ActionDispatcher.kt；测试源码 ActionDispatcherTest.kt。提交：1349f27、10737ad。
+- 此修复保留各策略原有身份范围：Serial 跨 Action/Context 共享 key；QUEUE 仅按 Action/Context/Owner 排队。当前 HEAD CI 尚待验证。
+
+
+### 1.4.1 Phase 7 — Progress 与 Tooltip 独立控件（main，2026-12-12）
+
+- 新增 `ActionProgressIndicator`：支持 indeterminate 与 determinate 两种状态；对进度值进行有限性及 0..1 范围校验；提供标签、辅助说明、百分比展示与 ProgressBarRangeInfo/stateDescription 无障碍语义。组件只渲染输入快照，不拥有任务或取消生命周期。
+- 新增 `ActionTooltip`：基于 Material3 `TooltipBox`/`PlainTooltip`，支持调用方提供 TooltipState 协调键盘/宿主状态；默认 TooltipState 为 Composition-scoped。
+- 新增对应 Android instrumentation tests，并将两项组件及其测试路径登记进 `ActionComponentCatalog.standard()`。
+- 修改/新增：`ActionProgressIndicator.kt`、`ActionTooltip.kt`、两个组件测试、`ActionComponentCatalog.kt`、`ComponentCatalogTest.kt`。
+- 本轮组件源码与测试已提交；最新 Actions Core Validation #504 只验证此前 HEAD，尚不包含本轮新增文件。当前 HEAD 必须等待后续 CI。

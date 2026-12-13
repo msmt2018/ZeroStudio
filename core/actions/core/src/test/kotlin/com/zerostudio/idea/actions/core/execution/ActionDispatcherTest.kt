@@ -447,6 +447,56 @@ class ActionDispatcherTest {
   }
 
   @Test
+  fun serialAndQueuePoliciesRemainIndependentAcrossContexts() = runBlocking {
+    val firstStarted = CompletableDeferred<Unit>()
+    val secondStarted = CompletableDeferred<Unit>()
+    val releaseFirst = CompletableDeferred<Unit>()
+    val owner = owner("owner.serial-queue")
+    val actionDispatcher = dispatcher(handler(
+      executeBlock = { request, _ ->
+        when (request.taskId.value) {
+          "task.serial-queue.first" -> {
+            firstStarted.complete(Unit)
+            releaseFirst.await()
+          }
+          "task.serial-queue.second" -> secondStarted.complete(Unit)
+        }
+        ActionResult.Success()
+      },
+    ))
+    val serialPolicy = ActionExecutionPolicy.Serial("workspace.mutations")
+    val first = (actionDispatcher.dispatch(
+      request("task.serial-queue.first"),
+      owner,
+      policy = serialPolicy,
+      concurrency = ActionConcurrencyPolicy.QUEUE,
+    ) as ActionDispatchResult.Started).task
+    firstStarted.await()
+
+    val secondContext = ActionContext(
+      id = ActionContextId("editor.session.other"),
+      revision = ActionRevision(1L),
+      editorSessionId = "editor.session.other",
+    )
+    val second = (actionDispatcher.dispatch(
+      request("task.serial-queue.second").copy(context = secondContext),
+      owner,
+      policy = serialPolicy,
+      concurrency = ActionConcurrencyPolicy.QUEUE,
+    ) as ActionDispatchResult.Started).task
+
+    delay(20)
+    assertFalse("A shared Serial key must serialize work across contexts", secondStarted.isCompleted)
+    assertEquals(ActionTaskStatus.QUEUED, second.state.value.status)
+
+    releaseFirst.complete(Unit)
+    assertEquals(ActionResult.Success(), first.await())
+    assertEquals(ActionResult.Success(), second.await())
+    assertTrue(secondStarted.isCompleted)
+    owner.close()
+  }
+
+  @Test
   fun limitedParallelismNeverExceedsConfiguredConcurrentExecutionCount() = runBlocking {
     val running = AtomicInteger()
     val peak = AtomicInteger()

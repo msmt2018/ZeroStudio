@@ -1,6 +1,6 @@
-# editor-event
+# editor-event (component of editor-runtime)
 
-Editor-domain event payloads and scope conventions built on the shared `:flow-event:flow-event-core` runtime.
+Editor-domain event payloads and scope conventions implemented inside `:editor-core:editor-runtime`, built on the shared `:flow-event:flow-event-core` runtime. There is no standalone `:editor-core:editor-event` Gradle project.
 
 ## Ownership
 
@@ -26,7 +26,10 @@ Run the repository-configured tasks:
 
 ```shell
 ./gradlew :flow-event:flow-event-core:test :flow-event:flow-event-core:check
-./gradlew :editor-core:editor-event:testDebugUnitTest :editor-core:editor-event:compileDebugKotlin
+./gradlew :editor-core:editor-runtime:compileDebugKotlin :editor-core:editor-runtime:testDebugUnitTest
 ```
 
 These commands are verification instructions, not evidence that they have run.
+
+
+Current source location: `editor-core/editor-runtime/src/main/kotlin/com/zerostudio/idea/editorcore/event/`. Source presence is verified; producer wiring and exact-head build/test remain unverified.

@@ -1,6 +1,7 @@
 package com.zerostudio.idea.editor.api.layout
 
 import com.zerostudio.idea.editor.api.document.DocumentSnapshot
+import com.zerostudio.idea.editor.api.model.DocumentId
 import com.zerostudio.idea.editor.api.model.TextOffset
 import com.zerostudio.idea.editor.api.model.TextRange
 
@@ -33,6 +34,22 @@ data class TextRunLayout(
   val styleId: String? = null,
 )
 
+/**
+ * One grapheme-boundary caret location in a visual row.
+ *
+ * The same logical byte offset may have two x positions at a BiDi boundary;
+ * [affinity] preserves which adjacent logical side produced the visual caret.
+ */
+data class TextCaretStopLayout(
+  val offset: TextOffset,
+  val xPx: Float,
+  val affinity: HitTestAffinity,
+) {
+  init {
+    require(xPx.isFinite())
+  }
+}
+
 data class VisualLineLayout(
   val logicalLine: Long,
   val fragmentIndex: Int,
@@ -42,6 +59,7 @@ data class VisualLineLayout(
   val baselinePx: Float,
   val runs: List<TextRunLayout> = emptyList(),
   val isFoldPlaceholder: Boolean = false,
+  val caretStops: List<TextCaretStopLayout> = emptyList(),
 )
 
 data class EditorLayoutSnapshot(
@@ -52,6 +70,8 @@ data class EditorLayoutSnapshot(
   val contentHeightPx: Float,
   val hasMoreAbove: Boolean,
   val hasMoreBelow: Boolean,
+  /** Identity of the document whose snapshot produced this layout; null only for legacy/manual layouts. */
+  val documentId: DocumentId? = null,
 )
 
 data class EditorHitTestResult(
