@@ -47,6 +47,7 @@ class EditorDocumentRenderBindingTest {
     val requests = mutableListOf<Long>()
     val pipeline = EditorRenderFramePipeline(requestFrame = { generation -> requests.add(generation) })
     val session = pipeline.attach(document.id)
+    renderInitialFrame(pipeline, session)
     requests.clear()
     val binding = EditorDocumentRenderBinding.bind(document.editorDocument, pipeline, session)
 
@@ -65,6 +66,7 @@ class EditorDocumentRenderBindingTest {
     val requests = mutableListOf<Long>()
     val pipeline = EditorRenderFramePipeline(requestFrame = { generation -> requests.add(generation) })
     val session = pipeline.attach(document.id)
+    renderInitialFrame(pipeline, session)
     requests.clear()
     document.afterVersionRead = { document.emit(2L) }
 
@@ -82,6 +84,7 @@ class EditorDocumentRenderBindingTest {
     val failures = mutableListOf<Exception>()
     val pipeline = EditorRenderFramePipeline(requestFrame = { generation -> requests.add(generation) })
     val session = pipeline.attach(document.id)
+    renderInitialFrame(pipeline, session)
     requests.clear()
     val binding = EditorDocumentRenderBinding.bind(
       document.editorDocument,
@@ -109,6 +112,7 @@ class EditorDocumentRenderBindingTest {
       requestFrame = { generation -> requests.add(generation) },
     )
     val session = pipeline.attach(document.id)
+    renderInitialFrame(pipeline, session)
     requests.clear()
     val coordinator = EditorViewportLayoutCoordinator(
       documentId = document.id,
