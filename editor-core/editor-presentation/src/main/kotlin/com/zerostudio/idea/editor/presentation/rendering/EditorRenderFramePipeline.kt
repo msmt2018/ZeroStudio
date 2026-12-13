@@ -21,23 +21,24 @@ class EditorRenderFramePipeline(
   private val frameStore: EditorRenderFrameStore = EditorRenderFrameStore(),
   private val frameBudget: EditorFrameWorkBudget = EditorFrameWorkBudget(),
 ) {
+  private val sessionLock = Any()
   private val scheduler = EditorDrawScheduler(maxDirtyRectangles, requestFrame)
 
   /** Attaches a document, drops pending work from the previous session and requests its first frame. */
-  fun attach(documentId: DocumentId): EditorRenderSession {
+  fun attach(documentId: DocumentId): EditorRenderSession = synchronized(sessionLock) {
     scheduler.cancelPending()
-    val session = frameStore.attach(documentId)
-    scheduler.invalidate()
-    return session
+    frameStore.attach(documentId).also {
+      scheduler.invalidate()
+    }
   }
 
   /** Adds a dirty region or escalates to a full-frame invalidation when [region] is null. */
   fun invalidate(
     session: EditorRenderSession,
     region: EditorDirtyRegion? = null,
-  ): Long {
+  ): Long = synchronized(sessionLock) {
     check(frameStore.isCurrentSession(session)) { "Cannot invalidate a detached or replaced render session" }
-    return scheduler.invalidate(region)
+    scheduler.invalidate(region)
   }
 
   /**
@@ -57,8 +58,10 @@ class EditorRenderFramePipeline(
       budget: EditorFrameWorkBudget,
     ) -> EditorDrawFrame?,
   ): Outcome? {
-    if (!frameStore.isCurrentSession(session)) return null
-    val invalidation = scheduler.consumePendingInvalidation() ?: return null
+    val invalidation = synchronized(sessionLock) {
+      if (!frameStore.isCurrentSession(session)) return null
+      scheduler.consumePendingInvalidation() ?: return null
+    }
 
     frameBudget.beginFrame()
     var candidate: EditorDrawFrame? = null
@@ -83,7 +86,11 @@ class EditorRenderFramePipeline(
       published = frameStore.publish(session, candidate)
     }
 
-    if (deferred) scheduler.invalidate()
+    if (deferred) {
+      synchronized(sessionLock) {
+        if (frameStore.isCurrentSession(session)) scheduler.invalidate()
+      }
+    }
     failure?.let { throw it }
 
     return Outcome(
@@ -98,10 +105,10 @@ class EditorRenderFramePipeline(
     frameStore.snapshot(session)
 
   /** Detaches only the exact active session and cancels any pending invalidation. */
-  fun detach(session: EditorRenderSession): Boolean {
-    if (!frameStore.detach(session)) return false
+  fun detach(session: EditorRenderSession): Boolean = synchronized(sessionLock) {
+    if (!frameStore.detach(session)) return@synchronized false
     scheduler.cancelPending()
-    return true
+    true
   }
 
   data class Outcome(
