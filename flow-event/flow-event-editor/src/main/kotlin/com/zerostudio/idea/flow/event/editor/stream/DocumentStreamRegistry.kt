@@ -16,6 +16,31 @@ public class DocumentStreamRegistry {
     }
   }
 
+  /**
+   * Replaces a stream after the runtime owner has retired its old collector/subscription jobs.
+   * A new stream generation is required; an old generation is never reopened in place.
+   */
+  public suspend fun replace(
+    documentId: DocumentId,
+    replacement: DocumentChangeStream,
+    policy: DocumentStreamClosePolicy,
+    onRetiring: suspend (DocumentChangeStream) -> Unit,
+  ): Boolean {
+    require(replacement.documentId == documentId)
+    check(replacement.state.value.lifecycle == DocumentStreamLifecycle.OPEN)
+    val current = streams[documentId]
+    if (current == null) {
+      return streams.putIfAbsent(documentId, replacement) == null
+    }
+    require(replacement.streamGeneration > current.streamGeneration) {
+      "A replacement stream must use a strictly newer generation"
+    }
+    onRetiring(current)
+    if (!current.close(policy)) return false
+    if (streams.replace(documentId, current, replacement)) return true
+    return streams.putIfAbsent(documentId, replacement) == null
+  }
+
   public fun get(documentId: DocumentId): DocumentChangeStream? = streams[documentId]
 
   public suspend fun close(
