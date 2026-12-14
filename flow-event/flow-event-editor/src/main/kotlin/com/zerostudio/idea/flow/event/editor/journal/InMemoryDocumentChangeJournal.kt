@@ -136,6 +136,21 @@ public class InMemoryDocumentChangeJournal(
     )
   }
 
+  override suspend fun cursorAt(
+    revision: DocumentRevision,
+    sequence: DocumentSequence,
+  ): JournalCursor? = mutex.withLock {
+    when {
+      revision == removedThroughRevision && sequence == removedThroughSequence -> removedThrough
+      removedThrough == JournalCursor.Initial &&
+        revision == initialRevision && sequence == initialSequence -> JournalCursor.Initial
+      else ->
+        entries.firstOrNull {
+          it.change.afterRevision == revision && it.change.sequence == sequence
+        }?.cursor
+    }
+  }
+
   override suspend fun createCheckpoint(checkpoint: JournalCheckpoint): Boolean = mutex.withLock {
     if (closed) return@withLock false
     val descriptor = checkpoint.snapshot
