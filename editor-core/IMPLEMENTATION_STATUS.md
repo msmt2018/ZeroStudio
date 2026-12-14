@@ -199,3 +199,5 @@ Added JVM test sources:
 - Extended `PagePrefetchPolicyTest.kt` with the hard-cap regression.
 
 Status: SOURCE / TEST SOURCE. No exact-head Gradle compile or unit-test pass is asserted. Real Compose viewport callback/PDE attach lifecycle wiring, legacy fragment-server/cache consolidation, integration, device and 100 MiB performance evidence remain open.
+
+Demand replacement race hardening: `PagePrefetchDemandController` now cancels the previous job synchronously before starting the replacement lazy job and joins the prior job before executing. Added a rapid-submit regression test. Isolated Kotlin compiler/runtime checks of the byte-budget and controller logic passed using the local Kotlin compiler and coroutines runtime; this is not a Gradle module build or JUnit execution and does not raise BUILD / UNIT_TEST status.
