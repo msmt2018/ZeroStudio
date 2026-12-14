@@ -502,11 +502,11 @@ util/
 
 ### 7.2 flow-event-contracts
 
-Gradle project: \`:flow-event:flow-event-contracts\`; package root: \`com.zerostudio.idea.flow.event.contracts\`.
+Gradle project: `:flow-event:flow-event-contracts`; package root: `com.zerostudio.idea.flow.event.contracts`.
 
 Contracts defines stable typed domain vocabulary for the fixed 18 business domains. It depends on Core only; it does not execute commands, own subscriptions, implement Android adapters, persist events or replace repositories.
 
-The current main source tree contains 18 domain aggregate files, \`common/Identifiers.kt\` and \`DomainTopicSubscriptionTest.kt\`. Existing source presence is not proof of full domain integration or exact-head acceptance.
+The current main source tree contains 18 domain aggregate files, `common/Identifiers.kt` and `DomainTopicSubscriptionTest.kt`. Existing source presence is not proof of full domain integration or exact-head acceptance.
 
 Normative documents are now separated:
 
