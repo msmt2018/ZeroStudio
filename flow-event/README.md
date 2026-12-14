@@ -179,3 +179,12 @@ The [development plan](./DEVELOPMENT_PLAN.md#15-八模块独立源码地图与�
 ## Scope release benchmark
 
 The Benchmark module contains `ScopeReleaseEventBusBenchmark`, a JMH SampleTime measurement of `releaseScope(targetScope)` with 1/8/32/128 unrelated retained scopes and 1/4/16 target sequence keys. Fixture creation is excluded from the measured method. Raw JMH output is still required; the source addition is not evidence of a performance gain.
+
+
+## Editor module implementation boundary (2026-12-15)
+
+The Editor module is the ordered document-change protocol, not a duplicate generic EventBus and not a second editor document model. It reuses Contracts `DocumentId`/`ProjectId`; the current editor API owns canonical UTF-8 byte-offset `Long` ranges, immutable snapshots, atomic transactions, committed versions and session state. A thin integration adapter maps those values into Flow Event Editor contracts without making the Kotlin/JVM event module depend on the Android editor-api module.
+
+The existing `:editor-core:editor-runtime` coarse event facade is an integration point to evolve, not a reason to create a second hub. Document changes are published only after the authoritative transaction commits. Required edit deltas use bounded ordered delivery and revision/sequence gap recovery; cursor/selection/viewport remain latest-state streams; queries may use latest-request cancellation; save results are revision-specific. An in-memory journal is not durable delivery.
+
+See [Editor protocol](./modules/editor/EDITOR_EVENT_PROTOCOL.md), [stream and backpressure contract](./modules/editor/EDITOR_EVENT_STREAMS_AND_BACKPRESSURE.md), [integration map](./modules/editor/EDITOR_EVENT_INTEGRATION_MAP.md), [production source map ledger](./modules/editor/EDITOR_EVENT_SOURCE_MAP_STATUS.md), and [implementation roadmap](./modules/editor/EDITOR_EVENT_IMPLEMENTATION_ROADMAP.md). Editor test-source planning/implementation is deliberately gated until the complete production source map and production implementation plan are finished.
