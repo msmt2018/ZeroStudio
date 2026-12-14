@@ -22,13 +22,15 @@ flow-event-editor/src/main/kotlin/com/zerostudio/idea/flow/event/editor/
 ├── api/ EditorEventPublisher.kt, EditorEventSubscriber.kt, EditorChangePublisher.kt,
 │        EditorChangeSubscriber.kt, EditorEventTopics.kt,
 │        EditorInteractionTopics.kt, EditorRenderTopics.kt, EditorLanguageTopics.kt,
+│        EditorIntelligenceTopics.kt, EditorStructureTopics.kt,
 │        EditorSearchTopics.kt, EditorHistoryTopics.kt, EditorPersistenceTopics.kt,
 │        EditorFormattingTopics.kt, EditorFileTopics.kt,
 │        EditorProtocolCapabilities.kt, EditorStreamHandle.kt, EditorEventAdapter.kt
-├── identity/ DocumentRevision.kt, DocumentSequence.kt, StreamGeneration.kt, EditorViewRevision.kt,
+├── identity/ DocumentRevision.kt, DocumentSequence.kt, StreamGeneration.kt,
+│             EditorViewRevision.kt, LanguageConfigRevision.kt,
 │             TransactionId.kt, EditorProtocolIdentityMapper.kt
-├── model/ DocumentChange.kt, DocumentChangeBatch.kt, TransactionPayloadBudget.kt,
-│          DocumentSnapshotDescriptor.kt,
+├── model/ DocumentChange.kt, DocumentChangeBatch.kt, EditorPayloadLimits.kt,
+│          Utf8ByteLength.kt, TransactionPayloadBudget.kt, DocumentSnapshotDescriptor.kt,
 │          DocumentTransactionRecord.kt, TextEditDescriptor.kt, TextByteRange.kt,
 │          ChangePayloadReference.kt, DocumentMetadataRevision.kt, CommitOrigin.kt
 ├── transaction/ CommittedTransactionInput.kt, CommittedTransactionMapper.kt,
@@ -38,7 +40,7 @@ flow-event-editor/src/main/kotlin/com/zerostudio/idea/flow/event/editor/
 │           DocumentStreamRegistry.kt, DocumentChangeDispatcher.kt,
 │           DocumentConsumerCursor.kt, DocumentConsumerRegistration.kt,
 │           DocumentStreamClosePolicy.kt
-├── processor/ DocumentChangeProcessor.kt, ChangeApplyResult.kt,
+├── processor/ DocumentChangeProcessor.kt, ChangeApplyResult.kt, DocumentRecoveryRequirement.kt,
 │              ChangeContinuityValidator.kt, DuplicateChangeGuard.kt,
 │              RevisionGapDetector.kt, ConsumerRevisionState.kt
 ├── recovery/ DocumentSnapshotProvider.kt, DocumentSnapshotLease.kt, DocumentSnapshotInstaller.kt,
@@ -54,7 +56,7 @@ flow-event-editor/src/main/kotlin/com/zerostudio/idea/flow/event/editor/
 │          EditorSelectionState.kt, EditorViewportState.kt
 ├── interaction/ EditorInteractionEvents.kt, EditorInputCompositionEvents.kt,
 │               EditorCursorEvents.kt, EditorSelectionEvents.kt, EditorViewportEvents.kt
-├── rendering/ EditorLayoutEvents.kt, EditorRenderEvents.kt, RenderGeneration.kt,
+├── rendering/ EditorLayoutEvents.kt, EditorRenderEvents.kt, LayoutRevision.kt, RenderGeneration.kt,
 │             RenderRevisionGate.kt, RenderInvalidationCoalescer.kt,
 │             VisibleRangeSubscription.kt
 ├── language/ EditorLanguageEvents.kt, LexerParserEvents.kt, SyntaxHighlightEvents.kt,
@@ -65,7 +67,8 @@ flow-event-editor/src/main/kotlin/com/zerostudio/idea/flow/event/editor/
 ├── file/ EditorFileEvents.kt
 ├── formatting/ EditorFormattingEvents.kt
 ├── history/ EditorHistoryEvents.kt, HistoryRevisionMapper.kt, UndoRedoCommitBridge.kt
-├── save/ EditorSaveEvents.kt, SaveRevisionTracker.kt, DocumentSaveEventBridge.kt
+├── save/ EditorSaveEvents.kt, SaveRevisionTracker.kt, DocumentSaveCoordinator.kt,
+│         DocumentSaveEventBridge.kt
 ├── lifecycle/ DocumentEventScope.kt, EditorInstanceEventScope.kt, EditorInstanceScope.kt, EditorInstanceRegistry.kt,
 │              DocumentScopeRegistry.kt, EditorSubscriptionOwner.kt
 
@@ -73,7 +76,7 @@ flow-event-editor/src/main/kotlin/com/zerostudio/idea/flow/event/editor/
 
 ## Implementation ledger
 
-### E1 committed production files
+### Implemented production files
 
 | Status | File | Responsibility |
 |---|---|---|
@@ -171,7 +174,7 @@ flow-event-editor/src/main/kotlin/com/zerostudio/idea/flow/event/editor/
 
 
 
-Implemented production sources (92 files): identity/DocumentRevision.kt, DocumentSequence.kt, StreamGeneration.kt, TransactionId.kt, EditorProtocolIdentityMapper.kt; model/TextByteRange.kt, ChangePayloadReference.kt, TextEditDescriptor.kt, CommitOrigin.kt, DocumentChange.kt; api/EditorEventTopics.kt. These are committed production sources, not yet compile-verified. Remaining target groups are TARGET. External owners remain EXISTING/INTEGRATION/DEFERRED. A target becomes implemented only when the exact production file is committed and its API has a defined producer/consumer. Interfaces without real callers are not complete. No placeholder/no-op/demo source is accepted. Tests remain outside this map until the production source-map closure gate.
+Implemented production sources (92 files). Every row marked IMPLEMENTED_SOURCE_UNVERIFIED is committed, but has not been compile-verified. Remaining files in the target tree are TARGET. External owners remain EXISTING/INTEGRATION/DEFERRED. A target becomes implemented only when the exact production file is committed and its API has a defined producer/consumer. Interfaces without real callers are not complete. No placeholder/no-op/demo source is accepted. Tests remain outside this map until the production source-map closure gate.
 
 
 Batch-bound refinement: DocumentChangeBatch now enforces aggregate limits of 256 committed transactions, 16,384 edit descriptors, 16,384 changed ranges and 256 KiB inline UTF-8 payload. Per-transaction limits remain independently enforced. These are explicit admission ceilings, not measured optimal capacities; production tuning remains a later benchmark decision.
