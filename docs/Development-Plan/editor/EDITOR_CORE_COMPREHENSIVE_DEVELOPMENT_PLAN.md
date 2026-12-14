@@ -887,3 +887,5 @@ Status: 4 new production Kotlin files + 1 modified production coordinator; 3 new
 
 
 **Bounded-admission hardening (same PR):** `PageLoadByteBudget` now caps its FIFO waiter queue (default 1,024) and fails admission when the queue is full; `PagePrefetchPolicy` caps one demand at 4,096 pages. These limits prevent the new accounting layer from replacing unbounded in-flight memory with an unbounded queue of suspended coroutines. This remains SOURCE / TEST SOURCE pending exact-head validation.
+
+PagePrefetchDemandController now cancels the superseded Job synchronously before starting the replacement lazy Job, then joins the prior Job before executing the new demand. This closes the rapid-submit race where a replacement Job could itself be cancelled before its coroutine body ran, leaving an older demand active. `PagePrefetchDemandControllerTest.rapidlySupersededLazyDemandCannotLeaveOlderJobRunning` covers the race. This correction is SOURCE / TEST SOURCE only.
