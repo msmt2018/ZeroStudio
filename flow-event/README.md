@@ -214,3 +214,6 @@ Editor recovery now uses bounded snapshot leases and reads, a correlated resync 
 
 
 Editor interaction and rendering contracts now cover cursor/multi-selection/viewport/scroll/IME composition, layout invalidation/results, render invalidation/results, render-generation gating and visible-range projection. Latest view state remains owned by EditorSession StateFlow; event facts are ephemeral. Render work is coalesced only within matching document/content/layout revisions, and stale frames are rejected. Sources are committed but unverified; no Editor tests have been added.
+
+
+Editor language, search, history, save, formatting and file contracts are now represented by typed topics. Analysis results are request/revision-gated; search events do not expose query text; mutations are represented by committed transaction IDs; save operations are revision-specific and serialized; external file facts carry identity/revision metadata without file contents. Sources are committed but unverified; no Editor tests have been added.
