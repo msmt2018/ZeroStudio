@@ -241,3 +241,6 @@ Editor integration adapters now include committed transaction ingestion, bounded
 
 
 EditorStreamHandle also observes the stream state, not just delta messages. A committed-but-undelivered cursor advance triggers recovery even when no later event arrives. After snapshot recovery, buffered deltas already covered by the snapshot are filtered by the consumer cursor.
+
+
+DocumentStreamRegistry supports explicit generation replacement: runtime owners retire old collector jobs, then install a new stream with a strictly newer StreamGeneration. Same-generation gap recovery and new-generation replacement remain separate paths.
