@@ -4,6 +4,7 @@ import com.zerostudio.idea.flow.event.contracts.common.DocumentId
 import com.zerostudio.idea.flow.event.contracts.common.EditorInstanceId
 import com.zerostudio.idea.flow.event.editor.identity.DocumentRevision
 import com.zerostudio.idea.flow.event.editor.identity.EditorViewRevision
+import com.zerostudio.idea.flow.event.editor.model.EditorPayloadLimits
 import java.util.Collections
 
 @JvmInline
@@ -42,6 +43,9 @@ public class CursorSetChanged(
 
   init {
     require(this.cursors.isNotEmpty()) { "Cursor set cannot be empty" }
+    require(this.cursors.size <= EditorPayloadLimits.MAX_CURSORS_PER_INSTANCE) {
+      "Cursor set exceeds the per-instance limit"
+    }
     require(this.cursors.map { it.id }.toSet().size == this.cursors.size) {
       "Cursor IDs must be unique within one editor instance"
     }
