@@ -4,7 +4,9 @@ import com.zerostudio.idea.flow.event.contracts.common.DocumentId
 import com.zerostudio.idea.flow.event.editor.identity.DocumentRevision
 import com.zerostudio.idea.flow.event.editor.identity.DocumentSequence
 import com.zerostudio.idea.flow.event.editor.identity.StreamGeneration
+import com.zerostudio.idea.flow.event.editor.model.DocumentChange
 import com.zerostudio.idea.flow.event.editor.model.DocumentChangeBatch
+import com.zerostudio.idea.flow.event.editor.model.TransactionPayloadBudget
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.util.ArrayDeque
@@ -22,13 +24,17 @@ public class InMemoryDocumentChangeJournal(
 ) : DocumentChangeJournal {
   private val mutex = Mutex()
   private val entries = ArrayDeque<JournalEntry>()
+  private val initialRevision: DocumentRevision = initialRevision
+  private val initialSequence: DocumentSequence = initialSequence
   private var nextCursor = JournalCursor.Initial.next()
   private var latestRevision = initialRevision
   private var latestSequence = initialSequence
   private var removedThrough = JournalCursor.Initial
+  private var removedThroughRevision = initialRevision
+  private var removedThroughSequence = initialSequence
   private var retainedBytes = 0L
   private var checkpoint: JournalCheckpoint? = null
-  private var closed = false
+  @Volatile private var closed = false
 
   override suspend fun append(batch: DocumentChangeBatch): JournalAppendResult = mutex.withLock {
     if (closed) return@withLock JournalAppendResult.Rejected(JournalAppendRejection.JOURNAL_CLOSED)
@@ -42,7 +48,7 @@ public class InMemoryDocumentChangeJournal(
     if (first.beforeRevision != latestRevision) {
       return@withLock JournalAppendResult.Rejected(JournalAppendRejection.REVISION_GAP)
     }
-    if (first.sequence != latestSequence.next()) {
+    if (latestSequence.value == Long.MAX_VALUE || first.sequence != latestSequence.next()) {
       return@withLock JournalAppendResult.Rejected(JournalAppendRejection.SEQUENCE_GAP)
     }
 
@@ -51,6 +57,7 @@ public class InMemoryDocumentChangeJournal(
     var sequence = latestSequence
     var batchBytes = 0L
     val pending = ArrayList<JournalEntry>(batch.changes.size)
+
     for (change in batch.changes) {
       if (cursor.value == Long.MAX_VALUE) {
         return@withLock JournalAppendResult.Rejected(JournalAppendRejection.CURSOR_EXHAUSTED)
@@ -58,9 +65,10 @@ public class InMemoryDocumentChangeJournal(
       if (change.beforeRevision != revision) {
         return@withLock JournalAppendResult.Rejected(JournalAppendRejection.REVISION_GAP)
       }
-      if (change.sequence != sequence.next()) {
+      if (sequence.value == Long.MAX_VALUE || change.sequence != sequence.next()) {
         return@withLock JournalAppendResult.Rejected(JournalAppendRejection.SEQUENCE_GAP)
       }
+
       val estimated = estimateBytes(change)
       if (estimated > retentionPolicy.maxBytes) {
         return@withLock JournalAppendResult.Rejected(JournalAppendRejection.ENTRY_EXCEEDS_BYTE_BUDGET)
@@ -72,6 +80,11 @@ public class InMemoryDocumentChangeJournal(
       cursor = cursor.next()
     }
 
+    if (pending.size > retentionPolicy.maxEntries || batchBytes > retentionPolicy.maxBytes) {
+      return@withLock JournalAppendResult.Rejected(JournalAppendRejection.BATCH_EXCEEDS_RETENTION_LIMIT)
+    }
+
+    if (closed) return@withLock JournalAppendResult.Rejected(JournalAppendRejection.JOURNAL_CLOSED)
     val firstCursor = pending.first().cursor
     val lastCursor = pending.last().cursor
     pending.forEach {
@@ -110,11 +123,12 @@ public class InMemoryDocumentChangeJournal(
       page += entry
       pageBytes += entry.estimatedByteSize
     }
-    val hasMore = entries.any { it.cursor > (page.lastOrNull()?.cursor ?: cursor) }
+    val nextPageCursor = page.lastOrNull()?.cursor ?: cursor
+    val hasMore = entries.any { it.cursor > nextPageCursor }
     JournalReplayResult.Page(
       JournalReplayPage(
         entries = page,
-        nextCursor = page.lastOrNull()?.cursor ?: cursor,
+        nextCursor = nextPageCursor,
         hasMore = hasMore,
         retentionFloor = removedThrough,
       ),
@@ -131,11 +145,13 @@ public class InMemoryDocumentChangeJournal(
     if (checkpoint.cursor > latestCursor || checkpoint.cursor < removedThrough) return@withLock false
 
     val position =
-      if (checkpoint.cursor == JournalCursor.Initial) {
-        initialRevision to initialSequence
-      } else {
-        val entry = entries.firstOrNull { it.cursor == checkpoint.cursor } ?: return@withLock false
-        entry.change.afterRevision to entry.change.sequence
+      when (checkpoint.cursor) {
+        JournalCursor.Initial -> initialRevision to initialSequence
+        removedThrough -> removedThroughRevision to removedThroughSequence
+        else -> {
+          val entry = entries.firstOrNull { it.cursor == checkpoint.cursor } ?: return@withLock false
+          entry.change.afterRevision to entry.change.sequence
+        }
       }
     if (descriptor.revision != position.first || descriptor.sequence != position.second) {
       return@withLock false
@@ -157,23 +173,22 @@ public class InMemoryDocumentChangeJournal(
       val removed = entries.removeFirst()
       retainedBytes -= removed.estimatedByteSize
       removedThrough = removed.cursor
+      removedThroughRevision = removed.change.afterRevision
+      removedThroughSequence = removed.change.sequence
     }
+    if (checkpoint?.cursor?.let { it < removedThrough } == true) checkpoint = null
   }
 
-  private fun estimateBytes(change: com.zerostudio.idea.flow.event.editor.model.DocumentChange): Long {
+  private fun estimateBytes(change: DocumentChange): Long {
+    val inlineBytes = TransactionPayloadBudget.inlineBytes(change.edits)
     val editMetadata = Math.multiplyExact(change.edits.size.toLong(), 48L)
     val rangeMetadata = Math.multiplyExact(change.changedRangesAfterCommit.size.toLong(), 16L)
-    val referenceMetadata =
-      if (change.editBatchReference == null) 0L else 64L
+    val editReferenceCount = change.edits.count { it.payloadReference != null }
+    val referenceCount = editReferenceCount + if (change.editBatchReference == null) 0 else 1
+    val referenceMetadata = Math.multiplyExact(referenceCount.toLong(), 64L)
     return Math.addExact(
       128L,
-      Math.addExact(
-        change.edits.sumOf { it.inlineReplacement?.let { text -> com.zerostudio.idea.flow.event.editor.model.TransactionPayloadBudget.inlineBytes(listOf(it)) } ?: 0L },
-        Math.addExact(editMetadata, Math.addExact(rangeMetadata, referenceMetadata)),
-      ),
+      Math.addExact(inlineBytes, Math.addExact(editMetadata, Math.addExact(rangeMetadata, referenceMetadata))),
     )
   }
-
-  private val initialRevision: DocumentRevision = initialRevision
-  private val initialSequence: DocumentSequence = initialSequence
 }
