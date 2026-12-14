@@ -1,7 +1,6 @@
 package com.zerostudio.idea.flow.event.editor.model
 
 import com.zerostudio.idea.flow.event.editor.identity.DocumentSequence
-import com.zerostudio.idea.flow.event.editor.transaction.TransactionPayloadBudget
 import java.util.Collections
 
 /**
