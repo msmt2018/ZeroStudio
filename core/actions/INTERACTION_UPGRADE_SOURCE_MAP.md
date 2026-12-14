@@ -198,3 +198,14 @@ Production files updated in the first interaction-upgrade slice:
 - `components/ActionContextMenu.kt`: the anchored content/menu host is grouped for focus traversal.
 
 These changes do not complete all interaction requirements. Focus return, predictive Back, right-click/long-press ownership, adaptive overflow priority behavior, TalkBack/device evidence and lifecycle restoration remain open. No test source was changed in this batch.
+
+
+## 10. 2026-12-15 交互状态一致性增量 — Action busy / progress 语义
+
+本批修正了一个跨控件状态契约缺口：此前 `ActionState.isInteractable` 只排除 `loading`，未排除 `progress != null`，导致部分确定进度 Action 仍可重复派发；部分 Chip/Menu/Progress renderer 也未将确定进度统一呈现为忙碌状态。
+
+- Core `ActionState.isBusy` 统一定义 `loading || progress != null`；`isInteractable` 统一要求非 busy。
+- Button、Chip、Menu Item、List Item、Progress Item、Status Item 统一消费 Core busy 状态；忙碌状态暴露进度语义，禁用状态优先暴露 disabledReason。
+- Progress Item 在任何 loading/progress 状态下都不再把主行作为重复派发入口；取消仍是独立的 Host callback。
+- Chip 同时支持不确定与确定进度指示器；IconButton 不重复叠加父级 contentDescription 与图标子节点描述。
+- 这是状态语义修复批次，不代表焦点回归、键鼠/无障碍设备验收或 Phase 7 完成。测试源码仍按用户门禁暂缓。
