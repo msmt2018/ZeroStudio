@@ -70,16 +70,17 @@ public data class TransferLifecycleChanged(
 public enum class WebSocketStatus { CONNECTED, DISCONNECTED, MESSAGE_AVAILABLE, FAILED }
 
 public data class WebSocketChanged(
-public val connectionId: ResourceId,
-public val status: WebSocketStatus,
-public val message: ResourceId? = null,
-public val failureCode: FailureCode? = null,
+  public val connectionId: ResourceId,
+  public val status: WebSocketStatus,
+  public val message: ResourceId? = null,
+  public val failureCode: FailureCode? = null,
 ) : NetworkEvent {
-init {
-  require(status == WebSocketStatus.MESSAGE_AVAILABLE == (message != null)) {
-    "A message reference is required only when a message becomes available"
+  init {
+    require(status == WebSocketStatus.MESSAGE_AVAILABLE == (message != null)) {
+      "A message reference is required only when a message becomes available"
     }
-  require(status == WebSocketStatus.FAILED == (failureCode != null)) {
-    "A failure code is required only for failed WebSocket connections"
+    require(status == WebSocketStatus.FAILED == (failureCode != null)) {
+      "A failure code is required only for failed WebSocket connections"
+    }
   }
 }

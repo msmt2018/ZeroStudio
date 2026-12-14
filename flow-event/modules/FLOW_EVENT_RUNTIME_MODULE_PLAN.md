@@ -76,7 +76,12 @@ Resource lease：Acquired → Active → Releasing → Released/Unavailable；ow
 flow-event-runtime/src/main/kotlin/com/zerostudio/idea/flow/event/runtime/
 ├── hub/
 │   ├── FlowEventHub.kt
-│   └── HubState.kt
+│   ├── HubState.kt
+│   ├── EventHubId.kt
+│   ├── EventHubConfig.kt
+│   ├── FlowEventHubFactory.kt
+│   ├── EventHubRegistry.kt
+│   └── EventHubRegistryState.kt
 ├── domain/
 │   ├── EventDomain.kt
 │   └── DomainState.kt
@@ -91,22 +96,25 @@ flow-event-runtime/src/main/kotlin/com/zerostudio/idea/flow/event/runtime/
 
 flow-event-runtime/src/test/kotlin/com/zerostudio/idea/flow/event/runtime/
 ├── FlowEventHubTest.kt
+├── hub/
+│   └── EventHubRegistryTest.kt
 ├── resource/
 │   └── ResourceLeaseRegistryTest.kt
 └── subscription/
     └── SubscriptionGroupTest.kt
 ```
 
-此批实现提供显式注入 `ScopedEventBus` 与必需关闭适配器、Hub/Domain 状态、层级 scope 创建、类型化域级 `publish`/`tryPublish`/`subscribe`、订阅 owner group、逆序 resource lease registry、父域关闭级联、域 scope 状态释放，以及并发幂等 Hub shutdown。Scope 仅负责路由；域元数据 scope 不匹配会被拒绝。关闭会拒绝新注册/发布、取消并等待域内在途发布与订阅、逆序释放资源 lease，再释放 Core scope；父 scope 完成也会从独立 cleanup owner 发起有序关闭。关闭若从自身受管 Job 内调用会立即失败，防止 cancel-and-join 自身死锁。Core scope release 失败不作为成功忽略；每一步失败都会保留并传播原始异常。
+此批实现提供显式注入 `ScopedEventBus` 与必需关闭适配器、Hub/Domain 状态、层级 scope 创建、类型化域级 `publish`/`tryPublish`/`subscribe`、订阅 owner group、逆序 resource lease registry、父域关闭级联、域 scope 状态释放，以及并发幂等 Hub shutdown。`EventHubConfig`/`FlowEventHubFactory` 将总线和生命周期适配器显式注入；`EventHubRegistry` 串行化 Hub 创建与关闭，拒绝关闭后的创建，并按逆序关闭全部已拥有 Hub、聚合关闭失败。注册表会在切换到 Closing 前校验调用协程不属于任何受管 Hub，避免从回调内关闭导致 Hub 遗留在开放状态。Scope 仅负责路由；域元数据 scope 不匹配会被拒绝。关闭会拒绝新注册/发布、取消并等待域内在途发布与订阅、逆序释放资源 lease，再释放 Core scope；父 scope 完成也会从独立 cleanup owner 发起有序关闭。关闭若从自身受管 Job 内调用会立即失败，防止 cancel-and-join 自身死锁。Core scope release 失败不作为成功忽略；每一步失败都会保留并传播原始异常。
 
-**未完成/未验收**：`EventHubFactory/Registry/Config`、独立 scope manager、业务域 facade、request/operation lifecycle、recovery、health/monitoring、startup rollback、Android lifecycle binding、18 域真实 producer/consumer 审计和整体验收仍未实现。Runtime 测试已编写，但当前尚未成功执行：根 Gradle 构建在解析 `com.android.application:9.5.0` 时因 Google Maven 域名无法解析而失败。不得据此宣称编译或测试通过。
+**未完成/未验收**：独立 scope manager、业务域 facade、request/operation lifecycle、recovery、health/monitoring、startup rollback、Android lifecycle binding、18 域真实 producer/consumer 审计和整体验收仍未实现。根 Gradle 测试仍因无法解析 `com.android.application:9.5.0` 而不可用；绕开 Gradle 后，使用 Gradle 发行版 Kotlin 2.3.21 与缓存的 Coroutines 1.8.0 对 Core/Contracts/Runtime 所有生产源码完成离线编译，并通过本地 JUnit 兼容断言运行器执行了 Runtime 18 项测试。这不是项目锁定 Kotlin 2.4.21 的 Gradle/JUnit 验证，仍需 exact-head CI。
 
 目标源码地图（`[x]` 表示文件已创建，不代表验收通过）：
 
 ```text
 flow-event-runtime/src/main/kotlin/com/zerostudio/idea/flow/event/runtime/
-├── hub/          [x] FlowEventHub.kt, [x] HubState.kt,
-│                 EventHubFactory.kt, EventHubRegistry.kt, EventHubConfig.kt,
+├── hub/          [x] FlowEventHub.kt, [x] HubState.kt, [x] EventHubId.kt,
+│                 [x] EventHubConfig.kt, [x] FlowEventHubFactory.kt,
+│                 [x] EventHubRegistry.kt, [x] EventHubRegistryState.kt,
 │                 EventHubLifecycle.kt, EventHubShutdownCoordinator.kt
 ├── domain/       [x] EventDomain.kt, [x] DomainState.kt,
 │                 EventDomainRegistry.kt, DomainCapabilities.kt,

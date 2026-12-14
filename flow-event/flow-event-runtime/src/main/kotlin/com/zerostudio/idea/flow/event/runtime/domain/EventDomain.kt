@@ -1,10 +1,10 @@
 package com.zerostudio.idea.flow.event.runtime.domain
 
 import com.zerostudio.idea.flow.event.core.api.Event
-import com.zerostudio.idea.flow.event.core.api.EventEnvelope
 import com.zerostudio.idea.flow.event.core.api.EventTopic
 import com.zerostudio.idea.flow.event.core.api.ScopedDeliveryResult
 import com.zerostudio.idea.flow.event.core.api.ScopedEventBus
+import com.zerostudio.idea.flow.event.core.model.EventEnvelope
 import com.zerostudio.idea.flow.event.core.model.EventMetadata
 import com.zerostudio.idea.flow.event.core.model.ScopeId
 import com.zerostudio.idea.flow.event.core.scope.EventScope

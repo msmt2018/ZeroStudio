@@ -82,9 +82,7 @@ public class FlowEventHub(
   }
 
   public suspend fun close() {
-    check(!currentCoroutineContext()[Job].isOwnedBy(hubJob)) {
-      "A hub cannot be synchronously closed from its own coroutine hierarchy"
-    }
+    verifyCloseCaller(currentCoroutineContext()[Job])
     val domainsToClose = mutex.withLock {
       when (stateRef.get()) {
         HubState.CLOSED, HubState.CLOSING -> null
@@ -182,6 +180,12 @@ public class FlowEventHub(
   }
 
   internal suspend fun releaseScope(scopeId: ScopeId): Boolean = releaseScope.invoke(scopeId)
+
+  internal fun verifyCloseCaller(callerJob: Job?) {
+    check(!callerJob.isOwnedBy(hubJob)) {
+      "A hub cannot be synchronously closed from its own coroutine hierarchy"
+    }
+  }
 
   private fun createDomain(scope: EventScope, parentDomain: EventDomain?): EventDomain {
     check(!domains.containsKey(scope.id.value)) {
