@@ -8,4 +8,19 @@ public object EditorPayloadLimits {
    * This is a safety ceiling, not a target chunk size. A stream may configure a smaller limit.
    */
   public const val MAX_INLINE_REPLACEMENT_BYTES: Long = 64L * 1024L
+
+  /** Aggregate inline text budget across all edits in one committed transaction. */
+  public const val MAX_INLINE_CHANGE_BYTES: Long = 64L * 1024L
+
+  /** Maximum number of inline edit descriptors before a referenced edit batch is required. */
+  public const val MAX_EDIT_DESCRIPTORS_PER_CHANGE: Int = 4_096
+
+  /** Maximum number of inline post-commit ranges carried by one change. */
+  public const val MAX_CHANGED_RANGES_PER_CHANGE: Int = 4_096
+
+  /** Maximum number of committed transactions in one transport batch. */
+  public const val MAX_CHANGES_PER_BATCH: Int = 256
+
+  /** Aggregate inline replacement budget across one transport batch. */
+  public const val MAX_INLINE_BATCH_BYTES: Long = 256L * 1024L
 }
