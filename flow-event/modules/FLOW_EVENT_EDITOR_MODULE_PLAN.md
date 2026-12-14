@@ -223,3 +223,10 @@ Added `ConsumerRevisionState`, `RevisionGapDetector`, `DuplicateChangeGuard`, `C
 ## 13. Snapshot recovery increment — 2026-12-15
 
 Added snapshot descriptor/lease/provider/installer contracts, correlated `DocumentResyncRequest`, validation, explicit resync state machine/result, coordinator and consumer recovery requirement. Snapshot reads enforce a caller byte budget and must return caller-owned bounded bytes; the coordinator owns lease closure and applies a positive timeout. Same-generation snapshots must cover the requested revision/sequence; older generations are rejected. A new generation is accepted only for the same document and is then installed through the processor's validated snapshot gate. All sources remain unverified; no Editor tests were added.
+
+
+## 14. Interaction and rendering contract increment — 2026-12-15
+
+Added per-instance `EditorViewRevision`; typed cursor, multi-selection, viewport, visible-range, scroll and IME composition event contracts; interaction topic; typed layout/render event roots/topics; layout revision and render generation; lock-free render revision gate; range-aware render invalidation coalescer; and viewport-to-visible-range Flow projection.
+
+Latest cursor/selection/viewport state remains owned by existing `EditorSession.stateFlow`; these events are ephemeral facts and must not become a duplicate state store or durable journal. Cursor/selection counts and IME inline text are bounded. Render invalidation coalesces only within the same document/content/layout revision; otherwise it promotes to full invalidation. Stale frame results are rejected by exact revision token. Sources are committed but unverified; no tests were added.
