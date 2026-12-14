@@ -855,3 +855,14 @@ Status: production SOURCE and JVM TEST SOURCE are present. Exact-head Gradle com
 
 
 A7 lifecycle contract correction: page loaders now receive the full `PageRequestKey` and must own a version-bound snapshot lease for the complete load duration. Exact document/version/generation cancellation is exposed separately from the legacy generation-only compatibility method; cancellation in one document cannot cancel an unrelated document that happens to reuse the same generation. Added a JVM regression source for this isolation rule. This remains SOURCE / TEST SOURCE until exact-head validation.
+
+
+### A7 viewport-demand to resident-page cache integration — 2026-12-14 (PR #634 continuation)
+
+Implemented a production integration slice in the authoritative `:editor-core:document-paging` module:
+
+- `PagePrefetchDemandFactory` converts an exact `DocumentPageIndex` revision, anchor page, scroll direction and generation into a bounded `PagePrefetchDemand`. It rejects out-of-range anchors and normalizes neutral-direction ordering to the demand contract.
+- `PagePrefetchCacheCoordinator` wires demand to the existing cancellation-safe `PagePrefetchScheduler`, `DocumentFragmentReader` and `DocumentPageCache`. It validates document/version/page identity, short-circuits resident cache hits, obtains a dedicated immutable snapshot lease per load, validates the lease revision, admits only successful page reads, surfaces cache admission failures and closes each snapshot in `finally`.
+- Added JVM test sources for directional demand construction, neutral-order normalization, empty-document behavior, invalid anchor rejection, cache revision binding and invalid read-budget rejection.
+
+Files: 2 production Kotlin sources and 2 JVM test sources (plus this plan/map update). Status: SOURCE / TEST SOURCE only. The integration is not yet connected to the live Compose viewport callbacks or Paged Document Engine attach/detach owner. The cache still coexists with the legacy UTF-16 `PieceTreePageCache` and storage-owned fragment server; no migration or single-cache-authority claim is made. BUILD / UNIT_TEST / INSTRUMENTED / DEVICE / PERF require exact-head evidence.
