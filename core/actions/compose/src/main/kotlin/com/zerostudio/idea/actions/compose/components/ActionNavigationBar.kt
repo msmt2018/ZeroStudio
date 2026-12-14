@@ -1,6 +1,8 @@
 package com.zerostudio.idea.actions.compose.components
 
 import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Text
@@ -60,19 +62,26 @@ fun ActionNavigationBar(
                 },
                 enabled = enabled,
                 icon = {
-                    if (icon != null && resolver != null) {
-                        resolver.Content(
-                            icon = icon,
-                            modifier = Modifier.size(24.dp),
-                            contentDescription = null,
-                        )
-                    } else {
-                        Text(definition.title.take(1).uppercase())
+                    BadgedBox(
+                        badge = {
+                            node.state.badge?.takeIf(String::isNotBlank)?.let { badgeText ->
+                                Badge { Text(badgeText) }
+                            }
+                        },
+                    ) {
+                        if (icon != null && resolver != null) {
+                            resolver.Content(
+                                icon = icon,
+                                modifier = Modifier.size(24.dp),
+                                contentDescription = null,
+                            )
+                        } else {
+                            Text(definition.title.take(1).uppercase())
+                        }
                     }
                 },
                 label = { Text(definition.title) },
                 alwaysShowLabel = alwaysShowLabel,
-                badge = node.state.badge?.let { badge -> ({ Text(badge) }) },
             )
         }
     }

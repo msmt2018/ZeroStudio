@@ -119,8 +119,11 @@ public class PartitionLifecycleBenchmarkSupport(
 
       collector.cancelAndJoin()
       awaitStableBaseline()
+      check(bus.activePublisherCount(scopeId) == 0) {
+        "Scope $scopeId retained an in-flight publisher after collector shutdown"
+      }
       check(bus.releaseScope(scopeId)) {
-        "Scope $scopeId retained active upstream or partition state after collector shutdown"
+        "Scope $scopeId retained active upstream, publisher or partition state after collector shutdown"
       }
       scopeReleased = true
       check(bus.retainedSequenceCount == 0) {
@@ -134,6 +137,9 @@ public class PartitionLifecycleBenchmarkSupport(
         // failed samples do not leave a live collector attached to the shared benchmark bus.
         withTimeout(CLEANUP_TIMEOUT_MILLIS) {
           while (bus.subscriberCount(topic, scopeId) != 0) yield()
+        }
+        check(bus.activePublisherCount(scopeId) == 0) {
+          "Cleanup left an in-flight publisher for scope $scopeId"
         }
         bus.releaseScope(scopeId)
       }

@@ -8,6 +8,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -126,6 +129,15 @@ fun ActionCommandPalette(
                         .focusRequester(focusRequester),
                     label = { Text("Search actions") },
                     singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    keyboardActions = KeyboardActions(
+                        onSearch = {
+                            filtered.firstOrNull { it.state.isInteractable }?.let { entry ->
+                                onAction(entry.node)
+                                onDismissRequest()
+                            }
+                        },
+                    ),
                     trailingIcon = {
                         if (query.isNotEmpty()) {
                             TextButton(onClick = { query = "" }) { Text("Clear") }

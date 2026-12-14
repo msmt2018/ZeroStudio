@@ -573,6 +573,7 @@ class InMemoryEventBusTest {
 
     blockedPublisher.cancelAndJoin()
     assertTrue("The publisher cancellation must remain observable", blockedPublisher.isCancelled)
+    assertEquals(0, bus.activePublisherCount(scope))
     assertEquals(
       "Cancelling a publisher must release the partition admission mutex",
       DeliveryResult.Rejected(RejectionReason.BUFFER_FULL),

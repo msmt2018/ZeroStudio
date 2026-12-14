@@ -382,7 +382,7 @@ Application
 
 包：`com.zerostudio.idea.flow.event.core`
 
-当前 main 生产源码状态（`[x]` 表示文件存在）。核对 main 基线的 Core 子树共 43 个生产 Kotlin 文件、20 个测试 Kotlin 文件；当前 `feat/flow-event-production` 分支在该基线上新增 2 个生产 Kotlin 文件与 1 个测试 Kotlin 文件，分支当前应为 45 个生产文件、21 个测试文件。文件存在不等于代码审查、构建、测试或性能验收通过；当前 CI 验证状态见第 13 节。
+当前 main 生产源码状态（`[x]` 表示文件存在）。以 P0 审计基线核对，Core 主线有 45 个生产 Kotlin 文件、20 个测试 Kotlin 文件；PR #636 在此基础上新增 16 个 Core 测试文件，当前分支源码地图为 45 个生产文件、36 个测试文件。文件存在不等于代码审查、构建、测试或性能验收通过；当前 CI 验证状态见第 13 节。
 
 ```text
 api/
@@ -440,14 +440,14 @@ util/
   [x] FlowExtensions.kt          # 保持 cold/sequential；不引入 dispatcher、buffer 或 detached Job
   [x] EventValidation.kt         # topic、payload runtime class、schemaVersion 与 envelope identity 校验；提供独立 payload/metadata 校验入口
 internal/
-  [x] InMemoryEventBus.kt         # Registry 层级路由；独立分区背压；上游订阅计数；分区序列跨空闲回收保留并由 releaseScope 显式释放；旧 ScopeId API 保持精确匹配
+  [x] InMemoryEventBus.kt         # Registry 层级路由；独立分区背压；upstream/publisher scope 计数；当前分区身份 lease；sequence 释放防旧 snapshot 回写；旧 ScopeId API 保持精确匹配
 ```
 
 模块构建文件：`flow-event/flow-event-core/build.gradle.kts`（Kotlin/JVM，导出仓库 Version Catalog 中的 Coroutines Core）。
 
 ### 7.1.1 main 当前已存在的测试源码
 
-main 的 Core 测试树当前包含以下 20 个测试文件（文件存在，不代表已通过执行）：
+main 的 Core 测试树在 2026-12-12 审计基线包含 20 个测试文件；PR #636 在此基础上新增 16 个 Core 测试文件，当前分支源码地图合计 36 个 Core 测试文件。文件存在不代表已通过执行，CI 状态必须按 exact head 记录：
 
 ```text
 api/
@@ -460,7 +460,24 @@ dispatch/
 internal/
   [x] InMemoryEventBusContractTest.kt
   [x] InMemoryEventBusTest.kt
+  [x] InMemoryEventBusPublisherLeaseTest.kt # 当前 PR 新增：publisher lease、背压竞争、取消清理与 Scope 隔离
+  [x] InMemoryEventBusCloseLeaseTest.kt # 本轮新增：close 期间挂起 publisher 的 CLOSED 与 lease teardown
+  [x] InMemoryEventBusScopeReleaseTest.kt # 本轮新增：live partition 生命周期阻止 sequence 回收
+  [x] InMemoryEventBusSequenceReclamationTest.kt # 本轮新增：owner 显式 release 后 sequence 重置边界
+  [x] InMemoryEventBusTryPublishLeaseTest.kt # 本轮新增：tryPublish accepted lease 即时回收
+  [x] InMemoryEventBusTryPublishBackpressureLeaseTest.kt # 本轮新增：BUFFER_FULL reject lease 即时回收
+  [x] InMemoryEventBusCallerCancellationCloseRaceTest.kt # 本轮新增：caller cancellation 优先于后续 bus close
+  [x] InMemoryEventBusScopeIndexTest.kt # 本轮新增：owner-local partition counts 与幂等 scope release
+  [x] InMemoryEventBusSequenceIndexTest.kt # 本轮新增：跨 Scope sequence key 隔离与幂等回收
+  [x] InMemoryEventBusScopeIndexStressTest.kt # 本轮新增：48 Scope / 96 partitions 交错注销
+  [x] InMemoryEventBusSequenceIndexStressTest.kt # 本轮新增：24 Scope / 96 keys 反序回收
+  [x] InMemoryEventBusIndexCloseTest.kt # 本轮新增：close 清理索引与 publisher lease 诊断
   [x] ScopedEventBusTest.kt
+error/
+  [x] EventErrorHandlerTest.kt # callback exception and CancellationException propagation
+  [x] EventDeliveryExceptionTest.kt # stable event identity and original cause
+  [x] SubscriberFailureTest.kt # payload-free context construction and cancellation classification
+  [x] InMemoryEventBusCallerCancellationCloseRaceTest.kt # caller cancellation precedence when close follows cancellation
 model/
   [x] EventIdentityTest.kt
   [x] EventMetadataTest.kt
@@ -483,7 +500,7 @@ util/
   [x] FlowExtensionsTest.kt
 ```
 
-测试源码覆盖 API、事件身份/元数据/版本、作用域匹配、Shared/State/Channel 三类流、Factory 配置、投递策略、分发、订阅与 Registry、ScopedEventBus、EventValidation 和 Flow 扩展。还需通过实际 CI 确认这些测试能编译并执行；当前 #308 在 `:flow-event:flow-event-core:compileKotlin` 阶段失败，因此本轮没有任何 Core 测试结果可报告为通过。
+测试源码覆盖 API、事件身份/元数据/版本、作用域匹配、Shared/State/Channel 三类流、Factory 配置、投递策略、分发、订阅与 Registry、ScopedEventBus、publisher lease 生命周期、EventValidation 和 Flow 扩展。还需通过实际 CI 确认这些测试能编译并执行；此前 exact-head #790/#791 在 `:flow-event:flow-event-benchmark:compileKotlin` 阶段因 `lateinit ScopeId` 失败；该编译错误已修正，修订 head 的 exact-head CI 仍需确认。未通过的 CI 不能计作测试通过。
 
 ### 7.2 flow-event-contracts
 
@@ -686,7 +703,7 @@ src/main/kotlin/com/zerostudio/idea/flow/event/benchmark/
   [x] ScopedPartitionEventBusBenchmarkSupport.kt
       # 多层 EventScope 链；每个祖先独立订阅分区；每次发布等待所有 collector receipt
   [x] BackpressureLifecycleBenchmarkSupport.kt
-      # 每个 JMH invocation 创建独立 capacity=1 bus；阻塞首个 handler，持续 tryPublish 直到 BUFFER_FULL（覆盖 SharedFlow extra buffer 与下游 rendezvous hand-off），再启动 publisher 并用 PUBLISH_IN_PROGRESS 确认挂起
+      # 每个 JMH invocation 创建独立 BufferPolicy.Rendezvous；阻塞首个 handler 后启动第二个 publisher，以零 extra buffer 的 SharedFlow rendezvous 保证其挂起，再用 PUBLISH_IN_PROGRESS 确认 mutex 持有
       # 分别测量释放 handler 后 publisher 接纳完成、close 后 publisher 返回 CLOSED、caller cancellation 后 publisher 与 bus-owned emitter 终止；teardown 完整取消协程树
       # 恢复路径逐事件记录成功 admission 的 event ID，检查 collector receipt ID 集合完整且总 receipt 数与唯一 ID 数一致，以检测遗漏与重复
   [x] MultiPartitionConcurrentPublishBenchmarkSupport.kt
@@ -698,6 +715,8 @@ src/main/kotlin/com/zerostudio/idea/flow/event/benchmark/
 src/test/kotlin/com/zerostudio/idea/flow/event/benchmark/
   [x] BackpressureLifecycleBenchmarkSupportTest.kt
       # JUnit 回归验证慢消费者释放、bus close、caller cancellation 三条背压退出路径
+  [ ] BackpressureLifecycleBenchmarkSupportStressTest.kt
+      # 12 轮重复 cancellation/close，验证 fixture 无 lease 残留与跨轮状态污染
   [x] MultiPartitionConcurrentPublishBenchmarkSupportTest.kt
       # 并发 publisher 对每个祖先分区/collector 的事件 ID 完整性与无重复校验
   [x] PartitionLifecycleBenchmarkSupportTest.kt
@@ -858,7 +877,7 @@ include(
 
 Core 包含 `api`、`model`、`scope`、`stream`、`delivery`、`dispatch`、`subscription`、`error`、`util`、`internal` 十个源码层。已实现的源码契约包括强类型 Topic/schema、Envelope/Metadata/identity、Scope ancestry、分区 SharedFlow bus、Shared/State/Channel stream、投递策略配置、结构化 dispatch/error、托管订阅 Registry、EventValidation 与 cold Flow 扩展。
 
-这些内容只表示源码进入 main，不代表 API 已稳定、并发语义已完成验收或可供旧业务迁移。当前源文件数量和测试文件清单见第 7.1 节。
+这些内容只表示源码进入 main，不代表 API 已稳定、并发语义已完成验收或可供旧业务迁移。当前源文件数量和测试文件清单见第 7.1 节。InMemoryEventBus 还需对照 publisher lease 修订验证：每个匹配分区必须在当前 stream identity 仍有效时取得 scope-local publisher lease；releaseScope 必须等待该 scope 的 upstream 与 publisher lease 全部释放。
 
 ### 13.3 当前阻塞与构建证据
 
@@ -1520,109 +1539,15 @@ This review broadens the design to cover plausible application conditions and th
 本轮重写了八份独立计划，补齐各模块 18 域责任、L1–L4、Flow 原语/策略、作用域、模块协作、源码候选树、测试/测量/诊断与验收。该提交只更新计划文档；不代表 Contracts/Android/Editor/Runtime/Testing/Diagnostics 已实现，也不改变父计划 P0–P12 的实施门槛。Core 与 Benchmark 的既有实现/验证状态仍以第 13 节 exact SHA 和 workflow evidence 为准。
 
 
----
+## 2026-12-14 benchmark source-map delta — Scope release
 
-# Main 分支源码审计快照（2026-12-14，main HEAD `121e319d8d099d355833c4bb65d3ac9105393555`）
+The Benchmark module now includes:
 
-> 本节以 GitHub `main` 的实际 Git Tree 为盘点基线，不把当前开发 PR `#638`（head `didactic-system`）中的未合并代码计入 main。文件存在、Topic/契约定义存在、测试源码存在、CI 通过和业务域完成是不同状态。本文“领域完成”采用严格标准：至少有真实生产 producer + typed Flow consumer 的闭环、正确 scope/owner 与 teardown、领域测试覆盖，并有 exact-head 验证证据。只具有契约/Topic 的领域标记为“契约覆盖，不代表业务闭环”。
+- `flow-event-benchmark/src/main/java/com/zerostudio/idea/flow/event/benchmark/ScopeReleaseEventBusBenchmark.java`
+- `flow-event-benchmark/src/main/kotlin/com/zerostudio/idea/flow/event/benchmark/ScopeReleaseBenchmarkSupport.kt`
+- `flow-event-benchmark/src/test/kotlin/com/zerostudio/idea/flow/event/benchmark/ScopeReleaseBenchmarkSupportTest.kt` — fixture topology, invocation-state and parameter validation.
+- `flow-event-benchmark/src/test/kotlin/com/zerostudio/idea/flow/event/benchmark/ScopeReleaseBenchmarkSupportStressTest.kt` — maximum 128-owner/16-key topology and repeated invocation reclamation.
+- `flow-event-benchmark/src/test/kotlin/com/zerostudio/idea/flow/event/benchmark/BenchmarkFixtureTestSupport.kt` — preserves the primary test/setup failure and attaches teardown failures as suppressed exceptions.
 
-## A. Main 源码文件盘点（Git Tree 精确计数）
 
-计数规则：只计 `.kt` / `.java` 文件；生产源码位于 `src/main`，测试源码位于 `src/test`；不计 Gradle、README、计划文档、generated sources 和旧 EventBus 模块。
-
-| Gradle 模块 | main 生产 Kotlin/Java | test Kotlin/Java | main 审计状态 |
-|---|---:|---:|---|
-| `:flow-event:flow-event-core` | 46 | 37 | 核心 API、流原语、路由 Registry、分区 bus、托管订阅已进入 main；基础测试源码充足，但并发/性能/关闭资源完整验收仍未全部关闭 |
-| `:flow-event:flow-event-contracts` | 19 | 1 | common identifiers + 18 领域聚合契约文件进入 main；逐域生产者/消费者接线、完整字段/schema 审查和验收未完成 |
-| `:flow-event:flow-event-android` | 0 | 0 | main 仅 Gradle module/build 配置；Lifecycle、Compose、callbackFlow、Connectivity 生产 API 尚未合并 |
-| `:flow-event:flow-event-editor` | 0 | 0 | main 仅 Gradle module/build 配置；Document transaction/revision/delta/Journal/resync adapter 尚未合并 |
-| `:flow-event:flow-event-runtime` | 28 | 6 | Hub/Domain/Scope manager/operation/resource lease/request lifecycle 等实现分批进入 main；模块整体验收、app wiring、全域 producer/consumer 闭环仍未完成 |
-| `:flow-event:flow-event-testing` | 0 | 0 | 测试基础设施模块已规划/注册，专用 Fake、TestScope、assertion、recovery/concurrency/reliability suites 尚未进入 main |
-| `:flow-event:flow-event-benchmark` | 17 | 9 | Registry、publish/receipt、并发、多分区、latency、backpressure、subscription/partition lifecycle 基准及 fixtures 已进入 main；JMH 原始性能测量与 heap-retention/设备测量未验收 |
-| `:flow-event:flow-event-diagnostics` | 0 | 0 | Inspector、trace、metrics、leak detection、脱敏 exporter 尚未进入 main |
-
-**合计：110 个生产 Kotlin/Java 文件、53 个测试 Kotlin/Java 文件**（只覆盖以上 8 个 Flow Event 模块）。此计数是文件存在盘点，不表示 110 个生产文件全部 review 完毕，也不表示 53 个测试均执行通过。
-
-### A.1 模块源码地图与当前职责边界
-
-- **Core（46/37）**：`api/`（Event、Publisher、Subscriber、Stream、Topic、Subscription、ScopedEventBus）；`model/`（Envelope、Metadata、Identity、Sequence、Version、Origin）；`scope/`（Scope、ScopeId、ScopeType、Matcher）；`stream/`（Shared/State/Channel、Factory、Config、EmissionResult）；`delivery/`（Mode、Result、Buffer/Overflow/Backpressure/Reliability/Options）；`dispatch/`（Dispatcher、Dispatchers、Result）；`subscription/`（Handle、Options、ManagedFlowSubscription、Registry、Spec、RegistrationGroup）；`error/`；`util/`；`internal/InMemoryEventBus.kt`。当前核心审计重点：snapshot route correctness、publisher lease 与 caller cancellation/close race、scope sequence reclamation、背压 admission/receipt 语义。
-- **Contracts（19/1）**：`common/Identifiers.kt` + 18 个域聚合契约：interaction、editor、workspace、project、terminal、debugger、network、storage、settings、plugin、lsp、git、search、ai、security、preview、lifecycle、collaboration。现有 `DomainTopicSubscriptionTest.kt` 是跨域基础测试，不替代各域字段/producer/consumer 的独立验收。
-- **Android（0/0）**：main 里没有实现文件。目标 source-map 结构包括 lifecycle collectors/extensions/subscriptions、Compose state/effect collectors、Android dispatcher、callbackFlow registration guard、Activity/Fragment lifecycle glue。未合并 PR #638 添加的 Android adapters 不计入 main。
-- **Editor（0/0）**：main 里没有实现文件。目标结构包括 DocumentEvent publisher/subscriber、transaction/revision-bound change models、incremental stream/merger/version validator/resync/sequencer、state stores、Journal/replay、Sora/DocumentProvider adapters、EditorInstance/Document scopes。尚无 production source。
-- **Runtime（28/6）**：`domain/`、`hub/`、`internal/JobOwnership.kt`、`operation/`、`resource/`、`scope/`、`subscription/` 已有源文件。应逐文件核验 Hub lifecycle/state transition、domain hierarchy/ownership、scope manager teardown、resource lease reverse release、operation terminal states、request timeout/cancel/result、registry/shutdown coordination。源文件存在但完整集成验收仍是进行中。
-- **Testing（0/0）**：未实现专用测试工具 API。Core/Contracts/Runtime/Benchmark 自有测试不能标记 Testing module 已完成。
-- **Benchmark（17/9）**：Java JMH entry points + Kotlin fixtures/support + JUnit fixture tests 已实现多种 lifecycle/throughput/latency/backpressure cases；当前没有 main 上的原始测量结论，不能写“性能已提升”或“满足预算”。
-- **Diagnostics（0/0）**：未实现生产诊断源码；不得把 Core 暴露的计数器、Benchmark fixture 里的 assertions 或日志等同于正式 Inspector/Tracing/Metrics/Leak Detector/Exporter。
-
-## B. 18 个业务领域的 Main 完成状态（逐域标记）
-
-状态定义：
-- **契约覆盖**：main 中已有该域的聚合强类型契约文件/Topic，但未证明生产 producer→consumer 闭环。
-- **基础支撑/部分**：Core/Runtime 有可复用通用能力，仍无该域完整 app integration。
-- **未完成**：没有该域的 Flow Event 生产接线与消费闭环。
-- **完成**：真实生产闭环、owner/scope 生命周期、领域测试与 exact-head verification 均有证据。按该严格门槛，本次 main 审计没有可标记为“完成”的领域。
-
-| # | 业务域 | Main 契约源文件 | main 状态 | 需完成的具体闭环/审计点 |
-|---:|---|---|---|---|
-| 01 | IDE 基础交互 | `interaction/InteractionEvents.kt` | 契约覆盖；未完成 | Window/Panel/Dialog/Navigation producer 与 lifecycle-aware consumer；去重与局部 state 边界；window scope teardown |
-| 02 | Editor | `editor/EditorEvents.kt` | 契约覆盖；未完成 | 由 EditorSession/Document transaction 发布；revision/version gate；增量流、gap detection、snapshot resync、Journal；EditorInstance owner |
-| 03 | File/Directory/FileTree/Workspace | `workspace/WorkspaceEvents.kt` | 契约覆盖；未完成 | File/Watcher/Tree/Workspace真实 producers；SAF permission、路径脱敏；workspace/project scope；external conflict |
-| 04 | Project/Module/Gradle/Build | `project/ProjectBuildEvents.kt` | 契约覆盖；未完成 | Gradle task/build producers、progress/log batching、终态 outcome、取消与真实 process/Job 联动；project/build/task scopes |
-| 05 | Terminal/Shell/ADB/Fastboot | `terminal/TerminalEvents.kt` | 契约覆盖；未完成 | PTY/session/command/output producer-consumer；有界输出、loss marker、session teardown、命令终态 |
-| 06 | Debugger/Profiler/Runtime/Inspection | `debugger/DebuggerEvents.kt` | 契约覆盖；未完成 | DebugSession/process/crash/inspection producer；采样与批处理；取消、重启与调试 session scope |
-| 07 | Network/HTTP/WebSocket | `network/NetworkEvents.kt` | 契约覆盖；未完成（PR #638 有未合并接线） | main 尚无 connectivity monitor bridge；需状态消费者、retry/backoff、callback 注册回收、request correlation/deadline 与 payload redaction |
-| 08 | Database/Storage/Cache/Persistence | `storage/StorageEvents.kt` | 契约覆盖；未完成 | 实际 transaction/migration/cache/storage producers；storage scope；可靠性与持久化语义必须由真实 storage adapter 提供 |
-| 09 | Settings/Configuration/Theme | `settings/SettingsEvents.kt` | 契约覆盖；未完成（PR #638 有未合并接线） | main 尚无 PreferenceManager→Runtime typed bridge；覆盖 changed/removed preference、revision clock、敏感配置值禁止进入 event payload |
-| 10 | Plugin/Extension/Service/Provider | `plugin/PluginEvents.kt` | 契约覆盖；未完成 | Plugin lifecycle/capability producers；unload/revoke 时 subscription/resource/classloader cleanup |
-| 11 | LSP/Language Server/Code Intelligence | `lsp/LanguageServerEvents.kt` | 契约覆盖；未完成 | server/request/diagnostic producers；document-version fencing、late response/cancellation、server crash/restart |
-| 12 | Git/VCS | `git/GitEvents.kt` | 契约覆盖；未完成 | repository-scoped producers；branch/commit/merge/conflict/operation outcome；remote credential redaction |
-| 13 | Search/Index/Symbol/Workspace Scan | `search/SearchEvents.kt` | 契约覆盖；未完成 | index/search lifecycle 与 paged/incremental result producer-consumer；cancel/backlog/version invalidation |
-| 14 | AI/Conversation/Agent/Tool | `ai/AssistantEvents.kt` | 契约覆盖；未完成 | conversation/message/token/tool/approval producers；chunk order/batching、approval timeout/revoke、prompt/secret redaction |
-| 15 | Notification/Permission/Auth/Security | `security/SecurityEvents.kt` | 契约覆盖；未完成 | permission/auth/session/security producers；account isolation、audit policy、PII/secret redaction；Android platform adapter |
-| 16 | Preview/WebView/Design/Layout | `preview/PreviewEvents.kt` | 契约覆盖；未完成 | Preview/WebView/layout producers；preview instance scope、callback cleanup、source revision association |
-| 17 | Application/Lifecycle/Resource | `lifecycle/LifecycleEvents.kt` | 契约覆盖 + Runtime 通用支撑；未完成 | app/process/activity/service lifecycle 接线；hub/domain/resource lease ownership；startup/shutdown/recovery、leak evidence |
-| 18 | Collaboration/Remote/Synchronization | `collaboration/CollaborationEvents.kt` | 契约覆盖；未完成 | remote session/presence/sync/conflict producers；session isolation、disconnect/reconnect/resync；不得无实现证据宣称 CRDT/OT |
-
-**本次标记结论：18/18 领域有契约源文件；0/18 领域满足严格的“生产级完整闭环完成”门槛。** 这不是说领域模型完全没有实现，而是 main 当前证据不支持把任何域宣称为 producer/consumer integration 已验收完成。PR #638 当前只针对 Settings 与 Network 接线；在其合并前仍不得将两域的 app integration 计入 main。
-
-## C. 更新后的阶段计划与完成门禁
-
-| 阶段 | 当前 main 状态 | 下一步交付（按依赖顺序） | 退出门禁 |
-|---|---|---|---|
-| P0 Legacy EventBus audit/retirement prep | 进行中 | 对 Greenrobot EventBus 三模块、KAPT AppEventsIndex/generated sources、所有生产者/订阅者/注册/priority/sticky/thread-mode 做本地 exhaustive scan；区分 Sora/ChatAI/UI effect 专用流；写逐调用点迁移清单 | 全调用点 owner + lifecycle + replacement map；构建基线；旧模块不能提前删除 |
-| P1 Core | 基础实现已合入；验收进行中 | 对 publisher lease、close/cancel race、partial fan-out admission、scope sequence reclaim 做 deterministic tests + stress；exact-head Gradle CI；执行 JMH/GC JSON，追加原始数据与环境元数据 | exact-head CI green；并发压力无漏/重/跨 scope delivery；原始 P50/P95/P99/throughput/allocation 数据；不接受无数据性能宣称 |
-| P2 Contracts | 18 域契约初步覆盖；验收进行中 | 逐域 schema/topic/ID/payload/state-vs-event/scope/reliability 审查；建立 feature producer/consumer owner matrix；从 Settings/Network 开始真实接线，再按审计顺序推进 | 领域契约 tests + producer/consumer integration tests + exact-head CI；敏感字段审查 |
-| P3 Android | main 未实现 | lifecycle START/STOP collect semantics、Compose state/effect collector、Main dispatcher、callbackFlow registration/overflow/undelivered handling、connectivity adapter tests | lifecycle cancellation/restart、listener exactly-once unregister、overflow/error/cancel tests；Android Gradle/device evidence |
-| P4 Editor | main 未实现 | Document transaction/revision bound event API、incremental batching、gap detection/resync、Journal cursor/replay、Sora adapter | version-conflict/gap/resync/transaction tests；document text privacy；module exact-head CI |
-| P5 Runtime | 部分实现 | 补 registry/shutdown coordinator、ScopeManager race、request timeout/cancel/late-result、operation/recovery/monitoring；与 Android lifecycle/App composition root 集成 | startup/shutdown/repeated close/resource lease tests；所有 scope owners teardown；完整 runtime integration |
-| P6 Testing | main 未实现 | TestEventClock/TestScope、fake publisher/subscriber、sequence/reliability/backpressure assertions、recovery/concurrency helpers | 测试工具自身 unit tests + 示例 suites 真正采用 |
-| P7 Benchmark | benchmark 源码主体已实现 | 在稳定 runner 上运行 JMH 1/4/8 workers、GC profiler JSON；追加 heap-retention、allocation profiling、Android target device measurement | 原始结果、环境元数据、baseline/compare；无结果不算 PERF acceptance |
-| P8 Diagnostics | main 未实现 | Inspector、bounded trace/correlation timeline、metrics/drop/latency analyzer、leak detectors、redacted exporter | diagnostics overhead/retention bounds、PII/secret redaction、leak false-positive tests |
-| P9–P12 Migration & retirement | 未完成 | 逐域迁移真实 call sites；旧 EventBus retirement、generated index/KAPT 删除、settings duplicate include 清理、全仓依赖/引用验证 | 全生产 callers migrated；zero old references/generated index；full build/test + runtime regression |
-
-### C.1 18 域迁移顺序（基于依赖/低风险，状态不表示完成）
-
-1. Settings/Configuration（09）— value-free preference facts + StateFlow snapshot，先验证 removed/changed/revision。
-2. Network/Connectivity（07）— lifecycle-owned callback bridge + connectivity StateFlow + retry/backoff。
-3. Application/Lifecycle/Resource（17）— Hub/domain/lease shutdown 与 app/process lifecycle 整合。
-4. File/Workspace（03）— workspace/project scope、watcher reconnect、external change conflict。
-5. Project/Build（04）— build/task correlation、progress/log batching、terminal outcome/cancel。
-6. IDE Interaction（01）— window/panel/navigation facts；UI local state 不全局化。
-7. Terminal（05）— session/command/output bounded streams。
-8. Editor（02）— version-bound delta、transaction、gap/resync、Journal。
-9. LSP（11）— documentVersion fencing、request lifecycle、diagnostics。
-10. Git（12）— repository scope、operation outcomes、conflict/credential redaction。
-11. Search（13）— paged/incremental results、index invalidation、cancel.
-12. Plugin（10）— capability revoke/unload/owner cleanup。
-13. Storage（08）— transaction/migration/cache lifecycle; durable behavior only with real storage.
-14. Debugger/Profiler（06）— sampled telemetry and session lifecycle.
-15. Preview（16）— preview instance scope and renderer callback cleanup.
-16. AI（14）— conversation/tool/approval/token chunk lifecycle and privacy.
-17. Security/Auth/Permission/Notification（15）— high-sensitivity payload review, audit policy, platform authorization boundaries.
-18. Collaboration/Remote/Sync（18）— remote session isolation, reconnect/resync/conflict, protocol guarantees only when implemented.
-
-### C.2 Main audit limitations
-
-- This pass used GitHub main branch metadata and recursive Git Tree inventory to count and map tracked source files. It did **not** execute a local checkout-wide ripgrep, Gradle build, instrumentation test, JMH run, heap profiler or device test.
-- Therefore, source-file presence and repository structure are confirmed; implementation semantics are only confirmed to the extent documented by source-map/plan and PR evidence. Full line-by-line review of all 110 production source files and 53 tests remains a separate code-review/verification gate.
-- Current main SHA is the snapshot identifier above. Re-run the inventory when main moves; never silently carry this status to a later HEAD.
+This JMH SampleTime benchmark varies unrelated retained owners (1/8/32/128) and target-scope retained topic keys (1/4/16). It prepares state outside the measured invocation, measures only `releaseScope(targetScope)`, and verifies unrelated owner state remains unchanged. The manual JMH workflow must collect raw JSON and environment metadata before any performance conclusion. The benchmark has not yet been run.

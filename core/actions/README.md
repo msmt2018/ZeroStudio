@@ -48,3 +48,8 @@
 ## Compose interaction policy
 
 The Compose renderer now exposes a host-scoped semantic haptic adapter through `ActionTheme` and resolves reduced motion against Android's animator setting plus an explicit host override. Components must emit haptics only for accepted semantic transitions; ordinary clicks, repeated selection, progress updates and pointer frames are not blanket feedback events. The shared policy is an incremental implementation and does not imply full Phase 7 acceptance.
+
+
+### Recent interaction adoption
+
+Navigation Rail and Drawer use transition-only selection haptics; Command Palette maps the IME Search action to the first enabled result; confirmation dialogs emit semantic confirmation feedback only at the confirm callback. The dropdown semantic-description compiler defect found in Actions Core Validation #1205 has been corrected, but the new HEAD still requires CI verification. These are incremental Phase 7 changes, not an acceptance claim.

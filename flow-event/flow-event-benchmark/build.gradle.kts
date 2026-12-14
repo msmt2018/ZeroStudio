@@ -1,4 +1,5 @@
 import org.gradle.api.tasks.JavaExec
+import org.gradle.api.tasks.testing.logging.TestExceptionFormat
 
 plugins {
   alias(libs.plugins.kotlin.jvm)
@@ -21,6 +22,13 @@ dependencies {
 
 tasks.test {
   useJUnit()
+  testLogging {
+    events("failed")
+    exceptionFormat = TestExceptionFormat.FULL
+    showCauses = true
+    showExceptions = true
+    showStackTraces = true
+  }
 }
 
 val jmhReport = layout.buildDirectory.file("reports/jmh/flow-event-jmh.json")

@@ -138,22 +138,32 @@ private fun MenuNodes(
                                 append(node.definition.accessibilityLabel ?: node.definition.title)
                                 shortcutText?.let { append(", shortcut ").append(it) }
                             }
-                            when (presentation) {
+                            val semanticState = when (presentation) {
                                 ActionPresentationKind.CHECKBOX_MENU_ITEM -> {
                                     role = Role.Checkbox
-                                    toggleableState = if (node.state.checked) ToggleableState.On
-                                    else if (node.state.indeterminate) ToggleableState.Indeterminate
-                                    else ToggleableState.Off
+                                    toggleableState = when {
+                                        node.state.indeterminate -> ToggleableState.Indeterminate
+                                        node.state.checked -> ToggleableState.On
+                                        else -> ToggleableState.Off
+                                    }
+                                    when {
+                                        node.state.indeterminate -> "Partially checked"
+                                        node.state.checked -> "Checked"
+                                        else -> "Not checked"
+                                    }
                                 }
                                 ActionPresentationKind.RADIO_MENU_ITEM -> {
                                     role = Role.RadioButton
                                     selected = node.state.checked
+                                    if (node.state.checked) "Selected" else "Not selected"
                                 }
-                                else -> Unit
+                                else -> null
                             }
                             val disabledReason = node.state.disabledReason
                                 ?: if (!ancestorsEnabled) "Parent action group is disabled" else null
-                            disabledReason?.let { reason -> stateDescription = reason }
+                            val description = listOfNotNull(semanticState, disabledReason)
+                                .joinToString(separator = ". ")
+                            if (description.isNotBlank()) stateDescription = description
                         },
                         text = {
                             Column {

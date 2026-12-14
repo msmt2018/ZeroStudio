@@ -15,6 +15,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.zerostudio.idea.actions.compose.ActionIconContent
@@ -42,11 +47,22 @@ fun ActionButton(
         enabled = state.isInteractable,
         modifier = modifier
             .defaultMinSize(
-                minWidth = style.layout.minWidthDp.dp,
-                minHeight = style.layout.minHeightDp.dp,
+                minWidth = maxOf(style.layout.minWidthDp.dp, 48.dp),
+                minHeight = maxOf(style.layout.minHeightDp.dp, 48.dp),
             )
             .semantics {
                 contentDescription = definition.accessibilityLabel ?: definition.title
+                role = Role.Button
+                toggleableState = when {
+                    state.indeterminate -> ToggleableState.Indeterminate
+                    state.checked -> ToggleableState.On
+                    else -> ToggleableState.Off
+                }
+                stateDescription = when {
+                    state.indeterminate -> "Partially checked"
+                    state.checked -> "Checked"
+                    else -> "Not checked"
+                }
             },
         contentPadding = PaddingValues(
             horizontal = style.layout.horizontalPaddingDp.dp,

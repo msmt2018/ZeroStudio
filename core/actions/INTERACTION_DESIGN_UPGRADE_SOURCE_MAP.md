@@ -131,3 +131,31 @@ Implemented source files:
 The policy infrastructure is intentionally not treated as complete component adoption. Remaining consumers must be wired by semantic event: confirmed operation result, rejected result, toggle transition, long press, context menu, gesture threshold/end and discrete slider ticks. Do not add blanket click haptics.
 
 No test source was added in this implementation slice. Android/Compose compilation and workflow validation remain pending; the existence of these files is not validation evidence.
+
+
+## 6. Incremental renderer adoption and workflow correction (2026-12-14)
+
+The shared haptic/motion policy slice has now begun adoption by existing renderer files. The following in-place upgrades are committed to `main`:
+
+- `components/ActionNavigationBar.kt`: render optional Action badge with Material3 `BadgedBox` in the icon slot. The Material3 `NavigationBarItem` artifact used by this repository does not expose a `badge` parameter; the previous direct parameter caused the Actions Core Validation renderer compile to fail. The implementation is corrected without changing the navigation host ownership contract.
+- `components/ActionButton.kt`: both button variants enforce at least 48dp minimum width and height; expose explicit Button role and checked/indeterminate state descriptions.
+- `components/ActionListItem.kt`: enforce at least 48dp minimum primary row height and expose checked/partially-checked state descriptions.
+- `components/ActionToolbar.kt`: establish a focus group for stable keyboard/D-pad traversal across the horizontally scrollable toolbar.
+- `components/ActionDropdownMenu.kt`: expose checkbox/radio semantic state alongside disabled/ancestor-disabled reasons.
+
+These changes are production component adoption, not completion of the full Interaction Design System. Remaining work includes focused state lifecycle and return-focus behavior for menus/dialogs/sheets, pointer/right-click and long-press coordination, adaptive toolbar overflow priority, motion token propagation through actual animated surfaces, and host-integrated success/error haptic events.
+
+Validation status at this documentation update: the previous Actions Core Validation run failed at `ActionNavigationBar.kt:75` because the Material3 `NavigationBarItem` had no `badge` parameter; the fix is committed. A new validation run for the updated HEAD must complete before this slice can be reported as compile-verified. No new test source was added in this pass.
+
+
+## 7. Navigation, modal and command-palette adoption — 2026-12-14
+
+The next renderer adoption slice is committed on `main`:
+
+- `components/ActionDropdownMenu.kt`: corrected the non-null `SemanticsPropertyReceiver.stateDescription` assignment. Empty semantic descriptions are now omitted rather than assigning null, which was the concrete Kotlin compiler failure in Actions Core Validation #1205.
+- `components/ActionNavigationRail.kt`: emits SegmentTick only when an enabled, not-yet-selected navigation item is selected; repeated selection is a no-op.
+- `components/ActionNavigationDrawer.kt`: aligns drawer selection with the same transition-only haptic rule and exposes selected/unavailable state descriptions. Ancestor-disabled state remains enforced.
+- `components/ActionCommandPalette.kt`: configures the IME Search action to dispatch the first currently interactable result and dismiss; when no enabled result exists, Search is a no-op.
+- `components/ActionDialog.kt`: emits Confirm feedback at the explicit confirmation callback boundary, not when the dialog is displayed.
+
+The renderer remains host-driven: these components do not create a navigation stack, mutate ActionState, or take ownership of domain task lifetimes. Focus return, predictive Back, dialog/sheet lifecycle restoration, adaptive layout policy, and real-device accessibility verification remain open work. No test source was added in this slice.
