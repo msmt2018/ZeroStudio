@@ -1108,3 +1108,9 @@ This is a partial renderer upgrade, not Phase 7 acceptance. Test sources were no
 - Added focus-group boundaries to the navigation surfaces (including scrollable Drawer content and the composite Tabs row); this improves local traversal grouping but does not claim host-level focus entry/return or predictive Back integration.
 - No implicit pop-to-top behavior was added. Any reselect navigation behavior must be an explicit Host policy, not guessed by the renderer.
 - Phase 5 and Phase 7 remain incomplete; exact-head workflow evidence and real host/device input verification are still required.
+
+
+## 2026-12-15 — Phase 7 nested submenu accessibility state (PR #632)
+
+- `ActionSubmenuItem` now publishes Expanded/Collapsed state descriptions from the exact submenu expansion state held by `ActionDropdownMenu`; explicit disabled reasons retain precedence.
+- No second submenu state owner was introduced. This is not a cascading-menu or keyboard/focus completion claim; popup placement, directional navigation, focus transfer/return and Escape/Back lifecycle remain open.
