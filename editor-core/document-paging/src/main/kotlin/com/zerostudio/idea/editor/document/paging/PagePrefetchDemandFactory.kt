@@ -23,7 +23,10 @@ class PagePrefetchDemandFactory(
     require(index.pages.isNotEmpty() || anchorPageIndex == 0L) {
       "An empty document only accepts page anchor zero"
     }
-    val planned = policy.plan(anchorPageIndex, direction, index.pages.size.toLong())
+    val planned = PagePrefetchDemand.orderByPriority(
+      policy.plan(anchorPageIndex, direction, index.pages.size.toLong()),
+      direction,
+    )
     return PagePrefetchDemand(
       documentId = index.documentId,
       documentVersion = index.documentVersion,
