@@ -1081,3 +1081,7 @@ DocumentStreamRegistry now supports explicit stream replacement for a logical Do
 ## 24. Consumer-to-journal cursor resolution — 2026-12-15
 
 Added `DocumentChangeJournal.cursorAt(revision, sequence)` and the matching storage-adapter contract. `JournalReplayCoordinator.replayFromCurrentProcessorCursor` now resolves the consumer's last applied document position to the retained journal cursor, avoiding a second persisted cursor in each EditorInstance. If the position is no longer retained, it requests snapshot recovery. Sources are committed but unverified.
+
+## 25. External payload integrity and bounded leases — 2026-12-15
+
+Every `ChangePayloadReference` now requires a SHA-256 digest of the complete immutable payload. Added `ChangePayloadStore`/`ChangePayloadLease` contracts for bounded range reads, explicit lease release and full-content verification. `JournalIntegrity` binds the content digest reference into the event digest; the projection applier must verify the actual external bytes through the payload store before applying. Journal record quotas and external payload storage quotas remain separate. Sources are committed but unverified.
