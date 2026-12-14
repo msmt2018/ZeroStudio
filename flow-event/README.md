@@ -146,3 +146,25 @@ The complete design set is maintained as eight separate documents. These are des
 8. [Diagnostics — tracing, topology, redaction and leak detection](./modules/FLOW_EVENT_DIAGNOSTICS_MODULE_PLAN.md)
 
 The [development plan](./DEVELOPMENT_PLAN.md#15-八模块独立源码地图与开发计划索引2026-12-13) contains the 18-domain responsibility matrix, dependency rules, module collaboration flow, acceptance gates and criteria for considering an additional Gradle library. No ninth module or `flow-event-compat` is planned by default.
+
+
+---
+
+## Main branch source audit — 2026-12-14
+
+The latest audited `main` snapshot is `121e319d8d099d355833c4bb65d3ac9105393555`. The exact tracked Kotlin/Java source inventory is recorded in [DEVELOPMENT_PLAN.md — Main branch source audit snapshot](./DEVELOPMENT_PLAN.md#main-分支源码审计快照-2026-12-14-main-head-121e319d8d099d355833c4bb65d3ac9105393555).
+
+| Module | Production source files | Test source files | Status |
+|---|---:|---:|---|
+| Core | 46 | 37 | Foundation implemented; acceptance still open |
+| Contracts | 19 | 1 | 18 domain contract files present; per-domain integrations unaccepted |
+| Android | 0 | 0 | No production API merged to main |
+| Editor | 0 | 0 | No production API merged to main |
+| Runtime | 28 | 6 | Lifecycle/Hub/Domain/Scope/operation/resource foundations partial |
+| Testing | 0 | 0 | Dedicated test utilities not implemented |
+| Benchmark | 17 | 9 | Benchmark source/fixtures present; raw performance measurements pending |
+| Diagnostics | 0 | 0 | Dedicated diagnostics APIs not implemented |
+
+**Domain completion rule:** contract file or Topic presence is not a completed business domain. A domain requires a real production producer→typed consumer path, scope/owner teardown, domain integration tests and exact-head verification. On this main snapshot, **18/18 domains have contract source coverage, while 0/18 meet the strict production integration completion gate**.
+
+PR [#638](https://github.com/msmt2018/ZeroStudio/pull/638) currently develops Android lifecycle/callback adapters and application-level Settings/Network bridges on `didactic-system`; those changes are not counted as main until merged. Full local exhaustive scan, Gradle verification, instrumentation, JMH raw results, heap-retention profiling and device tests remain outstanding. The inventory therefore must not be interpreted as a claim that all listed source files were line-by-line reviewed or passed tests.
