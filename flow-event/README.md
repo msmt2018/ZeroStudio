@@ -226,3 +226,6 @@ Editor code-intelligence and structure topics now cover completion, hover, defin
 
 
 The Editor L3 path now includes a bounded per-document SharedFlow stream with explicit backpressure, consumer cursor acknowledgements, lifecycle/registry management and snapshot cursor rebasing. Buffer capacity is bounded by both event count and maximum inline batch bytes. No-subscriber and backpressured commits are explicit outcomes; new collectors must start from a snapshot matching the current stream head.
+
+
+The Editor L4 journal now has bounded retention, independent journal cursors, integrity metadata, replay pages, checkpoint contracts and an in-memory implementation. The in-memory journal is volatile, not durable. A durable storage adapter SPI is defined but not yet implemented. Configured dispatchers append before live publication and fail closed on journal divergence.
