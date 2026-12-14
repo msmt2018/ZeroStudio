@@ -31,7 +31,7 @@ flow-event-editor/src/main/kotlin/com/zerostudio/idea/flow/event/editor/
 │             TransactionId.kt, EditorProtocolIdentityMapper.kt
 ├── model/ DocumentChange.kt, DocumentChangeBatch.kt, EditorPayloadLimits.kt,
 │          Utf8ByteLength.kt, TransactionPayloadBudget.kt, DocumentSnapshotDescriptor.kt,
-│          TextEditDescriptor.kt, TextByteRange.kt, ChangePayloadReference.kt,
+│          TextEditDescriptor.kt, TextByteRange.kt, ChangePayloadReference.kt, ChangePayloadStore.kt,
 │          CommitOrigin.kt
 ├── transaction/ CommittedTransactionInput.kt, CommittedTransactionMapper.kt,
 │               TransactionRecordValidator.kt, TransactionOrdering.kt,
@@ -204,7 +204,7 @@ flow-event-editor/src/main/kotlin/com/zerostudio/idea/flow/event/editor/
 
 
 
-Implemented production sources (122 files). Every row marked IMPLEMENTED_SOURCE_UNVERIFIED is committed, but has not been compile-verified. Remaining files in the target tree are TARGET. External owners remain EXISTING/INTEGRATION/DEFERRED. A target becomes implemented only when the exact production file is committed and its API has a defined producer/consumer. Interfaces without real callers are not complete. No placeholder/no-op/demo source is accepted. Tests remain outside this map until the production source-map closure gate.
+Implemented production sources (123 files). Every row marked IMPLEMENTED_SOURCE_UNVERIFIED is committed, but has not been compile-verified. Remaining files in the target tree are TARGET. External owners remain EXISTING/INTEGRATION/DEFERRED. A target becomes implemented only when the exact production file is committed and its API has a defined producer/consumer. Interfaces without real callers are not complete. No placeholder/no-op/demo source is accepted. Tests remain outside this map until the production source-map closure gate.
 
 
 Batch-bound refinement: DocumentChangeBatch now enforces aggregate limits of 256 committed transactions, 16,384 edit descriptors, 16,384 changed ranges and 256 KiB inline UTF-8 payload. Per-transaction limits remain independently enforced. These are explicit admission ceilings, not measured optimal capacities; production tuning remains a later benchmark decision.
@@ -282,3 +282,6 @@ Stream generation replacement: DocumentStreamRegistry.replace requires a strictl
 
 
 Journal cursor recovery: DocumentChangeJournal.cursorAt resolves the consumer's last applied (DocumentRevision, DocumentSequence) to a retained JournalCursor. JournalReplayCoordinator can therefore start from the processor state without requiring consumers to persist a second cursor. If the applied position has expired from retention, the coordinator requests a snapshot.
+
+
+External payload boundary: every ChangePayloadReference carries a SHA-256 content digest. JournalIntegrity binds that digest into the event record; the consumer's ChangePayloadStore lease must verify the complete referenced bytes before the projection applier commits. Journal record byte quotas do not include external payload storage quotas; payload retention is owned by the payload store/storage adapter.
