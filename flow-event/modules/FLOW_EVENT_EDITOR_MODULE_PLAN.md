@@ -218,3 +218,8 @@ Flow Event Editor exposes only immutable protocol models, mapper inputs, Core pu
 ## 12. Consumer continuity processor increment — 2026-12-15
 
 Added `ConsumerRevisionState`, `RevisionGapDetector`, `DuplicateChangeGuard`, `ChangeContinuityValidator`, `ChangeApplyResult`, `DocumentChangeApplier` and `DocumentChangeProcessor`. The processor serializes one consumer projection, advances its cursor only after atomic apply, rejects wrong document/generation and out-of-order events, and pauses on revision/sequence gaps. Projection cancellation or exception fails closed to OUT_OF_SYNC. Recovery snapshot installation must match the document, use a non-older stream generation, and cover the highest observed gap revision/sequence. Sources are committed but unverified; no Editor tests were added.
+
+
+## 13. Snapshot recovery increment — 2026-12-15
+
+Added snapshot descriptor/lease/provider/installer contracts, correlated `DocumentResyncRequest`, validation, explicit resync state machine/result, coordinator and consumer recovery requirement. Snapshot reads enforce a caller byte budget and must return caller-owned bounded bytes; the coordinator owns lease closure and applies a positive timeout. Same-generation snapshots must cover the requested revision/sequence; older generations are rejected. A new generation is accepted only for the same document and is then installed through the processor's validated snapshot gate. All sources remain unverified; no Editor tests were added.
