@@ -1,6 +1,6 @@
 # Flow Event Android — Android Lifecycle / Compose / Platform Callback 适配计划与源码地图
 
-> 规范来源：父计划第 1–7、10–12、14.2–14.4 节；模块状态：P4 Android 适配进行中；Lifecycle Flow/Core subscription adapter 与有界 callbackFlow adapter 已实现，首批 JVM tests 尚待执行，Gradle 验证受根 AGP 9.5.0 解析阻塞。
+> 规范来源：父计划第 1–7、10–12、14.2–14.4 节；模块状态：P4 Android 适配进行中；Lifecycle Flow/Core subscription adapter、有界 callbackFlow adapter 与 ConnectivityManager 状态源已实现，正式 Gradle 验证受根 AGP 9.5.0 解析阻塞。
 > Gradle project：`:flow-event:flow-event-android`；Package：`com.zerostudio.idea.flow.event.android`。
 > 类型：Android Library。依赖 Core + AndroidX Lifecycle；Compose Runtime 按需依赖。不得依赖业务 feature，不让 Core 反向依赖 Android。
 
@@ -75,6 +75,12 @@ flow-event-android/src/main/kotlin/com/zerostudio/idea/flow/event/android/
 │   ├── [x] ListenerRegistration.kt
 │   ├── [x] CallbackRegistrationGuard.kt
 │   └── [x] CallbackBufferOverflowException.kt
+├── connectivity/
+│   ├── [x] AndroidConnectivityPlatform.kt
+│   ├── [x] ConnectivityMonitor.kt
+│   ├── [x] ConnectivityPlatform.kt
+│   ├── [x] NetworkConnectivityState.kt
+│   └── [x] NetworkTransport.kt
 ├── util/
 │   ├── ActivityEventExtensions.kt
 │   ├── FragmentEventExtensions.kt
@@ -90,6 +96,8 @@ flow-event-android/src/main/kotlin/com/zerostudio/idea/flow/event/android/
 src/test/          [x] LifecycleFlowExtensionsTest.kt (stop/restart/destroy)
                    [x] CallbackFlowAdapterTest.kt (unregister/overflow/register failure)
                    [x] CallbackRegistrationGuardTest.kt (close/attach race)
+                   [x] ConnectivityMonitorTest.kt (initial snapshot/race/change/cleanup)
+                   [x] NetworkConnectivityStateTest.kt (capability invariants)
 src/androidTest/   Activity/Fragment recreation, Compose recomposition, multi-window,
                    process foreground/background, permission callback, Main confinement
 ```
@@ -122,3 +130,5 @@ Android Library；compileSdk/minSdk 与仓库版本目录统一。Lifecycle Runt
 - exact-head Android compile/test/device test；设备测试证据与 JVM 单测分开报告。
 
 当前 Lifecycle collector 用 `repeatOnLifecycle` 管理每次 active interval 内的 Flow 或 Core `SubscriptionHandle`；停止时取消上游并等待清理，重新启动时建立新收集。LifecycleSubscription.isActive 表示当前 collection 是否运行，而不是 lifecycle watcher 是否仍存活。Lifecycle adapter 不承诺补发停止期间的 SharedFlow ephemeral event。CallbackFlowAdapter 使用有界缓冲；缓冲溢出以明确异常终止 Flow，不静默丢弃；registration handle 通过 close/attach guard 恰好清理一次。Callback adapter 生产源码离线编译成功，7 项 adapter/registration tests 通过本地 JUnit 兼容运行器；正式 Android Gradle/JUnit 与 Lifecycle tests 因根 Gradle 无法解析 `com.android.application:9.5.0` 尚未执行。其余 Compose、Process/ViewModel、平台 callback 和 device 验收尚未实现。
+
+Connectivity adapter 通过 `ConnectivityPlatform` 隔离 Android API，`ConnectivityMonitor` 对每个 collector 独立注册并在取消时注销；注册竞态通过回调后重新取快照消解，发出 conflated 的最新状态而不承诺保留每次链路切换。`AndroidConnectivityPlatform` 仅暴露传输类别与 Internet capability/validation，不保留 `Network` 或 `NetworkCapabilities`，要求 manifest 声明 `ACCESS_NETWORK_STATE` 且设备 API 24+。9 项 Connectivity JVM tests 已通过使用 Gradle 内置 Kotlin 2.3.21、缓存 Coroutines 1.8.0 和本地 JUnit 兼容运行器的离线测试；Android API 使用临时签名 stub 编译，因此不是 Android SDK/API compatibility 证据。正式 Android Gradle/JUnit 仍被 AGP 9.5.0 解析阻塞。Connectivity contracts 的实际 Topic 发布/消费及其余平台适配仍待后续阶段。
