@@ -10,6 +10,11 @@ public interface JournalStorageAdapter {
     maxBytes: Long,
   ): JournalReplayResult
 
+  public suspend fun cursorAt(
+    revision: com.zerostudio.idea.flow.event.editor.identity.DocumentRevision,
+    sequence: com.zerostudio.idea.flow.event.editor.identity.DocumentSequence,
+  ): JournalCursor?
+
   public suspend fun writeCheckpoint(checkpoint: JournalCheckpoint): Boolean
 
   public suspend fun retentionFloor(): JournalCursor
