@@ -437,3 +437,13 @@ Hardening 不建立独立巨型模块。只有基线或 profiler 证明现有类
 | `compose/.../components/ActionNavigationTabs.kt` | Current destination is not re-dispatched from either Tab or overflow menu; composite focus group. | Host retains selected destination, restoration and typed navigation results. |
 
 The source change closes a renderer-level reselect rule only. It is not evidence that Activity/Fragment/Compose Host migration or keyboard/D-pad focus restoration is complete.
+
+
+## 11. Phase 7 nested menu disclosure state mapping — 2026-12-15
+
+| File | Responsibility |
+|---|---|
+| `compose/.../components/ActionSubmenuItem.kt` | Projects the controlled expanded/collapsed state into accessibility `stateDescription`, without overriding a concrete disabled reason. |
+| `compose/.../components/ActionDropdownMenu.kt` | Supplies the exact keyed transient expansion state to the submenu row; remains the sole owner of renderer-local submenu expansion. |
+
+The current menu remains an inline nested projection. Cascading popup geometry, directional keyboard navigation, focus transfer/restoration and Escape/Back dismissal arbitration are not implemented by this delta and remain in the Phase 7/Host plan.
