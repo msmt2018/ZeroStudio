@@ -29,4 +29,9 @@ public object EditorPayloadLimits {
 
   /** Aggregate committed-range count bound across one transport batch. */
   public const val MAX_CHANGED_RANGES_PER_BATCH: Int = 16_384
+
+  public const val MAX_CURSORS_PER_INSTANCE: Int = 256
+  public const val MAX_SELECTIONS_PER_INSTANCE: Int = 256
+  public const val MAX_RENDER_RANGES: Int = 256
+  public const val MAX_COMPOSITION_BYTES: Long = 16L * 1024L
 }
