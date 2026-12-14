@@ -213,3 +213,8 @@ The authoritative `:flow-event:flow-event-editor` module remains pure Kotlin/JVM
 - Android/Sora integration owner: IME/Sora callback bridge; platform resources remain outside the protocol core.
 
 Flow Event Editor exposes only immutable protocol models, mapper inputs, Core publisher/subscriber adapters and lifecycle scope identity. This avoids dependency inversion and prevents the event infrastructure from becoming a second editor runtime.
+
+
+## 12. Consumer continuity processor increment — 2026-12-15
+
+Added `ConsumerRevisionState`, `RevisionGapDetector`, `DuplicateChangeGuard`, `ChangeContinuityValidator`, `ChangeApplyResult`, `DocumentChangeApplier` and `DocumentChangeProcessor`. The processor serializes one consumer projection, advances its cursor only after atomic apply, rejects wrong document/generation and out-of-order events, and pauses on revision/sequence gaps. Projection cancellation or exception fails closed to OUT_OF_SYNC. Recovery snapshot installation must match the document, use a non-older stream generation, and cover the highest observed gap revision/sequence. Sources are committed but unverified; no Editor tests were added.
