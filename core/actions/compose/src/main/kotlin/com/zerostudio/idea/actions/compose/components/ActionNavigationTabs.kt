@@ -19,6 +19,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusGroup
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -102,7 +103,7 @@ fun ActionNavigationTabs(
     }
 
     Row(
-        modifier = modifier,
+        modifier = modifier.focusGroup(),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (visibleEntries.isNotEmpty()) {
@@ -149,7 +150,7 @@ fun ActionNavigationTabs(
                             text = { Text(node.definition.title) },
                             onClick = {
                                 overflowExpanded = false
-                                if (node.state.isInteractable && entry.ancestorsEnabled) {
+                                if (node.state.isInteractable && entry.ancestorsEnabled && !node.state.checked) {
                                     onAction(node)
                                 }
                             },
@@ -180,7 +181,7 @@ private fun NavigationTab(
     val badgeText = node.state.badge
     Tab(
         selected = node.state.checked,
-        onClick = { if (enabled) onAction(node) },
+        onClick = { if (enabled && !node.state.checked) onAction(node) },
         enabled = enabled,
         text = { Text(definition.title) },
         icon = if (icon != null || !badgeText.isNullOrBlank()) {
