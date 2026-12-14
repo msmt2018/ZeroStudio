@@ -1,7 +1,5 @@
 package com.zerostudio.idea.flow.event.editor.model
 
-import java.nio.charset.StandardCharsets
-
 /**
  * One edit expressed against the transaction's base revision.
  *
@@ -21,7 +19,10 @@ public data class TextEditDescriptor(
     }
 
     if (inlineReplacement != null) {
-      val actualLength = inlineReplacement.toByteArray(StandardCharsets.UTF_8).size.toLong()
+      val actualLength = Utf8ByteLength.count(inlineReplacement)
+      require(actualLength <= EditorPayloadLimits.MAX_INLINE_REPLACEMENT_BYTES) {
+        "Inline replacement exceeds the maximum UTF-8 payload budget; use a payload reference"
+      }
       require(actualLength == insertedByteLength) {
         "Inline replacement UTF-8 byte length does not match insertedByteLength"
       }
