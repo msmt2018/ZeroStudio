@@ -199,3 +199,6 @@ The initial inline replacement representation now has a hard 64 KiB UTF-8 ceilin
 ### E1 transaction mapping and batch increment — 2026-12-15
 
 Added production sources: `CommittedTransactionInput`, `CommittedTransactionMapper`, `TransactionRecordValidator`, `TransactionOrdering`, `TransactionPayloadBudget`, and `DocumentChangeBatch`. A batch preserves each committed transaction boundary and validates document/generation identity, contiguous document sequence and revision chain. The event payload now supports a referenced EDIT_BATCH representation for large edit sets; inline descriptors and changed ranges have explicit count limits, and transaction/batch inline bytes are bounded independently. The production source map tracks these files as committed but unverified. No Editor tests were added.
+
+
+Batch-bound refinement: DocumentChangeBatch now enforces aggregate limits of 256 committed transactions, 16,384 edit descriptors, 16,384 changed ranges and 256 KiB inline UTF-8 payload. Per-transaction limits remain independently enforced. These are explicit admission ceilings, not measured optimal capacities; production tuning remains a later benchmark decision.
