@@ -1317,3 +1317,17 @@ Source/test registration is present; exact-head CI, Android device instrumentati
 - Run `49156358833` on head `9a454ce85138315110a0a8a512bb6112c1986c6c`: isolated Actions Core JVM verification succeeded; Compose renderer + instrumentation Kotlin compilation failed at `ActionFeedbackMenuItemTest.kt:52` because one test body contained literal `\\n` escape sequences instead of line breaks.
 - Rewrote that test as ordinary formatted Kotlin while preserving its semantics assertion for host-published ERROR state (`Failed`) and action title.
 - This source correction is committed on the same PR branch. A new exact-head workflow result is required; this record does not claim compilation/test success. Phase 7 remains unaccepted; migration and legacy retirement remain frozen.
+
+
+## 1.6 Interaction design and haptic policy
+
+| File | Responsibility | Status |
+|---|---|---|
+| `INTERACTION_DESIGN_SYSTEM.md` | Precision Tooling visual language; Material 3 color/state/typography; component state matrices; semantic haptics; motion; accessibility; layout; acceptance and anti-patterns | Added on PR #632; implementation remains incremental |
+| `compose/.../interaction/ActionHapticFeedback.kt` | Compose-only `ActionHapticPolicy`, `ActionHapticEvent`, platform adapter and remembered access point; Core JVM remains UI-free | Implemented; exact-head Android compile pending |
+| `compose/src/androidTest/.../interaction/ActionHapticFeedbackTest.kt` | Disabled-policy silence, semantic mapping and opt-in keyboard activation | Test source added; CI/device execution pending |
+| `compose/.../components/ActionButton.kt` | Enforce minimum 48dp touch target for filled and icon actions; preserve Material3 state/dispatch behavior | Implemented; UI verification pending |
+| `compose/.../components/ActionListItem.kt` | Enforce minimum 48dp list-row touch height | Implemented; UI verification pending |
+| `compose/.../components/ActionChip.kt` | Enforce minimum 48dp chip touch height | Implemented; UI verification pending |
+
+Haptic events are intentionally not fired blindly from renderer click callbacks: those callbacks only dispatch an action and cannot know whether an asynchronous operation succeeded or failed. Hosts must emit Confirm/Reject from the single authoritative result observation point. Selection/toggle integrations must account for Material/Foundation's own feedback to avoid double vibration. This batch establishes the policy API and first touch-target corrections; it does not claim every Action control has completed integration.
