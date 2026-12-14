@@ -128,3 +128,5 @@ This is SOURCE / TEST SOURCE, not yet WIRED to the actual Compose viewport callb
 
 
 Bounded work admission: the in-flight byte reservation queue is capped (default 1,024 queued requests), and a single prefetch demand is capped at 4,096 page identities. Queue saturation is an explicit admission failure rather than an unbounded suspended-coroutine backlog.
+
+Demand replacement race correction: superseded work is cancelled synchronously before the replacement lazy Job starts; the replacement joins the previous Job before executing. This prevents a rapidly superseded lazy Job from skipping its own cancellation body and orphaning older work. A dedicated regression test is source-present; execution remains unverified.
