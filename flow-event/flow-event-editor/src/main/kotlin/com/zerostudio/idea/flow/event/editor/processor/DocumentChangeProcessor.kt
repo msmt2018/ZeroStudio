@@ -27,9 +27,22 @@ public class DocumentChangeProcessor(
 
   public val state: StateFlow<ConsumerRevisionState> = mutableState.asStateFlow()
 
-  public suspend fun accept(change: DocumentChange): ChangeApplyResult = mutex.withLock {
+  public suspend fun accept(change: DocumentChange): ChangeApplyResult =
+    acceptInternal(change, allowGapRecovery = false)
+
+  /** Applies a contiguous journal entry while the live stream collector is paused. */
+  public suspend fun acceptFromJournal(change: DocumentChange): ChangeApplyResult =
+    acceptInternal(change, allowGapRecovery = true)
+
+  private suspend fun acceptInternal(
+    change: DocumentChange,
+    allowGapRecovery: Boolean,
+  ): ChangeApplyResult = mutex.withLock {
     val current = mutableState.value
-    when (val continuity = ChangeContinuityValidator.validate(current, change)) {
+    when (
+      val continuity =
+        ChangeContinuityValidator.validate(current, change, allowGapRecovery)
+    ) {
       ChangeContinuity.Contiguous -> {
         val projectionResult =
           try {
@@ -101,6 +114,41 @@ public class DocumentChangeProcessor(
       minimumRequiredRevision = revision,
       minimumRequiredSequence = sequence,
     )
+  }
+
+  /** Marks the consumer gap-paused through a known authoritative stream head. */
+  public suspend fun markGapDetected(
+    minimumRevision: DocumentRevision,
+    minimumSequence: DocumentSequence,
+  ) {
+    mutex.withLock {
+      val current = mutableState.value
+      require(minimumRevision >= current.revision)
+      require(minimumSequence >= current.sequence)
+      val previousRevision = minimumRecoveryRevision
+      val previousSequence = minimumRecoverySequence
+      minimumRecoveryRevision =
+        if (previousRevision == null) minimumRevision else maxOf(previousRevision, minimumRevision)
+      minimumRecoverySequence =
+        if (previousSequence == null) minimumSequence else maxOf(previousSequence, minimumSequence)
+      mutableState.value = current.copy(syncState = ConsumerSyncState.GAP_DETECTED)
+    }
+  }
+
+  /** Completes a journal replay only when the consumer exactly reaches the stream head. */
+  public suspend fun completeReplay(
+    expectedRevision: DocumentRevision,
+    expectedSequence: DocumentSequence,
+  ) {
+    mutex.withLock {
+      val current = mutableState.value
+      require(current.syncState == ConsumerSyncState.SYNCHRONIZED)
+      require(current.revision == expectedRevision && current.sequence == expectedSequence) {
+        "Journal replay did not reach the expected stream head"
+      }
+      minimumRecoveryRevision = null
+      minimumRecoverySequence = null
+    }
   }
 
   /**
