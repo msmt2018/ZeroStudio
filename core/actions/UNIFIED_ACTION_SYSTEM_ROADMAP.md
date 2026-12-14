@@ -1033,3 +1033,14 @@ The implementation and instrumentation source files are registered on the existi
 - Native Material/Foundation toggle feedback must be checked before adding custom feedback to avoid duplicate vibration.
 - Exact-head Actions Core Validation and Android instrumentation compilation/execution are required. No CI pass or device verification is claimed until those results exist.
 - Phase 7 remains open; Phase 8 feature migration and Phase 9 legacy retirement remain unchanged and frozen until their existing gates are met.
+
+
+## 8. 当前工作批次新增的设计地图与计划（2026-12-14）
+
+本节补充 Phase 5/7/8/9/10 的实施文档索引，不改变任何阶段验收状态：
+
+- [交互升级源码地图](./INTERACTION_UPGRADE_SOURCE_MAP.md)：对现有 Compose 控件、模板、Theme、Haptic/Motion、Host 与输入处理源码建立升级责任地图。
+- [Phase 5/7/8/9/10 全面开发计划](./PHASE_5_7_10_DEVELOPMENT_PLAN.md)：明确 Host 迁移、Renderer 完善、业务 Provider 迁移、Legacy 退休与 Hardening 的实施范围、场景、顺序和门槛。
+- [Phase 5/7/8/9/10 源码地图](./PHASE_5_7_10_SOURCE_MAP.md)：区分现有源码、计划新增源码、待确认迁移源码和计划删除源码。
+
+本批次仅完成设计地图与开发计划文档，不代表 Phase 5/7/8/9/10 已实现或验收。测试源码地图与测试源码开发按当前工作约束延后，待开发计划和源码地图全部完成后另行规划。Phase 8/9 的实际迁移与退休工作不得因文档建立而提前标记完成。
