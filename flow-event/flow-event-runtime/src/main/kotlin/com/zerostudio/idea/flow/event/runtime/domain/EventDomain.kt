@@ -4,6 +4,7 @@ import com.zerostudio.idea.flow.event.core.api.Event
 import com.zerostudio.idea.flow.event.core.api.EventTopic
 import com.zerostudio.idea.flow.event.core.api.ScopedDeliveryResult
 import com.zerostudio.idea.flow.event.core.api.ScopedEventBus
+import com.zerostudio.idea.flow.event.contracts.common.OperationId
 import com.zerostudio.idea.flow.event.core.model.EventEnvelope
 import com.zerostudio.idea.flow.event.core.model.EventMetadata
 import com.zerostudio.idea.flow.event.core.model.ScopeId
@@ -15,6 +16,8 @@ import com.zerostudio.idea.flow.event.core.subscription.SubscriptionOptions
 import com.zerostudio.idea.flow.event.core.subscription.subscribeIn
 import com.zerostudio.idea.flow.event.runtime.hub.FlowEventHub
 import com.zerostudio.idea.flow.event.runtime.internal.isOwnedBy
+import com.zerostudio.idea.flow.event.runtime.operation.OperationHandle
+import com.zerostudio.idea.flow.event.runtime.operation.OperationLifecycleRegistry
 import com.zerostudio.idea.flow.event.runtime.resource.ResourceLease
 import com.zerostudio.idea.flow.event.runtime.resource.ResourceLeaseRegistry
 import com.zerostudio.idea.flow.event.runtime.subscription.SubscriptionGroup
@@ -55,6 +58,7 @@ public class EventDomain internal constructor(
   private val domainJob = SupervisorJob(parentScope.coroutineContext[kotlinx.coroutines.Job])
   internal val domainScope =
     CoroutineScope(parentScope.coroutineContext + domainJob)
+  private val operations = OperationLifecycleRegistry(domainJob)
   private val subscriptions = SubscriptionGroup()
   private val resourceLeases = ResourceLeaseRegistry()
 
@@ -165,6 +169,33 @@ public class EventDomain internal constructor(
     }
   }
 
+  /**
+   * Registers a business-executor Job for lifecycle tracking and domain-owned cancellation.
+   *
+   * The worker must be a child of this domain's coroutine scope. Runtime does not launch the
+   * operation or interpret its result; the executor reports state and terminal outcome through
+   * the returned handle.
+   */
+  public suspend fun registerOperation(
+    id: OperationId,
+    worker: Job,
+  ): OperationHandle {
+    gate.lock()
+    try {
+      check(stateRef.get() == DomainState.OPEN && domainJob.isActive) {
+        "Cannot register an operation on an inactive domain"
+      }
+      return operations.register(id, worker)
+    } finally {
+      gate.unlock()
+    }
+  }
+
+  public val activeOperationCount: Int
+    get() = operations.size
+
+  public fun findOperation(id: OperationId): OperationHandle? = operations.find(id)
+
   public suspend fun close() {
     verifyCloseCaller(currentCoroutineContext()[Job])
     hub.closeDomain(this)
@@ -197,6 +228,12 @@ public class EventDomain internal constructor(
         } catch (cause: Throwable) {
           failure = mergeFailure(failure, cause)
         }
+      }
+
+      try {
+        operations.close()
+      } catch (cause: Throwable) {
+        failure = mergeFailure(failure, cause)
       }
 
       gate.lock()
