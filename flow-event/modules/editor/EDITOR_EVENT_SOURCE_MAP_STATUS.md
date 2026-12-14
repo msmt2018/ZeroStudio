@@ -300,3 +300,10 @@ Stream memory bounds: the buffer configuration separately caps inline UTF-8 payl
 
 
 Document lifecycle and state projection: low-frequency document lifecycle facts have a dedicated typed topic and document-scoped Flow adapter. Cursor, selection and viewport latest-state projections are read from EditorSession StateFlows and published under EditorInstance scope; this module creates no second state store. The state projection uses a supervised owner-bound collector group and bounded StateFlow conflation.
+
+
+## Android integration boundary update — 2026-12-15
+
+Android lifecycle and callback adapters are separately inventoried in `EDITOR_ANDROID_INTEGRATION_SOURCE_MAP.md`; they are not counted in the 128-file Kotlin/JVM Editor protocol source ledger. The Android module now exposes `:flow-event:flow-event-editor` and includes bounded committed-callback ingestion, lifecycle-owned transaction ingestion and lifecycle-gated EditorSession projection adapters.
+
+Raw Sora ContentListener callbacks are not authoritative committed transaction records: they do not supply protocol transaction/revision/sequence/generation identity. Concrete editor-api transaction owner wiring remains not implemented. Android adapter sources are committed but unverified; no Editor tests or test planning were added.
