@@ -1082,3 +1082,13 @@ For PR #632 head `15ea54891c8b7aa03f430189d5f7e81113bdf56b`, Actions Core Valida
 - `:editor-core:editor-runtime:compileDebugKotlin` failed due to the Java exception import and stale Flow Event subscription API usage in Editor Runtime.
 
 The source correction now aligns Editor Runtime with Flow Event Core's actual generic `SubscriptionOptions<T>` and `EventSubscriber.subscribeIn` contract. The follow-up workflow must verify the new exact head. Do not mark Phase 8 or the Actions workflow complete until it succeeds. The separate Editor Renderer, Flow Event dependency-resolution, Sora/APK failures remain separate module issues and are not hidden by this correction.
+
+
+## 2026-12-15 — Phase 7 first interaction-upgrade production slice
+
+The first production slice applies the interaction map to five existing renderer files:
+- `ActionListItem` separates primary and trailing hit regions, enforces a 48dp trailing target, treats progress as busy, and maps checkbox/radio/switch semantics only to matching presentation kinds.
+- `ActionToolbar` and `ActionAdaptiveToolbar` group focus traversal across the primary toolbar/overflow surface.
+- `ActionDropdownMenu` and `ActionContextMenu` establish explicit focus groups for menu traversal.
+
+This is a partial renderer upgrade, not Phase 7 acceptance. Test sources were not added or modified. Exact-head Actions Core Validation is required after the current source batch.
