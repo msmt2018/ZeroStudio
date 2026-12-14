@@ -13,15 +13,52 @@ public sealed interface NetworkEvent : Event
 
 public object NetworkTopics {
   public val events: EventTopic<NetworkEvent> =
-    EventTopic.of<NetworkEvent>("zerostudio.network.events")
+    EventTopic.of<NetworkEvent>("zerostudio.network.events", schemaVersion = 2)
 }
 
 public enum class Connectivity { CONNECTED, DISCONNECTED, UNAVAILABLE }
 
+public enum class NetworkTransportType {
+  BLUETOOTH,
+  CELLULAR,
+  ETHERNET,
+  LOWPAN,
+  USB,
+  VPN,
+  WIFI,
+  WIFI_AWARE,
+  OTHER,
+}
+
+/**
+ * A default-network snapshot. CONNECTED means Android validated Internet access; UNAVAILABLE
+ * means a network exists but it is not validated. [transports] is authoritative when multiple
+ * transports apply; [networkType] is populated only for a single transport.
+ */
 public data class ConnectivityChanged(
   public val connectivity: Connectivity,
   public val networkType: String? = null,
-) : NetworkEvent
+  public val hasNetwork: Boolean = connectivity != Connectivity.DISCONNECTED,
+  public val hasInternetCapability: Boolean = connectivity == Connectivity.CONNECTED,
+  public val isValidated: Boolean = connectivity == Connectivity.CONNECTED,
+  public val isMetered: Boolean = false,
+  public val transports: Set<NetworkTransportType> = emptySet(),
+) : NetworkEvent {
+  init {
+    require(!isValidated || hasInternetCapability) {
+      "A validated network must advertise internet capability"
+    }
+    val expectedConnectivity =
+      when {
+        !hasNetwork -> Connectivity.DISCONNECTED
+        isValidated -> Connectivity.CONNECTED
+        else -> Connectivity.UNAVAILABLE
+      }
+    require(connectivity == expectedConnectivity) {
+      "Connectivity must agree with the network snapshot"
+    }
+  }
+}
 
 public enum class HttpMethod { GET, POST, PUT, PATCH, DELETE, OTHER }
 

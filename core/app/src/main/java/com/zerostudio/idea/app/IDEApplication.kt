@@ -34,6 +34,7 @@ import com.zerostudio.idea.flow.event.contracts.settings.PreferenceChanged
 import com.zerostudio.idea.flow.event.contracts.settings.PreferenceRemoved
 import com.zerostudio.idea.flow.event.contracts.settings.SettingsEvent
 import com.zerostudio.idea.flow.event.di.FlowEventApplicationScope
+import com.zerostudio.idea.flow.event.network.ConnectivityEventBridge
 import com.zerostudio.idea.flow.event.settings.SettingsEventBridge
 import com.zerostudio.idea.preferences.internal.DevOpsPreferences
 import com.zerostudio.idea.preferences.internal.GeneralPreferences
@@ -94,6 +95,8 @@ class IDEApplication : BaseApplication() {
   private var ideLogcatReader: IDELogcatReader? = null
 
   @Inject lateinit var settingsEventBridge: SettingsEventBridge
+
+  @Inject lateinit var connectivityEventBridge: ConnectivityEventBridge
 
   @Inject
   @FlowEventApplicationScope
@@ -188,6 +191,7 @@ class IDEApplication : BaseApplication() {
         onEvent = ::onSettingsEvent,
       )
     }
+    flowEventScope.launch { connectivityEventBridge.run() }
 
     AppCompatDelegate.setDefaultNightMode(GeneralPreferences.uiMode)
 
