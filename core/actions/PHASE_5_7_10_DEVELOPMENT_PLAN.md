@@ -1,0 +1,258 @@
+# Unified Actions — Phase 5 / 7 / 8 / 9 / 10 全面开发计划
+
+> 基线分支：`feat/unified-actions-production`（PR #632）。  
+> 规范依据：[UNIFIED_ACTION_SYSTEM_ROADMAP.md](./UNIFIED_ACTION_SYSTEM_ROADMAP.md)、[UNIFIED_ACTION_SYSTEM_ARCHITECTURE.md](./UNIFIED_ACTION_SYSTEM_ARCHITECTURE.md)、[INTERACTION_DESIGN_SYSTEM.md](./INTERACTION_DESIGN_SYSTEM.md)。  
+> 本文只定义生产源码实施、模块边界、依赖与阶段门槛。按照当前工作顺序，测试源码地图/测试源码实施计划不在本轮展开；所有测试源码开发必须等本计划与对应源码地图完成后再单独立项。
+
+## 0. 执行约束
+
+- 不另建分支；所有变更继续进入 PR #632。
+- Phase 5、7、8、9、10 的状态严格按实际代码和证据更新。Phase 8/9 不得因计划完成而视为开始或验收。
+- 不以空接口、占位实现、Preview、Mock Provider、静态演示数据、TODO 返回成功、吞异常、硬编码页面状态替代真实功能。
+- 先确认已有应用导航/编辑器/Project/Terminal 等宿主事实，再实现适配层；禁止未经评估引入第二套全局导航栈。
+- Core 只包含 Kotlin/JVM 与平台无关协程契约；Android Host、Compose Renderer、业务 Provider 分层依赖。
+- 新旧 API 迁移采用直接迁移；禁止建立旧 ActionItem/ActionData/ActionsRegistry 的长期包装适配层。
+- 任务必须有明确 owner、取消语义、重复执行策略、错误转换、资源释放和页面销毁行为。
+- 文件地图中的“计划新增”不是当前已存在源码；必须以仓库检查结果为准。
+
+## 1. Phase 5 — Navigation / Host 迁移
+
+### 1.1 当前基线与缺口
+
+Core 已有 DestinationDefinition、DestinationRegistry、NavigationRequest、NavigationHost 契约和 ScreenNavigator/BackStack 逻辑。未完成部分是实际 Android/Compose/View/Fragment/Dialog/Sheet Host 适配、应用现有导航栈对接、Host Registry 生命周期、真实页面迁移和恢复语义。不能把 JVM Navigator 已存在等同于 Host 迁移完成。
+
+### 1.2 目标架构
+
+统一流程：
+
+`Feature Provider → NavigationRequest → ScreenNavigator/NavigationHost contract → HostRegistry → Platform Host Adapter → Destination Entry → Feature Screen`
+
+Host 负责把平台导航事件映射为 Core NavigationRequest，并把 Entry 生命周期、SavedState、ViewModelStore、结果通道和 Back 事件反馈给 Core。Renderer 仅呈现 UI，不直接管理业务导航栈。
+
+必须复用 ZeroStudio 当前实际应用导航体系。实施前对 Activity/Fragment/Compose Nav/自定义页面栈/Drawer/Sheet 的真实使用进行调用图确认；如果现有导航栈可承载目标能力，优先通过 Adapter 对接，只有明确缺口才新增 Host 内部机制。
+
+### 1.3 功能范围与场景
+
+- Activity：外部/系统入口、任务栈与 Intent 参数；明确启动模式、结果回传、配置变更与进程死亡恢复。
+- Fragment：现存 Fragment 页面与 Compose 页面混合；Fragment view lifecycle 与 Fragment lifecycle 分离；View 销毁后订阅必须释放。
+- View Host：传统 View 页面嵌入 Compose/Action surfaces；禁止 View/Context 泄漏到 Core。
+- Compose Screen：稳定 Entry identity、Composable factory、状态恢复、ViewModelStoreOwner、LifecycleOwner、SavedStateRegistryOwner。
+- Dialog / BottomSheet / SidePanel / Embedded：作为导航呈现形式而非伪装成普通页面；支持返回、关闭、确认结果、宿主销毁。
+- 多实例：同一 Destination 多实例、SINGLE_TOP、SINGLE_INSTANCE、REPLACE_TOP、popTo；Project/Editor/Window scope 隔离。
+- 参数：typed arguments、schema/version、缺参/错参/未知字段策略、deep link 与外部输入校验。
+- 结果：单次结果交付、接收者销毁、重复返回、超时与取消；结果不得跨 Entry 串线。
+- Back：系统 Back、Predictive Back、Toolbar Back、Sheet 拖动关闭、键盘 Escape 统一协调；避免重复 pop。
+- 生命周期：旋转/尺寸变化、Activity 重建、进程重建、Project close、Provider unload、导航期间异步任务。
+- 失败：Destination 未注册、Host 不可用、参数错误、权限拒绝、目标资源失效、恢复失败、重复请求。
+- 多窗口：同一 Project 多窗口、窗口级 BackStack 与焦点作用域隔离。
+
+### 1.4 实施步骤
+
+1. 盘点现有导航实现、依赖、调用点、页面入口与恢复机制；确认可复用的主导航栈。
+2. 固化 Destination identity、argument schema、instance key、restore policy 与 result contract 的边界；避免重复定义 Core 已有模型。
+3. 建立 HostRegistry 的注册/注销/选择规则，覆盖优先级、Host capability、作用域、generation-safe handle 和关闭语义。
+4. 建立 Android Activity/Fragment/View adapters；所有 platform object 仅存在于 Android Host 模块。
+5. 建立 Compose Screen Host 与 Entry owner 接线，明确 Lifecycle/SavedState/ViewModelStore 的创建、恢复和清理顺序。
+6. 对接 Dialog/Sheet/SidePanel/Embedded host，统一 Back 与结果行为。
+7. 把实际业务 Navigation Provider 接入目标 Host；禁止使用虚构 Destination。
+8. 迁移 Sidebar、Settings、Editor/Project 页面入口；逐项移除旧导航直连。
+9. 同步 API 文档、源码地图、依赖图和迁移记录。
+
+### 1.5 Phase 5 完成门槛
+
+- Activity/Fragment/View/Compose 混合 Host 能真实承载 Destination。
+- 多实例和多 Project/Window 不共享错误状态。
+- 配置变化、进程恢复、结果返回、Predictive Back 语义明确。
+- Host/Entry 销毁后任务、监听、Flow、ViewModelStore 与引用正确释放。
+- 应用原有导航系统被复用或有经证据说明的替代决策。
+- 无第二套互相竞争的全局导航栈。
+- 文档、依赖边界与调用方迁移清单同步。
+- 测试/CI 作为后续单独阶段门槛；本轮不提前设计测试源码。
+
+## 2. Phase 7 — Compose Material 3 Renderer 持续开发
+
+### 2.1 当前基线与缺口
+
+现有 Compose module 已包含 ActionTheme、Toolbar、Dropdown/Overflow、Navigation Bar/Rail/Drawer/Tabs、Palette、Dialog/BottomSheet、Selection Toolbar、模板、快捷键、Haptic/Motion 等正式源码。当前仍属于持续开发，不代表完整覆盖所有组件与状态矩阵。交互升级以 [INTERACTION_UPGRADE_SOURCE_MAP.md](./INTERACTION_UPGRADE_SOURCE_MAP.md) 为细化入口。
+
+必须补齐的核心缺口：
+- 所有控件状态矩阵与 ActionState/Task State 的统一映射。
+- Checkbox/Switch/Radio、Slider、Menu Checkable、Tabs 等真实状态变化语义。
+- 终态 ActionResult 到 Haptic/Status UI 的唯一 Host 边界。
+- Tooltip/Progress/Empty/Error/Success/Partial/Cancelled 等完整状态体验。
+- WindowInsets/IME/RTL/fontScale/窄屏/平板/多窗口。
+- 鼠标 hover/right-click、键盘/D-pad/焦点恢复、TalkBack/Switch Access。
+- 动画中断、系统动画缩放/reduced motion、状态切换不闪烁。
+- 模板间行为一致性，防止模板重复实现控件逻辑。
+
+### 2.2 组件域与交付顺序
+
+1. 基础交互：Button、IconButton、Chip、ListItem、MenuItem、Submenu、Checkable/Radio/Switch、Segmented。
+2. 工具栏与菜单：Toolbar、Adaptive Toolbar、Overflow、Dropdown、Context Menu、Selection Toolbar、Nested/Grouped Menu。
+3. 导航：NavigationBar、Rail、Drawer、Tabs；导航选择与 Back 行为和 Phase 5 协同。
+4. 弹层：Dialog、Picker、Destructive Confirmation、BottomSheet、Sheet Actions、Side Panel。
+5. 命令工作流：Command Palette、Quick Actions、Recent Items、Search Results、Shortcut Hint/Sequence。
+6. 执行反馈：Progress、Task Queue、Aggregate Summary、Status/Badge、Notification、Message、Empty/Error/Success。
+7. 业务面板：Forms、Filter、Settings、Command Details、Properties Inspector、Selection Manager、Split Pane、Tool Window。
+8. 模板收敛：只组合基础控件，清除重复的状态、触觉、动效和无障碍实现。
+
+### 2.3 统一交互与呈现要求
+
+- Theme：MaterialTheme ColorScheme/Typography/Shapes + Action tokens；Light/Dark/Dynamic/Custom；颜色角色语义稳定。
+- 状态：Default/Pressed/Focused/Hovered/Selected/Disabled/Loading/Success/Error/Cancelled/Partial；不适用的状态要明确说明，不得静默缺失。
+- 输入：Touch/Mouse/Keyboard/D-pad/Switch Access；快捷键序列失配、超时、焦点丢失、重复 KeyDown、KeyUp 都有明确行为。
+- Haptic：Toggle/Segment/Context/LongPress/Gesture/Confirm/Reject 的事件所有权唯一；禁用、重复点击、Progress、滚动与 Pointer Move 不震动。
+- Motion：尊重系统动画缩放与 reduced motion；动画可取消/打断；点击区域不随动画漂移。
+- Layout：48dp 最小触控目标；支持 fontScale、RTL、WindowInsets、IME、窄屏、横屏、平板、多窗口。
+- Accessibility：语义角色、状态描述、操作标签、焦点顺序、可访问错误信息；颜色不作为唯一状态表达。
+- Execution：Pending 禁止重复提交；取消可恢复；成功/失败只在真实终态显示；不从 100% 进度推断 Success。
+- Dynamic content：稳定 key、有界分页、加载/错误/空状态、revision 失效、过期结果丢弃。
+- Performance：重组范围局部化；pointer 热路径不分配重对象；不在滚动/拖动/progress 每帧发触觉。
+
+### 2.4 Phase 7 完成门槛
+
+- 组件目录内所有正式组件都有明确的用途、状态契约和 token 消费者。
+- 模板只组合组件，无第二套交互状态实现。
+- Host 可观察任务终态并进行单次结果反馈。
+- 各类输入、窗口、主题、字体和辅助技术有明确行为。
+- 无 Demo/占位/虚假成功路径。
+- 文档与源码地图同步；CI 与设备验证后再更新验收状态。
+
+## 3. Phase 8 — Feature Provider Migration
+
+### 3.1 当前基线
+
+当前 Editor Runtime 已注册 Clipboard 与 Selection Provider，并有 EditorSession Gateway/Clipboard Port 的初步接线；但实际 Editor Compose Host、EditorSession 与 Sora widget 的正式绑定、Editor UI 中 ActionTree/Host/Renderer 装配未完成。其他业务域仍需逐项盘点。旧 EditorActionsMenu、ActionMenuUtils、FileTreeActionHandler、SelectAllAction 和旧 Actions 调用点仍然存在。
+
+### 3.2 统一 Provider 迁移契约
+
+每个 Provider 必须具备：
+- 稳定 ProviderId/ActionId/GroupId；Definition 不可变，版本化参数 Schema。
+- evaluate 与 execute 分离；evaluate 只读取一致快照，不产生副作用。
+- ActionContext 明确 Project/Editor/Document/Selection/Window/Permission/Resource revision；大文本通过有界 Gateway 读取。
+- Gateway/Port 定义平台边界；Provider 不直接持有 Activity/View/Compose State。
+- ExecutionPolicy、TaskOwner、重复执行策略、超时/取消和幂等规则。
+- Result 覆盖 Success/Failure/Cancelled/Partial/Navigate/ConfirmationRequired/InputRequired。
+- ActionTree surface 对应 Toolbar/Menu/Context/Palette/Shortcut/Navigation 等真实入口。
+- 权限/资源失效/离线/只读/冲突/并发修改的行为明确。
+- 页面/Project/Provider 关闭时释放注册、订阅与任务。
+- 迁移采用新入口直连；禁止旧 API 包装器。
+
+### 3.3 迁移顺序与域
+
+1. Editor 基础：Selection、Cursor、Edit、Undo/Redo、Clipboard、Find/Replace、ReadOnly。
+2. Editor Code Actions / LSP：Quick Fix、Refactor、Format、Organize Imports、Symbol/Navigation；处理 LSP 超时、版本过期、诊断失效。
+3. File Tree / File Tabs / Project：Create/Rename/Delete/Move/Copy/Paste、Open/Close/Pin、Project sync；处理权限、只读、文件冲突、外部变更。
+4. Sidebar / Navigation：页面打开、面板显示、Destination 参数与结果。
+5. Terminal：启动/停止/重启、命令执行、会话、工作目录、环境、输出流、终止与权限。
+6. Build：任务发现、构建/取消/重试、变体、输出、日志、并行任务与资源锁。
+7. Debugger：Attach/Detach、断点、Step/Continue/Pause、变量/栈帧；处理目标进程消失和调试会话失效。
+8. Git：Status、Diff、Stage/Unstage、Commit、Branch、Merge、Pull/Push；处理冲突、认证和远程不可用。
+9. UI Designer：选择/编辑/预览/检查/导出；处理模型版本、预览失效和大型布局。
+10. Markdown/Preview/AI：渲染、导出、预览刷新、AI 请求；处理网络、配额、取消、内容版本冲突。
+11. Extensions：Provider 安装/启用/禁用/卸载、权限、版本兼容、故障隔离和运行中卸载。
+
+### 3.4 每个业务域迁移流程
+
+- 盘点现有入口、旧动作类、菜单注册、快捷键、调用方和行为。
+- 定义 Provider、ActionDefinition、Schema、Context、Gateway、Owner 与 Result。
+- 建立该域 ActionTree 分组和所有 surface 映射。
+- 将 UI 入口逐项改为新 ActionInvoker/Navigation Host；不做旧 API 兼容桥。
+- 删除旧入口后做全仓引用核对；保留必要的历史说明但不保留可执行旧实现。
+- 同步域 README、架构图、源码地图、迁移矩阵和路线图。
+- 处理权限/资源失效/页面退出/Provider 卸载/多 Project/多 Editor/多 Window 等运行场景。
+
+### 3.5 Phase 8 完成门槛
+
+- 主要业务域的 Provider 均注册到统一 Runtime。
+- Editor/Project/Window context 隔离，动作不会跨会话执行。
+- 主要调用方通过统一 Invoker/Host 触发。
+- 旧 Actions API 依赖清单归零或有具体、有限、可审计的豁免。
+- 没有长期双轨入口、包装适配层或无主任务。
+
+## 4. Phase 9 — Legacy Retirement
+
+### 4.1 退休原则
+
+Phase 9 必须在 Phase 8 的实际调用方迁移完成后执行。不得先删后补，不得以“保留兼容层”绕过迁移。唯一允许保留的是明确隔离的 Legacy 数据读取/导入边界（如确有持久化历史格式需求），不能保留旧运行时 Action 对象模型。
+
+### 4.2 退休范围
+
+- ActionItem、ActionData、ActionMenu、ActionStyle、ActionsRegistry、DefaultActionsRegistry、FillMenuParams、OnActionClickListener 等旧模型/注册/执行链。
+- SidebarActionItem、EditorActionItem、旧 actionUtils 与依赖旧对象的工具函数。
+- 旧 PopupMenu/MenuItem/Drawable/View 绑定和直接 Fragment 导航耦合。
+- 旧 EditorActionsMenu、ActionMenuUtils、FileTreeActionHandler、SelectAllAction 等旧调用点。
+- 旧 Actions 对 Navigation/Sora/Material/View 的不必要依赖。
+- 旧 Gradle 配置、资源、ProGuard、README、架构图和未使用入口。
+
+### 4.3 安全退休顺序
+
+1. 固化全仓引用清单和每项替代目标。
+2. 对所有旧调用点完成 Phase 8 直接迁移，逐域核对运行入口。
+3. 删除旧调用方和旧菜单注册；确认新 Provider/Tree/Host 覆盖所有用户可达行为。
+4. 删除旧 Action 对象模型与 Registry/Dispatcher。
+5. 清理 Android UI/Navigation/Sora 等不再需要的依赖；依赖必须由真实消费者决定。
+6. 清理资源、manifest、consumer rules、proguard、构建脚本与文档。
+7. 清理 package、空目录和死代码；保留清晰迁移记录。
+8. 执行全仓旧符号/旧包/旧依赖搜索并记录豁免理由和责任人。
+9. 发布说明明确不兼容变化与新的扩展方式。
+
+### 4.4 Phase 9 完成门槛
+
+- 全仓旧 API 运行引用清零或有严格边界的豁免。
+- 无旧 API 兼容包装层。
+- Release 构建、R8/混淆与实际入口运行验证。
+- 所有旧依赖移除均有依赖图证据。
+- 文档、模块图、源码地图与版本说明一致。
+
+## 5. Phase 10 — Hardening
+
+### 5.1 目标
+
+在真实业务 Provider、Host、Renderer 与旧实现退休后，对统一系统进行容量、并发、恢复、内存、性能、兼容性和长期运行加固。没有固定设备/构建/数据集/重复次数的数据，不得声称性能提升或稳定性达标。
+
+### 5.2 硬化领域
+
+- Registry/Provider：大规模注册/注销、并发读取、冲突、generation handle、错误 Provider 隔离。
+- Tree/Resolver：深层嵌套、动态分页、过期 revision、缓存命中/失效、异常节点、快速筛选。
+- Execution：并发任务、队列公平性、DROP/JOIN/REPLACE/QUEUE/PARALLEL、取消传播、超时、阻塞 Handler、资源锁。
+- Context：多 Project/Editor/Document/Window 隔离；文档版本变化与选择偏移失效；有界文本读取。
+- Navigation：多实例 BackStack、并发请求、结果回传、配置变化、进程恢复、Predictive Back、Host 销毁。
+- Compose：重组范围、帧时间、长列表、菜单/Palette 大数据集、动画中断、低端设备。
+- Memory：Provider/Listener/Flow/Entry/Task/Context/缓存保留；Project 关闭与卸载后泄漏。
+- Device/OS：低内存、低端 CPU、不同 Android API、触觉能力差异、窗口模式、动态字体与输入设备。
+- Security/Robustness：不可信 Provider 元数据、参数 schema、deep link 参数、路径/资源权限、异常消息脱敏。
+- Observability：有界日志/事件、可关联 ActionTaskId、错误分类、不可记录敏感文档内容。
+
+### 5.3 初始容量矩阵（计划值，不是性能承诺）
+
+沿用路线图中的 Registry 100/500/1,000/5,000 Actions；Provider 1/10/50/100；Tree 1/3/5 层、100/1,000 节点；Context 1/5/20 Editor Sessions；Concurrent Tasks 1/8/32/64；Search 100/1,000/5,000 命令；Navigation 1/10/50 BackStack Entries。先固定环境采集基线，再定义回归阈值，不预设无证据的绝对性能目标。
+
+### 5.4 指标与数据规则
+
+记录 p50/p95/p99 latency、allocation count/bytes、peak/retained heap、cache hit ratio、main-thread time、frame time/jank、recomposition count、cancellation latency、queue wait、restore success、failure rate。每组数据固定设备、Android 版本、构建变体、数据集、冷/热状态、执行轮数与采样方法。
+
+### 5.5 Phase 10 完成门槛
+
+- 关键容量矩阵有可复现基线和回归阈值。
+- 无已知任务/Provider/Host/Entry 生命周期泄漏。
+- 取消、超时、恢复与异常路径有可追踪结果。
+- 性能回归在约定阈值内，性能声明附证据。
+- 低端设备/多窗口/辅助输入场景无阻断问题。
+- 发布版本可观测、可诊断、可回滚。
+
+## 6. 阶段依赖与解锁关系
+
+`Phase 5 Host` 与 `Phase 7 Renderer` 可并行推进接口契约，但导航组件最终行为依赖 Host Back/Entry 语义。Phase 8 迁移依赖稳定 Core、可用 Host 和足够完整的 Renderer。Phase 9 严格依赖 Phase 8 完成。Phase 10 以迁移后系统为主要硬化对象；Phase 7 的组件级缺口仍须在进入发布验收前关闭。
+
+建议顺序：
+1. Phase 5 Host 设计与实现；
+2. Phase 7 Renderer/Interaction 逐域完善；
+3. Phase 5 + 7 在实际页面完成 Host/Renderer 装配；
+4. Phase 8 按业务域迁移；
+5. Phase 9 退休旧 API；
+6. Phase 10 对统一主路径硬化。
+
+## 7. 本轮范围边界
+
+本轮交付只包括：源码文件地图、模块职责、实施顺序、调用链、迁移矩阵、风险与阶段门槛。测试源码地图、测试类设计、测试代码、Benchmark 实现文件地图和详细测试流程均延后；不得在本轮自行创建这些文件或将其标记为已完成。
