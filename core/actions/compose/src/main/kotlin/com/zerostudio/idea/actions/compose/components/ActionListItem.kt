@@ -34,6 +34,8 @@ import com.zerostudio.idea.actions.core.model.ActionDefinition
 import com.zerostudio.idea.actions.core.model.ActionSurface
 import com.zerostudio.idea.actions.core.state.ActionState
 
+private val MinimumActionListItemHeight = 48.dp
+
 /**
  * Material3 action row. Visibility, enabled/checked/loading/progress state are consumed from the
  * immutable resolver snapshot; the component never evaluates a handler or stores business state.
@@ -85,7 +87,7 @@ fun ActionListItem(
     ) {
         Column(
             modifier = Modifier
-                .defaultMinSize(minHeight = style.layout.minHeightDp.dp)
+                .defaultMinSize(minHeight = maxOf(style.layout.minHeightDp.dp, MinimumActionListItemHeight))
                 .padding(
                     horizontal = style.layout.horizontalPaddingDp.dp,
                     vertical = style.layout.verticalPaddingDp.dp,
