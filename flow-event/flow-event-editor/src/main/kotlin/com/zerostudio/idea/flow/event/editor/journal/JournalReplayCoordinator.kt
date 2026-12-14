@@ -50,10 +50,7 @@ public class JournalReplayCoordinator(
               return JournalReplayOutcome.AwaitingStreamCommit(cursor)
             }
             if (JournalIntegrity.compute(entry.change) != entry.integrity) {
-              processor.markGapDetected(
-                streamHead.lastCommittedRevision,
-                streamHead.lastCommittedSequence,
-              )
+              markSnapshotRequired()
               return JournalReplayOutcome.IntegrityFailure(entry.cursor)
             }
 
@@ -92,8 +89,16 @@ public class JournalReplayCoordinator(
   }
 
   private suspend fun requireSnapshot(reason: SnapshotRequiredReason): JournalReplayOutcome.NeedsSnapshot {
-    val head = stream.state.value
-    processor.markGapDetected(head.lastCommittedRevision, head.lastCommittedSequence)
+    markSnapshotRequired()
     return JournalReplayOutcome.NeedsSnapshot(reason)
+  }
+
+  private suspend fun markSnapshotRequired() {
+    val head = stream.state.value
+    val consumer = processor.state.value
+    processor.markGapDetected(
+      maxOf(head.lastCommittedRevision, consumer.revision),
+      maxOf(head.lastCommittedSequence, consumer.sequence),
+    )
   }
 }
