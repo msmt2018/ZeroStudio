@@ -4,7 +4,7 @@ package com.zerostudio.idea.editor.document.paging
 class PagePrefetchPolicy(
   private val maximumPages: Int,
 ) {
-  init { require(maximumPages >= 0) }
+  init { require(maximumPages in 0..MAXIMUM_PREFETCH_PAGES) { "Prefetch page count exceeds the hard request bound" } }
 
   fun plan(
     anchorPageIndex: Long,
@@ -50,5 +50,9 @@ class PagePrefetchPolicy(
       }
     }
     return result
+  }
+
+  companion object {
+    const val MAXIMUM_PREFETCH_PAGES = 4096
   }
 }
