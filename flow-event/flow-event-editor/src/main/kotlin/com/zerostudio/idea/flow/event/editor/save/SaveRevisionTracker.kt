@@ -53,6 +53,9 @@ public class SaveRevisionTracker(
       require(targetRevision <= current.currentRevision) {
         "Cannot save a revision that has not been committed"
       }
+      require(targetRevision >= current.lastSavedRevision) {
+        "A save cannot move the persisted document revision backwards"
+      }
       require(activeSaves.putIfAbsent(requestId, targetRevision) == null) {
         "Save request ID is already active"
       }
