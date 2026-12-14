@@ -36,6 +36,10 @@ flow-event-editor/src/main/kotlin/com/zerostudio/idea/flow/event/editor/
 ├── transaction/ CommittedTransactionInput.kt, CommittedTransactionMapper.kt,
 │               TransactionRecordValidator.kt, TransactionOrdering.kt,
 │               TransactionBatcher.kt
+├── journal/ DocumentChangeJournal.kt, JournalEntry.kt, JournalCursor.kt,
+│            JournalReplayPage.kt, JournalCheckpoint.kt, JournalIntegrity.kt,
+│            JournalRetentionPolicy.kt, InMemoryDocumentChangeJournal.kt,
+│            JournalStorageAdapter.kt, JournalAppendResult.kt
 ├── stream/ DocumentChangeStream.kt, DocumentStreamConfig.kt, DocumentStreamState.kt,
 │           DocumentStreamRegistry.kt, DocumentChangeDispatcher.kt,
 │           DocumentConsumerCursor.kt, DocumentConsumerRegistration.kt,
@@ -175,6 +179,16 @@ flow-event-editor/src/main/kotlin/com/zerostudio/idea/flow/event/editor/
 | IMPLEMENTED_SOURCE_UNVERIFIED | stream/DocumentStreamRegistry.kt | document stream lifecycle registry |
 | IMPLEMENTED_SOURCE_UNVERIFIED | recovery/DocumentConsumerCursorRebaser.kt | recovery-to-stream cursor bridge contract |
 | IMPLEMENTED_SOURCE_UNVERIFIED | stream/DocumentStreamConsumerCursorRebaser.kt | snapshot cursor rebase adapter |
+| IMPLEMENTED_SOURCE_UNVERIFIED | journal/JournalCursor.kt | independent journal replay cursor |
+| IMPLEMENTED_SOURCE_UNVERIFIED | journal/JournalIntegrity.kt | SHA-256 event metadata/inline payload digest |
+| IMPLEMENTED_SOURCE_UNVERIFIED | journal/JournalEntry.kt | immutable journal record |
+| IMPLEMENTED_SOURCE_UNVERIFIED | journal/JournalRetentionPolicy.kt | bounded entry/byte retention |
+| IMPLEMENTED_SOURCE_UNVERIFIED | journal/JournalAppendResult.kt | explicit append admission/rejection |
+| IMPLEMENTED_SOURCE_UNVERIFIED | journal/JournalReplayPage.kt | bounded cursor replay result/page |
+| IMPLEMENTED_SOURCE_UNVERIFIED | journal/JournalCheckpoint.kt | snapshot/journal checkpoint contract |
+| IMPLEMENTED_SOURCE_UNVERIFIED | journal/DocumentChangeJournal.kt | cursor-addressable journal SPI |
+| IMPLEMENTED_SOURCE_UNVERIFIED | journal/InMemoryDocumentChangeJournal.kt | bounded volatile journal implementation |
+| IMPLEMENTED_SOURCE_UNVERIFIED | journal/JournalStorageAdapter.kt | crash-consistent durable storage SPI |
 | IMPLEMENTED_SOURCE_UNVERIFIED | transaction/CommittedTransactionInput.kt | immutable committed callback boundary |
 | IMPLEMENTED_SOURCE_UNVERIFIED | transaction/CommittedTransactionMapper.kt | maps validated commit input to event |
 | IMPLEMENTED_SOURCE_UNVERIFIED | transaction/TransactionRecordValidator.kt | revision/identity/range/budget validation |
@@ -184,7 +198,7 @@ flow-event-editor/src/main/kotlin/com/zerostudio/idea/flow/event/editor/
 
 
 
-Implemented production sources (101 files). Every row marked IMPLEMENTED_SOURCE_UNVERIFIED is committed, but has not been compile-verified. Remaining files in the target tree are TARGET. External owners remain EXISTING/INTEGRATION/DEFERRED. A target becomes implemented only when the exact production file is committed and its API has a defined producer/consumer. Interfaces without real callers are not complete. No placeholder/no-op/demo source is accepted. Tests remain outside this map until the production source-map closure gate.
+Implemented production sources (111 files). Every row marked IMPLEMENTED_SOURCE_UNVERIFIED is committed, but has not been compile-verified. Remaining files in the target tree are TARGET. External owners remain EXISTING/INTEGRATION/DEFERRED. A target becomes implemented only when the exact production file is committed and its API has a defined producer/consumer. Interfaces without real callers are not complete. No placeholder/no-op/demo source is accepted. Tests remain outside this map until the production source-map closure gate.
 
 
 Batch-bound refinement: DocumentChangeBatch now enforces aggregate limits of 256 committed transactions, 16,384 edit descriptors, 16,384 changed ranges and 256 KiB inline UTF-8 payload. Per-transaction limits remain independently enforced. These are explicit admission ceilings, not measured optimal capacities; production tuning remains a later benchmark decision.
@@ -219,3 +233,5 @@ Generic topic adapters support document and EditorInstance scopes. Document chan
 Request lifecycle ownership: cancellable request Job/timeout/terminal-state registry remains in flow-event-runtime's existing PendingRequestRegistry. Editor contracts emit request IDs and revision-tagged outcomes; the Editor module does not create a second request registry.
 
 Document stream guarantees: one bounded SharedFlow buffer per document (shared among collectors, not one queue per subscriber); byte budget is derived from batch byte ceiling × buffer capacity; SUSPEND and non-blocking tryPublish expose backpressure explicitly; no-subscriber publication advances the committed cursor and requires a fresh snapshot for a later subscriber; every consumer acknowledges only contiguous committed changes; resync rebases the active registration only when the snapshot exactly matches the current stream head.
+
+Journal reliability boundary: the included InMemoryDocumentChangeJournal is bounded and volatile, not durable. JournalStorageAdapter defines the atomic durable-storage boundary but has no production backend yet. Dispatcher appends before live publication when a journal is configured; append failure advances the committed stream cursor without delivering the delta, marks all consumers snapshot-required, and permanently marks that dispatcher journal out-of-sync until it is replaced/recovered.
