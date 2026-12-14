@@ -125,3 +125,57 @@ SharedFlow 不作为编辑操作日志；Channel 只在单消费者 worker/proce
 必须覆盖单 edit、multi-edit transaction、重叠范围、逆序坐标、undo/redo、批量合并、重复/丢失/乱序 sequence、revision gap、stale snapshot、慢消费者、取消中途 transaction、save 与编辑并发、外部文件修改/删除/rename、watcher disconnect/reconnect、LSP stale response、AI patch expectedRevision conflict、Git merge conflict、multi-editor shared content/local view state、Journal truncation/corruption/retention/replay、encoding/line ending、超大文件 payload boundedness。
 
 所有并发测试使用 virtual clock/barrier，不使用固定 sleep。Acceptance：必要编辑操作无静默丢失；gap 必须进入 resync；snapshot 版本验证；transaction 语义明确；exact-head CI + consumer integration tests。
+
+
+## 9. Production design reconciliation — 2026-12-15
+
+### 9.1 Existing editor contracts that must be reused
+
+The repository already has an editor API in `:editor-core:editor-api` with canonical `DocumentId`, `DocumentVersion`, `TextOffset`, `TextRange`, `TextEdit`, `EditTransaction`, `EditResult`, `DocumentSnapshot`, `EditorDocument`, `SaveResult`, `EditorState`, and `EditorSession.stateFlow`. The editor API currently defines offsets as canonical UTF-8 byte offsets backed by `Long`; ranges are half-open. Multi-edit transactions are sorted by byte offset, reject overlapping/ambiguous starts, and expose reverse application order. Document edits are serialized by the authoritative document owner and publish only after commit.
+
+The Flow Event Editor module MUST NOT create competing definitions for those same public editor API concepts. It also MUST NOT depend on the Android Library `:editor-core:editor-api` merely to import these models: that would pull Android/LSP API surface into an otherwise Kotlin/JVM event infrastructure module and invert ownership. The module uses Contracts' stable `DocumentId`/`ProjectId` identities and defines only event-protocol-specific wrappers where the semantics differ (for example `DocumentRevision`/journal cursor/sequence gap). The integration adapter maps the existing editor-api identity/version/range values at the boundary and validates them; it does not duplicate document storage or transaction application.
+
+The repository also already has `:editor-core:editor-runtime` editor-domain Flow Event facade files (`EditorDomainEvent`, `EditorEventBus`, `EditorEventHub`) with a single coarse `DocumentChanged` fact and session lifecycle events. They are not the incremental protocol. The Flow Event Editor implementation must integrate with and progressively narrow/replace that coarse bridge without creating a second global bus, second event identity system, or second editor hub. Preserve its ownership rule: facade close releases only its own subscriptions and never closes the application Core bus or caller-owned scope.
+
+### 9.2 Canonical coordinate and revision contract
+
+- Public document positions in the current editor API are UTF-8 byte offsets represented by `Long`; all ranges are half-open `[start,end)`. UTF-16 columns are a boundary conversion format, not the canonical edit coordinate.
+- A Document revision identifies committed content state. It is distinct from Core `EventSequence`, event schema version, journal ordinal, and editor-session state revision.
+- A normal committed edit advances the document revision exactly once per committed transaction, regardless of the number of TextEdits in that transaction. Undo/redo are new committed transitions and must advance revision; they do not rewind the revision counter.
+- A transaction's edit ranges are interpreted against its declared base revision. The adapter preserves the editor API's non-overlap and reverse application order; the event protocol records canonical before/after ranges explicitly and does not silently reinterpret coordinates.
+- Metadata-only changes (encoding/output encoding/line ending/read-only/language configuration) are separate metadata/configuration revisions unless they actually rewrite document bytes. A byte rewrite is a content transaction.
+- A published event is a post-commit fact. It cannot roll back the authoritative transaction. Publication failure must be surfaced to the document event coordinator and trigger gap/reconciliation policy; it must not report the already committed edit as uncommitted.
+
+### 9.3 Payload and boundedness contract
+
+A change event contains stable IDs, base/committed revisions, transaction/operation identity, sequence where assigned by the Editor stream, source/editor instance, immutable edit descriptors, and optional bounded text payload handles. The default event does not carry a full DocumentSnapshot, mutable PieceTree/rope/page buffer, Android object, provider, or arbitrary callback. Inline replacement text is subject to an explicit byte budget; edits above the budget use an immutable chunk/resource handle whose lifetime is leased and released by the event consumer protocol. The journal stores the logical edit record and resource reference, not a second full document copy.
+
+### 9.4 Required protocol state machines
+
+- Transaction: Created → Validated → Applying → Committed | Rejected | RolledBack | Failed. A cancellation boundary must be decided by the authoritative document owner; the event layer only publishes the final outcome.
+- Consumer: Synchronized → Applying(sequence, revision) → Synchronized | GapDetected → Paused → SnapshotRequested → SnapshotValidated → Rebased → Synchronized | OutOfSync.
+- Save: Requested(targetRevision) → Writing(targetRevision) → Saved(targetRevision) | Conflict | Failed. Dirty is computed by comparing current content revision with last durably saved revision, not by a boolean event toggle.
+- Resync: one active session per document/consumer generation; correlated request ID, bounded timeout, cancellation, stale snapshot rejection, snapshot lease closure and explicit terminal result.
+- Journal: append only committed transitions; cursor/retention/checkpoint metadata is independent from Core event sequence. In-memory journal is not durable.
+
+### 9.5 Full production source map and ownership
+
+The authoritative detailed tree is in `modules/editor/EDITOR_EVENT_SOURCE_MAP_STATUS.md`. The source files are grouped by protocol responsibility, not by event-name count. No test source is included in this map until the complete production source map and implementation plan have been finalized.
+
+### 9.6 Delivery plan status
+
+- [x] Existing Core/Contracts APIs and Editor API boundary audited.
+- [x] Existing coarse editor-domain adapter identified; duplicate hub prohibited.
+- [x] UTF-8 byte-offset / Long / half-open range convention recorded.
+- [x] Revision, sequence, schema-version and journal-cursor separation recorded.
+- [x] Production package/file responsibility map expanded.
+- [ ] Production Editor API and identity bridge implemented.
+- [ ] Ordered transaction change protocol implemented.
+- [ ] Consumer processor, bounded backpressure and gap state machine implemented.
+- [ ] Snapshot/resync and external-change reconciliation implemented.
+- [ ] Editor-local state and rendering/language/save adapters implemented.
+- [ ] Journal and retention implementation implemented.
+- [ ] Full production source map reviewed against actual tree and marked implemented.
+- [ ] Only after the preceding source-map/production-plan gate: test source planning and implementation.
+
+No Editor tests are added in this planning increment. This status is a source/plan milestone, not module completion or verification.
