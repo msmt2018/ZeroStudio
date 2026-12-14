@@ -1,7 +1,7 @@
 # Flow Event Editor — 编辑器增量事件、版本、事务与 Journal 开发计划 / 源码地图
 
 > 规范来源：父计划第 3 节 02 Editor、03 File/Workspace 边缘情况、11 LSP、16 Preview、18 Collaboration；以及第 4–7、10–14 节。
-> 状态：P5 Editor 设计阶段；Gradle 模块已注册不代表增量协议、Journal 或 Sora adapter 已实现。
+> 状态（2026-12-15 分支复核）：main 上模块仅注册 Gradle project、尚无 Editor 生产源码；PR #639 分支已提交 98 个 Kotlin 生产源码文件，均为 PRESENT_UNVERIFIED，尚未合并且未通过精确 head 验收。测试源码阶段仍按约束延后。
 > Gradle project：`:flow-event:flow-event-editor`；Package：`com.zerostudio.idea.flow.event.editor`。
 > 依赖：Core + Contracts；核心模型优先 Kotlin/JVM。Android/Sora 依赖仅在 adapter 边界，必要时由 Android 集成层承接。
 
@@ -257,3 +257,25 @@ Added `DocumentStreamConfig`, `DocumentStreamState`, consumer cursor/registratio
 ## 19. Journal/replay increment — 2026-12-15
 
 Added independent `JournalCursor`, immutable `JournalEntry`, SHA-256 integrity metadata, bounded retention policy, atomic batch append result, cursor replay pages, checkpoint contract, `DocumentChangeJournal` SPI, bounded `InMemoryDocumentChangeJournal` and durable `JournalStorageAdapter` SPI. The dispatcher appends to a configured journal before live dispatch. Journal admission failure is fail-closed: the stream cursor advances as committed-but-undelivered, consumers become snapshot-required, and the dispatcher stops trusting that journal instance. **Important:** the in-memory journal is volatile; the durable storage SPI has no production backend yet. Sources are committed but unverified.
+
+## 9. 2026-12-15 main 与并行分支复核
+
+本专项计划的原始源码地图属于目标职责地图，不能作为已实现文件清单。当前准确文件清单与逐文件状态见 editor/EDITOR_EVENT_SOURCE_MAP_STATUS.md，分支审计见 editor/BRANCH_AUDIT_2026-12-15.md。
+
+- main：:flow-event:flow-event-editor 已在 settings 中注册，模块目录目前只有 build.gradle.kts，没有 src/main 生产源码。
+- feat/flow-event-editor-production / PR #639：98 个 Kotlin 生产源码文件已提交，全部标记 PRESENT_UNVERIFIED；PR 未合并，最新可核对的模块验证运行被取消。
+- feat/editor-renderer-flow-event-expansion：该分支 flow-event/ 树包含 Core、Android、audit、总体计划与 README；未发现 Editor Gradle 模块、Editor module plan 或 Editor 生产源码。其 Editor/Renderer 内容是计划材料，不计入实现。
+- PR #638 已合入 Runtime、Android 与 app bridge 工作，但不代表 Editor module 已实现。
+
+### 9.1 PR #639 源码能力与未完成责任
+
+98 个文件覆盖 typed API、identity、UTF-8 byte range、bounded payload、DocumentChange stream、consumer continuity、snapshot resync、in-memory Journal、interaction、render/layout、language/analysis、search、history/save、formatting/file、completion/code action、folding/navigation 等。
+
+仍需补齐真实 editor-api transaction producer、Sora/DocumentProvider/FileWatcher adapters、EditorInstance 与 Document scope registry/owner lifecycle、权威状态 store、durable Journal Storage adapter、外部文件冲突接线、renderer visible-range 真实消费和 parser/LSP 请求取消接线。事件类存在不等于真实业务闭环完成。
+
+### 9.2 验收门槛
+
+- 所有当前与新增生产源码必须完成 API/语义核对和精确 head 编译。
+- 事务坐标基准、batch edit 坐标、序列/版本推进、stream overflow、consumer cursor/ack、snapshot lease 与 Journal durability 语义必须明确。
+- 只有生产源码地图与专项计划全部实现并复核后，才开始 Editor 测试源码规划和开发。
+- CI cancelled 不得标记通过；InMemory Journal 不得标记 durable；rendering contracts 不得标记 renderer integration 或性能提升。
