@@ -1,6 +1,7 @@
 package com.zerostudio.idea.editor.document.paging
 
 import kotlinx.coroutines.CompletableDeferred
+import java.util.ArrayDeque
 import kotlinx.coroutines.CancellationException
 
 /**
