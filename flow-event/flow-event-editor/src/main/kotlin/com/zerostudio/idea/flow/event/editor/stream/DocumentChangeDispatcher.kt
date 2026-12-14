@@ -16,6 +16,9 @@ public class DocumentChangeDispatcher(
   private val stream: DocumentChangeStream,
   private val journal: DocumentChangeJournal? = null,
 ) {
+  public val streamConfig: DocumentStreamConfig
+    get() = stream.config
+
   private val dispatchMutex = Mutex()
   private var journalOutOfSync = false
 
