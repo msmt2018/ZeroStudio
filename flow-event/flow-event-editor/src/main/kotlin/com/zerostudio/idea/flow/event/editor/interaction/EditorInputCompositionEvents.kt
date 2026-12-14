@@ -38,9 +38,7 @@ public data class InputCompositionCommitted(
   public val editorInstanceId: EditorInstanceId,
   public val transactionId: TransactionId,
   public val resultingRevision: DocumentRevision,
-) : EditorInteractionEvent {
-
-}
+) : EditorInteractionEvent
 
 public data class InputCompositionCancelled(
   public val documentId: DocumentId,
