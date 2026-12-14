@@ -25,7 +25,7 @@ class PagePrefetchDemandController(
 
   /** Replaces the current demand and returns the job that executes the new immutable demand. */
   fun submit(demand: PagePrefetchDemand): Job {
-    val (previous, next) = synchronized(monitor) {
+    val next = synchronized(monitor) {
       check(!closed) { "Page prefetch demand controller is closed" }
       require(demand.generation > latestGeneration) {
         "Viewport demand generations must increase monotonically"
@@ -37,7 +37,7 @@ class PagePrefetchDemandController(
         execute(demand)
       }
       activeJob = nextJob
-      previousJob to nextJob
+      nextJob
     }
     next.invokeOnCompletion {
       synchronized(monitor) {
