@@ -1621,3 +1621,6 @@ Editor stream gap-monitor increment: EditorStreamHandle merges the ordered delta
 
 
 Editor stream-generation replacement increment: DocumentStreamRegistry can replace a logical document stream only with a strictly newer StreamGeneration after the runtime owner retires old collectors and subscription jobs. Producer-lifetime changes are handled by replacing the stream/registration, not by reopening an old generation.
+
+
+Editor journal cursor mapping increment: replay can now resolve a consumer's last applied DocumentRevision/DocumentSequence to a retained JournalCursor. This removes the need for a separately persisted consumer journal cursor; positions outside retention fall back to snapshot recovery.
