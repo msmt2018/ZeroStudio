@@ -26,6 +26,8 @@ import com.zerostudio.idea.actions.core.model.ActionDefinition
 import com.zerostudio.idea.actions.core.model.ActionSurface
 import com.zerostudio.idea.actions.core.state.ActionState
 
+private val MinimumActionTouchTarget = 48.dp
+
 @Composable
 fun ActionButton(
     definition: ActionDefinition,
@@ -42,8 +44,8 @@ fun ActionButton(
         enabled = state.isInteractable,
         modifier = modifier
             .defaultMinSize(
-                minWidth = style.layout.minWidthDp.dp,
-                minHeight = style.layout.minHeightDp.dp,
+                minWidth = maxOf(style.layout.minWidthDp.dp, MinimumActionTouchTarget),
+                minHeight = maxOf(style.layout.minHeightDp.dp, MinimumActionTouchTarget),
             )
             .semantics {
                 contentDescription = definition.accessibilityLabel ?: definition.title
@@ -99,8 +101,8 @@ fun ActionIconButton(
         enabled = state.isInteractable,
         modifier = modifier
             .defaultMinSize(
-                minWidth = style.layout.minWidthDp.dp,
-                minHeight = style.layout.minHeightDp.dp,
+                minWidth = MinimumActionTouchTarget,
+                minHeight = MinimumActionTouchTarget,
             )
             .semantics {
                 contentDescription = definition.accessibilityLabel ?: definition.title
