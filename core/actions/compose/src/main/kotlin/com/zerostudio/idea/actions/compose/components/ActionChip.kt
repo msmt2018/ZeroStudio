@@ -6,6 +6,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -59,10 +60,12 @@ fun ActionChip(
         selected = state.checked,
         onClick = onClick,
         enabled = enabled,
-        modifier = modifier.semantics {
-            contentDescription = description
-            disabledReason?.let { stateDescription = it }
-        },
+        modifier = modifier
+            .defaultMinSize(minHeight = 48.dp)
+            .semantics {
+                contentDescription = description
+                disabledReason?.let { stateDescription = it }
+            },
         label = {
             Text(
                 text = definition.title,
