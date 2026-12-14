@@ -15,7 +15,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.hapticfeedback.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalHapticFeedback
 import com.zerostudio.idea.actions.compose.haptics.ActionHapticFeedback
 import com.zerostudio.idea.actions.compose.haptics.ActionHapticSettings
 import com.zerostudio.idea.actions.compose.haptics.LocalActionHapticFeedback
