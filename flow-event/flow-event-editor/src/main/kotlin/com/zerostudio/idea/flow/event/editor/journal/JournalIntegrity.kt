@@ -4,7 +4,7 @@ import com.zerostudio.idea.flow.event.editor.model.DocumentChange
 import java.nio.charset.StandardCharsets
 import java.security.MessageDigest
 
-/** SHA-256 integrity digest for immutable event metadata, inline text and payload references. */
+/** SHA-256 digest of event metadata, inline text and external payload content-digest references; external bytes are verified by ChangePayloadStore. */
 public data class JournalIntegrity(
   public val algorithm: String,
   public val hexDigest: String,
