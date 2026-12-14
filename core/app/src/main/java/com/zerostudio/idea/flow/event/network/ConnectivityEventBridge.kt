@@ -13,6 +13,9 @@ import com.zerostudio.idea.flow.event.core.model.ScopeId
 import com.zerostudio.idea.flow.event.runtime.ApplicationEventRuntime
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collect
 import org.slf4j.LoggerFactory
 
@@ -23,6 +26,10 @@ class ConnectivityEventBridge @Inject constructor(
 ) {
   private val lifecycleLock = Any()
   private var running = false
+  private val mutableStates = MutableStateFlow<ConnectivityChanged?>(null)
+
+  /** Latest connectivity snapshot for state-oriented consumers; null until the first callback. */
+  public val states: StateFlow<ConnectivityChanged?> = mutableStates.asStateFlow()
 
   internal suspend fun run() {
     synchronized(lifecycleLock) {
@@ -33,10 +40,12 @@ class ConnectivityEventBridge @Inject constructor(
     try {
       val domain = runtime.applicationDomain()
       connectivityMonitor.states().collect { state ->
+        val event = state.toEvent()
+        mutableStates.value = event
         val result =
           domain.publish(
             topic = NetworkTopics.events,
-            event = state.toEvent(),
+            event = event,
             metadata =
               EventMetadata(
                 source = SOURCE,

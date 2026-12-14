@@ -31,17 +31,15 @@ import android.text.SpannableStringBuilder
 import android.text.style.URLSpan
 import android.view.ViewGroup
 import android.widget.ArrayAdapter
-import androidx.core.content.getSystemService
 import androidx.core.view.isVisible
 import com.github.appintro.SlidePolicy
 import com.zerostudio.idea.R
 import com.zerostudio.idea.databinding.LayoutOnboardngSetupConfigBinding
-import com.zerostudio.idea.flow.event.android.connectivity.AndroidConnectivityPlatform
-import com.zerostudio.idea.flow.event.android.connectivity.ConnectivityMonitor
-import com.zerostudio.idea.flow.event.android.connectivity.NetworkConnectivityState
-import com.zerostudio.idea.flow.event.android.connectivity.NetworkTransport
 import com.zerostudio.idea.flow.event.android.lifecycle.LifecycleEventCollector
 import com.zerostudio.idea.flow.event.android.lifecycle.LifecycleSubscription
+import com.zerostudio.idea.flow.event.contracts.network.ConnectivityChanged
+import com.zerostudio.idea.flow.event.contracts.network.NetworkTransportType
+import com.zerostudio.idea.flow.event.network.ConnectivityEventBridge
 import com.zerostudio.idea.models.IdeSetupArgument
 import com.zerostudio.idea.resources.R.string
 import com.zerostudio.idea.tasks.runOnUiThread
@@ -49,8 +47,12 @@ import com.zerostudio.idea.utils.ConnectionInfo
 import com.zerostudio.idea.utils.Environment
 import com.zerostudio.idea.utils.flashError
 import com.zerostudio.idea.utils.getConnectionInfo
+import dagger.hilt.android.AndroidEntryPoint
+import javax.inject.Inject
+import kotlinx.coroutines.flow.filterNotNull
 
 /** @author Akash Yadav */
+@AndroidEntryPoint
 class IdeSetupConfigurationFragment : OnboardingFragment(), SlidePolicy {
 
   private var _content: LayoutOnboardngSetupConfigBinding? = null
@@ -59,6 +61,8 @@ class IdeSetupConfigurationFragment : OnboardingFragment(), SlidePolicy {
 
   private var backgroundDataRestrictionReceiver: BroadcastReceiver? = null
   private var networkStateSubscription: LifecycleSubscription? = null
+
+  @Inject lateinit var connectivityEventBridge: ConnectivityEventBridge
 
   companion object {
 
@@ -205,7 +209,7 @@ class IdeSetupConfigurationFragment : OnboardingFragment(), SlidePolicy {
   private fun updateConnectionStatus() =
       updateConnectionStatus(getConnectionInfo(requireContext()))
 
-  private fun updateConnectionStatus(state: NetworkConnectivityState) {
+  private fun updateConnectionStatus(state: ConnectivityChanged) {
     if (!state.hasNetwork) {
       updateConnectionStatus(ConnectionInfo.UNKNOWN)
       return
@@ -214,7 +218,7 @@ class IdeSetupConfigurationFragment : OnboardingFragment(), SlidePolicy {
     updateConnectionStatus(
         ConnectionInfo(
             isConnected = state.isValidated,
-            isCellularTransport = NetworkTransport.CELLULAR in state.transports,
+            isCellularTransport = NetworkTransportType.CELLULAR in state.transports,
             isMeteredConnection = state.isMetered,
             isBackgroundDataRestricted =
                 getConnectionInfo(requireContext()).isBackgroundDataRestricted,
@@ -297,13 +301,11 @@ class IdeSetupConfigurationFragment : OnboardingFragment(), SlidePolicy {
   }
 
   private fun monitorNetworkState() {
-    val connectivityManager = requireContext().getSystemService<ConnectivityManager>() ?: return
-    val monitor =
-        ConnectivityMonitor(AndroidConnectivityPlatform(connectivityManager))
     networkStateSubscription =
-        LifecycleEventCollector(viewLifecycleOwner).collect(monitor.states()) { state ->
-          updateConnectionStatus(state)
-        }
+        LifecycleEventCollector(viewLifecycleOwner)
+            .collect(connectivityEventBridge.states.filterNotNull()) { state ->
+              updateConnectionStatus(state)
+            }
 
     backgroundDataRestrictionReceiver =
         object : BroadcastReceiver() {

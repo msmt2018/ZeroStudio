@@ -26,6 +26,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class ConnectivityEventBridgeTest {
@@ -66,10 +67,11 @@ class ConnectivityEventBridgeTest {
         received.send(envelope.payload)
       }
 
+    assertNull(bridge.states.value)
     val bridgeJob = launch { bridge.run() }
     try {
       withTimeout(TEST_TIMEOUT_MILLIS) { subscribed.await() }
-      assertEquals(
+      val connected =
         ConnectivityChanged(
           connectivity = Connectivity.CONNECTED,
           networkType = "WIFI",
@@ -77,18 +79,19 @@ class ConnectivityEventBridgeTest {
           hasInternetCapability = true,
           isValidated = true,
           transports = setOf(NetworkTransportType.WIFI),
-        ),
-        withTimeout(TEST_TIMEOUT_MILLIS) { received.receive() },
-      )
+        )
+      assertEquals(connected, withTimeout(TEST_TIMEOUT_MILLIS) { received.receive() })
+      assertEquals(connected, bridge.states.value)
+      assertEquals(1, platform.registerCount.get())
 
       platform.update(NetworkConnectivityState.DISCONNECTED)
-      assertEquals(
+      val disconnected =
         ConnectivityChanged(
           connectivity = Connectivity.DISCONNECTED,
           hasNetwork = false,
-        ),
-        withTimeout(TEST_TIMEOUT_MILLIS) { received.receive() },
-      )
+        )
+      assertEquals(disconnected, withTimeout(TEST_TIMEOUT_MILLIS) { received.receive() })
+      assertEquals(disconnected, bridge.states.value)
 
       platform.update(
         NetworkConnectivityState(
@@ -99,7 +102,7 @@ class ConnectivityEventBridgeTest {
           isMetered = true,
         )
       )
-      assertEquals(
+      val unvalidated =
         ConnectivityChanged(
           connectivity = Connectivity.UNAVAILABLE,
           networkType = "CELLULAR",
@@ -108,9 +111,9 @@ class ConnectivityEventBridgeTest {
           isValidated = false,
           isMetered = true,
           transports = setOf(NetworkTransportType.CELLULAR),
-        ),
-        withTimeout(TEST_TIMEOUT_MILLIS) { received.receive() },
-      )
+        )
+      assertEquals(unvalidated, withTimeout(TEST_TIMEOUT_MILLIS) { received.receive() })
+      assertEquals(unvalidated, bridge.states.value)
     } finally {
       bridgeJob.cancelAndJoin()
       subscription.cancelAndJoin()
@@ -126,11 +129,13 @@ class ConnectivityEventBridgeTest {
     @Volatile private var current: NetworkConnectivityState,
   ) : ConnectivityPlatform {
     private var callback: (() -> Unit)? = null
+    val registerCount = AtomicInteger()
     val unregisterCount = AtomicInteger()
 
     override fun snapshot(): NetworkConnectivityState = current
 
     override fun register(onChanged: () -> Unit): ListenerRegistration {
+      registerCount.incrementAndGet()
       callback = onChanged
       return ListenerRegistration {
         callback = null

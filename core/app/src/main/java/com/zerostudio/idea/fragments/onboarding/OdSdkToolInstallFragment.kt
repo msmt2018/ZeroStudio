@@ -94,7 +94,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.DialogProperties
-import androidx.core.content.getSystemService
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.AndroidViewModel
@@ -105,12 +104,11 @@ import com.google.gson.Gson
 import com.zerostudio.idea.R
 import com.zerostudio.idea.activities.OnboardingActivity
 import com.zerostudio.idea.app.configuration.IDEBuildConfigProvider
-import com.zerostudio.idea.flow.event.android.connectivity.AndroidConnectivityPlatform
-import com.zerostudio.idea.flow.event.android.connectivity.ConnectivityMonitor
-import com.zerostudio.idea.flow.event.android.connectivity.NetworkConnectivityState
-import com.zerostudio.idea.flow.event.android.connectivity.NetworkTransport
 import com.zerostudio.idea.flow.event.android.lifecycle.LifecycleEventCollector
 import com.zerostudio.idea.flow.event.android.lifecycle.LifecycleSubscription
+import com.zerostudio.idea.flow.event.contracts.network.ConnectivityChanged
+import com.zerostudio.idea.flow.event.contracts.network.NetworkTransportType
+import com.zerostudio.idea.flow.event.network.ConnectivityEventBridge
 import com.zerostudio.idea.repository.sdkmanager.models.SdkManifest
 import com.zerostudio.idea.repository.sdkmanager.models.SdkTreeNode
 import com.zerostudio.idea.repository.sdkmanager.services.SdkInstallerManager
@@ -122,10 +120,13 @@ import com.zerostudio.idea.utils.getConnectionInfo
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
+import dagger.hilt.android.AndroidEntryPoint
+import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -134,11 +135,14 @@ import kotlinx.coroutines.withContext
  *
  * @author android_zero
  */
+@AndroidEntryPoint
 class OdSdkToolInstallFragment : Fragment(), SlidePolicy {
 
   private var backgroundDataRestrictionReceiver: BroadcastReceiver? = null
   private var networkStateSubscription: LifecycleSubscription? = null
   private val netStateFlow = MutableStateFlow(ConnectionInfo.UNKNOWN)
+
+  @Inject lateinit var connectivityEventBridge: ConnectivityEventBridge
 
   private val setupViewModel: OdSdkSetupViewModel by viewModels()
 
@@ -182,7 +186,7 @@ class OdSdkToolInstallFragment : Fragment(), SlidePolicy {
     netStateFlow.value = getConnectionInfo(requireContext())
   }
 
-  private fun updateConnectionStatus(state: NetworkConnectivityState) {
+  private fun updateConnectionStatus(state: ConnectivityChanged) {
     if (!state.hasNetwork) {
       netStateFlow.value = ConnectionInfo.UNKNOWN
       return
@@ -191,7 +195,7 @@ class OdSdkToolInstallFragment : Fragment(), SlidePolicy {
     netStateFlow.value =
         ConnectionInfo(
             isConnected = state.isValidated,
-            isCellularTransport = NetworkTransport.CELLULAR in state.transports,
+            isCellularTransport = NetworkTransportType.CELLULAR in state.transports,
             isMeteredConnection = state.isMetered,
             isBackgroundDataRestricted =
                 getConnectionInfo(requireContext()).isBackgroundDataRestricted,
@@ -199,13 +203,11 @@ class OdSdkToolInstallFragment : Fragment(), SlidePolicy {
   }
 
   private fun monitorNetworkState() {
-    val connectivityManager = requireContext().getSystemService<ConnectivityManager>() ?: return
-    val monitor =
-        ConnectivityMonitor(AndroidConnectivityPlatform(connectivityManager))
     networkStateSubscription =
-        LifecycleEventCollector(viewLifecycleOwner).collect(monitor.states()) { state ->
-          updateConnectionStatus(state)
-        }
+        LifecycleEventCollector(viewLifecycleOwner)
+            .collect(connectivityEventBridge.states.filterNotNull()) { state ->
+              updateConnectionStatus(state)
+            }
 
     backgroundDataRestrictionReceiver =
         object : BroadcastReceiver() {
