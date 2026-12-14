@@ -242,3 +242,8 @@ Save state is derived from current committed revision versus last saved revision
 ## 16. Generic scoped subscription API increment — 2026-12-15
 
 Added `EditorEventPublisher` and `EditorEventSubscriber` as generic typed wrappers over Core EventPublisher/EventSubscriber, plus `EditorInstanceEventScope`. Document-specific change publisher/subscriber now delegate to the generic adapters. Callers can bind any Editor topic to an explicit ScopeId and receive Core delivery/backpressure/managed-subscription semantics without creating a second bus. Document events use Document scope; view-local interaction/render events use EditorInstance scope. Sources are committed but unverified.
+
+
+## 17. Code intelligence, folding and navigation increment — 2026-12-15
+
+Added completion/hover/definition/references/code-action request/result events, explicit intelligence cancellation/failure facts, and transaction-correlated completion/code-action application results. Added folding region/state, symbol outline/breadcrumb and jump/navigation history events with typed topics. All async result facts carry request and content/configuration revision where applicable. Request Job ownership, timeout and pending-request lifecycle remain with the existing Flow Event Runtime PendingRequestRegistry; the Editor module does not duplicate it. Sources are committed but unverified.
