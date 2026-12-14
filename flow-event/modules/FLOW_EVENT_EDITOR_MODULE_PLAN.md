@@ -252,3 +252,8 @@ Added completion/hover/definition/references/code-action request/result events, 
 ## 18. Bounded per-document delta stream increment — 2026-12-15
 
 Added `DocumentStreamConfig`, `DocumentStreamState`, consumer cursor/registration, close policy, `DocumentChangeStream`, dispatcher and registry. The stream uses one bounded SharedFlow buffer shared by all collectors, with SUSPEND and non-blocking tryPublish admission; batch count and inline byte limits are enforced. New collectors must register from a snapshot cursor equal to the stream head. Consumers acknowledge only contiguous applied transactions; lag is observable. Snapshot recovery now rebases the active stream registration only when the installed snapshot exactly matches the stream head. No per-subscriber unbounded queues are created. Sources are committed but unverified.
+
+
+## 19. Journal/replay increment — 2026-12-15
+
+Added independent `JournalCursor`, immutable `JournalEntry`, SHA-256 integrity metadata, bounded retention policy, atomic batch append result, cursor replay pages, checkpoint contract, `DocumentChangeJournal` SPI, bounded `InMemoryDocumentChangeJournal` and durable `JournalStorageAdapter` SPI. The dispatcher appends to a configured journal before live dispatch. Journal admission failure is fail-closed: the stream cursor advances as committed-but-undelivered, consumers become snapshot-required, and the dispatcher stops trusting that journal instance. **Important:** the in-memory journal is volatile; the durable storage SPI has no production backend yet. Sources are committed but unverified.
