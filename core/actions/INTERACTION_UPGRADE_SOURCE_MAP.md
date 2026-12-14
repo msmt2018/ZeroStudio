@@ -186,3 +186,15 @@
 8. Catalog、README、总地图和路线图同步。
 
 本节只定义生产源码责任；测试源码地图、测试类路径和测试实现均保持延后。
+
+
+## 10. 2026-12-15 production adoption — primary/trailing hit regions and focus groups
+
+Production files updated in the first interaction-upgrade slice:
+- `components/ActionListItem.kt`: the row's primary action is now an independent Material Surface hit region; the trailing slot is outside that click target and receives a minimum 48dp region. Progress is treated as busy to prevent repeated dispatch. Checkbox/switch/radio semantics are emitted only for matching presentation kinds; disabled reason and pending progress are exposed as state descriptions.
+- `components/ActionToolbar.kt`: the horizontal action collection is a Compose focus group, preserving deterministic traversal as toolbar children change.
+- `components/ActionAdaptiveToolbar.kt`: the adaptive primary/overflow row is a focus group.
+- `components/ActionDropdownMenu.kt`: the popup menu content is grouped for focus traversal.
+- `components/ActionContextMenu.kt`: the anchored content/menu host is grouped for focus traversal.
+
+These changes do not complete all interaction requirements. Focus return, predictive Back, right-click/long-press ownership, adaptive overflow priority behavior, TalkBack/device evidence and lifecycle restoration remain open. No test source was changed in this batch.
