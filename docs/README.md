@@ -17,3 +17,9 @@ ZeroStudio 的架构、模块边界、开发路线、Compose 迁移规则和测�
 - 所有性能/稳定性结论必须有构建、测试或基准证据。
 - 源码文件地图随实际迁移同步更新。
 - 各模块文档应由模块 README 链接，并保持单一事实来源。
+
+## Development Plans
+
+- [Development Plan Index](Development-Plan/README.md)
+- [Architecture Designer Plan](Development-Plan/architecture-designer/ARCHITECTURE_DESIGNER_PLAN.md)
+- [Architecture Designer Source Map](Development-Plan/architecture-designer/ARCHITECTURE_DESIGNER_SOURCE_MAP.md)
