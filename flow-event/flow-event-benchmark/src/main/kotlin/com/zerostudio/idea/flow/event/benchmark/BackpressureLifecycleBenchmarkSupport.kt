@@ -24,10 +24,14 @@ import kotlinx.coroutines.yield
 /**
  * Deterministic rendezvous-backpressure fixture for shutdown and cancellation benchmarks.
  *
- * The first event is held inside the downstream handler. Setup discovers the actual in-flight
- * capacity across SharedFlow and the channelFlow hand-off by issuing non-suspending admissions
- * until BUFFER_FULL; it then starts the measured suspending publisher. No fixed hand-off depth
- * or scheduler timing is assumed.
+ * Every downstream receipt is held behind [handlerGate], not only the first receipt. This is
+ * essential: releasing the channelFlow hand-off for a later event would otherwise reopen a
+ * SharedFlow admission slot between the saturation probe and the measured publisher.
+ *
+ * Setup discovers the actual in-flight capacity across SharedFlow and the channelFlow hand-off
+ * by issuing non-suspending admissions until BUFFER_FULL. It then starts the measured suspending
+ * publisher while the consumer remains gated. No fixed hand-off depth or scheduler timing is
+ * assumed.
  *
  * Every invocation owns a fresh bus and structured coroutine scope. Setup and teardown use
  * lifecycle counters and completion barriers; no fixed sleeps or detached jobs are used.
@@ -55,8 +59,10 @@ public class BackpressureLifecycleBenchmarkSupport {
       bus.events(topic, scopeId).collect { envelope ->
         if (envelope.payload.id == FIRST_EVENT_ID) {
           firstHandlerEntered.complete(Unit)
-          handlerGate.await()
         }
+        // Gate every delivery. If only the first handler were held, a later receipt could
+        // complete its rendezvous hand-off and make capacity available before publish starts.
+        handlerGate.await()
         check(receivedEventIds.add(envelope.payload.id)) {
           "Collector received duplicate event ID ${envelope.payload.id}"
         }
@@ -104,6 +110,9 @@ public class BackpressureLifecycleBenchmarkSupport {
         }
       }
 
+      check(admittedSetupEvents > 0) {
+        "Expected at least one queued receipt before measuring rendezvous backpressure"
+      }
       check(bus.activePublisherCount(scopeId) == 0) {
         "Non-suspending setup admissions must release every publisher lease"
       }
@@ -113,12 +122,7 @@ public class BackpressureLifecycleBenchmarkSupport {
         blockedPublisherResult.complete(publish(blockedEventId))
       }
 
-      check(blockedPublisherJob.isActive && !blockedPublisherResult.isCompleted) {
-        "Rendezvous publisher must remain suspended while the first handler is gated"
-      }
-      check(bus.activePublisherCount(scopeId) == 1) {
-        "The suspended publisher must own exactly one scope lease"
-      }
+      verifyBackpressureActive()
 
       val contentionProbe = bus.tryPublish(
         topic,
@@ -131,6 +135,19 @@ public class BackpressureLifecycleBenchmarkSupport {
       check(bus.activePublisherCount(scopeId) == 1) {
         "The non-suspending contention probe leaked or released the publisher lease"
       }
+    }
+  }
+
+  /** Asserts that setup reached a real suspended publish, rather than merely filling the buffer. */
+  public fun verifyBackpressureActive() {
+    check(this::blockedPublisherJob.isInitialized) {
+      "Backpressure publisher has not been started"
+    }
+    check(blockedPublisherJob.isActive && !blockedPublisherResult.isCompleted) {
+      "Publisher must remain suspended until the downstream handler gate is released"
+    }
+    check(bus.activePublisherCount(scopeId) == 1) {
+      "The suspended publisher must own exactly one scope lease"
     }
   }
 
@@ -158,6 +175,7 @@ public class BackpressureLifecycleBenchmarkSupport {
 
   /** Closes a rendezvous-saturated bus and measures how quickly its publisher observes CLOSED. */
   public fun closeWhileBackpressured(): Int = runBlocking {
+    verifyBackpressureActive()
     bus.close()
     val result = withTimeout(OPERATION_TIMEOUT_MILLIS) { blockedPublisherResult.await() }
     check(result == DeliveryResult.Rejected(RejectionReason.CLOSED)) {
@@ -171,6 +189,7 @@ public class BackpressureLifecycleBenchmarkSupport {
 
   /** Cancels the caller-owned publisher and waits for its suspended emission to terminate. */
   public fun cancelPublisherWhileBackpressured(): Int = runBlocking {
+    verifyBackpressureActive()
     blockedPublisherJob.cancelAndJoin()
     check(blockedPublisherJob.isCancelled) {
       "Expected caller cancellation to remain visible on the publisher Job"
