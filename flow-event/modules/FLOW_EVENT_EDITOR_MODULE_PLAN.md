@@ -1071,3 +1071,8 @@ Added immutable runtime protocol capability declarations, a bounded transaction 
 ## 22. Stream gap monitor and snapshot handoff — 2026-12-15
 
 EditorStreamHandle now observes both the ordered delta Flow and DocumentStreamState. A committed-but-undelivered cursor advance (including tryPublish backpressure, journal failure, or cancelled emit) triggers a stream-level recovery result even if no later delta arrives. Change application and recovery callbacks are serialized; after snapshot recovery, the handle verifies processor/registration cursor equality. The stream filters buffered changes already included by the newly installed snapshot. This closes the silent-gap path without adding per-consumer queues. Sources are committed but unverified.
+
+
+## 23. Document stream generation replacement — 2026-12-15
+
+DocumentStreamRegistry now supports explicit stream replacement for a logical DocumentId. Replacement requires a strictly newer StreamGeneration and a runtime owner callback that retires old collector/subscription jobs before closing and swapping the old stream. This separates same-generation gap recovery from producer-lifetime replacement and prevents old-generation events from being accepted by a new stream. Sources are committed but unverified.
