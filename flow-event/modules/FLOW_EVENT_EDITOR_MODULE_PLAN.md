@@ -189,3 +189,8 @@ Committed to `feat/flow-event-editor-production` (PR #639):
 - `api/EditorEventTopics.kt`.
 
 This is E1's first production slice. The sources establish typed protocol identities, the UTF-8 byte range contract, bounded inline/reference replacement descriptors and the immutable post-commit DocumentChange event. They are committed but not yet compile-verified. No test source was added. The next production increment must add transaction mapping/validation and a bounded stream contract before any Editor test source is eligible.
+
+
+### E1 payload-boundary refinement — 2026-12-15
+
+The initial inline replacement representation now has a hard 64 KiB UTF-8 ceiling. Larger replacements must use an immutable payload reference. UTF-8 byte length is counted without allocating an intermediate ByteArray; malformed unpaired UTF-16 surrogates follow the JDK UTF-8 encoder's one-byte replacement behavior. Committed changed ranges are validated as sorted and non-overlapping. Added `model/EditorPayloadLimits.kt` and `model/Utf8ByteLength.kt`, and tightened `TextEditDescriptor` / `DocumentChange`. This is a boundedness contract, not a measured performance claim.
