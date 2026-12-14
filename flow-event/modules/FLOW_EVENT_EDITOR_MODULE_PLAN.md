@@ -179,3 +179,13 @@ The authoritative detailed tree is in `modules/editor/EDITOR_EVENT_SOURCE_MAP_ST
 - [ ] Only after the preceding source-map/production-plan gate: test source planning and implementation.
 
 No Editor tests are added in this planning increment. This status is a source/plan milestone, not module completion or verification.
+
+
+## 10. E1 production source increment — 2026-12-15
+
+Committed to `feat/flow-event-editor-production` (PR #639):
+- `identity/DocumentRevision.kt`, `DocumentSequence.kt`, `StreamGeneration.kt`, `TransactionId.kt`, `EditorProtocolIdentityMapper.kt`;
+- `model/TextByteRange.kt`, `ChangePayloadReference.kt`, `TextEditDescriptor.kt`, `CommitOrigin.kt`, `DocumentChange.kt`;
+- `api/EditorEventTopics.kt`.
+
+This is E1's first production slice. The sources establish typed protocol identities, the UTF-8 byte range contract, bounded inline/reference replacement descriptors and the immutable post-commit DocumentChange event. They are committed but not yet compile-verified. No test source was added. The next production increment must add transaction mapping/validation and a bounded stream contract before any Editor test source is eligible.
