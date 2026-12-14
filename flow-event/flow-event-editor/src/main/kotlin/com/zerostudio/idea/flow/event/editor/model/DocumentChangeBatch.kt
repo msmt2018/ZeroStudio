@@ -1,0 +1,54 @@
+package com.zerostudio.idea.flow.event.editor.model
+
+import com.zerostudio.idea.flow.event.editor.identity.DocumentSequence
+import java.util.Collections
+
+/**
+ * Ordered transport batch of complete committed transactions.
+ *
+ * Transaction boundaries are preserved; a batch is not an atomic multi-transaction commit.
+ */
+public class DocumentChangeBatch(changes: List<DocumentChange>) {
+  public val changes: List<DocumentChange> =
+    Collections.unmodifiableList(ArrayList(changes))
+
+  public val firstSequence: DocumentSequence
+    get() = changes.first().sequence
+
+  public val lastSequence: DocumentSequence
+    get() = changes.last().sequence
+
+  init {
+    require(this.changes.isNotEmpty()) { "A document change batch cannot be empty" }
+    require(this.changes.size <= EditorPayloadLimits.MAX_CHANGES_PER_BATCH) {
+      "Document change batch exceeds the transaction-count budget"
+    }
+
+    val first = this.changes.first()
+    var expectedSequence = first.sequence
+    var expectedRevision = first.beforeRevision
+    var inlineBytes = 0L
+
+    for (change in this.changes) {
+      require(change.documentId == first.documentId) {
+        "A batch cannot contain changes from different documents"
+      }
+      require(change.streamGeneration == first.streamGeneration) {
+        "A batch cannot cross document stream generations"
+      }
+      require(change.sequence == expectedSequence) {
+        "Document change batch contains a sequence gap or out-of-order transaction"
+      }
+      require(change.beforeRevision == expectedRevision) {
+        "Document change batch contains a revision gap or out-of-order transaction"
+      }
+      expectedSequence = expectedSequence.next()
+      expectedRevision = change.afterRevision
+      inlineBytes = Math.addExact(inlineBytes, TransactionPayloadBudget.inlineBytes(change.edits))
+    }
+
+    require(inlineBytes <= EditorPayloadLimits.MAX_INLINE_BATCH_BYTES) {
+      "Document change batch exceeds the aggregate inline payload budget"
+    }
+  }
+}
