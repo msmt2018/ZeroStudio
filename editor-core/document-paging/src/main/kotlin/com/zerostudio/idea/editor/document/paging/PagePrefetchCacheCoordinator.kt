@@ -16,7 +16,7 @@ class PagePrefetchCacheCoordinator(
   private val scheduler: PagePrefetchScheduler,
   private val reader: DocumentFragmentReader = DocumentFragmentReader(),
   private val maxPageBytes: Int,
-  private val loadBudget: PageLoadByteBudget = PageLoadByteBudget(maxPageBytes.toLong()),
+  private val loadBudget: PageLoadByteBudget = PageLoadByteBudget(Math.multiplyExact(maxPageBytes.toLong(), 2L)),
 ) {
   init {
     require(maxPageBytes > 0)
@@ -52,7 +52,8 @@ class PagePrefetchCacheCoordinator(
         }
         // Reserve transient decode/read memory before acquiring a snapshot or starting I/O.
         // The reservation is released after cache admission, independently of the resident lease.
-        val reservation = loadBudget.reserve(descriptor.byteRange.length)
+        val maximumDecodedHeapBytes = Math.multiplyExact(descriptor.byteRange.length, 2L)
+        val reservation = loadBudget.reserve(maximumDecodedHeapBytes)
         try {
           val snapshot = acquireSnapshot(request)
           try {
@@ -79,6 +80,8 @@ class PagePrefetchCacheCoordinator(
       }
     }
   }
+
+  fun loadBudgetStatistics(): PageLoadByteBudgetStatistics = loadBudget.statistics()
 
   suspend fun cancelGeneration(generation: Long): Boolean =
     scheduler.cancelGeneration(pageIndex.documentId, pageIndex.documentVersion, generation)
