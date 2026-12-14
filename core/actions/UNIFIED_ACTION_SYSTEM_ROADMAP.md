@@ -1023,7 +1023,7 @@ The implementation and instrumentation source files are registered on the existi
 
 ### Design contract
 - Added `INTERACTION_DESIGN_SYSTEM.md` as the normative UX/UI contract for Material 3 state layers, typography, touch targets, semantic haptics, motion, accessibility, gestures, and acceptance criteria.
-- Added Compose-only `ActionHapticPolicy` / `ActionHapticEvent` / `ActionHapticFeedback`; Core JVM remains free of Android and Compose dependencies.
+- Added Compose-only `ActionHapticPolicy` / `ActionHapticEvent` / `ActionHapticFeedback` and `ActionHapticProvider` / `LocalActionHapticPolicy` for screen-scoped settings; frequent slider ticks are throttled by a configurable 40ms default interval. Core JVM remains free of Android and Compose dependencies.
 - Default policy keeps ordinary keyboard activation feedback opt-in and enables semantic selection, toggle, gesture and outcome categories. Host must dispatch Confirm/Reject from one authoritative ActionResult observer; renderer click callbacks must not guess asynchronous outcomes.
 - Added instrumentation source for policy-disabled silence and platform haptic mapping.
 - Enforced a 48dp minimum touch target for ActionButton, ActionIconButton, ActionListItem and ActionChip.
