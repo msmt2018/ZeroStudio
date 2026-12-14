@@ -11,7 +11,7 @@ public data class OperationSnapshot(
   public val outcome: OperationOutcome? = null,
 ) {
   init {
-    require((state in TERMINAL_STATES) == (outcome != null)) {
+    require(state in TERMINAL_STATES == (outcome != null)) {
       "A terminal outcome must be present exactly for terminal operation states"
     }
     require(
