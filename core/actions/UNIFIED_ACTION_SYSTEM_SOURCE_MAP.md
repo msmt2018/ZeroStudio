@@ -716,3 +716,34 @@ ActionTreeDefinition ----------> ActionTreeResolver
 - 新增对应 Android instrumentation tests，并将两项组件及其测试路径登记进 `ActionComponentCatalog.standard()`。
 - 修改/新增：`ActionProgressIndicator.kt`、`ActionTooltip.kt`、两个组件测试、`ActionComponentCatalog.kt`、`ComponentCatalogTest.kt`。
 - 本轮组件源码与测试已提交；最新 Actions Core Validation #504 只验证此前 HEAD，尚不包含本轮新增文件。当前 HEAD 必须等待后续 CI。
+
+
+## 7. 2026-12-14 main 审计校正与后续源码地图
+
+本节为本次审计后的权威补充，覆盖早期章节中关于新 Editor Runtime 不存在的过期描述。源码审计基线为 main commit `0ad73999b72cc0daddccd6ad1e3c84c434491bf8`（2026-12-13）；随后新增的本组提交仅完善规划文档。
+
+### 7.1 Editor Runtime 当前状态
+
+当前活动模块为 `:editor-core:editor-runtime`，生产源码：
+- `editor-core/editor-runtime/src/main/kotlin/com/zerostudio/idea/editorcore/actions/EditorActionRuntime.kt`
+- `editor-core/editor-runtime/src/main/kotlin/com/zerostudio/idea/editorcore/actions/EditorActionSessionHandle.kt`
+
+它已尝试组合 Core ActionRuntime、注册 EditorSelectionActionProvider，并按 EditorSession 建立 TaskOwner、Context StateFlow 和关闭路径。它不是根目录 `editor/impl` 的历史 Runtime。
+
+但递归 main tree 中未找到其引用的 `EditorActionContextFactory` 与 `EditorSessionSelectionGateway` 声明；EditorActionRuntime 也未注册已有的 EditorTextClipboardActionProvider。当前不能将其判定为可编译且完整的 Editor Host 集成。它与实际 Compose Editor 页面、ActionTree 快照订阅、ActionInvoker 分发的接线仍需完成。
+
+### 7.2 Phase 5 / 7 / 8 / 9 / 10 规划文档
+
+- [Interaction Design System](./INTERACTION_DESIGN_SYSTEM.md)
+- [Interaction Design Upgrade Source Map](./INTERACTION_DESIGN_UPGRADE_SOURCE_MAP.md)
+- [Phase 5/7/8/9/10 Implementation Plan and Source Map](./PHASE_5_7_8_9_10_IMPLEMENTATION_PLAN_AND_SOURCE_MAP.md)
+
+### 7.3 规划与迁移约束
+
+- Phase 5 复用现有 DestinationRegistry、NavigationHostRegistry、ScreenNavigator；新增 Host adapter 前先盘点应用现有导航栈。
+- Phase 7 在现有 Compose 组件上升级，不推倒重写；Haptic/Motion/Focus/Gesture policy 必须有真实消费者。
+- Phase 8 先修复 Editor Runtime 缺失类型与 Clipboard Provider 注册，再接入实际 Compose Editor Host；随后按 Editor、File/Project、Terminal/Build、Debugger/Git、Designer/Preview/AI/Extensions 迁移。
+- Phase 9 仅在调用图清零后删除旧 ActionItem/ActionData/ActionsRegistry/ActionMenu 及旧调用链，不增加兼容桥。
+- Phase 10 以固定设备/构建/数据集的可复现基线为前提，覆盖并发、恢复、内存、Compose 帧时间和无障碍矩阵。
+
+以上为计划状态，不代表阶段已实现或验收。
