@@ -53,7 +53,7 @@ public class ExternalChangeReconciler(
       ?: return ExternalChangeReconcileResult.SnapshotUnavailable
     try {
       if (snapshot.descriptor.documentId != event.documentId) {
-        return ExternalChangeReconcileResult.Rejected(FailureCode.INVALID_ARGUMENT)
+        return ExternalChangeReconcileResult.Rejected(FailureCode.INVALID_INPUT)
       }
       return when (val result = applier.apply(event, snapshot)) {
         is ExternalChangeApplyResult.Applied ->
