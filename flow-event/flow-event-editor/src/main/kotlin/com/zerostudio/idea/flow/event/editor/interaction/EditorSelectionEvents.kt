@@ -8,6 +8,8 @@ import com.zerostudio.idea.flow.event.editor.model.TextByteRange
 import com.zerostudio.idea.flow.event.editor.model.EditorPayloadLimits
 import java.util.Collections
 
+public sealed interface EditorSelectionStateEvent : EditorInteractionEvent
+
 public data class EditorSelection(
   public val anchorByteOffset: Long,
   public val activeByteOffset: Long,
@@ -48,4 +50,4 @@ public data class SelectionCleared(
   public val editorInstanceId: EditorInstanceId,
   public val documentRevision: DocumentRevision,
   public val viewRevision: EditorViewRevision,
-) : EditorInteractionEvent
+) : EditorSelectionStateEvent
