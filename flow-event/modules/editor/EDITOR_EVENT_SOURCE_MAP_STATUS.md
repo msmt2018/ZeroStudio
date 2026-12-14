@@ -26,8 +26,9 @@ flow-event-editor/src/main/kotlin/com/zerostudio/idea/flow/event/editor/
 ├── model/ DocumentChange.kt, DocumentChangeBatch.kt, DocumentSnapshotDescriptor.kt,
 │          DocumentTransactionRecord.kt, TextEditDescriptor.kt, TextByteRange.kt,
 │          ChangePayloadReference.kt, DocumentMetadataRevision.kt, CommitOrigin.kt
-├── transaction/ CommittedTransactionMapper.kt, TransactionRecordValidator.kt,
-│               TransactionOrdering.kt, TransactionBatcher.kt, TransactionPayloadBudget.kt
+├── transaction/ CommittedTransactionInput.kt, CommittedTransactionMapper.kt,
+│               TransactionRecordValidator.kt, TransactionOrdering.kt,
+│               TransactionBatcher.kt, TransactionPayloadBudget.kt
 ├── stream/ DocumentChangeStream.kt, DocumentStreamConfig.kt, DocumentStreamState.kt,
 │           DocumentStreamRegistry.kt, DocumentChangeDispatcher.kt,
 │           DocumentConsumerCursor.kt, DocumentConsumerRegistration.kt,
@@ -85,7 +86,13 @@ flow-event-editor/src/main/kotlin/com/zerostudio/idea/flow/event/editor/
 | IMPLEMENTED_SOURCE_UNVERIFIED | model/EditorPayloadLimits.kt | hard inline UTF-8 payload ceiling |
 | IMPLEMENTED_SOURCE_UNVERIFIED | model/Utf8ByteLength.kt | allocation-free UTF-8 byte counting |
 | IMPLEMENTED_SOURCE_UNVERIFIED | api/EditorEventTopics.kt | stable typed change topic |
+| IMPLEMENTED_SOURCE_UNVERIFIED | transaction/CommittedTransactionInput.kt | immutable committed callback boundary |
+| IMPLEMENTED_SOURCE_UNVERIFIED | transaction/CommittedTransactionMapper.kt | maps validated commit input to event |
+| IMPLEMENTED_SOURCE_UNVERIFIED | transaction/TransactionRecordValidator.kt | revision/identity/range/budget validation |
+| IMPLEMENTED_SOURCE_UNVERIFIED | transaction/TransactionOrdering.kt | deterministic base/post-commit range order |
+| IMPLEMENTED_SOURCE_UNVERIFIED | transaction/TransactionPayloadBudget.kt | aggregate inline payload accounting |
+| IMPLEMENTED_SOURCE_UNVERIFIED | model/DocumentChangeBatch.kt | bounded ordered batch preserving transaction boundaries |
 
 
 
-Implemented in E1 production batch (13 files): identity/DocumentRevision.kt, DocumentSequence.kt, StreamGeneration.kt, TransactionId.kt, EditorProtocolIdentityMapper.kt; model/TextByteRange.kt, ChangePayloadReference.kt, TextEditDescriptor.kt, CommitOrigin.kt, DocumentChange.kt; api/EditorEventTopics.kt. These are committed production sources, not yet compile-verified. Remaining target groups are TARGET. External owners remain EXISTING/INTEGRATION/DEFERRED. A target becomes implemented only when the exact production file is committed and its API has a defined producer/consumer. Interfaces without real callers are not complete. No placeholder/no-op/demo source is accepted. Tests remain outside this map until the production source-map closure gate.
+Implemented in E1 production batch (19 files): identity/DocumentRevision.kt, DocumentSequence.kt, StreamGeneration.kt, TransactionId.kt, EditorProtocolIdentityMapper.kt; model/TextByteRange.kt, ChangePayloadReference.kt, TextEditDescriptor.kt, CommitOrigin.kt, DocumentChange.kt; api/EditorEventTopics.kt. These are committed production sources, not yet compile-verified. Remaining target groups are TARGET. External owners remain EXISTING/INTEGRATION/DEFERRED. A target becomes implemented only when the exact production file is committed and its API has a defined producer/consumer. Interfaces without real callers are not complete. No placeholder/no-op/demo source is accepted. Tests remain outside this map until the production source-map closure gate.
