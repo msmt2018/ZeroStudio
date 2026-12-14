@@ -13,6 +13,8 @@ import java.util.ArrayDeque
 
 /**
  * Bounded process-local journal. It is volatile and must never be advertised as durable.
+ * It stores immutable payload references but does not pin external payload resources; the payload
+ * owner must retain them independently or replay will correctly fall back to snapshot recovery.
  * Appends validate the complete batch before mutating the journal, preserving batch atomicity.
  */
 public class InMemoryDocumentChangeJournal(
