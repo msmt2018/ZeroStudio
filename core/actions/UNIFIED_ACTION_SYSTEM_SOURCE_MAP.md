@@ -773,3 +773,8 @@ The following paths are now present in the active `:editor-core:editor-runtime` 
 | `editor-core/editor-runtime/build.gradle.kts` | Exposes `:core:actions:core` as an API dependency | Updated |
 
 The previous “missing ContextFactory / SelectionGateway” blocker is resolved at source level. The following integration is still absent: a production Compose editor host that observes `EditorActionSessionHandle.contextState`, resolves a stable ActionTree, collects the corresponding snapshots and routes invocations through a host-owned ActionInvoker. Do not mark Phase 8 complete until that path and the remaining feature domains are wired.
+
+
+## 2026-12-15 source-map reconciliation note
+
+Earlier baseline descriptions of the active Editor Runtime are superseded by the current roadmap addendum: `:editor-core:editor-runtime` contains Selection and Clipboard adapters and registers both providers. The principal integration gap is the live Compose Editor Host snapshot collection and host-owned ActionInvoker dispatch. Navigation Host adapters, broader feature-provider migrations, direct legacy caller migration/deletion and Phase 10 measured hardening remain open. Use the phase-specific plan/source-map document as the detailed source ownership record; do not infer acceptance from listed source files.
