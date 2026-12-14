@@ -408,3 +408,20 @@ Hardening 不建立独立巨型模块。只有基线或 profiler 证明现有类
 - RETIRE：所有调用为零后删除。
 - 每批 5–50 个有实质意义的文件；不能凑数；同一 PR #632 / branch。
 - 所有测试源码计划和测试源码修改延后，当前只定义生产源码地图。
+
+
+## 9. 2026-12-15 Phase 7 交互状态增量文件责任
+
+本批新增/修正的正式生产文件：
+
+| 文件 | 责任变化 |
+|---|---|
+| `core/actions/core/.../state/ActionState.kt` | 提供跨 Renderer 的 `isBusy` 语义；确定进度与 loading 一样阻止重复派发 |
+| `compose/.../components/ActionButton.kt` | Button/IconButton 消费统一 busy 状态并提供忙碌/禁用状态描述 |
+| `compose/.../components/ActionChip.kt` | Chip 的确定/不确定进度呈现与交互禁用一致 |
+| `compose/.../components/ActionMenuItem.kt` | Menu row 的进度状态描述与 Core interactability 对齐 |
+| `compose/.../components/ActionListItem.kt` | 列表行复用 Core busy 状态，不再自行重复定义 |
+| `compose/.../components/ActionProgressItem.kt` | 进度主行不接受重复 Action dispatch；取消仍走独立回调 |
+| `compose/.../components/ActionStatusItem.kt` | 忙碌状态优先向辅助技术说明当前进度 |
+
+此增量属于 Phase 7 交互基础状态一致性修复；后续仍须逐控件完成焦点进入/返回、键鼠/D-pad、窗口适配、Reduced Motion、触觉事件所有权和精确 HEAD CI/设备验收。未新增测试源码。
