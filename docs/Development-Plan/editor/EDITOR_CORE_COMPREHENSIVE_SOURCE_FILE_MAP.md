@@ -1301,3 +1301,6 @@ JVM TEST SOURCE:
 - `PagePrefetchDemandControllerTest.kt`
 
 Status: SOURCE / TEST SOURCE only. Real Compose viewport callbacks and full PDE session orchestration remain not WIRED. Legacy fragment-server/page-cache consolidation remains pending. Exact-head BUILD / UNIT_TEST / INTEGRATION / DEVICE / PERF are not inferred.
+
+
+Bounded-admission hardening: `PageLoadByteBudget` has a configurable hard queue cap (default 1,024); `PagePrefetchPolicy.MAXIMUM_PREFETCH_PAGES` caps a single demand at 4,096. `PageLoadByteBudgetTest` and `PagePrefetchPolicyTest` include hard-limit regression coverage. SOURCE / TEST SOURCE only.
