@@ -5,6 +5,7 @@ import com.zerostudio.idea.flow.event.contracts.common.EditorInstanceId
 import com.zerostudio.idea.flow.event.editor.identity.DocumentRevision
 import com.zerostudio.idea.flow.event.editor.identity.EditorViewRevision
 import com.zerostudio.idea.flow.event.editor.model.TextByteRange
+import com.zerostudio.idea.flow.event.editor.model.EditorPayloadLimits
 import java.util.Collections
 
 public data class EditorSelection(
@@ -36,6 +37,9 @@ public class SelectionSetChanged(
 
   init {
     require(this.selections.isNotEmpty()) { "Selection set cannot be empty" }
+    require(this.selections.size <= EditorPayloadLimits.MAX_SELECTIONS_PER_INSTANCE) {
+      "Selection set exceeds the per-instance limit"
+    }
   }
 }
 
