@@ -25,8 +25,8 @@ public class RenderRevisionGate {
         val sameOwner =
           token.documentId == current.documentId &&
             token.editorInstanceId == current.editorInstanceId
-        if (!sameOwner && token.generation <= current.generation) return false
         if (sameOwner && token.documentRevision < current.documentRevision) return false
+        if (sameOwner && token.layoutRevision < current.layoutRevision) return false
       }
       if (latest.compareAndSet(current, token)) return true
     }
