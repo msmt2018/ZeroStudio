@@ -1342,3 +1342,13 @@ Haptic events are intentionally not fired blindly from renderer click callbacks:
 - [PHASE_5_7_10_DEVELOPMENT_PLAN.md](./PHASE_5_7_10_DEVELOPMENT_PLAN.md)：对应阶段的详细实施计划和门槛。
 
 专题地图中的计划路径均为目标建议，必须先核对当前分支的实际文件与 API，再决定新增或扩展；不可据此推断目标文件已经存在。测试源码地图和测试源码实施规划暂缓，按当前工作顺序在所有开发计划与源码地图完成后另行建立。
+
+
+## 2026-12-15 — 专题地图与当前实现状态对齐
+
+持续开发分支 PR #632 的专题地图以以下文件为准：
+- [交互升级源码地图](./INTERACTION_UPGRADE_SOURCE_MAP.md)：现有 Renderer 控件逐项升级责任。
+- [Phase 5/7/8/9/10 开发计划](./PHASE_5_7_10_DEVELOPMENT_PLAN.md)：场景、迁移顺序、错误/生命周期模型和阶段门禁。
+- [Phase 5/7/8/9/10 源码地图](./PHASE_5_7_10_SOURCE_MAP.md)：Core/Host/Renderer/Provider/Legacy/Hardening 文件 owner。
+
+PR #632 当前精确 head 为 `15ea54891c8b7aa03f430189d5f7e81113bdf56b`。Actions Core Validation 的 Core JVM 与 Compose production/test-source compilation 步骤通过，但 Editor Runtime compile 失败；Phase 7、8、9、10 均未验收。完整根因和模块边界见路线图 2026-12-15 CI 记录。测试源码地图/新测试源码工作仍受 Maps/Plans Gate 限制。
