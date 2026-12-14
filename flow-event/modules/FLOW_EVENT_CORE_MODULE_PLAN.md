@@ -1,8 +1,7 @@
 # Flow Event Core — 核心模块开发计划与源码地图
 
 > 规范来源：`flow-event/DEVELOPMENT_PLAN.md` 第 1、2、4、5、6、7.1、10、11、12、13、14.3、14.4 节。
-> 模块状态：P1 Core 仍在 PR #636 验收中。Exact-head Flow Event Modules Verification run #864（head bd9857ca7458e050803fb7466733063848340904）失败于 Benchmark fixture tests：Backpressure fixture 仅阻塞首个回调，后续回调可能释放 hand-off 容量；ScopeRelease fixture 使用 Flow.first()，可能在 publisher 完成 sequence index retention 前取消订阅。已在 PR #636 修复 fixture：所有 downstream receipt 统一 gate、校验 suspended publisher/lease，scope preparation 保持 collector 活跃直到 publish 完成，并增加准备态与重复生命周期断言。新修订尚未获得 exact-head CI；Core 生产源码未因此改变。源码地图仍为 45 个 Core production Kotlin 文件、36 个 Core test Kotlin 文件；Benchmark fixture 改动为 2 个 production support + 4 个 test source 修改，不改变 Core 文件计数。JMH 原始性能数据与长时 heap-retention 仍未验证；P0 legacy EventBus audit 仍未关闭。不得标记 CI_VERIFIED 或 ACCEPTED。
-
+> 模块状态：P1 Core 基础实现已进入主线；本分支包含批量 Registry 注册/注销与组合 Flow 托管订阅。批量 API 及组合 Flow API 均待 exact-head CI；JMH 原始性能数据、长时 heap retention 与并发压力验收仍未关闭。本文不是“所有能力均已实现”的声明。
 > Gradle project：`:flow-event:flow-event-core`；Package：`com.zerostudio.idea.flow.event.core`。
 > 依赖：Kotlin/JVM + kotlinx-coroutines-core；禁止 Android、Compose、业务 Contracts、Runtime、数据库、网络和持久化依赖。
 
@@ -115,7 +114,7 @@ flow-event-core/src/main/kotlin/com/zerostudio/idea/flow/event/core/
 ├── dispatch/     EventDispatcher.kt, EventDispatchers.kt,
 │                 EventDispatchResult.kt
 ├── subscription/ SubscriptionHandle.kt, SubscriptionOptions.kt,
-│                 SubscriptionRegistry.kt
+│                 ManagedFlowSubscription.kt, SubscriptionRegistry.kt
 ├── error/        EventErrorHandler.kt, EventDeliveryException.kt,
 │                 SubscriberFailure.kt
 ├── util/         FlowExtensions.kt, EventValidation.kt
@@ -178,6 +177,23 @@ P1.1 API/identity/schema/scope 语义核验；P1.2 Shared/State/Channel 行为�
 - 空批次返回可幂等关闭的 no-op lease。
 - `SubscriptionRegistryBenchmark.registerBatchAndUnregister` 与单条 `registerAndUnregister` 对照；规格对象在 JMH trial setup 预构建，不将 fixture allocation 混入测量。
 - JMH 原始数据仍须通过手动 workflow 采集；源码和 CI 通过不等同于性能提升。
+
+## 10. 组合 Flow 的托管订阅生命周期
+
+### 10.1 生产场景与语义
+
+当同一个 owner 需要处理多个 cold event Flow 时，调用方可以先用标准 Flow operators 组合输入，再通过 `Flow<EventEnvelope<T>>.subscribeIn` 创建一个托管订阅。组合后的上游只由一个 Subscription Job 收集，并共享一个 `SubscriptionHandle`，避免为每条源 Flow 重复创建订阅句柄和 owner 子 Job。
+
+该 API 不会擅自启动额外 dispatcher、buffer 或 detached Job。顺序、缓冲、背压、取消及流操作符的语义由调用方组合的 Flow 决定；handler/filter 在该托管 collector 中顺序执行。owner 必须携带 Job；Lazy start、失败报告、Supervisor 隔离和取消传播与现有 bus `subscribeIn` 完全一致。
+
+它不替代批量 Registry 写入 API，也不改变底层 bus 每个 topic/scope partition 的独立缓冲和生命周期。对单条 bus topic 订阅，继续使用 `EventSubscriber.subscribeIn` 或 `ScopedEventBus.subscribeIn`。
+
+### 10.2 源码与验收
+
+- `subscription/ManagedFlowSubscription.kt`：提供无 options 与显式 options 两种 cold Flow 托管收集入口；bus-level subscription wrappers 复用同一 lifecycle/failure implementation。
+- `ManagedFlowSubscriptionTest.kt`：验证 Lazy 创建不收集、显式 start 只启动一次、filter 与顺序语义、owner cancellation 传递至上游并完成 handle。
+- 本 API 降低多输入组合时独立托管 Jobs/handles 的数量，但没有基准数据前不宣称吞吐、分配或延迟提升。
+- 对该 API 的生命周期性能比较留待 Core 模块验收后，在独立 Benchmark Gradle 模块中按模块顺序实现。
 
 
 ### Branch-only source map additions (feat/flow-event-production)

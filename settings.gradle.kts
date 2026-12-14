@@ -6,7 +6,6 @@ pluginManagement {
   includeBuild("composite-builds/build-logic") { name = "build-logic" }
 
   repositories {
-    google()
     maven("https://maven-central.storage-download.googleapis.com/maven2/")
     gradlePluginPortal()
     mavenCentral()
@@ -25,6 +24,7 @@ pluginManagement {
     maven("https://repo.itextsupport.com/android")
     maven(url = "https://repo.gradle.org/gradle/libs-releases/")
     maven { url = uri("${rootProject.projectDir}/gradle/libs") }
+    google()
   }
 
   resolutionStrategy {

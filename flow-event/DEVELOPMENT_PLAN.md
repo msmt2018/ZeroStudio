@@ -1,18 +1,4 @@
-> **2026-12-14 exact-head benchmark fixture correction (PR #636; follow-up commits pending CI)**: Flow Event Modules Verification run #864 (49155936009) completed with 24 benchmark tests and 10 failures. The failure traces identify two fixture defects: the backpressure collector gated only the first callback, allowing later callbacks to drain the rendezvous hand-off and reopen capacity between BUFFER_FULL and the measured publisher; the scope-release fixture used Flow.first(), which cancels the one-shot collector immediately after receipt and races the publisher's post-emission sequence-index retention. The benchmark fixture now gates every downstream receipt until explicit release, verifies that the measured publisher remains suspended with one publisher lease, and prepares scope sequence state with a collecting subscriber that remains active until publish completes. Added explicit prepared-state verification and repeated lifecycle assertions. This is fixture/test correction only; no Core production semantics were changed, no JMH data was collected, and Core remains unaccepted until exact-head CI and the remaining P1 gates pass.
-
-> **2026-12-14 CI follow-up (PR #636)**: Editor Core/Flow Event workflow run `49155378274` failed in the editor-lsp compile phase at `LspInitializeParamsFactory.kt:10:35` (`Unresolved reference 'content'`) because the Kotlin serialization JSON API version in the repository exposes `contentOrNull` rather than the removed `content` extension. This unrelated integration compile blocker was corrected on the same long-lived branch in commit `6240f9072ea776a9d78adab1dd1ba3449382ddb4`; the factory now uses `contentOrNull` with primitive-string fallback. Exact-head CI for that correction has not yet been observed. Flow Event Core JVM/Android verification run `49155378241` was still in progress at the last check; no Core acceptance or performance claim is made.\n\n> **2026-12-14 exact-head CI diagnosis and fixture hardening (PR #636)**: Exact-head Push #813 / PR #814 (`122dffff16a30c03f8eb54ac75c4a6e349d3817a`) and Push #827 / PR #828 (`5b4203fe5ab08b3dbf14cd17517b37a7fbad08a1`) previously failed in benchmark fixture tests. The later exact-head Push #848 / PR #849 (`1cb443b58c438d767fc3999c1f2abf8093768c23`) failed earlier at `:flow-event:flow-event-benchmark:compileKotlin` because `BackpressureLifecycleBenchmarkSupport.kt` declared `SECOND_EVENT_ID` twice (Kotlin overload resolution ambiguity); this is a proven compile defect and has now been removed. The fixture discovers saturation through `tryPublish` until `BUFFER_FULL`; scope reclamation waits for partition and publisher/upstream quiescence. Added primary-failure-preserving fixture cleanup, its dedicated exception-precedence tests, idempotent teardown coverage and repeated startup/teardown lease-draining stress. The corrected exact-head CI is pending; JMH and heap-retention measurements remain outstanding.
-
-> **2026-12-14 scope-owned index optimization (PR #636, branch `fix/flow-event-core-compilation`)**: Core maintains reverse indexes for active partitions and retained sequence keys by `ScopeId`; owner-local diagnostics expose index state, and `releaseScope` removes only the selected owner's keys. Five Core tests cover partition counts, cross-owner isolation, 48-scope interleaved partition churn, 24-scope sequence reclamation and shutdown cleanup. The first exact-head run exposed an invalid `lateinit ScopeId` in the benchmark fixture; the fixture now uses a checked String-backed value-class holder and has explicit invocation-state tests. The corrected head awaits exact-head CI; no JMH/heap-retention improvement is claimed.
-
-> **Historical rendezvous fixture revision (2026-12-14, commit 0cdf2fcc; superseded by the current bounded-saturation fixture)**: This intermediate revision replaced the one-slot fill-until-full setup with a gated zero-extra-buffer rendezvous partition and added cancellation/close stress coverage. The current fixture has since restored saturation discovery through non-suspending `tryPublish` until `BUFFER_FULL`, avoiding a hard-coded hand-off depth while retaining the rendezvous policy. No throughput/latency result is claimed.
-
-> **Backpressure benchmark fixture stabilization (2026-12-14; historical intermediate state)**: The first handler was held by a completion gate on a zero-extra-buffer rendezvous fixture. The current exact-head fixture supersedes this with non-suspending saturation discovery through `tryPublish` until `BUFFER_FULL`, followed by a suspended publisher and `PUBLISH_IN_PROGRESS` contention check. Setup/teardown preserves primary failures and suppresses cleanup failures. A Core regression test asserts caller cancellation remains CancellationException when close follows the cancellation request. Exact-head CI is required; no JMH measurements or performance claims are made.
-
-> **Core error-boundary regression expansion (2026-12-14)**: Flow Event Modules Verification run #769 (49139400736, head 4e1c5cddb1e20553d72db24f89e7e0547819b104) passed its Core verification job. Three additional error-package tests cover payload-free failure context, stable exception identity/cause chaining, and callback/cancellation propagation. These three additions await exact-head CI. Editor Core and Flow Event validation run #1559 remains in progress as of this update.
-
-> **Publisher lease regression matrix extension (2026-12-14)**: Added five Core test source files covering bus close during suspended publisher admission, scope reclamation refusal while a live partition exists, explicit scope-release sequence reset, accepted tryPublish lease cleanup, and BUFFER_FULL lease cleanup. These additions are pending exact-head CI; source presence is not a test pass and does not replace JMH, GC/heap-retention, or P0 legacy EventBus audit acceptance.
-
-> **Publisher 生命周期与 Scope sequence 回收修订（2026-12-14）**：在 InMemoryEventBus 的 suspend/tryPublish 分区路径增加按 subscription ScopeId 计数的 in-flight publisher lease。lease 覆盖 publishMutex 等待、SharedFlow 背压、接纳、拒绝和取消清理；Registry 旧 immutable snapshot 只有在 bus 当前仍持有相同 topic/scope/mode stream 时才能取得 lease。releaseScope 现在会拒绝在 upstream、publisher 或 live partition 仍活跃时回收 sequence，避免最后一个 collector 退出与旧 snapshot publisher 竞态导致 sequence counter 被重新创建。新增 activePublisherCount(scopeId) 生命周期诊断 API、publisher lease 专项并发测试，并将 partition benchmark fixture 的释放清理纳入断言。该修订待 PR exact-head CI；不代表 JMH 已运行或性能提升已量化。
+> **本轮组合 Flow 托管订阅（2026-12-14）**：Core 新增 `Flow<EventEnvelope<T>>.subscribeIn`，将组合后的 cold event Flow 交给一个 owner child Job/SubscriptionHandle 管理；原 `EventSubscriber` 与 `ScopedEventBus` 托管入口复用同一过滤、失败、Lazy start 和取消实现。源码地图与 Core 模块计划已同步；新增测试覆盖 Lazy start、单次上游收集、过滤顺序和 owner cancellation。按模块顺序，本轮不扩展独立 Benchmark Gradle 模块；该 API 的生命周期性能比较留待 Core 验收通过后在 Benchmark 模块实现。当前验证受构建环境阻塞：Nyx 无法识别 linked worktree；使用仓库提供的 `ZEROSTUDIO_SKIP_NYX=true` 后，Gradle 又无法解析 Kotlin JVM 插件 `2.4.21`。因此本地 test/check 尚未通过或执行，不宣称本轮验证通过，也不宣称性能提升。
 
 > **Core 批量订阅注册扩展（2026-12-13）**：在现有单条 SubscriptionRegistry.register API 之外，新增 SubscriptionSpec、SubscriptionRegistrationGroup 和 registerAll/removeAll。整批 topic/scope topology 在写入前完成预检；注册只发布一次 immutable routing snapshot；组句柄关闭时批量移除并只发布一次新快照。新增 1,024 条批量注册、批次内/对现有拓扑冲突全量回滚、exact/descendant 顺序和幂等 teardown 测试；Registry JMH 增加 registerBatchAndUnregister，与逐条注册对照。该扩展优化生命周期写路径，不改变 lock-free snapshot dispatch、SharedFlow partition 或事件顺序语义。新源码尚待 exact-head CI；JMH 原始结果未采集，不宣称性能提升。
 
@@ -26,7 +12,7 @@
 
 # ZeroStudio Flow Event — 全场景开发计划与源码地图
 
-> 当前状态（2026-12-14）：PR #631 已合入 main；单一持续开发 PR 为 #636，分支 `fix/flow-event-core-compilation`。Core 基础 API 与既有基础验证已完成，但当前 PR 的 publisher lease、scope-index、取消/关闭竞态及新增测试尚无 exact-head CI 结果；JMH/heap-retention 原始测量未完成，P1 Core 尚未 ACCEPTED。P0 旧 EventBus exhaustive audit 仍未关闭；Contracts/Runtime/Android/Editor 生产 API 尚未开始，按计划不得提前进入下一模块。
+> 状态：当前继续沿用 `didactic-system` 与 PR #637，不创建新分支/PR；Runtime 已提交 Hub/Domain/订阅与资源租约、显式 Hub Config/Factory/Registry、非挂起域发布、Workspace/Project/Document/File/Account/Window/Session 子域管理及 Domain-owned operation lifecycle；Runtime 全计划及整体验收仍未完成。根 Gradle 验证受 Google Maven AGP 9.5.0 解析阻塞；离线使用 Gradle 自带 Kotlin 2.3.21、缓存 Coroutines 1.8.0 编译 Core/Contracts/Runtime 生产源码，并由本地 JUnit 兼容运行器执行 32 项 Contracts/Runtime 测试通过，但不等同项目 Kotlin 2.4.21 的正式 Gradle/JUnit 验证。当前 18 域 Topic 尚无业务生产源码发布/订阅调用点，Contracts 尚未完成 producer/consumer 闭环；P0 旧事件系统迁移审计与 P1 Core 压力/性能验收也仍未全部关闭。主线历史状态如下：P1 Core 基础实现已合入 main，PR #631 的 Core test/check 曾通过；Android、Editor 与其余模块仍待后续阶段。
 > 核对基线：2026-12-12，main HEAD `c37d5a7af99b0a9f47a031bb46d8914cd07b8c2e`。Flow Event 源码、Gradle 配置和代码搜索在前一 main HEAD `170c0cd5bfb203c3b1b6d94b75452a0d60ba0da7` 核验；其后 main 仅新增 Editor 源码地图文档提交，未改变本次核对的 Flow Event 源码/配置。
 > 最新主线核对：PR #620 于 `11438aaac1497f63c52409a4dac027c45144ad9e` 合入 P1 Core；PR #597 随后合并的额外差异仅为 `settings.gradle.kts` 再次 include `:flow-event:flow-event-core`，当前文件存在重复声明。Flow Event Core Verification #308 在编译阶段失败，main push run #309 被取消；当前没有可确认通过的 mainline Core 验证。
 > 目标：为 ZeroStudio 建立统一、强类型、可组合、可观测、可测试的 Kotlin Flow 事件基础设施，覆盖 IDE 当前业务与未来扩展场景。
@@ -442,6 +428,7 @@ dispatch/
 subscription/
   [x] SubscriptionHandle.kt         # 支持 EventScope 层级订阅及结构化生命周期
   [x] SubscriptionOptions.kt
+  [x] ManagedFlowSubscription.kt    # 组合多个 cold event Flow，由单一 Job/句柄管理并保留取消、背压与失败语义
   [x] SubscriptionRegistry.kt     # Topic + EventScope + MatchMode 路由；不可变拓扑快照、拓扑冲突校验及引用计数释放
   [x] SubscriptionSpec.kt         # 批量注册的不可变 topic/scope/mode/value 规格
   [x] SubscriptionRegistrationGroup.kt # 批量注册的单一幂等生命周期 lease
@@ -504,6 +491,7 @@ stream/
   [x] StateEventStreamTest.kt
 subscription/
   [x] EventSubscriptionTest.kt
+  [x] ManagedFlowSubscriptionTest.kt # composed cold Flow 的 lazy start、单次收集、过滤顺序与 owner cancellation
   [x] SubscriptionOptionsTest.kt
   [x] SubscriptionRegistryTest.kt
   [x] SubscriptionRegistryBatchTest.kt # 分支新增：批量拓扑预检、无部分 mutation、1,024 条注册与 group teardown
@@ -517,63 +505,34 @@ util/
 ### 7.2 flow-event-contracts
 
 包：`com.zerostudio.idea.flow.event.contracts`
+当前实现按 18 个业务域聚合文件，避免按候选清单创建空壳文件。下表是工作分支中的实际源码地图；文件存在不代表对应域已完成 producer/consumer 审计或接受验收。
 
 ```text
-common/
-  WorkspaceId.kt  ProjectId.kt  DocumentId.kt
-  EditorInstanceId.kt  ResourceId.kt  TaskId.kt
-  SessionId.kt  PluginId.kt  RequestId.kt
-interaction/
-  UiInteractionEvents.kt  NavigationEvents.kt
-  WindowEvents.kt  DialogEvents.kt  TabEvents.kt  PanelEvents.kt
-editor/
-  DocumentEvents.kt  DocumentState.kt  DocumentChange.kt
-  CursorEvents.kt  SelectionEvents.kt  EditorLifecycleEvents.kt
-file/
-  FileEvents.kt  FileOperationEvents.kt  FileMetadata.kt
-filetree/
-  FileTreeEvents.kt  FileTreeState.kt  FileTreeRefreshEvents.kt
-workspace/
-  WorkspaceEvents.kt  WorkspaceState.kt
-project/
-  ProjectEvents.kt  ProjectState.kt  ModuleEvents.kt
-build/
-  GradleEvents.kt  BuildEvents.kt  CompilationEvents.kt
-  BuildState.kt  BuildProgress.kt  ArtifactEvents.kt
-terminal/
-  TerminalEvents.kt  TerminalState.kt  TerminalOutput.kt
-  CommandEvents.kt  PtyEvents.kt  DeviceBridgeEvents.kt
-debugger/
-  DebuggerEvents.kt  DebuggerState.kt  BreakpointEvents.kt
-  RuntimeEvents.kt  ProfilerEvents.kt
-network/
-  NetworkEvents.kt  HttpEvents.kt  TransferEvents.kt
-storage/
-  DatabaseEvents.kt  StorageEvents.kt  CacheEvents.kt
-  PersistenceEvents.kt  SnapshotEvents.kt
-settings/
-  SettingsEvents.kt  SettingsState.kt  ThemeEvents.kt
-plugin/
-  PluginEvents.kt  ExtensionEvents.kt  ServiceEvents.kt
-lsp/
-  LanguageServerEvents.kt  LanguageRequestEvents.kt
-  LanguageResultEvents.kt  DiagnosticEvents.kt
-git/
-  GitRepositoryEvents.kt  GitOperationEvents.kt  GitStatusEvents.kt
-search/
-  SearchEvents.kt  IndexEvents.kt  SymbolEvents.kt
-ai/
-  ConversationEvents.kt  AgentEvents.kt  ToolCallEvents.kt
-security/
-  NotificationEvents.kt  PermissionEvents.kt  AuthenticationEvents.kt
-  SecurityEvents.kt
-preview/
-  PreviewEvents.kt  WebViewEvents.kt  DesignEvents.kt
-lifecycle/
-  ApplicationLifecycleEvents.kt  ResourceLifecycleEvents.kt
-collaboration/
-  RemoteSessionEvents.kt  CollaborationEvents.kt  SyncEvents.kt
+src/main/kotlin/com/zerostudio/idea/flow/event/contracts/
+  common/Identifiers.kt
+  interaction/InteractionEvents.kt
+  editor/EditorEvents.kt
+  workspace/WorkspaceEvents.kt
+  project/ProjectBuildEvents.kt
+  terminal/TerminalEvents.kt
+  debugger/DebuggerEvents.kt
+  network/NetworkEvents.kt
+  storage/StorageEvents.kt
+  settings/SettingsEvents.kt
+  plugin/PluginEvents.kt
+  lsp/LanguageServerEvents.kt
+  git/GitEvents.kt
+  search/SearchEvents.kt
+  ai/AssistantEvents.kt
+  security/SecurityEvents.kt
+  preview/PreviewEvents.kt
+  lifecycle/LifecycleEvents.kt
+  collaboration/CollaborationEvents.kt
+src/test/kotlin/com/zerostudio/idea/flow/event/contracts/
+  DomainTopicSubscriptionTest.kt
 ```
+
+这批 API 为 18 个域提供了强类型 Topic 和基础事实/状态/进度契约；测试覆盖 Topic ID 唯一性、逐域 Core 发布/订阅和代表性字段约束。各域详细候选类型、尚缺事件族和后续拆分建议见 [Contracts 模块计划](./modules/FLOW_EVENT_CONTRACTS_MODULE_PLAN.md)；Core/Contracts exact-head Gradle 验收通过前不得标记为完成。
 
 ### 7.3 flow-event-android
 
@@ -637,29 +596,32 @@ DocumentChange 至少携带 documentId、projectId、editorInstanceId/source、b
 
 ### 7.5 flow-event-runtime
 
+当前工作分支已新增 Hub/Domain/订阅与资源 lease 生命周期基础，但尚未完成模块验收，不能将 Runtime 标记为完成：
+
 ```text
-hub/
-  FlowEventHub.kt  EventHubFactory.kt
-  EventHubRegistry.kt  EventHubConfig.kt
-domain/
-  EventDomain.kt  EventDomainRegistry.kt
-  EditorEventDomain.kt  ProjectEventDomain.kt
-  FileEventDomain.kt  TerminalEventDomain.kt
-  DebuggerEventDomain.kt  BuildEventDomain.kt
-scope/
-  WorkspaceScopeManager.kt  ProjectScopeManager.kt
-  DocumentScopeManager.kt  ScopeLifecycleManager.kt
-subscription/
-  SubscriptionManager.kt  SubscriptionGroup.kt
-  SubscriptionDisposer.kt  SubscriptionDiagnostics.kt
-monitoring/
-  EventMetrics.kt  EventTrace.kt  EventMonitor.kt
-  EventLatencyTracker.kt  EventDropCounter.kt
-recovery/
-  EventRecoveryManager.kt  StateResynchronizer.kt
-  ConsumerHealthMonitor.kt
-internal/
-  DomainRegistryImpl.kt  ScopedEventHub.kt  RuntimeShutdown.kt
+flow-event-runtime/src/main/kotlin/com/zerostudio/idea/flow/event/runtime/
+├── hub/
+│   ├── [x] FlowEventHub.kt
+│   └── [x] HubState.kt
+├── domain/
+│   ├── [x] EventDomain.kt
+│   └── [x] DomainState.kt
+├── subscription/
+│   └── [x] SubscriptionGroup.kt
+├── resource/
+│   ├── [x] ResourceLease.kt
+│   ├── [x] ResourceLeaseRegistry.kt
+│   └── [x] ResourceLeaseState.kt
+└── internal/
+    └── [x] JobOwnership.kt
+flow-event-runtime/src/test/kotlin/com/zerostudio/idea/flow/event/runtime/
+├── [x] FlowEventHubTest.kt
+├── resource/
+│   └── [x] ResourceLeaseRegistryTest.kt
+└── subscription/
+    └── [x] SubscriptionGroupTest.kt
+
+后续源码地图和逐域责任见 [FLOW_EVENT_RUNTIME_MODULE_PLAN.md](./modules/FLOW_EVENT_RUNTIME_MODULE_PLAN.md)；Scope manager、注册表、shutdown coordinator、请求/操作、恢复和监控均尚未实现。
 ```
 
 ### 7.6 flow-event-testing
@@ -873,10 +835,10 @@ include(
 |---|---|---|
 | P0 — 旧事件系统审计 | **进行中，未关闭** | GitHub 索引仍命中旧 EventBus 生产者、订阅者和注册入口；`:core/app`、`:core/common`、`:editor/impl` 仍有旧模块依赖，`AppEventsIndex` 仍由 app 的 kapt 配置生成。缺本地 exhaustive scan、generated source 核验、完整构建基线和运行时生命周期测试。 |
 | P1 — Core | **基础测试/检查已通过；并发与性能验收仍进行中** | 最近一次已通过的 Flow Event JVM/Android module verification 是 Run #49052901052，验证 head `54d7a0ea738199b52352c256cf24c13cc33db1d5`。后续 Run #49058154821 已取消，不计为验证。当前 managed subscription benchmark、JSON JMH 报告和手动 1/4/8 worker workflow 的最新提交正在等待 exact-head CI；JMH 原始性能测量、长时堆保留、Android 设备性能和 P0 旧 EventBus 调用点审计仍未完成。 |
-| P2 — Contracts | **Gradle 模块已注册；生产 API 未开始** | `:flow-event:flow-event-contracts` 已作为 Kotlin/JVM library include，依赖 Core；18 个业务域事件地图仍是设计清单，契约源码与测试尚未交付。 |
+| P2 — Contracts | **18 域首批契约与订阅测试已实现；验收未完成** | 工作分支新增 18 个强类型 Topic、共享 ID/错误/进度契约及跨域 Core 发布/订阅测试；CodeFactor `detekt.UnnecessaryParentheses` 问题已清理，最新已推送 head 检查通过。Gradle 测试仍被根构建 AGP `9.5.0` 插件解析阻塞（`dl.google.com` DNS 不可达）；producer/consumer 迁移、逐域覆盖审计与 exact-head CI 仍未完成。 |
 | P3 — Android | **Gradle 模块已注册；生产 API 未开始** | `:flow-event:flow-event-android` 已作为 Android Library include，并声明 Core、Lifecycle Runtime 与 Compose Runtime 依赖；Lifecycle/Compose collector、dispatcher、callbackFlow/listener adapter 及测试尚未落地。 |
 | P4 — Editor | **Gradle 模块已注册；生产 API 未开始** | `:flow-event:flow-event-editor` 已作为 Kotlin/JVM library include，并依赖 Core 与 Contracts；DocumentChange、版本校验、事务、增量合并、重同步、Journal 和 adapter 仍待实现。 |
-| P5 — Runtime | **Gradle 模块已注册；生产 API 未开始** | `:flow-event:flow-event-runtime` 已作为 Kotlin/JVM library include，并依赖 Core 与 Contracts；Hub、Domain、Scope 生命周期管理、shutdown、恢复/监控组装及测试仍待实现。 |
+| P5 — Runtime | **Hub/Domain/订阅与 resource lease 生命周期基础进行中；模块验收未完成** | 工作分支新增 `FlowEventHub`、层级 `EventDomain`、订阅组所有权、域级发布/订阅、逆序资源 lease 释放及关闭测试；Scope managers、注册表、shutdown coordinator、请求/操作、恢复/监控和逐域 producer/consumer 审计仍待实现。当前 Gradle 验证被根构建 AGP 9.5.0 插件解析阻塞（`dl.google.com` DNS 不可达）；跳过 Nyx 仅用于定位该阻塞，不构成测试通过。 |
 | Testing / Benchmark / Diagnostics | **Benchmark 主体源码已完成，原始测量待执行；Testing 与 Diagnostics 未开始** | `:flow-event:flow-event-benchmark` 已有 Registry、端到端 admission/receipt、并发 publisher、多分区、延迟、背压、partition lifecycle 和 managed subscription lifecycle 基准及 JUnit fixture。JMH 手动工作流现提供 1/4/8 worker JSON + GC profiler 报告；新批次尚待 CI，长时 heap-retention 与 Android 设备测量仍缺失。 |
 | Legacy retirement | **未开始** | 旧 EventBus 三模块仍 include，业务依赖和调用点仍存在。 |
 

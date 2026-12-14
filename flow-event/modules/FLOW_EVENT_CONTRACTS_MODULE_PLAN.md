@@ -1,7 +1,7 @@
 # Flow Event Contracts — 18 业务域事件与状态契约开发计划 / 源码地图
 
 > 规范来源：`DEVELOPMENT_PLAN.md` 第 3、4、5、6、7.2、10、11、12、14.2、14.3、14.4 节。
-> 状态：P2 设计审查阶段；Gradle 模块已注册不等于生产契约 API 已实现。必须先完成真实 producer/consumer 审计。
+> 状态：P2 首批实现进行中；18 域强类型 Topic 与基础契约源码已加入工作分支，模块验收和真实 producer/consumer 闭环尚未完成。
 > Gradle project：`:flow-event:flow-event-contracts`；Package：`com.zerostudio.idea.flow.event.contracts`。
 > 依赖：Core 中实际使用的稳定类型；不依赖 Android、Compose、Editor implementation、Runtime、Repository、数据库、Gradle runtime、PTY、Git 或 AI provider SDK。
 
@@ -10,6 +10,38 @@
 Contracts 定义 18 个业务域的稳定词汇：已发生事实（Fact）、当前状态快照（State）、命令输入/结果（Command/Outcome，仅有真实协调需求时）、进度（Progress）。它不执行命令、不发送网络请求、不写数据库、不调度 Flow、不注册订阅、不实现 UI callback。
 
 必须遵守父计划的覆盖原则：18 域是业务地图，不是要求一次性创建所有事件类。每个契约须有 producer、consumer、scope、频率、payload 大小、顺序、可靠性、取消/恢复和隐私证据；没有双端证据的候选类型保持文档规划，不创建空壳。
+
+### 1.1 当前实现源码地图
+
+以下为已落地文件，不代表相应域已完成业务接入或完整验收。18 个域各自拥有稳定的 `EventTopic` 和事实契约根类型；`common/Identifiers.kt` 集中维护强类型 ID、workspace 相对路径、失败码与进度快照。
+
+```text
+src/main/kotlin/com/zerostudio/idea/flow/event/contracts/
+├── common/Identifiers.kt
+├── interaction/InteractionEvents.kt
+├── editor/EditorEvents.kt
+├── workspace/WorkspaceEvents.kt
+├── project/ProjectBuildEvents.kt
+├── terminal/TerminalEvents.kt
+├── debugger/DebuggerEvents.kt
+├── network/NetworkEvents.kt
+├── storage/StorageEvents.kt
+├── settings/SettingsEvents.kt
+├── plugin/PluginEvents.kt
+├── lsp/LanguageServerEvents.kt
+├── git/GitEvents.kt
+├── search/SearchEvents.kt
+├── ai/AssistantEvents.kt
+├── security/SecurityEvents.kt
+├── preview/PreviewEvents.kt
+├── lifecycle/LifecycleEvents.kt
+└── collaboration/CollaborationEvents.kt
+
+src/test/kotlin/com/zerostudio/idea/flow/event/contracts/
+└── DomainTopicSubscriptionTest.kt
+```
+
+首批验收测试在 Core `InMemoryEventBus` 上验证 18 个 Topic ID 唯一，并逐域发布/订阅带类型的代表事件；同时覆盖相对路径、进度及失败/取消终态约束。使用 Gradle 发行版 Kotlin 2.3.21、缓存 Coroutines 1.8.0 与本地 JUnit 兼容运行器，对 Core/Contracts/Runtime 生产源码离线编译并执行 25 项 Contracts/Runtime 测试通过；这不替代项目锁定 Kotlin 2.4.21 的正式 Gradle/JUnit 验证，根 Gradle 任务当前被 AGP 9.5.0 无法解析阻塞。当前工作树检索确认 18 域 Topic 在业务生产源码中尚无发布/订阅调用点，只有契约声明及测试引用；因此 Contracts 尚未完成真实 producer/consumer 闭环，也不能宣称 18 域业务订阅已完成。下一步需要按业务 owner 逐域迁移真实调用点，并在每个调用点具备双端语义证据后再扩展契约。
 
 ## 2. 18 个业务域的契约地图（逐项对应父计划第 3 节）
 

@@ -1,0 +1,126 @@
+package com.zerostudio.idea.flow.event.contracts.debugger
+
+import com.zerostudio.idea.flow.event.contracts.common.BreakpointId
+import com.zerostudio.idea.flow.event.contracts.common.FailureCode
+import com.zerostudio.idea.flow.event.contracts.common.ProgressSnapshot
+import com.zerostudio.idea.flow.event.contracts.common.ResourceId
+import com.zerostudio.idea.flow.event.contracts.common.SessionId
+import com.zerostudio.idea.flow.event.core.api.Event
+import com.zerostudio.idea.flow.event.core.api.EventTopic
+
+/** Debugger and inspection facts; profiler samples are referenced in bounded batches. */
+public sealed interface DebuggerEvent : Event
+
+public object DebuggerTopics {
+  public val events: EventTopic<DebuggerEvent> =
+    EventTopic.of<DebuggerEvent>("zerostudio.debugger.events")
+}
+
+public enum class DebuggerState { STARTED, STOPPED, PAUSED, RESUMED, CRASHED }
+
+public data class DebuggerStateChanged(
+  public val sessionId: SessionId,
+  public val state: DebuggerState,
+  public val failureCode: FailureCode? = null,
+) : DebuggerEvent {
+  init {
+    require(state == DebuggerState.CRASHED == (failureCode != null)) {
+      "A failure code is required only for crashed debuggers"
+    }
+  }
+}
+
+public enum class BreakpointTransition { ADDED, REMOVED, HIT, CHANGED }
+
+public data class BreakpointChanged(
+  public val sessionId: SessionId,
+  public val breakpointId: BreakpointId,
+  public val transition: BreakpointTransition,
+) : DebuggerEvent
+
+public enum class InspectionStatus { STARTED, PROGRESS, COMPLETED, FAILED }
+
+public data class InspectionLifecycleChanged(
+  public val sessionId: SessionId,
+  public val operationId: String,
+  public val status: InspectionStatus,
+  public val progress: ProgressSnapshot? = null,
+  public val findingCount: Int? = null,
+  public val failureCode: FailureCode? = null,
+) : DebuggerEvent {
+  init {
+    require(operationId.isNotBlank()) { "operationId must not be blank" }
+    require(status == InspectionStatus.PROGRESS == (progress != null)) {
+      "Progress data is required only for inspection progress"
+    }
+    require(status == InspectionStatus.COMPLETED == (findingCount != null)) {
+      "findingCount is required only for completed inspections"
+    }
+    require(findingCount == null || findingCount >= 0) { "findingCount must be non-negative" }
+    require(status == InspectionStatus.FAILED == (failureCode != null)) {
+      "A failure code is required only for failed inspections"
+    }
+  }
+}
+
+public enum class ProfileSampleKind { CPU, MEMORY, NETWORK, FRAME }
+
+public data class ProfileSampleBatchAvailable(
+  public val sessionId: SessionId,
+  public val kind: ProfileSampleKind,
+  public val batch: ResourceId,
+  public val firstSequence: Long,
+  public val sampleCount: Int,
+) : DebuggerEvent {
+  init {
+    require(firstSequence >= 0L) { "firstSequence must be non-negative" }
+    require(sampleCount > 0) { "sampleCount must be positive" }
+    require(firstSequence <= Long.MAX_VALUE - (sampleCount - 1L)) {
+      "sample sequence range overflow"
+    }
+  }
+}
+
+public enum class RuntimeProcessStatus { STARTED, EXITED, CRASHED, EXCEPTION, ANR }
+
+public data class RuntimeProcessChanged(
+  public val sessionId: SessionId,
+  public val processId: ResourceId,
+  public val status: RuntimeProcessStatus,
+  public val failureCode: FailureCode? = null,
+) : DebuggerEvent {
+  init {
+    require((status == RuntimeProcessStatus.CRASHED ||
+      status == RuntimeProcessStatus.EXCEPTION ||
+      status == RuntimeProcessStatus.ANR) == (failureCode != null)) {
+      "A failure code is required for crash, exception, or ANR events"
+    }
+  }
+}
+
+public data class PerformanceThresholdExceeded(
+  public val sessionId: SessionId,
+  public val metricId: String,
+  public val threshold: Long,
+  public val observed: Long,
+) : DebuggerEvent {
+  init {
+    require(metricId.isNotBlank()) { "metricId must not be blank" }
+    require(threshold >= 0L && observed >= 0L) { "metric values must be non-negative" }
+    require(observed > threshold) { "observed must exceed threshold" }
+  }
+}
+
+public enum class MemoryPressure { NORMAL, LOW, CRITICAL }
+
+public data class MemoryPressureChanged(
+  public val sessionId: SessionId,
+  public val pressure: MemoryPressure,
+  public val observedBytes: Long? = null,
+) : DebuggerEvent {
+  init {
+    require(observedBytes == null || observedBytes >= 0L) {
+      "observedBytes must be non-negative"
+    }
+  }
+}

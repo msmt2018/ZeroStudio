@@ -28,23 +28,28 @@ task execution, or IPC.
 
 - `:flow-event:flow-event-core`: typed event contracts, metadata, scoped broadcast API, bounded
   in-memory implementation, StateFlow state stream, Channel work queue, stream factory, and
-  subscription cancellation primitives.
-- `:flow-event:flow-event-contracts`: business-domain event contracts (subsequent phase).
+  subscription cancellation primitives. Cold event flows can be composed with standard Flow
+  operators and collected under one managed subscription handle.
+- `:flow-event:flow-event-contracts`: first-pass typed topics and core event/state contracts for all
+  18 business domains; producer/consumer integration and module acceptance remain in progress.
 - `:flow-event:flow-event-android`: Android Lifecycle and Compose integration (subsequent phase).
 - `:flow-event:flow-event-editor`: ordered document changes, version checks, and editor journal
   (subsequent phase).
-- `:flow-event:flow-event-runtime`: domain assembly and hierarchical lifecycle management
-  (subsequent phase).
+- `:flow-event:flow-event-runtime`: Hub/Domain scope ownership, typed domain publication,
+  subscription ownership, and reverse-order resource leases (implementation in progress;
+  shutdown/recovery/monitoring acceptance is incomplete).
 - `:flow-event:flow-event-benchmark`: isolated JVM JMH microbenchmarks; never a normal application
   runtime dependency.
 - Testing and diagnostics remain separate planned modules and are not application runtime dependencies.
 
-The Core module owns the event primitives under active completion and acceptance. Contracts is
-the first independent unimplemented module being designed in detail; its design/source map is
-[FLOW_EVENT_CONTRACTS_MODULE_PLAN.md](./modules/FLOW_EVENT_CONTRACTS_MODULE_PLAN.md).
-Android, Editor, Runtime, Testing, and Diagnostics are subsequent modules and must be designed and
-implemented one at a time. Module registration (where present) is not evidence that production APIs
-or acceptance tests are complete. No placeholder event classes or fake runtime implementations are
+Core's managed Flow subscription and Contracts' first-pass domain APIs are under acceptance. The
+Runtime now has an in-progress Hub/Domain/SubscriptionGroup foundation with lifecycle tests; the
+module's broader lifecycle, recovery, monitoring, and per-domain producer/consumer acceptance
+remain incomplete. Contracts' source map and remaining event families are tracked in
+[FLOW_EVENT_CONTRACTS_MODULE_PLAN.md](./modules/FLOW_EVENT_CONTRACTS_MODULE_PLAN.md). Android,
+Editor, Testing, and Diagnostics remain subsequent implementation phases and are handled one
+module at a time. Module registration or source presence is not evidence that production APIs or
+acceptance tests are complete. No placeholder event classes or fake runtime implementations are
 added merely to populate source sets.
 
 The module dependency graph is intentionally acyclic:
@@ -126,32 +131,32 @@ Run:
 
 ## Implementation and verification status
 
-The P1 Core source map is maintained in [`DEVELOPMENT_PLAN.md`](./DEVELOPMENT_PLAN.md#7-源码地图). A source-map checkbox means the file exists, not that it has passed review or CI.
+The Core, Contracts, and Runtime source maps are maintained in [`DEVELOPMENT_PLAN.md`](./DEVELOPMENT_PLAN.md#7-源码地图) and their module plans. A source-map checkbox means the file exists, not that it has passed review or CI.
 
-## Mainline status (2026-12-14)
+The current Runtime test command is:
 
-Latest main HEAD at this review: 0ad73999b72cc0daddccd6ad1e3c84c434491bf8. PR #631 merged the
-production Core lifecycle, scope routing, batch Registry API and benchmark infrastructure. The
-exact-main Flow Event Modules Verification run 49131617202 completed successfully for this SHA.
-Its workflow covers Core tests/checks, module compile/test tasks and benchmark fixture/classes;
-the manual JMH matrix is gated behind workflow_dispatch and was not executed by that run.
+```bash
+./gradlew :flow-event:flow-event-runtime:test
+```
 
-- Core source and tests are implemented; publisher/collector lifecycle, bounded backpressure,
-  scoped fan-out and Registry snapshot behavior have dedicated tests. Complete performance
-  acceptance is still open: raw JMH JSON/GC results, long-duration heap retention and Android
-  device measurements remain outstanding.
-- activePublisherCount(scopeId) and publisher leases are being added to protect releaseScope from
-  a stale Registry snapshot racing with final collector teardown. This revision must pass
-  exact-head CI before being treated as accepted.
-- Contracts, Android, Editor and Runtime Gradle projects are registered, but their production
-  domain APIs are not yet implemented. Their module-specific source maps remain planning
-  documents; do not infer implementation from Gradle registration.
-- The P0 legacy EventBus audit is open. Old Greenrobot modules and real business call sites remain.
-  Sora's internal EventManager, ChatAI's local SharedFlow, ViewModel UI effects and service-specific
-  callback/Flow pipelines must be evaluated by ownership and semantics, not mechanically moved to
-  a global bus.
-- Do not begin bulk production caller migration until the P0 audit and Core acceptance gates are
-  closed.
+It has not completed in the current environment: root plugin resolution fails for
+`com.android.application:9.5.0` because `dl.google.com` cannot be resolved. This is a validation
+blocker, not a passing test result.
+
+## Mainline status (2026-12-12)
+
+Latest main HEAD at documentation refresh: `c37d5a7af99b0a9f47a031bb46d8914cd07b8c2e`. The intervening main commit only changed the Editor source-map document; Flow Event source/config evidence below was checked at its parent `170c0cd5bfb203c3b1b6d94b75452a0d60ba0da7`.
+
+- P1 Core was merged to `main` by PR [#620](https://github.com/msmt2018/ZeroStudio/pull/620), merge commit `11438aaac1497f63c52409a4dac027c45144ad9e`. The later merge of PR #597 added a duplicate `:flow-event:flow-event-core` include in `settings.gradle.kts`; see the development plan.
+- The mainline baseline contained 43 Core production Kotlin files and 20 Core test Kotlin files. This work branch adds the first Contracts API and its domain subscription test; Contracts is registered as a Kotlin/JVM module, but its exact-head tests have not run successfully. Android, Editor, Runtime, Testing, and Diagnostics still require their planned implementations and acceptance.
+- Flow Event Core Verification #308 failed during `:flow-event:flow-event-core:compileKotlin`, before tests ran. Reported blockers: unresolved `onAwait` in `InMemoryEventBus.kt`, duplicate `EventId` declarations in `EventId.kt` / `EventIdentity.kt`, and duplicate `EventSequence` declarations in `EventSequence.kt` / `EventIdentity.kt`. The post-merge main push run #309 was cancelled. There is no successful current-main Core verification to report.
+- The old Greenrobot EventBus modules and business call sites are still present. P0 audit is open; P1 is merged but not accepted. Do not migrate production callers until Core verification and P0 audit gates are closed.
+
+Run the focused Core checks after the compile blockers are fixed:
+
+```bash
+./gradlew :flow-event:flow-event-core:test :flow-event:flow-event-core:check
+```
 
 
 

@@ -1,7 +1,7 @@
 # Flow Event Runtime — Hub / Domain / Scope / Subscription 生命周期开发计划与源码地图
 
 > 规范来源：父计划第 1–7、10–14 节，特别是 18 业务域、作用域树、L1–L4、shutdown/recovery 横切场景。
-> 状态：P3 设计阶段；Gradle module 注册不代表 Runtime production API 已实现。
+> 状态：P3 Runtime 基础实现进行中；Gradle module 注册或源码存在不代表模块验收完成。当前已有 Hub/Domain/订阅所有权、Hub registry 与常用子 scope managers；Gradle 验证仍被根构建的 Google Maven/AGP 解析阻塞。
 > Gradle project：`:flow-event:flow-event-runtime`；Package：`com.zerostudio.idea.flow.event.runtime`。
 > 依赖：Core + Contracts；Android Lifecycle 通过 Android module 的可选边界接入；不依赖具体业务 feature。
 
@@ -70,30 +70,108 @@ Resource lease：Acquired → Active → Releasing → Released/Unavailable；ow
 
 ## 6. 目标源码地图
 
+当前工作分支已实现的文件：
+
 ```text
 flow-event-runtime/src/main/kotlin/com/zerostudio/idea/flow/event/runtime/
-├── hub/          FlowEventHub.kt, EventHubFactory.kt, EventHubRegistry.kt,
-│                 EventHubConfig.kt, EventHubLifecycle.kt, EventHubShutdownCoordinator.kt
-├── domain/       EventDomain.kt, EventDomainRegistry.kt, DomainCapabilities.kt,
+├── hub/
+│   ├── FlowEventHub.kt
+│   ├── HubState.kt
+│   ├── EventHubId.kt
+│   ├── EventHubConfig.kt
+│   ├── FlowEventHubFactory.kt
+│   ├── EventHubRegistry.kt
+│   └── EventHubRegistryState.kt
+├── domain/
+│   ├── EventDomain.kt
+│   └── DomainState.kt
+├── subscription/
+│   └── SubscriptionGroup.kt
+├── resource/
+│   ├── ResourceLease.kt
+│   ├── ResourceLeaseRegistry.kt
+│   └── ResourceLeaseState.kt
+├── scope/
+│   ├── ScopeLifecycleManager.kt
+│   ├── WorkspaceScopeManager.kt
+│   ├── ProjectScopeManager.kt
+│   ├── DocumentScopeManager.kt
+│   ├── FileScopeManager.kt
+│   ├── AccountScopeManager.kt
+│   ├── WindowScopeManager.kt
+│   └── SessionScopeManager.kt
+├── operation/
+│   ├── OperationState.kt
+│   ├── OperationOutcome.kt
+│   ├── OperationSnapshot.kt
+│   ├── OperationHandle.kt
+│   ├── OperationRegistryState.kt
+│   └── OperationLifecycleRegistry.kt
+├── operation/
+│   ├── OperationState.kt
+│   ├── OperationOutcome.kt
+│   ├── OperationSnapshot.kt
+│   ├── OperationHandle.kt
+│   ├── OperationRegistryState.kt
+│   └── OperationLifecycleRegistry.kt
+└── internal/
+    └── JobOwnership.kt
+
+flow-event-runtime/src/test/kotlin/com/zerostudio/idea/flow/event/runtime/
+├── FlowEventHubTest.kt
+├── hub/
+│   └── EventHubRegistryTest.kt
+├── scope/
+│   └── ScopeLifecycleManagerTest.kt
+├── operation/
+│   └── OperationLifecycleRegistryTest.kt
+├── operation/
+│   └── OperationLifecycleRegistryTest.kt
+├── resource/
+│   └── ResourceLeaseRegistryTest.kt
+└── subscription/
+    └── SubscriptionGroupTest.kt
+```
+
+此批实现提供显式注入 `ScopedEventBus` 与必需关闭适配器、Hub/Domain 状态、层级 scope 创建、类型化域级 `publish`/`tryPublish`/`subscribe`、订阅 owner group、逆序 resource lease registry、父域关闭级联、域 scope 状态释放，以及并发幂等 Hub shutdown。`EventHubConfig`/`FlowEventHubFactory` 将总线和生命周期适配器显式注入；`EventHubRegistry` 串行化 Hub 创建与关闭，拒绝关闭后的创建，并按逆序关闭全部已拥有 Hub、聚合关闭失败。注册表会在切换到 Closing 前校验调用协程不属于任何受管 Hub，避免从回调内关闭导致 Hub 遗留在开放状态。`ScopeLifecycleManager` 和 workspace/project/document/file/account/window/session 管理器固定子 scope 类型，串行化创建和关闭，逆序释放托管子域，并在关闭前防止从自身订阅协程陷入自连接。Core `EventScopeType` 已补充 FILE/ACCOUNT/WINDOW/SESSION 路由类别。`OperationLifecycleRegistry` 只跟踪业务 executor 提供且属于 Domain Job 树的 worker，不负责启动业务逻辑；`OperationHandle` 暴露线程安全的状态快照、单调进度、显式 outcome、取消请求和 cancel/join。缺少显式终态的 worker 完成会明确记录为 INTERNAL 失败；Domain shutdown 会取消并等待全部在册 operation。Scope 仅负责路由；域元数据 scope 不匹配会被拒绝。关闭会拒绝新注册/发布、取消并等待域内在途发布、operation 与订阅、逆序释放资源 lease，再释放 Core scope；父 scope 完成也会从独立 cleanup owner 发起有序关闭。关闭若从自身受管 Job 内调用会立即失败，防止 cancel-and-join 自身死锁。Core scope release 失败不作为成功忽略；每一步失败都会保留并传播原始异常。
+
+**未完成/未验收**：业务域 facade、request/response lifecycle、recovery、health/monitoring、startup rollback、Android lifecycle binding、18 域真实 producer/consumer 审计和整体验收仍未实现。根 Gradle 测试仍因无法解析 `com.android.application:9.5.0` 而不可用；使用 Gradle 发行版 Kotlin 2.3.21、缓存 Coroutines 1.8.0 与本地 JUnit 兼容运行器，对 Core/Contracts/Runtime 生产源码离线编译并执行 32 项 Contracts/Runtime 测试通过。这不是项目锁定 Kotlin 2.4.21 的正式 Gradle/JUnit 验证，仍需 exact-head CI。
+
+目标源码地图（`[x]` 表示文件已创建，不代表验收通过）：
+
+```text
+flow-event-runtime/src/main/kotlin/com/zerostudio/idea/flow/event/runtime/
+├── hub/          [x] FlowEventHub.kt, [x] HubState.kt, [x] EventHubId.kt,
+│                 [x] EventHubConfig.kt, [x] FlowEventHubFactory.kt,
+│                 [x] EventHubRegistry.kt, [x] EventHubRegistryState.kt,
+│                 EventHubLifecycle.kt, EventHubShutdownCoordinator.kt
+├── domain/       [x] EventDomain.kt, [x] DomainState.kt,
+│                 EventDomainRegistry.kt, DomainCapabilities.kt,
 │                 DomainHealth.kt, EditorEventDomain.kt, ProjectEventDomain.kt,
 │                 FileEventDomain.kt, TerminalEventDomain.kt, DebuggerEventDomain.kt,
 │                 BuildEventDomain.kt
-├── scope/        WorkspaceScopeManager.kt, ProjectScopeManager.kt,
-│                 DocumentScopeManager.kt, ScopeLifecycleManager.kt,
-│                 AccountScopeManager.kt, WindowScopeManager.kt, SessionScopeManager.kt
-├── subscription/ SubscriptionManager.kt, SubscriptionGroup.kt,
+├── scope/        [x] ScopeLifecycleManager.kt, [x] WorkspaceScopeManager.kt,
+│                 [x] ProjectScopeManager.kt, [x] DocumentScopeManager.kt,
+│                 [x] FileScopeManager.kt, [x] AccountScopeManager.kt,
+│                 [x] WindowScopeManager.kt, [x] SessionScopeManager.kt
+├── subscription/ SubscriptionManager.kt, [x] SubscriptionGroup.kt,
 │                 SubscriptionDisposer.kt, SubscriptionOwnership.kt,
 │                 SubscriptionPolicyResolver.kt
 ├── request/      RequestResponseCoordinator.kt, PendingRequestRegistry.kt
-├── operation/    OperationCoordinator.kt, OperationLifecycleRegistry.kt
-├── resource/     ResourceLeaseRegistry.kt
+├── operation/    [x] OperationState.kt, [x] OperationOutcome.kt,
+│                 [x] OperationSnapshot.kt, [x] OperationHandle.kt,
+│                 [x] OperationRegistryState.kt, [x] OperationLifecycleRegistry.kt,
+│                 OperationCoordinator.kt
+├── resource/     [x] ResourceLease.kt, [x] ResourceLeaseRegistry.kt,
+│                 [x] ResourceLeaseState.kt
 ├── recovery/     EventRecoveryManager.kt, StateResynchronizer.kt,
 │                 ConsumerHealthMonitor.kt, RecoveryCheckpoint.kt,
 │                 RetryPolicy.kt, IdempotencyCoordinator.kt
 ├── monitoring/   EventMetrics.kt, EventTrace.kt, EventMonitor.kt,
 │                 EventLatencyTracker.kt, EventDropCounter.kt
 ├── failure/      RuntimeFailure.kt, StartupRollback.kt, ClosePhase.kt
-└── internal/     DomainRegistryImpl.kt, ScopedEventHub.kt, RuntimeShutdown.kt
+└── internal/     [x] JobOwnership.kt, DomainRegistryImpl.kt,
+                  ScopedEventHub.kt, RuntimeShutdown.kt
 ```
 
 ## 7. 七模块协作

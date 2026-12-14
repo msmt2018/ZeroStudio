@@ -1,0 +1,222 @@
+package com.zerostudio.idea.flow.event.runtime.hub
+
+import com.zerostudio.idea.flow.event.core.api.ScopedEventBus
+import com.zerostudio.idea.flow.event.core.model.ScopeId
+import com.zerostudio.idea.flow.event.core.scope.EventScope
+import com.zerostudio.idea.flow.event.core.scope.EventScopeType
+import com.zerostudio.idea.flow.event.runtime.domain.DomainState
+import com.zerostudio.idea.flow.event.runtime.domain.EventDomain
+import com.zerostudio.idea.flow.event.runtime.internal.isOwnedBy
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.DisposableHandle
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import java.util.concurrent.atomic.AtomicReference
+
+/**
+ * Explicit owner of one scoped event bus and its domain hierarchy.
+ *
+ * [shutdownBus] and [releaseScope] are mandatory ownership adapters: the Hub never silently
+ * assumes that closing its jobs also closes transport resources or releases Core scope state.
+ * A parent-scope completion also initiates shutdown from an independently owned cleanup scope.
+ * The supplied scope matcher remains routing-only and must not be used as an access-control check.
+ */
+public class FlowEventHub(
+  private val bus: ScopedEventBus,
+  parentScope: CoroutineScope,
+  private val shutdownBus: suspend () -> Unit,
+  private val releaseScope: suspend (ScopeId) -> Boolean,
+) {
+  private val mutex = Mutex()
+  private val closeCompleted = CompletableDeferred<Unit>()
+  private val hubJob = SupervisorJob(parentScope.coroutineContext[kotlinx.coroutines.Job])
+  private val hubScope = CoroutineScope(parentScope.coroutineContext + hubJob)
+  private val shutdownOwnerJob = SupervisorJob()
+  private val shutdownScope =
+    CoroutineScope(parentScope.coroutineContext.minusKey(Job) + shutdownOwnerJob)
+  private val domains = LinkedHashMap<String, EventDomain>()
+  private val stateRef = AtomicReference(HubState.OPEN)
+  @Volatile private var parentCompletionHandle: DisposableHandle? = null
+
+  init {
+    parentCompletionHandle = parentScope.coroutineContext[Job]?.invokeOnCompletion {
+      shutdownScope.launch { close() }
+    }
+  }
+
+  public val state: HubState
+    get() = stateRef.get()
+
+  public suspend fun createRootDomain(
+    id: String,
+    type: EventScopeType = EventScopeType.APPLICATION,
+  ): EventDomain = mutex.withLock {
+    check(stateRef.get() == HubState.OPEN && hubJob.isActive) {
+      "Cannot create a domain on an inactive hub"
+    }
+    val scope = EventScope.of(id, type)
+    createDomain(scope = scope, parentDomain = null)
+  }
+
+  internal suspend fun createChildDomain(
+    parent: EventDomain,
+    id: String,
+    type: EventScopeType,
+  ): EventDomain = mutex.withLock {
+    check(stateRef.get() == HubState.OPEN && hubJob.isActive) {
+      "Cannot create a domain on an inactive hub"
+    }
+    check(parent.hub === this && parent.state == DomainState.OPEN) {
+      "Parent domain is not open in this hub"
+    }
+    val scope = EventScope.of(id, type, parent.scope)
+    createDomain(scope, parent)
+  }
+
+  public suspend fun close() {
+    verifyCloseCaller(currentCoroutineContext()[Job])
+    val domainsToClose = mutex.withLock {
+      when (stateRef.get()) {
+        HubState.CLOSED, HubState.CLOSING -> null
+        HubState.OPEN -> {
+          stateRef.set(HubState.CLOSING)
+          domains.values.toList()
+            .sortedByDescending(EventDomain::depth)
+            .onEach(EventDomain::markClosing)
+        }
+      }
+    }
+
+    if (domainsToClose == null) {
+      closeCompleted.await()
+      return
+    }
+
+    var failure: Throwable? = null
+    withContext(NonCancellable) {
+      for (domain in domainsToClose) {
+        try {
+          domain.closeResources()
+        } catch (cause: Throwable) {
+          failure = mergeFailure(failure, cause)
+        }
+      }
+      try {
+        shutdownBus()
+      } catch (cause: Throwable) {
+        failure = mergeFailure(failure, cause)
+      }
+      try {
+        hubJob.cancelAndJoin()
+      } catch (cause: Throwable) {
+        failure = mergeFailure(failure, cause)
+      }
+
+      mutex.withLock {
+        domains.clear()
+        stateRef.set(HubState.CLOSED)
+      }
+      parentCompletionHandle?.dispose()
+      parentCompletionHandle = null
+      val closeFailure = failure
+      if (closeFailure == null) {
+        closeCompleted.complete(Unit)
+      } else {
+        closeCompleted.completeExceptionally(closeFailure)
+      }
+      shutdownOwnerJob.cancel()
+    }
+
+    failure?.let { throw it }
+  }
+
+  internal suspend fun closeDomain(domain: EventDomain) {
+    val domainsToClose = mutex.withLock {
+      when (stateRef.get()) {
+        HubState.CLOSING, HubState.CLOSED -> null
+        HubState.OPEN -> {
+          val registered = domains[domain.scope.id.value]
+          if (registered == null) {
+            return
+          }
+          check(registered === domain) { "Domain identity does not match its registered scope" }
+
+          domains.values
+            .filter { isDescendantOrSelf(it.scope, domain.scope.id.value) }
+            .onEach(EventDomain::markClosing)
+            .sortedByDescending(EventDomain::depth)
+        }
+      }
+    }
+
+    if (domainsToClose == null) {
+      closeCompleted.await()
+      return
+    }
+
+    var failure: Throwable? = null
+    withContext(NonCancellable) {
+      for (candidate in domainsToClose) {
+        try {
+          candidate.closeResources()
+        } catch (cause: Throwable) {
+          failure = mergeFailure(failure, cause)
+        }
+      }
+      mutex.withLock {
+        domainsToClose.forEach { domains.remove(it.scope.id.value, it) }
+      }
+    }
+
+    failure?.let { throw it }
+  }
+
+  internal suspend fun releaseScope(scopeId: ScopeId): Boolean = releaseScope.invoke(scopeId)
+
+  internal fun verifyCloseCaller(callerJob: Job?) {
+    check(!callerJob.isOwnedBy(hubJob)) {
+      "A hub cannot be synchronously closed from its own coroutine hierarchy"
+    }
+  }
+
+  private fun createDomain(scope: EventScope, parentDomain: EventDomain?): EventDomain {
+    check(!domains.containsKey(scope.id.value)) {
+      "Scope id '${scope.id.value}' is already registered in this hub"
+    }
+    val parentScope = parentDomain?.domainScope ?: hubScope
+    val depth = parentDomain?.depth?.plus(1) ?: 0
+    return EventDomain(
+      hub = this,
+      bus = bus,
+      scope = scope,
+      parentScope = parentScope,
+      depth = depth,
+    ).also { domain ->
+      domains[scope.id.value] = domain
+    }
+  }
+
+  private fun isDescendantOrSelf(scope: EventScope, ancestorId: String): Boolean {
+    var current: EventScope? = scope
+    while (current != null) {
+      if (current.id.value == ancestorId) return true
+      current = current.parent
+    }
+    return false
+  }
+
+  private fun mergeFailure(current: Throwable?, next: Throwable): Throwable {
+    if (current == null) return next
+    if (current === next) return current
+    current.addSuppressed(next)
+    return current
+  }
+}
