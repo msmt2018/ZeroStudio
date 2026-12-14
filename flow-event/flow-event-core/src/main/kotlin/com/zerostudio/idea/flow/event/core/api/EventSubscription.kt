@@ -1,11 +1,12 @@
 package com.zerostudio.idea.flow.event.core.api
 
 /**
- * Owns one active collection of an event stream.
+ * Owns one managed collection of an event flow.
  *
  * A subscription is a child resource of its owner. Closing it must not cancel unrelated
  * subscriptions or the owner scope. Implementations must make [close] idempotent and must
- * release upstream registrations when collection terminates for any reason.
+ * release upstream registrations when collection terminates for any reason. A handle may own a
+ * composed flow collecting from multiple upstream event streams as one lifecycle resource.
  */
 public interface EventSubscription : AutoCloseable {
   /**

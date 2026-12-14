@@ -8,7 +8,8 @@ task execution, or IPC.
 
 - `:flow-event:flow-event-core`: typed event contracts, metadata, scoped broadcast API, bounded
   in-memory implementation, StateFlow state stream, Channel work queue, stream factory, and
-  subscription cancellation primitives.
+  subscription cancellation primitives. Cold event flows can be composed with standard Flow
+  operators and collected under one managed subscription handle.
 - `:flow-event:flow-event-contracts`: business-domain event contracts (subsequent phase).
 - `:flow-event:flow-event-android`: Android Lifecycle and Compose integration (subsequent phase).
 - `:flow-event:flow-event-editor`: ordered document changes, version checks, and editor journal

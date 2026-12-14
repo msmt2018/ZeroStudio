@@ -10,8 +10,10 @@ import kotlinx.coroutines.CoroutineStart
  * semantics.
  *
  * Filtering and handling run sequentially in the subscription coroutine, preserving the order
- * observed by that collector. A filter returning false discards the envelope for this subscriber
- * only; it does not affect other subscribers or the publisher's admission result.
+ * observed by that collector. The same options apply to each envelope when a composed Flow is
+ * collected through the managed Flow subscription API. A filter returning false discards the
+ * envelope for this subscription only; it does not affect other subscribers or publisher
+ * admission.
  *
  * [failurePolicy] applies to ordinary [Exception] failures thrown by either [filter] or the
  * subscriber callback. [kotlinx.coroutines.CancellationException] is always rethrown and is never
