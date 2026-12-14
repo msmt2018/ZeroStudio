@@ -15,11 +15,12 @@ import org.openjdk.jmh.annotations.Measurement;
 import org.openjdk.jmh.annotations.Fork;
 
 /**
- * Sample-time measurements for a publisher blocked by a deliberately saturated partition.
+ * Sample-time measurements for a publisher blocked by a rendezvous partition whose downstream handler is deliberately gated.
  *
  * Invocation-level fixture creation is excluded from the measured operation. Each sample starts
- * with a fresh one-slot bus, a collector blocked in its first handler, one queued event, and a
- * third publisher suspended on admission.
+ * with a fresh rendezvous bus and a collector blocked in its first handler. Setup discovers the
+ * actual SharedFlow/channelFlow in-flight saturation boundary via tryPublish/BUFFER_FULL, then
+ * starts a publisher suspended on admission. The event count is not hard-coded.
  */
 @BenchmarkMode(Mode.SampleTime)
 @OutputTimeUnit(TimeUnit.MICROSECONDS)

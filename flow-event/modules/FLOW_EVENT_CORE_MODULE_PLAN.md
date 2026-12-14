@@ -118,7 +118,7 @@ flow-event-core/src/main/kotlin/com/zerostudio/idea/flow/event/core/
 ├── error/        EventErrorHandler.kt, EventDeliveryException.kt,
 │                 SubscriberFailure.kt
 ├── util/         FlowExtensions.kt, EventValidation.kt
-└── internal/     InMemoryEventBus.kt
+└── internal/     InMemoryEventBus.kt  # publisher leases, scope-safe sequence reclamation
 ```
 
 父计划 14.3 的候选增补（不是现有 API 声明）：
@@ -208,3 +208,86 @@ Test addition:
 
 Benchmark addition:
 - `SubscriptionRegistryBenchmark.registerBatchAndUnregister` compares batch snapshot publication/removal with the existing single-entry lifecycle at 1/8/32/128 entries.
+
+
+## 10. In-flight publisher ownership and scope sequence reclamation
+
+A publisher lease is acquired for each matching partition only while the partition is still the
+current live stream in the bus. The lease covers mutex wait, bounded-buffer suspension, admission,
+rejection and cancellation cleanup. It is released in a finally block on every path.
+
+- InMemoryEventBus.activePublisherCount(scopeId) reports in-flight publishers for one
+  subscription scope. It is a lifecycle diagnostic only; it is not an admission receipt or handler
+  acknowledgement.
+- releaseScope(scopeId) returns false while an upstream collection, in-flight publisher or live
+  partition still owns that scope. This prevents a publisher that captured an older immutable
+  Registry snapshot from recreating sequence state after the scope owner reclaimed it.
+- A stale immutable Registry snapshot cannot publish through an evicted partition: the bus checks
+  the current topic/scope/mode stream identity before acquiring the publisher lease.
+- InMemoryEventBusPublisherLeaseTest.kt covers suspending backpressure, contention, cancellation,
+  and scope-local accounting. Partition lifecycle fixtures assert publisher leases return to zero.
+- These checks establish lifecycle accounting and reclamation correctness; they do not replace
+  JMH throughput/latency measurements or long-duration heap-retention profiling.
+
+
+## 11. Publisher lease regression source-map additions (2026-12-14)
+
+Five independently scoped Core tests have been added:
+- `internal/InMemoryEventBusCloseLeaseTest.kt`: bus close unblocks the suspended publisher as `Rejected(CLOSED)`, and scope publisher/upstream/partition accounting drains.
+- `internal/InMemoryEventBusScopeReleaseTest.kt`: release is refused while a live collector partition exists and succeeds idempotently after final teardown.
+- `internal/InMemoryEventBusSequenceReclamationTest.kt`: retained sequence survives idle partition eviction and resets only after explicit owner release.
+- `internal/InMemoryEventBusTryPublishLeaseTest.kt`: successful non-suspending admission releases its lease synchronously while sequence state remains retained until release.
+- `internal/InMemoryEventBusTryPublishBackpressureLeaseTest.kt`: bounded-buffer rejection returns `BUFFER_FULL` and does not retain a publisher lease.
+
+These test sources remain unverified until exact-head CI completes. They do not close JMH, long-duration heap-retention, Android device, or legacy EventBus P0 gates.
+
+
+## 12. Core error-boundary regression source-map additions (2026-12-14)
+
+- `error/SubscriberFailureTest.kt`: verifies metadata/event identity copying, payload-free field shape, original exception retention, cancellation classification, and constructor validation.
+- `error/EventDeliveryExceptionTest.kt`: verifies stable topic/event/scope identity in the wrapper and original exception cause chaining.
+- `error/EventErrorHandlerTest.kt`: verifies exact failure-record delivery and propagation of reporter exceptions and cancellation.
+
+The three tests are present in the PR branch source tree. Their execution status is determined only by the corrected exact-head CI run; the earlier #769 success predates these changes.
+
+
+## 13. Caller cancellation versus bus-close race test
+
+- `internal/InMemoryEventBusCallerCancellationCloseRaceTest.kt` verifies that a caller-cancelled publisher remains cancelled when bus close follows the cancellation request, and that the scope publisher lease returns to zero.
+- This test has not yet passed exact-head CI.
+
+
+## 14. Scope-owned lifecycle indexes (2026-12-14, PR #636)
+
+### Production source change
+
+- `internal/InMemoryEventBus.kt` now maintains `activePartitionsByScope` alongside the canonical `streams` map. Partition creation increments the owner count; final collector eviction decrements it; bus close clears the index atomically with the stream map.
+- `activePartitionCount(scopeId)` exposes the number of live topic/scope/mode partitions owned by one scope. The existing global property and method remain unchanged.
+- `sequenceKeysByScope` indexes every retained `TopicScopeKey` by owner scope. Successful suspending and non-suspending admissions update the canonical sequence map and its reverse index under the same bus lock.
+- `retainedSequenceCount(scopeId)` exposes owner-local retained sequence state. `releaseScope` now removes only the selected owner's keys rather than scanning all keys belonging to unrelated scopes.
+- The reverse indexes are diagnostics/lifecycle accelerators, not alternate sources of event delivery truth. `streams` and `sequenceCounters` remain canonical; all index mutations occur under the existing bus lock.
+
+### Source map additions
+
+- Modified production: `flow-event-core/src/main/kotlin/com/zerostudio/idea/flow/event/core/internal/InMemoryEventBus.kt`.
+- Added tests:
+  - `internal/InMemoryEventBusScopeIndexTest.kt` — independent counts for exact/descendant partitions and unrelated scopes.
+  - `internal/InMemoryEventBusSequenceIndexTest.kt` — release of one scope does not remove another scope's retained sequence keys.
+  - `internal/InMemoryEventBusScopeIndexStressTest.kt` — 48 scopes / 96 partitions with deterministic owner teardown.
+  - `internal/InMemoryEventBusSequenceIndexStressTest.kt` — 24 scopes / 96 topic partitions with per-owner sequence reclamation.
+  - `internal/InMemoryEventBusIndexCloseTest.kt` — bus shutdown clears both reverse indexes and canonical retained state.
+
+### Acceptance boundary
+
+- The tests assert counts and cleanup against the public bus lifecycle diagnostics; they do not assert throughput or allocation improvements.
+- Exact-head Core test/check and complete Flow Event module verification are required before marking this batch CI_VERIFIED.
+- JMH must separately compare releaseScope cost across unrelated retained scopes, and heap-retention profiling must verify the reverse index does not retain released ScopeIds or TopicScopeKeys.
+
+
+## 15. Exact-head benchmark fixture hardening (2026-12-14, PR #636)
+
+- The previous exact-head Flow Event runs on `122dffff16a30c03f8eb54ac75c4a6e349d3817a` completed with four failures in `:flow-event:flow-event-benchmark:test`. The job summary exposed fixture setup/stress and scope-release teardown stack locations but not assertion messages; this plan records the observed failure without claiming an unverified root cause.
+- Backpressure fixture gates the first downstream handler, uses non-suspending `tryPublish` calls to discover the actual SharedFlow/channelFlow saturation boundary (`BUFFER_FULL`), and only then starts the publisher whose suspension/close/cancellation is measured. It does not assume a fixed number of in-flight events. Receipt validation includes all admitted event IDs.
+- Scope-release benchmark fixture waits for global upstream collection quiescence and owner-local partition/publisher lease quiescence before calling `releaseScope` or reusing a target owner. Teardown drains owners before validating canonical sequence counts and closing the bus.
+- Benchmark source map includes `ScopeReleaseBenchmarkSupportTest.kt`, `ScopeReleaseBenchmarkSupportStressTest.kt` (128 background scopes × 16 target keys and repeated invocation reclamation), and `BenchmarkFixtureTestSupport.kt`, which preserves primary failures while suppressing cleanup failures.
+- This is fixture correctness coverage, not a Core throughput or memory-retention result. Exact-head CI is pending; JMH raw JSON and long-duration heap profiling remain required.

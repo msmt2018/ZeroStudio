@@ -382,7 +382,7 @@ Application
 
 包：`com.zerostudio.idea.flow.event.core`
 
-当前 main 生产源码状态（`[x]` 表示文件存在）。核对 main 基线的 Core 子树共 43 个生产 Kotlin 文件、20 个测试 Kotlin 文件；当前 `feat/flow-event-production` 分支在该基线上新增 2 个生产 Kotlin 文件与 1 个测试 Kotlin 文件，分支当前应为 45 个生产文件、21 个测试文件。文件存在不等于代码审查、构建、测试或性能验收通过；当前 CI 验证状态见第 13 节。
+当前 main 生产源码状态（`[x]` 表示文件存在）。以 P0 审计基线核对，Core 主线有 45 个生产 Kotlin 文件、20 个测试 Kotlin 文件；PR #636 在此基础上新增 16 个 Core 测试文件，当前分支源码地图为 45 个生产文件、36 个测试文件。文件存在不等于代码审查、构建、测试或性能验收通过；当前 CI 验证状态见第 13 节。
 
 ```text
 api/
@@ -440,14 +440,14 @@ util/
   [x] FlowExtensions.kt          # 保持 cold/sequential；不引入 dispatcher、buffer 或 detached Job
   [x] EventValidation.kt         # topic、payload runtime class、schemaVersion 与 envelope identity 校验；提供独立 payload/metadata 校验入口
 internal/
-  [x] InMemoryEventBus.kt         # Registry 层级路由；独立分区背压；上游订阅计数；分区序列跨空闲回收保留并由 releaseScope 显式释放；旧 ScopeId API 保持精确匹配
+  [x] InMemoryEventBus.kt         # Registry 层级路由；独立分区背压；upstream/publisher scope 计数；当前分区身份 lease；sequence 释放防旧 snapshot 回写；旧 ScopeId API 保持精确匹配
 ```
 
 模块构建文件：`flow-event/flow-event-core/build.gradle.kts`（Kotlin/JVM，导出仓库 Version Catalog 中的 Coroutines Core）。
 
 ### 7.1.1 main 当前已存在的测试源码
 
-main 的 Core 测试树当前包含以下 20 个测试文件（文件存在，不代表已通过执行）：
+main 的 Core 测试树在 2026-12-12 审计基线包含 20 个测试文件；PR #636 在此基础上新增 16 个 Core 测试文件，当前分支源码地图合计 36 个 Core 测试文件。文件存在不代表已通过执行，CI 状态必须按 exact head 记录：
 
 ```text
 api/
@@ -460,7 +460,24 @@ dispatch/
 internal/
   [x] InMemoryEventBusContractTest.kt
   [x] InMemoryEventBusTest.kt
+  [x] InMemoryEventBusPublisherLeaseTest.kt # 当前 PR 新增：publisher lease、背压竞争、取消清理与 Scope 隔离
+  [x] InMemoryEventBusCloseLeaseTest.kt # 本轮新增：close 期间挂起 publisher 的 CLOSED 与 lease teardown
+  [x] InMemoryEventBusScopeReleaseTest.kt # 本轮新增：live partition 生命周期阻止 sequence 回收
+  [x] InMemoryEventBusSequenceReclamationTest.kt # 本轮新增：owner 显式 release 后 sequence 重置边界
+  [x] InMemoryEventBusTryPublishLeaseTest.kt # 本轮新增：tryPublish accepted lease 即时回收
+  [x] InMemoryEventBusTryPublishBackpressureLeaseTest.kt # 本轮新增：BUFFER_FULL reject lease 即时回收
+  [x] InMemoryEventBusCallerCancellationCloseRaceTest.kt # 本轮新增：caller cancellation 优先于后续 bus close
+  [x] InMemoryEventBusScopeIndexTest.kt # 本轮新增：owner-local partition counts 与幂等 scope release
+  [x] InMemoryEventBusSequenceIndexTest.kt # 本轮新增：跨 Scope sequence key 隔离与幂等回收
+  [x] InMemoryEventBusScopeIndexStressTest.kt # 本轮新增：48 Scope / 96 partitions 交错注销
+  [x] InMemoryEventBusSequenceIndexStressTest.kt # 本轮新增：24 Scope / 96 keys 反序回收
+  [x] InMemoryEventBusIndexCloseTest.kt # 本轮新增：close 清理索引与 publisher lease 诊断
   [x] ScopedEventBusTest.kt
+error/
+  [x] EventErrorHandlerTest.kt # callback exception and CancellationException propagation
+  [x] EventDeliveryExceptionTest.kt # stable event identity and original cause
+  [x] SubscriberFailureTest.kt # payload-free context construction and cancellation classification
+  [x] InMemoryEventBusCallerCancellationCloseRaceTest.kt # caller cancellation precedence when close follows cancellation
 model/
   [x] EventIdentityTest.kt
   [x] EventMetadataTest.kt
@@ -483,7 +500,7 @@ util/
   [x] FlowExtensionsTest.kt
 ```
 
-测试源码覆盖 API、事件身份/元数据/版本、作用域匹配、Shared/State/Channel 三类流、Factory 配置、投递策略、分发、订阅与 Registry、ScopedEventBus、EventValidation 和 Flow 扩展。还需通过实际 CI 确认这些测试能编译并执行；当前 #308 在 `:flow-event:flow-event-core:compileKotlin` 阶段失败，因此本轮没有任何 Core 测试结果可报告为通过。
+测试源码覆盖 API、事件身份/元数据/版本、作用域匹配、Shared/State/Channel 三类流、Factory 配置、投递策略、分发、订阅与 Registry、ScopedEventBus、publisher lease 生命周期、EventValidation 和 Flow 扩展。还需通过实际 CI 确认这些测试能编译并执行；此前 exact-head #790/#791 在 `:flow-event:flow-event-benchmark:compileKotlin` 阶段因 `lateinit ScopeId` 失败；该编译错误已修正，修订 head 的 exact-head CI 仍需确认。未通过的 CI 不能计作测试通过。
 
 ### 7.2 flow-event-contracts
 
@@ -655,7 +672,7 @@ src/main/kotlin/com/zerostudio/idea/flow/event/benchmark/
   [x] ScopedPartitionEventBusBenchmarkSupport.kt
       # 多层 EventScope 链；每个祖先独立订阅分区；每次发布等待所有 collector receipt
   [x] BackpressureLifecycleBenchmarkSupport.kt
-      # 每个 JMH invocation 创建独立 capacity=1 bus；阻塞首个 handler，持续 tryPublish 直到 BUFFER_FULL（覆盖 SharedFlow extra buffer 与下游 rendezvous hand-off），再启动 publisher 并用 PUBLISH_IN_PROGRESS 确认挂起
+      # 每个 JMH invocation 创建独立 BufferPolicy.Rendezvous；阻塞首个 handler 后启动第二个 publisher，以零 extra buffer 的 SharedFlow rendezvous 保证其挂起，再用 PUBLISH_IN_PROGRESS 确认 mutex 持有
       # 分别测量释放 handler 后 publisher 接纳完成、close 后 publisher 返回 CLOSED、caller cancellation 后 publisher 与 bus-owned emitter 终止；teardown 完整取消协程树
       # 恢复路径逐事件记录成功 admission 的 event ID，检查 collector receipt ID 集合完整且总 receipt 数与唯一 ID 数一致，以检测遗漏与重复
   [x] MultiPartitionConcurrentPublishBenchmarkSupport.kt
@@ -667,6 +684,8 @@ src/main/kotlin/com/zerostudio/idea/flow/event/benchmark/
 src/test/kotlin/com/zerostudio/idea/flow/event/benchmark/
   [x] BackpressureLifecycleBenchmarkSupportTest.kt
       # JUnit 回归验证慢消费者释放、bus close、caller cancellation 三条背压退出路径
+  [ ] BackpressureLifecycleBenchmarkSupportStressTest.kt
+      # 12 轮重复 cancellation/close，验证 fixture 无 lease 残留与跨轮状态污染
   [x] MultiPartitionConcurrentPublishBenchmarkSupportTest.kt
       # 并发 publisher 对每个祖先分区/collector 的事件 ID 完整性与无重复校验
   [x] PartitionLifecycleBenchmarkSupportTest.kt
@@ -827,7 +846,7 @@ include(
 
 Core 包含 `api`、`model`、`scope`、`stream`、`delivery`、`dispatch`、`subscription`、`error`、`util`、`internal` 十个源码层。已实现的源码契约包括强类型 Topic/schema、Envelope/Metadata/identity、Scope ancestry、分区 SharedFlow bus、Shared/State/Channel stream、投递策略配置、结构化 dispatch/error、托管订阅 Registry、EventValidation 与 cold Flow 扩展。
 
-这些内容只表示源码进入 main，不代表 API 已稳定、并发语义已完成验收或可供旧业务迁移。当前源文件数量和测试文件清单见第 7.1 节。
+这些内容只表示源码进入 main，不代表 API 已稳定、并发语义已完成验收或可供旧业务迁移。当前源文件数量和测试文件清单见第 7.1 节。InMemoryEventBus 还需对照 publisher lease 修订验证：每个匹配分区必须在当前 stream identity 仍有效时取得 scope-local publisher lease；releaseScope 必须等待该 scope 的 upstream 与 publisher lease 全部释放。
 
 ### 13.3 当前阻塞与构建证据
 
@@ -1485,3 +1504,17 @@ This review broadens the design to cover plausible application conditions and th
 ### 16.6 本轮文档修订范围与实现状态边界
 
 本轮重写了八份独立计划，补齐各模块 18 域责任、L1–L4、Flow 原语/策略、作用域、模块协作、源码候选树、测试/测量/诊断与验收。该提交只更新计划文档；不代表 Contracts/Android/Editor/Runtime/Testing/Diagnostics 已实现，也不改变父计划 P0–P12 的实施门槛。Core 与 Benchmark 的既有实现/验证状态仍以第 13 节 exact SHA 和 workflow evidence 为准。
+
+
+## 2026-12-14 benchmark source-map delta — Scope release
+
+The Benchmark module now includes:
+
+- `flow-event-benchmark/src/main/java/com/zerostudio/idea/flow/event/benchmark/ScopeReleaseEventBusBenchmark.java`
+- `flow-event-benchmark/src/main/kotlin/com/zerostudio/idea/flow/event/benchmark/ScopeReleaseBenchmarkSupport.kt`
+- `flow-event-benchmark/src/test/kotlin/com/zerostudio/idea/flow/event/benchmark/ScopeReleaseBenchmarkSupportTest.kt` — fixture topology, invocation-state and parameter validation.
+- `flow-event-benchmark/src/test/kotlin/com/zerostudio/idea/flow/event/benchmark/ScopeReleaseBenchmarkSupportStressTest.kt` — maximum 128-owner/16-key topology and repeated invocation reclamation.
+- `flow-event-benchmark/src/test/kotlin/com/zerostudio/idea/flow/event/benchmark/BenchmarkFixtureTestSupport.kt` — preserves the primary test/setup failure and attaches teardown failures as suppressed exceptions.
+
+
+This JMH SampleTime benchmark varies unrelated retained owners (1/8/32/128) and target-scope retained topic keys (1/4/16). It prepares state outside the measured invocation, measures only `releaseScope(targetScope)`, and verifies unrelated owner state remains unchanged. The manual JMH workflow must collect raw JSON and environment metadata before any performance conclusion. The benchmark has not yet been run.

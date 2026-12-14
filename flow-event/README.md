@@ -1,3 +1,23 @@
+## Current implementation status (2026-12-14)
+
+The continuing implementation line is PR [#636](https://github.com/msmt2018/ZeroStudio/pull/636), branch `fix/flow-event-core-compilation`; PR #631 has already merged into main. Core remains the active module. The current PR adds publisher lifecycle protection, owner-local partition/sequence indexes, deterministic regression/stress tests and a scope-release JMH benchmark. The current PR head has no recorded exact-head CI result yet, and JMH/heap-retention measurements have not been collected. P0 legacy EventBus exhaustive audit remains open; Contracts and the remaining production modules must not be treated as implemented.
+
+## Scope-owned lifecycle indexes (2026-12-14)
+
+The in-memory bus maintains per-`ScopeId` reverse indexes for live partitions and retained sequence keys. `activePartitionCount(scopeId)` and `retainedSequenceCount(scopeId)` provide owner-local lifecycle diagnostics. `releaseScope(scopeId)` reclaims only that owner's sequence keys instead of scanning unrelated scopes. The canonical stream and sequence maps remain authoritative; reverse-index mutation is serialized by the bus lock. The implementation and five regression/stress tests are on PR [#636](https://github.com/msmt2018/ZeroStudio/pull/636) and await exact-head CI. No performance improvement is claimed before JMH and heap-retention measurements.
+
+## Backpressure benchmark fixture
+
+The shutdown/cancellation lifecycle fixture uses a zero-extra-buffer rendezvous partition: a gated first handler blocks the next publisher without relying on a guessed buffer occupancy. The benchmark measures release, close and caller-cancellation transitions, and validates publisher lease cleanup. Fixture correctness tests repeat cancellation and close cycles; this is not a JMH measurement result.
+
+## Core error-boundary regression coverage (2026-12-14)
+
+Dedicated Core tests cover SubscriberFailure payload-free construction and cancellation classification, EventDeliveryException stable identity/cause preservation, and EventErrorHandler callback exception/cancellation propagation. These tests await exact-head CI.
+
+## Publisher lease regression coverage (2026-12-14)
+
+Five focused Core test classes have been added to the source map: shutdown while a suspending publisher owns a lease, live-partition scope-release refusal, explicit sequence reclamation, immediate `tryPublish` lease cleanup on acceptance, and lease cleanup on `BUFFER_FULL`. These sources await exact-head CI; their presence is not a passing test claim. JMH and GC/heap-retention acceptance remain separate gates.
+
 # ZeroStudio Flow Event
 
 Flow Event is the typed, in-process event infrastructure planned for ZeroStudio. It is built on
@@ -55,7 +75,13 @@ not an application runtime dependency. Testing and diagnostics remain separate p
 - The legacy `ScopeId` publisher/subscriber API remains exact-scope only. `ScopedEventBus` supports `EXACT` and `SELF_AND_DESCENDANTS` matching through the registered `EventScope` ancestry; each topic/scope/match-mode partition has an independent bounded SharedFlow and sequence.
 - Within one topic, a registered `ScopeId` must keep one stable scope type and parent identity. Conflicting event or subscription ancestry is rejected before dispatch callbacks run. Topology metadata is reference-counted and released with the final registration.
 - A partition exists only while it has active collectors and is removed after the last collector
-  leaves. Publishing with no active collectors does not allocate a partition.
+  leaves. Publishing with no active collectors does not allocate a partition. Registry dispatch
+  may retain an older immutable snapshot, so the bus validates current partition identity before
+  admitting a publisher lease.
+- In-flight publisher leases are tracked per subscription ScopeId. releaseScope(scopeId) refuses
+  sequence-state reclamation while that scope still has an upstream collection, publisher waiting
+  for the partition mutex/backpressure, or live partition. activePublisherCount(scopeId) exposes
+  that in-flight count for lifecycle diagnostics; it is not a delivery receipt.
 - Collectors in one partition share one bounded buffer. Backpressure is shared, not isolated per
   collector.
 - `SharedEventStream` is a reusable typed broadcast primitive with configurable replay and bounded
@@ -78,7 +104,9 @@ not an application runtime dependency. Testing and diagnostics remain separate p
   `SubscriptionHandle.start()` succeeds. `start()` returns false for an already-started,
   completed, or cancelled subscription; default/non-lazy subscriptions start according to their
   configured coroutine start policy and do not require an explicit call.
-- Event IDs are correlation identifiers, not secrets or authentication tokens. The current main tree contains conflicting duplicate `EventId` declarations with different `random()` implementations; consolidate them before treating identifier generation as a stable API.
+- Event IDs are opaque event-instance identifiers, not secrets or authentication tokens.
+  EventId, CorrelationId, CausationId and EventSequence are distinct identity types; sequence is
+  partition-local ordering metadata and must not be used as a domain revision.
 - `subscribeIn` gives each subscription a child `SupervisorJob`: an uncaught handler failure
   terminates that subscription, is reported to the inherited `CoroutineExceptionHandler`, and does
   not cancel the owner scope or sibling subscriptions. Direct `Flow.collect` calls retain normal
@@ -146,3 +174,8 @@ The complete design set is maintained as eight separate documents. These are des
 8. [Diagnostics — tracing, topology, redaction and leak detection](./modules/FLOW_EVENT_DIAGNOSTICS_MODULE_PLAN.md)
 
 The [development plan](./DEVELOPMENT_PLAN.md#15-八模块独立源码地图与开发计划索引2026-12-13) contains the 18-domain responsibility matrix, dependency rules, module collaboration flow, acceptance gates and criteria for considering an additional Gradle library. No ninth module or `flow-event-compat` is planned by default.
+
+
+## Scope release benchmark
+
+The Benchmark module contains `ScopeReleaseEventBusBenchmark`, a JMH SampleTime measurement of `releaseScope(targetScope)` with 1/8/32/128 unrelated retained scopes and 1/4/16 target sequence keys. Fixture creation is excluded from the measured method. Raw JMH output is still required; the source addition is not evidence of a performance gain.

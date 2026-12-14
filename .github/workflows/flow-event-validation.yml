@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - "feat/flow-event-*"
+      - "fix/flow-event-*"
     paths:
       - "flow-event/**"
       - "settings.gradle.kts"

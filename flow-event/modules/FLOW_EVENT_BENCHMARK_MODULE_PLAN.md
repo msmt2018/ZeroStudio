@@ -46,16 +46,23 @@ flow-event-benchmark/
 │   ├── BackpressureLifecycleBenchmark.java
 │   ├── MultiPartitionConcurrentPublishEventBusBenchmark.java
 │   ├── PartitionLifecycleEventBusBenchmark.java
-│   └── ManagedSubscriptionLifecycleBenchmark.java
+│   ├── ManagedSubscriptionLifecycleBenchmark.java
+│   └── ScopeReleaseEventBusBenchmark.java
 ├── src/main/kotlin/com/zerostudio/idea/flow/event/benchmark/
 │   ├── InMemoryEventBusBenchmarkSupport.kt
 │   ├── ScopedPartitionEventBusBenchmarkSupport.kt
 │   ├── BackpressureLifecycleBenchmarkSupport.kt
 │   ├── MultiPartitionConcurrentPublishBenchmarkSupport.kt
 │   ├── PartitionLifecycleBenchmarkSupport.kt
-│   └── ManagedSubscriptionLifecycleBenchmarkSupport.kt
+│   ├── ManagedSubscriptionLifecycleBenchmarkSupport.kt
+│   └── ScopeReleaseBenchmarkSupport.kt
 ├── src/test/kotlin/com/zerostudio/idea/flow/event/benchmark/
 │   ├── BackpressureLifecycleBenchmarkSupportTest.kt
+│   ├── BackpressureLifecycleBenchmarkSupportStressTest.kt
+│   ├── ScopeReleaseBenchmarkSupportTest.kt
+│   ├── ScopeReleaseBenchmarkSupportStressTest.kt
+│   ├── BenchmarkFixtureTestSupport.kt
+│   ├── BenchmarkFixtureTestSupportTest.kt
 │   ├── MultiPartitionConcurrentPublishBenchmarkSupportTest.kt
 │   ├── PartitionLifecycleBenchmarkSupportTest.kt
 │   └── ManagedSubscriptionLifecycleBenchmarkSupportTest.kt
@@ -87,3 +94,69 @@ src/androidTest/.../
 ## 5. Gradle/CI 与验收
 
 JMH plugin/version 从 Version Catalog 管理；普通 push 做 compile + fixture tests；完整性能 matrix 通过 workflow_dispatch/专用 runner 执行并上传 JSON 与环境元数据。AndroidX Benchmark/Macrobenchmark 单独在明确设备、OS、build variant 下运行。验收需要原始数据、环境元数据、正确性 receipt、baseline 对比和结果解释。没有结果标记“待测”。
+
+
+## 6. Backpressure lifecycle fixture correction (2026-12-14)
+
+- `BackpressureLifecycleBenchmarkSupport.kt` uses `BufferPolicy.Rendezvous` and a gated first handler. Setup calls non-suspending `tryPublish` until the bus reports `BUFFER_FULL`, then starts the suspending publisher. The fixture discovers the actual SharedFlow/channelFlow in-flight capacity rather than assuming a fixed event count; no fixed sleeps or scheduler-time polling are used.
+- `BackpressureLifecycleBenchmark.java` documents the zero-extra-buffer scenario and retains invocation-scoped fresh fixtures.
+- `BackpressureLifecycleBenchmarkSupportTest.kt` wraps setup inside try/finally so teardown is attempted even when setup fails.
+- `BackpressureLifecycleBenchmarkSupportStressTest.kt` repeats cancellation and close teardown 12 times each.
+- Core `InMemoryEventBusCallerCancellationCloseRaceTest.kt` verifies caller cancellation is not translated into CLOSED when bus close follows the cancellation request.
+
+The revised fixture and tests await exact-head CI. JMH remains unexecuted; this correction establishes deterministic scenario setup, not a performance result.
+
+
+## 7. Rendezvous backpressure fixture correction (2026-12-14)
+
+The lifecycle fixture uses `BufferPolicy.Rendezvous` and a gated first handler. It uses `tryPublish` to fill all immediately available in-flight capacity until `BUFFER_FULL`, then verifies the next suspending publisher owns the partition mutex and scope lease. This avoids assuming a particular number of SharedFlow/channelFlow in-flight slots. Stress tests repeat cancellation, close and release cycles 12 times each. The fixture correction awaits exact-head CI and does not constitute a JMH result.
+
+
+## Scope-local sequence reclamation benchmark (2026-12-14, PR #636)
+
+Production benchmark sources:
+
+- `src/main/java/com/zerostudio/idea/flow/event/benchmark/ScopeReleaseEventBusBenchmark.java`
+- `src/main/kotlin/com/zerostudio/idea/flow/event/benchmark/ScopeReleaseBenchmarkSupport.kt`
+
+The JMH SampleTime benchmark measures only `releaseScope(targetScope)`. Trial setup creates 1/8/32/128 unrelated background scopes, each retaining one sequence key. Invocation setup prepares 1/4/16 retained keys for the target scope outside the measured method. Invocation teardown checks that target keys are gone and unrelated owner keys remain unchanged. This measures the reverse-index reclamation path independently from SharedFlow delivery and coroutine setup.
+
+The benchmark source is not a performance result. It must be run through the manual 1/4/8-worker JMH workflow, and the raw JSON plus environment metadata must be retained before evaluating latency distributions or claiming an improvement.
+
+
+## Scope-release fixture validation and compile correction (2026-12-14, PR #636)
+
+The first exact-head verification of the benchmark source failed during Kotlin compilation because Kotlin value classes cannot be declared with `lateinit`. `ScopeReleaseBenchmarkSupport` now stores the target ScopeId's canonical string and exposes a checked computed ScopeId. The fixture also enforces one prepared/unreleased target per JMH invocation, rejects duplicate release, closes its bus on partial setup failure, and guarantees bus close during teardown even when fixture invariants fail.
+
+Added `src/test/kotlin/com/zerostudio/idea/flow/event/benchmark/ScopeReleaseBenchmarkSupportTest.kt` to verify representative owner/key topologies, invocation-state transitions, duplicate preparation/release rejection, and invalid parameter rejection.
+
+The corrected exact-head workflow is pending. The benchmark source and fixture tests are not evidence of measured performance; raw JMH JSON and environment metadata remain required.
+
+
+## 2026-12-14 fixture quiescence and scope-reclamation regression coverage
+
+- `BackpressureLifecycleBenchmarkSupport.kt` gates the first downstream handler, repeatedly uses non-suspending `tryPublish` to fill whatever capacity is immediately available across SharedFlow and the `channelFlow` hand-off, and stops only at the explicit `BUFFER_FULL` result. The next suspending publisher is then the measured operation. The fixture does not hard-code the number of admitted setup events; the receipt assertion includes every admitted ID and the blocked event.
+- `BackpressureLifecycleBenchmarkSupportStressTest.kt` repeats release, close and caller-cancellation teardown cycles; each fixture must return the scope publisher lease count to zero.
+- `ScopeReleaseBenchmarkSupport.kt` now waits for upstream collection, live partition and publisher lease counts to reach zero before considering a scope quiescent. Partition eviction occurs immediately before the upstream counter decrement, so partition count alone is not a sufficient teardown barrier.
+- `ScopeReleaseBenchmarkSupportTest.kt` verifies repeated target-scope reclamation; `ScopeReleaseBenchmarkSupportStressTest.kt` covers the maximum supported background topology (128 owners × 16 target keys) and repeated invocation scopes.
+- The previous exact-head run failed four benchmark fixture tests. The failure summary did not expose assertion messages; this change addresses the observed setup/teardown boundary without claiming that the diagnosis is proven. All added tests remain pending a new exact-head CI run.
+
+- `BenchmarkFixtureTestSupport.kt` is the shared test-only lifecycle wrapper; it preserves setup/operation exceptions and adds teardown exceptions as suppressed failures instead of masking the primary cause.
+
+
+## 8. Exact-head compile defect correction and fixture harness tests (2026-12-14)
+
+- Push #848 / PR #849 exact-head verification failed during Kotlin compilation because `SECOND_EVENT_ID` was declared twice in `BackpressureLifecycleBenchmarkSupport.kt`. The duplicate declaration is removed; the fixture KDoc and Java JMH entry documentation now describe the observed saturation probe rather than a fixed in-flight event count.
+- `BenchmarkFixtureTestSupportTest.kt` verifies setup-failure cleanup, preservation of the primary operation exception, propagation of teardown-only failure, and avoidance of self-suppression.
+- `BackpressureLifecycleBenchmarkSupportTest.kt` adds idempotent teardown coverage after a cancellation transition; the stress test repeats fixture startup/teardown to detect publisher lease leaks.
+- Exact-head CI remains the acceptance gate. These are compile/test source corrections, not JMH measurement results.
+
+
+## 8. Exact-head fixture failure analysis and correction (2026-12-14, PR #636)
+
+Exact-head Flow Event Modules Verification run #864 (49155936009, head bd9857ca7458e050803fb7466733063848340904) completed with 24 tests and 10 failures. The concrete stack traces established two independent fixture defects:
+
+- Backpressure setup gated only the callback for the first event. Once a later event was accepted, its callback could complete and release the rendezvous hand-off before the measured publisher started. A previous BUFFER_FULL result was therefore not a stable saturation guarantee. The fixture now gates every downstream callback, fills capacity only while the consumer remains held, starts the suspending publisher, and verifies both that its result is incomplete and that exactly one scope publisher lease is held. The contention probe still verifies PUBLISH_IN_PROGRESS.
+- Scope sequence preparation used Flow.first(). Its immediate upstream cancellation could race the publish path's post-emission sequence counter/index update. The fixture now uses a collecting subscriber, receives the expected event, releases the collector, awaits the publisher result, then cancels and joins the collector before checking quiescence and retained-key counts.
+
+Regression coverage was strengthened in BackpressureLifecycleBenchmarkSupportTest.kt, BackpressureLifecycleBenchmarkSupportStressTest.kt, ScopeReleaseBenchmarkSupportTest.kt, and ScopeReleaseBenchmarkSupportStressTest.kt. The production benchmark support files are fixtures, not application runtime APIs. These changes do not alter Core delivery semantics or constitute JMH performance results. Await exact-head CI before treating the fixtures as verified; the JMH 1/4/8-worker matrix, raw JSON/environment metadata, and long-duration heap-retention measurements remain mandatory.

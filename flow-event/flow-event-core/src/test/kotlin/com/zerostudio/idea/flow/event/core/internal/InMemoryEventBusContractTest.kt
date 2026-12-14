@@ -227,12 +227,14 @@ class InMemoryEventBusContractTest {
       blockedResult.complete(bus.publish(topic, Signal(value), metadata(scope)))
     }
     assertTrue("The publisher must be suspended by the full partition buffer", blockedPublisher.isActive)
+    assertEquals(1, bus.activePublisherCount(scope))
 
     bus.close()
     assertEquals(
       DeliveryResult.Rejected(RejectionReason.CLOSED),
       withTimeout(2_000) { blockedResult.await() },
     )
+    assertEquals(0, bus.activePublisherCount(scope))
     withTimeout(2_000) {
       while (bus.activeUpstreamCount != 0) yield()
     }

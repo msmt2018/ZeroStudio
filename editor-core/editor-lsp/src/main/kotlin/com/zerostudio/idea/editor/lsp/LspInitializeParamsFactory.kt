@@ -7,7 +7,7 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
-import kotlinx.serialization.json.content
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.longOrNull
 import org.eclipse.lsp4j.ClientCapabilities
@@ -40,11 +40,11 @@ object LspInitializeParamsFactory {
     is JsonObject -> entries.associate { (key, value) -> key to value.toPlainValue() }
     is JsonArray -> map { it.toPlainValue() }
     is JsonPrimitive -> when {
-      isString -> content
+      isString -> contentOrNull ?: toString()
       booleanOrNull != null -> booleanOrNull!!
       longOrNull != null -> longOrNull!!
       doubleOrNull != null -> doubleOrNull!!
-      else -> content
+      else -> contentOrNull ?: toString()
     }
   }
 }
