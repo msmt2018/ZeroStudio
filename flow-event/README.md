@@ -220,3 +220,6 @@ Editor language, search, history, save, formatting and file contracts are now re
 
 
 All Editor event families now share generic typed scoped publisher/subscriber adapters over Core. Document content facts route through Document scope; cursor, selection, viewport and render facts route through EditorInstance scope. Managed subscriptions reuse Core SubscriptionHandle semantics; no second event bus is created.
+
+
+Editor code-intelligence and structure topics now cover completion, hover, definition, references, code actions, folding, symbol outline, breadcrumbs and navigation history. Async outcomes are request/revision-tagged; applied code actions carry their committed transaction identity. Runtime retains ownership of pending request Jobs and cancellation.
