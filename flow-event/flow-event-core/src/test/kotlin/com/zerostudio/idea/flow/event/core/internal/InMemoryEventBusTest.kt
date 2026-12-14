@@ -11,6 +11,7 @@ import com.zerostudio.idea.flow.event.core.model.EventMetadata
 import com.zerostudio.idea.flow.event.core.model.ScopeId
 import com.zerostudio.idea.flow.event.core.subscription.subscribeIn
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlin.coroutines.EmptyCoroutineContext
@@ -499,31 +500,90 @@ class InMemoryEventBusTest {
     val bus = InMemoryEventBus(BufferPolicy(capacity = 1))
     val topic = EventTopic.of<Signal>("test.close-unblocks-publisher")
     val scope = ScopeId("workspace:close-unblocks-publisher")
-    val received = CompletableDeferred<Unit>()
+    val handlerEntered = CompletableDeferred<Unit>()
+    val releaseHandler = CompletableDeferred<Unit>()
     val collector = launch {
       bus.events(topic, scope).collect {
-        received.complete(Unit)
-        awaitCancellation()
+        handlerEntered.complete(Unit)
+        releaseHandler.await()
       }
     }
     awaitSubscribers(bus, topic, scope)
-
     bus.publish(topic, Signal(1), metadata(scope))
-    received.await()
-    bus.publish(topic, Signal(2), metadata(scope))
-    assertTrue(bus.publish(topic, Signal(3), metadata(scope)) is DeliveryResult.Accepted)
+    handlerEntered.await()
 
-    val blockedPublisher = async { bus.publish(topic, Signal(4), metadata(scope)) }
-    yield()
-    assertTrue(blockedPublisher.isActive)
+    var value = 2
+    var acceptedCount = 0
+    while (true) {
+      val result = bus.tryPublish(topic, Signal(value++), metadata(scope))
+      if (result == DeliveryResult.Rejected(RejectionReason.BUFFER_FULL)) break
+      assertTrue("Expected bounded partition admission, got $result", result is DeliveryResult.Accepted)
+      assertTrue("Unexpectedly large in-flight buffer", ++acceptedCount <= 4)
+    }
+
+    val blockedPublisher = async(start = CoroutineStart.UNDISPATCHED) {
+      bus.publish(topic, Signal(value), metadata(scope))
+    }
+    assertTrue("The publisher must be suspended by the full partition buffer", blockedPublisher.isActive)
 
     bus.close()
-
     assertEquals(
       DeliveryResult.Rejected(RejectionReason.CLOSED),
       withTimeout(2_000) { blockedPublisher.await() },
     )
+    withTimeout(2_000) {
+      while (bus.activeUpstreamCount != 0) yield()
+    }
+    assertTrue("Bus close must not cancel the caller-owned handler", collector.isActive)
+
+    releaseHandler.complete(Unit)
     withTimeout(2_000) { collector.join() }
+    assertTrue("The caller-owned collection must complete normally", !collector.isCancelled)
+    assertEquals(0, bus.activePartitionCount)
+  }
+
+  @Test
+  fun cancellingBlockedPublisherCancelsEmitterAndReleasesPartitionMutex() = runBlocking {
+    val bus = InMemoryEventBus(BufferPolicy(capacity = 1))
+    val topic = EventTopic.of<Signal>("test.cancel-blocked-publisher")
+    val scope = ScopeId("workspace:cancel-blocked-publisher")
+    val handlerEntered = CompletableDeferred<Unit>()
+    val releaseHandler = CompletableDeferred<Unit>()
+    val collector = launch {
+      bus.events(topic, scope).collect {
+        handlerEntered.complete(Unit)
+        releaseHandler.await()
+      }
+    }
+    awaitSubscribers(bus, topic, scope)
+    bus.publish(topic, Signal(1), metadata(scope))
+    handlerEntered.await()
+
+    var value = 2
+    while (true) {
+      val result = bus.tryPublish(topic, Signal(value++), metadata(scope))
+      if (result == DeliveryResult.Rejected(RejectionReason.BUFFER_FULL)) break
+      assertTrue("Expected bounded partition admission, got $result", result is DeliveryResult.Accepted)
+    }
+
+    val blockedPublisher = launch(start = CoroutineStart.UNDISPATCHED) {
+      bus.publish(topic, Signal(value), metadata(scope))
+    }
+    assertTrue("The publisher must be suspended by the full partition buffer", blockedPublisher.isActive)
+
+    blockedPublisher.cancelAndJoin()
+    assertTrue("The publisher cancellation must remain observable", blockedPublisher.isCancelled)
+    assertEquals(0, bus.activePublisherCount(scope))
+    assertEquals(
+      "Cancelling a publisher must release the partition admission mutex",
+      DeliveryResult.Rejected(RejectionReason.BUFFER_FULL),
+      bus.tryPublish(topic, Signal(value + 2), metadata(scope)),
+    )
+
+    bus.close()
+    releaseHandler.complete(Unit)
+    withTimeout(2_000) { collector.join() }
+    assertFalse("The collector owner Job must not be cancelled by bus close", collector.isCancelled)
   }
 
   private suspend fun awaitSubscribers(

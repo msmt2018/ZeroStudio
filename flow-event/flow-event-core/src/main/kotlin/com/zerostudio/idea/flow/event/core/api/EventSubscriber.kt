@@ -12,6 +12,10 @@ public interface EventSubscriber {
    * Every active collector in the same topic/scope receives the same broadcast. Collectors in
    * different scopes are isolated. The stream uses one shared bounded buffer, not a private
    * queue per collector.
+   *
+   * Compose this flow with other cold flows before collecting when one lifecycle handle should
+   * own the combined subscription. The managed Flow subscription preserves the composed flow's
+   * ordering, backpressure, and cancellation behavior.
    */
   public fun <T : Event> events(
     topic: EventTopic<T>,

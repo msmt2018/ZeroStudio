@@ -13,12 +13,15 @@ import com.zerostudio.idea.flow.event.core.scope.EventScopeType
 import com.zerostudio.idea.flow.event.core.subscription.SubscriptionOptions
 import com.zerostudio.idea.flow.event.core.subscription.subscribeIn
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -208,6 +211,221 @@ class ScopedEventBusTest {
     releaseSlow.complete(Unit)
     slow.cancelAndJoin()
     fast.cancelAndJoin()
+    ownerJob.cancelAndJoin()
+    awaitPartitions(bus, 0)
+    bus.close()
+  }
+
+
+  @Test
+  fun closeDuringSuspendedScopedFanOutReportsAcceptedAndClosedPartitions() = runBlocking {
+    val bus = InMemoryEventBus(BufferPolicy(capacity = 1))
+    val topic = EventTopic.of<Signal>("scoped.delivery.close-partial")
+    val workspace = scope("workspace-close-partial", EventScopeType.WORKSPACE)
+    val project = scope("project-close-partial", EventScopeType.PROJECT, workspace)
+    val ownerJob = SupervisorJob(coroutineContext[kotlinx.coroutines.Job])
+    val ownerScope = CoroutineScope(coroutineContext + ownerJob)
+    val slowStarted = CompletableDeferred<Unit>()
+    val releaseSlow = CompletableDeferred<Unit>()
+    val fastReceived = Channel<Int>(capacity = 8)
+
+    val slow = bus.subscribeIn(
+      topic = topic,
+      subscriptionScope = workspace,
+      mode = EventScopeMatcher.Mode.SELF_AND_DESCENDANTS,
+      ownerScope = ownerScope,
+      options = SubscriptionOptions(),
+    ) { envelope ->
+      if (envelope.payload.value == 1) {
+        slowStarted.complete(Unit)
+        releaseSlow.await()
+      }
+    }
+    val fast = bus.subscribeIn(
+      topic = topic,
+      subscriptionScope = project,
+      ownerScope = ownerScope,
+    ) { envelope ->
+      fastReceived.send(envelope.payload.value)
+    }
+    awaitSubscribers(
+      bus, topic,
+      workspace to EventScopeMatcher.Mode.SELF_AND_DESCENDANTS,
+      project to EventScopeMatcher.Mode.EXACT,
+    )
+
+    assertEquals(
+      ScopedDeliveryResult.Accepted(2),
+      bus.publishScoped(topic, Signal(1), project, metadata(project.id)),
+    )
+    slowStarted.await()
+    assertEquals(1, withTimeout(2_000) { fastReceived.receive() })
+
+    var nextValue = 2
+    var saturated = false
+    repeat(8) {
+      if (!saturated) {
+        val result = bus.tryPublishScoped(topic, Signal(nextValue), project, metadata(project.id))
+        assertTrue(
+          "Unexpected scoped admission result while filling the slow partition: $result",
+          result == ScopedDeliveryResult.Accepted(2) ||
+            result == ScopedDeliveryResult.PartiallyAccepted(
+              acceptedSubscriberCount = 1,
+              rejectedPartitionCount = 1,
+              rejectionReason = RejectionReason.BUFFER_FULL,
+            ),
+        )
+        assertEquals(nextValue, withTimeout(2_000) { fastReceived.receive() })
+        saturated = result is ScopedDeliveryResult.PartiallyAccepted
+        nextValue++
+      }
+    }
+    assertTrue("The slow partition must reach its bounded capacity", saturated)
+
+    val blockedResult = CompletableDeferred<ScopedDeliveryResult>()
+    val blockedPublisher = launch(start = CoroutineStart.UNDISPATCHED) {
+      blockedResult.complete(
+        bus.publishScoped(topic, Signal(nextValue), project, metadata(project.id)),
+      )
+    }
+    assertEquals(nextValue, withTimeout(2_000) { fastReceived.receive() })
+    assertTrue("The publisher must now be suspended on the slow partition", blockedPublisher.isActive)
+
+    bus.close()
+    assertEquals(
+      ScopedDeliveryResult.PartiallyAccepted(
+        acceptedSubscriberCount = 1,
+        rejectedPartitionCount = 1,
+        rejectionReason = RejectionReason.CLOSED,
+      ),
+      withTimeout(2_000) { blockedResult.await() },
+    )
+
+    releaseSlow.complete(Unit)
+    slow.cancelAndJoin()
+    fast.cancelAndJoin()
+    ownerJob.cancelAndJoin()
+  }
+
+  @Test
+  fun concurrentCloseCallsReleaseEveryScopedPartitionIdempotently() = runBlocking {
+    val bus = InMemoryEventBus()
+    val topic = EventTopic.of<Signal>("scoped.lifecycle.concurrent-close")
+    val workspace = scope("workspace-concurrent-close", EventScopeType.WORKSPACE)
+    val firstProject = scope("project-concurrent-close-a", EventScopeType.PROJECT, workspace)
+    val secondProject = scope("project-concurrent-close-b", EventScopeType.PROJECT, workspace)
+    val ownerJob = SupervisorJob(coroutineContext[kotlinx.coroutines.Job])
+    val ownerScope = CoroutineScope(coroutineContext + ownerJob)
+
+    val collectors = listOf(
+      ownerScope.launch {
+        bus.eventsScoped(topic, workspace, EventScopeMatcher.Mode.SELF_AND_DESCENDANTS).collect { }
+      },
+      ownerScope.launch {
+        bus.eventsScoped(topic, firstProject, EventScopeMatcher.Mode.EXACT).collect { }
+      },
+      ownerScope.launch {
+        bus.eventsScoped(topic, secondProject, EventScopeMatcher.Mode.EXACT).collect { }
+      },
+    )
+    awaitSubscribers(
+      bus,
+      topic,
+      workspace to EventScopeMatcher.Mode.SELF_AND_DESCENDANTS,
+      firstProject to EventScopeMatcher.Mode.EXACT,
+      secondProject to EventScopeMatcher.Mode.EXACT,
+    )
+    assertEquals(3, bus.activePartitionCount)
+    assertEquals(3, bus.activeUpstreamCount)
+
+    // close() is a public, thread-safe lifecycle boundary. Concurrent callers must all observe
+    // the same terminal state while every registered upstream is released exactly once.
+    val closeCalls = List(8) {
+      async(Dispatchers.Default) { bus.close() }
+    }
+    closeCalls.forEach { it.await() }
+    collectors.forEach { withTimeout(2_000) { it.join() } }
+
+    assertEquals(0, bus.activeUpstreamCount)
+    assertEquals(0, bus.activePartitionCount)
+    assertTrue("Closing the bus must not cancel the subscription owner", ownerJob.isActive)
+    assertEquals(
+      ScopedDeliveryResult.Rejected(RejectionReason.CLOSED),
+      bus.tryPublishScoped(topic, Signal(1), firstProject, metadata(firstProject.id)),
+    )
+    assertEquals(
+      ScopedDeliveryResult.Rejected(RejectionReason.CLOSED),
+      bus.publishScoped(topic, Signal(2), secondProject, metadata(secondProject.id)),
+    )
+
+    // Repeated close remains harmless after all upstream collections have completed.
+    bus.close()
+    ownerJob.cancelAndJoin()
+  }
+
+  @Test
+  fun concurrentPublishersDeliverEveryEventToEveryMatchingPartition() = runBlocking {
+    val bus = InMemoryEventBus(BufferPolicy(capacity = 1_024))
+    val topic = EventTopic.of<Signal>("scoped.delivery.concurrent-publishers")
+    val workspace = scope("workspace-concurrent-publishers", EventScopeType.WORKSPACE)
+    val project = scope("project-concurrent-publishers", EventScopeType.PROJECT, workspace)
+    val ownerJob = SupervisorJob(coroutineContext[kotlinx.coroutines.Job])
+    val ownerScope = CoroutineScope(coroutineContext + ownerJob)
+    val workspaceReceived = Channel<Int>(Channel.UNLIMITED)
+    val projectReceived = Channel<Int>(Channel.UNLIMITED)
+
+    val workspaceCollector = ownerScope.launch {
+      bus.eventsScoped(
+        topic,
+        workspace,
+        EventScopeMatcher.Mode.SELF_AND_DESCENDANTS,
+      ).collect { workspaceReceived.send(it.payload.value) }
+    }
+    val projectCollector = ownerScope.launch {
+      bus.eventsScoped(topic, project, EventScopeMatcher.Mode.EXACT)
+        .collect { projectReceived.send(it.payload.value) }
+    }
+    awaitSubscribers(
+      bus,
+      topic,
+      workspace to EventScopeMatcher.Mode.SELF_AND_DESCENDANTS,
+      project to EventScopeMatcher.Mode.EXACT,
+    )
+
+    val producerCount = 4
+    val eventsPerProducer = 250
+    val expected = (0 until producerCount).flatMap { producer ->
+      (0 until eventsPerProducer).map { sequence -> producer * eventsPerProducer + sequence }
+    }.toSet()
+
+    val producers = List(producerCount) { producer ->
+      launch(Dispatchers.Default) {
+        repeat(eventsPerProducer) { sequence ->
+          val result = bus.publishScoped(
+            topic,
+            Signal(producer * eventsPerProducer + sequence),
+            project,
+            metadata(project.id),
+          )
+          assertEquals(ScopedDeliveryResult.Accepted(2), result)
+        }
+      }
+    }
+    producers.forEach { it.join() }
+
+    val workspaceValues = List(expected.size) {
+      withTimeout(5_000) { workspaceReceived.receive() }
+    }
+    val projectValues = List(expected.size) {
+      withTimeout(5_000) { projectReceived.receive() }
+    }
+    assertEquals(expected, workspaceValues.toSet())
+    assertEquals(expected, projectValues.toSet())
+    assertEquals(expected.size, workspaceValues.distinct().size)
+    assertEquals(expected.size, projectValues.distinct().size)
+
+    workspaceCollector.cancelAndJoin()
+    projectCollector.cancelAndJoin()
     ownerJob.cancelAndJoin()
     awaitPartitions(bus, 0)
     bus.close()

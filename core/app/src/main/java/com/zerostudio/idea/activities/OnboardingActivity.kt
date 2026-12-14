@@ -45,6 +45,7 @@ import com.zerostudio.idea.utils.*
 import com.zerostudio.idea.terminal.shared.android.PackageUtils
 import com.zerostudio.idea.terminal.shared.markdown.MarkdownUtils
 import com.zerostudio.idea.terminal.shared.termux.TermuxConstants
+import dagger.hilt.android.AndroidEntryPoint
 
 /**
  * 引导页与环境初始化 Activity
@@ -52,6 +53,7 @@ import com.zerostudio.idea.terminal.shared.termux.TermuxConstants
  * @author Akash Yadav
  * @author android_zero
  */
+@AndroidEntryPoint
 class OnboardingActivity : AppIntro2() {
 
   companion object {

@@ -6,7 +6,6 @@ pluginManagement {
   includeBuild("composite-builds/build-logic") { name = "build-logic" }
 
   repositories {
-    google()
     maven("https://maven-central.storage-download.googleapis.com/maven2/")
     gradlePluginPortal()
     mavenCentral()
@@ -25,6 +24,7 @@ pluginManagement {
     maven("https://repo.itextsupport.com/android")
     maven(url = "https://repo.gradle.org/gradle/libs-releases/")
     maven { url = uri("${rootProject.projectDir}/gradle/libs") }
+    google()
   }
 
   resolutionStrategy {
@@ -174,7 +174,6 @@ include(
     ":core:chatai:workspace",
     ":core:chatai:material3",
     
-
     ":editor-core:document-engine",
     ":editor-core:document-io",
     ":editor-core:document-paging",
@@ -190,12 +189,15 @@ include(
     ":editor:lexers",
     ":editor:ide-language",
     
-
     ":event:eventbus",
     ":event:eventbus-android",
     ":event:eventbus-events",
-    ":flow-event:flow-event-android",
     ":flow-event:flow-event-core",
+    ":flow-event:flow-event-contracts",
+    ":flow-event:flow-event-android",
+    ":flow-event:flow-event-benchmark",
+    ":flow-event:flow-event-editor",
+    ":flow-event:flow-event-runtime",
 
     ":java:javac-services",
     ":logging:idestats",

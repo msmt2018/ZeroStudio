@@ -374,6 +374,7 @@ The first production renderer slice is implemented on main:
 - `EditorTextRenderer` delegates glyph layout to Compose `TextMeasurer`; `EditorSurfaceRenderer` composes background, selection, gutter and text layers.
 - `EditorGutterRenderer` draws line numbers and breakpoint/execution/diagnostic/warning/bookmark markers.
 - `EditorDrawScheduler` coalesces concurrent dirty-region invalidations, bounds queued regions, escalates overflow to full-frame invalidation and supports cancellation/generation fencing.
+- Dispatch-failure race hardening: when a frame-request callback fails while a newer invalidation is coalesced, the scheduler retries the newest generation outside its lock. If no newer request exists or retry also fails, it clears only the scheduled flag, propagates the failure and retains dirty state so a later invalidation can request another frame. A deterministic concurrency regression test covers this handoff.
 - `editor-presentation` declares Compose UI BOM/UI and JUnit. No new Gradle module was introduced.
 
 #### 15.4.2 Selection, caret and decoration renderers
@@ -420,6 +421,18 @@ The fifth renderer slice adds bounded reuse of Compose paragraph measurements:
 - Measurement runs outside the cache monitor, then uses a second lookup before insertion to avoid serializing Compose work. Explicit clear and hit/miss/eviction statistics are available.
 - JVM tests cover capacity, clear lifecycle and metric geometry validation. Android instrumentation source now measures line-box metrics through the Compose paragraph backend and verifies cache hits, density/layout-direction key isolation and LRU eviction. Execution evidence remains pending.
 - Status: SOURCE / TEST SOURCE / INSTRUMENTATION SOURCE; exact-head build and Android instrumentation execution pending.
+
+#### 15.4.6 Bounded document-to-frame assembly and native Compose surfaces
+
+The sixth renderer slice closes the missing bridge between the versioned layout output and the Compose paint surface:
+
+- `rendering/EditorDrawFrameAssembler.kt` accepts one immutable `DocumentSnapshot` and one `EditorLayoutSnapshot`; snapshot/layout/overlay versions must match exactly. The caller retains snapshot ownership and the assembler never closes it.
+- The assembler performs at most one `readBounded` call for each visible visual-line range, not one read per style/BiDi run. Each line window is capped at 64 KiB and aggregate frame source reads at 4 MiB. Completely offscreen overscan rows are skipped before reading.
+- A compact scalar-boundary index maps canonical UTF-8 byte offsets to UTF-16 substring indices. A run boundary inside a UTF-8 scalar, an unpaired surrogate, mismatched provider range, incomplete read, stale revision or budget overflow fails the frame rather than painting truncated or revision-mixed text. `EditorLayoutSnapshot` now carries its originating `DocumentId`; `TextLayoutEngine` binds both normal and empty snapshots to the source document and fences an engine instance to one document. The assembler rejects layout or overlay data from another document even when the numeric `DocumentVersion` happens to match, and the resulting `EditorDrawFrame` retains the document identity.
+- `EditorDrawFrameStyle` owns viewport/gutter/default paint metrics; `EditorTextStyleResolver` maps layout style IDs to immutable syntax/semantic paint styles. `EditorDrawFrameOverlay` defensively snapshots already-resolved geometry and requires the exact layout revision. Byte-to-pixel mapping remains in layout/viewport/decorations, not the renderer.
+- `rendering/EditorRenderSurface.kt` exposes a native Compose Canvas surface for the main editor and a separate optional minimap surface. It remembers Compose TextMeasurer and renderer instances, clears bounded renderer caches on disposal, and performs no snapshot reads, parsing, coordinate conversion or state mutation during drawing. Accessibility semantics and hit testing remain host/input responsibilities.
+- JVM tests cover one-read-per-line behavior, supplementary Unicode scalar slicing, style resolution, stale snapshot rejection, same-version cross-document layout/overlay rejection, incomplete provider reads, scalar-interior range rejection and per-line read budget. Android instrumentation source captures the real Compose Canvas and verifies document/gutter layer colors.
+- Status: SOURCE / TEST SOURCE / INSTRUMENTATION SOURCE. Exact-head build/unit-test, Android instrumentation execution, device frame-time/allocation profiling and 100 MiB scroll/typing measurements remain separate acceptance gates.
 
 #### 15.4.8 Tab stops, soft wrapping and bounded long-line windows
 
@@ -475,6 +488,34 @@ GlyphRunShaper/BidiResolver now have production SOURCE and Android instrumentati
 - Inline completion, inlay hints, Code Lens/Code Vision, parameter hints, fold placeholder/collapsed text.
 - Minimap bounded by sampled summary/viewport; never whole-file layout.
 - Native Compose draw/input is final target; Sora AndroidView is transitional.
+
+#### 15.4.9 Frame publication ordering gate (PR #633; pending merge)
+
+- `rendering/EditorDrawFrameGenerationGate.kt` adds a production presentation-boundary guard for duplicate or out-of-order draw frame publication. It accepts the first generation, then only strictly increasing `EditorDrawFrame.generation` values; reset is explicit when an editor session is detached or replaced.
+- The gate is synchronized and retains only one nullable Long. It does not retain frames, snapshots, text payloads or Compose state, and it does not compare `DocumentVersion` values. Document revision ordering remains the document model's responsibility; frame generation also covers layout/configuration-only updates.
+- The host frame producer must assign monotonically increasing generations within an attached session. Existing frame generation defaults remain source-compatible; callers that leave the default unchanged will naturally be rejected after the first publication, so production host wiring must assign generations.
+- JVM test source: `rendering/EditorDrawFrameGenerationGateTest.kt` covers first/increasing generations, duplicate/stale rejection, reset and concurrent duplicate publication. The test is committed; exact-head test execution remains pending and is not inferred from source presence.
+
+#### 15.4.10 Version-pinned layout-to-draw-frame assembly (PR #633; pending merge)
+
+- `rendering/EditorDrawFrameAssembler.kt` adds the production bridge from `EditorLayoutSnapshot` to the immutable `EditorDrawFrame` consumed by `EditorSurfaceRenderer`. It requires an exact document identity and document-version match (the public layout contract now carries an optional document identity for compatibility; `TextLayoutEngine` always populates it, while the assembler rejects unbound/foreign layouts) and validates the layout's canonical UTF-8 byte range against the supplied immutable `DocumentSnapshot` before reading any paint text.
+- Glyph payload is fetched one measured `TextRunLayout.range` at a time through `DocumentSnapshot.readBounded`; the returned range must be complete/exact and decoded UTF-16 length must match the snapshot coordinate bridge. Scalar-safe UTF-16 endpoints must belong to the row's logical line, and each glyph byte range must also be contained in that exact visual row's document range. Per-run 16 Ki UTF-16 and aggregate 2 Mi UTF-16 / 64 Ki run-count budgets are enforced before publication; no document-wide String, second buffer, Piece Tree access or snapshot ownership is introduced.
+- The assembler translates text-run x coordinates from the text viewport into surface coordinates by adding the gutter width, assigns 1-based logical line labels and caller-supplied gutter markers only to the first visible fragment of each logical line, and carries already-resolved selection/caret/decoration/whitespace/widget/error-stripe geometry without reinterpreting it.
+- `EditorDrawTextRun` carries LTR/RTL direction inferred from the measured logical start/end x positions. `EditorTextRenderer` applies Compose `TextDirection` while measuring each isolated run; the full `TextStyle` (including direction) remains part of the layout-cache key.
+- JVM test source covers bounded exact reads, multi-line gutter mapping, generation propagation, RTL edge normalization, first-fragment-only gutter ownership across soft-wrap rows, per-row glyph-range ownership, cross-document and stale-version layout rejection before text access, oversized run rejection and incomplete read rejection. Exact-head Gradle execution and Compose/device rendering verification remain pending.
+- Boundary: frame generation is supplied by the host/scheduler and later checked by `EditorDrawFrameGenerationGate`; this assembler does not allocate generations, publish Compose state, close snapshots, infer decorations, or own the document/session lifecycle.
+
+
+#### 15.4.11 Production source inventory and remaining implementation ledger (2026-12-13)
+
+- Main baseline is audited from recursive Git Tree `2e862a70d85742c2a35b1fba9ff7daac42d0b08e`: 28 production Kotlin files, 13 JVM test files and 6 Android instrumentation files under `:editor-core:editor-presentation`.
+- PR #633 currently adds six production files and six JVM test files beyond the main baseline: frame assembler/generation gate/minimap sampler/viewport coordinator/frame budget/row cache. It also modifies the scheduler and existing presentation contracts/renderers. These remain pending merge; they are not counted as main production files.
+- The complete path-by-path main inventory and explicit NEW source targets are recorded in `EDITOR_CORE_COMPREHENSIVE_SOURCE_FILE_MAP.md`, section A6.1–A6.4. That section is the current file-existence ledger; do not duplicate it here.
+- Remaining production source: viewport/session host coordinator; viewport state/visible-range/scroll-anchor/scroll-controller/prefetch/sticky-scroll/restoration components; folding registry/tree/normalization/merge/rebase/visibility/command/persistence; decoration store/range-transform/merge/visible-query/invalidation; sticky-lines/breadcrumb/error-stripe model/accessibility semantics/parameter hints/inline completion/Code Vision; bounded minimap sample producer (implemented on PR #633; pending merge).
+- Existing `EditorDecorationRenderer`, `EditorMinimapModel`, `EditorMinimapRenderer` and `EditorMinimapViewportMapper` are paint/model consumers, not substitutes for the missing decoration data pipeline, minimap sampler or viewport owner.
+- Integration still required: route post-commit document changes through `LayoutInvalidationPlanner`; connect viewport request/cancellation and `TextLayoutEngine`; assign monotonically increasing frame generations; assemble `EditorDrawFrame`; publish only through `EditorDrawFrameGenerationGate`; source overlays from authoritative selection/decoration/widget state.
+- Layout corrections: `TabExpansionMap` is already wired into both no-wrap and soft-wrapped segment shaping. The remaining tab issue is large mid-line prefix reconstruction (currently bounded at 1 MiB), not an entirely missing wrapped-tab path. `EditorViewportState` already exists as an API model in `EditorTypes.kt`; presentation must reuse it rather than add a duplicate `EditorViewportState.kt`. Wrapped long-line seam stress, Unicode/CRLF/BiDi/tab combinations, cancellation, 100 MiB and multi-million-line viewport tests remain incomplete.
+- Acceptance gates remain separate: source exists, compile succeeds, JVM tests pass, Android instrumentation executes, device matrix passes, and measured performance budgets are published. Never infer a later gate from an earlier one.
 
 ### 15.5 Language intelligence/workspace features
 - Completion (basic/smart/statement where provider supports), filtering/sorting/resolve/insert-replace ranges/commit characters/cancellation.

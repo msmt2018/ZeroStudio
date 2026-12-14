@@ -42,7 +42,7 @@
 | Phase 5 — Navigation | **Core 契约已实现；Host 迁移未完成** | Destination/Registry/ScreenNavigator 等 JVM Core 已存在；Activity/Fragment/View/Compose/Dialog/Sheet Host adapters、实际页面迁移与恢复回归未完成。 |
 | Phase 6 — Presentation Tokens | **Token Core 已实现；完整验收未完成** | Renderer-neutral Material 3 tokens/resolver 已存在；主题/样式覆盖与各窗口、RTL、fontScale、高对比验证未完成。 |
 | Phase 7 — Compose Renderer | **Renderer 实现持续扩展；当前 HEAD 编译验证失败，阶段验收未完成** | 已有 Theme、Toolbar、Dropdown、Selection Toolbar、NavigationBar/Rail/Drawer、Palette、Dialog、BottomSheet、Progress Indicator、Tooltip、Material/Action/Template Catalog 与部分模板源码。Actions Core Validation #531（commit `58d83a2`）Core JVM 步骤通过，但 Compose Android Test Kotlin 编译因 ActionNavigationDrawerTest/ActionTooltipTest 错误导入 `assertExists` 失败；两个错误 import 已在后续 main 提交删除，NavigationBar 与测试源码也已新增，均待新 HEAD CI。该工作流不执行 instrumentation tests。Gallery、剩余模板、平台键事件到 ActionDispatcher 的宿主分派及 RTL/fontScale/accessibility/reduced-motion/多窗口设备验证仍未完成。新 Editor Host 尚未装配实际 Registry resolver、Owner/Context supplier 和失败回调。 |
-| Phase 8 — Feature Migration | **Core Runtime composition root 已实现；新 Editor Host 和业务页面迁移尚未接入** | 新增 `ActionRuntime` 统一装配 Action/Provider/State/Task/DynamicGroup/Shortcut Registry、Dispatcher 与 Tree Resolver，含 Provider lease 状态清理和幂等生命周期；但 EditorTextClipboardActionProvider 与 EditorSelectionActionProvider 仍未接入当前有效的新 Editor Host。editor/impl 已由 editor-core/README.md 标记为历史废弃目录，其中 EditorActionRuntime 的注册不构成新架构接入。:editor-core:editor-core 已注册，但本轮未发现 EditorRuntime/EditorModuleGraph 或 Action Runtime/Renderer 接线。本轮已修改 :core:actions 聚合模块，新增对 :core:actions:core / :core:actions:compose 的 api 依赖；旧 UI/Sora/Navigation 依赖仍暂留。旧 EditorActionsMenu、ActionMenuUtils、FileTreeActionHandler、SelectAllAction 和旧 Actions API 调用方仍存在。 |
+| Phase 8 — Feature Migration | **Editor Runtime 已接通 Selection + Clipboard Provider 的生产适配层；Compose Host 与其他业务域迁移未完成** | `:editor-core:editor-runtime` 新增 version-bound ContextFactory、Selection Gateway、Android Clipboard Gateway；Runtime 注册 Select All/Clear Selection/Copy/Cut/Paste，detach 清理 context 状态。仍缺实际 Compose Editor Host 的 ActionTree 快照订阅与 ActionInvoker 接线，其他 Editor/Project/File/Build/Terminal/Git Provider 尚未迁移；精确 HEAD 构建和运行验证待 CI。 |
 | Phase 9 — Legacy Retirement | **未开始** | 旧 ActionItem/ActionData/ActionsRegistry/Menu 及调用方仍存在；不得标记完成。 |
 | Phase 10 — Hardening | **未开始** | 尚无可复现的完整压力、恢复、内存、设备与性能基准报告。 |
 
@@ -552,3 +552,85 @@ Material 3 组件和模板不是附带样式任务，而是 Compose Renderer 的
 - 本批修改触及 10 个文件：2 个既有 instrumentation 测试修复、NavigationBar 生产源码/测试、Action Component Catalog/测试、两份 README、Source Map 和 Roadmap。没有创建新分支或 PR，所有提交继续进入 `main`。
 - APK Build #3636（Run ID `48970205479`）另因 `:editor-core:sora-editor:compileDebugKotlin` 失败；日志指向 `IntSetUpdateRange.kt`、`RenderCache.kt` 的 `androidx.collection` 类型不可解析及多个 Sora `R` 符号不可解析。这是独立的 Editor/Sora 构建阻断，不应归因于 Actions；本轮未修改该模块。
 - 上述两个错误 import 修复和 NavigationBar 新增均发生在 #531 之后；当前 main HEAD 的新验证结果尚未取得。不得把源码已提交等同于 Compose 编译通过，也不执行/宣称 instrumentation 测试已通过。
+
+
+## 9. 2026-12-14 审计状态校正（覆盖早期过期描述）
+
+本节基于 main 源码树审计基线 `0ad73999b72cc0daddccd6ad1e3c84c434491bf8`（2026-12-13）。如早期章节与本节对 Editor Runtime 的存在性判断冲突，以本节为准。规划文档新增提交不代表生产源码已实现。
+
+### Phase 5 — Navigation / Host
+
+Core 的 DestinationDefinition/Registry、NavigationRequest、NavigationHost/Registry、ScreenNavigator 已存在。Host adapters 与真实 app 页面迁移仍未完成。下一步先审计当前应用 NavController/NavHostFragment/Activity/Compose 导航栈，再确定复用方案；禁止建立冲突的第二套 Back Stack。详细文件地图见 `PHASE_5_7_8_9_10_IMPLEMENTATION_PLAN_AND_SOURCE_MAP.md`。
+
+### Phase 7 — Compose Material 3 Renderer
+
+现有组件继续作为生产源码升级基础，不推倒重写。现有 ActionTheme、Button/IconButton/ListItem、Toolbar、Dropdown/Context/Selection、NavigationBar/Rail/Drawer、Dialog/BottomSheet、CommandPalette、Progress、Tooltip、Shortcut、Templates 与 Catalog 均须逐项核对。交互规范现已正式落在 `INTERACTION_DESIGN_SYSTEM.md`。需要补齐共享 Haptic/Motion/Focus/Gesture policy 的真实实现与消费者、catalog 中仍为 PLANNED 的组件族、真实 host dispatch，以及设备/无障碍验收。当前 workflow 仅编译 instrumentation 源码，不等同于执行 instrumentation tests。
+
+### Phase 8 — Feature Provider Migration
+
+更准确的当前状态：`:editor-core:editor-runtime` 已存在 `EditorActionRuntime.kt` 与 `EditorActionSessionHandle.kt`，已尝试注册 EditorSelectionActionProvider 并管理 EditorSession TaskOwner/Context StateFlow。这比“完全没有 Editor Runtime”更进一步，但仍不是完整的生产接入。
+
+当前递归 main tree 未发现 EditorActionRuntime 所引用的 `EditorActionContextFactory` 与 `EditorSessionSelectionGateway` 定义；该 Runtime 尚未注册已存在的 EditorTextClipboardActionProvider，也未完成实际 Compose Editor Host 的 ActionTree/StateFlow/ActionInvoker 接线。上述缺口必须先以真实 gateway/context factory 修复，不允许 stub。其后才进入其他业务域迁移。Phase 8 仍未验收。
+
+### Phase 9 — Legacy Retirement
+
+仍未开始。旧 ActionItem/ActionData/ActionsRegistry/ActionMenu 及 app 调用方仍存在。必须按业务域直接迁移并核对全仓调用图，随后删除旧定义、旧调用、旧资源和仅由其引入的依赖；不建立旧 API 兼容桥。
+
+### Phase 10 — Hardening
+
+仍未开始。保留路线图中 Registry/Provider/Tree/Task/Navigation/Compose/Memory/Accessibility 规模矩阵。必须先采集可复现基线再定义阈值；不得以源码数量、编译成功或单次测试代替压力/恢复/性能验收。
+
+### 本轮文档交付
+
+- `INTERACTION_DESIGN_SYSTEM.md`
+- `INTERACTION_DESIGN_UPGRADE_SOURCE_MAP.md`
+- `PHASE_5_7_8_9_10_IMPLEMENTATION_PLAN_AND_SOURCE_MAP.md`
+
+本轮只完成设计规范、开发计划与源码地图，不创建新的测试源码，也不宣称 Phase 5/7/8/9/10 完成。
+
+
+### Phase 7 增量记录：交互策略基础设施首批生产实现（2026-12-14）
+
+- 新增 Compose Haptic 语义类型、设置、策略、平台映射与反馈适配器；高频离散刻度使用单调时钟限频。
+- 新增 Android animator duration scale 观察与 Host/System Reduced Motion 合并策略。
+- ActionTheme 通过 CompositionLocal 提供 Haptic adapter，并将系统动画策略合并到既有 ActionPresentationTokens.motion 解析；保留原有三参数调用签名，避免破坏已有调用方。
+- ActionNavigationBar 仅在启用且尚未选中的导航项被选择时发出 SegmentTick；重复选择不触发。
+- 本轮没有新增测试源码，也没有把测试源码规划提前；现有 Actions Core Validation workflow 会执行 Core JVM 检查、Compose assemble 和 Android Test Kotlin 源码编译，但不执行设备 instrumentation。
+- 当前代码尚未取得本批最新 HEAD 的 CI 成功证据。Phase 7 继续标记未验收；其余组件的语义触觉消费者、Focus/Gesture policy 和实际设备验证仍待完成。
+
+
+### Phase 7 incremental status — 2026-12-14 renderer adoption
+
+Production renderer files now consume more of the Interaction Design System contract:
+
+- Button/IconButton: minimum 48dp target dimensions and explicit checked/indeterminate semantics.
+- ListItem: minimum 48dp primary row and accessible state descriptions.
+- Toolbar: focus grouping for keyboard and D-pad traversal.
+- Dropdown Menu: checkbox/radio selection descriptions plus disabled reason semantics.
+- NavigationBar: Material3 BadgedBox badge rendering (corrected from unsupported NavigationBarItem.badge API).
+
+The previous Core Validation #1169 failed at renderer compilation due to the unsupported NavigationBarItem badge parameter. The source has been corrected on main; validation for the corrected HEAD is pending. Phase 7 remains in-progress and not accepted. This incremental work does not cover the full focus restore, adaptive overflow, gesture/haptic lifecycle, motion propagation, responsive windows or accessibility matrix.
+
+The general Android APK workflow at the prior HEAD also exposed separate existing compile failures in `editor-core/sora-editor` (`collection` / `IntSet` unresolved and generated `R` references unresolved). These are outside the present core/actions renderer slice and must be triaged as a separate build-blocker work item; they are not claimed fixed here.
+
+
+### Phase 7 incremental record — menu/navigation/modal adoption (2026-12-14)
+
+- Actions Core Validation #1205 completed with Core JVM verification successful and Compose Renderer compilation failed at `ActionDropdownMenu.kt:166`: a nullable result was assigned to the non-null Compose `stateDescription` semantics property.
+- The compiler defect was corrected in commit `ad1a58e39de3c041b001898c29c97cebefe0d5ff`; the corrected HEAD has not yet been validated.
+- NavigationRail and NavigationDrawer now emit SegmentTick only for a real transition to a different selected item. Drawer semantics include selected/unavailable descriptions.
+- Command Palette supports the IME Search action by dispatching the first interactable result; empty or all-disabled result sets do not dispatch.
+- Confirmation Dialog emits Confirm feedback at the confirmation callback boundary.
+- No test source was added. Phase 7 remains in progress and unaccepted; Focus restoration, predictive Back, host-owned modal restoration, adaptive layout, and device accessibility evidence remain outstanding.
+
+
+## Phase 8 implementation update — 2026-12-15
+
+The active `:editor-core:editor-runtime` now has production adapters for the existing editor selection and clipboard providers. This resolves the previously documented missing `EditorActionContextFactory` and `EditorSessionSelectionGateway` declarations and adds the missing `EditorTextClipboardActionProvider` registration.
+
+This is a partial Feature Provider migration, not Phase 8 acceptance. The Compose Editor Host still needs to collect context/action/tree snapshots and dispatch through a host-owned ActionInvoker. Remaining provider domains and exact-head Android/Compose validation are open. No test source was added in this source-first increment.
+
+
+## 2026-12-15 status alignment
+
+Phase 8 has advanced beyond the earlier missing-gateway blocker: current active Editor Runtime sources include Selection and Clipboard production adapters and both providers are registered. The remaining major integration boundary is the actual Compose Editor Host collecting ActionTree/state snapshots and invoking through a host-owned ActionInvoker; other feature domains remain unmigrated. Phase 5 Host migration, Phase 7 Renderer acceptance, Phase 9 legacy retirement and Phase 10 hardening remain incomplete. This status is source-based and does not claim exact-HEAD CI or runtime validation.

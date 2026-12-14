@@ -15,6 +15,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.zerostudio.idea.actions.core.result.ConfirmationRequest
+import com.zerostudio.idea.actions.compose.haptics.ActionHapticType
+import com.zerostudio.idea.actions.compose.haptics.LocalActionHapticFeedback
 
 /**
  * General Material3 dialog container for action-owned input/detail content.
@@ -52,12 +54,16 @@ fun ActionConfirmationDialog(
     confirmLabel: String = "Confirm",
     dismissLabel: String = "Cancel",
 ) {
+    val haptics = LocalActionHapticFeedback.current
     AlertDialog(
         onDismissRequest = onDismissRequest,
         title = { Text(request.title) },
         text = { Text(request.message) },
         confirmButton = {
-            TextButton(onClick = onConfirm) {
+            TextButton(onClick = {
+                haptics?.perform(ActionHapticType.CONFIRM)
+                onConfirm()
+            }) {
                 Text(
                     text = confirmLabel,
                     color = if (request.destructive) {

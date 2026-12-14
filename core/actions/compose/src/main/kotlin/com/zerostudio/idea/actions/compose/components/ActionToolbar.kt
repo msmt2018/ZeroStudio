@@ -1,5 +1,6 @@
 package com.zerostudio.idea.actions.compose.components
 
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
@@ -47,6 +48,7 @@ fun ActionToolbar(
     }
     Row(
         modifier = modifier
+            .focusGroup()
             .horizontalScroll(rememberScrollState())
             .semantics { this.contentDescription = contentDescription ?: "Actions toolbar" },
         verticalAlignment = Alignment.CenterVertically,

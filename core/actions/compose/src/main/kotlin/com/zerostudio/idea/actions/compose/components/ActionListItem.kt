@@ -22,6 +22,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.zerostudio.idea.actions.compose.ActionIconContent
@@ -76,6 +77,11 @@ fun ActionListItem(
             .semantics {
                 role = Role.Button
                 selected = state.checked
+                stateDescription = when {
+                    state.indeterminate -> "Partially checked"
+                    state.checked -> "Checked"
+                    else -> "Not checked"
+                }
                 contentDescription = definition.accessibilityLabel ?: definition.title
             },
         shape = style.toShape(),
@@ -85,7 +91,7 @@ fun ActionListItem(
     ) {
         Column(
             modifier = Modifier
-                .defaultMinSize(minHeight = style.layout.minHeightDp.dp)
+                .defaultMinSize(minHeight = maxOf(style.layout.minHeightDp.dp, 48.dp))
                 .padding(
                     horizontal = style.layout.horizontalPaddingDp.dp,
                     vertical = style.layout.verticalPaddingDp.dp,

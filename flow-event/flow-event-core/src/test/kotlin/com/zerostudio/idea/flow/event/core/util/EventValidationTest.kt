@@ -44,7 +44,7 @@ class EventValidationTest {
       EventValidation.validateMetadata(topic, metadata)
       throw AssertionError("Expected mismatched schema version to be rejected")
     } catch (expected: IllegalArgumentException) {
-      assertTrue(expected.message.orEmpty().contains("schema version"))
+      assertTrue(expected.message.orEmpty().contains("schema version mismatch"))
     }
   }
 
@@ -72,7 +72,7 @@ class EventValidationTest {
       EventValidation.validateMetadata(topic, metadata)
       throw AssertionError("Expected metadata schema mismatch to be rejected")
     } catch (expected: IllegalArgumentException) {
-      assertTrue(expected.message.orEmpty().contains("schema version"))
+      assertTrue(expected.message.orEmpty().contains("schema version mismatch"))
     }
   }
 

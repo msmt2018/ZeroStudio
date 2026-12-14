@@ -1,0 +1,120 @@
+package com.zerostudio.idea.flow.event.contracts.terminal
+
+import com.zerostudio.idea.flow.event.contracts.common.FailureCode
+import com.zerostudio.idea.flow.event.contracts.common.OperationId
+import com.zerostudio.idea.flow.event.contracts.common.ResourceId
+import com.zerostudio.idea.flow.event.contracts.common.SessionId
+import com.zerostudio.idea.flow.event.core.api.Event
+import com.zerostudio.idea.flow.event.core.api.EventTopic
+
+/** Terminal lifecycle facts and output references; raw command text and output are not payloads. */
+public sealed interface TerminalEvent : Event
+
+public object TerminalTopics {
+  public val events: EventTopic<TerminalEvent> =
+    EventTopic.of<TerminalEvent>("zerostudio.terminal.events")
+}
+
+public enum class TerminalTransition { CREATED, CLOSED, FOCUSED, RESIZED }
+public enum class SessionTransition { STARTED, ATTACHED, DETACHED, EXITED }
+
+public data class TerminalLifecycleChanged(
+  public val terminalId: ResourceId,
+  public val transition: TerminalTransition,
+) : TerminalEvent
+
+public data class TerminalSessionChanged(
+  public val sessionId: SessionId,
+  public val transition: SessionTransition,
+  public val exitCode: Int? = null,
+) : TerminalEvent {
+  init {
+    require(transition == SessionTransition.EXITED || exitCode == null) {
+      "exitCode is only permitted when a session exits"
+    }
+  }
+}
+
+public enum class CommandStatus { SUBMITTED, STARTED, COMPLETED, FAILED, CANCELLED }
+
+public data class CommandLifecycleChanged(
+  public val sessionId: SessionId,
+  public val operationId: OperationId,
+  public val status: CommandStatus,
+  public val exitCode: Int? = null,
+  public val failureCode: FailureCode? = null,
+) : TerminalEvent {
+  init {
+    require(status == CommandStatus.FAILED == (failureCode != null)) {
+      "A failure code is required only for failed commands"
+    }
+    require(
+      status == CommandStatus.COMPLETED ||
+        status == CommandStatus.FAILED ||
+        exitCode == null,
+    ) {
+      "exitCode is only permitted for completed or failed commands"
+    }
+    require(status != CommandStatus.COMPLETED || exitCode != null) {
+      "exitCode is required for completed commands"
+    }
+  }
+}
+
+public enum class OutputChannel { STDOUT, STDERR }
+
+/** Points to a bounded output chunk owned by the terminal stream, not to the raw chunk itself. */
+public data class TerminalOutputAvailable(
+  public val sessionId: SessionId,
+  public val channel: OutputChannel,
+  public val chunk: ResourceId,
+  public val sequence: Long,
+  public val byteCount: Int,
+  public val truncated: Boolean = false,
+) : TerminalEvent {
+  init {
+    require(sequence >= 0L) { "sequence must be non-negative" }
+    require(byteCount >= 0) { "byteCount must be non-negative" }
+  }
+}
+
+public data class PtyFailure(
+  public val sessionId: SessionId,
+  public val failureCode: FailureCode,
+) : TerminalEvent
+
+public enum class PtyTransition { CREATED, STARTED, RESIZED, EXITED, ERROR, CLOSED }
+
+public data class PtyLifecycleChanged(
+  public val sessionId: SessionId,
+  public val ptyId: ResourceId,
+  public val transition: PtyTransition,
+  public val failureCode: FailureCode? = null,
+) : TerminalEvent {
+  init {
+    require(transition == PtyTransition.ERROR == (failureCode != null)) {
+      "A failure code is required only for PTY errors"
+    }
+  }
+}
+
+public enum class DeviceBridgeStatus { CONNECTED, DISCONNECTED, COMMAND_STARTED, COMMAND_COMPLETED, COMMAND_FAILED }
+
+public data class DeviceBridgeChanged(
+  public val sessionId: SessionId,
+  public val deviceId: ResourceId,
+  public val status: DeviceBridgeStatus,
+  public val operationId: OperationId? = null,
+  public val failureCode: FailureCode? = null,
+) : TerminalEvent {
+  init {
+    require((status == DeviceBridgeStatus.COMMAND_STARTED ||
+      status == DeviceBridgeStatus.COMMAND_COMPLETED ||
+      status == DeviceBridgeStatus.COMMAND_FAILED) == (operationId != null)) {
+      "operationId is required for device bridge commands"
+    }
+    require(status == DeviceBridgeStatus.COMMAND_FAILED == (failureCode != null)) {
+      "A failure code is required only for failed device bridge commands"
+    }
+  }
+}
