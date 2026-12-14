@@ -15,13 +15,19 @@ public data class DocumentResyncRequest(
   public val lastAppliedSequence: DocumentSequence,
   public val minimumRequiredRevision: DocumentRevision,
   public val minimumRequiredSequence: DocumentSequence,
+  public val timeoutMillis: Long = DEFAULT_TIMEOUT_MILLIS,
 ) {
   init {
     require(minimumRequiredRevision >= lastAppliedRevision) {
       "Required recovery revision cannot precede the last applied revision"
     }
+    require(timeoutMillis > 0L) { "Resync timeout must be positive" }
     require(minimumRequiredSequence >= lastAppliedSequence) {
       "Required recovery sequence cannot precede the last applied sequence"
     }
+  }
+
+  public companion object {
+    public const val DEFAULT_TIMEOUT_MILLIS: Long = 15_000L
   }
 }
