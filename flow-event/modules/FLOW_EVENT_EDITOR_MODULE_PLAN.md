@@ -1066,3 +1066,8 @@ Added bounded `JournalReplayRequest`, explicit replay outcomes and `JournalRepla
 ## 21. Editor adapter and lifecycle integration increment — 2026-12-15
 
 Added immutable runtime protocol capability declarations, a bounded transaction batcher, committed editor-api transaction source adapter, lifecycle-owned stream collector, external file snapshot reconciliation orchestration, explicit undo/redo commit bridge, revision-specific save event bridge, and independent document metadata revision. The editor adapter consumes committed records only; stream handles acknowledge only applied contiguous deltas; save-start is emitted after acquiring the serialized write slot. Sources are committed but unverified.
+
+
+## 22. Stream gap monitor and snapshot handoff — 2026-12-15
+
+EditorStreamHandle now observes both the ordered delta Flow and DocumentStreamState. A committed-but-undelivered cursor advance (including tryPublish backpressure, journal failure, or cancelled emit) triggers a stream-level recovery result even if no later delta arrives. Change application and recovery callbacks are serialized; after snapshot recovery, the handle verifies processor/registration cursor equality. The stream filters buffered changes already included by the newly installed snapshot. This closes the silent-gap path without adding per-consumer queues. Sources are committed but unverified.
