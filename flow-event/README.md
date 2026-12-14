@@ -179,3 +179,62 @@ The [development plan](./DEVELOPMENT_PLAN.md#15-八模块独立源码地图与�
 ## Scope release benchmark
 
 The Benchmark module contains `ScopeReleaseEventBusBenchmark`, a JMH SampleTime measurement of `releaseScope(targetScope)` with 1/8/32/128 unrelated retained scopes and 1/4/16 target sequence keys. Fixture creation is excluded from the measured method. Raw JMH output is still required; the source addition is not evidence of a performance gain.
+
+
+## Editor module implementation boundary (2026-12-15)
+
+The Editor module is the ordered document-change protocol, not a duplicate generic EventBus and not a second editor document model. It reuses Contracts `DocumentId`/`ProjectId`; the current editor API owns canonical UTF-8 byte-offset `Long` ranges, immutable snapshots, atomic transactions, committed versions and session state. A thin integration adapter maps those values into Flow Event Editor contracts without making the Kotlin/JVM event module depend on the Android editor-api module.
+
+The existing `:editor-core:editor-runtime` coarse event facade is an integration point to evolve, not a reason to create a second hub. Document changes are published only after the authoritative transaction commits. Required edit deltas use bounded ordered delivery and revision/sequence gap recovery; cursor/selection/viewport remain latest-state streams; queries may use latest-request cancellation; save results are revision-specific. An in-memory journal is not durable delivery.
+
+See [Editor protocol](./modules/editor/EDITOR_EVENT_PROTOCOL.md), [stream and backpressure contract](./modules/editor/EDITOR_EVENT_STREAMS_AND_BACKPRESSURE.md), [integration map](./modules/editor/EDITOR_EVENT_INTEGRATION_MAP.md), [production source map ledger](./modules/editor/EDITOR_EVENT_SOURCE_MAP_STATUS.md), and [implementation roadmap](./modules/editor/EDITOR_EVENT_IMPLEMENTATION_ROADMAP.md). Editor test-source planning/implementation is deliberately gated until the complete production source map and production implementation plan are finished.
+
+
+### Editor production implementation update
+
+The first Editor protocol source slice is committed on PR #639: typed DocumentRevision/DocumentSequence/StreamGeneration/TransactionId, a Contracts identity mapper, canonical UTF-8 byte-range and immutable edit descriptors, payload references, commit origin, DocumentChange and its typed topic. These sources are committed but not compile-verified. No Editor tests have been added; the test-source gate remains closed until the production source map is complete.
+
+
+E1 payload contract: inline replacement text is capped at 64 KiB UTF-8; larger content requires an immutable payload reference. The current implementation counts UTF-8 bytes without creating an intermediate ByteArray. This source change is not a benchmark result and remains compile-unverified.
+
+
+Editor transaction mapping now includes an immutable committed-input boundary, validation/ordering helpers, aggregate payload budgets and bounded transaction batches. Each batch preserves committed transaction boundaries and checks document identity, stream generation, revision continuity and document sequence continuity. Large edit lists use an EDIT_BATCH resource reference instead of an unbounded inline collection. Sources are committed but not compile-verified; no Editor tests have been added.
+
+
+Batch-bound refinement: DocumentChangeBatch now enforces aggregate limits of 256 committed transactions, 16,384 edit descriptors, 16,384 changed ranges and 256 KiB inline UTF-8 payload. Per-transaction limits remain independently enforced. These are explicit admission ceilings, not measured optimal capacities; production tuning remains a later benchmark decision.
+
+
+The Editor protocol module does not contain platform adapters. EditorDocument and EditorSession integration belongs in `:editor-core:editor-runtime`; DocumentProvider/FileWatcher integration belongs to the file/workspace owner; Sora/IME callbacks belong to Android/Sora integration. This keeps the event protocol Kotlin/JVM-only and avoids a dependency on the Android editor-api library.
+
+
+The Editor consumer processor now has an explicit per-consumer revision cursor, sequence/revision continuity validation, duplicate recognition and a serialized atomic-apply boundary. Gaps pause the consumer; projection failure/cancellation fails closed; only a validated snapshot cursor that covers the gap can resume processing. This source is committed but unverified, with no Editor tests added.
+
+
+Editor recovery now uses bounded snapshot leases and reads, a correlated resync request/session, explicit timeout and failure outcomes, and revision/sequence/generation validation. The coordinator closes snapshot leases and only resumes a consumer after the snapshot installer returns the exact validated cursor. This source is committed but unverified; no Editor tests have been added.
+
+
+Editor interaction and rendering contracts now cover cursor/multi-selection/viewport/scroll/IME composition, layout invalidation/results, render invalidation/results, render-generation gating and visible-range projection. Latest view state remains owned by EditorSession StateFlow; event facts are ephemeral. Render work is coalesced only within matching document/content/layout revisions, and stale frames are rejected. Sources are committed but unverified; no Editor tests have been added.
+
+
+Editor language, search, history, save, formatting and file contracts are now represented by typed topics. Analysis results are request/revision-gated; search events do not expose query text; mutations are represented by committed transaction IDs; save operations are revision-specific and serialized; external file facts carry identity/revision metadata without file contents. Sources are committed but unverified; no Editor tests have been added.
+
+
+All Editor event families now share generic typed scoped publisher/subscriber adapters over Core. Document content facts route through Document scope; cursor, selection, viewport and render facts route through EditorInstance scope. Managed subscriptions reuse Core SubscriptionHandle semantics; no second event bus is created.
+
+
+Editor code-intelligence and structure topics now cover completion, hover, definition, references, code actions, folding, symbol outline, breadcrumbs and navigation history. Async outcomes are request/revision-tagged; applied code actions carry their committed transaction identity. Runtime retains ownership of pending request Jobs and cancellation.
+
+
+The Editor L3 path now includes a bounded per-document SharedFlow stream with explicit backpressure, consumer cursor acknowledgements, lifecycle/registry management and snapshot cursor rebasing. Buffer capacity is bounded by both event count and maximum inline batch bytes. No-subscriber and backpressured commits are explicit outcomes; new collectors must start from a snapshot matching the current stream head.
+
+
+The Editor L4 journal now has bounded retention, independent journal cursors, integrity metadata, replay pages, checkpoint contracts and an in-memory implementation. The in-memory journal is volatile, not durable. A durable storage adapter SPI is defined but not yet implemented. Configured dispatchers append before live publication and fail closed on journal divergence.
+
+## Editor module branch status (2026-12-15)
+
+The Editor Gradle project is registered on main, but its mainline module directory currently contains only the build script. PR #639 contains 114 Kotlin production source files on feat/flow-event-editor-production; it remains unmerged and its observed verification run was cancelled. The separate feat/editor-renderer-flow-event-expansion branch contains planning/Core/Android material but no Editor module source in its inspected flow-event tree.
+
+Do not treat PR source presence as verified completion. The exact per-file inventory and remaining integration responsibilities are tracked in modules/editor/EDITOR_EVENT_SOURCE_MAP_STATUS.md and modules/editor/BRANCH_AUDIT_2026-12-15.md. Editor test-source planning and implementation remain deferred until the production source map and plan are fully implemented.
+Journal replay is now integrated with the consumer processor: bounded pages are integrity-checked and applied in order, and replay is accepted only for a recoverable gap. The processor resumes only when it exactly matches the live stream head; expired/corrupt/incomplete journals require snapshot recovery. Pause the live collector during replay and create a fresh stream registration afterward.
+
+Editor integration adapters now include committed transaction ingestion, bounded contiguous batching, lifecycle-owned stream collection, external file reconciliation, undo/redo commit publication, revision-specific save lifecycle publication and metadata revision tracking. Protocol capabilities expose actual stream/journal reliability and resource limits.

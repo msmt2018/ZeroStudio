@@ -1,0 +1,22 @@
+package com.zerostudio.idea.flow.event.editor.model
+
+/** Computes transaction payload size without allocating encoded copies of inline strings. */
+public object TransactionPayloadBudget {
+  public fun inlineBytes(edits: List<TextEditDescriptor>): Long {
+    var total = 0L
+    for (edit in edits) {
+      val replacement = edit.inlineReplacement ?: continue
+      total = Math.addExact(total, Utf8ByteLength.count(replacement))
+    }
+    return total
+  }
+
+  public fun requireWithinTransactionBudget(edits: List<TextEditDescriptor>) {
+    require(edits.size <= EditorPayloadLimits.MAX_EDIT_DESCRIPTORS_PER_CHANGE) {
+      "Too many inline edit descriptors; use an edit-batch reference"
+    }
+    require(inlineBytes(edits) <= EditorPayloadLimits.MAX_INLINE_CHANGE_BYTES) {
+      "Inline replacement payload exceeds the transaction budget; use payload references"
+    }
+  }
+}
