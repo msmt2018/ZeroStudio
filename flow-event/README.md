@@ -252,3 +252,6 @@ Large transaction payloads use immutable references with mandatory SHA-256 diges
 
 
 The shared document stream has two independent memory limits: inline UTF-8 payload bytes and structural edit/range counts. The batcher flushes at either threshold; external payload references are bounded-read leases outside the SharedFlow buffer.
+
+
+Editor Android integration now includes bounded callback ingestion for authoritative committed transactions and lifecycle-owned adapters for transaction ingestion and EditorSession state projection. The integration does not equate raw Sora ContentListener notifications with committed transactions. See `modules/editor/EDITOR_ANDROID_INTEGRATION_SOURCE_MAP.md` for ownership boundaries and remaining wiring responsibilities.
