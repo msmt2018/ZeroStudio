@@ -13,7 +13,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
  * the component click callback and the asynchronous ActionResult observer.
  */
 enum class ActionHapticEvent {
-    BUTTON_PRESS,
+    KEYBOARD_ACTIVATION,
     CONFIRMED_ACTION,
     REJECTED_ACTION,
     TOGGLE_ON,
@@ -32,7 +32,7 @@ enum class ActionHapticEvent {
  */
 data class ActionHapticPolicy(
     val enabled: Boolean = true,
-    val buttonPress: Boolean = false,
+    val keyboardActivation: Boolean = false,
     val selection: Boolean = true,
     val toggles: Boolean = true,
     val gestures: Boolean = true,
@@ -41,7 +41,7 @@ data class ActionHapticPolicy(
     internal fun allows(event: ActionHapticEvent): Boolean {
         if (!enabled) return false
         return when (event) {
-            ActionHapticEvent.BUTTON_PRESS -> buttonPress
+            ActionHapticEvent.KEYBOARD_ACTIVATION -> keyboardActivation
             ActionHapticEvent.SELECTION_TICK,
             ActionHapticEvent.FREQUENT_SELECTION_TICK -> selection
             ActionHapticEvent.TOGGLE_ON,
@@ -69,7 +69,7 @@ class ActionHapticFeedback internal constructor(
     fun perform(event: ActionHapticEvent) {
         if (!policy.allows(event)) return
         val type = when (event) {
-            ActionHapticEvent.BUTTON_PRESS -> HapticFeedbackType.KeyboardTap
+            ActionHapticEvent.KEYBOARD_ACTIVATION -> HapticFeedbackType.KeyboardTap
             ActionHapticEvent.CONFIRMED_ACTION -> HapticFeedbackType.Confirm
             ActionHapticEvent.REJECTED_ACTION -> HapticFeedbackType.Reject
             ActionHapticEvent.TOGGLE_ON -> HapticFeedbackType.ToggleOn
