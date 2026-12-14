@@ -1626,3 +1626,6 @@ Editor stream-generation replacement increment: DocumentStreamRegistry can repla
 Editor journal cursor mapping increment: replay can now resolve a consumer's last applied DocumentRevision/DocumentSequence to a retained JournalCursor. This removes the need for a separately persisted consumer journal cursor; positions outside retention fall back to snapshot recovery.
 
 Editor external payload increment: payload references now carry a mandatory SHA-256 digest and use a bounded ChangePayloadStore lease/read contract. Journal integrity binds the digest reference; projection appliers verify actual external bytes before applying. External payload retention/quota remains owned by the payload store and durable journal adapter.
+
+
+Editor stream memory-budget increment: stream buffers now separately bound inline payload bytes and edit/range structural-item counts. TransactionBatcher flushes on both thresholds; protocol capability declarations validate aggregate buffer products. External referenced payloads remain outside the shared Flow buffer and are governed by bounded leases.
