@@ -355,3 +355,10 @@ Hard correctness gates:
 | 100 MiB bounded-memory acceptance | NOT VERIFIED |
 
 Do not mark the engine WIRED, BUILD, UNIT_TEST, DEVICE or PERF based on the state-machine source alone.
+
+
+### 6.4.1 In-flight decoded-memory reservation
+
+The scheduler's concurrency semaphore and the page cache's resident-byte budget do not bound the transient decode working set by themselves. Before a page snapshot read, `PagePrefetchCacheCoordinator` reserves a conservative upper bound of `2 × descriptor.byteRange.length` bytes, matching the current decoded UTF-16 payload accounting rule. The reservation remains held through page validation and cache admission, then closes in `finally`; cancellation, snapshot acquisition failure, short read and cache rejection must release it.
+
+`PageLoadByteBudget` uses FIFO weighted admission, rejects any single reservation larger than its capacity, and bounds queued waiters (default 1,024). A demand is separately capped at 4,096 page identities. The transient reservation is not a cache pin and does not replace the resident cache budget. Runtime capacities require device measurements; these source defaults are safety ceilings, not performance claims.
