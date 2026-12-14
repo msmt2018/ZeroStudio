@@ -17,5 +17,7 @@ public sealed interface ResyncResult {
     STALE_REVISION,
     STALE_SEQUENCE,
     INSTALLATION_REJECTED,
+    TIMEOUT,
+    RECOVERY_FAILED,
   }
 }
