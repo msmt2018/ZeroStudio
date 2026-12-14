@@ -161,9 +161,9 @@ private fun MenuNodes(
                             }
                             val disabledReason = node.state.disabledReason
                                 ?: if (!ancestorsEnabled) "Parent action group is disabled" else null
-                            stateDescription = listOfNotNull(semanticState, disabledReason)
+                            val description = listOfNotNull(semanticState, disabledReason)
                                 .joinToString(separator = ". ")
-                                .ifBlank { null }
+                            if (description.isNotBlank()) stateDescription = description
                         },
                         text = {
                             Column {
