@@ -92,7 +92,9 @@ public class DocumentChangeStream(
       .takeWhile { it !is DocumentStreamMessage.Closed }
       .transform { message ->
         if (message is DocumentStreamMessage.Batch) {
-          message.value.changes.forEach { emit(it) }
+          message.value.changes.forEach { change ->
+            if (change.sequence > registration.cursor.sequence) emit(change)
+          }
         }
       }
       .onCompletion { detach(registration) }
