@@ -12,6 +12,7 @@ public sealed interface JournalAppendResult {
 public enum class JournalAppendRejection {
   JOURNAL_CLOSED,
   JOURNAL_OUT_OF_SYNC,
+  JOURNAL_STORAGE_FAILURE,
   WRONG_DOCUMENT,
   WRONG_STREAM_GENERATION,
   REVISION_GAP,
