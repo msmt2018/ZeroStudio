@@ -1268,3 +1268,6 @@ JVM test sources added:
 - `PagePrefetchSchedulerFailureTest.kt`: failure propagation and retry after a failed page read.
 
 Total increment: 5 production Kotlin files (4 new + 1 modified) and 6 JVM test files. SOURCE / TEST SOURCE only; exact-head BUILD / UNIT_TEST, PDE lifecycle wiring, cache reservation, DEVICE and PERF remain unverified.
+
+
+A7 cancellation ownership correction (same PR #634): `PagePrefetchScheduler.prefetch` now passes the full `PageRequestKey` to the loader. The loader contract requires acquiring/releasing its own version-bound snapshot lease, so a shared read cannot depend on a snapshot lease owned by an older viewport demand. Added exact `cancelGeneration(DocumentId, DocumentVersion, generation)`; the generation-only method remains deprecated for compatibility. `PagePrefetchSchedulerCancellationTest` covers same-generation isolation across different documents.

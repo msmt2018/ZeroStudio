@@ -1,5 +1,7 @@
 package com.zerostudio.idea.editor.document.paging
 
+import com.zerostudio.idea.editor.api.model.DocumentId
+import com.zerostudio.idea.editor.api.model.DocumentVersion
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -34,7 +36,12 @@ class PagePrefetchScheduler(
   private val demandJobs = LinkedHashMap<PagePrefetchDemandKey, Job>()
   private var closed = false
 
-  suspend fun prefetch(demand: PagePrefetchDemand, loadPage: suspend (Long) -> Unit) {
+  /**
+   * [loadPage] receives the exact immutable page identity. It must acquire and release its own
+   * version-bound snapshot lease inside the callback; it must not borrow a lease owned by the
+   * replaceable viewport demand because another generation may continue sharing the load.
+   */
+  suspend fun prefetch(demand: PagePrefetchDemand, loadPage: suspend (PageRequestKey) -> Unit) {
     val key = PagePrefetchDemandKey(demand.documentId, demand.documentVersion, demand.generation)
     val completion = CompletableDeferred<Unit>()
     val job = synchronized(lock) {
@@ -44,10 +51,9 @@ class PagePrefetchScheduler(
           coroutineScope {
             demand.pageIndices.map { pageIndex ->
               async {
-                deduplicator.await(
-                  PageRequestKey(demand.documentId, demand.documentVersion, pageIndex),
-                ) {
-                  semaphore.withPermit { loadPage(pageIndex) }
+                val requestKey = PageRequestKey(demand.documentId, demand.documentVersion, pageIndex)
+                deduplicator.await(requestKey) {
+                  semaphore.withPermit { loadPage(requestKey) }
                 }
               }
             }.awaitAll()
@@ -97,7 +103,18 @@ class PagePrefetchScheduler(
     return true
   }
 
-  /** Compatibility operation: cancel every active document demand using this generation. */
+  /** Cancels one exact document-revision generation without affecting other documents. */
+  suspend fun cancelGeneration(
+    documentId: DocumentId,
+    documentVersion: DocumentVersion,
+    generation: Long,
+  ): Boolean = cancelDemand(PagePrefetchDemandKey(documentId, documentVersion, generation))
+
+  /**
+   * Compatibility operation: cancel every active document demand using this generation.
+   * New integrations should use the document/version-scoped overload.
+   */
+  @Deprecated("Use cancelGeneration(documentId, documentVersion, generation)")
   suspend fun cancelGeneration(generation: Long) {
     require(generation >= 0L)
     val jobs = synchronized(lock) {

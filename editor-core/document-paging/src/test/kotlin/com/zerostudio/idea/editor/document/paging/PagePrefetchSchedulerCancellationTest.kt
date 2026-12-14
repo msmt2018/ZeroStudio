@@ -23,7 +23,7 @@ class PagePrefetchSchedulerCancellationTest {
     val started = CompletableDeferred<Unit>()
     val loaderCancelled = CompletableDeferred<Unit>()
     val request = async {
-      scheduler.prefetch(demand()) {
+      scheduler.prefetch(demand()) { _ ->
         started.complete(Unit)
         try { awaitCancellation() } finally { loaderCancelled.complete(Unit) }
       }
@@ -42,7 +42,7 @@ class PagePrefetchSchedulerCancellationTest {
     val started = CompletableDeferred<Unit>()
     val cancelled = CompletableDeferred<Unit>()
     val request = async {
-      scheduler.prefetch(demand()) {
+      scheduler.prefetch(demand()) { _ ->
         started.complete(Unit)
         try { awaitCancellation() } finally { cancelled.complete(Unit) }
       }
@@ -59,8 +59,42 @@ class PagePrefetchSchedulerCancellationTest {
     scope.cancel()
   }
 
-  private fun demand() = PagePrefetchDemand(
-    DocumentId("cancel-doc"), DocumentVersion(1), 3L, 0L,
+
+  @Test fun exactGenerationCancellationDoesNotAffectAnotherDocument() = runBlocking {
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    val scheduler = PagePrefetchScheduler(scope, 2)
+    val firstStarted = CompletableDeferred<Unit>()
+    val secondStarted = CompletableDeferred<Unit>()
+    val secondRelease = CompletableDeferred<Unit>()
+    val first = async {
+      scheduler.prefetch(demand("doc-a", 6L)) {
+        firstStarted.complete(Unit)
+        awaitCancellation()
+      }
+    }
+    val second = async {
+      scheduler.prefetch(demand("doc-b", 6L)) {
+        secondStarted.complete(Unit)
+        secondRelease.await()
+      }
+    }
+    firstStarted.await()
+    secondStarted.await()
+
+    assertTrue(scheduler.cancelGeneration(DocumentId("doc-a"), DocumentVersion(1), 6L))
+    try {
+      first.await()
+      throw AssertionError("The selected document generation was not cancelled")
+    } catch (_: kotlinx.coroutines.CancellationException) { }
+    assertTrue(!second.isCompleted)
+    secondRelease.complete(Unit)
+    second.await()
+    scheduler.close()
+    scope.cancel()
+  }
+
+  private fun demand(documentId: String = "cancel-doc", generation: Long = 3L) = PagePrefetchDemand(
+    DocumentId(documentId), DocumentVersion(1), generation, 0L,
     listOf(1L), PagePrefetchDemand.Direction.FORWARD, 1,
   )
 }

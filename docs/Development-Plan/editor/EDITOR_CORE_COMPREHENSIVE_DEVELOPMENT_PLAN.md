@@ -852,3 +852,6 @@ Completed the next A7 paging lifecycle slice in the existing `:editor-core:docum
 - Updated the module README and comprehensive source map.
 
 Status: production SOURCE and JVM TEST SOURCE are present. Exact-head Gradle compilation/unit-test execution, integration with the Paged Document Engine attach/detach lifecycle, cache byte reservation and viewport/device acceptance are still unverified. No BUILD / UNIT_TEST / DEVICE / PERF pass is claimed.
+
+
+A7 lifecycle contract correction: page loaders now receive the full `PageRequestKey` and must own a version-bound snapshot lease for the complete load duration. Exact document/version/generation cancellation is exposed separately from the legacy generation-only compatibility method; cancellation in one document cannot cancel an unrelated document that happens to reuse the same generation. Added a JVM regression source for this isolation rule. This remains SOURCE / TEST SOURCE until exact-head validation.

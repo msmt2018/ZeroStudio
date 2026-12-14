@@ -15,7 +15,8 @@ Production page-index, bounded resident-window cache, page leases, cross-page co
 - `PagePrefetchDemandKey` identifies replaceable viewport demand by document, version and engine generation.
 - `PageRequestKey` identifies reusable immutable page content by document, version and page index. Generation is intentionally excluded so a newer viewport generation can share an already-running read for the same committed page.
 - `PageRequestDeduplicator` reference-counts waiters. Cancelling one demand releases only its reference; the underlying read is cancelled when the final waiter leaves.
-- `PagePrefetchScheduler` bounds concurrent reads, propagates loader failures to the requesting coroutine, supports generation/demand cancellation, exposes bounded diagnostics and closes synchronously without taking ownership of the caller's scope.
+- `PagePrefetchScheduler` bounds concurrent reads, propagates loader failures to the requesting coroutine, supports document/version/generation-scoped cancellation, exposes bounded diagnostics and closes synchronously without taking ownership of the caller's scope.
+- A shared page loader receives the exact `PageRequestKey` and must acquire/release its own version-bound snapshot lease. It must not borrow a snapshot lease owned by a replaceable viewport demand.
 
 ## Validation status
 
