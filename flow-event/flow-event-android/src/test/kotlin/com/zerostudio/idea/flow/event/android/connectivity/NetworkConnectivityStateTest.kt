@@ -11,6 +11,7 @@ class NetworkConnectivityStateTest {
     assertFalse(NetworkConnectivityState.DISCONNECTED.hasNetwork)
     assertFalse(NetworkConnectivityState.DISCONNECTED.hasInternetCapability)
     assertFalse(NetworkConnectivityState.DISCONNECTED.isValidated)
+    assertFalse(NetworkConnectivityState.DISCONNECTED.isMetered)
     assertTrue(NetworkConnectivityState.DISCONNECTED.transports.isEmpty())
   }
 
@@ -28,6 +29,19 @@ class NetworkConnectivityStateTest {
   }
 
   @Test
+  fun preservesMeteredStateForCurrentNetwork() {
+    val state = NetworkConnectivityState(
+      hasNetwork = true,
+      hasInternetCapability = true,
+      isValidated = true,
+      transports = setOf(NetworkTransport.CELLULAR),
+      isMetered = true,
+    )
+
+    assertTrue(state.isMetered)
+  }
+
+  @Test
   fun defensivelyCopiesAndProtectsTransportSet() {
     val transports = mutableSetOf(NetworkTransport.WIFI)
     val state = NetworkConnectivityState(
@@ -35,6 +49,7 @@ class NetworkConnectivityStateTest {
       hasInternetCapability = true,
       isValidated = true,
       transports = transports,
+      isMetered = true,
     )
     transports += NetworkTransport.VPN
 
@@ -44,6 +59,7 @@ class NetworkConnectivityStateTest {
       hasInternetCapability = true,
       isValidated = true,
       transports = setOf(NetworkTransport.WIFI),
+      isMetered = true,
     )
     assertEquals(state, equivalent)
     assertEquals(state.hashCode(), equivalent.hashCode())
@@ -73,6 +89,17 @@ class NetworkConnectivityStateTest {
       hasInternetCapability = false,
       isValidated = true,
       transports = emptySet(),
+    )
+  }
+
+  @Test(expected = IllegalArgumentException::class)
+  fun rejectsMeteredStateWithoutNetwork() {
+    NetworkConnectivityState(
+      hasNetwork = false,
+      hasInternetCapability = false,
+      isValidated = false,
+      transports = emptySet(),
+      isMetered = true,
     )
   }
 }

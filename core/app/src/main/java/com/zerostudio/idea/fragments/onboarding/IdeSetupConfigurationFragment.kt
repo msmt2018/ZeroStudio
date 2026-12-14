@@ -23,10 +23,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.net.ConnectivityManager
-import android.net.ConnectivityManager.NetworkCallback
-import android.net.Network
-import android.net.NetworkCapabilities
-import android.net.NetworkRequest
 import android.os.Bundle
 import android.provider.Settings
 import android.text.Html
@@ -40,6 +36,12 @@ import androidx.core.view.isVisible
 import com.github.appintro.SlidePolicy
 import com.zerostudio.idea.R
 import com.zerostudio.idea.databinding.LayoutOnboardngSetupConfigBinding
+import com.zerostudio.idea.flow.event.android.connectivity.AndroidConnectivityPlatform
+import com.zerostudio.idea.flow.event.android.connectivity.ConnectivityMonitor
+import com.zerostudio.idea.flow.event.android.connectivity.NetworkConnectivityState
+import com.zerostudio.idea.flow.event.android.connectivity.NetworkTransport
+import com.zerostudio.idea.flow.event.android.lifecycle.LifecycleEventCollector
+import com.zerostudio.idea.flow.event.android.lifecycle.LifecycleSubscription
 import com.zerostudio.idea.models.IdeSetupArgument
 import com.zerostudio.idea.resources.R.string
 import com.zerostudio.idea.tasks.runOnUiThread
@@ -56,7 +58,7 @@ class IdeSetupConfigurationFragment : OnboardingFragment(), SlidePolicy {
     get() = checkNotNull(_content) { "Fragment has been destroyed" }
 
   private var backgroundDataRestrictionReceiver: BroadcastReceiver? = null
-  private var networkStateChangeCallback: NetworkCallback? = null
+  private var networkStateSubscription: LifecycleSubscription? = null
 
   companion object {
 
@@ -200,8 +202,25 @@ class IdeSetupConfigurationFragment : OnboardingFragment(), SlidePolicy {
     removeNetworkMonitors()
   }
 
-  private fun updateConnectionStatus(networkCapabilities: NetworkCapabilities? = null) =
-      updateConnectionStatus(getConnectionInfo(requireContext(), networkCapabilities))
+  private fun updateConnectionStatus() =
+      updateConnectionStatus(getConnectionInfo(requireContext()))
+
+  private fun updateConnectionStatus(state: NetworkConnectivityState) {
+    if (!state.hasNetwork) {
+      updateConnectionStatus(ConnectionInfo.UNKNOWN)
+      return
+    }
+
+    updateConnectionStatus(
+        ConnectionInfo(
+            isConnected = state.isValidated,
+            isCellularTransport = NetworkTransport.CELLULAR in state.transports,
+            isMeteredConnection = state.isMetered,
+            isBackgroundDataRestricted =
+                getConnectionInfo(requireContext()).isBackgroundDataRestricted,
+        )
+    )
+  }
 
   private fun updateConnectionStatus(connectionInfo: ConnectionInfo) = runOnUiThread {
     content.noConnection.root.isVisible = false
@@ -264,9 +283,10 @@ class IdeSetupConfigurationFragment : OnboardingFragment(), SlidePolicy {
   }
 
   override fun onDestroyView() {
+    removeNetworkMonitors()
     super.onDestroyView()
     backgroundDataRestrictionReceiver = null
-    networkStateChangeCallback = null
+    networkStateSubscription = null
   }
 
   override val isPolicyRespected: Boolean
@@ -278,39 +298,12 @@ class IdeSetupConfigurationFragment : OnboardingFragment(), SlidePolicy {
 
   private fun monitorNetworkState() {
     val connectivityManager = requireContext().getSystemService<ConnectivityManager>() ?: return
-    networkStateChangeCallback?.also { connectivityManager.registerDefaultNetworkCallback(it) }
-
-    networkStateChangeCallback =
-        object : NetworkCallback() {
-
-          override fun onCapabilitiesChanged(
-              network: Network,
-              networkCapabilities: NetworkCapabilities,
-          ) {
-            updateConnectionStatus(networkCapabilities)
-          }
-
-          override fun onLost(network: Network) {
-            updateConnectionStatus(ConnectionInfo.UNKNOWN)
-          }
+    val monitor =
+        ConnectivityMonitor(AndroidConnectivityPlatform(connectivityManager))
+    networkStateSubscription =
+        LifecycleEventCollector(viewLifecycleOwner).collect(monitor.states()) { state ->
+          updateConnectionStatus(state)
         }
-
-    val networkRequest =
-        NetworkRequest.Builder()
-            .addCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
-            .addTransportType(NetworkCapabilities.TRANSPORT_CELLULAR)
-            .addTransportType(NetworkCapabilities.TRANSPORT_ETHERNET)
-            .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
-            .build()
-    connectivityManager.registerNetworkCallback(networkRequest, networkStateChangeCallback!!)
-
-    backgroundDataRestrictionReceiver?.also {
-      try {
-        requireContext().unregisterReceiver(it)
-      } catch (err: Throwable) {
-        /*ignored*/
-      }
-    }
 
     backgroundDataRestrictionReceiver =
         object : BroadcastReceiver() {
@@ -327,10 +320,8 @@ class IdeSetupConfigurationFragment : OnboardingFragment(), SlidePolicy {
   }
 
   private fun removeNetworkMonitors() {
-    networkStateChangeCallback?.also {
-      requireContext().getSystemService<ConnectivityManager>()?.unregisterNetworkCallback(it)
-      networkStateChangeCallback = null
-    }
+    networkStateSubscription?.close()
+    networkStateSubscription = null
 
     backgroundDataRestrictionReceiver?.also {
       requireContext().unregisterReceiver(it)

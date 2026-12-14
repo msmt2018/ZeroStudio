@@ -80,7 +80,8 @@ src/test/          [x] LifecycleFlowExtensionsTest.kt (stop/restart/destroy)
                    [x] CallbackFlowAdapterTest.kt (unregister/overflow/register failure)
                    [x] CallbackRegistrationGuardTest.kt (close/attach race)
                    [x] ConnectivityMonitorTest.kt (initial snapshot/race/change/cleanup)
-                   [x] NetworkConnectivityStateTest.kt (capability invariants)
+                   [x] NetworkConnectivityStateTest.kt (capability, metered and immutability invariants)
+                   [x] ConnectivityLifecycleTest.kt (stop/restart registration ownership; pending execution)
 src/androidTest/   Activity/Fragment recreation, Compose recomposition, multi-window,
                    process foreground/background, permission callback, Main confinement
 ```
@@ -115,4 +116,4 @@ Android Library；compileSdk/minSdk 与仓库版本目录统一。Lifecycle Runt
 
 当前 Lifecycle collector 用 `repeatOnLifecycle` 管理每次 active interval 内的 Flow 或 Core `SubscriptionHandle`；停止时取消上游并等待清理，重新启动时建立新收集。LifecycleSubscription.isActive 表示当前 collection 是否运行，而不是 lifecycle watcher 是否仍存活。Lifecycle adapter 不承诺补发停止期间的 SharedFlow ephemeral event。CallbackFlowAdapter 使用有界缓冲；缓冲溢出以明确异常终止 Flow，不静默丢弃；registration handle 通过 close/attach guard 恰好清理一次。Callback adapter 生产源码离线编译成功，7 项 adapter/registration tests 通过本地 JUnit 兼容运行器；正式 Android Gradle/JUnit 与 Lifecycle tests 因根 Gradle 无法解析 `com.android.application:9.5.0` 尚未执行。Compose、ProcessLifecycle、ViewModel scope 和标准 dispatcher API 明确复用 AndroidX/Kotlin 官方 API，不另写包装源码；其他平台 callback 与 device 验收尚未完成。
 
-Connectivity adapter 通过 `ConnectivityPlatform` 隔离 Android API，`ConnectivityMonitor` 对每个 collector 独立注册并在取消时注销；注册竞态通过回调后重新取快照消解，发出 conflated 的最新状态而不承诺保留每次链路切换。`AndroidConnectivityPlatform` 仅暴露传输类别与 Internet capability/validation，不保留 `Network` 或 `NetworkCapabilities`，要求 manifest 声明 `ACCESS_NETWORK_STATE` 且设备 API 24+。10 项 Connectivity JVM tests 已通过使用 Gradle 内置 Kotlin 2.3.21、缓存 Coroutines 1.8.0 和本地 JUnit 兼容运行器的离线测试；Android API 使用临时签名 stub 编译，因此不是 Android SDK/API compatibility 证据。正式 Android Gradle/JUnit 仍被 AGP 9.5.0 解析阻塞。Connectivity contracts 的实际 Topic 发布/消费及 ProcessLifecycle、其他平台 callback/device 验收仍待后续阶段。
+Connectivity adapter 通过 `ConnectivityPlatform` 隔离 Android API，`ConnectivityMonitor` 对每个 collector 独立注册并在取消时注销；注册竞态通过回调后重新取快照消解，发出 conflated 的最新状态而不承诺保留每次链路切换。`AndroidConnectivityPlatform` 仅暴露传输类别、Internet capability/validation 与 metered 状态，不保留 `Network` 或 `NetworkCapabilities`，要求 manifest 声明 `ACCESS_NETWORK_STATE` 且设备 API 24+。`IdeSetupConfigurationFragment` 已改为生命周期托管收集该 Flow，并保留蜂窝、计量网络和后台流量受限提示。12 项 Connectivity JVM tests 已使用 Gradle 内置 Kotlin 2.3.21、缓存 Coroutines 1.8.0 和本地 JUnit 兼容运行器通过；Android API 使用临时签名 stub 编译，因此不是 Android SDK/API compatibility 证据。新增的 stop/restart 生命周期组合测试尚未执行，Lifecycle/JUnit artifacts 未缓存且 Gradle 被 AGP 9.5.0 解析阻塞；应用级消费者也未通过 Gradle 验证。Connectivity contracts 的实际 Topic 发布/消费及 ProcessLifecycle、其他平台 callback/device 验收仍待后续阶段。

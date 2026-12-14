@@ -68,6 +68,7 @@ public class AndroidConnectivityPlatform(
       isValidated = hasInternet &&
         capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED),
       transports = transports,
+      isMetered = connectivityManager.isActiveNetworkMetered,
     )
   }
 
