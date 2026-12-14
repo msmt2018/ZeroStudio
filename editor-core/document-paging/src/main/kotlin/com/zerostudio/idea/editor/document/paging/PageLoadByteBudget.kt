@@ -134,8 +134,4 @@ data class PageLoadByteBudgetStatistics(
     require(queuedRequests in 0..maximumQueuedRequests)
     require(maximumQueuedRequests > 0)
   }
-
-  companion object {
-    const val DEFAULT_MAX_QUEUED_REQUESTS = 1024
-  }
 }
