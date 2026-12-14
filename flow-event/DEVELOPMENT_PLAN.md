@@ -1538,3 +1538,6 @@ Current Editor gate: design/source-map expansion complete for this increment; pr
 ### Editor E1 production increment — 2026-12-15
 
 The Editor production branch `feat/flow-event-editor-production` / draft PR #639 now contains the first 11 Editor protocol production files (typed revision/sequence/generation/transaction identity, Contracts identity bridge, UTF-8 byte ranges, immutable edit descriptors, payload references, commit origin and typed DocumentChange topic). The plan/source-map ledger records these as `IMPLEMENTED_SOURCE_UNVERIFIED`; no Gradle compile or tests are claimed. Editor test-source planning remains blocked until all production source-map entries are implemented and reviewed.
+
+
+E1 follow-up: the inline text payload ceiling is now 64 KiB; oversized replacements must use immutable payload references. UTF-8 byte length is counted without an intermediate ByteArray, and committed ranges are validated for order/non-overlap. The additional sources are tracked in the Editor source-map ledger. These changes are committed but remain compile-unverified; no tests were added or run.
