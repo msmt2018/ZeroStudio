@@ -2,8 +2,10 @@ package com.zerostudio.idea.flow.event.editor.recovery
 
 import com.zerostudio.idea.flow.event.editor.processor.DocumentChangeProcessor
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeout
 
 /**
  * Coordinates one-at-a-time recovery for a consumer projection.
@@ -37,43 +39,49 @@ public class DocumentResyncCoordinator(
       val session = DocumentResyncSession(request)
       var lease: DocumentSnapshotLease? = null
       try {
-        session.transition(ResyncPhase.ACQUIRING)
-        lease = provider.acquire(request)
-          ?: return@withLock fail(session, ResyncResult.ResyncRejectionReason.SNAPSHOT_UNAVAILABLE)
+        withTimeout(request.timeoutMillis) {
+          session.transition(ResyncPhase.ACQUIRING)
+          lease = provider.acquire(request)
+          if (lease == null) {
+            return@withTimeout fail(
+              session,
+              ResyncResult.ResyncRejectionReason.SNAPSHOT_UNAVAILABLE,
+            )
+          }
 
-        session.transition(ResyncPhase.ACQUIRED)
-        session.transition(ResyncPhase.VALIDATING)
-        val descriptor = lease.descriptor
-        val rejection = SnapshotRevisionValidator.validate(request, descriptor)
-        if (rejection != null) return@withLock fail(session, rejection)
+          session.transition(ResyncPhase.ACQUIRED)
+          session.transition(ResyncPhase.VALIDATING)
+          val descriptor = checkNotNull(lease).descriptor
+          val rejection = SnapshotRevisionValidator.validate(request, descriptor)
+          if (rejection != null) return@withTimeout fail(session, rejection)
 
-        session.transition(ResyncPhase.INSTALLING)
-        val installedState = installer.install(lease)
-        if (
-          installedState.documentId != descriptor.documentId ||
-          installedState.streamGeneration != descriptor.streamGeneration ||
-          installedState.revision != descriptor.revision ||
-          installedState.sequence != descriptor.sequence
-        ) {
-          return@withLock fail(
-            session,
-            ResyncResult.ResyncRejectionReason.INSTALLATION_REJECTED,
-          )
+          session.transition(ResyncPhase.INSTALLING)
+          val installedState = installer.install(checkNotNull(lease))
+          if (
+            installedState.documentId != descriptor.documentId ||
+            installedState.streamGeneration != descriptor.streamGeneration ||
+            installedState.revision != descriptor.revision ||
+            installedState.sequence != descriptor.sequence
+          ) {
+            return@withTimeout fail(
+              session,
+              ResyncResult.ResyncRejectionReason.INSTALLATION_REJECTED,
+            )
+          }
+
+          processor.installValidatedSnapshot(installedState)
+          session.transition(ResyncPhase.COMPLETED)
+          ResyncResult.Synchronized(installedState, descriptor)
         }
-
-        processor.installValidatedSnapshot(installedState)
-        session.transition(ResyncPhase.COMPLETED)
-        ResyncResult.Synchronized(installedState, descriptor)
+      } catch (timeout: TimeoutCancellationException) {
+        if (session.phase !in TERMINAL_PHASES) session.transition(ResyncPhase.FAILED)
+        ResyncResult.Rejected(ResyncResult.ResyncRejectionReason.TIMEOUT)
       } catch (cancelled: CancellationException) {
-        if (session.phase !in setOf(ResyncPhase.COMPLETED, ResyncPhase.CANCELLED, ResyncPhase.FAILED)) {
-          session.transition(ResyncPhase.CANCELLED)
-        }
+        if (session.phase !in TERMINAL_PHASES) session.transition(ResyncPhase.CANCELLED)
         throw cancelled
       } catch (failure: Exception) {
-        if (session.phase !in setOf(ResyncPhase.COMPLETED, ResyncPhase.CANCELLED, ResyncPhase.FAILED)) {
-          session.transition(ResyncPhase.FAILED)
-        }
-        ResyncResult.Rejected(ResyncResult.ResyncRejectionReason.INSTALLATION_REJECTED)
+        if (session.phase !in TERMINAL_PHASES) session.transition(ResyncPhase.FAILED)
+        ResyncResult.Rejected(ResyncResult.ResyncRejectionReason.RECOVERY_FAILED)
       } finally {
         lease?.close()
       }
@@ -85,5 +93,13 @@ public class DocumentResyncCoordinator(
   ): ResyncResult.Rejected {
     session.transition(ResyncPhase.FAILED)
     return ResyncResult.Rejected(reason)
+  }
+
+  private companion object {
+    val TERMINAL_PHASES = setOf(
+      ResyncPhase.COMPLETED,
+      ResyncPhase.CANCELLED,
+      ResyncPhase.FAILED,
+    )
   }
 }
