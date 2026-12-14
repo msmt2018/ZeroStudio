@@ -193,3 +193,6 @@ See [Editor protocol](./modules/editor/EDITOR_EVENT_PROTOCOL.md), [stream and ba
 ### Editor production implementation update
 
 The first Editor protocol source slice is committed on PR #639: typed DocumentRevision/DocumentSequence/StreamGeneration/TransactionId, a Contracts identity mapper, canonical UTF-8 byte-range and immutable edit descriptors, payload references, commit origin, DocumentChange and its typed topic. These sources are committed but not compile-verified. No Editor tests have been added; the test-source gate remains closed until the production source map is complete.
+
+
+E1 payload contract: inline replacement text is capped at 64 KiB UTF-8; larger content requires an immutable payload reference. The current implementation counts UTF-8 bytes without creating an intermediate ByteArray. This source change is not a benchmark result and remains compile-unverified.
