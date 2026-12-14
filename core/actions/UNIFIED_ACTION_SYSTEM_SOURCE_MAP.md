@@ -1324,7 +1324,7 @@ Source/test registration is present; exact-head CI, Android device instrumentati
 | File | Responsibility | Status |
 |---|---|---|
 | `INTERACTION_DESIGN_SYSTEM.md` | Precision Tooling visual language; Material 3 color/state/typography; component state matrices; semantic haptics; motion; accessibility; layout; acceptance and anti-patterns | Added on PR #632; implementation remains incremental |
-| `compose/.../interaction/ActionHapticFeedback.kt` | Compose-only `ActionHapticPolicy`, `ActionHapticEvent`, `ActionHapticProvider`/`LocalActionHapticPolicy`, platform adapter and 40ms default frequent-tick throttle; Core JVM remains UI-free | Implemented; exact-head Android compile pending |
+| `compose/.../interaction/ActionHapticFeedback.kt` | Compose-only `ActionHapticPolicy`, `ActionHapticEvent`, `ActionHapticProvider`/`LocalActionHapticPolicy`, terminal `ActionResult` mapping, platform adapter and 40ms default frequent-tick throttle; Core JVM remains UI-free | Implemented; exact-head Android compile pending |
 | `compose/src/androidTest/.../interaction/ActionHapticFeedbackTest.kt` | Disabled-policy silence, semantic mapping and opt-in keyboard activation | Test source added; CI/device execution pending |
 | `compose/.../components/ActionButton.kt` | Enforce minimum 48dp touch target for filled and icon actions; preserve Material3 state/dispatch behavior | Implemented; UI verification pending |
 | `compose/.../components/ActionListItem.kt` | Enforce minimum 48dp list-row touch height | Implemented; UI verification pending |
