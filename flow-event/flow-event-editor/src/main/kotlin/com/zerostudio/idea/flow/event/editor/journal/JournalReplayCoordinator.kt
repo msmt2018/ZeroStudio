@@ -16,6 +16,26 @@ public class JournalReplayCoordinator(
   private val processor: DocumentChangeProcessor,
   private val stream: DocumentChangeStream,
 ) {
+  /** Starts replay from the processor's current applied document cursor. */
+  public suspend fun replayFromCurrentProcessorCursor(
+    maxEntriesPerPage: Int = 512,
+    maxBytesPerPage: Long = 2L * 1024L * 1024L,
+    maxPages: Int = 8,
+  ): JournalReplayOutcome {
+    val current = processor.state.value
+    val cursor =
+      journal.cursorAt(current.revision, current.sequence)
+        ?: return requireSnapshot(SnapshotRequiredReason.CURSOR_NOT_RETAINED)
+    return replayToStreamHead(
+      JournalReplayRequest(
+        afterCursor = cursor,
+        maxEntriesPerPage = maxEntriesPerPage,
+        maxBytesPerPage = maxBytesPerPage,
+        maxPages = maxPages,
+      ),
+    )
+  }
+
   public suspend fun replayToStreamHead(request: JournalReplayRequest): JournalReplayOutcome {
     var cursor = request.afterCursor
     var appliedCount = 0
