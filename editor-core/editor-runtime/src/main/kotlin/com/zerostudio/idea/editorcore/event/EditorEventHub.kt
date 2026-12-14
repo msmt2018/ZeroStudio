@@ -89,9 +89,9 @@ class EditorEventHub(
   override fun close() {
     val toClose = synchronized(subscriptionLock) {
       if (!closed.compareAndSet(false, true)) return
-      subscriptions.toList().also(subscriptions::clear)
+      subscriptions.toList().also { subscriptions.clear() }
     }
-    toClose.forEach(TrackedSubscriptionHandle::close)
+    toClose.forEach { it.close() }
   }
 
   private fun checkOpen() {
