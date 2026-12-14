@@ -34,6 +34,7 @@ public class DocumentChangeBatch(changes: List<DocumentChange>) {
     var inlineBytes = 0L
     var editDescriptorCount = 0
     var changedRangeCount = 0
+    val transactionIds = HashSet<com.zerostudio.idea.flow.event.editor.identity.TransactionId>()
 
     for ((index, change) in this.changes.withIndex()) {
       require(change.documentId == first.documentId) {
@@ -41,6 +42,9 @@ public class DocumentChangeBatch(changes: List<DocumentChange>) {
       }
       require(change.streamGeneration == first.streamGeneration) {
         "A batch cannot cross document stream generations"
+      }
+      require(transactionIds.add(change.transactionId)) {
+        "A transaction may appear only once in a document change batch"
       }
       require(change.sequence == expectedSequence) {
         "Document change batch contains a sequence gap or out-of-order transaction"
