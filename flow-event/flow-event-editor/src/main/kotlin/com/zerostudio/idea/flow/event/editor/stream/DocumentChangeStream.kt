@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.onCompletion
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.onSubscription
 import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.flow.transform
@@ -52,7 +53,7 @@ public class DocumentChangeStream(
     replay = 0,
     extraBufferCapacity = config.bufferCapacity,
   )
-  private val consumers = ConcurrentHashMap<SubscriptionId, DocumentConsumerRegistration>()
+  private val activeConsumers = ConcurrentHashMap<SubscriptionId, DocumentConsumerRegistration>()
   private val mutableState = kotlinx.coroutines.flow.MutableStateFlow(
     DocumentStreamState(
       documentId = documentId,
@@ -73,11 +74,7 @@ public class DocumentChangeStream(
     require(cursor.revision == mutableState.value.lastCommittedRevision)
     require(cursor.sequence == mutableState.value.lastCommittedSequence)
     check(mutableState.value.lifecycle == DocumentStreamLifecycle.OPEN)
-    val registration = DocumentConsumerRegistration(subscriptionId, cursor)
-    check(consumers.putIfAbsent(subscriptionId, registration) == null) {
-      "Subscription ID is already registered on this document stream"
-    }
-    registration
+    DocumentConsumerRegistration(this, subscriptionId, cursor)
   }
 
   public fun events(registration: DocumentConsumerRegistration): Flow<DocumentChange> =
@@ -96,7 +93,7 @@ public class DocumentChangeStream(
     change: DocumentChange,
   ) {
     mutex.withLock {
-      check(consumers[registration.subscriptionId] === registration) {
+      check(activeConsumers[registration.subscriptionId] === registration) {
         "Consumer registration is not active on this stream"
       }
       val cursor = registration.cursor
@@ -107,14 +104,15 @@ public class DocumentChangeStream(
       require(change.beforeRevision == cursor.revision) {
         "Consumer acknowledgement revision is not contiguous"
       }
-      registration.cursor =
+      registration.updateCursor(
         DocumentConsumerCursor(
           documentId = documentId,
           streamGeneration = streamGeneration,
           revision = change.afterRevision,
           sequence = change.sequence,
           lastTransactionId = change.transactionId,
-        )
+        ),
+      )
       refreshSubscriberCounts()
     }
   }
@@ -123,7 +121,8 @@ public class DocumentChangeStream(
     mutex.withLock {
       validateNextBatch(batch)
       advanceCommittedCursor(batch)
-      if (consumers.isEmpty()) {
+      refreshSubscriberCounts()
+      if (activeConsumers.isEmpty()) {
         incrementNoSubscriberCount()
         return@withLock DocumentStreamPublishResult.NoSubscribers
       }
@@ -184,7 +183,7 @@ public class DocumentChangeStream(
     mutex.withLock {
       mutableState.value = mutableState.value.copy(lifecycle = DocumentStreamLifecycle.CLOSED)
     }
-    return drained || policy == DocumentStreamClosePolicy.IMMEDIATE && closeEmitted
+    return drained || policy == DocumentStreamClosePolicy.IMMEDIATE
   }
 
   private suspend fun attach(registration: DocumentConsumerRegistration) {
@@ -192,8 +191,11 @@ public class DocumentChangeStream(
       check(mutableState.value.lifecycle == DocumentStreamLifecycle.OPEN) {
         "Document stream is closing"
       }
-      check(consumers[registration.subscriptionId] === registration) {
-        "Consumer registration is not owned by this stream"
+      check(registration.owner === this) {
+        "Consumer registration belongs to a different stream"
+      }
+      check(activeConsumers.putIfAbsent(registration.subscriptionId, registration) == null) {
+        "Subscription ID is already active on this document stream"
       }
       check(registration.cursor.revision == mutableState.value.lastCommittedRevision &&
         registration.cursor.sequence == mutableState.value.lastCommittedSequence) {
@@ -205,7 +207,7 @@ public class DocumentChangeStream(
 
   private suspend fun detach(registration: DocumentConsumerRegistration) {
     mutex.withLock {
-      consumers.remove(registration.subscriptionId, registration)
+      activeConsumers.remove(registration.subscriptionId, registration)
       refreshSubscriberCounts()
     }
   }
@@ -243,13 +245,13 @@ public class DocumentChangeStream(
   private fun refreshSubscriberCounts() {
     val current = mutableState.value
     val lagging =
-      consumers.values.count {
+      activeConsumers.values.count {
         it.cursor.sequence < current.lastCommittedSequence ||
           it.cursor.revision < current.lastCommittedRevision
       }
     mutableState.value =
       current.copy(
-        activeSubscriberCount = consumers.size,
+        activeSubscriberCount = activeConsumers.size,
         laggingSubscriberCount = lagging,
       )
   }
