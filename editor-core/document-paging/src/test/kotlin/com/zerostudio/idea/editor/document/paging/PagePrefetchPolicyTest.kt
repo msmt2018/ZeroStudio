@@ -22,6 +22,12 @@ class PagePrefetchPolicyTest {
     assertEquals(emptyList<Long>(), PagePrefetchPolicy(2).plan(5L, PagePrefetchDemand.Direction.FORWARD, 5L))
   }
 
+  @Test fun prefetchWindowHasAHardMaximum() {
+    org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+      PagePrefetchPolicy(PagePrefetchPolicy.MAXIMUM_PREFETCH_PAGES + 1)
+    }
+  }
+
   @Test fun neutralDirectionHandlesLongMaxExtentWithoutOverflow() {
     val anchor = Long.MAX_VALUE - 2L
     assertEquals(
