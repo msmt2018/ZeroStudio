@@ -8,6 +8,9 @@ public class DocumentStreamRegistry {
   private val streams = ConcurrentHashMap<DocumentId, DocumentChangeStream>()
 
   public fun register(stream: DocumentChangeStream) {
+    check(stream.state.value.lifecycle == DocumentStreamLifecycle.OPEN) {
+      "Only an open document stream can be registered"
+    }
     check(streams.putIfAbsent(stream.documentId, stream) == null) {
       "A document stream is already registered for this DocumentId"
     }
