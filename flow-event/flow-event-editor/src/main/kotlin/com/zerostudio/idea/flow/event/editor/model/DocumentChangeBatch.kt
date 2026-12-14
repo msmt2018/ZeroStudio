@@ -29,6 +29,8 @@ public class DocumentChangeBatch(changes: List<DocumentChange>) {
     var expectedSequence = first.sequence
     var expectedRevision = first.beforeRevision
     var inlineBytes = 0L
+    var editDescriptorCount = 0
+    var changedRangeCount = 0
 
     for (change in this.changes) {
       require(change.documentId == first.documentId) {
@@ -45,9 +47,17 @@ public class DocumentChangeBatch(changes: List<DocumentChange>) {
       }
       expectedSequence = expectedSequence.next()
       expectedRevision = change.afterRevision
+      editDescriptorCount = Math.addExact(editDescriptorCount, change.edits.size)
+      changedRangeCount = Math.addExact(changedRangeCount, change.changedRangesAfterCommit.size)
       inlineBytes = Math.addExact(inlineBytes, TransactionPayloadBudget.inlineBytes(change.edits))
     }
 
+    require(editDescriptorCount <= EditorPayloadLimits.MAX_EDIT_DESCRIPTORS_PER_BATCH) {
+      "Document change batch exceeds the aggregate edit-descriptor budget"
+    }
+    require(changedRangeCount <= EditorPayloadLimits.MAX_CHANGED_RANGES_PER_BATCH) {
+      "Document change batch exceeds the aggregate changed-range budget"
+    }
     require(inlineBytes <= EditorPayloadLimits.MAX_INLINE_BATCH_BYTES) {
       "Document change batch exceeds the aggregate inline payload budget"
     }
