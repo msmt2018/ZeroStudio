@@ -223,3 +223,10 @@ These changes do not complete all interaction requirements. Focus return, predic
 | `components/ActionNavigationTabs.kt` | Both visible tabs and overflow destinations avoid redundant activation of the current destination; the composite row is a focus group. |
 
 This implements the design-system rule that activating the already-selected navigation item does not emit another selection action. It does not define pop-to-top/reselect behavior; that would require an explicit, separate host navigation policy and must not be inferred by the renderer. Focus grouping provides traversal boundaries only; host-level focus entry/return, predictive Back, and restoration remain outstanding.
+
+
+## 12. Nested submenu disclosure semantics — 2026-12-15
+
+- `ActionSubmenuItem.kt` now exposes its host-controlled `expanded` state through `stateDescription` (`Expanded` / `Collapsed`) while preserving disabled-reason precedence.
+- `ActionDropdownMenu.kt` passes the exact transient expansion state already owned by its keyed submenu set; no duplicate submenu state machine or second owner was introduced.
+- This closes the accessibility-state projection gap for nested menu disclosure. Keyboard arrow-key policy, cascading placement, focus transfer into nested content and focus restoration on collapse remain separate menu-host work; this change does not claim those behaviors are complete.
