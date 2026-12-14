@@ -44,7 +44,7 @@ fun ActionButton(
 ) {
     if (!state.visible) return
     val style = actionStyle(definition, surface)
-    val busy = state.loading || state.progress != null
+    val busy = state.isBusy
     val enabled = state.isInteractable && !busy
     val interactionSource = remember { MutableInteractionSource() }
     FilledTonalButton(
@@ -58,9 +58,12 @@ fun ActionButton(
             .actionPressedScale(interactionSource, enabled)
             .semantics {
                 contentDescription = definition.accessibilityLabel ?: definition.title
-                if (busy) stateDescription = state.progressText ?: state.progress
-                    ?.let { "In progress: ${(it * 100).toInt()} percent" }
-                    ?: "In progress"
+                when {
+                    busy -> stateDescription = state.progressText ?: state.progress
+                        ?.let { "In progress: ${(it * 100).toInt()} percent" }
+                        ?: "In progress"
+                    !enabled -> state.disabledReason?.let { stateDescription = it }
+                }
             },
         interactionSource = interactionSource,
         contentPadding = PaddingValues(
@@ -164,7 +167,7 @@ fun ActionIconButton(
             iconContent.Content(
                 icon = icon,
                 modifier = Modifier.size(style.layout.iconSizeDp.dp),
-                contentDescription = definition.accessibilityLabel ?: definition.title,
+                contentDescription = null,
             )
         } else {
             Text(
