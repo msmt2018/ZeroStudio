@@ -27,6 +27,35 @@ class NetworkConnectivityStateTest {
     assertEquals(setOf(NetworkTransport.CELLULAR, NetworkTransport.VPN), state.transports)
   }
 
+  @Test
+  fun defensivelyCopiesAndProtectsTransportSet() {
+    val transports = mutableSetOf(NetworkTransport.WIFI)
+    val state = NetworkConnectivityState(
+      hasNetwork = true,
+      hasInternetCapability = true,
+      isValidated = true,
+      transports = transports,
+    )
+    transports += NetworkTransport.VPN
+
+    assertEquals(setOf(NetworkTransport.WIFI), state.transports)
+    val equivalent = NetworkConnectivityState(
+      hasNetwork = true,
+      hasInternetCapability = true,
+      isValidated = true,
+      transports = setOf(NetworkTransport.WIFI),
+    )
+    assertEquals(state, equivalent)
+    assertEquals(state.hashCode(), equivalent.hashCode())
+    val immutableTransports = state.transports as MutableSet<NetworkTransport>
+    try {
+      immutableTransports += NetworkTransport.CELLULAR
+      error("Expected the transport set to be immutable")
+    } catch (_: UnsupportedOperationException) {
+      assertEquals(setOf(NetworkTransport.WIFI), state.transports)
+    }
+  }
+
   @Test(expected = IllegalArgumentException::class)
   fun rejectsCapabilitiesForMissingNetwork() {
     NetworkConnectivityState(
