@@ -594,6 +594,7 @@ DocumentChange 至少携带 documentId、projectId、editorInstanceId/source、b
 
 ```text
 flow-event-runtime/src/main/kotlin/com/zerostudio/idea/flow/event/runtime/
+├── [x] ApplicationEventRuntime.kt
 ├── hub/
 │   ├── [x] FlowEventHub.kt
 │   └── [x] HubState.kt
@@ -610,12 +611,18 @@ flow-event-runtime/src/main/kotlin/com/zerostudio/idea/flow/event/runtime/
     └── [x] JobOwnership.kt
 flow-event-runtime/src/test/kotlin/com/zerostudio/idea/flow/event/runtime/
 ├── [x] FlowEventHubTest.kt
+├── [x] ApplicationEventRuntimeTest.kt
 ├── resource/
 │   └── [x] ResourceLeaseRegistryTest.kt
 └── subscription/
     └── [x] SubscriptionGroupTest.kt
+core/app/src/main/java/com/zerostudio/idea/flow/event/di/
+├── [x] FlowEventRuntimeQualifier.kt
+└── [x] FlowEventRuntimeModule.kt
+core/app/build.gradle.kts
+└── [x] flow-event-runtime dependency
 
-后续源码地图和逐域责任见 [FLOW_EVENT_RUNTIME_MODULE_PLAN.md](./modules/FLOW_EVENT_RUNTIME_MODULE_PLAN.md)；Scope manager、注册表、shutdown coordinator、请求/操作、恢复和监控均尚未实现。
+后续源码地图和逐域责任见 [FLOW_EVENT_RUNTIME_MODULE_PLAN.md](./modules/FLOW_EVENT_RUNTIME_MODULE_PLAN.md)；Hub registry、Scope managers、request/operation lifecycle 已在详细地图中实现；recovery/health monitoring、startup rollback、domain-specific facades 与真实业务 producer/consumer 仍未实现或接入。
 ```
 
 ### 7.6 flow-event-testing
@@ -830,7 +837,7 @@ include(
 | P2 — Contracts | **18 域首批契约与订阅测试已实现；验收未完成** | 工作分支新增 18 个强类型 Topic、共享 ID/错误/进度契约及跨域 Core 发布/订阅测试；CodeFactor `detekt.UnnecessaryParentheses` 问题已清理，最新已推送 head 检查通过。Gradle 测试仍被根构建 AGP `9.5.0` 插件解析阻塞（`dl.google.com` DNS 不可达）；producer/consumer 迁移、逐域覆盖审计与 exact-head CI 仍未完成。 |
 | P3 — Android | **Lifecycle/callback/connectivity 首批生产 API 已实现；模块验收未完成** | 已有 Lifecycle 托管 Flow/Core subscription、有界 callbackFlow adapter，以及可注入测试的 Android ConnectivityManager 状态源；两个 onboarding 网络消费者已切换为 lifecycle-owned Flow collector，并保留 metered/background-data 状态。Compose、ProcessLifecycle、ViewModel scope 和标准 dispatchers 决定复用官方 API，不创建薄包装；SAF/permission/storage/process callback、Android SDK compile/device test 与 exact-head 验证仍待实现。12 项 Connectivity JVM tests 已通过离线兼容运行器，但不是正式 Gradle/JUnit 验证。 |
 | P4 — Editor | **Gradle 模块已注册；生产 API 未开始** | `:flow-event:flow-event-editor` 已作为 Kotlin/JVM library include，并依赖 Core 与 Contracts；DocumentChange、版本校验、事务、增量合并、重同步、Journal 和 adapter 仍待实现。 |
-| P5 — Runtime | **Hub/Domain/订阅与 resource lease 生命周期基础进行中；模块验收未完成** | 工作分支新增 `FlowEventHub`、层级 `EventDomain`、订阅组所有权、域级发布/订阅、逆序资源 lease 释放及关闭测试；Scope managers、注册表、shutdown coordinator、请求/操作、恢复/监控和逐域 producer/consumer 审计仍待实现。当前 Gradle 验证被根构建 AGP 9.5.0 插件解析阻塞（`dl.google.com` DNS 不可达）；跳过 Nyx 仅用于定位该阻塞，不构成测试通过。 |
+| P5 — Runtime | **Hub/Domain/订阅与 resource lease 生命周期基础进行中；模块验收未完成** | 已有 Hub registry、Scope managers、request/operation lifecycle 与有序域关闭；本轮增加进程级 `ApplicationEventRuntime`、并发安全的 application root domain，以及 Hilt Singleton 装配。应用只拥有根域，workspace/account/window 等业务子域仍由各自 owner 创建和关闭。Recovery/health monitoring、startup rollback、Android lifecycle binding 与逐域 producer/consumer 审计仍待实现或接入。当前 Gradle 验证被根构建 AGP 9.5.0 插件解析阻塞（`dl.google.com` DNS 不可达）；跳过 Nyx 仅用于定位该阻塞，不构成测试通过。 |
 | Testing / Benchmark / Diagnostics | **Benchmark 主体源码已完成，原始测量待执行；Testing 与 Diagnostics 未开始** | `:flow-event:flow-event-benchmark` 已有 Registry、端到端 admission/receipt、并发 publisher、多分区、延迟、背压、partition lifecycle 和 managed subscription lifecycle 基准及 JUnit fixture。JMH 手动工作流现提供 1/4/8 worker JSON + GC profiler 报告；新批次尚待 CI，长时 heap-retention 与 Android 设备测量仍缺失。 |
 | Legacy retirement | **未开始** | 旧 EventBus 三模块仍 include，业务依赖和调用点仍存在。 |
 

@@ -356,6 +356,7 @@ dependencies {
   implementation(projects.core.actions)
   implementation(projects.core.common)
   implementation(project(":flow-event:flow-event-android"))
+  implementation(project(":flow-event:flow-event-runtime"))
   implementation(projects.core.indexingApi)
   implementation(projects.core.indexingCore)
   implementation(projects.core.projects)
