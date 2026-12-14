@@ -79,6 +79,7 @@ class PageLoadByteBudgetTest {
     }
     assertEquals(1, budget.statistics().queuedRequests)
     queued.cancel()
+    queued.join()
     holder.close()
   }
 
