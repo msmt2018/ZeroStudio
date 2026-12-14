@@ -19,7 +19,8 @@ Legend: EXISTING = inspected repository source; INTEGRATION = owned by another m
 
 ```text
 flow-event-editor/src/main/kotlin/com/zerostudio/idea/flow/event/editor/
-├── api/ EditorEventPublisher.kt, EditorEventSubscriber.kt, EditorChangePublisher.kt,
+├── api/ EditorEventPublisher.kt, EditorEventSubscriber.kt, EditorProtocolCapabilities.kt,
+│        EditorEventAdapter.kt, EditorChangePublisher.kt,
 │        EditorChangeSubscriber.kt, EditorEventTopics.kt,
 │        EditorInteractionTopics.kt, EditorRenderTopics.kt, EditorLanguageTopics.kt,
 │        EditorIntelligenceTopics.kt, EditorStructureTopics.kt,
@@ -27,7 +28,7 @@ flow-event-editor/src/main/kotlin/com/zerostudio/idea/flow/event/editor/
 │        EditorFormattingTopics.kt, EditorFileTopics.kt,
 │        EditorProtocolCapabilities.kt, EditorStreamHandle.kt, EditorEventAdapter.kt
 ├── identity/ DocumentRevision.kt, DocumentSequence.kt, StreamGeneration.kt,
-│             EditorViewRevision.kt, LanguageConfigRevision.kt,
+│             EditorViewRevision.kt, LanguageConfigRevision.kt, DocumentMetadataRevision.kt,
 │             TransactionId.kt, EditorProtocolIdentityMapper.kt
 ├── model/ DocumentChange.kt, DocumentChangeBatch.kt, EditorPayloadLimits.kt,
 │          Utf8ByteLength.kt, TransactionPayloadBudget.kt, DocumentSnapshotDescriptor.kt,
@@ -44,13 +45,13 @@ flow-event-editor/src/main/kotlin/com/zerostudio/idea/flow/event/editor/
 ├── stream/ DocumentChangeStream.kt, DocumentStreamConfig.kt, DocumentStreamState.kt,
 │           DocumentStreamRegistry.kt, DocumentChangeDispatcher.kt,
 │           DocumentConsumerCursor.kt, DocumentConsumerRegistration.kt,
-│           DocumentStreamClosePolicy.kt, DocumentStreamConsumerCursorRebaser.kt
+│           DocumentStreamClosePolicy.kt, DocumentStreamConsumerCursorRebaser.kt, EditorStreamHandle.kt
 ├── processor/ DocumentChangeProcessor.kt, ChangeApplyResult.kt, DocumentRecoveryRequirement.kt,
 │              ChangeContinuityValidator.kt, DuplicateChangeGuard.kt,
 │              RevisionGapDetector.kt, ConsumerRevisionState.kt
 ├── recovery/ DocumentSnapshotProvider.kt, DocumentSnapshotLease.kt, DocumentSnapshotInstaller.kt,
 │             DocumentResyncRequest.kt, DocumentResyncSession.kt,
-│             DocumentResyncCoordinator.kt, DocumentConsumerCursorRebaser.kt,
+│             DocumentResyncCoordinator.kt, DocumentConsumerCursorRebaser.kt, ExternalChangeReconciler.kt,
 │             SnapshotRevisionValidator.kt, ResyncResult.kt, ExternalChangeReconciler.kt
 ├── state/ DocumentLifecycleState.kt, DocumentDirtyState.kt, DocumentSaveState.kt,
 │          EditorInstanceState.kt, EditorInstanceStateBridge.kt, EditorCursorState.kt,
@@ -189,6 +190,14 @@ flow-event-editor/src/main/kotlin/com/zerostudio/idea/flow/event/editor/
 | IMPLEMENTED_SOURCE_UNVERIFIED | journal/JournalReplayRequest.kt | bounded page replay request |
 | IMPLEMENTED_SOURCE_UNVERIFIED | journal/JournalReplayOutcome.kt | replay, snapshot and retry outcomes |
 | IMPLEMENTED_SOURCE_UNVERIFIED | journal/JournalReplayCoordinator.kt | integrity-checked replay to stream head |
+| IMPLEMENTED_SOURCE_UNVERIFIED | api/EditorProtocolCapabilities.kt | runtime reliability/limit capability declaration |
+| IMPLEMENTED_SOURCE_UNVERIFIED | api/EditorEventAdapter.kt | committed editor-api transaction to L3 stream adapter |
+| IMPLEMENTED_SOURCE_UNVERIFIED | identity/DocumentMetadataRevision.kt | independent document metadata revision |
+| IMPLEMENTED_SOURCE_UNVERIFIED | transaction/TransactionBatcher.kt | contiguous bounded transaction batching |
+| IMPLEMENTED_SOURCE_UNVERIFIED | stream/EditorStreamHandle.kt | lifecycle-owned collector and recovery handoff |
+| IMPLEMENTED_SOURCE_UNVERIFIED | recovery/ExternalChangeReconciler.kt | external file snapshot reconciliation orchestration |
+| IMPLEMENTED_SOURCE_UNVERIFIED | history/UndoRedoCommitBridge.kt | explicit undo/redo commit event bridge |
+| IMPLEMENTED_SOURCE_UNVERIFIED | save/DocumentSaveEventBridge.kt | revision-specific save lifecycle publisher |
 | IMPLEMENTED_SOURCE_UNVERIFIED | transaction/CommittedTransactionInput.kt | immutable committed callback boundary |
 | IMPLEMENTED_SOURCE_UNVERIFIED | transaction/CommittedTransactionMapper.kt | maps validated commit input to event |
 | IMPLEMENTED_SOURCE_UNVERIFIED | transaction/TransactionRecordValidator.kt | revision/identity/range/budget validation |
@@ -198,7 +207,7 @@ flow-event-editor/src/main/kotlin/com/zerostudio/idea/flow/event/editor/
 
 
 
-Implemented production sources (114 files). Every row marked IMPLEMENTED_SOURCE_UNVERIFIED is committed, but has not been compile-verified. Remaining files in the target tree are TARGET. External owners remain EXISTING/INTEGRATION/DEFERRED. A target becomes implemented only when the exact production file is committed and its API has a defined producer/consumer. Interfaces without real callers are not complete. No placeholder/no-op/demo source is accepted. Tests remain outside this map until the production source-map closure gate.
+Implemented production sources (122 files). Every row marked IMPLEMENTED_SOURCE_UNVERIFIED is committed, but has not been compile-verified. Remaining files in the target tree are TARGET. External owners remain EXISTING/INTEGRATION/DEFERRED. A target becomes implemented only when the exact production file is committed and its API has a defined producer/consumer. Interfaces without real callers are not complete. No placeholder/no-op/demo source is accepted. Tests remain outside this map until the production source-map closure gate.
 
 
 Batch-bound refinement: DocumentChangeBatch now enforces aggregate limits of 256 committed transactions, 16,384 edit descriptors, 16,384 changed ranges and 256 KiB inline UTF-8 payload. Per-transaction limits remain independently enforced. These are explicit admission ceilings, not measured optimal capacities; production tuning remains a later benchmark decision.
@@ -393,3 +402,6 @@ Do not begin Editor test-source planning or implementation until the full produc
 
 
 Replay integration: journal replay requires the live stream collector to be paused/cancelled. Each entry is integrity-checked and applied through the same DocumentChangeProcessor continuity gate. Replay completes only when the processor cursor exactly matches the current stream head; otherwise the caller continues paging, waits for stream commit, or performs snapshot resync. A fresh stream registration is created after replay.
+
+
+Adapter boundaries: EditorEventAdapter consumes only authoritative committed-transaction records; it never mutates Document state. EditorStreamHandle owns one collector and only acknowledges applied contiguous changes. ExternalChangeReconciler delegates the atomic reload/merge to the editor-api applier. UndoRedoCommitBridge requires an explicit UNDO/REDO direction. DocumentSaveEventBridge publishes SaveStarted only after the serialized save coordinator acquires its write slot. Document metadata revision is independent from text content revision.
