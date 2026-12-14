@@ -16,6 +16,7 @@ class PagePrefetchCacheCoordinator(
   private val scheduler: PagePrefetchScheduler,
   private val reader: DocumentFragmentReader = DocumentFragmentReader(),
   private val maxPageBytes: Int,
+  private val loadBudget: PageLoadByteBudget = PageLoadByteBudget(maxPageBytes.toLong()),
 ) {
   init {
     require(maxPageBytes > 0)
@@ -46,24 +47,34 @@ class PagePrefetchCacheCoordinator(
       } else {
         val descriptor = pageIndex.pages.getOrNull(request.pageIndex.toInt())
           ?: throw IndexOutOfBoundsException("Unknown page index ${request.pageIndex}")
-        val snapshot = acquireSnapshot(request)
+        require(descriptor.byteRange.length <= maxPageBytes.toLong()) {
+          "Page ${request.pageIndex} exceeds the configured bounded read size"
+        }
+        // Reserve transient decode/read memory before acquiring a snapshot or starting I/O.
+        // The reservation is released after cache admission, independently of the resident lease.
+        val reservation = loadBudget.reserve(descriptor.byteRange.length)
         try {
-          if (snapshot.documentId != request.documentId ||
-            snapshot.version != request.documentVersion) {
-            throw IllegalStateException("Snapshot provider returned a foreign or stale lease")
+          val snapshot = acquireSnapshot(request)
+          try {
+            if (snapshot.documentId != request.documentId ||
+              snapshot.version != request.documentVersion) {
+              throw IllegalStateException("Snapshot provider returned a foreign or stale lease")
+            }
+            val page = reader.readPage(snapshot, descriptor, maxPageBytes)
+            when (cache.put(page)) {
+              PageCacheAdmission.CACHED -> Unit
+              PageCacheAdmission.REJECTED_OVERSIZE ->
+                throw IllegalStateException("Page ${request.pageIndex} exceeds the resident cache budget")
+              PageCacheAdmission.REJECTED_PINNED_BUDGET ->
+                throw IllegalStateException("Page cache admission failed because its budget is pinned or revision mismatched")
+            }
+          } catch (cancelled: CancellationException) {
+            throw cancelled
+          } finally {
+            snapshot.close()
           }
-          val page = reader.readPage(snapshot, descriptor, maxPageBytes)
-          when (cache.put(page)) {
-            PageCacheAdmission.CACHED -> Unit
-            PageCacheAdmission.REJECTED_OVERSIZE ->
-              throw IllegalStateException("Page ${request.pageIndex} exceeds the resident cache budget")
-            PageCacheAdmission.REJECTED_PINNED_BUDGET ->
-              throw IllegalStateException("Page cache admission failed because its budget is pinned or revision mismatched")
-          }
-        } catch (cancelled: CancellationException) {
-          throw cancelled
         } finally {
-          snapshot.close()
+          reservation.close()
         }
       }
     }
