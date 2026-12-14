@@ -20,20 +20,19 @@ Legend: EXISTING = inspected repository source; INTEGRATION = owned by another m
 ```text
 flow-event-editor/src/main/kotlin/com/zerostudio/idea/flow/event/editor/
 ├── api/ EditorEventPublisher.kt, EditorEventSubscriber.kt, EditorProtocolCapabilities.kt,
-│        EditorEventAdapter.kt, EditorChangePublisher.kt,
-│        EditorChangeSubscriber.kt, EditorEventTopics.kt,
-│        EditorInteractionTopics.kt, EditorRenderTopics.kt, EditorLanguageTopics.kt,
-│        EditorIntelligenceTopics.kt, EditorStructureTopics.kt,
+│        EditorEventAdapter.kt, EditorChangePublisher.kt, EditorChangeSubscriber.kt,
+│        EditorEventTopics.kt, EditorInteractionTopics.kt, EditorRenderTopics.kt,
+│        EditorLanguageTopics.kt, EditorIntelligenceTopics.kt, EditorStructureTopics.kt,
 │        EditorSearchTopics.kt, EditorHistoryTopics.kt, EditorPersistenceTopics.kt,
-│        EditorFormattingTopics.kt, EditorFileTopics.kt,
-│        EditorProtocolCapabilities.kt, EditorStreamHandle.kt, EditorEventAdapter.kt
+│        EditorFormattingTopics.kt, EditorFileTopics.kt
 ├── identity/ DocumentRevision.kt, DocumentSequence.kt, StreamGeneration.kt,
+│             DocumentMetadataRevision.kt,
 │             EditorViewRevision.kt, LanguageConfigRevision.kt, DocumentMetadataRevision.kt,
 │             TransactionId.kt, EditorProtocolIdentityMapper.kt
 ├── model/ DocumentChange.kt, DocumentChangeBatch.kt, EditorPayloadLimits.kt,
 │          Utf8ByteLength.kt, TransactionPayloadBudget.kt, DocumentSnapshotDescriptor.kt,
-│          DocumentTransactionRecord.kt, TextEditDescriptor.kt, TextByteRange.kt,
-│          ChangePayloadReference.kt, DocumentMetadataRevision.kt, CommitOrigin.kt
+│          TextEditDescriptor.kt, TextByteRange.kt, ChangePayloadReference.kt,
+│          CommitOrigin.kt
 ├── transaction/ CommittedTransactionInput.kt, CommittedTransactionMapper.kt,
 │               TransactionRecordValidator.kt, TransactionOrdering.kt,
 │               TransactionBatcher.kt
@@ -52,10 +51,7 @@ flow-event-editor/src/main/kotlin/com/zerostudio/idea/flow/event/editor/
 ├── recovery/ DocumentSnapshotProvider.kt, DocumentSnapshotLease.kt, DocumentSnapshotInstaller.kt,
 │             DocumentResyncRequest.kt, DocumentResyncSession.kt,
 │             DocumentResyncCoordinator.kt, DocumentConsumerCursorRebaser.kt, ExternalChangeReconciler.kt,
-│             SnapshotRevisionValidator.kt, ResyncResult.kt, ExternalChangeReconciler.kt
-├── state/ DocumentLifecycleState.kt, DocumentDirtyState.kt, DocumentSaveState.kt,
-│          EditorInstanceState.kt, EditorInstanceStateBridge.kt, EditorCursorState.kt,
-│          EditorSelectionState.kt, EditorViewportState.kt
+│             SnapshotRevisionValidator.kt, ResyncResult.kt
 ├── interaction/ EditorInteractionEvents.kt, EditorInputCompositionEvents.kt,
 │               EditorCursorEvents.kt, EditorSelectionEvents.kt, EditorViewportEvents.kt
 ├── rendering/ EditorLayoutEvents.kt, EditorRenderEvents.kt, LayoutRevision.kt, RenderGeneration.kt,
@@ -68,8 +64,9 @@ flow-event-editor/src/main/kotlin/com/zerostudio/idea/flow/event/editor/
 ├── search/ EditorSearchEvents.kt, EditorReplaceEvents.kt, EditorIndexInvalidation.kt
 ├── file/ EditorFileEvents.kt
 ├── formatting/ EditorFormattingEvents.kt
-├── history/ EditorHistoryEvents.kt, HistoryRevisionMapper.kt, UndoRedoCommitBridge.kt
+├── history/ EditorHistoryEvents.kt, HistoryRevisionMapper.kt, UndoRedoCommitBridge.kt, UndoRedoCommitBridge.kt
 ├── save/ EditorSaveEvents.kt, SaveRevisionTracker.kt, DocumentSaveCoordinator.kt,
+│         DocumentSaveEventBridge.kt,
 │         DocumentSaveEventBridge.kt
 ├── lifecycle/ DocumentEventScope.kt, EditorInstanceEventScope.kt, EditorInstanceScope.kt, EditorInstanceRegistry.kt,
 │              DocumentScopeRegistry.kt, EditorSubscriptionOwner.kt
@@ -276,3 +273,6 @@ Replay integration: journal replay requires the live stream collector to be paus
 Adapter boundaries: EditorEventAdapter consumes only authoritative committed-transaction records; it never mutates Document state. EditorStreamHandle owns one collector and only acknowledges applied contiguous changes. ExternalChangeReconciler delegates the atomic reload/merge to the editor-api applier. UndoRedoCommitBridge requires an explicit UNDO/REDO direction. DocumentSaveEventBridge publishes SaveStarted only after the serialized save coordinator acquires its write slot. Document metadata revision is independent from text content revision.
 
 Stream gap monitoring: EditorStreamHandle merges the ordered change stream with the stream StateFlow. This makes no-subscriber/backpressure/journal-failure cursor advances observable even when no subsequent delta is emitted. Recovery callback runs serially with change application; after a successful snapshot it verifies processor and registration cursors match, and the stream filters buffered deltas already covered by that snapshot.
+
+
+State ownership: no parallel Editor state store is created in flow-event-editor. Document text, cursor/selection/viewport and save state remain authoritative in editor-api/EditorSession; this module provides event contracts and adapters. Runtime owns cross-document/EditorInstance scope registries and subscription-owner lifecycle. The committed `CommittedTransactionInput` is the editor-api transaction boundary record; no duplicate `DocumentTransactionRecord` model is planned.
