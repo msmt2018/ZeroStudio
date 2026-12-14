@@ -1,7 +1,8 @@
 # Flow Event Core — 核心模块开发计划与源码地图
 
 > 规范来源：`flow-event/DEVELOPMENT_PLAN.md` 第 1、2、4、5、6、7.1、10、11、12、13、14.3、14.4 节。
-> 模块状态：P1 Core 基础实现已进入主线；本分支增加了批量订阅注册/注销 API 与对应测试/JMH 对照。批量 API 尚待 exact-head CI，JMH 原始性能数据、长时 heap retention 与并发压力验收仍未关闭。本文不是“所有能力均已实现”的声明。
+> 模块状态：P1 Core 仍在 PR #636 验收中。Exact-head Flow Event Modules Verification run #864（head bd9857ca7458e050803fb7466733063848340904）失败于 Benchmark fixture tests：Backpressure fixture 仅阻塞首个回调，后续回调可能释放 hand-off 容量；ScopeRelease fixture 使用 Flow.first()，可能在 publisher 完成 sequence index retention 前取消订阅。已在 PR #636 修复 fixture：所有 downstream receipt 统一 gate、校验 suspended publisher/lease，scope preparation 保持 collector 活跃直到 publish 完成，并增加准备态与重复生命周期断言。新修订尚未获得 exact-head CI；Core 生产源码未因此改变。源码地图仍为 45 个 Core production Kotlin 文件、36 个 Core test Kotlin 文件；Benchmark fixture 改动为 2 个 production support + 4 个 test source 修改，不改变 Core 文件计数。JMH 原始性能数据与长时 heap-retention 仍未验证；P0 legacy EventBus audit 仍未关闭。不得标记 CI_VERIFIED 或 ACCEPTED。
+
 > Gradle project：`:flow-event:flow-event-core`；Package：`com.zerostudio.idea.flow.event.core`。
 > 依赖：Kotlin/JVM + kotlinx-coroutines-core；禁止 Android、Compose、业务 Contracts、Runtime、数据库、网络和持久化依赖。
 
@@ -118,7 +119,7 @@ flow-event-core/src/main/kotlin/com/zerostudio/idea/flow/event/core/
 ├── error/        EventErrorHandler.kt, EventDeliveryException.kt,
 │                 SubscriberFailure.kt
 ├── util/         FlowExtensions.kt, EventValidation.kt
-└── internal/     InMemoryEventBus.kt
+└── internal/     InMemoryEventBus.kt  # publisher leases, scope-safe sequence reclamation
 ```
 
 父计划 14.3 的候选增补（不是现有 API 声明）：
@@ -191,3 +192,86 @@ Test addition:
 
 Benchmark addition:
 - `SubscriptionRegistryBenchmark.registerBatchAndUnregister` compares batch snapshot publication/removal with the existing single-entry lifecycle at 1/8/32/128 entries.
+
+
+## 10. In-flight publisher ownership and scope sequence reclamation
+
+A publisher lease is acquired for each matching partition only while the partition is still the
+current live stream in the bus. The lease covers mutex wait, bounded-buffer suspension, admission,
+rejection and cancellation cleanup. It is released in a finally block on every path.
+
+- InMemoryEventBus.activePublisherCount(scopeId) reports in-flight publishers for one
+  subscription scope. It is a lifecycle diagnostic only; it is not an admission receipt or handler
+  acknowledgement.
+- releaseScope(scopeId) returns false while an upstream collection, in-flight publisher or live
+  partition still owns that scope. This prevents a publisher that captured an older immutable
+  Registry snapshot from recreating sequence state after the scope owner reclaimed it.
+- A stale immutable Registry snapshot cannot publish through an evicted partition: the bus checks
+  the current topic/scope/mode stream identity before acquiring the publisher lease.
+- InMemoryEventBusPublisherLeaseTest.kt covers suspending backpressure, contention, cancellation,
+  and scope-local accounting. Partition lifecycle fixtures assert publisher leases return to zero.
+- These checks establish lifecycle accounting and reclamation correctness; they do not replace
+  JMH throughput/latency measurements or long-duration heap-retention profiling.
+
+
+## 11. Publisher lease regression source-map additions (2026-12-14)
+
+Five independently scoped Core tests have been added:
+- `internal/InMemoryEventBusCloseLeaseTest.kt`: bus close unblocks the suspended publisher as `Rejected(CLOSED)`, and scope publisher/upstream/partition accounting drains.
+- `internal/InMemoryEventBusScopeReleaseTest.kt`: release is refused while a live collector partition exists and succeeds idempotently after final teardown.
+- `internal/InMemoryEventBusSequenceReclamationTest.kt`: retained sequence survives idle partition eviction and resets only after explicit owner release.
+- `internal/InMemoryEventBusTryPublishLeaseTest.kt`: successful non-suspending admission releases its lease synchronously while sequence state remains retained until release.
+- `internal/InMemoryEventBusTryPublishBackpressureLeaseTest.kt`: bounded-buffer rejection returns `BUFFER_FULL` and does not retain a publisher lease.
+
+These test sources remain unverified until exact-head CI completes. They do not close JMH, long-duration heap-retention, Android device, or legacy EventBus P0 gates.
+
+
+## 12. Core error-boundary regression source-map additions (2026-12-14)
+
+- `error/SubscriberFailureTest.kt`: verifies metadata/event identity copying, payload-free field shape, original exception retention, cancellation classification, and constructor validation.
+- `error/EventDeliveryExceptionTest.kt`: verifies stable topic/event/scope identity in the wrapper and original exception cause chaining.
+- `error/EventErrorHandlerTest.kt`: verifies exact failure-record delivery and propagation of reporter exceptions and cancellation.
+
+The three tests are present in the PR branch source tree. Their execution status is determined only by the corrected exact-head CI run; the earlier #769 success predates these changes.
+
+
+## 13. Caller cancellation versus bus-close race test
+
+- `internal/InMemoryEventBusCallerCancellationCloseRaceTest.kt` verifies that a caller-cancelled publisher remains cancelled when bus close follows the cancellation request, and that the scope publisher lease returns to zero.
+- This test has not yet passed exact-head CI.
+
+
+## 14. Scope-owned lifecycle indexes (2026-12-14, PR #636)
+
+### Production source change
+
+- `internal/InMemoryEventBus.kt` now maintains `activePartitionsByScope` alongside the canonical `streams` map. Partition creation increments the owner count; final collector eviction decrements it; bus close clears the index atomically with the stream map.
+- `activePartitionCount(scopeId)` exposes the number of live topic/scope/mode partitions owned by one scope. The existing global property and method remain unchanged.
+- `sequenceKeysByScope` indexes every retained `TopicScopeKey` by owner scope. Successful suspending and non-suspending admissions update the canonical sequence map and its reverse index under the same bus lock.
+- `retainedSequenceCount(scopeId)` exposes owner-local retained sequence state. `releaseScope` now removes only the selected owner's keys rather than scanning all keys belonging to unrelated scopes.
+- The reverse indexes are diagnostics/lifecycle accelerators, not alternate sources of event delivery truth. `streams` and `sequenceCounters` remain canonical; all index mutations occur under the existing bus lock.
+
+### Source map additions
+
+- Modified production: `flow-event-core/src/main/kotlin/com/zerostudio/idea/flow/event/core/internal/InMemoryEventBus.kt`.
+- Added tests:
+  - `internal/InMemoryEventBusScopeIndexTest.kt` — independent counts for exact/descendant partitions and unrelated scopes.
+  - `internal/InMemoryEventBusSequenceIndexTest.kt` — release of one scope does not remove another scope's retained sequence keys.
+  - `internal/InMemoryEventBusScopeIndexStressTest.kt` — 48 scopes / 96 partitions with deterministic owner teardown.
+  - `internal/InMemoryEventBusSequenceIndexStressTest.kt` — 24 scopes / 96 topic partitions with per-owner sequence reclamation.
+  - `internal/InMemoryEventBusIndexCloseTest.kt` — bus shutdown clears both reverse indexes and canonical retained state.
+
+### Acceptance boundary
+
+- The tests assert counts and cleanup against the public bus lifecycle diagnostics; they do not assert throughput or allocation improvements.
+- Exact-head Core test/check and complete Flow Event module verification are required before marking this batch CI_VERIFIED.
+- JMH must separately compare releaseScope cost across unrelated retained scopes, and heap-retention profiling must verify the reverse index does not retain released ScopeIds or TopicScopeKeys.
+
+
+## 15. Exact-head benchmark fixture hardening (2026-12-14, PR #636)
+
+- The previous exact-head Flow Event runs on `122dffff16a30c03f8eb54ac75c4a6e349d3817a` completed with four failures in `:flow-event:flow-event-benchmark:test`. The job summary exposed fixture setup/stress and scope-release teardown stack locations but not assertion messages; this plan records the observed failure without claiming an unverified root cause.
+- Backpressure fixture gates the first downstream handler, uses non-suspending `tryPublish` calls to discover the actual SharedFlow/channelFlow saturation boundary (`BUFFER_FULL`), and only then starts the publisher whose suspension/close/cancellation is measured. It does not assume a fixed number of in-flight events. Receipt validation includes all admitted event IDs.
+- Scope-release benchmark fixture waits for global upstream collection quiescence and owner-local partition/publisher lease quiescence before calling `releaseScope` or reusing a target owner. Teardown drains owners before validating canonical sequence counts and closing the bus.
+- Benchmark source map includes `ScopeReleaseBenchmarkSupportTest.kt`, `ScopeReleaseBenchmarkSupportStressTest.kt` (128 background scopes × 16 target keys and repeated invocation reclamation), and `BenchmarkFixtureTestSupport.kt`, which preserves primary failures while suppressing cleanup failures.
+- This is fixture correctness coverage, not a Core throughput or memory-retention result. Exact-head CI is pending; JMH raw JSON and long-duration heap profiling remain required.
