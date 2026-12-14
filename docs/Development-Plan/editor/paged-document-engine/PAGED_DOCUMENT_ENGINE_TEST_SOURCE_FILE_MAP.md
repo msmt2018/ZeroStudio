@@ -100,3 +100,6 @@ These are test sources only; exact-head UNIT_TEST remains unverified.
 - `PagePrefetchDemandControllerTest.kt`: latest-generation replacement, monotonic generation enforcement, cancellation of owned work and preservation of caller-scope ownership.
 
 These are test sources only; BUILD / UNIT_TEST / INTEGRATION remain unverified until exact-head workflows complete.
+
+
+Additional hard-bound coverage: `PageLoadByteBudgetTest.reservationQueueHasAHardCapacity` verifies queue saturation rejection; `PagePrefetchPolicyTest.prefetchWindowHasAHardMaximum` verifies the per-demand page-count cap.
