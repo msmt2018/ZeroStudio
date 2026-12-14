@@ -32,7 +32,7 @@ class PageLoadByteBudgetTest {
     val holder = budget.reserve(70L)
     val first = async { budget.reserve(70L) }
     yield()
-    val second = async { budget.reserve(30L) }
+    val second = async { budget.reserve(40L) }
     yield()
 
     assertFalse(first.isCompleted)
@@ -45,7 +45,7 @@ class PageLoadByteBudgetTest {
     firstReservation.close()
 
     val secondReservation = second.await()
-    assertEquals(30L, secondReservation.reservedBytes)
+    assertEquals(40L, secondReservation.reservedBytes)
     secondReservation.close()
     assertEquals(100L, budget.availableBytes)
   }
