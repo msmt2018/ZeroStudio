@@ -63,9 +63,7 @@ flow-event-editor/src/main/kotlin/com/zerostudio/idea/flow/event/editor/
 ├── save/ EditorSaveEvents.kt, SaveRevisionTracker.kt, DocumentSaveEventBridge.kt
 ├── lifecycle/ DocumentEventScope.kt, EditorInstanceScope.kt, EditorInstanceRegistry.kt,
 │              DocumentScopeRegistry.kt, EditorSubscriptionOwner.kt
-└── adapter/ EditorDocumentChangeAdapter.kt, EditorSessionStateAdapter.kt,
-             ExistingEditorEventHubAdapter.kt, DocumentProviderEventAdapter.kt,
-             FileWatcherEventAdapter.kt
+
 ```
 
 ## Implementation ledger
@@ -87,6 +85,9 @@ flow-event-editor/src/main/kotlin/com/zerostudio/idea/flow/event/editor/
 | IMPLEMENTED_SOURCE_UNVERIFIED | model/EditorPayloadLimits.kt | hard inline UTF-8 payload ceiling |
 | IMPLEMENTED_SOURCE_UNVERIFIED | model/Utf8ByteLength.kt | allocation-free UTF-8 byte counting |
 | IMPLEMENTED_SOURCE_UNVERIFIED | api/EditorEventTopics.kt | stable typed change topic |
+| IMPLEMENTED_SOURCE_UNVERIFIED | api/EditorChangePublisher.kt | Core typed publisher adapter |
+| IMPLEMENTED_SOURCE_UNVERIFIED | api/EditorChangeSubscriber.kt | document-scoped Flow collector adapter |
+| IMPLEMENTED_SOURCE_UNVERIFIED | lifecycle/DocumentEventScope.kt | stable document scope mapping |
 | IMPLEMENTED_SOURCE_UNVERIFIED | transaction/CommittedTransactionInput.kt | immutable committed callback boundary |
 | IMPLEMENTED_SOURCE_UNVERIFIED | transaction/CommittedTransactionMapper.kt | maps validated commit input to event |
 | IMPLEMENTED_SOURCE_UNVERIFIED | transaction/TransactionRecordValidator.kt | revision/identity/range/budget validation |
@@ -96,7 +97,24 @@ flow-event-editor/src/main/kotlin/com/zerostudio/idea/flow/event/editor/
 
 
 
-Implemented in E1 production batch (19 files): identity/DocumentRevision.kt, DocumentSequence.kt, StreamGeneration.kt, TransactionId.kt, EditorProtocolIdentityMapper.kt; model/TextByteRange.kt, ChangePayloadReference.kt, TextEditDescriptor.kt, CommitOrigin.kt, DocumentChange.kt; api/EditorEventTopics.kt. These are committed production sources, not yet compile-verified. Remaining target groups are TARGET. External owners remain EXISTING/INTEGRATION/DEFERRED. A target becomes implemented only when the exact production file is committed and its API has a defined producer/consumer. Interfaces without real callers are not complete. No placeholder/no-op/demo source is accepted. Tests remain outside this map until the production source-map closure gate.
+Implemented production sources (22 files): identity/DocumentRevision.kt, DocumentSequence.kt, StreamGeneration.kt, TransactionId.kt, EditorProtocolIdentityMapper.kt; model/TextByteRange.kt, ChangePayloadReference.kt, TextEditDescriptor.kt, CommitOrigin.kt, DocumentChange.kt; api/EditorEventTopics.kt. These are committed production sources, not yet compile-verified. Remaining target groups are TARGET. External owners remain EXISTING/INTEGRATION/DEFERRED. A target becomes implemented only when the exact production file is committed and its API has a defined producer/consumer. Interfaces without real callers are not complete. No placeholder/no-op/demo source is accepted. Tests remain outside this map until the production source-map closure gate.
 
 
 Batch-bound refinement: DocumentChangeBatch now enforces aggregate limits of 256 committed transactions, 16,384 edit descriptors, 16,384 changed ranges and 256 KiB inline UTF-8 payload. Per-transaction limits remain independently enforced. These are explicit admission ceilings, not measured optimal capacities; production tuning remains a later benchmark decision.
+
+
+## External integration targets (not part of flow-event-editor)
+
+The Kotlin/JVM protocol module must not depend on the Android `:editor-core:editor-api`, Sora, Android framework or file-provider implementations. The following adapters belong to their owning integration modules:
+
+| Target owner | Integration source | Responsibility |
+|---|---|---|
+| `:editor-core:editor-runtime` | `EditorDocumentChangeAdapter.kt` | bridge post-commit EditorDocument listener into CommittedTransactionInput |
+| `:editor-core:editor-runtime` | `EditorSessionStateAdapter.kt` | project canonical EditorSession.stateFlow into instance-local Flow state |
+| `:editor-core:editor-runtime` | existing `EditorEventHub.kt` evolution | preserve coarse legacy consumers while adding fine-grained stream |
+| `:editor-core:editor-runtime` | `EditorInstanceRegistry.kt` integration | bind/detach instances and document scope lifecycle |
+| file/workspace owner | `DocumentProviderEventAdapter.kt` | external provider rename/delete/change mapping |
+| file/workspace owner | `FileWatcherEventAdapter.kt` | watcher lifecycle and external modification reconciliation |
+| Android/Sora integration owner | Sora/IME callback adapter | platform callbacks without leaking Android types into protocol core |
+
+These are integration targets, not files to create inside `:flow-event:flow-event-editor`. The existing module `adapter/` target directory is removed from the authoritative map.
