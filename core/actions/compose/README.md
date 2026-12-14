@@ -296,3 +296,10 @@ Catalog registration records source and instrumentation paths; it is not CI or d
 - Run `49156358833` on head `9a454ce85138315110a0a8a512bb6112c1986c6c`: isolated Actions Core JVM verification succeeded; Compose renderer + instrumentation Kotlin compilation failed at `ActionFeedbackMenuItemTest.kt:52` because one test body contained literal `\\n` escape sequences instead of line breaks.
 - Rewrote that test as ordinary formatted Kotlin while preserving its semantics assertion for host-published ERROR state (`Failed`) and action title.
 - This source correction is committed on the same PR branch. A new exact-head workflow result is required; this record does not claim compilation/test success. Phase 7 remains unaccepted; migration and legacy retirement remain frozen.
+
+
+## Interaction feedback
+
+See [Interaction Design System](../INTERACTION_DESIGN_SYSTEM.md) for the normative Material 3 visual-state, motion, accessibility, touch-target and semantic haptic contract.
+
+The Compose-only `interaction/ActionHapticFeedback.kt` exposes a policy-driven adapter over `LocalHapticFeedback`. It intentionally does not vibrate on every Action click. Emit asynchronous Confirm/Reject feedback only from the host's single authoritative result observer; do not duplicate Material/Foundation toggle feedback. Current initial 48dp target enforcement covers ActionButton, ActionIconButton, ActionListItem and ActionChip. Other controls remain subject to the documented integration and verification gates.
