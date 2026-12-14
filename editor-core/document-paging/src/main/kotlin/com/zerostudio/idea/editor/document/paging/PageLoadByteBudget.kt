@@ -113,6 +113,7 @@ class PageLoadByteBudget(
       }
     }
   }
+
 }
 
 /** Immutable diagnostics for transient page-load working memory. */
