@@ -74,7 +74,7 @@ fun ActionProgressItem(
         modifier = modifier
             .fillMaxWidth()
             .then(
-                if (state.loading) Modifier
+                if (state.isBusy) Modifier
                 else Modifier.clickable(
                     enabled = enabled,
                     role = Role.Button,
