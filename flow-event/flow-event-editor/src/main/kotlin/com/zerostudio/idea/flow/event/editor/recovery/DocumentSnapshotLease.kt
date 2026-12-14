@@ -15,6 +15,22 @@ public interface DocumentSnapshotLease : AutoCloseable {
   public suspend fun read(
     range: TextByteRange,
     maxBytes: Int,
+  ): SnapshotChunk {
+    require(maxBytes > 0) { "Snapshot read budget must be positive" }
+    val chunk = readBounded(range, maxBytes)
+    require(chunk.utf8Bytes.size <= maxBytes) {
+      "Snapshot provider exceeded the requested byte budget"
+    }
+    require(chunk.range.start >= range.start && chunk.range.endExclusive <= range.endExclusive) {
+      "Snapshot provider returned bytes outside the requested range"
+    }
+    return chunk
+  }
+
+  /** Implementations return a caller-owned byte array and never materialize the full document. */
+  public suspend fun readBounded(
+    range: TextByteRange,
+    maxBytes: Int,
   ): SnapshotChunk
 
   /** Releases this lease only; it never closes the snapshot provider or document owner. */
