@@ -325,8 +325,11 @@ public class DocumentChangeStream(
   private fun validateNextBatch(batch: DocumentChangeBatch) {
     val current = mutableState.value
     check(current.lifecycle == DocumentStreamLifecycle.OPEN) { "Document stream is not open" }
-    require(batch.inlinePayloadBytes <= config.maxBatchBytes) {
-      "Batch exceeds the configured per-stream payload budget"
+    require(batch.inlinePayloadBytes <= config.maxInlineBatchBytes) {
+      "Batch exceeds the configured per-stream inline payload budget"
+    }
+    require(batch.editDescriptorCount + batch.changedRangeCount <= config.maxBatchStructuralItems) {
+      "Batch exceeds the configured per-stream structural-item budget"
     }
     val first = batch.changes.first()
     check(first.documentId == documentId) { "Batch belongs to a different document" }
