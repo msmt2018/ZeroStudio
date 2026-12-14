@@ -2,6 +2,7 @@ package com.zerostudio.idea.flow.event.editor.save
 
 import com.zerostudio.idea.flow.event.contracts.common.DocumentId
 import com.zerostudio.idea.flow.event.contracts.common.RequestId
+import com.zerostudio.idea.flow.event.contracts.common.FailureCode
 import com.zerostudio.idea.flow.event.core.model.CorrelationId
 import com.zerostudio.idea.flow.event.editor.api.EditorEventPublisher
 import com.zerostudio.idea.flow.event.editor.api.EditorPersistenceTopics
@@ -20,8 +21,8 @@ public class DocumentSaveEventBridge(
     requestId: RequestId,
     targetRevision: DocumentRevision,
   ): RevisionedSaveResult {
+    publish(SaveRequested(documentId, requestId, targetRevision), requestId)
     try {
-      publish(SaveRequested(documentId, requestId, targetRevision), requestId)
       return when (
         val result = coordinator.save(requestId, targetRevision) {
           publish(SaveStarted(documentId, requestId, targetRevision), requestId)
@@ -61,6 +62,14 @@ public class DocumentSaveEventBridge(
         correlationId = CorrelationId(requestId.value),
       )
       throw cancelled
+    } catch (failure: Exception) {
+      publisher.tryPublish(
+        topic = EditorPersistenceTopics.saveEvents,
+        event = SaveFailed(documentId, requestId, targetRevision, FailureCode.INTERNAL),
+        scopeId = DocumentEventScope.forDocument(documentId),
+        correlationId = CorrelationId(requestId.value),
+      )
+      throw failure
     }
   }
 
