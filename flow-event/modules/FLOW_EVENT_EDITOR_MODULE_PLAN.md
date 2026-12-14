@@ -247,3 +247,8 @@ Added `EditorEventPublisher` and `EditorEventSubscriber` as generic typed wrappe
 ## 17. Code intelligence, folding and navigation increment — 2026-12-15
 
 Added completion/hover/definition/references/code-action request/result events, explicit intelligence cancellation/failure facts, and transaction-correlated completion/code-action application results. Added folding region/state, symbol outline/breadcrumb and jump/navigation history events with typed topics. All async result facts carry request and content/configuration revision where applicable. Request Job ownership, timeout and pending-request lifecycle remain with the existing Flow Event Runtime PendingRequestRegistry; the Editor module does not duplicate it. Sources are committed but unverified.
+
+
+## 18. Bounded per-document delta stream increment — 2026-12-15
+
+Added `DocumentStreamConfig`, `DocumentStreamState`, consumer cursor/registration, close policy, `DocumentChangeStream`, dispatcher and registry. The stream uses one bounded SharedFlow buffer shared by all collectors, with SUSPEND and non-blocking tryPublish admission; batch count and inline byte limits are enforced. New collectors must register from a snapshot cursor equal to the stream head. Consumers acknowledge only contiguous applied transactions; lag is observable. Snapshot recovery now rebases the active stream registration only when the installed snapshot exactly matches the stream head. No per-subscriber unbounded queues are created. Sources are committed but unverified.
