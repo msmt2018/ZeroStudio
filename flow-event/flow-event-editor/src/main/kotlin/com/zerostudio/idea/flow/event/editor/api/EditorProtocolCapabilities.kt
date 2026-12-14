@@ -42,6 +42,8 @@ public class EditorProtocolCapabilities(
     require(maxBatchStructuralItems > 0 && maxBufferedStructuralItems > 0)
     require(maxBufferedStructuralItems >= maxBatchStructuralItems)
     require(maxBufferedBatches > 0)
+    require(Math.multiplyExact(maxBufferedBatches.toLong(), maxInlineBatchBytes) <= maxBufferedInlinePayloadBytes)
+    require(Math.multiplyExact(maxBufferedBatches, maxBatchStructuralItems) <= maxBufferedStructuralItems)
     require(!supportsDurableJournal || reliabilityLevels.contains(EditorEventReliability.DURABLE))
     require(supportsJournalReplay == reliabilityLevels.contains(EditorEventReliability.REPLAYABLE))
   }
