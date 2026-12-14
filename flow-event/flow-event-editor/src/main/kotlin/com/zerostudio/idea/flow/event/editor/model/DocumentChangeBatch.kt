@@ -18,6 +18,10 @@ public class DocumentChangeBatch(changes: List<DocumentChange>) {
   public val lastSequence: DocumentSequence
     get() = changes.last().sequence
 
+  public val inlinePayloadBytes: Long
+  public val editDescriptorCount: Int
+  public val changedRangeCount: Int
+
   init {
     require(this.changes.isNotEmpty()) { "A document change batch cannot be empty" }
     require(this.changes.size <= EditorPayloadLimits.MAX_CHANGES_PER_BATCH) {
@@ -60,5 +64,8 @@ public class DocumentChangeBatch(changes: List<DocumentChange>) {
     require(inlineBytes <= EditorPayloadLimits.MAX_INLINE_BATCH_BYTES) {
       "Document change batch exceeds the aggregate inline payload budget"
     }
+    inlinePayloadBytes = inlineBytes
+    editDescriptorCount = editDescriptorCount
+    changedRangeCount = changedRangeCount
   }
 }
