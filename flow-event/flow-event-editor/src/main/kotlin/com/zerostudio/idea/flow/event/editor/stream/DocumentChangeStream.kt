@@ -247,7 +247,7 @@ public class DocumentChangeStream(
       withTimeoutOrNull(config.closeTimeoutMillis) {
         publishMutex.withLock {
           synchronized(stateLock) {
-            if (mutableState.value.lifecycle == DocumentStreamLifecycle.CLOSED) {
+            if (mutableState.value.lifecycle != DocumentStreamLifecycle.OPEN) {
               false
             } else {
               mutableState.value =
