@@ -202,3 +202,14 @@ Added production sources: `CommittedTransactionInput`, `CommittedTransactionMapp
 
 
 Batch-bound refinement: DocumentChangeBatch now enforces aggregate limits of 256 committed transactions, 16,384 edit descriptors, 16,384 changed ranges and 256 KiB inline UTF-8 payload. Per-transaction limits remain independently enforced. These are explicit admission ceilings, not measured optimal capacities; production tuning remains a later benchmark decision.
+
+
+## 11. Integration boundary correction — 2026-12-15
+
+The authoritative `:flow-event:flow-event-editor` module remains pure Kotlin/JVM and depends only on Core + Contracts. It must not contain Sora, Android framework, editor-api Android Library, DocumentProvider or FileWatcher implementations. The earlier `adapter/` subtree in the target map is superseded: concrete adapters belong to their owning integration modules.
+
+- `:editor-core:editor-runtime`: EditorDocument post-commit listener bridge, EditorSession state bridge, existing EditorEventHub evolution and EditorInstance registry integration. This module can depend on editor-api and Flow Event Editor.
+- File/workspace owner: DocumentProvider and FileWatcher adapters, external rename/delete/change reconciliation.
+- Android/Sora integration owner: IME/Sora callback bridge; platform resources remain outside the protocol core.
+
+Flow Event Editor exposes only immutable protocol models, mapper inputs, Core publisher/subscriber adapters and lifecycle scope identity. This avoids dependency inversion and prevents the event infrastructure from becoming a second editor runtime.
