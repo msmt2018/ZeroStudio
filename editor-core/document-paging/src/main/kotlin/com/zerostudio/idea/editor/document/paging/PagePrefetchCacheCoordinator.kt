@@ -43,29 +43,28 @@ class PagePrefetchCacheCoordinator(
       val cached = cache.acquire(request.pageIndex)
       if (cached != null) {
         cached.close()
-        return@prefetch
-      }
-
-      val descriptor = pageIndex.pages.getOrNull(request.pageIndex.toInt())
-        ?: throw IndexOutOfBoundsException("Unknown page index ${request.pageIndex}")
-      val snapshot = acquireSnapshot(request)
-      try {
-        if (snapshot.documentId != request.documentId ||
-          snapshot.version != request.documentVersion) {
-          throw IllegalStateException("Snapshot provider returned a foreign or stale lease")
+      } else {
+        val descriptor = pageIndex.pages.getOrNull(request.pageIndex.toInt())
+          ?: throw IndexOutOfBoundsException("Unknown page index ${request.pageIndex}")
+        val snapshot = acquireSnapshot(request)
+        try {
+          if (snapshot.documentId != request.documentId ||
+            snapshot.version != request.documentVersion) {
+            throw IllegalStateException("Snapshot provider returned a foreign or stale lease")
+          }
+          val page = reader.readPage(snapshot, descriptor, maxPageBytes)
+          when (cache.put(page)) {
+            PageCacheAdmission.CACHED -> Unit
+            PageCacheAdmission.REJECTED_OVERSIZE ->
+              throw IllegalStateException("Page ${request.pageIndex} exceeds the resident cache budget")
+            PageCacheAdmission.REJECTED_PINNED_BUDGET ->
+              throw IllegalStateException("Page cache admission failed because its budget is pinned or revision mismatched")
+          }
+        } catch (cancelled: CancellationException) {
+          throw cancelled
+        } finally {
+          snapshot.close()
         }
-        val page = reader.readPage(snapshot, descriptor, maxPageBytes)
-        when (val admission = cache.put(page)) {
-          PageCacheAdmission.CACHED -> Unit
-          PageCacheAdmission.REJECTED_OVERSIZE ->
-            throw IllegalStateException("Page ${request.pageIndex} exceeds the resident cache budget")
-          PageCacheAdmission.REJECTED_PINNED_BUDGET ->
-            throw IllegalStateException("Page cache admission failed because its budget is pinned or revision mismatched")
-        }
-      } catch (cancelled: CancellationException) {
-        throw cancelled
-      } finally {
-        snapshot.close()
       }
     }
   }
