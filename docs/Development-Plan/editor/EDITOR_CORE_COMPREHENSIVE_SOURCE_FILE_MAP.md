@@ -1283,3 +1283,21 @@ Added production paths under `:editor-core:document-paging`:
 - `src/test/kotlin/com/zerostudio/idea/editor/document/paging/PagePrefetchCacheCoordinatorContractTest.kt` [PR TEST SOURCE]: cache binds to the exact index revision and rejects a nonpositive read budget.
 
 Current status: SOURCE / TEST SOURCE only. Compose viewport and PDE lifecycle callbacks are not wired yet. Legacy cache/fragment-server consolidation remains pending; this bridge does not declare the new cache the sole authority. Exact-head BUILD / UNIT_TEST / INSTRUMENTED / DEVICE / PERF are unverified.
+
+
+### A7 viewport demand replacement and in-flight byte budget — PR #634 continuation
+
+Under `:editor-core:document-paging`:
+
+- `src/main/kotlin/com/zerostudio/idea/editor/document/paging/PageLoadReservation.kt` [PR SOURCE] — idempotent reservation for transient page-load decoded heap.
+- `src/main/kotlin/com/zerostudio/idea/editor/document/paging/PageLoadByteBudget.kt` [PR SOURCE] — FIFO weighted in-flight memory admission, cancellation-safe queued reservations, terminal close and immutable statistics.
+- `src/main/kotlin/com/zerostudio/idea/editor/document/paging/ViewportPageDemandAdapter.kt` [PR SOURCE] — measured viewport byte range to revision-bound prefetch demand; excludes every visible page and handles EOF/empty documents.
+- `src/main/kotlin/com/zerostudio/idea/editor/document/paging/PagePrefetchDemandController.kt` [PR SOURCE] — per-session latest-demand ownership and monotonic generation replacement.
+- `src/main/kotlin/com/zerostudio/idea/editor/document/paging/PagePrefetchCacheCoordinator.kt` [PR SOURCE MODIFIED] — reserves a conservative 2× UTF-8 extent for decoded UTF-16 heap before snapshot acquisition/read; releases reservation on success, cancellation and failure; exposes reservation diagnostics.
+
+JVM TEST SOURCE:
+- `PageLoadByteBudgetTest.kt`
+- `ViewportPageDemandAdapterTest.kt`
+- `PagePrefetchDemandControllerTest.kt`
+
+Status: SOURCE / TEST SOURCE only. Real Compose viewport callbacks and full PDE session orchestration remain not WIRED. Legacy fragment-server/page-cache consolidation remains pending. Exact-head BUILD / UNIT_TEST / INTEGRATION / DEVICE / PERF are not inferred.
