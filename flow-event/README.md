@@ -238,3 +238,6 @@ Do not treat PR source presence as verified completion. The exact per-file inven
 Journal replay is now integrated with the consumer processor: bounded pages are integrity-checked and applied in order, and replay is accepted only for a recoverable gap. The processor resumes only when it exactly matches the live stream head; expired/corrupt/incomplete journals require snapshot recovery. Pause the live collector during replay and create a fresh stream registration afterward.
 
 Editor integration adapters now include committed transaction ingestion, bounded contiguous batching, lifecycle-owned stream collection, external file reconciliation, undo/redo commit publication, revision-specific save lifecycle publication and metadata revision tracking. Protocol capabilities expose actual stream/journal reliability and resource limits.
+
+
+EditorStreamHandle also observes the stream state, not just delta messages. A committed-but-undelivered cursor advance triggers recovery even when no later event arrives. After snapshot recovery, buffered deltas already covered by the snapshot are filtered by the consumer cursor.
