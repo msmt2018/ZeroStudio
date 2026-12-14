@@ -25,20 +25,19 @@ class PagePrefetchDemandController(
 
   /** Replaces the current demand and returns the job that executes the new immutable demand. */
   fun submit(demand: PagePrefetchDemand): Job {
-    val previous: Job?
-    val next: Job
-    synchronized(monitor) {
+    val (previous, next) = synchronized(monitor) {
       check(!closed) { "Page prefetch demand controller is closed" }
       require(demand.generation > latestGeneration) {
         "Viewport demand generations must increase monotonically"
       }
       latestGeneration = demand.generation
-      previous = activeJob
-      next = scope.launch(start = CoroutineStart.LAZY) {
-        previous?.cancelAndJoin()
+      val previousJob = activeJob
+      val nextJob = scope.launch(start = CoroutineStart.LAZY) {
+        previousJob?.cancelAndJoin()
         execute(demand)
       }
-      activeJob = next
+      activeJob = nextJob
+      previousJob to nextJob
     }
     next.invokeOnCompletion {
       synchronized(monitor) {
