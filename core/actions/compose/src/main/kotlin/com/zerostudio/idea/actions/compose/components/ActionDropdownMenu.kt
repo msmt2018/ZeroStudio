@@ -10,6 +10,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateSetOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusGroup
 import androidx.compose.ui.unit.DpOffset
 import com.zerostudio.idea.actions.compose.ActionIconContent
 import com.zerostudio.idea.actions.core.model.ActionDefinition
@@ -72,7 +73,7 @@ fun ActionDropdownMenu(
     DropdownMenu(
         expanded = expanded,
         onDismissRequest = onDismissRequest,
-        modifier = modifier,
+        modifier = modifier.focusGroup(),
         offset = offset,
     ) {
         header?.invoke(this)
