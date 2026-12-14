@@ -2,13 +2,13 @@ package com.zerostudio.idea.flow.event.contracts
 
 import com.zerostudio.idea.flow.event.contracts.ai.AssistantTopics
 import com.zerostudio.idea.flow.event.contracts.ai.ConversationChanged
-import com.zerostudio.idea.flow.event.contracts.ai.ConversationId
 import com.zerostudio.idea.flow.event.contracts.ai.ConversationTransition
-import com.zerostudio.idea.flow.event.contracts.collaboration.ActorId
 import com.zerostudio.idea.flow.event.contracts.collaboration.CollaborationTopics
 import com.zerostudio.idea.flow.event.contracts.collaboration.Presence
 import com.zerostudio.idea.flow.event.contracts.collaboration.PresenceChanged
+import com.zerostudio.idea.flow.event.contracts.common.ActorId
 import com.zerostudio.idea.flow.event.contracts.common.BreakpointId
+import com.zerostudio.idea.flow.event.contracts.common.ConversationId
 import com.zerostudio.idea.flow.event.contracts.common.DocumentId
 import com.zerostudio.idea.flow.event.contracts.common.FailureCode
 import com.zerostudio.idea.flow.event.contracts.common.FileId

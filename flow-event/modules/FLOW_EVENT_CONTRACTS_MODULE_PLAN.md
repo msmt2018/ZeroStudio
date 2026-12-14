@@ -41,7 +41,7 @@ src/test/kotlin/com/zerostudio/idea/flow/event/contracts/
 └── DomainTopicSubscriptionTest.kt
 ```
 
-首批验收测试在 Core `InMemoryEventBus` 上验证 18 个 Topic ID 唯一，并逐域发布/订阅带类型的代表事件；同时覆盖相对路径、进度及失败/取消终态约束。当前构建因 Kotlin JVM 插件 `2.4.21` 无法从配置的 Plugin Repositories 解析而未能执行，结果不能记作通过。下一步须恢复可用 exact-head CI，再完成 18 域 producer/consumer 审计和计划中尚未实现的具体事件族。
+首批验收测试在 Core `InMemoryEventBus` 上验证 18 个 Topic ID 唯一，并逐域发布/订阅带类型的代表事件；同时覆盖相对路径、进度及失败/取消终态约束。使用 Gradle 发行版 Kotlin 2.3.21、缓存 Coroutines 1.8.0 与本地 JUnit 兼容运行器，对 Core/Contracts/Runtime 生产源码离线编译并执行 25 项 Contracts/Runtime 测试通过；这不替代项目锁定 Kotlin 2.4.21 的正式 Gradle/JUnit 验证，根 Gradle 任务当前被 AGP 9.5.0 无法解析阻塞。当前工作树检索确认 18 域 Topic 在业务生产源码中尚无发布/订阅调用点，只有契约声明及测试引用；因此 Contracts 尚未完成真实 producer/consumer 闭环，也不能宣称 18 域业务订阅已完成。下一步需要按业务 owner 逐域迁移真实调用点，并在每个调用点具备双端语义证据后再扩展契约。
 
 ## 2. 18 个业务域的契约地图（逐项对应父计划第 3 节）
 
