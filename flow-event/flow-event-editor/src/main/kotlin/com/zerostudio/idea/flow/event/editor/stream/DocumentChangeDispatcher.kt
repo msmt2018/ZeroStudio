@@ -72,6 +72,8 @@ public class DocumentChangeDispatcher(
         JournalAppendRejection.REVISION_GAP,
         JournalAppendRejection.SEQUENCE_GAP,
         JournalAppendRejection.CURSOR_EXHAUSTED,
+        JournalAppendRejection.JOURNAL_OUT_OF_SYNC,
+        JournalAppendRejection.JOURNAL_STORAGE_FAILURE,
       )
   }
 }
