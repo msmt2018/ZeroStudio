@@ -884,3 +884,6 @@ JVM TEST SOURCE:
 - `PagePrefetchDemandControllerTest.kt`: generation replacement, monotonic generation guard, owned-job cancellation and caller-scope preservation.
 
 Status: 4 new production Kotlin files + 1 modified production coordinator; 3 new JVM test sources. These remain SOURCE / TEST SOURCE. The adapter/controller are not yet called by the real Compose viewport host or a fully orchestrating PDE session. Legacy `PieceTreeDocumentFragmentServer` and `PieceTreePageCache` consolidation is still open; no second cache is declared authoritative. Exact-head BUILD / UNIT_TEST / INTEGRATION / DEVICE / PERF remain separate and unverified.
+
+
+**Bounded-admission hardening (same PR):** `PageLoadByteBudget` now caps its FIFO waiter queue (default 1,024) and fails admission when the queue is full; `PagePrefetchPolicy` caps one demand at 4,096 pages. These limits prevent the new accounting layer from replacing unbounded in-flight memory with an unbounded queue of suspended coroutines. This remains SOURCE / TEST SOURCE pending exact-head validation.
