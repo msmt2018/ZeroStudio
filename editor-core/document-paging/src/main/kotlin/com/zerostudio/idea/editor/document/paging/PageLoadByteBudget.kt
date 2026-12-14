@@ -14,6 +14,7 @@ import kotlinx.coroutines.CancellationException
  */
 class PageLoadByteBudget(
   val maximumBytes: Long,
+  val maximumQueuedRequests: Int = DEFAULT_MAX_QUEUED_REQUESTS,
 ) : AutoCloseable {
   private class Waiter(val bytes: Long) {
     val result = CompletableDeferred<PageLoadReservation>()
@@ -27,6 +28,7 @@ class PageLoadByteBudget(
 
   init {
     require(maximumBytes > 0L)
+    require(maximumQueuedRequests > 0)
   }
 
   val availableBytes: Long
@@ -43,6 +45,9 @@ class PageLoadByteBudget(
       check(!closed) { "Page-load byte budget is closed" }
       if (waiters.isEmpty() && fits(bytes)) {
         return reserveLocked(bytes)
+      }
+      check(waiters.size < maximumQueuedRequests) {
+        "Page-load byte reservation queue is full ($maximumQueuedRequests)"
       }
       waiters.addLast(waiter)
     }
@@ -64,6 +69,7 @@ class PageLoadByteBudget(
       maximumBytes = maximumBytes,
       reservedBytes = reservedBytes,
       queuedRequests = waiters.size,
+      maximumQueuedRequests = maximumQueuedRequests,
       isClosed = closed,
     )
   }
@@ -114,11 +120,17 @@ data class PageLoadByteBudgetStatistics(
   val maximumBytes: Long,
   val reservedBytes: Long,
   val queuedRequests: Int,
+  val maximumQueuedRequests: Int,
   val isClosed: Boolean,
 ) {
   init {
     require(maximumBytes > 0L)
     require(reservedBytes in 0L..maximumBytes)
-    require(queuedRequests >= 0)
+    require(queuedRequests in 0..maximumQueuedRequests)
+    require(maximumQueuedRequests > 0)
+  }
+
+  companion object {
+    const val DEFAULT_MAX_QUEUED_REQUESTS = 1024
   }
 }
