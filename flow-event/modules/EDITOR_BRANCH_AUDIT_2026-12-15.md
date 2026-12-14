@@ -24,7 +24,7 @@
 
 ## Status rules
 - Mainline absence, PR source presence, merge status and CI verification are tracked separately.
-- All 123 PR Editor files are PRESENT_UNVERIFIED.
+- All 128 PR Editor files are PRESENT_UNVERIFIED.
 - Typed event contracts do not prove real producer/consumer wiring.
 - InMemory Journal does not prove durable persistence.
 - Render invalidation contracts do not prove integrated rendering or frame performance.
