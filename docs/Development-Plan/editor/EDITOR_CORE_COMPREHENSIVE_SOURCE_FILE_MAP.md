@@ -1246,3 +1246,25 @@ Status: 2 production files + 2 JVM test sources. This increment is not wired to 
 - `PagePrefetchPolicyTest.kt` [PR TEST SOURCE MODIFIED]: added a near-`Long.MAX_VALUE` regression case for alternating neutral-direction prefetch.
 
 SOURCE / TEST SOURCE only; no exact-head build/test run is returned yet.
+
+
+### A7 cancellation-safe page request deduplication and viewport demand ownership — PR #634 continuation
+
+Production sources added under the existing `:editor-core:document-paging` module:
+
+- `src/main/kotlin/com/zerostudio/idea/editor/document/paging/PageRequestKey.kt` [PR SOURCE]: immutable page-content identity using DocumentId, DocumentVersion and Long page index. Generation is excluded so identical committed page reads can be shared by overlapping viewport generations.
+- `src/main/kotlin/com/zerostudio/idea/editor/document/paging/PagePrefetchDemandKey.kt` [PR SOURCE]: demand ownership identity using DocumentId, DocumentVersion and generation; prevents cross-document/version generation collisions.
+- `src/main/kotlin/com/zerostudio/idea/editor/document/paging/PageRequestDeduplicator.kt` [PR SOURCE]: reference-counted in-flight request registry; one waiter cancellation does not cancel other waiters; final waiter cancellation cancels the loader; failures are removed for retry; close synchronously cancels all flights without closing the caller scope.
+- `src/main/kotlin/com/zerostudio/idea/editor/document/paging/PagePrefetchScheduler.kt` [PR SOURCE MODIFIED]: delegates in-flight deduplication to PageRequestDeduplicator; retains semaphore concurrency bound; cancellation is scoped by document/version/generation; loader failures reach the caller; close is synchronous.
+- `src/main/kotlin/com/zerostudio/idea/editor/document/paging/PagePrefetchSchedulerStatistics.kt` [PR SOURCE]: immutable demand/flight/waiter/closed diagnostics.
+
+JVM test sources added:
+
+- `PageRequestKeyTest.kt`: page identity and invalid negative page index.
+- `PagePrefetchDemandKeyTest.kt`: demand identity and invalid generation.
+- `PageRequestDeduplicatorTest.kt`: shared loads, waiter reference accounting, cancellation, close, failure cleanup and retry.
+- `PagePrefetchSchedulerTest.kt`: concurrent-load bound and same-page sharing across viewport generations.
+- `PagePrefetchSchedulerCancellationTest.kt`: final-waiter cancellation and synchronous close behavior.
+- `PagePrefetchSchedulerFailureTest.kt`: failure propagation and retry after a failed page read.
+
+Total increment: 5 production Kotlin files (4 new + 1 modified) and 6 JVM test files. SOURCE / TEST SOURCE only; exact-head BUILD / UNIT_TEST, PDE lifecycle wiring, cache reservation, DEVICE and PERF remain unverified.

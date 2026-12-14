@@ -837,3 +837,18 @@ This is SOURCE / TEST SOURCE only. Window edges are raw byte planning outputs an
 ### 18.28 Neutral prefetch Long-extent arithmetic hardening — 2026-12-14 (PR #634)
 
 Adjusted neutral-direction page planning to use bounded left/right distance arithmetic rather than unchecked `anchor + distance` comparisons. This prevents wraparound at Long document/page extents. Also capped eager result-list initial capacity while retaining the configured output bound. Added a near-`Long.MAX_VALUE` regression test. Source-level change only; exact-head BUILD / UNIT_TEST remains unverified.
+
+
+### 18.29 Cancellation-safe page request deduplication and viewport demand ownership — 2026-12-14 (PR #634 continuation)
+
+Completed the next A7 paging lifecycle slice in the existing `:editor-core:document-paging` owner:
+
+- Added `PageRequestKey` for immutable page identity: DocumentId + DocumentVersion + page index. Engine generation is intentionally excluded from page-content identity, allowing overlapping viewport generations to share the same version-bound page read.
+- Added `PagePrefetchDemandKey` for replaceable demand ownership: DocumentId + DocumentVersion + generation. A generation collision in another document/version can no longer cancel unrelated work.
+- Added `PageRequestDeduplicator` with reference-counted waiters, lazy loader start, final-waiter cancellation, failure eviction/retry, synchronous close and caller-scope non-ownership.
+- Reworked `PagePrefetchScheduler` to use the deduplicator, preserve a newer generation's shared load when an older demand is cancelled, bound concurrent loaders, propagate failures to the requesting coroutine, and synchronously reject/cancel work after close.
+- Added immutable scheduler/deduplicator statistics for active demand, in-flight page requests and waiter counts.
+- Added focused JVM regression sources for identity keys, same-page deduplication, cross-generation sharing, waiter cancellation, final-waiter loader cancellation, close, failure propagation and retry.
+- Updated the module README and comprehensive source map.
+
+Status: production SOURCE and JVM TEST SOURCE are present. Exact-head Gradle compilation/unit-test execution, integration with the Paged Document Engine attach/detach lifecycle, cache byte reservation and viewport/device acceptance are still unverified. No BUILD / UNIT_TEST / DEVICE / PERF pass is claimed.
