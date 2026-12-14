@@ -20,7 +20,9 @@ Legend: EXISTING = inspected repository source; INTEGRATION = owned by another m
 ```text
 flow-event-editor/src/main/kotlin/com/zerostudio/idea/flow/event/editor/
 ├── api/ EditorChangePublisher.kt, EditorChangeSubscriber.kt, EditorEventTopics.kt,
-│        EditorInteractionTopics.kt, EditorRenderTopics.kt,
+│        EditorInteractionTopics.kt, EditorRenderTopics.kt, EditorLanguageTopics.kt,
+│        EditorSearchTopics.kt, EditorHistoryTopics.kt, EditorPersistenceTopics.kt,
+│        EditorFormattingTopics.kt, EditorFileTopics.kt,
 │        EditorProtocolCapabilities.kt, EditorStreamHandle.kt, EditorEventAdapter.kt
 ├── identity/ DocumentRevision.kt, DocumentSequence.kt, StreamGeneration.kt, EditorViewRevision.kt,
 │             TransactionId.kt, EditorProtocolIdentityMapper.kt
@@ -59,6 +61,7 @@ flow-event-editor/src/main/kotlin/com/zerostudio/idea/flow/event/editor/
 ├── intelligence/ CompletionEvents.kt, HoverNavigationEvents.kt, CodeActionEvents.kt,
 │                EditorRequestLifecycle.kt
 ├── search/ EditorSearchEvents.kt, EditorReplaceEvents.kt, EditorIndexInvalidation.kt
+├── file/ EditorFileEvents.kt
 ├── formatting/ EditorFormattingEvents.kt
 ├── history/ EditorHistoryEvents.kt, HistoryRevisionMapper.kt, UndoRedoCommitBridge.kt
 ├── save/ EditorSaveEvents.kt, SaveRevisionTracker.kt, DocumentSaveEventBridge.kt
@@ -122,6 +125,29 @@ flow-event-editor/src/main/kotlin/com/zerostudio/idea/flow/event/editor/
 | IMPLEMENTED_SOURCE_UNVERIFIED | rendering/RenderInvalidationCoalescer.kt | bounded latest-generation range merge |
 | IMPLEMENTED_SOURCE_UNVERIFIED | rendering/VisibleRangeSubscription.kt | distinct viewport-to-visible-range Flow |
 | IMPLEMENTED_SOURCE_UNVERIFIED | api/EditorRenderTopics.kt | typed layout/render topic |
+| IMPLEMENTED_SOURCE_UNVERIFIED | identity/LanguageConfigRevision.kt | parser/language configuration revision |
+| IMPLEMENTED_SOURCE_UNVERIFIED | language/EditorLanguageEvents.kt | language mode/configuration facts |
+| IMPLEMENTED_SOURCE_UNVERIFIED | language/LexerParserEvents.kt | versioned lexer/parser lifecycle facts |
+| IMPLEMENTED_SOURCE_UNVERIFIED | language/SyntaxHighlightEvents.kt | incremental highlight invalidation/batch facts |
+| IMPLEMENTED_SOURCE_UNVERIFIED | language/SemanticTokenEvents.kt | semantic token range facts |
+| IMPLEMENTED_SOURCE_UNVERIFIED | language/DiagnosticEvents.kt | immutable diagnostic summary facts |
+| IMPLEMENTED_SOURCE_UNVERIFIED | language/AnalysisRevisionGate.kt | latest-request stale analysis gate |
+| IMPLEMENTED_SOURCE_UNVERIFIED | api/EditorLanguageTopics.kt | typed language/analysis topic |
+| IMPLEMENTED_SOURCE_UNVERIFIED | search/EditorSearchEvents.kt | query lifecycle without query-text leakage |
+| IMPLEMENTED_SOURCE_UNVERIFIED | search/EditorReplaceEvents.kt | post-commit replace transaction fact |
+| IMPLEMENTED_SOURCE_UNVERIFIED | search/EditorIndexInvalidation.kt | range-scoped index invalidation |
+| IMPLEMENTED_SOURCE_UNVERIFIED | api/EditorSearchTopics.kt | typed search topic |
+| IMPLEMENTED_SOURCE_UNVERIFIED | history/EditorHistoryEvents.kt | undo/redo/checkpoint/truncation facts |
+| IMPLEMENTED_SOURCE_UNVERIFIED | history/HistoryRevisionMapper.kt | editor version to history revision mapping |
+| IMPLEMENTED_SOURCE_UNVERIFIED | api/EditorHistoryTopics.kt | typed history topic |
+| IMPLEMENTED_SOURCE_UNVERIFIED | save/EditorSaveEvents.kt | revision-specific save lifecycle facts |
+| IMPLEMENTED_SOURCE_UNVERIFIED | save/SaveRevisionTracker.kt | current-vs-saved revision dirty tracking |
+| IMPLEMENTED_SOURCE_UNVERIFIED | save/DocumentSaveCoordinator.kt | serialized exact-revision save operations |
+| IMPLEMENTED_SOURCE_UNVERIFIED | api/EditorPersistenceTopics.kt | typed save topic |
+| IMPLEMENTED_SOURCE_UNVERIFIED | formatting/EditorFormattingEvents.kt | expected-revision format transaction facts |
+| IMPLEMENTED_SOURCE_UNVERIFIED | api/EditorFormattingTopics.kt | typed formatting topic |
+| IMPLEMENTED_SOURCE_UNVERIFIED | file/EditorFileEvents.kt | file association and external-change facts |
+| IMPLEMENTED_SOURCE_UNVERIFIED | api/EditorFileTopics.kt | typed file topic |
 | IMPLEMENTED_SOURCE_UNVERIFIED | transaction/CommittedTransactionInput.kt | immutable committed callback boundary |
 | IMPLEMENTED_SOURCE_UNVERIFIED | transaction/CommittedTransactionMapper.kt | maps validated commit input to event |
 | IMPLEMENTED_SOURCE_UNVERIFIED | transaction/TransactionRecordValidator.kt | revision/identity/range/budget validation |
@@ -131,7 +157,7 @@ flow-event-editor/src/main/kotlin/com/zerostudio/idea/flow/event/editor/
 
 
 
-Implemented production sources (54 files): identity/DocumentRevision.kt, DocumentSequence.kt, StreamGeneration.kt, TransactionId.kt, EditorProtocolIdentityMapper.kt; model/TextByteRange.kt, ChangePayloadReference.kt, TextEditDescriptor.kt, CommitOrigin.kt, DocumentChange.kt; api/EditorEventTopics.kt. These are committed production sources, not yet compile-verified. Remaining target groups are TARGET. External owners remain EXISTING/INTEGRATION/DEFERRED. A target becomes implemented only when the exact production file is committed and its API has a defined producer/consumer. Interfaces without real callers are not complete. No placeholder/no-op/demo source is accepted. Tests remain outside this map until the production source-map closure gate.
+Implemented production sources (77 files): identity/DocumentRevision.kt, DocumentSequence.kt, StreamGeneration.kt, TransactionId.kt, EditorProtocolIdentityMapper.kt; model/TextByteRange.kt, ChangePayloadReference.kt, TextEditDescriptor.kt, CommitOrigin.kt, DocumentChange.kt; api/EditorEventTopics.kt. These are committed production sources, not yet compile-verified. Remaining target groups are TARGET. External owners remain EXISTING/INTEGRATION/DEFERRED. A target becomes implemented only when the exact production file is committed and its API has a defined producer/consumer. Interfaces without real callers are not complete. No placeholder/no-op/demo source is accepted. Tests remain outside this map until the production source-map closure gate.
 
 
 Batch-bound refinement: DocumentChangeBatch now enforces aggregate limits of 256 committed transactions, 16,384 edit descriptors, 16,384 changed ranges and 256 KiB inline UTF-8 payload. Per-transaction limits remain independently enforced. These are explicit admission ceilings, not measured optimal capacities; production tuning remains a later benchmark decision.
@@ -158,3 +184,5 @@ Processor invariant: after a sequence/revision gap, failed projection or cancell
 Recovery invariants: snapshot reads are bounded by caller-supplied byte budgets; leases are closed by the coordinator; acquisition/install is bounded by a monotonic coroutine timeout; stale generation/revision/sequence snapshots are rejected; a consumer resumes only after an installer reports the exact snapshot cursor and the processor accepts it.
 
 Interaction/rendering semantics: cursor, selection, viewport and IME facts are ephemeral and editor-instance scoped; authoritative latest state remains EditorSession StateFlow. Cursor/selection/IME payloads are bounded. Render invalidations merge only when document, content revision and layout revision match; revision changes promote to full invalidation. RenderRevisionGate accepts only the latest owner/revision/layout/generation token.
+
+Language/search/history/save/file semantics: asynchronous analysis results are revision- and request-gated; query text is excluded from search events; replace/format/undo/redo report committed transactions; save completion names the exact saved revision and dirty state is derived from current vs last-saved revision; physical saves are serialized; external file events contain identity/revision metadata but never file contents.
