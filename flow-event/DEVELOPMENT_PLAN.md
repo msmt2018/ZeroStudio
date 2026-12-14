@@ -1556,3 +1556,6 @@ Editor snapshot recovery increment: the production source now defines bounded sn
 
 
 Editor interaction/rendering increment: committed per-instance view revisions, cursor/selection/viewport/IME event contracts, typed visual topics, layout/render revision gates, render invalidation coalescing and visible-range Flow projection. Existing EditorSession remains the latest-state owner; ephemeral facts are not persisted. Inline IME and cursor/selection payloads are bounded. No Editor tests or test planning were added; source remains compile-unverified.
+
+
+Editor language/search/history/save/file increment: committed versioned lexer/parser/highlight/semantic-token/diagnostic contracts and stale-result gate; query-text-free search lifecycle; committed replace/index invalidation; history/undo/redo/checkpoint facts; exact-revision save events and serialized save coordinator; formatting transaction facts; and external file association/change/rename/delete/reconciliation facts. Dirty state is derived from current vs last saved revision. These sources remain unverified and no Editor test planning/source was added.
