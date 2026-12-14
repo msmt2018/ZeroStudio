@@ -22,6 +22,7 @@ public class InMemoryDocumentChangeJournal(
   initialSequence: DocumentSequence,
   public val retentionPolicy: JournalRetentionPolicy = JournalRetentionPolicy(),
 ) : DocumentChangeJournal {
+  override val durability: JournalDurability = JournalDurability.VOLATILE
   private val mutex = Mutex()
   private val entries = ArrayDeque<JournalEntry>()
   private val initialRevision: DocumentRevision = initialRevision
