@@ -1518,3 +1518,18 @@ The Benchmark module now includes:
 
 
 This JMH SampleTime benchmark varies unrelated retained owners (1/8/32/128) and target-scope retained topic keys (1/4/16). It prepares state outside the measured invocation, measures only `releaseScope(targetScope)`, and verifies unrelated owner state remains unchanged. The manual JMH workflow must collect raw JSON and environment metadata before any performance conclusion. The benchmark has not yet been run.
+
+
+## Editor production implementation track — 2026-12-15
+
+The Editor module is now an explicit production implementation track, separate from the existing Core/Contracts/Runtime work. The canonical plan is [FLOW_EVENT_EDITOR_MODULE_PLAN.md](./modules/FLOW_EVENT_EDITOR_MODULE_PLAN.md); detailed protocol, stream/backpressure, integration, source-map ledger and phase roadmap are maintained under [modules/editor/](./modules/editor/).
+
+Repository audit findings that constrain implementation:
+
+- `:flow-event:flow-event-editor` is registered as a Kotlin/JVM library and currently depends on Core + Contracts.
+- Existing editor-api contracts already define UTF-8 byte-offset `Long` coordinates, half-open `TextRange`, immutable snapshots, atomic `EditTransaction`, monotonically increasing `DocumentVersion`, committed `EditResult`, save results and session `StateFlow`. Do not redefine these concepts in Flow Event Editor or introduce UTF-16/Int offsets as canonical.
+- Contracts already owns stable `DocumentId` and `ProjectId`. Reuse these IDs in the event module. Existing editor-api value classes are bridged at the editor integration boundary; Flow Event Editor must remain Kotlin/JVM and must not depend on the Android editor-api library solely for shared models.
+- `:editor-core:editor-runtime` already contains a coarse editor Flow Event facade (`EditorDomainEvent`, `EditorEventBus`, `EditorEventHub`). It is not the ordered incremental protocol. New work must integrate with this facade and migrate the committed-change producer rather than create another global bus/hub.
+- Core EventSequence is partition-local delivery order; EventVersion/schemaVersion/journal cursor/document revision remain distinct concepts.
+
+Current Editor gate: design/source-map expansion complete for this increment; production sources not yet implemented; no Editor test sources are added until all production source-map and plan items are complete. The source map is a target contract, not evidence of file existence. Mark implementation only after the actual production file is committed.
