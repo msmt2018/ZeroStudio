@@ -205,3 +205,6 @@ Batch-bound refinement: DocumentChangeBatch now enforces aggregate limits of 256
 
 
 The Editor protocol module does not contain platform adapters. EditorDocument and EditorSession integration belongs in `:editor-core:editor-runtime`; DocumentProvider/FileWatcher integration belongs to the file/workspace owner; Sora/IME callbacks belong to Android/Sora integration. This keeps the event protocol Kotlin/JVM-only and avoids a dependency on the Android editor-api library.
+
+
+The Editor consumer processor now has an explicit per-consumer revision cursor, sequence/revision continuity validation, duplicate recognition and a serialized atomic-apply boundary. Gaps pause the consumer; projection failure/cancellation fails closed; only a validated snapshot cursor that covers the gap can resume processing. This source is committed but unverified, with no Editor tests added.
