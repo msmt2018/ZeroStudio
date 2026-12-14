@@ -238,7 +238,7 @@ Journal reliability boundary: the included InMemoryDocumentChangeJournal is boun
 ## 2026-12-15 cross-branch reconciliation and exact PR inventory
 
 Main contains only the Editor module build.gradle.kts; there are no Editor src/main Kotlin files on main.
-PR #639 on feat/flow-event-editor-production contains exactly 111 Kotlin production files in the current PR file listing. All are PRESENT_UNVERIFIED, not compile-verified or merged.
+PR #639 on feat/flow-event-editor-production contains exactly 114 Kotlin production files in the current PR file listing. All are PRESENT_UNVERIFIED, not compile-verified or merged.
 The separate feat/editor-renderer-flow-event-expansion flow-event tree contains DEVELOPMENT_PLAN.md, README.md, audit/, flow-event-android/ and flow-event-core/ only. It contains no flow-event-editor module or modules directory in the inspected tree.
 PR #638 is already merged, but its changed files implement Runtime, Android and app bridges, not the Editor module.
 
