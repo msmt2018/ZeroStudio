@@ -201,7 +201,7 @@ public class InMemoryDocumentChangeJournal(
     val rangeMetadata = Math.multiplyExact(change.changedRangesAfterCommit.size.toLong(), 16L)
     val editReferenceCount = change.edits.count { it.payloadReference != null }
     val referenceCount = editReferenceCount + if (change.editBatchReference == null) 0 else 1
-    val referenceMetadata = Math.multiplyExact(referenceCount.toLong(), 64L)
+    val referenceMetadata = Math.multiplyExact(referenceCount.toLong(), 128L)
     return Math.addExact(
       128L,
       Math.addExact(inlineBytes, Math.addExact(editMetadata, Math.addExact(rangeMetadata, referenceMetadata))),
