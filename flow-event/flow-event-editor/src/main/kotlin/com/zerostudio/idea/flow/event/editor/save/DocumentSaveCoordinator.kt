@@ -28,12 +28,14 @@ public class DocumentSaveCoordinator(
   public suspend fun save(
     requestId: RequestId,
     targetRevision: DocumentRevision,
+    onStarted: suspend () -> Unit = {},
   ): RevisionedSaveResult = mutex.withLock {
     if (targetRevision < tracker.state.value.lastSavedRevision) {
       return@withLock RevisionedSaveResult.Conflict(externalRevision = null)
     }
     tracker.onSaveStarted(requestId, targetRevision)
     try {
+      onStarted()
       when (val result = handler.save(targetRevision)) {
         is RevisionedSaveResult.Saved -> {
           require(result.revision == targetRevision) {
