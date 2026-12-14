@@ -20,8 +20,9 @@ Legend: EXISTING = inspected repository source; INTEGRATION = owned by another m
 ```text
 flow-event-editor/src/main/kotlin/com/zerostudio/idea/flow/event/editor/
 ├── api/ EditorChangePublisher.kt, EditorChangeSubscriber.kt, EditorEventTopics.kt,
+│        EditorInteractionTopics.kt, EditorRenderTopics.kt,
 │        EditorProtocolCapabilities.kt, EditorStreamHandle.kt, EditorEventAdapter.kt
-├── identity/ DocumentRevision.kt, DocumentSequence.kt, StreamGeneration.kt,
+├── identity/ DocumentRevision.kt, DocumentSequence.kt, StreamGeneration.kt, EditorViewRevision.kt,
 │             TransactionId.kt, EditorProtocolIdentityMapper.kt
 ├── model/ DocumentChange.kt, DocumentChangeBatch.kt, TransactionPayloadBudget.kt,
 │          DocumentSnapshotDescriptor.kt,
@@ -105,6 +106,22 @@ flow-event-editor/src/main/kotlin/com/zerostudio/idea/flow/event/editor/
 | IMPLEMENTED_SOURCE_UNVERIFIED | recovery/DocumentResyncSession.kt | legal resync state transitions |
 | IMPLEMENTED_SOURCE_UNVERIFIED | recovery/DocumentSnapshotInstaller.kt | atomic projection replacement boundary |
 | IMPLEMENTED_SOURCE_UNVERIFIED | recovery/DocumentResyncCoordinator.kt | timeout, lease cleanup and snapshot installation |
+| IMPLEMENTED_SOURCE_UNVERIFIED | identity/EditorViewRevision.kt | per-instance view state revision |
+| IMPLEMENTED_SOURCE_UNVERIFIED | interaction/EditorInteractionEvents.kt | ephemeral interaction event root |
+| IMPLEMENTED_SOURCE_UNVERIFIED | interaction/EditorCursorEvents.kt | bounded multi-cursor state facts |
+| IMPLEMENTED_SOURCE_UNVERIFIED | interaction/EditorSelectionEvents.kt | bounded selection state facts |
+| IMPLEMENTED_SOURCE_UNVERIFIED | interaction/EditorViewportEvents.kt | viewport, visible range and scroll facts |
+| IMPLEMENTED_SOURCE_UNVERIFIED | interaction/EditorInputCompositionEvents.kt | bounded transient IME composition facts |
+| IMPLEMENTED_SOURCE_UNVERIFIED | api/EditorInteractionTopics.kt | typed interaction topic |
+| IMPLEMENTED_SOURCE_UNVERIFIED | rendering/LayoutRevision.kt | monotonic per-instance layout revision |
+| IMPLEMENTED_SOURCE_UNVERIFIED | rendering/RenderGeneration.kt | latest-frame generation identity |
+| IMPLEMENTED_SOURCE_UNVERIFIED | rendering/EditorVisualEvent.kt | typed layout/render event root |
+| IMPLEMENTED_SOURCE_UNVERIFIED | rendering/EditorLayoutEvents.kt | versioned layout invalidation/results |
+| IMPLEMENTED_SOURCE_UNVERIFIED | rendering/EditorRenderEvents.kt | versioned render invalidation/results |
+| IMPLEMENTED_SOURCE_UNVERIFIED | rendering/RenderRevisionGate.kt | stale async frame commit rejection |
+| IMPLEMENTED_SOURCE_UNVERIFIED | rendering/RenderInvalidationCoalescer.kt | bounded latest-generation range merge |
+| IMPLEMENTED_SOURCE_UNVERIFIED | rendering/VisibleRangeSubscription.kt | distinct viewport-to-visible-range Flow |
+| IMPLEMENTED_SOURCE_UNVERIFIED | api/EditorRenderTopics.kt | typed layout/render topic |
 | IMPLEMENTED_SOURCE_UNVERIFIED | transaction/CommittedTransactionInput.kt | immutable committed callback boundary |
 | IMPLEMENTED_SOURCE_UNVERIFIED | transaction/CommittedTransactionMapper.kt | maps validated commit input to event |
 | IMPLEMENTED_SOURCE_UNVERIFIED | transaction/TransactionRecordValidator.kt | revision/identity/range/budget validation |
@@ -114,7 +131,7 @@ flow-event-editor/src/main/kotlin/com/zerostudio/idea/flow/event/editor/
 
 
 
-Implemented production sources (38 files): identity/DocumentRevision.kt, DocumentSequence.kt, StreamGeneration.kt, TransactionId.kt, EditorProtocolIdentityMapper.kt; model/TextByteRange.kt, ChangePayloadReference.kt, TextEditDescriptor.kt, CommitOrigin.kt, DocumentChange.kt; api/EditorEventTopics.kt. These are committed production sources, not yet compile-verified. Remaining target groups are TARGET. External owners remain EXISTING/INTEGRATION/DEFERRED. A target becomes implemented only when the exact production file is committed and its API has a defined producer/consumer. Interfaces without real callers are not complete. No placeholder/no-op/demo source is accepted. Tests remain outside this map until the production source-map closure gate.
+Implemented production sources (54 files): identity/DocumentRevision.kt, DocumentSequence.kt, StreamGeneration.kt, TransactionId.kt, EditorProtocolIdentityMapper.kt; model/TextByteRange.kt, ChangePayloadReference.kt, TextEditDescriptor.kt, CommitOrigin.kt, DocumentChange.kt; api/EditorEventTopics.kt. These are committed production sources, not yet compile-verified. Remaining target groups are TARGET. External owners remain EXISTING/INTEGRATION/DEFERRED. A target becomes implemented only when the exact production file is committed and its API has a defined producer/consumer. Interfaces without real callers are not complete. No placeholder/no-op/demo source is accepted. Tests remain outside this map until the production source-map closure gate.
 
 
 Batch-bound refinement: DocumentChangeBatch now enforces aggregate limits of 256 committed transactions, 16,384 edit descriptors, 16,384 changed ranges and 256 KiB inline UTF-8 payload. Per-transaction limits remain independently enforced. These are explicit admission ceilings, not measured optimal capacities; production tuning remains a later benchmark decision.
@@ -139,3 +156,5 @@ These are integration targets, not files to create inside `:flow-event:flow-even
 Processor invariant: after a sequence/revision gap, failed projection or cancelled projection apply, the consumer stops accepting further deltas. Snapshot installation is accepted only for the same document and a non-older generation; within the same generation it must cover the maximum observed gap revision and sequence.
 
 Recovery invariants: snapshot reads are bounded by caller-supplied byte budgets; leases are closed by the coordinator; acquisition/install is bounded by a monotonic coroutine timeout; stale generation/revision/sequence snapshots are rejected; a consumer resumes only after an installer reports the exact snapshot cursor and the processor accepts it.
+
+Interaction/rendering semantics: cursor, selection, viewport and IME facts are ephemeral and editor-instance scoped; authoritative latest state remains EditorSession StateFlow. Cursor/selection/IME payloads are bounded. Render invalidations merge only when document, content revision and layout revision match; revision changes promote to full invalidation. RenderRevisionGate accepts only the latest owner/revision/layout/generation token.
