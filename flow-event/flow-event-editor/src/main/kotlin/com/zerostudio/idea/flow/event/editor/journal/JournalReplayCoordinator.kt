@@ -8,6 +8,7 @@ import com.zerostudio.idea.flow.event.editor.stream.DocumentChangeStream
 /**
  * Replays retained journal entries into a paused consumer projection.
  *
+ * External payload bytes are verified by the consumer's ChangePayloadStore inside its applier.
  * The live stream collector must be cancelled before replay begins. After Replayed, the caller
  * creates a fresh stream registration from the processor cursor and starts a new collector.
  */
