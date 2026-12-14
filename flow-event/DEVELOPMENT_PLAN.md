@@ -524,13 +524,8 @@ lifecycle/
   [x] LifecycleEventCollector.kt  [x] LifecycleSubscription.kt
   [x] LifecycleFlowExtensions.kt  [x] LifecycleSubscriberExtensions.kt
   [x] LifecycleScopedEventBusExtensions.kt
-  LifecycleScopeProvider.kt  ProcessLifecycleEventCollector.kt
-  ViewModelLifecycleScopeProvider.kt
-compose/
-  CollectEventAsState.kt  CollectEventWithLifecycle.kt
-  EventEffect.kt
-dispatcher/
-  AndroidEventDispatchers.kt  MainThreadEventDispatcher.kt
+compose/          # Reuse collectAsStateWithLifecycle/flowWithLifecycle; keep UI effects local
+dispatcher/       # Reuse standard CoroutineDispatchers; avoid wrapper-only API
 callback/
   [x] CallbackFlowAdapter.kt  [x] ListenerRegistration.kt
   [x] CallbackRegistrationGuard.kt  [x] CallbackBufferOverflowException.kt
@@ -542,12 +537,12 @@ tests/
   [x] CallbackFlowAdapterTest.kt  [x] CallbackRegistrationGuardTest.kt
   [x] ConnectivityMonitorTest.kt  [x] NetworkConnectivityStateTest.kt
 util/
-  ActivityEventExtensions.kt  FragmentEventExtensions.kt
+  # Activity/Fragment LifecycleOwner and Core EventScope APIs need no wrappers
 src/test/
   [x] LifecycleFlowExtensionsTest.kt
 ```
 
-`ConnectivityMonitor` exposes current Android default-network capability snapshots as a cold, conflated Flow and unregisters one listener per active collection. It does not publish Network contracts itself; callers map the platform-neutral state into an appropriately scoped business event. Android platform compilation/device validation and Connectivity JVM tests remain pending.
+`ConnectivityMonitor` exposes current Android default-network capability snapshots as a cold, conflated Flow and unregisters one listener per active collection. It does not publish Network contracts itself; callers map the platform-neutral state into an appropriately scoped business event. Ten Connectivity JVM tests pass through the offline Kotlin/JVM compatibility harness; Android API source compilation used temporary signature stubs and is not Android SDK/API compatibility validation. Official Android Gradle/JUnit testing remains blocked by AGP 9.5.0 resolution.
 
 ### 7.4 flow-event-editor
 
@@ -832,7 +827,7 @@ include(
 | P0 — 旧事件系统审计 | **进行中，未关闭** | GitHub 索引仍命中旧 EventBus 生产者、订阅者和注册入口；`:core/app`、`:core/common`、`:editor/impl` 仍有旧模块依赖，`AppEventsIndex` 仍由 app 的 kapt 配置生成。缺本地 exhaustive scan、generated source 核验、完整构建基线和运行时生命周期测试。 |
 | P1 — Core | **基础测试/检查已通过；并发与性能验收仍进行中** | 最近一次已通过的 Flow Event JVM/Android module verification 是 Run #49052901052，验证 head `54d7a0ea738199b52352c256cf24c13cc33db1d5`。后续 Run #49058154821 已取消，不计为验证。当前 managed subscription benchmark、JSON JMH 报告和手动 1/4/8 worker workflow 的最新提交正在等待 exact-head CI；JMH 原始性能测量、长时堆保留、Android 设备性能和 P0 旧 EventBus 调用点审计仍未完成。 |
 | P2 — Contracts | **18 域首批契约与订阅测试已实现；验收未完成** | 工作分支新增 18 个强类型 Topic、共享 ID/错误/进度契约及跨域 Core 发布/订阅测试；CodeFactor `detekt.UnnecessaryParentheses` 问题已清理，最新已推送 head 检查通过。Gradle 测试仍被根构建 AGP `9.5.0` 插件解析阻塞（`dl.google.com` DNS 不可达）；producer/consumer 迁移、逐域覆盖审计与 exact-head CI 仍未完成。 |
-| P3 — Android | **Lifecycle/callback/connectivity 首批生产 API 已实现；模块验收未完成** | 已有 Lifecycle 托管 Flow/Core subscription、有界 callbackFlow adapter，以及可注入测试的 Android ConnectivityManager 状态源；Compose、Process/ViewModel、dispatcher、其余平台 callback、Android SDK compile/device test 与 exact-head 验证仍待实现。ConnectivityMonitor 单测已编写，待执行。 |
+| P3 — Android | **Lifecycle/callback/connectivity 首批生产 API 已实现；模块验收未完成** | 已有 Lifecycle 托管 Flow/Core subscription、有界 callbackFlow adapter，以及可注入测试的 Android ConnectivityManager 状态源；Compose、ProcessLifecycle、ViewModel scope 和标准 dispatchers 决定复用官方 API，不创建薄包装；SAF/permission/storage/process callback、Android SDK compile/device test 与 exact-head 验证仍待实现。10 项 Connectivity JVM tests 已通过离线兼容运行器，但不是正式 Gradle/JUnit 验证。 |
 | P4 — Editor | **Gradle 模块已注册；生产 API 未开始** | `:flow-event:flow-event-editor` 已作为 Kotlin/JVM library include，并依赖 Core 与 Contracts；DocumentChange、版本校验、事务、增量合并、重同步、Journal 和 adapter 仍待实现。 |
 | P5 — Runtime | **Hub/Domain/订阅与 resource lease 生命周期基础进行中；模块验收未完成** | 工作分支新增 `FlowEventHub`、层级 `EventDomain`、订阅组所有权、域级发布/订阅、逆序资源 lease 释放及关闭测试；Scope managers、注册表、shutdown coordinator、请求/操作、恢复/监控和逐域 producer/consumer 审计仍待实现。当前 Gradle 验证被根构建 AGP 9.5.0 插件解析阻塞（`dl.google.com` DNS 不可达）；跳过 Nyx 仅用于定位该阻塞，不构成测试通过。 |
 | Testing / Benchmark / Diagnostics | **Benchmark 主体源码已完成，原始测量待执行；Testing 与 Diagnostics 未开始** | `:flow-event:flow-event-benchmark` 已有 Registry、端到端 admission/receipt、并发 publisher、多分区、延迟、背压、partition lifecycle 和 managed subscription lifecycle 基准及 JUnit fixture。JMH 手动工作流现提供 1/4/8 worker JSON + GC profiler 报告；新批次尚待 CI，长时 heap-retention 与 Android 设备测量仍缺失。 |
