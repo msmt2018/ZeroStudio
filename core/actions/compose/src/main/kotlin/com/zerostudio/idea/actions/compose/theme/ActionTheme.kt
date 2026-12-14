@@ -53,8 +53,27 @@ private val LocalActionReducedMotion = staticCompositionLocalOf { false }
 fun ActionTheme(
     tokens: ActionPresentationTokens = ActionPresentationTokens.material3Defaults(),
     reducedMotion: Boolean = false,
-    respectSystemMotion: Boolean = true,
-    hapticSettings: ActionHapticSettings = ActionHapticSettings(),
+    content: @Composable () -> Unit,
+) {
+    ActionTheme(
+        tokens = tokens,
+        reducedMotion = reducedMotion,
+        respectSystemMotion = true,
+        hapticSettings = ActionHapticSettings(),
+        content = content,
+    )
+}
+
+/**
+ * Configurable ActionTheme overload. The original three-parameter signature is retained so
+ * existing positional and trailing-lambda callers remain source-compatible.
+ */
+@Composable
+fun ActionTheme(
+    tokens: ActionPresentationTokens,
+    reducedMotion: Boolean,
+    respectSystemMotion: Boolean,
+    hapticSettings: ActionHapticSettings,
     content: @Composable () -> Unit,
 ) {
     val systemAnimationsEnabled = rememberSystemAnimationsEnabled()
