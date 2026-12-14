@@ -21,7 +21,7 @@ public data class JournalIntegrity(
       val digest = MessageDigest.getInstance(ALGORITHM)
       fun put(value: String) {
         digest.update(value.toByteArray(StandardCharsets.UTF_8))
-        digest.update(0)
+        digest.update(0.toByte())
       }
 
       put(change.documentId.value)
@@ -30,7 +30,11 @@ public data class JournalIntegrity(
       put(change.beforeRevision.value.toString())
       put(change.afterRevision.value.toString())
       put(change.transactionId.value)
+      put(change.projectId?.value.orEmpty())
+      put(change.operationId?.value.orEmpty())
+      put(change.sourceEditorInstanceId?.value.orEmpty())
       put(change.origin.name)
+      put(change.isFullReplacement.toString())
       change.edits.forEach { edit ->
         put(edit.range.start.toString())
         put(edit.range.endExclusive.toString())
@@ -51,7 +55,7 @@ public data class JournalIntegrity(
         put(it.start.toString())
         put(it.endExclusive.toString())
       }
-      val hex = digest.digest().joinToString("") { byte -> "%02x".format(byte) }
+      val hex = digest.digest().joinToString("") { byte -> "%02x".format(byte.toInt() and 0xff) }
       return JournalIntegrity(ALGORITHM, hex)
     }
   }
