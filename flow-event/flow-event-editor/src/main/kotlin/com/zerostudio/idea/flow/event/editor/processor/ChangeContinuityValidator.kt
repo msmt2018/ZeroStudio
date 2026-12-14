@@ -17,10 +17,14 @@ public object ChangeContinuityValidator {
   public fun validate(
     current: ConsumerRevisionState,
     incoming: DocumentChange,
+    allowGapRecovery: Boolean = false,
   ): ChangeContinuity {
     if (incoming.documentId != current.documentId) return ChangeContinuity.WrongDocument
     if (incoming.streamGeneration != current.streamGeneration) return ChangeContinuity.WrongGeneration
-    if (current.syncState != ConsumerSyncState.SYNCHRONIZED) return ChangeContinuity.Paused
+    if (
+      current.syncState != ConsumerSyncState.SYNCHRONIZED &&
+      !(allowGapRecovery && current.syncState == ConsumerSyncState.GAP_DETECTED)
+    ) return ChangeContinuity.Paused
     if (DuplicateChangeGuard.isExactLastDuplicate(current, incoming)) return ChangeContinuity.Duplicate
     if (incoming.sequence <= current.sequence) return ChangeContinuity.OutOfOrder
 
