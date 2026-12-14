@@ -1547,3 +1547,6 @@ Editor E1 follow-up: the transaction boundary now has an immutable committed inp
 
 
 Editor integration boundary clarification: `:flow-event:flow-event-editor` is strictly Kotlin/JVM and does not own Android/Sora/editor-api adapters. The concrete EditorDocument/EditorSession bridge belongs in `:editor-core:editor-runtime`; DocumentProvider/FileWatcher adapters belong to the file/workspace owner; platform callback adapters belong to Android/Sora integration. The source-map ledger separates protocol-module production files from external integration targets.
+
+
+Editor consumer processor increment: the first revision/sequence continuity gate and serialized projection processor are now committed. A consumer cursor advances only after atomic projection apply; a gap pauses the consumer; cancellation/failure marks it OUT_OF_SYNC; snapshot installation must cover the recorded gap. These sources are not compile-verified and no Editor test sources were added.
