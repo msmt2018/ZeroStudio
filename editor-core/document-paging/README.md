@@ -21,3 +21,13 @@ Production page-index, bounded resident-window cache, page leases, cross-page co
 ## Validation status
 
 Focused JVM regression sources cover concurrency limits, cross-generation sharing, cancellation reference counts, close behavior, failure propagation and retry. Source presence is not a test result. Exact-head Gradle BUILD / UNIT_TEST and device-level 100 MiB acceptance remain separate gates.
+
+
+## Viewport demand and transient load-memory budget
+
+- `ViewportPageDemandAdapter` resolves measured viewport byte ranges against the exact immutable page index and excludes all visible pages from speculative prefetch. EOF and empty-document anchors are explicit.
+- `PagePrefetchDemandController` owns only the latest session demand. New generations cancel and join prior demand; it does not close the shared scheduler or caller scope.
+- `PageLoadByteBudget` separately accounts transient in-flight decode memory. The coordinator reserves a conservative 2× UTF-8 page extent before acquiring a snapshot/read, then releases it after cache admission or any exceptional/cancellation path.
+- Transient load reservations and resident page leases are different ownership classes and must not be added together as if they were the same resource. Inspect `PageLoadByteBudgetStatistics` and `DocumentPageCache.statistics()` independently.
+
+The adapter/controller are source-level integration components; actual Compose viewport wiring, PDE attach/detach orchestration and legacy fragment-cache migration remain open. No build/test/device/performance pass is implied by these sources.
