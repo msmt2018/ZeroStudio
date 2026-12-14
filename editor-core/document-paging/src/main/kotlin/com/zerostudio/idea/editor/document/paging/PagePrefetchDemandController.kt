@@ -6,6 +6,7 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.join
 
 /**
  * Owns the latest viewport prefetch demand for one attached editor session.
@@ -33,12 +34,13 @@ class PagePrefetchDemandController(
       latestGeneration = demand.generation
       val previousJob = activeJob
       val nextJob = scope.launch(start = CoroutineStart.LAZY) {
-        previousJob?.cancelAndJoin()
+        previousJob?.join()
         execute(demand)
       }
       activeJob = nextJob
       nextJob
     }
+    previous?.cancel(CancellationException("Viewport demand superseded by generation ${nextGeneration(next)}"))
     next.invokeOnCompletion {
       synchronized(monitor) {
         if (activeJob === next) activeJob = null
@@ -47,6 +49,8 @@ class PagePrefetchDemandController(
     next.start()
     return next
   }
+
+  private fun nextGeneration(job: Job): Long = synchronized(monitor) { latestGeneration }
 
   suspend fun cancel(): Boolean {
     val job = synchronized(monitor) {
