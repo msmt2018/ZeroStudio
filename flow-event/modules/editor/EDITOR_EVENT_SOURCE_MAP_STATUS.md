@@ -68,4 +68,22 @@ flow-event-editor/src/main/kotlin/com/zerostudio/idea/flow/event/editor/
 
 ## Implementation ledger
 
-All target groups above are TARGET at baseline. External owners remain EXISTING/INTEGRATION/DEFERRED. A target becomes implemented only when the exact production file is committed and its API has a defined producer/consumer. Interfaces without real callers are not complete. No placeholder/no-op/demo source is accepted. Tests remain outside this map until the production source-map closure gate.
+### E1 committed production files
+
+| Status | File | Responsibility |
+|---|---|---|
+| IMPLEMENTED_SOURCE_UNVERIFIED | identity/DocumentRevision.kt | monotonic committed content revision |
+| IMPLEMENTED_SOURCE_UNVERIFIED | identity/DocumentSequence.kt | per-document stream sequence |
+| IMPLEMENTED_SOURCE_UNVERIFIED | identity/StreamGeneration.kt | producer lifetime generation |
+| IMPLEMENTED_SOURCE_UNVERIFIED | identity/TransactionId.kt | transaction identity |
+| IMPLEMENTED_SOURCE_UNVERIFIED | identity/EditorProtocolIdentityMapper.kt | Contracts identity bridge without Android dependency |
+| IMPLEMENTED_SOURCE_UNVERIFIED | model/TextByteRange.kt | canonical UTF-8 byte range |
+| IMPLEMENTED_SOURCE_UNVERIFIED | model/ChangePayloadReference.kt | immutable large payload reference |
+| IMPLEMENTED_SOURCE_UNVERIFIED | model/TextEditDescriptor.kt | bounded inline/reference edit descriptor |
+| IMPLEMENTED_SOURCE_UNVERIFIED | model/CommitOrigin.kt | transaction origin classification |
+| IMPLEMENTED_SOURCE_UNVERIFIED | model/DocumentChange.kt | immutable post-commit event |
+| IMPLEMENTED_SOURCE_UNVERIFIED | api/EditorEventTopics.kt | stable typed change topic |
+
+
+
+Implemented in E1 production batch (10 files): identity/DocumentRevision.kt, DocumentSequence.kt, StreamGeneration.kt, TransactionId.kt, EditorProtocolIdentityMapper.kt; model/TextByteRange.kt, ChangePayloadReference.kt, TextEditDescriptor.kt, CommitOrigin.kt, DocumentChange.kt; api/EditorEventTopics.kt. These are committed production sources, not yet compile-verified. Remaining target groups are TARGET. External owners remain EXISTING/INTEGRATION/DEFERRED. A target becomes implemented only when the exact production file is committed and its API has a defined producer/consumer. Interfaces without real callers are not complete. No placeholder/no-op/demo source is accepted. Tests remain outside this map until the production source-map closure gate.
