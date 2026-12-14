@@ -43,6 +43,8 @@ fun ActionChip(
     }
     val definition = node.definition
     val state = node.state
+    val busy = state.isBusy
+    val progress = state.progress
     if (!state.visible) return
     require(!state.indeterminate) {
         "ActionChip does not support indeterminate selection state"
@@ -64,7 +66,12 @@ fun ActionChip(
             .defaultMinSize(minHeight = 48.dp)
             .semantics {
                 contentDescription = description
-                disabledReason?.let { stateDescription = it }
+                when {
+                    busy -> stateDescription = state.progressText ?: progress
+                        ?.let { "In progress: ${(it * 100).toInt()} percent" }
+                        ?: "In progress"
+                    disabledReason != null -> stateDescription = disabledReason
+                }
             },
         label = {
             Text(
@@ -85,12 +92,20 @@ fun ActionChip(
             }
         } else null,
         trailingIcon = when {
-            state.loading -> {
+            busy -> {
                 {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(16.dp),
-                        strokeWidth = 2.dp,
-                    )
+                    if (progress == null) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(16.dp),
+                            strokeWidth = 2.dp,
+                        )
+                    } else {
+                        CircularProgressIndicator(
+                            progress = { progress },
+                            modifier = Modifier.size(16.dp),
+                            strokeWidth = 2.dp,
+                        )
+                    }
                 }
             }
             !badgeText.isNullOrBlank() -> {
