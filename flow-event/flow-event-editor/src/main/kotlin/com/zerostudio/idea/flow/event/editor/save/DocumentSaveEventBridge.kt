@@ -20,10 +20,13 @@ public class DocumentSaveEventBridge(
     requestId: RequestId,
     targetRevision: DocumentRevision,
   ): RevisionedSaveResult {
-    publish(SaveRequested(documentId, requestId, targetRevision), requestId)
-    publish(SaveStarted(documentId, requestId, targetRevision), requestId)
     try {
-      return when (val result = coordinator.save(requestId, targetRevision)) {
+      publish(SaveRequested(documentId, requestId, targetRevision), requestId)
+      return when (
+        val result = coordinator.save(requestId, targetRevision) {
+          publish(SaveStarted(documentId, requestId, targetRevision), requestId)
+        }
+      ) {
         is RevisionedSaveResult.Saved -> {
           val state = tracker.state.value
           publish(
