@@ -344,3 +344,15 @@ Host 实施必须先形成现有应用导航调用图：列出 NavController/Nav
 - Production Gate：按依赖顺序做真实生产源码；每批 5–50 个有意义文件，不能凑数。
 - Test-source Gate：仅在 Maps/Plans Gate 完成且生产源码具备稳定边界后另行制定测试源码地图和测试实施计划；此前不得新增/扩展测试源码。
 - Workflow exception：允许修复具体 CI 构建问题，但必须记录失败阶段、根因、修改源码和精确 HEAD 结果；不能以跳过任务、缩小编译范围或删除测试掩盖问题。
+
+
+## 8.1 Workflow-driven source correction — Editor Runtime compile boundary (2026-12-15)
+
+Actions Core Validation #49187926838 reached the Editor Runtime build after Core JVM and Compose production/test-source compilation succeeded. The failure was caused by three production API mismatches, not by the Action Core/Compose steps:
+- wrong JDK package for `ConcurrentModificationException`;
+- missing type argument / obsolete constructor call for `SubscriptionOptions`;
+- stale EventSubscriber subscription API and misuse of `SubscriptionRegistry` as a lifecycle registry.
+
+The correction is constrained to the existing shared Flow Event API: EditorEventHub now uses `EventSubscriber.subscribeIn`, a typed `SubscriptionOptions<EditorDomainEvent>`, and tracked `SubscriptionHandle` instances. Hub close cancels only its own handles; it does not close the caller CoroutineScope or shared bus. This avoids creating a second event bus or duplicating Flow Event Core lifecycle logic.
+
+The existing test source was inspected for API compatibility but not edited. A new exact-head Actions Core Validation result is required before this correction can be called build-verified.
