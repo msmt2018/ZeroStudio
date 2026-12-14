@@ -31,7 +31,7 @@ public class DocumentChangeBatch(changes: List<DocumentChange>) {
     var editDescriptorCount = 0
     var changedRangeCount = 0
 
-    for (change in this.changes) {
+    for ((index, change) in this.changes.withIndex()) {
       require(change.documentId == first.documentId) {
         "A batch cannot contain changes from different documents"
       }
@@ -44,7 +44,7 @@ public class DocumentChangeBatch(changes: List<DocumentChange>) {
       require(change.beforeRevision == expectedRevision) {
         "Document change batch contains a revision gap or out-of-order transaction"
       }
-      expectedSequence = expectedSequence.next()
+      if (index < this.changes.lastIndex) expectedSequence = expectedSequence.next()
       expectedRevision = change.afterRevision
       editDescriptorCount = Math.addExact(editDescriptorCount, change.edits.size)
       changedRangeCount = Math.addExact(changedRangeCount, change.changedRangesAfterCommit.size)
