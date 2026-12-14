@@ -164,7 +164,7 @@ flow-event-editor/src/main/kotlin/com/zerostudio/idea/flow/event/editor/
 | IMPLEMENTED_SOURCE_UNVERIFIED | structure/EditorSymbolEvents.kt | outline/breadcrumb facts |
 | IMPLEMENTED_SOURCE_UNVERIFIED | structure/EditorNavigationEvents.kt | jump/navigation history facts |
 | IMPLEMENTED_SOURCE_UNVERIFIED | api/EditorStructureTopics.kt | typed structure/navigation topic |
-| IMPLEMENTED_SOURCE_UNVERIFIED | stream/DocumentStreamConfig.kt | bounded count/byte buffer configuration |
+| IMPLEMENTED_SOURCE_UNVERIFIED | stream/DocumentStreamConfig.kt | bounded batch count, inline-byte and structural-item budgets |
 | IMPLEMENTED_SOURCE_UNVERIFIED | stream/DocumentStreamState.kt | stream lifecycle, cursor and backpressure state |
 | IMPLEMENTED_SOURCE_UNVERIFIED | stream/DocumentConsumerCursor.kt | per-collector applied cursor |
 | IMPLEMENTED_SOURCE_UNVERIFIED | stream/DocumentConsumerRegistration.kt | stream-owned consumer registration |
@@ -285,3 +285,6 @@ Journal cursor recovery: DocumentChangeJournal.cursorAt resolves the consumer's 
 
 
 External payload boundary: every ChangePayloadReference carries a SHA-256 content digest. JournalIntegrity binds that digest into the event record; the consumer's ChangePayloadStore lease must verify the complete referenced bytes before the projection applier commits. Journal record byte quotas do not include external payload storage quotas; payload retention is owned by the payload store/storage adapter.
+
+
+Stream memory bounds: the buffer configuration separately caps inline UTF-8 payload bytes and aggregate edit/range descriptor counts. Capability declarations validate the product of batch capacity × per-batch limits; external payload bytes remain outside the event buffer and are accessed through leases.
