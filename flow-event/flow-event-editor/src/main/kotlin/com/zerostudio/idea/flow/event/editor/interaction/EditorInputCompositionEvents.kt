@@ -5,6 +5,8 @@ import com.zerostudio.idea.flow.event.contracts.common.EditorInstanceId
 import com.zerostudio.idea.flow.event.editor.identity.DocumentRevision
 import com.zerostudio.idea.flow.event.editor.identity.EditorViewRevision
 import com.zerostudio.idea.flow.event.editor.model.Utf8ByteLength
+import com.zerostudio.idea.flow.event.editor.model.EditorPayloadLimits
+import com.zerostudio.idea.flow.event.editor.identity.TransactionId
 
 public data class InputCompositionStarted(
   public val documentId: DocumentId,
@@ -23,25 +25,22 @@ public data class InputCompositionUpdated(
   public val selectionEndUtf16: Int,
 ) : EditorInteractionEvent {
   init {
-    require(Utf8ByteLength.count(compositionText) <= MAX_COMPOSITION_BYTES) {
+    require(Utf8ByteLength.count(compositionText) <= EditorPayloadLimits.MAX_COMPOSITION_BYTES) {
       "IME composition payload exceeds the bounded inline budget"
     }
     require(selectionStartUtf16 >= 0 && selectionEndUtf16 >= selectionStartUtf16)
     require(selectionEndUtf16 <= compositionText.length)
   }
 
-  private companion object {
-    const val MAX_COMPOSITION_BYTES = 16L * 1024L
-  }
 }
 
 public data class InputCompositionCommitted(
   public val documentId: DocumentId,
   public val editorInstanceId: EditorInstanceId,
-  public val transactionId: String,
+  public val transactionId: TransactionId,
   public val resultingRevision: DocumentRevision,
 ) : EditorInteractionEvent {
-  init { require(transactionId.isNotBlank()) }
+
 }
 
 public data class InputCompositionCancelled(
