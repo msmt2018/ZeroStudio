@@ -1618,3 +1618,6 @@ Editor adapter/lifecycle increment: added protocol capability declarations, cont
 
 
 Editor stream gap-monitor increment: EditorStreamHandle merges the ordered delta Flow with DocumentStreamState so backpressure, journal failure and cancelled publication cannot leave a consumer silently waiting for a later event. Recovery is serialized with projection application and validates the rebased cursor before continuing; buffered events covered by a snapshot are skipped. Sources remain unverified; no test source was added.
+
+
+Editor stream-generation replacement increment: DocumentStreamRegistry can replace a logical document stream only with a strictly newer StreamGeneration after the runtime owner retires old collectors and subscription jobs. Producer-lifetime changes are handled by replacing the stream/registration, not by reopening an old generation.
