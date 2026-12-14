@@ -279,3 +279,6 @@ Added independent `JournalCursor`, immutable `JournalEntry`, SHA-256 integrity m
 - 事务坐标基准、batch edit 坐标、序列/版本推进、stream overflow、consumer cursor/ack、snapshot lease 与 Journal durability 语义必须明确。
 - 只有生产源码地图与专项计划全部实现并复核后，才开始 Editor 测试源码规划和开发。
 - CI cancelled 不得标记通过；InMemory Journal 不得标记 durable；rendering contracts 不得标记 renderer integration 或性能提升。
+## 20. Integrity-checked journal replay increment — 2026-12-15
+
+Added bounded `JournalReplayRequest`, explicit replay outcomes and `JournalReplayCoordinator`. Replay verifies journal cursor continuity and SHA-256 integrity before applying entries through `DocumentChangeProcessor.acceptFromJournal`; the processor allows replay only from GAP_DETECTED, never from OUT_OF_SYNC. Completion requires an exact match with the live stream head and clears the pending recovery requirement. If retention expired, integrity/continuity failed or journal is behind the stream, the coordinator requests snapshot recovery. Live stream collection must be paused and a fresh registration created after replay. Sources are committed but unverified.
