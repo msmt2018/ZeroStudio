@@ -209,3 +209,17 @@ These changes do not complete all interaction requirements. Focus return, predic
 - Progress Item 在任何 loading/progress 状态下都不再把主行作为重复派发入口；取消仍是独立的 Host callback。
 - Chip 同时支持不确定与确定进度指示器；IconButton 不重复叠加父级 contentDescription 与图标子节点描述。
 - 这是状态语义修复批次，不代表焦点回归、键鼠/无障碍设备验收或 Phase 7 完成。测试源码仍按用户门禁暂缓。
+
+
+## 11. Navigation selection/focus interaction closure — 2026-12-15
+
+### Production files
+
+| File | Responsibility |
+|---|---|
+| `components/ActionNavigationBar.kt` | Bottom navigation skips dispatch when the already-selected destination is activated again; establishes a local focus group. |
+| `components/ActionNavigationRail.kt` | Rail rechecks the resolved effective state at callback time and skips re-dispatch for the current destination; establishes a local focus group. |
+| `components/ActionNavigationDrawer.kt` | Drawer selection is idempotent for the currently checked destination; the scrollable navigation content is a focus group. |
+| `components/ActionNavigationTabs.kt` | Both visible tabs and overflow destinations avoid redundant activation of the current destination; the composite row is a focus group. |
+
+This implements the design-system rule that activating the already-selected navigation item does not emit another selection action. It does not define pop-to-top/reselect behavior; that would require an explicit, separate host navigation policy and must not be inferred by the renderer. Focus grouping provides traversal boundaries only; host-level focus entry/return, predictive Back, and restoration remain outstanding.
