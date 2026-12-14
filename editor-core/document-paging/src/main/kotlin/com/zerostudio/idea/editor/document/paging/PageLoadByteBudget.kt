@@ -114,6 +114,10 @@ class PageLoadByteBudget(
     }
   }
 
+
+  companion object {
+    const val DEFAULT_MAX_QUEUED_REQUESTS = 1024
+  }
 }
 
 /** Immutable diagnostics for transient page-load working memory. */
