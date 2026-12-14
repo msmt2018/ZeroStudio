@@ -14,15 +14,15 @@ internal object Utf8ByteLength {
       when {
         current.code < 0x80 -> bytes += 1L
         current.code < 0x800 -> bytes += 2L
-        current.isHighSurrogate() -> {
-          if (index + 1 < value.length && value[index + 1].isLowSurrogate()) {
+        Character.isHighSurrogate(current) -> {
+          if (index + 1 < value.length && Character.isLowSurrogate(value[index + 1])) {
             bytes += 4L
             index++
           } else {
             bytes += 1L
           }
         }
-        current.isLowSurrogate() -> bytes += 1L
+        Character.isLowSurrogate(current) -> bytes += 1L
         else -> bytes += 3L
       }
       index++
