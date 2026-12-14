@@ -425,3 +425,15 @@ Hardening 不建立独立巨型模块。只有基线或 profiler 证明现有类
 | `compose/.../components/ActionStatusItem.kt` | 忙碌状态优先向辅助技术说明当前进度 |
 
 此增量属于 Phase 7 交互基础状态一致性修复；后续仍须逐控件完成焦点进入/返回、键鼠/D-pad、窗口适配、Reduced Motion、触觉事件所有权和精确 HEAD CI/设备验收。未新增测试源码。
+
+
+## 10. Phase 7 navigation renderer interaction delta — 2026-12-15
+
+| Production file | Change / responsibility | Remaining host boundary |
+|---|---|---|
+| `compose/.../components/ActionNavigationBar.kt` | Prevents duplicate dispatch when the checked destination is activated again; local focus group. | Navigation request/result, Back stack and focus restoration remain host-owned. |
+| `compose/.../components/ActionNavigationRail.kt` | Rechecks effective state before dispatch and makes current-destination activation a no-op; local focus group. | Host chooses Rail/Bar/Drawer by window class and owns destination state. |
+| `compose/.../components/ActionNavigationDrawer.kt` | Current checked destination does not re-dispatch; scrollable drawer entries form a focus group. | Drawer dismissal and Back/predictive Back remain controlled by host DrawerState/NavigationHost. |
+| `compose/.../components/ActionNavigationTabs.kt` | Current destination is not re-dispatched from either Tab or overflow menu; composite focus group. | Host retains selected destination, restoration and typed navigation results. |
+
+The source change closes a renderer-level reselect rule only. It is not evidence that Activity/Fragment/Compose Host migration or keyboard/D-pad focus restoration is complete.
