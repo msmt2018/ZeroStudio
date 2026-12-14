@@ -19,7 +19,8 @@ Legend: EXISTING = inspected repository source; INTEGRATION = owned by another m
 
 ```text
 flow-event-editor/src/main/kotlin/com/zerostudio/idea/flow/event/editor/
-├── api/ EditorChangePublisher.kt, EditorChangeSubscriber.kt, EditorEventTopics.kt,
+├── api/ EditorEventPublisher.kt, EditorEventSubscriber.kt, EditorChangePublisher.kt,
+│        EditorChangeSubscriber.kt, EditorEventTopics.kt,
 │        EditorInteractionTopics.kt, EditorRenderTopics.kt, EditorLanguageTopics.kt,
 │        EditorSearchTopics.kt, EditorHistoryTopics.kt, EditorPersistenceTopics.kt,
 │        EditorFormattingTopics.kt, EditorFileTopics.kt,
@@ -65,7 +66,7 @@ flow-event-editor/src/main/kotlin/com/zerostudio/idea/flow/event/editor/
 ├── formatting/ EditorFormattingEvents.kt
 ├── history/ EditorHistoryEvents.kt, HistoryRevisionMapper.kt, UndoRedoCommitBridge.kt
 ├── save/ EditorSaveEvents.kt, SaveRevisionTracker.kt, DocumentSaveEventBridge.kt
-├── lifecycle/ DocumentEventScope.kt, EditorInstanceScope.kt, EditorInstanceRegistry.kt,
+├── lifecycle/ DocumentEventScope.kt, EditorInstanceEventScope.kt, EditorInstanceScope.kt, EditorInstanceRegistry.kt,
 │              DocumentScopeRegistry.kt, EditorSubscriptionOwner.kt
 
 ```
@@ -91,6 +92,9 @@ flow-event-editor/src/main/kotlin/com/zerostudio/idea/flow/event/editor/
 | IMPLEMENTED_SOURCE_UNVERIFIED | api/EditorEventTopics.kt | stable typed change topic |
 | IMPLEMENTED_SOURCE_UNVERIFIED | api/EditorChangePublisher.kt | Core typed publisher adapter |
 | IMPLEMENTED_SOURCE_UNVERIFIED | api/EditorChangeSubscriber.kt | document-scoped Flow collector adapter |
+| IMPLEMENTED_SOURCE_UNVERIFIED | api/EditorEventPublisher.kt | generic typed scoped Core publisher |
+| IMPLEMENTED_SOURCE_UNVERIFIED | api/EditorEventSubscriber.kt | generic typed scoped Flow subscriber |
+| IMPLEMENTED_SOURCE_UNVERIFIED | lifecycle/EditorInstanceEventScope.kt | editor-instance scope mapping |
 | IMPLEMENTED_SOURCE_UNVERIFIED | lifecycle/DocumentEventScope.kt | stable document scope mapping |
 | IMPLEMENTED_SOURCE_UNVERIFIED | processor/ConsumerRevisionState.kt | per-consumer document cursor and sync state |
 | IMPLEMENTED_SOURCE_UNVERIFIED | processor/RevisionGapDetector.kt | sequence/revision gap classification |
@@ -157,7 +161,7 @@ flow-event-editor/src/main/kotlin/com/zerostudio/idea/flow/event/editor/
 
 
 
-Implemented production sources (77 files): identity/DocumentRevision.kt, DocumentSequence.kt, StreamGeneration.kt, TransactionId.kt, EditorProtocolIdentityMapper.kt; model/TextByteRange.kt, ChangePayloadReference.kt, TextEditDescriptor.kt, CommitOrigin.kt, DocumentChange.kt; api/EditorEventTopics.kt. These are committed production sources, not yet compile-verified. Remaining target groups are TARGET. External owners remain EXISTING/INTEGRATION/DEFERRED. A target becomes implemented only when the exact production file is committed and its API has a defined producer/consumer. Interfaces without real callers are not complete. No placeholder/no-op/demo source is accepted. Tests remain outside this map until the production source-map closure gate.
+Implemented production sources (82 files): identity/DocumentRevision.kt, DocumentSequence.kt, StreamGeneration.kt, TransactionId.kt, EditorProtocolIdentityMapper.kt; model/TextByteRange.kt, ChangePayloadReference.kt, TextEditDescriptor.kt, CommitOrigin.kt, DocumentChange.kt; api/EditorEventTopics.kt. These are committed production sources, not yet compile-verified. Remaining target groups are TARGET. External owners remain EXISTING/INTEGRATION/DEFERRED. A target becomes implemented only when the exact production file is committed and its API has a defined producer/consumer. Interfaces without real callers are not complete. No placeholder/no-op/demo source is accepted. Tests remain outside this map until the production source-map closure gate.
 
 
 Batch-bound refinement: DocumentChangeBatch now enforces aggregate limits of 256 committed transactions, 16,384 edit descriptors, 16,384 changed ranges and 256 KiB inline UTF-8 payload. Per-transaction limits remain independently enforced. These are explicit admission ceilings, not measured optimal capacities; production tuning remains a later benchmark decision.
@@ -186,3 +190,5 @@ Recovery invariants: snapshot reads are bounded by caller-supplied byte budgets;
 Interaction/rendering semantics: cursor, selection, viewport and IME facts are ephemeral and editor-instance scoped; authoritative latest state remains EditorSession StateFlow. Cursor/selection/IME payloads are bounded. Render invalidations merge only when document, content revision and layout revision match; revision changes promote to full invalidation. RenderRevisionGate accepts only the latest owner/revision/layout/generation token.
 
 Language/search/history/save/file semantics: asynchronous analysis results are revision- and request-gated; query text is excluded from search events; replace/format/undo/redo report committed transactions; save completion names the exact saved revision and dirty state is derived from current vs last-saved revision; physical saves are serialized; external file events contain identity/revision metadata but never file contents.
+
+Generic topic adapters support document and EditorInstance scopes. Document changes use the document scope; cursor/selection/viewport/render events use the EditorInstance scope. All publishers retain Core admission/backpressure semantics and all subscribers return Core-managed SubscriptionHandle ownership.
