@@ -43,12 +43,14 @@ public data class JournalIntegrity(
         edit.payloadReference?.let {
           put(it.resourceId.value)
           put(it.byteLength.toString())
+          put(it.contentDigest)
           put(it.contentType.name)
         }
       }
       change.editBatchReference?.let {
         put(it.resourceId.value)
         put(it.byteLength.toString())
+        put(it.contentDigest)
         put(it.contentType.name)
       }
       change.changedRangesAfterCommit.forEach {
