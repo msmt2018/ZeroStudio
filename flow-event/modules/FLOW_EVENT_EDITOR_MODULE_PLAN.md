@@ -1085,3 +1085,8 @@ Added `DocumentChangeJournal.cursorAt(revision, sequence)` and the matching stor
 ## 25. External payload integrity and bounded leases — 2026-12-15
 
 Every `ChangePayloadReference` now requires a SHA-256 digest of the complete immutable payload. Added `ChangePayloadStore`/`ChangePayloadLease` contracts for bounded range reads, explicit lease release and full-content verification. `JournalIntegrity` binds the content digest reference into the event digest; the projection applier must verify the actual external bytes through the payload store before applying. Journal record quotas and external payload storage quotas remain separate. Sources are committed but unverified.
+
+
+## 26. Structural memory budgets — 2026-12-15
+
+DocumentStreamConfig now bounds both aggregate inline payload bytes and structural items (edit descriptors + committed ranges) per batch and across the shared buffer. TransactionBatcher flushes on either threshold, and DocumentChangeStream rejects batches above the configured per-stream limits. EditorProtocolCapabilities validates the aggregate products instead of advertising only a text-byte budget. Sources are committed but unverified.
