@@ -61,6 +61,23 @@ class ResourceLeaseRegistryTest {
   }
 
   @Test
+  fun registrationAfterCloseReleasesTheOfferedResourceAndFails() = runBlocking {
+    val registry = ResourceLeaseRegistry()
+    val releaseCount = AtomicInteger()
+    registry.close()
+
+    try {
+      registry.register("late") { releaseCount.incrementAndGet() }
+      throw AssertionError("Expected registration after close to fail")
+    } catch (failure: IllegalStateException) {
+      assertTrue(failure.message.orEmpty().contains("closing"))
+    }
+
+    assertEquals(1, releaseCount.get())
+    assertEquals(0, registry.size)
+  }
+
+  @Test
   fun closeContinuesAfterReleaseFailureAndSurfacesFailureToAllCallers() = runBlocking {
     val registry = ResourceLeaseRegistry()
     val successfulReleaseCount = AtomicInteger()

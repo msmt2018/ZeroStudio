@@ -102,6 +102,23 @@ public class EventDomain internal constructor(
     }
   }
 
+  public fun <T : Event> tryPublish(
+    topic: EventTopic<T>,
+    event: T,
+    metadata: EventMetadata,
+  ): ScopedDeliveryResult {
+    require(metadata.scopeId.value == scope.id.value) {
+      "Event metadata scope does not match domain scope"
+    }
+
+    return synchronized(lifecycleLock) {
+      check(stateRef.get() == DomainState.OPEN && domainJob.isActive) {
+        "Cannot publish through an inactive domain"
+      }
+      bus.tryPublishScoped(topic, event, scope, metadata)
+    }
+  }
+
   public suspend fun <T : Event> subscribe(
     topic: EventTopic<T>,
     mode: EventScopeMatcher.Mode = EventScopeMatcher.Mode.EXACT,

@@ -229,6 +229,43 @@ class FlowEventHubTest {
   }
 
   @Test
+  fun domainTryPublishUsesScopedNonSuspendingDelivery() = runBlocking {
+    val bus = InMemoryEventBus()
+    val parentJob = SupervisorJob()
+    val hub = FlowEventHub(
+      bus = bus,
+      parentScope = CoroutineScope(parentJob + Dispatchers.Default),
+      shutdownBus = { bus.close() },
+      releaseScope = { scopeId -> bus.releaseScope(scopeId) },
+    )
+    val domain = hub.createRootDomain("app")
+    val scopeId = ScopeId(domain.scope.id.value)
+    val metadata = EventMetadata(
+      source = "runtime-test",
+      scopeId = scopeId,
+      schemaVersion = InteractionTopics.events.schemaVersion,
+    )
+
+    try {
+      assertEquals(
+        ScopedDeliveryResult.NoSubscribers,
+        domain.tryPublish(InteractionTopics.events, ActionTriggered("try.publish"), metadata),
+      )
+      domain.subscribe(InteractionTopics.events) {}
+      withTimeout(2_000) {
+        while (bus.subscriberCount(InteractionTopics.events, scopeId) == 0) yield()
+      }
+      assertEquals(
+        ScopedDeliveryResult.Accepted(1),
+        domain.tryPublish(InteractionTopics.events, ActionTriggered("try.publish"), metadata),
+      )
+    } finally {
+      hub.close()
+      parentJob.cancel()
+    }
+  }
+
+  @Test
   fun cancellingParentScopeClosesHubAndReleasesDomains() = runBlocking {
     val bus = InMemoryEventBus()
     val parentJob = SupervisorJob()
