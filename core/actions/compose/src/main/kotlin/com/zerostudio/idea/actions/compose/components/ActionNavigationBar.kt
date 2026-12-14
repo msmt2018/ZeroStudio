@@ -8,6 +8,7 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.focus.focusGroup
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.zerostudio.idea.actions.compose.ActionIconContent
@@ -46,7 +47,7 @@ fun ActionNavigationBar(
 ) {
     val entries = collectNavigationBarEntries(snapshot.nodes)
 
-    NavigationBar(modifier = modifier) {
+    NavigationBar(modifier = modifier.focusGroup()) {
         entries.forEach { entry ->
             val node = entry.node
             val definition = node.definition
@@ -58,7 +59,7 @@ fun ActionNavigationBar(
             NavigationBarItem(
                 selected = node.state.checked,
                 onClick = {
-                    if (enabled) onAction(node)
+                    if (enabled && !node.state.checked) onAction(node)
                 },
                 enabled = enabled,
                 icon = {
