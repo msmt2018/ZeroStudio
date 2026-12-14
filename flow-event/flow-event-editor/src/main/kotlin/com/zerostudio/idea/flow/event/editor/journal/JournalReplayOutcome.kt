@@ -28,6 +28,7 @@ public sealed interface JournalReplayOutcome {
 
 public enum class SnapshotRequiredReason {
   RETENTION_EXPIRED,
+  CURSOR_NOT_RETAINED,
   JOURNAL_CURSOR_AHEAD,
   JOURNAL_CONTINUITY_LOST,
   CONSUMER_CONTINUITY_LOST,
