@@ -7,6 +7,7 @@ import com.zerostudio.idea.flow.event.editor.stream.DocumentStreamPublishResult
 import com.zerostudio.idea.flow.event.editor.transaction.CommittedTransactionInput
 import com.zerostudio.idea.flow.event.editor.transaction.CommittedTransactionMapper
 import com.zerostudio.idea.flow.event.editor.transaction.TransactionBatcher
+import com.zerostudio.idea.flow.event.editor.transaction.TransactionBatcherConfig
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
@@ -27,7 +28,12 @@ public class EditorEventAdapter(
   private val documentId: DocumentId,
   private val source: CommittedDocumentTransactionSource,
   private val dispatcher: DocumentChangeDispatcher,
-  private val batcher: TransactionBatcher = TransactionBatcher(),
+  private val batcher: TransactionBatcher = TransactionBatcher(
+    TransactionBatcherConfig(
+      maxInlineBytes = dispatcher.streamConfig.maxInlineBatchBytes,
+      maxStructuralItems = dispatcher.streamConfig.maxBatchStructuralItems,
+    ),
+  ),
   private val finalFlushTimeoutMillis: Long = 2_000L,
 ) {
   init { require(finalFlushTimeoutMillis > 0L) }
