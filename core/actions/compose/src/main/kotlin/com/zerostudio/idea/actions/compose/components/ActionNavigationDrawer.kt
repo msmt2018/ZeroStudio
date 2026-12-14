@@ -25,6 +25,7 @@ import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusGroup
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.disabled
@@ -160,6 +161,7 @@ private fun ActionNavigationDrawerContent(
 ) {
     Column(
         modifier = Modifier
+            .focusGroup()
             .fillMaxSize()
             .verticalScroll(rememberScrollState()),
     ) {
@@ -178,7 +180,7 @@ private fun ActionNavigationDrawerContent(
                     label = { Text(definition.title) },
                     selected = node.state.checked,
                     onClick = {
-                        if (isEnabled) onAction(node)
+                        if (isEnabled && !node.state.checked) onAction(node)
                     },
                     modifier = Modifier
                         .fillMaxWidth()
