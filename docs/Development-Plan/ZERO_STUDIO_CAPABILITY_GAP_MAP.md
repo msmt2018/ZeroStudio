@@ -495,3 +495,25 @@ ZeroStudio 不应只停留在“代码编辑器 + Gradle 构建按钮”。完�
 ---
 
 **维护规则：** 本文是产品级候选能力地图。新增功能进入实施前，先核对现有路线图与源码，避免重复造轮子；确认公开 API 和平台权限边界；将候选能力拆为可验证阶段。任何规划项都不得被表述为已经实现。
+
+
+## CAP-17 — Architecture Designer（P1）
+
+目标：新增通用架构设计、图形预览与编辑工作台，支持手工设计、导入图表、基于 ATS/Tree-sitter/符号索引/Gradle 模型的代码反向解析，以及经用户授权和差异审查的 AI 架构生成。
+
+能力范围：
+- Canonical Diagram IR：稳定节点/边/分组/图层身份、schema version、来源证据、revision、事务、undo/redo、diff/merge。
+- Compose Material 3 Workspace：自适应多面板、无限画布、节点/边编辑、分组、端口、对齐/分布、自动布局、小地图、属性检查器和源码定位。
+- 图类型：System Context、Container/Component、Module/Package、Class/Type、Call、Sequence、Data Flow、ER、UI Navigation、Deployment、State Machine、Workflow 和自定义图。
+- Reverse Engineering：ATS/Tree-sitter 提取语法事实；Symbol/LSP/Compiler/Gradle Provider 补充语义与构建事实；显示 unresolved/ambiguous/partial/stale 状态。
+- Interop：Mermaid、PlantUML、Graphviz DOT、GraphML、Canonical JSON、SVG、PNG、PDF 和 Markdown；每个 Adapter 声明支持子集与信息损失。
+- AI Assist：最小上下文打包、隐私过滤、结构化 ArchitectureProposal、schema 校验、Graph Diff 审批和可撤销提交；AI 推断不得伪装为代码事实。
+- Architecture Governance：分层规则、禁止依赖、循环依赖、模块边界和实际结构与目标架构漂移。
+
+架构边界：复用现有 editor-language/ATS、Tree-sitter、项目符号索引、Gradle Tooling API 和 core/chatai Provider；不重复创建 parser runtime、符号索引或 AI 网络栈。ATS 是语法事实提取层，不是完整类型/跨文件语义解析器。图模型不得依赖 Compose/Android、native parser node 或模型 SDK。
+
+专项文档：
+- [Architecture Designer 开发计划](architecture-designer/ARCHITECTURE_DESIGNER_PLAN.md)
+- [Architecture Designer 源码文件地图](architecture-designer/ARCHITECTURE_DESIGNER_SOURCE_MAP.md)
+
+状态：SPEC。实际实现前需审计当前 main 的 Editor Core、ATS/Tree-sitter、Symbol Index、Gradle Model、ChatAI 和存储 API。不得将规划路径标记为已实现。
