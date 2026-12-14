@@ -7,6 +7,7 @@ import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusGroup
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -37,14 +38,16 @@ fun ActionNavigationRail(
 ) {
     val actions = collectRailActions(snapshot.nodes)
     NavigationRail(
-        modifier = modifier.semantics { contentDescription = "Primary navigation" },
+        modifier = modifier.focusGroup().semantics { contentDescription = "Primary navigation" },
         header = header,
     ) {
         actions.forEach { entry ->
             val definition = entry.node.definition
             NavigationRailItem(
                 selected = entry.state.checked,
-                onClick = { onAction(entry.node) },
+                onClick = {
+                    if (entry.state.isInteractable && !entry.state.checked) onAction(entry.node)
+                },
                 enabled = entry.state.isInteractable,
                 icon = {
                     val icon = definition.icon
