@@ -1,6 +1,5 @@
 package com.zerostudio.idea.flow.event.editor.transaction
 
-import com.zerostudio.idea.flow.event.editor.model.ChangePayloadReference
 import com.zerostudio.idea.flow.event.editor.model.ContentType
 import com.zerostudio.idea.flow.event.editor.model.EditorPayloadLimits
 import com.zerostudio.idea.flow.event.editor.model.TransactionPayloadBudget
@@ -33,11 +32,5 @@ public object TransactionRecordValidator {
     TransactionOrdering.requireBaseRevisionOrder(input.edits)
     TransactionOrdering.requireCommittedRangeOrder(input.changedRangesAfterCommit)
     TransactionPayloadBudget.requireWithinTransactionBudget(input.edits)
-  }
-
-  public fun validateEditBatchReference(reference: ChangePayloadReference?) {
-    require(reference == null || reference.contentType == ContentType.EDIT_BATCH) {
-      "Edit batch reference must use EDIT_BATCH content type"
-    }
   }
 }
