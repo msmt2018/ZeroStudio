@@ -1541,3 +1541,6 @@ The Editor production branch `feat/flow-event-editor-production` / draft PR #639
 
 
 E1 follow-up: the inline text payload ceiling is now 64 KiB; oversized replacements must use immutable payload references. UTF-8 byte length is counted without an intermediate ByteArray, and committed ranges are validated for order/non-overlap. The additional sources are tracked in the Editor source-map ledger. These changes are committed but remain compile-unverified; no tests were added or run.
+
+
+Editor E1 follow-up: the transaction boundary now has an immutable committed input, mapper, validator, deterministic range-order helper, aggregate payload-budget accounting and a bounded DocumentChangeBatch. Large edit sets can use an EDIT_BATCH resource reference rather than expanding an unbounded inline list. Batches preserve transaction boundaries and require contiguous document sequence/revision chains. These production sources are committed but not compile-verified; Editor tests remain blocked by the source-map gate.
