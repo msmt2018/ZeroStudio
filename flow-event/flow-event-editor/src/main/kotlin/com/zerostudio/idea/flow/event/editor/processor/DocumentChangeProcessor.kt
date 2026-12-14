@@ -131,7 +131,15 @@ public class DocumentChangeProcessor(
         if (previousRevision == null) minimumRevision else maxOf(previousRevision, minimumRevision)
       minimumRecoverySequence =
         if (previousSequence == null) minimumSequence else maxOf(previousSequence, minimumSequence)
-      mutableState.value = current.copy(syncState = ConsumerSyncState.GAP_DETECTED)
+      mutableState.value =
+        current.copy(
+          syncState =
+            if (current.syncState == ConsumerSyncState.OUT_OF_SYNC) {
+              ConsumerSyncState.OUT_OF_SYNC
+            } else {
+              ConsumerSyncState.GAP_DETECTED
+            },
+        )
     }
   }
 
