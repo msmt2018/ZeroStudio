@@ -194,7 +194,7 @@ flow-event-editor/src/main/kotlin/com/zerostudio/idea/flow/event/editor/
 | IMPLEMENTED_SOURCE_UNVERIFIED | api/EditorEventAdapter.kt | committed editor-api transaction to L3 stream adapter |
 | IMPLEMENTED_SOURCE_UNVERIFIED | identity/DocumentMetadataRevision.kt | independent document metadata revision |
 | IMPLEMENTED_SOURCE_UNVERIFIED | transaction/TransactionBatcher.kt | contiguous bounded transaction batching |
-| IMPLEMENTED_SOURCE_UNVERIFIED | stream/EditorStreamHandle.kt | lifecycle-owned collector and recovery handoff |
+| IMPLEMENTED_SOURCE_UNVERIFIED | stream/EditorStreamHandle.kt | lifecycle-owned collector, state-gap monitor and recovery handoff |
 | IMPLEMENTED_SOURCE_UNVERIFIED | recovery/ExternalChangeReconciler.kt | external file snapshot reconciliation orchestration |
 | IMPLEMENTED_SOURCE_UNVERIFIED | history/UndoRedoCommitBridge.kt | explicit undo/redo commit event bridge |
 | IMPLEMENTED_SOURCE_UNVERIFIED | save/DocumentSaveEventBridge.kt | revision-specific save lifecycle publisher |
@@ -405,3 +405,5 @@ Replay integration: journal replay requires the live stream collector to be paus
 
 
 Adapter boundaries: EditorEventAdapter consumes only authoritative committed-transaction records; it never mutates Document state. EditorStreamHandle owns one collector and only acknowledges applied contiguous changes. ExternalChangeReconciler delegates the atomic reload/merge to the editor-api applier. UndoRedoCommitBridge requires an explicit UNDO/REDO direction. DocumentSaveEventBridge publishes SaveStarted only after the serialized save coordinator acquires its write slot. Document metadata revision is independent from text content revision.
+
+Stream gap monitoring: EditorStreamHandle merges the ordered change stream with the stream StateFlow. This makes no-subscriber/backpressure/journal-failure cursor advances observable even when no subsequent delta is emitted. Recovery callback runs serially with change application; after a successful snapshot it verifies processor and registration cursors match, and the stream filters buffered deltas already covered by that snapshot.
