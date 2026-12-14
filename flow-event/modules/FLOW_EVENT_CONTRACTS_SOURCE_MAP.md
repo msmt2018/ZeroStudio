@@ -31,11 +31,11 @@ ZeroStudio/
     ├── flow-event-core/             # Core Event / Topic / Envelope / Scope / delivery API
     ├── flow-event-contracts/         # This module: domain vocabulary only
     ├── flow-event-runtime/           # Hub / Domain / Scope ownership and coordination
-    ├── flow-event-editor/             # Future standalone editor event module, if approved
+    ├── flow-event-editor/             # Separate module boundary; current adapter remains in editor-core/editor-runtime
     ├── flow-event-android/            # Lifecycle / callback / Compose platform adapters
-    ├── flow-event-testing/            # Isolated test support
+    ├── flow-event-testing/            # Planned isolated test support; verify project registration
     ├── flow-event-benchmark/          # Isolated benchmarks
-    └── flow-event-diagnostics/        # Isolated diagnostics
+    └── flow-event-diagnostics/        # Planned isolated diagnostics; verify project registration
 ```
 
 Current Contracts Gradle dependencies:
