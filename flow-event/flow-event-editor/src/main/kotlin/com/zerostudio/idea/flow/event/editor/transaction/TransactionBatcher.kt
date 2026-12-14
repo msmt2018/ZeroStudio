@@ -8,10 +8,12 @@ import com.zerostudio.idea.flow.event.editor.model.TransactionPayloadBudget
 public data class TransactionBatcherConfig(
   public val maxTransactions: Int = 64,
   public val maxInlineBytes: Long = EditorPayloadLimits.MAX_INLINE_BATCH_BYTES,
+  public val maxStructuralItems: Int = 4_096,
 ) {
   init {
     require(maxTransactions in 1..EditorPayloadLimits.MAX_CHANGES_PER_BATCH)
     require(maxInlineBytes in 1L..EditorPayloadLimits.MAX_INLINE_BATCH_BYTES)
+    require(maxStructuralItems in 1..(EditorPayloadLimits.MAX_EDIT_DESCRIPTORS_PER_BATCH + EditorPayloadLimits.MAX_CHANGED_RANGES_PER_BATCH))
   }
 }
 
@@ -24,23 +26,34 @@ public class TransactionBatcher(
 ) {
   private val pending = ArrayList<DocumentChange>(config.maxTransactions)
   private var pendingInlineBytes = 0L
+  private var pendingStructuralItems = 0
 
   public fun append(change: DocumentChange): List<DocumentChangeBatch> {
     val emitted = ArrayList<DocumentChangeBatch>(2)
     val changeBytes = TransactionPayloadBudget.inlineBytes(change.edits)
+    val changeStructuralItems = change.edits.size + change.changedRangesAfterCommit.size
+    require(changeStructuralItems <= config.maxStructuralItems) {
+      "A single committed change exceeds the configured structural-item budget"
+    }
     require(changeBytes <= config.maxInlineBytes) {
       "A single committed change exceeds the configured batch byte budget"
     }
 
-    if (pending.isNotEmpty() && !isContiguous(pending.last(), change)) {
+    if (
+      pending.isNotEmpty() &&
+      (!isContiguous(pending.last(), change) ||
+        pendingStructuralItems + changeStructuralItems > config.maxStructuralItems)
+    ) {
       flush()?.let(emitted::add)
     }
 
     pending += change
     pendingInlineBytes = Math.addExact(pendingInlineBytes, changeBytes)
+    pendingStructuralItems = Math.addExact(pendingStructuralItems, changeStructuralItems)
     if (
       pending.size >= config.maxTransactions ||
-      pendingInlineBytes >= config.maxInlineBytes
+      pendingInlineBytes >= config.maxInlineBytes ||
+      pendingStructuralItems >= config.maxStructuralItems
     ) {
       flush()?.let(emitted::add)
     }
@@ -52,6 +65,7 @@ public class TransactionBatcher(
     val batch = DocumentChangeBatch(pending.toList())
     pending.clear()
     pendingInlineBytes = 0L
+    pendingStructuralItems = 0
     return batch
   }
 
