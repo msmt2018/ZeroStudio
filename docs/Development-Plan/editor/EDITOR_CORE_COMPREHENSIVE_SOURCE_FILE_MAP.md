@@ -1271,3 +1271,15 @@ Total increment: 5 production Kotlin files (4 new + 1 modified) and 6 JVM test f
 
 
 A7 cancellation ownership correction (same PR #634): `PagePrefetchScheduler.prefetch` now passes the full `PageRequestKey` to the loader. The loader contract requires acquiring/releasing its own version-bound snapshot lease, so a shared read cannot depend on a snapshot lease owned by an older viewport demand. Added exact `cancelGeneration(DocumentId, DocumentVersion, generation)`; the generation-only method remains deprecated for compatibility. `PagePrefetchSchedulerCancellationTest` covers same-generation isolation across different documents.
+
+
+## A7 viewport prefetch/cache integration — PR #634 continuation (2026-12-14)
+
+Added production paths under `:editor-core:document-paging`:
+
+- `src/main/kotlin/com/zerostudio/idea/editor/document/paging/PagePrefetchDemandFactory.kt` [PR SOURCE]: derives immutable demand from page index revision, anchor, direction and generation; validates anchor extent; normalizes neutral-direction priority order.
+- `src/main/kotlin/com/zerostudio/idea/editor/document/paging/PagePrefetchCacheCoordinator.kt` [PR SOURCE]: bridges demand scheduler → cache hit/admission → exact page descriptor → bounded snapshot reader. Each page load owns a closeable snapshot lease and closes it even on cancellation, read failure or admission failure. Revision fences and admission outcomes are surfaced.
+- `src/test/kotlin/com/zerostudio/idea/editor/document/paging/PagePrefetchDemandFactoryTest.kt` [PR TEST SOURCE]: forward/backward order, neutral-order contract, empty extent and invalid anchor.
+- `src/test/kotlin/com/zerostudio/idea/editor/document/paging/PagePrefetchCacheCoordinatorContractTest.kt` [PR TEST SOURCE]: cache binds to the exact index revision and rejects a nonpositive read budget.
+
+Current status: SOURCE / TEST SOURCE only. Compose viewport and PDE lifecycle callbacks are not wired yet. Legacy cache/fragment-server consolidation remains pending; this bridge does not declare the new cache the sole authority. Exact-head BUILD / UNIT_TEST / INSTRUMENTED / DEVICE / PERF are unverified.
