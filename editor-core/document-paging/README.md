@@ -31,3 +31,6 @@ Focused JVM regression sources cover concurrency limits, cross-generation sharin
 - Transient load reservations and resident page leases are different ownership classes and must not be added together as if they were the same resource. Inspect `PageLoadByteBudgetStatistics` and `DocumentPageCache.statistics()` independently.
 
 The adapter/controller are source-level integration components; actual Compose viewport wiring, PDE attach/detach orchestration and legacy fragment-cache migration remain open. No build/test/device/performance pass is implied by these sources.
+
+
+Admission hard limits: the default page-load reservation queue is capped at 1,024 waiters, and `PagePrefetchPolicy` caps each demand at 4,096 page indices. Saturation fails explicitly; do not raise these limits without memory and latency measurements.
