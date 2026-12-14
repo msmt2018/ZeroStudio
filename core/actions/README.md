@@ -8,6 +8,9 @@
 |---|---|
 | [独立 Kotlin/JVM Core](./core/README.md) | Core 模块边界、运行时、Provider、Action Tree 与验证契约 |
 | [统一架构设计](./UNIFIED_ACTION_SYSTEM_ARCHITECTURE.md) | 分层架构、核心契约、菜单/导航/Compose Host、主题样式、UX 动效、运行时、稳定性与性能 |\n| [交互设计系统](./INTERACTION_DESIGN_SYSTEM.md) | Material 3 控件状态、触觉语义、动画、无障碍、手势和验收规范 |
+| [交互升级源码地图](./INTERACTION_UPGRADE_SOURCE_MAP.md) | 现有 Compose 控件/模板/Host 的升级责任、场景覆盖与实施顺序 |
+| [Phase 5/7/8/9/10 开发计划](./PHASE_5_7_10_DEVELOPMENT_PLAN.md) | Navigation Host、Renderer、Feature Provider、Legacy Retirement、Hardening 的详细开发计划 |
+| [Phase 5/7/8/9/10 源码地图](./PHASE_5_7_10_SOURCE_MAP.md) | 当前源码、计划新增源码、迁移入口和计划退休源码的分层地图 |
 | [源码文件地图](./UNIFIED_ACTION_SYSTEM_SOURCE_MAP.md) | 当前源码入口、调用方地图、目标包结构、文件职责、迁移映射 |
 | [实施路线图与验收标准](./UNIFIED_ACTION_SYSTEM_ROADMAP.md) | 阶段、依赖顺序、测试矩阵、性能基准和完成门槛 |
 | [Material 3 组件目录与模板库](./MATERIAL3_COMPONENT_CATALOG_AND_TEMPLATES.md) | 官方 Material 3 控件族、Action 组件、菜单/工具视图模板、样例画廊和版本治理 |
