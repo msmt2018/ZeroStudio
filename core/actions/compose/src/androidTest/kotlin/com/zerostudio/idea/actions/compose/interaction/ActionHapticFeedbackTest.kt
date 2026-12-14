@@ -6,6 +6,8 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.junit4.createComposeRule
+import com.zerostudio.idea.actions.core.result.ActionFailure
+import com.zerostudio.idea.actions.core.result.ActionResult
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -63,6 +65,39 @@ class ActionHapticFeedbackTest {
                 HapticFeedbackType.GestureEnd,
                 HapticFeedbackType.SegmentTick,
                 HapticFeedbackType.SegmentFrequentTick,
+            ),
+            recorder.events,
+        )
+    }
+
+    @Test
+    fun terminalResultsEmitOneSemanticOutcomeAndNonTerminalResultsDoNot() {
+        val recorder = RecordingHapticFeedback()
+        composeRule.setContent {
+            CompositionLocalProvider(LocalHapticFeedback provides recorder) {
+                val feedback = rememberActionHapticFeedback()
+                SideEffect {
+                    feedback.performResult(ActionResult.Success())
+                    feedback.performResult(
+                        ActionResult.Failure(ActionFailure("failed", "Operation failed")),
+                    )
+                    feedback.performResult(
+                        ActionResult.PartialSuccess(
+                            succeeded = 1,
+                            failed = 1,
+                            failure = ActionFailure("partial", "One item failed"),
+                        ),
+                    )
+                    feedback.performResult(ActionResult.Deferred("task-1"))
+                }
+            }
+        }
+        composeRule.waitForIdle()
+        assertEquals(
+            listOf(
+                HapticFeedbackType.Confirm,
+                HapticFeedbackType.Reject,
+                HapticFeedbackType.Reject,
             ),
             recorder.events,
         )
