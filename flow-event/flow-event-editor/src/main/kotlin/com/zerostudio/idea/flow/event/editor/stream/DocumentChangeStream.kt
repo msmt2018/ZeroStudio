@@ -117,6 +117,25 @@ public class DocumentChangeStream(
     }
   }
 
+  /** Moves an active consumer cursor to a snapshot that exactly matches the stream head. */
+  public suspend fun rebaseConsumer(
+    registration: DocumentConsumerRegistration,
+    cursor: DocumentConsumerCursor,
+  ) {
+    mutex.withLock {
+      check(activeConsumers[registration.subscriptionId] === registration) {
+        "Consumer registration is not active on this stream"
+      }
+      require(cursor.documentId == documentId && cursor.streamGeneration == streamGeneration)
+      require(cursor.revision == mutableState.value.lastCommittedRevision &&
+        cursor.sequence == mutableState.value.lastCommittedSequence) {
+        "Snapshot cursor is behind or ahead of the current stream head; resnapshot is required"
+      }
+      registration.updateCursor(cursor)
+      refreshSubscriberCounts()
+    }
+  }
+
   public suspend fun publish(batch: DocumentChangeBatch): DocumentStreamPublishResult =
     mutex.withLock {
       validateNextBatch(batch)
