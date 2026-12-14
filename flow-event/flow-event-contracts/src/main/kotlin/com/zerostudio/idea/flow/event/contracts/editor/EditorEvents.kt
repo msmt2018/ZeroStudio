@@ -41,7 +41,7 @@ public data class DocumentSaveCompleted(
   public val failureCode: FailureCode? = null,
 ) : EditorEvent {
   init {
-    require((outcome == SaveOutcome.FAILED) == (failureCode != null)) {
+    require(outcome == SaveOutcome.FAILED == (failureCode != null)) {
       "A failure code is required only for failed saves"
     }
   }

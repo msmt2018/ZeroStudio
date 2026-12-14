@@ -24,7 +24,7 @@ public data class PreviewLifecycleChanged(
   public val failureCode: FailureCode? = null,
 ) : PreviewEvent {
   init {
-    require((status == PreviewStatus.FAILED) == (failureCode != null)) {
+    require(status == PreviewStatus.FAILED == (failureCode != null)) {
       "A failure code is required only for failed previews"
     }
   }
@@ -40,7 +40,7 @@ public data class WebViewNavigationFinished(
 ) : PreviewEvent {
   init {
     require(navigationId.isNotBlank()) { "navigationId must not be blank" }
-    require((outcome == NavigationOutcome.FAILED) == (failureCode != null)) {
+    require(outcome == NavigationOutcome.FAILED == (failureCode != null)) {
       "A failure code is required only for failed navigation"
     }
   }

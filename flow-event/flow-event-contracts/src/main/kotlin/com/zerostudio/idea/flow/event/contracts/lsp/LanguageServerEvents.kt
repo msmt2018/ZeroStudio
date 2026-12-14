@@ -24,7 +24,7 @@ public data class LanguageServerStateChanged(
   public val failureCode: FailureCode? = null,
 ) : LanguageServerEvent {
   init {
-    require((transition == ServerTransition.CRASHED) == (failureCode != null)) {
+    require(transition == ServerTransition.CRASHED == (failureCode != null)) {
       "A failure code is required only for crashed servers"
     }
   }
@@ -45,7 +45,7 @@ public data class LanguageRequestFinished(
   public val failureCode: FailureCode? = null,
 ) : LanguageServerEvent {
   init {
-    require((outcome == LanguageRequestOutcome.FAILED) == (failureCode != null)) {
+    require(outcome == LanguageRequestOutcome.FAILED == (failureCode != null)) {
       "A failure code is required only for failed language requests"
     }
   }

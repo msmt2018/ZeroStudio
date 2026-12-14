@@ -84,7 +84,7 @@ public data class SelectionState(
   init {
     require(ownerId.isNotBlank()) { "ownerId must not be blank" }
     require(selectedCount >= 0) { "selectedCount must be non-negative" }
-    require((selectedCount == 0) == (selection == null)) {
+    require(selectedCount == 0 == (selection == null)) {
       "A selected resource is required when the selection is non-empty"
     }
   }

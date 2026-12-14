@@ -25,7 +25,7 @@ public data class PluginLifecycleChanged(
   public val failureCode: FailureCode? = null,
 ) : PluginEvent {
   init {
-    require((transition == PluginTransition.INITIALIZATION_FAILED) == (failureCode != null)) {
+    require(transition == PluginTransition.INITIALIZATION_FAILED == (failureCode != null)) {
       "A failure code is required only when plugin initialization fails"
     }
   }
@@ -59,7 +59,7 @@ public data class ProviderLifecycleChanged(
   public val failureCode: FailureCode? = null,
 ) : PluginEvent {
   init {
-    require((transition == ProviderTransition.FAILED) == (failureCode != null)) {
+    require(transition == ProviderTransition.FAILED == (failureCode != null)) {
       "A failure code is required only for failed providers"
     }
   }
@@ -73,7 +73,7 @@ public data class ServiceLifecycleChanged(
   public val failureCode: FailureCode? = null,
 ) : PluginEvent {
   init {
-    require((transition == ServiceTransition.UNAVAILABLE) == (failureCode != null)) {
+    require(transition == ServiceTransition.UNAVAILABLE == (failureCode != null)) {
       "A failure code is required only for unavailable services"
     }
   }

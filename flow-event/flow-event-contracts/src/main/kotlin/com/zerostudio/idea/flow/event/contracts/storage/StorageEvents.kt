@@ -47,10 +47,10 @@ public data class StorageOperationChanged(
   public val conflictId: ConflictId? = null,
 ) : StorageEvent {
   init {
-    require((status == StorageOperationStatus.FAILED) == (failureCode != null)) {
+    require(status == StorageOperationStatus.FAILED == (failureCode != null)) {
       "A failure code is required only for failed storage operations"
     }
-    require((status == StorageOperationStatus.CONFLICT) == (conflictId != null)) {
+    require(status == StorageOperationStatus.CONFLICT == (conflictId != null)) {
       "conflictId is required only for storage conflicts"
     }
   }

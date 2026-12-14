@@ -27,7 +27,7 @@ public data class RemoteSessionChanged(
   public val failureCode: FailureCode? = null,
 ) : CollaborationEvent {
   init {
-    require((status == RemoteSessionStatus.FAILED) == (failureCode != null)) {
+    require(status == RemoteSessionStatus.FAILED == (failureCode != null)) {
       "A failure code is required only for failed remote sessions"
     }
   }
@@ -59,13 +59,13 @@ public data class SynchronizationChanged(
   public val conflictId: ConflictId? = null,
 ) : CollaborationEvent {
   init {
-    require((status == SyncStatus.PROGRESS) == (progress != null)) {
+    require(status == SyncStatus.PROGRESS == (progress != null)) {
       "Progress data is required only for sync progress"
     }
-    require((status == SyncStatus.FAILED) == (failureCode != null)) {
+    require(status == SyncStatus.FAILED == (failureCode != null)) {
       "A failure code is required only for failed sync"
     }
-    require((status == SyncStatus.CONFLICT) == (conflictId != null)) {
+    require(status == SyncStatus.CONFLICT == (conflictId != null)) {
       "conflictId is required only for sync conflicts"
     }
   }

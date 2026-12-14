@@ -24,7 +24,7 @@ public data class DebuggerStateChanged(
   public val failureCode: FailureCode? = null,
 ) : DebuggerEvent {
   init {
-    require((state == DebuggerState.CRASHED) == (failureCode != null)) {
+    require(state == DebuggerState.CRASHED == (failureCode != null)) {
       "A failure code is required only for crashed debuggers"
     }
   }
@@ -50,14 +50,14 @@ public data class InspectionLifecycleChanged(
 ) : DebuggerEvent {
   init {
     require(operationId.isNotBlank()) { "operationId must not be blank" }
-    require((status == InspectionStatus.PROGRESS) == (progress != null)) {
+    require(status == InspectionStatus.PROGRESS == (progress != null)) {
       "Progress data is required only for inspection progress"
     }
-    require((status == InspectionStatus.COMPLETED) == (findingCount != null)) {
+    require(status == InspectionStatus.COMPLETED == (findingCount != null)) {
       "findingCount is required only for completed inspections"
     }
     require(findingCount == null || findingCount >= 0) { "findingCount must be non-negative" }
-    require((status == InspectionStatus.FAILED) == (failureCode != null)) {
+    require(status == InspectionStatus.FAILED == (failureCode != null)) {
       "A failure code is required only for failed inspections"
     }
   }

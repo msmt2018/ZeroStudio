@@ -49,10 +49,10 @@ public data class BuildLifecycleChanged(
   public val failureCode: FailureCode? = null,
 ) : ProjectBuildEvent {
   init {
-    require((status == BuildStatus.PROGRESS) == (progress != null)) {
+    require(status == BuildStatus.PROGRESS == (progress != null)) {
       "Progress data is required only for progress events"
     }
-    require((status == BuildStatus.FAILED) == (failureCode != null)) {
+    require(status == BuildStatus.FAILED == (failureCode != null)) {
       "A failure code is required only for failed builds"
     }
   }
@@ -68,10 +68,10 @@ public data class TaskLifecycleChanged(
   public val failureCode: FailureCode? = null,
 ) : ProjectBuildEvent {
   init {
-    require((status == TaskStatus.PROGRESS) == (progress != null)) {
+    require(status == TaskStatus.PROGRESS == (progress != null)) {
       "Progress data is required only for progress events"
     }
-    require((status == TaskStatus.FAILED) == (failureCode != null)) {
+    require(status == TaskStatus.FAILED == (failureCode != null)) {
       "A failure code is required only for failed tasks"
     }
   }
@@ -87,7 +87,7 @@ public data class DependencyResolutionChanged(
 ) : ProjectBuildEvent {
   init {
     require(coordinate.isNotBlank()) { "coordinate must not be blank" }
-    require((status == DependencyStatus.FAILED) == (failureCode != null)) {
+    require(status == DependencyStatus.FAILED == (failureCode != null)) {
       "A failure code is required only for failed dependency resolution"
     }
   }
@@ -103,10 +103,10 @@ public data class GradleSyncChanged(
   public val failureCode: FailureCode? = null,
 ) : ProjectBuildEvent {
   init {
-    require((status == GradleSyncStatus.PROGRESS) == (progress != null)) {
+    require(status == GradleSyncStatus.PROGRESS == (progress != null)) {
       "Progress data is required only for sync progress"
     }
-    require((status == GradleSyncStatus.FAILED) == (failureCode != null)) {
+    require(status == GradleSyncStatus.FAILED == (failureCode != null)) {
       "A failure code is required only for failed Gradle sync"
     }
   }
@@ -140,7 +140,7 @@ public data class CompilationFinished(
   public val failureCode: FailureCode? = null,
 ) : ProjectBuildEvent {
   init {
-    require((outcome == CompilationOutcome.FAILED) == (failureCode != null)) {
+    require(outcome == CompilationOutcome.FAILED == (failureCode != null)) {
       "A failure code is required only for failed compilation"
     }
   }

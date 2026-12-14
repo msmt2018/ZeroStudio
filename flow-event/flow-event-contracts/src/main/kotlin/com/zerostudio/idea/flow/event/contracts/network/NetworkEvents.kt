@@ -41,7 +41,7 @@ public data class HttpRequestFinished(
 ) : NetworkEvent {
   init {
     require(statusCode == null || statusCode in 100..599) { "statusCode must be an HTTP status" }
-    require((outcome == RequestOutcome.FAILED) == (failureCode != null)) {
+    require(outcome == RequestOutcome.FAILED == (failureCode != null)) {
       "A failure code is required only for failed requests"
     }
   }
@@ -58,10 +58,10 @@ public data class TransferLifecycleChanged(
   public val failureCode: FailureCode? = null,
 ) : NetworkEvent {
   init {
-    require((status == TransferStatus.PROGRESS) == (progress != null)) {
+    require(status == TransferStatus.PROGRESS == (progress != null)) {
       "Progress data is required only for transfer progress"
     }
-    require((status == TransferStatus.FAILED) == (failureCode != null)) {
+    require(status == TransferStatus.FAILED == (failureCode != null)) {
       "A failure code is required only for failed transfers"
     }
   }
@@ -76,10 +76,10 @@ public val message: ResourceId? = null,
 public val failureCode: FailureCode? = null,
 ) : NetworkEvent {
 init {
-  require((status == WebSocketStatus.MESSAGE_AVAILABLE) == (message != null)) {
+  require(status == WebSocketStatus.MESSAGE_AVAILABLE == (message != null)) {
     "A message reference is required only when a message becomes available"
     }
-  require((status == WebSocketStatus.FAILED) == (failureCode != null)) {
+  require(status == WebSocketStatus.FAILED == (failureCode != null)) {
     "A failure code is required only for failed WebSocket connections"
   }
 }

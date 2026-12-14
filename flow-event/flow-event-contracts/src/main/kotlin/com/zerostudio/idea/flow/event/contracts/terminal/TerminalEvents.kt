@@ -45,7 +45,7 @@ public data class CommandLifecycleChanged(
   public val failureCode: FailureCode? = null,
 ) : TerminalEvent {
   init {
-    require((status == CommandStatus.FAILED) == (failureCode != null)) {
+    require(status == CommandStatus.FAILED == (failureCode != null)) {
       "A failure code is required only for failed commands"
     }
     require(
@@ -92,7 +92,7 @@ public data class PtyLifecycleChanged(
   public val failureCode: FailureCode? = null,
 ) : TerminalEvent {
   init {
-    require((transition == PtyTransition.ERROR) == (failureCode != null)) {
+    require(transition == PtyTransition.ERROR == (failureCode != null)) {
       "A failure code is required only for PTY errors"
     }
   }
@@ -113,7 +113,7 @@ public data class DeviceBridgeChanged(
       status == DeviceBridgeStatus.COMMAND_FAILED) == (operationId != null)) {
       "operationId is required for device bridge commands"
     }
-    require((status == DeviceBridgeStatus.COMMAND_FAILED) == (failureCode != null)) {
+    require(status == DeviceBridgeStatus.COMMAND_FAILED == (failureCode != null)) {
       "A failure code is required only for failed device bridge commands"
     }
   }

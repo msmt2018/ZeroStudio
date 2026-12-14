@@ -21,7 +21,7 @@ public data class ApplicationLifecycleChanged(
   public val configurationRevision: EventVersion? = null,
 ) : LifecycleEvent {
   init {
-    require((transition == ApplicationTransition.CONFIGURATION_CHANGED) ==
+    require(transition == ApplicationTransition.CONFIGURATION_CHANGED ==
       (configurationRevision != null)) {
       "A configuration revision is required only for configuration changes"
     }
@@ -36,7 +36,7 @@ public data class ResourceLifecycleChanged(
   public val failureCode: FailureCode? = null,
 ) : LifecycleEvent {
   init {
-    require((transition == ResourceTransition.UNAVAILABLE) == (failureCode != null)) {
+    require(transition == ResourceTransition.UNAVAILABLE == (failureCode != null)) {
       "A failure code is required only for unavailable resources"
     }
   }

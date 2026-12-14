@@ -57,10 +57,10 @@ public data class FileOperationChanged(
   public val failureCode: FailureCode? = null,
 ) : WorkspaceEvent {
   init {
-    require((status == FileOperationStatus.PROGRESS) == (progress != null)) {
+    require(status == FileOperationStatus.PROGRESS == (progress != null)) {
       "Progress data is required only for progress events"
     }
-    require((status == FileOperationStatus.FAILED) == (failureCode != null)) {
+    require(status == FileOperationStatus.FAILED == (failureCode != null)) {
       "A failure code is required only for failed file operations"
     }
   }
@@ -75,7 +75,7 @@ public data class FileWatcherChanged(
   public val failureCode: FailureCode? = null,
 ) : WorkspaceEvent {
   init {
-    require((status == WatcherStatus.FAILED) == (failureCode != null)) {
+    require(status == WatcherStatus.FAILED == (failureCode != null)) {
       "A failure code is required only for failed watchers"
     }
   }
@@ -90,7 +90,7 @@ public data class FileSystemChanged(
   public val failureCode: FailureCode? = null,
 ) : WorkspaceEvent {
   init {
-    require((status == FileSystemStatus.UNAVAILABLE) == (failureCode != null)) {
+    require(status == FileSystemStatus.UNAVAILABLE == (failureCode != null)) {
       "A failure code is required only for unavailable file systems"
     }
   }
@@ -104,7 +104,7 @@ public data class RecentFileChanged(
   public val fileId: FileId? = null,
 ) : WorkspaceEvent {
   init {
-    require((transition == RecentFileTransition.CLEARED) == (fileId == null)) {
+    require(transition == RecentFileTransition.CLEARED == (fileId == null)) {
       "fileId is required except when the recent file list is cleared"
     }
   }
@@ -141,7 +141,7 @@ public data class FileMetadataChanged(
   public val failureCode: FailureCode? = null,
 ) : WorkspaceEvent {
   init {
-    require((kind == FileMetadataKind.UNAVAILABLE) == (failureCode != null)) {
+    require(kind == FileMetadataKind.UNAVAILABLE == (failureCode != null)) {
       "A failure code is required only for unavailable file metadata"
     }
   }

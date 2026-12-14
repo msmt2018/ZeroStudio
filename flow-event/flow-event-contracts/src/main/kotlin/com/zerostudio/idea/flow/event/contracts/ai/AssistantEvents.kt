@@ -34,7 +34,7 @@ public data class MessageLifecycleChanged(
 ) : AssistantEvent {
   init {
     require(messageId.isNotBlank()) { "messageId must not be blank" }
-    require((transition == MessageTransition.FAILED) == (failureCode != null)) {
+    require(transition == MessageTransition.FAILED == (failureCode != null)) {
       "A failure code is required only for failed messages"
     }
   }
@@ -51,7 +51,7 @@ public data class ToolCallChanged(
   public val failureCode: FailureCode? = null,
 ) : AssistantEvent {
   init {
-    require((status == ToolCallStatus.FAILED) == (failureCode != null)) {
+    require(status == ToolCallStatus.FAILED == (failureCode != null)) {
       "A failure code is required only for failed tool calls"
     }
   }
@@ -88,7 +88,7 @@ public data class AgentLifecycleChanged(
 ) : AssistantEvent {
   init {
     require(receivedTokenCount >= 0L) { "receivedTokenCount must be non-negative" }
-    require((status == AgentStatus.FAILED) == (failureCode != null)) {
+    require(status == AgentStatus.FAILED == (failureCode != null)) {
       "A failure code is required only for failed agent runs"
     }
   }
@@ -103,7 +103,7 @@ public data class ModelStreamFinished(
   public val failureCode: FailureCode? = null,
 ) : AssistantEvent {
   init {
-    require((outcome == StreamOutcome.FAILED) == (failureCode != null)) {
+    require(outcome == StreamOutcome.FAILED == (failureCode != null)) {
       "A failure code is required only for failed model streams"
     }
   }

@@ -24,10 +24,10 @@ public data class SearchLifecycleChanged(
   public val failureCode: FailureCode? = null,
 ) : SearchEvent {
   init {
-    require((status == SearchStatus.PROGRESS) == (progress != null)) {
+    require(status == SearchStatus.PROGRESS == (progress != null)) {
       "Progress data is required only for search progress"
     }
-    require((status == SearchStatus.FAILED) == (failureCode != null)) {
+    require(status == SearchStatus.FAILED == (failureCode != null)) {
       "A failure code is required only for failed searches"
     }
   }
@@ -55,10 +55,10 @@ public data class IndexLifecycleChanged(
   public val failureCode: FailureCode? = null,
 ) : SearchEvent {
   init {
-    require((status == IndexStatus.BUILD_PROGRESS) == (progress != null)) {
+    require(status == IndexStatus.BUILD_PROGRESS == (progress != null)) {
       "Progress data is required only for index progress"
     }
-    require((status == IndexStatus.BUILD_FAILED) == (failureCode != null)) {
+    require(status == IndexStatus.BUILD_FAILED == (failureCode != null)) {
       "A failure code is required only for failed index builds"
     }
   }

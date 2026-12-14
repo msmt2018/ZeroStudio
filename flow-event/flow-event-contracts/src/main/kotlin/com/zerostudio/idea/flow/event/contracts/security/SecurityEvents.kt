@@ -33,7 +33,7 @@ public data class AuthenticationChanged(
   public val failureCode: FailureCode? = null,
 ) : SecurityEvent {
   init {
-    require((outcome == AuthenticationOutcome.FAILED) == (failureCode != null)) {
+    require(outcome == AuthenticationOutcome.FAILED == (failureCode != null)) {
       "A failure code is required only for failed authentication"
     }
   }
@@ -61,7 +61,7 @@ public data class NotificationChanged(
   public val actionId: String? = null,
 ) : SecurityEvent {
   init {
-    require((transition == NotificationTransition.ACTION_INVOKED) == (actionId != null)) {
+    require(transition == NotificationTransition.ACTION_INVOKED == (actionId != null)) {
       "actionId is required only when a notification action is invoked"
     }
     require(actionId == null || actionId.isNotBlank()) { "actionId must not be blank" }

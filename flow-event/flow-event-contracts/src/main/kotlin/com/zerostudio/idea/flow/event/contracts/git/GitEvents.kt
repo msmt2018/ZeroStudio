@@ -47,13 +47,13 @@ public data class GitOperationChanged(
   public val conflictId: ConflictId? = null,
 ) : GitEvent {
   init {
-    require((status == GitOperationStatus.PROGRESS) == (progress != null)) {
+    require(status == GitOperationStatus.PROGRESS == (progress != null)) {
       "Progress data is required only for Git operation progress"
     }
-    require((status == GitOperationStatus.FAILED) == (failureCode != null)) {
+    require(status == GitOperationStatus.FAILED == (failureCode != null)) {
       "A failure code is required only for failed Git operations"
     }
-    require((status == GitOperationStatus.CONFLICT) == (conflictId != null)) {
+    require(status == GitOperationStatus.CONFLICT == (conflictId != null)) {
       "conflictId is required only for conflict outcomes"
     }
   }
