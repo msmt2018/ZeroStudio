@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -18,6 +19,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import com.zerostudio.idea.actions.compose.ActionIconContent
 import com.zerostudio.idea.actions.compose.interaction.actionPressedScale
@@ -42,18 +44,23 @@ fun ActionButton(
 ) {
     if (!state.visible) return
     val style = actionStyle(definition, surface)
+    val busy = state.loading || state.progress != null
+    val enabled = state.isInteractable && !busy
     val interactionSource = remember { MutableInteractionSource() }
     FilledTonalButton(
         onClick = onClick,
-        enabled = state.isInteractable,
+        enabled = enabled,
         modifier = modifier
             .defaultMinSize(
                 minWidth = maxOf(style.layout.minWidthDp.dp, MinimumActionTouchTarget),
                 minHeight = maxOf(style.layout.minHeightDp.dp, MinimumActionTouchTarget),
             )
-            .actionPressedScale(interactionSource, state.isInteractable)
+            .actionPressedScale(interactionSource, enabled)
             .semantics {
                 contentDescription = definition.accessibilityLabel ?: definition.title
+                if (busy) stateDescription = state.progressText ?: state.progress
+                    ?.let { "In progress: ${(it * 100).toInt()} percent" }
+                    ?: "In progress"
             },
         interactionSource = interactionSource,
         contentPadding = PaddingValues(
@@ -74,7 +81,23 @@ fun ActionButton(
             horizontalArrangement = Arrangement.spacedBy(style.layout.contentSpacingDp.dp),
         ) {
             val icon = definition.icon
-            if (icon != null && iconContent != null) {
+            if (busy) {
+                val progress = state.progress
+                if (progress == null) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(style.layout.iconSizeDp.dp),
+                        strokeWidth = 2.dp,
+                        color = style.colors.content.toComposeColor(),
+                    )
+                } else {
+                    CircularProgressIndicator(
+                        progress = { progress },
+                        modifier = Modifier.size(style.layout.iconSizeDp.dp),
+                        strokeWidth = 2.dp,
+                        color = style.colors.content.toComposeColor(),
+                    )
+                }
+            } else if (icon != null && iconContent != null) {
                 iconContent.Content(
                     icon = icon,
                     modifier = Modifier.size(style.layout.iconSizeDp.dp),
@@ -102,23 +125,42 @@ fun ActionIconButton(
 ) {
     if (!state.visible) return
     val style = actionStyle(definition, surface)
+    val busy = state.loading || state.progress != null
+    val enabled = state.isInteractable && !busy
     val interactionSource = remember { MutableInteractionSource() }
     IconButton(
         onClick = onClick,
-        enabled = state.isInteractable,
+        enabled = enabled,
         interactionSource = interactionSource,
         modifier = modifier
             .defaultMinSize(
                 minWidth = MinimumActionTouchTarget,
                 minHeight = MinimumActionTouchTarget,
             )
-            .actionPressedScale(interactionSource, state.isInteractable)
+            .actionPressedScale(interactionSource, enabled)
             .semantics {
                 contentDescription = definition.accessibilityLabel ?: definition.title
+                if (busy) stateDescription = state.progressText ?: state.progress
+                    ?.let { "In progress: ${(it * 100).toInt()} percent" }
+                    ?: "In progress"
             },
     ) {
         val icon = definition.icon
-        if (icon != null && iconContent != null) {
+        if (busy) {
+            val progress = state.progress
+            if (progress == null) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(style.layout.iconSizeDp.dp),
+                    strokeWidth = 2.dp,
+                )
+            } else {
+                CircularProgressIndicator(
+                    progress = { progress },
+                    modifier = Modifier.size(style.layout.iconSizeDp.dp),
+                    strokeWidth = 2.dp,
+                )
+            }
+        } else if (icon != null && iconContent != null) {
             iconContent.Content(
                 icon = icon,
                 modifier = Modifier.size(style.layout.iconSizeDp.dp),
