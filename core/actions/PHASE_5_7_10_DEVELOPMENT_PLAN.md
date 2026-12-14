@@ -356,3 +356,23 @@ Actions Core Validation #49187926838 reached the Editor Runtime build after Core
 The correction is constrained to the existing shared Flow Event API: EditorEventHub now uses `EventSubscriber.subscribeIn`, a typed `SubscriptionOptions<EditorDomainEvent>`, and tracked `SubscriptionHandle` instances. Hub close cancels only its own handles; it does not close the caller CoroutineScope or shared bus. This avoids creating a second event bus or duplicating Flow Event Core lifecycle logic.
 
 The existing test source was inspected for API compatibility but not edited. A new exact-head Actions Core Validation result is required before this correction can be called build-verified.
+
+
+## 9. 2026-12-15 Phase 7 执行增量 — busy 状态统一
+
+### 问题与决策
+
+`ActionState.progress != null` 表示 Action 正在发布确定进度。旧 `isInteractable` 仅检查 `!loading`，因此某些组件会在确定进度期间继续响应主操作；`ActionProgressItem` 也只在 `loading` 时移除主行点击。这与统一异步状态契约中 Pending 阻止重复提交的要求冲突。
+
+### 本批生产实现范围
+
+- 在 Core `ActionState` 引入 `isBusy = loading || progress != null`，并令 `isInteractable` 排除 busy。
+- 统一 Button、Chip、Menu、List、Progress、Status Renderer 的 busy 状态、状态描述和 dispatch gate。
+- 确定进度 Chip 显示 determinate indicator；不确定进度继续显示 indeterminate indicator。
+- Progress Item 的取消操作继续由 Host 单独控制，不与主操作重复派发路径混合。
+
+### 后续工作
+
+- 全量审查所有 `ActionState.isInteractable` 与直接 `loading/progress` 判断，确认没有遗漏或错误地把“可取消”与“可重复提交”混为一谈。
+- 后续完成按钮/菜单/导航/Sheet/Dialog 的焦点回归、键鼠与 D-pad、fontScale/RTL/大屏、Reduced Motion、触觉事件 exactly-once 等交互闭环。
+- 按门禁暂不新增测试源码；本批必须等待精确 HEAD Actions Core Validation，不能把旧 HEAD 的成功结果转移到新提交。
