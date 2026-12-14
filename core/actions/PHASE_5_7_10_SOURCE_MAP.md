@@ -270,3 +270,141 @@ Phase 10 的正式实现文件应归属对应生产层，不建立一个巨型 H
 - `core/actions/UNIFIED_ACTION_SYSTEM_ARCHITECTURE.md`：稳定架构契约。
 - `core/actions/UNIFIED_ACTION_SYSTEM_SOURCE_MAP.md`：全量现有/目标源码索引，需在计划完成后同步新增地图链接。
 - `core/actions/UNIFIED_ACTION_SYSTEM_ROADMAP.md`：阶段状态与门槛，需在计划完成后同步引用和状态。
+
+
+## 8. 2026-12-15 文件级地图补全与责任校正
+
+本节为 Phase 5/7/8/9/10 增加可执行的文件级 owner 地图。所有路径分为 EXISTING、EXTEND、CONDITIONAL NEW、MIGRATE、RETIRE；规划路径必须在创建前通过目标分支 Git Tree/Gradle/API 核验。
+
+### 8.1 Phase 5 — Host 文件级责任
+
+**Core 已存在（复用，不重建）**
+- `core/navigation/DestinationDefinition.kt`
+- `core/navigation/DestinationRegistry.kt`
+- `core/navigation/NavigationRequest.kt`
+- `core/navigation/NavigationHost.kt`
+- `core/navigation/ScreenNavigator.kt`
+
+**Android Host — 归属当前实际应用 Host 模块；候选文件，不预先新建 Gradle module**
+- `host/android/AndroidActionHostRegistry.kt`：Host capability、scope、优先级和 generation-safe registration。
+- `host/android/ActivityNavigationHostAdapter.kt`：Intent、task、deep link、Activity result 与启动模式映射。
+- `host/android/FragmentNavigationHostAdapter.kt`：FragmentManager/NavController/NavGraph 对接、viewLifecycleOwner 清理。
+- `host/android/ViewNavigationHostAdapter.kt`：ViewGroup/ComposeView/FragmentContainer 嵌入。
+- `host/android/AndroidSavedStateBridge.kt`：SavedStateRegistry 与可序列化恢复快照。
+- `host/android/AndroidBackDispatcherBridge.kt`：OnBackPressed、Predictive Back、IME/Escape precedence。
+- `host/android/AndroidNavigationResultBridge.kt`：Activity/Fragment result 一次性投递。
+- `host/android/AndroidHostLifecycleBinding.kt`：Host/Entry/Owner close 顺序、subscription/task cleanup。
+- `host/android/AndroidNavigationErrorMapper.kt`：权限拒绝、目标缺失、参数/restore 错误映射。
+
+**Compose Host — 优先扩展现有 Compose Host binding**
+- `compose/host/ComposeActionHost.kt`、`ComposeActionHostState.kt`：已有 Action Host binding，扩展而非平行创建。
+- `compose/navigation/ComposeScreenFactory.kt`：Destination→Composable factory。
+- `compose/navigation/ComposeScreenEntry.kt`：Entry identity、arguments、presentation。
+- `compose/navigation/ComposeScreenHost.kt`：渲染、转场、Entry disposal。
+- `compose/navigation/ComposeEntryOwners.kt`：Lifecycle/SavedState/ViewModelStore owners。
+- `compose/navigation/ComposeNavigationResultEffect.kt`：一次性结果消费。
+- `compose/navigation/ComposePredictiveBackHandler.kt`：progress/cancel/commit。
+- `compose/navigation/ComposeOverlayHost.kt`：Dialog/Sheet/SidePanel/Embedded overlay。
+
+以上 Compose navigation 文件只有在现有 Host/应用导航能力不足时新增；不得重复管理应用主 Back Stack。
+
+### 8.2 Phase 7 — Renderer 与交互策略文件级责任
+
+**现有生产文件（EXTEND）**
+- `theme/ActionTheme.kt`
+- `interaction/ActionHapticFeedback.kt`
+- `interaction/ActionMotion.kt`
+- `components/ActionButton.kt`、`ActionChip.kt`、`ActionListItem.kt`
+- `components/ActionMenuItem.kt`、`ActionSubmenuItem.kt`、`ActionDropdownMenu.kt`、`ActionContextMenu.kt`、`ActionOverflowMenu.kt`
+- `components/ActionToolbar.kt`、`ActionAdaptiveToolbar.kt`、`ActionToolbarLayoutPlanner.kt`
+- `components/ActionSelectionToolbar.kt`、`DispatchedActionSelectionToolbar.kt`
+- `components/ActionNavigationBar.kt`、`ActionNavigationRail.kt`、`ActionNavigationDrawer.kt`、`ActionNavigationTabs.kt`
+- `components/ActionDialog.kt`、`ActionDialogPicker.kt`、`ActionDestructiveConfirmationDialog.kt`、`ActionBottomSheet.kt`
+- `components/ActionProgressIndicator.kt`、`ActionProgressItem.kt`、`ActionTaskAggregateSummary.kt`、`ActionTooltip.kt`
+- `components/ActionCommandPalette.kt`、`ActionQuickActions.kt`、`ActionSearchResults.kt`、`ActionRecentItems.kt`
+- `components/ActionForm.kt`、`ActionFilterPanel.kt`、`ActionSettingsCategory.kt`、`ActionSettingsDetail.kt`
+- `components/ActionPropertiesInspector.kt`、`ActionCommandDetails.kt`、`ActionSideInspector.kt`、`ActionSplitPane.kt`、`ActionToolWindow.kt`
+- `components/ActionContentStatePanel.kt`、`ActionMessageCard.kt`、`ActionNotificationCenter.kt`
+- `catalog/ActionComponentCatalog.kt`、`ActionTemplateCatalog.kt`、`MaterialComponentCatalog.kt`
+
+**按消费者需求条件新增**
+- `interaction/ActionFocusPolicy.kt`：Focus traversal/restore policy。
+- `interaction/ActionGesturePolicy.kt`：gesture threshold/cancel/competing input policy。
+- `interaction/ActionInteractionSemantics.kt`：共享语义状态 helper。
+- `host/ActionOutcomeObserver.kt`：单一结果反馈观察边界。
+- `host/ActionFocusRestoration.kt`：跨 menu/dialog/surface focus restore。
+- `keyboard/ActionShortcutHandler.kt`、`ActionShortcutInvoker.kt`、`AndroidShortcutKeyMapper.kt`：检查焦点 scope、重复按键、Escape/IME 和 host invoker 生命周期；优先扩展现有文件。
+
+不得为每个控件建立独立 Color/Haptic/Motion/Accessibility framework。
+
+### 8.3 Phase 8 — Provider / Gateway 模块地图
+
+**架构强制边界：Core feature package 只允许放平台无关的 ActionDefinition/Provider contract、ActionTree 和 typed gateway interface。真实 Android/Editor/Project/Terminal/Build/Debugger/Git 实现必须放在拥有该资源的 feature/runtime 模块，不能把所有业务实现塞进 `:core:actions:core`。**
+
+| 域 | Core 定义/Tree（现有 feature package 内扩展） | 真实 Gateway owner（按当前模块审计后接线） | 必须处理的特殊情况 |
+|---|---|---|---|
+| Editor | `feature/editor/EditorSelectionActionProvider.kt`、`EditorTextClipboardActionProvider.kt`、`EditorHistoryActionProvider.kt`、`EditorActionTrees.kt` | `:editor-core:editor-runtime`；现有 `EditorActionRuntime.kt`、`EditorActionContextFactory.kt`、`EditorSessionSelectionGateway.kt`、`EditorSessionClipboardGateway.kt` | revision fencing、4MiB clipboard cap、read-only、stale selection、IME、session detach |
+| LSP | `feature/lsp/*ActionProvider.kt`（definitions only） | 活跃 language/LSP runtime module | document version/diagnostic stale、server restart、capability unavailable |
+| File/Tree | `feature/filetree/*ActionProvider.kt`、`FileTreeActionTrees.kt` | 当前 File/Project operation owner module | SAF permission、URI rename、external delete、partial file operation |
+| Tabs | `feature/tabs/FileTabActionProvider.kt`、`FileTabActionTrees.kt` | Editor UI/session owner | dirty confirmation、reorder、pinned tabs、session close |
+| Project/Sidebar | `feature/project/*ActionProvider.kt`、`feature/sidebar/*Provider.kt` | 当前 Project/Navigation host module | multi-project、project close、sync conflict、destination missing |
+| Terminal | `feature/terminal/TerminalActionProvider.kt`、`TerminalActionTrees.kt` | active terminal session module | PTY/process exit、split/resize、working directory、dangerous command approval |
+| Build | `feature/build/BuildActionProvider.kt`、`BuildActionTrees.kt` | active build/Gradle integration module | sync/build concurrency、daemon failure、partial task failure、cancel |
+| Debugger | `feature/debugger/DebuggerActionProvider.kt`、`DebuggerActionTrees.kt` | active debugger/session module | process exit、breakpoint stale、paused/running transitions |
+| Git | `feature/git/GitActionProvider.kt`、`GitActionTrees.kt` | PuppyGit-backed `:core:git` / app Git integration owner | auth expiry、offline、conflict、partial push/pull |
+| Designer | `feature/designer/DesignerActionProvider.kt` | active designer module | design document revision、preview process failure |
+| Markdown/Preview | `feature/markdown/MarkdownActionProvider.kt` | active Markdown/preview module | parse/render failure、external assets |
+| AI | `feature/ai/AiActionProvider.kt` | existing `:core:chatai` Provider/session integration | privacy/context budget、quota、cancel、untrusted source |
+| Extensions | `feature/extensions/ExtensionActionProvider.kt` | extension manager/runtime module | provider generation、permission、version mismatch、unload |
+
+每个域还需登记稳定 Action IDs/groups/surfaces、Context schema/revision、state evaluator、typed request/result、owner/task policy、permissions、idempotency/concurrency、unavailable/stale/offline/partial/cancel/timeout/provider-unload 语义。表内 `*` 是候选拆分名，不是允许直接创建空文件的指令。
+
+### 8.4 Phase 9 — 旧 API / 调用方 / 资源退休地图
+
+**旧实现候选删除（确认实际存在与引用后处理）**
+- `core/actions/src/main/java/com/zerostudio/idea/actions/ActionItem.kt`
+- `ActionData.java`、`ActionMenu.kt`、`ActionStyle.kt`、`ActionsRegistry.kt`
+- `EditorActionItem.kt`、`FillMenuParams.kt`、`OnActionClickListener.kt`、`SidebarActionItem.kt`、`actionUtils.kt`
+- `internal/DefaultActionsRegistry.kt`、`locations/CodeActionsMenu.kt`
+
+**直接迁移调用方集群**
+- `core/app/.../utils/ActionMenuUtils.kt`
+- `core/app/.../EditorSidebarActions.kt`、`EditorToolboxActions.kt`、`EditorActivityActions.kt`
+- `core/app/.../handlers/FileTreeActionHandler.kt`
+- `core/app/.../actions/code/**`、`cursor/**`、`editor/**`、`file/**`、`filetree/**`、`menu/**`、`sidebar/**`、`text/**`、`etc/**`
+
+**构建/资源清理**
+- `core/actions/build.gradle.kts`：只移除 legacy-only dependency；共享依赖迁移到实际 owner。
+- `core/actions/src/main/AndroidManifest.xml`：只删除 legacy-only declarations。
+- `core/actions/src/main/res/**`：菜单 XML、布局、drawable/string 逐个查 references。
+- Version Catalog、consumer/proguard rules、旧 Fragment/menu resource、文档索引：以引用图为准。
+
+删除顺序：caller 迁移 → 全仓引用扫描 → manifest/resource/dependency 扫描 → 旧源码删除 → legacy-only resource/test 删除。无兼容 facade/bridge。
+
+### 8.5 Phase 10 — Hardening 生产代码责任地图（不含测试源码）
+
+| 责任文件/现有扩展点 | 所属生产层 | 职责 |
+|---|---|---|
+| `core/registry/ActionRegistry.kt`、`ActionProviderRegistry.kt`（实际类名以源码为准） | Core Registry | generation-safe lifecycle、原子 snapshot、注册容量/异常边界 |
+| `core/tree/ActionTreeResolver.kt`、缓存实现（实际类名以源码为准） | Core Tree | revision-keyed cache、动态组分页/限额、stale result fencing |
+| `core/execution/ActionDispatcher.kt`、`ActionTaskRegistry.kt` | Core Execution | queue admission、active count、取消/超时/owner close、history bound |
+| `core/context/ActionContext*.kt` | Core Context | immutable snapshot、revision consistency、Long byte offsets |
+| `core/navigation/ScreenNavigator.kt`、`NavigationHost.kt` | Core Navigation | stack bounds、restore transaction、result delivery、Host invalidation |
+| `compose/host/ComposeActionHost.kt` | Compose Host | snapshot collection、dispatch gate、resolution cancellation、host lifecycle |
+| `compose/components/ActionToolbarLayoutPlanner.kt` | Renderer | bounded layout calculation、deterministic overflow、window resize |
+| `compose/components/ActionCommandPalette.kt`、`ActionSearchResults.kt` | Renderer | bounded visible result count、stable key、IME and keyboard |
+| `compose/interaction/ActionMotion.kt`、`ActionHapticFeedback.kt` | Renderer | interruptible/reduced motion、rate-limited semantic feedback |
+| Feature Gateway owner modules | Integration | bounded IO, permission, retry/idempotency, external process/network failure |
+| Host/Entry lifecycle binding | Android/Compose Host | subscriptions/tasks/snapshot leases release and restoration |
+
+Hardening 不建立独立巨型模块。只有基线或 profiler 证明现有类职责无法承载时，才拆分新策略文件。测试源码、Benchmark source-set 与 instrumentation path 在 Maps/Plans Gate 完成后单独规划。
+
+### 8.6 文件状态与批次
+
+- EXISTING：当前分支 Git Tree 可证实。
+- EXTEND：现有生产文件需补能力。
+- CONDITIONAL NEW：先做 API gap audit，有真实消费者才创建。
+- MIGRATE：真实调用方直接迁移到新 API。
+- RETIRE：所有调用为零后删除。
+- 每批 5–50 个有实质意义的文件；不能凑数；同一 PR #632 / branch。
+- 所有测试源码计划和测试源码修改延后，当前只定义生产源码地图。
