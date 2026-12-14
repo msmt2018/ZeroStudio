@@ -244,3 +244,6 @@ EditorStreamHandle also observes the stream state, not just delta messages. A co
 
 
 DocumentStreamRegistry supports explicit generation replacement: runtime owners retire old collector jobs, then install a new stream with a strictly newer StreamGeneration. Same-generation gap recovery and new-generation replacement remain separate paths.
+
+
+Journal replay can begin directly from the consumer's last applied document revision/sequence. The journal resolves that position to its own cursor; expired positions require snapshot recovery.
