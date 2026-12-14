@@ -46,6 +46,8 @@ class ActionHapticFeedbackTest {
                     feedback.perform(ActionHapticEvent.GESTURE_THRESHOLD)
                     feedback.perform(ActionHapticEvent.GESTURE_END)
                     feedback.perform(ActionHapticEvent.SELECTION_TICK)
+                    feedback.perform(ActionHapticEvent.FREQUENT_SELECTION_TICK)
+                    feedback.perform(ActionHapticEvent.FREQUENT_SELECTION_TICK)
                 }
             }
         }
@@ -60,6 +62,7 @@ class ActionHapticFeedbackTest {
                 HapticFeedbackType.GestureThresholdActivate,
                 HapticFeedbackType.GestureEnd,
                 HapticFeedbackType.SegmentTick,
+                HapticFeedbackType.SegmentFrequentTick,
             ),
             recorder.events,
         )
