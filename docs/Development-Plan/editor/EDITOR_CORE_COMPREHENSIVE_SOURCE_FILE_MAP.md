@@ -1304,3 +1304,5 @@ Status: SOURCE / TEST SOURCE only. Real Compose viewport callbacks and full PDE 
 
 
 Bounded-admission hardening: `PageLoadByteBudget` has a configurable hard queue cap (default 1,024); `PagePrefetchPolicy.MAXIMUM_PREFETCH_PAGES` caps a single demand at 4,096. `PageLoadByteBudgetTest` and `PagePrefetchPolicyTest` include hard-limit regression coverage. SOURCE / TEST SOURCE only.
+
+Demand replacement race hardening: `PagePrefetchDemandController` requests cancellation of the prior Job before starting the replacement lazy Job and joins it before new work. The rapid-generation regression is in `PagePrefetchDemandControllerTest`; still SOURCE / TEST SOURCE.
