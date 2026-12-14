@@ -247,14 +247,17 @@ public class DocumentChangeStream(
       withTimeoutOrNull(config.closeTimeoutMillis) {
         publishMutex.withLock {
           synchronized(stateLock) {
-            if (mutableState.value.lifecycle == DocumentStreamLifecycle.CLOSED) return true
-            mutableState.value =
-              mutableState.value.copy(lifecycle = DocumentStreamLifecycle.CLOSING)
+            if (mutableState.value.lifecycle == DocumentStreamLifecycle.CLOSED) {
+              false
+            } else {
+              mutableState.value =
+                mutableState.value.copy(lifecycle = DocumentStreamLifecycle.CLOSING)
+              true
+            }
           }
         }
-        true
-      } ?: false
-    if (!markedClosing) return false
+      } ?: return false
+    if (!markedClosing) return true
 
     val closeEmitted =
       when (policy) {
