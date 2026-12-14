@@ -629,3 +629,8 @@ The general Android APK workflow at the prior HEAD also exposed separate existin
 The active `:editor-core:editor-runtime` now has production adapters for the existing editor selection and clipboard providers. This resolves the previously documented missing `EditorActionContextFactory` and `EditorSessionSelectionGateway` declarations and adds the missing `EditorTextClipboardActionProvider` registration.
 
 This is a partial Feature Provider migration, not Phase 8 acceptance. The Compose Editor Host still needs to collect context/action/tree snapshots and dispatch through a host-owned ActionInvoker. Remaining provider domains and exact-head Android/Compose validation are open. No test source was added in this source-first increment.
+
+
+## 2026-12-15 status alignment
+
+Phase 8 has advanced beyond the earlier missing-gateway blocker: current active Editor Runtime sources include Selection and Clipboard production adapters and both providers are registered. The remaining major integration boundary is the actual Compose Editor Host collecting ActionTree/state snapshots and invoking through a host-owned ActionInvoker; other feature domains remain unmigrated. Phase 5 Host migration, Phase 7 Renderer acceptance, Phase 9 legacy retirement and Phase 10 hardening remain incomplete. This status is source-based and does not claim exact-HEAD CI or runtime validation.
