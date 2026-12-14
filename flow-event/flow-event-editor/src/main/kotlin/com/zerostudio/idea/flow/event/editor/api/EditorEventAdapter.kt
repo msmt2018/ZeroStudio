@@ -8,6 +8,9 @@ import com.zerostudio.idea.flow.event.editor.transaction.CommittedTransactionMap
 import com.zerostudio.idea.flow.event.editor.transaction.TransactionBatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.collect
@@ -23,7 +26,9 @@ public class EditorEventAdapter(
   private val source: CommittedDocumentTransactionSource,
   private val dispatcher: DocumentChangeDispatcher,
   private val batcher: TransactionBatcher = TransactionBatcher(),
+  private val finalFlushTimeoutMillis: Long = 2_000L,
 ) {
+  init { require(finalFlushTimeoutMillis > 0L) }
   private val started = AtomicBoolean(false)
 
   public fun start(
@@ -32,13 +37,32 @@ public class EditorEventAdapter(
   ): Job {
     check(started.compareAndSet(false, true)) { "EditorEventAdapter can only be started once" }
     return ownerScope.launch {
-      source.committedTransactions().collect { input ->
-        val change = CommittedTransactionMapper.map(input)
-        batcher.append(change).forEach { batch ->
-          dispatch(batch, onDispatchResult)
+      var terminalFailure: Throwable? = null
+      try {
+        source.committedTransactions().collect { input ->
+          val change = CommittedTransactionMapper.map(input)
+          batcher.append(change).forEach { batch ->
+            dispatch(batch, onDispatchResult)
+          }
+        }
+      } catch (failure: Throwable) {
+        terminalFailure = failure
+        throw failure
+      } finally {
+        val tail = batcher.flush()
+        if (tail != null) {
+          try {
+            withContext(NonCancellable) {
+              withTimeout(finalFlushTimeoutMillis) {
+                dispatch(tail, onDispatchResult)
+              }
+            }
+          } catch (flushFailure: Throwable) {
+            val original = terminalFailure
+            if (original != null) original.addSuppressed(flushFailure) else throw flushFailure
+          }
         }
       }
-      batcher.flush()?.let { dispatch(it, onDispatchResult) }
     }
   }
 
