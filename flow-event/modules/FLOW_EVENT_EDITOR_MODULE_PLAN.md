@@ -991,3 +991,10 @@ src/main/kotlin/com/zerostudio/idea/flow/event/editor/
 - `LifecycleEventCollector` 仅持有 Lifecycle collection Job；删除无消费者的 AtomicBoolean 状态和错误构造参数，保留 repeatOnLifecycle 对活动区间的取消/重建语义。
 - `:flow-event:flow-event-android` 增加 Runtime API 依赖，供公开的 EventDomain lifecycle extension 使用。
 - 该修复待 PR #640 exact-head Flow Event/Editor Core workflow 验证。
+
+
+### 15.7 AGP 插件仓库解析顺序（2026-12-15）
+
+- Flow Event CI 在 Gradle 配置阶段无法解析 AGP 9.5.0，尚未执行任何 Editor/Kotlin 编译任务。
+- AGP 9.5.0 官方兼容基线为 Gradle 9.6.0；当前 wrapper 已符合，不进行版本降级。
+- 已将 Google Maven 前置到 pluginManagement repositories，等待 exact-head CI 验证插件 marker 解析。
