@@ -1,14 +1,49 @@
 package com.zerostudio.idea.flow.event.editor.stream
 
+import com.zerostudio.idea.flow.event.editor.journal.DocumentChangeJournal
+import com.zerostudio.idea.flow.event.editor.journal.JournalAppendRejection
+import com.zerostudio.idea.flow.event.editor.journal.JournalAppendResult
 import com.zerostudio.idea.flow.event.editor.model.DocumentChangeBatch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
-/** Producer-facing facade that exposes explicit admission/backpressure outcomes. */
+/**
+ * Producer-facing admission facade. When a journal is configured, every batch is appended before
+ * it is dispatched to the live stream. Non-suspending dispatch is explicitly unavailable then.
+ */
 public class DocumentChangeDispatcher(
   private val stream: DocumentChangeStream,
+  private val journal: DocumentChangeJournal? = null,
 ) {
-  public suspend fun dispatch(batch: DocumentChangeBatch): DocumentStreamPublishResult =
-    stream.publish(batch)
+  private val dispatchMutex = Mutex()
 
-  public fun tryDispatch(batch: DocumentChangeBatch): DocumentStreamPublishResult =
-    stream.tryPublish(batch)
+  public suspend fun dispatch(batch: DocumentChangeBatch): DocumentStreamPublishResult =
+    dispatchMutex.withLock {
+      journal?.let { activeJournal ->
+        when (val append = activeJournal.append(batch)) {
+          is JournalAppendResult.Appended -> Unit
+          is JournalAppendResult.Rejected -> {
+            if (append.reason in COMMITTED_BUT_UNJOURNALED_REASONS) {
+              stream.recordCommittedWithoutDelivery(batch, journalFailure = true)
+            }
+            return@withLock DocumentStreamPublishResult.JournalRejected(append.reason)
+          }
+        }
+      }
+      stream.publish(batch)
+    }
+
+  public fun tryDispatch(batch: DocumentChangeBatch): DocumentStreamPublishResult {
+    if (journal != null) return DocumentStreamPublishResult.JournalAppendRequiresSuspend
+    return stream.tryPublish(batch)
+  }
+
+  private companion object {
+    val COMMITTED_BUT_UNJOURNALED_REASONS =
+      setOf(
+        JournalAppendRejection.JOURNAL_CLOSED,
+        JournalAppendRejection.ENTRY_EXCEEDS_BYTE_BUDGET,
+        JournalAppendRejection.BATCH_EXCEEDS_RETENTION_LIMIT,
+      )
+  }
 }
