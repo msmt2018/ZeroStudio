@@ -91,3 +91,12 @@ CI unit tests do not establish device memory/performance acceptance. Never mark 
 - `PagePrefetchSchedulerTest.kt`: bounded concurrent loader count.
 
 These are test sources only; exact-head UNIT_TEST remains unverified.
+
+
+### PDE-4 viewport-demand and load-budget regression sources
+
+- `PageLoadByteBudgetTest.kt`: weighted FIFO admission, exact reservation accounting, idempotent release, cancellation of queued requests, oversized request and terminal close.
+- `ViewportPageDemandAdapterTest.kt`: visible page exclusion, half-open range behavior, EOF anchoring, empty-document behavior and out-of-extent rejection.
+- `PagePrefetchDemandControllerTest.kt`: latest-generation replacement, monotonic generation enforcement, cancellation of owned work and preservation of caller-scope ownership.
+
+These are test sources only; BUILD / UNIT_TEST / INTEGRATION remain unverified until exact-head workflows complete.
