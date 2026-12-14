@@ -1629,3 +1629,6 @@ Editor external payload increment: payload references now carry a mandatory SHA-
 
 
 Editor stream memory-budget increment: stream buffers now separately bound inline payload bytes and edit/range structural-item counts. TransactionBatcher flushes on both thresholds; protocol capability declarations validate aggregate buffer products. External referenced payloads remain outside the shared Flow buffer and are governed by bounded leases.
+
+
+Editor Android integration increment: added bounded callback-to-Flow source for authoritative post-commit transaction records, lifecycle-owned transaction stream adapter with fresh adapter/batcher per active interval and lifecycle-gated read-only EditorSession state projection. The Android module exposes the Editor protocol dependency. Sora ContentListener callbacks are explicitly not treated as authoritative commit records; transaction identity/revision/sequence must come from editor-api commit owner. Android integration source map is `modules/editor/EDITOR_ANDROID_INTEGRATION_SOURCE_MAP.md`. Compile verification remains pending; no Editor tests or test planning were added.
