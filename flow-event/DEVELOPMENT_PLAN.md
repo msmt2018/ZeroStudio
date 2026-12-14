@@ -1553,3 +1553,6 @@ Editor consumer processor increment: the first revision/sequence continuity gate
 
 
 Editor snapshot recovery increment: the production source now defines bounded snapshot leases, correlated recovery requests, a legal recovery state machine, generation/revision/sequence validation, timeout handling and guaranteed lease-close ownership. Consumer recovery requirements are exposed by the processor, and only a validated installed snapshot can resume the stream. These sources remain compile-unverified; no Editor tests were added.
+
+
+Editor interaction/rendering increment: committed per-instance view revisions, cursor/selection/viewport/IME event contracts, typed visual topics, layout/render revision gates, render invalidation coalescing and visible-range Flow projection. Existing EditorSession remains the latest-state owner; ephemeral facts are not persisted. Inline IME and cursor/selection payloads are bounded. No Editor tests or test planning were added; source remains compile-unverified.
