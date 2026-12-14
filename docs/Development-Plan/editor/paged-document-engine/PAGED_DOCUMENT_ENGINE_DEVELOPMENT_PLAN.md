@@ -125,3 +125,6 @@ The document-paging layer now contains:
 - A FIFO weighted in-flight byte budget. The page coordinator reserves a conservative upper bound of two decoded heap bytes per indexed UTF-8 byte before acquiring a snapshot or starting a read; the reservation is released after cache admission or in all failure/cancellation paths.
 
 This is SOURCE / TEST SOURCE, not yet WIRED to the actual Compose viewport callback or a complete PagedDocumentEngine session. Next required work remains: bind attach/detach and document-change listeners to the demand controller; create safe page indices from the authoritative storage coordinate index; route active visible-window leases to the host; then migrate the legacy fragment server/cache without dual cache authority.
+
+
+Bounded work admission: the in-flight byte reservation queue is capped (default 1,024 queued requests), and a single prefetch demand is capped at 4,096 page identities. Queue saturation is an explicit admission failure rather than an unbounded suspended-coroutine backlog.
