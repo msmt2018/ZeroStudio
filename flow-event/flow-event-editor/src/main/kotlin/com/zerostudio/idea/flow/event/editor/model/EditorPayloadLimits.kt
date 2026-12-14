@@ -23,4 +23,10 @@ public object EditorPayloadLimits {
 
   /** Aggregate inline replacement budget across one transport batch. */
   public const val MAX_INLINE_BATCH_BYTES: Long = 256L * 1024L
+
+  /** Aggregate descriptor count bound across one transport batch. */
+  public const val MAX_EDIT_DESCRIPTORS_PER_BATCH: Int = 16_384
+
+  /** Aggregate committed-range count bound across one transport batch. */
+  public const val MAX_CHANGED_RANGES_PER_BATCH: Int = 16_384
 }
