@@ -122,7 +122,12 @@ public data class DocumentOutOfSync(
   public val lastAppliedSequence: DocumentSequence,
   public val streamHeadRevision: DocumentRevision,
   public val streamHeadSequence: DocumentSequence,
-) : EditorDocumentLifecycleEvent
+) : EditorDocumentLifecycleEvent {
+  init {
+    require(streamHeadRevision >= lastAppliedRevision)
+    require(streamHeadSequence >= lastAppliedSequence)
+  }
+}
 
 public data class DocumentResynchronized(
   override val documentId: DocumentId,
