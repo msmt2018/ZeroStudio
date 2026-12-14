@@ -122,7 +122,7 @@ Host 负责把平台导航事件映射为 Core NavigationRequest，并把 Entry 
 
 ### 3.1 当前基线
 
-当前 Editor Runtime 已注册 Clipboard 与 Selection Provider，并有 EditorSession Gateway/Clipboard Port 的初步接线；但实际 Editor Compose Host、EditorSession 与 Sora widget 的正式绑定、Editor UI 中 ActionTree/Host/Renderer 装配未完成。其他业务域仍需逐项盘点。旧 EditorActionsMenu、ActionMenuUtils、FileTreeActionHandler、SelectAllAction 和旧 Actions 调用点仍然存在。
+当前 Editor Runtime 已注册 Clipboard 与 Selection Provider，并有 EditorSession Gateway/Clipboard Port 的初步接线：`editor-core/editor-runtime/src/main/kotlin/com/zerostudio/idea/editorcore/actions/EditorActionRuntime.kt`、`EditorActionSessionHandle.kt`、`EditorActionSessionContextResolver.kt`、`EditorSessionSelectionGateway.kt`、`EditorSessionClipboardGateway.kt`；Android 侧 `editor-core/editor-core/src/main/kotlin/com/zerostudio/idea/editorcore/clipboard/AndroidEditorClipboardPort.kt` 与 `editor-core/editor-core/src/main/kotlin/com/zerostudio/idea/editorcore/actions/EditorActionSurfaceHost.kt` 已存在。但 EditorActionSurfaceHost 尚未完成 Runtime/ActionTree/Compose Renderer 的完整装配，EditorSession 与 Sora widget 的正式绑定仍未完成。其他业务域仍需逐项盘点。旧 EditorActionsMenu、ActionMenuUtils、FileTreeActionHandler、SelectAllAction 和旧 Actions 调用点仍然存在。
 
 ### 3.2 统一 Provider 迁移契约
 
