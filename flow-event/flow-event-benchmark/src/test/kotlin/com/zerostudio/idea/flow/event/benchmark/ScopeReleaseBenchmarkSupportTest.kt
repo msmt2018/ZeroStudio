@@ -18,6 +18,7 @@ public class ScopeReleaseBenchmarkSupportTest {
       val support = ScopeReleaseBenchmarkSupport(backgroundScopes, targetKeys)
       withBenchmarkFixture(support::setUp, support::tearDown) {
         support.prepareTargetScope()
+        support.verifyTargetScopePrepared()
         assertEquals(1, support.releaseTargetScope())
         support.verifyTargetScopeReleased()
       }
@@ -32,6 +33,7 @@ public class ScopeReleaseBenchmarkSupportTest {
     )
     withBenchmarkFixture(support::setUp, support::tearDown) {
       support.prepareTargetScope()
+      support.verifyTargetScopePrepared()
       assertThrows(IllegalStateException::class.java) {
         support.prepareTargetScope()
       }
@@ -52,6 +54,7 @@ public class ScopeReleaseBenchmarkSupportTest {
     withBenchmarkFixture(support::setUp, support::tearDown) {
       repeat(16) {
         support.prepareTargetScope()
+        support.verifyTargetScopePrepared()
         assertEquals(1, support.releaseTargetScope())
         support.verifyTargetScopeReleased()
       }
