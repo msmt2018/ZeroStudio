@@ -587,3 +587,13 @@ Core 的 DestinationDefinition/Registry、NavigationRequest、NavigationHost/Reg
 - `PHASE_5_7_8_9_10_IMPLEMENTATION_PLAN_AND_SOURCE_MAP.md`
 
 本轮只完成设计规范、开发计划与源码地图，不创建新的测试源码，也不宣称 Phase 5/7/8/9/10 完成。
+
+
+### Phase 7 增量记录：交互策略基础设施首批生产实现（2026-12-14）
+
+- 新增 Compose Haptic 语义类型、设置、策略、平台映射与反馈适配器；高频离散刻度使用单调时钟限频。
+- 新增 Android animator duration scale 观察与 Host/System Reduced Motion 合并策略。
+- ActionTheme 通过 CompositionLocal 提供 Haptic adapter，并将系统动画策略合并到既有 ActionPresentationTokens.motion 解析；保留原有三参数调用签名，避免破坏已有调用方。
+- ActionNavigationBar 仅在启用且尚未选中的导航项被选择时发出 SegmentTick；重复选择不触发。
+- 本轮没有新增测试源码，也没有把测试源码规划提前；现有 Actions Core Validation workflow 会执行 Core JVM 检查、Compose assemble 和 Android Test Kotlin 源码编译，但不执行设备 instrumentation。
+- 当前代码尚未取得本批最新 HEAD 的 CI 成功证据。Phase 7 继续标记未验收；其余组件的语义触觉消费者、Focus/Gesture policy 和实际设备验证仍待完成。
