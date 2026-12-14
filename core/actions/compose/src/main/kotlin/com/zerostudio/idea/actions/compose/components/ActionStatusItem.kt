@@ -60,7 +60,12 @@ fun ActionStatusItem(
         .fillMaxWidth()
         .semantics {
             contentDescription = definition.accessibilityLabel ?: definition.title
-            disabledReason?.let { stateDescription = it }
+            when {
+                state.isBusy -> stateDescription = state.progressText ?: state.progress
+                    ?.let { "In progress: ${(it * 100).toInt()} percent" }
+                    ?: "In progress"
+                disabledReason != null -> stateDescription = disabledReason
+            }
         }
 
     val content: @Composable () -> Unit = {
