@@ -194,3 +194,8 @@ This is E1's first production slice. The sources establish typed protocol identi
 ### E1 payload-boundary refinement — 2026-12-15
 
 The initial inline replacement representation now has a hard 64 KiB UTF-8 ceiling. Larger replacements must use an immutable payload reference. UTF-8 byte length is counted without allocating an intermediate ByteArray; malformed unpaired UTF-16 surrogates follow the JDK UTF-8 encoder's one-byte replacement behavior. Committed changed ranges are validated as sorted and non-overlapping. Added `model/EditorPayloadLimits.kt` and `model/Utf8ByteLength.kt`, and tightened `TextEditDescriptor` / `DocumentChange`. This is a boundedness contract, not a measured performance claim.
+
+
+### E1 transaction mapping and batch increment — 2026-12-15
+
+Added production sources: `CommittedTransactionInput`, `CommittedTransactionMapper`, `TransactionRecordValidator`, `TransactionOrdering`, `TransactionPayloadBudget`, and `DocumentChangeBatch`. A batch preserves each committed transaction boundary and validates document/generation identity, contiguous document sequence and revision chain. The event payload now supports a referenced EDIT_BATCH representation for large edit sets; inline descriptors and changed ranges have explicit count limits, and transaction/batch inline bytes are bounded independently. The production source map tracks these files as committed but unverified. No Editor tests were added.
