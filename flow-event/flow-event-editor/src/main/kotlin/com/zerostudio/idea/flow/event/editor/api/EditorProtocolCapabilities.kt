@@ -4,6 +4,7 @@ import com.zerostudio.idea.flow.event.editor.journal.DocumentChangeJournal
 import com.zerostudio.idea.flow.event.editor.journal.JournalDurability
 import com.zerostudio.idea.flow.event.editor.model.EditorPayloadLimits
 import com.zerostudio.idea.flow.event.editor.stream.DocumentStreamConfig
+import java.util.Collections
 
 public enum class EditorEventReliability {
   EPHEMERAL,
@@ -14,8 +15,8 @@ public enum class EditorEventReliability {
 }
 
 /** Runtime capability declaration derived from the actual stream and journal configuration. */
-public data class EditorProtocolCapabilities(
-  public val reliabilityLevels: Set<EditorEventReliability>,
+public class EditorProtocolCapabilities(
+  reliabilityLevels: Set<EditorEventReliability>,
   public val maxInlineTransactionBytes: Long,
   public val maxInlineBatchBytes: Long,
   public val maxBufferedBytes: Long,
@@ -23,6 +24,8 @@ public data class EditorProtocolCapabilities(
   public val supportsSnapshotRecovery: Boolean,
   public val journalDurability: JournalDurability?,
 ) {
+  public val reliabilityLevels: Set<EditorEventReliability> =
+    Collections.unmodifiableSet(LinkedHashSet(reliabilityLevels))
   public val supportsJournalReplay: Boolean
     get() = journalDurability != null
 
