@@ -167,13 +167,13 @@ Android Host 如经项目模块结构确认可以放在现有 Android Host 所�
 | `.../feature/editor/EditorSelectionActionProvider.kt` | 选择相关动作 |
 | `.../feature/editor/EditorHistoryActionProvider.kt` | Undo/Redo/History（以实际定义为准） |
 | `.../feature/editor/EditorActionTrees.kt` | Editor ActionTree 组织 |
-| `editor-core/editor-runtime/**/EditorActionRuntime.kt` | Editor Runtime composition root（精确 package 以仓库为准） |
-| `editor-core/editor-runtime/**/EditorActionSessionHandle.kt` | Session 生命周期句柄 |
-| `editor-core/editor-runtime/**/EditorActionSessionContextResolver.kt` | 共享 Context resolver |
-| `editor-core/editor-runtime/**/EditorSessionSelectionGateway.kt` | Selection gateway |
-| `editor-core/editor-runtime/**/EditorSessionClipboardGateway.kt` | Clipboard gateway |
-| `editor-core/editor-core/**/AndroidEditorClipboardPort.kt` | Android clipboard port |
-| `editor-core/editor-core/**/Compose Editor Host` | 尚未完成 Runtime/Tree/Host/Renderer 真实装配，需定位现有文件后扩展 |
+| `editor-core/editor-runtime/src/main/kotlin/com/zerostudio/idea/editorcore/actions/EditorActionRuntime.kt` | Editor Runtime composition root |
+| `editor-core/editor-runtime/src/main/kotlin/com/zerostudio/idea/editorcore/actions/EditorActionSessionHandle.kt` | Session 生命周期句柄 |
+| `editor-core/editor-runtime/src/main/kotlin/com/zerostudio/idea/editorcore/actions/EditorActionSessionContextResolver.kt` | 共享 Context resolver |
+| `editor-core/editor-runtime/src/main/kotlin/com/zerostudio/idea/editorcore/actions/EditorSessionSelectionGateway.kt` | Selection gateway |
+| `editor-core/editor-runtime/src/main/kotlin/com/zerostudio/idea/editorcore/actions/EditorSessionClipboardGateway.kt` | Clipboard gateway |
+| `editor-core/editor-core/src/main/kotlin/com/zerostudio/idea/editorcore/clipboard/AndroidEditorClipboardPort.kt` | Android clipboard port |
+| `editor-core/editor-core/src/main/kotlin/com/zerostudio/idea/editorcore/actions/EditorActionSurfaceHost.kt` | 当前 Android Editor Action surface host；待接入 Runtime/Tree/Compose Renderer 的完整生命周期与上下文供应 |
 
 ### 4.2 计划新增的 Provider 目录结构
 
