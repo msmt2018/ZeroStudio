@@ -15,19 +15,22 @@ task execution, or IPC.
 - `:flow-event:flow-event-android`: Android Lifecycle and Compose integration (subsequent phase).
 - `:flow-event:flow-event-editor`: ordered document changes, version checks, and editor journal
   (subsequent phase).
-- `:flow-event:flow-event-runtime`: domain assembly and hierarchical lifecycle management
-  (subsequent phase).
+- `:flow-event:flow-event-runtime`: Hub/Domain scope ownership, typed domain publication and
+  subscription ownership (implementation in progress; shutdown/recovery/monitoring acceptance is
+  incomplete).
 - `:flow-event:flow-event-benchmark`: isolated JVM JMH microbenchmarks; never a normal application
   runtime dependency.
 - Testing and diagnostics remain separate planned modules and are not application runtime dependencies.
 
 Core's managed Flow subscription and Contracts' first-pass domain APIs are under acceptance. The
-Contracts source map and remaining event families are tracked in
+Runtime now has an in-progress Hub/Domain/SubscriptionGroup foundation with lifecycle tests; the
+module's broader lifecycle, recovery, monitoring, and per-domain producer/consumer acceptance
+remain incomplete. Contracts' source map and remaining event families are tracked in
 [FLOW_EVENT_CONTRACTS_MODULE_PLAN.md](./modules/FLOW_EVENT_CONTRACTS_MODULE_PLAN.md). Android,
-Editor, Runtime, Testing, and Diagnostics remain subsequent implementation phases and are handled
-one module at a time. Module registration is not evidence that production APIs or acceptance tests
-are complete. No placeholder event classes or fake runtime implementations are added merely to
-populate source sets.
+Editor, Testing, and Diagnostics remain subsequent implementation phases and are handled one
+module at a time. Module registration or source presence is not evidence that production APIs or
+acceptance tests are complete. No placeholder event classes or fake runtime implementations are
+added merely to populate source sets.
 
 The module dependency graph is intentionally acyclic:
 
@@ -100,7 +103,17 @@ Run:
 
 ## Implementation and verification status
 
-The P1 Core source map is maintained in [`DEVELOPMENT_PLAN.md`](./DEVELOPMENT_PLAN.md#7-源码地图). A source-map checkbox means the file exists, not that it has passed review or CI.
+The Core, Contracts, and Runtime source maps are maintained in [`DEVELOPMENT_PLAN.md`](./DEVELOPMENT_PLAN.md#7-源码地图) and their module plans. A source-map checkbox means the file exists, not that it has passed review or CI.
+
+The current Runtime test command is:
+
+```bash
+./gradlew :flow-event:flow-event-runtime:test
+```
+
+It has not completed in the current environment: root plugin resolution fails for
+`com.android.application:9.5.0` because `dl.google.com` cannot be resolved. This is a validation
+blocker, not a passing test result.
 
 ## Mainline status (2026-12-12)
 

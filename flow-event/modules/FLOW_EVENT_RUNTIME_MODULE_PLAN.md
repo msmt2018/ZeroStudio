@@ -1,7 +1,7 @@
 # Flow Event Runtime — Hub / Domain / Scope / Subscription 生命周期开发计划与源码地图
 
 > 规范来源：父计划第 1–7、10–14 节，特别是 18 业务域、作用域树、L1–L4、shutdown/recovery 横切场景。
-> 状态：P3 设计阶段；Gradle module 注册不代表 Runtime production API 已实现。
+> 状态：P3 Runtime 基础实现进行中；Gradle module 注册或源码存在不代表模块验收完成。当前新增 Hub/Domain/订阅所有权基础，验证仍被根构建的 Google Maven DNS/AGP 解析阻塞。
 > Gradle project：`:flow-event:flow-event-runtime`；Package：`com.zerostudio.idea.flow.event.runtime`。
 > 依赖：Core + Contracts；Android Lifecycle 通过 Android module 的可选边界接入；不依赖具体业务 feature。
 
@@ -70,18 +70,47 @@ Resource lease：Acquired → Active → Releasing → Released/Unavailable；ow
 
 ## 6. 目标源码地图
 
+当前工作分支已实现的文件：
+
 ```text
 flow-event-runtime/src/main/kotlin/com/zerostudio/idea/flow/event/runtime/
-├── hub/          FlowEventHub.kt, EventHubFactory.kt, EventHubRegistry.kt,
-│                 EventHubConfig.kt, EventHubLifecycle.kt, EventHubShutdownCoordinator.kt
-├── domain/       EventDomain.kt, EventDomainRegistry.kt, DomainCapabilities.kt,
+├── hub/
+│   ├── FlowEventHub.kt
+│   └── HubState.kt
+├── domain/
+│   ├── EventDomain.kt
+│   └── DomainState.kt
+├── subscription/
+    └── SubscriptionGroup.kt
+└── internal/
+│   └── JobOwnership.kt
+
+flow-event-runtime/src/test/kotlin/com/zerostudio/idea/flow/event/runtime/
+├── FlowEventHubTest.kt
+└── subscription/
+    └── SubscriptionGroupTest.kt
+```
+
+此批实现提供显式注入 `ScopedEventBus` 与必需关闭适配器、Hub/Domain 状态、层级 scope 创建、类型化域级 publish/subscribe、订阅 owner group、父域关闭级联、域 scope 状态释放，以及并发幂等 Hub shutdown。Scope 仅负责路由；域元数据 scope 不匹配会被拒绝。关闭会拒绝新注册/发布、取消并等待域内在途发布与订阅，再释放 Core scope；父 scope 完成也会从独立 cleanup owner 发起有序关闭。关闭若从自身受管 Job 内调用会立即失败，防止 cancel-and-join 自身死锁。Core scope release 失败不作为成功忽略；每一步失败都会保留并传播原始异常。
+
+**未完成/未验收**：`EventHubFactory/Registry/Config`、独立 scope manager、业务域 facade、request/operation/resource lifecycle、recovery、health/monitoring、startup rollback、Android lifecycle binding、18 域真实 producer/consumer 审计和整体验收仍未实现。`FlowEventHubTest` 与 `SubscriptionGroupTest` 已编写，但当前尚未成功执行：根 Gradle 构建在解析 `com.android.application:9.5.0` 时因 Google Maven 域名无法解析而失败。不得据此宣称编译或测试通过。
+
+目标源码地图（`[x]` 表示文件已创建，不代表验收通过）：
+
+```text
+flow-event-runtime/src/main/kotlin/com/zerostudio/idea/flow/event/runtime/
+├── hub/          [x] FlowEventHub.kt, [x] HubState.kt,
+│                 EventHubFactory.kt, EventHubRegistry.kt, EventHubConfig.kt,
+│                 EventHubLifecycle.kt, EventHubShutdownCoordinator.kt
+├── domain/       [x] EventDomain.kt, [x] DomainState.kt,
+│                 EventDomainRegistry.kt, DomainCapabilities.kt,
 │                 DomainHealth.kt, EditorEventDomain.kt, ProjectEventDomain.kt,
 │                 FileEventDomain.kt, TerminalEventDomain.kt, DebuggerEventDomain.kt,
 │                 BuildEventDomain.kt
 ├── scope/        WorkspaceScopeManager.kt, ProjectScopeManager.kt,
 │                 DocumentScopeManager.kt, ScopeLifecycleManager.kt,
 │                 AccountScopeManager.kt, WindowScopeManager.kt, SessionScopeManager.kt
-├── subscription/ SubscriptionManager.kt, SubscriptionGroup.kt,
+├── subscription/ SubscriptionManager.kt, [x] SubscriptionGroup.kt,
 │                 SubscriptionDisposer.kt, SubscriptionOwnership.kt,
 │                 SubscriptionPolicyResolver.kt
 ├── request/      RequestResponseCoordinator.kt, PendingRequestRegistry.kt
@@ -93,7 +122,8 @@ flow-event-runtime/src/main/kotlin/com/zerostudio/idea/flow/event/runtime/
 ├── monitoring/   EventMetrics.kt, EventTrace.kt, EventMonitor.kt,
 │                 EventLatencyTracker.kt, EventDropCounter.kt
 ├── failure/      RuntimeFailure.kt, StartupRollback.kt, ClosePhase.kt
-└── internal/     DomainRegistryImpl.kt, ScopedEventHub.kt, RuntimeShutdown.kt
+└── internal/     [x] JobOwnership.kt, DomainRegistryImpl.kt,
+                  ScopedEventHub.kt, RuntimeShutdown.kt
 ```
 
 ## 7. 七模块协作

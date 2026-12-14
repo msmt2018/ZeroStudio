@@ -1,0 +1,199 @@
+package com.zerostudio.idea.flow.event.runtime.domain
+
+import com.zerostudio.idea.flow.event.core.api.Event
+import com.zerostudio.idea.flow.event.core.api.EventEnvelope
+import com.zerostudio.idea.flow.event.core.api.EventTopic
+import com.zerostudio.idea.flow.event.core.api.ScopedDeliveryResult
+import com.zerostudio.idea.flow.event.core.api.ScopedEventBus
+import com.zerostudio.idea.flow.event.core.model.EventMetadata
+import com.zerostudio.idea.flow.event.core.model.ScopeId
+import com.zerostudio.idea.flow.event.core.scope.EventScope
+import com.zerostudio.idea.flow.event.core.scope.EventScopeMatcher
+import com.zerostudio.idea.flow.event.core.scope.EventScopeType
+import com.zerostudio.idea.flow.event.core.subscription.SubscriptionHandle
+import com.zerostudio.idea.flow.event.core.subscription.SubscriptionOptions
+import com.zerostudio.idea.flow.event.core.subscription.subscribeIn
+import com.zerostudio.idea.flow.event.runtime.hub.FlowEventHub
+import com.zerostudio.idea.flow.event.runtime.internal.isOwnedBy
+import com.zerostudio.idea.flow.event.runtime.subscription.SubscriptionGroup
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.withContext
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
+
+/**
+ * A lifecycle-owned routing boundary for a single immutable [EventScope].
+ *
+ * Scope matching routes events; it is not an authorization check. A domain accepts publications
+ * only when their metadata scope matches its own scope identity.
+ */
+public class EventDomain internal constructor(
+  internal val hub: FlowEventHub,
+  internal val bus: ScopedEventBus,
+  public val scope: EventScope,
+  parentScope: CoroutineScope,
+  internal val depth: Int,
+) {
+  private val gate = Mutex()
+  private val lifecycleLock = Any()
+  private val closeStarted = AtomicBoolean(false)
+  private val closeCompleted = CompletableDeferred<Unit>()
+  private val stateRef = AtomicReference(DomainState.OPEN)
+  private val activeOperations = LinkedHashSet<Job>()
+  private val domainJob = SupervisorJob(parentScope.coroutineContext[kotlinx.coroutines.Job])
+  internal val domainScope =
+    CoroutineScope(parentScope.coroutineContext + domainJob)
+  private val subscriptions = SubscriptionGroup()
+
+  public val state: DomainState
+    get() = stateRef.get()
+
+  public suspend fun createChild(
+    id: String,
+    type: EventScopeType,
+  ): EventDomain = hub.createChildDomain(this, id, type)
+
+  public suspend fun <T : Event> publish(
+    topic: EventTopic<T>,
+    event: T,
+    metadata: EventMetadata,
+  ): ScopedDeliveryResult {
+    require(metadata.scopeId.value == scope.id.value) {
+      "Event metadata scope does not match domain scope"
+    }
+
+    return coroutineScope {
+      val operation = async(start = CoroutineStart.LAZY) {
+        bus.publishScoped(topic, event, scope, metadata)
+      }
+      val accepted = synchronized(lifecycleLock) {
+        if (stateRef.get() == DomainState.OPEN && domainJob.isActive) {
+          activeOperations.add(operation)
+          true
+        } else {
+          false
+        }
+      }
+      if (!accepted) {
+        operation.cancel()
+        operation.join()
+        error("Cannot publish through a closing domain")
+      }
+
+      try {
+        operation.start()
+        operation.await()
+      } finally {
+        synchronized(lifecycleLock) { activeOperations.remove(operation) }
+      }
+    }
+  }
+
+  public suspend fun <T : Event> subscribe(
+    topic: EventTopic<T>,
+    mode: EventScopeMatcher.Mode = EventScopeMatcher.Mode.EXACT,
+    options: SubscriptionOptions<T> = SubscriptionOptions(),
+    onEvent: suspend (EventEnvelope<T>) -> Unit,
+  ): SubscriptionHandle {
+    gate.lock()
+    try {
+      check(stateRef.get() == DomainState.OPEN && domainJob.isActive) {
+        "Cannot subscribe through an inactive domain"
+      }
+      val handle = bus.subscribeIn(
+        topic = topic,
+        subscriptionScope = scope,
+        mode = mode,
+        ownerScope = domainScope,
+        options = options,
+        onEvent = onEvent,
+      )
+      subscriptions.add(handle)
+      return handle
+    } finally {
+      gate.unlock()
+    }
+  }
+
+  public suspend fun close() {
+    check(!currentCoroutineContext()[kotlinx.coroutines.Job].isOwnedBy(domainJob)) {
+      "A domain cannot be synchronously closed from its own coroutine hierarchy"
+    }
+    hub.closeDomain(this)
+  }
+
+  internal fun markClosing() {
+    synchronized(lifecycleLock) {
+      stateRef.compareAndSet(DomainState.OPEN, DomainState.CLOSING)
+    }
+  }
+
+  internal suspend fun closeResources() {
+    if (!closeStarted.compareAndSet(false, true)) {
+      closeCompleted.await()
+      return
+    }
+
+    var failure: Throwable? = null
+    withContext(NonCancellable) {
+      val operationsToCancel = synchronized(lifecycleLock) { activeOperations.toList() }
+      for (operation in operationsToCancel) {
+        try {
+          operation.cancelAndJoin()
+        } catch (cause: Throwable) {
+          failure = mergeFailure(failure, cause)
+        }
+      }
+
+      gate.lock()
+      try {
+        try {
+          subscriptions.close()
+        } catch (cause: Throwable) {
+          failure = mergeFailure(failure, cause)
+        }
+        try {
+          domainJob.cancelAndJoin()
+        } catch (cause: Throwable) {
+          failure = mergeFailure(failure, cause)
+        }
+        try {
+          check(hub.releaseScope(ScopeId(scope.id.value))) {
+            "Core event bus still has active subscriptions for scope '${scope.id.value}'"
+          }
+        } catch (cause: Throwable) {
+          failure = mergeFailure(failure, cause)
+        }
+        stateRef.set(DomainState.CLOSED)
+      } finally {
+        gate.unlock()
+      }
+
+      val closeFailure = failure
+      if (closeFailure == null) {
+        closeCompleted.complete(Unit)
+      } else {
+        closeCompleted.completeExceptionally(closeFailure)
+      }
+    }
+
+    failure?.let { throw it }
+  }
+
+  private fun mergeFailure(current: Throwable?, next: Throwable): Throwable {
+    if (current == null) return next
+    if (current === next) return current
+    current.addSuppressed(next)
+    return current
+  }
+}

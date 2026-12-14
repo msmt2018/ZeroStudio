@@ -12,7 +12,7 @@
 
 # ZeroStudio Flow Event — 全场景开发计划与源码地图
 
-> 状态：P1 Core 基础实现已合入 main，PR #631 当前 head 的 Core test/check 已通过；P1 scoped fan-out 关闭竞态、并发、压力与性能验收仍未全部关闭。P0 旧事件系统审计未关闭；P2 Contracts、P3 Runtime、P4 Android、P5 Editor 尚未进入生产 API 实现阶段。
+> 状态：P1 Core 基础实现已合入 main，PR #631 当前 head 的 Core test/check 已通过；P1 scoped fan-out 关闭竞态、并发、压力与性能验收仍未全部关闭。P0 旧事件系统审计未关闭；P2 Contracts 已有首批 18 域契约但未验收；P3 Runtime Hub/Domain/订阅生命周期基础正在实现，模块其余计划尚未完成；Android、Editor 与其余模块仍待后续阶段。
 > 核对基线：2026-12-12，main HEAD `c37d5a7af99b0a9f47a031bb46d8914cd07b8c2e`。Flow Event 源码、Gradle 配置和代码搜索在前一 main HEAD `170c0cd5bfb203c3b1b6d94b75452a0d60ba0da7` 核验；其后 main 仅新增 Editor 源码地图文档提交，未改变本次核对的 Flow Event 源码/配置。
 > 最新主线核对：PR #620 于 `11438aaac1497f63c52409a4dac027c45144ad9e` 合入 P1 Core；PR #597 随后合并的额外差异仅为 `settings.gradle.kts` 再次 include `:flow-event:flow-event-core`，当前文件存在重复声明。Flow Event Core Verification #308 在编译阶段失败，main push run #309 被取消；当前没有可确认通过的 mainline Core 验证。
 > 目标：为 ZeroStudio 建立统一、强类型、可组合、可观测、可测试的 Kotlin Flow 事件基础设施，覆盖 IDE 当前业务与未来扩展场景。
@@ -579,29 +579,26 @@ DocumentChange 至少携带 documentId、projectId、editorInstanceId/source、b
 
 ### 7.5 flow-event-runtime
 
+当前工作分支已新增 Hub/Domain/订阅生命周期基础，但尚未完成模块验收，不能将 Runtime 标记为完成：
+
 ```text
-hub/
-  FlowEventHub.kt  EventHubFactory.kt
-  EventHubRegistry.kt  EventHubConfig.kt
-domain/
-  EventDomain.kt  EventDomainRegistry.kt
-  EditorEventDomain.kt  ProjectEventDomain.kt
-  FileEventDomain.kt  TerminalEventDomain.kt
-  DebuggerEventDomain.kt  BuildEventDomain.kt
-scope/
-  WorkspaceScopeManager.kt  ProjectScopeManager.kt
-  DocumentScopeManager.kt  ScopeLifecycleManager.kt
-subscription/
-  SubscriptionManager.kt  SubscriptionGroup.kt
-  SubscriptionDisposer.kt  SubscriptionDiagnostics.kt
-monitoring/
-  EventMetrics.kt  EventTrace.kt  EventMonitor.kt
-  EventLatencyTracker.kt  EventDropCounter.kt
-recovery/
-  EventRecoveryManager.kt  StateResynchronizer.kt
-  ConsumerHealthMonitor.kt
-internal/
-  DomainRegistryImpl.kt  ScopedEventHub.kt  RuntimeShutdown.kt
+flow-event-runtime/src/main/kotlin/com/zerostudio/idea/flow/event/runtime/
+├── hub/
+│   ├── [x] FlowEventHub.kt
+│   └── [x] HubState.kt
+├── domain/
+│   ├── [x] EventDomain.kt
+│   └── [x] DomainState.kt
+└── subscription/
+    └── [x] SubscriptionGroup.kt
+flow-event-runtime/src/main/kotlin/com/zerostudio/idea/flow/event/runtime/internal/
+└── [x] JobOwnership.kt
+flow-event-runtime/src/test/kotlin/com/zerostudio/idea/flow/event/runtime/
+├── [x] FlowEventHubTest.kt
+└── subscription/
+    └── [x] SubscriptionGroupTest.kt
+
+后续源码地图和逐域责任见 [FLOW_EVENT_RUNTIME_MODULE_PLAN.md](./modules/FLOW_EVENT_RUNTIME_MODULE_PLAN.md)；Scope manager、注册表、shutdown coordinator、请求/操作/resource lease、恢复和监控均尚未实现。
 ```
 
 ### 7.6 flow-event-testing
@@ -816,7 +813,7 @@ include(
 | P2 — Contracts | **18 域首批契约与订阅测试已实现；验收未完成** | 工作分支新增 18 个强类型 Topic、共享 ID/错误/进度契约及跨域 Core 发布/订阅测试；Gradle 测试当前阻塞于 Kotlin JVM 插件 `2.4.21` 无法解析。producer/consumer 迁移、逐域覆盖审计与 exact-head CI 仍未通过。 |
 | P3 — Android | **Gradle 模块已注册；生产 API 未开始** | `:flow-event:flow-event-android` 已作为 Android Library include，并声明 Core、Lifecycle Runtime 与 Compose Runtime 依赖；Lifecycle/Compose collector、dispatcher、callbackFlow/listener adapter 及测试尚未落地。 |
 | P4 — Editor | **Gradle 模块已注册；生产 API 未开始** | `:flow-event:flow-event-editor` 已作为 Kotlin/JVM library include，并依赖 Core 与 Contracts；DocumentChange、版本校验、事务、增量合并、重同步、Journal 和 adapter 仍待实现。 |
-| P5 — Runtime | **Gradle 模块已注册；生产 API 未开始** | `:flow-event:flow-event-runtime` 已作为 Kotlin/JVM library include，并依赖 Core 与 Contracts；Hub、Domain、Scope 生命周期管理、shutdown、恢复/监控组装及测试仍待实现。 |
+| P5 — Runtime | **Hub/Domain/订阅生命周期基础正在实现；模块验收未完成** | 工作分支新增 `FlowEventHub`、层级 `EventDomain`、订阅组所有权、域级发布/订阅及关闭测试；Scope managers、注册表、shutdown coordinator、请求/操作/resource lease、恢复/监控和逐域 producer/consumer 审计仍待实现。当前 Gradle 验证被根构建 AGP 9.5.0 插件解析阻塞（`dl.google.com` DNS 不可达）；跳过 Nyx 仅用于定位该阻塞，不构成测试通过。 |
 | Testing / Benchmark / Diagnostics | **Benchmark 主体源码已完成，原始测量待执行；Testing 与 Diagnostics 未开始** | `:flow-event:flow-event-benchmark` 已有 Registry、端到端 admission/receipt、并发 publisher、多分区、延迟、背压、partition lifecycle 和 managed subscription lifecycle 基准及 JUnit fixture。JMH 手动工作流现提供 1/4/8 worker JSON + GC profiler 报告；新批次尚待 CI，长时 heap-retention 与 Android 设备测量仍缺失。 |
 | Legacy retirement | **未开始** | 旧 EventBus 三模块仍 include，业务依赖和调用点仍存在。 |
 
