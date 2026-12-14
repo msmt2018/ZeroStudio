@@ -23,12 +23,13 @@ flow-event-editor/src/main/kotlin/com/zerostudio/idea/flow/event/editor/
 │        EditorProtocolCapabilities.kt, EditorStreamHandle.kt, EditorEventAdapter.kt
 ├── identity/ DocumentRevision.kt, DocumentSequence.kt, StreamGeneration.kt,
 │             TransactionId.kt, EditorProtocolIdentityMapper.kt
-├── model/ DocumentChange.kt, DocumentChangeBatch.kt, DocumentSnapshotDescriptor.kt,
+├── model/ DocumentChange.kt, DocumentChangeBatch.kt, TransactionPayloadBudget.kt,
+│          DocumentSnapshotDescriptor.kt,
 │          DocumentTransactionRecord.kt, TextEditDescriptor.kt, TextByteRange.kt,
 │          ChangePayloadReference.kt, DocumentMetadataRevision.kt, CommitOrigin.kt
 ├── transaction/ CommittedTransactionInput.kt, CommittedTransactionMapper.kt,
 │               TransactionRecordValidator.kt, TransactionOrdering.kt,
-│               TransactionBatcher.kt, TransactionPayloadBudget.kt
+│               TransactionBatcher.kt
 ├── stream/ DocumentChangeStream.kt, DocumentStreamConfig.kt, DocumentStreamState.kt,
 │           DocumentStreamRegistry.kt, DocumentChangeDispatcher.kt,
 │           DocumentConsumerCursor.kt, DocumentConsumerRegistration.kt,
@@ -90,7 +91,7 @@ flow-event-editor/src/main/kotlin/com/zerostudio/idea/flow/event/editor/
 | IMPLEMENTED_SOURCE_UNVERIFIED | transaction/CommittedTransactionMapper.kt | maps validated commit input to event |
 | IMPLEMENTED_SOURCE_UNVERIFIED | transaction/TransactionRecordValidator.kt | revision/identity/range/budget validation |
 | IMPLEMENTED_SOURCE_UNVERIFIED | transaction/TransactionOrdering.kt | deterministic base/post-commit range order |
-| IMPLEMENTED_SOURCE_UNVERIFIED | transaction/TransactionPayloadBudget.kt | aggregate inline payload accounting |
+| IMPLEMENTED_SOURCE_UNVERIFIED | model/TransactionPayloadBudget.kt | aggregate inline payload accounting |
 | IMPLEMENTED_SOURCE_UNVERIFIED | model/DocumentChangeBatch.kt | bounded ordered batch preserving transaction boundaries |
 
 
