@@ -2,6 +2,7 @@ package com.zerostudio.idea.flow.event.editor.stream
 
 import com.zerostudio.idea.flow.event.editor.processor.ChangeApplyResult
 import com.zerostudio.idea.flow.event.editor.processor.DocumentChangeProcessor
+import com.zerostudio.idea.flow.event.editor.processor.ConsumerSyncState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -15,7 +16,7 @@ public class EditorStreamHandle(
   ownerScope: CoroutineScope,
   onRecoveryRequired: suspend (ChangeApplyResult) -> Boolean,
 ) : AutoCloseable {
-  private class StopAfterRecovery
+  private class StopAfterRecovery : RuntimeException()
 
   public val job: Job = ownerScope.launch {
     try {
@@ -32,7 +33,7 @@ public class EditorStreamHandle(
             if (!recovered) throw StopAfterRecovery()
             val state = processor.state.value
             check(
-              state.syncState.name == "SYNCHRONIZED" &&
+              state.syncState == ConsumerSyncState.SYNCHRONIZED &&
                 registration.cursor.revision == state.revision &&
                 registration.cursor.sequence == state.sequence,
             ) {
