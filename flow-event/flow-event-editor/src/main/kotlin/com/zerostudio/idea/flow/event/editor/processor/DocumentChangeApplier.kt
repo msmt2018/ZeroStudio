@@ -2,7 +2,7 @@ package com.zerostudio.idea.flow.event.editor.processor
 
 import com.zerostudio.idea.flow.event.editor.model.DocumentChange
 
-/** Atomic projection boundary. Implementations must acquire and verify every external payload digest before applying. */
+/** Atomic projection boundary. Implementations must acquire bounded ChangePayloadStore leases and verify each complete external payload digest before applying. */
 public fun interface DocumentChangeApplier {
   public suspend fun apply(change: DocumentChange): ProjectionApplyResult
 }
