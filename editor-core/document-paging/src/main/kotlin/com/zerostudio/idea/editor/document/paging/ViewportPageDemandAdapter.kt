@@ -13,7 +13,7 @@ class ViewportPageDemandAdapter(
   private val maximumVisiblePages: Int = DocumentPageIndex.DEFAULT_MAX_QUERY_RESULTS,
 ) {
   init {
-    require(maximumVisiblePages > 0)
+    require(maximumVisiblePages in 1 until Int.MAX_VALUE)
   }
 
   fun createDemand(
