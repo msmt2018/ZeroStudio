@@ -88,6 +88,13 @@ flow-event-editor/src/main/kotlin/com/zerostudio/idea/flow/event/editor/
 | IMPLEMENTED_SOURCE_UNVERIFIED | api/EditorChangePublisher.kt | Core typed publisher adapter |
 | IMPLEMENTED_SOURCE_UNVERIFIED | api/EditorChangeSubscriber.kt | document-scoped Flow collector adapter |
 | IMPLEMENTED_SOURCE_UNVERIFIED | lifecycle/DocumentEventScope.kt | stable document scope mapping |
+| IMPLEMENTED_SOURCE_UNVERIFIED | processor/ConsumerRevisionState.kt | per-consumer document cursor and sync state |
+| IMPLEMENTED_SOURCE_UNVERIFIED | processor/RevisionGapDetector.kt | sequence/revision gap classification |
+| IMPLEMENTED_SOURCE_UNVERIFIED | processor/DuplicateChangeGuard.kt | exact last-transaction duplicate recognition |
+| IMPLEMENTED_SOURCE_UNVERIFIED | processor/ChangeContinuityValidator.kt | identity/generation/revision/sequence gate |
+| IMPLEMENTED_SOURCE_UNVERIFIED | processor/ChangeApplyResult.kt | explicit projection outcome contract |
+| IMPLEMENTED_SOURCE_UNVERIFIED | processor/DocumentChangeApplier.kt | atomic consumer projection boundary |
+| IMPLEMENTED_SOURCE_UNVERIFIED | processor/DocumentChangeProcessor.kt | serialized apply, fail-closed and snapshot cursor install |
 | IMPLEMENTED_SOURCE_UNVERIFIED | transaction/CommittedTransactionInput.kt | immutable committed callback boundary |
 | IMPLEMENTED_SOURCE_UNVERIFIED | transaction/CommittedTransactionMapper.kt | maps validated commit input to event |
 | IMPLEMENTED_SOURCE_UNVERIFIED | transaction/TransactionRecordValidator.kt | revision/identity/range/budget validation |
@@ -97,7 +104,7 @@ flow-event-editor/src/main/kotlin/com/zerostudio/idea/flow/event/editor/
 
 
 
-Implemented production sources (22 files): identity/DocumentRevision.kt, DocumentSequence.kt, StreamGeneration.kt, TransactionId.kt, EditorProtocolIdentityMapper.kt; model/TextByteRange.kt, ChangePayloadReference.kt, TextEditDescriptor.kt, CommitOrigin.kt, DocumentChange.kt; api/EditorEventTopics.kt. These are committed production sources, not yet compile-verified. Remaining target groups are TARGET. External owners remain EXISTING/INTEGRATION/DEFERRED. A target becomes implemented only when the exact production file is committed and its API has a defined producer/consumer. Interfaces without real callers are not complete. No placeholder/no-op/demo source is accepted. Tests remain outside this map until the production source-map closure gate.
+Implemented production sources (29 files): identity/DocumentRevision.kt, DocumentSequence.kt, StreamGeneration.kt, TransactionId.kt, EditorProtocolIdentityMapper.kt; model/TextByteRange.kt, ChangePayloadReference.kt, TextEditDescriptor.kt, CommitOrigin.kt, DocumentChange.kt; api/EditorEventTopics.kt. These are committed production sources, not yet compile-verified. Remaining target groups are TARGET. External owners remain EXISTING/INTEGRATION/DEFERRED. A target becomes implemented only when the exact production file is committed and its API has a defined producer/consumer. Interfaces without real callers are not complete. No placeholder/no-op/demo source is accepted. Tests remain outside this map until the production source-map closure gate.
 
 
 Batch-bound refinement: DocumentChangeBatch now enforces aggregate limits of 256 committed transactions, 16,384 edit descriptors, 16,384 changed ranges and 256 KiB inline UTF-8 payload. Per-transaction limits remain independently enforced. These are explicit admission ceilings, not measured optimal capacities; production tuning remains a later benchmark decision.
@@ -118,3 +125,5 @@ The Kotlin/JVM protocol module must not depend on the Android `:editor-core:edit
 | Android/Sora integration owner | Sora/IME callback adapter | platform callbacks without leaking Android types into protocol core |
 
 These are integration targets, not files to create inside `:flow-event:flow-event-editor`. The existing module `adapter/` target directory is removed from the authoritative map.
+
+Processor invariant: after a sequence/revision gap, failed projection or cancelled projection apply, the consumer stops accepting further deltas. Snapshot installation is accepted only for the same document and a non-older generation; within the same generation it must cover the maximum observed gap revision and sequence.
