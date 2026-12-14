@@ -199,3 +199,6 @@ E1 payload contract: inline replacement text is capped at 64 KiB UTF-8; larger c
 
 
 Editor transaction mapping now includes an immutable committed-input boundary, validation/ordering helpers, aggregate payload budgets and bounded transaction batches. Each batch preserves committed transaction boundaries and checks document identity, stream generation, revision continuity and document sequence continuity. Large edit lists use an EDIT_BATCH resource reference instead of an unbounded inline collection. Sources are committed but not compile-verified; no Editor tests have been added.
+
+
+Batch-bound refinement: DocumentChangeBatch now enforces aggregate limits of 256 committed transactions, 16,384 edit descriptors, 16,384 changed ranges and 256 KiB inline UTF-8 payload. Per-transaction limits remain independently enforced. These are explicit admission ceilings, not measured optimal capacities; production tuning remains a later benchmark decision.
