@@ -199,7 +199,12 @@ private fun ActionMenuItemContent(
                 }
                 else -> Unit
             }
-            disabledReason?.let { stateDescription = it }
+            when {
+                hasProgress -> stateDescription = state.progressText ?: state.progress
+                    ?.let { "In progress: ${(it * 100).toInt()} percent" }
+                    ?: "In progress"
+                disabledReason != null -> stateDescription = disabledReason
+            }
         },
         text = {
             Column {
