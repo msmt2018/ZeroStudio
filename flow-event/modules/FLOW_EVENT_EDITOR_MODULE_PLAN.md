@@ -1043,13 +1043,13 @@ Added independent `JournalCursor`, immutable `JournalEntry`, SHA-256 integrity m
 本专项计划的原始源码地图属于目标职责地图，不能作为已实现文件清单。当前准确文件清单与逐文件状态见 editor/EDITOR_EVENT_SOURCE_MAP_STATUS.md，分支审计见 editor/BRANCH_AUDIT_2026-12-15.md。
 
 - main：:flow-event:flow-event-editor 已在 settings 中注册，模块目录目前只有 build.gradle.kts，没有 src/main 生产源码。
-- feat/flow-event-editor-production / PR #639：122 个 Kotlin 生产源码文件已提交，全部标记 PRESENT_UNVERIFIED；PR 未合并，最新可核对的模块验证运行被取消。
+- feat/flow-event-editor-production / PR #639：123 个 Kotlin 生产源码文件已提交，全部标记 PRESENT_UNVERIFIED；PR 未合并，最新可核对的模块验证运行被取消。
 - feat/editor-renderer-flow-event-expansion：该分支 flow-event/ 树包含 Core、Android、audit、总体计划与 README；未发现 Editor Gradle 模块、Editor module plan 或 Editor 生产源码。其 Editor/Renderer 内容是计划材料，不计入实现。
 - PR #638 已合入 Runtime、Android 与 app bridge 工作，但不代表 Editor module 已实现。
 
 ### 9.1 PR #639 源码能力与未完成责任
 
-122 个文件覆盖 typed API、identity、UTF-8 byte range、bounded payload、DocumentChange stream、consumer continuity、snapshot resync、in-memory Journal、interaction、render/layout、language/analysis、search、history/save、formatting/file、completion/code action、folding/navigation 等。
+123 个文件覆盖 typed API、identity、UTF-8 byte range、bounded payload、DocumentChange stream、consumer continuity、snapshot resync、in-memory Journal、interaction、render/layout、language/analysis、search、history/save、formatting/file、completion/code action、folding/navigation 等。
 
 仍需补齐真实 editor-api transaction producer、Sora/DocumentProvider/FileWatcher adapters、EditorInstance 与 Document scope registry/owner lifecycle、权威状态 store、durable Journal Storage adapter、外部文件冲突接线、renderer visible-range 真实消费和 parser/LSP 请求取消接线。事件类存在不等于真实业务闭环完成。
 
