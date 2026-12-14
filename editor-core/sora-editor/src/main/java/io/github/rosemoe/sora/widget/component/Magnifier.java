@@ -48,7 +48,7 @@ import androidx.annotation.RequiresApi;
 
 import java.util.Objects;
 
-import io.github.rosemoe.sora.R;
+import com.zerostudio.idea.editorcore.sora.R;
 import io.github.rosemoe.sora.event.ColorSchemeUpdateEvent;
 import io.github.rosemoe.sora.event.EventManager;
 import io.github.rosemoe.sora.widget.CodeEditor;

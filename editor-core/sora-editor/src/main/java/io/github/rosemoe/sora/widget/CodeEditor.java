@@ -84,7 +84,7 @@ import java.util.Map;
 import java.util.Objects;
 
 import io.github.rosemoe.sora.I18nConfig;
-import io.github.rosemoe.sora.R;
+import com.zerostudio.idea.editorcore.sora.R;
 import io.github.rosemoe.sora.annotations.UnsupportedUserUsage;
 import io.github.rosemoe.sora.event.BuildEditorInfoEvent;
 import io.github.rosemoe.sora.event.ColorSchemeUpdateEvent;

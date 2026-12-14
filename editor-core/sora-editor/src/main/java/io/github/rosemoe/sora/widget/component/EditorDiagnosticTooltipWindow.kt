@@ -27,7 +27,7 @@ package io.github.rosemoe.sora.widget.component
 import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
-import io.github.rosemoe.sora.R
+import com.zerostudio.idea.editorcore.sora.R
 import io.github.rosemoe.sora.event.ColorSchemeUpdateEvent
 import io.github.rosemoe.sora.event.ContentChangeEvent
 import io.github.rosemoe.sora.event.EditorFocusChangeEvent

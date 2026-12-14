@@ -977,3 +977,10 @@ src/main/kotlin/com/zerostudio/idea/flow/event/editor/
 5. 只有上述生产源码地图全部完成后，才开始新增 Editor 测试源码与测试流程规划。
 
 本批不新增 `src/test` 文件，不以本地空跑或旧 SHA 的 CI 结果作为验收结论。
+
+
+### 15.5 当前构建阻塞处理（2026-12-15）
+
+- Flow Event Core 的重复 scope/sequence reclamation 声明已在 PR #640 修复；保留 `sequenceCounters + sequenceKeysByScope` 的 scope-owned 释放路径，删除旧的 `retainedSequences` 路径和重复构造参数。
+- Sora Editor 的 `androidx.collection` 作为 API 依赖加入模块；11 个旧 R import 改为当前 module namespace 对应的 R 类。
+- 这些修改尚待 PR #640 exact-head workflow 结果；不能标记为构建通过。

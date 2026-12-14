@@ -74,8 +74,6 @@ public class InMemoryEventBus(
   private var closed: Boolean = false
   private val schemas = HashMap<String, TopicSchema>()
   private val topicPartitionCounts = HashMap<String, Int>()
-  /** Last committed sequence per topic/scope/matching mode, retained across idle stream eviction. */
-  private val retainedSequences = HashMap<TopicScopeKey, Long>()
   private val streams = HashMap<TopicScopeKey, TopicStream<*>>()
   /**
    * Sequence counters intentionally outlive idle stream partitions. A scope owner must call
@@ -432,24 +430,6 @@ public class InMemoryEventBus(
     true
   }
 
-  /** Number of active upstream collector registrations across live partitions. */
-  public val activeUpstreamCount: Int
-    get() = synchronized(lock) { streams.values.sumOf { it.activeCollectors } }
-
-  /** Number of idle sequence cursors retained for scopes whose streams were evicted. */
-  public val retainedSequenceCount: Int
-    get() = synchronized(lock) { retainedSequences.size }
-
-  /**
-   * Releases sequence continuity state for [scopeId]. Active scopes cannot be released; callers
-   * must first cancel and join every collector in that scope. Returns false when still active.
-   */
-  public fun releaseScope(scopeId: ScopeId): Boolean = synchronized(lock) {
-    if (streams.keys.any { it.scopeId == scopeId }) return@synchronized false
-    retainedSequences.keys.removeAll { it.scopeId == scopeId }
-    true
-  }
-
   override fun close() {
     val toClose = synchronized(lock) {
       if (closed) return
@@ -709,7 +689,6 @@ public class InMemoryEventBus(
     val scopeId: ScopeId,
     initialSequence: Long,
     policy: BufferPolicy,
-    initialSequence: Long,
   ) {
     val events = MutableSharedFlow<EventEnvelope<T>>(
       replay = 0,
