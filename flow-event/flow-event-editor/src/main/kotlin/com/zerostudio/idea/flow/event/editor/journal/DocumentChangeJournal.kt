@@ -16,6 +16,12 @@ public interface DocumentChangeJournal : AutoCloseable {
     maxBytes: Long,
   ): JournalReplayResult
 
+  /** Resolves an applied document cursor to its journal cursor while it remains retained. */
+  public suspend fun cursorAt(
+    revision: com.zerostudio.idea.flow.event.editor.identity.DocumentRevision,
+    sequence: com.zerostudio.idea.flow.event.editor.identity.DocumentSequence,
+  ): JournalCursor?
+
   public suspend fun createCheckpoint(checkpoint: JournalCheckpoint): Boolean
 
   public suspend fun latestCheckpoint(): JournalCheckpoint?
