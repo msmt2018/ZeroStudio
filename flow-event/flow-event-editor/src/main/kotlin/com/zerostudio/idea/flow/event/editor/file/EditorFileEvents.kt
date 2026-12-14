@@ -5,6 +5,7 @@ import com.zerostudio.idea.flow.event.contracts.common.FileId
 import com.zerostudio.idea.flow.event.contracts.common.OperationId
 import com.zerostudio.idea.flow.event.contracts.common.WorkspacePath
 import com.zerostudio.idea.flow.event.editor.identity.DocumentRevision
+import com.zerostudio.idea.flow.event.editor.identity.DocumentMetadataRevision
 import com.zerostudio.idea.flow.event.core.api.Event
 
 public sealed interface EditorFileEvent : Event
@@ -14,6 +15,16 @@ public data class DocumentFileAssociationChanged(
   public val fileId: FileId,
   public val path: WorkspacePath,
 ) : EditorFileEvent
+
+public data class DocumentMetadataChanged(
+  public val documentId: DocumentId,
+  public val fileId: FileId,
+  public val metadataRevision: DocumentMetadataRevision,
+  /** Stable bit mask defined by the file adapter; does not expose raw metadata values. */
+  public val changedFieldMask: Long,
+) : EditorFileEvent {
+  init { require(changedFieldMask != 0L) }
+}
 
 public enum class ExternalFileChangeKind { CONTENT, METADATA, RENAMED, DELETED, REPLACED }
 
