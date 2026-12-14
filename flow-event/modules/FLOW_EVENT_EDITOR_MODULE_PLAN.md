@@ -269,7 +269,7 @@ Added independent `JournalCursor`, immutable `JournalEntry`, SHA-256 integrity m
 
 ### 9.1 PR #639 源码能力与未完成责任
 
-98 个文件覆盖 typed API、identity、UTF-8 byte range、bounded payload、DocumentChange stream、consumer continuity、snapshot resync、in-memory Journal、interaction、render/layout、language/analysis、search、history/save、formatting/file、completion/code action、folding/navigation 等。
+114 个文件覆盖 typed API、identity、UTF-8 byte range、bounded payload、DocumentChange stream、consumer continuity、snapshot resync、in-memory Journal、interaction、render/layout、language/analysis、search、history/save、formatting/file、completion/code action、folding/navigation 等。
 
 仍需补齐真实 editor-api transaction producer、Sora/DocumentProvider/FileWatcher adapters、EditorInstance 与 Document scope registry/owner lifecycle、权威状态 store、durable Journal Storage adapter、外部文件冲突接线、renderer visible-range 真实消费和 parser/LSP 请求取消接线。事件类存在不等于真实业务闭环完成。
 
