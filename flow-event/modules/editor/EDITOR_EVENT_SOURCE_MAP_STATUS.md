@@ -370,3 +370,19 @@ PR #638 is already merged, but its changed files implement Runtime, Android and 
 ### Gate
 
 Do not begin Editor test-source planning or implementation until the full production source map and plan have been implemented and reconciled. Cancelled Actions runs are not passing verification.
+
+### Additional source files on PR #639 page 2 (PRESENT_UNVERIFIED)
+
+- stream/DocumentStreamClosePolicy.kt — PRESENT_UNVERIFIED
+- stream/DocumentStreamConfig.kt — PRESENT_UNVERIFIED
+- stream/DocumentStreamConsumerCursorRebaser.kt — PRESENT_UNVERIFIED
+- stream/DocumentStreamRegistry.kt — PRESENT_UNVERIFIED
+- stream/DocumentStreamState.kt — PRESENT_UNVERIFIED
+- structure/EditorFoldingEvents.kt — PRESENT_UNVERIFIED
+- structure/EditorNavigationEvents.kt — PRESENT_UNVERIFIED
+- structure/EditorStructureEvents.kt — PRESENT_UNVERIFIED
+- structure/EditorSymbolEvents.kt — PRESENT_UNVERIFIED
+- transaction/CommittedTransactionInput.kt — PRESENT_UNVERIFIED
+- transaction/CommittedTransactionMapper.kt — PRESENT_UNVERIFIED
+- transaction/TransactionOrdering.kt — PRESENT_UNVERIFIED
+- transaction/TransactionRecordValidator.kt — PRESENT_UNVERIFIED
