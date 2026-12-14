@@ -560,3 +560,12 @@ The source implementation uses named Canvas `drawArc` arguments to select the Co
 - Run `49156358833` on head `9a454ce85138315110a0a8a512bb6112c1986c6c`: isolated Actions Core JVM verification succeeded; Compose renderer + instrumentation Kotlin compilation failed at `ActionFeedbackMenuItemTest.kt:52` because one test body contained literal `\\n` escape sequences instead of line breaks.
 - Rewrote that test as ordinary formatted Kotlin while preserving its semantics assertion for host-published ERROR state (`Failed`) and action title.
 - This source correction is committed on the same PR branch. A new exact-head workflow result is required; this record does not claim compilation/test success. Phase 7 remains unaccepted; migration and legacy retirement remain frozen.
+
+
+## 13.8 Interaction and haptic contract
+
+The canonical interaction contract is [Interaction Design System](./INTERACTION_DESIGN_SYSTEM.md). It defines Material 3 visual states, typography, 48dp touch targets, semantic haptic mappings, motion tokens, accessibility and test gates.
+
+The Compose renderer now provides the shared `ActionHapticPolicy` / `ActionHapticEvent` adapter in `interaction/ActionHapticFeedback.kt`. It is deliberately not invoked automatically by every renderer callback: action callbacks dispatch work but cannot infer asynchronous success/failure. The host must emit outcome haptics from one authoritative result observation point. Toggle controls must not layer a second haptic over feedback already emitted by Material/Foundation.
+
+Initial touch-target alignment is implemented for ActionButton, ActionIconButton, ActionListItem and ActionChip. The remaining component families still require state-by-state visual review, interaction wiring and instrumentation. Source presence is not CI_VERIFIED or device acceptance.
