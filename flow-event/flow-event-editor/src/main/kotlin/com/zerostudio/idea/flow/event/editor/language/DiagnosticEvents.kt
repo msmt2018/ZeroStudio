@@ -5,18 +5,22 @@ import com.zerostudio.idea.flow.event.contracts.common.RequestId
 import com.zerostudio.idea.flow.event.editor.identity.DocumentRevision
 import com.zerostudio.idea.flow.event.editor.identity.LanguageConfigRevision
 import com.zerostudio.idea.flow.event.editor.model.TextByteRange
+import java.util.Collections
 
-public data class DiagnosticsPublished(
+public class DiagnosticsPublished(
   public val documentId: DocumentId,
   public val requestId: RequestId,
   public val documentRevision: DocumentRevision,
   public val languageConfigRevision: LanguageConfigRevision,
   public val diagnosticCount: Int,
-  public val affectedRanges: List<TextByteRange>,
+  affectedRanges: List<TextByteRange>,
 ) : EditorLanguageEvent {
+  public val affectedRanges: List<TextByteRange> =
+    Collections.unmodifiableList(ArrayList(affectedRanges))
+
   init {
     require(diagnosticCount >= 0)
-    require(affectedRanges.size <= MAX_DIAGNOSTIC_RANGES)
+    require(this.affectedRanges.size <= MAX_DIAGNOSTIC_RANGES)
   }
 
   private companion object {
