@@ -5,18 +5,19 @@ import com.zerostudio.idea.flow.event.core.api.EventSubscriber
 import com.zerostudio.idea.flow.event.core.model.EventEnvelope
 import com.zerostudio.idea.flow.event.core.subscription.SubscriptionHandle
 import com.zerostudio.idea.flow.event.core.subscription.SubscriptionOptions
-import com.zerostudio.idea.flow.event.core.subscription.subscribeIn
 import com.zerostudio.idea.flow.event.editor.lifecycle.DocumentEventScope
 import com.zerostudio.idea.flow.event.editor.model.DocumentChange
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 
-/** Reads the ordered Core partition for one logical document. */
+/** Document-specific facade over the generic scoped EditorEventSubscriber. */
 public class EditorChangeSubscriber(
-  private val subscriber: EventSubscriber,
+  subscriber: EventSubscriber,
 ) {
+  private val delegate = EditorEventSubscriber(subscriber)
+
   public fun events(documentId: DocumentId): Flow<EventEnvelope<DocumentChange>> =
-    subscriber.events(
+    delegate.events(
       topic = EditorEventTopics.documentChanges,
       scopeId = DocumentEventScope.forDocument(documentId),
     )
@@ -27,7 +28,9 @@ public class EditorChangeSubscriber(
     options: SubscriptionOptions<DocumentChange> = SubscriptionOptions(),
     onChange: suspend (EventEnvelope<DocumentChange>) -> Unit,
   ): SubscriptionHandle =
-    events(documentId).subscribeIn(
+    delegate.subscribeIn(
+      topic = EditorEventTopics.documentChanges,
+      scopeId = DocumentEventScope.forDocument(documentId),
       ownerScope = ownerScope,
       options = options,
       onEvent = onChange,
