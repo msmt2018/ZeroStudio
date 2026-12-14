@@ -2,11 +2,11 @@
 
 > Document role: normative module implementation plan. The file-level inventory is maintained separately in [FLOW_EVENT_CONTRACTS_SOURCE_MAP.md](./FLOW_EVENT_CONTRACTS_SOURCE_MAP.md).
 >
-> Scope: \`:flow-event:flow-event-contracts\` in \`ZeroStudio/flow-event/\`.
+> Scope: `:flow-event:flow-event-contracts` in `ZeroStudio/flow-event/`.
 >
-> Package root: \`com.zerostudio.idea.flow.event.contracts\`.
+> Package root: `com.zerostudio.idea.flow.event.contracts`.
 >
-> Review baseline: 2026-12-15; main HEAD observed as \`f29baf6b745d816a4e55c054bead59c2a4348a9c\`. The 18 domain contract source files and the first subscription test are already present. Their presence is not proof of full domain coverage, producer/consumer integration, or exact-head Gradle acceptance.
+> Review baseline: 2026-12-15; main HEAD observed as `f29baf6b745d816a4e55c054bead59c2a4348a9c`. The 18 domain contract source files and the first subscription test are already present. Their presence is not proof of full domain coverage, producer/consumer integration, or exact-head Gradle acceptance.
 
 ## 1. Purpose
 
@@ -43,7 +43,7 @@ Simple component-local interactions remain callbacks and local state. UI state r
 
 ### 2.1 Module graph
 
-\`\`\`text
+```text
 flow-event-core
   ├── flow-event-contracts
   │     ├── flow-event-runtime
@@ -53,11 +53,11 @@ flow-event-core
 flow-event-testing       (test support; not an app runtime dependency)
 flow-event-benchmark     (isolated benchmark module)
 flow-event-diagnostics   (diagnostic tooling; not a business payload dependency)
-\`\`\`
+```
 
 The dependency graph must remain acyclic.
 
-The Contracts module may expose Core types through its public API and therefore keeps Core as an \`api(project(":flow-event:flow-event-core"))\` dependency. It must not depend on Android, Compose, Editor implementation, Runtime, Repository, database, Gradle runtime, PTY, Git implementation or AI provider SDKs.
+The Contracts module may expose Core types through its public API and therefore keeps Core as an `api(project(":flow-event:flow-event-core"))` dependency. It must not depend on Android, Compose, Editor implementation, Runtime, Repository, database, Gradle runtime, PTY, Git implementation or AI provider SDKs.
 
 Runtime and Editor may depend on Contracts. They own coordination and feature-specific behavior respectively. Android adapters may consume Core directly; they must not be made a prerequisite of Contracts.
 
@@ -67,12 +67,12 @@ The current module is a Kotlin/JVM Java Library using the repository's Kotlin JV
 
 Expected task surface:
 
-\`\`\`bash
+```bash
 ./gradlew :flow-event:flow-event-contracts:compileKotlin
 ./gradlew :flow-event:flow-event-contracts:compileTestKotlin
 ./gradlew :flow-event:flow-event-contracts:test
 ./gradlew :flow-event:flow-event-contracts:check
-\`\`\`
+```
 
 Do not add Android plugins or Compose dependencies to this module. Add serialization, reflection, code generation or additional runtime dependencies only after a concrete cross-module use case and compatibility review.
 
@@ -82,20 +82,20 @@ Every public event type must document one primary semantic category. A type may 
 
 | Category | Meaning | Naming guidance | Authority |
 |---|---|---|---|
-| Fact | A domain action or transition has already occurred | \`Created\`, \`Opened\`, \`Committed\`, \`Changed\` | Producer confirms the fact |
-| State snapshot | A point-in-time view of domain state | \`State\`, \`Snapshot\` | Owner's StateFlow / Store remains authoritative |
-| Progress | A non-terminal update for an identified operation | \`Progress\`, \`ProgressUpdated\` | Executor owns progress cadence |
-| Command request | A request for another owner to perform work | \`Requested\`, \`Request\` | Receiver decides acceptance and execution |
-| Terminal outcome | A request or operation has reached a final result | \`Completed\`, \`Failed\`, \`Cancelled\`, \`Rejected\` | Executor confirms terminal outcome |
+| Fact | A domain action or transition has already occurred | `Created`, `Opened`, `Committed`, `Changed` | Producer confirms the fact |
+| State snapshot | A point-in-time view of domain state | `State`, `Snapshot` | Owner's StateFlow / Store remains authoritative |
+| Progress | A non-terminal update for an identified operation | `Progress`, `ProgressUpdated` | Executor owns progress cadence |
+| Command request | A request for another owner to perform work | `Requested`, `Request` | Receiver decides acceptance and execution |
+| Terminal outcome | A request or operation has reached a final result | `Completed`, `Failed`, `Cancelled`, `Rejected` | Executor confirms terminal outcome |
 
 Rules:
 
-- Do not name a request \`Completed\` or emit a completion fact before the operation succeeds.
+- Do not name a request `Completed` or emit a completion fact before the operation succeeds.
 - Do not turn every callback or local UI action into a public event.
 - A state snapshot is not an event log and does not promise every intermediate transition.
 - A progress event is not a terminal result.
-- Cancellation is distinct from failure. It must not be silently mapped to \`INTERNAL\`.
-- An event topic's Core \`schemaVersion\`, a domain \`EventVersion\` / revision, and a delivery \`EventSequence\` are different concepts. Never substitute one for another.
+- Cancellation is distinct from failure. It must not be silently mapped to `INTERNAL`.
+- An event topic's Core `schemaVersion`, a domain `EventVersion` / revision, and a delivery `EventSequence` are different concepts. Never substitute one for another.
 - Correlation and causation identifiers connect operations; they do not imply ordering, authorization, deduplication or acknowledgement.
 
 ## 4. Topic and payload design rules
@@ -115,7 +115,7 @@ Public payloads must be immutable Kotlin values:
 - use stable value-class identifiers for domain identity;
 - use enums or sealed types for finite state transitions;
 - use explicit nullable values only where absence has a defined meaning;
-- avoid mutable collections, mutable domain objects, arbitrary \`Any?\`, platform objects and implementation types;
+- avoid mutable collections, mutable domain objects, arbitrary `Any?`, platform objects and implementation types;
 - use bounded strings and safe error categories;
 - use IDs, ranges, cursors or handles for large data instead of embedding large content;
 - keep domain-specific fields in their owning domain rather than introducing a universal event bag.
@@ -124,7 +124,7 @@ Do not place Activity, Fragment, View, Context, Intent, WebView, Editor instance
 
 ### 4.3 Identity and revision
 
-Use the existing strongly typed identifiers in \`common/Identifiers.kt\` where they accurately model identity. Add a new identifier only when a distinct lifecycle or ownership boundary exists.
+Use the existing strongly typed identifiers in `common/Identifiers.kt` where they accurately model identity. Add a new identifier only when a distinct lifecycle or ownership boundary exists.
 
 - IDs identify domain entities or operations; they are not secrets.
 - Domain revision describes the version of domain state.
@@ -135,7 +135,7 @@ Use the existing strongly typed identifiers in \`common/Identifiers.kt\` where t
 
 ### 4.4 Scope mapping
 
-Each producer must map its event to a Core \`ScopeId\` / \`EventScope\` that reflects the owner boundary. The mapping belongs in the producer or Runtime adapter, not in this module.
+Each producer must map its event to a Core `ScopeId` / `EventScope` that reflects the owner boundary. The mapping belongs in the producer or Runtime adapter, not in this module.
 
 Typical scope hierarchy may include application → workspace → project → repository / document / editor instance / operation, but a hierarchy must only be introduced where the actual owner lifecycle and consumer visibility require it.
 
@@ -147,7 +147,7 @@ Contracts describes payload meaning; Core owns delivery semantics.
 
 - Do not promise global ordering across unrelated topics, scopes, partitions or publishers.
 - State the required ordering boundary in the event's KDoc when a consumer depends on it.
-- Core admission (\`Accepted\`) is not handler completion or business acknowledgement.
+- Core admission (`Accepted`) is not handler completion or business acknowledgement.
 - SharedFlow broadcast, StateFlow latest-value state and Channel competing-consumer FIFO are different primitives. Contracts must not imply interchangeable semantics.
 - Do not expose silent lossy overflow as a business guarantee.
 - High-frequency output, document deltas, profiler samples and model token chunks require feature-owned streams or batches, not unbounded public event payloads.
@@ -191,9 +191,9 @@ Before treating it as a security boundary, add tests for slash normalization, UN
 
 Where a domain models an operation lifecycle, enforce these rules in the producer and validate them in tests:
 
-\`\`\`text
+```text
 QUEUED? → STARTED → PROGRESS* → (COMPLETED | FAILED | CANCELLED | CONFLICT)
-\`\`\`
+```
 
 - A terminal outcome is emitted at most once for one operation ID.
 - Progress must not be emitted after a terminal outcome.
@@ -232,7 +232,7 @@ The following 18 domains are the fixed business map from the parent plan. They a
 The implementation order is dependency- and evidence-driven, not a requirement to complete all 18 domains in one batch.
 
 1. **Foundation and Core gates** — close Core exact-head acceptance and P0 legacy EventBus audit; validate the existing IDs and topic API.
-2. **Editor integration boundary** — preserve the existing Editor adapter in \`:editor-core:editor-runtime\`; use Contracts only for coarse cross-module facts. Do not duplicate text transactions or high-frequency document deltas.
+2. **Editor integration boundary** — preserve the existing Editor adapter in `:editor-core:editor-runtime`; use Contracts only for coarse cross-module facts. Do not duplicate text transactions or high-frequency document deltas.
 3. **Workspace / File (03)** — connect real file/workspace producers and consumers; verify watcher and rename/delete lifecycle.
 4. **Project / Build (04)** — connect project, module, sync, task and artifact facts; separate operation ID and terminal result.
 5. **Settings (09)** — connect settings changes without making events the source of truth.
@@ -257,7 +257,7 @@ The parent plan identifies seven cross-cutting families. They remain attached to
 | System Pressure / App Mode | Runtime/Performance and Application/Lifecycle owners |
 | Messaging / In-app Notification | Notification/Security owner |
 
-Do not create a global unowned \`CommonEvents\` bucket. Cross-cutting means shared vocabulary or fields, not ownerless event publication.
+Do not create a global unowned `CommonEvents` bucket. Cross-cutting means shared vocabulary or fields, not ownerless event publication.
 
 ## 8. Producer / consumer admission process
 
@@ -308,18 +308,18 @@ Test cases should cover:
 
 Required before marking the module accepted:
 
-\`\`\`bash
+```bash
 ./gradlew :flow-event:flow-event-core:test :flow-event:flow-event-core:check
 ./gradlew :flow-event:flow-event-contracts:compileKotlin
 ./gradlew :flow-event:flow-event-contracts:test :flow-event:flow-event-contracts:check
-\`\`\`
+```
 
 After Runtime and Editor consumers are available, compile them against the public Contracts API:
 
-\`\`\`bash
+```bash
 ./gradlew :flow-event:flow-event-runtime:compileKotlin
 ./gradlew :editor-core:editor-runtime:compileDebugKotlin
-\`\`\`
+```
 
 Run only tasks that exist in the checked-out Gradle graph. Record exact commit SHA, task, result and workflow URL. A source file existing, a workflow being queued, or an alternate offline compiler run is not an exact-head Gradle pass.
 
@@ -365,26 +365,26 @@ Module-level completion additionally requires the full Contracts task set, Core 
 
 ## 12. Repository workflow and maintenance rules
 
-- Work in \`flow-event/\`; do not create another event infrastructure under a business feature.
+- Work in `flow-event/`; do not create another event infrastructure under a business feature.
 - Continue one long-lived implementation line and one active PR at a time.
 - Work module-by-module and close the current module's acceptance gate before expanding the next module.
 - Each implementation round should finish 5–20 complete production/test source files when code work is requested; do not count empty placeholders or partial stubs.
 - Keep the plan and standalone source map synchronized in the same change as source additions/removals.
 - Do not weaken assertions to make a failing test green. Fix the fixture or implementation and preserve the invariant.
 - Do not claim performance, memory-retention or delivery guarantees without measured evidence.
-- Keep old EventBus modules until the P0 audit and staged migration acceptance are complete. No \`flow-event-compat\` module is to be introduced.
+- Keep old EventBus modules until the P0 audit and staged migration acceptance are complete. No `flow-event-compat` module is to be introduced.
 
 ## 13. Current baseline and open risks
 
 ### Confirmed repository facts
 
-- The module is registered as \`:flow-event:flow-event-contracts\`.
-- Its current build file applies \`java-library\` and the repository Kotlin JVM plugin, uses the shared Java toolchain, exports Core with \`api(project(...))\`, and uses JUnit for tests.
-- The current source tree contains 18 domain aggregate files, \`common/Identifiers.kt\`, and \`DomainTopicSubscriptionTest.kt\`.
+- The module is registered as `:flow-event:flow-event-contracts`.
+- Its current build file applies `java-library` and the repository Kotlin JVM plugin, uses the shared Java toolchain, exports Core with `api(project(...))`, and uses JUnit for tests.
+- The current source tree contains 18 domain aggregate files, `common/Identifiers.kt`, and `DomainTopicSubscriptionTest.kt`.
 - The current test checks topic ID uniqueness, representative typed delivery for all 18 topics, workspace path/progress validation and selected cancellation/failure semantics.
 - The module plan records an offline alternate-toolchain run of 25 Contracts/Runtime tests; this is not a substitute for the repository's locked Kotlin 2.4.21 Gradle/JUnit verification.
 - The root plan and P0 audit still record legacy EventBus dependencies/call sites and outstanding lifecycle/build audit work.
-- PR #636 was merged into main as merge commit \`a4193b4665df56734157b5886b88c45708760668\`. Merge status alone is not the Core acceptance gate.
+- PR #636 was merged into main as merge commit `a4193b4665df56734157b5886b88c45708760668`. Merge status alone is not the Core acceptance gate.
 
 ### Open risks
 
