@@ -15,9 +15,9 @@ task execution, or IPC.
 - `:flow-event:flow-event-android`: Android Lifecycle and Compose integration (subsequent phase).
 - `:flow-event:flow-event-editor`: ordered document changes, version checks, and editor journal
   (subsequent phase).
-- `:flow-event:flow-event-runtime`: Hub/Domain scope ownership, typed domain publication and
-  subscription ownership (implementation in progress; shutdown/recovery/monitoring acceptance is
-  incomplete).
+- `:flow-event:flow-event-runtime`: Hub/Domain scope ownership, typed domain publication,
+  subscription ownership, and reverse-order resource leases (implementation in progress;
+  shutdown/recovery/monitoring acceptance is incomplete).
 - `:flow-event:flow-event-benchmark`: isolated JVM JMH microbenchmarks; never a normal application
   runtime dependency.
 - Testing and diagnostics remain separate planned modules and are not application runtime dependencies.

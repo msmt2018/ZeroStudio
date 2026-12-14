@@ -56,6 +56,10 @@ class FlowEventHubTest {
       val workspace = app.createChild("workspace", EventScopeType.WORKSPACE)
       val project = workspace.createChild("project", EventScopeType.PROJECT)
       val received = CompletableDeferred<String>()
+      val projectResourceReleaseCount = AtomicInteger()
+      project.registerResourceLease("file-watcher") {
+        projectResourceReleaseCount.incrementAndGet()
+      }
 
       project.subscribe(InteractionTopics.events) { envelope ->
         received.complete((envelope.payload as ActionTriggered).actionId)
@@ -89,6 +93,7 @@ class FlowEventHubTest {
       assertEquals(DomainState.CLOSED, workspace.state)
       assertEquals(DomainState.CLOSED, project.state)
       assertEquals(DomainState.OPEN, app.state)
+      assertEquals(1, projectResourceReleaseCount.get())
       assertTrue(releasedScopes.contains(ScopeId(workspace.scope.id.value)))
       assertTrue(releasedScopes.contains(ScopeId(project.scope.id.value)))
       assertRejected {

@@ -579,7 +579,7 @@ DocumentChange 至少携带 documentId、projectId、editorInstanceId/source、b
 
 ### 7.5 flow-event-runtime
 
-当前工作分支已新增 Hub/Domain/订阅生命周期基础，但尚未完成模块验收，不能将 Runtime 标记为完成：
+当前工作分支已新增 Hub/Domain/订阅与资源 lease 生命周期基础，但尚未完成模块验收，不能将 Runtime 标记为完成：
 
 ```text
 flow-event-runtime/src/main/kotlin/com/zerostudio/idea/flow/event/runtime/
@@ -589,16 +589,22 @@ flow-event-runtime/src/main/kotlin/com/zerostudio/idea/flow/event/runtime/
 ├── domain/
 │   ├── [x] EventDomain.kt
 │   └── [x] DomainState.kt
-└── subscription/
-    └── [x] SubscriptionGroup.kt
-flow-event-runtime/src/main/kotlin/com/zerostudio/idea/flow/event/runtime/internal/
-└── [x] JobOwnership.kt
+├── subscription/
+│   └── [x] SubscriptionGroup.kt
+├── resource/
+│   ├── [x] ResourceLease.kt
+│   ├── [x] ResourceLeaseRegistry.kt
+│   └── [x] ResourceLeaseState.kt
+└── internal/
+    └── [x] JobOwnership.kt
 flow-event-runtime/src/test/kotlin/com/zerostudio/idea/flow/event/runtime/
 ├── [x] FlowEventHubTest.kt
+├── resource/
+│   └── [x] ResourceLeaseRegistryTest.kt
 └── subscription/
     └── [x] SubscriptionGroupTest.kt
 
-后续源码地图和逐域责任见 [FLOW_EVENT_RUNTIME_MODULE_PLAN.md](./modules/FLOW_EVENT_RUNTIME_MODULE_PLAN.md)；Scope manager、注册表、shutdown coordinator、请求/操作/resource lease、恢复和监控均尚未实现。
+后续源码地图和逐域责任见 [FLOW_EVENT_RUNTIME_MODULE_PLAN.md](./modules/FLOW_EVENT_RUNTIME_MODULE_PLAN.md)；Scope manager、注册表、shutdown coordinator、请求/操作、恢复和监控均尚未实现。
 ```
 
 ### 7.6 flow-event-testing
@@ -810,10 +816,10 @@ include(
 |---|---|---|
 | P0 — 旧事件系统审计 | **进行中，未关闭** | GitHub 索引仍命中旧 EventBus 生产者、订阅者和注册入口；`:core/app`、`:core/common`、`:editor/impl` 仍有旧模块依赖，`AppEventsIndex` 仍由 app 的 kapt 配置生成。缺本地 exhaustive scan、generated source 核验、完整构建基线和运行时生命周期测试。 |
 | P1 — Core | **基础测试/检查已通过；并发与性能验收仍进行中** | 最近一次已通过的 Flow Event JVM/Android module verification 是 Run #49052901052，验证 head `54d7a0ea738199b52352c256cf24c13cc33db1d5`。后续 Run #49058154821 已取消，不计为验证。当前 managed subscription benchmark、JSON JMH 报告和手动 1/4/8 worker workflow 的最新提交正在等待 exact-head CI；JMH 原始性能测量、长时堆保留、Android 设备性能和 P0 旧 EventBus 调用点审计仍未完成。 |
-| P2 — Contracts | **18 域首批契约与订阅测试已实现；验收未完成** | 工作分支新增 18 个强类型 Topic、共享 ID/错误/进度契约及跨域 Core 发布/订阅测试；Gradle 测试当前阻塞于 Kotlin JVM 插件 `2.4.21` 无法解析。producer/consumer 迁移、逐域覆盖审计与 exact-head CI 仍未通过。 |
+| P2 — Contracts | **18 域首批契约与订阅测试已实现；验收未完成** | 工作分支新增 18 个强类型 Topic、共享 ID/错误/进度契约及跨域 Core 发布/订阅测试；CodeFactor `detekt.UnnecessaryParentheses` 问题已清理，最新已推送 head 检查通过。Gradle 测试仍被根构建 AGP `9.5.0` 插件解析阻塞（`dl.google.com` DNS 不可达）；producer/consumer 迁移、逐域覆盖审计与 exact-head CI 仍未完成。 |
 | P3 — Android | **Gradle 模块已注册；生产 API 未开始** | `:flow-event:flow-event-android` 已作为 Android Library include，并声明 Core、Lifecycle Runtime 与 Compose Runtime 依赖；Lifecycle/Compose collector、dispatcher、callbackFlow/listener adapter 及测试尚未落地。 |
 | P4 — Editor | **Gradle 模块已注册；生产 API 未开始** | `:flow-event:flow-event-editor` 已作为 Kotlin/JVM library include，并依赖 Core 与 Contracts；DocumentChange、版本校验、事务、增量合并、重同步、Journal 和 adapter 仍待实现。 |
-| P5 — Runtime | **Hub/Domain/订阅生命周期基础正在实现；模块验收未完成** | 工作分支新增 `FlowEventHub`、层级 `EventDomain`、订阅组所有权、域级发布/订阅及关闭测试；Scope managers、注册表、shutdown coordinator、请求/操作/resource lease、恢复/监控和逐域 producer/consumer 审计仍待实现。当前 Gradle 验证被根构建 AGP 9.5.0 插件解析阻塞（`dl.google.com` DNS 不可达）；跳过 Nyx 仅用于定位该阻塞，不构成测试通过。 |
+| P5 — Runtime | **Hub/Domain/订阅与 resource lease 生命周期基础进行中；模块验收未完成** | 工作分支新增 `FlowEventHub`、层级 `EventDomain`、订阅组所有权、域级发布/订阅、逆序资源 lease 释放及关闭测试；Scope managers、注册表、shutdown coordinator、请求/操作、恢复/监控和逐域 producer/consumer 审计仍待实现。当前 Gradle 验证被根构建 AGP 9.5.0 插件解析阻塞（`dl.google.com` DNS 不可达）；跳过 Nyx 仅用于定位该阻塞，不构成测试通过。 |
 | Testing / Benchmark / Diagnostics | **Benchmark 主体源码已完成，原始测量待执行；Testing 与 Diagnostics 未开始** | `:flow-event:flow-event-benchmark` 已有 Registry、端到端 admission/receipt、并发 publisher、多分区、延迟、背压、partition lifecycle 和 managed subscription lifecycle 基准及 JUnit fixture。JMH 手动工作流现提供 1/4/8 worker JSON + GC profiler 报告；新批次尚待 CI，长时 heap-retention 与 Android 设备测量仍缺失。 |
 | Legacy retirement | **未开始** | 旧 EventBus 三模块仍 include，业务依赖和调用点仍存在。 |
 

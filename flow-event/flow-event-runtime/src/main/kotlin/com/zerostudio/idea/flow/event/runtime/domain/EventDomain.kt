@@ -15,6 +15,8 @@ import com.zerostudio.idea.flow.event.core.subscription.SubscriptionOptions
 import com.zerostudio.idea.flow.event.core.subscription.subscribeIn
 import com.zerostudio.idea.flow.event.runtime.hub.FlowEventHub
 import com.zerostudio.idea.flow.event.runtime.internal.isOwnedBy
+import com.zerostudio.idea.flow.event.runtime.resource.ResourceLease
+import com.zerostudio.idea.flow.event.runtime.resource.ResourceLeaseRegistry
 import com.zerostudio.idea.flow.event.runtime.subscription.SubscriptionGroup
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.CompletableDeferred
@@ -54,6 +56,7 @@ public class EventDomain internal constructor(
   internal val domainScope =
     CoroutineScope(parentScope.coroutineContext + domainJob)
   private val subscriptions = SubscriptionGroup()
+  private val resourceLeases = ResourceLeaseRegistry()
 
   public val state: DomainState
     get() = stateRef.get()
@@ -125,6 +128,26 @@ public class EventDomain internal constructor(
     }
   }
 
+  /**
+   * Transfers [releaseResource] ownership to this domain after successful registration.
+   *
+   * If registration fails, ownership remains with the caller, which must release the resource.
+   */
+  public suspend fun registerResourceLease(
+    id: String,
+    releaseResource: suspend () -> Unit,
+  ): ResourceLease {
+    gate.lock()
+    try {
+      check(stateRef.get() == DomainState.OPEN && domainJob.isActive) {
+        "Cannot register a resource lease on an inactive domain"
+      }
+      return resourceLeases.register(id, releaseResource)
+    } finally {
+      gate.unlock()
+    }
+  }
+
   public suspend fun close() {
     check(!currentCoroutineContext()[kotlinx.coroutines.Job].isOwnedBy(domainJob)) {
       "A domain cannot be synchronously closed from its own coroutine hierarchy"
@@ -164,6 +187,11 @@ public class EventDomain internal constructor(
         }
         try {
           domainJob.cancelAndJoin()
+        } catch (cause: Throwable) {
+          failure = mergeFailure(failure, cause)
+        }
+        try {
+          resourceLeases.close()
         } catch (cause: Throwable) {
           failure = mergeFailure(failure, cause)
         }

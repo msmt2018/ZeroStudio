@@ -81,19 +81,25 @@ flow-event-runtime/src/main/kotlin/com/zerostudio/idea/flow/event/runtime/
 │   ├── EventDomain.kt
 │   └── DomainState.kt
 ├── subscription/
-    └── SubscriptionGroup.kt
+│   └── SubscriptionGroup.kt
+├── resource/
+│   ├── ResourceLease.kt
+│   ├── ResourceLeaseRegistry.kt
+│   └── ResourceLeaseState.kt
 └── internal/
-│   └── JobOwnership.kt
+    └── JobOwnership.kt
 
 flow-event-runtime/src/test/kotlin/com/zerostudio/idea/flow/event/runtime/
 ├── FlowEventHubTest.kt
+├── resource/
+│   └── ResourceLeaseRegistryTest.kt
 └── subscription/
     └── SubscriptionGroupTest.kt
 ```
 
-此批实现提供显式注入 `ScopedEventBus` 与必需关闭适配器、Hub/Domain 状态、层级 scope 创建、类型化域级 publish/subscribe、订阅 owner group、父域关闭级联、域 scope 状态释放，以及并发幂等 Hub shutdown。Scope 仅负责路由；域元数据 scope 不匹配会被拒绝。关闭会拒绝新注册/发布、取消并等待域内在途发布与订阅，再释放 Core scope；父 scope 完成也会从独立 cleanup owner 发起有序关闭。关闭若从自身受管 Job 内调用会立即失败，防止 cancel-and-join 自身死锁。Core scope release 失败不作为成功忽略；每一步失败都会保留并传播原始异常。
+此批实现提供显式注入 `ScopedEventBus` 与必需关闭适配器、Hub/Domain 状态、层级 scope 创建、类型化域级 publish/subscribe、订阅 owner group、逆序 resource lease registry、父域关闭级联、域 scope 状态释放，以及并发幂等 Hub shutdown。Scope 仅负责路由；域元数据 scope 不匹配会被拒绝。关闭会拒绝新注册/发布、取消并等待域内在途发布与订阅、逆序释放资源 lease，再释放 Core scope；父 scope 完成也会从独立 cleanup owner 发起有序关闭。关闭若从自身受管 Job 内调用会立即失败，防止 cancel-and-join 自身死锁。Core scope release 失败不作为成功忽略；每一步失败都会保留并传播原始异常。
 
-**未完成/未验收**：`EventHubFactory/Registry/Config`、独立 scope manager、业务域 facade、request/operation/resource lifecycle、recovery、health/monitoring、startup rollback、Android lifecycle binding、18 域真实 producer/consumer 审计和整体验收仍未实现。`FlowEventHubTest` 与 `SubscriptionGroupTest` 已编写，但当前尚未成功执行：根 Gradle 构建在解析 `com.android.application:9.5.0` 时因 Google Maven 域名无法解析而失败。不得据此宣称编译或测试通过。
+**未完成/未验收**：`EventHubFactory/Registry/Config`、独立 scope manager、业务域 facade、request/operation lifecycle、recovery、health/monitoring、startup rollback、Android lifecycle binding、18 域真实 producer/consumer 审计和整体验收仍未实现。Runtime 测试已编写，但当前尚未成功执行：根 Gradle 构建在解析 `com.android.application:9.5.0` 时因 Google Maven 域名无法解析而失败。不得据此宣称编译或测试通过。
 
 目标源码地图（`[x]` 表示文件已创建，不代表验收通过）：
 
@@ -115,7 +121,8 @@ flow-event-runtime/src/main/kotlin/com/zerostudio/idea/flow/event/runtime/
 │                 SubscriptionPolicyResolver.kt
 ├── request/      RequestResponseCoordinator.kt, PendingRequestRegistry.kt
 ├── operation/    OperationCoordinator.kt, OperationLifecycleRegistry.kt
-├── resource/     ResourceLeaseRegistry.kt
+├── resource/     [x] ResourceLease.kt, [x] ResourceLeaseRegistry.kt,
+│                 [x] ResourceLeaseState.kt
 ├── recovery/     EventRecoveryManager.kt, StateResynchronizer.kt,
 │                 ConsumerHealthMonitor.kt, RecoveryCheckpoint.kt,
 │                 RetryPolicy.kt, IdempotencyCoordinator.kt
