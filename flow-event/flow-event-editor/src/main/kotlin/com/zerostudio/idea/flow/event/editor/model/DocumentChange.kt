@@ -30,6 +30,7 @@ public class DocumentChange(
   public val origin: CommitOrigin,
   edits: List<TextEditDescriptor>,
   changedRangesAfterCommit: List<TextByteRange>,
+  public val editBatchReference: ChangePayloadReference? = null,
   public val isFullReplacement: Boolean = false,
 ) : Event {
   public val edits: List<TextEditDescriptor> =
@@ -45,8 +46,23 @@ public class DocumentChange(
     require(sequence.value > 0L) {
       "Committed document changes must use a positive document sequence"
     }
-    require(this.edits.isNotEmpty() || isFullReplacement) {
-      "A document change must contain edits or identify a full replacement"
+    require(!(this.edits.isNotEmpty() && editBatchReference != null)) {
+      "Inline edits and an edit-batch reference are mutually exclusive"
+    }
+    require(this.edits.isNotEmpty() || editBatchReference != null || isFullReplacement) {
+      "A document change must contain inline edits, a referenced edit batch or identify a full replacement"
+    }
+    require(editBatchReference == null || editBatchReference.contentType == ContentType.EDIT_BATCH) {
+      "editBatchReference must use EDIT_BATCH content type"
+    }
+    require(this.edits.size <= EditorPayloadLimits.MAX_EDIT_DESCRIPTORS_PER_CHANGE) {
+      "Too many inline edit descriptors; use an edit-batch reference"
+    }
+    require(this.changedRangesAfterCommit.size <= EditorPayloadLimits.MAX_CHANGED_RANGES_PER_CHANGE) {
+      "Too many inline changed ranges; use a full-replacement snapshot transition"
+    }
+    require(TransactionPayloadBudget.inlineBytes(this.edits) <= EditorPayloadLimits.MAX_INLINE_CHANGE_BYTES) {
+      "Inline replacement payload exceeds the transaction budget; use payload references"
     }
     require(this.changedRangesAfterCommit.isNotEmpty() || isFullReplacement) {
       "A document change must contain committed ranges or identify a full replacement"
