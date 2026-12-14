@@ -211,3 +211,6 @@ The Editor consumer processor now has an explicit per-consumer revision cursor, 
 
 
 Editor recovery now uses bounded snapshot leases and reads, a correlated resync request/session, explicit timeout and failure outcomes, and revision/sequence/generation validation. The coordinator closes snapshot leases and only resumes a consumer after the snapshot installer returns the exact validated cursor. This source is committed but unverified; no Editor tests have been added.
+
+
+Editor interaction and rendering contracts now cover cursor/multi-selection/viewport/scroll/IME composition, layout invalidation/results, render invalidation/results, render-generation gating and visible-range projection. Latest view state remains owned by EditorSession StateFlow; event facts are ephemeral. Render work is coalesced only within matching document/content/layout revisions, and stale frames are rejected. Sources are committed but unverified; no Editor tests have been added.
