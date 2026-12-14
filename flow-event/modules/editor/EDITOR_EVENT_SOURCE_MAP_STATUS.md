@@ -51,10 +51,6 @@ flow-event-editor/src/main/kotlin/com/zerostudio/idea/flow/event/editor/
 │             DocumentResyncRequest.kt, DocumentResyncSession.kt,
 │             DocumentResyncCoordinator.kt, DocumentConsumerCursorRebaser.kt,
 │             SnapshotRevisionValidator.kt, ResyncResult.kt, ExternalChangeReconciler.kt
-├── journal/ DocumentChangeJournal.kt, JournalAppendResult.kt, JournalEntry.kt,
-│            JournalCursor.kt, JournalReplayPage.kt, JournalCheckpoint.kt,
-│            JournalRetentionPolicy.kt, JournalIntegrity.kt,
-│            InMemoryDocumentChangeJournal.kt, JournalStorageAdapter.kt
 ├── state/ DocumentLifecycleState.kt, DocumentDirtyState.kt, DocumentSaveState.kt,
 │          EditorInstanceState.kt, EditorInstanceStateBridge.kt, EditorCursorState.kt,
 │          EditorSelectionState.kt, EditorViewportState.kt
