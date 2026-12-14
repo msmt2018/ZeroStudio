@@ -1,7 +1,10 @@
 package com.zerostudio.idea.actions.compose.interaction
 
+import android.os.SystemClock
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -27,8 +30,11 @@ enum class ActionHapticEvent {
 }
 
 /**
- * User-adjustable policy. Ordinary button presses are opt-in; semantic state changes and operation
- * outcomes are enabled by default. System/device capability remains authoritative.
+ * User-adjustable policy. Keyboard activation is opt-in; semantic selection, toggle, gesture and
+ * outcome categories are enabled by default. System/device capability remains authoritative.
+ *
+ * [frequentTickMinIntervalMillis] prevents dense slider/segmented controls from vibrating on every
+ * pointer update. Set it to zero only when the caller already performs its own rate limiting.
  */
 data class ActionHapticPolicy(
     val enabled: Boolean = true,
@@ -37,7 +43,14 @@ data class ActionHapticPolicy(
     val toggles: Boolean = true,
     val gestures: Boolean = true,
     val outcomes: Boolean = true,
+    val frequentTickMinIntervalMillis: Long = 40L,
 ) {
+    init {
+        require(frequentTickMinIntervalMillis >= 0L) {
+            "frequentTickMinIntervalMillis must not be negative"
+        }
+    }
+
     internal fun allows(event: ActionHapticEvent): Boolean {
         if (!enabled) return false
         return when (event) {
@@ -61,13 +74,38 @@ data class ActionHapticPolicy(
     }
 }
 
+/** Host-level default policy; feature scopes can override it with [ActionHapticProvider]. */
+val LocalActionHapticPolicy = staticCompositionLocalOf { ActionHapticPolicy.Default }
+
+/** Apply one user/host policy to all nested Action renderers. */
+@Composable
+fun ActionHapticProvider(
+    policy: ActionHapticPolicy,
+    content: @Composable () -> Unit,
+) {
+    CompositionLocalProvider(LocalActionHapticPolicy provides policy, content = content)
+}
+
 /** Compose adapter over the platform-provided haptic implementation. */
 class ActionHapticFeedback internal constructor(
     private val platform: HapticFeedback,
     private val policy: ActionHapticPolicy,
 ) {
+    private var lastFrequentTickUptimeMillis: Long = Long.MIN_VALUE
+
     fun perform(event: ActionHapticEvent) {
         if (!policy.allows(event)) return
+        if (event == ActionHapticEvent.FREQUENT_SELECTION_TICK) {
+            val now = SystemClock.uptimeMillis()
+            val previous = lastFrequentTickUptimeMillis
+            if (previous != Long.MIN_VALUE &&
+                now - previous < policy.frequentTickMinIntervalMillis
+            ) {
+                return
+            }
+            lastFrequentTickUptimeMillis = now
+        }
+
         val type = when (event) {
             ActionHapticEvent.KEYBOARD_ACTIVATION -> HapticFeedbackType.KeyboardTap
             ActionHapticEvent.CONFIRMED_ACTION -> HapticFeedbackType.Confirm
@@ -85,13 +123,14 @@ class ActionHapticFeedback internal constructor(
     }
 }
 
-/** Remember the adapter for the current platform feedback instance and policy. */
+/** Remember the adapter for the current platform feedback instance and effective policy. */
 @Composable
 fun rememberActionHapticFeedback(
-    policy: ActionHapticPolicy = ActionHapticPolicy.Default,
+    policy: ActionHapticPolicy? = null,
 ): ActionHapticFeedback {
     val platform = LocalHapticFeedback.current
-    return remember(platform, policy) {
-        ActionHapticFeedback(platform = platform, policy = policy)
+    val effectivePolicy = policy ?: LocalActionHapticPolicy.current
+    return remember(platform, effectivePolicy) {
+        ActionHapticFeedback(platform = platform, policy = effectivePolicy)
     }
 }
