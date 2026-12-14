@@ -1,6 +1,6 @@
 # Flow Event Android — Android Lifecycle / Compose / Platform Callback 适配计划与源码地图
 
-> 规范来源：父计划第 1–7、10–12、14.2–14.4 节；模块状态：P4 Android 适配计划，Gradle 模块已注册不等于 adapter API 已实现。
+> 规范来源：父计划第 1–7、10–12、14.2–14.4 节；模块状态：P4 Android 适配进行中；Lifecycle Flow/Core subscription adapter 与首批 JVM lifecycle test 已实现，Gradle 验证受根 AGP 9.5.0 解析阻塞。
 > Gradle project：`:flow-event:flow-event-android`；Package：`com.zerostudio.idea.flow.event.android`。
 > 类型：Android Library。依赖 Core + AndroidX Lifecycle；Compose Runtime 按需依赖。不得依赖业务 feature，不让 Core 反向依赖 Android。
 
@@ -53,10 +53,12 @@
 ```text
 flow-event-android/src/main/kotlin/com/zerostudio/idea/flow/event/android/
 ├── lifecycle/
-│   ├── LifecycleEventCollector.kt
-│   ├── LifecycleSubscription.kt
+│   ├── [x] LifecycleEventCollector.kt
+│   ├── [x] LifecycleSubscription.kt
 │   ├── LifecycleScopeProvider.kt
-│   ├── LifecycleFlowExtensions.kt
+│   ├── [x] LifecycleFlowExtensions.kt
+│   ├── [x] LifecycleSubscriberExtensions.kt
+│   ├── [x] LifecycleScopedEventBusExtensions.kt
 │   ├── ProcessLifecycleEventCollector.kt
 │   └── ViewModelLifecycleScopeProvider.kt
 ├── compose/
@@ -84,7 +86,8 @@ flow-event-android/src/main/kotlin/com/zerostudio/idea/flow/event/android/
 
 测试地图：
 ```text
-src/test/          lifecycle transition, fake registration, close race, callback failure
+src/test/          [x] LifecycleFlowExtensionsTest.kt (stop/restart/destroy)
+                   lifecycle transition, fake registration, close race, callback failure
 src/androidTest/   Activity/Fragment recreation, Compose recomposition, multi-window,
                    process foreground/background, permission callback, Main confinement
 ```
@@ -115,3 +118,5 @@ Android Library；compileSdk/minSdk 与仓库版本目录统一。Lifecycle Runt
 - permission denied/revoked、SAF URI grant 失效、network callback 重连、low-storage/memory-pressure。
 - 不将 UI lifecycle cancel 传播成后台 Build/AI/Terminal operation cancel，除非业务显式绑定。
 - exact-head Android compile/test/device test；设备测试证据与 JVM 单测分开报告。
+
+当前 Lifecycle collector 用 `repeatOnLifecycle` 管理每次 active interval 内的 Flow 或 Core `SubscriptionHandle`；停止时取消上游并等待清理，重新启动时建立新收集。LifecycleSubscription.isActive 表示当前 collection 是否运行，而不是 lifecycle watcher 是否仍存活。Lifecycle adapter 不承诺补发停止期间的 SharedFlow ephemeral event。其余 Compose、callbackFlow、Process/ViewModel、平台 callback 和 device 验收尚未实现；本轮测试因根 Gradle 无法解析 `com.android.application:9.5.0` 尚未执行。

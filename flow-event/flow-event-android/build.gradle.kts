@@ -16,6 +16,8 @@ dependencies {
   api(libs.androidx.lifecycle.runtime.ktx)
   api(libs.androidx.lifecycle.runtime.compose)
   api(libs.androidx.compose.runtime)
+  implementation(libs.common.kotlin.coroutines.android)
 
   testImplementation(libs.tests.junit)
+  testImplementation(libs.tests.kotlinx.coroutines.test)
 }
