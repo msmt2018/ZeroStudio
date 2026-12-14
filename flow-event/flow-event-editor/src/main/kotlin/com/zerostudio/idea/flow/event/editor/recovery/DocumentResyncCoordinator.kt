@@ -1,6 +1,7 @@
 package com.zerostudio.idea.flow.event.editor.recovery
 
 import com.zerostudio.idea.flow.event.editor.processor.DocumentChangeProcessor
+import com.zerostudio.idea.flow.event.editor.processor.ConsumerSyncState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.sync.Mutex
@@ -23,6 +24,9 @@ public class DocumentResyncCoordinator(
   public suspend fun resynchronize(request: DocumentResyncRequest): ResyncResult =
     mutex.withLock {
       val current = processor.state.value
+      require(current.syncState != ConsumerSyncState.SYNCHRONIZED) {
+        "Cannot resynchronize a consumer that is already synchronized"
+      }
       require(request.documentId == current.documentId) {
         "Resync request belongs to a different document"
       }
