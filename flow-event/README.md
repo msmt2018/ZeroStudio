@@ -208,3 +208,6 @@ The Editor protocol module does not contain platform adapters. EditorDocument an
 
 
 The Editor consumer processor now has an explicit per-consumer revision cursor, sequence/revision continuity validation, duplicate recognition and a serialized atomic-apply boundary. Gaps pause the consumer; projection failure/cancellation fails closed; only a validated snapshot cursor that covers the gap can resume processing. This source is committed but unverified, with no Editor tests added.
+
+
+Editor recovery now uses bounded snapshot leases and reads, a correlated resync request/session, explicit timeout and failure outcomes, and revision/sequence/generation validation. The coordinator closes snapshot leases and only resumes a consumer after the snapshot installer returns the exact validated cursor. This source is committed but unverified; no Editor tests have been added.
