@@ -111,3 +111,23 @@ No test-source authoring is part of this planning stage. The later test plan mus
 - Focus can enter and return from menus/dialogs/sheets.
 - RTL, font scale, IME and window-size behavior are explicit.
 - No Core source imports Compose/Android UI; no Renderer stores Activity/Fragment/View or Handler instances.
+
+
+## 5. 2026-12-14 production implementation status
+
+The first production slice is now present on `main`; this is an implementation update, not a Phase 7 acceptance claim.
+
+Implemented source files:
+
+- `compose/haptics/ActionHapticType.kt` — semantic event vocabulary.
+- `compose/haptics/ActionHapticSettings.kt` — host/user settings with defensive event-set copying.
+- `compose/haptics/ActionHapticPolicy.kt` — centralized event eligibility.
+- `compose/haptics/ActionHapticDefaults.kt` — Compose platform haptic mapping.
+- `compose/haptics/ActionHapticFeedback.kt` — platform adapter and rate-limited frequent ticks.
+- `compose/interaction/ActionMotionPolicy.kt` — host/system motion resolution and Android animator-setting observation.
+- `compose/theme/ActionTheme.kt` — provides the policies through CompositionLocal while retaining the original three-parameter source signature.
+- `compose/components/ActionNavigationBar.kt` — emits SegmentTick only for a new enabled navigation selection, not for reselecting the checked item.
+
+The policy infrastructure is intentionally not treated as complete component adoption. Remaining consumers must be wired by semantic event: confirmed operation result, rejected result, toggle transition, long press, context menu, gesture threshold/end and discrete slider ticks. Do not add blanket click haptics.
+
+No test source was added in this implementation slice. Android/Compose compilation and workflow validation remain pending; the existence of these files is not validation evidence.
