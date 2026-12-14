@@ -2,6 +2,7 @@ package com.zerostudio.idea.actions.compose.theme
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
@@ -14,6 +15,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.hapticfeedback.LocalHapticFeedback
+import com.zerostudio.idea.actions.compose.haptics.ActionHapticFeedback
+import com.zerostudio.idea.actions.compose.haptics.ActionHapticSettings
+import com.zerostudio.idea.actions.compose.haptics.LocalActionHapticFeedback
+import com.zerostudio.idea.actions.compose.interaction.ActionMotionPolicy
+import com.zerostudio.idea.actions.compose.interaction.rememberSystemAnimationsEnabled
 import com.zerostudio.idea.actions.core.model.ActionDefinition
 import com.zerostudio.idea.actions.core.model.ActionSurface
 import com.zerostudio.idea.actions.core.presentation.ActionColorRole
@@ -35,15 +42,36 @@ private val LocalActionPresentationTokens =
 
 private val LocalActionReducedMotion = staticCompositionLocalOf { false }
 
+/**
+ * Provides Action presentation tokens and host-scoped interaction policies.
+ *
+ * [reducedMotion] is an explicit host override. When [respectSystemMotion] is true, Android's
+ * animator-duration setting can additionally disable nonessential motion. Haptic settings are
+ * applied only to Action-originated semantic feedback; Material/platform behavior remains native.
+ */
 @Composable
 fun ActionTheme(
     tokens: ActionPresentationTokens = ActionPresentationTokens.material3Defaults(),
     reducedMotion: Boolean = false,
+    respectSystemMotion: Boolean = true,
+    hapticSettings: ActionHapticSettings = ActionHapticSettings(),
     content: @Composable () -> Unit,
 ) {
+    val systemAnimationsEnabled = rememberSystemAnimationsEnabled()
+    val resolvedReducedMotion = ActionMotionPolicy.resolveReducedMotion(
+        hostReducedMotion = reducedMotion,
+        respectSystemMotion = respectSystemMotion,
+        systemAnimationsEnabled = systemAnimationsEnabled,
+    )
+    val platformHaptics = LocalHapticFeedback.current
+    val actionHaptics = remember(platformHaptics, hapticSettings) {
+        ActionHapticFeedback(platformHaptics, hapticSettings)
+    }
+
     CompositionLocalProvider(
         LocalActionPresentationTokens provides tokens,
-        LocalActionReducedMotion provides reducedMotion,
+        LocalActionReducedMotion provides resolvedReducedMotion,
+        LocalActionHapticFeedback provides actionHaptics,
         content = content,
     )
 }
