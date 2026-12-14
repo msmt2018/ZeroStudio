@@ -103,3 +103,5 @@ These are test sources only; BUILD / UNIT_TEST / INTEGRATION remain unverified u
 
 
 Additional hard-bound coverage: `PageLoadByteBudgetTest.reservationQueueHasAHardCapacity` verifies queue saturation rejection; `PagePrefetchPolicyTest.prefetchWindowHasAHardMaximum` verifies the per-demand page-count cap.
+
+`PagePrefetchDemandControllerTest.rapidlySupersededLazyDemandCannotLeaveOlderJobRunning`: first demand is already active, intermediate lazy demand is superseded before dispatch, and latest demand must execute without leaving the first job active.
