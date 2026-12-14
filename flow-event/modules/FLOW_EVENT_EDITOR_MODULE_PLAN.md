@@ -237,3 +237,8 @@ Latest cursor/selection/viewport state remains owned by existing `EditorSession.
 Added language/configuration revisions and typed lexer/parser/highlight/semantic-token/diagnostic event contracts with latest-request revision gating; search lifecycle events that intentionally omit query text; replace-committed and index invalidation facts; undo/redo/history/checkpoint events; revision-specific save lifecycle and dirty tracker with serialized save coordinator; formatting transaction facts; and file association/external modification/rename/delete/reconciliation facts.
 
 Save state is derived from current committed revision versus last saved revision. Save coordinator serializes physical writes and validates the exact target revision. External file and search events do not carry file contents or raw query text. All new files are committed but unverified; no Editor tests were added.
+
+
+## 16. Generic scoped subscription API increment — 2026-12-15
+
+Added `EditorEventPublisher` and `EditorEventSubscriber` as generic typed wrappers over Core EventPublisher/EventSubscriber, plus `EditorInstanceEventScope`. Document-specific change publisher/subscriber now delegate to the generic adapters. Callers can bind any Editor topic to an explicit ScopeId and receive Core delivery/backpressure/managed-subscription semantics without creating a second bus. Document events use Document scope; view-local interaction/render events use EditorInstance scope. Sources are committed but unverified.
