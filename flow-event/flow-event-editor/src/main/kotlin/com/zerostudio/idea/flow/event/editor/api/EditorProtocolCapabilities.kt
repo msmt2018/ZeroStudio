@@ -63,7 +63,7 @@ public class EditorProtocolCapabilities(
       return EditorProtocolCapabilities(
         reliabilityLevels = levels,
         maxInlineTransactionBytes = EditorPayloadLimits.MAX_INLINE_CHANGE_BYTES,
-        maxInlineBatchBytes = streamConfig.maxBatchBytes,
+        maxInlineBatchBytes = streamConfig.maxInlineBatchBytes,
         maxBufferedInlinePayloadBytes = streamConfig.maxBufferedInlinePayloadBytes,
         maxBatchStructuralItems = streamConfig.maxBatchStructuralItems,
         maxBufferedStructuralItems = streamConfig.maxBufferedStructuralItems,
