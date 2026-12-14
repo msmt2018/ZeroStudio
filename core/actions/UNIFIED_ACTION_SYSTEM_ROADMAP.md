@@ -1017,3 +1017,19 @@ The implementation and instrumentation source files are registered on the existi
 - Run `49156358833` on head `9a454ce85138315110a0a8a512bb6112c1986c6c`: isolated Actions Core JVM verification succeeded; Compose renderer + instrumentation Kotlin compilation failed at `ActionFeedbackMenuItemTest.kt:52` because one test body contained literal `\\n` escape sequences instead of line breaks.
 - Rewrote that test as ordinary formatted Kotlin while preserving its semantics assertion for host-published ERROR state (`Failed`) and action title.
 - This source correction is committed on the same PR branch. A new exact-head workflow result is required; this record does not claim compilation/test success. Phase 7 remains unaccepted; migration and legacy retirement remain frozen.
+
+
+## Follow-up — Interaction design system and semantic haptics (PR #632)
+
+### Design contract
+- Added `INTERACTION_DESIGN_SYSTEM.md` as the normative UX/UI contract for Material 3 state layers, typography, touch targets, semantic haptics, motion, accessibility, gestures, and acceptance criteria.
+- Added Compose-only `ActionHapticPolicy` / `ActionHapticEvent` / `ActionHapticFeedback`; Core JVM remains free of Android and Compose dependencies.
+- Default policy keeps ordinary keyboard activation feedback opt-in and enables semantic selection, toggle, gesture and outcome categories. Host must dispatch Confirm/Reject from one authoritative ActionResult observer; renderer click callbacks must not guess asynchronous outcomes.
+- Added instrumentation source for policy-disabled silence and platform haptic mapping.
+- Enforced a 48dp minimum touch target for ActionButton, ActionIconButton, ActionListItem and ActionChip.
+
+### Scope and validation
+- This is the first implementation slice, not completion of all component haptics, visual states, motion, or Phase 7.
+- Native Material/Foundation toggle feedback must be checked before adding custom feedback to avoid duplicate vibration.
+- Exact-head Actions Core Validation and Android instrumentation compilation/execution are required. No CI pass or device verification is claimed until those results exist.
+- Phase 7 remains open; Phase 8 feature migration and Phase 9 legacy retirement remain unchanged and frozen until their existing gates are met.
