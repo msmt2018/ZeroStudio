@@ -1090,3 +1090,12 @@ Every `ChangePayloadReference` now requires a SHA-256 digest of the complete imm
 ## 26. Structural memory budgets — 2026-12-15
 
 DocumentStreamConfig now bounds both aggregate inline payload bytes and structural items (edit descriptors + committed ranges) per batch and across the shared buffer. TransactionBatcher flushes on either threshold, and DocumentChangeStream rejects batches above the configured per-stream limits. EditorProtocolCapabilities validates the aggregate products instead of advertising only a text-byte budget. Sources are committed but unverified.
+
+
+## 27. Android committed-callback and lifecycle adapter increment — 2026-12-15
+
+Added Android integration sources in `:flow-event:flow-event-android`: `CommittedTransactionCallbackSource` adapts only complete authoritative post-commit `CommittedTransactionInput` records to bounded cold Flow; `LifecycleCommittedTransactionAdapter` creates a fresh single-use EditorEventAdapter/TransactionBatcher per active lifecycle interval; `LifecycleEditorSessionProjection` gates read-only EditorSession StateFlow projection attachment and teardown. Android module exposes the Editor protocol dependency. Callback buffer overflow terminates explicitly; Lifecycle stop cancels active collection and EditorEventAdapter attempts bounded final tail flush.
+
+Important boundary: Sora ContentListener's beforeReplace/afterInsert/afterDelete notifications are not themselves the committed transaction source because they lack protocol transaction ID, before/after DocumentRevision, DocumentSequence, StreamGeneration and operation correlation. They must be consumed by an authoritative editor-api transaction owner, not independently translated into committed protocol records.
+
+Detailed Android source map: `modules/editor/EDITOR_ANDROID_INTEGRATION_SOURCE_MAP.md`. These sources remain unverified. No Editor test source or test planning was added.
