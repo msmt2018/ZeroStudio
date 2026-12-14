@@ -21,6 +21,7 @@ android {
 dependencies {
   api(project(":editor-core:editor-api"))
   implementation(project(":editor-core:document-paging"))
+  implementation(libs.kotlinx.coroutines.core)
 
   // Compose UI is the rendering backend; this module deliberately does not own
   // an Activity, View hierarchy, or lifecycle integration.

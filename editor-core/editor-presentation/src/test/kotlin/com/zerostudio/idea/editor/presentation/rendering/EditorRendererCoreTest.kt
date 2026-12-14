@@ -2,6 +2,7 @@ package com.zerostudio.idea.editor.presentation.rendering
 
 import com.zerostudio.idea.editor.api.features.DecorationKind
 import com.zerostudio.idea.editor.api.features.EditorDecoration
+import com.zerostudio.idea.editor.api.model.DocumentId
 import com.zerostudio.idea.editor.api.model.DocumentVersion
 import com.zerostudio.idea.editor.api.model.TextOffset
 import com.zerostudio.idea.editor.api.model.TextRange
@@ -338,6 +339,7 @@ class EditorRendererCoreTest {
 
   private fun frame(
     lines: List<EditorDrawLine>,
+    documentId: DocumentId = DocumentId("renderer-document"),
     carets: List<EditorCaretGeometry> = emptyList(),
     decorations: List<EditorDecorationGeometry> = emptyList(),
     whitespaceMarks: List<EditorWhitespaceMark> = emptyList(),
@@ -345,6 +347,7 @@ class EditorRendererCoreTest {
     errorStripe: EditorErrorStripeGeometry? = null,
     inlineWidgets: List<EditorInlineWidgetGeometry> = emptyList(),
   ) = EditorDrawFrame(
+    documentId = documentId,
     documentVersion = DocumentVersion(1),
     visibleRange = range(0, 3),
     viewportWidthPx = 320f,

@@ -5,7 +5,7 @@
 
 > 更新：2026-12-12（main HEAD 审计修订）。审计基准：main 分支 Git Tree；本文件以实际生产/测试路径为准。
 > 本地图同时记录真实存在文件和未来生产文件。文件名为规划项不代表源码已经创建。
-> 状态标记：EXISTING=main 已存在；MOVE=计划迁移 owner；REFACTOR=计划拆分/替换；NEW=尚未实现；TEST=测试计划；RETIRED=退役。
+> 状态标记：EXISTING=main 已存在；PR SOURCE=已在当前开发 PR 分支实现、尚未合并 main；PR TEST SOURCE=已在当前开发 PR 分支添加测试源码、执行状态另行标记；MOVE=计划迁移 owner；REFACTOR=计划拆分/替换；NEW=尚未实现；TEST=测试计划；RETIRED=退役。
 > Gradle 模块合并说明：Editor event 是 `:editor-core:editor-runtime` 内的逻辑组件，不是独立 `:editor-core:editor-runtime` project；其真实源码路径以第 19 节为准。
 
 ## 0. 阅读规则与审计范围（旧章节为迁移历史；权威地图见文末）
@@ -629,19 +629,25 @@ main 只有 AndroidManifest、README、build.gradle.kts；editor-api 有 viewpor
 ## 25. editor-rendering（已合并至 :editor-core:editor-presentation）
 
 ### 当前状态
-原 `editor-rendering` 是来源职责，不是当前独立 Gradle project。main 已将 layout、viewport、rendering、decoration 统一收敛至 `:editor-core:editor-presentation`。不得重新创建重复的 `:editor-core:editor-renderer` project；渲染实现包为 `com.zerostudio.idea.editor.presentation.rendering`。
+`:editor-core:editor-presentation` 已包含 Compose 原生可见帧模型、文本与 Gutter 绘制、选择/多光标、装饰、空白符、行内 Widget、Error Stripe、Minimap、文本测量缓存和脏区帧调度。该模块不是独立的 `:editor-renderer` Gradle project；渲染职责统一归属 editor-presentation。
 
-生产绘制层已具备不可变有界 draw frame、Compose TextMeasurer glyph renderer、gutter、selection/caret、decoration、whitespace、error stripe、inline widget、minimap、draw invalidation scheduler 和有界文本/字体度量缓存。最新新增的 DocumentSnapshot → draw frame 装配及 Compose surface 入口，详见 A6 的 Rendering 源码清单。
+### 已有生产源码
+- `EditorDrawModel.kt`：有界、不可变、同时绑定 DocumentId 与 DocumentVersion 的可见帧模型；禁止全文件文本载荷。
+- `EditorTextRenderer.kt`：Compose TextMeasurer 字形绘制与确定性 Surface 合成。
+- `EditorGutterRenderer.kt`、`EditorSelectionRenderer.kt`、`EditorDecorationRenderer.kt`、`EditorWhitespaceRenderer.kt`、`EditorInlineWidgetRenderer.kt`、`EditorErrorStripeRenderer.kt`：各自消费布局已解析的可见几何，不负责文本坐标换算。
+- `EditorMinimapModel.kt`、`EditorMinimapRenderer.kt`、`EditorMinimapViewportMapper.kt`、`EditorMinimapSampleCache.kt`：仅使用有界预采样，不扫描/布局整个文档。
+- `EditorTextLayoutCache.kt`、`FontMetricsCache.kt`：有界 Compose 测量缓存。
+- `EditorDrawScheduler.kt`：脏区合并、矩形上限、整帧升级、generation 与取消。
 
-### 当前生产职责与剩余门槛
-- Frame assembly：按版本固定的 DocumentSnapshot + EditorLayoutSnapshot 生成可绘制帧；每个可见 visual-line range 一次有界读取；UTF-8 scalar 边界映射；禁止全文件读取。
-- Compose surface：主文本 surface 与可选 minimap surface 分开组合；绘制阶段不做 I/O、解析、坐标转换或状态变更。
-- Renderer：只消费已解析的 bounded immutable geometry；不拥有 Piece Tree、不解析语法、不将 byte offset 映射为像素。
-- Tests：JVM assembler Unicode/range/budget/version tests；Android Compose Canvas instrumentation；设备执行、帧时间/分配量/内存基线仍需实测。
+### 本轮新增生产源码
+- `EditorFrameWorkBudget.kt`：可延后绘制工作的帧时间预算；第一项延后工作保证推进，超预算后返回明确的延后信号。
+- `EditorRenderFrameStore.kt`：单编辑器会话的最新帧存储；帧自身携带 DocumentId，并与活动会话 DocumentId、会话代次、文档版本和帧 generation 一并校验，拒绝跨文档及陈旧异步结果。
+- `EditorRenderFramePipeline.kt`：将脏区调度、帧预算和最新帧发布串成真实渲染帧协调流程，校验帧 generation 并为延后工作请求下一帧。
 
-### Frame publication ordering (production implementation slice)
-- NEW / PR #633 (not yet in main): `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorDrawFrameGenerationGate.kt` — synchronized, allocation-free generation gate rejecting duplicate/out-of-order frame publication; retains only the last accepted generation; explicit reset on session replacement. The host producer must supply monotonically increasing `EditorDrawFrame.generation` values within one attached session. This gate does not infer or order document versions.
-- TEST SOURCE / PR #633 (not yet in main): `editor-core/editor-presentation/src/test/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorDrawFrameGenerationGateTest.kt` — first/increasing generation acceptance, duplicate/stale rejection, session reset and concurrent duplicate publication (exact-head execution remains a separate validation gate).
+### 测试与验证
+- JVM 测试：EditorRendererCoreTest、EditorTextLayoutCacheTest、EditorFrameWorkBudgetTest、EditorRenderFrameStoreTest。
+- Compose instrumentation 源码覆盖实际 TextMeasurer/布局行为；设备执行仍须以精确提交 SHA 的 CI/测试报告为准。
+- 当前新增测试仅标记 TEST SOURCE；没有真实 Gradle 执行结果前，不得标记 BUILD、UNIT_TEST、DEVICE 或 PERF。
 
 ## 26. editor-ui → editor-core integration
 
@@ -742,7 +748,12 @@ DocumentStorageProvider, StreamingDocumentLoader/Saver, CharsetDetectionPolicy, 
 Tests: byte-identical roundtrip, BOM/charset, mixed LF/CRLF/CR, final newline, invalid bytes, cancellation, atomic replace, concurrent save, external conflict, fault injection, 100 MiB heap bound.
 
 ### A5. editor-runtime — EXISTING event foundation
-Verified current source: `editor-core/editor-runtime/src/main/kotlin/com/zerostudio/idea/editor/runtime/event/{EditorDomainEvent,EditorEventBus,EditorEventHub}.kt` (paths individually audit-verified).
+
+Verified current event sources: `editor-core/editor-runtime/src/main/kotlin/com/zerostudio/idea/editorcore/event/` — `EditorDomainEvent.kt`, `EditorEventBus.kt`, `EditorEventHub.kt`, `EditorTextEvent.kt`, `EditorFileEvent.kt`, `AndroidEditorLifecycleEvents.kt`, `EditorDocumentEventBinding.kt`, and `EditorEventSubscriptions.kt`.
+- `EditorEventSubscriptions.kt` [SOURCE] adds typed cold Flow views for committed text transactions, coarse document changes, workspace/file resource events and Android host lifecycle events. It also adds managed text/file/host subscriptions that preserve original `EventMetadata` and use the existing hub subscription registry. The API now also exposes envelope-preserving cold streams for text, document, file and host facts, plus document-scoped session lifecycle streams and managed document/session subscriptions.
+- `EditorEventSubscriptionsTest.kt` [TEST SOURCE] verifies typed payload filtering, document/workspace/host routing and independent workspace/file scopes.
+- Typed subscription APIs do not imply producer readiness: rich text transaction receipts and provider/watch file producers remain pending until authoritative source facts exist. No event payload contains document text, file bytes, Android Context or UI objects.
+
 NEW: DefaultEditorSession, EditorStateStore, EditorViewState, EditorStateReconciler, EditorNavigationHistory, EditorSessionRestorer; EditorCommandRegistry/Dispatcher/Context/TransactionExecutor/BuiltInEditingCommands; EditorInputRouter, ComposeTextInputAdapter, ImeCompositionController, HardwareKeyboardRouter, PointerSelectionController, MultiCaretInputController, SmartPairController, AutoIndentController, ClipboardController, DragDropController, AccessibilityInputAdapter; EditorNavigationController, EditorSelectionController, RectangularSelectionController, VirtualSpaceController, SmartHomeEndController, EditorActionRepeatController.
 Tests: IME ordered composition/stale session, key chords/repeat, multi-caret normalization/rebase, pointer device matrix, large clipboard, atomic command, Flow lifecycle/backpressure.
 
@@ -786,20 +797,24 @@ Viewport / host coordination [NEW]: EditorViewportState, VisibleRangeCalculator,
 Rendering — production source on main (SOURCE / TEST SOURCE; runtime verification pending):
 - SOURCE BASIS: `docs/Development-Plan/editor/core/piecetable/src/main/java/x/github/module/piecetable/pieceTreeTextBufferBuilder.kt` documents the upstream builder's bounded 64 KiB chunking and carry of trailing CR / high-surrogate code units across input chunk boundaries. `editor-core/document-engine/.../PieceTreeDocumentSnapshot.kt` exposes the production `DocumentSnapshot.readBounded` UTF-8-byte-range contract over immutable Piece Tree snapshots. Renderer layout must consume these bounded snapshot windows; it must not clone Piece Tree or materialize full-document strings.
 - BUILD CONFIG: `editor-core/editor-presentation/build.gradle.kts` — enables the Kotlin Compose compiler plugin and Android Compose test runner; declares `ui-test-junit4`/manifest test dependencies. `.github/workflows/editor-core-validation.yml` compiles `:editor-core:editor-presentation:compileDebugAndroidTestKotlin`; no device execution is implied.
-- EXISTING: `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorDrawModel.kt` — immutable, version-bound visible frame; bounded visible line/run/marker/selection/caret/decoration payload, including 64K frame text runs, 16K gutter markers and 2 Mi UTF-16 text payload; defensive collection snapshots; document range and viewport geometry; rejects stale decoration versions.
-- EXISTING: `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorDrawFrameAssembler.kt` — assembles a draw frame from a version-matched `DocumentSnapshot` and `EditorLayoutSnapshot`; reads each visible visual-line range once, caps each line at 64 KiB and the frame at 4 MiB, maps run byte ranges through scalar-safe UTF-8 boundary indexes, rejects stale/incomplete/mismatched windows and never closes the caller's snapshot. It also requires exact `DocumentId` equality for layout and overlay snapshots, so equal numeric versions from different documents cannot be mixed; production `TextLayoutEngine` binds both normal and empty snapshots to the originating document.
-- EXISTING: `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorRenderSurface.kt` — native Compose Canvas entry points for the main editor surface and separately optional minimap; remembers TextMeasurer/renderers and clears bounded text/font caches on surface disposal; no document I/O in draw.
-- TEST SOURCE: `editor-core/editor-presentation/src/test/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorDrawFrameAssemblerTest.kt` — one read per visual line, Unicode supplementary scalar slicing, style resolution, overlay versioning, stale snapshot, same-version cross-document layout/overlay rejection, incomplete read, scalar-interior rejection, empty-line ownership and line-window budget.
-- INSTRUMENTATION SOURCE: `editor-core/editor-presentation/src/androidTest/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorRenderSurfaceComposeTest.kt` — verifies document/gutter background layers through a real Compose Canvas capture; source presence is not device execution evidence.
-- NEW / PR #633 (not yet in main): `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorDrawFrameAssembler.kt` — production bridge from a document-identity- and version-matched `EditorLayoutSnapshot` and caller-owned immutable `DocumentSnapshot` to `EditorDrawFrame`; reads only measured visible glyph ranges through `readBounded`, validates UTF-8 byte/UTF-16 line ownership, enforces per-run/aggregate payload budgets, translates text x coordinates by gutter width, assigns logical line labels/markers and carries pre-resolved overlay geometry. It does not own/close snapshots or materialize full-document text; every glyph range is checked against its owning visual row, and gutter line labels/markers are emitted only on the first visible fragment of each logical line.
-- TEST SOURCE / PR #633 (not yet in main): `editor-core/editor-presentation/src/test/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorDrawFrameAssemblerTest.kt` — exact-range reads, multi-line gutter mapping, generation propagation, RTL visual bounds, cross-document/stale-version rejection, oversized-run rejection, incomplete-read rejection and visual-row range ownership rejection. Exact-head execution remains pending.
-- REFACTOR / PR #633: `EditorDrawTextRun` now carries an explicit LTR/RTL direction inferred from measured logical run edge order; `EditorTextRenderer` passes that direction to Compose `TextStyle`, preserving isolated RTL run shaping. The complete `TextStyle` remains part of the renderer layout-cache key. PR #633 adds the explicit direction field and Compose direction mapping.
+- EXISTING: `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorDrawModel.kt` — immutable, DocumentId- and DocumentVersion-bound visible frame; bounded visible line/run/marker/selection/caret/decoration payload, including 64K frame text runs, 16K gutter markers and 2 Mi UTF-16 text payload; defensive collection snapshots; document range and viewport geometry; rejects stale decoration versions.
 - EXISTING: `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorTextRenderer.kt` — Compose TextMeasurer glyph rendering and deterministic surface compositor. Layer order: document background → selection/decor backgrounds → indent guides → gutter → glyphs → whitespace marks → decoration foreground → inline widgets → carets → error stripe. Minimap remains a separately composed optional surface.
 - EXISTING: `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorTextLayoutCache.kt` — renderer-local Compose `TextLayoutResult` LRU; key is TextMeasurer identity + visible run text + full TextStyle + width constraint; bounded to 2,048 entries / 512 Ki UTF-16 units; exposes hit/miss/eviction statistics and explicit clear.
 - EXISTING: `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorGutterRenderer.kt` — line numbers and breakpoint/execution/diagnostic/warning/bookmark marker rendering.
-- REFACTOR / PR #633: `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorDrawScheduler.kt` — thread-safe dirty-region coalescing, bounded rectangle count, full-frame escalation, generation and cancellation. Failed frame-dispatch callbacks now retry the newest coalesced generation when a concurrent invalidation arrived, preventing pending work from remaining marked scheduled without a delivered request; persistent dispatcher failure is propagated and leaves the dirty state available for a later invalidation.
-- EXISTING: `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorDrawFrameGenerationGate.kt` — synchronized monotonic frame-generation acceptance; rejects duplicate/out-of-order frame publication, retains only the last accepted generation and resets explicitly on editor-session replacement. Producer generation assignment remains a host responsibility; the gate does not compare document versions.
-- TEST SOURCE: `editor-core/editor-presentation/src/test/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorDrawFrameGenerationGateTest.kt` — JVM coverage for first/increasing frame acceptance, duplicate/stale rejection, reset/session sequence restart and concurrent duplicate publication (exact-head execution remains unverified).
+- EXISTING: `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorDrawScheduler.kt` — thread-safe dirty-region coalescing, bounded rectangle count, full-frame escalation, generation and cancellation.
+
+- EXISTING: `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorFrameWorkBudget.kt` — frame-thread-confined monotonic time budget; mandatory work is never skipped, first frame work guarantees progress, and exhausted budget reports deferred work without owning scheduling.
+- EXISTING: `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorRenderFrameStore.kt` — retains one immutable frame per exact render-session token; rejects frame/session DocumentId mismatch, stale session, regressing document version and non-increasing same-version frame generation; clears on replacement/detach.
+- EXISTING: `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorRenderFramePipeline.kt` — coordinates scheduler invalidation, bounded frame building, budget completion and frame publication; verifies the consumed invalidation generation, serializes session invalidation/detach and schedules continuation when work is deferred.
+
+- PR SOURCE: `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorDrawFrameAssembler.kt` — converts one version-matched `EditorLayoutSnapshot` plus the same leased `DocumentSnapshot` into the immutable `EditorDrawFrame`; reads only individual visible `TextRunLayout.range` windows through `readBounded`, enforces per-run/aggregate UTF-8 source budgets, resolves style IDs and visible gutter markers, and fails closed on stale versions or incomplete reads. It does not read Piece Tree internals or retain a document-wide string.
+- PR SOURCE: `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorLayoutGeometryMapper.kt` — resolves selection rectangles and caret geometry only from exact measured grapheme-safe `TextCaretStopLayout` offsets; request DocumentVersion must equal the layout version; preserves BiDi affinity, clips geometry to the text viewport, and supports multi-row wrapped selections without width estimation.
+- PR TEST SOURCE: `editor-core/editor-presentation/src/test/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorLayoutGeometryMapperTest.kt` — wrapped multi-row selections, gutter clipping, BiDi affinity, measured caret geometry and rejection of endpoints without exact grapheme stops.
+- PR TEST SOURCE: `editor-core/editor-presentation/src/test/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorDrawFrameAssemblerTest.kt` — visible-range-only reads, style/gutter mapping, version mismatch rejection, incomplete read rejection and actual per-run source byte budget.
+- PR TEST SOURCE: `editor-core/editor-presentation/src/test/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorFrameWorkBudgetTest.kt` — fake-clock mandatory/deferred work, progress guarantee, frame reset and exception accounting.
+- PR TEST SOURCE: `editor-core/editor-presentation/src/test/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorRenderFrameStoreTest.kt` — attachment identity, mismatched frame DocumentId rejection, stale producer rejection, version/generation ordering and detach.
+- PR TEST SOURCE: `editor-core/editor-presentation/src/test/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorRenderFramePipelineTest.kt` — first frame, publication generation, deferred rescheduling, document switch during frame building, stale-session rejection and preservation of the new session's pending invalidation.
+
 - EXISTING: `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorSelectionRenderer.kt` — selection backgrounds and BAR/BLOCK/UNDERLINE caret painting; blink timing/visibility remains editor-runtime owned.
 - EXISTING: `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorDecorationRenderer.kt` — background, solid/wavy/dotted underline and outline decoration painting; bounded path/dot work; layout supplies wrapped visual fragments.
 - TEST SOURCE: `editor-core/editor-presentation/src/test/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorRendererCoreTest.kt` — immutable frame snapshots, aggregate payload budgets, stale decoration/widget rejection, caret/whitespace viewport bounds, error-stripe ordering, invalidation coalescing/overflow/cancel.
@@ -814,141 +829,37 @@ Rendering — production source on main (SOURCE / TEST SOURCE; runtime verificat
 - EXISTING: `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorMinimapRenderer.kt` — draws pre-sampled buckets and viewport thumb with bounded work; no full-document scanning/layout. Minimap is composed as a separate optional surface, not unconditionally inside the text surface.
 - TEST SOURCE: `editor-core/editor-presentation/src/test/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorRendererCoreTest.kt` — also covers minimap sample ordering/immutability, overlap rejection, large-document mapping and viewport clamping.
 Folding: FoldingProviderRegistry, FoldingSnapshotMerger, FoldingRegionTree, FoldingRegionNormalizer, FoldingStateReconciler, FoldingEditRebaser, FoldingVisibilityIndex, FoldingCommandController, FoldingPersistenceAdapter.
-Decoration: DecorationStore, DecorationRangeTransformer, DecorationMerger, VisibleDecorationQuery, DecorationInvalidationCoordinator; data contracts stay editor-api.
+Folding production sources:
+- `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/folding/FoldingProviderRegistry.kt` [SOURCE] — thread-safe provider registration, stable priority ordering, immutable registry snapshots and idempotent token-fenced registration handles. Provider execution and coroutine ownership remain with the host.
+- `.../FoldingRegionNormalizer.kt` [SOURCE] — bounded canonical ordering, duplicate ID/range rejection, crossing-range rejection, explicit parent validation and nearest-geometric-parent normalization over UTF-8 half-open ranges.
+- `.../FoldingRegionTree.kt` [SOURCE] — immutable nested interval tree, iterative construction safe for deep nesting, binary-search point lookup, containing path and ancestor queries; version/document pinned.
+- `.../FoldingSnapshotMerger.kt` [SOURCE] — exact document/version/scope validation, provider ID namespacing, deterministic priority resolution for duplicate ranges, bounded merge input and fail-closed crossing-range validation.
+- `editor-core/editor-presentation/src/test/kotlin/com/zerostudio/idea/editor/presentation/folding/FoldingPipelineTest.kt` [TEST SOURCE] — provider lifecycle/order, stale handle safety, normalization, deep nesting, half-open interval lookup, duplicate-range priority and cross-provider conflict validation.
+Folding state/rebase/visibility/command/persistence owners are implemented on the active PR branch. Remaining integration owners: fold-placeholder draw-frame/gutter/selection/accessibility wiring, provider invalidation and syntax/LSP provider adapters.
+Decoration: DecorationStore [PR SOURCE], DecorationRangeTransformer [PR SOURCE], DecorationMerger [PR SOURCE], VisibleDecorationQuery [PR SOURCE], DecorationInvalidationCoordinator [PR SOURCE]; data contracts stay editor-api.
+Decoration production sources:
+- `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/rendering/DecorationStore.kt` [SOURCE] — document/version-fenced provider snapshots; source-local generation ordering; complete full-document replacement; complete range-scoped replacement preserving entries outside the computed range; immutable snapshots; source and aggregate capacity limits.
+- `.../DecorationRangeTransformer.kt` [PR SOURCE] — explicit old/new canonical UTF-8 range mapping; Long-safe shifts; invalidation for edits touching decorated text; stable insertion affinity at decoration boundaries. Does not infer edit deltas from post-commit changed ranges.
+- `.../DecorationMerger.kt` [PR SOURCE] — deterministic priority/range ordering with provider-ID namespaces and half-open range coalescing.
+- `.../VisibleDecorationQuery.kt` [PR SOURCE] — bounded half-open viewport range selection using the immutable snapshot's start-sorted entries and prefix-maximum-end candidate index; no pixel mapping or text reads.
+- `.../DecorationInvalidationCoordinator.kt` [PR SOURCE] — applies contiguous committed edit mappings, rebases unaffected annotations, returns dirty UTF-8 ranges and provider refresh requirements.
+- `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorDecorationFrameAssembler.kt` [PR SOURCE] — consumes a version-matched `DecorationStoreSnapshot`, performs a bounded visible-range query, resolves provider style through an injected policy and maps decoration ranges only through exact layout caret stops into clipped wrapped-row fragments. It does not read document text or infer glyph widths.
+- `editor-core/editor-presentation/src/test/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorDecorationFrameAssemblerTest.kt` [PR TEST SOURCE] — wrapped multi-fragment geometry, viewport clipping, document/version fences, unsupported style filtering, exact caret-stop rejection and visible-range containment.
+- `EditorDrawFrameAssembler.kt` [PR SOURCE / INTEGRATED] — accepts an optional version-matched decoration store snapshot and delegates paint geometry to `EditorDecorationFrameAssembler`; the resulting geometry is stored in the immutable `EditorDrawFrame` and consumed by the existing Compose surface compositor.
+- `EditorDrawFrameAssemblerTest.kt` [PR TEST SOURCE] — verifies that provider decoration snapshots reach the immutable draw frame.
+- PR TEST SOURCE: `editor-core/editor-presentation/src/test/kotlin/com/zerostudio/idea/editor/presentation/rendering/DecorationPipelineTest.kt` — partial replacement, source/version/generation fences, incomplete-result retention, insertion affinity, edit rebase/invalidation, half-open viewport query, provider namespace, range coalescing and concurrent generation fencing.
 UX: EditorStickyLinesController, EditorBreadcrumbModel, EditorErrorStripeModel, EditorAccessibilitySemantics, EditorParameterHintRenderer, EditorInlineCompletionRenderer, EditorCodeVisionRenderer.
 Tests: layout/BiDi/ZWJ/grapheme, soft-wrap navigation, long-line bounded memory, screenshot/instrumented, fold merge/nesting/crossing/rebase, decoration priority/stale invalidation, accessibility.
 
+#### Authoritative document-to-render invalidation binding — SOURCE / TEST SOURCE
 
+- `EditorDocumentRenderBinding.kt` [SOURCE] subscribes to the public `EditorDocument.addChangeListener` contract and invalidates the exact attached `EditorRenderSession` only after committed document changes. It does not publish speculative edit requests or create another event bus.
+- Listener registration is followed by a version baseline read. Notifications racing that read are coalesced by version and reconciled against the baseline, preventing a lost commit or duplicate initial invalidation.
+- Document identity is checked before admission; duplicate/regressing versions are ignored. The binding owns only its listener subscription and must be closed before its render session is detached.
+- Pixel dirty-rectangle mapping remains with the layout/viewport coordinator. This adapter deliberately requests a full-frame invalidation because UTF-8 document ranges are not pixel geometry.
+- `EditorDocumentRenderBindingTest.kt` [TEST SOURCE] covers committed invalidation, duplicate/regressing notifications, registration/baseline race, foreign document identity and mismatched initial attachment.
+- BUILD / UNIT_TEST remain pending exact-head CI; source presence is not a test pass.
 
-#### A6.1 Git Tree inventory — main baseline (2026-12-13)
-
-The following lists are generated from the recursive Git Tree for main `2e862a70d85742c2a35b1fba9ff7daac42d0b08e`; they are not inferred from documentation. They supersede any earlier counts in this file.
-
-#### Production Kotlin source (28)
-
-- `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/layout/BidiResolver.kt`
-- `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/layout/GlyphRunShaper.kt`
-- `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/layout/GraphemeLayoutIndex.kt`
-- `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/layout/LayoutInvalidationPlanner.kt`
-- `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/layout/LayoutSnapshotCache.kt`
-- `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/layout/LineWrapEngine.kt`
-- `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/layout/LongLineLayoutSegmenter.kt`
-- `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/layout/NoWrapFragmentPositioner.kt`
-- `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/layout/TabExpansionMap.kt`
-- `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/layout/TabStopCalculator.kt`
-- `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/layout/TextHitTester.kt`
-- `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/layout/TextLayoutEngine.kt`
-- `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/layout/VisualLineIndex.kt`
-- `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/layout/WrappedFragmentSeamResolver.kt`
-- `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorDecorationRenderer.kt`
-- `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorDrawModel.kt`
-- `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorDrawScheduler.kt`
-- `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorErrorStripeRenderer.kt`
-- `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorGutterRenderer.kt`
-- `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorInlineWidgetRenderer.kt`
-- `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorMinimapModel.kt`
-- `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorMinimapRenderer.kt`
-- `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorMinimapViewportMapper.kt`
-- `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorSelectionRenderer.kt`
-- `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorTextLayoutCache.kt`
-- `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorTextRenderer.kt`
-- `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorWhitespaceRenderer.kt`
-- `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/rendering/FontMetricsCache.kt`
-
-#### JVM test source (13)
-
-- `editor-core/editor-presentation/src/test/kotlin/com/zerostudio/idea/editor/presentation/layout/GraphemeLayoutIndexTest.kt`
-- `editor-core/editor-presentation/src/test/kotlin/com/zerostudio/idea/editor/presentation/layout/LayoutInvalidationPlannerTest.kt`
-- `editor-core/editor-presentation/src/test/kotlin/com/zerostudio/idea/editor/presentation/layout/LayoutSnapshotCacheTest.kt`
-- `editor-core/editor-presentation/src/test/kotlin/com/zerostudio/idea/editor/presentation/layout/LongLineLayoutSegmenterTest.kt`
-- `editor-core/editor-presentation/src/test/kotlin/com/zerostudio/idea/editor/presentation/layout/NoWrapFragmentPositionerTest.kt`
-- `editor-core/editor-presentation/src/test/kotlin/com/zerostudio/idea/editor/presentation/layout/TabExpansionMapTest.kt`
-- `editor-core/editor-presentation/src/test/kotlin/com/zerostudio/idea/editor/presentation/layout/TabStopCalculatorTest.kt`
-- `editor-core/editor-presentation/src/test/kotlin/com/zerostudio/idea/editor/presentation/layout/TextHitTesterTest.kt`
-- `editor-core/editor-presentation/src/test/kotlin/com/zerostudio/idea/editor/presentation/layout/VisualLineIndexTest.kt`
-- `editor-core/editor-presentation/src/test/kotlin/com/zerostudio/idea/editor/presentation/layout/WrappedFragmentSeamResolverTest.kt`
-- `editor-core/editor-presentation/src/test/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorRendererCoreTest.kt`
-- `editor-core/editor-presentation/src/test/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorTextLayoutCacheTest.kt`
-- `editor-core/editor-presentation/src/test/kotlin/com/zerostudio/idea/editor/presentation/rendering/FontMetricsCacheTest.kt`
-
-#### Android instrumentation source (6)
-
-- `editor-core/editor-presentation/src/androidTest/kotlin/com/zerostudio/idea/editor/presentation/layout/GlyphRunShaperComposeTest.kt`
-- `editor-core/editor-presentation/src/androidTest/kotlin/com/zerostudio/idea/editor/presentation/layout/LineWrapEngineComposeTest.kt`
-- `editor-core/editor-presentation/src/androidTest/kotlin/com/zerostudio/idea/editor/presentation/layout/MeasuredDisplayColumnResolverComposeTest.kt`
-- `editor-core/editor-presentation/src/androidTest/kotlin/com/zerostudio/idea/editor/presentation/layout/TextLayoutEngineComposeTest.kt`
-- `editor-core/editor-presentation/src/androidTest/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorTextLayoutCacheComposeTest.kt`
-- `editor-core/editor-presentation/src/androidTest/kotlin/com/zerostudio/idea/editor/presentation/rendering/FontMetricsCacheComposeTest.kt`
-
-#### A6.2 PR #633 pending-main source
-
-PR #633 branch `feat/editor-renderer-production` adds six production files and six JVM test files beyond the main baseline (HEAD changes as commits land):
-- `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorDrawFrameAssembler.kt`
-- `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorDrawFrameGenerationGate.kt`
-- `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorMinimapSampleProducer.kt`
-- `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorViewportFrameCoordinator.kt`
-- `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorFrameBudget.kt`
-- `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorRowCache.kt`
-- `editor-core/editor-presentation/src/test/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorDrawFrameAssemblerTest.kt`
-- `editor-core/editor-presentation/src/test/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorDrawFrameGenerationGateTest.kt`
-- `editor-core/editor-presentation/src/test/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorMinimapSampleProducerTest.kt`
-- `editor-core/editor-presentation/src/test/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorViewportFrameCoordinatorTest.kt`
-- `editor-core/editor-presentation/src/test/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorFrameBudgetTest.kt`
-- `editor-core/editor-presentation/src/test/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorRowCacheTest.kt`
-
-PR #633 also modifies `EditorLayoutContracts.kt`, `TextLayoutEngine.kt`, `EditorDrawModel.kt`, `EditorTextRenderer.kt`, `EditorDrawScheduler.kt`, `EditorMinimapModel.kt`, `EditorRendererCoreTest.kt` and both editor development documents. These changes are not main until the PR is merged.
-
-#### A6.3 Explicit implementation gaps — source not present in main Git Tree
-
-The following are planned production components, not implemented files. Do not mark them EXISTING or create placeholder classes.
-
-**Viewport / host coordination (NEW):**
-- API CONTRACT / EXISTING: `editor-core/editor-api/src/main/kotlin/com/zerostudio/idea/editor/api/model/EditorTypes.kt` already defines `EditorViewportState`; do not create a duplicate presentation type.
-- `VisibleRangeCalculator.kt`
-- `ScrollAnchor.kt`
-- `ViewportScrollController.kt`
-- `ViewportPrefetchPlanner.kt`
-- `StickyScrollModel.kt`
-- `ViewportStateRestorer.kt`
-- A concrete viewport/session coordinator that invokes `LayoutInvalidationPlanner`, manages viewport layout requests/cancellation, assigns monotonically increasing frame generations, calls `EditorDrawFrameAssembler`, and publishes only through `EditorDrawFrameGenerationGate` (integration owner/file name to be finalized against existing runtime contracts before creation).
-
-**Folding (NEW):**
-- `FoldingProviderRegistry.kt`
-- `FoldingSnapshotMerger.kt`
-- `FoldingRegionTree.kt`
-- `FoldingRegionNormalizer.kt`
-- `FoldingStateReconciler.kt`
-- `FoldingEditRebaser.kt`
-- `FoldingVisibilityIndex.kt`
-- `FoldingCommandController.kt`
-- `FoldingPersistenceAdapter.kt`
-
-**Decoration data/query/invalidation pipeline (NEW; paint primitive already exists):**
-- `DecorationStore.kt`
-- `DecorationRangeTransformer.kt`
-- `DecorationMerger.kt`
-- `VisibleDecorationQuery.kt`
-- `DecorationInvalidationCoordinator.kt`
-
-**Presentation UX models/controllers (NEW):**
-- `EditorStickyLinesController.kt`
-- `EditorBreadcrumbModel.kt`
-- `EditorErrorStripeModel.kt`
-- `EditorAccessibilitySemantics.kt`
-- `EditorParameterHintRenderer.kt`
-- `EditorInlineCompletionRenderer.kt`
-- `EditorCodeVisionRenderer.kt`
-
-**Minimap sampling production (PR #633 / pending merge):** `EditorMinimapSampleProducer.kt` consumes an immutable `DocumentSnapshot`, samples at most 2,048 evenly distributed logical-line buckets by default, reads at most 256 UTF-8 bytes per sample and 2 MiB aggregate by default, caps aggregate color segments at 32,768, passes truncation state to an injected syntax-aware classifier, and emits the existing `EditorMinimapModel` bound to both DocumentId and DocumentVersion. It does not own/close the snapshot or scan every document line. `EditorMinimapSampleProducerTest.kt` covers even sampling, empty/trailing-empty lines, aggregate/per-sample read budgets, truncation, document identity, per-sample classifier limits and aggregate segment overflow. Main still lacks this producer until PR #633 merges.
-
-#### A6.4 Integration and verification gaps (not source-file completion)
-
-- `TextLayoutEngine` is bounded and implemented, but not a full viewport/session rendering host. Mid-logical-line viewport starts still lack persistent preceding shaping/wrap context; tab display-column reconstruction is capped by the current bounded prefix and needs a sparse index for larger prefixes.
-- `LayoutInvalidationPlanner` exists with JVM tests but is not wired to post-commit document change delivery and viewport coordination.
-- `EditorDrawFrameAssembler` and `EditorDrawFrameGenerationGate` are PR #633 only; until merge, main has no production layout-to-frame bridge or publication fence.
-- Selection/decor/widget/caret/whitespace geometry has renderers and frame contracts, but a production host that assembles those overlays from authoritative runtime/document state is not present.
-- Wrapped long-line seams, tab-heavy/BiDi/Unicode/CRLF edge combinations, cancellation, viewport-start context, 100 MiB and multi-million-line stress remain to be verified.
-- JVM/Compose instrumentation source presence is not test execution. Exact-head build, JVM tests, Android instrumentation, supported-device matrix and measured performance gates remain separate acceptance criteria.
 ### A7. editor-tools — scaffold; target NEW
 Search: SearchQuery, SearchRequest, SearchMatch, DocumentSearchEngine, RegexSearchEngine, TrigramIndex, WorkspaceSearchCoordinator, FuzzyFileSearch, FuzzySymbolSearch, SearchReplacePlanner, SearchResultStore.
 Diff: DiffRequest, DiffHunk, LineDiffEngine, PatienceDiffEngine, HistogramDiffEngine, IntralineDiffEngine, ThreeWayMergeEngine, DiffCoordinateMapper, MergeConflictResolver, DiffApplyCoordinator.
@@ -1029,44 +940,369 @@ Device/instrumented: Android API/device RAM tiers, density/font scaling, IME and
 Supporting docs planned: EDITOR_ENGINE_MASTER_PLAN.md, EDITOR_SUBSYSTEM_CONSISTENCY_PROTOCOL.md, EDITOR_PERFORMANCE_BUDGET.md, EDITOR_INTEGRATION_TEST_MATRIX.md, and renderer/interaction/IME/document/decoration/folding ARCHITECTURE/DEVELOPMENT_PLAN/SOURCE_FILE_MAP/TEST_PLAN. Do not mark these as present unless Git Tree confirms.
 
 
-#### A6.5 Viewport-to-frame coordinator — PR #633 follow-up (2026-12-13)
+## 20. 2026-12-13 production increment — editor-domain events and renderer cache
 
-- NEW production source: `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorViewportFrameCoordinator.kt`.
-- The coordinator is the presentation owner for one viewport request transaction: it invokes `LayoutInvalidationPlanner`, reuses geometry only when the edit is proven to be strictly after the previous visible range and the requested range/constraints remain compatible, otherwise calls the existing `EditorLayoutEngine`; it then assembles the bounded draw payload and publishes only through `EditorDrawFrameGenerationGate`.
-- A newer request cancels the previous request Job. Detach cancels in-flight work and resets the publication gate; frame generations remain monotonic across detach/reattach for the coordinator lifetime. Close is terminal.
-- `EditorViewportFrameRequest` defensively snapshots all overlay and marker collections before any suspending work. The supplied `DocumentSnapshot` remains caller-owned and must remain open until `render` returns.
-- NEW JVM test source: `editor-core/editor-presentation/src/test/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorViewportFrameCoordinatorTest.kt`. Coverage includes initial layout/publication, safe post-viewport geometry reuse, in-viewport edit invalidation, constraint invalidation, superseding cancellation, detach/reset and foreign-document layout rejection.
-- This is the first concrete viewport-to-frame coordinator, not completion of viewport/session integration. Scroll-anchor calculation, visible-range calculation, scroll-controller/prefetch, state restoration, document-change subscription wiring and Android device/performance validation remain open.
+### 20.1 Editor-domain event extensions (inside :editor-core:editor-runtime)
 
-
-#### A6.6 Reusable source implementation traceability — `docs/Development-Plan/editor/core`
-
-The checked-in reference sources are implementation references, not a second runtime module. Port their proven algorithms and state transitions into the active `:editor-core:editor-presentation` architecture; preserve their license headers and record any required attribution when code is actually ported.
-
-| Reference source | Reusable production behavior | Required adaptation in editor-presentation |
+| File | Status | Responsibility / contract |
 |---|---|---|
-| `core/editor/.../render/FrameBudget.kt` | Per-frame elapsed-time budget, guaranteed first unit of work, deferred-work signal | Integrate with `EditorDrawScheduler`; deferred work must re-arm a later frame and never replace already-visible styled text with a plain frame |
-| `core/editor/.../render/RowCache.kt` | NEW/PLAIN/CURRENT/STALE_STYLES/STALE_TEXT state machine; distinguish record, urgent re-record and deferred restyle; reuse row recordings when rows shift | Use Long logical-line/version-aware identities and document edit transforms; retain bounded cache state only, not document snapshots or a duplicate text buffer |
-| `core/editor/.../render/TextRenderer.kt` | One visible-row traversal; cached row replay versus direct draw fallback; keep expensive styling out of scroll hot path | Replace Android View/Canvas RenderNode ownership with supported Compose drawing/layer primitives and the existing TextMeasurer pipeline; retain bounded long-row fallback |
-| `core/editor/.../render/StyledTextPainter.kt` | Split text by style boundaries and paint only the required styled runs; isolate mutable paint state | Resolve immutable Compose TextStyle/TextPaint payloads per run; no shared mutable Paint in concurrent layout/draw work |
-| `core/editor/.../render/Gutter.kt`, `LineStyler.kt` | Gutter metrics and line-number rendering; readiness-aware styling | Keep gutter geometry in the same viewport/layout coordinate system; syntax readiness is version-bound and must not flicker |
-| `core/editor/.../layout/LayoutCoordinator.kt` | Supersede obsolete background relayouts and publish a complete replacement layout atomically | Use coroutine cancellation, immutable snapshots and request/document generation fencing; do not block document edits behind a whole-document relayout lock |
-| `core/editor/.../layout/TextLayout.kt`, `TextMetrics.kt`, `TabStops.kt`, `UnwrappedLayout.kt`, `WordwrapLayout.kt`, `FoldedLayout.kt` | Logical/visual row mapping, line metrics, tab stops, wrapping and folded-row semantics | Preserve the current UTF-8 Long public coordinate contract and reuse current `TextLayoutEngine` / `EditorLayoutSnapshot` rather than adding a second layout model |
-| `core/piecetable/.../pieceTreeTextBuffer.kt`, `pieceTreeSnapshot.kt`, `pieceTreeTextBufferBuilder.kt`, `textSlice.kt` | Piece Tree balancing/edit/snapshot/slice-backed history implementation reference | Piece Tree remains owned by `document-engine`; presentation reads only `DocumentSnapshot` and must never fork or copy the Piece Tree |
+| `event/EditorTextEvent.kt` | NEW / SOURCE | `TransactionCommitted` carries transaction ID, document ID/version, sorted immutable canonical UTF-8 changed ranges, edit count, inserted/deleted byte counts and edit origin. It never embeds text. Empty ranges are legal only for full replacement; ranges must be ordered and non-overlapping. |
+| `event/EditorFileEvent.kt` | NEW / SOURCE | `ResourceChanged` and `OperationCompleted` cover URI-backed file/provider changes and copy/move/delete/import/export outcomes. URIs must be absolute; affected URI lists are copied and capped; failure/cancel outcomes require a stable failure code. No file bytes, file descriptors or Android Context are retained. |
+| `event/AndroidEditorLifecycleEvents.kt` | NEW / SOURCE | Android lifecycle event payload, synchronous `LifecycleEventObserver` → shared Flow Event `tryPublish` adapter with explicit admission-result callback, and `subscribeWhileStarted` helper that joins managed subscriptions on stop. Host identity is an opaque ID; Activity/Fragment/View/Context are never retained. |
+| `event/EditorEventHub.kt` | EXISTING / MODIFIED | Adds isolated workspace, opaque file and host scopes; domain topic schema version advances to 2 for the added payload variants. No second event bus is introduced. |
+| `editor-runtime/build.gradle.kts` | EXISTING / MODIFIED | Adds the catalogued `androidx.lifecycle.runtime.ktx` dependency for lifecycle-aware Android subscription integration. |
 
-The source map remains the current module/path authority. The reference tree is not included as a Gradle dependency and its Android View implementation is not copied wholesale into the Compose renderer.
+Tests:
+- `event/EditorDomainEventContractTest.kt` [NEW / TEST SOURCE]: immutable/sorted text ranges, overlap rejection, URI validation, file-operation failure contracts and Android host lifecycle payload.
+- Existing `event/EditorEventHubTest.kt` remains the core publisher/subscriber scope and lifecycle-independent contract suite.
 
+**Integration boundary:** event payloads and Android subscription adapters now exist, but authoritative producers are not yet connected. The next producer work is to publish `EditorTextEvent.TransactionCommitted` only after successful document transaction commit and lock release; connect file-provider/watch events at the document-io/workspace boundary; and register/remove Android lifecycle observers at actual host attachment boundaries. A present event type is not proof of end-to-end event delivery.
 
-#### A6.7 Frame-budgeted row-recording cache — PR #633 pending main
+### 20.2 Renderer increment (inside :editor-core:editor-presentation)
 
-| Path | State | Production responsibility |
+| File | Status | Responsibility / contract |
 |---|---|---|
-| `rendering/EditorFrameBudget.kt` | NEW / SOURCE | Monotonic nanosecond accounting for optional frame work; always admits the first work unit; exposes deferred-work state and requests a continuation frame without forcing a full viewport invalidation. |
-| `rendering/EditorRowCache.kt` | NEW / SOURCE | Compose-backend-neutral recording-handle cache with NEW/PLAIN/CURRENT/STALE_STYLES/STALE_TEXT states, RECORD/RECORD_STYLED/RESTYLE/NONE actions, Long zero-based row identity, farthest-offscreen reuse, edit-row rebasing and a capacity-bounded spare pool with an explicit handle-release callback. |
-| `rendering/EditorDrawScheduler.kt` | MODIFIED / SOURCE | Adds `requestDeferredFrame()`; continuation requests coalesce with pending invalidations and do not set `fullFrameDirty`. |
-| `rendering/EditorFrameBudgetTest.kt` | TEST / SOURCE | First-work guarantee, deadline accounting, reset, saturation, invalid inputs and deferred scheduler coalescing. |
-| `rendering/EditorRowCacheTest.kt` | TEST / SOURCE | State transitions, no-flicker style invalidation, urgent edit redraw, insertion/deletion row movement, offscreen reuse, owner isolation and viewport/capacity bounds. |
+| `rendering/EditorMinimapSampleCache.kt` | NEW / SOURCE | Thread-safe, version-fenced LRU for pre-aggregated minimap samples. Default 2,048 samples; hard bound is configurable up to the existing model cap. Replaces overlapping sample ranges atomically, invalidates changed line ranges, clears on document-version transition and returns immutable model snapshots. It never reads text or scans document lines. |
+| `rendering/EditorMinimapSampleCacheTest.kt` | NEW / TEST SOURCE | Covers version rejection, overlap replacement, bounded eviction, range invalidation and reset semantics. |
 
-Reference provenance: the state/action semantics and row movement strategy are adapted from `docs/Development-Plan/editor/core/editor/src/main/java/x/github/module/editor/render/RowCache.kt`; time-budget behavior is adapted from the adjacent `FrameBudget.kt`. The port intentionally changes 1-based Int rows to zero-based Long rows and keeps recording handles abstract: it has no Android `RenderNode`, View, Canvas, text buffer or snapshot dependency.
+The cache is a renderer-side retention component, not a minimap sampler. Sample generation remains owned by document/layout indexes and must publish bounded `EditorMinimapSample` values; it must not flatten or traverse the full document. Existing `EditorMinimapModel` and `EditorMinimapRenderer` remain the source of sample geometry and Compose drawing.
 
-Integration boundary: these files establish the budget and row-cache production primitives. `EditorSurfaceRenderer` does not yet own a recording backend or a visible-row recording traversal; that is the next renderer integration step. A host must call `EditorFrameBudget.scheduleDeferredFrame` after a frame that deferred optional work and must call `EditorRowCache.endFrame` only after the frame completes.
+- `rendering/EditorFrameWorkBudget.kt` | NEW / SOURCE | Frame-thread-confined nanosecond budget for deferrable renderer work. Guarantees the first unit of frame work makes progress, counts mandatory work, reports deferred work at frame completion and leaves scheduling to the host. Adapted from legacy editor-core FrameBudget semantics without Android Canvas or View dependencies.
+- `rendering/EditorRenderFrameStore.kt` | NEW / SOURCE | One-frame bounded hand-off store per attached editor session. Fences stale asynchronous producers by the frame's DocumentId, active session DocumentId and session generation, rejects document-version regressions and non-increasing frame generations, and releases the retained immutable frame on document switch/detach.
+- `rendering/EditorRenderFramePipeline.kt` | NEW / SOURCE | Coordinates EditorDrawScheduler invalidation consumption, frame-thread budget execution and EditorRenderFrameStore publication. Requires the produced frame generation to equal the consumed invalidation generation; requests another frame when deferrable work remains.
+- TEST SOURCE: `rendering/EditorRenderFramePipelineTest.kt` | verifies initial frame request/publication, deferred-work rescheduling, stale-session rejection, detach and invalidation-generation consistency.
+- TEST SOURCE: `rendering/EditorFrameWorkBudgetTest.kt` | deterministic fake-clock coverage for mandatory/deferred work, first-operation progress, frame reset and exceptional work accounting.
+- TEST SOURCE: `rendering/EditorRenderFrameStoreTest.kt` | session replacement/detach races, stale producer rejection, monotonic document versions and frame-generation fencing.
+
+
+### 20.3 Verification state
+
+- SOURCE: added in this increment.
+- TEST SOURCE: added in this increment.
+- BUILD / UNIT_TEST / ANDROID_INSTRUMENTED / DEVICE / PERF: NOT VERIFIED in this increment.
+- Flow Event Core currently has a separately documented compile blocker on main; editor-domain integration verification must not be marked green until that blocker is repaired and exact-head validation completes.
+
+
+### 20.4 Post-commit document event producer
+
+| File | Status | Responsibility / contract |
+|---|---|---|
+| `event/EditorDocumentEventBinding.kt` | NEW / SOURCE | Attaches to the public `EditorDocument.addChangeListener` contract and publishes `EditorDomainEvent.DocumentChanged` through the shared editor topic. The document contract guarantees post-commit, outside-lock listener delivery. The binding carries only document ID/version/changed ranges, surfaces `DeliveryResult` and callback failures, and has idempotent subscription teardown. |
+| `event/EditorDocumentEventBindingTest.kt` | NEW / TEST SOURCE | Uses the production PieceTree document owner to assert a successful mutation emits the committed version/range and an accepted Flow Event admission. |
+
+This wires the coarse post-commit document-change fact. It does **not** yet publish the richer `EditorTextEvent.TransactionCommitted` because the current `EditResult` contract does not expose transaction ID, byte deltas or the original edit origin. Do not synthesize those values. Failed/conflicted transactions do not reach the document change listener and therefore publish no change event.
+
+
+### 20.5 Invariant hardening
+
+- `EditorDomainEvent.DocumentChanged` now defensively snapshots and sorts changed ranges and rejects overlaps, preventing a mutable producer list from changing an already-published event.
+- `EditorMinimapSampleCache.reset` now rejects document-version regression and rejects two different line extents for one version. Its tests cover both cases.
+
+
+
+### 20.6 Scoped file-event publication gateway
+
+| File | Status | Responsibility / contract |
+|---|---|---|
+| `event/EditorFileEventPublisher.kt` | NEW / SOURCE | Routes authoritative `EditorFileEvent` facts through the existing `EditorEventHub` to either a workspace scope or one opaque file scope. Exposes suspending backpressure-aware and non-blocking `tryPublish` entry points and returns the original `DeliveryResult`; it does not observe filesystems or synthesize events from UI requests. |
+| `event/EditorFileEventPublicationTest.kt` | UPDATED / TEST SOURCE | Exercises workspace-scoped resource and operation publication through the new gateway, including both `tryPublish` and suspending publish paths. |
+
+The storage provider, workspace watcher or completed file-operation owner remains responsible for constructing the event only after the real outcome is known. Workspace and file subscriptions are deliberately isolated; a caller must choose the scope that owns the authoritative event. No file bytes, descriptors, Android Context or raw URI-derived scope token are retained.
+
+### 20.7 Renderer retry after frame-build failure
+
+- `rendering/EditorRenderFramePipeline.kt` | UPDATED / SOURCE | If a frame builder throws after the scheduler has consumed its invalidation, the pipeline re-arms one invalidation for the still-current session before propagating the original failure. If retry scheduling also fails, that failure is attached as suppressed; a replaced/detached session is never re-armed.
+- `rendering/EditorRenderFramePipelineTest.kt` | UPDATED / TEST SOURCE | Verifies the failed frame is not published, the dirty work is re-requested with a newer generation, the subsequent frame publishes successfully, and no duplicate pending work remains.
+
+The pipeline intentionally does not spin when a builder returns `null` without reporting deferred work: a producer that is temporarily unable to assemble a frame must wait for a concrete later invalidation/readiness signal.
+
+
+### 20.8 Suspendable snapshot-to-frame preparation
+
+| File | Status | Responsibility / contract |
+|---|---|---|
+| `rendering/EditorRenderFramePipeline.kt` | UPDATED / SOURCE | Adds `prepareNextFrame`, a suspendable preparation path separate from the frame-thread-confined synchronous budget path. It consumes one invalidation, accepts suspendable bounded preparation, validates generation, publishes through the existing session/version-fenced store and re-arms the same current session after failures. |
+| `rendering/EditorRenderFramePreparer.kt` | NEW / SOURCE | Connects `EditorDocument`, `EditorLayoutEngine`, `EditorDrawFrameAssembler` and `EditorRenderFramePipeline`. It acquires one immutable document snapshot, computes layout and visible glyph payload against that same version, closes the snapshot lease in `finally`, and discards/re-invalidates if a document commit races frame assembly. |
+| `rendering/EditorRenderFramePipelineTest.kt` | UPDATED / TEST SOURCE | Covers suspended asynchronous preparation, no premature frame publication, successful generation-matched publication and retry after a suspendable preparation failure. |
+| `rendering/EditorRenderFramePreparerTest.kt` | NEW / TEST SOURCE | Verifies snapshot lease closure after frame assembly and stale-candidate discard/re-invalidation when the live document commits during layout. |
+
+This separates expensive suspendable document/layout work from the Compose `DrawScope` callback. The draw callback must read the already-published immutable frame and paint it through `EditorSurfaceRenderer`; it must not acquire snapshots, read document text or run layout. The preparer intentionally does not own a CoroutineScope, host lifecycle, document or layout engine lifetime. The caller controls cancellation and invokes it from its renderer preparation scope. A null result does not spin; producers must issue a later readiness/invalidation signal. Exact-head BUILD / UNIT_TEST remains pending.
+
+
+### 20.9 Compose immutable-frame paint boundary
+
+| File | Status | Responsibility / contract |
+|---|---|---|
+| `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorRenderSurface.kt` | NEW / SOURCE | Terminal Compose paint component. Consumes the host's latest immutable `EditorDrawFrame` and invokes `EditorSurfaceRenderer` through `Modifier.drawBehind`. Does not read document data, perform layout, collect events, launch coroutines or schedule frames. Renderer and TextMeasurer are retained at the composable surface lifetime. |
+| `editor-core/editor-presentation/src/androidTest/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorRenderSurfaceComposeTest.kt` | NEW / INSTRUMENTATION SOURCE | Verifies actual Compose background painting, recomposition to a newer immutable frame and clearing when the host supplies a null frame. Execution remains pending. |
+
+The host owns session lifecycle, input/scroll/IME and accessibility semantics. The surface remains a paint-only boundary and does not poll the store.
+
+### 20.10 Push-based frame publication observation
+
+| File | Status | Responsibility / contract |
+|---|---|---|
+| `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorRenderFrameStore.kt` | UPDATED / SOURCE | Adds revisioned `Snapshot` state and atomic observe-registration/initial-snapshot capture. Attach, publish and detach notify observers outside the store lock. Per-observer delivery is serialized and revision-fenced; stale sessions explicitly receive `isCurrentSession=false` and `frame=null`. Closing an observation is idempotent. |
+| `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorRenderFramePipeline.kt` | UPDATED / SOURCE | Exposes store state snapshots and push-based observation without exposing store internals or adding a second frame owner. |
+| `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorRenderFrameState.kt` | NEW / SOURCE | `rememberEditorRenderFrameState` bridges pipeline notifications to Compose `State`, subscribes with `DisposableEffect`, rejects older revisions and closes the subscription on composition disposal/session replacement. It retains no Activity, Fragment, View or Context. |
+| `editor-core/editor-presentation/src/test/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorRenderFrameStoreTest.kt` | UPDATED / TEST SOURCE | Covers atomic initial state, publication notifications, replacement/detach invalidation, idempotent close, observer removal and monotonically increasing delivered revisions. |
+| `editor-core/editor-presentation/src/androidTest/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorRenderSurfaceComposeTest.kt` | UPDATED / INSTRUMENTATION SOURCE | Exercises end-to-end pipeline publication → Compose-observable frame state → paint, a second frame update, and transparent clearing after session detach. |
+
+The observer is a latest-state subscription, not a durable event stream: under contention intermediate frame states may be coalesced, but revisions never move backwards and a publication cannot be missed between registration and initial-state capture. Notifications run on the thread performing the store mutation; callbacks must remain short and must not perform layout or drawing. The Compose adapter writes only Compose state and the render surface remains the sole paint consumer. JVM/Android instrumentation execution remains subject to exact-head CI; source presence is not a passing test claim.
+
+
+### 20.11 Version-aware viewport layout invalidation
+
+| File | Status | Responsibility / contract |
+|---|---|---|
+| `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/layout/EditorViewportLayoutCoordinator.kt` | NEW / SOURCE | Owns one immutable visible `EditorLayoutSnapshot` and its document-version fence. Integrates `LayoutInvalidationPlanner` with committed `EditResult` receipts. Reuses geometry only for contiguous changes strictly after the half-open visible range, rebinding the immutable layout to the new document version. Visible changes, unknown/missed commit versions and viewport-constraint changes discard cached geometry. Older asynchronous layouts cannot replace newer state. |
+| `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorDocumentRenderBinding.kt` | UPDATED / SOURCE | Optionally forwards accepted committed receipts to `EditorViewportLayoutCoordinator` and emits its decision to the host callback while preserving the existing session invalidation path. Registration-race buffering now retains a complete highest-version receipt, allowing missing version links to fail closed instead of silently reusing geometry. |
+| `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorRenderFramePreparer.kt` | UPDATED / PR SOURCE | Accepts an optional version-rebound layout snapshot and reports successfully prepared layout geometry through a host callback. It also obtains an optional `DecorationStoreSnapshot` through a `(DocumentId, DocumentVersion)` provider and passes that exact-version snapshot into `EditorDrawFrameAssembler`; stale document commits still discard/re-invalidate the candidate. |
+| `editor-core/editor-presentation/src/test/kotlin/com/zerostudio/idea/editor/presentation/layout/EditorViewportLayoutCoordinatorTest.kt` | NEW / TEST SOURCE | Covers post-viewport reuse, visible-change invalidation, missed-version fail-closed behavior, duplicate/regressing receipts, constraint invalidation and stale asynchronous layout rejection. |
+| `editor-core/editor-presentation/src/test/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorDocumentRenderBindingTest.kt` | UPDATED / TEST SOURCE | Verifies committed document changes are forwarded into viewport planning, a retained frame behind the baseline is invalidated when binding starts after an unobserved commit, and reusable-layout decisions are delivered without bypassing frame invalidation. |
+| `editor-core/editor-presentation/src/test/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorRenderFramePreparerTest.kt` | UPDATED / TEST SOURCE | Verifies a proven version-rebound layout is reused without invoking the layout engine again, while frame text is still assembled from the current document snapshot and its lease is closed. |
+| `editor-core/editor-presentation/src/test/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorRenderFramePreparerTest.kt` | PR TEST SOURCE | Also verifies the current document/version is supplied to the decoration snapshot provider and the resulting decoration geometry is published in the immutable frame. |
+
+The coordinator is a bounded geometry owner, not a document-text cache or scheduler. The host must install a layout only after successful preparation and pass `Decision.reusableLayout` back to the preparer for the matching visible range. The binding callback runs on the document listener thread and must remain non-blocking. A version gap always forces a full visible-layout rebuild; no missing edit range is inferred.
+
+### 20.12 Compose render-session attachment lifecycle
+
+| File | Status | Responsibility / contract |
+|---|---|---|
+| `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorRenderSessionEffect.kt` | NEW / SOURCE | `EditorRenderSessionEffect` binds one `EditorRenderSession` to the keyed Compose host effect lifecycle. It attaches on effect entry, detaches the exact session token on disposal/document or pipeline key change, and emits nullable session changes through a lightweight callback. It does not own frame preparation, observation, coroutine scope, document state, or Android host objects. |
+
+Host integration guidance: use this effect for session attachment, `rememberEditorRenderFrameState` for push observation, `EditorRenderFramePreparer` from a caller-owned preparation coroutine, and `EditorRenderSurface` for terminal paint. These boundaries intentionally remain separate; source integration does not claim end-to-end host/device verification.
+
+
+### 20.13 Compose frame-clock request bridge
+- NEW SOURCE: `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorComposeFrameClockEffect.kt` — `EditorComposeFrameRequestQueue` is a single-consumer conflated queue that safely accepts positive frame generations from any producer thread; `EditorComposeFrameClockEffect` dispatches the latest pending generation at Compose `withFrameNanos` boundary. The consumer loop handles disposal and callback exceptions, propagates coroutine cancellation, and bounds queued requests to one. It deliberately does not own document reads, layout, session attachment or painting; callback is frame-thread bounded or must hand preparation to a caller-owned coroutine.
+- INSTRUMENTATION SOURCE: `editor-core/editor-presentation/src/androidTest/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorComposeFrameClockEffectTest.kt` — covers frame-boundary dispatch, conflation/close behavior and recovery after callback failure. Instrumentation execution remains pending.
+- Integration contract: construct the pipeline with `queue::requestFrame`, keep the queue alive for the attached Compose surface, and consume frame ticks via this effect. On composition disposal the queue closes; a later independently attached host must use a fresh queue.
+- Verification status: source/tests added, but no exact-head CI/device execution is claimed.
+
+
+#### A6.5 Folding edit rebasing and user-state reconciliation — PR #634 continuation
+
+Production source added on the persistent renderer branch:
+
+- `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/folding/FoldingEditRebaser.kt` — `FoldingEditDelta` and `FoldingEditBatch` represent exact simultaneous old/new UTF-8 byte-range mappings bound to one document/version transition. Batch validation enforces strictly ordered, non-overlapping ranges and verifies each new range start against the cumulative prior byte delta. The rebaser shifts untouched folds after edits, preserves folds before edits, drops folds touched by edits, recomputes nearest parent IDs, and rejects stale snapshots. A range-scoped provider snapshot is rejected if an edit intersects its computation scope; no partial-completeness claim is carried across a touched scope.
+- `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/folding/FoldingStateReconciler.kt` — reconciles user-owned collapsed IDs independently from provider-owned ranges. Complete document snapshots prune removed IDs; same-version partial refreshes prune only IDs previously intersecting the refreshed scope; newer partial snapshots preserve prior IDs unless an exact edit rebase has already supplied a trustworthy coordinate mapping. Newly discovered `collapsedByDefault` regions are applied once and do not override a prior explicit expansion.
+
+JVM test source:
+- `FoldingEditRebaserTest.kt` — multi-edit cumulative mapping, nested parent recomputation, touched-fold invalidation, insertion affinity at both half-open boundaries, range-scope invalidation, Long offsets, stale versions and malformed edit maps.
+- `FoldingStateReconcilerTest.kt` — full-snapshot pruning, same-version scoped pruning, newer partial conservatism, one-time default collapse and document/version fencing.
+
+Reference adaptation: the legacy `FoldingModel.onTextChanged` rule (move folds after an edit, preserve folds before it, open folds touched by the edit) is retained, but the new implementation uses exact canonical UTF-8 Long byte ranges and immutable versioned snapshots rather than 1-based line/Int offsets or mutable main-thread state.
+
+Next A6 folding owners remain `FoldingVisibilityIndex`, command/state controller and persistence adapter. This increment does not claim those integrations are complete.
+
+Status: 2 production SOURCE files and 2 JVM TEST SOURCE files added. BUILD / UNIT_TEST / Android instrumentation / DEVICE / PERF require exact-head evidence and are not inferred from source presence.
+
+
+#### A6.6 Folding visibility, commands and durable state — PR #634 continuation
+
+Production sources added under `:editor-core:editor-presentation`:
+
+- `folding/FoldingVisibilityIndex.kt` — converts collapsed UTF-8 fold ranges to logical hidden-line intervals through an injected exact-snapshot `FoldingLineResolver`; merges nested/adjacent hidden intervals; maps viewport unfolded visual rows to folded visible rows and back with binary-search run tables; retains the fold-start logical line, all of its wrapped fragments and a placeholder anchor on its final visible fragment. It rejects document/state/layout version mismatches and does not read text or mutate the layout.
+- `folding/FoldingCommandController.kt` — thread-safe owner for one active immutable provider snapshot and user state; implements fold/unfold/toggle, recursive fold/unfold, fold-all/unfold-all and reveal-at-byte-offset. Commands update a monotonic generation only when state changes. Provider refresh uses the reconciler and rejects document/version regression.
+- `folding/FoldingStateCodec.kt` — deterministic schema-versioned binary persistence record. Stores known region IDs separately from collapsed IDs to preserve explicit expansion across sessions; enforces byte/count budgets, strict UTF-8, unique IDs, collapsed-subset invariants, no trailing bytes and CRC32 integrity.
+- `folding/FoldingPersistenceAdapter.kt` — storage-port adapter with serialized suspend I/O, atomic-store contract, complete-vs-range snapshot reconciliation, one-time defaults for newly discovered IDs, corruption reporting without destructive deletion, and full/partial save behavior.
+
+JVM tests:
+- `FoldingVisibilityIndexTest.kt` — wrapped start lines, nested/adjacent collapse union, placeholder suppression under a collapsed ancestor, bidirectional row mapping, half-open end-line semantics and stale version rejection.
+- `FoldingCommandControllerTest.kt` — command generation, recursive commands, all-fold operations, reveal semantics and provider version fencing.
+- `FoldingStateCodecTest.kt` — deterministic Unicode round-trip, checksum corruption, malformed/oversized records, duplicate and subset rejection.
+- `FoldingPersistenceAdapterTest.kt` — missing/corrupt records, full-snapshot pruning, explicit expansion preservation and partial-snapshot ID retention.
+
+Reference adaptation: `docs/Development-Plan/editor/core/editor/src/main/java/x/github/module/editor/structure/FoldingModel.kt` supplies user-state separation and reveal/edit behavior; `.../layout/FoldedLayout.kt` supplies hidden-row run mapping and placeholder-row affinity. The implementation uses canonical UTF-8 Long byte ranges, zero-based Long logical lines, immutable versioned snapshots and Compose `VisualLineIndex`; it does not import legacy View, Canvas or mutable line-based storage.
+
+The `FoldingStateReconciler` invariant was corrected: a newer partial snapshot may carry forward collapsed IDs outside the previous provider snapshot's computed range, so those retained user-state IDs are no longer incorrectly rejected on the next reconciliation.
+
+Status: 4 production Kotlin files and 4 JVM test files added; one existing production reconciler corrected; presentation module declares its coroutine Mutex dependency explicitly. Placeholder painting/interaction wiring into draw-frame, gutter, selection and accessibility surfaces remains a separate integration task. Exact-head BUILD / UNIT_TEST / Android instrumentation / DEVICE / PERF are not inferred from source presence.
+
+
+A6.6 follow-up invariants: a viewport wholly inside a collapsed body has zero visible rows and hidden-row-to-visible mapping returns null when no preceding row exists; no synthetic row index is invented. Partial provider snapshots may omit previously collapsed out-of-scope IDs: visibility mapping ignores those IDs for the current viewport while retaining them in user state, and `foldAll` adds current regions without discarding retained out-of-scope collapse choices. Persistence encoding preflights the aggregate encoded byte budget before allocating the record body.
+
+
+The byte-offset-to-logical-position resolver is itself fenced by DocumentId and DocumentVersion. A layout cannot be combined with a coordinate resolver sampled from another document revision.
+
+
+## A6 viewport state/anchor production increment (PR #634 continuation)
+
+Implemented under the authoritative consolidated module `:editor-core:editor-presentation` (package `com.zerostudio.idea.editor.presentation.viewport`):
+- `ScrollAnchor.kt` [SOURCE]: revision-bound canonical UTF-8 byte bookmark with viewport-relative Y and BiDi hit-test affinity.
+- `ScrollAnchorResolver.kt` [SOURCE]: resolves only when the host-supplied DocumentId and layout DocumentVersion both match; layout API currently lacks DocumentId, so identity is not inferred.
+- `VisibleRangeCalculator.kt` [SOURCE]: intersects measured visual rows with viewport bounds and returns a half-open document byte range plus visual-row interval; empty intersection remains explicit.
+- `ViewportStateRestorer.kt` [SOURCE]: restores scroll and row bounds with clamp against current viewport snapshot; preserves horizontal/vertical coordinates.
+- `ViewportScrollStateController.kt` [SOURCE]: synchronized immutable state snapshots, delta scrolling with origin clamp, update and reset.
+- TEST SOURCE: `VisibleRangeCalculatorTest.kt`, `ViewportScrollStateControllerTest.kt`, `ScrollAnchorResolverTest.kt`.
+
+Status: SOURCE and TEST SOURCE committed on the persistent PR branch. Exact-head Gradle/CI validation is required before BUILD/UNIT_TEST status can be raised. This slice does not yet claim viewport integration with Compose host scroll callbacks or per-document persistence.
+
+
+## A6 viewport scroll/layout coordination increment (PR #634 continuation)
+
+Implemented in the existing `:editor-core:editor-presentation` owner; no duplicate API viewport model or new Gradle module was introduced:
+
+- `viewport/ViewportScrollBounds.kt` [SOURCE] derives finite horizontal/vertical maximum offsets from measured content and viewport dimensions; smaller-than-viewport content has zero scroll range.
+- `viewport/ViewportScrollController.kt` [SOURCE] applies absolute/relative scroll requests against replaceable measured bounds and clamps existing offsets immediately after resize/content shrink.
+- `viewport/ViewportPrefetchPlanner.kt` [SOURCE] turns signed scroll velocity plus a caller-measured byte-per-viewport estimate into one direction-aware UTF-8 byte range; velocity amplification and requested bytes are independently capped, and document boundaries are respected.
+- `viewport/ViewportAnchorCapture.kt` [SOURCE] captures the visual row intersecting the viewport top into a document/version-bound canonical byte anchor using actual measured row geometry.
+- `viewport/ViewportLayoutCoordinator.kt` [SOURCE] connects `LayoutInvalidationPlanner` to `EditorLayoutEngine`: it rejects cross-document geometry reuse, reuses geometry only for proven after-viewport changes, measures the invalidated range otherwise, clamps ranges to snapshot byte length and rejects stale engine output. It does not own or close the caller's snapshot.
+
+JVM TEST SOURCE:
+- `ViewportScrollBoundsTest.kt`: content/viewport extents, zero-scroll content and axis clamps.
+- `ViewportScrollControllerTest.kt`: absolute/relative bounds, immediate clamp after content shrink.
+- `ViewportPrefetchPlannerTest.kt`: direction, velocity amplification, byte budget and document edges.
+- `ViewportAnchorCaptureTest.kt`: measured row anchor, document revision metadata and empty layout.
+- `ViewportLayoutCoordinatorTest.kt`: same-document after-viewport reuse, foreign-document rejection and post-commit invalidation layout.
+
+Status: 5 production Kotlin files + 5 JVM test files committed. These are SOURCE / TEST SOURCE only until exact-head Gradle jobs execute successfully. Compose host callback integration, request cancellation/frame-generation publication, per-document durable viewport state and device/performance acceptance remain open; this increment does not mark them WIRED.
+
+
+Viewport restoration correction (same PR): `ViewportStateRestorer` no longer clamps a document-global visual-row index to `layout.visualLines.lastIndex`. The layout snapshot is a bounded viewport window and cannot establish the document-global final row. Restore now preserves saved row indices unless the caller supplies an authoritative `maxVisualLineIndex` from a document-wide visual-line index. Added `ViewportStateRestorerTest.kt` for large global row preservation, explicit maximum clamping and invalid maximum rejection.
+
+
+## A6 decoration data/query/invalidation increment (PR #634 continuation)
+
+Implemented the decoration data pipeline in the existing `:editor-core:editor-presentation` module; public `EditorDecoration` / `DecorationKind` contracts remain owned by `:editor-core:editor-api`:
+
+- `decoration/DecorationBatch.kt` [SOURCE] binds provider output to DocumentId, DocumentVersion, source identity/priority and optional non-empty partial-computation range. Input lists are immutable and batch IDs/version/scope are validated.
+- `decoration/DecorationStore.kt` [SOURCE] owns complete provider snapshots or independently replaceable partial range shards, rejects stale versions and mixed complete/partial source modes, enforces source/batch/decoration budgets, and exposes immutable snapshots with a monotonic store generation. Failed budget/scope updates do not mutate the current revision.
+- `decoration/DecorationRangeTransformer.kt` [SOURCE] validates exact old/new UTF-8 Long edit mappings, rebases untouched decoration ranges through cumulative insert/delete deltas, drops touched decorations and invalidates partial shards whose computation scope intersects an edit.
+- `decoration/DecorationMerger.kt` [SOURCE] deduplicates source-scoped identities and applies deterministic decoration/provider priority and stable ordering.
+- `decoration/VisibleDecorationQuery.kt` [SOURCE] builds a reusable version-filtered interval index with prefix maximum end offsets; viewport queries use binary search, half-open overlap semantics and result limits.
+- `decoration/DecorationInvalidationCoordinator.kt` [SOURCE] advances stored batches after committed edits. It uses both document version and store generation as an optimistic fence, preventing an in-flight rebase from overwriting a concurrent same-version provider update.
+
+JVM TEST SOURCE:
+- `DecorationStoreTest.kt`: complete-source replacement, partial shards, scope-mode conflicts, stale versions and atomic budget failure.
+- `DecorationRangeTransformerTest.kt`: insert/delete delta rebasing, touched-range removal, partial-scope invalidation and foreign revision rejection.
+- `DecorationMergerTest.kt`: source-scoped deduplication and deterministic priority.
+- `VisibleDecorationQueryTest.kt`: long-range overlap, stale-version filtering, half-open boundaries and result limits.
+- `DecorationInvalidationCoordinatorTest.kt`: revision advance, stale event rejection, partial shard invalidation and same-version concurrent-update fencing.
+
+Status: 6 production Kotlin files + 5 JVM test files committed. SOURCE / TEST SOURCE only. Remaining integration is to feed these immutable query results into draw-frame assembly and renderer overlays, and to connect diagnostics/search/diff/LSP providers. BUILD / UNIT_TEST / INSTRUMENTED / DEVICE / PERF remain separate gates.
+
+
+Decoration pipeline hardening (same PR): the store now exposes a monotonic per-document generation in every snapshot. The invalidation coordinator supplies both expected document version and expected store generation to the atomic advance, so same-version provider writes cannot be lost to a concurrent rebase. Partial shards from one provider may not overlap; empty scopes and ambiguous multiple insertions at one old byte offset are rejected. Signed cumulative deltas now explicitly support deletions as well as insertions, with overflow and negative resulting offsets rejected.
+
+
+Viewport layout reuse correction (same PR): `ViewportLayoutCoordinator` now requires the exact requested byte window to equal the prior layout's `visibleRange` before considering geometry reuse. A moved viewport always performs a fresh layout for its requested range, even when the document edits themselves occurred after the old viewport. Added a regression test for this case.
+
+
+## A7 document-paging long-offset cache increment (PR #634 continuation)
+
+Implemented a revision-bound page metadata and residency/cache layer in the authoritative consolidated module `:editor-core:document-paging`:
+
+- `DocumentPageDescriptor.kt` [PR SOURCE]: immutable page identity using DocumentId, DocumentVersion, dense Long page index and canonical UTF-8 byte range; optional logical-line boundary metadata is validated.
+- `DocumentPageIndex.kt` [PR SOURCE]: immutable complete byte-extent index; validates dense order, contiguous/non-overlapping ranges, exact document coverage, document/version identity and page-count budget. Long byte-offset lookup uses binary search; range lookup is half-open and result-bounded. It intentionally receives already boundary-safe descriptors from a page producer rather than pretending arbitrary byte cuts are UTF-8/CRLF safe.
+- `PageCacheBudget.kt` [PR SOURCE]: overflow-safe byte admission check.
+- `PageEvictionPolicy.kt` [PR SOURCE]: metadata-only eviction contract and deterministic LRU policy that excludes pinned entries.
+- `DocumentPageLease.kt` [PR SOURCE]: resident page payload model with explicit resident-byte accounting and idempotent thread-safe lease close.
+- `DocumentPageCache.kt` [PR SOURCE]: synchronized revision-bound cache, pin-aware replacement/invalidation, LRU eviction, exact byte budget and cache statistics. Document/version switch is rejected while leases are active rather than silently releasing pinned page references.
+
+JVM TEST SOURCE:
+- `DocumentPageIndexTest.kt`: Long (>Int) offsets, page half-open boundary lookup, bounded range queries, invalid gap/extent/version, empty document.
+- `PageCacheBudgetTest.kt`: exact budget edge and overflow-safe arithmetic.
+- `PageEvictionPolicyTest.kt`: LRU deterministic tie break and pinned exclusion.
+- `DocumentPageCacheTest.kt`: document/version fencing, budget eviction, lease pin, revision switch, invalidate and replacement accounting.
+- `DocumentPageLeaseTest.kt`: idempotent release and page lease identity.
+
+This increment does not yet replace or migrate `PieceTreePageCache.kt` or `PieceTreeDocumentFragmentServer.kt`; those legacy adapters remain the currently used paths until a source-reader/lease adapter and migration tests are implemented. SOURCE / TEST SOURCE only; BUILD, UNIT_TEST, integration, stress, device and performance gates are not claimed.
+
+
+### A7 paging reader and boundary alignment follow-up — 2026-12-14 (PR #634 continuation)
+
+- `PageBoundaryResolver.kt` [PR SOURCE]: resolves requested byte windows against an explicitly supplied contiguous byte window, avoiding UTF-8 continuation-byte cuts and CRLF splits. It does not claim to infer a safe boundary outside supplied overlap bytes.
+- `DocumentFragmentReader.kt` [PR SOURCE]: reads an exact page descriptor through the immutable revision-bound `DocumentSnapshot.readBounded` API, verifies document/version/range/completeness and creates a resident payload with UTF-16 heap-byte accounting. Snapshot lifecycle remains caller-owned.
+- `PageBoundaryResolverTest.kt` and `DocumentFragmentReaderTest.kt` [PR TEST SOURCE]: cover scalar and CRLF endpoints, invalid windows, exact bounded read, stale revisions and incomplete chunk rejection.
+- `DocumentPageCache.kt` [PR SOURCE hardening]: admission now updates projected resident bytes after each eviction; previously a static projection could over-evict and reject an otherwise admissible insert/replacement. Cache tests include LRU fit and replacement accounting; the test's touch lease is closed.
+
+Status: 2 new production files + 2 new JVM tests and 2 modified cache sources/tests. This is source-level work only; no Gradle build/test evidence is asserted. The page producer's safe-boundary construction, prefetch scheduling/deduplication, and consolidation with legacy PieceTree caches remain open map items.
+
+
+### A7 prefetch coordination increment — 2026-12-14 (PR #634)
+
+- `PagePrefetchDemand.kt` [PR SOURCE]: immutable document/version/generation keyed demand; validates bounded unique page indices and explicit directional priority order.
+- `PagePrefetchPolicy.kt` [PR SOURCE]: derives a bounded page window from the visible anchor, scroll direction and page-count extent; handles edges and neutral alternating priority.
+- `PagePrefetchScheduler.kt` [PR SOURCE]: coroutine-based bounded concurrent page load coordinator using a Semaphore and in-flight CompletableDeferred sharing keyed by DocumentId/version/generation/page. Generation demand can be cancelled; close prevents further admission.
+- `PagePrefetchDemandTest.kt`, `PagePrefetchPolicyTest.kt`, `PagePrefetchSchedulerTest.kt` [PR TEST SOURCE]: validate request ordering/budget, edge clamps and concurrency cap.
+
+Status: 3 production sources + 3 JVM test sources added. Prefetch is not yet wired to viewport demand, page cache admission or the PDE state machine; no build/test execution evidence is claimed. Remaining issues include byte-reservation accounting, cancellation/refcount stress, generation-wide cancellation of unshared flights, starvation policy, diagnostics and legacy cache consolidation.
+
+
+### A7 bounded long-line and cross-page continuation primitives — 2026-12-14 (PR #634 continuation)
+
+- `LongLineWindowPlanner.kt` [PR SOURCE]: plans a bounded UTF-8 byte window around a target byte offset for a logical line whose extent may exceed a page. It uses Long offsets and checked extent arithmetic, handles caret-at-line-end and empty lines, and does not materialize line text. Window edges are explicitly not declared UTF-8/CRLF-safe; callers must pass through `PageBoundaryResolver` with actual overlap bytes before decode.
+- `CrossPageCarryState.kt` [PR SOURCE]: carries a bounded incomplete UTF-8 scalar prefix (0–3 bytes), pending CR state, and caller-bounded opaque parser/token continuation payloads. It rejects invalid, complete, overlong, surrogate and out-of-range UTF-8 prefixes; continuation payload bounds are validated at construction. A defensive next-page copy prevents array alias mutation.
+- `LongLineWindowPlannerTest.kt` and `CrossPageCarryStateTest.kt` [PR TEST SOURCE]: cover window center/edge behavior, empty lines, Long offsets, extent overflow, UTF-8 prefix classes, continuation limits and invalid prefixes.
+
+Status: 2 production files + 2 JVM test sources. This increment is not wired to a line reader, tokenizer/parser carry producer, or paged editor viewport. Tests are source-present only; exact-head BUILD / UNIT_TEST / integration / device / PERF remain unverified. The comprehensive development plan now records the boundary and next wiring tasks.
+
+
+### A7 neutral-direction prefetch Long-boundary hardening — 2026-12-14 (PR #634)
+
+- `PagePrefetchPolicy.kt` [PR SOURCE MODIFIED]: neutral-direction planning now computes remaining left/right distances before offset addition, avoiding signed Long overflow near the maximum page extent; initial list capacity is capped to avoid allocating the entire configured demand budget eagerly.
+- `PagePrefetchPolicyTest.kt` [PR TEST SOURCE MODIFIED]: added a near-`Long.MAX_VALUE` regression case for alternating neutral-direction prefetch.
+
+SOURCE / TEST SOURCE only; no exact-head build/test run is returned yet.
+
+
+### A7 cancellation-safe page request deduplication and viewport demand ownership — PR #634 continuation
+
+Production sources added under the existing `:editor-core:document-paging` module:
+
+- `src/main/kotlin/com/zerostudio/idea/editor/document/paging/PageRequestKey.kt` [PR SOURCE]: immutable page-content identity using DocumentId, DocumentVersion and Long page index. Generation is excluded so identical committed page reads can be shared by overlapping viewport generations.
+- `src/main/kotlin/com/zerostudio/idea/editor/document/paging/PagePrefetchDemandKey.kt` [PR SOURCE]: demand ownership identity using DocumentId, DocumentVersion and generation; prevents cross-document/version generation collisions.
+- `src/main/kotlin/com/zerostudio/idea/editor/document/paging/PageRequestDeduplicator.kt` [PR SOURCE]: reference-counted in-flight request registry; one waiter cancellation does not cancel other waiters; final waiter cancellation cancels the loader; failures are removed for retry; close synchronously cancels all flights without closing the caller scope.
+- `src/main/kotlin/com/zerostudio/idea/editor/document/paging/PagePrefetchScheduler.kt` [PR SOURCE MODIFIED]: delegates in-flight deduplication to PageRequestDeduplicator; retains semaphore concurrency bound; cancellation is scoped by document/version/generation; loader failures reach the caller; close is synchronous.
+- `src/main/kotlin/com/zerostudio/idea/editor/document/paging/PagePrefetchSchedulerStatistics.kt` [PR SOURCE]: immutable demand/flight/waiter/closed diagnostics.
+
+JVM test sources added:
+
+- `PageRequestKeyTest.kt`: page identity and invalid negative page index.
+- `PagePrefetchDemandKeyTest.kt`: demand identity and invalid generation.
+- `PageRequestDeduplicatorTest.kt`: shared loads, waiter reference accounting, cancellation, close, failure cleanup and retry.
+- `PagePrefetchSchedulerTest.kt`: concurrent-load bound and same-page sharing across viewport generations.
+- `PagePrefetchSchedulerCancellationTest.kt`: final-waiter cancellation and synchronous close behavior.
+- `PagePrefetchSchedulerFailureTest.kt`: failure propagation and retry after a failed page read.
+
+Total increment: 5 production Kotlin files (4 new + 1 modified) and 6 JVM test files. SOURCE / TEST SOURCE only; exact-head BUILD / UNIT_TEST, PDE lifecycle wiring, cache reservation, DEVICE and PERF remain unverified.
+
+
+A7 cancellation ownership correction (same PR #634): `PagePrefetchScheduler.prefetch` now passes the full `PageRequestKey` to the loader. The loader contract requires acquiring/releasing its own version-bound snapshot lease, so a shared read cannot depend on a snapshot lease owned by an older viewport demand. Added exact `cancelGeneration(DocumentId, DocumentVersion, generation)`; the generation-only method remains deprecated for compatibility. `PagePrefetchSchedulerCancellationTest` covers same-generation isolation across different documents.
+
+
+## A7 viewport prefetch/cache integration — PR #634 continuation (2026-12-14)
+
+Added production paths under `:editor-core:document-paging`:
+
+- `src/main/kotlin/com/zerostudio/idea/editor/document/paging/PagePrefetchDemandFactory.kt` [PR SOURCE]: derives immutable demand from page index revision, anchor, direction and generation; validates anchor extent; normalizes neutral-direction priority order.
+- `src/main/kotlin/com/zerostudio/idea/editor/document/paging/PagePrefetchCacheCoordinator.kt` [PR SOURCE]: bridges demand scheduler → cache hit/admission → exact page descriptor → bounded snapshot reader. Each page load owns a closeable snapshot lease and closes it even on cancellation, read failure or admission failure. Revision fences and admission outcomes are surfaced.
+- `src/test/kotlin/com/zerostudio/idea/editor/document/paging/PagePrefetchDemandFactoryTest.kt` [PR TEST SOURCE]: forward/backward order, neutral-order contract, empty extent and invalid anchor.
+- `src/test/kotlin/com/zerostudio/idea/editor/document/paging/PagePrefetchCacheCoordinatorContractTest.kt` [PR TEST SOURCE]: cache binds to the exact index revision and rejects a nonpositive read budget.
+
+Current status: SOURCE / TEST SOURCE only. Compose viewport and PDE lifecycle callbacks are not wired yet. Legacy cache/fragment-server consolidation remains pending; this bridge does not declare the new cache the sole authority. Exact-head BUILD / UNIT_TEST / INSTRUMENTED / DEVICE / PERF are unverified.
+
+
+### A7 viewport demand replacement and in-flight byte budget — PR #634 continuation
+
+Under `:editor-core:document-paging`:
+
+- `src/main/kotlin/com/zerostudio/idea/editor/document/paging/PageLoadReservation.kt` [PR SOURCE] — idempotent reservation for transient page-load decoded heap.
+- `src/main/kotlin/com/zerostudio/idea/editor/document/paging/PageLoadByteBudget.kt` [PR SOURCE] — FIFO weighted in-flight memory admission, cancellation-safe queued reservations, terminal close and immutable statistics.
+- `src/main/kotlin/com/zerostudio/idea/editor/document/paging/ViewportPageDemandAdapter.kt` [PR SOURCE] — measured viewport byte range to revision-bound prefetch demand; excludes every visible page and handles EOF/empty documents.
+- `src/main/kotlin/com/zerostudio/idea/editor/document/paging/PagePrefetchDemandController.kt` [PR SOURCE] — per-session latest-demand ownership and monotonic generation replacement.
+- `src/main/kotlin/com/zerostudio/idea/editor/document/paging/PagePrefetchCacheCoordinator.kt` [PR SOURCE MODIFIED] — reserves a conservative 2× UTF-8 extent for decoded UTF-16 heap before snapshot acquisition/read; releases reservation on success, cancellation and failure; exposes reservation diagnostics.
+
+JVM TEST SOURCE:
+- `PageLoadByteBudgetTest.kt`
+- `ViewportPageDemandAdapterTest.kt`
+- `PagePrefetchDemandControllerTest.kt`
+
+Status: SOURCE / TEST SOURCE only. Real Compose viewport callbacks and full PDE session orchestration remain not WIRED. Legacy fragment-server/page-cache consolidation remains pending. Exact-head BUILD / UNIT_TEST / INTEGRATION / DEVICE / PERF are not inferred.
+
+
+Bounded-admission hardening: `PageLoadByteBudget` has a configurable hard queue cap (default 1,024); `PagePrefetchPolicy.MAXIMUM_PREFETCH_PAGES` caps a single demand at 4,096. `PageLoadByteBudgetTest` and `PagePrefetchPolicyTest` include hard-limit regression coverage. SOURCE / TEST SOURCE only.
+
+Demand replacement race hardening: `PagePrefetchDemandController` requests cancellation of the prior Job before starting the replacement lazy Job and joins it before new work. The rapid-generation regression is in `PagePrefetchDemandControllerTest`; still SOURCE / TEST SOURCE.

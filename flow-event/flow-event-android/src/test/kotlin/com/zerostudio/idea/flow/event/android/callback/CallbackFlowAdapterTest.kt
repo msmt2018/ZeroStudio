@@ -1,115 +1,98 @@
 package com.zerostudio.idea.flow.event.android.callback
 
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.collect
-import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.yield
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertSame
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertThrows
 import org.junit.Test
-import java.util.concurrent.atomic.AtomicInteger
 
 class CallbackFlowAdapterTest {
   @Test
-  fun defaultCapacityCollectsAndReleasesRegistration() = runBlocking {
-    val unregisterCount = AtomicInteger()
-    val value = CallbackFlowAdapter<Int>().asFlow { listener ->
-      listener(5)
-      ListenerRegistration { unregisterCount.incrementAndGet() }
-    }.first()
+  fun registersPerCollectorAndUnregistersAfterCollectionCompletes() = runBlocking {
+    var emit: ((Int) -> Boolean)? = null
+    var unregisterCount = 0
+    val flow = callbackFlowFromListener<Int> { callback ->
+      emit = callback
+      ListenerRegistration.once { unregisterCount++ }
+    }
 
-    assertEquals(5, value)
-    assertEquals(1, unregisterCount.get())
+    val first = async { flow.take(2).toList() }
+    while (emit == null) yield()
+    assertTrue(checkNotNull(emit).invoke(1))
+    assertTrue(checkNotNull(emit).invoke(2))
+
+    assertEquals(listOf(1, 2), first.await())
+    assertEquals(1, unregisterCount)
   }
 
   @Test
-  fun collectionUnregistersListenerOnceOnCancellation() = runBlocking {
-    val unregisterCount = AtomicInteger()
-    lateinit var emit: (Int) -> Unit
-    val values = mutableListOf<Int>()
-    val collection: Job = launch(start = CoroutineStart.UNDISPATCHED) {
-      CallbackFlowAdapter<Int>(bufferCapacity = 2).asFlow { listener ->
-        emit = listener
-        ListenerRegistration { unregisterCount.incrementAndGet() }
-      }.collect { values += it }
+  fun cancellingCollectorUnregistersExactlyOnce() = runBlocking {
+    var emit: ((Int) -> Boolean)? = null
+    var unregisterCount = 0
+    val flow = callbackFlowFromListener<Int> { callback ->
+      emit = callback
+      ListenerRegistration.once { unregisterCount++ }
     }
 
-    try {
-      yield()
-      emit(7)
-      yield()
-      assertEquals(listOf(7), values)
+    val collector = launch { flow.collect { } }
+    while (emit == null) yield()
+    assertTrue(checkNotNull(emit).invoke(7))
+    collector.cancelAndJoin()
 
-      collection.cancelAndJoin()
-
-      assertEquals(1, unregisterCount.get())
-    } finally {
-      collection.cancelAndJoin()
-    }
+    assertEquals(1, unregisterCount)
+    assertFalse(checkNotNull(emit).invoke(8))
   }
 
   @Test
-  fun overflowingBoundedBufferFailsCollectionAndUnregisters() = runBlocking {
-    val unregisterCount = AtomicInteger()
-    val firstReceived = CompletableDeferred<Unit>()
+  fun fullCallbackBufferFailsInsteadOfSilentlyDroppingEvents() = runBlocking {
+    var emit: ((Int) -> Boolean)? = null
+    val received = CompletableDeferred<Unit>()
     val releaseCollector = CompletableDeferred<Unit>()
-    lateinit var emit: (Int) -> Unit
-    var observedFailure: Throwable? = null
-    val collection = launch(start = CoroutineStart.UNDISPATCHED) {
+    val result = async {
       try {
-        CallbackFlowAdapter<Int>(bufferCapacity = 1).asFlow { listener ->
-          emit = listener
-          ListenerRegistration { unregisterCount.incrementAndGet() }
-        }.collect { value ->
-          if (value == 1) {
-            firstReceived.complete(Unit)
-            releaseCollector.await()
-          }
+        callbackFlowFromListener<Int>(capacity = 1) { callback ->
+          emit = callback
+          ListenerRegistration.once { }
+        }.collect {
+          received.complete(Unit)
+          releaseCollector.await()
         }
-      } catch (failure: Throwable) {
-        observedFailure = failure
+        false
+      } catch (_: CallbackFlowOverflowException) {
+        true
       }
     }
 
-    try {
-      yield()
-      emit(1)
-      yield()
-      assertTrue(firstReceived.isCompleted)
-      repeat(128) { emit(it + 2) }
-      releaseCollector.complete(Unit)
-      collection.join()
-    } finally {
-      releaseCollector.complete(Unit)
-      collection.cancelAndJoin()
-    }
-
-    val overflow = observedFailure
-    check(overflow is CallbackBufferOverflowException)
-    assertEquals(1, overflow.capacity)
-    assertEquals(1, unregisterCount.get())
+    while (emit == null) yield()
+    assertTrue(checkNotNull(emit).invoke(1))
+    received.await()
+    assertTrue(checkNotNull(emit).invoke(2))
+    assertFalse(checkNotNull(emit).invoke(3))
+    releaseCollector.complete(Unit)
+    assertTrue(result.await())
   }
-
   @Test
-  fun registrationFailurePropagatesWithoutInventingCleanup() = runBlocking {
-    val registrationFailure = IllegalStateException("registration failed")
-    var observedFailure: Throwable? = null
-
-    try {
-      CallbackFlowAdapter<Int>(bufferCapacity = 1)
-        .asFlow { throw registrationFailure }
-        .toList(mutableListOf())
-    } catch (failure: Throwable) {
-      observedFailure = failure
+  fun rejectsUnboundedAndUnsupportedCallbackBufferCapacities() {
+    assertThrows(IllegalArgumentException::class.java) {
+      callbackFlowFromListener<Int>(capacity = Channel.UNLIMITED) { ListenerRegistration.once { } }
     }
-
-    assertSame(registrationFailure, observedFailure)
+    assertThrows(IllegalArgumentException::class.java) {
+      callbackFlowFromListener<Int>(capacity = Channel.CONFLATED) { ListenerRegistration.once { } }
+    }
+    assertThrows(IllegalArgumentException::class.java) {
+      callbackFlowFromListener<Int>(capacity = 65_537) { ListenerRegistration.once { } }
+    }
   }
+
 }

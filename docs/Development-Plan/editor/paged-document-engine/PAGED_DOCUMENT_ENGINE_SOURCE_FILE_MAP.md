@@ -74,3 +74,34 @@
 ## 5. File creation rule
 
 Create a planned file only when its contract, ownership, cancellation behavior, version identity, memory budget and test cases are clear. Do not create empty placeholder classes to satisfy the map. Each source increment must include the corresponding tests or explicitly explain why the behavior is covered by an existing integration suite.
+
+
+### Prefetch production increment — 2026-12-14
+
+- `PagePrefetchDemand.kt` [NEW SOURCE]: bounded demand contract fenced by DocumentId, DocumentVersion and generation; validates unique indices and priority order.
+- `PagePrefetchPolicy.kt` [NEW SOURCE]: directional bounded page selection with neutral alternation and end-of-document clamping.
+- `PagePrefetchScheduler.kt` [NEW SOURCE]: concurrency-bounded coroutine loading, keyed in-flight deferred sharing, generation cancellation entrypoint and terminal close admission.
+- Follow-up must connect scheduler into the real viewport/PDE lifecycle and prove cancellation/refcount/byte-budget behavior. Not yet WIRED or BUILD verified.
+
+
+### PDE-4 viewport demand and byte admission continuation — 2026-12-14
+
+Implemented in the existing `:editor-core:document-paging` owner (not a new Gradle project):
+
+- `document/paging/PageLoadReservation.kt` [SOURCE] — idempotent transient decoded-memory reservation.
+- `document/paging/PageLoadByteBudget.kt` [SOURCE] — FIFO weighted reservation queue, cancellation cleanup, terminal close and counters.
+- `document/paging/ViewportPageDemandAdapter.kt` [SOURCE] — maps measured viewport byte range to page identities; excludes visible pages from prefetch.
+- `document/paging/PagePrefetchDemandController.kt` [SOURCE] — latest-demand session job ownership and generation replacement.
+- `document/paging/PagePrefetchCacheCoordinator.kt` [SOURCE MODIFIED] — reserves conservative decoded heap before snapshot read and releases after cache admission/failure/cancellation.
+
+JVM TEST SOURCE:
+- `PageLoadByteBudgetTest.kt`
+- `ViewportPageDemandAdapterTest.kt`
+- `PagePrefetchDemandControllerTest.kt`
+
+Status: SOURCE / TEST SOURCE only. This does not mark `PagedDocumentEngine` fully orchestrated or WIRED. Actual Compose viewport callback, EditorDocument attach/detach/change subscription, active visible-window lease publication, cache migration and exact-head CI remain open.
+
+
+Hard bounds: `PageLoadByteBudget` exposes a configurable maximum queued reservation count (default 1,024); `PagePrefetchPolicy` enforces `MAXIMUM_PREFETCH_PAGES = 4096`. These guards are source-level; runtime tuning must be based on memory/performance traces.
+
+`PagePrefetchDemandController` replacement ordering is race-hardened: cancel prior Job before starting replacement, then join before executing. `PagePrefetchDemandControllerTest.rapidlySupersededLazyDemandCannotLeaveOlderJobRunning` covers back-to-back generation replacement.

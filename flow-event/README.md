@@ -28,12 +28,13 @@ task execution, or IPC.
 
 - `:flow-event:flow-event-core`: typed event contracts, metadata, scoped broadcast API, bounded
   in-memory implementation, StateFlow state stream, Channel work queue, stream factory, and
-  subscription cancellation primitives. Cold event flows can be composed with standard Flow
-  operators and collected under one managed subscription handle.
-- `:flow-event:flow-event-contracts`: first-pass typed topics and core event/state contracts for all
-  18 business domains; producer/consumer integration and module acceptance remain in progress.
-- `:flow-event:flow-event-android`: Android Lifecycle and Compose integration (subsequent phase).
-- `:flow-event:flow-event-editor`: ordered document changes, version checks, and editor journal
+  subscription cancellation primitives.
+- `:flow-event:flow-event-contracts`: business-domain event contracts (subsequent phase).
+- `:flow-event:flow-event-android`: AndroidX Lifecycle callback Flow, lifecycle-scoped managed subscriptions, bounded callbackFlow/listener adapters, Main-thread dispatch, Activity/Fragment helpers and Compose lifecycle collection.
+- Editor-domain adapter source currently lives inside `:editor-core:editor-runtime` (not a separate
+  `:flow-event:flow-event-editor` project). A separate incremental editor stream/journal module is
+  only a future option after producer and recovery requirements are validated.
+- `:flow-event:flow-event-runtime`: domain assembly and hierarchical lifecycle management
   (subsequent phase).
 - `:flow-event:flow-event-runtime`: Hub/Domain scope ownership, typed domain publication,
   subscription ownership, and reverse-order resource leases (implementation in progress;
@@ -62,9 +63,9 @@ flow-event-core
   └── flow-event-android
 ```
 
-Contracts, Editor, and Runtime are Kotlin/JVM libraries. Android is an Android Library integrating
-Lifecycle and Compose runtime APIs. Benchmark is registered as an isolated JVM module and depends on Core only for measurement; it is
-not an application runtime dependency. Testing and diagnostics remain separate planned modules.
+The active development branch includes `:flow-event:flow-event-core` and `:flow-event:flow-event-android` under `flow-event/`. Android adapters provide cold `Lifecycle.asEventFlow()` streams, lifecycle-state-scoped managed subscriptions, bounded callback bridges, idempotent listener teardown, Main-thread dispatch, Activity/Fragment/viewLifecycleOwner helpers and Compose lifecycle collectors. The module does not own an event bus or Android application state. Exact-head compilation and tests remain the completion gate.
+
+Editor-domain `EditorDomainEvent` / `EditorEventBus` / `EditorEventHub` and the typed subscription facade live inside `:editor-core:editor-runtime`, which exports the Core dependency. The facade exposes document commit, text transaction, document-session, workspace/file resource and Android host lifecycle streams, including envelope-preserving and managed subscriptions. Android host callbacks are translated by the editor-runtime adapter without retaining Activity/Fragment/View/Context objects. Authoritative text transaction and file-provider/watch producers remain integration work; contracts, generic Runtime, testing utilities, benchmark and diagnostics remain future phases.
 
 ## Core delivery contract
 
@@ -100,13 +101,7 @@ not an application runtime dependency. Testing and diagnostics remain separate p
 - Cancelling a collection releases its registration. `SubscriptionHandle.close()` requests
   cancellation; `cancelAndJoin()` waits for upstream cleanup. Closing the bus completes active
   upstream collections without cancelling caller-owned collection jobs.
-- Managed subscriptions created with `CoroutineStart.LAZY` remain uncollected until the returned
-  `SubscriptionHandle.start()` succeeds. `start()` returns false for an already-started,
-  completed, or cancelled subscription; default/non-lazy subscriptions start according to their
-  configured coroutine start policy and do not require an explicit call.
-- Event IDs are opaque event-instance identifiers, not secrets or authentication tokens.
-  EventId, CorrelationId, CausationId and EventSequence are distinct identity types; sequence is
-  partition-local ordering metadata and must not be used as a domain revision.
+- Event IDs are correlation identifiers, not secrets or authentication tokens. In the audited main source tree, `EventId` and `EventSequence` are each declared once in `model/EventIdentity.kt`; the source map reflects that canonical location. Earlier CI duplicate-declaration reports remain historical evidence and must be checked against the exact current build.
 - `subscribeIn` gives each subscription a child `SupervisorJob`: an uncaught handler failure
   terminates that subscription, is reported to the inherited `CoroutineExceptionHandler`, and does
   not cancel the owner scope or sibling subscriptions. Direct `Flow.collect` calls retain normal
@@ -160,22 +155,43 @@ Run the focused Core checks after the compile blockers are fixed:
 
 
 
-## Eight module plans and source maps
+## Android Lifecycle adapter
 
-The complete design set is maintained as eight separate documents. These are design/source-map artifacts, not proof that the corresponding Gradle modules or APIs have been implemented:
-
-1. [Core — event primitives and delivery semantics](./modules/FLOW_EVENT_CORE_MODULE_PLAN.md)
-2. [Contracts — 18-domain business event/state contracts](./modules/FLOW_EVENT_CONTRACTS_MODULE_PLAN.md)
-3. [Android — Lifecycle, Compose and platform callback adapters](./modules/FLOW_EVENT_ANDROID_MODULE_PLAN.md)
-4. [Editor — document deltas, revisions and Journal](./modules/FLOW_EVENT_EDITOR_MODULE_PLAN.md)
-5. [Runtime — Hub, Domain, Scope and subscription ownership](./modules/FLOW_EVENT_RUNTIME_MODULE_PLAN.md)
-6. [Testing — deterministic fakes, virtual time and contract fixtures](./modules/FLOW_EVENT_TESTING_MODULE_PLAN.md)
-7. [Benchmark — JMH, throughput, latency, allocation and stress](./modules/FLOW_EVENT_BENCHMARK_MODULE_PLAN.md)
-8. [Diagnostics — tracing, topology, redaction and leak detection](./modules/FLOW_EVENT_DIAGNOSTICS_MODULE_PLAN.md)
-
-The [development plan](./DEVELOPMENT_PLAN.md#15-八模块独立源码地图与开发计划索引2026-12-13) contains the 18-domain responsibility matrix, dependency rules, module collaboration flow, acceptance gates and criteria for considering an additional Gradle library. No ninth module or `flow-event-compat` is planned by default.
+The Android module is an adapter over the existing Core; it does not create a second event bus.
 
 
-## Scope release benchmark
+### Current development branch additions
 
-The Benchmark module contains `ScopeReleaseEventBusBenchmark`, a JMH SampleTime measurement of `releaseScope(targetScope)` with 1/8/32/128 unrelated retained scopes and 1/4/16 target sequence keys. Fixture creation is excluded from the measured method. Raw JMH output is still required; the source addition is not evidence of a performance gain.
+The ongoing editor/Flow Event integration branch extends the Android adapter beyond the base Lifecycle stream with callback registration adapters, main-thread dispatch, Activity/Fragment conveniences and Compose collection/effect helpers. It also adds editor-scoped typed subscriptions for committed document changes, session lifecycle, text transaction receipts, workspace/file-provider facts and Android host lifecycle events. These remain adapters over the same Core topic/scope/metadata contract; they do not create another event bus.
+
+The in-memory Core bus also retains scoped sequence cursors across idle partition eviction and exposes explicit scope release plus bounded lifecycle diagnostics. This state is ephemeral and is cleared by explicit scope release or bus close; it is not a durable event journal.
+
+The editor renderer now has a separate suspendable snapshot/layout preparation path. That work is part of `editor-core:editor-presentation`, not a Flow Event dependency: Flow Event transports invalidation facts, while the versioned document/layout snapshots remain authoritative.
+
+- `Lifecycle.asEventFlow()` exposes immutable lifecycle signals as a cold Flow. Each collector registers one observer and removes it when collection ends. ON_ANY is omitted; ON_DESTROY is delivered before completion. If collection begins after the owner is already DESTROYED, the flow completes immediately; Lifecycle does not replay a historical ON_DESTROY callback to late observers, so no synthetic transition is emitted.
+- `EventSubscriber.subscribeWhileAtLeast(...)` creates a managed subscription only while the lifecycle is at least the requested state. When the state drops, the handle is cancelled and joined.
+- UI state collection in Compose should use the AndroidX Lifecycle Compose integration already provided by the platform; this module focuses on event/callback lifecycle semantics.
+
+Verification target:
+
+```bash
+./gradlew :flow-event:flow-event-android:testDebugUnitTest :flow-event:flow-event-android:compileDebugKotlin
+```
+
+
+## Android adapter behavior
+
+- Callback-based APIs use `callbackFlowFromListener` with a finite buffer and an idempotent `ListenerRegistration`. Since callback threads cannot suspend, a full buffer closes the Flow with `CallbackFlowOverflowException` rather than silently dropping events or allocating an unbounded queue.
+- `subscribeWhileAtLeast` creates a managed Core subscription only during active lifecycle intervals and joins it on stop/destroy. `LifecycleSubscription.close()` is non-blocking; `cancelAndJoin()` waits for teardown. All lifecycle collection entry points reject `INITIALIZED` and `DESTROYED` as minimum active states before starting collection, matching AndroidX `repeatOnLifecycle` constraints.
+- Compose helpers use AndroidX Lifecycle Compose collection semantics. They do not replay events emitted while stopped; use StateFlow for recoverable current state.
+- `MainThreadEventDispatcher` provides thread affinity for short UI handlers only. It does not replace ordered delivery, backpressure, or durable acknowledgement.
+- Fragment helpers distinguish Fragment lifecycle from `viewLifecycleOwner`; view-bound handlers should use the view-lifecycle variant.
+
+
+## Android adapter behavior
+
+- Callback-based APIs use `callbackFlowFromListener` with a finite buffer and an idempotent `ListenerRegistration`. Since callback threads cannot suspend, a full buffer closes the Flow with `CallbackFlowOverflowException` rather than silently dropping events or allocating an unbounded queue.
+- `subscribeWhileAtLeast` creates a managed Core subscription only during active lifecycle intervals and joins it on stop/destroy. `LifecycleSubscription.close()` is non-blocking; `cancelAndJoin()` waits for teardown.
+- Compose helpers use AndroidX Lifecycle Compose collection semantics. They do not replay events emitted while stopped; use StateFlow for recoverable current state.
+- `MainThreadEventDispatcher` provides thread affinity for short UI handlers only. It does not replace ordered delivery, backpressure, or durable acknowledgement.
+- Fragment helpers distinguish Fragment lifecycle from `viewLifecycleOwner`; view-bound handlers should use the view-lifecycle variant.
