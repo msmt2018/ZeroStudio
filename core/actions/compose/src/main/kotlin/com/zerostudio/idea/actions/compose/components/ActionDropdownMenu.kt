@@ -190,6 +190,7 @@ private fun MenuNodes(
                             else expandedSubmenus.add(key)
                         },
                         ancestorsEnabled = ancestorsEnabled,
+                        expanded = isExpanded,
                         trailingContent = {
                             Text(if (isExpanded) "⌄" else "›")
                         },
