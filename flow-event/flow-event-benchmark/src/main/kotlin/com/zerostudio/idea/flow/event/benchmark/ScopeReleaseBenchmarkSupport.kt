@@ -7,8 +7,11 @@ import com.zerostudio.idea.flow.event.core.internal.InMemoryEventBus
 import com.zerostudio.idea.flow.event.core.model.EventMetadata
 import com.zerostudio.idea.flow.event.core.model.ScopeId
 import java.util.concurrent.atomic.AtomicLong
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
-import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.yield
@@ -21,8 +24,10 @@ import kotlinx.coroutines.yield
  * The measured operation calls only releaseScope(targetScope); invocation teardown verifies that
  * the target's keys were removed and every background owner's keys remain intact.
  *
- * Flow collection and publication used to prepare the retained state are outside the measured
- * operation. This benchmark measures reclamation complexity, not event delivery throughput.
+ * Sequence preparation uses a long-lived collector rather than Flow.first(). A first() collector
+ * cancels its upstream immediately after receipt and can race the publisher's post-emission
+ * sequence-index update. Keeping collection active through publisher completion makes the
+ * retained-state fixture deterministic without changing the operation being benchmarked.
  */
 public class ScopeReleaseBenchmarkSupport(
   private val backgroundScopeCount: Int,
@@ -84,11 +89,25 @@ public class ScopeReleaseBenchmarkSupport(
     repeat(targetSequenceKeyCount) { index ->
       retainSequence(topics[index], targetScope, index.toLong())
     }
+    verifyTargetScopePrepared()
+  }
+
+  /** Verifies the complete target fixture before the measured release operation begins. */
+  public fun verifyTargetScopePrepared() {
+    check(targetScopeValue != null && !targetScopeReleased) {
+      "Target scope must be prepared and not yet released"
+    }
     check(bus.activePartitionCount(targetScope) == 0) {
       "Target fixture must not retain a live partition"
     }
     check(bus.retainedSequenceCount(targetScope) == targetSequenceKeyCount) {
-      "Target fixture sequence-key count is incorrect"
+      "Target fixture expected $targetSequenceKeyCount sequence keys, found " +
+        bus.retainedSequenceCount(targetScope)
+    }
+    backgroundScopes.forEach { scopeId ->
+      check(bus.retainedSequenceCount(scopeId) == 1) {
+        "Preparing $targetScope changed unrelated background scope $scopeId"
+      }
     }
   }
 
@@ -173,19 +192,38 @@ public class ScopeReleaseBenchmarkSupport(
     scopeId: ScopeId,
     value: Long,
   ) = runBlocking {
-    val receiver = async { bus.events(topic, scopeId).first() }
-    withTimeout(TIMEOUT_MILLIS) {
-      while (bus.subscriberCount(topic, scopeId) != 1) yield()
+    val received = CompletableDeferred<SequenceEvent>()
+    val releaseCollector = CompletableDeferred<Unit>()
+    val receiver = launch {
+      bus.events(topic, scopeId).collect { envelope ->
+        received.complete(envelope.payload)
+        releaseCollector.await()
+      }
     }
-    val result = bus.publish(
-      topic,
-      SequenceEvent(value),
-      EventMetadata(source = SOURCE, scopeId = scopeId),
-    )
-    check(result == DeliveryResult.Accepted(1)) {
-      "Expected one receiver for scope " + scopeId + ", received " + result
+    try {
+      withTimeout(TIMEOUT_MILLIS) {
+        while (bus.subscriberCount(topic, scopeId) != 1) yield()
+      }
+      val publisher = async {
+        bus.publish(
+          topic,
+          SequenceEvent(value),
+          EventMetadata(source = SOURCE, scopeId = scopeId),
+        )
+      }
+      check(withTimeout(TIMEOUT_MILLIS) { received.await() }.value == value) {
+        "Receiver observed an unexpected event for scope $scopeId"
+      }
+      releaseCollector.complete(Unit)
+      val result = withTimeout(TIMEOUT_MILLIS) { publisher.await() }
+      check(result == DeliveryResult.Accepted(1)) {
+        "Expected one receiver for scope " + scopeId + ", received " + result
+      }
+    } finally {
+      releaseCollector.complete(Unit)
+      receiver.cancelAndJoin()
     }
-    check(withTimeout(TIMEOUT_MILLIS) { receiver.await() }.payload.value == value)
+
     awaitQuiescence(listOf(scopeId))
     check(bus.retainedSequenceCount(scopeId) == 1) {
       "Expected exactly one retained sequence key for scope " + scopeId
