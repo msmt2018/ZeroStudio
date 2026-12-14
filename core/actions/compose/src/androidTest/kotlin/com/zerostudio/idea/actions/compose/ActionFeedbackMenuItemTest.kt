@@ -64,7 +64,8 @@ class ActionFeedbackMenuItemTest {
         composeRule.onNodeWithText("Open project").assertIsDisplayed()
         composeRule.onNodeWithText("Failed").assertIsDisplayed()
     }
-\n    @Test fun progressPresentationUsesActionStateAndHostCancellation() {
+
+    @Test fun progressPresentationUsesActionStateAndHostCancellation() {
         var cancellations = 0
         composeRule.setContent {
             MaterialTheme {
