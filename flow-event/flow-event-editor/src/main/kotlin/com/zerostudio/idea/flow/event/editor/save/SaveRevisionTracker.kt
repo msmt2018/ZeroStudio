@@ -29,6 +29,12 @@ public class SaveRevisionTracker(
     SaveRevisionState(initialRevision, initialSavedRevision, 0),
   )
 
+  init {
+    require(initialSavedRevision <= initialRevision) {
+      "Initial saved revision cannot exceed the current document revision"
+    }
+  }
+
   public val state: StateFlow<SaveRevisionState> = mutableState.asStateFlow()
 
   public fun onDocumentRevisionAdvanced(revision: DocumentRevision) {
@@ -56,12 +62,13 @@ public class SaveRevisionTracker(
 
   public fun onSaveCompleted(requestId: RequestId, savedRevision: DocumentRevision): SaveRevisionState {
     synchronized(lock) {
-      val target = checkNotNull(activeSaves.remove(requestId)) {
+      val target = checkNotNull(activeSaves[requestId]) {
         "Save completion does not match an active request"
       }
       require(target == savedRevision) {
         "Save completion revision does not match the requested snapshot"
       }
+      activeSaves.remove(requestId)
       val current = mutableState.value
       val lastSaved = maxOf(current.lastSavedRevision, savedRevision)
       return publish(current.copy(lastSavedRevision = lastSaved, activeSaveCount = activeSaves.size))
