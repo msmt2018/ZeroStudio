@@ -1092,3 +1092,11 @@ The first production slice applies the interaction map to five existing renderer
 - `ActionDropdownMenu` and `ActionContextMenu` establish explicit focus groups for menu traversal.
 
 This is a partial renderer upgrade, not Phase 7 acceptance. Test sources were not added or modified. Exact-head Actions Core Validation is required after the current source batch.
+
+
+## 2026-12-15 — Phase 7 Core busy/progress interaction contract correction (PR #632)
+
+- Added `ActionState.isBusy` (`loading || progress != null`) and made `isInteractable` reject both indeterminate loading and determinate progress. This closes a duplicate-dispatch gap where some renderers treated progress-bearing actions as still enabled.
+- Updated Button, Chip, Menu Item, List Item, Progress Item and Status Item renderers to consume the shared state; Chip now renders determinate progress as determinate rather than omitting the indicator. Progress Item's primary row is not a second dispatch/cancel surface; cancellation remains a separate host callback.
+- Improved busy/disabled accessibility state descriptions and removed duplicate icon-child content description under IconButton's parent semantics.
+- This is a focused Phase 7 production correction, not phase acceptance. No test source was added under the current sequencing gate. Exact-head workflow evidence is required before claiming compilation or verification.
