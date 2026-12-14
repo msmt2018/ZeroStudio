@@ -8,6 +8,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.zerostudio.idea.actions.compose.ActionIconContent
+import com.zerostudio.idea.actions.compose.haptics.ActionHapticType
+import com.zerostudio.idea.actions.compose.haptics.LocalActionHapticFeedback
 import com.zerostudio.idea.actions.core.model.ActionSurface
 import com.zerostudio.idea.actions.core.tree.ActionTreeSnapshot
 import com.zerostudio.idea.actions.core.tree.ResolvedActionTreeNode
@@ -38,6 +40,7 @@ fun ActionNavigationBar(
     alwaysShowLabel: Boolean = true,
 ) {
     val entries = collectNavigationBarEntries(snapshot.nodes)
+    val haptics = LocalActionHapticFeedback.current
 
     NavigationBar(modifier = modifier) {
         entries.forEach { entry ->
@@ -50,7 +53,10 @@ fun ActionNavigationBar(
             NavigationBarItem(
                 selected = node.state.checked,
                 onClick = {
-                    if (enabled) onAction(node)
+                    if (enabled && !node.state.checked) {
+                        onAction(node)
+                        haptics?.perform(ActionHapticType.SEGMENT_TICK)
+                    }
                 },
                 enabled = enabled,
                 icon = {
