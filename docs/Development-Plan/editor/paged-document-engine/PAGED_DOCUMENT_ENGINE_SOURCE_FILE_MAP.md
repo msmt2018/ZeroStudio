@@ -100,3 +100,6 @@ JVM TEST SOURCE:
 - `PagePrefetchDemandControllerTest.kt`
 
 Status: SOURCE / TEST SOURCE only. This does not mark `PagedDocumentEngine` fully orchestrated or WIRED. Actual Compose viewport callback, EditorDocument attach/detach/change subscription, active visible-window lease publication, cache migration and exact-head CI remain open.
+
+
+Hard bounds: `PageLoadByteBudget` exposes a configurable maximum queued reservation count (default 1,024); `PagePrefetchPolicy` enforces `MAXIMUM_PREFETCH_PAGES = 4096`. These guards are source-level; runtime tuning must be based on memory/performance traces.
