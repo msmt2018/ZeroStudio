@@ -16,15 +16,23 @@ public class DocumentChangeDispatcher(
   private val journal: DocumentChangeJournal? = null,
 ) {
   private val dispatchMutex = Mutex()
+  private var journalOutOfSync = false
 
   public suspend fun dispatch(batch: DocumentChangeBatch): DocumentStreamPublishResult =
     dispatchMutex.withLock {
       journal?.let { activeJournal ->
+        if (journalOutOfSync) {
+          stream.recordCommittedWithoutDelivery(batch, journalFailure = true)
+          return@withLock DocumentStreamPublishResult.JournalRejected(
+            JournalAppendRejection.JOURNAL_OUT_OF_SYNC,
+          )
+        }
         when (val append = activeJournal.append(batch)) {
           is JournalAppendResult.Appended -> Unit
           is JournalAppendResult.Rejected -> {
             if (append.reason in COMMITTED_BUT_UNJOURNALED_REASONS) {
               stream.recordCommittedWithoutDelivery(batch, journalFailure = true)
+              journalOutOfSync = true
             }
             return@withLock DocumentStreamPublishResult.JournalRejected(append.reason)
           }
