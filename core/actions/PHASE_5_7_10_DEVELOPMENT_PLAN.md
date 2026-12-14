@@ -376,3 +376,12 @@ The existing test source was inspected for API compatibility but not edited. A n
 - 全量审查所有 `ActionState.isInteractable` 与直接 `loading/progress` 判断，确认没有遗漏或错误地把“可取消”与“可重复提交”混为一谈。
 - 后续完成按钮/菜单/导航/Sheet/Dialog 的焦点回归、键鼠与 D-pad、fontScale/RTL/大屏、Reduced Motion、触觉事件 exactly-once 等交互闭环。
 - 按门禁暂不新增测试源码；本批必须等待精确 HEAD Actions Core Validation，不能把旧 HEAD 的成功结果转移到新提交。
+
+
+## 10. Phase 7 navigation renderer implementation delta — idempotent selection
+
+The interaction specification explicitly states that activating the already-selected Tab/Navigation destination must not emit another action. The previous Bar/Rail/Drawer/Tab callbacks could still forward the selected item to the host. The renderer now treats `checked == true` as a no-op for the selection callback, while still leaving selection state authoritative in the immutable ActionState snapshot.
+
+Implementation scope: `ActionNavigationBar`, `ActionNavigationRail`, `ActionNavigationDrawer`, and `ActionNavigationTabs`. Each surface also establishes a local focus group to keep its navigation controls within a predictable traversal boundary.
+
+This does not imply a global reselect policy (such as pop-to-root), because that behavior varies by application and must be explicitly represented by the Host/navigation contract. The next navigation work remains focus entry/return, keyboard/D-pad traversal, selected-state restoration, modal Back/predictive Back coordination, and adaptive host integration. No test sources are changed under the current source-map/plan gate.
