@@ -18,6 +18,7 @@ public class DocumentResyncCoordinator(
   private val processor: DocumentChangeProcessor,
   private val provider: DocumentSnapshotProvider,
   private val installer: DocumentSnapshotInstaller,
+  private val cursorRebaser: DocumentConsumerCursorRebaser,
 ) {
   private val mutex = Mutex()
 
@@ -73,6 +74,7 @@ public class DocumentResyncCoordinator(
             )
           }
 
+          cursorRebaser.rebase(installedState)
           processor.installValidatedSnapshot(installedState)
           session.transition(ResyncPhase.COMPLETED)
           ResyncResult.Synchronized(installedState, descriptor)
