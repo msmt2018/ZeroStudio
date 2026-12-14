@@ -1072,3 +1072,13 @@ The implementation and instrumentation source files are registered on the existi
 5. 该工作流的 `compileDebugAndroidTestKotlin` 只编译测试源码，不执行设备 instrumentation。设备验收仍需独立证据。
 
 本记录只记录失败根因，不表示已修复。
+
+
+## 2026-12-15 — Actions Core Validation Editor Runtime source correction
+
+For PR #632 head `15ea54891c8b7aa03f430189d5f7e81113bdf56b`, Actions Core Validation #49187926838 showed:
+- `:core:actions:core` JVM verification succeeded.
+- `:core:actions:compose` production assembly and instrumentation test-source Kotlin compilation succeeded.
+- `:editor-core:editor-runtime:compileDebugKotlin` failed due to the Java exception import and stale Flow Event subscription API usage in Editor Runtime.
+
+The source correction now aligns Editor Runtime with Flow Event Core's actual generic `SubscriptionOptions<T>` and `EventSubscriber.subscribeIn` contract. The follow-up workflow must verify the new exact head. Do not mark Phase 8 or the Actions workflow complete until it succeeds. The separate Editor Renderer, Flow Event dependency-resolution, Sora/APK failures remain separate module issues and are not hidden by this correction.
