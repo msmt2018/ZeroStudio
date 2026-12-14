@@ -37,7 +37,7 @@ interface EditorEventBus {
 
   fun subscribe(
     scopeId: ScopeId,
-    options: SubscriptionOptions = SubscriptionOptions("editor-domain"),
+    options: SubscriptionOptions<EditorDomainEvent> = SubscriptionOptions(),
     handler: suspend (EventEnvelope<EditorDomainEvent>) -> Unit,
   ): SubscriptionHandle
 }
