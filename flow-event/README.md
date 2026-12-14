@@ -247,3 +247,5 @@ DocumentStreamRegistry supports explicit generation replacement: runtime owners 
 
 
 Journal replay can begin directly from the consumer's last applied document revision/sequence. The journal resolves that position to its own cursor; expired positions require snapshot recovery.
+
+Large transaction payloads use immutable references with mandatory SHA-256 digests. Consumers acquire bounded ChangePayloadStore leases, verify the complete payload and release leases; full document contents are never embedded in event messages. External payload quotas/retention are separate from journal record quotas.
