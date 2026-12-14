@@ -21,4 +21,5 @@ public data class ChangePayloadReference(
 public enum class ContentType {
   UTF8_TEXT,
   BINARY,
+  EDIT_BATCH,
 }
