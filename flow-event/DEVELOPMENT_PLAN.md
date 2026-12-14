@@ -1518,3 +1518,111 @@ This review broadens the design to cover plausible application conditions and th
 ### 16.6 本轮文档修订范围与实现状态边界
 
 本轮重写了八份独立计划，补齐各模块 18 域责任、L1–L4、Flow 原语/策略、作用域、模块协作、源码候选树、测试/测量/诊断与验收。该提交只更新计划文档；不代表 Contracts/Android/Editor/Runtime/Testing/Diagnostics 已实现，也不改变父计划 P0–P12 的实施门槛。Core 与 Benchmark 的既有实现/验证状态仍以第 13 节 exact SHA 和 workflow evidence 为准。
+
+
+---
+
+# Main 分支源码审计快照（2026-12-14，main HEAD `121e319d8d099d355833c4bb65d3ac9105393555`）
+
+> 本节以 GitHub `main` 的实际 Git Tree 为盘点基线，不把当前开发 PR `#638`（head `didactic-system`）中的未合并代码计入 main。文件存在、Topic/契约定义存在、测试源码存在、CI 通过和业务域完成是不同状态。本文“领域完成”采用严格标准：至少有真实生产 producer + typed Flow consumer 的闭环、正确 scope/owner 与 teardown、领域测试覆盖，并有 exact-head 验证证据。只具有契约/Topic 的领域标记为“契约覆盖，不代表业务闭环”。
+
+## A. Main 源码文件盘点（Git Tree 精确计数）
+
+计数规则：只计 `.kt` / `.java` 文件；生产源码位于 `src/main`，测试源码位于 `src/test`；不计 Gradle、README、计划文档、generated sources 和旧 EventBus 模块。
+
+| Gradle 模块 | main 生产 Kotlin/Java | test Kotlin/Java | main 审计状态 |
+|---|---:|---:|---|
+| `:flow-event:flow-event-core` | 46 | 37 | 核心 API、流原语、路由 Registry、分区 bus、托管订阅已进入 main；基础测试源码充足，但并发/性能/关闭资源完整验收仍未全部关闭 |
+| `:flow-event:flow-event-contracts` | 19 | 1 | common identifiers + 18 领域聚合契约文件进入 main；逐域生产者/消费者接线、完整字段/schema 审查和验收未完成 |
+| `:flow-event:flow-event-android` | 0 | 0 | main 仅 Gradle module/build 配置；Lifecycle、Compose、callbackFlow、Connectivity 生产 API 尚未合并 |
+| `:flow-event:flow-event-editor` | 0 | 0 | main 仅 Gradle module/build 配置；Document transaction/revision/delta/Journal/resync adapter 尚未合并 |
+| `:flow-event:flow-event-runtime` | 28 | 6 | Hub/Domain/Scope manager/operation/resource lease/request lifecycle 等实现分批进入 main；模块整体验收、app wiring、全域 producer/consumer 闭环仍未完成 |
+| `:flow-event:flow-event-testing` | 0 | 0 | 测试基础设施模块已规划/注册，专用 Fake、TestScope、assertion、recovery/concurrency/reliability suites 尚未进入 main |
+| `:flow-event:flow-event-benchmark` | 17 | 9 | Registry、publish/receipt、并发、多分区、latency、backpressure、subscription/partition lifecycle 基准及 fixtures 已进入 main；JMH 原始性能测量与 heap-retention/设备测量未验收 |
+| `:flow-event:flow-event-diagnostics` | 0 | 0 | Inspector、trace、metrics、leak detection、脱敏 exporter 尚未进入 main |
+
+**合计：110 个生产 Kotlin/Java 文件、53 个测试 Kotlin/Java 文件**（只覆盖以上 8 个 Flow Event 模块）。此计数是文件存在盘点，不表示 110 个生产文件全部 review 完毕，也不表示 53 个测试均执行通过。
+
+### A.1 模块源码地图与当前职责边界
+
+- **Core（46/37）**：`api/`（Event、Publisher、Subscriber、Stream、Topic、Subscription、ScopedEventBus）；`model/`（Envelope、Metadata、Identity、Sequence、Version、Origin）；`scope/`（Scope、ScopeId、ScopeType、Matcher）；`stream/`（Shared/State/Channel、Factory、Config、EmissionResult）；`delivery/`（Mode、Result、Buffer/Overflow/Backpressure/Reliability/Options）；`dispatch/`（Dispatcher、Dispatchers、Result）；`subscription/`（Handle、Options、ManagedFlowSubscription、Registry、Spec、RegistrationGroup）；`error/`；`util/`；`internal/InMemoryEventBus.kt`。当前核心审计重点：snapshot route correctness、publisher lease 与 caller cancellation/close race、scope sequence reclamation、背压 admission/receipt 语义。
+- **Contracts（19/1）**：`common/Identifiers.kt` + 18 个域聚合契约：interaction、editor、workspace、project、terminal、debugger、network、storage、settings、plugin、lsp、git、search、ai、security、preview、lifecycle、collaboration。现有 `DomainTopicSubscriptionTest.kt` 是跨域基础测试，不替代各域字段/producer/consumer 的独立验收。
+- **Android（0/0）**：main 里没有实现文件。目标 source-map 结构包括 lifecycle collectors/extensions/subscriptions、Compose state/effect collectors、Android dispatcher、callbackFlow registration guard、Activity/Fragment lifecycle glue。未合并 PR #638 添加的 Android adapters 不计入 main。
+- **Editor（0/0）**：main 里没有实现文件。目标结构包括 DocumentEvent publisher/subscriber、transaction/revision-bound change models、incremental stream/merger/version validator/resync/sequencer、state stores、Journal/replay、Sora/DocumentProvider adapters、EditorInstance/Document scopes。尚无 production source。
+- **Runtime（28/6）**：`domain/`、`hub/`、`internal/JobOwnership.kt`、`operation/`、`resource/`、`scope/`、`subscription/` 已有源文件。应逐文件核验 Hub lifecycle/state transition、domain hierarchy/ownership、scope manager teardown、resource lease reverse release、operation terminal states、request timeout/cancel/result、registry/shutdown coordination。源文件存在但完整集成验收仍是进行中。
+- **Testing（0/0）**：未实现专用测试工具 API。Core/Contracts/Runtime/Benchmark 自有测试不能标记 Testing module 已完成。
+- **Benchmark（17/9）**：Java JMH entry points + Kotlin fixtures/support + JUnit fixture tests 已实现多种 lifecycle/throughput/latency/backpressure cases；当前没有 main 上的原始测量结论，不能写“性能已提升”或“满足预算”。
+- **Diagnostics（0/0）**：未实现生产诊断源码；不得把 Core 暴露的计数器、Benchmark fixture 里的 assertions 或日志等同于正式 Inspector/Tracing/Metrics/Leak Detector/Exporter。
+
+## B. 18 个业务领域的 Main 完成状态（逐域标记）
+
+状态定义：
+- **契约覆盖**：main 中已有该域的聚合强类型契约文件/Topic，但未证明生产 producer→consumer 闭环。
+- **基础支撑/部分**：Core/Runtime 有可复用通用能力，仍无该域完整 app integration。
+- **未完成**：没有该域的 Flow Event 生产接线与消费闭环。
+- **完成**：真实生产闭环、owner/scope 生命周期、领域测试与 exact-head verification 均有证据。按该严格门槛，本次 main 审计没有可标记为“完成”的领域。
+
+| # | 业务域 | Main 契约源文件 | main 状态 | 需完成的具体闭环/审计点 |
+|---:|---|---|---|---|
+| 01 | IDE 基础交互 | `interaction/InteractionEvents.kt` | 契约覆盖；未完成 | Window/Panel/Dialog/Navigation producer 与 lifecycle-aware consumer；去重与局部 state 边界；window scope teardown |
+| 02 | Editor | `editor/EditorEvents.kt` | 契约覆盖；未完成 | 由 EditorSession/Document transaction 发布；revision/version gate；增量流、gap detection、snapshot resync、Journal；EditorInstance owner |
+| 03 | File/Directory/FileTree/Workspace | `workspace/WorkspaceEvents.kt` | 契约覆盖；未完成 | File/Watcher/Tree/Workspace真实 producers；SAF permission、路径脱敏；workspace/project scope；external conflict |
+| 04 | Project/Module/Gradle/Build | `project/ProjectBuildEvents.kt` | 契约覆盖；未完成 | Gradle task/build producers、progress/log batching、终态 outcome、取消与真实 process/Job 联动；project/build/task scopes |
+| 05 | Terminal/Shell/ADB/Fastboot | `terminal/TerminalEvents.kt` | 契约覆盖；未完成 | PTY/session/command/output producer-consumer；有界输出、loss marker、session teardown、命令终态 |
+| 06 | Debugger/Profiler/Runtime/Inspection | `debugger/DebuggerEvents.kt` | 契约覆盖；未完成 | DebugSession/process/crash/inspection producer；采样与批处理；取消、重启与调试 session scope |
+| 07 | Network/HTTP/WebSocket | `network/NetworkEvents.kt` | 契约覆盖；未完成（PR #638 有未合并接线） | main 尚无 connectivity monitor bridge；需状态消费者、retry/backoff、callback 注册回收、request correlation/deadline 与 payload redaction |
+| 08 | Database/Storage/Cache/Persistence | `storage/StorageEvents.kt` | 契约覆盖；未完成 | 实际 transaction/migration/cache/storage producers；storage scope；可靠性与持久化语义必须由真实 storage adapter 提供 |
+| 09 | Settings/Configuration/Theme | `settings/SettingsEvents.kt` | 契约覆盖；未完成（PR #638 有未合并接线） | main 尚无 PreferenceManager→Runtime typed bridge；覆盖 changed/removed preference、revision clock、敏感配置值禁止进入 event payload |
+| 10 | Plugin/Extension/Service/Provider | `plugin/PluginEvents.kt` | 契约覆盖；未完成 | Plugin lifecycle/capability producers；unload/revoke 时 subscription/resource/classloader cleanup |
+| 11 | LSP/Language Server/Code Intelligence | `lsp/LanguageServerEvents.kt` | 契约覆盖；未完成 | server/request/diagnostic producers；document-version fencing、late response/cancellation、server crash/restart |
+| 12 | Git/VCS | `git/GitEvents.kt` | 契约覆盖；未完成 | repository-scoped producers；branch/commit/merge/conflict/operation outcome；remote credential redaction |
+| 13 | Search/Index/Symbol/Workspace Scan | `search/SearchEvents.kt` | 契约覆盖；未完成 | index/search lifecycle 与 paged/incremental result producer-consumer；cancel/backlog/version invalidation |
+| 14 | AI/Conversation/Agent/Tool | `ai/AssistantEvents.kt` | 契约覆盖；未完成 | conversation/message/token/tool/approval producers；chunk order/batching、approval timeout/revoke、prompt/secret redaction |
+| 15 | Notification/Permission/Auth/Security | `security/SecurityEvents.kt` | 契约覆盖；未完成 | permission/auth/session/security producers；account isolation、audit policy、PII/secret redaction；Android platform adapter |
+| 16 | Preview/WebView/Design/Layout | `preview/PreviewEvents.kt` | 契约覆盖；未完成 | Preview/WebView/layout producers；preview instance scope、callback cleanup、source revision association |
+| 17 | Application/Lifecycle/Resource | `lifecycle/LifecycleEvents.kt` | 契约覆盖 + Runtime 通用支撑；未完成 | app/process/activity/service lifecycle 接线；hub/domain/resource lease ownership；startup/shutdown/recovery、leak evidence |
+| 18 | Collaboration/Remote/Synchronization | `collaboration/CollaborationEvents.kt` | 契约覆盖；未完成 | remote session/presence/sync/conflict producers；session isolation、disconnect/reconnect/resync；不得无实现证据宣称 CRDT/OT |
+
+**本次标记结论：18/18 领域有契约源文件；0/18 领域满足严格的“生产级完整闭环完成”门槛。** 这不是说领域模型完全没有实现，而是 main 当前证据不支持把任何域宣称为 producer/consumer integration 已验收完成。PR #638 当前只针对 Settings 与 Network 接线；在其合并前仍不得将两域的 app integration 计入 main。
+
+## C. 更新后的阶段计划与完成门禁
+
+| 阶段 | 当前 main 状态 | 下一步交付（按依赖顺序） | 退出门禁 |
+|---|---|---|---|
+| P0 Legacy EventBus audit/retirement prep | 进行中 | 对 Greenrobot EventBus 三模块、KAPT AppEventsIndex/generated sources、所有生产者/订阅者/注册/priority/sticky/thread-mode 做本地 exhaustive scan；区分 Sora/ChatAI/UI effect 专用流；写逐调用点迁移清单 | 全调用点 owner + lifecycle + replacement map；构建基线；旧模块不能提前删除 |
+| P1 Core | 基础实现已合入；验收进行中 | 对 publisher lease、close/cancel race、partial fan-out admission、scope sequence reclaim 做 deterministic tests + stress；exact-head Gradle CI；执行 JMH/GC JSON，追加原始数据与环境元数据 | exact-head CI green；并发压力无漏/重/跨 scope delivery；原始 P50/P95/P99/throughput/allocation 数据；不接受无数据性能宣称 |
+| P2 Contracts | 18 域契约初步覆盖；验收进行中 | 逐域 schema/topic/ID/payload/state-vs-event/scope/reliability 审查；建立 feature producer/consumer owner matrix；从 Settings/Network 开始真实接线，再按审计顺序推进 | 领域契约 tests + producer/consumer integration tests + exact-head CI；敏感字段审查 |
+| P3 Android | main 未实现 | lifecycle START/STOP collect semantics、Compose state/effect collector、Main dispatcher、callbackFlow registration/overflow/undelivered handling、connectivity adapter tests | lifecycle cancellation/restart、listener exactly-once unregister、overflow/error/cancel tests；Android Gradle/device evidence |
+| P4 Editor | main 未实现 | Document transaction/revision bound event API、incremental batching、gap detection/resync、Journal cursor/replay、Sora adapter | version-conflict/gap/resync/transaction tests；document text privacy；module exact-head CI |
+| P5 Runtime | 部分实现 | 补 registry/shutdown coordinator、ScopeManager race、request timeout/cancel/late-result、operation/recovery/monitoring；与 Android lifecycle/App composition root 集成 | startup/shutdown/repeated close/resource lease tests；所有 scope owners teardown；完整 runtime integration |
+| P6 Testing | main 未实现 | TestEventClock/TestScope、fake publisher/subscriber、sequence/reliability/backpressure assertions、recovery/concurrency helpers | 测试工具自身 unit tests + 示例 suites 真正采用 |
+| P7 Benchmark | benchmark 源码主体已实现 | 在稳定 runner 上运行 JMH 1/4/8 workers、GC profiler JSON；追加 heap-retention、allocation profiling、Android target device measurement | 原始结果、环境元数据、baseline/compare；无结果不算 PERF acceptance |
+| P8 Diagnostics | main 未实现 | Inspector、bounded trace/correlation timeline、metrics/drop/latency analyzer、leak detectors、redacted exporter | diagnostics overhead/retention bounds、PII/secret redaction、leak false-positive tests |
+| P9–P12 Migration & retirement | 未完成 | 逐域迁移真实 call sites；旧 EventBus retirement、generated index/KAPT 删除、settings duplicate include 清理、全仓依赖/引用验证 | 全生产 callers migrated；zero old references/generated index；full build/test + runtime regression |
+
+### C.1 18 域迁移顺序（基于依赖/低风险，状态不表示完成）
+
+1. Settings/Configuration（09）— value-free preference facts + StateFlow snapshot，先验证 removed/changed/revision。
+2. Network/Connectivity（07）— lifecycle-owned callback bridge + connectivity StateFlow + retry/backoff。
+3. Application/Lifecycle/Resource（17）— Hub/domain/lease shutdown 与 app/process lifecycle 整合。
+4. File/Workspace（03）— workspace/project scope、watcher reconnect、external change conflict。
+5. Project/Build（04）— build/task correlation、progress/log batching、terminal outcome/cancel。
+6. IDE Interaction（01）— window/panel/navigation facts；UI local state 不全局化。
+7. Terminal（05）— session/command/output bounded streams。
+8. Editor（02）— version-bound delta、transaction、gap/resync、Journal。
+9. LSP（11）— documentVersion fencing、request lifecycle、diagnostics。
+10. Git（12）— repository scope、operation outcomes、conflict/credential redaction。
+11. Search（13）— paged/incremental results、index invalidation、cancel.
+12. Plugin（10）— capability revoke/unload/owner cleanup。
+13. Storage（08）— transaction/migration/cache lifecycle; durable behavior only with real storage.
+14. Debugger/Profiler（06）— sampled telemetry and session lifecycle.
+15. Preview（16）— preview instance scope and renderer callback cleanup.
+16. AI（14）— conversation/tool/approval/token chunk lifecycle and privacy.
+17. Security/Auth/Permission/Notification（15）— high-sensitivity payload review, audit policy, platform authorization boundaries.
+18. Collaboration/Remote/Sync（18）— remote session isolation, reconnect/resync/conflict, protocol guarantees only when implemented.
+
+### C.2 Main audit limitations
+
+- This pass used GitHub main branch metadata and recursive Git Tree inventory to count and map tracked source files. It did **not** execute a local checkout-wide ripgrep, Gradle build, instrumentation test, JMH run, heap profiler or device test.
+- Therefore, source-file presence and repository structure are confirmed; implementation semantics are only confirmed to the extent documented by source-map/plan and PR evidence. Full line-by-line review of all 110 production source files and 53 tests remains a separate code-review/verification gate.
+- Current main SHA is the snapshot identifier above. Re-run the inventory when main moves; never silently carry this status to a later HEAD.
