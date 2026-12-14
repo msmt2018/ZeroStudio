@@ -136,7 +136,7 @@ public class DocumentChangeStream(
     try {
       validateNextBatch(batch)
       advanceCommittedCursor(batch)
-      if (consumers.isEmpty()) {
+      if (activeConsumers.isEmpty()) {
         incrementNoSubscriberCount()
         return DocumentStreamPublishResult.NoSubscribers
       }
@@ -194,12 +194,12 @@ public class DocumentChangeStream(
       check(registration.owner === this) {
         "Consumer registration belongs to a different stream"
       }
-      check(activeConsumers.putIfAbsent(registration.subscriptionId, registration) == null) {
-        "Subscription ID is already active on this document stream"
-      }
       check(registration.cursor.revision == mutableState.value.lastCommittedRevision &&
         registration.cursor.sequence == mutableState.value.lastCommittedSequence) {
         "Consumer cursor is stale; acquire a new snapshot before subscribing"
+      }
+      check(activeConsumers.putIfAbsent(registration.subscriptionId, registration) == null) {
+        "Subscription ID is already active on this document stream"
       }
       refreshSubscriberCounts()
     }
