@@ -1,6 +1,8 @@
 package com.zerostudio.idea.flow.event.editor.processor
 
 import com.zerostudio.idea.flow.event.editor.model.DocumentChange
+import com.zerostudio.idea.flow.event.editor.identity.DocumentRevision
+import com.zerostudio.idea.flow.event.editor.identity.DocumentSequence
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -20,6 +22,8 @@ public class DocumentChangeProcessor(
 ) {
   private val mutex = Mutex()
   private val mutableState = MutableStateFlow(initialState)
+  private var minimumRecoveryRevision: DocumentRevision? = null
+  private var minimumRecoverySequence: DocumentSequence? = null
 
   public val state: StateFlow<ConsumerRevisionState> = mutableState.asStateFlow()
 
@@ -31,9 +35,11 @@ public class DocumentChangeProcessor(
           try {
             applier.apply(change)
           } catch (cancelled: CancellationException) {
+            requireRecoveryAtLeast(change)
             mutableState.value = current.copy(syncState = ConsumerSyncState.OUT_OF_SYNC)
             throw cancelled
           } catch (failure: Exception) {
+            requireRecoveryAtLeast(change)
             mutableState.value = current.copy(syncState = ConsumerSyncState.OUT_OF_SYNC)
             throw failure
           }
@@ -50,11 +56,13 @@ public class DocumentChangeProcessor(
             ChangeApplyResult.Applied(next)
           }
           ProjectionApplyResult.RequiresSnapshot -> {
+            requireRecoveryAtLeast(change)
             val paused = current.copy(syncState = ConsumerSyncState.GAP_DETECTED)
             mutableState.value = paused
             ChangeApplyResult.Rejected(RejectionReason.PROJECTION_REQUIRES_SNAPSHOT, paused)
           }
           is ProjectionApplyResult.Rejected -> {
+            requireRecoveryAtLeast(change)
             val outOfSync = current.copy(syncState = ConsumerSyncState.OUT_OF_SYNC)
             mutableState.value = outOfSync
             ChangeApplyResult.Rejected(RejectionReason.PROJECTION_REJECTED, outOfSync)
@@ -63,6 +71,7 @@ public class DocumentChangeProcessor(
       }
       ChangeContinuity.Duplicate -> ChangeApplyResult.Duplicate(current)
       is ChangeContinuity.Gap -> {
+        requireRecoveryAtLeast(change)
         val paused = current.copy(syncState = ConsumerSyncState.GAP_DETECTED)
         mutableState.value = paused
         ChangeApplyResult.GapDetected(continuity.detail, paused)
@@ -102,8 +111,31 @@ public class DocumentChangeProcessor(
         require(snapshotState.sequence >= current.sequence) {
           "Cannot install a snapshot with an older document sequence"
         }
+        minimumRecoveryRevision?.let { minimum ->
+          require(snapshotState.revision >= minimum) {
+            "Snapshot revision does not cover the detected gap"
+          }
+        }
+        minimumRecoverySequence?.let { minimum ->
+          require(snapshotState.sequence >= minimum) {
+            "Snapshot sequence does not cover the detected gap"
+          }
+        }
       }
       mutableState.value = snapshotState
+      minimumRecoveryRevision = null
+      minimumRecoverySequence = null
+    }
+  }
+
+  private fun requireRecoveryAtLeast(change: DocumentChange) {
+    val currentRevision = minimumRecoveryRevision
+    if (currentRevision == null || change.afterRevision > currentRevision) {
+      minimumRecoveryRevision = change.afterRevision
+    }
+    val currentSequence = minimumRecoverySequence
+    if (currentSequence == null || change.sequence > currentSequence) {
+      minimumRecoverySequence = change.sequence
     }
   }
 }
