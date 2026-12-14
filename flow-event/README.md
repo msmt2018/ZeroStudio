@@ -223,3 +223,6 @@ All Editor event families now share generic typed scoped publisher/subscriber ad
 
 
 Editor code-intelligence and structure topics now cover completion, hover, definition, references, code actions, folding, symbol outline, breadcrumbs and navigation history. Async outcomes are request/revision-tagged; applied code actions carry their committed transaction identity. Runtime retains ownership of pending request Jobs and cancellation.
+
+
+The Editor L3 path now includes a bounded per-document SharedFlow stream with explicit backpressure, consumer cursor acknowledgements, lifecycle/registry management and snapshot cursor rebasing. Buffer capacity is bounded by both event count and maximum inline batch bytes. No-subscriber and backpressured commits are explicit outcomes; new collectors must start from a snapshot matching the current stream head.
