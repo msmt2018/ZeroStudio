@@ -231,3 +231,142 @@ Request lifecycle ownership: cancellable request Job/timeout/terminal-state regi
 Document stream guarantees: one bounded SharedFlow buffer per document (shared among collectors, not one queue per subscriber); byte budget is derived from batch byte ceiling × buffer capacity; SUSPEND and non-blocking tryPublish expose backpressure explicitly; no-subscriber publication advances the committed cursor and requires a fresh snapshot for a later subscriber; every consumer acknowledges only contiguous committed changes; resync rebases the active registration only when the snapshot exactly matches the current stream head.
 
 Journal reliability boundary: the included InMemoryDocumentChangeJournal is bounded and volatile, not durable. JournalStorageAdapter defines the atomic durable-storage boundary but has no production backend yet. Dispatcher appends before live publication when a journal is configured; append failure advances the committed stream cursor without delivering the delta, marks all consumers snapshot-required, and permanently marks that dispatcher journal out-of-sync until it is replaced/recovered.
+## 2026-12-15 cross-branch reconciliation and exact PR inventory
+
+Main contains only the Editor module build.gradle.kts; there are no Editor src/main Kotlin files on main.
+PR #639 on feat/flow-event-editor-production contains exactly 98 Kotlin production files in the current PR file listing. All are PRESENT_UNVERIFIED, not compile-verified or merged.
+The separate feat/editor-renderer-flow-event-expansion flow-event tree contains DEVELOPMENT_PLAN.md, README.md, audit/, flow-event-android/ and flow-event-core/ only. It contains no flow-event-editor module or modules directory in the inspected tree.
+PR #638 is already merged, but its changed files implement Runtime, Android and app bridges, not the Editor module.
+
+### PR #639 exact source list (PRESENT_UNVERIFIED)
+
+#### api/
+- api/EditorChangePublisher.kt — PRESENT_UNVERIFIED
+- api/EditorChangeSubscriber.kt — PRESENT_UNVERIFIED
+- api/EditorEventPublisher.kt — PRESENT_UNVERIFIED
+- api/EditorEventSubscriber.kt — PRESENT_UNVERIFIED
+- api/EditorEventTopics.kt — PRESENT_UNVERIFIED
+- api/EditorFileTopics.kt — PRESENT_UNVERIFIED
+- api/EditorFormattingTopics.kt — PRESENT_UNVERIFIED
+- api/EditorHistoryTopics.kt — PRESENT_UNVERIFIED
+- api/EditorIntelligenceTopics.kt — PRESENT_UNVERIFIED
+- api/EditorInteractionTopics.kt — PRESENT_UNVERIFIED
+- api/EditorLanguageTopics.kt — PRESENT_UNVERIFIED
+- api/EditorPersistenceTopics.kt — PRESENT_UNVERIFIED
+- api/EditorRenderTopics.kt — PRESENT_UNVERIFIED
+- api/EditorSearchTopics.kt — PRESENT_UNVERIFIED
+- api/EditorStructureTopics.kt — PRESENT_UNVERIFIED
+#### file/
+- file/EditorFileEvents.kt — PRESENT_UNVERIFIED
+#### formatting/
+- formatting/EditorFormattingEvents.kt — PRESENT_UNVERIFIED
+#### history/
+- history/EditorHistoryEvents.kt — PRESENT_UNVERIFIED
+- history/HistoryRevisionMapper.kt — PRESENT_UNVERIFIED
+#### identity/
+- identity/DocumentRevision.kt — PRESENT_UNVERIFIED
+- identity/DocumentSequence.kt — PRESENT_UNVERIFIED
+- identity/EditorProtocolIdentityMapper.kt — PRESENT_UNVERIFIED
+- identity/EditorViewRevision.kt — PRESENT_UNVERIFIED
+- identity/LanguageConfigRevision.kt — PRESENT_UNVERIFIED
+- identity/StreamGeneration.kt — PRESENT_UNVERIFIED
+- identity/TransactionId.kt — PRESENT_UNVERIFIED
+#### intelligence/
+- intelligence/CodeActionEvents.kt — PRESENT_UNVERIFIED
+- intelligence/CompletionEvents.kt — PRESENT_UNVERIFIED
+- intelligence/EditorIntelligenceEvents.kt — PRESENT_UNVERIFIED
+- intelligence/HoverNavigationEvents.kt — PRESENT_UNVERIFIED
+#### interaction/
+- interaction/EditorCursorEvents.kt — PRESENT_UNVERIFIED
+- interaction/EditorInputCompositionEvents.kt — PRESENT_UNVERIFIED
+- interaction/EditorInteractionEvents.kt — PRESENT_UNVERIFIED
+- interaction/EditorSelectionEvents.kt — PRESENT_UNVERIFIED
+- interaction/EditorViewportEvents.kt — PRESENT_UNVERIFIED
+#### journal/
+- journal/DocumentChangeJournal.kt — PRESENT_UNVERIFIED
+- journal/InMemoryDocumentChangeJournal.kt — PRESENT_UNVERIFIED
+- journal/JournalAppendResult.kt — PRESENT_UNVERIFIED
+- journal/JournalCheckpoint.kt — PRESENT_UNVERIFIED
+- journal/JournalCursor.kt — PRESENT_UNVERIFIED
+- journal/JournalEntry.kt — PRESENT_UNVERIFIED
+- journal/JournalIntegrity.kt — PRESENT_UNVERIFIED
+- journal/JournalReplayPage.kt — PRESENT_UNVERIFIED
+- journal/JournalRetentionPolicy.kt — PRESENT_UNVERIFIED
+- journal/JournalStorageAdapter.kt — PRESENT_UNVERIFIED
+#### language/
+- language/AnalysisRevisionGate.kt — PRESENT_UNVERIFIED
+- language/DiagnosticEvents.kt — PRESENT_UNVERIFIED
+- language/EditorLanguageEvents.kt — PRESENT_UNVERIFIED
+- language/LexerParserEvents.kt — PRESENT_UNVERIFIED
+- language/SemanticTokenEvents.kt — PRESENT_UNVERIFIED
+- language/SyntaxHighlightEvents.kt — PRESENT_UNVERIFIED
+#### lifecycle/
+- lifecycle/DocumentEventScope.kt — PRESENT_UNVERIFIED
+- lifecycle/EditorInstanceEventScope.kt — PRESENT_UNVERIFIED
+#### model/
+- model/ChangePayloadReference.kt — PRESENT_UNVERIFIED
+- model/CommitOrigin.kt — PRESENT_UNVERIFIED
+- model/DocumentChange.kt — PRESENT_UNVERIFIED
+- model/DocumentChangeBatch.kt — PRESENT_UNVERIFIED
+- model/DocumentSnapshotDescriptor.kt — PRESENT_UNVERIFIED
+- model/EditorPayloadLimits.kt — PRESENT_UNVERIFIED
+- model/TextByteRange.kt — PRESENT_UNVERIFIED
+- model/TextEditDescriptor.kt — PRESENT_UNVERIFIED
+- model/TransactionPayloadBudget.kt — PRESENT_UNVERIFIED
+- model/Utf8ByteLength.kt — PRESENT_UNVERIFIED
+#### processor/
+- processor/ChangeApplyResult.kt — PRESENT_UNVERIFIED
+- processor/ChangeContinuityValidator.kt — PRESENT_UNVERIFIED
+- processor/ConsumerRevisionState.kt — PRESENT_UNVERIFIED
+- processor/DocumentChangeApplier.kt — PRESENT_UNVERIFIED
+- processor/DocumentChangeProcessor.kt — PRESENT_UNVERIFIED
+- processor/DocumentRecoveryRequirement.kt — PRESENT_UNVERIFIED
+- processor/DuplicateChangeGuard.kt — PRESENT_UNVERIFIED
+- processor/RevisionGapDetector.kt — PRESENT_UNVERIFIED
+#### recovery/
+- recovery/DocumentConsumerCursorRebaser.kt — PRESENT_UNVERIFIED
+- recovery/DocumentResyncCoordinator.kt — PRESENT_UNVERIFIED
+- recovery/DocumentResyncRequest.kt — PRESENT_UNVERIFIED
+- recovery/DocumentResyncSession.kt — PRESENT_UNVERIFIED
+- recovery/DocumentSnapshotInstaller.kt — PRESENT_UNVERIFIED
+- recovery/DocumentSnapshotLease.kt — PRESENT_UNVERIFIED
+- recovery/DocumentSnapshotProvider.kt — PRESENT_UNVERIFIED
+- recovery/ResyncResult.kt — PRESENT_UNVERIFIED
+- recovery/SnapshotRevisionValidator.kt — PRESENT_UNVERIFIED
+#### rendering/
+- rendering/EditorLayoutEvents.kt — PRESENT_UNVERIFIED
+- rendering/EditorRenderEvents.kt — PRESENT_UNVERIFIED
+- rendering/EditorVisualEvent.kt — PRESENT_UNVERIFIED
+- rendering/LayoutRevision.kt — PRESENT_UNVERIFIED
+- rendering/RenderGeneration.kt — PRESENT_UNVERIFIED
+- rendering/RenderInvalidationCoalescer.kt — PRESENT_UNVERIFIED
+- rendering/RenderRevisionGate.kt — PRESENT_UNVERIFIED
+- rendering/VisibleRangeSubscription.kt — PRESENT_UNVERIFIED
+#### save/
+- save/DocumentSaveCoordinator.kt — PRESENT_UNVERIFIED
+- save/EditorSaveEvents.kt — PRESENT_UNVERIFIED
+- save/SaveRevisionTracker.kt — PRESENT_UNVERIFIED
+#### search/
+- search/EditorIndexInvalidation.kt — PRESENT_UNVERIFIED
+- search/EditorReplaceEvents.kt — PRESENT_UNVERIFIED
+- search/EditorSearchEvents.kt — PRESENT_UNVERIFIED
+#### stream/
+- stream/DocumentChangeDispatcher.kt — PRESENT_UNVERIFIED
+- stream/DocumentChangeStream.kt — PRESENT_UNVERIFIED
+- stream/DocumentConsumerCursor.kt — PRESENT_UNVERIFIED
+- stream/DocumentConsumerRegistration.kt — PRESENT_UNVERIFIED
+
+### Remaining implementation responsibilities (not present in the PR inventory)
+
+- Sora/DocumentProvider/FileWatcher producer adapters and authoritative DocumentTransaction bridge.
+- Runtime-integrated Document/EditorInstance scope registries, owner lifecycle and deterministic teardown.
+- Authoritative Document/EditorInstance state stores and lifecycle projections.
+- Durable Journal adapter backed by the Storage owner; current InMemory Journal is not durable.
+- Real editor-api producer/consumer wiring, external file reconciliation and save-conflict integration.
+- Renderer integration consuming visible range plus bounded overscan; current rendering contracts do not prove renderer integration.
+- Parser/LSP service integration and cancellation propagation.
+- Exact-head compile/integration verification and measured performance evidence.
+
+### Gate
+
+Do not begin Editor test-source planning or implementation until the full production source map and plan have been implemented and reconciled. Cancelled Actions runs are not passing verification.
