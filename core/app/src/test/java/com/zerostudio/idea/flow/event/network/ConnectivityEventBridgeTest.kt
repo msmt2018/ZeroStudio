@@ -14,6 +14,7 @@ import com.zerostudio.idea.flow.event.core.internal.InMemoryEventBus
 import com.zerostudio.idea.flow.event.core.subscription.SubscriptionOptions
 import com.zerostudio.idea.flow.event.runtime.ApplicationEventRuntime
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -22,6 +23,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -41,6 +43,7 @@ class ConnectivityEventBridgeTest {
           transports = setOf(NetworkTransport.WIFI),
         )
       )
+    platform.failNextSnapshot(IllegalStateException("temporary snapshot failure"))
     val bus = InMemoryEventBus()
     val parentScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     val runtime =
@@ -81,8 +84,11 @@ class ConnectivityEventBridgeTest {
           transports = setOf(NetworkTransportType.WIFI),
         )
       assertEquals(connected, withTimeout(TEST_TIMEOUT_MILLIS) { received.receive() })
-      assertEquals(connected, bridge.states.value)
-      assertEquals(1, platform.registerCount.get())
+      assertEquals(
+        connected,
+        withTimeout(TEST_TIMEOUT_MILLIS) { bridge.states.first { it == connected } },
+      )
+      assertEquals(2, platform.registerCount.get())
 
       platform.update(NetworkConnectivityState.DISCONNECTED)
       val disconnected =
@@ -91,7 +97,10 @@ class ConnectivityEventBridgeTest {
           hasNetwork = false,
         )
       assertEquals(disconnected, withTimeout(TEST_TIMEOUT_MILLIS) { received.receive() })
-      assertEquals(disconnected, bridge.states.value)
+      assertEquals(
+        disconnected,
+        withTimeout(TEST_TIMEOUT_MILLIS) { bridge.states.first { it == disconnected } },
+      )
 
       platform.update(
         NetworkConnectivityState(
@@ -113,7 +122,10 @@ class ConnectivityEventBridgeTest {
           transports = setOf(NetworkTransportType.CELLULAR),
         )
       assertEquals(unvalidated, withTimeout(TEST_TIMEOUT_MILLIS) { received.receive() })
-      assertEquals(unvalidated, bridge.states.value)
+      assertEquals(
+        unvalidated,
+        withTimeout(TEST_TIMEOUT_MILLIS) { bridge.states.first { it == unvalidated } },
+      )
     } finally {
       bridgeJob.cancelAndJoin()
       subscription.cancelAndJoin()
@@ -122,17 +134,25 @@ class ConnectivityEventBridgeTest {
       received.close()
     }
 
-    assertEquals(1, platform.unregisterCount.get())
+    assertEquals(2, platform.unregisterCount.get())
   }
 
   private class MutableConnectivityPlatform(
     @Volatile private var current: NetworkConnectivityState,
   ) : ConnectivityPlatform {
     private var callback: (() -> Unit)? = null
+    private val nextSnapshotFailure = AtomicReference<RuntimeException?>()
     val registerCount = AtomicInteger()
     val unregisterCount = AtomicInteger()
 
-    override fun snapshot(): NetworkConnectivityState = current
+    override fun snapshot(): NetworkConnectivityState {
+      nextSnapshotFailure.getAndSet(null)?.let { throw it }
+      return current
+    }
+
+    fun failNextSnapshot(failure: RuntimeException) {
+      nextSnapshotFailure.set(failure)
+    }
 
     override fun register(onChanged: () -> Unit): ListenerRegistration {
       registerCount.incrementAndGet()
@@ -150,6 +170,6 @@ class ConnectivityEventBridgeTest {
   }
 
   private companion object {
-    const val TEST_TIMEOUT_MILLIS = 2_000L
+    const val TEST_TIMEOUT_MILLIS = 5_000L
   }
 }
