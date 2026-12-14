@@ -196,3 +196,6 @@ The first Editor protocol source slice is committed on PR #639: typed DocumentRe
 
 
 E1 payload contract: inline replacement text is capped at 64 KiB UTF-8; larger content requires an immutable payload reference. The current implementation counts UTF-8 bytes without creating an intermediate ByteArray. This source change is not a benchmark result and remains compile-unverified.
+
+
+Editor transaction mapping now includes an immutable committed-input boundary, validation/ordering helpers, aggregate payload budgets and bounded transaction batches. Each batch preserves committed transaction boundaries and checks document identity, stream generation, revision continuity and document sequence continuity. Large edit lists use an EDIT_BATCH resource reference instead of an unbounded inline collection. Sources are committed but not compile-verified; no Editor tests have been added.
