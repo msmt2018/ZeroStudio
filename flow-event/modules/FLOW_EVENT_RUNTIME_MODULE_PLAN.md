@@ -141,7 +141,8 @@ core/app/src/main/java/com/zerostudio/idea/flow/event/settings/
 ├── [x] SettingsEventBridge.kt
 └── [x] SettingsEventRevisionClock.kt
 core/app/src/test/java/com/zerostudio/idea/flow/event/settings/
-└── [x] SettingsEventRevisionClockTest.kt # 尚未获正式 Gradle/JUnit 验证
+├── [x] SettingsEventRevisionClockTest.kt # 尚未获正式 Gradle/JUnit 验证
+└── [x] SettingsEventBridgeTest.kt # Runtime 发布/订阅和 sink 清理；尚未获正式执行
 core/common/src/main/java/com/zerostudio/idea/managers/
 └── [x] PreferenceFlowEventSink.java
     [~] PreferenceManager.java # 兼容发布旧 EventBus，同时通知 value-free Flow sink

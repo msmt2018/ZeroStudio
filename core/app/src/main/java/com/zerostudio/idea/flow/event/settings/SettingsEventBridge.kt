@@ -5,12 +5,13 @@ import com.zerostudio.idea.flow.event.contracts.settings.SettingsTopics
 import com.zerostudio.idea.flow.event.core.api.ScopedDeliveryResult
 import com.zerostudio.idea.flow.event.core.model.EventMetadata
 import com.zerostudio.idea.flow.event.core.model.ScopeId
-import com.zerostudio.idea.flow.event.runtime.ApplicationEventRuntime
 import com.zerostudio.idea.flow.event.core.subscription.SubscriptionHandle
+import com.zerostudio.idea.flow.event.core.subscription.SubscriptionOptions
+import com.zerostudio.idea.flow.event.runtime.ApplicationEventRuntime
 import com.zerostudio.idea.managers.PreferenceFlowEventSink
-import com.zerostudio.idea.managers.PreferenceManager
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.withContext
@@ -31,8 +32,8 @@ class SettingsEventBridge @Inject constructor(
    * The legacy EventBus remains in place for consumers not yet migrated. Preference values are
    * intentionally excluded from the typed event payload.
    */
-  public suspend fun run(
-    preferenceManager: PreferenceManager,
+  internal suspend fun run(
+    setPreferenceFlowEventSink: (PreferenceFlowEventSink?) -> Unit,
     onEvent: suspend (SettingsEvent) -> Unit,
   ) {
     synchronized(this) {
@@ -45,9 +46,14 @@ class SettingsEventBridge @Inject constructor(
     try {
       val domain = runtime.applicationDomain()
       subscription =
-        domain.subscribe(SettingsTopics.events) { envelope -> onEvent(envelope.payload) }
-      preferenceManager.setPreferenceFlowEventSink(this)
+        domain.subscribe(
+          topic = SettingsTopics.events,
+          options = SubscriptionOptions<SettingsEvent>(start = CoroutineStart.UNDISPATCHED),
+        ) { envelope ->
+          onEvent(envelope.payload)
+        }
       sinkAttached = true
+      setPreferenceFlowEventSink(this)
 
       for (event in pendingEvents) {
         val result =
@@ -67,7 +73,7 @@ class SettingsEventBridge @Inject constructor(
       }
     } finally {
       if (sinkAttached) {
-        preferenceManager.setPreferenceFlowEventSink(null)
+        setPreferenceFlowEventSink(null)
       }
       pendingEvents.close()
       subscription?.let { handle ->

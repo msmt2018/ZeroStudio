@@ -182,7 +182,10 @@ class IDEApplication : BaseApplication() {
         .installDefaultEventBus(true)
 
     flowEventScope.launch(start = CoroutineStart.UNDISPATCHED) {
-      settingsEventBridge.run(prefManager, ::onSettingsEvent)
+      settingsEventBridge.run(
+        setPreferenceFlowEventSink = { sink -> prefManager.setPreferenceFlowEventSink(sink) },
+        onEvent = ::onSettingsEvent,
+      )
     }
 
     AppCompatDelegate.setDefaultNightMode(GeneralPreferences.uiMode)
