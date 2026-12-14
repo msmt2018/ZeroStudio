@@ -28,6 +28,7 @@ public class PreferenceManager {
 
   private final SharedPreferences prefs;
   private boolean isReadOnly = false;
+  private volatile PreferenceFlowEventSink flowEventSink;
 
   public PreferenceManager(Context ctx) {
     this(ctx, null);
@@ -56,6 +57,14 @@ public class PreferenceManager {
 
   protected void dispatchRemoveEvent(final String key) {
     EventBus.getDefault().post(new PreferenceRemoveEvent(key));
+    final var sink = flowEventSink;
+    if (sink != null) {
+      sink.onPreferenceRemoved(key);
+    }
+  }
+
+  public void setPreferenceFlowEventSink(PreferenceFlowEventSink sink) {
+    flowEventSink = sink;
   }
 
   /**
@@ -89,6 +98,10 @@ public class PreferenceManager {
 
   protected void dispatchChangeEvent(final PreferenceChangeEvent event) {
     EventBus.getDefault().post(event);
+    final var sink = flowEventSink;
+    if (sink != null) {
+      sink.onPreferenceChanged(event.getKey());
+    }
   }
 
   public void putFloat(String key, float val) {

@@ -472,6 +472,7 @@ xml-javax-stream = { module = "zerostudio:javax-stream", version = "1.0" }
 
 # Tests
 tests-junit = { module = "junit:junit", version.ref = "junit" }
+tests-kotlinx-coroutines-test = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-test", version.ref = "kotlin-coroutines" }
 tests-junit-jupiter = { module = "org.junit.jupiter:junit-jupiter", version.ref = "junit-jupiter" }
 tests-junit-vintage = { module = "org.junit.vintage:junit-vintage-engine", version.ref = "junit-jupiter" }
 tests-junit-platformLauncher = { module = "org.junit.platform:junit-platform-launcher" }

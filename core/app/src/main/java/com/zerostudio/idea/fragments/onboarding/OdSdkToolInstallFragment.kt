@@ -23,9 +23,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.net.ConnectivityManager
-import android.net.Network
-import android.net.NetworkCapabilities
-import android.net.NetworkRequest
 import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
@@ -97,16 +94,21 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.DialogProperties
-import androidx.core.content.getSystemService
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.github.appintro.SlidePolicy
 import com.google.gson.Gson
 import com.zerostudio.idea.R
 import com.zerostudio.idea.activities.OnboardingActivity
 import com.zerostudio.idea.app.configuration.IDEBuildConfigProvider
+import com.zerostudio.idea.flow.event.android.lifecycle.LifecycleEventCollector
+import com.zerostudio.idea.flow.event.android.lifecycle.LifecycleSubscription
+import com.zerostudio.idea.flow.event.contracts.network.ConnectivityChanged
+import com.zerostudio.idea.flow.event.contracts.network.NetworkTransportType
+import com.zerostudio.idea.flow.event.network.ConnectivityEventBridge
 import com.zerostudio.idea.repository.sdkmanager.models.SdkManifest
 import com.zerostudio.idea.repository.sdkmanager.models.SdkTreeNode
 import com.zerostudio.idea.repository.sdkmanager.services.SdkInstallerManager
@@ -118,10 +120,13 @@ import com.zerostudio.idea.utils.getConnectionInfo
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
+import dagger.hilt.android.AndroidEntryPoint
+import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -130,11 +135,14 @@ import kotlinx.coroutines.withContext
  *
  * @author android_zero
  */
+@AndroidEntryPoint
 class OdSdkToolInstallFragment : Fragment(), SlidePolicy {
 
   private var backgroundDataRestrictionReceiver: BroadcastReceiver? = null
-  private var networkStateChangeCallback: ConnectivityManager.NetworkCallback? = null
+  private var networkStateSubscription: LifecycleSubscription? = null
   private val netStateFlow = MutableStateFlow(ConnectionInfo.UNKNOWN)
+
+  @Inject lateinit var connectivityEventBridge: ConnectivityEventBridge
 
   private val setupViewModel: OdSdkSetupViewModel by viewModels()
 
@@ -174,36 +182,32 @@ class OdSdkToolInstallFragment : Fragment(), SlidePolicy {
     removeNetworkMonitors()
   }
 
-  private fun updateConnectionStatus(networkCapabilities: NetworkCapabilities? = null) {
-    netStateFlow.value = getConnectionInfo(requireContext(), networkCapabilities)
+  private fun updateConnectionStatus() {
+    netStateFlow.value = getConnectionInfo(requireContext())
+  }
+
+  private fun updateConnectionStatus(state: ConnectivityChanged) {
+    if (!state.hasNetwork) {
+      netStateFlow.value = ConnectionInfo.UNKNOWN
+      return
+    }
+
+    netStateFlow.value =
+        ConnectionInfo(
+            isConnected = state.isValidated,
+            isCellularTransport = NetworkTransportType.CELLULAR in state.transports,
+            isMeteredConnection = state.isMetered,
+            isBackgroundDataRestricted =
+                getConnectionInfo(requireContext()).isBackgroundDataRestricted,
+        )
   }
 
   private fun monitorNetworkState() {
-    val connectivityManager = requireContext().getSystemService<ConnectivityManager>() ?: return
-    networkStateChangeCallback?.also { connectivityManager.registerDefaultNetworkCallback(it) }
-
-    networkStateChangeCallback =
-        object : ConnectivityManager.NetworkCallback() {
-          override fun onCapabilitiesChanged(
-              network: Network,
-              networkCapabilities: NetworkCapabilities,
-          ) {
-            updateConnectionStatus(networkCapabilities)
-          }
-
-          override fun onLost(network: Network) {
-            netStateFlow.value = ConnectionInfo.UNKNOWN
-          }
-        }
-
-    val networkRequest =
-        NetworkRequest.Builder()
-            .addCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
-            .addTransportType(NetworkCapabilities.TRANSPORT_CELLULAR)
-            .addTransportType(NetworkCapabilities.TRANSPORT_ETHERNET)
-            .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
-            .build()
-    connectivityManager.registerNetworkCallback(networkRequest, networkStateChangeCallback!!)
+    networkStateSubscription =
+        LifecycleEventCollector(viewLifecycleOwner)
+            .collect(connectivityEventBridge.states.filterNotNull()) { state ->
+              updateConnectionStatus(state)
+            }
 
     backgroundDataRestrictionReceiver =
         object : BroadcastReceiver() {
@@ -220,14 +224,17 @@ class OdSdkToolInstallFragment : Fragment(), SlidePolicy {
   }
 
   private fun removeNetworkMonitors() {
-    networkStateChangeCallback?.also {
-      requireContext().getSystemService<ConnectivityManager>()?.unregisterNetworkCallback(it)
-      networkStateChangeCallback = null
-    }
+    networkStateSubscription?.close()
+    networkStateSubscription = null
     backgroundDataRestrictionReceiver?.also {
       requireContext().unregisterReceiver(it)
       backgroundDataRestrictionReceiver = null
     }
+  }
+
+  override fun onDestroyView() {
+    removeNetworkMonitors()
+    super.onDestroyView()
   }
 
   override val isPolicyRespected: Boolean
@@ -239,7 +246,7 @@ class OdSdkToolInstallFragment : Fragment(), SlidePolicy {
 
   @Composable
   private fun SetupConfigurationScreen() {
-    val netState by netStateFlow.collectAsState()
+    val netState by netStateFlow.collectAsStateWithLifecycle()
     val isLoading by setupViewModel.isLoading.collectAsState()
     val treeNodes by setupViewModel.treeNodes.collectAsState()
     val hasPendingChanges by setupViewModel.hasPendingChanges.collectAsState()

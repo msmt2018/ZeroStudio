@@ -5,6 +5,7 @@ import com.zerostudio.idea.flow.event.core.api.EventTopic
 import com.zerostudio.idea.flow.event.core.api.ScopedDeliveryResult
 import com.zerostudio.idea.flow.event.core.api.ScopedEventBus
 import com.zerostudio.idea.flow.event.contracts.common.OperationId
+import com.zerostudio.idea.flow.event.contracts.common.RequestId
 import com.zerostudio.idea.flow.event.core.model.EventEnvelope
 import com.zerostudio.idea.flow.event.core.model.EventMetadata
 import com.zerostudio.idea.flow.event.core.model.ScopeId
@@ -20,6 +21,8 @@ import com.zerostudio.idea.flow.event.runtime.operation.OperationHandle
 import com.zerostudio.idea.flow.event.runtime.operation.OperationLifecycleRegistry
 import com.zerostudio.idea.flow.event.runtime.resource.ResourceLease
 import com.zerostudio.idea.flow.event.runtime.resource.ResourceLeaseRegistry
+import com.zerostudio.idea.flow.event.runtime.request.PendingRequest
+import com.zerostudio.idea.flow.event.runtime.request.PendingRequestRegistry
 import com.zerostudio.idea.flow.event.runtime.subscription.SubscriptionGroup
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -35,6 +38,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withContext
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
+import kotlin.time.Duration
 
 /**
  * A lifecycle-owned routing boundary for a single immutable [EventScope].
@@ -59,6 +63,7 @@ public class EventDomain internal constructor(
   internal val domainScope =
     CoroutineScope(parentScope.coroutineContext + domainJob)
   private val operations = OperationLifecycleRegistry(domainJob)
+  private val requests = PendingRequestRegistry(domainScope)
   private val subscriptions = SubscriptionGroup()
   private val resourceLeases = ResourceLeaseRegistry()
 
@@ -191,10 +196,37 @@ public class EventDomain internal constructor(
     }
   }
 
+  /**
+   * Opens a correlated request whose deadline and transport cancellation belong to this domain.
+   *
+   * The caller remains responsible for sending the request and completing the returned handle
+   * when its response arrives. Runtime does not retry or interpret request payloads.
+   */
+  public suspend fun <T : Any> openRequest(
+    id: RequestId,
+    timeout: Duration,
+    cancelTransport: () -> Unit,
+  ): PendingRequest<T> {
+    gate.lock()
+    try {
+      check(stateRef.get() == DomainState.OPEN && domainJob.isActive) {
+        "Cannot open a request on an inactive domain"
+      }
+      return requests.open(id, timeout, cancelTransport)
+    } finally {
+      gate.unlock()
+    }
+  }
+
   public val activeOperationCount: Int
     get() = operations.size
 
+  public val activeRequestCount: Int
+    get() = requests.size
+
   public fun findOperation(id: OperationId): OperationHandle? = operations.find(id)
+
+  public fun findRequest(id: RequestId): PendingRequest<*>? = requests.find(id)
 
   public suspend fun close() {
     verifyCloseCaller(currentCoroutineContext()[Job])
@@ -232,6 +264,12 @@ public class EventDomain internal constructor(
 
       try {
         operations.close()
+      } catch (cause: Throwable) {
+        failure = mergeFailure(failure, cause)
+      }
+
+      try {
+        requests.close()
       } catch (cause: Throwable) {
         failure = mergeFailure(failure, cause)
       }
