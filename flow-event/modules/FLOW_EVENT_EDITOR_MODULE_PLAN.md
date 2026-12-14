@@ -1076,3 +1076,8 @@ EditorStreamHandle now observes both the ordered delta Flow and DocumentStreamSt
 ## 23. Document stream generation replacement — 2026-12-15
 
 DocumentStreamRegistry now supports explicit stream replacement for a logical DocumentId. Replacement requires a strictly newer StreamGeneration and a runtime owner callback that retires old collector/subscription jobs before closing and swapping the old stream. This separates same-generation gap recovery from producer-lifetime replacement and prevents old-generation events from being accepted by a new stream. Sources are committed but unverified.
+
+
+## 24. Consumer-to-journal cursor resolution — 2026-12-15
+
+Added `DocumentChangeJournal.cursorAt(revision, sequence)` and the matching storage-adapter contract. `JournalReplayCoordinator.replayFromCurrentProcessorCursor` now resolves the consumer's last applied document position to the retained journal cursor, avoiding a second persisted cursor in each EditorInstance. If the position is no longer retained, it requests snapshot recovery. Sources are committed but unverified.
