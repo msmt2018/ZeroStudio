@@ -3,6 +3,7 @@ package com.zerostudio.idea.flow.event.editor.transaction
 import com.zerostudio.idea.flow.event.editor.model.ChangePayloadReference
 import com.zerostudio.idea.flow.event.editor.model.ContentType
 import com.zerostudio.idea.flow.event.editor.model.EditorPayloadLimits
+import com.zerostudio.idea.flow.event.editor.model.TransactionPayloadBudget
 
 /** Validates committed transaction metadata before it is admitted to an event stream. */
 public object TransactionRecordValidator {
