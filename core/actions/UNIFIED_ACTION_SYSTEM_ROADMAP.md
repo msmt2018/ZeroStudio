@@ -42,7 +42,7 @@
 | Phase 5 — Navigation | **Core 契约已实现；Host 迁移未完成** | Destination/Registry/ScreenNavigator 等 JVM Core 已存在；Activity/Fragment/View/Compose/Dialog/Sheet Host adapters、实际页面迁移与恢复回归未完成。 |
 | Phase 6 — Presentation Tokens | **Token Core 已实现；完整验收未完成** | Renderer-neutral Material 3 tokens/resolver 已存在；主题/样式覆盖与各窗口、RTL、fontScale、高对比验证未完成。 |
 | Phase 7 — Compose Renderer | **Renderer 实现持续扩展；当前 HEAD 编译验证失败，阶段验收未完成** | 已有 Theme、Toolbar、Dropdown、Selection Toolbar、NavigationBar/Rail/Drawer、Palette、Dialog、BottomSheet、Progress Indicator、Tooltip、Material/Action/Template Catalog 与部分模板源码。Actions Core Validation #531（commit `58d83a2`）Core JVM 步骤通过，但 Compose Android Test Kotlin 编译因 ActionNavigationDrawerTest/ActionTooltipTest 错误导入 `assertExists` 失败；两个错误 import 已在后续 main 提交删除，NavigationBar 与测试源码也已新增，均待新 HEAD CI。该工作流不执行 instrumentation tests。Gallery、剩余模板、平台键事件到 ActionDispatcher 的宿主分派及 RTL/fontScale/accessibility/reduced-motion/多窗口设备验证仍未完成。新 Editor Host 尚未装配实际 Registry resolver、Owner/Context supplier 和失败回调。 |
-| Phase 8 — Feature Migration | **Core Runtime composition root 已实现；新 Editor Host 和业务页面迁移尚未接入** | 新增 `ActionRuntime` 统一装配 Action/Provider/State/Task/DynamicGroup/Shortcut Registry、Dispatcher 与 Tree Resolver，含 Provider lease 状态清理和幂等生命周期；但 EditorTextClipboardActionProvider 与 EditorSelectionActionProvider 仍未接入当前有效的新 Editor Host。editor/impl 已由 editor-core/README.md 标记为历史废弃目录，其中 EditorActionRuntime 的注册不构成新架构接入。:editor-core:editor-core 已注册，但本轮未发现 EditorRuntime/EditorModuleGraph 或 Action Runtime/Renderer 接线。本轮已修改 :core:actions 聚合模块，新增对 :core:actions:core / :core:actions:compose 的 api 依赖；旧 UI/Sora/Navigation 依赖仍暂留。旧 EditorActionsMenu、ActionMenuUtils、FileTreeActionHandler、SelectAllAction 和旧 Actions API 调用方仍存在。 |
+| Phase 8 — Feature Migration | **Editor Runtime 已接通 Selection + Clipboard Provider 的生产适配层；Compose Host 与其他业务域迁移未完成** | `:editor-core:editor-runtime` 新增 version-bound ContextFactory、Selection Gateway、Android Clipboard Gateway；Runtime 注册 Select All/Clear Selection/Copy/Cut/Paste，detach 清理 context 状态。仍缺实际 Compose Editor Host 的 ActionTree 快照订阅与 ActionInvoker 接线，其他 Editor/Project/File/Build/Terminal/Git Provider 尚未迁移；精确 HEAD 构建和运行验证待 CI。 |
 | Phase 9 — Legacy Retirement | **未开始** | 旧 ActionItem/ActionData/ActionsRegistry/Menu 及调用方仍存在；不得标记完成。 |
 | Phase 10 — Hardening | **未开始** | 尚无可复现的完整压力、恢复、内存、设备与性能基准报告。 |
 
@@ -622,3 +622,10 @@ The general Android APK workflow at the prior HEAD also exposed separate existin
 - Command Palette supports the IME Search action by dispatching the first interactable result; empty or all-disabled result sets do not dispatch.
 - Confirmation Dialog emits Confirm feedback at the confirmation callback boundary.
 - No test source was added. Phase 7 remains in progress and unaccepted; Focus restoration, predictive Back, host-owned modal restoration, adaptive layout, and device accessibility evidence remain outstanding.
+
+
+## Phase 8 implementation update — 2026-12-15
+
+The active `:editor-core:editor-runtime` now has production adapters for the existing editor selection and clipboard providers. This resolves the previously documented missing `EditorActionContextFactory` and `EditorSessionSelectionGateway` declarations and adds the missing `EditorTextClipboardActionProvider` registration.
+
+This is a partial Feature Provider migration, not Phase 8 acceptance. The Compose Editor Host still needs to collect context/action/tree snapshots and dispatch through a host-owned ActionInvoker. Remaining provider domains and exact-head Android/Compose validation are open. No test source was added in this source-first increment.

@@ -565,3 +565,36 @@ A phase is accepted only when:
 - no old API bridge was introduced;
 - accessibility, responsive behavior and error paths are evidenced;
 - performance claims have reproducible benchmark/profiler output.
+
+
+## 2026-12-15 implementation delta — Phase 8 Editor Runtime adapters
+
+This dated section supersedes the earlier blocker statement in §2.2 for the current source tree. It records source implementation only; exact-head compilation and runtime acceptance remain pending.
+
+### Production files added or changed
+
+| Path | Change | Responsibility / safety boundary |
+|---|---|---|
+| `editor-core/editor-runtime/build.gradle.kts` | Added public dependency on `:core:actions:core` | Makes the ActionRuntime and provider contracts used by the public runtime composition root available to this module and downstream hosts. |
+| `.../actions/EditorActionRuntime.kt` | Replaced the incomplete registration setup | Registers both EditorSelection and EditorTextClipboard providers; requires application Context for the Android clipboard adapter; invalidates per-session Action state on detach; retains deterministic provider/runtime close ordering. |
+| `.../actions/EditorActionContextFactory.kt` | New | Captures immutable document identity/version/length/line count, read-only state, language ID and primary cursor endpoints from one version-consistent snapshot; closes the snapshot lease before returning. |
+| `.../actions/EditorSessionSelectionGateway.kt` | New | Resolves the live session on every call; rejects stale session/document/selection context; uses stable cursor identity and UTF-8 byte offsets for Select All/Clear Selection; preserves multi-cursor identities. |
+| `.../actions/EditorSessionClipboardGateway.kt` | New | Android clipboard boundary; Copy/Cut/Paste use bounded document snapshot reads, revision-fenced edit transactions, explicit 4 MiB clipboard limit, and typed failure results. |
+
+### Explicit behavior
+
+- No editor text is stored in ActionContext or ActionDefinition.
+- No Activity/View/Compose reference is retained by Core or provider definitions.
+- Clipboard selection text is read in bounded chunks (128 KiB per read) and never silently truncated. Selections above 4 MiB are rejected with an explicit failure.
+- Cut publishes clipboard content before attempting the version-bound deletion; if the document transaction conflicts or fails, the document remains unchanged and the clipboard still contains the copied text.
+- Paste and Cut use the authoritative EditorDocument transaction path and do not introduce a second undo/history implementation.
+- Contexts include the primary cursor endpoints even when collapsed, so stale caret/selection actions can be rejected rather than applying to a newer cursor location.
+
+### Remaining Phase 8 work
+
+- Expose ActionTree resolution and ActionInvoker dispatch through an actual Compose Editor Host binding; this increment does not claim that a visible editor page consumes the snapshots.
+- Add providers for undo/redo, cursor/line operations, search, language/LSP, file tree, project, build, terminal, Git and other domains only after each domain gateway and owner lifecycle are identified.
+- Keep provider registrations scoped to the owning EditorActionRuntime; project/application providers require their own owner and teardown.
+- Phase 8 remains IN PROGRESS until live host registration, snapshot collection, invocation, cancellation, stale-context rejection and domain migration are integrated and validated.
+
+No test source was added or planned in this implementation increment, in accordance with the source-map-first gate.

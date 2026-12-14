@@ -159,3 +159,15 @@ The next renderer adoption slice is committed on `main`:
 - `components/ActionDialog.kt`: emits Confirm feedback at the explicit confirmation callback boundary, not when the dialog is displayed.
 
 The renderer remains host-driven: these components do not create a navigation stack, mutate ActionState, or take ownership of domain task lifetimes. Focus return, predictive Back, dialog/sheet lifecycle restoration, adaptive layout policy, and real-device accessibility verification remain open work. No test source was added in this slice.
+
+
+## 2026-12-15 renderer interaction adoption status
+
+The current interaction implementation also includes the following production call-site changes (in addition to the earlier shared haptic/motion policy and foundational controls):
+
+- `components/ActionDropdownMenu.kt`: non-blank semantic state descriptions are assigned without passing nullable values into Compose semantics.
+- `components/ActionNavigationRail.kt` and `ActionNavigationDrawer.kt`: selection feedback is emitted only for enabled transitions to a different destination.
+- `components/ActionCommandPalette.kt`: IME Search dispatches the first enabled/interactable result and dismisses only after dispatch.
+- `components/ActionDialog.kt`: confirmation feedback occurs at the explicit confirm callback boundary.
+
+These are incremental adoption records. The remaining renderer source audit, catalog reconciliation, focus restoration, predictive Back, adaptive window behavior, accessibility and device acceptance remain open.
