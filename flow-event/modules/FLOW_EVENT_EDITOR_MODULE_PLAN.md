@@ -984,3 +984,10 @@ src/main/kotlin/com/zerostudio/idea/flow/event/editor/
 - Flow Event Core 的重复 scope/sequence reclamation 声明已在 PR #640 修复；保留 `sequenceCounters + sequenceKeysByScope` 的 scope-owned 释放路径，删除旧的 `retainedSequences` 路径和重复构造参数。
 - Sora Editor 的 `androidx.collection` 作为 API 依赖加入模块；11 个旧 R import 改为当前 module namespace 对应的 R 类。
 - 这些修改尚待 PR #640 exact-head workflow 结果；不能标记为构建通过。
+
+
+### 15.6 Android Lifecycle adapter 构建修复（2026-12-15）
+
+- `LifecycleEventCollector` 仅持有 Lifecycle collection Job；删除无消费者的 AtomicBoolean 状态和错误构造参数，保留 repeatOnLifecycle 对活动区间的取消/重建语义。
+- `:flow-event:flow-event-android` 增加 Runtime API 依赖，供公开的 EventDomain lifecycle extension 使用。
+- 该修复待 PR #640 exact-head Flow Event/Editor Core workflow 验证。
