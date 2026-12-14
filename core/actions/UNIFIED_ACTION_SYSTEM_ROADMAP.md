@@ -1026,7 +1026,7 @@ The implementation and instrumentation source files are registered on the existi
 - Added Compose-only `ActionHapticPolicy` / `ActionHapticEvent` / `ActionHapticFeedback` and `ActionHapticProvider` / `LocalActionHapticPolicy` for screen-scoped settings; frequent slider ticks are throttled by a configurable 40ms default interval; terminal Success/Failure/PartialSuccess results map to Confirm/Reject while Cancelled/Deferred/navigation/input requests remain silent. Core JVM remains free of Android and Compose dependencies.
 - Default policy keeps ordinary keyboard activation feedback opt-in and enables semantic selection, toggle, gesture and outcome categories. Host must dispatch Confirm/Reject from one authoritative ActionResult observer; renderer click callbacks must not guess asynchronous outcomes.
 - Added instrumentation source for policy-disabled silence and platform haptic mapping.
-- Enforced a 48dp minimum touch target for ActionButton, ActionIconButton, ActionListItem and ActionChip.
+- Enforced a 48dp minimum touch target for ActionButton, ActionIconButton, ActionListItem and ActionChip. Added shared ActionMotionTokens and a restrained 0.98 pressed scale on ActionButton/IconButton using the same InteractionSource as Material ripple; layout/hit-test bounds remain unchanged.
 
 ### Scope and validation
 - This is the first implementation slice, not completion of all component haptics, visual states, motion, or Phase 7.
