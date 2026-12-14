@@ -25,6 +25,17 @@ class PagePrefetchDemandFactoryTest {
     assertEquals(listOf(2L, 1L, 0L), backward.pageIndices)
   }
 
+  @Test fun neutralDirectionIsNormalizedToContractPriorityOrder() {
+    val id = DocumentId("factory-doc")
+    val version = DocumentVersion(7)
+    val index = DocumentPageIndex(id, version, 40L, (0L..3L).map { page ->
+      DocumentPageDescriptor(id, version, page, TextRange(TextOffset(page * 10), TextOffset((page + 1) * 10)))
+    })
+    val demand = PagePrefetchDemandFactory(PagePrefetchPolicy(3))
+      .create(index, 1L, PagePrefetchDemand.Direction.NONE, 23L)
+    assertEquals(listOf(0L, 2L, 3L), demand.pageIndices)
+  }
+
   @Test fun edgeAnchorProducesBoundedEmptyDemand() {
     val id = DocumentId("empty-doc")
     val index = DocumentPageIndex(id, DocumentVersion(0), 0L, emptyList())
