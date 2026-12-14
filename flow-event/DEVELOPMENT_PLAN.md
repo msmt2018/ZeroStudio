@@ -1568,3 +1568,6 @@ Editor code-intelligence/structure increment: added versioned completion, hover,
 
 
 Editor L3 stream increment: added bounded per-document SharedFlow delta streams, byte/count configuration, explicit suspend/tryPublish backpressure results, per-consumer registration/cursor acknowledgements, stream lifecycle/registry and snapshot cursor rebasing. New collectors require a snapshot at the exact stream head; a lagging consumer resumes only after a validated snapshot matches that head. No unbounded per-subscriber queues are used. Sources remain unverified; no Editor tests were added.
+
+
+Editor Journal increment: committed bounded cursor-addressable journal, SHA-256 event integrity, retention, replay pages, checkpoint contract, in-memory volatile implementation and durable storage SPI. Dispatcher writes the journal before live delivery; append failure fails closed and forces snapshot recovery. The in-memory implementation is not durable and no durable backend is complete. No Editor tests were added; sources remain unverified.
