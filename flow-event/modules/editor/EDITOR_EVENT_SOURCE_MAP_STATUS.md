@@ -85,7 +85,8 @@ flow-event-editor/src/main/kotlin/com/zerostudio/idea/flow/event/editor/
 | IMPLEMENTED_SOURCE_UNVERIFIED | identity/TransactionId.kt | transaction identity |
 | IMPLEMENTED_SOURCE_UNVERIFIED | identity/EditorProtocolIdentityMapper.kt | Contracts identity bridge without Android dependency |
 | IMPLEMENTED_SOURCE_UNVERIFIED | model/TextByteRange.kt | canonical UTF-8 byte range |
-| IMPLEMENTED_SOURCE_UNVERIFIED | model/ChangePayloadReference.kt | immutable large payload reference |
+| IMPLEMENTED_SOURCE_UNVERIFIED | model/ChangePayloadReference.kt | immutable large payload reference with SHA-256 digest |
+| IMPLEMENTED_SOURCE_UNVERIFIED | model/ChangePayloadStore.kt | bounded payload lease/read/full-integrity verification contract |
 | IMPLEMENTED_SOURCE_UNVERIFIED | model/TextEditDescriptor.kt | bounded inline/reference edit descriptor |
 | IMPLEMENTED_SOURCE_UNVERIFIED | model/CommitOrigin.kt | transaction origin classification |
 | IMPLEMENTED_SOURCE_UNVERIFIED | model/DocumentChange.kt | immutable post-commit event and range-order validation |
