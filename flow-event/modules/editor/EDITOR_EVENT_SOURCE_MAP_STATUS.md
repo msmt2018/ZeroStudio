@@ -181,9 +181,9 @@ flow-event-editor/src/main/kotlin/com/zerostudio/idea/flow/event/editor/
 | IMPLEMENTED_SOURCE_UNVERIFIED | journal/JournalAppendResult.kt | explicit append admission/rejection |
 | IMPLEMENTED_SOURCE_UNVERIFIED | journal/JournalReplayPage.kt | bounded cursor replay result/page |
 | IMPLEMENTED_SOURCE_UNVERIFIED | journal/JournalCheckpoint.kt | snapshot/journal checkpoint contract |
-| IMPLEMENTED_SOURCE_UNVERIFIED | journal/DocumentChangeJournal.kt | cursor-addressable journal SPI |
+| IMPLEMENTED_SOURCE_UNVERIFIED | journal/DocumentChangeJournal.kt | cursor-addressable journal SPI and document-to-journal cursor lookup |
 | IMPLEMENTED_SOURCE_UNVERIFIED | journal/InMemoryDocumentChangeJournal.kt | bounded volatile journal implementation |
-| IMPLEMENTED_SOURCE_UNVERIFIED | journal/JournalStorageAdapter.kt | crash-consistent durable storage SPI |
+| IMPLEMENTED_SOURCE_UNVERIFIED | journal/JournalStorageAdapter.kt | crash-consistent durable storage SPI with cursor lookup |
 | IMPLEMENTED_SOURCE_UNVERIFIED | journal/JournalReplayRequest.kt | bounded page replay request |
 | IMPLEMENTED_SOURCE_UNVERIFIED | journal/JournalReplayOutcome.kt | replay, snapshot and retry outcomes |
 | IMPLEMENTED_SOURCE_UNVERIFIED | journal/JournalReplayCoordinator.kt | integrity-checked replay to stream head |
@@ -279,3 +279,6 @@ State ownership: no parallel Editor state store is created in flow-event-editor.
 
 
 Stream generation replacement: DocumentStreamRegistry.replace requires a strictly newer StreamGeneration and a runtime-owned retirement callback. The callback must cancel old EditorStreamHandle/subscription jobs before the old stream is closed and replaced. A new producer lifetime is never reopened in place.
+
+
+Journal cursor recovery: DocumentChangeJournal.cursorAt resolves the consumer's last applied (DocumentRevision, DocumentSequence) to a retained JournalCursor. JournalReplayCoordinator can therefore start from the processor state without requiring consumers to persist a second cursor. If the applied position has expired from retention, the coordinator requests a snapshot.
