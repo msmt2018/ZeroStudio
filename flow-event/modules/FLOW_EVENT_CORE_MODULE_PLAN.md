@@ -1,7 +1,8 @@
 # Flow Event Core — 核心模块开发计划与源码地图
 
 > 规范来源：`flow-event/DEVELOPMENT_PLAN.md` 第 1、2、4、5、6、7.1、10、11、12、13、14.3、14.4 节。
-> 模块状态：P1 Core 仍在 PR #636 验收中。Benchmark fixture test failure history includes Push #813/PR #814 (4 failures) and Push #827/PR #828 (6 failures); the subsequent Push #848/PR #849 failed at Kotlin compilation due to a duplicate `SECOND_EVENT_ID` constant in the benchmark support (now removed). New fixture-harness exception-precedence tests, repeated teardown and startup/teardown lease-draining tests have been added. Current exact-head CI is pending; do not mark CI_VERIFIED until the workflow is green. Core source map remains 45 production Kotlin files and 36 test Kotlin files (20 audited baseline + 16 PR additions); Benchmark source map now adds a test for `BenchmarkFixtureTestSupport`. JMH raw performance and long-duration heap-retention remain unverified.
+> 模块状态：P1 Core 仍在 PR #636 验收中。Exact-head Flow Event Modules Verification run #864（head bd9857ca7458e050803fb7466733063848340904）失败于 Benchmark fixture tests：Backpressure fixture 仅阻塞首个回调，后续回调可能释放 hand-off 容量；ScopeRelease fixture 使用 Flow.first()，可能在 publisher 完成 sequence index retention 前取消订阅。已在 PR #636 修复 fixture：所有 downstream receipt 统一 gate、校验 suspended publisher/lease，scope preparation 保持 collector 活跃直到 publish 完成，并增加准备态与重复生命周期断言。新修订尚未获得 exact-head CI；Core 生产源码未因此改变。源码地图仍为 45 个 Core production Kotlin 文件、36 个 Core test Kotlin 文件；Benchmark fixture 改动为 2 个 production support + 4 个 test source 修改，不改变 Core 文件计数。JMH 原始性能数据与长时 heap-retention 仍未验证；P0 legacy EventBus audit 仍未关闭。不得标记 CI_VERIFIED 或 ACCEPTED。
+
 > Gradle project：`:flow-event:flow-event-core`；Package：`com.zerostudio.idea.flow.event.core`。
 > 依赖：Kotlin/JVM + kotlinx-coroutines-core；禁止 Android、Compose、业务 Contracts、Runtime、数据库、网络和持久化依赖。
 
