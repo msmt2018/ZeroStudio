@@ -12,7 +12,7 @@
 
 # ZeroStudio Flow Event — 全场景开发计划与源码地图
 
-> 状态：沿用 `didactic-system` 与当前开放 PR #638，不创建并行分支/PR。Runtime 已提交 Hub/Domain/订阅与资源租赁、Hub Registry、非挂起域发布、子域管理、operation lifecycle 与 request/response lifecycle；Android 已开始 Lifecycle 托管 Flow/Core subscription、有界 callbackFlow adapter 与 ConnectivityManager 状态源，并将 onboarding 网络状态 UI 迁移到该 Flow。Runtime、Android 全计划与整体验收仍未完成。根 Gradle 验证受 Google Maven AGP 9.5.0 解析阻塞；Runtime 本轮用 Gradle 自带 Kotlin 2.3.21、缓存 Coroutines 1.8.0 离线编译 Core/Contracts/Runtime 全部生产源码，并运行 8 项 Request lifecycle 测试通过；Android callback adapter 生产源码已由同一离线编译器编译，7 项 callback adapter/registration tests 通过本地 JUnit 兼容运行器；Connectivity 实现和 12 项 JVM tests 也已用本地 JUnit 兼容运行器通过，其中 Android API 编译使用临时签名 stub，不能视为 SDK 验证。Android Lifecycle tests 尚未执行，应用级消费者尚未通过 Gradle 验证。这些离线检查不等同项目 Kotlin 2.4.21 的正式 Gradle/JUnit 验证。当前 18 域 Topic 尚无业务生产源码发布/订阅调用点，Contracts 尚未完成 producer/consumer 闭环；P0 旧事件系统迁移审计与 P1 Core 压力/性能验收也仍未全部关闭。主线历史状态如下：P1 Core 基础实现已合入 main，PR #631 的 Core test/check 曾通过；Editor 与其余模块仍待后续阶段。
+> 状态：沿用 `didactic-system` 与当前开放 PR #638，不创建并行分支/PR。Runtime 已提交 Hub/Domain/订阅与资源租赁、Hub Registry、非挂起域发布、子域管理、operation lifecycle 与 request/response lifecycle；Android 已开始 Lifecycle 托管 Flow/Core subscription、有界 callbackFlow adapter 与 ConnectivityManager 状态源，并将 onboarding 网络状态 UI 迁移到该 Flow。Settings 域现接入 `PreferenceManager` 的 value-free typed event bridge，并由 `IDEApplication` 消费 PreferenceChanged 更新日志、主题和 locale；此集成尚未完成验证，旧 EventBus 仍为未迁移消费者提供兼容通路。Runtime、Android 全计划与整体验收仍未完成。根 Gradle 验证受 Google Maven AGP 9.5.0 解析阻塞；Runtime 本轮用 Gradle 自带 Kotlin 2.3.21、缓存 Coroutines 1.8.0 离线编译 Core/Contracts/Runtime 全部生产源码，并运行 8 项 Request lifecycle 测试通过；Android callback adapter 生产源码已由同一离线编译器编译，7 项 callback adapter/registration tests 通过本地 JUnit 兼容运行器；Connectivity 实现和 12 项 JVM tests 也已用本地 JUnit 兼容运行器通过，其中 Android API 编译使用临时签名 stub，不能视为 SDK 验证。Android Lifecycle tests 尚未执行，Settings revision test 与应用级编译/运行尚未验证。这些离线检查不等同项目 Kotlin 2.4.21 的正式 Gradle/JUnit 验证。18 域中目前仅 Settings 有真实业务 producer/consumer 接线尝试，另 17 域及 Settings 其余契约族仍未完成；P0 旧事件系统迁移审计与 P1 Core 压力/性能验收也仍未全部关闭。主线历史状态如下：P1 Core 基础实现已合入 main，PR #631 的 Core test/check 曾通过；Editor 与其余模块仍待后续阶段。
 > 核对基线：2026-12-12，main HEAD `c37d5a7af99b0a9f47a031bb46d8914cd07b8c2e`。Flow Event 源码、Gradle 配置和代码搜索在前一 main HEAD `170c0cd5bfb203c3b1b6d94b75452a0d60ba0da7` 核验；其后 main 仅新增 Editor 源码地图文档提交，未改变本次核对的 Flow Event 源码/配置。
 > 最新主线核对：PR #620 于 `11438aaac1497f63c52409a4dac027c45144ad9e` 合入 P1 Core；PR #597 随后合并的额外差异仅为 `settings.gradle.kts` 再次 include `:flow-event:flow-event-core`，当前文件存在重复声明。Flow Event Core Verification #308 在编译阶段失败，main push run #309 被取消；当前没有可确认通过的 mainline Core 验证。
 > 目标：为 ZeroStudio 建立统一、强类型、可组合、可观测、可测试的 Kotlin Flow 事件基础设施，覆盖 IDE 当前业务与未来扩展场景。
@@ -619,10 +619,20 @@ flow-event-runtime/src/test/kotlin/com/zerostudio/idea/flow/event/runtime/
 core/app/src/main/java/com/zerostudio/idea/flow/event/di/
 ├── [x] FlowEventRuntimeQualifier.kt
 └── [x] FlowEventRuntimeModule.kt
+core/app/src/main/java/com/zerostudio/idea/flow/event/settings/
+├── [x] SettingsEventBridge.kt
+└── [x] SettingsEventRevisionClock.kt
+core/app/src/test/java/com/zerostudio/idea/flow/event/settings/
+└── [x] SettingsEventRevisionClockTest.kt # 新增；尚未获正式 Gradle/JUnit 验证
+core/common/src/main/java/com/zerostudio/idea/managers/
+└── [x] PreferenceFlowEventSink.java
+    [~] PreferenceManager.java # 同时通知旧 EventBus 与 typed sink；无偏好值进入新契约
+core/app/src/main/java/com/zerostudio/idea/app/
+└── [~] IDEApplication.kt # 启动 application-scope bridge 并消费 Settings Flow
 core/app/build.gradle.kts
 └── [x] flow-event-runtime dependency
 
-后续源码地图和逐域责任见 [FLOW_EVENT_RUNTIME_MODULE_PLAN.md](./modules/FLOW_EVENT_RUNTIME_MODULE_PLAN.md)；Hub registry、Scope managers、request/operation lifecycle 已在详细地图中实现；recovery/health monitoring、startup rollback、domain-specific facades 与真实业务 producer/consumer 仍未实现或接入。
+后续源码地图和逐域责任见 [FLOW_EVENT_RUNTIME_MODULE_PLAN.md](./modules/FLOW_EVENT_RUNTIME_MODULE_PLAN.md)；Hub registry、Scope managers、request/operation lifecycle 已在详细地图中实现。Settings 是当前唯一已开始真实业务 producer/consumer 接线的域，尚待应用级编译、行为测试及 overflow/recovery 验收；其他域的真实 producer/consumer、recovery/health monitoring、startup rollback 与 domain-specific facades 仍未实现或接入。
 ```
 
 ### 7.6 flow-event-testing

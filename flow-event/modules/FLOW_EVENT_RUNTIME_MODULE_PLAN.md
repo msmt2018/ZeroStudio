@@ -137,6 +137,16 @@ flow-event-runtime/src/test/kotlin/com/zerostudio/idea/flow/event/runtime/
 core/app/src/main/java/com/zerostudio/idea/flow/event/di/
 ├── [x] FlowEventRuntimeQualifier.kt
 └── [x] FlowEventRuntimeModule.kt
+core/app/src/main/java/com/zerostudio/idea/flow/event/settings/
+├── [x] SettingsEventBridge.kt
+└── [x] SettingsEventRevisionClock.kt
+core/app/src/test/java/com/zerostudio/idea/flow/event/settings/
+└── [x] SettingsEventRevisionClockTest.kt # 尚未获正式 Gradle/JUnit 验证
+core/common/src/main/java/com/zerostudio/idea/managers/
+└── [x] PreferenceFlowEventSink.java
+    [~] PreferenceManager.java # 兼容发布旧 EventBus，同时通知 value-free Flow sink
+core/app/src/main/java/com/zerostudio/idea/app/
+└── [~] IDEApplication.kt # 启动 application-scope bridge 并消费 Settings Flow
 core/app/build.gradle.kts
 └── [x] flow-event-runtime dependency
 ```
@@ -144,9 +154,9 @@ core/app/build.gradle.kts
 此批实现提供显式注入 `ScopedEventBus` 与必需关闭适配器、Hub/Domain 状态、层级 scope 创建、类型化域级 `publish`/`tryPublish`/`subscribe`、订阅 owner group、逆序 resource lease registry、父域关闭级联、域 scope 状态释放，以及并发幂等 Hub shutdown。`EventHubConfig`/`FlowEventHubFactory` 将总线和生命周期适配器显式注入；`EventHubRegistry` 串行化 Hub 创建与关闭，拒绝关闭后的创建，并按逆序关闭全部已拥有 Hub、聚合关闭失败。注册表会在切换到 Closing 前校验调用协程不属于任何受管 Hub，避免从回调内关闭导致 Hub 遗留在开放状态。`ScopeLifecycleManager` 和 workspace/project/document/file/account/window/session 管理器固定子 scope 类型，串行化创建和关闭，逆序释放托管子域，并在关闭前防止从自身订阅协程陷入自连接。Core `EventScopeType` 已补充 FILE/ACCOUNT/WINDOW/SESSION 路由类别。`OperationLifecycleRegistry` 只跟踪业务 executor 提供且属于 Domain Job 树的 worker，不负责启动业务逻辑；`OperationHandle` 暴露线程安全的状态快照、单调进度、显式 outcome、取消请求和 cancel/join。缺少显式终态的 worker 完成会明确记录为 INTERNAL 失败；Domain shutdown 会取消并等待全部在册 operation。Scope 仅负责路由；域元数据 scope 不匹配会被拒绝。关闭会拒绝新注册/发布、取消并等待域内在途发布、operation 与订阅、逆序释放资源 lease，再释放 Core scope；父 scope 完成也会从独立 cleanup owner 发起有序关闭。关闭若从自身受管 Job 内调用会立即失败，防止 cancel-and-join 自身死锁。Core scope release 失败不作为成功忽略；每一步失败都会保留并传播原始异常。
 `PendingRequestRegistry` 由 Domain 持有并按 RequestId 关联在途请求，限制重复活动 ID，以单调时钟建立 deadline、owner scope 定时器到期、传播 transport cancellation、拒绝迟到/重复 response，并在 Domain shutdown 中取消全部剩余请求；Runtime 不负责发送请求、重试、持久化或声明远端未执行。
 
-`ApplicationEventRuntime` 是应用级接入边界：复用唯一 application root domain，串行化首次创建，并将 Hub/总线 shutdown 显式委托给运行时 owner；它不接管 Hilt 提供的 parent scope，也不代替 workspace/account/window 的子域 owner。Android app 通过 Hilt `SingletonComponent` 提供有界 `InMemoryEventBus`、`Dispatchers.Default` 上的进程 scope 与该 runtime。真实业务 Topic 发布/订阅尚未接入，根域装配只是后续迁移的依赖边界，不代表 18 域闭环。
+`ApplicationEventRuntime` 是应用级接入边界：复用唯一 application root domain，串行化首次创建，并将 Hub/总线 shutdown 显式委托给运行时 owner；它不接管 Hilt 提供的 parent scope，也不代替 workspace/account/window 的子域 owner。Android app 通过 Hilt `SingletonComponent` 提供有界 `InMemoryEventBus`、`Dispatchers.Default` 上的进程 scope 与该 runtime。Settings 域已有第一条真实接线：`PreferenceManager` 在持久化变更后将 key（不含值）通知 `SettingsEventBridge`；bridge 为事件分配进程内递增 revision，经 application root domain 发布 `SettingsTopics.events`；`IDEApplication` 读取当前 preference 值处理日志、主题和 locale。旧 EventBus 并行保留以兼容尚未迁移的消费者。此 bridge 尚未获 app 编译、正式测试或可靠性验收；64 项有界缓冲区在溢出时记录丢失，需在后续可靠性设计中关闭这一验收项，进程内 revision 也不是持久或跨进程版本。
 
-**未完成/未验收**：业务域 facade、recovery、health/monitoring、startup rollback、18 域真实 producer/consumer 审计和整体验收仍未实现。Android `EventDomain.subscribeWithLifecycle` binding 已实现，但 app 级生命周期消费者尚未接入且新增测试尚未获正式 Gradle/JUnit 验证。Request/response lifecycle 已有最小 Runtime 实现（单次终态、关联 ID、monotonic deadline、超时/取消传播及 late-response 拒绝），但无真实业务调用点接入，仍需 exact-head 验收。根 Gradle 测试仍因无法解析 `com.android.application:9.5.0` 而不可用；此前使用 Gradle 发行版 Kotlin 2.3.21、缓存 Coroutines 1.8.0 离线编译 Core/Contracts/Runtime 全部生产源码，并用本地 JUnit 兼容运行器通过 8 项 Request lifecycle 测试。这不是项目锁定 Kotlin 2.4.21 的正式 Gradle/JUnit 验证，仍需 exact-head CI。
+**未完成/未验收**：业务域 facade、recovery、health/monitoring、startup rollback、18 域真实 producer/consumer 审计和整体验收仍未实现；当前仅 Settings 开始真实接线，其余业务域未形成闭环。Android `EventDomain.subscribeWithLifecycle` binding 已实现，Settings application-scope consumer 已连接但未获正式 Gradle/JUnit 验证。Request/response lifecycle 已有最小 Runtime 实现（单次终态、关联 ID、monotonic deadline、超时/取消传播及 late-response 拒绝），但无真实业务调用点接入，仍需 exact-head 验收。根 Gradle 测试仍因无法解析 `com.android.application:9.5.0` 而不可用；此前使用 Gradle 发行版 Kotlin 2.3.21、缓存 Coroutines 1.8.0 离线编译 Core/Contracts/Runtime 全部生产源码，并用本地 JUnit 兼容运行器通过 8 项 Request lifecycle 测试。这不是项目锁定 Kotlin 2.4.21 的正式 Gradle/JUnit 验证，仍需 exact-head CI。
 
 目标源码地图（`[x]` 表示文件已创建，不代表验收通过）：
 

@@ -28,10 +28,12 @@ import com.zerostudio.idea.BuildConfig
 import com.zerostudio.idea.activities.CrashHandlerActivity
 import com.zerostudio.idea.activities.editor.IDELogcatReader
 import com.zerostudio.idea.buildinfo.BuildInfo
-import dagger.hilt.android.HiltAndroidApp
-import com.zerostudio.idea.eventbus.events.preferences.PreferenceChangeEvent
 import com.zerostudio.idea.events.AppEventsIndex
 import com.zerostudio.idea.events.EditorEventsIndex
+import com.zerostudio.idea.flow.event.contracts.settings.PreferenceChanged
+import com.zerostudio.idea.flow.event.contracts.settings.SettingsEvent
+import com.zerostudio.idea.flow.event.di.FlowEventApplicationScope
+import com.zerostudio.idea.flow.event.settings.SettingsEventBridge
 import com.zerostudio.idea.preferences.internal.DevOpsPreferences
 import com.zerostudio.idea.preferences.internal.GeneralPreferences
 import com.zerostudio.idea.resources.localization.LocaleProvider
@@ -52,16 +54,21 @@ import com.zerostudio.idea.terminal.shared.termux.theme.TermuxThemeUtils
 import com.whl.quickjs.android.QuickJSLoader
 import com.zerostudio.idea.termux.libcommons.application as termuxApplication
 import com.zerostudio.idea.termux.resources.Res as TermuxRes
+import dagger.hilt.android.HiltAndroidApp
 import io.github.rosemoe.sora.widget.schemes.EditorColorScheme
 import java.lang.Thread.UncaughtExceptionHandler
 import kotlin.system.exitProcess
+import javax.inject.Inject
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import me.rerere.rikkahub.di.appModule
 import me.rerere.rikkahub.di.dataSourceModule
 import me.rerere.rikkahub.di.repositoryModule
 import me.rerere.rikkahub.di.viewModelModule
 import org.greenrobot.eventbus.EventBus
-import org.greenrobot.eventbus.Subscribe
-import org.greenrobot.eventbus.ThreadMode
 import org.koin.android.ext.koin.androidContext
 import org.koin.android.ext.koin.androidLogger
 import org.koin.androidx.workmanager.koin.workManagerFactory
@@ -84,6 +91,12 @@ class IDEApplication : BaseApplication() {
 
   private var uncaughtExceptionHandler: UncaughtExceptionHandler? = null
   private var ideLogcatReader: IDELogcatReader? = null
+
+  @Inject lateinit var settingsEventBridge: SettingsEventBridge
+
+  @Inject
+  @FlowEventApplicationScope
+  lateinit var flowEventScope: CoroutineScope
 
   init {
     RecyclableObjectPool.DEBUG = BuildConfig.DEBUG
@@ -168,7 +181,9 @@ class IDEApplication : BaseApplication() {
         .addIndex(EditorEventsIndex())
         .installDefaultEventBus(true)
 
-    EventBus.getDefault().register(this)
+    flowEventScope.launch(start = CoroutineStart.UNDISPATCHED) {
+      settingsEventBridge.run(prefManager, ::onSettingsEvent)
+    }
 
     AppCompatDelegate.setDefaultNightMode(GeneralPreferences.uiMode)
 
@@ -259,29 +274,32 @@ class IDEApplication : BaseApplication() {
     }
   }
 
-  @Subscribe(threadMode = ThreadMode.MAIN)
-  fun onPrefChanged(event: PreferenceChangeEvent) {
-    val enabled = event.value as? Boolean?
-
-    if (event.key == DevOpsPreferences.KEY_DEVOPTS_DEBUGGING_DUMPLOGS) {
-      if (enabled == true) {
-        startLogcatReader()
-      } else {
-        stopLogcatReader()
+  private suspend fun onSettingsEvent(event: SettingsEvent) {
+    val changed = event as? PreferenceChanged ?: return
+    withContext(Dispatchers.Main.immediate) {
+      when (changed.key.value) {
+        DevOpsPreferences.KEY_DEVOPTS_DEBUGGING_DUMPLOGS -> {
+          if (DevOpsPreferences.dumpLogs) {
+            startLogcatReader()
+          } else {
+            stopLogcatReader()
+          }
+        }
+        GeneralPreferences.UI_MODE -> {
+          val mode = GeneralPreferences.uiMode
+          if (mode != AppCompatDelegate.getDefaultNightMode()) {
+            AppCompatDelegate.setDefaultNightMode(mode)
+          }
+        }
+        GeneralPreferences.SELECTED_LOCALE -> {
+          val selectedLocale = GeneralPreferences.selectedLocale
+          val localeListCompat =
+              selectedLocale?.let { key ->
+                LocaleProvider.getLocale(key)?.let { LocaleListCompat.create(it) }
+              } ?: LocaleListCompat.getEmptyLocaleList()
+          AppCompatDelegate.setApplicationLocales(localeListCompat)
+        }
       }
-    } else if (event.key == GeneralPreferences.UI_MODE) {
-      val mode = GeneralPreferences.uiMode
-      if (mode != AppCompatDelegate.getDefaultNightMode()) {
-        AppCompatDelegate.setDefaultNightMode(mode)
-      }
-    } else if (event.key == GeneralPreferences.SELECTED_LOCALE) {
-      val selectedLocale = GeneralPreferences.selectedLocale
-      val localeListCompat =
-          selectedLocale?.let { key ->
-            LocaleProvider.getLocale(key)?.let { LocaleListCompat.create(it) }
-          } ?: LocaleListCompat.getEmptyLocaleList()
-
-      AppCompatDelegate.setApplicationLocales(localeListCompat)
     }
   }
 
