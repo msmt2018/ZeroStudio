@@ -63,7 +63,7 @@ fun ActionListItem(
     if (!state.visible) return
 
     val style = actionStyle(definition, surface)
-    val busy = state.loading || state.progress != null
+    val busy = state.isBusy
     val enabled = state.isInteractable && !busy && onClick != null
     val supportingText = state.subtitle ?: definition.subtitle ?: definition.description
     val badge = state.badge
