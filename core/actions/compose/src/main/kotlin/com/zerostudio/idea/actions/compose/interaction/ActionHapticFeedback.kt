@@ -8,6 +8,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import com.zerostudio.idea.actions.core.result.ActionResult
 
 /**
  * Semantic haptic events for Action surfaces.
@@ -92,6 +93,24 @@ class ActionHapticFeedback internal constructor(
     private val policy: ActionHapticPolicy,
 ) {
     private var lastFrequentTickUptimeMillis: Long = Long.MIN_VALUE
+
+    /** Map a terminal ActionResult once, from the host's authoritative result observer. */
+    fun performResult(result: ActionResult) {
+        when (result) {
+            is ActionResult.Success -> perform(ActionHapticEvent.CONFIRMED_ACTION)
+            is ActionResult.Failure -> perform(ActionHapticEvent.REJECTED_ACTION)
+            is ActionResult.PartialSuccess -> perform(
+                if (result.failed == 0) ActionHapticEvent.CONFIRMED_ACTION
+                else ActionHapticEvent.REJECTED_ACTION,
+            )
+            is ActionResult.Cancelled,
+            is ActionResult.Navigate,
+            is ActionResult.ConfirmationRequired,
+            is ActionResult.InputRequired,
+            is ActionResult.Message,
+            is ActionResult.Deferred -> Unit
+        }
+    }
 
     fun perform(event: ActionHapticEvent) {
         if (!policy.allows(event)) return
