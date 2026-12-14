@@ -1,9 +1,13 @@
 package com.zerostudio.idea.flow.event.editor.rendering
 
+import com.zerostudio.idea.flow.event.contracts.common.DocumentId
+import com.zerostudio.idea.flow.event.contracts.common.EditorInstanceId
 import com.zerostudio.idea.flow.event.editor.identity.DocumentRevision
 import java.util.concurrent.atomic.AtomicReference
 
 public data class RenderRevisionToken(
+  public val documentId: DocumentId,
+  public val editorInstanceId: EditorInstanceId,
   public val documentRevision: DocumentRevision,
   public val layoutRevision: LayoutRevision,
   public val generation: RenderGeneration,
@@ -17,7 +21,13 @@ public class RenderRevisionGate {
     while (true) {
       val current = latest.get()
       if (current != null && token.generation <= current.generation) return false
-      if (current != null && token.documentRevision < current.documentRevision) return false
+      if (current != null) {
+        val sameOwner =
+          token.documentId == current.documentId &&
+            token.editorInstanceId == current.editorInstanceId
+        if (!sameOwner && token.generation <= current.generation) return false
+        if (sameOwner && token.documentRevision < current.documentRevision) return false
+      }
       if (latest.compareAndSet(current, token)) return true
     }
   }
