@@ -12,12 +12,15 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.zerostudio.idea.actions.compose.ActionIconContent
+import com.zerostudio.idea.actions.compose.interaction.actionPressedScale
 import com.zerostudio.idea.actions.compose.theme.actionStyle
 import com.zerostudio.idea.actions.compose.theme.toComposeColor
 import com.zerostudio.idea.actions.compose.theme.toTextStyle
@@ -39,6 +42,7 @@ fun ActionButton(
 ) {
     if (!state.visible) return
     val style = actionStyle(definition, surface)
+    val interactionSource = remember { MutableInteractionSource() }
     FilledTonalButton(
         onClick = onClick,
         enabled = state.isInteractable,
@@ -47,9 +51,11 @@ fun ActionButton(
                 minWidth = maxOf(style.layout.minWidthDp.dp, MinimumActionTouchTarget),
                 minHeight = maxOf(style.layout.minHeightDp.dp, MinimumActionTouchTarget),
             )
+            .actionPressedScale(interactionSource, state.isInteractable)
             .semantics {
                 contentDescription = definition.accessibilityLabel ?: definition.title
             },
+        interactionSource = interactionSource,
         contentPadding = PaddingValues(
             horizontal = style.layout.horizontalPaddingDp.dp,
             vertical = style.layout.verticalPaddingDp.dp,
@@ -96,14 +102,17 @@ fun ActionIconButton(
 ) {
     if (!state.visible) return
     val style = actionStyle(definition, surface)
+    val interactionSource = remember { MutableInteractionSource() }
     IconButton(
         onClick = onClick,
         enabled = state.isInteractable,
+        interactionSource = interactionSource,
         modifier = modifier
             .defaultMinSize(
                 minWidth = MinimumActionTouchTarget,
                 minHeight = MinimumActionTouchTarget,
             )
+            .actionPressedScale(interactionSource, state.isInteractable)
             .semantics {
                 contentDescription = definition.accessibilityLabel ?: definition.title
             },
