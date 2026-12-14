@@ -9,7 +9,7 @@ import com.zerostudio.idea.actions.core.model.ActionRevision
 import com.zerostudio.idea.editor.api.session.EditorSession
 import java.net.URI
 import java.security.MessageDigest
-import java.util.concurrent.ConcurrentModificationException
+import java.util.ConcurrentModificationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.yield
