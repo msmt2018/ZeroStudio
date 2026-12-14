@@ -171,7 +171,7 @@ flow-event-editor/src/main/kotlin/com/zerostudio/idea/flow/event/editor/
 | IMPLEMENTED_SOURCE_UNVERIFIED | stream/DocumentStreamClosePolicy.kt | drain/immediate shutdown policy |
 | IMPLEMENTED_SOURCE_UNVERIFIED | stream/DocumentChangeStream.kt | bounded shared per-document delta Flow |
 | IMPLEMENTED_SOURCE_UNVERIFIED | stream/DocumentChangeDispatcher.kt | explicit publish/tryPublish admission facade |
-| IMPLEMENTED_SOURCE_UNVERIFIED | stream/DocumentStreamRegistry.kt | document stream lifecycle registry |
+| IMPLEMENTED_SOURCE_UNVERIFIED | stream/DocumentStreamRegistry.kt | document stream lifecycle and generation replacement registry |
 | IMPLEMENTED_SOURCE_UNVERIFIED | recovery/DocumentConsumerCursorRebaser.kt | recovery-to-stream cursor bridge contract |
 | IMPLEMENTED_SOURCE_UNVERIFIED | stream/DocumentStreamConsumerCursorRebaser.kt | snapshot cursor rebase adapter |
 | IMPLEMENTED_SOURCE_UNVERIFIED | journal/JournalCursor.kt | independent journal replay cursor |
@@ -276,3 +276,6 @@ Stream gap monitoring: EditorStreamHandle merges the ordered change stream with 
 
 
 State ownership: no parallel Editor state store is created in flow-event-editor. Document text, cursor/selection/viewport and save state remain authoritative in editor-api/EditorSession; this module provides event contracts and adapters. Runtime owns cross-document/EditorInstance scope registries and subscription-owner lifecycle. The committed `CommittedTransactionInput` is the editor-api transaction boundary record; no duplicate `DocumentTransactionRecord` model is planned.
+
+
+Stream generation replacement: DocumentStreamRegistry.replace requires a strictly newer StreamGeneration and a runtime-owned retirement callback. The callback must cancel old EditorStreamHandle/subscription jobs before the old stream is closed and replaced. A new producer lifetime is never reopened in place.
