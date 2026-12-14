@@ -1331,3 +1331,14 @@ Source/test registration is present; exact-head CI, Android device instrumentati
 | `compose/.../components/ActionChip.kt` | Enforce minimum 48dp chip touch height | Implemented; UI verification pending |
 
 Haptic events are intentionally not fired blindly from renderer click callbacks: those callbacks only dispatch an action and cannot know whether an asynchronous operation succeeded or failed. Hosts must emit Confirm/Reject from the single authoritative result observation point. Selection/toggle integrations must account for Material/Foundation's own feedback to avoid double vibration. This batch establishes the policy API and first touch-target corrections; it does not claim every Action control has completed integration.
+
+
+## 12. 2026-12-14 交互升级与未完成阶段专题地图
+
+以下专题文档用于细化本总地图，不替代本文件中的现有源码索引：
+
+- [INTERACTION_UPGRADE_SOURCE_MAP.md](./INTERACTION_UPGRADE_SOURCE_MAP.md)：现有 Compose 控件与模板的交互设计升级地图。
+- [PHASE_5_7_10_SOURCE_MAP.md](./PHASE_5_7_10_SOURCE_MAP.md)：Phase 5、7、8、9、10 的当前源码、计划源码、迁移入口与退休目标。
+- [PHASE_5_7_10_DEVELOPMENT_PLAN.md](./PHASE_5_7_10_DEVELOPMENT_PLAN.md)：对应阶段的详细实施计划和门槛。
+
+专题地图中的计划路径均为目标建议，必须先核对当前分支的实际文件与 API，再决定新增或扩展；不可据此推断目标文件已经存在。测试源码地图和测试源码实施规划暂缓，按当前工作顺序在所有开发计划与源码地图完成后另行建立。
