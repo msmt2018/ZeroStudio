@@ -1,5 +1,6 @@
 package com.zerostudio.idea.flow.event.editor.lifecycle
 
+import com.zerostudio.idea.flow.event.core.api.Event
 import com.zerostudio.idea.flow.event.contracts.common.DocumentId
 import com.zerostudio.idea.flow.event.contracts.common.EditorInstanceId
 import com.zerostudio.idea.flow.event.contracts.common.FailureCode
@@ -12,7 +13,7 @@ import com.zerostudio.idea.flow.event.editor.identity.DocumentSequence
 import com.zerostudio.idea.flow.event.editor.identity.StreamGeneration
 
 /** Low-frequency document lifecycle facts; mutable state remains owned by editor-api/EditorSession. */
-public sealed interface EditorDocumentLifecycleEvent {
+public sealed interface EditorDocumentLifecycleEvent : Event {
   public val documentId: DocumentId
 }
 
