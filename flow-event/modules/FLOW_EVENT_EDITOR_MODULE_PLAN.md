@@ -282,3 +282,7 @@ Added independent `JournalCursor`, immutable `JournalEntry`, SHA-256 integrity m
 ## 20. Integrity-checked journal replay increment — 2026-12-15
 
 Added bounded `JournalReplayRequest`, explicit replay outcomes and `JournalReplayCoordinator`. Replay verifies journal cursor continuity and SHA-256 integrity before applying entries through `DocumentChangeProcessor.acceptFromJournal`; the processor allows replay only from GAP_DETECTED, never from OUT_OF_SYNC. Completion requires an exact match with the live stream head and clears the pending recovery requirement. If retention expired, integrity/continuity failed or journal is behind the stream, the coordinator requests snapshot recovery. Live stream collection must be paused and a fresh registration created after replay. Sources are committed but unverified.
+
+## 21. Editor adapter and lifecycle integration increment — 2026-12-15
+
+Added immutable runtime protocol capability declarations, a bounded transaction batcher, committed editor-api transaction source adapter, lifecycle-owned stream collector, external file snapshot reconciliation orchestration, explicit undo/redo commit bridge, revision-specific save event bridge, and independent document metadata revision. The editor adapter consumes committed records only; stream handles acknowledge only applied contiguous deltas; save-start is emitted after acquiring the serialized write slot. Sources are committed but unverified.
