@@ -52,6 +52,9 @@ public class DocumentChangeDispatcher(
         JournalAppendRejection.JOURNAL_CLOSED,
         JournalAppendRejection.ENTRY_EXCEEDS_BYTE_BUDGET,
         JournalAppendRejection.BATCH_EXCEEDS_RETENTION_LIMIT,
+        JournalAppendRejection.REVISION_GAP,
+        JournalAppendRejection.SEQUENCE_GAP,
+        JournalAppendRejection.CURSOR_EXHAUSTED,
       )
   }
 }
