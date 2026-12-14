@@ -747,3 +747,14 @@ ActionTreeDefinition ----------> ActionTreeResolver
 - Phase 10 以固定设备/构建/数据集的可复现基线为前提，覆盖并发、恢复、内存、Compose 帧时间和无障碍矩阵。
 
 以上为计划状态，不代表阶段已实现或验收。
+
+
+### 7.4 Phase 7 renderer adoption update — 2026-12-14
+
+Latest production touchpoints updated on main:
+- `core/actions/compose/.../components/ActionDropdownMenu.kt`: non-null state-description semantics assignment.
+- `.../ActionNavigationRail.kt` and `.../ActionNavigationDrawer.kt`: transition-only navigation haptics; drawer selected/unavailable semantics.
+- `.../ActionCommandPalette.kt`: IME Search dispatch for the first interactable command.
+- `.../ActionDialog.kt`: confirmation haptic at the explicit confirm boundary.
+
+These are current implementation changes only. They do not close the full Phase 7 scope or prove host integration, lifecycle restoration, focus restoration, predictive Back, or device accessibility behavior.

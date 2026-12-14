@@ -612,3 +612,13 @@ Production renderer files now consume more of the Interaction Design System cont
 The previous Core Validation #1169 failed at renderer compilation due to the unsupported NavigationBarItem badge parameter. The source has been corrected on main; validation for the corrected HEAD is pending. Phase 7 remains in-progress and not accepted. This incremental work does not cover the full focus restore, adaptive overflow, gesture/haptic lifecycle, motion propagation, responsive windows or accessibility matrix.
 
 The general Android APK workflow at the prior HEAD also exposed separate existing compile failures in `editor-core/sora-editor` (`collection` / `IntSet` unresolved and generated `R` references unresolved). These are outside the present core/actions renderer slice and must be triaged as a separate build-blocker work item; they are not claimed fixed here.
+
+
+### Phase 7 incremental record — menu/navigation/modal adoption (2026-12-14)
+
+- Actions Core Validation #1205 completed with Core JVM verification successful and Compose Renderer compilation failed at `ActionDropdownMenu.kt:166`: a nullable result was assigned to the non-null Compose `stateDescription` semantics property.
+- The compiler defect was corrected in commit `ad1a58e39de3c041b001898c29c97cebefe0d5ff`; the corrected HEAD has not yet been validated.
+- NavigationRail and NavigationDrawer now emit SegmentTick only for a real transition to a different selected item. Drawer semantics include selected/unavailable descriptions.
+- Command Palette supports the IME Search action by dispatching the first interactable result; empty or all-disabled result sets do not dispatch.
+- Confirmation Dialog emits Confirm feedback at the confirmation callback boundary.
+- No test source was added. Phase 7 remains in progress and unaccepted; Focus restoration, predictive Back, host-owned modal restoration, adaptive layout, and device accessibility evidence remain outstanding.

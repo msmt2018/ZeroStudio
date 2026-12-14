@@ -146,3 +146,16 @@ The shared haptic/motion policy slice has now begun adoption by existing rendere
 These changes are production component adoption, not completion of the full Interaction Design System. Remaining work includes focused state lifecycle and return-focus behavior for menus/dialogs/sheets, pointer/right-click and long-press coordination, adaptive toolbar overflow priority, motion token propagation through actual animated surfaces, and host-integrated success/error haptic events.
 
 Validation status at this documentation update: the previous Actions Core Validation run failed at `ActionNavigationBar.kt:75` because the Material3 `NavigationBarItem` had no `badge` parameter; the fix is committed. A new validation run for the updated HEAD must complete before this slice can be reported as compile-verified. No new test source was added in this pass.
+
+
+## 7. Navigation, modal and command-palette adoption — 2026-12-14
+
+The next renderer adoption slice is committed on `main`:
+
+- `components/ActionDropdownMenu.kt`: corrected the non-null `SemanticsPropertyReceiver.stateDescription` assignment. Empty semantic descriptions are now omitted rather than assigning null, which was the concrete Kotlin compiler failure in Actions Core Validation #1205.
+- `components/ActionNavigationRail.kt`: emits SegmentTick only when an enabled, not-yet-selected navigation item is selected; repeated selection is a no-op.
+- `components/ActionNavigationDrawer.kt`: aligns drawer selection with the same transition-only haptic rule and exposes selected/unavailable state descriptions. Ancestor-disabled state remains enforced.
+- `components/ActionCommandPalette.kt`: configures the IME Search action to dispatch the first currently interactable result and dismiss; when no enabled result exists, Search is a no-op.
+- `components/ActionDialog.kt`: emits Confirm feedback at the explicit confirmation callback boundary, not when the dialog is displayed.
+
+The renderer remains host-driven: these components do not create a navigation stack, mutate ActionState, or take ownership of domain task lifetimes. Focus return, predictive Back, dialog/sheet lifecycle restoration, adaptive layout policy, and real-device accessibility verification remain open work. No test source was added in this slice.
