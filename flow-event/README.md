@@ -202,3 +202,6 @@ Editor transaction mapping now includes an immutable committed-input boundary, v
 
 
 Batch-bound refinement: DocumentChangeBatch now enforces aggregate limits of 256 committed transactions, 16,384 edit descriptors, 16,384 changed ranges and 256 KiB inline UTF-8 payload. Per-transaction limits remain independently enforced. These are explicit admission ceilings, not measured optimal capacities; production tuning remains a later benchmark decision.
+
+
+The Editor protocol module does not contain platform adapters. EditorDocument and EditorSession integration belongs in `:editor-core:editor-runtime`; DocumentProvider/FileWatcher integration belongs to the file/workspace owner; Sora/IME callbacks belong to Android/Sora integration. This keeps the event protocol Kotlin/JVM-only and avoids a dependency on the Android editor-api library.
