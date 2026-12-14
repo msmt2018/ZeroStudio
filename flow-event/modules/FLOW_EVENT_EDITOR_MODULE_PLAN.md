@@ -230,3 +230,10 @@ Added snapshot descriptor/lease/provider/installer contracts, correlated `Docume
 Added per-instance `EditorViewRevision`; typed cursor, multi-selection, viewport, visible-range, scroll and IME composition event contracts; interaction topic; typed layout/render event roots/topics; layout revision and render generation; lock-free render revision gate; range-aware render invalidation coalescer; and viewport-to-visible-range Flow projection.
 
 Latest cursor/selection/viewport state remains owned by existing `EditorSession.stateFlow`; these events are ephemeral facts and must not become a duplicate state store or durable journal. Cursor/selection counts and IME inline text are bounded. Render invalidation coalesces only within the same document/content/layout revision; otherwise it promotes to full invalidation. Stale frame results are rejected by exact revision token. Sources are committed but unverified; no tests were added.
+
+
+## 15. Language, search, history, save and file event increment — 2026-12-15
+
+Added language/configuration revisions and typed lexer/parser/highlight/semantic-token/diagnostic event contracts with latest-request revision gating; search lifecycle events that intentionally omit query text; replace-committed and index invalidation facts; undo/redo/history/checkpoint events; revision-specific save lifecycle and dirty tracker with serialized save coordinator; formatting transaction facts; and file association/external modification/rename/delete/reconciliation facts.
+
+Save state is derived from current committed revision versus last saved revision. Save coordinator serializes physical writes and validates the exact target revision. External file and search events do not carry file contents or raw query text. All new files are committed but unverified; no Editor tests were added.
