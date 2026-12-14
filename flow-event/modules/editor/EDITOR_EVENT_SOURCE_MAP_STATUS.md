@@ -59,8 +59,8 @@ flow-event-editor/src/main/kotlin/com/zerostudio/idea/flow/event/editor/
 │             VisibleRangeSubscription.kt
 ├── language/ EditorLanguageEvents.kt, LexerParserEvents.kt, SyntaxHighlightEvents.kt,
 │             SemanticTokenEvents.kt, DiagnosticEvents.kt, AnalysisRevisionGate.kt
-├── intelligence/ CompletionEvents.kt, HoverNavigationEvents.kt, CodeActionEvents.kt,
-│                EditorRequestLifecycle.kt
+├── intelligence/ EditorIntelligenceEvents.kt, CompletionEvents.kt,
+│                HoverNavigationEvents.kt, CodeActionEvents.kt
 ├── search/ EditorSearchEvents.kt, EditorReplaceEvents.kt, EditorIndexInvalidation.kt
 ├── file/ EditorFileEvents.kt
 ├── formatting/ EditorFormattingEvents.kt
@@ -152,6 +152,16 @@ flow-event-editor/src/main/kotlin/com/zerostudio/idea/flow/event/editor/
 | IMPLEMENTED_SOURCE_UNVERIFIED | api/EditorFormattingTopics.kt | typed formatting topic |
 | IMPLEMENTED_SOURCE_UNVERIFIED | file/EditorFileEvents.kt | file association and external-change facts |
 | IMPLEMENTED_SOURCE_UNVERIFIED | api/EditorFileTopics.kt | typed file topic |
+| IMPLEMENTED_SOURCE_UNVERIFIED | intelligence/EditorIntelligenceEvents.kt | request failure/cancellation facts |
+| IMPLEMENTED_SOURCE_UNVERIFIED | intelligence/CompletionEvents.kt | versioned completion request/result/apply facts |
+| IMPLEMENTED_SOURCE_UNVERIFIED | intelligence/HoverNavigationEvents.kt | hover/definition/reference facts |
+| IMPLEMENTED_SOURCE_UNVERIFIED | intelligence/CodeActionEvents.kt | code action request/result/commit facts |
+| IMPLEMENTED_SOURCE_UNVERIFIED | api/EditorIntelligenceTopics.kt | typed code intelligence topic |
+| IMPLEMENTED_SOURCE_UNVERIFIED | structure/EditorStructureEvents.kt | structural event root |
+| IMPLEMENTED_SOURCE_UNVERIFIED | structure/EditorFoldingEvents.kt | folding region/state facts |
+| IMPLEMENTED_SOURCE_UNVERIFIED | structure/EditorSymbolEvents.kt | outline/breadcrumb facts |
+| IMPLEMENTED_SOURCE_UNVERIFIED | structure/EditorNavigationEvents.kt | jump/navigation history facts |
+| IMPLEMENTED_SOURCE_UNVERIFIED | api/EditorStructureTopics.kt | typed structure/navigation topic |
 | IMPLEMENTED_SOURCE_UNVERIFIED | transaction/CommittedTransactionInput.kt | immutable committed callback boundary |
 | IMPLEMENTED_SOURCE_UNVERIFIED | transaction/CommittedTransactionMapper.kt | maps validated commit input to event |
 | IMPLEMENTED_SOURCE_UNVERIFIED | transaction/TransactionRecordValidator.kt | revision/identity/range/budget validation |
@@ -161,7 +171,7 @@ flow-event-editor/src/main/kotlin/com/zerostudio/idea/flow/event/editor/
 
 
 
-Implemented production sources (82 files): identity/DocumentRevision.kt, DocumentSequence.kt, StreamGeneration.kt, TransactionId.kt, EditorProtocolIdentityMapper.kt; model/TextByteRange.kt, ChangePayloadReference.kt, TextEditDescriptor.kt, CommitOrigin.kt, DocumentChange.kt; api/EditorEventTopics.kt. These are committed production sources, not yet compile-verified. Remaining target groups are TARGET. External owners remain EXISTING/INTEGRATION/DEFERRED. A target becomes implemented only when the exact production file is committed and its API has a defined producer/consumer. Interfaces without real callers are not complete. No placeholder/no-op/demo source is accepted. Tests remain outside this map until the production source-map closure gate.
+Implemented production sources (92 files): identity/DocumentRevision.kt, DocumentSequence.kt, StreamGeneration.kt, TransactionId.kt, EditorProtocolIdentityMapper.kt; model/TextByteRange.kt, ChangePayloadReference.kt, TextEditDescriptor.kt, CommitOrigin.kt, DocumentChange.kt; api/EditorEventTopics.kt. These are committed production sources, not yet compile-verified. Remaining target groups are TARGET. External owners remain EXISTING/INTEGRATION/DEFERRED. A target becomes implemented only when the exact production file is committed and its API has a defined producer/consumer. Interfaces without real callers are not complete. No placeholder/no-op/demo source is accepted. Tests remain outside this map until the production source-map closure gate.
 
 
 Batch-bound refinement: DocumentChangeBatch now enforces aggregate limits of 256 committed transactions, 16,384 edit descriptors, 16,384 changed ranges and 256 KiB inline UTF-8 payload. Per-transaction limits remain independently enforced. These are explicit admission ceilings, not measured optimal capacities; production tuning remains a later benchmark decision.
@@ -192,3 +202,5 @@ Interaction/rendering semantics: cursor, selection, viewport and IME facts are e
 Language/search/history/save/file semantics: asynchronous analysis results are revision- and request-gated; query text is excluded from search events; replace/format/undo/redo report committed transactions; save completion names the exact saved revision and dirty state is derived from current vs last-saved revision; physical saves are serialized; external file events contain identity/revision metadata but never file contents.
 
 Generic topic adapters support document and EditorInstance scopes. Document changes use the document scope; cursor/selection/viewport/render events use the EditorInstance scope. All publishers retain Core admission/backpressure semantics and all subscribers return Core-managed SubscriptionHandle ownership.
+
+Request lifecycle ownership: cancellable request Job/timeout/terminal-state registry remains in flow-event-runtime's existing PendingRequestRegistry. Editor contracts emit request IDs and revision-tagged outcomes; the Editor module does not create a second request registry.
