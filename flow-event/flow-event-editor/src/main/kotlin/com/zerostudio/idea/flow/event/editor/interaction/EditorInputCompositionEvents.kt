@@ -31,7 +31,6 @@ public data class InputCompositionUpdated(
     require(selectionStartUtf16 >= 0 && selectionEndUtf16 >= selectionStartUtf16)
     require(selectionEndUtf16 <= compositionText.length)
   }
-
 }
 
 public data class InputCompositionCommitted(
