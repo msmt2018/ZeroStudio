@@ -229,3 +229,9 @@ The Editor L3 path now includes a bounded per-document SharedFlow stream with ex
 
 
 The Editor L4 journal now has bounded retention, independent journal cursors, integrity metadata, replay pages, checkpoint contracts and an in-memory implementation. The in-memory journal is volatile, not durable. A durable storage adapter SPI is defined but not yet implemented. Configured dispatchers append before live publication and fail closed on journal divergence.
+
+## Editor module branch status (2026-12-15)
+
+The Editor Gradle project is registered on main, but its mainline module directory currently contains only the build script. PR #639 contains 98 Kotlin production source files on feat/flow-event-editor-production; it remains unmerged and its observed verification run was cancelled. The separate feat/editor-renderer-flow-event-expansion branch contains planning/Core/Android material but no Editor module source in its inspected flow-event tree.
+
+Do not treat PR source presence as verified completion. The exact per-file inventory and remaining integration responsibilities are tracked in modules/editor/EDITOR_EVENT_SOURCE_MAP_STATUS.md and modules/editor/BRANCH_AUDIT_2026-12-15.md. Editor test-source planning and implementation remain deferred until the production source map and plan are fully implemented.
