@@ -86,6 +86,21 @@ public class DocumentChangeProcessor(
     }
   }
 
+  /** Returns the exact minimum recovery cursor required by the latest observed gap. */
+  public suspend fun recoveryRequirement(): DocumentRecoveryRequirement? = mutex.withLock {
+    val revision = minimumRecoveryRevision ?: return@withLock null
+    val sequence = minimumRecoverySequence ?: return@withLock null
+    val current = mutableState.value
+    DocumentRecoveryRequirement(
+      documentId = current.documentId,
+      streamGeneration = current.streamGeneration,
+      lastAppliedRevision = current.revision,
+      lastAppliedSequence = current.sequence,
+      minimumRequiredRevision = revision,
+      minimumRequiredSequence = sequence,
+    )
+  }
+
   /**
    * Installs a recovery owner's already-validated snapshot cursor.
    *
