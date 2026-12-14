@@ -1,0 +1,67 @@
+package com.zerostudio.idea.flow.event.editor.api
+
+import com.zerostudio.idea.flow.event.editor.journal.DocumentChangeJournal
+import com.zerostudio.idea.flow.event.editor.journal.JournalDurability
+import com.zerostudio.idea.flow.event.editor.model.EditorPayloadLimits
+import com.zerostudio.idea.flow.event.editor.stream.DocumentStreamConfig
+
+public enum class EditorEventReliability {
+  EPHEMERAL,
+  STATE,
+  ORDERED,
+  REPLAYABLE,
+  DURABLE,
+}
+
+/** Runtime capability declaration derived from the actual stream and journal configuration. */
+public data class EditorProtocolCapabilities(
+  public val reliabilityLevels: Set<EditorEventReliability>,
+  public val maxInlineTransactionBytes: Long,
+  public val maxInlineBatchBytes: Long,
+  public val maxBufferedBytes: Long,
+  public val maxBufferedBatches: Int,
+  public val supportsSnapshotRecovery: Boolean,
+  public val journalDurability: JournalDurability?,
+) {
+  public val supportsJournalReplay: Boolean
+    get() = journalDurability != null
+
+  public val supportsDurableJournal: Boolean
+    get() = journalDurability == JournalDurability.DURABLE
+
+  init {
+    require(reliabilityLevels.contains(EditorEventReliability.ORDERED))
+    require(maxInlineTransactionBytes in 1L..EditorPayloadLimits.MAX_INLINE_CHANGE_BYTES)
+    require(maxInlineBatchBytes in 1L..EditorPayloadLimits.MAX_INLINE_BATCH_BYTES)
+    require(maxBufferedBytes >= maxInlineBatchBytes)
+    require(maxBufferedBatches > 0)
+    require(!supportsDurableJournal || reliabilityLevels.contains(EditorEventReliability.DURABLE))
+    require(supportsJournalReplay == reliabilityLevels.contains(EditorEventReliability.REPLAYABLE))
+  }
+
+  public companion object {
+    public fun from(
+      streamConfig: DocumentStreamConfig,
+      journal: DocumentChangeJournal?,
+      supportsSnapshotRecovery: Boolean = true,
+    ): EditorProtocolCapabilities {
+      val durability = journal?.durability
+      val levels = linkedSetOf(
+        EditorEventReliability.EPHEMERAL,
+        EditorEventReliability.STATE,
+        EditorEventReliability.ORDERED,
+      )
+      if (journal != null) levels += EditorEventReliability.REPLAYABLE
+      if (durability == JournalDurability.DURABLE) levels += EditorEventReliability.DURABLE
+      return EditorProtocolCapabilities(
+        reliabilityLevels = levels,
+        maxInlineTransactionBytes = EditorPayloadLimits.MAX_INLINE_CHANGE_BYTES,
+        maxInlineBatchBytes = streamConfig.maxBatchBytes,
+        maxBufferedBytes = streamConfig.maxBufferedBytes,
+        maxBufferedBatches = streamConfig.bufferCapacity,
+        supportsSnapshotRecovery = supportsSnapshotRecovery,
+        journalDurability = durability,
+      )
+    }
+  }
+}
