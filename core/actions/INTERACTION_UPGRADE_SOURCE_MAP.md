@@ -128,3 +128,61 @@
 - 对 pointer move/scroll/progress 每帧触觉或分配重对象。
 - 让 Core JVM 引用 Compose/Android UI。
 - 无依据地宣称某控件已完整、无障碍合格或性能达标。
+
+
+## 9. 2026-12-15 逐控件交互覆盖与实施地图补充
+
+本节把规范条款落实到现有生产文件的逐项责任；“审计/升级”不代表必须新建同名文件。
+
+### 9.1 单控件行为责任矩阵
+
+| 现有生产文件 | 必须落实的状态/输入 | 交互边界与完成条件 |
+|---|---|---|
+| `components/ActionButton.kt` | enabled、loading、pressed、focus、hover、真实 toggle、成功/失败投影 | 普通命令不得错误暴露 toggle semantics；IconButton 独立满足 48dp；尺寸不因 loading 改变；重复提交被拒绝 |
+| `components/ActionChip.kt`、`ActionSegmentedControl.kt` | selected、disabled、single/multi selection、键盘 | 仅真实状态变化触发 Toggle/Segment 反馈；无重复点击反馈；选择模型与 ActionState 一致 |
+| `components/ActionListItem.kt`、`ActionMenuItem.kt`、`ActionSubmenuItem.kt` | selected/checked/disabledReason/focus/hover | 主操作与 trailing action hit region 不重叠；父子菜单焦点与关闭行为确定 |
+| `components/ActionDropdownMenu.kt`、`ActionContextMenu.kt`、`ActionOverflowMenu.kt` | anchor、window edge、right-click、long-press、Escape/Back | 菜单项键盘可达；关闭/执行不双派发；菜单层级有界；焦点返回触发控件 |
+| `components/ActionToolbar.kt`、`ActionAdaptiveToolbar.kt`、`ActionToolbarLayoutPlanner.kt` | compact/expanded、窗口变化、优先级、overflow | primary action 稳定可见；宽度变化不抖动；overflow 顺序确定；键盘/D-pad 顺序与视觉顺序一致 |
+| `components/ActionSelectionToolbar.kt`、`DispatchedActionSelectionToolbar.kt` | selection revision、编辑器滚动、IME、鼠标/触控锚点 | 选择失效后不执行；悬浮位置避让系统 inset；同一意图仅派发一次 |
+| `components/ActionNavigationBar.kt`、`ActionNavigationRail.kt`、`ActionNavigationDrawer.kt`、`ActionNavigationTabs.kt` | host adaptive mode、selected、Back、focus | 导航状态只归 Host；重复选中 no-op；focus restoration 与窗口形态切换稳定 |
+| `components/ActionDialog.kt`、`ActionDialogPicker.kt`、`ActionDestructiveConfirmationDialog.kt` | confirm/cancel/pending、外部 Back、process/host recreation | 确认仅在一次性确认边界执行；取消不冒充失败；危险操作在确认前不执行 |
+| `components/ActionBottomSheet.kt`、`ActionBottomSheetActions.kt` | drag threshold、partial/expanded/hidden、predictive Back | Host 持有跨重组状态；拖动关闭与系统 Back 不双重 pop；关闭动画不重复提交 |
+| `components/ActionProgressIndicator.kt`、`ActionProgressItem.kt`、`ActionTaskAggregateSummary.kt`、`templates/panels/TaskProgressPanel.kt` | indeterminate、partial、cancelled、failure、aggregate | 100% 不自动推断 Success；未知子任务进度不伪造百分比；过滤不改变 aggregate denominator |
+| `components/ActionTooltip.kt`、`ActionFeedbackGlyph.kt`、`ActionFeedbackMenuItem.kt` | hover/focus/accessible description/reduced motion | Tooltip 仅补充语义；反馈颜色与图标共同表达；动画可中断 |
+| `components/ActionCommandPalette.kt`、`ActionQuickActions.kt`、`ActionSearchResults.kt`、`ActionRecentItems.kt` | IME Search、空/加载/错误、键盘、结果限量 | 仅 dispatch 当前可交互结果；结果稳定排序；搜索上下文变化使旧结果失效 |
+| `components/ActionForm.kt`、`ActionFilterPanel.kt`、`ActionSettingsCategory.kt`、`ActionSettingsDetail.kt` | dirty/validation/saving/saved/error/offline | 保存由 Host/Gateway 完成；重复提交保护；字段错误关联语义；离开页面前处理未保存状态 |
+| `components/ActionPropertiesInspector.kt`、`ActionCommandDetails.kt`、`ActionSideInspector.kt`、`ActionSplitPane.kt`、`ActionToolWindow.kt` | resize/collapse/focus/selection/context | 分栏拖动有边界；状态按 Host/Entry 隔离；折叠/展开可恢复 |
+| `components/ActionNotificationCenter.kt`、`ActionMessageCard.kt`、`ActionContentStatePanel.kt` | unread、dismiss intent、empty/error/permission/offline/read-only | renderer 不管理持久化/保留期限/导航；dismiss 只发送稳定 ID；恢复操作显式提供 |
+
+### 9.2 共享交互策略文件地图
+
+现有：
+- `interaction/ActionHapticFeedback.kt`：语义事件、策略、平台适配与节流。
+- `interaction/ActionMotion.kt`：共享 Motion tokens 和受控按压视觉反馈。
+- `theme/ActionTheme.kt`：Theme 与 host-scoped policy composition locals。
+
+按真实消费者审计后，允许扩展或新增：
+- `interaction/ActionFocusPolicy.kt`：焦点组、进入/返回焦点、焦点恢复优先级；不另造 Focus framework。
+- `interaction/ActionGesturePolicy.kt`：长按/拖动/阈值/取消/冲突仲裁；复用 Foundation/Compose 手势识别。
+- `interaction/ActionInteractionSemantics.kt`：跨组件复用的 role/selected/checked/progress/error/disabledReason 语义辅助。
+- `host/ActionOutcomeObserver.kt`：只在确实没有统一结果观察者时建立唯一 Success/Failure/Partial/Cancelled 语义边界。
+- `host/ActionFocusRestoration.kt`：只在当前 Host 无法表达跨 Dialog/Menu/Navigation 的焦点回归时新增。
+
+每个新增文件必须有至少两个真实消费者或一个明确不可拆分的所有权职责；不能为目录完整性建空壳。
+
+### 9.3 逐场景交互失败矩阵
+
+必须对下列真实状态定义可预测行为：空列表/空菜单、全部隐藏、全部禁用、Provider 延迟注册/卸载、Context revision 变化、权限撤销、离线、文件删除、项目关闭、执行中页面离开、重复点击、任务取消、部分成功、结果晚到、焦点丢失、IME 弹出、窗口尺寸变化、RTL、极端 fontScale、系统动画关闭、无触觉硬件、鼠标右键、键盘 Escape 与编辑器文本输入冲突。
+
+### 9.4 实施批次边界
+
+1. Theme/Token/Policy 统一与 Button/Chip/ListItem。
+2. Menu/Context/Overflow/Selection Toolbar 与 Toolbar adaptive overflow。
+3. Navigation surfaces 与 Host focus/Back 协议。
+4. Dialog/Sheet/Picker/Destructive confirmation 生命周期。
+5. Command Palette/Search/Quick Actions/Shortcut 输入。
+6. Progress/Task/Feedback/Tooltip/Notification/Content state。
+7. Forms/Settings/Inspector/ToolWindow/Responsive panels。
+8. Catalog、README、总地图和路线图同步。
+
+本节只定义生产源码责任；测试源码地图、测试类路径和测试实现均保持延后。
