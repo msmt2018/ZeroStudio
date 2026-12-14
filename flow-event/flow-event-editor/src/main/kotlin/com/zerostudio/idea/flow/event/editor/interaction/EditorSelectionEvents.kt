@@ -33,7 +33,7 @@ public class SelectionSetChanged(
   public val documentRevision: DocumentRevision,
   public val viewRevision: EditorViewRevision,
   selections: List<EditorSelection>,
-) : EditorInteractionEvent {
+) : EditorSelectionStateEvent {
   public val selections: List<EditorSelection> =
     Collections.unmodifiableList(ArrayList(selections))
 
