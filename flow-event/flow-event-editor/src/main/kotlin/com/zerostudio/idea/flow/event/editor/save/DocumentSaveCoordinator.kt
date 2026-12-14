@@ -29,6 +29,9 @@ public class DocumentSaveCoordinator(
     requestId: RequestId,
     targetRevision: DocumentRevision,
   ): RevisionedSaveResult = mutex.withLock {
+    if (targetRevision < tracker.state.value.lastSavedRevision) {
+      return@withLock RevisionedSaveResult.Conflict(externalRevision = null)
+    }
     tracker.onSaveStarted(requestId, targetRevision)
     try {
       when (val result = handler.save(targetRevision)) {
