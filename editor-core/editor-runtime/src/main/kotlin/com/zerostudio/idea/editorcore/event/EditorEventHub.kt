@@ -34,7 +34,7 @@ class EditorEventHub(
 
   val activeSubscriptionCount: Int
     get() = synchronized(subscriptionLock) {
-      subscriptions.removeAll { !it.isActive }
+      subscriptions.removeAll { it.isCompleted }
       subscriptions.size
     }
 
