@@ -1562,3 +1562,6 @@ Editor language/search/history/save/file increment: committed versioned lexer/pa
 
 
 Editor generic subscription increment: added typed scoped publisher/subscriber adapters and EditorInstance scope mapping; document-specific change APIs now delegate to the generic adapters. This keeps all Editor topic delivery on the existing Core bus and reuses Core-managed SubscriptionHandle ownership. Sources remain unverified; no tests were added.
+
+
+Editor code-intelligence/structure increment: added versioned completion, hover, definition, references and code-action facts; committed action results are correlated to Document Transaction IDs and before/after revisions. Folding, symbol outline, breadcrumbs and navigation history now have typed event contracts. Request Job lifecycle remains owned by Flow Event Runtime PendingRequestRegistry. No Editor tests were added; sources remain unverified.
