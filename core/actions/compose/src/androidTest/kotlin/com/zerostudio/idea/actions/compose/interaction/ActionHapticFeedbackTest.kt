@@ -38,7 +38,9 @@ class ActionHapticFeedbackTest {
         val recorder = RecordingHapticFeedback()
         composeRule.setContent {
             CompositionLocalProvider(LocalHapticFeedback provides recorder) {
-                val feedback = rememberActionHapticFeedback()
+                val feedback = rememberActionHapticFeedback(
+                    ActionHapticPolicy(frequentTickMinIntervalMillis = Long.MAX_VALUE),
+                )
                 SideEffect {
                     feedback.perform(ActionHapticEvent.CONFIRMED_ACTION)
                     feedback.perform(ActionHapticEvent.REJECTED_ACTION)
