@@ -256,3 +256,91 @@ Phase 9 必须在 Phase 8 的实际调用方迁移完成后执行。不得先删
 ## 7. 本轮范围边界
 
 本轮交付只包括：源码文件地图、模块职责、实施顺序、调用链、迁移矩阵、风险与阶段门槛。测试源码地图、测试类设计、测试代码、Benchmark 实现文件地图和详细测试流程均延后；不得在本轮自行创建这些文件或将其标记为已完成。
+
+
+## 8. 2026-12-15 全场景实施补充与阶段解锁细则
+
+本节细化每个 Phase 的异常路径、并发边界和真实宿主覆盖。它不改变阶段状态，也不提前解锁测试源码。
+
+### 8.1 Phase 5 — Host 场景矩阵
+
+| Host / 场景 | 必须覆盖的情况 | 责任归属 |
+|---|---|---|
+| Activity | internal/external Intent、deep link、result、启动模式、任务栈、配置变化、进程死亡、目标 Activity 不存在 | Android Host Adapter + 当前应用导航 |
+| Fragment | Fragment/NavController/NavGraph、Fragment 与 View lifecycle 不同、transaction state saved、恢复、重复 navigate、返回结果 | Fragment adapter；不得创建第二个 Fragment back stack |
+| View embedding | 自定义 View 容器、ComposeView、FragmentContainerView、detach/reattach、Context 不可用 | View/Android adapter；Core 不保存 View/Context |
+| Compose full-screen | Entry identity、LifecycleOwner、SavedStateRegistryOwner、ViewModelStoreOwner、重组、导航转场中销毁 | Compose Host |
+| Nested graph/editor pane | 嵌套目的地、编辑器多 pane、side inspector、split pane、焦点范围 | Host Entry scope |
+| Modal destination | Dialog、BottomSheet、Drawer、SidePanel、Embedded overlay、外部 Back 与拖动关闭冲突 | Host modal coordinator |
+| Multi-instance | 同一 Destination 多实例、SINGLE_TOP、SINGLE_INSTANCE、REPLACE_TOP、popTo inclusive/exclusive | ScreenNavigator + Host |
+| Multi-window/project | 一个 Project 多 Window、一个 Window 多 Editor、跨 Project 切换、窗口焦点切换 | 独立 HostId/EntryId/Owner |
+| Typed args/results | 缺参、类型错配、schema version、未知字段、重复结果、消费者已销毁、超时 | Core contract + Host bridge |
+| Back/predictive Back | 系统 Back、Toolbar Back、Escape、Predictive Back progress/cancel/commit、IME 优先级 | Host Back bridge |
+| Restore/failure | 部分 restore、Destination 未注册、参数失效、权限拒绝、外部目标缺失、回滚失败 | Host failure/result contract |
+| Cleanup | Host dispose、Entry pop、Project close、Provider unload、订阅取消、task owner close | 唯一 Host/Entry lifecycle owner |
+
+Host 实施必须先形成现有应用导航调用图：列出 NavController/NavHost、FragmentManager、Activity launcher、Drawer、Sheet、Editor/Project pane 的真实入口；按适配优先，禁止让新 ScreenNavigator 与现有主导航栈并行竞争 Back。
+
+### 8.2 Phase 7 — Renderer 完成策略
+
+- 逐个对照 `INTERACTION_DESIGN_SYSTEM.md` 和 `INTERACTION_UPGRADE_SOURCE_MAP.md`，先审计现有实现，再修正 API/语义，不做大规模重写。
+- primitive 先于 composite/template；基础组件状态由 host snapshot 派生，模板不得重复实现状态机。
+- 触觉由语义 transition 发出；异步结果由唯一结果观察边界负责。Material 原生 toggle 反馈要先核实，避免双触觉。
+- Focus/Back/IME/Pointer 分别定义输入优先级：编辑器文本输入 > 编辑器快捷键/Action Shortcut > 页面快捷键 > Host Back；仅在现有产品语义支持时应用该顺序。
+- Toolbar overflow 使用稳定 priority + deterministic tie-breaker；窗口变化只重新分配展示位置，不改变 Action identity/order。
+- Dropdown/Context/Selection surfaces 定义统一 dismissal reason（invoke/cancel/outside/back/host-dispose）；只有 invoke 允许业务派发。
+- Dialog/Sheet 的 confirm callback 采用一次性 token 或 Host action state，避免双击/动画竞争重复执行。
+- Catalog 的 IMPLEMENTED/PLANNED 必须与可编译生产实现同步；仅有模板元数据不算实现。
+- 完成状态需包含真实设备和辅助输入证据；编译成功仅是必要条件，不是 Phase 7 验收。
+
+### 8.3 Phase 8 — Provider 域迁移与错误模型
+
+每个 Provider 的统一契约：
+- IDs/groups/surfaces：稳定 ID、动作分组、Toolbar/Menu/Palette/Shortcut/Context surfaces。
+- Context：schema、owner scope、document/project/session identity、revision 和 stale policy。
+- State evaluator：visible/enabled/checked/progress/disabledReason 的确定性来源。
+- Gateway：typed request/result；禁止 Core 直接操作 Android/Editor/Project 对象。
+- Task policy：owner、dispatcher、DROP/JOIN/REPLACE/QUEUE/PARALLEL、幂等键、取消和超时。
+- Failure model：unavailable、permission denied、stale context、offline、partial success、conflict、resource gone、provider unloaded。
+- Cleanup：provider unregister 后阻止新 dispatch；在途任务按 owner policy cancel/drain；清理订阅和缓存。
+
+域迁移矩阵：
+1. Editor selection/clipboard/history/cursor/line/search/edit：当前 Selection/Clipboard gateway 基础上补齐 History/Cursor/Find/Replace/Edit；Sora widget 只做 EditorSession adapter，不回流 UI state 到 Core。
+2. LSP/code actions：Quick Fix、Refactor、Format、Import、Symbol navigation；请求绑定 document/version/diagnostic identity，旧诊断和版本冲突必须拒绝或刷新。
+3. File tabs/tree：open/close/pin/reorder/dirty、create/rename/delete/copy/move/open-with；文件权限、外部删除、重命名 URI 变化、dirty confirmation。
+4. Project/sidebar/navigation：open/close/switch/recent/sync/settings/tool windows；多项目 owner、项目关闭取消和恢复。
+5. Terminal：session create/close/split/switch/send command/resize/working directory；PTY 消失、进程退出、终端断开和危险命令审批。
+6. Build：sync/variant/assemble/run/cancel/log/output navigation；并发任务、configuration cache、Gradle daemon 失败、部分 task failure。
+7. Debugger：attach/detach/resume/pause/step/breakpoint/frame/evaluate；目标进程退出、断点失效、暂停态变化和敏感表达式权限。
+8. Git：status/stage/unstage/commit/fetch/pull/push/branch/log/revert/conflict；凭据失效、网络离线、冲突、部分成功、仓库切换。
+9. Designer/Preview：设计文档操作、预览刷新、组件选择、资源同步；预览进程崩溃、文档 revision 和外部资源缺失。
+10. Markdown/AI：preview/export/AI explain/generate/refactor；网络、配额、取消、上下文隐私、AI 结果审查。
+11. Extensions：安装/启用/禁用/更新/卸载/权限；Provider generation、版本兼容和在途任务退出。
+
+### 8.4 Phase 9 — 直接迁移和删除顺序
+
+1. 全仓列出旧 ActionItem/ActionData/ActionsRegistry/ActionMenu/ActionStyle/DefaultActionsRegistry 直接引用。
+2. 按 Editor、FileTree、Sidebar、Project、Terminal/Build、Debugger/Git、Designer/Preview/AI 分组迁移真实调用者。
+3. 每组迁移后检查调用方、资源、manifest、consumer rules、Gradle dependency 与反射字符串引用。
+4. 只在调用数为零且新行为有真实 Host 时删除旧源码；不创建兼容 façade。
+5. 删除专属旧资源与依赖；共享依赖移动到仍在使用的正确模块。
+6. 最后删除 legacy-only tests/resources；测试源码工作仍受统一 gate 管控。
+
+### 8.5 Phase 10 — 工作负载与证据模型
+
+- Registry/Provider：100/500/1k/5k Actions；1/10/50/100 Providers；并发 register/query/unregister/replace。
+- ActionTree：100/1k nodes；depth 1/3/5；动态组分页、缓存冷/热、Context revision churn。
+- Execution：1/8/32/64 tasks；DROP/JOIN/REPLACE/QUEUE/PARALLEL；取消在 queued/running/progress/owner-close/provider-unload/timeout 各边界发生。
+- Navigation：1/10/50 entries；多个 HostId；duplicate destination、typed args/results、restore/rollback、predictive Back。
+- Compose：100/1k/5k actions；viewport density、recomposition、frame time、jank、allocation、动画中断和 reduced motion。
+- Lifecycle：重复 Project/Editor/Host/Provider/Dialog/Sheet create-dispose；heap retaining path、subscription/task/snapshot lease。
+- Device/accessibility：最低支持 API 与当前 API、低内存/低核、phone/tablet/foldable、landscape/split-screen、fontScale/RTL/high contrast、TalkBack/Switch Access/keyboard/D-pad/mouse/IME、no-haptic/reduced-motion、offline/permission denied。
+
+每次报告必须绑定 commit SHA、workflow/run、Gradle/JDK/AGP/Kotlin/Compose 版本、设备/API、构建类型、数据集、运行次数和原始输出。统计 p50/p95/p99、allocation bytes/count、peak/retained heap、frame/jank、queue wait、cancel latency、restore success、failure rate、provider unload time。先测 baseline 再定阈值。
+
+### 8.6 阶段门禁与文件批次
+
+- Maps/Plans Gate：交互升级地图、Phase 5/7/8/9/10 开发计划、Phase 5/7/8/9/10 源码地图、总路线图/总源码地图交叉引用全部一致。
+- Production Gate：按依赖顺序做真实生产源码；每批 5–50 个有意义文件，不能凑数。
+- Test-source Gate：仅在 Maps/Plans Gate 完成且生产源码具备稳定边界后另行制定测试源码地图和测试实施计划；此前不得新增/扩展测试源码。
+- Workflow exception：允许修复具体 CI 构建问题，但必须记录失败阶段、根因、修改源码和精确 HEAD 结果；不能以跳过任务、缩小编译范围或删除测试掩盖问题。
