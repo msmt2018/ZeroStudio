@@ -27,7 +27,17 @@ public class DocumentChangeProcessor(
     val current = mutableState.value
     when (val continuity = ChangeContinuityValidator.validate(current, change)) {
       ChangeContinuity.Contiguous -> {
-        when (val applied = applier.apply(change)) {
+        val projectionResult =
+          try {
+            applier.apply(change)
+          } catch (cancelled: CancellationException) {
+            mutableState.value = current.copy(syncState = ConsumerSyncState.OUT_OF_SYNC)
+            throw cancelled
+          } catch (failure: Exception) {
+            mutableState.value = current.copy(syncState = ConsumerSyncState.OUT_OF_SYNC)
+            throw failure
+          }
+        when (projectionResult) {
           ProjectionApplyResult.Applied -> {
             val next =
               current.copy(
@@ -80,6 +90,18 @@ public class DocumentChangeProcessor(
       }
       require(snapshotState.syncState == ConsumerSyncState.SYNCHRONIZED) {
         "Installed snapshot state must be synchronized"
+      }
+      val current = mutableState.value
+      require(snapshotState.streamGeneration >= current.streamGeneration) {
+        "Cannot install a snapshot from an older stream generation"
+      }
+      if (snapshotState.streamGeneration == current.streamGeneration) {
+        require(snapshotState.revision >= current.revision) {
+          "Cannot install a snapshot with an older document revision"
+        }
+        require(snapshotState.sequence >= current.sequence) {
+          "Cannot install a snapshot with an older document sequence"
+        }
       }
       mutableState.value = snapshotState
     }
