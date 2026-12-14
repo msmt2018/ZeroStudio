@@ -49,3 +49,14 @@
 ## Material 3 控件组合范围
 
 Actions 仅提供常用 Material 3 控件组合和明确用途的界面模板。组件、Provider 与模板通过普通 Kotlin API 显式声明/注册；Catalog 是静态维护的目录，不做运行时反射扫描、注解批量发现或 KSP 自动注册。通用 Android Widget Designer、全量控件 Catalog 和第三方控件批量适配不属于当前 Actions 范围。详见 [控件组合与边界决策](./ANDROID_WIDGET_EXTENSION_AND_ACTION_SURFACES.md)。
+
+
+## 交互升级与 Phase 5/7/8/9/10 专题文档
+
+- [Interaction Design System](./INTERACTION_DESIGN_SYSTEM.md)
+- [Interaction Upgrade Source Map](./INTERACTION_UPGRADE_SOURCE_MAP.md)
+- [Phase 5/7/8/9/10 Development Plan](./PHASE_5_7_10_DEVELOPMENT_PLAN.md)
+- [Phase 5/7/8/9/10 Source Map](./PHASE_5_7_10_SOURCE_MAP.md)
+- [Unified Action System Roadmap](./UNIFIED_ACTION_SYSTEM_ROADMAP.md)
+
+所有专题文件均按持续开发分支 PR #632 管理。测试源码地图与测试源码修改必须等待全部开发计划和源码地图完成；workflow 修复只处理真实构建根因，不得绕过失败任务。
