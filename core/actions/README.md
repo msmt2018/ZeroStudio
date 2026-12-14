@@ -43,3 +43,8 @@
 图标资源由宿主实现 `ActionIconContent`；动作调用通过 `ActionInvoker` 或宿主提供的 Dispatcher callback。任务 owner 必须由 Project/Editor/Host 生命周期创建和关闭，不能由短暂菜单或 Dialog composition 拥有。
 
 该模块仍在 Phase 7 实施中。Android 编译、instrumentation、键盘/鼠标/触控、RTL/fontScale、TalkBack、IME、reduced-motion、窗口边界和生命周期验证完成前，不视为验收完成。
+
+
+## Compose interaction policy
+
+The Compose renderer now exposes a host-scoped semantic haptic adapter through `ActionTheme` and resolves reduced motion against Android's animator setting plus an explicit host override. Components must emit haptics only for accepted semantic transitions; ordinary clicks, repeated selection, progress updates and pointer frames are not blanket feedback events. The shared policy is an incremental implementation and does not imply full Phase 7 acceptance.
