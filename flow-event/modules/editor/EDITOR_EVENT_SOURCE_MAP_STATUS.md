@@ -39,14 +39,14 @@ flow-event-editor/src/main/kotlin/com/zerostudio/idea/flow/event/editor/
 ├── stream/ DocumentChangeStream.kt, DocumentStreamConfig.kt, DocumentStreamState.kt,
 │           DocumentStreamRegistry.kt, DocumentChangeDispatcher.kt,
 │           DocumentConsumerCursor.kt, DocumentConsumerRegistration.kt,
-│           DocumentStreamClosePolicy.kt
+│           DocumentStreamClosePolicy.kt, DocumentStreamConsumerCursorRebaser.kt
 ├── processor/ DocumentChangeProcessor.kt, ChangeApplyResult.kt, DocumentRecoveryRequirement.kt,
 │              ChangeContinuityValidator.kt, DuplicateChangeGuard.kt,
 │              RevisionGapDetector.kt, ConsumerRevisionState.kt
 ├── recovery/ DocumentSnapshotProvider.kt, DocumentSnapshotLease.kt, DocumentSnapshotInstaller.kt,
 │             DocumentResyncRequest.kt, DocumentResyncSession.kt,
-│             DocumentResyncCoordinator.kt, SnapshotRevisionValidator.kt,
-│             ResyncResult.kt, ExternalChangeReconciler.kt
+│             DocumentResyncCoordinator.kt, DocumentConsumerCursorRebaser.kt,
+│             SnapshotRevisionValidator.kt, ResyncResult.kt, ExternalChangeReconciler.kt
 ├── journal/ DocumentChangeJournal.kt, JournalAppendResult.kt, JournalEntry.kt,
 │            JournalCursor.kt, JournalReplayPage.kt, JournalCheckpoint.kt,
 │            JournalRetentionPolicy.kt, JournalIntegrity.kt,
@@ -165,6 +165,16 @@ flow-event-editor/src/main/kotlin/com/zerostudio/idea/flow/event/editor/
 | IMPLEMENTED_SOURCE_UNVERIFIED | structure/EditorSymbolEvents.kt | outline/breadcrumb facts |
 | IMPLEMENTED_SOURCE_UNVERIFIED | structure/EditorNavigationEvents.kt | jump/navigation history facts |
 | IMPLEMENTED_SOURCE_UNVERIFIED | api/EditorStructureTopics.kt | typed structure/navigation topic |
+| IMPLEMENTED_SOURCE_UNVERIFIED | stream/DocumentStreamConfig.kt | bounded count/byte buffer configuration |
+| IMPLEMENTED_SOURCE_UNVERIFIED | stream/DocumentStreamState.kt | stream lifecycle, cursor and backpressure state |
+| IMPLEMENTED_SOURCE_UNVERIFIED | stream/DocumentConsumerCursor.kt | per-collector applied cursor |
+| IMPLEMENTED_SOURCE_UNVERIFIED | stream/DocumentConsumerRegistration.kt | stream-owned consumer registration |
+| IMPLEMENTED_SOURCE_UNVERIFIED | stream/DocumentStreamClosePolicy.kt | drain/immediate shutdown policy |
+| IMPLEMENTED_SOURCE_UNVERIFIED | stream/DocumentChangeStream.kt | bounded shared per-document delta Flow |
+| IMPLEMENTED_SOURCE_UNVERIFIED | stream/DocumentChangeDispatcher.kt | explicit publish/tryPublish admission facade |
+| IMPLEMENTED_SOURCE_UNVERIFIED | stream/DocumentStreamRegistry.kt | document stream lifecycle registry |
+| IMPLEMENTED_SOURCE_UNVERIFIED | recovery/DocumentConsumerCursorRebaser.kt | recovery-to-stream cursor bridge contract |
+| IMPLEMENTED_SOURCE_UNVERIFIED | stream/DocumentStreamConsumerCursorRebaser.kt | snapshot cursor rebase adapter |
 | IMPLEMENTED_SOURCE_UNVERIFIED | transaction/CommittedTransactionInput.kt | immutable committed callback boundary |
 | IMPLEMENTED_SOURCE_UNVERIFIED | transaction/CommittedTransactionMapper.kt | maps validated commit input to event |
 | IMPLEMENTED_SOURCE_UNVERIFIED | transaction/TransactionRecordValidator.kt | revision/identity/range/budget validation |
@@ -174,7 +184,7 @@ flow-event-editor/src/main/kotlin/com/zerostudio/idea/flow/event/editor/
 
 
 
-Implemented production sources (91 files). Every row marked IMPLEMENTED_SOURCE_UNVERIFIED is committed, but has not been compile-verified. Remaining files in the target tree are TARGET. External owners remain EXISTING/INTEGRATION/DEFERRED. A target becomes implemented only when the exact production file is committed and its API has a defined producer/consumer. Interfaces without real callers are not complete. No placeholder/no-op/demo source is accepted. Tests remain outside this map until the production source-map closure gate.
+Implemented production sources (101 files). Every row marked IMPLEMENTED_SOURCE_UNVERIFIED is committed, but has not been compile-verified. Remaining files in the target tree are TARGET. External owners remain EXISTING/INTEGRATION/DEFERRED. A target becomes implemented only when the exact production file is committed and its API has a defined producer/consumer. Interfaces without real callers are not complete. No placeholder/no-op/demo source is accepted. Tests remain outside this map until the production source-map closure gate.
 
 
 Batch-bound refinement: DocumentChangeBatch now enforces aggregate limits of 256 committed transactions, 16,384 edit descriptors, 16,384 changed ranges and 256 KiB inline UTF-8 payload. Per-transaction limits remain independently enforced. These are explicit admission ceilings, not measured optimal capacities; production tuning remains a later benchmark decision.
@@ -207,3 +217,5 @@ Language/search/history/save/file semantics: asynchronous analysis results are r
 Generic topic adapters support document and EditorInstance scopes. Document changes use the document scope; cursor/selection/viewport/render events use the EditorInstance scope. All publishers retain Core admission/backpressure semantics and all subscribers return Core-managed SubscriptionHandle ownership.
 
 Request lifecycle ownership: cancellable request Job/timeout/terminal-state registry remains in flow-event-runtime's existing PendingRequestRegistry. Editor contracts emit request IDs and revision-tagged outcomes; the Editor module does not create a second request registry.
+
+Document stream guarantees: one bounded SharedFlow buffer per document (shared among collectors, not one queue per subscriber); byte budget is derived from batch byte ceiling × buffer capacity; SUSPEND and non-blocking tryPublish expose backpressure explicitly; no-subscriber publication advances the committed cursor and requires a fresh snapshot for a later subscriber; every consumer acknowledges only contiguous committed changes; resync rebases the active registration only when the snapshot exactly matches the current stream head.
