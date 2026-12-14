@@ -81,8 +81,10 @@ public class DocumentChangeProcessor(
         ChangeApplyResult.Rejected(RejectionReason.WRONG_DOCUMENT, current)
       ChangeContinuity.WrongGeneration ->
         ChangeApplyResult.Rejected(RejectionReason.WRONG_STREAM_GENERATION, current)
-      ChangeContinuity.Paused ->
+      ChangeContinuity.Paused -> {
+        requireRecoveryAtLeast(change)
         ChangeApplyResult.Rejected(RejectionReason.CONSUMER_PAUSED, current)
+      }
     }
   }
 
