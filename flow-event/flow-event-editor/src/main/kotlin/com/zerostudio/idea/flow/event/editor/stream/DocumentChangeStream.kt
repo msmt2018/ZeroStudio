@@ -115,6 +115,12 @@ public class DocumentChangeStream(
       require(change.beforeRevision == cursor.revision) {
         "Consumer acknowledgement revision is not contiguous"
       }
+      require(change.sequence <= mutableState.value.lastCommittedSequence) {
+        "Consumer cannot acknowledge a transaction that has not been committed to this stream"
+      }
+      require(change.afterRevision <= mutableState.value.lastCommittedRevision) {
+        "Consumer acknowledgement revision is ahead of the stream head"
+      }
       registration.updateCursor(
         DocumentConsumerCursor(
           documentId = documentId,
