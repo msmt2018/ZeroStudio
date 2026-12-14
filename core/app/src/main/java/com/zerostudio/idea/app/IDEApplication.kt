@@ -33,6 +33,7 @@ import com.zerostudio.idea.events.EditorEventsIndex
 import com.zerostudio.idea.flow.event.contracts.settings.PreferenceChanged
 import com.zerostudio.idea.flow.event.contracts.settings.PreferenceRemoved
 import com.zerostudio.idea.flow.event.contracts.settings.SettingsEvent
+import com.zerostudio.idea.flow.event.contracts.settings.SettingsSnapshotChanged
 import com.zerostudio.idea.flow.event.di.FlowEventApplicationScope
 import com.zerostudio.idea.flow.event.network.ConnectivityEventBridge
 import com.zerostudio.idea.flow.event.settings.SettingsEventBridge
@@ -283,35 +284,45 @@ class IDEApplication : BaseApplication() {
   }
 
   private suspend fun onSettingsEvent(event: SettingsEvent) {
-    val key =
+    val keys =
         when (event) {
-          is PreferenceChanged -> event.key.value
-          is PreferenceRemoved -> event.key.value
+          is PreferenceChanged -> listOf(event.key.value)
+          is PreferenceRemoved -> listOf(event.key.value)
+          is SettingsSnapshotChanged ->
+              listOf(
+                  DevOpsPreferences.KEY_DEVOPTS_DEBUGGING_DUMPLOGS,
+                  GeneralPreferences.UI_MODE,
+                  GeneralPreferences.SELECTED_LOCALE,
+              )
           else -> return
         }
     withContext(Dispatchers.Main.immediate) {
-      when (key) {
-        DevOpsPreferences.KEY_DEVOPTS_DEBUGGING_DUMPLOGS -> {
-          if (DevOpsPreferences.dumpLogs) {
-            startLogcatReader()
-          } else {
-            stopLogcatReader()
-          }
+      keys.forEach(::applyPreference)
+    }
+  }
+
+  private fun applyPreference(key: String) {
+    when (key) {
+      DevOpsPreferences.KEY_DEVOPTS_DEBUGGING_DUMPLOGS -> {
+        if (DevOpsPreferences.dumpLogs) {
+          startLogcatReader()
+        } else {
+          stopLogcatReader()
         }
-        GeneralPreferences.UI_MODE -> {
-          val mode = GeneralPreferences.uiMode
-          if (mode != AppCompatDelegate.getDefaultNightMode()) {
-            AppCompatDelegate.setDefaultNightMode(mode)
-          }
+      }
+      GeneralPreferences.UI_MODE -> {
+        val mode = GeneralPreferences.uiMode
+        if (mode != AppCompatDelegate.getDefaultNightMode()) {
+          AppCompatDelegate.setDefaultNightMode(mode)
         }
-        GeneralPreferences.SELECTED_LOCALE -> {
-          val selectedLocale = GeneralPreferences.selectedLocale
-          val localeListCompat =
-              selectedLocale?.let { key ->
-                LocaleProvider.getLocale(key)?.let { LocaleListCompat.create(it) }
-              } ?: LocaleListCompat.getEmptyLocaleList()
-          AppCompatDelegate.setApplicationLocales(localeListCompat)
-        }
+      }
+      GeneralPreferences.SELECTED_LOCALE -> {
+        val selectedLocale = GeneralPreferences.selectedLocale
+        val localeListCompat =
+            selectedLocale?.let { locale ->
+              LocaleProvider.getLocale(locale)?.let { LocaleListCompat.create(it) }
+            } ?: LocaleListCompat.getEmptyLocaleList()
+        AppCompatDelegate.setApplicationLocales(localeListCompat)
       }
     }
   }

@@ -5,16 +5,18 @@ import org.junit.Test
 
 class SettingsEventRevisionClockTest {
   @Test
-  fun changedAndRemovedSettingsReceiveIncreasingRevisions() {
+  fun settingsEventsReceiveIncreasingRevisions() {
     val clock = SettingsEventRevisionClock()
 
     val changed = clock.preferenceChanged("editor.font-size")
     val removed = clock.preferenceRemoved("editor.font-size")
+    val snapshot = clock.snapshotChanged()
 
     assertEquals("editor.font-size", changed.key.value)
     assertEquals(1L, changed.revision.value)
     assertEquals("editor.font-size", removed.key.value)
     assertEquals(2L, removed.revision.value)
+    assertEquals(3L, snapshot.revision.value)
   }
 
   @Test

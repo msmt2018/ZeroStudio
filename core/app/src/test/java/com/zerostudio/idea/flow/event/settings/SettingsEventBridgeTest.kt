@@ -5,6 +5,7 @@ import com.zerostudio.idea.flow.event.contracts.common.SettingKey
 import com.zerostudio.idea.flow.event.contracts.settings.PreferenceChanged
 import com.zerostudio.idea.flow.event.contracts.settings.PreferenceRemoved
 import com.zerostudio.idea.flow.event.contracts.settings.SettingsEvent
+import com.zerostudio.idea.flow.event.contracts.settings.SettingsSnapshotChanged
 import com.zerostudio.idea.flow.event.core.internal.InMemoryEventBus
 import com.zerostudio.idea.flow.event.runtime.ApplicationEventRuntime
 import com.zerostudio.idea.managers.PreferenceFlowEventSink
@@ -21,9 +22,67 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SettingsEventBridgeTest {
+  @Test
+  fun coalescesOverflowedMutationsIntoARevisionedSnapshot() = runBlocking {
+    val bus = InMemoryEventBus()
+    val parentScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    val runtime =
+      ApplicationEventRuntime(
+        bus = bus,
+        parentScope = parentScope,
+        shutdownBus = { bus.close() },
+        releaseScope = { scopeId -> bus.releaseScope(scopeId) },
+      )
+    val bridge = SettingsEventBridge(runtime)
+    val attached = CompletableDeferred<PreferenceFlowEventSink>()
+    val firstEventStarted = CompletableDeferred<Unit>()
+    val releaseFirstEvent = CompletableDeferred<Unit>()
+    val received = Channel<SettingsEvent>(Channel.UNLIMITED)
+    val bridgeJob =
+      launch {
+        bridge.run(
+          setPreferenceFlowEventSink = { sink -> if (sink != null) attached.complete(sink) },
+          onEvent = { event ->
+            if (event == PreferenceChanged(SettingKey("blocker"), ContractRevision(1L))) {
+              firstEventStarted.complete(Unit)
+              releaseFirstEvent.await()
+            }
+            received.send(event)
+          },
+        )
+      }
+
+    try {
+      val sink = withTimeout(TEST_TIMEOUT_MILLIS) { attached.await() }
+      sink.onPreferenceChanged("blocker")
+      withTimeout(TEST_TIMEOUT_MILLIS) { firstEventStarted.await() }
+
+      repeat(130) { index -> sink.onPreferenceChanged("pending.$index") }
+      releaseFirstEvent.complete(Unit)
+
+      val delivered = mutableListOf<SettingsEvent>()
+      withTimeout(TEST_TIMEOUT_MILLIS) {
+        while (delivered.none { it is SettingsSnapshotChanged }) {
+          delivered += received.receive()
+        }
+      }
+      val snapshot = delivered.last() as SettingsSnapshotChanged
+      val lastDeliveredMutationRevision =
+        delivered.filterIsInstance<PreferenceChanged>().maxOf { it.revision.value }
+      assertTrue(snapshot.revision.value > lastDeliveredMutationRevision)
+    } finally {
+      releaseFirstEvent.complete(Unit)
+      bridgeJob.cancelAndJoin()
+      runtime.close()
+      parentScope.cancel()
+      received.close()
+    }
+  }
+
   @Test
   fun publishesPreferenceMutationsAndDetachesSinkWhenCancelled() = runBlocking {
     val bus = InMemoryEventBus()

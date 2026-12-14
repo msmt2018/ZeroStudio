@@ -635,7 +635,7 @@ core/app/src/main/java/com/zerostudio/idea/app/
 core/app/build.gradle.kts
 └── [x] flow-event-runtime dependency
 
-后续源码地图和逐域责任见 [FLOW_EVENT_RUNTIME_MODULE_PLAN.md](./modules/FLOW_EVENT_RUNTIME_MODULE_PLAN.md)；Hub registry、Scope managers、request/operation lifecycle 已在详细地图中实现。Settings 是当前唯一已开始真实业务 producer/consumer 接线的域，尚待应用级编译、行为测试及 overflow/recovery 验收；其他域的真实 producer/consumer、recovery/health monitoring、startup rollback 与 domain-specific facades 仍未实现或接入。
+后续源码地图和逐域责任见 [FLOW_EVENT_RUNTIME_MODULE_PLAN.md](./modules/FLOW_EVENT_RUNTIME_MODULE_PLAN.md)；Hub registry、Scope managers、request/operation lifecycle 已在详细地图中实现。Settings 与 Network 已开始真实业务 producer/consumer 接线，仍待应用级编译、行为测试及整体 recovery/health 验收；其余业务域的真实 producer/consumer、startup rollback 与 domain-specific facades 仍未实现或接入。
 ```
 
 ### 7.6 flow-event-testing

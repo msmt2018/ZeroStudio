@@ -102,13 +102,26 @@ class SettingsEventBridge @Inject constructor(
       val result = pendingEvents.trySend(event)
       if (result.isFailure) {
         val failure = result.exceptionOrNull()
-        if (failure == null) {
-          logger.error("Settings event queue is full; preference event was not emitted")
-        } else {
+        if (failure != null) {
           logger.error(
             "Settings event queue is unavailable; preference event was not emitted",
             failure,
           )
+          return
+        }
+
+        while (pendingEvents.tryReceive().isSuccess) {
+          // A snapshot marker replaces mutations that are no longer individually deliverable.
+        }
+        val recoveryResult = pendingEvents.trySend(revisionClock.snapshotChanged())
+        if (recoveryResult.isFailure) {
+          logger.error(
+            "Settings snapshot recovery event was not queued",
+            recoveryResult.exceptionOrNull()
+              ?: IllegalStateException("Settings event queue rejected a snapshot marker"),
+          )
+        } else {
+          logger.warn("Settings event queue overflowed; coalesced pending mutations into a snapshot")
         }
       }
     }
