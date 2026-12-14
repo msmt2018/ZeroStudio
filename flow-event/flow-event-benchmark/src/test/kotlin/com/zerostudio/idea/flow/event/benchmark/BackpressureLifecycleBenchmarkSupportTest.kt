@@ -9,6 +9,7 @@ public class BackpressureLifecycleBenchmarkSupportTest {
   public fun releasingSlowConsumerResumesPublisherAndDrainsAllReceipts() {
     val support = BackpressureLifecycleBenchmarkSupport()
     withBenchmarkFixture(support::setUp, support::tearDown) {
+      support.verifyBackpressureActive()
       assertEquals(1, support.releaseBackpressure())
     }
   }
@@ -17,6 +18,7 @@ public class BackpressureLifecycleBenchmarkSupportTest {
   public fun closingSaturatedBusUnblocksPublisherWithClosedResult() {
     val support = BackpressureLifecycleBenchmarkSupport()
     withBenchmarkFixture(support::setUp, support::tearDown) {
+      support.verifyBackpressureActive()
       assertEquals(1, support.closeWhileBackpressured())
     }
   }
@@ -25,6 +27,7 @@ public class BackpressureLifecycleBenchmarkSupportTest {
   public fun teardownRemainsIdempotentAfterLifecycleOperationCompletes() {
     val support = BackpressureLifecycleBenchmarkSupport()
     withBenchmarkFixture(support::setUp, support::tearDown) {
+      support.verifyBackpressureActive()
       assertEquals(1, support.cancelPublisherWhileBackpressured())
       support.tearDown()
     }
@@ -34,6 +37,7 @@ public class BackpressureLifecycleBenchmarkSupportTest {
   public fun callerCancellationTerminatesSuspendedPublisherAndEmitter() {
     val support = BackpressureLifecycleBenchmarkSupport()
     withBenchmarkFixture(support::setUp, support::tearDown) {
+      support.verifyBackpressureActive()
       assertEquals(1, support.cancelPublisherWhileBackpressured())
     }
   }
