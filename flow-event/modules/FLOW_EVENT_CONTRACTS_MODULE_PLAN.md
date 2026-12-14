@@ -1,7 +1,7 @@
 # Flow Event Contracts — 18 业务域事件与状态契约开发计划 / 源码地图
 
 > 规范来源：`DEVELOPMENT_PLAN.md` 第 3、4、5、6、7.2、10、11、12、14.2、14.3、14.4 节。
-> 状态：P2 设计审查阶段；Gradle 模块已注册不等于生产契约 API 已实现。必须先完成真实 producer/consumer 审计。
+> 状态：P2 首批实现进行中；18 域强类型 Topic 与基础契约源码已加入工作分支，模块验收和真实 producer/consumer 闭环尚未完成。
 > Gradle project：`:flow-event:flow-event-contracts`；Package：`com.zerostudio.idea.flow.event.contracts`。
 > 依赖：Core 中实际使用的稳定类型；不依赖 Android、Compose、Editor implementation、Runtime、Repository、数据库、Gradle runtime、PTY、Git 或 AI provider SDK。
 
@@ -10,6 +10,38 @@
 Contracts 定义 18 个业务域的稳定词汇：已发生事实（Fact）、当前状态快照（State）、命令输入/结果（Command/Outcome，仅有真实协调需求时）、进度（Progress）。它不执行命令、不发送网络请求、不写数据库、不调度 Flow、不注册订阅、不实现 UI callback。
 
 必须遵守父计划的覆盖原则：18 域是业务地图，不是要求一次性创建所有事件类。每个契约须有 producer、consumer、scope、频率、payload 大小、顺序、可靠性、取消/恢复和隐私证据；没有双端证据的候选类型保持文档规划，不创建空壳。
+
+### 1.1 当前实现源码地图
+
+以下为已落地文件，不代表相应域已完成业务接入或完整验收。18 个域各自拥有稳定的 `EventTopic` 和事实契约根类型；`common/Identifiers.kt` 集中维护强类型 ID、workspace 相对路径、失败码与进度快照。
+
+```text
+src/main/kotlin/com/zerostudio/idea/flow/event/contracts/
+├── common/Identifiers.kt
+├── interaction/InteractionEvents.kt
+├── editor/EditorEvents.kt
+├── workspace/WorkspaceEvents.kt
+├── project/ProjectBuildEvents.kt
+├── terminal/TerminalEvents.kt
+├── debugger/DebuggerEvents.kt
+├── network/NetworkEvents.kt
+├── storage/StorageEvents.kt
+├── settings/SettingsEvents.kt
+├── plugin/PluginEvents.kt
+├── lsp/LanguageServerEvents.kt
+├── git/GitEvents.kt
+├── search/SearchEvents.kt
+├── ai/AssistantEvents.kt
+├── security/SecurityEvents.kt
+├── preview/PreviewEvents.kt
+├── lifecycle/LifecycleEvents.kt
+└── collaboration/CollaborationEvents.kt
+
+src/test/kotlin/com/zerostudio/idea/flow/event/contracts/
+└── DomainTopicSubscriptionTest.kt
+```
+
+首批验收测试在 Core `InMemoryEventBus` 上验证 18 个 Topic ID 唯一，并逐域发布/订阅带类型的代表事件；同时覆盖相对路径、进度及失败/取消终态约束。当前构建因 Kotlin JVM 插件 `2.4.21` 无法从配置的 Plugin Repositories 解析而未能执行，结果不能记作通过。下一步须恢复可用 exact-head CI，再完成 18 域 producer/consumer 审计和计划中尚未实现的具体事件族。
 
 ## 2. 18 个业务域的契约地图（逐项对应父计划第 3 节）
 

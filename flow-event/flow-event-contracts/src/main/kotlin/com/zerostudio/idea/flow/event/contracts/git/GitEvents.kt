@@ -1,0 +1,72 @@
+package com.zerostudio.idea.flow.event.contracts.git
+
+import com.zerostudio.idea.flow.event.contracts.common.ConflictId
+import com.zerostudio.idea.flow.event.contracts.common.FailureCode
+import com.zerostudio.idea.flow.event.contracts.common.OperationId
+import com.zerostudio.idea.flow.event.contracts.common.RepositoryId
+import com.zerostudio.idea.flow.event.contracts.common.ProgressSnapshot
+import com.zerostudio.idea.flow.event.core.api.Event
+import com.zerostudio.idea.flow.event.core.api.EventTopic
+
+/** Git facts use repository and operation IDs; remote URLs and credentials are excluded. */
+public sealed interface GitEvent : Event
+
+public object GitTopics {
+  public val events: EventTopic<GitEvent> =
+    EventTopic.of<GitEvent>("zerostudio.git.events")
+}
+
+public enum class RepositoryTransition { OPENED, CLOSED, DISCOVERED }
+
+public data class RepositoryLifecycleChanged(
+  public val repositoryId: RepositoryId,
+  public val transition: RepositoryTransition,
+) : GitEvent
+
+public data class BranchChanged(
+  public val repositoryId: RepositoryId,
+  public val branchId: String,
+  public val previousBranchId: String? = null,
+) : GitEvent {
+  init {
+    require(branchId.isNotBlank()) { "branchId must not be blank" }
+    require(previousBranchId != branchId) { "A branch cannot change to itself" }
+  }
+}
+
+public enum class GitOperationKind { COMMIT, FETCH, PULL, PUSH, MERGE, REBASE, STASH }
+public enum class GitOperationStatus { STARTED, PROGRESS, COMPLETED, FAILED, CANCELLED, CONFLICT }
+
+public data class GitOperationChanged(
+  public val repositoryId: RepositoryId,
+  public val operationId: OperationId,
+  public val kind: GitOperationKind,
+  public val status: GitOperationStatus,
+  public val progress: ProgressSnapshot? = null,
+  public val failureCode: FailureCode? = null,
+  public val conflictId: ConflictId? = null,
+) : GitEvent {
+  init {
+    require((status == GitOperationStatus.PROGRESS) == (progress != null)) {
+      "Progress data is required only for Git operation progress"
+    }
+    require((status == GitOperationStatus.FAILED) == (failureCode != null)) {
+      "A failure code is required only for failed Git operations"
+    }
+    require((status == GitOperationStatus.CONFLICT) == (conflictId != null)) {
+      "conflictId is required only for conflict outcomes"
+    }
+  }
+}
+
+public enum class StashTransition { CREATED, APPLIED, DROPPED }
+
+public data class StashChanged(
+  public val repositoryId: RepositoryId,
+  public val stashId: String,
+  public val transition: StashTransition,
+) : GitEvent {
+  init {
+    require(stashId.isNotBlank()) { "stashId must not be blank" }
+  }
+}

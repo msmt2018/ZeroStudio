@@ -1,0 +1,85 @@
+package com.zerostudio.idea.flow.event.contracts.preview
+
+import com.zerostudio.idea.flow.event.contracts.common.FailureCode
+import com.zerostudio.idea.flow.event.contracts.common.ComponentId
+import com.zerostudio.idea.flow.event.contracts.common.PreviewId
+import com.zerostudio.idea.flow.event.contracts.common.ResourceId
+import com.zerostudio.idea.flow.event.core.api.Event
+import com.zerostudio.idea.flow.event.core.api.EventTopic
+import com.zerostudio.idea.flow.event.core.model.EventVersion
+
+/** Preview and design facts use stable IDs and never retain renderer or WebView objects. */
+public sealed interface PreviewEvent : Event
+
+public object PreviewTopics {
+  public val events: EventTopic<PreviewEvent> =
+    EventTopic.of<PreviewEvent>("zerostudio.preview.events")
+}
+
+public enum class PreviewStatus { STARTED, UPDATED, STOPPED, FAILED, RELOADED }
+
+public data class PreviewLifecycleChanged(
+  public val previewId: PreviewId,
+  public val status: PreviewStatus,
+  public val failureCode: FailureCode? = null,
+) : PreviewEvent {
+  init {
+    require((status == PreviewStatus.FAILED) == (failureCode != null)) {
+      "A failure code is required only for failed previews"
+    }
+  }
+}
+
+public enum class NavigationOutcome { LOADED, FAILED }
+
+public data class WebViewNavigationFinished(
+  public val previewId: PreviewId,
+  public val navigationId: String,
+  public val outcome: NavigationOutcome,
+  public val failureCode: FailureCode? = null,
+) : PreviewEvent {
+  init {
+    require(navigationId.isNotBlank()) { "navigationId must not be blank" }
+    require((outcome == NavigationOutcome.FAILED) == (failureCode != null)) {
+      "A failure code is required only for failed navigation"
+    }
+  }
+}
+
+public data class DesignComponentSelected(
+  public val previewId: PreviewId,
+  public val componentId: ResourceId?,
+  public val revision: EventVersion,
+) : PreviewEvent
+
+public data class PreviewResourceChanged(
+  public val previewId: PreviewId,
+  public val resourceId: ResourceId,
+  public val available: Boolean,
+  public val failureCode: FailureCode? = null,
+) : PreviewEvent {
+  init {
+    require(available == (failureCode == null)) {
+      "A failure code is required only for unavailable preview resources"
+    }
+  }
+}
+
+public enum class DesignMode { ENABLED, DISABLED }
+
+public data class DesignModeChanged(
+  public val previewId: PreviewId,
+  public val mode: DesignMode,
+  public val revision: EventVersion,
+) : PreviewEvent
+
+public data class ComponentPropertyChanged(
+  public val previewId: PreviewId,
+  public val componentId: ComponentId,
+  public val propertyKey: String,
+  public val revision: EventVersion,
+) : PreviewEvent {
+  init {
+    require(propertyKey.isNotBlank()) { "propertyKey must not be blank" }
+  }
+}

@@ -1,0 +1,75 @@
+package com.zerostudio.idea.flow.event.contracts.search
+
+import com.zerostudio.idea.flow.event.contracts.common.FailureCode
+import com.zerostudio.idea.flow.event.contracts.common.ProgressSnapshot
+import com.zerostudio.idea.flow.event.contracts.common.ResourceId
+import com.zerostudio.idea.flow.event.contracts.common.SearchId
+import com.zerostudio.idea.flow.event.core.api.Event
+import com.zerostudio.idea.flow.event.core.api.EventTopic
+
+/** Search and index facts reference bounded result pages instead of embedding result sets. */
+public sealed interface SearchEvent : Event
+
+public object SearchTopics {
+  public val events: EventTopic<SearchEvent> =
+    EventTopic.of<SearchEvent>("zerostudio.search.events")
+}
+
+public enum class SearchStatus { STARTED, PROGRESS, COMPLETED, FAILED, CANCELLED }
+
+public data class SearchLifecycleChanged(
+  public val searchId: SearchId,
+  public val status: SearchStatus,
+  public val progress: ProgressSnapshot? = null,
+  public val failureCode: FailureCode? = null,
+) : SearchEvent {
+  init {
+    require((status == SearchStatus.PROGRESS) == (progress != null)) {
+      "Progress data is required only for search progress"
+    }
+    require((status == SearchStatus.FAILED) == (failureCode != null)) {
+      "A failure code is required only for failed searches"
+    }
+  }
+}
+
+public data class SearchResultPageAvailable(
+  public val searchId: SearchId,
+  public val page: ResourceId,
+  public val offset: Long,
+  public val resultCount: Int,
+  public val terminal: Boolean,
+) : SearchEvent {
+  init {
+    require(offset >= 0L) { "offset must be non-negative" }
+    require(resultCount >= 0) { "resultCount must be non-negative" }
+  }
+}
+
+public enum class IndexStatus { BUILD_STARTED, BUILD_PROGRESS, BUILD_COMPLETED, BUILD_FAILED, INVALIDATED }
+
+public data class IndexLifecycleChanged(
+  public val indexId: ResourceId,
+  public val status: IndexStatus,
+  public val progress: ProgressSnapshot? = null,
+  public val failureCode: FailureCode? = null,
+) : SearchEvent {
+  init {
+    require((status == IndexStatus.BUILD_PROGRESS) == (progress != null)) {
+      "Progress data is required only for index progress"
+    }
+    require((status == IndexStatus.BUILD_FAILED) == (failureCode != null)) {
+      "A failure code is required only for failed index builds"
+    }
+  }
+}
+
+public data class SymbolIndexChanged(
+  public val indexId: ResourceId,
+  public val symbolId: String,
+  public val removed: Boolean,
+) : SearchEvent {
+  init {
+    require(symbolId.isNotBlank()) { "symbolId must not be blank" }
+  }
+}

@@ -1,0 +1,91 @@
+package com.zerostudio.idea.flow.event.contracts.interaction
+
+import com.zerostudio.idea.flow.event.contracts.common.WindowId
+import com.zerostudio.idea.flow.event.contracts.common.ResourceId
+import com.zerostudio.idea.flow.event.core.api.Event
+import com.zerostudio.idea.flow.event.core.api.EventTopic
+import com.zerostudio.idea.flow.event.core.model.CorrelationId
+import com.zerostudio.idea.flow.event.core.model.EventVersion
+
+/** Cross-module IDE interaction facts; local widget callbacks remain local. */
+public sealed interface InteractionEvent : Event
+
+public object InteractionTopics {
+  public val events: EventTopic<InteractionEvent> =
+    EventTopic.of<InteractionEvent>("zerostudio.interaction.events")
+}
+
+public data class ActionTriggered(
+  public val actionId: String,
+  public val windowId: WindowId? = null,
+  public val correlationId: CorrelationId? = null,
+) : InteractionEvent {
+  init {
+    require(actionId.isNotBlank()) { "actionId must not be blank" }
+  }
+}
+
+public data class NavigationRequested(
+  public val routeId: String,
+  public val windowId: WindowId,
+  public val correlationId: CorrelationId? = null,
+) : InteractionEvent {
+  init {
+    require(routeId.isNotBlank()) { "routeId must not be blank" }
+  }
+}
+
+public enum class WindowTransition { CREATED, CLOSED, FOCUSED, BLURRED, RESIZED }
+
+public data class WindowTransitioned(
+  public val windowId: WindowId,
+  public val transition: WindowTransition,
+) : InteractionEvent
+
+public enum class DialogOutcome { OPENED, CLOSED, CONFIRMED, CANCELLED, DISMISSED }
+
+public data class DialogCompleted(
+  public val dialogId: String,
+  public val outcome: DialogOutcome,
+  public val windowId: WindowId,
+) : InteractionEvent {
+  init {
+    require(dialogId.isNotBlank()) { "dialogId must not be blank" }
+  }
+}
+
+public data class TabSelected(
+  public val windowId: WindowId,
+  public val tabId: String,
+) : InteractionEvent {
+  init {
+    require(tabId.isNotBlank()) { "tabId must not be blank" }
+  }
+}
+
+public data class MenuActionTriggered(
+  public val menuId: String,
+  public val actionId: String,
+  public val windowId: WindowId,
+) : InteractionEvent {
+  init {
+    require(menuId.isNotBlank()) { "menuId must not be blank" }
+    require(actionId.isNotBlank()) { "actionId must not be blank" }
+  }
+}
+
+/** Latest selection is a state snapshot and should normally be held by StateFlow. */
+public data class SelectionState(
+  public val ownerId: String,
+  public val selection: ResourceId?,
+  public val selectedCount: Int,
+  public val revision: EventVersion,
+) {
+  init {
+    require(ownerId.isNotBlank()) { "ownerId must not be blank" }
+    require(selectedCount >= 0) { "selectedCount must be non-negative" }
+    require((selectedCount == 0) == (selection == null)) {
+      "A selected resource is required when the selection is non-empty"
+    }
+  }
+}

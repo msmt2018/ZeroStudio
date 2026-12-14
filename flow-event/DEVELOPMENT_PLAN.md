@@ -488,63 +488,34 @@ util/
 ### 7.2 flow-event-contracts
 
 包：`com.zerostudio.idea.flow.event.contracts`
+当前实现按 18 个业务域聚合文件，避免按候选清单创建空壳文件。下表是工作分支中的实际源码地图；文件存在不代表对应域已完成 producer/consumer 审计或接受验收。
 
 ```text
-common/
-  WorkspaceId.kt  ProjectId.kt  DocumentId.kt
-  EditorInstanceId.kt  ResourceId.kt  TaskId.kt
-  SessionId.kt  PluginId.kt  RequestId.kt
-interaction/
-  UiInteractionEvents.kt  NavigationEvents.kt
-  WindowEvents.kt  DialogEvents.kt  TabEvents.kt  PanelEvents.kt
-editor/
-  DocumentEvents.kt  DocumentState.kt  DocumentChange.kt
-  CursorEvents.kt  SelectionEvents.kt  EditorLifecycleEvents.kt
-file/
-  FileEvents.kt  FileOperationEvents.kt  FileMetadata.kt
-filetree/
-  FileTreeEvents.kt  FileTreeState.kt  FileTreeRefreshEvents.kt
-workspace/
-  WorkspaceEvents.kt  WorkspaceState.kt
-project/
-  ProjectEvents.kt  ProjectState.kt  ModuleEvents.kt
-build/
-  GradleEvents.kt  BuildEvents.kt  CompilationEvents.kt
-  BuildState.kt  BuildProgress.kt  ArtifactEvents.kt
-terminal/
-  TerminalEvents.kt  TerminalState.kt  TerminalOutput.kt
-  CommandEvents.kt  PtyEvents.kt  DeviceBridgeEvents.kt
-debugger/
-  DebuggerEvents.kt  DebuggerState.kt  BreakpointEvents.kt
-  RuntimeEvents.kt  ProfilerEvents.kt
-network/
-  NetworkEvents.kt  HttpEvents.kt  TransferEvents.kt
-storage/
-  DatabaseEvents.kt  StorageEvents.kt  CacheEvents.kt
-  PersistenceEvents.kt  SnapshotEvents.kt
-settings/
-  SettingsEvents.kt  SettingsState.kt  ThemeEvents.kt
-plugin/
-  PluginEvents.kt  ExtensionEvents.kt  ServiceEvents.kt
-lsp/
-  LanguageServerEvents.kt  LanguageRequestEvents.kt
-  LanguageResultEvents.kt  DiagnosticEvents.kt
-git/
-  GitRepositoryEvents.kt  GitOperationEvents.kt  GitStatusEvents.kt
-search/
-  SearchEvents.kt  IndexEvents.kt  SymbolEvents.kt
-ai/
-  ConversationEvents.kt  AgentEvents.kt  ToolCallEvents.kt
-security/
-  NotificationEvents.kt  PermissionEvents.kt  AuthenticationEvents.kt
-  SecurityEvents.kt
-preview/
-  PreviewEvents.kt  WebViewEvents.kt  DesignEvents.kt
-lifecycle/
-  ApplicationLifecycleEvents.kt  ResourceLifecycleEvents.kt
-collaboration/
-  RemoteSessionEvents.kt  CollaborationEvents.kt  SyncEvents.kt
+src/main/kotlin/com/zerostudio/idea/flow/event/contracts/
+  common/Identifiers.kt
+  interaction/InteractionEvents.kt
+  editor/EditorEvents.kt
+  workspace/WorkspaceEvents.kt
+  project/ProjectBuildEvents.kt
+  terminal/TerminalEvents.kt
+  debugger/DebuggerEvents.kt
+  network/NetworkEvents.kt
+  storage/StorageEvents.kt
+  settings/SettingsEvents.kt
+  plugin/PluginEvents.kt
+  lsp/LanguageServerEvents.kt
+  git/GitEvents.kt
+  search/SearchEvents.kt
+  ai/AssistantEvents.kt
+  security/SecurityEvents.kt
+  preview/PreviewEvents.kt
+  lifecycle/LifecycleEvents.kt
+  collaboration/CollaborationEvents.kt
+src/test/kotlin/com/zerostudio/idea/flow/event/contracts/
+  DomainTopicSubscriptionTest.kt
 ```
+
+这批 API 为 18 个域提供了强类型 Topic 和基础事实/状态/进度契约；测试覆盖 Topic ID 唯一性、逐域 Core 发布/订阅和代表性字段约束。各域详细候选类型、尚缺事件族和后续拆分建议见 [Contracts 模块计划](./modules/FLOW_EVENT_CONTRACTS_MODULE_PLAN.md)；Core/Contracts exact-head Gradle 验收通过前不得标记为完成。
 
 ### 7.3 flow-event-android
 
@@ -842,7 +813,7 @@ include(
 |---|---|---|
 | P0 — 旧事件系统审计 | **进行中，未关闭** | GitHub 索引仍命中旧 EventBus 生产者、订阅者和注册入口；`:core/app`、`:core/common`、`:editor/impl` 仍有旧模块依赖，`AppEventsIndex` 仍由 app 的 kapt 配置生成。缺本地 exhaustive scan、generated source 核验、完整构建基线和运行时生命周期测试。 |
 | P1 — Core | **基础测试/检查已通过；并发与性能验收仍进行中** | 最近一次已通过的 Flow Event JVM/Android module verification 是 Run #49052901052，验证 head `54d7a0ea738199b52352c256cf24c13cc33db1d5`。后续 Run #49058154821 已取消，不计为验证。当前 managed subscription benchmark、JSON JMH 报告和手动 1/4/8 worker workflow 的最新提交正在等待 exact-head CI；JMH 原始性能测量、长时堆保留、Android 设备性能和 P0 旧 EventBus 调用点审计仍未完成。 |
-| P2 — Contracts | **Gradle 模块已注册；生产 API 未开始** | `:flow-event:flow-event-contracts` 已作为 Kotlin/JVM library include，依赖 Core；18 个业务域事件地图仍是设计清单，契约源码与测试尚未交付。 |
+| P2 — Contracts | **18 域首批契约与订阅测试已实现；验收未完成** | 工作分支新增 18 个强类型 Topic、共享 ID/错误/进度契约及跨域 Core 发布/订阅测试；Gradle 测试当前阻塞于 Kotlin JVM 插件 `2.4.21` 无法解析。producer/consumer 迁移、逐域覆盖审计与 exact-head CI 仍未通过。 |
 | P3 — Android | **Gradle 模块已注册；生产 API 未开始** | `:flow-event:flow-event-android` 已作为 Android Library include，并声明 Core、Lifecycle Runtime 与 Compose Runtime 依赖；Lifecycle/Compose collector、dispatcher、callbackFlow/listener adapter 及测试尚未落地。 |
 | P4 — Editor | **Gradle 模块已注册；生产 API 未开始** | `:flow-event:flow-event-editor` 已作为 Kotlin/JVM library include，并依赖 Core 与 Contracts；DocumentChange、版本校验、事务、增量合并、重同步、Journal 和 adapter 仍待实现。 |
 | P5 — Runtime | **Gradle 模块已注册；生产 API 未开始** | `:flow-event:flow-event-runtime` 已作为 Kotlin/JVM library include，并依赖 Core 与 Contracts；Hub、Domain、Scope 生命周期管理、shutdown、恢复/监控组装及测试仍待实现。 |

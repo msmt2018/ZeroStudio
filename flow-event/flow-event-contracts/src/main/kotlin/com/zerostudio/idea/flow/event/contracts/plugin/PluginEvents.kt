@@ -1,0 +1,80 @@
+package com.zerostudio.idea.flow.event.contracts.plugin
+
+import com.zerostudio.idea.flow.event.contracts.common.CapabilityId
+import com.zerostudio.idea.flow.event.contracts.common.FailureCode
+import com.zerostudio.idea.flow.event.contracts.common.PluginId
+import com.zerostudio.idea.flow.event.contracts.common.ResourceId
+import com.zerostudio.idea.flow.event.core.api.Event
+import com.zerostudio.idea.flow.event.core.api.EventTopic
+
+/** Plugin facts carry stable IDs only, never plugin instances, class loaders, or credentials. */
+public sealed interface PluginEvent : Event
+
+public object PluginTopics {
+  public val events: EventTopic<PluginEvent> =
+    EventTopic.of<PluginEvent>("zerostudio.plugin.events")
+}
+
+public enum class PluginTransition {
+  INSTALLED, UNINSTALLED, ENABLED, DISABLED, LOADED, UNLOADED, INITIALIZATION_FAILED,
+}
+
+public data class PluginLifecycleChanged(
+  public val pluginId: PluginId,
+  public val transition: PluginTransition,
+  public val failureCode: FailureCode? = null,
+) : PluginEvent {
+  init {
+    require((transition == PluginTransition.INITIALIZATION_FAILED) == (failureCode != null)) {
+      "A failure code is required only when plugin initialization fails"
+    }
+  }
+}
+
+public enum class ExtensionTransition { REGISTERED, UNREGISTERED, ACTIVATED, DEACTIVATED }
+
+public data class ExtensionLifecycleChanged(
+  public val pluginId: PluginId,
+  public val extensionId: String,
+  public val transition: ExtensionTransition,
+) : PluginEvent {
+  init {
+    require(extensionId.isNotBlank()) { "extensionId must not be blank" }
+  }
+}
+
+public enum class CapabilityTransition { REGISTERED, REVOKED, CHANGED }
+
+public data class CapabilityChanged(
+  public val pluginId: PluginId,
+  public val capabilityId: CapabilityId,
+  public val transition: CapabilityTransition,
+) : PluginEvent
+
+public enum class ProviderTransition { REGISTERED, REMOVED, CONNECTED, DISCONNECTED, FAILED }
+
+public data class ProviderLifecycleChanged(
+  public val providerId: ResourceId,
+  public val transition: ProviderTransition,
+  public val failureCode: FailureCode? = null,
+) : PluginEvent {
+  init {
+    require((transition == ProviderTransition.FAILED) == (failureCode != null)) {
+      "A failure code is required only for failed providers"
+    }
+  }
+}
+
+public enum class ServiceTransition { STARTED, STOPPED, RESTARTED, UNAVAILABLE }
+
+public data class ServiceLifecycleChanged(
+  public val serviceId: ResourceId,
+  public val transition: ServiceTransition,
+  public val failureCode: FailureCode? = null,
+) : PluginEvent {
+  init {
+    require((transition == ServiceTransition.UNAVAILABLE) == (failureCode != null)) {
+      "A failure code is required only for unavailable services"
+    }
+  }
+}
