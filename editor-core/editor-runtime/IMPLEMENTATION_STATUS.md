@@ -52,3 +52,15 @@ Required tasks after Core compile blockers are resolved:
 ./gradlew :flow-event:flow-event-core:test :flow-event:flow-event-core:check
 ./gradlew :editor-core:editor-runtime:compileDebugKotlin :editor-core:editor-runtime:testDebugUnitTest
 ```
+
+
+## 2026-12-15 exact-head compile correction
+
+Actions Core Validation #49187926838 passed the Core JVM and Compose renderer/test-source compilation steps, then failed in `:editor-core:editor-runtime:compileDebugKotlin`. The source-level causes were:
+- `EditorActionContextFactory.kt` imported `ConcurrentModificationException` from the wrong Java package.
+- `EditorEventBus.subscribe` used the old non-generic `SubscriptionOptions` constructor shape.
+- `EditorEventHub` called a nonexistent `EventSubscriber.subscribe` API and treated the generic `SubscriptionRegistry` as a managed job registry, although Flow Event Core exposes `EventSubscriber.subscribeIn(...)`, typed `SubscriptionOptions<T>` and `SubscriptionHandle`.
+
+The production correction now uses the shared `subscribeIn` extension and tracks only this facade's returned handles. The facade cancels those handles on close without closing the shared publisher/subscriber or caller-owned CoroutineScope. Completed/cancelled handles are removed from the local set; no second event bus or parallel subscription registry is introduced.
+
+This is a source correction only. The exact updated PR head still requires the Actions Core Validation workflow; no compile or test success is claimed here. Existing test sources were read to preserve their expected public behavior but were not modified.
