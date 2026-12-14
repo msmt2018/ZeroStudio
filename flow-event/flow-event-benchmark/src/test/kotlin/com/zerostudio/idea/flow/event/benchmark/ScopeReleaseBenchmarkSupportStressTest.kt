@@ -6,8 +6,8 @@ import org.junit.Test
 /**
  * Exercises the largest supported owner topology and repeated target-owner reclamation.
  *
- * The fixture must not begin a new release while a prior one-shot collector or publisher still
- * owns the scope. These tests deliberately use the same production fixture used by JMH.
+ * Preparation must retain every target topic key before release; the measured operation must
+ * remove only the target owner's keys and preserve all unrelated owners.
  */
 public class ScopeReleaseBenchmarkSupportStressTest {
   @Test
@@ -18,6 +18,7 @@ public class ScopeReleaseBenchmarkSupportStressTest {
     )
     withBenchmarkFixture(support::setUp, support::tearDown) {
       support.prepareTargetScope()
+      support.verifyTargetScopePrepared()
       assertEquals(1, support.releaseTargetScope())
       support.verifyTargetScopeReleased()
     }
@@ -32,6 +33,7 @@ public class ScopeReleaseBenchmarkSupportStressTest {
     withBenchmarkFixture(support::setUp, support::tearDown) {
       repeat(RECLAMATION_CYCLES) {
         support.prepareTargetScope()
+        support.verifyTargetScopePrepared()
         assertEquals(1, support.releaseTargetScope())
         support.verifyTargetScopeReleased()
       }
