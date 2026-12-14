@@ -150,3 +150,13 @@ The corrected exact-head workflow is pending. The benchmark source and fixture t
 - `BenchmarkFixtureTestSupportTest.kt` verifies setup-failure cleanup, preservation of the primary operation exception, propagation of teardown-only failure, and avoidance of self-suppression.
 - `BackpressureLifecycleBenchmarkSupportTest.kt` adds idempotent teardown coverage after a cancellation transition; the stress test repeats fixture startup/teardown to detect publisher lease leaks.
 - Exact-head CI remains the acceptance gate. These are compile/test source corrections, not JMH measurement results.
+
+
+## 8. Exact-head fixture failure analysis and correction (2026-12-14, PR #636)
+
+Exact-head Flow Event Modules Verification run #864 (49155936009, head bd9857ca7458e050803fb7466733063848340904) completed with 24 tests and 10 failures. The concrete stack traces established two independent fixture defects:
+
+- Backpressure setup gated only the callback for the first event. Once a later event was accepted, its callback could complete and release the rendezvous hand-off before the measured publisher started. A previous BUFFER_FULL result was therefore not a stable saturation guarantee. The fixture now gates every downstream callback, fills capacity only while the consumer remains held, starts the suspending publisher, and verifies both that its result is incomplete and that exactly one scope publisher lease is held. The contention probe still verifies PUBLISH_IN_PROGRESS.
+- Scope sequence preparation used Flow.first(). Its immediate upstream cancellation could race the publish path's post-emission sequence counter/index update. The fixture now uses a collecting subscriber, receives the expected event, releases the collector, awaits the publisher result, then cancels and joins the collector before checking quiescence and retained-key counts.
+
+Regression coverage was strengthened in BackpressureLifecycleBenchmarkSupportTest.kt, BackpressureLifecycleBenchmarkSupportStressTest.kt, ScopeReleaseBenchmarkSupportTest.kt, and ScopeReleaseBenchmarkSupportStressTest.kt. The production benchmark support files are fixtures, not application runtime APIs. These changes do not alter Core delivery semantics or constitute JMH performance results. Await exact-head CI before treating the fixtures as verified; the JMH 1/4/8-worker matrix, raw JSON/environment metadata, and long-duration heap-retention measurements remain mandatory.
