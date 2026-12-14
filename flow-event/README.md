@@ -217,3 +217,6 @@ Editor interaction and rendering contracts now cover cursor/multi-selection/view
 
 
 Editor language, search, history, save, formatting and file contracts are now represented by typed topics. Analysis results are request/revision-gated; search events do not expose query text; mutations are represented by committed transaction IDs; save operations are revision-specific and serialized; external file facts carry identity/revision metadata without file contents. Sources are committed but unverified; no Editor tests have been added.
+
+
+All Editor event families now share generic typed scoped publisher/subscriber adapters over Core. Document content facts route through Document scope; cursor, selection, viewport and render facts route through EditorInstance scope. Managed subscriptions reuse Core SubscriptionHandle semantics; no second event bus is created.
