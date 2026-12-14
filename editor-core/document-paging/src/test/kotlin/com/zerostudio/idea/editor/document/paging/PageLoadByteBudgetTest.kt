@@ -68,6 +68,21 @@ class PageLoadByteBudgetTest {
   }
 
   @Test
+  fun reservationQueueHasAHardCapacity() = runBlocking {
+    val budget = PageLoadByteBudget(100L, maximumQueuedRequests = 1)
+    val holder = budget.reserve(100L)
+    val queued = async { budget.reserve(50L) }
+    yield()
+
+    assertThrows(IllegalStateException::class.java) {
+      runBlocking { budget.reserve(25L) }
+    }
+    assertEquals(1, budget.statistics().queuedRequests)
+    queued.cancel()
+    holder.close()
+  }
+
+  @Test
   fun oversizedAndClosedBudgetRequestsFailFast() = runBlocking {
     val budget = PageLoadByteBudget(32L)
     assertThrows(IllegalArgumentException::class.java) {
