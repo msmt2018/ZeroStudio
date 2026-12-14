@@ -62,5 +62,13 @@ public class DocumentChange(
         "Edits sharing a start offset are ambiguous"
       }
     }
+
+    for (index in 1 until this.changedRangesAfterCommit.size) {
+      val previous = this.changedRangesAfterCommit[index - 1]
+      val current = this.changedRangesAfterCommit[index]
+      require(previous.endExclusive <= current.start) {
+        "Committed changed ranges must be sorted and non-overlapping"
+      }
+    }
   }
 }
