@@ -31,6 +31,7 @@ import com.zerostudio.idea.buildinfo.BuildInfo
 import com.zerostudio.idea.events.AppEventsIndex
 import com.zerostudio.idea.events.EditorEventsIndex
 import com.zerostudio.idea.flow.event.contracts.settings.PreferenceChanged
+import com.zerostudio.idea.flow.event.contracts.settings.PreferenceRemoved
 import com.zerostudio.idea.flow.event.contracts.settings.SettingsEvent
 import com.zerostudio.idea.flow.event.di.FlowEventApplicationScope
 import com.zerostudio.idea.flow.event.settings.SettingsEventBridge
@@ -278,9 +279,14 @@ class IDEApplication : BaseApplication() {
   }
 
   private suspend fun onSettingsEvent(event: SettingsEvent) {
-    val changed = event as? PreferenceChanged ?: return
+    val key =
+        when (event) {
+          is PreferenceChanged -> event.key.value
+          is PreferenceRemoved -> event.key.value
+          else -> return
+        }
     withContext(Dispatchers.Main.immediate) {
-      when (changed.key.value) {
+      when (key) {
         DevOpsPreferences.KEY_DEVOPTS_DEBUGGING_DUMPLOGS -> {
           if (DevOpsPreferences.dumpLogs) {
             startLogcatReader()
