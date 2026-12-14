@@ -7,7 +7,8 @@ import com.zerostudio.idea.flow.event.editor.model.TextByteRange
  * Stable, closeable lease over one immutable snapshot revision.
  *
  * Each read returns a caller-owned bounded UTF-8 byte array. Implementations must never return the
- * full document in one read and must reject offsets inside UTF-8 scalar boundaries.
+ * full document in one read, must reject offsets inside UTF-8 scalar boundaries, and must make
+ * close idempotent without closing the document owner.
  */
 public interface DocumentSnapshotLease : AutoCloseable {
   public val descriptor: DocumentSnapshotDescriptor
@@ -17,12 +18,20 @@ public interface DocumentSnapshotLease : AutoCloseable {
     maxBytes: Int,
   ): SnapshotChunk {
     require(maxBytes > 0) { "Snapshot read budget must be positive" }
+    require(range.endExclusive <= descriptor.byteLength) {
+      "Snapshot read range exceeds the leased snapshot length"
+    }
     val chunk = readBounded(range, maxBytes)
     require(chunk.utf8Bytes.size <= maxBytes) {
       "Snapshot provider exceeded the requested byte budget"
     }
-    require(chunk.range.start >= range.start && chunk.range.endExclusive <= range.endExclusive) {
+    require(chunk.range.start == range.start && chunk.range.endExclusive <= range.endExclusive) {
       "Snapshot provider returned bytes outside the requested range"
+    }
+    if (chunk.isComplete) {
+      require(chunk.range.endExclusive == range.endExclusive) {
+        "A complete snapshot chunk must cover the requested range"
+      }
     }
     return chunk
   }
