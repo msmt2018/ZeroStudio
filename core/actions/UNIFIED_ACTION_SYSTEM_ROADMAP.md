@@ -1044,3 +1044,31 @@ The implementation and instrumentation source files are registered on the existi
 - [Phase 5/7/8/9/10 源码地图](./PHASE_5_7_10_SOURCE_MAP.md)：区分现有源码、计划新增源码、待确认迁移源码和计划删除源码。
 
 本批次仅完成设计地图与开发计划文档，不代表 Phase 5/7/8/9/10 已实现或验收。测试源码地图与测试源码开发按当前工作约束延后，待开发计划和源码地图全部完成后另行规划。Phase 8/9 的实际迁移与退休工作不得因文档建立而提前标记完成。
+
+
+## 2026-12-15 — Phase 5/7/8/9/10 地图与当前分支 CI 根因同步
+
+本记录针对持续开发分支 `feat/unified-actions-production` / PR #632。阶段状态不因本记录而提升。
+
+### 交互与阶段文档入口
+
+- [交互升级源码地图](./INTERACTION_UPGRADE_SOURCE_MAP.md)
+- [Phase 5/7/8/9/10 全面开发计划](./PHASE_5_7_10_DEVELOPMENT_PLAN.md)
+- [Phase 5/7/8/9/10 源码文件地图](./PHASE_5_7_10_SOURCE_MAP.md)
+
+### 精确 HEAD CI 记录（head `15ea54891c8b7aa03f430189d5f7e81113bdf56b`）
+
+- Actions Core Validation #49187926838：Core JVM verification 与 Compose renderer + instrumentation source Kotlin compilation 成功；Editor Runtime Actions gateway 的 `:editor-core:editor-runtime:compileDebugKotlin` 失败。错误集中在 `EditorActionContextFactory.kt` 的 `ConcurrentModificationException` 未解析，以及 `EditorEventBus.kt` / `EditorEventHub.kt` 对 Event API 的泛型和成员调用不匹配。不得把前两个成功步骤描述为整条工作流成功。
+- Editor Renderer Validation #49187926830：`:editor-core:editor-presentation:compileDebugKotlin` 失败，包含 TextOverflow 未解析、TextLayoutEngine 重复参数、EditorDrawFrame.errorStripe API 不匹配、Compose Foundation/Canvas/FontMetrics 依赖或 API 缺口。这是 Editor Renderer 源码/依赖失败，不应通过排除模块伪装为通过。
+- Editor Core and Flow Event Validation #49187926842：`:editor-core:editor-api:debugUnitTestRuntimeClasspath` 无法解析 Gson 动态版本区间 `[2.9.1,3.0)`；需确认仓库/镜像可用性和依赖约束，区分网络/metadata 问题与版本冲突。
+- Build Android APK #49187926934：APK Compile 在 `:editor-core:sora-editor:compileDebugKotlin` 失败，`androidx.collection` / `IntSet` / `MutableIntList` 未解析且 Sora resource `R` 未生成或包引用不一致。测试工作流同样在 Sora 编译失败，Instrumentation step skipped。PuppyGit native build 成功；不能将失败归因于 NDK/CMake。
+
+### Actions 专项允许的构建修复边界
+
+1. 优先修复 Actions Core Validation 中 Editor Runtime 编译错误，因为该任务是当前 Actions workflow 的明确依赖。
+2. 修复必须使用当前 Event/EventHub API；先读取 `event` 模块实际 public API 和 editor-runtime 当前实现，不得凭猜测添加 extension/shim 或复制第二个 EventBus。
+3. 不通过跳过 `:editor-core:editor-runtime`、删除验证任务、忽略错误或缩小到 Core/Compose 来宣称成功。
+4. Editor Renderer、Sora 和 Gson 依赖问题分别归属其模块；只有在本批范围内且能按真实 owner 修复时处理，不要把无关错误混进 Actions 功能实现。
+5. 该工作流的 `compileDebugAndroidTestKotlin` 只编译测试源码，不执行设备 instrumentation。设备验收仍需独立证据。
+
+本记录只记录失败根因，不表示已修复。
