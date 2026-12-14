@@ -59,7 +59,7 @@ public class RenderInvalidationCoalescer {
       } else {
         merged += range
       }
-      if (merged.size > EditorPayloadLimits.MAX_CHANGED_RANGES_PER_CHANGE) {
+      if (merged.size > EditorPayloadLimits.MAX_RENDER_RANGES) {
         return incoming.asFullInvalidation()
       }
     }
