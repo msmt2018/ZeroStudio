@@ -1100,3 +1100,11 @@ This is a partial renderer upgrade, not Phase 7 acceptance. Test sources were no
 - Updated Button, Chip, Menu Item, List Item, Progress Item and Status Item renderers to consume the shared state; Chip now renders determinate progress as determinate rather than omitting the indicator. Progress Item's primary row is not a second dispatch/cancel surface; cancellation remains a separate host callback.
 - Improved busy/disabled accessibility state descriptions and removed duplicate icon-child content description under IconButton's parent semantics.
 - This is a focused Phase 7 production correction, not phase acceptance. No test source was added under the current sequencing gate. Exact-head workflow evidence is required before claiming compilation or verification.
+
+
+## 2026-12-15 — Phase 7 navigation reselect and focus-group correction (PR #632)
+
+- Navigation Bar, Rail, Drawer and Tabs now suppress a second host dispatch when the currently checked destination is activated again, matching `INTERACTION_DESIGN_SYSTEM.md`'s navigation reselect rule.
+- Added focus-group boundaries to the navigation surfaces (including scrollable Drawer content and the composite Tabs row); this improves local traversal grouping but does not claim host-level focus entry/return or predictive Back integration.
+- No implicit pop-to-top behavior was added. Any reselect navigation behavior must be an explicit Host policy, not guessed by the renderer.
+- Phase 5 and Phase 7 remain incomplete; exact-head workflow evidence and real host/device input verification are still required.
