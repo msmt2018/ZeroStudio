@@ -2,10 +2,10 @@ package com.zerostudio.idea.editor.document.paging
 
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.yield
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -56,7 +56,7 @@ class PagePrefetchDemandControllerTest {
     yield()
 
     assertTrue(job.isCancelled)
-    assertFalse(!coroutineContext.isActive)
+    assertTrue(coroutineContext.isActive)
   }
 
   private fun demand(generation: Long) = PagePrefetchDemand(
