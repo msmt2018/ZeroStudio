@@ -1,8 +1,8 @@
 # Flow Event Android — Android Lifecycle / Compose / Platform Callback 适配计划与源码地图
 
-> 规范来源：父计划第 1–7、10–12、14.2–14.4 节；模块状态：P4 Android 适配进行中；Lifecycle Flow/Core subscription adapter、有界 callbackFlow adapter 与 ConnectivityManager 状态源已实现，正式 Gradle 验证受根 AGP 9.5.0 解析阻塞。
+> 规范来源：父计划第 1–7、10–12、14.2–14.4 节；模块状态：P4 Android 适配进行中；Lifecycle Flow/Core/EventDomain subscription adapter、有界 callbackFlow adapter 与 ConnectivityManager 状态源已实现，正式 Gradle 验证受根 AGP 9.5.0 解析阻塞。
 > Gradle project：`:flow-event:flow-event-android`；Package：`com.zerostudio.idea.flow.event.android`。
-> 类型：Android Library。依赖 Core + AndroidX Lifecycle；Compose Runtime 按需依赖。不得依赖业务 feature，不让 Core 反向依赖 Android。
+> 类型：Android Library。依赖 Core + Runtime + AndroidX Lifecycle；Compose Runtime 按需依赖。不得依赖业务 feature，不让 Core/Runtime 反向依赖 Android。
 
 ## 1. 模块职责
 
@@ -58,6 +58,7 @@ flow-event-android/src/main/kotlin/com/zerostudio/idea/flow/event/android/
 │   ├── [x] LifecycleFlowExtensions.kt
 │   ├── [x] LifecycleSubscriberExtensions.kt
 │   ├── [x] LifecycleScopedEventBusExtensions.kt
+│   └── [x] LifecycleEventDomainExtensions.kt
 ├── compose/       # Reuse collectAsStateWithLifecycle/flowWithLifecycle; keep UI effects local
 ├── dispatcher/    # Reuse Dispatchers.Main/IO/Default; no wrapper-only dispatch API
 ├── callback/
@@ -82,6 +83,7 @@ src/test/          [x] LifecycleFlowExtensionsTest.kt (stop/restart/destroy)
                    [x] ConnectivityMonitorTest.kt (initial snapshot/race/change/cleanup)
                    [x] NetworkConnectivityStateTest.kt (capability, metered and immutability invariants)
                    [x] ConnectivityLifecycleTest.kt (stop/restart registration ownership; pending execution)
+                   [x] LifecycleEventDomainExtensionsTest.kt (Core upstream released on stop/restart)
 src/androidTest/   Activity/Fragment recreation, Compose recomposition, multi-window,
                    process foreground/background, permission callback, Main confinement
 ```
@@ -101,6 +103,8 @@ src/androidTest/   Activity/Fragment recreation, Compose recomposition, multi-wi
 
 ## 6. Gradle 与依赖
 
+Runtime is an `api` dependency because the lifecycle extension accepts the public `EventDomain` type.
+
 Android Library；compileSdk/minSdk 与仓库版本目录统一。Lifecycle Runtime 与 Compose Runtime 依赖按真实 API 暴露情况选择 api/implementation；Compose 可选边界不能迫使非 Compose consumer 引入 Compose。禁止业务 Contracts 依赖 Android module；禁止 Android module 依赖 App/UI feature。Testing fixture 不得进入 APK runtime。
 
 ## 7. 测试与验收
@@ -114,6 +118,6 @@ Android Library；compileSdk/minSdk 与仓库版本目录统一。Lifecycle Runt
 - 不将 UI lifecycle cancel 传播成后台 Build/AI/Terminal operation cancel，除非业务显式绑定。
 - exact-head Android compile/test/device test；设备测试证据与 JVM 单测分开报告。
 
-当前 Lifecycle collector 用 `repeatOnLifecycle` 管理每次 active interval 内的 Flow 或 Core `SubscriptionHandle`；停止时取消上游并等待清理，重新启动时建立新收集。LifecycleSubscription.isActive 表示当前 collection 是否运行，而不是 lifecycle watcher 是否仍存活。Lifecycle adapter 不承诺补发停止期间的 SharedFlow ephemeral event。CallbackFlowAdapter 使用有界缓冲；缓冲溢出以明确异常终止 Flow，不静默丢弃；registration handle 通过 close/attach guard 恰好清理一次。Callback adapter 生产源码离线编译成功，7 项 adapter/registration tests 通过本地 JUnit 兼容运行器；正式 Android Gradle/JUnit 与 Lifecycle tests 因根 Gradle 无法解析 `com.android.application:9.5.0` 尚未执行。Compose、ProcessLifecycle、ViewModel scope 和标准 dispatcher API 明确复用 AndroidX/Kotlin 官方 API，不另写包装源码；其他平台 callback 与 device 验收尚未完成。
+当前 Lifecycle collector 用 `repeatOnLifecycle` 管理每次 active interval 内的 Flow、Core `ScopedEventBus` 或 Runtime `EventDomain` 订阅；停止时取消上游并等待 Core handle 清理，重新启动时建立新订阅。LifecycleSubscription.isActive 表示当前 collection 是否运行，而不是 lifecycle watcher 是否仍存活。Lifecycle adapter 不承诺补发停止期间的 SharedFlow ephemeral event。CallbackFlowAdapter 使用有界缓冲；缓冲溢出以明确异常终止 Flow，不静默丢弃；registration handle 通过 close/attach guard 恰好清理一次。Callback adapter 生产源码离线编译成功，7 项 adapter/registration tests 通过本地 JUnit 兼容运行器；正式 Android Gradle/JUnit 与新增 Lifecycle tests 因根 Gradle 无法解析 `com.android.application:9.5.0` 尚未执行。Compose、ProcessLifecycle、ViewModel scope 和标准 dispatcher API 明确复用 AndroidX/Kotlin 官方 API，不另写包装源码；其他平台 callback 与 device 验收尚未完成。
 
 Connectivity adapter 通过 `ConnectivityPlatform` 隔离 Android API，`ConnectivityMonitor` 对每个 collector 独立注册并在取消时注销；注册竞态通过回调后重新取快照消解，发出 conflated 的最新状态而不承诺保留每次链路切换。`AndroidConnectivityPlatform` 仅暴露传输类别、Internet capability/validation 与 metered 状态，不保留 `Network` 或 `NetworkCapabilities`，要求 manifest 声明 `ACCESS_NETWORK_STATE` 且设备 API 24+。`IdeSetupConfigurationFragment` 与 `OdSdkToolInstallFragment` 均已改为生命周期托管收集该 Flow，并保留蜂窝、计量网络和后台流量受限提示；Compose 状态读取使用官方 `collectAsStateWithLifecycle`。12 项 Connectivity JVM tests 已使用 Gradle 内置 Kotlin 2.3.21、缓存 Coroutines 1.8.0 和本地 JUnit 兼容运行器通过；Android API 使用临时签名 stub 编译，因此不是 Android SDK/API compatibility 证据。新增的 stop/restart 生命周期组合测试尚未执行，Lifecycle/JUnit artifacts 未缓存且 Gradle 被 AGP 9.5.0 解析阻塞；应用级消费者也未通过 Gradle 验证。Connectivity contracts 的实际 Topic 发布/消费及 ProcessLifecycle、其他平台 callback/device 验收仍待后续阶段。

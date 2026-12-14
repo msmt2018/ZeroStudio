@@ -146,7 +146,7 @@ core/app/build.gradle.kts
 
 `ApplicationEventRuntime` 是应用级接入边界：复用唯一 application root domain，串行化首次创建，并将 Hub/总线 shutdown 显式委托给运行时 owner；它不接管 Hilt 提供的 parent scope，也不代替 workspace/account/window 的子域 owner。Android app 通过 Hilt `SingletonComponent` 提供有界 `InMemoryEventBus`、`Dispatchers.Default` 上的进程 scope 与该 runtime。真实业务 Topic 发布/订阅尚未接入，根域装配只是后续迁移的依赖边界，不代表 18 域闭环。
 
-**未完成/未验收**：业务域 facade、recovery、health/monitoring、startup rollback、Android lifecycle binding、18 域真实 producer/consumer 审计和整体验收仍未实现。Request/response lifecycle 已有最小 Runtime 实现（单次终态、关联 ID、monotonic deadline、超时/取消传播及 late-response 拒绝），但无真实业务调用点接入，仍需 exact-head 验收。根 Gradle 测试仍因无法解析 `com.android.application:9.5.0` 而不可用；本轮使用 Gradle 发行版 Kotlin 2.3.21、缓存 Coroutines 1.8.0 离线编译 Core/Contracts/Runtime 全部生产源码，并用本地 JUnit 兼容运行器通过 8 项 Request lifecycle 测试。这不是项目锁定 Kotlin 2.4.21 的正式 Gradle/JUnit 验证，仍需 exact-head CI。
+**未完成/未验收**：业务域 facade、recovery、health/monitoring、startup rollback、18 域真实 producer/consumer 审计和整体验收仍未实现。Android `EventDomain.subscribeWithLifecycle` binding 已实现，但 app 级生命周期消费者尚未接入且新增测试尚未获正式 Gradle/JUnit 验证。Request/response lifecycle 已有最小 Runtime 实现（单次终态、关联 ID、monotonic deadline、超时/取消传播及 late-response 拒绝），但无真实业务调用点接入，仍需 exact-head 验收。根 Gradle 测试仍因无法解析 `com.android.application:9.5.0` 而不可用；此前使用 Gradle 发行版 Kotlin 2.3.21、缓存 Coroutines 1.8.0 离线编译 Core/Contracts/Runtime 全部生产源码，并用本地 JUnit 兼容运行器通过 8 项 Request lifecycle 测试。这不是项目锁定 Kotlin 2.4.21 的正式 Gradle/JUnit 验证，仍需 exact-head CI。
 
 目标源码地图（`[x]` 表示文件已创建，不代表验收通过）：
 
