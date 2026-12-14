@@ -64,7 +64,10 @@ public class EditorProtocolCapabilities(
       if (durability == JournalDurability.DURABLE) levels += EditorEventReliability.DURABLE
       return EditorProtocolCapabilities(
         reliabilityLevels = levels,
-        maxInlineTransactionBytes = EditorPayloadLimits.MAX_INLINE_CHANGE_BYTES,
+        maxInlineTransactionBytes = minOf(
+          EditorPayloadLimits.MAX_INLINE_CHANGE_BYTES,
+          streamConfig.maxInlineBatchBytes,
+        ),
         maxInlineBatchBytes = streamConfig.maxInlineBatchBytes,
         maxBufferedInlinePayloadBytes = streamConfig.maxBufferedInlinePayloadBytes,
         maxBatchStructuralItems = streamConfig.maxBatchStructuralItems,
