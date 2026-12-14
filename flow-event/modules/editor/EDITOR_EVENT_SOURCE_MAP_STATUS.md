@@ -20,7 +20,8 @@ Legend: EXISTING = inspected repository source; INTEGRATION = owned by another m
 ```text
 flow-event-editor/src/main/kotlin/com/zerostudio/idea/flow/event/editor/
 ├── api/ EditorEventPublisher.kt, EditorEventSubscriber.kt, EditorProtocolCapabilities.kt,
-│        EditorEventAdapter.kt, EditorChangePublisher.kt, EditorChangeSubscriber.kt,
+│        EditorEventAdapter.kt, EditorDocumentLifecycleTopics.kt,
+│        EditorDocumentLifecycleEventAdapter.kt, EditorChangePublisher.kt, EditorChangeSubscriber.kt,
 │        EditorEventTopics.kt, EditorInteractionTopics.kt, EditorRenderTopics.kt,
 │        EditorLanguageTopics.kt, EditorIntelligenceTopics.kt, EditorStructureTopics.kt,
 │        EditorSearchTopics.kt, EditorHistoryTopics.kt, EditorPersistenceTopics.kt,
@@ -65,10 +66,12 @@ flow-event-editor/src/main/kotlin/com/zerostudio/idea/flow/event/editor/
 ├── file/ EditorFileEvents.kt
 ├── formatting/ EditorFormattingEvents.kt
 ├── history/ EditorHistoryEvents.kt, HistoryRevisionMapper.kt, UndoRedoCommitBridge.kt, UndoRedoCommitBridge.kt
+├── projection/ EditorSessionStateSource.kt, EditorSessionStateProjection.kt
 ├── save/ EditorSaveEvents.kt, SaveRevisionTracker.kt, DocumentSaveCoordinator.kt,
 │         DocumentSaveEventBridge.kt,
 │         DocumentSaveEventBridge.kt
-├── lifecycle/ DocumentEventScope.kt, EditorInstanceEventScope.kt, EditorInstanceScope.kt, EditorInstanceRegistry.kt,
+├── lifecycle/ DocumentEventScope.kt, EditorInstanceEventScope.kt,
+│              EditorDocumentLifecycleEvents.kt, EditorInstanceScope.kt, EditorInstanceRegistry.kt,
 │              DocumentScopeRegistry.kt, EditorSubscriptionOwner.kt
 
 ```
@@ -196,6 +199,11 @@ flow-event-editor/src/main/kotlin/com/zerostudio/idea/flow/event/editor/
 | IMPLEMENTED_SOURCE_UNVERIFIED | recovery/ExternalChangeReconciler.kt | external file snapshot reconciliation orchestration |
 | IMPLEMENTED_SOURCE_UNVERIFIED | history/UndoRedoCommitBridge.kt | explicit undo/redo commit event bridge |
 | IMPLEMENTED_SOURCE_UNVERIFIED | save/DocumentSaveEventBridge.kt | revision-specific save lifecycle publisher |
+| IMPLEMENTED_SOURCE_UNVERIFIED | lifecycle/EditorDocumentLifecycleEvents.kt | document lifecycle facts and versioned metadata state |
+| IMPLEMENTED_SOURCE_UNVERIFIED | api/EditorDocumentLifecycleTopics.kt | typed document lifecycle topic |
+| IMPLEMENTED_SOURCE_UNVERIFIED | api/EditorDocumentLifecycleEventAdapter.kt | document-scoped lifecycle Flow publisher |
+| IMPLEMENTED_SOURCE_UNVERIFIED | projection/EditorSessionStateSource.kt | read-only EditorSession StateFlow boundary |
+| IMPLEMENTED_SOURCE_UNVERIFIED | projection/EditorSessionStateProjection.kt | supervised cursor/selection/viewport StateFlow projection |
 | IMPLEMENTED_SOURCE_UNVERIFIED | transaction/CommittedTransactionInput.kt | immutable committed callback boundary |
 | IMPLEMENTED_SOURCE_UNVERIFIED | transaction/CommittedTransactionMapper.kt | maps validated commit input to event |
 | IMPLEMENTED_SOURCE_UNVERIFIED | transaction/TransactionRecordValidator.kt | revision/identity/range/budget validation |
@@ -205,7 +213,7 @@ flow-event-editor/src/main/kotlin/com/zerostudio/idea/flow/event/editor/
 
 
 
-Implemented production sources (123 files). Every row marked IMPLEMENTED_SOURCE_UNVERIFIED is committed, but has not been compile-verified. Remaining files in the target tree are TARGET. External owners remain EXISTING/INTEGRATION/DEFERRED. A target becomes implemented only when the exact production file is committed and its API has a defined producer/consumer. Interfaces without real callers are not complete. No placeholder/no-op/demo source is accepted. Tests remain outside this map until the production source-map closure gate.
+Implemented production sources (128 files). Every row marked IMPLEMENTED_SOURCE_UNVERIFIED is committed, but has not been compile-verified. Remaining files in the target tree are TARGET. External owners remain EXISTING/INTEGRATION/DEFERRED. A target becomes implemented only when the exact production file is committed and its API has a defined producer/consumer. Interfaces without real callers are not complete. No placeholder/no-op/demo source is accepted. Tests remain outside this map until the production source-map closure gate.
 
 
 Batch-bound refinement: DocumentChangeBatch now enforces aggregate limits of 256 committed transactions, 16,384 edit descriptors, 16,384 changed ranges and 256 KiB inline UTF-8 payload. Per-transaction limits remain independently enforced. These are explicit admission ceilings, not measured optimal capacities; production tuning remains a later benchmark decision.
@@ -289,3 +297,6 @@ External payload boundary: every ChangePayloadReference carries a SHA-256 conten
 
 
 Stream memory bounds: the buffer configuration separately caps inline UTF-8 payload bytes and aggregate edit/range descriptor counts. Capability declarations validate the product of batch capacity × per-batch limits; external payload bytes remain outside the event buffer and are accessed through leases.
+
+
+Document lifecycle and state projection: low-frequency document lifecycle facts have a dedicated typed topic and document-scoped Flow adapter. Cursor, selection and viewport latest-state projections are read from EditorSession StateFlows and published under EditorInstance scope; this module creates no second state store. The state projection uses a supervised owner-bound collector group and bounded StateFlow conflation.
