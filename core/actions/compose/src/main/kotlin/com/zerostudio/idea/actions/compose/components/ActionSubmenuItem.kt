@@ -25,6 +25,7 @@ fun ActionSubmenuItem(
     modifier: Modifier = Modifier,
     ancestorsEnabled: Boolean = true,
     enabledOverride: Boolean = true,
+    expanded: Boolean = false,
     trailingContent: (@Composable () -> Unit)? = null,
     openSubmenuLabel: (String) -> String = { "Open submenu " + it },
     disabledReason: String? = null,
@@ -43,7 +44,7 @@ fun ActionSubmenuItem(
         modifier = modifier.semantics {
             role = Role.Button
             contentDescription = openSubmenuLabel(node.title)
-            reason?.let { stateDescription = it }
+            stateDescription = reason ?: if (expanded) "Expanded" else "Collapsed"
         },
         text = { Text(node.title, style = MaterialTheme.typography.bodyLarge) },
         onClick = onOpen,
