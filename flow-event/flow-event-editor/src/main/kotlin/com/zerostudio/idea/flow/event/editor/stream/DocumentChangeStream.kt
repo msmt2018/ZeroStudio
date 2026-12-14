@@ -5,17 +5,17 @@ import com.zerostudio.idea.flow.event.contracts.common.SubscriptionId
 import com.zerostudio.idea.flow.event.editor.identity.DocumentRevision
 import com.zerostudio.idea.flow.event.editor.identity.DocumentSequence
 import com.zerostudio.idea.flow.event.editor.identity.StreamGeneration
+import com.zerostudio.idea.flow.event.editor.journal.JournalAppendRejection
 import com.zerostudio.idea.flow.event.editor.model.DocumentChange
 import com.zerostudio.idea.flow.event.editor.model.DocumentChangeBatch
-import com.zerostudio.idea.flow.event.editor.journal.JournalAppendRejection
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.onCompletion
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.onCompletion
 import kotlinx.coroutines.flow.onSubscription
 import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.flow.transform
@@ -45,6 +45,9 @@ private sealed interface DocumentStreamMessage {
  * One SharedFlow buffer is shared by all collectors; this intentionally applies backpressure from
  * the slowest collector rather than allocating one unbounded queue per subscriber. No replay is
  * provided: a new collector must present a snapshot cursor equal to the current committed cursor.
+ *
+ * Producer serialization is separate from the short state lock. The state lock is never held while
+ * SharedFlow.emit suspends, allowing consumers to acknowledge and release buffer pressure.
  */
 public class DocumentChangeStream(
   public val documentId: DocumentId,
@@ -53,7 +56,8 @@ public class DocumentChangeStream(
   initialSequence: DocumentSequence,
   public val config: DocumentStreamConfig = DocumentStreamConfig(),
 ) {
-  private val mutex = Mutex()
+  private val publishMutex = Mutex()
+  private val stateLock = Any()
   private val messages = MutableSharedFlow<DocumentStreamMessage>(
     replay = 0,
     extraBufferCapacity = config.bufferCapacity,
@@ -70,10 +74,10 @@ public class DocumentChangeStream(
 
   public val state: StateFlow<DocumentStreamState> = mutableState.asStateFlow()
 
-  public suspend fun registerConsumer(
+  public fun registerConsumer(
     subscriptionId: SubscriptionId,
     cursor: DocumentConsumerCursor,
-  ): DocumentConsumerRegistration = mutex.withLock {
+  ): DocumentConsumerRegistration = synchronized(stateLock) {
     require(cursor.documentId == documentId)
     require(cursor.streamGeneration == streamGeneration)
     require(cursor.revision == mutableState.value.lastCommittedRevision)
@@ -93,11 +97,11 @@ public class DocumentChangeStream(
       }
       .onCompletion { detach(registration) }
 
-  public suspend fun acknowledge(
+  public fun acknowledge(
     registration: DocumentConsumerRegistration,
     change: DocumentChange,
   ) {
-    mutex.withLock {
+    synchronized(stateLock) {
       check(activeConsumers[registration.subscriptionId] === registration) {
         "Consumer registration is not active on this stream"
       }
@@ -123,17 +127,19 @@ public class DocumentChangeStream(
   }
 
   /** Moves an active consumer cursor to a snapshot that exactly matches the stream head. */
-  public suspend fun rebaseConsumer(
+  public fun rebaseConsumer(
     registration: DocumentConsumerRegistration,
     cursor: DocumentConsumerCursor,
   ) {
-    mutex.withLock {
+    synchronized(stateLock) {
       check(activeConsumers[registration.subscriptionId] === registration) {
         "Consumer registration is not active on this stream"
       }
       require(cursor.documentId == documentId && cursor.streamGeneration == streamGeneration)
-      require(cursor.revision == mutableState.value.lastCommittedRevision &&
-        cursor.sequence == mutableState.value.lastCommittedSequence) {
+      require(
+        cursor.revision == mutableState.value.lastCommittedRevision &&
+          cursor.sequence == mutableState.value.lastCommittedSequence,
+      ) {
         "Snapshot cursor is behind or ahead of the current stream head; resnapshot is required"
       }
       registration.updateCursor(cursor)
@@ -150,75 +156,105 @@ public class DocumentChangeStream(
     batch: DocumentChangeBatch,
     journalFailure: Boolean,
   ) {
-    mutex.withLock {
-      validateNextBatch(batch)
-      advanceCommittedCursor(batch)
-      mutableState.value =
-        mutableState.value.copy(
-          requiresSnapshotForAllConsumers = true,
-          journalFailureCount =
-            mutableState.value.journalFailureCount + if (journalFailure) 1L else 0L,
-        )
-      refreshSubscriberCounts()
+    publishMutex.withLock {
+      synchronized(stateLock) {
+        validateNextBatch(batch)
+        advanceCommittedCursor(batch)
+        mutableState.value =
+          mutableState.value.copy(
+            requiresSnapshotForAllConsumers = true,
+            journalFailureCount =
+              mutableState.value.journalFailureCount + if (journalFailure) 1L else 0L,
+          )
+        refreshSubscriberCounts()
+      }
     }
   }
 
   public suspend fun publish(batch: DocumentChangeBatch): DocumentStreamPublishResult =
-    mutex.withLock {
-      validateNextBatch(batch)
-      advanceCommittedCursor(batch)
-      refreshSubscriberCounts()
-      if (activeConsumers.isEmpty()) {
-        incrementNoSubscriberCount()
-        return@withLock DocumentStreamPublishResult.NoSubscribers
-      }
-      if (mutableState.value.requiresSnapshotForAllConsumers) {
-        return@withLock DocumentStreamPublishResult.ConsumersRequireSnapshot
-      }
+    publishMutex.withLock {
+      val earlyResult =
+        synchronized(stateLock) {
+          validateNextBatch(batch)
+          advanceCommittedCursor(batch)
+          refreshSubscriberCounts()
+          when {
+            activeConsumers.isEmpty() -> {
+              incrementNoSubscriberCount()
+              DocumentStreamPublishResult.NoSubscribers
+            }
+            mutableState.value.requiresSnapshotForAllConsumers ->
+              DocumentStreamPublishResult.ConsumersRequireSnapshot
+            else -> null
+          }
+        }
+      if (earlyResult != null) return@withLock earlyResult
+
       try {
         messages.emit(DocumentStreamMessage.Batch(batch))
       } catch (cancelled: CancellationException) {
-        mutableState.value =
-          mutableState.value.copy(requiresSnapshotForAllConsumers = true)
+        synchronized(stateLock) {
+          mutableState.value =
+            mutableState.value.copy(requiresSnapshotForAllConsumers = true)
+          refreshSubscriberCounts()
+        }
         throw cancelled
       }
-      refreshSubscriberCounts()
+      synchronized(stateLock) { refreshSubscriberCounts() }
       DocumentStreamPublishResult.Published
     }
 
   public fun tryPublish(batch: DocumentChangeBatch): DocumentStreamPublishResult {
-    if (!mutex.tryLock()) return DocumentStreamPublishResult.ConcurrentPublisher
+    if (!publishMutex.tryLock()) return DocumentStreamPublishResult.ConcurrentPublisher
     try {
-      validateNextBatch(batch)
-      advanceCommittedCursor(batch)
-      if (activeConsumers.isEmpty()) {
-        incrementNoSubscriberCount()
-        return DocumentStreamPublishResult.NoSubscribers
-      }
-      if (mutableState.value.requiresSnapshotForAllConsumers) {
-        return DocumentStreamPublishResult.ConsumersRequireSnapshot
-      }
+      val earlyResult =
+        synchronized(stateLock) {
+          validateNextBatch(batch)
+          advanceCommittedCursor(batch)
+          refreshSubscriberCounts()
+          when {
+            activeConsumers.isEmpty() -> {
+              incrementNoSubscriberCount()
+              DocumentStreamPublishResult.NoSubscribers
+            }
+            mutableState.value.requiresSnapshotForAllConsumers ->
+              DocumentStreamPublishResult.ConsumersRequireSnapshot
+            else -> null
+          }
+        }
+      if (earlyResult != null) return earlyResult
+
       if (!messages.tryEmit(DocumentStreamMessage.Batch(batch))) {
-        mutableState.value =
-          mutableState.value.copy(
-            backpressureCount = mutableState.value.backpressureCount + 1L,
-            requiresSnapshotForAllConsumers = true,
-          )
-        refreshSubscriberCounts()
+        synchronized(stateLock) {
+          mutableState.value =
+            mutableState.value.copy(
+              backpressureCount = mutableState.value.backpressureCount + 1L,
+              requiresSnapshotForAllConsumers = true,
+            )
+          refreshSubscriberCounts()
+        }
         return DocumentStreamPublishResult.Backpressured
       }
-      refreshSubscriberCounts()
+      synchronized(stateLock) { refreshSubscriberCounts() }
       return DocumentStreamPublishResult.Published
     } finally {
-      mutex.unlock()
+      publishMutex.unlock()
     }
   }
 
   public suspend fun close(policy: DocumentStreamClosePolicy): Boolean {
-    mutex.withLock {
-      if (mutableState.value.lifecycle == DocumentStreamLifecycle.CLOSED) return true
-      mutableState.value = mutableState.value.copy(lifecycle = DocumentStreamLifecycle.CLOSING)
-    }
+    val markedClosing =
+      withTimeoutOrNull(config.closeTimeoutMillis) {
+        publishMutex.withLock {
+          synchronized(stateLock) {
+            if (mutableState.value.lifecycle == DocumentStreamLifecycle.CLOSED) return true
+            mutableState.value =
+              mutableState.value.copy(lifecycle = DocumentStreamLifecycle.CLOSING)
+          }
+        }
+        true
+      } ?: false
+    if (!markedClosing) return false
 
     val closeEmitted =
       when (policy) {
@@ -241,22 +277,24 @@ public class DocumentChangeStream(
         false
       }
 
-    mutex.withLock {
+    synchronized(stateLock) {
       mutableState.value = mutableState.value.copy(lifecycle = DocumentStreamLifecycle.CLOSED)
     }
     return drained || policy == DocumentStreamClosePolicy.IMMEDIATE
   }
 
-  private suspend fun attach(registration: DocumentConsumerRegistration) {
-    mutex.withLock {
+  private fun attach(registration: DocumentConsumerRegistration) {
+    synchronized(stateLock) {
       check(mutableState.value.lifecycle == DocumentStreamLifecycle.OPEN) {
         "Document stream is closing"
       }
       check(registration.owner === this) {
         "Consumer registration belongs to a different stream"
       }
-      check(registration.cursor.revision == mutableState.value.lastCommittedRevision &&
-        registration.cursor.sequence == mutableState.value.lastCommittedSequence) {
+      check(
+        registration.cursor.revision == mutableState.value.lastCommittedRevision &&
+          registration.cursor.sequence == mutableState.value.lastCommittedSequence,
+      ) {
         "Consumer cursor is stale; acquire a new snapshot before subscribing"
       }
       check(activeConsumers.putIfAbsent(registration.subscriptionId, registration) == null) {
@@ -266,8 +304,8 @@ public class DocumentChangeStream(
     }
   }
 
-  private suspend fun detach(registration: DocumentConsumerRegistration) {
-    mutex.withLock {
+  private fun detach(registration: DocumentConsumerRegistration) {
+    synchronized(stateLock) {
       activeConsumers.remove(registration.subscriptionId, registration)
       refreshSubscriberCounts()
     }
