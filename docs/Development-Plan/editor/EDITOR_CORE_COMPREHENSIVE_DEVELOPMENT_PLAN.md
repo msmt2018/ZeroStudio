@@ -866,3 +866,21 @@ Implemented a production integration slice in the authoritative `:editor-core:do
 - Added JVM test sources for directional demand construction, neutral-order normalization, empty-document behavior, invalid anchor rejection, cache revision binding and invalid read-budget rejection.
 
 Files: 2 production Kotlin sources and 3 JVM test sources (plus this plan/map update). A further regression test rejects a foreign-document demand before snapshot acquisition. Status: SOURCE / TEST SOURCE only. The integration is not yet connected to the live Compose viewport callbacks or Paged Document Engine attach/detach owner. The cache still coexists with the legacy UTF-16 `PieceTreePageCache` and storage-owned fragment server; no migration or single-cache-authority claim is made. BUILD / UNIT_TEST / INSTRUMENTED / DEVICE / PERF require exact-head evidence.
+
+
+### A7 viewport-demand replacement and in-flight byte admission — 2026-12-14 (PR #634 continuation)
+
+Implemented in the existing consolidated `:editor-core:document-paging` module:
+
+- `PageLoadReservation.kt` [PR SOURCE]: idempotent closeable reservation for transient page-load memory; separate from a resident page lease.
+- `PageLoadByteBudget.kt` [PR SOURCE]: FIFO weighted admission for in-flight page decoding. Oversized requests fail before I/O; queued requests are cancellation-safe; budget close rejects pending work; immutable counters expose reserved bytes and queue depth.
+- `PagePrefetchCacheCoordinator.kt` [PR SOURCE MODIFIED]: obtains a conservative decoded-heap reservation (2 × indexed UTF-8 byte extent) before acquiring a snapshot or reading. Reservation is released after cache admission or on every failure/cancellation path. Resident cache budget and transient decode budget remain separately accounted.
+- `ViewportPageDemandAdapter.kt` [PR SOURCE]: converts a measured half-open viewport byte range into page demand using the exact revision-bound index; all visible pages are excluded from speculative prefetch, including the EOF and empty-document cases.
+- `PagePrefetchDemandController.kt` [PR SOURCE]: owns the replaceable latest demand for one editor session; monotonically increasing generations cancel and join prior demand before new work executes. It does not own the scheduler or caller scope.
+
+JVM TEST SOURCE:
+- `PageLoadByteBudgetTest.kt`: exact accounting, idempotent release, FIFO weighted admission, cancellation removal, oversized request and closed-budget behavior.
+- `ViewportPageDemandAdapterTest.kt`: visible-page exclusion, EOF anchor, empty document and indexed-extent validation.
+- `PagePrefetchDemandControllerTest.kt`: generation replacement, monotonic generation guard, owned-job cancellation and caller-scope preservation.
+
+Status: 4 new production Kotlin files + 1 modified production coordinator; 3 new JVM test sources. These remain SOURCE / TEST SOURCE. The adapter/controller are not yet called by the real Compose viewport host or a fully orchestrating PDE session. Legacy `PieceTreeDocumentFragmentServer` and `PieceTreePageCache` consolidation is still open; no second cache is declared authoritative. Exact-head BUILD / UNIT_TEST / INTEGRATION / DEVICE / PERF remain separate and unverified.
