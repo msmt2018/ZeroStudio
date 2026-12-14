@@ -385,3 +385,10 @@ The interaction specification explicitly states that activating the already-sele
 Implementation scope: `ActionNavigationBar`, `ActionNavigationRail`, `ActionNavigationDrawer`, and `ActionNavigationTabs`. Each surface also establishes a local focus group to keep its navigation controls within a predictable traversal boundary.
 
 This does not imply a global reselect policy (such as pop-to-root), because that behavior varies by application and must be explicitly represented by the Host/navigation contract. The next navigation work remains focus entry/return, keyboard/D-pad traversal, selected-state restoration, modal Back/predictive Back coordination, and adaptive host integration. No test sources are changed under the current source-map/plan gate.
+
+
+## 11. Phase 7 nested menu disclosure semantics
+
+Nested submenu rows must expose whether their content is expanded, not only that the row can be activated. `ActionSubmenuItem` now receives the existing host-renderer-controlled `expanded` value and publishes `Expanded`/`Collapsed` through `stateDescription`; an actual disabled reason takes precedence. `ActionDropdownMenu` passes its keyed expansion state rather than introducing another mutable state owner.
+
+This is a semantics projection only. It does not claim cascading popup placement, RTL-aware arrow-key navigation, focus transfer into child entries, focus restoration after collapse, or unified Escape/Back dismissal. Those remain explicit follow-up work and must be implemented against the actual host/menu lifecycle rather than inferred inside the row.
