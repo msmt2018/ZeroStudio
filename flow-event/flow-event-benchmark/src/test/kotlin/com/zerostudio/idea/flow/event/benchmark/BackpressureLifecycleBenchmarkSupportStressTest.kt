@@ -10,7 +10,7 @@ public class BackpressureLifecycleBenchmarkSupportStressTest {
     repeat(CYCLE_COUNT) {
       val support = BackpressureLifecycleBenchmarkSupport()
       withBenchmarkFixture(support::setUp, support::tearDown) {
-        // Setup establishes one suspended publisher; teardown must cancel it and drain its lease.
+        support.verifyBackpressureActive()
       }
     }
   }
@@ -20,6 +20,7 @@ public class BackpressureLifecycleBenchmarkSupportStressTest {
     repeat(CYCLE_COUNT) {
       val support = BackpressureLifecycleBenchmarkSupport()
       withBenchmarkFixture(support::setUp, support::tearDown) {
+        support.verifyBackpressureActive()
         assertEquals(1, support.cancelPublisherWhileBackpressured())
       }
     }
@@ -30,6 +31,7 @@ public class BackpressureLifecycleBenchmarkSupportStressTest {
     repeat(CYCLE_COUNT) {
       val support = BackpressureLifecycleBenchmarkSupport()
       withBenchmarkFixture(support::setUp, support::tearDown) {
+        support.verifyBackpressureActive()
         assertEquals(1, support.closeWhileBackpressured())
       }
     }
@@ -40,6 +42,7 @@ public class BackpressureLifecycleBenchmarkSupportStressTest {
     repeat(CYCLE_COUNT) {
       val support = BackpressureLifecycleBenchmarkSupport()
       withBenchmarkFixture(support::setUp, support::tearDown) {
+        support.verifyBackpressureActive()
         assertEquals(1, support.releaseBackpressure())
       }
     }
