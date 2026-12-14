@@ -5,19 +5,18 @@ import com.zerostudio.idea.flow.event.editor.api.EditorEventPublisher
 import com.zerostudio.idea.flow.event.editor.api.EditorInteractionTopics
 import com.zerostudio.idea.flow.event.editor.interaction.EditorInteractionEvent
 import com.zerostudio.idea.flow.event.editor.lifecycle.EditorInstanceEventScope
+import kotlinx.coroutines.CompletableJob
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
-import kotlin.coroutines.coroutineContext
-import kotlinx.coroutines.Job as CoroutineJob
+import java.util.concurrent.atomic.AtomicBoolean
 
 /** Owns only collector jobs; the EditorSession remains the authoritative state owner. */
 public class EditorSessionProjectionHandle internal constructor(
-  private val supervisor: SupervisorJob,
+  private val supervisor: CompletableJob,
   public val jobs: List<Job>,
 ) : AutoCloseable {
   override fun close() {
@@ -29,8 +28,12 @@ public class EditorSessionStateProjection(
   private val source: EditorSessionStateSource,
   private val publisher: EditorEventPublisher,
 ) {
+  private val attached = AtomicBoolean(false)
+
   public fun attach(ownerScope: CoroutineScope): EditorSessionProjectionHandle {
-    val supervisor = SupervisorJob(ownerScope.coroutineContext[CoroutineJob])
+    check(attached.compareAndSet(false, true)) { "EditorSessionStateProjection is already attached" }
+    val supervisor = SupervisorJob(ownerScope.coroutineContext[Job])
+    supervisor.invokeOnCompletion { attached.set(false) }
     val scope = CoroutineScope(ownerScope.coroutineContext + supervisor)
     val jobs = listOf(
       scope.launch {
