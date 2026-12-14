@@ -65,7 +65,7 @@ public class DocumentChangeBatch(changes: List<DocumentChange>) {
       "Document change batch exceeds the aggregate inline payload budget"
     }
     inlinePayloadBytes = inlineBytes
-    editDescriptorCount = editDescriptorCount
-    changedRangeCount = changedRangeCount
+    this.editDescriptorCount = editDescriptorCount
+    this.changedRangeCount = changedRangeCount
   }
 }
