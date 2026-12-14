@@ -12,6 +12,9 @@
 | [实施路线图与验收标准](./UNIFIED_ACTION_SYSTEM_ROADMAP.md) | 阶段、依赖顺序、测试矩阵、性能基准和完成门槛 |
 | [Material 3 组件目录与模板库](./MATERIAL3_COMPONENT_CATALOG_AND_TEMPLATES.md) | 官方 Material 3 控件族、Action 组件、菜单/工具视图模板、样例画廊和版本治理 |
 | [现状源码评审](./CORE_ACTIONS_REVIEW.md) | 当前 main 分支旧实现的静态评审与风险记录 |
+| [交互设计系统](./INTERACTION_DESIGN_SYSTEM.md) | Core Actions 生产级 UI/UX、触觉、动效、无障碍和输入规范 |
+| [交互设计升级源码地图](./INTERACTION_DESIGN_UPGRADE_SOURCE_MAP.md) | 现有 Compose 控件逐文件升级范围、计划新增交互基础设施及顺序 |
+| [Phase 5/7/8/9/10 开发计划与源码地图](./PHASE_5_7_8_9_10_IMPLEMENTATION_PLAN_AND_SOURCE_MAP.md) | Navigation Host、Compose Renderer、Feature Provider、Legacy Retirement 与 Hardening 的完整计划和文件地图 |
 
 ## 目标与边界
 
@@ -40,3 +43,8 @@
 图标资源由宿主实现 `ActionIconContent`；动作调用通过 `ActionInvoker` 或宿主提供的 Dispatcher callback。任务 owner 必须由 Project/Editor/Host 生命周期创建和关闭，不能由短暂菜单或 Dialog composition 拥有。
 
 该模块仍在 Phase 7 实施中。Android 编译、instrumentation、键盘/鼠标/触控、RTL/fontScale、TalkBack、IME、reduced-motion、窗口边界和生命周期验证完成前，不视为验收完成。
+
+
+## Compose interaction policy
+
+The Compose renderer now exposes a host-scoped semantic haptic adapter through `ActionTheme` and resolves reduced motion against Android's animator setting plus an explicit host override. Components must emit haptics only for accepted semantic transitions; ordinary clicks, repeated selection, progress updates and pointer frames are not blanket feedback events. The shared policy is an incremental implementation and does not imply full Phase 7 acceptance.

@@ -1,0 +1,133 @@
+# Interaction Design Upgrade — Source File Map
+
+> Baseline: `main` at `0ad73999b72cc0daddccd6ad1e3c84c434491bf8` (2026-12-13).
+> Scope is source mapping and implementation planning only. No test source is added in this planning pass.
+> `INTERACTION_DESIGN_SYSTEM.md` is the normative interaction contract.
+
+## 1. Existing production source inventory
+
+### Compose renderer — existing files to audit and upgrade, not rewrite wholesale
+
+| Existing path | Responsibility | Upgrade work |
+|---|---|---|
+| `core/actions/compose/src/main/kotlin/com/zerostudio/idea/actions/compose/theme/ActionTheme.kt` | MaterialTheme/token bridge and reduced-motion local | Resolve system animation policy + host override; expose shared haptic policy without making theme own business behavior |
+| `.../components/ActionButton.kt` | ActionButton / ActionIconButton | Press/focus/hover/loading semantics, minimum target, exactly-once haptic transitions, no duplicate indication |
+| `.../components/ActionListItem.kt` | Material3 action row | Nested click separation, selected/disabled semantics, 48dp target, progress/badge state and supporting text |
+| `.../components/ActionToolbar.kt` | Tree-to-toolbar projection | Density-aware overflow, keyboard focus order, responsive width and action priority |
+| `.../components/ActionDropdownMenu.kt` | Anchored menu | Focus entry/return, keyboard navigation, dismissal and edge/window placement |
+| `.../components/ActionContextMenu.kt` | Context menu | Pointer/selection target semantics, right-click and long-press coordination |
+| `.../components/ActionSelectionToolbar.kt` / `DispatchedActionSelectionToolbar.kt` | Selection surface and dispatch bridge | Editor selection lifecycle, duplicate dispatch prevention, accessibility and keyboard path |
+| `.../components/ActionNavigationBar.kt`, `ActionNavigationRail.kt`, `ActionNavigationDrawer.kt` | Navigation renderers | Responsive mode supplied by host, selection semantics, focus and Back integration |
+| `.../components/ActionBottomSheet.kt`, `ActionDialog.kt` | Modal surfaces | Hoisted state, restore/dismiss contract, predictive Back, focus restoration |
+| `.../components/ActionCommandPalette.kt` | Searchable action surface | IME, keyboard focus, query/result accessibility, empty/error/loading state |
+| `.../components/ActionProgressIndicator.kt`, `ActionTooltip.kt` | Progress and tooltip | Progress semantics, tooltip trigger/focus rules and reduced motion |
+| `.../keyboard/ActionShortcutHandler.kt`, `ActionShortcutInvoker.kt`, `AndroidShortcutKeyMapper.kt` | Shortcut capture and mapping | Focus-host lifecycle, Escape/Back precedence, action dispatch bridge and key-repeat handling |
+| `.../catalog/ActionComponentCatalog.kt`, `ActionTemplateCatalog.kt`, `ActionTemplateDefinition.kt`, `MaterialComponentCatalog.kt`, `MaterialComponentVersion.kt` | Component/template metadata | Reconcile every catalog entry with real implementation, artifact/version and validation status |
+| `.../templates/menu/*.kt` | Standard, grouped, checkbox, radio, nested, icon-text and context templates | Enforce common state, focus, keyboard, haptic and accessibility contracts |
+| `.../templates/panels/TaskProgressPanel.kt` | Task progress surface | Pending/success/error/cancelled lifecycle and accessible progress |
+
+### Framework-neutral Core — existing token contracts
+
+| Existing path | Responsibility | Upgrade work |
+|---|---|---|
+| `core/actions/core/src/main/kotlin/com/zerostudio/idea/actions/core/presentation/ActionPresentationTokens.kt` | Color/layout/typography/shape/motion tokens | Reuse and close real-consumer gaps; do not duplicate motion tokens in Compose |
+| `.../presentation/ActionPresentationResolver.kt` | Token precedence and resolution | Confirm every exposed field has a renderer consumer |
+| `.../model/ActionDefinition.kt`, `.../state/ActionState.kt` | Immutable definition and resolved state | Ensure interaction metadata remains semantic and UI-neutral |
+| `.../tree/ActionTreeSnapshot.kt` | Resolved immutable presentation input | Ensure renderer receives all state needed without evaluating handlers |
+
+## 2. Planned production source map
+
+The following are planned paths, not existing files. Create only after the relevant design and dependency review.
+
+### 2.1 Shared Compose interaction policy
+
+```text
+core/actions/compose/src/main/kotlin/com/zerostudio/idea/actions/compose/
+├── haptics/
+│   ├── ActionHapticType.kt
+│   ├── ActionHapticPolicy.kt
+│   ├── ActionHapticDefaults.kt
+│   ├── ActionHapticSettings.kt
+│   ├── ActionHapticFeedback.kt
+│   └── ActionHapticController.kt        # only if a real shared rate-limit/state owner is needed
+├── interaction/
+│   ├── ActionInteractionSource.kt       # shared interaction-source policy; avoid wrapping every Material API
+│   ├── ActionInteractionSemantics.kt    # reusable semantic helpers, not a parallel semantics framework
+│   ├── ActionFocusPolicy.kt             # focus entry/return and traversal contract
+│   ├── ActionGesturePolicy.kt           # semantic threshold/end/cancel mapping
+│   └── ActionMotionPolicy.kt            # system scale + host override resolver
+└── theme/
+    └── ActionTheme.kt                   # existing file; upgrade in place
+```
+
+### 2.2 Component upgrades
+
+Upgrade the existing component files in place. Add a new component file only when the Material3 catalog confirms a distinct component/API is required.
+
+Planned additional component paths, subject to catalog verification:
+- `components/ActionFloatingActionButton.kt`
+- `components/ActionSegmentedButton.kt`
+- `components/ActionBadge.kt`
+- `components/ActionSnackbar.kt`
+- `components/ActionCard.kt`
+- `components/ActionCarousel.kt`
+- `components/ActionTopAppBar.kt`
+- `components/ActionScaffold.kt`
+- `components/ActionDivider.kt`
+- `components/ActionSurface.kt`
+
+These must be actual Action renderers consuming Core definitions/state/tokens. They are not wrappers that merely rename Material3 components.
+
+### 2.3 Documentation and integration files
+
+- `core/actions/INTERACTION_DESIGN_SYSTEM.md` — normative interaction contract.
+- `core/actions/INTERACTION_DESIGN_UPGRADE_SOURCE_MAP.md` — this map.
+- `core/actions/README.md` — link and scope.
+- `core/actions/UNIFIED_ACTION_SYSTEM_SOURCE_MAP.md` — cross-phase source map and status.
+- `core/actions/UNIFIED_ACTION_SYSTEM_ROADMAP.md` — phase status and acceptance gates.
+
+## 3. Implementation order and dependency edges
+
+1. Audit every current Compose component and catalog entry against the design contract; classify existing behavior as compliant, partial, missing or contradictory.
+2. Close the shared interaction-policy boundary: haptic semantics/settings, motion/reduced-motion resolution, focus and gesture policy.
+3. Upgrade foundational controls: ActionButton, ActionIconButton, ActionListItem.
+4. Upgrade menus and templates: dropdown, context, selection, grouped, checkbox, radio, nested and icon-text.
+5. Upgrade navigation and modal surfaces: bar, rail, drawer, dialog and bottom sheet.
+6. Upgrade command palette, progress, tooltip and task panels.
+7. Add only catalog-backed missing Material3 component families.
+8. Reconcile ActionComponentCatalog and ActionTemplateCatalog so planned metadata is never reported as an implementation.
+9. Update source maps and roadmap statuses.
+
+No test-source authoring is part of this planning stage. The later test plan must map each production file to unit, Compose instrumentation, accessibility and device-matrix evidence.
+
+## 4. File-level acceptance requirements
+
+- Every component has a state matrix and a defined owner for mutable UI state.
+- Every haptic call is routed through one policy and is guarded against duplicate transitions.
+- Every animation uses shared Motion tokens and reduced-motion resolution.
+- Every icon-only control has semantic label and at least 48dp touch target.
+- No component dispatches an Action more than once for one accepted user gesture.
+- Loading does not change control geometry.
+- Focus can enter and return from menus/dialogs/sheets.
+- RTL, font scale, IME and window-size behavior are explicit.
+- No Core source imports Compose/Android UI; no Renderer stores Activity/Fragment/View or Handler instances.
+
+
+## 5. 2026-12-14 production implementation status
+
+The first production slice is now present on `main`; this is an implementation update, not a Phase 7 acceptance claim.
+
+Implemented source files:
+
+- `compose/haptics/ActionHapticType.kt` — semantic event vocabulary.
+- `compose/haptics/ActionHapticSettings.kt` — host/user settings with defensive event-set copying.
+- `compose/haptics/ActionHapticPolicy.kt` — centralized event eligibility.
+- `compose/haptics/ActionHapticDefaults.kt` — Compose platform haptic mapping.
+- `compose/haptics/ActionHapticFeedback.kt` — platform adapter and rate-limited frequent ticks.
+- `compose/interaction/ActionMotionPolicy.kt` — host/system motion resolution and Android animator-setting observation.
+- `compose/theme/ActionTheme.kt` — provides the policies through CompositionLocal while retaining the original three-parameter source signature.
+- `compose/components/ActionNavigationBar.kt` — emits SegmentTick only for a new enabled navigation selection, not for reselecting the checked item.
+
+The policy infrastructure is intentionally not treated as complete component adoption. Remaining consumers must be wired by semantic event: confirmed operation result, rejected result, toggle transition, long press, context menu, gesture threshold/end and discrete slider ticks. Do not add blanket click haptics.
+
+No test source was added in this implementation slice. Android/Compose compilation and workflow validation remain pending; the existence of these files is not validation evidence.

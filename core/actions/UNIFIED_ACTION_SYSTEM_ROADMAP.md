@@ -552,3 +552,48 @@ Material 3 组件和模板不是附带样式任务，而是 Compose Renderer 的
 - 本批修改触及 10 个文件：2 个既有 instrumentation 测试修复、NavigationBar 生产源码/测试、Action Component Catalog/测试、两份 README、Source Map 和 Roadmap。没有创建新分支或 PR，所有提交继续进入 `main`。
 - APK Build #3636（Run ID `48970205479`）另因 `:editor-core:sora-editor:compileDebugKotlin` 失败；日志指向 `IntSetUpdateRange.kt`、`RenderCache.kt` 的 `androidx.collection` 类型不可解析及多个 Sora `R` 符号不可解析。这是独立的 Editor/Sora 构建阻断，不应归因于 Actions；本轮未修改该模块。
 - 上述两个错误 import 修复和 NavigationBar 新增均发生在 #531 之后；当前 main HEAD 的新验证结果尚未取得。不得把源码已提交等同于 Compose 编译通过，也不执行/宣称 instrumentation 测试已通过。
+
+
+## 9. 2026-12-14 审计状态校正（覆盖早期过期描述）
+
+本节基于 main 源码树审计基线 `0ad73999b72cc0daddccd6ad1e3c84c434491bf8`（2026-12-13）。如早期章节与本节对 Editor Runtime 的存在性判断冲突，以本节为准。规划文档新增提交不代表生产源码已实现。
+
+### Phase 5 — Navigation / Host
+
+Core 的 DestinationDefinition/Registry、NavigationRequest、NavigationHost/Registry、ScreenNavigator 已存在。Host adapters 与真实 app 页面迁移仍未完成。下一步先审计当前应用 NavController/NavHostFragment/Activity/Compose 导航栈，再确定复用方案；禁止建立冲突的第二套 Back Stack。详细文件地图见 `PHASE_5_7_8_9_10_IMPLEMENTATION_PLAN_AND_SOURCE_MAP.md`。
+
+### Phase 7 — Compose Material 3 Renderer
+
+现有组件继续作为生产源码升级基础，不推倒重写。现有 ActionTheme、Button/IconButton/ListItem、Toolbar、Dropdown/Context/Selection、NavigationBar/Rail/Drawer、Dialog/BottomSheet、CommandPalette、Progress、Tooltip、Shortcut、Templates 与 Catalog 均须逐项核对。交互规范现已正式落在 `INTERACTION_DESIGN_SYSTEM.md`。需要补齐共享 Haptic/Motion/Focus/Gesture policy 的真实实现与消费者、catalog 中仍为 PLANNED 的组件族、真实 host dispatch，以及设备/无障碍验收。当前 workflow 仅编译 instrumentation 源码，不等同于执行 instrumentation tests。
+
+### Phase 8 — Feature Provider Migration
+
+更准确的当前状态：`:editor-core:editor-runtime` 已存在 `EditorActionRuntime.kt` 与 `EditorActionSessionHandle.kt`，已尝试注册 EditorSelectionActionProvider 并管理 EditorSession TaskOwner/Context StateFlow。这比“完全没有 Editor Runtime”更进一步，但仍不是完整的生产接入。
+
+当前递归 main tree 未发现 EditorActionRuntime 所引用的 `EditorActionContextFactory` 与 `EditorSessionSelectionGateway` 定义；该 Runtime 尚未注册已存在的 EditorTextClipboardActionProvider，也未完成实际 Compose Editor Host 的 ActionTree/StateFlow/ActionInvoker 接线。上述缺口必须先以真实 gateway/context factory 修复，不允许 stub。其后才进入其他业务域迁移。Phase 8 仍未验收。
+
+### Phase 9 — Legacy Retirement
+
+仍未开始。旧 ActionItem/ActionData/ActionsRegistry/ActionMenu 及 app 调用方仍存在。必须按业务域直接迁移并核对全仓调用图，随后删除旧定义、旧调用、旧资源和仅由其引入的依赖；不建立旧 API 兼容桥。
+
+### Phase 10 — Hardening
+
+仍未开始。保留路线图中 Registry/Provider/Tree/Task/Navigation/Compose/Memory/Accessibility 规模矩阵。必须先采集可复现基线再定义阈值；不得以源码数量、编译成功或单次测试代替压力/恢复/性能验收。
+
+### 本轮文档交付
+
+- `INTERACTION_DESIGN_SYSTEM.md`
+- `INTERACTION_DESIGN_UPGRADE_SOURCE_MAP.md`
+- `PHASE_5_7_8_9_10_IMPLEMENTATION_PLAN_AND_SOURCE_MAP.md`
+
+本轮只完成设计规范、开发计划与源码地图，不创建新的测试源码，也不宣称 Phase 5/7/8/9/10 完成。
+
+
+### Phase 7 增量记录：交互策略基础设施首批生产实现（2026-12-14）
+
+- 新增 Compose Haptic 语义类型、设置、策略、平台映射与反馈适配器；高频离散刻度使用单调时钟限频。
+- 新增 Android animator duration scale 观察与 Host/System Reduced Motion 合并策略。
+- ActionTheme 通过 CompositionLocal 提供 Haptic adapter，并将系统动画策略合并到既有 ActionPresentationTokens.motion 解析；保留原有三参数调用签名，避免破坏已有调用方。
+- ActionNavigationBar 仅在启用且尚未选中的导航项被选择时发出 SegmentTick；重复选择不触发。
+- 本轮没有新增测试源码，也没有把测试源码规划提前；现有 Actions Core Validation workflow 会执行 Core JVM 检查、Compose assemble 和 Android Test Kotlin 源码编译，但不执行设备 instrumentation。
+- 当前代码尚未取得本批最新 HEAD 的 CI 成功证据。Phase 7 继续标记未验收；其余组件的语义触觉消费者、Focus/Gesture policy 和实际设备验证仍待完成。
