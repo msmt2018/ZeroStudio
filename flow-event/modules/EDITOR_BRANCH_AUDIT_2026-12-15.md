@@ -15,7 +15,7 @@
 ## Merged and open PRs
 - PR #638 merged 2026-12-14 at 19b18abc483bc4458f0c4441f4d26e2db5816b37. It adds Runtime, Android and app-level bridges, not Editor module source.
 - PR #639 is feat/flow-event-editor-production → main and remains open/unmerged.
-- The current PR file listing contains 110 new Kotlin production files under flow-event/flow-event-editor/src/main/kotlin.
+- The current PR file listing contains 111 new Kotlin production files under flow-event/flow-event-editor/src/main/kotlin.
 - Exact file-by-file status is tracked in editor/EDITOR_EVENT_SOURCE_MAP_STATUS.md.
 
 ## CI
@@ -24,7 +24,7 @@
 
 ## Status rules
 - Mainline absence, PR source presence, merge status and CI verification are tracked separately.
-- All 110 PR Editor files are PRESENT_UNVERIFIED.
+- All 111 PR Editor files are PRESENT_UNVERIFIED.
 - Typed event contracts do not prove real producer/consumer wiring.
 - InMemory Journal does not prove durable persistence.
 - Render invalidation contracts do not prove integrated rendering or frame performance.
