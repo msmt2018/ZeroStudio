@@ -7,6 +7,8 @@ import com.zerostudio.idea.flow.event.editor.identity.DocumentSequence
 import com.zerostudio.idea.flow.event.editor.identity.StreamGeneration
 import com.zerostudio.idea.flow.event.editor.model.DocumentChange
 import com.zerostudio.idea.flow.event.editor.model.DocumentChangeBatch
+import com.zerostudio.idea.flow.event.editor.journal.JournalAppendRejection
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -27,6 +29,9 @@ public sealed interface DocumentStreamPublishResult {
   public data object NoSubscribers : DocumentStreamPublishResult
   public data object Backpressured : DocumentStreamPublishResult
   public data object ConcurrentPublisher : DocumentStreamPublishResult
+  public data object ConsumersRequireSnapshot : DocumentStreamPublishResult
+  public data object JournalAppendRequiresSuspend : DocumentStreamPublishResult
+  public data class JournalRejected(val reason: JournalAppendRejection) : DocumentStreamPublishResult
 }
 
 private sealed interface DocumentStreamMessage {
@@ -133,6 +138,28 @@ public class DocumentChangeStream(
       }
       registration.updateCursor(cursor)
       refreshSubscriberCounts()
+      if (mutableState.value.laggingSubscriberCount == 0) {
+        mutableState.value =
+          mutableState.value.copy(requiresSnapshotForAllConsumers = false)
+      }
+    }
+  }
+
+  /** Records an already-committed batch that cannot be delivered or journaled. */
+  public suspend fun recordCommittedWithoutDelivery(
+    batch: DocumentChangeBatch,
+    journalFailure: Boolean,
+  ) {
+    mutex.withLock {
+      validateNextBatch(batch)
+      advanceCommittedCursor(batch)
+      mutableState.value =
+        mutableState.value.copy(
+          requiresSnapshotForAllConsumers = true,
+          journalFailureCount =
+            mutableState.value.journalFailureCount + if (journalFailure) 1L else 0L,
+        )
+      refreshSubscriberCounts()
     }
   }
 
@@ -145,7 +172,16 @@ public class DocumentChangeStream(
         incrementNoSubscriberCount()
         return@withLock DocumentStreamPublishResult.NoSubscribers
       }
-      messages.emit(DocumentStreamMessage.Batch(batch))
+      if (mutableState.value.requiresSnapshotForAllConsumers) {
+        return@withLock DocumentStreamPublishResult.ConsumersRequireSnapshot
+      }
+      try {
+        messages.emit(DocumentStreamMessage.Batch(batch))
+      } catch (cancelled: CancellationException) {
+        mutableState.value =
+          mutableState.value.copy(requiresSnapshotForAllConsumers = true)
+        throw cancelled
+      }
       refreshSubscriberCounts()
       DocumentStreamPublishResult.Published
     }
@@ -159,9 +195,15 @@ public class DocumentChangeStream(
         incrementNoSubscriberCount()
         return DocumentStreamPublishResult.NoSubscribers
       }
+      if (mutableState.value.requiresSnapshotForAllConsumers) {
+        return DocumentStreamPublishResult.ConsumersRequireSnapshot
+      }
       if (!messages.tryEmit(DocumentStreamMessage.Batch(batch))) {
         mutableState.value =
-          mutableState.value.copy(backpressureCount = mutableState.value.backpressureCount + 1L)
+          mutableState.value.copy(
+            backpressureCount = mutableState.value.backpressureCount + 1L,
+            requiresSnapshotForAllConsumers = true,
+          )
         refreshSubscriberCounts()
         return DocumentStreamPublishResult.Backpressured
       }
@@ -275,6 +317,9 @@ public class DocumentChangeStream(
       current.copy(
         activeSubscriberCount = activeConsumers.size,
         laggingSubscriberCount = lagging,
+        requiresSnapshotForAllConsumers =
+          if (activeConsumers.isNotEmpty() && lagging == 0) false
+          else current.requiresSnapshotForAllConsumers,
       )
   }
 }
