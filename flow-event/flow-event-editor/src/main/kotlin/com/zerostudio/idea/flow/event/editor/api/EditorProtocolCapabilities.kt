@@ -19,7 +19,9 @@ public class EditorProtocolCapabilities(
   reliabilityLevels: Set<EditorEventReliability>,
   public val maxInlineTransactionBytes: Long,
   public val maxInlineBatchBytes: Long,
-  public val maxBufferedBytes: Long,
+  public val maxBatchStructuralItems: Int,
+  public val maxBufferedStructuralItems: Int,
+  public val maxBufferedInlinePayloadBytes: Long,
   public val maxBufferedBatches: Int,
   public val supportsSnapshotRecovery: Boolean,
   public val journalDurability: JournalDurability?,
@@ -36,7 +38,9 @@ public class EditorProtocolCapabilities(
     require(reliabilityLevels.contains(EditorEventReliability.ORDERED))
     require(maxInlineTransactionBytes in 1L..EditorPayloadLimits.MAX_INLINE_CHANGE_BYTES)
     require(maxInlineBatchBytes in 1L..EditorPayloadLimits.MAX_INLINE_BATCH_BYTES)
-    require(maxBufferedBytes >= maxInlineBatchBytes)
+    require(maxBufferedInlinePayloadBytes >= maxInlineBatchBytes)
+    require(maxBatchStructuralItems > 0 && maxBufferedStructuralItems > 0)
+    require(maxBufferedStructuralItems >= maxBatchStructuralItems)
     require(maxBufferedBatches > 0)
     require(!supportsDurableJournal || reliabilityLevels.contains(EditorEventReliability.DURABLE))
     require(supportsJournalReplay == reliabilityLevels.contains(EditorEventReliability.REPLAYABLE))
@@ -60,7 +64,9 @@ public class EditorProtocolCapabilities(
         reliabilityLevels = levels,
         maxInlineTransactionBytes = EditorPayloadLimits.MAX_INLINE_CHANGE_BYTES,
         maxInlineBatchBytes = streamConfig.maxBatchBytes,
-        maxBufferedBytes = streamConfig.maxBufferedBytes,
+        maxBufferedInlinePayloadBytes = streamConfig.maxBufferedInlinePayloadBytes,
+        maxBatchStructuralItems = streamConfig.maxBatchStructuralItems,
+        maxBufferedStructuralItems = streamConfig.maxBufferedStructuralItems,
         maxBufferedBatches = streamConfig.bufferCapacity,
         supportsSnapshotRecovery = supportsSnapshotRecovery,
         journalDurability = durability,
