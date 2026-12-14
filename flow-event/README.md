@@ -188,3 +188,8 @@ The Editor module is the ordered document-change protocol, not a duplicate gener
 The existing `:editor-core:editor-runtime` coarse event facade is an integration point to evolve, not a reason to create a second hub. Document changes are published only after the authoritative transaction commits. Required edit deltas use bounded ordered delivery and revision/sequence gap recovery; cursor/selection/viewport remain latest-state streams; queries may use latest-request cancellation; save results are revision-specific. An in-memory journal is not durable delivery.
 
 See [Editor protocol](./modules/editor/EDITOR_EVENT_PROTOCOL.md), [stream and backpressure contract](./modules/editor/EDITOR_EVENT_STREAMS_AND_BACKPRESSURE.md), [integration map](./modules/editor/EDITOR_EVENT_INTEGRATION_MAP.md), [production source map ledger](./modules/editor/EDITOR_EVENT_SOURCE_MAP_STATUS.md), and [implementation roadmap](./modules/editor/EDITOR_EVENT_IMPLEMENTATION_ROADMAP.md). Editor test-source planning/implementation is deliberately gated until the complete production source map and production implementation plan are finished.
+
+
+### Editor production implementation update
+
+The first Editor protocol source slice is committed on PR #639: typed DocumentRevision/DocumentSequence/StreamGeneration/TransactionId, a Contracts identity mapper, canonical UTF-8 byte-range and immutable edit descriptors, payload references, commit origin, DocumentChange and its typed topic. These sources are committed but not compile-verified. No Editor tests have been added; the test-source gate remains closed until the production source map is complete.
