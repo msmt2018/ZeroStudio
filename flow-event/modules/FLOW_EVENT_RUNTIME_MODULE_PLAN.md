@@ -1,7 +1,7 @@
 # Flow Event Runtime — Hub / Domain / Scope / Subscription 生命周期开发计划与源码地图
 
 > 规范来源：父计划第 1–7、10–14 节，特别是 18 业务域、作用域树、L1–L4、shutdown/recovery 横切场景。
-> 状态：P3 Runtime 基础实现进行中；Gradle module 注册或源码存在不代表模块验收完成。当前新增 Hub/Domain/订阅所有权基础，验证仍被根构建的 Google Maven DNS/AGP 解析阻塞。
+> 状态：P3 Runtime 基础实现进行中；Gradle module 注册或源码存在不代表模块验收完成。当前已有 Hub/Domain/订阅所有权、Hub registry 与常用子 scope managers；Gradle 验证仍被根构建的 Google Maven/AGP 解析阻塞。
 > Gradle project：`:flow-event:flow-event-runtime`；Package：`com.zerostudio.idea.flow.event.runtime`。
 > 依赖：Core + Contracts；Android Lifecycle 通过 Android module 的可选边界接入；不依赖具体业务 feature。
 
@@ -91,6 +91,15 @@ flow-event-runtime/src/main/kotlin/com/zerostudio/idea/flow/event/runtime/
 │   ├── ResourceLease.kt
 │   ├── ResourceLeaseRegistry.kt
 │   └── ResourceLeaseState.kt
+├── scope/
+│   ├── ScopeLifecycleManager.kt
+│   ├── WorkspaceScopeManager.kt
+│   ├── ProjectScopeManager.kt
+│   ├── DocumentScopeManager.kt
+│   ├── FileScopeManager.kt
+│   ├── AccountScopeManager.kt
+│   ├── WindowScopeManager.kt
+│   └── SessionScopeManager.kt
 └── internal/
     └── JobOwnership.kt
 
@@ -98,15 +107,17 @@ flow-event-runtime/src/test/kotlin/com/zerostudio/idea/flow/event/runtime/
 ├── FlowEventHubTest.kt
 ├── hub/
 │   └── EventHubRegistryTest.kt
+├── scope/
+│   └── ScopeLifecycleManagerTest.kt
 ├── resource/
 │   └── ResourceLeaseRegistryTest.kt
 └── subscription/
     └── SubscriptionGroupTest.kt
 ```
 
-此批实现提供显式注入 `ScopedEventBus` 与必需关闭适配器、Hub/Domain 状态、层级 scope 创建、类型化域级 `publish`/`tryPublish`/`subscribe`、订阅 owner group、逆序 resource lease registry、父域关闭级联、域 scope 状态释放，以及并发幂等 Hub shutdown。`EventHubConfig`/`FlowEventHubFactory` 将总线和生命周期适配器显式注入；`EventHubRegistry` 串行化 Hub 创建与关闭，拒绝关闭后的创建，并按逆序关闭全部已拥有 Hub、聚合关闭失败。注册表会在切换到 Closing 前校验调用协程不属于任何受管 Hub，避免从回调内关闭导致 Hub 遗留在开放状态。Scope 仅负责路由；域元数据 scope 不匹配会被拒绝。关闭会拒绝新注册/发布、取消并等待域内在途发布与订阅、逆序释放资源 lease，再释放 Core scope；父 scope 完成也会从独立 cleanup owner 发起有序关闭。关闭若从自身受管 Job 内调用会立即失败，防止 cancel-and-join 自身死锁。Core scope release 失败不作为成功忽略；每一步失败都会保留并传播原始异常。
+此批实现提供显式注入 `ScopedEventBus` 与必需关闭适配器、Hub/Domain 状态、层级 scope 创建、类型化域级 `publish`/`tryPublish`/`subscribe`、订阅 owner group、逆序 resource lease registry、父域关闭级联、域 scope 状态释放，以及并发幂等 Hub shutdown。`EventHubConfig`/`FlowEventHubFactory` 将总线和生命周期适配器显式注入；`EventHubRegistry` 串行化 Hub 创建与关闭，拒绝关闭后的创建，并按逆序关闭全部已拥有 Hub、聚合关闭失败。注册表会在切换到 Closing 前校验调用协程不属于任何受管 Hub，避免从回调内关闭导致 Hub 遗留在开放状态。`ScopeLifecycleManager` 和 workspace/project/document/file/account/window/session 管理器固定子 scope 类型，串行化创建和关闭，逆序释放托管子域，并在关闭前防止从自身订阅协程陷入自连接。Core `EventScopeType` 已补充 FILE/ACCOUNT/WINDOW/SESSION 路由类别。Scope 仅负责路由；域元数据 scope 不匹配会被拒绝。关闭会拒绝新注册/发布、取消并等待域内在途发布与订阅、逆序释放资源 lease，再释放 Core scope；父 scope 完成也会从独立 cleanup owner 发起有序关闭。关闭若从自身受管 Job 内调用会立即失败，防止 cancel-and-join 自身死锁。Core scope release 失败不作为成功忽略；每一步失败都会保留并传播原始异常。
 
-**未完成/未验收**：独立 scope manager、业务域 facade、request/operation lifecycle、recovery、health/monitoring、startup rollback、Android lifecycle binding、18 域真实 producer/consumer 审计和整体验收仍未实现。根 Gradle 测试仍因无法解析 `com.android.application:9.5.0` 而不可用；绕开 Gradle 后，使用 Gradle 发行版 Kotlin 2.3.21 与缓存的 Coroutines 1.8.0 对 Core/Contracts/Runtime 所有生产源码完成离线编译，并通过本地 JUnit 兼容断言运行器执行了 Runtime 18 项测试。这不是项目锁定 Kotlin 2.4.21 的 Gradle/JUnit 验证，仍需 exact-head CI。
+**未完成/未验收**：业务域 facade、request/operation lifecycle、recovery、health/monitoring、startup rollback、Android lifecycle binding、18 域真实 producer/consumer 审计和整体验收仍未实现。根 Gradle 测试仍因无法解析 `com.android.application:9.5.0` 而不可用；绕开 Gradle 后，使用 Gradle 发行版 Kotlin 2.3.21 与缓存的 Coroutines 1.8.0 对 Core/Contracts/Runtime 所有生产源码完成离线编译，并通过本地 JUnit 兼容断言运行器执行了 Runtime 23 项测试。这不是项目锁定 Kotlin 2.4.21 的 Gradle/JUnit 验证，仍需 exact-head CI。
 
 目标源码地图（`[x]` 表示文件已创建，不代表验收通过）：
 
@@ -121,9 +132,10 @@ flow-event-runtime/src/main/kotlin/com/zerostudio/idea/flow/event/runtime/
 │                 DomainHealth.kt, EditorEventDomain.kt, ProjectEventDomain.kt,
 │                 FileEventDomain.kt, TerminalEventDomain.kt, DebuggerEventDomain.kt,
 │                 BuildEventDomain.kt
-├── scope/        WorkspaceScopeManager.kt, ProjectScopeManager.kt,
-│                 DocumentScopeManager.kt, ScopeLifecycleManager.kt,
-│                 AccountScopeManager.kt, WindowScopeManager.kt, SessionScopeManager.kt
+├── scope/        [x] ScopeLifecycleManager.kt, [x] WorkspaceScopeManager.kt,
+│                 [x] ProjectScopeManager.kt, [x] DocumentScopeManager.kt,
+│                 [x] FileScopeManager.kt, [x] AccountScopeManager.kt,
+│                 [x] WindowScopeManager.kt, [x] SessionScopeManager.kt
 ├── subscription/ SubscriptionManager.kt, [x] SubscriptionGroup.kt,
 │                 SubscriptionDisposer.kt, SubscriptionOwnership.kt,
 │                 SubscriptionPolicyResolver.kt

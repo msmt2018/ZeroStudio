@@ -18,9 +18,9 @@ import com.zerostudio.idea.flow.event.runtime.internal.isOwnedBy
 import com.zerostudio.idea.flow.event.runtime.resource.ResourceLease
 import com.zerostudio.idea.flow.event.runtime.resource.ResourceLeaseRegistry
 import com.zerostudio.idea.flow.event.runtime.subscription.SubscriptionGroup
-import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
@@ -166,10 +166,14 @@ public class EventDomain internal constructor(
   }
 
   public suspend fun close() {
-    check(!currentCoroutineContext()[kotlinx.coroutines.Job].isOwnedBy(domainJob)) {
+    verifyCloseCaller(currentCoroutineContext()[Job])
+    hub.closeDomain(this)
+  }
+
+  internal fun verifyCloseCaller(callerJob: Job?) {
+    check(!callerJob.isOwnedBy(domainJob)) {
       "A domain cannot be synchronously closed from its own coroutine hierarchy"
     }
-    hub.closeDomain(this)
   }
 
   internal fun markClosing() {

@@ -12,7 +12,7 @@
 
 # ZeroStudio Flow Event — 全场景开发计划与源码地图
 
-> 状态：当前继续沿用 `didactic-system` 与 PR #637，不创建新分支/PR；Runtime 已提交 Hub/Domain/订阅与资源租约基础，并在本轮新增显式 Hub Config/Factory/Registry、非挂起域发布及 Hub 注册表生命周期测试；Runtime 全计划及整体验收仍未完成。根 Gradle 验证受 Google Maven AGP 9.5.0 解析阻塞；离线使用 Gradle 自带 Kotlin 2.3.21、缓存 Coroutines 1.8.0 编译 Core/Contracts/Runtime 生产源码，并由本地 JUnit 兼容运行器执行 Runtime 18 项测试通过，但不等同项目 Kotlin 2.4.21 的正式 Gradle/JUnit 验证。主线历史状态如下：P1 Core 基础实现已合入 main，PR #631 的 Core test/check 曾通过；P1 scoped fan-out 关闭竞态、并发、压力与性能验收仍未全部关闭。P0 旧事件系统审计未关闭；P2 Contracts 已有首批 18 域契约但未验收；Android、Editor 与其余模块仍待后续阶段。
+> 状态：当前继续沿用 `didactic-system` 与 PR #637，不创建新分支/PR；Runtime 已提交 Hub/Domain/订阅与资源租约基础，并在本轮新增显式 Hub Config/Factory/Registry、非挂起域发布及 Workspace/Project/Document/File/Account/Window/Session 子域管理；Runtime 全计划及整体验收仍未完成。根 Gradle 验证受 Google Maven AGP 9.5.0 解析阻塞；离线使用 Gradle 自带 Kotlin 2.3.21、缓存 Coroutines 1.8.0 编译 Core/Contracts/Runtime 生产源码，并由本地 JUnit 兼容运行器执行 Runtime 22 项测试通过，但不等同项目 Kotlin 2.4.21 的正式 Gradle/JUnit 验证。主线历史状态如下：P1 Core 基础实现已合入 main，PR #631 的 Core test/check 曾通过；P1 scoped fan-out 关闭竞态、并发、压力与性能验收仍未全部关闭。P0 旧事件系统审计未关闭；P2 Contracts 已有首批 18 域契约但未验收；Android、Editor 与其余模块仍待后续阶段。
 > 核对基线：2026-12-12，main HEAD `c37d5a7af99b0a9f47a031bb46d8914cd07b8c2e`。Flow Event 源码、Gradle 配置和代码搜索在前一 main HEAD `170c0cd5bfb203c3b1b6d94b75452a0d60ba0da7` 核验；其后 main 仅新增 Editor 源码地图文档提交，未改变本次核对的 Flow Event 源码/配置。
 > 最新主线核对：PR #620 于 `11438aaac1497f63c52409a4dac027c45144ad9e` 合入 P1 Core；PR #597 随后合并的额外差异仅为 `settings.gradle.kts` 再次 include `:flow-event:flow-event-core`，当前文件存在重复声明。Flow Event Core Verification #308 在编译阶段失败，main push run #309 被取消；当前没有可确认通过的 mainline Core 验证。
 > 目标：为 ZeroStudio 建立统一、强类型、可组合、可观测、可测试的 Kotlin Flow 事件基础设施，覆盖 IDE 当前业务与未来扩展场景。
