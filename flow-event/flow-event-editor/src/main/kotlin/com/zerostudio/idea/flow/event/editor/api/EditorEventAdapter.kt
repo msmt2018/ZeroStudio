@@ -1,5 +1,6 @@
 package com.zerostudio.idea.flow.event.editor.api
 
+import com.zerostudio.idea.flow.event.contracts.common.DocumentId
 import com.zerostudio.idea.flow.event.editor.model.DocumentChangeBatch
 import com.zerostudio.idea.flow.event.editor.stream.DocumentChangeDispatcher
 import com.zerostudio.idea.flow.event.editor.stream.DocumentStreamPublishResult
@@ -21,8 +22,9 @@ public fun interface CommittedDocumentTransactionSource {
   public fun committedTransactions(): Flow<CommittedTransactionInput>
 }
 
-/** Single-owner adapter from editor-api commit records into the bounded L3 document stream. */
+/** Per-document adapter from authoritative editor-api commit records into the bounded L3 stream. */
 public class EditorEventAdapter(
+  private val documentId: DocumentId,
   private val source: CommittedDocumentTransactionSource,
   private val dispatcher: DocumentChangeDispatcher,
   private val batcher: TransactionBatcher = TransactionBatcher(),
@@ -40,6 +42,9 @@ public class EditorEventAdapter(
       var terminalFailure: Throwable? = null
       try {
         source.committedTransactions().collect { input ->
+          require(input.documentId == documentId) {
+            "Committed transaction source emitted a different document"
+          }
           val change = CommittedTransactionMapper.map(input)
           batcher.append(change).forEach { batch ->
             dispatch(batch, onDispatchResult)
