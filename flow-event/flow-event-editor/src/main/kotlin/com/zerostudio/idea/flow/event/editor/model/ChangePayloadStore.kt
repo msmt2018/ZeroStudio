@@ -15,6 +15,10 @@ public interface ChangePayloadStore {
 public interface ChangePayloadLease : AutoCloseable {
   public val reference: ChangePayloadReference
 
+  /**
+   * Reads at most maxBytes from offset; offset is a UTF-8 byte offset for text payloads and a raw
+   * byte offset for binary/edit-batch payloads. Empty output denotes EOF.
+   */
   public suspend fun readRange(offset: Long, maxBytes: Int): ByteArray
 
   public suspend fun verifyIntegrity(): Boolean
