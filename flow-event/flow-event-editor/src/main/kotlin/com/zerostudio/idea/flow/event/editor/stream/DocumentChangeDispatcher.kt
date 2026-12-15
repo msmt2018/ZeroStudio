@@ -1,6 +1,11 @@
 package com.zerostudio.idea.flow.event.editor.stream
 
+import com.zerostudio.idea.flow.event.contracts.common.DocumentId
+import com.zerostudio.idea.flow.event.editor.identity.DocumentRevision
+import com.zerostudio.idea.flow.event.editor.identity.DocumentSequence
+import com.zerostudio.idea.flow.event.editor.identity.StreamGeneration
 import com.zerostudio.idea.flow.event.editor.journal.DocumentChangeJournal
+import com.zerostudio.idea.flow.event.editor.journal.JournalDurability
 import com.zerostudio.idea.flow.event.editor.journal.JournalAppendRejection
 import com.zerostudio.idea.flow.event.editor.journal.JournalAppendResult
 import com.zerostudio.idea.flow.event.editor.model.DocumentChangeBatch
@@ -18,6 +23,22 @@ public class DocumentChangeDispatcher(
 ) {
   public val streamConfig: DocumentStreamConfig
     get() = stream.config
+
+  public val documentId: DocumentId
+    get() = stream.documentId
+
+  public val streamGeneration: StreamGeneration
+    get() = stream.streamGeneration
+
+  public val lastCommittedRevision: DocumentRevision
+    get() = stream.state.value.lastCommittedRevision
+
+  public val lastCommittedSequence: DocumentSequence
+    get() = stream.state.value.lastCommittedSequence
+
+  /** Null means the caller explicitly configured no journal; VOLATILE is not durable. */
+  public val journalDurability: JournalDurability?
+    get() = journal?.durability
 
   private val dispatchMutex = Mutex()
   private var journalOutOfSync = false
