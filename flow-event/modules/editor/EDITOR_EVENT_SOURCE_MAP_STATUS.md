@@ -493,3 +493,22 @@ These are updates to existing production paths; the Editor protocol tree remains
 - `ChangePayloadStore`/`ChangePayloadLease`: bounded-read and SHA-256 integrity contract exists; resource retention/pinning integration remains open.
 - Remaining production targets: Storage-owned durable adapter, payload quota + pin lifecycle, renderer/LSP/search/save projections, Sora/DocumentProvider/FileWatcher producer integrations.
 - Gate: no Editor test-source planning or implementation until all production source-map entries are implemented or explicitly removed with rationale and reviewed.
+
+
+## Source-map status addendum — D-Journal planned, 2026-12-15
+
+| Area | Status | Notes |
+|---|---|---|
+| Journal SPI | Implemented | Cursor/replay/checkpoint/retention contract exists |
+| In-memory journal | Implemented | Explicit VOLATILE durability; process-local only |
+| Durable record codec | Not implemented | Versioned bounded record format required |
+| Segment/manifest store | Not implemented | Crash-consistent atomic publication required |
+| Recovery scanner | Not implemented | Tail/corruption/schema handling required |
+| Durable journal implementation | Not implemented | Must implement existing SPI, no duplicate API |
+| Payload retention lease | Not implemented | Runtime ownership and release rules required |
+| Runtime durable factory | Not implemented | Must preserve generation high-water mark |
+| Concrete projection snapshot installers | Not implemented | Required for full-replacement and overflow recovery |
+| Renderer/parser/search/save/file consumers | Not implemented | Concrete callers and adapters required |
+| Editor test planning | Blocked | E9 production source-map closure is not complete |
+
+This addendum is planning/status synchronization only; it does not claim that durable storage code has been written or verified.
