@@ -1,6 +1,6 @@
 ## Current implementation status (2026-12-15, PR #644)
 
-The current Editor implementation line is PR [#644](https://github.com/msmt2018/ZeroStudio/pull/644), branch `docs/flow-event-editor-mainline-audit`. PR #639 and #640 are merged. PR #644 reconciled the Editor production Git Tree to 129 Kotlin files and added the authoritative committed-transaction bridge plus Runtime producer lifecycle orchestration. Exact-head production compilation remains unverified; Editor test-source work is gated on closure of all production source-map and consumer integration responsibilities. No test or performance success is implied.
+The current implementation line is PR [#644](https://github.com/msmt2018/ZeroStudio/pull/644), branch `docs/flow-event-editor-mainline-audit`, audited head `8f267e8b7e12bcef2cbb345288957bf3fa9ab61c`. PR #639 and #640 are merged. PR #644 reconciled the Editor production Git Tree to 129 Kotlin files and added the authoritative committed-transaction bridge plus Runtime producer lifecycle orchestration. Flow Event Runtime has 43 production Kotlin files; its startup rollback transaction is wired into `IDEApplication` (SOURCE / INTEGRATION, not Accepted), and health monitoring currently consists only of payload-free on-demand snapshots. Exact-head production compilation remains unverified because the latest Actions set was cancelled/pending. Editor and Runtime test-source expansion remains gated on closure of all production source maps, plans and consumer integration responsibilities. No test or performance success is implied.
 
 ## Backpressure benchmark fixture
 
@@ -29,11 +29,9 @@ task execution, or IPC.
 - `:flow-event:flow-event-android`: AndroidX Lifecycle callback Flow, lifecycle-scoped managed subscriptions, bounded callbackFlow/listener adapters, Main-thread dispatch, Activity/Fragment helpers and Compose lifecycle collection.
 - `:flow-event:flow-event-editor` owns Editor protocol identities, bounded document delta streams, processors, recovery and Journal contracts.
 - `:editor-core:editor-runtime` owns the concrete EditorDocument producer bridge and Runtime lifecycle orchestration; it does not duplicate document storage or EditorSession state.
-- `:flow-event:flow-event-runtime`: domain assembly and hierarchical lifecycle management
-  (subsequent phase).
 - `:flow-event:flow-event-runtime`: Hub/Domain scope ownership, typed domain publication,
-  subscription ownership, and reverse-order resource leases (implementation in progress;
-  shutdown/recovery/monitoring acceptance is incomplete).
+  subscription ownership, reverse-order resource leases, application startup rollback and
+  payload-free on-demand health snapshots. Runtime recovery and monitoring acceptance remain incomplete.
 - `:flow-event:flow-event-benchmark`: isolated JVM JMH microbenchmarks; never a normal application
   runtime dependency.
 - Testing and diagnostics remain separate planned modules and are not application runtime dependencies.
