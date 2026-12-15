@@ -202,7 +202,6 @@ public class InMemoryDocumentChangeJournal(
     revision: DocumentRevision,
     sequence: DocumentSequence,
   ): JournalCursor? = mutex.withLock {
-    if (closed) return@withLock null
     when {
       revision == removedThroughRevision && sequence == removedThroughSequence -> removedThrough
       removedThrough == JournalCursor.Initial &&
