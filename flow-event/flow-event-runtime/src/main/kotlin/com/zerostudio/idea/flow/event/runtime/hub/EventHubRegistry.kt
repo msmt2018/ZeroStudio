@@ -33,9 +33,13 @@ public class EventHubRegistry {
     val (registryState, registeredHubs) = mutex.withLock {
       stateRef.get() to hubs.values.toList()
     }
+    val hubSnapshots = ArrayList<HubHealthSnapshot>(registeredHubs.size)
+    for (hub in registeredHubs) {
+      hubSnapshots += hub.healthSnapshot()
+    }
     return EventHubRegistryHealthSnapshot(
       state = registryState,
-      hubs = registeredHubs.map { it.healthSnapshot() },
+      hubs = hubSnapshots,
     )
   }
 

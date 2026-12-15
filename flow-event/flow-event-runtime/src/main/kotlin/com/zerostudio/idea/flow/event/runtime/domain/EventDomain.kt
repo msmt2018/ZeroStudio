@@ -9,7 +9,6 @@ import com.zerostudio.idea.flow.event.contracts.common.RequestId
 import com.zerostudio.idea.flow.event.core.model.EventEnvelope
 import com.zerostudio.idea.flow.event.core.model.EventMetadata
 import com.zerostudio.idea.flow.event.core.model.ScopeId
-import com.zerostudio.idea.flow.event.core.scope.EventScopeId
 import com.zerostudio.idea.flow.event.core.scope.EventScope
 import com.zerostudio.idea.flow.event.core.scope.EventScopeMatcher
 import com.zerostudio.idea.flow.event.core.scope.EventScopeType
