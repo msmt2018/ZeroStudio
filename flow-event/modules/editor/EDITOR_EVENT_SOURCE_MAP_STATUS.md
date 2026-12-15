@@ -186,6 +186,7 @@ flow-event-editor/src/main/kotlin/com/zerostudio/idea/flow/event/editor/
 | IMPLEMENTED_SOURCE_UNVERIFIED | journal/JournalReplayPage.kt | bounded cursor replay result/page |
 | IMPLEMENTED_SOURCE_UNVERIFIED | journal/JournalCheckpoint.kt | snapshot/journal checkpoint contract |
 | IMPLEMENTED_SOURCE_UNVERIFIED | journal/DocumentChangeJournal.kt | cursor-addressable journal SPI and document-to-journal cursor lookup |
+| IMPLEMENTED_SOURCE_UNVERIFIED | journal/ChangePayloadRetention.kt | immutable payload pin contract and per-transaction unique reference validation |
 | IMPLEMENTED_SOURCE_UNVERIFIED | journal/InMemoryDocumentChangeJournal.kt | bounded volatile journal implementation |
 | IMPLEMENTED_SOURCE_UNVERIFIED | journal/JournalStorageAdapter.kt | crash-consistent durable storage SPI with cursor lookup |
 | IMPLEMENTED_SOURCE_UNVERIFIED | journal/JournalReplayRequest.kt | bounded page replay request |
@@ -213,7 +214,7 @@ flow-event-editor/src/main/kotlin/com/zerostudio/idea/flow/event/editor/
 
 
 
-Implemented production sources (129 files). Every row marked IMPLEMENTED_SOURCE_UNVERIFIED is committed, but has not been compile-verified. Remaining files in the target tree are TARGET. External owners remain EXISTING/INTEGRATION/DEFERRED. A target becomes implemented only when the exact production file is committed and its API has a defined producer/consumer. Interfaces without real callers are not complete. No placeholder/no-op/demo source is accepted. Tests remain outside this map until the production source-map closure gate.
+Implemented production sources (130 files). Every row marked IMPLEMENTED_SOURCE_UNVERIFIED is committed, but has not been compile-verified. Remaining files in the target tree are TARGET. External owners remain EXISTING/INTEGRATION/DEFERRED. A target becomes implemented only when the exact production file is committed and its API has a defined producer/consumer. Interfaces without real callers are not complete. No placeholder/no-op/demo source is accepted. Tests remain outside this map until the production source-map closure gate.
 
 
 Batch-bound refinement: DocumentChangeBatch now enforces aggregate limits of 256 committed transactions, 16,384 edit descriptors, 16,384 changed ranges and 256 KiB inline UTF-8 payload. Per-transaction limits remain independently enforced. These are explicit admission ceilings, not measured optimal capacities; production tuning remains a later benchmark decision.
@@ -358,7 +359,7 @@ The target-tree block above is a planning artifact and must not be used as the e
 
 ### PR #644 exact-head source map status
 
-The PR branch removed the twelve superseded files listed above. The 2026-12-15 post-cleanup checkpoint had 128 Kotlin production files. The current PR head adds `identity/DocumentConsumerId.kt`; the exact current tree therefore contains **129 Kotlin production files**, matching the 129 `IMPLEMENTED_SOURCE_UNVERIFIED` ledger entries. The original 140-file mainline inventory remains as historical baseline evidence; do not count the 12 removed files as current PR-head sources. No Editor test files exist or were added.
+The PR branch removed the twelve superseded files listed above. The 2026-12-15 post-cleanup checkpoint had 128 Kotlin production files. The current PR head adds `identity/DocumentConsumerId.kt` and `journal/ChangePayloadRetention.kt`; the exact current tree therefore contains **130 Kotlin production files**, matching the 130 `IMPLEMENTED_SOURCE_UNVERIFIED` ledger entries. The original 140-file mainline inventory remains as historical baseline evidence; do not count the 12 removed files as current PR-head sources. No Editor test files exist or were added.
 
 
 
@@ -424,13 +425,12 @@ Updated `stream/DocumentChangeStream.kt` and `stream/DocumentConsumerRegistratio
 
 ## Exact PR #644 inventory refresh — 2026-12-15
 
-- Current Editor subtree SHA: `bbac90587e458ec63083d8be8715e3eae9c7f306`.
-- Git Trees API: `truncated=false`.
-- Current Kotlin production files: **129**.
-- Current implementation ledger: **129** rows, including `identity/DocumentConsumerId.kt`.
-- Main baseline remains 140 Kotlin blobs; the 12 superseded paths remain removed. The additional 129th file is a new PR-head-only Editor consumer identity.
+- Previous reconciled subtree: `bbac90587e458ec63083d8be8715e3eae9c7f306` (129 blobs, `truncated=false`).
+- Current exact subtree: `e18f09fc5e4eb218113b5e6ec47c439e7e3a570f` (130 Kotlin blobs, `truncated=false`).
+- Current implementation ledger: **130** rows, including `identity/DocumentConsumerId.kt` and `journal/ChangePayloadRetention.kt`.
+- Main baseline remains 140 Kotlin blobs; the 12 superseded paths remain removed. The two additional PR-head-only files provide Editor consumer identity and journal payload-retention ownership.
 
-All 129 files remain `IMPLEMENTED_SOURCE_UNVERIFIED`; this count is path reconciliation only, not compilation or integration evidence.
+All 130 files remain `IMPLEMENTED_SOURCE_UNVERIFIED`; this count is path reconciliation only, not compilation or integration evidence.
 
 
 
@@ -505,7 +505,7 @@ These are updates to existing production paths; the Editor protocol tree remains
 | Segment/manifest store | Not implemented | Crash-consistent atomic publication required |
 | Recovery scanner | Not implemented | Tail/corruption/schema handling required |
 | Durable journal implementation | Not implemented | Must implement existing SPI, no duplicate API |
-| Payload retention lease | Not implemented | Runtime ownership and release rules required |
+| Payload retention lease | Partially implemented | Editor journal exposes an optional retain/release contract and the volatile journal owns pins across retention; storage-owner implementation remains open |
 | Runtime durable factory | Not implemented | Must preserve generation high-water mark |
 | Concrete projection snapshot installers | Not implemented | Required for full-replacement and overflow recovery |
 | Renderer/parser/search/save/file consumers | Not implemented | Concrete callers and adapters required |
@@ -524,3 +524,12 @@ This addendum is planning/status synchronization only; it does not claim that du
 | Storage-owned payload provider | Not implemented | Must be tied to the actual payload storage owner |
 | Durable journal / recovery scanner | Not implemented | Still blocked on codec, atomic segment publication and recovery semantics |
 | Editor tests | Blocked | No test source or test plan added; E9 remains open |
+
+
+## Exact PR #644 Journal payload-retention source update — 2026-12-15
+
+- Exact PR HEAD: `ed7b1dd29aad0fc657b0aaf2296ceceecce53b34`.
+- Exact Editor subtree: `e18f09fc5e4eb218113b5e6ec47c439e7e3a570f`; Git Trees API `truncated=false`; **130 Kotlin production files**.
+- Added `journal/ChangePayloadRetention.kt`; updated `JournalAppendResult.kt` and `InMemoryDocumentChangeJournal.kt` to optionally acquire immutable payload pins before batch admission, roll back on rejection/cancellation, and release pins on retention eviction or journal close.
+- The in-memory implementation remains `VOLATILE`. No concrete payload-store owner or durable journal backend is claimed.
+- No Editor test source or test plan was added; E9/E10 gates remain unchanged.
