@@ -1215,3 +1215,4 @@ Segmented selection feedback now follows the published checked ActionId transiti
 ### Phase 7 follow-up — Split-pane divider accessibility
 
 The Material3 split-pane divider has been upgraded from pointer-only drag semantics to a focusable adjustable control. It exposes Slider semantics and set-progress for assistive technology, supports axis-specific arrow-key adjustment with RTL-aware horizontal direction, and provides a 48dp interactive target around the thin visual divider. Pointer/keyboard/accessibility changes use the same host-controlled ratio bounds; localized descriptions can be supplied by the host. This is a production renderer refinement, not Phase 7 acceptance; no test source was added.
+The drag path accumulates pointer deltas from a gesture-start ratio, so multiple events before recomposition are preserved without introducing a second published ratio owner.
