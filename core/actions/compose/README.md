@@ -339,3 +339,8 @@ Both invalid UI-focus imports have been removed. The `Modifier.focusGroup()` cal
 `ActionSegmentedControl` is controlled by the resolved ActionTree snapshot. Exactly one visible option must be checked. It does not dispatch when the selected option is activated again; SegmentTick is emitted only after the host publishes a different selected ActionId. The renderer never optimistically changes selection.
 
 `ActionCommandPalette` caps query input at 512 characters, bounds result count, and searches only the immutable resolved snapshot. Arrow navigation, Enter and IME Search use the same keyboard-selected interactable result. Clearing the query resets keyboard selection. Dispatch and result handling remain host-owned.
+
+
+### Split-pane divider interaction
+
+`ActionSplitPane` keeps its divider ratio host-controlled. The divider has a thin visual separator and a 48dp interactive hit region, supports pointer drag, keyboard arrow adjustment and accessibility set-progress, and exposes Slider semantics. Horizontal keyboard direction follows layout direction (LTR/RTL); vertical uses Up/Down. All input paths clamp to the configured minimum pane fraction. Supply localized `dividerContentDescription` and `dividerStateDescription` when using the component in a localized surface.
