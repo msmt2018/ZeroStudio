@@ -1293,3 +1293,18 @@ This preserves the bounded/no-replay stream contract and delegates the missed ra
 - [ ] Reconcile each completion against the production Git Tree and integration map before opening Editor test-source planning.
 
 No production implementation or CI success is implied by this audit entry.
+
+
+## E5 durable storage expansion — planned production map (2026-12-15)
+
+The current Journal SPI plus process-local in-memory implementation does not satisfy crash durability. The next production increment is D-Journal and must implement the following separately-owned source units, not one monolithic adapter:
+
+- `JournalRecordCodec`: versioned, bounded framing for immutable committed change metadata and edit payloads; validates lengths before allocation.
+- `JournalStorageConfig`: validated directory, segment limits, retained-byte budget, checkpoint policy and durability mode.
+- `JournalSegmentStore`: temp-write, flush, atomic segment publication, manifest update, bounded enumeration and deletion.
+- `JournalRecoveryScanner`: reconstruct committed cursor/revision/sequence state, skip only explicitly uncommitted tail, surface corruption and unsupported schema.
+- `DurableDocumentChangeJournal`: implement existing SPI with atomic batch append, cursor lookup, replay limits, checkpoint and retention floor.
+- `JournalPayloadRetention`: lease ownership and release rules for external payload references.
+- `DurableEditorDocumentJournalFactory`: runtime-owned construction and generation metadata coordination.
+
+Do not label the journal DURABLE until record commit and generation metadata survive process death under the selected storage guarantees. No unbounded queue, unlimited retained payload, or silent drop is permitted. Concrete storage adapter and source-map closure are still pending; Editor test source gate remains closed.
