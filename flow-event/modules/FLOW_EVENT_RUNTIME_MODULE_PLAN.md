@@ -481,3 +481,6 @@ New → Starting → Open → Closing → Closed。
 - 新增/删除/重命名源码、测试或 app bridge 时，同一 PR 更新 source map。
 - 文件从 Planned 变成 Existing 只在文件实际合入 main 后进行。
 - 文件 Existing 不等于功能 Accepted；验收状态必须独立记录。
+
+
+> **Status reconciliation (2026-12-15):** R8 Startup rollback coordinator is wired into `IDEApplication` composition root (application-domain → settings bridge → connectivity bridge). The latest exact-head workflow runs for commit `cbf83e323b9c844d3ba149bbf830490773d317b0` were cancelled (49450414441, 49450414466, 49450414429, 49450414558, 49450414543); compile/test acceptance remains unverified. R8 remains implementation-integrated but not Accepted pending review of early bridge termination/readiness, startup failure, parent cancellation, compensation failure and Runtime close failure paths.
