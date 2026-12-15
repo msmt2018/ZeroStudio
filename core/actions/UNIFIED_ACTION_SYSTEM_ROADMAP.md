@@ -1210,3 +1210,8 @@ This production increment does not close Phase 7. Host-owned picker state, dialo
 ## 2026-12-15 — Phase 7 segmented selection and command palette
 
 Segmented selection feedback now follows the published checked ActionId transition rather than the click callback, so failed/rejected dispatches do not produce a false selection haptic. Repeated activation of the selected segment is a no-op. Command palette input is bounded to 512 characters, and IME Search dispatches the keyboard-selected interactable result rather than the first result. The renderer remains snapshot-driven and does not optimistically mutate selection. This increment does not complete Phase 7; test source remains frozen.
+
+
+### Phase 7 follow-up — Split-pane divider accessibility
+
+The Material3 split-pane divider has been upgraded from pointer-only drag semantics to a focusable adjustable control. It exposes Slider semantics and set-progress for assistive technology, supports axis-specific arrow-key adjustment with RTL-aware horizontal direction, and provides a 48dp interactive target around the thin visual divider. Pointer/keyboard/accessibility changes use the same host-controlled ratio bounds; localized descriptions can be supplied by the host. This is a production renderer refinement, not Phase 7 acceptance; no test source was added.
