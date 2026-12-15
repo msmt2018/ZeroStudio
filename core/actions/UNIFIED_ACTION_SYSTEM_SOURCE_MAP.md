@@ -1406,3 +1406,10 @@ This is renderer consistency work, not Phase 7 acceptance. Material3-native inte
 ### DOTS reduced-motion correction
 
 A follow-up readback caught that the first DOTS fallback edit had not been applied even though the track-only LINEAR/CIRCULAR/RING branches were present. The DOTS indeterminate reduced-motion branch now renders every dot at equal neutral opacity (0.5) rather than filling every dot, which could imply completion. Determinate DOTS retain filled/unfilled progress representation. This correction is included in the source and source-map audit; exact HEAD Actions Core validation remains the acceptance gate.
+
+
+## 2026-12-15 — Phase 7 dialog picker and destructive confirmation
+
+- `compose/components/ActionDialogPicker.kt` now exposes correct single-choice and multi-choice accessibility semantics through Foundation selectable/toggleable APIs, including keyboard activation, selected state, stable identity and maximum-selection behavior. Repeated single-choice activation is a no-op. Haptic feedback is emitted only when the selected-ID set changes: SegmentTick for single choice, ToggleOn/ToggleOff for multiple choice.
+- `compose/components/ActionDestructiveConfirmationDialog.kt` uses the shared reduced-motion-aware Action progress renderer for its compact busy indicator and emits one Confirm haptic for a valid explicit confirmation intent before dispatching the host callback. The host remains responsible for the destructive task and terminal result.
+- This does not complete Phase 7 or migrate feature callers. Test source remains frozen until the full source-map/plan gate is satisfied.
