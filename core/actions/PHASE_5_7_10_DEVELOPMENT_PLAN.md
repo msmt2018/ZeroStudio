@@ -73,7 +73,7 @@ Host 负责把平台导航事件映射为 Core NavigationRequest，并把 Entry 
 
 ### 2.1 当前基线与缺口
 
-现有 Compose module 已包含 ActionTheme、Toolbar、Dropdown/Overflow、Navigation Bar/Rail/Drawer/Tabs、Palette、Dialog/BottomSheet、Selection Toolbar、模板、快捷键、Haptic/Motion 等正式源码。当前仍属于持续开发，不代表完整覆盖所有组件与状态矩阵。交互升级以 [INTERACTION_UPGRADE_SOURCE_MAP.md](./INTERACTION_UPGRADE_SOURCE_MAP.md) 为细化入口。
+现有 Compose module 已包含 ActionTheme、Toolbar、Dropdown/Overflow、Navigation Bar/Rail/Drawer/Tabs、Palette、Dialog/BottomSheet、Selection Toolbar、模板、快捷键、Haptic/Motion 等正式源码。当前仍属于持续开发，不代表完整覆盖所有组件与状态矩阵。交互升级以 [INTERACTION_DESIGN_UPGRADE_SOURCE_MAP.md](./INTERACTION_DESIGN_UPGRADE_SOURCE_MAP.md) 为细化入口。
 
 必须补齐的核心缺口：
 - 所有控件状态矩阵与 ActionState/Task State 的统一映射。
@@ -283,7 +283,7 @@ Host 实施必须先形成现有应用导航调用图：列出 NavController/Nav
 
 ### 8.2 Phase 7 — Renderer 完成策略
 
-- 逐个对照 `INTERACTION_DESIGN_SYSTEM.md` 和 `INTERACTION_UPGRADE_SOURCE_MAP.md`，先审计现有实现，再修正 API/语义，不做大规模重写。
+- 逐个对照 `INTERACTION_DESIGN_SYSTEM.md` 和 `INTERACTION_DESIGN_UPGRADE_SOURCE_MAP.md`，先审计现有实现，再修正 API/语义，不做大规模重写。
 - primitive 先于 composite/template；基础组件状态由 host snapshot 派生，模板不得重复实现状态机。
 - 触觉由语义 transition 发出；异步结果由唯一结果观察边界负责。Material 原生 toggle 反馈要先核实，避免双触觉。
 - Focus/Back/IME/Pointer 分别定义输入优先级：编辑器文本输入 > 编辑器快捷键/Action Shortcut > 页面快捷键 > Host Back；仅在现有产品语义支持时应用该顺序。
@@ -425,3 +425,50 @@ The focus handoff now reuses the incoming parent branch's FocusRequester when th
 
 A focused source audit found that `ActionDropdownMenu` assigned the child `FocusRequester` only to ordinary `ActionMenuItem` rows. When the first interactable submenu child used `CHECKBOX_MENU_ITEM`, `RADIO_MENU_ITEM`, or `SWITCH_MENU_ITEM`, the focus target was computed but its requester was not attached, so opening the submenu could fail to move focus to that row. The production renderer now passes the same `focusModifier` into all three specialized menu-item renderers. The existing toggle semantics, state ownership, dispatch callback and selection state are unchanged. This closes a concrete renderer-local focus handoff gap; it does not complete menu keyboard traversal, Escape/Back dismissal arbitration, host focus return or Phase 7 acceptance. No test source was added under the source-map-first gate; exact-head CI evidence is still required.
 
+
+
+## 2026-12-15 — 跨应用场景与异常矩阵补全（Maps/Plans Gate）
+
+本节是生产实现前必须满足的设计约束。Provider 只定义业务动作和 typed Gateway contract；Gateway 在真正拥有资源的模块实现。所有结果都必须映射到统一 Action/Task 结果，不允许将异常吞掉后返回 Success。
+
+### 8.7 跨应用运行场景矩阵
+
+| 场景维度 | 必须覆盖的情况 | 统一处理约束 | 主要阶段/Owner |
+|---|---|---|---|
+| 多工作区 | 多 Project、多 EditorSession、多 Terminal、多个 Window/Host 并存 | Context 必须携带稳定 owner/session identity；任务、注册和状态按 owner 隔离 | Phase 5 Host / Phase 8 Provider |
+| 生命周期 | Activity/Fragment 重建、Compose 重组、窗口 detach、Project close、应用进程恢复 | 重组不创建第二个 Runtime；Host/Entry owner 明确创建/关闭；SavedState 只存可序列化状态，不保存平台对象 | Phase 5 / Phase 10 |
+| 版本竞争 | 文档 revision、ActionTree revision、Provider generation、文件 URI、Git HEAD 在请求后变化 | 执行前重新校验 identity + revision；过期请求返回 Stale/Conflict，不对新资源误执行 | Phase 8 / Phase 10 |
+| 权限变化 | SAF grant 撤销、剪贴板限制、文件只读、Git credential 失效、扩展权限变化 | Gateway 每次操作前检查当前权限；权限拒绝是可判别结果，不能仅依赖 UI 初始状态 | Phase 8 |
+| 外部资源失效 | 文件被外部删除/移动、PTY 退出、Gradle daemon 崩溃、LSP server 重启、Debugger process exit | 返回资源不可用/会话失效；清理订阅和 owner；不得重放不可幂等副作用 | Phase 8 / Phase 10 |
+| 网络与离线 | Git fetch/push、AI 请求、Extension 下载、远端同步 | 支持 timeout/cancel/offline；重试必须显式定义幂等键与重试策略；敏感请求不得隐式重放 | Phase 8 / Phase 10 |
+| 部分成功 | 多文件操作、多个 Git ref、批量任务、并行 Provider action | 结果必须表达成功/失败子项和补偿能力；不得伪装为全成功；破坏性事务定义回滚边界 | Phase 8 / Phase 10 |
+| 并发与重复 | 快速双击、相同 Action 并发、多个 surface dispatch、重复结果回调 | 按 ActionExecutionPolicy/幂等键处理 DROP/JOIN/REPLACE/QUEUE/PARALLEL；终态只发布一次 | Phase 3 / Phase 8 / Phase 10 |
+| Provider 生命周期 | 注册、替换、卸载、重新注册、owner 关闭期间仍有任务 | Provider generation fencing；卸载后拒绝新请求并按策略取消/等待在途任务；释放自身订阅 | Phase 8 / Phase 10 |
+| 用户输入 | 超长文本、无效 UTF-16、空路径、非法参数、超大选择、错误编码 | Core schema + Gateway 资源上限双重校验；错误反馈可定位，不把不可信输入直接传入 Shell/SQL/外部进程 | Phase 8 / Phase 10 |
+| 恢复与导航 | Back、Predictive Back cancel/commit、重复 destination、恢复时 Provider 缺失 | Entry identity 稳定；恢复失败有明确策略；一次性结果不可重复消费；导航事务失败保持原栈或执行补偿 | Phase 5 / Phase 10 |
+| 无障碍与布局 | RTL、字体缩放、高对比、TalkBack、键盘/D-pad、鼠标、窄屏/大屏 | 状态不可仅靠颜色/触觉；焦点顺序稳定；触控目标满足规范；布局收缩不能隐藏唯一可达操作 | Phase 7 / Phase 10 |
+
+### 8.8 Provider 域级功能边界
+
+每个 Provider 在开始迁移前必须提交以下完整契约：
+
+1. Stable ActionId、ActionDefinition、ActionTree 分组、Surface 与 presentation kind。
+2. Context schema：owner/session identity、revision/generation、权限、资源身份；不把 Activity/View/Compose state 放入 Core。
+3. State evaluator：当前可见/启用/忙碌/只读/不可用原因；UI 初始判断不能代替执行时校验。
+4. Typed Gateway request/result：参数边界、输出大小、错误类型、取消传播、timeout、幂等与部分成功语义。
+5. Task policy：owner、并发策略、队列上限、取消点、任务关闭后的终态保留策略。
+6. Lifecycle：注册/卸载/替换、session detach、Project close、Activity recreation 的资源释放顺序。
+7. UI 接线：Host 如何收集 snapshot、如何 dispatch、如何显示 Pending/Progress/Partial/Error/Cancelled、如何从唯一终态观察点反馈。
+8. 旧调用方清单：逐个 caller 的替代入口、资源/依赖影响和可删除条件；禁止兼容桥。
+
+### 8.9 实施顺序修订
+
+- **P0 — Maps/Plans Gate：** 对齐交互地图、Phase 5/7/8/9/10 地图、详细计划、总地图、路线图的路径、状态和验收术语；此 Gate 完成前不新增测试源码。
+- **P1 — Phase 5 Host spine：** 先确认现有 app navigation container；将 Core ScreenNavigator 接入一个真实 Host，补齐 Entry owner、SavedState、Back/predictive Back、result delivery、恢复与错误映射；不创建第二套应用 BackStack。
+- **P2 — Phase 8 Editor vertical slice：** 让真实 EditorSession owner 创建 Runtime、attach Session、构建 ActionTree、挂载 ComposeActionHost/ActionSurfaceHost，并通过实际编辑器页面完成 Copy/Cut/Paste/Select All/Clear/Undo/Redo 的端到端动作链；此切片稳定后再迁移 LSP/FileTree。
+- **P3 — Phase 8 domain migration：** 按 File/Project/Tabs/Sidebar → Terminal/Build → Debugger/Git → Designer/Markdown/AI/Extensions 分批；每个域独立 owner 和 Gateway。
+- **P4 — Phase 7 renderer closure：** 对全部现有组件和模板完成状态/焦点/键鼠/RTL/fontScale/reduced-motion/semantics/窗口验证；缺少真实消费场景才新增组件。
+- **P5 — Phase 9 retirement：** 每个域 caller 为零后，按依赖图删除旧类、旧资源、旧 manifest 与 legacy-only dependencies。
+- **P6 — Phase 10 hardening：** 在稳定生产链路上做压力、并发、生命周期泄漏、恢复、性能与设备矩阵；根据真实基线设阈值。
+
+注：P4 与 P3 可并行做不改变接口的 Renderer 工作，但 Phase 7 验收依赖 Host/Provider 对交互和状态的真实端到端证据。以上顺序不授权提前开展测试源码工作。
