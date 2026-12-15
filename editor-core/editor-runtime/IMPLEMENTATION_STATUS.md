@@ -105,3 +105,11 @@ Added Runtime-owned EditorDocument stream orchestration on PR #644:
 - Registry/dispatcher/source/binding construction from the authoritative committed document cursor.
 
 Status: source committed, exact-head compilation and integration unverified. Durable Journal storage, payload retention, snapshot/resync consumer binding and concrete Editor consumers remain outstanding. Editor test-source gate remains closed.
+
+
+
+
+
+## Runtime teardown hardening — 2026-12-15
+
+`EditorDocumentStreamRuntime.closeAll` now uses stable DocumentId ordering and a non-cancellable cleanup boundary. Per-document teardown failures are reported and do not prevent later documents from being closed. Individual close attempts IMMEDIATE closure after a DRAIN failure and removes the session even if Journal close throws. Compile verification is pending.
