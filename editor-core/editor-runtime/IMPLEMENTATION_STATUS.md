@@ -142,3 +142,6 @@ No Editor test source or test plan was added. Exact-head compile and integration
 The Editor Flow stream now reserves a consumer registration before the Runtime collector attaches. A commit in that window advances the stream head and marks snapshot recovery required rather than silently losing the delta in the no-replay SharedFlow. `DocumentStreamState` distinguishes pending registrations from attached collectors; stale pending cursors may attach only under an explicit gap state. `EditorDocumentConsumerSession.closeAndJoin()` unregisters a reservation if collection was cancelled before start. Stream DRAIN waits for both pending and attached registrations.
 
 This is a production lifecycle correction. No Editor test source or test plan was added; exact-head compile and integration remain unverified.
+
+
+Consumer attach failure handling is also fenced: setup failures release an unattached reservation, and an unexpected normal collector termination while the producer stream is still OPEN is reported through the Runtime failure callback. Expected cancellation and producer shutdown remain non-error teardown paths.
