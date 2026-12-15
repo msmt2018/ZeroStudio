@@ -223,3 +223,6 @@ Contracts 必须保持为 Kotlin/JVM API 模块，仅依赖 Core 中实际需要
 - [FLOW_EVENT_CONTRACTS_SOURCE_MAP.md](./FLOW_EVENT_CONTRACTS_SOURCE_MAP.md) 是当前文件事实的唯一地图。
 - 文件只有在进入 main 后才标记为 Existing。
 - Existing ≠ Integrated ≠ Accepted；源码存在、业务接入、测试通过是三个独立状态。
+
+
+> **Production-first gate reaffirmed (2026-12-15):** Do not add or expand Contracts test source/planning until all Flow Event production source maps and production module plans are complete and reconciled. Existing test files are baseline inventory, not authorization for new test development. Settings and Network remain the only confirmed app-level domain bridge integrations; the remaining domains must not be marked Integrated without concrete producer/consumer evidence.
