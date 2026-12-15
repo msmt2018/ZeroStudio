@@ -19,9 +19,10 @@ public data class DocumentStreamState(
   public val noSubscriberPublishCount: Long = 0L,
   public val journalFailureCount: Long = 0L,
   public val requiresSnapshotForAllConsumers: Boolean = false,
+  public val pendingSubscriberCount: Int = 0,
 ) {
   init {
-    require(activeSubscriberCount >= 0 && laggingSubscriberCount >= 0)
+    require(activeSubscriberCount >= 0 && laggingSubscriberCount >= 0 && pendingSubscriberCount >= 0)
     require(backpressureCount >= 0L && noSubscriberPublishCount >= 0L && journalFailureCount >= 0L)
     require(laggingSubscriberCount <= activeSubscriberCount)
   }
