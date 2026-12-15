@@ -98,7 +98,8 @@ class EditTransaction(
   init {
     require(this.edits.isNotEmpty())
     require(transactionId == null || (transactionId.isNotBlank() && transactionId.length <= 256))
-    require(operationId == null || operationId.isNotBlank())
+    require(operationId == null || (operationId.isNotBlank() && operationId.length <= 256))
+    require(sourceEditorInstanceId == null || (sourceEditorInstanceId.value.isNotBlank() && sourceEditorInstanceId.value.length <= 256))
     for (index in 1 until this.edits.size) {
       val previous = this.edits[index - 1].range
       val current = this.edits[index].range
