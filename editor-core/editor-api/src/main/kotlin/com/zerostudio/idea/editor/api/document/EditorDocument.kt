@@ -82,6 +82,12 @@ class EditTransaction(
   edits: List<TextEdit>,
   val label: String? = null,
   val origin: EditOrigin = EditOrigin.USER,
+  /** Optional caller-stable identity; the document owner generates one when omitted. */
+  val transactionId: String? = null,
+  /** Optional operation correlation supplied by the command/workflow owner. */
+  val operationId: String? = null,
+  /** Optional originating editor instance; null for document-level operations. */
+  val sourceEditorInstanceId: com.zerostudio.idea.editor.api.model.EditorInstanceId? = null,
 ) {
   val edits: List<TextEdit> = Collections.unmodifiableList(
     edits.sortedWith(compareBy<TextEdit> { it.range.start.byteOffset }.thenBy { it.range.end.byteOffset }),
@@ -91,6 +97,8 @@ class EditTransaction(
 
   init {
     require(this.edits.isNotEmpty())
+    require(transactionId == null || (transactionId.isNotBlank() && transactionId.length <= 256))
+    require(operationId == null || operationId.isNotBlank())
     for (index in 1 until this.edits.size) {
       val previous = this.edits[index - 1].range
       val current = this.edits[index].range
@@ -103,18 +111,23 @@ class EditTransaction(
 
   override fun equals(other: Any?): Boolean =
     other is EditTransaction && expectedVersion == other.expectedVersion &&
-      edits == other.edits && label == other.label && origin == other.origin
+      edits == other.edits && label == other.label && origin == other.origin &&
+      transactionId == other.transactionId && operationId == other.operationId &&
+      sourceEditorInstanceId == other.sourceEditorInstanceId
 
   override fun hashCode(): Int {
     var result = expectedVersion.hashCode()
     result = 31 * result + edits.hashCode()
     result = 31 * result + (label?.hashCode() ?: 0)
     result = 31 * result + origin.hashCode()
+    result = 31 * result + (transactionId?.hashCode() ?: 0)
+    result = 31 * result + (operationId?.hashCode() ?: 0)
+    result = 31 * result + (sourceEditorInstanceId?.hashCode() ?: 0)
     return result
   }
 
   override fun toString(): String =
-    "EditTransaction(expectedVersion=$expectedVersion, edits=$edits, label=$label, origin=$origin)"
+    "EditTransaction(expectedVersion=$expectedVersion, edits=$edits, label=$label, origin=$origin, transactionId=$transactionId)"
 }
 
 enum class EditOrigin {
@@ -170,6 +183,16 @@ interface EditorDocument : AutoCloseable {
    * already admitted may finish after close returns.
    */
   fun addChangeListener(listener: DocumentChangeListener): DocumentChangeSubscription
+
+  /**
+   * Registers for authoritative committed transaction records. Unlike [addChangeListener], this
+   * callback preserves base-revision edits, transaction identity, origin and post-commit ranges.
+   * Registration does not replay prior commits; callback ordering follows committed document
+   * version and callbacks run outside the storage mutation lock.
+   */
+  fun addCommittedTransactionListener(
+    listener: CommittedDocumentTransactionListener,
+  ): CommittedDocumentTransactionSubscription
 
   /** Version conflicts and validation failures are values, not implicit exceptions. */
   suspend fun apply(transaction: EditTransaction): EditApplyResult
