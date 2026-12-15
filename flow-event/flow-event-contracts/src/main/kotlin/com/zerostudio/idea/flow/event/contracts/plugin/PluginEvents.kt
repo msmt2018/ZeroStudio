@@ -19,6 +19,11 @@ public enum class PluginTransition {
   INSTALLED, UNINSTALLED, ENABLED, DISABLED, LOADED, UNLOADED, INITIALIZATION_FAILED,
 }
 
+/**
+ * PluginLifecycleChanged is a Plugin-domain contract describing an authoritative cross-module fact.
+ * The owning Plugin producer emits it after the corresponding state transition; consumers
+ * use its stable identifiers/revisions for coordination. plugin, extension, capability, provider and service lifecycle facts; plugin executable objects and capability secrets are excluded.
+ */
 public data class PluginLifecycleChanged(
   public val pluginId: PluginId,
   public val transition: PluginTransition,
@@ -33,6 +38,11 @@ public data class PluginLifecycleChanged(
 
 public enum class ExtensionTransition { REGISTERED, UNREGISTERED, ACTIVATED, DEACTIVATED }
 
+/**
+ * ExtensionLifecycleChanged is a Plugin-domain contract describing an authoritative cross-module fact.
+ * The owning Plugin producer emits it after the corresponding state transition; consumers
+ * use its stable identifiers/revisions for coordination. plugin, extension, capability, provider and service lifecycle facts; plugin executable objects and capability secrets are excluded.
+ */
 public data class ExtensionLifecycleChanged(
   public val pluginId: PluginId,
   public val extensionId: String,
@@ -45,6 +55,11 @@ public data class ExtensionLifecycleChanged(
 
 public enum class CapabilityTransition { REGISTERED, REVOKED, CHANGED }
 
+/**
+ * CapabilityChanged is a Plugin-domain contract describing an authoritative cross-module fact.
+ * The owning Plugin producer emits it after the corresponding state transition; consumers
+ * use its stable identifiers/revisions for coordination. plugin, extension, capability, provider and service lifecycle facts; plugin executable objects and capability secrets are excluded.
+ */
 public data class CapabilityChanged(
   public val pluginId: PluginId,
   public val capabilityId: CapabilityId,
@@ -53,6 +68,11 @@ public data class CapabilityChanged(
 
 public enum class ProviderTransition { REGISTERED, REMOVED, CONNECTED, DISCONNECTED, FAILED }
 
+/**
+ * ProviderLifecycleChanged is a Plugin-domain contract describing an authoritative cross-module fact.
+ * The owning Plugin producer emits it after the corresponding state transition; consumers
+ * use its stable identifiers/revisions for coordination. plugin, extension, capability, provider and service lifecycle facts; plugin executable objects and capability secrets are excluded.
+ */
 public data class ProviderLifecycleChanged(
   public val providerId: ResourceId,
   public val transition: ProviderTransition,
@@ -67,6 +87,11 @@ public data class ProviderLifecycleChanged(
 
 public enum class ServiceTransition { STARTED, STOPPED, RESTARTED, UNAVAILABLE }
 
+/**
+ * ServiceLifecycleChanged is a Plugin-domain contract describing an authoritative cross-module fact.
+ * The owning Plugin producer emits it after the corresponding state transition; consumers
+ * use its stable identifiers/revisions for coordination. plugin, extension, capability, provider and service lifecycle facts; plugin executable objects and capability secrets are excluded.
+ */
 public data class ServiceLifecycleChanged(
   public val serviceId: ResourceId,
   public val transition: ServiceTransition,
