@@ -1,7 +1,7 @@
 # Flow Event Editor — 编辑器增量事件、版本、事务与 Journal 开发计划 / 源码地图
 
 > 规范来源：父计划第 3 节 02 Editor、03 File/Workspace 边缘情况、11 LSP、16 Preview、18 Collaboration；以及第 4–7、10–14 节。
-> 状态（2026-12-15，PR #644 mainline audit）：PR #640 已合并。:flow-event:flow-event-editor main 基线 Git Tree 有 140 个 Kotlin 生产源码文件；PR #644 已清理 12 个无生产调用点的过期/重复源码，当前 PR head 有 129 个生产源码文件，和 129 条实现台账一一对应。完整 tree/blob inventory 见 `modules/editor/EDITOR_PRODUCTION_GIT_TREE_INVENTORY_2026-12-15.md`。editor-api committed transaction callback、PieceTree post-commit publisher、editor-runtime Flow Event source/binding 与 StreamGeneration allocator 已实现；Runtime 已完成 DocumentStreamRegistry 创建/替换/关闭编排；durable Journal/payload retention、snapshot/resync consumer 接线、Sora/DocumentProvider/FileWatcher、renderer/LSP/search/save consumers 尚未形成完整生产闭环。Editor test-source gate 继续关闭；不得规划或新增 Editor 测试源码，直到生产源码地图和本计划全部实现并复核。
+> 状态（2026-12-15，PR #644 mainline audit）：PR #640 已合并。:flow-event:flow-event-editor main 基线 Git Tree 有 140 个 Kotlin 生产源码文件；PR #644 清理 12 个无生产调用点的过期/重复源码后，当前 PR head 有 129 个生产源码文件，与 129 条实现台账一一对应。完整 tree/blob inventory 见 `modules/editor/EDITOR_PRODUCTION_GIT_TREE_INVENTORY_2026-12-15.md`。editor-api committed transaction callback、PieceTree post-commit publisher、editor-runtime producer source/binding、StreamGeneration allocator、DocumentStreamRegistry producer lifecycle，以及通用 consumer registration/replay/snapshot recovery orchestration 已有生产源码。仍未完成 durable Journal/payload retention、具体 renderer/LSP/search/save/file-provider projection adapters、Sora/DocumentProvider/FileWatcher 实际生产者和旧 EventBus 调用点迁移。Editor test-source gate 继续关闭；不得规划或新增 Editor 测试源码，直到生产源码地图和本计划全部实现并复核。
 > Gradle project：`:flow-event:flow-event-editor`；Package：`com.zerostudio.idea.flow.event.editor`。
 > 依赖：Core + Contracts；核心模型优先 Kotlin/JVM。Android/Sora 依赖仅在 adapter 边界，必要时由 Android 集成层承接。
 
@@ -1255,3 +1255,16 @@ The exact PR #644 workflow run **49445241008** (head `97792ceb9fc6e23f63b9d24907
 ## Editor snapshot provider integration — 2026-12-15 (PR #644)
 
 The Android-independent `editor-runtime` now exposes a concrete `DocumentSnapshotProvider` on each `EditorDocumentStreamSession`. It acquires the authoritative `EditorDocument.snapshot()` lease, maps the snapshot version to both `DocumentRevision` and `DocumentSequence` using the same V→(revision V, sequence V) invariant as `EditorDocumentCommittedTransactionSource`, and rejects requests for another document, another stream generation, or a snapshot older than the requested recovery floor. The lease adapts bounded UTF-8 byte-range reads without joining the document into a String; it owns and closes only the immutable snapshot. The provider is retired when its producer session stops, preventing later acquisitions against a replaced generation. Projection-specific atomic installation and cursor rebase remain consumer-owned and are not fabricated here. Durable Journal storage remains deferred pending a real shared Storage transaction owner; PieceTree snapshots are immutable in-memory document roots, not a crash-consistent journal.
+
+
+## Runtime consumer lifecycle integration — 2026-12-15 (PR #644)
+
+The generic consumer owner is implemented in `:editor-core:editor-runtime`, outside the 129-file protocol tree:
+
+- `EditorDocumentConsumerRuntime`: registers a consumer only when its installed projection cursor exactly matches the current stream head; owns consumer lookup and deterministic teardown.
+- `EditorDocumentConsumerSession`: exposes the processor, registration, collection Job and Journal durability classification.
+- `EditorDocumentConsumerRecovery`: bounded journal replay followed by snapshot recovery. It gates snapshot installation against the live committed stream head, rejects a stale acquired snapshot and retries acquisition within configured limits.
+- `EditorDocumentConsumerRuntimeConfig`: explicit bounds for replay page entries/bytes, replay rounds, snapshot attempts and timeout.
+- `EditorDocumentStreamSession.journal` is internal to the Runtime module; the producer runtime remains the sole Journal close owner.
+
+This is generic recovery orchestration, not a concrete renderer/parser/search adapter. The projection owner must still provide an atomic `DocumentChangeApplier` and `DocumentSnapshotInstaller`. Journal durability/payload retention, real consumer adapters, file-provider/watch integration and legacy EventBus migration remain incomplete. No Editor tests or test plans were added; exact-head compilation is unverified.
