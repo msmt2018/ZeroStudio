@@ -1268,3 +1268,16 @@ The generic consumer owner is implemented in `:editor-core:editor-runtime`, outs
 - `EditorDocumentStreamSession.journal` is internal to the Runtime module; the producer runtime remains the sole Journal close owner.
 
 This is generic recovery orchestration, not a concrete renderer/parser/search adapter. The projection owner must still provide an atomic `DocumentChangeApplier` and `DocumentSnapshotInstaller`. Journal durability/payload retention, real consumer adapters, file-provider/watch integration and legacy EventBus migration remain incomplete. No Editor tests or test plans were added; exact-head compilation is unverified.
+
+
+## E3/E4 — consumer registration handoff fencing (2026-12-15)
+
+The existing stream registration implementation now reserves consumers before Flow collection begins. This addresses the race where a document commit could occur after the caller sampled the stream head but before SharedFlow `onSubscription` attached the collector.
+
+- Pending registrations are represented separately in `DocumentStreamState.pendingSubscriberCount`.
+- A commit during the pending window advances the stream head and sets an explicit snapshot-required state; it is not emitted as if a collector had received it.
+- The reserved collector may attach with a stale cursor only when the stream has recorded that gap.
+- Consumer session teardown unregisters reservations cancelled before collector start.
+- Stream DRAIN accounts for both pending and attached consumers.
+
+This preserves the bounded/no-replay stream contract and delegates the missed range to the already wired Journal/snapshot recovery owner. It does not complete durable Journal storage or concrete projection adapters. No Editor test source or test plan was added.
