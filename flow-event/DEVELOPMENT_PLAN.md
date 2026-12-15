@@ -1173,3 +1173,19 @@ Editor Android integration increment: added bounded callback-to-Flow source for 
 
 
 > **Full-replacement consumer safety（2026-12-15，PR #644）**：`DocumentChangeProcessor` 现在在连续 revision/sequence 路径中也强制识别 `isFullReplacement`，记录最小恢复游标并进入 GAP_DETECTED，返回 `PROJECTION_REQUIRES_SNAPSHOT`；不会把空 edits 当作成功 no-op，也不会提前推进 consumer cursor。snapshot provider/install/cursor rebase 仍由 runtime/consumer owner 接线。
+
+
+
+## Runtime producer lifecycle orchestration — 2026-12-15 (PR #644)
+
+Added the concrete Editor Runtime owner in `:editor-core:editor-runtime`:
+
+`EditorDocument → EditorDocumentCommittedTransactionSource → DocumentChangeStream → DocumentChangeDispatcher → EditorEventAdapter → DocumentStreamRegistry`.
+
+Production files:
+- `EditorDocumentJournalFactory.kt`: dependency-injection boundary for a per-generation Journal; null explicitly means no Journal.
+- `EditorDocumentStreamRuntimeConfig.kt`: bounded callback admission and per-stream resource limits.
+- `EditorDocumentStreamSession.kt`: session-level producer and Journal teardown.
+- `EditorDocumentStreamRuntime.kt`: serialized open/replace/close/closeAll, monotonic generation allocation, initial cursor seeding, stream registry ownership and adapter lifecycle.
+
+The Runtime does not fabricate durable storage. `InMemoryDocumentChangeJournal` remains VOLATILE; crash-consistent Journal storage and external payload retention remain open. Snapshot provider/installer wiring and real renderer/parser/LSP/search/save/file-provider consumers remain open. No Editor test sources or test plans were added. The new files are committed but not compile-verified.
