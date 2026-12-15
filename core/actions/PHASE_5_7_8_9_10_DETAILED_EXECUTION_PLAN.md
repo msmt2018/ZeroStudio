@@ -173,3 +173,10 @@ Registry 100/500/1k/5k Actions; Provider 1/10/50/100; Tree 1/3/5 levels, 100/1k 
 - Current-source map and roadmap synchronized.
 - Exact commit and CI runs recorded, outcomes distinguished (compiled vs tests executed vs device validation).
 - All outstanding gaps explicitly retained; no premature phase acceptance.
+
+
+## 场景覆盖补充（生产计划/源码地图）
+- [Phase 5/7/8/9/10 全场景覆盖与完成计划](./PHASE_5_7_8_9_10_SCENARIO_COVERAGE_AND_COMPLETION_PLAN.md)
+- [Phase 5/7/8/9/10 场景驱动源码责任补充地图](./PHASE_5_7_8_9_10_SCENARIO_DRIVEN_SOURCE_RESPONSIBILITY_MAP.md)
+
+以上文件补充多项目/多窗口、生命周期恢复、异步竞争、输入与无障碍、失败/权限/partial、容量与安全等场景责任。它们不改变阶段状态；测试源码地图/源码开发仍须等生产开发计划和地图 Gate 完成。
