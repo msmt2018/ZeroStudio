@@ -1170,3 +1170,6 @@ Editor Android integration increment: added bounded callback-to-Flow source for 
 
 
 > **Editor StreamGeneration owner primitive（2026-12-15，PR #644）**：editor-runtime 新增 `DocumentStreamGenerationAllocator`，使用全局单调 AtomicLong 分配器避免为每个历史打开文档永久保留计数器；替换时必须传入当前 stream generation，保证新值严格递增。默认仅保证进程内单调；durable Journal 落地后，启动时必须从持久化元数据恢复 high-water mark。该类不代替 stream registry，也不宣称已完成创建/替换编排。
+
+
+> **Full-replacement consumer safety（2026-12-15，PR #644）**：`DocumentChangeProcessor` 现在在连续 revision/sequence 路径中也强制识别 `isFullReplacement`，记录最小恢复游标并进入 GAP_DETECTED，返回 `PROJECTION_REQUIRES_SNAPSHOT`；不会把空 edits 当作成功 no-op，也不会提前推进 consumer cursor。snapshot provider/install/cursor rebase 仍由 runtime/consumer owner 接线。
