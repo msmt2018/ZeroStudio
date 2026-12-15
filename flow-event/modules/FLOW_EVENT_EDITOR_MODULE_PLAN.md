@@ -1,7 +1,7 @@
 # Flow Event Editor — 编辑器增量事件、版本、事务与 Journal 开发计划 / 源码地图
 
 > 规范来源：父计划第 3 节 02 Editor、03 File/Workspace 边缘情况、11 LSP、16 Preview、18 Collaboration；以及第 4–7、10–14 节。
-> 状态（2026-12-15）：P1 生产协议基础实现中。Gradle 模块此前只有 build.gradle.kts；本轮新增 15 个生产 Kotlin 文件，测试源码仍按总体计划延后。Snapshot/Resync、持久化 Journal、真实 Document/Sora/FileWatcher adapter 与完整业务事件接线尚未完成。
+> 状态（2026-12-15，PR #644 mainline audit）：PR #640 已合并。:flow-event:flow-event-editor 当前 main Git Tree 有 140 个 Kotlin 生产源码文件；原源码地图 128 条实现台账已覆盖其中 128 个路径，另 12 个实际存在路径需完成重复 API、坐标空间及状态所有权审查。完整 tree/blob inventory 见 `modules/editor/EDITOR_PRODUCTION_GIT_TREE_INVENTORY_2026-12-15.md`。真实 editor-api transaction producer、Runtime owner lifecycle、Sora/DocumentProvider/FileWatcher、durable Journal storage、renderer/LSP consumers 尚未形成完整生产闭环。Editor test-source gate 继续关闭；不得规划或新增 Editor 测试源码，直到生产源码地图和本计划全部实现并复核。
 > Gradle project：`:flow-event:flow-event-editor`；Package：`com.zerostudio.idea.flow.event.editor`。
 > 依赖：Core + Contracts；核心模型优先 Kotlin/JVM。Android/Sora 依赖仅在 adapter 边界，必要时由 Android 集成层承接。
 
@@ -1106,3 +1106,55 @@ Detailed Android source map: `modules/editor/EDITOR_ANDROID_INTEGRATION_SOURCE_M
 PR #640 (`feat/flow-event-editor-foundation`) merged at `b167544a4b1ad455c397de64dcc17a0f67358f3f`. Its 15-file Editor production tranche and associated build repairs are now mainline. The prior header stating that Editor has only 15 newly added files and that the module previously lacked `src/main` is retained as a historical snapshot, not a current tree inventory.
 
 Current audit base: main HEAD `d40762ae98356eecf7f81cf79d2f54a6780157fb`. Next production increment must reconcile the complete actual source tree against this plan and `EDITOR_EVENT_SOURCE_MAP_STATUS.md`, correct duplicate/stale target entries, and then close outstanding production responsibilities. No Editor tests are to be planned or authored until the source map and production plan are fully reconciled and implemented. CI status is not implied by merge.
+
+
+## 28. Mainline Git Tree reconciliation — 2026-12-15
+
+### 28.1 Exact inventory
+
+- Main/base commit: `d40762ae98356eecf7f81cf79d2f54a6780157fb`.
+- Editor Kotlin subtree SHA: `051479ed5a98e23a811332370ab1d11595ed7c70`.
+- Git Trees API returned `truncated=false`; exact source blob count: **140**.
+- Existing implementation ledger: **128** entries; every ledger path exists in the tree.
+- Additional tree paths not represented in the 128-row ledger: **12**. These are not automatically accepted as canonical new features.
+
+### 28.2 Twelve paths requiring explicit disposition
+
+| Path | Initial audit finding | Required disposition |
+|---|---|---|
+| `api/DocumentEventPublisher.kt` | Document-specific Core publisher overlaps generic Editor publisher API | Inspect callers; select one canonical public publishing surface |
+| `api/DocumentEventSubscriber.kt` | Document-specific subscriber overlaps generic Editor subscriber API | Inspect callers; remove or justify duplicate surface |
+| `change/DocumentChangeBatch.kt` | Same class name as bounded `model/DocumentChangeBatch.kt`; legacy batch semantics differ | Migrate callers to canonical bounded transaction-preserving batch, then retire duplicate |
+| `change/DocumentChangeProcessor.kt` | Same class name as `processor/DocumentChangeProcessor.kt`; older cursor/applier implementation | Keep one continuity/recovery-aware processor |
+| `change/DocumentChangeSequencer.kt` | Separate atomic sequence allocator | Verify whether producer path needs it or stream generation/sequence owner supersedes it |
+| `change/DocumentVersionValidator.kt` | Overlaps processor continuity/revision gate | Consolidate validation contract; avoid two acceptance authorities |
+| `journal/JournalModels.kt` | Re-declares JournalCursor, JournalEntry and JournalRetentionPolicy already represented by dedicated files | Consolidate into dedicated canonical models |
+| `model/DocumentTransaction.kt` | Competes with editor-api EditTransaction and committed-input boundary | Keep editor-api authoritative; map to protocol input without a second transaction owner |
+| `model/DocumentVersion.kt` | Re-declares DocumentRevision and DocumentSequence from identity package | Retain one canonical identity definition |
+| `model/TextEdit.kt` | Defines UTF-16 Int TextRange while editor-api canonical document ranges are UTF-8 byte offsets backed by Long | Do not pass through as canonical offsets; remove or explicitly isolate as a conversion-only type |
+| `state/EditorInstanceState.kt` | Duplicates view-state fields owned by editor-api EditorSession | Do not create a second authoritative state model |
+| `state/EditorStateStore.kt` | Creates a second StateFlow store contrary to the single EditorSession state-owner rule | Replace with read-only EditorSession projection or retire after caller migration |
+
+These are initial source-level findings, not deletion authorization. Before removing any file, inspect all references and migrate callers atomically. No new production implementation may depend on a duplicate candidate until its disposition is recorded.
+
+### 28.3 Canonical ownership decisions
+
+1. `:editor-core:editor-api` remains the authority for document mutation, UTF-8 byte offsets, EditTransaction, committed result, snapshots and EditorSession state.
+2. `:flow-event:flow-event-editor` owns protocol identities, committed event records, bounded streams, continuity checks, recovery coordination and journal contracts; it does not own document storage or a second editor state store.
+3. The canonical batch/processor/revision types are the ones consumed by the current stream, dispatcher, journal and recovery path. The same-named `change/*` implementations must be treated as legacy candidates until references are migrated.
+4. The exact source inventory records presence only. No path is marked compile-verified, integration-complete or test-verified by this audit.
+
+### 28.4 Required next production work
+
+- Finish call-site and dependency tracing for all 12 additional files.
+- Reconcile the target tree block and ledger so each real path occurs once and absent runtime owner classes are represented as integration responsibilities, not fictitious module files.
+- Complete actual transaction producer wiring from editor-api commit results.
+- Complete Runtime-owned Document/EditorInstance scope and subscription teardown.
+- Complete durable Journal storage and payload retention.
+- Complete Sora/DocumentProvider/FileWatcher reconciliation and save conflict wiring.
+- Complete renderer visible-range consumption and parser/LSP cancellation propagation.
+- Update the overall plan, this module plan, source map and README after each production batch.
+
+### 28.5 Test-source gate
+
+Editor test-source planning and implementation remain prohibited until all production paths have an explicit canonical/legacy/external disposition, all production responsibilities above are implemented, and the plan/source map are reviewed against the exact Git Tree. Build workflow repairs may continue independently when needed; they do not open the Editor test-source gate.
