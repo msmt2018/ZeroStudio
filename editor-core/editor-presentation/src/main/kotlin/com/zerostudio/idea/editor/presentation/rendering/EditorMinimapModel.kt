@@ -1,5 +1,6 @@
 package com.zerostudio.idea.editor.presentation.rendering
 
+import com.zerostudio.idea.editor.api.model.DocumentId
 import com.zerostudio.idea.editor.api.model.DocumentVersion
 import java.util.Collections
 
@@ -13,6 +14,8 @@ class EditorMinimapModel(
   val documentVersion: DocumentVersion,
   val totalLogicalLines: Long,
   samples: List<EditorMinimapSample>,
+  /** Optional for source compatibility; production producers should always bind document identity. */
+  val documentId: DocumentId? = null,
 ) {
   val samples: List<EditorMinimapSample> = Collections.unmodifiableList(
     samples.sortedBy(EditorMinimapSample::firstLogicalLine),

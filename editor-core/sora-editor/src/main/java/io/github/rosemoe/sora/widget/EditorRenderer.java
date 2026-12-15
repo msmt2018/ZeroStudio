@@ -55,7 +55,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
 
-import io.github.rosemoe.sora.R;
+import com.zerostudio.idea.editorcore.sora.R;
 import io.github.rosemoe.sora.annotations.UnsupportedUserUsage;
 import io.github.rosemoe.sora.graphics.BubbleHelper;
 import io.github.rosemoe.sora.graphics.BufferedDrawPoints;

@@ -4,6 +4,7 @@ import com.zerostudio.idea.editor.api.model.DocumentId
 import com.zerostudio.idea.editor.api.model.DocumentVersion
 import com.zerostudio.idea.editor.api.model.TextRange
 import com.zerostudio.idea.flow.event.core.api.Event
+import java.util.Collections
 
 /**
  * Immutable editor-domain facts published after their owning state transition has committed.
@@ -21,16 +22,23 @@ sealed interface EditorDomainEvent : Event {
   val documentVersion: DocumentVersion?
 
   /** Published only after the authoritative document transaction has committed. */
-  data class DocumentChanged(
+  class DocumentChanged(
     override val documentId: DocumentId,
     override val documentVersion: DocumentVersion,
-    val changedRanges: List<TextRange>,
+    changedRanges: List<TextRange>,
     val isFullReplacement: Boolean = false,
   ) : EditorDomainEvent {
+    val changedRanges: List<TextRange> = Collections.unmodifiableList(
+      changedRanges.sortedBy { it.start.byteOffset },
+    )
+
     init {
-      require(changedRanges.isNotEmpty() || isFullReplacement) {
+      require(this.changedRanges.isNotEmpty() || isFullReplacement) {
         "A document change must contain ranges or identify a full replacement"
       }
+      require(this.changedRanges.zipWithNext().all { (left, right) ->
+        left.end.byteOffset <= right.start.byteOffset
+      }) { "Changed ranges must be ordered and non-overlapping" }
     }
   }
 

@@ -16,6 +16,9 @@
 | [Material 3 组件目录与模板库](./MATERIAL3_COMPONENT_CATALOG_AND_TEMPLATES.md) | 官方 Material 3 控件族、Action 组件、菜单/工具视图模板、样例画廊和版本治理 |
 | [Material 3 常用控件组合与 Action 表现边界](./ANDROID_WIDGET_EXTENSION_AND_ACTION_SURFACES.md) | 常用 Material 3 控件组合、显式注册方式、Renderer/Host 边界与当前不实施的自动发现方案 |
 | [现状源码评审](./CORE_ACTIONS_REVIEW.md) | 当前 main 分支旧实现的静态评审与风险记录 |
+| [交互设计系统](./INTERACTION_DESIGN_SYSTEM.md) | Core Actions 生产级 UI/UX、触觉、动效、无障碍和输入规范 |
+| [交互设计升级源码地图](./INTERACTION_DESIGN_UPGRADE_SOURCE_MAP.md) | 现有 Compose 控件逐文件升级范围、计划新增交互基础设施及顺序 |
+| [Phase 5/7/8/9/10 开发计划与源码地图](./PHASE_5_7_8_9_10_IMPLEMENTATION_PLAN_AND_SOURCE_MAP.md) | Navigation Host、Compose Renderer、Feature Provider、Legacy Retirement 与 Hardening 的完整计划和文件地图 |
 
 ## 目标与边界
 

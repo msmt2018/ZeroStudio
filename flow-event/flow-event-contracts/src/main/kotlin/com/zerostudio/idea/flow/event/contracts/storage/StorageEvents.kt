@@ -1,0 +1,70 @@
+package com.zerostudio.idea.flow.event.contracts.storage
+
+import com.zerostudio.idea.flow.event.contracts.common.FailureCode
+import com.zerostudio.idea.flow.event.contracts.common.ConflictId
+import com.zerostudio.idea.flow.event.contracts.common.OperationId
+import com.zerostudio.idea.flow.event.contracts.common.ResourceId
+import com.zerostudio.idea.flow.event.core.api.Event
+import com.zerostudio.idea.flow.event.core.api.EventTopic
+import com.zerostudio.idea.flow.event.core.model.EventVersion
+
+/** Storage facts report outcomes and references, never transaction contents or database handles. */
+public sealed interface StorageEvent : Event
+
+public object StorageTopics {
+  public val events: EventTopic<StorageEvent> =
+    EventTopic.of<StorageEvent>("zerostudio.storage.events")
+}
+
+public enum class StorageAvailability { AVAILABLE, UNAVAILABLE, FULL, PERMISSION_CHANGED }
+
+public data class StorageStateChanged(
+  public val storageId: ResourceId,
+  public val availability: StorageAvailability,
+  public val capacityBytes: Long? = null,
+  public val usedBytes: Long? = null,
+) : StorageEvent {
+  init {
+    require(capacityBytes == null || capacityBytes >= 0L) { "capacityBytes must be non-negative" }
+    require(usedBytes == null || usedBytes >= 0L) { "usedBytes must be non-negative" }
+    require(capacityBytes == null || usedBytes == null || usedBytes <= capacityBytes) {
+      "usedBytes cannot exceed capacityBytes"
+    }
+  }
+}
+
+public enum class StorageOperationKind {
+  TRANSACTION, PERSISTENCE_SAVE, MIGRATION, SNAPSHOT_CREATE, SNAPSHOT_RESTORE, SYNC,
+}
+
+public enum class StorageOperationStatus { STARTED, COMPLETED, FAILED, CONFLICT, EXPIRED }
+
+public data class StorageOperationChanged(
+  public val operationId: OperationId,
+  public val kind: StorageOperationKind,
+  public val status: StorageOperationStatus,
+  public val failureCode: FailureCode? = null,
+  public val conflictId: ConflictId? = null,
+) : StorageEvent {
+  init {
+    require(status == StorageOperationStatus.FAILED == (failureCode != null)) {
+      "A failure code is required only for failed storage operations"
+    }
+    require(status == StorageOperationStatus.CONFLICT == (conflictId != null)) {
+      "conflictId is required only for storage conflicts"
+    }
+  }
+}
+
+public enum class CacheTransition { HIT, MISS, INVALIDATED, CLEARED }
+
+public data class CacheChanged(
+  public val cacheId: ResourceId,
+  public val transition: CacheTransition,
+  public val revision: EventVersion,
+) : StorageEvent
+
+public data class SnapshotRestored(
+  public val snapshotId: ResourceId,
+  public val revision: EventVersion,
+) : StorageEvent

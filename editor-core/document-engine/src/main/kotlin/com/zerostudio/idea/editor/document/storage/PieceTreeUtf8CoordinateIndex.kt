@@ -1,5 +1,7 @@
 package com.zerostudio.idea.editor.document.storage
 
+import x.github.module.piecetable.PieceTreeSnapshot
+
 /**
  * Column unit for the Piece Tree coordinate index.
  *
@@ -54,7 +56,31 @@ class PieceTreeUtf8CoordinateIndex internal constructor(
     require(lineCount > 0)
     require(checkpoints.isNotEmpty() && checkpoints.first() == Checkpoint(0, 0L))
     require(byteLength >= 0L)
+    require((owner == null) != (snapshot == null)) {
+      "A coordinate index must be bound to exactly one live owner or immutable snapshot"
+    }
     require(snapshot == null || snapshot.versionId == version)
+    require(snapshot == null || snapshot.lineCount == lineCount)
+  }
+
+  /**
+   * Rebinds the sparse index to the immutable snapshot captured with this exact version.
+   *
+   * The returned index no longer consults the mutable owner and remains valid after later edits,
+   * compaction, EOL changes, or owner close.
+   */
+  internal fun forSnapshot(snapshot: PieceTreeSnapshot): PieceTreeUtf8CoordinateIndex {
+    require(snapshot.versionId == version) { "Snapshot and coordinate index versions differ" }
+    require(snapshot.lineCount == lineCount) { "Snapshot and coordinate index line counts differ" }
+    return PieceTreeUtf8CoordinateIndex(
+      owner = null,
+      version = version,
+      lineCount = lineCount,
+      eol = eol,
+      checkpoints = checkpoints,
+      byteLength = byteLength,
+      snapshot = snapshot,
+    )
   }
 
   /**
@@ -66,16 +92,20 @@ class PieceTreeUtf8CoordinateIndex internal constructor(
    */
   fun utf16OffsetAt(line: Long, columnUtf16: Long): Int = withStableRead {
     require(line in 0 until lineCount.toLong()) { "Line is outside the document" }
-    require(columnUtf16 <= Int.MAX_VALUE.toLong()) { "UTF-16 column exceeds storage range" }
+    require(columnUtf16 in 0..Int.MAX_VALUE.toLong()) { "UTF-16 column exceeds storage range" }
     val target = line.toInt()
     val checkpoint = checkpointForLine(target)
     var current = checkpoint.line
     var absolute = checkpoint.utf16Offset
+    var lineStartUtf16 = checkpoint.utf16Offset
     while (current < target) {
-      absolute = Math.addExact(absolute, lineContent(current + 1).length.toLong() + eol.length)
+      val content = lineContent(current + 1, lineStartUtf16)
+      val advance = Math.addExact(content.length.toLong(), eol.length.toLong())
+      absolute = Math.addExact(absolute, advance)
+      lineStartUtf16 = Math.addExact(lineStartUtf16, advance)
       current++
     }
-    val content = lineContent(target + 1)
+    val content = lineContent(target + 1, lineStartUtf16)
     val column = columnUtf16.toInt()
     require(column <= content.length) { "UTF-16 column exceeds line length" }
     if (column > 0 && column < content.length) {
@@ -96,19 +126,22 @@ class PieceTreeUtf8CoordinateIndex internal constructor(
     encoding: PieceTreeCoordinateEncoding,
   ): Long = withStableRead {
     require(line in 0 until lineCount.toLong()) { "Line is outside the document" }
+    require(column >= 0L) { "Column must be non-negative" }
     val targetLine = line.toInt()
     val checkpoint = checkpointForLine(targetLine)
     var currentLine = checkpoint.line
     var lineStartByte = checkpoint.byteOffset
+    var lineStartUtf16 = checkpoint.utf16Offset
 
     while (currentLine < targetLine) {
-      val text = lineContent(currentLine + 1)
+      val text = lineContent(currentLine + 1, lineStartUtf16)
       lineStartByte = Math.addExact(lineStartByte, utf8Length(text))
       lineStartByte = Math.addExact(lineStartByte, eolByteLength)
+      lineStartUtf16 = Math.addExact(lineStartUtf16, text.length.toLong() + eol.length)
       currentLine++
     }
 
-    val text = lineContent(targetLine + 1)
+    val text = lineContent(targetLine + 1, lineStartUtf16)
     Math.addExact(lineStartByte, columnToUtf8Byte(text, column, encoding))
   }
 
@@ -126,9 +159,10 @@ class PieceTreeUtf8CoordinateIndex internal constructor(
     val checkpoint = checkpointForByteOffset(byteOffset)
     var currentLine = checkpoint.line
     var lineStartByte = checkpoint.byteOffset
+    var lineStartUtf16 = checkpoint.utf16Offset
 
     while (currentLine < lineCount) {
-      val text = lineContent(currentLine + 1)
+      val text = lineContent(currentLine + 1, lineStartUtf16)
       val lineEndByte = Math.addExact(lineStartByte, utf8Length(text))
       if (byteOffset <= lineEndByte) {
         val byteColumn = byteOffset - lineStartByte
@@ -145,6 +179,7 @@ class PieceTreeUtf8CoordinateIndex internal constructor(
         "Byte offset splits a line terminator"
       }
       lineStartByte = nextLineStart
+      lineStartUtf16 = Math.addExact(lineStartUtf16, text.length.toLong() + eol.length)
       currentLine++
       if (byteOffset == lineStartByte) {
         return@withStableRead PieceTreeTextCoordinate(
@@ -179,6 +214,47 @@ class PieceTreeUtf8CoordinateIndex internal constructor(
   }
 
   private val eolByteLength: Long = utf8Length(eol)
+
+  /**
+   * Reads one line from the immutable snapshot using the caller's already-resolved UTF-16 line
+   * start. This avoids rescanning all preceding lines for every sparse-index step.
+   */
+  private fun lineContent(lineNumber: Int, lineStartUtf16Offset: Long): String {
+    val stableSnapshot = snapshot
+    if (stableSnapshot == null) {
+      return checkNotNull(owner) { "Live coordinate index has no owner" }.lineContent(lineNumber)
+    }
+
+    require(lineStartUtf16Offset in 0..stableSnapshot.length.toLong()) {
+      "Snapshot line start is outside the captured document"
+    }
+    val start = Math.toIntExact(lineStartUtf16Offset)
+    var end = start
+    while (end < stableSnapshot.length && !matchesEolAt(stableSnapshot, end)) {
+      end++
+    }
+    return stableSnapshot.substring(start, end)
+  }
+
+  private fun matchesEolAt(snapshot: PieceTreeSnapshot, offset: Int): Boolean {
+    if (offset + eol.length > snapshot.length) return false
+    for (index in eol.indices) {
+      if (snapshot[offset + index] != eol[index]) return false
+    }
+    return true
+  }
+
+  private fun <T> withStableRead(action: () -> T): T {
+    val stableSnapshot = snapshot
+    if (stableSnapshot != null) {
+      check(stableSnapshot.versionId == version) {
+        "Snapshot coordinate index version changed unexpectedly"
+      }
+      return action()
+    }
+    return checkNotNull(owner) { "Live coordinate index has no owner" }
+      .withVersionedRead(version, action)
+  }
 
   private fun columnToUtf8Byte(
     text: String,

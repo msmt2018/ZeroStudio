@@ -1,5 +1,6 @@
 package com.zerostudio.idea.editorcore.actions
 
+import android.content.Context
 import com.zerostudio.idea.actions.core.execution.ActionExecutionDispatchers
 import com.zerostudio.idea.actions.core.feature.editor.EditorHistoryActionProvider
 import com.zerostudio.idea.actions.core.feature.editor.EditorSelectionActionProvider
@@ -12,7 +13,6 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.CoroutineDispatcher
 
 /**
  * Production composition root for actions attached to live EditorSession instances.
@@ -27,6 +27,7 @@ import kotlinx.coroutines.CoroutineDispatcher
  * and then closes ActionRuntime.
  */
 class EditorActionRuntime(
+  context: Context,
   dispatchers: ActionExecutionDispatchers,
   clipboard: EditorClipboardPort,
   private val taskDispatcher: CoroutineDispatcher = dispatchers.main,
@@ -34,6 +35,7 @@ class EditorActionRuntime(
   private val closed = AtomicBoolean(false)
   private val lifecycleLock = Any()
   private val runtimeJob = SupervisorJob()
+  private val applicationContext = context.applicationContext ?: context
   private val sessions = ConcurrentHashMap<String, EditorActionSessionHandle>()
 
   val actions: ActionRuntime = ActionRuntime(dispatchers)
@@ -81,16 +83,20 @@ class EditorActionRuntime(
     check(!closed.get()) { "EditorActionRuntime is closed" }
     require(sessionId.isNotBlank()) { "Editor session ID cannot be blank" }
 
+    val contextId = "editor-session:${UUID.randomUUID()}"
     val handle = EditorActionSessionHandle(
       sessionId = sessionId,
-      contextId = "editor-session:${UUID.randomUUID()}",
+      contextId = contextId,
       session = session,
       contextFactory = EditorActionContextFactory(),
       projectId = projectId,
       windowId = windowId,
       parentJob = runtimeJob,
       taskDispatcher = taskDispatcher,
-      onClose = { closing -> sessions.remove(sessionId, closing) },
+      onClose = { closing ->
+        sessions.remove(sessionId, closing)
+        if (!actions.isClosed) actions.invalidateContext(ActionContextId(contextId))
+      },
     )
     check(sessions.putIfAbsent(sessionId, handle) == null) {
       handle.close()
@@ -117,20 +123,18 @@ class EditorActionRuntime(
     }
 
     var failure: Throwable? = null
-    toClose.forEach { handle ->
+    fun closeResource(resource: AutoCloseable) {
       try {
-        handle.close()
+        resource.close()
       } catch (closeFailure: Throwable) {
         if (failure == null) failure = closeFailure
         else failure?.addSuppressed(closeFailure)
       }
     }
-    try {
-      selectionProviderRegistration.close()
-    } catch (closeFailure: Throwable) {
-      if (failure == null) failure = closeFailure
-      else failure?.addSuppressed(closeFailure)
-    }
+
+    toClose.forEach(::closeResource)
+    closeResource(selectionProviderRegistration)
+    closeResource(clipboardProviderRegistration)
     try {
       historyProviderRegistration.close()
     } catch (closeFailure: Throwable) {

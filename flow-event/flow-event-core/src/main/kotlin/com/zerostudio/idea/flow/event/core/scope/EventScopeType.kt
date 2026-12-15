@@ -18,4 +18,8 @@ public enum class EventScopeType {
   PLUGIN,
   LANGUAGE_SERVER,
   CUSTOM,
+  ACCOUNT,
+  WINDOW,
+  SESSION,
+  FILE,
 }

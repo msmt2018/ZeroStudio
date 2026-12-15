@@ -1,13 +1,24 @@
 package com.zerostudio.idea.flow.event.core.api
 
 /**
- * Owns one active collection of an event stream.
+ * Owns one managed collection of an event flow.
  *
  * A subscription is a child resource of its owner. Closing it must not cancel unrelated
  * subscriptions or the owner scope. Implementations must make [close] idempotent and must
- * release upstream registrations when collection terminates for any reason.
+ * release upstream registrations when collection terminates for any reason. A handle may own a
+ * composed flow collecting from multiple upstream event streams as one lifecycle resource.
  */
 public interface EventSubscription : AutoCloseable {
+  /**
+   * Starts a subscription created with [kotlinx.coroutines.CoroutineStart.LAZY].
+   *
+   * Returns true only when this call transitions the underlying job from new to active.
+   * Returns false when it has already been started, completed, or cancelled. For subscriptions
+   * created with any non-lazy start policy, the job is already started and this method returns
+   * false.
+   */
+  public fun start(): Boolean
+
   /** Whether the underlying collection is currently running. */
   public val isActive: Boolean
 

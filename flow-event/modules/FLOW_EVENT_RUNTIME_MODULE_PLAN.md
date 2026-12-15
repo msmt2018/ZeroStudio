@@ -1,0 +1,474 @@
+# Flow Event Runtime — 生产级运行时开发计划
+
+> 文档职责：定义 Runtime 的职责、架构边界、状态机、实现阶段、测试与验收标准。实际文件逐项清单见 [FLOW_EVENT_RUNTIME_SOURCE_MAP.md](./FLOW_EVENT_RUNTIME_SOURCE_MAP.md)。
+>
+> 仓库：msmt2018/ZeroStudio
+> Gradle project：:flow-event:flow-event-runtime
+> Package：com.zerostudio.idea.flow.event.runtime
+> 核对基线：main HEAD f29baf6b745d816a4e55c054bead59c2a4348a9c（2026-12-14）；本次核对日期 2026-12-15。
+> 当前状态：P3 已有可运行的基础实现源码，尚未通过当前 main exact-head 的完整模块验证；Settings 与 Network 已有首批 app 集成，其余业务域未形成接入闭环。
+
+## 1. 目标与模块定位
+
+Runtime 是 Flow Event 的生命周期与协调层。它将 Core 的 EventBus/Topic/Envelope/Scope 原语与 Contracts 的业务事件类型组合成受明确 owner 管理的运行时对象。
+
+Runtime 必须负责：
+
+1. 显式创建、注册和关闭 EventHub。
+2. 创建 EventDomain，并将 Domain 与 Core scope、Job 树、Transport 生命周期绑定。
+3. 管理父子 Scope 的创建、查找、级联关闭和隔离。
+4. 管理订阅组、订阅 owner、取消与 cancel-and-join。
+5. 在确有跨模块请求协调需求时管理 Pending Request 的关联、deadline、超时、取消和终态。
+6. 跟踪由业务 executor 创建的 Operation worker 生命周期，不代替 executor 执行业务。
+7. 管理 Resource Lease，并在 owner 关闭时按逆序释放资源。
+8. 对 Hub/Domain 的启动失败、关闭失败和资源释放失败提供明确的错误传播边界。
+9. 为未来 health/recovery/monitoring 提供可选、可观测且不侵入 Core 热路径的扩展点。
+10. 提供 Application 级接入门面，但不接管 Android 生命周期或全局静态单例。
+
+Runtime 不负责：
+
+- 重新实现 EventBus、Flow、Topic、Envelope、Scope 路由或订阅分发。
+- 执行 Build、Git、Terminal、ADB、LSP、Network、AI、Plugin 等业务操作。
+- 作为 Service Locator、Repository、数据库、事务管理器或通用 Saga engine。
+- 默认提供持久化、ACK、Exactly-once、跨进程 Replay、IPC 或进程重启恢复。
+- 接管 Activity、Fragment、View、Context、WebView 等 Android 对象。
+- 将所有 SharedFlow/StateFlow/Channel/Callback 全局化。
+- 将 Scope 当作授权或安全边界。
+
+## 2. 依赖图与 Gradle 约束
+
+### 2.1 模块依赖
+
+```text
+flow-event-core
+       ↑
+flow-event-contracts
+       ↑
+flow-event-runtime
+       ↑
+business/application composition root
+
+flow-event-android ── Core + AndroidX Lifecycle
+flow-event-editor  ── Core + Editor-owned contracts/adapters
+```
+
+准确依赖关系：
+
+- Contracts 依赖 Core，使用 Core 的 Event、EventTopic、EventVersion 等稳定类型。
+- Runtime 通过 api 暴露 Core 和 Contracts 的公共 API。
+- Runtime 不依赖 Android、Compose、业务 feature、Repository、数据库、Gradle Tooling API、PTY、Git 实现或 AI SDK。
+- Android Lifecycle 集成由 flow-event-android 或 app composition root 承担。
+- Runtime 不反向依赖 Android module；不得产生循环依赖。
+
+### 2.2 当前 Gradle 配置
+
+当前 Runtime 使用 java-library + Kotlin JVM plugin，采用仓库共享 Java toolchain；api 依赖 Core 与 Contracts，JUnit 作为测试依赖。不得因为 Runtime 需要管理协程就额外复制 Core 的 Flow/Coroutine API。
+
+目标任务：
+
+```bash
+./gradlew :flow-event:flow-event-core:check
+./gradlew :flow-event:flow-event-contracts:check
+./gradlew :flow-event:flow-event-runtime:compileKotlin
+./gradlew :flow-event:flow-event-runtime:test
+./gradlew :flow-event:flow-event-runtime:check
+```
+
+只有在任务存在且执行成功时才能记为通过。Android app integration 另行验证 app compile/test，不以 JVM Runtime module 的通过替代。
+
+## 3. Runtime 装配分级：L1–L4
+
+| Level | 场景 | Runtime 参与程度 | 约束 |
+|---|---|---|---|
+| L1 | 模块内部状态或单消费者流程 | 不创建全局 Hub；直接使用局部 Flow/StateFlow/Channel | 保留局部所有权 |
+| L2 | 跨模块、低/中频业务事实 | Topic + Domain/Scope + managed subscription | 使用 Contracts 稳定类型；必须有 producer/consumer |
+| L3 | Editor delta、Terminal output、Build log、LSP stream、Profiler samples | Runtime 只管理生命周期和域路由；数据走专用有界 stream | 不把大块/高频数据塞入通用事件总线 |
+| L4 | Durable、ACK、Replay、IPC、跨进程恢复 | 需要显式 storage/transport adapter 和独立协议 | 未实现时返回 unsupported；禁止伪装成 SharedFlow 能力 |
+
+禁止因为已经创建 application root Hub，就将所有本地事件提升到 L2。
+
+## 4. 核心对象与职责
+
+### 4.1 EventHub
+
+EventHub 是一组明确配置的 Core ScopedEventBus 与生命周期适配器的所有权单元。
+
+- 通过 EventHubConfig / FlowEventHubFactory 显式注入 bus、parent scope、shutdownBus 和 releaseScope。
+- Hub ID 必须稳定、非空且唯一；不能通过隐式全局静态字段获得 Hub。
+- EventHubRegistry 串行化创建、注册和关闭。
+- Registry 关闭后拒绝新 Hub；重复/并发 close 共享同一关闭结果。
+- 关闭所有 Hub 时按逆序执行，尽量关闭全部对象，并聚合传播失败。
+- 不允许从受管理 Hub 的订阅 Job 内部同步关闭同一个 Hub，以免 cancel-and-join 自连接死锁。
+
+### 4.2 EventDomain
+
+Domain 是 Hub 下按业务 owner / scope 隔离的生命周期单元。
+
+- 持有一个明确的 Core EventScope。
+- 提供类型化 publish、tryPublish、subscribe 边界。
+- 校验 EventMetadata 的 scope 与 Domain scope 一致；Scope 只用于路由隔离，不作为权限判断。
+- 管理 Domain 自有订阅组、operation registry、pending request registry、resource lease registry。
+- Closing 后拒绝新 publish、subscribe、request 和资源注册。
+- Domain close 必须等待其管理的发布、订阅和 operation 结束，释放资源，再释放 Core scope。
+- 父 scope 结束时，Domain 必须由独立 cleanup owner 完成有序关闭。
+- 不允许 Domain 的受管理订阅协程关闭其所属 Domain。
+
+### 4.3 Scope tree
+
+Scope 是事件路由与资源生命周期边界，不是 ACL。
+
+目标身份层级按真实业务生命周期组合，不要求每个 app 都创建完整树：
+
+```text
+Application
+ ├── Account
+ ├── Workspace
+ │    ├── Project
+ │    │    ├── File / Document
+ │    │    │    └── EditorInstance
+ │    │    ├── Build / BuildTask
+ │    │    ├── TerminalSession
+ │    │    ├── DebugSession
+ │    │    └── LanguageServer
+ │    └── Preview
+ └── Window
+      └── UI/navigation subscriptions
+```
+
+要求：
+
+- 子 scope 只能由正确 parent 创建。
+- 相同 owner ID 的重复创建必须明确选择返回既有 scope 或拒绝，不允许竞态产生两个 owner。
+- 父关闭时子 scope 按逆序释放。
+- scope lookup 在 close 后清空，不能保留已关闭对象。
+- Account、Workspace、Project、Window、Document 等隔离维度不得混用。
+- Scope 不提供访问控制；每次敏感业务操作仍由业务服务执行授权。
+
+### 4.4 Subscription ownership
+
+- 每个订阅必须有可解释的 owner：Domain、SubscriptionGroup 或 Android Lifecycle adapter。
+- SubscriptionGroup 关闭幂等，关闭后加入的订阅立即取消并拒绝。
+- cancel() 与 cancelAndJoin() 的语义必须区分。
+- 需要确保 handler 子 Job 完成时使用 join/cancelAndJoin，不仅凭 upstream subscriber count 推断业务处理完成。
+- 订阅异常、handler failure、父 scope 关闭和主动取消必须有一致终止语义。
+- Runtime 不重复实现 Core SubscriptionRegistry、EventErrorHandler 或 dispatcher。
+
+### 4.5 Operation lifecycle
+
+Operation 是业务 executor 已经创建的执行任务的可观察生命周期，不是任务执行器。
+
+当前实现边界：
+
+- OperationLifecycleRegistry 只登记属于 Domain Job 树的 worker。
+- OperationHandle 提供状态快照、进度更新、取消请求、显式 outcome 和 cancel/join。
+- 重复活动 OperationId 必须拒绝。
+- 进度不可倒退；非法状态转换必须拒绝。
+- worker 结束时必须有明确 terminal outcome；缺失 outcome 不能假装成功。
+- Domain close 取消并 join 全部在册 worker。
+- Partial outcome 必须保留，不能折叠成 Completed。
+- Retry 由业务 executor 决定；Runtime 不自动重放不可逆命令。
+
+建议状态机：
+
+```text
+Created → Queued → Running → Paused
+                         ├── Completed
+                         ├── Failed
+                         ├── CancelRequested → Cancelled
+                         └── Partial
+```
+
+### 4.6 Pending Request
+
+PendingRequestRegistry 只处理本地跨模块 request correlation，不负责传输。
+
+- RequestId 在活动集合中唯一。
+- deadline 使用可注入 monotonic clock，不用 wall clock 计算超时。
+- owner scope 负责 deadline timer 生命周期。
+- caller cancellation 必须传播到 transport cancellation callback。
+- timeout、response、failure、cancel 之间只能有一个终态获胜。
+- late / duplicate response 必须拒绝，不能覆盖终态。
+- Domain close 取消所有 pending requests。
+- transport cleanup failure 必须保留为可诊断的内部失败。
+- 不声明远端请求一定未执行，不提供网络重试和幂等保证。
+
+Query 优先使用直接 suspend API；只有确有 request/response 关联、deadline 和取消协调需求时才使用该 Registry。
+
+### 4.7 Resource Lease
+
+- Lease 必须登记到唯一 owner。
+- owner close 时按逆序释放。
+- 单项 release、重复 release、并发 release 都必须幂等。
+- 重复注册被拒绝时，应释放被拒绝资源，避免资源泄漏。
+- 关闭过程中某项失败不得阻止其他资源释放；最终聚合并传播失败。
+- Lease 不允许持有超出 owner 生命周期的 UI/platform 对象。
+
+## 5. 生命周期与关闭协议
+
+### 5.1 Hub 状态
+
+New → Starting → Open → Closing → Closed。
+
+当前已实现部分状态和关闭路径；启动 rollback 尚未完整实现。所有状态转换必须线程安全、幂等并能被并发调用观察到。
+
+### 5.2 Domain 状态
+
+New → Starting → Open → Closing → Closed。
+
+- Starting 期间失败：撤销已创建的 scope、订阅和资源。
+- Open：允许创建子域、发布、订阅和登记资源。
+- Closing：拒绝新工作；取消并等待在途工作。
+- Closed：清空 registry/lookup，不保留活动引用。
+
+### 5.3 有序关闭顺序
+
+推荐并需要测试的顺序：
+
+1. 原子切换至 Closing。
+2. 拒绝新的 publish / subscribe / request / operation / lease 注册。
+3. 停止外部 producer，解除平台 listener。
+4. 取消 pending requests 并通知 transport cancellation。
+5. 取消并 join operation workers。
+6. 取消并 join subscriptions。
+7. 处理在途发布：按 Core 返回的 admission/delivery 语义等待或显式终止。
+8. 按逆序释放 resource leases。
+9. 释放 Core scope / bus。
+10. 清理 lookup、metrics 和 owner references。
+11. 聚合并传播所有关闭失败。
+
+不得在 close 过程中吞掉 Core scope release failure。不得由被关闭的子 Job join 自身。
+
+### 5.4 Parent cancellation
+
+父 Job 取消时必须启动独立、受控的 cleanup owner 执行 teardown。不能把 cleanup 工作作为已被取消的子 Job 执行，也不能使用 GlobalScope。cleanup owner 的生命周期必须由 Hub/Runtime 显式拥有并在最终关闭时终止。
+
+## 6. 18 个业务域 Runtime 责任
+
+| # | 领域 | Runtime 责任 | 业务执行所有者 |
+|---:|---|---|---|
+| 01 | IDE Interaction | Window/route scope、导航协调订阅 | UI callback / Navigation |
+| 02 | Editor | Document + EditorInstance scope；跨模块生命周期事实 | Editor revision / Journal |
+| 03 | Workspace / File | Workspace/Project/File scope、watcher owner teardown | File Repository / watcher |
+| 04 | Project / Build | Project/Build/Task operation scope、progress/result correlation | Gradle / Build executor |
+| 05 | Terminal | TerminalSession / PTY / process scope 和 detach/exit teardown | PTY / Shell / ADB |
+| 06 | Debugger | DebugSession / Inspection scope、sample consumer lifecycle | Debugger / Profiler |
+| 07 | Network | Request correlation、deadline、timeout/cancel/late response | HTTP / WebSocket client |
+| 08 | Storage | Persistence operation correlation、transaction outcome 生命周期 | DB / Storage transaction |
+| 09 | Settings | Immutable config snapshot/revision、atomic swap owner | Settings Repository |
+| 10 | Plugin | Plugin unload 时清理订阅、Job、callback、lease | Plugin loader/provider |
+| 11 | LSP | Server/Document/Request scope、cancel/stale response coordination | LSP transport |
+| 12 | Git | Repository/operation scope、merge/rebase conflict correlation | Git executor |
+| 13 | Search | Search/Index operation scope、分页结果与取消 | Search/index service |
+| 14 | AI | Conversation/Agent/ToolCall scope、approval correlation | AI provider/Agent/Tool executor |
+| 15 | Security / Notification | Account/session isolation、permission/auth operation correlation | Security/auth service |
+| 16 | Preview | Preview instance scope、renderer lifecycle | WebView/renderer owner |
+| 17 | Application / Lifecycle | Application root、startup/shutdown、resource lease、degraded mode | Android adapter/resource owner |
+| 18 | Collaboration | Remote session/actor/document scope、disconnect/reconnect/resync | Collaboration transport/engine |
+
+18 域是 Runtime 责任映射，不代表每个领域都必须建立专用 facade。只有真实 producer/consumer 证明有独立 owner 和协调需求时才创建领域 facade。
+
+## 7. 横切能力开发规范
+
+### 7.1 Recovery
+
+未实现前不得对外承诺恢复能力。后续先定义 capability interface，再按场景实现：
+
+- State resynchronization：检测 revision gap 后通过 authoritative repository 获取快照。
+- Retry：由业务 owner 提供策略；区分 transient/permanent、幂等/不可逆操作。
+- Idempotency：定义 key owner、作用域、TTL、重复结果和冲突处理；不宣称跨进程 exactly-once。
+- Checkpoint：只有 durable storage adapter 存在时才创建。
+- Reconnect：Network/LSP/Collaboration 由各自协议 owner 实现；Runtime 只协调生命周期。
+- Recovery failure：保留原始 cause、operation identity 和安全诊断字段。
+
+### 7.2 Health / Monitoring
+
+未来能力必须可选，避免在 Core 热路径创建高成本对象：
+
+- Domain/Hub state and active resource counts。
+- Subscription count / owner state。
+- Pending request count、timeout、late response count。
+- Operation active count、terminal outcomes。
+- Lease count、release failure。
+- Queue/backpressure 只读摘要（由 Core observer 提供，不重复采样）。
+- Shutdown duration 与失败阶段。
+- Trace/correlation 只保存稳定 ID 和脱敏元数据，不保存 payload。
+
+Metrics/observer 必须有界、可关闭、可采样；Diagnostics 不应成为 Runtime 必需依赖。
+
+### 7.3 Startup rollback
+
+- 每个 startup step 注册逆操作。
+- 部分失败时按逆序执行 rollback。
+- rollback 尽量完成全部步骤并聚合失败。
+- rollback 不可重入，重复 close/rollback 共享最终结果。
+- 失败状态和原始 startup cause 必须保留。
+- 不能把启动失败的 Hub 留在 Registry 的 Open 状态。
+
+### 7.4 Multi-account / multi-window
+
+- 每个 account、workspace、window 的 scope owner 明确。
+- 切换账号时停止旧账号 producer 并释放对应订阅和资源。
+- 同一 workspace 多 window 时区分 shared document state 与 window-local UI state。
+- 不允许仅凭相同 ProjectId 就共享所有 UI/terminal/debugger state。
+- scope 不是 ACL，数据访问仍要做授权。
+
+### 7.5 Plugin unload
+
+必须验证 Subscription、Job、callback、resource lease 与 classloader reference 全部释放。通过弱引用/GC 测试证明可回收；不得仅断言 close 方法被调用。
+
+## 8. App composition root 与当前真实集成
+
+当前 app 已有两条首批桥接路径：
+
+**Settings**
+- PreferenceManager 保留旧 EventBus 通知，同时向 value-free PreferenceFlowEventSink 发送 key mutation。
+- SettingsEventBridge 分配进程内递增 ContractRevision，并通过 application root Domain 发布 SettingsTopics.events。
+- IDEApplication 消费 PreferenceChanged / PreferenceRemoved / SettingsSnapshotChanged，重新读取 preference repository 当前值后应用设置。
+- 队列溢出通过更高 revision 的 SettingsSnapshotChanged 合并未投递变更。
+- revision 是进程内序号，不是持久版本或跨进程顺序。
+
+**Network connectivity**
+- ConnectivityEventBridge 先建立 topic subscription，再开始唯一 monitor collector。
+- 通过 NetworkTopics.events 发布 connectivity/capability/transport 快照。
+- subscriber 更新只读 StateFlow；两个 onboarding 页面按 Lifecycle 收集最新值。
+- source snapshot failure 有封顶指数退避。
+- Network topic 无 replay；StateFlow 是最新状态投影，不是历史事件记录。
+
+**集成边界**
+- Hilt SingletonComponent 提供有限容量 InMemoryEventBus、application scope 和 ApplicationEventRuntime。
+- ApplicationEventRuntime 复用唯一 application root Domain；不接管 Hilt parent scope。
+- app 的 Settings/Network bridge 是 composition-root 适配，不应搬入 Runtime JVM module。
+- 旧 EventBus 暂时并行保留，不能将这两条桥接视为旧系统已迁移。
+
+## 9. 测试矩阵与验收
+
+### 9.1 已有 Runtime 测试
+
+当前 main 存在 8 个 Runtime test source，覆盖 ApplicationEventRuntime、Hub、HubRegistry、ScopeLifecycleManager、OperationLifecycleRegistry、PendingRequestRegistry、ResourceLeaseRegistry、SubscriptionGroup。测试源码存在不代表执行通过。
+
+### 9.2 必须覆盖的行为
+
+**Hub / Registry**
+- 并发 create / duplicate ID / create after close。
+- 并发 close 共享 completion。
+- close 尝试所有 Hub，聚合多个 failure。
+- close 从 managed subscription 内调用时 fail-fast。
+- parent cancellation 自动 teardown。
+- bus shutdown 与 Core scope release failure 传播。
+
+**Domain / Scope**
+- typed publish / tryPublish / subscribe。
+- Metadata scope mismatch rejection。
+- 关闭后拒绝新操作。
+- 父关闭级联、逆序子域释放、lookup 清空。
+- 并发 create/close 同一 scope。
+- close 自连接保护。
+- 不同 Account/Workspace/Project/Window/Document 之间无跨域投递。
+
+**Subscription**
+- group close 幂等。
+- 关闭后添加的 subscription 立即取消。
+- cancel 与 cancelAndJoin 的区别。
+- handler failure、parent cancellation、重复 cancel。
+- 不泄漏 collector/owner Job。
+
+**Operation**
+- 合法/非法状态转换。
+- progress monotonicity。
+- duplicate active OperationId。
+- worker ownership。
+- explicit outcome / missing outcome。
+- cancellation propagation / cancelAndJoin。
+- Domain close 取消并 join 所有 worker。
+- Partial outcome 不被折叠。
+
+**Request**
+- response/timeout/failure/cancel 竞态只有一个终态。
+- fake monotonic clock。
+- owner deadline 无需 caller polling。
+- caller cancellation 传播一次。
+- late/duplicate response rejection。
+- transport cleanup failure。
+- Domain close 清空所有 pending requests。
+
+**Resource**
+- reverse-order release。
+- double/concurrent release exactly-once action。
+- duplicate registration cleanup。
+- release failure aggregation。
+- owner close 后无 retained reference。
+
+**App integration**
+- Settings sink attach/detach。
+- queue overflow → revisioned snapshot recovery。
+- Preference values 不进入 event payload。
+- Connectivity subscriber-ready-before-publish。
+- platform listener unregister on cancellation。
+- source failure retry bound。
+- app lifecycle teardown。
+- app compile + app JUnit exact-head verification。
+
+### 9.3 Exact-head 验收
+
+必须记录：
+- commit SHA；
+- Gradle wrapper / JDK / Kotlin / Coroutines 实际版本；
+- exact Gradle command；
+- workflow URL、job 和结果；
+- 失败发生于 dependency resolution、compile、test 还是 check；
+- 测试数量与失败用例；
+- 是否是完整的 Runtime + app integration 验证。
+
+离线替代 Kotlin 编译器、缓存依赖和本地兼容 JUnit runner 可以作为辅助证据，但不能替代仓库锁定版本的正式 Gradle/CI。
+
+## 10. 实施阶段
+
+| 阶段 | 任务 | 退出门槛 |
+|---|---|---|
+| R0 基线确认 | Core / Contracts API、Gradle graph、P0 审计状态核对 | exact-head 基线和依赖边界明确 |
+| R1 基础 Runtime 验收 | Hub、Domain、Registry、Scope managers、Job ownership | 当前已有测试在 pinned Gradle 下通过 |
+| R2 Subscription ownership | SubscriptionGroup、parent cancellation、close race | cancel/join、重复关闭、异常传播测试通过 |
+| R3 Resource / Operation | Lease、Operation lifecycle、partial outcome | 并发释放、状态机和 owner Job 测试通过 |
+| R4 Request lifecycle | PendingRequest、deadline、timeout、late response | fake clock + race tests 通过；确认真实调用点是否需要 |
+| R5 Application composition | Hilt、ApplicationEventRuntime、Settings/Network bridge | app compile/test 通过，listener/sink teardown 验证 |
+| R6 Scope isolation | Account/Workspace/Project/Window/Document/Session 组合 | 多账号多窗口隔离测试通过 |
+| R7 Domain facade | 仅为已审计的真实领域创建薄 facade | 无重复执行逻辑；每个 facade 有双端调用点 |
+| R8 Startup rollback | partial startup rollback / close phases | 故障注入覆盖每个 startup step |
+| R9 Health / Monitoring | 可选 observer、metrics、trace、drop/latency summaries | 有界开销、隐私脱敏、关闭后无泄漏 |
+| R10 Recovery | snapshot resync、retry/idempotency adapter、durable capability probing | 真实 authoritative state/storage adapter 接入后才验收 |
+| R11 Migration | 逐域旧 EventBus / 专用流桥接和替换 | P0 audit 完成、双端行为对等、无重复投递 |
+| R12 Release | API review、docs/source map、CI、兼容性与压力验证 | Definition of Done 全部满足 |
+
+## 11. Definition of Done
+
+- [ ] Runtime 只依赖 Core + Contracts，不依赖 Android/UI/业务执行实现。
+- [ ] Hub / Domain / Scope / Subscription 都有显式 owner。
+- [ ] 并发创建、关闭、父取消、关闭失败路径已测试。
+- [ ] scope 路由隔离与授权边界明确。
+- [ ] Operation / Request / Lease 的状态机和终态唯一性已测试。
+- [ ] 不存在自连接 cancel-and-join 死锁。
+- [ ] Resource、subscription、request、operation 在 close 后无残留引用。
+- [ ] App bridge 有明确 producer、consumer、revision、overflow、teardown 证据。
+- [ ] 领域 facade 仅由真实双端用例驱动，不创建占位类。
+- [ ] Recovery / durable / replay 等能力只在 adapter 真实存在后声明。
+- [ ] Runtime 和 app exact-head Gradle/CI 验证通过。
+- [ ] 18-domain responsibility matrix、父计划和 source map 已同步。
+- [ ] P0 旧 EventBus 审计与迁移状态没有被 Runtime 的新接线误报为完成。
+
+## 12. 当前风险与下一步
+
+1. Runtime 的 35 个生产 Kotlin 文件和 8 个模块测试文件已在 main 存在，但最新 main SHA 尚无 Flow Event 专项 workflow run；不得把源文件存在或离线兼容编译记录写成正式通过。
+2. 最近可定位的 Flow Event Modules Verification run #49383409420 运行于旧 head 2bcecc0bca818846692dd226b0e533bb47b2791e，失败在 Core compile，错误为重复声明 activeUpstreamCount；它不是当前 main 的 Runtime 测试失败证据。当前 main exact SHA f29baf6b745d816a4e55c054bead59c2a4348a9c 只有 Build Android APK run，尚无该 SHA 的 Flow Event 专项验证。
+3. Settings / Network 是首批真实接入；其他 16 个领域没有据此获得“已集成”状态。
+4. Recovery、Health/Monitoring、Startup Rollback、Domain-specific facade 仍是待开发能力。
+5. P0 旧 EventBus audit 仍未关闭；Runtime 并行桥接不是旧模块移除许可。
+6. Request registry 有基础实现，但没有真实业务调用点；应先验证其必要性和调用模型，再扩展功能。
+7. 下一步优先 exact-head 修复/验证 Core → Contracts → Runtime，再完成 app integration tests；之后按 Workspace/File、Project/Build 等实际迁移需求推进，最后再开发 recovery/monitoring。
+
+## 13. 文档维护
+
+- 本计划维护架构、状态机、实施阶段、测试和验收规范。
+- [FLOW_EVENT_RUNTIME_SOURCE_MAP.md](./FLOW_EVENT_RUNTIME_SOURCE_MAP.md) 维护实际源码清单。
+- 新增/删除/重命名源码、测试或 app bridge 时，同一 PR 更新 source map。
+- 文件从 Planned 变成 Existing 只在文件实际合入 main 后进行。
+- 文件 Existing 不等于功能 Accepted；验收状态必须独立记录。

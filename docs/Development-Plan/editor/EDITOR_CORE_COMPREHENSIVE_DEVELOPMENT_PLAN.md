@@ -374,6 +374,7 @@ The first production renderer slice is implemented on main:
 - `EditorTextRenderer` delegates glyph layout to Compose `TextMeasurer`; `EditorSurfaceRenderer` composes background, selection, gutter and text layers.
 - `EditorGutterRenderer` draws line numbers and breakpoint/execution/diagnostic/warning/bookmark markers.
 - `EditorDrawScheduler` coalesces concurrent dirty-region invalidations, bounds queued regions, escalates overflow to full-frame invalidation and supports cancellation/generation fencing.
+- Dispatch-failure race hardening: when a frame-request callback fails while a newer invalidation is coalesced, the scheduler retries the newest generation outside its lock. If no newer request exists or retry also fails, it clears only the scheduled flag, propagates the failure and retains dirty state so a later invalidation can request another frame. A deterministic concurrency regression test covers this handoff.
 - `editor-presentation` declares Compose UI BOM/UI and JUnit. No new Gradle module was introduced.
 
 #### 15.4.2 Selection, caret and decoration renderers
@@ -420,6 +421,18 @@ The fifth renderer slice adds bounded reuse of Compose paragraph measurements:
 - Measurement runs outside the cache monitor, then uses a second lookup before insertion to avoid serializing Compose work. Explicit clear and hit/miss/eviction statistics are available.
 - JVM tests cover capacity, clear lifecycle and metric geometry validation. Android instrumentation source now measures line-box metrics through the Compose paragraph backend and verifies cache hits, density/layout-direction key isolation and LRU eviction. Execution evidence remains pending.
 - Status: SOURCE / TEST SOURCE / INSTRUMENTATION SOURCE; exact-head build and Android instrumentation execution pending.
+
+#### 15.4.6 Bounded document-to-frame assembly and native Compose surfaces
+
+The sixth renderer slice closes the missing bridge between the versioned layout output and the Compose paint surface:
+
+- `rendering/EditorDrawFrameAssembler.kt` accepts one immutable `DocumentSnapshot` and one `EditorLayoutSnapshot`; snapshot/layout/overlay versions must match exactly. The caller retains snapshot ownership and the assembler never closes it.
+- The assembler performs at most one `readBounded` call for each visible visual-line range, not one read per style/BiDi run. Each line window is capped at 64 KiB and aggregate frame source reads at 4 MiB. Completely offscreen overscan rows are skipped before reading.
+- A compact scalar-boundary index maps canonical UTF-8 byte offsets to UTF-16 substring indices. A run boundary inside a UTF-8 scalar, an unpaired surrogate, mismatched provider range, incomplete read, stale revision or budget overflow fails the frame rather than painting truncated or revision-mixed text. `EditorLayoutSnapshot` now carries its originating `DocumentId`; `TextLayoutEngine` binds both normal and empty snapshots to the source document and fences an engine instance to one document. The assembler rejects layout or overlay data from another document even when the numeric `DocumentVersion` happens to match, and the resulting `EditorDrawFrame` retains the document identity.
+- `EditorDrawFrameStyle` owns viewport/gutter/default paint metrics; `EditorTextStyleResolver` maps layout style IDs to immutable syntax/semantic paint styles. `EditorDrawFrameOverlay` defensively snapshots already-resolved geometry and requires the exact layout revision. Byte-to-pixel mapping remains in layout/viewport/decorations, not the renderer.
+- `rendering/EditorRenderSurface.kt` exposes a native Compose Canvas surface for the main editor and a separate optional minimap surface. It remembers Compose TextMeasurer and renderer instances, clears bounded renderer caches on disposal, and performs no snapshot reads, parsing, coordinate conversion or state mutation during drawing. Accessibility semantics and hit testing remain host/input responsibilities.
+- JVM tests cover one-read-per-line behavior, supplementary Unicode scalar slicing, style resolution, stale snapshot rejection, same-version cross-document layout/overlay rejection, incomplete provider reads, scalar-interior range rejection and per-line read budget. Android instrumentation source captures the real Compose Canvas and verifies document/gutter layer colors.
+- Status: SOURCE / TEST SOURCE / INSTRUMENTATION SOURCE. Exact-head build/unit-test, Android instrumentation execution, device frame-time/allocation profiling and 100 MiB scroll/typing measurements remain separate acceptance gates.
 
 #### 15.4.8 Tab stops, soft wrapping and bounded long-line windows
 
@@ -476,6 +489,34 @@ GlyphRunShaper/BidiResolver now have production SOURCE and Android instrumentati
 - Minimap bounded by sampled summary/viewport; never whole-file layout.
 - Native Compose draw/input is final target; Sora AndroidView is transitional.
 
+#### 15.4.9 Frame publication ordering gate (PR #633; pending merge)
+
+- `rendering/EditorDrawFrameGenerationGate.kt` adds a production presentation-boundary guard for duplicate or out-of-order draw frame publication. It accepts the first generation, then only strictly increasing `EditorDrawFrame.generation` values; reset is explicit when an editor session is detached or replaced.
+- The gate is synchronized and retains only one nullable Long. It does not retain frames, snapshots, text payloads or Compose state, and it does not compare `DocumentVersion` values. Document revision ordering remains the document model's responsibility; frame generation also covers layout/configuration-only updates.
+- The host frame producer must assign monotonically increasing generations within an attached session. Existing frame generation defaults remain source-compatible; callers that leave the default unchanged will naturally be rejected after the first publication, so production host wiring must assign generations.
+- JVM test source: `rendering/EditorDrawFrameGenerationGateTest.kt` covers first/increasing generations, duplicate/stale rejection, reset and concurrent duplicate publication. The test is committed; exact-head test execution remains pending and is not inferred from source presence.
+
+#### 15.4.10 Version-pinned layout-to-draw-frame assembly (PR #633; pending merge)
+
+- `rendering/EditorDrawFrameAssembler.kt` adds the production bridge from `EditorLayoutSnapshot` to the immutable `EditorDrawFrame` consumed by `EditorSurfaceRenderer`. It requires an exact document identity and document-version match (the public layout contract now carries an optional document identity for compatibility; `TextLayoutEngine` always populates it, while the assembler rejects unbound/foreign layouts) and validates the layout's canonical UTF-8 byte range against the supplied immutable `DocumentSnapshot` before reading any paint text.
+- Glyph payload is fetched one measured `TextRunLayout.range` at a time through `DocumentSnapshot.readBounded`; the returned range must be complete/exact and decoded UTF-16 length must match the snapshot coordinate bridge. Scalar-safe UTF-16 endpoints must belong to the row's logical line, and each glyph byte range must also be contained in that exact visual row's document range. Per-run 16 Ki UTF-16 and aggregate 2 Mi UTF-16 / 64 Ki run-count budgets are enforced before publication; no document-wide String, second buffer, Piece Tree access or snapshot ownership is introduced.
+- The assembler translates text-run x coordinates from the text viewport into surface coordinates by adding the gutter width, assigns 1-based logical line labels and caller-supplied gutter markers only to the first visible fragment of each logical line, and carries already-resolved selection/caret/decoration/whitespace/widget/error-stripe geometry without reinterpreting it.
+- `EditorDrawTextRun` carries LTR/RTL direction inferred from the measured logical start/end x positions. `EditorTextRenderer` applies Compose `TextDirection` while measuring each isolated run; the full `TextStyle` (including direction) remains part of the layout-cache key.
+- JVM test source covers bounded exact reads, multi-line gutter mapping, generation propagation, RTL edge normalization, first-fragment-only gutter ownership across soft-wrap rows, per-row glyph-range ownership, cross-document and stale-version layout rejection before text access, oversized run rejection and incomplete read rejection. Exact-head Gradle execution and Compose/device rendering verification remain pending.
+- Boundary: frame generation is supplied by the host/scheduler and later checked by `EditorDrawFrameGenerationGate`; this assembler does not allocate generations, publish Compose state, close snapshots, infer decorations, or own the document/session lifecycle.
+
+
+#### 15.4.11 Production source inventory and remaining implementation ledger (2026-12-13)
+
+- Main baseline is audited from recursive Git Tree `2e862a70d85742c2a35b1fba9ff7daac42d0b08e`: 28 production Kotlin files, 13 JVM test files and 6 Android instrumentation files under `:editor-core:editor-presentation`.
+- PR #633 currently adds six production files and six JVM test files beyond the main baseline: frame assembler/generation gate/minimap sampler/viewport coordinator/frame budget/row cache. It also modifies the scheduler and existing presentation contracts/renderers. These remain pending merge; they are not counted as main production files.
+- The complete path-by-path main inventory and explicit NEW source targets are recorded in `EDITOR_CORE_COMPREHENSIVE_SOURCE_FILE_MAP.md`, section A6.1–A6.4. That section is the current file-existence ledger; do not duplicate it here.
+- Remaining production source: viewport/session host coordinator; viewport state/visible-range/scroll-anchor/scroll-controller/prefetch/sticky-scroll/restoration components; folding registry/tree/normalization/merge/rebase/visibility/command/persistence; decoration store/range-transform/merge/visible-query/invalidation; sticky-lines/breadcrumb/error-stripe model/accessibility semantics/parameter hints/inline completion/Code Vision; bounded minimap sample producer (implemented on PR #633; pending merge).
+- Existing `EditorDecorationRenderer`, `EditorMinimapModel`, `EditorMinimapRenderer` and `EditorMinimapViewportMapper` are paint/model consumers, not substitutes for the missing decoration data pipeline, minimap sampler or viewport owner.
+- Integration still required: route post-commit document changes through `LayoutInvalidationPlanner`; connect viewport request/cancellation and `TextLayoutEngine`; assign monotonically increasing frame generations; assemble `EditorDrawFrame`; publish only through `EditorDrawFrameGenerationGate`; source overlays from authoritative selection/decoration/widget state.
+- Layout corrections: `TabExpansionMap` is already wired into both no-wrap and soft-wrapped segment shaping. The remaining tab issue is large mid-line prefix reconstruction (currently bounded at 1 MiB), not an entirely missing wrapped-tab path. `EditorViewportState` already exists as an API model in `EditorTypes.kt`; presentation must reuse it rather than add a duplicate `EditorViewportState.kt`. Wrapped long-line seam stress, Unicode/CRLF/BiDi/tab combinations, cancellation, 100 MiB and multi-million-line viewport tests remain incomplete.
+- Acceptance gates remain separate: source exists, compile succeeds, JVM tests pass, Android instrumentation executes, device matrix passes, and measured performance budgets are published. Never infer a later gate from an earlier one.
+
 ### 15.5 Language intelligence/workspace features
 - Completion (basic/smart/statement where provider supports), filtering/sorting/resolve/insert-replace ranges/commit characters/cancellation.
 - Definition/declaration/implementation/type definition/references, document/workspace symbols, type/call hierarchy, recent locations.
@@ -495,3 +536,397 @@ GlyphRunShaper/BidiResolver now have production SOURCE and Android instrumentati
 Create/maintain `EDITOR_PERFORMANCE_BUDGET.md`: measure P50/P95/P99 for cold open/first visible frame, typing-to-frame, caret navigation, scroll, incremental layout/parse, search/save/LSP. Track Java heap, native heap, PSS/RSS and cache categories independently. Fixtures: 1/10/100 MiB, multi-million lines, no-newline, very long line, CRLF-heavy, Unicode/ZWJ/BiDi. Thresholds must be measured on defined device classes (not guessed); publish regression tolerance, SHA/device/OS/run id.
 
 Add/maintain `EDITOR_SUBSYSTEM_CONSISTENCY_PROTOCOL.md` (version/coordinate/edit delta/invalidation/lease/provider lifecycle) and `EDITOR_INTEGRATION_TEST_MATRIX.md` (unit/property/fuzz/instrumented/device/fault injection/evidence), plus six logical capability plans (renderer/interaction/IME/document/decoration/folding). These files are planning artifacts until confirmed in Git Tree.
+
+
+## 18. 2026-12-13 execution increment — editor events and renderer
+
+### 18.1 Delivered source
+
+The current implementation remains inside the consolidated projects:
+- Editor event payloads and Android lifecycle adapters belong to `:editor-core:editor-runtime`; do not create a duplicate editor-event Gradle project or a second SharedFlow bus.
+- Renderer sample retention belongs to `:editor-core:editor-presentation`; do not create a duplicate editor-renderer Gradle project.
+
+Implemented contracts:
+1. Text transaction events are metadata-only, document-versioned and range-bounded. They describe committed changes; they do not carry inserted/deleted strings.
+2. File events cover resource change facts and operation terminal outcomes using absolute opaque URIs. They avoid Android object references and cap collection payloads.
+3. Android lifecycle observation maps host transitions to the shared editor topic using non-blocking `tryPublish`; admission is surfaced to the caller. Lifecycle-bound subscriptions are active only while STARTED and join managed handles during teardown.
+4. Workspace, opaque file and Android host scope helpers isolate event partitions. The editor domain topic schema version is now 2.
+5. Minimap samples have a bounded, synchronized, version-fenced cache. Stale producers are rejected; overlapping sample replacements and changed-line invalidation cannot leave contradictory ranges.
+
+### 18.2 Required follow-through — not yet implemented
+
+- Wire the authoritative document transaction owner to publish `EditorTextEvent.TransactionCommitted` after commit and after releasing transaction locks. Failed, rejected or rolled-back transactions must publish nothing.
+- Keep `EditorDomainEvent.DocumentChanged` as the coarse invalidation fact only where consumers need it; avoid double-applying one transaction through both event variants. Define the canonical publication policy before wiring producers.
+- Add file event producers at DocumentStorageProvider / SAF / filesystem watcher / workspace operation boundaries. Preserve provider revision and stable operation IDs; do not infer success from request submission.
+- Add a dedicated `flow-event-android` module only when Android lifecycle, Compose and platform callback adapters are sufficiently broad to justify the module boundary. The current lifecycle adapter is intentionally housed in editor-runtime because it is editor-host-specific.
+- Add contract tests for lifecycle STARTED/STOPPED teardown against LifecycleRegistry and verify observer removal by the real host owner.
+- Build a minimap sample producer from existing sparse document/layout indexes. It must be incremental, version-fenced and bounded; it must not enumerate all logical lines or materialize document text.
+- Wire minimap cache invalidation to canonical post-commit changed ranges and layout invalidation generation.
+- Continue renderer implementation against existing Compose TextMeasurer, DrawFrame and layout contracts. Do not add pixel-to-document offset calculations to paint renderers; those belong to layout/hit-testing.
+- Add Android instrumentation and performance measurements for real paragraph drawing, clipping, decorations, minimap sampling and frame invalidation.
+
+### 18.3 Validation status
+
+The new production and test source files are present on the development branch. No Gradle build, unit test, Android instrumentation, device test or benchmark result is claimed here. In particular, the independently documented Flow Event Core compilation blocker must be resolved before editor-event end-to-end validation can pass.
+
+
+### 18.4 Post-commit producer wiring increment
+
+`EditorDocumentEventBinding` now bridges the existing `EditorDocument.addChangeListener` contract to `EditorEventHub`. The authoritative document owner notifies listeners only after a committed transition and outside the mutation lock; the binding publishes the committed document ID, version and changed ranges. It exposes the Flow Event `DeliveryResult` and callback failures rather than treating `tryPublish` admission as consumer acknowledgement. Its subscription teardown is idempotent.
+
+The richer `EditorTextEvent.TransactionCommitted` remains a contract only. Current `EditResult` does not carry a stable transaction ID, inserted/deleted byte counts or original edit origin, so the adapter intentionally does not invent those values. Extend the authoritative transaction receipt first, then publish the richer event from the post-commit boundary.
+
+
+### 18.5 Invariant hardening
+
+The coarse `DocumentChanged` payload now owns an immutable sorted range snapshot and rejects overlapping ranges. The minimap cache now enforces monotonic document versions and a single logical-line extent per version; regression and same-version extent mismatch have explicit test cases.
+
+
+### 18.6 Renderer frame execution and publication increment
+
+The renderer now has two additional production primitives inside `:editor-core:editor-presentation`:
+
+- `EditorFrameWorkBudget` applies a measured monotonic-nanosecond budget to work that can safely continue on a later frame. Mandatory work is never skipped; the first deferrable operation is admitted to guarantee progress; later work is deferred once the frame budget is consumed. It reports whether the host must request another frame and does not own a scheduler or run background work.
+- `EditorRenderFrameStore` retains at most one immutable visible frame for one attached editor session. The session token binds a DocumentId and monotonically increasing attachment generation. It rejects stale-session publications, document-version regressions and duplicate/regressing frame generations, and releases the retained frame on replacement/detach.
+
+These primitives adapt the legacy editor-core FrameBudget progress guarantee while keeping the new implementation Compose-native and independent of Android Canvas/RenderNode. They do not replace `EditorDrawScheduler`: the scheduler coalesces invalidation requests; the budget bounds deferrable frame work; the frame store fences the final immutable frame hand-off.
+
+JVM test source covers fake-clock budget behavior, mandatory/deferred work, frame reset, exception accounting, session replacement, stale detach, version ordering and generation ordering. Tests have not been executed in this increment. Renderer integration must next connect the host's frame callback to the budget and store, and use the existing `EditorDrawScheduler` generation as the frame generation. Do not mark the frame pipeline WIRED until that host path is implemented and verified.
+
+
+### 18.7 Renderer frame pipeline coordination
+
+`EditorRenderFramePipeline` now connects the three production primitives:
+
+`EditorDrawScheduler → EditorFrameWorkBudget → EditorRenderFrameStore`
+
+- Attaching a document creates a new opaque render-session token, drops pending work from the prior attachment and requests the first full frame.
+- Invalidations are accepted only for the current session and retain the scheduler's bounded dirty-region/full-frame semantics.
+- A frame callback consumes one invalidation and receives the frame budget. The layout/frame builder remains responsible for bounded snapshot reads and can distinguish mandatory work from deferrable styling/sampling.
+- A published frame must carry the exact generation of the consumed invalidation. The frame store then applies session identity and document-version fencing.
+- If the builder defers optional work, the pipeline requests another frame after publishing the current complete frame. A stale session cannot publish or detach a newer session. Session attach/invalidate/detach operations are serialized; a document switch racing a frame build preserves the new session's pending invalidation and rejects the old frame at publication.
+- The pipeline does not perform layout, read document text, dispatch background work or draw pixels. The Compose host still must call `renderNextFrame` from its actual frame callback; source presence alone does not mark the host path WIRED.
+
+JVM test source covers initial frame request, publication generation matching, deferred-work rescheduling, document switch, stale session and detach. BUILD / UNIT_TEST remain pending exact-head CI.
+
+
+### 18.8 Render-frame document identity fencing
+
+The visible-frame model now carries both `DocumentId` and `DocumentVersion`. The frame store rejects a candidate whose document identity differs from the active render-session token, before applying monotonic version and frame-generation checks. This closes the cross-document collision case where two independent documents happen to expose the same numeric revision. Store and pipeline test fixtures now bind frames to their owning session, and a regression test proves a mismatched document frame is rejected without replacing the current frame. This is a correctness guard only; it does not change Piece Tree ownership, layout coordinate semantics, scheduling, or the Compose paint path. BUILD / UNIT_TEST remain pending exact-head CI.
+
+
+### 18.9 Authoritative document commit invalidation
+
+`EditorDocumentRenderBinding` connects the production `EditorDocument.addChangeListener` contract to one attached `EditorRenderSession`. It requests renderer invalidation only from post-commit `EditResult` notifications, after the document owner has published the committed version outside its mutation lock. The binding does not publish edit requests, duplicate Flow Event transport, retain document text, or own the document/session lifecycle.
+
+Registration precedes the baseline version read. Notifications arriving during that interval are coalesced to the greatest observed version and compared with the captured baseline, so commits cannot disappear in the registration race and commits already represented by the baseline do not cause redundant invalidations. Foreign DocumentIds are reported; duplicate or regressing versions are ignored. The binding owns only its listener subscription and should be closed before detaching the render session.
+
+Changed UTF-8 ranges are intentionally escalated to full-frame invalidation here. Mapping them to dirty pixel rectangles requires the current version-matched layout/viewport snapshot and remains the viewport coordinator's responsibility. JVM test source covers commit publication, duplicate/regressing versions, registration/baseline race, foreign document identity and mismatched initial attachment. Exact-head BUILD / UNIT_TEST evidence is still required.
+
+
+### 18.10 Layout-to-draw-frame assembly
+
+`EditorDrawFrameAssembler` is the production adapter between the existing Compose `TextLayoutEngine` output and the immutable renderer frame model. It accepts the exact leased `DocumentSnapshot` used for layout, its `EditorLayoutSnapshot`, resolved physical-pixel viewport configuration and the consumed scheduler generation.
+
+The assembler rejects a document/layout version mismatch before reading any text. For each visible `TextRunLayout`, it calls `DocumentSnapshot.readBounded` with that run's canonical UTF-8 byte range, verifies exact range completion, and copies only the visible glyph payload into the bounded `EditorDrawFrame`. Per-run UTF-8 source reads are capped at four bytes per allowed UTF-16 unit; aggregate source reads are capped at four bytes per frame UTF-16 budget. Run count and decoded UTF-16 units are independently checked. No full-document string, Piece Tree reference or mutable layout object is retained.
+
+Style identifiers are resolved through an injected renderer style resolver; line-number labels and gutter markers are supplied through bounded visible-line callbacks. Fragmented long logical lines emit their gutter label only on fragment zero to avoid repeated line numbers. The returned frame carries the snapshot DocumentId/DocumentVersion and caller-supplied invalidation generation, allowing the existing `EditorRenderFramePipeline` and `EditorRenderFrameStore` to enforce session/version/generation fencing.
+
+Failure is atomic: stale versions, invalid geometry ranges, oversized source windows and incomplete reads abort frame assembly rather than publishing a frame with silently missing glyphs. The snapshot lease remains caller-owned and must stay open until assembly returns. JVM tests cover visible-range reads, style/gutter resolution, version mismatch, incomplete reads and the actual per-run source-byte limit. Exact-head CI must establish BUILD / UNIT_TEST status.
+
+
+### 18.11 Measured selection and caret geometry
+
+`EditorLayoutGeometryMapper` converts selection ranges and caret requests into renderer geometry using only the exact `TextCaretStopLayout` entries emitted by Compose paragraph shaping. It never estimates glyph widths, reads document text or queries Piece Tree internals. Selection and caret requests carry a DocumentVersion and are rejected unless it exactly matches the layout snapshot. Exact byte-offset matches are required; offsets inside grapheme clusters are not rounded to arbitrary pixels. BiDi boundary affinity is honored so one logical byte offset can resolve to its distinct leading/trailing visual positions.
+
+Wrapped selections are intersected with each visible visual row and produce clipped per-row rectangles. Carets resolve against the requested affinity and are clipped to the visible text viewport. Selection count, rectangle count and caret count are bounded by the existing draw-frame model. `EditorDrawFrameAssembler` now accepts immutable selection/caret requests and includes the resolved geometry in the final version-bound frame.
+
+JVM tests cover multi-row wrapped selections, gutter clipping, BiDi affinity, caret geometry and unavailable grapheme-interior endpoints. Exact-head BUILD / UNIT_TEST remains unverified.
+
+
+
+### 18.12 File-event publication and renderer failure recovery
+
+The editor runtime now exposes `EditorFileEventPublisher`, a scoped publication gateway for authoritative file-provider facts. It supports workspace and opaque file scopes, with both suspending publication (honouring the configured Flow Event backpressure policy) and non-blocking `tryPublish`. Both return the original `DeliveryResult`; accepted admission is not subscriber acknowledgement. The gateway deliberately does not watch storage, infer resource changes from UI intent, or retain file bytes/Android objects. Provider, watcher and operation owners must publish only after their actual outcome is known.
+
+The renderer frame pipeline now restores pending invalidation when frame construction throws after consuming the prior request. It retries only while the exact render session remains current, propagates the original frame failure, and attaches any retry-dispatch failure as suppressed. A detached/replaced session is not re-armed. A null frame without deferred work is not automatically retried, preventing an unbounded frame loop when the producer has no publishable snapshot. JVM regression source covers retry generation and subsequent successful publication. Exact-head BUILD / UNIT_TEST remains unverified.
+
+
+### 18.13 Suspendable frame preparation and snapshot lease ownership
+
+The synchronous `EditorRenderFramePipeline.renderNextFrame` remains the frame-thread path for bounded work that does not suspend. A separate `prepareNextFrame` path now supports asynchronous snapshot reads and layout preparation outside the Compose draw callback. It consumes one invalidation generation, awaits a complete frame candidate, validates the generation and publishes through the same `EditorRenderFrameStore`. Preparation failure restores the dirty request only while the exact session remains attached.
+
+`EditorRenderFramePreparer` provides the production integration: acquire one `EditorDocument.snapshot()`, run `EditorLayoutEngine.layout` on that exact snapshot, assemble bounded visible text and geometry, compare the live document version with the snapshot version, then close the snapshot lease in `finally`. A commit racing the assembly discards the stale candidate and queues a fresh invalidation. The class owns no coroutine scope or Android lifecycle; the host supplies cancellation and session lifetime.
+
+The Compose draw callback is consequently a pure paint consumer: read the latest immutable frame and call `EditorSurfaceRenderer`. It must not suspend, acquire a document snapshot, perform layout or materialize whole-document text. JVM regression tests cover suspended preparation and failure recovery. Exact-head BUILD / UNIT_TEST remains pending; Android device frame pacing, cancellation under rapid document switches and performance budgets remain unverified.
+
+
+### 18.14 Compose immutable-frame paint boundary
+
+`EditorRenderSurface` is the terminal Compose painting component for the renderer pipeline. It accepts the newest immutable `EditorDrawFrame` supplied by the host, retains a surface-scoped `EditorSurfaceRenderer` and Compose `TextMeasurer`, and invokes the existing deterministic layer compositor from `Modifier.drawBehind`. It does not acquire document snapshots, run layout, read Piece Tree data, collect Flow events, launch coroutines or schedule another frame. The host remains responsible for observing frame publication, render-session lifecycle, input/scroll/IME and accessibility semantics.
+
+This preserves the required thread boundary: `EditorRenderFramePreparer` builds bounded frames asynchronously; `EditorRenderFrameStore` fences and retains the newest frame; Compose recomposition supplies that immutable value to `EditorRenderSurface`; the surface only paints. A null frame paints nothing, so document detach/switch cannot leave a previously supplied frame visible after the host clears its state.
+
+Android Compose instrumentation source verifies initial background painting, frame replacement on recomposition and null-frame clearing. The next host integration is push-based and lifecycle-bound:
+
+- `EditorRenderFrameStore.observe(session, observer)` registers the observer and captures its initial revisioned snapshot under the same lock. This prevents the subscribe/read race that could otherwise lose the first frame.
+- Store attach, publish and detach produce revisioned state notifications after releasing the store lock. Observer callbacks are serialized per subscription and stale revisions are discarded. Intermediate states may be coalesced under contention; this is a latest-frame state contract, not durable event replay.
+- `EditorRenderFramePipeline` exposes the observation and state-snapshot boundary without making Compose depend on the store implementation.
+- `rememberEditorRenderFrameState` uses Compose `State` plus `DisposableEffect`; session replacement or composition disposal closes the old observation. It does not retain Activity/Fragment/View/Context, create another CoroutineScope, poll, schedule frames or perform layout.
+- The host passes `state.value.frame` to `EditorRenderSurface`. A stale/detached session is represented explicitly by `isCurrentSession=false` and `frame=null`; the paint surface remains a terminal immutable-frame consumer.
+
+Observer callbacks execute on the thread that mutates the store and must remain short. The Compose bridge only updates Compose state; all snapshot acquisition, layout and bounded frame assembly remain in the host's preparation path. JVM tests cover observer registration, revision ordering, replacement, detach and close. Android instrumentation source covers the complete publication-to-paint path and detach clearing. Exact-head BUILD / UNIT_TEST / ANDROID_INSTRUMENTED remains pending until CI executes successfully.
+
+
+### 18.15 Version-aware viewport layout invalidation and geometry reuse
+
+The existing `LayoutInvalidationPlanner` is now connected to committed document changes through `EditorViewportLayoutCoordinator` and the optional viewport-coordinator integration on `EditorDocumentRenderBinding`.
+
+The coordinator retains one immutable visible `EditorLayoutSnapshot` with a document-version fence. On each accepted post-commit `EditResult`, it verifies the version chain before passing changed byte ranges to the planner:
+
+- A contiguous change strictly after the half-open visible range leaves visible geometry unchanged. The coordinator creates a version-rebound immutable layout snapshot for the new document version; the host may pass this exact snapshot to `EditorRenderFramePreparer`.
+- A change before, inside, or exactly at the visible-range end invalidates retained layout and requires fresh measurement.
+- A missed/out-of-order version link is treated as unknown changed ranges and forces a full visible-layout rebuild. The coordinator never guesses missing edit ranges.
+- A viewport-constraint change (size, density, font metrics, wrapping or equivalent layout input) discards geometry even when the document version is unchanged.
+- An older asynchronous layout result cannot overwrite a newer installed layout.
+
+`EditorRenderFramePreparer` accepts an optional reusable layout only when its document version and visible range exactly match the acquired immutable document snapshot and requested range. It still assembles glyph text from the current snapshot, closes the snapshot lease in `finally`, and publishes through the existing session/generation fence. This optimization reuses geometry only; it does not reuse stale text payloads or materialize whole-document content.
+
+The document binding preserves a complete highest-version change receipt if a commit races listener registration and the baseline version read. The coordinator detects any skipped version link and falls back to full layout invalidation. Its decision callback executes on the document listener thread and must remain short; scheduling, cancellation and actual layout remain host responsibilities.
+
+JVM tests cover safe post-viewport reuse, visible edits, version gaps, duplicate/regressing receipts, constraint changes, stale layout rejection, binding integration and preparer reuse. Exact-head CI, Android instrumentation, device behavior and performance acceptance remain pending until independently verified.
+
+
+### 18.16 Compose render-session lifetime owner
+
+Added production `EditorRenderSessionEffect` in `:editor-core:editor-presentation`. The composable attaches a render session when its `(pipeline, documentId)` effect keys become active, then detaches that exact opaque session token on disposal or key replacement. It publishes the session/null lifecycle through a caller callback kept current with `rememberUpdatedState`; the callback is required to stay lightweight.
+
+The effect is deliberately not a frame scheduler or preparation owner. Compose host composition now has a lifecycle binding primitive, while frame observation remains with `rememberEditorRenderFrameState`, snapshot/layout preparation remains with the caller-owned coroutine and `EditorRenderFramePreparer`, and painting remains with `EditorRenderSurface`. This separation avoids coupling attachment cleanup to drawing or implicitly creating a coroutine scope. Source-map entry added at §20.12. Validation is pending exact-head CI; no BUILD / UNIT_TEST / INSTRUMENTED / DEVICE claim is made.
+
+
+### 18.17 Compose frame-clock dispatch bridge
+Implemented production `EditorComposeFrameRequestQueue` and `EditorComposeFrameClockEffect` in `:editor-core:editor-presentation`. The bridge connects the pipeline's generation callback to the Compose frame clock without an Android View/Choreographer dependency. Requests are thread-safe and conflated; dispatch is at `withFrameNanos`, queue capacity is bounded to one, consumer close is handled without leaking a closed-channel exception, and callback exceptions are reported while the consumer remains usable. Coroutine cancellation is preserved. The callback is not a suspendable preparation location: snapshot/layout work must be handed to the host's preparation coroutine, while frame-thread confined rendering stays bounded.
+
+Added Compose instrumentation source covering frame-clock dispatch, latest-generation conflation, queue closure and callback-failure recovery. Source presence is not test execution evidence; exact-head CI and device execution remain pending. The source-map entry is §20.13.
+
+
+### 18.18 Production decoration data pipeline — 2026-12-13
+
+Implemented the five planned decoration pipeline owners in `:editor-core:editor-presentation`:
+
+- `DecorationStore` keeps immutable provider snapshots per source, rejects stale document versions and non-increasing source generations, applies complete full-document publications atomically, and replaces only the requested range for complete range-scoped publications. Incomplete range results are ignored so a provider refresh cannot blank previously rendered diagnostics/search results. Source count and aggregate decoration count are bounded.
+- `DecorationRangeTransformer` accepts an explicit, contiguous old/new edit-range mapping in canonical UTF-8 byte coordinates. It shifts annotations after edits, invalidates annotations whose text was touched, and defines insertion affinity: insertions at a decoration start move it after inserted bytes; insertions at its end do not expand it. It deliberately does not derive edit deltas from `EditResult.changedRanges`, which contains post-commit ranges only.
+- `DecorationMerger` provides deterministic start/priority/end/kind/source/id ordering and coalesces overlapping or adjacent invalidation ranges. Provider-local IDs remain namespaced by source.
+- `VisibleDecorationQuery` selects only decorations intersecting the requested half-open visible byte range and enforces a result limit. Each immutable store snapshot builds one start-sorted entry array and a prefix-maximum-end index; viewport queries binary-search the first possible interval and the end bound instead of sorting/scanning every stored decoration on each frame. It does not perform pixel mapping or read document text.
+- `DecorationInvalidationCoordinator` advances the store through one contiguous committed edit batch, retains and rebases unaffected decorations, drops touched decorations, and returns post-commit dirty ranges plus the provider sources that must refresh.
+
+JVM test source: `DecorationPipelineTest` covers partial source replacement, provider isolation, stale document/source generations, incomplete-result retention, Long byte-range transformation, insertion boundary affinity, touched-range invalidation, visible half-open queries, result budgets, range coalescing and concurrent provider-generation publication fencing.
+
+Integration boundary: the coordinator requires exact old/new edit-range pairs from an authoritative transaction receipt. The current public `EditResult.changedRanges` alone is not sufficient to synthesize those pairs. The returned dirty byte ranges are ready for the existing layout invalidation pipeline but are not yet pixel rectangles; the host remains responsible for connecting provider publications and decoration snapshots to frame assembly.
+
+Status: five production SOURCE files and one JVM TEST SOURCE file are committed on the existing renderer/Flow Event PR branch. Exact-head Gradle build and test execution, Android instrumentation, provider integration, and device/performance verification remain separate gates; no pass is inferred from source presence.
+
+
+### 18.19 Provider decoration to immutable Compose frame integration — 2026-12-13
+
+Implemented the next A6 rendering integration boundary in `:editor-core:editor-presentation`:
+
+- `EditorDecorationFrameAssembler` consumes a `DecorationStoreSnapshot` only when its DocumentId and DocumentVersion match the active document/layout. It performs the existing bounded `VisibleDecorationQuery`, resolves paint style through an injected provider-aware resolver, and maps each decoration to one or more visible wrapped-row fragments using exact measured `TextCaretStopLayout` endpoints.
+- Geometry is clipped to the text viewport and the gutter boundary. Missing grapheme-safe endpoints do not get approximated; that fragment is omitted. Unsupported decoration kinds/styles are omitted by an explicit nullable resolver result rather than assigned invented colors or visual semantics.
+- `EditorDrawFrameAssembler` now accepts an optional `DecorationStoreSnapshot` and delegates to the decoration frame assembler. `EditorRenderFramePreparer` can obtain the exact-version store snapshot from an injected `(DocumentId, DocumentVersion)` provider and passes it into frame assembly; the provider is called against the acquired snapshot identity/version, not an independently sampled live version. The resulting immutable `EditorDecorationGeometry` list is included in `EditorDrawFrame`, which is already consumed by `EditorRenderSurface` and the existing background/foreground decoration paint passes.
+- The injected style resolver is deliberate: `EditorDecoration` is a semantic API contract and does not define color, underline style or theme policy. The renderer must not infer presentation colors from diagnostic kinds or provider metadata without an explicit theme/provider mapping.
+- Added JVM regression coverage for wrapped decorations producing multiple visual fragments, clipping to the text viewport, stale document/version rejection, unsupported style filtering, rejection of unmeasured grapheme endpoints, visible-line range containment, the full `DecorationStoreSnapshot → EditorDrawFrameAssembler → EditorDrawFrame` path, and `EditorRenderFramePreparer` obtaining the exact-version store snapshot and publishing the decorated immutable frame.
+
+Integration remains opt-in at the host call site: the owner must supply the current store snapshot and a resolver tied to the active editor theme/provider policy. No document text is read by the decoration mapper, no Piece Tree implementation is referenced, and no pixel mapping is added to the paint renderer.
+
+Validation status: source and test files are committed on the existing PR branch. Exact-head Gradle BUILD / UNIT_TEST and Android instrumentation have not yet been observed; this section does not claim they passed.
+
+
+### 18.20 Production folding provider and interval-tree foundation — 2026-12-13
+
+Implemented the first production folding subsystem owners in `:editor-core:editor-presentation`, following A6's planned folding sequence and reusing the checked-in `docs/Development-Plan/editor/core` folding semantics:
+
+- `FoldingProviderRegistry` owns thread-safe provider registration for one presentation instance. Registry snapshots are immutable and ordered by descending priority then stable provider ID. Registration handles are idempotent and token-fenced, so closing an obsolete handle cannot unregister a later registration with the same ID. It deliberately does not launch provider jobs or own coroutine scopes.
+- `FoldingRegionNormalizer` canonicalizes canonical-UTF-8 half-open ranges, enforces a configurable region budget, rejects duplicate IDs/ranges and crossing intervals, validates explicit parent references, and derives the nearest geometric parent. Nested and disjoint regions remain valid.
+- `FoldingRegionTree` builds an immutable document/version-pinned hierarchy iteratively (no recursive tree construction), exposes node lookup, ancestor lookup, deepest-containing lookup and outer-to-inner containing paths. Sibling queries use binary search and half-open end semantics. It retains no text, document snapshot or layout.
+- `FoldingSnapshotMerger` validates exact DocumentId, DocumentVersion and computation-scope agreement; rejects incomplete or mixed-scope provider results; namespaces provider-local region IDs; resolves identical ranges by descending provider priority and stable provider ID; and rejects crossing ranges rather than silently discarding structural data. Aggregate provider/region input is bounded before merge allocation.
+- `FoldingPipelineTest` adds JVM regression source for provider ordering/lifecycle, stale registration-handle isolation, parent validation/normalization, deep nesting, interval lookup and half-open boundaries, provider ID namespacing, duplicate-range priority and cross-provider crossing rejection.
+
+Reference reuse: `core/editor/structure/Folding.kt` supplies the provider-owned fold-range concept; `core/editor/structure/FoldingModel.kt` establishes the separation between provider candidates and user collapse state; `core/editor/layout/FoldedLayout.kt` demonstrates hiding folded rows through a layout adapter rather than teaching the renderer to reinterpret text. The new implementation changes the reference's 1-based line/Int model to the editor API's version-pinned UTF-8 byte/Long model and keeps the Piece Tree as the sole document storage owner.
+
+Integration boundary: this batch establishes provider registration, canonical nested structure and deterministic provider merging. It does not yet rebase user collapse state across edits, compute visible-line/fold-placeholder geometry, persist fold choices, or wire syntax/LSP providers. Those remain the next A6 folding owners; no existing layout or renderer is bypassed.
+
+Validation status: production and JVM test sources are committed. Exact-head Gradle BUILD / UNIT_TEST and Android/device validation must be confirmed independently; source presence is not test execution evidence.
+
+### 18.21 Folding edit rebasing and user-state reconciliation — 2026-12-13
+
+The next planned folding owners are implemented in the existing `:editor-core:editor-presentation` module:
+
+- `FoldingEditRebaser` accepts an exact document/version-bound batch of old/new canonical UTF-8 byte ranges. It validates cumulative coordinate consistency and rejects ambiguous or overlapping edits. Fold ranges strictly after the edit batch shift by the accumulated byte delta; ranges before remain unchanged; folds touched by edits are removed so they reopen. Nested parent IDs are recomputed after mapping. A range-scoped provider snapshot is discarded if the edit intersects its computation scope because its completeness guarantee is no longer valid.
+- `FoldingStateReconciler` keeps user collapse state separate from provider candidates. Complete snapshots prune removed IDs. Same-version partial snapshots prune only prior folds intersecting the refreshed scope. Newer partial snapshots conservatively retain prior IDs until an exact edit mapping or full snapshot makes pruning safe. `collapsedByDefault` is applied only to newly discovered IDs, preserving explicit user expansion.
+- Added `FoldingEditRebaserTest` and `FoldingStateReconcilerTest` JVM regression suites covering transaction mapping, boundary affinity, touched-fold invalidation, range completeness, large Long offsets, state retention/pruning and stale/foreign document rejection.
+
+The behavior is adapted from the legacy `FoldingModel.onTextChanged` and `FoldedLayout` sources, while preserving the current architecture's UTF-8 Long coordinates, immutable versioned snapshots and Compose-native separation. No legacy Android View/Canvas type is imported.
+
+Remaining folding work: visible-row/hidden-range indexing, fold command controller, persistence adapter, and wiring provider/state changes into the active viewport/layout invalidation pipeline. Source and test presence are not build or device evidence; exact-head CI remains the verification gate.
+
+
+### 18.22 Folding visibility, command control and persistence — 2026-12-14
+
+Completed the next four folding owners from the authoritative source map in the existing `:editor-core:editor-presentation` module:
+
+- `FoldingVisibilityIndex` consumes an exact-version `FoldingSnapshot`, `FoldingState`, `VisualLineIndex` and an injected byte-offset-to-`TextPosition` resolver. It translates collapsed regions into hidden logical lines after the visible start line, excludes a line beginning exactly at the half-open fold end, merges nested/adjacent ranges, hides every wrapped fragment of hidden logical lines, and builds binary-search run tables for visible↔unfolded row conversion. Fold placeholders anchor to the final visible wrapped fragment of the start line; anchors hidden by a collapsed ancestor are suppressed. It never reads document text or owns a layout engine.
+- `FoldingCommandController` is the synchronized command owner for the active snapshot/state pair. It implements fold, unfold, toggle, recursive fold/unfold, fold-all, unfold-all and reveal at a canonical UTF-8 byte offset. Its generation changes only when a snapshot/state transition is accepted; provider refresh is reconciled and stale document versions are rejected.
+- `FoldingStateCodec` persists stable known region IDs separately from collapsed IDs in a deterministic schema-v1 binary record. It uses strict UTF-8, bounded ID/record sizes, duplicate/subset validation, trailing-byte rejection and CRC32.
+- `FoldingPersistenceAdapter` serializes suspend storage operations behind a coroutine mutex. It preserves explicit expansion through known IDs, applies defaults only to newly discovered IDs, prunes deleted IDs only with a complete document snapshot, retains out-of-scope state for partial snapshots, and reports corrupt records without deleting user data.
+- Corrected `FoldingStateReconciler` so retained IDs outside a prior partial provider snapshot are accepted on subsequent reconciliations; they are user state and cannot be required to exist in a range-scoped provider result.
+
+Added four JVM test files covering visibility/row mapping, command semantics, codec integrity and persistence reconciliation. The reference behavior is taken from the checked-in legacy `FoldingModel.kt` and `FoldedLayout.kt`, while the implementation remains on the current UTF-8 Long/Compose/immutable-snapshot architecture.
+
+Remaining A6 integration work: expose placeholder anchors and hidden-row mapping to final draw-frame/gutter/selection/accessibility surfaces; connect provider computation invalidation to the current document/viewport owner; add syntax/LSP provider adapters and device/performance acceptance. Exact-head build and test evidence remains required.
+
+
+A6.6 hardening: `FoldingVisibilityIndex.toVisibleIndex` returns null for a hidden row when the viewport contains no visible row above it (including a viewport entirely inside a collapsed body). Out-of-scope collapsed IDs retained by partial snapshots are ignored for the current viewport rather than rejected; `foldAll` preserves those IDs. The codec estimates aggregate encoded size before allocating its output buffer.
+
+
+The byte-offset-to-logical-position resolver is itself fenced by DocumentId and DocumentVersion. A layout cannot be combined with a coordinate resolver sampled from another document revision.
+
+
+### Continued implementation — viewport state and anchor foundation (PR #634)
+
+Production source added in `:editor-core:editor-presentation`:
+- revision-bound `ScrollAnchor` and identity/version-fenced `ScrollAnchorResolver`;
+- viewport geometry intersection `VisibleRangeCalculator` operating on the existing measured `EditorLayoutSnapshot` and visual rows;
+- clamped `ViewportStateRestorer` for the public `EditorViewportState` contract;
+- synchronized `ViewportScrollStateController` with immutable snapshots and finite delta validation.
+
+JVM regression sources cover row intersection/empty viewport/inverted bounds, scroll state update/delta clamp/reset, and anchor identity/version rejection. These files are SOURCE/TEST SOURCE only until the current branch head's Gradle jobs complete. Host scroll callback wiring and durable per-document viewport persistence remain subsequent tasks; this increment does not mark them WIRED.
+
+
+### 18.23 Viewport scroll, prefetch and layout coordination — 2026-12-14
+
+Implemented the next viewport owners in the existing `:editor-core:editor-presentation` module, reusing the public `EditorViewportState`, `EditorLayoutSnapshot`, `EditorLayoutEngine` and `LayoutInvalidationPlanner` contracts:
+
+- Scroll bounds are derived from measured content extents minus viewport dimensions. A bounded controller applies absolute and delta scroll requests and immediately clamps after layout bounds change.
+- Prefetch planning consumes signed pixel velocity and a caller-provided measured byte estimate per viewport. It caps both velocity amplification and requested bytes, emits only the adjacent range in the direction of travel, and clamps to the document's canonical UTF-8 byte length.
+- Anchor capture uses the measured visual row intersecting the viewport top and preserves document ID, document version, canonical byte offset and affinity.
+- Viewport layout coordination now connects post-commit changed ranges to `LayoutInvalidationPlanner` and `EditorLayoutEngine`. Geometry reuse is permitted only when the host confirms the same DocumentId and the planner proves that changes are strictly after the visible range. Otherwise it requests the invalidated range, bounded to the snapshot byte length, and rejects a layout result for the wrong document version. Snapshot ownership and closure remain with the caller.
+
+Added five JVM regression source files for bounds, scroll clamping, prefetch direction/budgets, anchor capture and layout reuse/invalidation. The coordinator intentionally does not invent a global visual-row index or duplicate the public viewport state contract.
+
+Remaining integration: wire actual Compose scroll callbacks and viewport dimensions to the controller; connect prefetch plans to document-paging request/cancellation; route frame generations through the renderer's publication gate; persist viewport state per document/session. SOURCE / TEST SOURCE do not imply BUILD / UNIT_TEST / INSTRUMENTED / DEVICE / PERF; those require exact-head evidence.
+
+
+Viewport restore correctness follow-up (same PR): corrected an invalid local-window/global-index assumption. A bounded `EditorLayoutSnapshot.visualLines` list cannot be used as the maximum global visual-row index, so restoration now preserves saved indices by default and clamps only when an authoritative document-wide maximum is supplied. Added JVM regression coverage for large global row indices and explicit clamping.
+
+
+### 18.24 Revision-aware decoration storage and query pipeline — 2026-12-14
+
+Implemented the five planned decoration pipeline owners in `:editor-core:editor-presentation`, plus the shared immutable batch model:
+
+- Provider batches are bound to document identity, exact document revision, source identity/priority and optional range scope. Complete source snapshots replace their prior source output; partial results are stored as independently replaceable shards, and complete/partial modes cannot be mixed for one source revision.
+- The store enforces source, shard and decoration budgets and publishes immutable snapshots with a monotonic generation. Updates are prepared off to the side and committed only after validation; stale, conflicting or over-budget updates leave the existing state unchanged.
+- Exact edit mappings rebase decorations across canonical UTF-8 byte offsets. Decorations intersecting edits are discarded; unaffected later ranges shift through signed cumulative byte deltas. Partial provider shards are invalidated when an edit touches their computed scope.
+- Provider output is merged with source-scoped identity and deterministic decoration/provider priority. A reusable interval index filters one document version and uses prefix-maximum end offsets plus binary search for bounded visible-range queries.
+- Edit invalidation uses both document version and store generation. If a provider writes another batch while an edit rebase is being prepared, the stale rebase is rejected rather than overwriting that same-version update.
+
+Added five JVM regression sources covering store ownership/budgets, insertion and deletion rebasing, merge precedence, visible interval queries and concurrent invalidation fencing.
+
+Integration still pending: wire the query index into `EditorDrawFrame` assembly and the existing `EditorDecorationRenderer`; add real diagnostic/search/diff/LSP provider adapters and viewport invalidation producers. These components do not read or materialize document text. SOURCE / TEST SOURCE does not imply successful build or test execution.
+
+
+Decoration correctness follow-up (same PR): added per-document store-generation fencing to prevent lost same-version provider updates during rebase; rejected overlapping partial source shards and ambiguous same-offset insertion mappings; hardened signed delta arithmetic for deletion cases. Regression sources now cover these conditions.
+
+
+Viewport coordinator follow-up: geometry reuse is now fenced by exact requested-range equality in addition to DocumentId/version. A scroll to a different byte window cannot accidentally return the prior viewport's geometry merely because the latest edit occurred after that old window. Added regression coverage.
+
+
+### 18.25 Long-offset document paging metadata and resident cache — 2026-12-14
+
+Added six production paging sources and five JVM regression sources on the persistent PR #634 branch. This increment supplies revision-bound canonical UTF-8 page descriptors/indexing, Long byte-offset binary lookup, byte-budget admission, pinned-aware deterministic LRU policy, immutable resident page records and explicit idempotent leases. Page boundaries are not synthesized by cutting raw byte offsets: the index validates a contiguous page sequence emitted by a boundary-aware producer.
+
+Important integration boundary: the pre-existing `PieceTreePageCache` remains UTF-16/Int-based, and the storage-owned `PieceTreeDocumentFragmentServer` remains in place. This new paging cache is not yet connected to a DocumentSnapshot fragment reader or unified with those legacy caches. Next planned owner work is page-boundary resolution, DocumentFragmentReader, cache/lease integration and prefetch request deduplication/cancellation, followed by removal/migration of duplicate legacy cache ownership. No build/test success is implied by source presence.
+
+
+### Continued A7 implementation — boundary-aware fragment reader (PR #634)
+
+The document-paging component now has a production bounded fragment reader that consumes the public immutable `DocumentSnapshot` contract. It enforces descriptor DocumentId/DocumentVersion equality, document extent, caller maxBytes, complete chunk response and exact byte-range match before constructing a resident page. It does not close or retain the caller's snapshot. Resident byte accounting uses UTF-16 payload storage size rather than canonical UTF-8 byte range length.
+
+A separate `PageBoundaryResolver` aligns a requested local window to UTF-8 scalar and CRLF boundaries, bounded by the actual supplied bytes; callers must supply overlap when a boundary may straddle the window. Regression source covers scalar continuation endpoints, CRLF splits, invalid ranges and fully-consumed windows.
+
+Cache admission hardening fixes projected byte-budget accounting during iterative eviction and adds tests for LRU fit and page replacement. These remain SOURCE / TEST SOURCE; exact-head Gradle BUILD / UNIT_TEST is not yet verified. Follow-up: implement the authoritative page producer that obtains boundary-safe descriptors, prefetch cancellation/dedup, and migration/unification of legacy UTF-16 cache and fragment-server owners as map specifies.
+
+
+### 18.26 Bounded page-prefetch demand and scheduler — 2026-12-14
+
+Added production demand/policy/scheduler source and JVM regression sources to document-paging. Prefetch demand is immutable and fenced by document ID, exact version and engine generation; page indices are unique, bounded and ordered by explicit direction. The policy emits bounded ahead/behind windows with edge clamps. Scheduler limits simultaneous loaders using a coroutine Semaphore and shares in-flight loads for the same revision/generation/page through a deferred result.
+
+Integration status: SOURCE / TEST SOURCE only. The scheduler is not yet connected to editor-viewport visible range/overscan, cache byte reservation, or PDE attach/detach lifecycle. Next tasks: robust cancellation ownership and byte reservation; add request deduplicator abstraction with cancellation refcounts; wire generation lifecycle and diagnostics; migrate legacy PieceTree page cache/fragment server only after tests establish single cache authority. BUILD / UNIT_TEST not asserted.
+
+
+### 18.27 Bounded long-line window and cross-page continuation primitives — 2026-12-14 (PR #634)
+
+Added production paging primitives for the planned very-long-line and cross-page state path:
+
+- `LongLineWindowPlanner` selects a bounded Long-byte window around a target position, including EOF caret and empty-line cases, using checked arithmetic and no line-text allocation.
+- `CrossPageCarryState` represents incomplete UTF-8 scalar prefixes, pending CR at an EOL seam, and bounded opaque parser/token continuations. UTF-8 prefix validation excludes malformed sequences and complete scalars; caller payloads have explicit configurable limits.
+- JVM regression sources validate centered/clamped windows, Long offset handling, overflow rejection, and carry-state limits/validation.
+
+This is SOURCE / TEST SOURCE only. Window edges are raw byte planning outputs and are not independently guaranteed scalar/CRLF boundaries; the consumer must use the existing `PageBoundaryResolver` with supplied overlap. These classes are not yet connected to an authoritative paged line reader, grammar/token carry adapter, viewport prefetch, or the page-cache lease path. Exact-head Gradle build and tests are not asserted. Next integration should preserve the single Piece Tree owner and route all text access through snapshot-bounded reads.
+
+
+### 18.28 Neutral prefetch Long-extent arithmetic hardening — 2026-12-14 (PR #634)
+
+Adjusted neutral-direction page planning to use bounded left/right distance arithmetic rather than unchecked `anchor + distance` comparisons. This prevents wraparound at Long document/page extents. Also capped eager result-list initial capacity while retaining the configured output bound. Added a near-`Long.MAX_VALUE` regression test. Source-level change only; exact-head BUILD / UNIT_TEST remains unverified.
+
+
+### 18.29 Cancellation-safe page request deduplication and viewport demand ownership — 2026-12-14 (PR #634 continuation)
+
+Completed the next A7 paging lifecycle slice in the existing `:editor-core:document-paging` owner:
+
+- Added `PageRequestKey` for immutable page identity: DocumentId + DocumentVersion + page index. Engine generation is intentionally excluded from page-content identity, allowing overlapping viewport generations to share the same version-bound page read.
+- Added `PagePrefetchDemandKey` for replaceable demand ownership: DocumentId + DocumentVersion + generation. A generation collision in another document/version can no longer cancel unrelated work.
+- Added `PageRequestDeduplicator` with reference-counted waiters, lazy loader start, final-waiter cancellation, failure eviction/retry, synchronous close and caller-scope non-ownership.
+- Reworked `PagePrefetchScheduler` to use the deduplicator, preserve a newer generation's shared load when an older demand is cancelled, bound concurrent loaders, propagate failures to the requesting coroutine, and synchronously reject/cancel work after close.
+- Added immutable scheduler/deduplicator statistics for active demand, in-flight page requests and waiter counts.
+- Added focused JVM regression sources for identity keys, same-page deduplication, cross-generation sharing, waiter cancellation, final-waiter loader cancellation, close, failure propagation and retry.
+- Updated the module README and comprehensive source map.
+
+Status: production SOURCE and JVM TEST SOURCE are present. Exact-head Gradle compilation/unit-test execution, integration with the Paged Document Engine attach/detach lifecycle, cache byte reservation and viewport/device acceptance are still unverified. No BUILD / UNIT_TEST / DEVICE / PERF pass is claimed.
+
+
+A7 lifecycle contract correction: page loaders now receive the full `PageRequestKey` and must own a version-bound snapshot lease for the complete load duration. Exact document/version/generation cancellation is exposed separately from the legacy generation-only compatibility method; cancellation in one document cannot cancel an unrelated document that happens to reuse the same generation. Added a JVM regression source for this isolation rule. This remains SOURCE / TEST SOURCE until exact-head validation.
+
+
+### A7 viewport-demand to resident-page cache integration — 2026-12-14 (PR #634 continuation)
+
+Implemented a production integration slice in the authoritative `:editor-core:document-paging` module:
+
+- `PagePrefetchDemandFactory` converts an exact `DocumentPageIndex` revision, anchor page, scroll direction and generation into a bounded `PagePrefetchDemand`. It rejects out-of-range anchors and normalizes neutral-direction ordering to the demand contract.
+- `PagePrefetchCacheCoordinator` wires demand to the existing cancellation-safe `PagePrefetchScheduler`, `DocumentFragmentReader` and `DocumentPageCache`. It validates document/version/page identity, short-circuits resident cache hits, obtains a dedicated immutable snapshot lease per load, validates the lease revision, admits only successful page reads, surfaces cache admission failures and closes each snapshot in `finally`.
+- Added JVM test sources for directional demand construction, neutral-order normalization, empty-document behavior, invalid anchor rejection, cache revision binding and invalid read-budget rejection.
+
+Files: 2 production Kotlin sources and 3 JVM test sources (plus this plan/map update). A further regression test rejects a foreign-document demand before snapshot acquisition. Status: SOURCE / TEST SOURCE only. The integration is not yet connected to the live Compose viewport callbacks or Paged Document Engine attach/detach owner. The cache still coexists with the legacy UTF-16 `PieceTreePageCache` and storage-owned fragment server; no migration or single-cache-authority claim is made. BUILD / UNIT_TEST / INSTRUMENTED / DEVICE / PERF require exact-head evidence.
+
+
+### A7 viewport-demand replacement and in-flight byte admission — 2026-12-14 (PR #634 continuation)
+
+Implemented in the existing consolidated `:editor-core:document-paging` module:
+
+- `PageLoadReservation.kt` [PR SOURCE]: idempotent closeable reservation for transient page-load memory; separate from a resident page lease.
+- `PageLoadByteBudget.kt` [PR SOURCE]: FIFO weighted admission for in-flight page decoding. Oversized requests fail before I/O; queued requests are cancellation-safe; budget close rejects pending work; immutable counters expose reserved bytes and queue depth.
+- `PagePrefetchCacheCoordinator.kt` [PR SOURCE MODIFIED]: obtains a conservative decoded-heap reservation (2 × indexed UTF-8 byte extent) before acquiring a snapshot or reading. Reservation is released after cache admission or on every failure/cancellation path. Resident cache budget and transient decode budget remain separately accounted.
+- `ViewportPageDemandAdapter.kt` [PR SOURCE]: converts a measured half-open viewport byte range into page demand using the exact revision-bound index; all visible pages are excluded from speculative prefetch, including the EOF and empty-document cases.
+- `PagePrefetchDemandController.kt` [PR SOURCE]: owns the replaceable latest demand for one editor session; monotonically increasing generations cancel and join prior demand before new work executes. It does not own the scheduler or caller scope.
+
+JVM TEST SOURCE:
+- `PageLoadByteBudgetTest.kt`: exact accounting, idempotent release, FIFO weighted admission, cancellation removal, oversized request and closed-budget behavior.
+- `ViewportPageDemandAdapterTest.kt`: visible-page exclusion, EOF anchor, empty document and indexed-extent validation.
+- `PagePrefetchDemandControllerTest.kt`: generation replacement, monotonic generation guard, owned-job cancellation and caller-scope preservation.
+
+Status: 4 new production Kotlin files + 1 modified production coordinator; 3 new JVM test sources. These remain SOURCE / TEST SOURCE. The adapter/controller are not yet called by the real Compose viewport host or a fully orchestrating PDE session. Legacy `PieceTreeDocumentFragmentServer` and `PieceTreePageCache` consolidation is still open; no second cache is declared authoritative. Exact-head BUILD / UNIT_TEST / INTEGRATION / DEVICE / PERF remain separate and unverified.
+
+
+**Bounded-admission hardening (same PR):** `PageLoadByteBudget` now caps its FIFO waiter queue (default 1,024) and fails admission when the queue is full; `PagePrefetchPolicy` caps one demand at 4,096 pages. These limits prevent the new accounting layer from replacing unbounded in-flight memory with an unbounded queue of suspended coroutines. This remains SOURCE / TEST SOURCE pending exact-head validation.
+
+PagePrefetchDemandController now cancels the superseded Job synchronously before starting the replacement lazy Job, then joins the prior Job before executing the new demand. This closes the rapid-submit race where a replacement Job could itself be cancelled before its coroutine body ran, leaving an older demand active. `PagePrefetchDemandControllerTest.rapidlySupersededLazyDemandCannotLeaveOlderJobRunning` covers the race. This correction is SOURCE / TEST SOURCE only.

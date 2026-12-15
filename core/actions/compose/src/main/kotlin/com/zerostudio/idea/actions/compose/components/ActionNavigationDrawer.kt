@@ -30,8 +30,11 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import com.zerostudio.idea.actions.compose.ActionIconContent
+import com.zerostudio.idea.actions.compose.haptics.ActionHapticType
+import com.zerostudio.idea.actions.compose.haptics.LocalActionHapticFeedback
 import com.zerostudio.idea.actions.core.model.ActionSurface
 import com.zerostudio.idea.actions.core.tree.ActionTreeSnapshot
 import com.zerostudio.idea.actions.core.tree.ResolvedActionTreeNode
@@ -159,6 +162,7 @@ private fun ActionNavigationDrawerContent(
     header: (@Composable ColumnScope.() -> Unit)?,
     footer: (@Composable ColumnScope.() -> Unit)?,
 ) {
+    val haptics = LocalActionHapticFeedback.current
     Column(
         modifier = Modifier
             .focusGroup()
@@ -188,6 +192,10 @@ private fun ActionNavigationDrawerContent(
                         .graphicsLayer { alpha = if (isEnabled) 1f else 0.38f }
                         .semantics {
                             contentDescription = definition.accessibilityLabel ?: definition.title
+                            stateDescription = buildList {
+                                if (node.state.checked) add("Selected")
+                                if (!isEnabled) add(node.state.disabledReason ?: "Unavailable")
+                            }.joinToString(". ")
                             if (!isEnabled) disabled()
                         },
                     icon = {

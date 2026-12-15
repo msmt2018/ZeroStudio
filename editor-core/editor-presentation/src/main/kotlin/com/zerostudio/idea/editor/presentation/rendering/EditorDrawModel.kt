@@ -1,6 +1,7 @@
 package com.zerostudio.idea.editor.presentation.rendering
 
 import com.zerostudio.idea.editor.api.features.EditorDecoration
+import com.zerostudio.idea.editor.api.model.DocumentId
 import com.zerostudio.idea.editor.api.model.DocumentVersion
 import com.zerostudio.idea.editor.api.model.TextRange
 import java.util.Collections
@@ -12,6 +13,7 @@ import java.util.Collections
  * document-wide String or derive text by materializing the backing document.
  */
 class EditorDrawFrame(
+  val documentId: DocumentId,
   val documentVersion: DocumentVersion,
   val visibleRange: TextRange,
   val viewportWidthPx: Float,
@@ -33,6 +35,7 @@ class EditorDrawFrame(
   indentGuides: List<EditorDrawRect> = emptyList(),
   errorStripe: EditorErrorStripeGeometry? = null,
   inlineWidgets: List<EditorInlineWidgetGeometry> = emptyList(),
+  val documentId: DocumentId? = null,
 ) {
   val lines: List<EditorDrawLine> = immutableCopy(lines)
   val selectionBackgrounds: List<EditorDrawRect> = immutableCopy(selectionBackgrounds)
@@ -138,6 +141,9 @@ class EditorDrawFrame(
   }
 }
 
+/** Resolved paragraph direction for an isolated visible glyph run. */
+enum class EditorDrawTextDirection { LTR, RTL }
+
 /** A single positioned text segment; shaping is performed by the Compose text renderer. */
 data class EditorDrawTextRun(
   val text: String,
@@ -149,6 +155,7 @@ data class EditorDrawTextRun(
   val colorArgb: Int,
   val fontWeight: Int = 400,
   val letterSpacingPx: Float = 0f,
+  val textDirection: EditorDrawTextDirection = EditorDrawTextDirection.LTR,
 ) {
   init {
     require(text.length <= EditorDrawFrame.MAX_TEXT_RUN_UTF16_UNITS) {

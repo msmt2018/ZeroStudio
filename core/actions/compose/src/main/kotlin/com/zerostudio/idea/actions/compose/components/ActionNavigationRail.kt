@@ -12,6 +12,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.zerostudio.idea.actions.compose.ActionIconContent
+import com.zerostudio.idea.actions.compose.haptics.ActionHapticType
+import com.zerostudio.idea.actions.compose.haptics.LocalActionHapticFeedback
 import com.zerostudio.idea.actions.core.model.ActionSurface
 import com.zerostudio.idea.actions.core.tree.ActionTreeSnapshot
 import com.zerostudio.idea.actions.core.tree.ResolvedActionTreeNode
@@ -37,6 +39,7 @@ fun ActionNavigationRail(
     footer: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
     val actions = collectRailActions(snapshot.nodes)
+    val haptics = LocalActionHapticFeedback.current
     NavigationRail(
         modifier = modifier.focusGroup().semantics { contentDescription = "Primary navigation" },
         header = header,

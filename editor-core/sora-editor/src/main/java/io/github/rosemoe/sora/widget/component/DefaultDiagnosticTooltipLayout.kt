@@ -9,7 +9,7 @@ import android.view.ViewGroup
 import android.widget.PopupMenu
 import android.widget.TextView
 import io.github.rosemoe.sora.I18nConfig
-import io.github.rosemoe.sora.R
+import com.zerostudio.idea.editorcore.sora.R
 import io.github.rosemoe.sora.lang.diagnostic.DiagnosticDetail
 import io.github.rosemoe.sora.widget.schemes.EditorColorScheme
 import kotlin.math.max

@@ -2,6 +2,7 @@ package com.zerostudio.idea.editor.presentation.rendering
 
 import com.zerostudio.idea.editor.api.features.DecorationKind
 import com.zerostudio.idea.editor.api.features.EditorDecoration
+import com.zerostudio.idea.editor.api.model.DocumentId
 import com.zerostudio.idea.editor.api.model.DocumentVersion
 import com.zerostudio.idea.editor.api.model.TextOffset
 import com.zerostudio.idea.editor.api.model.TextRange
@@ -257,6 +258,72 @@ class EditorRendererCoreTest {
   }
 
   @Test
+  fun schedulerRetriesNewestGenerationWhenFrameRequestFailsDuringConcurrentInvalidation() {
+    val callbackEntered = java.util.concurrent.CountDownLatch(1)
+    val releaseCallback = java.util.concurrent.CountDownLatch(1)
+    val requested = java.util.concurrent.CopyOnWriteArrayList<Long>()
+    val callbackCount = java.util.concurrent.atomic.AtomicInteger()
+    val scheduler = EditorDrawScheduler(requestFrame = { generation ->
+      if (callbackCount.incrementAndGet() == 1) {
+        callbackEntered.countDown()
+        check(releaseCallback.await(5, java.util.concurrent.TimeUnit.SECONDS))
+        throw IllegalStateException("simulated frame dispatcher failure")
+      }
+      requested += generation
+    })
+    val firstFailure = java.util.concurrent.atomic.AtomicReference<Throwable?>()
+    val firstRequest = Thread {
+      try {
+        scheduler.invalidate(rect(0f, 0f, 2f, 2f))
+      } catch (failure: Throwable) {
+        firstFailure.set(failure)
+      }
+    }
+
+    firstRequest.start()
+    assertTrue(callbackEntered.await(5, java.util.concurrent.TimeUnit.SECONDS))
+    val newestGeneration = scheduler.invalidate(rect(10f, 10f, 12f, 12f))
+    releaseCallback.countDown()
+    firstRequest.join(5_000)
+
+    assertFalse(firstRequest.isAlive)
+    assertNull(firstFailure.get())
+    assertEquals(listOf(newestGeneration), requested.toList())
+    val pending = scheduler.consumePendingInvalidation()
+    assertNotNull(pending)
+    assertEquals(newestGeneration, pending!!.generation)
+    assertFalse(pending.fullFrame)
+    assertEquals(2, pending.dirtyRectangles.size)
+  }
+
+  @Test
+  fun schedulerRetainsDirtyStateAndRearmsAfterTerminalDispatchFailure() {
+    val requested = mutableListOf<Long>()
+    var failFirstRequest = true
+    val scheduler = EditorDrawScheduler(requestFrame = { generation ->
+      if (failFirstRequest) {
+        failFirstRequest = false
+        throw IllegalStateException("dispatcher unavailable")
+      }
+      requested += generation
+    })
+
+    try {
+      scheduler.invalidate(rect(0f, 0f, 2f, 2f))
+      throw AssertionError("Expected the first frame request to fail")
+    } catch (_: IllegalStateException) {
+      // The dirty region remains pending even though no callback was accepted.
+    }
+
+    val nextGeneration = scheduler.invalidate(rect(10f, 10f, 12f, 12f))
+    assertEquals(listOf(nextGeneration), requested)
+    val pending = scheduler.consumePendingInvalidation()
+    assertNotNull(pending)
+    assertEquals(nextGeneration, pending!!.generation)
+    assertEquals(2, pending.dirtyRectangles.size)
+  }
+
+  @Test
   fun schedulerEscalatesOverflowToFullFrameAndCanBeCancelled() {
     val requested = mutableListOf<Long>()
     val scheduler = EditorDrawScheduler(maxDirtyRectangles = 1, requestFrame = { requested += it })
@@ -272,6 +339,7 @@ class EditorRendererCoreTest {
 
   private fun frame(
     lines: List<EditorDrawLine>,
+    documentId: DocumentId = DocumentId("renderer-document"),
     carets: List<EditorCaretGeometry> = emptyList(),
     decorations: List<EditorDecorationGeometry> = emptyList(),
     whitespaceMarks: List<EditorWhitespaceMark> = emptyList(),
@@ -279,6 +347,7 @@ class EditorRendererCoreTest {
     errorStripe: EditorErrorStripeGeometry? = null,
     inlineWidgets: List<EditorInlineWidgetGeometry> = emptyList(),
   ) = EditorDrawFrame(
+    documentId = documentId,
     documentVersion = DocumentVersion(1),
     visibleRange = range(0, 3),
     viewportWidthPx = 320f,

@@ -110,3 +110,23 @@ The module must not depend on Compose, Sora, LSP4J transport, Tree-sitter native
 | DEVICE | Android device/OS test report |
 | PERF | repeatable large-file memory/latency report |
 
+
+
+### PDE prefetch milestone continuation
+
+The document-paging module now provides a first production prefetch demand/policy/scheduler layer. It is intentionally not marked WIRED: the viewport overscan adapter, PDE generation lifecycle, byte budget reservation, and cancellation reference-count proof are still required before it becomes an authoritative production path. Update acceptance to require integration-level tests with real snapshot reads, stale generation rejection, and release of all in-flight/lease counters after cancellation.
+
+
+### PDE-4 continuation — viewport demand ownership and byte-budgeted reads
+
+The document-paging layer now contains:
+- A viewport-range adapter that resolves the visible half-open byte range against the exact immutable page index, excludes all visible pages from speculative demand, and handles EOF/empty documents.
+- A per-session demand controller that accepts monotonically increasing generations, cancels and joins superseded work, and never closes the shared scheduler/caller scope.
+- A FIFO weighted in-flight byte budget. The page coordinator reserves a conservative upper bound of two decoded heap bytes per indexed UTF-8 byte before acquiring a snapshot or starting a read; the reservation is released after cache admission or in all failure/cancellation paths.
+
+This is SOURCE / TEST SOURCE, not yet WIRED to the actual Compose viewport callback or a complete PagedDocumentEngine session. Next required work remains: bind attach/detach and document-change listeners to the demand controller; create safe page indices from the authoritative storage coordinate index; route active visible-window leases to the host; then migrate the legacy fragment server/cache without dual cache authority.
+
+
+Bounded work admission: the in-flight byte reservation queue is capped (default 1,024 queued requests), and a single prefetch demand is capped at 4,096 page identities. Queue saturation is an explicit admission failure rather than an unbounded suspended-coroutine backlog.
+
+Demand replacement race correction: superseded work is cancelled synchronously before the replacement lazy Job starts; the replacement joins the previous Job before executing. This prevents a rapidly superseded lazy Job from skipping its own cancellation body and orphaning older work. A dedicated regression test is source-present; execution remains unverified.

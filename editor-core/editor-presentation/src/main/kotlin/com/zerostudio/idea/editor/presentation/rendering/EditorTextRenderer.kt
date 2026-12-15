@@ -7,6 +7,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.geometry.Offset
@@ -54,6 +55,10 @@ class EditorTextRenderer(
             fontSize = (run.fontSizePx / (density * fontScale)).sp,
             fontWeight = FontWeight(run.fontWeight),
             letterSpacing = (run.letterSpacingPx / (density * fontScale)).sp,
+            textDirection = when (run.textDirection) {
+              EditorDrawTextDirection.LTR -> TextDirection.Ltr
+              EditorDrawTextDirection.RTL -> TextDirection.Rtl
+            },
           )
           val layout = layoutCache.measure(
             textMeasurer = textMeasurer,

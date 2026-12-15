@@ -38,3 +38,19 @@ These are production state-management components, not sample code. Full request 
 - Cache, prefetch, active leases and all downstream windows have explicit budgets.
 - No full-file String/CharArray/ByteArray in the large-document path.
 - 100 MiB bounded-memory support remains unverified until backing-source storage and device profiling pass.
+
+
+## Prefetch source increment
+
+The document-paging module includes bounded directional page demand, a prefetch policy, and a coroutine scheduler that limits active loads and shares an in-flight result for matching document/version/generation/page keys. This implementation is a source milestone only. It remains unconnected to viewport/PDE lifecycle and byte-reservation accounting; it is not claimed fully wired or validated.
+
+
+## Latest paging integration source
+
+The document-paging implementation now includes:
+- viewport byte-range to page-demand conversion with all visible pages excluded from speculative prefetch;
+- per-session latest-demand replacement using monotonic generations;
+- FIFO weighted transient decoded-memory reservations, with a bounded waiter queue and a 2× UTF-8 extent reservation before snapshot reads;
+- a hard cap of 4,096 page identities per prefetch demand.
+
+These are SOURCE / TEST SOURCE components. The Compose viewport callback and full PagedDocumentEngine attach/read/detach orchestration are still not wired. The new cache is not yet the sole cache authority while the legacy Piece Tree fragment server remains active.
