@@ -1,3 +1,11 @@
+> **AGP plugin marker resolution repair（2026-12-15，PR #640）**：Flow Event workflow 在 Gradle project configuration 阶段、任何模块源码编译前，无法解析 `com.android.application:9.5.0`。AGP 9.5.0 的官方发布说明要求 Gradle 9.6.0，当前 wrapper 已是 9.6.0，因此不降级 AGP；将权威 `google()` plugin repository 前置，避免先经过 Central/Plugin Portal 镜像造成 Android plugin marker 解析失败。需以 exact-head 重跑确认。
+
+> **Android Lifecycle adapter compile repair（2026-12-15，PR #640）**：`LifecycleEventCollector` 曾把未公开、未使用的 AtomicBoolean 状态额外传入只接受 Job 的 `LifecycleSubscription`，现移除无效状态并保留 repeatOnLifecycle collection/cancellation 语义。`:flow-event:flow-event-android` 的 `LifecycleEventDomainExtensions` 使用 Runtime 的 `EventDomain`，但 Android 模块未声明 Runtime 依赖；现添加 `api(project(":flow-event:flow-event-runtime"))`，使公开扩展 API 的类型依赖正确传递。等待 exact-head CI 验证。
+
+> **Flow Event / Sora build blocker repair（2026-12-15，PR #640）**：从 main exact-head 的 CI 日志定位到 `InMemoryEventBus.kt` 中两套 scope/sequence reclamation 实现被重复合并，造成重复属性、重复 `releaseScope` 和重复 `TopicStream.initialSequence` 构造参数；已保留按 scope 反向索引回收的实现并移除旧重复实现。Sora module 缺少公开 API 所需的 `androidx.collection` 依赖，且 11 个源码文件仍引用旧 namespace 的 `io.github.rosemoe.sora.R`；已将 collection 作为 API 依赖并统一到 module namespace `com.zerostudio.idea.editorcore.sora.R`。以上为源码修复，不代表构建已通过，必须等待 PR exact-head CI。
+
+> **Editor 生产源码首批落地（2026-12-15）**：以 main HEAD `2bcecc0bca818846692dd226b0e533bb47b2791e` 为基线，新建 `feat/flow-event-editor-foundation` 开发分支。审计确认 `:flow-event:flow-event-editor` 原先只有 Gradle 配置，没有 `src/main` 生产源码；旧 `:editor-core:editor-runtime` 中已有的 EditorEventHub/DocumentEventBinding 是 Core adapter，不等于 Editor 专项协议实现。本批新增 15 个生产 Kotlin 文件，覆盖 DocumentRevision/Sequence、UTF-16 TextRange/TextEdit、原坐标 Transaction、DocumentChange、Snapshot descriptor、version validator、sequencer、batch、atomic processor、in-memory journal、Core publisher/subscriber adapter、EditorInstance-local StateFlow。不新增测试源码。Journal 明确为进程内非持久化实现；Processor 原子性依赖 DocumentChangeApplier 契约；尚未宣称接入真实 Document engine。下一阶段继续完成 snapshot/resync、持久化 Journal SPI、外部文件变更协调、Sora/DocumentProvider adapter、save/history/language/search/format/diagnostics 协议和真实生产者接线。当前 main exact-head 的 Flow Event/Core、Editor Core、Renderer 三条验证均失败，尚未把任何失败标记为通过。
+
 > **本轮组合 Flow 托管订阅（2026-12-14）**：Core 新增 `Flow<EventEnvelope<T>>.subscribeIn`，将组合后的 cold event Flow 交给一个 owner child Job/SubscriptionHandle 管理；原 `EventSubscriber` 与 `ScopedEventBus` 托管入口复用同一过滤、失败、Lazy start 和取消实现。源码地图与 Core 模块计划已同步；新增测试覆盖 Lazy start、单次上游收集、过滤顺序和 owner cancellation。按模块顺序，本轮不扩展独立 Benchmark Gradle 模块；该 API 的生命周期性能比较留待 Core 验收通过后在 Benchmark 模块实现。当前验证受构建环境阻塞：Nyx 无法识别 linked worktree；使用仓库提供的 `ZEROSTUDIO_SKIP_NYX=true` 后，Gradle 又无法解析 Kotlin JVM 插件 `2.4.21`。因此本地 test/check 尚未通过或执行，不宣称本轮验证通过，也不宣称性能提升。
 
 > **Core 批量订阅注册扩展（2026-12-13）**：在现有单条 SubscriptionRegistry.register API 之外，新增 SubscriptionSpec、SubscriptionRegistrationGroup 和 registerAll/removeAll。整批 topic/scope topology 在写入前完成预检；注册只发布一次 immutable routing snapshot；组句柄关闭时批量移除并只发布一次新快照。新增 1,024 条批量注册、批次内/对现有拓扑冲突全量回滚、exact/descendant 顺序和幂等 teardown 测试；Registry JMH 增加 registerBatchAndUnregister，与逐条注册对照。该扩展优化生命周期写路径，不改变 lock-free snapshot dispatch、SharedFlow partition 或事件顺序语义。新源码尚待 exact-head CI；JMH 原始结果未采集，不宣称性能提升。
@@ -12,8 +20,8 @@
 
 # ZeroStudio Flow Event — 全场景开发计划与源码地图
 
-> 状态：P1 Core 源码已合入 main，但编译验收仍阻塞；Editor-domain adapter 已存在于 `:editor-core:editor-runtime`，真实 document/session producer 尚未接线。P0 旧事件系统审计未关闭，P2 Contracts 与通用 Runtime 模块未落地；Android lifecycle adapter module 已在当前开发分支落地，尚待精确提交构建验证。
-> 核对基线：2026-12-12，main HEAD `5f7c27b1cac06b3b918391f276a6c170f7d429f4`；Flow/Event/Editor 生产源码基线 `8a6ef752b95da1387a72390a54809f9dbc2ef4b5`，之后仅文档变更。
+> 状态（2026-12-15）：Core、Contracts、Runtime、Android 的 Gradle 模块与主要生产源码已存在；Editor Gradle 模块此前为空，本轮开始补齐生产协议。Editor 专项仍处于生产实现阶段；P0 旧 EventBus 调用点审计/迁移未关闭。Testing 与 Diagnostics 模块尚未注册为正式 Gradle 模块；Benchmark 已注册但需按模块顺序推进。main exact HEAD 的 Flow Event、Editor Core、Renderer 验证失败，不能宣称构建通过。
+> 核对基线：2026-12-15，main HEAD `2bcecc0bca818846692dd226b0e533bb47b2791e`；Editor 生产源码首批工作分支 `feat/flow-event-editor-foundation`。
 > 主线状态：PR #620 合入 P1 Core，PR #621 文档复核已合并。历史 Core Verification #308 编译失败、#309 被取消；当前 main 精确 HEAD 的 Core #322 与 Editor Core/Flow Event #846 均失败于 Core 编译，APK #3352 正在运行，尚无成功验证结论。
 > 目标：为 ZeroStudio 建立统一、强类型、可组合、可观测、可测试的 Kotlin Flow 事件基础设施，覆盖 IDE 当前业务与未来扩展场景。
 > 约束：简单场景保持简单；复杂场景按需引入隔离、背压、顺序、持久化和恢复能力。事件系统不替代 UI 回调、Repository、数据库事务、任务执行器或 IPC。

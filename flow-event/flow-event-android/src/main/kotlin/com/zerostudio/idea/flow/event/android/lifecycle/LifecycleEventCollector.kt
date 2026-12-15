@@ -9,7 +9,6 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
-import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Collects only while the owner is at or above [minActiveState].
@@ -35,17 +34,11 @@ public class LifecycleEventCollector(
   ): LifecycleSubscription = collect { flow.collect(collector) }
 
   internal fun collect(block: suspend CoroutineScope.() -> Unit): LifecycleSubscription {
-    val activeCollection = AtomicBoolean(false)
     val collectionJob: Job = lifecycleOwner.lifecycleScope.launch {
       lifecycleOwner.lifecycle.repeatOnLifecycle(minActiveState) {
-        activeCollection.set(true)
-        try {
-          block()
-        } finally {
-          activeCollection.set(false)
-        }
+        block()
       }
     }
-    return LifecycleSubscription(collectionJob, activeCollection)
+    return LifecycleSubscription(collectionJob)
   }
 }

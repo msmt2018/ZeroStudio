@@ -1,7 +1,7 @@
 # Flow Event Editor — 编辑器增量事件、版本、事务与 Journal 开发计划 / 源码地图
 
 > 规范来源：父计划第 3 节 02 Editor、03 File/Workspace 边缘情况、11 LSP、16 Preview、18 Collaboration；以及第 4–7、10–14 节。
-> 状态：P5 Editor 设计阶段；Gradle 模块已注册不代表增量协议、Journal 或 Sora adapter 已实现。
+> 状态（2026-12-15）：P1 生产协议基础实现中。Gradle 模块此前只有 build.gradle.kts；本轮新增 15 个生产 Kotlin 文件，测试源码仍按总体计划延后。Snapshot/Resync、持久化 Journal、真实 Document/Sora/FileWatcher adapter 与完整业务事件接线尚未完成。
 > Gradle project：`:flow-event:flow-event-editor`；Package：`com.zerostudio.idea.flow.event.editor`。
 > 依赖：Core + Contracts；核心模型优先 Kotlin/JVM。Android/Sora 依赖仅在 adapter 边界，必要时由 Android 集成层承接。
 
@@ -905,3 +905,96 @@ Editor 的统一订阅与事件身份
 **当前标记：Editor Flow Event 是 ZeroStudio 编辑器方向的首要基础开发任务。**
 
 计划已明确。后续实际推进时，第一步应当是检查现有 Flow Event Core、Contracts、Runtime 的最新源码和编译状态，再开始 Editor 模块的第一批生产源码，避免架构重复与依赖错位。
+
+
+---
+
+## 15. 生产源码实施状态与当前源码地图（2026-12-15）
+
+### 15.1 已落地生产源码（首批，15 files）
+
+Gradle module：`:flow-event:flow-event-editor`  
+Package root：`com.zerostudio.idea.flow.event.editor`
+
+```text
+src/main/kotlin/com/zerostudio/idea/flow/event/editor/
+├── api/
+│   ├── DocumentEventPublisher.kt
+│   └── DocumentEventSubscriber.kt
+├── model/
+│   ├── DocumentVersion.kt
+│   ├── TextEdit.kt
+│   ├── DocumentTransaction.kt
+│   ├── DocumentChange.kt
+│   └── DocumentSnapshotDescriptor.kt
+├── change/
+│   ├── DocumentVersionValidator.kt
+│   ├── DocumentChangeSequencer.kt
+│   ├── DocumentChangeBatch.kt
+│   └── DocumentChangeProcessor.kt
+├── journal/
+│   ├── JournalModels.kt
+│   └── DocumentChangeJournal.kt
+└── state/
+    ├── EditorInstanceState.kt
+    └── EditorStateStore.kt
+```
+
+### 15.2 已实现的协议约束
+
+- `DocumentRevision` 与 `DocumentSequence` 分离；前者代表内容版本，后者代表文档变更流提交顺序。
+- `TextRange` 明确使用 UTF-16 code unit 半开区间；不混用字节偏移或 code point。
+- `DocumentTransaction` 的 edit 使用 beforeRevision 原始坐标，强制有序、非重叠、单次 revision 递增；消费者必须按倒序偏移应用或使用等价原坐标事务引擎。
+- `DocumentChangeBatch` 保留每个事务边界，不把多事务合并成不可追溯编辑。
+- `DocumentChangeProcessor` 对 revision/sequence gap 拒绝继续推进游标；游标只在原子 applier 成功后更新。
+- `DocumentChangeJournal` 明确 append continuity、replay cursor 与 retention gap；`InMemoryChangeJournal` 仅进程内暂存，不具备崩溃持久性。
+- `EditorStateStore` 只管理单个 EditorInstance 的 cursor/selection/viewport/focus；不把高频视图状态伪装成文档内容事件。
+- Core publisher/subscriber adapter 使用独立强类型 Topic；事件 admission 不代表消费者处理 ACK。
+
+### 15.3 尚未完成（不可标记为完成）
+
+| 子系统 | 状态 | 下一阶段要求 |
+|---|---|---|
+| Snapshot provider / resync session | 未完成 | gap 检测、请求关联、超时/取消、版本校验、stale snapshot 拒绝、恢复失败状态 |
+| Durable Journal | 未完成 | storage transaction SPI、原子记录/游标提交、完整性校验、retention/replay |
+| Change merge / conflict resolution | 未完成 | 保留事务边界的可证明合并；定义 remote/external conflict |
+| Document state / dirty / save | 未完成 | revision 对齐、save target/result revision、并发保存处理 |
+| History / undo / redo | 未完成 | 与 transaction revision 一致，禁止伪造倒退版本 |
+| EditorInstance registry/scope | 未完成 | 多实例共享 Document、视图状态隔离、dispose lease |
+| Sora / DocumentProvider adapter | 未完成 | 真实 API 生命周期、post-commit 回调、取消和资源释放 |
+| FileWatcher adapter | 未完成 | rename/delete/external modification、断线重连、冲突与 resync |
+| Language / search / replace / format / diagnostics | 未完成 | requestId + documentVersion，过期响应 gate |
+| Save / LSP / AI patch / Git conflict integration | 未完成 | expected revision、correlation、冲突拒绝和恢复路径 |
+| 旧 EventBus 迁移 | 未完成 | 全仓调用点清单、逐调用点 owner/consumer 接线与删除条件 |
+| Tests / benchmark | 按总体顺序延后 | 全部生产源码地图与计划实现完成后再新增测试源码；Benchmark 单独按模块计划推进 |
+
+### 15.4 开发顺序锁定
+
+1. 完成 Editor 所有生产源码地图和 API/协议设计。
+2. 完成 Snapshot/Resync、Journal SPI、Document/EditorInstance state、adapter、history/save/language/search/diagnostics 等生产实现。
+3. 将真实 Document engine、Sora、DocumentProvider、FileWatcher 和业务消费者接入；不以空接口或示例替代接线。
+4. 同步本文件与总体计划的文件级状态。
+5. 只有上述生产源码地图全部完成后，才开始新增 Editor 测试源码与测试流程规划。
+
+本批不新增 `src/test` 文件，不以本地空跑或旧 SHA 的 CI 结果作为验收结论。
+
+
+### 15.5 当前构建阻塞处理（2026-12-15）
+
+- Flow Event Core 的重复 scope/sequence reclamation 声明已在 PR #640 修复；保留 `sequenceCounters + sequenceKeysByScope` 的 scope-owned 释放路径，删除旧的 `retainedSequences` 路径和重复构造参数。
+- Sora Editor 的 `androidx.collection` 作为 API 依赖加入模块；11 个旧 R import 改为当前 module namespace 对应的 R 类。
+- 这些修改尚待 PR #640 exact-head workflow 结果；不能标记为构建通过。
+
+
+### 15.6 Android Lifecycle adapter 构建修复（2026-12-15）
+
+- `LifecycleEventCollector` 仅持有 Lifecycle collection Job；删除无消费者的 AtomicBoolean 状态和错误构造参数，保留 repeatOnLifecycle 对活动区间的取消/重建语义。
+- `:flow-event:flow-event-android` 增加 Runtime API 依赖，供公开的 EventDomain lifecycle extension 使用。
+- 该修复待 PR #640 exact-head Flow Event/Editor Core workflow 验证。
+
+
+### 15.7 AGP 插件仓库解析顺序（2026-12-15）
+
+- Flow Event CI 在 Gradle 配置阶段无法解析 AGP 9.5.0，尚未执行任何 Editor/Kotlin 编译任务。
+- AGP 9.5.0 官方兼容基线为 Gradle 9.6.0；当前 wrapper 已符合，不进行版本降级。
+- 已将 Google Maven 前置到 pluginManagement repositories，等待 exact-head CI 验证插件 marker 解析。
