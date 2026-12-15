@@ -351,3 +351,33 @@ The drag path additionally accumulates pointer deltas from the ratio captured at
 ## Exact-head CI correction — 2026-12-15
 
 Actions Core Validation #1280 on HEAD `202e69af0d1a129671eccac3910a619758f6813f` exposed two production renderer compile errors: Foundation `selectable` expects a zero-argument activation callback (fixed in `ActionDialogPicker.kt`, now passes the inverse of the host-published selected state), and the Compose semantics Role enum in this dependency does not provide `Role.Slider` (removed from `ActionSplitPane.kt`; its focusable node retains `ProgressBarRangeInfo`, state description and `setProgress` adjustment semantics). These corrections are committed on the same PR branch; a fresh exact-head Actions Core validation is required. Flow Event/Editor Core and Renderer failures from that run remain separate unrelated compile/test blockers and are not changed in this Actions batch. No CI pass is claimed.
+
+
+## 2026-12-15 — Current interaction source-map reconciliation (PR #632)
+
+本节以 PR #632 当前基线 `c704a7874b300f24a29d6025a108ff369f97bd3` 的 Git Tree 与精确 HEAD workflow 为准；前文 2026-12-13 的 main baseline 只保留为历史审计背景，不再作为当前实现状态。
+
+### 已存在且已完成首轮生产升级的文件
+
+| 生产文件 | 当前可确认的行为 | 仍未覆盖的验收面 |
+|---|---|---|
+| `compose/interaction/ActionHapticFeedback.kt` | Compose-only policy/provider、语义事件映射、终态结果映射、频繁 tick 限频 | 真实 Host 唯一终态观察者接线、设备能力差异与设备验证 |
+| `compose/interaction/ActionMotion.kt` | 共享按压 Motion token；Reduced Motion 禁止自定义 pressed scale 动画 | 所有 Material3 内建动画的系统偏好覆盖能力 |
+| `compose/theme/ActionTheme.kt` | 主题 token、Reduced Motion 与 haptic provider 下发 | Light/Dark/Dynamic/自定义主题矩阵及窗口级验证 |
+| `components/ActionButton.kt` | Button/Toggle presentation kind 语义区分、48dp 触控目标、忙碌状态 | TalkBack/键盘/鼠标/字体缩放的设备验收 |
+| `components/ActionListItem.kt`、`ActionChip.kt`、`ActionProgressIndicator.kt` | 共用进度 renderer；Reduced Motion 下不确定进度不伪装成完成态 | 所有列表密度、窄屏与真实无障碍服务验证 |
+| `components/ActionNavigationBar.kt`、`ActionNavigationRail.kt`、`ActionNavigationDrawer.kt`、`ActionNavigationTabs.kt` | 已选目标重复激活不重复派发；启用项状态变化才发 SegmentTick | Host 路由、Back/predictive Back、键盘/D-pad 焦点循环与自适应模式 |
+| `components/ActionDropdownMenu.kt`、`ActionContextMenu.kt` | 菜单焦点组、嵌套菜单焦点请求器与 toggle item 焦点目标 | 级联弹窗定位、Escape/Back 仲裁、Host focus return 和右键/长按真实触发链 |
+| `components/ActionDialogPicker.kt`、`ActionDestructiveConfirmationDialog.kt` | Radio/Checkbox 选择语义、最大选择边界、共享忙碌进度与确认意图反馈 | Dialog owner/lifecycle、终态结果回流与 TalkBack/键盘验收 |
+| `components/ActionSegmentedControl.kt`、`ActionCommandPalette.kt` | 由 Host 发布的选中状态驱动触觉；查询长度 512 字符上限；IME Search 使用键盘选中项 | 本地化搜索策略、输入法/硬件键盘/D-pad 完整路径 |
+| `components/ActionSplitPane.kt`、`ActionToolbar.kt`、`ActionToolbarLayoutPlanner.kt`、`ActionAdaptiveToolbar.kt` | 分隔条可键盘/语义调整；工具栏过滤与分配使用有界算术 | 多窗口连续 resize、真实窗口尺寸/字体/RTL/触控设备验收 |
+
+### 场景审查必须覆盖的交互组合
+
+- 输入方式：触摸、鼠标左/右键、长按、硬件键盘、D-pad、IME、TalkBack/Switch Access。
+- 运行状态：Idle、Pending、Determinate/Indeterminate Progress、Success、Error、Partial、Cancelled、Disabled、Unavailable、Stale。
+- 生命周期：重组、配置变更、窗口失焦/恢复、Dialog/Sheet 关闭、Host detach、进程恢复。
+- 设备/布局：RTL、fontScale、Light/Dark/Dynamic Color、高对比、窄屏、横屏、平板、折叠屏、多窗口。
+- 竞争与重复：快速双击、重复选中、两个 Host 同时呈现、ActionTree revision 改变、Provider unload、任务在关闭窗口后继续或取消。
+
+上述为生产源码审查清单，不是新增测试源码授权。精确 HEAD #49503910179 的 Compose production compile 步骤已成功执行，但 Actions Core job 最终因 Editor Runtime 其他模块的 Kotlin 编译错误失败；因此此表中的“已存在行为”不等于 Phase 7 CI_VERIFIED，更不等于设备验收。
