@@ -1163,3 +1163,25 @@ Editor test-source planning and implementation remain prohibited until all produ
 ### 28.6 PR #644 cleanup result
 
 The PR branch removes the twelve superseded paths from the 140-file main baseline. This leaves 128 Kotlin production files in the PR head. No test source was added. This cleanup does not establish build success; exact-head compilation remains pending and may only be run as build verification without creating Editor test sources.
+
+
+## 29. Authoritative EditorDocument commit callback — 2026-12-15
+
+The first production integration boundary has been added outside the Flow Event module:
+
+- `EditorDocument.addCommittedTransactionListener` exposes an immutable `CommittedDocumentTransaction` after successful commit.
+- `PieceTreeEditorDocument` publishes ordinary edit transactions with base-version UTF-8 byte edits and post-commit UTF-8 byte ranges.
+- `EditTransaction` accepts optional transaction ID, operation ID and source EditorInstance ID. The document owner supplies a transaction ID when the caller does not.
+- Undo/redo publish explicit full-replacement records because the current storage history API does not expose inverse edit payloads. Consumers must acquire a version-matched snapshot to resynchronize.
+- The compact legacy `addChangeListener(EditResult)` remains for compatibility and must not be used as the authoritative Flow Event transaction source.
+
+### Remaining work
+
+1. Implement the editor-runtime bridge from committed document callbacks to `CommittedTransactionInput` and `EditorEventAdapter`.
+2. Map editor-api DocumentId/DocumentVersion/EditOrigin to Contracts DocumentId, Editor protocol DocumentRevision/DocumentSequence/CommitOrigin and operation/editor-instance identities without changing canonical UTF-8 byte offsets.
+3. Assign a strictly managed StreamGeneration per document producer lifetime; do not reset generations when a stream is replaced.
+4. Bound callback buffering. Overflow must terminate visibly and hand off to snapshot/journal recovery; never silently drop a committed record.
+5. Implement large-payload handling or an explicit full-replacement snapshot transition when inline descriptor/payload budgets are exceeded.
+6. Connect the runtime stream owner to DocumentSnapshotProvider and resync coordinator before claiming end-to-end producer integration.
+
+This is a production contract increment only. No Editor test sources or test plans were added. Exact-head compilation is still pending.
