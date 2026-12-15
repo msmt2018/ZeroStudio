@@ -41,7 +41,7 @@ class ConnectivityEventBridge @Inject constructor(
   /** Latest connectivity snapshot for state-oriented consumers; null until the first callback. */
   public val states: StateFlow<ConnectivityChanged?> = mutableStates.asStateFlow()
 
-  internal suspend fun run() {
+  internal suspend fun run(onStarted: () -> Unit = {}) {
     synchronized(lifecycleLock) {
       check(!running) { "Connectivity event bridge is already running" }
       running = true
@@ -60,6 +60,7 @@ class ConnectivityEventBridge @Inject constructor(
             mutableStates.value = event
           }
         }
+      var startupSignalled = false
       connectivityMonitor
         .states()
         .retryWhen { failure, attempt ->
@@ -71,6 +72,10 @@ class ConnectivityEventBridge @Inject constructor(
           true
         }
         .collect { state ->
+          if (!startupSignalled) {
+            startupSignalled = true
+            onStarted()
+          }
           val event = state.toEvent()
           val result =
             domain.publish(
