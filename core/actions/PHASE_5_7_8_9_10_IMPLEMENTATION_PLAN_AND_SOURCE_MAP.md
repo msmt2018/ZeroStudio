@@ -648,3 +648,8 @@ Measurement source planning must identify reproducible benchmark fixtures and in
 
 - Up/Down traversal remains delegated to Material3 menu focus traversal. Escape/Back and predictive Back arbitration remain Host-owned; outside-click dismissal remains the existing DropdownMenu callback contract.
 - This source slice is not device evidence. Test-source work remains gated until source maps/plans are complete and reconciled; Phase 7 remains unaccepted.
+
+ 
+### Focus-target identity correction
+
+The focus handoff now reuses the incoming parent branch's FocusRequester when the first child target is itself a nested submenu disclosure. That same requester is attached to the nested disclosure row, so the parent branch can focus it and the nested branch can restore to it on collapse. The branch still creates its own requester unconditionally for local hook-order stability.
