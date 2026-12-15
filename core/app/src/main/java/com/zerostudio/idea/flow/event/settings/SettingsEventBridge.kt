@@ -35,6 +35,7 @@ class SettingsEventBridge @Inject constructor(
   internal suspend fun run(
     setPreferenceFlowEventSink: (PreferenceFlowEventSink?) -> Unit,
     onEvent: suspend (SettingsEvent) -> Unit,
+    onStarted: () -> Unit = {},
   ) {
     synchronized(this) {
       check(!running) { "Settings event bridge can only be started once" }
@@ -54,6 +55,7 @@ class SettingsEventBridge @Inject constructor(
         }
       sinkAttached = true
       setPreferenceFlowEventSink(this)
+      onStarted()
 
       for (event in pendingEvents) {
         val result =
