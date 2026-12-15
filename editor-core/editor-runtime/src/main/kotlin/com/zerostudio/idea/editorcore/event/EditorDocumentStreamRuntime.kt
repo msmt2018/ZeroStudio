@@ -78,7 +78,9 @@ public class EditorDocumentStreamRuntime(
       sessions[documentId] = session
       session
     } catch (failure: Throwable) {
-      runCatching { streamRegistry.close(documentId, DocumentStreamClosePolicy.IMMEDIATE) }
+      if (streamRegistry.get(documentId) === prepared.stream) {
+        runCatching { streamRegistry.close(documentId, DocumentStreamClosePolicy.IMMEDIATE) }
+      }
       runCatching { prepared.abandon() }
       throw failure
     }
@@ -113,7 +115,9 @@ public class EditorDocumentStreamRuntime(
       sessions[documentId] = session
       session
     } catch (failure: Throwable) {
-      if (streamRegistry.get(documentId) === prepared.stream) {
+      if (streamRegistry.get(documentId) === prepared.stream ||
+        streamRegistry.get(documentId) === previous.stream
+      ) {
         runCatching { streamRegistry.close(documentId, DocumentStreamClosePolicy.IMMEDIATE) }
       }
       runCatching { previous.closeJournal() }
