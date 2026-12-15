@@ -62,3 +62,14 @@ No test files or test workflow sources are planned/created in this phase. This p
 - [ ] Legacy coarse EditorEventHub call-site migration and deduplication audit.
 
 E9 remains closed. Do not plan or add Editor test sources until all production responsibilities and the remaining source map are implemented and reviewed.
+
+
+
+## E3/E4 compiler repair checkpoint — 2026-12-15
+
+- [x] Replace the invalid Contracts SubscriptionId import with Editor-owned DocumentConsumerId.
+- [x] Update stream and consumer registration identity types consistently.
+- [x] Make DocumentResyncCoordinator's return value explicit across success, timeout and recovery failure.
+- [ ] Verify the fixes on the exact PR HEAD through the existing production verification workflow.
+
+This does not open E10. No Editor test source or test plan was added.
