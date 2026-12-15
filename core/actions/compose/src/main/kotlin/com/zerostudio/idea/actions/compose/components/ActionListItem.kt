@@ -11,8 +11,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Badge
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -214,8 +212,12 @@ fun ActionListItem(
                             ),
                         contentAlignment = Alignment.Center,
                     ) {
-                        CircularProgressIndicator(
+                        ActionProgressIndicator(
+                            progress = progress,
                             modifier = Modifier.size(20.dp),
+                            style = ActionProgressStyle.CIRCULAR,
+                            showPercentage = false,
+                            indicatorSize = 20.dp,
                             strokeWidth = 2.dp,
                         )
                     }
@@ -229,9 +231,11 @@ fun ActionListItem(
                         .padding(horizontal = style.layout.horizontalPaddingDp.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    LinearProgressIndicator(
-                        progress = { progress },
+                    ActionProgressIndicator(
+                        progress = progress,
                         modifier = Modifier.fillMaxWidth(),
+                        style = ActionProgressStyle.LINEAR,
+                        showPercentage = false,
                     )
                     if (!progressText.isNullOrBlank()) {
                         Text(
