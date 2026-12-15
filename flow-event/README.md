@@ -267,3 +267,10 @@ The shared document stream has two independent memory limits: inline UTF-8 paylo
 
 
 Editor Android integration now includes bounded callback ingestion for authoritative committed transactions and lifecycle-owned adapters for transaction ingestion and EditorSession state projection. The integration does not equate raw Sora ContentListener notifications with committed transactions. See `modules/editor/EDITOR_ANDROID_INTEGRATION_SOURCE_MAP.md` for ownership boundaries and remaining wiring responsibilities.
+
+
+## Mainline audit checkpoint — 2026-12-15
+
+PR #640 merged to `main` at `b167544a4b1ad455c397de64dcc17a0f67358f3f`. The Editor production module now has a Kotlin source tree; earlier documentation claiming an empty module is historical. Audit baseline is main HEAD `d40762ae98356eecf7f81cf79d2f54a6780157fb`.
+
+The current source map and Editor module plan require a file-by-file reconciliation because their status sections were authored before/around the merge and may not match the current tree. The Editor test-source gate remains closed until production source map reconciliation, all production responsibilities, and integration ownership are complete. No exact-head CI success is asserted by this documentation update.
