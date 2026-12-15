@@ -739,3 +739,18 @@ This is renderer consistency work, not Phase 7 acceptance. Material3-native inte
 ### DOTS reduced-motion correction
 
 A follow-up readback caught that the first DOTS fallback edit had not been applied even though the track-only LINEAR/CIRCULAR/RING branches were present. The DOTS indeterminate reduced-motion branch now renders every dot at equal neutral opacity (0.5) rather than filling every dot, which could imply completion. Determinate DOTS retain filled/unfilled progress representation. This correction is included in the source and source-map audit; exact HEAD Actions Core validation remains the acceptance gate.
+
+
+## 2026-12-15 Phase 7 — Dialog picker semantics and destructive confirmation consistency
+
+### Production source changes
+
+- `compose/components/ActionDialogPicker.kt`: replace generic row click semantics with single-choice `selectableGroup/selectable(Role.RadioButton)` and multi-choice `toggleable(Role.Checkbox)`; preserve stable option keys and controlled host state. Enforce the maximum-selection boundary by disabling only new selections at capacity while keeping selected entries available for deselection. Suppress repeated single-choice callbacks and haptics; emit SegmentTick or ToggleOn/ToggleOff only for actual selection-set changes.
+- `compose/components/ActionDestructiveConfirmationDialog.kt`: replace the local Material circular spinner with the shared Action progress renderer so reduced-motion policy applies; emit Confirm only for an enabled, non-busy confirmation intent, then forward the host callback. The dialog still does not own the destructive task or infer its terminal result.
+
+### Ownership and acceptance boundary
+
+- Option filtering, selected IDs, commit, persistence and domain validation remain host-owned.
+- Dialog visibility, busy/error publication, operation lifecycle and terminal Confirm/Reject feedback remain host-owned.
+- The component's confirmation haptic represents the user's explicit confirmation intent, not successful completion. Hosts must not emit a duplicate haptic for the same confirmation event.
+- No test source was added or modified. This is a production renderer increment, not Phase 7 acceptance; current-head CI and later device/accessibility evidence remain required.
