@@ -180,7 +180,10 @@ public class DocumentChangeStream(
       }
       registration.updateCursor(cursor)
       refreshSubscriberCounts()
-      if (mutableState.value.laggingSubscriberCount == 0) {
+      if (
+        mutableState.value.laggingSubscriberCount == 0 &&
+          mutableState.value.pendingSubscriberCount == 0
+      ) {
         mutableState.value =
           mutableState.value.copy(requiresSnapshotForAllConsumers = false)
       }
