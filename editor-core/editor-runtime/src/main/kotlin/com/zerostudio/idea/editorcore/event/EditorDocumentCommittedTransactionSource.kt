@@ -56,6 +56,7 @@ public class EditorDocumentCommittedTransactionSource(
     get() = DocumentSequence(initialRevision.value)
 
   init {
+    require(document.id.value.length <= 256) { "DocumentId must be at most 256 characters" }
     require(bufferCapacity in 1..MAX_BUFFER_CAPACITY)
     channel = Channel(bufferCapacity)
     registration = document.addCommittedTransactionListener(
