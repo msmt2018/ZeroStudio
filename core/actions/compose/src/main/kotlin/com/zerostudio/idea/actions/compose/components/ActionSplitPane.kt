@@ -29,10 +29,8 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.progressBarRangeInfo
-import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -141,7 +139,6 @@ fun ActionSplitPane(
         }
         .focusable()
         .semantics {
-            role = Role.Slider
             contentDescription = dividerContentDescription
             progressBarRangeInfo = ProgressBarRangeInfo(
                 ratio, minimumPaneFraction..(1f - minimumPaneFraction),
