@@ -194,7 +194,16 @@ private fun ActionProgressDots(
     else {
         val filledCount = progress?.let { ceil(it * dotCount).toInt() } ?: dotCount
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-            repeat(dotCount) { index -> ProgressDot(color, if (index < filledCount) 1f else 0.22f) }
+            repeat(dotCount) { index ->
+                val alpha = if (progress == null) {
+                    0.5f
+                } else if (index < filledCount) {
+                    1f
+                } else {
+                    0.22f
+                }
+                ProgressDot(color, alpha)
+            }
         }
     }
 }
