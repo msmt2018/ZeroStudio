@@ -45,9 +45,7 @@ fun ActionToolbar(
     contentDescription: String? = null,
     itemSpacing: Dp = 4.dp,
 ) {
-    val entries = flatten(snapshot.nodes, true).filter { entry ->
-        entry !is ToolbarEntry.Action || surface in entry.node.definition.surfaces
-    }
+    val entries = flatten(snapshot.nodes, surface)
     Row(
         modifier = modifier
             .focusGroup()
@@ -100,39 +98,48 @@ fun ActionToolbar(
 
 private fun flatten(
     nodes: List<ResolvedActionTreeNode>,
-    ancestorsEnabled: Boolean,
+    surface: ActionSurface,
 ): List<ToolbarEntry> {
     val entries = ArrayList<ToolbarEntry>()
-    fun append(node: ResolvedActionTreeNode, parentEnabled: Boolean) {
+
+    fun append(target: MutableList<ToolbarEntry>, node: ResolvedActionTreeNode, ancestorsEnabled: Boolean) {
         when (node) {
             is ResolvedActionTreeNode.Action -> {
-                if (node.state.visible) entries += ToolbarEntry.Action(node, parentEnabled)
+                if (node.state.visible && surface in node.definition.surfaces) {
+                    target += ToolbarEntry.Action(node, ancestorsEnabled)
+                }
             }
             is ResolvedActionTreeNode.Group -> {
-                if (entries.isNotEmpty() && node.children.isNotEmpty()) {
-                    entries += ToolbarEntry.Separator
+                val children = ArrayList<ToolbarEntry>()
+                node.children.forEach { append(children, it, ancestorsEnabled && node.enabled) }
+                if (children.isNotEmpty()) {
+                    if (target.isNotEmpty() && target.last() != ToolbarEntry.Separator) {
+                        target += ToolbarEntry.Separator
+                    }
+                    target += children
                 }
-                node.children.forEach { append(it, parentEnabled && node.enabled) }
             }
             is ResolvedActionTreeNode.Submenu -> {
-                if (entries.isNotEmpty() && node.children.isNotEmpty()) {
-                    entries += ToolbarEntry.Separator
+                val children = ArrayList<ToolbarEntry>()
+                node.children.forEach { append(children, it, ancestorsEnabled && node.enabled) }
+                if (children.isNotEmpty()) {
+                    if (target.isNotEmpty() && target.last() != ToolbarEntry.Separator) {
+                        target += ToolbarEntry.Separator
+                    }
+                    target += children
                 }
-                node.children.forEach { append(it, parentEnabled && node.enabled) }
             }
-            is ResolvedActionTreeNode.Separator -> entries += ToolbarEntry.Separator
+            is ResolvedActionTreeNode.Separator -> {
+                if (target.isNotEmpty() && target.last() != ToolbarEntry.Separator) {
+                    target += ToolbarEntry.Separator
+                }
+            }
             is ResolvedActionTreeNode.Header -> Unit
         }
     }
-    nodes.forEach { append(it, ancestorsEnabled) }
-    val normalized = ArrayList<ToolbarEntry>(entries.size)
-    entries.forEach { entry ->
-        if (entry != ToolbarEntry.Separator ||
-            (normalized.isNotEmpty() && normalized.last() != ToolbarEntry.Separator)
-        ) {
-            normalized += entry
-        }
-    }
-    while (normalized.lastOrNull() == ToolbarEntry.Separator) normalized.removeAt(normalized.lastIndex)
-    return normalized
+
+    nodes.forEach { append(entries, it, true) }
+    while (entries.firstOrNull() == ToolbarEntry.Separator) entries.removeAt(0)
+    while (entries.lastOrNull() == ToolbarEntry.Separator) entries.removeAt(entries.lastIndex)
+    return entries
 }
