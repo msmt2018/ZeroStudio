@@ -188,3 +188,17 @@ Contracts 类型已在 app bridge 使用的已确认位置：
 
 
 > **Development gate/status (2026-12-15):** Existing Contracts test source remains inventory-only until the full production source-map/plan gate closes. Do not mark the 18 domain contracts Integrated/Accepted based solely on declarations or Topic roots. The latest PR exact-head CI set for commit `cbf83e323b9c844d3ba149bbf830490773d317b0` was cancelled, so no current CI acceptance is recorded.
+
+## 9. Event-level contract documentation audit — PR #644 (2026-12-15)
+
+The following five aggregate files now have KDoc on their public event/state payload declarations. The KDoc records the authoritative domain owner, states that routing scope is assigned by Runtime adapters, and clarifies that high-volume/private content remains outside Contracts where applicable:
+
+| File | Declarations documented | Status |
+|---|---:|---|
+| `terminal/TerminalEvents.kt` | 7 | KDoc added; producer/consumer integration unverified |
+| `ai/AssistantEvents.kt` | 7 | KDoc added; producer/consumer integration unverified |
+| `network/NetworkEvents.kt` | 5 | KDoc added; producer/consumer integration unverified |
+| `editor/EditorEvents.kt` | 5 | KDoc added; producer/consumer integration unverified |
+| `workspace/WorkspaceEvents.kt` | 9 | KDoc added; producer/consumer integration unverified |
+
+**Not complete:** the remaining 13 aggregate domain files still require declaration-by-declaration review. KDoc additions do not prove an actual producer, consumer, event frequency budget, schema compatibility, or exact-head compilation. Existing test inventory remains unchanged; no test source or test plan was added.
