@@ -13,7 +13,8 @@ Legend: EXISTING = inspected repository source; INTEGRATION = owned by another m
 - INTEGRATION: editor-core/editor-api EditorSession.kt (canonical state StateFlow).
 - INTEGRATION: editor-core/editor-runtime EditorDomainEvent.kt / EditorEventBus.kt / EditorEventHub.kt (coarse event facade).
 - INTEGRATION: flow-event-runtime Hub/Domain/scope owners.
-- DEFERRED: durable Storage journal adapter; Android/Sora callback adapter.
+- DEFERRED: durable Storage journal adapter and external payload retention; concrete Android/Sora, DocumentProvider and FileWatcher producers.
+- INTEGRATION: `editor-core/editor-runtime` now owns producer and generic consumer lifecycles; see the external Runtime ledger below.
 
 ## Target production tree
 
@@ -455,3 +456,18 @@ The exact PR #644 workflow run **49445241008** (head `97792ceb9fc6e23f63b9d24907
 | UPDATED_SOURCE_UNVERIFIED | `editor-core/editor-runtime/src/main/kotlin/com/zerostudio/idea/editorcore/event/EditorDocumentStreamRuntime.kt` | Constructs a generation-bound provider as part of producer preparation and transfers it to the session. |
 
 The Editor protocol module's 129-file inventory is unchanged; these are external Runtime owner files. Snapshot provider/lease implementation is source-present but not yet exact-head compile-verified. Projection installer, cursor rebaser wiring and live consumer recovery remain open. No test source or test plan was added.
+
+
+## External Runtime consumer integration ledger
+
+These files are intentionally outside the 129-file Kotlin/JVM Editor protocol inventory. Their presence does not change the protocol-tree count.
+
+| Status | Runtime source | Responsibility |
+|---|---|---|
+| IMPLEMENTED_SOURCE_UNVERIFIED | `editor-core/editor-runtime/.../EditorDocumentConsumerRuntimeConfig.kt` | Explicit replay, snapshot retry and timeout bounds |
+| IMPLEMENTED_SOURCE_UNVERIFIED | `editor-core/editor-runtime/.../EditorDocumentConsumerSession.kt` | Consumer processor/registration/Job ownership surface |
+| IMPLEMENTED_SOURCE_UNVERIFIED | `editor-core/editor-runtime/.../EditorDocumentConsumerRecovery.kt` | Journal-first replay, snapshot fallback, live-head gate and cursor rebase |
+| IMPLEMENTED_SOURCE_UNVERIFIED | `editor-core/editor-runtime/.../EditorDocumentConsumerRuntime.kt` | Consumer attach, exact initial-cursor validation and deterministic teardown |
+| UPDATED_UNVERIFIED | `editor-core/editor-runtime/.../EditorDocumentStreamSession.kt` | Internal Journal access for Runtime recovery; producer remains close owner |
+
+The runtime requires caller-supplied atomic projection apply/install implementations. Renderer, parser/LSP, search/index, save/history and file-provider adapters are not represented as complete by this generic owner. Durable Journal storage and payload retention remain DEFERRED. No Editor test source or test plan was added; compile and integration are unverified.
