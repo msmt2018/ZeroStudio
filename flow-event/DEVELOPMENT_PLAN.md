@@ -1272,3 +1272,6 @@ When payload retention rejects a committed transaction, `DocumentChangeDispatche
 ### Editor E5 closed-journal semantics — 2026-12-15
 
 The in-memory Journal's close operation releases payload pins; its replay API now explicitly returns `JournalClosed` after closure, cursor/checkpoint lookup no longer succeeds, and the replay coordinator requests snapshot recovery with `JOURNAL_CLOSED`. This avoids replaying external references after releasing their retention leases. Editor source inventory remains 130 Kotlin production files; subtree SHA `d520452002f378d0611c40eff9aab4bf12d3efe1`.
+
+
+> **Contracts production-source tranche (2026-12-15, PR #644):** Event-level KDoc was added to five existing Contracts aggregate files (Terminal, AI Assistant, Network, Editor and Workspace), documenting domain ownership, Runtime scope mapping and content/privacy boundaries. This does not mark those domains Integrated or Accepted; the remaining 13 domain files and all real producer/consumer call sites remain subject to source-level review. No test source or test plan was added.
