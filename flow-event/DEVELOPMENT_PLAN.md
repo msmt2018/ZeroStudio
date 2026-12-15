@@ -1222,3 +1222,18 @@ The exact PR #644 workflow run **49445241008** (head `97792ceb9fc6e23f63b9d24907
 ## Editor snapshot provider integration — 2026-12-15 (PR #644)
 
 The Android-independent `editor-runtime` now exposes a concrete `DocumentSnapshotProvider` on each `EditorDocumentStreamSession`. It acquires the authoritative `EditorDocument.snapshot()` lease, maps the snapshot version to both `DocumentRevision` and `DocumentSequence` using the same V→(revision V, sequence V) invariant as `EditorDocumentCommittedTransactionSource`, and rejects requests for another document, another stream generation, or a snapshot older than the requested recovery floor. The lease adapts bounded UTF-8 byte-range reads without joining the document into a String; it owns and closes only the immutable snapshot. The provider is retired when its producer session stops, preventing later acquisitions against a replaced generation. Projection-specific atomic installation and cursor rebase remain consumer-owned and are not fabricated here. Durable Journal storage remains deferred pending a real shared Storage transaction owner; PieceTree snapshots are immutable in-memory document roots, not a crash-consistent journal.
+
+
+## Editor consumer runtime integration — 2026-12-15 (PR #644)
+
+The editor-runtime consumer lifecycle now has a production orchestration layer outside the 129-file Kotlin/JVM Editor protocol inventory:
+
+- `EditorDocumentConsumerRuntime` owns consumer registration, lookup, deterministic close/closeAll and collector teardown.
+- `EditorDocumentConsumerSession` exposes the per-consumer processor, stream registration, job state and Journal durability classification without taking ownership of the producer.
+- `EditorDocumentConsumerRecovery` attempts bounded Journal replay first, then falls back to a bounded snapshot/resync path. Snapshot installation is gated until the authoritative snapshot cursor equals the committed stream head; a snapshot that has already become stale is rejected and reacquired.
+- `EditorDocumentConsumerRuntimeConfig` bounds page size, replay rounds, snapshot retries and recovery timeout.
+- The producer session exposes its Journal internally to the same Runtime module; Journal ownership and close remain with `EditorDocumentStreamRuntime`.
+
+The caller must supply a real atomic `DocumentChangeApplier` and projection-specific `DocumentSnapshotInstaller`. This tranche closes the generic runtime orchestration gap but does not fabricate renderer/parser/search projection implementations. Durable Journal storage and payload retention, concrete renderer/LSP/search/save/file-provider consumers, and legacy EventBus call-site migration remain open. The Editor protocol tree count remains 129 because these five integration sources are owned by `:editor-core:editor-runtime`, not `:flow-event:flow-event-editor`.
+
+No Editor test source or test plan was added. Exact-head compile and integration are unverified; no build or recovery-success claim is made.
