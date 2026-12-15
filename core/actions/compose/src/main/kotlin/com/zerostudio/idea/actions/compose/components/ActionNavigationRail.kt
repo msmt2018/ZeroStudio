@@ -49,7 +49,10 @@ fun ActionNavigationRail(
             NavigationRailItem(
                 selected = entry.state.checked,
                 onClick = {
-                    if (entry.state.isInteractable && !entry.state.checked) onAction(entry.node)
+                    if (entry.state.isInteractable && !entry.state.checked) {
+                        haptics?.perform(ActionHapticType.SEGMENT_TICK)
+                        onAction(entry.node)
+                    }
                 },
                 enabled = entry.state.isInteractable,
                 icon = {
