@@ -60,3 +60,12 @@ The `:editor-core:editor-runtime` integration layer now includes:
 - `EditorDocumentStreamRuntime`
 
 These classes own document producer generations and lifecycle. They do not add Android UI dependencies to `:flow-event:flow-event-editor` and do not create a second document/session state owner. Exact-head compilation and lifecycle acceptance remain pending. No Editor test sources were added.
+
+
+## Android adapter compile-error remediation — 2026-12-16 (PR #644)
+
+Production corrections applied to two existing Kotlin sources:
+- `CommittedTransactionCallbackSource.kt` now uses the actual module API `callbackFlowFromListener`, with a finite default capacity sourced from `EventDeliveryOptions.DEFAULT_BUFFER_CAPACITY` (64), rather than referencing the nonexistent `CallbackFlowAdapter` class. Listener registration remains owned by the callbackFlow await-close path, and the callback adapter explicitly terminates on overflow.
+- `LifecycleCommittedTransactionAdapter.kt` now passes `dispatcher.documentId` into `EditorEventAdapter`, binding the lifecycle-managed collector to the same document identity owned by its dispatcher. This fixes the reported missing constructor argument without adding an independently configured document ID.
+
+These are source fixes for compiler diagnostics observed at head `f85f41f...`; the resulting newer head still requires exact-head Gradle/Actions verification. No test source changed.
