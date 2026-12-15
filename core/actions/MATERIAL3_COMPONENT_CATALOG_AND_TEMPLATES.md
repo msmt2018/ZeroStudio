@@ -583,8 +583,12 @@ Initial touch-target alignment is implemented for ActionButton, ActionIconButton
 ## 13.10 Split-pane divider interaction contract
 
 - The divider visual is a thin Material 3 OutlineVariant separator; the interactive region is at least 48dp on the active axis.
-- The divider is keyboard focusable and exposes Slider role, ProgressBarRangeInfo, state description and semantic set-progress action.
+- The divider is keyboard focusable and exposes focusable adjustable-control semantics (without an unsupported Slider role), ProgressBarRangeInfo, state description and semantic set-progress action.
 - Horizontal arrow keys respect LTR/RTL; vertical arrow keys use Up/Down. Unrelated keys and KeyUp are not consumed.
 - Pointer, keyboard and accessibility adjustment share the same clamped host-controlled ratio interval. Localized content/state descriptions are host-supplied.
 - This describes production source behavior only; it is not CI, instrumentation or device acceptance evidence.
 Pointer deltas are accumulated from the gesture-start ratio, preventing event loss between recompositions while keeping the host as the sole published ratio owner.
+
+### Exact-head compile correction (2026-12-15)
+
+The Actions Core Validation #1280 compile exposed an invalid one-parameter Foundation `selectable` callback in `ActionDialogPicker` and an unsupported Compose `Role.Slider` reference in `ActionSplitPane`. Both are corrected in production source. Split-pane divider remains focusable and adjustable through progress range/state and semantic set-progress actions, without assigning a role not supported by this Compose version. Fresh exact-head CI remains pending; no pass is asserted.
