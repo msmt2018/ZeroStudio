@@ -484,3 +484,12 @@ The existing protocol files `stream/DocumentConsumerRegistration.kt`, `stream/Do
 - Pending registrations are explicitly released on cancellation-before-start, and stream DRAIN accounts for pending registrations.
 
 These are updates to existing production paths; the Editor protocol tree remains 129 files. Durable Journal/payload retention and concrete projection adapters remain DEFERRED. No Editor test source or test plan was added; compile and integration remain unverified.
+
+
+## Journal/payload lifecycle audit — 2026-12-15
+
+- `JournalStorageAdapter`: SPI only; no concrete crash-consistent backend evidenced in the active source tree.
+- `InMemoryDocumentChangeJournal`: VOLATILE; currently stores references without pinning payload owner resources.
+- `ChangePayloadStore`/`ChangePayloadLease`: bounded-read and SHA-256 integrity contract exists; resource retention/pinning integration remains open.
+- Remaining production targets: Storage-owned durable adapter, payload quota + pin lifecycle, renderer/LSP/search/save projections, Sora/DocumentProvider/FileWatcher producer integrations.
+- Gate: no Editor test-source planning or implementation until all production source-map entries are implemented or explicitly removed with rationale and reviewed.
