@@ -99,3 +99,10 @@ The producer Runtime session is now consumable through `EditorDocumentConsumerRu
 - Journal durability is exposed as VOLATILE/DURABLE metadata; this integration does not upgrade an in-memory journal to durable.
 
 The Runtime does not implement projection semantics. Each renderer/parser/search consumer must provide an atomic `DocumentChangeApplier` and `DocumentSnapshotInstaller`. These concrete adapters, durable Journal/payload retention, FileProvider/FileWatcher producers and legacy EventBus migration remain open. No Editor test source or test plan was added; exact-head compilation remains unverified.
+
+
+## Registration-to-collector handoff — 2026-12-15
+
+The consumer runtime now reserves a registration before launching its collector. The stream tracks pending reservations separately from attached collectors. If a document commit lands in this handoff window, the stream records the new committed head and marks all consumers snapshot-required rather than publishing into a SharedFlow with no subscriber and silently losing the delta. The collector can attach with its stale reserved cursor only while that explicit gap flag is set; the recovery coordinator must replay or install a snapshot and rebase the registration before normal collection resumes.
+
+The consumer session unregisters a reservation if its collector is cancelled before attachment. Stream DRAIN waits for both pending and attached registrations. This is production source integration, not test evidence.
