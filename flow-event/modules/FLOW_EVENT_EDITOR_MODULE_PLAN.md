@@ -1312,9 +1312,14 @@ Do not label the journal DURABLE until record commit and generation metadata sur
 
 ### 2026-12-15 — Journal payload retention implementation delta
 
-The exact PR #644 Editor protocol tree now contains 130 Kotlin production files (subtree SHA `d2af57d5401b075caabee502b31db0c702fbe577`, `truncated=false`). `journal/ChangePayloadRetention.kt` defines the optional immutable payload pin contract; `InMemoryDocumentChangeJournal` now retains pins per accepted cursor and releases them on retention eviction and close, with rollback on failed/cancelled append. `PAYLOAD_UNAVAILABLE` is explicit. This remains a VOLATILE journal path: no durable codec, segment/manifest backend, recovery scanner or concrete storage-owned payload provider is implemented. No Editor test source or test plan was added.
+The exact PR #644 Editor protocol tree now contains 130 Kotlin production files (subtree SHA `d520452002f378d0611c40eff9aab4bf12d3efe1`, `truncated=false`). `journal/ChangePayloadRetention.kt` defines the optional immutable payload pin contract; `InMemoryDocumentChangeJournal` now retains pins per accepted cursor and releases them on retention eviction and close, with rollback on failed/cancelled append. `PAYLOAD_UNAVAILABLE` is explicit. This remains a VOLATILE journal path: no durable codec, segment/manifest backend, recovery scanner or concrete storage-owned payload provider is implemented. No Editor test source or test plan was added.
 
 
 ### E5 dispatcher failure semantics — 2026-12-15
 
-The dispatcher treats `PAYLOAD_UNAVAILABLE` as a committed-but-unjournaled failure. It does not publish the rejected batch to live consumers and marks the journal out of sync, preserving replay continuity. The current Editor protocol tree remains 130 Kotlin production files (subtree SHA `d2af57d5401b075caabee502b31db0c702fbe577`).
+The dispatcher treats `PAYLOAD_UNAVAILABLE` as a committed-but-unjournaled failure. It does not publish the rejected batch to live consumers and marks the journal out of sync, preserving replay continuity. The current Editor protocol tree remains 130 Kotlin production files (subtree SHA `d520452002f378d0611c40eff9aab4bf12d3efe1`).
+
+
+### E5 closed-journal semantics — 2026-12-15
+
+The volatile Journal now rejects replay after close, returns no cursor/checkpoint lookup result after close, and causes the replay coordinator to request a snapshot with `JOURNAL_CLOSED`. This is required because close releases retained external payload pins. Current Editor subtree: 130 Kotlin sources (`d520452002f378d0611c40eff9aab4bf12d3efe1`).
