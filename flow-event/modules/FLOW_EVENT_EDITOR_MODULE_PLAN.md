@@ -1,7 +1,7 @@
 # Flow Event Editor — 编辑器增量事件、版本、事务与 Journal 开发计划 / 源码地图
 
 > 规范来源：父计划第 3 节 02 Editor、03 File/Workspace 边缘情况、11 LSP、16 Preview、18 Collaboration；以及第 4–7、10–14 节。
-> 状态（2026-12-15，PR #644 mainline audit）：PR #640 已合并。:flow-event:flow-event-editor 当前 main Git Tree 有 140 个 Kotlin 生产源码文件；原源码地图 128 条实现台账已覆盖其中 128 个路径，另 12 个实际存在路径需完成重复 API、坐标空间及状态所有权审查。完整 tree/blob inventory 见 `modules/editor/EDITOR_PRODUCTION_GIT_TREE_INVENTORY_2026-12-15.md`。真实 editor-api transaction producer、Runtime owner lifecycle、Sora/DocumentProvider/FileWatcher、durable Journal storage、renderer/LSP consumers 尚未形成完整生产闭环。Editor test-source gate 继续关闭；不得规划或新增 Editor 测试源码，直到生产源码地图和本计划全部实现并复核。
+> 状态（2026-12-15，PR #644 mainline audit）：PR #640 已合并。:flow-event:flow-event-editor main 基线 Git Tree 有 140 个 Kotlin 生产源码文件；PR #644 已清理 12 个无生产调用点的过期/重复源码，当前 PR head 有 128 个生产源码文件，和 128 条实现台账一一对应。完整 tree/blob inventory 见 `modules/editor/EDITOR_PRODUCTION_GIT_TREE_INVENTORY_2026-12-15.md`。真实 editor-api transaction producer、Runtime owner lifecycle、Sora/DocumentProvider/FileWatcher、durable Journal storage、renderer/LSP consumers 尚未形成完整生产闭环。Editor test-source gate 继续关闭；不得规划或新增 Editor 测试源码，直到生产源码地图和本计划全部实现并复核。
 > Gradle project：`:flow-event:flow-event-editor`；Package：`com.zerostudio.idea.flow.event.editor`。
 > 依赖：Core + Contracts；核心模型优先 Kotlin/JVM。Android/Sora 依赖仅在 adapter 边界，必要时由 Android 集成层承接。
 
@@ -1118,7 +1118,7 @@ Current audit base: main HEAD `d40762ae98356eecf7f81cf79d2f54a6780157fb`. Next p
 - Existing implementation ledger: **128** entries; every ledger path exists in the tree.
 - Additional tree paths not represented in the 128-row ledger: **12**. These are not automatically accepted as canonical new features.
 
-### 28.2 Twelve paths requiring explicit disposition
+### 28.2 Twelve superseded paths removed in PR #644
 
 | Path | Initial audit finding | Required disposition |
 |---|---|---|
@@ -1135,7 +1135,7 @@ Current audit base: main HEAD `d40762ae98356eecf7f81cf79d2f54a6780157fb`. Next p
 | `state/EditorInstanceState.kt` | Duplicates view-state fields owned by editor-api EditorSession | Do not create a second authoritative state model |
 | `state/EditorStateStore.kt` | Creates a second StateFlow store contrary to the single EditorSession state-owner rule | Replace with read-only EditorSession projection or retire after caller migration |
 
-These are initial source-level findings, not deletion authorization. Before removing any file, inspect all references and migrate callers atomically. No new production implementation may depend on a duplicate candidate until its disposition is recorded.
+The twelve paths were removed from the PR #644 branch after source inspection and repository code search found no production consumers outside the obsolete self-contained cluster. The old change processor/batch only referenced each other; current stream/recovery/journal consumers use model.DocumentChangeBatch and processor.DocumentChangeProcessor. No external imports were found for the duplicate document transaction/version/text-edit/state-store models. Their replacement/authoritative owners are listed above. The main branch remains unchanged until PR merge.
 
 ### 28.3 Canonical ownership decisions
 
@@ -1146,8 +1146,8 @@ These are initial source-level findings, not deletion authorization. Before remo
 
 ### 28.4 Required next production work
 
-- Finish call-site and dependency tracing for all 12 additional files.
-- Reconcile the target tree block and ledger so each real path occurs once and absent runtime owner classes are represented as integration responsibilities, not fictitious module files.
+- Verify the PR head tree remains exactly 128 Kotlin production files and the 128 ledger rows remain one-to-one.
+- Keep absent Runtime owner classes represented as integration responsibilities, not fictitious Editor module files.
 - Complete actual transaction producer wiring from editor-api commit results.
 - Complete Runtime-owned Document/EditorInstance scope and subscription teardown.
 - Complete durable Journal storage and payload retention.
@@ -1158,3 +1158,8 @@ These are initial source-level findings, not deletion authorization. Before remo
 ### 28.5 Test-source gate
 
 Editor test-source planning and implementation remain prohibited until all production paths have an explicit canonical/legacy/external disposition, all production responsibilities above are implemented, and the plan/source map are reviewed against the exact Git Tree. Build workflow repairs may continue independently when needed; they do not open the Editor test-source gate.
+
+
+### 28.6 PR #644 cleanup result
+
+The PR branch removes the twelve superseded paths from the 140-file main baseline. This leaves 128 Kotlin production files in the PR head. No test source was added. This cleanup does not establish build success; exact-head compilation remains pending and may only be run as build verification without creating Editor test sources.
