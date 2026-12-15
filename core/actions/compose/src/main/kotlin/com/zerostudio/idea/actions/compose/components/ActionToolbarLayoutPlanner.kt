@@ -21,6 +21,13 @@ data class ActionToolbarLayout(
     val hasOverflow: Boolean get() = overflowNodeIds.isNotEmpty()
 }
 
+/**
+ * Deterministic priority allocator for adaptive toolbars.
+ *
+ * Width arithmetic is performed in Long and converted only at the public Int-pixel boundary.
+ * This prevents subtraction/addition overflow when callers supply extreme but valid pixel
+ * measurements, while preserving source order for equally prioritized actions.
+ */
 object ActionToolbarLayoutPlanner {
     fun plan(
         items: List<ActionToolbarItemMeasure>,
@@ -33,40 +40,65 @@ object ActionToolbarLayoutPlanner {
         require(itemSpacingPx >= 0)
         require(items.map { it.nodeId }.distinct().size == items.size) { "Toolbar node IDs must be unique" }
         if (items.isEmpty()) return ActionToolbarLayout(emptyList(), emptyList(), 0, 0, false)
+
         val mandatory = items.indices.filterNot { items[it].overflowable }
         val optional = items.indices.filter { items[it].overflowable }
         val allWidth = widthOf(items.indices.map(items::get), itemSpacingPx)
-        if (allWidth <= availableWidthPx) {
-            return ActionToolbarLayout(items.map { it.nodeId }, emptyList(), allWidth, allWidth, false)
+        if (allWidth <= availableWidthPx.toLong()) {
+            val width = allWidth.toSupportedWidth("Toolbar content width")
+            return ActionToolbarLayout(items.map { it.nodeId }, emptyList(), width, width, false)
         }
+
         val mandatoryWidth = widthOf(mandatory.map(items::get), itemSpacingPx)
-        val primaryBudget = (availableWidthPx - overflowTriggerWidthPx - itemSpacingPx).coerceAtLeast(0)
+        val primaryBudget = (
+            availableWidthPx.toLong() -
+                overflowTriggerWidthPx.toLong() -
+                itemSpacingPx.toLong()
+            ).coerceAtLeast(0L)
         val selected = LinkedHashSet<Int>()
-        mandatory.forEach { index -> selected.add(index) }
+        mandatory.forEach(selected::add)
         val mandatoryCannotFit = mandatoryWidth > primaryBudget
+
         if (!mandatoryCannotFit) {
-            optional.sortedWith(compareByDescending<Int> { items[it].priority }.thenBy { it }).forEach { index ->
-                if (widthOf(selected.map(items::get) + items[index], itemSpacingPx) <= primaryBudget) selected += index
-            }
+            optional.sortedWith(compareByDescending<Int> { items[it].priority }.thenBy { it })
+                .forEach { index ->
+                    val candidate = selected.map(items::get) + items[index]
+                    if (widthOf(candidate, itemSpacingPx) <= primaryBudget) selected += index
+                }
         }
+
         val primaryIndices = selected.sorted()
         val overflowIndices = items.indices.filterNot(selected::contains)
         val primaryWidth = widthOf(primaryIndices.map(items::get), itemSpacingPx)
-        val allocated = primaryWidth + if (overflowIndices.isEmpty()) 0 else
-            overflowTriggerWidthPx + if (primaryIndices.isEmpty()) 0 else itemSpacingPx
+        val allocatedWidth = primaryWidth + if (overflowIndices.isEmpty()) {
+            0L
+        } else {
+            overflowTriggerWidthPx.toLong() +
+                if (primaryIndices.isEmpty()) 0L else itemSpacingPx.toLong()
+        }
+
         return ActionToolbarLayout(
-            primaryIndices.map { items[it].nodeId },
-            overflowIndices.map { items[it].nodeId },
-            primaryWidth,
-            allocated,
-            mandatoryCannotFit || primaryWidth > primaryBudget,
+            primaryNodeIds = primaryIndices.map { items[it].nodeId },
+            overflowNodeIds = overflowIndices.map { items[it].nodeId },
+            requiredPrimaryWidthPx = primaryWidth.toSupportedWidth("Primary toolbar width"),
+            totalAllocatedWidthPx = allocatedWidth.toSupportedWidth("Allocated toolbar width"),
+            requiresPrimaryScrolling = mandatoryCannotFit || primaryWidth > primaryBudget,
         )
     }
 
-    private fun widthOf(items: List<ActionToolbarItemMeasure>, spacingPx: Int): Int {
-        if (items.isEmpty()) return 0
-        val width = items.sumOf { it.widthPx.toLong() } + spacingPx.toLong() * (items.size - 1)
-        require(width <= Int.MAX_VALUE) { "Toolbar measured width exceeds supported range" }
-        return width.toInt()
+    private fun widthOf(items: List<ActionToolbarItemMeasure>, spacingPx: Int): Long {
+        if (items.isEmpty()) return 0L
+        val itemWidth = items.fold(0L) { total, item ->
+            Math.addExact(total, item.widthPx.toLong())
+        }
+        val spacingWidth = Math.multiplyExact(spacingPx.toLong(), (items.size - 1).toLong())
+        return Math.addExact(itemWidth, spacingWidth)
+    }
+
+    private fun Long.toSupportedWidth(label: String): Int {
+        require(this in 0L..Int.MAX_VALUE.toLong()) {
+            "$label exceeds the supported pixel range"
+        }
+        return toInt()
     }
 }
