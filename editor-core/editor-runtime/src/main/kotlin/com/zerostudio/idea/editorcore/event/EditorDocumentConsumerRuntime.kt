@@ -78,6 +78,7 @@ public class EditorDocumentConsumerRuntime(
       consumerId = consumerId,
       processor = processor,
       registration = registration,
+      stream = stream,
       handle = handle,
       journalDurability = producer.journal?.durability,
     )
