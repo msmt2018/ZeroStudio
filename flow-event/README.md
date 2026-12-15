@@ -1,10 +1,6 @@
-## Current implementation status (2026-12-14)
+## Current implementation status (2026-12-15, PR #644)
 
-The continuing implementation line is PR [#636](https://github.com/msmt2018/ZeroStudio/pull/636), branch `fix/flow-event-core-compilation`; PR #631 has already merged into main. Core remains the active module. The current PR adds publisher lifecycle protection, owner-local partition/sequence indexes, deterministic regression/stress tests and a scope-release JMH benchmark. The current PR head has no recorded exact-head CI result yet, and JMH/heap-retention measurements have not been collected. P0 legacy EventBus exhaustive audit remains open; Contracts and the remaining production modules must not be treated as implemented.
-
-## Scope-owned lifecycle indexes (2026-12-14)
-
-The in-memory bus maintains per-`ScopeId` reverse indexes for live partitions and retained sequence keys. `activePartitionCount(scopeId)` and `retainedSequenceCount(scopeId)` provide owner-local lifecycle diagnostics. `releaseScope(scopeId)` reclaims only that owner's sequence keys instead of scanning unrelated scopes. The canonical stream and sequence maps remain authoritative; reverse-index mutation is serialized by the bus lock. The implementation and five regression/stress tests are on PR [#636](https://github.com/msmt2018/ZeroStudio/pull/636) and await exact-head CI. No performance improvement is claimed before JMH and heap-retention measurements.
+The current Editor implementation line is PR [#644](https://github.com/msmt2018/ZeroStudio/pull/644), branch `docs/flow-event-editor-mainline-audit`. PR #639 and #640 are merged. PR #644 reconciled the Editor production Git Tree to 128 Kotlin files and added the authoritative committed-transaction bridge plus Runtime producer lifecycle orchestration. Exact-head production compilation remains unverified; Editor test-source work is gated on closure of all production source-map and consumer integration responsibilities. No test or performance success is implied.
 
 ## Backpressure benchmark fixture
 
@@ -31,9 +27,8 @@ task execution, or IPC.
   subscription cancellation primitives.
 - `:flow-event:flow-event-contracts`: business-domain event contracts (subsequent phase).
 - `:flow-event:flow-event-android`: AndroidX Lifecycle callback Flow, lifecycle-scoped managed subscriptions, bounded callbackFlow/listener adapters, Main-thread dispatch, Activity/Fragment helpers and Compose lifecycle collection.
-- Editor-domain adapter source currently lives inside `:editor-core:editor-runtime` (not a separate
-  `:flow-event:flow-event-editor` project). A separate incremental editor stream/journal module is
-  only a future option after producer and recovery requirements are validated.
+- `:flow-event:flow-event-editor` owns Editor protocol identities, bounded document delta streams, processors, recovery and Journal contracts.
+- `:editor-core:editor-runtime` owns the concrete EditorDocument producer bridge and Runtime lifecycle orchestration; it does not duplicate document storage or EditorSession state.
 - `:flow-event:flow-event-runtime`: domain assembly and hierarchical lifecycle management
   (subsequent phase).
 - `:flow-event:flow-event-runtime`: Hub/Domain scope ownership, typed domain publication,
@@ -290,3 +285,8 @@ The editor-runtime producer bridge now maps authoritative committed document cal
 
 
 Editor runtime now provides a process-wide monotonic `DocumentStreamGenerationAllocator`. Stream replacement must allocate a generation newer than the active stream. Durable journal deployments must restore its high-water mark from persistent metadata after process restart; the default allocator alone is process-local.
+
+
+## Editor Runtime producer lifecycle — 2026-12-15
+
+PR #644 adds `EditorDocumentStreamRuntime` and its session/config/Journal-factory contracts in `:editor-core:editor-runtime`. It owns stream generation allocation, stream construction and registration, producer start/replace/close, and resource teardown. Durable Journal storage, payload retention, snapshot/resync consumer wiring and concrete Editor consumers remain incomplete. No Editor test sources were added; exact-head compilation is unverified.
