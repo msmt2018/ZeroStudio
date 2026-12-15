@@ -72,3 +72,9 @@ rapid duplicate invoke→Invoker/ExecutionPolicy/task state + renderer pending c
 
 ## Completion rule
 Every file grounded in current Tree/API audit; labels/owner/caller/consumer/scenario present; new candidates justified; source plan batch ordering linked; testing source map explicitly deferred.
+
+
+## Current HEAD verified source owner supplement
+- [Current HEAD Source Inventory and Responsibility Map](./PHASE_5_7_8_9_10_CURRENT_HEAD_SOURCE_INVENTORY_AND_RESPONSIBILITY_MAP.md)
+
+将本地图中泛化的 source family落实到Tree已确认的Core contracts、Compose具体文件群与Legacy API文件。Phase8其他feature Provider目前在该Actions模块Tree中没有已确认源码文件，须先追踪真实owner/caller/consumer；不得以空Provider填充。
