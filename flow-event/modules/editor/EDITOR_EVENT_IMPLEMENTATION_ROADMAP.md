@@ -46,3 +46,19 @@ Add search/replace/index invalidation, expected-revision formatting, undo/redo c
 
 ## E10 — Test and verification phase (blocked)
 No test files or test workflow sources are planned/created in this phase. This phase becomes eligible only after E9 and explicit review. Existing Core/Actions workflow repair may proceed independently and is not Editor test completion.
+
+
+
+## E2/E3 Runtime integration status — 2026-12-15
+
+- [x] Runtime owner creates the committed callback source before stream cursor sampling.
+- [x] Runtime owner allocates a strictly newer StreamGeneration for replacement.
+- [x] Runtime owner seeds and registers DocumentChangeStream and DocumentChangeDispatcher.
+- [x] Runtime owner starts one adapter collector and owns producer teardown.
+- [x] Runtime owner serializes open/replace/close/closeAll and Journal release.
+- [ ] Durable Journal implementation and external payload retention.
+- [ ] Snapshot provider/installer/rebaser wired to real consumer projections.
+- [ ] Renderer, parser/LSP, search/index, save/history and file/provider consumers wired.
+- [ ] Legacy coarse EditorEventHub call-site migration and deduplication audit.
+
+E9 remains closed. Do not plan or add Editor test sources until all production responsibilities and the remaining source map are implemented and reviewed.
