@@ -34,7 +34,7 @@
 | transaction | 5 |
 | **Total** | **140** |
 
-The 140 paths include 128 paths already represented in the implementation ledger and 12 additional paths awaiting canonical/legacy/owner disposition. See `EDITOR_EVENT_SOURCE_MAP_STATUS.md` and Editor plan §28. Presence is not correctness or verification.
+The main baseline's 140 paths include 128 paths represented in the implementation ledger and 12 superseded paths removed by PR #644 after source/reference review. The PR branch now contains 128 Kotlin production files matching the implementation ledger. This file remains a frozen inventory of the pre-cleanup main baseline; presence is not correctness or verification. See `EDITOR_EVENT_SOURCE_MAP_STATUS.md` and Editor plan §28.
 
 ## Complete path inventory
 
