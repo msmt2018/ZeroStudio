@@ -1198,3 +1198,8 @@ The editor-runtime bridge now exists:
 - `EditorDocumentFlowEventBinding` owns the adapter job and source teardown. Graceful close drains the source queue; cancellation is an explicit separate operation.
 
 Still pending: a Runtime-owned monotonic StreamGeneration registry, stream open/replacement seeded from source.initialRevision, dispatcher/journal construction, payload retention, snapshot/resync integration, and concrete consumers. Do not mark the Editor integration complete until these are wired and exact-head compile/acceptance evidence exists.
+
+
+### 29.2 Stream generation allocation
+
+`DocumentStreamGenerationAllocator` has been added to editor-runtime. It allocates a process-wide monotonic `StreamGeneration`, accepts the active stream generation as a replacement floor, and avoids unbounded per-document counter retention. The runtime owner must pass the current stream generation to `next(previous)`. Its default high-water mark is process-local; once a durable Journal is implemented, startup must restore the generation high-water mark from durable metadata before opening streams. This allocator does not itself create/register streams or own Journal lifecycle.
