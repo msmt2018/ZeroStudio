@@ -4,7 +4,7 @@
 >
 > Gradle project：:flow-event:flow-event-contracts
 > Package：com.zerostudio.idea.flow.event.contracts
-> Baseline：main HEAD f29baf6b745d816a4e55c054bead59c2a4348a9c（2026-12-14）
+> Baseline：PR #644 base/main HEAD `d40762ae98356eecf7f81cf79d2f54a6780157fb`（2026-12-15）
 >
 > [x] 表示文件存在；不表示其 API 已冻结、业务域已接入或测试已通过。
 > [+] 表示条件性候选文件，当前不存在。
