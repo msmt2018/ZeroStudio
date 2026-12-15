@@ -569,3 +569,12 @@ The canonical interaction contract is [Interaction Design System](./INTERACTION_
 The Compose renderer now provides the shared `ActionHapticPolicy` / `ActionHapticEvent` adapter plus `ActionHapticProvider` / `LocalActionHapticPolicy` for screen-scoped settings in `interaction/ActionHapticFeedback.kt`; frequent selection ticks use a configurable rate limit (40ms by default); terminal ActionResult mapping emits Confirm/Reject only for terminal success/failure, and stays silent for Deferred/Cancelled. It is deliberately not invoked automatically by every renderer callback: action callbacks dispatch work but cannot infer asynchronous success/failure. The host must emit outcome haptics from one authoritative result observation point. Toggle controls must not layer a second haptic over feedback already emitted by Material/Foundation.
 
 Initial touch-target alignment is implemented for ActionButton, ActionIconButton, ActionListItem and ActionChip. ActionButton/IconButton also share a 0.98 pressed-scale interaction animation with 100ms press / 150ms release timing; the effect is visual-only and leaves layout bounds intact. The remaining component families still require state-by-state visual review, interaction wiring and instrumentation. Source presence is not CI_VERIFIED or device acceptance.
+
+
+## 13.9 Dialog picker and destructive confirmation interaction contract
+
+- `ActionDialogPicker` uses Foundation single-choice selection semantics (`selectableGroup` / `Role.RadioButton`) and multi-choice toggle semantics (`Role.Checkbox`), retaining stable IDs and keyboard activation.
+- At the maximum selection count, additional unselected options are disabled but selected options remain enabled for deselection. Re-activating the selected single-choice option is a no-op and does not emit a callback or haptic.
+- Haptic mapping is transition-based: single choice uses SegmentTick; multiple choice uses ToggleOn/ToggleOff. The host remains authoritative for selected IDs and commit.
+- `ActionDestructiveConfirmationDialog` uses the shared reduced-motion-aware progress renderer while busy. A valid confirmation intent emits Confirm once before forwarding the callback; task execution and terminal outcome remain host-owned.
+- This records source behavior only. It is not a test/device acceptance claim and does not change the canonical template count.
