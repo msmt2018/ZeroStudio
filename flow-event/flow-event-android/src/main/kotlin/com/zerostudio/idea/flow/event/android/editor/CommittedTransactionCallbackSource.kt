@@ -1,7 +1,8 @@
 package com.zerostudio.idea.flow.event.android.editor
 
-import com.zerostudio.idea.flow.event.android.callback.CallbackFlowAdapter
 import com.zerostudio.idea.flow.event.android.callback.ListenerRegistration
+import com.zerostudio.idea.flow.event.android.callback.callbackFlowFromListener
+import com.zerostudio.idea.flow.event.core.delivery.EventDeliveryOptions
 import com.zerostudio.idea.flow.event.editor.api.CommittedDocumentTransactionSource
 import com.zerostudio.idea.flow.event.editor.transaction.CommittedTransactionInput
 import kotlinx.coroutines.flow.Flow
@@ -18,11 +19,13 @@ import kotlinx.coroutines.flow.Flow
  */
 public class CommittedTransactionCallbackSource(
   register: (listener: (CommittedTransactionInput) -> Unit) -> ListenerRegistration,
-  bufferCapacity: Int = CallbackFlowAdapter.DEFAULT_BUFFER_CAPACITY,
+  bufferCapacity: Int = EventDeliveryOptions.DEFAULT_BUFFER_CAPACITY,
 ) : CommittedDocumentTransactionSource {
-  private val adapter = CallbackFlowAdapter<CommittedTransactionInput>(bufferCapacity)
   private val registerListener = register
+  private val capacity = bufferCapacity
 
   override fun committedTransactions(): Flow<CommittedTransactionInput> =
-    adapter.asFlow(registerListener)
+    callbackFlowFromListener(capacity = capacity) { emit ->
+      registerListener { input -> emit(input) }
+    }
 }
