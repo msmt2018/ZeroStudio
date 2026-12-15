@@ -1257,3 +1257,8 @@ This closes a producer/collector startup race in the no-replay SharedFlow design
 
 
 > **Runtime status correction (2026-12-15, PR #644 head `8f267e8b7e12bcef2cbb345288957bf3fa9ab61c`):** The older summary above stating that R8 was not wired into the application composition root is superseded. `IDEApplication.startFlowEventRuntime` now starts Application Domain, Settings bridge and Connectivity bridge in order and registers reverse-order cancellation/close compensations. This is implementation evidence, not acceptance. R9 remains on-demand snapshot only. The latest exact-head Actions set was cancelled/pending; no successful build or test is claimed. Test-source work remains gated until production source maps/plans and consumer responsibilities are complete.
+
+
+## Editor Journal payload-retention production increment — 2026-12-15
+
+PR #644 current Editor protocol tree is now 130 Kotlin production files (subtree SHA `e18f09fc5e4eb218113b5e6ec47c439e7e3a570f`, Git Trees API `truncated=false`). Added `journal/ChangePayloadRetention.kt`, integrated optional immutable payload pins into the bounded in-memory Journal, and added the explicit `PAYLOAD_UNAVAILABLE` append rejection. Pins are acquired before batch admission, rolled back on rejection/cancellation, and released when entries leave retention or the Journal closes. This does not make the journal durable: durable record codec, atomic segment/manifest publication, recovery scanner, concrete storage-owned payload retention and runtime durable factory remain incomplete. Renderer/parser/search/save consumers, projection installers and legacy EventBus call-site migration remain open. Editor test-source planning/implementation remains blocked until E9 production-source closure and review.
