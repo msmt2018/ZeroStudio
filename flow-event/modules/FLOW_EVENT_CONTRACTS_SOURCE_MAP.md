@@ -185,3 +185,6 @@ Contracts 类型已在 app bridge 使用的已确认位置：
 - Accepted：契约审查、兼容性、隐私和下游 compile 全部完成。
 
 一个文件可以是 [x] 但尚未 Integrated / Tested / Accepted。
+
+
+> **Development gate/status (2026-12-15):** Existing Contracts test source remains inventory-only until the full production source-map/plan gate closes. Do not mark the 18 domain contracts Integrated/Accepted based solely on declarations or Topic roots. The latest PR exact-head CI set for commit `cbf83e323b9c844d3ba149bbf830490773d317b0` was cancelled, so no current CI acceptance is recorded.
