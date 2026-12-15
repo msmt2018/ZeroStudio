@@ -122,12 +122,12 @@ fun ActionDialogPicker(
                                 selected = selected,
                                 enabled = canSelect,
                                 role = Role.RadioButton,
-                            ) { checked -> dispatchSelection(option, checked) }
+                            ) { dispatchSelection(option, !selected) }
                             ActionDialogPickerMode.MULTIPLE -> Modifier.toggleable(
                                 value = selected,
                                 enabled = canSelect,
                                 role = Role.Checkbox,
-                            ) { checked -> dispatchSelection(option, checked) }
+                            ) { dispatchSelection(option, !selected) }
                         }
                         ListItem(
                             headlineContent = { Text(option.title) },
