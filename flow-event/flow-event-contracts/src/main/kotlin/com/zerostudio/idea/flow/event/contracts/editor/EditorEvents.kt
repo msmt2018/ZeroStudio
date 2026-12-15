@@ -19,6 +19,11 @@ public object EditorTopics {
 
 public enum class DocumentTransition { CREATED, OPENED, CLOSED, RENAMED, DELETED }
 
+/**
+ * Coarse editor lifecycle/state contract for DocumentLifecycleChanged. The document or editor-instance owner
+ * publishes it after the corresponding authoritative transition; document deltas and content
+ * remain in the Editor document/stream APIs. Runtime adapters assign the routing scope.
+ */
 public data class DocumentLifecycleChanged(
   public val documentId: DocumentId,
   public val projectId: ProjectId,
@@ -26,6 +31,11 @@ public data class DocumentLifecycleChanged(
   public val revision: ContractRevision? = null,
 ) : EditorEvent
 
+/**
+ * Coarse editor lifecycle/state contract for DocumentDirtyChanged. The document or editor-instance owner
+ * publishes it after the corresponding authoritative transition; document deltas and content
+ * remain in the Editor document/stream APIs. Runtime adapters assign the routing scope.
+ */
 public data class DocumentDirtyChanged(
   public val documentId: DocumentId,
   public val revision: ContractRevision,
@@ -34,6 +44,11 @@ public data class DocumentDirtyChanged(
 
 public enum class SaveOutcome { SAVED, FAILED, CANCELLED }
 
+/**
+ * Coarse editor lifecycle/state contract for DocumentSaveCompleted. The document or editor-instance owner
+ * publishes it after the corresponding authoritative transition; document deltas and content
+ * remain in the Editor document/stream APIs. Runtime adapters assign the routing scope.
+ */
 public data class DocumentSaveCompleted(
   public val requestId: RequestId,
   public val documentId: DocumentId,
@@ -49,6 +64,11 @@ public data class DocumentSaveCompleted(
 
 public enum class EditorInstanceTransition { CREATED, DISPOSED, FOCUSED, BLURRED }
 
+/**
+ * Coarse editor lifecycle/state contract for EditorInstanceLifecycleChanged. The document or editor-instance owner
+ * publishes it after the corresponding authoritative transition; document deltas and content
+ * remain in the Editor document/stream APIs. Runtime adapters assign the routing scope.
+ */
 public data class EditorInstanceLifecycleChanged(
   public val editorInstanceId: EditorInstanceId,
   public val documentId: DocumentId,
@@ -56,6 +76,11 @@ public data class EditorInstanceLifecycleChanged(
 ) : EditorEvent
 
 /** Latest document state belongs in StateFlow; it is not a replayed fact event. */
+/**
+ * Coarse editor lifecycle/state contract for DocumentState. The document or editor-instance owner
+ * publishes it after the corresponding authoritative transition; document deltas and content
+ * remain in the Editor document/stream APIs. Runtime adapters assign the routing scope.
+ */
 public data class DocumentState(
   public val documentId: DocumentId,
   public val revision: ContractRevision,
