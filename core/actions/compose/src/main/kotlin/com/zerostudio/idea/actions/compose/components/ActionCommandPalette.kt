@@ -43,6 +43,8 @@ import com.zerostudio.idea.actions.core.tree.ResolvedActionTreeNode
 import com.zerostudio.idea.actions.core.state.ActionState
 import java.util.Locale
 
+private const val MAX_COMMAND_PALETTE_QUERY_LENGTH = 512
+
 private data class PaletteAction(
     val node: ResolvedActionTreeNode.Action,
     val state: ActionState,
@@ -162,7 +164,10 @@ fun ActionCommandPalette(
                 if (header != null) header()
                 OutlinedTextField(
                     value = query,
-                    onValueChange = { query = it; selectedIndex = 0 },
+                    onValueChange = {
+                        query = it.take(MAX_COMMAND_PALETTE_QUERY_LENGTH)
+                        selectedIndex = 0
+                    },
                     modifier = Modifier
                         .fillMaxWidth()
                         .focusRequester(focusRequester)
@@ -196,15 +201,17 @@ fun ActionCommandPalette(
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                     keyboardActions = KeyboardActions(
                         onSearch = {
-                            filtered.firstOrNull { it.state.isInteractable }?.let { entry ->
-                                onAction(entry.node)
-                                onDismissRequest()
-                            }
+                            filtered.getOrNull(selectedIndex)
+                                ?.takeIf { it.state.isInteractable }
+                                ?.let { entry ->
+                                    onAction(entry.node)
+                                    onDismissRequest()
+                                }
                         },
                     ),
                     trailingIcon = {
                         if (query.isNotEmpty()) {
-                            TextButton(onClick = { query = "" }) { Text(clearLabel) }
+                            TextButton(onClick = { query = ""; selectedIndex = 0 }) { Text(clearLabel) }
                         }
                     },
                 )
