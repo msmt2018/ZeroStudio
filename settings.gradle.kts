@@ -10,6 +10,8 @@ pluginManagement {
     google()
     maven("https://maven-central.storage-download.googleapis.com/maven2/")
     gradlePluginPortal()
+    // Alternate Central endpoint avoids a single-host HTTP 429 blocking plugin marker resolution.
+    maven("https://repo1.maven.org/maven2/")
     mavenCentral()
     maven("https://maven.scijava.org/content/repositories/public/")
     mavenLocal()
@@ -78,6 +80,7 @@ dependencyResolutionManagement {
   repositories {
     google()
     maven("https://maven-central.storage-download.googleapis.com/maven2/")
+    maven("https://repo1.maven.org/maven2/")
     mavenCentral()
     // This must be in dependencyResolutionManagement, not only pluginManagement.
     maven("https://maven.scijava.org/content/repositories/public/")
@@ -100,8 +103,11 @@ dependencyResolutionManagement {
 val skipNyx = System.getenv("ZEROSTUDIO_SKIP_NYX") == "true"
 
 buildscript {
-  repositories { maven("https://maven-central.storage-download.googleapis.com/maven2/")
-    mavenCentral() }
+  repositories {
+    maven("https://maven-central.storage-download.googleapis.com/maven2/")
+    maven("https://repo1.maven.org/maven2/")
+    mavenCentral()
+  }
   dependencies {
     if (System.getenv("ZEROSTUDIO_SKIP_NYX") != "true") classpath("com.mooltiverse.oss.nyx:gradle:2.5.2")
   }
