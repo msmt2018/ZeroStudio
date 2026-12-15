@@ -6,7 +6,7 @@
 > Gradle project：:flow-event:flow-event-runtime
 > Package：com.zerostudio.idea.flow.event.runtime
 > 核对基线：PR #644 base/main HEAD `d40762ae98356eecf7f81cf79d2f54a6780157fb`（2026-12-15）；本次 PR branch 增量单独标记。
-> 当前状态：PR base/main 有 35 个 Runtime 生产 Kotlin 文件、8 个测试源码；当前 PR 分支新增 8 个 Runtime 生产 Kotlin 文件（3 个 Health Snapshot + 5 个 Startup Transaction），分支共 43 个生产 Kotlin 文件。Health/Monitoring 仅完成按需快照；R8 已新增可复用的一次性启动事务与逆序补偿协调器，但尚未接入 Application/Hilt composition root，也未获得 exact-head compile/test 证据。Settings 与 Network 是已确认首批 app 集成，其余业务域未形成接入闭环。
+> 当前状态：PR base/main 有 35 个 Runtime 生产 Kotlin 文件、8 个测试源码；当前 PR 分支新增 8 个 Runtime 生产 Kotlin 文件（3 个 Health Snapshot + 5 个 Startup Transaction），分支共 43 个生产 Kotlin 文件。Health/Monitoring 仅完成按需快照；R8 已新增一次性启动事务并接入 IDEApplication composition root：Application Domain、Settings bridge、Connectivity bridge 按依赖顺序启动，失败时按逆序 cancel/join bridge jobs 并关闭 Runtime；尚未获得 exact-head compile/test 证据。Settings 与 Network 是已确认首批 app 集成，其余业务域未形成接入闭环。
 
 ## 1. 目标与模块定位
 
@@ -304,11 +304,11 @@ New → Starting → Open → Closing → Closed。
 当前实现边界：
 - 每个成功步骤必须返回自己的 `RuntimeStartupCompensation`；失败步骤必须自行清理尚未返回补偿前取得的部分资源。
 - 同一事务不支持并发/重复 start；它不是 Hub close coordinator，也不代替 Registry 的有序关闭。
-- 尚未接入 `ApplicationEventRuntime`、Hilt 或 IDEApplication 的真实 startup sequence。
+- 已由 IDEApplication.startFlowEventRuntime 接入真实 composition sequence；Hilt 继续负责提供 Runtime 与 application scope，不把 Android/Hilt 依赖引入 Runtime JVM module。
 - 尚无该能力的测试源码；按照当前生产源码优先门槛，测试规划暂不展开。
 
 剩余要求：
-- 将 coordinator 接入真实 application composition steps，并明确每一步的资源 owner。
+- [x] 将 coordinator 接入真实 application composition steps：application Domain 由 Runtime close 释放；Settings/Connectivity bridge 各自由启动步骤持有 Job，并通过 cancelAndJoin 触发桥接器内部 subscription/sink/listener 清理。
 - 评估是否需要共享的启动/回滚终态观察，而不是重复引入另一个状态机。
 - 故障注入覆盖每一步失败、多个补偿失败、调用方取消与重复调用后，才可将 R8 标记为 Accepted。
 - 不能把启动失败的 Hub 留在 Registry 的 Open 状态。
