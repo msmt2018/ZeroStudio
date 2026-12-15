@@ -120,3 +120,18 @@ Status: source committed, exact-head compilation and integration unverified. Dur
 ## Prepared producer rollback hardening — 2026-12-15
 
 Prepared producer rollback now closes both the committed callback source and any Journal returned by the factory, even when one cleanup operation itself fails. Preparation failure preserves the original cause and attaches cleanup failures as suppressed exceptions. This closes the partial-initialization resource leak path. Exact-head compilation remains pending.
+
+
+## Flow Event Editor consumer runtime — 2026-12-15 (PR #644)
+
+Added the Runtime-owned generic consumer lifecycle and recovery orchestration:
+
+- `EditorDocumentConsumerRuntimeConfig.kt`: bounds Journal replay page size/bytes, replay rounds, snapshot retries and timeout.
+- `EditorDocumentConsumerSession.kt`: exposes one consumer's processor, stream registration, collector Job and Journal durability classification; close cancels and joins collection so stream detachment completes.
+- `EditorDocumentConsumerRecovery.kt`: attempts Journal replay first; on gaps, replay limits, integrity/storage errors or stale cursor conditions, it enters snapshot recovery. Snapshot installation waits for the authoritative stream head to reach the acquired revision/sequence and rejects a snapshot already behind the live head. The active registration is rebased before the processor resumes.
+- `EditorDocumentConsumerRuntime.kt`: creates consumer IDs, requires the initial projection cursor to match the active stream head, owns consumer sessions and performs deterministic close/closeAll.
+- `EditorDocumentStreamSession.kt`: exposes the producer-owned Journal internally to the Runtime module; Journal close remains owned by `EditorDocumentStreamRuntime`.
+
+The caller must supply the projection's atomic `DocumentChangeApplier` and `DocumentSnapshotInstaller`. This increment wires generic recovery but does not claim that renderer, parser/LSP, search/index, save/history or file-provider projections are implemented. Durable Journal storage and external payload retention remain outstanding.
+
+No Editor test source or test plan was added. Exact-head compile and integration are unverified.
