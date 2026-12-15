@@ -17,6 +17,11 @@ public object SearchTopics {
 
 public enum class SearchStatus { STARTED, PROGRESS, COMPLETED, FAILED, CANCELLED }
 
+/**
+ * SearchLifecycleChanged is a Search-domain contract describing an authoritative cross-module fact.
+ * The owning Search producer emits it after the corresponding state transition; consumers
+ * use its stable identifiers/revisions for coordination. search/index/symbol lifecycle and page availability; full result sets are represented by bounded page resources.
+ */
 public data class SearchLifecycleChanged(
   public val searchId: SearchId,
   public val status: SearchStatus,
@@ -33,6 +38,11 @@ public data class SearchLifecycleChanged(
   }
 }
 
+/**
+ * SearchResultPageAvailable is a Search-domain contract describing an authoritative cross-module fact.
+ * The owning Search producer emits it after the corresponding state transition; consumers
+ * use its stable identifiers/revisions for coordination. search/index/symbol lifecycle and page availability; full result sets are represented by bounded page resources.
+ */
 public data class SearchResultPageAvailable(
   public val searchId: SearchId,
   public val page: ResourceId,
@@ -48,6 +58,11 @@ public data class SearchResultPageAvailable(
 
 public enum class IndexStatus { BUILD_STARTED, BUILD_PROGRESS, BUILD_COMPLETED, BUILD_FAILED, INVALIDATED }
 
+/**
+ * IndexLifecycleChanged is a Search-domain contract describing an authoritative cross-module fact.
+ * The owning Search producer emits it after the corresponding state transition; consumers
+ * use its stable identifiers/revisions for coordination. search/index/symbol lifecycle and page availability; full result sets are represented by bounded page resources.
+ */
 public data class IndexLifecycleChanged(
   public val indexId: ResourceId,
   public val status: IndexStatus,
@@ -64,6 +79,11 @@ public data class IndexLifecycleChanged(
   }
 }
 
+/**
+ * SymbolIndexChanged is a Search-domain contract describing an authoritative cross-module fact.
+ * The owning Search producer emits it after the corresponding state transition; consumers
+ * use its stable identifiers/revisions for coordination. search/index/symbol lifecycle and page availability; full result sets are represented by bounded page resources.
+ */
 public data class SymbolIndexChanged(
   public val indexId: ResourceId,
   public val symbolId: String,
