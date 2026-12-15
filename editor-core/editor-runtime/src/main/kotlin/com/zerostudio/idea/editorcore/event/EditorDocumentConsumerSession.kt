@@ -6,7 +6,6 @@ import com.zerostudio.idea.flow.event.editor.processor.DocumentChangeProcessor
 import com.zerostudio.idea.flow.event.editor.stream.DocumentConsumerRegistration
 import com.zerostudio.idea.flow.event.editor.stream.EditorStreamHandle
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.joinAll
 
 /** One projection consumer attached to one producer generation. */
 public class EditorDocumentConsumerSession internal constructor(
