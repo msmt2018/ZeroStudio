@@ -1189,3 +1189,14 @@ Production files:
 - `EditorDocumentStreamRuntime.kt`: serialized open/replace/close/closeAll, monotonic generation allocation, initial cursor seeding, stream registry ownership and adapter lifecycle.
 
 The Runtime does not fabricate durable storage. `InMemoryDocumentChangeJournal` remains VOLATILE; crash-consistent Journal storage and external payload retention remain open. Snapshot provider/installer wiring and real renderer/parser/LSP/search/save/file-provider consumers remain open. No Editor test sources or test plans were added. The new files are committed but not compile-verified.
+
+
+
+## Editor stream compile-blocker repair — 2026-12-15
+
+The CI-discovered Editor production compile blockers were corrected on PR #644:
+- Added the Editor-owned `DocumentConsumerId` identity rather than importing a non-existent Contracts `SubscriptionId`.
+- Updated `DocumentChangeStream` and `DocumentConsumerRegistration` to use the canonical Editor consumer identity.
+- Reworked `DocumentResyncCoordinator.resynchronize` to materialize the timeout/recovery result before returning it, making the function's return path explicit.
+
+This is a source correction only. Exact-head CI must confirm compilation. Existing Flow Event Core test failures and Editor Renderer compile failures are separate work items; they are not claimed fixed here.
