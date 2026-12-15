@@ -762,3 +762,13 @@ A follow-up readback caught that the first DOTS fallback edit had not been appli
 - `compose/components/ActionCommandPalette.kt`: cap the user query at 512 characters before local filtering; keep the existing maximum result bound and immutable-snapshot search. IME Search dispatches the currently keyboard-selected interactable row, identical to Enter semantics; Clear resets both query and keyboard selection.
 - Host still owns the resolved snapshot, query persistence policy (if any), selected result navigation, dispatch and operation result. The renderer only owns ephemeral query/keyboard selection while the palette is open.
 - No tests were added or modified. This is a Phase 7 production correction, not acceptance.
+
+
+## 2026-12-15 Phase 7 — Accessible adjustable split-pane divider
+
+- Production file: `core/actions/compose/.../components/ActionSplitPane.kt`.
+- The divider keeps a 1dp default visual separator while exposing a 48dp minimum interactive hit region on the active axis. The visual separator is centered inside that region and uses Material 3 OutlineVariant.
+- Pointer drag, keyboard and accessibility adjustment share the same bounded ratio interval `minimumPaneFraction..(1-minimumPaneFraction)`. Keyboard supports axis-specific arrows and maps horizontal arrows to logical direction under RTL; KeyUp and unrelated keys are not consumed.
+- Semantics expose Slider role, host-overridable localized content/state descriptions, ProgressBarRangeInfo and setProgress. The host remains authoritative for ratio publication and persistence; the renderer does not keep a second ratio state.
+- Drag callback reads the latest ratio, measured axis size, minimum fraction and host callback to avoid stale values during a long gesture.
+- This closes a concrete interaction gap, not Phase 7 acceptance. No tests were added or modified; current-head compile and later accessibility/device evidence are still required.
