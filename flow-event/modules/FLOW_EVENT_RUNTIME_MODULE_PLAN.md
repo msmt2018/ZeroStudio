@@ -6,7 +6,7 @@
 > Gradle project：:flow-event:flow-event-runtime
 > Package：com.zerostudio.idea.flow.event.runtime
 > 核对基线：PR #644 base/main HEAD `d40762ae98356eecf7f81cf79d2f54a6780157fb`（2026-12-15）；本次 PR branch 增量单独标记。
-> 当前状态：main 有 35 个 Runtime 生产 Kotlin 文件、8 个测试源码；本 PR 增加 Domain/Hub/Registry payload-free health snapshot API（3 个生产文件 + 4 个既有文件改动）。该增量尚未 compile-verified；Health/Monitoring 仅完成按需快照，不代表 observer、采样、trace、metrics 或 Diagnostics 集成完成。Settings 与 Network 是已确认首批 app 集成，其余业务域未形成接入闭环。
+> 当前状态：PR base/main 有 35 个 Runtime 生产 Kotlin 文件、8 个测试源码；当前 PR 分支新增 8 个 Runtime 生产 Kotlin 文件（3 个 Health Snapshot + 5 个 Startup Transaction），分支共 43 个生产 Kotlin 文件。Health/Monitoring 仅完成按需快照；R8 已新增可复用的一次性启动事务与逆序补偿协调器，但尚未接入 Application/Hilt composition root，也未获得 exact-head compile/test 证据。Settings 与 Network 是已确认首批 app 集成，其余业务域未形成接入闭环。
 
 ## 1. 目标与模块定位
 
@@ -299,11 +299,18 @@ New → Starting → Open → Closing → Closed。
 
 ### 7.3 Startup rollback
 
-- 每个 startup step 注册逆操作。
-- 部分失败时按逆序执行 rollback。
-- rollback 尽量完成全部步骤并聚合失败。
-- rollback 不可重入，重复 close/rollback 共享最终结果。
-- 失败状态和原始 startup cause 必须保留。
+当前 PR 分支新增 `startup/RuntimeStartupTransaction` 生产实现，覆盖可预检的有序步骤、成功步骤补偿登记、逆序 NonCancellable rollback、所有补偿失败聚合、原始 startup cause 保留，以及调用方取消后完成清理再原样传播取消。事务为 one-shot，步骤 ID 在任何副作用前验证唯一。
+
+当前实现边界：
+- 每个成功步骤必须返回自己的 `RuntimeStartupCompensation`；失败步骤必须自行清理尚未返回补偿前取得的部分资源。
+- 同一事务不支持并发/重复 start；它不是 Hub close coordinator，也不代替 Registry 的有序关闭。
+- 尚未接入 `ApplicationEventRuntime`、Hilt 或 IDEApplication 的真实 startup sequence。
+- 尚无该能力的测试源码；按照当前生产源码优先门槛，测试规划暂不展开。
+
+剩余要求：
+- 将 coordinator 接入真实 application composition steps，并明确每一步的资源 owner。
+- 评估是否需要共享的启动/回滚终态观察，而不是重复引入另一个状态机。
+- 故障注入覆盖每一步失败、多个补偿失败、调用方取消与重复调用后，才可将 R8 标记为 Accepted。
 - 不能把启动失败的 Hub 留在 Registry 的 Open 状态。
 
 ### 7.4 Multi-account / multi-window
@@ -435,7 +442,7 @@ New → Starting → Open → Closing → Closed。
 | R5 Application composition | Hilt、ApplicationEventRuntime、Settings/Network bridge | app compile/test 通过，listener/sink teardown 验证 |
 | R6 Scope isolation | Account/Workspace/Project/Window/Document/Session 组合 | 多账号多窗口隔离测试通过 |
 | R7 Domain facade | 仅为已审计的真实领域创建薄 facade | 无重复执行逻辑；每个 facade 有双端调用点 |
-| R8 Startup rollback | partial startup rollback / close phases | 故障注入覆盖每个 startup step |
+| R8 Startup rollback | [~] 新增 one-shot RuntimeStartupTransaction、step compensation、reverse-order NonCancellable rollback 与 failure aggregation；真实 Application/Hilt startup wiring 未完成 | 接入真实 startup steps；故障注入覆盖每个 startup step、多个 rollback failure 与 cancellation；确认失败后 Hub 不残留 Open |
 | R9 Health / Monitoring | [~] 本 PR 增加 Domain/Hub/Registry 按需 health snapshot；后续 observer、metrics、trace、drop/latency summaries 仍待实现 | 有界开销、隐私脱敏、关闭后无泄漏；snapshot 不作为同步信号 |
 | R10 Recovery | snapshot resync、retry/idempotency adapter、durable capability probing | 真实 authoritative state/storage adapter 接入后才验收 |
 | R11 Migration | 逐域旧 EventBus / 专用流桥接和替换 | P0 audit 完成、双端行为对等、无重复投递 |
@@ -462,10 +469,10 @@ New → Starting → Open → Closing → Closed。
 1. Runtime 的 35 个生产 Kotlin 文件和 8 个模块测试文件已在 main 存在，但最新 main SHA 尚无 Flow Event 专项 workflow run；不得把源文件存在或离线兼容编译记录写成正式通过。
 2. 最近可定位的 Flow Event Modules Verification run #49383409420 运行于旧 head 2bcecc0bca818846692dd226b0e533bb47b2791e，失败在 Core compile，错误为重复声明 activeUpstreamCount；它不是当前 main 的 Runtime 测试失败证据。当前 main exact SHA f29baf6b745d816a4e55c054bead59c2a4348a9c 只有 Build Android APK run，尚无该 SHA 的 Flow Event 专项验证。
 3. Settings / Network 是首批真实接入；其他 16 个领域没有据此获得“已集成”状态。
-4. Health/Monitoring 已在当前 PR 开始落地 payload-free snapshot API，但 observer/metrics/trace 尚未实现；Recovery、Startup Rollback、Domain-specific facade 仍待开发。
+4. Health/Monitoring 当前仅有 payload-free on-demand snapshot；observer/metrics/trace 尚未实现。R8 已有通用 startup transaction 生产源码，但尚未接入真实 application startup；Recovery 与 Domain-specific facade 仍待开发。
 5. P0 旧 EventBus audit 仍未关闭；Runtime 并行桥接不是旧模块移除许可。
 6. Request registry 有基础实现，但没有真实业务调用点；应先验证其必要性和调用模型，再扩展功能。
-7. 下一步优先 exact-head 修复/验证 Core → Contracts → Runtime，再完成 app integration tests；之后按 Workspace/File、Project/Build 等实际迁移需求推进，最后再开发 recovery/monitoring。
+7. 下一步先解除 Gradle plugin resolution 的 HTTP 429 外部阻塞并完成 exact-head Core → Contracts → Runtime 编译；随后继续补齐 R8 的 Application composition 接线，再依据真实 authoritative state adapter 设计 R10 Recovery。测试源码仍等待完整生产源码地图与计划门槛关闭后再进入。
 
 ## 13. 文档维护
 
