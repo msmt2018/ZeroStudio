@@ -1261,17 +1261,22 @@ This closes a producer/collector startup race in the no-replay SharedFlow design
 
 ## Editor Journal payload-retention production increment — 2026-12-15
 
-PR #644 current Editor protocol tree is now 130 Kotlin production files (subtree SHA `d520452002f378d0611c40eff9aab4bf12d3efe1`, Git Trees API `truncated=false`). Added `journal/ChangePayloadRetention.kt`, integrated optional immutable payload pins into the bounded in-memory Journal, and added the explicit `PAYLOAD_UNAVAILABLE` append rejection. Pins are acquired before batch admission, rolled back on rejection/cancellation, and released when entries leave retention or the Journal closes. This does not make the journal durable: durable record codec, atomic segment/manifest publication, recovery scanner, concrete storage-owned payload retention and runtime durable factory remain incomplete. Renderer/parser/search/save consumers, projection installers and legacy EventBus call-site migration remain open. Editor test-source planning/implementation remains blocked until E9 production-source closure and review.
+PR #644 current Editor protocol tree is now 130 Kotlin production files (subtree SHA `f4726150247afd7b59526a6ca55813ae0924c369`, Git Trees API `truncated=false`). Added `journal/ChangePayloadRetention.kt`, integrated optional immutable payload pins into the bounded in-memory Journal, and added the explicit `PAYLOAD_UNAVAILABLE` append rejection. Pins are acquired before batch admission, rolled back on rejection/cancellation, and released when entries leave retention or the Journal closes. This does not make the journal durable: durable record codec, atomic segment/manifest publication, recovery scanner, concrete storage-owned payload retention and runtime durable factory remain incomplete. Renderer/parser/search/save consumers, projection installers and legacy EventBus call-site migration remain open. Editor test-source planning/implementation remains blocked until E9 production-source closure and review.
 
 
 ### Editor E5 journal dispatch consistency — 2026-12-15
 
-When payload retention rejects a committed transaction, `DocumentChangeDispatcher` now marks the journal out of sync and does not advance the live stream. This closes the dispatch-side half of the new payload-retention rejection path; it does not provide a durable payload backend. Editor source inventory remains 130 Kotlin production files; subtree SHA `d520452002f378d0611c40eff9aab4bf12d3efe1`.
+When payload retention rejects a committed transaction, `DocumentChangeDispatcher` now marks the journal out of sync and does not advance the live stream. This closes the dispatch-side half of the new payload-retention rejection path; it does not provide a durable payload backend. Editor source inventory remains 130 Kotlin production files; subtree SHA `f4726150247afd7b59526a6ca55813ae0924c369`.
 
 
 ### Editor E5 closed-journal semantics — 2026-12-15
 
-The in-memory Journal's close operation releases payload pins; its replay API now explicitly returns `JournalClosed` after closure, cursor/checkpoint lookup no longer succeeds, and the replay coordinator requests snapshot recovery with `JOURNAL_CLOSED`. This avoids replaying external references after releasing their retention leases. Editor source inventory remains 130 Kotlin production files; subtree SHA `d520452002f378d0611c40eff9aab4bf12d3efe1`.
+The in-memory Journal's close operation releases payload pins; its replay API now explicitly returns `JournalClosed` after closure, cursor/checkpoint lookup no longer succeeds, and the replay coordinator requests snapshot recovery with `JOURNAL_CLOSED`. This avoids replaying external references after releasing their retention leases. Editor source inventory remains 130 Kotlin production files; subtree SHA `f4726150247afd7b59526a6ca55813ae0924c369`.
 
 
 > **Contracts production-source tranche (2026-12-15, PR #644):** Event-level KDoc was added to five existing Contracts aggregate files (Terminal, AI Assistant, Network, Editor and Workspace), documenting domain ownership, Runtime scope mapping and content/privacy boundaries. This does not mark those domains Integrated or Accepted; the remaining 13 domain files and all real producer/consumer call sites remain subject to source-level review. No test source or test plan was added.
+
+
+### Cursor metadata after close — clarification
+
+The journal may still resolve a cursor from its retained in-memory metadata after close; this does not authorize replay. `replayAfter` is the authoritative closed-state gate and returns `JournalReplayResult.JournalClosed`, while checkpoint lookup returns null. This lets the replay coordinator distinguish a closed journal from an expired cursor and fall back to snapshot recovery without exposing unpinned payload entries. Current Editor subtree SHA: `f4726150247afd7b59526a6ca55813ae0924c369` (130 Kotlin blobs, `truncated=false`).
