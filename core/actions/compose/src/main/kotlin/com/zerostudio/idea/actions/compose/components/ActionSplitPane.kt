@@ -19,6 +19,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -75,11 +76,16 @@ fun ActionSplitPane(
     val currentAxisSize by rememberUpdatedState(axisSize)
     val currentMinimumPaneFraction by rememberUpdatedState(minimumPaneFraction)
     val currentOnRatioChange by rememberUpdatedState(onRatioChange)
+    // Keep pointer deltas cumulative between host recompositions; the host remains the only
+    // published ratio owner, while this transient accumulator exists only for the active gesture.
+    val dragStartRatio = remember { floatArrayOf(ratio) }
+    val accumulatedDragPixels = remember { floatArrayOf(0f) }
     val dragState = rememberDraggableState { delta ->
         val size = currentAxisSize
         if (size > 0) {
+            accumulatedDragPixels[0] += delta
             currentOnRatioChange(
-                (currentRatio + delta / size.toFloat())
+                (dragStartRatio[0] + accumulatedDragPixels[0] / size.toFloat())
                     .coerceIn(currentMinimumPaneFraction, 1f - currentMinimumPaneFraction),
             )
         }
@@ -94,6 +100,10 @@ fun ActionSplitPane(
         .draggable(
             state = dragState,
             orientation = if (orientation == ActionSplitOrientation.HORIZONTAL) Orientation.Horizontal else Orientation.Vertical,
+            onDragStarted = {
+                dragStartRatio[0] = currentRatio
+                accumulatedDragPixels[0] = 0f
+            },
         )
         .onKeyEvent { event ->
             if (event.type != KeyEventType.KeyDown) {
