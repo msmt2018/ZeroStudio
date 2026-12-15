@@ -1169,3 +1169,6 @@ Editor Android integration increment: added bounded callback-to-Flow source for 
 
 
 > **Editor Runtime producer bridge（2026-12-15，PR #644）**：新增 `EditorDocumentCommittedTransactionSource` 与 `EditorDocumentFlowEventBinding`，并让 editor-runtime 依赖 flow-event-editor。桥接器在采样 initialRevision 前先注册文档提交监听，使用有界 Channel，溢出时显式失败；按 UTF-8 byte offset 映射 transaction edit 与 post-commit ranges。超限 edits 和 undo/redo 转为 full-replacement，必须由 snapshot/resync 恢复。当前仍缺 Runtime StreamGeneration registry、DocumentStreamRegistry 初始化/替换、Journal/payload retention、snapshot recovery 和真实消费者接线；不宣称端到端集成完成。
+
+
+> **Editor StreamGeneration owner primitive（2026-12-15，PR #644）**：editor-runtime 新增 `DocumentStreamGenerationAllocator`，使用全局单调 AtomicLong 分配器避免为每个历史打开文档永久保留计数器；替换时必须传入当前 stream generation，保证新值严格递增。默认仅保证进程内单调；durable Journal 落地后，启动时必须从持久化元数据恢复 high-water mark。该类不代替 stream registry，也不宣称已完成创建/替换编排。
