@@ -145,3 +145,15 @@ This is a production lifecycle correction. No Editor test source or test plan wa
 
 
 Consumer attach failure handling is also fenced: setup failures release an unattached reservation, and an unexpected normal collector termination while the producer stream is still OPEN is reported through the Runtime failure callback. Expected cancellation and producer shutdown remain non-error teardown paths.
+
+
+## PR #644 current branch reconciliation — 2026-12-15
+
+The active implementation branch is `docs/flow-event-editor-mainline-audit`; the PR head audited for this update is `8f267e8b7e12bcef2cbb345288957bf3fa9ab61c`. The historical mainline baseline above is retained as historical context and is not the active branch status.
+
+- `EditorDocumentStreamRuntime` owns stream open/replace/close/closeAll, generation allocation, cursor seeding, registry operations and producer/journal teardown.
+- `EditorDocumentConsumerRuntime` owns consumer registration, collector Job and deterministic close/closeAll. Attach requires an exact active-head projection cursor; recovery attempts bounded Journal replay before version-bound snapshot acquisition and rebases before resume.
+- Consumer registration now reserves the consumer before Flow collection attaches. A commit in the handoff gap records snapshot-required state rather than relying on a SharedFlow emission with no collector. Pending registrations are included in DRAIN and cleaned up on failed attach/teardown.
+- Consumer attach teardown releases reservations on setup failure and reports unexpected collector completion while the producer remains OPEN.
+- Still open: durable Journal/payload retention, concrete projection-specific snapshot installers/appliers, and actual renderer visible-range/parser/LSP/search/save/history/file-provider consumers plus legacy EventBus call-site migration.
+- No test source or test plan was added in this production tranche. Exact-head Actions runs `49507339187`, `49507339370`, `49507339212`, `49507339200`, `49507339433` were cancelled/pending; BUILD / UNIT_TEST remain unverified.
