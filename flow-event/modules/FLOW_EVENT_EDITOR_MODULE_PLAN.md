@@ -1203,3 +1203,8 @@ Still pending: a Runtime-owned monotonic StreamGeneration registry, stream open/
 ### 29.2 Stream generation allocation
 
 `DocumentStreamGenerationAllocator` has been added to editor-runtime. It allocates a process-wide monotonic `StreamGeneration`, accepts the active stream generation as a replacement floor, and avoids unbounded per-document counter retention. The runtime owner must pass the current stream generation to `next(previous)`. Its default high-water mark is process-local; once a durable Journal is implemented, startup must restore the generation high-water mark from durable metadata before opening streams. This allocator does not itself create/register streams or own Journal lifecycle.
+
+
+### 29.3 Full-replacement processor guard
+
+The production `DocumentChangeProcessor` now short-circuits contiguous `DocumentChange.isFullReplacement` records: it records the required recovery revision/sequence, marks the consumer GAP_DETECTED and returns `PROJECTION_REQUIRES_SNAPSHOT` without calling `DocumentChangeApplier` or advancing the cursor. This is required for undo/redo and over-budget source transitions. Snapshot installation and cursor rebasing remain the runtime/consumer owner's responsibility.
