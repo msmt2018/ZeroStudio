@@ -17,14 +17,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import com.zerostudio.idea.actions.compose.ActionIconContent
 import com.zerostudio.idea.actions.compose.interaction.actionPressedScale
@@ -61,15 +61,7 @@ fun ActionButton(
                 minHeight = maxOf(style.layout.minHeightDp.dp, MinimumActionTouchTarget),
             )
             .actionPressedScale(interactionSource, enabled)
-            .semantics {
-                contentDescription = definition.accessibilityLabel ?: definition.title
-                when {
-                    busy -> stateDescription = state.progressText ?: state.progress
-                        ?.let { "In progress: ${(it * 100).toInt()} percent" }
-                        ?: "In progress"
-                    !enabled -> state.disabledReason?.let { stateDescription = it }
-                }
-            },
+            .actionSemantics(definition, state, enabled, busy),
         interactionSource = interactionSource,
         contentPadding = PaddingValues(
             horizontal = style.layout.horizontalPaddingDp.dp,
@@ -133,7 +125,7 @@ fun ActionIconButton(
 ) {
     if (!state.visible) return
     val style = actionStyle(definition, surface)
-    val busy = state.loading || state.progress != null
+    val busy = state.isBusy
     val enabled = state.isInteractable && !busy
     val interactionSource = remember { MutableInteractionSource() }
     IconButton(
@@ -146,12 +138,7 @@ fun ActionIconButton(
                 minHeight = MinimumActionTouchTarget,
             )
             .actionPressedScale(interactionSource, enabled)
-            .semantics {
-                contentDescription = definition.accessibilityLabel ?: definition.title
-                if (busy) stateDescription = state.progressText ?: state.progress
-                    ?.let { "In progress: ${(it * 100).toInt()} percent" }
-                    ?: "In progress"
-            },
+            .actionSemantics(definition, state, enabled, busy),
     ) {
         val icon = definition.icon
         if (busy) {
@@ -181,5 +168,45 @@ fun ActionIconButton(
                 modifier = Modifier.padding(2.dp),
             )
         }
+    }
+}
+
+
+/**
+ * Exposes toggle semantics only for definitions whose presentation contract is genuinely
+ * toggleable. Ordinary command buttons remain Button semantics even when their state snapshot
+ * happens to carry a checked bit for another surface.
+ */
+private fun Modifier.actionSemantics(
+    definition: ActionDefinition,
+    state: ActionState,
+    enabled: Boolean,
+    busy: Boolean,
+): Modifier = semantics {
+    contentDescription = definition.accessibilityLabel ?: definition.title
+    when (definition.presentationKind) {
+        com.zerostudio.idea.actions.core.model.ActionPresentationKind.CHECKBOX_MENU_ITEM -> {
+            role = Role.Checkbox
+            toggleableState = when {
+                state.indeterminate -> ToggleableState.Indeterminate
+                state.checked -> ToggleableState.On
+                else -> ToggleableState.Off
+            }
+        }
+        com.zerostudio.idea.actions.core.model.ActionPresentationKind.RADIO_MENU_ITEM -> {
+            role = Role.RadioButton
+            selected = state.checked
+        }
+        com.zerostudio.idea.actions.core.model.ActionPresentationKind.SWITCH_MENU_ITEM -> {
+            role = Role.Switch
+            toggleableState = if (state.checked) ToggleableState.On else ToggleableState.Off
+        }
+        else -> role = Role.Button
+    }
+    when {
+        busy -> stateDescription = state.progressText ?: state.progress
+            ?.let { "In progress: ${(it * 100).toInt()} percent" }
+            ?: "In progress"
+        !enabled -> state.disabledReason?.let { stateDescription = it }
     }
 }
