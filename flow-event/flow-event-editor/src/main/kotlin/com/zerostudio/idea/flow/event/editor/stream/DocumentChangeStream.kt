@@ -44,7 +44,9 @@ private sealed interface DocumentStreamMessage {
  *
  * One SharedFlow buffer is shared by all collectors; this intentionally applies backpressure from
  * the slowest collector rather than allocating one unbounded queue per subscriber. No replay is
- * provided: a new collector must present a snapshot cursor equal to the current committed cursor.
+ * provided: registration reserves its cursor before collection starts. If the stream head advances
+ * before attachment, the reservation is marked behind and must complete snapshot recovery before
+ * the collector can resume.
  *
  * Producer serialization is separate from the short state lock. The state lock is never held while
  * SharedFlow.emit suspends, allowing consumers to acknowledge and release buffer pressure.
@@ -252,7 +254,8 @@ public class DocumentChangeStream(
               incrementNoSubscriberCount()
               DocumentStreamPublishResult.NoSubscribers
             }
-            mutableState.value.requiresSnapshotForAllConsumers ->
+            mutableState.value.pendingSubscriberCount > 0 ||
+              mutableState.value.requiresSnapshotForAllConsumers ->
               DocumentStreamPublishResult.ConsumersRequireSnapshot
             else -> null
           }
