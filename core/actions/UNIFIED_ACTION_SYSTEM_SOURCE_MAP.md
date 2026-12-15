@@ -1369,3 +1369,10 @@ A branch-local audit after the Context Menu import fix found two additional inco
 - `compose/components/ActionToolbar.kt` imported both `androidx.compose.foundation.focusGroup` and the invalid `androidx.compose.ui.focus.focusGroup` symbol.
 
 Both invalid UI-focus imports have been removed. The `Modifier.focusGroup()` calls remain and resolve through `androidx.compose.foundation.focusGroup`. `ActionContextMenu.kt` already uses the Foundation package. This correction changes imports only; it does not alter menu focus traversal, focus restoration, pointer-trigger ownership, or host Back handling. The exact current PR head's Actions Core Validation was still running at audit time, so the fix requires a new exact-head workflow result before compile success can be claimed. No test source was added under the source-map-first gate.
+
+
+## 2026-12-15 — Phase 7 ActionButton semantic adoption
+
+Production path: `core/actions/compose/src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionButton.kt`.
+
+The FilledTonal and icon-only renderers now share a presentation-kind-aware semantics mapping. Only checkbox/radio/switch presentation kinds expose toggle roles and checked state; ordinary actions expose Button role. Busy progress and published disabled-reason semantics are resolved consistently, and the IconButton target remains at least 48dp. This is renderer accessibility work only; it does not represent Phase 7 acceptance or change Core/Host execution ownership.
