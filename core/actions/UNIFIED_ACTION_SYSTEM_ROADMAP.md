@@ -1114,3 +1114,12 @@ This is a partial renderer upgrade, not Phase 7 acceptance. Test sources were no
 
 - `ActionSubmenuItem` now publishes Expanded/Collapsed state descriptions from the exact submenu expansion state held by `ActionDropdownMenu`; explicit disabled reasons retain precedence.
 - No second submenu state owner was introduced. This is not a cascading-menu or keyboard/focus completion claim; popup placement, directional navigation, focus transfer/return and Escape/Back lifecycle remain open.
+
+
+## 2026-12-15 — Phase 7 adaptive toolbar allocation and projection hardening
+
+- Corrected toolbar tree projection so surface filtering happens during recursive flattening, before group separators are emitted. Groups containing only invisible or out-of-surface actions no longer leave orphan separators.
+- Hardened `ActionToolbarLayoutPlanner` with checked Long arithmetic for item widths, spacing, overflow budget and total allocation; public Int-pixel fields now reject out-of-range results instead of silently wrapping.
+- Ensured a positive Dp overflow-trigger width remains at least one pixel after density rounding.
+- Preserved the existing policy: mandatory primary actions remain present and become horizontally scrollable when they cannot fit; optional actions are prioritized and moved to overflow without changing equal-priority source order.
+- Host-supplied complete item footprints and priority policy remain authoritative. No test source was changed; exact-head Actions Core Validation remains required. Phase 7 is still not accepted.
