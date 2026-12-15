@@ -587,3 +587,4 @@ Initial touch-target alignment is implemented for ActionButton, ActionIconButton
 - Horizontal arrow keys respect LTR/RTL; vertical arrow keys use Up/Down. Unrelated keys and KeyUp are not consumed.
 - Pointer, keyboard and accessibility adjustment share the same clamped host-controlled ratio interval. Localized content/state descriptions are host-supplied.
 - This describes production source behavior only; it is not CI, instrumentation or device acceptance evidence.
+Pointer deltas are accumulated from the gesture-start ratio, preventing event loss between recompositions while keeping the host as the sole published ratio owner.
