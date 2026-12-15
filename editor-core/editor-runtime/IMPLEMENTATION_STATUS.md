@@ -3,8 +3,8 @@
 > Latest main HEAD: `5f7c27b1cac06b3b918391f276a6c170f7d429f4` (2026-12-12)
 > Production source audit baseline: `8a6ef752b95da1387a72390a54809f9dbc2ef4b5` (subsequent main commits are documentation-only)
 > Gradle owner: `:editor-core:editor-runtime`
-> Shared delivery dependency: `:flow-event:flow-event-core`
-> Status: SOURCE + TEST SOURCE. Producer wiring, BUILD and UNIT_TEST are not yet verified.
+> Shared delivery dependencies: `:flow-event:flow-event-core`, `:flow-event:flow-event-editor`
+> Status: SOURCE + TEST SOURCE. Authoritative commit callback and Flow Event producer bridge are now implemented; exact-head BUILD and UNIT_TEST remain unverified.
 
 ## Mainline location
 
@@ -77,3 +77,14 @@ Branch status remains SOURCE + TEST SOURCE pending exact-head CI. No BUILD / UNI
 `EditorFileEventPublisher` now provides workspace-scoped and opaque-file-scoped publication for `EditorFileEvent` facts. Both suspending and non-blocking paths surface the underlying `DeliveryResult`. It is a publication boundary only: storage providers, watchers and operation coordinators remain the authoritative producers and must publish after observing real outcomes. No filesystem observation or inferred event is claimed by this adapter.
 
 The workspace publication test now exercises both `tryPublish` and suspending publication through this gateway. Exact-head build and test execution remain pending.
+
+
+## Rich committed transaction producer bridge — 2026-12-15
+
+- `EditorDocumentCommittedTransactionSource.kt` registers the authoritative committed-transaction listener before sampling the initial revision, maps UTF-8 byte ranges and metadata into `CommittedTransactionInput`, and owns a finite callback channel. Overflow closes with `CommittedTransactionBufferOverflowException`; it is not silently dropped.
+- `EditorDocumentFlowEventBinding.kt` owns one `EditorEventAdapter`, reports non-cancellation failures and unregisters the callback source on completion. Graceful close drains buffered committed records before the adapter's bounded tail flush; `cancelAndJoin` is the explicit abort path.
+- `:editor-core:editor-runtime` now has an API dependency on `:flow-event:flow-event-editor`.
+- The source maps committed document version to both DocumentRevision and DocumentSequence; this is valid because PieceTreeEditorDocument advances one document version per successful content/history commit. The caller supplies StreamGeneration and must obtain a newer generation when replacing a producer.
+- Oversized edits, descriptor/range budget overflow and undo/redo become explicit full-replacement transitions. They require a version-matched snapshot recovery owner; the runtime bridge does not pretend inline edit details exist.
+- Still missing: document runtime generation registry, DocumentStreamRegistry creation/replacement integration, Journal append + payload retention, snapshot/resync wiring, and real renderer/parser/LSP consumers.
+- No new test source was added. Build/compile has not yet been run against this exact PR head.
