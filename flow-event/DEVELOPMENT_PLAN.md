@@ -1163,3 +1163,6 @@ Editor Android integration increment: added bounded callback-to-Flow source for 
 - The production source map and module plan contain stale or conflicting status snapshots. This checkpoint records the merge fact and mandates a per-file tree reconciliation before any source is declared missing or duplicated.
 - No Editor test-source planning or implementation is authorized by this checkpoint. Production-source completeness, ownership boundaries, and live integration gaps remain the gate.
 - Validation is not inferred from PR merge: exact-head workflow outcomes must be read separately; no passing build/test claim is made here.
+
+
+> **Editor authoritative commit producer boundary（2026-12-15，PR #644）**：editor-api 新增 `CommittedDocumentTransaction` 与 `EditorDocument.addCommittedTransactionListener`；PieceTreeEditorDocument 在成功 apply 与 undo/redo 后发布不可变提交记录。普通 edits 同时携带 base-revision UTF-8 byte ranges 与 post-commit UTF-8 byte ranges；undo/redo 明确标记 full replacement，要求通过版本化 snapshot 恢复。EditTransaction 支持 transactionId/operationId/sourceEditorInstanceId 元数据。该提交建立了权威 Document producer callback contract，但尚未接入 Flow Event EditorEventAdapter、StreamGeneration owner、bounded callback overflow recovery 或 SnapshotProvider。未新增 Editor 测试源码，尚未进行 exact-head compile 验证。
