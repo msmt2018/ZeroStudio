@@ -408,3 +408,13 @@ The following production files are owned by `:editor-core:editor-runtime`, outsi
 | IMPLEMENTED_SOURCE_UNVERIFIED | `editor-core/editor-runtime/src/main/kotlin/com/zerostudio/idea/editorcore/event/EditorDocumentStreamRuntime.kt` | Owns open/replace/close/closeAll and stream registry orchestration. |
 
 These Runtime integration files do not change the Editor module Git Tree count. No test source is listed or added. Compile and integration verification remain pending.
+
+
+
+## Consumer identity and resync compile correction — 2026-12-15
+
+| Status | Path | Responsibility |
+|---|---|---|
+| IMPLEMENTED_SOURCE_UNVERIFIED | `identity/DocumentConsumerId.kt` | Stable identity for an active document-stream consumer registration. |
+
+Updated `stream/DocumentChangeStream.kt` and `stream/DocumentConsumerRegistration.kt` to use `DocumentConsumerId`; the nonexistent shared Contracts `SubscriptionId` dependency was removed. `recovery/DocumentResyncCoordinator.kt` now has an explicit result return after bounded timeout/recovery handling. Compilation is not yet verified.
