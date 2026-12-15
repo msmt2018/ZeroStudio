@@ -358,3 +358,14 @@ The target-tree block above is a planning artifact and must not be used as the e
 
 The PR branch removed the twelve superseded files listed above. The current source tree is **128 Kotlin production files**, matching the 128 `IMPLEMENTED_SOURCE_UNVERIFIED` ledger entries. The original 140-file mainline inventory remains as historical baseline evidence; do not count the 12 removed files as current PR-head sources. No Editor test files exist or were added.
 
+
+
+## Authoritative editor-api producer integration update — 2026-12-15
+
+| External source | Responsibility | Status |
+|---|---|---|
+| `editor-core/editor-api/src/main/kotlin/com/zerostudio/idea/editor/api/document/CommittedDocumentTransaction.kt` | Immutable post-commit record; base-revision edit coordinates, post-commit ranges, origin and correlation metadata | IMPLEMENTED_UNVERIFIED |
+| `editor-core/editor-api/src/main/kotlin/com/zerostudio/idea/editor/api/document/EditorDocument.kt` | Listener registration contract and optional EditTransaction correlation metadata | UPDATED_UNVERIFIED |
+| `editor-core/document-engine/src/main/kotlin/com/zerostudio/idea/editor/document/storage/PieceTreeEditorDocument.kt` | Publishes records after apply and history navigation; maps ranges into post-commit coordinates | IMPLEMENTED_UNVERIFIED |
+
+The producer boundary now exists at the authoritative document owner. It is not yet a Flow Event producer: the editor-runtime bridge must map Editor API identities/versions/origins into Contracts and Editor protocol types, assign a document stream generation, preserve callback order, and make bounded callback overflow trigger explicit stream recovery. Undo/redo use full-replacement records and require snapshot resynchronization. Do not treat the old compact `EditResult` listener as a complete transaction source.
