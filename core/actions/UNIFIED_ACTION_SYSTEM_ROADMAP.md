@@ -1263,3 +1263,39 @@ Actions Core Validation #1280 on HEAD `202e69af0d1a129671eccac3910a619758f6813f`
 
 ## 2026-12-16 — Current HEAD source inventory refinement
 新增 [Phase 5/7/8/9/10 Current HEAD Source Inventory and Responsibility Map](./PHASE_5_7_8_9_10_CURRENT_HEAD_SOURCE_INVENTORY_AND_RESPONSIBILITY_MAP.md)，以branch HEAD Tree核实Core JVM、Compose Renderer、Editor definition providers和Legacy API的真实文件路径与责任。该文件用于后续生产开发计划精确落到源码owner；条件新增仍需实际调用方和API缺口。此记录不更改阶段验收状态，测试源码规划/修改仍遵守生产地图Gate后置条件。
+
+## 2026-12-16 — Production source plan expansion (test-source Gate remains closed)
+
+The following Phase-specific production responsibility plans were added as focused companion maps. They do not imply source implementation or phase acceptance. Conditional files require Tree/API-gap audit plus real caller and consumer. Testing source map/planning/development remains deferred until all production plans/maps pass the Gate.
+
+### Phase 5 — Navigation/Host
+- [Destination and argument schema](./PHASE_5_NAVIGATION_ARGUMENTS_AND_DESTINATION_PLAN.md)
+- [Host registry and platform adapters](./PHASE_5_HOST_REGISTRY_AND_PLATFORM_ADAPTER_PLAN.md)
+- [Back/IME/overlay arbitration](./PHASE_5_BACK_IME_OVERLAY_ARBITRATION_PLAN.md)
+- [Result token and SavedState restoration](./PHASE_5_RESULT_DELIVERY_AND_RESTORE_PLAN.md)
+- [Compose entry owner and real route migration](./PHASE_5_COMPOSE_ENTRY_OWNER_AND_REAL_ROUTE_MIGRATION_PLAN.md)
+
+### Phase 7 — Compose Material 3 Renderer
+- [Atomic control state and semantics](./PHASE_7_ATOMIC_RENDERER_STATE_AND_SEMANTICS_PLAN.md)
+- [Toolbar/menu/layout/focus](./PHASE_7_TOOLBAR_MENU_LAYOUT_FOCUS_PLAN.md)
+- [Adaptive navigation surfaces](./PHASE_7_NAV_SURFACES_AND_ADAPTIVE_LAYOUT_PLAN.md)
+- [Dialog/sheet/picker/focus/IME](./PHASE_7_DIALOG_SHEET_PICKER_FOCUS_IME_PLAN.md)
+- [Command palette/search/recent/shortcut](./PHASE_7_COMMAND_PALETTE_SHORTCUT_SEARCH_PLAN.md)
+- [Task/progress/outcome feedback](./PHASE_7_TASK_PROGRESS_OUTCOME_FEEDBACK_PLAN.md)
+- [Business templates and catalog parity](./PHASE_7_BUSINESS_TEMPLATES_AND_CATALOG_PARITY_PLAN.md)
+- [Accessibility/input/window compatibility](./PHASE_7_ACCESSIBILITY_INPUT_WINDOW_COMPATIBILITY_PLAN.md)
+
+### Phase 8 — Provider migration by resource owner
+- [Editor real-owner integration](./PHASE_8_EDITOR_REAL_OWNER_INTEGRATION_AND_MIGRATION_PLAN.md)
+- [LSP/FileTree/FileTabs/Project](./PHASE_8_LSP_FILETREE_PROJECT_PROVIDER_PLAN.md)
+- [Terminal/Build/Debugger](./PHASE_8_TERMINAL_BUILD_DEBUGGER_PROVIDER_PLAN.md)
+- [Git/Designer/AI/Extensions](./PHASE_8_GIT_DESIGNER_AI_EXTENSION_PROVIDER_PLAN.md)
+
+### Phase 9/10 — Retirement and hardening
+- [Caller-first legacy retirement](./PHASE_9_CALLER_FIRST_LEGACY_RETIREMENT_PLAN.md)
+- [Registry/tree/execution hardening](./PHASE_10_REGISTRY_TREE_EXECUTION_HARDENING_PLAN.md)
+- [Navigation/renderer/memory/security hardening](./PHASE_10_NAV_RENDERER_MEMORY_SECURITY_HARDENING_PLAN.md)
+
+### Cross-phase production Gate
+- [Production source Gate and batch order](./PHASE_5_7_8_9_10_PRODUCTION_GATE_AND_BATCH_ORDER.md)
+- [Scenario matrix by owner](./PHASE_5_7_8_9_10_SCENARIO_MATRIX_BY_OWNER.md)
