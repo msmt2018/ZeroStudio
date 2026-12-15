@@ -1337,7 +1337,7 @@ Haptic events are intentionally not fired blindly from renderer click callbacks:
 
 以下专题文档用于细化本总地图，不替代本文件中的现有源码索引：
 
-- [INTERACTION_UPGRADE_SOURCE_MAP.md](./INTERACTION_UPGRADE_SOURCE_MAP.md)：现有 Compose 控件与模板的交互设计升级地图。
+- [INTERACTION_DESIGN_UPGRADE_SOURCE_MAP.md](./INTERACTION_DESIGN_UPGRADE_SOURCE_MAP.md)：现有 Compose 控件与模板的交互设计升级地图。
 - [PHASE_5_7_10_SOURCE_MAP.md](./PHASE_5_7_10_SOURCE_MAP.md)：Phase 5、7、8、9、10 的当前源码、计划源码、迁移入口与退休目标。
 - [PHASE_5_7_10_DEVELOPMENT_PLAN.md](./PHASE_5_7_10_DEVELOPMENT_PLAN.md)：对应阶段的详细实施计划和门槛。
 
@@ -1347,7 +1347,7 @@ Haptic events are intentionally not fired blindly from renderer click callbacks:
 ## 2026-12-15 — 专题地图与当前实现状态对齐
 
 持续开发分支 PR #632 的专题地图以以下文件为准：
-- [交互升级源码地图](./INTERACTION_UPGRADE_SOURCE_MAP.md)：现有 Renderer 控件逐项升级责任。
+- [交互升级源码地图](./INTERACTION_DESIGN_UPGRADE_SOURCE_MAP.md)：现有 Renderer 控件逐项升级责任。
 - [Phase 5/7/8/9/10 开发计划](./PHASE_5_7_10_DEVELOPMENT_PLAN.md)：场景、迁移顺序、错误/生命周期模型和阶段门禁。
 - [Phase 5/7/8/9/10 源码地图](./PHASE_5_7_10_SOURCE_MAP.md)：Core/Host/Renderer/Provider/Legacy/Hardening 文件 owner。
 
@@ -1430,3 +1430,28 @@ Pointer drag uses a gesture-start ratio plus cumulative pixel deltas, avoiding s
 ## Exact-head CI correction — 2026-12-15
 
 Actions Core Validation #1280 on HEAD `202e69af0d1a129671eccac3910a619758f6813f` exposed two production renderer compile errors: Foundation `selectable` expects a zero-argument activation callback (fixed in `ActionDialogPicker.kt`, now passes the inverse of the host-published selected state), and the Compose semantics Role enum in this dependency does not provide `Role.Slider` (removed from `ActionSplitPane.kt`; its focusable node retains `ProgressBarRangeInfo`, state description and `setProgress` adjustment semantics). These corrections are committed on the same PR branch; a fresh exact-head Actions Core validation is required. Flow Event/Editor Core and Renderer failures from that run remain separate unrelated compile/test blockers and are not changed in this Actions batch. No CI pass is claimed.
+
+
+## 2026-12-15 — PR #632 当前 HEAD 文件地图同步
+
+当前核对 HEAD：`c704a7874b300f24a29d6025a108ff369f97bd3`。当前持续开发专题地图为：
+- `INTERACTION_DESIGN_UPGRADE_SOURCE_MAP.md`：交互控件逐文件升级地图。
+- `PHASE_5_7_10_DEVELOPMENT_PLAN.md`：跨应用场景、迁移顺序和阶段门禁。
+- `PHASE_5_7_10_SOURCE_MAP.md`：按 EXISTING/EXTEND/CONDITIONAL NEW/MIGRATE/RETIRE 分类的文件地图。
+
+### 现状纠正
+
+1. `ComposeActionHost` 是 Action Snapshot/Resolution/Dispatch Host，不是 Screen Navigation Host；不能据此将 Phase 5 标记完成。
+2. `ActionNavigationBar/Rail/Drawer/Tabs` 是 Action surface renderer，不负责 Screen BackStack、SavedState 或 Activity/Fragment transaction。
+3. 当前 Core `ScreenNavigator` 与 Host contracts 已存在；当前 Git Tree 尚未发现对应的正式 Activity/Fragment/View/Compose Screen Navigation adapter 文件。真实 app route 的迁移仍是 Phase 5 缺口。
+4. Phase 8 已有 Editor Provider、Runtime、Session Gateways、Android Clipboard Port、Compose Action Host 和 Editor Action Surface Host 的生产源码，但真实编辑器页面的 EditorSession owner/Runtime/Tree/Invoker 端到端挂载仍未完成验证；其他 feature domains 未迁移。
+5. Phase 9 仍未开始旧 caller 直接迁移和删除；Phase 10 仍未完成压力/生命周期/恢复/性能证据。
+
+### 精确 HEAD 工作流状态
+
+- Actions Core Validation #1308 / run `49503910179`：失败。日志显示 Compose production compile 已完成；失败位置是 `:editor-core:editor-runtime:compileDebugKotlin`，包括 `EditorEventSubscriptions.kt` 的旧 Event API 类型/属性用法，以及 `EditorActionRuntime.kt` 的 `CoroutineDispatcher` unresolved reference。该失败不等于 Compose Renderer 编译失败。
+- Editor Core and Flow Event Validation #2010 / run `49503910201`：失败于 Flow Event editor 模块 API drift（例如 `DocumentCursor`、`SubscriptionId`、`DocumentChangeStream` 类型使用）。
+- Editor Renderer Validation #402 / run `49503910243`：失败；按该 workflow 日志归档独立 Editor Renderer 阻塞，不得归因于 Actions Renderer。
+- Build Android APK #4444 / run `49503910218`：失败；Build job 与 Tests job 分别存在构建/依赖解析阻塞。
+
+上述 run 均绑定 HEAD `c704a7874b300f24a29d6025a108ff369f97bd3`。不得把其中 Compose 单步成功扩大为 Actions Core workflow 通过；也不得将失败模块的修复混入 `:core:actions` 的无关改动。测试源码地图/新测试源码仍受 Maps/Plans Gate 限制。
