@@ -415,3 +415,8 @@ This is a semantics projection only. It does not claim cascading popup placement
 - Mandatory primary actions are not silently discarded; an undersized primary region remains scrollable.
 - No new state owner, Action dispatcher, navigation policy or compatibility layer is introduced.
 - No test source was added or modified under the current source-map/plan-before-test gate. Exact-head CI is still required before build or renderer verification can be claimed.
+
+ 
+### Focus-target identity correction
+
+The focus handoff now reuses the incoming parent branch's FocusRequester when the first child target is itself a nested submenu disclosure. That same requester is attached to the nested disclosure row, so the parent branch can focus it and the nested branch can restore to it on collapse. The branch still creates its own requester unconditionally for local hook-order stability.
