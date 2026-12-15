@@ -324,3 +324,16 @@ The controlled picker now uses Foundation `selectableGroup` + `selectable(Role.R
 The destructive confirmation dialog now routes its local indeterminate busy indicator through the shared `ActionProgressIndicator` using the compact circular presentation, so the system reduced-motion policy is applied consistently. A valid confirm intent emits one semantic `CONFIRM` before forwarding the host callback; disabled/busy confirmation remains blocked. This does not report operation success: terminal operation feedback remains the host's authoritative result-observer responsibility.
 
 This increment does not add test source or claim Phase 7 acceptance. Exact-head Actions Core Validation is still required for the latest commit.
+
+
+## 2026-12-15 — Segmented selection and command palette input audit
+
+Production paths:
+- `compose/components/ActionSegmentedControl.kt`
+- `compose/components/ActionCommandPalette.kt`
+
+The segmented control now treats the host-published checked ActionId as the authoritative selected value. It emits `SEGMENT_TICK` only after that selected identity changes, not at pointer dispatch time; this avoids feedback for rejected/no-op actions and prevents the renderer from claiming a state transition before the host publishes it. Clicking the already-selected segment is a no-op and does not dispatch a redundant action. The control remains stateless with respect to selection.
+
+The command palette bounds query input to 512 characters before local filtering, preventing unbounded paste/input from turning a bounded result surface into an unbounded search workload. IME Search now dispatches the currently keyboard-selected interactable result, matching Enter behavior, instead of silently dispatching the first interactable result. Clearing the query also resets the keyboard selection index. Query normalization and filtering remain deterministic over the immutable resolved snapshot.
+
+No test source was added or modified. Phase 7 remains open pending exact-head CI and later accessibility/device evidence.
