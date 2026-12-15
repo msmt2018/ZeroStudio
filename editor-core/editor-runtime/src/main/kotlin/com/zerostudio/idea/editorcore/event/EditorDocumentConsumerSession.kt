@@ -12,6 +12,7 @@ public class EditorDocumentConsumerSession internal constructor(
   public val consumerId: DocumentConsumerId,
   public val processor: DocumentChangeProcessor,
   public val registration: DocumentConsumerRegistration,
+  private val stream: com.zerostudio.idea.flow.event.editor.stream.DocumentChangeStream,
   private val handle: EditorStreamHandle,
   public val journalDurability: JournalDurability?,
 ) {
@@ -25,5 +26,6 @@ public class EditorDocumentConsumerSession internal constructor(
   public suspend fun closeAndJoin() {
     handle.close()
     handle.job.join()
+    stream.unregisterConsumer(registration)
   }
 }
