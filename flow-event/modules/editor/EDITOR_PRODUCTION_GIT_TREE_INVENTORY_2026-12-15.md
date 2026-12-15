@@ -9,7 +9,7 @@
 ## PR #644 branch-head inventory
 
 - PR branch: `docs/flow-event-editor-mainline-audit`
-- Editor subtree tree SHA after the 12-file cleanup: `74e968233e28476b26d4b46530909ee3104ba873`
+- Editor subtree tree SHA after the 12-file cleanup: `81b582c72d12448140149f4bde458bfb463bd6fb`
 - GitHub Trees API `truncated`: `false`
 - Current PR-head Kotlin blobs: **128**
 - The 140-file main baseline below is retained as an audit record. The twelve paths marked `PRESENT_MAIN_BASELINE_REMOVED_IN_PR644` are absent from the current PR-head tree.
