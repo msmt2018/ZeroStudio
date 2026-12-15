@@ -1,6 +1,6 @@
 # Editor Flow Event Integration Map
 
-Status: authoritative commit callback and runtime-to-Flow Event adapter implemented; stream-generation registry and snapshot recovery integration pending.
+Status: producer stream lifecycle and generic consumer replay/snapshot recovery orchestration have production sources; concrete projection adapters and durable storage remain pending.
 
 ## Dependency direction
 
@@ -85,3 +85,17 @@ The Journal factory is dependency injection only. Returning null selects no Jour
 ## Snapshot recovery provider — 2026-12-15
 
 `EditorDocumentStreamSession.snapshotProvider` now exposes the concrete Runtime provider for the active producer generation. The provider acquires an immutable `EditorDocument.snapshot()`, maps `DocumentVersion(V)` to `DocumentRevision(V)` and `DocumentSequence(V)` exactly as the producer bridge does, and validates the request's document ID, stream generation and minimum recovery cursor. Its lease converts bounded UTF-8 byte-range reads to `SnapshotChunk`; it never reads the mutable document after acquisition or joins the full document. Stopping/replacing a session retires the provider so stale session references cannot start new snapshot acquisitions. Consumers still supply their own atomic projection installer and cursor rebaser; the generic runtime cannot safely invent renderer/parser/search projection semantics.
+
+
+## Consumer runtime integration — 2026-12-15 (PR #644)
+
+The producer Runtime session is now consumable through `EditorDocumentConsumerRuntime` in the same `:editor-core:editor-runtime` owner module:
+
+- Attach requires the supplied `ConsumerRevisionState` to match the exact document ID, stream generation, revision and sequence at the live stream head. A stale initial projection is rejected.
+- One `DocumentConsumerId` and `DocumentConsumerRegistration` are created per attached projection. The Runtime owns the `EditorStreamHandle` Job and deterministic detach/close.
+- Recovery attempts bounded Journal replay before requesting a version-bound snapshot. Journal page size, bytes, rounds, snapshot attempts and timeout are configured explicitly.
+- Snapshot installation waits for the stream to reach the acquired snapshot cursor and rejects an acquisition that is already behind the stream head. The snapshot is reacquired within the configured retry budget.
+- The stream registration is rebased to the exact installed/replayed cursor before the consumer resumes.
+- Journal durability is exposed as VOLATILE/DURABLE metadata; this integration does not upgrade an in-memory journal to durable.
+
+The Runtime does not implement projection semantics. Each renderer/parser/search consumer must provide an atomic `DocumentChangeApplier` and `DocumentSnapshotInstaller`. These concrete adapters, durable Journal/payload retention, FileProvider/FileWatcher producers and legacy EventBus migration remain open. No Editor test source or test plan was added; exact-head compilation remains unverified.
