@@ -389,3 +389,8 @@ The source registers before sampling initial revision and filters records alread
 | `editor-core/editor-runtime/src/main/kotlin/com/zerostudio/idea/editorcore/event/DocumentStreamGenerationAllocator.kt` | Process-wide monotonic producer generation allocator; replacement generation must exceed the active stream generation | IMPLEMENTED_UNVERIFIED |
 
 The allocator avoids a per-document map that would grow for every document ever opened. Its default sequence is process-local; durable journal deployments must restore the high-water mark before stream replacement after process restart.
+
+
+### Full-replacement consumer guard — 2026-12-15
+
+`processor/DocumentChangeProcessor.kt` now treats `DocumentChange.isFullReplacement` as a mandatory snapshot transition even when the revision/sequence chain is otherwise contiguous. It records the minimum recovery cursor, moves the consumer to GAP_DETECTED and returns PROJECTION_REQUIRES_SNAPSHOT without invoking the projection applier or advancing the consumer cursor. This prevents an empty full-replacement marker from being misapplied as a successful no-op edit.
