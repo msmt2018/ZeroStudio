@@ -60,3 +60,10 @@ Actions 仅提供常用 Material 3 控件组合和明确用途的界面模板。
 - 阶段文件地图以 `PHASE_5_7_10_SOURCE_MAP.md` 与新增的 `PHASE_5_7_8_9_10_DETAILED_SOURCE_FILE_MAP.md` 为准；总体现有源码索引以 `UNIFIED_ACTION_SYSTEM_SOURCE_MAP.md` 为准；阶段状态与验收条件以 `UNIFIED_ACTION_SYSTEM_ROADMAP.md` 为准。
 - `PHASE_5_7_8_9_10_IMPLEMENTATION_PLAN_AND_SOURCE_MAP.md` 保留为早期合并专题材料；冲突时以拆分计划/地图与当前 Git Tree 为准。
 - Phase 5 Host、Phase 7 Renderer、Phase 8 Provider Migration 均未整体验收；Phase 9 尚未开始；Phase 10 尚未完成。文档写完不代表源码实现、测试或阶段验收完成。
+
+
+## 场景覆盖补充（生产计划/源码地图）
+- [Phase 5/7/8/9/10 全场景覆盖与完成计划](./PHASE_5_7_8_9_10_SCENARIO_COVERAGE_AND_COMPLETION_PLAN.md)
+- [Phase 5/7/8/9/10 场景驱动源码责任补充地图](./PHASE_5_7_8_9_10_SCENARIO_DRIVEN_SOURCE_RESPONSIBILITY_MAP.md)
+
+以上文件补充多项目/多窗口、生命周期恢复、异步竞争、输入与无障碍、失败/权限/partial、容量与安全等场景责任。它们不改变阶段状态；测试源码地图/源码开发仍须等生产开发计划和地图 Gate 完成。
