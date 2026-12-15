@@ -1166,3 +1166,6 @@ Editor Android integration increment: added bounded callback-to-Flow source for 
 
 
 > **Editor authoritative commit producer boundary（2026-12-15，PR #644）**：editor-api 新增 `CommittedDocumentTransaction` 与 `EditorDocument.addCommittedTransactionListener`；PieceTreeEditorDocument 在成功 apply 与 undo/redo 后发布不可变提交记录。普通 edits 同时携带 base-revision UTF-8 byte ranges 与 post-commit UTF-8 byte ranges；undo/redo 明确标记 full replacement，要求通过版本化 snapshot 恢复。EditTransaction 支持 transactionId/operationId/sourceEditorInstanceId 元数据。该提交建立了权威 Document producer callback contract，但尚未接入 Flow Event EditorEventAdapter、StreamGeneration owner、bounded callback overflow recovery 或 SnapshotProvider。未新增 Editor 测试源码，尚未进行 exact-head compile 验证。
+
+
+> **Editor Runtime producer bridge（2026-12-15，PR #644）**：新增 `EditorDocumentCommittedTransactionSource` 与 `EditorDocumentFlowEventBinding`，并让 editor-runtime 依赖 flow-event-editor。桥接器在采样 initialRevision 前先注册文档提交监听，使用有界 Channel，溢出时显式失败；按 UTF-8 byte offset 映射 transaction edit 与 post-commit ranges。超限 edits 和 undo/redo 转为 full-replacement，必须由 snapshot/resync 恢复。当前仍缺 Runtime StreamGeneration registry、DocumentStreamRegistry 初始化/替换、Journal/payload retention、snapshot recovery 和真实消费者接线；不宣称端到端集成完成。
