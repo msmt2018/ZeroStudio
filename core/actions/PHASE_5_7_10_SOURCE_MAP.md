@@ -447,3 +447,14 @@ The source change closes a renderer-level reselect rule only. It is not evidence
 | `compose/.../components/ActionDropdownMenu.kt` | Supplies the exact keyed transient expansion state to the submenu row; remains the sole owner of renderer-local submenu expansion. |
 
 The current menu remains an inline nested projection. Cascading popup geometry, directional keyboard navigation, focus transfer/restoration and Escape/Back dismissal arbitration are not implemented by this delta and remain in the Phase 7/Host plan.
+
+
+## 12. Phase 7 adaptive toolbar projection and allocation hardening — 2026-12-15
+
+| Production file | Responsibility |
+|---|---|
+| `compose/.../components/ActionToolbar.kt` | Applies surface visibility during recursive flattening; emits separators only around groups with eligible visible descendants. |
+| `compose/.../components/ActionToolbarLayoutPlanner.kt` | Uses checked Long arithmetic for item widths, spacing, primary budget and final allocation; validates conversion to the public Int-pixel result model. |
+| `compose/.../components/ActionAdaptiveToolbar.kt` | Clamps a positive Dp overflow-trigger width to at least one pixel after density rounding. |
+
+The allocator continues to preserve mandatory primary actions and source order for equal priorities. When mandatory actions cannot fit, the primary surface remains scrollable rather than silently dropping required actions. This delta does not change the host-supplied measurement/priority contract, and it does not claim responsive-device or keyboard-focus acceptance. No test source was modified.
