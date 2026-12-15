@@ -1123,3 +1123,11 @@ This is a partial renderer upgrade, not Phase 7 acceptance. Test sources were no
 - Ensured a positive Dp overflow-trigger width remains at least one pixel after density rounding.
 - Preserved the existing policy: mandatory primary actions remain present and become horizontally scrollable when they cannot fit; optional actions are prioritized and moved to overflow without changing equal-priority source order.
 - Host-supplied complete item footprints and priority policy remain authoritative. No test source was changed; exact-head Actions Core Validation remains required. Phase 7 is still not accepted.
+
+
+## 2026-12-15 — Phase 7 nested menu directional keyboard and focus handoff
+
+- Added logical forward/reverse arrow handling to submenu disclosure rows, mapped through Compose LayoutDirection for LTR/RTL.
+- The existing keyed submenu expansion set remains the sole expansion state owner. Stable submenu branch composition now moves focus to the first eligible child row after opening and restores focus to the disclosure row after collapsing.
+- Focus target discovery respects visible/interactable action state and inherited disabled groups; nested submenu disclosures are selected as focus targets without targeting collapsed descendants.
+- Escape/Back and predictive Back remain Host-owned. This does not complete the full menu focus/dismissal acceptance matrix, and no test/device pass is claimed.
