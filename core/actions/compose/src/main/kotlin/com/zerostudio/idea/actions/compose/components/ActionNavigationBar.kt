@@ -1,12 +1,14 @@
 package com.zerostudio.idea.actions.compose.components
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Badge
-import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.focusGroup
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.zerostudio.idea.actions.compose.ActionIconContent
@@ -29,6 +31,10 @@ private data class NavigationBarEntry(
  * enabled state is inherited by descendants. Navigation requests, destination changes, back-stack
  * policy, state publication and task execution remain owned by the host.
  *
+ * Badges are rendered as a Material 3 Badge overlay in the icon slot. This deliberately uses the
+ * stable NavigationBarItem API rather than relying on a badge parameter that is not part of that
+ * component's API.
+ *
  * This component intentionally does not impose a destination-count limit: adaptive hosts decide
  * whether a NavigationBar, NavigationRail, Drawer or another navigation surface is appropriate
  * for the current window and information architecture.
@@ -44,30 +50,28 @@ fun ActionNavigationBar(
     val entries = collectNavigationBarEntries(snapshot.nodes)
     val haptics = LocalActionHapticFeedback.current
 
-    NavigationBar(modifier = modifier) {
+    NavigationBar(modifier = modifier.focusGroup()) {
         entries.forEach { entry ->
             val node = entry.node
             val definition = node.definition
             val enabled = node.state.isInteractable && entry.ancestorsEnabled
             val icon = definition.icon
             val resolver = iconContent
+            val badgeText = node.state.badge
 
             NavigationBarItem(
                 selected = node.state.checked,
                 onClick = {
                     if (enabled && !node.state.checked) {
-                        onAction(node)
                         haptics?.perform(ActionHapticType.SEGMENT_TICK)
+                        onAction(node)
                     }
                 },
                 enabled = enabled,
                 icon = {
-                    BadgedBox(
-                        badge = {
-                            node.state.badge?.takeIf(String::isNotBlank)?.let { badgeText ->
-                                Badge { Text(badgeText) }
-                            }
-                        },
+                    Box(
+                        modifier = Modifier.size(24.dp),
+                        contentAlignment = Alignment.Center,
                     ) {
                         if (icon != null && resolver != null) {
                             resolver.Content(
@@ -77,6 +81,14 @@ fun ActionNavigationBar(
                             )
                         } else {
                             Text(definition.title.take(1).uppercase())
+                        }
+
+                        if (!badgeText.isNullOrBlank()) {
+                            Badge(
+                                modifier = Modifier.align(Alignment.TopEnd),
+                            ) {
+                                Text(badgeText)
+                            }
                         }
                     }
                 },

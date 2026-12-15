@@ -9,11 +9,15 @@ plugins {
 android {
   namespace = "${BuildConfig.packageName}.editorcore"
   buildFeatures { compose = true }
+  defaultConfig {
+    testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+  }
 }
 
 dependencies {
   api(project(":editor-core:editor-api"))
-  implementation(project(":editor-core:editor-runtime"))
+  api(project(":editor-core:editor-runtime"))
+  api(project(":core:actions:compose"))
   implementation(project(":editor-core:editor-presentation"))
   implementation(project(":editor-core:editor-tools"))
   implementation(project(":editor-core:editor-language"))
@@ -27,6 +31,11 @@ dependencies {
   implementation(libs.androidx.compose.foundation)
   implementation(libs.androidx.compose.ui)
   implementation(libs.androidx.compose.ui.graphics)
+  implementation(libs.common.kotlin.coroutines.android)
 
   testImplementation(libs.tests.junit)
+
+  androidTestImplementation(libs.tests.androidx.test.core)
+  androidTestImplementation(libs.tests.androidx.test.runner)
+  androidTestImplementation(libs.tests.androidx.junit)
 }

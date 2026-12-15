@@ -25,6 +25,7 @@ import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.focusGroup
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.disabled
@@ -164,6 +165,7 @@ private fun ActionNavigationDrawerContent(
     val haptics = LocalActionHapticFeedback.current
     Column(
         modifier = Modifier
+            .focusGroup()
             .fillMaxSize()
             .verticalScroll(rememberScrollState()),
     ) {
@@ -183,8 +185,8 @@ private fun ActionNavigationDrawerContent(
                     selected = node.state.checked,
                     onClick = {
                         if (isEnabled && !node.state.checked) {
-                            onAction(node)
                             haptics?.perform(ActionHapticType.SEGMENT_TICK)
+                            onAction(node)
                         }
                     },
                     modifier = Modifier

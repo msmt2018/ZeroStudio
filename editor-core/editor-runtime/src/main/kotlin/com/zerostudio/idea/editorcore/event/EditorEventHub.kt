@@ -4,14 +4,13 @@ import com.zerostudio.idea.editor.api.model.DocumentId
 import com.zerostudio.idea.flow.event.core.api.EventPublisher
 import com.zerostudio.idea.flow.event.core.api.EventSubscriber
 import com.zerostudio.idea.flow.event.core.api.EventTopic
-import com.zerostudio.idea.flow.event.core.api.subscribe
+import com.zerostudio.idea.flow.event.core.api.subscribeIn
 import com.zerostudio.idea.flow.event.core.delivery.DeliveryResult
 import com.zerostudio.idea.flow.event.core.model.EventEnvelope
 import com.zerostudio.idea.flow.event.core.model.EventMetadata
 import com.zerostudio.idea.flow.event.core.model.ScopeId
 import com.zerostudio.idea.flow.event.core.subscription.SubscriptionHandle
 import com.zerostudio.idea.flow.event.core.subscription.SubscriptionOptions
-import com.zerostudio.idea.flow.event.core.subscription.SubscriptionRegistry
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import java.util.concurrent.atomic.AtomicBoolean
@@ -19,21 +18,25 @@ import java.util.concurrent.atomic.AtomicBoolean
 /**
  * Editor-specific adapter over the shared Flow Event core.
  *
- * The supplied publisher/subscriber may be the same application-level InMemoryEventBus. This
- * facade owns only its SubscriptionRegistry and never closes the shared bus or caller CoroutineScope.
- * Scope owners release Flow Event scope metadata after all publishers and subscriptions have stopped.
+ * The supplied publisher/subscriber may be the same application-level event bus. This facade
+ * owns only the handles returned for its subscriptions; it never closes the shared bus or the
+ * caller-owned CoroutineScope. Closing this facade cancels only subscriptions created through it.
  */
 class EditorEventHub(
   private val publisher: EventPublisher,
   private val subscriber: EventSubscriber,
   private val coroutineScope: CoroutineScope,
-  private val subscriptions: SubscriptionRegistry = SubscriptionRegistry(),
 ) : EditorEventBus, AutoCloseable {
 
   private val closed = AtomicBoolean(false)
+  private val subscriptionLock = Any()
+  private val subscriptions = LinkedHashSet<TrackedSubscriptionHandle>()
 
   val activeSubscriptionCount: Int
-    get() = subscriptions.activeCount
+    get() = synchronized(subscriptionLock) {
+      subscriptions.removeAll { it.isCompleted }
+      subscriptions.size
+    }
 
   override suspend fun publish(
     event: EditorDomainEvent,
@@ -66,32 +69,73 @@ class EditorEventHub(
 
   override fun subscribe(
     scopeId: ScopeId,
-    options: SubscriptionOptions,
+    options: SubscriptionOptions<EditorDomainEvent>,
     handler: suspend (EventEnvelope<EditorDomainEvent>) -> Unit,
-  ): SubscriptionHandle {
+  ): SubscriptionHandle = synchronized(subscriptionLock) {
     checkOpen()
-    return subscriber.subscribe(
+    val delegate = subscriber.subscribeIn(
       topic = DOMAIN_TOPIC,
       scopeId = scopeId,
-      coroutineScope = coroutineScope,
-      registry = subscriptions,
+      ownerScope = coroutineScope,
       options = options,
-      handler = handler,
+      onEvent = handler,
     )
+    TrackedSubscriptionHandle(delegate).also(subscriptions::add)
   }
 
   override fun eventsFor(documentId: DocumentId): Flow<EventEnvelope<EditorDomainEvent>> =
     events(EditorEventScopes.document(documentId))
 
   override fun close() {
-    if (closed.compareAndSet(false, true)) {
-      // The publisher/subscriber are normally application-scoped and shared.
-      subscriptions.close()
+    val toClose = synchronized(subscriptionLock) {
+      if (!closed.compareAndSet(false, true)) return
+      subscriptions.toList().also { subscriptions.clear() }
     }
+    toClose.forEach { it.close() }
   }
 
   private fun checkOpen() {
     check(!closed.get()) { "Editor event hub is closed" }
+  }
+
+  private inner class TrackedSubscriptionHandle(
+    private val delegate: SubscriptionHandle,
+  ) : SubscriptionHandle {
+    override val isActive: Boolean
+      get() = delegate.isActive
+
+    override val isCompleted: Boolean
+      get() = delegate.isCompleted
+
+    override suspend fun join() {
+      try {
+        delegate.join()
+      } finally {
+        removeSubscription(this)
+      }
+    }
+
+    override suspend fun cancelAndJoin() {
+      try {
+        delegate.cancelAndJoin()
+      } finally {
+        removeSubscription(this)
+      }
+    }
+
+    override fun close() {
+      try {
+        delegate.close()
+      } finally {
+        removeSubscription(this)
+      }
+    }
+  }
+
+  private fun removeSubscription(handle: TrackedSubscriptionHandle) {
+    synchronized(subscriptionLock) {
+      subscriptions.remove(handle)
+    }
   }
 
   companion object {

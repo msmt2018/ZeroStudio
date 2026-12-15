@@ -633,3 +633,159 @@ Before removal, inventory production callers, resources, manifest declarations a
 ### Phase 10 evidence map
 
 Measurement source planning must identify reproducible benchmark fixtures and instrumentation ownership for registry/provider/tree, dispatcher/task queue, navigation restore, renderer recomposition/frame performance, retained heap/lifecycle and accessibility/device matrix. Capture baseline before thresholds; record p50/p95/p99, allocations, heap, frame time/jank, cancellation/restore/unload latencies, run count and environment. No threshold or performance claim is invented before baseline data.
+
+
+## 2026-12-15 Phase 7 — Nested menu directional input and focus transfer
+
+### Source implementation slice
+
+- Extend the existing `ActionSubmenuItem` disclosure row with layout-direction-aware logical forward/reverse key handling. In LTR, Right opens and Left collapses; in RTL, Left opens and Right collapses. Disabled rows and unrelated keys leave event handling to the parent Material/Host input chain.
+- Keep expansion ownership in the existing keyed `expandedSubmenus` set inside `ActionDropdownMenu`; no new submenu state machine or Host navigation stack is created.
+- Give each submenu branch stable composition identity and parent/child FocusRequester boundaries. On expansion, focus the first eligible visible/interactable child row; when the branch collapses, return focus to its parent disclosure row.
+- Child focus target selection skips hidden and disabled actions, respects inherited disabled-group state, and selects an immediate nested submenu disclosure row rather than targeting its uncomposed descendants.
+
+### Boundary / follow-up
+
+- Up/Down traversal remains delegated to Material3 menu focus traversal. Escape/Back and predictive Back arbitration remain Host-owned; outside-click dismissal remains the existing DropdownMenu callback contract.
+- This source slice is not device evidence. Test-source work remains gated until source maps/plans are complete and reconciled; Phase 7 remains unaccepted.
+
+ 
+### Focus-target identity correction
+
+The focus handoff now reuses the incoming parent branch's FocusRequester when the first child target is itself a nested submenu disclosure. That same requester is attached to the nested disclosure row, so the parent branch can focus it and the nested branch can restore to it on collapse. The branch still creates its own requester unconditionally for local hook-order stability.
+
+## 2026-12-15 — Nested submenu focus target coverage correction
+
+A focused source audit found that `ActionDropdownMenu` assigned the child `FocusRequester` only to ordinary `ActionMenuItem` rows. When the first interactable submenu child used `CHECKBOX_MENU_ITEM`, `RADIO_MENU_ITEM`, or `SWITCH_MENU_ITEM`, the focus target was computed but its requester was not attached, so opening the submenu could fail to move focus to that row. The production renderer now passes the same `focusModifier` into all three specialized menu-item renderers. The existing toggle semantics, state ownership, dispatch callback and selection state are unchanged. This closes a concrete renderer-local focus handoff gap; it does not complete menu keyboard traversal, Escape/Back dismissal arbitration, host focus return or Phase 7 acceptance. No test source was added under the source-map-first gate; exact-head CI evidence is still required.
+
+
+## 2026-12-15 — Compose Context Menu focusGroup CI correction
+
+The exact PR HEAD `9b48116f87fd1e08da0717d3933f16333b62845f` Actions Core Validation run `49436637085` passed isolated Core JVM verification but failed Compose renderer compilation because `ActionContextMenu.kt` imported `focusGroup` from `androidx.compose.ui.focus`. The API belongs to `androidx.compose.foundation`; the production source import is corrected accordingly. This is a compile-only API-package correction; the Context Menu still delegates pointer-coordinate conversion and trigger ownership to its host, and this change does not claim right-click/long-press integration or full keyboard dismissal behavior.
+
+The same exact-head CI wave also exposed independent non-Actions failures: Editor Renderer has a `FoldingState` constructor mismatch; Editor Core/Flow Event validation fails in its own compilation path; APK build fails on unresolved `DocumentCursor` in the document engine. Those are recorded as separate migration/build blockers and are not masked by this Actions fix. No test source was added or modified. A new exact-head validation run is required before claiming the import correction compiles.
+
+
+
+## 2026-12-15 — Compose focusGroup import audit correction
+
+A branch-local audit after the Context Menu import fix found two additional incorrect/duplicate imports of `focusGroup`:
+
+- `compose/components/ActionDropdownMenu.kt` imported `androidx.compose.ui.focus.focusGroup` without the Foundation import.
+- `compose/components/ActionToolbar.kt` imported both `androidx.compose.foundation.focusGroup` and the invalid `androidx.compose.ui.focus.focusGroup` symbol.
+
+Both invalid UI-focus imports have been removed. The `Modifier.focusGroup()` calls remain and resolve through `androidx.compose.foundation.focusGroup`. `ActionContextMenu.kt` already uses the Foundation package. This correction changes imports only; it does not alter menu focus traversal, focus restoration, pointer-trigger ownership, or host Back handling. The exact current PR head's Actions Core Validation was still running at audit time, so the fix requires a new exact-head workflow result before compile success can be claimed. No test source was added under the source-map-first gate.
+
+
+## 2026-12-15 implementation delta — Phase 7 foundational button semantics
+
+The active implementation file is `core/actions/compose/src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionButton.kt`.
+
+- Both FilledTonal ActionButton and IconButton share a renderer-local semantic mapping based on `ActionDefinition.presentationKind`.
+- Checkbox, radio and switch definitions expose their corresponding accessibility roles and state properties; ordinary command/button definitions remain Button semantics even if a snapshot carries a checked bit.
+- Busy status uses `ActionState.isBusy`; disabled-reason text is exposed only when the control is not busy and the host has supplied a reason.
+- IconButton's 48dp minimum target remains independent from presentation token overrides.
+
+This implementation is limited to accessibility semantics. It does not change Core state, Provider/Handler execution, navigation ownership or haptic policy. Phase 7 remains IN PROGRESS; test-source development remains blocked by the source-map/plan completion gate.
+
+
+## 2026-12-15 implementation delta — Phase 7 navigation selection feedback
+
+Production files updated:
+- `compose/components/ActionNavigationBar.kt`
+- `compose/components/ActionNavigationRail.kt`
+- `compose/components/ActionNavigationDrawer.kt`
+- `compose/components/ActionListItem.kt`
+
+Navigation Bar/Rail/Drawer now emit the shared Compose `SEGMENT_TICK` only for enabled, not-yet-selected destination activation. Repeated activation of the current destination remains silent. The nullable haptic provider preserves silent behavior outside ActionTheme. Destination mutation, navigation dispatch and terminal result feedback remain host-owned.
+
+ActionListItem removes a duplicate import and exposes the selected semantic property for checked non-toggle rows without overriding checkbox/radio/switch role mappings. This is a renderer-level interaction correction only. Phase 7 remains IN PROGRESS; no tests were added or modified.
+
+
+## 2026-12-15 — Exact-HEAD Compose renderer compile regression correction
+
+The exact PR HEAD `64a29fe70470ff7b1b9ce0250a6d35d4d92ae4fc` Actions Core Validation run `49442192081` failed in `:core:actions:compose:compileDebugKotlin`. The compiler identified a repeated import-package regression: `Modifier.focusGroup()` belongs to `androidx.compose.foundation.focusGroup`, not `androidx.compose.ui.focus.focusGroup`. The current-HEAD source audit found the wrong import in Adaptive Toolbar, Navigation Bar, Navigation Drawer, Navigation Rail and Navigation Tabs, plus a missing Foundation import in Dropdown Menu. This supersedes the earlier branch-local import-cleanup note, which did not describe the exact current source state.
+
+The same compile log found a separate `ActionTheme.kt` overload defect: the implementation overload referenced `progressStyle` and `feedbackColors` without declaring them, and created an Action haptic adapter without providing it through `LocalActionHapticFeedback`. The correction preserves the original three-parameter/trailing-lambda call surface, forwards progress/feedback overrides through the configurable overload, publishes the resolved reduced-motion value, and provides the single remembered haptic adapter to descendants.
+
+These changes repair concrete Compose source compilation and policy propagation defects. They do not claim Phase 7 acceptance or resolve independent Flow Event, Editor Renderer or APK build failures. No test source was changed under the source-map-first gate; exact-HEAD CI must re-run before compilation can be marked verified.
+
+
+## 2026-12-15 — Reduced-motion propagation into pressed-state feedback
+
+The exact source audit found that `ActionTheme` exposed a host/system reduced-motion policy but `Modifier.actionPressedScale` still animated the pressed scale unconditionally. The interaction modifier now reads the resolved theme policy: reduced motion keeps the scale at its resting value and resolves the transition duration to zero; normal motion retains the existing 0.98 pressed scale and 100/150 ms press/release timing. This affects the shared modifier used by Action button surfaces without changing click handling, Material indication, hit-test geometry or Action state ownership.
+
+This closes one shared custom-motion consumer gap. It does not claim that every Material3 internal animation can be overridden by the host policy; those surfaces remain part of the component-by-component audit. No test source was added under the source-map-first gate.
+
+
+## 2026-12-15 — Reduced-motion behavior for indeterminate progress
+
+Production path: `core/actions/compose/src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionProgressIndicator.kt`.
+
+The previous reduced-motion branch only stopped the custom DOTS animation; indeterminate Material3 Linear/Circular indicators continued their platform animation. The DOTS fallback also rendered every dot fully filled, visually resembling completion despite the parent state remaining indeterminate. The renderer now uses a non-animated track-only representation for indeterminate LINEAR, CIRCULAR and RING styles when reduced motion is active, and equal neutral opacity for indeterminate DOTS. Determinate progress remains unchanged and continues to report the actual 0..1 range; indeterminate state is not converted into a fabricated percentage or success state. Normal-motion mode retains native Material3 indicators and the existing DOTS animation. No haptics are emitted for progress updates.
+
+
+## 2026-12-15 — Shared reduced-motion progress renderer adoption
+
+Production paths:
+- `components/ActionListItem.kt`
+- `components/ActionChip.kt`
+
+The list item previously rendered independent Material3 Circular/Linear indicators, and the chip rendered its own Circular indicator. Those paths bypassed the shared Action reduced-motion behavior. They now delegate their loading and determinate progress visuals to `ActionProgressIndicator`, preserving compact circular dimensions, determinate values, existing list trailing-content precedence, and the list's supporting progress text. Indeterminate states therefore inherit the shared static track-only reduced-motion representation; no fabricated percentage, completion state, or progress haptic is introduced. The Task Progress Panel and Action Progress Item already consumed the shared renderer and require no duplicate implementation.
+
+This is renderer consistency work, not Phase 7 acceptance. Material3-native interactions outside the shared progress renderer still require their own reduced-motion and accessibility audit. Test source remains frozen under the source-map-first gate.
+
+
+### DOTS reduced-motion correction
+
+A follow-up readback caught that the first DOTS fallback edit had not been applied even though the track-only LINEAR/CIRCULAR/RING branches were present. The DOTS indeterminate reduced-motion branch now renders every dot at equal neutral opacity (0.5) rather than filling every dot, which could imply completion. Determinate DOTS retain filled/unfilled progress representation. This correction is included in the source and source-map audit; exact HEAD Actions Core validation remains the acceptance gate.
+
+
+## 2026-12-15 Phase 7 — Dialog picker semantics and destructive confirmation consistency
+
+### Production source changes
+
+- `compose/components/ActionDialogPicker.kt`: replace generic row click semantics with single-choice `selectableGroup/selectable(Role.RadioButton)` and multi-choice `toggleable(Role.Checkbox)`; preserve stable option keys and controlled host state. Enforce the maximum-selection boundary by disabling only new selections at capacity while keeping selected entries available for deselection. Suppress repeated single-choice callbacks and haptics; emit SegmentTick or ToggleOn/ToggleOff only for actual selection-set changes.
+- `compose/components/ActionDestructiveConfirmationDialog.kt`: replace the local Material circular spinner with the shared Action progress renderer so reduced-motion policy applies; emit Confirm only for an enabled, non-busy confirmation intent, then forward the host callback. The dialog still does not own the destructive task or infer its terminal result.
+
+### Ownership and acceptance boundary
+
+- Option filtering, selected IDs, commit, persistence and domain validation remain host-owned.
+- Dialog visibility, busy/error publication, operation lifecycle and terminal Confirm/Reject feedback remain host-owned.
+- The component's confirmation haptic represents the user's explicit confirmation intent, not successful completion. Hosts must not emit a duplicate haptic for the same confirmation event.
+- No test source was added or modified. This is a production renderer increment, not Phase 7 acceptance; current-head CI and later device/accessibility evidence remain required.
+
+
+## 2026-12-15 Phase 7 — Segmented control and command palette correctness
+
+- `compose/components/ActionSegmentedControl.kt`: derive the selected ActionId from the exactly-one-checked host snapshot; emit SegmentTick from the published selected-ID transition only. Do not emit from the click callback because dispatch can be rejected or fail. Re-activating the selected segment is a no-op and does not dispatch. This keeps visual selection, accessibility selected state and haptic state aligned with the authoritative host snapshot.
+- `compose/components/ActionCommandPalette.kt`: cap the user query at 512 characters before local filtering; keep the existing maximum result bound and immutable-snapshot search. IME Search dispatches the currently keyboard-selected interactable row, identical to Enter semantics; Clear resets both query and keyboard selection.
+- Host still owns the resolved snapshot, query persistence policy (if any), selected result navigation, dispatch and operation result. The renderer only owns ephemeral query/keyboard selection while the palette is open.
+- No tests were added or modified. This is a Phase 7 production correction, not acceptance.
+
+
+## 2026-12-15 Phase 7 — Accessible adjustable split-pane divider
+
+- Production file: `core/actions/compose/.../components/ActionSplitPane.kt`.
+- The divider keeps a 1dp default visual separator while exposing a 48dp minimum interactive hit region on the active axis. The visual separator is centered inside that region and uses Material 3 OutlineVariant.
+- Pointer drag, keyboard and accessibility adjustment share the same bounded ratio interval `minimumPaneFraction..(1-minimumPaneFraction)`. Keyboard supports axis-specific arrows and maps horizontal arrows to logical direction under RTL; KeyUp and unrelated keys are not consumed.
+- Semantics expose focusable adjustable-control semantics (without an unsupported Slider role), host-overridable localized content/state descriptions, ProgressBarRangeInfo and setProgress. The host remains authoritative for ratio publication and persistence; the renderer does not keep a second ratio state.
+- Drag callback reads the latest ratio, measured axis size, minimum fraction and host callback to avoid stale values during a long gesture.
+- This closes a concrete interaction gap, not Phase 7 acceptance. No tests were added or modified; current-head compile and later accessibility/device evidence are still required.
+The drag implementation captures the host ratio at gesture start and accumulates all pointer deltas against that baseline, avoiding lost deltas when several pointer events arrive before recomposition. This accumulator is gesture-local bookkeeping, not a second published ratio store.
+
+## Exact-head CI correction — 2026-12-15
+
+Actions Core Validation #1280 on HEAD `202e69af0d1a129671eccac3910a619758f6813f` exposed two production renderer compile errors: Foundation `selectable` expects a zero-argument activation callback (fixed in `ActionDialogPicker.kt`, now passes the inverse of the host-published selected state), and the Compose semantics Role enum in this dependency does not provide `Role.Slider` (removed from `ActionSplitPane.kt`; its focusable node retains `ProgressBarRangeInfo`, state description and `setProgress` adjustment semantics). These corrections are committed on the same PR branch; a fresh exact-head Actions Core validation is required. Flow Event/Editor Core and Renderer failures from that run remain separate unrelated compile/test blockers and are not changed in this Actions batch. No CI pass is claimed.
+
+
+## Batch — selection-state semantic haptics (2026-12-16)
+
+### Production source slice
+- Add `compose/interaction/ActionSelectionHaptics.kt` as a reusable transition observer bound to an identity and host-published selected state.
+- Update `ActionChip.kt`, `ActionMenuItem.kt`, `ActionButton.kt`, `ActionListItem.kt`, and `ActionNavigationTabs.kt` to invoke the helper for their appropriate selection contract.
+- Initial render and identity baseline are silent; only actual selection state changes produce semantic ToggleOn/ToggleOff or SegmentTick. Clicks themselves do not infer accepted outcomes.
+
+### Validation boundary
+- Existing CI evidence at PR head `dfbbe23453c50ec115730866f531ba7544cb0f2c` currently fails in surrounding Editor Runtime / Flow Event / Editor Presentation compilation and dynamic Gson metadata resolution in APK build. No component verification or phase acceptance is claimed for this source batch.
+- Test-source work remains deferred until the full source maps and plans are complete.

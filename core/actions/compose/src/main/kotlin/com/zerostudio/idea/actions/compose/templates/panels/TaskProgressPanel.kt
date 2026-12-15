@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Card
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -25,10 +24,19 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
+import com.zerostudio.idea.actions.compose.components.ActionFeedbackColors
+import com.zerostudio.idea.actions.compose.components.ActionFeedbackStatus
+import com.zerostudio.idea.actions.compose.components.ActionProgressIndicator
+import com.zerostudio.idea.actions.compose.components.ActionProgressStyle
+import com.zerostudio.idea.actions.compose.components.ActionStatusIndicator
+import com.zerostudio.idea.actions.compose.components.ActionStatusIndicatorStyle
+import com.zerostudio.idea.actions.compose.components.ActionTaskAggregateStyle
+import com.zerostudio.idea.actions.compose.components.ActionTaskAggregateSummary
 import com.zerostudio.idea.actions.core.model.ActionId
 import com.zerostudio.idea.actions.core.result.ActionCancellation
 import com.zerostudio.idea.actions.core.result.ActionResult
 import com.zerostudio.idea.actions.core.task.ActionTask
+import com.zerostudio.idea.actions.core.task.ActionTaskAggregate
 import com.zerostudio.idea.actions.core.task.ActionTaskRegistry
 import com.zerostudio.idea.actions.core.task.ActionTaskSnapshot
 import com.zerostudio.idea.actions.core.task.ActionTaskStatus
@@ -54,6 +62,10 @@ fun TaskProgressPanel(
     ownerId: String? = null,
     includeTerminal: Boolean = true,
     maxVisibleTasks: Int = DEFAULT_MAX_VISIBLE_TASKS,
+    progressStyle: ActionProgressStyle = ActionProgressStyle.LINEAR,
+    feedbackColors: ActionFeedbackColors? = null,
+    showAggregateSummary: Boolean = true,
+    aggregateStyle: ActionTaskAggregateStyle = ActionTaskAggregateStyle.COMPACT,
     actionTitle: (ActionId) -> String = { it.value },
     onCancelTask: ((ActionTask) -> Unit)? = null,
     emptyContent: (@Composable () -> Unit)? = null,
@@ -78,16 +90,19 @@ fun TaskProgressPanel(
         }
     }
 
+    val scopedSnapshots = remember(taskSnapshots, ownerId) {
+        taskSnapshots.filter { ownerId == null || it.ownerId == ownerId }
+    }
+    val aggregate = remember(scopedSnapshots) { ActionTaskAggregate.from(scopedSnapshots) }
+
     val visibleTasks = remember(
         taskHandles,
-        taskSnapshots,
-        ownerId,
+        scopedSnapshots,
         includeTerminal,
         maxVisibleTasks,
     ) {
         val handlesById = taskHandles.associateBy { it.taskId }
-        taskSnapshots.asSequence()
-            .filter { ownerId == null || it.ownerId == ownerId }
+        scopedSnapshots.asSequence()
             .filter { includeTerminal || it.status.isActive() }
             .sortedWith(
                 compareBy<ActionTaskSnapshot> { it.status.displayOrder() }
@@ -124,6 +139,18 @@ fun TaskProgressPanel(
             }
         }
 
+        if (showAggregateSummary && scopedSnapshots.isNotEmpty()) {
+            item(key = "task-progress-panel-aggregate") {
+                ActionTaskAggregateSummary(
+                    aggregate = aggregate,
+                    title = "Overall task progress",
+                    style = aggregateStyle,
+                    progressStyle = progressStyle,
+                    feedbackColors = feedbackColors,
+                )
+            }
+        }
+
         if (visibleTasks.isEmpty()) {
             item(key = "task-progress-panel-empty") {
                 if (emptyContent != null) {
@@ -149,6 +176,8 @@ fun TaskProgressPanel(
                     title = actionTitle(snapshot.actionId).ifBlank { snapshot.actionId.value },
                     onCancelTask = onCancelTask,
                     detailsContent = detailsContent,
+                    progressStyle = progressStyle,
+                    feedbackColors = feedbackColors,
                 )
             }
         }
@@ -162,16 +191,11 @@ private fun TaskProgressCard(
     title: String,
     onCancelTask: ((ActionTask) -> Unit)?,
     detailsContent: (@Composable (ActionTaskSnapshot) -> Unit)?,
+    progressStyle: ActionProgressStyle,
+    feedbackColors: ActionFeedbackColors?,
 ) {
     val statusLabel = snapshot.status.displayLabel()
-    val statusColor = when (snapshot.status) {
-        ActionTaskStatus.FAILED -> MaterialTheme.colorScheme.error
-        ActionTaskStatus.QUEUED -> MaterialTheme.colorScheme.onSurfaceVariant
-        ActionTaskStatus.CANCELLED -> MaterialTheme.colorScheme.onSurfaceVariant
-        ActionTaskStatus.RUNNING,
-        ActionTaskStatus.SUCCEEDED,
-        ActionTaskStatus.PARTIALLY_SUCCEEDED -> MaterialTheme.colorScheme.primary
-    }
+    val feedbackStatus = snapshot.status.toFeedbackStatus()
     val canCancel = snapshot.status.isActive()
 
     Card(
@@ -187,10 +211,11 @@ private fun TaskProgressCard(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(text = title, style = MaterialTheme.typography.titleSmall)
                     Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = statusLabel,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = statusColor,
+                    ActionStatusIndicator(
+                        status = feedbackStatus,
+                        style = ActionStatusIndicatorStyle.INLINE,
+                        label = statusLabel,
+                        colors = feedbackColors,
                     )
                 }
                 if (canCancel) {
@@ -209,22 +234,13 @@ private fun TaskProgressCard(
             }
 
             if (snapshot.status == ActionTaskStatus.RUNNING) {
-                Spacer(Modifier.height(12.dp))
-                val progress = snapshot.progress
-                if (progress == null) {
-                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-                } else {
-                    LinearProgressIndicator(
-                        progress = { progress },
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = (progress * 100f).toInt().toString() + "%",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+                ActionProgressIndicator(
+                    progress = snapshot.progress,
+                    style = progressStyle,
+                    status = feedbackStatus,
+                    feedbackColors = feedbackColors,
+                    showPercentage = true,
+                )
             }
 
             val supportingText = snapshot.progressText ?: snapshot.result.supportingMessage()
@@ -243,6 +259,15 @@ private fun TaskProgressCard(
             }
         }
     }
+}
+
+private fun ActionTaskStatus.toFeedbackStatus(): ActionFeedbackStatus = when (this) {
+    ActionTaskStatus.QUEUED -> ActionFeedbackStatus.QUEUED
+    ActionTaskStatus.RUNNING -> ActionFeedbackStatus.RUNNING
+    ActionTaskStatus.SUCCEEDED -> ActionFeedbackStatus.SUCCESS
+    ActionTaskStatus.PARTIALLY_SUCCEEDED -> ActionFeedbackStatus.PARTIAL_SUCCESS
+    ActionTaskStatus.FAILED -> ActionFeedbackStatus.ERROR
+    ActionTaskStatus.CANCELLED -> ActionFeedbackStatus.CANCELLED
 }
 
 private fun ActionTaskStatus.isActive(): Boolean =

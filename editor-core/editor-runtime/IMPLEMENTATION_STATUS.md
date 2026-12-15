@@ -54,26 +54,13 @@ Required tasks after Core compile blockers are resolved:
 ```
 
 
-## Active PR #634 branch delta
+## 2026-12-15 exact-head compile correction
 
-The branch `feat/editor-renderer-flow-event-expansion` extends the mainline adapter without creating a second Gradle module or bus:
+Actions Core Validation #49187926838 passed the Core JVM and Compose renderer/test-source compilation steps, then failed in `:editor-core:editor-runtime:compileDebugKotlin`. The source-level causes were:
+- `EditorActionContextFactory.kt` imported `ConcurrentModificationException` from the wrong Java package.
+- `EditorEventBus.subscribe` used the old non-generic `SubscriptionOptions` constructor shape.
+- `EditorEventHub` called a nonexistent `EventSubscriber.subscribe` API and treated the generic `SubscriptionRegistry` as a managed job registry, although Flow Event Core exposes `EventSubscriber.subscribeIn(...)`, typed `SubscriptionOptions<T>` and `SubscriptionHandle`.
 
-- `EditorTextEvent.kt` and `EditorFileEvent.kt` define metadata-only committed text transaction and file/provider event contracts.
-- `AndroidEditorLifecycleEvents.kt` maps real AndroidX Lifecycle callbacks into host-scoped editor-domain facts and provides lifecycle-bound managed subscriptions.
-- `EditorDocumentEventBinding.kt` publishes coarse `DocumentChanged` only from post-commit document listener notifications.
-- `EditorEventSubscriptions.kt` adds typed cold Flow and managed subscription surfaces for text transactions, coarse document changes, session lifecycle, workspace/file resource events and Android host lifecycle. Envelope-preserving projections retain `EventMetadata`.
-- `EditorEventSubscriptionsTest.kt` verifies typed scope routing, file/workspace isolation, Android host events, envelope metadata and managed document/session subscriptions.
+The production correction now uses the shared `subscribeIn` extension and tracks only this facade's returned handles. The facade cancels those handles on close without closing the shared publisher/subscriber or caller-owned CoroutineScope. Completed/cancelled handles are removed from the local set; no second event bus or parallel subscription registry is introduced.
 
-Generic Android integration is implemented in `:flow-event:flow-event-android` through `Lifecycle.asEventFlow()` and `EventSubscriber.subscribeWhileAtLeast()`. The generic module does not import editor business types. Editor-specific host lifecycle publication remains in editor-runtime.
-
-Producer readiness is deliberately narrower than API readiness: coarse DocumentChanged is connected to the authoritative post-commit listener. Rich TransactionCommitted still requires a transaction receipt with stable transaction ID, origin and exact UTF-8 inserted/deleted byte deltas. File resource events still require real storage-provider/watch/operation outcome integrations. These facts are not inferred from UI requests.
-
-Branch status remains SOURCE + TEST SOURCE pending exact-head CI. No BUILD / UNIT_TEST success is claimed until the current PR head completes validation.
-
-
-
-## Scoped file event publication gateway
-
-`EditorFileEventPublisher` now provides workspace-scoped and opaque-file-scoped publication for `EditorFileEvent` facts. Both suspending and non-blocking paths surface the underlying `DeliveryResult`. It is a publication boundary only: storage providers, watchers and operation coordinators remain the authoritative producers and must publish after observing real outcomes. No filesystem observation or inferred event is claimed by this adapter.
-
-The workspace publication test now exercises both `tryPublish` and suspending publication through this gateway. Exact-head build and test execution remain pending.
+This is a source correction only. The exact updated PR head still requires the Actions Core Validation workflow; no compile or test success is claimed here. Existing test sources were read to preserve their expected public behavior but were not modified.

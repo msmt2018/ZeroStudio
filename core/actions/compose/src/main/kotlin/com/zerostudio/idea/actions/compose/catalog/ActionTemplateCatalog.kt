@@ -91,6 +91,14 @@ class ActionTemplateCatalog private constructor(definitions: Collection<ActionTe
             "menu.dropdown.nested" to listOf(
                 "src/main/kotlin/com/zerostudio/idea/actions/compose/templates/menu/NestedMenu.kt",
             ),
+            "menu.command.palette" to listOf(
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionCommandPalette.kt",
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/templates/menu/CommandPaletteTemplate.kt",
+            ),
+            "menu.multi.action" to listOf(
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionDropdownMenu.kt",
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/templates/menu/MultiActionMenu.kt",
+            ),
             "menu.dropdown.iconText" to listOf(
                 "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionDropdownMenu.kt",
                 "src/main/kotlin/com/zerostudio/idea/actions/compose/templates/menu/ActionMenuTemplate.kt",
@@ -111,8 +119,134 @@ class ActionTemplateCatalog private constructor(definitions: Collection<ActionTe
                 "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionContextMenu.kt",
                 "src/main/kotlin/com/zerostudio/idea/actions/compose/templates/menu/ContextMenu.kt",
             ),
+            "menu.toolbar.overflow" to listOf(
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionAdaptiveToolbar.kt",
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionOverflowMenu.kt",
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionToolbarLayoutPlanner.kt",
+            ),
+            "view.message.notice" to listOf(
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionMessageCard.kt",
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/templates/state/ActionMessageTemplate.kt",
+            ),
+            "view.message.center" to listOf(
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionNotificationCenter.kt",
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/templates/state/NotificationCenterTemplate.kt",
+            ),
+            "view.state.status" to listOf(
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionStatusIndicator.kt",
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionProgressIndicator.kt",
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/templates/state/ActionStatusTemplate.kt",
+            ),
+            "view.empty.error" to listOf(
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionContentStatePanel.kt",
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/templates/state/ActionContentStateTemplates.kt",
+            ),
+            "view.state.permission" to listOf(
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionContentStatePanel.kt",
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/templates/state/ActionContentStateTemplates.kt",
+            ),
+            "view.state.offline" to listOf(
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionContentStatePanel.kt",
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/templates/state/ActionContentStateTemplates.kt",
+            ),
+            "view.state.read-only" to listOf(
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionContentStatePanel.kt",
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/templates/state/ActionContentStateTemplates.kt",
+            ),
+            "menu.quick.actions" to listOf(
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionQuickActions.kt",
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/templates/menu/QuickActionsTemplate.kt",
+            ),
+            "menu.navigation.drawer" to listOf(
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionNavigationDrawer.kt",
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/templates/menu/NavigationDrawerTemplate.kt",
+            ),
+            "menu.navigation.rail" to listOf(
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionNavigationRail.kt",
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/templates/menu/NavigationRailTemplate.kt",
+            ),
+            "menu.navigation.tabs" to listOf(
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionNavigationTabs.kt",
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/templates/menu/NavigationTabsTemplate.kt",
+            ),
+            "menu.selection.floating" to listOf(
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionSelectionToolbar.kt",
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/templates/menu/FloatingSelectionToolbarTemplate.kt",
+            ),
             "view.task.progress" to listOf(
                 "src/main/kotlin/com/zerostudio/idea/actions/compose/templates/panels/TaskProgressPanel.kt",
+            ),
+            "menu.task.queue" to listOf(
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionTaskQueueMenu.kt",
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/templates/menu/TaskQueueMenuTemplate.kt",
+            ),
+            "view.task.aggregate-summary" to listOf(
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionTaskAggregateSummary.kt",
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/templates/panels/TaskAggregateSummaryTemplate.kt",
+            ),
+            "view.action.panel" to listOf(
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionPanel.kt",
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/templates/panels/ActionPanelTemplate.kt",
+            ),
+            "view.settings.category" to listOf(
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionSettingsCategory.kt",
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/templates/settings/SettingsCategoryTemplate.kt",
+            ),
+            "view.filter.panel" to listOf(
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionFilterPanel.kt",
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/templates/panels/FilterPanelTemplate.kt",
+            ),
+            "view.search.results" to listOf(
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionSearchResults.kt",
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/templates/panels/SearchResultsTemplate.kt",
+            ),
+            "view.inspector.properties" to listOf(
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionPropertiesInspector.kt",
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/templates/panels/PropertiesInspectorTemplate.kt",
+            ),
+            "view.settings.detail" to listOf(
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionSettingsDetail.kt",
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/templates/settings/SettingsDetailTemplate.kt",
+            ),
+            "view.selection.manager" to listOf(
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionSelectionManager.kt",
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/templates/panels/SelectionManagerTemplate.kt",
+            ),
+            "view.command.details" to listOf(
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionCommandDetails.kt",
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/templates/panels/CommandDetailsTemplate.kt",
+            ),
+            "view.form.standard" to listOf(
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionForm.kt",
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/templates/forms/StandardForm.kt",
+            ),
+            "view.confirmation.destructive" to listOf(
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionDestructiveConfirmationDialog.kt",
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/templates/forms/DestructiveConfirmation.kt",
+            ),
+            "view.tool.window" to listOf(
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionToolWindow.kt",
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/templates/panels/ToolWindowTemplate.kt",
+            ),
+            "view.side.inspector" to listOf(
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionSideInspector.kt",
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/templates/panels/SideInspectorTemplate.kt",
+            ),
+            "view.bottom.sheet.actions" to listOf(
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionBottomSheetActions.kt",
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/templates/panels/BottomSheetActionsTemplate.kt",
+            ),
+            "view.dialog.picker" to listOf(
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionDialogPicker.kt",
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/templates/forms/DialogPickerTemplate.kt",
+            ),
+            "view.split.pane" to listOf(
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionSplitPane.kt",
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/templates/panels/SplitPaneTemplate.kt",
+            ),
+            "view.recent.items" to listOf(
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionRecentItems.kt",
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/templates/panels/RecentItemsTemplate.kt",
             ),
         )
         private val IMPLEMENTATION_TESTS = listOf(
@@ -123,6 +257,57 @@ class ActionTemplateCatalog private constructor(definitions: Collection<ActionTe
         )
         private val TASK_PROGRESS_IMPLEMENTATION_TESTS = listOf(
             "src/androidTest/kotlin/com/zerostudio/idea/actions/compose/templates/panels/TaskProgressPanelTest.kt",
+        )
+        private val SEARCH_RESULTS_IMPLEMENTATION_TESTS = listOf(
+            "src/androidTest/kotlin/com/zerostudio/idea/actions/compose/templates/panels/SearchResultsTemplateTest.kt",
+        )
+        private val SELECTION_MANAGER_IMPLEMENTATION_TESTS = listOf(
+            "src/androidTest/kotlin/com/zerostudio/idea/actions/compose/templates/panels/SelectionManagerTemplateTest.kt",
+        )
+        private val COMMAND_DETAILS_IMPLEMENTATION_TESTS = listOf(
+            "src/androidTest/kotlin/com/zerostudio/idea/actions/compose/templates/panels/CommandDetailsTemplateTest.kt",
+        )
+        private val FORM_TEMPLATE_IMPLEMENTATION_TESTS = listOf(
+            "src/androidTest/kotlin/com/zerostudio/idea/actions/compose/templates/forms/StandardFormTest.kt",
+        )
+        private val DESTRUCTIVE_CONFIRMATION_IMPLEMENTATION_TESTS = listOf(
+            "src/androidTest/kotlin/com/zerostudio/idea/actions/compose/templates/forms/DestructiveConfirmationTemplateTest.kt",
+        )
+        private val ADVANCED_SURFACES_IMPLEMENTATION_TESTS = listOf(
+            "src/androidTest/kotlin/com/zerostudio/idea/actions/compose/templates/panels/AdvancedActionSurfacesTest.kt",
+        )
+        private val ACTION_PANEL_IMPLEMENTATION_TESTS = listOf(
+            "src/androidTest/kotlin/com/zerostudio/idea/actions/compose/templates/panels/ActionPanelTemplateTest.kt",
+        )
+        private val SETTINGS_TEMPLATE_IMPLEMENTATION_TESTS = listOf(
+            "src/androidTest/kotlin/com/zerostudio/idea/actions/compose/templates/settings/SettingsTemplatesTest.kt",
+        )
+        private val TOOLBAR_OVERFLOW_IMPLEMENTATION_TESTS = listOf(
+            "src/androidTest/kotlin/com/zerostudio/idea/actions/compose/ActionAdaptiveToolbarTest.kt",
+        )
+        private val ACTION_FEEDBACK_TEMPLATE_TESTS = listOf(
+            "src/androidTest/kotlin/com/zerostudio/idea/actions/compose/templates/state/ActionFeedbackTemplatesTest.kt",
+        )
+        private val NOTIFICATION_CENTER_IMPLEMENTATION_TESTS = listOf(
+            "src/androidTest/kotlin/com/zerostudio/idea/actions/compose/templates/state/NotificationCenterTemplateTest.kt",
+        );
+        private val ACTION_CONTENT_STATE_TEMPLATE_TESTS = listOf(
+            "src/androidTest/kotlin/com/zerostudio/idea/actions/compose/templates/state/ActionContentStateTemplatesTest.kt",
+        )
+        private val QUICK_ACTIONS_IMPLEMENTATION_TESTS = listOf(
+            "src/androidTest/kotlin/com/zerostudio/idea/actions/compose/ActionQuickActionsTest.kt",
+        )
+        private val NAVIGATION_SURFACE_IMPLEMENTATION_TESTS = listOf(
+            "src/androidTest/kotlin/com/zerostudio/idea/actions/compose/templates/menu/NavigationSurfaceTemplatesTest.kt",
+        )
+        private val NAVIGATION_TABS_IMPLEMENTATION_TESTS = listOf(
+            "src/androidTest/kotlin/com/zerostudio/idea/actions/compose/ActionNavigationTabsTest.kt",
+        )
+        private val COMMAND_PALETTE_IMPLEMENTATION_TESTS = listOf(
+            "src/androidTest/kotlin/com/zerostudio/idea/actions/compose/ActionCommandPaletteTest.kt",
+        )
+        private val SELECTION_TOOLBAR_IMPLEMENTATION_TESTS = listOf(
+            "src/androidTest/kotlin/com/zerostudio/idea/actions/compose/templates/menu/FloatingSelectionToolbarTemplateTest.kt",
         )
 
         fun create(definitions: Collection<ActionTemplateDefinition>): ActionTemplateCatalog =
@@ -174,6 +359,35 @@ class ActionTemplateCatalog private constructor(definitions: Collection<ActionTe
                 testPaths = if (id in IMPLEMENTED_TEMPLATE_SOURCES) {
                     when {
                         id == "view.task.progress" -> TASK_PROGRESS_IMPLEMENTATION_TESTS
+                        id == "menu.task.queue" -> listOf("src/androidTest/kotlin/com/zerostudio/idea/actions/compose/templates/menu/TaskQueueMenuTest.kt")
+                        id == "view.task.aggregate-summary" -> listOf("src/androidTest/kotlin/com/zerostudio/idea/actions/compose/templates/panels/TaskAggregateSummaryTemplateTest.kt")
+                        id == "view.action.panel" -> ACTION_PANEL_IMPLEMENTATION_TESTS
+                        id == "view.settings.category" || id == "view.settings.detail" -> SETTINGS_TEMPLATE_IMPLEMENTATION_TESTS
+                        id == "view.inspector.properties" -> listOf("src/androidTest/kotlin/com/zerostudio/idea/actions/compose/templates/panels/PropertiesInspectorTemplateTest.kt")
+                        id == "view.filter.panel" -> listOf("src/androidTest/kotlin/com/zerostudio/idea/actions/compose/templates/panels/FilterPanelTemplateTest.kt")
+                        id == "view.search.results" -> SEARCH_RESULTS_IMPLEMENTATION_TESTS
+                        id == "view.selection.manager" -> SELECTION_MANAGER_IMPLEMENTATION_TESTS
+                        id == "view.command.details" -> COMMAND_DETAILS_IMPLEMENTATION_TESTS
+                        id == "view.form.standard" -> FORM_TEMPLATE_IMPLEMENTATION_TESTS
+                        id == "view.confirmation.destructive" -> DESTRUCTIVE_CONFIRMATION_IMPLEMENTATION_TESTS
+                        id in setOf("view.tool.window", "view.side.inspector", "view.bottom.sheet.actions",
+                            "view.dialog.picker", "view.split.pane", "view.recent.items") ->
+                            ADVANCED_SURFACES_IMPLEMENTATION_TESTS
+                        id == "menu.toolbar.overflow" -> TOOLBAR_OVERFLOW_IMPLEMENTATION_TESTS
+                        id == "view.message.notice" || id == "view.state.status" -> ACTION_FEEDBACK_TEMPLATE_TESTS
+                        id == "view.message.center" -> NOTIFICATION_CENTER_IMPLEMENTATION_TESTS
+                        id == "view.empty.error" || id == "view.state.permission" ||
+                            id == "view.state.offline" || id == "view.state.read-only" ->
+                            ACTION_CONTENT_STATE_TEMPLATE_TESTS
+                        id == "menu.quick.actions" -> QUICK_ACTIONS_IMPLEMENTATION_TESTS
+                        id == "menu.navigation.tabs" -> NAVIGATION_TABS_IMPLEMENTATION_TESTS
+                        id == "menu.navigation.drawer" || id == "menu.navigation.rail" ->
+                            NAVIGATION_SURFACE_IMPLEMENTATION_TESTS
+                        id == "menu.selection.floating" -> SELECTION_TOOLBAR_IMPLEMENTATION_TESTS
+                        id == "menu.command.palette" -> COMMAND_PALETTE_IMPLEMENTATION_TESTS
+                        id == "menu.multi.action" -> listOf(
+                            "src/androidTest/kotlin/com/zerostudio/idea/actions/compose/templates/menu/MultiActionMenuTest.kt",
+                        )
                         id.startsWith("menu.context.") -> CONTEXT_MENU_IMPLEMENTATION_TESTS
                         else -> IMPLEMENTATION_TESTS
                     }
@@ -250,6 +464,26 @@ class ActionTemplateCatalog private constructor(definitions: Collection<ActionTe
                         setOf("dropdown-menu"), headerFooter + contentStates,
                         listOf(ActionTemplateParameterDescriptor("maximumDepth", ActionTemplateParameterType.INTEGER,
                             minimum = 1.0, maximum = 8.0)), setOf("nested", "submenu", "cascading"),
+                    ),
+                    template(
+                        "menu.task.queue", ActionTemplateCategory.MENU, "Task queue menu",
+                        "Bounded task queue menu with aggregate progress, explicit status counts and host-owned open/cancel/clear intents.",
+                        setOf(ActionSurface.OVERFLOW_MENU), setOf("dropdown-menu", "list-item", "progress-indicator"),
+                        setOf("dropdown-menu", "badge", "progress-indicator", "button"),
+                        parameters = listOf(
+                            ActionTemplateParameterDescriptor("maxVisibleTasks", ActionTemplateParameterType.INTEGER,
+                                minimum = 1.0, maximum = 100.0),
+                            ActionTemplateParameterDescriptor("progressStyle", ActionTemplateParameterType.ENUM,
+                                allowedValues = setOf("LINEAR", "CIRCULAR", "RING", "DOTS")),
+                        ),
+                        keywords = setOf("task-queue", "background-tasks", "aggregate-progress", "cancel", "build"),
+                    ),
+                    template(
+                        "menu.multi.action", ActionTemplateCategory.MENU, "Multi-action menu",
+                        "Reusable command menu that can dispatch successive independent actions without closing.",
+                        setOf(ActionSurface.DROPDOWN_MENU), setOf("dropdown-menu", "menu-item", "submenu-item"),
+                        setOf("dropdown-menu", "badge", "progress-indicator"), headerFooter,
+                        keywords = setOf("multi-action", "commands", "keep-open", "batch-workflow"),
                     ),
                     template(
                         "menu.context.editor", ActionTemplateCategory.MENU, "Editor context menu",
@@ -367,6 +601,13 @@ class ActionTemplateCatalog private constructor(definitions: Collection<ActionTe
                         keywords = setOf("search", "results", "query"),
                     ),
                     template(
+                        "view.task.aggregate-summary", ActionTemplateCategory.PANEL, "Task aggregate summary",
+                        "Accessible aggregate task-state surface with determinate or indeterminate work progress and independent outcome counts.",
+                        actions = setOf("progress-indicator", "badge", "card"),
+                        materials = setOf("progress-indicator", "badge", "surface"),
+                        keywords = setOf("task", "aggregate", "overall-progress", "queue", "completion"),
+                    ),
+                    template(
                         "view.task.progress", ActionTemplateCategory.PANEL, "Task progress",
                         "Owner-scoped task list with progress, cancellation, terminal result and log entry points.",
                         actions = setOf("list-item", "button"), materials = setOf("progress-indicator", "badge", "card"),
@@ -383,7 +624,10 @@ class ActionTemplateCatalog private constructor(definitions: Collection<ActionTe
                         "view.command.details", ActionTemplateCategory.PANEL, "Command details",
                         "Command metadata, typed parameter inputs and dispatcher-backed run/cancel actions.",
                         actions = setOf("button", "list-item"), materials = setOf("text-field", "card", "progress-indicator"),
-                        slots = headerFooter + contentStates + listOf(ActionTemplateSlotDescriptor("detailsContent")),
+                        slots = headerFooter + contentStates + listOf(
+                            ActionTemplateSlotDescriptor("parametersContent"),
+                            ActionTemplateSlotDescriptor("detailsContent"),
+                        ),
                         keywords = setOf("command", "parameters", "run", "cancel"),
                     ),
                     template(
@@ -405,16 +649,99 @@ class ActionTemplateCatalog private constructor(definitions: Collection<ActionTe
                         keywords = setOf("confirmation", "delete", "overwrite", "reset"),
                     ),
                     template(
-                        "view.empty.error", ActionTemplateCategory.STATE, "Empty and error state",
-                        "Consistent empty, loading, failure and recovery presentation with optional retry actions.",
-                        materials = setOf("surface", "button", "progress-indicator"),
-                        slots = listOf(ActionTemplateSlotDescriptor("leadingContent"), ActionTemplateSlotDescriptor("actions")),
-                        keywords = setOf("empty", "error", "loading", "retry", "offline"),
+                        "view.message.notice", ActionTemplateCategory.STATE, "Action message",
+                        "Severity-aware information, success, warning and error messages with host-owned dismissal and follow-up actions.",
+                        materials = setOf("surface", "badge", "button"),
+                        slots = headerFooter + listOf(ActionTemplateSlotDescriptor("actionContent")),
+                        parameters = listOf(ActionTemplateParameterDescriptor(
+                            "style", ActionTemplateParameterType.ENUM,
+                            allowedValues = setOf("INLINE", "COMPACT", "BANNER", "CARD"),
+                        )),
+                        keywords = setOf("message", "notice", "success", "warning", "error", "information"),
+                    ),
+                    template(
+                        "view.message.center", ActionTemplateCategory.STATE, "Notification center",
+                        "Host-ordered notification collection with unread count, bounded expansion, severity-aware message rows and explicit dismiss/action intents.",
+                        materials = setOf("surface", "card", "badge", "divider", "button"),
+                        slots = listOf(ActionTemplateSlotDescriptor("actionContent")),
+                        parameters = listOf(
+                            ActionTemplateParameterDescriptor(
+                                "style", ActionTemplateParameterType.ENUM,
+                                allowedValues = setOf("STACKED", "COMPACT", "BANNER", "INLINE"),
+                            ),
+                            ActionTemplateParameterDescriptor(
+                                "maxVisibleItems", ActionTemplateParameterType.INTEGER,
+                                minimum = 1.0, maximum = 100.0,
+                            ),
+                            ActionTemplateParameterDescriptor(
+                                "maxHeight", ActionTemplateParameterType.DECIMAL,
+                                minimum = 1.0, maximum = 4096.0,
+                            ),
+                        ),
+                        keywords = setOf("notification", "message", "inbox", "unread", "dismiss", "notice"),
+                    ),
+                    template(
+                        "view.state.status", ActionTemplateCategory.STATE, "Operation status",
+                        "Reusable operation-state card with semantic status colors, selectable progress presentation and host-owned cancel/details actions.",
+                        materials = setOf("surface", "badge", "progress-indicator", "button"),
+                        slots = headerFooter + listOf(
+                            ActionTemplateSlotDescriptor("detailsContent"),
+                            ActionTemplateSlotDescriptor("actionsContent"),
+                        ),
+                        parameters = listOf(
+                            ActionTemplateParameterDescriptor("progressStyle", ActionTemplateParameterType.ENUM,
+                                allowedValues = setOf("LINEAR", "CIRCULAR", "RING", "DOTS")),
+                            ActionTemplateParameterDescriptor("status", ActionTemplateParameterType.ENUM,
+                                required = true,
+                                allowedValues = setOf("IDLE", "QUEUED", "RUNNING", "INFO", "SUCCESS",
+                                    "PARTIAL_SUCCESS", "WARNING", "ERROR", "CANCELLED")),
+                        ),
+                        keywords = setOf("status", "state", "progress", "running", "completed", "failed", "cancel"),
+                    ),
+                    template(
+                        "view.empty.error", ActionTemplateCategory.STATE, "Empty, loading and error states",
+                        "A shared state surface for empty content, indeterminate or determinate loading, failures and host-owned recovery actions.",
+                        materials = setOf("card", "surface", "badge", "button", "progress-indicator"),
+                        slots = listOf(
+                            ActionTemplateSlotDescriptor("leadingContent"),
+                            ActionTemplateSlotDescriptor("detailsContent"),
+                            ActionTemplateSlotDescriptor("actionsContent"),
+                        ),
+                        parameters = listOf(
+                            ActionTemplateParameterDescriptor("kind", ActionTemplateParameterType.ENUM, required = true,
+                                allowedValues = setOf("EMPTY", "LOADING", "ERROR")),
+                            ActionTemplateParameterDescriptor("style", ActionTemplateParameterType.ENUM,
+                                allowedValues = setOf("INLINE", "CARD", "OUTLINED_CARD")),
+                            ActionTemplateParameterDescriptor("progressStyle", ActionTemplateParameterType.ENUM,
+                                allowedValues = setOf("LINEAR", "CIRCULAR", "RING", "DOTS")),
+                        ),
+                        keywords = setOf("empty", "error", "loading", "retry", "progress", "recovery"),
+                    ),
+                    template(
+                        "view.state.permission", ActionTemplateCategory.STATE, "Permission required state",
+                        "Access-control state with explicit host-owned permission request and optional alternative actions.",
+                        materials = setOf("card", "surface", "badge", "button"),
+                        slots = listOf(ActionTemplateSlotDescriptor("detailsContent"), ActionTemplateSlotDescriptor("actionsContent")),
+                        keywords = setOf("permission", "access", "authorization", "request"),
+                    ),
+                    template(
+                        "view.state.offline", ActionTemplateCategory.STATE, "Offline state",
+                        "Connectivity-aware empty or blocked-content state with explicit retry intent and host-owned network policy.",
+                        materials = setOf("card", "surface", "badge", "button"),
+                        slots = listOf(ActionTemplateSlotDescriptor("detailsContent"), ActionTemplateSlotDescriptor("actionsContent")),
+                        keywords = setOf("offline", "network", "retry", "connectivity"),
+                    ),
+                    template(
+                        "view.state.read-only", ActionTemplateCategory.STATE, "Read-only state",
+                        "Read-only content state with explicit host-owned edit-access request and no implicit permission mutation.",
+                        materials = setOf("card", "surface", "badge", "button"),
+                        slots = listOf(ActionTemplateSlotDescriptor("detailsContent"), ActionTemplateSlotDescriptor("actionsContent")),
+                        keywords = setOf("read-only", "locked", "edit-access", "permission"),
                     ),
                     template(
                         "view.tool.window", ActionTemplateCategory.PANEL, "Tool window",
                         "Dockable tool-window frame with title actions, content, status and host-owned docking behavior.",
-                        actions = setOf("toolbar", "list-item"), materials = setOf("app-bar", "surface", "scaffold"),
+                        actions = setOf("tool-window", "toolbar", "list-item"), materials = setOf("app-bar", "surface", "scaffold"),
                         slots = headerFooter + listOf(ActionTemplateSlotDescriptor("content", required = true),
                             ActionTemplateSlotDescriptor("leadingContent"), ActionTemplateSlotDescriptor("trailingContent")),
                         keywords = setOf("tool-window", "dock", "panel"),
@@ -422,20 +749,20 @@ class ActionTemplateCatalog private constructor(definitions: Collection<ActionTe
                     template(
                         "view.side.inspector", ActionTemplateCategory.PANEL, "Side inspector",
                         "Collapsible side inspector with grouped details and adaptive width behavior.",
-                        actions = setOf("list-item"), materials = setOf("card", "list-item", "divider"),
+                        actions = setOf("side-inspector", "list-item"), materials = setOf("card", "list-item", "divider"),
                         slots = headerFooter + listOf(ActionTemplateSlotDescriptor("content", required = true)),
                         keywords = setOf("side-panel", "inspector", "adaptive"),
                     ),
                     template(
                         "view.bottom.sheet.actions", ActionTemplateCategory.PANEL, "Bottom sheet actions",
                         "Modal action sheet with stable Action tree, host-controlled SheetState and dismiss reasons.",
-                        actions = setOf("bottom-sheet", "list-item"), materials = setOf("bottom-sheet", "list-item"),
+                        actions = setOf("bottom-sheet-actions", "bottom-sheet", "list-item"), materials = setOf("bottom-sheet", "list-item"),
                         slots = headerFooter + contentStates, keywords = setOf("bottom-sheet", "modal", "actions"),
                     ),
                     template(
                         "view.dialog.picker", ActionTemplateCategory.FORM, "Dialog picker",
                         "Searchable single- or multi-select picker with staged edits and explicit commit/cancel.",
-                        actions = setOf("dialog", "list-item"),
+                        actions = setOf("dialog-picker", "dialog", "list-item"),
                         materials = setOf("dialog", "search", "checkbox", "radio-button"),
                         slots = headerFooter + contentStates,
                         parameters = listOf(
@@ -448,7 +775,7 @@ class ActionTemplateCatalog private constructor(definitions: Collection<ActionTe
                         "view.split.pane", ActionTemplateCategory.NAVIGATION, "Split pane",
                         "Adaptive master-detail layout with independently retained pane state and destination identity.",
                         surfaces = setOf(ActionSurface.NAVIGATION),
-                        materials = setOf("adaptive-layout", "scaffold"),
+                        actions = setOf("split-pane"), materials = setOf("adaptive-layout", "scaffold"),
                         slots = listOf(ActionTemplateSlotDescriptor("primaryPane", required = true),
                             ActionTemplateSlotDescriptor("secondaryPane", required = true),
                             ActionTemplateSlotDescriptor("tertiaryPane")),
@@ -459,7 +786,7 @@ class ActionTemplateCatalog private constructor(definitions: Collection<ActionTe
                     template(
                         "view.recent.items", ActionTemplateCategory.PANEL, "Recent items",
                         "Recent and pinned destinations with stable ordering and explicit remove/unpin actions.",
-                        actions = setOf("list-item", "button"), materials = setOf("list-item", "card"),
+                        actions = setOf("recent-items", "list-item", "button"), materials = setOf("list-item", "card"),
                         slots = headerFooter + contentStates, parameters = listOf(itemLimitParameter),
                         keywords = setOf("recent", "history", "pinned"),
                     ),

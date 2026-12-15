@@ -2,6 +2,7 @@ package com.zerostudio.idea.actions.compose.catalog
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.zerostudio.idea.actions.core.model.ActionSurface
+import com.zerostudio.idea.actions.core.model.ActionPresentationKind
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertThrows
@@ -131,12 +132,155 @@ class ComponentCatalogTest {
         val catalog = ActionComponentCatalog.standard()
 
         assertNotNull(catalog.find(ActionComponentId("action.dropdown-menu")))
-        assertNotNull(catalog.find(ActionComponentId("action.navigation-drawer")))
+        assertNotNull(catalog.find(ActionComponentId("action.menu-item")))
+        assertNotNull(catalog.find(ActionComponentId("action.checkbox-menu-item")))
+        assertNotNull(catalog.find(ActionComponentId("action.radio-menu-item")))
+        assertEquals(
+            ActionComponentValidation.TEST_SOURCE_PRESENT,
+            catalog.find(ActionComponentId("action.switch-menu-item"))?.validation,
+        )
+        assertEquals(
+            setOf(ActionPresentationKind.SWITCH_MENU_ITEM),
+            catalog.find(ActionComponentId("action.switch-menu-item"))?.presentationKinds,
+        )
+        assertEquals(
+            ActionComponentValidation.TEST_SOURCE_PRESENT,
+            catalog.find(ActionComponentId("action.segmented-control"))?.validation,
+        )
+        assertEquals(
+            setOf(ActionPresentationKind.SEGMENTED_ITEM),
+            catalog.find(ActionComponentId("action.segmented-control"))?.presentationKinds,
+        )
+        assertEquals(
+            ActionComponentValidation.TEST_SOURCE_PRESENT,
+            catalog.find(ActionComponentId("action.chip"))?.validation,
+        )
+        assertEquals(
+            setOf(ActionPresentationKind.CHIP),
+            catalog.find(ActionComponentId("action.chip"))?.presentationKinds,
+        )
+        assertEquals(
+            ActionComponentValidation.TEST_SOURCE_PRESENT,
+            catalog.find(ActionComponentId("action.menu-item"))?.validation,
+        )
+        assertEquals(
+            ActionComponentValidation.TEST_SOURCE_PRESENT,
+            catalog.find(ActionComponentId("action.submenu-item"))?.validation,
+        )
+        assertEquals(
+            ActionComponentValidation.TEST_SOURCE_PRESENT,
+            catalog.find(ActionComponentId("action.badge"))?.validation,
+        )
+        assertEquals(
+            ActionComponentValidation.TEST_SOURCE_PRESENT,
+            catalog.find(ActionComponentId("action.progress-item"))?.validation,
+        )
+        assertEquals(
+            ActionComponentValidation.TEST_SOURCE_PRESENT,
+            catalog.find(ActionComponentId("action.status-item"))?.validation,
+        )
+        assertTrue(catalog.find(ActionComponentId("action.submenu-item"))!!.surfaces.contains(ActionSurface.DROPDOWN_MENU))
+        assertTrue(catalog.find(ActionComponentId("action.progress-item"))!!.surfaces.contains(ActionSurface.COMMAND_PALETTE))
+        assertNotNull(catalog.find(ActionComponentId("action.overflow-menu")))
+        assertEquals(
+            ActionComponentValidation.TEST_SOURCE_PRESENT,
+            catalog.find(ActionComponentId("action.overflow-menu"))?.validation,
+        )
+        val form = catalog.find(ActionComponentId("action.form"))!!
+        assertEquals(ActionComponentValidation.TEST_SOURCE_PRESENT, form.validation)
+        assertTrue(form.sourcePath.endsWith("/ActionForm.kt"))
+        assertTrue(form.testPaths.single().endsWith("/StandardFormTest.kt"))
+        assertTrue(form.materialComponentIds.contains(MaterialComponentId("material3.text-field")))
+        val commandDetails = catalog.find(ActionComponentId("action.command-details"))!!
+        assertEquals(ActionComponentValidation.TEST_SOURCE_PRESENT, commandDetails.validation)
+        assertTrue(commandDetails.sourcePath.endsWith("/ActionCommandDetails.kt"))
+        assertTrue(commandDetails.testPaths.single().endsWith("/CommandDetailsTemplateTest.kt"))
+        assertTrue(commandDetails.materialComponentIds.contains(MaterialComponentId("material3.progress-indicator")))
+        val selectionManager = catalog.find(ActionComponentId("action.selection-manager"))!!
+        assertEquals(ActionComponentValidation.TEST_SOURCE_PRESENT, selectionManager.validation)
+        assertTrue(selectionManager.sourcePath.endsWith("/ActionSelectionManager.kt"))
+        assertTrue(selectionManager.testPaths.single().endsWith("/SelectionManagerTemplateTest.kt"))
+        assertTrue(selectionManager.materialComponentIds.contains(MaterialComponentId("material3.checkbox")))
+        val navigationDrawer = catalog.find(ActionComponentId("action.navigation-drawer"))!!
+        assertEquals(ActionComponentValidation.TEST_SOURCE_PRESENT, navigationDrawer.validation)
+        assertTrue(navigationDrawer.testPaths.single().endsWith("/ActionNavigationDrawerTest.kt"))
+        val navigationRail = catalog.find(ActionComponentId("action.navigation-rail"))!!
+        assertEquals(ActionComponentValidation.TEST_SOURCE_PRESENT, navigationRail.validation)
+        assertTrue(navigationRail.testPaths.single().endsWith("/NavigationSurfaceTemplatesTest.kt"))
+        assertEquals(
+            ActionComponentValidation.TEST_SOURCE_PRESENT,
+            catalog.find(ActionComponentId("action.navigation-rail"))?.validation,
+        )
         assertNotNull(catalog.find(ActionComponentId("action.navigation-bar")))
+        assertEquals(
+            ActionComponentValidation.TEST_SOURCE_PRESENT,
+            catalog.find(ActionComponentId("action.navigation-tabs"))?.validation,
+        )
+        assertEquals(
+            setOf(ActionSurface.NAVIGATION),
+            catalog.find(ActionComponentId("action.navigation-tabs"))?.surfaces,
+        )
+        assertEquals(
+            ActionComponentValidation.TEST_SOURCE_PRESENT,
+            catalog.find(ActionComponentId("action.content-state-panel"))?.validation,
+        )
+        val filterPanel = catalog.find(ActionComponentId("action.filter-panel"))!!
+        assertEquals(ActionComponentValidation.TEST_SOURCE_PRESENT, filterPanel.validation)
+        assertTrue(filterPanel.sourcePath.endsWith("/ActionFilterPanel.kt"))
+        assertTrue(filterPanel.testPaths.single().endsWith("/FilterPanelTemplateTest.kt"))
+        val searchResults = catalog.find(ActionComponentId("action.search-results"))!!
+        assertEquals(ActionComponentValidation.TEST_SOURCE_PRESENT, searchResults.validation)
+        assertTrue(searchResults.sourcePath.endsWith("/ActionSearchResults.kt"))
+        assertTrue(searchResults.testPaths.single().endsWith("/SearchResultsTemplateTest.kt"))
+        val propertiesInspector = catalog.find(ActionComponentId("action.properties-inspector"))!!
+        assertEquals(ActionComponentValidation.TEST_SOURCE_PRESENT, propertiesInspector.validation)
+        assertTrue(propertiesInspector.sourcePath.endsWith("/ActionPropertiesInspector.kt"))
+        assertTrue(propertiesInspector.testPaths.single().endsWith("/PropertiesInspectorTemplateTest.kt"))
+        val settingsCategory = catalog.find(ActionComponentId("action.settings-category"))!!
+        assertEquals(ActionComponentValidation.TEST_SOURCE_PRESENT, settingsCategory.validation)
+        assertTrue(settingsCategory.sourcePath.endsWith("/ActionSettingsCategory.kt"))
+        assertTrue(settingsCategory.testPaths.single().endsWith("/SettingsTemplatesTest.kt"))
+        val settingsDetail = catalog.find(ActionComponentId("action.settings-detail"))!!
+        assertEquals(ActionComponentValidation.TEST_SOURCE_PRESENT, settingsDetail.validation)
+        assertTrue(settingsDetail.sourcePath.endsWith("/ActionSettingsDetail.kt"))
+        assertTrue(settingsDetail.testPaths.single().endsWith("/SettingsTemplatesTest.kt"))
+        val actionPanel = catalog.find(ActionComponentId("action.panel"))!!
+        assertEquals(ActionComponentValidation.TEST_SOURCE_PRESENT, actionPanel.validation)
+        assertTrue(actionPanel.sourcePath.endsWith("/ActionPanel.kt"))
+        assertTrue(actionPanel.testPaths.single().endsWith("/ActionPanelTemplateTest.kt"))
         assertNotNull(catalog.find(ActionComponentId("action.confirmation-dialog")))
+        val destructiveConfirmation = catalog.find(ActionComponentId("action.destructive-confirmation"))!!
+        assertEquals(ActionComponentValidation.TEST_SOURCE_PRESENT, destructiveConfirmation.validation)
+        assertTrue(destructiveConfirmation.sourcePath.endsWith("/ActionDestructiveConfirmationDialog.kt"))
+        val advancedComponents = mapOf(
+            "action.tool-window" to "ActionToolWindow.kt",
+            "action.side-inspector" to "ActionSideInspector.kt",
+            "action.bottom-sheet-actions" to "ActionBottomSheetActions.kt",
+            "action.dialog-picker" to "ActionDialogPicker.kt",
+            "action.split-pane" to "ActionSplitPane.kt",
+            "action.recent-items" to "ActionRecentItems.kt",
+        )
+        advancedComponents.forEach { (id, sourceName) ->
+            val descriptor = catalog.find(ActionComponentId(id))!!
+            assertEquals(ActionComponentValidation.TEST_SOURCE_PRESENT, descriptor.validation)
+            assertTrue(descriptor.sourcePath.endsWith("/" + sourceName))
+            assertTrue(descriptor.testPaths.single().endsWith("/AdvancedActionSurfacesTest.kt"))
+        }
+        assertTrue(destructiveConfirmation.testPaths.single().endsWith("/DestructiveConfirmationTemplateTest.kt"))
         assertNotNull(catalog.find(ActionComponentId("action.dispatched-selection-toolbar")))
         assertNotNull(catalog.find(ActionComponentId("action.progress-indicator")))
+        assertEquals(ActionComponentValidation.TEST_SOURCE_PRESENT, catalog.find(ActionComponentId("action.status-indicator"))?.validation)
+        assertEquals(ActionComponentValidation.TEST_SOURCE_PRESENT, catalog.find(ActionComponentId("action.message-card"))?.validation)
         assertNotNull(catalog.find(ActionComponentId("action.tooltip")))
+        assertNotNull(catalog.find(ActionComponentId("action.quick-actions")))
+        assertEquals(
+            ActionComponentValidation.TEST_SOURCE_PRESENT,
+            catalog.find(ActionComponentId("action.quick-actions"))?.validation,
+        )
+        assertEquals(
+            setOf(ActionSurface.QUICK_ACTIONS),
+            catalog.find(ActionComponentId("action.quick-actions"))?.surfaces,
+        )
         assertEquals(
             ActionComponentValidation.TEST_SOURCE_PRESENT,
             catalog.find(ActionComponentId("action.progress-indicator"))?.validation,

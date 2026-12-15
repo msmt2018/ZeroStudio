@@ -6,39 +6,46 @@ import com.zerostudio.idea.actions.core.feature.editor.EditorSelectionOperation
 import com.zerostudio.idea.actions.core.feature.editor.EditorSelectionSnapshot
 import com.zerostudio.idea.actions.core.result.ActionFailure
 import com.zerostudio.idea.actions.core.result.ActionResult
-import com.zerostudio.idea.editor.api.document.DocumentSnapshot
 import com.zerostudio.idea.editor.api.model.EditorCursorSet
-import com.zerostudio.idea.editor.api.model.EditorMode
 import com.zerostudio.idea.editor.api.model.TextOffset
-import com.zerostudio.idea.editor.api.session.EditorSession
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 
 /**
- * Resolves selection state and mutations through the current EditorSession on every call.
- * Context identity, document identity/version and primary cursor endpoints are all revalidated;
- * an old palette/menu snapshot cannot mutate a newer selection.
+ * Resolves editor-selection operations against the authoritative EditorSession.
+ *
+ * Session identity, immutable document snapshot, directional selection and the complete editor
+ * state fingerprint are validated by the shared action-context resolver. No UI object or document
+ * text is retained by this gateway.
  */
-internal class EditorSessionSelectionGateway(
-  private val resolveSession: (String) -> EditorSession?,
+class EditorSessionSelectionGateway(
+  resolveSession: (sessionId: String) -> com.zerostudio.idea.editor.api.session.EditorSession?,
+  isCurrentContext: (ActionContext) -> Boolean = { true },
 ) : EditorSelectionGateway {
+  private val contextResolver = EditorActionSessionContextResolver(resolveSession, isCurrentContext)
 
   override suspend fun inspect(context: ActionContext): EditorSelectionSnapshot {
-    val current = openCurrent(context) ?: return EditorSelectionSnapshot.Unavailable
-    try {
-      val state = current.session.stateFlow.value
-      val primary = state.cursor.primary
-      val selected = !primary.isCollapsed
-      val start = minOf(primary.anchor.byteOffset, primary.active.byteOffset)
-      val end = maxOf(primary.anchor.byteOffset, primary.active.byteOffset)
-      return EditorSelectionSnapshot(
+    currentCoroutineContext().ensureActive()
+    val current = contextResolver.resolve(context)
+      ?: return EditorSelectionSnapshot.Unavailable
+    return try {
+      if (!current.isCurrent()) return EditorSelectionSnapshot.Unavailable
+      val cursorSet = current.state.cursor
+      val cursor = cursorSet.primary
+      EditorSelectionSnapshot(
         editorAvailable = true,
         documentHasContent = current.snapshot.byteLength > 0L,
-        hasSelection = selected,
-        entireDocumentSelected = selected && start == 0L && end == current.snapshot.byteLength,
-        canChangeSelection = !isReadOnly(current),
+        hasSelection = cursorSet.cursors.any { !it.isCollapsed },
+        entireDocumentSelected = cursorSet.size == 1 &&
+          !cursor.isCollapsed &&
+          cursor.range.start.byteOffset == 0L &&
+          cursor.range.end.byteOffset == current.snapshot.byteLength,
+        // Selection and cursor movement remain available in read-only documents.
+        canChangeSelection = true,
       )
     } finally {
-      current.snapshot.close()
+      current.close()
     }
   }
 
@@ -46,104 +53,87 @@ internal class EditorSessionSelectionGateway(
     operation: EditorSelectionOperation,
     context: ActionContext,
   ): ActionResult {
-    val current = openCurrent(context) ?: return failure(
-      code = "editor.selection.context_stale",
-      message = "The editor session or selection context is no longer current",
-      retryable = true,
-    )
-    try {
-      val state = current.session.stateFlow.value
-      val primary = state.cursor.primary
-      when (operation) {
+    currentCoroutineContext().ensureActive()
+    val current = contextResolver.resolve(context)
+      ?: return failure(
+        code = STALE_CONTEXT,
+        message = "The editor session or selection snapshot is no longer current",
+        retryable = true,
+      )
+
+    return try {
+      if (!current.isCurrent()) {
+        return failure(
+          code = STALE_CONTEXT,
+          message = "The editor changed before the selection action could execute",
+          retryable = true,
+        )
+      }
+
+      val cursorSet = current.state.cursor
+      val nextCursors = when (operation) {
         EditorSelectionOperation.SELECT_ALL -> {
           if (current.snapshot.byteLength == 0L) {
-            return failure("editor.selection.document_empty", "The document is empty")
+            return failure(
+              code = EMPTY_DOCUMENT,
+              message = "An empty document cannot be selected",
+            )
           }
-          if (isReadOnly(current)) {
-            return failure("editor.selection.read_only", "The editor cannot change the selection")
-          }
-          if (primary.anchor.byteOffset == 0L &&
-            primary.active.byteOffset == current.snapshot.byteLength
-          ) {
-            return ActionResult.Success()
-          }
-          current.session.updateCursors(
-            state.cursor.select(
-              id = primary.id,
+          cursorSet
+            .retainPrimary()
+            .select(
+              id = cursorSet.primaryCursorId,
               anchor = TextOffset(0L),
               active = TextOffset(current.snapshot.byteLength),
-            ),
-          )
+            )
         }
+
         EditorSelectionOperation.CLEAR_SELECTION -> {
-          if (isReadOnly(current)) {
-            return failure("editor.selection.read_only", "The editor cannot change the selection")
-          }
-          if (state.cursor.cursors.none { !it.isCollapsed }) return ActionResult.Success()
-          val collapsed = EditorCursorSet(
-            cursors = state.cursor.cursors.map { it.collapseToCaret() },
-            primaryCursorId = state.cursor.primaryCursorId,
+          if (cursorSet.cursors.all { it.isCollapsed }) return ActionResult.Success()
+          EditorCursorSet(
+            cursors = cursorSet.cursors.map { it.collapseToCaret() },
+            primaryCursorId = cursorSet.primaryCursorId,
           )
-          current.session.updateCursors(collapsed)
         }
       }
-      return ActionResult.Success()
+
+      currentCoroutineContext().ensureActive()
+      if (!current.isCurrent()) {
+        return failure(
+          code = STALE_CONTEXT,
+          message = "The editor changed while the selection action was being prepared",
+          retryable = true,
+        )
+      }
+      current.session.updateCursors(nextCursors)
+      ActionResult.Success()
     } catch (cancelled: CancellationException) {
       throw cancelled
-    } catch (failure: Exception) {
-      return ActionResult.Failure(
-        ActionFailure(
-          code = "editor.selection.operation_failed",
-          message = failure.message?.takeIf(String::isNotBlank)
-            ?: "The editor selection operation failed",
-          retryable = true,
-          cause = failure,
-        ),
+    } catch (cause: Exception) {
+      failure(
+        code = EXECUTION_FAILED,
+        message = cause.message?.takeIf(String::isNotBlank)
+          ?: "The editor selection could not be updated",
+        retryable = true,
+        cause = cause,
       )
     } finally {
-      current.snapshot.close()
+      current.close()
     }
   }
-
-  private fun openCurrent(context: ActionContext): CurrentEditor? {
-    val sessionId = context.editorSessionId ?: return null
-    val document = context.document ?: return null
-    val selection = context.selection ?: return null
-    val session = resolveSession(sessionId) ?: return null
-    val snapshot = try {
-      session.document.snapshot()
-    } catch (_: IllegalStateException) {
-      return null
-    }
-    val state = session.stateFlow.value
-    val primary = state.cursor.primary
-    val valid = snapshot.documentId.value == document.documentId &&
-      snapshot.version.value == document.version &&
-      state.documentVersion == snapshot.version &&
-      primary.anchor.byteOffset == selection.anchorByteOffset &&
-      primary.active.byteOffset == selection.activeByteOffset
-    if (!valid) {
-      snapshot.close()
-      return null
-    }
-    return CurrentEditor(session, snapshot)
-  }
-
-  private fun isReadOnly(current: CurrentEditor): Boolean {
-    val configuration = current.session.stateFlow.value.configuration
-    return current.snapshot.metadata.isReadOnly ||
-      configuration.readOnly ||
-      configuration.mode == EditorMode.READ_ONLY
-  }
-
-  private data class CurrentEditor(
-    val session: EditorSession,
-    val snapshot: DocumentSnapshot,
-  )
 
   private fun failure(
     code: String,
     message: String,
     retryable: Boolean = false,
-  ) = ActionResult.Failure(ActionFailure(code, message, retryable))
+    cause: Throwable? = null,
+  ) = ActionResult.Failure(
+    ActionFailure(code = code, message = message, retryable = retryable, cause = cause),
+  )
+
+  private companion object {
+    const val STALE_CONTEXT = "editor.selection.stale_context"
+    const val EMPTY_DOCUMENT = "editor.selection.empty_document"
+    const val EXECUTION_FAILED = "editor.selection.execution_failed"
+  }
 }

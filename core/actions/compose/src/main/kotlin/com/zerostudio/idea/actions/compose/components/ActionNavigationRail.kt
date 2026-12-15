@@ -7,6 +7,7 @@ import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.focusGroup
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -40,7 +41,7 @@ fun ActionNavigationRail(
     val actions = collectRailActions(snapshot.nodes)
     val haptics = LocalActionHapticFeedback.current
     NavigationRail(
-        modifier = modifier.semantics { contentDescription = "Primary navigation" },
+        modifier = modifier.focusGroup().semantics { contentDescription = "Primary navigation" },
         header = header,
     ) {
         actions.forEach { entry ->
@@ -49,8 +50,8 @@ fun ActionNavigationRail(
                 selected = entry.state.checked,
                 onClick = {
                     if (entry.state.isInteractable && !entry.state.checked) {
-                        onAction(entry.node)
                         haptics?.perform(ActionHapticType.SEGMENT_TICK)
+                        onAction(entry.node)
                     }
                 },
                 enabled = entry.state.isInteractable,

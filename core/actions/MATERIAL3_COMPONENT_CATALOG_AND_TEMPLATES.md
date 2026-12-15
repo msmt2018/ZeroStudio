@@ -170,6 +170,7 @@ Action Navigation 与页面 Destination 分离：Navigation 控件消费 Destina
 | menu.dropdown.grouped | 标题、分组、分隔线 | 工具栏 Overflow |
 | menu.dropdown.iconText | 图标 + 标题 + 描述/快捷键 | IDE 命令菜单 |
 | menu.dropdown.checkbox | 多选项 + Checkbox | 显示/隐藏列、选项开关 |
+| menu.multi.action | 多个独立命令连续执行，菜单可保持打开 | IDE 批量操作工作流 |
 | menu.dropdown.radio | 单选组 | 排序方式、视图模式 |
 | menu.dropdown.nested | 子菜单/级联菜单 | 文件操作、重构分类 |
 | menu.context.editor | 编辑器选区/光标上下文 | 复制、重构、代码动作 |
@@ -358,3 +359,236 @@ These files establish metadata discovery only. They do not constitute the Action
 The current Compose catalog contains 34 metadata entries matching the menu and view template IDs in §5. Each definition declares its category, API version, Action/Material component dependencies, supported Action surfaces where applicable, typed parameter constraints, named slots, supported presets, fallback states, implementation paths, test paths and validation level.
 
 The catalog and contract types are implemented. Of the 34 standard templates, `menu.dropdown.standard`, `menu.dropdown.grouped`, `menu.dropdown.checkbox`, `menu.dropdown.radio`, `menu.dropdown.nested` and `menu.dropdown.iconText` now have dedicated production Composable entry points and are recorded as `IMPLEMENTED` / `TEST_SOURCE_PRESENT`; the other 28 templates remain `PLANNED`. The shared `ActionMenuTemplate` engine and Material3 `ActionDropdownMenu` renderer provide typed presentation contracts, checkbox/radio semantics, optional host-controlled tri-state Select All, grouped and nested tree rendering, dynamic-page callbacks, header/footer slots, surface filtering, and explicit dismissal policy. `IconTextMenu` consumes the Core `Shortcut` / `ShortcutScope` contract through `ActionDefinition.shortcuts`, renders the highest-priority alternative with platform-aware modifier labels, and exposes the shortcut in accessibility semantics. Core `ShortcutRegistry` performs atomic scoped registration, rejects overlapping sequence conflicts, publishes immutable snapshots and resolves against the active scope; platform key-event capture and ActionDispatcher invocation remain Host responsibilities. RadioMenu requires each visible radio action to declare an `ActionGroupId` and enforces exactly one checked action per group; independent groups remain independently selectable. `NestedMenu` implements bounded drill-down levels (maximumDepth 1–8), stable NodeId navigation paths, an explicit Back row, Compose BackHandler and Escape/Back/Backspace handling. It replaces the prior inline-expansion interaction for this dedicated template; host owns dispatch and dynamic pagination. Instrumentation sources cover nested traversal, returning to the previous level and depth boundaries. CI verification remains pending. No entry is marked `CI_VERIFIED` until a corresponding main-HEAD workflow succeeds. The catalog never retains UI lambdas, business handlers, mutable runtime state or lifecycle owners.
+
+
+### 13.2 Phase 7 component implementation delta（PR #632，2026-12-13）
+
+本轮补齐 §4.1 中可复用 Action 控件的独立 renderer：
+
+- `ActionSubmenuItem`：Material 3 子菜单导航行；祖先禁用传播、打开意图和无障碍描述统一处理。NestedMenu 仍拥有逐层路径、Back/Escape 行为和菜单生命周期。
+- `ActionBadge`：LABEL / COUNT / DOT；数字可限制视觉显示长度，但无障碍描述保留真实计数；可映射共享语义反馈色。
+- `ActionProgressItem`：基于 resolved ActionState.loading/progress；LINEAR / DOTS / CIRCULAR / RING；任务状态、进度发布和取消由 Host 管理，不从 100% 推断成功。
+- `ActionStatusItem`：显式接收 Host 提供的 ActionFeedbackStatus；DOT / BADGE / INLINE；允许只读状态行，不引入第二执行状态机。
+
+以上实现已登记到 ActionComponentCatalog，并有 instrumentation test source。当前只标记 TEST_SOURCE_PRESENT；未取得最新 HEAD CI/设备测试证据前，不得标记 CI_VERIFIED。该批不增加 §5 的标准模板数量，也不代表 Gallery、完整菜单族或 Phase 7 验收完成。
+
+
+### 13.3 Multi-action command menu template（PR #632，2026-12-13）
+
+新增 `menu.multi.action` 正式模板入口 `MultiActionMenu`。该模板复用 `ActionDropdownMenu`，继承 resolved Action tree 的分组、子菜单、Surface 过滤、动态分页和 ActionMenuItem 状态呈现。默认 `KEEP_OPEN`，支持显式 `DISMISS_AFTER_ACTION`。每次选择只向 Host 回传一个 resolved Action；它不是隐式批处理事务，也不拥有任务并发、部分失败或多动作执行顺序。
+
+新增 instrumentation test source 验证多次独立 dispatch、默认保持菜单打开、非 Dropdown Surface 过滤和可选动作后关闭策略。目录当前为 40 项（21 implemented / 19 planned）；仍未达到 Phase 7 验收，CI_VERIFIED 与设备测试状态必须独立记录。
+
+
+### 13.4 Command Palette template entry point
+
+The canonical `menu.command.palette` entry now has a production Composable wrapper, `CommandPaletteTemplate`, over the shared `ActionCommandPalette` renderer. The wrapper exposes host-localized search/clear/empty-result labels and header/footer slots; it does not own command execution, shortcut registration, task lifecycle or navigation. Search is limited to the immutable resolved snapshot and actions that explicitly support `COMMAND_PALETTE`. Results are bounded to 1–5,000 (default 200). The component and template paths plus the existing instrumentation source are registered in `ActionTemplateCatalog`.
+
+The renderer now preserves Group/Submenu ancestry as section headings, supports wrapping Up/Down navigation that skips non-interactable actions, dispatches the selected interactable action on Enter, dismisses on Escape, scrolls the keyboard-selected result into view, and accepts a host shortcut-label resolver. Focus restoration, RTL, TalkBack, fontScale, adaptive-window and device-level keyboard/mouse tests remain required before full acceptance. The catalog status records source/test presence only and must not be interpreted as CI or device verification.
+
+
+### 13.5 Navigation Drawer and Rail template entry points
+
+The existing Material 3 `ActionNavigationDrawer` renderer is now exposed through the canonical `NavigationDrawerTemplate` for `menu.navigation.drawer`. It supports MODAL, DISMISSIBLE and PERMANENT drawer modes, optional host-hoisted `DrawerState`, gesture enablement and header/footer slots. The host selects the mode from its adaptive window policy and owns navigation, selected destination restoration and close-after-selection behavior.
+
+The existing `ActionNavigationRail` renderer is exposed through `NavigationRailTemplate` for `menu.navigation.rail`, including icon resolver, always-show-label policy and header/footer slots. Both templates consume only the resolved NAVIGATION Action surface; they do not create a second navigation stack or mutate ActionState. A shared instrumentation suite covers drawer modes/state ownership, slot composition, rail filtering, ancestor-disabled propagation and dispatch. The catalog now contains 43 templates (24 implemented / 19 planned); this is source/test registration only, not CI_VERIFIED or device acceptance.
+
+
+### 13.6 Action panel template
+
+`view.action.panel` is implemented by `ActionPanel` and the canonical `ActionPanelTemplate` wrapper. The Material 3 container provides a semantic title/subtitle header, optional host header slot, resolved Action toolbar, content body and optional footer. Expansion and close are controlled callbacks; a collapsed panel keeps its header and action toolbar composed but does not compose the body or footer.
+
+The toolbar accepts only the supplied immutable ActionTreeSnapshot and filters to `ActionSurface.TOOLBAR`. It returns the original resolved Action node to the host; it does not execute handlers or mutate state. Snapshot and callback are an all-or-nothing pair. The host owns expansion state, localization, task lifecycle, navigation and snapshot publication. The template supports MaterialTheme defaults with explicit container/content color, shape, tonal elevation and body-padding overrides.
+
+The catalog now contains 44 templates: 25 implemented with source/test paths and 19 planned. This source/test registration does not claim CI_VERIFIED or device acceptance.
+
+
+### 13.7 Settings category and settings detail templates
+
+The canonical `view.settings.category` entry provides a Material 3 settings category surface through `ActionSettingsCategory` / `SettingsCategoryTemplate`. Host-supplied category IDs and selected ID are authoritative. The renderer supports two-pane category navigation and a single-pane horizontal FilterChip selector, category supporting text/badges/disabled entries, stable-key LazyColumn setting rows, empty-state copy and explicit category-selection callbacks. The host determines adaptive layout from its WindowSizeClass policy; the renderer does not infer breakpoints or persist selection.
+
+The canonical `view.settings.detail` entry provides grouped settings sections through `ActionSettingsDetail` / `SettingsDetailTemplate`. It uses stable-key virtualized sections, semantic section headings, supporting text, status and validation messages, and optional header/footer slots. Each setting may expose a host intent and/or typed Composable control slot; concrete Switch, Checkbox, Slider, TextField or selector widgets and their state are not created as an internal preference store. Persistence, validation logic, enabled policy and state transitions remain host-owned. Public boundaries validate unique category/section/entry IDs, selection validity and nonblank labels.
+
+Instrumentation source `SettingsTemplatesTest` covers category intent dispatch, both layouts, disabled category blocking, grouped detail projection, validation messaging, control slot composition and empty/footer cases. The standard catalog is now 46 entries (27 implemented /19 planned); TEST_SOURCE_PRESENT is not CI_VERIFIED or device acceptance.
+
+
+### Properties Inspector — `view.inspector.properties`
+
+- Grouped property rows with stable group/property IDs and uniqueness checks across the complete projection.
+- Virtualized LazyColumn rendering, semantic headings, host header/footer, empty projection handling, status badges and validation copy.
+- Values and all user-facing strings are host-localized. Optional typed editor slots receive an effective enabled boolean; property data and mutation remain outside the renderer.
+- Read-only rows cannot expose activation callbacks; editor slot and display value are mutually exclusive to prevent ambiguous dual rendering.
+- Instrumentation source covers grouped content, status/validation, empty state and slots. CI/device validation remains pending until workflow evidence is available.
+
+
+### Action component — Properties Inspector
+
+Catalog ID: `action.properties-inspector` (`ActionPropertiesInspector`). Material3 dependencies are limited to surface, list-item semantics and badge presentation. It provides grouped virtualized property rows with host-localized formatted values, status and validation feedback, and explicit composable editor slots. Host owns property data, schema conversion, mutation and persistence. Component and template instrumentation source paths are cataloged as present; no CI/device validation is asserted here.
+
+
+### Filter Panel — `view.filter.panel`
+
+- Controlled search query with host-supplied value/change callback; query commit is explicit via Apply callback.
+- Facet chips with unique stable IDs, selected/enabled projection and per-facet intent callbacks. Disabled facets do not emit changes.
+- Host-localized title, labels and result count; optional advanced-filter/header/footer slots and Reset/Apply actions.
+- Filter criteria, debounce, committed-vs-draft policy, persistence and result calculation are outside the renderer. Instrumentation source validates intent boundaries; CI/device verification remains pending.
+
+### Search Results — `view.search.results`
+
+The canonical Search Results template is implemented by `ActionSearchResults` / `SearchResultsTemplate`.
+
+- Uses a controlled Material 3 query field and grouped, stable-keyed, virtualized result rows.
+- Validates nonblank labels, unique group IDs, globally unique result IDs, query revision bounds, result limits and consistent loading/error/pagination callback contracts.
+- Distinguishes initial-query, empty, searching, error and populated states. retry is optional and appears only with a host callback; active search requires an explicit host cancellation callback..
+- Supports LINEAR, CIRCULAR, RING and DOTS progress feedback through the shared progress renderer; determinate/indeterminate semantics remain consistent with the shared progress component.
+- Result activation is emitted as a host intent. Disabled results have no click action. Query execution, debounce, stale revision rejection, cancellation, pagination, ranking and result persistence remain host-owned.
+- Results are bounded to 1–5,000 visible items (default 500); load-more is an explicit host callback and cannot be invoked repeatedly while loading.
+
+The standard template catalog now contains 47 entries: 31 implemented with production/test source paths and 16 planned. `TEST_SOURCE_PRESENT` is source registration, not CI_VERIFIED or device acceptance.
+
+
+## 13.5 Selection Manager implementation
+
+The planned `view.selection.manager` template is implemented by `ActionSelectionManager` and `SelectionManagerTemplate`.
+
+- Grouped selection rows are rendered through a stable-keyed, bounded-height LazyColumn. Group and item identities are validated; the renderer accepts immutable item metadata and a host-published selected-ID set.
+- Individual selection, select-visible, invert-visible and clear-all are explicit host intents. Select-visible and invert-visible preserve IDs outside the current projection; clear-all clears the complete selected set.
+- Disabled/non-selectable rows remain visible but cannot be changed. Optional `maxSelection` prevents adding beyond the limit while allowing existing selected rows to be deselected.
+- The `selectionActions` slot receives the selected count so the host can render ActionToolbar/ActionMenu controls and dispatch each batch command through the unified ActionDispatcher. The component does not implement batch transaction, execution, persistence or rollback semantics.
+- Instrumentation source covers grouped rows, individual selection, bulk projection operations, disabled items, selection limits and clear-all. Catalog status is TEST_SOURCE_PRESENT, not CI_VERIFIED.
+- Canonical template catalog: 47 total, 31 implemented / 16 planned.
+
+
+## 13.8 Command Details — `view.command.details`
+
+The canonical Command Details template is implemented by `ActionCommandDetails` and `CommandDetailsTemplate`.
+
+- The renderer displays host-localized command title/description and grouped detail sections with stable lazy keys. Section/item identity is validated across the complete projection.
+- Sensitive detail values are redacted by default. The host must explicitly enable reveal; the renderer does not decide whether a user is authorized to inspect a secret.
+- `ActionCommandExecutionPresentation` is an immutable host-published snapshot with explicit feedback status, optional determinate progress, status/progress labels and run/cancel capabilities. Progress must be finite and within 0..1 and is accepted only while RUNNING. QUEUED/RUNNING cannot be run again; cancellation is available only for QUEUED/RUNNING.
+- Run is disabled by default. A run/cancel capability requires the corresponding callback. The control is absent when no callback is supplied and disabled when the host capability is false.
+- RUNNING uses the shared `ActionProgressIndicator` (LINEAR / CIRCULAR / RING / DOTS) and semantic feedback palette. A 100% progress value does not imply success; the explicit status field remains authoritative.
+- `parametersContent(enabled)` accepts host-owned typed Material3 parameter controls and receives an enabled policy that defaults to disabled while queued/running; `emptyContent`, `loadingContent` and `errorContent` override their matching content states. The renderer does not keep field values or validation state.
+- Parameter resolution, validation, dispatch, task lifecycle, cancellation policy, persistence and state publication remain host-owned. Header/details/footer are presentation slots only.
+- Instrumentation source covers projection rendering, run/cancel intents, progress/status, secret redaction and invalid state/identity contracts. The catalog status is TEST_SOURCE_PRESENT, not CI_VERIFIED.
+- Canonical catalog: 47 templates total, 32 implemented / 15 planned.
+
+### 5.3 Standard Form — view.form.standard
+
+The canonical form uses a Material 3 surface container with a semantic title/description, grouped field sections, required markers, supporting and validation text, host-provided typed input slots, and a stable bottom action row. The renderer supports INLINE, CARD and OUTLINED_CARD container treatments. During host-published submission it reuses the shared progress family (LINEAR, CIRCULAR, RING or DOTS), status copy and optional host cancellation intent.
+
+The form is deliberately controlled: field values, validation rules, focus order, IME actions, keyboard navigation, submission/cancellation jobs, persistence and final success/error state belong to the host. A determinate 100% value is still only progress and must not be interpreted as success. Section and field IDs must be stable and unique across the form; field slots receive the effective enabled state.
+
+### 5.4 Destructive confirmation — view.confirmation.destructive
+
+The dedicated confirmation surface is for irreversible or high-impact operations such as deleting, overwriting or resetting data. It uses a Material 3 AlertDialog, error-colored primary action, explicit risk summary, optional exact-phrase challenge, details/footer slots and host-published error/busy feedback. Cancel receives initial focus; confirmation is disabled unless the host permits it and any configured phrase matches exactly. Busy state blocks both buttons and Back/outside dismissal, avoiding repeated dispatch or an ambiguous dismissal while the operation is active.
+
+This component is a presentation boundary, not a security/authorization boundary. The host must re-resolve the target, re-check authorization and current state immediately before invoking the operation, own idempotency/cancellation policy and publish the terminal result. The dialog never starts a task or assumes success.
+
+## 14. Final canonical surface family — 2026-12-14
+
+The remaining canonical Material3/Compose templates are implemented in the existing `:core:actions:compose` module:
+
+| Template ID | Renderer | Main Material3/Compose primitives |
+|---|---|---|
+| `view.tool.window` | `ActionToolWindow` | Surface, Row, Column, TextButton, ActionToolbar |
+| `view.side.inspector` | `ActionSideInspector` | shared tool-window shell and host slots |
+| `view.bottom.sheet.actions` | `ActionBottomSheetActions` | ModalBottomSheet, SheetState, ActionToolbar |
+| `view.dialog.picker` | `ActionDialogPicker` | AlertDialog, ListItem, TextField, RadioButton, Checkbox, LazyColumn |
+| `view.split.pane` | `ActionSplitPane` | Row/Column, draggable divider, Compose semantics |
+| `view.recent.items` | `ActionRecentItems` | LazyColumn, stable keys, Surface, TextField, TextButton |
+
+All six are controlled renderers. Their hosts own durable state, navigation, selection commits, ordering, authorization, operation execution and task lifetimes. The picker validates stable option identity and selection bounds. The split pane reports the controlled ratio through range/state semantics and constrains it to the configured minimum pane fraction. Recent-item timestamps are localized by the host and are not generated by the renderer.
+
+The current canonical Action Template Catalog contains **43 entries: 43 implemented and 0 planned** (including the notification-center template added in §17). Implementation metadata and instrumentation-source presence do not establish CI/device verification. Phase 7 remains open until exact-head compilation and UI test execution plus accessibility/adaptive-device acceptance are recorded.
+
+
+## 15. Material 3 常用控件组合范围
+
+Actions Compose 只负责常见 Material 3 控件的可复用组合与 Action 交互投影，不建设通用 Android Widget Catalog / Designer。
+
+- 常用基础控件：Button、IconButton、ListItem、Card、Surface、Checkbox、RadioButton、Switch、Slider、FilterChip、TextField、ProgressIndicator、Badge、Snackbar。
+- 常用菜单/导航：DropdownMenu（标准/分组/复选/单选/嵌套）、Context Menu、Selection Toolbar、TopAppBar/Toolbar、NavigationBar/Rail/Drawer。
+- 常用容器/流程：ModalBottomSheet、Dialog、Confirmation Dialog、Picker、Command Palette、Settings、Filter、Properties Inspector、Task/Status panels。
+- 使用普通 Kotlin 定义、显式 Provider/Registry 注册和明确 Composable/slot 组合。Catalog 是静态维护的元数据索引，不执行运行时发现。
+- 不引入运行时反射扫描、自定义注解批量发现、KSP Processor、自动生成 Provider Registry 或任意控件的全量目录。
+- 不规划 `:core:widgets:*`、Widget Designer、通用 WidgetPropertySchema/WidgetLayoutSchema 和第三方控件批量适配。若具体业务页面确实需要第三方控件，由该业务模块显式依赖并提供受控 adapter/slot。
+- Radial/Pie Menu 与 Expandable FAB 不作为当前必做菜单类型。
+
+详细决策见 [Material 3 常用控件组合与 Action 表现边界](./ANDROID_WIDGET_EXTENSION_AND_ACTION_SURFACES.md)。
+
+## 16. Aggregate task feedback surface
+
+The Actions Compose renderer now exposes a reusable `ActionTaskAggregateSummary` component and canonical `view.task.aggregate-summary` template.
+
+- Container treatments: INLINE, COMPACT, BANNER, CARD and OUTLINED_CARD.
+- Progress treatments: LINEAR, CIRCULAR, RING and DOTS.
+- Status/outcome breakdown: queued, running, completed, partial, failed and cancelled.
+- Progress is aggregate work completion, not success rate. Failed/cancelled terminal tasks count as completed work while remaining visible in independent outcome counts.
+- Any running task without a progress fraction keeps the aggregate indeterminate; the renderer never invents 0%.
+- Feedback palette and localized labels are host-configurable.
+- The component consumes immutable `ActionTaskAggregate`; it does not own task subscriptions, execution, cancellation or history persistence.
+- `TaskProgressPanel` uses owner-scoped aggregation. Its terminal-card visibility filter does not change the aggregate scope or denominator.
+- `ActionTaskQueueMenu` reuses the same summary component to keep task progress and status semantics consistent across surfaces.
+
+Catalog registration and instrumentation sources exist. They are not a CI/device test pass; exact-head workflow, device instrumentation, accessibility, RTL and adaptive-window verification remain outstanding.
+
+
+## 17. Notification Center — `view.message.center`
+
+The canonical Notification Center is implemented by `ActionNotificationCenter` and `NotificationCenterTemplate`. It extends the existing single-message `ActionMessageCard` without introducing a second message/result model.
+
+- Stable `ActionNotificationEntry.id` values provide Compose identity and dismissal routing; the domain `ActionMessage` remains unchanged.
+- The renderer preserves the exact host-provided order. The host decides whether that order represents newest-first, severity-first or another product policy.
+- Presentation density: STACKED, COMPACT, BANNER and INLINE. These styles alter only the Material 3 message-row treatment and spacing; they do not alter severity or authoritative result status.
+- Unread count is derived from host-published `unread` flags. The renderer never marks notifications read.
+- Collapsed presentation is bounded by `maxVisibleItems` (1–100); the entire list is height-bounded by `maxHeight` (finite 1–4096 dp, default 480 dp) and rendered with LazyColumn stable keys. When entries exceed the collapsed limit, an accessible Show More / Show Less control is mandatory and delegates expansion state to the host.
+- Each entry can expose a host-provided action slot. Dismissal returns the stable notification ID; it does not remove the entry locally.
+- Empty copy, title, dismiss labels and expansion labels are host-localized. Severity colors use the shared `ActionFeedbackColors` palette and can be overridden.
+- No automatic timeout, sorting, deduplication, persistence, notification stream subscription or navigation occurs in Compose.
+
+The canonical catalog now contains **43 templates / 43 implemented / 0 planned**. This records production and instrumentation source registration only; it does not claim exact-head CI success or device/accessibility acceptance.
+
+
+## Renderer compile correction record
+
+The source implementation uses named Canvas `drawArc` arguments to select the Compose DrawScope overload and imports the canonical Core `ActionTaskAggregate` model explicitly. The task-queue and glyph instrumentation sources cover running-state rendering and terminal failure remaining distinct from 100% completed work. Exact-head CI is the validation gate; source registration alone is not verification.
+
+
+## Exact-head Actions Core Validation follow-up — Kotlin test source syntax
+
+- Run `49156358833` on head `9a454ce85138315110a0a8a512bb6112c1986c6c`: isolated Actions Core JVM verification succeeded; Compose renderer + instrumentation Kotlin compilation failed at `ActionFeedbackMenuItemTest.kt:52` because one test body contained literal `\\n` escape sequences instead of line breaks.
+- Rewrote that test as ordinary formatted Kotlin while preserving its semantics assertion for host-published ERROR state (`Failed`) and action title.
+- This source correction is committed on the same PR branch. A new exact-head workflow result is required; this record does not claim compilation/test success. Phase 7 remains unaccepted; migration and legacy retirement remain frozen.
+
+
+## 13.8 Interaction and haptic contract
+
+The canonical interaction contract is [Interaction Design System](./INTERACTION_DESIGN_SYSTEM.md). It defines Material 3 visual states, typography, 48dp touch targets, semantic haptic mappings, motion tokens, accessibility and test gates.
+
+The Compose renderer now provides the shared `ActionHapticPolicy` / `ActionHapticEvent` adapter plus `ActionHapticProvider` / `LocalActionHapticPolicy` for screen-scoped settings in `interaction/ActionHapticFeedback.kt`; frequent selection ticks use a configurable rate limit (40ms by default); terminal ActionResult mapping emits Confirm/Reject only for terminal success/failure, and stays silent for Deferred/Cancelled. It is deliberately not invoked automatically by every renderer callback: action callbacks dispatch work but cannot infer asynchronous success/failure. The host must emit outcome haptics from one authoritative result observation point. Toggle controls must not layer a second haptic over feedback already emitted by Material/Foundation.
+
+Initial touch-target alignment is implemented for ActionButton, ActionIconButton, ActionListItem and ActionChip. ActionButton/IconButton also share a 0.98 pressed-scale interaction animation with 100ms press / 150ms release timing; the effect is visual-only and leaves layout bounds intact. The remaining component families still require state-by-state visual review, interaction wiring and instrumentation. Source presence is not CI_VERIFIED or device acceptance.
+
+
+## 13.9 Dialog picker and destructive confirmation interaction contract
+
+- `ActionDialogPicker` uses Foundation single-choice selection semantics (`selectableGroup` / `Role.RadioButton`) and multi-choice toggle semantics (`Role.Checkbox`), retaining stable IDs and keyboard activation.
+- At the maximum selection count, additional unselected options are disabled but selected options remain enabled for deselection. Re-activating the selected single-choice option is a no-op and does not emit a callback or haptic.
+- Haptic mapping is transition-based: single choice uses SegmentTick; multiple choice uses ToggleOn/ToggleOff. The host remains authoritative for selected IDs and commit.
+- `ActionDestructiveConfirmationDialog` uses the shared reduced-motion-aware progress renderer while busy. A valid confirmation intent emits Confirm once before forwarding the callback; task execution and terminal outcome remain host-owned.
+- This records source behavior only. It is not a test/device acceptance claim and does not change the canonical template count.
+
+
+## 13.10 Split-pane divider interaction contract
+
+- The divider visual is a thin Material 3 OutlineVariant separator; the interactive region is at least 48dp on the active axis.
+- The divider is keyboard focusable and exposes focusable adjustable-control semantics (without an unsupported Slider role), ProgressBarRangeInfo, state description and semantic set-progress action.
+- Horizontal arrow keys respect LTR/RTL; vertical arrow keys use Up/Down. Unrelated keys and KeyUp are not consumed.
+- Pointer, keyboard and accessibility adjustment share the same clamped host-controlled ratio interval. Localized content/state descriptions are host-supplied.
+- This describes production source behavior only; it is not CI, instrumentation or device acceptance evidence.
+Pointer deltas are accumulated from the gesture-start ratio, preventing event loss between recompositions while keeping the host as the sole published ratio owner.
+
+### Exact-head compile correction (2026-12-15)
+
+The Actions Core Validation #1280 compile exposed an invalid one-parameter Foundation `selectable` callback in `ActionDialogPicker` and an unsupported Compose `Role.Slider` reference in `ActionSplitPane`. Both are corrected in production source. Split-pane divider remains focusable and adjustable through progress range/state and semantic set-progress actions, without assigning a role not supported by this Compose version. Fresh exact-head CI remains pending; no pass is asserted.

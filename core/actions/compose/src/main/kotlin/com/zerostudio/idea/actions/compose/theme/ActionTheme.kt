@@ -29,6 +29,8 @@ import com.zerostudio.idea.actions.core.presentation.ActionPresentationResolver
 import com.zerostudio.idea.actions.core.presentation.ActionPresentationTokens
 import com.zerostudio.idea.actions.core.presentation.ActionShapeKind
 import com.zerostudio.idea.actions.core.presentation.ActionStyleTokens
+import com.zerostudio.idea.actions.compose.components.ActionFeedbackColors
+import com.zerostudio.idea.actions.compose.components.ActionProgressStyle
 
 /**
  * Compose boundary for the renderer-neutral Action design tokens.
@@ -41,6 +43,8 @@ private val LocalActionPresentationTokens =
     staticCompositionLocalOf { ActionPresentationTokens.material3Defaults() }
 
 private val LocalActionReducedMotion = staticCompositionLocalOf { false }
+private val LocalActionProgressStyle = staticCompositionLocalOf { ActionProgressStyle.LINEAR }
+private val LocalActionFeedbackColors = staticCompositionLocalOf<ActionFeedbackColors?> { null }
 
 /**
  * Provides Action presentation tokens and host-scoped interaction policies.
@@ -53,6 +57,8 @@ private val LocalActionReducedMotion = staticCompositionLocalOf { false }
 fun ActionTheme(
     tokens: ActionPresentationTokens = ActionPresentationTokens.material3Defaults(),
     reducedMotion: Boolean = false,
+    progressStyle: ActionProgressStyle = ActionProgressStyle.LINEAR,
+    feedbackColors: ActionFeedbackColors? = null,
     content: @Composable () -> Unit,
 ) {
     ActionTheme(
@@ -60,6 +66,8 @@ fun ActionTheme(
         reducedMotion = reducedMotion,
         respectSystemMotion = true,
         hapticSettings = ActionHapticSettings(),
+        progressStyle = progressStyle,
+        feedbackColors = feedbackColors,
         content = content,
     )
 }
@@ -74,6 +82,8 @@ fun ActionTheme(
     reducedMotion: Boolean,
     respectSystemMotion: Boolean,
     hapticSettings: ActionHapticSettings,
+    progressStyle: ActionProgressStyle = ActionProgressStyle.LINEAR,
+    feedbackColors: ActionFeedbackColors? = null,
     content: @Composable () -> Unit,
 ) {
     val systemAnimationsEnabled = rememberSystemAnimationsEnabled()
@@ -90,10 +100,21 @@ fun ActionTheme(
     CompositionLocalProvider(
         LocalActionPresentationTokens provides tokens,
         LocalActionReducedMotion provides resolvedReducedMotion,
+        LocalActionProgressStyle provides progressStyle,
+        LocalActionFeedbackColors provides feedbackColors,
         LocalActionHapticFeedback provides actionHaptics,
         content = content,
     )
 }
+
+@Composable
+internal fun actionProgressStyle(): ActionProgressStyle = LocalActionProgressStyle.current
+
+@Composable
+internal fun actionFeedbackColorsOverride(): ActionFeedbackColors? = LocalActionFeedbackColors.current
+
+@Composable
+internal fun actionReducedMotionEnabled(): Boolean = LocalActionReducedMotion.current
 
 @Composable
 internal fun actionStyle(

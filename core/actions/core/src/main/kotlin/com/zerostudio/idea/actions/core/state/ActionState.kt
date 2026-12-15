@@ -27,5 +27,9 @@ data class ActionState(
     require(!checked || !indeterminate)
     require(!enabled || disabledReason == null)
   }
-  val isInteractable: Boolean get() = visible && enabled && !loading
+  /** True while an action is pending or publishing determinate/indeterminate progress. */
+  val isBusy: Boolean get() = loading || progress != null
+
+  /** A busy action cannot be dispatched again until the host publishes a non-busy snapshot. */
+  val isInteractable: Boolean get() = visible && enabled && !isBusy
 }

@@ -32,6 +32,9 @@
 
 ### 2.1 当前阶段状态（以源码与验证证据为准）
 
+> Phase 5/7/8/9/10 的新增执行拆解与文件级责任图索引：[`PHASE_5_7_8_9_10_DETAILED_EXECUTION_PLAN.md`](./PHASE_5_7_8_9_10_DETAILED_EXECUTION_PLAN.md) 与 [`PHASE_5_7_8_9_10_DETAILED_SOURCE_FILE_MAP.md`](./PHASE_5_7_8_9_10_DETAILED_SOURCE_FILE_MAP.md)。它们细化分批顺序/阶段出口/文件责任；不改变当前阶段验收状态，也不代替本路线图中的证据记录。
+
+
 | 阶段 | 当前状态 | 完成/未完成边界 |
 |---|---|---|
 | Phase 0 — Baseline | **未验收** | 当前 main 尚未提供可复现的完整构建基线、全仓旧 API 调用图和基线性能数据。 |
@@ -41,8 +44,8 @@
 | Phase 4 — Action Tree | **Core JVM 验证通过；集成验收未完成** | Tree/Resolver/DynamicGroup 测试包含在 #383 Core JVM 成功步骤内；边界压力和真实 Feature 页面集成仍未完成。 |
 | Phase 5 — Navigation | **Core 契约已实现；Host 迁移未完成** | Destination/Registry/ScreenNavigator 等 JVM Core 已存在；Activity/Fragment/View/Compose/Dialog/Sheet Host adapters、实际页面迁移与恢复回归未完成。 |
 | Phase 6 — Presentation Tokens | **Token Core 已实现；完整验收未完成** | Renderer-neutral Material 3 tokens/resolver 已存在；主题/样式覆盖与各窗口、RTL、fontScale、高对比验证未完成。 |
-| Phase 7 — Compose Renderer | **Renderer 实现持续扩展；当前 HEAD 编译验证失败，阶段验收未完成** | 已有 Theme、Toolbar、Dropdown、Selection Toolbar、NavigationBar/Rail/Drawer、Palette、Dialog、BottomSheet、Progress Indicator、Tooltip、Material/Action/Template Catalog 与部分模板源码。Actions Core Validation #531（commit `58d83a2`）Core JVM 步骤通过，但 Compose Android Test Kotlin 编译因 ActionNavigationDrawerTest/ActionTooltipTest 错误导入 `assertExists` 失败；两个错误 import 已在后续 main 提交删除，NavigationBar 与测试源码也已新增，均待新 HEAD CI。该工作流不执行 instrumentation tests。Gallery、剩余模板、平台键事件到 ActionDispatcher 的宿主分派及 RTL/fontScale/accessibility/reduced-motion/多窗口设备验证仍未完成。新 Editor Host 尚未装配实际 Registry resolver、Owner/Context supplier 和失败回调。 |
-| Phase 8 — Feature Migration | **Editor Runtime 已接通 Selection + Clipboard Provider 的生产适配层；Compose Host 与其他业务域迁移未完成** | `:editor-core:editor-runtime` 新增 version-bound ContextFactory、Selection Gateway、Android Clipboard Gateway；Runtime 注册 Select All/Clear Selection/Copy/Cut/Paste，detach 清理 context 状态。仍缺实际 Compose Editor Host 的 ActionTree 快照订阅与 ActionInvoker 接线，其他 Editor/Project/File/Build/Terminal/Git Provider 尚未迁移；精确 HEAD 构建和运行验证待 CI。 |
+| Phase 7 — Compose Renderer | **Renderer 与导航模板持续扩展；当前 HEAD CI 待验证，阶段验收未完成** | Theme、Toolbar、Dropdown、Selection Toolbar、NavigationBar/Rail/Drawer/Tabs、Palette、Dialog、BottomSheet、Material/Action/Template Catalog 与部分模板源码已存在。历史 #383 的 Compose Android Test Kotlin 编译曾因 TaskProgressPanelTest.kt 的 assertDoesNotExist 无法解析而失败；该结果不是当前 HEAD 的验证。当前 main 的 Build Android APK #3332 在 :editor-core:sora-editor:compileDebugKotlin 失败，测试工作流同样失败，instrumentation 未执行。本轮已在 core/actions/build.gradle.kts 新增 api(projects.core.actions.core) 与 api(projects.core.actions.compose)，但本次接线提交的 CI 尚待结果。Drawer、Gallery、Compose Android shortcut key capture/sequence timeout 已有实现；新增 ActionShortcutInvoker.kt 将 ActionId callback 经宿主提供的 ActionDefinition resolver 接入 ActionInvoker.invoke(..., ActionSource.SHORTCUT)；Android mapper 已忽略 KeyUp/重复 KeyDown，Deferred timeout 在 Registry revision/active scope 改变后阻止 stale dispatch；chord continuation 失配时先提交 pending exact fallback，再将当前 stroke 作为新序列起点解析，避免丢失回退动作或吞掉独立按键。新增 mapper 与真实 Compose focus host instrumentation test source（显式请求焦点）。此为可复用的正式 Host binding API，但新 Editor Host 尚未装配实际 Registry resolver、Owner/Context supplier 和失败回调；instrumentation 尚未由 CI 执行。Tooltip/Progress 独立控件及完整 UI/无障碍验收仍未完成；PR #632 本批新增受控 ActionOverflowMenu 及对应目录/测试，工具栏自适应溢出分配、Quick Actions 面板、Navigation Tabs/Overflow 已实现；本轮新增 Navigation Drawer/Rail canonical templates。其余菜单/视图模板仍未完成。 |
+| Phase 8 — Feature Migration | **Editor Runtime 已注册 Clipboard + Selection Provider；Compose Host 与业务调用链迁移仍未完成** | PR #632 在活动 `:editor-core:editor-runtime` 中实现 EditorActionRuntime、EditorActionSessionHandle、共享 EditorActionSessionContextResolver、EditorSessionSelectionGateway 与 EditorSessionClipboardGateway；Runtime 注册 EditorTextClipboardActionProvider 和 EditorSelectionActionProvider。Clipboard 使用 host-owned EditorClipboardPort，AndroidEditorClipboardPort 位于活动 `:editor-core:editor-core`，Copy/Cut/Paste 通过有界 DocumentSnapshot 读取和 EditorSession.ReplaceSelections 命令执行。当前新增 JVM/Android instrumentation 测试源码，尚待 CI。`:editor-core:editor-core` 尚未把 Runtime、Android clipboard port、ActionTree、ComposeActionHost 和 Renderer 装配为实际编辑器 UI；Sora widget 到 EditorSession 的正式绑定未完成。历史 `editor/impl/EditorActionRuntime` 仍为废弃代码，不属于当前实现。旧 EditorActionsMenu、ActionMenuUtils、FileTreeActionHandler、SelectAllAction 和旧 Actions API 调用方仍存在。Phase 8 不验收。 |
 | Phase 9 — Legacy Retirement | **未开始** | 旧 ActionItem/ActionData/ActionsRegistry/Menu 及调用方仍存在；不得标记完成。 |
 | Phase 10 — Hardening | **未开始** | 尚无可复现的完整压力、恢复、内存、设备与性能基准报告。 |
 
@@ -286,7 +289,7 @@
 
 - **Phase 1 — Core Contracts：** 已建立独立 Kotlin/JVM 模块；实现强类型身份、不可变 Definition/Context/State/Parameters/Result、Handler evaluate/execute 契约、ActionCapabilities，以及带版本号、字段类型、默认值、必填项和未知字段策略的参数 Schema。Dispatcher 在任务准入前完成 Schema 版本与参数校验；未声明 Schema 的 Action 拒绝携带参数。扩展能力仍需按 Feature Provider 集成结果补齐。
 - **Phase 2 — Registry/Provider：** 已实现不可变 RegistrySnapshot、原子批量注册、显式替换、Provider 范围注销、generation-safe handles、Provider Registry 和并发测试源码。
-- **Phase 3 — Execution：** 已实现注入式 Main/CPU/IO/继承调度、Serial lane、Owner-scoped SupervisorJob、Task StateFlow、进度上报、取消/超时/异常转换、DROP/JOIN/REPLACE/QUEUE/PARALLEL 和事件流。TaskRegistry 已限制活动任务总量和终态历史容量，超出活动容量时以明确 Rejected 结果拒绝准入；队列任务也计入活动容量。Provider 卸载取消和 LimitedParallelism 已实现第一批机制。Dispatcher 已将 Serial（按共享 key 跨 Action/Context）与 QUEUE（按 Action/Context/Owner）拆为独立锁，并以固定 Serial → Queue → permit 顺序组合；新增跨 Context 组合回归测试源码，当前 HEAD 验证待执行。任务持久化/恢复策略、队列公平性压力验证及完整压力测试仍未完成。
+- **Phase 3 — Execution：** 已实现注入式 Main/CPU/IO/继承调度、Serial lane、Owner-scoped SupervisorJob、Task StateFlow、进度上报、取消/超时/异常转换、DROP/JOIN/REPLACE/QUEUE/PARALLEL 和事件流。TaskRegistry 已限制活动任务总量和终态历史容量，超出活动容量时以明确 Rejected 结果拒绝准入；队列任务也计入活动容量。Provider 卸载取消和 LimitedParallelism 已实现第一批机制。任务持久化/恢复策略、队列公平性压力验证及完整压力测试仍未完成。
 - **Phase 4 — Action Tree：** 已实现稳定节点、深度/节点数限制、有界 worker evaluate、重复 ActionId 单次求值、失败隔离、排序、Group/Submenu 可见/启用聚合、Separator 规范化、显式 opt-in revision cache，以及有界/可续页 DynamicGroup Provider、循环检测和动态错误隔离。仍需执行测试并补充真实 Feature Provider 集成与更全面的边界压力测试。
 - **自动化测试：** 已增加 Core/Registry/Provider/State/Tree/Execution 测试源码；尚无已确认通过的 Gradle 测试结果。
 
@@ -314,7 +317,7 @@
 
 **目录元数据新增：** `MaterialComponentVersion` 提供严格 SemVer、Compose BOM 日历版本与分离的 Material3/Adaptive/Adaptive Navigation Suite 依赖版本；`MaterialComponentCatalog` 记录 Material3/Compose UI 控件族、官方 API 名称、artifact、稳定性、版本门槛和状态；`ActionComponentCatalog` 记录当前实际 Action Compose 组件、源码/测试路径与 Surface 映射。新增 `ActionTemplateDefinition` 与 `ActionTemplateCatalog`：以不可变 typed contract 描述模板 ID、类别、API 版本、组件依赖、Action Surface、slots、参数约束、预设、fallback 和源码/测试验证状态；标准目录登记规范文档 §5 中全部 34 个菜单/视图模板条目，当前均明确标记为 `PLANNED`，不将元数据登记误报为模板实现。新增 instrumentation 测试源码覆盖模板集合、检索、依赖映射、重复 ID、不可变性和参数/验证约束。Adaptive Navigation Suite 是独立 artifact；当前 Version Catalog 未提供该 artifact 的明确版本，因此 Material Catalog 将该条目标记为 planned。
 
-**验收状态：** Actions Core Validation #504 已通过 Core JVM、Compose Renderer 编译和 instrumentation test 源码编译；但未执行 instrumentation tests。Progress Indicator/Tooltip 的新增源码尚待下一次 CI。RTL/fontScale/keyboard/accessibility/reduced-motion 与多窗口设备验证仍未完成。此处不标记 Phase 7 完成。其余模板族、完整 Gallery、平台键事件到 ActionDispatcher 的宿主分派仍待实施。Action Navigation Drawer 已有正式 Material3 Modal/Dismissible/Permanent 组件入口，待 CI 与设备矩阵验证。
+**验收状态：** Compose Android 编译、instrumentation tests、RTL/fontScale/keyboard/accessibility/reduced-motion 以及多窗口验证尚待当前 main CI。此处不标记 Phase 7 完成。Action Navigation Drawer、其余模板族、完整 Gallery、平台键事件到 ActionDispatcher 的宿主分派、Tooltip/Progress 独立控件仍待实施。
 
 ### Phase 8 — Feature Provider 迁移状态（main，2026-12-12）
 
@@ -332,7 +335,7 @@ Core 中现有 EditorTextClipboardActionProvider（Copy/Cut/Paste）与 EditorSe
 
 - **Phase 5 Navigation：** DestinationDefinition/Registry、typed argument schema、Host Registry、ScreenEntry、NavigationSnapshot、ScreenNavigator、SINGLE_TOP/SINGLE_INSTANCE/REPLACE_TOP、popTo、事务回滚和恢复契约已有 Core 源码；Activity/Fragment/View/Compose/Dialog/BottomSheet/External Host adapters 与真实页面迁移仍未完成。
 - **Phase 6 Presentation Tokens：** renderer-neutral Material 3 语义颜色、布局/触控尺寸、Typography、Shape、Motion/Reduced Motion，以及 Default → Surface → Component Kind → Action Override 解析已有源码；完整 token 消费验证、主题覆盖矩阵与视觉验收仍未完成。
-- **Phase 7 Compose Renderer：** Renderer 基础组件、Material/Action Component Catalog 和模板元数据已实现；菜单模板与 `view.task.progress` 有正式 Composable 入口及 instrumentation 测试源码。Actions Core Validation #504 已通过 Core JVM、Compose Renderer 编译和 instrumentation test 源码编译，但没有执行 instrumentation tests。新增 `ActionProgressIndicator`（确定/不确定进度及无障碍范围语义）和 `ActionTooltip`（Material3 TooltipBox/PlainTooltip、可 hoist TooltipState）及对应测试源码已进入后续 HEAD，尚待 CI 验证。其余模板、Gallery、Navigation Drawer、平台键事件宿主分派及完整无障碍/窗口验证仍未完成。
+- **Phase 7 Compose Renderer：** Renderer 基础组件、Material/Action Component Catalog 和模板元数据已实现；9 个菜单模板与 `view.task.progress` 有正式 Composable 入口及 instrumentation 测试源码。Actions Core Validation #383 的 Core JVM 步骤通过，但 Compose Android Test Kotlin 编译失败（`TaskProgressPanelTest.kt` unresolved reference `assertDoesNotExist`），因此 UI tests 尚未执行，Phase 7 不验收。其余模板、Gallery、Navigation Drawer、平台键事件宿主分派、Tooltip/Progress 独立控件和完整无障碍/窗口验证仍未完成。
 - **Phase 8 Feature Migration：** `editor/impl` 的 `EditorActionRuntime` 已接入 Clipboard Provider，但目前未发现 Compose 页面订阅其 StateFlow 或业务调用 invoker；Selection Provider 未注册；旧 `EditorActionsMenu` 和旧 Actions 调用链仍存在。File/Project/Build/Terminal/Debugger/Git 等 Provider 尚未迁移。
 - **Phase 9 Legacy Retirement：** 尚未开始；旧 API 与旧 UI 调用链仍存在。
 - **Phase 10 Hardening：** 尚未开始；完整压力、恢复、内存、性能与设备验证尚无报告。
@@ -468,169 +471,831 @@ Material 3 组件和模板不是附带样式任务，而是 Compose Renderer 的
 - 不改变 Shortcut Core 的平台无关语义，不新增兼容层。Android 输入层负责把可观察的硬件 meta state 映射为 Core modifier vocabulary。
 
 
-### Phase 7 增量记录：Compose Android Test 编译依赖修复（2026-12-12）
+## 8. 持续开发记录（2026-12-12，未合并分支）
 
-- 修复依据：Actions Core Validation #467（Run ID `48954201519`）日志。独立 Actions Core JVM verification 成功；Compose instrumentation source compile 失败。
-- 失败包含两类明确问题：多个测试文件无法解析 `androidx.compose.ui.test.assertExists/assertDoesNotExist`；`AndroidShortcutKeyMapperTest` 使用的 KeyEvent 构造器参数把 Int 传入 downTime/eventTime 的 Long 位置。
-- 根因与修复：
-  1. `:core:actions:compose` 只声明 `ui-test-junit4`，未显式声明 UI test API artifact。参考仓库中已正常使用 Compose UI test 的 Compose 模块依赖结构，新增 Version Catalog alias `androidx-compose-ui-test`，并在 actions Compose 的 androidTest source set 显式依赖 `ui-test`。
-  2. Mapper 测试改为六参数 Android KeyEvent 构造器，downTime/eventTime 明确使用 `0L`。
-- 本轮变更：1 个 Version Catalog 文件、1 个 Compose Gradle 文件、1 个 Android instrumentation 测试源码文件，以及 Source Map/Roadmap 两份文档。未改动 Core Shortcut 解析语义。
-- 修复后的 Actions Core Validation 与 APK workflow 尚未提供完成结果；Compose 编译、instrumentation 执行与 APK 构建继续标记为待验证。
+本轮从 main `5bc52749c81eeb50badbc240b18204a5a50c38e9` 建立唯一持续分支 `feat/unified-actions-production`。本记录描述该分支新增工作，不提前改变 main 的验收状态。
 
+### 8.1 Compose Host binding
 
-### Phase 7 增量记录：Compose instrumentation 节点缺失断言修正（2026-12-12）
+新增 `ComposeActionHostState` 与 `ComposeActionHost`：
+- 使用 ActionRuntime 的只读 Registry Snapshot 驱动树解析；Tree、Context ID/Revision、Registry version 或显式 retry 变化时重新解析。
+- 通过 ActionInvoker 将 ActionId 转为 ActionDispatcher 请求；不允许 Composable 直接调用业务 Handler。
+- dispatch 前验证当前树快照仍属于最新 Context 和 Registry，且 Action 存在并处于 interactable 状态；Dispatcher 仍执行权威的 handler evaluate。
+- 解析失败向宿主回调，Compose 状态只保留错误消息和异常类型。
+- Runtime 与 TaskOwner 均由宿主注入；Host 不创建/关闭它们，Composition dispose 不取消已经提交给 Owner 的任务。
+- 已增加真实 Runtime/Provider/Dispatcher instrumentation 测试源码，等待 CI 执行。
 
-- Actions Core Validation #481（Run ID `48956265757`）确认 Core JVM verification 成功，但 Compose instrumentation Kotlin 编译仍因 `assertDoesNotExist` 无法解析而失败。新增 `ui-test` 依赖并未解决该符号问题。
-- 三个测试文件现改用 `onAllNodesWithText(...).fetchSemanticsNodes().isEmpty()` 检查节点不存在：`ActionContextMenuTemplateTest.kt`、`ActionMenuTemplateTest.kt`、`TaskProgressPanelTest.kt`。这属于测试 API 调用修正，不改变生产 Renderer 行为。
-- `AndroidShortcutKeyMapperTest.kt` 的 KeyEvent 参数类型修正和 `ui-test` 显式依赖继续保留。
-- 当前修正后的 Compose 编译/测试仍未取得成功证据；Phase 7 不验收，不能把测试源码存在写成 instrumentation 已通过。下一次验证必须针对最新 main HEAD。
-- 本轮仅修复现存测试源码的编译阻断，没有扩展新菜单模板或宣称 Phase 8 Editor Host 已接通。下一开发顺序仍为：先取得当前 HEAD Actions Core/Compose 验证，再进入 Editor Host 与旧调用方的直接迁移。
+### 8.2 Compose Android Test 编译阻塞
 
+main 基线 Actions Core Validation #467（Run ID `48954201519`）结果：
+- Kotlin/JVM Core 编译与隔离 JVM verification：成功。
+- Compose Android Test Kotlin 编译：失败。
+- 编译错误：三个 UI 测试文件导入的 `assertExists` / `assertDoesNotExist` 未解析；Android KeyEvent 测试使用 Int 作为 Long 时间戳参数。
 
-### Phase 7 增量记录：Compose UI test assertion API 对齐（2026-12-12）
+持续分支已修复上述测试源码。PR #632 head `973257953b1d7438e772a57e964c2e1e7325cdc0` 的 Actions Core Validation Run #469（Run ID `48955098485`）已完成并成功：Core JVM verification、Compose Renderer assemble、Android Test Kotlin source compilation 全部通过。**该工作流只编译 instrumentation test sources，不执行设备测试；因此 Phase 7 仍未验收。随后 head `57935077a3a7b2c6e332bf231506d9339513dfcd` 的 Run #475（Run ID `48955872623`）在加入 retry-generation、Host disposal guard、Owner 任务跨 dispose 完成测试并删除重复 identity 源码后也成功。
 
-- Actions Core Validation #487（Run ID `48957491973`）确认 Core JVM verification 成功，但 Compose Android Test Kotlin 编译继续失败，新的准确错误为三个测试文件无法解析 `assertExists`。
-- 通过 AndroidX 当前 UI test API reference 核对，使用公开的 `SemanticsNodeInteractionCollection.assertCountEquals(expectedSize)` 替代旧断言；新增测试局部 `assertTextExists(text)` helper，内部通过 `onAllNodesWithText(text).assertCountEquals(1)` 检查唯一节点，缺失节点继续使用集合为空断言。
-- 修改文件：`ActionContextMenuTemplateTest.kt`、`ActionMenuTemplateTest.kt`、`TaskProgressPanelTest.kt`。删除 `assertExists` import，保留原有 Role/ToggleableState/Selected、点击、Action dispatch 与 Task Owner 断言。
-- 提交：`74ca8c2`。源码复核通过；当前最新 HEAD 的 Actions Core Validation 尚无完成证据。不得把测试源码编译、instrumentation 执行或 Phase 7 验收标记为通过。
-- 下一验证门槛：对最新 main HEAD 重新执行 Core JVM 与 Compose renderer/Android Test Kotlin 编译；通过后再继续 instrumentation/device test 与 Phase 8 Editor Host 迁移。
+### 8.3 APK 工作流环境失败
 
+main Run #3492 的 Build job 在系统依赖安装阶段因 Microsoft Ubuntu apt 源 HTTP 403 失败，尚未运行 Gradle APK 编译。此结果是 runner 软件源访问问题，不构成 Actions 代码通过或失败的证据。PR #632 head 对应 Build Android APK Run #3494（Run ID `48955098597`）已创建，目前 pending；需要等待该运行给出实际 Gradle/Android 构建结果。
 
+### 8.4 后续实施顺序
 
-### Phase 7 增量记录：Compose assertion member API 根因校正（2026-12-12）
-
-- #487 日志中 `assertExists` unresolved 的准确根因是测试文件错误导入了成员方法：AndroidX `SemanticsNodeInteraction.assertExists()` 与 `assertDoesNotExist()` 是类的 public member functions，不应写成 `import androidx.compose.ui.test.assertExists` / `assertDoesNotExist`。
-- 已删除三个测试文件中的错误 import，恢复直接 `.assertExists()` 调用；移除临时 `assertTextExists` helper 与 `assertCountEquals(1)` 额外约束，保留原有测试语义。不存在节点断言继续通过语义节点集合为空进行检查。
-- 修改文件：`ActionContextMenuTemplateTest.kt`、`ActionMenuTemplateTest.kt`、`TaskProgressPanelTest.kt`；提交 `92abe45`、`f7f2241`、`85601b9`。
-- AndroidX API 依据：[SemanticsNodeInteraction](https://developer.android.com/reference/kotlin/androidx/compose/ui/test/SemanticsNodeInteraction)。
-- 最新 main HEAD 的独立 Actions Core Validation 结果仍待确认。Phase 7 不验收；不得将 Core JVM 单独通过视为 Compose instrumentation 编译通过。
+1. 验证本分支 Compose test compile 和新 Host instrumentation；修复真实编译/运行问题。
+2. 将 Compose Host binding 接入新 `:editor-core:editor-core` composition root；不使用废弃的 `editor/impl` 作为宿主。
+3. 按源码地图直接迁移 Editor Selection/Clipboard、Code Actions 与 Editor Context Menu 调用链。
+4. 再迁移 File Tree、Sidebar/Navigation、Project、Build、Terminal、Git 等 Provider 与页面调用方。
+5. 每批新调用链回归通过后，删除对应旧 ActionItem/ActionData/ActionsRegistry/Menu 代码；不创建兼容 Adapter 或 Facade。
+6. 旧 API 全仓搜索清零并完成依赖清理后，才进入 Phase 9/10 的最终验收。
 
 
+### 8.5 Legacy identity cleanup 与调用图基线
 
-### Phase 8 增量记录：ActionTaskRegistry active-count accounting（2026-12-12）
-
-- `ActionTaskRegistry.activeCount` 与并发容量准入此前每次都遍历 active buckets 求和。现改为在 registry lock 内维护 active task counter，active count 读取和容量计算为 O(1)。
-- 普通任务准入、REPLACE 原子替换和 finish 均在同一把锁内更新计数。旧任务被 REPLACE 从 active bucket 移除后，其异步 finish 回调不会再次扣减计数或影响新任务。
-- 新增回归测试覆盖两个旧任务被新任务替换、旧任务迟到完成、新任务仍 active、最终计数归零。
-- 变更文件：`ActionTaskRegistry.kt`、`ActionTaskRegistryTest.kt`；提交 `ea304fa`、`ef22c6a`。
-- 不改变任务去重、队列、取消或公开调用契约。最新 HEAD 的 Actions Core Validation 待验证；Phase 8 Host 接线仍未完成，不能以 Runtime 内部优化代替 Editor Host 集成。
-
-
-### Phase 3 增量记录：ActionDispatcher Serial/QUEUE 组合语义修复（2026-12-12）
-
-- 审查发现旧实现将 Serial key 与 QUEUE 的 Action/Context/Owner identity 拼接成单一 lane，错误地把两个独立约束变成复合约束；不同 Context 会因此绕过共享 Serial key。
-- ActionDispatcher.kt 现在分别维护有界 Serial 与 Queue Mutex stripes。所有组合策略按 Serial → Queue → LimitedParallelism permit 的固定顺序获取锁；只使用其中一种策略时不增加另一层锁。
-- 新增 ActionDispatcherTest.serialAndQueuePoliciesRemainIndependentAcrossContexts，验证两个不同 Context 在同一 Serial key 下不会并发执行，即使两者均启用 QUEUE。
-- 变更文件：ActionDispatcher.kt、ActionDispatcherTest.kt；提交 1349f27、10737ad。最新 HEAD 的 Actions Core Validation 尚待完成，不能提前标记 Phase 3 验收通过。
+- 已从 aggregate 旧模块删除 6 个未被外部引用的重复 Action identity/context 类型及其唯一旧测试；canonical IDs 只保留在新 Core module，没有添加任何 Adapter/Facade。
+- 基线调用图命中 `execAction(` 94 次，其中 85 个 app/actions 文件；目录分布为 FileTree 23、Editor 13、Menu 13、Preview/Other 13、Code 10、File 3、Build 3、Sidebar 3、Cursor 2、Text 2。另有 5 个 `ActionsRegistry.getInstance` 调用点和 10 个 `ActionData(` 命中。
+- 旧 aggregate API 仍有 12 个源码文件，尚未删除。旧 action 类和调用方将按功能域直接迁移到 Provider/Handler/Context/Tree/Host，完成行为回归后删除；不保留兼容包装。
+- **新 Editor Host 前置阻塞：** `editor-api` 已定义 EditorSession/EditorFacade/EditorEngine 契约，但 `editor-core/editor-core` 仍只有 Sora Compose 过渡桥接文件，全仓未发现生产级 EditorSession 实现。下一阶段先建立新的 Editor Host composition root 和正式 Session 实现，不把旧 EditorHandlerActivity 或 `editor/impl` 改造成兼容适配层。
+- PR #632 最新 Actions Core Validation Run #475 成功；Build Android APK Run #3500（Run ID `48955872518`）仍在运行，等待其 Gradle/Android 结果。instrumentation 测试源码已编译，尚无设备执行证据。
 
 
-### Phase 7 增量记录：Progress Indicator 与 Tooltip 组件（2026-12-12）
+### Phase 8 增量记录：Editor Session Selection Gateway（PR #632，2026-12-12）
 
-- 新增 `:core:actions:compose` 的 `ActionProgressIndicator` 与 `ActionTooltip` 两个正式 Material3 组件。
-- Progress Indicator 支持 indeterminate/determinate、严格进度范围校验、可选百分比和辅助文案、无障碍 progress range/state 描述；不承担任务生命周期。
-- Tooltip 使用 Material3 TooltipBox/PlainTooltip，支持宿主 hoist TooltipState；默认状态由 Composition 管理。
-- 新增两个 instrumentation test 文件，并将组件元数据纳入 ActionComponentCatalog；ComponentCatalogTest 增加登记和测试路径验证。
-- 最新已通过的 #504（commit 176e6a6）早于本轮变更；本轮 HEAD 的编译/测试尚待新 CI，不能提前宣称通过。
-
-
-### Phase 7 增量记录：Material 3 Action Navigation Drawer（2026-12-12）
-
-- 新增正式生产组件 `compose/components/ActionNavigationDrawer.kt`，使用 Material3 `ModalNavigationDrawer`、`DismissibleNavigationDrawer`、`PermanentNavigationDrawer` 及对应 DrawerSheet；布局模式由宿主窗口策略选择，不在 Renderer 内另建导航栈。
-- Drawer 仅呈现可见且声明 `ActionSurface.NAVIGATION` 的 Action；读取 `ActionState.checked` 作为选中状态，继承 Group/Submenu 的禁用状态，规范化分隔线，并支持宿主提供的 header/footer、图标解析器、可滚动内容和 hoisted DrawerState。
-- 选择动作只回调已解析的 Action 节点；路由变更、Drawer 自动关闭策略、动态分页和 Action 执行仍由宿主负责。PERMANENT 模式不消费 DrawerState/手势设置。
-- 新增 `ActionNavigationDrawerTest.kt`，覆盖导航 Surface/visible 过滤、选中语义、动作分派、三种 Drawer 模式和父组禁用传播；登记到 ActionComponentCatalog。
-- 同步 Compose README 与 Source Map。当前提交尚未取得 CI 结果；不宣称 Android 编译或 instrumentation 通过，也不更新 Phase 7 验收状态。
+- 新增 `EditorActionContextFactory`：从同一版本的 `DocumentSnapshot` 与 `EditorState` 构造不可变 ActionContext；使用 64 位 UTF-8 byte offsets，保留 anchor/active 方向，不把 selectedText 或 UI 对象放入 Context；遇到文档版本发布竞态时进行有界重试，失败时明确抛出并发修改异常。
+- 新增 `EditorSessionSelectionGateway`：以宿主注入的 session resolver 定位当前 EditorSession；inspect 与 execute 均校验 session、document ID/version/byteLength/lineCount、只读元数据及方向性 selection 快照；过期上下文在执行前拒绝。
+- Select All 使用文档精确 UTF-8 byte 范围 `[0, byteLength]` 并收敛为主光标；Clear Selection 将所有光标折叠到各自 active endpoint 并保留 primary identity；inspect 将次级光标的选区纳入可见性判断，避免主光标折叠时遗漏次级选区。只读文档仍允许选择操作，符合 Provider 契约。
+- `:editor-core:editor-runtime` 通过 API 依赖 `:core:actions:core`，让 Editor Runtime 实现 Actions Gateway 而不反向污染 Kotlin/JVM Actions Core。
+- 新增 JVM 单测源码覆盖只读选择、全选范围、多光标折叠、stale context 拒绝和 Context 版本绑定。
+- 状态：生产源码 + 测试源码已提交；当前 PR HEAD 的 Gradle 编译/测试尚待 CI。此批没有注册 Clipboard Provider，也没有声称 Compose Host 或 Phase 8 已完成。
 
 
-### Phase 7 增量记录：Compose test import 修复与 Material 3 NavigationBar（2026-12-12）
+### Phase 8 增量记录：当前 Editor Runtime Selection Composition Root（PR #632，2026-12-12）
 
-- 复核 Actions Core Validation #531（Run ID `48970205448`）日志：Core JVM `cleanTest/test/check` 全部成功；Compose 主源码与 AAR assemble 成功；Android Test Kotlin 编译失败仅因 `ActionNavigationDrawerTest.kt` 与 `ActionTooltipTest.kt` 将 `SemanticsNodeInteraction.assertExists()` 错误地作为顶层函数导入。
-- 已从上述两个测试文件移除错误的 `androidx.compose.ui.test.assertExists` import，保留 `.assertExists()` 成员调用及其他语义断言；没有用替代 helper 改变断言语义。
-- 新增生产组件 `ActionNavigationBar.kt`：Material3 NavigationBar/NavigationBarItem，基于 immutable ActionTreeSnapshot，只呈现可见 NAVIGATION actions；checked 状态只读，Group/Submenu enabled 状态向下传播；禁用项不分派；支持宿主图标 resolver、徽标与 alwaysShowLabel 配置。导航栈、路由和状态更新仍由 Host 管理。
-- 新增 `ActionNavigationBarTest.kt`，覆盖 Surface/visible 过滤、checked 语义、动作回调、禁用祖先阻断和 Submenu 展平；已登记 ActionComponentCatalog，并更新组件目录测试、Compose/Core README 与 Source Map。
-- 本批修改触及 10 个文件：2 个既有 instrumentation 测试修复、NavigationBar 生产源码/测试、Action Component Catalog/测试、两份 README、Source Map 和 Roadmap。没有创建新分支或 PR，所有提交继续进入 `main`。
-- APK Build #3636（Run ID `48970205479`）另因 `:editor-core:sora-editor:compileDebugKotlin` 失败；日志指向 `IntSetUpdateRange.kt`、`RenderCache.kt` 的 `androidx.collection` 类型不可解析及多个 Sora `R` 符号不可解析。这是独立的 Editor/Sora 构建阻断，不应归因于 Actions；本轮未修改该模块。
-- 上述两个错误 import 修复和 NavigationBar 新增均发生在 #531 之后；当前 main HEAD 的新验证结果尚未取得。不得把源码已提交等同于 Compose 编译通过，也不执行/宣称 instrumentation 测试已通过。
+- 新增 `EditorActionRuntime`（位于活动的 `:editor-core:editor-runtime`，不是废弃的 `editor/impl`）：拥有一个 `ActionRuntime`，注册当前 Editor Selection Provider，并管理 session ID 到活动 EditorSession 的受控解析。
+- 新增 `EditorActionSessionHandle`：每个会话拥有独立 `ActionTaskOwner`、独立 ContextId、单调递增 ActionRevision 和 Context StateFlow（Loading/Ready/Failed）。Context 捕获与 session StateFlow 发布串行消费；如果捕获期间 StateFlow 已推进，则丢弃旧上下文，不允许旧版本覆盖新版本。ActionContext 同时携带固定长度 SHA-256 全 EditorState 指纹（全部光标身份/端点/affinity、配置和编辑状态），Gateway 在执行边界同步比对，封闭 StateFlow collector 调度延迟期间的次级光标/配置变化窗口。
+- 会话 detach 时先从 Gateway resolver 移除，再关闭任务 Owner 和 Context collector；Runtime close 时关闭所有会话、Provider registration 和 ActionRuntime。Runtime 不持有 Activity、Fragment、View 或 Compose 对象，也不关闭 EditorSession 本身。
+- 扩展 `EditorSessionSelectionGatewayTest`：验证 Selection Provider 注册、真实 session Context 发布、关闭后 Gateway 不再暴露该 session、重复 session ID 拒绝及 Runtime close 时 Owner 清理。
+- 当前接线仅包含 Selection Provider。Clipboard Gateway/Provider、Compose Editor Host 装配、Sora 到 EditorSession 绑定、业务调用方迁移和旧 Actions 删除仍是开放任务。
+- 状态：本批 2 个生产 Kotlin 文件新增，1 个 JVM 测试文件扩展，2 份开发文档同步；CI 尚未执行，不声明编译或测试通过。
 
 
-## 9. 2026-12-14 审计状态校正（覆盖早期过期描述）
+### Phase 8 增量记录：Editor Session Clipboard Gateway（PR #632，2026-12-13）
 
-本节基于 main 源码树审计基线 `0ad73999b72cc0daddccd6ad1e3c84c434491bf8`（2026-12-13）。如早期章节与本节对 Editor Runtime 的存在性判断冲突，以本节为准。规划文档新增提交不代表生产源码已实现。
+- 新增 `EditorActionSessionContextResolver`，统一校验 ActionContext 的 session/document identity、version、UTF-8 byte length、line count、read-only 元数据、主光标方向性端点和完整 EditorState SHA-256 fingerprint；返回显式拥有 DocumentSnapshot lease 的 resolved session，Selection/Clipboard Gateway 共用同一验证边界。
+- 新增 `EditorClipboardPort`，由活动 Editor Host 注入平台剪贴板访问；`readPlainText(maxBytes)` 要求平台实现按 UTF-8 字节预算提前停止合并；Core Runtime 不依赖 Android Context、ClipboardManager 或 Compose。
+- 新增 `EditorSessionClipboardGateway`：Copy/Cut 读取当前 DocumentSnapshot 中所有非空光标选择，按 cursor-set coalescing 后以文档顺序用换行连接；每次 snapshot read 受 UTF-8 byte budget 限制。默认 256 KiB，上限 512 KiB；拒绝不完整窗口、越界/不匹配 range 和非法 UTF-16 surrogate。
+- Cut 在提交删除前先写入剪贴板，随后通过 `AdvancedEditorCommand.ReplaceSelections("")` 交给 EditorSession/Document transaction pipeline；Paste 通过 `ReplaceSelections(clipboardText)` 执行。只读状态在 Gateway 执行边界重新检查；CancellationException 原样传播。
+- 新增 `AndroidEditorClipboardPort`：仅持有 application Context/ClipboardManager，平台访问切换到 Main dispatcher，只读取明确声明 text/plain 的 ClipData，不将 URI/Intent/HTML-only 内容隐式转换为文本；在拼接多条目之前逐项验证 UTF-8 字节预算。
+- `EditorActionRuntime` 现在同时注册 Clipboard 与 Selection Provider，并按逆注册顺序注销。Selection Gateway 已重构为复用共享 Context Resolver。
+- 新增 Clipboard Gateway JVM 测试覆盖多光标 Copy/Cut、ReplaceSelections 命令、Paste、只读拒绝、超大选择、stale secondary cursor、非法 UTF-16 和取消传播；Android instrumentation 测试覆盖纯文本读写、多条目和非文本 payload。
+- `:editor-core:editor-core` 现在通过 API 依赖暴露 `:editor-core:editor-runtime` host contracts；Actions Core Validation 的路径过滤覆盖 `editor-core/editor-core/**`，并显式编译 Android clipboard adapter 与 instrumentation test sources。Android instrumentation 尚未设备执行。
+- 当前仅完成 Runtime Provider/Gateway 与 Android clipboard port 的接线源码；新 Editor Host 尚未装配该 Runtime/Port/ActionTree/ComposeActionHost，Sora 与旧业务调用链尚未直接迁移。Phase 8/9 不验收。CI 尚待当前 HEAD 运行，不声明编译或设备测试通过。
 
-### Phase 5 — Navigation / Host
 
-Core 的 DestinationDefinition/Registry、NavigationRequest、NavigationHost/Registry、ScreenNavigator 已存在。Host adapters 与真实 app 页面迁移仍未完成。下一步先审计当前应用 NavController/NavHostFragment/Activity/Compose 导航栈，再确定复用方案；禁止建立冲突的第二套 Back Stack。详细文件地图见 `PHASE_5_7_8_9_10_IMPLEMENTATION_PLAN_AND_SOURCE_MAP.md`。
+### 1.4.5 Material3 NavigationBar badge API correction (PR #632, 2026-12-13)
+
+- Actions Core Validation #558 在 Compose Renderer/Test Source Compile 报出 `ActionNavigationBar.kt:69` 的 `No parameter with name 'badge' found`，并因该错误产生后续 Composable-context 编译诊断。
+- 已将 badge 渲染从不受支持的 `NavigationBarItem(badge = ...)` 参数迁移到 icon slot 内的 Material3 `Badge` overlay；仅对非空 badge 文本显示。Action 的 checked/enabled、筛选、导航 callback 保持不变。
+- 新修复提交后需要以当前 PR HEAD 重跑 Actions Core Validation；该 CI 结果尚未取得，Phase 7 仍保持未验收。同期 Editor Core/Flow Event 与 APK build workflow 的失败包含 `InMemoryEventBus.activeUpstreamCount` 未解析错误，属于独立 Flow Event/Mainline build gate，不作为 Actions Compose 源码修复的成功/失败依据；仍需单独处理并重新验证。
+
+### 1.4.6 Editor feature action catalog and surface trees (PR #632, 2026-12-13)
+
+- 新增 `EditorActionIds`，集中定义 Copy/Cut/Paste/Select All/Clear Selection 的稳定 ActionId。两个 Editor Provider 改为引用同一身份常量，避免 Provider、Tree、Shortcut 和 UI 调用方分别维护字符串字面量。
+- 新增 `EditorActionTrees`，提供独立且不可变的 Context Menu、Selection Toolbar、Command Palette 树定义。每个树只包含对应 surface 的动作；Context Menu/Palette 按 Selection 与 Clipboard 分组，Selection Toolbar 保持稳定顺序。
+- 新增 JVM 测试覆盖三种 surface 的 action membership、树身份隔离、节点 ID 唯一性与顺序。该批源码与测试已提交，等待 CI 编译/执行。
+- 该目录是 Core 领域 catalog，不包含 Compose/Android 类型，也不包装旧 ActionItem/Menu。它为后续真实 Editor Host 装配提供稳定输入，但不能替代 Editor Host；当前活动编辑器 UI 仍未把 EditorActionRuntime、AndroidEditorClipboardPort、ActionTree 与 ComposeActionHost 装配为运行中的页面。Phase 8 继续不验收。
+
+
+### 1.4.7 Editor Document History Provider/Gateway（PR #632，2026-12-13）
+
+- 新增平台无关 `EditorHistoryActionProvider`，提供 Undo/Redo 稳定 ActionId、Context Menu/Command Palette surface 元数据、文档历史能力状态和执行委派；缺失 session、Action ID 不匹配和协程取消均按明确契约处理。
+- 新增 `EditorSessionHistoryGateway`，复用共享 `EditorActionSessionContextResolver`，校验 session/document/version/selection/state fingerprint。能力评估读取当前 `EditorDocument.canUndo/canRedo`；执行前再次检查 Context 和能力，并直接调用 `EditorDocument.undo()/redo()`。
+- Undo/Redo 只委派文档自身的 History owner；没有增加 Editor Runtime 平行历史栈、兼容适配器或 UI 依赖。HistoryOperationResult.Applied/Unavailable/Failed 映射为明确 ActionResult；CancellationException 原样传播。
+- `EditorActionRuntime` 注册 History、Selection、Clipboard 三个 Provider，并按逆注册顺序释放注册句柄。EditorActionTrees 的 Context Menu/Command Palette 增加 History 分组，Selection Toolbar 保持只包含 Copy/Cut/Paste。
+- 新增 EditorHistoryActionProvider JVM 测试；扩展 EditorActionTreesTest 和 EditorSessionSelectionGatewayTest，覆盖 surface membership、history capability、delegate、stale context、不可用历史、Runtime Provider 注册。
+- 本批新增 2 个生产 Kotlin 文件（EditorHistoryActionProvider、EditorSessionHistoryGateway）和 1 个 Provider JVM 测试文件；修改 2 个生产 Kotlin 文件（EditorActionTrees、EditorActionRuntime）及 2 个测试文件（EditorActionTreesTest、EditorSessionSelectionGatewayTest）。Source Map 与 Roadmap 同步。当前新增测试尚未在最新 HEAD CI 执行。
+- 验证阻塞记录：Actions Core Validation #49023172887 的 Core JVM 与 Compose Renderer/Android test-source compile 成功；Editor Runtime Gateway task 被 document-engine Kotlin 编译错误阻塞（PieceTreeUtf8CoordinateIndex 的 `forSnapshot`、`withStableRead`、`lineContent` 未解析）。Editor Core/Flow Event Validation #49023172909 被 flow-event-core 旧测试/API drift 阻塞。APK Build #49023172938 被 sora-editor 的 `collection` / `R` 未解析错误阻塞。以上均不代表 History Provider/Gateway 已通过集成验证。
+- 下一步继续补齐 Editor Host 的真实运行时消费和 History/Selection/Clipboard UI 绑定；但 EditorSession 具体实现和 document-engine 编译阻塞未解决前，不虚构 Compose Host 已装配或将 Phase 8 标为完成。
+
+
+### 1.4.8 Editor Compose Action Surface integration（PR #632，2026-12-13）
+
+- 新增 `EditorActionSurfaceHost`（活动模块 `:editor-core:editor-core`）：以 EditorActionSessionHandle.contextState 为唯一当前 Context 来源，订阅 Loading/Ready/Failed/Detached 状态；Ready 时把当前不可变 ActionContext、Session 的 ActionTaskOwner、ActionTree 和宿主执行策略接入 `ComposeActionHost`。UI callback 不直接调用 Handler，仍经 ActionInvoker/ActionDispatcher。
+- 新增 `EditorActionRuntime.ownsSession(handle)`，在 Runtime 生命周期锁内验证 exact handle identity、session attached 和 runtime open；跨 Runtime 误配、已关闭 Runtime 或 detached handle 不可 dispatch。
+- 强化 `EditorActionSessionHandle.close()`：新增终态 `EditorActionContextState.Detached`，并用 publication lock 串行化 Context StateFlow 发布与 close。正在进行的 Context capture 在 detach 后不得把 Loading/Ready/Failed 重新发布，解决 close 与 StateFlow collector/capture 的生命周期竞态。
+- 新增 `AndroidEditorActionRuntimeFactory`：仅持有 application Context，创建 AndroidEditorClipboardPort 并注入 EditorActionRuntime；ActionExecutionDispatchers、clipboard dispatcher 和 task dispatcher 均由宿主显式提供/控制；Factory 不拥有创建出的 Runtime。
+- `:editor-core:editor-core` 新增对 `:core:actions:compose` 的 API 依赖，并显式声明 Android Coroutines dispatcher artifact，避免依赖其他模块的 implementation 传递偶然提供 `Dispatchers.Main.immediate`；新增 Android instrumentation test source 验证 Factory 注册七个 Editor built-in actions 并在 close 时注销。
+- 扩展 Editor Runtime JVM 测试：验证 session attach ownership、detach 后 Detached terminal state、Runtime close 后 owner/handle 清理和 ownership 拒绝。
+- 本批新增 2 个生产 Kotlin 文件（EditorActionSurfaceHost、AndroidEditorActionRuntimeFactory）、新增 1 个 Android instrumentation 测试文件、修改 2 个生产 Kotlin 文件（EditorActionSessionHandle、EditorActionRuntime）、修改 1 个 JVM 测试文件和 1 个 Gradle 配置文件；Source Map/Roadmap 同步。
+- **集成限制：** 这批补齐的是可消费真实 EditorSession 的 Action Surface 与 Android Runtime 装配入口，不是完整 Editor 页面或 EditorEngine 实现。当前 `:editor-core:editor-core` 仍没有已核验的生产 EditorEngine/EditorSession 实现，Sora 过渡桥接不能代替正式双向事务 Session。必须先由活动 Editor Engine/Session owner 创建 Runtime、attach Session 并挂载 Action Surface；不可将旧 `editor/impl` Runtime 复用为兼容层。旧 Actions 业务调用方迁移与源文件删除仍未完成，Phase 8/9 不验收。
+
+
+## 1.9 Action Overflow Menu surface（PR #632，2026-12-13）
+
+**本批完成：**
+- 新增 `ActionOverflowMenu`：expanded 由宿主控制，默认提供无障碍标注的 More actions 触发器，并支持自定义触发器 slot。
+- 菜单本体复用 `ActionDropdownMenu`，固定使用 `ActionSurface.OVERFLOW_MENU`；支持目标 Surface 约束、动态分页回调、快捷键标签、header/footer、执行后关闭或保持打开。
+- 新增 Compose instrumentation test source，覆盖展开/关闭状态、一次性 dispatch、Surface 过滤和多动作菜单保持打开。
+- 更新 Action Component Catalog 与 Compose README、源码地图。
+
+**未完成边界：**
+- 当前只实现可复用的 Overflow Menu surface，不宣称已完成 Toolbar 自适应溢出算法。主操作/溢出操作拆分必须基于实际测量宽度、优先级、最小触控尺寸和窗口变化，并覆盖重排/RTL/字体缩放测试。
+- Quick Actions、Navigation Tabs/Tab Overflow、Cascading Menu、ActionMenuItem/Checkbox/Radio/Switch/Segmented/Chip 等 Action-aware 控件族，以及其余模板仍需逐项落地。
+- 新增 instrumentation 目前是测试源码；尚未在设备执行。CI 仍需重新验证。
+
+**后续 Phase 7 顺序：**
+1. Toolbar overflow allocation model + responsive toolbar integration。
+2. Action Quick Actions / recent-pinned-frequent action panel。
+3. Action-aware menu item variants（checkbox/radio/switch/destructive/shortcut/submenu）。
+4. Navigation tabs、tab overflow 与 tab context menu。
+5. 完整 Empty/Error/Loading/Permission states、tooltip/progress/badge integration。
+6. 剩余正式视图模板与无障碍/键盘/RTL/fontScale/device UI 回归；本批进一步拆分并复用标准/Checkbox/Radio Menu Item renderer，DropdownMenu 不再维护重复的行级语义实现。
+
+在上述 Action 源码族、模板和测试全部完成前，不开始大规模 Feature Migration；Phase 8/9 保持未验收。
+
+
+## 1.10 Reusable Action Menu Item renderers（PR #632，2026-12-13）
+
+**本批完成：**
+- 新增标准 `ActionMenuItem`、`ActionCheckboxMenuItem`、`ActionRadioMenuItem` 三个可独立复用的 Material3 菜单项 renderer。
+- 菜单行统一处理父分组禁用、禁用原因语义、破坏性动作文字色、标题/副标题、图标、徽标、加载态、快捷键标签。
+- Checkbox 使用真实三态语义（Off/On/Indeterminate）；Radio 使用 RadioButton role 与 selected 语义。选中值只来自 Core ActionState，不在 UI 中维护第二份状态。
+- 重构 `ActionDropdownMenu`，由 presentationKind 选择对应菜单项组件，移除原本内嵌的重复行级 UI 与语义逻辑。
+- 增加 instrumentation source，覆盖 Checkbox/Radio 语义、禁用原因和标准菜单项单次 dispatch；同步组件目录、README 和源码地图。
+
+**边界：**
+- Radio 跨项互斥由 RadioMenu 模板校验，不由行组件自行修改状态。
+- 菜单项不持有 Handler/Dispatcher/生命周期对象，也不直接执行动作。
+- 当前测试只有源码，尚未在设备执行；本批尚无 CI 通过证据。
+- Switch/Segmented/Chip 等 Action-aware 输入控件、Cascading Menu、Quick Actions、Navigation Tabs 和剩余视图模板仍未完成。
+
+本批进一步完善 Phase 7 的菜单控件基础层；不进入 Phase 8 Feature Migration，也不代表 Phase 7 验收。
+
+
+## 12. 持续开发记录：Action Switch / Segmented / Chip controls（2026-12-13）
+
+本批继续在唯一持续分支 `feat/unified-actions-production` / PR #632 完成 Compose Action controls，不推进旧 Actions caller migration。
+
+### 已完成源码
+
+- Core `ActionPresentationKind` 增加 `SWITCH_MENU_ITEM`、`SEGMENTED_ITEM`、`CHIP` 三种明确语义。
+- `ActionSwitchMenuItem` 使用 Material 3 Switch，checked 状态来自 resolved ActionState，父级禁用、loading、disabledReason 和无障碍 toggleable semantics 统一处理；接入 `ActionDropdownMenu`。
+- `ActionSegmentedControl` 使用 Material 3 SingleChoiceSegmentedButtonRow，校验至少两个可见选项、同一非空 ActionGroupId、唯一 ActionId/NodeId、无 indeterminate 且恰好一个 checked visible option；状态由宿主更新。
+- `ActionChip` 使用 Material 3 FilterChip，支持选中、禁用、loading、badge、icon 与 Action surface tokens；明确拒绝 indeterminate state。
+- `ActionToolbar` 将 CHIP 节点委派给 ActionChip，不把 segmented group 拆成独立 toolbar buttons。
+- 更新 ActionComponentCatalog、Compose README，并新增/扩展 Switch、Segmented、Chip 和 Component Catalog instrumentation test sources。
+
+### 设计约束
+
+- 所有控件只消费不可变 resolved Action node；不得在 Composable 内修改 ActionState 或保存业务 Handler。
+- Action dispatch 仍由宿主统一回调至 ActionInvoker/Dispatcher；菜单关闭策略仍由 dropdown host 决定。
+- Segmented 控件必须以一个 ActionGroup 为整体渲染；多选、零选中和跨组混排均拒绝。
+- Chip 使用二态 FilterChip；需要三态时必须采用独立 checkbox control，不得伪装成 FilterChip。
+- 此批只完成三个 Action control 家族，不能标记 Phase 7 完成；Toolbar adaptive overflow、Quick Actions surface、Navigation Tabs/Tab Overflow、剩余 menu templates 与 Gallery 仍是后续工作。
+
+### 验证状态
+
+源码已提交到原 PR #632。当前提交尚未取得 Actions Core Validation 的完整结果；新 instrumentation tests 需先通过 Android Test Kotlin source compilation，再由设备测试验证行为。不得将源码存在或测试源码编译等同于设备运行通过。
+
+
+### Phase 7 continuation: Nested Menu template routing and Compose compile fixes (PR #632, 2026-12-13)
+
+- `ActionMenuTemplateKind.NESTED` routes to the dedicated bounded drill-down `NestedMenu` renderer. Standard/grouped/checkbox/radio/icon-text templates continue to use the generic dropdown renderer; nested menus no longer depend on inline submenu expansion.
+- Expose `maximumDepth` on `ActionMenuTemplate` (range 1–8, default 5), validate it before composition and pass it to NestedMenu. Relevant tree/context/registry revisions reset navigation path state.
+- NestedMenu leaf rows now use shared `ActionMenuItem`, preserving checked-state semantics, destructive presentation, shortcut labels, icon/badge/loading and disabled-reason behavior consistently.
+- Fix Kotlin cross-module smart-cast diagnostics in ActionChip, ActionMenuItem and ActionSegmentedControl by caching nullable API properties into local immutable values. Add the missing Material3 DropdownMenuItem import to ActionDropdownMenu.
+- Extend ActionMenuTemplate instrumentation source to cover the canonical NESTED template route and configured depth; direct NestedMenu boundary tests remain.
+- Validation: prior Actions Core Validation #618 isolated Core JVM task passed but Compose renderer compile failed on the listed errors. Fixes are committed on this same PR #632; a new HEAD workflow is required before marking compile verified. No instrumentation device execution is claimed.
+
+
+### Phase 7 continuation — Adaptive Toolbar overflow allocation（PR #632，2026-12-13）
+
+- 新增纯 Kotlin `ActionToolbarLayoutPlanner`： mandatory primary actions 不会被移除；可溢出 actions 按宿主优先级降序分配，同优先级保留 ActionTree 原始顺序；在分配前预留 overflow trigger 和 inter-item spacing；拒绝重复 NodeId、非法宽度和 Int 宽度累加溢出。
+- 新增 `ActionAdaptiveToolbar`：使用实际父约束宽度和宿主提供的完整 action width footprint，拆分主工具栏与 overflow；仅同时声明 TOOLBAR + OVERFLOW_MENU 的 action 可移动；仅声明 OVERFLOW_MENU 的 action 固定进入 overflow。
+- 过滤后的 presentation snapshot 保留原 tree/context/contextRevision/registryVersion/treeRevision/dynamicGroupRegistryVersion；不创建新的 Action runtime/dispatch 路径。Overflow expanded state、动态组加载、action state 和执行仍由宿主持有。
+- 扩展 `ActionToolbar` 的 itemSpacing 参数，确保规划时的间距与实际渲染一致；更新 Component Catalog、Compose README、Source Map。
+- 新增 planner JVM 逻辑的 instrumentation test source 与 adaptive toolbar Compose integration test source，覆盖优先级、稳定排序、mandatory action、零宽度、重复 NodeId 和 overflow dispatch。
+- 测试尚未在当前 HEAD 编译或设备执行；需要继续覆盖 resize、RTL、fontScale、不同 density 和 mandatory actions 超出可用宽度的滚动场景。该批不代表 Phase 7 验收，Phase 8/9 仍不开始。
+
+
+### Phase 7 continuation — Action feedback renderers and state templates（PR #632，2026-12-13）
+
+- 新增 ActionFeedbackStatus / ActionFeedbackColors；状态与颜色分离，默认提供绿色成功、琥珀警告、Material error、primary 信息/运行、neutral 排队/取消/空闲；允许宿主逐语义覆盖。
+- 新增 ActionStatusIndicator DOT/BADGE/INLINE；ActionMessageCard INLINE/COMPACT/BANNER/CARD；消息 severity 只映射展示色，dismiss/action slot 回调仍由宿主持有。
+- 扩展 ActionProgressIndicator 为 LINEAR/CIRCULAR/RING/DOTS。null 进度是不确定状态，0..1 有限值是确定状态；Circular/Ring 可在中心显示百分比；DOTS 支持简约等待/进度表达并尊重 reducedMotion；可配置 indicator/track 色、尺寸、线宽和 dot count。
+- ActionTheme 新增全局菜单进度样式与可选反馈色板；ActionMenuItem 对 ActionState.loading/progress/progressText 提供统一反馈。LINEAR 在标题/副标题下方呈现，其余样式在 trailing slot 呈现。
+- TaskProgressPanel 统一复用 ActionStatusIndicator/ActionProgressIndicator，开放样式与颜色参数。
+- 新增 ActionMessageTemplate / ActionStatusTemplate；模板只投影状态，不拥有任务启动、取消、重试、持久化或 Action dispatch。
+- 模板目录登记 menu.toolbar.overflow、view.message.notice、view.state.status；总计 36 个模板，13 implemented / 23 planned。Catalog tests 只验证源码/测试证据，不宣称 CI_VERIFIED。
+- 新增/扩展 instrumentation sources 覆盖 determinate/indeterminate、Circular/Ring/Dots、状态语义、消息与状态模板回调、菜单 loading/progress；实际 CI 与设备执行待验证。
+- 官方依据：Android Developers Jetpack Compose Progress 文档定义 determinate/indeterminate 与 linear/circular 两个基础维度；官方 LoadingIndicator 页面中的 morphing LoadingIndicator 标注 Experimental，因此不把该 API 直接作为稳定核心依赖。后续可在独立可选 expressive renderer 中评估。
+- Phase 7 仍未验收；Quick Actions、Navigation Tabs/Tab Overflow、Empty/Error/Permission/Offline 状态模板、Gallery、其余菜单模板与全面无障碍/RTL/fontScale/resize 验证仍待完成。Phase 8/9 不推进。
+
+
+
+
+### Phase 7 continuation — Quick Actions panel and menu template（PR #632，2026-12-13）
+
+- 完成 `ActionQuickActions` 生产组件和 `QuickActionsTemplate` 模板入口；覆盖 pinned / recent / frequent / suggested 四类宿主排名。
+- 分组顺序和组内顺序由宿主提供，组件不持久化访问历史、不维护使用频率、不修改 ActionState。跨分组重复动作只显示一次，优先级为 Pinned → Recent → Frequent → Suggested。
+- 只解析当前 ActionTreeSnapshot 中可见且显式声明 QUICK_ACTIONS surface 的节点；忽略过期 NodeId、隐藏动作和不属于该 surface 的动作；禁用祖先组会禁用所有子动作。
+- 提供可本地化分组标签、空状态 slot、header/footer slots 和每组最大显示量约束；复用 ActionListItem，保持 checked/loading/progress/badge 与无障碍语义一致。
+- 同步 ActionComponentCatalog、ActionTemplateCatalog、instrumentation tests、README 与 Source Map。模板总数仍为 36；实现数更新为 14 implemented / 22 planned。
+- 本批源码和测试已提交，当前 HEAD 的新 CI 尚待执行。目录只标记 TEST_SOURCE_PRESENT，不提前标记 CI_VERIFIED；Phase 7 仍未验收，Phase 8/9 不开始调用方迁移。
+
+
+### Phase 7 continuation — Navigation Tabs and destination overflow（PR #632，2026-12-13）
+
+- 新增 `ActionNavigationTabs`，基于 Material 3 `PrimaryTabRow` / `PrimaryScrollableTabRow` 提供固定与可滚动标签布局；只消费 resolved `NAVIGATION` ActionTree snapshot。
+- 选中项必须且只能有一个，状态来自唯一 checked ActionState，不在 Compose 内保存第二份 selected destination。导航点击只回调原始 ResolvedActionTreeNode.Action；DestinationRegistry、ScreenNavigator、back stack 和恢复仍由宿主负责。
+- 新增受控 Tab Overflow：宿主可设置 1–50 的 `maximumVisibleTabs`；超出项进入 DropdownMenu，当前 selected destination 即使位于截断区也会被保留在 TabRow。溢出项维持原树顺序、badge、enabled 和父级禁用传播。
+- 新增 `NavigationTabsTemplate`，将既有 `menu.navigation.tabs` 从 PLANNED 提升为 IMPLEMENTED / TEST_SOURCE_PRESENT；36 个模板当前为 15 implemented / 21 planned。
+- 新增 Compose instrumentation source 覆盖 fixed/scrollable、Surface/visible 过滤、selected semantics、overflow dispatch、selected tab 保留和 disabled ancestor；更新 Component/Template Catalog、README、Source Map。
+- 当前 PR HEAD 的 Actions Core JVM 与 Compose Android test-source 编译尚未完成验证；测试源码存在不等同于 CI 通过或设备执行。后续继续补充 RTL、fontScale、窗口宽度、键盘焦点/方向键、TalkBack 和快速 snapshot 更新测试。
+- 下一批按计划继续 Empty/Error/Loading/Permission/Offline/ReadOnly 状态模板、Cascading/Context/Multi-action 菜单族与 Tab Context Menu；Phase 8/9 继续冻结，不迁移旧调用方。
+
+
+### Phase 7 continuation — Content-state template family（PR #632，2026-12-13）
+
+- 新增统一 `ActionContentStatePanel`，覆盖 EMPTY、LOADING、ERROR、PERMISSION_REQUIRED、OFFLINE、READ_ONLY 六类状态，支持 INLINE/CARD/OUTLINED_CARD 三种容器样式。
+- 新增六个正式模板入口：`ActionEmptyStateTemplate`、`ActionLoadingStateTemplate`、`ActionErrorStateTemplate`、`ActionPermissionStateTemplate`、`ActionOfflineStateTemplate`、`ActionReadOnlyStateTemplate`。
+- Loading 模板复用共享进度组件，支持不确定进度、百分比、LINEAR/CIRCULAR/RING/DOTS、语义色板和取消意图。错误/离线重试、权限申请、只读访问申请均只回调宿主，不自行执行副作用。
+- 主/次操作按钮要求 label/callback 成对提供；进度只允许用于 LOADING 且约束为有限 0..1。状态标签可由宿主本地化，状态颜色允许覆盖。
+- 将 `view.empty.error` 提升为 IMPLEMENTED；新增 `view.state.permission`、`view.state.offline`、`view.state.read-only`。模板总数 39，当前 19 implemented / 20 planned。
+- 新增 instrumentation source 覆盖六种状态与回调，更新 Component/Template Catalog、README、Source Map 和 Roadmap。当前提交的 CI 尚未完成验证，TEST_SOURCE_PRESENT 不代表 CI_VERIFIED。
+- 下一批继续 Cascading/Nested Menu、Context Menu 和 Multi-action Menu 生产实现，随后补齐 Tooltip/Badge/Gallery 与可访问性测试；旧调用方迁移继续冻结。
+
+
+### Phase 7 continuation — Content-state instrumentation compile correction (PR #632，2026-12-13)
+
+- Actions Core Validation Run #49058222330 的 Core JVM 验证步骤通过；Compose Renderer 与 Android instrumentation Kotlin 编译步骤失败。
+- 唯一已定位的 Kotlin 编译错误为 `ActionContentStateTemplatesTest.kt` 在直接调用 `ActionContentStatePanel` 时遗漏对应组件 import。该错误位于 instrumentation test source，不是 `ActionContentStatePanel.kt` 生产组件源码。
+- 已在同一分支提交 import 修复（commit `442c4651375a0b41753f5d6429492597003feb57`）。必须等待该新 HEAD 的 Actions Core Validation 重跑；在此之前仅记录为“修复已提交、CI 待复验”，不标记 Compose 编译通过。
+- 本次未改变 39 个模板的目录统计（19 implemented / 20 planned），未推进 Phase 8/9，也未迁移旧调用方。
+
+
+### Phase 7 continuation — Floating selection toolbar template（PR #632，2026-12-13）
+
+- 完成既有 `ActionSelectionToolbar` 的正式模板入口 `FloatingSelectionToolbarTemplate`，对齐目录中原有 `menu.selection.floating` 计划项，不新增重复模板 ID。
+- 模板使用 Material 3 elevated Surface 作为浮动容器，支持宿主控制 visible、Alignment、DpOffset、底层内容和图标解析；仅呈现 `SELECTION_TOOLBAR` surface 的 resolved Action。
+- 选区坐标、碰撞避让、焦点、可见时机和选区更新仍由 Editor Host 管理；模板不监听指针、不推断选区几何、不修改 ActionState，点击只回传原始 resolved node。
+- 新增 instrumentation source 覆盖显示/隐藏、selection surface 过滤和 dispatch；更新 Template Catalog 与 catalog test。目录总数 39，20 implemented / 19 planned。
+- 当前仅有测试源码，需由最新 HEAD Actions Core Validation 编译验证；设备 UI、RTL、窗口边缘碰撞和 TalkBack 验证未完成。Phase 7 未验收，Phase 8/9 仍冻结。
+
+
+### Phase 7 continuation — Reusable Action badge / progress / status / submenu rows（PR #632，2026-12-13）
+
+- 新增 `ActionSubmenuItem`，统一 Material 3 子菜单行的打开意图、祖先禁用传播和无障碍语义；`ActionDropdownMenu` 已改为复用该 renderer，避免两套子菜单行行为分叉。
+- 新增 `ActionBadge`：LABEL / COUNT / DOT；COUNT 支持最大显示值（例如 99+），无障碍描述仍保留原始计数；可选共享语义状态色。
+- 新增 `ActionProgressItem`：仅接受 loading 或确定进度状态；支持 LINEAR / DOTS / CIRCULAR / RING。进度快照和取消仍由宿主控制，禁止从 100% 推断任务成功。
+- 新增 `ActionStatusItem`：由 Host 显式提供 ActionFeedbackStatus，支持 DOT / BADGE / INLINE 和只读/可点击状态；不构建第二套执行状态机。
+- 新增 instrumentation tests，覆盖徽标截断/无障碍描述、DOT 描述、进度行 dispatch、状态展示和子菜单祖先禁用/打开意图；组件目录与 README、Source Map 同步。
+- 本批新增 4 个生产组件文件与 1 个 instrumentation test 文件，修改 ActionDropdownMenu、ComponentCatalog、ComponentCatalogTest 及文档。模板目录仍为 39 项（20 implemented / 19 planned），本批不虚增模板数量。
+- 当前状态为 TEST_SOURCE_PRESENT；必须等待最新 HEAD Actions Core Validation 的 Core JVM、Compose Renderer 和 instrumentation source compilation 结果。设备运行、TalkBack、RTL、fontScale 和窄窗口测试仍未完成。
+- Phase 7 继续推进；Phase 8 Feature Migration 与 Phase 9 Legacy Retirement 继续冻结，直到完整 Actions 源码族、模板和验证矩阵完成。
+
+
+### Phase 7 continuation — Multi-action command menu（PR #632，2026-12-13）
+
+- 按用户明确提出的多动作菜单工作流扩展模板规范，新增 canonical `menu.multi.action` / `MultiActionMenu`。
+- 默认 `KEEP_OPEN`，允许连续触发多个独立命令；可显式切换 `DISMISS_AFTER_ACTION`。每次点击仅向宿主回传一个原始 ResolvedActionTreeNode.Action，不把多个 Handler 隐式包装为批处理事务。
+- 复用 ActionDropdownMenu 的 ActionSurface 过滤、Group/Submenu、动态分页、header/footer、快捷键、ActionState 与行级 Renderer，不创建重复菜单引擎。
+- 新增 instrumentation source，覆盖两次独立 dispatch、保持打开、Surface 排除和动作后关闭；扩展模板目录断言并更新 §5.1 规范、README 和 Source Map。
+- 模板目录累计 40 项：21 implemented / 19 planned。组件目录另外登记 ActionSubmenuItem、ActionBadge、ActionProgressItem、ActionStatusItem；它们不是额外模板项。
+- 同批补强 ActionProgressItem 的宿主取消入口：仅 loading 时呈现独立 Cancel Button，避免 loading 父级 clickable 语义吞掉取消按钮；NestedMenu 与普通 DropdownMenu 统一复用 ActionSubmenuItem。
+- 最新代码/测试仍需 Actions Core Validation 完整执行。不得把模板目录 IMPLEMENTED 或测试源码存在解释为 CI_VERIFIED/设备验收。Phase 8/9 继续冻结。
+
+
+### Phase 7 continuation — Command Palette template and Material3 compile correction（PR #632，2026-12-13）
+
+- 修复 Actions Core Validation 暴露的 Material3 API 编译错误：`ActionBadge` 不再引用不存在的 `BadgeDefaults.contentColor`，默认文字色改用与 Badge 默认容器匹配的 `MaterialTheme.colorScheme.onErrorContainer`；显式状态色仍由共享语义色板提供。
+- 将既有 `ActionCommandPalette` 正式封装为 `CommandPaletteTemplate`，纳入 canonical `menu.command.palette` 模板入口。
+- 搜索标签、清除标签、空结果文案由 Host 注入；增加 Header/Footer slots；结果数限制为 1–5,000，默认 200；搜索仍只针对当前不可变 resolved snapshot 中明确支持 COMMAND_PALETTE 的动作。
+- 扩展既有 instrumentation source，通过模板入口验证搜索和本地化搜索标签；Catalog 登记正式 source/test paths。
+- 模板目录累计 41 项：22 implemented / 19 planned。该状态只代表生产入口和测试源码已登记，不代表 CI_VERIFIED 或设备测试通过。
+- 当前 Actions Core Validation 的新 HEAD run 尚未完成；在取得该提交对应的 Core JVM、Compose Renderer 和 Android Test Kotlin 编译结果前，不得宣称本批通过。
+- 当前 Palette renderer 已完成分组标题、键盘方向导航/Enter/Escape、快捷键展示和选中项滚动；RTL/TalkBack/fontScale/窗口尺寸、焦点恢复及设备 UI 验证仍未完成，不将 Command Palette 视为 Phase 7 全面验收。
+- Phase 8/9 继续冻结，不迁移旧 Actions 调用方，不添加兼容 Adapter/Facade。
+
+
+### Phase 7 continuation — Navigation Drawer and Rail templates（PR #632，2026-12-13）
+
+- 既有 Material3 `ActionNavigationDrawer` 和 `ActionNavigationRail` renderer 已存在，但对应的 canonical template entry points 缺失；本轮不重复实现底层容器，直接补齐 `NavigationDrawerTemplate` 与 `NavigationRailTemplate`。
+- Drawer template 暴露 MODAL / DISMISSIBLE / PERMANENT 模式、可选 hoisted DrawerState、gesture policy、header/footer 与内容 slot。响应式模式由 Host 根据 WindowSizeClass 决定；组件不自行猜测窗口断点。
+- Rail template 暴露图标 resolver、alwaysShowLabel、header/footer；选中状态来自 ActionState.checked，祖先 Group/Submenu 禁用状态由既有 renderer 向下传播。
+- 新增 `NavigationSurfaceTemplatesTest` 覆盖 Permanent/Modal Drawer、Host DrawerState、slots、resolved selection、Rail surface/visible 过滤、禁用祖先和 Action dispatch。
+- Template Catalog 将两个既有计划项提升为 IMPLEMENTED / TEST_SOURCE_PRESENT；当前总数 43，24 implemented / 19 planned。Component Catalog 为 NavigationRail 增加对应测试路径。
+- 当前最新 HEAD 的 Actions Core Validation 尚未完成；不得将 TEST_SOURCE_PRESENT 标记为 CI_VERIFIED。RTL、TalkBack、fontScale、窗口宽度、键盘导航和实际设备动画/手势仍待验收。Phase 8/9 继续冻结。
+
+
+### Phase 7 continuation — Action panel template（PR #632，2026-12-13）
+
+- 按 §5.2 的 `view.action.panel` 计划项新增生产 `ActionPanel` renderer 和 `ActionPanelTemplate` canonical 入口。
+- 面板采用 Material 3 Surface；提供语义标题/副标题、可选 header slot、resolved Action toolbar、body/footer slots，以及 host-controlled expand/collapse/close。折叠状态保留 header 与 toolbar，但不组合 body/footer。
+- Action toolbar 只接受不可变 resolved snapshot，并过滤 `ActionSurface.TOOLBAR`；dispatch 返回原始 resolved Action node，不在组件内执行 Handler 或修改 ActionState。snapshot 与 onAction 必须成对提供。
+- 支持 MaterialTheme 默认颜色/shape/elevation，以及局部 container/content color、shape、tonal elevation、body padding 覆盖。展开状态、文案本地化、导航和任务生命周期由 Host 管理。
+- 新增 instrumentation source 覆盖完整面板结构、Action dispatch、关闭回调、折叠内容移除和非 TOOLBAR action 过滤；同步 Component/Template Catalog、README、Material3 规范和 Source Map。
+- 模板目录累计 44 项：25 implemented / 19 planned。IMPLEMENTED / TEST_SOURCE_PRESENT 仅代表生产源码与测试源码登记；当前 HEAD CI 待验证，不标记 CI_VERIFIED。
+- Phase 7 继续推进；其余 view/settings/inspector/filter/search/selection/form/tool-window/picker/split/recent 模板尚未完成。Phase 8/9 继续冻结，不迁移旧调用方。
+
+
+### Phase 7 continuation — Settings Category / Detail templates（PR #632，2026-12-13）
+
+- 将标准模板计划项 `view.settings.category` 与 `view.settings.detail` 落地为生产 Material 3 renderer + canonical template wrappers。
+- Category renderer 支持 host-owned selected category，TWO_PANE 类别导航列表、SINGLE_PANE FilterChip selector、supporting text/badge/disabled state、keyed LazyColumn 设置列表、状态/validation 文案和 host control slots。窗口断点与类别持久化不由 renderer 决定。
+- Detail renderer 支持 stable-key virtualized sections、semantic headings、supporting/status/validation copy、empty state、header/footer；设置值和具体 Switch/Checkbox/Slider/TextField/selectors 均通过宿主提供 control slot，renderer 不建立 preferences store，不执行持久化或 mutation。
+- 公共参数边界检查空白 ID/label、重复 category/section/entry IDs、selected ID 不存在或指向 disabled category；交互只向 Host 发出显式类别或行 intent。
+- 新增 SettingsTemplatesTest instrumentation source，覆盖双栏/单栏类别切换、禁用类别阻断、分组detail/control slot、validation 与 empty/footer。Component/Template Catalog、catalog tests、README、Material3 spec、Source Map 同步。
+- 模板目录累计 46 项：27 implemented /19 planned。当前只登记 production source/test paths；CI/设备测试仍须独立验证，不标记 CI_VERIFIED。
+- Phase 7 继续推进。Form、Destructive Confirmation、Tool Window、Side Inspector、Bottom Sheet Actions、Dialog Picker、Split Pane、Recent Items 等计划项仍未全部完成；Phase 8/9 继续冻结。
+
+
+### Phase 7 follow-up — Properties Inspector
+
+- Implemented canonical `view.inspector.properties` on the existing PR #632 branch: grouped, stable-keyed virtualized Material 3 property projection with host-owned formatted values, validation/status feedback, optional editor slots and header/footer/empty states.
+- Property mutation, persistence, schema conversion and localization remain host responsibilities. Read-only rows reject activation; editor slots are passed an explicit effective-enabled policy.
+- Added instrumentation source and catalog/source-map/spec synchronization. Template catalog promotion is `TEST_SOURCE_PRESENT`, not CI/device verified.
+- Phase 7 remains open; no Feature migration or Legacy Retirement was started.
+
+
+### Component catalog synchronization — Properties Inspector
+
+- Promoted the reusable renderer as `action.properties-inspector` in the canonical Action Component Catalog, with exact production/test paths and supported Material3 dependency IDs.
+- Added catalog contract assertions. Catalog status remains `TEST_SOURCE_PRESENT`; CI and device execution results are pending.
+
+
+### Phase 7 follow-up — Filter Panel
+
+- Implemented canonical `view.filter.panel` and reusable `action.filter-panel` with a controlled query field, stable-ID facet chips, optional advanced filters, result-count text and explicit Apply/Reset intents.
+- Host owns criteria, draft/commit semantics, debounce, persistence and result computation; disabled facets do not emit callbacks.
+- Added instrumentation source and catalog/source-map/spec/README synchronization. Catalog status is `TEST_SOURCE_PRESENT`; CI and device execution remain pending.
+
+### Phase 7 continuation — Search Results template (PR #632 follow-up, 2026-12-13)
+
+- Implemented `ActionSearchResults` and canonical `SearchResultsTemplate` for the existing `view.search.results` roadmap entry.
+- Added immutable result/group projection types with nonblank-field validation, unique group IDs and globally unique result IDs. Results use stable lazy keys and a bounded visible-item limit (1–5,000; default 500).
+- Added explicit initial, empty, searching, error and populated states. Active search requires a host cancellation callback; error text may be shown without retry; the retry affordance appears only when a host callback is supplied; pagination requires a host callback and loading-more disables duplicate requests.
+- Query text and revision are host-controlled. The renderer does not execute queries, debounce, reject stale responses, own cancellation jobs, rank results or persist history. A revision change resets the lazy result viewport.
+- Reused shared LINEAR / CIRCULAR / RING / DOTS progress presentation. Disabled results expose no click action; enabled selection is returned to the host as an intent.
+- Added instrumentation source for grouped rendering, enabled/disabled result behavior, query clearing, cancellation, error/retry and pagination state. Updated Action Component/Template Catalogs, catalog assertions, Compose README, Material3 specification and Source Map.
+- Template catalog accounting is now 47 total: 30 implemented / 17 planned. This promotion is TEST_SOURCE_PRESENT only; CI compilation and device execution are pending.
+- No legacy consumer migration, compatibility adapter/facade or Legacy Retirement was performed. Phase 8/9 remain frozen until all planned Actions source families and verification matrices are complete.
+
+**Current validation boundary:** the latest branch head must complete Actions Core Validation (Core JVM, Compose Android library and instrumentation Kotlin compilation) before this batch is considered compile-verified. Device instrumentation, TalkBack, RTL, fontScale, adaptive-window and physical keyboard/mouse checks remain separate acceptance requirements.
+
+
+### Phase 7 continuation — Selection Manager template (PR #632 continuation, 2026-12-13)
+
+- Implemented the planned canonical `view.selection.manager` entry as `ActionSelectionManager` plus `SelectionManagerTemplate`.
+- The renderer accepts immutable grouped item projections and a host-published selected-ID set. It provides individual selection, select-visible, invert-visible and clear-all intents; a configurable maximum selection count; selected-count text; header/footer; and an optional `selectionActions` slot for host-rendered batch Actions.
+- Bulk select/invert are projection-scoped and preserve selected IDs outside the currently displayed projection. Clear-all intentionally clears the entire selected-ID set. Disabled and non-selectable items remain visible but cannot emit selection changes. Group/item IDs are validated and lazy keys are stable.
+- Added instrumentation source for grouped rendering, item selection, select-visible and invert-visible with hidden-ID preservation, disabled/non-selectable items, max-selection behavior and clear-all. Component and template catalogs plus their tests now register the exact source/test paths.
+- Catalog accounting is now 47 templates: 31 implemented / 16 planned. The catalog state is TEST_SOURCE_PRESENT only; exact-head Actions Core Validation and device execution remain required.
+- The host owns selection state, batch command execution, partial-failure semantics, confirmation and task lifetime. The renderer never runs a handler or constructs a batch transaction.
+- No legacy consumer migration, compatibility adapter/facade or Legacy Retirement was performed. Phase 8/9 remain frozen.
+
+
+### Phase 7 continuation — Command Details template (PR #632, 2026-12-13)
+
+- Implemented the existing canonical `view.command.details` roadmap entry through `ActionCommandDetails` and `CommandDetailsTemplate`.
+- Added immutable command detail item/section projections with defensive list ownership, section-local and cross-section identity validation, stable lazy keys and bounded virtualized detail rendering.
+- Sensitive values are redacted by default. Revealing them requires an explicit host-controlled parameter; the renderer does not infer authorization or reveal state.
+- Added `ActionCommandExecutionPresentation`: explicit host-published status, optional finite 0..1 progress, localized progress/status copy and run/cancel capabilities. Determinate progress is accepted only for RUNNING; QUEUED/RUNNING cannot advertise run capability; cancellation can be advertised only for QUEUED/RUNNING.
+- Run is disabled by default. Run/Cancel controls require corresponding callbacks and are enabled only when the host capability is true. RUNNING reuses the shared LINEAR/CIRCULAR/RING/DOTS indicator and semantic feedback colors. Completion is determined only by explicit status, never by 100%.
+- Parameter resolution, validation, Action dispatch, task ownership, cancellation policy, state publication and persistence remain host-owned. The dedicated parametersContent(enabled) slot accepts host-owned typed controls and receives an enabled policy that defaults to disabled while queued/running; emptyContent/loadingContent/errorContent provide state-specific overrides. Header/details/footer slots are presentation-only.
+- Added instrumentation source for grouped rendering, slots, run/cancel intent boundaries, progress, status, redaction, invalid state combinations and duplicate identities. Registered the component/template in canonical catalogs and synchronized catalog tests, README, Material3 specification and source map.
+- Catalog now contains 47 templates: 32 implemented / 15 planned. Status remains TEST_SOURCE_PRESENT until exact-head CI completes; no device/accessibility/visual pass is claimed.
+- No legacy caller migration, compatibility adapter/facade or legacy source deletion. Phase 8/9 remain frozen.
+
+### Phase 7 continuation — Standard Form template (PR #632, 2026-12-13)
+
+- Implemented the existing canonical view.form.standard plan item with production ActionForm and StandardForm.
+- Added immutable section/field projections with defensive section-field list ownership, section-local and form-global stable-ID validation, stable lazy keys, required/supporting/validation presentation and host-provided typed Material 3 input slots.
+- Submit is emitted only through the host callback and is gated by host-published validity, global enabled state and active submission state. Secondary action and active-submission cancellation are distinct intents; cancellation is exposed only while submitting and only when the host supplies a callback.
+- Active submission reuses the shared LINEAR/CIRCULAR/RING/DOTS progress renderer and semantic RUNNING color. Determinate progress is finite 0..1 and valid only while submitting; 100% never infers success.
+- Added instrumentation source for grouped fields, validation, submit/cancel, disabled/invalid policy, active RING progress and empty/error presentation. Promoted the existing catalog entry and registered the reusable component; synchronized README, Material3 specification and source map.
+- Catalog remains 47 templates total and advances to 33 implemented / 14 planned. Status is TEST_SOURCE_PRESENT only; exact-head CI and device/accessibility/visual verification are still required.
+- Host retains field values, validation computation, IME/focus policy, submission jobs, cancellation implementation, persistence and result publication. No legacy caller migration, compatibility adapter/facade or source deletion; Phase 8/9 remain frozen.
+
+### Phase 7 continuation — Destructive Confirmation (PR #632, 2026-12-13)
+
+- Implemented the existing `view.confirmation.destructive` roadmap entry with a dedicated Material 3 component and canonical template wrapper.
+- Cancel receives initial focus to establish a safe default. The optional exact-phrase challenge compares the host-controlled input exactly and disables confirmation until it matches. Confirm also requires host enablement and a non-busy state.
+- Busy state disables both action buttons and suppresses Back/outside dismissal; progress/busy copy, failure copy, risk summary, details and footer are host-published. The renderer does not execute or own destructive work.
+- Added instrumentation source for safe focus, confirm/dismiss intent isolation, phrase mismatch/match, busy lockout, error/details/footer and hidden state. Promoted the existing template ID and registered the dedicated component.
+- Catalog remains 47 templates total and advances to 34 implemented / 13 planned. TEST_SOURCE_PRESENT only; exact-head CI and device/accessibility/visual verification remain outstanding.
+- Host must revalidate target and authorization at dispatch time, own idempotency and operation lifecycle, and publish terminal state. No legacy caller migration, compatibility adapter or old source deletion; Phase 8/9 remain frozen.
+
+## 12. Phase 7 source-inventory completion — PR #632 continuation (2026-12-14)
+
+Completed the six remaining entries already defined in the canonical Action Template Catalog:
+
+- `view.tool.window`: dockable tool-window surface with host-controlled expansion/pinning/close and optional resolved Action toolbar.
+- `view.side.inspector`: side-inspector shell using the same pane contract without duplicating workspace state.
+- `view.bottom.sheet.actions`: Action-aware Material3 modal sheet reusing the existing bottom-sheet host.
+- `view.dialog.picker`: controlled searchable single/multiple picker with disabled-item and maximum-selection enforcement.
+- `view.split.pane`: horizontal/vertical two-pane layout with bounded controlled divider ratio and accessibility range/state semantics.
+- `view.recent.items`: stable-keyed recent/pinned item projection with open/pin/remove/clear intents and host-supplied time labels.
+
+Added six renderer files, six canonical template entry points, one instrumentation suite, six component-catalog entries and six template-catalog source/test registrations. Updated catalog assertions from the previous partial inventory to **40 templates total, 40 implemented, 0 planned**. The source map and Material3 specification now identify the exact ownership boundaries and paths.
+
+This is **source-inventory completion only**, not Phase 7 acceptance. The exact current branch head must pass Actions Core Validation (Core JVM tests, Compose Android compilation and instrumentation-source compilation). Device instrumentation, TalkBack, RTL, fontScale, keyboard/mouse, window-size/adaptive layout, animation interruption and performance evidence remain separate acceptance gates. Do not promote catalog validation to CI_VERIFIED without exact-head workflow evidence.
+
+No legacy caller migration, compatibility adapter, old ActionItem/ActionData wrapper, old source deletion or Phase 8/9 work was performed. Continue all Actions implementation and hardening on the existing `feat/unified-actions-production` branch and PR #632.
+
+
+## Continued production increment — accessible feedback glyph (2026-12-14)
+
+- Added `ActionFeedbackGlyph` as a Canvas-based, font-independent feedback symbol for the existing nine semantic feedback states. It supports SYMBOL/FILLED/OUTLINED treatments, palette-driven status color and an explicit color override, plus accessible content/state descriptions.
+- Added Compose instrumentation source covering accessible status semantics, custom color/palette acceptance and status-state coverage. Registered the component in `ActionComponentCatalog` and synchronized the source map.
+- The glyph is presentation-only. It does not derive terminal success from progress=100%, mutate ActionState, create tasks or replace ActionResult/ActionTask status. Existing status indicator, message-card and progress APIs remain canonical for their respective use cases.
+- Current commit: `03dc9dbc37266cfda5df5b560fa7a458e5d84d62`. Exact-head Actions Core Validation has not yet been checked for this increment; no compilation, test, device or accessibility pass is claimed. Phase 7 acceptance and Phase 8/9 remain open. All continuation remains on `feat/unified-actions-production` / PR #632.
+
+
+## Continued production increment — feedback menus and state surfaces (2026-12-14)
+
+- Reworked `ActionMessageCard` to expose severity semantics, consistent severity-aware container/border treatments and the existing INLINE/COMPACT/BANNER/CARD variants. Dismissal and follow-up actions remain explicit host intents.
+- Expanded `ActionStatusTemplate` with five surface treatments, all nine feedback statuses, LINEAR/CIRCULAR/RING/DOTS progress presentations, determinate and indeterminate progress, optional percentage/label, details content, details intent and cancellation intent.
+- Added `ActionFeedbackMenuItem` to render STANDARD, STATUS and PROGRESS action rows. STATUS requires an explicit host-published status. PROGRESS requires loading or determinate progress in the immutable ActionState. No lifecycle is inferred from the visual percentage.
+- Expanded the feedback-template instrumentation source and added dedicated menu-row tests. Updated ActionComponentCatalog and the source map.
+- Latest source-map update commit: `5c2aabb196a3f8d4689578d8eaa89bf912910475`. Exact-head CI and instrumentation have not been verified. This is not a Phase 7 acceptance claim.
+- Keep status independent from progress: progress=1.0 is not terminal success. The execution owner must publish SUCCESS/ERROR/CANCELLED explicitly. Message auto-dismiss, retry, cancel, navigation and persistence remain host-owned.
+- Continue on `feat/unified-actions-production` / PR #632. No old Action API adapters, caller migration or legacy source deletion has been started; Phase 8/9 remain deferred until the complete Actions renderer/template inventory is implemented and validated.
+
+- Added `ActionComponentCatalogTest` to verify unique catalog registration and exact production/test paths for the feedback glyph and feedback-aware menu row. Source inventory and catalog tests are updated; the latest exact-head CI result is still pending.
+
+## Follow-up batch — Task queue menu and aggregate progress (PR #632)
+
+- Fixed the confirmed Actions Compose compile error in `ActionFeedbackGlyph.kt`: Canvas circle outlines now pass the `Stroke` through the named `style` parameter rather than the positional radius parameter.
+- Added a pure Kotlin `ActionTaskAggregate` projection with count consistency, unique task identity, weighted work-completion progress, terminal-work accounting, rounded percentage and indeterminate propagation when any running task has not published progress. Failed/partial/cancelled outcomes remain independent from the aggregate completion fraction.
+- Added the Material3 `ActionTaskQueueMenu` and canonical `TaskQueueMenuTemplate`. The menu supports aggregate progress in LINEAR/CIRCULAR/RING/DOTS styles, per-task status/progress, bounded task rows, explicit open/cancel/clear intents, host-provided labels and feedback palette overrides.
+- Added JVM aggregate tests, Compose instrumentation source for determinate/indeterminate progress and host intent boundaries, and Component/Template Catalog assertions. The canonical template catalog at that batch contained **41 templates / 41 implemented / 0 planned**; source/test registration is not CI_VERIFIED.
+- Updated the Compose README and source map. No feature migration, compatibility facade or legacy source retirement was performed.
+
+### Validation status
+
+- The previous exact-head Actions Core Validation run on `e7f21ef6b1514a65e04e24309e0a1b9a10f929b7` passed isolated Core JVM verification but failed Compose compilation in `ActionFeedbackGlyph.kt`; the above fix is committed afterward.
+- The same run's Editor Renderer job failed on unrelated existing editor-presentation unresolved references and dependency/model integration errors. Editor Runtime verification was blocked by Maven Central HTTP 429. These failures are not Actions source passes.
+- This batch has not yet been validated by a completed workflow against its final HEAD. No Compose compilation, instrumentation device execution, accessibility or visual QA pass is claimed.
+
+
+## 13. Material 3 常用控件组合范围（修订）
+
+此前的 Android Widget Catalog / Widget Designer / Processor 扩展轨道已取消，不再作为 Unified Actions 的并行实施阶段。旧版 W0–W7 工作包、Widget Core/Renderer/Property Inspector 全量建设计划及自动生成目录方案均已废止。
+
+当前只维护常见 Material 3 控件组合和用途明确的 Actions 模板：
+
+1. Dropdown：标准、分组、复选、单选、嵌套菜单。
+2. Context Menu 与 Selection Toolbar。
+3. Toolbar/Overflow、NavigationBar、NavigationRail、NavigationDrawer。
+4. ModalBottomSheet、Dialog、Confirmation Dialog、Picker。
+5. Command Palette 与 Search Results。
+6. Settings、Filter、Properties Inspector、Tool Window、Side Inspector。
+7. Snackbar、Banner、Inline Notice、Badge、Progress、Task Aggregate Summary。
+
+**注册规则：** 普通 Kotlin API 显式声明 Action/Provider/Template；Registry 仅接受显式注册；Catalog 为静态维护的文档与测试索引。禁止运行时反射/classpath 扫描、自定义注解批量发现、KSP Processor、自动生成 Provider Registry，以及从项目数据动态加载任意类。
+
+**不纳入当前范围：** `:core:widgets:*`、`:editor-core:widget-designer`、全量 Android/AndroidX/Material/第三方控件目录、通用 WidgetPropertySchema/WidgetLayoutSchema 编辑平台、Radial/Pie Menu、Expandable FAB 和批量第三方适配。具体业务确有需要时，由业务模块显式依赖并接入，不建立全局发现机制。
+
+详细边界见 [Material 3 常用控件组合与 Action 表现边界](./ANDROID_WIDGET_EXTENSION_AND_ACTION_SURFACES.md)。本修订不改变 Actions Core、Registry、Execution、Tree 与现有 Compose Renderer 的既有契约。
+
+## Follow-up batch — Reusable aggregate task feedback surface (PR #632)
+
+- Added `ActionTaskAggregateSummary` as the shared aggregate presentation primitive. It supports five container treatments (INLINE/COMPACT/BANNER/CARD/OUTLINED_CARD), all four progress renderers (LINEAR/CIRCULAR/RING/DOTS), caller-provided feedback colors and labels, status breakdowns, and accessible aggregate semantics.
+- Added the canonical `TaskAggregateSummaryTemplate` / `view.task.aggregate-summary` catalog entry. The template consumes immutable `ActionTaskAggregate` data and does not own task subscriptions or execution lifecycle.
+- Integrated the summary into `TaskProgressPanel` and refactored `ActionTaskQueueMenu` to reuse the same component, removing divergent aggregate-header rendering.
+- The TaskProgressPanel aggregate is scoped by owner ID, but is intentionally independent of the `includeTerminal` card-visibility filter. A hidden terminal task still contributes to total work and outcome counts.
+- Added component/template instrumentation sources and extended TaskProgressPanel, TaskQueueMenu and both catalog tests. The canonical template catalog count is now 42 based on the live source registration and test assertion.
+- No task owner lifecycle, cancel/clear intent, legacy Action API migration or legacy source deletion was introduced.
+
+### Validation status
+
+The latest source batch has not yet completed exact-head CI. Do not mark Compose renderer acceptance based on source presence or instrumentation compilation alone. Device instrumentation, RTL, large font scale, TalkBack, reduced-motion and adaptive-window checks remain required.
+
+
+## 架构范围修订 — Material 3 常用控件组合（2026-12-14）
+
+根据产品范围收敛，取消此前宽泛 Android Widget Catalog / Widget Designer 方向，Actions 以常用 Material 3 控件组合和明确用途的模板为交付范围。
+
+- **禁止自动发现路线**：不实现运行时反射/classpath/包扫描，不实现自定义注解批量扫描，不引入 KSP Processor、自动生成 Provider Registry 或 Gradle 自动合并控件元数据。
+- **显式注册**：Action、Provider、ActionTree、Composable renderer 和模板均由普通 Kotlin API 明确声明；Registry 只接受显式注册。Catalog 是静态元数据索引，用测试校验注册项与源码/测试路径。
+- **组件范围**：优先完成 Dropdown（标准/分组/复选/单选/嵌套）、Context Menu、Selection Toolbar、Toolbar/Overflow、NavigationBar/Rail/Drawer、BottomSheet、Dialog/Picker、Command Palette、Settings/Filter/Properties、Snackbar/Banner/Inline Notice、Badge/Progress/Task Feedback。
+- **取消规划**：`:core:widgets:*`、`:editor-core:widget-designer`、全量 Android/AndroidX/Material/第三方控件 Catalog、WidgetPropertySchema/WidgetLayoutSchema 通用编辑器、KSP/Processor、Radial/Pie Menu、Expandable FAB 均不属于当前实施计划；不得据此创建模块或引入依赖。
+- **扩展边界**：确有业务需求的第三方 View/Compose 控件由对应业务模块直接依赖，通过类型明确的参数、slot 或显式 adapter 接入；不做全局扫描和任意类实例化。
+- **验收方向**：以实际页面复用、Action 状态语义、稳定交互、无障碍、键盘/鼠标/触控、RTL/fontScale 和窗口适配为准，不以控件覆盖数量或自动发现率为指标。
+
+该修订不改变现有 Actions Core/Registry/Execution/Tree 契约，也不影响已实现的 Material 3 组件；只取消超出当前产品目标的通用 Widget 自动发现与编辑平台规划。
+
+
+## Phase 7 continuation — Notification Center and message collection (PR #632, 2026-12-14)
+
+### Production implementation
+
+- Add `ActionNotificationEntry`, a UI projection with a stable host ID, immutable `ActionMessage`, optional title and host-published unread flag. The Core `ActionMessage` model is unchanged.
+- Add `ActionNotificationCenter` with STACKED/CARD, COMPACT, BANNER and INLINE message treatments; host order is preserved, unread count is derived only from the supplied snapshot, and a max-height LazyColumn (finite 1–4096 dp, default 480 dp) with stable notification IDs virtualizes expanded history.
+- Add bounded collapsed presentation (`maxVisibleItems` 1–100), mandatory host-controlled Show More / Show Less behavior when overflow exists, ID-based dismiss intents and a per-entry Composable action slot.
+- Add canonical `NotificationCenterTemplate` / `view.message.center` and explicit component/template Catalog registration.
+- Add component/template instrumentation sources for ordering, unread semantics, expansion, dismissal, action slots, custom feedback palette and empty state.
+- Correct the existing template catalog test accounting: the prior 42 registered entries were all IMPLEMENTED, but one assertion still expected 41. The new canonical count is 43 total / 43 implemented / 0 planned.
+
+### Ownership and safety boundaries
+
+- Notification ordering, deduplication, read/unread mutation, persistence, retention, timeout, navigation and Action execution remain host-owned.
+- Dismissal emits the stable entry ID and does not mutate or remove the notification inside the renderer.
+- The host must publish unique IDs and provide an expansion callback whenever the collection exceeds the visible limit.
+- Severity presentation reuses the shared feedback palette. A notification's severity is not a substitute for authoritative task or Action execution state.
+
+### Validation status
+
+The implementation and instrumentation source files are registered on the existing `feat/unified-actions-production` branch / PR #632. Exact-head Actions Core Validation has not yet been observed for this batch; Compose compilation and instrumentation-source compilation are not claimed. Device execution, RTL, fontScale, TalkBack and adaptive-window validation remain outstanding. Phase 7 remains open; Phase 8 Feature Migration and Phase 9 Legacy Retirement remain frozen.
+
+
+## Actions Core Validation follow-up — Compose compile corrections
+
+- The exact-head run for `b72dfb21f460952657ada3a66f0728d3d74de21a` passed isolated Core JVM verification but failed Compose Kotlin compilation on two actionable source issues: Canvas `drawArc` overload argument mismatch in `ActionFeedbackGlyph.kt` and unresolved `ActionTaskAggregate` in `ActionTaskQueueMenu.kt` due to a missing import.
+- This increment fixes both issues and strengthens the existing instrumentation source assertions for status semantics and failure-vs-work-completion distinction.
+- Re-trigger and inspect Actions Core Validation against the updated exact branch head. Do not claim the fix passes until that run completes. Phase 7 remains open; migration and legacy retirement remain deferred.
+
+
+## Exact-head Actions Core Validation follow-up — Kotlin test source syntax
+
+- Run `49156358833` on head `9a454ce85138315110a0a8a512bb6112c1986c6c`: isolated Actions Core JVM verification succeeded; Compose renderer + instrumentation Kotlin compilation failed at `ActionFeedbackMenuItemTest.kt:52` because one test body contained literal `\\n` escape sequences instead of line breaks.
+- Rewrote that test as ordinary formatted Kotlin while preserving its semantics assertion for host-published ERROR state (`Failed`) and action title.
+- This source correction is committed on the same PR branch. A new exact-head workflow result is required; this record does not claim compilation/test success. Phase 7 remains unaccepted; migration and legacy retirement remain frozen.
+
+
+## Follow-up — Interaction design system and semantic haptics (PR #632)
+
+### Design contract
+- Added `INTERACTION_DESIGN_SYSTEM.md` as the normative UX/UI contract for Material 3 state layers, typography, touch targets, semantic haptics, motion, accessibility, gestures, and acceptance criteria.
+- Added Compose-only `ActionHapticPolicy` / `ActionHapticEvent` / `ActionHapticFeedback` and `ActionHapticProvider` / `LocalActionHapticPolicy` for screen-scoped settings; frequent slider ticks are throttled by a configurable 40ms default interval; terminal Success/Failure/PartialSuccess results map to Confirm/Reject while Cancelled/Deferred/navigation/input requests remain silent. Core JVM remains free of Android and Compose dependencies.
+- Default policy keeps ordinary keyboard activation feedback opt-in and enables semantic selection, toggle, gesture and outcome categories. Host must dispatch Confirm/Reject from one authoritative ActionResult observer; renderer click callbacks must not guess asynchronous outcomes.
+- Added instrumentation source for policy-disabled silence and platform haptic mapping.
+- Enforced a 48dp minimum touch target for ActionButton, ActionIconButton, ActionListItem and ActionChip. Added shared ActionMotionTokens and a restrained 0.98 pressed scale on ActionButton/IconButton using the same InteractionSource as Material ripple; layout/hit-test bounds remain unchanged.
+
+### Scope and validation
+- This is the first implementation slice, not completion of all component haptics, visual states, motion, or Phase 7.
+- Native Material/Foundation toggle feedback must be checked before adding custom feedback to avoid duplicate vibration.
+- Exact-head Actions Core Validation and Android instrumentation compilation/execution are required. No CI pass or device verification is claimed until those results exist.
+- Phase 7 remains open; Phase 8 feature migration and Phase 9 legacy retirement remain unchanged and frozen until their existing gates are met.
+
+
+## 8. 当前工作批次新增的设计地图与计划（2026-12-14）
+
+本节补充 Phase 5/7/8/9/10 的实施文档索引，不改变任何阶段验收状态：
+
+- [交互升级源码地图](./INTERACTION_DESIGN_UPGRADE_SOURCE_MAP.md)：对现有 Compose 控件、模板、Theme、Haptic/Motion、Host 与输入处理源码建立升级责任地图。
+- [Phase 5/7/8/9/10 全面开发计划](./PHASE_5_7_10_DEVELOPMENT_PLAN.md)：明确 Host 迁移、Renderer 完善、业务 Provider 迁移、Legacy 退休与 Hardening 的实施范围、场景、顺序和门槛。
+- [Phase 5/7/8/9/10 源码地图](./PHASE_5_7_10_SOURCE_MAP.md)：区分现有源码、计划新增源码、待确认迁移源码和计划删除源码。
+
+本批次仅完成设计地图与开发计划文档，不代表 Phase 5/7/8/9/10 已实现或验收。测试源码地图与测试源码开发按当前工作约束延后，待开发计划和源码地图全部完成后另行规划。Phase 8/9 的实际迁移与退休工作不得因文档建立而提前标记完成。
+
+
+## 2026-12-15 — Phase 5/7/8/9/10 地图与当前分支 CI 根因同步
+
+本记录针对持续开发分支 `feat/unified-actions-production` / PR #632。阶段状态不因本记录而提升。
+
+### 交互与阶段文档入口
+
+- [交互升级源码地图](./INTERACTION_DESIGN_UPGRADE_SOURCE_MAP.md)
+- [Phase 5/7/8/9/10 全面开发计划](./PHASE_5_7_10_DEVELOPMENT_PLAN.md)
+- [Phase 5/7/8/9/10 源码文件地图](./PHASE_5_7_10_SOURCE_MAP.md)
+
+### 精确 HEAD CI 记录（head `15ea54891c8b7aa03f430189d5f7e81113bdf56b`）
+
+- Actions Core Validation #49187926838：Core JVM verification 与 Compose renderer + instrumentation source Kotlin compilation 成功；Editor Runtime Actions gateway 的 `:editor-core:editor-runtime:compileDebugKotlin` 失败。错误集中在 `EditorActionContextFactory.kt` 的 `ConcurrentModificationException` 未解析，以及 `EditorEventBus.kt` / `EditorEventHub.kt` 对 Event API 的泛型和成员调用不匹配。不得把前两个成功步骤描述为整条工作流成功。
+- Editor Renderer Validation #49187926830：`:editor-core:editor-presentation:compileDebugKotlin` 失败，包含 TextOverflow 未解析、TextLayoutEngine 重复参数、EditorDrawFrame.errorStripe API 不匹配、Compose Foundation/Canvas/FontMetrics 依赖或 API 缺口。这是 Editor Renderer 源码/依赖失败，不应通过排除模块伪装为通过。
+- Editor Core and Flow Event Validation #49187926842：`:editor-core:editor-api:debugUnitTestRuntimeClasspath` 无法解析 Gson 动态版本区间 `[2.9.1,3.0)`；需确认仓库/镜像可用性和依赖约束，区分网络/metadata 问题与版本冲突。
+- Build Android APK #49187926934：APK Compile 在 `:editor-core:sora-editor:compileDebugKotlin` 失败，`androidx.collection` / `IntSet` / `MutableIntList` 未解析且 Sora resource `R` 未生成或包引用不一致。测试工作流同样在 Sora 编译失败，Instrumentation step skipped。PuppyGit native build 成功；不能将失败归因于 NDK/CMake。
+
+### Actions 专项允许的构建修复边界
+
+1. 优先修复 Actions Core Validation 中 Editor Runtime 编译错误，因为该任务是当前 Actions workflow 的明确依赖。
+2. 修复必须使用当前 Event/EventHub API；先读取 `event` 模块实际 public API 和 editor-runtime 当前实现，不得凭猜测添加 extension/shim 或复制第二个 EventBus。
+3. 不通过跳过 `:editor-core:editor-runtime`、删除验证任务、忽略错误或缩小到 Core/Compose 来宣称成功。
+4. Editor Renderer、Sora 和 Gson 依赖问题分别归属其模块；只有在本批范围内且能按真实 owner 修复时处理，不要把无关错误混进 Actions 功能实现。
+5. 该工作流的 `compileDebugAndroidTestKotlin` 只编译测试源码，不执行设备 instrumentation。设备验收仍需独立证据。
+
+本记录只记录失败根因，不表示已修复。
+
+
+## 2026-12-15 — Actions Core Validation Editor Runtime source correction
+
+For PR #632 head `15ea54891c8b7aa03f430189d5f7e81113bdf56b`, Actions Core Validation #49187926838 showed:
+- `:core:actions:core` JVM verification succeeded.
+- `:core:actions:compose` production assembly and instrumentation test-source Kotlin compilation succeeded.
+- `:editor-core:editor-runtime:compileDebugKotlin` failed due to the Java exception import and stale Flow Event subscription API usage in Editor Runtime.
+
+The source correction now aligns Editor Runtime with Flow Event Core's actual generic `SubscriptionOptions<T>` and `EventSubscriber.subscribeIn` contract. The follow-up workflow must verify the new exact head. Do not mark Phase 8 or the Actions workflow complete until it succeeds. The separate Editor Renderer, Flow Event dependency-resolution, Sora/APK failures remain separate module issues and are not hidden by this correction.
+
+
+## 2026-12-15 — Phase 7 first interaction-upgrade production slice
+
+The first production slice applies the interaction map to five existing renderer files:
+- `ActionListItem` separates primary and trailing hit regions, enforces a 48dp trailing target, treats progress as busy, and maps checkbox/radio/switch semantics only to matching presentation kinds.
+- `ActionToolbar` and `ActionAdaptiveToolbar` group focus traversal across the primary toolbar/overflow surface.
+- `ActionDropdownMenu` and `ActionContextMenu` establish explicit focus groups for menu traversal.
+
+This is a partial renderer upgrade, not Phase 7 acceptance. Test sources were not added or modified. Exact-head Actions Core Validation is required after the current source batch.
+
+
+## 2026-12-15 — Phase 7 Core busy/progress interaction contract correction (PR #632)
+
+- Added `ActionState.isBusy` (`loading || progress != null`) and made `isInteractable` reject both indeterminate loading and determinate progress. This closes a duplicate-dispatch gap where some renderers treated progress-bearing actions as still enabled.
+- Updated Button, Chip, Menu Item, List Item, Progress Item and Status Item renderers to consume the shared state; Chip now renders determinate progress as determinate rather than omitting the indicator. Progress Item's primary row is not a second dispatch/cancel surface; cancellation remains a separate host callback.
+- Improved busy/disabled accessibility state descriptions and removed duplicate icon-child content description under IconButton's parent semantics.
+- This is a focused Phase 7 production correction, not phase acceptance. No test source was added under the current sequencing gate. Exact-head workflow evidence is required before claiming compilation or verification.
+
+
+## 2026-12-15 — Phase 7 navigation reselect and focus-group correction (PR #632)
+
+- Navigation Bar, Rail, Drawer and Tabs now suppress a second host dispatch when the currently checked destination is activated again, matching `INTERACTION_DESIGN_SYSTEM.md`'s navigation reselect rule.
+- Added focus-group boundaries to the navigation surfaces (including scrollable Drawer content and the composite Tabs row); this improves local traversal grouping but does not claim host-level focus entry/return or predictive Back integration.
+- No implicit pop-to-top behavior was added. Any reselect navigation behavior must be an explicit Host policy, not guessed by the renderer.
+- Phase 5 and Phase 7 remain incomplete; exact-head workflow evidence and real host/device input verification are still required.
+
+
+## 2026-12-15 — Phase 7 nested submenu accessibility state (PR #632)
+
+- `ActionSubmenuItem` now publishes Expanded/Collapsed state descriptions from the exact submenu expansion state held by `ActionDropdownMenu`; explicit disabled reasons retain precedence.
+- No second submenu state owner was introduced. This is not a cascading-menu or keyboard/focus completion claim; popup placement, directional navigation, focus transfer/return and Escape/Back lifecycle remain open.
+
+
+## 2026-12-15 — Phase 7 adaptive toolbar allocation and projection hardening
+
+- Corrected toolbar tree projection so surface filtering happens during recursive flattening, before group separators are emitted. Groups containing only invisible or out-of-surface actions no longer leave orphan separators.
+- Hardened `ActionToolbarLayoutPlanner` with checked Long arithmetic for item widths, spacing, overflow budget and total allocation; public Int-pixel fields now reject out-of-range results instead of silently wrapping.
+- Ensured a positive Dp overflow-trigger width remains at least one pixel after density rounding.
+- Preserved the existing policy: mandatory primary actions remain present and become horizontally scrollable when they cannot fit; optional actions are prioritized and moved to overflow without changing equal-priority source order.
+- Host-supplied complete item footprints and priority policy remain authoritative. No test source was changed; exact-head Actions Core Validation remains required. Phase 7 is still not accepted.
+
+
+## 2026-12-15 — Phase 7 nested menu directional keyboard and focus handoff
+
+- Added logical forward/reverse arrow handling to submenu disclosure rows, mapped through Compose LayoutDirection for LTR/RTL.
+- The existing keyed submenu expansion set remains the sole expansion state owner. Stable submenu branch composition now moves focus to the first eligible child row after opening and restores focus to the disclosure row after collapsing.
+- Focus target discovery respects visible/interactable action state and inherited disabled groups; nested submenu disclosures are selected as focus targets without targeting collapsed descendants.
+- Escape/Back and predictive Back remain Host-owned. This does not complete the full menu focus/dismissal acceptance matrix, and no test/device pass is claimed.
+
+ 
+### Focus-target identity correction
+
+The focus handoff now reuses the incoming parent branch's FocusRequester when the first child target is itself a nested submenu disclosure. That same requester is attached to the nested disclosure row, so the parent branch can focus it and the nested branch can restore to it on collapse. The branch still creates its own requester unconditionally for local hook-order stability.
+
+## 2026-12-15 — Nested submenu focus target coverage correction
+
+A focused source audit found that `ActionDropdownMenu` assigned the child `FocusRequester` only to ordinary `ActionMenuItem` rows. When the first interactable submenu child used `CHECKBOX_MENU_ITEM`, `RADIO_MENU_ITEM`, or `SWITCH_MENU_ITEM`, the focus target was computed but its requester was not attached, so opening the submenu could fail to move focus to that row. The production renderer now passes the same `focusModifier` into all three specialized menu-item renderers. The existing toggle semantics, state ownership, dispatch callback and selection state are unchanged. This closes a concrete renderer-local focus handoff gap; it does not complete menu keyboard traversal, Escape/Back dismissal arbitration, host focus return or Phase 7 acceptance. No test source was added under the source-map-first gate; exact-head CI evidence is still required.
+
+
+## 2026-12-15 — Compose Context Menu focusGroup CI correction
+
+The exact PR HEAD `9b48116f87fd1e08da0717d3933f16333b62845f` Actions Core Validation run `49436637085` passed isolated Core JVM verification but failed Compose renderer compilation because `ActionContextMenu.kt` imported `focusGroup` from `androidx.compose.ui.focus`. The API belongs to `androidx.compose.foundation`; the production source import is corrected accordingly. This is a compile-only API-package correction; the Context Menu still delegates pointer-coordinate conversion and trigger ownership to its host, and this change does not claim right-click/long-press integration or full keyboard dismissal behavior.
+
+The same exact-head CI wave also exposed independent non-Actions failures: Editor Renderer has a `FoldingState` constructor mismatch; Editor Core/Flow Event validation fails in its own compilation path; APK build fails on unresolved `DocumentCursor` in the document engine. Those are recorded as separate migration/build blockers and are not masked by this Actions fix. No test source was added or modified. A new exact-head validation run is required before claiming the import correction compiles.
+
+
+
+## 2026-12-15 — Compose focusGroup import audit correction
+
+A branch-local audit after the Context Menu import fix found two additional incorrect/duplicate imports of `focusGroup`:
+
+- `compose/components/ActionDropdownMenu.kt` imported `androidx.compose.ui.focus.focusGroup` without the Foundation import.
+- `compose/components/ActionToolbar.kt` imported both `androidx.compose.foundation.focusGroup` and the invalid `androidx.compose.ui.focus.focusGroup` symbol.
+
+Both invalid UI-focus imports have been removed. The `Modifier.focusGroup()` calls remain and resolve through `androidx.compose.foundation.focusGroup`. `ActionContextMenu.kt` already uses the Foundation package. This correction changes imports only; it does not alter menu focus traversal, focus restoration, pointer-trigger ownership, or host Back handling. The exact current PR head's Actions Core Validation was still running at audit time, so the fix requires a new exact-head workflow result before compile success can be claimed. No test source was added under the source-map-first gate.
+
+
+## 2026-12-15 — Phase 7 foundational control follow-up
+
+`ActionButton.kt` now derives accessibility role/state from the immutable definition's `presentationKind`, not from incidental checked state. Checkbox, radio and switch controls expose their correct semantics; normal commands remain buttons. Both button variants share busy/disabled description behavior, and IconButton retains a hard 48dp target. This closes one concrete interaction-design defect but leaves Phase 7 open: the remaining component audit, host focus/lifecycle integration, adaptive behavior and exact-head acceptance gates are still outstanding. No test source was changed in this increment.
+
+
+## 2026-12-15 — Navigation renderer selection feedback correction
+
+The Material 3 NavigationBar, NavigationRail and NavigationDrawer now use the existing shared haptic provider for the discrete destination-selection event. Feedback occurs only for enabled activation of an unselected destination; selecting the already-current destination remains a no-op with no haptic. This is not navigation state ownership: hosts still own destination changes and publish the next immutable Action snapshot. ActionListItem also now exposes checked state through the selected semantics property for non-toggle row presentations.
+
+This increment closes one interaction-contract gap but does not accept Phase 7. Keyboard/D-pad, focus restoration, responsive surface selection, RTL, dynamic type and device-level behavior remain outstanding. Test-source work remains gated.
+
+
+## 2026-12-15 — Exact-HEAD Compose renderer compile regression correction
+
+The exact PR HEAD `64a29fe70470ff7b1b9ce0250a6d35d4d92ae4fc` Actions Core Validation run `49442192081` failed in `:core:actions:compose:compileDebugKotlin`. The compiler identified a repeated import-package regression: `Modifier.focusGroup()` belongs to `androidx.compose.foundation.focusGroup`, not `androidx.compose.ui.focus.focusGroup`. The current-HEAD source audit found the wrong import in Adaptive Toolbar, Navigation Bar, Navigation Drawer, Navigation Rail and Navigation Tabs, plus a missing Foundation import in Dropdown Menu. This supersedes the earlier branch-local import-cleanup note, which did not describe the exact current source state.
+
+The same compile log found a separate `ActionTheme.kt` overload defect: the implementation overload referenced `progressStyle` and `feedbackColors` without declaring them, and created an Action haptic adapter without providing it through `LocalActionHapticFeedback`. The correction preserves the original three-parameter/trailing-lambda call surface, forwards progress/feedback overrides through the configurable overload, publishes the resolved reduced-motion value, and provides the single remembered haptic adapter to descendants.
+
+These changes repair concrete Compose source compilation and policy propagation defects. They do not claim Phase 7 acceptance or resolve independent Flow Event, Editor Renderer or APK build failures. No test source was changed under the source-map-first gate; exact-HEAD CI must re-run before compilation can be marked verified.
+
+
+## 2026-12-15 — Reduced-motion propagation into pressed-state feedback
+
+The exact source audit found that `ActionTheme` exposed a host/system reduced-motion policy but `Modifier.actionPressedScale` still animated the pressed scale unconditionally. The interaction modifier now reads the resolved theme policy: reduced motion keeps the scale at its resting value and resolves the transition duration to zero; normal motion retains the existing 0.98 pressed scale and 100/150 ms press/release timing. This affects the shared modifier used by Action button surfaces without changing click handling, Material indication, hit-test geometry or Action state ownership.
+
+This closes one shared custom-motion consumer gap. It does not claim that every Material3 internal animation can be overridden by the host policy; those surfaces remain part of the component-by-component audit. No test source was added under the source-map-first gate.
+
+
+## 2026-12-15 — Reduced-motion behavior for indeterminate progress
+
+Production path: `core/actions/compose/src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionProgressIndicator.kt`.
+
+The previous reduced-motion branch only stopped the custom DOTS animation; indeterminate Material3 Linear/Circular indicators continued their platform animation. The DOTS fallback also rendered every dot fully filled, visually resembling completion despite the parent state remaining indeterminate. The renderer now uses a non-animated track-only representation for indeterminate LINEAR, CIRCULAR and RING styles when reduced motion is active, and equal neutral opacity for indeterminate DOTS. Determinate progress remains unchanged and continues to report the actual 0..1 range; indeterminate state is not converted into a fabricated percentage or success state. Normal-motion mode retains native Material3 indicators and the existing DOTS animation. No haptics are emitted for progress updates.
+
+
+### DOTS reduced-motion correction
+
+A follow-up readback caught that the first DOTS fallback edit had not been applied even though the track-only LINEAR/CIRCULAR/RING branches were present. The DOTS indeterminate reduced-motion branch now renders every dot at equal neutral opacity (0.5) rather than filling every dot, which could imply completion. Determinate DOTS retain filled/unfilled progress representation. This correction is included in the source and source-map audit; exact HEAD Actions Core validation remains the acceptance gate.
+
+
+## 2026-12-15 — Phase 7 dialog interaction refinement
+
+The searchable controlled Dialog Picker now represents single-choice rows as radio selections and multiple-choice rows as checkbox toggles, rather than generic clickable rows. It retains stable option IDs, supports keyboard selection, keeps selected options removable at the maximum-selection boundary, and suppresses repeated single-selection callbacks. Semantic haptics occur only on actual state transitions. The destructive confirmation dialog now uses the shared reduced-motion-aware progress renderer and emits Confirm for a valid user confirmation intent; operation completion remains a separate host-owned result event.
+
+This production increment does not close Phase 7. Host-owned picker state, dialog lifecycle, asynchronous task state and terminal result feedback remain explicit boundaries. No test source was added or modified.
+
+
+## 2026-12-15 — Phase 7 segmented selection and command palette
+
+Segmented selection feedback now follows the published checked ActionId transition rather than the click callback, so failed/rejected dispatches do not produce a false selection haptic. Repeated activation of the selected segment is a no-op. Command palette input is bounded to 512 characters, and IME Search dispatches the keyboard-selected interactable result rather than the first result. The renderer remains snapshot-driven and does not optimistically mutate selection. This increment does not complete Phase 7; test source remains frozen.
+
+
+### Phase 7 follow-up — Split-pane divider accessibility
+
+The Material3 split-pane divider has been upgraded from pointer-only drag semantics to a focusable adjustable control. It exposes adjustable progress semantics and set-progress for assistive technology, supports axis-specific arrow-key adjustment with RTL-aware horizontal direction, and provides a 48dp interactive target around the thin visual divider. Pointer/keyboard/accessibility changes use the same host-controlled ratio bounds; localized descriptions can be supplied by the host. This is a production renderer refinement, not Phase 7 acceptance; no test source was added.
+The drag path accumulates pointer deltas from a gesture-start ratio, so multiple events before recomposition are preserved without introducing a second published ratio owner.
+
+## Exact-head CI correction — 2026-12-15
+
+Actions Core Validation #1280 on HEAD `202e69af0d1a129671eccac3910a619758f6813f` exposed two production renderer compile errors: Foundation `selectable` expects a zero-argument activation callback (fixed in `ActionDialogPicker.kt`, now passes the inverse of the host-published selected state), and the Compose semantics Role enum in this dependency does not provide `Role.Slider` (removed from `ActionSplitPane.kt`; its focusable node retains `ProgressBarRangeInfo`, state description and `setProgress` adjustment semantics). These corrections are committed on the same PR branch; a fresh exact-head Actions Core validation is required. Flow Event/Editor Core and Renderer failures from that run remain separate unrelated compile/test blockers and are not changed in this Actions batch. No CI pass is claimed.
+
+
+## 2026-12-15 — PR #632 当前状态校准（精确 HEAD）
+
+当前精确 HEAD：`c704a7874b300f24a29d6025a108ff369f97bd3`。
+
+| 阶段 | 当前状态 | 已有证据 | 未完成的关键门槛 |
+|---|---|---|---|
+| Phase 5 Navigation / Host | **Core contract 已有；真实 Navigation Host 迁移未完成** | Destination/Registry/Request/NavigationHost/ScreenNavigator 已存在；ComposeActionHost 仅处理 Action snapshot/dispatch | 真实 Activity/Fragment/View/Compose Screen Host、Entry owner、SavedState、Back/Predictive Back、result delivery、恢复及真实页面迁移 |
+| Phase 7 Compose Material 3 Renderer | **持续开发；未验收** | 当前精确 HEAD 的 Actions Core 日志已完成 Compose production compile；交互升级持续覆盖按钮、菜单、导航 surface、Picker、SplitPane、Toolbar、进度等 | 整体 workflow 被 Editor Runtime compile 阻断；instrumentation 源码编译/执行、设备无障碍/键鼠/RTL/fontScale/窗口/reduced-motion 证据仍未形成完整验收 |
+| Phase 8 Feature Provider Migration | **Editor 垂直切片已具备多层源码；真实页面集成未闭环** | Editor Selection/Clipboard/History Providers、Runtime、Gateways、Android Clipboard Port、ComposeActionHost、EditorActionSurfaceHost 已存在 | 修复 Editor Runtime 自身 Event API/CoroutineDispatcher 编译阻塞；由真实 EditorSession owner 挂载 Runtime/Tree/Invoker；再迁移其他 feature domains |
+| Phase 9 Legacy Retirement | **尚未开始** | 旧 API/调用链已列入迁移地图 | 逐域 caller 直接迁移、引用归零、资源/manifest/dependency 审计后删除；禁止兼容 façade |
+| Phase 10 Hardening | **尚未验收** | 已有生产层 hardening 责任地图与工作负载模型 | 压力、并发、恢复、取消延迟、内存 retaining path、性能基线与真实设备报告 |
+
+### 当前精确 HEAD workflow 记录
+
+- Actions Core Validation #1308（run `49503910179`）：失败于 Editor Runtime Kotlin 编译；Compose production compile 步骤已完成。
+- Editor Core and Flow Event Validation #2010（run `49503910201`）：失败于 Flow Event editor API drift。
+- Editor Renderer Validation #402（run `49503910243`）：失败；该工作流独立于 Actions Renderer 的单步编译结果。
+- Build Android APK #4444（run `49503910218`）：Build 与 Tests jobs 均失败，未形成 APK 成功证据。
+
+所有状态只对该精确 HEAD 成立。不得将已完成的单个 Gradle task、测试源码存在或旧 HEAD 的成功 run 视为阶段验收。测试源码规划/开发继续冻结，直到交互地图、阶段计划、阶段地图、总地图和路线图的路径与状态完全一致。
+
+
+## Current implementation batch — selection-state haptic alignment (2026-12-16)
+
+- Production sources added/updated: Compose selection transition haptic helper plus five renderer integrations (Chip, MenuItem, Button, ListItem and NavigationTabs).
+- Behavior: silent initial snapshot; feedback only after a host-published selected-state change; ToggleOn/ToggleOff for toggle semantics and SegmentTick for navigation selection. This does not emit haptics directly from click callbacks, dispatch initiation, progress updates or pointer frames.
+- Phase 7 remains unaccepted until CI and full component acceptance gates complete. This batch does not close Phase 5, 8, 9 or 10.
+- Latest observed CI failures for PR head `dfbbe23453c50ec115730866f531ba7544cb0f2c`: Actions Core Validation failed in Editor Runtime compile due Flow Event API/type drift (EventEnvelope and CoroutineDispatcher references); Editor Core/Flow Event Validation failed on Flow Event Editor source API drift/redeclarations; Editor Renderer Validation failed in editor-presentation compile; Build Android APK failed resolving Gson dynamic version range `[2.9.1,3.0)` from repository metadata. These are tracked as cross-repo build blockers; no green status is claimed for this batch.
+
+
+## Phase 5/7/8/9/10 场景补全索引
+- [全场景覆盖与完成计划](./PHASE_5_7_8_9_10_SCENARIO_COVERAGE_AND_COMPLETION_PLAN.md)
+- [场景驱动源码责任补充地图](./PHASE_5_7_8_9_10_SCENARIO_DRIVEN_SOURCE_RESPONSIBILITY_MAP.md)
+
+此补充扩展跨域场景与文件职责核查要求，不改变当前阶段验收状态。测试源码地图/源码开发继续后置于生产计划与源码地图 Gate。
+
+## 2026-12-16 — Current HEAD source inventory refinement
+新增 [Phase 5/7/8/9/10 Current HEAD Source Inventory and Responsibility Map](./PHASE_5_7_8_9_10_CURRENT_HEAD_SOURCE_INVENTORY_AND_RESPONSIBILITY_MAP.md)，以branch HEAD Tree核实Core JVM、Compose Renderer、Editor definition providers和Legacy API的真实文件路径与责任。该文件用于后续生产开发计划精确落到源码owner；条件新增仍需实际调用方和API缺口。此记录不更改阶段验收状态，测试源码规划/修改仍遵守生产地图Gate后置条件。
+
+## 2026-12-16 — Production source plan expansion (test-source Gate remains closed)
+
+The following Phase-specific production responsibility plans were added as focused companion maps. They do not imply source implementation or phase acceptance. Conditional files require Tree/API-gap audit plus real caller and consumer. Testing source map/planning/development remains deferred until all production plans/maps pass the Gate.
+
+### Phase 5 — Navigation/Host
+- [Destination and argument schema](./PHASE_5_NAVIGATION_ARGUMENTS_AND_DESTINATION_PLAN.md)
+- [Host registry and platform adapters](./PHASE_5_HOST_REGISTRY_AND_PLATFORM_ADAPTER_PLAN.md)
+- [Back/IME/overlay arbitration](./PHASE_5_BACK_IME_OVERLAY_ARBITRATION_PLAN.md)
+- [Result token and SavedState restoration](./PHASE_5_RESULT_DELIVERY_AND_RESTORE_PLAN.md)
+- [Compose entry owner and real route migration](./PHASE_5_COMPOSE_ENTRY_OWNER_AND_REAL_ROUTE_MIGRATION_PLAN.md)
 
 ### Phase 7 — Compose Material 3 Renderer
+- [Atomic control state and semantics](./PHASE_7_ATOMIC_RENDERER_STATE_AND_SEMANTICS_PLAN.md)
+- [Toolbar/menu/layout/focus](./PHASE_7_TOOLBAR_MENU_LAYOUT_FOCUS_PLAN.md)
+- [Adaptive navigation surfaces](./PHASE_7_NAV_SURFACES_AND_ADAPTIVE_LAYOUT_PLAN.md)
+- [Dialog/sheet/picker/focus/IME](./PHASE_7_DIALOG_SHEET_PICKER_FOCUS_IME_PLAN.md)
+- [Command palette/search/recent/shortcut](./PHASE_7_COMMAND_PALETTE_SHORTCUT_SEARCH_PLAN.md)
+- [Task/progress/outcome feedback](./PHASE_7_TASK_PROGRESS_OUTCOME_FEEDBACK_PLAN.md)
+- [Business templates and catalog parity](./PHASE_7_BUSINESS_TEMPLATES_AND_CATALOG_PARITY_PLAN.md)
+- [Accessibility/input/window compatibility](./PHASE_7_ACCESSIBILITY_INPUT_WINDOW_COMPATIBILITY_PLAN.md)
 
-现有组件继续作为生产源码升级基础，不推倒重写。现有 ActionTheme、Button/IconButton/ListItem、Toolbar、Dropdown/Context/Selection、NavigationBar/Rail/Drawer、Dialog/BottomSheet、CommandPalette、Progress、Tooltip、Shortcut、Templates 与 Catalog 均须逐项核对。交互规范现已正式落在 `INTERACTION_DESIGN_SYSTEM.md`。需要补齐共享 Haptic/Motion/Focus/Gesture policy 的真实实现与消费者、catalog 中仍为 PLANNED 的组件族、真实 host dispatch，以及设备/无障碍验收。当前 workflow 仅编译 instrumentation 源码，不等同于执行 instrumentation tests。
+### Phase 8 — Provider migration by resource owner
+- [Editor real-owner integration](./PHASE_8_EDITOR_REAL_OWNER_INTEGRATION_AND_MIGRATION_PLAN.md)
+- [LSP/FileTree/FileTabs/Project](./PHASE_8_LSP_FILETREE_PROJECT_PROVIDER_PLAN.md)
+- [Terminal/Build/Debugger](./PHASE_8_TERMINAL_BUILD_DEBUGGER_PROVIDER_PLAN.md)
+- [Git/Designer/AI/Extensions](./PHASE_8_GIT_DESIGNER_AI_EXTENSION_PROVIDER_PLAN.md)
 
-### Phase 8 — Feature Provider Migration
+### Phase 9/10 — Retirement and hardening
+- [Caller-first legacy retirement](./PHASE_9_CALLER_FIRST_LEGACY_RETIREMENT_PLAN.md)
+- [Registry/tree/execution hardening](./PHASE_10_REGISTRY_TREE_EXECUTION_HARDENING_PLAN.md)
+- [Navigation/renderer/memory/security hardening](./PHASE_10_NAV_RENDERER_MEMORY_SECURITY_HARDENING_PLAN.md)
 
-更准确的当前状态：`:editor-core:editor-runtime` 已存在 `EditorActionRuntime.kt` 与 `EditorActionSessionHandle.kt`，已尝试注册 EditorSelectionActionProvider 并管理 EditorSession TaskOwner/Context StateFlow。这比“完全没有 Editor Runtime”更进一步，但仍不是完整的生产接入。
-
-当前递归 main tree 未发现 EditorActionRuntime 所引用的 `EditorActionContextFactory` 与 `EditorSessionSelectionGateway` 定义；该 Runtime 尚未注册已存在的 EditorTextClipboardActionProvider，也未完成实际 Compose Editor Host 的 ActionTree/StateFlow/ActionInvoker 接线。上述缺口必须先以真实 gateway/context factory 修复，不允许 stub。其后才进入其他业务域迁移。Phase 8 仍未验收。
-
-### Phase 9 — Legacy Retirement
-
-仍未开始。旧 ActionItem/ActionData/ActionsRegistry/ActionMenu 及 app 调用方仍存在。必须按业务域直接迁移并核对全仓调用图，随后删除旧定义、旧调用、旧资源和仅由其引入的依赖；不建立旧 API 兼容桥。
-
-### Phase 10 — Hardening
-
-仍未开始。保留路线图中 Registry/Provider/Tree/Task/Navigation/Compose/Memory/Accessibility 规模矩阵。必须先采集可复现基线再定义阈值；不得以源码数量、编译成功或单次测试代替压力/恢复/性能验收。
-
-### 本轮文档交付
-
-- `INTERACTION_DESIGN_SYSTEM.md`
-- `INTERACTION_DESIGN_UPGRADE_SOURCE_MAP.md`
-- `PHASE_5_7_8_9_10_IMPLEMENTATION_PLAN_AND_SOURCE_MAP.md`
-
-本轮只完成设计规范、开发计划与源码地图，不创建新的测试源码，也不宣称 Phase 5/7/8/9/10 完成。
-
-
-### Phase 7 增量记录：交互策略基础设施首批生产实现（2026-12-14）
-
-- 新增 Compose Haptic 语义类型、设置、策略、平台映射与反馈适配器；高频离散刻度使用单调时钟限频。
-- 新增 Android animator duration scale 观察与 Host/System Reduced Motion 合并策略。
-- ActionTheme 通过 CompositionLocal 提供 Haptic adapter，并将系统动画策略合并到既有 ActionPresentationTokens.motion 解析；保留原有三参数调用签名，避免破坏已有调用方。
-- ActionNavigationBar 仅在启用且尚未选中的导航项被选择时发出 SegmentTick；重复选择不触发。
-- 本轮没有新增测试源码，也没有把测试源码规划提前；现有 Actions Core Validation workflow 会执行 Core JVM 检查、Compose assemble 和 Android Test Kotlin 源码编译，但不执行设备 instrumentation。
-- 当前代码尚未取得本批最新 HEAD 的 CI 成功证据。Phase 7 继续标记未验收；其余组件的语义触觉消费者、Focus/Gesture policy 和实际设备验证仍待完成。
-
-
-### Phase 7 incremental status — 2026-12-14 renderer adoption
-
-Production renderer files now consume more of the Interaction Design System contract:
-
-- Button/IconButton: minimum 48dp target dimensions and explicit checked/indeterminate semantics.
-- ListItem: minimum 48dp primary row and accessible state descriptions.
-- Toolbar: focus grouping for keyboard and D-pad traversal.
-- Dropdown Menu: checkbox/radio selection descriptions plus disabled reason semantics.
-- NavigationBar: Material3 BadgedBox badge rendering (corrected from unsupported NavigationBarItem.badge API).
-
-The previous Core Validation #1169 failed at renderer compilation due to the unsupported NavigationBarItem badge parameter. The source has been corrected on main; validation for the corrected HEAD is pending. Phase 7 remains in-progress and not accepted. This incremental work does not cover the full focus restore, adaptive overflow, gesture/haptic lifecycle, motion propagation, responsive windows or accessibility matrix.
-
-The general Android APK workflow at the prior HEAD also exposed separate existing compile failures in `editor-core/sora-editor` (`collection` / `IntSet` unresolved and generated `R` references unresolved). These are outside the present core/actions renderer slice and must be triaged as a separate build-blocker work item; they are not claimed fixed here.
-
-
-### Phase 7 incremental record — menu/navigation/modal adoption (2026-12-14)
-
-- Actions Core Validation #1205 completed with Core JVM verification successful and Compose Renderer compilation failed at `ActionDropdownMenu.kt:166`: a nullable result was assigned to the non-null Compose `stateDescription` semantics property.
-- The compiler defect was corrected in commit `ad1a58e39de3c041b001898c29c97cebefe0d5ff`; the corrected HEAD has not yet been validated.
-- NavigationRail and NavigationDrawer now emit SegmentTick only for a real transition to a different selected item. Drawer semantics include selected/unavailable descriptions.
-- Command Palette supports the IME Search action by dispatching the first interactable result; empty or all-disabled result sets do not dispatch.
-- Confirmation Dialog emits Confirm feedback at the confirmation callback boundary.
-- No test source was added. Phase 7 remains in progress and unaccepted; Focus restoration, predictive Back, host-owned modal restoration, adaptive layout, and device accessibility evidence remain outstanding.
-
-
-## Phase 8 implementation update — 2026-12-15
-
-The active `:editor-core:editor-runtime` now has production adapters for the existing editor selection and clipboard providers. This resolves the previously documented missing `EditorActionContextFactory` and `EditorSessionSelectionGateway` declarations and adds the missing `EditorTextClipboardActionProvider` registration.
-
-This is a partial Feature Provider migration, not Phase 8 acceptance. The Compose Editor Host still needs to collect context/action/tree snapshots and dispatch through a host-owned ActionInvoker. Remaining provider domains and exact-head Android/Compose validation are open. No test source was added in this source-first increment.
-
-
-## 2026-12-15 status alignment
-
-Phase 8 has advanced beyond the earlier missing-gateway blocker: current active Editor Runtime sources include Selection and Clipboard production adapters and both providers are registered. The remaining major integration boundary is the actual Compose Editor Host collecting ActionTree/state snapshots and invoking through a host-owned ActionInvoker; other feature domains remain unmigrated. Phase 5 Host migration, Phase 7 Renderer acceptance, Phase 9 legacy retirement and Phase 10 hardening remain incomplete. This status is source-based and does not claim exact-HEAD CI or runtime validation.
+### Cross-phase production Gate
+- [Production source Gate and batch order](./PHASE_5_7_8_9_10_PRODUCTION_GATE_AND_BATCH_ORDER.md)
+- [Scenario matrix by owner](./PHASE_5_7_8_9_10_SCENARIO_MATRIX_BY_OWNER.md)
