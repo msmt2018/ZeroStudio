@@ -6,16 +6,16 @@ import com.zerostudio.idea.flow.event.editor.identity.DocumentSequence
 import com.zerostudio.idea.flow.event.editor.identity.StreamGeneration
 import com.zerostudio.idea.flow.event.editor.model.DocumentChange
 import com.zerostudio.idea.flow.event.editor.model.DocumentChangeBatch
-import kotlinx.coroutines.CancellationException
 import com.zerostudio.idea.flow.event.editor.model.TransactionPayloadBudget
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.util.ArrayDeque
 
 /**
  * Bounded process-local journal. It is volatile and must never be advertised as durable.
- * It stores immutable payload references but does not pin external payload resources; the payload
- * owner must retain them independently or replay will correctly fall back to snapshot recovery.
+ * External payloads are pinned when a ChangePayloadRetentionStore is supplied; without one, their
+ * owner remains responsible for keeping referenced resources available for replay.
  * Appends validate the complete batch before mutating the journal, preserving batch atomicity.
  */
 public class InMemoryDocumentChangeJournal(
