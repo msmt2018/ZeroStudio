@@ -32,6 +32,9 @@
 
 ### 2.1 当前阶段状态（以源码与验证证据为准）
 
+> Phase 5/7/8/9/10 的新增执行拆解与文件级责任图索引：[`PHASE_5_7_8_9_10_DETAILED_EXECUTION_PLAN.md`](./PHASE_5_7_8_9_10_DETAILED_EXECUTION_PLAN.md) 与 [`PHASE_5_7_8_9_10_DETAILED_SOURCE_FILE_MAP.md`](./PHASE_5_7_8_9_10_DETAILED_SOURCE_FILE_MAP.md)。它们细化分批顺序/阶段出口/文件责任；不改变当前阶段验收状态，也不代替本路线图中的证据记录。
+
+
 | 阶段 | 当前状态 | 完成/未完成边界 |
 |---|---|---|
 | Phase 0 — Baseline | **未验收** | 当前 main 尚未提供可复现的完整构建基线、全仓旧 API 调用图和基线性能数据。 |
