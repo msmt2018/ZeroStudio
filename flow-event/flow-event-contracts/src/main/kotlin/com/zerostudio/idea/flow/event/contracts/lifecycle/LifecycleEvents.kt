@@ -16,6 +16,11 @@ public object LifecycleTopics {
 
 public enum class ApplicationTransition { STARTED, STOPPING, FOREGROUND, BACKGROUND, CONFIGURATION_CHANGED }
 
+/**
+ * ApplicationLifecycleChanged is a Lifecycle-domain contract describing an authoritative cross-module fact.
+ * The owning Lifecycle producer emits it after the corresponding state transition; consumers
+ * use its stable identifiers/revisions for coordination. application, resource, component, system-pressure and app-mode facts; platform lifecycle objects are not retained.
+ */
 public data class ApplicationLifecycleChanged(
   public val transition: ApplicationTransition,
   public val configurationRevision: EventVersion? = null,
@@ -30,6 +35,11 @@ public data class ApplicationLifecycleChanged(
 
 public enum class ResourceTransition { CREATED, DISPOSED, RELEASED, UNAVAILABLE }
 
+/**
+ * ResourceLifecycleChanged is a Lifecycle-domain contract describing an authoritative cross-module fact.
+ * The owning Lifecycle producer emits it after the corresponding state transition; consumers
+ * use its stable identifiers/revisions for coordination. application, resource, component, system-pressure and app-mode facts; platform lifecycle objects are not retained.
+ */
 public data class ResourceLifecycleChanged(
   public val resourceId: ResourceId,
   public val transition: ResourceTransition,
@@ -47,6 +57,11 @@ public enum class ComponentTransition {
   CREATED, STARTED, RESUMED, PAUSED, STOPPED, DESTROYED, CONNECTED, DISCONNECTED,
 }
 
+/**
+ * ComponentLifecycleChanged is a Lifecycle-domain contract describing an authoritative cross-module fact.
+ * The owning Lifecycle producer emits it after the corresponding state transition; consumers
+ * use its stable identifiers/revisions for coordination. application, resource, component, system-pressure and app-mode facts; platform lifecycle objects are not retained.
+ */
 public data class ComponentLifecycleChanged(
   public val componentId: ResourceId,
   public val kind: ComponentKind,
@@ -55,6 +70,11 @@ public data class ComponentLifecycleChanged(
 
 public enum class SystemPressure { NORMAL, MEMORY_PRESSURE, LOW_STORAGE, PROCESS_IMPORTANCE_CHANGED }
 
+/**
+ * SystemPressureChanged is a Lifecycle-domain contract describing an authoritative cross-module fact.
+ * The owning Lifecycle producer emits it after the corresponding state transition; consumers
+ * use its stable identifiers/revisions for coordination. application, resource, component, system-pressure and app-mode facts; platform lifecycle objects are not retained.
+ */
 public data class SystemPressureChanged(
   public val pressure: SystemPressure,
   public val severity: Int,
@@ -66,4 +86,9 @@ public data class SystemPressureChanged(
 
 public enum class AppMode { NORMAL, SAFE, DEVELOPER }
 
+/**
+ * AppModeChanged is a Lifecycle-domain contract describing an authoritative cross-module fact.
+ * The owning Lifecycle producer emits it after the corresponding state transition; consumers
+ * use its stable identifiers/revisions for coordination. application, resource, component, system-pressure and app-mode facts; platform lifecycle objects are not retained.
+ */
 public data class AppModeChanged(public val mode: AppMode) : LifecycleEvent
