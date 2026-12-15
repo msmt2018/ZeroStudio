@@ -199,3 +199,13 @@ The current PR head adds one Kotlin production source after the original 128-fil
 - `com/zerostudio/idea/flow/event/editor/identity/DocumentConsumerId.kt` — `PRESENT_UNVERIFIED` — blob `3990ef08fb7ff69255b77fae05d8c87e454687f0`.
 
 The exact current Editor subtree SHA is `bbac90587e458ec63083d8be8715e3eae9c7f306`, with 129 Kotlin blobs and `truncated=false`. The original 140-file list above remains the frozen main-baseline inventory; the added identity is PR-head-only and must not be inserted into the historical main inventory.
+
+
+## Exact PR #644 head refresh after payload-retention source increment — 2026-12-15
+
+- PR head: `ed7b1dd29aad0fc657b0aaf2296ceceecce53b34`.
+- Editor Kotlin subtree SHA: `e18f09fc5e4eb218113b5e6ec47c439e7e3a570f`.
+- Git Trees API: `truncated=false`; Kotlin production blobs: **130**.
+- New PR-head-only source: `journal/ChangePayloadRetention.kt` (blob presence reconciled; implementation remains source-unverified).
+- The 140-file main baseline and 12 superseded-path history remain unchanged. Current PR-head count is 130, not 129.
+- No Editor test source or test plan was added.
