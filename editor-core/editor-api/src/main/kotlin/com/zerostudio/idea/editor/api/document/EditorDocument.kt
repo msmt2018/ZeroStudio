@@ -193,7 +193,11 @@ interface EditorDocument : AutoCloseable {
    */
   fun addCommittedTransactionListener(
     listener: CommittedDocumentTransactionListener,
-  ): CommittedDocumentTransactionSubscription
+  ): CommittedDocumentTransactionSubscription {
+    throw UnsupportedOperationException(
+      "This EditorDocument implementation does not expose committed transaction notifications",
+    )
+  }
 
   /** Version conflicts and validation failures are values, not implicit exceptions. */
   suspend fun apply(transaction: EditTransaction): EditApplyResult

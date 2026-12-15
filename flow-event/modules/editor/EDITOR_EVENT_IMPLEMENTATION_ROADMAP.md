@@ -73,3 +73,8 @@ E9 remains closed. Do not plan or add Editor test sources until all production r
 - [ ] Verify the fixes on the exact PR HEAD through the existing production verification workflow.
 
 This does not open E10. No Editor test source or test plan was added.
+
+
+## Exact-head compile compatibility correction — 2026-12-15
+
+The exact PR #644 workflow run **49445241008** (head `97792ceb9fc6e23f63b9d249075704e2a2e77479`) reached Kotlin compilation and failed because an existing `DefaultEditorFacadeTest.FakeDocument` implementation does not implement the newly added `EditorDocument.addCommittedTransactionListener` member. No test source was modified. The Editor API now supplies an explicit default implementation that throws `UnsupportedOperationException` for document owners that have not implemented committed-transaction notifications; production owners that support the Flow Event bridge must override it. This preserves source compatibility without silently returning a no-op subscription or claiming notification support. Re-run exact-head production verification before marking this correction complete. This is a compile-compatibility repair only; it does not open the Editor test-source gate.

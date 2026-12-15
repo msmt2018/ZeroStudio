@@ -1245,3 +1245,8 @@ The four Runtime owner files under `:editor-core:editor-runtime` complete the fi
 ## 33. Multi-document Runtime teardown hardening — 2026-12-15
 
 `EditorDocumentStreamRuntime.closeAll` now performs deterministic DocumentId-ordered cleanup under `NonCancellable`. Per-document failures are reported and do not abort later teardown. Individual close preserves the original failure, attempts IMMEDIATE stream closure after DRAIN/close failure, closes the Journal, and removes the session in a guaranteed cleanup path. Exact-head compile remains pending; no Editor test source or test plan was added.
+
+
+## Exact-head compile compatibility correction — 2026-12-15
+
+The exact PR #644 workflow run **49445241008** (head `97792ceb9fc6e23f63b9d249075704e2a2e77479`) reached Kotlin compilation and failed because an existing `DefaultEditorFacadeTest.FakeDocument` implementation does not implement the newly added `EditorDocument.addCommittedTransactionListener` member. No test source was modified. The Editor API now supplies an explicit default implementation that throws `UnsupportedOperationException` for document owners that have not implemented committed-transaction notifications; production owners that support the Flow Event bridge must override it. This preserves source compatibility without silently returning a no-op subscription or claiming notification support. Re-run exact-head production verification before marking this correction complete. This is a compile-compatibility repair only; it does not open the Editor test-source gate.
