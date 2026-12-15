@@ -1242,3 +1242,11 @@ Actions Core Validation #1280 on HEAD `202e69af0d1a129671eccac3910a619758f6813f`
 - Build Android APK #4444（run `49503910218`）：Build 与 Tests jobs 均失败，未形成 APK 成功证据。
 
 所有状态只对该精确 HEAD 成立。不得将已完成的单个 Gradle task、测试源码存在或旧 HEAD 的成功 run 视为阶段验收。测试源码规划/开发继续冻结，直到交互地图、阶段计划、阶段地图、总地图和路线图的路径与状态完全一致。
+
+
+## Current implementation batch — selection-state haptic alignment (2026-12-16)
+
+- Production sources added/updated: Compose selection transition haptic helper plus five renderer integrations (Chip, MenuItem, Button, ListItem and NavigationTabs).
+- Behavior: silent initial snapshot; feedback only after a host-published selected-state change; ToggleOn/ToggleOff for toggle semantics and SegmentTick for navigation selection. This does not emit haptics directly from click callbacks, dispatch initiation, progress updates or pointer frames.
+- Phase 7 remains unaccepted until CI and full component acceptance gates complete. This batch does not close Phase 5, 8, 9 or 10.
+- Latest observed CI failures for PR head `dfbbe23453c50ec115730866f531ba7544cb0f2c`: Actions Core Validation failed in Editor Runtime compile due Flow Event API/type drift (EventEnvelope and CoroutineDispatcher references); Editor Core/Flow Event Validation failed on Flow Event Editor source API drift/redeclarations; Editor Renderer Validation failed in editor-presentation compile; Build Android APK failed resolving Gson dynamic version range `[2.9.1,3.0)` from repository metadata. These are tracked as cross-repo build blockers; no green status is claimed for this batch.

@@ -1,4 +1,5 @@
 package com.zerostudio.idea.actions.compose.components
+import com.zerostudio.idea.actions.compose.interaction.rememberActionSelectionHaptics
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -61,6 +62,10 @@ fun ActionListItem(
     if (!state.visible) return
 
     val style = actionStyle(definition, surface)
+    if (definition.presentationKind == ActionPresentationKind.CHECKBOX_MENU_ITEM ||
+        definition.presentationKind == ActionPresentationKind.SWITCH_MENU_ITEM) {
+        rememberActionSelectionHaptics(identity = definition.id, selected = state.checked)
+    }
     val busy = state.isBusy
     val enabled = state.isInteractable && !busy && onClick != null
     val supportingText = state.subtitle ?: definition.subtitle ?: definition.description

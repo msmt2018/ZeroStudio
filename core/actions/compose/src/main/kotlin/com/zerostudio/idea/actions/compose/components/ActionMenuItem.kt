@@ -1,4 +1,5 @@
 package com.zerostudio.idea.actions.compose.components
+import com.zerostudio.idea.actions.compose.interaction.rememberActionSelectionHaptics
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -162,6 +163,14 @@ private fun ActionMenuItemContent(
 
     val definition = node.definition
     val state = node.state
+    if (selectionKind != null) {
+        rememberActionSelectionHaptics(
+            identity = definition.id,
+            selected = state.checked,
+            toggle = selectionKind == ActionPresentationKind.CHECKBOX_MENU_ITEM ||
+                selectionKind == ActionPresentationKind.SWITCH_MENU_ITEM,
+        )
+    }
     val enabled = ancestorsEnabled && state.isInteractable
     val style = actionStyle(definition, surface)
     val shortcut = shortcutLabel?.invoke(definition)?.takeIf(String::isNotBlank)

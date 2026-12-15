@@ -1,4 +1,5 @@
 package com.zerostudio.idea.actions.compose.components
+import com.zerostudio.idea.actions.compose.interaction.rememberActionSelectionHaptics
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -176,6 +177,7 @@ private fun NavigationTab(
 ) {
     val node = entry.node
     val definition = node.definition
+    rememberActionSelectionHaptics(identity = definition.id, selected = node.state.checked, toggle = false)
     val enabled = node.state.isInteractable && entry.ancestorsEnabled
     val icon = definition.icon
     val badgeText = node.state.badge

@@ -381,3 +381,10 @@ Actions Core Validation #1280 on HEAD `202e69af0d1a129671eccac3910a619758f6813f`
 - 竞争与重复：快速双击、重复选中、两个 Host 同时呈现、ActionTree revision 改变、Provider unload、任务在关闭窗口后继续或取消。
 
 上述为生产源码审查清单，不是新增测试源码授权。精确 HEAD #49503910179 的 Compose production compile 步骤已成功执行，但 Actions Core job 最终因 Editor Runtime 其他模块的 Kotlin 编译错误失败；因此此表中的“已存在行为”不等于 Phase 7 CI_VERIFIED，更不等于设备验收。
+
+
+## Implementation follow-up — host-published selection haptics
+
+- Added `compose/interaction/ActionSelectionHaptics.kt` as a single Compose-side transition observer for selection surfaces. It is intentionally silent on first composition, only emits after an authoritative selected value changes, and maps toggle and discrete destination semantics separately.
+- Wired the observer into ActionChip, ActionMenuItem, ActionButton, ActionListItem and ActionNavigationTabs. No click callback itself is treated as success; no pointer-move or progress-frame feedback is introduced.
+- Source migration remains in progress. Existing split haptic policy namespaces and outcome feedback ownership are still to be reconciled in a subsequent production batch.

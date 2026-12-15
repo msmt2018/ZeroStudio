@@ -1,4 +1,10 @@
 package com.zerostudio.idea.actions.compose.components
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import com.zerostudio.idea.actions.compose.interaction.rememberActionSelectionHaptics
 
 import androidx.compose.material3.Badge
 import androidx.compose.material3.FilterChip
@@ -42,6 +48,7 @@ fun ActionChip(
     }
     val definition = node.definition
     val state = node.state
+    rememberActionSelectionHaptics(identity = definition.id, selected = state.checked)
     val busy = state.isBusy
     val progress = state.progress
     if (!state.visible) return

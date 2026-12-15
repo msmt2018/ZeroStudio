@@ -1,4 +1,5 @@
 package com.zerostudio.idea.actions.compose.components
+import com.zerostudio.idea.actions.compose.interaction.rememberActionSelectionHaptics
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
@@ -49,6 +50,10 @@ fun ActionButton(
 ) {
     if (!state.visible) return
     val style = actionStyle(definition, surface)
+    if (definition.presentationKind == com.zerostudio.idea.actions.core.model.ActionPresentationKind.CHECKBOX_MENU_ITEM ||
+        definition.presentationKind == com.zerostudio.idea.actions.core.model.ActionPresentationKind.SWITCH_MENU_ITEM) {
+        rememberActionSelectionHaptics(identity = definition.id, selected = state.checked)
+    }
     val busy = state.isBusy
     val enabled = state.isInteractable && !busy
     val interactionSource = remember { MutableInteractionSource() }

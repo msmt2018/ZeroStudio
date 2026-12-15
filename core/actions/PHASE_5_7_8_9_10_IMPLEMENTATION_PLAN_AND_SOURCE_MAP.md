@@ -777,3 +777,15 @@ The drag implementation captures the host ratio at gesture start and accumulates
 ## Exact-head CI correction — 2026-12-15
 
 Actions Core Validation #1280 on HEAD `202e69af0d1a129671eccac3910a619758f6813f` exposed two production renderer compile errors: Foundation `selectable` expects a zero-argument activation callback (fixed in `ActionDialogPicker.kt`, now passes the inverse of the host-published selected state), and the Compose semantics Role enum in this dependency does not provide `Role.Slider` (removed from `ActionSplitPane.kt`; its focusable node retains `ProgressBarRangeInfo`, state description and `setProgress` adjustment semantics). These corrections are committed on the same PR branch; a fresh exact-head Actions Core validation is required. Flow Event/Editor Core and Renderer failures from that run remain separate unrelated compile/test blockers and are not changed in this Actions batch. No CI pass is claimed.
+
+
+## Batch — selection-state semantic haptics (2026-12-16)
+
+### Production source slice
+- Add `compose/interaction/ActionSelectionHaptics.kt` as a reusable transition observer bound to an identity and host-published selected state.
+- Update `ActionChip.kt`, `ActionMenuItem.kt`, `ActionButton.kt`, `ActionListItem.kt`, and `ActionNavigationTabs.kt` to invoke the helper for their appropriate selection contract.
+- Initial render and identity baseline are silent; only actual selection state changes produce semantic ToggleOn/ToggleOff or SegmentTick. Clicks themselves do not infer accepted outcomes.
+
+### Validation boundary
+- Existing CI evidence at PR head `dfbbe23453c50ec115730866f531ba7544cb0f2c` currently fails in surrounding Editor Runtime / Flow Event / Editor Presentation compilation and dynamic Gson metadata resolution in APK build. No component verification or phase acceptance is claimed for this source batch.
+- Test-source work remains deferred until the full source maps and plans are complete.
