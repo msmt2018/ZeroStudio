@@ -8,7 +8,7 @@
 |---|---|
 | [独立 Kotlin/JVM Core](./core/README.md) | Core 模块边界、运行时、Provider、Action Tree 与验证契约 |
 | [统一架构设计](./UNIFIED_ACTION_SYSTEM_ARCHITECTURE.md) | 分层架构、核心契约、菜单/导航/Compose Host、主题样式、UX 动效、运行时、稳定性与性能 |\n| [交互设计系统](./INTERACTION_DESIGN_SYSTEM.md) | Material 3 控件状态、触觉语义、动画、无障碍、手势和验收规范 |
-| [交互升级源码地图](./INTERACTION_UPGRADE_SOURCE_MAP.md) | 现有 Compose 控件/模板/Host 的升级责任、场景覆盖与实施顺序 |
+| [交互升级源码地图](./INTERACTION_DESIGN_UPGRADE_SOURCE_MAP.md) | 现有 Compose 控件/模板/Host 的升级责任、场景覆盖与实施顺序 |
 | [Phase 5/7/8/9/10 开发计划](./PHASE_5_7_10_DEVELOPMENT_PLAN.md) | Navigation Host、Renderer、Feature Provider、Legacy Retirement、Hardening 的详细开发计划 |
 | [Phase 5/7/8/9/10 源码地图](./PHASE_5_7_10_SOURCE_MAP.md) | 当前源码、计划新增源码、迁移入口和计划退休源码的分层地图 |
 | [源码文件地图](./UNIFIED_ACTION_SYSTEM_SOURCE_MAP.md) | 当前源码入口、调用方地图、目标包结构、文件职责、迁移映射 |
@@ -17,7 +17,7 @@
 | [Material 3 常用控件组合与 Action 表现边界](./ANDROID_WIDGET_EXTENSION_AND_ACTION_SURFACES.md) | 常用 Material 3 控件组合、显式注册方式、Renderer/Host 边界与当前不实施的自动发现方案 |
 | [现状源码评审](./CORE_ACTIONS_REVIEW.md) | 当前 main 分支旧实现的静态评审与风险记录 |
 | [交互设计系统](./INTERACTION_DESIGN_SYSTEM.md) | Core Actions 生产级 UI/UX、触觉、动效、无障碍和输入规范 |
-| [交互设计升级源码地图](./INTERACTION_DESIGN_UPGRADE_SOURCE_MAP.md) | 现有 Compose 控件逐文件升级范围、计划新增交互基础设施及顺序 |
+| [交互设计升级源码地图](./INTERACTION_DESIGN_UPGRADE_SOURCE_MAP.md) | 同一交互升级地图；逐文件范围、状态矩阵和实施顺序 |
 | [Phase 5/7/8/9/10 开发计划与源码地图](./PHASE_5_7_8_9_10_IMPLEMENTATION_PLAN_AND_SOURCE_MAP.md) | Navigation Host、Compose Renderer、Feature Provider、Legacy Retirement 与 Hardening 的完整计划和文件地图 |
 
 ## 目标与边界
@@ -57,9 +57,18 @@ Actions 仅提供常用 Material 3 控件组合和明确用途的界面模板。
 ## 交互升级与 Phase 5/7/8/9/10 专题文档
 
 - [Interaction Design System](./INTERACTION_DESIGN_SYSTEM.md)
-- [Interaction Upgrade Source Map](./INTERACTION_UPGRADE_SOURCE_MAP.md)
+- [Interaction Upgrade Source Map](./INTERACTION_DESIGN_UPGRADE_SOURCE_MAP.md)
 - [Phase 5/7/8/9/10 Development Plan](./PHASE_5_7_10_DEVELOPMENT_PLAN.md)
 - [Phase 5/7/8/9/10 Source Map](./PHASE_5_7_10_SOURCE_MAP.md)
 - [Unified Action System Roadmap](./UNIFIED_ACTION_SYSTEM_ROADMAP.md)
 
 所有专题文件均按持续开发分支 PR #632 管理。测试源码地图与测试源码修改必须等待全部开发计划和源码地图完成；workflow 修复只处理真实构建根因，不得绕过失败任务。
+
+
+## 当前阶段状态与文档权威顺序（2026-12-15）
+
+- 交互规范以 `INTERACTION_DESIGN_SYSTEM.md` 为准；逐文件升级责任以 `INTERACTION_DESIGN_UPGRADE_SOURCE_MAP.md` 为准。
+- Phase 5/7/8/9/10 的生产实施计划以 `PHASE_5_7_10_DEVELOPMENT_PLAN.md` 为准；逐文件现状/目标地图以 `PHASE_5_7_10_SOURCE_MAP.md` 为准。
+- 总体现有源码索引以 `UNIFIED_ACTION_SYSTEM_SOURCE_MAP.md` 为准；阶段状态与验收条件以 `UNIFIED_ACTION_SYSTEM_ROADMAP.md` 为准。
+- `PHASE_5_7_8_9_10_IMPLEMENTATION_PLAN_AND_SOURCE_MAP.md` 保留为早期合并专题材料；如与上述拆分后的计划/地图冲突，以拆分文件及当前 Git Tree 为准，后续应统一其状态而非复制出第三套路线图。
+- Phase 5 Host、Phase 7 Renderer、Phase 8 Provider Migration 均未整体验收；Phase 9 尚未开始；Phase 10 尚未完成。测试源码地图与新增测试源码仍冻结，直至 Maps/Plans Gate 完成。
