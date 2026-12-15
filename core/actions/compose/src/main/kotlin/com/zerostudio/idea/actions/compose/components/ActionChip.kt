@@ -4,7 +4,6 @@ import androidx.compose.material3.Badge
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.size
@@ -94,18 +93,14 @@ fun ActionChip(
         trailingIcon = when {
             busy -> {
                 {
-                    if (progress == null) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(16.dp),
-                            strokeWidth = 2.dp,
-                        )
-                    } else {
-                        CircularProgressIndicator(
-                            progress = { progress },
-                            modifier = Modifier.size(16.dp),
-                            strokeWidth = 2.dp,
-                        )
-                    }
+                    ActionProgressIndicator(
+                        progress = progress,
+                        modifier = Modifier.size(16.dp),
+                        style = ActionProgressStyle.CIRCULAR,
+                        showPercentage = false,
+                        indicatorSize = 16.dp,
+                        strokeWidth = 2.dp,
+                    )
                 }
             }
             !badgeText.isNullOrBlank() -> {
