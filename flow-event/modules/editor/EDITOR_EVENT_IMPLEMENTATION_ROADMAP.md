@@ -114,3 +114,36 @@ Status: source committed, exact-head compilation and integration unverified. E9 
 - [ ] Implement payload resource pin/unpin/eviction coordination with Journal retention and checkpoint lifecycle.
 - [ ] Implement production projection adapters and actual Sora/DocumentProvider/FileWatcher producer paths; no synthetic adapters.
 - [ ] Re-audit all target tree entries and implementation ledger; Editor test-source gate stays closed until full production-map closure.
+
+
+## Production tranche D-Journal — durable journal and payload retention design (2026-12-15)
+
+Status: **planned, not implemented**. This tranche closes the current E5 gap without opening E10.
+
+### Required production source responsibilities
+- Introduce a storage-backed journal implementation behind the existing `DocumentChangeJournal` SPI; retain `InMemoryDocumentChangeJournal` as VOLATILE fallback.
+- Persist an append record only after validating document ID, stream generation, revision continuity, sequence continuity, payload byte budget and cursor exhaustion.
+- Use a crash-consistent commit protocol: write bounded record bytes to a temporary segment, flush according to configured durability, atomically publish the segment/manifest, and recover only fully committed records.
+- Persist stream-generation high-water metadata so a reopened stream cannot reuse a generation after process restart.
+- Persist checkpoint descriptors and retention floor; reject replay when cursor has expired or generation differs, returning explicit snapshot-recovery outcomes.
+- Define payload ownership/retention lease interfaces. Journal eviction must release retained payload handles only after the record is no longer replayable; do not retain mutable document snapshots or unbounded text.
+- Enforce bounded segment count, retained byte budget, record size, checkpoint cadence, and deterministic close/recovery behavior. No silent truncation.
+
+### Planned file map (source-first)
+1. Storage codec and versioned record framing.
+2. Journal storage configuration and validated limits.
+3. Segment/manifest reader-writer with atomic publication.
+4. Durable journal implementation of append/replay/cursor/checkpoint/retention.
+5. Recovery scanner and integrity/error model.
+6. Payload retention lease contract and storage-owner adapter.
+7. Runtime journal factory integration and status/source-map updates.
+
+### Exit criteria
+- VOLATILE vs DURABLE is truthful and selected by concrete factory configuration.
+- Corrupt/truncated/uncommitted tail handling is deterministic and surfaced.
+- Append is all-or-nothing for a batch; cursor and generation monotonicity survive restart.
+- Retention, expired cursor, payload unavailable, I/O failure and closed journal are explicit outcomes.
+- Runtime teardown releases journal and payload leases in ownership order.
+- Every source file has a real caller/owner; no demo/no-op adapter.
+
+Editor test source planning remains prohibited until the complete production source map (including projection installers, actual renderer/parser/search/save consumers, and legacy call-site migration) is closed and reviewed.
