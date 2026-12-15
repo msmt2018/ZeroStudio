@@ -15,6 +15,11 @@ public object InteractionTopics {
     EventTopic.of<InteractionEvent>("zerostudio.interaction.events")
 }
 
+/**
+ * ActionTriggered is a Interaction-domain contract describing an authoritative cross-module fact.
+ * The owning Interaction producer emits it after the corresponding state transition; consumers
+ * use its stable identifiers/revisions for coordination. cross-module action, navigation, window, dialog, tab, menu and selection facts; widget-local callbacks remain local.
+ */
 public data class ActionTriggered(
   public val actionId: String,
   public val windowId: WindowId? = null,
@@ -25,6 +30,11 @@ public data class ActionTriggered(
   }
 }
 
+/**
+ * NavigationRequested is a Interaction-domain contract describing an authoritative cross-module fact.
+ * The owning Interaction producer emits it after the corresponding state transition; consumers
+ * use its stable identifiers/revisions for coordination. cross-module action, navigation, window, dialog, tab, menu and selection facts; widget-local callbacks remain local.
+ */
 public data class NavigationRequested(
   public val routeId: String,
   public val windowId: WindowId,
@@ -37,6 +47,11 @@ public data class NavigationRequested(
 
 public enum class WindowTransition { CREATED, CLOSED, FOCUSED, BLURRED, RESIZED }
 
+/**
+ * WindowTransitioned is a Interaction-domain contract describing an authoritative cross-module fact.
+ * The owning Interaction producer emits it after the corresponding state transition; consumers
+ * use its stable identifiers/revisions for coordination. cross-module action, navigation, window, dialog, tab, menu and selection facts; widget-local callbacks remain local.
+ */
 public data class WindowTransitioned(
   public val windowId: WindowId,
   public val transition: WindowTransition,
@@ -44,6 +59,11 @@ public data class WindowTransitioned(
 
 public enum class DialogOutcome { OPENED, CLOSED, CONFIRMED, CANCELLED, DISMISSED }
 
+/**
+ * DialogCompleted is a Interaction-domain contract describing an authoritative cross-module fact.
+ * The owning Interaction producer emits it after the corresponding state transition; consumers
+ * use its stable identifiers/revisions for coordination. cross-module action, navigation, window, dialog, tab, menu and selection facts; widget-local callbacks remain local.
+ */
 public data class DialogCompleted(
   public val dialogId: String,
   public val outcome: DialogOutcome,
@@ -54,6 +74,11 @@ public data class DialogCompleted(
   }
 }
 
+/**
+ * TabSelected is a Interaction-domain contract describing an authoritative cross-module fact.
+ * The owning Interaction producer emits it after the corresponding state transition; consumers
+ * use its stable identifiers/revisions for coordination. cross-module action, navigation, window, dialog, tab, menu and selection facts; widget-local callbacks remain local.
+ */
 public data class TabSelected(
   public val windowId: WindowId,
   public val tabId: String,
@@ -63,6 +88,11 @@ public data class TabSelected(
   }
 }
 
+/**
+ * MenuActionTriggered is a Interaction-domain contract describing an authoritative cross-module fact.
+ * The owning Interaction producer emits it after the corresponding state transition; consumers
+ * use its stable identifiers/revisions for coordination. cross-module action, navigation, window, dialog, tab, menu and selection facts; widget-local callbacks remain local.
+ */
 public data class MenuActionTriggered(
   public val menuId: String,
   public val actionId: String,
@@ -75,6 +105,11 @@ public data class MenuActionTriggered(
 }
 
 /** Latest selection is a state snapshot and should normally be held by StateFlow. */
+/**
+ * SelectionState is a Interaction-domain contract describing an authoritative cross-module fact.
+ * The owning Interaction producer emits it after the corresponding state transition; consumers
+ * use its stable identifiers/revisions for coordination. cross-module action, navigation, window, dialog, tab, menu and selection facts; widget-local callbacks remain local.
+ */
 public data class SelectionState(
   public val ownerId: String,
   public val selection: ResourceId?,
