@@ -48,3 +48,15 @@ This map covers Android-side adapters that connect the Kotlin/JVM Editor event p
 - Exact-head compilation and performance evidence.
 
 These responsibilities are not marked completed merely because the protocol contracts exist. No Editor test source or test-plan artifact is included in this increment.
+
+
+
+## Runtime lifecycle owner — 2026-12-15 (PR #644)
+
+The `:editor-core:editor-runtime` integration layer now includes:
+- `EditorDocumentJournalFactory`
+- `EditorDocumentStreamRuntimeConfig`
+- `EditorDocumentStreamSession`
+- `EditorDocumentStreamRuntime`
+
+These classes own document producer generations and lifecycle. They do not add Android UI dependencies to `:flow-event:flow-event-editor` and do not create a second document/session state owner. Exact-head compilation and lifecycle acceptance remain pending. No Editor test sources were added.
