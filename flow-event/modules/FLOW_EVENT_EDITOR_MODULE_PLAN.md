@@ -1,7 +1,7 @@
 # Flow Event Editor — 编辑器增量事件、版本、事务与 Journal 开发计划 / 源码地图
 
 > 规范来源：父计划第 3 节 02 Editor、03 File/Workspace 边缘情况、11 LSP、16 Preview、18 Collaboration；以及第 4–7、10–14 节。
-> 状态（2026-12-15，PR #644 mainline audit）：PR #640 已合并。:flow-event:flow-event-editor main 基线 Git Tree 有 140 个 Kotlin 生产源码文件；PR #644 已清理 12 个无生产调用点的过期/重复源码，当前 PR head 有 128 个生产源码文件，和 128 条实现台账一一对应。完整 tree/blob inventory 见 `modules/editor/EDITOR_PRODUCTION_GIT_TREE_INVENTORY_2026-12-15.md`。真实 editor-api transaction producer、Runtime owner lifecycle、Sora/DocumentProvider/FileWatcher、durable Journal storage、renderer/LSP consumers 尚未形成完整生产闭环。Editor test-source gate 继续关闭；不得规划或新增 Editor 测试源码，直到生产源码地图和本计划全部实现并复核。
+> 状态（2026-12-15，PR #644 mainline audit）：PR #640 已合并。:flow-event:flow-event-editor main 基线 Git Tree 有 140 个 Kotlin 生产源码文件；PR #644 已清理 12 个无生产调用点的过期/重复源码，当前 PR head 有 128 个生产源码文件，和 128 条实现台账一一对应。完整 tree/blob inventory 见 `modules/editor/EDITOR_PRODUCTION_GIT_TREE_INVENTORY_2026-12-15.md`。editor-api committed transaction callback、PieceTree post-commit publisher、editor-runtime Flow Event source/binding 与 StreamGeneration allocator 已实现；但 DocumentStreamRegistry 创建/替换编排、durable Journal/payload retention、snapshot/resync、Sora/DocumentProvider/FileWatcher、renderer/LSP consumers 尚未形成完整生产闭环。Editor test-source gate 继续关闭；不得规划或新增 Editor 测试源码，直到生产源码地图和本计划全部实现并复核。
 > Gradle project：`:flow-event:flow-event-editor`；Package：`com.zerostudio.idea.flow.event.editor`。
 > 依赖：Core + Contracts；核心模型优先 Kotlin/JVM。Android/Sora 依赖仅在 adapter 边界，必要时由 Android 集成层承接。
 
