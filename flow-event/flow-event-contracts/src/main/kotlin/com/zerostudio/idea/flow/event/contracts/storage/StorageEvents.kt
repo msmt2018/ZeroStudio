@@ -18,6 +18,11 @@ public object StorageTopics {
 
 public enum class StorageAvailability { AVAILABLE, UNAVAILABLE, FULL, PERMISSION_CHANGED }
 
+/**
+ * StorageStateChanged is a Storage-domain contract describing an authoritative cross-module fact.
+ * The owning Storage producer emits it after the corresponding state transition; consumers
+ * use its stable identifiers/revisions for coordination. storage availability, operation, cache and snapshot outcome facts; transaction contents and database/platform handles are excluded.
+ */
 public data class StorageStateChanged(
   public val storageId: ResourceId,
   public val availability: StorageAvailability,
@@ -39,6 +44,11 @@ public enum class StorageOperationKind {
 
 public enum class StorageOperationStatus { STARTED, COMPLETED, FAILED, CONFLICT, EXPIRED }
 
+/**
+ * StorageOperationChanged is a Storage-domain contract describing an authoritative cross-module fact.
+ * The owning Storage producer emits it after the corresponding state transition; consumers
+ * use its stable identifiers/revisions for coordination. storage availability, operation, cache and snapshot outcome facts; transaction contents and database/platform handles are excluded.
+ */
 public data class StorageOperationChanged(
   public val operationId: OperationId,
   public val kind: StorageOperationKind,
@@ -58,12 +68,22 @@ public data class StorageOperationChanged(
 
 public enum class CacheTransition { HIT, MISS, INVALIDATED, CLEARED }
 
+/**
+ * CacheChanged is a Storage-domain contract describing an authoritative cross-module fact.
+ * The owning Storage producer emits it after the corresponding state transition; consumers
+ * use its stable identifiers/revisions for coordination. storage availability, operation, cache and snapshot outcome facts; transaction contents and database/platform handles are excluded.
+ */
 public data class CacheChanged(
   public val cacheId: ResourceId,
   public val transition: CacheTransition,
   public val revision: EventVersion,
 ) : StorageEvent
 
+/**
+ * SnapshotRestored is a Storage-domain contract describing an authoritative cross-module fact.
+ * The owning Storage producer emits it after the corresponding state transition; consumers
+ * use its stable identifiers/revisions for coordination. storage availability, operation, cache and snapshot outcome facts; transaction contents and database/platform handles are excluded.
+ */
 public data class SnapshotRestored(
   public val snapshotId: ResourceId,
   public val revision: EventVersion,
