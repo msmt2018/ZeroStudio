@@ -512,3 +512,15 @@ These are updates to existing production paths; the Editor protocol tree remains
 | Editor test planning | Blocked | E9 production source-map closure is not complete |
 
 This addendum is planning/status synchronization only; it does not claim that durable storage code has been written or verified.
+
+
+## Payload retention lifecycle implementation — 2026-12-15
+
+| Area | Status | Notes |
+|---|---|---|
+| Payload retention SPI | Implemented, source-unverified | journal/ChangePayloadRetention.kt; a successful retain returns a closeable pin for the exact reference |
+| In-memory journal payload pins | Implemented, source-unverified | Optional retention store; pins acquired before batch acceptance and released on eviction/close |
+| Append rejection | Updated, source-unverified | PAYLOAD_UNAVAILABLE distinguishes a missing immutable payload from ordinary journal capacity rejection |
+| Storage-owned payload provider | Not implemented | Must be tied to the actual payload storage owner |
+| Durable journal / recovery scanner | Not implemented | Still blocked on codec, atomic segment publication and recovery semantics |
+| Editor tests | Blocked | No test source or test plan added; E9 remains open |
