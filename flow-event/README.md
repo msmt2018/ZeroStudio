@@ -287,3 +287,6 @@ The editor-api/document-engine boundary now exposes immutable committed transact
 
 
 The editor-runtime producer bridge now maps authoritative committed document callbacks into the bounded Editor Flow stream through `EditorDocumentCommittedTransactionSource` and `EditorDocumentFlowEventBinding`. It preserves UTF-8 byte-coordinate edits, uses bounded callback admission and makes overflow explicit. Full-replacement transitions require snapshot recovery. Runtime generation ownership, journal/payload retention, resync and real consumers remain pending.
+
+
+Editor runtime now provides a process-wide monotonic `DocumentStreamGenerationAllocator`. Stream replacement must allocate a generation newer than the active stream. Durable journal deployments must restore its high-water mark from persistent metadata after process restart; the default allocator alone is process-local.
