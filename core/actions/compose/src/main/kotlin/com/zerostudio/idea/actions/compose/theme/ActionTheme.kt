@@ -66,6 +66,8 @@ fun ActionTheme(
         reducedMotion = reducedMotion,
         respectSystemMotion = true,
         hapticSettings = ActionHapticSettings(),
+        progressStyle = progressStyle,
+        feedbackColors = feedbackColors,
         content = content,
     )
 }
@@ -80,6 +82,8 @@ fun ActionTheme(
     reducedMotion: Boolean,
     respectSystemMotion: Boolean,
     hapticSettings: ActionHapticSettings,
+    progressStyle: ActionProgressStyle = ActionProgressStyle.LINEAR,
+    feedbackColors: ActionFeedbackColors? = null,
     content: @Composable () -> Unit,
 ) {
     val systemAnimationsEnabled = rememberSystemAnimationsEnabled()
@@ -95,9 +99,10 @@ fun ActionTheme(
 
     CompositionLocalProvider(
         LocalActionPresentationTokens provides tokens,
-        LocalActionReducedMotion provides reducedMotion,
+        LocalActionReducedMotion provides resolvedReducedMotion,
         LocalActionProgressStyle provides progressStyle,
         LocalActionFeedbackColors provides feedbackColors,
+        LocalActionHapticFeedback provides actionHaptics,
         content = content,
     )
 }
