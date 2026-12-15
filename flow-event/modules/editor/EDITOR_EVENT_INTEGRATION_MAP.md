@@ -62,3 +62,8 @@ The current PR branch now contains the following production path:
 The source registers its callback before sampling the initial revision. Events that race with initial-cursor sampling are buffered and filtered if already represented by that cursor. Sequence is derived from the committed document version because the authoritative owner increments the version exactly once for every committed edit/history operation. A producer lifetime receives its StreamGeneration from the external runtime owner.
 
 Oversized edits, excessive descriptor counts and undo/redo are emitted as explicit full-replacement records, not truncated inline deltas. The receiving stream must resolve these through the versioned DocumentSnapshotProvider/resync path. That recovery connection, generation registry, journal/payload retention and consumer wiring remain open. No test source was added.
+
+
+## Generation ownership
+
+`editor-runtime/DocumentStreamGenerationAllocator` allocates globally monotonic producer generations without a per-document counter map. A replacement caller passes the active stream generation to `next(previous)`; the result is strictly newer. The allocator default is process-local. If a durable Journal survives process restart, the runtime must restore the allocator high-water mark from persisted generation metadata before opening a replacement stream.
