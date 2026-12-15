@@ -426,7 +426,7 @@ Updated `stream/DocumentChangeStream.kt` and `stream/DocumentConsumerRegistratio
 ## Exact PR #644 inventory refresh — 2026-12-15
 
 - Previous reconciled subtree: `bbac90587e458ec63083d8be8715e3eae9c7f306` (129 blobs, `truncated=false`).
-- Current exact subtree: `d520452002f378d0611c40eff9aab4bf12d3efe1` (130 Kotlin blobs, `truncated=false`).
+- Current exact subtree: `f4726150247afd7b59526a6ca55813ae0924c369` (130 Kotlin blobs, `truncated=false`).
 - Current implementation ledger: **130** rows, including `identity/DocumentConsumerId.kt` and `journal/ChangePayloadRetention.kt`.
 - Main baseline remains 140 Kotlin blobs; the 12 superseded paths remain removed. The two additional PR-head-only files provide Editor consumer identity and journal payload-retention ownership.
 
@@ -529,7 +529,7 @@ This addendum is planning/status synchronization only; it does not claim that du
 ## Exact PR #644 Journal payload-retention source update — 2026-12-15
 
 - Exact PR HEAD: `b371bda79e198fc1798c60d7ab228e6df8fe09d3`.
-- Exact Editor subtree: `d520452002f378d0611c40eff9aab4bf12d3efe1`; Git Trees API `truncated=false`; **130 Kotlin production files**.
+- Exact Editor subtree: `f4726150247afd7b59526a6ca55813ae0924c369`; Git Trees API `truncated=false`; **130 Kotlin production files**.
 - Added `journal/ChangePayloadRetention.kt`; updated `JournalAppendResult.kt` and `InMemoryDocumentChangeJournal.kt` to optionally acquire immutable payload pins before batch admission, roll back on rejection/cancellation, and release pins on retention eviction or journal close.
 - The in-memory implementation remains `VOLATILE`. No concrete payload-store owner or durable journal backend is claimed.
 - No Editor test source or test plan was added; E9/E10 gates remain unchanged.
@@ -537,9 +537,14 @@ This addendum is planning/status synchronization only; it does not claim that du
 
 ### Dispatcher consistency follow-up — 2026-12-15
 
-`DocumentChangeDispatcher` now treats `PAYLOAD_UNAVAILABLE` as a committed-but-unjournaled failure: it records the batch as not delivered and marks the journal out of sync. The batch is not published live after the journal rejects it, preventing the stream from advancing beyond a journal that cannot replay the transaction. The exact Editor subtree remains 130 Kotlin production files; updated subtree SHA: `d520452002f378d0611c40eff9aab4bf12d3efe1`.
+`DocumentChangeDispatcher` now treats `PAYLOAD_UNAVAILABLE` as a committed-but-unjournaled failure: it records the batch as not delivered and marks the journal out of sync. The batch is not published live after the journal rejects it, preventing the stream from advancing beyond a journal that cannot replay the transaction. The exact Editor subtree remains 130 Kotlin production files; updated subtree SHA: `f4726150247afd7b59526a6ca55813ae0924c369`.
 
 
 ### Closed-journal replay guard — 2026-12-15
 
-`InMemoryDocumentChangeJournal.close()` releases payload pins; therefore replay and cursor lookup now reject/return null after closure. `JournalReplayResult.JournalClosed` is mapped by `JournalReplayCoordinator` to the explicit `JOURNAL_CLOSED` snapshot-recovery reason. This prevents a closed journal from returning records whose external payload pins have already been released. Current Editor tree: 130 Kotlin production files; subtree SHA `d520452002f378d0611c40eff9aab4bf12d3efe1`.
+`InMemoryDocumentChangeJournal.close()` releases payload pins; therefore replay and cursor lookup now reject/return null after closure. `JournalReplayResult.JournalClosed` is mapped by `JournalReplayCoordinator` to the explicit `JOURNAL_CLOSED` snapshot-recovery reason. This prevents a closed journal from returning records whose external payload pins have already been released. Current Editor tree: 130 Kotlin production files; subtree SHA `f4726150247afd7b59526a6ca55813ae0924c369`.
+
+
+### Cursor metadata after close — clarification
+
+The journal may still resolve a cursor from its retained in-memory metadata after close; this does not authorize replay. `replayAfter` is the authoritative closed-state gate and returns `JournalReplayResult.JournalClosed`, while checkpoint lookup returns null. This lets the replay coordinator distinguish a closed journal from an expired cursor and fall back to snapshot recovery without exposing unpinned payload entries. Current Editor subtree SHA: `f4726150247afd7b59526a6ca55813ae0924c369` (130 Kotlin blobs, `truncated=false`).
