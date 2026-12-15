@@ -337,3 +337,12 @@ The segmented control now treats the host-published checked ActionId as the auth
 The command palette bounds query input to 512 characters before local filtering, preventing unbounded paste/input from turning a bounded result surface into an unbounded search workload. IME Search now dispatches the currently keyboard-selected interactable result, matching Enter behavior, instead of silently dispatching the first interactable result. Clearing the query also resets the keyboard selection index. Query normalization and filtering remain deterministic over the immutable resolved snapshot.
 
 No test source was added or modified. Phase 7 remains open pending exact-head CI and later accessibility/device evidence.
+
+
+## 2026-12-15 — Split-pane divider interaction and accessibility
+
+Production path: `compose/components/ActionSplitPane.kt`.
+
+The divider is now a keyboard-focusable adjustable control, not only a pointer draggable strip. Its visual rule remains a thin Material 3 OutlineVariant separator, while the interactive hit region is at least 48dp on the active axis. Horizontal movement respects LTR/RTL logical direction; vertical movement uses Up/Down. Only KeyDown is consumed for recognized axis keys. The semantic node exposes Slider role, a host-overridable content description and state description, the current bounded range, and the adjustable set-progress action for assistive technology. Pointer drag and semantic/keyboard adjustment all clamp to the same minimum-pane interval.
+
+The current ratio, axis size, minimum fraction and callback are read through updated state in the drag callback, preventing a long-running gesture from applying deltas against stale composition captures. The host remains the source of truth for the ratio and persistence. No test source was added or modified; exact-head compile and accessibility/device verification remain required.
