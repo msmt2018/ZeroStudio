@@ -1280,3 +1280,10 @@ The in-memory Journal's close operation releases payload pins; its replay API no
 ### Cursor metadata after close — clarification
 
 The journal may still resolve a cursor from its retained in-memory metadata after close; this does not authorize replay. `replayAfter` is the authoritative closed-state gate and returns `JournalReplayResult.JournalClosed`, while checkpoint lookup returns null. This lets the replay coordinator distinguish a closed journal from an expired cursor and fall back to snapshot recovery without exposing unpinned payload entries. Current Editor subtree SHA: `f4726150247afd7b59526a6ca55813ae0924c369` (130 Kotlin blobs, `truncated=false`).
+
+
+## PR #644 — production source increment checkpoint (2026-12-16)
+
+Contracts KDoc review was expanded to the remaining 13 aggregate domain files (Collaboration, Debugger, Git, Interaction, Lifecycle, LSP, Plugin, Preview, Project/Build, Search, Security, Settings and Storage). Together with the previously handled Terminal, AI Assistant, Network, Editor and Workspace files, public payload data-class declarations now have domain-owner and boundary descriptions across the 18 aggregates. This is not a declaration-level semantic/compatibility acceptance: per-field invariants, real producer/consumer call-sites, Scope mapping, cadence/payload limits and schema evolution remain to be audited.
+
+Latest checked PR head before this tranche was `f85f41fabe05611b5442582b4f33ec0a088a6755`; Actions at that head were not green. Flow Event Core reported 3 existing test failures; Android adapter compilation failed due to unresolved `CallbackFlowAdapter` and a missing `documentId` argument; Editor renderer compilation reported multiple API mismatches; Editor Core reported the same 3 test failures; APK validation reported an Actions test failure plus Android adapter compile failure. These are exact logged findings from that head and must be rechecked at the new head. This tranche adds no test sources and does not authorize test planning.
