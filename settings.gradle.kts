@@ -24,7 +24,6 @@ pluginManagement {
         includeGroupByRegex("com\\.github\\..*")
       }
     }
-    maven("https://repo1.maven.org/maven2/")
     maven("https://repo.itextsupport.com/android")
     maven(url = "https://repo.gradle.org/gradle/libs-releases/")
     maven { url = uri("${rootProject.projectDir}/gradle/libs") }
