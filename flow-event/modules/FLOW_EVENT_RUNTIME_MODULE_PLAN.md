@@ -6,7 +6,7 @@
 > Gradle project：:flow-event:flow-event-runtime
 > Package：com.zerostudio.idea.flow.event.runtime
 > 核对基线：PR #644 base/main HEAD `d40762ae98356eecf7f81cf79d2f54a6780157fb`（2026-12-15）；本次 PR branch 增量单独标记。
-> 当前状态：PR base/main 有 35 个 Runtime 生产 Kotlin 文件、8 个测试源码；当前 PR 分支新增 8 个 Runtime 生产 Kotlin 文件（3 个 Health Snapshot + 5 个 Startup Transaction），分支共 43 个生产 Kotlin 文件。Health/Monitoring 仅完成按需快照；R8 已新增一次性启动事务并接入 IDEApplication composition root：Application Domain、Settings bridge、Connectivity bridge 按依赖顺序启动，失败时按逆序 cancel/join bridge jobs 并关闭 Runtime；尚未获得 exact-head compile/test 证据。Settings 与 Network 是已确认首批 app 集成，其余业务域未形成接入闭环。
+> 当前状态（PR #644 branch，head `8f267e8b7e12bcef2cbb345288957bf3fa9ab61c`）：PR base/main 有 35 个 Runtime 生产 Kotlin 文件、8 个测试源码；当前分支新增 8 个 Runtime 生产 Kotlin 文件（3 个 Health Snapshot + 5 个 Startup Transaction），合计 43 个 Runtime 生产 Kotlin 文件。R8 的 one-shot startup transaction 已接入 IDEApplication composition root，真实顺序为 Application Domain → Settings bridge → Connectivity bridge；失败步骤在补偿句柄交付前自行 cancel/join，已完成步骤由事务逆序补偿，最终关闭 Runtime。R8 为 SOURCE / INTEGRATION，尚未 Accepted。R9 仅完成 payload-free on-demand health snapshots；observer、metrics、trace、drop/latency summaries 未实现。当前 exact-head Actions workflows 均已取消，不能记为 BUILD / TEST 通过。Settings 与 Network 是已确认首批 app 集成，其余业务域未形成接入闭环。
 
 ## 1. 目标与模块定位
 
@@ -209,7 +209,7 @@ Query 优先使用直接 suspend API；只有确有 request/response 关联、de
 
 New → Starting → Open → Closing → Closed。
 
-当前已实现部分状态和关闭路径；启动 rollback 尚未完整实现。所有状态转换必须线程安全、幂等并能被并发调用观察到。
+Hub 的 OPEN/CLOSING/CLOSED 关闭路径已实现；启动失败回滚由独立的 `RuntimeStartupTransaction` 管理，并已接入 IDEApplication composition root。该事务不改变 Hub 自身状态机，也不替代 Hub close。所有状态转换必须线程安全、幂等并能被并发调用观察到。
 
 ### 5.2 Domain 状态
 
@@ -442,7 +442,7 @@ New → Starting → Open → Closing → Closed。
 | R5 Application composition | Hilt、ApplicationEventRuntime、Settings/Network bridge | app compile/test 通过，listener/sink teardown 验证 |
 | R6 Scope isolation | Account/Workspace/Project/Window/Document/Session 组合 | 多账号多窗口隔离测试通过 |
 | R7 Domain facade | 仅为已审计的真实领域创建薄 facade | 无重复执行逻辑；每个 facade 有双端调用点 |
-| R8 Startup rollback | [~] 新增 one-shot RuntimeStartupTransaction、step compensation、reverse-order NonCancellable rollback 与 failure aggregation；真实 Application/Hilt startup wiring 未完成 | 接入真实 startup steps；故障注入覆盖每个 startup step、多个 rollback failure 与 cancellation；确认失败后 Hub 不残留 Open |
+| R8 Startup rollback | [~] one-shot RuntimeStartupTransaction 已接入 IDEApplication composition root；Application Domain、Settings bridge、Connectivity bridge 按序启动，补偿按逆序 cancel/join，失败后关闭 Runtime | 故障注入覆盖每个 startup step、多个 rollback failure、调用方 cancellation、bridge 提前终止/readiness、Runtime close failure；exact-head compile/CI 通过后再评估 Accepted |
 | R9 Health / Monitoring | [~] 本 PR 增加 Domain/Hub/Registry 按需 health snapshot；后续 observer、metrics、trace、drop/latency summaries 仍待实现 | 有界开销、隐私脱敏、关闭后无泄漏；snapshot 不作为同步信号 |
 | R10 Recovery | snapshot resync、retry/idempotency adapter、durable capability probing | 真实 authoritative state/storage adapter 接入后才验收 |
 | R11 Migration | 逐域旧 EventBus / 专用流桥接和替换 | P0 audit 完成、双端行为对等、无重复投递 |
@@ -469,10 +469,10 @@ New → Starting → Open → Closing → Closed。
 1. PR base/main `d40762ae98356eecf7f81cf79d2f54a6780157fb` 有 35 个 Runtime 生产 Kotlin 文件和 8 个模块测试文件；当前 PR 分支有 43 个 Runtime 生产 Kotlin 文件（35 base + 8 branch-only），但没有新增测试源码。文件存在不等于 exact-head 编译或功能验收通过。
 2. PR #644 早期 Flow Event run #49445241012 在 root project classpath resolution 阶段遇到 Maven Central HTTP 429（Protobuf / Gradle Plugin Publish plugin marker），没有进入 Core Kotlin compile。当前分支已在 root 和 included build-logic 仓库列表中将 `repo1.maven.org` 备用 endpoint 前置于 `mavenCentral()`；必须以最终 PR head 的 Actions Core、Flow Event、Editor Core 验证结果确认，不把之前的限流失败写成 Runtime 源码编译失败。
 3. Settings / Network 是首批真实接入；其他 16 个领域没有据此获得“已集成”状态。
-4. Health/Monitoring 当前仅有 payload-free on-demand snapshot；observer/metrics/trace 尚未实现。R8 已有通用 startup transaction 生产源码，但尚未接入真实 application startup；Recovery 与 Domain-specific facade 仍待开发。
+4. Health/Monitoring 当前仅有 payload-free on-demand snapshot；observer/metrics/trace/drop/latency summaries 尚未实现。R8 已接入真实 application startup，但仍是 SOURCE / INTEGRATION，未达到 Accepted；需审查 readiness、提前终止、补偿失败、调用方取消和 Runtime close failure。Recovery 与 Domain-specific facade 仍待开发。
 5. P0 旧 EventBus audit 仍未关闭；Runtime 并行桥接不是旧模块移除许可。
 6. Request registry 有基础实现，但没有真实业务调用点；应先验证其必要性和调用模型，再扩展功能。
-7. 下一步验证 Maven Central alternate endpoint 能否解除插件解析限流，并完成 exact-head Core → Contracts → Runtime 编译；随后继续补齐 R8 的 Application composition 接线，再依据真实 authoritative state adapter 设计 R10 Recovery。测试源码仍等待完整生产源码地图与计划门槛关闭后再进入。
+7. 下一步先取得当前 PR head 的有效 Actions 结果（最近一组 runs 被取消，不能作为编译证据），确认 Core → Contracts → Runtime → App 的编译链；随后按生产优先顺序补齐 R8 的失败边界与 R9 observer SPI 设计。R10 Recovery 必须等待真实 authoritative state/storage adapter。测试源码仍等待全部生产源码地图与计划门槛关闭后再进入。
 
 ## 13. 文档维护
 
@@ -484,3 +484,5 @@ New → Starting → Open → Closing → Closed。
 
 
 > **Status reconciliation (2026-12-15):** R8 Startup rollback coordinator is wired into `IDEApplication` composition root (application-domain → settings bridge → connectivity bridge). The latest exact-head workflow runs for commit `cbf83e323b9c844d3ba149bbf830490773d317b0` were cancelled (49450414441, 49450414466, 49450414429, 49450414558, 49450414543); compile/test acceptance remains unverified. R8 remains implementation-integrated but not Accepted pending review of early bridge termination/readiness, startup failure, parent cancellation, compensation failure and Runtime close failure paths.
+
+> **PR #644 status reconciliation (2026-12-15, head `8f267e8b7e12bcef2cbb345288957bf3fa9ab61c`):** R8 startup transaction is wired into the real `IDEApplication` startup sequence; the former statements that composition-root wiring was missing are superseded. R8 remains not Accepted because fault-injection/early-termination/cancellation/close-failure verification is outstanding. R9 remains snapshot-only. Runs `49507339187`, `49507339370`, `49507339212`, `49507339200`, and `49507339433` were cancelled or pending without completed validation; no exact-head build/test pass is recorded.
