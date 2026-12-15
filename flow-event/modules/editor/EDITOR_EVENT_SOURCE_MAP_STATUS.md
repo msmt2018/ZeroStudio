@@ -369,3 +369,16 @@ The PR branch removed the twelve superseded files listed above. The current sour
 | `editor-core/document-engine/src/main/kotlin/com/zerostudio/idea/editor/document/storage/PieceTreeEditorDocument.kt` | Publishes records after apply and history navigation; maps ranges into post-commit coordinates | IMPLEMENTED_UNVERIFIED |
 
 The producer boundary now exists at the authoritative document owner. It is not yet a Flow Event producer: the editor-runtime bridge must map Editor API identities/versions/origins into Contracts and Editor protocol types, assign a document stream generation, preserve callback order, and make bounded callback overflow trigger explicit stream recovery. Undo/redo use full-replacement records and require snapshot resynchronization. Do not treat the old compact `EditResult` listener as a complete transaction source.
+
+
+## Editor Runtime committed transaction bridge — 2026-12-15
+
+| External source | Responsibility | Status |
+|---|---|---|
+| `editor-core/editor-runtime/src/main/kotlin/com/zerostudio/idea/editorcore/event/EditorDocumentCommittedTransactionSource.kt` | Bounded listener-to-Flow source; API identity/version/origin/range mapping; full-replacement fallback on payload limits; explicit overflow | IMPLEMENTED_UNVERIFIED |
+| `editor-core/editor-runtime/src/main/kotlin/com/zerostudio/idea/editorcore/event/EditorDocumentFlowEventBinding.kt` | Owns EditorEventAdapter, callback teardown, graceful queue drain and failure propagation | IMPLEMENTED_UNVERIFIED |
+| `editor-core/editor-runtime/build.gradle.kts` | Public dependency on flow-event-editor | UPDATED_UNVERIFIED |
+
+Producer path: `EditTransaction → PieceTreeEditorDocument → CommittedDocumentTransaction → EditorDocumentCommittedTransactionSource → EditorEventAdapter → DocumentChangeDispatcher`.
+
+The source registers before sampling initial revision and filters records already included in that initial cursor. Callback admission is bounded and overflow is explicit. The stream owner must supply a new StreamGeneration for each producer lifetime. Full-replacement records (undo/redo and payload/descriptor budget overflow) require a snapshot provider and resync coordinator; those are not yet wired. The map therefore marks the producer bridge implemented but does not mark end-to-end recovery or consumer integration complete.
