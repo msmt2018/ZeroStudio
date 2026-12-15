@@ -184,7 +184,10 @@ private fun ActionNavigationDrawerContent(
                     label = { Text(definition.title) },
                     selected = node.state.checked,
                     onClick = {
-                        if (isEnabled && !node.state.checked) onAction(node)
+                        if (isEnabled && !node.state.checked) {
+                            haptics?.perform(ActionHapticType.SEGMENT_TICK)
+                            onAction(node)
+                        }
                     },
                     modifier = Modifier
                         .fillMaxWidth()
