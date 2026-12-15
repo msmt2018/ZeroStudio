@@ -7,8 +7,6 @@ import com.zerostudio.idea.flow.event.editor.stream.DocumentStreamPublishResult
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.cancelAndJoin
-import kotlinx.coroutines.launch
 
 /**
  * Owns the committed-document source and its single EditorEventAdapter collector.
@@ -36,6 +34,7 @@ public class EditorDocumentFlowEventBinding(
     )
     job = adapter.start(ownerScope, onDispatchResult)
     job.invokeOnCompletion { cause ->
+      committedSource.close()
       if (cause != null && cause !is CancellationException) {
         try {
           onFailure(cause)
@@ -46,13 +45,19 @@ public class EditorDocumentFlowEventBinding(
     }
   }
 
+  /** Stops new document callbacks; queued commits are drained before the adapter's bounded tail flush. */
   override fun close() {
-    job.cancel()
     committedSource.close()
   }
 
-  /** Cancels collection, unregisters the document callback and waits for bounded tail cleanup. */
+  /** Gracefully drains queued committed records and waits for the adapter's bounded tail flush. */
   public suspend fun closeAndJoin() {
+    committedSource.close()
+    job.join()
+  }
+
+  /** Explicitly aborts collection; the adapter still attempts its bounded non-cancellable tail flush. */
+  public suspend fun cancelAndJoin() {
     job.cancel()
     committedSource.close()
     job.join()
