@@ -20,8 +20,8 @@
 
 # ZeroStudio Flow Event — 全场景开发计划与源码地图
 
-> 状态（2026-12-15）：Core、Contracts、Runtime、Android 的 Gradle 模块与主要生产源码已存在；Editor Gradle 模块此前为空，本轮开始补齐生产协议。Editor 专项仍处于生产实现阶段；P0 旧 EventBus 调用点审计/迁移未关闭。Testing 与 Diagnostics 模块尚未注册为正式 Gradle 模块；Benchmark 已注册但需按模块顺序推进。main exact HEAD 的 Flow Event、Editor Core、Renderer 验证失败，不能宣称构建通过。
-> 核对基线：2026-12-15，main HEAD `2bcecc0bca818846692dd226b0e533bb47b2791e`；Editor 生产源码首批工作分支 `feat/flow-event-editor-foundation`。
+> 状态（2026-12-15，PR #644 主线审计后）：PR #639、PR #640 均已合并；PR #640 merge commit 为 `b167544a4b1ad455c397de64dcc17a0f67358f3f`。main 审计基线 `d40762ae98356eecf7f81cf79d2f54a6780157fb` 的 Editor Kotlin Git Tree 有 140 个文件；当前 PR #644 分支删除 12 个无生产调用点的过期/重复源码，保留 128 个与实现台账一一对应的生产源码。已新增 editor-api committed transaction callback、PieceTree post-commit publisher、editor-runtime Flow Event source/binding 和单调 StreamGeneration allocator。剩余工作包括 Runtime stream registry/替换编排、durable Journal/payload retention、snapshot/resync、真实消费者和旧 EventBus 迁移。Editor 测试源码规划/开发仍禁止。PR #644 exact-head build 尚未运行，不宣称编译或测试通过。
+> 核对基线：PR #644 base/main `d40762ae98356eecf7f81cf79d2f54a6780157fb`；Editor main baseline subtree `051479ed5a98e23a811332370ab1d11595ed7c70`（140 blobs）；PR branch 当前 Editor subtree `74e968233e28476b26d4b46530909ee3104ba873`（128 blobs）。
 > 主线状态：PR #620 合入 P1 Core，PR #621 文档复核已合并。历史 Core Verification #308 编译失败、#309 被取消；当前 main 精确 HEAD 的 Core #322 与 Editor Core/Flow Event #846 均失败于 Core 编译，APK #3352 正在运行，尚无成功验证结论。
 > 目标：为 ZeroStudio 建立统一、强类型、可组合、可观测、可测试的 Kotlin Flow 事件基础设施，覆盖 IDE 当前业务与未来扩展场景。
 > 约束：简单场景保持简单；复杂场景按需引入隔离、背压、顺序、持久化和恢复能力。事件系统不替代 UI 回调、Repository、数据库事务、任务执行器或 IPC。
@@ -1087,12 +1087,12 @@ Repository audit findings that constrain implementation:
 - `:editor-core:editor-runtime` already contains a coarse editor Flow Event facade (`EditorDomainEvent`, `EditorEventBus`, `EditorEventHub`). It is not the ordered incremental protocol. New work must integrate with this facade and migrate the committed-change producer rather than create another global bus/hub.
 - Core EventSequence is partition-local delivery order; EventVersion/schemaVersion/journal cursor/document revision remain distinct concepts.
 
-Current Editor gate: design/source-map expansion complete for this increment; production sources not yet implemented; no Editor test sources are added until all production source-map and plan items are complete. The source map is a target contract, not evidence of file existence. Mark implementation only after the actual production file is committed.
+Current Editor gate (2026-12-15, PR #644): the mainline production source map has been reconciled against the exact Git Tree; PR #644 removes 12 superseded files and retains 128 mapped production files. The producer callback and runtime bridge are implemented but compile-unverified; stream registry, durable Journal, snapshot recovery and real consumers remain open. No Editor test-source planning or implementation is authorized until every production responsibility is implemented and the plan/source map are reviewed against the exact tree.
 
 
-### Editor E1 production increment — 2026-12-15
+### Editor E1 production increment — historical milestone, merged
 
-The Editor production branch `feat/flow-event-editor-production` / draft PR #639 now contains the first 11 Editor protocol production files (typed revision/sequence/generation/transaction identity, Contracts identity bridge, UTF-8 byte ranges, immutable edit descriptors, payload references, commit origin and typed DocumentChange topic). The plan/source-map ledger records these as `IMPLEMENTED_SOURCE_UNVERIFIED`; no Gradle compile or tests are claimed. Editor test-source planning remains blocked until all production source-map entries are implemented and reviewed.
+The original Editor production branch `feat/flow-event-editor-production` and PR #639 were merged (merge commit `799cee7a22ed31ada5e25d461fdad52b77ea63e5`); PR #640 subsequently merged the production document-change foundation into main (merge commit `b167544a4b1ad455c397de64dcc17a0f67358f3f`). The first 11 protocol files and follow-up implementation slices below are historical development records, not open PR state. Current mainline and PR #644 source counts/status are defined by the 2026-12-15 audit checkpoint above and `modules/editor/EDITOR_EVENT_SOURCE_MAP_STATUS.md`.
 
 
 E1 follow-up: the inline text payload ceiling is now 64 KiB; oversized replacements must use immutable payload references. UTF-8 byte length is counted without an intermediate ByteArray, and committed ranges are validated for order/non-overlap. The additional sources are tracked in the Editor source-map ledger. These changes are committed but remain compile-unverified; no tests were added or run.
@@ -1127,13 +1127,11 @@ Editor L3 stream increment: added bounded per-document SharedFlow delta streams,
 
 Editor Journal increment: committed bounded cursor-addressable journal, SHA-256 event integrity, retention, replay pages, checkpoint contract, in-memory volatile implementation and durable storage SPI. Dispatcher writes the journal before live delivery; append failure fails closed and forces snapshot recovery. The in-memory implementation is not durable and no durable backend is complete. No Editor tests were added; sources remain unverified.
 
-## Editor 分支与源码状态复核（2026-12-15）
+## Editor 分支与源码状态复核（2026-12-15，已由 PR #644 校正）
 
-本节更正历史 Editor 状态描述。main 当前已注册 :flow-event:flow-event-editor Gradle project，但模块目录只有 build.gradle.kts，尚无 Editor src/main 源码。独立分支 feat/editor-renderer-flow-event-expansion 的 flow-event/ 树仅含总体计划、README、audit、Core 和 Android，未发现 Editor 模块或 Editor 生产源码。
+此前“main 只有 build.gradle.kts / Editor src/main 为空 / PR #639 尚未合并”的记录已过期。PR #639 已合并，PR #640 将生产基础合入 main。当前 main 审计基线的 Editor Git Tree 为 140 个 Kotlin 文件；PR #644 在指定分支移除了 12 个无生产调用点的过期/重复源码，当前 PR head 保留 128 个与实现台账一一对应的生产文件。完整 main baseline 路径/blob 清单见 `modules/editor/EDITOR_PRODUCTION_GIT_TREE_INVENTORY_2026-12-15.md`，当前状态见 `modules/editor/EDITOR_EVENT_SOURCE_MAP_STATUS.md`。
 
-专用分支 feat/flow-event-editor-production 的 PR #639 目前未合并，文件清单包含 128 个 Kotlin 生产源码文件。源码已覆盖 typed publisher/subscriber、DocumentChange stream、identity/revision/transaction、payload limits、consumer continuity、snapshot resync、in-memory Journal、interaction、render/layout、language/search/history/save/formatting/file/code intelligence/structure。逐文件清单与状态见 modules/editor/EDITOR_EVENT_SOURCE_MAP_STATUS.md，跨分支证据见 modules/editor/BRANCH_AUDIT_2026-12-15.md。
-
-准确状态：源码存在于 PR 分支，但未合并、未完成精确 head 编译验收。PR #639 对应的 Flow Event Modules Verification run 结果为 cancelled，不是通过。真实 editor-api/Sora/DocumentProvider/FileWatcher producer 接线、Runtime scope owner 生命周期、durable Journal Storage adapter、真实 renderer visible-range 消费及 parser/LSP 请求取消接线仍未完成。测试源码规划与开发继续延后，直到完整生产源码地图和专项计划实现完毕。
+PR #644 已新增 editor-api 的 immutable committed transaction callback、PieceTree 的有序 post-commit publisher、editor-runtime 的 bounded Flow source/binding，以及 StreamGeneration allocator。当前仍未完成 Runtime stream registry 创建/替换编排、durable Journal/payload retention、snapshot/resync、Sora/DocumentProvider/FileWatcher adapters、renderer visible-range consumer、parser/LSP cancellation 与旧 EventBus 调用点迁移。PR #644 exact-head compile 尚未运行；不能把源码存在或 PR mergeable 当作构建通过。Editor 测试源码规划/开发继续关闭，直到全部生产源码职责实现并复核。
 Editor journal replay increment: added bounded replay requests, explicit replay outcomes and an integrity-checked coordinator. Replay applies entries through the same processor continuity gate, is permitted only for recoverable gaps, and completes only at the exact live stream head. Otherwise it requires snapshot recovery or further paging. The live collector must be paused during replay. No Editor tests were added; sources remain unverified.
 
 Editor adapter/lifecycle increment: added protocol capability declarations, contiguous transaction batching, editor-api committed-transaction adapter, lifecycle-owned stream collector, external-file reconciliation orchestration, undo/redo bridge, save lifecycle bridge and independent metadata revision. These adapters do not become authoritative document storage; editor-api remains the transaction owner. No Editor tests were added; sources remain unverified.
