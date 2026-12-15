@@ -233,3 +233,23 @@ A branch-local audit after the Context Menu import fix found two additional inco
 - `compose/components/ActionToolbar.kt` imported both `androidx.compose.foundation.focusGroup` and the invalid `androidx.compose.ui.focus.focusGroup` symbol.
 
 Both invalid UI-focus imports have been removed. The `Modifier.focusGroup()` calls remain and resolve through `androidx.compose.foundation.focusGroup`. `ActionContextMenu.kt` already uses the Foundation package. This correction changes imports only; it does not alter menu focus traversal, focus restoration, pointer-trigger ownership, or host Back handling. The exact current PR head's Actions Core Validation was still running at audit time, so the fix requires a new exact-head workflow result before compile success can be claimed. No test source was added under the source-map-first gate.
+
+
+## 2026-12-15 — Foundational button semantic contract correction
+
+### Audited production source
+- `compose/components/ActionButton.kt` is the shared implementation for FilledTonal ActionButton and IconButton.
+- `ActionDefinition.presentationKind` is the authoritative presentation discriminator; `ActionState.checked/indeterminate` is state data and must not by itself make a command button a toggle.
+- `ActionState.isBusy` is the common pending/progress predicate.
+
+### Production implementation
+- Both button renderers now use one renderer-local semantics modifier.
+- `CHECKBOX_MENU_ITEM` exposes Checkbox role and Off/On/Indeterminate state.
+- `RADIO_MENU_ITEM` exposes RadioButton role and selected state.
+- `SWITCH_MENU_ITEM` exposes Switch role and Off/On state.
+- All other presentation kinds expose Button role, so incidental checked bits do not create false toggle semantics.
+- Busy progress text takes precedence over disabled-reason text; disabled controls expose the published disabled reason when present.
+- IconButton continues to enforce its independent 48dp minimum target; this is not delegated to presentation-token overrides.
+
+### Remaining scope
+This closes only the semantic-role/state mismatch in the two foundational button renderers. It does not add toggle haptics, change action dispatch, infer success/error, or complete font-scale, hover/focus, RTL and device acceptance. Test-source work remains gated until all source maps and plans are complete and reconciled.
