@@ -18,6 +18,11 @@ public object LanguageServerTopics {
 
 public enum class ServerTransition { STARTED, STOPPED, CRASHED, RESTARTED, INITIALIZED }
 
+/**
+ * LanguageServerStateChanged is a Language Server-domain contract describing an authoritative cross-module fact.
+ * The owning Language Server producer emits it after the corresponding state transition; consumers
+ * use its stable identifiers/revisions for coordination. server state, request outcome, diagnostics revision and capabilities; source text, diagnostics payloads and protocol messages stay on dedicated APIs.
+ */
 public data class LanguageServerStateChanged(
   public val serverId: ServerId,
   public val transition: ServerTransition,
@@ -35,6 +40,11 @@ public enum class LanguageFeature {
   COMPLETION, HOVER, DEFINITION, REFERENCES, RENAME, CODE_ACTION, FORMATTING, SEMANTIC_TOKENS,
 }
 
+/**
+ * LanguageRequestFinished is a Language Server-domain contract describing an authoritative cross-module fact.
+ * The owning Language Server producer emits it after the corresponding state transition; consumers
+ * use its stable identifiers/revisions for coordination. server state, request outcome, diagnostics revision and capabilities; source text, diagnostics payloads and protocol messages stay on dedicated APIs.
+ */
 public data class LanguageRequestFinished(
   public val serverId: ServerId,
   public val requestId: RequestId,
@@ -51,6 +61,11 @@ public data class LanguageRequestFinished(
   }
 }
 
+/**
+ * DiagnosticsRevisionPublished is a Language Server-domain contract describing an authoritative cross-module fact.
+ * The owning Language Server producer emits it after the corresponding state transition; consumers
+ * use its stable identifiers/revisions for coordination. server state, request outcome, diagnostics revision and capabilities; source text, diagnostics payloads and protocol messages stay on dedicated APIs.
+ */
 public data class DiagnosticsRevisionPublished(
   public val serverId: ServerId,
   public val documentId: DocumentId,
@@ -62,6 +77,11 @@ public data class DiagnosticsRevisionPublished(
   }
 }
 
+/**
+ * LanguageServerCapabilitiesChanged is a Language Server-domain contract describing an authoritative cross-module fact.
+ * The owning Language Server producer emits it after the corresponding state transition; consumers
+ * use its stable identifiers/revisions for coordination. server state, request outcome, diagnostics revision and capabilities; source text, diagnostics payloads and protocol messages stay on dedicated APIs.
+ */
 public data class LanguageServerCapabilitiesChanged(
   public val serverId: ServerId,
   public val capabilitiesRevision: ContractRevision,
