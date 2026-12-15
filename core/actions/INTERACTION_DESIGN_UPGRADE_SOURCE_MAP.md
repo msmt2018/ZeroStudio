@@ -311,3 +311,16 @@ This is renderer consistency work, not Phase 7 acceptance. Material3-native inte
 ### DOTS reduced-motion correction
 
 A follow-up readback caught that the first DOTS fallback edit had not been applied even though the track-only LINEAR/CIRCULAR/RING branches were present. The DOTS indeterminate reduced-motion branch now renders every dot at equal neutral opacity (0.5) rather than filling every dot, which could imply completion. Determinate DOTS retain filled/unfilled progress representation. This correction is included in the source and source-map audit; exact HEAD Actions Core validation remains the acceptance gate.
+
+
+## 2026-12-15 — Dialog picker selection semantics and destructive confirmation feedback
+
+Production paths:
+- `compose/components/ActionDialogPicker.kt`
+- `compose/components/ActionDestructiveConfirmationDialog.kt`
+
+The controlled picker now uses Foundation `selectableGroup` + `selectable(Role.RadioButton)` for single selection and `toggleable(Role.Checkbox)` for multiple selection. The row's selection state is therefore exposed as the correct accessibility role/state and participates in keyboard activation, rather than presenting every option as a generic clickable row. The maximum-selection rule disables only additional unselected options; selected options remain operable so they can be deselected. Re-activating the current single-selection option is a no-op: it does not call the host or emit feedback. A real single-selection change emits one `SEGMENT_TICK`; multiple selection emits `TOGGLE_ON` / `TOGGLE_OFF` only when the set changes. The selected-ID set and commit remain host-owned.
+
+The destructive confirmation dialog now routes its local indeterminate busy indicator through the shared `ActionProgressIndicator` using the compact circular presentation, so the system reduced-motion policy is applied consistently. A valid confirm intent emits one semantic `CONFIRM` before forwarding the host callback; disabled/busy confirmation remains blocked. This does not report operation success: terminal operation feedback remains the host's authoritative result-observer responsibility.
+
+This increment does not add test source or claim Phase 7 acceptance. Exact-head Actions Core Validation is still required for the latest commit.
