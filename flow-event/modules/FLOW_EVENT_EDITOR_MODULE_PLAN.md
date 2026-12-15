@@ -968,7 +968,7 @@ Committed to `feat/flow-event-editor-production` (PR #639):
 - `model/TextByteRange.kt`, `ChangePayloadReference.kt`, `TextEditDescriptor.kt`, `CommitOrigin.kt`, `DocumentChange.kt`;
 - `api/EditorEventTopics.kt`.
 
-This is E1's first production slice. The sources establish typed protocol identities, the UTF-8 byte range contract, bounded inline/reference replacement descriptors and the immutable post-commit DocumentChange event. They are committed but not yet compile-verified. No test source was added. The next production increment must add transaction mapping/validation and a bounded stream contract before any Editor test source is eligible.
+This is E1's first production slice. The sources establish typed protocol identities, the UTF-8 byte range contract, bounded inline/reference replacement descriptors and the immutable post-commit DocumentChange event. They are committed but not yet compile-verified. No test source was added in that historical increment. Transaction mapping/validation and bounded stream work were subsequently merged through PR #639/#640; current outstanding integration is recorded in §28–§29. Editor test-source planning remains gated.
 
 
 ### E1 payload-boundary refinement — 2026-12-15
@@ -1040,16 +1040,16 @@ Added independent `JournalCursor`, immutable `JournalEntry`, SHA-256 integrity m
 
 ## 9. 2026-12-15 main 与并行分支复核
 
-本专项计划的原始源码地图属于目标职责地图，不能作为已实现文件清单。当前准确文件清单与逐文件状态见 editor/EDITOR_EVENT_SOURCE_MAP_STATUS.md，分支审计见 editor/BRANCH_AUDIT_2026-12-15.md。
+本专项计划的原始源码地图包含目标职责与历史规划项；当前实现台账必须以 exact Git Tree 与 `editor/EDITOR_EVENT_SOURCE_MAP_STATUS.md` 为准，主线审计见 `editor/MAINLINE_AUDIT_2026-12-15.md`。
 
-- main：:flow-event:flow-event-editor 已在 settings 中注册，模块目录目前只有 build.gradle.kts，没有 src/main 生产源码。
-- feat/flow-event-editor-production / PR #639：128 个 Kotlin 生产源码文件已提交，全部标记 PRESENT_UNVERIFIED；PR 未合并，最新可核对的模块验证运行被取消。
+- main：PR #639、PR #640 已合并；PR #640 merge commit 为 `b167544a4b1ad455c397de64dcc17a0f67358f3f`。main 审计基线有 140 个 Editor Kotlin source blobs。
+- PR #644：当前指定开发分支删除 12 个无生产调用点的重复/过期源码，保留 128 个与实现台账匹配的 Kotlin 生产源码文件；PR 为 Open/Draft，exact-head compile 尚未验证。
 - feat/editor-renderer-flow-event-expansion：该分支 flow-event/ 树包含 Core、Android、audit、总体计划与 README；未发现 Editor Gradle 模块、Editor module plan 或 Editor 生产源码。其 Editor/Renderer 内容是计划材料，不计入实现。
 - PR #638 已合入 Runtime、Android 与 app bridge 工作，但不代表 Editor module 已实现。
 
-### 9.1 PR #639 源码能力与未完成责任
+### 9.1 PR #639 历史源码能力与当前未完成责任
 
-128 个文件覆盖 typed API、identity、UTF-8 byte range、bounded payload、DocumentChange stream、consumer continuity、snapshot resync、in-memory Journal、interaction、render/layout、language/analysis、search、history/save、formatting/file、completion/code action、folding/navigation 等。
+PR #639 合并的历史实现覆盖 typed API、identity、UTF-8 byte range、bounded payload、DocumentChange stream、consumer continuity、snapshot resync、in-memory Journal、interaction、render/layout、language/analysis、search、history/save、formatting/file、completion/code action、folding/navigation 等。PR #644 当前 128 文件清单以源码地图为准，12 个重复/过期文件已从该分支删除。
 
 仍需补齐真实 editor-api transaction producer、Sora/DocumentProvider/FileWatcher adapters、EditorInstance 与 Document scope registry/owner lifecycle、权威状态 store、durable Journal Storage adapter、外部文件冲突接线、renderer visible-range 真实消费和 parser/LSP 请求取消接线。事件类存在不等于真实业务闭环完成。
 
