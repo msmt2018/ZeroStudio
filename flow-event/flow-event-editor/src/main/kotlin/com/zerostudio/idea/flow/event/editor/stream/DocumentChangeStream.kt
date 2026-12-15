@@ -1,7 +1,7 @@
 package com.zerostudio.idea.flow.event.editor.stream
 
 import com.zerostudio.idea.flow.event.contracts.common.DocumentId
-import com.zerostudio.idea.flow.event.contracts.common.SubscriptionId
+import com.zerostudio.idea.flow.event.editor.identity.DocumentConsumerId
 import com.zerostudio.idea.flow.event.editor.identity.DocumentRevision
 import com.zerostudio.idea.flow.event.editor.identity.DocumentSequence
 import com.zerostudio.idea.flow.event.editor.identity.StreamGeneration
@@ -62,7 +62,7 @@ public class DocumentChangeStream(
     replay = 0,
     extraBufferCapacity = config.bufferCapacity,
   )
-  private val activeConsumers = ConcurrentHashMap<SubscriptionId, DocumentConsumerRegistration>()
+  private val activeConsumers = ConcurrentHashMap<DocumentConsumerId, DocumentConsumerRegistration>()
   private val mutableState = kotlinx.coroutines.flow.MutableStateFlow(
     DocumentStreamState(
       documentId = documentId,
@@ -75,7 +75,7 @@ public class DocumentChangeStream(
   public val state: StateFlow<DocumentStreamState> = mutableState.asStateFlow()
 
   public fun registerConsumer(
-    subscriptionId: SubscriptionId,
+    subscriptionId: DocumentConsumerId,
     cursor: DocumentConsumerCursor,
   ): DocumentConsumerRegistration = synchronized(stateLock) {
     require(cursor.documentId == documentId)

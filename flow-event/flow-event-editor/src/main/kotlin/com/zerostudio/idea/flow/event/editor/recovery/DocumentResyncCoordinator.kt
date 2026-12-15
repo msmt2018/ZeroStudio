@@ -25,8 +25,8 @@ public class DocumentResyncCoordinator(
   public suspend fun resynchronize(request: DocumentResyncRequest): ResyncResult {
     val session = DocumentResyncSession(request)
     var lease: DocumentSnapshotLease? = null
-    try {
-      return withTimeout(request.timeoutMillis) {
+    val result: ResyncResult = try {
+      withTimeout(request.timeoutMillis) {
         mutex.withLock {
           val current = processor.state.value
           require(current.syncState != ConsumerSyncState.SYNCHRONIZED) {
@@ -92,6 +92,7 @@ public class DocumentResyncCoordinator(
     } finally {
       lease?.close()
     }
+    return result
   }
 
   private fun fail(

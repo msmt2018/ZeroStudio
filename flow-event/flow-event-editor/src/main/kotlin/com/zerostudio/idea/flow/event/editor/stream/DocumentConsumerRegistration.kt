@@ -1,11 +1,11 @@
 package com.zerostudio.idea.flow.event.editor.stream
 
-import com.zerostudio.idea.flow.event.contracts.common.SubscriptionId
+import com.zerostudio.idea.flow.event.editor.identity.DocumentConsumerId
 
 /** Registration identity and last acknowledged cursor for one active stream collector. */
 public class DocumentConsumerRegistration internal constructor(
   internal val owner: DocumentChangeStream,
-  public val subscriptionId: SubscriptionId,
+  public val subscriptionId: DocumentConsumerId,
   initialCursor: DocumentConsumerCursor,
 ) {
   @Volatile
