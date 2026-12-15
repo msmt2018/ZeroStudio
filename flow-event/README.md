@@ -297,3 +297,8 @@ PR #644 adds `EditorDocumentStreamRuntime` and its session/config/Journal-factor
 The Editor integration in `:editor-core:editor-runtime` now provides a managed consumer lifecycle alongside the producer lifecycle. A consumer attaches only from a projection cursor matching the active document stream head. The Runtime owns the collector registration and teardown, attempts bounded Journal replay before snapshot recovery, rejects stale snapshots against the live stream head, and rebases the active registration before collection resumes.
 
 Projection owners remain responsible for their atomic `DocumentChangeApplier` and `DocumentSnapshotInstaller` implementations. This generic orchestration does not claim that renderer, parser/LSP, search, save/history or file-provider consumers are wired. Durable Journal storage and external payload retention remain pending. The new sources are unverified by exact-head CI; no Editor test sources or test plans were added.
+
+
+### Consumer registration handoff safety
+
+Consumer registrations are reserved before collection starts. If a committed edit lands before the collector attaches, the stream records a snapshot-required gap and does not claim the edit was delivered. The consumer then recovers through Journal replay or a version-matched snapshot and rebases its registration. Pending registrations are included in lifecycle cleanup. This behavior is implemented in the bounded document stream and remains subject to exact-head CI verification.
