@@ -44,41 +44,50 @@ public class DocumentChangeProcessor(
         ChangeContinuityValidator.validate(current, change, allowGapRecovery)
     ) {
       ChangeContinuity.Contiguous -> {
-        val projectionResult =
-          try {
-            applier.apply(change)
-          } catch (cancelled: CancellationException) {
-            requireRecoveryAtLeast(change)
-            mutableState.value = current.copy(syncState = ConsumerSyncState.OUT_OF_SYNC)
-            throw cancelled
-          } catch (failure: Exception) {
-            requireRecoveryAtLeast(change)
-            mutableState.value = current.copy(syncState = ConsumerSyncState.OUT_OF_SYNC)
-            throw failure
-          }
-        when (projectionResult) {
-          ProjectionApplyResult.Applied -> {
-            val next =
-              current.copy(
-                revision = change.afterRevision,
-                sequence = change.sequence,
-                syncState = ConsumerSyncState.SYNCHRONIZED,
-                lastTransactionId = change.transactionId,
-              )
-            mutableState.value = next
-            ChangeApplyResult.Applied(next)
-          }
-          ProjectionApplyResult.RequiresSnapshot -> {
-            requireRecoveryAtLeast(change)
-            val paused = current.copy(syncState = ConsumerSyncState.GAP_DETECTED)
-            mutableState.value = paused
-            ChangeApplyResult.Rejected(RejectionReason.PROJECTION_REQUIRES_SNAPSHOT, paused)
-          }
-          is ProjectionApplyResult.Rejected -> {
-            requireRecoveryAtLeast(change)
-            val outOfSync = current.copy(syncState = ConsumerSyncState.OUT_OF_SYNC)
-            mutableState.value = outOfSync
-            ChangeApplyResult.Rejected(RejectionReason.PROJECTION_REJECTED, outOfSync)
+        if (change.isFullReplacement) {
+          // A full-replacement marker carries no implicit document contents. Never advance a
+          // consumer cursor by treating it as an ordinary empty edit; require a versioned snapshot.
+          requireRecoveryAtLeast(change)
+          val paused = current.copy(syncState = ConsumerSyncState.GAP_DETECTED)
+          mutableState.value = paused
+          ChangeApplyResult.Rejected(RejectionReason.PROJECTION_REQUIRES_SNAPSHOT, paused)
+        } else {
+          val projectionResult =
+            try {
+              applier.apply(change)
+            } catch (cancelled: CancellationException) {
+              requireRecoveryAtLeast(change)
+              mutableState.value = current.copy(syncState = ConsumerSyncState.OUT_OF_SYNC)
+              throw cancelled
+            } catch (failure: Exception) {
+              requireRecoveryAtLeast(change)
+              mutableState.value = current.copy(syncState = ConsumerSyncState.OUT_OF_SYNC)
+              throw failure
+            }
+          when (projectionResult) {
+            ProjectionApplyResult.Applied -> {
+              val next =
+                current.copy(
+                  revision = change.afterRevision,
+                  sequence = change.sequence,
+                  syncState = ConsumerSyncState.SYNCHRONIZED,
+                  lastTransactionId = change.transactionId,
+                )
+              mutableState.value = next
+              ChangeApplyResult.Applied(next)
+            }
+            ProjectionApplyResult.RequiresSnapshot -> {
+              requireRecoveryAtLeast(change)
+              val paused = current.copy(syncState = ConsumerSyncState.GAP_DETECTED)
+              mutableState.value = paused
+              ChangeApplyResult.Rejected(RejectionReason.PROJECTION_REQUIRES_SNAPSHOT, paused)
+            }
+            is ProjectionApplyResult.Rejected -> {
+              requireRecoveryAtLeast(change)
+              val outOfSync = current.copy(syncState = ConsumerSyncState.OUT_OF_SYNC)
+              mutableState.value = outOfSync
+              ChangeApplyResult.Rejected(RejectionReason.PROJECTION_REJECTED, outOfSync)
+            }
           }
         }
       }
