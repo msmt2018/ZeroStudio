@@ -270,3 +270,6 @@ core/app/src/test/java/com/zerostudio/idea/flow/event/
 4. 业务接入状态按 producer、consumer、scope、lifecycle、privacy、tests 分别验收。
 5. app bridge 文件虽然不属于 Runtime module，也必须同步维护。
 6. Runtime plan 与 Contracts plan 的依赖关系变化时同步更新父计划。
+
+
+> **Validation status (2026-12-15):** IDEApplication composition-root wiring is present; it must not be interpreted as acceptance. Exact-head workflows attached to `cbf83e323b9c844d3ba149bbf830490773d317b0` all concluded `cancelled` (run IDs 49450414441, 49450414466, 49450414429, 49450414558, 49450414543). Startup readiness/failure boundary review is still open.
