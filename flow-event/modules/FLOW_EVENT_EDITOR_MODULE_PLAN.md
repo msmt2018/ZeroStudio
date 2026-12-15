@@ -1099,3 +1099,10 @@ Added Android integration sources in `:flow-event:flow-event-android`: `Committe
 Important boundary: Sora ContentListener's beforeReplace/afterInsert/afterDelete notifications are not themselves the committed transaction source because they lack protocol transaction ID, before/after DocumentRevision, DocumentSequence, StreamGeneration and operation correlation. They must be consumed by an authoritative editor-api transaction owner, not independently translated into committed protocol records.
 
 Detailed Android source map: `modules/editor/EDITOR_ANDROID_INTEGRATION_SOURCE_MAP.md`. These sources remain unverified. No Editor test source or test planning was added.
+
+
+## Mainline audit checkpoint — 2026-12-15 (PR #640 merged)
+
+PR #640 (`feat/flow-event-editor-foundation`) merged at `b167544a4b1ad455c397de64dcc17a0f67358f3f`. Its 15-file Editor production tranche and associated build repairs are now mainline. The prior header stating that Editor has only 15 newly added files and that the module previously lacked `src/main` is retained as a historical snapshot, not a current tree inventory.
+
+Current audit base: main HEAD `d40762ae98356eecf7f81cf79d2f54a6780157fb`. Next production increment must reconcile the complete actual source tree against this plan and `EDITOR_EVENT_SOURCE_MAP_STATUS.md`, correct duplicate/stale target entries, and then close outstanding production responsibilities. No Editor tests are to be planned or authored until the source map and production plan are fully reconciled and implemented. CI status is not implied by merge.
