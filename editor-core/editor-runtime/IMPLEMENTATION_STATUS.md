@@ -93,3 +93,15 @@ The workspace publication test now exercises both `tryPublish` and suspending pu
 ## Stream generation allocator — 2026-12-15
 
 `DocumentStreamGenerationAllocator` now provides a process-wide monotonic generation sequence without retaining one counter per opened document. `next(previous)` guarantees a generation newer than both the allocator high-water mark and any active stream generation supplied by the caller. The default is process-local; deployments that persist journals across process restarts must restore the allocator from durable generation metadata. The allocator is a primitive only; stream creation/replacement and journal coordination remain owned by the runtime orchestration layer.
+
+
+## Flow Event Editor producer runtime — 2026-12-15
+
+Added Runtime-owned EditorDocument stream orchestration on PR #644:
+- Journal factory injection with explicit null/no-journal semantics.
+- Bounded callback and stream configuration.
+- Session ownership and idempotent producer/Journal teardown.
+- Serialized document stream open, generation replacement, close and closeAll.
+- Registry/dispatcher/source/binding construction from the authoritative committed document cursor.
+
+Status: source committed, exact-head compilation and integration unverified. Durable Journal storage, payload retention, snapshot/resync consumer binding and concrete Editor consumers remain outstanding. Editor test-source gate remains closed.
