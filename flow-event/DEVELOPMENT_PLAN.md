@@ -510,35 +510,20 @@ util/
 
 ### 7.2 flow-event-contracts
 
-包：`com.zerostudio.idea.flow.event.contracts`
-当前实现按 18 个业务域聚合文件，避免按候选清单创建空壳文件。下表是工作分支中的实际源码地图；文件存在不代表对应域已完成 producer/consumer 审计或接受验收。
+Gradle project: `:flow-event:flow-event-contracts`; package root: `com.zerostudio.idea.flow.event.contracts`.
 
-```text
-src/main/kotlin/com/zerostudio/idea/flow/event/contracts/
-  common/Identifiers.kt
-  interaction/InteractionEvents.kt
-  editor/EditorEvents.kt
-  workspace/WorkspaceEvents.kt
-  project/ProjectBuildEvents.kt
-  terminal/TerminalEvents.kt
-  debugger/DebuggerEvents.kt
-  network/NetworkEvents.kt
-  storage/StorageEvents.kt
-  settings/SettingsEvents.kt
-  plugin/PluginEvents.kt
-  lsp/LanguageServerEvents.kt
-  git/GitEvents.kt
-  search/SearchEvents.kt
-  ai/AssistantEvents.kt
-  security/SecurityEvents.kt
-  preview/PreviewEvents.kt
-  lifecycle/LifecycleEvents.kt
-  collaboration/CollaborationEvents.kt
-src/test/kotlin/com/zerostudio/idea/flow/event/contracts/
-  DomainTopicSubscriptionTest.kt
-```
+Contracts defines stable typed domain vocabulary for the fixed 18 business domains. It depends on Core only; it does not execute commands, own subscriptions, implement Android adapters, persist events or replace repositories.
 
-这批 API 为 18 个域提供了强类型 Topic 和基础事实/状态/进度契约；测试覆盖 Topic ID 唯一性、逐域 Core 发布/订阅和代表性字段约束。各域详细候选类型、尚缺事件族和后续拆分建议见 [Contracts 模块计划](./modules/FLOW_EVENT_CONTRACTS_MODULE_PLAN.md)；Core/Contracts exact-head Gradle 验收通过前不得标记为完成。
+The current main source tree contains 18 domain aggregate files, `common/Identifiers.kt` and `DomainTopicSubscriptionTest.kt`. Existing source presence is not proof of full domain integration or exact-head acceptance.
+
+Normative documents are now separated:
+
+- [Production development plan](./modules/FLOW_EVENT_CONTRACTS_MODULE_PLAN.md)
+- [Standalone source file map](./modules/FLOW_EVENT_CONTRACTS_SOURCE_MAP.md)
+
+The module plan defines semantics, module boundaries, 18-domain coverage, admission evidence, implementation gates, tests, privacy and Definition of Done. The source map records exact existing files, declarations, owners, conditional split candidates and test inventory. Keep both synchronized with source changes.
+
+Core exact-head acceptance and the P0 legacy EventBus audit are hard gates for new production integration and migration. Contracts source declarations do not close either gate.
 
 ### 7.3 flow-event-android
 
