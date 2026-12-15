@@ -162,8 +162,13 @@ The in-memory journal remains VOLATILE. If no retention store is configured, its
 
 ## Exact PR #644 Editor source count and payload retention update — 2026-12-15
 
-- Current exact PR HEAD at this update: `ed7b1dd29aad0fc657b0aaf2296ceceecce53b34`.
-- Editor Kotlin subtree SHA: `e18f09fc5e4eb218113b5e6ec47c439e7e3a570f`; `truncated=false`; 130 production Kotlin sources.
+- Current exact PR HEAD at this update: `b371bda79e198fc1798c60d7ab228e6df8fe09d3`.
+- Editor Kotlin subtree SHA: `d2af57d5401b075caabee502b31db0c702fbe577`; `truncated=false`; 130 production Kotlin sources.
 - Added `journal/ChangePayloadRetention.kt`; wired optional payload pin acquisition and deterministic release into `InMemoryDocumentChangeJournal`; added `PAYLOAD_UNAVAILABLE` append rejection.
 - This closes only the in-memory payload-pin lifecycle contract. Durable storage-owner adapter, durable record codec/segments/recovery, and runtime durable factory remain open.
 - E9 remains open. E10 test-source planning/implementation remains blocked.
+
+
+### E5 dispatcher consistency follow-up — 2026-12-15
+
+`DocumentChangeDispatcher` now places `PAYLOAD_UNAVAILABLE` in its committed-but-unjournaled rejection set. A payload retention failure therefore records the transaction as undelivered and moves the journal/stream relationship out of sync rather than publishing an event that cannot be replayed. Current Editor subtree SHA: `d2af57d5401b075caabee502b31db0c702fbe577` (130 Kotlin files, not truncated).
