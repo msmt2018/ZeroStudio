@@ -466,13 +466,13 @@ New → Starting → Open → Closing → Closed。
 
 ## 12. 当前风险与下一步
 
-1. Runtime 的 35 个生产 Kotlin 文件和 8 个模块测试文件已在 main 存在，但最新 main SHA 尚无 Flow Event 专项 workflow run；不得把源文件存在或离线兼容编译记录写成正式通过。
-2. 最近可定位的 Flow Event Modules Verification run #49383409420 运行于旧 head 2bcecc0bca818846692dd226b0e533bb47b2791e，失败在 Core compile，错误为重复声明 activeUpstreamCount；它不是当前 main 的 Runtime 测试失败证据。当前 main exact SHA f29baf6b745d816a4e55c054bead59c2a4348a9c 只有 Build Android APK run，尚无该 SHA 的 Flow Event 专项验证。
+1. PR base/main `d40762ae98356eecf7f81cf79d2f54a6780157fb` 有 35 个 Runtime 生产 Kotlin 文件和 8 个模块测试文件；当前 PR 分支有 43 个 Runtime 生产 Kotlin 文件（35 base + 8 branch-only），但没有新增测试源码。文件存在不等于 exact-head 编译或功能验收通过。
+2. PR #644 早期 Flow Event run #49445241012 在 root project classpath resolution 阶段遇到 Maven Central HTTP 429（Protobuf / Gradle Plugin Publish plugin marker），没有进入 Core Kotlin compile。当前分支已在 root 和 included build-logic 仓库列表中将 `repo1.maven.org` 备用 endpoint 前置于 `mavenCentral()`；必须以最终 PR head 的 Actions Core、Flow Event、Editor Core 验证结果确认，不把之前的限流失败写成 Runtime 源码编译失败。
 3. Settings / Network 是首批真实接入；其他 16 个领域没有据此获得“已集成”状态。
 4. Health/Monitoring 当前仅有 payload-free on-demand snapshot；observer/metrics/trace 尚未实现。R8 已有通用 startup transaction 生产源码，但尚未接入真实 application startup；Recovery 与 Domain-specific facade 仍待开发。
 5. P0 旧 EventBus audit 仍未关闭；Runtime 并行桥接不是旧模块移除许可。
 6. Request registry 有基础实现，但没有真实业务调用点；应先验证其必要性和调用模型，再扩展功能。
-7. 下一步先解除 Gradle plugin resolution 的 HTTP 429 外部阻塞并完成 exact-head Core → Contracts → Runtime 编译；随后继续补齐 R8 的 Application composition 接线，再依据真实 authoritative state adapter 设计 R10 Recovery。测试源码仍等待完整生产源码地图与计划门槛关闭后再进入。
+7. 下一步验证 Maven Central alternate endpoint 能否解除插件解析限流，并完成 exact-head Core → Contracts → Runtime 编译；随后继续补齐 R8 的 Application composition 接线，再依据真实 authoritative state adapter 设计 R10 Recovery。测试源码仍等待完整生产源码地图与计划门槛关闭后再进入。
 
 ## 13. 文档维护
 
