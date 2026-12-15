@@ -111,3 +111,21 @@ The consumer session unregisters a reservation if its collector is cancelled bef
 ## Audit delta (2026-12-15)
 
 Journal/payload contract review confirmed that the current SPI does not constitute a durable backend. InMemoryDocumentChangeJournal is VOLATILE and does not pin external ChangePayloadReference resources. The payload store contract calls for bounded range reads and complete SHA-256 verification; concrete lifecycle retention remains unimplemented. Integration map completion must require actual Storage-owner atomicity, payload retention through Journal eviction/checkpoint, and concrete consumer/producer adapters. This is not a completion claim.
+
+
+## Durable Journal ownership and integration — planned tranche D-Journal (2026-12-15)
+
+The current `EditorDocumentJournalFactory` is a producer-lifetime seam; it does not itself provide persistence. The existing `DocumentChangeJournal` SPI and `InMemoryDocumentChangeJournal` remain the contract and volatile implementation respectively.
+
+The durable adapter must be owned by editor-runtime, while storage mechanics are isolated behind internal storage interfaces. Runtime owns the journal lifetime; journal owns committed serialized records and payload retention handles. The authoritative EditorDocument remains the source of truth for current text and snapshot acquisition.
+
+Required integration ordering:
+1. Allocate a never-reused StreamGeneration using persisted high-water metadata.
+2. Open/recover journal and validate document/generation identity.
+3. Seed producer cursor from authoritative document snapshot/version.
+4. Append validated committed batches before advertising replay availability.
+5. On close/replace, stop admission and drain producer/consumer work, close journal, release retained payload leases, then retire snapshot provider.
+
+Replay must return an explicit expired/unavailable result rather than pretending continuity. Full-replacement markers and consumer overflow continue to require a version-bound snapshot installer; journal durability does not substitute for projection installation.
+
+Concrete projection adapters (renderer/layout, syntax/parser/LSP, search/index, save/history and file-provider) and legacy EventBus call-site migration remain unimplemented and are separate production map entries. No Editor test source or test plan is authorized by this tranche.
