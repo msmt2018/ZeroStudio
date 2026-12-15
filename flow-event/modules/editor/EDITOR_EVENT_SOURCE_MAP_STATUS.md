@@ -394,3 +394,17 @@ The allocator avoids a per-document map that would grow for every document ever 
 ### Full-replacement consumer guard — 2026-12-15
 
 `processor/DocumentChangeProcessor.kt` now treats `DocumentChange.isFullReplacement` as a mandatory snapshot transition even when the revision/sequence chain is otherwise contiguous. It records the minimum recovery cursor, moves the consumer to GAP_DETECTED and returns PROJECTION_REQUIRES_SNAPSHOT without invoking the projection applier or advancing the consumer cursor. This prevents an empty full-replacement marker from being misapplied as a successful no-op edit.
+
+
+## Runtime-owned external source map — 2026-12-15 (PR #644)
+
+The following production files are owned by `:editor-core:editor-runtime`, outside the 128-file `:flow-event:flow-event-editor` Kotlin inventory by design:
+
+| Status | Path | Responsibility |
+|---|---|---|
+| IMPLEMENTED_SOURCE_UNVERIFIED | `editor-core/editor-runtime/src/main/kotlin/com/zerostudio/idea/editorcore/event/EditorDocumentJournalFactory.kt` | Injects a per-generation Journal without claiming durability. |
+| IMPLEMENTED_SOURCE_UNVERIFIED | `editor-core/editor-runtime/src/main/kotlin/com/zerostudio/idea/editorcore/event/EditorDocumentStreamRuntimeConfig.kt` | Bounds callback admission and stream resources. |
+| IMPLEMENTED_SOURCE_UNVERIFIED | `editor-core/editor-runtime/src/main/kotlin/com/zerostudio/idea/editorcore/event/EditorDocumentStreamSession.kt` | Owns idempotent producer and Journal teardown. |
+| IMPLEMENTED_SOURCE_UNVERIFIED | `editor-core/editor-runtime/src/main/kotlin/com/zerostudio/idea/editorcore/event/EditorDocumentStreamRuntime.kt` | Owns open/replace/close/closeAll and stream registry orchestration. |
+
+These Runtime integration files do not change the Editor module Git Tree count. No test source is listed or added. Compile and integration verification remain pending.
