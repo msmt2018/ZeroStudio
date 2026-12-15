@@ -6,6 +6,8 @@ pluginManagement {
   includeBuild("composite-builds/build-logic") { name = "build-logic" }
 
   repositories {
+    // Resolve Android Gradle Plugin and AndroidX plugin markers from their authoritative Google Maven first.
+    google()
     maven("https://maven-central.storage-download.googleapis.com/maven2/")
     gradlePluginPortal()
     mavenCentral()

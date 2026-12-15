@@ -28,7 +28,7 @@ import android.graphics.drawable.Drawable
 import android.view.ContextMenu
 import android.view.Menu
 import android.view.MenuItem
-import io.github.rosemoe.sora.R
+import com.zerostudio.idea.editorcore.sora.R
 import io.github.rosemoe.sora.event.CreateContextMenuEvent
 import io.github.rosemoe.sora.event.subscribeAlways
 import io.github.rosemoe.sora.widget.CodeEditor

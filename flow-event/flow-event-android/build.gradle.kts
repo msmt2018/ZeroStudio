@@ -21,6 +21,9 @@ android {
 dependencies {
   api(platform(libs.androidx.compose.bom))
   api(project(":flow-event:flow-event-core"))
+  api(project(":flow-event:flow-event-runtime"))
+  api(project(":flow-event:flow-event-editor"))
+
   api(libs.androidx.lifecycle.runtime.ktx)
   api(libs.androidx.lifecycle.runtime.compose)
   api(libs.androidx.activity.ktx)
