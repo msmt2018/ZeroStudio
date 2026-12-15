@@ -206,3 +206,8 @@ This addendum aligns the next source-first work slice with the current renderer 
 - `compose/components/ActionDropdownMenu.kt`: assigns stable composition identity to submenu branches, locates the first currently interactable child target without changing Action state, transfers focus into the child branch after expansion, and restores focus to the owning submenu row after collapse. Child target discovery respects hidden, disabled and ancestor-disabled actions; it treats a nested submenu row as the next focusable target rather than focusing content that is still collapsed.
 
 This remains a renderer-local focus handoff. It does not install a second Back stack or claim Host-level Escape/Back/predictive Back arbitration. No test source was added under the current source-map-first gate.
+
+ 
+### Focus-target identity correction
+
+The focus handoff now reuses the incoming parent branch's FocusRequester when the first child target is itself a nested submenu disclosure. That same requester is attached to the nested disclosure row, so the parent branch can focus it and the nested branch can restore to it on collapse. The branch still creates its own requester unconditionally for local hook-order stability.
