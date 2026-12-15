@@ -85,18 +85,20 @@ internal class EditorDocumentConsumerRecovery(
   }
 
   private suspend fun recoverFromSnapshot(
-    requirement: com.zerostudio.idea.flow.event.editor.processor.DocumentRecoveryRequirement,
+    initialRequirement: com.zerostudio.idea.flow.event.editor.processor.DocumentRecoveryRequirement,
   ): Boolean {
+    markCurrentHeadAsGap()
     repeat(config.snapshotRetryCount) {
       val current = processor.state.value
+      val latestRequirement = processor.recoveryRequirement() ?: initialRequirement
       val request = DocumentResyncRequest(
         requestId = RequestId(UUID.randomUUID().toString()),
-        documentId = requirement.documentId,
-        streamGeneration = requirement.streamGeneration,
+        documentId = latestRequirement.documentId,
+        streamGeneration = latestRequirement.streamGeneration,
         lastAppliedRevision = current.revision,
         lastAppliedSequence = current.sequence,
-        minimumRequiredRevision = requirement.minimumRequiredRevision,
-        minimumRequiredSequence = requirement.minimumRequiredSequence,
+        minimumRequiredRevision = maxOf(latestRequirement.minimumRequiredRevision, current.revision),
+        minimumRequiredSequence = maxOf(latestRequirement.minimumRequiredSequence, current.sequence),
         timeoutMillis = config.snapshotTimeoutMillis,
       )
       val guardedInstaller = DocumentSnapshotInstaller { lease ->
