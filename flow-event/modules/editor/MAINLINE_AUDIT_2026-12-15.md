@@ -24,3 +24,13 @@ PR #640 included the first 15 Editor production Kotlin sources and associated Fl
 ## Evidence and limits
 
 PR metadata confirms merge. This audit record does not claim workflow success. Exact-head CI run conclusions must be separately read from Actions and logged with run ID, SHA, result and scope.
+
+## Follow-up: exact Editor source-tree reconciliation
+
+- Exact main/base: `d40762ae98356eecf7f81cf79d2f54a6780157fb`.
+- Recursive Editor Kotlin subtree: `051479ed5a98e23a811332370ab1d11595ed7c70`, 140 blobs, not truncated.
+- The prior 128-row implementation ledger is a strict subset of the actual tree; all 128 ledger paths exist.
+- Twelve additional files were inspected at source level. They introduce overlapping publisher/subscriber APIs, duplicate batch/processor/version/journal models, a UTF-16 range model conflicting with the canonical UTF-8 byte-offset editor-api, and a second EditorInstance state store conflicting with EditorSession ownership.
+- No file was deleted in this audit. The 12 files are marked REVIEW_REQUIRED pending call-site migration and canonical API selection.
+- The exact inventory, source map, Editor plan and README now share the 140/128/12 counts and the same test-source gate.
+- This is documentation/source-ownership reconciliation only. It does not claim compilation, integration, CI or tests passed.
