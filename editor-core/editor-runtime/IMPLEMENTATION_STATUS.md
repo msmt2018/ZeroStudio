@@ -157,3 +157,8 @@ The active implementation branch is `docs/flow-event-editor-mainline-audit`; the
 - Consumer attach teardown releases reservations on setup failure and reports unexpected collector completion while the producer remains OPEN.
 - Still open: durable Journal/payload retention, concrete projection-specific snapshot installers/appliers, and actual renderer visible-range/parser/LSP/search/save/history/file-provider consumers plus legacy EventBus call-site migration.
 - No test source or test plan was added in this production tranche. Exact-head Actions runs `49507339187`, `49507339370`, `49507339212`, `49507339200`, `49507339433` were cancelled/pending; BUILD / UNIT_TEST remain unverified.
+
+
+## Flow Event Contracts documentation checkpoint — 2026-12-16 (PR #644)
+
+Contracts public data-class payload KDoc coverage now spans all 18 domain aggregates. This does not close Editor producer/consumer migration, Durable Journal storage/payload-retention backend, projection installers, Renderer/LSP/Search/Save adapters, or legacy EventBus call-site migration. Existing Editor E9 production-source closure and E10 test-source gate remain closed; no test-source planning/development is added.
