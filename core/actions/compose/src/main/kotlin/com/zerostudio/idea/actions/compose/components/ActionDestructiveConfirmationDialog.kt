@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -25,6 +24,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.zerostudio.idea.actions.compose.haptics.ActionHapticType
+import com.zerostudio.idea.actions.compose.haptics.LocalActionHapticFeedback
 import androidx.compose.ui.window.DialogProperties
 
 /**
@@ -64,6 +65,7 @@ fun ActionDestructiveConfirmationDialog(
     require(busyMessage == null || busyMessage.isNotBlank())
     require(errorMessage == null || errorMessage.isNotBlank())
 
+    val haptics = LocalActionHapticFeedback.current
     val cancelFocusRequester = remember { FocusRequester() }
     LaunchedEffect(visible, isBusy) {
         if (visible && !isBusy) cancelFocusRequester.requestFocus()
@@ -124,8 +126,12 @@ fun ActionDestructiveConfirmationDialog(
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        CircularProgressIndicator(
+                        ActionProgressIndicator(
+                            progress = null,
                             modifier = Modifier.size(18.dp),
+                            style = ActionProgressStyle.CIRCULAR,
+                            showPercentage = false,
+                            indicatorSize = 18.dp,
                             strokeWidth = 2.dp,
                         )
                         Text(busyMessage ?: "Working…", style = MaterialTheme.typography.bodyMedium)
@@ -140,7 +146,12 @@ fun ActionDestructiveConfirmationDialog(
         },
         confirmButton = {
             Button(
-                onClick = { if (confirmEnabled) onConfirm() },
+                onClick = {
+                    if (confirmEnabled) {
+                        haptics?.perform(ActionHapticType.CONFIRM)
+                        onConfirm()
+                    }
+                },
                 enabled = confirmEnabled,
                 colors = ButtonDefaults.buttonColors(
                     containerColor = MaterialTheme.colorScheme.error,
