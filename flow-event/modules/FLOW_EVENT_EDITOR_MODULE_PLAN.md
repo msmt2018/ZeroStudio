@@ -1281,3 +1281,15 @@ The existing stream registration implementation now reserves consumers before Fl
 - Stream DRAIN accounts for both pending and attached consumers.
 
 This preserves the bounded/no-replay stream contract and delegates the missed range to the already wired Journal/snapshot recovery owner. It does not complete durable Journal storage or concrete projection adapters. No Editor test source or test plan was added.
+
+
+## 9. Current audit delta — 2026-12-15 (PR #644)
+
+- [x] Re-opened the live branch plan and audited `DocumentChangeJournal`, `JournalStorageAdapter`, `JournalRetentionPolicy`, `InMemoryDocumentChangeJournal`, `ChangePayloadStore`, and `ChangePayloadReference` contracts.
+- [x] Confirmed volatile in-memory Journal does not retain/pin external payloads and is not durable.
+- [ ] Implement crash-consistent storage only through a concrete storage owner; keep `JournalStorageAdapter` as an SPI until that owner exists.
+- [ ] Complete payload lease retention/pinning/release semantics and quotas across journal append, checkpoint, eviction, and close.
+- [ ] Wire concrete Renderer/LSP/Search/Save projections and real Sora/DocumentProvider/FileWatcher producers.
+- [ ] Reconcile each completion against the production Git Tree and integration map before opening Editor test-source planning.
+
+No production implementation or CI success is implied by this audit entry.
