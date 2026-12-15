@@ -88,3 +88,8 @@ The workspace publication test now exercises both `tryPublish` and suspending pu
 - Oversized edits, descriptor/range budget overflow and undo/redo become explicit full-replacement transitions. They require a version-matched snapshot recovery owner; the runtime bridge does not pretend inline edit details exist.
 - Still missing: document runtime generation registry, DocumentStreamRegistry creation/replacement integration, Journal append + payload retention, snapshot/resync wiring, and real renderer/parser/LSP consumers.
 - No new test source was added. Build/compile has not yet been run against this exact PR head.
+
+
+## Stream generation allocator — 2026-12-15
+
+`DocumentStreamGenerationAllocator` now provides a process-wide monotonic generation sequence without retaining one counter per opened document. `next(previous)` guarantees a generation newer than both the allocator high-water mark and any active stream generation supplied by the caller. The default is process-local; deployments that persist journals across process restarts must restore the allocator from durable generation metadata. The allocator is a primitive only; stream creation/replacement and journal coordination remain owned by the runtime orchestration layer.
