@@ -17,7 +17,7 @@ public class EditorDocumentStreamSession internal constructor(
   public val dispatcher: DocumentChangeDispatcher,
   private val source: EditorDocumentCommittedTransactionSource,
   private val binding: EditorDocumentFlowEventBinding,
-  private val journal: DocumentChangeJournal?,
+  internal val journal: DocumentChangeJournal?,
   private val snapshotProviderOwner: EditorDocumentSnapshotProvider,
 ) {
   private val closeMutex = Mutex()
