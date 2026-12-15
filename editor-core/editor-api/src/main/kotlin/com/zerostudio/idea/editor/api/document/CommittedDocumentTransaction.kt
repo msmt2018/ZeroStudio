@@ -33,11 +33,13 @@ public class CommittedDocumentTransaction(
     Collections.unmodifiableList(ArrayList(changedRangesAfterCommit))
 
   init {
+    require(documentId.value.isNotBlank() && documentId.value.length <= 256)
     require(transactionId.isNotBlank() && transactionId.length <= 256)
     require(newVersion.value == Math.addExact(previousVersion.value, 1L)) {
       "A committed transaction must advance exactly one document version"
     }
-    require(operationId == null || operationId.isNotBlank())
+    require(operationId == null || (operationId.isNotBlank() && operationId.length <= 256))
+    require(sourceEditorInstanceId == null || (sourceEditorInstanceId.value.isNotBlank() && sourceEditorInstanceId.value.length <= 256))
     require(this.edits.isNotEmpty() || isFullReplacement) {
       "A committed transaction requires edits or an explicit full replacement"
     }
