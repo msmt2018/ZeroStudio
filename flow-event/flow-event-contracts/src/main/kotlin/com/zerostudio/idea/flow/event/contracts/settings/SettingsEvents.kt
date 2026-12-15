@@ -14,20 +14,40 @@ public object SettingsTopics {
     EventTopic.of<SettingsEvent>("zerostudio.settings.events")
 }
 
+/**
+ * PreferenceChanged is a Settings-domain contract describing an authoritative cross-module fact.
+ * The owning Settings producer emits it after the corresponding state transition; consumers
+ * use its stable identifiers/revisions for coordination. preference/configuration/theme/feature-flag facts keyed by stable identifiers and revisions; setting values are intentionally absent.
+ */
 public data class PreferenceChanged(
   public val key: SettingKey,
   public val revision: ContractRevision,
 ) : SettingsEvent
 
+/**
+ * PreferenceRemoved is a Settings-domain contract describing an authoritative cross-module fact.
+ * The owning Settings producer emits it after the corresponding state transition; consumers
+ * use its stable identifiers/revisions for coordination. preference/configuration/theme/feature-flag facts keyed by stable identifiers and revisions; setting values are intentionally absent.
+ */
 public data class PreferenceRemoved(
   public val key: SettingKey,
   public val revision: ContractRevision,
 ) : SettingsEvent
 
+/**
+ * SettingsSnapshotChanged is a Settings-domain contract describing an authoritative cross-module fact.
+ * The owning Settings producer emits it after the corresponding state transition; consumers
+ * use its stable identifiers/revisions for coordination. preference/configuration/theme/feature-flag facts keyed by stable identifiers and revisions; setting values are intentionally absent.
+ */
 public data class SettingsSnapshotChanged(
   public val revision: ContractRevision,
 ) : SettingsEvent
 
+/**
+ * ThemeChanged is a Settings-domain contract describing an authoritative cross-module fact.
+ * The owning Settings producer emits it after the corresponding state transition; consumers
+ * use its stable identifiers/revisions for coordination. preference/configuration/theme/feature-flag facts keyed by stable identifiers and revisions; setting values are intentionally absent.
+ */
 public data class ThemeChanged(
   public val themeId: String,
   public val revision: ContractRevision,
@@ -37,6 +57,11 @@ public data class ThemeChanged(
   }
 }
 
+/**
+ * ConfigurationRejected is a Settings-domain contract describing an authoritative cross-module fact.
+ * The owning Settings producer emits it after the corresponding state transition; consumers
+ * use its stable identifiers/revisions for coordination. preference/configuration/theme/feature-flag facts keyed by stable identifiers and revisions; setting values are intentionally absent.
+ */
 public data class ConfigurationRejected(
   public val configurationId: String,
   public val failureCode: FailureCode,
@@ -47,6 +72,11 @@ public data class ConfigurationRejected(
   }
 }
 
+/**
+ * FeatureFlagChanged is a Settings-domain contract describing an authoritative cross-module fact.
+ * The owning Settings producer emits it after the corresponding state transition; consumers
+ * use its stable identifiers/revisions for coordination. preference/configuration/theme/feature-flag facts keyed by stable identifiers and revisions; setting values are intentionally absent.
+ */
 public data class FeatureFlagChanged(
   public val flagId: String,
   public val enabled: Boolean,
@@ -57,6 +87,11 @@ public data class FeatureFlagChanged(
   }
 }
 
+/**
+ * ConfigurationLoaded is a Settings-domain contract describing an authoritative cross-module fact.
+ * The owning Settings producer emits it after the corresponding state transition; consumers
+ * use its stable identifiers/revisions for coordination. preference/configuration/theme/feature-flag facts keyed by stable identifiers and revisions; setting values are intentionally absent.
+ */
 public data class ConfigurationLoaded(
   public val configurationId: String,
   public val revision: ContractRevision,
