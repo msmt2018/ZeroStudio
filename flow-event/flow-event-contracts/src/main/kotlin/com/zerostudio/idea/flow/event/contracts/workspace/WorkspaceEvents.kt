@@ -21,6 +21,11 @@ public object WorkspaceTopics {
 
 public enum class WorkspaceTransition { OPENED, CLOSED, SWITCHED, RESTORED }
 
+/**
+ * Workspace/file-domain WorkspaceLifecycleChanged metadata. The workspace, file, watcher, filesystem or tree owner
+ * publishes the corresponding authoritative transition; file contents and platform file objects
+ * remain outside Contracts. Runtime adapters assign the routing scope.
+ */
 public data class WorkspaceLifecycleChanged(
   public val workspaceId: WorkspaceId,
   public val transition: WorkspaceTransition,
@@ -29,6 +34,11 @@ public data class WorkspaceLifecycleChanged(
 
 public enum class FileTransition { CREATED, DELETED, MOVED, RENAMED, MODIFIED }
 
+/**
+ * Workspace/file-domain FileChanged metadata. The workspace, file, watcher, filesystem or tree owner
+ * publishes the corresponding authoritative transition; file contents and platform file objects
+ * remain outside Contracts. Runtime adapters assign the routing scope.
+ */
 public data class FileChanged(
   public val workspaceId: WorkspaceId,
   public val fileId: FileId,
@@ -48,6 +58,11 @@ public data class FileChanged(
 public enum class FileOperationKind { COPY, MOVE, DELETE, RENAME, COMPRESS, EXTRACT }
 public enum class FileOperationStatus { STARTED, PROGRESS, COMPLETED, FAILED, CANCELLED }
 
+/**
+ * Workspace/file-domain FileOperationChanged metadata. The workspace, file, watcher, filesystem or tree owner
+ * publishes the corresponding authoritative transition; file contents and platform file objects
+ * remain outside Contracts. Runtime adapters assign the routing scope.
+ */
 public data class FileOperationChanged(
   public val workspaceId: WorkspaceId,
   public val operationId: OperationId,
@@ -68,6 +83,11 @@ public data class FileOperationChanged(
 
 public enum class WatcherStatus { STARTED, STOPPED, FAILED, RECONNECTED }
 
+/**
+ * Workspace/file-domain FileWatcherChanged metadata. The workspace, file, watcher, filesystem or tree owner
+ * publishes the corresponding authoritative transition; file contents and platform file objects
+ * remain outside Contracts. Runtime adapters assign the routing scope.
+ */
 public data class FileWatcherChanged(
   public val workspaceId: WorkspaceId,
   public val watcherId: ResourceId,
@@ -83,6 +103,11 @@ public data class FileWatcherChanged(
 
 public enum class FileSystemStatus { MOUNTED, UNMOUNTED, CHANGED, UNAVAILABLE }
 
+/**
+ * Workspace/file-domain FileSystemChanged metadata. The workspace, file, watcher, filesystem or tree owner
+ * publishes the corresponding authoritative transition; file contents and platform file objects
+ * remain outside Contracts. Runtime adapters assign the routing scope.
+ */
 public data class FileSystemChanged(
   public val workspaceId: WorkspaceId,
   public val status: FileSystemStatus,
@@ -98,6 +123,11 @@ public data class FileSystemChanged(
 
 public enum class RecentFileTransition { ADDED, REMOVED, CLEARED }
 
+/**
+ * Workspace/file-domain RecentFileChanged metadata. The workspace, file, watcher, filesystem or tree owner
+ * publishes the corresponding authoritative transition; file contents and platform file objects
+ * remain outside Contracts. Runtime adapters assign the routing scope.
+ */
 public data class RecentFileChanged(
   public val workspaceId: WorkspaceId,
   public val transition: RecentFileTransition,
@@ -110,6 +140,11 @@ public data class RecentFileChanged(
   }
 }
 
+/**
+ * Workspace/file-domain FileTreeState metadata. The workspace, file, watcher, filesystem or tree owner
+ * publishes the corresponding authoritative transition; file contents and platform file objects
+ * remain outside Contracts. Runtime adapters assign the routing scope.
+ */
 public data class FileTreeState(
   public val workspaceId: WorkspaceId,
   public val snapshot: ResourceId,
@@ -124,6 +159,11 @@ public data class FileTreeState(
 
 public enum class FileTreeTransition { EXPANDED, COLLAPSED, SELECTED, REFRESHED, NODE_CHANGED }
 
+/**
+ * Workspace/file-domain FileTreeChanged metadata. The workspace, file, watcher, filesystem or tree owner
+ * publishes the corresponding authoritative transition; file contents and platform file objects
+ * remain outside Contracts. Runtime adapters assign the routing scope.
+ */
 public data class FileTreeChanged(
   public val workspaceId: WorkspaceId,
   public val nodeId: ResourceId,
@@ -133,6 +173,11 @@ public data class FileTreeChanged(
 
 public enum class FileMetadataKind { METADATA, PERMISSIONS, LOADED, RELEASED, UNAVAILABLE }
 
+/**
+ * Workspace/file-domain FileMetadataChanged metadata. The workspace, file, watcher, filesystem or tree owner
+ * publishes the corresponding authoritative transition; file contents and platform file objects
+ * remain outside Contracts. Runtime adapters assign the routing scope.
+ */
 public data class FileMetadataChanged(
   public val workspaceId: WorkspaceId,
   public val fileId: FileId,
