@@ -34,7 +34,7 @@ public class CommittedDocumentTransaction(
 
   init {
     require(transactionId.isNotBlank() && transactionId.length <= 256)
-    require(newVersion == previousVersion.next()) {
+    require(newVersion.value == Math.addExact(previousVersion.value, 1L)) {
       "A committed transaction must advance exactly one document version"
     }
     require(operationId == null || operationId.isNotBlank())
