@@ -202,3 +202,24 @@ The following five aggregate files now have KDoc on their public event/state pay
 | `workspace/WorkspaceEvents.kt` | 9 | KDoc added; producer/consumer integration unverified |
 
 **Not complete:** the remaining 13 aggregate domain files still require declaration-by-declaration review. KDoc additions do not prove an actual producer, consumer, event frequency budget, schema compatibility, or exact-head compilation. Existing test inventory remains unchanged; no test source or test plan was added.
+
+
+## 10. Payload declaration KDoc coverage — PR #644, 2026-12-16
+
+| Domain aggregate | File | Payload KDoc status |
+|---|---|---|
+| Collaboration | `collaboration/CollaborationEvents.kt` | Complete for public data classes |
+| Debugger | `debugger/DebuggerEvents.kt` | Complete for public data classes |
+| Git | `git/GitEvents.kt` | Complete for public data classes |
+| Interaction | `interaction/InteractionEvents.kt` | Complete for public data classes |
+| Lifecycle | `lifecycle/LifecycleEvents.kt` | Complete for public data classes |
+| Language Server | `lsp/LanguageServerEvents.kt` | Complete for public data classes |
+| Plugin | `plugin/PluginEvents.kt` | Complete for public data classes |
+| Preview | `preview/PreviewEvents.kt` | Complete for public data classes |
+| Project/Build | `project/ProjectBuildEvents.kt` | Complete for public data classes |
+| Search | `search/SearchEvents.kt` | Complete for public data classes |
+| Security | `security/SecurityEvents.kt` | Complete for public data classes |
+| Settings | `settings/SettingsEvents.kt` | Complete for public data classes |
+| Storage | `storage/StorageEvents.kt` | Complete for public data classes |
+
+Combined with the earlier five-domain pass (Terminal, AI Assistant, Network, Editor, Workspace), all 18 aggregate event files have declaration-level KDoc on public data classes. This marker is documentation-only; producer/consumer call sites, per-field invariant audit, Scope mapping, event rate/payload bounds, source/binary compatibility and exact-head compilation remain independent open items. Domain integration statuses are unchanged. No test source added.
