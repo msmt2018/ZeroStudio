@@ -1154,3 +1154,12 @@ Editor stream memory-budget increment: stream buffers now separately bound inlin
 
 
 Editor Android integration increment: added bounded callback-to-Flow source for authoritative post-commit transaction records, lifecycle-owned transaction stream adapter with fresh adapter/batcher per active interval and lifecycle-gated read-only EditorSession state projection. The Android module exposes the Editor protocol dependency. Sora ContentListener callbacks are explicitly not treated as authoritative commit records; transaction identity/revision/sequence must come from editor-api commit owner. Android integration source map is `modules/editor/EDITOR_ANDROID_INTEGRATION_SOURCE_MAP.md`. Compile verification remains pending; no Editor tests or test planning were added.
+
+
+## Mainline audit checkpoint — 2026-12-15 (PR #640 merged)
+
+- Confirmed PR #640 is merged into `main` at merge commit `b167544a4b1ad455c397de64dcc17a0f67358f3f`; the Editor foundation and associated Core/Android build repairs are no longer pending branch work.
+- Audited current `main` HEAD `d40762ae98356eecf7f81cf79d2f54a6780157fb`. The Editor module now contains a `src/main/kotlin` source tree; the earlier “module has only build.gradle.kts / no production source” statement is historical and must not be used as current status.
+- The production source map and module plan contain stale or conflicting status snapshots. This checkpoint records the merge fact and mandates a per-file tree reconciliation before any source is declared missing or duplicated.
+- No Editor test-source planning or implementation is authorized by this checkpoint. Production-source completeness, ownership boundaries, and live integration gaps remain the gate.
+- Validation is not inferred from PR merge: exact-head workflow outcomes must be read separately; no passing build/test claim is made here.
