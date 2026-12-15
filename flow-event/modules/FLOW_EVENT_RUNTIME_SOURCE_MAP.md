@@ -39,7 +39,7 @@ Runtime 当前 Gradle 配置：
 
 ## 2. Runtime 当前生产源码树
 
-PR base/main 的 Git tree 中有 35 个生产 Kotlin 文件；本 PR 增加 3 个 Runtime 生产文件，分支合计 38 个生产 Kotlin 文件：
+PR base/main 的 Git tree 中有 35 个生产 Kotlin 文件；本 PR 当前增加 8 个 Runtime 生产文件（3 个 Health Snapshot + 5 个 Startup Transaction），分支合计 43 个生产 Kotlin 文件：
 
 ```text
 flow-event-runtime/
@@ -158,6 +158,16 @@ flow-event-runtime/
 | request/RequestSnapshot.kt | request 不可变快照 | [x] |
 | request/RequestState.kt | request 状态 | [x] |
 
+### 3.6 Startup transaction
+
+| 文件 | 当前职责 | 状态/备注 |
+|---|---|---|
+| startup/RuntimeStartupState.kt | one-shot startup transaction 生命周期状态：NEW/STARTING/STARTED/ROLLING_BACK/ROLLED_BACK/ROLLBACK_FAILED/CANCELLED | [branch] |
+| startup/RuntimeStartupCompensation.kt | 成功 startup step 返回的异步逆操作契约 | [branch] |
+| startup/RuntimeStartupStep.kt | 带稳定 ID 的 startup action；明确失败步骤的部分资源必须自行清理 | [branch] |
+| startup/RuntimeStartupException.kt | 保留原始 startup cause 与按逆序执行顺序排列的 rollback failure | [branch] |
+| startup/RuntimeStartupTransaction.kt | 预检 step ID、顺序执行、登记补偿、NonCancellable 逆序回滚、聚合失败并保留取消语义 | [branch] 尚未接入 Application/Hilt composition root；无 exact-head 验证证据 |
+
 ## 4. Runtime 测试源码树
 
 当前 main 有 8 个 Runtime test source：
@@ -238,7 +248,7 @@ core/app/src/test/java/com/zerostudio/idea/flow/event/
 | operation/ | OperationCoordinator.kt | 跨 Domain operation coordination 有明确用例 |
 | recovery/ | EventRecoveryManager.kt、StateResynchronizer.kt、ConsumerHealthMonitor.kt、RecoveryCheckpoint.kt、RetryPolicy.kt、IdempotencyCoordinator.kt | 有 authoritative snapshot/storage adapter 与明确恢复语义 |
 | monitoring/ | EventMetrics.kt、EventTrace.kt、EventMonitor.kt、EventLatencyTracker.kt、EventDropCounter.kt | observer SPI 已定义且有界、脱敏、可关闭 |
-| failure/ | RuntimeFailure.kt、StartupRollback.kt、ClosePhase.kt | 启动 rollback/close phase 进入实现阶段 |
+| failure/ | RuntimeFailure.kt、ClosePhase.kt | 统一 Runtime failure taxonomy 或独立 close-phase 模型有明确需求时再创建；Startup rollback coordinator 已在 startup/ 包实现 |
 | internal/ | DomainRegistryImpl.kt、ScopedEventHub.kt、RuntimeShutdown.kt | 内部拆分能减少复杂度且不泄漏公共 API |
 
 ## 7. 与其他模块边界
