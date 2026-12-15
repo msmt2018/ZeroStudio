@@ -754,3 +754,11 @@ A follow-up readback caught that the first DOTS fallback edit had not been appli
 - Dialog visibility, busy/error publication, operation lifecycle and terminal Confirm/Reject feedback remain host-owned.
 - The component's confirmation haptic represents the user's explicit confirmation intent, not successful completion. Hosts must not emit a duplicate haptic for the same confirmation event.
 - No test source was added or modified. This is a production renderer increment, not Phase 7 acceptance; current-head CI and later device/accessibility evidence remain required.
+
+
+## 2026-12-15 Phase 7 — Segmented control and command palette correctness
+
+- `compose/components/ActionSegmentedControl.kt`: derive the selected ActionId from the exactly-one-checked host snapshot; emit SegmentTick from the published selected-ID transition only. Do not emit from the click callback because dispatch can be rejected or fail. Re-activating the selected segment is a no-op and does not dispatch. This keeps visual selection, accessibility selected state and haptic state aligned with the authoritative host snapshot.
+- `compose/components/ActionCommandPalette.kt`: cap the user query at 512 characters before local filtering; keep the existing maximum result bound and immutable-snapshot search. IME Search dispatches the currently keyboard-selected interactable row, identical to Enter semantics; Clear resets both query and keyboard selection.
+- Host still owns the resolved snapshot, query persistence policy (if any), selected result navigation, dispatch and operation result. The renderer only owns ephemeral query/keyboard selection while the palette is open.
+- No tests were added or modified. This is a Phase 7 production correction, not acceptance.
