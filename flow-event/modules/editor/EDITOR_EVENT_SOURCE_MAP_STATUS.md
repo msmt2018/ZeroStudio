@@ -443,3 +443,15 @@ Updated external Runtime source `editor-core/editor-runtime/.../EditorDocumentSt
 ## Exact-head compile compatibility correction — 2026-12-15
 
 The exact PR #644 workflow run **49445241008** (head `97792ceb9fc6e23f63b9d249075704e2a2e77479`) reached Kotlin compilation and failed because an existing `DefaultEditorFacadeTest.FakeDocument` implementation does not implement the newly added `EditorDocument.addCommittedTransactionListener` member. No test source was modified. The Editor API now supplies an explicit default implementation that throws `UnsupportedOperationException` for document owners that have not implemented committed-transaction notifications; production owners that support the Flow Event bridge must override it. This preserves source compatibility without silently returning a no-op subscription or claiming notification support. Re-run exact-head production verification before marking this correction complete. This is a compile-compatibility repair only; it does not open the Editor test-source gate.
+
+
+## Runtime-owned snapshot source map — 2026-12-15 (PR #644)
+
+| Status | Path | Responsibility |
+|---|---|---|
+| IMPLEMENTED_SOURCE_UNVERIFIED | `editor-core/editor-runtime/src/main/kotlin/com/zerostudio/idea/editorcore/event/EditorDocumentSnapshotProvider.kt` | Binds snapshot acquisition to one document and StreamGeneration; rejects stale/foreign recovery requests and uses the producer's version-to-sequence mapping. |
+| IMPLEMENTED_SOURCE_UNVERIFIED | `editor-core/editor-runtime/src/main/kotlin/com/zerostudio/idea/editorcore/event/EditorDocumentSnapshotLease.kt` | Owns one immutable Editor API snapshot and adapts bounded UTF-8 byte reads to the Editor Flow lease contract. |
+| UPDATED_SOURCE_UNVERIFIED | `editor-core/editor-runtime/src/main/kotlin/com/zerostudio/idea/editorcore/event/EditorDocumentStreamSession.kt` | Exposes the session snapshot provider and retires it when producer shutdown begins. |
+| UPDATED_SOURCE_UNVERIFIED | `editor-core/editor-runtime/src/main/kotlin/com/zerostudio/idea/editorcore/event/EditorDocumentStreamRuntime.kt` | Constructs a generation-bound provider as part of producer preparation and transfers it to the session. |
+
+The Editor protocol module's 129-file inventory is unchanged; these are external Runtime owner files. Snapshot provider/lease implementation is source-present but not yet exact-head compile-verified. Projection installer, cursor rebaser wiring and live consumer recovery remain open. No test source or test plan was added.

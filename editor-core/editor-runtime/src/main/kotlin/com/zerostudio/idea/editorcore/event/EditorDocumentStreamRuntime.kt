@@ -41,6 +41,7 @@ public class EditorDocumentStreamRuntime(
     val stream: DocumentChangeStream,
     val dispatcher: DocumentChangeDispatcher,
     val journal: DocumentChangeJournal?,
+    val snapshotProvider: EditorDocumentSnapshotProvider,
   ) {
     fun abandon() {
       var failure: Throwable? = null
@@ -253,6 +254,7 @@ public class EditorDocumentStreamRuntime(
         stream = stream,
         dispatcher = DocumentChangeDispatcher(stream, journal),
         journal = journal,
+        snapshotProvider = EditorDocumentSnapshotProvider(document, generation),
       )
     } catch (failure: Throwable) {
       try {
@@ -286,6 +288,7 @@ public class EditorDocumentStreamRuntime(
       source = prepared.source,
       binding = binding,
       journal = prepared.journal,
+      snapshotProviderOwner = prepared.snapshotProvider,
     )
   }
 }

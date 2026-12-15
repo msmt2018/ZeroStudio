@@ -78,3 +78,15 @@ This does not open E10. No Editor test source or test plan was added.
 ## Exact-head compile compatibility correction — 2026-12-15
 
 The exact PR #644 workflow run **49445241008** (head `97792ceb9fc6e23f63b9d249075704e2a2e77479`) reached Kotlin compilation and failed because an existing `DefaultEditorFacadeTest.FakeDocument` implementation does not implement the newly added `EditorDocument.addCommittedTransactionListener` member. No test source was modified. The Editor API now supplies an explicit default implementation that throws `UnsupportedOperationException` for document owners that have not implemented committed-transaction notifications; production owners that support the Flow Event bridge must override it. This preserves source compatibility without silently returning a no-op subscription or claiming notification support. Re-run exact-head production verification before marking this correction complete. This is a compile-compatibility repair only; it does not open the Editor test-source gate.
+
+
+## E4 — authoritative EditorDocument snapshot provider increment (2026-12-15)
+
+- [x] Implement the Runtime-side provider over `EditorDocument.snapshot()`.
+- [x] Bind each provider to one `StreamGeneration` and retire it with its producer session.
+- [x] Derive snapshot sequence from the same committed-version mapping used by the producer bridge; reject stale snapshots below the requested revision/sequence floor.
+- [x] Expose bounded UTF-8 byte-range reads through the Editor Flow `DocumentSnapshotLease` contract; do not materialize a full-document String.
+- [ ] Implement projection-specific atomic snapshot installers and cursor rebasers for real renderer/parser/search consumers.
+- [ ] Wire `DocumentResyncCoordinator` into live consumer handles and verify buffered-delta filtering after cursor rebase.
+
+The provider closes only its immutable snapshot lease. It does not close `EditorDocument`; a snapshot acquired before provider retirement remains valid until that lease is closed. No Editor test source or test plan was added.

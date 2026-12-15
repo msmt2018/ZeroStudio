@@ -80,3 +80,8 @@ Full-replacement transitions are not ordinary empty edits. `DocumentChangeProces
 Replacement always creates a new generation. Consumers must acquire a fresh snapshot before registering on the replacement stream. Closing stops and joins the producer before stream and Journal teardown. A DRAIN timeout is returned as false and followed by explicit IMMEDIATE closure so a stopped producer is not retained as an open registry entry.
 
 The Journal factory is dependency injection only. Returning null selects no Journal; `InMemoryDocumentChangeJournal` remains VOLATILE. Durable Journal storage, payload retention, consumer resync binding and concrete consumers remain incomplete. The four Runtime owner files are outside the 128-file Editor protocol module inventory.
+
+
+## Snapshot recovery provider — 2026-12-15
+
+`EditorDocumentStreamSession.snapshotProvider` now exposes the concrete Runtime provider for the active producer generation. The provider acquires an immutable `EditorDocument.snapshot()`, maps `DocumentVersion(V)` to `DocumentRevision(V)` and `DocumentSequence(V)` exactly as the producer bridge does, and validates the request's document ID, stream generation and minimum recovery cursor. Its lease converts bounded UTF-8 byte-range reads to `SnapshotChunk`; it never reads the mutable document after acquisition or joins the full document. Stopping/replacing a session retires the provider so stale session references cannot start new snapshot acquisitions. Consumers still supply their own atomic projection installer and cursor rebaser; the generic runtime cannot safely invent renderer/parser/search projection semantics.
