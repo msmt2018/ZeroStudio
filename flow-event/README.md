@@ -302,3 +302,8 @@ Projection owners remain responsible for their atomic `DocumentChangeApplier` an
 ### Consumer registration handoff safety
 
 Consumer registrations are reserved before collection starts. If a committed edit lands before the collector attaches, the stream records a snapshot-required gap and does not claim the edit was delivered. The consumer then recovers through Journal replay or a version-matched snapshot and rebases its registration. Pending registrations are included in lifecycle cleanup. This behavior is implemented in the bounded document stream and remains subject to exact-head CI verification.
+
+
+## Editor production follow-up audit (2026-12-15)
+
+The active PR #644 Editor plan/source map was re-opened. The Journal storage contract is currently an SPI; the in-memory implementation is volatile and does not pin external payload resources. Payload store interfaces specify bounded reads and SHA-256 verification, while concrete retention coordination remains open. Concrete renderer/LSP/search/save projections and actual Sora/DocumentProvider/FileWatcher producers are still required. The Editor test-source gate remains closed; this audit entry is status synchronization only, not a build or implementation completion claim.
