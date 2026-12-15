@@ -5,6 +5,11 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.SegmentedButton
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
@@ -19,6 +24,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import com.zerostudio.idea.actions.compose.ActionIconContent
+import com.zerostudio.idea.actions.compose.haptics.ActionHapticType
+import com.zerostudio.idea.actions.compose.haptics.LocalActionHapticFeedback
 import com.zerostudio.idea.actions.core.model.ActionPresentationKind
 import com.zerostudio.idea.actions.core.tree.ResolvedActionTreeNode
 
@@ -60,6 +67,16 @@ fun ActionSegmentedControl(
         "A single-choice segmented control requires exactly one checked option"
     }
 
+    val selectedActionId = visible.single { it.state.checked }.definition.id
+    val haptics = LocalActionHapticFeedback.current
+    var previousSelectedActionId by remember(groupId) { mutableStateOf(selectedActionId) }
+    LaunchedEffect(groupId, selectedActionId) {
+        if (previousSelectedActionId != selectedActionId) {
+            haptics?.perform(ActionHapticType.SEGMENT_TICK)
+        }
+        previousSelectedActionId = selectedActionId
+    }
+
     SingleChoiceSegmentedButtonRow(modifier = modifier) {
         visible.forEachIndexed { index, node ->
             val definition = node.definition
@@ -70,7 +87,7 @@ fun ActionSegmentedControl(
             val actionIcon = definition.icon
             SegmentedButton(
                 selected = state.checked,
-                onClick = { onAction(node) },
+                onClick = { if (!state.checked) onAction(node) },
                 enabled = enabled,
                 shape = SegmentedButtonDefaults.itemShape(index = index, count = visible.size),
                 modifier = Modifier.semantics {
