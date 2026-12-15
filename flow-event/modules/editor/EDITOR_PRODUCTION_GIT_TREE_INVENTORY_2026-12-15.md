@@ -203,9 +203,14 @@ The exact current Editor subtree SHA is `bbac90587e458ec63083d8be8715e3eae9c7f30
 
 ## Exact PR #644 head refresh after payload-retention source increment — 2026-12-15
 
-- PR head: `ed7b1dd29aad0fc657b0aaf2296ceceecce53b34`.
-- Editor Kotlin subtree SHA: `e18f09fc5e4eb218113b5e6ec47c439e7e3a570f`.
+- PR head: `b371bda79e198fc1798c60d7ab228e6df8fe09d3`.
+- Editor Kotlin subtree SHA: `d2af57d5401b075caabee502b31db0c702fbe577`.
 - Git Trees API: `truncated=false`; Kotlin production blobs: **130**.
 - New PR-head-only source: `journal/ChangePayloadRetention.kt` (blob presence reconciled; implementation remains source-unverified).
 - The 140-file main baseline and 12 superseded-path history remain unchanged. Current PR-head count is 130, not 129.
 - No Editor test source or test plan was added.
+
+
+## Dispatcher consistency update — 2026-12-15
+
+`DocumentChangeDispatcher` now classifies `PAYLOAD_UNAVAILABLE` as committed-but-unjournaled, records the failed batch without live delivery, and marks the journal out of sync. This prevents live stream progress from outrunning journal replay continuity. Current PR head `b371bda79e198fc1798c60d7ab228e6df8fe09d3`; Editor subtree `d2af57d5401b075caabee502b31db0c702fbe577`; 130 Kotlin blobs; `truncated=false`.
