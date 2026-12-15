@@ -1,7 +1,7 @@
 # Flow Event Editor — 编辑器增量事件、版本、事务与 Journal 开发计划 / 源码地图
 
 > 规范来源：父计划第 3 节 02 Editor、03 File/Workspace 边缘情况、11 LSP、16 Preview、18 Collaboration；以及第 4–7、10–14 节。
-> 状态（2026-12-15，PR #644 mainline audit）：PR #640 已合并。:flow-event:flow-event-editor main 基线 Git Tree 有 140 个 Kotlin 生产源码文件；PR #644 已清理 12 个无生产调用点的过期/重复源码，当前 PR head 有 128 个生产源码文件，和 128 条实现台账一一对应。完整 tree/blob inventory 见 `modules/editor/EDITOR_PRODUCTION_GIT_TREE_INVENTORY_2026-12-15.md`。editor-api committed transaction callback、PieceTree post-commit publisher、editor-runtime Flow Event source/binding 与 StreamGeneration allocator 已实现；但 DocumentStreamRegistry 创建/替换编排、durable Journal/payload retention、snapshot/resync、Sora/DocumentProvider/FileWatcher、renderer/LSP consumers 尚未形成完整生产闭环。Editor test-source gate 继续关闭；不得规划或新增 Editor 测试源码，直到生产源码地图和本计划全部实现并复核。
+> 状态（2026-12-15，PR #644 mainline audit）：PR #640 已合并。:flow-event:flow-event-editor main 基线 Git Tree 有 140 个 Kotlin 生产源码文件；PR #644 已清理 12 个无生产调用点的过期/重复源码，当前 PR head 有 129 个生产源码文件，和 129 条实现台账一一对应。完整 tree/blob inventory 见 `modules/editor/EDITOR_PRODUCTION_GIT_TREE_INVENTORY_2026-12-15.md`。editor-api committed transaction callback、PieceTree post-commit publisher、editor-runtime Flow Event source/binding 与 StreamGeneration allocator 已实现；Runtime 已完成 DocumentStreamRegistry 创建/替换/关闭编排；durable Journal/payload retention、snapshot/resync consumer 接线、Sora/DocumentProvider/FileWatcher、renderer/LSP/search/save consumers 尚未形成完整生产闭环。Editor test-source gate 继续关闭；不得规划或新增 Editor 测试源码，直到生产源码地图和本计划全部实现并复核。
 > Gradle project：`:flow-event:flow-event-editor`；Package：`com.zerostudio.idea.flow.event.editor`。
 > 依赖：Core + Contracts；核心模型优先 Kotlin/JVM。Android/Sora 依赖仅在 adapter 边界，必要时由 Android 集成层承接。
 
@@ -1232,3 +1232,10 @@ The Journal factory is injection only. A null Journal means no journal; `InMemor
 CI exposed that the Editor stream referenced `contracts.common.SubscriptionId`, which is not part of the canonical Contracts identifier set. Added `identity/DocumentConsumerId.kt` and changed `DocumentChangeStream` plus `DocumentConsumerRegistration` to use the Editor-domain registration identity. This avoids expanding shared Contracts with a stream-internal identifier.
 
 The resync coordinator now explicitly returns the materialized result after its bounded recovery/timeout path. These source fixes are committed but remain unverified until exact-head workflow results are available. No test source or test plan was added.
+
+
+## 32. Exact PR-head inventory refresh and Runtime owner checkpoint — 2026-12-15
+
+The post-cleanup PR-head inventory is now **129** Kotlin production files. The 129th file is `identity/DocumentConsumerId.kt`, added because `SubscriptionId` does not exist in the shared Contracts identifiers and a document-stream consumer identity belongs to the Editor protocol. The exact Editor subtree SHA is `bbac90587e458ec63083d8be8715e3eae9c7f306` (`truncated=false`). The implementation ledger and source map now include the new file.
+
+The four Runtime owner files under `:editor-core:editor-runtime` complete the first Runtime producer lifecycle tranche: open, strictly newer generation replacement, close and closeAll. They do not complete durable Journal storage/payload retention, consumer snapshot resync, concrete renderer/parser/LSP/search/save/file-provider hookups or legacy EventHub migration. All Editor production sources remain unverified until exact-head CI; no Editor test source or test plan was added.
