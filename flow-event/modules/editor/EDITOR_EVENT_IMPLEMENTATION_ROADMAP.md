@@ -163,7 +163,7 @@ The in-memory journal remains VOLATILE. If no retention store is configured, its
 ## Exact PR #644 Editor source count and payload retention update — 2026-12-15
 
 - Current exact PR HEAD at this update: `b371bda79e198fc1798c60d7ab228e6df8fe09d3`.
-- Editor Kotlin subtree SHA: `d2af57d5401b075caabee502b31db0c702fbe577`; `truncated=false`; 130 production Kotlin sources.
+- Editor Kotlin subtree SHA: `d520452002f378d0611c40eff9aab4bf12d3efe1`; `truncated=false`; 130 production Kotlin sources.
 - Added `journal/ChangePayloadRetention.kt`; wired optional payload pin acquisition and deterministic release into `InMemoryDocumentChangeJournal`; added `PAYLOAD_UNAVAILABLE` append rejection.
 - This closes only the in-memory payload-pin lifecycle contract. Durable storage-owner adapter, durable record codec/segments/recovery, and runtime durable factory remain open.
 - E9 remains open. E10 test-source planning/implementation remains blocked.
@@ -171,4 +171,9 @@ The in-memory journal remains VOLATILE. If no retention store is configured, its
 
 ### E5 dispatcher consistency follow-up — 2026-12-15
 
-`DocumentChangeDispatcher` now places `PAYLOAD_UNAVAILABLE` in its committed-but-unjournaled rejection set. A payload retention failure therefore records the transaction as undelivered and moves the journal/stream relationship out of sync rather than publishing an event that cannot be replayed. Current Editor subtree SHA: `d2af57d5401b075caabee502b31db0c702fbe577` (130 Kotlin files, not truncated).
+`DocumentChangeDispatcher` now places `PAYLOAD_UNAVAILABLE` in its committed-but-unjournaled rejection set. A payload retention failure therefore records the transaction as undelivered and moves the journal/stream relationship out of sync rather than publishing an event that cannot be replayed. Current Editor subtree SHA: `d520452002f378d0611c40eff9aab4bf12d3efe1` (130 Kotlin files, not truncated).
+
+
+### E5 close/replay lifecycle follow-up — 2026-12-15
+
+Because closing the in-memory journal releases payload-retention leases, replay is now explicitly rejected after close (`JournalReplayResult.JournalClosed`). The replay coordinator converts this into a snapshot-required outcome (`JOURNAL_CLOSED`); cursor/checkpoint lookups no longer expose a closed journal as replayable. This closes the pin-release/replay consistency gap. Current Editor subtree SHA `d520452002f378d0611c40eff9aab4bf12d3efe1` (130 Kotlin files, not truncated).
