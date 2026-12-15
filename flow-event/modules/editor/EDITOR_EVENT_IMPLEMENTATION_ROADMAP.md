@@ -1,0 +1,48 @@
+# Editor Flow Event Production Implementation Roadmap
+
+Status: production plan and source map published. Editor test-source planning/implementation is blocked until the entire production source map is implemented and reviewed.
+
+## E0 — Boundary audit and plan completion
+- [x] Read parent plan and Editor plan.
+- [x] Inspect Core Event/Topic/Publisher/Subscriber/Envelope/Metadata.
+- [x] Inspect Contracts stable identifiers.
+- [x] Inspect editor-api DocumentVersion, UTF-8 byte ranges, EditTransaction, EditResult, snapshots, save/history and EditorSession state.
+- [x] Inspect existing coarse EditorEventHub and prohibit duplicate hub.
+- [x] Separate document revision, document sequence, Core event sequence, schema version and journal cursor.
+- [x] Publish protocol, stream, integration and production source-map documents.
+- [ ] Review all target files against Gradle module and dependency direction.
+
+## E1 — Identity bridge and immutable protocol models
+Implement DocumentRevision, DocumentSequence, StreamGeneration, transaction identity, Contracts ID mapper, byte-range/edit descriptors, payload budget and event topic contracts. Exit: no duplicate stable IDs; no Android editor-api dependency; UTF-8 byte offsets and revision semantics explicit.
+
+## E2 — Authoritative commit bridge
+Map only committed EditResult callbacks; correlate origin/operation/editor instance; validate monotonic version; emit one transaction record; integrate coarse EditorDomainEvent. Exit: no pre-commit publish, no full snapshot payload, no publish under storage lock.
+
+## E3 — Bounded ordered document stream
+Implement per-document sequencer, byte+count budget, consumer cursors, bounded dispatcher, explicit suspend/reject and close policy. Exit: per-generation order, no silent loss, slow consumer becomes explicitly behind, no global hot-path lock or unbounded queues.
+
+## E4 — Consumer processor and recovery
+Implement duplicate guard, continuity checks, atomic apply boundary, gap pause, snapshot lease/provider, revision validation and explicit OUT_OF_SYNC. Exit: no continuation after known gap; no stale snapshot accepted; all leases closed/transferred.
+
+## E5 — Journal and replay
+Implement append/replay/cursor/checkpoint/retention/integrity SPI and bounded in-memory journal. Storage adapter deferred until real owner exists. Exit: committed records only; cursor expiry explicit; no false durability claim.
+
+## E6 — State and interaction bridges
+Bridge document lifecycle/dirty/save and EditorSession state; add cursor/selection/composition/viewport contracts and instance-owned subscriptions. Exit: shared content revision, isolated view state, latest-state semantics.
+
+## E7 — Rendering, language and intelligence
+Add layout/render invalidation, generation gates, visible-range subscriptions, lexer/parser/highlight/semantic-token/diagnostic and completion/hover/code-action request contracts. Exit: stale outputs rejected; bounded visible work; cancellable replaceable queries only.
+
+## E8 — Search, formatting, history, save and external adapters
+Add search/replace/index invalidation, expected-revision formatting, undo/redo commit bridge, revision-specific save, external file reconciliation, DocumentProvider/FileWatcher adapter. Exit: mutation conflicts explicit; saving N does not mark N+1 clean; external changes pass through authoritative transactions.
+
+## E9 — Production source-map closure
+- [ ] Every target file implemented or deliberately removed with rationale.
+- [ ] Every public API has real producer and consumer.
+- [ ] No placeholder/demo/no-op code.
+- [ ] Dependency/ownership audit complete.
+- [ ] README and plans reflect exact source status.
+- [ ] Only after this gate may Editor test-source planning/implementation begin.
+
+## E10 — Test and verification phase (blocked)
+No test files or test workflow sources are planned/created in this phase. This phase becomes eligible only after E9 and explicit review. Existing Core/Actions workflow repair may proceed independently and is not Editor test completion.

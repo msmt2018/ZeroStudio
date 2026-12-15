@@ -1,17 +1,21 @@
 package com.zerostudio.idea.flow.event.editor.model
+
 import com.zerostudio.idea.flow.event.contracts.common.DocumentId
-import com.zerostudio.idea.flow.event.contracts.common.ResourceId
-import java.time.Instant
-/** External snapshot handle; large text and mutable buffers are never embedded in events. */
+import com.zerostudio.idea.flow.event.editor.identity.DocumentRevision
+import com.zerostudio.idea.flow.event.editor.identity.DocumentSequence
+import com.zerostudio.idea.flow.event.editor.identity.StreamGeneration
+
+/** Metadata for one immutable document snapshot lease. */
 public data class DocumentSnapshotDescriptor(
- public val documentId: DocumentId, public val revision: DocumentRevision, public val resourceId: ResourceId,
- public val textLengthUtf16: Long, public val encoding: Encoding, public val lineEnding: LineEnding,
- public val checksum: String?, public val createdAt: Instant,
+  public val documentId: DocumentId,
+  public val streamGeneration: StreamGeneration,
+  public val revision: DocumentRevision,
+  public val sequence: DocumentSequence,
+  public val byteLength: Long,
+  public val lineCount: Long,
 ) {
- init { require(textLengthUtf16 >= 0L); require(checksum == null || checksum.isNotBlank()) }
- public enum class Encoding { UTF8, UTF16_LE, UTF16_BE, OTHER }
- public enum class LineEnding { LF, CRLF, CR, MIXED, UNKNOWN }
-}
-public data class DocumentCursor(public val revision: DocumentRevision, public val sequence: DocumentSequence) {
- public companion object { public val Initial = DocumentCursor(DocumentRevision.Initial, DocumentSequence.Initial) }
+  init {
+    require(byteLength >= 0L) { "Snapshot byte length must be non-negative" }
+    require(lineCount >= 0L) { "Snapshot line count must be non-negative" }
+  }
 }
