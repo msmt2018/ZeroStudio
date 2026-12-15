@@ -4,7 +4,15 @@
 - Kotlin subtree tree SHA: `051479ed5a98e23a811332370ab1d11595ed7c70`
 - GitHub Trees API `truncated`: `false`
 - Blob count: **140**
-- Status meaning: `PRESENT_UNVERIFIED` means path/blob exists at this tree SHA; it does **not** assert source correctness, module compile success, real integration, or tests.
+- Status meaning: `PRESENT_UNVERIFIED` means path/blob exists at the main baseline tree SHA; it does **not** assert source correctness, module compile success, real integration, or tests. `PRESENT_MAIN_BASELINE_REMOVED_IN_PR644` means the path existed in main baseline but is deleted in the PR #644 head.
+
+## PR #644 branch-head inventory
+
+- PR branch: `docs/flow-event-editor-mainline-audit`
+- Editor subtree tree SHA after the 12-file cleanup: `74e968233e28476b26d4b46530909ee3104ba873`
+- GitHub Trees API `truncated`: `false`
+- Current PR-head Kotlin blobs: **128**
+- The 140-file main baseline below is retained as an audit record. The twelve paths marked `PRESENT_MAIN_BASELINE_REMOVED_IN_PR644` are absent from the current PR-head tree.
 
 ## Package counts
 
@@ -38,8 +46,8 @@ The main baseline's 140 paths include 128 paths represented in the implementatio
 
 ## Complete path inventory
 
-- `com/zerostudio/idea/flow/event/editor/api/DocumentEventPublisher.kt` — `PRESENT_UNVERIFIED` — blob `8b2d577bf6d8d9c0cb13c70fab8bec4ecf50f3bc`
-- `com/zerostudio/idea/flow/event/editor/api/DocumentEventSubscriber.kt` — `PRESENT_UNVERIFIED` — blob `3404e0f8f2118d67ae0baea521e91624968f4b73`
+- `com/zerostudio/idea/flow/event/editor/api/DocumentEventPublisher.kt` — `PRESENT_MAIN_BASELINE_REMOVED_IN_PR644` — blob `8b2d577bf6d8d9c0cb13c70fab8bec4ecf50f3bc`
+- `com/zerostudio/idea/flow/event/editor/api/DocumentEventSubscriber.kt` — `PRESENT_MAIN_BASELINE_REMOVED_IN_PR644` — blob `3404e0f8f2118d67ae0baea521e91624968f4b73`
 - `com/zerostudio/idea/flow/event/editor/api/EditorChangePublisher.kt` — `PRESENT_UNVERIFIED` — blob `40e67f98f665a5ca8b0a28d9a9c3b2c91a70549d`
 - `com/zerostudio/idea/flow/event/editor/api/EditorChangeSubscriber.kt` — `PRESENT_UNVERIFIED` — blob `90fafa3192ccf5ead6919c5ecefd25d88c85f25f`
 - `com/zerostudio/idea/flow/event/editor/api/EditorDocumentLifecycleEventAdapter.kt` — `PRESENT_UNVERIFIED` — blob `67c3f697bf2e9bace1be52d3c3bce3981fc61d3a`
@@ -59,10 +67,10 @@ The main baseline's 140 paths include 128 paths represented in the implementatio
 - `com/zerostudio/idea/flow/event/editor/api/EditorRenderTopics.kt` — `PRESENT_UNVERIFIED` — blob `61a48a6550fc98c33544f3afbe23a3de85eb4b47`
 - `com/zerostudio/idea/flow/event/editor/api/EditorSearchTopics.kt` — `PRESENT_UNVERIFIED` — blob `529164aa4b257f76496b73079e94e00b394676a6`
 - `com/zerostudio/idea/flow/event/editor/api/EditorStructureTopics.kt` — `PRESENT_UNVERIFIED` — blob `dee8f0da4b13d94b397ab70706938b818658e96a`
-- `com/zerostudio/idea/flow/event/editor/change/DocumentChangeBatch.kt` — `PRESENT_UNVERIFIED` — blob `17067929b4a518e5541f33ad710e834d64360f3b`
-- `com/zerostudio/idea/flow/event/editor/change/DocumentChangeProcessor.kt` — `PRESENT_UNVERIFIED` — blob `b7c5d6372d4fa954748449718c8b7e8686c8e737`
-- `com/zerostudio/idea/flow/event/editor/change/DocumentChangeSequencer.kt` — `PRESENT_UNVERIFIED` — blob `83c2985b6bc01df170b2d064e139ffda661016ac`
-- `com/zerostudio/idea/flow/event/editor/change/DocumentVersionValidator.kt` — `PRESENT_UNVERIFIED` — blob `05ae1a2b1fae9373cda4ae8bc6eb84a75883b889`
+- `com/zerostudio/idea/flow/event/editor/change/DocumentChangeBatch.kt` — `PRESENT_MAIN_BASELINE_REMOVED_IN_PR644` — blob `17067929b4a518e5541f33ad710e834d64360f3b`
+- `com/zerostudio/idea/flow/event/editor/change/DocumentChangeProcessor.kt` — `PRESENT_MAIN_BASELINE_REMOVED_IN_PR644` — blob `b7c5d6372d4fa954748449718c8b7e8686c8e737`
+- `com/zerostudio/idea/flow/event/editor/change/DocumentChangeSequencer.kt` — `PRESENT_MAIN_BASELINE_REMOVED_IN_PR644` — blob `83c2985b6bc01df170b2d064e139ffda661016ac`
+- `com/zerostudio/idea/flow/event/editor/change/DocumentVersionValidator.kt` — `PRESENT_MAIN_BASELINE_REMOVED_IN_PR644` — blob `05ae1a2b1fae9373cda4ae8bc6eb84a75883b889`
 - `com/zerostudio/idea/flow/event/editor/file/EditorFileEvents.kt` — `PRESENT_UNVERIFIED` — blob `7e938b4076b47dd2a32620d0435c1c07be9ff0ae`
 - `com/zerostudio/idea/flow/event/editor/formatting/EditorFormattingEvents.kt` — `PRESENT_UNVERIFIED` — blob `2867e981ee02ccdc524eec47babf214fed958f80`
 - `com/zerostudio/idea/flow/event/editor/history/EditorHistoryEvents.kt` — `PRESENT_UNVERIFIED` — blob `cfaa910e89a4f64633def15074c669881c285ae0`
@@ -92,7 +100,7 @@ The main baseline's 140 paths include 128 paths represented in the implementatio
 - `com/zerostudio/idea/flow/event/editor/journal/JournalCursor.kt` — `PRESENT_UNVERIFIED` — blob `e285e36c0ab66ab438915720696624ea70b32938`
 - `com/zerostudio/idea/flow/event/editor/journal/JournalEntry.kt` — `PRESENT_UNVERIFIED` — blob `0c6d2726ac2f6f15656740b44422d26f49e01f47`
 - `com/zerostudio/idea/flow/event/editor/journal/JournalIntegrity.kt` — `PRESENT_UNVERIFIED` — blob `65a0ed39dc45d8efd63fb7547b99f1e9d30d3bb7`
-- `com/zerostudio/idea/flow/event/editor/journal/JournalModels.kt` — `PRESENT_UNVERIFIED` — blob `4dc47407a26b7144f684d7f6335b1921b6e01ba5`
+- `com/zerostudio/idea/flow/event/editor/journal/JournalModels.kt` — `PRESENT_MAIN_BASELINE_REMOVED_IN_PR644` — blob `4dc47407a26b7144f684d7f6335b1921b6e01ba5`
 - `com/zerostudio/idea/flow/event/editor/journal/JournalReplayCoordinator.kt` — `PRESENT_UNVERIFIED` — blob `77507a4d5b6dfc9bae9dc70be8f6a1a20071d138`
 - `com/zerostudio/idea/flow/event/editor/journal/JournalReplayOutcome.kt` — `PRESENT_UNVERIFIED` — blob `39134bdd89bd2d1ef1640d501c563b2fb3414e6c`
 - `com/zerostudio/idea/flow/event/editor/journal/JournalReplayPage.kt` — `PRESENT_UNVERIFIED` — blob `9ffd904c5a46c7eb62c5ececdb349af1186df3da`
@@ -114,11 +122,11 @@ The main baseline's 140 paths include 128 paths represented in the implementatio
 - `com/zerostudio/idea/flow/event/editor/model/DocumentChange.kt` — `PRESENT_UNVERIFIED` — blob `6486ddf1338e093e610143390d49f138237ab1b8`
 - `com/zerostudio/idea/flow/event/editor/model/DocumentChangeBatch.kt` — `PRESENT_UNVERIFIED` — blob `fe00f87e942eca228f49e2d8b1cf6e3bede54fe9`
 - `com/zerostudio/idea/flow/event/editor/model/DocumentSnapshotDescriptor.kt` — `PRESENT_UNVERIFIED` — blob `c36dd466f46155f28b172012e8d3b6136777d120`
-- `com/zerostudio/idea/flow/event/editor/model/DocumentTransaction.kt` — `PRESENT_UNVERIFIED` — blob `3b5215ad1fa3fa6023189baa37fe1c726191f4d7`
-- `com/zerostudio/idea/flow/event/editor/model/DocumentVersion.kt` — `PRESENT_UNVERIFIED` — blob `0a6f9e1d85fde28d3f6f410afe0ff9828c0acfd0`
+- `com/zerostudio/idea/flow/event/editor/model/DocumentTransaction.kt` — `PRESENT_MAIN_BASELINE_REMOVED_IN_PR644` — blob `3b5215ad1fa3fa6023189baa37fe1c726191f4d7`
+- `com/zerostudio/idea/flow/event/editor/model/DocumentVersion.kt` — `PRESENT_MAIN_BASELINE_REMOVED_IN_PR644` — blob `0a6f9e1d85fde28d3f6f410afe0ff9828c0acfd0`
 - `com/zerostudio/idea/flow/event/editor/model/EditorPayloadLimits.kt` — `PRESENT_UNVERIFIED` — blob `a2d1f671caa0020a8231ba5d7c511b053494e7ec`
 - `com/zerostudio/idea/flow/event/editor/model/TextByteRange.kt` — `PRESENT_UNVERIFIED` — blob `62929d47e066dee1a086cf2ab4e22864f14d0e9c`
-- `com/zerostudio/idea/flow/event/editor/model/TextEdit.kt` — `PRESENT_UNVERIFIED` — blob `fca383e2e9bfa7e73f456b63fedac59d22e23ea9`
+- `com/zerostudio/idea/flow/event/editor/model/TextEdit.kt` — `PRESENT_MAIN_BASELINE_REMOVED_IN_PR644` — blob `fca383e2e9bfa7e73f456b63fedac59d22e23ea9`
 - `com/zerostudio/idea/flow/event/editor/model/TextEditDescriptor.kt` — `PRESENT_UNVERIFIED` — blob `ec516a82d5d0759be0816a1a8e104678432ba830`
 - `com/zerostudio/idea/flow/event/editor/model/TransactionPayloadBudget.kt` — `PRESENT_UNVERIFIED` — blob `3dbd439f8120fb978a8872201b81909f312e2d95`
 - `com/zerostudio/idea/flow/event/editor/model/Utf8ByteLength.kt` — `PRESENT_UNVERIFIED` — blob `7608ef140ede6673eeea6c5fbca3742f55f5f208`
@@ -157,8 +165,8 @@ The main baseline's 140 paths include 128 paths represented in the implementatio
 - `com/zerostudio/idea/flow/event/editor/search/EditorIndexInvalidation.kt` — `PRESENT_UNVERIFIED` — blob `3604550358d473063e118b4195403105f0050be1`
 - `com/zerostudio/idea/flow/event/editor/search/EditorReplaceEvents.kt` — `PRESENT_UNVERIFIED` — blob `8bed5d95d32f9c2358bb658284c0892e9547268a`
 - `com/zerostudio/idea/flow/event/editor/search/EditorSearchEvents.kt` — `PRESENT_UNVERIFIED` — blob `1f25f0f88d69cb069958d6c98861c3ca3024d78e`
-- `com/zerostudio/idea/flow/event/editor/state/EditorInstanceState.kt` — `PRESENT_UNVERIFIED` — blob `5cbdc0ad908370977beda6cb3bde84655466db63`
-- `com/zerostudio/idea/flow/event/editor/state/EditorStateStore.kt` — `PRESENT_UNVERIFIED` — blob `2acfea86cc57be6fcd01503aa8e60344bddddd7f`
+- `com/zerostudio/idea/flow/event/editor/state/EditorInstanceState.kt` — `PRESENT_MAIN_BASELINE_REMOVED_IN_PR644` — blob `5cbdc0ad908370977beda6cb3bde84655466db63`
+- `com/zerostudio/idea/flow/event/editor/state/EditorStateStore.kt` — `PRESENT_MAIN_BASELINE_REMOVED_IN_PR644` — blob `2acfea86cc57be6fcd01503aa8e60344bddddd7f`
 - `com/zerostudio/idea/flow/event/editor/stream/DocumentChangeDispatcher.kt` — `PRESENT_UNVERIFIED` — blob `0336171fe3ec2340f050228526fef0d2acbccaee`
 - `com/zerostudio/idea/flow/event/editor/stream/DocumentChangeStream.kt` — `PRESENT_UNVERIFIED` — blob `6982b46a5dda2d8e59628c51a29257bff731574c`
 - `com/zerostudio/idea/flow/event/editor/stream/DocumentConsumerCursor.kt` — `PRESENT_UNVERIFIED` — blob `985d423905576c8a19ed6fcb7b0a2b010aacdcb5`
