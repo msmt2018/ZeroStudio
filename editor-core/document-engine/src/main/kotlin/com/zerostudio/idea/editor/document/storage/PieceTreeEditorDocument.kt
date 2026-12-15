@@ -254,7 +254,11 @@ class PieceTreeEditorDocument(
         transformer.mapRange(
           edit.range,
           startAffinity = TextAnchorAffinity.BEFORE_INSERTION,
-          endAffinity = TextAnchorAffinity.AFTER_INSERTION,
+          endAffinity = if (edit.range.isEmpty) {
+            TextAnchorAffinity.AFTER_INSERTION
+          } else {
+            TextAnchorAffinity.BEFORE_INSERTION
+          },
         )
       }
       val receipt = storage.applyByteEdits(
