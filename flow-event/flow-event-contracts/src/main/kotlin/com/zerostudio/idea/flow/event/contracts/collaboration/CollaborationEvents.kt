@@ -21,6 +21,11 @@ public object CollaborationTopics {
 
 public enum class RemoteSessionStatus { CONNECTED, DISCONNECTED, RECONNECTED, FAILED }
 
+/**
+ * RemoteSessionChanged is a Collaboration-domain contract describing an authoritative cross-module fact.
+ * The owning Collaboration producer emits it after the corresponding state transition; consumers
+ * use its stable identifiers/revisions for coordination. session, membership, presence, synchronization, remote revision and conflict-resolution facts; CRDT/OT content remains in dedicated synchronization channels.
+ */
 public data class RemoteSessionChanged(
   public val sessionId: SessionId,
   public val status: RemoteSessionStatus,
@@ -33,6 +38,11 @@ public data class RemoteSessionChanged(
   }
 }
 
+/**
+ * CollaborationMembershipChanged is a Collaboration-domain contract describing an authoritative cross-module fact.
+ * The owning Collaboration producer emits it after the corresponding state transition; consumers
+ * use its stable identifiers/revisions for coordination. session, membership, presence, synchronization, remote revision and conflict-resolution facts; CRDT/OT content remains in dedicated synchronization channels.
+ */
 public data class CollaborationMembershipChanged(
   public val sessionId: SessionId,
   public val actorId: ActorId,
@@ -41,6 +51,11 @@ public data class CollaborationMembershipChanged(
 
 public enum class Presence { ACTIVE, IDLE, AWAY }
 
+/**
+ * PresenceChanged is a Collaboration-domain contract describing an authoritative cross-module fact.
+ * The owning Collaboration producer emits it after the corresponding state transition; consumers
+ * use its stable identifiers/revisions for coordination. session, membership, presence, synchronization, remote revision and conflict-resolution facts; CRDT/OT content remains in dedicated synchronization channels.
+ */
 public data class PresenceChanged(
   public val sessionId: SessionId,
   public val actorId: ActorId,
@@ -50,6 +65,11 @@ public data class PresenceChanged(
 
 public enum class SyncStatus { STARTED, PROGRESS, COMPLETED, FAILED, CANCELLED, CONFLICT }
 
+/**
+ * SynchronizationChanged is a Collaboration-domain contract describing an authoritative cross-module fact.
+ * The owning Collaboration producer emits it after the corresponding state transition; consumers
+ * use its stable identifiers/revisions for coordination. session, membership, presence, synchronization, remote revision and conflict-resolution facts; CRDT/OT content remains in dedicated synchronization channels.
+ */
 public data class SynchronizationChanged(
   public val sessionId: SessionId,
   public val operationId: OperationId,
@@ -71,6 +91,11 @@ public data class SynchronizationChanged(
   }
 }
 
+/**
+ * RemoteDocumentRevisionChanged is a Collaboration-domain contract describing an authoritative cross-module fact.
+ * The owning Collaboration producer emits it after the corresponding state transition; consumers
+ * use its stable identifiers/revisions for coordination. session, membership, presence, synchronization, remote revision and conflict-resolution facts; CRDT/OT content remains in dedicated synchronization channels.
+ */
 public data class RemoteDocumentRevisionChanged(
   public val sessionId: SessionId,
   public val documentId: DocumentId,
@@ -79,6 +104,11 @@ public data class RemoteDocumentRevisionChanged(
 
 public enum class ConflictResolution { ACCEPT_LOCAL, ACCEPT_REMOTE, MERGED }
 
+/**
+ * ConflictResolved is a Collaboration-domain contract describing an authoritative cross-module fact.
+ * The owning Collaboration producer emits it after the corresponding state transition; consumers
+ * use its stable identifiers/revisions for coordination. session, membership, presence, synchronization, remote revision and conflict-resolution facts; CRDT/OT content remains in dedicated synchronization channels.
+ */
 public data class ConflictResolved(
   public val sessionId: SessionId,
   public val conflictId: ConflictId,
