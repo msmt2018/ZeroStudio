@@ -29,16 +29,17 @@ public class RuntimeStartupTransaction {
    * state or invoking any startup action.
    */
   public suspend fun start(steps: List<RuntimeStartupStep>) {
-    validateSteps(steps)
+    val startupSteps = steps.toList()
+    validateSteps(startupSteps)
     check(stateRef.compareAndSet(RuntimeStartupState.NEW, RuntimeStartupState.STARTING)) {
       "Startup transaction is one-shot and is currently ${stateRef.get()}"
     }
 
-    val completed = ArrayList<Pair<String, RuntimeStartupCompensation>>(steps.size)
+    val completed = ArrayList<Pair<String, RuntimeStartupCompensation>>(startupSteps.size)
     var activeStepId = "<none>"
 
     try {
-      for (step in steps) {
+      for (step in startupSteps) {
         activeStepId = step.id
         val compensation = step.start()
         completed += step.id to compensation
