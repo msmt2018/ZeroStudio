@@ -290,3 +290,10 @@ Editor runtime now provides a process-wide monotonic `DocumentStreamGenerationAl
 ## Editor Runtime producer lifecycle — 2026-12-15
 
 PR #644 adds `EditorDocumentStreamRuntime` and its session/config/Journal-factory contracts in `:editor-core:editor-runtime`. It owns stream generation allocation, stream construction and registration, producer start/replace/close, and resource teardown. Durable Journal storage, payload retention, snapshot/resync consumer wiring and concrete Editor consumers remain incomplete. No Editor test sources were added; exact-head compilation is unverified.
+
+
+## Editor consumer runtime
+
+The Editor integration in `:editor-core:editor-runtime` now provides a managed consumer lifecycle alongside the producer lifecycle. A consumer attaches only from a projection cursor matching the active document stream head. The Runtime owns the collector registration and teardown, attempts bounded Journal replay before snapshot recovery, rejects stale snapshots against the live stream head, and rebases the active registration before collection resumes.
+
+Projection owners remain responsible for their atomic `DocumentChangeApplier` and `DocumentSnapshotInstaller` implementations. This generic orchestration does not claim that renderer, parser/LSP, search, save/history or file-provider consumers are wired. Durable Journal storage and external payload retention remain pending. The new sources are unverified by exact-head CI; no Editor test sources or test plans were added.
