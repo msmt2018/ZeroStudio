@@ -43,8 +43,19 @@ public class EditorDocumentStreamRuntime(
     val journal: DocumentChangeJournal?,
   ) {
     fun abandon() {
-      source.close()
-      journal?.close()
+      var failure: Throwable? = null
+      try {
+        source.close()
+      } catch (caught: Throwable) {
+        failure = caught
+      }
+      try {
+        journal?.close()
+      } catch (caught: Throwable) {
+        if (failure == null) failure = caught
+        else if (failure !== caught) failure.addSuppressed(caught)
+      }
+      failure?.let { throw it }
     }
   }
 
@@ -217,6 +228,7 @@ public class EditorDocumentStreamRuntime(
       projectId = projectId,
       bufferCapacity = config.callbackBufferCapacity,
     )
+    var journal: DocumentChangeJournal? = null
     try {
       val documentId = DocumentId(document.id.value)
       val stream = DocumentChangeStream(
@@ -226,7 +238,7 @@ public class EditorDocumentStreamRuntime(
         initialSequence = source.initialSequence,
         config = config.stream,
       )
-      val journal = journalFactory?.create(
+      journal = journalFactory?.create(
         documentId,
         generation,
         source.initialRevision,
@@ -239,7 +251,16 @@ public class EditorDocumentStreamRuntime(
         journal = journal,
       )
     } catch (failure: Throwable) {
-      source.close()
+      try {
+        source.close()
+      } catch (cleanupFailure: Throwable) {
+        if (failure !== cleanupFailure) failure.addSuppressed(cleanupFailure)
+      }
+      try {
+        journal?.close()
+      } catch (cleanupFailure: Throwable) {
+        if (failure !== cleanupFailure) failure.addSuppressed(cleanupFailure)
+      }
       throw failure
     }
   }

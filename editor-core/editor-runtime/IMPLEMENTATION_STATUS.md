@@ -113,3 +113,10 @@ Status: source committed, exact-head compilation and integration unverified. Dur
 ## Runtime teardown hardening — 2026-12-15
 
 `EditorDocumentStreamRuntime.closeAll` now uses stable DocumentId ordering and a non-cancellable cleanup boundary. Per-document teardown failures are reported and do not prevent later documents from being closed. Individual close attempts IMMEDIATE closure after a DRAIN failure and removes the session even if Journal close throws. Compile verification is pending.
+
+
+
+
+## Prepared producer rollback hardening — 2026-12-15
+
+Prepared producer rollback now closes both the committed callback source and any Journal returned by the factory, even when one cleanup operation itself fails. Preparation failure preserves the original cause and attaches cleanup failures as suppressed exceptions. This closes the partial-initialization resource leak path. Exact-head compilation remains pending.
