@@ -332,3 +332,10 @@ Both invalid UI-focus imports have been removed. The `Modifier.focusGroup()` cal
 `ActionDialogPicker` is a controlled Material 3 picker. Single-selection options expose RadioButton selection semantics; multiple-selection options expose Checkbox toggle semantics. The component preserves stable option IDs, supports keyboard activation, disables only additional selections when the configured maximum is reached, and allows selected options to be removed. It emits selection callbacks and semantic haptics only when the selected-ID set actually changes. Query, selected IDs, commit and persistence remain host-owned.
 
 `ActionDestructiveConfirmationDialog` uses the shared Action progress renderer for its compact busy state, inheriting the theme's reduced-motion behavior. A valid explicit confirmation emits Confirm once before the host callback; this is confirmation intent, not operation success. The host owns the destructive task and its terminal result feedback.
+
+
+### Segmented control and command palette behavior
+
+`ActionSegmentedControl` is controlled by the resolved ActionTree snapshot. Exactly one visible option must be checked. It does not dispatch when the selected option is activated again; SegmentTick is emitted only after the host publishes a different selected ActionId. The renderer never optimistically changes selection.
+
+`ActionCommandPalette` caps query input at 512 characters, bounds result count, and searches only the immutable resolved snapshot. Arrow navigation, Enter and IME Search use the same keyboard-selected interactable result. Clearing the query resets keyboard selection. Dispatch and result handling remain host-owned.
