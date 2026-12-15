@@ -430,3 +430,11 @@ Updated `stream/DocumentChangeStream.kt` and `stream/DocumentConsumerRegistratio
 - Main baseline remains 140 Kotlin blobs; the 12 superseded paths remain removed. The additional 129th file is a new PR-head-only Editor consumer identity.
 
 All 129 files remain `IMPLEMENTED_SOURCE_UNVERIFIED`; this count is path reconciliation only, not compilation or integration evidence.
+
+
+
+
+
+## Runtime teardown hardening — 2026-12-15
+
+Updated external Runtime source `editor-core/editor-runtime/.../EditorDocumentStreamRuntime.kt`: closeAll now performs deterministic non-cancellable cleanup across all sessions, reports per-document failure without abandoning later documents, and individual close guarantees registry/session removal after attempting producer, stream and Journal teardown. Source remains IMPLEMENTED_SOURCE_UNVERIFIED.
