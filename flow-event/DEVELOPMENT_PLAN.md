@@ -21,7 +21,7 @@
 # ZeroStudio Flow Event — 全场景开发计划与源码地图
 
 > 状态（2026-12-15，PR #644 主线审计后）：PR #639、PR #640 均已合并；PR #640 merge commit 为 `b167544a4b1ad455c397de64dcc17a0f67358f3f`。main 审计基线 `d40762ae98356eecf7f81cf79d2f54a6780157fb` 的 Editor Kotlin Git Tree 有 140 个文件；当前 PR #644 分支删除 12 个无生产调用点的过期/重复源码，保留 128 个与实现台账一一对应的生产源码。已新增 editor-api committed transaction callback、PieceTree post-commit publisher、editor-runtime Flow Event source/binding 和单调 StreamGeneration allocator。剩余工作包括 Runtime stream registry/替换编排、durable Journal/payload retention、snapshot/resync、真实消费者和旧 EventBus 迁移。Editor 测试源码规划/开发仍禁止。PR #644 exact-head build 尚未运行，不宣称编译或测试通过。
-> 核对基线：PR #644 base/main `d40762ae98356eecf7f81cf79d2f54a6780157fb`；Editor main baseline subtree `051479ed5a98e23a811332370ab1d11595ed7c70`（140 blobs）；PR branch 当前 Editor subtree `74e968233e28476b26d4b46530909ee3104ba873`（128 blobs）。
+> 核对基线：PR #644 base/main `d40762ae98356eecf7f81cf79d2f54a6780157fb`；Editor main baseline subtree `051479ed5a98e23a811332370ab1d11595ed7c70`（140 blobs）；PR branch 当前 Editor subtree `81b582c72d12448140149f4bde458bfb463bd6fb`（128 blobs）。
 > 主线状态：PR #620 合入 P1 Core，PR #621 文档复核已合并。历史 Core Verification #308 编译失败、#309 被取消；当前 main 精确 HEAD 的 Core #322 与 Editor Core/Flow Event #846 均失败于 Core 编译，APK #3352 正在运行，尚无成功验证结论。
 > 目标：为 ZeroStudio 建立统一、强类型、可组合、可观测、可测试的 Kotlin Flow 事件基础设施，覆盖 IDE 当前业务与未来扩展场景。
 > 约束：简单场景保持简单；复杂场景按需引入隔离、背压、顺序、持久化和恢复能力。事件系统不替代 UI 回调、Repository、数据库事务、任务执行器或 IPC。
