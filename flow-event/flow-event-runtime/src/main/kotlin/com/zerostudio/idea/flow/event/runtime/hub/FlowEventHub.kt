@@ -55,6 +55,17 @@ public class FlowEventHub(
   public val state: HubState
     get() = stateRef.get()
 
+  /**
+   * Returns a payload-free snapshot of registered domains. Domain counters are best-effort
+   * samples and must not be used as lifecycle admission or synchronization signals.
+   */
+  public suspend fun healthSnapshot(): HubHealthSnapshot {
+    val (hubState, domainSnapshots) = mutex.withLock {
+      stateRef.get() to domains.values.map(EventDomain::healthSnapshot)
+    }
+    return HubHealthSnapshot(state = hubState, domains = domainSnapshots)
+  }
+
   public suspend fun createRootDomain(
     id: String,
     type: EventScopeType = EventScopeType.APPLICATION,

@@ -5,10 +5,11 @@
 > Repository: msmt2018/ZeroStudio
 > Module: :flow-event:flow-event-runtime
 > Package: com.zerostudio.idea.flow.event.runtime
-> Baseline: main HEAD f29baf6b745d816a4e55c054bead59c2a4348a9c（2026-12-14）
+> Baseline: PR #644 branch `docs/flow-event-editor-mainline-audit`; base main HEAD `d40762ae98356eecf7f81cf79d2f54a6780157fb`（2026-12-15）
 >
 > 状态标记：
-> - [x] 文件存在于当前 main。
+> - [x] 文件存在于 PR base/main。
+> - [branch] 文件仅存在于当前 PR 分支，尚未进入 main。
 > - [test] 测试源码存在，不代表正式执行通过。
 > - [~] 文件存在但仍处于兼容/过渡状态。
 > - [+] 规划候选文件，当前不存在；不得当作已实现。
@@ -38,7 +39,7 @@ Runtime 当前 Gradle 配置：
 
 ## 2. Runtime 当前生产源码树
 
-当前 main 的 Git tree 中有 35 个生产 Kotlin 文件：
+PR base/main 的 Git tree 中有 35 个生产 Kotlin 文件；本 PR 增加 3 个 Runtime 生产文件，分支合计 38 个生产 Kotlin 文件：
 
 ```text
 flow-event-runtime/
@@ -49,11 +50,14 @@ flow-event-runtime/
     │   ├── EventHubConfig.kt
     │   ├── EventHubId.kt
     │   ├── EventHubRegistry.kt
+    │   ├── EventHubRegistryHealthSnapshot.kt # [branch]
     │   ├── EventHubRegistryState.kt
     │   ├── FlowEventHub.kt
+    │   ├── HubHealthSnapshot.kt          # [branch]
     │   ├── FlowEventHubFactory.kt
     │   └── HubState.kt
     ├── domain/
+    │   ├── DomainHealthSnapshot.kt       # [branch]
     │   ├── DomainState.kt
     │   └── EventDomain.kt
     ├── internal/
@@ -95,20 +99,23 @@ flow-event-runtime/
 
 | 文件 | 当前职责 | 状态/备注 |
 |---|---|---|
-| ApplicationEventRuntime.kt | 应用 root Hub/Domain 接入；并发首次创建复用 application Domain；显式关闭委托 | [x] 不接管 Hilt parent scope |
+| ApplicationEventRuntime.kt | 应用 root Hub/Domain 接入；并发首次创建复用 application Domain；显式关闭委托；暴露 Hub health snapshot | [x] 不接管 Hilt parent scope |
 | hub/EventHubConfig.kt | Hub 的 bus、parent scope、shutdown/release adapters 配置 | [x] |
 | hub/EventHubId.kt | Hub 稳定身份值 | [x] |
 | hub/FlowEventHub.kt | Hub 生命周期、Domain 创建、close 协调 | [x] |
 | hub/FlowEventHubFactory.kt | 显式创建 Hub 的 factory | [x] |
-| hub/EventHubRegistry.kt | Hub 注册、重复 ID 防护、并发 close、逆序关闭及失败聚合 | [x] |
+| hub/EventHubRegistry.kt | Hub 注册、重复 ID 防护、并发 close、逆序关闭及失败聚合；暴露 registry health snapshot | [x] + PR modification |
 | hub/HubState.kt | Hub 生命周期状态 | [x] |
 | hub/EventHubRegistryState.kt | Registry 生命周期状态 | [x] |
+| hub/EventHubRegistryHealthSnapshot.kt | 不含事件 payload 的 registry/hub 聚合健康快照 | [branch] 本 PR 新增 |
+| hub/HubHealthSnapshot.kt | Hub/domain 聚合健康快照与只读资源计数 | [branch] 本 PR 新增 |
 
 ### 3.2 Domain / Scope
 
 | 文件 | 当前职责 | 状态/备注 |
 |---|---|---|
-| domain/EventDomain.kt | Domain 的 typed publish/tryPublish/subscribe；scope 校验；operation/request/resource owner；有序 close | [x] |
+| domain/EventDomain.kt | Domain 的 typed publish/tryPublish/subscribe；scope 校验；operation/request/resource owner；有序 close；只读 health snapshot | [x] + PR modification |
+| domain/DomainHealthSnapshot.kt | Domain scope、状态、publish/subscription/operation/request/lease 计数快照 | [branch] 本 PR 新增 |
 | domain/DomainState.kt | Domain 生命周期状态 | [x] |
 | scope/ScopeLifecycleManager.kt | 子 Scope 创建、lookup、串行关闭、逆序关闭子域、父取消清理 | [x] |
 | scope/WorkspaceScopeManager.kt | Workspace 子域类型化管理 | [x] |
@@ -225,7 +232,7 @@ core/app/src/test/java/com/zerostudio/idea/flow/event/
 | Package | 候选文件 | 创建前置条件 |
 |---|---|---|
 | hub/ | EventHubLifecycle.kt、EventHubShutdownCoordinator.kt | Hub lifecycle 复杂度需要独立抽象 |
-| domain/ | EventDomainRegistry.kt、DomainCapabilities.kt、DomainHealth.kt | 多 Domain registry/capability/health 有真实消费者 |
+| domain/ | EventDomainRegistry.kt、DomainCapabilities.kt | 多 Domain registry/capability 有真实消费者；DomainHealthSnapshot 已在本 PR 落地为只读观测 DTO |
 | domain/ | EditorEventDomain.kt、ProjectEventDomain.kt、FileEventDomain.kt、TerminalEventDomain.kt、DebuggerEventDomain.kt、BuildEventDomain.kt | 真实业务 owner 需要薄 facade；不得复制执行逻辑 |
 | subscription/ | SubscriptionManager.kt、SubscriptionDisposer.kt、SubscriptionOwnership.kt、SubscriptionPolicyResolver.kt | SubscriptionGroup 无法满足实际多 owner 场景 |
 | operation/ | OperationCoordinator.kt | 跨 Domain operation coordination 有明确用例 |
@@ -247,7 +254,7 @@ core/app/src/test/java/com/zerostudio/idea/flow/event/
 
 ## 8. 文件维护规则
 
-1. 本地图只列 Git tree 中已存在的文件；候选文件另列。
+1. 本地图列出 PR base/main 与当前 PR-only 文件；使用 [branch] 区分尚未进入 main 的新增文件，候选文件另列。
 2. 新文件进入 main 后才从 [+] 移至 [x]。
 3. [x] 只表示存在，不表示已通过测试或功能完整。
 4. 业务接入状态按 producer、consumer、scope、lifecycle、privacy、tests 分别验收。

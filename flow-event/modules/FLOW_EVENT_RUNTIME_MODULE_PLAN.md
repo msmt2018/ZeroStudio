@@ -5,8 +5,8 @@
 > 仓库：msmt2018/ZeroStudio
 > Gradle project：:flow-event:flow-event-runtime
 > Package：com.zerostudio.idea.flow.event.runtime
-> 核对基线：main HEAD f29baf6b745d816a4e55c054bead59c2a4348a9c（2026-12-14）；本次核对日期 2026-12-15。
-> 当前状态：P3 已有可运行的基础实现源码，尚未通过当前 main exact-head 的完整模块验证；Settings 与 Network 已有首批 app 集成，其余业务域未形成接入闭环。
+> 核对基线：PR #644 base/main HEAD `d40762ae98356eecf7f81cf79d2f54a6780157fb`（2026-12-15）；本次 PR branch 增量单独标记。
+> 当前状态：main 有 35 个 Runtime 生产 Kotlin 文件、8 个测试源码；本 PR 增加 Domain/Hub/Registry payload-free health snapshot API（3 个生产文件 + 4 个既有文件改动）。该增量尚未 compile-verified；Health/Monitoring 仅完成按需快照，不代表 observer、采样、trace、metrics 或 Diagnostics 集成完成。Settings 与 Network 是已确认首批 app 集成，其余业务域未形成接入闭环。
 
 ## 1. 目标与模块定位
 
@@ -293,7 +293,9 @@ New → Starting → Open → Closing → Closed。
 - Shutdown duration 与失败阶段。
 - Trace/correlation 只保存稳定 ID 和脱敏元数据，不保存 payload。
 
-Metrics/observer 必须有界、可关闭、可采样；Diagnostics 不应成为 Runtime 必需依赖。
+当前 PR 的 HealthSnapshot 只提供按需读取的只读资源计数，不启动后台 collector、不缓存 payload、不采样 Core 热路径，也不依赖 Diagnostics。
+
+后续 Metrics/observer 必须有界、可关闭、可采样；Diagnostics 不应成为 Runtime 必需依赖。Health snapshot 计数是独立采样的 best-effort 观测值，禁止用于 admission control、同步或正确性判断。
 
 ### 7.3 Startup rollback
 
@@ -434,7 +436,7 @@ Metrics/observer 必须有界、可关闭、可采样；Diagnostics 不应成为
 | R6 Scope isolation | Account/Workspace/Project/Window/Document/Session 组合 | 多账号多窗口隔离测试通过 |
 | R7 Domain facade | 仅为已审计的真实领域创建薄 facade | 无重复执行逻辑；每个 facade 有双端调用点 |
 | R8 Startup rollback | partial startup rollback / close phases | 故障注入覆盖每个 startup step |
-| R9 Health / Monitoring | 可选 observer、metrics、trace、drop/latency summaries | 有界开销、隐私脱敏、关闭后无泄漏 |
+| R9 Health / Monitoring | [~] 本 PR 增加 Domain/Hub/Registry 按需 health snapshot；后续 observer、metrics、trace、drop/latency summaries 仍待实现 | 有界开销、隐私脱敏、关闭后无泄漏；snapshot 不作为同步信号 |
 | R10 Recovery | snapshot resync、retry/idempotency adapter、durable capability probing | 真实 authoritative state/storage adapter 接入后才验收 |
 | R11 Migration | 逐域旧 EventBus / 专用流桥接和替换 | P0 audit 完成、双端行为对等、无重复投递 |
 | R12 Release | API review、docs/source map、CI、兼容性与压力验证 | Definition of Done 全部满足 |
@@ -460,7 +462,7 @@ Metrics/observer 必须有界、可关闭、可采样；Diagnostics 不应成为
 1. Runtime 的 35 个生产 Kotlin 文件和 8 个模块测试文件已在 main 存在，但最新 main SHA 尚无 Flow Event 专项 workflow run；不得把源文件存在或离线兼容编译记录写成正式通过。
 2. 最近可定位的 Flow Event Modules Verification run #49383409420 运行于旧 head 2bcecc0bca818846692dd226b0e533bb47b2791e，失败在 Core compile，错误为重复声明 activeUpstreamCount；它不是当前 main 的 Runtime 测试失败证据。当前 main exact SHA f29baf6b745d816a4e55c054bead59c2a4348a9c 只有 Build Android APK run，尚无该 SHA 的 Flow Event 专项验证。
 3. Settings / Network 是首批真实接入；其他 16 个领域没有据此获得“已集成”状态。
-4. Recovery、Health/Monitoring、Startup Rollback、Domain-specific facade 仍是待开发能力。
+4. Health/Monitoring 已在当前 PR 开始落地 payload-free snapshot API，但 observer/metrics/trace 尚未实现；Recovery、Startup Rollback、Domain-specific facade 仍待开发。
 5. P0 旧 EventBus audit 仍未关闭；Runtime 并行桥接不是旧模块移除许可。
 6. Request registry 有基础实现，但没有真实业务调用点；应先验证其必要性和调用模型，再扩展功能。
 7. 下一步优先 exact-head 修复/验证 Core → Contracts → Runtime，再完成 app integration tests；之后按 Workspace/File、Project/Build 等实际迁移需求推进，最后再开发 recovery/monitoring。

@@ -1,7 +1,7 @@
 # Flow Event Core — 核心模块开发计划与源码地图
 
 > 规范来源：`flow-event/DEVELOPMENT_PLAN.md` 第 1、2、4、5、6、7.1、10、11、12、13、14.3、14.4 节。
-> 模块状态：P1 Core 基础实现已进入主线；本分支包含批量 Registry 注册/注销与组合 Flow 托管订阅。批量 API 及组合 Flow API 均待 exact-head CI；JMH 原始性能数据、长时 heap retention 与并发压力验收仍未关闭。本文不是“所有能力均已实现”的声明。
+> 模块状态：P1 Core 基础实现已进入主线；main 已包含批量 Registry 注册/注销与组合 Flow 托管订阅。批量 API 及组合 Flow API 的正式 exact-head CI 证据仍需按当前 HEAD 核对；JMH 原始性能数据、长时 heap retention 与并发压力验收仍未关闭。当前 main `d40762ae98356eecf7f81cf79d2f54a6780157fb` 的 Git tree 有 46 个 Core 生产 Kotlin 文件和 37 个测试 Kotlin 文件。本文不是“所有能力均已实现”的声明。
 > Gradle project：`:flow-event:flow-event-core`；Package：`com.zerostudio.idea.flow.event.core`。
 > 依赖：Kotlin/JVM + kotlinx-coroutines-core；禁止 Android、Compose、业务 Contracts、Runtime、数据库、网络和持久化依赖。
 

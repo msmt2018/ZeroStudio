@@ -9,6 +9,7 @@ import com.zerostudio.idea.flow.event.contracts.common.RequestId
 import com.zerostudio.idea.flow.event.core.model.EventEnvelope
 import com.zerostudio.idea.flow.event.core.model.EventMetadata
 import com.zerostudio.idea.flow.event.core.model.ScopeId
+import com.zerostudio.idea.flow.event.core.scope.EventScopeId
 import com.zerostudio.idea.flow.event.core.scope.EventScope
 import com.zerostudio.idea.flow.event.core.scope.EventScopeMatcher
 import com.zerostudio.idea.flow.event.core.scope.EventScopeType
@@ -223,6 +224,21 @@ public class EventDomain internal constructor(
 
   public val activeRequestCount: Int
     get() = requests.size
+
+  /**
+   * Returns a payload-free, best-effort snapshot of this domain's owned runtime resources.
+   * Counts are sampled independently and are intended for diagnostics, not synchronization.
+   */
+  public fun healthSnapshot(): DomainHealthSnapshot = DomainHealthSnapshot(
+    scopeId = scope.id,
+    scopeType = scope.type,
+    state = stateRef.get(),
+    inFlightPublishCount = synchronized(lifecycleLock) { activeOperations.size },
+    activeSubscriptionCount = subscriptions.size,
+    activeOperationCount = operations.size,
+    pendingRequestCount = requests.size,
+    resourceLeaseCount = resourceLeases.size,
+  )
 
   public fun findOperation(id: OperationId): OperationHandle? = operations.find(id)
 

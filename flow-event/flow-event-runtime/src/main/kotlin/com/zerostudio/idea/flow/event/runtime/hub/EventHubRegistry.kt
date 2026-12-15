@@ -25,6 +25,20 @@ public class EventHubRegistry {
   public val state: EventHubRegistryState
     get() = stateRef.get()
 
+  /**
+   * Samples registered hubs without holding the registry lock while each hub is inspected.
+   * Returned counts are observational only and are not admission-control guarantees.
+   */
+  public suspend fun healthSnapshot(): EventHubRegistryHealthSnapshot {
+    val (registryState, registeredHubs) = mutex.withLock {
+      stateRef.get() to hubs.values.toList()
+    }
+    return EventHubRegistryHealthSnapshot(
+      state = registryState,
+      hubs = registeredHubs.map { it.healthSnapshot() },
+    )
+  }
+
   public suspend fun create(
     id: EventHubId,
     config: EventHubConfig,

@@ -9,6 +9,7 @@ import com.zerostudio.idea.flow.event.runtime.hub.EventHubConfig
 import com.zerostudio.idea.flow.event.runtime.hub.FlowEventHub
 import com.zerostudio.idea.flow.event.runtime.hub.FlowEventHubFactory
 import com.zerostudio.idea.flow.event.runtime.hub.HubState
+import com.zerostudio.idea.flow.event.runtime.hub.HubHealthSnapshot
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -40,6 +41,9 @@ public class ApplicationEventRuntime(
 
   public val state: HubState
     get() = hub.state
+
+  /** Returns an observational snapshot; it does not expose event payloads. */
+  public suspend fun healthSnapshot(): HubHealthSnapshot = hub.healthSnapshot()
 
   public suspend fun applicationDomain(): EventDomain = rootMutex.withLock {
     check(hub.state == HubState.OPEN) { "Application event runtime is not open" }

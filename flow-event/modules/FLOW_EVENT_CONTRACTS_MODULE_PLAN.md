@@ -4,7 +4,7 @@
 >
 > Gradle project：:flow-event:flow-event-contracts
 > Package root：com.zerostudio.idea.flow.event.contracts
-> 核对基线：main HEAD f29baf6b745d816a4e55c054bead59c2a4348a9c（2026-12-14）；核对日期 2026-12-15。
+> 核对基线：PR #644 base/main HEAD `d40762ae98356eecf7f81cf79d2f54a6780157fb`（2026-12-15）；核对日期 2026-12-15。
 > 当前状态：19 个生产 Kotlin 文件（18 个领域聚合文件 + common/Identifiers.kt）和 1 个模块测试文件已存在；尚未完成 18 域真实 Producer/Consumer 闭环及 exact-head Gradle 验收。
 
 ## 1. 目标与边界
