@@ -1420,3 +1420,8 @@ A follow-up readback caught that the first DOTS fallback edit had not been appli
 - `ActionSegmentedControl.kt` now emits SegmentTick only when the host-published selected ActionId changes; it does not vibrate at dispatch time and does not dispatch a redundant click on the already-selected segment. The renderer does not optimistically mutate selection.
 - `ActionCommandPalette.kt` bounds query input to 512 characters, retains bounded result count and immutable-snapshot search, and makes IME Search dispatch the currently keyboard-selected interactable result, consistent with Enter. Clear resets query and selection index.
 - Host remains authoritative for ActionTree snapshot, dispatch and operation results. No test source was added; Phase 7 remains unaccepted.
+
+
+## 2026-12-15 — Phase 7 split-pane divider
+
+`compose/components/ActionSplitPane.kt` now presents its divider as a keyboard-focusable, assistive-technology-adjustable Slider. The visual separator is 1dp by default; its interactive region is 48dp on the active axis. Pointer, keyboard and semantic set-progress operations share the same bounded ratio range. Horizontal keyboard direction follows LTR/RTL; vertical uses Up/Down. Host supplies ratio state, optional localized content/state descriptions and persistence. No test source changes; this is not Phase 7 acceptance.
