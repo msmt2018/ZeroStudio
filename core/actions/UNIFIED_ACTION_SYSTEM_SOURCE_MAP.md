@@ -1458,3 +1458,10 @@ Actions Core Validation #1280 on HEAD `202e69af0d1a129671eccac3910a619758f6813f`
 - Build Android APK #4444 / run `49503910218`：失败；Build job 与 Tests job 分别存在构建/依赖解析阻塞。
 
 上述 run 均绑定 HEAD `c704a7874b300f24a29d6025a108ff369f97bd3`。不得把其中 Compose 单步成功扩大为 Actions Core workflow 通过；也不得将失败模块的修复混入 `:core:actions` 的无关改动。测试源码地图/新测试源码仍受 Maps/Plans Gate 限制。
+
+
+## Phase 5/7/8/9/10 场景补全索引
+- [全场景覆盖与完成计划](./PHASE_5_7_8_9_10_SCENARIO_COVERAGE_AND_COMPLETION_PLAN.md)
+- [场景驱动源码责任补充地图](./PHASE_5_7_8_9_10_SCENARIO_DRIVEN_SOURCE_RESPONSIBILITY_MAP.md)
+
+此补充扩展跨域场景与文件职责核查要求，不改变当前阶段验收状态。测试源码地图/源码开发继续后置于生产计划与源码地图 Gate。
