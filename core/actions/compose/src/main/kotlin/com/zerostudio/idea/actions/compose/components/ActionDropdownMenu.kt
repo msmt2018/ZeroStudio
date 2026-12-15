@@ -203,6 +203,11 @@ private fun MenuNodes(
                             surface = surface,
                             onLoadMore = onLoadMore,
                             shortcutLabel = shortcutLabel,
+                            targetFocusRequester = if (focusTarget?.submenuNodeId == node.id.value) {
+                                childFocusRequester
+                            } else {
+                                null
+                            },
                         )
                     }
                 }
@@ -297,10 +302,12 @@ private fun ActionSubmenuBranch(
     surface: ActionSurface,
     onLoadMore: ((ActionNodeId, DynamicGroupContinuation) -> Unit)?,
     shortcutLabel: ((ActionDefinition) -> String?)?,
+    targetFocusRequester: FocusRequester? = null,
 ) {
     val submenuKey = node.id.value
     val isExpanded = submenuKey in expandedSubmenus
-    val parentFocusRequester = remember(submenuKey) { FocusRequester() }
+    val rememberedParentFocusRequester = remember(submenuKey) { FocusRequester() }
+    val parentFocusRequester = targetFocusRequester ?: rememberedParentFocusRequester
     val childFocusRequester = remember(submenuKey) { FocusRequester() }
     val previousExpanded = remember(submenuKey) { mutableStateOf(isExpanded) }
     val firstChildFocusTarget = remember(node.children, ancestorsEnabled, node.enabled) {
@@ -316,7 +323,7 @@ private fun ActionSubmenuBranch(
         previousExpanded.value = isExpanded
     }
 
-    val parentModifier = if (firstChildFocusTarget != null) {
+    val parentModifier = if (firstChildFocusTarget != null || targetFocusRequester != null) {
         Modifier.focusRequester(parentFocusRequester)
     } else {
         Modifier
