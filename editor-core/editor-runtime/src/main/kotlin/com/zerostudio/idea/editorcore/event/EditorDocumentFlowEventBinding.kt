@@ -27,8 +27,21 @@ public class EditorDocumentFlowEventBinding(
   private val job: Job
 
   init {
+    val expectedDocumentId = DocumentId(source.documentId.value)
+    require(dispatcher.documentId == expectedDocumentId) {
+      "DocumentChangeDispatcher belongs to a different document"
+    }
+    require(dispatcher.streamGeneration == source.streamGeneration) {
+      "DocumentChangeDispatcher and committed source use different stream generations"
+    }
+    require(dispatcher.lastCommittedRevision == source.initialRevision) {
+      "DocumentChangeStream must be seeded from the source initial revision"
+    }
+    require(dispatcher.lastCommittedSequence == source.initialSequence) {
+      "DocumentChangeStream must be seeded from the source initial sequence"
+    }
     val adapter = EditorEventAdapter(
-      documentId = DocumentId(source.documentId.value),
+      documentId = expectedDocumentId,
       source = source,
       dispatcher = dispatcher,
     )
