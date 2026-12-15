@@ -18,11 +18,21 @@ public object TerminalTopics {
 public enum class TerminalTransition { CREATED, CLOSED, FOCUSED, RESIZED }
 public enum class SessionTransition { STARTED, ATTACHED, DETACHED, EXITED }
 
+/**
+ * Terminal-domain TerminalLifecycleChanged metadata. The terminal/session/PTY owner publishes this
+ * notification from its authoritative lifecycle; raw command text and output bytes remain
+ * outside Contracts. Runtime adapters assign the routing scope.
+ */
 public data class TerminalLifecycleChanged(
   public val terminalId: ResourceId,
   public val transition: TerminalTransition,
 ) : TerminalEvent
 
+/**
+ * Terminal-domain TerminalSessionChanged metadata. The terminal/session/PTY owner publishes this
+ * notification from its authoritative lifecycle; raw command text and output bytes remain
+ * outside Contracts. Runtime adapters assign the routing scope.
+ */
 public data class TerminalSessionChanged(
   public val sessionId: SessionId,
   public val transition: SessionTransition,
@@ -37,6 +47,11 @@ public data class TerminalSessionChanged(
 
 public enum class CommandStatus { SUBMITTED, STARTED, COMPLETED, FAILED, CANCELLED }
 
+/**
+ * Terminal-domain CommandLifecycleChanged metadata. The terminal/session/PTY owner publishes this
+ * notification from its authoritative lifecycle; raw command text and output bytes remain
+ * outside Contracts. Runtime adapters assign the routing scope.
+ */
 public data class CommandLifecycleChanged(
   public val sessionId: SessionId,
   public val operationId: OperationId,
@@ -64,6 +79,11 @@ public data class CommandLifecycleChanged(
 public enum class OutputChannel { STDOUT, STDERR }
 
 /** Points to a bounded output chunk owned by the terminal stream, not to the raw chunk itself. */
+/**
+ * Announces availability of a bounded output resource owned by the terminal stream. The event
+ * carries only a resource reference and chunk metadata; consumers retrieve bytes from the
+ * terminal stream owner. It is not a transport for stdout/stderr content.
+ */
 public data class TerminalOutputAvailable(
   public val sessionId: SessionId,
   public val channel: OutputChannel,
@@ -78,6 +98,11 @@ public data class TerminalOutputAvailable(
   }
 }
 
+/**
+ * Terminal-domain PtyFailure metadata. The terminal/session/PTY owner publishes this
+ * notification from its authoritative lifecycle; raw command text and output bytes remain
+ * outside Contracts. Runtime adapters assign the routing scope.
+ */
 public data class PtyFailure(
   public val sessionId: SessionId,
   public val failureCode: FailureCode,
@@ -85,6 +110,11 @@ public data class PtyFailure(
 
 public enum class PtyTransition { CREATED, STARTED, RESIZED, EXITED, ERROR, CLOSED }
 
+/**
+ * Terminal-domain PtyLifecycleChanged metadata. The terminal/session/PTY owner publishes this
+ * notification from its authoritative lifecycle; raw command text and output bytes remain
+ * outside Contracts. Runtime adapters assign the routing scope.
+ */
 public data class PtyLifecycleChanged(
   public val sessionId: SessionId,
   public val ptyId: ResourceId,
@@ -100,6 +130,11 @@ public data class PtyLifecycleChanged(
 
 public enum class DeviceBridgeStatus { CONNECTED, DISCONNECTED, COMMAND_STARTED, COMMAND_COMPLETED, COMMAND_FAILED }
 
+/**
+ * Terminal-domain DeviceBridgeChanged metadata. The terminal/session/PTY owner publishes this
+ * notification from its authoritative lifecycle; raw command text and output bytes remain
+ * outside Contracts. Runtime adapters assign the routing scope.
+ */
 public data class DeviceBridgeChanged(
   public val sessionId: SessionId,
   public val deviceId: ResourceId,
