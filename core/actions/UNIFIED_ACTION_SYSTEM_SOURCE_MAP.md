@@ -1352,3 +1352,10 @@ Haptic events are intentionally not fired blindly from renderer click callbacks:
 - [Phase 5/7/8/9/10 源码地图](./PHASE_5_7_10_SOURCE_MAP.md)：Core/Host/Renderer/Provider/Legacy/Hardening 文件 owner。
 
 PR #632 当前精确 head 为 `15ea54891c8b7aa03f430189d5f7e81113bdf56b`。Actions Core Validation 的 Core JVM 与 Compose production/test-source compilation 步骤通过，但 Editor Runtime compile 失败；Phase 7、8、9、10 均未验收。完整根因和模块边界见路线图 2026-12-15 CI 记录。测试源码地图/新测试源码工作仍受 Maps/Plans Gate 限制。
+
+## 2026-12-15 — Compose Context Menu focusGroup CI correction
+
+The exact PR HEAD `9b48116f87fd1e08da0717d3933f16333b62845f` Actions Core Validation run `49436637085` passed isolated Core JVM verification but failed Compose renderer compilation because `ActionContextMenu.kt` imported `focusGroup` from `androidx.compose.ui.focus`. The API belongs to `androidx.compose.foundation`; the production source import is corrected accordingly. This is a compile-only API-package correction; the Context Menu still delegates pointer-coordinate conversion and trigger ownership to its host, and this change does not claim right-click/long-press integration or full keyboard dismissal behavior.
+
+The same exact-head CI wave also exposed independent non-Actions failures: Editor Renderer has a `FoldingState` constructor mismatch; Editor Core/Flow Event validation fails in its own compilation path; APK build fails on unresolved `DocumentCursor` in the document engine. Those are recorded as separate migration/build blockers and are not masked by this Actions fix. No test source was added or modified. A new exact-head validation run is required before claiming the import correction compiles.
+
