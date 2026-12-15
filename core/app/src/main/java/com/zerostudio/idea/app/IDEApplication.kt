@@ -35,6 +35,10 @@ import com.zerostudio.idea.flow.event.contracts.settings.PreferenceRemoved
 import com.zerostudio.idea.flow.event.contracts.settings.SettingsEvent
 import com.zerostudio.idea.flow.event.contracts.settings.SettingsSnapshotChanged
 import com.zerostudio.idea.flow.event.di.FlowEventApplicationScope
+import com.zerostudio.idea.flow.event.runtime.ApplicationEventRuntime
+import com.zerostudio.idea.flow.event.runtime.startup.RuntimeStartupCompensation
+import com.zerostudio.idea.flow.event.runtime.startup.RuntimeStartupStep
+import com.zerostudio.idea.flow.event.runtime.startup.RuntimeStartupTransaction
 import com.zerostudio.idea.flow.event.network.ConnectivityEventBridge
 import com.zerostudio.idea.flow.event.settings.SettingsEventBridge
 import com.zerostudio.idea.preferences.internal.DevOpsPreferences
@@ -62,8 +66,12 @@ import io.github.rosemoe.sora.widget.schemes.EditorColorScheme
 import java.lang.Thread.UncaughtExceptionHandler
 import kotlin.system.exitProcess
 import javax.inject.Inject
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -98,6 +106,10 @@ class IDEApplication : BaseApplication() {
   @Inject lateinit var settingsEventBridge: SettingsEventBridge
 
   @Inject lateinit var connectivityEventBridge: ConnectivityEventBridge
+
+  @Inject lateinit var flowEventRuntime: ApplicationEventRuntime
+
+  private var flowEventStartupTransaction: RuntimeStartupTransaction? = null
 
   @Inject
   @FlowEventApplicationScope
@@ -186,13 +198,15 @@ class IDEApplication : BaseApplication() {
         .addIndex(EditorEventsIndex())
         .installDefaultEventBus(true)
 
-    flowEventScope.launch(start = CoroutineStart.UNDISPATCHED) {
-      settingsEventBridge.run(
-        setPreferenceFlowEventSink = { sink -> prefManager.setPreferenceFlowEventSink(sink) },
-        onEvent = ::onSettingsEvent,
-      )
+    flowEventScope.launch {
+      try {
+        startFlowEventRuntime()
+      } catch (failure: kotlinx.coroutines.CancellationException) {
+        throw failure
+      } catch (failure: Throwable) {
+        log.error("Flow Event application startup failed; completed startup steps were rolled back", failure)
+      }
     }
-    flowEventScope.launch { connectivityEventBridge.run() }
 
     AppCompatDelegate.setDefaultNightMode(GeneralPreferences.uiMode)
 
@@ -281,6 +295,66 @@ class IDEApplication : BaseApplication() {
       log.error("Unable to start activity to show changelog", th)
       flashError("Unable to start activity")
     }
+  }
+
+  /** Starts the application event domain and its long-lived bridges as one rollback unit. */
+  private suspend fun startFlowEventRuntime() {
+    val transaction = RuntimeStartupTransaction()
+    flowEventStartupTransaction = transaction
+    transaction.start(
+      listOf(
+        RuntimeStartupStep("application-domain") {
+          flowEventRuntime.applicationDomain()
+          RuntimeStartupCompensation { flowEventRuntime.close() }
+        },
+        RuntimeStartupStep("settings-event-bridge") {
+          startEventBridge("Settings") { onStarted ->
+            settingsEventBridge.run(
+              setPreferenceFlowEventSink = { sink -> prefManager.setPreferenceFlowEventSink(sink) },
+              onEvent = ::onSettingsEvent,
+              onStarted = onStarted,
+            )
+          }
+        },
+        RuntimeStartupStep("connectivity-event-bridge") {
+          startEventBridge("Connectivity") { onStarted ->
+            connectivityEventBridge.run(onStarted)
+          }
+        },
+      )
+    )
+  }
+
+  /**
+   * Waits until a bridge has completed its subscription/source initialization. If it terminates
+   * before readiness (or this startup coroutine is cancelled), the step releases its own Job
+   * before propagating the failure; the transaction has not registered a compensation yet.
+   */
+  private suspend fun startEventBridge(
+    name: String,
+    run: suspend (onStarted: () -> Unit) -> Unit,
+  ): RuntimeStartupCompensation {
+    val ready = CompletableDeferred<Unit>()
+    val job =
+      flowEventScope.launch(start = CoroutineStart.UNDISPATCHED) {
+        run { ready.complete(Unit) }
+      }
+    job.invokeOnCompletion { cause ->
+      if (!ready.isCompleted) {
+        ready.completeExceptionally(
+          cause ?: IllegalStateException("$name event bridge completed before becoming ready")
+        )
+      }
+    }
+
+    try {
+      ready.await()
+    } catch (failure: Throwable) {
+      withContext(NonCancellable) { job.cancelAndJoin() }
+      throw failure
+    }
+
+    return RuntimeStartupCompensation { job.cancelAndJoin() }
   }
 
   private suspend fun onSettingsEvent(event: SettingsEvent) {
