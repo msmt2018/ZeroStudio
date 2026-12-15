@@ -359,16 +359,15 @@ class PieceTreeEditorDocument(
   }
 
   override fun close() {
-    lock.withLock {
+    val shouldDrain = lock.withLock {
       if (closed) return
       closed = true
-      listeners.clear()
-      committedListeners.clear()
-      pendingNotifications.clear()
       historyCheckpoints.clear()
       fragmentServer.close()
       storage.close()
+      true
     }
+    if (shouldDrain) drainNotifications()
   }
 
   private fun rememberHistoryCheckpointLocked() {
@@ -421,9 +420,14 @@ class PieceTreeEditorDocument(
       }
 
       drainingNotifications.set(false)
-      if (pendingNotifications.isEmpty() || !drainingNotifications.compareAndSet(false, true)) {
+      if (pendingNotifications.isEmpty()) {
+        if (closed) {
+          listeners.clear()
+          committedListeners.clear()
+        }
         return
       }
+      if (!drainingNotifications.compareAndSet(false, true)) return
     }
   }
 
