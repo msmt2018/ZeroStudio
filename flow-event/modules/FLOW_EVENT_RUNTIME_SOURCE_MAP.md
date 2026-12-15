@@ -5,7 +5,7 @@
 > Repository: msmt2018/ZeroStudio
 > Module: :flow-event:flow-event-runtime
 > Package: com.zerostudio.idea.flow.event.runtime
-> Baseline: PR #644 branch `docs/flow-event-editor-mainline-audit`; base main HEAD `d40762ae98356eecf7f81cf79d2f54a6780157fb`（2026-12-15）
+> Baseline: PR #644 branch `docs/flow-event-editor-mainline-audit`; base main HEAD `d40762ae98356eecf7f81cf79d2f54a6780157fb`; audited PR head `8f267e8b7e12bcef2cbb345288957bf3fa9ab61c`（2026-12-15）
 >
 > 状态标记：
 > - [x] 文件存在于 PR base/main。
@@ -166,7 +166,7 @@ flow-event-runtime/
 | startup/RuntimeStartupCompensation.kt | 成功 startup step 返回的异步逆操作契约 | [branch] |
 | startup/RuntimeStartupStep.kt | 带稳定 ID 的 startup action；明确失败步骤的部分资源必须自行清理 | [branch] |
 | startup/RuntimeStartupException.kt | 保留原始 startup cause 与按逆序执行顺序排列的 rollback failure | [branch] |
-| startup/RuntimeStartupTransaction.kt | 预检 step ID、顺序执行、登记补偿、NonCancellable 逆序回滚、聚合失败并保留取消语义 | [branch] 已接入 IDEApplication composition root；无 exact-head 验证证据 |
+| startup/RuntimeStartupTransaction.kt | 预检 step ID、顺序执行、登记补偿、NonCancellable 逆序回滚、聚合失败并保留取消语义 | [branch] 已接入 IDEApplication composition root；SOURCE / INTEGRATION，尚未 Accepted |
 
 ## 4. Runtime 测试源码树
 
@@ -272,4 +272,12 @@ core/app/src/test/java/com/zerostudio/idea/flow/event/
 6. Runtime plan 与 Contracts plan 的依赖关系变化时同步更新父计划。
 
 
-> **Validation status (2026-12-15):** IDEApplication composition-root wiring is present; it must not be interpreted as acceptance. Exact-head workflows attached to `cbf83e323b9c844d3ba149bbf830490773d317b0` all concluded `cancelled` (run IDs 49450414441, 49450414466, 49450414429, 49450414558, 49450414543). Startup readiness/failure boundary review is still open.
+> **Validation status (2026-12-15, current PR head `8f267e8b7e12bcef2cbb345288957bf3fa9ab61c`):** IDEApplication composition-root wiring is present; it must not be interpreted as acceptance. The latest exact-head Actions set (runs `49507339187`, `49507339370`, `49507339212`, `49507339200`, `49507339433`) did not produce completed validation: the four validation workflows were cancelled and APK remained pending with no jobs. No BUILD / TEST pass is recorded. Startup readiness/failure boundaries and R8 fault-injection evidence remain open.
+
+## 9. Current implementation gate
+
+- Runtime production inventory: 43 Kotlin files on PR #644 (35 base + 8 branch-only); no Runtime test source was added in this tranche.
+- R8: startup transaction source exists and is wired to `IDEApplication`; mark SOURCE / INTEGRATION only, not Accepted.
+- R9: payload-free on-demand snapshots exist; observer, metrics, tracing, periodic sampling and Diagnostics integration remain unimplemented.
+- Exact-head verification: pending. Runs cancelled/pending are not successful build evidence.
+- Next production work must update this map and the module/parent plans in the same tranche; test-source planning remains gated.
