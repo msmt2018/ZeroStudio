@@ -230,3 +230,23 @@ This implements the design-system rule that activating the already-selected navi
 - `ActionSubmenuItem.kt` now exposes its host-controlled `expanded` state through `stateDescription` (`Expanded` / `Collapsed`) while preserving disabled-reason precedence.
 - `ActionDropdownMenu.kt` passes the exact transient expansion state already owned by its keyed submenu set; no duplicate submenu state machine or second owner was introduced.
 - This closes the accessibility-state projection gap for nested menu disclosure. Keyboard arrow-key policy, cascading placement, focus transfer into nested content and focus restoration on collapse remain separate menu-host work; this change does not claim those behaviors are complete.
+
+
+## 13. Adaptive toolbar allocation and surface projection hardening — 2026-12-15
+
+### Production files
+
+| File | Responsibility |
+|---|---|
+| `compose/.../components/ActionToolbar.kt` | Filters actions by the requested surface while recursively flattening the tree, then inserts group separators only when that group has at least one eligible visible action. This prevents hidden/out-of-surface-only groups from leaving orphan separators. |
+| `compose/.../components/ActionToolbarLayoutPlanner.kt` | Performs width, spacing, budget and allocation arithmetic in checked `Long` values; converts to public pixel `Int` fields only after explicit range validation. |
+| `compose/.../components/ActionAdaptiveToolbar.kt` | Guarantees a positive pixel width for the overflow trigger after density rounding, consistent with the planner's positive-width contract. |
+
+### Covered production edge cases
+
+- A group whose descendants are all invisible or do not belong to the requested toolbar surface contributes neither actions nor separators.
+- Nested groups/submenus preserve action source order and inherited disabled state while separator normalization occurs after surface filtering.
+- Extreme valid pixel widths cannot silently wrap during mandatory-width calculation, overflow-budget subtraction, or final allocation; unsupported public result widths fail explicitly.
+- A positive sub-pixel overflow-trigger width cannot round to zero and violate the planner precondition.
+
+This is a production algorithm/renderer correction, not a change to host measurement ownership or action priority policy. The host still supplies complete rendered footprints and semantic priorities. No test source was added; the existing test-source gate remains in force.
