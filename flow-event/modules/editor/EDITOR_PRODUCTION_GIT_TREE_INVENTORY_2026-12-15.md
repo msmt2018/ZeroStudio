@@ -9,9 +9,9 @@
 ## PR #644 branch-head inventory
 
 - PR branch: `docs/flow-event-editor-mainline-audit`
-- Editor subtree tree SHA after the 12-file cleanup: `81b582c72d12448140149f4bde458bfb463bd6fb`
+- Editor subtree tree SHA after Runtime consumer identity addition: `bbac90587e458ec63083d8be8715e3eae9c7f306`
 - GitHub Trees API `truncated`: `false`
-- Current PR-head Kotlin blobs: **128**
+- Current PR-head Kotlin blobs: **129**
 - The 140-file main baseline below is retained as an audit record. The twelve paths marked `PRESENT_MAIN_BASELINE_REMOVED_IN_PR644` are absent from the current PR-head tree.
 
 ## Package counts
@@ -42,7 +42,7 @@
 | transaction | 5 |
 | **Total** | **140** |
 
-The main baseline's 140 paths include 128 paths represented in the implementation ledger and 12 superseded paths removed by PR #644 after source/reference review. The PR branch now contains 128 Kotlin production files matching the implementation ledger. This file remains a frozen inventory of the pre-cleanup main baseline; presence is not correctness or verification. See `EDITOR_EVENT_SOURCE_MAP_STATUS.md` and Editor plan §28.
+The main baseline's 140 paths include 128 paths represented in the implementation ledger and 12 superseded paths removed by PR #644 after source/reference review. The PR branch now contains 129 Kotlin production files matching the 129-row implementation ledger. One additional PR-head-only file, `identity/DocumentConsumerId.kt`, was added after the 12-path cleanup to provide a real Editor-owned consumer registration identity. This file remains a frozen inventory of the pre-cleanup main baseline; presence is not correctness or verification. See `EDITOR_EVENT_SOURCE_MAP_STATUS.md` and Editor plan §28.
 
 ## Complete path inventory
 
@@ -190,3 +190,12 @@ The main baseline's 140 paths include 128 paths represented in the implementatio
 ## Audit notes
 
 This list is a path-and-blob inventory only. The next review must inspect responsibilities and usage, identify stale duplicate APIs / plan targets, and validate actual integration owner connections. Editor tests remain prohibited until the production source map and plan are completed and reconciled.
+
+
+## PR #644 additions after the mainline cleanup checkpoint
+
+The current PR head adds one Kotlin production source after the original 128-file reconciliation:
+
+- `com/zerostudio/idea/flow/event/editor/identity/DocumentConsumerId.kt` — `PRESENT_UNVERIFIED` — blob `3990ef08fb7ff69255b77fae05d8c87e454687f0`.
+
+The exact current Editor subtree SHA is `bbac90587e458ec63083d8be8715e3eae9c7f306`, with 129 Kotlin blobs and `truncated=false`. The original 140-file list above remains the frozen main-baseline inventory; the added identity is PR-head-only and must not be inserted into the historical main inventory.
