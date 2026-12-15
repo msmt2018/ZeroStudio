@@ -166,7 +166,7 @@ flow-event-runtime/
 | startup/RuntimeStartupCompensation.kt | 成功 startup step 返回的异步逆操作契约 | [branch] |
 | startup/RuntimeStartupStep.kt | 带稳定 ID 的 startup action；明确失败步骤的部分资源必须自行清理 | [branch] |
 | startup/RuntimeStartupException.kt | 保留原始 startup cause 与按逆序执行顺序排列的 rollback failure | [branch] |
-| startup/RuntimeStartupTransaction.kt | 预检 step ID、顺序执行、登记补偿、NonCancellable 逆序回滚、聚合失败并保留取消语义 | [branch] 尚未接入 Application/Hilt composition root；无 exact-head 验证证据 |
+| startup/RuntimeStartupTransaction.kt | 预检 step ID、顺序执行、登记补偿、NonCancellable 逆序回滚、聚合失败并保留取消语义 | [branch] 已接入 IDEApplication composition root；无 exact-head 验证证据 |
 
 ## 4. Runtime 测试源码树
 
@@ -217,7 +217,7 @@ src/test/kotlin/com/zerostudio/idea/flow/event/runtime/
 | core/app/.../flow/event/network/ConnectivityEventBridge.kt | ConnectivityMonitor → Network Topic；subscriber-first、StateFlow projection、bounded retry | [x] |
 | core/common/.../managers/PreferenceFlowEventSink.java | value-free preference mutation sink interface | [x] |
 | core/common/.../managers/PreferenceManager.java | 旧 EventBus 与新 Flow sink 并行通知 | [~] 兼容期 |
-| core/app/.../app/IDEApplication.kt | application-scope bridge 启动、Settings 消费与 preference re-read | [~] 仍承担旧应用初始化和旧 EventBus |
+| core/app/.../app/IDEApplication.kt | application-scope RuntimeStartupTransaction；按序启动 Application Domain、Settings/Connectivity bridge；失败时逆序 cancel/join 并关闭 Runtime；Settings 消费与 preference re-read | [x] startup transaction 已接线；旧 EventBus 仍并行 |
 
 ### 5.2 App test sources
 
