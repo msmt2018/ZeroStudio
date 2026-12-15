@@ -471,3 +471,16 @@ These files are intentionally outside the 129-file Kotlin/JVM Editor protocol in
 | UPDATED_UNVERIFIED | `editor-core/editor-runtime/.../EditorDocumentStreamSession.kt` | Internal Journal access for Runtime recovery; producer remains close owner |
 
 The runtime requires caller-supplied atomic projection apply/install implementations. Renderer, parser/LSP, search/index, save/history and file-provider adapters are not represented as complete by this generic owner. Durable Journal storage and payload retention remain DEFERRED. No Editor test source or test plan was added; compile and integration are unverified.
+
+
+## Stream registration handoff hardening — 2026-12-15
+
+The existing protocol files `stream/DocumentConsumerRegistration.kt`, `stream/DocumentStreamState.kt` and `stream/DocumentChangeStream.kt` now implement a reserved-registration state:
+
+- A registration is inserted before the collector attaches.
+- Pending and attached consumer counts are distinct.
+- A commit observed while any registration is pending advances the stream head and sets an explicit snapshot-required state instead of relying on SharedFlow replay that does not exist.
+- A stale pending cursor may attach only after that gap is recorded; recovery must rebase it to the current head.
+- Pending registrations are explicitly released on cancellation-before-start, and stream DRAIN accounts for pending registrations.
+
+These are updates to existing production paths; the Editor protocol tree remains 129 files. Durable Journal/payload retention and concrete projection adapters remain DEFERRED. No Editor test source or test plan was added; compile and integration remain unverified.
