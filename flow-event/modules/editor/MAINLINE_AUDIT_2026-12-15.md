@@ -44,4 +44,5 @@ PR metadata confirms merge. This audit record does not claim workflow success. E
 - Added `EditorDocumentFlowEventBinding`, which validates dispatcher document/generation/initial cursor, owns adapter teardown and drains queued records on graceful close.
 - Added `DocumentStreamGenerationAllocator`, a process-wide monotonic generation primitive. Durable deployments must restore its high-water mark from persistent metadata.
 - Added the editor-runtime dependency on `:flow-event:flow-event-editor`.
+- Current PR #644 Editor subtree: `81b582c72d12448140149f4bde458bfb463bd6fb` (128 blobs, `truncated=false`).
 - Exact PR #644 head compilation and tests remain unverified. No Editor test sources were added.
