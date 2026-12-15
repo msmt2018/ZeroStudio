@@ -1200,3 +1200,9 @@ The CI-discovered Editor production compile blockers were corrected on PR #644:
 - Reworked `DocumentResyncCoordinator.resynchronize` to materialize the timeout/recovery result before returning it, making the function's return path explicit.
 
 This is a source correction only. Exact-head CI must confirm compilation. Existing Flow Event Core test failures and Editor Renderer compile failures are separate work items; they are not claimed fixed here.
+
+
+
+## Runtime teardown hardening — 2026-12-15
+
+Hardened `EditorDocumentStreamRuntime.closeAll`: teardown now proceeds in stable DocumentId order under a non-cancellable cleanup boundary. A failure for one document is reported through the configured failure callback and represented as a false result without preventing cleanup of subsequent documents. Individual close always attempts IMMEDIATE stream closure after a DRAIN failure and removes the session from the runtime registry even if Journal close fails. This is production lifecycle code; no tests were added.
