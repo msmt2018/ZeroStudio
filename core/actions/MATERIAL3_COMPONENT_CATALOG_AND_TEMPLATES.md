@@ -578,3 +578,12 @@ Initial touch-target alignment is implemented for ActionButton, ActionIconButton
 - Haptic mapping is transition-based: single choice uses SegmentTick; multiple choice uses ToggleOn/ToggleOff. The host remains authoritative for selected IDs and commit.
 - `ActionDestructiveConfirmationDialog` uses the shared reduced-motion-aware progress renderer while busy. A valid confirmation intent emits Confirm once before forwarding the callback; task execution and terminal outcome remain host-owned.
 - This records source behavior only. It is not a test/device acceptance claim and does not change the canonical template count.
+
+
+## 13.10 Split-pane divider interaction contract
+
+- The divider visual is a thin Material 3 OutlineVariant separator; the interactive region is at least 48dp on the active axis.
+- The divider is keyboard focusable and exposes Slider role, ProgressBarRangeInfo, state description and semantic set-progress action.
+- Horizontal arrow keys respect LTR/RTL; vertical arrow keys use Up/Down. Unrelated keys and KeyUp are not consumed.
+- Pointer, keyboard and accessibility adjustment share the same clamped host-controlled ratio interval. Localized content/state descriptions are host-supplied.
+- This describes production source behavior only; it is not CI, instrumentation or device acceptance evidence.
