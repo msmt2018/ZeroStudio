@@ -67,3 +67,6 @@ Oversized edits, excessive descriptor counts and undo/redo are emitted as explic
 ## Generation ownership
 
 `editor-runtime/DocumentStreamGenerationAllocator` allocates globally monotonic producer generations without a per-document counter map. A replacement caller passes the active stream generation to `next(previous)`; the result is strictly newer. The allocator default is process-local. If a durable Journal survives process restart, the runtime must restore the allocator high-water mark from persisted generation metadata before opening a replacement stream.
+
+
+Full-replacement transitions are not ordinary empty edits. `DocumentChangeProcessor` now detects them before calling the projection applier, records the minimum required revision/sequence and pauses the consumer with `PROJECTION_REQUIRES_SNAPSHOT`. A version-matched snapshot and cursor rebase are mandatory before resuming.
