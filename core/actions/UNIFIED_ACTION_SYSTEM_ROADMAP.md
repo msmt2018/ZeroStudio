@@ -1198,3 +1198,10 @@ The previous reduced-motion branch only stopped the custom DOTS animation; indet
 ### DOTS reduced-motion correction
 
 A follow-up readback caught that the first DOTS fallback edit had not been applied even though the track-only LINEAR/CIRCULAR/RING branches were present. The DOTS indeterminate reduced-motion branch now renders every dot at equal neutral opacity (0.5) rather than filling every dot, which could imply completion. Determinate DOTS retain filled/unfilled progress representation. This correction is included in the source and source-map audit; exact HEAD Actions Core validation remains the acceptance gate.
+
+
+## 2026-12-15 — Phase 7 dialog interaction refinement
+
+The searchable controlled Dialog Picker now represents single-choice rows as radio selections and multiple-choice rows as checkbox toggles, rather than generic clickable rows. It retains stable option IDs, supports keyboard selection, keeps selected options removable at the maximum-selection boundary, and suppresses repeated single-selection callbacks. Semantic haptics occur only on actual state transitions. The destructive confirmation dialog now uses the shared reduced-motion-aware progress renderer and emits Confirm for a valid user confirmation intent; operation completion remains a separate host-owned result event.
+
+This production increment does not close Phase 7. Host-owned picker state, dialog lifecycle, asynchronous task state and terminal result feedback remain explicit boundaries. No test source was added or modified.
