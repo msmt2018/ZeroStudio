@@ -1224,3 +1224,11 @@ New external Runtime files:
 Replacement retires the previous callback collector and creates a strictly newer stream generation. Consumers must acquire a fresh version-matched snapshot before attaching to the replacement stream. Close stops and joins the producer before closing the stream and Journal. DRAIN timeout is surfaced as false and followed by IMMEDIATE stream closure.
 
 The Journal factory is injection only. A null Journal means no journal; `InMemoryDocumentChangeJournal` is still VOLATILE. Durable storage/payload retention, snapshot/resync integration and concrete consumers remain incomplete. No Editor tests or test plans were added; exact-head compile remains unverified.
+
+
+
+## 31. Editor consumer identity and resync compile correction — 2026-12-15
+
+CI exposed that the Editor stream referenced `contracts.common.SubscriptionId`, which is not part of the canonical Contracts identifier set. Added `identity/DocumentConsumerId.kt` and changed `DocumentChangeStream` plus `DocumentConsumerRegistration` to use the Editor-domain registration identity. This avoids expanding shared Contracts with a stream-internal identifier.
+
+The resync coordinator now explicitly returns the materialized result after its bounded recovery/timeout path. These source fixes are committed but remain unverified until exact-head workflow results are available. No test source or test plan was added.
