@@ -67,3 +67,8 @@ Actions 仅提供常用 Material 3 控件组合和明确用途的界面模板。
 - [Phase 5/7/8/9/10 场景驱动源码责任补充地图](./PHASE_5_7_8_9_10_SCENARIO_DRIVEN_SOURCE_RESPONSIBILITY_MAP.md)
 
 以上文件补充多项目/多窗口、生命周期恢复、异步竞争、输入与无障碍、失败/权限/partial、容量与安全等场景责任。它们不改变阶段状态；测试源码地图/源码开发仍须等生产开发计划和地图 Gate 完成。
+
+## 当前 HEAD 逐文件责任地图
+- [Current HEAD Source Inventory and Responsibility Map](./PHASE_5_7_8_9_10_CURRENT_HEAD_SOURCE_INVENTORY_AND_RESPONSIBILITY_MAP.md)
+
+此清单依据 branch HEAD Tree核对 Core/Compose/Legacy当前实际源码；条件新增仍需API-gap和真实caller证明。测试源码地图/开发继续后置。
