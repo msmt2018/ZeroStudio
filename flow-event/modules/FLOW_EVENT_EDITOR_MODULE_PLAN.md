@@ -1177,12 +1177,12 @@ The first production integration boundary has been added outside the Flow Event 
 
 ### Remaining work
 
-1. Implement the editor-runtime bridge from committed document callbacks to `CommittedTransactionInput` and `EditorEventAdapter`.
-2. Map editor-api DocumentId/DocumentVersion/EditOrigin to Contracts DocumentId, Editor protocol DocumentRevision/DocumentSequence/CommitOrigin and operation/editor-instance identities without changing canonical UTF-8 byte offsets.
-3. Assign a strictly managed StreamGeneration per document producer lifetime; do not reset generations when a stream is replaced.
-4. Bound callback buffering. Overflow must terminate visibly and hand off to snapshot/journal recovery; never silently drop a committed record.
-5. Implement large-payload handling or an explicit full-replacement snapshot transition when inline descriptor/payload budgets are exceeded.
-6. Connect the runtime stream owner to DocumentSnapshotProvider and resync coordinator before claiming end-to-end producer integration.
+1. Implement a Runtime-owned monotonic StreamGeneration registry and stream open/replacement lifecycle.
+2. Construct DocumentChangeStream and DocumentChangeDispatcher from the source initial revision/sequence, then atomically register/replace the stream.
+3. Connect a durable Journal implementation and payload retention owner; do not advertise InMemoryDocumentChangeJournal as durable.
+4. Connect full-replacement and callback-overflow outcomes to DocumentSnapshotProvider, DocumentResyncCoordinator and consumer cursor rebasing.
+5. Wire real renderer visible-range, parser/LSP, search/index, save/history, formatter/code-action and file/provider consumers.
+6. Reconcile the legacy EditorEventHub coarse DocumentChanged path with the new exact transaction stream; keep coarse consumers until a call-site migration is complete.
 
 This is a production contract increment only. No Editor test sources or test plans were added. Exact-head compilation is still pending.
 
