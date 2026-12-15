@@ -180,3 +180,6 @@ Registry 100/500/1k/5k Actions; Provider 1/10/50/100; Tree 1/3/5 levels, 100/1k 
 - [Phase 5/7/8/9/10 场景驱动源码责任补充地图](./PHASE_5_7_8_9_10_SCENARIO_DRIVEN_SOURCE_RESPONSIBILITY_MAP.md)
 
 以上文件补充多项目/多窗口、生命周期恢复、异步竞争、输入与无障碍、失败/权限/partial、容量与安全等场景责任。它们不改变阶段状态；测试源码地图/源码开发仍须等生产开发计划和地图 Gate 完成。
+
+## Current HEAD source inventory and planning refinement
+参照 [Current HEAD Source Inventory and Responsibility Map](./PHASE_5_7_8_9_10_CURRENT_HEAD_SOURCE_INVENTORY_AND_RESPONSIBILITY_MAP.md) 做生产源码责任核验。后续实施按依赖次序：真实 Navigation caller/host inventory → Phase7 interaction gap逐组件群修补 → Editor真实runtime/session caller验证 → feature domain owner/caller/consumer mapping → caller-first Legacy retirement → Core/Host/Renderer/feature-owner Hardening。新增源码只在当前API gap与实际consumer都成立时创建；测试源码规划在生产计划/地图Gate之后。
