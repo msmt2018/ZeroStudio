@@ -1131,3 +1131,8 @@ This is a partial renderer upgrade, not Phase 7 acceptance. Test sources were no
 - The existing keyed submenu expansion set remains the sole expansion state owner. Stable submenu branch composition now moves focus to the first eligible child row after opening and restores focus to the disclosure row after collapsing.
 - Focus target discovery respects visible/interactable action state and inherited disabled groups; nested submenu disclosures are selected as focus targets without targeting collapsed descendants.
 - Escape/Back and predictive Back remain Host-owned. This does not complete the full menu focus/dismissal acceptance matrix, and no test/device pass is claimed.
+
+ 
+### Focus-target identity correction
+
+The focus handoff now reuses the incoming parent branch's FocusRequester when the first child target is itself a nested submenu disclosure. That same requester is attached to the nested disclosure row, so the parent branch can focus it and the nested branch can restore to it on collapse. The branch still creates its own requester unconditionally for local hook-order stability.
