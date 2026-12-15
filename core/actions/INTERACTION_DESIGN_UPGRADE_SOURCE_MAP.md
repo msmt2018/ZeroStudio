@@ -196,3 +196,13 @@ This addendum aligns the next source-first work slice with the current renderer 
 - Planned next policy files: `interaction/ActionFocusPolicy.kt`, `ActionGesturePolicy.kt`, `ActionInteractionSemantics.kt`; create only as real consumers are ready, avoiding a parallel semantics framework.
 - Required consumers: toggle transition, accepted/rejected operation result, context-menu opening, long-press threshold, gesture end/cancel, discrete slider tick. No generic click haptic and no pointer-frame feedback.
 - Test-source work remains gated until the requested source maps and phase plans are completed and reconciled.
+
+
+## 2026-12-15 — Nested menu directional keyboard and focus handoff
+
+### Production implementation map
+
+- `compose/components/ActionSubmenuItem.kt`: handles logical forward/reverse directional key presses for submenu disclosure. The logical direction follows the active Compose layout direction (Right/Left in LTR, Left/Right in RTL); unrelated keys and disabled rows are not consumed.
+- `compose/components/ActionDropdownMenu.kt`: assigns stable composition identity to submenu branches, locates the first currently interactable child target without changing Action state, transfers focus into the child branch after expansion, and restores focus to the owning submenu row after collapse. Child target discovery respects hidden, disabled and ancestor-disabled actions; it treats a nested submenu row as the next focusable target rather than focusing content that is still collapsed.
+
+This remains a renderer-local focus handoff. It does not install a second Back stack or claim Host-level Escape/Back/predictive Back arbitration. No test source was added under the current source-map-first gate.
