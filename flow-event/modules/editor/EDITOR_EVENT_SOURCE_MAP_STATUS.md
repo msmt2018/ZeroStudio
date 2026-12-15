@@ -45,7 +45,7 @@ flow-event-editor/src/main/kotlin/com/zerostudio/idea/flow/event/editor/
 │           DocumentStreamRegistry.kt, DocumentChangeDispatcher.kt,
 │           DocumentConsumerCursor.kt, DocumentConsumerRegistration.kt,
 │           DocumentStreamClosePolicy.kt, DocumentStreamConsumerCursorRebaser.kt, EditorStreamHandle.kt
-├── processor/ DocumentChangeProcessor.kt, ChangeApplyResult.kt, DocumentRecoveryRequirement.kt,
+├── processor/ DocumentChangeProcessor.kt, DocumentChangeApplier.kt, ChangeApplyResult.kt, DocumentRecoveryRequirement.kt,
 │              ChangeContinuityValidator.kt, DuplicateChangeGuard.kt,
 │              RevisionGapDetector.kt, ConsumerRevisionState.kt
 ├── recovery/ DocumentSnapshotProvider.kt, DocumentSnapshotLease.kt, DocumentSnapshotInstaller.kt,
@@ -54,7 +54,7 @@ flow-event-editor/src/main/kotlin/com/zerostudio/idea/flow/event/editor/
 │             SnapshotRevisionValidator.kt, ResyncResult.kt
 ├── interaction/ EditorInteractionEvents.kt, EditorInputCompositionEvents.kt,
 │               EditorCursorEvents.kt, EditorSelectionEvents.kt, EditorViewportEvents.kt
-├── rendering/ EditorLayoutEvents.kt, EditorRenderEvents.kt, LayoutRevision.kt, RenderGeneration.kt,
+├── rendering/ EditorLayoutEvents.kt, EditorRenderEvents.kt, EditorVisualEvent.kt, LayoutRevision.kt, RenderGeneration.kt,
 │             RenderRevisionGate.kt, RenderInvalidationCoalescer.kt,
 │             VisibleRangeSubscription.kt
 ├── language/ EditorLanguageEvents.kt, LexerParserEvents.kt, SyntaxHighlightEvents.kt,
