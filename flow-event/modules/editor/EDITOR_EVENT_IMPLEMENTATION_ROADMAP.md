@@ -147,3 +147,14 @@ Status: **planned, not implemented**. This tranche closes the current E5 gap wit
 - Every source file has a real caller/owner; no demo/no-op adapter.
 
 Editor test source planning remains prohibited until the complete production source map (including projection installers, actual renderer/parser/search/save consumers, and legacy call-site migration) is closed and reviewed.
+
+
+## E5 payload retention implementation increment — 2026-12-15
+
+- [x] Add an explicit journal payload-retention SPI that returns a closeable pin for an immutable payload reference.
+- [x] Integrate optional payload pins into the bounded in-memory journal: acquire before accepting a transaction, roll back pins on rejection/cancellation, and release pins when retention evicts an entry or the journal closes.
+- [x] Add an explicit PAYLOAD_UNAVAILABLE append rejection; payload-retention exceptions map to the existing storage-failure outcome.
+- [ ] Implement the storage-owned payload-retention provider and durable Journal backend.
+- [ ] Verify append/eviction/close behavior after the full production source map is closed; do not add Editor test sources before E9 review.
+
+The in-memory journal remains VOLATILE. If no retention store is configured, its documented prior behavior remains unchanged and payload availability is still the responsibility of the external owner.
