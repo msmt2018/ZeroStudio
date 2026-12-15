@@ -5,6 +5,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
@@ -33,6 +40,9 @@ fun ActionSubmenuItem(
     if (node.children.isEmpty()) return
 
     val enabled = ancestorsEnabled && node.enabled && enabledOverride
+    val layoutDirection = LocalLayoutDirection.current
+    val forwardKey = if (layoutDirection == LayoutDirection.Ltr) Key.DirectionRight else Key.DirectionLeft
+    val reverseKey = if (layoutDirection == LayoutDirection.Ltr) Key.DirectionLeft else Key.DirectionRight
     val reason = disabledReason ?: when {
         !ancestorsEnabled -> "Parent action group is disabled"
         !node.enabled -> "Submenu is disabled"
@@ -41,11 +51,35 @@ fun ActionSubmenuItem(
     }
 
     DropdownMenuItem(
-        modifier = modifier.semantics {
-            role = Role.Button
-            contentDescription = openSubmenuLabel(node.title)
-            stateDescription = reason ?: if (expanded) "Expanded" else "Collapsed"
-        },
+        modifier = modifier
+            .semantics {
+                role = Role.Button
+                contentDescription = openSubmenuLabel(node.title)
+                stateDescription = reason ?: if (expanded) "Expanded" else "Collapsed"
+            }
+            .onPreviewKeyEvent { event ->
+                if (!enabled || event.type != KeyEventType.KeyDown) {
+                    false
+                } else when (event.key) {
+                    forwardKey -> {
+                        if (!expanded) {
+                            onOpen()
+                            true
+                        } else {
+                            false
+                        }
+                    }
+                    reverseKey -> {
+                        if (expanded) {
+                            onOpen()
+                            true
+                        } else {
+                            false
+                        }
+                    }
+                    else -> false
+                }
+            },
         text = { Text(node.title, style = MaterialTheme.typography.bodyLarge) },
         onClick = onOpen,
         enabled = enabled,
