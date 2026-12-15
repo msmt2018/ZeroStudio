@@ -158,3 +158,12 @@ Editor test source planning remains prohibited until the complete production sou
 - [ ] Verify append/eviction/close behavior after the full production source map is closed; do not add Editor test sources before E9 review.
 
 The in-memory journal remains VOLATILE. If no retention store is configured, its documented prior behavior remains unchanged and payload availability is still the responsibility of the external owner.
+
+
+## Exact PR #644 Editor source count and payload retention update — 2026-12-15
+
+- Current exact PR HEAD at this update: `ed7b1dd29aad0fc657b0aaf2296ceceecce53b34`.
+- Editor Kotlin subtree SHA: `e18f09fc5e4eb218113b5e6ec47c439e7e3a570f`; `truncated=false`; 130 production Kotlin sources.
+- Added `journal/ChangePayloadRetention.kt`; wired optional payload pin acquisition and deterministic release into `InMemoryDocumentChangeJournal`; added `PAYLOAD_UNAVAILABLE` append rejection.
+- This closes only the in-memory payload-pin lifecycle contract. Durable storage-owner adapter, durable record codec/segments/recovery, and runtime durable factory remain open.
+- E9 remains open. E10 test-source planning/implementation remains blocked.
