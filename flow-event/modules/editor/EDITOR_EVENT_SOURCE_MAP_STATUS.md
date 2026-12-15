@@ -67,7 +67,6 @@ flow-event-editor/src/main/kotlin/com/zerostudio/idea/flow/event/editor/
 ├── history/ EditorHistoryEvents.kt, HistoryRevisionMapper.kt, UndoRedoCommitBridge.kt
 ├── projection/ EditorSessionStateSource.kt, EditorSessionStateProjection.kt
 ├── save/ EditorSaveEvents.kt, SaveRevisionTracker.kt, DocumentSaveCoordinator.kt,
-│         DocumentSaveEventBridge.kt,
 │         DocumentSaveEventBridge.kt
 ├── lifecycle/ DocumentEventScope.kt, EditorInstanceEventScope.kt,
 │              EditorDocumentLifecycleEvents.kt
