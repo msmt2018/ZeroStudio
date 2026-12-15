@@ -30,7 +30,7 @@ PR metadata confirms merge. This audit record does not claim workflow success. E
 - Exact main/base: `d40762ae98356eecf7f81cf79d2f54a6780157fb`.
 - Recursive Editor Kotlin subtree: `051479ed5a98e23a811332370ab1d11595ed7c70`, 140 blobs, not truncated.
 - The prior 128-row implementation ledger is a strict subset of the actual tree; all 128 ledger paths exist.
-- Twelve additional files were inspected at source level. They introduce overlapping publisher/subscriber APIs, duplicate batch/processor/version/journal models, a UTF-16 range model conflicting with the canonical UTF-8 byte-offset editor-api, and a second EditorInstance state store conflicting with EditorSession ownership.
+- Twelve additional files were inspected at source level and removed from the PR #644 branch: overlapping publisher/subscriber APIs, an obsolete change batch/processor cluster, duplicate version/Journal models, a UTF-16 range model conflicting with canonical UTF-8 byte-offset editor-api, and a second EditorInstance state store conflicting with EditorSession ownership. Repository code search found no production consumers outside the removed obsolete cluster.
 - No file was deleted in this audit. The 12 files are marked REVIEW_REQUIRED pending call-site migration and canonical API selection.
-- The exact inventory, source map, Editor plan and README now share the 140/128/12 counts and the same test-source gate.
+- The frozen main inventory records 140 paths; the PR branch contains 128 after 12 removals. The source map and implementation ledger now both describe the 128-file PR head and preserve the 140-file main baseline as historical evidence.
 - This is documentation/source-ownership reconciliation only. It does not claim compilation, integration, CI or tests passed.
