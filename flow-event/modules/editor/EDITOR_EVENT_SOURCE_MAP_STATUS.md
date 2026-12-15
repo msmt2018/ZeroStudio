@@ -62,6 +62,7 @@ flow-event-editor/src/main/kotlin/com/zerostudio/idea/flow/event/editor/
 ├── intelligence/ EditorIntelligenceEvents.kt, CompletionEvents.kt,
 │                HoverNavigationEvents.kt, CodeActionEvents.kt
 ├── search/ EditorSearchEvents.kt, EditorReplaceEvents.kt, EditorIndexInvalidation.kt
+├── structure/ EditorStructureEvents.kt, EditorFoldingEvents.kt, EditorSymbolEvents.kt, EditorNavigationEvents.kt
 ├── file/ EditorFileEvents.kt
 ├── formatting/ EditorFormattingEvents.kt
 ├── history/ EditorHistoryEvents.kt, HistoryRevisionMapper.kt, UndoRedoCommitBridge.kt
