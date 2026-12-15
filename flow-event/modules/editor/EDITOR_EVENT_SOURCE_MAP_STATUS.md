@@ -381,3 +381,10 @@ The producer boundary now exists at the authoritative document owner. It is not 
 Producer path: `EditTransaction → PieceTreeEditorDocument → CommittedDocumentTransaction → EditorDocumentCommittedTransactionSource → EditorEventAdapter → DocumentChangeDispatcher`.
 
 The source registers before sampling initial revision and filters records already included in that initial cursor. Callback admission is bounded and overflow is explicit. The stream owner must supply a new StreamGeneration for each producer lifetime. Full-replacement records (undo/redo and payload/descriptor budget overflow) require a snapshot provider and resync coordinator; those are not yet wired. The map therefore marks the producer bridge implemented but does not mark end-to-end recovery or consumer integration complete.
+
+
+| External source | Responsibility | Status |
+|---|---|---|
+| `editor-core/editor-runtime/src/main/kotlin/com/zerostudio/idea/editorcore/event/DocumentStreamGenerationAllocator.kt` | Process-wide monotonic producer generation allocator; replacement generation must exceed the active stream generation | IMPLEMENTED_UNVERIFIED |
+
+The allocator avoids a per-document map that would grow for every document ever opened. Its default sequence is process-local; durable journal deployments must restore the high-water mark before stream replacement after process restart.
