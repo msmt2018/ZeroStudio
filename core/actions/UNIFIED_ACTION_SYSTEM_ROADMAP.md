@@ -1039,7 +1039,7 @@ The implementation and instrumentation source files are registered on the existi
 
 本节补充 Phase 5/7/8/9/10 的实施文档索引，不改变任何阶段验收状态：
 
-- [交互升级源码地图](./INTERACTION_UPGRADE_SOURCE_MAP.md)：对现有 Compose 控件、模板、Theme、Haptic/Motion、Host 与输入处理源码建立升级责任地图。
+- [交互升级源码地图](./INTERACTION_DESIGN_UPGRADE_SOURCE_MAP.md)：对现有 Compose 控件、模板、Theme、Haptic/Motion、Host 与输入处理源码建立升级责任地图。
 - [Phase 5/7/8/9/10 全面开发计划](./PHASE_5_7_10_DEVELOPMENT_PLAN.md)：明确 Host 迁移、Renderer 完善、业务 Provider 迁移、Legacy 退休与 Hardening 的实施范围、场景、顺序和门槛。
 - [Phase 5/7/8/9/10 源码地图](./PHASE_5_7_10_SOURCE_MAP.md)：区分现有源码、计划新增源码、待确认迁移源码和计划删除源码。
 
@@ -1052,7 +1052,7 @@ The implementation and instrumentation source files are registered on the existi
 
 ### 交互与阶段文档入口
 
-- [交互升级源码地图](./INTERACTION_UPGRADE_SOURCE_MAP.md)
+- [交互升级源码地图](./INTERACTION_DESIGN_UPGRADE_SOURCE_MAP.md)
 - [Phase 5/7/8/9/10 全面开发计划](./PHASE_5_7_10_DEVELOPMENT_PLAN.md)
 - [Phase 5/7/8/9/10 源码文件地图](./PHASE_5_7_10_SOURCE_MAP.md)
 
@@ -1220,3 +1220,25 @@ The drag path accumulates pointer deltas from a gesture-start ratio, so multiple
 ## Exact-head CI correction — 2026-12-15
 
 Actions Core Validation #1280 on HEAD `202e69af0d1a129671eccac3910a619758f6813f` exposed two production renderer compile errors: Foundation `selectable` expects a zero-argument activation callback (fixed in `ActionDialogPicker.kt`, now passes the inverse of the host-published selected state), and the Compose semantics Role enum in this dependency does not provide `Role.Slider` (removed from `ActionSplitPane.kt`; its focusable node retains `ProgressBarRangeInfo`, state description and `setProgress` adjustment semantics). These corrections are committed on the same PR branch; a fresh exact-head Actions Core validation is required. Flow Event/Editor Core and Renderer failures from that run remain separate unrelated compile/test blockers and are not changed in this Actions batch. No CI pass is claimed.
+
+
+## 2026-12-15 — PR #632 当前状态校准（精确 HEAD）
+
+当前精确 HEAD：`c704a7874b300f24a29d6025a108ff369f97bd3`。
+
+| 阶段 | 当前状态 | 已有证据 | 未完成的关键门槛 |
+|---|---|---|---|
+| Phase 5 Navigation / Host | **Core contract 已有；真实 Navigation Host 迁移未完成** | Destination/Registry/Request/NavigationHost/ScreenNavigator 已存在；ComposeActionHost 仅处理 Action snapshot/dispatch | 真实 Activity/Fragment/View/Compose Screen Host、Entry owner、SavedState、Back/Predictive Back、result delivery、恢复及真实页面迁移 |
+| Phase 7 Compose Material 3 Renderer | **持续开发；未验收** | 当前精确 HEAD 的 Actions Core 日志已完成 Compose production compile；交互升级持续覆盖按钮、菜单、导航 surface、Picker、SplitPane、Toolbar、进度等 | 整体 workflow 被 Editor Runtime compile 阻断；instrumentation 源码编译/执行、设备无障碍/键鼠/RTL/fontScale/窗口/reduced-motion 证据仍未形成完整验收 |
+| Phase 8 Feature Provider Migration | **Editor 垂直切片已具备多层源码；真实页面集成未闭环** | Editor Selection/Clipboard/History Providers、Runtime、Gateways、Android Clipboard Port、ComposeActionHost、EditorActionSurfaceHost 已存在 | 修复 Editor Runtime 自身 Event API/CoroutineDispatcher 编译阻塞；由真实 EditorSession owner 挂载 Runtime/Tree/Invoker；再迁移其他 feature domains |
+| Phase 9 Legacy Retirement | **尚未开始** | 旧 API/调用链已列入迁移地图 | 逐域 caller 直接迁移、引用归零、资源/manifest/dependency 审计后删除；禁止兼容 façade |
+| Phase 10 Hardening | **尚未验收** | 已有生产层 hardening 责任地图与工作负载模型 | 压力、并发、恢复、取消延迟、内存 retaining path、性能基线与真实设备报告 |
+
+### 当前精确 HEAD workflow 记录
+
+- Actions Core Validation #1308（run `49503910179`）：失败于 Editor Runtime Kotlin 编译；Compose production compile 步骤已完成。
+- Editor Core and Flow Event Validation #2010（run `49503910201`）：失败于 Flow Event editor API drift。
+- Editor Renderer Validation #402（run `49503910243`）：失败；该工作流独立于 Actions Renderer 的单步编译结果。
+- Build Android APK #4444（run `49503910218`）：Build 与 Tests jobs 均失败，未形成 APK 成功证据。
+
+所有状态只对该精确 HEAD 成立。不得将已完成的单个 Gradle task、测试源码存在或旧 HEAD 的成功 run 视为阶段验收。测试源码规划/开发继续冻结，直到交互地图、阶段计划、阶段地图、总地图和路线图的路径与状态完全一致。
