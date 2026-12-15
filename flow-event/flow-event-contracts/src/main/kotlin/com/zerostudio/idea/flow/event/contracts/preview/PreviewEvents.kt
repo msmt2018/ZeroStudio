@@ -18,6 +18,11 @@ public object PreviewTopics {
 
 public enum class PreviewStatus { STARTED, UPDATED, STOPPED, FAILED, RELOADED }
 
+/**
+ * PreviewLifecycleChanged is a Preview-domain contract describing an authoritative cross-module fact.
+ * The owning Preview producer emits it after the corresponding state transition; consumers
+ * use its stable identifiers/revisions for coordination. preview navigation, resource and design-state facts; renderer/WebView instances and document content are excluded.
+ */
 public data class PreviewLifecycleChanged(
   public val previewId: PreviewId,
   public val status: PreviewStatus,
@@ -32,6 +37,11 @@ public data class PreviewLifecycleChanged(
 
 public enum class NavigationOutcome { LOADED, FAILED }
 
+/**
+ * WebViewNavigationFinished is a Preview-domain contract describing an authoritative cross-module fact.
+ * The owning Preview producer emits it after the corresponding state transition; consumers
+ * use its stable identifiers/revisions for coordination. preview navigation, resource and design-state facts; renderer/WebView instances and document content are excluded.
+ */
 public data class WebViewNavigationFinished(
   public val previewId: PreviewId,
   public val navigationId: String,
@@ -46,12 +56,22 @@ public data class WebViewNavigationFinished(
   }
 }
 
+/**
+ * DesignComponentSelected is a Preview-domain contract describing an authoritative cross-module fact.
+ * The owning Preview producer emits it after the corresponding state transition; consumers
+ * use its stable identifiers/revisions for coordination. preview navigation, resource and design-state facts; renderer/WebView instances and document content are excluded.
+ */
 public data class DesignComponentSelected(
   public val previewId: PreviewId,
   public val componentId: ResourceId?,
   public val revision: EventVersion,
 ) : PreviewEvent
 
+/**
+ * PreviewResourceChanged is a Preview-domain contract describing an authoritative cross-module fact.
+ * The owning Preview producer emits it after the corresponding state transition; consumers
+ * use its stable identifiers/revisions for coordination. preview navigation, resource and design-state facts; renderer/WebView instances and document content are excluded.
+ */
 public data class PreviewResourceChanged(
   public val previewId: PreviewId,
   public val resourceId: ResourceId,
@@ -67,12 +87,22 @@ public data class PreviewResourceChanged(
 
 public enum class DesignMode { ENABLED, DISABLED }
 
+/**
+ * DesignModeChanged is a Preview-domain contract describing an authoritative cross-module fact.
+ * The owning Preview producer emits it after the corresponding state transition; consumers
+ * use its stable identifiers/revisions for coordination. preview navigation, resource and design-state facts; renderer/WebView instances and document content are excluded.
+ */
 public data class DesignModeChanged(
   public val previewId: PreviewId,
   public val mode: DesignMode,
   public val revision: EventVersion,
 ) : PreviewEvent
 
+/**
+ * ComponentPropertyChanged is a Preview-domain contract describing an authoritative cross-module fact.
+ * The owning Preview producer emits it after the corresponding state transition; consumers
+ * use its stable identifiers/revisions for coordination. preview navigation, resource and design-state facts; renderer/WebView instances and document content are excluded.
+ */
 public data class ComponentPropertyChanged(
   public val previewId: PreviewId,
   public val componentId: ComponentId,
