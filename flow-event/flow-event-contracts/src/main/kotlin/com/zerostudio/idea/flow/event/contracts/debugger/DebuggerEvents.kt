@@ -18,6 +18,11 @@ public object DebuggerTopics {
 
 public enum class DebuggerState { STARTED, STOPPED, PAUSED, RESUMED, CRASHED }
 
+/**
+ * DebuggerStateChanged is a Debugger-domain contract describing an authoritative cross-module fact.
+ * The owning Debugger producer emits it after the corresponding state transition; consumers
+ * use its stable identifiers/revisions for coordination. debugger state, breakpoint, inspection, profiler batch reference, process and pressure signals; high-volume samples remain in bounded batch resources.
+ */
 public data class DebuggerStateChanged(
   public val sessionId: SessionId,
   public val state: DebuggerState,
@@ -32,6 +37,11 @@ public data class DebuggerStateChanged(
 
 public enum class BreakpointTransition { ADDED, REMOVED, HIT, CHANGED }
 
+/**
+ * BreakpointChanged is a Debugger-domain contract describing an authoritative cross-module fact.
+ * The owning Debugger producer emits it after the corresponding state transition; consumers
+ * use its stable identifiers/revisions for coordination. debugger state, breakpoint, inspection, profiler batch reference, process and pressure signals; high-volume samples remain in bounded batch resources.
+ */
 public data class BreakpointChanged(
   public val sessionId: SessionId,
   public val breakpointId: BreakpointId,
@@ -40,6 +50,11 @@ public data class BreakpointChanged(
 
 public enum class InspectionStatus { STARTED, PROGRESS, COMPLETED, FAILED }
 
+/**
+ * InspectionLifecycleChanged is a Debugger-domain contract describing an authoritative cross-module fact.
+ * The owning Debugger producer emits it after the corresponding state transition; consumers
+ * use its stable identifiers/revisions for coordination. debugger state, breakpoint, inspection, profiler batch reference, process and pressure signals; high-volume samples remain in bounded batch resources.
+ */
 public data class InspectionLifecycleChanged(
   public val sessionId: SessionId,
   public val operationId: String,
@@ -65,6 +80,11 @@ public data class InspectionLifecycleChanged(
 
 public enum class ProfileSampleKind { CPU, MEMORY, NETWORK, FRAME }
 
+/**
+ * ProfileSampleBatchAvailable is a Debugger-domain contract describing an authoritative cross-module fact.
+ * The owning Debugger producer emits it after the corresponding state transition; consumers
+ * use its stable identifiers/revisions for coordination. debugger state, breakpoint, inspection, profiler batch reference, process and pressure signals; high-volume samples remain in bounded batch resources.
+ */
 public data class ProfileSampleBatchAvailable(
   public val sessionId: SessionId,
   public val kind: ProfileSampleKind,
@@ -83,6 +103,11 @@ public data class ProfileSampleBatchAvailable(
 
 public enum class RuntimeProcessStatus { STARTED, EXITED, CRASHED, EXCEPTION, ANR }
 
+/**
+ * RuntimeProcessChanged is a Debugger-domain contract describing an authoritative cross-module fact.
+ * The owning Debugger producer emits it after the corresponding state transition; consumers
+ * use its stable identifiers/revisions for coordination. debugger state, breakpoint, inspection, profiler batch reference, process and pressure signals; high-volume samples remain in bounded batch resources.
+ */
 public data class RuntimeProcessChanged(
   public val sessionId: SessionId,
   public val processId: ResourceId,
@@ -98,6 +123,11 @@ public data class RuntimeProcessChanged(
   }
 }
 
+/**
+ * PerformanceThresholdExceeded is a Debugger-domain contract describing an authoritative cross-module fact.
+ * The owning Debugger producer emits it after the corresponding state transition; consumers
+ * use its stable identifiers/revisions for coordination. debugger state, breakpoint, inspection, profiler batch reference, process and pressure signals; high-volume samples remain in bounded batch resources.
+ */
 public data class PerformanceThresholdExceeded(
   public val sessionId: SessionId,
   public val metricId: String,
@@ -113,6 +143,11 @@ public data class PerformanceThresholdExceeded(
 
 public enum class MemoryPressure { NORMAL, LOW, CRITICAL }
 
+/**
+ * MemoryPressureChanged is a Debugger-domain contract describing an authoritative cross-module fact.
+ * The owning Debugger producer emits it after the corresponding state transition; consumers
+ * use its stable identifiers/revisions for coordination. debugger state, breakpoint, inspection, profiler batch reference, process and pressure signals; high-volume samples remain in bounded batch resources.
+ */
 public data class MemoryPressureChanged(
   public val sessionId: SessionId,
   public val pressure: MemoryPressure,
