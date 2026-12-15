@@ -126,6 +126,7 @@ private fun MenuNodes(
                         ActionPresentationKind.CHECKBOX_MENU_ITEM -> ActionCheckboxMenuItem(
                             node = node,
                             onClick = dispatch,
+                            modifier = focusModifier,
                             ancestorsEnabled = ancestorsEnabled,
                             surface = surface,
                             iconContent = iconContent,
@@ -134,6 +135,7 @@ private fun MenuNodes(
                         ActionPresentationKind.RADIO_MENU_ITEM -> ActionRadioMenuItem(
                             node = node,
                             onClick = dispatch,
+                            modifier = focusModifier,
                             ancestorsEnabled = ancestorsEnabled,
                             surface = surface,
                             iconContent = iconContent,
@@ -142,6 +144,7 @@ private fun MenuNodes(
                         ActionPresentationKind.SWITCH_MENU_ITEM -> ActionSwitchMenuItem(
                             node = node,
                             onClick = dispatch,
+                            modifier = focusModifier,
                             ancestorsEnabled = ancestorsEnabled,
                             surface = surface,
                             iconContent = iconContent,
