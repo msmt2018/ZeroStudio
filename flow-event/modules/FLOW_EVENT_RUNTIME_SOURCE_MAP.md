@@ -281,3 +281,8 @@ core/app/src/test/java/com/zerostudio/idea/flow/event/
 - R9: payload-free on-demand snapshots exist; observer, metrics, tracing, periodic sampling and Diagnostics integration remain unimplemented.
 - Exact-head verification: pending. Runs cancelled/pending are not successful build evidence.
 - Next production work must update this map and the module/parent plans in the same tranche; test-source planning remains gated.
+
+
+## 10. PR #644 production audit checkpoint — 2026-12-16
+
+Contracts module declaration-level KDoc coverage now spans all 18 aggregate domain event files; see `FLOW_EVENT_CONTRACTS_SOURCE_MAP.md` for the per-domain inventory. This does not imply runtime integration or Accepted status. Runtime source inventory and R8/R9 statuses remain as above: startup transaction wired to `IDEApplication` but not accepted; R9 on-demand payload-free snapshots only. Exact-head Actions currently report failures (Flow Event Core tests, Android adapter compile, Editor renderer compile, Editor core tests, APK Actions tests/build); validation evidence is not green. Test-source development remains blocked by the production source-map/plan gate.
