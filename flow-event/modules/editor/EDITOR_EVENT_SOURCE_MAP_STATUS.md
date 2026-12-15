@@ -2,7 +2,7 @@
 
 Baseline: 2026-12-15. Target package: com.zerostudio.idea.flow.event.editor. This is a target map, not a claim that files exist. No test source is listed.
 
-Legend: EXISTING = inspected repository source; INTEGRATION = owned by another module; TARGET = production file pending; DEFERRED = requires a real external owner. `IMPLEMENTED_SOURCE_UNVERIFIED` means the path is in the implementation ledger but source/compile/integration are not verified. `REVIEW_REQUIRED` means the path exists in Git Tree but overlaps an API, coordinate model or state owner and must not be treated as a canonical implementation until disposition is recorded.
+Legend: EXISTING = inspected repository source; INTEGRATION = owned by another module; TARGET = production file pending; DEFERRED = requires a real external owner. `IMPLEMENTED_SOURCE_UNVERIFIED` means the path is in the implementation ledger but source/compile/integration are not verified. `REMOVED_IN_PR644` means the path exists in Git Tree but overlaps an API, coordinate model or state owner and must not be treated as a canonical implementation until disposition is recorded.
 
 ## Existing external owners
 
@@ -329,17 +329,17 @@ Raw Sora ContentListener callbacks are not authoritative committed transaction r
 | Status | File | Disposition / canonical replacement |
 |---|---|---|
 | REMOVED_IN_PR644 | api/DocumentEventPublisher.kt | no production call sites; generic EditorEventPublisher/EditorChangePublisher retained |
-| REVIEW_REQUIRED | api/DocumentEventSubscriber.kt | no production call sites; generic EditorEventSubscriber/EditorChangeSubscriber retained |
-| REVIEW_REQUIRED | change/DocumentChangeBatch.kt | old standalone implementation only used by removed change/DocumentChangeProcessor; model/DocumentChangeBatch retained |
-| REVIEW_REQUIRED | change/DocumentChangeProcessor.kt | self-contained obsolete processor; processor/DocumentChangeProcessor retained by stream/recovery/journal |
-| REVIEW_REQUIRED | change/DocumentChangeSequencer.kt | no production call sites; identity/DocumentSequence remains the protocol identity |
-| REVIEW_REQUIRED | change/DocumentVersionValidator.kt | only referenced by removed legacy processor; processor continuity gate retained |
-| REVIEW_REQUIRED | journal/JournalModels.kt | redeclares JournalCursor, JournalEntry and JournalRetentionPolicy |
-| REVIEW_REQUIRED | model/DocumentTransaction.kt | no production call sites; editor-api EditTransaction plus CommittedTransactionInput remain authoritative |
-| REVIEW_REQUIRED | model/DocumentVersion.kt | duplicate value classes; identity package retained |
-| REVIEW_REQUIRED | model/TextEdit.kt | conflicting UTF-16 Int range model; editor-api UTF-8 byte offsets backed by Long retained |
-| REVIEW_REQUIRED | state/EditorInstanceState.kt | duplicate state DTO; EditorSession remains authoritative |
-| REVIEW_REQUIRED | state/EditorStateStore.kt | second StateFlow store conflicts with EditorSession; read-only projection retained |
+| REMOVED_IN_PR644 | api/DocumentEventSubscriber.kt | no production call sites; generic EditorEventSubscriber/EditorChangeSubscriber retained |
+| REMOVED_IN_PR644 | change/DocumentChangeBatch.kt | old standalone implementation only used by removed change/DocumentChangeProcessor; model/DocumentChangeBatch retained |
+| REMOVED_IN_PR644 | change/DocumentChangeProcessor.kt | self-contained obsolete processor; processor/DocumentChangeProcessor retained by stream/recovery/journal |
+| REMOVED_IN_PR644 | change/DocumentChangeSequencer.kt | no production call sites; identity/DocumentSequence remains the protocol identity |
+| REMOVED_IN_PR644 | change/DocumentVersionValidator.kt | only referenced by removed legacy processor; processor continuity gate retained |
+| REMOVED_IN_PR644 | journal/JournalModels.kt | redeclares JournalCursor, JournalEntry and JournalRetentionPolicy |
+| REMOVED_IN_PR644 | model/DocumentTransaction.kt | no production call sites; editor-api EditTransaction plus CommittedTransactionInput remain authoritative |
+| REMOVED_IN_PR644 | model/DocumentVersion.kt | duplicate value classes; identity package retained |
+| REMOVED_IN_PR644 | model/TextEdit.kt | conflicting UTF-16 Int range model; editor-api UTF-8 byte offsets backed by Long retained |
+| REMOVED_IN_PR644 | state/EditorInstanceState.kt | duplicate state DTO; EditorSession remains authoritative |
+| REMOVED_IN_PR644 | state/EditorStateStore.kt | second StateFlow store conflicts with EditorSession; read-only projection retained |
 
 ### Duplicate declarations in the historical target tree
 
@@ -349,7 +349,7 @@ The target-tree block above is a planning artifact and must not be used as the e
 
 - Document mutation, canonical UTF-8 byte offsets, EditTransaction, commit result, snapshot and EditorSession state remain owned by `:editor-core:editor-api`.
 - The Editor Flow module owns protocol identity, committed event representation, bounded ordered streams, continuity, resync coordination and journal contracts; it does not own a second document store or EditorSession state store.
-- Current stream/recovery/journal call sites consume `model/DocumentChangeBatch` and `processor/DocumentChangeProcessor`; the same-named `change/*` types are legacy candidates pending full reference migration.
+- Current stream/recovery/journal call sites consume `model/DocumentChangeBatch` and `processor/DocumentChangeProcessor`; the superseded same-named `change/*` implementations were removed in PR #644 after confirming no external production call sites.
 - The inventory proves path/blob presence only. It does not prove correctness, compilation, integration or test success.
 - No test source or test plan may be added before every production file has a canonical/legacy/external disposition and all production integration responsibilities are implemented.
 
