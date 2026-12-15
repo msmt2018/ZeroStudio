@@ -191,3 +191,8 @@ EXTEND existing owners, not a new umbrella module:
 - [Phase 5/7/8/9/10 场景驱动源码责任补充地图](./PHASE_5_7_8_9_10_SCENARIO_DRIVEN_SOURCE_RESPONSIBILITY_MAP.md)
 
 以上文件补充多项目/多窗口、生命周期恢复、异步竞争、输入与无障碍、失败/权限/partial、容量与安全等场景责任。它们不改变阶段状态；测试源码地图/源码开发仍须等生产开发计划和地图 Gate 完成。
+
+## 当前 HEAD 源码核对补充
+- [逐文件清单与Phase责任地图](./PHASE_5_7_8_9_10_CURRENT_HEAD_SOURCE_INVENTORY_AND_RESPONSIBILITY_MAP.md)
+
+本补充区分Tree已存在的Core/Compose/Legacy源文件、feature owner候选及条件新增导航host路径。Action Navigation surfaces不等于应用Screen host；Editor Provider存在不等于实际EditorSession接线验收。测试源码规划不在本地图。
