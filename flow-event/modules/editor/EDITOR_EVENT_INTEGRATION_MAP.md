@@ -70,3 +70,13 @@ Oversized edits, excessive descriptor counts and undo/redo are emitted as explic
 
 
 Full-replacement transitions are not ordinary empty edits. `DocumentChangeProcessor` now detects them before calling the projection applier, records the minimum required revision/sequence and pauses the consumer with `PROJECTION_REQUIRES_SNAPSHOT`. A version-matched snapshot and cursor rebase are mandatory before resuming.
+
+
+
+## Runtime producer owner — 2026-12-15 (PR #644)
+
+`EditorDocumentStreamRuntime` is the sole owner for producer lifetime operations. Callers provide the authoritative `EditorDocument`, optional `ProjectId`, owner `CoroutineScope`, and optional `EditorDocumentJournalFactory`. The Runtime allocates `StreamGeneration`, constructs `EditorDocumentCommittedTransactionSource`, seeds `DocumentChangeStream` from the source initial revision/sequence, creates `DocumentChangeDispatcher`, registers/replaces through `DocumentStreamRegistry`, and starts one `EditorDocumentFlowEventBinding`.
+
+Replacement always creates a new generation. Consumers must acquire a fresh snapshot before registering on the replacement stream. Closing stops and joins the producer before stream and Journal teardown. A DRAIN timeout is returned as false and followed by explicit IMMEDIATE closure so a stopped producer is not retained as an open registry entry.
+
+The Journal factory is dependency injection only. Returning null selects no Journal; `InMemoryDocumentChangeJournal` remains VOLATILE. Durable Journal storage, payload retention, consumer resync binding and concrete consumers remain incomplete. The four Runtime owner files are outside the 128-file Editor protocol module inventory.
