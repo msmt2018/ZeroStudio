@@ -71,7 +71,7 @@ fun ActionAdaptiveToolbar(
             val allocation = ActionToolbarLayoutPlanner.plan(
                 items = measures,
                 availableWidthPx = with(density) { maxWidth.roundToPx() },
-                overflowTriggerWidthPx = with(density) { overflowTriggerWidth.roundToPx() },
+                overflowTriggerWidthPx = with(density) { overflowTriggerWidth.roundToPx().coerceAtLeast(1) },
                 itemSpacingPx = with(density) { itemSpacing.roundToPx() },
             )
             val primarySnapshot = snapshot.filterForToolbar(
