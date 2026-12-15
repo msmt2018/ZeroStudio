@@ -1105,7 +1105,7 @@ Detailed Android source map: `modules/editor/EDITOR_ANDROID_INTEGRATION_SOURCE_M
 
 PR #640 (`feat/flow-event-editor-foundation`) merged at `b167544a4b1ad455c397de64dcc17a0f67358f3f`. Its 15-file Editor production tranche and associated build repairs are now mainline. The prior header stating that Editor has only 15 newly added files and that the module previously lacked `src/main` is retained as a historical snapshot, not a current tree inventory.
 
-Current audit base: main HEAD `d40762ae98356eecf7f81cf79d2f54a6780157fb`. Next production increment must reconcile the complete actual source tree against this plan and `EDITOR_EVENT_SOURCE_MAP_STATUS.md`, correct duplicate/stale target entries, and then close outstanding production responsibilities. No Editor tests are to be planned or authored until the source map and production plan are fully reconciled and implemented. CI status is not implied by merge.
+Current audit base: main HEAD `d40762ae98356eecf7f81cf79d2f54a6780157fb`. The exact PR #644 Editor subtree is now reconciled: 128 Git Tree blobs, 128 unique target-tree entries and 128 unique implementation-ledger rows, with zero path mismatches. The next production increment is Runtime stream registry create/replace/close orchestration, durable Journal/payload retention, snapshot/resync and concrete consumer integration. No Editor tests are to be planned or authored until these production responsibilities are implemented and reviewed. CI status is not implied by merge.
 
 
 ## 28. Mainline Git Tree reconciliation — 2026-12-15
