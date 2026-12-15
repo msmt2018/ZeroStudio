@@ -392,3 +392,26 @@ This does not imply a global reselect policy (such as pop-to-root), because that
 Nested submenu rows must expose whether their content is expanded, not only that the row can be activated. `ActionSubmenuItem` now receives the existing host-renderer-controlled `expanded` value and publishes `Expanded`/`Collapsed` through `stateDescription`; an actual disabled reason takes precedence. `ActionDropdownMenu` passes its keyed expansion state rather than introducing another mutable state owner.
 
 This is a semantics projection only. It does not claim cascading popup placement, RTL-aware arrow-key navigation, focus transfer into child entries, focus restoration after collapse, or unified Escape/Back dismissal. Those remain explicit follow-up work and must be implemented against the actual host/menu lifecycle rather than inferred inside the row.
+
+
+## 12. Phase 7 adaptive toolbar correctness slice — 2026-12-15
+
+### Defect classes addressed
+
+1. **Surface filtering after flattening:** previously a group could insert a separator based on raw children, then all its children could be removed by surface filtering. The resulting toolbar projection could retain an orphan separator or distort group boundaries.
+2. **Pixel arithmetic overflow:** Int subtraction/addition could wrap while calculating the primary budget or total allocated width for extreme measurements, even though each individual input was valid.
+3. **Sub-pixel overflow trigger:** a positive Dp trigger could round to zero pixels at low density or with a very small caller-supplied width, violating the planner's positive-width precondition.
+
+### Production changes
+
+- Filter visible actions against the requested `ActionSurface` during recursive flattening; construct group separators only when eligible descendants remain.
+- Keep inherited disabled-group state and stable source order during recursive projection.
+- Calculate aggregate widths, spacing, budgets and allocations with checked Long arithmetic; validate the Int-pixel result boundary explicitly rather than allowing wraparound.
+- Clamp a positive overflow-trigger measurement to at least one pixel after density conversion.
+
+### Explicitly unchanged boundaries
+
+- The host remains responsible for supplying accurate complete rendered footprints and semantic action priorities.
+- Mandatory primary actions are not silently discarded; an undersized primary region remains scrollable.
+- No new state owner, Action dispatcher, navigation policy or compatibility layer is introduced.
+- No test source was added or modified under the current source-map/plan-before-test gate. Exact-head CI is still required before build or renderer verification can be claimed.
