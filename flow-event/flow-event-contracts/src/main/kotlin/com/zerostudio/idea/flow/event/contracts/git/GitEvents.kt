@@ -18,11 +18,21 @@ public object GitTopics {
 
 public enum class RepositoryTransition { OPENED, CLOSED, DISCOVERED }
 
+/**
+ * RepositoryLifecycleChanged is a Git-domain contract describing an authoritative cross-module fact.
+ * The owning Git producer emits it after the corresponding state transition; consumers
+ * use its stable identifiers/revisions for coordination. repository, branch, operation and stash facts; remote URLs, credentials, commit bodies and command output are excluded.
+ */
 public data class RepositoryLifecycleChanged(
   public val repositoryId: RepositoryId,
   public val transition: RepositoryTransition,
 ) : GitEvent
 
+/**
+ * BranchChanged is a Git-domain contract describing an authoritative cross-module fact.
+ * The owning Git producer emits it after the corresponding state transition; consumers
+ * use its stable identifiers/revisions for coordination. repository, branch, operation and stash facts; remote URLs, credentials, commit bodies and command output are excluded.
+ */
 public data class BranchChanged(
   public val repositoryId: RepositoryId,
   public val branchId: String,
@@ -37,6 +47,11 @@ public data class BranchChanged(
 public enum class GitOperationKind { COMMIT, FETCH, PULL, PUSH, MERGE, REBASE, STASH }
 public enum class GitOperationStatus { STARTED, PROGRESS, COMPLETED, FAILED, CANCELLED, CONFLICT }
 
+/**
+ * GitOperationChanged is a Git-domain contract describing an authoritative cross-module fact.
+ * The owning Git producer emits it after the corresponding state transition; consumers
+ * use its stable identifiers/revisions for coordination. repository, branch, operation and stash facts; remote URLs, credentials, commit bodies and command output are excluded.
+ */
 public data class GitOperationChanged(
   public val repositoryId: RepositoryId,
   public val operationId: OperationId,
@@ -61,6 +76,11 @@ public data class GitOperationChanged(
 
 public enum class StashTransition { CREATED, APPLIED, DROPPED }
 
+/**
+ * StashChanged is a Git-domain contract describing an authoritative cross-module fact.
+ * The owning Git producer emits it after the corresponding state transition; consumers
+ * use its stable identifiers/revisions for coordination. repository, branch, operation and stash facts; remote URLs, credentials, commit bodies and command output are excluded.
+ */
 public data class StashChanged(
   public val repositoryId: RepositoryId,
   public val stashId: String,
