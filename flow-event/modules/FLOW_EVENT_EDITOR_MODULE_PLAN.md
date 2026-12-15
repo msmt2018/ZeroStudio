@@ -1239,3 +1239,9 @@ The resync coordinator now explicitly returns the materialized result after its 
 The post-cleanup PR-head inventory is now **129** Kotlin production files. The 129th file is `identity/DocumentConsumerId.kt`, added because `SubscriptionId` does not exist in the shared Contracts identifiers and a document-stream consumer identity belongs to the Editor protocol. The exact Editor subtree SHA is `bbac90587e458ec63083d8be8715e3eae9c7f306` (`truncated=false`). The implementation ledger and source map now include the new file.
 
 The four Runtime owner files under `:editor-core:editor-runtime` complete the first Runtime producer lifecycle tranche: open, strictly newer generation replacement, close and closeAll. They do not complete durable Journal storage/payload retention, consumer snapshot resync, concrete renderer/parser/LSP/search/save/file-provider hookups or legacy EventHub migration. All Editor production sources remain unverified until exact-head CI; no Editor test source or test plan was added.
+
+
+
+## 33. Multi-document Runtime teardown hardening — 2026-12-15
+
+`EditorDocumentStreamRuntime.closeAll` now performs deterministic DocumentId-ordered cleanup under `NonCancellable`. Per-document failures are reported and do not abort later teardown. Individual close preserves the original failure, attempts IMMEDIATE stream closure after DRAIN/close failure, closes the Journal, and removes the session in a guaranteed cleanup path. Exact-head compile remains pending; no Editor test source or test plan was added.
