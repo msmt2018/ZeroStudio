@@ -1,6 +1,8 @@
 package com.zerostudio.idea.actions.compose.components
 
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -18,6 +20,9 @@ import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
+import com.zerostudio.idea.actions.compose.haptics.ActionHapticType
+import com.zerostudio.idea.actions.compose.haptics.LocalActionHapticFeedback
 import androidx.compose.ui.unit.dp
 
 enum class ActionDialogPickerMode { SINGLE, MULTIPLE }
@@ -72,6 +77,25 @@ fun ActionDialogPicker(
                 it.supportingText?.contains(query, ignoreCase = true) == true
         }
     }
+    val haptics = LocalActionHapticFeedback.current
+    val dispatchSelection: (ActionDialogPickerOption, Boolean) -> Unit = { option, checked ->
+        val nextSelection = when (mode) {
+            ActionDialogPickerMode.SINGLE -> if (checked) setOf(option.id) else selectedIds - option.id
+            ActionDialogPickerMode.MULTIPLE -> if (checked) selectedIds + option.id else selectedIds - option.id
+        }
+        if (nextSelection != selectedIds) {
+            val haptic = when (mode) {
+                ActionDialogPickerMode.SINGLE -> ActionHapticType.SEGMENT_TICK
+                ActionDialogPickerMode.MULTIPLE -> if (checked) {
+                    ActionHapticType.TOGGLE_ON
+                } else {
+                    ActionHapticType.TOGGLE_OFF
+                }
+            }
+            haptics?.perform(haptic)
+            onSelectionChange(nextSelection)
+        }
+    }
     AlertDialog(
         modifier = modifier,
         onDismissRequest = onDismissRequest,
@@ -83,31 +107,39 @@ fun ActionDialogPicker(
                     value = query, onValueChange = onQueryChange, singleLine = true,
                     modifier = Modifier.fillMaxWidth(), placeholder = { Text("Search") },
                 )
-                LazyColumn(Modifier.fillMaxWidth().heightIn(max = 360.dp)) {
+                LazyColumn(
+                    Modifier.fillMaxWidth()
+                        .heightIn(max = 360.dp)
+                        .then(if (mode == ActionDialogPickerMode.SINGLE) Modifier.selectableGroup() else Modifier),
+                ) {
                     if (visibleOptions.isEmpty()) {
                         item(key = "empty") { Text(emptyLabel, Modifier.padding(16.dp)) }
                     } else items(visibleOptions, key = { it.id }) { option ->
+                        val selected = option.id in selectedIds
+                        val canSelect = option.enabled && (selected || selectedIds.size < maximumSelection)
+                        val selectionModifier = when (mode) {
+                            ActionDialogPickerMode.SINGLE -> Modifier.selectable(
+                                selected = selected,
+                                enabled = canSelect,
+                                role = Role.RadioButton,
+                            ) { checked -> dispatchSelection(option, checked) }
+                            ActionDialogPickerMode.MULTIPLE -> Modifier.toggleable(
+                                value = selected,
+                                enabled = canSelect,
+                                role = Role.Checkbox,
+                            ) { checked -> dispatchSelection(option, checked) }
+                        }
                         ListItem(
                             headlineContent = { Text(option.title) },
                             supportingContent = option.supportingText?.let { text -> ({ Text(text) }) },
                             leadingContent = {
                                 if (mode == ActionDialogPickerMode.SINGLE) {
-                                    RadioButton(option.id in selectedIds, onClick = null, enabled = option.enabled)
+                                    RadioButton(selected, onClick = null, enabled = canSelect)
                                 } else {
-                                    Checkbox(option.id in selectedIds, onCheckedChange = null, enabled = option.enabled)
+                                    Checkbox(selected, onCheckedChange = null, enabled = canSelect)
                                 }
                             },
-                            modifier = Modifier.fillMaxWidth().clickable(
-                                enabled = option.enabled && (option.id in selectedIds || selectedIds.size < maximumSelection),
-                            ) {
-                                val next = when (mode) {
-                                    ActionDialogPickerMode.SINGLE -> setOf(option.id)
-                                    ActionDialogPickerMode.MULTIPLE -> if (option.id in selectedIds) {
-                                        selectedIds - option.id
-                                    } else selectedIds + option.id
-                                }
-                                onSelectionChange(next)
-                            },
+                            modifier = Modifier.fillMaxWidth().then(selectionModifier),
                         )
                     }
                 }
