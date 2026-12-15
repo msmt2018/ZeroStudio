@@ -1205,3 +1205,8 @@ A follow-up readback caught that the first DOTS fallback edit had not been appli
 The searchable controlled Dialog Picker now represents single-choice rows as radio selections and multiple-choice rows as checkbox toggles, rather than generic clickable rows. It retains stable option IDs, supports keyboard selection, keeps selected options removable at the maximum-selection boundary, and suppresses repeated single-selection callbacks. Semantic haptics occur only on actual state transitions. The destructive confirmation dialog now uses the shared reduced-motion-aware progress renderer and emits Confirm for a valid user confirmation intent; operation completion remains a separate host-owned result event.
 
 This production increment does not close Phase 7. Host-owned picker state, dialog lifecycle, asynchronous task state and terminal result feedback remain explicit boundaries. No test source was added or modified.
+
+
+## 2026-12-15 — Phase 7 segmented selection and command palette
+
+Segmented selection feedback now follows the published checked ActionId transition rather than the click callback, so failed/rejected dispatches do not produce a false selection haptic. Repeated activation of the selected segment is a no-op. Command palette input is bounded to 512 characters, and IME Search dispatches the keyboard-selected interactable result rather than the first result. The renderer remains snapshot-driven and does not optimistically mutate selection. This increment does not complete Phase 7; test source remains frozen.
