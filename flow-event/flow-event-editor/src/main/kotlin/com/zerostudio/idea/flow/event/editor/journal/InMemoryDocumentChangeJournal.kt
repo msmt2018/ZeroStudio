@@ -6,6 +6,7 @@ import com.zerostudio.idea.flow.event.editor.identity.DocumentSequence
 import com.zerostudio.idea.flow.event.editor.identity.StreamGeneration
 import com.zerostudio.idea.flow.event.editor.model.DocumentChange
 import com.zerostudio.idea.flow.event.editor.model.DocumentChangeBatch
+import kotlinx.coroutines.CancellationException
 import com.zerostudio.idea.flow.event.editor.model.TransactionPayloadBudget
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -23,10 +24,13 @@ public class InMemoryDocumentChangeJournal(
   initialRevision: DocumentRevision,
   initialSequence: DocumentSequence,
   public val retentionPolicy: JournalRetentionPolicy = JournalRetentionPolicy(),
+  private val payloadRetentionStore: ChangePayloadRetentionStore? = null,
 ) : DocumentChangeJournal {
   override val durability: JournalDurability = JournalDurability.VOLATILE
   private val mutex = Mutex()
   private val entries = ArrayDeque<JournalEntry>()
+  private val payloadLeaseLock = Any()
+  private val payloadLeasesByCursor = HashMap<JournalCursor, List<ChangePayloadRetentionLease>>()
   private val initialRevision: DocumentRevision = initialRevision
   private val initialSequence: DocumentSequence = initialSequence
   private var nextCursor = JournalCursor.Initial.next()
@@ -60,6 +64,7 @@ public class InMemoryDocumentChangeJournal(
     var sequence = latestSequence
     var batchBytes = 0L
     val pending = ArrayList<JournalEntry>(batch.changes.size)
+    val pendingPayloadLeases = LinkedHashMap<JournalCursor, List<ChangePayloadRetentionLease>>()
 
     for (change in batch.changes) {
       if (cursor.value == Long.MAX_VALUE) {
@@ -77,6 +82,35 @@ public class InMemoryDocumentChangeJournal(
         return@withLock JournalAppendResult.Rejected(JournalAppendRejection.ENTRY_EXCEEDS_BYTE_BUDGET)
       }
       batchBytes = Math.addExact(batchBytes, estimated)
+      val leases = ArrayList<ChangePayloadRetentionLease>()
+      try {
+        for (reference in change.journalPayloadReferences()) {
+          val lease = payloadRetentionStore?.retain(reference)
+          if (payloadRetentionStore != null && lease == null) {
+            closeLeases(leases)
+            closePendingLeases(pendingPayloadLeases)
+            return@withLock JournalAppendResult.Rejected(JournalAppendRejection.PAYLOAD_UNAVAILABLE)
+          }
+          if (lease != null) {
+            if (lease.reference != reference) {
+              closeLeases(lease)
+              closeLeases(leases)
+              closePendingLeases(pendingPayloadLeases)
+              return@withLock JournalAppendResult.Rejected(JournalAppendRejection.JOURNAL_STORAGE_FAILURE)
+            }
+            leases += lease
+          }
+        }
+      } catch (cancelled: CancellationException) {
+        closeLeases(leases)
+        closePendingLeases(pendingPayloadLeases)
+        throw cancelled
+      } catch (failure: Exception) {
+        closeLeases(leases)
+        closePendingLeases(pendingPayloadLeases)
+        return@withLock JournalAppendResult.Rejected(JournalAppendRejection.JOURNAL_STORAGE_FAILURE)
+      }
+      if (leases.isNotEmpty()) pendingPayloadLeases[cursor] = leases
       pending += JournalEntry(cursor, change, estimated, JournalIntegrity.compute(change))
       revision = change.afterRevision
       sequence = change.sequence
@@ -84,11 +118,23 @@ public class InMemoryDocumentChangeJournal(
     }
 
     if (pending.size > retentionPolicy.maxEntries || batchBytes > retentionPolicy.maxBytes) {
+      closePendingLeases(pendingPayloadLeases)
       return@withLock JournalAppendResult.Rejected(JournalAppendRejection.BATCH_EXCEEDS_RETENTION_LIMIT)
     }
 
-    if (closed) return@withLock JournalAppendResult.Rejected(JournalAppendRejection.JOURNAL_CLOSED)
-    val firstCursor = pending.first().cursor
+    val accepted = synchronized(payloadLeaseLock) {
+      if (closed) false
+      else {
+        pendingPayloadLeases.forEach { (entryCursor, leases) ->
+          payloadLeasesByCursor[entryCursor] = leases
+        }
+        true
+      }
+    }
+    if (!accepted) {
+      closePendingLeases(pendingPayloadLeases)
+      return@withLock JournalAppendResult.Rejected(JournalAppendRejection.JOURNAL_CLOSED)
+    }    val firstCursor = pending.first().cursor
     val lastCursor = pending.last().cursor
     pending.forEach {
       entries.addLast(it)
@@ -183,13 +229,19 @@ public class InMemoryDocumentChangeJournal(
   override suspend fun retentionFloor(): JournalCursor = mutex.withLock { removedThrough }
 
   override fun close() {
-    closed = true
+    val leases = synchronized(payloadLeaseLock) {
+      if (closed) return
+      closed = true
+      payloadLeasesByCursor.values.flatten().also { payloadLeasesByCursor.clear() }
+    }
+    closeLeases(leases)
   }
 
   private fun trimRetention() {
     while (entries.size > retentionPolicy.maxEntries || retainedBytes > retentionPolicy.maxBytes) {
       val removed = entries.removeFirst()
       retainedBytes -= removed.estimatedByteSize
+      releasePayloadLeases(removed.cursor)
       removedThrough = removed.cursor
       removedThroughRevision = removed.change.afterRevision
       removedThroughSequence = removed.change.sequence
@@ -197,8 +249,24 @@ public class InMemoryDocumentChangeJournal(
     if (checkpoint?.cursor?.let { it < removedThrough } == true) checkpoint = null
   }
 
-  private fun estimateBytes(change: DocumentChange): Long {
-    val inlineBytes = TransactionPayloadBudget.inlineBytes(change.edits)
+  private fun releasePayloadLeases(cursor: JournalCursor) {
+    val leases = synchronized(payloadLeaseLock) { payloadLeasesByCursor.remove(cursor).orEmpty() }
+    closeLeases(leases)
+  }
+
+  private fun closePendingLeases(pending: Map<JournalCursor, List<ChangePayloadRetentionLease>>) {
+    closeLeases(pending.values.flatten())
+  }
+
+  private fun closeLeases(leases: Iterable<ChangePayloadRetentionLease>) {
+    leases.forEach { lease -> runCatching { lease.close() } }
+  }
+
+  private fun closeLeases(lease: ChangePayloadRetentionLease) {
+    runCatching { lease.close() }
+  }
+
+  private fun estimateBytes(change: DocumentChange): Long {    val inlineBytes = TransactionPayloadBudget.inlineBytes(change.edits)
     val editMetadata = Math.multiplyExact(change.edits.size.toLong(), 48L)
     val rangeMetadata = Math.multiplyExact(change.changedRangesAfterCommit.size.toLong(), 16L)
     val editReferenceCount = change.edits.count { it.payloadReference != null }
