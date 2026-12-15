@@ -2,7 +2,7 @@
 
 Baseline: 2026-12-15. Target package: com.zerostudio.idea.flow.event.editor. This is a target map, not a claim that files exist. No test source is listed.
 
-Legend: EXISTING = inspected repository source; INTEGRATION = owned by another module; TARGET = production file pending; DEFERRED = requires a real external owner.
+Legend: EXISTING = inspected repository source; INTEGRATION = owned by another module; TARGET = production file pending; DEFERRED = requires a real external owner. `IMPLEMENTED_SOURCE_UNVERIFIED` means the path is in the implementation ledger but source/compile/integration are not verified. `REVIEW_REQUIRED` means the path exists in Git Tree but overlaps an API, coordinate model or state owner and must not be treated as a canonical implementation until disposition is recorded.
 
 ## Existing external owners
 
@@ -304,7 +304,7 @@ Document lifecycle and state projection: low-frequency document lifecycle facts 
 
 ## Android integration boundary update — 2026-12-15
 
-Android lifecycle and callback adapters are separately inventoried in `EDITOR_ANDROID_INTEGRATION_SOURCE_MAP.md`; they are not counted in the 128-file Kotlin/JVM Editor protocol source ledger. The Android module now exposes `:flow-event:flow-event-editor` and includes bounded committed-callback ingestion, lifecycle-owned transaction ingestion and lifecycle-gated EditorSession projection adapters.
+Android lifecycle and callback adapters are separately inventoried in `EDITOR_ANDROID_INTEGRATION_SOURCE_MAP.md`; they are not counted in the 128-entry Kotlin/JVM Editor implementation ledger (the full Git Tree contains 140 Kotlin blobs; see the exact inventory document). The Android module now exposes `:flow-event:flow-event-editor` and includes bounded committed-callback ingestion, lifecycle-owned transaction ingestion and lifecycle-gated EditorSession projection adapters.
 
 Raw Sora ContentListener callbacks are not authoritative committed transaction records: they do not supply protocol transaction/revision/sequence/generation identity. Concrete editor-api transaction owner wiring remains not implemented. Android adapter sources are committed but unverified; no Editor tests or test planning were added.
 
@@ -316,3 +316,41 @@ Raw Sora ContentListener callbacks are not authoritative committed transaction r
 - This document's TARGET inventory is not yet a verified current file inventory. Before subsequent implementation, compare each target against the Git tree, mark `PRESENT_UNVERIFIED`, `VERIFIED`, `MISSING`, `DUPLICATE`, or `OWNER_EXTERNAL`, and correct repeated names (including `DocumentMetadataRevision`) and mismatched ownership.
 - Production integration gaps remain distinct from protocol model presence: authoritative editor-api commit source, EditorSession/EditorInstance owner lifecycle, Sora bridge, DocumentProvider/FileWatcher external-change coordination, durable Journal storage, and real renderer/LSP consumer hookup require evidence of implementation.
 - Test source remains gated behind completion and review of the production map and plan. Merge status alone is not a test or build pass.
+
+
+## Exact mainline Git Tree reconciliation — 2026-12-15
+
+- Main/base SHA: `d40762ae98356eecf7f81cf79d2f54a6780157fb`.
+- Editor Kotlin subtree SHA: `051479ed5a98e23a811332370ab1d11595ed7c70`.
+- Git Trees API: `truncated=false`; actual Kotlin source blobs: **140**.
+- Existing `IMPLEMENTED_SOURCE_UNVERIFIED` ledger rows: **128**. All 128 ledger paths are present in the exact tree.
+- Actual tree paths not represented in that ledger: **12**. They are listed below and are not counted as accepted canonical implementations until reviewed.
+
+### Additional present paths requiring disposition
+
+| Status | File | Source-level concern / required review |
+|---|---|---|
+| REVIEW_REQUIRED | api/DocumentEventPublisher.kt | overlaps generic EditorEventPublisher/EditorChangePublisher surfaces |
+| REVIEW_REQUIRED | api/DocumentEventSubscriber.kt | overlaps generic EditorEventSubscriber/EditorChangeSubscriber surfaces |
+| REVIEW_REQUIRED | change/DocumentChangeBatch.kt | same class name as model/DocumentChangeBatch; old unbounded/contiguous model |
+| REVIEW_REQUIRED | change/DocumentChangeProcessor.kt | same class name as processor/DocumentChangeProcessor; legacy cursor processor |
+| REVIEW_REQUIRED | change/DocumentChangeSequencer.kt | verify producer ownership and whether a separate allocator is required |
+| REVIEW_REQUIRED | change/DocumentVersionValidator.kt | overlaps continuity/revision validation in processor package |
+| REVIEW_REQUIRED | journal/JournalModels.kt | redeclares JournalCursor, JournalEntry and JournalRetentionPolicy |
+| REVIEW_REQUIRED | model/DocumentTransaction.kt | overlaps editor-api EditTransaction and committed transaction boundary |
+| REVIEW_REQUIRED | model/DocumentVersion.kt | redeclares identity/DocumentRevision and DocumentSequence |
+| REVIEW_REQUIRED | model/TextEdit.kt | uses UTF-16 Int ranges; editor-api canonical document offsets are UTF-8 byte offsets backed by Long |
+| REVIEW_REQUIRED | state/EditorInstanceState.kt | duplicate view-state ownership versus editor-api EditorSession |
+| REVIEW_REQUIRED | state/EditorStateStore.kt | second StateFlow store conflicts with EditorSession authoritative state ownership |
+
+### Duplicate declarations in the historical target tree
+
+The target-tree block above is a historical planning artifact and must not be used as the exact source inventory. It contains repeated names (including DocumentMetadataRevision, UndoRedoCommitBridge and DocumentSaveEventBridge) and names that are not present in the module tree (EditorInstanceScope, EditorInstanceRegistry, DocumentScopeRegistry and EditorSubscriptionOwner). The 140-blob inventory is authoritative for module paths; runtime-owned scope registries remain integration responsibilities unless a concrete implementation is added to the correct owner module.
+
+### Canonical ownership and migration gate
+
+- Document mutation, canonical UTF-8 byte offsets, EditTransaction, commit result, snapshot and EditorSession state remain owned by `:editor-core:editor-api`.
+- The Editor Flow module owns protocol identity, committed event representation, bounded ordered streams, continuity, resync coordination and journal contracts; it does not own a second document store or EditorSession state store.
+- Current stream/recovery/journal call sites consume `model/DocumentChangeBatch` and `processor/DocumentChangeProcessor`; the same-named `change/*` types are legacy candidates pending full reference migration.
+- The inventory proves path/blob presence only. It does not prove correctness, compilation, integration or test success.
+- No test source or test plan may be added before every production file has a canonical/legacy/external disposition and all production integration responsibilities are implemented.
