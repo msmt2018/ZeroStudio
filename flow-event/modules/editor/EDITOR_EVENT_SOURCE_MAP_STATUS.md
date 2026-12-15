@@ -26,7 +26,7 @@ flow-event-editor/src/main/kotlin/com/zerostudio/idea/flow/event/editor/
 │        EditorLanguageTopics.kt, EditorIntelligenceTopics.kt, EditorStructureTopics.kt,
 │        EditorSearchTopics.kt, EditorHistoryTopics.kt, EditorPersistenceTopics.kt,
 │        EditorFormattingTopics.kt, EditorFileTopics.kt
-├── identity/ DocumentRevision.kt, DocumentSequence.kt, StreamGeneration.kt,
+├── identity/ DocumentConsumerId.kt, DocumentRevision.kt, DocumentSequence.kt, StreamGeneration.kt,
 │             DocumentMetadataRevision.kt, EditorViewRevision.kt, LanguageConfigRevision.kt,
 │             TransactionId.kt, EditorProtocolIdentityMapper.kt
 ├── model/ DocumentChange.kt, DocumentChangeBatch.kt, EditorPayloadLimits.kt,
@@ -80,6 +80,7 @@ flow-event-editor/src/main/kotlin/com/zerostudio/idea/flow/event/editor/
 
 | Status | File | Responsibility |
 |---|---|---|
+| IMPLEMENTED_SOURCE_UNVERIFIED | identity/DocumentConsumerId.kt | stable identity for one active document-stream consumer registration |
 | IMPLEMENTED_SOURCE_UNVERIFIED | identity/DocumentRevision.kt | monotonic committed content revision |
 | IMPLEMENTED_SOURCE_UNVERIFIED | identity/DocumentSequence.kt | per-document stream sequence |
 | IMPLEMENTED_SOURCE_UNVERIFIED | identity/StreamGeneration.kt | producer lifetime generation |
@@ -211,7 +212,7 @@ flow-event-editor/src/main/kotlin/com/zerostudio/idea/flow/event/editor/
 
 
 
-Implemented production sources (128 files). Every row marked IMPLEMENTED_SOURCE_UNVERIFIED is committed, but has not been compile-verified. Remaining files in the target tree are TARGET. External owners remain EXISTING/INTEGRATION/DEFERRED. A target becomes implemented only when the exact production file is committed and its API has a defined producer/consumer. Interfaces without real callers are not complete. No placeholder/no-op/demo source is accepted. Tests remain outside this map until the production source-map closure gate.
+Implemented production sources (129 files). Every row marked IMPLEMENTED_SOURCE_UNVERIFIED is committed, but has not been compile-verified. Remaining files in the target tree are TARGET. External owners remain EXISTING/INTEGRATION/DEFERRED. A target becomes implemented only when the exact production file is committed and its API has a defined producer/consumer. Interfaces without real callers are not complete. No placeholder/no-op/demo source is accepted. Tests remain outside this map until the production source-map closure gate.
 
 
 Batch-bound refinement: DocumentChangeBatch now enforces aggregate limits of 256 committed transactions, 16,384 edit descriptors, 16,384 changed ranges and 256 KiB inline UTF-8 payload. Per-transaction limits remain independently enforced. These are explicit admission ceilings, not measured optimal capacities; production tuning remains a later benchmark decision.
@@ -302,7 +303,7 @@ Document lifecycle and state projection: low-frequency document lifecycle facts 
 
 ## Android integration boundary update — 2026-12-15
 
-Android lifecycle and callback adapters are separately inventoried in `EDITOR_ANDROID_INTEGRATION_SOURCE_MAP.md`; they are not counted in the 128-entry Kotlin/JVM Editor implementation ledger (the full Git Tree contains 140 Kotlin blobs; see the exact inventory document). The Android module now exposes `:flow-event:flow-event-editor` and includes bounded committed-callback ingestion, lifecycle-owned transaction ingestion and lifecycle-gated EditorSession projection adapters.
+Android lifecycle and callback adapters are separately inventoried in `EDITOR_ANDROID_INTEGRATION_SOURCE_MAP.md`; they are not counted in the 129-entry Kotlin/JVM Editor implementation ledger (the full Git Tree contains 140 Kotlin blobs; see the exact inventory document). The Android module now exposes `:flow-event:flow-event-editor` and includes bounded committed-callback ingestion, lifecycle-owned transaction ingestion and lifecycle-gated EditorSession projection adapters.
 
 Raw Sora ContentListener callbacks are not authoritative committed transaction records: they do not supply protocol transaction/revision/sequence/generation identity. Concrete editor-api transaction owner wiring remains not implemented. Android adapter sources are committed but unverified; no Editor tests or test planning were added.
 
@@ -356,7 +357,7 @@ The target-tree block above is a planning artifact and must not be used as the e
 
 ### PR #644 exact-head source map status
 
-The PR branch removed the twelve superseded files listed above. The current source tree is **128 Kotlin production files**, matching the 128 `IMPLEMENTED_SOURCE_UNVERIFIED` ledger entries. The original 140-file mainline inventory remains as historical baseline evidence; do not count the 12 removed files as current PR-head sources. No Editor test files exist or were added.
+The PR branch removed the twelve superseded files listed above. The 2026-12-15 post-cleanup checkpoint had 128 Kotlin production files. The current PR head adds `identity/DocumentConsumerId.kt`; the exact current tree therefore contains **129 Kotlin production files**, matching the 129 `IMPLEMENTED_SOURCE_UNVERIFIED` ledger entries. The original 140-file mainline inventory remains as historical baseline evidence; do not count the 12 removed files as current PR-head sources. No Editor test files exist or were added.
 
 
 
@@ -398,7 +399,7 @@ The allocator avoids a per-document map that would grow for every document ever 
 
 ## Runtime-owned external source map — 2026-12-15 (PR #644)
 
-The following production files are owned by `:editor-core:editor-runtime`, outside the 128-file `:flow-event:flow-event-editor` Kotlin inventory by design:
+The following production files are owned by `:editor-core:editor-runtime`, outside the 129-file `:flow-event:flow-event-editor` Kotlin inventory by design:
 
 | Status | Path | Responsibility |
 |---|---|---|
@@ -418,3 +419,14 @@ These Runtime integration files do not change the Editor module Git Tree count. 
 | IMPLEMENTED_SOURCE_UNVERIFIED | `identity/DocumentConsumerId.kt` | Stable identity for an active document-stream consumer registration. |
 
 Updated `stream/DocumentChangeStream.kt` and `stream/DocumentConsumerRegistration.kt` to use `DocumentConsumerId`; the nonexistent shared Contracts `SubscriptionId` dependency was removed. `recovery/DocumentResyncCoordinator.kt` now has an explicit result return after bounded timeout/recovery handling. Compilation is not yet verified.
+
+
+## Exact PR #644 inventory refresh — 2026-12-15
+
+- Current Editor subtree SHA: `bbac90587e458ec63083d8be8715e3eae9c7f306`.
+- Git Trees API: `truncated=false`.
+- Current Kotlin production files: **129**.
+- Current implementation ledger: **129** rows, including `identity/DocumentConsumerId.kt`.
+- Main baseline remains 140 Kotlin blobs; the 12 superseded paths remain removed. The additional 129th file is a new PR-head-only Editor consumer identity.
+
+All 129 files remain `IMPLEMENTED_SOURCE_UNVERIFIED`; this count is path reconciliation only, not compilation or integration evidence.
