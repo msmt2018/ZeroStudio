@@ -1376,3 +1376,10 @@ Both invalid UI-focus imports have been removed. The `Modifier.focusGroup()` cal
 Production path: `core/actions/compose/src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionButton.kt`.
 
 The FilledTonal and icon-only renderers now share a presentation-kind-aware semantics mapping. Only checkbox/radio/switch presentation kinds expose toggle roles and checked state; ordinary actions expose Button role. Busy progress and published disabled-reason semantics are resolved consistently, and the IconButton target remains at least 48dp. This is renderer accessibility work only; it does not represent Phase 7 acceptance or change Core/Host execution ownership.
+
+
+## 2026-12-15 — Reduced-motion propagation into pressed-state feedback
+
+The exact source audit found that `ActionTheme` exposed a host/system reduced-motion policy but `Modifier.actionPressedScale` still animated the pressed scale unconditionally. The interaction modifier now reads the resolved theme policy: reduced motion keeps the scale at its resting value and resolves the transition duration to zero; normal motion retains the existing 0.98 pressed scale and 100/150 ms press/release timing. This affects the shared modifier used by Action button surfaces without changing click handling, Material indication, hit-test geometry or Action state ownership.
+
+This closes one shared custom-motion consumer gap. It does not claim that every Material3 internal animation can be overridden by the host policy; those surfaces remain part of the component-by-component audit. No test source was added under the source-map-first gate.
