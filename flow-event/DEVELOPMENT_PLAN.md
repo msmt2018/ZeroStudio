@@ -1239,3 +1239,10 @@ The editor-runtime consumer lifecycle now has a production orchestration layer o
 The caller must supply a real atomic `DocumentChangeApplier` and projection-specific `DocumentSnapshotInstaller`. This tranche closes the generic runtime orchestration gap but does not fabricate renderer/parser/search projection implementations. Durable Journal storage and payload retention, concrete renderer/LSP/search/save/file-provider consumers, and legacy EventBus call-site migration remain open. The Editor protocol tree count remains 129 because these five integration sources are owned by `:editor-core:editor-runtime`, not `:flow-event:flow-event-editor`.
 
 No Editor test source or test plan was added. Exact-head compile and integration are unverified; no build or recovery-success claim is made.
+
+
+## Editor consumer registration race closure — 2026-12-15 (PR #644)
+
+The consumer runtime tranche was followed by a stream-level handoff correction. A consumer is now reserved under the document stream lock before the collector's Flow subscription begins. Pending registrations are counted separately from attached collectors. If a document commit arrives before attachment, the stream advances its committed head, marks snapshot recovery as required and refuses to claim the delta was delivered. Attachment may proceed with the reserved stale cursor only under that explicit gap state; the consumer recovery owner must replay or install a current snapshot and rebase before resuming. Pending registrations are released when a collector is cancelled before start, and DRAIN waits for pending plus attached consumers.
+
+This closes a producer/collector startup race in the no-replay SharedFlow design. It updates existing production files and does not add Editor test sources. Exact-head compile and runtime verification remain pending.
