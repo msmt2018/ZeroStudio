@@ -90,3 +90,17 @@ The exact PR #644 workflow run **49445241008** (head `97792ceb9fc6e23f63b9d24907
 - [ ] Wire `DocumentResyncCoordinator` into live consumer handles and verify buffered-delta filtering after cursor rebase.
 
 The provider closes only its immutable snapshot lease. It does not close `EditorDocument`; a snapshot acquired before provider retirement remains valid until that lease is closed. No Editor test source or test plan was added.
+
+
+## E4 — Runtime consumer recovery orchestration increment (2026-12-15)
+
+- [x] Add Runtime-owned consumer attach/session/close lifecycle outside the Kotlin/JVM protocol module.
+- [x] Reject consumer attachment unless its initial snapshot cursor exactly matches the active stream head.
+- [x] Attempt bounded Journal replay before snapshot recovery.
+- [x] Gate snapshot installation against the live stream head; reject stale acquisitions and retry within explicit limits.
+- [x] Rebase the active stream registration before resuming the collector.
+- [ ] Implement concrete atomic appliers/installers for renderer, parser/LSP, search/index and other real projections.
+- [ ] Implement durable Journal storage and external payload retention.
+- [ ] Verify the new Runtime sources on exact PR HEAD without adding Editor test sources.
+
+Status: source committed, exact-head compilation and integration unverified. E9 remains closed and E10 test-source planning/implementation remains prohibited.
