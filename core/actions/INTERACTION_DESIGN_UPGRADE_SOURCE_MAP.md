@@ -306,3 +306,8 @@ Production paths:
 The list item previously rendered independent Material3 Circular/Linear indicators, and the chip rendered its own Circular indicator. Those paths bypassed the shared Action reduced-motion behavior. They now delegate their loading and determinate progress visuals to `ActionProgressIndicator`, preserving compact circular dimensions, determinate values, existing list trailing-content precedence, and the list's supporting progress text. Indeterminate states therefore inherit the shared static track-only reduced-motion representation; no fabricated percentage, completion state, or progress haptic is introduced. The Task Progress Panel and Action Progress Item already consumed the shared renderer and require no duplicate implementation.
 
 This is renderer consistency work, not Phase 7 acceptance. Material3-native interactions outside the shared progress renderer still require their own reduced-motion and accessibility audit. Test source remains frozen under the source-map-first gate.
+
+
+### DOTS reduced-motion correction
+
+A follow-up readback caught that the first DOTS fallback edit had not been applied even though the track-only LINEAR/CIRCULAR/RING branches were present. The DOTS indeterminate reduced-motion branch now renders every dot at equal neutral opacity (0.5) rather than filling every dot, which could imply completion. Determinate DOTS retain filled/unfilled progress representation. This correction is included in the source and source-map audit; exact HEAD Actions Core validation remains the acceptance gate.
