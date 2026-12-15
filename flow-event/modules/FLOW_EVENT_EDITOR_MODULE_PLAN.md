@@ -1208,3 +1208,19 @@ Still pending: a Runtime-owned monotonic StreamGeneration registry, stream open/
 ### 29.3 Full-replacement processor guard
 
 The production `DocumentChangeProcessor` now short-circuits contiguous `DocumentChange.isFullReplacement` records: it records the required recovery revision/sequence, marks the consumer GAP_DETECTED and returns `PROJECTION_REQUIRES_SNAPSHOT` without calling `DocumentChangeApplier` or advancing the cursor. This is required for undo/redo and over-budget source transitions. Snapshot installation and cursor rebasing remain the runtime/consumer owner's responsibility.
+
+
+
+## 30. Runtime producer lifecycle owner — 2026-12-15 (PR #644)
+
+The concrete producer owner is implemented in `:editor-core:editor-runtime`, not in the Editor protocol module. It creates the callback source before reading its initial cursor, allocates a monotonic producer generation, seeds a bounded `DocumentChangeStream`, creates the dispatcher, registers/replaces through `DocumentStreamRegistry`, and starts exactly one `EditorDocumentFlowEventBinding`.
+
+New external Runtime files:
+- `EditorDocumentJournalFactory.kt`
+- `EditorDocumentStreamRuntimeConfig.kt`
+- `EditorDocumentStreamSession.kt`
+- `EditorDocumentStreamRuntime.kt`
+
+Replacement retires the previous callback collector and creates a strictly newer stream generation. Consumers must acquire a fresh version-matched snapshot before attaching to the replacement stream. Close stops and joins the producer before closing the stream and Journal. DRAIN timeout is surfaced as false and followed by IMMEDIATE stream closure.
+
+The Journal factory is injection only. A null Journal means no journal; `InMemoryDocumentChangeJournal` is still VOLATILE. Durable storage/payload retention, snapshot/resync integration and concrete consumers remain incomplete. No Editor tests or test plans were added; exact-head compile remains unverified.
