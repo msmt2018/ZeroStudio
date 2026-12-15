@@ -343,5 +343,9 @@ Both invalid UI-focus imports have been removed. The `Modifier.focusGroup()` cal
 
 ### Split-pane divider interaction
 
-`ActionSplitPane` keeps its divider ratio host-controlled. The divider has a thin visual separator and a 48dp interactive hit region, supports pointer drag, keyboard arrow adjustment and accessibility set-progress, and exposes Slider semantics. Horizontal keyboard direction follows layout direction (LTR/RTL); vertical uses Up/Down. All input paths clamp to the configured minimum pane fraction. Supply localized `dividerContentDescription` and `dividerStateDescription` when using the component in a localized surface.
+`ActionSplitPane` keeps its divider ratio host-controlled. The divider has a thin visual separator and a 48dp interactive hit region, supports pointer drag, keyboard arrow adjustment and accessibility set-progress, and exposes adjustable progress semantics. Horizontal keyboard direction follows layout direction (LTR/RTL); vertical uses Up/Down. All input paths clamp to the configured minimum pane fraction. Supply localized `dividerContentDescription` and `dividerStateDescription` when using the component in a localized surface.
 During pointer drag, deltas accumulate from the ratio captured at gesture start so rapid events between recompositions are not dropped. This is transient gesture bookkeeping; the ratio remains host-controlled.
+
+### Exact-head compile correction (2026-12-15)
+
+The Actions Core Validation #1280 compile exposed an invalid one-parameter Foundation `selectable` callback in `ActionDialogPicker` and an unsupported Compose `Role.Slider` reference in `ActionSplitPane`. Both are corrected in production source. Split-pane divider remains focusable and adjustable through progress range/state and semantic set-progress actions, without assigning a role not supported by this Compose version. Fresh exact-head CI remains pending; no pass is asserted.
