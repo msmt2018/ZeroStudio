@@ -62,7 +62,10 @@ fun ActionNavigationBar(
             NavigationBarItem(
                 selected = node.state.checked,
                 onClick = {
-                    if (enabled && !node.state.checked) onAction(node)
+                    if (enabled && !node.state.checked) {
+                        haptics?.perform(ActionHapticType.SEGMENT_TICK)
+                        onAction(node)
+                    }
                 },
                 enabled = enabled,
                 icon = {
