@@ -35,6 +35,11 @@ public enum class NetworkTransportType {
  * means a network exists but it is not validated. [transports] is authoritative when multiple
  * transports apply; [networkType] is populated only for a single transport.
  */
+/**
+ * Network-domain ConnectivityChanged metadata. The connectivity monitor, request executor, transfer owner,
+ * or socket owner publishes the corresponding observed state/outcome; URLs, headers, credentials
+ * and message bodies are not carried by this contract. Runtime adapters assign the routing scope.
+ */
 public data class ConnectivityChanged(
   public val connectivity: Connectivity,
   public val networkType: String? = null,
@@ -62,6 +67,11 @@ public data class ConnectivityChanged(
 
 public enum class HttpMethod { GET, POST, PUT, PATCH, DELETE, OTHER }
 
+/**
+ * Network-domain HttpRequestStarted metadata. The connectivity monitor, request executor, transfer owner,
+ * or socket owner publishes the corresponding observed state/outcome; URLs, headers, credentials
+ * and message bodies are not carried by this contract. Runtime adapters assign the routing scope.
+ */
 public data class HttpRequestStarted(
   public val requestId: RequestId,
   public val serviceId: ResourceId,
@@ -70,6 +80,11 @@ public data class HttpRequestStarted(
 
 public enum class RequestOutcome { COMPLETED, FAILED, CANCELLED }
 
+/**
+ * Network-domain HttpRequestFinished metadata. The connectivity monitor, request executor, transfer owner,
+ * or socket owner publishes the corresponding observed state/outcome; URLs, headers, credentials
+ * and message bodies are not carried by this contract. Runtime adapters assign the routing scope.
+ */
 public data class HttpRequestFinished(
   public val requestId: RequestId,
   public val outcome: RequestOutcome,
@@ -87,6 +102,11 @@ public data class HttpRequestFinished(
 public enum class TransferDirection { DOWNLOAD, UPLOAD }
 public enum class TransferStatus { STARTED, PROGRESS, COMPLETED, FAILED, CANCELLED }
 
+/**
+ * Network-domain TransferLifecycleChanged metadata. The connectivity monitor, request executor, transfer owner,
+ * or socket owner publishes the corresponding observed state/outcome; URLs, headers, credentials
+ * and message bodies are not carried by this contract. Runtime adapters assign the routing scope.
+ */
 public data class TransferLifecycleChanged(
   public val transferId: TransferId,
   public val direction: TransferDirection,
@@ -106,6 +126,11 @@ public data class TransferLifecycleChanged(
 
 public enum class WebSocketStatus { CONNECTED, DISCONNECTED, MESSAGE_AVAILABLE, FAILED }
 
+/**
+ * Network-domain WebSocketChanged metadata. The connectivity monitor, request executor, transfer owner,
+ * or socket owner publishes the corresponding observed state/outcome; URLs, headers, credentials
+ * and message bodies are not carried by this contract. Runtime adapters assign the routing scope.
+ */
 public data class WebSocketChanged(
   public val connectionId: ResourceId,
   public val status: WebSocketStatus,
