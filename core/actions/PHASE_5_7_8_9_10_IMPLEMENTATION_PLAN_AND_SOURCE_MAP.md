@@ -687,3 +687,16 @@ The active implementation file is `core/actions/compose/src/main/kotlin/com/zero
 - IconButton's 48dp minimum target remains independent from presentation token overrides.
 
 This implementation is limited to accessibility semantics. It does not change Core state, Provider/Handler execution, navigation ownership or haptic policy. Phase 7 remains IN PROGRESS; test-source development remains blocked by the source-map/plan completion gate.
+
+
+## 2026-12-15 implementation delta — Phase 7 navigation selection feedback
+
+Production files updated:
+- `compose/components/ActionNavigationBar.kt`
+- `compose/components/ActionNavigationRail.kt`
+- `compose/components/ActionNavigationDrawer.kt`
+- `compose/components/ActionListItem.kt`
+
+Navigation Bar/Rail/Drawer now emit the shared Compose `SEGMENT_TICK` only for enabled, not-yet-selected destination activation. Repeated activation of the current destination remains silent. The nullable haptic provider preserves silent behavior outside ActionTheme. Destination mutation, navigation dispatch and terminal result feedback remain host-owned.
+
+ActionListItem removes a duplicate import and exposes the selected semantic property for checked non-toggle rows without overriding checkbox/radio/switch role mappings. This is a renderer-level interaction correction only. Phase 7 remains IN PROGRESS; no tests were added or modified.
