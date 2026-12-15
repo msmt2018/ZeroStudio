@@ -253,3 +253,22 @@ Both invalid UI-focus imports have been removed. The `Modifier.focusGroup()` cal
 
 ### Remaining scope
 This closes only the semantic-role/state mismatch in the two foundational button renderers. It does not add toggle haptics, change action dispatch, infer success/error, or complete font-scale, hover/focus, RTL and device acceptance. Test-source work remains gated until all source maps and plans are complete and reconciled.
+
+
+## 2026-12-15 — Navigation selection feedback and list-item semantics audit
+
+### Audited production files
+- `components/ActionNavigationBar.kt`
+- `components/ActionNavigationRail.kt`
+- `components/ActionNavigationDrawer.kt`
+- `components/ActionListItem.kt`
+
+### Production corrections
+- Navigation Bar, Rail and Drawer now consume the existing nullable `LocalActionHapticFeedback` provider and emit `SEGMENT_TICK` only when an enabled destination transitions from unselected to an activation request.
+- Re-selecting the already selected destination remains a no-op and emits no haptic.
+- Missing ActionTheme/provider remains a silent no-op; navigation ownership and destination-state publication remain host responsibilities.
+- ActionListItem removes a duplicate semantics import and exposes `selected` for checked non-toggle button/list presentations, while checkbox/radio/switch roles retain their dedicated semantics.
+- No business result haptics were added to click callbacks; asynchronous Confirm/Reject remains owned by the authoritative terminal-result observer.
+
+### Remaining scope
+This is a focused navigation/list semantics correction, not completion of the interaction audit. Hover/focus visuals, dynamic type, RTL, keyboard/D-pad traversal, navigation mode adaptation, predictive Back and device acceptance remain open. Test source remains frozen pending completion and reconciliation of all source maps/plans.
