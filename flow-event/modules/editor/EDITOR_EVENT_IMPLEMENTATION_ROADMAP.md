@@ -104,3 +104,13 @@ The provider closes only its immutable snapshot lease. It does not close `Editor
 - [ ] Verify the new Runtime sources on exact PR HEAD without adding Editor test sources.
 
 Status: source committed, exact-head compilation and integration unverified. E9 remains closed and E10 test-source planning/implementation remains prohibited.
+
+
+## E5/E8 audit delta — 2026-12-15
+
+- [x] Re-opened current Journal and payload resource interfaces; confirmed JournalStorageAdapter is an SPI and the in-memory implementation is explicitly VOLATILE.
+- [x] Identified unresolved external payload retention/pinning as a lifecycle correctness gap, not just a documentation gap.
+- [ ] Add concrete persistence integration only when tied to an existing Storage owner and atomic commit contract.
+- [ ] Implement payload resource pin/unpin/eviction coordination with Journal retention and checkpoint lifecycle.
+- [ ] Implement production projection adapters and actual Sora/DocumentProvider/FileWatcher producer paths; no synthetic adapters.
+- [ ] Re-audit all target tree entries and implementation ledger; Editor test-source gate stays closed until full production-map closure.
