@@ -103,7 +103,7 @@ public class EditorDocumentCommittedTransactionSource(
   }
 
   private fun toInput(transaction: CommittedDocumentTransaction): CommittedTransactionInput {
-    val inlineEdits = ArrayList<TextEditDescriptor>(transaction.edits.size)
+    val inlineEdits = ArrayList<TextEditDescriptor>(minOf(transaction.edits.size, EditorPayloadLimits.MAX_EDIT_DESCRIPTORS_PER_CHANGE))
     var totalInlineBytes = 0L
     var requiresSnapshot = transaction.isFullReplacement ||
       transaction.edits.size > EditorPayloadLimits.MAX_EDIT_DESCRIPTORS_PER_CHANGE ||
