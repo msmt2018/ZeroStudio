@@ -272,3 +272,12 @@ This closes only the semantic-role/state mismatch in the two foundational button
 
 ### Remaining scope
 This is a focused navigation/list semantics correction, not completion of the interaction audit. Hover/focus visuals, dynamic type, RTL, keyboard/D-pad traversal, navigation mode adaptation, predictive Back and device acceptance remain open. Test source remains frozen pending completion and reconciliation of all source maps/plans.
+
+
+## 2026-12-15 — Exact-HEAD Compose renderer compile regression correction
+
+The exact PR HEAD `64a29fe70470ff7b1b9ce0250a6d35d4d92ae4fc` Actions Core Validation run `49442192081` failed in `:core:actions:compose:compileDebugKotlin`. The compiler identified a repeated import-package regression: `Modifier.focusGroup()` belongs to `androidx.compose.foundation.focusGroup`, not `androidx.compose.ui.focus.focusGroup`. The current-HEAD source audit found the wrong import in Adaptive Toolbar, Navigation Bar, Navigation Drawer, Navigation Rail and Navigation Tabs, plus a missing Foundation import in Dropdown Menu. This supersedes the earlier branch-local import-cleanup note, which did not describe the exact current source state.
+
+The same compile log found a separate `ActionTheme.kt` overload defect: the implementation overload referenced `progressStyle` and `feedbackColors` without declaring them, and created an Action haptic adapter without providing it through `LocalActionHapticFeedback`. The correction preserves the original three-parameter/trailing-lambda call surface, forwards progress/feedback overrides through the configurable overload, publishes the resolved reduced-motion value, and provides the single remembered haptic adapter to descendants.
+
+These changes repair concrete Compose source compilation and policy propagation defects. They do not claim Phase 7 acceptance or resolve independent Flow Event, Editor Renderer or APK build failures. No test source was changed under the source-map-first gate; exact-HEAD CI must re-run before compilation can be marked verified.
