@@ -19,6 +19,11 @@ public object AssistantTopics {
 
 public enum class ConversationTransition { CREATED, CLOSED, SELECTED }
 
+/**
+ * AI-assistant ConversationChanged metadata. The conversation, agent, or tool executor that owns the
+ * referenced lifecycle publishes this fact; prompts, completions, token content and private
+ * context are deliberately excluded. Runtime adapters assign the routing scope.
+ */
 public data class ConversationChanged(
   public val conversationId: ConversationId,
   public val transition: ConversationTransition,
@@ -26,6 +31,11 @@ public data class ConversationChanged(
 
 public enum class MessageTransition { SUBMITTED, RECEIVED, UPDATED, FAILED }
 
+/**
+ * AI-assistant MessageLifecycleChanged metadata. The conversation, agent, or tool executor that owns the
+ * referenced lifecycle publishes this fact; prompts, completions, token content and private
+ * context are deliberately excluded. Runtime adapters assign the routing scope.
+ */
 public data class MessageLifecycleChanged(
   public val conversationId: ConversationId,
   public val messageId: String,
@@ -42,6 +52,11 @@ public data class MessageLifecycleChanged(
 
 public enum class ToolCallStatus { STARTED, COMPLETED, FAILED, CANCELLED, APPROVAL_REQUESTED }
 
+/**
+ * AI-assistant ToolCallChanged metadata. The conversation, agent, or tool executor that owns the
+ * referenced lifecycle publishes this fact; prompts, completions, token content and private
+ * context are deliberately excluded. Runtime adapters assign the routing scope.
+ */
 public data class ToolCallChanged(
   public val conversationId: ConversationId,
   public val agentId: AgentId,
@@ -59,6 +74,11 @@ public data class ToolCallChanged(
 
 public enum class ApprovalDecision { GRANTED, DENIED }
 
+/**
+ * AI-assistant ApprovalDecided metadata. The conversation, agent, or tool executor that owns the
+ * referenced lifecycle publishes this fact; prompts, completions, token content and private
+ * context are deliberately excluded. Runtime adapters assign the routing scope.
+ */
 public data class ApprovalDecided(
   public val conversationId: ConversationId,
   public val toolCallId: ToolCallId,
@@ -66,6 +86,11 @@ public data class ApprovalDecided(
   public val correlationId: CorrelationId,
 ) : AssistantEvent
 
+/**
+ * AI-assistant ModelStreamProgress metadata. The conversation, agent, or tool executor that owns the
+ * referenced lifecycle publishes this fact; prompts, completions, token content and private
+ * context are deliberately excluded. Runtime adapters assign the routing scope.
+ */
 public data class ModelStreamProgress(
   public val conversationId: ConversationId,
   public val requestId: RequestId,
@@ -78,6 +103,11 @@ public data class ModelStreamProgress(
 
 public enum class AgentStatus { STARTED, PROGRESS, COMPLETED, FAILED, CANCELLED }
 
+/**
+ * AI-assistant AgentLifecycleChanged metadata. The conversation, agent, or tool executor that owns the
+ * referenced lifecycle publishes this fact; prompts, completions, token content and private
+ * context are deliberately excluded. Runtime adapters assign the routing scope.
+ */
 public data class AgentLifecycleChanged(
   public val conversationId: ConversationId,
   public val agentId: AgentId,
@@ -96,6 +126,11 @@ public data class AgentLifecycleChanged(
 
 public enum class StreamOutcome { COMPLETED, FAILED, CANCELLED }
 
+/**
+ * AI-assistant ModelStreamFinished metadata. The conversation, agent, or tool executor that owns the
+ * referenced lifecycle publishes this fact; prompts, completions, token content and private
+ * context are deliberately excluded. Runtime adapters assign the routing scope.
+ */
 public data class ModelStreamFinished(
   public val conversationId: ConversationId,
   public val requestId: RequestId,
