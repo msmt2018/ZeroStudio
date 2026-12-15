@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.CircularProgressIndicator
@@ -24,6 +25,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.contentDescription
@@ -107,7 +109,14 @@ fun ActionProgressIndicator(
             }
         }
         when (style) {
-            ActionProgressStyle.LINEAR -> if (progress == null) {
+            ActionProgressStyle.LINEAR -> if (progress == null && reducedMotion) {
+                Canvas(Modifier.fillMaxWidth().height(4.dp)) {
+                    drawRoundRect(
+                        color = track,
+                        cornerRadius = CornerRadius(size.height / 2f),
+                    )
+                }
+            } else if (progress == null) {
                 LinearProgressIndicator(Modifier.fillMaxWidth(), color = indicator, trackColor = track)
             } else {
                 LinearProgressIndicator(
@@ -121,7 +130,9 @@ fun ActionProgressIndicator(
                 Modifier.size(indicatorSize),
                 contentAlignment = Alignment.Center,
             ) {
-                if (progress == null) CircularProgressIndicator(
+                if (progress == null && reducedMotion) Canvas(Modifier.fillMaxSize()) {
+                    drawCircle(color = track, style = Stroke(width = strokeWidth.toPx()))
+                } else if (progress == null) CircularProgressIndicator(
                     modifier = Modifier.fillMaxSize(), color = indicator, trackColor = track,
                     strokeWidth = strokeWidth,
                 ) else CircularProgressIndicator(
@@ -140,7 +151,9 @@ fun ActionProgressIndicator(
                 Modifier.size(indicatorSize),
                 contentAlignment = Alignment.Center,
             ) {
-                if (progress == null) CircularProgressIndicator(
+                if (progress == null && reducedMotion) Canvas(Modifier.fillMaxSize()) {
+                    drawCircle(color = track, style = Stroke(width = strokeWidth.toPx()))
+                } else if (progress == null) CircularProgressIndicator(
                     modifier = Modifier.fillMaxSize(), color = indicator, trackColor = track,
                     strokeWidth = strokeWidth,
                 ) else Canvas(Modifier.fillMaxSize()) {
