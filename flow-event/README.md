@@ -274,3 +274,10 @@ Editor Android integration now includes bounded callback ingestion for authorita
 PR #640 merged to `main` at `b167544a4b1ad455c397de64dcc17a0f67358f3f`. The Editor production module now has a Kotlin source tree; earlier documentation claiming an empty module is historical. Audit baseline is main HEAD `d40762ae98356eecf7f81cf79d2f54a6780157fb`.
 
 The current source map and Editor module plan require a file-by-file reconciliation because their status sections were authored before/around the merge and may not match the current tree. The Editor test-source gate remains closed until production source map reconciliation, all production responsibilities, and integration ownership are complete. No exact-head CI success is asserted by this documentation update.
+
+
+## Editor mainline audit — 2026-12-15
+
+PR #640 is merged. The mainline Editor protocol module currently contains **140 Kotlin production source blobs** at base `d40762ae98356eecf7f81cf79d2f54a6780157fb`. The exact Git Tree inventory is maintained in `modules/editor/EDITOR_PRODUCTION_GIT_TREE_INVENTORY_2026-12-15.md`.
+
+The source map's prior 128 implementation-ledger paths all exist; 12 additional paths require explicit duplicate API, coordinate-space or state-ownership disposition. File presence is not compile or integration verification. The Editor production integration gate remains open; do not add Editor test sources or test planning until the production tree, ownership map and implementation plan are fully reconciled and the real producer/consumer wiring is complete. Continue work on PR #644 branch `docs/flow-event-editor-mainline-audit`; this is an existing open Draft PR, so do not create a duplicate PR.
