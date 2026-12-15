@@ -6,6 +6,36 @@
 - Blob count: **140**
 - Status meaning: `PRESENT_UNVERIFIED` means path/blob exists at this tree SHA; it does **not** assert source correctness, module compile success, real integration, or tests.
 
+## Package counts
+
+| Package directory | Kotlin blobs |
+|---|---:|
+| api | 21 |
+| change | 4 |
+| file | 1 |
+| formatting | 1 |
+| history | 3 |
+| identity | 8 |
+| intelligence | 4 |
+| interaction | 5 |
+| journal | 14 |
+| language | 6 |
+| lifecycle | 3 |
+| model | 14 |
+| processor | 8 |
+| projection | 2 |
+| recovery | 10 |
+| rendering | 8 |
+| save | 4 |
+| search | 3 |
+| state | 2 |
+| stream | 10 |
+| structure | 4 |
+| transaction | 5 |
+| **Total** | **140** |
+
+The 140 paths include 128 paths already represented in the implementation ledger and 12 additional paths awaiting canonical/legacy/owner disposition. See `EDITOR_EVENT_SOURCE_MAP_STATUS.md` and Editor plan §28. Presence is not correctness or verification.
+
 ## Complete path inventory
 
 - `com/zerostudio/idea/flow/event/editor/api/DocumentEventPublisher.kt` — `PRESENT_UNVERIFIED` — blob `8b2d577bf6d8d9c0cb13c70fab8bec4ecf50f3bc`
