@@ -14,8 +14,8 @@ PR #640 included the first 15 Editor production Kotlin sources and associated Fl
 
 ## Completed mainline audit and next production work
 
-1. COMPLETE: recursive main Git Tree inventory captured at 140 blobs; current PR #644 subtree is 128 blobs with `truncated=false`.
-2. COMPLETE: 12 superseded paths removed after source/reference review; 128 implementation ledger paths match the current PR subtree.
+1. COMPLETE: recursive main Git Tree inventory captured at 140 blobs; current PR #644 subtree was 128 blobs at the cleanup checkpoint and is now 129 blobs with `truncated=false`.
+2. COMPLETE: 12 superseded paths removed after source/reference review; 129 implementation ledger paths match the current PR subtree.
 3. COMPLETE: overall plan, Editor module plan, source map, integration map, inventory and README updated to distinguish historical PR #639/#640 from current PR #644.
 4. IN PROGRESS: authoritative editor-api committed transaction callback, PieceTree publisher, bounded editor-runtime Flow source/binding and generation allocator are implemented; stream registry orchestration, durable Journal/payload retention, snapshot/resync, Sora/DocumentProvider/FileWatcher, renderer and parser/LSP consumers remain.
 5. IN PROGRESS: production development continues on PR #644 in batches of at least five files.
@@ -29,10 +29,10 @@ PR metadata confirms merge. This audit record does not claim workflow success. E
 
 - Exact main/base: `d40762ae98356eecf7f81cf79d2f54a6780157fb`.
 - Recursive Editor Kotlin subtree: `051479ed5a98e23a811332370ab1d11595ed7c70`, 140 blobs, not truncated.
-- The prior 128-row implementation ledger is a strict subset of the actual tree; all 128 ledger paths exist.
+- The 129-row implementation ledger is a strict subset of the actual PR-head tree; all 129 ledger paths exist.
 - Twelve additional files were inspected at source level and removed from the PR #644 branch: overlapping publisher/subscriber APIs, an obsolete change batch/processor cluster, duplicate version/Journal models, a UTF-16 range model conflicting with canonical UTF-8 byte-offset editor-api, and a second EditorInstance state store conflicting with EditorSession ownership. Repository code search found no production consumers outside the removed obsolete cluster.
 - Twelve superseded files were deleted from the PR #644 branch after reference review; the main baseline remains unchanged until PR #644 merges.
-- The frozen main inventory records 140 paths; the PR branch contains 128 after 12 removals. The source map and implementation ledger now both describe the 128-file PR head and preserve the 140-file main baseline as historical evidence.
+- The frozen main inventory records 140 paths; the PR branch contained 128 after 12 removals and now contains 129 after adding DocumentConsumerId. The source map and implementation ledger now both describe the 129-file PR head and preserve the 140-file main baseline as historical evidence.
 - This audit now includes production source changes. It does not claim compilation, integration, CI or tests passed.
 
 
@@ -44,10 +44,15 @@ PR metadata confirms merge. This audit record does not claim workflow success. E
 - Added `EditorDocumentFlowEventBinding`, which validates dispatcher document/generation/initial cursor, owns adapter teardown and drains queued records on graceful close.
 - Added `DocumentStreamGenerationAllocator`, a process-wide monotonic generation primitive. Durable deployments must restore its high-water mark from persistent metadata.
 - Added the editor-runtime dependency on `:flow-event:flow-event-editor`.
-- Current PR #644 Editor subtree: `81b582c72d12448140149f4bde458bfb463bd6fb` (128 blobs, `truncated=false`).
+- Current PR #644 Editor subtree: `bbac90587e458ec63083d8be8715e3eae9c7f306` (129 blobs, `truncated=false`).
 - Exact PR #644 head compilation and tests remain unverified. No Editor test sources were added.
 
 
 ## PR #644 Runtime producer lifecycle increment
 
 The PR branch now adds four production integration files under `:editor-core:editor-runtime`: `EditorDocumentJournalFactory`, `EditorDocumentStreamRuntimeConfig`, `EditorDocumentStreamSession`, and `EditorDocumentStreamRuntime`. They are external Runtime owners and do not change the reconciled 128-file Editor protocol subtree. The Runtime now has explicit open/replace/close/closeAll orchestration and generation/registry ownership. This does not complete durable Journal/payload retention, snapshot/resync consumer wiring or concrete Editor consumers. No Editor test sources were added. Compilation remains unverified.
+
+
+## Current PR-head inventory refresh — 2026-12-15
+
+The exact Editor subtree now has 129 Kotlin blobs (`bbac90587e458ec63083d8be8715e3eae9c7f306`, `truncated=false`). The added `identity/DocumentConsumerId.kt` is included in the 129-row implementation ledger. The original 128-file state is retained as the cleanup checkpoint; the 140-file main baseline and twelve removed paths remain historical audit data.
