@@ -772,3 +772,4 @@ A follow-up readback caught that the first DOTS fallback edit had not been appli
 - Semantics expose Slider role, host-overridable localized content/state descriptions, ProgressBarRangeInfo and setProgress. The host remains authoritative for ratio publication and persistence; the renderer does not keep a second ratio state.
 - Drag callback reads the latest ratio, measured axis size, minimum fraction and host callback to avoid stale values during a long gesture.
 - This closes a concrete interaction gap, not Phase 7 acceptance. No tests were added or modified; current-head compile and later accessibility/device evidence are still required.
+The drag implementation captures the host ratio at gesture start and accumulates all pointer deltas against that baseline, avoiding lost deltas when several pointer events arrive before recomposition. This accumulator is gesture-local bookkeeping, not a second published ratio store.
