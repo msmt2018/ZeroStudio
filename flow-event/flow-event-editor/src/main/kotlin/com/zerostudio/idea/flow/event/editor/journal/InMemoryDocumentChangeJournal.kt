@@ -165,6 +165,7 @@ public class InMemoryDocumentChangeJournal(
     maxEntries: Int,
     maxBytes: Long,
   ): JournalReplayResult = mutex.withLock {
+    if (closed) return@withLock JournalReplayResult.JournalClosed
     require(maxEntries > 0)
     require(maxBytes > 0L)
     if (cursor < removedThrough) {
@@ -201,6 +202,7 @@ public class InMemoryDocumentChangeJournal(
     revision: DocumentRevision,
     sequence: DocumentSequence,
   ): JournalCursor? = mutex.withLock {
+    if (closed) return@withLock null
     when {
       revision == removedThroughRevision && sequence == removedThroughSequence -> removedThrough
       removedThrough == JournalCursor.Initial &&
@@ -237,7 +239,7 @@ public class InMemoryDocumentChangeJournal(
     true
   }
 
-  override suspend fun latestCheckpoint(): JournalCheckpoint? = mutex.withLock { checkpoint }
+  override suspend fun latestCheckpoint(): JournalCheckpoint? = mutex.withLock { if (closed) null else checkpoint }
 
   override suspend fun retentionFloor(): JournalCursor = mutex.withLock { removedThrough }
 
