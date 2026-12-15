@@ -284,3 +284,6 @@ The source map's 128 implementation-ledger paths all exist. PR #644 removes 12 u
 
 
 The editor-api/document-engine boundary now exposes immutable committed transaction callbacks, including base-revision edits, post-commit changed ranges, origin and correlation identity. Undo/redo are represented as explicit full-replacement records. The remaining runtime bridge must map these records into the Editor Flow stream, own stream generations and connect overflow to snapshot recovery; this is not yet end-to-end producer integration.
+
+
+The editor-runtime producer bridge now maps authoritative committed document callbacks into the bounded Editor Flow stream through `EditorDocumentCommittedTransactionSource` and `EditorDocumentFlowEventBinding`. It preserves UTF-8 byte-coordinate edits, uses bounded callback admission and makes overflow explicit. Full-replacement transitions require snapshot recovery. Runtime generation ownership, journal/payload retention, resync and real consumers remain pending.
