@@ -10,7 +10,10 @@ import com.zerostudio.idea.flow.event.editor.stream.DocumentChangeStream
 import com.zerostudio.idea.flow.event.editor.stream.DocumentStreamClosePolicy
 import com.zerostudio.idea.flow.event.editor.stream.DocumentStreamPublishResult
 import com.zerostudio.idea.flow.event.editor.stream.DocumentStreamRegistry
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.util.concurrent.ConcurrentHashMap
@@ -118,45 +121,83 @@ public class EditorDocumentStreamRuntime(
     policy: DocumentStreamClosePolicy = DocumentStreamClosePolicy.DRAIN,
   ): Boolean = lifecycleMutex.withLock {
     val session = sessions[documentId] ?: return@withLock true
-    var drained = false
-    try {
-      session.stopProducerAndJoin()
-      drained = streamRegistry.close(documentId, policy)
-    } finally {
-      if (!drained) {
-        runCatching {
-          streamRegistry.close(documentId, DocumentStreamClosePolicy.IMMEDIATE)
-        }
-      }
-      session.closeJournal()
-      sessions.remove(documentId)
-    }
-    drained
+    closeSessionLocked(documentId, session, policy)
   }
 
-  /** Closes all owned producers in stable DocumentId order. */
+  /**
+   * Closes every owned producer in stable DocumentId order.
+   *
+   * Cleanup is non-cancellable once started. A failure for one document is reported through
+   * [onFailure] and represented as false; it does not prevent teardown of later documents.
+   */
   public suspend fun closeAll(
     policy: DocumentStreamClosePolicy = DocumentStreamClosePolicy.DRAIN,
-  ): Map<DocumentId, Boolean> = lifecycleMutex.withLock {
-    val results = LinkedHashMap<DocumentId, Boolean>(sessions.size)
-    sessions.keys.sortedBy { it.value }.forEach { documentId ->
-      val session = sessions[documentId] ?: return@forEach
-      var drained = false
-      try {
-        session.stopProducerAndJoin()
-        drained = streamRegistry.close(documentId, policy)
-      } finally {
-        if (!drained) {
-          runCatching {
-            streamRegistry.close(documentId, DocumentStreamClosePolicy.IMMEDIATE)
-          }
+  ): Map<DocumentId, Boolean> = withContext(NonCancellable) {
+    lifecycleMutex.withLock {
+      val results = LinkedHashMap<DocumentId, Boolean>(sessions.size)
+      sessions.keys.sortedBy { it.value }.forEach { documentId ->
+        val session = sessions[documentId] ?: return@forEach
+        results[documentId] = try {
+          closeSessionLocked(documentId, session, policy)
+        } catch (failure: Throwable) {
+          if (failure is CancellationException) throw failure
+          runCatching { onFailure(documentId, failure) }
+          false
         }
-        session.closeJournal()
-        sessions.remove(documentId)
       }
-      results[documentId] = drained
+      results
     }
-    results
+  }
+
+  private suspend fun closeSessionLocked(
+    documentId: DocumentId,
+    session: EditorDocumentStreamSession,
+    policy: DocumentStreamClosePolicy,
+  ): Boolean {
+    var drained = false
+    var failure: Throwable? = null
+
+    try {
+      session.stopProducerAndJoin()
+    } catch (caught: Throwable) {
+      failure = caught
+    }
+
+    withContext(NonCancellable) {
+      try {
+        drained = streamRegistry.close(documentId, policy)
+      } catch (caught: Throwable) {
+        failure = combineFailures(failure, caught)
+      }
+
+      if (!drained) {
+        try {
+          streamRegistry.close(documentId, DocumentStreamClosePolicy.IMMEDIATE)
+        } catch (caught: Throwable) {
+          failure = combineFailures(failure, caught)
+        }
+      }
+
+      try {
+        session.closeJournal()
+      } catch (caught: Throwable) {
+        failure = combineFailures(failure, caught)
+      } finally {
+        sessions.remove(documentId, session)
+      }
+    }
+
+    failure?.let { throw it }
+    return drained
+  }
+
+  private fun combineFailures(
+    current: Throwable?,
+    next: Throwable,
+  ): Throwable {
+    if (current == null) return next
+    if (current !== next) current.addSuppressed(next)
+    return current
   }
 
   public fun get(documentId: DocumentId): EditorDocumentStreamSession? = sessions[documentId]
