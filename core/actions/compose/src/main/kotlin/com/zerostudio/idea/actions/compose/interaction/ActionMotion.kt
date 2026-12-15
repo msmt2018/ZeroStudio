@@ -9,6 +9,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import com.zerostudio.idea.actions.compose.theme.actionReducedMotionEnabled
 
 /** Shared motion constants for Action components. */
 object ActionMotionTokens {
@@ -33,10 +34,13 @@ fun Modifier.actionPressedScale(
 ): Modifier {
     val pressed by interactionSource.collectIsPressedAsState()
     val active = enabled && pressed
+    val reducedMotion = actionReducedMotionEnabled()
     val scale by animateFloatAsState(
-        targetValue = if (active) ActionMotionTokens.PressedScale else 1f,
+        targetValue = if (active && !reducedMotion) ActionMotionTokens.PressedScale else 1f,
         animationSpec = tween(
-            durationMillis = if (active) {
+            durationMillis = if (reducedMotion) {
+                0
+            } else if (active) {
                 ActionMotionTokens.PressDurationMillis
             } else {
                 ActionMotionTokens.ReleaseDurationMillis
