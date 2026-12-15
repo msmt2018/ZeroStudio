@@ -325,3 +325,10 @@ Both invalid UI-focus imports have been removed. The `Modifier.focusGroup()` cal
 ## Foundational button accessibility semantics
 
 `ActionButton` and `ActionIconButton` derive accessibility roles from `ActionDefinition.presentationKind`. Checkbox, radio and switch definitions expose the corresponding toggle state; ordinary command actions remain Button semantics regardless of unrelated checked bits in a state snapshot. Busy progress and host-published disabled reasons are surfaced as state descriptions. Icon-only controls retain a minimum 48dp touch target. These semantics do not own or mutate Action state and do not dispatch handlers.
+
+
+## Dialog selection and destructive confirmation
+
+`ActionDialogPicker` is a controlled Material 3 picker. Single-selection options expose RadioButton selection semantics; multiple-selection options expose Checkbox toggle semantics. The component preserves stable option IDs, supports keyboard activation, disables only additional selections when the configured maximum is reached, and allows selected options to be removed. It emits selection callbacks and semantic haptics only when the selected-ID set actually changes. Query, selected IDs, commit and persistence remain host-owned.
+
+`ActionDestructiveConfirmationDialog` uses the shared Action progress renderer for its compact busy state, inheriting the theme's reduced-motion behavior. A valid explicit confirmation emits Confirm once before the host callback; this is confirmation intent, not operation success. The host owns the destructive task and its terminal result feedback.
