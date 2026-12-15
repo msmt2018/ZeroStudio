@@ -1,5 +1,8 @@
 # Unified Action System — 源码文件地图
 
+> Phase 5/7/8/9/10 分阶段细化地图参见 [`PHASE_5_7_8_9_10_DETAILED_SOURCE_FILE_MAP.md`](./PHASE_5_7_8_9_10_DETAILED_SOURCE_FILE_MAP.md)，分批开发顺序与验收出口参见 [`PHASE_5_7_8_9_10_DETAILED_EXECUTION_PLAN.md`](./PHASE_5_7_8_9_10_DETAILED_EXECUTION_PLAN.md)。计划路径须经当前 Git Tree/API gap 审计，不能作为现存文件或已实现能力证据。
+
+
 > 本文区分当前仓库已检索到的文件与目标架构建议新增文件。目标路径是设计建议，不代表这些文件已存在。
 
 ## 1. 当前模块入口
