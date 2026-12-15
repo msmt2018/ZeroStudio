@@ -32,7 +32,9 @@ import com.zerostudio.idea.editor.api.model.TextAnchorAffinity
 import java.io.OutputStream
 import java.nio.charset.Charset
 import java.util.UUID
+import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.withLock
 
@@ -56,8 +58,25 @@ class PieceTreeEditorDocument(
   ),
 ) : EditorDocument, LargeDocumentAccess {
   private val lock = ReentrantLock()
-  private val listeners = CopyOnWriteArrayList<DocumentChangeListener>()
-  private val committedListeners = CopyOnWriteArrayList<CommittedDocumentTransactionListener>()
+  private data class ChangeListenerRegistration(
+    val listener: DocumentChangeListener,
+    val afterVersion: DocumentVersion,
+  )
+
+  private data class CommittedListenerRegistration(
+    val listener: CommittedDocumentTransactionListener,
+    val afterVersion: DocumentVersion,
+  )
+
+  private data class PendingDocumentNotification(
+    val change: EditResult,
+    val committedTransaction: CommittedDocumentTransaction,
+  )
+
+  private val listeners = CopyOnWriteArrayList<ChangeListenerRegistration>()
+  private val committedListeners = CopyOnWriteArrayList<CommittedListenerRegistration>()
+  private val pendingNotifications = ConcurrentLinkedQueue<PendingDocumentNotification>()
+  private val drainingNotifications = AtomicBoolean(false)
   private val historyCheckpoints = LinkedHashMap<DocumentVersion, PieceTreeHistoryCheckpoint>()
   private val fragmentServer = PieceTreeDocumentFragmentServer(fragmentPolicy)
   @Volatile private var closed = false
@@ -165,14 +184,15 @@ class PieceTreeEditorDocument(
   }
 
   override fun addChangeListener(listener: DocumentChangeListener): DocumentChangeSubscription {
-    lock.withLock {
+    val registration = lock.withLock {
       ensureOpen()
-      listeners += listener
+      ChangeListenerRegistration(listener, DocumentVersion(storage.version.toLong()))
+        .also(listeners::add)
     }
     return object : DocumentChangeSubscription {
-      private val disposed = java.util.concurrent.atomic.AtomicBoolean(false)
+      private val disposed = AtomicBoolean(false)
       override fun close() {
-        if (disposed.compareAndSet(false, true)) listeners -= listener
+        if (disposed.compareAndSet(false, true)) listeners -= registration
       }
     }
   }
@@ -180,14 +200,15 @@ class PieceTreeEditorDocument(
   override fun addCommittedTransactionListener(
     listener: CommittedDocumentTransactionListener,
   ): CommittedDocumentTransactionSubscription {
-    lock.withLock {
+    val registration = lock.withLock {
       ensureOpen()
-      committedListeners += listener
+      CommittedListenerRegistration(listener, DocumentVersion(storage.version.toLong()))
+        .also(committedListeners::add)
     }
     return object : CommittedDocumentTransactionSubscription {
-      private val disposed = java.util.concurrent.atomic.AtomicBoolean(false)
+      private val disposed = AtomicBoolean(false)
       override fun close() {
-        if (disposed.compareAndSet(false, true)) committedListeners -= listener
+        if (disposed.compareAndSet(false, true)) committedListeners -= registration
       }
     }
   }
@@ -201,24 +222,24 @@ class PieceTreeEditorDocument(
       if (metadata.isReadOnly) {
         return EditApplyResult.Rejected("Document is read-only")
       }
-      applyTransactionLocked(transaction)
-    }
-    if (result is EditApplyResult.Applied) {
-      publishCommitted(
-        CommittedDocumentTransaction(
+      val applied = applyTransactionLocked(transaction)
+      if (applied is EditApplyResult.Applied) {
+        val committed = CommittedDocumentTransaction(
           documentId = id,
           transactionId = transaction.transactionId ?: UUID.randomUUID().toString(),
-          previousVersion = result.change.previousVersion,
-          newVersion = result.change.newVersion,
+          previousVersion = applied.change.previousVersion,
+          newVersion = applied.change.newVersion,
           origin = transaction.origin,
           edits = transaction.edits,
-          changedRangesAfterCommit = result.change.changedRanges,
+          changedRangesAfterCommit = applied.change.changedRanges,
           operationId = transaction.operationId,
           sourceEditorInstanceId = transaction.sourceEditorInstanceId,
-        ),
-      )
-      publish(result.change)
+        )
+        pendingNotifications.add(PendingDocumentNotification(applied.change, committed))
+      }
+      applied
     }
+    drainNotifications()
     return result
   }
 
@@ -269,7 +290,6 @@ class PieceTreeEditorDocument(
     val result = lock.withLock {
       ensureOpen()
       val previousVersion = DocumentVersion(storage.version.toLong())
-      val previousLength = storage.createUtf8CoordinateIndex().byteLength
       val changed = if (undo) storage.undo() else storage.redo()
       if (!changed) {
         return HistoryOperationResult.Unavailable(previousVersion)
@@ -282,21 +302,21 @@ class PieceTreeEditorDocument(
       } else {
         emptyList()
       }
-      EditResult(id, previousVersion, nextVersion, changedRanges)
-    }
-    publishCommitted(
-      CommittedDocumentTransaction(
+      val change = EditResult(id, previousVersion, nextVersion, changedRanges)
+      val committed = CommittedDocumentTransaction(
         documentId = id,
         transactionId = UUID.randomUUID().toString(),
-        previousVersion = result.previousVersion,
-        newVersion = result.newVersion,
+        previousVersion = previousVersion,
+        newVersion = nextVersion,
         origin = EditOrigin.UNDO_REDO,
         edits = emptyList(),
-        changedRangesAfterCommit = result.changedRanges,
+        changedRangesAfterCommit = changedRanges,
         isFullReplacement = true,
-      ),
-    )
-    publish(result)
+      )
+      pendingNotifications.add(PendingDocumentNotification(change, committed))
+      change
+    }
+    drainNotifications()
     return HistoryOperationResult.Applied(result.newVersion)
   }
 
@@ -340,6 +360,7 @@ class PieceTreeEditorDocument(
       closed = true
       listeners.clear()
       committedListeners.clear()
+      pendingNotifications.clear()
       historyCheckpoints.clear()
       fragmentServer.close()
       storage.close()
@@ -364,22 +385,40 @@ class PieceTreeEditorDocument(
     marked
   }
 
-  private fun publishCommitted(transaction: CommittedDocumentTransaction) {
-    committedListeners.forEach { listener ->
-      try {
-        listener.onTransactionCommitted(transaction)
-      } catch (_: Exception) {
-        // Observers cannot roll back a transaction that is already committed and visible.
+  /**
+   * Drains notifications in commit order without holding the document mutation lock. Enqueueing
+   * happens while that lock is held, so concurrent committers cannot reorder callbacks. Reentrant
+   * edits append to the same queue and are delivered after the current notification batch.
+   */
+  private fun drainNotifications() {
+    if (!drainingNotifications.compareAndSet(false, true)) return
+    while (true) {
+      val pending = pendingNotifications.poll()
+      if (pending != null) {
+        listeners.forEach { registration ->
+          if (registration.afterVersion.value < pending.change.newVersion.value) {
+            try {
+              registration.listener.onDocumentChanged(pending.change)
+            } catch (_: Exception) {
+              // Observers cannot roll back a transaction that is already committed and visible.
+            }
+          }
+        }
+        committedListeners.forEach { registration ->
+          if (registration.afterVersion.value < pending.committedTransaction.newVersion.value) {
+            try {
+              registration.listener.onTransactionCommitted(pending.committedTransaction)
+            } catch (_: Exception) {
+              // Observers cannot roll back a transaction that is already committed and visible.
+            }
+          }
+        }
+        continue
       }
-    }
-  }
 
-  private fun publish(change: EditResult) {
-    listeners.forEach { listener ->
-      try {
-        listener.onDocumentChanged(change)
-      } catch (_: Exception) {
-        // Observers cannot roll back a transaction that is already committed and visible.
+      drainingNotifications.set(false)
+      if (pendingNotifications.isEmpty() || !drainingNotifications.compareAndSet(false, true)) {
+        return
       }
     }
   }
