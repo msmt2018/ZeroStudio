@@ -19,6 +19,11 @@ public object SecurityTopics {
 
 public enum class PermissionDecision { REQUESTED, GRANTED, DENIED, REVOKED }
 
+/**
+ * PermissionChanged is a Security-domain contract describing an authoritative cross-module fact.
+ * The owning Security producer emits it after the corresponding state transition; consumers
+ * use its stable identifiers/revisions for coordination. permission, authentication, warning, account-session and notification facts; secrets and raw PII are excluded.
+ */
 public data class PermissionChanged(
   public val permissionId: PermissionId,
   public val decision: PermissionDecision,
@@ -27,6 +32,11 @@ public data class PermissionChanged(
 
 public enum class AuthenticationOutcome { REQUIRED, SUCCEEDED, FAILED, EXPIRED }
 
+/**
+ * AuthenticationChanged is a Security-domain contract describing an authoritative cross-module fact.
+ * The owning Security producer emits it after the corresponding state transition; consumers
+ * use its stable identifiers/revisions for coordination. permission, authentication, warning, account-session and notification facts; secrets and raw PII are excluded.
+ */
 public data class AuthenticationChanged(
   public val accountId: AccountId,
   public val outcome: AuthenticationOutcome,
@@ -39,6 +49,11 @@ public data class AuthenticationChanged(
   }
 }
 
+/**
+ * SecurityWarningRaised is a Security-domain contract describing an authoritative cross-module fact.
+ * The owning Security producer emits it after the corresponding state transition; consumers
+ * use its stable identifiers/revisions for coordination. permission, authentication, warning, account-session and notification facts; secrets and raw PII are excluded.
+ */
 public data class SecurityWarningRaised(
   public val warningCode: String,
   public val resourceId: ResourceId? = null,
@@ -48,6 +63,11 @@ public data class SecurityWarningRaised(
   }
 }
 
+/**
+ * AccountSessionChanged is a Security-domain contract describing an authoritative cross-module fact.
+ * The owning Security producer emits it after the corresponding state transition; consumers
+ * use its stable identifiers/revisions for coordination. permission, authentication, warning, account-session and notification facts; secrets and raw PII are excluded.
+ */
 public data class AccountSessionChanged(
   public val accountId: AccountId,
   public val sessionActive: Boolean,
@@ -55,6 +75,11 @@ public data class AccountSessionChanged(
 
 public enum class NotificationTransition { CREATED, UPDATED, DISMISSED, ACTION_INVOKED }
 
+/**
+ * NotificationChanged is a Security-domain contract describing an authoritative cross-module fact.
+ * The owning Security producer emits it after the corresponding state transition; consumers
+ * use its stable identifiers/revisions for coordination. permission, authentication, warning, account-session and notification facts; secrets and raw PII are excluded.
+ */
 public data class NotificationChanged(
   public val notificationId: NotificationId,
   public val transition: NotificationTransition,
