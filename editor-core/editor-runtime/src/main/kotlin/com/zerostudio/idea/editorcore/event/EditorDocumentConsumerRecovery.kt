@@ -31,7 +31,15 @@ internal class EditorDocumentConsumerRecovery(
   suspend fun recover(@Suppress("UNUSED_PARAMETER") cause: ChangeApplyResult): Boolean {
     val requirement = ensureRecoveryRequirement() ?: return false
 
-    if (producer.journal != null && replayJournal()) return true
+    if (producer.journal != null) {
+      try {
+        if (replayJournal()) return true
+      } catch (cancelled: CancellationException) {
+        throw cancelled
+      } catch (_: Exception) {
+        markCurrentHeadAsGap()
+      }
+    }
 
     return recoverFromSnapshot(requirement)
   }
