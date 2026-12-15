@@ -307,3 +307,12 @@ Document lifecycle and state projection: low-frequency document lifecycle facts 
 Android lifecycle and callback adapters are separately inventoried in `EDITOR_ANDROID_INTEGRATION_SOURCE_MAP.md`; they are not counted in the 128-file Kotlin/JVM Editor protocol source ledger. The Android module now exposes `:flow-event:flow-event-editor` and includes bounded committed-callback ingestion, lifecycle-owned transaction ingestion and lifecycle-gated EditorSession projection adapters.
 
 Raw Sora ContentListener callbacks are not authoritative committed transaction records: they do not supply protocol transaction/revision/sequence/generation identity. Concrete editor-api transaction owner wiring remains not implemented. Android adapter sources are committed but unverified; no Editor tests or test planning were added.
+
+
+## Reconciliation required after PR #640 merge — 2026-12-15
+
+- PR #640 merged to `main` at `b167544a4b1ad455c397de64dcc17a0f67358f3f`; source files previously labeled TARGET/PENDING in historical planning snapshots may now be present.
+- Main audit base: `d40762ae98356eecf7f81cf79d2f54a6780157fb`.
+- This document's TARGET inventory is not yet a verified current file inventory. Before subsequent implementation, compare each target against the Git tree, mark `PRESENT_UNVERIFIED`, `VERIFIED`, `MISSING`, `DUPLICATE`, or `OWNER_EXTERNAL`, and correct repeated names (including `DocumentMetadataRevision`) and mismatched ownership.
+- Production integration gaps remain distinct from protocol model presence: authoritative editor-api commit source, EditorSession/EditorInstance owner lifecycle, Sora bridge, DocumentProvider/FileWatcher external-change coordination, durable Journal storage, and real renderer/LSP consumer hookup require evidence of implementation.
+- Test source remains gated behind completion and review of the production map and plan. Merge status alone is not a test or build pass.
