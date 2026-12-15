@@ -1163,3 +1163,10 @@ Both invalid UI-focus imports have been removed. The `Modifier.focusGroup()` cal
 ## 2026-12-15 — Phase 7 foundational control follow-up
 
 `ActionButton.kt` now derives accessibility role/state from the immutable definition's `presentationKind`, not from incidental checked state. Checkbox, radio and switch controls expose their correct semantics; normal commands remain buttons. Both button variants share busy/disabled description behavior, and IconButton retains a hard 48dp target. This closes one concrete interaction-design defect but leaves Phase 7 open: the remaining component audit, host focus/lifecycle integration, adaptive behavior and exact-head acceptance gates are still outstanding. No test source was changed in this increment.
+
+
+## 2026-12-15 — Navigation renderer selection feedback correction
+
+The Material 3 NavigationBar, NavigationRail and NavigationDrawer now use the existing shared haptic provider for the discrete destination-selection event. Feedback occurs only for enabled activation of an unselected destination; selecting the already-current destination remains a no-op with no haptic. This is not navigation state ownership: hosts still own destination changes and publish the next immutable Action snapshot. ActionListItem also now exposes checked state through the selected semantics property for non-toggle row presentations.
+
+This increment closes one interaction-contract gap but does not accept Phase 7. Keyboard/D-pad, focus restoration, responsive surface selection, RTL, dynamic type and device-level behavior remain outstanding. Test-source work remains gated.
