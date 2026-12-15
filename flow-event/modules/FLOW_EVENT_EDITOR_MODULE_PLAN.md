@@ -1328,3 +1328,8 @@ The volatile Journal now rejects replay after close, retains cursor metadata loo
 ### Cursor metadata after close — clarification
 
 The journal may still resolve a cursor from its retained in-memory metadata after close; this does not authorize replay. `replayAfter` is the authoritative closed-state gate and returns `JournalReplayResult.JournalClosed`, while checkpoint lookup returns null. This lets the replay coordinator distinguish a closed journal from an expired cursor and fall back to snapshot recovery without exposing unpinned payload entries. Current Editor subtree SHA: `f4726150247afd7b59526a6ca55813ae0924c369` (130 Kotlin blobs, `truncated=false`).
+
+
+## Android committed transaction adapter compile correction — 2026-12-16 (PR #644)
+
+The Android lifecycle adapter now constructs `EditorEventAdapter` with `documentId = dispatcher.documentId`, preserving the dispatcher/stream document identity invariant. The callback source now adapts through the existing `callbackFlowFromListener` function rather than an absent `CallbackFlowAdapter` class and uses the finite Core default capacity. This addresses compiler errors recorded on the prior PR head; compile verification at the updated head is pending. No Editor test source or test plan was added.
