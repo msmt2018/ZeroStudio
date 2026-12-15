@@ -1253,3 +1253,10 @@ Actions Core Validation #1280 on HEAD `202e69af0d1a129671eccac3910a619758f6813f`
 - Behavior: silent initial snapshot; feedback only after a host-published selected-state change; ToggleOn/ToggleOff for toggle semantics and SegmentTick for navigation selection. This does not emit haptics directly from click callbacks, dispatch initiation, progress updates or pointer frames.
 - Phase 7 remains unaccepted until CI and full component acceptance gates complete. This batch does not close Phase 5, 8, 9 or 10.
 - Latest observed CI failures for PR head `dfbbe23453c50ec115730866f531ba7544cb0f2c`: Actions Core Validation failed in Editor Runtime compile due Flow Event API/type drift (EventEnvelope and CoroutineDispatcher references); Editor Core/Flow Event Validation failed on Flow Event Editor source API drift/redeclarations; Editor Renderer Validation failed in editor-presentation compile; Build Android APK failed resolving Gson dynamic version range `[2.9.1,3.0)` from repository metadata. These are tracked as cross-repo build blockers; no green status is claimed for this batch.
+
+
+## Phase 5/7/8/9/10 场景补全索引
+- [全场景覆盖与完成计划](./PHASE_5_7_8_9_10_SCENARIO_COVERAGE_AND_COMPLETION_PLAN.md)
+- [场景驱动源码责任补充地图](./PHASE_5_7_8_9_10_SCENARIO_DRIVEN_SOURCE_RESPONSIBILITY_MAP.md)
+
+此补充扩展跨域场景与文件职责核查要求，不改变当前阶段验收状态。测试源码地图/源码开发继续后置于生产计划与源码地图 Gate。
