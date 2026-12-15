@@ -106,3 +106,8 @@ The Runtime does not implement projection semantics. Each renderer/parser/search
 The consumer runtime now reserves a registration before launching its collector. The stream tracks pending reservations separately from attached collectors. If a document commit lands in this handoff window, the stream records the new committed head and marks all consumers snapshot-required rather than publishing into a SharedFlow with no subscriber and silently losing the delta. The collector can attach with its stale reserved cursor only while that explicit gap flag is set; the recovery coordinator must replay or install a snapshot and rebase the registration before normal collection resumes.
 
 The consumer session unregisters a reservation if its collector is cancelled before attachment. Stream DRAIN waits for both pending and attached registrations. This is production source integration, not test evidence.
+
+
+## Audit delta (2026-12-15)
+
+Journal/payload contract review confirmed that the current SPI does not constitute a durable backend. InMemoryDocumentChangeJournal is VOLATILE and does not pin external ChangePayloadReference resources. The payload store contract calls for bounded range reads and complete SHA-256 verification; concrete lifecycle retention remains unimplemented. Integration map completion must require actual Storage-owner atomicity, payload retention through Journal eviction/checkpoint, and concrete consumer/producer adapters. This is not a completion claim.
