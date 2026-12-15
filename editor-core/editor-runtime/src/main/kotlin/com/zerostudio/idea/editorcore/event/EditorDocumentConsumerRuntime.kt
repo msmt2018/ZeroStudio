@@ -55,40 +55,59 @@ public class EditorDocumentConsumerRuntime(
       subscriptionId = consumerId,
       cursor = initialState.toStreamCursor(),
     )
-    val processor = com.zerostudio.idea.flow.event.editor.processor.DocumentChangeProcessor(
-      initialState = initialState,
-      applier = applier,
-    )
-    val recovery = EditorDocumentConsumerRecovery(
-      producer = producer,
-      registration = registration,
-      processor = processor,
-      stream = stream,
-      snapshotInstaller = snapshotInstaller,
-      config = config,
-    )
-    val handle = EditorStreamHandle(
-      stream = stream,
-      registration = registration,
-      processor = processor,
-      ownerScope = ownerScope,
-      onRecoveryRequired = recovery::recover,
-    )
-    val session = EditorDocumentConsumerSession(
-      consumerId = consumerId,
-      processor = processor,
-      registration = registration,
-      stream = stream,
-      handle = handle,
-      journalDurability = producer.journal?.durability,
-    )
-    sessions[consumerId] = session
-    handle.job.invokeOnCompletion { failure ->
-      if (failure != null && failure !is CancellationException) {
-        runCatching { onFailure(consumerId, failure) }
+    try {
+      val processor = com.zerostudio.idea.flow.event.editor.processor.DocumentChangeProcessor(
+        initialState = initialState,
+        applier = applier,
+      )
+      val recovery = EditorDocumentConsumerRecovery(
+        producer = producer,
+        registration = registration,
+        processor = processor,
+        stream = stream,
+        snapshotInstaller = snapshotInstaller,
+        config = config,
+      )
+      val handle = EditorStreamHandle(
+        stream = stream,
+        registration = registration,
+        processor = processor,
+        ownerScope = ownerScope,
+        onRecoveryRequired = recovery::recover,
+      )
+      val session = EditorDocumentConsumerSession(
+        consumerId = consumerId,
+        processor = processor,
+        registration = registration,
+        stream = stream,
+        handle = handle,
+        journalDurability = producer.journal?.durability,
+      )
+      sessions[consumerId] = session
+      handle.job.invokeOnCompletion { failure ->
+        when {
+          failure != null && failure !is CancellationException ->
+            runCatching { onFailure(consumerId, failure) }
+          failure == null &&
+            producer.stream.state.value.lifecycle ==
+              com.zerostudio.idea.flow.event.editor.stream.DocumentStreamLifecycle.OPEN ->
+            runCatching {
+              onFailure(
+                consumerId,
+                IllegalStateException(
+                  "Consumer collection stopped while its producer stream remained open",
+                ),
+              )
+            }
+        }
       }
+      session
+    } catch (failure: Throwable) {
+      if (!registration.isAttached) {
+        runCatching { stream.unregisterConsumer(registration) }
+      }
+      throw failure
     }
-    session
   }
 
   public fun get(consumerId: DocumentConsumerId): EditorDocumentConsumerSession? =
