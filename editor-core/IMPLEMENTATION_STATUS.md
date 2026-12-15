@@ -177,3 +177,27 @@ No 100 MiB end-to-end device/performance evidence is present. Do not mark the ed
 - Current main Flow Event Core #322 and Editor Core/Flow Event #846 both failed at `:flow-event:flow-event-core:compileKotlin` with unresolved `onAwait` and duplicate `EventId` / `EventSequence`; tests did not run. Build Android APK #3352 is in progress. No exact-head Editor Runtime build/test success is recorded.
 - Earlier #383/#3313 failures and #398/#3342 run states belong to earlier HEADs and are historical, not the latest HEAD result.
 
+
+## PR #634 — A7 viewport demand and transient page-load budget increment
+
+Current persistent branch: `feat/editor-renderer-flow-event-expansion`.
+
+Added 4 production Kotlin files in `:editor-core:document-paging`:
+- `PageLoadReservation.kt` — idempotent temporary decoded-memory reservation.
+- `PageLoadByteBudget.kt` — FIFO weighted admission, cancellation-safe waiters, configurable queue cap (default 1,024), close semantics and statistics.
+- `ViewportPageDemandAdapter.kt` — converts a revision-bound measured viewport range to prefetch demand and excludes all visible pages.
+- `PagePrefetchDemandController.kt` — owns latest per-session demand and replaces it by monotonic generation.
+
+Modified production files:
+- `PagePrefetchCacheCoordinator.kt` — reserves a conservative 2× UTF-8 extent for decoded UTF-16 memory before snapshot acquisition/read; releases on admission, failure or cancellation; exposes load-budget diagnostics.
+- `PagePrefetchPolicy.kt` — caps each demand at 4,096 page identities.
+
+Added JVM test sources:
+- `PageLoadByteBudgetTest.kt`
+- `ViewportPageDemandAdapterTest.kt`
+- `PagePrefetchDemandControllerTest.kt`
+- Extended `PagePrefetchPolicyTest.kt` with the hard-cap regression.
+
+Status: SOURCE / TEST SOURCE. No exact-head Gradle compile or unit-test pass is asserted. Real Compose viewport callback/PDE attach lifecycle wiring, legacy fragment-server/cache consolidation, integration, device and 100 MiB performance evidence remain open.
+
+Demand replacement race hardening: `PagePrefetchDemandController` now cancels the previous job synchronously before starting the replacement lazy job and joins the prior job before executing. Added a rapid-submit regression test. Isolated Kotlin compiler/runtime checks of the byte-budget and controller logic passed using the local Kotlin compiler and coroutines runtime; this is not a Gradle module build or JUnit execution and does not raise BUILD / UNIT_TEST status.

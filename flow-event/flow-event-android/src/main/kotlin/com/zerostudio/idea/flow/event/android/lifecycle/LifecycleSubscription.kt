@@ -1,14 +1,36 @@
 package com.zerostudio.idea.flow.event.android.lifecycle
 
-import com.zerostudio.idea.flow.event.core.subscription.SubscriptionHandle
 import kotlinx.coroutines.Job
-import java.util.concurrent.atomic.AtomicBoolean
+import kotlinx.coroutines.cancelAndJoin
 
-/** Lifecycle-owned facade for a Core subscription or Flow collection. */
+/**
+ * Handle for work whose collection is controlled by an Android Lifecycle.
+ *
+ * Closing is non-blocking and idempotent. Use [cancelAndJoin] when teardown must wait until the
+ * active lifecycle block has released its upstream subscription and callback registrations.
+ */
 public class LifecycleSubscription internal constructor(
-  job: Job,
-  private val activeCollection: AtomicBoolean,
-) : SubscriptionHandle by SubscriptionHandle.from(job) {
-  override val isActive: Boolean
-    get() = activeCollection.get()
+  private val job: Job,
+) : AutoCloseable {
+  public val isActive: Boolean
+    get() = job.isActive
+
+  public val isCompleted: Boolean
+    get() = job.isCompleted
+
+  public fun cancel() {
+    job.cancel()
+  }
+
+  public suspend fun join() {
+    job.join()
+  }
+
+  public suspend fun cancelAndJoin() {
+    job.cancelAndJoin()
+  }
+
+  override fun close() {
+    cancel()
+  }
 }

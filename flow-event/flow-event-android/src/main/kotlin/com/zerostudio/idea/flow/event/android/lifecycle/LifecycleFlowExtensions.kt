@@ -1,13 +1,21 @@
 package com.zerostudio.idea.flow.event.android.lifecycle
 
 import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.flowWithLifecycle
+import com.zerostudio.idea.flow.event.android.requireValidMinActiveState
 import kotlinx.coroutines.flow.Flow
 
-/** Collects a Flow while [lifecycleOwner] is active, cancelling and restarting across stops. */
-public fun <T> Flow<T>.collectWithLifecycle(
-  lifecycleOwner: LifecycleOwner,
+/**
+ * Returns a flow that collects upstream only while [lifecycle] is at least [minActiveState].
+ *
+ * The upstream is cancelled below the threshold and recollected when the lifecycle becomes
+ * active again. This is a lifecycle gate, not a replay mechanism: emissions produced while stopped
+ * are not recovered unless the upstream itself retains state or replay.
+ */
+public fun <T> Flow<T>.flowWhileAtLeast(
+  lifecycle: Lifecycle,
   minActiveState: Lifecycle.State = Lifecycle.State.STARTED,
-  collector: suspend (T) -> Unit,
-): LifecycleSubscription =
-  LifecycleEventCollector(lifecycleOwner, minActiveState).collect(this, collector)
+): Flow<T> {
+  minActiveState.requireValidMinActiveState()
+  return flowWithLifecycle(lifecycle, minActiveState)
+}

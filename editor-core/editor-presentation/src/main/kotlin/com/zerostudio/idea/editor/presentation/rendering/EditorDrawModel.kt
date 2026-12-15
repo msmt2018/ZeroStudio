@@ -13,6 +13,7 @@ import java.util.Collections
  * document-wide String or derive text by materializing the backing document.
  */
 class EditorDrawFrame(
+  val documentId: DocumentId,
   val documentVersion: DocumentVersion,
   val visibleRange: TextRange,
   val viewportWidthPx: Float,

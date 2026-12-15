@@ -82,3 +82,26 @@ Instrumented/performance tasks must run on explicit devices and publish:
 - raw test output and pass/fail thresholds.
 
 CI unit tests do not establish device memory/performance acceptance. Never mark the 100 MiB goal PERF or DEVICE without the artifacts above.
+
+
+### Prefetch tests added — 2026-12-14
+
+- `PagePrefetchDemandTest.kt`: bounded ordered request acceptance; duplicates, wrong priority order and over-budget list rejection.
+- `PagePrefetchPolicyTest.kt`: forward/backward/neutral priority, edges and empty/out-of-range demand.
+- `PagePrefetchSchedulerTest.kt`: bounded concurrent loader count.
+
+These are test sources only; exact-head UNIT_TEST remains unverified.
+
+
+### PDE-4 viewport-demand and load-budget regression sources
+
+- `PageLoadByteBudgetTest.kt`: weighted FIFO admission, exact reservation accounting, idempotent release, cancellation of queued requests, oversized request and terminal close.
+- `ViewportPageDemandAdapterTest.kt`: visible page exclusion, half-open range behavior, EOF anchoring, empty-document behavior and out-of-extent rejection.
+- `PagePrefetchDemandControllerTest.kt`: latest-generation replacement, monotonic generation enforcement, cancellation of owned work and preservation of caller-scope ownership.
+
+These are test sources only; BUILD / UNIT_TEST / INTEGRATION remain unverified until exact-head workflows complete.
+
+
+Additional hard-bound coverage: `PageLoadByteBudgetTest.reservationQueueHasAHardCapacity` verifies queue saturation rejection; `PagePrefetchPolicyTest.prefetchWindowHasAHardMaximum` verifies the per-demand page-count cap.
+
+`PagePrefetchDemandControllerTest.rapidlySupersededLazyDemandCannotLeaveOlderJobRunning`: first demand is already active, intermediate lazy demand is superseded before dispatch, and latest demand must execute without leaving the first job active.

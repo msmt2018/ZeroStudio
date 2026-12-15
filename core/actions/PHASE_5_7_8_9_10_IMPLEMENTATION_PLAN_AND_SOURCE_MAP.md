@@ -565,3 +565,71 @@ A phase is accepted only when:
 - no old API bridge was introduced;
 - accessibility, responsive behavior and error paths are evidenced;
 - performance claims have reproducible benchmark/profiler output.
+
+
+## 2026-12-15 implementation delta — Phase 8 Editor Runtime adapters
+
+This dated section supersedes the earlier blocker statement in §2.2 for the current source tree. It records source implementation only; exact-head compilation and runtime acceptance remain pending.
+
+### Production files added or changed
+
+| Path | Change | Responsibility / safety boundary |
+|---|---|---|
+| `editor-core/editor-runtime/build.gradle.kts` | Added public dependency on `:core:actions:core` | Makes the ActionRuntime and provider contracts used by the public runtime composition root available to this module and downstream hosts. |
+| `.../actions/EditorActionRuntime.kt` | Replaced the incomplete registration setup | Registers both EditorSelection and EditorTextClipboard providers; requires application Context for the Android clipboard adapter; invalidates per-session Action state on detach; retains deterministic provider/runtime close ordering. |
+| `.../actions/EditorActionContextFactory.kt` | New | Captures immutable document identity/version/length/line count, read-only state, language ID and primary cursor endpoints from one version-consistent snapshot; closes the snapshot lease before returning. |
+| `.../actions/EditorSessionSelectionGateway.kt` | New | Resolves the live session on every call; rejects stale session/document/selection context; uses stable cursor identity and UTF-8 byte offsets for Select All/Clear Selection; preserves multi-cursor identities. |
+| `.../actions/EditorSessionClipboardGateway.kt` | New | Android clipboard boundary; Copy/Cut/Paste use bounded document snapshot reads, revision-fenced edit transactions, explicit 4 MiB clipboard limit, and typed failure results. |
+
+### Explicit behavior
+
+- No editor text is stored in ActionContext or ActionDefinition.
+- No Activity/View/Compose reference is retained by Core or provider definitions.
+- Clipboard selection text is read in bounded chunks (128 KiB per read) and never silently truncated. Selections above 4 MiB are rejected with an explicit failure.
+- Cut publishes clipboard content before attempting the version-bound deletion; if the document transaction conflicts or fails, the document remains unchanged and the clipboard still contains the copied text.
+- Paste and Cut use the authoritative EditorDocument transaction path and do not introduce a second undo/history implementation.
+- Contexts include the primary cursor endpoints even when collapsed, so stale caret/selection actions can be rejected rather than applying to a newer cursor location.
+
+### Remaining Phase 8 work
+
+- Expose ActionTree resolution and ActionInvoker dispatch through an actual Compose Editor Host binding; this increment does not claim that a visible editor page consumes the snapshots.
+- Add providers for undo/redo, cursor/line operations, search, language/LSP, file tree, project, build, terminal, Git and other domains only after each domain gateway and owner lifecycle are identified.
+- Keep provider registrations scoped to the owning EditorActionRuntime; project/application providers require their own owner and teardown.
+- Phase 8 remains IN PROGRESS until live host registration, snapshot collection, invocation, cancellation, stale-context rejection and domain migration are integrated and validated.
+
+No test source was added or planned in this implementation increment, in accordance with the source-map-first gate.
+
+
+## 2026-12-15 source-map reconciliation — active Editor Runtime and host dependencies
+
+This addendum supersedes stale descriptions in earlier sections that state the Editor Runtime gateways are absent. Current documentation/source references identify active production adapters in `:editor-core:editor-runtime`:
+
+- `actions/EditorActionRuntime.kt`: registers Selection and Text Clipboard providers; owns provider/runtime lifecycle and session attach/detach.
+- `actions/EditorActionContextFactory.kt`: captures immutable, revision-bound editor context from a consistent document snapshot.
+- `actions/EditorSessionSelectionGateway.kt`: resolves live session and fences stale context for selection operations.
+- `actions/EditorSessionClipboardGateway.kt`: Android clipboard boundary with bounded reads and revision-fenced transactions.
+
+Do not treat these adapters as the complete Phase 8 host integration. The critical next dependency slice is the actual active Compose Editor Host binding: collect ActionTree/ActionState snapshots for the active session and dispatch through a host-owned ActionInvoker, with context supplier, explicit owner, cancellation and detach disposal. Proposed host file names in §5.2 remain conditional on inspection of the active editor-core host structure; do not create speculative or duplicate host abstractions.
+
+### Navigation Host scenario completeness requirements
+
+The Phase 5 file map must retain explicit ownership and behavior for: Activity handoff/result/deep links; existing Fragment NavController/NavGraph integration and recreation; View embedding; Compose full-screen/nested/editor-pane/side-panel/modal destinations; multi-project/multi-editor independent HostId; typed arguments/results; process death and saved-state restore; predictive Back/Escape; permission/target-unavailable failures; duplicate destination policies; host disposal and task/subscription cleanup. Do not introduce a second application Back Stack.
+
+### Phase dependency and source-only gate
+
+1. Finish/reconcile all source maps and plan artifacts (Phase 5 host map, Phase 7 renderer+policy map, Phase 8 domain-provider map, Phase 9 deletion/caller map, Phase 10 measurement/workload map).
+2. Implement production source batches in dependency order; every batch changes 5–50 meaningful files, without padding.
+3. Only after all maps/plans are complete, author or expand test source. Existing tests may be read as repository evidence but must not be used to bypass this gate.
+4. Workflow repair may be performed independently when a concrete Actions workflow failure is identified; record workflow/config, dependency, production compile, test-source compile, test execution and device/runtime failures separately.
+
+### Phase 8 domain migration scenario requirements
+
+For each provider domain, map Action IDs/groups/surfaces, context schema and revision, state evaluator, typed gateway, owner/task policy, permission boundary, concurrency/idempotency, unavailable capability, stale context, offline/network failure, partial success, cancellation/timeout and provider unload. Domains in scope: Editor selection/clipboard/history/cursor/line/search/LSP; file tabs/tree; project and navigation/sidebar; terminal; build; debugger; Git; designer; Markdown/preview; AI; extensions. Android/editor/LSP/Git/project implementations must reside in appropriate integration modules, not JVM Core.
+
+### Phase 9 deletion source map
+
+Before removal, inventory production callers, resources, manifest declarations and Gradle dependencies for ActionItem/ActionData/ActionsRegistry/ActionMenu/ActionStyle/SidebarActionItem/FillMenuParams/OnActionClickListener/EditorActionItem/actionUtils and old DefaultActionsRegistry. Directly migrate each caller; no facade or compatibility bridge. Remove legacy XML/menu/resources/dependencies only after reference counts are zero and active host replacements are verified. Preserve unrelated dependencies with actual consumers.
+
+### Phase 10 evidence map
+
+Measurement source planning must identify reproducible benchmark fixtures and instrumentation ownership for registry/provider/tree, dispatcher/task queue, navigation restore, renderer recomposition/frame performance, retained heap/lifecycle and accessibility/device matrix. Capture baseline before thresholds; record p50/p95/p99, allocations, heap, frame time/jank, cancellation/restore/unload latencies, run count and environment. No threshold or performance claim is invented before baseline data.

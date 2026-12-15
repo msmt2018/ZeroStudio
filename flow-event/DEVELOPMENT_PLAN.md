@@ -1,3 +1,11 @@
+> **AGP plugin marker resolution repair（2026-12-15，PR #640）**：Flow Event workflow 在 Gradle project configuration 阶段、任何模块源码编译前，无法解析 `com.android.application:9.5.0`。AGP 9.5.0 的官方发布说明要求 Gradle 9.6.0，当前 wrapper 已是 9.6.0，因此不降级 AGP；将权威 `google()` plugin repository 前置，避免先经过 Central/Plugin Portal 镜像造成 Android plugin marker 解析失败。需以 exact-head 重跑确认。
+
+> **Android Lifecycle adapter compile repair（2026-12-15，PR #640）**：`LifecycleEventCollector` 曾把未公开、未使用的 AtomicBoolean 状态额外传入只接受 Job 的 `LifecycleSubscription`，现移除无效状态并保留 repeatOnLifecycle collection/cancellation 语义。`:flow-event:flow-event-android` 的 `LifecycleEventDomainExtensions` 使用 Runtime 的 `EventDomain`，但 Android 模块未声明 Runtime 依赖；现添加 `api(project(":flow-event:flow-event-runtime"))`，使公开扩展 API 的类型依赖正确传递。等待 exact-head CI 验证。
+
+> **Flow Event / Sora build blocker repair（2026-12-15，PR #640）**：从 main exact-head 的 CI 日志定位到 `InMemoryEventBus.kt` 中两套 scope/sequence reclamation 实现被重复合并，造成重复属性、重复 `releaseScope` 和重复 `TopicStream.initialSequence` 构造参数；已保留按 scope 反向索引回收的实现并移除旧重复实现。Sora module 缺少公开 API 所需的 `androidx.collection` 依赖，且 11 个源码文件仍引用旧 namespace 的 `io.github.rosemoe.sora.R`；已将 collection 作为 API 依赖并统一到 module namespace `com.zerostudio.idea.editorcore.sora.R`。以上为源码修复，不代表构建已通过，必须等待 PR exact-head CI。
+
+> **Editor 生产源码首批落地（2026-12-15）**：以 main HEAD `2bcecc0bca818846692dd226b0e533bb47b2791e` 为基线，新建 `feat/flow-event-editor-foundation` 开发分支。审计确认 `:flow-event:flow-event-editor` 原先只有 Gradle 配置，没有 `src/main` 生产源码；旧 `:editor-core:editor-runtime` 中已有的 EditorEventHub/DocumentEventBinding 是 Core adapter，不等于 Editor 专项协议实现。本批新增 15 个生产 Kotlin 文件，覆盖 DocumentRevision/Sequence、UTF-16 TextRange/TextEdit、原坐标 Transaction、DocumentChange、Snapshot descriptor、version validator、sequencer、batch、atomic processor、in-memory journal、Core publisher/subscriber adapter、EditorInstance-local StateFlow。不新增测试源码。Journal 明确为进程内非持久化实现；Processor 原子性依赖 DocumentChangeApplier 契约；尚未宣称接入真实 Document engine。下一阶段继续完成 snapshot/resync、持久化 Journal SPI、外部文件变更协调、Sora/DocumentProvider adapter、save/history/language/search/format/diagnostics 协议和真实生产者接线。当前 main exact-head 的 Flow Event/Core、Editor Core、Renderer 三条验证均失败，尚未把任何失败标记为通过。
+
 > **本轮组合 Flow 托管订阅（2026-12-14）**：Core 新增 `Flow<EventEnvelope<T>>.subscribeIn`，将组合后的 cold event Flow 交给一个 owner child Job/SubscriptionHandle 管理；原 `EventSubscriber` 与 `ScopedEventBus` 托管入口复用同一过滤、失败、Lazy start 和取消实现。源码地图与 Core 模块计划已同步；新增测试覆盖 Lazy start、单次上游收集、过滤顺序和 owner cancellation。按模块顺序，本轮不扩展独立 Benchmark Gradle 模块；该 API 的生命周期性能比较留待 Core 验收通过后在 Benchmark 模块实现。当前验证受构建环境阻塞：Nyx 无法识别 linked worktree；使用仓库提供的 `ZEROSTUDIO_SKIP_NYX=true` 后，Gradle 又无法解析 Kotlin JVM 插件 `2.4.21`。因此本地 test/check 尚未通过或执行，不宣称本轮验证通过，也不宣称性能提升。
 
 > **Core 批量订阅注册扩展（2026-12-13）**：在现有单条 SubscriptionRegistry.register API 之外，新增 SubscriptionSpec、SubscriptionRegistrationGroup 和 registerAll/removeAll。整批 topic/scope topology 在写入前完成预检；注册只发布一次 immutable routing snapshot；组句柄关闭时批量移除并只发布一次新快照。新增 1,024 条批量注册、批次内/对现有拓扑冲突全量回滚、exact/descendant 顺序和幂等 teardown 测试；Registry JMH 增加 registerBatchAndUnregister，与逐条注册对照。该扩展优化生命周期写路径，不改变 lock-free snapshot dispatch、SharedFlow partition 或事件顺序语义。新源码尚待 exact-head CI；JMH 原始结果未采集，不宣称性能提升。
@@ -12,9 +20,9 @@
 
 # ZeroStudio Flow Event — 全场景开发计划与源码地图
 
-> 状态：沿用 `didactic-system` 与当前开放 PR #638，不创建并行分支/PR。Runtime 已提交 Hub/Domain/订阅与资源租赁、Hub Registry、非挂起域发布、子域管理、operation lifecycle 与 request/response lifecycle；Android 已开始 Lifecycle 托管 Flow/Core subscription、有界 callbackFlow adapter 与 ConnectivityManager 状态源，并将 onboarding 网络状态 UI 迁移到 application bridge 提供的共享 StateFlow。Settings 域现接入 `PreferenceManager` 的 value-free typed event bridge，并由 `IDEApplication` 消费 PreferenceChanged/PreferenceRemoved 后读取当前值更新日志、主题和 locale；Network 域由 application-scope bridge 将 Android Connectivity 快照发布到 `NetworkTopics.events`，并为 onboarding 提供当前快照 StateFlow；event topic 本身仍为瞬时流、没有重放保证。旧 EventBus 仍为未迁移消费者提供兼容通路。Runtime、Android 全计划与整体验收仍未完成。根 Gradle 验证受 Google Maven AGP 9.5.0 解析阻塞；Runtime 本轮用 Gradle 自带 Kotlin 2.3.21、缓存 Coroutines 1.8.0 离线编译 Core/Contracts/Runtime 全部生产源码，并运行 8 项 Request lifecycle 测试通过；Android callback adapter 生产源码已由同一离线编译器编译，7 项 callback adapter/registration tests 通过本地 JUnit 兼容运行器；Connectivity 实现和 12 项 JVM tests 也已用本地 JUnit 兼容运行器通过，其中 Android API 编译使用临时签名 stub，不能视为 SDK 验证。Settings 的 Core/Contracts/Runtime 与 bridge 离线兼容 harness 已通过 changed/removed 事件传递和 sink 取消清理检查；其 JUnit 测试、应用级编译/运行尚未验证。Android Lifecycle tests 也尚未执行。这些离线检查不等同项目 Kotlin 2.4.21 的正式 Gradle/JUnit 验证。18 域中目前 Settings 已形成真实 producer/consumer 接线，Network 已形成应用级 producer 和生命周期 StateFlow consumer 接线，但 `NetworkTopics` 尚无业务 subscriber；另 16 域及 Settings 其余契约族仍未完成。P0 旧事件系统迁移审计与 P1 Core 压力/性能验收也仍未全部关闭。主线历史状态如下：P1 Core 基础实现已合入 main，PR #631 的 Core test/check 曾通过；Editor 与其余模块仍待后续阶段。
-> 核对基线：2026-12-12，main HEAD `c37d5a7af99b0a9f47a031bb46d8914cd07b8c2e`。Flow Event 源码、Gradle 配置和代码搜索在前一 main HEAD `170c0cd5bfb203c3b1b6d94b75452a0d60ba0da7` 核验；其后 main 仅新增 Editor 源码地图文档提交，未改变本次核对的 Flow Event 源码/配置。
-> 最新主线核对：PR #620 于 `11438aaac1497f63c52409a4dac027c45144ad9e` 合入 P1 Core；PR #597 随后合并的额外差异仅为 `settings.gradle.kts` 再次 include `:flow-event:flow-event-core`，当前文件存在重复声明。Flow Event Core Verification #308 在编译阶段失败，main push run #309 被取消；当前没有可确认通过的 mainline Core 验证。
+> 状态（2026-12-15）：Core、Contracts、Runtime、Android 的 Gradle 模块与主要生产源码已存在；Editor Gradle 模块此前为空，本轮开始补齐生产协议。Editor 专项仍处于生产实现阶段；P0 旧 EventBus 调用点审计/迁移未关闭。Testing 与 Diagnostics 模块尚未注册为正式 Gradle 模块；Benchmark 已注册但需按模块顺序推进。main exact HEAD 的 Flow Event、Editor Core、Renderer 验证失败，不能宣称构建通过。
+> 核对基线：2026-12-15，main HEAD `2bcecc0bca818846692dd226b0e533bb47b2791e`；Editor 生产源码首批工作分支 `feat/flow-event-editor-foundation`。
+> 主线状态：PR #620 合入 P1 Core，PR #621 文档复核已合并。历史 Core Verification #308 编译失败、#309 被取消；当前 main 精确 HEAD 的 Core #322 与 Editor Core/Flow Event #846 均失败于 Core 编译，APK #3352 正在运行，尚无成功验证结论。
 > 目标：为 ZeroStudio 建立统一、强类型、可组合、可观测、可测试的 Kotlin Flow 事件基础设施，覆盖 IDE 当前业务与未来扩展场景。
 > 约束：简单场景保持简单；复杂场景按需引入隔离、背压、顺序、持久化和恢复能力。事件系统不替代 UI 回调、Repository、数据库事务、任务执行器或 IPC。
 
@@ -395,10 +403,8 @@ api/
   [x] ScopedEventBus.kt             # EventScope-aware publish/subscribe 与部分扇出结果
 model/
   [x] EventEnvelope.kt
-  [x] EventMetadata.kt           # legacy source + typed EventOrigin view; schemaVersion remains distinct from EventVersion
-  [x] EventId.kt                 # 单个事件实例的稳定标识
-  [x] EventIdentity.kt           # CorrelationId / CausationId / ScopeId
-  [x] EventSequence.kt           # topic/scope partition 内的投递序号
+  [x] EventMetadata.kt
+  [x] EventIdentity.kt           # EventId / CorrelationId / CausationId / ScopeId / EventSequence；当前唯一声明位置
   [x] EventVersion.kt            # 领域状态修订号；与投递序列和 schemaVersion 分离
   [x] EventOrigin.kt             # 类型化、非敏感来源标识；兼容旧 source String
 scope/
@@ -504,63 +510,77 @@ util/
 
 ### 7.2 flow-event-contracts
 
-包：`com.zerostudio.idea.flow.event.contracts`
-当前实现按 18 个业务域聚合文件，避免按候选清单创建空壳文件。下表是工作分支中的实际源码地图；文件存在不代表对应域已完成 producer/consumer 审计或接受验收。
+Gradle project: `:flow-event:flow-event-contracts`; package root: `com.zerostudio.idea.flow.event.contracts`.
 
-```text
-src/main/kotlin/com/zerostudio/idea/flow/event/contracts/
-  common/Identifiers.kt
-  interaction/InteractionEvents.kt
-  editor/EditorEvents.kt
-  workspace/WorkspaceEvents.kt
-  project/ProjectBuildEvents.kt
-  terminal/TerminalEvents.kt
-  debugger/DebuggerEvents.kt
-  network/NetworkEvents.kt
-  storage/StorageEvents.kt
-  settings/SettingsEvents.kt
-  plugin/PluginEvents.kt
-  lsp/LanguageServerEvents.kt
-  git/GitEvents.kt
-  search/SearchEvents.kt
-  ai/AssistantEvents.kt
-  security/SecurityEvents.kt
-  preview/PreviewEvents.kt
-  lifecycle/LifecycleEvents.kt
-  collaboration/CollaborationEvents.kt
-src/test/kotlin/com/zerostudio/idea/flow/event/contracts/
-  DomainTopicSubscriptionTest.kt
-```
+Contracts defines stable typed domain vocabulary for the fixed 18 business domains. It depends on Core only; it does not execute commands, own subscriptions, implement Android adapters, persist events or replace repositories.
 
-这批 API 为 18 个域提供了强类型 Topic 和基础事实/状态/进度契约；测试覆盖 Topic ID 唯一性、逐域 Core 发布/订阅和代表性字段约束。各域详细候选类型、尚缺事件族和后续拆分建议见 [Contracts 模块计划](./modules/FLOW_EVENT_CONTRACTS_MODULE_PLAN.md)；Core/Contracts exact-head Gradle 验收通过前不得标记为完成。
+The current main source tree contains 18 domain aggregate files, `common/Identifiers.kt` and `DomainTopicSubscriptionTest.kt`. Existing source presence is not proof of full domain integration or exact-head acceptance.
+
+Normative documents are now separated:
+
+- [Production development plan](./modules/FLOW_EVENT_CONTRACTS_MODULE_PLAN.md)
+- [Standalone source file map](./modules/FLOW_EVENT_CONTRACTS_SOURCE_MAP.md)
+
+The module plan defines semantics, module boundaries, 18-domain coverage, admission evidence, implementation gates, tests, privacy and Definition of Done. The source map records exact existing files, declarations, owners, conditional split candidates and test inventory. Keep both synchronized with source changes.
+
+Core exact-head acceptance and the P0 legacy EventBus audit are hard gates for new production integration and migration. Contracts source declarations do not close either gate.
 
 ### 7.3 flow-event-android
 
+Gradle project: :flow-event:flow-event-android (Android Library). Package root:
+com.zerostudio.idea.flow.event.android. This adapter depends on Core and AndroidX lifecycle;
+it must not create another event bus or retain Activity/Fragment/View/Context in event payloads.
+
 ```text
+[x] LifecycleEventStream.kt              # cold Lifecycle callback Flow; observer removed on cancellation; late collection after DESTROYED completes immediately
+[x] LifecycleStateValidation.kt          # shared validation; rejects INITIALIZED/DESTROYED thresholds before launching
+[x] LifecycleEventSubscription.kt        # repeatOnLifecycle-managed Flow Event subscription
 lifecycle/
-  [x] LifecycleEventCollector.kt  [x] LifecycleSubscription.kt
-  [x] LifecycleFlowExtensions.kt  [x] LifecycleSubscriberExtensions.kt
-  [x] LifecycleScopedEventBusExtensions.kt
-compose/          # Reuse collectAsStateWithLifecycle/flowWithLifecycle; keep UI effects local
-dispatcher/       # Reuse standard CoroutineDispatchers; avoid wrapper-only API
+  [x] LifecycleEventCollector.kt         # lifecycle-gated suspend Flow collection
+  [x] LifecycleSubscription.kt           # idempotent cancel / cancelAndJoin handle
+  [x] LifecycleScopeProvider.kt          # LifecycleOwner-bound scope and repeat helper
+  [x] LifecycleFlowExtensions.kt         # flowWithLifecycle boundary; no replay promise
+compose/
+  [x] CollectEventAsState.kt             # collectAsStateWithLifecycle projection
+  [x] CollectEventWithLifecycle.kt       # composition + lifecycle scoped collector
+  [x] EventEffect.kt                     # typed EventSubscriber topic effect
+dispatcher/
+  [x] AndroidEventDispatchers.kt         # Main/Main.immediate/IO/Default
+  [x] MainThreadEventDispatcher.kt       # EventDispatcher implementation on Main.immediate
 callback/
-  [x] CallbackFlowAdapter.kt  [x] ListenerRegistration.kt
-  [x] CallbackRegistrationGuard.kt  [x] CallbackBufferOverflowException.kt
-connectivity/
-  [x] AndroidConnectivityPlatform.kt  [x] ConnectivityMonitor.kt
-  [x] ConnectivityPlatform.kt  [x] NetworkConnectivityState.kt
-  [x] NetworkTransport.kt
-tests/
-  [x] CallbackFlowAdapterTest.kt  [x] CallbackRegistrationGuardTest.kt
-  [x] ConnectivityMonitorTest.kt  [x] NetworkConnectivityStateTest.kt
-  [x] ConnectivityLifecycleTest.kt (stop/restart; execution pending)
+  [x] CallbackFlowAdapter.kt             # bounded callback bridge; overflow fails, never silently drops
+  [x] ListenerRegistration.kt            # thread-safe idempotent listener teardown
 util/
-  # Activity/Fragment LifecycleOwner and Core EventScope APIs need no wrappers
-src/test/
-  [x] LifecycleFlowExtensionsTest.kt
+  [x] ActivityEventExtensions.kt         # ComponentActivity lifecycle subscription
+  [x] FragmentEventExtensions.kt         # Fragment + viewLifecycleOwner subscriptions
 ```
 
-`ConnectivityMonitor` exposes current Android default-network capability snapshots as a cold, conflated Flow and unregisters one listener per active collection. It does not publish Network contracts itself; callers map the platform-neutral state into an appropriately scoped business event. Ten Connectivity JVM tests pass through the offline Kotlin/JVM compatibility harness; Android API source compilation used temporary signature stubs and is not Android SDK/API compatibility validation. Official Android Gradle/JUnit testing remains blocked by AGP 9.5.0 resolution.
+Tests:
+```text
+[x] LifecycleEventStreamTest.kt          # per-collector observer ownership, ON_ANY filtering, destroy completion, cancellation cleanup, late-after-destroy completion
+[x] LifecycleStateValidationTest.kt      # repeatOnLifecycle-compatible threshold validation
+[x] callback/CallbackFlowAdapterTest.kt
+[x] callback/ListenerRegistrationTest.kt    # concurrent close invokes unregister exactly once
+[x] dispatcher/MainThreadEventDispatcherTest.kt
+[x] lifecycle/LifecycleSubscriptionTest.kt
+```
+
+Android adapter test inventory is now six JVM test source files. The Lifecycle stream handles a late
+collector explicitly: AndroidX Lifecycle does not replay an earlier ON_DESTROY callback to a newly
+registered observer, so a collector attached after the owner is already DESTROYED completes
+immediately instead of remaining suspended indefinitely. The event stream cannot reconstruct a
+historical destroy transition and therefore emits no synthetic ON_DESTROY for late collectors.
+
+The callback bridge is deliberately bounded. Callback sources cannot suspend, so a full buffer closes
+the stream with CallbackFlowOverflowException rather than silently losing ordered events or growing
+an unbounded queue. Listener teardown is idempotent and owned by awaitClose. Main-thread dispatch
+controls thread affinity only; it does not claim event ordering or processing acknowledgement.
+
+Compose adapters depend on AndroidX Lifecycle Compose and Compose Runtime. Activity/Fragment helpers
+use their corresponding lifecycle scopes; view-bound Fragment work must use
+subscribeWhileFragmentViewAtLeast, not the Fragment's longer-lived lifecycle.
+
+### 7.4 flow-event-editor
 
 `core:app` now owns a singleton `ConnectivityEventBridge` that maps each monitor snapshot to a `ConnectivityChanged` contract, publishes it through the application root domain, and projects the typed event through an owned Runtime subscription into a read-only latest-state StateFlow. The onboarding network consumers collect that StateFlow with Lifecycle ownership, so they share one platform listener instead of registering one listener per screen. Source failures are logged and retried with capped exponential backoff; the event topic itself remains transient and has no replay, and conflated platform updates are not an audit log. No other domain currently subscribes to `NetworkTopics`.
 
@@ -754,6 +774,12 @@ internal/
 
 诊断模块可选启用；默认生产模式控制采样和开销；导出报告必须脱敏。
 
+### 7.9 旧 EventBus 兼容桥（不创建）
+
+不建立 `flow-event-compat`、LegacyEventPublisher/Subscriber 或旧 API facade。迁移按领域和调用点分阶段直接改为 Flow Event API；确有边界需要时，只允许新 API 内部的业务适配器，不保留 `EventBus.getDefault()`、`@Subscribe`、`ThreadMode`、`EventReceiver` 等旧入口。Sora Editor 自身 EventManager 是独立机制，通过专用 adapter 选择性桥接，不与旧全局 EventBus 混为一谈。
+
+
+
 ## 8. 旧 EventBus 迁移地图
 
 旧模块：
@@ -864,14 +890,14 @@ include(
 
 | 阶段 | 当前状态 | 证据与边界 |
 |---|---|---|
-| P0 — 旧事件系统审计 | **进行中，未关闭** | GitHub 索引仍命中旧 EventBus 生产者、订阅者和注册入口；`:core/app`、`:core/common`、`:editor/impl` 仍有旧模块依赖，`AppEventsIndex` 仍由 app 的 kapt 配置生成。缺本地 exhaustive scan、generated source 核验、完整构建基线和运行时生命周期测试。 |
-| P1 — Core | **基础测试/检查已通过；并发与性能验收仍进行中** | 最近一次已通过的 Flow Event JVM/Android module verification 是 Run #49052901052，验证 head `54d7a0ea738199b52352c256cf24c13cc33db1d5`。后续 Run #49058154821 已取消，不计为验证。当前 managed subscription benchmark、JSON JMH 报告和手动 1/4/8 worker workflow 的最新提交正在等待 exact-head CI；JMH 原始性能测量、长时堆保留、Android 设备性能和 P0 旧 EventBus 调用点审计仍未完成。 |
-| P2 — Contracts | **18 域首批契约与订阅测试已实现；验收未完成** | 工作分支新增 18 个强类型 Topic、共享 ID/错误/进度契约及跨域 Core 发布/订阅测试；CodeFactor `detekt.UnnecessaryParentheses` 问题已清理，最新已推送 head 检查通过。Gradle 测试仍被根构建 AGP `9.5.0` 插件解析阻塞（`dl.google.com` DNS 不可达）；producer/consumer 迁移、逐域覆盖审计与 exact-head CI 仍未完成。 |
-| P3 — Android | **Lifecycle/callback/connectivity 首批生产 API 已实现；模块验收未完成** | 已有 Lifecycle 托管 Flow/Core/Runtime EventDomain subscription、有界 callbackFlow adapter，以及可注入测试的 Android ConnectivityManager 状态源；两个 onboarding 网络消费者已切换为 lifecycle-owned Flow collector，并保留 metered/background-data 状态。Compose、ProcessLifecycle、ViewModel scope 和标准 dispatchers 决定复用官方 API，不创建薄包装；SAF/permission/storage/process callback、Android SDK compile/device test 与 exact-head 验证仍待实现。Connectivity JVM tests 已通过离线兼容运行器，但新增 Lifecycle tests 尚未正式 Gradle/JUnit 验证。 |
-| P4 — Editor | **Gradle 模块已注册；生产 API 未开始** | `:flow-event:flow-event-editor` 已作为 Kotlin/JVM library include，并依赖 Core 与 Contracts；DocumentChange、版本校验、事务、增量合并、重同步、Journal 和 adapter 仍待实现。 |
-| P5 — Runtime | **Hub/Domain/订阅与 resource lease 生命周期基础进行中；模块验收未完成** | 已有 Hub registry、Scope managers、request/operation lifecycle 与有序域关闭；增加进程级 `ApplicationEventRuntime`、并发安全的 application root domain、Hilt Singleton 装配和 Android `EventDomain` 生命周期订阅边界。Settings 首条应用级 producer/consumer 已接入；Network bridge 先建立 Runtime subscription，再将 connectivity typed event 发布到 application root，由订阅处理器更新 StateFlow，两个 onboarding screen 按 Lifecycle 收集该状态并共享单个 ConnectivityManager listener。当前没有其他业务域直接订阅 `NetworkTopics`。Settings 离线兼容 harness 验证了 changed/removed 发布订阅和 sink 清理；Connectivity bridge 新增 Runtime/StateFlow 集成测试与应用编译尚未验证。应用只拥有根域，workspace/account/window 等业务子域仍由各自 owner 创建和关闭。Recovery/health monitoring、startup rollback 与逐域 producer/consumer 审计仍待实现。当前 Gradle 验证被根构建 AGP 9.5.0 插件解析阻塞（`dl.google.com` DNS 不可达）；跳过 Nyx 仅用于定位该阻塞，不构成测试通过。 |
-| Testing / Benchmark / Diagnostics | **Benchmark 主体源码已完成，原始测量待执行；Testing 与 Diagnostics 未开始** | `:flow-event:flow-event-benchmark` 已有 Registry、端到端 admission/receipt、并发 publisher、多分区、延迟、背压、partition lifecycle 和 managed subscription lifecycle 基准及 JUnit fixture。JMH 手动工作流现提供 1/4/8 worker JSON + GC profiler 报告；新批次尚待 CI，长时 heap-retention 与 Android 设备测量仍缺失。 |
-| Legacy retirement | **未开始** | 旧 EventBus 三模块仍 include，业务依赖和调用点仍存在。 |
+| P0 — 旧事件系统审计 | **进行中，未关闭** | main 仍 include 旧 EventBus 三模块；app/common/projects/preferences 和 annotation processor 仍有依赖或索引配置；Code Search 仍命中旧发布/订阅路径。未完成本地 exhaustive scan、生成源码核验和运行时生命周期验证。 |
+| P1 — Core | **源码已合入；当前开发分支修复待 CI** | main 盘点有 43 个生产 Kotlin 文件、20 个测试 Kotlin 文件。分支已移除错误的 `kotlinx.coroutines.selects.onAwait` package-level 导入；`Deferred.onAwait` 使用 Deferred 成员 select clause。重新核对的 main 源树中 `EventId` 与 `EventSequence` 均只在 `EventIdentity.kt` 声明，独立 `EventId.kt` / `EventSequence.kt` 文件不存在；旧 CI duplicate 报告作为历史证据保留，当前分支仍需精确 HEAD 构建确认。 |
+| P2 — Contracts | **未开始实现** | 18 个业务域仍是规划地图；没有 `:flow-event:flow-event-contracts` include。 |
+| P3 — Android | **生产源码已落地于开发分支；待精确 HEAD 验收** | `:flow-event:flow-event-android` 已 include；Lifecycle、Compose、主线程 dispatcher、bounded callbackFlow、listener teardown、Activity/Fragment/viewLifecycleOwner adapters 和对应 JVM 测试源码已按 7.3 地图实现。当前仍需 CI compile/test；未验证前不标记模块完成。 |
+| P4 — Editor | **部分实现：Editor-domain adapter** | `:editor-core:editor-runtime` 内有 3 个生产文件 + 1 个测试文件；依赖 Core，已实现领域 payload、typed topic、scope helpers、publish/collect/subscribe facade。真实 document/session producers 未接线；不是独立 `:flow-event:flow-event-editor` 模块，也未实现增量 Journal/resync。 |
+| P5 — 通用 Runtime | **未开始实现** | EditorEventHub 仅为 editor 专属 facade；通用 Hub/Domain/Scope lifecycle/recovery/monitoring 未落地；没有 `:flow-event:flow-event-runtime` include。 |
+| Testing / Benchmark / Diagnostics | **未开始实现** | 独立 Fake/contract test、benchmark、diagnostics modules 未纳入 Gradle。Core 内部已有测试源码，但当前 HEAD CI 尚未完成。 |
+| Legacy retirement | **未开始** | 旧三模块仍 include；业务调用点和注解索引仍存在。 |
 
 ### 13.2 当前 main 已确认的 Core 源码
 
@@ -970,585 +996,114 @@ Core 包含 `api`、`model`、`scope`、`stream`、`delivery`、`dispatch`、`su
 - P0 审计 PR 只提交审计文档、计划状态和必要的审计脚本；不提前修改旧业务调用点。
 - 旧 EventBus 只有在所有生产者/订阅者迁移、生成索引移除、全仓零引用且构建测试通过后才删除。
 
-本轮 P1 并发投递与基准设施（2026-12-13；提交 c1bf582e、7e588bd8、34df2f79、2f5c4023、5368e259、264ec48e、5cad789c、c2f73220、a73e05b5）：
-- 扩展 ScopedEventBusTest.kt：4 个并发 publisher 共发布 1,000 个事件，分别经 workspace descendant 与 project exact 两个独立分区接收；校验两个分区都收到完整事件集合且无重复。
-- 新增独立 :flow-event:flow-event-benchmark JVM 模块，采用 Version Catalog 中已有 JMH 1.37，不引入 JMH 依赖到 Core，也不进入 app runtime。
-- 新增 SubscriptionRegistryBenchmark.java，测量 1/8/32/128 个 registration 下的不可变快照 dispatch 与 register/unregister 快照重建；配置 JMH warmup、measurement、fork 与 GC profiler。
-- 新增 benchmark README，明确该基准只测 Registry 微路径，不代表端到端 EventBus/Android 性能，并规定可复现结果记录要求。
-- 更新 settings、Flow Event 验证工作流、README 与本源码地图；CI 增加 :flow-event:flow-event-benchmark:classes。
-- 最新 head 的测试执行与 Java/JMH annotation processing 编译仍待 CI 结果；未生成或声称任何性能数字。
 
-本轮 P1 基准与生命周期完善（2026-12-13；提交 123473b6、8935b00d、6f3b9233、1d1bab6a、630f9c91）：
-- 修改 `InMemoryEventBusBenchmarkSupport.kt`：teardown 在关闭 bus、取消并等待 collector launch 后，进一步取消并等待专属 parent `SupervisorJob`，确保基准 fixture 的协程所有权树完整释放；增加线程安全单事件发布入口，供共享状态并发基准调用。
-- 新增 `ConcurrentPublishEventBusBenchmark.java`：使用 `@State(Scope.Benchmark)` 让 JMH worker 共享同一个 bus、topic 和 exact-scope partition，测量多 publisher 争用同一分区 admission 锁的吞吐；继续覆盖 1/8/32 collectors。
-- 修改 benchmark Gradle task：通过 `-PjmhThreads=N` 映射 JMH `-t N`，可复现运行 1/4/8 publisher worker 对照组。
-- 更新 benchmark README 与本源码地图，说明该基准只覆盖单分区 contention，不代表多分区、慢消费者或端到端业务处理性能。
-- 本轮源码尚待 GitHub Actions 对最新提交完成编译与测试；没有采集 JMH 原始结果，不作性能提升结论。
+## 15. 2026-12-13 Editor / Android / File event extension status
 
+The editor-specific increment adds typed domain payloads and Android lifecycle integration without changing Flow Event Core delivery ownership.
 
-本轮 P1 多分区路由基准开发（2026-12-13；提交 fa29de51、b1fc87be、02ac865a）：
-- 新增 `ScopedPartitionEventBusBenchmarkSupport.kt`：构建显式父子 EventScope 链；每个祖先节点均创建独立的 `SELF_AND_DESCENDANTS` 分区订阅；从叶子 scope 发布时检查所有分区的接纳结果，并等待每一个 collector 收到该事件。对每次操作等待 receipt，避免仅测 admission 时长期积累未消费事件。
-- 新增 `ScopedPartitionEventBusBenchmark.java`：JMH 参数覆盖层级深度 1/4/8、每分区 collector 数 1/4，测量从叶子 scope 到多个祖先分区的完整路由与 collector receipt 路径。
-- 更新 benchmark README 与本节源码地图；明确当前基准只覆盖单发布者层级 fan-out，不覆盖多分区并发 publisher、慢消费者饱和或 tail latency。
-- 以上是基准源码开发，不代表已获得性能结果；等待最新分支 CI 验证编译和测试后，再决定下一项源码开发。
+### 15.1 Added editor-domain contracts
 
+- `EditorTextEvent.TransactionCommitted`: committed transaction metadata, stable transaction ID, document ID/version, canonical UTF-8 changed ranges, edit counts/byte deltas and origin. No text payload. Producers must publish after commit and after transaction-lock release.
+- `EditorFileEvent.ResourceChanged`: provider/resource URI change fact with optional document/version and provider revision.
+- `EditorFileEvent.OperationCompleted`: terminal copy/move/create/delete/rename/import/export/refresh result with bounded affected URI list and explicit failure code for failed/cancelled operations.
+- `AndroidHostLifecycleChanged`: opaque host ID plus lifecycle transition. It does not retain Android UI objects.
 
-本轮 P1 多分区与延迟基准扩展（2026-12-13；提交 b6296cb4、e8ede220、19e8cc8b）：
-- 扩展 `InMemoryEventBusBenchmarkSupport.kt`：增加单事件完整 receipt 方法；一个 JMH 样本包含 publish admission 与所有配置 collector 的接收确认。
-- 新增 `EventBusLatencyBenchmark.java`：采用 JMH `Mode.SampleTime`，覆盖 1/8/32 collectors，输出样本延迟分布；避免将 Throughput 模式均值误报为 P50/P95/P99。
-- 更新 benchmark README 与源码地图，说明延迟口径是 collector receipt，不是业务 handler 完成；不把协程桥接、路由、调度等子阶段延迟混称为纯 bus 内核耗时。
-- 当前 benchmark 仍需真实运行并保存 JMH JSON 原始结果；取消/关闭时延、慢消费者背压和长期堆保留仍未覆盖。
+These types are delivered through the existing editor-domain topic. `EditorEventHub.DOMAIN_TOPIC` schema version is advanced to 2. Scope helpers now include workspace, opaque file identity and host partitions in addition to document/application scopes.
 
+### 15.2 Android adapter status
 
+`editor-core/editor-runtime/event/AndroidEditorLifecycleEvents.kt` adds:
+- LifecycleEventObserver mapping of ON_CREATE/START/RESUME/PAUSE/STOP/DESTROY.
+- Non-blocking `tryPublish` with an explicit callback for the actual DeliveryResult; the adapter does not claim that admission equals consumer acknowledgement.
+- `subscribeWhileStarted`, which uses repeatOnLifecycle and joins the managed SubscriptionHandle on cancellation.
+- Lifecycle runtime KTX dependency through the version catalog.
 
-本轮 P1 背压与关闭延迟基准（2026-12-13；提交 47f20c7e、d3b6cedf、ecdf758c）：
-- 新增 `BackpressureLifecycleBenchmarkSupport.kt`：每次 JMH invocation 创建独立的 capacity=1 `InMemoryEventBus`，启动单个 collector 并在首个 handler 中等待 gate；第二个事件占据唯一额外缓冲槽；第三个 publisher 以 `CoroutineStart.UNDISPATCHED` 启动，随后通过 `tryPublish == Rejected(PUBLISH_IN_PROGRESS)` 验证它确实已持有分区发布路径并挂起，避免依赖 sleep 或不确定时序。
-- 新增 `BackpressureLifecycleBenchmark.java`：JMH SampleTime 分别测量释放慢消费者后 publisher 从挂起恢复并完成接纳/collector receipt 的时延、关闭饱和 bus 后 publisher 观察到 CLOSED 的时延，以及 caller cancellation 到 publisher 和 bus-owned emitter 完全终止的时延。invocation fixture 建立与销毁不计入 benchmark method 样本；样本仍包含协程恢复与调度成本，不代表纯内部指令耗时。
-- 更新 benchmark README 与本节源码地图；明确当前尚未覆盖 caller cancellation、多分区并发 publisher 和长时堆保留分析。
-- 本轮源码尚待最新 CI 编译验证；未运行 JMH，未生成性能数据，也不宣称性能提升。
+The generic `:flow-event:flow-event-android` module is now present on the active development branch. It provides:
+- `Lifecycle.asEventFlow()`: a cold callback Flow with one observer per collector, bounded callbackFlow buffering, ON_ANY filtering, ON_DESTROY completion and guaranteed observer removal on cancellation.
+- `EventSubscriber.subscribeWhileAtLeast()`: lifecycle-state-scoped managed subscriptions using the core `subscribeIn` contract; each inactive transition cancels and joins the subscription before releasing the lifecycle block.
+- Lifecycle stream contract tests for registration, event ordering, destroy completion and observer teardown.
 
+The editor-host adapter remains in `:editor-core:editor-runtime` because it publishes editor-specific host facts to the editor topic. The generic module contains no second bus and no editor business types. It is included in `settings.gradle.kts` and exports only the Flow Event Core, AndroidX Lifecycle and Coroutines APIs required by its public surface. Compose UI state collection should continue to use AndroidX Lifecycle Compose APIs rather than adding a competing state bridge here.
 
-本轮 P1 背压基准确定性测试与 CI 接入（2026-12-13；提交 4abdf600、5c07dd3e、9c5b3542）：
-- 为 benchmark 模块增加 JUnit 4 测试依赖与 `test` 任务配置；新增 `BackpressureLifecycleBenchmarkSupportTest.kt`，分别验证释放慢消费者后挂起 publisher 成功接纳且三条事件均被 collector 收到，以及关闭饱和 bus 后挂起 publisher 返回 CLOSED。
-- 将 `:flow-event:flow-event-benchmark:test` 纳入 `.github/workflows/flow-event-validation.yml`，避免只检查 JMH Java/Kotlin 源码能否编译，而不执行背压 fixture 的行为断言。
-- 最新 head 的 Actions 尚待执行；本轮测试源码不能在 CI 结束前标记通过，JMH 仍未实测。
+Application-wide Android event domains (connectivity, permissions, activity/process lifecycle, intents, storage/media and service state) remain unimplemented and must be added only with concrete producers and consumers.
 
+### 15.3 File and text producer status
 
-本轮 P1 caller cancellation 背压延迟覆盖（2026-12-13；提交 4284a515、400da0ad、619e53c3、5f77703b）：
-- 扩展 `BackpressureLifecycleBenchmarkSupport.kt`：在确定性饱和分区状态下主动取消 publisher owner Job，并 `cancelAndJoin`，测量 caller cancellation 传播及 bus-owned suspended emitter 清理完成时间；校验 caller Job 保持 cancelled 状态。
-- 扩展 `BackpressureLifecycleBenchmark.java`：增加 `cancelPublisherAndReleaseEmitter` SampleTime 入口。
-- 扩展 JUnit 回归测试，验证主动取消路径正常结束；更新 README 和源码地图。P1 基准目前覆盖慢消费者释放、bus close 与 caller cancellation 三类背压退出路径。
-- 多分区并发 publisher、分区规模扩展、长时内存/堆保留仍未覆盖；JMH 尚未运行，不能将 benchmark 源码覆盖等同于性能验收。
-
+The event contracts exist; source producers are not yet wired. Document transaction publication must use the authoritative transaction result and occur after lock release. File events must originate from actual provider/watch/operation outcomes, not from UI button clicks or operation requests. High-rate cursor/selection/viewport remain state/conflation streams rather than discrete event floods.
 
-本轮背压 fixture CI 失败诊断与修正（2026-12-13；提交 1b82c02e、94512232）：
-- 最新验证 #49033461202 在 `:flow-event:flow-event-benchmark:test` 中 3 项测试有 2 项失败：close-unblock 与 caller-cancellation 两条路径。进一步对照 Core 已有 `closingBusUnblocksPublisherSuspendedByFullPartitionBuffer` 测试发现，Core 的订阅上游经过 `channelFlow` 和 `Channel.RENDEZVOUS` 下游交接，故在 SharedFlow extraBufferCapacity=1 时，实际在途容量不等于“首事件处理中 + 第二事件占用缓冲”这一简化假设；第三次发布可能仍被接纳，导致基准并未进入真实挂起状态。
-- 修正 `BackpressureLifecycleBenchmarkSupport.kt`：setup 不再假设固定事件数量，而是重复 `tryPublish` 直到得到 `BUFFER_FULL`，并对最大在途事件数设置上限；随后以 undispatched publisher 进入 suspend 路径，并用 `PUBLISH_IN_PROGRESS` 探针确认 mutex 真实持有。恢复路径等待按 setup 实际接纳数计算的全部 receipt。
-- README 与源码地图同步更新实际容量构造机制。该修正尚待新 CI 验证；不得将失败 run 计为通过。
+### 15.4 Validation
 
+New event contract tests are source only. The current mainline Flow Event Core compile failure (duplicate EventId/EventSequence and unresolved onAwait, as recorded in the mainline audit) remains a hard validation blocker. No test or build success is claimed for this increment.
 
-本轮 CI 编译失败诊断与修复（2026-12-13；提交 4dc3a0e9）：
-- Run #49045534638 在 `:flow-event:flow-event-benchmark:compileKotlin` 阶段失败，唯一明确的 Kotlin 编译诊断为 `BackpressureLifecycleBenchmarkSupport.kt:98` 引用了未声明的 `PROBE_EVENT_ID`。Core 与其它后续任务未能因该编译阻塞得到完整验证结论；此 run 不计为通过。
-- 已在 benchmark support 的 companion object 中定义专用探针事件 ID（`Long.MIN_VALUE`），与正向递增的 setup/publisher 事件 ID 空间隔离，避免探针复用真实投递事件标识；饱和状态与 `PUBLISH_IN_PROGRESS` 断言逻辑保持不变。
-- 修复提交后必须重新运行完整模块验证；在新 run 通过前，背压 fixture、benchmark 模块和 P1 Core 均保持待验证/未验收状态。下一项仍为多分区并发 publisher 基准，不提前进入 Contracts 生产 API 实现。
-
-
-本轮 P1 多分区并发 publisher 完整性与基准（2026-12-13）：
-- 新增 `flow-event-benchmark/src/main/kotlin/com/zerostudio/idea/flow/event/benchmark/MultiPartitionConcurrentPublishBenchmarkSupport.kt`：构建 1–8 层不可变 EventScope 链，每个祖先层拥有独立的 `SELF_AND_DESCENDANTS` 分区及 1–4 个 collector；多个并发 publisher 从叶子 scope 发布，逐事件等待全部分区 collector receipt。每个事件使用独立的 `CompletableDeferred` receipt barrier 与原子计数，不以全局累计计数或后续事件的 receipt 掩盖缺失事件；JMH 默认关闭事件 ID 留存，测试开启逐 collector ID 集合校验。
-- 新增 `flow-event-benchmark/src/main/java/com/zerostudio/idea/flow/event/benchmark/MultiPartitionConcurrentPublishEventBusBenchmark.java`：JMH shared benchmark state，worker 共享同一 EventBus，参数覆盖层级深度 1/4/8、每分区 collector 数 1/4；测量并发发布、祖先路由、独立分区 admission 与全部 collector receipt 的完整路径。
-- 新增 `flow-event-benchmark/src/test/kotlin/com/zerostudio/idea/flow/event/benchmark/MultiPartitionConcurrentPublishBenchmarkSupportTest.kt`：4 个 publisher 并发执行完整投递，在 1/4/8 层及不同 collector 拓扑下核验每个 collector 收到完整且无重复的事件 ID 集合；每次操作等待逐事件 receipt，避免测试本身积累未消费事件。
-- 更新 benchmark README：新增多分区并发基准的参数、度量边界、事件 receipt 语义与测试覆盖；剩余缺口收敛为分区规模扩展和长时 allocation/heap-retention 压力。
-- 本轮只扩展 benchmark 与测试设施，没有更改 Core 生产 API 或改变现有 SharedFlow/Channel 背压契约。CI 尚未对本轮 head 验证；JMH 尚未采集原始数据，P1 Core 仍未完成性能验收，不能进入 Contracts 实现阶段。
-- 源码地图新增文件：
-  - Production benchmark support：`MultiPartitionConcurrentPublishBenchmarkSupport.kt`
-  - JMH entry point：`MultiPartitionConcurrentPublishEventBusBenchmark.java`
-  - Deterministic integrity test：`MultiPartitionConcurrentPublishBenchmarkSupportTest.kt`
-
-## Follow-up — deterministic benchmark backpressure fixture (2026-12-13)
-
-- Latest branch head before this correction: `f343542bd06da9a15af62a3503d6fba7e40f0e92`. Flow Event Modules Verification run `49052048083` failed only in `:flow-event:flow-event-benchmark:test`: `BackpressureLifecycleBenchmarkSupportTest.closingSaturatedBusUnblocksPublisherWithClosedResult` and `callerCancellationTerminatesSuspendedPublisherAndEmitter` both threw `IllegalStateException` during fixture setup. Core production/test compilation and the preceding module tasks completed; this run is not a green module verification.
-- Root cause isolation: both failing cases share the same fixture setup path, which used a one-shot `tryPublish` probe and assumed the partition publish mutex would already be observable as `PUBLISH_IN_PROGRESS` immediately after starting the publisher. That assertion was not sufficiently robust against the asynchronous collector/dispatcher scheduling boundary.
-- Updated `BackpressureLifecycleBenchmarkSupport.setUp()` to use a bounded, timeout-protected probe loop. It distinguishes accepted probe events, `BUFFER_FULL`, and `PUBLISH_IN_PROGRESS`; every accepted probe is counted in the expected receipt total, and unexpected delivery results fail with an explicit diagnostic. The fixture additionally verifies that the publisher remains active and its result is still pending once contention is observed. Probe event IDs advance monotonically from `Long.MIN_VALUE`, avoiding decrement overflow while keeping setup probes distinct from the positive benchmark event IDs.
-- This changes benchmark fixture synchronization only; it does not weaken the production bus contract or infer delivery from a timing sleep. Re-run the exact branch head before accepting the correction. No benchmark performance measurements or P1 performance acceptance are claimed.
-
-
-## Follow-up — partition-scale lifecycle benchmark (2026-12-13)
-
-- 新增 `flow-event-benchmark/src/main/kotlin/com/zerostudio/idea/flow/event/benchmark/PartitionLifecycleBenchmarkSupport.kt`：每个 JMH worker 独立拥有 bus 和 SupervisorJob；setup 建立 1–128 个稳定 exact-scope 分区。每次操作创建唯一 ephemeral ScopeId 与 collector，等待订阅注册，publish 一个唯一事件并等待该 collector 的精确 receipt，随后 cancelAndJoin、等待 active partition/upstream 计数回到稳定基线，并调用 `releaseScope` 清除该 scope 的 retained sequence counter。
-- 新增 `PartitionLifecycleEventBusBenchmark.java`：JMH Throughput 参数覆盖 1/8/32/128 个稳定分区，使用 thread-scoped state 避免多个 JMH worker 误共享同一个非并发 fixture；测量范围是注册/投递/注销/sequence release 的完整生命周期，不将其称为 heap-retention 测量。
-- 新增 `PartitionLifecycleBenchmarkSupportTest.kt`：在 1、32、128 个稳定分区下分别重复 128 次临时分区生命周期，验证每轮 active partition、upstream 和 retained sequence 状态均回到基线；teardown 关闭 bus 并 join 所有 collector/owner Job。
-- 更新 Benchmark README 与本节源码地图。CI 对新增源码的最新验证尚待执行；长时 allocation/heap-retention profiling 与 Android 设备测量仍未实现/验收。未运行 JMH，不宣称性能提升或内存稳定。
-
-
-## Follow-up — managed Flow subscription lifecycle benchmark (2026-12-13)
-
-- 新增 `ManagedSubscriptionLifecycleBenchmarkSupport.kt`：每个 JMH worker 独立拥有 InMemoryEventBus、SupervisorJob 和 CoroutineScope；setup 建立 1/8/32/128 个稳定 collector。
-- 新增 `ManagedSubscriptionLifecycleBenchmark.java`：测量在稳定 fan-out 负载下创建一个临时托管订阅、等待实际 upstream 注册、取消并 join、再等待 subscriber/upstream 数回到基线的完整生命周期。
-- 新增 `ManagedSubscriptionLifecycleBenchmarkSupportTest.kt`：对 1/8/32/128 个稳定 collector 各重复 64 次生命周期 churn，并验证 teardown 幂等。所有同步使用 subscriberCount/upstream 计数屏障和有界 timeout，不使用固定 sleep。
-- 修改 benchmark Gradle task：输出 `build/reports/jmh/flow-event-jmh.json`，包含 JMH JSON 结果与 GC profiler 指标。
-- 修改 `.github/workflows/flow-event-validation.yml`：常规 push/PR 保持快速验证；手动 workflow_dispatch 额外运行 1/4/8 worker JMH matrix，并上传 JSON 结果和 JDK/CPU/commit 元数据。
-- 本批源码地图、Benchmark README 和开发计划已同步。新批次尚未获得 exact-head CI 或 JMH 原始测量结果；不宣称性能提升、内存稳定或全部 Core 性能验收通过。
-
-
-## Follow-up — explicit lazy subscription lifecycle control (2026-12-13)
-
-- 修复托管订阅 API 的生命周期缺口：`SubscriptionOptions.start` 已公开接受 `CoroutineStart.LAZY`，但此前 `EventSubscription` 没有任何启动操作，调用方只能得到一个永远不开始收集的 Job。
-- 在 `EventSubscription` 增加 `start(): Boolean` 生命周期操作，并由 `JobSubscriptionHandle` 委托到真实 Job 的 `start()`。只有从 New 状态成功转换为已启动时返回 true；重复启动、非 LAZY 已启动订阅、已完成或已取消订阅返回 false。
-- 新增 `EventSubscriptionTest.lazySubscriptionStartsOnlyWhenExplicitlyRequested`：验证 LAZY 创建后无 upstream registration、显式 start 后完成注册、事件能够被消费、重复 start 不产生二次启动、取消后再次 start 被拒绝。
-- 该修复只扩展 Core subscription lifecycle API，不改变 SharedFlow 分区缓冲、广播顺序、背压或异常隔离语义。最新验证 Run #49069409931（run #671）在本次源码提交 head `d672ec97b0b4203850866969e5f1c4eb9b934b9e` 上排队；源码地图已同步，最终文档提交后的 exact-head CI 仍需复核。
-
-
-## Follow-up — exact event receipt accounting in backpressure lifecycle fixture (2026-12-13)
-
-- CI Run #49069479718 (workflow run #680) failed in `:flow-event:flow-event-benchmark:test` at `BackpressureLifecycleBenchmarkSupportTest.releasingSlowConsumerResumesPublisherAndDrainsAllReceipts` with a `TimeoutCancellationException`. The available job log does not expose a more specific assertion/root-cause stack, so the timeout is recorded as a verified symptom rather than a proven underlying bus defect.
-- Updated `BackpressureLifecycleBenchmarkSupport.kt` to replace the aggregate expected-receipt count as the sole completion barrier with explicit admission/receipt event-ID sets. Setup and probe IDs are recorded only after `tryPublish` returns Accepted; the blocked publisher's event ID is included and release-path completion requires all admitted IDs to be present in collector receipts and total receipt count to equal the unique expected ID count. This detects both missing receipts and duplicate deliveries while avoiding a brittle count estimate. The bounded receipt wait now reports missing IDs and observed/expected totals directly on timeout rather than yielding only a generic timeout stack.
-- Updated the benchmark README and this source map to describe the exact receipt invariant. Removed a duplicate test-map entry for `ManagedSubscriptionLifecycleBenchmarkSupportTest.kt`.
-- The fix is committed on the existing `feat/flow-event-production` branch as part of PR #631. It has not yet been validated by an exact-head workflow run. No JMH raw measurements or performance improvement are claimed.
-
-
-## 14. 全面场景复核与补充设计（2026-12-13）
-
-本节是在既有 18 个业务域、Core API 与各模块地图基础上的缺口审查。它**扩展原计划**，不把所有能力宣称为 Core 已支持；所有新增能力必须按下述语义归属、优先级和验收逐项实现。模块总数仍固定为 8，明确不建立 `:flow-event-compat`。
-
-### 14.1 复核结论：原计划已覆盖主业务面，但下列横切使用场景尚需明确
-
-| 缺口/易被误用的场景 | 必须明确的设计与使用规则 | 主要归属 |
-|---|---|---|
-| Request/Response 与异步命令 | requestId、响应类型、超时、取消传播、请求者生命周期、late response/stale response、单次完成与错误结果；事件广播不替代直接 suspend API | Core contracts + Runtime + Testing |
-| Command/Query/Event 分离 | 命令有执行者与终态，Query 优先直接 API/Repository，Event 表示事实；禁止把三者混成万能 Event | Contracts/Runtime |
-| 幂等、重复、重放、乱序 | 幂等键域、去重窗口/存储边界、sequence/key ordering、重复处理语义；Core 现有 sequence 不等于去重或全局顺序 | Core/Runtime/Testing |
-| 事件循环与递归发布 | causation/correlation 链、深度/循环诊断、禁止隐式同步递归；明确 dispatcher/handler re-entrancy | Core/Runtime/Diagnostics |
-| 多进程、IPC、跨设备 | 传输协议与 Core 内存 bus 分层；序列化 schema、身份、权限、断连、重连、缓冲、ACK、兼容性与安全边界；不宣称 SharedFlow 可跨进程 | 未来 adapter/Contracts；不强加新模块 |
-| Offline-first 与进程死亡 | 进程内事件与持久任务区分；恢复点、事务 outbox/inbox、durable ACK、重试、过期、死信、崩溃窗口与数据一致性 | Runtime + Contracts，必要时由 Repository/WorkManager/DB |
-| UI 单次 effect 与状态恢复 | Snackbar/navigation/permission prompt 等一次性 effect 与 state 区分；重建/旋转/后台返回后是否重播须由业务定义；Lifecycle STOP/START 不自动补发 | Android + Contracts + Testing |
-| 多窗口、多实例、多用户/账户 | Application/Workspace/Project/Document/Editor/Window/Session/Account 的身份边界，防止同类型事件跨实例泄漏 | Contracts + Runtime + Android |
-| 插件动态卸载与 classloader | unload 后取消订阅、Job、listener、缓存引用；避免 event type Class/serializer 对插件 ClassLoader 的永久持有 | Core Registry + Runtime + Diagnostics |
-| 背压隔离与优先级 | shared buffer 与 per-subscriber isolation 明确；关键终态与低优先级 telemetry 不应竞争同一无限制通道；priority 不得暗中破坏顺序 | Core/Runtime/Testing |
-| 数据安全、隐私与审计 | payload classification、redaction、allowlist、PII/secret policy、permission boundary、audit event retention/export; 诊断不导出敏感 payload | Contracts + Diagnostics + Security-owning services |
-| 可观测性与 tracing context | traceId/spanId/correlationId propagation、跨 coroutine boundary 的 context 规则、采样、clock source、trace completeness | Core/Runtime/Diagnostics |
-| 系统资源压力与降级 | memory pressure、queue saturation、low storage、app background restrictions、producer throttling、degraded mode 与 recovery | Android + Runtime + Diagnostics |
-| Accessibility/localization/theme | 无障碍动作、语言/locale、RTL、字体缩放、主题/动态色变化若确需跨模块协调才作为 contract；局部 UI 变化保持 State/Callback | Contracts + Android |
-| Workflow/Saga 与多步骤操作 | operationId、step state、compensation、partial failure、cancel/timeout、resume semantics；事件通知不是 workflow engine | Runtime + business operation owner |
-| Cache invalidation 与资源所有权 | cache key/domain/version、invalidate reason、resource lease/dispose、owner identity；事件不可替代资源 owner 的 dispose API | Contracts + Runtime |
-| 实时/高频数据 | frame/sample batching, rate limit, conflate policy, bounded memory, sequence/gap, downstream demand; 仅允许可损失数据用 lossy policy | Core/Testing/Benchmark |
-| 数据批量、分页与大负载 | chunk id, offset/range, batch boundaries, bounded payload, terminal marker; 文件/日志/搜索输出通过专用 stream/handle，不作为巨型事件 | Contracts + Editor/Runtime |
-| 外部系统集成与 callback failure | callback registration/unregistration idempotence, callback threading, adapter close, callback exception mapping | Android adapters + Testing |
-| Clock、时间和期限 | monotonic duration vs wall-clock instant, deadlines, timeout propagation, fake clock; no reliance on sleeps | Core/Testing |
-| Schema/API evolution | event compatibility matrix, source/binary/wire evolution, deprecation window, serializer version, unknown-field/unknown-event behavior | Contracts + Testing |
-| Shutdown 与 partial startup | ordered close phases, await vs nonblocking close, startup rollback, child ownership, repeated close, publish during close semantics | Core + Runtime + Testing |
-| Configuration/feature flags | runtime configuration snapshot/version, atomic configuration change, validation failure, rollout toggles; do not make config bus mutable implicitly | Contracts + Runtime |
-| Error taxonomy | validation/admission/handler/transport/timeout/cancel/recovery errors distinguished; preserve original cause and avoid payload-retaining exception | Core/Runtime/Diagnostics |
-| Observability cost | metrics cardinality limit, sampling, trace buffers bounds, opt-in debug, no per-event string allocation assumed free | Diagnostics + Benchmark |
-
-### 14.2 业务域地图补充（不扩张为“每种 UI 操作一个全局事件”）
-
-既有 18 域中，建议明确覆盖以下真实应用情况，事件按具体业务需要落地：
-- **账户与会话**：account/profile selected/changed, session expired/re-authentication required, tenant/workspace switching。身份数据仅传稳定 ID，不携带认证凭据。
-- **多窗口/多编辑器**：window focus and active workspace transitions; document shared model vs editor-instance-local viewport/cursor/selection.
-- **权限与能力**：capability grant/revoke, permission prompt outcome, plugin/service capability availability; permission checking remains at actual operation boundary.
-- **应用配置与运行模式**：locale/RTL, accessibility/font scale, theme, feature flags, developer mode, safe mode, configuration reload/rejection.
-- **任务编排**：operation lifecycle, queued/running/paused/resumed/cancel requested/cancelled/completed/partial failure; each long-running operation has stable operationId and terminal result.
-- **资源管理**：resource lease acquired/released, owner disposed, resource unavailable/recreated; avoid events as substitute for close/dispose.
-- **离线/恢复/同步**：connectivity state, sync cursor, conflict detected/resolved, stale data and resync request; distinguish online connectivity from operation success.
-- **应用内消息/通知**：notification action intent, delivery/read/dismissed state if business needs it; avoid using global event to persist notifications.
-- **Telemetry/audit**：explicit opt-in telemetry lifecycle, sanitized audit facts, bounded dimensions; do not couple product analytics to business bus or leak private source data.
-- **Accessibility**：cross-component semantic action only if coordination required; standard accessibility semantics remain UI toolkit responsibility.
-- **Resource pressure**：memory/CPU/queue/storage pressure, degraded operation, recovery; rate-limited diagnostic channels.
-- **External integrations**：provider/plugin adapter readiness, handshake, capability update, rate limit, retry exhausted, disconnect/reconnect.
-- **Data conflict**：local-vs-external file modification, revision conflict, merge required, resolution applied; editor resync and file watcher are separate contracts coordinated by operationId/document revision.
-- **Build/terminal interoperation**：build task starts terminal process, process streams output, operation cancel/exit terminal result correlated; never rely on event ordering across independent topics unless explicit barrier exists.
-- **AI tool approval**：request/approval/deny/timeout/revocation and tool execution outcome linked with causation/correlation; approval UI is not a trusted authority by itself.
-- **Collaboration**：actor identity, presence expiry, document revision/vector/operation IDs and conflict resolution strategy; no guarantee of CRDT/OT unless editor collaboration engine implements it.
-
-### 14.3 模块职责及源码地图补充（planned additions）
-
-以下是源码地图的**补充候选文件**。实际创建前须在各模块独立设计文档中确认是否必要、与既有文件合并/拆分及依赖方向。不得为了清单数量创建空文件。
-
-#### flow-event-core — semantics and primitives
-```text
-api/
-  EventRequest.kt                 # request/response contract abstraction only if Core existing API justifies it
-  EventPublisherCapabilities.kt    # report supported semantics, not promise unimplemented features
-model/
-  EventTraceContext.kt            # optional trace/span correlation context, bounded and non-sensitive
-delivery/
-  PartitionOrdering.kt             # per-key/partition ordering contract; distinguish admission sequence from processing order
-  EventPriority.kt                 # only if priority is designed without weakening fairness/ordering
-error/
-  EventTimeoutException.kt         # explicit timeout category; cancellation remains CancellationException
-internal/
-  ReentrantPublishGuard.kt         # optional loop/depth detection with deterministic policy
-```
-Review gate: Core currently only provides in-memory ephemeral delivery. Request-response, dedupe, durable ACK, priority scheduling, IPC and replay are not implied by these planned files; implement only after API review and contract tests.
-
-#### flow-event-contracts — additional cohesive contract families
-```text
-account/
-  AccountEvents.kt  AccountState.kt  SessionEvents.kt
-operation/
-  OperationEvents.kt  OperationState.kt  OperationProgress.kt  OperationOutcome.kt
-resource/
-  ResourceLeaseEvents.kt  ResourceAvailabilityEvents.kt
-configuration/
-  ConfigurationEvents.kt  FeatureFlagEvents.kt  RuntimeModeEvents.kt
-telemetry/
-  AuditEvents.kt  TelemetryConsentEvents.kt
-system/
-  SystemPressureEvents.kt  AppModeEvents.kt
-messaging/
-  InAppNotificationEvents.kt
-```
-These are only added if there are audited producers/consumers. Credentials and raw PII remain forbidden.
-
-#### flow-event-android — lifecycle and platform edge cases
-```text
-lifecycle/
-  ProcessLifecycleEventCollector.kt  ViewModelLifecycleScopeProvider.kt
-compose/
-  CollectEventEffect.kt  CollectEventWithLifecycle.kt
-dispatcher/
-  AndroidDispatchersProvider.kt
-callback/
-  CallbackRegistrationGuard.kt
-util/
-  SavedStateEventPolicy.kt  MultiWindowEventScope.kt
-```
-Add tests for Activity/Fragment recreation, lifecycle START/STOP repeated transitions, ViewModel clearing, process foreground/background, callback unregister-on-close, Main dispatcher confinement and multi-window isolation. SavedState handles only explicitly selected UI state/effect policy, not arbitrary event queues.
-
-#### flow-event-editor — revision and conflict robustness
-```text
-change/
-  DocumentTransactionValidator.kt  DocumentConflictResolver.kt
-recovery/
-  DocumentSnapshotProvider.kt  DocumentResyncSession.kt  ExternalModificationReconciler.kt
-journal/
-  JournalRetentionPolicy.kt  JournalIntegrityVerifier.kt
-state/
-  DocumentDirtyStateTracker.kt  DocumentSaveStateStore.kt
-adapter/
-  FileWatcherDocumentAdapter.kt
-```
-Acceptance: edits are transaction ordered, multi-edit ranges have unambiguous coordinate basis, undo/redo and save results correlate to revision, external file modification produces conflict/resync, journal retention and truncation are explicit, no silent edit loss.
-
-#### flow-event-runtime — lifecycle orchestration and operational correctness
-```text
-hub/
-  EventHubLifecycle.kt  EventHubShutdownCoordinator.kt
-domain/
-  DomainCapabilities.kt  DomainHealth.kt
-scope/
-  AccountScopeManager.kt  WindowScopeManager.kt  SessionScopeManager.kt
-subscription/
-  SubscriptionOwnership.kt  SubscriptionPolicyResolver.kt
-recovery/
-  RecoveryCheckpoint.kt  RetryPolicy.kt  IdempotencyCoordinator.kt
-request/
-  [x] RequestState.kt  [x] RequestResult.kt  [x] RequestSnapshot.kt
-  [x] MonotonicClock.kt  [x] PendingRequest.kt  [x] PendingRequestRegistry.kt
-  RequestResponseCoordinator.kt
-operation/
-  OperationCoordinator.kt  OperationLifecycleRegistry.kt
-internal/
-  StartupRollback.kt  ClosePhase.kt
-```
-The Domain-owned request registry provides correlation, monotonic deadlines, transport cancellation, and late/duplicate response rejection; it does not send requests, retry, or guarantee remote outcomes. Remaining Runtime work includes partial startup rollback, policy resolution, capability-based rejection of unsupported semantics, and business producer/consumer integration. Durable recovery is only provided if storage-backed implementation is actually integrated.
-
-#### flow-event-testing — deterministic and broad verification
-```text
-assertions/
-  EventContractAssertions.kt  EventOrderingAssertions.kt  EventOutcomeAssertions.kt
-clock/
-  TestDeadlineController.kt
-concurrency/
-  RaceScenarioRunner.kt  CoroutineLeakAssertions.kt
-property/
-  EventSequencePropertyTest.kt  ScopeIsolationPropertyTest.kt
-compatibility/
-  EventSchemaCompatibilityTest.kt
-integration/
-  RequestResponseIntegrationTest.kt  MultiWindowIsolationTest.kt  ProcessRecoveryContractTest.kt
-```
-Required techniques: kotlinx-coroutines-test virtual time; no arbitrary sleep; property-based generators where repository dependency policy permits; stress/race runs separated from deterministic unit tests; fault injection for publisher/collector cancellation, partial close, callback failures, clock/deadline and recovery. Process-restart tests require an actual storage adapter, not in-memory fake claims.
-
-#### flow-event-benchmark — fill missing measurement classes
-```text
-src/main/java/.../benchmark/
-  AllocationRateBenchmark.java  LongRunningRetentionBenchmark.java
-  FanOutIsolationBenchmark.java  HighFrequencyBatchBenchmark.java
-src/androidTest/.../
-  EventAndroidBenchmark.kt
-```
-Measure allocation/op, GC, retained heap after churn, subscriber isolation under slow collector, batch size/rate, cancellation and close latency; AndroidX Benchmark/Macrobenchmark on explicitly identified device/build. JMH output includes raw JSON and environment. CI compile/test is not performance evidence.
-
-#### flow-event-diagnostics — complete observability without leaking data
-```text
-metrics/
-  EventQueueDepthTracker.kt  EventAdmissionMetrics.kt  EventProcessingMetrics.kt
-  EventCardinalityLimiter.kt
-tracing/
-  EventTraceContextPropagator.kt  EventSpanRecorder.kt
-health/
-  EventRuntimeHealth.kt  EventBackpressureHealth.kt
-redaction/
-  EventDiagnosticRedactor.kt  DiagnosticDataPolicy.kt
-export/
-  DiagnosticExportLimiter.kt
-```
-Diagnostics must distinguish publish admission, collector receipt, handler start/completion and durable acknowledgement. Use bounded metric labels, sampled spans, opt-in detailed traces, redaction by allowlist, and bounded export. No payload dumps by default.
-
-### 14.4 Support matrix: what is built-in vs business-owned vs future
-
-| Capability | Core built-in current scope | Runtime/module/business responsibility | Must not claim absent implementation |
-|---|---|---|---|
-| typed in-process publish/subscribe | yes, subject to current Core verification | Domain/topic assembly and policy | cross-process delivery |
-| SharedFlow broadcast / StateFlow state / Channel work queue | primitives exist | select correct semantic and own lifetime | durable queue or per-consumer isolated broadcast by default |
-| scoped ancestry matching | Core scope matcher and scoped bus | construct domain tree, close scopes | authorization/security boundary |
-| bounded backpressure / suspend / try admission | Core supports implemented buffer behavior | per-domain capacity and overload policy | unlimited capacity or universal overflow modes |
-| subscriber cancellation / managed lifecycle | Core handle/registry APIs | Android lifecycle ownership and runtime disposer | automatic Activity/Process lifecycle awareness in Core |
-| event metadata and sequence | Core has identity/metadata/partition sequence | correlation across operations, revision protocols | global order, idempotency, duplicate suppression |
-| handler failure context | Core failure APIs | retry/recovery, health and diagnostics integration | automatic retry or dead letter |
-| editor revision resync/journal | not Core | Editor module + document store | lossless edit journal from generic bus alone |
-| durable, ACK, replay | not currently built-in | storage-backed implementation and explicit protocol | SharedFlow replay == durable replay |
-| request-response | not currently built-in | Runtime coordinator with timeout/cancel tests | response guaranteed on publish |
-| Android Lifecycle/Compose | not Core | Android module | lifecycle cancellation from plain JVM Core |
-| observability and leak detection | not Core built-in | Diagnostics optional module | zero-overhead / complete tracing |
-| compatibility migration | no compat module | direct per-callsite migration plan | global bridge module |
-
-### 14.5 Revised fixed module tree and dependency policy
-
-```text
-flow-event/
-├── flow-event-core/
-├── flow-event-contracts/
-├── flow-event-android/
-├── flow-event-editor/
-├── flow-event-runtime/
-├── flow-event-testing/
-├── flow-event-benchmark/
-├── flow-event-diagnostics/
-├── DEVELOPMENT_PLAN.md
-└── README.md
-```
-
-Dependency direction:
-- core: pure Kotlin/JVM.
-- contracts: core only when canonical Core types are actually referenced.
-- android: core + Android lifecycle/Compose adapters; no business runtime dependency.
-- editor: core + contracts; editor platform adapters only through explicitly bounded adapter dependencies.
-- runtime: core + contracts; android dependency optional only when concrete lifecycle integration requires it.
-- testing: test-only support; must not be a production APK dependency.
-- benchmark: Core benchmark dependencies isolated; Android benchmark is separately configured and never app runtime.
-- diagnostics: optional; depends on core and runtime public interfaces only, no reverse dependency from core.
-- No cycles. No compat module.
-
-### 14.6 Updated acceptance checklist and audit method
-
-Before any domain or module is marked complete:
-1. List concrete producers, consumers, payload ownership, scope, frequency and whether operation is request/command/fact/state.
-2. Specify admission vs receipt vs handler completion vs durable ACK semantics.
-3. Define ordering key, idempotency/dedupe boundary, cancellation, timeout, retry, resync and shutdown behavior where relevant.
-4. Identify lifecycle owner and who releases subscription, Job, callback, resource and classloader references.
-5. Declare privacy classification, payload size limit, redaction, metric cardinality and export policy.
-6. Cover normal path plus no-subscriber, duplicate, stale/late, out-of-order, overload, cancellation, exception, partial shutdown, restart/recovery and multi-scope isolation as applicable.
-7. Add deterministic unit tests and exact-head CI evidence; stress/benchmark evidence is separate.
-8. Update module-specific design/source map and the parent DEVELOPMENT_PLAN; planned, implemented, tested, benchmarked and accepted statuses are distinct.
-9. Use repository source audit to derive concrete usage: full grep/AST call-site inventory, Gradle dependency graph, generated source/kapt inspection, callback ownership and runtime lifecycle walkthrough. Domain lists are hypotheses until producer/consumer evidence is found.
-10. No compat bridge: migrate each old EventBus call site to its target contract and owner. If a temporary local adapter is unavoidable, keep it inside the owning feature module, single-direction, explicitly time-bounded, covered by tests, and delete it in the same migration phase or documented follow-up.
-
-### 14.7 Revised implementation priorities
-
-- P0: complete exhaustive old EventBus audit and baseline; include generated EventBus index/kapt, thread mode, priority, sticky behavior, subscriber lifetimes, and dedicated event systems (Sora/ChatAI/UI effects) classification.
-- P1: Core exact-head compile/test, concurrency/shutdown/partition correctness, deterministic race suite, then performance baseline; no unimplemented guarantees in API.
-- P2: Contracts module design review then implement only audited first-use domains; add contract families in 14.3 only when justified.
-- P3: Runtime module design and implementation with scope ownership, lifecycle, request-response, shutdown, recovery policy.
-- P4: Android lifecycle/Compose/callback integration, recreation/multi-window/foreground/background.
-- P5: Editor revision/transaction/journal/resync plus external file conflict.
-- P6: Testing module virtual-time, property/stress/race, contract fixtures.
-- P7/P8/P9: migrate audited business domains in increasing complexity; local direct adapters only, no compat module.
-- P10: Diagnostics + benchmark, redaction and measured baselines.
-- P11: durable/ACK/replay/IPC only where business requirements and storage/protocol implementation exist.
-- P12: remove legacy EventBus and generated index after zero-reference exhaustive evidence.
-
-### 14.8 Scope of this review
-
-This review broadens the design to cover plausible application conditions and the system-wide functional dimensions. It does not claim that any additional event types, Core primitives, Runtime APIs, Android adapters, durable transports, IPC, or collaboration engine already exist. The next design/implementation unit remains one module at a time, with its own detailed plan, source map, dependency review, tests and acceptance evidence.
-
-
-## 15. 八模块独立源码地图与开发计划索引（2026-12-13）
-
-本节将本文件的 18 个业务域地图落到八个正式 Gradle library 模块的独立设计文档。每份文档均包含模块边界、18 域职责映射、候选源码树、模块协作、依赖/Gradle 约束、实施顺序、测试与验收。源码树中的文件名均为**目标地图/候选文件**，不是“文件已存在”或“功能已实现”的证明。
-
-### 15.1 八份模块计划
-
-| 模块 | 独立开发计划与源码地图 | 核心交付边界 |
-|---|---|---|
-| Core | [FLOW_EVENT_CORE_MODULE_PLAN.md](./modules/FLOW_EVENT_CORE_MODULE_PLAN.md) | 纯 Kotlin 事件身份、Topic、Scope、广播/状态/队列、投递与订阅语义 |
-| Contracts | [FLOW_EVENT_CONTRACTS_MODULE_PLAN.md](./modules/FLOW_EVENT_CONTRACTS_MODULE_PLAN.md) | 18 域业务事实、状态、命令结果及稳定类型契约 |
-| Android | [FLOW_EVENT_ANDROID_MODULE_PLAN.md](./modules/FLOW_EVENT_ANDROID_MODULE_PLAN.md) | Lifecycle、Compose 收集、平台回调注册/释放 |
-| Editor | [FLOW_EVENT_EDITOR_MODULE_PLAN.md](./modules/FLOW_EVENT_EDITOR_MODULE_PLAN.md) | 文档增量、事务、revision、Journal、重同步与外部修改冲突 |
-| Runtime | [FLOW_EVENT_RUNTIME_MODULE_PLAN.md](./modules/FLOW_EVENT_RUNTIME_MODULE_PLAN.md) | Hub、Domain、Scope ownership、订阅管理、请求/操作生命周期和 shutdown |
-| Testing | [FLOW_EVENT_TESTING_MODULE_PLAN.md](./modules/FLOW_EVENT_TESTING_MODULE_PLAN.md) | Fake、虚拟时钟、契约断言、竞态/压力 fixture |
-| Benchmark | [FLOW_EVENT_BENCHMARK_MODULE_PLAN.md](./modules/FLOW_EVENT_BENCHMARK_MODULE_PLAN.md) | JMH、吞吐/延迟/分配/GC、生命周期 churn 与压力基准 |
-| Diagnostics | [FLOW_EVENT_DIAGNOSTICS_MODULE_PLAN.md](./modules/FLOW_EVENT_DIAGNOSTICS_MODULE_PLAN.md) | Observer、追踪、拓扑、背压指标、脱敏和泄漏检测 |
-
-### 15.2 18 个业务域的模块责任矩阵
-
-符号说明：**主** = 该模块拥有该域的核心专属模型/能力；**适** = 提供适配或通用支撑；**测** = 提供测试/测量/观测；**—** = 不应承接业务实现。每个业务域都必须由 feature owner 提供 producer/consumer 证据，矩阵不是强制每个模块都实现该域。
-
-| # / 业务域 | Core | Contracts | Android | Editor | Runtime | Testing | Benchmark | Diagnostics |
-|---|---|---|---|---|---|---|---|---|
-| 01 IDE 交互 | 适 | 主 | 适 | 适 | 适 | 测 | 测 | 测 |
-| 02 Editor | 适 | 适 | 适 | 主 | 适 | 测 | 测 | 测 |
-| 03 File/Directory/Workspace | 适 | 主 | 适 | 适 | 适 | 测 | 测 | 测 |
-| 04 Project/Module/Gradle/Build | 适 | 主 | 适 | — | 适 | 测 | 测 | 测 |
-| 05 Terminal/Shell/ADB/Fastboot | 适 | 主 | 适 | — | 适 | 测 | 测 | 测 |
-| 06 Debugger/Profiler/Runtime | 适 | 主 | 适 | 适 | 适 | 测 | 测 | 测 |
-| 07 Network/HTTP/WebSocket | 适 | 主 | 适 | — | 适 | 测 | 测 | 测 |
-| 08 Database/Storage/Cache | 适 | 主 | 适 | 适 | 适 | 测 | 测 | 测 |
-| 09 Settings/Configuration/Theme | 适 | 主 | 适 | 适 | 适 | 测 | 测 | 测 |
-| 10 Plugin/Extension/Provider | 适 | 主 | 适 | 适 | 主 | 测 | 测 | 测 |
-| 11 LSP/Language Server | 适 | 主 | 适 | 主（版本关联） | 适 | 测 | 测 | 测 |
-| 12 Git/VCS | 适 | 主 | — | 适 | 适 | 测 | 测 | 测 |
-| 13 Search/Index/Symbol | 适 | 主 | 适 | 适 | 适 | 测 | 测 | 测 |
-| 14 AI/Conversation/Agent/Tool | 适 | 主 | 适 | 适（patch/revision） | 适 | 测 | 测 | 测 |
-| 15 Notification/Permission/Auth/Security | 适 | 主 | 主（平台权限适配） | — | 适 | 测 | 测 | 主（脱敏审计） |
-| 16 Preview/WebView/Design/Layout | 适 | 主 | 主（平台回调） | 适（revision/source map） | 适 | 测 | 测 | 测 |
-| 17 Application/Lifecycle/Resource | 适 | 主 | 主（Android lifecycle） | 适（editor instance） | 主（domain teardown） | 测 | 测 | 主（leak diagnostics） |
-| 18 Collaboration/Remote/Sync | 适 | 主 | 适（connectivity） | 主（document revision/conflict） | 主（session scope） | 测 | 测 | 测 |
-
-### 15.3 跨模块协作与依赖规则
-
-```text
-                         ┌────────────────────────────┐
-                         │ feature owners / producers │
-                         └─────────────┬──────────────┘
-                                       │ publish/consume
-                    ┌──────────────────▼──────────────────┐
-                    │ Contracts: stable business meanings │
-                    └──────────────────┬──────────────────┘
-                                       │
-                    ┌──────────────────▼──────────────────┐
-                    │ Runtime: Hub / Domain / Scope owner │
-                    └──────────────────┬──────────────────┘
-                                       │ uses primitives
-                    ┌──────────────────▼──────────────────┐
-                    │ Core: typed Flow delivery semantics │
-                    └─────────────────────────────────────┘
-
- Android adapters ─────┐        Editor delta/journal ──┐
- Testing fixtures ─────┼─ validate│ Benchmark suite ──┼─ measure
- Diagnostics observer ─┘        feature integrations ─┘
-```
-
-正式依赖规则：
-- Core 不依赖任何其余七模块。
-- Contracts 只依赖 Core 中实际需要的稳定公共类型；若无需 Core 类型则不强制依赖。
-- Android 依赖 Core；平台生命周期与 Compose 是可选边界，避免为了少量 API 强制引入 UI runtime。
-- Editor 依赖必要的 Contracts/Core 类型；其增量和 Journal 不由通用 Runtime 替代。
-- Runtime 依赖 Core + Contracts；不依赖具体 feature 实现。
-- Testing 仅作为 testImplementation/测试 fixture 使用，禁止进入生产 APK。
-- Benchmark 独立 JVM/JMH，不进入生产 APK。
-- Diagnostics 是可选依赖，通过 observer SPI 接入；默认关闭，不阻塞发布路径。
-- 禁止循环依赖；禁止将八模块变成一个巨型 API facade。
-
-### 15.4 是否新增 Gradle library 模块的决策
-
-当前八模块已经覆盖 Core、业务契约、平台适配、编辑器专属高频协议、运行时组装、测试、性能和诊断八类边界。**本轮不新增第九个 Gradle 模块**，也不创建 `flow-event-compat`。
-
-仅在以下条件同时或大部分成立时才提出新模块 ADR：
-1. 存在可明确描述的独立职责，不是为了拆文件/目录。
-2. 有独立依赖隔离需求（例如 Android API、数据库/持久化、IPC transport、特定平台 SDK）。
-3. 至少两个真实消费者，或有独立发布/版本治理需求。
-4. 单独模块能减少依赖泄漏/构建成本，而非增加循环依赖。
-5. 有可执行的测试矩阵、维护 owner 和迁移路径。
-6. 已审计真实 producer/consumer，证明不是预留空壳。
-候选未来边界（如 durable transport/IPC）暂留在 ADR，不预建模块；若最终落地，再判断是否成为独立 library。
-
-### 15.5 全模块实施门禁与状态同步
-
-1. **Core first**：修复并验证 Core 的编译、投递语义、并发、取消、资源清理和精确 CI。
-2. **Contracts second**：完成 18 域调用点审计后，按首个真实 producer/consumer 闭环实施，不批量生成空事件类型。
-3. **Runtime third**：先做显式 Hub/Domain/Scope ownership，再做订阅 teardown；request-response 仅在真实调用点支持时实现。
-4. **Android / Editor**：Android 生命周期适配与 Editor revision/Journal 分别验收，不互相泄漏平台类型。
-5. **Testing**：为每个生产模块同步建立 deterministic tests；测试工具不得反向成为生产依赖。
-6. **Benchmark / Diagnostics**：功能正确后建立基线；原始结果和脱敏审查齐全才可标记完成。
-7. **Business migration**：按 18 域逐个迁移旧 EventBus 调用点；每次迁移需有 producer/consumer 清单、语义映射、线程/优先级/sticky 对照和回滚方案。
-8. **Legacy removal**：全仓源码、生成代码、反射/注解处理和运行时注册均为零引用后才删除旧 EventBus。
-
-每个模块维护独立状态：`DESIGN`、`IMPLEMENTING`、`TESTED`、`CI_VERIFIED`、`ACCEPTED`。文档存在、Gradle include 存在或文件数量不能单独提升状态。CI 状态必须写明准确 commit SHA、workflow run 和覆盖任务。
-
-
-## 16. 八模块计划与 18 业务域逐项对齐修订（2026-12-13）
-
-> 本节是对上一版第 15.2/15.3 简化矩阵的纠偏和细化。若第 15 节的概括性矩阵与本节或八份模块计划存在粒度差异，以第 3 节原始 18 域事件清单、第 4–6 节通用语义、第 7 节既定源码地图及本节的逐域职责说明为准。不得用“主/适/测”标签代替事件子场景设计。
-
-### 16.1 纠偏原则
-
-上一版八份独立计划虽然列出了 18 个域，但没有充分把第 3 节每个域的子场景映射到模块 API、流类型、生命周期、失败恢复、测试和观测。现已重写八份计划，修订原则如下：
-
-1. **18 个业务域仍严格为 18 个**：不把 account、operation、resource、configuration、telemetry、system、messaging 等横切契约族扩张为第 19–25 个业务域。它们按职责并入原 18 域（第 16.3 节）。
-2. **原始子场景不得丢失**：01–18 每域的事件类别/示例仍以第 3 节原文为覆盖清单；八模块计划逐项说明各自提供的原语、契约、平台适配、专用协议、生命周期、测试、测量或诊断职责。
-3. **四级模型是共同约束**：L1 简单事件、L2 普通业务事件、L3 高频/有序流、L4 可靠事件在每个模块都要有对应边界，不得把所有业务都送入统一复杂 Hub。
-4. **Flow operator 与投递策略必须匹配数据语义**：SharedFlow/StateFlow/Channel/callbackFlow/combine/merge/flatMapLatest/conflate/debounce/buffer，以及 SUSPEND/DROP_OLDEST/DROP_LATEST/CONFLATE/REJECT/RESYNC 必须说明使用位置与禁止位置。
-5. **可靠性等级必须逐层声明**：Ephemeral、State、Ordered、Durable、Acknowledged、Replayable；Core 的 in-memory admission/receipt 不得写成业务 handler 完成或持久化 ACK。
-6. **统一作用域模型**：Application/Workspace/Project/Document/EditorInstance 与 TerminalSession、Build/Task、DebugSession、Plugin/LanguageServer 等必须按实际 owner 隔离；Scope 不是授权机制。
-7. **源码地图是候选职责地图，不是空文件生成清单**：以第 7 节已有源码地图为基础，新增候选文件按第 14.3 节 review gate 决定；不为满足文件数量而创建空壳。
-8. **验收遵循第 10–12、14.6 节**：producer/consumer、payload、scope、频率、顺序、取消/恢复、隐私、测试和 exact-head CI 必须有证据。
-
-### 16.2 八份模块计划的正确阅读顺序与责任
-
-| 模块 | 对 18 域的实际职责 | 计划文档 |
-|---|---|---|
-| Core | 18 域共享的事件身份、Topic、Scope、广播/状态/队列、背压、取消、订阅、投递阶段语义；不定义业务事件 | [FLOW_EVENT_CORE_MODULE_PLAN.md](./modules/FLOW_EVENT_CORE_MODULE_PLAN.md) |
-| Contracts | 按 18 域定义业务 Fact/State/Command/Progress/Outcome 类型、稳定 ID、revision/correlation、隐私和 schema 规则 | [FLOW_EVENT_CONTRACTS_MODULE_PLAN.md](./modules/FLOW_EVENT_CONTRACTS_MODULE_PLAN.md) |
-| Android | 只处理 18 域中确实来自 Android 的 Lifecycle、Compose collector、window/IME/permission/network/system callback 注册与释放 | [FLOW_EVENT_ANDROID_MODULE_PLAN.md](./modules/FLOW_EVENT_ANDROID_MODULE_PLAN.md) |
-| Editor | 拥有 Editor 内容增量、transaction、revision、Journal、snapshot/resync、EditorInstance 状态；协调 File/LSP/Git/AI/Preview/Collaboration 版本边界 | [FLOW_EVENT_EDITOR_MODULE_PLAN.md](./modules/FLOW_EVENT_EDITOR_MODULE_PLAN.md) |
-| Runtime | 拥有 Hub/Domain/Scope、订阅 owner、跨域 operation/request correlation、shutdown、startup rollback、resource lease 和恢复策略组装 | [FLOW_EVENT_RUNTIME_MODULE_PLAN.md](./modules/FLOW_EVENT_RUNTIME_MODULE_PLAN.md) |
-| Testing | 为 18 域提供 fake/fixture、契约、并发、生命周期、fault injection、property、device 与真实 durable adapter 测试分层 | [FLOW_EVENT_TESTING_MODULE_PLAN.md](./modules/FLOW_EVENT_TESTING_MODULE_PLAN.md) |
-| Benchmark | 为 18 域的通用投递、专用流、状态、生命周期、分配、背压和 adapter 成本建立可复现测量；不把 JVM 结果等同 Android 性能 | [FLOW_EVENT_BENCHMARK_MODULE_PLAN.md](./modules/FLOW_EVENT_BENCHMARK_MODULE_PLAN.md) |
-| Diagnostics | 对 18 域观测 admission/receipt/processing/ACK、lag、错误、scope、生命周期、泄漏、隐私和 cardinality | [FLOW_EVENT_DIAGNOSTICS_MODULE_PLAN.md](./modules/FLOW_EVENT_DIAGNOSTICS_MODULE_PLAN.md) |
-
-### 16.3 七个横切契约族并入原 18 域的归属
-
-| 横切族 | 主要归属域 | 说明 |
-|---|---|---|
-| Account/Profile/Session/Tenant | 15 Security/Auth；03 Workspace；04 Project；18 Collaboration | 仅稳定 ID 和状态，不携带 credential；多账号隔离由 Runtime scope + 授权层共同保证 |
-| Operation/Workflow | 04 Build、05 Terminal、07 Network、08 Storage、12 Git、14 AI；通用跨域状态归 17/Runtime | 每个业务操作有 operationId、progress、terminal outcome；Runtime 不执行实际业务，也不等同 Saga engine |
-| Resource lease/availability | 03 File/Workspace、08 Storage、16 Preview、17 Lifecycle/Resource | 事件通知不能替代 close/dispose/lease owner |
-| Configuration/Feature flag/Runtime mode | 09 Settings/Configuration/Theme | immutable snapshot + revision；Repository 为权威来源 |
-| Telemetry consent/Audit | 15 Security/Privacy；运行诊断由 Diagnostics | consent 与业务事件投递解耦；audit allowlist/redaction/retention 由安全 owner 定义 |
-| System pressure/App mode | 06 Debugger/Profiler/Runtime；17 Application/Lifecycle | memory/CPU/queue/storage pressure、degraded mode、recovery；Android callback 由 Android adapter |
-| In-app messaging/notification | 15 Notification/Permission/Auth/Security | 通知持久化仍由通知 Repository 管理，不用全局 EventBus 代替通知系统 |
-
-### 16.4 18 域跨模块端到端映射
-
-下表不是要求八模块都为每个域创建类，而是给出每个域从产生到消费的模块边界。没有真实 producer/consumer 的场景仍保持规划状态。
-
-| # / 业务域 | Contracts 语义 | Core 投递模型 | Android / Editor / Runtime 责任 | Testing / Benchmark / Diagnostics 重点 |
-|---|---|---|---|---|
-| 01 IDE 基础交互 | Interaction/Navigation/Window/Dialog/Tab/Panel facts 与必要 state | L1 callback/state；跨模块 L2 topic/scope | Android window/back/IME；Runtime window scope；局部交互不入总线 | callback 不误发布、重复订阅、window routing、dispatch latency |
-| 02 Editor | Document lifecycle/save/dirty 等粗粒度事实 | L2 facts；L3 document delta 专用流；L4 Journal 需存储实现 | Editor 管 transaction/revision/journal/resync；Android 输入适配；Runtime 管 document/editor scopes | transaction/gap/resync/undo/redo、delta batch、revision lag、正文脱敏 |
-| 03 File/Directory/FileTree/Workspace | File/Directory/Watcher/Tree/Workspace/Operation contracts | L2 scoped facts；tree state 用 State；大结果分页 | Android SAF permission；Runtime workspace/project scope；Editor 外部修改协调 | watcher reconnect、external conflict、tree batch、path redaction |
-| 04 Project/Module/Gradle/Build | Project/Module/Gradle/Build/Task/Artifact/Environment facts/state/outcome | L2 scope + L3 progress/log；终态可靠性由 owner 定义 | Runtime project/build/task scope 与 operation correlation；Android 前后台只影响 UI collector | task terminal outcome、cancel、progress fan-out、日志批量、stalls |
-| 05 Terminal/Shell/ADB/Fastboot | Terminal/Session/Command/Output/Pty/DeviceBridge | L2 lifecycle facts + L3 bounded output stream | Runtime terminal session scope/teardown；Android IME/Insets；PTY owner 执行命令 | slow collector、chunk loss marker、命令终态、disconnect cleanup |
-| 06 Debugger/Profiler/Runtime/Inspection | Debugger/Profiler/Process/Crash/Inspection/Performance | L2 facts/state；L3 sampled/batched stream | Runtime DebugSession scope；Android memory pressure adapter | sampling/lag/frame jank、crash terminal fact、allocation |
-| 07 Network/HTTP/WebSocket | Connectivity/Request/Transfer/Retry/Auth outcome | L1 connectivity state；L2 operation facts；L3 transfer progress | Android Connectivity callback；Runtime request deadline/correlation；网络 owner 执行请求 | timeout/late response/retry、header redaction、in-flight cost |
-| 08 Database/Storage/Cache/Persistence | Database/Storage/Cache/Persistence/Migration/Snapshot outcomes | State + L2 facts；L4 需真实 storage | Runtime persistence operation ownership；Android storage availability；数据库 owner 管事务 | transaction failure、storage full、migration fault、仅真实 adapter 测持久化 |
-| 09 Settings/Configuration/Theme | Preference/config/theme/shortcut/feature flag/language state/facts | StateFlow 当前值 + L2 change facts | Android locale/font scale/dynamic color adapter；Runtime config snapshot revision | atomic update、invalid config、state contention、敏感 preference redaction |
-| 10 Plugin/Extension/Service/Provider | Plugin/Extension/Service/Capability/Provider lifecycle facts | L2 plugin scope topic | Runtime unload/ownership cleanup；Android service bind/unbind | classloader GC、callback/subscription cleanup、capability revoke |
-| 11 LSP/Language Server | Server/request/result/diagnostic/semantic token | L2 lifecycle + L3 request/result stream | Runtime server/document request scope；Editor documentVersion gate；Android UI collector | stale response、cancel/late response、server crash/restart |
-| 12 Git/VCS | Repository/Branch/Commit/Remote/Merge/Stash/Status | L2 repository scope + operation progress/outcome | Runtime operation correlation；Editor merge conflict/version apply | repo isolation、conflict IDs、remote credential redaction |
-| 13 Search/Index/Symbol/Workspace Scan | Search/Index/Symbol/ReferenceIndex/WorkspaceScan | L2 lifecycle + L3 paged/incremental results | Runtime operation scope；Editor version invalidation | page throughput、cancel、index backlog、query redaction |
-| 14 AI/Conversation/Agent/Tool | Conversation/Message/Stream/Tool/Agent/Approval/Model | L2 conversation scope + L3 token chunks；approval fact/result | Runtime correlation/operation; Editor patch expectedRevision; Android UI collector | chunk order/batch、approval timeout/revoke、partial outcome、prompt redaction |
-| 15 Notification/Permission/Auth/Security | Notification/Permission/Auth/Security/Account/Session/Audit/Consent | L1 current state + L2 security facts | Android permission/system auth callback；Runtime account/session isolation；安全 owner 再授权 | permission revoke/auth expiry、audit redaction、secret leakage |
-| 16 Preview/WebView/Design/Layout | Preview/WebView/Design/Resource facts/state | L2 preview scope；layout state 可 conflate | Android WebView/window adapter；Runtime preview scope；Editor source revision | reload failure、preview teardown、renderer callback cost |
-| 17 Application/Lifecycle/Resource | Application/Activity/Service/Resource/Subscription/SystemPressure/Operation | State + L2 lifecycle facts；diagnostics bounded | Android Lifecycle/process callback；Runtime startup/shutdown/lease/degraded mode | recreate/start-stop/partial rollback/leaks/pressure recovery |
-| 18 Collaboration/Remote/Sync | RemoteSession/Collaboration/Presence/RemoteDocument/Sync/Conflict | L2 session scope；L3 ordered revision stream；L4 durability requires storage/transport | Runtime session isolation；Editor revision/conflict integration；Android connectivity adapter | disconnect/reconnect/resync/actor revision lag；不虚称 CRDT/OT |
-
-### 16.5 对第 4–6 节的强制落地映射
-
-- L1：模块内部轻量 SharedFlow/StateFlow 或 callback；不强制 Runtime。
-- L2：跨模块 Topic + Scope + SubscriptionHandle；必须提供 scope owner 和 teardown。
-- L3：Editor delta、Terminal output、Build log、LSP stream、AI token chunk 等专用有界流；明确 sequence/version、batch、buffer、slow consumer 和 resync。
-- L4：Journal/持久化队列/ACK/retry/replay/IPC 只能在 storage/transport adapter 与 protocol 真正存在时实现和宣称。
-
-所有模块计划中的 Flow 原语选型必须遵循第 4.3 节：SharedFlow 广播、StateFlow 最新状态、Channel 单消费者队列、callbackFlow 外部 callback、combine/merge 派生组合、flatMapLatest 最新请求、conflate 可合并状态、debounce 可丢弃中间输入、buffer 有界缓冲。DROP_OLDEST/DROP_LATEST 仅用于业务允许损失的数据；RESYNC 是业务恢复策略，不是 Flow overflow 常量。
-
-### 16.6 本轮文档修订范围与实现状态边界
-
-本轮重写了八份独立计划，补齐各模块 18 域责任、L1–L4、Flow 原语/策略、作用域、模块协作、源码候选树、测试/测量/诊断与验收。该提交只更新计划文档；不代表 Contracts/Android/Editor/Runtime/Testing/Diagnostics 已实现，也不改变父计划 P0–P12 的实施门槛。Core 与 Benchmark 的既有实现/验证状态仍以第 13 节 exact SHA 和 workflow evidence 为准。
-
-
-## 2026-12-14 benchmark source-map delta — Scope release
-
-The Benchmark module now includes:
-
-- `flow-event-benchmark/src/main/java/com/zerostudio/idea/flow/event/benchmark/ScopeReleaseEventBusBenchmark.java`
-- `flow-event-benchmark/src/main/kotlin/com/zerostudio/idea/flow/event/benchmark/ScopeReleaseBenchmarkSupport.kt`
-- `flow-event-benchmark/src/test/kotlin/com/zerostudio/idea/flow/event/benchmark/ScopeReleaseBenchmarkSupportTest.kt` — fixture topology, invocation-state and parameter validation.
-- `flow-event-benchmark/src/test/kotlin/com/zerostudio/idea/flow/event/benchmark/ScopeReleaseBenchmarkSupportStressTest.kt` — maximum 128-owner/16-key topology and repeated invocation reclamation.
-- `flow-event-benchmark/src/test/kotlin/com/zerostudio/idea/flow/event/benchmark/BenchmarkFixtureTestSupport.kt` — preserves the primary test/setup failure and attaches teardown failures as suppressed exceptions.
 
+### 15.5 Post-commit document producer increment
+
+`EditorDocumentEventBinding` now subscribes to the public `EditorDocument.addChangeListener` contract and publishes the existing coarse `EditorDomainEvent.DocumentChanged` fact. The underlying document contract guarantees that listeners run after commit and outside the mutation lock. Delivery results and callback failures are surfaced to the binding owner.
+
+The richer `EditorTextEvent.TransactionCommitted` is not yet emitted: the current `EditResult` lacks a stable transaction ID, inserted/deleted UTF-8 byte counts and original edit origin. Those fields must be added to the authoritative transaction receipt before publishing the richer payload. Do not infer them from changed ranges.
+
+
+### 15.6 Generic Android module implementation increment
+
+The new `:flow-event:flow-event-android` module is included in the active branch:
+- `LifecycleEventStream.kt` exposes a cold Lifecycle callback stream with per-collector observer ownership and deterministic teardown.
+- `LifecycleEventSubscription.kt` scopes managed topic subscriptions to a minimum Lifecycle state and joins the handle when the lifecycle falls below that state.
+- `LifecycleEventStreamTest.kt` verifies observer registration/removal, ordered transitions, ON_ANY filtering and ON_DESTROY completion.
+
+The generic module deliberately does not duplicate the editor-domain adapter. Its APIs are transport-neutral over the existing EventSubscriber/EventTopic contracts. BUILD and UNIT_TEST remain unverified until the exact-head workflow completes.
+
+
+### 15.7 Typed editor-domain subscription surfaces
+
+`EditorEventSubscriptions.kt` adds production typed subscriptions over the existing `EditorEventHub.DOMAIN_TOPIC` and scope model:
+
+- Cold Flow projections: `textEventsFor(documentId)`, `documentChangesFor(documentId)`, `fileEventsForWorkspace(workspaceId)`, `fileEventsForFile(fileId)`, and `hostLifecycleEventsFor(hostId)`.
+- Managed subscriptions: `subscribeTextEvents`, `subscribeWorkspaceFileEvents`, `subscribeFileEvents`, and `subscribeHostLifecycleEvents`. Managed handlers receive the typed payload plus the original `EventMetadata`; their `SubscriptionHandle` remains owned by the existing hub registry and caller scope.
+- Filtering is performed on the existing typed domain topic. The implementation adds no second bus, unbounded queue, hidden scope owner or alternate delivery guarantee. Cold Flow collectors preserve Flow Event cancellation and backpressure.
+- Document, workspace, opaque file ID and opaque Android host ID remain separate scopes. File IDs are not raw paths/URIs. Producers must publish into the matching scope.
+- `EditorEventSubscriptionsTest.kt` covers typed payload delivery, independent workspace/file scope routing and host lifecycle filtering.
+
+This completes the typed subscription API surface, not the authoritative producer pipeline. The rich text event still requires a transaction receipt containing stable transaction ID, origin and UTF-8 byte deltas; file events still require actual provider/watch/operation outcomes. No producer facts are synthesized from UI requests or changed-range guesses. Exact-head BUILD / UNIT_TEST results remain pending.
+
+
+### 15.8 Envelope-preserving and session lifecycle subscriptions
+
+The typed editor subscription facade now includes envelope-preserving cold streams for text transactions, coarse document changes, workspace/file events and Android host lifecycle facts. Consumers that need only the domain payload can use the corresponding payload-only Flow projections. Event metadata remains available for correlation, source attribution and schema-aware diagnostics without requiring every consumer to subscribe to the untyped domain topic.
+
+Document-scoped session lifecycle subscriptions are also exposed through `sessionLifecycleEventsFor` and `subscribeSessionLifecycleEvents`. Managed coarse document-change subscriptions are available through `subscribeDocumentChanges`. Both managed adapters preserve the original `EventMetadata` and use the existing `EditorEventHub` registry.
+
+The generic Android module remains responsible for `Lifecycle.asEventFlow` and lifecycle-state-scoped Flow Event subscriptions. `AndroidEditorLifecycleEventObserver` remains the editor-domain producer adapter: it translates real AndroidX lifecycle callbacks into host facts without retaining Activity/Fragment/View/Context objects. Application connectivity, permission and storage event families are not synthesized; they require concrete platform producers and consumers.
+
+JVM tests now cover session lifecycle payload routing, envelope metadata preservation and managed document/session subscriptions. Exact-head BUILD / UNIT_TEST status remains pending.
+
+
+### 15.9 Core scoped sequence retention and lifecycle diagnostics
+
+The in-memory scoped bus now retains each topic/scope/matching-mode sequence cursor after its idle upstream partition is evicted. Recreating a collector in the same scope therefore continues the monotonic sequence instead of restarting at zero. `releaseScope(scopeId)` explicitly clears retained sequence cursors only after all active partitions for that scope have ended; it returns false while any collector remains active. `activeUpstreamCount`, `activePartitionCount()` and `retainedSequenceCount` expose bounded lifecycle diagnostics for tests and runtime inspection. Bus close clears all retained state. These are in-memory diagnostics and sequence continuity only; they do not add persistence, replay or durable delivery.
+
+The Core contract tests cover collector cancellation, active-scope release rejection, sequence continuity across idle partition eviction, explicit scope release and bus-close cleanup. Exact-head Core compile/test status must be established by CI; do not mark these contracts verified before the new branch head passes.
+
+### 15.10 Android callback and Compose event adapters
+
+The Android adapter now has distinct production surfaces for listener/callback conversion, main-thread dispatch, AndroidX Lifecycle collection, Activity/Fragment lifecycle conveniences and Compose collection/effects. The Compose APIs are in the `compose` package (`CollectEventAsState`, `CollectEventWithLifecycle`, `EventEffect`); they bind collection to the supplied lifecycle/owner and keep callback registration and cancellation in the adapter layer. The generic adapter does not retain Activity, Fragment, View or Context in event payloads and does not create a parallel bus.
+
+The editor-specific `AndroidEditorLifecycleEventObserver` remains a producer adapter that converts actual host lifecycle callbacks into typed host-scope events. Generic Android collection and editor-specific event payloads remain separate layers. Unit tests and Android instrumentation must validate observer removal, lifecycle transitions, cancellation, dispatcher affinity and Compose recomposition behavior; source presence alone is not runtime verification.
+
+
+### 13.7 当前开发分支增量（PR #634）
+
+本节记录 `feat/editor-renderer-flow-event-expansion` 的实际分支状态，不覆盖上文 main 审计基线。当前分支的 `settings.gradle.kts` 已只保留一个 `:flow-event:flow-event-core` include，并 include `:flow-event:flow-event-android`。
+
+- Core：`InMemoryEventBus.kt` 已移除无效的 `kotlinx.coroutines.selects.onAwait` 导入；`Deferred.onAwait` 作为成员 select clause 使用。只有精确 HEAD 的 Gradle 结果才能证明 Core 编译通过。
+- Identity：main 源树中 `EventId`、`EventSequence` 定义于同一个 `model/EventIdentity.kt`。源码地图不再把它们虚构为两个独立源码文件。旧 workflow duplicate 报告仍保留为历史构建证据，需通过本轮 workflow 确认是否仍可复现。
+- Android：本分支已完成 16 个生产 Kotlin 源文件及 6 个测试源码文件。文件状态为 SOURCE / TEST SOURCE；当前没有声称测试已执行通过。
+- Callback bridge 使用有界缓冲。Android callback 无法挂起，因此缓冲满时以 `CallbackFlowOverflowException` 终止当前流；不会静默 DROP 或创建无界队列。ListenerRegistration 的 close 是线程安全幂等的。
+- Lifecycle subscription 的停止路径使用 `repeatOnLifecycle`，离开活动状态时取消并 join 当前 Core SubscriptionHandle；Fragment view 订阅单独绑定 `viewLifecycleOwner`。`Lifecycle.asEventFlow()` 对已经 DESTROYED 的 owner 在注册后立即完成，避免 Lifecycle 不重放历史 ON_DESTROY 导致冷流永久挂起；测试覆盖 late collection 与取消时 observer 清理。所有 `repeatOnLifecycle` / `flowWithLifecycle` / Compose collection 入口统一拒绝 INITIALIZED 与 DESTROYED 阈值，避免 AndroidX 内部启动后才抛出参数错误。
+- MainThreadEventDispatcher 只承诺 handler 在注入的主线程 dispatcher 执行，不承诺跨生产者全局顺序或 ACK。
+- 本分支 Android 模块待执行：`./gradlew :flow-event:flow-event-android:testDebugUnitTest :flow-event:flow-event-android:compileDebugKotlin`；Core 验收：`./gradlew :flow-event:flow-event-core:test :flow-event:flow-event-core:check`。
+
+
+### Exact-head compile correction — 2026-12-13
 
 This JMH SampleTime benchmark varies unrelated retained owners (1/8/32/128) and target-scope retained topic keys (1/4/16). It prepares state outside the measured invocation, measures only `releaseScope(targetScope)`, and verifies unrelated owner state remains unchanged. The manual JMH workflow must collect raw JSON and environment metadata before any performance conclusion. The benchmark has not yet been run.
 

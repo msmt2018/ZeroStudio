@@ -1,7 +1,7 @@
 # Flow Event Editor — 编辑器增量事件、版本、事务与 Journal 开发计划 / 源码地图
 
 > 规范来源：父计划第 3 节 02 Editor、03 File/Workspace 边缘情况、11 LSP、16 Preview、18 Collaboration；以及第 4–7、10–14 节。
-> 状态：P5 Editor 设计阶段；Gradle 模块已注册不代表增量协议、Journal 或 Sora adapter 已实现。
+> 状态（2026-12-15）：P1 生产协议基础实现中。Gradle 模块此前只有 build.gradle.kts；本轮新增 15 个生产 Kotlin 文件，测试源码仍按总体计划延后。Snapshot/Resync、持久化 Journal、真实 Document/Sora/FileWatcher adapter 与完整业务事件接线尚未完成。
 > Gradle project：`:flow-event:flow-event-editor`；Package：`com.zerostudio.idea.flow.event.editor`。
 > 依赖：Core + Contracts；核心模型优先 Kotlin/JVM。Android/Sora 依赖仅在 adapter 边界，必要时由 Android 集成层承接。
 

@@ -2,186 +2,220 @@ package com.zerostudio.idea.editor.presentation.rendering
 
 import com.zerostudio.idea.editor.api.document.DocumentSnapshot
 import com.zerostudio.idea.editor.api.layout.EditorLayoutSnapshot
-import com.zerostudio.idea.editor.api.model.TextCoordinateEncoding
+import com.zerostudio.idea.editor.api.layout.VisualLineLayout
 
 /**
- * Converts one immutable layout snapshot into the bounded paint payload consumed by
- * [EditorSurfaceRenderer]. Text is fetched only for measured visible runs through the
- * caller's version-pinned [DocumentSnapshot]; the assembler never owns or closes it.
+ * Converts a version-matched, viewport-bounded layout snapshot into the immutable paint model.
  *
- * This is deliberately a frame boundary, not another layout engine: Compose-measured
- * positions, visual-row ownership and document ranges remain authoritative upstream.
+ * This is the only renderer-side component that reads glyph text. Every read is performed through
+ * the caller's leased DocumentSnapshot and is limited to one TextRunLayout byte range. The complete
+ * document is never flattened, and no Piece Tree implementation detail is referenced here.
+ *
+ * The assembler intentionally fails closed when the layout and snapshot versions differ, a run
+ * cannot be read completely, or the aggregate visible source budget is exceeded. Publishing a
+ * partially populated frame would make missing text look like valid document content.
  */
-class EditorDrawFrameAssembler {
+class EditorDrawFrameAssembler(
+  private val textStyleResolver: (styleId: String?) -> EditorDrawTextStyle,
+  private val gutterMarkerProvider: (logicalLine: Long) -> List<EditorGutterMarker> = { emptyList() },
+  private val geometryMapper: EditorLayoutGeometryMapper = EditorLayoutGeometryMapper(),
+  private val gutterLabelProvider: (logicalLine: Long) -> String? = { line ->
+    if (line == Long.MAX_VALUE) null else (line + 1L).toString()
+  },
+  private val decorationFrameAssembler: EditorDecorationFrameAssembler? = null,
+) {
+  /**
+   * Builds one complete frame from the exact snapshot used by the layout pass.
+   *
+   * The caller owns [snapshot] and must keep its lease open until this suspend call completes.
+   * [viewport] contains physical-pixel presentation values already resolved by the host.
+   */
   suspend fun assemble(
     snapshot: DocumentSnapshot,
     layout: EditorLayoutSnapshot,
-    style: EditorDrawFrameStyle,
+    viewport: EditorRenderViewport,
     generation: Long,
-    textPaintResolver: EditorDrawTextPaintResolver =
-      EditorDrawTextPaintResolver { style.defaultTextPaint },
-    gutterMarkersByLogicalLine: Map<Long, List<EditorGutterMarker>> = emptyMap(),
-    selectionBackgrounds: List<EditorDrawRect> = emptyList(),
-    carets: List<EditorCaretGeometry> = emptyList(),
-    decorations: List<EditorDecorationGeometry> = emptyList(),
-    whitespaceMarks: List<EditorWhitespaceMark> = emptyList(),
-    indentGuides: List<EditorDrawRect> = emptyList(),
-    errorStripe: EditorErrorStripeGeometry? = null,
-    inlineWidgets: List<EditorInlineWidgetGeometry> = emptyList(),
+    selections: List<EditorSelectionRequest> = emptyList(),
+    carets: List<EditorCaretRequest> = emptyList(),
+    decorationSnapshot: DecorationStoreSnapshot? = null,
   ): EditorDrawFrame {
+    require(snapshot.version == layout.documentVersion) {
+      "Layout and document snapshot versions must match"
+    }
     require(generation >= 0L)
-    require(layout.documentId == snapshot.documentId) {
-      "Layout and document snapshot identities must match before frame assembly"
-    }
-    require(layout.documentVersion == snapshot.version) {
-      "Layout and document snapshot versions must match before frame assembly"
-    }
     require(layout.visibleRange.start.byteOffset >= 0L)
-    require(layout.visibleRange.end.byteOffset <= snapshot.byteLength) {
-      "Layout range exceeds the document snapshot"
-    }
+    require(layout.visibleRange.end.byteOffset <= snapshot.byteLength)
     require(layout.visualLines.size <= EditorDrawFrame.MAX_VISIBLE_LINES) {
-      "Layout contains more visual rows than the renderer can retain"
+      "Layout contains more visual lines than one render frame can publish"
     }
 
-    val visibleRows = layout.visualLines.filter { row ->
-      row.bottomPx > 0f && row.topPx < style.viewportHeightPx
-    }
-    val drawLines = ArrayList<EditorDrawLine>(visibleRows.size)
-    var totalTextUnits = 0
-    var totalTextRuns = 0
-    var totalGutterMarkers = 0
-    var previousLogicalLine: Long? = null
+    val outputLines = ArrayList<EditorDrawLine>(layout.visualLines.size)
+    var sourceBytes = 0L
+    var textRunCount = 0L
+    var textUnits = 0L
+    var lastMarkerLogicalLine: Long? = null
 
-    for ((visualLineIndex, row) in visibleRows.withIndex()) {
-      require(row.logicalLine >= 0L)
-      require(row.documentRange.start.byteOffset >= layout.visibleRange.start.byteOffset &&
-        row.documentRange.end.byteOffset <= layout.visibleRange.end.byteOffset &&
-        row.documentRange.end.byteOffset <= snapshot.byteLength) {
-        "A visual row must remain inside the layout's visible document range"
+    layout.visualLines.forEachIndexed { visualIndex, visualLine ->
+      require(visualLine.documentRange.start.byteOffset >= layout.visibleRange.start.byteOffset &&
+        visualLine.documentRange.end.byteOffset <= layout.visibleRange.end.byteOffset) {
+        "Visual line range must be contained in the layout visible range"
       }
-      val drawRuns = ArrayList<EditorDrawTextRun>(row.runs.size)
-      for (run in row.runs) {
-        val byteStart = run.range.start.byteOffset
-        val byteEnd = run.range.end.byteOffset
-        require(byteStart >= layout.visibleRange.start.byteOffset &&
-          byteEnd <= layout.visibleRange.end.byteOffset &&
-          byteStart >= row.documentRange.start.byteOffset &&
-          byteEnd <= row.documentRange.end.byteOffset &&
-          byteEnd <= snapshot.byteLength) {
-          "A measured glyph run must remain inside the requested visible document range"
-        }
-        if (byteStart == byteEnd) continue
+      require(visualLine.documentRange.end.byteOffset <= snapshot.byteLength)
 
-        val startCoordinate = snapshot.coordinateAt(
-          run.range.start,
-          TextCoordinateEncoding.UTF16,
-        )
-        val endCoordinate = snapshot.coordinateAt(
-          run.range.end,
-          TextCoordinateEncoding.UTF16,
-        )
-        require(startCoordinate.line == row.logicalLine &&
-          endCoordinate.line == row.logicalLine &&
-          endCoordinate.column > startCoordinate.column) {
-          "Glyph runs must be scalar-safe ranges within their owning logical line"
+      val drawRuns = ArrayList<EditorDrawTextRun>(visualLine.runs.size)
+      visualLine.runs.forEach { run ->
+        require(run.range.start.byteOffset >= visualLine.documentRange.start.byteOffset &&
+          run.range.end.byteOffset <= visualLine.documentRange.end.byteOffset) {
+          "Text run range must be contained in its visual line"
         }
-        val utf16Units = endCoordinate.column - startCoordinate.column
-        require(utf16Units <= EditorDrawFrame.MAX_TEXT_RUN_UTF16_UNITS.toLong()) {
-          "A measured glyph run exceeds the renderer's bounded text-run size"
+        val byteCount = run.range.end.byteOffset - run.range.start.byteOffset
+        require(byteCount >= 0L && byteCount <= MAX_TEXT_RUN_SOURCE_BYTES.toLong()) {
+          "A text run exceeds the bounded renderer source-window budget"
         }
-        require(utf16Units <= EditorDrawFrame.MAX_TEXT_UNITS_PER_FRAME.toLong() - totalTextUnits) {
-          "Visible glyph text exceeds the aggregate renderer payload budget"
-        }
-        require(totalTextRuns < EditorDrawFrame.MAX_TEXT_RUNS_PER_FRAME) {
-          "Visible glyph run count exceeds the renderer payload budget"
+        sourceBytes = Math.addExact(sourceBytes, byteCount)
+        require(sourceBytes <= MAX_FRAME_SOURCE_BYTES) {
+          "Visible glyph source exceeds the aggregate renderer read budget"
         }
 
-        val byteLength = Math.subtractExact(byteEnd, byteStart)
-        require(byteLength in 1L..Int.MAX_VALUE.toLong()) {
-          "Glyph run byte length is outside the bounded read range"
+        val text = if (byteCount == 0L) {
+          ""
+        } else {
+          val requested = run.range
+          val chunk = snapshot.readBounded(requested, byteCount.toInt())
+          require(chunk.isComplete && chunk.range == requested) {
+            "DocumentSnapshot returned an incomplete glyph run; refusing to publish a partial frame"
+          }
+          chunk.text
         }
-        val chunk = snapshot.readBounded(run.range, byteLength.toInt())
-        require(chunk.isComplete && chunk.range == run.range) {
-          "DocumentSnapshot returned an incomplete or mismatched glyph run"
+        require(text.length <= EditorDrawFrame.MAX_TEXT_RUN_UTF16_UNITS) {
+          "A glyph run exceeds the frame's UTF-16 text-run budget"
         }
-        require(chunk.text.length.toLong() == utf16Units) {
-          "Decoded glyph text does not match the measured UTF-16 range"
+        textUnits = Math.addExact(textUnits, text.length.toLong())
+        require(textUnits <= EditorDrawFrame.MAX_TEXT_UNITS_PER_FRAME.toLong()) {
+          "Visible glyph text exceeds the aggregate frame text budget"
+        }
+        textRunCount++
+        require(textRunCount <= EditorDrawFrame.MAX_TEXT_RUNS_PER_FRAME.toLong()) {
+          "Visible glyph run count exceeds the frame budget"
         }
 
-        val paint = textPaintResolver.resolve(run.styleId)
-        val rtl = run.xEndPx < run.xStartPx
-        val left = minOf(run.xStartPx, run.xEndPx) + style.gutterWidthPx
-        val right = maxOf(run.xStartPx, run.xEndPx) + style.gutterWidthPx
+        val style = textStyleResolver(run.styleId)
         drawRuns += EditorDrawTextRun(
-          text = chunk.text,
+          text = text,
           documentRange = run.range,
-          xPx = left,
-          rightPx = right,
+          xPx = minOf(run.xStartPx, run.xEndPx),
+          rightPx = maxOf(run.xStartPx, run.xEndPx),
           baselinePx = run.baselinePx,
-          fontSizePx = paint.fontSizePx,
-          colorArgb = paint.colorArgb,
-          fontWeight = paint.fontWeight,
-          letterSpacingPx = paint.letterSpacingPx,
-          textDirection = if (rtl) EditorDrawTextDirection.RTL else EditorDrawTextDirection.LTR,
+          fontSizePx = style.fontSizePx,
+          colorArgb = style.colorArgb,
+          fontWeight = style.fontWeight,
+          letterSpacingPx = style.letterSpacingPx,
         )
-        totalTextUnits = Math.addExact(totalTextUnits, chunk.text.length)
-        totalTextRuns = Math.addExact(totalTextRuns, 1)
       }
 
-      val beginsLogicalLine = previousLogicalLine != row.logicalLine
-      val markers = if (beginsLogicalLine) gutterMarkersByLogicalLine[row.logicalLine].orEmpty() else emptyList()
+      val markers = if (lastMarkerLogicalLine != visualLine.logicalLine) {
+        lastMarkerLogicalLine = visualLine.logicalLine
+        gutterMarkerProvider(visualLine.logicalLine)
+      } else {
+        emptyList()
+      }
       require(markers.size <= EditorDrawFrame.MAX_GUTTER_MARKERS_PER_LINE) {
-        "A logical line has more gutter markers than the renderer permits"
+        "Gutter marker provider exceeded the per-line marker budget"
       }
-      totalGutterMarkers = Math.addExact(totalGutterMarkers, markers.size)
-      require(totalGutterMarkers <= EditorDrawFrame.MAX_GUTTER_MARKERS_PER_FRAME) {
-        "Gutter marker count exceeds the renderer payload budget"
+      val gutterLabel = if (visualLine.fragmentIndex == 0) {
+        gutterLabelProvider(visualLine.logicalLine)
+      } else {
+        null
       }
-
-      drawLines += EditorDrawLine(
-        visualLineIndex = visualLineIndex.toLong(),
-        logicalLine = row.logicalLine,
-        topPx = row.topPx,
-        bottomPx = row.bottomPx,
-        baselinePx = row.baselinePx,
-        gutterLabel = if (beginsLogicalLine) Math.addExact(row.logicalLine, 1L).toString() else null,
+      require(gutterLabel == null || gutterLabel.length <= MAX_GUTTER_LABEL_UTF16_UNITS) {
+        "Gutter line labels exceed the bounded label payload"
+      }
+      outputLines += visualLine.toDrawLine(
+        visualIndex = visualIndex,
         textRuns = drawRuns,
-        gutterMarkers = markers,
+        markers = markers,
+        gutterLabel = gutterLabel,
       )
-      previousLogicalLine = row.logicalLine
     }
+
+    val decorationGeometry = decorationSnapshot?.let { storeSnapshot ->
+      requireNotNull(decorationFrameAssembler) {
+        "A decoration snapshot requires an EditorDecorationFrameAssembler"
+      }.assemble(
+        documentId = snapshot.documentId,
+        documentVersion = snapshot.version,
+        layout = layout,
+        viewport = viewport,
+        decorations = storeSnapshot,
+      )
+    }.orEmpty()
 
     return EditorDrawFrame(
+      documentId = snapshot.documentId,
       documentVersion = snapshot.version,
       visibleRange = layout.visibleRange,
-      viewportWidthPx = style.viewportWidthPx,
-      viewportHeightPx = style.viewportHeightPx,
-      gutterWidthPx = style.gutterWidthPx,
-      backgroundArgb = style.backgroundArgb,
-      gutterBackgroundArgb = style.gutterBackgroundArgb,
-      lineNumberArgb = style.lineNumberArgb,
-      gutterFontSizePx = style.gutterFontSizePx,
-      gutterHorizontalPaddingPx = style.gutterHorizontalPaddingPx,
-      gutterMarkerRadiusPx = style.gutterMarkerRadiusPx,
-      gutterMarkerGapPx = style.gutterMarkerGapPx,
-      lines = drawLines,
-      selectionBackgrounds = selectionBackgrounds,
+      viewportWidthPx = viewport.widthPx,
+      viewportHeightPx = viewport.heightPx,
+      gutterWidthPx = viewport.gutterWidthPx,
+      backgroundArgb = viewport.backgroundArgb,
+      gutterBackgroundArgb = viewport.gutterBackgroundArgb,
+      lineNumberArgb = viewport.lineNumberArgb,
+      gutterFontSizePx = viewport.gutterFontSizePx,
+      gutterHorizontalPaddingPx = viewport.gutterHorizontalPaddingPx,
+      gutterMarkerRadiusPx = viewport.gutterMarkerRadiusPx,
+      gutterMarkerGapPx = viewport.gutterMarkerGapPx,
+      lines = outputLines,
+      selectionBackgrounds = geometryMapper.mapSelections(
+        layout = layout,
+        selections = selections,
+        gutterWidthPx = viewport.gutterWidthPx,
+        viewportWidthPx = viewport.widthPx,
+        viewportHeightPx = viewport.heightPx,
+      ),
+      carets = geometryMapper.mapCarets(
+        layout = layout,
+        carets = carets,
+        gutterWidthPx = viewport.gutterWidthPx,
+        viewportWidthPx = viewport.widthPx,
+        viewportHeightPx = viewport.heightPx,
+      ),
+      decorations = decorationGeometry,
       generation = generation,
-      carets = carets,
-      decorations = decorations,
-      whitespaceMarks = whitespaceMarks,
-      indentGuides = indentGuides,
-      errorStripe = errorStripe,
-      inlineWidgets = inlineWidgets,
     )
+  }
+
+  private fun VisualLineLayout.toDrawLine(
+    visualIndex: Int,
+    textRuns: List<EditorDrawTextRun>,
+    markers: List<EditorGutterMarker>,
+    gutterLabel: String?,
+  ) = EditorDrawLine(
+    visualLineIndex = visualIndex.toLong(),
+    logicalLine = logicalLine,
+    topPx = topPx,
+    bottomPx = bottomPx,
+    baselinePx = baselinePx,
+    gutterLabel = gutterLabel,
+    textRuns = textRuns,
+    gutterMarkers = markers,
+  )
+
+  companion object {
+    /** Maximum UTF-8 bytes for one run whose UTF-16 length is bounded to 16 Ki units. */
+    const val MAX_TEXT_RUN_SOURCE_BYTES: Int =
+      EditorDrawFrame.MAX_TEXT_RUN_UTF16_UNITS * 4
+
+    /** Hard upper bound on all UTF-8 source bytes materialized for one visible frame. */
+    const val MAX_FRAME_SOURCE_BYTES: Long =
+      EditorDrawFrame.MAX_TEXT_UNITS_PER_FRAME.toLong() * 4L
+    const val MAX_GUTTER_LABEL_UTF16_UNITS: Int = 64
   }
 }
 
-/** Immutable renderer configuration; dimensions and paint values are expressed in pixels. */
-data class EditorDrawFrameStyle(
-  val viewportWidthPx: Float,
-  val viewportHeightPx: Float,
+/** Fully resolved viewport paint settings; dimensions and text metrics are physical pixels. */
+data class EditorRenderViewport(
+  val widthPx: Float,
+  val heightPx: Float,
   val gutterWidthPx: Float,
   val backgroundArgb: Int,
   val gutterBackgroundArgb: Int,
@@ -190,12 +224,11 @@ data class EditorDrawFrameStyle(
   val gutterHorizontalPaddingPx: Float,
   val gutterMarkerRadiusPx: Float,
   val gutterMarkerGapPx: Float,
-  val defaultTextPaint: EditorDrawTextPaint = EditorDrawTextPaint(),
 ) {
   init {
-    require(viewportWidthPx.isFinite() && viewportWidthPx > 0f)
-    require(viewportHeightPx.isFinite() && viewportHeightPx > 0f)
-    require(gutterWidthPx.isFinite() && gutterWidthPx in 0f..viewportWidthPx)
+    require(widthPx.isFinite() && widthPx > 0f)
+    require(heightPx.isFinite() && heightPx > 0f)
+    require(gutterWidthPx.isFinite() && gutterWidthPx >= 0f && gutterWidthPx <= widthPx)
     require(gutterFontSizePx.isFinite() && gutterFontSizePx > 0f)
     require(gutterHorizontalPaddingPx.isFinite() && gutterHorizontalPaddingPx >= 0f)
     require(gutterMarkerRadiusPx.isFinite() && gutterMarkerRadiusPx > 0f)
@@ -203,9 +236,10 @@ data class EditorDrawFrameStyle(
   }
 }
 
-data class EditorDrawTextPaint(
-  val colorArgb: Int = 0xffd4d4d4.toInt(),
-  val fontSizePx: Float = 14f,
+/** Resolved glyph style for one layout style identifier. */
+data class EditorDrawTextStyle(
+  val colorArgb: Int,
+  val fontSizePx: Float,
   val fontWeight: Int = 400,
   val letterSpacingPx: Float = 0f,
 ) {
@@ -214,8 +248,4 @@ data class EditorDrawTextPaint(
     require(fontWeight in 1..1000)
     require(letterSpacingPx.isFinite())
   }
-}
-
-fun interface EditorDrawTextPaintResolver {
-  fun resolve(styleId: String?): EditorDrawTextPaint
 }

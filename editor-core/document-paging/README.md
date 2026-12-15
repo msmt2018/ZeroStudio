@@ -1,26 +1,36 @@
 # document-paging
 
-Bounded, version-aware page cache over the authoritative Piece Tree document storage.
+Production page-index, bounded resident-window cache, page leases, cross-page continuation and viewport prefetch coordination for the single logical document.
 
-## Production implementation
+## Runtime ownership
 
-`PieceTreePageCache`:
+- `document-engine` remains the only authoritative text/Piece Tree owner.
+- Page indices and descriptors use canonical UTF-8 `Long` byte offsets and immutable document versions.
+- Resident pages are cache entries, never independent documents or mutable text authorities.
+- Cache admission is byte-budgeted; pinned leases cannot be evicted or silently replaced.
+- Boundary resolution handles UTF-8 scalar and CRLF seams. Long-line windows are bounded and do not materialize the complete logical line.
 
-- Reads fixed-size UTF-16 windows from immutable Piece Tree snapshots.
-- Uses document version + page index as the cache identity.
-- Invalidates cached pages when a new document version is observed.
-- Enforces a byte budget with least-recently-used eviction.
-- Returns immutable page strings; it never mutates or becomes the source of truth for document text.
+## Prefetch lifecycle
 
-Pages are viewport/cache windows, not separate documents. Global document identity and edits remain in Piece Tree storage.
+- `PagePrefetchDemandKey` identifies replaceable viewport demand by document, version and engine generation.
+- `PageRequestKey` identifies reusable immutable page content by document, version and page index. Generation is intentionally excluded so a newer viewport generation can share an already-running read for the same committed page.
+- `PageRequestDeduplicator` reference-counts waiters. Cancelling one demand releases only its reference; the underlying read is cancelled when the final waiter leaves.
+- `PagePrefetchScheduler` bounds concurrent reads, propagates loader failures to the requesting coroutine, supports document/version/generation-scoped cancellation, exposes bounded diagnostics and closes synchronously without taking ownership of the caller's scope.
+- A shared page loader receives the exact `PageRequestKey` and must acquire/release its own version-bound snapshot lease. It must not borrow a snapshot lease owned by a replaceable viewport demand.
 
-## Limits
+## Validation status
 
-Piece Tree's current core coordinate storage uses Int UTF-16 offsets. The 100 MiB product target fits this representation, but the public document API remains 64-bit and must use an explicit byte-offset/UTF-16 mapping layer. The page cache does not claim support for offsets beyond the underlying Piece Tree's Int limit.
+Focused JVM regression sources cover concurrency limits, cross-generation sharing, cancellation reference counts, close behavior, failure propagation and retry. Source presence is not a test result. Exact-head Gradle BUILD / UNIT_TEST and device-level 100 MiB acceptance remain separate gates.
 
 
-## Relationship to Paged Document Engine
+## Viewport demand and transient load-memory budget
 
-`:document-paging` owns the single page index/cache/fragment lease implementation. `:paged-document-engine` is a separate orchestration layer above it: session lifecycle, generation fencing, page demand and consumer coordination. It must not add another LRU or duplicate fragment payload store.
+- `ViewportPageDemandAdapter` resolves measured viewport byte ranges against the exact immutable page index and excludes all visible pages from speculative prefetch. EOF and empty-document anchors are explicit.
+- `PagePrefetchDemandController` owns only the latest session demand. New generations cancel and join prior demand; it does not close the shared scheduler or caller scope.
+- `PageLoadByteBudget` separately accounts transient in-flight decode memory. The coordinator reserves a conservative 2× UTF-8 page extent before acquiring a snapshot/read, then releases it after cache admission or any exceptional/cancellation path.
+- Transient load reservations and resident page leases are different ownership classes and must not be added together as if they were the same resource. Inspect `PageLoadByteBudgetStatistics` and `DocumentPageCache.statistics()` independently.
 
-The current `PieceTreePageCache` is UTF-16 Int-offset based and remains a legacy implementation pending consolidation. The target page contract uses global UTF-8 byte offsets (`Long`) and immutable `DocumentSnapshot` versions. The existing `PieceTreeDocumentFragmentServer` is currently located in `document-storage`; its migration to this module is blocked until `PieceTreeEditorDocument` is moved to `document-model` and the dependency direction is corrected.
+The adapter/controller are source-level integration components; actual Compose viewport wiring, PDE attach/detach orchestration and legacy fragment-cache migration remain open. No build/test/device/performance pass is implied by these sources.
+
+
+Admission hard limits: the default page-load reservation queue is capped at 1,024 waiters, and `PagePrefetchPolicy` caps each demand at 4,096 page indices. Saturation fails explicitly; do not raise these limits without memory and latency measurements.

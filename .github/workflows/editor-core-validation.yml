@@ -70,6 +70,8 @@ jobs:
           ./gradlew --no-daemon --stacktrace \
             :flow-event:flow-event-core:test \
             :flow-event:flow-event-core:check \
+            :flow-event:flow-event-android:testDebugUnitTest \
+            :flow-event:flow-event-android:compileDebugKotlin \
             :editor-core:editor-api:testDebugUnitTest \
             :editor-core:document-engine:testDebugUnitTest \
             :editor-core:document-paging:testDebugUnitTest \

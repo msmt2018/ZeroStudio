@@ -758,3 +758,23 @@ Latest production touchpoints updated on main:
 - `.../ActionDialog.kt`: confirmation haptic at the explicit confirm boundary.
 
 These are current implementation changes only. They do not close the full Phase 7 scope or prove host integration, lifecycle restoration, focus restoration, predictive Back, or device accessibility behavior.
+
+
+## 2026-12-15 — Phase 8 active Editor Runtime source-map delta
+
+The following paths are now present in the active `:editor-core:editor-runtime` module:
+
+| Path | Responsibility | Status |
+|---|---|---|
+| `editor-core/editor-runtime/src/main/kotlin/com/zerostudio/idea/editorcore/actions/EditorActionRuntime.kt` | Composition root; registers selection and clipboard providers, owns per-session handles and invalidates context state on detach | Implemented; exact-head build/runtime verification pending |
+| `.../actions/EditorActionContextFactory.kt` | Captures a version-consistent, immutable ActionContext and closes the temporary DocumentSnapshot lease | Implemented |
+| `.../actions/EditorSessionSelectionGateway.kt` | Live-session lookup, stale-context fencing, Select All and Clear Selection through EditorSession cursor APIs | Implemented |
+| `.../actions/EditorSessionClipboardGateway.kt` | Android clipboard integration, bounded snapshot reads, 4 MiB explicit cap and version-bound Cut/Paste transactions | Implemented |
+| `editor-core/editor-runtime/build.gradle.kts` | Exposes `:core:actions:core` as an API dependency | Updated |
+
+The previous “missing ContextFactory / SelectionGateway” blocker is resolved at source level. The following integration is still absent: a production Compose editor host that observes `EditorActionSessionHandle.contextState`, resolves a stable ActionTree, collects the corresponding snapshots and routes invocations through a host-owned ActionInvoker. Do not mark Phase 8 complete until that path and the remaining feature domains are wired.
+
+
+## 2026-12-15 source-map reconciliation note
+
+Earlier baseline descriptions of the active Editor Runtime are superseded by the current roadmap addendum: `:editor-core:editor-runtime` contains Selection and Clipboard adapters and registers both providers. The principal integration gap is the live Compose Editor Host snapshot collection and host-owned ActionInvoker dispatch. Navigation Host adapters, broader feature-provider migrations, direct legacy caller migration/deletion and Phase 10 measured hardening remain open. Use the phase-specific plan/source-map document as the detailed source ownership record; do not infer acceptance from listed source files.

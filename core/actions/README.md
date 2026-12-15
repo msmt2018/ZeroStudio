@@ -53,3 +53,13 @@ The Compose renderer now exposes a host-scoped semantic haptic adapter through `
 ### Recent interaction adoption
 
 Navigation Rail and Drawer use transition-only selection haptics; Command Palette maps the IME Search action to the first enabled result; confirmation dialogs emit semantic confirmation feedback only at the confirm callback. The dropdown semantic-description compiler defect found in Actions Core Validation #1205 has been corrected, but the new HEAD still requires CI verification. These are incremental Phase 7 changes, not an acceptance claim.
+
+
+## Phase 8 Editor Runtime adapter status
+
+The active `:editor-core:editor-runtime` now registers the Core Editor Selection and Text Clipboard providers through live-session gateways. Context capture is bound to the authoritative document revision and primary cursor endpoints. Clipboard operations use bounded snapshot reads and revision-fenced document transactions. This is a partial provider migration only: the Compose Editor Host snapshot/ActionInvoker binding and the remaining feature domains are still pending. See [the Phase 5/7/8/9/10 plan and source map](./PHASE_5_7_8_9_10_IMPLEMENTATION_PLAN_AND_SOURCE_MAP.md).
+
+
+### 2026-12-15 active implementation boundary
+
+The Editor Runtime now has Selection and Clipboard provider adapters, as recorded in the roadmap. The active Compose Editor Host is still the next integration dependency: it must consume live ActionTree/ActionState snapshots and dispatch through a host-owned ActionInvoker. The renderer is incrementally adopting shared semantic haptic/motion policy; Phase 7 remains unaccepted. Source presence and documentation alignment do not constitute build or device validation.

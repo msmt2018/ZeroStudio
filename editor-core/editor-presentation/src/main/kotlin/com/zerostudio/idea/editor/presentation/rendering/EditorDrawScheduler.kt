@@ -114,6 +114,9 @@ class EditorDrawScheduler(
     result
   }
 
+  /** Whether a producer has queued work that still needs a frame callback. */
+  fun hasPendingInvalidation(): Boolean = synchronized(lock) { frameRequested }
+
   /** Drops queued work, typically when the owning editor surface is detached. */
   fun cancelPending() {
     synchronized(lock) {

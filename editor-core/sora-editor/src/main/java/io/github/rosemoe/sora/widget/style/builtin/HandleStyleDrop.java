@@ -32,7 +32,7 @@ import android.util.TypedValue;
 
 import androidx.annotation.NonNull;
 
-import io.github.rosemoe.sora.R;
+import com.zerostudio.idea.editorcore.sora.R;
 import io.github.rosemoe.sora.widget.style.SelectionHandleStyle;
 
 public class HandleStyleDrop implements SelectionHandleStyle {

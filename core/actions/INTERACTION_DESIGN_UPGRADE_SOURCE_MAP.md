@@ -159,3 +159,40 @@ The next renderer adoption slice is committed on `main`:
 - `components/ActionDialog.kt`: emits Confirm feedback at the explicit confirmation callback boundary, not when the dialog is displayed.
 
 The renderer remains host-driven: these components do not create a navigation stack, mutate ActionState, or take ownership of domain task lifetimes. Focus return, predictive Back, dialog/sheet lifecycle restoration, adaptive layout policy, and real-device accessibility verification remain open work. No test source was added in this slice.
+
+
+## 2026-12-15 renderer interaction adoption status
+
+The current interaction implementation also includes the following production call-site changes (in addition to the earlier shared haptic/motion policy and foundational controls):
+
+- `components/ActionDropdownMenu.kt`: non-blank semantic state descriptions are assigned without passing nullable values into Compose semantics.
+- `components/ActionNavigationRail.kt` and `ActionNavigationDrawer.kt`: selection feedback is emitted only for enabled transitions to a different destination.
+- `components/ActionCommandPalette.kt`: IME Search dispatches the first enabled/interactable result and dismisses only after dispatch.
+- `components/ActionDialog.kt`: confirmation feedback occurs at the explicit confirm callback boundary.
+
+These are incremental adoption records. The remaining renderer source audit, catalog reconciliation, focus restoration, predictive Back, adaptive window behavior, accessibility and device acceptance remain open.
+
+
+## 2026-12-15 source-map alignment — interaction adoption follow-through
+
+This addendum aligns the next source-first work slice with the current renderer adoption notes. The shared semantic haptic/motion infrastructure exists, but it is not a blanket-complete policy rollout.
+
+### Production files to continue auditing and upgrading
+
+- `compose/components/ActionButton.kt`: checked semantics currently are applied to ordinary buttons; audit semantic correctness against action kind and ensure toggle semantics are only exposed for genuinely toggleable definitions. IconButton's min target must be normalized to 48dp independently of token overrides.
+- `compose/components/ActionListItem.kt`: verify main-row/trailing-action hit-region separation, role and selected/disabled semantics, and font-scale-safe sizing.
+- `compose/components/ActionToolbar.kt`: add explicit adaptive overflow priority and preserve deterministic keyboard/D-pad traversal across compact, landscape, tablet, foldable and split-screen windows.
+- `compose/components/ActionDropdownMenu.kt`, `ActionContextMenu.kt`, `ActionSelectionToolbar.kt`: coordinate focus entry/return, Escape/Back, right-click/long-press, editor selection lifecycle, and exactly-once invocation.
+- `ActionNavigationBar.kt`, `ActionNavigationRail.kt`, `ActionNavigationDrawer.kt`: host-supplied adaptive mode, focus restoration, Back handling, and navigation transition-only semantics/haptics.
+- `ActionDialog.kt`, `ActionBottomSheet.kt`: host-owned state restoration, predictive Back, focus return and operation-confirmation boundary.
+- `ActionCommandPalette.kt`: keyboard/IME interaction, empty/loading/error results, bounded visible results and context changes.
+- `ActionProgressIndicator.kt`, `ActionTooltip.kt`, `templates/panels/TaskProgressPanel.kt`: semantic progress lifecycle and reduced-motion behavior.
+- `keyboard/ActionShortcutHandler.kt`, `ActionShortcutInvoker.kt`, `AndroidShortcutKeyMapper.kt`: focused-host lifetime, key-repeat, Escape/Back precedence, and routing through host-owned invoker.
+- `catalog/ActionComponentCatalog.kt`, `ActionTemplateCatalog.kt`, `MaterialComponentCatalog.kt`: implementation-vs-planned status must match actual production source; no metadata-only claims.
+
+### Shared policy follow-through
+
+- Existing `haptics/*` and `interaction/ActionMotionPolicy.kt` remain the common policy boundary.
+- Planned next policy files: `interaction/ActionFocusPolicy.kt`, `ActionGesturePolicy.kt`, `ActionInteractionSemantics.kt`; create only as real consumers are ready, avoiding a parallel semantics framework.
+- Required consumers: toggle transition, accepted/rejected operation result, context-menu opening, long-press threshold, gesture end/cancel, discrete slider tick. No generic click haptic and no pointer-frame feedback.
+- Test-source work remains gated until the requested source maps and phase plans are completed and reconciled.
