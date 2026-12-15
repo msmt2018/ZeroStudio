@@ -1185,3 +1185,16 @@ The first production integration boundary has been added outside the Flow Event 
 6. Connect the runtime stream owner to DocumentSnapshotProvider and resync coordinator before claiming end-to-end producer integration.
 
 This is a production contract increment only. No Editor test sources or test plans were added. Exact-head compilation is still pending.
+
+
+### 29.1 Runtime bridge implementation status
+
+The editor-runtime bridge now exists:
+
+- `EditorDocumentCommittedTransactionSource` subscribes to `EditorDocument.addCommittedTransactionListener` before sampling the initial revision, buffers racing callbacks, and filters records already included in the sampled cursor.
+- It maps editor-api document/version/origin/transaction/operation/editor-instance values to Contracts and Editor protocol identities. The committed document version is used as the per-document sequence because every successful content/history commit advances the document version exactly once.
+- Callback admission is bounded. Overflow closes the source with a typed exception; no unbounded channel or silent drop is used.
+- Over-budget inline edits and undo/redo are represented as full-replacement transitions and must be recovered from a version-matched snapshot.
+- `EditorDocumentFlowEventBinding` owns the adapter job and source teardown. Graceful close drains the source queue; cancellation is an explicit separate operation.
+
+Still pending: a Runtime-owned monotonic StreamGeneration registry, stream open/replacement seeded from source.initialRevision, dispatcher/journal construction, payload retention, snapshot/resync integration, and concrete consumers. Do not mark the Editor integration complete until these are wired and exact-head compile/acceptance evidence exists.
