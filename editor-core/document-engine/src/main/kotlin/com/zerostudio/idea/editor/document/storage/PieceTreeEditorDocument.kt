@@ -187,7 +187,7 @@ class PieceTreeEditorDocument(
     val registration = lock.withLock {
       ensureOpen()
       ChangeListenerRegistration(listener, DocumentVersion(storage.version.toLong()))
-        .also(listeners::add)
+        .also { listeners.add(it) }
     }
     return object : DocumentChangeSubscription {
       private val disposed = AtomicBoolean(false)
@@ -203,7 +203,7 @@ class PieceTreeEditorDocument(
     val registration = lock.withLock {
       ensureOpen()
       CommittedListenerRegistration(listener, DocumentVersion(storage.version.toLong()))
-        .also(committedListeners::add)
+        .also { committedListeners.add(it) }
     }
     return object : CommittedDocumentTransactionSubscription {
       private val disposed = AtomicBoolean(false)
