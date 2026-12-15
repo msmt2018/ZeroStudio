@@ -305,3 +305,8 @@ Consumer registrations are reserved before collection starts. If a committed edi
 ## Editor production follow-up audit (2026-12-15)
 
 The active PR #644 Editor plan/source map was re-opened. The Journal storage contract is currently an SPI; the in-memory implementation is volatile and does not pin external payload resources. Payload store interfaces specify bounded reads and SHA-256 verification, while concrete retention coordination remains open. Concrete renderer/LSP/search/save projections and actual Sora/DocumentProvider/FileWatcher producers are still required. The Editor test-source gate remains closed; this audit entry is status synchronization only, not a build or implementation completion claim.
+
+
+## Production source audit checkpoint — 2026-12-16 (PR #644)
+
+Public event payload KDoc has been expanded across the 18 Contracts domain aggregate files. Domain-level integration and acceptance remain limited to the call-site evidence documented in the Contracts source map and plan. Runtime R8 remains source-integrated but unaccepted; R9 remains snapshot-only. Latest checked CI was not green; see `DEVELOPMENT_PLAN.md` for failure classification. No test-source work is introduced by this checkpoint.
