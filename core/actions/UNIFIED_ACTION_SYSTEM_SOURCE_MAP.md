@@ -1413,3 +1413,10 @@ A follow-up readback caught that the first DOTS fallback edit had not been appli
 - `compose/components/ActionDialogPicker.kt` now exposes correct single-choice and multi-choice accessibility semantics through Foundation selectable/toggleable APIs, including keyboard activation, selected state, stable identity and maximum-selection behavior. Repeated single-choice activation is a no-op. Haptic feedback is emitted only when the selected-ID set changes: SegmentTick for single choice, ToggleOn/ToggleOff for multiple choice.
 - `compose/components/ActionDestructiveConfirmationDialog.kt` uses the shared reduced-motion-aware Action progress renderer for its compact busy indicator and emits one Confirm haptic for a valid explicit confirmation intent before dispatching the host callback. The host remains responsible for the destructive task and terminal result.
 - This does not complete Phase 7 or migrate feature callers. Test source remains frozen until the full source-map/plan gate is satisfied.
+
+
+## 2026-12-15 — Phase 7 segmented control and command palette
+
+- `ActionSegmentedControl.kt` now emits SegmentTick only when the host-published selected ActionId changes; it does not vibrate at dispatch time and does not dispatch a redundant click on the already-selected segment. The renderer does not optimistically mutate selection.
+- `ActionCommandPalette.kt` bounds query input to 512 characters, retains bounded result count and immutable-snapshot search, and makes IME Search dispatch the currently keyboard-selected interactable result, consistent with Enter. Clear resets query and selection index.
+- Host remains authoritative for ActionTree snapshot, dispatch and operation results. No test source was added; Phase 7 remains unaccepted.
