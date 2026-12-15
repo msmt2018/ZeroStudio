@@ -264,7 +264,7 @@ Phase 10 的正式实现文件应归属对应生产层，不建立一个巨型 H
 ## 7. 当前已有文档同步点
 
 - `core/actions/INTERACTION_DESIGN_SYSTEM.md`：UX/UI 规范基准。
-- `core/actions/INTERACTION_UPGRADE_SOURCE_MAP.md`：交互升级源码地图。
+- `core/actions/INTERACTION_DESIGN_UPGRADE_SOURCE_MAP.md`：交互升级源码地图。
 - `core/actions/PHASE_5_7_10_DEVELOPMENT_PLAN.md`：Phase 5/7/8/9/10 开发计划。
 - `core/actions/PHASE_5_7_10_SOURCE_MAP.md`：对应阶段源码地图。
 - `core/actions/UNIFIED_ACTION_SYSTEM_ARCHITECTURE.md`：稳定架构契约。
@@ -458,3 +458,66 @@ The current menu remains an inline nested projection. Cascading popup geometry, 
 | `compose/.../components/ActionAdaptiveToolbar.kt` | Clamps a positive Dp overflow-trigger width to at least one pixel after density rounding. |
 
 The allocator continues to preserve mandatory primary actions and source order for equal priorities. When mandatory actions cannot fit, the primary surface remains scrollable rather than silently dropping required actions. This delta does not change the host-supplied measurement/priority contract, and it does not claim responsive-device or keyboard-focus acceptance. No test source was modified.
+
+
+## 2026-12-15 — 精确 Git Tree 文件归属与缺口校正
+
+本节基于 PR #632 HEAD `c704a7874b300f24a29d6025a108ff369f97bd3` 的递归 Git Tree 核对。路径为已存在源码时明确标注 EXISTING；其余为缺口，不得作为已实现能力。
+
+### Phase 5 — Navigation Host：Core 已有，真实平台 Navigation Host 尚未出现
+
+**EXISTING — Core navigation contracts**
+- `core/actions/core/src/main/kotlin/com/zerostudio/idea/actions/core/navigation/DestinationDefinition.kt`
+- `.../DestinationRegistry.kt`
+- `.../NavigationRequest.kt`
+- `.../NavigationHost.kt`
+- `.../ScreenNavigator.kt`
+
+**EXISTING — Renderer Action surfaces（不是 Screen Navigation Host）**
+- `core/actions/compose/src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionNavigationBar.kt`
+- `.../ActionNavigationRail.kt`
+- `.../ActionNavigationDrawer.kt`
+- `.../ActionNavigationTabs.kt`
+
+这些组件表达 ActionTree 中的导航项选择/分组，不负责 ScreenEntry、BackStack、Activity/Fragment transaction 或 SavedState。不得把它们视为 Phase 5 Host 已完成。
+
+**CONDITIONAL NEW — 在真实 app Host 审计后决定**
+- Activity/Fragment/View Host adapter、SavedState bridge、Back/Predictive Back bridge、result bridge、Compose Screen Entry/Owner bridge、Dialog/Sheet/External destination host。
+- 不预先假定独立 `:core:actions:host-android` Gradle 模块；优先落在真实资源和生命周期 owner 所属模块。
+
+**MIGRATE — 真实现有应用导航**
+- `core/git/src/main/java/com/zerostudio/idea/git/screen/AppScreenNavigator.kt` 是 Git 子应用的现有导航入口，需要先读取其路由模型与生命周期，再决定渐进适配。
+- 全仓 Activity/Fragment/NavHost/Compose route 入口需按应用模块逐个建立 caller 清单；不得仅凭类名推断所有导航都应迁移到一个全局栈。
+
+### Phase 8 — Editor 已有的真实垂直切片源码
+
+**EXISTING — Core Providers/Trees**
+- `core/actions/core/src/main/kotlin/com/zerostudio/idea/actions/core/feature/editor/EditorTextClipboardActionProvider.kt`
+- `.../EditorSelectionActionProvider.kt`
+- `.../EditorHistoryActionProvider.kt`
+- `.../EditorActionTrees.kt`
+
+**EXISTING — Runtime/Gateway**
+- `editor-core/editor-runtime/src/main/kotlin/com/zerostudio/idea/editorcore/actions/EditorActionRuntime.kt`
+- `.../EditorActionSessionHandle.kt`
+- `.../EditorActionSessionContextResolver.kt`
+- `.../EditorActionContextFactory.kt`
+- `.../EditorSessionSelectionGateway.kt`
+- `.../EditorSessionClipboardGateway.kt`
+- `.../EditorSessionHistoryGateway.kt`
+- `editor-core/editor-core/src/main/kotlin/com/zerostudio/idea/editorcore/actions/AndroidEditorActionRuntimeFactory.kt`
+- `.../EditorActionSurfaceHost.kt`
+- `editor-core/editor-core/src/main/kotlin/com/zerostudio/idea/editorcore/clipboard/AndroidEditorClipboardPort.kt`
+- `core/actions/compose/src/main/kotlin/com/zerostudio/idea/actions/compose/host/ComposeActionHost.kt`
+- `.../ComposeActionHostState.kt`
+
+**REMAINING — Phase 8 integration gaps**
+- 真实 EditorEngine/EditorSession owner 尚未证明已在活动编辑器页面中创建/关闭 Runtime 并 attach session。
+- 活动 Editor 页面是否订阅 Ready/Loading/Failed/Detached context 并把实际 ActionTree/Invoker 绑定到 renderer，仍需逐个页面验证；`EditorActionSurfaceHost` 的存在不等于所有编辑器 surface 已挂载。
+- LSP、FileTree、Project、Tabs、Sidebar、Terminal、Build、Debugger、Git、Designer、Markdown、AI、Extensions 的 Provider/Gateway 仍按域逐项迁移；不得一次性注册没有真实 Gateway 的空 Provider。
+
+### Phase 9 / 10 文件状态
+
+- Phase 9：旧 `ActionItem` / `ActionData` / `ActionsRegistry` / `ActionMenu` 与旧 caller 仍须逐项做引用图；本阶段未授权删除。迁移顺序为 caller → resource/manifest/dependency → legacy source。
+- Phase 10：只扩展 Core Registry/Tree/Execution/Context/Navigation、Renderer 和实际 Gateway owner 的现有生产文件；没有性能证据时不新建空的优化层。
+- 本次 Git Tree 审计未将测试路径列入本阶段新增计划；测试源码仍冻结。
