@@ -426,7 +426,7 @@ Updated `stream/DocumentChangeStream.kt` and `stream/DocumentConsumerRegistratio
 ## Exact PR #644 inventory refresh — 2026-12-15
 
 - Previous reconciled subtree: `bbac90587e458ec63083d8be8715e3eae9c7f306` (129 blobs, `truncated=false`).
-- Current exact subtree: `e18f09fc5e4eb218113b5e6ec47c439e7e3a570f` (130 Kotlin blobs, `truncated=false`).
+- Current exact subtree: `d2af57d5401b075caabee502b31db0c702fbe577` (130 Kotlin blobs, `truncated=false`).
 - Current implementation ledger: **130** rows, including `identity/DocumentConsumerId.kt` and `journal/ChangePayloadRetention.kt`.
 - Main baseline remains 140 Kotlin blobs; the 12 superseded paths remain removed. The two additional PR-head-only files provide Editor consumer identity and journal payload-retention ownership.
 
@@ -528,8 +528,13 @@ This addendum is planning/status synchronization only; it does not claim that du
 
 ## Exact PR #644 Journal payload-retention source update — 2026-12-15
 
-- Exact PR HEAD: `ed7b1dd29aad0fc657b0aaf2296ceceecce53b34`.
-- Exact Editor subtree: `e18f09fc5e4eb218113b5e6ec47c439e7e3a570f`; Git Trees API `truncated=false`; **130 Kotlin production files**.
+- Exact PR HEAD: `b371bda79e198fc1798c60d7ab228e6df8fe09d3`.
+- Exact Editor subtree: `d2af57d5401b075caabee502b31db0c702fbe577`; Git Trees API `truncated=false`; **130 Kotlin production files**.
 - Added `journal/ChangePayloadRetention.kt`; updated `JournalAppendResult.kt` and `InMemoryDocumentChangeJournal.kt` to optionally acquire immutable payload pins before batch admission, roll back on rejection/cancellation, and release pins on retention eviction or journal close.
 - The in-memory implementation remains `VOLATILE`. No concrete payload-store owner or durable journal backend is claimed.
 - No Editor test source or test plan was added; E9/E10 gates remain unchanged.
+
+
+### Dispatcher consistency follow-up — 2026-12-15
+
+`DocumentChangeDispatcher` now treats `PAYLOAD_UNAVAILABLE` as a committed-but-unjournaled failure: it records the batch as not delivered and marks the journal out of sync. The batch is not published live after the journal rejects it, preventing the stream from advancing beyond a journal that cannot replay the transaction. The exact Editor subtree remains 130 Kotlin production files; updated subtree SHA: `d2af57d5401b075caabee502b31db0c702fbe577`.
