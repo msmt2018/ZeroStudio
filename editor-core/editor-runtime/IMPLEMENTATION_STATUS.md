@@ -135,3 +135,10 @@ Added the Runtime-owned generic consumer lifecycle and recovery orchestration:
 The caller must supply the projection's atomic `DocumentChangeApplier` and `DocumentSnapshotInstaller`. This increment wires generic recovery but does not claim that renderer, parser/LSP, search/index, save/history or file-provider projections are implemented. Durable Journal storage and external payload retention remain outstanding.
 
 No Editor test source or test plan was added. Exact-head compile and integration are unverified.
+
+
+## Consumer registration handoff hardening — 2026-12-15
+
+The Editor Flow stream now reserves a consumer registration before the Runtime collector attaches. A commit in that window advances the stream head and marks snapshot recovery required rather than silently losing the delta in the no-replay SharedFlow. `DocumentStreamState` distinguishes pending registrations from attached collectors; stale pending cursors may attach only under an explicit gap state. `EditorDocumentConsumerSession.closeAndJoin()` unregisters a reservation if collection was cancelled before start. Stream DRAIN waits for both pending and attached registrations.
+
+This is a production lifecycle correction. No Editor test source or test plan was added; exact-head compile and integration remain unverified.
