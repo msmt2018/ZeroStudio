@@ -204,7 +204,7 @@ The exact current Editor subtree SHA is `bbac90587e458ec63083d8be8715e3eae9c7f30
 ## Exact PR #644 head refresh after payload-retention source increment — 2026-12-15
 
 - PR head: `b371bda79e198fc1798c60d7ab228e6df8fe09d3`.
-- Editor Kotlin subtree SHA: `d520452002f378d0611c40eff9aab4bf12d3efe1`.
+- Editor Kotlin subtree SHA: `f4726150247afd7b59526a6ca55813ae0924c369`.
 - Git Trees API: `truncated=false`; Kotlin production blobs: **130**.
 - New PR-head-only source: `journal/ChangePayloadRetention.kt` (blob presence reconciled; implementation remains source-unverified).
 - The 140-file main baseline and 12 superseded-path history remain unchanged. Current PR-head count is 130, not 129.
@@ -213,9 +213,14 @@ The exact current Editor subtree SHA is `bbac90587e458ec63083d8be8715e3eae9c7f30
 
 ## Dispatcher consistency update — 2026-12-15
 
-`DocumentChangeDispatcher` now classifies `PAYLOAD_UNAVAILABLE` as committed-but-unjournaled, records the failed batch without live delivery, and marks the journal out of sync. This prevents live stream progress from outrunning journal replay continuity. Current PR head `b371bda79e198fc1798c60d7ab228e6df8fe09d3`; Editor subtree `d520452002f378d0611c40eff9aab4bf12d3efe1`; 130 Kotlin blobs; `truncated=false`.
+`DocumentChangeDispatcher` now classifies `PAYLOAD_UNAVAILABLE` as committed-but-unjournaled, records the failed batch without live delivery, and marks the journal out of sync. This prevents live stream progress from outrunning journal replay continuity. Current PR head `b371bda79e198fc1798c60d7ab228e6df8fe09d3`; Editor subtree `f4726150247afd7b59526a6ca55813ae0924c369`; 130 Kotlin blobs; `truncated=false`.
 
 
 ## Closed-journal replay guard — 2026-12-15
 
-The in-memory journal now rejects replay after close with `JournalReplayResult.JournalClosed`; cursor lookup returns null and checkpoint lookup returns null. Replay coordination maps closure to `SnapshotRequiredReason.JOURNAL_CLOSED`, so payload pins may be released without leaving a replay API that returns unpinned references. Current PR head `d3a336718aa218ad813bb698d621210e4386df2d`; Editor subtree `d520452002f378d0611c40eff9aab4bf12d3efe1`; 130 Kotlin blobs; `truncated=false`.
+The in-memory journal now rejects replay after close with `JournalReplayResult.JournalClosed`; cursorAt may still resolve cursor metadata, but replayAfter returns JournalClosed and checkpoint lookup returns null. Replay coordination maps closure to `SnapshotRequiredReason.JOURNAL_CLOSED`, so payload pins may be released without leaving a replay API that returns unpinned references. Current PR head `d3a336718aa218ad813bb698d621210e4386df2d`; Editor subtree `f4726150247afd7b59526a6ca55813ae0924c369`; 130 Kotlin blobs; `truncated=false`.
+
+
+### Cursor metadata after close — clarification
+
+The journal may still resolve a cursor from its retained in-memory metadata after close; this does not authorize replay. `replayAfter` is the authoritative closed-state gate and returns `JournalReplayResult.JournalClosed`, while checkpoint lookup returns null. This lets the replay coordinator distinguish a closed journal from an expired cursor and fall back to snapshot recovery without exposing unpinned payload entries. Current Editor subtree SHA: `f4726150247afd7b59526a6ca55813ae0924c369` (130 Kotlin blobs, `truncated=false`).
