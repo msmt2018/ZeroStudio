@@ -1260,3 +1260,6 @@ Actions Core Validation #1280 on HEAD `202e69af0d1a129671eccac3910a619758f6813f`
 - [场景驱动源码责任补充地图](./PHASE_5_7_8_9_10_SCENARIO_DRIVEN_SOURCE_RESPONSIBILITY_MAP.md)
 
 此补充扩展跨域场景与文件职责核查要求，不改变当前阶段验收状态。测试源码地图/源码开发继续后置于生产计划与源码地图 Gate。
+
+## 2026-12-16 — Current HEAD source inventory refinement
+新增 [Phase 5/7/8/9/10 Current HEAD Source Inventory and Responsibility Map](./PHASE_5_7_8_9_10_CURRENT_HEAD_SOURCE_INVENTORY_AND_RESPONSIBILITY_MAP.md)，以branch HEAD Tree核实Core JVM、Compose Renderer、Editor definition providers和Legacy API的真实文件路径与责任。该文件用于后续生产开发计划精确落到源码owner；条件新增仍需实际调用方和API缺口。此记录不更改阶段验收状态，测试源码规划/修改仍遵守生产地图Gate后置条件。
