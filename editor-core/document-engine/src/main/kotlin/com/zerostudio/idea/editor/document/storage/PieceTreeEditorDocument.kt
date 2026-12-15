@@ -1,5 +1,9 @@
 package com.zerostudio.idea.editor.document.storage
 
+import com.zerostudio.idea.editor.api.document.CommittedDocumentTransaction
+import com.zerostudio.idea.editor.api.document.CommittedDocumentTransactionListener
+import com.zerostudio.idea.editor.api.document.CommittedDocumentTransactionSubscription
+import com.zerostudio.idea.editor.api.document.EditDeltaTransformer
 import com.zerostudio.idea.editor.api.document.DocumentChangeListener
 import com.zerostudio.idea.editor.api.document.DocumentChangeSubscription
 import com.zerostudio.idea.editor.api.document.DocumentEditGroup
@@ -24,8 +28,10 @@ import com.zerostudio.idea.editor.api.model.DocumentMetadata
 import com.zerostudio.idea.editor.api.model.DocumentVersion
 import com.zerostudio.idea.editor.api.model.TextOffset
 import com.zerostudio.idea.editor.api.model.TextRange
+import com.zerostudio.idea.editor.api.model.TextAnchorAffinity
 import java.io.OutputStream
 import java.nio.charset.Charset
+import java.util.UUID
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.withLock
@@ -51,6 +57,7 @@ class PieceTreeEditorDocument(
 ) : EditorDocument, LargeDocumentAccess {
   private val lock = ReentrantLock()
   private val listeners = CopyOnWriteArrayList<DocumentChangeListener>()
+  private val committedListeners = CopyOnWriteArrayList<CommittedDocumentTransactionListener>()
   private val historyCheckpoints = LinkedHashMap<DocumentVersion, PieceTreeHistoryCheckpoint>()
   private val fragmentServer = PieceTreeDocumentFragmentServer(fragmentPolicy)
   @Volatile private var closed = false
@@ -170,6 +177,21 @@ class PieceTreeEditorDocument(
     }
   }
 
+  override fun addCommittedTransactionListener(
+    listener: CommittedDocumentTransactionListener,
+  ): CommittedDocumentTransactionSubscription {
+    lock.withLock {
+      ensureOpen()
+      committedListeners += listener
+    }
+    return object : CommittedDocumentTransactionSubscription {
+      private val disposed = java.util.concurrent.atomic.AtomicBoolean(false)
+      override fun close() {
+        if (disposed.compareAndSet(false, true)) committedListeners -= listener
+      }
+    }
+  }
+
   override suspend fun apply(transaction: EditTransaction): EditApplyResult =
     applyTransaction(transaction)
 
@@ -181,7 +203,22 @@ class PieceTreeEditorDocument(
       }
       applyTransactionLocked(transaction)
     }
-    if (result is EditApplyResult.Applied) publish(result.change)
+    if (result is EditApplyResult.Applied) {
+      publishCommitted(
+        CommittedDocumentTransaction(
+          documentId = id,
+          transactionId = transaction.transactionId ?: UUID.randomUUID().toString(),
+          previousVersion = result.change.previousVersion,
+          newVersion = result.change.newVersion,
+          origin = transaction.origin,
+          edits = transaction.edits,
+          changedRangesAfterCommit = result.change.changedRanges,
+          operationId = transaction.operationId,
+          sourceEditorInstanceId = transaction.sourceEditorInstanceId,
+        ),
+      )
+      publish(result.change)
+    }
     return result
   }
 
@@ -191,6 +228,14 @@ class PieceTreeEditorDocument(
       return EditApplyResult.VersionConflict(transaction.expectedVersion, currentVersion)
     }
     return try {
+      val transformer = EditDeltaTransformer(transaction.edits)
+      val changedRangesAfterCommit = transaction.edits.map { edit ->
+        transformer.mapRange(
+          edit.range,
+          startAffinity = TextAnchorAffinity.BEFORE_INSERTION,
+          endAffinity = TextAnchorAffinity.AFTER_INSERTION,
+        )
+      }
       val receipt = storage.applyByteEdits(
         expectedVersion = Math.toIntExact(transaction.expectedVersion.value),
         edits = transaction.edits,
@@ -204,7 +249,7 @@ class PieceTreeEditorDocument(
           documentId = id,
           previousVersion = currentVersion,
           newVersion = DocumentVersion(receipt.version.toLong()),
-          changedRanges = transaction.edits.map { it.range },
+          changedRanges = changedRangesAfterCommit,
         ),
       )
     } catch (failure: IllegalArgumentException) {
@@ -232,12 +277,25 @@ class PieceTreeEditorDocument(
       rememberHistoryCheckpointLocked()
       val nextVersion = DocumentVersion(storage.version.toLong())
       val nextLength = storage.createUtf8CoordinateIndex().byteLength
-      val changedRange = TextRange(
-        TextOffset(0L),
-        TextOffset(maxOf(previousLength, nextLength)),
-      )
-      EditResult(id, previousVersion, nextVersion, listOf(changedRange))
+      val changedRanges = if (nextLength > 0L) {
+        listOf(TextRange(TextOffset(0L), TextOffset(nextLength)))
+      } else {
+        emptyList()
+      }
+      EditResult(id, previousVersion, nextVersion, changedRanges)
     }
+    publishCommitted(
+      CommittedDocumentTransaction(
+        documentId = id,
+        transactionId = UUID.randomUUID().toString(),
+        previousVersion = result.previousVersion,
+        newVersion = result.newVersion,
+        origin = EditOrigin.UNDO_REDO,
+        edits = emptyList(),
+        changedRangesAfterCommit = result.changedRanges,
+        isFullReplacement = true,
+      ),
+    )
     publish(result)
     return HistoryOperationResult.Applied(result.newVersion)
   }
@@ -281,6 +339,7 @@ class PieceTreeEditorDocument(
       if (closed) return
       closed = true
       listeners.clear()
+      committedListeners.clear()
       historyCheckpoints.clear()
       fragmentServer.close()
       storage.close()
@@ -303,6 +362,16 @@ class PieceTreeEditorDocument(
     val marked = storage.markSaved(checkpoint)
     if (!marked) historyCheckpoints.remove(version)
     marked
+  }
+
+  private fun publishCommitted(transaction: CommittedDocumentTransaction) {
+    committedListeners.forEach { listener ->
+      try {
+        listener.onTransactionCommitted(transaction)
+      } catch (_: Exception) {
+        // Observers cannot roll back a transaction that is already committed and visible.
+      }
+    }
   }
 
   private fun publish(change: EditResult) {
