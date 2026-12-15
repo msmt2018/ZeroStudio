@@ -46,3 +46,8 @@ PR metadata confirms merge. This audit record does not claim workflow success. E
 - Added the editor-runtime dependency on `:flow-event:flow-event-editor`.
 - Current PR #644 Editor subtree: `81b582c72d12448140149f4bde458bfb463bd6fb` (128 blobs, `truncated=false`).
 - Exact PR #644 head compilation and tests remain unverified. No Editor test sources were added.
+
+
+## PR #644 Runtime producer lifecycle increment
+
+The PR branch now adds four production integration files under `:editor-core:editor-runtime`: `EditorDocumentJournalFactory`, `EditorDocumentStreamRuntimeConfig`, `EditorDocumentStreamSession`, and `EditorDocumentStreamRuntime`. They are external Runtime owners and do not change the reconciled 128-file Editor protocol subtree. The Runtime now has explicit open/replace/close/closeAll orchestration and generation/registry ownership. This does not complete durable Journal/payload retention, snapshot/resync consumer wiring or concrete Editor consumers. No Editor test sources were added. Compilation remains unverified.
