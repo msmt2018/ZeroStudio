@@ -20,6 +20,11 @@ public object ProjectBuildTopics {
 
 public enum class ProjectTransition { INITIALIZED, OPENED, CLOSED, SWITCHED, RELOADED }
 
+/**
+ * ProjectLifecycleChanged is a Project/Build-domain contract describing an authoritative cross-module fact.
+ * The owning Project/Build producer emits it after the corresponding state transition; consumers
+ * use its stable identifiers/revisions for coordination. project, module, build, task, dependency, sync, artifact and environment facts; build logs remain on bounded dedicated streams.
+ */
 public data class ProjectLifecycleChanged(
   public val projectId: ProjectId,
   public val transition: ProjectTransition,
@@ -28,6 +33,11 @@ public data class ProjectLifecycleChanged(
 
 public enum class ModuleTransition { ADDED, REMOVED, CHANGED, SYNC_STARTED, SYNC_COMPLETED }
 
+/**
+ * ModuleChanged is a Project/Build-domain contract describing an authoritative cross-module fact.
+ * The owning Project/Build producer emits it after the corresponding state transition; consumers
+ * use its stable identifiers/revisions for coordination. project, module, build, task, dependency, sync, artifact and environment facts; build logs remain on bounded dedicated streams.
+ */
 public data class ModuleChanged(
   public val projectId: ProjectId,
   public val moduleId: String,
@@ -41,6 +51,11 @@ public data class ModuleChanged(
 
 public enum class BuildStatus { QUEUED, STARTED, PROGRESS, COMPLETED, FAILED, CANCELLED }
 
+/**
+ * BuildLifecycleChanged is a Project/Build-domain contract describing an authoritative cross-module fact.
+ * The owning Project/Build producer emits it after the corresponding state transition; consumers
+ * use its stable identifiers/revisions for coordination. project, module, build, task, dependency, sync, artifact and environment facts; build logs remain on bounded dedicated streams.
+ */
 public data class BuildLifecycleChanged(
   public val buildId: BuildId,
   public val projectId: ProjectId,
@@ -60,6 +75,11 @@ public data class BuildLifecycleChanged(
 
 public enum class TaskStatus { QUEUED, STARTED, PROGRESS, COMPLETED, FAILED, CANCELLED }
 
+/**
+ * TaskLifecycleChanged is a Project/Build-domain contract describing an authoritative cross-module fact.
+ * The owning Project/Build producer emits it after the corresponding state transition; consumers
+ * use its stable identifiers/revisions for coordination. project, module, build, task, dependency, sync, artifact and environment facts; build logs remain on bounded dedicated streams.
+ */
 public data class TaskLifecycleChanged(
   public val taskId: TaskId,
   public val buildId: BuildId,
@@ -79,6 +99,11 @@ public data class TaskLifecycleChanged(
 
 public enum class DependencyStatus { RESOLVED, FAILED, CHANGED }
 
+/**
+ * DependencyResolutionChanged is a Project/Build-domain contract describing an authoritative cross-module fact.
+ * The owning Project/Build producer emits it after the corresponding state transition; consumers
+ * use its stable identifiers/revisions for coordination. project, module, build, task, dependency, sync, artifact and environment facts; build logs remain on bounded dedicated streams.
+ */
 public data class DependencyResolutionChanged(
   public val projectId: ProjectId,
   public val coordinate: String,
@@ -95,6 +120,11 @@ public data class DependencyResolutionChanged(
 
 public enum class GradleSyncStatus { STARTED, PROGRESS, COMPLETED, FAILED }
 
+/**
+ * GradleSyncChanged is a Project/Build-domain contract describing an authoritative cross-module fact.
+ * The owning Project/Build producer emits it after the corresponding state transition; consumers
+ * use its stable identifiers/revisions for coordination. project, module, build, task, dependency, sync, artifact and environment facts; build logs remain on bounded dedicated streams.
+ */
 public data class GradleSyncChanged(
   public val projectId: ProjectId,
   public val operationId: OperationId,
@@ -114,6 +144,11 @@ public data class GradleSyncChanged(
 
 public enum class ArtifactTransition { CREATED, UPDATED, DELETED }
 
+/**
+ * ArtifactChanged is a Project/Build-domain contract describing an authoritative cross-module fact.
+ * The owning Project/Build producer emits it after the corresponding state transition; consumers
+ * use its stable identifiers/revisions for coordination. project, module, build, task, dependency, sync, artifact and environment facts; build logs remain on bounded dedicated streams.
+ */
 public data class ArtifactChanged(
   public val projectId: ProjectId,
   public val artifactId: String,
@@ -124,6 +159,11 @@ public data class ArtifactChanged(
   }
 }
 
+/**
+ * BuildState is a Project/Build-domain contract describing an authoritative cross-module fact.
+ * The owning Project/Build producer emits it after the corresponding state transition; consumers
+ * use its stable identifiers/revisions for coordination. project, module, build, task, dependency, sync, artifact and environment facts; build logs remain on bounded dedicated streams.
+ */
 public data class BuildState(
   public val buildId: BuildId,
   public val projectId: ProjectId,
@@ -133,6 +173,11 @@ public data class BuildState(
 
 public enum class CompilationOutcome { COMPLETED, FAILED, CANCELLED }
 
+/**
+ * CompilationFinished is a Project/Build-domain contract describing an authoritative cross-module fact.
+ * The owning Project/Build producer emits it after the corresponding state transition; consumers
+ * use its stable identifiers/revisions for coordination. project, module, build, task, dependency, sync, artifact and environment facts; build logs remain on bounded dedicated streams.
+ */
 public data class CompilationFinished(
   public val buildId: BuildId,
   public val projectId: ProjectId,
@@ -148,6 +193,11 @@ public data class CompilationFinished(
 
 public enum class EnvironmentComponent { SDK, JDK, NDK }
 
+/**
+ * BuildEnvironmentChanged is a Project/Build-domain contract describing an authoritative cross-module fact.
+ * The owning Project/Build producer emits it after the corresponding state transition; consumers
+ * use its stable identifiers/revisions for coordination. project, module, build, task, dependency, sync, artifact and environment facts; build logs remain on bounded dedicated streams.
+ */
 public data class BuildEnvironmentChanged(
   public val projectId: ProjectId,
   public val component: EnvironmentComponent,
