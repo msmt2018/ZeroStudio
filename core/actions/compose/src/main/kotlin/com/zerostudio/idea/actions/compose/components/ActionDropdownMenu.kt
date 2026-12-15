@@ -7,10 +7,15 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableStateSetOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusGroup
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.unit.DpOffset
 import com.zerostudio.idea.actions.compose.ActionIconContent
 import com.zerostudio.idea.actions.core.model.ActionDefinition
@@ -104,12 +109,19 @@ private fun MenuNodes(
     surface: ActionSurface,
     onLoadMore: ((ActionNodeId, DynamicGroupContinuation) -> Unit)?,
     shortcutLabel: ((ActionDefinition) -> String?)?,
+    focusTarget: MenuFocusTarget? = null,
+    childFocusRequester: FocusRequester = FocusRequester(),
 ) {
     nodes.forEach { node ->
         when (node) {
             is ResolvedActionTreeNode.Action -> {
                 if (node.state.visible) {
                     val dispatch = { onAction(node) }
+                    val focusModifier = if (focusTarget?.actionNodeId == node.id) {
+                        Modifier.focusRequester(childFocusRequester)
+                    } else {
+                        Modifier
+                    }
                     when (node.definition.presentationKind) {
                         ActionPresentationKind.CHECKBOX_MENU_ITEM -> ActionCheckboxMenuItem(
                             node = node,
@@ -138,6 +150,7 @@ private fun MenuNodes(
                         else -> ActionMenuItem(
                             node = node,
                             onClick = dispatch,
+                            modifier = focusModifier,
                             ancestorsEnabled = ancestorsEnabled,
                             surface = surface,
                             iconContent = iconContent,
@@ -179,26 +192,11 @@ private fun MenuNodes(
                 }
             }
             is ResolvedActionTreeNode.Submenu -> {
-                val children = node.children
-                if (children.isNotEmpty()) {
-                    val key = node.id.value
-                    val isExpanded = key in expandedSubmenus
-                    ActionSubmenuItem(
-                        node = node,
-                        onOpen = {
-                            if (isExpanded) expandedSubmenus.remove(key)
-                            else expandedSubmenus.add(key)
-                        },
-                        ancestorsEnabled = ancestorsEnabled,
-                        expanded = isExpanded,
-                        trailingContent = {
-                            Text(if (isExpanded) "⌄" else "›")
-                        },
-                    )
-                    if (isExpanded) {
-                        MenuNodes(
-                            nodes = children,
-                            ancestorsEnabled = ancestorsEnabled && node.enabled,
+                if (node.children.isNotEmpty()) {
+                    key(node.id.value) {
+                        ActionSubmenuBranch(
+                            node = node,
+                            ancestorsEnabled = ancestorsEnabled,
                             expandedSubmenus = expandedSubmenus,
                             onAction = onAction,
                             iconContent = iconContent,
@@ -281,4 +279,100 @@ private fun normalizeMenuNodes(
         normalized.removeAt(0)
     }
     return normalized
+}
+
+
+private data class MenuFocusTarget(
+    val actionNodeId: ActionNodeId? = null,
+    val submenuNodeId: String? = null,
+)
+
+@Composable
+private fun ActionSubmenuBranch(
+    node: ResolvedActionTreeNode.Submenu,
+    ancestorsEnabled: Boolean,
+    expandedSubmenus: MutableSet<String>,
+    onAction: (ResolvedActionTreeNode.Action) -> Unit,
+    iconContent: ActionIconContent?,
+    surface: ActionSurface,
+    onLoadMore: ((ActionNodeId, DynamicGroupContinuation) -> Unit)?,
+    shortcutLabel: ((ActionDefinition) -> String?)?,
+) {
+    val submenuKey = node.id.value
+    val isExpanded = submenuKey in expandedSubmenus
+    val parentFocusRequester = remember(submenuKey) { FocusRequester() }
+    val childFocusRequester = remember(submenuKey) { FocusRequester() }
+    val previousExpanded = remember(submenuKey) { mutableStateOf(isExpanded) }
+    val firstChildFocusTarget = remember(node.children, ancestorsEnabled, node.enabled) {
+        findFirstMenuFocusTarget(node.children, ancestorsEnabled && node.enabled)
+    }
+
+    LaunchedEffect(isExpanded, firstChildFocusTarget) {
+        if (isExpanded) {
+            if (firstChildFocusTarget != null) childFocusRequester.requestFocus()
+        } else if (previousExpanded.value) {
+            parentFocusRequester.requestFocus()
+        }
+        previousExpanded.value = isExpanded
+    }
+
+    val parentModifier = if (firstChildFocusTarget != null) {
+        Modifier.focusRequester(parentFocusRequester)
+    } else {
+        Modifier
+    }
+    ActionSubmenuItem(
+        node = node,
+        onOpen = {
+            if (isExpanded) expandedSubmenus.remove(submenuKey)
+            else expandedSubmenus.add(submenuKey)
+        },
+        modifier = parentModifier,
+        ancestorsEnabled = ancestorsEnabled,
+        expanded = isExpanded,
+        trailingContent = { Text(if (isExpanded) "⌄" else "›") },
+    )
+
+    if (isExpanded) {
+        MenuNodes(
+            nodes = node.children,
+            ancestorsEnabled = ancestorsEnabled && node.enabled,
+            expandedSubmenus = expandedSubmenus,
+            onAction = onAction,
+            iconContent = iconContent,
+            surface = surface,
+            onLoadMore = onLoadMore,
+            shortcutLabel = shortcutLabel,
+            focusTarget = firstChildFocusTarget,
+            childFocusRequester = childFocusRequester,
+        )
+    }
+}
+
+private fun findFirstMenuFocusTarget(
+    nodes: List<ResolvedActionTreeNode>,
+    ancestorsEnabled: Boolean,
+): MenuFocusTarget? {
+    nodes.forEach { node ->
+        when (node) {
+            is ResolvedActionTreeNode.Action -> {
+                if (node.state.visible && ancestorsEnabled && node.state.isInteractable) {
+                    return MenuFocusTarget(actionNodeId = node.id)
+                }
+            }
+            is ResolvedActionTreeNode.Group -> {
+                findFirstMenuFocusTarget(node.children, ancestorsEnabled && node.enabled)?.let {
+                    return it
+                }
+            }
+            is ResolvedActionTreeNode.Submenu -> {
+                if (node.children.isNotEmpty() && ancestorsEnabled && node.enabled) {
+                    return MenuFocusTarget(submenuNodeId = node.id.value)
+                }
+            }
+            is ResolvedActionTreeNode.Separator,
+            is ResolvedActionTreeNode.Header -> Unit
+        }
+    }
+    return null
 }
