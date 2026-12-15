@@ -510,20 +510,16 @@ util/
 
 ### 7.2 flow-event-contracts
 
-Gradle project: `:flow-event:flow-event-contracts`; package root: `com.zerostudio.idea.flow.event.contracts`.
+Gradle project：:flow-event:flow-event-contracts；package：com.zerostudio.idea.flow.event.contracts。
 
-Contracts defines stable typed domain vocabulary for the fixed 18 business domains. It depends on Core only; it does not execute commands, own subscriptions, implement Android adapters, persist events or replace repositories.
+当前 main 已有 19 个生产 Kotlin 文件（18 个业务域聚合文件 + common/Identifiers.kt）和 1 个 Contracts 测试文件。18 个 Topic root 已存在，但不等于 18 个领域均已接入业务 Producer/Consumer。
 
-The current main source tree contains 18 domain aggregate files, `common/Identifiers.kt` and `DomainTopicSubscriptionTest.kt`. Existing source presence is not proof of full domain integration or exact-head acceptance.
+- [Contracts 生产级开发计划](./modules/FLOW_EVENT_CONTRACTS_MODULE_PLAN.md)
+- [Contracts 独立源码文件地图](./modules/FLOW_EVENT_CONTRACTS_SOURCE_MAP.md)
 
-Normative documents are now separated:
+开发计划定义 Fact / State / Progress / Request / Terminal Outcome、Topic/schema、ID/revision、payload/privacy、producer/consumer 准入、API 兼容、测试和实施门禁。源码地图逐项记录当前 19 个生产文件、1 个测试文件、契约族和条件性拆分候选。
 
-- [Production development plan](./modules/FLOW_EVENT_CONTRACTS_MODULE_PLAN.md)
-- [Standalone source file map](./modules/FLOW_EVENT_CONTRACTS_SOURCE_MAP.md)
-
-The module plan defines semantics, module boundaries, 18-domain coverage, admission evidence, implementation gates, tests, privacy and Definition of Done. The source map records exact existing files, declarations, owners, conditional split candidates and test inventory. Keep both synchronized with source changes.
-
-Core exact-head acceptance and the P0 legacy EventBus audit are hard gates for new production integration and migration. Contracts source declarations do not close either gate.
+当前已确认的业务接线主要是 Settings 与 Network connectivity 的 app bridges；其余领域仍需真实调用点审计。Contracts 依赖 Core；Runtime 依赖 Core + Contracts，依赖方向不得反转。文件存在、业务接入、测试通过和模块 Accepted 必须分开标记。
 
 ### 7.3 flow-event-android
 
@@ -629,51 +625,16 @@ DocumentChange 至少携带 documentId、projectId、editorInstanceId/source、b
 
 ### 7.5 flow-event-runtime
 
-当前工作分支已新增 Hub/Domain/订阅与资源 lease 生命周期基础，但尚未完成模块验收，不能将 Runtime 标记为完成：
+Gradle project：:flow-event:flow-event-runtime；package：com.zerostudio.idea.flow.event.runtime。
 
-```text
-flow-event-runtime/src/main/kotlin/com/zerostudio/idea/flow/event/runtime/
-├── [x] ApplicationEventRuntime.kt
-├── hub/
-│   ├── [x] FlowEventHub.kt
-│   └── [x] HubState.kt
-├── domain/
-│   ├── [x] EventDomain.kt
-│   └── [x] DomainState.kt
-├── subscription/
-│   └── [x] SubscriptionGroup.kt
-├── resource/
-│   ├── [x] ResourceLease.kt
-│   ├── [x] ResourceLeaseRegistry.kt
-│   └── [x] ResourceLeaseState.kt
-└── internal/
-    └── [x] JobOwnership.kt
-flow-event-runtime/src/test/kotlin/com/zerostudio/idea/flow/event/runtime/
-├── [x] FlowEventHubTest.kt
-├── [x] ApplicationEventRuntimeTest.kt
-├── resource/
-│   └── [x] ResourceLeaseRegistryTest.kt
-└── subscription/
-    └── [x] SubscriptionGroupTest.kt
-core/app/src/main/java/com/zerostudio/idea/flow/event/di/
-├── [x] FlowEventRuntimeQualifier.kt
-└── [x] FlowEventRuntimeModule.kt
-core/app/src/main/java/com/zerostudio/idea/flow/event/settings/
-├── [x] SettingsEventBridge.kt
-└── [x] SettingsEventRevisionClock.kt
-core/app/src/test/java/com/zerostudio/idea/flow/event/settings/
-├── [x] SettingsEventRevisionClockTest.kt # 尚未获正式 Gradle/JUnit 验证
-└── [x] SettingsEventBridgeTest.kt # Runtime 发布/订阅和 sink 清理；尚未获正式执行
-core/common/src/main/java/com/zerostudio/idea/managers/
-└── [x] PreferenceFlowEventSink.java
-    [~] PreferenceManager.java # 同时通知旧 EventBus 与 typed sink；无偏好值进入新契约
-core/app/src/main/java/com/zerostudio/idea/app/
-└── [~] IDEApplication.kt # 启动 application-scope bridge 并消费 Settings Flow
-core/app/build.gradle.kts
-└── [x] flow-event-runtime dependency
+当前 main 已有 35 个 Runtime 生产 Kotlin 文件和 8 个 Runtime 测试文件。基础 Hub / Domain / Scope / Subscription / Resource Lease / Operation / Pending Request 实现已存在；Settings 与 Network connectivity 已有首批 app-level producer/consumer bridges。Recovery、Health/Monitoring、Startup Rollback 和领域专用 Facade 仍未实现或未接入。
 
-后续源码地图和逐域责任见 [FLOW_EVENT_RUNTIME_MODULE_PLAN.md](./modules/FLOW_EVENT_RUNTIME_MODULE_PLAN.md)；Hub registry、Scope managers、request/operation lifecycle 已在详细地图中实现。Settings 与 Network 已开始真实业务 producer/consumer 接线，仍待应用级编译、行为测试及整体 recovery/health 验收；其余业务域的真实 producer/consumer、startup rollback 与 domain-specific facades 仍未实现或接入。
-```
+- [Runtime 生产级开发计划](./modules/FLOW_EVENT_RUNTIME_MODULE_PLAN.md)
+- [Runtime 独立源码文件地图](./modules/FLOW_EVENT_RUNTIME_SOURCE_MAP.md)
+
+Runtime 的 Gradle API 依赖为 Core + Contracts；Runtime 不依赖 Android/Compose/业务执行实现。App Hilt composition root 和 Settings/Network bridges 位于 core/app、core/common，不属于 Runtime JVM module，但纳入独立源码地图追踪。
+
+当前源码存在不代表 exact-head Gradle/JUnit 通过，也不代表 18 个业务域全部接入。最近可核对的 Flow Event Modules Verification run #49383409420 运行在旧 head 2bcecc0bca818846692dd226b0e533bb47b2791e，失败于 Core compile 的 activeUpstreamCount 重复声明；当前 main HEAD f29baf6b745d816a4e55c054bead59c2a4348a9c 没有对应 Flow Event 专项 workflow run。必须对当前 exact head 重新执行 Core、Contracts、Runtime 和 app integration 验证。
 
 ### 7.6 flow-event-testing
 
@@ -888,16 +849,18 @@ include(
 
 ### 13.1 阶段状态
 
+核对基线：main HEAD f29baf6b745d816a4e55c054bead59c2a4348a9c（2026-12-14）；模块源码树、Gradle 文件、Runtime/Contracts plans、P0 audit 与可查询 Actions runs 于 2026-12-15 复核。此表区分源码存在、业务接入和正式验收。
+
 | 阶段 | 当前状态 | 证据与边界 |
 |---|---|---|
-| P0 — 旧事件系统审计 | **进行中，未关闭** | main 仍 include 旧 EventBus 三模块；app/common/projects/preferences 和 annotation processor 仍有依赖或索引配置；Code Search 仍命中旧发布/订阅路径。未完成本地 exhaustive scan、生成源码核验和运行时生命周期验证。 |
-| P1 — Core | **源码已合入；当前开发分支修复待 CI** | main 盘点有 43 个生产 Kotlin 文件、20 个测试 Kotlin 文件。分支已移除错误的 `kotlinx.coroutines.selects.onAwait` package-level 导入；`Deferred.onAwait` 使用 Deferred 成员 select clause。重新核对的 main 源树中 `EventId` 与 `EventSequence` 均只在 `EventIdentity.kt` 声明，独立 `EventId.kt` / `EventSequence.kt` 文件不存在；旧 CI duplicate 报告作为历史证据保留，当前分支仍需精确 HEAD 构建确认。 |
-| P2 — Contracts | **未开始实现** | 18 个业务域仍是规划地图；没有 `:flow-event:flow-event-contracts` include。 |
-| P3 — Android | **生产源码已落地于开发分支；待精确 HEAD 验收** | `:flow-event:flow-event-android` 已 include；Lifecycle、Compose、主线程 dispatcher、bounded callbackFlow、listener teardown、Activity/Fragment/viewLifecycleOwner adapters 和对应 JVM 测试源码已按 7.3 地图实现。当前仍需 CI compile/test；未验证前不标记模块完成。 |
-| P4 — Editor | **部分实现：Editor-domain adapter** | `:editor-core:editor-runtime` 内有 3 个生产文件 + 1 个测试文件；依赖 Core，已实现领域 payload、typed topic、scope helpers、publish/collect/subscribe facade。真实 document/session producers 未接线；不是独立 `:flow-event:flow-event-editor` 模块，也未实现增量 Journal/resync。 |
-| P5 — 通用 Runtime | **未开始实现** | EditorEventHub 仅为 editor 专属 facade；通用 Hub/Domain/Scope lifecycle/recovery/monitoring 未落地；没有 `:flow-event:flow-event-runtime` include。 |
-| Testing / Benchmark / Diagnostics | **未开始实现** | 独立 Fake/contract test、benchmark、diagnostics modules 未纳入 Gradle。Core 内部已有测试源码，但当前 HEAD CI 尚未完成。 |
-| Legacy retirement | **未开始** | 旧三模块仍 include；业务调用点和注解索引仍存在。 |
+| P0 — 旧事件系统审计 | **进行中，未关闭** | 旧 EventBus 三模块仍 include；app/common/projects/preferences 及 annotation processor 仍有依赖或索引配置；P0 文档明确本地 exhaustive scan、generated source、构建和逐调用点生命周期核验未完成。 |
+| P1 — Core | **生产源码存在；当前 main exact-head Flow Event 验证待补** | Core 已有完整生产/测试源码。最近可定位的 Flow Event Modules Verification #49383409420 在旧 head 2bcecc0b 失败于 Core compile（重复声明 activeUpstreamCount）；当前 main SHA f29baf6b745d816a4e55c054bead59c2a4348a9c 未找到 Flow Event 专项 run，不能将旧 run 当作当前 head 结果。 |
+| P2 — Contracts | **首批源码已在 main；真实业务闭环和验收未完成** | 19 个生产 Kotlin 文件、1 个测试文件；18 个 typed Topic roots。已确认 Settings / Network app bridge 使用，其他域不能仅凭 Topic 声明标记已集成。 |
+| P3 — Android | **模块源码已存在；exact-head 验收待补** | flow-event-android 已存在 Lifecycle、Compose、dispatcher、callback/listener adapters 和测试；不代表 app bridge 或 Android module 当前 exact-head CI 已通过。 |
+| P4 — Editor | **部分实现** | editor-core/editor-runtime 有 Editor-specific typed events/adapters；文档与实际 editor source map 描述的 document/session producer 接线仍需逐项核对，不能当作通用 Runtime。 |
+| P5 — Runtime | **基础实现已存在；模块验收未完成** | 35 个生产 Kotlin 文件、8 个模块测试文件；Hub/Domain/Scope managers、SubscriptionGroup、Resource Lease、Operation lifecycle、Pending Request 已实现。Settings / Network 两条 app bridge 已接入。Recovery、Health/Monitoring、Startup Rollback、domain facade 和其他业务域接入仍待开发。 |
+| Testing / Benchmark / Diagnostics | **部分基础设施存在** | flow-event-benchmark 目录存在；独立 flow-event-testing 与 flow-event-diagnostics 模块目录当前未见。Core/Runtime 内已有测试源码，不等于测试模块或 exact-head CI 已验收。 |
+| Legacy retirement | **未开始** | 旧三模块仍 include；旧发布/订阅和注解索引仍在。P0 关闭及全量迁移前不得删除。
 
 ### 13.2 当前 main 已确认的 Core 源码
 
@@ -936,13 +899,17 @@ Core 包含 `api`、`model`、`scope`、`stream`、`delivery`、`dispatch`、`su
 
 ### 13.5 下一步顺序
 
-1. Channel close/cancel、scoped fan-out 关闭期间部分接纳、并发 close 幂等及关闭后发布拒绝均已有对应回归测试；Run #48999069359 与 Run #49012382176 分别通过 scoped close 和 Registry 并发压力覆盖。多 publisher / 多 matching partition 完整性测试已提交；首次 Java 编译暴露 EventScope 构造器互操作问题；已增加 Java 静态工厂并将基准迁移至该工厂。新增端到端 JMH 基准与 Kotlin coroutine support，JMH 注解留在 Java entry point，避免依赖 Kotlin annotation processor。当前 Run #49025874045 排队中，尚待编译/测试结果。
-2. 继续验证 InMemoryEventBus 并发 close、多分区 tryPublish 部分接纳、异常/取消竞态、长时压力和资源计数；当前新增多 publisher / 多 partition 全量投递测试，任何失败继续在同一 `feat/flow-event-production` 分支修复，不创建第二个分支或 PR。
-3. 已建立独立 JMH benchmark 模块，包含 Registry 微基准、EventBus 批量 admission/receipt、共享状态多 publisher contention、多 scope hierarchy fan-out、SampleTime 事件延迟、慢消费者背压退出、多分区并发 publisher、分区 lifecycle churn，以及 1/8/32/128 稳定 collector 下的 managed subscription lifecycle。验证工作流增加手动触发的 1/4/8 worker JMH matrix，输出 JSON 与 GC profiler 原始报告；新批次尚待 exact-head CI。下一步运行 JMH 并分析原始数据，再补长时 allocation/heap-retention profiling；Android 设备性能需在目标设备上另行测量。没有原始测量结果不宣称性能提升。
-4. 完成 P0 本地全仓扫描、注解处理器/generated source 核验、生产者/订阅者逐调用点生命周期审查与构建基线。
-5. P1 Core 完成压力/性能验收并关闭后，设计并实现 Contracts；按 Settings、Project、File、FileTree 等已审计真实场景逐域推进，明确稳定 ID、payload、schema、scope 和 state/command/event 区别。
-6. 再实现 Android/Runtime 适配，随后实现 Editor 增量协议与 Journal。
-7. 旧 EventBus 只有在所有生产者/订阅者迁移、生成索引移除、全仓零引用且构建测试通过后才删除；继续复用 PR #631，不创建多个并行分支/PR。
+1. **Exact-head 基线验证**：以 main HEAD f29baf6b745d816a4e55c054bead59c2a4348a9c 重新运行 Flow Event 专项工作流；分别确认 Core、Contracts、Runtime 和 Android/app integration 的 compile/test/check 任务。旧 head 的失败不能直接归因当前 main，离线编译也不能替代 pinned Gradle。
+2. **Core gate**：若 exact-head CI 复现编译/测试失败，先修复 Core；通过后再把结果记录到 Core plan 和父计划。
+3. **Contracts gate**：核对 18 个 Topic、Identifiers、schema/revision 和 payload/privacy 规则；运行 Contracts test/check；编译 Runtime consumer。
+4. **Runtime module gate**：按 Runtime source map 核对 35 个生产文件和 8 个测试文件；优先验证 Hub/Registry close、Domain/Scope cascade、subscription ownership、Operation、Request、Resource Lease 并发与取消语义。
+5. **App integration gate**：正式执行 SettingsEventRevisionClockTest、SettingsEventBridgeTest、ConnectivityEventBridgeTest，并编译 core:app；验证 sink/listener teardown、overflow snapshot、subscriber-before-publish 和 application lifecycle。
+6. **P0 旧 EventBus audit**：在完整本地 checkout 执行全仓扫描、generated source / annotation processor 核验、逐 producer/consumer 注册注销审查和构建基线。P0 未关闭前不做批量删除或宣称迁移完成。
+7. **按真实业务逐域接入**：优先 Workspace/File、Project/Build、Settings 余项，再按 Terminal、Git、Search、LSP、Debugger 等实际 owner 逐批接入。每个域必须有真实 producer、consumer、scope、取消/终态和测试证据。
+8. **Runtime 后续能力**：在真实需求驱动下再实现 Domain Facade、Startup Rollback、Health/Monitoring、Recovery/Resynchronization。没有 authoritative storage/transport adapter 时不实现 Durable/ACK/Replay 承诺。
+9. **Legacy retirement**：所有旧生产者/订阅者迁移、生成索引移除、全仓零引用、构建与测试通过后才移除旧 EventBus 模块。
+
+P0 是生产迁移和旧模块退役的硬门禁；它不妨碍继续完善 Core / Contracts / Runtime 自身的测试、文档和基础实现。
 
 ### 13.6 历史实施记录
 

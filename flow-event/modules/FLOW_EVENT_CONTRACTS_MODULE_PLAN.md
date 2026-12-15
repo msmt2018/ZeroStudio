@@ -1,400 +1,225 @@
-# Flow Event Contracts — Production Development Plan
+# Flow Event Contracts — 18 业务域契约开发计划
 
-> Document role: normative module implementation plan. The file-level inventory is maintained separately in [FLOW_EVENT_CONTRACTS_SOURCE_MAP.md](./FLOW_EVENT_CONTRACTS_SOURCE_MAP.md).
+> 文档职责：定义 Contracts 的业务语义、公共 API 边界、18 域覆盖、契约准入、兼容性、测试和实施顺序。真实源码文件逐项清单见 [FLOW_EVENT_CONTRACTS_SOURCE_MAP.md](./FLOW_EVENT_CONTRACTS_SOURCE_MAP.md)。
 >
-> Scope: `:flow-event:flow-event-contracts` in `ZeroStudio/flow-event/`.
->
-> Package root: `com.zerostudio.idea.flow.event.contracts`.
->
-> Review baseline: 2026-12-15; main HEAD observed as `f29baf6b745d816a4e55c054bead59c2a4348a9c`. The 18 domain contract source files and the first subscription test are already present. Their presence is not proof of full domain coverage, producer/consumer integration, or exact-head Gradle acceptance.
+> Gradle project：:flow-event:flow-event-contracts
+> Package root：com.zerostudio.idea.flow.event.contracts
+> 核对基线：main HEAD f29baf6b745d816a4e55c054bead59c2a4348a9c（2026-12-14）；核对日期 2026-12-15。
+> 当前状态：19 个生产 Kotlin 文件（18 个领域聚合文件 + common/Identifiers.kt）和 1 个模块测试文件已存在；尚未完成 18 域真实 Producer/Consumer 闭环及 exact-head Gradle 验收。
 
-## 1. Purpose
+## 1. 目标与边界
 
-The Contracts module defines the stable, strongly typed vocabulary used when independent ZeroStudio features need to communicate through Flow Event Core.
+Contracts 定义 ZeroStudio 各业务域之间稳定、不可变、可审查的事件词汇。它回答“发生了什么、观察到了什么状态、哪个操作正在进行、最终结果是什么”，不执行事件所描述的业务操作。
 
-It describes **what happened, what state snapshot was observed, what operation is progressing, and what outcome was reached**. It does not perform the operation.
+Contracts 必须保持为 Kotlin/JVM API 模块，仅依赖 Core 中实际需要的稳定类型。Runtime 依赖 Contracts；Contracts 不能反向依赖 Runtime。
 
-The module must remain small enough to be a reusable API boundary and strict enough that downstream modules can depend on its event semantics without importing feature implementations.
+### 1.1 允许的内容
 
-### 1.1 Required outcomes
+- 18 个业务域的 sealed event root、typed EventTopic 和不可变 payload。
+- 稳定业务 ID、revision、有限状态枚举、错误分类和小型进度快照。
+- 领域事件的 KDoc：事实发生时点、owner、scope、顺序、频率、隐私和兼容性。
+- 领域之间真正共享且语义稳定的标识符类型。
 
-1. A stable topic and payload vocabulary for the 18 business domains defined by the parent plan.
-2. Explicit Fact / State Snapshot / Progress / Command Request / Terminal Outcome semantics.
-3. Stable identifiers, revisions, correlation fields, failure categories and bounded metadata.
-4. Domain ownership and producer/consumer evidence for every public contract.
-5. Predictable scope mapping, ordering expectations, cancellation semantics and privacy boundaries.
-6. Source and binary API compatibility controls for downstream modules.
-7. Deterministic unit tests and consumer compilation tests.
-8. A source map that distinguishes existing files from conditional future files.
+### 1.2 禁止的内容
 
-### 1.2 Non-goals
+- EventBus、Hub、Domain、Subscription、Flow collector、dispatcher 或 CoroutineScope。
+- Android Context、Activity、Fragment、View、Intent、WebView。
+- Repository、数据库实体、Gradle task、Git object、PTY process、socket、AI SDK 类型。
+- Throwable、任意 Any?、可变业务对象和大块文本/二进制 payload。
+- 密码、token、cookie、Authorization、prompt、terminal output、完整文档正文和未经脱敏的网络头/URL。
+- 高频 Editor delta、Terminal output、Build log、LSP stream、Profiler samples 的通用事件广播。
+- 没有真实 producer/consumer 的占位事件类。
 
-Contracts is not:
-- a second EventBus, Hub, registry, dispatcher, subscription manager or Flow implementation;
-- a runtime scheduler, command executor, coroutine scope owner or retry engine;
-- a Repository, database, transaction manager, cache or authoritative state store;
-- an Android, Compose, Activity, Fragment, View, Context or platform callback adapter;
-- a terminal output transport, document delta journal, LSP transport, WebSocket client or AI token-stream transport;
-- an IPC protocol, durable queue, event store or cross-process serialization layer by default.
+## 2. 契约语义分类
 
-Simple component-local interactions remain callbacks and local state. UI state remains owned by the relevant ViewModel / Store / Repository. Database success is determined by the transaction result, not by event admission.
+每个 public event 必须在 KDoc 中标记一个主语义：
 
-## 2. Normative architecture and dependency boundaries
-
-### 2.1 Module graph
-
-```text
-flow-event-core
-  ├── flow-event-contracts
-  │     ├── flow-event-runtime
-  │     └── flow-event-editor
-  └── flow-event-android
-
-flow-event-testing       (test support; not an app runtime dependency)
-flow-event-benchmark     (isolated benchmark module)
-flow-event-diagnostics   (diagnostic tooling; not a business payload dependency)
-```
-
-The dependency graph must remain acyclic.
-
-The Contracts module may expose Core types through its public API and therefore keeps Core as an `api(project(":flow-event:flow-event-core"))` dependency. It must not depend on Android, Compose, Editor implementation, Runtime, Repository, database, Gradle runtime, PTY, Git implementation or AI provider SDKs.
-
-Runtime and Editor may depend on Contracts. They own coordination and feature-specific behavior respectively. Android adapters may consume Core directly; they must not be made a prerequisite of Contracts.
-
-### 2.2 Existing Gradle configuration
-
-The current module is a Kotlin/JVM Java Library using the repository's Kotlin JVM plugin and shared Java toolchain configuration. Preserve the existing convention unless a verified build requirement demands a change.
-
-Expected task surface:
-
-```bash
-./gradlew :flow-event:flow-event-contracts:compileKotlin
-./gradlew :flow-event:flow-event-contracts:compileTestKotlin
-./gradlew :flow-event:flow-event-contracts:test
-./gradlew :flow-event:flow-event-contracts:check
-```
-
-Do not add Android plugins or Compose dependencies to this module. Add serialization, reflection, code generation or additional runtime dependencies only after a concrete cross-module use case and compatibility review.
-
-## 3. Contract semantics
-
-Every public event type must document one primary semantic category. A type may carry supporting metadata, but it must not ambiguously combine a request, a state snapshot and a completed fact.
-
-| Category | Meaning | Naming guidance | Authority |
+| 类型 | 定义 | 命名建议 | 真实性要求 |
 |---|---|---|---|
-| Fact | A domain action or transition has already occurred | `Created`, `Opened`, `Committed`, `Changed` | Producer confirms the fact |
-| State snapshot | A point-in-time view of domain state | `State`, `Snapshot` | Owner's StateFlow / Store remains authoritative |
-| Progress | A non-terminal update for an identified operation | `Progress`, `ProgressUpdated` | Executor owns progress cadence |
-| Command request | A request for another owner to perform work | `Requested`, `Request` | Receiver decides acceptance and execution |
-| Terminal outcome | A request or operation has reached a final result | `Completed`, `Failed`, `Cancelled`, `Rejected` | Executor confirms terminal outcome |
+| Fact | 已经发生的业务事实 | Created / Opened / Committed / Changed | producer 在事实成立后发布 |
+| State snapshot | 某时刻的状态快照 | State / Snapshot | authoritative state owner 仍是 Repository/Store |
+| Progress | 某个 operation 的非终态进展 | Progress / ProgressUpdated | 必须有 operation/task/request identity |
+| Command request | 请求另一个 owner 执行操作 | Requested / Request | receiver 可以拒绝，不能伪装成已完成事实 |
+| Terminal outcome | 操作的最终结果 | Completed / Failed / Cancelled / Rejected / Partial | executor 确认后发布，单 operation 仅一个终态 |
 
-Rules:
+规则：
 
-- Do not name a request `Completed` or emit a completion fact before the operation succeeds.
-- Do not turn every callback or local UI action into a public event.
-- A state snapshot is not an event log and does not promise every intermediate transition.
-- A progress event is not a terminal result.
-- Cancellation is distinct from failure. It must not be silently mapped to `INTERNAL`.
-- An event topic's Core `schemaVersion`, a domain `EventVersion` / revision, and a delivery `EventSequence` are different concepts. Never substitute one for another.
-- Correlation and causation identifiers connect operations; they do not imply ordering, authorization, deduplication or acknowledgement.
+- 不得将 request 命名为 Completed。
+- 不得在业务操作成功前发布成功事实。
+- State snapshot 不承诺保留每个中间状态。
+- EventVersion / ContractRevision、Core EventSequence、Topic schemaVersion 是不同维度。
+- CorrelationId/CausationId 只用于关联，不隐含顺序、授权、去重或 ACK。
+- 取消与失败不同；Partial 不能压缩成 Completed。
+- 事件 admission 成功不代表消费者已处理或业务已提交。
 
-## 4. Topic and payload design rules
+## 3. Topic 与 payload 规范
 
-### 4.1 Topic design
+### 3.1 Topic
 
-- Each domain owns one stable typed topic root unless real isolation or independent compatibility requirements justify a separate topic.
-- Preserve the existing domain topic object and stable topic ID once downstream consumers depend on it.
-- A topic ID must not be reused for a different payload root.
-- Topic schema version changes only when the topic contract's compatibility policy requires it; document the reason and migration path.
-- Topic naming and payload type names must be stable, domain-qualified and collision-free.
-- Do not create a topic for every event class merely to increase topic count.
+- 每个业务域保留稳定 typed Topic root。
+- Topic ID 全局唯一，不得重用给不同 payload root。
+- schemaVersion 只表示 Topic payload contract 版本，不代表业务对象 revision。
+- 只有真实独立的 owner/兼容节奏才拆分 Topic。
+- 不得为每个 event class 建一个 topic 以追求数量。
 
-### 4.2 Payload shape
+### 3.2 Payload
 
-Public payloads must be immutable Kotlin values:
-- use stable value-class identifiers for domain identity;
-- use enums or sealed types for finite state transitions;
-- use explicit nullable values only where absence has a defined meaning;
-- avoid mutable collections, mutable domain objects, arbitrary `Any?`, platform objects and implementation types;
-- use bounded strings and safe error categories;
-- use IDs, ranges, cursors or handles for large data instead of embedding large content;
-- keep domain-specific fields in their owning domain rather than introducing a universal event bag.
+- Kotlin immutable data class / enum / sealed interface。
+- 使用已有强类型 ID，避免裸 String 作为跨域身份。
+- 字段必须有明确 absence/null semantics。
+- 集合必须不可变且有界；大数据使用 ResourceId、cursor、range、page 或 stream handle。
+- 不携带 Core 已有 Envelope/Metadata/Scope/Sequence 的重复副本。
+- 不将 Throwable 放入 payload；使用 FailureCode 和安全的 bounded message。
+- 不把时间戳当作排序 token；时间字段只有业务确有语义时才加入。
 
-Do not place Activity, Fragment, View, Context, Intent, WebView, Editor instance, File descriptor, open stream, ClassLoader, Repository implementation, Throwable, raw HTTP headers or credentials in a payload.
+### 3.3 Scope 与生命周期
 
-### 4.3 Identity and revision
+- Scope mapping 在 producer / Runtime adapter，不放在 Contracts 中。
+- Payload 仅携带消费者独立识别目标 entity 所需的 ID。
+- Scope 是路由过滤，不是权限控制。
+- Domain-specific lifecycle 必须在所属 owner 结束时释放。
+- 不得通过 payload 持有 UI 或平台对象。
 
-Use the existing strongly typed identifiers in `common/Identifiers.kt` where they accurately model identity. Add a new identifier only when a distinct lifecycle or ownership boundary exists.
+## 4. Common identifiers
 
-- IDs identify domain entities or operations; they are not secrets.
-- Domain revision describes the version of domain state.
-- Core event sequence describes delivery ordering within the Core partition.
-- Topic schema version describes payload contract compatibility.
-- Do not use wall-clock timestamps as ordering tokens.
-- Use UTC wall-clock time for externally meaningful instants and monotonic time for durations/deadlines; keep time fields out of payloads when Core metadata already provides the required fact.
+当前 common/Identifiers.kt 已包含强类型 ID、WorkspacePath、FailureCode、ProgressSnapshot 和 ContractRevision alias。详细类型列表与实际声明见 Source Map。
 
-### 4.4 Scope mapping
+后续修改规则：
 
-Each producer must map its event to a Core `ScopeId` / `EventScope` that reflects the owner boundary. The mapping belongs in the producer or Runtime adapter, not in this module.
+- 只有独立 owner/lifecycle 才新增 ID。
+- 不创建重复的 Core EventId、EventSequence、ScopeId、TopicId 或 EventVersion。
+- ContractRevision 目前映射 Core EventVersion；不得把它误用成 Core delivery sequence。
+- WorkspacePath 只做词法 workspace-relative validation；真正 filesystem canonicalization、symlink containment 归 Workspace/File owner。
+- ProgressSnapshot 需要校验非负 completed、total 合法性及 completed/total 一致性。
+- FailureCode 必须保持稳定、可序列化语义（即使当前未启用序列化），不要暴露内部异常类名。
 
-Typical scope hierarchy may include application → workspace → project → repository / document / editor instance / operation, but a hierarchy must only be introduced where the actual owner lifecycle and consumer visibility require it.
+## 5. 18 个业务域契约范围
 
-Do not duplicate the complete scope tree in payload fields. Include domain IDs only when consumers need to identify the affected entity independently of delivery metadata.
-
-### 4.5 Ordering, backpressure and delivery
-
-Contracts describes payload meaning; Core owns delivery semantics.
-
-- Do not promise global ordering across unrelated topics, scopes, partitions or publishers.
-- State the required ordering boundary in the event's KDoc when a consumer depends on it.
-- Core admission (`Accepted`) is not handler completion or business acknowledgement.
-- SharedFlow broadcast, StateFlow latest-value state and Channel competing-consumer FIFO are different primitives. Contracts must not imply interchangeable semantics.
-- Do not expose silent lossy overflow as a business guarantee.
-- High-frequency output, document deltas, profiler samples and model token chunks require feature-owned streams or batches, not unbounded public event payloads.
-- Contracts must not claim persistence, replay after process death, per-consumer ACK, retry, exactly-once or durable delivery.
-
-## 5. Common field and privacy standard
-
-| Concern | Standard |
-|---|---|
-| Entity identity | Strongly typed stable ID |
-| Operation identity | OperationId / TaskId / RequestId where the operation truly exists |
-| Correlation | CorrelationId and CausationId through Core metadata when available |
-| Domain state | EventVersion / domain revision, never delivery sequence |
-| Progress | Non-negative completed units; optional total not smaller than completed |
-| Failure | Stable FailureCode / category plus safe bounded message only when needed |
-| Large payload | ResourceId, cursor, range, page or stream handle |
-| Source | Module/provider identity, not a mutable implementation object |
-| Privacy | No credential, secret, raw PII, document body, prompt, terminal output or full network headers by default |
-| Time | Use Core metadata unless domain semantics require a separate timestamp |
-
-### 5.1 Sensitive data exclusions
-
-Never put these into shared contracts or default diagnostics:
-- passwords, private keys, access/refresh tokens, cookies, Authorization values, signing material or raw credentials;
-- full AI prompts, private conversation context, model tokens or tool arguments containing user data;
-- full document text, source-code buffers, selection contents or complete document snapshots;
-- raw terminal stdout/stderr chunks or shell command secrets;
-- full HTTP request/response headers, bodies or URLs containing credentials;
-- raw file paths outside the workspace boundary where they disclose private locations;
-- Activity, View, Context, WebView or other objects that retain a platform lifecycle.
-
-A safe ID is not a substitute for access control. Correlation IDs are not authorization tokens.
-
-### 5.2 WorkspacePath validation
-
-The current implementation rejects blank values, absolute paths, drive-prefixed paths, control characters, parent traversal segments and values above its documented length bound.
-
-Before treating it as a security boundary, add tests for slash normalization, UNC-like inputs, URI-like inputs, dot segments, repeated separators and platform-specific edge cases. Keep validation lexical and workspace-relative; actual filesystem canonicalization and symlink containment belong to the filesystem owner.
-
-### 5.3 Progress and terminal invariants
-
-Where a domain models an operation lifecycle, enforce these rules in the producer and validate them in tests:
-
-```text
-QUEUED? → STARTED → PROGRESS* → (COMPLETED | FAILED | CANCELLED | CONFLICT)
-```
-
-- A terminal outcome is emitted at most once for one operation ID.
-- Progress must not be emitted after a terminal outcome.
-- A terminal outcome must identify the operation and its domain owner.
-- A total count, when present, must be consistent with completed units.
-- A retry is a new attempt or an explicitly modelled retry transition; it must not silently reopen a terminal operation.
-- Do not force this state machine onto simple facts that are not operations.
-
-## 6. Eighteen-domain contract coverage
-
-The following 18 domains are the fixed business map from the parent plan. They are not a mandate to create every candidate type. A public type is admitted only after a real producer, consumer, owner, scope, frequency, payload and privacy review are recorded.
-
-| # | Domain | Contract families | Main boundary |
+| # | Domain | 目前源码聚合文件 | 当前领域边界 |
 |---:|---|---|---|
-| 01 | IDE Interaction | navigation, window, dialog, tab, panel, menu and cross-module action facts | Local control callbacks stay local; only cross-module coordination is public |
-| 02 | Editor | document lifecycle, dirty/save facts, editor instance lifecycle, coarse document state | High-frequency text deltas, revision gates and journals remain in Editor |
-| 03 | Workspace / File | workspace lifecycle, file facts/operations, watcher, filesystem, file tree, recent files and metadata | File handles and filesystem operations stay with Workspace/File owners |
-| 04 | Project / Module / Build | project/module lifecycle, Gradle sync, build/task/compilation outcomes, dependencies, artifacts and environment | Build executor owns task execution and logs |
-| 05 | Terminal / Shell / ADB / Fastboot | terminal/session lifecycle, command outcome, PTY lifecycle, device bridge facts, output availability metadata | Raw output and input use terminal-owned streams |
-| 06 | Debugger / Profiler / Runtime / Inspection | debugger, breakpoint, process, inspection, profile batch, memory pressure and performance threshold facts | High-frequency samples remain batches or dedicated streams |
-| 07 | Network / HTTP / WebSocket | connectivity, request outcome, transfer lifecycle, WebSocket state | Never publish credentials, full headers or response bodies |
-| 08 | Database / Storage / Cache / Persistence | storage availability, storage operation, cache, snapshot and persistence facts | Repository and transaction remain authoritative |
-| 09 | Settings / Configuration / Theme | preference/configuration/theme/feature flag changes and snapshots | State owner remains Settings/Repository |
-| 10 | Plugin / Extension / Service / Provider | plugin and extension lifecycle, capability, provider and service state | No ClassLoader, plugin instance or secret |
-| 11 | LSP / Language Server | server lifecycle/capability, request outcome, diagnostics revision | Request cancellation and stale-response gate remain LSP/Editor responsibilities |
-| 12 | Git / Version Control | repository/branch, Git operation, stash and conflict facts | Repository scope and redacted remote identity |
-| 13 | Search / Index / Symbol / Workspace Scan | search lifecycle/result page, index lifecycle, symbol/index changes | Large results use paging/cursor/resource handles |
-| 14 | AI Assistant / Conversation / Agent / Tool | conversation/message lifecycle, tool call, approval, agent and model stream progress/outcome | Private prompts, tokens and tool payloads stay out of public events |
-| 15 | Notification / Permission / Authentication / Security | notification, permission, authentication, account/session and security warning facts | Stable identity only; no credential or raw PII |
-| 16 | Preview / WebView / Design / Layout | preview lifecycle, navigation outcome, design selection/property and resource facts | No WebView or renderer object |
-| 17 | Application / Lifecycle / Resource | application/component/resource lifecycle, system pressure and app mode | Platform lifecycle objects never enter payloads |
-| 18 | Collaboration / Remote / Synchronization | remote session, membership, presence, sync and conflict facts | Do not imply CRDT/OT unless a separate implementation proves it |
+| 01 | IDE Interaction | interaction/InteractionEvents.kt | 跨模块导航、窗口、Dialog、Tab、Menu、Selection 事实；局部点击/hover/focus callback 不进入公共契约 |
+| 02 | Editor | editor/EditorEvents.kt | Document lifecycle、dirty/save、EditorInstance lifecycle、coarse state；文本 delta/transaction/journal 属于 Editor |
+| 03 | Workspace / File | workspace/WorkspaceEvents.kt | Workspace、File、FileOperation、Watcher、FileSystem、RecentFile、FileTree、Metadata |
+| 04 | Project / Build | project/ProjectBuildEvents.kt | Project、Module、Build、Task、Gradle Sync、Dependency、Artifact、Compilation、Environment |
+| 05 | Terminal | terminal/TerminalEvents.kt | Terminal/Session/Command/PTy/DeviceBridge lifecycle；原始 stdout/stderr 走专用 stream |
+| 06 | Debugger / Profiler | debugger/DebuggerEvents.kt | Debugger、Breakpoint、Inspection、Profile batch、Runtime process、Memory pressure |
+| 07 | Network | network/NetworkEvents.kt | Connectivity、HTTP request outcome、Transfer、WebSocket；凭据和正文禁止进入 payload |
+| 08 | Storage | storage/StorageEvents.kt | Storage availability/operation、Cache、Snapshot；DB transaction 仍由 Repository 管理 |
+| 09 | Settings | settings/SettingsEvents.kt | Preference mutation、snapshot、theme、configuration、feature flag |
+| 10 | Plugin | plugin/PluginEvents.kt | Plugin、Extension、Capability、Provider、Service lifecycle；不暴露实例/ClassLoader |
+| 11 | LSP | lsp/LanguageServerEvents.kt | Server lifecycle/capability、request outcome、diagnostics revision |
+| 12 | Git | git/GitEvents.kt | Repository、Branch、Git operation、Stash；remote identity 脱敏 |
+| 13 | Search / Index | search/SearchEvents.kt | Search lifecycle/result page、Index lifecycle、Symbol index change |
+| 14 | AI Assistant | ai/AssistantEvents.kt | Conversation/Message、ToolCall、Approval、Agent、Model stream progress/outcome |
+| 15 | Security / Notification | security/SecurityEvents.kt | Permission、Authentication、Security warning、Account/session、Notification |
+| 16 | Preview / Design | preview/PreviewEvents.kt | Preview lifecycle、WebView navigation outcome、Design selection/property、resource |
+| 17 | Application / Lifecycle | lifecycle/LifecycleEvents.kt | Application/Component/Resource lifecycle、System pressure、App mode |
+| 18 | Collaboration | collaboration/CollaborationEvents.kt | Remote session、membership、presence、sync、remote document revision、conflict |
 
-### 6.1 Domain implementation order
+18 个领域是业务覆盖地图，不是一次性实现所有候选事件的任务清单。
 
-The implementation order is dependency- and evidence-driven, not a requirement to complete all 18 domains in one batch.
+## 6. 七个横切契约族的归属
 
-1. **Foundation and Core gates** — close Core exact-head acceptance and P0 legacy EventBus audit; validate the existing IDs and topic API.
-2. **Editor integration boundary** — preserve the existing Editor adapter in `:editor-core:editor-runtime`; use Contracts only for coarse cross-module facts. Do not duplicate text transactions or high-frequency document deltas.
-3. **Workspace / File (03)** — connect real file/workspace producers and consumers; verify watcher and rename/delete lifecycle.
-4. **Project / Build (04)** — connect project, module, sync, task and artifact facts; separate operation ID and terminal result.
-5. **Settings (09)** — connect settings changes without making events the source of truth.
-6. **Application / Lifecycle (17)** — connect resource and application facts without retaining platform owners.
-7. **Terminal (05), Network (07), Storage (08), Git (12), Search (13)** — operation and progress domains; establish bounded output and redaction.
-8. **Debugger (06), Plugin (10), LSP (11), AI (14), Security (15), Preview (16), Collaboration (18), Interaction (01)** — integrate only after producer/consumer evidence and privacy review.
-9. **Compatibility and consolidation** — freeze stable API, run downstream compilation, audit unused contracts and remove speculative types.
-
-A domain may move later or be split into smaller batches when its real feature owner is not ready. Do not fabricate producers or consumers to satisfy a checklist.
-
-## 7. Cross-cutting contract families
-
-The parent plan identifies seven cross-cutting families. They remain attached to their domain owners and do not create seven additional business domains.
-
-| Family | Ownership |
-|---|---|
-| Account / Session | Security/Auth domain; other domains reference stable IDs |
-| Operation | Concrete executor domain; Runtime only owns truly shared cross-domain lifecycle coordination |
-| Resource | Workspace/File, Storage, Preview or Lifecycle owner |
-| Configuration / Feature Flag / Runtime Mode | Settings |
-| Telemetry Consent / Audit | Security / Privacy; diagnostic measurements belong to Diagnostics |
-| System Pressure / App Mode | Runtime/Performance and Application/Lifecycle owners |
-| Messaging / In-app Notification | Notification/Security owner |
-
-Do not create a global unowned `CommonEvents` bucket. Cross-cutting means shared vocabulary or fields, not ownerless event publication.
-
-## 8. Producer / consumer admission process
-
-Before adding or expanding a public event, record the following evidence in the domain's implementation issue or review:
-
-1. Domain owner and source module.
-2. Actual producer call site and the point at which the fact becomes true.
-3. At least one real consumer in another component/module, or a documented cross-module coordination requirement.
-4. Core topic and scope mapping.
-5. Event category and state transition.
-6. Event frequency, expected burst, payload size and whether a dedicated stream is required.
-7. Ordering boundary and whether consumers need every transition or only the latest state.
-8. Cancellation, failure, retry and terminal-outcome behavior.
-9. Privacy classification and redaction rule.
-10. Compatibility impact and tests.
-
-If the event has one local consumer and no cross-module coordination need, keep it local. If no real producer or consumer exists, keep the candidate in documentation; do not create an empty type.
-
-## 9. Testing and verification strategy
-
-### 9.1 Contract unit tests
-
-- All public domain topic IDs are unique.
-- Each topic is bound to the intended root event type and schema version.
-- Each representative event can be published and received through the Core API.
-- Constructors reject invalid IDs, paths, progress and impossible state combinations.
-- Cancellation remains distinct from failure.
-- Terminal outcomes are unique and progress does not follow terminal state where the producer owns that lifecycle.
-- No mutable collection or platform implementation type leaks into public payloads.
-- Redaction rules are testable without logging sensitive payload values.
-
-### 9.2 Domain test structure
-
-Keep the existing aggregate smoke test as a topic registry / integration sanity test. Add focused tests by domain or by coherent contract family when meaningful; do not split tests mechanically into 18 empty files.
-
-Test cases should cover:
-- stable topic identity and schema version;
-- required IDs and scope references;
-- legal/illegal transition combinations;
-- request/result correlation;
-- progress monotonicity and terminal behavior;
-- stale revision handling where the domain contract includes revisions;
-- safe error categories and redacted diagnostics;
-- payload size boundaries for metadata-only events;
-- cancellation and retry semantics.
-
-### 9.3 Build and consumer verification
-
-Required before marking the module accepted:
-
-```bash
-./gradlew :flow-event:flow-event-core:test :flow-event:flow-event-core:check
-./gradlew :flow-event:flow-event-contracts:compileKotlin
-./gradlew :flow-event:flow-event-contracts:test :flow-event:flow-event-contracts:check
-```
-
-After Runtime and Editor consumers are available, compile them against the public Contracts API:
-
-```bash
-./gradlew :flow-event:flow-event-runtime:compileKotlin
-./gradlew :editor-core:editor-runtime:compileDebugKotlin
-```
-
-Run only tasks that exist in the checked-out Gradle graph. Record exact commit SHA, task, result and workflow URL. A source file existing, a workflow being queued, or an alternate offline compiler run is not an exact-head Gradle pass.
-
-### 9.4 API compatibility
-
-- Review public API changes as library API changes, not local refactors.
-- Do not rename topic IDs, public payload types, enum entries or constructor fields casually.
-- Add a new optional field only after evaluating Kotlin source compatibility, binary compatibility and downstream call sites.
-- Prefer additive evolution; when a breaking change is unavoidable, document schema/API version, migration sequence and consumer updates.
-- Do not introduce serialization compatibility promises until a serialization boundary is explicitly approved.
-
-## 10. Implementation phases and gates
-
-| Phase | Work | Exit gate |
+| 横切族 | 归属 | 规则 |
 |---|---|---|
-| G0 — prerequisite audit | Exact-head Core compile/test/check; close Core concurrency, backpressure, close/cancel and scope-release regressions; complete P0 old EventBus call-site/dependency/lifecycle audit | CI evidence at the exact head; P0 audit matrix reviewed and closed |
-| C1 — current Contracts baseline | Review all 18 current files, identifiers, topic IDs, field constraints and Gradle graph; reconcile docs with actual source | No undocumented public type; current source map matches Git tree |
-| C2 — common semantics | Normalize KDoc categories, IDs/revisions, error and progress semantics, scope guidance and privacy checklist | Common contract tests pass; no duplicate identity or ambiguous lifecycle |
-| C3 — foundational domains | Editor coarse facts, Workspace/File, Project/Build, Settings, Lifecycle | Real producer/consumer evidence; focused tests and downstream compile |
-| C4 — operation domains | Terminal, Network, Storage, Git, Search | Bounded stream decisions, operation lifecycle and redaction tests pass |
-| C5 — complex domains | Debugger, Plugin, LSP, AI, Security, Preview, Collaboration, Interaction | Domain-owner review, cancellation/revision semantics and privacy tests pass |
-| C6 — compatibility and release | Public API review, consumer compile, docs/source map sync, remove unused speculative types | Definition of Done satisfied; exact-head CI green |
+| Account / Session | Security | 其他域只引用稳定 ID |
+| Operation | 实际业务 executor 所属领域 | Runtime 只管理通用生命周期 |
+| Resource | Workspace/File、Storage、Preview 或 Lifecycle | 资源 owner 决定释放 |
+| Configuration / Feature Flag / Runtime Mode | Settings | immutable snapshot + revision |
+| Telemetry Consent / Audit | Security / Privacy | 默认不带敏感值 |
+| System Pressure / App Mode | Lifecycle / Runtime | 状态快照与事实分离 |
+| Messaging / In-app Notification | Security / Notification | 不创建 ownerless CommonEvents |
 
-G0 is a hard gate for new production integration and migration. Documentation may be improved while gates are open, but do not use that work to imply Core or legacy migration acceptance.
+## 7. 契约准入流程
 
-## 11. Definition of Done
+新增或修改 public contract 前，PR 必须提供：
 
-A domain or contract family is complete only when all applicable items are true:
+1. Domain owner 和 source module。
+2. Producer call site，以及事实何时成为 authoritative。
+3. 至少一个真实跨模块 consumer，或书面说明为何必须跨模块协调。
+4. Topic、schemaVersion 和 Scope mapping。
+5. Fact/State/Progress/Request/Outcome 分类。
+6. 频率、burst、payload 大小、集合上限和专用 stream 决策。
+7. Ordering boundary、是否要求每条事件或只需要 latest state。
+8. Cancellation、failure、retry、terminal outcome 语义。
+9. 隐私分类、脱敏规则和 diagnostics 限制。
+10. Source/binary compatibility 影响与测试。
 
-- [ ] Every public type has KDoc, semantic category, owner and scope expectations.
-- [ ] Every public topic has a stable unique ID and reviewed schema version.
-- [ ] Producer call sites emit only after the fact is authoritative.
-- [ ] At least one real consumer or justified cross-module use exists.
-- [ ] Payloads are immutable, bounded and free of platform objects/secrets.
-- [ ] Revision, correlation, ordering and cancellation semantics are documented.
-- [ ] Progress and terminal invariants are tested where applicable.
-- [ ] Privacy/redaction tests and safe diagnostics are in place.
-- [ ] Focused unit tests and downstream compile checks pass at the exact head.
-- [ ] Source map, parent development plan and module plan are synchronized.
-- [ ] No placeholder implementation, fake producer or speculative public type remains.
+单一模块内部使用、局部 UI effect、Repository state、callback 和高频数据流优先保留原有 API。
 
-Module-level completion additionally requires the full Contracts task set, Core gate, API compatibility review and a clean consumer dependency graph.
+## 8. Producer / Consumer 接入状态
 
-## 12. Repository workflow and maintenance rules
+当前 18 个 Topic root 已存在，但不能据此认定 18 个业务域接入完成。
 
-- Work in `flow-event/`; do not create another event infrastructure under a business feature.
-- Continue one long-lived implementation line and one active PR at a time.
-- Work module-by-module and close the current module's acceptance gate before expanding the next module.
-- Each implementation round should finish 5–20 complete production/test source files when code work is requested; do not count empty placeholders or partial stubs.
-- Keep the plan and standalone source map synchronized in the same change as source additions/removals.
-- Do not weaken assertions to make a failing test green. Fix the fixture or implementation and preserve the invariant.
-- Do not claim performance, memory-retention or delivery guarantees without measured evidence.
-- Keep old EventBus modules until the P0 audit and staged migration acceptance are complete. No `flow-event-compat` module is to be introduced.
+当前已确认的 app-level integration：
+- Settings：PreferenceManager → PreferenceFlowEventSink → SettingsEventBridge → SettingsTopics.events → IDEApplication consumer。旧 EventBus 仍并行保留；event payload 不含 preference value；overflow 时发送 revisioned snapshot。
+- Network connectivity：ConnectivityMonitor → ConnectivityEventBridge → NetworkTopics.events → bridge subscriber / StateFlow → onboarding UI。先订阅后发布；listener 在 cancellation 时注销。
+- 其余 16 域：当前 Contracts module plan 不提供真实 producer/consumer 闭环证据，应保持未接入状态。
+- Runtime Request Registry 当前无真实业务调用点，不能因 RequestId 类型存在就认为 Request contracts 已有业务使用。
 
-## 13. Current baseline and open risks
+每个域的详细状态应在迁移 PR 中逐项更新，不能在 Contracts 计划里凭 Topic 声明打勾。
 
-### Confirmed repository facts
+## 9. 测试策略
 
-- The module is registered as `:flow-event:flow-event-contracts`.
-- Its current build file applies `java-library` and the repository Kotlin JVM plugin, uses the shared Java toolchain, exports Core with `api(project(...))`, and uses JUnit for tests.
-- The current source tree contains 18 domain aggregate files, `common/Identifiers.kt`, and `DomainTopicSubscriptionTest.kt`.
-- The current test checks topic ID uniqueness, representative typed delivery for all 18 topics, workspace path/progress validation and selected cancellation/failure semantics.
-- The module plan records an offline alternate-toolchain run of 25 Contracts/Runtime tests; this is not a substitute for the repository's locked Kotlin 2.4.21 Gradle/JUnit verification.
-- The root plan and P0 audit still record legacy EventBus dependencies/call sites and outstanding lifecycle/build audit work.
-- PR #636 was merged into main as merge commit `a4193b4665df56734157b5886b88c45708760668`. Merge status alone is not the Core acceptance gate.
+当前模块有一个 aggregate DomainTopicSubscriptionTest，覆盖：
+- 18 个 Topic ID 唯一性。
+- 每个 Topic 的 typed event 通过 Core 发布和订阅。
+- WorkspacePath / ProgressSnapshot 代表性字段约束。
+- 部分 failure/cancellation outcome 行为。
 
-### Open risks
+后续测试至少覆盖：
 
-1. Exact-head Core and Contracts Gradle acceptance must be rechecked against current main.
-2. P0 legacy EventBus audit is not closed; production migration must not be inferred from Contracts source presence.
-3. The first 18 topic roots do not prove all candidate event families are needed or correctly modelled.
-4. Real producer/consumer wiring remains the decisive evidence for domain completion.
-5. Current aggregate files may need splitting as real domain complexity grows; splitting is conditional, not a requirement to create empty files.
-6. High-volume Editor, Terminal, Profiler, Network and AI streams must remain outside oversized general-purpose event payloads.
+- Topic ID / schemaVersion / root payload 对应关系。
+- Identifier 空值、格式、边界和路径遍历边缘。
+- 合法/非法状态枚举和终态唯一性。
+- Request/result correlation 和 OperationId identity。
+- Progress monotonicity 与 total/completed 约束。
+- Stale revision handling（仅适用领域）。
+- Payload immutability / collection bounds / size limits。
+- Secret / PII / prompt / terminal output redaction。
+- Source compatibility、binary compatibility、下游 compile。
+- Contracts → Runtime API dependency compile。
+- 不应机械创建 18 个空 test file；按真实 invariant 聚合。
 
-## 14. Source map
+## 10. API compatibility
 
-The authoritative file-by-file inventory is [FLOW_EVENT_CONTRACTS_SOURCE_MAP.md](./FLOW_EVENT_CONTRACTS_SOURCE_MAP.md). Update it whenever a production or test source file is added, renamed, moved or removed. The source map must label actual files separately from conditional future files.
+- 所有 public Kotlin declarations 都按 library API 管理。
+- Topic ID、root event type、enum entry、构造器字段不能随意改名。
+- Additive optional field 也要检查 Kotlin source compatibility、binary compatibility 和 downstream call sites。
+- Breaking change 必须有迁移说明、版本策略和 consumer 更新。
+- 不引入 serialization compatibility 承诺，除非明确批准序列化边界。
+- Runtime 可以依赖 Contracts；Contracts 不得依赖 Runtime。
+
+## 11. 实施阶段
+
+| 阶段 | 工作 | 退出门槛 |
+|---|---|---|
+| C0 Baseline | 核对 Core API、18 topic IDs、source tree、Gradle dependency | source map 与 main Git tree 一致 |
+| C1 Contract review | 逐域审查分类、字段、ID、revision、schema、scope | 所有 public type 有 KDoc 和 owner |
+| C2 Common validation | Identifier、WorkspacePath、ProgressSnapshot、FailureCode 边界测试 | focused tests 通过 |
+| C3 Real integration | Settings、Network 首批接线审查；后续按实际业务迁移 Workspace/File、Project/Build | 双端 call-site + tests + app compile |
+| C4 Domain batches | Terminal、Storage、Git、Search、Debugger、LSP、Plugin、AI、Security、Preview、Collaboration、Interaction | 仅真实需求接入，无 placeholder |
+| C5 Compatibility | public API review、consumer compile、schema evolution | source/binary compatibility 记录完成 |
+| C6 Release | exact-head Gradle check、docs/source map、parent plan 同步 | Definition of Done 满足 |
+
+## 12. Definition of Done
+
+- [ ] 每个 public event 都有 KDoc、主语义、owner、scope 和频率说明。
+- [ ] 每个 Topic ID 唯一且 schemaVersion 经过审查。
+- [ ] Producer 只在事实 authoritative 后发布。
+- [ ] 至少有真实 consumer 或充分的跨模块协调理由。
+- [ ] payload 不可变、有界、不含平台对象/密钥/大块数据。
+- [ ] revision、correlation、ordering、cancellation 语义清楚。
+- [ ] Progress / terminal invariants 有测试。
+- [ ] 隐私与 redaction 规则已验证。
+- [ ] Contracts tests 和下游 Runtime compile 在 exact head 通过。
+- [ ] source map、Runtime plan、parent plan 同步。
+- [ ] 无 placeholder 或 speculative public API。
+- [ ] P0 迁移状态没有因新 Topic/bridge 而误报完成。
+
+## 13. 文档维护
+
+- 本计划维护语义和实施规范，不维护逐文件清单。
+- [FLOW_EVENT_CONTRACTS_SOURCE_MAP.md](./FLOW_EVENT_CONTRACTS_SOURCE_MAP.md) 是当前文件事实的唯一地图。
+- 文件只有在进入 main 后才标记为 Existing。
+- Existing ≠ Integrated ≠ Accepted；源码存在、业务接入、测试通过是三个独立状态。
