@@ -27,8 +27,7 @@ flow-event-editor/src/main/kotlin/com/zerostudio/idea/flow/event/editor/
 │        EditorSearchTopics.kt, EditorHistoryTopics.kt, EditorPersistenceTopics.kt,
 │        EditorFormattingTopics.kt, EditorFileTopics.kt
 ├── identity/ DocumentRevision.kt, DocumentSequence.kt, StreamGeneration.kt,
-│             DocumentMetadataRevision.kt,
-│             EditorViewRevision.kt, LanguageConfigRevision.kt, DocumentMetadataRevision.kt,
+│             DocumentMetadataRevision.kt, EditorViewRevision.kt, LanguageConfigRevision.kt,
 │             TransactionId.kt, EditorProtocolIdentityMapper.kt
 ├── model/ DocumentChange.kt, DocumentChangeBatch.kt, EditorPayloadLimits.kt,
 │          Utf8ByteLength.kt, TransactionPayloadBudget.kt, DocumentSnapshotDescriptor.kt,
@@ -65,14 +64,13 @@ flow-event-editor/src/main/kotlin/com/zerostudio/idea/flow/event/editor/
 ├── search/ EditorSearchEvents.kt, EditorReplaceEvents.kt, EditorIndexInvalidation.kt
 ├── file/ EditorFileEvents.kt
 ├── formatting/ EditorFormattingEvents.kt
-├── history/ EditorHistoryEvents.kt, HistoryRevisionMapper.kt, UndoRedoCommitBridge.kt, UndoRedoCommitBridge.kt
+├── history/ EditorHistoryEvents.kt, HistoryRevisionMapper.kt, UndoRedoCommitBridge.kt
 ├── projection/ EditorSessionStateSource.kt, EditorSessionStateProjection.kt
 ├── save/ EditorSaveEvents.kt, SaveRevisionTracker.kt, DocumentSaveCoordinator.kt,
 │         DocumentSaveEventBridge.kt,
 │         DocumentSaveEventBridge.kt
 ├── lifecycle/ DocumentEventScope.kt, EditorInstanceEventScope.kt,
-│              EditorDocumentLifecycleEvents.kt, EditorInstanceScope.kt, EditorInstanceRegistry.kt,
-│              DocumentScopeRegistry.kt, EditorSubscriptionOwner.kt
+│              EditorDocumentLifecycleEvents.kt
 
 ```
 
@@ -324,28 +322,28 @@ Raw Sora ContentListener callbacks are not authoritative committed transaction r
 - Editor Kotlin subtree SHA: `051479ed5a98e23a811332370ab1d11595ed7c70`.
 - Git Trees API: `truncated=false`; actual Kotlin source blobs: **140**.
 - Existing `IMPLEMENTED_SOURCE_UNVERIFIED` ledger rows: **128**. All 128 ledger paths are present in the exact tree.
-- Actual tree paths not represented in that ledger: **12**. They are listed below and are not counted as accepted canonical implementations until reviewed.
+- The main baseline had **12 additional paths** outside the 128-row ledger. PR #644 removes those superseded paths after source inspection/reference search; the current PR head therefore has 128 production source files matching the ledger.
 
-### Additional present paths requiring disposition
+### Twelve superseded mainline paths removed by PR #644
 
-| Status | File | Source-level concern / required review |
+| Status | File | Disposition / canonical replacement |
 |---|---|---|
-| REVIEW_REQUIRED | api/DocumentEventPublisher.kt | overlaps generic EditorEventPublisher/EditorChangePublisher surfaces |
-| REVIEW_REQUIRED | api/DocumentEventSubscriber.kt | overlaps generic EditorEventSubscriber/EditorChangeSubscriber surfaces |
-| REVIEW_REQUIRED | change/DocumentChangeBatch.kt | same class name as model/DocumentChangeBatch; old unbounded/contiguous model |
-| REVIEW_REQUIRED | change/DocumentChangeProcessor.kt | same class name as processor/DocumentChangeProcessor; legacy cursor processor |
-| REVIEW_REQUIRED | change/DocumentChangeSequencer.kt | verify producer ownership and whether a separate allocator is required |
-| REVIEW_REQUIRED | change/DocumentVersionValidator.kt | overlaps continuity/revision validation in processor package |
+| REMOVED_IN_PR644 | api/DocumentEventPublisher.kt | no production call sites; generic EditorEventPublisher/EditorChangePublisher retained |
+| REVIEW_REQUIRED | api/DocumentEventSubscriber.kt | no production call sites; generic EditorEventSubscriber/EditorChangeSubscriber retained |
+| REVIEW_REQUIRED | change/DocumentChangeBatch.kt | old standalone implementation only used by removed change/DocumentChangeProcessor; model/DocumentChangeBatch retained |
+| REVIEW_REQUIRED | change/DocumentChangeProcessor.kt | self-contained obsolete processor; processor/DocumentChangeProcessor retained by stream/recovery/journal |
+| REVIEW_REQUIRED | change/DocumentChangeSequencer.kt | no production call sites; identity/DocumentSequence remains the protocol identity |
+| REVIEW_REQUIRED | change/DocumentVersionValidator.kt | only referenced by removed legacy processor; processor continuity gate retained |
 | REVIEW_REQUIRED | journal/JournalModels.kt | redeclares JournalCursor, JournalEntry and JournalRetentionPolicy |
-| REVIEW_REQUIRED | model/DocumentTransaction.kt | overlaps editor-api EditTransaction and committed transaction boundary |
-| REVIEW_REQUIRED | model/DocumentVersion.kt | redeclares identity/DocumentRevision and DocumentSequence |
-| REVIEW_REQUIRED | model/TextEdit.kt | uses UTF-16 Int ranges; editor-api canonical document offsets are UTF-8 byte offsets backed by Long |
-| REVIEW_REQUIRED | state/EditorInstanceState.kt | duplicate view-state ownership versus editor-api EditorSession |
-| REVIEW_REQUIRED | state/EditorStateStore.kt | second StateFlow store conflicts with EditorSession authoritative state ownership |
+| REVIEW_REQUIRED | model/DocumentTransaction.kt | no production call sites; editor-api EditTransaction plus CommittedTransactionInput remain authoritative |
+| REVIEW_REQUIRED | model/DocumentVersion.kt | duplicate value classes; identity package retained |
+| REVIEW_REQUIRED | model/TextEdit.kt | conflicting UTF-16 Int range model; editor-api UTF-8 byte offsets backed by Long retained |
+| REVIEW_REQUIRED | state/EditorInstanceState.kt | duplicate state DTO; EditorSession remains authoritative |
+| REVIEW_REQUIRED | state/EditorStateStore.kt | second StateFlow store conflicts with EditorSession; read-only projection retained |
 
 ### Duplicate declarations in the historical target tree
 
-The target-tree block above is a historical planning artifact and must not be used as the exact source inventory. It contains repeated names (including DocumentMetadataRevision, UndoRedoCommitBridge and DocumentSaveEventBridge) and names that are not present in the module tree (EditorInstanceScope, EditorInstanceRegistry, DocumentScopeRegistry and EditorSubscriptionOwner). The 140-blob inventory is authoritative for module paths; runtime-owned scope registries remain integration responsibilities unless a concrete implementation is added to the correct owner module.
+The target-tree block above is a planning artifact and must not be used as the exact source inventory. Repeated names (including DocumentMetadataRevision, UndoRedoCommitBridge and DocumentSaveEventBridge) were corrected below; names not present in the module tree (EditorInstanceScope, EditorInstanceRegistry, DocumentScopeRegistry and EditorSubscriptionOwner) are not production files. The 140-blob inventory is authoritative for module paths; runtime-owned scope registries remain integration responsibilities unless a concrete implementation is added to the correct owner module.
 
 ### Canonical ownership and migration gate
 
@@ -354,3 +352,9 @@ The target-tree block above is a historical planning artifact and must not be us
 - Current stream/recovery/journal call sites consume `model/DocumentChangeBatch` and `processor/DocumentChangeProcessor`; the same-named `change/*` types are legacy candidates pending full reference migration.
 - The inventory proves path/blob presence only. It does not prove correctness, compilation, integration or test success.
 - No test source or test plan may be added before every production file has a canonical/legacy/external disposition and all production integration responsibilities are implemented.
+
+
+### PR #644 exact-head source map status
+
+The PR branch removed the twelve superseded files listed above. The current source tree is **128 Kotlin production files**, matching the 128 `IMPLEMENTED_SOURCE_UNVERIFIED` ledger entries. The original 140-file mainline inventory remains as historical baseline evidence; do not count the 12 removed files as current PR-head sources. No Editor test files exist or were added.
+
