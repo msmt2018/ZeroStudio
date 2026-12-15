@@ -633,3 +633,18 @@ Before removal, inventory production callers, resources, manifest declarations a
 ### Phase 10 evidence map
 
 Measurement source planning must identify reproducible benchmark fixtures and instrumentation ownership for registry/provider/tree, dispatcher/task queue, navigation restore, renderer recomposition/frame performance, retained heap/lifecycle and accessibility/device matrix. Capture baseline before thresholds; record p50/p95/p99, allocations, heap, frame time/jank, cancellation/restore/unload latencies, run count and environment. No threshold or performance claim is invented before baseline data.
+
+
+## 2026-12-15 Phase 7 — Nested menu directional input and focus transfer
+
+### Source implementation slice
+
+- Extend the existing `ActionSubmenuItem` disclosure row with layout-direction-aware logical forward/reverse key handling. In LTR, Right opens and Left collapses; in RTL, Left opens and Right collapses. Disabled rows and unrelated keys leave event handling to the parent Material/Host input chain.
+- Keep expansion ownership in the existing keyed `expandedSubmenus` set inside `ActionDropdownMenu`; no new submenu state machine or Host navigation stack is created.
+- Give each submenu branch stable composition identity and parent/child FocusRequester boundaries. On expansion, focus the first eligible visible/interactable child row; when the branch collapses, return focus to its parent disclosure row.
+- Child focus target selection skips hidden and disabled actions, respects inherited disabled-group state, and selects an immediate nested submenu disclosure row rather than targeting its uncomposed descendants.
+
+### Boundary / follow-up
+
+- Up/Down traversal remains delegated to Material3 menu focus traversal. Escape/Back and predictive Back arbitration remain Host-owned; outside-click dismissal remains the existing DropdownMenu callback contract.
+- This source slice is not device evidence. Test-source work remains gated until source maps/plans are complete and reconciled; Phase 7 remains unaccepted.
