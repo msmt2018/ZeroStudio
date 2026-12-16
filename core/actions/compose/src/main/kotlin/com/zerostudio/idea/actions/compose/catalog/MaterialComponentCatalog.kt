@@ -220,7 +220,12 @@ class MaterialComponentCatalog private constructor(descriptors: Collection<Mater
                         } else {
                             CatalogEntryStatus.IMPLEMENTED
                         },
-                        notes = "Uses the separately versioned androidx.compose.material3:material3-adaptive-navigation-suite artifact."),
+                        validation = if (version.material3AdaptiveNavigationSuite == null) {
+                            CatalogValidationStatus.NOT_COVERED
+                        } else {
+                            CatalogValidationStatus.TEST_SOURCE_PRESENT
+                        },
+                        notes = "Rendered by ActionAdaptiveNavigationSuite; requires the separately versioned androidx.compose.material3:material3-adaptive-navigation-suite artifact."),
                     entry("material3.checkbox", MaterialComponentCategory.SELECTION, "Checkboxes",
                         "Checkbox", "TriStateCheckbox"),
                     entry("material3.radio-button", MaterialComponentCategory.SELECTION, "Radio buttons", "RadioButton"),
