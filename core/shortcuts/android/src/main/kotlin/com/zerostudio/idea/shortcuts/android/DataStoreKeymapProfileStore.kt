@@ -28,7 +28,7 @@ class DataStoreKeymapProfileStore(
     override suspend fun upsert(profile: KeymapProfile) {
         dataStore.edit { preferences ->
             val current = preferences[PROFILES_KEY]?.let { json.decodeFromString<List<String>>(it) }
-                ?.map(KeymapProfileJsonCodec::import).orEmpty().ifEmpty { KeymapProfiles.builtIns }
+                ?.map { encodedProfile -> KeymapProfileJsonCodec.import(encodedProfile) }.orEmpty().ifEmpty { KeymapProfiles.builtIns }
             val updated = current.filterNot { it.id == profile.id } + profile
             preferences[PROFILES_KEY] = json.encodeToString(updated.map { profile -> KeymapProfileJsonCodec.export(profile) })
         }
