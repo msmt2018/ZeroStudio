@@ -72,6 +72,19 @@ class ShortcutInfrastructureTest {
     }
 
     @Test
+    fun customPhysicalAndVirtualKeyboardLayoutsRoundTripJson() {
+        val profile = KeyboardLayoutProfile(
+            id = "custom-de",
+            name = "Custom Layout",
+            physicalMappings = mapOf(PhysicalKeyCode(0x07, 0x04) to ShortcutKey.Q),
+            virtualMappings = mapOf('ß' to ShortcutKey.S),
+        )
+        val restored = KeyboardLayoutProfileJsonCodec.import(KeyboardLayoutProfileJsonCodec.export(profile))
+        assertEquals(ShortcutKey.Q, restored.physicalLayout().resolve(PhysicalKeyCode(0x07, 0x04)))
+        assertEquals(ShortcutKey.S, restored.virtualMapper().mapTextShortcut('ß')?.key)
+    }
+
+    @Test
     fun profileResolverAppliesParentBindingsBeforeCustomOverrides() {
         val resolved = KeymapProfileResolver.resolve("vscode", KeymapProfiles.builtIns)
         assertTrue(resolved.bindings.any { it.commandId.value == "file.save" })
