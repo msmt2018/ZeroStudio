@@ -12,16 +12,13 @@ import androidx.compose.foundation.focusGroup
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.zerostudio.idea.actions.compose.ActionIconContent
+import com.zerostudio.idea.actions.compose.tree.ActionTreeProjectionEntry
+import com.zerostudio.idea.actions.compose.tree.flattenActionTree
 import com.zerostudio.idea.actions.compose.interaction.ActionHapticEvent
 import com.zerostudio.idea.actions.compose.interaction.LocalActionHapticFeedback
 import com.zerostudio.idea.actions.core.model.ActionSurface
 import com.zerostudio.idea.actions.core.tree.ActionTreeSnapshot
 import com.zerostudio.idea.actions.core.tree.ResolvedActionTreeNode
-
-private data class NavigationBarEntry(
-    val node: ResolvedActionTreeNode.Action,
-    val ancestorsEnabled: Boolean,
-)
 
 /**
  * Material 3 bottom navigation surface backed by an immutable resolved ActionTreeSnapshot.
@@ -47,7 +44,8 @@ fun ActionNavigationBar(
     iconContent: ActionIconContent? = null,
     alwaysShowLabel: Boolean = true,
 ) {
-    val entries = collectNavigationBarEntries(snapshot.nodes)
+    val entries = flattenActionTree(snapshot.nodes, ActionSurface.NAVIGATION)
+        .filterIsInstance<ActionTreeProjectionEntry.Action>()
     val haptics = LocalActionHapticFeedback.current
 
     NavigationBar(modifier = modifier.focusGroup()) {
@@ -95,35 +93,6 @@ fun ActionNavigationBar(
                 label = { Text(definition.title) },
                 alwaysShowLabel = alwaysShowLabel,
             )
-        }
-    }
-}
-
-private fun collectNavigationBarEntries(
-    nodes: List<ResolvedActionTreeNode>,
-    ancestorsEnabled: Boolean = true,
-): List<NavigationBarEntry> = buildList {
-    nodes.forEach { node ->
-        when (node) {
-            is ResolvedActionTreeNode.Action -> {
-                if (
-                    node.state.visible &&
-                    ActionSurface.NAVIGATION in node.definition.surfaces
-                ) {
-                    add(NavigationBarEntry(node, ancestorsEnabled))
-                }
-            }
-
-            is ResolvedActionTreeNode.Group -> {
-                addAll(collectNavigationBarEntries(node.children, ancestorsEnabled && node.enabled))
-            }
-
-            is ResolvedActionTreeNode.Submenu -> {
-                addAll(collectNavigationBarEntries(node.children, ancestorsEnabled && node.enabled))
-            }
-
-            is ResolvedActionTreeNode.Separator,
-            is ResolvedActionTreeNode.Header -> Unit
         }
     }
 }
