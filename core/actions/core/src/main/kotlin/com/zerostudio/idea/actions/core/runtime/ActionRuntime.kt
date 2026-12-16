@@ -90,6 +90,8 @@ class ActionRuntime(
   val actionSnapshots: StateFlow<RegistrySnapshot> = actionRegistry.snapshots
   val actionStateSnapshots: StateFlow<ActionStateSnapshot> = actionStateStore.snapshots
   val taskSnapshots: StateFlow<List<ActionTask>> = taskRegistry.tasks
+  val maxActiveTasks: Int get() = taskRegistry.maxActiveTasks
+  val activeTaskCount: Int get() = taskRegistry.activeCount
   val shortcutSnapshot get() = synchronized(lifecycleLock) {
     ensureOpen()
     shortcutRegistry.snapshot()
