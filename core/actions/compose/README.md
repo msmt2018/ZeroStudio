@@ -353,3 +353,20 @@ During pointer drag, deltas accumulate from the ratio captured at gesture start 
 ### Exact-head compile correction (2026-12-15)
 
 The Actions Core Validation #1280 compile exposed an invalid one-parameter Foundation `selectable` callback in `ActionDialogPicker` and an unsupported Compose `Role.Slider` reference in `ActionSplitPane`. Both are corrected in production source. Split-pane divider remains focusable and adjustable through progress range/state and semantic set-progress actions, without assigning a role not supported by this Compose version. Fresh exact-head CI remains pending; no pass is asserted.
+
+
+## Contextual floating selection actions
+
+- `ActionFloatingToolbar` renders the existing `SELECTION_TOOLBAR` Action surface in a Material 3 `HorizontalFloatingToolbar`, anchored to a host-provided selection rectangle.
+- Recommendations are accepted only when their Context ID/revision matches the displayed ActionTree snapshot. Recommended actions are promoted deterministically; the host controls the visible-action limit and overflow expansion.
+- Remaining actions are placed in a controlled overflow menu and dispatch the original resolved Action nodes through the existing host callback.
+- `rememberActionRecommendations` adapts Core recommenders to Compose state and cancels superseded context/tree calculations. AI-backed recommenders are host/provider integrations; Core does not embed credentials or transmit selected source text.
+- The floating positioner requires anchor and viewport rectangles in the same root-local pixel coordinate space. The editor layout engine supplies geometry; the toolbar never guesses coordinates from byte offsets.
+
+## Debug-only Action Inspector
+
+- `ActionInspectorOverlay` is defined under `src/debug/kotlin` and is compiled into the debug variant only.
+- It observes an immutable ActionContext, an optionally diagnostic ActionTreeSnapshot, dispatcher lifecycle events and task StateFlows. Tabs expose Context, Action Tree, Tasks and Events.
+- To show hidden-node reasons, mount `ComposeActionHost(captureDiagnostics = true)` in the debug editor host and pass its resolved snapshot to the overlay.
+- The overlay is read-only. It does not own ActionRuntime/ActionTaskOwner and does not invoke or cancel tasks.
+- See `core/actions/CONTEXTUAL_ACTIONS_INSPECTOR_AND_FLOATING_TOOLBAR.md` for the source map and integration contract.
