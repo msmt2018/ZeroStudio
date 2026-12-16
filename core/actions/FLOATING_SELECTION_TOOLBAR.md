@@ -4,14 +4,9 @@
 
 The Floating Selection Toolbar is the editor's selection-scoped Action presentation. It is not a second action system and it does not own command execution.
 
-It reuses:
+It reuses the existing Actions Core, Compose Renderer, EditorActionRuntime, EditorActionSessionHandle and EditorActionSurfaceHost. The canonical tree remains `EditorActionTrees.selectionToolbar`.
 
-- `:core:actions:core` Action definitions, providers, immutable Action trees, resolved snapshots and dispatcher.
-- `:core:actions:compose` Compose Action Host, ActionSelectionToolbar, icon resolver contract and Material 3 renderer.
-- `:editor-core:editor-runtime` EditorActionRuntime, EditorActionSessionHandle and versioned ActionContext.
-- `:editor-core:editor-core` EditorActionSurfaceHost and the editor-facing floating toolbar binding.
-
-The existing `EditorActionTrees.selectionToolbar` remains the canonical tree. Its current built-in actions are Copy, Cut and Paste. Comment, Format, Rename and Extract Variable must not be displayed until their real providers, gateways, capabilities and tests exist.
+The current built-in selection actions are Copy, Cut and Paste. Comment, Format, Rename and Extract Variable must not be displayed until their real providers, gateways, capabilities and tests exist.
 
 ## 2. Ownership
 
@@ -27,40 +22,23 @@ The existing `EditorActionTrees.selectionToolbar` remains the canonical tree. It
 | Task lifecycle and terminal feedback | Existing ActionTaskOwner / Action Runtime |
 | Scroll, selection and layout subscriptions | Editor renderer / editor host |
 
-The toolbar must never call an ActionHandler or gateway directly. It dispatches the resolved Action through `ComposeActionHostScope.invoke`.
+The toolbar dispatches the resolved Action through `ComposeActionHostScope.invoke`; it never calls an ActionHandler or gateway directly.
 
-## 3. Data contract
+## 3. Data and freshness contract
 
-The editor renderer publishes `EditorSelectionAnchorSnapshot` through a host-owned `StateFlow`.
+The renderer publishes `EditorSelectionAnchorSnapshot` through the session-owned `EditorSelectionAnchorState`.
 
-The snapshot binds geometry to:
+The snapshot binds geometry to editor session ID, ActionContext ID/revision, a monotonic geometry revision, document ID/version, directional primary-selection UTF-8 byte endpoints and visible root-local pixel bounds. The geometry revision orders scroll/layout updates within one unchanged ActionContext, so a delayed older layout callback cannot overwrite a newer position. It contains no selected text, document snapshot, EditorSession, View, Activity or LayoutCoordinates.
 
-- stable editor session ID;
-- ActionContext ID and revision;
-- document ID and document version;
-- directional primary-selection anchor and active UTF-8 byte offsets;
-- visible selection bounds in root-local pixels.
-
-The toolbar accepts the anchor only when all identities, revisions, document versions and directional endpoints exactly match the current ActionContext. A collapsed selection is never shown. This closes the race where an old layout callback arrives after a newer selection or document update.
-
-The snapshot contains no selected text, document snapshot, EditorSession, View, Activity, LayoutCoordinates or other UI object.
+The host accepts an anchor only when all identities, revisions, document versions and directional endpoints exactly match the current ActionContext. A collapsed selection is hidden. An older context revision cannot replace a newer anchor for the same editor session; within one context revision, an older geometry revision is also rejected. The publisher retains the last accepted freshness fence even when a collapsed selection clears the visible anchor, preventing a delayed old layout callback from resurrecting it.
 
 ## 4. Coordinate contract
 
-`boundsInRoot` and `viewportBounds` are both expressed in the same root-local pixel coordinate space.
+`boundsInRoot` and `viewportBounds` use the same root-local pixel coordinate space.
 
-The active `:editor-core:editor-presentation` module now provides `EditorSelectionAnchorGeometryMapper`. It reuses `EditorLayoutGeometryMapper` and exact grapheme-safe caret stops to union the measured selection fragments, then translates that union by the viewport's root-local origin. It rejects a layout/document version mismatch and returns null for collapsed or unmeasurable ranges.
+`EditorSelectionAnchorGeometryMapper` reuses `EditorLayoutGeometryMapper` and exact grapheme-safe caret stops to union the measured selection fragments, then translates that union by the viewport's root-local origin. It rejects both document-ID and document-version mismatches and returns null for collapsed or unmeasurable ranges.
 
-The renderer must:
-
-1. derive visual selection bounds from its authoritative text layout, not estimate them from character count;
-2. include visual wrapping and multi-line selection fragments;
-3. convert local text-layout coordinates into the floating-toolbar root coordinate system exactly once;
-4. account for editor content padding and text gutters;
-5. publish updated bounds after selection-handle movement, text edits, font/line-height changes, horizontal or vertical scrolling, viewport resize, folding and zoom;
-6. publish null when the primary selection is collapsed, removed or has no visible intersection with the viewport.
-
-For multi-line selections, the anchor rectangle is the union of the visible selection fragments. The toolbar positioner intersects that rectangle with the viewport before placement. The anchor must not be reported in screen coordinates while the viewport is reported in local coordinates.
+The renderer must derive geometry from its authoritative text layout, include wrapped/multi-line fragments, convert local coordinates exactly once, account for gutters/content padding, and publish updates after selection-handle movement, text edits, font/line-height changes, scrolling, viewport resize, folding and zoom. It must publish null when the selection is collapsed or has no visible intersection.
 
 ## 5. Placement algorithm
 
@@ -68,43 +46,55 @@ For multi-line selections, the anchor rectangle is the union of the visible sele
 
 1. Reject invalid/empty geometry, an unmeasured toolbar or a selection fully outside the viewport.
 2. Intersect the selection bounds with the viewport.
-3. Horizontally center the toolbar over the visible selection and clamp it to the viewport's edge inset.
+3. Horizontally center the toolbar over the visible selection and clamp it to the viewport edge inset.
 4. Prefer the area above the selection.
-5. If the upper area cannot fit the toolbar, place it below when possible.
-6. If neither side fits, choose the side with more available space and clamp the toolbar into the viewport.
-7. Return an absolute root-local pixel offset and the chosen side (ABOVE, BELOW or CLAMPED).
+5. Fall below when the upper side is insufficient and the lower side fits.
+6. If neither side fits, choose the side with more available space and clamp into the viewport.
+7. Return an absolute root-local pixel offset and ABOVE, BELOW or CLAMPED placement.
 
-The default gap and edge inset are 8 dp converted to pixels at the active density. The caller may tune these values without changing the algorithm.
-
-The template uses `SubcomposeLayout` to measure the toolbar and place it in the same layout pass. This avoids an initial frame at the origin while waiting for an `onSizeChanged` callback.
+The default gap and edge inset are 8 dp converted at the active density. `SubcomposeLayout` measures the toolbar and editor content in one pass, avoiding an initial frame at the origin. The overlay is clipped to the editor viewport.
 
 ## 6. Presentation
 
-The `ActionFloatingToolbar` renderer uses Material 3 Expressive `HorizontalFloatingToolbar` rather than a hand-built generic popup. It promotes matching contextual recommendations and folds remaining selection actions into a controlled overflow menu.
+The renderer uses Material 3 Expressive `HorizontalFloatingToolbar`:
 
-- Compact icon-only Action buttons.
-- 48 dp minimum touch targets through the existing ActionIconButton.
-- Accessible action labels from ActionDefinition.
-- Host-resolved icons through `ActionIconContent`.
-- Existing ActionState controls visibility, enabled state and busy/progress feedback.
-- The toolbar is drawn above editor content and remains clipped to the editor host's viewport.
-- The host provides the root-local viewport after applying editor/system insets.
-- Light/dark/dynamic Material 3 color behavior comes from the current Material theme.
+- up to four compact inline icon actions, with remaining actions in a Material 3 overflow menu;
+- existing 48 dp minimum touch targets;
+- accessible labels from ActionDefinition;
+- host-resolved icons through `ActionIconContent`;
+- ActionState-controlled visibility, enabled and busy/progress behavior;
+- Material 3 theme colors and surface elevation.
 
-No extra action execution state, selection text cache, editor focus owner or task owner is created.
+No new Action execution state, selection text cache, editor focus owner or task owner is created.
 
-## 7. Lifecycle and stale-state behavior
+## 7. Lifecycle
 
 | Condition | Behavior |
 |---|---|
 | No selection / collapsed primary selection | Hidden |
-| Anchor does not match context ID/revision | Hidden |
-| Document ID/version mismatch | Hidden |
-| Directional byte endpoints mismatch | Hidden |
+| Anchor/context/document/endpoint mismatch | Hidden |
 | Editor Action Host Loading / Failed / Detached | Hidden; editor content remains composed |
 | Selection partially outside viewport | Position against visible intersection |
 | Selection completely outside viewport | Hidden |
 | Scroll or layout change | Renderer publishes new geometry; position recalculates |
+| Action disabled or busy | Existing ActionState controls the icon button |
+| Action dispatch rejected | Host receives ActionDispatchResult; no local success is fabricated |
+| Async action | Existing ActionTaskOwner retains task ownership |
+
+The geometry stream should be updated atomically with the editor's authoritative selection/context publication where possible. Each renderer layout/scroll publication must advance its geometry revision. If the streams publish at different times, the toolbar remains hidden until revisions and endpoints agree.
+
+## 8. Implementation files
+
+- Compose: `FloatingSelectionToolbarPositioner.kt`, `FloatingSelectionToolbarTemplate.kt`, `ActionSelectionToolbar.kt`, `ActionToolbar.kt`.
+- Editor binding: `EditorFloatingSelectionToolbar.kt`, `EditorSelectionAnchorState`, `EditorActionSurfaceHost.kt`.
+- Geometry: `EditorSelectionAnchorGeometryMapper.kt` in Editor Presentation.
+- Tests: `FloatingSelectionToolbarTemplateTest.kt`, `ActionTemplateCatalogTest.kt`, `EditorSelectionAnchorSnapshotTest.kt`, `EditorSelectionAnchorGeometryMapperTest.kt`.
+
+## 9. Remaining live-editor integration gate
+
+The native Compose editor input/layout/rendering host is still transitional/incomplete. The toolbar binding consumes renderer-published geometry; it does not invent coordinates from byte offsets or use the deprecated `editor/impl` runtime.
+
+To complete end-to-end editor wiring, the real editor owner must call the geometry mapper with its current `EditorLayoutSnapshot`, primary selection `TextRange`, matching `DocumentVersion` and viewport root origin, then publish the result through `EditorSelectionAnchorState` on selection, scroll and layout changes. Until that producer is mounted by the real editor owner, the toolbar renderer, geometry mapper and Action Host binding are implemented, but automatic display in the live editor is not accepted.
 | Action becomes disabled or busy | Existing ActionState controls the icon button |
 | Action dispatch rejected | Host receives ActionDispatchResult; no local success is fabricated |
 | Action executes asynchronously | Existing ActionTaskOwner and Action Runtime retain task ownership |
@@ -145,16 +135,15 @@ The current editor architecture still records the native Compose input/layout/re
 
 - [ ] Exact session/context/document/selection fencing.
 - [ ] Above/below/clamped placement and fully offscreen rejection.
-- [ ] Root-local coordinate conversion verified on phone, tablet, split-screen and landscape.
-- [ ] Multi-line and soft-wrapped selection bounds supplied by the actual text layout.
+- [ ] Root-local coordinate conversion on phone, tablet, split-screen and landscape.
+- [ ] Multi-line and soft-wrapped selection bounds from the actual text layout.
 - [ ] Position refresh on drag handles, vertical/horizontal scroll, font metrics and viewport resize.
-- [ ] Toolbar never covers the selection when a valid side is available.
-- [ ] Copy/Cut/Paste visibility and enabled state come from real providers.
-- [ ] Action dispatch remains through ComposeActionHost and ActionDispatcher.
+- [ ] Toolbar does not cover the selection when a valid side is available.
+- [ ] Copy/Cut/Paste state comes from real providers.
+- [ ] Dispatch remains through ComposeActionHost and ActionDispatcher.
 - [ ] Host-resolved icon rendering and TalkBack labels.
 - [ ] Light/dark/dynamic color and font scaling.
-- [ ] Compose renderer unit/instrumentation source compilation.
-- [ ] Editor Runtime and Editor Core exact-head validation.
+- [ ] Compose renderer and Editor Core exact-head validation.
 - [ ] Device-level interaction and accessibility verification.
 
-Source presence, template catalog registration and compilation are separate from device acceptance. No phase is considered complete until its exact-head CI and runtime gates pass.
+Source presence, template catalog registration and compilation are separate from device acceptance. No phase is complete until its exact-head CI and runtime gates pass.

@@ -171,7 +171,6 @@ class ActionTemplateCatalog private constructor(definitions: Collection<ActionTe
             ),
             "menu.selection.floating" to listOf(
                 "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionSelectionToolbar.kt",
-                "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionFloatingToolbar.kt",
                 "src/main/kotlin/com/zerostudio/idea/actions/compose/templates/menu/FloatingSelectionToolbarPositioner.kt",
                 "src/main/kotlin/com/zerostudio/idea/actions/compose/templates/menu/FloatingSelectionToolbarTemplate.kt",
             ),

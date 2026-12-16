@@ -2,7 +2,6 @@ package com.zerostudio.idea.actions.compose.templates.menu
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.HorizontalFloatingToolbar
@@ -10,16 +9,22 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.SubcomposeLayout
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import com.zerostudio.idea.actions.compose.ActionIconContent
 import com.zerostudio.idea.actions.compose.components.ActionSelectionToolbar
 import com.zerostudio.idea.actions.core.model.ActionSurface
 import com.zerostudio.idea.actions.core.tree.ActionTreeSnapshot
 import com.zerostudio.idea.actions.core.tree.ResolvedActionTreeNode
+import kotlin.math.roundToInt
+
+private enum class FloatingToolbarSlot {
+    CONTENT,
+    TOOLBAR,
+}
 
 private enum class FloatingToolbarSlot {
     CONTENT,
@@ -31,13 +36,11 @@ private enum class FloatingToolbarSlot {
  *
  * The host supplies a root-local selection rectangle and, when the editor is inset within a larger
  * layout, the root-local viewport rectangle. This template measures the toolbar and performs
- * collision-aware placement itself. It does not inspect pointer coordinates, infer selection
- * geometry from text offsets, mutate selection state, own editor focus, or dispatch actions outside
- * the supplied callback.
+ * collision-aware placement itself. It does not infer selection geometry from text offsets,
+ * inspect pointer coordinates, mutate selection state, own editor focus or dispatch handlers.
  *
- * The content and toolbar are measured in one SubcomposeLayout pass, so the first visible frame is
- * placed correctly without a one-frame jump from an unmeasured toolbar. Selection geometry and
- * viewport bounds must use the same local pixel coordinate system.
+ * SubcomposeLayout measures the toolbar and editor content in one pass, avoiding an initial frame
+ * at the origin while waiting for a later size callback.
  */
 @Composable
 fun FloatingSelectionToolbarTemplate(
@@ -60,7 +63,7 @@ fun FloatingSelectionToolbarTemplate(
     val gapPx = with(density) { gap.toPx() }
     val edgeInsetPx = with(density) { edgeInset.toPx() }
 
-    SubcomposeLayout(modifier = modifier.clipToBounds()) { constraints ->
+    SubcomposeLayout(modifier = modifier) { constraints ->
         val width = constraints.maxWidth.takeUnless { it == Constraints.Infinity }
             ?: constraints.minWidth
         val height = constraints.maxHeight.takeUnless { it == Constraints.Infinity }
@@ -69,33 +72,45 @@ fun FloatingSelectionToolbarTemplate(
             "FloatingSelectionToolbarTemplate requires a bounded, non-zero editor viewport"
         }
 
+        val effectiveViewport = viewportBounds ?: Rect(0f, 0f, width.toFloat(), height.toFloat())
+        require(
+            effectiveViewport.left.isFinite() && effectiveViewport.top.isFinite() &&
+                effectiveViewport.right.isFinite() && effectiveViewport.bottom.isFinite() &&
+                effectiveViewport.width > 0f && effectiveViewport.height > 0f &&
+                effectiveViewport.left >= 0f && effectiveViewport.top >= 0f &&
+                effectiveViewport.right <= width.toFloat() &&
+                effectiveViewport.bottom <= height.toFloat()
+        ) { "viewportBounds must be a finite, non-empty rectangle inside the toolbar host" }
+        val availableWidth = (effectiveViewport.width - edgeInsetPx * 2f).coerceAtLeast(1f)
+        val availableHeight = (effectiveViewport.height - edgeInsetPx * 2f).coerceAtLeast(1f)
+        val toolbarMaxWidth = availableWidth.roundToInt().coerceIn(1, width)
+        val toolbarMaxHeight = availableHeight.roundToInt().coerceIn(1, height)
+
         val rootConstraints = Constraints.fixed(width, height)
         val contentPlaceables = subcompose(FloatingToolbarSlot.CONTENT) {
             Box(Modifier.fillMaxSize(), content = content)
         }.map { it.measure(rootConstraints) }
 
-        val toolbarPlaceable = if (visible && anchorBounds != null && snapshot.hasVisibleSelectionAction()) {
+        val toolbarPlaceable = if (
+            visible && anchorBounds != null && snapshot.hasVisibleSelectionAction()
+        ) {
             subcompose(FloatingToolbarSlot.TOOLBAR) {
                 HorizontalFloatingToolbar(
                     expanded = true,
-                    modifier = Modifier.widthIn(max = with(density) { width.toDp() }),
+                    modifier = Modifier.widthIn(max = with(density) { toolbarMaxWidth.toDp() }),
                 ) {
-                    if (toolbarContent != null) {
-                        toolbarContent()
-                    } else {
-                        ActionSelectionToolbar(
-                            snapshot = snapshot,
-                            onAction = onAction,
-                            iconContent = iconContent,
-                        )
-                    }
+                    ActionSelectionToolbar(
+                        snapshot = snapshot,
+                        onAction = onAction,
+                        iconContent = iconContent,
+                    )
                 }
             }.single().measure(
                 Constraints(
                     minWidth = 0,
-                    maxWidth = width,
+                    maxWidth = toolbarMaxWidth,
                     minHeight = 0,
-                    maxHeight = height,
+                    maxHeight = toolbarMaxHeight,
                 ),
             )
         } else {
@@ -106,7 +121,7 @@ fun FloatingSelectionToolbarTemplate(
             FloatingSelectionToolbarPositioner.calculate(
                 anchorBounds = anchorBounds,
                 toolbarSize = IntSize(toolbarPlaceable.width, toolbarPlaceable.height),
-                viewportBounds = viewportBounds ?: Rect(0f, 0f, width.toFloat(), height.toFloat()),
+                viewportBounds = effectiveViewport,
                 gapPx = gapPx,
                 edgeInsetPx = edgeInsetPx,
             )

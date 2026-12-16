@@ -6,6 +6,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.material3.Text
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -80,7 +81,6 @@ class FloatingSelectionToolbarTemplateTest {
     }
 
 
-
     @Test
     fun visibleSelectionWithoutResolvableActionsDoesNotRenderAnEmptyPill() {
         val hiddenCopy = actionNode(
@@ -106,6 +106,38 @@ class FloatingSelectionToolbarTemplateTest {
         composeRule.onAllNodesWithContentDescription("Copy").assertCountEquals(0)
     }
 
+
+    @Test
+    fun actionsBeyondInlineLimitAreAvailableFromMoreMenu() {
+        val actions = (1..5).map { index ->
+            actionNode(
+                "action-$index",
+                "Action $index",
+                setOf(ActionSurface.SELECTION_TOOLBAR),
+            )
+        }
+        var dispatched: String? = null
+
+        composeRule.setContent {
+            MaterialTheme {
+                FloatingSelectionToolbarTemplate(
+                    snapshot = snapshot(*actions.toTypedArray()),
+                    visible = true,
+                    anchorBounds = Rect(100f, 100f, 200f, 120f),
+                    onAction = { dispatched = it.definition.id.value },
+                ) {
+                    Text("Editor content")
+                }
+            }
+        }
+
+        composeRule.onNodeWithContentDescription("More selection actions")
+            .assertIsDisplayed()
+            .performClick()
+        composeRule.onNodeWithText("Action 5").assertIsDisplayed().performClick()
+        composeRule.runOnIdle { assertEquals("selection.action-5", dispatched) }
+    }
+
     @Test
     fun positionerPrefersAboveSelectionWhenSpaceIsAvailable() {
         val placement = FloatingSelectionToolbarPositioner.calculate(
@@ -115,7 +147,6 @@ class FloatingSelectionToolbarTemplateTest {
             gapPx = 8f,
             edgeInsetPx = 8f,
         )
-
         assertEquals(IntOffset(110, 52), placement?.offset)
         assertEquals(SelectionToolbarSide.ABOVE, placement?.side)
     }
@@ -129,7 +160,6 @@ class FloatingSelectionToolbarTemplateTest {
             gapPx = 8f,
             edgeInsetPx = 8f,
         )
-
         assertEquals(IntOffset(110, 48), placement?.offset)
         assertEquals(SelectionToolbarSide.BELOW, placement?.side)
     }
@@ -143,7 +173,6 @@ class FloatingSelectionToolbarTemplateTest {
             gapPx = 8f,
             edgeInsetPx = 8f,
         )
-
         assertEquals(IntOffset(8, 8), placement?.offset)
         assertEquals(SelectionToolbarSide.CLAMPED, placement?.side)
     }
@@ -157,7 +186,6 @@ class FloatingSelectionToolbarTemplateTest {
             gapPx = 8f,
             edgeInsetPx = 8f,
         )
-
         assertNull(placement)
     }
 
@@ -170,7 +198,6 @@ class FloatingSelectionToolbarTemplateTest {
             gapPx = 8f,
             edgeInsetPx = 8f,
         )
-
         assertEquals(IntOffset(292, 78), placement?.offset)
         assertEquals(SelectionToolbarSide.BELOW, placement?.side)
     }

@@ -3,21 +3,23 @@ package com.zerostudio.idea.editor.presentation.rendering
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import com.zerostudio.idea.editor.api.layout.EditorLayoutSnapshot
+import com.zerostudio.idea.editor.api.model.DocumentId
 import com.zerostudio.idea.editor.api.model.DocumentVersion
 import com.zerostudio.idea.editor.api.model.TextRange
 
 /**
- * Produces a root-local bounding rectangle for a primary text selection from the exact measured
- * visual-row caret geometry. It never estimates glyph widths or reads document text.
+ * Produces a root-local bounding rectangle for a primary selection from exact measured visual-row
+ * caret geometry. It never estimates glyph widths or reads document text.
  *
- * The layout snapshot and requested document version must match. [viewportOriginInRoot] converts
- * the layout viewport's local pixel coordinates into the floating-toolbar root's local pixels.
+ * [viewportOriginInRoot] converts the layout viewport's local pixel coordinates into the floating
+ * toolbar root's local pixel coordinates.
  */
 class EditorSelectionAnchorGeometryMapper(
   private val geometryMapper: EditorLayoutGeometryMapper = EditorLayoutGeometryMapper(),
 ) {
   fun mapPrimarySelectionBounds(
     layout: EditorLayoutSnapshot,
+    documentId: DocumentId,
     documentVersion: DocumentVersion,
     selection: TextRange,
     viewportOriginInRoot: Offset,
@@ -25,6 +27,9 @@ class EditorSelectionAnchorGeometryMapper(
     viewportWidthPx: Float,
     viewportHeightPx: Float,
   ): Rect? {
+    require(documentId == layout.documentId) {
+      "Selection geometry must use the exact document identity that produced the layout"
+    }
     require(documentVersion == layout.documentVersion) {
       "Selection geometry must use the exact document version that produced the layout"
     }

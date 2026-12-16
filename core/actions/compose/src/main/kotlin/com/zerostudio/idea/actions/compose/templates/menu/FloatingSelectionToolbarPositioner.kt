@@ -5,12 +5,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import kotlin.math.roundToInt
 
-/**
- * Vertical side selected for a floating selection toolbar.
- *
- * [CLAMPED] means neither preferred side could contain the toolbar, so the positioner chose the
- * side with more available space and clamped the result to the viewport.
- */
+/** Vertical side selected for a floating selection toolbar. */
 enum class SelectionToolbarSide {
     ABOVE,
     BELOW,
@@ -26,12 +21,10 @@ data class SelectionToolbarPlacement(
 /**
  * Collision-aware placement for an editor selection toolbar.
  *
- * The selection and viewport rectangles must be expressed in the same root-local pixel coordinate
- * system. The toolbar is horizontally centered on the visible portion of the selection, prefers
- * the space above it, falls below when the upper side is insufficient, and otherwise uses the side
- * with more room before clamping to the viewport.
- *
- * A null result means the anchor is not visible or the toolbar has not been measured yet.
+ * Selection and viewport rectangles must use the same root-local pixel coordinate system. The
+ * toolbar is centered over the visible selection, prefers the space above it, falls below when
+ * the upper side is insufficient, and otherwise uses the side with more room before clamping.
+ * A null result means the anchor is not visible or the toolbar has not been measured.
  */
 object FloatingSelectionToolbarPositioner {
     fun calculate(
@@ -49,9 +42,7 @@ object FloatingSelectionToolbarPositioner {
             !viewportBounds.isFiniteAndNonEmpty() ||
             toolbarSize.width <= 0 ||
             toolbarSize.height <= 0
-        ) {
-            return null
-        }
+        ) return null
 
         val visibleAnchor = anchorBounds.intersect(viewportBounds)
         if (!visibleAnchor.isFiniteAndNonEmpty()) return null
@@ -59,13 +50,8 @@ object FloatingSelectionToolbarPositioner {
         val minX = viewportBounds.left + edgeInsetPx
         val maxX = viewportBounds.right - edgeInsetPx - toolbarSize.width
         val centeredX = visibleAnchor.center.x - toolbarSize.width / 2f
-        val x = if (maxX >= minX) {
-            centeredX.coerceIn(minX, maxX)
-        } else {
-            // An oversized toolbar is pinned to the leading safe edge; the host should normally
-            // constrain its width before measurement, but placement must remain deterministic.
-            minX
-        }
+        val x = if (maxX >= minX) centeredX.coerceIn(minX, maxX)
+        else viewportBounds.left + (viewportBounds.width - toolbarSize.width) / 2f
 
         val minY = viewportBounds.top + edgeInsetPx
         val maxY = viewportBounds.bottom - edgeInsetPx - toolbarSize.height
