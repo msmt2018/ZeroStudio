@@ -129,5 +129,5 @@ interface PhysicalKeyboardLayout {
 interface VirtualKeyboardMapper {
     fun mapKey(key: ShortcutKey, modifiers: Set<ShortcutModifier> = emptySet()): ShortcutStroke =
         ShortcutStroke(key, modifiers)
-    fun mapTextShortcut(character: Char): ShortcutStroke?
+    fun mapTextShortcut(character: Char, modifiers: Set<ShortcutModifier> = emptySet()): ShortcutStroke?
 }
