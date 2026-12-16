@@ -101,7 +101,7 @@ Core defines:
 The recommender does not execute actions. It only returns ranking metadata. The existing
 ActionDispatcher remains the sole execution authority.
 
-AI-backed recommenders are supplied by the host or a connected provider. Core deliberately does
+A deterministic `SemanticActionRecommender` supplies a local baseline for quick-fix/AI-fix, AST refactoring, Git hunk and selection actions using stable Action IDs/keywords. AI-backed recommenders are supplied by the host or a connected provider. Core deliberately does
 not embed model credentials, network clients or provider-specific AI SDKs. Hosts must apply consent,
 privacy, source-code minimization and provider policy before sending context to an AI service.
 The standard API passes semantic metadata and action definitions, not selected source text.
