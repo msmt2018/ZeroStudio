@@ -191,7 +191,7 @@ class SemanticActionRecommender(
         diagnostic != null && (tokens.contains("quick-fix") || tokens.contains("quickfix")) ->
           Triple(0.99, "diagnostic.quick-fix", "A compiler or language diagnostic is active")
         diagnostic != null && (tokens.contains("ai-fix") || tokens.contains("fix-diagnostic")) ->
-          Triple(0.97, "diagnostic.ai-fix", "An AI diagnostic repair action is available")
+          Triple(0.995, "diagnostic.ai-fix", "An AI diagnostic repair action is available")
         diagnostic != null && tokens.contains("explain-error") ->
           Triple(0.82, "diagnostic.explain", "Explain the active diagnostic")
         ast != null && tokens.contains("rename") ->
