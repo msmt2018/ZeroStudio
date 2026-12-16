@@ -248,8 +248,16 @@ private fun EventsContent(events: List<ActionExecutionEvent>) {
                     event.actionId.value + " · task " + event.taskId.value + " · " + event.occurredAt,
                     style = MaterialTheme.typography.bodySmall,
                 )
-                if (event is ActionExecutionEvent.Rejected) {
-                    Text(event.reason, color = MaterialTheme.colorScheme.error)
+                when (event) {
+                    is ActionExecutionEvent.Rejected ->
+                        Text(event.reason, color = MaterialTheme.colorScheme.error)
+                    is ActionExecutionEvent.Joined ->
+                        Text("Joined existing task " + event.existingTaskId.value)
+                    is ActionExecutionEvent.Dropped ->
+                        Text("Dropped by concurrency policy; existing task " + event.existingTaskId.value)
+                    is ActionExecutionEvent.Replaced ->
+                        Text("Replaced tasks: " + event.replacedTaskIds.joinToString { it.value })
+                    else -> Unit
                 }
                 HorizontalDivider()
             }
