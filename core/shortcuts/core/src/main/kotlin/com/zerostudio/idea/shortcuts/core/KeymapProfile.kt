@@ -67,11 +67,12 @@ object KeymapProfiles {
     val VIM = KeymapProfile(
         id = "vim", name = "Vim", preset = KeymapPreset.VIM, parentProfileId = "default",
         bindings = listOf(
-            binding("editor.save", key(ShortcutKey.W, ctrl)),
-            binding("editor.command-line", key(ShortcutKey.SEMICOLON)),
+            KeymapBinding(ShortcutCommandId("file.save"), emptyList()),
+            binding("editor.save", key(ShortcutKey.SEMICOLON, shift), key(ShortcutKey.W), key(ShortcutKey.ENTER)),
+            binding("editor.command-line", key(ShortcutKey.SEMICOLON, shift)),
             binding("editor.search", key(ShortcutKey.SLASH)),
-            binding("editor.next-buffer", key(ShortcutKey.N, ctrl)),
-            binding("editor.previous-buffer", key(ShortcutKey.P, ctrl)),
+            binding("editor.next-buffer", key(ShortcutKey.RIGHT_BRACKET), key(ShortcutKey.B)),
+            binding("editor.previous-buffer", key(ShortcutKey.LEFT_BRACKET), key(ShortcutKey.B)),
         ),
     )
     val builtIns: List<KeymapProfile> = listOf(DEFAULT, VSCODE, VIM)
