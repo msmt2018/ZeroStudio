@@ -79,6 +79,14 @@ class ShortcutInfrastructureTest {
     }
 
     @Test
+    fun virtualTextMappingPreservesSourceAndModifiers() {
+        val event = StandardVirtualKeyboardMapper.mapTextInput('S', setOf(ShortcutModifier.CTRL))
+        assertEquals(ShortcutInputSource.VIRTUAL, event?.source)
+        assertEquals(ShortcutKey.S, event?.stroke?.key)
+        assertEquals(setOf(ShortcutModifier.CTRL), event?.stroke?.modifiers)
+    }
+
+    @Test
     fun customPhysicalAndVirtualKeyboardLayoutsRoundTripJson() {
         val profile = KeyboardLayoutProfile(
             id = "custom-de",
