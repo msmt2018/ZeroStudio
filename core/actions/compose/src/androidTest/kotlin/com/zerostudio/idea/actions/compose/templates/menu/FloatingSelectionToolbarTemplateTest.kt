@@ -6,6 +6,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.material3.Text
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -51,7 +52,7 @@ class FloatingSelectionToolbarTemplateTest {
         }
 
         composeRule.onNodeWithText("Editor content").assertIsDisplayed()
-        composeRule.onNodeWithText("Copy").assertIsDisplayed().performClick()
+        composeRule.onNodeWithContentDescription("Copy").assertIsDisplayed().performClick()
         composeRule.onAllNodesWithText("Build").assertCountEquals(0)
         composeRule.runOnIdle { assertEquals("selection.copy", dispatched) }
     }
@@ -74,7 +75,7 @@ class FloatingSelectionToolbarTemplateTest {
         }
 
         composeRule.onNodeWithText("Editor content").assertIsDisplayed()
-        composeRule.onAllNodesWithText("Copy").assertCountEquals(0)
+        composeRule.onAllNodesWithContentDescription("Copy").assertCountEquals(0)
     }
 
 
