@@ -11,8 +11,10 @@ import kotlinx.serialization.json.Json
 
 interface KeyboardLayoutProfileStore {
     val layouts: Flow<List<KeyboardLayoutProfile>>
+    val activeLayoutId: Flow<String?>
     suspend fun upsert(profile: KeyboardLayoutProfile)
     suspend fun delete(layoutId: String)
+    suspend fun setActive(layoutId: String)
 }
 
 @Serializable
@@ -63,11 +65,18 @@ class InMemoryKeyboardLayoutProfileStore(
     initial: Collection<KeyboardLayoutProfile> = emptyList(),
 ) : KeyboardLayoutProfileStore {
     private val state = MutableStateFlow(initial.associateBy { it.id })
+    private val active = MutableStateFlow(initial.firstOrNull()?.id)
+    override val activeLayoutId: Flow<String?> = active.asStateFlow()
     override val layouts: Flow<List<KeyboardLayoutProfile>> = state.asStateFlow().map { it.values.sortedBy { layout -> layout.name.lowercase() } }
     override suspend fun upsert(profile: KeyboardLayoutProfile) {
         state.value = state.value + (profile.id to profile)
     }
     override suspend fun delete(layoutId: String) {
         state.value = state.value - layoutId
+        if (active.value == layoutId) active.value = null
+    }
+    override suspend fun setActive(layoutId: String) {
+        require(state.value.containsKey(layoutId)) { "Unknown keyboard layout: $layoutId" }
+        active.value = layoutId
     }
 }
