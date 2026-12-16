@@ -65,15 +65,17 @@ fun ActionSelectionToolbar(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
+        val hasOverflow = overflowSnapshot.nodes.isNotEmpty()
         ActionToolbar(
             snapshot = inlineSnapshot,
             onAction = onAction,
+            modifier = if (hasOverflow) Modifier.weight(1f) else Modifier,
             iconContent = iconContent,
             surface = ActionSurface.SELECTION_TOOLBAR,
             iconOnly = true,
         )
 
-        if (overflowSnapshot.nodes.isNotEmpty()) {
+        if (hasOverflow) {
             Box {
                 IconButton(
                     onClick = { overflowExpanded = true },
