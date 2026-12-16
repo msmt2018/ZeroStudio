@@ -43,16 +43,21 @@ fun ActionNavigationRail(
         header = header,
     ) {
         actions.forEach { entry ->
-            val definition = entry.node.definition
+            val node = entry.node
+            val definition = node.definition
+            val state = if (entry.ancestorsEnabled) node.state else node.state.copy(
+                enabled = false,
+                disabledReason = node.state.disabledReason ?: "Parent navigation group is disabled",
+            )
             NavigationRailItem(
-                selected = entry.state.checked,
+                selected = state.checked,
                 onClick = {
-                    if (entry.state.isInteractable && !entry.state.checked) {
+                    if (state.isInteractable && !state.checked) {
                         haptics?.perform(ActionHapticEvent.SELECTION_TICK)
-                        onAction(entry.node)
+                        onAction(node)
                     }
                 },
-                enabled = entry.state.isInteractable,
+                enabled = state.isInteractable,
                 icon = {
                     val icon = definition.icon
                     if (icon != null && iconContent != null) {
