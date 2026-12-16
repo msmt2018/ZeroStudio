@@ -84,7 +84,16 @@ class ActionDispatcher(
     require(timeoutMillis == null || timeoutMillis > 0L) {
       "timeoutMillis must be positive when supplied"
     }
-    val handler = registry.find(request.actionId) ?: throw ActionNotRegisteredException(request.actionId)
+    val handler = registry.find(request.actionId) ?: run {
+      mutableEvents.tryEmit(
+        ActionExecutionEvent.Rejected(
+          request.taskId,
+          request.actionId,
+          "Action is not registered",
+        )
+      )
+      throw ActionNotRegisteredException(request.actionId)
+    }
     val parameterSchema = handler.definition.parameterSchema
     val effectiveRequest = when {
       parameterSchema != null -> request.copy(
