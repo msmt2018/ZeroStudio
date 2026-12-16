@@ -361,3 +361,8 @@ The Actions Core Validation #1280 compile exposed an invalid one-parameter Found
 - `catalog/ActionShowcaseScreen.kt` exposes `ActionShowcaseScreen` as a standalone Compose harness. It provides searchable Material component metadata, category navigation, live previews for Actions/Menus/Navigation/Selection/Inputs/Communication/Containment/Theme/Interaction, and expandable interactive template previews. Embed it from a sample Activity, Preview host or instrumentation test; it is not coupled to the production app navigation graph.
 - `components/ActionAdaptiveNavigationSuite.kt` wraps Material 3 `NavigationSuiteScaffold` and projects the host-published Action navigation snapshot through the shared remembered tree projection. Selection, destinations and back-stack remain host-owned.
 - The module explicitly depends on `androidx.compose.material3:material3-adaptive-navigation-suite:1.4.0` through the Version Catalog. `MaterialComponentCatalog` marks the entry implemented only when that separately versioned dependency is supplied; the UI test source is registered as `TEST_SOURCE_PRESENT`, not `CI_VERIFIED`.
+
+
+### Icon dependency policy
+
+The Compose renderer does not currently reference `androidx.compose.material:material-icons-core` or `material-icons-extended`. Those dependencies are intentionally not added merely to support fallback glyphs. Generic Action renderers accept host-provided `ActionIconContent`; lightweight text/glyph fallbacks remain non-authoritative presentation. Product surfaces should provide vector/image icons through the host when glyph coverage, font fallback or platform consistency matters. Add the icon artifacts only alongside actual `Icons.*` API usage, and prefer `material-icons-core` unless an extended icon is required.
