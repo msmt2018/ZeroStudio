@@ -67,7 +67,7 @@ fun ActionFloatingToolbar(
 
     FloatingSelectionToolbarTemplate(
         snapshot = snapshot,
-        visible = visible,
+        visible = visible && entries.isNotEmpty(),
         anchorBounds = anchorBounds,
         onAction = onAction,
         modifier = modifier,
