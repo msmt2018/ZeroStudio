@@ -24,6 +24,14 @@ object AndroidShortcutKeyMapper {
         KeyEvent.KEYCODE_DEL -> ShortcutKey.BACKSPACE
         KeyEvent.KEYCODE_FORWARD_DEL -> ShortcutKey.DELETE
         KeyEvent.KEYCODE_INSERT -> ShortcutKey.INSERT
+        KeyEvent.KEYCODE_CAPS_LOCK -> ShortcutKey.CAPS_LOCK
+        KeyEvent.KEYCODE_NUM_LOCK -> ShortcutKey.NUM_LOCK
+        KeyEvent.KEYCODE_SCROLL_LOCK -> ShortcutKey.SCROLL_LOCK
+        KeyEvent.KEYCODE_SYSRQ -> ShortcutKey.PRINT_SCREEN
+        KeyEvent.KEYCODE_BREAK -> ShortcutKey.PAUSE
+        KeyEvent.KEYCODE_MENU -> ShortcutKey.MENU
+        KeyEvent.KEYCODE_HELP -> ShortcutKey.HELP
+        KeyEvent.KEYCODE_CLEAR -> ShortcutKey.CLEAR
         KeyEvent.KEYCODE_MOVE_HOME -> ShortcutKey.HOME
         KeyEvent.KEYCODE_MOVE_END -> ShortcutKey.END
         KeyEvent.KEYCODE_PAGE_UP -> ShortcutKey.PAGE_UP
@@ -137,7 +145,11 @@ object UsbHidUsKeyboardLayout : PhysicalKeyboardLayout {
             0x36 -> ShortcutKey.COMMA
             0x37 -> ShortcutKey.PERIOD
             0x38 -> ShortcutKey.SLASH
+            0x39 -> ShortcutKey.CAPS_LOCK
             0x3A -> ShortcutKey.F1
+            0x46 -> ShortcutKey.PRINT_SCREEN
+            0x47 -> ShortcutKey.SCROLL_LOCK
+            0x48 -> ShortcutKey.PAUSE
             in 0x3B..0x45 -> ShortcutKey.valueOf("F${code.usage - 0x39}")
             in 0x68..0x73 -> ShortcutKey.valueOf("F${code.usage - 0x5B}")
             0x49 -> ShortcutKey.INSERT
@@ -150,6 +162,7 @@ object UsbHidUsKeyboardLayout : PhysicalKeyboardLayout {
             0x50 -> ShortcutKey.ARROW_LEFT
             0x51 -> ShortcutKey.ARROW_DOWN
             0x52 -> ShortcutKey.ARROW_UP
+            0x53 -> ShortcutKey.NUM_LOCK
             0x54 -> ShortcutKey.SLASH
             0x55 -> ShortcutKey.ASTERISK
             0x56 -> ShortcutKey.MINUS
@@ -158,6 +171,7 @@ object UsbHidUsKeyboardLayout : PhysicalKeyboardLayout {
             in 0x59..0x61 -> ShortcutKey.valueOf("DIGIT_${code.usage - 0x58}")
             0x62 -> ShortcutKey.DIGIT_0
             0x63 -> ShortcutKey.PERIOD
+            0x65 -> ShortcutKey.CONTEXT_MENU
             0x67 -> ShortcutKey.EQUALS
             else -> null
         }
