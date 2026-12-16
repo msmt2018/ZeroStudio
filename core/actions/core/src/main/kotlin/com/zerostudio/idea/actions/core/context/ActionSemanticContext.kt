@@ -107,8 +107,8 @@ class ActionSemanticContext(slots: Collection<ActionSemanticSlot> = emptyList())
 
   operator fun get(key: ActionSemanticSlotKey): ActionSemanticSlot? = byKey[key]
 
-  inline fun <reified T : ActionSemanticSlot> get(key: ActionSemanticSlotKey): T? =
-    get(key) as? T
+  inline fun <reified T : ActionSemanticSlot> slot(key: ActionSemanticSlotKey): T? =
+    this[key] as? T
 
   override fun equals(other: Any?): Boolean = other is ActionSemanticContext && byKey == other.byKey
   override fun hashCode(): Int = byKey.hashCode()
