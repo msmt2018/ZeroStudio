@@ -110,15 +110,28 @@ fun Downloader(
             } ?: throw RuntimeException("Unsupported CPU")
 
             val urls = abiMap[abi] ?: throw RuntimeException("Unsupported CPU ABI: $abi")
+            val ubuntuAsset = if (workingMode == WorkingMode.UBUNTU || workingMode == WorkingMode.UBUNTU_ROOT) {
+                ubuntuRootfsAsset(Settings.linux_distribution_version, abi)
+                    ?: throw IllegalStateException(
+                        "Ubuntu ${Settings.linux_distribution_version} is not available for Android ABI $abi"
+                    )
+            } else {
+                null
+            }
+
             val rootfsUrls = when (workingMode) {
                 WorkingMode.ARCH,
                 WorkingMode.ARCH_ROOT -> urls.arch ?: throw RuntimeException("Arch Linux is not supported for ABI: $abi")
+                WorkingMode.UBUNTU,
+                WorkingMode.UBUNTU_ROOT -> listOf(ubuntuAsset!!.url)
                 else -> listOf(urls.alpine)
             }
 
             val rootfsFileName = when (workingMode) {
                 WorkingMode.ARCH,
                 WorkingMode.ARCH_ROOT -> "arch.tar.gz"
+                WorkingMode.UBUNTU,
+                WorkingMode.UBUNTU_ROOT -> ubuntuAsset!!.archiveName
                 else -> "alpine.tar.gz"
             }
 
@@ -862,9 +875,49 @@ private data class DownloadProgressSnapshot(
     val isRootfs: Boolean
 )
 
+private data class UbuntuRootfsAsset(
+    val url: String,
+    val archiveName: String,
+)
+
+private fun String.normalizedRootfsVersion(): String =
+    trim().lowercase().replace(Regex("\\s+"), "-")
+
+private fun ubuntuRootfsAsset(version: String, androidAbi: String): UbuntuRootfsAsset? {
+    val ubuntuAbi = when (androidAbi) {
+        "arm64-v8a" -> "arm64"
+        "armeabi-v7a" -> "armhf"
+        "x86" -> "i386"
+        else -> return null
+    }
+    val archive = when (version) {
+        "18.04" -> "ubuntu-base-18.04.5-base-$ubuntuAbi.tar.gz"
+        "20.04" -> "ubuntu-base-20.04.5-base-$ubuntuAbi.tar.gz"
+        "22.04" -> "ubuntu-base-22.04.5-base-$ubuntuAbi.tar.gz"
+        "24.04" -> "ubuntu-base-24.04.4-base-$ubuntuAbi.tar.gz"
+        "25.10" -> "ubuntu-base-25.10-base-$ubuntuAbi.tar.gz"
+        "26.04" -> "ubuntu-base-26.04-base-$ubuntuAbi.tar.gz"
+        "26.10 snapshot-1" -> "ubuntu-base-26.10-snapshot1-base-$ubuntuAbi.tar.gz"
+        "26.10 snapshot-2" -> "ubuntu-base-26.10-snapshot2-base-$ubuntuAbi.tar.gz"
+        else -> return null
+    }
+    if (version != "18.04" && ubuntuAbi == "i386") return null
+    val releasePath = when (version) {
+        "26.10 snapshot-1" -> "26.10/release/snapshot-1"
+        "26.10 snapshot-2" -> "26.10/release/snapshot-2"
+        else -> "$version/release"
+    }
+    return UbuntuRootfsAsset(
+        url = "https://cdimage.ubuntu.com/ubuntu-base/releases/$releasePath/$archive",
+        archiveName = "ubuntu-${version.normalizedRootfsVersion()}-$ubuntuAbi.tar.gz",
+    )
+}
+
 private fun modeLabel(workingMode: Int): String = when (workingMode) {
     WorkingMode.ARCH -> "ARCH"
     WorkingMode.ARCH_ROOT -> "ARCH ROOT"
+    WorkingMode.UBUNTU -> "UBUNTU ${Settings.linux_distribution_version}"
+    WorkingMode.UBUNTU_ROOT -> "UBUNTU ${Settings.linux_distribution_version} ROOT"
     WorkingMode.ALPINE_ROOT -> "ALPINE ROOT"
     else -> "ALPINE"
 }
