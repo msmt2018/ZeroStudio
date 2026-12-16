@@ -61,13 +61,9 @@ dependencies {
     // Other
     api(libs.common.utilcode)
     api(libs.okhttp)
-    api(libs.androidx.material.icons.core)
-    api(libs.androidx.palette)
-    api(libs.accompanist.systemuicontroller)
-
     api(project(":terminal:components"))
 
-    androidTestImplementation(libs.ext.junit)
-    androidTestImplementation(libs.androidx.runner)
+    androidTestImplementation(libs.tests.androidx.junit)
+    androidTestImplementation(libs.tests.androidx.test.runner)
 
 }
