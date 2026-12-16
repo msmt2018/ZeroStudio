@@ -24,6 +24,15 @@ object AwtShortcutKeyMapper {
         KeyEvent.VK_BACK_SPACE -> ShortcutKey.BACKSPACE
         KeyEvent.VK_DELETE -> ShortcutKey.DELETE
         KeyEvent.VK_INSERT -> ShortcutKey.INSERT
+        KeyEvent.VK_CAPS_LOCK -> ShortcutKey.CAPS_LOCK
+        KeyEvent.VK_NUM_LOCK -> ShortcutKey.NUM_LOCK
+        KeyEvent.VK_SCROLL_LOCK -> ShortcutKey.SCROLL_LOCK
+        KeyEvent.VK_PRINTSCREEN -> ShortcutKey.PRINT_SCREEN
+        KeyEvent.VK_PAUSE -> ShortcutKey.PAUSE
+        KeyEvent.VK_CONTEXT_MENU -> ShortcutKey.CONTEXT_MENU
+        KeyEvent.VK_MENU -> ShortcutKey.MENU
+        KeyEvent.VK_HELP -> ShortcutKey.HELP
+        KeyEvent.VK_CLEAR -> ShortcutKey.CLEAR
         KeyEvent.VK_HOME -> ShortcutKey.HOME
         KeyEvent.VK_END -> ShortcutKey.END
         KeyEvent.VK_PAGE_UP -> ShortcutKey.PAGE_UP
