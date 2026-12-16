@@ -354,3 +354,10 @@ The Actions Core Validation #1280 compile exposed an invalid one-parameter Found
 ## Shared Action tree projection
 
 `compose/tree/ActionTreeProjection.kt` is the shared Compose projection layer for resolved Action trees. `projectActionTree` applies visibility and `ActionSurface` / required-surface filtering, prunes empty groups and submenus, preserves dynamic continuations, and normalizes separators. `flattenActionTree` provides single-level surfaces with inherited ancestor-enabled state and optional group separators. Dropdown/Nested menus and toolbar/navigation surfaces must reuse these projections rather than defining local recursive collectors or normalizers. The projection is immutable: it preserves source Action nodes and never mutates Core state.
+
+
+## Runnable Showcase and adaptive navigation
+
+- `catalog/ActionShowcaseScreen.kt` exposes `ActionShowcaseScreen` as a standalone Compose harness. It provides searchable Material component metadata, category navigation, live previews for Actions/Menus/Navigation/Selection/Inputs/Communication/Containment/Theme/Interaction, and expandable interactive template previews. Embed it from a sample Activity, Preview host or instrumentation test; it is not coupled to the production app navigation graph.
+- `components/ActionAdaptiveNavigationSuite.kt` wraps Material 3 `NavigationSuiteScaffold` and projects the host-published Action navigation snapshot through the shared remembered tree projection. Selection, destinations and back-stack remain host-owned.
+- The module explicitly depends on `androidx.compose.material3:material3-adaptive-navigation-suite:1.4.0` through the Version Catalog. `MaterialComponentCatalog` marks the entry implemented only when that separately versioned dependency is supplied; the UI test source is registered as `TEST_SOURCE_PRESENT`, not `CI_VERIFIED`.
