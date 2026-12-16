@@ -14,6 +14,7 @@ object AwtShortcutKeyMapper {
     fun mapKeyCode(keyCode: Int): ShortcutKey? = when (keyCode) {
         in KeyEvent.VK_A..KeyEvent.VK_Z -> ShortcutKey.entries[keyCode - KeyEvent.VK_A]
         in KeyEvent.VK_0..KeyEvent.VK_9 -> ShortcutKey.valueOf("DIGIT_${keyCode - KeyEvent.VK_0}")
+        in KeyEvent.VK_NUMPAD0..KeyEvent.VK_NUMPAD9 -> ShortcutKey.valueOf("DIGIT_${keyCode - KeyEvent.VK_NUMPAD0}")
         in KeyEvent.VK_F1..KeyEvent.VK_F24 -> ShortcutKey.valueOf("F${keyCode - KeyEvent.VK_F1 + 1}")
         KeyEvent.VK_ENTER -> ShortcutKey.ENTER
         KeyEvent.VK_ESCAPE -> ShortcutKey.ESCAPE
