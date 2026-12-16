@@ -38,7 +38,7 @@ class DataStoreKeymapProfileStore(
         require(KeymapProfiles.builtIns.none { it.id == profileId }) { "Built-in keymap profiles cannot be deleted" }
         dataStore.edit { preferences ->
             val current = preferences[PROFILES_KEY]?.let { json.decodeFromString<List<String>>(it) }
-                ?.map(KeymapProfileJsonCodec::import).orEmpty().ifEmpty { KeymapProfiles.builtIns }
+                ?.map { encodedProfile -> KeymapProfileJsonCodec.import(encodedProfile) }.orEmpty().ifEmpty { KeymapProfiles.builtIns }
             preferences[PROFILES_KEY] = json.encodeToString(current.filterNot { it.id == profileId }.map { profile -> KeymapProfileJsonCodec.export(profile) })
             if (preferences[ACTIVE_PROFILE_KEY] == profileId) preferences.remove(ACTIVE_PROFILE_KEY)
         }
@@ -47,7 +47,7 @@ class DataStoreKeymapProfileStore(
     override suspend fun setActive(profileId: String) {
         dataStore.edit { preferences ->
             val current = preferences[PROFILES_KEY]?.let { json.decodeFromString<List<String>>(it) }
-                ?.map(KeymapProfileJsonCodec::import).orEmpty().ifEmpty { KeymapProfiles.builtIns }
+                ?.map { encodedProfile -> KeymapProfileJsonCodec.import(encodedProfile) }.orEmpty().ifEmpty { KeymapProfiles.builtIns }
             require(current.any { it.id == profileId }) { "Unknown keymap profile: $profileId" }
             preferences[ACTIVE_PROFILE_KEY] = profileId
         }
