@@ -1,6 +1,7 @@
 package com.zerostudio.idea.actions.compose.keyboard
 
 import androidx.compose.runtime.Composable
+import com.zerostudio.idea.shortcuts.android.AndroidShortcutKeyMapper
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -12,12 +13,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import com.zerostudio.idea.actions.core.model.ActionId
-import com.zerostudio.idea.actions.core.shortcut.ShortcutBinding
-import com.zerostudio.idea.actions.core.shortcut.ShortcutRegistrySnapshot
-import com.zerostudio.idea.actions.core.shortcut.ShortcutScope
-import com.zerostudio.idea.actions.core.shortcut.ShortcutSequenceMatch
-import com.zerostudio.idea.actions.core.shortcut.ShortcutSequenceResolver
-import com.zerostudio.idea.actions.core.shortcut.ShortcutStroke
+import com.zerostudio.idea.shortcuts.core.ShortcutBinding
+import com.zerostudio.idea.shortcuts.core.ShortcutRegistrySnapshot
+import com.zerostudio.idea.shortcuts.core.ShortcutScope
+import com.zerostudio.idea.shortcuts.core.ShortcutSequenceMatch
+import com.zerostudio.idea.shortcuts.core.ShortcutSequenceResolver
+import com.zerostudio.idea.shortcuts.core.ShortcutStroke
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -104,7 +105,7 @@ fun Modifier.actionShortcutHandler(
         is ShortcutSequenceMatch.Deferred -> {
             enteredStrokes = candidate
             pendingFallback = match.fallback
-            scheduleTimeout(fallbackActionId = match.fallback.actionId)
+            scheduleTimeout(fallbackActionId = ActionId(match.fallback.commandId.value))
             true
         }
 
@@ -113,7 +114,7 @@ fun Modifier.actionShortcutHandler(
             timeoutJob = null
             enteredStrokes = emptyList()
             pendingFallback = null
-            latestOnAction(match.binding.actionId)
+            latestOnAction(ActionId(match.binding.commandId.value))
             true
         }
 
@@ -133,7 +134,7 @@ fun Modifier.actionShortcutHandler(
         val match = resolver.resolve(registrySnapshot, candidate, activeScope)
 
         if (match == ShortcutSequenceMatch.NoMatch && enteredStrokes.isNotEmpty()) {
-            val fallbackActionId = pendingFallback?.actionId
+            val fallbackActionId = pendingFallback?.commandId?.value?.let(::ActionId)
             timeoutJob?.cancel()
             timeoutJob = null
             enteredStrokes = emptyList()
