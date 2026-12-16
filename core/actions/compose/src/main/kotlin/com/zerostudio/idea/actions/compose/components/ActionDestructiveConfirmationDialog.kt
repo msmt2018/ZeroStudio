@@ -24,8 +24,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import com.zerostudio.idea.actions.compose.haptics.ActionHapticType
-import com.zerostudio.idea.actions.compose.haptics.LocalActionHapticFeedback
+import com.zerostudio.idea.actions.compose.interaction.ActionHapticEvent
+import com.zerostudio.idea.actions.compose.interaction.LocalActionHapticFeedback
 import androidx.compose.ui.window.DialogProperties
 
 /**
@@ -148,7 +148,7 @@ fun ActionDestructiveConfirmationDialog(
             Button(
                 onClick = {
                     if (confirmEnabled) {
-                        haptics?.perform(ActionHapticType.CONFIRM)
+                        haptics?.perform(ActionHapticEvent.CONFIRMED_ACTION)
                         onConfirm()
                     }
                 },
