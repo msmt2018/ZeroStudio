@@ -16,7 +16,12 @@ class KeyboardLayoutProfile(
     val physicalMappings: Map<PhysicalKeyCode, ShortcutKey> = Collections.unmodifiableMap(physicalMappings.toMap())
     val virtualMappings: Map<Char, ShortcutKey> = Collections.unmodifiableMap(virtualMappings.toMap())
     val modifierMappings: Map<PhysicalKeyCode, ShortcutModifier> = Collections.unmodifiableMap(modifierMappings.toMap())
-    init { require(id.isNotBlank() && name.isNotBlank()) }
+    init {
+        require(id.isNotBlank() && name.isNotBlank())
+        require(physicalMappings.keys.intersect(modifierMappings.keys).isEmpty()) {
+            "A physical key usage cannot be mapped as both a logical key and a modifier"
+        }
+    }
     fun physicalLayout(): PhysicalKeyboardLayout = object : PhysicalKeyboardLayout {
         override val id: String = this@KeyboardLayoutProfile.id
         override fun resolve(code: PhysicalKeyCode): ShortcutKey? = physicalMappings[code]
