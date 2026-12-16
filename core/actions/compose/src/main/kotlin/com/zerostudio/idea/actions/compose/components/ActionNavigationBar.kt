@@ -14,8 +14,7 @@ import androidx.compose.ui.unit.dp
 import com.zerostudio.idea.actions.compose.ActionIconContent
 import com.zerostudio.idea.actions.compose.tree.ActionTreeProjectionEntry
 import com.zerostudio.idea.actions.compose.tree.flattenActionTree
-import com.zerostudio.idea.actions.compose.interaction.ActionHapticEvent
-import com.zerostudio.idea.actions.compose.interaction.LocalActionHapticFeedback
+import com.zerostudio.idea.actions.compose.interaction.rememberActionSelectionHaptics
 import com.zerostudio.idea.actions.core.model.ActionSurface
 import com.zerostudio.idea.actions.core.tree.ActionTreeSnapshot
 import com.zerostudio.idea.actions.core.tree.ResolvedActionTreeNode
@@ -46,12 +45,12 @@ fun ActionNavigationBar(
 ) {
     val entries = flattenActionTree(snapshot.nodes, ActionSurface.NAVIGATION)
         .filterIsInstance<ActionTreeProjectionEntry.Action>()
-    val haptics = LocalActionHapticFeedback.current
 
     NavigationBar(modifier = modifier.focusGroup()) {
         entries.forEach { entry ->
             val node = entry.node
             val definition = node.definition
+            rememberActionSelectionHaptics(identity = definition.id, selected = node.state.checked, toggle = false)
             val enabled = node.state.isInteractable && entry.ancestorsEnabled
             val icon = definition.icon
             val resolver = iconContent
@@ -61,7 +60,6 @@ fun ActionNavigationBar(
                 selected = node.state.checked,
                 onClick = {
                     if (enabled && !node.state.checked) {
-                        haptics?.perform(ActionHapticEvent.SELECTION_TICK)
                         onAction(node)
                     }
                 },
