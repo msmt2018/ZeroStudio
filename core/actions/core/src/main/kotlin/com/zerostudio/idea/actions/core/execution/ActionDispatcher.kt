@@ -149,7 +149,7 @@ class ActionDispatcher(
             ActionExecutionEvent.Replaced(
               task.taskId,
               task.actionId,
-              admission.replaced.map { it.taskId },
+              java.util.Collections.unmodifiableList(admission.replaced.map { it.taskId }),
             )
           )
         }
