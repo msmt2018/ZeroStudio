@@ -152,9 +152,9 @@ class EditorSelectionAnchorState {
  * The caller owns the EditorActionRuntime, EditorActionSessionHandle and anchor state. This
  * composable does not create, close, or retain any of those lifetimes.
  */
-@Composable
 private val DEFAULT_EDITOR_ACTION_RECOMMENDERS = listOf(SemanticActionRecommender())
 
+@Composable
 fun EditorFloatingSelectionToolbar(
   runtime: EditorActionRuntime,
   session: EditorActionSessionHandle,
