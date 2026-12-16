@@ -27,7 +27,7 @@ class DataStoreKeyboardLayoutProfileStore(
     override suspend fun upsert(profile: KeyboardLayoutProfile) {
         dataStore.edit { preferences ->
             val current = preferences[LAYOUTS_KEY]?.let { json.decodeFromString<List<String>>(it) }
-                ?.map(KeyboardLayoutProfileJsonCodec::import).orEmpty()
+                ?.map { encodedLayout -> KeyboardLayoutProfileJsonCodec.import(encodedLayout) }.orEmpty()
             val updated = current.filterNot { it.id == profile.id } + profile
             preferences[LAYOUTS_KEY] = json.encodeToString(updated.map { profile -> KeyboardLayoutProfileJsonCodec.export(profile) })
         }
