@@ -63,10 +63,10 @@ import com.zerostudio.idea.actions.core.search.ActionSearchDocument
 import com.zerostudio.idea.actions.core.search.ActionSearchEngine
 import com.zerostudio.idea.actions.core.search.ActionSearchFilters
 import com.zerostudio.idea.actions.core.search.ActionSearchMatch
-import com.zerostudio.idea.actions.core.shortcut.Shortcut
-import com.zerostudio.idea.actions.core.shortcut.ShortcutKey
-import com.zerostudio.idea.actions.core.shortcut.ShortcutModifier
-import com.zerostudio.idea.actions.core.shortcut.ShortcutScope
+import com.zerostudio.idea.shortcuts.core.Shortcut
+import com.zerostudio.idea.shortcuts.core.ShortcutKey
+import com.zerostudio.idea.shortcuts.core.ShortcutModifier
+import com.zerostudio.idea.shortcuts.core.ShortcutScope
 import com.zerostudio.idea.actions.core.tree.ActionTreeSnapshot
 import com.zerostudio.idea.actions.core.tree.ResolvedActionTreeNode
 
