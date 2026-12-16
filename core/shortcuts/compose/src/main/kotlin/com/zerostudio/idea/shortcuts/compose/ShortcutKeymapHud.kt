@@ -145,7 +145,6 @@ private fun HudBindingRow(label: String, shortcutLabel: String) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-        Text(shortcutLabel, style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.primary)
+        ShortcutBadge(shortcutLabel)
     }
 }
