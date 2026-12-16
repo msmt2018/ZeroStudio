@@ -113,7 +113,7 @@ val pinyinProvider = ActionPinyinInitialsProvider { text ->
 val engine = ActionSearchEngine(pinyinInitialsProvider = pinyinProvider)
 ```
 
-Core 会将 Provider 返回的缩写作为 pinyin 字段参与匹配。不要在 Core 内硬编码不完整的中文字典。
+Core 会将 Provider 返回的缩写作为 pinyin 字段参与匹配。Android ICU 实现位于 `compose/search/AndroidPinyinInitialsProvider.kt`，Core 不硬编码不完整的中文字典，也不引入 Android 依赖。
 
 ## 5. 历史权重与时间衰减
 
