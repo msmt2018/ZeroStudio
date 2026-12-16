@@ -110,7 +110,7 @@ object UsbHidUsKeyboardLayout : PhysicalKeyboardLayout {
             0x2C -> ShortcutKey.SPACE
             0x3A -> ShortcutKey.F1
             in 0x3B..0x45 -> ShortcutKey.valueOf("F${code.usage - 0x39}")
-            0x46 -> ShortcutKey.F12
+            in 0x68..0x73 -> ShortcutKey.valueOf("F${code.usage - 0x5B}")
             0x49 -> ShortcutKey.INSERT
             0x4A -> ShortcutKey.HOME
             0x4B -> ShortcutKey.PAGE_UP
