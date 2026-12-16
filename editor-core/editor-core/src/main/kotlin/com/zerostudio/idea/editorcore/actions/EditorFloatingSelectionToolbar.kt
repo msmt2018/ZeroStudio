@@ -101,7 +101,9 @@ data class EditorSelectionAnchorSnapshot(
 
 /**
  * Session-owned publisher for renderer-measured selection geometry.
- * An older context revision cannot replace a newer anchor for the same editor session.
+ * Older context or geometry revisions cannot replace newer state for the same editor session.
+ * Publish null bounds with the current context/revision when selection collapses or leaves the
+ * viewport; reserve [clear] for editor-session detachment so the freshness fence is retained.
  */
 class EditorSelectionAnchorState {
   private val lock = Any()
