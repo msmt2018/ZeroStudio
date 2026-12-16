@@ -2,10 +2,13 @@ package com.zerostudio.idea.actions.compose.templates.menu
 
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import com.zerostudio.idea.actions.compose.ActionIconContent
 import com.zerostudio.idea.actions.compose.components.ActionCommandPalette
 import com.zerostudio.idea.actions.core.model.ActionDefinition
+import com.zerostudio.idea.actions.core.search.ActionHistory
+import com.zerostudio.idea.actions.core.search.InMemoryActionHistory
 import com.zerostudio.idea.actions.core.tree.ActionTreeSnapshot
 import com.zerostudio.idea.actions.core.tree.ResolvedActionTreeNode
 
@@ -30,10 +33,14 @@ fun CommandPaletteTemplate(
     header: (@Composable ColumnScope.() -> Unit)? = null,
     footer: (@Composable ColumnScope.() -> Unit)? = null,
     shortcutLabel: ((ActionDefinition) -> String?)? = null,
+    history: ActionHistory? = null,
+    historyRevision: Long = 0L,
 ) {
+    val resolvedHistory = remember(history) { history ?: InMemoryActionHistory() }
     ActionCommandPalette(
         snapshot = snapshot,
-        expanded = expanded,
+        history = resolvedHistory,
+        visible = expanded,
         onDismissRequest = onDismissRequest,
         onAction = onAction,
         modifier = modifier,
@@ -45,5 +52,9 @@ fun CommandPaletteTemplate(
         header = header,
         footer = footer,
         shortcutLabel = shortcutLabel,
+        historyRevision = historyRevision,
+        searchPlaceholder = searchLabel,
+        emptyLabel = emptyMessage,
+        clearLabel = clearLabel,
     )
 }
