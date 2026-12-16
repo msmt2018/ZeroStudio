@@ -105,6 +105,38 @@ class FloatingSelectionToolbarTemplateTest {
         composeRule.onAllNodesWithContentDescription("Copy").assertCountEquals(0)
     }
 
+
+    @Test
+    fun actionsBeyondInlineLimitAreAvailableFromMoreMenu() {
+        val actions = (1..5).map { index ->
+            actionNode(
+                "action-$index",
+                "Action $index",
+                setOf(ActionSurface.SELECTION_TOOLBAR),
+            )
+        }
+        var dispatched: String? = null
+
+        composeRule.setContent {
+            MaterialTheme {
+                FloatingSelectionToolbarTemplate(
+                    snapshot = snapshot(*actions.toTypedArray()),
+                    visible = true,
+                    anchorBounds = Rect(100f, 100f, 200f, 120f),
+                    onAction = { dispatched = it.definition.id.value },
+                ) {
+                    Text("Editor content")
+                }
+            }
+        }
+
+        composeRule.onNodeWithContentDescription("More selection actions")
+            .assertIsDisplayed()
+            .performClick()
+        composeRule.onNodeWithText("Action 5").assertIsDisplayed().performClick()
+        composeRule.runOnIdle { assertEquals("selection.action-5", dispatched) }
+    }
+
     @Test
     fun positionerPrefersAboveSelectionWhenSpaceIsAvailable() {
         val placement = FloatingSelectionToolbarPositioner.calculate(
