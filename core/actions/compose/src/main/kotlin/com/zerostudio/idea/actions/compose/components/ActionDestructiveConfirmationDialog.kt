@@ -46,9 +46,6 @@ fun ActionDestructiveConfirmationDialog(
     modifier: Modifier = Modifier,
     confirmLabel: String = "Delete",
     cancelLabel: String = "Cancel",
-    destructiveStatusLabel: String = "Destructive action",
-    confirmationInstruction: (String) -> String = { "Type exactly: $it" },
-    confirmationInputLabel: String = "Confirmation phrase",
     riskSummary: String? = null,
     confirmationPhrase: String? = null,
     confirmationInput: String = "",
@@ -60,6 +57,9 @@ fun ActionDestructiveConfirmationDialog(
     properties: DialogProperties = DialogProperties(),
     detailsContent: (@Composable () -> Unit)? = null,
     footer: (@Composable () -> Unit)? = null,
+    destructiveStatusLabel: String = "Destructive action",
+    confirmationInstruction: (String) -> String = { "Type exactly: $it" },
+    confirmationInputLabel: String = "Confirmation phrase",
 ) {
     require(title.isNotBlank() && message.isNotBlank())
     require(confirmLabel.isNotBlank() && cancelLabel.isNotBlank())
