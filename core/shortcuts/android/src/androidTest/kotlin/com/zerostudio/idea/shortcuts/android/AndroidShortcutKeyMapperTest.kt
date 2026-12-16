@@ -3,6 +3,7 @@ package com.zerostudio.idea.shortcuts.android
 import android.view.KeyEvent
 import com.zerostudio.idea.shortcuts.core.ShortcutKey
 import com.zerostudio.idea.shortcuts.core.ShortcutModifier
+import com.zerostudio.idea.shortcuts.core.PhysicalKeyCode
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -40,6 +41,13 @@ class AndroidShortcutKeyMapperTest {
         assertNull(AndroidShortcutKeyMapper.mapKeyCode(KeyEvent.KEYCODE_UNKNOWN))
         assertNull(AndroidShortcutKeyMapper.map(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_C)))
         assertNull(AndroidShortcutKeyMapper.map(KeyEvent(0L, 0L, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_C, 1, KeyEvent.META_CTRL_ON)))
+    }
+
+    @Test
+    fun usbHidLayoutMapsPhysicalLettersAndLeftRightModifiers() {
+        assertEquals(ShortcutKey.A, UsbHidUsKeyboardLayout.resolve(PhysicalKeyCode(0x07, 0x04)))
+        assertEquals(ShortcutModifier.CTRL, UsbHidUsKeyboardLayout.resolveModifier(PhysicalKeyCode(0x07, 0xE0)))
+        assertEquals(ShortcutModifier.META, UsbHidUsKeyboardLayout.resolveModifier(PhysicalKeyCode(0x07, 0xE7)))
     }
 
     @Test
