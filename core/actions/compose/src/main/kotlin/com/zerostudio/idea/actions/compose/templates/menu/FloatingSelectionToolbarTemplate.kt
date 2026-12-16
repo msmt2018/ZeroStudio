@@ -111,7 +111,7 @@ fun FloatingSelectionToolbarTemplate(
         layout(width, height) {
             contentPlaceables.forEach { it.place(0, 0) }
             if (toolbarPlaceable != null && placement != null) {
-                toolbarPlaceable.place(placement.offset)
+                toolbarPlaceable.place(placement.offset.x, placement.offset.y)
             }
         }
     }
