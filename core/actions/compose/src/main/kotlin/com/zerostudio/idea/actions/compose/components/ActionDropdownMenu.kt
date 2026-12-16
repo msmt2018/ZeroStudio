@@ -241,6 +241,7 @@ private fun ActionSubmenuBranch(
     surface: ActionSurface,
     onLoadMore: ((ActionNodeId, DynamicGroupContinuation) -> Unit)?,
     shortcutLabel: ((ActionDefinition) -> String?)?,
+    loadMoreLabel: String,
     targetFocusRequester: FocusRequester? = null,
 ) {
     val submenuKey = node.id.value
