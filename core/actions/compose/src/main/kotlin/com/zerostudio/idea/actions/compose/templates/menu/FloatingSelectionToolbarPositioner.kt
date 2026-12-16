@@ -62,9 +62,9 @@ object FloatingSelectionToolbarPositioner {
         val x = if (maxX >= minX) {
             centeredX.coerceIn(minX, maxX)
         } else {
-            // The caller should constrain the toolbar to the viewport width. This fallback keeps
-            // an oversized toolbar centered rather than producing an invalid coerceIn range.
-            viewportBounds.left + (viewportBounds.width - toolbarSize.width) / 2f
+            // An oversized toolbar is pinned to the leading safe edge; the host should normally
+            // constrain its width before measurement, but placement must remain deterministic.
+            minX
         }
 
         val minY = viewportBounds.top + edgeInsetPx
