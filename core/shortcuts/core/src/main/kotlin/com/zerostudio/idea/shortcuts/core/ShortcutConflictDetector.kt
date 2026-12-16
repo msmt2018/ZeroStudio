@@ -1,0 +1,37 @@
+package com.zerostudio.idea.shortcuts.core
+
+enum class ShortcutConflictKind { EXACT, PREFIX_SHADOW }
+
+data class ShortcutConflictReport(
+    val firstCommandId: ShortcutCommandId,
+    val secondCommandId: ShortcutCommandId,
+    val first: Shortcut,
+    val second: Shortcut,
+    val kind: ShortcutConflictKind,
+    val shorterBindingIsDeferred: Boolean,
+)
+
+class ShortcutConflictDetector {
+    fun detect(bindings: Collection<Pair<ShortcutCommandId, Shortcut>>): List<ShortcutConflictReport> {
+        val reports = ArrayList<ShortcutConflictReport>()
+        for (i in bindings.indices) {
+            val (firstId, first) = bindings[i]
+            for (j in i + 1 until bindings.size) {
+                val (secondId, second) = bindings[j]
+                if (!first.scope.overlaps(second.scope)) continue
+                when {
+                    first.strokes == second.strokes -> reports += ShortcutConflictReport(
+                        firstId, secondId, first, second, ShortcutConflictKind.EXACT, false,
+                    )
+                    first.isPrefixOf(second) || second.isPrefixOf(first) -> reports += ShortcutConflictReport(
+                        firstId, secondId, first, second, ShortcutConflictKind.PREFIX_SHADOW, true,
+                    )
+                }
+            }
+        }
+        return reports
+    }
+
+    fun detect(snapshot: ShortcutRegistrySnapshot): List<ShortcutConflictReport> =
+        detect(snapshot.bindings.map { it.commandId to it.shortcut })
+}
