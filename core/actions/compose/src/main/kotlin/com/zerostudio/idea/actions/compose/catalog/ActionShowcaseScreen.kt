@@ -87,9 +87,10 @@ fun ActionShowcaseScreen(
     templateCatalog: ActionTemplateCatalog = ActionTemplateCatalog.standard(),
     modifier: Modifier = Modifier,
     title: String = "Component Showcase",
+    initialSection: ActionShowcaseSection = ActionShowcaseSection.ACTIONS,
     onOpenDocumentation: ((String) -> Unit)? = null,
 ) {
-    var section by remember { mutableStateOf(ActionShowcaseSection.ACTIONS) }
+    var section by remember(initialSection) { mutableStateOf(initialSection) }
     var query by remember { mutableStateOf("") }
     var selectedComponentId by remember { mutableStateOf<MaterialComponentId?>(null) }
     var darkPreview by remember { mutableStateOf(false) }
