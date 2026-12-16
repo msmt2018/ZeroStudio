@@ -85,6 +85,7 @@ fun ActionToolbar(
                         )
                     }
                 }
+                is ActionTreeProjectionEntry.Header -> Unit
             }
         }
     }
