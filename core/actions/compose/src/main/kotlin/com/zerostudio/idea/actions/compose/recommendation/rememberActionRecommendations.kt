@@ -47,6 +47,8 @@ fun rememberActionRecommendations(
                 context = context,
                 candidates = snapshot.actionDefinitions(),
                 limit = limit,
+                treeRevision = snapshot.treeRevision,
+                registryVersion = snapshot.registryVersion,
             ),
             stableRecommenders,
         )
