@@ -24,8 +24,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import com.zerostudio.idea.actions.compose.haptics.ActionHapticType
-import com.zerostudio.idea.actions.compose.haptics.LocalActionHapticFeedback
+import com.zerostudio.idea.actions.compose.interaction.ActionHapticEvent
+import com.zerostudio.idea.actions.compose.interaction.LocalActionHapticFeedback
 import androidx.compose.ui.window.DialogProperties
 
 /**
@@ -55,11 +55,16 @@ fun ActionDestructiveConfirmationDialog(
     busyMessage: String? = null,
     errorMessage: String? = null,
     properties: DialogProperties = DialogProperties(),
+    destructiveStatusLabel: String = "Destructive action",
+    confirmationInstruction: (String) -> String = { "Type exactly: $it" },
+    confirmationInputLabel: String = "Confirmation phrase",
+    defaultBusyMessage: String = "Working…",
     detailsContent: (@Composable () -> Unit)? = null,
     footer: (@Composable () -> Unit)? = null,
 ) {
     require(title.isNotBlank() && message.isNotBlank())
     require(confirmLabel.isNotBlank() && cancelLabel.isNotBlank())
+    require(destructiveStatusLabel.isNotBlank() && confirmationInputLabel.isNotBlank() && defaultBusyMessage.isNotBlank())
     require(riskSummary == null || riskSummary.isNotBlank())
     require(confirmationPhrase == null || confirmationPhrase.isNotBlank())
     require(busyMessage == null || busyMessage.isNotBlank())
@@ -95,7 +100,7 @@ fun ActionDestructiveConfirmationDialog(
                     ActionStatusIndicator(
                         status = ActionFeedbackStatus.WARNING,
                         style = ActionStatusIndicatorStyle.BADGE,
-                        label = "Destructive action",
+                        label = destructiveStatusLabel,
                     )
                 }
                 Text(message, style = MaterialTheme.typography.bodyMedium)
@@ -107,7 +112,7 @@ fun ActionDestructiveConfirmationDialog(
                 if (confirmationPhrase != null) {
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(
-                            "Type exactly: $confirmationPhrase",
+                            confirmationInstruction(confirmationPhrase),
                             style = MaterialTheme.typography.labelLarge,
                         )
                         OutlinedTextField(
@@ -116,7 +121,7 @@ fun ActionDestructiveConfirmationDialog(
                             modifier = Modifier.fillMaxWidth().testTag("destructive-confirmation-input"),
                             enabled = !isBusy,
                             singleLine = true,
-                            label = { Text("Confirmation phrase") },
+                            label = { Text(confirmationInputLabel) },
                             isError = confirmationInput.isNotEmpty() && !phraseMatches,
                         )
                     }
@@ -134,7 +139,7 @@ fun ActionDestructiveConfirmationDialog(
                             indicatorSize = 18.dp,
                             strokeWidth = 2.dp,
                         )
-                        Text(busyMessage ?: "Working…", style = MaterialTheme.typography.bodyMedium)
+                        Text(busyMessage ?: defaultBusyMessage, style = MaterialTheme.typography.bodyMedium)
                     }
                 }
                 errorMessage?.let {
@@ -148,7 +153,7 @@ fun ActionDestructiveConfirmationDialog(
             Button(
                 onClick = {
                     if (confirmEnabled) {
-                        haptics?.perform(ActionHapticType.CONFIRM)
+                        haptics?.perform(ActionHapticEvent.CONFIRMED_ACTION)
                         onConfirm()
                     }
                 },

@@ -68,6 +68,7 @@ fun EditorActionSurfaceHost(
   timeoutMillis: (ActionDefinition) -> Long? = { null },
   onResolutionFailure: (Throwable) -> Unit = {},
   onInvocationFailure: (ActionId, Throwable) -> Unit = { _, _ -> },
+  captureDiagnostics: Boolean = false,
   content: @Composable (EditorActionSurfaceState) -> Unit,
 ) {
   val contextState by session.contextState.collectAsState()
@@ -98,6 +99,7 @@ fun EditorActionSurfaceHost(
         timeoutMillis = timeoutMillis,
         onResolutionFailure = onResolutionFailure,
         onInvocationFailure = onInvocationFailure,
+        captureDiagnostics = captureDiagnostics,
       ) { host ->
         content(
           EditorActionSurfaceState.Ready(

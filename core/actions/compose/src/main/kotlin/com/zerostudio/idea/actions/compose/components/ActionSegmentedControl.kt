@@ -24,8 +24,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import com.zerostudio.idea.actions.compose.ActionIconContent
-import com.zerostudio.idea.actions.compose.haptics.ActionHapticType
-import com.zerostudio.idea.actions.compose.haptics.LocalActionHapticFeedback
+import com.zerostudio.idea.actions.compose.interaction.ActionHapticEvent
+import com.zerostudio.idea.actions.compose.interaction.LocalActionHapticFeedback
 import com.zerostudio.idea.actions.core.model.ActionPresentationKind
 import com.zerostudio.idea.actions.core.tree.ResolvedActionTreeNode
 
@@ -72,7 +72,7 @@ fun ActionSegmentedControl(
     var previousSelectedActionId by remember(groupId) { mutableStateOf(selectedActionId) }
     LaunchedEffect(groupId, selectedActionId) {
         if (previousSelectedActionId != selectedActionId) {
-            haptics?.perform(ActionHapticType.SEGMENT_TICK)
+            haptics?.perform(ActionHapticEvent.SELECTION_TICK)
         }
         previousSelectedActionId = selectedActionId
     }

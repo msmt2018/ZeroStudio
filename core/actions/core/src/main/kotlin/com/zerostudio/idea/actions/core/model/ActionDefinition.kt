@@ -1,7 +1,7 @@
 package com.zerostudio.idea.actions.core.model
 
 import com.zerostudio.idea.actions.core.presentation.ActionPresentationOverride
-import com.zerostudio.idea.actions.core.shortcut.Shortcut
+import com.zerostudio.idea.shortcuts.core.Shortcut
 import java.util.Collections
 
 sealed interface ActionIcon {
@@ -41,9 +41,15 @@ class ActionDefinition(
   val supportsCommandPalette: Boolean = true,
   val presentationOverride: ActionPresentationOverride? = null,
   shortcuts: Collection<Shortcut> = emptyList(),
+  aliases: Collection<String> = emptyList(),
+  pinyinInitials: Collection<String> = emptyList(),
 ) {
   val keywords: List<String> =
     Collections.unmodifiableList(keywords.map(String::trim).filter(String::isNotEmpty).distinct())
+  val aliases: List<String> =
+    Collections.unmodifiableList(aliases.map(String::trim).filter(String::isNotEmpty).distinct())
+  val pinyinInitials: List<String> =
+    Collections.unmodifiableList(pinyinInitials.map(String::trim).filter(String::isNotEmpty).distinct())
   val surfaces: Set<ActionSurface> = Collections.unmodifiableSet(surfaces.toSet())
   val shortcuts: List<Shortcut> = Collections.unmodifiableList(
     shortcuts.sortedWith(compareByDescending<Shortcut> { it.priority }.thenBy { it.toString() }),

@@ -45,3 +45,12 @@ The active `:editor-core:editor-core` module exposes `EditorFloatingSelectionToo
 The module mapping and acceptance gates are maintained in [the consolidation plan](../docs/Development-Plan/editor/EDITOR_CORE_MODULE_CONSOLIDATION_PLAN.md). Current source inventory and validation state are in [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md).
 
 A source move or successful Gradle configuration is not proof of runtime completeness. The consolidation PR must pass the targeted Editor Core workflow; the 100 MiB byte-integrity, memory/performance and device acceptance suite remains a separate gate.
+
+
+## Contextual editor Actions and debug inspector
+
+- `EditorFloatingSelectionToolbar` binds the renderer-published, context-fenced selection anchor to the canonical selection Action tree and now renders `ActionFloatingToolbar` with deterministic semantic recommendations plus optional host/AI recommenders.
+- The toolbar uses the dedicated `ActionSource.SELECTION_TOOLBAR` dispatch source and continues to invoke through `ComposeActionHostScope` / `ActionDispatcher`.
+- Pass `debugOverlay = { ready -> EditorActionInspectorOverlay(runtime, ready) }` from a debug-only editor host to mount the live Context/Tree/Task/Event inspector. This automatically enables resolver diagnostics for that host.
+- `EditorActionInspectorOverlay` is under `editor-core/editor-core/src/debug/kotlin`; it is excluded from release builds. The editor renderer must still publish real geometry through `EditorSelectionAnchorState` using `EditorSelectionAnchorGeometryMapper`.
+- Full contracts and source map: `core/actions/CONTEXTUAL_ACTIONS_INSPECTOR_AND_FLOATING_TOOLBAR.md`.

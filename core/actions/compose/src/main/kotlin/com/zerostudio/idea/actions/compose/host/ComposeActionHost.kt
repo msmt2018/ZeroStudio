@@ -56,6 +56,7 @@ fun ComposeActionHost(
     timeoutMillis: (ActionDefinition) -> Long? = { null },
     onResolutionFailure: (Throwable) -> Unit = {},
     onInvocationFailure: (ActionId, Throwable) -> Unit = { _, _ -> },
+    captureDiagnostics: Boolean = false,
     content: @Composable (ComposeActionHostScope) -> Unit,
 ) {
     val registrySnapshot by runtime.actionSnapshots.collectAsState()
@@ -95,12 +96,13 @@ fun ComposeActionHost(
         context.revision,
         registrySnapshot.version,
         retryGeneration,
+        captureDiagnostics,
     ) {
         value = ComposeActionHostState.Loading
         try {
             value = ComposeActionHostState.Ready(
                 definition = tree,
-                snapshot = runtime.resolveTree(tree, context),
+                snapshot = runtime.resolveTree(tree, context, captureDiagnostics),
                 resolutionGeneration = retryGeneration,
             )
         } catch (cancelled: CancellationException) {

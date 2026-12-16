@@ -289,6 +289,12 @@ class ActionComponentCatalog private constructor(descriptors: Collection<ActionC
                         surfaces = setOf(ActionSurface.SELECTION_TOOLBAR),
                     ),
                     component(
+                        "action.floating-selection-toolbar", "ActionFloatingToolbar", ActionComponentCategory.SELECTION,
+                        "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionFloatingToolbar.kt",
+                        surfaces = setOf(ActionSurface.SELECTION_TOOLBAR),
+                        tests = listOf("src/androidTest/kotlin/com/zerostudio/idea/actions/compose/components/ActionFloatingToolbarTest.kt"),
+                    ),
+                    component(
                         "action.navigation-bar", "ActionNavigationBar", ActionComponentCategory.NAVIGATION,
                         "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionNavigationBar.kt",
                         surfaces = setOf(ActionSurface.NAVIGATION),
@@ -301,6 +307,13 @@ class ActionComponentCatalog private constructor(descriptors: Collection<ActionC
                         surfaces = setOf(ActionSurface.NAVIGATION),
                         tests = listOf("src/androidTest/kotlin/com/zerostudio/idea/actions/compose/templates/menu/NavigationSurfaceTemplatesTest.kt"),
                         material = setOf("material3.navigation-rail"),
+                    ),
+                    component(
+                        "action.adaptive-navigation-suite", "ActionAdaptiveNavigationSuite", ActionComponentCategory.NAVIGATION,
+                        "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionAdaptiveNavigationSuite.kt",
+                        surfaces = setOf(ActionSurface.NAVIGATION),
+                        tests = listOf("src/androidTest/kotlin/com/zerostudio/idea/actions/compose/components/ActionAdaptiveNavigationSuiteTest.kt"),
+                        material = setOf("material3.adaptive-navigation"),
                     ),
                     component(
                         "action.navigation-tabs", "ActionNavigationTabs", ActionComponentCategory.NAVIGATION,
@@ -388,7 +401,7 @@ class ActionComponentCatalog private constructor(descriptors: Collection<ActionC
                         "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionCommandPalette.kt",
                         surfaces = setOf(ActionSurface.COMMAND_PALETTE),
                         kinds = setOf(ActionPresentationKind.COMMAND),
-                        tests = listOf("src/androidTest/kotlin/com/zerostudio/idea/actions/compose/ActionCommandPaletteTest.kt"),
+                        tests = listOf("src/androidTest/kotlin/com/zerostudio/idea/actions/compose/components/ActionCommandPaletteTest.kt"),
                     ),
                     component(
                         "action.destructive-confirmation", "ActionDestructiveConfirmationDialog",

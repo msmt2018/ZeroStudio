@@ -33,8 +33,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import com.zerostudio.idea.actions.compose.ActionIconContent
-import com.zerostudio.idea.actions.compose.haptics.ActionHapticType
-import com.zerostudio.idea.actions.compose.haptics.LocalActionHapticFeedback
+import com.zerostudio.idea.actions.compose.interaction.rememberActionSelectionHaptics
 import com.zerostudio.idea.actions.core.model.ActionSurface
 import com.zerostudio.idea.actions.core.tree.ActionTreeSnapshot
 import com.zerostudio.idea.actions.core.tree.ResolvedActionTreeNode
@@ -162,7 +161,6 @@ private fun ActionNavigationDrawerContent(
     header: (@Composable ColumnScope.() -> Unit)?,
     footer: (@Composable ColumnScope.() -> Unit)?,
 ) {
-    val haptics = LocalActionHapticFeedback.current
     Column(
         modifier = Modifier
             .focusGroup()
@@ -176,6 +174,7 @@ private fun ActionNavigationDrawerContent(
             is DrawerEntry.Action -> {
                 val node = entry.node
                 val definition = node.definition
+                rememberActionSelectionHaptics(identity = definition.id, selected = node.state.checked, toggle = false)
                 val icon = definition.icon
                 val actionIconContent = iconContent
                 val isEnabled = node.state.isInteractable && entry.ancestorsEnabled
@@ -185,7 +184,6 @@ private fun ActionNavigationDrawerContent(
                     selected = node.state.checked,
                     onClick = {
                         if (isEnabled && !node.state.checked) {
-                            haptics?.perform(ActionHapticType.SEGMENT_TICK)
                             onAction(node)
                         }
                     },

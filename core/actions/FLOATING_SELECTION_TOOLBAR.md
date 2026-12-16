@@ -95,6 +95,41 @@ The geometry stream should be updated atomically with the editor's authoritative
 The native Compose editor input/layout/rendering host is still transitional/incomplete. The toolbar binding consumes renderer-published geometry; it does not invent coordinates from byte offsets or use the deprecated `editor/impl` runtime.
 
 To complete end-to-end editor wiring, the real editor owner must call the geometry mapper with its current `EditorLayoutSnapshot`, primary selection `TextRange`, matching `DocumentVersion` and viewport root origin, then publish the result through `EditorSelectionAnchorState` on selection, scroll and layout changes. Until that producer is mounted by the real editor owner, the toolbar renderer, geometry mapper and Action Host binding are implemented, but automatic display in the live editor is not accepted.
+| Action becomes disabled or busy | Existing ActionState controls the icon button |
+| Action dispatch rejected | Host receives ActionDispatchResult; no local success is fabricated |
+| Action executes asynchronously | Existing ActionTaskOwner and Action Runtime retain task ownership |
+
+The selection geometry stream must be updated atomically with the editor's authoritative selection/context publication where possible. If the two streams publish at different times, the exact revision and endpoint comparison intentionally hides the toolbar until they agree.
+
+## 8. Current implementation files
+
+### Compose renderer
+
+- `core/actions/compose/src/main/kotlin/com/zerostudio/idea/actions/compose/templates/menu/FloatingSelectionToolbarPositioner.kt`
+- `core/actions/compose/src/main/kotlin/com/zerostudio/idea/actions/compose/templates/menu/FloatingSelectionToolbarTemplate.kt`
+- `core/actions/compose/src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionSelectionToolbar.kt`
+- `core/actions/compose/src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionFloatingToolbar.kt`
+- `core/actions/compose/src/main/kotlin/com/zerostudio/idea/actions/compose/recommendation/rememberActionRecommendations.kt`
+- `core/actions/compose/src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionToolbar.kt`
+
+### Editor binding
+
+- `editor-core/editor-core/src/main/kotlin/com/zerostudio/idea/editorcore/actions/EditorFloatingSelectionToolbar.kt`
+- `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorSelectionAnchorGeometryMapper.kt`
+- `editor-core/editor-core/src/main/kotlin/com/zerostudio/idea/editorcore/actions/EditorActionSurfaceHost.kt`
+
+### Tests
+
+- `core/actions/compose/src/androidTest/kotlin/com/zerostudio/idea/actions/compose/templates/menu/FloatingSelectionToolbarTemplateTest.kt`
+- `core/actions/compose/src/androidTest/kotlin/com/zerostudio/idea/actions/compose/catalog/ActionTemplateCatalogTest.kt`
+- `editor-core/editor-core/src/test/kotlin/com/zerostudio/idea/editorcore/actions/EditorSelectionAnchorSnapshotTest.kt`
+- `editor-core/editor-presentation/src/test/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorSelectionAnchorGeometryMapperTest.kt`
+
+## 9. Remaining editor-renderer integration gate
+
+The active `:editor-core:editor-presentation` module now provides `EditorSelectionAnchorGeometryMapper`. It reuses `EditorLayoutGeometryMapper` and exact grapheme-safe caret stops to union the measured selection fragments, rejects layout/document version mismatches, and translates the result by the viewport's root-local origin. `EditorSelectionAnchorState` publishes context-fenced snapshots and rejects an older context revision replacing a newer anchor.
+
+The current editor architecture still records the native Compose input/layout/rendering host as transitional/incomplete. The toolbar binding therefore consumes renderer-published geometry; it does not invent coordinates from byte offsets or use the deprecated `editor/impl` runtime. To complete end-to-end editor wiring, the real editor owner must call the geometry mapper with its current `EditorLayoutSnapshot`, primary selection `TextRange`, matching `DocumentVersion`, and viewport root origin, then publish the result through `EditorSelectionAnchorState` on selection, scroll and layout changes. Until that producer is mounted by the real editor owner, the toolbar renderer, geometry mapper and Action Host binding are implemented, but automatic display in the live editor is not accepted.
 
 ## 10. Acceptance gates
 

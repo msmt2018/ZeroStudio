@@ -26,6 +26,11 @@ private enum class FloatingToolbarSlot {
     TOOLBAR,
 }
 
+private enum class FloatingToolbarSlot {
+    CONTENT,
+    TOOLBAR,
+}
+
 /**
  * Material 3 Expressive floating selection-action surface.
  *
@@ -48,6 +53,7 @@ fun FloatingSelectionToolbarTemplate(
     gap: Dp = 8.dp,
     edgeInset: Dp = 8.dp,
     iconContent: ActionIconContent? = null,
+    toolbarContent: (@Composable () -> Unit)? = null,
     content: @Composable BoxScope.() -> Unit,
 ) {
     require(gap >= 0.dp) { "gap must be non-negative" }
