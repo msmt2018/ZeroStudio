@@ -7,6 +7,7 @@ import com.zerostudio.idea.actions.core.context.ActionSelectionSnapshot
 import com.zerostudio.idea.actions.core.model.ActionContextId
 import com.zerostudio.idea.actions.core.model.ActionRevision
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -28,6 +29,36 @@ class EditorSelectionAnchorSnapshotTest {
     val context = context(revision = 3L, anchor = 24L, active = 24L)
 
     assertFalse(anchor(context).matches(context))
+  }
+
+
+  @Test
+  fun anchorPublisherRejectsAnOlderContextRevision() {
+    val state = EditorSelectionAnchorState()
+    val newer = context(revision = 9L, anchor = 18L, active = 42L)
+    val older = context(revision = 8L, anchor = 18L, active = 42L)
+
+    state.publish(newer, Rect(20f, 30f, 120f, 54f))
+    state.publish(older, Rect(5f, 6f, 80f, 24f))
+
+    assertEquals(ActionRevision(9L), state.snapshots.value?.contextRevision)
+    assertEquals(Rect(20f, 30f, 120f, 54f), state.snapshots.value?.boundsInRoot)
+  }
+
+  @Test
+  fun publishingCollapsedSelectionClearsTheCurrentAnchor() {
+    val state = EditorSelectionAnchorState()
+    state.publish(
+      context(revision = 10L, anchor = 18L, active = 42L),
+      Rect(20f, 30f, 120f, 54f),
+    )
+
+    state.publish(
+      context(revision = 11L, anchor = 42L, active = 42L),
+      Rect(20f, 30f, 120f, 54f),
+    )
+
+    assertNull(state.snapshots.value)
   }
 
   private fun anchor(context: ActionContext) = EditorSelectionAnchorSnapshot(
