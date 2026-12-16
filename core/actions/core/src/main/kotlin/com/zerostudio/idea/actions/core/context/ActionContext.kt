@@ -120,6 +120,32 @@ class ActionContext(
         "Action selection exceeds the document byte length"
       }
     }
+
+    semantic[ActionSemanticSlotKey.SELECTION_RANGE]?.let { slot ->
+      val range = slot as ActionSemanticSlot.SelectionRange
+      val documentSnapshot = requireNotNull(document) {
+        "A semantic selection range must be bound to a document snapshot"
+      }
+      require(range.documentId == documentSnapshot.documentId) {
+        "Semantic selection range document identity does not match its document snapshot"
+      }
+      require(range.documentVersion == documentSnapshot.version) {
+        "Semantic selection range version does not match its document snapshot"
+      }
+      require(range.endByteOffset <= documentSnapshot.byteLength) {
+        "Semantic selection range exceeds the document byte length"
+      }
+    }
+    semantic[ActionSemanticSlotKey.DIAGNOSTIC_ERROR]?.let { slot ->
+      val diagnostic = slot as ActionSemanticSlot.DiagnosticError
+      val documentSnapshot = document
+      require(
+        diagnostic.endByteOffset == null ||
+          (documentSnapshot != null && diagnostic.endByteOffset <= documentSnapshot.byteLength)
+      ) {
+        "Diagnostic range exceeds the document byte length or has no document snapshot"
+      }
+    }
   }
 
   fun attribute(key: String): ActionValue? = attributes[key]
