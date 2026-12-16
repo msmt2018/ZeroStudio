@@ -27,7 +27,7 @@ object UbuntuRootfsInstaller {
         }
         val script = File(localBin, "init-ubuntu-host")
         context.assets.open("init-ubuntu-host.sh").use { input ->
-            script.outputStream().use(input::copyTo)
+            script.outputStream().use { output -> input.copyTo(output) }
         }
         if (!script.setExecutable(true, false) && !script.canExecute()) {
             throw IllegalStateException("Unable to make Ubuntu initializer executable")
