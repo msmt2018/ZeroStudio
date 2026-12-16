@@ -3,6 +3,7 @@ package com.zerostudio.idea.shortcuts.core
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
@@ -55,9 +56,7 @@ class InMemoryKeyboardLayoutProfileStore(
     initial: Collection<KeyboardLayoutProfile> = emptyList(),
 ) : KeyboardLayoutProfileStore {
     private val state = MutableStateFlow(initial.associateBy { it.id })
-    override val layouts: Flow<List<KeyboardLayoutProfile>> = state.asStateFlow().let { flow ->
-        kotlinx.coroutines.flow.map(flow) { it.values.sortedBy { layout -> layout.name.lowercase() } }
-    }
+    override val layouts: Flow<List<KeyboardLayoutProfile>> = state.asStateFlow().map { it.values.sortedBy { layout -> layout.name.lowercase() } }
     override suspend fun upsert(profile: KeyboardLayoutProfile) {
         state.value = state.value + (profile.id to profile)
     }
