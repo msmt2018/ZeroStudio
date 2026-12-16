@@ -47,10 +47,10 @@ fun ActionSelectionToolbar(
         flattenSelectionActions(snapshot.nodes)
     }
     val inlineSnapshot = remember(snapshot, actions, maxInlineActions) {
-        snapshot.copy(nodes = actions.take(maxInlineActions))
+        snapshot.withNodes(actions.take(maxInlineActions))
     }
     val overflowSnapshot = remember(snapshot, actions, maxInlineActions) {
-        snapshot.copy(nodes = actions.drop(maxInlineActions))
+        snapshot.withNodes(actions.drop(maxInlineActions))
     }
     var overflowExpanded by remember(
         snapshot.treeId,
@@ -142,3 +142,18 @@ private fun flattenSelectionActions(
     append(nodes, ancestorsEnabled = true)
     return result
 }
+
+
+private fun ActionTreeSnapshot.withNodes(
+    nodes: List<ResolvedActionTreeNode>,
+): ActionTreeSnapshot = ActionTreeSnapshot(
+    treeId = treeId,
+    contextId = contextId,
+    contextRevision = contextRevision,
+    registryVersion = registryVersion,
+    nodes = nodes,
+    failures = failures,
+    treeRevision = treeRevision,
+    dynamicFailures = dynamicFailures,
+    dynamicGroupRegistryVersion = dynamicGroupRegistryVersion,
+)
