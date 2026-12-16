@@ -188,6 +188,7 @@ class ActionRecommendationResolver(
       failures = failures.toList().sortedBy { it.recommenderId },
     )
   }
+}
 
 /**
  * Deterministic local baseline for standard semantic slots.
@@ -267,4 +268,3 @@ class SemanticActionRecommender(
     }
   }
 
-}
