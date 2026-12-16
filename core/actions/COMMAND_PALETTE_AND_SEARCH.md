@@ -102,7 +102,7 @@ Core 不依赖 Android SDK、ICU 或特定拼音库。这样 Core 可以继续�
 提供两种接入方式：
 
 1. 定义元数据：`ActionDefinition(pinyinInitials = listOf("dksz"))`。
-2. 注入 `ActionPinyinInitialsProvider`，由 Android Host 使用 ICU/Pinyin 实现中文标题/别名/分类转写。
+2. Compose 默认注入 `AndroidPinyinInitialsProvider`，使用 Android ICU 的 `Han-Latin` transliterator；Host 也可传入自定义 `ActionPinyinInitialsProvider` 替换默认实现。
 
 示例：
 
