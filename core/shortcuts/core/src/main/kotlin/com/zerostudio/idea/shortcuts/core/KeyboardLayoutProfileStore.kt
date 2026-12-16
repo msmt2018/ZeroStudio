@@ -42,6 +42,7 @@ object KeyboardLayoutProfileJsonCodec {
     fun import(source: String): KeyboardLayoutProfile {
         require(source.length <= 1_048_576) { "Keyboard layout JSON exceeds the 1 MiB import limit" }
         val dto = json.decodeFromString<KeyboardLayoutDto>(source)
+        require(dto.virtualMappings.all { it.characterCode in 0..0xFFFF }) { "Invalid virtual-key character code" }
         require(dto.schemaVersion == 1) { "Unsupported keyboard layout schema version: ${dto.schemaVersion}" }
         require(dto.physicalMappings.size <= 4096 && dto.virtualMappings.size <= 2048) { "Keyboard layout exceeds mapping limits" }
         val physical = dto.physicalMappings.associate { PhysicalKeyCode(it.page, it.usage) to ShortcutKey.valueOf(it.key) }
