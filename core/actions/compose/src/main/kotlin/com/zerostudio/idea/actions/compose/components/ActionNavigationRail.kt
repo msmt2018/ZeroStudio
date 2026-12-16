@@ -31,13 +31,14 @@ fun ActionNavigationRail(
     modifier: Modifier = Modifier,
     iconContent: ActionIconContent? = null,
     alwaysShowLabel: Boolean = false,
+    contentDescription: String = "Primary navigation",
     header: (@Composable ColumnScope.() -> Unit)? = null,
     footer: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
     val actions = rememberFlattenedActionTree(snapshot, ActionSurface.NAVIGATION)
         .filterIsInstance<ActionTreeProjectionEntry.Action>()
     NavigationRail(
-        modifier = modifier.focusGroup().semantics { contentDescription = "Primary navigation" },
+        modifier = modifier.focusGroup().semantics { this.contentDescription = contentDescription },
         header = header,
     ) {
         actions.forEach { entry ->
