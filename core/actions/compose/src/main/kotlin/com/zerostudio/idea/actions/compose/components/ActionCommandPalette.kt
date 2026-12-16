@@ -54,6 +54,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.zerostudio.idea.actions.compose.ActionIconContent
+import com.zerostudio.idea.actions.compose.search.AndroidPinyinInitialsProvider
 import com.zerostudio.idea.actions.core.model.ActionDefinition
 import com.zerostudio.idea.actions.core.model.ActionSurface
 import com.zerostudio.idea.actions.core.search.ActionHistory
@@ -134,8 +135,11 @@ fun ActionCommandPalette(
             )
         }
     }
-    val engine = remember(searchEngine, pinyinInitialsProvider) {
-        searchEngine ?: ActionSearchEngine(pinyinInitialsProvider = pinyinInitialsProvider)
+    val resolvedPinyinProvider = remember(pinyinInitialsProvider) {
+        pinyinInitialsProvider ?: AndroidPinyinInitialsProvider()
+    }
+    val engine = remember(searchEngine, resolvedPinyinProvider) {
+        searchEngine ?: ActionSearchEngine(pinyinInitialsProvider = resolvedPinyinProvider)
     }
     val searchIndex = remember(documents, engine) { engine.index(documents) }
     val historySnapshot = remember(history, historyRevision) { history.snapshot() }
