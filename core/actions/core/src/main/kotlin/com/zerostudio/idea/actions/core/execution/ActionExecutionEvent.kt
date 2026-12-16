@@ -23,6 +23,13 @@ sealed interface ActionExecutionEvent {
     override val occurredAt: Instant = Instant.now(),
   ) : ActionExecutionEvent
 
+  data class Rejected(
+    override val taskId: ActionTaskId,
+    override val actionId: ActionId,
+    val reason: String,
+    override val occurredAt: Instant = Instant.now(),
+  ) : ActionExecutionEvent
+
   data class Progress(
     override val taskId: ActionTaskId,
     override val actionId: ActionId,
