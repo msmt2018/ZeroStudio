@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material3.MaterialTheme
@@ -29,8 +30,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.unit.dp
 import com.zerostudio.idea.shortcuts.android.AndroidShortcutKeyMapper
-import com.zerostudio.idea.shortcuts.core.Shortcut
 import com.zerostudio.idea.shortcuts.core.ShortcutBinding
+import com.zerostudio.idea.shortcuts.core.Shortcut
 import com.zerostudio.idea.shortcuts.core.ShortcutCommandId
 import com.zerostudio.idea.shortcuts.core.ShortcutRegistrySnapshot
 import com.zerostudio.idea.shortcuts.core.ShortcutScope
@@ -47,6 +48,8 @@ fun ShortcutKeymapHudHost(
     snapshot: ShortcutRegistrySnapshot,
     activeScope: ShortcutScope,
     commandLabel: (ShortcutCommandId) -> String,
+    commandCategory: (ShortcutCommandId) -> String = { "General" },
+    shortcutLabel: (Shortcut) -> String = { it.toString() },
     modifier: Modifier = Modifier,
     holdMillis: Long = 420L,
     title: String = "Keyboard shortcuts",
@@ -90,10 +93,10 @@ fun ShortcutKeymapHudHost(
             exit = fadeOut(),
             modifier = Modifier.align(Alignment.BottomCenter).padding(12.dp),
         ) {
-            val bindings = remember(snapshot.revision, activeScope, commandLabel) {
+            val bindings = remember(snapshot.revision, activeScope, commandLabel, commandCategory) {
                 snapshot.bindings.filter { it.shortcut.scope.contains(activeScope) }
-                    .sortedWith(compareBy<ShortcutBinding> { commandLabel(it.commandId).lowercase() }
-                        .thenBy { it.shortcut.toString() })
+                    .sortedWith(compareBy<ShortcutBinding> { commandCategory(it.commandId).lowercase() }
+                        .thenBy { commandLabel(it.commandId).lowercase() }.thenBy { it.shortcut.toString() })
             }
             Surface(
                 color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
@@ -110,14 +113,22 @@ fun ShortcutKeymapHudHost(
                         Text(dismissHint, style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
+                    val groups = bindings.groupBy { commandCategory(it.commandId) }.toSortedMap()
                     LazyVerticalGrid(
                         columns = GridCells.Fixed(2),
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(20.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        items(bindings, key = { "${it.commandId.value}:${it.registrationId}" }) { binding ->
-                            HudBindingRow(binding, commandLabel(binding.commandId))
+                        groups.forEach { (category, categoryBindings) ->
+                            item(key = "category:$category", span = { GridItemSpan(maxLineSpan) }) {
+                                Text(category, style = MaterialTheme.typography.labelLarge,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.padding(top = 4.dp))
+                            }
+                            items(categoryBindings, key = { "${it.commandId.value}:${it.registrationId}" }) { binding ->
+                                HudBindingRow(commandLabel(binding.commandId), shortcutLabel(binding.shortcut))
+                            }
                         }
                     }
                 }
@@ -127,14 +138,14 @@ fun ShortcutKeymapHudHost(
 }
 
 @Composable
-private fun HudBindingRow(binding: ShortcutBinding, label: String) {
+private fun HudBindingRow(label: String, shortcutLabel: String) {
     Row(
         modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-        Text(binding.shortcut.toString(), style = MaterialTheme.typography.labelMedium,
+        Text(shortcutLabel, style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.primary)
     }
 }
