@@ -317,7 +317,7 @@ private fun TerminalSettings() {
                                     for (version in environment.versions) {
                                         SettingsChoice(
                                             title = version,
-                                            description = if (version == linuxVersion) "当前 Ubuntu Rootfs 版本" else "",
+                                            summary = if (version == linuxVersion) "当前 Ubuntu Rootfs 版本" else "Ubuntu Base Rootfs",
                                             selected = linuxVersion == version,
                                         ) {
                                             linuxVersion = version
