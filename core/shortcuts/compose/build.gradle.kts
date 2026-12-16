@@ -23,4 +23,11 @@ dependencies {
     api(libs.androidx.compose.foundation)
     api(libs.androidx.compose.material3)
     implementation(libs.androidx.activity.compose)
+
+    androidTestImplementation(composeBom)
+    androidTestImplementation(libs.tests.androidx.test.runner)
+    androidTestImplementation(libs.tests.androidx.junit)
+    androidTestImplementation(libs.androidx.compose.ui.test)
+    androidTestImplementation(libs.androidx.compose.ui.test.junit4)
+    debugImplementation(libs.androidx.compose.ui.test.manifest)
 }
