@@ -35,6 +35,7 @@ data class EditorSelectionAnchorSnapshot(
   val editorSessionId: String,
   val contextId: ActionContextId,
   val contextRevision: ActionRevision,
+  val geometryRevision: Long,
   val documentId: String,
   val documentVersion: Long,
   val anchorByteOffset: Long,
@@ -44,6 +45,7 @@ data class EditorSelectionAnchorSnapshot(
   init {
     require(editorSessionId.isNotBlank())
     require(documentId.isNotBlank())
+    require(geometryRevision >= 0L)
     require(documentVersion >= 0L)
     require(anchorByteOffset >= 0L)
     require(activeByteOffset >= 0L)
@@ -68,7 +70,11 @@ data class EditorSelectionAnchorSnapshot(
   }
 
   companion object {
-    fun from(context: ActionContext, boundsInRoot: Rect): EditorSelectionAnchorSnapshot? {
+    fun from(
+      context: ActionContext,
+      boundsInRoot: Rect,
+      geometryRevision: Long,
+    ): EditorSelectionAnchorSnapshot? {
       val sessionId = context.editorSessionId ?: return null
       val document = context.document ?: return null
       val selection = context.selection ?: return null
@@ -82,6 +88,7 @@ data class EditorSelectionAnchorSnapshot(
         editorSessionId = sessionId,
         contextId = context.id,
         contextRevision = context.revision,
+        geometryRevision = geometryRevision,
         documentId = document.documentId,
         documentVersion = document.version,
         anchorByteOffset = selection.anchorByteOffset,
@@ -102,13 +109,18 @@ class EditorSelectionAnchorState {
 
   val snapshots: StateFlow<EditorSelectionAnchorSnapshot?> = mutableSnapshots.asStateFlow()
 
-  fun publish(context: ActionContext, boundsInRoot: Rect?) {
-    val next = boundsInRoot?.let { EditorSelectionAnchorSnapshot.from(context, it) }
+  fun publish(context: ActionContext, boundsInRoot: Rect?, geometryRevision: Long) {
+    require(geometryRevision >= 0L)
+    val next = boundsInRoot?.let {
+      EditorSelectionAnchorSnapshot.from(context, it, geometryRevision)
+    }
     synchronized(lock) {
       val current = mutableSnapshots.value
       if (current != null &&
         current.editorSessionId == context.editorSessionId &&
-        current.contextRevision.value > context.revision.value) {
+        (current.contextRevision.value > context.revision.value ||
+          (current.contextRevision == context.revision &&
+            current.geometryRevision > geometryRevision))) {
         return
       }
       mutableSnapshots.value = next
