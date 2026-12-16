@@ -135,9 +135,9 @@ The selection geometry stream must be updated atomically with the editor's autho
 
 ## 9. Remaining editor-renderer integration gate
 
-The current editor architecture still records the native Compose input/layout/rendering host as transitional/incomplete. The Action toolbar binding therefore accepts a renderer-owned geometry `StateFlow`; it does not invent a fake producer from byte offsets or use the deprecated `editor/impl` runtime.
+The active `:editor-core:editor-presentation` module now provides `EditorSelectionAnchorGeometryMapper`. It reuses `EditorLayoutGeometryMapper` and exact grapheme-safe caret stops to union the measured selection fragments, rejects layout/document version mismatches, and translates the result by the viewport's root-local origin. `EditorSelectionAnchorState` publishes context-fenced snapshots and rejects an older context revision replacing a newer anchor.
 
-To complete end-to-end editor wiring, the active native editor renderer must publish `EditorSelectionAnchorSnapshot` from its real selection layout and update it on selection, scroll and layout changes. That work belongs to the active editor presentation/Compose host, not the deprecated `editor/impl` tree. Until this producer is mounted by the real editor owner, the toolbar renderer and Action Host binding are implemented, but automatic display in the live editor is not accepted.
+The current editor architecture still records the native Compose input/layout/rendering host as transitional/incomplete. The toolbar binding therefore consumes renderer-published geometry; it does not invent coordinates from byte offsets or use the deprecated `editor/impl` runtime. To complete end-to-end editor wiring, the real editor owner must call the geometry mapper with its current `EditorLayoutSnapshot`, primary selection `TextRange`, matching `DocumentVersion`, and viewport root origin, then publish the result through `EditorSelectionAnchorState` on selection, scroll and layout changes. Until that producer is mounted by the real editor owner, the toolbar renderer, geometry mapper and Action Host binding are implemented, but automatic display in the live editor is not accepted.
 
 ## 10. Acceptance gates
 
