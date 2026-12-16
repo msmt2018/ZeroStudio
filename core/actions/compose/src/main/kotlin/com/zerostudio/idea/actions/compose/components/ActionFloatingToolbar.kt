@@ -53,7 +53,10 @@ fun ActionFloatingToolbar(
 
     val entries = collectSelectionActions(snapshot.nodes)
     val validRecommendations = recommendations?.takeIf {
-        it.contextId == snapshot.contextId && it.contextRevision == snapshot.contextRevision
+        it.contextId == snapshot.contextId &&
+        it.contextRevision == snapshot.contextRevision &&
+        (it.treeRevision == null || it.treeRevision == snapshot.treeRevision) &&
+        (it.registryVersion == null || it.registryVersion == snapshot.registryVersion)
     }
     val ranked = entries.sortedWith(
         compareBy<FloatingActionEntry> {
