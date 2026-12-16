@@ -22,9 +22,9 @@ fun interface ActionPinyinInitialsProvider {
 class ActionSearchDocument(
   val definition: ActionDefinition,
   categoryPath: Collection<String> = emptyList(),
-  aliases: Collection<String> = emptyList(),
+  aliases: Collection<String> = definition.aliases,
   tags: Collection<String> = definition.keywords,
-  pinyinInitials: Collection<String> = emptyList(),
+  pinyinInitials: Collection<String> = definition.pinyinInitials,
   scopes: Collection<ShortcutScope> = definition.shortcuts.map { it.scope },
 ) {
   val categoryPath: List<String> = immutableStrings(categoryPath)
