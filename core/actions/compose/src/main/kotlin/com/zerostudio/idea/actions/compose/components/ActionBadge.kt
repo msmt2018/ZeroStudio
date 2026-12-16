@@ -59,6 +59,7 @@ fun ActionBadge(
         ActionBadgeStyle.COUNT -> countContentDescription?.invoke(count!!) ?: count!!.toString()
         ActionBadgeStyle.DOT -> contentDescription!!
     }
+    require(accessibleLabel.isNotBlank()) { "Badge accessibility label cannot be blank" }
     val palette = feedbackColors ?: actionFeedbackColors()
     val containerColor = status?.let(palette::containerColorFor) ?: BadgeDefaults.containerColor
     val contentColor = status?.let(palette::colorFor) ?: MaterialTheme.colorScheme.onError
