@@ -30,7 +30,7 @@ private data class VirtualMappingDto(val characterCode: Int, val key: String)
 
 /** Versioned JSON codec for custom hardware and soft-keyboard layout overrides. */
 object KeyboardLayoutProfileJsonCodec {
-    private val json = Json { prettyPrint = true; ignoreUnknownKeys = false }
+    private val json = Json { prettyPrint = true; encodeDefaults = true; ignoreUnknownKeys = false }
     fun export(profile: KeyboardLayoutProfile): String = json.encodeToString(
         KeyboardLayoutDto(
             id = profile.id,
@@ -40,6 +40,7 @@ object KeyboardLayoutProfileJsonCodec {
         ),
     )
     fun import(source: String): KeyboardLayoutProfile {
+        require(source.length <= 1_048_576) { "Keyboard layout JSON exceeds the 1 MiB import limit" }
         val dto = json.decodeFromString<KeyboardLayoutDto>(source)
         require(dto.schemaVersion == 1) { "Unsupported keyboard layout schema version: ${dto.schemaVersion}" }
         require(dto.physicalMappings.size <= 4096 && dto.virtualMappings.size <= 2048) { "Keyboard layout exceeds mapping limits" }
