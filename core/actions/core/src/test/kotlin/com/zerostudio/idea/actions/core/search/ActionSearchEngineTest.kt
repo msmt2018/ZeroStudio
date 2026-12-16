@@ -3,11 +3,11 @@ package com.zerostudio.idea.actions.core.search
 import com.zerostudio.idea.actions.core.model.ActionDefinition
 import com.zerostudio.idea.actions.core.model.ActionId
 import com.zerostudio.idea.actions.core.model.ActionProviderId
-import com.zerostudio.idea.actions.core.shortcut.Shortcut
-import com.zerostudio.idea.actions.core.shortcut.ShortcutKey
-import com.zerostudio.idea.actions.core.shortcut.ShortcutModifier
-import com.zerostudio.idea.actions.core.shortcut.ShortcutScope
-import com.zerostudio.idea.actions.core.shortcut.ShortcutStroke
+import com.zerostudio.idea.shortcuts.core.Shortcut
+import com.zerostudio.idea.shortcuts.core.ShortcutKey
+import com.zerostudio.idea.shortcuts.core.ShortcutModifier
+import com.zerostudio.idea.shortcuts.core.ShortcutScope
+import com.zerostudio.idea.shortcuts.core.ShortcutStroke
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
