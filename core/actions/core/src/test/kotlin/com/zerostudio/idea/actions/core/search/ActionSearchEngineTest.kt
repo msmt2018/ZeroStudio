@@ -138,6 +138,7 @@ class ActionSearchEngineTest {
     now = 200L
     history.record(first)
     assertEquals(2L, history.snapshot()[first]?.invocationCount)
+    now = 300L
     history.record(second)
     assertEquals(null, history.snapshot()[first])
     assertEquals(1L, history.snapshot()[second]?.invocationCount)
