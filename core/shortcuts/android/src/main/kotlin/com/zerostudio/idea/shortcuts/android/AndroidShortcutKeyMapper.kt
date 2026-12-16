@@ -31,6 +31,7 @@ object AndroidShortcutKeyMapper {
         KeyEvent.KEYCODE_DPAD_LEFT -> ShortcutKey.ARROW_LEFT
         KeyEvent.KEYCODE_DPAD_RIGHT -> ShortcutKey.ARROW_RIGHT
         KeyEvent.KEYCODE_PLUS, KeyEvent.KEYCODE_NUMPAD_ADD -> ShortcutKey.PLUS
+        KeyEvent.KEYCODE_NUMPAD_MULTIPLY -> ShortcutKey.ASTERISK
         KeyEvent.KEYCODE_MINUS, KeyEvent.KEYCODE_NUMPAD_SUBTRACT -> ShortcutKey.MINUS
         KeyEvent.KEYCODE_EQUALS -> ShortcutKey.EQUALS
         KeyEvent.KEYCODE_COMMA -> ShortcutKey.COMMA
@@ -109,6 +110,17 @@ object UsbHidUsKeyboardLayout : PhysicalKeyboardLayout {
             0x2A -> ShortcutKey.BACKSPACE
             0x2B -> ShortcutKey.TAB
             0x2C -> ShortcutKey.SPACE
+            0x2D -> ShortcutKey.MINUS
+            0x2E -> ShortcutKey.EQUALS
+            0x2F -> ShortcutKey.LEFT_BRACKET
+            0x30 -> ShortcutKey.RIGHT_BRACKET
+            0x31, 0x64 -> ShortcutKey.BACKSLASH
+            0x33 -> ShortcutKey.SEMICOLON
+            0x34 -> ShortcutKey.APOSTROPHE
+            0x35 -> ShortcutKey.GRAVE
+            0x36 -> ShortcutKey.COMMA
+            0x37 -> ShortcutKey.PERIOD
+            0x38 -> ShortcutKey.SLASH
             0x3A -> ShortcutKey.F1
             in 0x3B..0x45 -> ShortcutKey.valueOf("F${code.usage - 0x39}")
             in 0x68..0x73 -> ShortcutKey.valueOf("F${code.usage - 0x5B}")
@@ -122,11 +134,15 @@ object UsbHidUsKeyboardLayout : PhysicalKeyboardLayout {
             0x50 -> ShortcutKey.ARROW_LEFT
             0x51 -> ShortcutKey.ARROW_DOWN
             0x52 -> ShortcutKey.ARROW_UP
-            0x55 -> ShortcutKey.PLUS
+            0x54 -> ShortcutKey.SLASH
+            0x55 -> ShortcutKey.ASTERISK
             0x56 -> ShortcutKey.MINUS
-            0x57 -> ShortcutKey.EQUALS
+            0x57 -> ShortcutKey.PLUS
             0x58 -> ShortcutKey.ENTER
-            0x59 -> ShortcutKey.DIGIT_1
+            in 0x59..0x61 -> ShortcutKey.valueOf("DIGIT_${code.usage - 0x58}")
+            0x62 -> ShortcutKey.DIGIT_0
+            0x63 -> ShortcutKey.PERIOD
+            0x67 -> ShortcutKey.EQUALS
             else -> null
         }
     }
