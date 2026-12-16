@@ -32,7 +32,7 @@ KeymapProfileJsonCodec exports and imports schema-versioned JSON. The KeymapProf
 ## Compose components
 
 - ShortcutSequenceHandler emits generic ShortcutCommandId values and never invokes feature code.
-- ShortcutKeymapHudHost displays the currently applicable bindings in a two-column translucent bottom panel while Ctrl/Cmd is held; ShortcutBadge is the reusable feature-neutral shortcut pill.
+- ShortcutKeymapHudHost displays the currently applicable bindings in a two-column translucent bottom panel while Ctrl/Cmd is held, groups by host-provided category, and accepts a bindingFilter for disabled/unavailable commands; ShortcutBadge is the reusable feature-neutral shortcut pill.
 - ShortcutRecorder captures one-to-four-stroke hardware shortcuts; Enter can be recorded as a key and the Apply button commits the sequence.
 
 ## Actions integration
