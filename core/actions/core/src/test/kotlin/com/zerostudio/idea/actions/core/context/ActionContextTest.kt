@@ -103,10 +103,80 @@ class ActionContextTest {
     assertEquals(listOf("editor", "selection"), scopes.values)
   }
 
+  @Test
+  fun semanticSlotsAreTypedImmutableAndBoundToTheDocument() {
+    val slots = ActionSemanticContext.of(
+      ActionSemanticSlot.SelectionRange(
+        documentId = "document-1",
+        documentVersion = 12L,
+        startByteOffset = 4L,
+        endByteOffset = 16L,
+        startLine = 2L,
+        endLine = 3L,
+      ),
+      ActionSemanticSlot.DiagnosticError(
+        code = "KOTLIN_UNRESOLVED_REFERENCE",
+        message = "Unresolved reference",
+        severity = ActionSemanticSlot.DiagnosticError.Severity.ERROR,
+        startByteOffset = 4L,
+        endByteOffset = 16L,
+      ),
+      ActionSemanticSlot.AstNodeType("kotlin", "call_expression"),
+      ActionSemanticSlot.GitDiffHunk(
+        baseRevision = "base",
+        targetRevision = "head",
+        oldStartLine = 10L,
+        oldLineCount = 2L,
+        newStartLine = 10L,
+        newLineCount = 3L,
+        changeType = ActionSemanticSlot.GitDiffHunk.ChangeType.MODIFIED,
+        filePath = "src/Main.kt",
+      ),
+    )
+    val context = context(
+      document = document(byteLength = 32L),
+      semantic = slots,
+    )
+
+    assertEquals(4, context.semantic.slots.size)
+    assertEquals(
+      "call_expression",
+      context.semantic.get<ActionSemanticSlot.AstNodeType>(ActionSemanticSlotKey.AST_NODE_TYPE)?.nodeType,
+    )
+  }
+
+  @Test(expected = IllegalArgumentException::class)
+  fun semanticSelectionRangeMustMatchDocumentVersion() {
+    context(
+      document = document(version = 12L, byteLength = 32L),
+      semantic = ActionSemanticContext.of(
+        ActionSemanticSlot.SelectionRange("document-1", 11L, 0L, 1L),
+      ),
+    )
+  }
+
+  @Test(expected = IllegalArgumentException::class)
+  fun semanticDiagnosticRangeMustFitDocument() {
+    context(
+      document = document(byteLength = 32L),
+      semantic = ActionSemanticContext.of(
+        ActionSemanticSlot.DiagnosticError(
+          code = "E",
+          message = "Error",
+          severity = ActionSemanticSlot.DiagnosticError.Severity.ERROR,
+          startByteOffset = 4L,
+          endByteOffset = 33L,
+        ),
+      ),
+    )
+  }
+
+
   private fun context(
     document: ActionDocumentSnapshot? = null,
     selection: ActionSelectionSnapshot? = null,
     attributes: Map<String, ActionValue> = emptyMap(),
+    semantic: ActionSemanticContext = ActionSemanticContext.Empty,
   ) = ActionContext(
     id = ActionContextId("editor-session-1"),
     revision = ActionRevision(12L),
@@ -114,6 +184,7 @@ class ActionContextTest {
     document = document,
     selection = selection,
     attributes = attributes,
+    semantic = semantic,
   )
 
   private fun document(
