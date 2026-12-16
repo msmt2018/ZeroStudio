@@ -24,10 +24,10 @@ fun ActionBadge(
     count: Int? = null,
     maxCount: Int = 99,
     contentDescription: String? = null,
-    countContentDescription: ((Int) -> String)? = null,
-    dotContentDescription: String = "Notification",
     status: ActionFeedbackStatus? = null,
     feedbackColors: ActionFeedbackColors? = null,
+    countContentDescription: ((Int) -> String)? = null,
+    dotContentDescription: String = "Notification",
 ) {
     require(maxCount >= 1) { "Badge maxCount must be positive" }
     require(dotContentDescription.isNotBlank()) { "Badge dot content description cannot be blank" }
