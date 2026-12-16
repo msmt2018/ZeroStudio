@@ -20,7 +20,7 @@ class DataStoreKeyboardLayoutProfileStore(
     private val json = Json { ignoreUnknownKeys = false }
     override val layouts: Flow<List<KeyboardLayoutProfile>> = dataStore.data.map { preferences ->
         preferences[LAYOUTS_KEY]?.let { encoded ->
-            json.decodeFromString<List<String>>(encoded).map(KeyboardLayoutProfileJsonCodec::import)
+            json.decodeFromString<List<String>>(encoded).map { encodedLayout -> KeyboardLayoutProfileJsonCodec.import(encodedLayout) }
         }.orEmpty()
     }
 
@@ -29,7 +29,7 @@ class DataStoreKeyboardLayoutProfileStore(
             val current = preferences[LAYOUTS_KEY]?.let { json.decodeFromString<List<String>>(it) }
                 ?.map(KeyboardLayoutProfileJsonCodec::import).orEmpty()
             val updated = current.filterNot { it.id == profile.id } + profile
-            preferences[LAYOUTS_KEY] = json.encodeToString(updated.map(KeyboardLayoutProfileJsonCodec::export))
+            preferences[LAYOUTS_KEY] = json.encodeToString(updated.map { profile -> KeyboardLayoutProfileJsonCodec.export(profile) })
         }
     }
 
@@ -37,7 +37,7 @@ class DataStoreKeyboardLayoutProfileStore(
         dataStore.edit { preferences ->
             val current = preferences[LAYOUTS_KEY]?.let { json.decodeFromString<List<String>>(it) }
                 ?.map(KeyboardLayoutProfileJsonCodec::import).orEmpty()
-            preferences[LAYOUTS_KEY] = json.encodeToString(current.filterNot { it.id == layoutId }.map(KeyboardLayoutProfileJsonCodec::export))
+            preferences[LAYOUTS_KEY] = json.encodeToString(current.filterNot { it.id == layoutId }.map { profile -> KeyboardLayoutProfileJsonCodec.export(profile) })
         }
     }
 
