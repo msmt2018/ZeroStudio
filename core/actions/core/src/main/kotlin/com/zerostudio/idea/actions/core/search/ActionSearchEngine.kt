@@ -143,6 +143,7 @@ class ActionSearchEngine(
     require(query.length <= MAX_QUERY_LENGTH) { "Search query cannot exceed $MAX_QUERY_LENGTH characters" }
     require(nowMillis >= 0L)
     val terms = tokenize(query)
+    if (query.isNotBlank() && terms.isEmpty()) return emptyList()
     return index.entries.asSequence()
       .filter { indexed -> matchesFilters(indexed.document, filters) }
       .mapNotNull { indexed ->
@@ -320,7 +321,9 @@ class ActionSearchEngine(
   }
 
   private fun tokenize(query: String): List<String> =
-    query.trim().split(Regex("\\s+")).map { it.trim() }.filter(String::isNotEmpty)
+    query.trim().split(Regex("[^\\p{L}\\p{N}]+"))
+      .map { it.trim() }
+      .filter(String::isNotEmpty)
 
   private companion object {
     const val MAX_QUERY_LENGTH = 256
