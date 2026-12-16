@@ -570,7 +570,7 @@ private suspend fun setupEnvironment(
                     "Ubuntu ${Settings.linux_distribution_version} is unavailable for this device ABI"
                 )
                 runOnUiThread { onStatus("Installing Ubuntu ${artifact.release}") }
-                UbuntuRootfsInstaller.install(application!!) { line ->
+                UbuntuRootfsInstaller.install(application!!, artifact) { line ->
                     runOnUiThread { onInstallLog(line) }
                 }
             }
