@@ -120,11 +120,28 @@ extract_ubuntu_rootfs() {
 }
 
 if [ ! -f "$ROOTFS_READY_MARKER" ] || ! rootfs_is_complete; then
+  ROOTFS_FINAL_DIR=$ROOTFS_DIR
+  ROOTFS_STAGING_DIR="${ROOTFS_DIR}.installing"
+  mkdir -p "$(dirname "$ROOTFS_FINAL_DIR")"
+  rm -rf "$ROOTFS_STAGING_DIR"
+
+  # Keep the previous rootfs intact until the staged archive has been extracted
+  # and validated successfully.
+  ROOTFS_DIR=$ROOTFS_STAGING_DIR
   extract_ubuntu_rootfs
   if ! rootfs_is_complete; then
     echo "Ubuntu rootfs extraction failed: missing required symlinks or shell executable (/bin/sh)."
+    rm -rf "$ROOTFS_STAGING_DIR"
     exit 1
   fi
+
+  rm -rf "$ROOTFS_FINAL_DIR"
+  if ! mv "$ROOTFS_STAGING_DIR" "$ROOTFS_FINAL_DIR"; then
+    echo "Ubuntu rootfs installation failed: cannot activate staged rootfs."
+    exit 1
+  fi
+  ROOTFS_DIR=$ROOTFS_FINAL_DIR
+  ROOTFS_READY_MARKER=$ROOTFS_DIR/.zerostudio-rootfs-ready
   : > "$ROOTFS_READY_MARKER"
 else
   probe_guest_bins
@@ -171,6 +188,13 @@ cat > "$ROOTFS_DIR/etc/hosts" <<HOSTS
 127.0.0.1 localhost.localdomain localhost ZeroStudio
 ::1 localhost.localdomain localhost ip6-localhost ip6-loopback
 HOSTS
+
+# The downloader invokes this script in install-only mode. Do not start a
+# foreground interactive shell while preparing the environment.
+if [ "${TERMIX_INSTALL_ONLY:-0}" = "1" ]; then
+  echo "Ubuntu rootfs is installed and ready: $ROOTFS_DIR"
+  exit 0
+fi
 
 ARGS="--kill-on-exit"
 ARGS="$ARGS -w /root"
