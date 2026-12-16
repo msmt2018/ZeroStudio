@@ -2,6 +2,8 @@ package com.zerostudio.idea.shortcuts.core
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 import org.junit.Test
 
 class ShortcutInfrastructureTest {
@@ -89,6 +91,19 @@ class ShortcutInfrastructureTest {
         assertEquals(ShortcutKey.Q, restored.physicalLayout().resolve(PhysicalKeyCode(0x07, 0x04)))
         assertEquals(ShortcutKey.S, restored.virtualMapper().mapTextShortcut('ß')?.key)
         assertEquals(ShortcutModifier.CTRL, restored.physicalLayout().resolveModifier(PhysicalKeyCode(0x07, 0xE0)))
+    }
+
+    @Test
+    fun inMemoryKeyboardLayoutStorePersistsActiveSelection() = runBlocking {
+        val first = KeyboardLayoutProfile("us-custom", "US Custom")
+        val second = KeyboardLayoutProfile("de-custom", "DE Custom")
+        val store = InMemoryKeyboardLayoutProfileStore(listOf(first))
+        assertEquals("us-custom", store.activeLayoutId.first())
+        store.upsert(second)
+        store.setActive("de-custom")
+        assertEquals("de-custom", store.activeLayoutId.first())
+        store.delete("de-custom")
+        assertEquals(null, store.activeLayoutId.first())
     }
 
     @Test
