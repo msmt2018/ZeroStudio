@@ -1,0 +1,67 @@
+package com.zerostudio.idea.shortcuts.core
+
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.decodeFromString
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+
+interface KeyboardLayoutProfileStore {
+    val layouts: Flow<List<KeyboardLayoutProfile>>
+    suspend fun upsert(profile: KeyboardLayoutProfile)
+    suspend fun delete(layoutId: String)
+}
+
+@Serializable
+private data class KeyboardLayoutDto(
+    val schemaVersion: Int = 1,
+    val id: String,
+    val name: String,
+    val physicalMappings: List<PhysicalMappingDto> = emptyList(),
+    val virtualMappings: List<VirtualMappingDto> = emptyList(),
+)
+@Serializable
+private data class PhysicalMappingDto(val page: Int, val usage: Int, val key: String)
+@Serializable
+private data class VirtualMappingDto(val characterCode: Int, val key: String)
+
+/** Versioned JSON codec for custom hardware and soft-keyboard layout overrides. */
+object KeyboardLayoutProfileJsonCodec {
+    private val json = Json { prettyPrint = true; ignoreUnknownKeys = false }
+    fun export(profile: KeyboardLayoutProfile): String = json.encodeToString(
+        KeyboardLayoutDto(
+            id = profile.id,
+            name = profile.name,
+            physicalMappings = profile.physicalMappings.map { (code, key) -> PhysicalMappingDto(code.page, code.usage, key.name) },
+            virtualMappings = profile.virtualMappings.map { (character, key) -> VirtualMappingDto(character.code, key.name) },
+        ),
+    )
+    fun import(source: String): KeyboardLayoutProfile {
+        val dto = json.decodeFromString<KeyboardLayoutDto>(source)
+        require(dto.schemaVersion == 1) { "Unsupported keyboard layout schema version: ${dto.schemaVersion}" }
+        require(dto.physicalMappings.size <= 4096 && dto.virtualMappings.size <= 2048) { "Keyboard layout exceeds mapping limits" }
+        val physical = dto.physicalMappings.associate { PhysicalKeyCode(it.page, it.usage) to ShortcutKey.valueOf(it.key) }
+        val virtual = dto.virtualMappings.associate { it.characterCode.toChar() to ShortcutKey.valueOf(it.key) }
+        require(physical.size == dto.physicalMappings.size && virtual.size == dto.virtualMappings.size) {
+            "Keyboard layout contains duplicate mapping entries"
+        }
+        return KeyboardLayoutProfile(dto.id, dto.name, physical, virtual)
+    }
+}
+
+class InMemoryKeyboardLayoutProfileStore(
+    initial: Collection<KeyboardLayoutProfile> = emptyList(),
+) : KeyboardLayoutProfileStore {
+    private val state = MutableStateFlow(initial.associateBy { it.id })
+    override val layouts: Flow<List<KeyboardLayoutProfile>> = state.asStateFlow().let { flow ->
+        kotlinx.coroutines.flow.map(flow) { it.values.sortedBy { layout -> layout.name.lowercase() } }
+    }
+    override suspend fun upsert(profile: KeyboardLayoutProfile) {
+        state.value = state.value + (profile.id to profile)
+    }
+    override suspend fun delete(layoutId: String) {
+        state.value = state.value - layoutId
+    }
+}
