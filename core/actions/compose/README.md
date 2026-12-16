@@ -142,6 +142,8 @@ The canonical template catalog entries are `view.empty.error`, `view.state.permi
 
 ## Floating selection toolbar template
 
+Full design and editor integration contract: [Floating Selection Toolbar](../FLOATING_SELECTION_TOOLBAR.md).
+
 `FloatingSelectionToolbarTemplate` composes the existing `ActionSelectionToolbar` inside Material 3 Expressive `HorizontalFloatingToolbar`. It receives a root-local pixel `anchorBounds`, measures the toolbar and uses `FloatingSelectionToolbarPositioner` to center it over the visible selection, prefer the space above, fall below near the top edge, and clamp to viewport insets when neither side fits. The selection and viewport rectangles must share one coordinate space. The template does not infer text geometry from offsets, inspect pointer coordinates, mutate selection state, own focus or dispatch handlers. It filters actions through `SELECTION_TOOLBAR`, renders compact icon buttons with accessible action labels and forwards the original resolved Action node. The host remains responsible for publishing fresh selection geometry on selection/layout/scroll changes.
 
 `EditorFloatingSelectionToolbar` in `:editor-core:editor-core` binds this template to `EditorActionSurfaceHost` and the canonical `EditorActionTrees.selectionToolbar`. `EditorSelectionAnchorSnapshot` fences geometry by editor session, context identity/revision, document identity/version and directional UTF-8 byte endpoints. A stale or collapsed selection cannot display the toolbar. Dispatch uses the existing Compose Action Host and Action Dispatcher; the editor renderer owns the `StateFlow` that publishes geometry. This is a geometry contract and host binding, not a claim that the unfinished native editor layout currently publishes it.
