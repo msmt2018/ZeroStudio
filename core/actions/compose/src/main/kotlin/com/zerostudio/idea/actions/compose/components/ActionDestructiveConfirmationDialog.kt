@@ -46,6 +46,9 @@ fun ActionDestructiveConfirmationDialog(
     modifier: Modifier = Modifier,
     confirmLabel: String = "Delete",
     cancelLabel: String = "Cancel",
+    destructiveStatusLabel: String = "Destructive action",
+    confirmationInstruction: (String) -> String = { "Type exactly: $it" },
+    confirmationInputLabel: String = "Confirmation phrase",
     riskSummary: String? = null,
     confirmationPhrase: String? = null,
     confirmationInput: String = "",
@@ -60,6 +63,7 @@ fun ActionDestructiveConfirmationDialog(
 ) {
     require(title.isNotBlank() && message.isNotBlank())
     require(confirmLabel.isNotBlank() && cancelLabel.isNotBlank())
+    require(destructiveStatusLabel.isNotBlank() && confirmationInputLabel.isNotBlank())
     require(riskSummary == null || riskSummary.isNotBlank())
     require(confirmationPhrase == null || confirmationPhrase.isNotBlank())
     require(busyMessage == null || busyMessage.isNotBlank())
@@ -95,7 +99,7 @@ fun ActionDestructiveConfirmationDialog(
                     ActionStatusIndicator(
                         status = ActionFeedbackStatus.WARNING,
                         style = ActionStatusIndicatorStyle.BADGE,
-                        label = "Destructive action",
+                        label = destructiveStatusLabel,
                     )
                 }
                 Text(message, style = MaterialTheme.typography.bodyMedium)
@@ -107,7 +111,7 @@ fun ActionDestructiveConfirmationDialog(
                 if (confirmationPhrase != null) {
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(
-                            "Type exactly: $confirmationPhrase",
+                            confirmationInstruction(confirmationPhrase),
                             style = MaterialTheme.typography.labelLarge,
                         )
                         OutlinedTextField(
@@ -116,7 +120,7 @@ fun ActionDestructiveConfirmationDialog(
                             modifier = Modifier.fillMaxWidth().testTag("destructive-confirmation-input"),
                             enabled = !isBusy,
                             singleLine = true,
-                            label = { Text("Confirmation phrase") },
+                            label = { Text(confirmationInputLabel) },
                             isError = confirmationInput.isNotEmpty() && !phraseMatches,
                         )
                     }
