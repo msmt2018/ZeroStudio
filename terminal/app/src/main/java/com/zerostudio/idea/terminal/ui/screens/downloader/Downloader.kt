@@ -145,6 +145,9 @@ fun Downloader(
                     outputFile = Rootfs.reTerminal.child(rootfsFileName),
                     checksumUrl = ubuntuArtifact.checksumUrl,
                     checksumFileName = ubuntuArtifact.archiveFileName,
+                    checksumCacheFile = Rootfs.reTerminal
+                        .child(".checksums")
+                        .child("ubuntu-${ubuntuArtifact.release.lowercase().replace(Regex("\\s+"), "-")}-SHA256SUMS"),
                 )
             } else {
                 DownloadFile(rootfsUrls, Rootfs.reTerminal.child(rootfsFileName))
@@ -417,6 +420,7 @@ private data class DownloadFile(
     val expectedSha256: String? = null,
     val checksumUrl: String? = null,
     val checksumFileName: String? = null,
+    val checksumCacheFile: File? = null,
 )
 
 private suspend fun setupEnvironment(
@@ -807,11 +811,18 @@ private fun DownloadFile.resolveExpectedSha256(): String? {
     expectedSha256?.let { return it }
     val sumsUrl = checksumUrl ?: return null
     val fileName = checksumFileName ?: return null
+    checksumCacheFile?.takeIf { it.isFile }?.let { cachedFile ->
+        parseSha256Sums(cachedFile.readText(), fileName)?.let { return it }
+    }
     val sums = OkHttpClient().newCall(Request.Builder().url(sumsUrl).build()).execute().use { response ->
         if (!response.isSuccessful) {
             throw Exception("Failed to download checksum file from $sumsUrl: HTTP ${response.code}")
         }
         response.body?.string() ?: throw Exception("Empty checksum file from $sumsUrl")
+    }
+    checksumCacheFile?.let { cache ->
+        cache.parentFile?.mkdirs()
+        cache.writeText(sums)
     }
     return parseSha256Sums(sums, fileName)
         ?: throw Exception("Checksum for $fileName not found in $sumsUrl")
