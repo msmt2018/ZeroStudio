@@ -150,7 +150,7 @@ Action Navigation 与页面 Destination 分离：Navigation 控件消费 Destina
 ### 4.2 Action surfaces
 - ActionToolbar / ActionBottomBar / ActionOverflow
 - ActionDropdownMenu / ActionCascadingMenu / ActionContextMenu
-- ActionSelectionToolbar / ActionEditorGutterMenu
+- ActionSelectionToolbar / ActionFloatingToolbar / ActionEditorGutterMenu
 - ActionCommandPalette / ActionQuickActions
 - ActionNavigationBar / ActionNavigationRail / ActionNavigationDrawer
 - ActionTabBar / ActionTabContextMenu
@@ -592,3 +592,12 @@ Pointer deltas are accumulated from the gesture-start ratio, preventing event lo
 ### Exact-head compile correction (2026-12-15)
 
 The Actions Core Validation #1280 compile exposed an invalid one-parameter Foundation `selectable` callback in `ActionDialogPicker` and an unsupported Compose `Role.Slider` reference in `ActionSplitPane`. Both are corrected in production source. Split-pane divider remains focusable and adjustable through progress range/state and semantic set-progress actions, without assigning a role not supported by this Compose version. Fresh exact-head CI remains pending; no pass is asserted.
+
+
+### Contextual floating selection toolbar
+
+`ActionFloatingToolbar` is the selection-anchored Material 3 presentation of the existing
+`SELECTION_TOOLBAR` Action surface. The host supplies root-local selection/viewport geometry and
+the original Action dispatch callback. Context-matching `ActionRecommendationSnapshot` values
+promote relevant actions; remaining actions move into a controlled overflow menu. The renderer
+never derives geometry from byte offsets or executes handlers directly.
