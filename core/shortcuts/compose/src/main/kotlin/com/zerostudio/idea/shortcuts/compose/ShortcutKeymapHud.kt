@@ -27,7 +27,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.input.key.nativeKeyEvent
 import androidx.compose.ui.unit.dp
 import com.zerostudio.idea.shortcuts.android.AndroidShortcutKeyMapper
 import com.zerostudio.idea.shortcuts.core.Shortcut
