@@ -168,8 +168,8 @@ object UbuntuRootfsDownloader {
 
     private fun parseSha256Sums(content: String, archiveFileName: String): String? =
         content.lineSequence()
-            .map(String::trim)
-            .filter(String::isNotEmpty)
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
             .firstNotNullOfOrNull { line ->
                 val parts = line.split(Regex("\\s+"), limit = 2)
                 if (parts.size != 2) return@firstNotNullOfOrNull null
