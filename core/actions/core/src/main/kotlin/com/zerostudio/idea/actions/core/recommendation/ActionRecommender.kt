@@ -51,12 +51,16 @@ class ActionRecommendationRequest(
   context: ActionContext,
   candidates: Collection<ActionDefinition>,
   val limit: Int = 5,
+  val treeRevision: Long? = null,
+  val registryVersion: Long? = null,
 ) {
   val context: ActionRecommendationContext = ActionRecommendationContext.from(context)
   val candidates: List<ActionDefinition> =
     Collections.unmodifiableList(candidates.distinctBy { it.id }.take(MAX_CANDIDATES))
   init {
     require(limit in 1..MAX_RECOMMENDATIONS)
+    require(treeRevision == null || treeRevision >= 0L)
+    require(registryVersion == null || registryVersion >= 0L)
     require(candidates.size <= MAX_CANDIDATES) {
       "Recommendation candidates exceed the maximum of $MAX_CANDIDATES"
     }
@@ -95,6 +99,8 @@ interface ActionRecommender {
 data class ActionRecommendationSnapshot(
   val contextId: com.zerostudio.idea.actions.core.model.ActionContextId,
   val contextRevision: com.zerostudio.idea.actions.core.model.ActionRevision,
+  val treeRevision: Long? = null,
+  val registryVersion: Long? = null,
   recommendations: Collection<ActionRecommendation>,
   failures: Collection<ActionRecommendationFailure> = emptyList(),
 ) {
@@ -184,6 +190,8 @@ class ActionRecommendationResolver(
     ActionRecommendationSnapshot(
       contextId = request.context.id,
       contextRevision = request.context.revision,
+      treeRevision = request.treeRevision,
+      registryVersion = request.registryVersion,
       recommendations = merged,
       failures = failures.toList().sortedBy { it.recommenderId },
     )
