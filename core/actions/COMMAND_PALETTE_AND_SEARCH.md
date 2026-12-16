@@ -91,7 +91,7 @@ Command Palette 是所有可发现 Action 的统一入口。它不建立第二�
 
 - `Git Commit & Push` → `gcp`
 - `OpenDefaultFile` → `odf`
-- `HTTPServerSettings` → `https`
+- `HTTPServerSettings` → `hss`
 
 匹配 acronym 时，结果会把首字母位置映射回原始标题，以便 Compose 高亮。
 
