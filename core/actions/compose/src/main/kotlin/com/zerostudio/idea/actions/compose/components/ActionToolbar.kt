@@ -44,6 +44,7 @@ fun ActionToolbar(
     surface: ActionSurface = ActionSurface.TOOLBAR,
     contentDescription: String? = null,
     itemSpacing: Dp = 4.dp,
+    iconOnly: Boolean = false,
 ) {
     val entries = flatten(snapshot.nodes, surface)
     Row(
@@ -67,15 +68,15 @@ fun ActionToolbar(
                         enabled = false,
                         disabledReason = node.state.disabledReason ?: "Parent action group is disabled",
                     )
-                    when (node.definition.presentationKind) {
-                        ActionPresentationKind.ICON_BUTTON -> ActionIconButton(
+                    when {
+                        iconOnly || node.definition.presentationKind == ActionPresentationKind.ICON_BUTTON -> ActionIconButton(
                             definition = node.definition,
                             state = state,
                             onClick = { onAction(node) },
                             surface = surface,
                             iconContent = iconContent,
                         )
-                        ActionPresentationKind.CHIP -> ActionChip(
+                        node.definition.presentationKind == ActionPresentationKind.CHIP -> ActionChip(
                             node = node,
                             onClick = { onAction(node) },
                             ancestorsEnabled = entry.ancestorsEnabled,
