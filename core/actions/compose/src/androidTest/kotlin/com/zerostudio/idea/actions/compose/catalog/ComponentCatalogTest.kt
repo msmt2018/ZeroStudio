@@ -64,7 +64,7 @@ class ComponentCatalogTest {
             composeBom = "2026.11.01",
             material3 = "1.5.0",
             material3Adaptive = "1.3.0",
-            material3AdaptiveNavigationSuite = "1.5.0",
+            material3AdaptiveNavigationSuite = "1.4.0",
         )
         val catalog = MaterialComponentCatalog.standard(version)
 
@@ -80,6 +80,14 @@ class ComponentCatalogTest {
         assertEquals(
             CatalogEntryStatus.IMPLEMENTED,
             catalog.find(MaterialComponentId("material3.adaptive-navigation"))?.status,
+        )
+        assertEquals(
+            CatalogValidationStatus.TEST_SOURCE_PRESENT,
+            catalog.find(MaterialComponentId("material3.adaptive-navigation"))?.validation,
+        )
+        assertEquals(
+            "androidx.compose.material3:material3-adaptive-navigation-suite",
+            catalog.find(MaterialComponentId("material3.adaptive-navigation"))?.artifact?.coordinate,
         )
         assertTrue(catalog.entries.all { it.version == version })
     }
@@ -207,6 +215,11 @@ class ComponentCatalogTest {
         val navigationRail = catalog.find(ActionComponentId("action.navigation-rail"))!!
         assertEquals(ActionComponentValidation.TEST_SOURCE_PRESENT, navigationRail.validation)
         assertTrue(navigationRail.testPaths.single().endsWith("/NavigationSurfaceTemplatesTest.kt"))
+        val adaptiveNavigation = catalog.find(ActionComponentId("action.adaptive-navigation-suite"))!!
+        assertEquals(ActionComponentValidation.TEST_SOURCE_PRESENT, adaptiveNavigation.validation)
+        assertTrue(adaptiveNavigation.sourcePath.endsWith("/ActionAdaptiveNavigationSuite.kt"))
+        assertTrue(adaptiveNavigation.testPaths.single().endsWith("/ActionAdaptiveNavigationSuiteTest.kt"))
+        assertTrue(adaptiveNavigation.materialComponentIds.contains(MaterialComponentId("material3.adaptive-navigation")))
         assertEquals(
             ActionComponentValidation.TEST_SOURCE_PRESENT,
             catalog.find(ActionComponentId("action.navigation-rail"))?.validation,

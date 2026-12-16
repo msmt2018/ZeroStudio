@@ -6,8 +6,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import com.zerostudio.idea.actions.compose.haptics.ActionHapticType
-import com.zerostudio.idea.actions.compose.haptics.LocalActionHapticFeedback
 
 /**
  * Emits semantic selection feedback only after a host-published selection actually changes.
@@ -31,9 +29,9 @@ fun rememberActionSelectionHaptics(
         if (previousSelected != selected) {
             feedback?.perform(
                 when {
-                    !toggle -> ActionHapticType.SEGMENT_TICK
-                    selected -> ActionHapticType.TOGGLE_ON
-                    else -> ActionHapticType.TOGGLE_OFF
+                    !toggle -> ActionHapticEvent.SELECTION_TICK
+                    selected -> ActionHapticEvent.TOGGLE_ON
+                    else -> ActionHapticEvent.TOGGLE_OFF
                 },
             )
             previousSelected = selected

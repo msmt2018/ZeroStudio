@@ -165,16 +165,15 @@ Full design and editor integration contract: [Floating Selection Toolbar](../FLO
 
 ## Command palette template
 
-`CommandPaletteTemplate` is the canonical `menu.command.palette` entry point. It delegates tree projection, search, focus acquisition and command dispatch to `ActionCommandPalette`; it does not own command execution, task lifecycle, shortcut registration or navigation.
+`CommandPaletteTemplate` is the canonical `menu.command.palette` entry point over `ActionCommandPalette`. Search is implemented by Core's precomputed `ActionSearchIndex`, not by Compose substring filtering.
 
-- Hosts provide localized search, clear and empty-result labels. Header and footer slots allow application-specific context without coupling the shared component to feature UI.
-- Results are bounded to 1–5,000 entries (default 200); search matches title, subtitle, description and keywords against the immutable resolved snapshot.
-- Action eligibility and checked/loading/progress/badge state remain projections of the resolved tree. The host receives the original resolved Action node and remains responsible for invoking the unified dispatcher.
-- Search is scoped to actions that explicitly target `COMMAND_PALETTE` and opt into command-palette presentation. Results retain their resolved Group/Submenu ancestry and render stable section headings.
-- Up/Down navigation skips disabled actions and wraps through interactable results; Enter dispatches only the selected interactable action and Escape dismisses. Keyboard selection scrolls the corresponding row into view.
-- Hosts can supply a shortcut-label resolver; shortcuts are rendered as trailing metadata without suppressing the built-in loading indicator.
-- The canonical catalog now contains 47 templates: 32 implemented with source/test paths and 15 planned. Navigation Drawer and Navigation Rail now have dedicated canonical template entry points and a shared navigation-surface instrumentation suite. This is source registration only; CI and device verification remain separate gates.
-
+- Hosts can provide a persistent `ActionHistory`; the optional template fallback is in-memory only. Increment `historyRevision` when the host publishes a changed history snapshot.
+- Search covers title, aliases, tags/keywords, category path, subtitle, description, ActionId, explicit pinyin initials and Android ICU-generated pinyin initials (replaceable by a host provider). Word/camel-hump acronyms support queries such as `gcp` for `Git Commit & Push`.
+- History ranking combines capped logarithmic invocation frequency with exponential recency decay (7-day default half-life).
+- The UI supports live title highlighting, category-path chips, hierarchical `ShortcutScope` chips, right-side `ActionBadge` shortcut labels, Arrow Up/Down, Enter and Escape.
+- Only visible actions that opt into `supportsCommandPalette` and `ActionSurface.COMMAND_PALETTE` are indexed. Parent disabled state is inherited; disabled/busy commands cannot be dispatched.
+- `ActionCommandPaletteShortcut.register(shortcutRegistry)` registers Ctrl+Shift+P using the existing conflict-safe Core shortcut registry. Attach `Modifier.actionCommandPaletteShortcut(...)` to the Host keyboard focus surface; conflicting bindings are reported and never overwritten.
+- The palette returns the original resolved Action node. Dispatch, persistence, context capture and lifecycle remain Host responsibilities. Record successful executions from every Action entry point in the same history store.
 
 ## Action panel template
 
@@ -306,7 +305,7 @@ Catalog registration records source and instrumentation paths; it is not CI or d
 
 See [Interaction Design System](../INTERACTION_DESIGN_SYSTEM.md) for the normative Material 3 visual-state, motion, accessibility, touch-target and semantic haptic contract.
 
-The Compose-only `interaction/ActionHapticFeedback.kt` exposes a policy-driven adapter over `LocalHapticFeedback`, plus `ActionHapticProvider` / `LocalActionHapticPolicy` for screen-scoped user settings and a default 40ms frequent-tick throttle. Its `performResult(ActionResult)` helper maps terminal success/failure from the host's single result observer; it deliberately ignores Deferred, Cancelled, navigation and input requests. It intentionally does not vibrate on every Action click. Emit asynchronous Confirm/Reject feedback only from the host's single authoritative result observer; do not duplicate Material/Foundation toggle feedback. Current initial 48dp target enforcement covers ActionButton, ActionIconButton, ActionListItem and ActionChip. `interaction/ActionMotion.kt` supplies shared motion tokens and a restrained pressed-scale modifier used by ActionButton/IconButton. Other controls remain subject to the documented integration and verification gates.
+The Compose-only `interaction/ActionHapticFeedback.kt` is the single semantic haptic implementation. `ActionTheme` injects `ActionHapticPolicy` through `ActionHapticProvider` / `LocalActionHapticPolicy` and exposes the same adapter through `LocalActionHapticFeedback`; components must not create a second feedback adapter. `ActionHapticEvent` is the sole semantic event vocabulary, and frequent selection ticks share one monotonic-clock rate limiter (40ms by default). Its `performResult(ActionResult)` helper maps terminal success/failure from the host's single result observer; it deliberately ignores Deferred, Cancelled, navigation and input requests. It intentionally does not vibrate on every Action click. Emit asynchronous Confirm/Reject feedback only from the host's single authoritative result observer; do not duplicate Material/Foundation toggle feedback. Current initial 48dp target enforcement covers ActionButton, ActionIconButton, ActionListItem and ActionChip. `interaction/ActionMotion.kt` supplies shared motion tokens and a restrained pressed-scale modifier used by ActionButton/IconButton. Other controls remain subject to the documented integration and verification gates.
 
 ## 2026-12-15 — Compose Context Menu focusGroup CI correction
 

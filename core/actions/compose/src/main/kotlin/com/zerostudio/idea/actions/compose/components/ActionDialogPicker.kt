@@ -21,8 +21,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
-import com.zerostudio.idea.actions.compose.haptics.ActionHapticType
-import com.zerostudio.idea.actions.compose.haptics.LocalActionHapticFeedback
+import com.zerostudio.idea.actions.compose.interaction.ActionHapticEvent
+import com.zerostudio.idea.actions.compose.interaction.LocalActionHapticFeedback
 import androidx.compose.ui.unit.dp
 
 enum class ActionDialogPickerMode { SINGLE, MULTIPLE }
@@ -85,11 +85,11 @@ fun ActionDialogPicker(
         }
         if (nextSelection != selectedIds) {
             val haptic = when (mode) {
-                ActionDialogPickerMode.SINGLE -> ActionHapticType.SEGMENT_TICK
+                ActionDialogPickerMode.SINGLE -> ActionHapticEvent.SELECTION_TICK
                 ActionDialogPickerMode.MULTIPLE -> if (checked) {
-                    ActionHapticType.TOGGLE_ON
+                    ActionHapticEvent.TOGGLE_ON
                 } else {
-                    ActionHapticType.TOGGLE_OFF
+                    ActionHapticEvent.TOGGLE_OFF
                 }
             }
             haptics?.perform(haptic)

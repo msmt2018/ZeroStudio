@@ -78,13 +78,21 @@ data class ActionHapticPolicy(
 /** Host-level default policy; feature scopes can override it with [ActionHapticProvider]. */
 val LocalActionHapticPolicy = staticCompositionLocalOf { ActionHapticPolicy.Default }
 
+/** Null outside ActionTheme; consumers treat the absence of a theme as a silent no-op. */
+val LocalActionHapticFeedback = staticCompositionLocalOf<ActionHapticFeedback?> { null }
+
 /** Apply one user/host policy to all nested Action renderers. */
 @Composable
 fun ActionHapticProvider(
     policy: ActionHapticPolicy,
     content: @Composable () -> Unit,
 ) {
-    CompositionLocalProvider(LocalActionHapticPolicy provides policy, content = content)
+    val feedback = rememberActionHapticFeedback(policy)
+    CompositionLocalProvider(
+        LocalActionHapticPolicy provides policy,
+        LocalActionHapticFeedback provides feedback,
+        content = content,
+    )
 }
 
 /** Compose adapter over the platform-provided haptic implementation. */

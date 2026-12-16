@@ -72,7 +72,7 @@ Feature Providers
 
 | 模块 | 职责 | 允许依赖 |
 |---|---|---|
-| `:core:actions:core` | 纯 Kotlin 契约、Registry、Resolver、Tree、Dispatcher、Task 模型 | Kotlin、Coroutines Core |
+| `:core:actions:core` | Action 契约、Registry、Resolver、Tree、Dispatcher、Task 模型 | Kotlin、Coroutines Core、shortcuts-core |\n| `:core:shortcuts:core` | 独立快捷键模型、Scope、Registry、Chord、冲突检测、Keymap Profile 与 JSON | Kotlin、Coroutines Core、Kotlinx Serialization |\n| `:core:shortcuts:android` | Android KeyEvent / USB HID / DataStore 适配 | shortcuts-core、AndroidX DataStore |\n| `:core:shortcuts:compose` | 通用快捷键输入、HUD 与 ShortcutRecorder | shortcuts-core、shortcuts-android、Compose |
 | `:core:actions:android` | Android Context/资源/Intent/系统能力适配 | AndroidX Core 等 |
 | `:core:actions:compose` | Compose Runtime、Foundation、Material3 Renderer 与 Compose Navigation Host | actions-core、Compose |
 | `:core:actions:legacy` | 旧 Menu、View、Drawable、Fragment Navigation 适配 | actions-core、Android UI |
