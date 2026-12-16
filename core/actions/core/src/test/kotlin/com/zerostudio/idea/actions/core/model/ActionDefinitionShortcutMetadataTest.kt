@@ -2,7 +2,6 @@ package com.zerostudio.idea.actions.core.model
 
 import com.zerostudio.idea.shortcuts.core.Shortcut
 import com.zerostudio.idea.shortcuts.core.ShortcutKey
-import com.zerostudio.idea.shortcuts.core.ShortcutModifier
 import com.zerostudio.idea.shortcuts.core.ShortcutScope
 import com.zerostudio.idea.shortcuts.core.ShortcutStroke
 import org.junit.Assert.assertEquals
@@ -37,9 +36,7 @@ class ActionDefinitionShortcutMetadataTest {
                 id = ActionId("editor.ambiguous"),
                 providerId = ActionProviderId("editor.core"),
                 title = "Ambiguous",
-                shortcuts = listOf(low, Shortcut(listOf(ShortcutStroke(
-                    ShortcutKey.P, setOf(ShortcutModifier.SHIFT),
-                )), scope, priority = 2)),
+                shortcuts = listOf(low, Shortcut(listOf(ShortcutStroke(ShortcutKey.P)), scope, priority = 2)),
             )
         }
     }
