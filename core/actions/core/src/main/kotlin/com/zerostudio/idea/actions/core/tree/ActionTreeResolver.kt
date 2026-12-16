@@ -770,7 +770,12 @@ class ActionTreeResolver(
           )
           if (parentVisible && evaluated == null) {
             val failure = evaluationFailure
-            reasons += if (failure != null) {
+            reasons += if (failure?.message == "Action is not registered") {
+              ActionTreeDiagnosticReason(
+                ActionTreeDiagnosticCode.ACTION_NOT_REGISTERED,
+                failure.message,
+              )
+            } else if (failure != null) {
               ActionTreeDiagnosticReason(
                 ActionTreeDiagnosticCode.ACTION_EVALUATION_FAILED,
                 failure.message,
