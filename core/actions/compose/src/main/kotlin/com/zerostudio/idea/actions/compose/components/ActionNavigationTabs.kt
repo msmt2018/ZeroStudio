@@ -25,6 +25,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import com.zerostudio.idea.actions.compose.ActionIconContent
+import com.zerostudio.idea.actions.compose.tree.ActionTreeProjectionEntry
+import com.zerostudio.idea.actions.compose.tree.flattenActionTree
 import com.zerostudio.idea.actions.core.model.ActionSurface
 import com.zerostudio.idea.actions.core.tree.ActionTreeSnapshot
 import com.zerostudio.idea.actions.core.tree.ResolvedActionTreeNode
@@ -34,11 +36,6 @@ enum class ActionNavigationTabsLayout {
     FIXED,
     SCROLLABLE,
 }
-
-private data class NavigationTabEntry(
-    val node: ResolvedActionTreeNode.Action,
-    val ancestorsEnabled: Boolean,
-)
 
 /**
  * Material 3 primary navigation tabs backed by a resolved immutable Action tree.
@@ -70,7 +67,10 @@ fun ActionNavigationTabs(
         "overflowContentDescription cannot be blank"
     }
 
-    val entries = remember(snapshot.nodes) { collectNavigationTabs(snapshot.nodes) }
+    val entries = remember(snapshot.nodes) {
+        flattenActionTree(snapshot.nodes, ActionSurface.NAVIGATION)
+            .filterIsInstance<ActionTreeProjectionEntry.Action>()
+    }
     val selectedIndices = entries.indices.filter { entries[it].node.state.checked }
     require(entries.isEmpty() || selectedIndices.size == 1) {
         "Navigation tabs require exactly one checked destination when destinations exist"
@@ -212,28 +212,4 @@ private fun NavigationTab(
             null
         },
     )
-}
-
-private fun collectNavigationTabs(
-    nodes: List<ResolvedActionTreeNode>,
-    ancestorsEnabled: Boolean = true,
-): List<NavigationTabEntry> = buildList {
-    nodes.forEach { node ->
-        when (node) {
-            is ResolvedActionTreeNode.Action -> {
-                if (node.state.visible && ActionSurface.NAVIGATION in node.definition.surfaces) {
-                    add(NavigationTabEntry(node, ancestorsEnabled))
-                }
-            }
-
-            is ResolvedActionTreeNode.Group ->
-                addAll(collectNavigationTabs(node.children, ancestorsEnabled && node.enabled))
-
-            is ResolvedActionTreeNode.Submenu ->
-                addAll(collectNavigationTabs(node.children, ancestorsEnabled && node.enabled))
-
-            is ResolvedActionTreeNode.Separator,
-            is ResolvedActionTreeNode.Header -> Unit
-        }
-    }
 }
