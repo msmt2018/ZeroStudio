@@ -146,6 +146,7 @@ class MaterialComponentCatalog private constructor(descriptors: Collection<Mater
                 artifact: MaterialComponentArtifact = MaterialComponentArtifact.MATERIAL3,
                 stability: MaterialApiStability = MaterialApiStability.STABLE,
                 status: CatalogEntryStatus = CatalogEntryStatus.IMPLEMENTED,
+                validation: CatalogValidationStatus = CatalogValidationStatus.NOT_COVERED,
                 notes: String? = null,
                 docs: String = "https://developer.android.com/develop/ui/compose/components",
             ) = MaterialComponentDescriptor(
@@ -157,7 +158,7 @@ class MaterialComponentCatalog private constructor(descriptors: Collection<Mater
                 version = version,
                 stability = stability,
                 status = status,
-                validation = CatalogValidationStatus.NOT_COVERED,
+                validation = validation,
                 documentationUrl = docs,
                 notes = notes,
             )
