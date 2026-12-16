@@ -12,4 +12,5 @@ android {
 dependencies {
     api(projects.core.shortcuts.core)
     implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.datastore.preferences)
 }
