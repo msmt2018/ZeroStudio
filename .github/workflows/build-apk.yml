@@ -10,7 +10,6 @@ on:
   push:
     branches:
       - main
-      - refactor/actions-gallery-final
   pull_request:
     branches:
       - main
