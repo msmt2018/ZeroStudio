@@ -14,7 +14,7 @@ Command Palette 是所有可发现 Action 的统一入口。它不建立第二�
 - `ActionInvoker` / `ActionDispatcher` 仍是执行链路；Palette 不直接调用 Handler。
 - `ShortcutRegistry` 仍负责快捷键冲突检测和 Scope 解析。
 
-没有新增 Gradle 模块：搜索引擎属于现有纯 Kotlin/JVM `:core:actions:core`，UI 属于现有 `:core:actions:compose`。这与 Actions 已有 Core/Adapter 分层一致，避免为了两个包引入额外模块依赖与构建边界。
+快捷键基础设施现已独立到 `:core:shortcuts:core`、`:core:shortcuts:android` 与 `:core:shortcuts:compose`。ActionSearchEngine 仍属于 `:core:actions:core`，Command Palette UI 仍属于 `:core:actions:compose`；Actions 只通过 `ShortcutCommandId` 适配快捷键，不再拥有快捷键模型、注册表或平台 KeyEvent 映射。
 
 ## 2. 源码地图
 
@@ -23,7 +23,7 @@ Command Palette 是所有可发现 Action 的统一入口。它不建立第二�
 | `core/.../model/ActionDefinition.kt` | Action 元数据：title、subtitle、description、aliases、keywords、pinyinInitials、surfaces、shortcuts |
 | `core/.../search/ActionSearchEngine.kt` | 多字段索引投影、模糊匹配、匹配高亮位置、过滤和综合评分 |
 | `core/.../search/ActionHistory.kt` | 历史契约、不可变快照、有界线程安全内存实现 |
-| `core/.../shortcut/ActionCommandPaletteShortcut.kt` | 默认 Ctrl+Shift+P 快捷键注册 |
+| `core/.../shortcut/ActionCommandPaletteShortcut.kt` | Actions 专属的 Ctrl+Shift+P 命令适配器；基础注册表位于 `core/shortcuts` |
 | `compose/.../components/ActionCommandPalette.kt` | 模态 UI、搜索输入、分类/Scope 筛选、匹配高亮、快捷键徽标和键盘导航 |
 | `compose/.../keyboard/ActionCommandPaletteShortcut.kt` | 将注册的 Palette ActionId 路由到 Host 的打开回调 |
 | `core/.../search/*Test.kt` | JVM 算法、历史排序和快捷键冲突测试 |
