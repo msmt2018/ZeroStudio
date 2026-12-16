@@ -459,6 +459,7 @@ private fun TemplateInteractivePreview(templateId: String) {
                     label = { Text("Template input") },
                 )
                 Button(onClick = { enabled = !enabled }) { Text("Apply selection") }
+                Text(if (enabled) "Selection applied" else "Selection not applied")
             }
             templateId.contains("command") || templateId.contains("context") ||
                 templateId.contains("menu") -> {
