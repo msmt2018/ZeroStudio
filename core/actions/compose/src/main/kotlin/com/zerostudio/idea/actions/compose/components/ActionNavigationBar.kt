@@ -12,8 +12,8 @@ import androidx.compose.foundation.focusGroup
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.zerostudio.idea.actions.compose.ActionIconContent
-import com.zerostudio.idea.actions.compose.haptics.ActionHapticType
-import com.zerostudio.idea.actions.compose.haptics.LocalActionHapticFeedback
+import com.zerostudio.idea.actions.compose.interaction.ActionHapticEvent
+import com.zerostudio.idea.actions.compose.interaction.LocalActionHapticFeedback
 import com.zerostudio.idea.actions.core.model.ActionSurface
 import com.zerostudio.idea.actions.core.tree.ActionTreeSnapshot
 import com.zerostudio.idea.actions.core.tree.ResolvedActionTreeNode
@@ -63,7 +63,7 @@ fun ActionNavigationBar(
                 selected = node.state.checked,
                 onClick = {
                     if (enabled && !node.state.checked) {
-                        haptics?.perform(ActionHapticType.SEGMENT_TICK)
+                        haptics?.perform(ActionHapticEvent.SELECTION_TICK)
                         onAction(node)
                     }
                 },
