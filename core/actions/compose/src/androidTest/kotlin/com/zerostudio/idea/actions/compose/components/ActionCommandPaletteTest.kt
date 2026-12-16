@@ -90,6 +90,25 @@ class ActionCommandPaletteTest {
     }
 
     @Test
+    fun paletteUsesAndroidPinyinProviderByDefault() {
+        val command = action("settings.open", "打开设置")
+        composeRule.setContent {
+            MaterialTheme {
+                ActionCommandPalette(
+                    snapshot = snapshot(command),
+                    history = InMemoryActionHistory(),
+                    visible = true,
+                    onDismissRequest = {},
+                    onAction = {},
+                )
+            }
+        }
+
+        composeRule.onNodeWithTag("action-command-palette-search").performTextInput("dksz")
+        composeRule.onNodeWithText("打开设置").assertExists()
+    }
+
+    @Test
     fun androidIcuProviderGeneratesChinesePinyinInitials() {
         val initials = AndroidPinyinInitialsProvider().initials("打开设置")
         assertTrue(initials.contains("dksz"))
