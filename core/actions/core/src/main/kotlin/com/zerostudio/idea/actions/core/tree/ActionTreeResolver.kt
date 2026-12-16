@@ -171,7 +171,7 @@ class ActionTreeResolver(
       registryVersion = registry.version,
       dynamicProviderRegistryVersion = dynamicProviders.version,
     )
-    if (canCache) cached(cacheKey)?.let { return@coroutineScope it }
+    if (canCache && !captureDiagnostics) cached(cacheKey)?.let { return@coroutineScope it }
 
     val evaluated = evaluateActions(orderedIds, context, registry)
     val resolved = resolveNodes(
@@ -200,7 +200,7 @@ class ActionTreeResolver(
         emptyList()
       },
     )
-    if (canCache && snapshot.failures.isEmpty() && snapshot.dynamicFailures.isEmpty()) {
+    if (canCache && !captureDiagnostics && snapshot.failures.isEmpty() && snapshot.dynamicFailures.isEmpty()) {
       cache(cacheKey, snapshot)
     }
     snapshot
@@ -728,7 +728,7 @@ class ActionTreeResolver(
       }
       is SubmenuNode -> node.children.any(::actionVisible)
       is DynamicGroupNode -> dynamicFailures.none { it.nodeId == node.id }
-      is SeparatorNode, is HeaderNode -> true
+      is SeparatorNode, is HeaderNode -> false
     }
 
     fun actionEnabled(node: ActionTreeNode): Boolean = when (node) {
