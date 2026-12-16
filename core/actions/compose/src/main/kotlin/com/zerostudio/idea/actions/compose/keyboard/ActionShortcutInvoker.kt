@@ -6,8 +6,8 @@ import com.zerostudio.idea.actions.compose.ActionInvoker
 import com.zerostudio.idea.actions.core.model.ActionDefinition
 import com.zerostudio.idea.actions.core.model.ActionId
 import com.zerostudio.idea.actions.core.execution.ActionSource
-import com.zerostudio.idea.actions.core.shortcut.ShortcutRegistrySnapshot
-import com.zerostudio.idea.actions.core.shortcut.ShortcutScope
+import com.zerostudio.idea.shortcuts.core.ShortcutRegistrySnapshot
+import com.zerostudio.idea.shortcuts.core.ShortcutScope
 
 /**
  * Connects the Compose shortcut host to the unified Actions execution pipeline.
