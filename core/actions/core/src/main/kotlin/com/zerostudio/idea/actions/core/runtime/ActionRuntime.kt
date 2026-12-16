@@ -12,9 +12,10 @@ import com.zerostudio.idea.actions.core.provider.ActionProviderRegistry
 import com.zerostudio.idea.actions.core.registry.ActionQuery
 import com.zerostudio.idea.actions.core.registry.DefaultActionRegistry
 import com.zerostudio.idea.actions.core.registry.RegistrySnapshot
-import com.zerostudio.idea.actions.core.shortcut.Shortcut
-import com.zerostudio.idea.actions.core.shortcut.ShortcutRegistrationResult
-import com.zerostudio.idea.actions.core.shortcut.ShortcutRegistry
+import com.zerostudio.idea.shortcuts.core.Shortcut
+import com.zerostudio.idea.shortcuts.core.ShortcutRegistrationResult
+import com.zerostudio.idea.shortcuts.core.ShortcutRegistry
+import com.zerostudio.idea.shortcuts.core.ShortcutCommandId
 import com.zerostudio.idea.actions.core.state.ActionState
 import com.zerostudio.idea.actions.core.state.ActionStateKey
 import com.zerostudio.idea.actions.core.state.ActionStateSnapshot
@@ -153,7 +154,7 @@ class ActionRuntime(
     require(actionRegistry.find(actionId) != null) {
       "Cannot register a shortcut for an action that is not registered: $actionId"
     }
-    shortcutRegistry.register(actionId, shortcut)
+    shortcutRegistry.register(ShortcutCommandId(actionId.value), shortcut)
   }
 
   suspend fun resolveTree(

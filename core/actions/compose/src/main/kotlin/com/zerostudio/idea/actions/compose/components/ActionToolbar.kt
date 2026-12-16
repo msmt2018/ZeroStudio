@@ -15,18 +15,12 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.zerostudio.idea.actions.compose.ActionIconContent
+import com.zerostudio.idea.actions.compose.tree.ActionTreeProjectionEntry
+import com.zerostudio.idea.actions.compose.tree.rememberFlattenedActionTree
 import com.zerostudio.idea.actions.core.model.ActionPresentationKind
 import com.zerostudio.idea.actions.core.model.ActionSurface
 import com.zerostudio.idea.actions.core.tree.ActionTreeSnapshot
 import com.zerostudio.idea.actions.core.tree.ResolvedActionTreeNode
-
-private sealed interface ToolbarEntry {
-    data class Action(
-        val node: ResolvedActionTreeNode.Action,
-        val ancestorsEnabled: Boolean,
-    ) : ToolbarEntry
-    data object Separator : ToolbarEntry
-}
 
 /**
  * Renders a resolved immutable tree as a horizontally scrollable Material3 action surface.
@@ -45,27 +39,31 @@ fun ActionToolbar(
     contentDescription: String? = null,
     itemSpacing: Dp = 4.dp,
 ) {
-    val entries = flatten(snapshot.nodes, surface)
+    val entries = rememberFlattenedActionTree(snapshot, surface, insertGroupSeparators = true)
     Row(
         modifier = modifier
             .focusGroup()
             .horizontalScroll(rememberScrollState())
-            .semantics { this.contentDescription = contentDescription ?: "Actions toolbar" },
+            .then(
+                if (contentDescription == null) Modifier else Modifier.semantics {
+                    this.contentDescription = contentDescription
+                },
+            ),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(itemSpacing),
     ) {
         entries.forEachIndexed { index, entry ->
             when (entry) {
-                ToolbarEntry.Separator -> {
+                ActionTreeProjectionEntry.Separator -> {
                     if (index > 0 && index < entries.lastIndex) {
                         VerticalDivider(modifier = Modifier.height(24.dp))
                     }
                 }
-                is ToolbarEntry.Action -> {
+                is ActionTreeProjectionEntry.Action -> {
                     val node = entry.node
                     val state = if (entry.ancestorsEnabled) node.state else node.state.copy(
                         enabled = false,
-                        disabledReason = node.state.disabledReason ?: "Parent action group is disabled",
+                        disabledReason = node.state.disabledReason,
                     )
                     when (node.definition.presentationKind) {
                         ActionPresentationKind.ICON_BUTTON -> ActionIconButton(
@@ -91,55 +89,8 @@ fun ActionToolbar(
                         )
                     }
                 }
+                is ActionTreeProjectionEntry.Header -> Unit
             }
         }
     }
-}
-
-private fun flatten(
-    nodes: List<ResolvedActionTreeNode>,
-    surface: ActionSurface,
-): List<ToolbarEntry> {
-    val entries = ArrayList<ToolbarEntry>()
-
-    fun append(target: MutableList<ToolbarEntry>, node: ResolvedActionTreeNode, ancestorsEnabled: Boolean) {
-        when (node) {
-            is ResolvedActionTreeNode.Action -> {
-                if (node.state.visible && surface in node.definition.surfaces) {
-                    target += ToolbarEntry.Action(node, ancestorsEnabled)
-                }
-            }
-            is ResolvedActionTreeNode.Group -> {
-                val children = ArrayList<ToolbarEntry>()
-                node.children.forEach { append(children, it, ancestorsEnabled && node.enabled) }
-                if (children.isNotEmpty()) {
-                    if (target.isNotEmpty() && target.last() != ToolbarEntry.Separator) {
-                        target += ToolbarEntry.Separator
-                    }
-                    target += children
-                }
-            }
-            is ResolvedActionTreeNode.Submenu -> {
-                val children = ArrayList<ToolbarEntry>()
-                node.children.forEach { append(children, it, ancestorsEnabled && node.enabled) }
-                if (children.isNotEmpty()) {
-                    if (target.isNotEmpty() && target.last() != ToolbarEntry.Separator) {
-                        target += ToolbarEntry.Separator
-                    }
-                    target += children
-                }
-            }
-            is ResolvedActionTreeNode.Separator -> {
-                if (target.isNotEmpty() && target.last() != ToolbarEntry.Separator) {
-                    target += ToolbarEntry.Separator
-                }
-            }
-            is ResolvedActionTreeNode.Header -> Unit
-        }
-    }
-
-    nodes.forEach { append(entries, it, true) }
-    while (entries.firstOrNull() == ToolbarEntry.Separator) entries.removeAt(0)
-    while (entries.lastOrNull() == ToolbarEntry.Separator) entries.removeAt(entries.lastIndex)
-    return entries
 }

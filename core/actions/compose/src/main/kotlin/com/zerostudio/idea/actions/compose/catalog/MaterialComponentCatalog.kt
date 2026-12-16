@@ -146,6 +146,7 @@ class MaterialComponentCatalog private constructor(descriptors: Collection<Mater
                 artifact: MaterialComponentArtifact = MaterialComponentArtifact.MATERIAL3,
                 stability: MaterialApiStability = MaterialApiStability.STABLE,
                 status: CatalogEntryStatus = CatalogEntryStatus.IMPLEMENTED,
+                validation: CatalogValidationStatus = CatalogValidationStatus.NOT_COVERED,
                 notes: String? = null,
                 docs: String = "https://developer.android.com/develop/ui/compose/components",
             ) = MaterialComponentDescriptor(
@@ -157,7 +158,7 @@ class MaterialComponentCatalog private constructor(descriptors: Collection<Mater
                 version = version,
                 stability = stability,
                 status = status,
-                validation = CatalogValidationStatus.NOT_COVERED,
+                validation = validation,
                 documentationUrl = docs,
                 notes = notes,
             )
@@ -219,7 +220,12 @@ class MaterialComponentCatalog private constructor(descriptors: Collection<Mater
                         } else {
                             CatalogEntryStatus.IMPLEMENTED
                         },
-                        notes = "Uses the separately versioned androidx.compose.material3:material3-adaptive-navigation-suite artifact."),
+                        validation = if (version.material3AdaptiveNavigationSuite == null) {
+                            CatalogValidationStatus.NOT_COVERED
+                        } else {
+                            CatalogValidationStatus.TEST_SOURCE_PRESENT
+                        },
+                        notes = "Rendered by ActionAdaptiveNavigationSuite; requires the separately versioned androidx.compose.material3:material3-adaptive-navigation-suite artifact."),
                     entry("material3.checkbox", MaterialComponentCategory.SELECTION, "Checkboxes",
                         "Checkbox", "TriStateCheckbox"),
                     entry("material3.radio-button", MaterialComponentCategory.SELECTION, "Radio buttons", "RadioButton"),

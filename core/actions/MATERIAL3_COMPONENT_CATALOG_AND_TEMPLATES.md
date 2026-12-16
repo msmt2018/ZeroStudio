@@ -279,6 +279,10 @@ Action Navigation 与页面 Destination 分离：Navigation 控件消费 Destina
 
 每个示例必须有预览、可交互状态、参数说明、对应 Material 3 API、Action adapter 用法、主题切换和边界情况。不要只提供静态截图。
 
+### 8.1 Executable Showcase harness
+
+`ActionShowcaseScreen` is the runnable Compose gallery entry point in `compose/catalog/ActionShowcaseScreen.kt`. It provides searchable Material metadata and interactive previews for Actions, Menus, Navigation, Selection, Inputs, Communication, Containment, Theme and Interaction. The Templates section exposes the Action Template Catalog and expandable interactive previews for the corresponding template contracts. Embed the composable in a sample Activity, Compose Preview host or instrumentation harness; it intentionally does not create an application Activity or take ownership of production navigation. UI test source: `compose/src/androidTest/.../catalog/ActionShowcaseScreenTest.kt`. This source registration is not a CI/device acceptance claim.
+
 ## 9. 版本与依赖治理
 
 - 使用项目 Version Catalog 管理 Compose BOM、Material3、Material3 Adaptive、Foundation、UI、UI Tooling 和测试依赖。
@@ -349,7 +353,7 @@ The Compose module now contains the first production metadata catalogs:
 - `ActionTemplateCatalog` indexes the complete 34-entry menu/view template set from §5 (16 menu templates and 18 view templates), with deterministic ordering, duplicate rejection, category/surface/status/validation filters and text/dependency search. All 34 standard entries are explicitly `PLANNED`; this is catalog metadata, not template UI implementation.
 - `ComponentCatalogTest` and `ActionTemplateCatalogTest` cover version parsing/ordering, BOM calendar validation, component and template catalog invariants, parameter constraints, immutability, dependency discovery, and evidence/status boundaries.
 
-The current Version Catalog declares Compose BOM `2026.11.01`, Material 3 `1.5.0`, and Material 3 Adaptive `1.3.0`. The Adaptive Navigation Suite is a separate artifact (`androidx.compose.material3:material3-adaptive-navigation-suite`); until its version is explicitly declared in the project Version Catalog, that catalog entry remains `planned`. See the [official NavigationSuiteScaffold API reference](https://developer.android.com/reference/kotlin/androidx/compose/material3/adaptive/navigationsuite/NavigationSuiteScaffold.composable) and [adaptive navigation setup](https://developer.android.com/develop/adaptive-apps/guides/build-adaptive-navigation).
+The Version Catalog declares Compose BOM `2026.11.01`, Material 3 `1.5.0`, Material 3 Adaptive `1.3.0`, and the separately versioned Adaptive Navigation Suite artifact (`androidx.compose.material3:material3-adaptive-navigation-suite:1.4.0`). The `material3.adaptive-navigation` catalog entry is now `IMPLEMENTED` when the suite version is supplied to `MaterialComponentVersion`; its validation is `TEST_SOURCE_PRESENT` while exact-head CI remains pending. `ActionAdaptiveNavigationSuite` is the Action-aware renderer over `NavigationSuiteScaffold`, with host-published selection and shared tree projection. See the [official NavigationSuiteScaffold API reference](https://developer.android.com/reference/kotlin/androidx/compose/material3/adaptive/navigationsuite/NavigationSuiteScaffold.composable) and [adaptive navigation setup](https://developer.android.com/develop/adaptive-apps/guides/build-adaptive-navigation).
 
 These files establish metadata discovery only. They do not constitute the Action Template Catalog, template implementations, Showcase/Gallery, or Phase 7 completion. The catalog test sources are present; CI execution remains a separate acceptance requirement.
 
@@ -382,9 +386,9 @@ The catalog and contract types are implemented. Of the 34 standard templates, `m
 
 ### 13.4 Command Palette template entry point
 
-The canonical `menu.command.palette` entry now has a production Composable wrapper, `CommandPaletteTemplate`, over the shared `ActionCommandPalette` renderer. The wrapper exposes host-localized search/clear/empty-result labels and header/footer slots; it does not own command execution, shortcut registration, task lifecycle or navigation. Search is limited to the immutable resolved snapshot and actions that explicitly support `COMMAND_PALETTE`. Results are bounded to 1–5,000 (default 200). The component and template paths plus the existing instrumentation source are registered in `ActionTemplateCatalog`.
+The canonical `menu.command.palette` entry is exposed through `CommandPaletteTemplate` and the shared `ActionCommandPalette` renderer. Core provides a precomputed `ActionSearchIndex`, multi-field fuzzy matching, acronym/camel-hump matching, host-injected pinyin initials, aliases/tags/category path search, and ActionHistory frequency + exponential recency ranking. The Compose UI provides live title highlighting, category-path and ShortcutScope filters, ActionBadge shortcut metadata, bounded results, Up/Down navigation, Enter dispatch, Escape dismissal and selected-row scrolling.
 
-The renderer now preserves Group/Submenu ancestry as section headings, supports wrapping Up/Down navigation that skips non-interactable actions, dispatches the selected interactable action on Enter, dismisses on Escape, scrolls the keyboard-selected result into view, and accepts a host shortcut-label resolver. Focus restoration, RTL, TalkBack, fontScale, adaptive-window and device-level keyboard/mouse tests remain required before full acceptance. The catalog status records source/test presence only and must not be interpreted as CI or device verification.
+The host can provide persistent `ActionHistory` and increment `historyRevision` when its snapshot changes. The default compatibility-template history is in-memory only. Ctrl+Shift+P is registered through `ActionCommandPaletteShortcut.register` and the existing conflict-safe `ShortcutRegistry`; it never overwrites an overlapping binding. The palette returns the original resolved Action node; execution, persistence, context and lifecycle remain Host-owned. Focus restoration, RTL, TalkBack, fontScale, adaptive-window and device-level keyboard/mouse tests remain required before full acceptance. Source/test registration is not CI or device verification.
 
 
 ### 13.5 Navigation Drawer and Rail template entry points
@@ -592,3 +596,11 @@ Pointer deltas are accumulated from the gesture-start ratio, preventing event lo
 ### Exact-head compile correction (2026-12-15)
 
 The Actions Core Validation #1280 compile exposed an invalid one-parameter Foundation `selectable` callback in `ActionDialogPicker` and an unsupported Compose `Role.Slider` reference in `ActionSplitPane`. Both are corrected in production source. Split-pane divider remains focusable and adjustable through progress range/state and semantic set-progress actions, without assigning a role not supported by this Compose version. Fresh exact-head CI remains pending; no pass is asserted.
+
+## Adaptive Navigation Suite implementation audit — 2026-12-16
+
+The earlier statement that Adaptive Navigation Suite was unimplemented is superseded. The repository now contains the production adapter `compose/components/ActionAdaptiveNavigationSuite.kt`, its instrumentation source `compose/src/androidTest/.../components/ActionAdaptiveNavigationSuiteTest.kt`, the Version Catalog entry `material3AdaptiveNavigationSuite = "1.4.0"`, and the `:core:actions:compose` implementation dependency. The adapter uses `NavigationSuiteScaffold` / `NavigationSuiteItem`, consumes the shared remembered Action tree projection, preserves host-owned destination selection and dispatch, and delegates compact/expanded presentation to Material's adaptive scaffold.
+
+`MaterialComponentCatalog.standard(version)` marks `material3.adaptive-navigation` as `IMPLEMENTED` and `TEST_SOURCE_PRESENT` when `version.material3AdaptiveNavigationSuite` is supplied. An intentionally incomplete version object still yields `PLANNED`; this is a missing-version metadata state, not evidence that the adapter is absent. The catalog instrumentation test supplies the declared 1.4.0 version and asserts the implemented/test-source state and artifact coordinate.
+
+The first exact-head Actions Core Validation run exposed an unrelated Showcase source compile defect: `ActionShowcaseScreen.kt` used Material3 `Slider` twice without importing it. The missing import is now corrected. The adapter's instrumentation source exists, but it must not be called CI-verified until the refreshed exact-head Compose compile and instrumentation workflow succeeds.

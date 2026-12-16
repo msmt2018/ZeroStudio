@@ -2,7 +2,6 @@ package com.zerostudio.idea.actions.compose.theme
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
@@ -15,11 +14,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.platform.LocalHapticFeedback
-import com.zerostudio.idea.actions.compose.haptics.ActionHapticFeedback
-import com.zerostudio.idea.actions.compose.haptics.ActionHapticSettings
-import com.zerostudio.idea.actions.compose.haptics.LocalActionHapticFeedback
 import com.zerostudio.idea.actions.compose.interaction.ActionMotionPolicy
+import com.zerostudio.idea.actions.compose.interaction.ActionHapticPolicy
+import com.zerostudio.idea.actions.compose.interaction.ActionHapticProvider
 import com.zerostudio.idea.actions.compose.interaction.rememberSystemAnimationsEnabled
 import com.zerostudio.idea.actions.core.model.ActionDefinition
 import com.zerostudio.idea.actions.core.model.ActionSurface
@@ -65,7 +62,7 @@ fun ActionTheme(
         tokens = tokens,
         reducedMotion = reducedMotion,
         respectSystemMotion = true,
-        hapticSettings = ActionHapticSettings(),
+        hapticPolicy = ActionHapticPolicy.Default,
         progressStyle = progressStyle,
         feedbackColors = feedbackColors,
         content = content,
@@ -81,7 +78,7 @@ fun ActionTheme(
     tokens: ActionPresentationTokens,
     reducedMotion: Boolean,
     respectSystemMotion: Boolean,
-    hapticSettings: ActionHapticSettings,
+    hapticPolicy: ActionHapticPolicy,
     progressStyle: ActionProgressStyle = ActionProgressStyle.LINEAR,
     feedbackColors: ActionFeedbackColors? = null,
     content: @Composable () -> Unit,
@@ -92,18 +89,14 @@ fun ActionTheme(
         respectSystemMotion = respectSystemMotion,
         systemAnimationsEnabled = systemAnimationsEnabled,
     )
-    val platformHaptics = LocalHapticFeedback.current
-    val actionHaptics = remember(platformHaptics, hapticSettings) {
-        ActionHapticFeedback(platformHaptics, hapticSettings)
-    }
-
     CompositionLocalProvider(
         LocalActionPresentationTokens provides tokens,
         LocalActionReducedMotion provides resolvedReducedMotion,
         LocalActionProgressStyle provides progressStyle,
         LocalActionFeedbackColors provides feedbackColors,
-        LocalActionHapticFeedback provides actionHaptics,
-        content = content,
+        content = {
+            ActionHapticProvider(policy = hapticPolicy, content = content)
+        },
     )
 }
 

@@ -18,6 +18,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.unit.DpOffset
 import com.zerostudio.idea.actions.compose.ActionIconContent
+import com.zerostudio.idea.actions.compose.tree.rememberProjectedActionTree
 import com.zerostudio.idea.actions.core.model.ActionDefinition
 import com.zerostudio.idea.actions.core.model.ActionNodeId
 import com.zerostudio.idea.actions.core.model.ActionPresentationKind
@@ -49,7 +50,9 @@ fun ActionDropdownMenu(
     header: (@Composable ColumnScope.() -> Unit)? = null,
     footer: (@Composable ColumnScope.() -> Unit)? = null,
     requiredSurfaces: Set<ActionSurface> = emptySet(),
+    loadMoreLabel: String = "Load more",
 ) {
+    require(loadMoreLabel.isNotBlank())
     val requiredSurfaceSnapshot = requiredSurfaces.toSet()
     val expandedSubmenus = remember(
         snapshot.treeId,
@@ -63,18 +66,11 @@ fun ActionDropdownMenu(
     ) {
         mutableStateSetOf<String>()
     }
-    val visibleNodes = remember(
-        snapshot.treeId,
-        snapshot.contextId,
-        snapshot.contextRevision,
-        snapshot.treeRevision,
-        snapshot.registryVersion,
-        snapshot.dynamicGroupRegistryVersion,
-        surface,
-        requiredSurfaceSnapshot,
-    ) {
-        normalizeMenuNodes(snapshot.nodes, surface, requiredSurfaceSnapshot)
-    }
+    val visibleNodes = rememberProjectedActionTree(
+        snapshot = snapshot,
+        surface = surface,
+        requiredSurfaces = requiredSurfaceSnapshot,
+    )
     DropdownMenu(
         expanded = expanded,
         onDismissRequest = onDismissRequest,
@@ -94,6 +90,7 @@ fun ActionDropdownMenu(
             surface = surface,
             onLoadMore = onLoadMore,
             shortcutLabel = shortcutLabel,
+            loadMoreLabel = loadMoreLabel,
         )
         footer?.invoke(this)
     }
@@ -109,6 +106,7 @@ private fun MenuNodes(
     surface: ActionSurface,
     onLoadMore: ((ActionNodeId, DynamicGroupContinuation) -> Unit)?,
     shortcutLabel: ((ActionDefinition) -> String?)?,
+    loadMoreLabel: String,
     focusTarget: MenuFocusTarget? = null,
     childFocusRequester: FocusRequester = FocusRequester(),
 ) {
@@ -183,11 +181,12 @@ private fun MenuNodes(
                         surface = surface,
                         onLoadMore = onLoadMore,
                         shortcutLabel = shortcutLabel,
+                        loadMoreLabel = loadMoreLabel,
                     )
                     val continuation = node.continuation
                     if (continuation != null) {
                         DropdownMenuItem(
-                            text = { Text("Load more") },
+                            text = { Text(loadMoreLabel) },
                             onClick = { onLoadMore?.invoke(node.id, continuation) },
                             enabled = ancestorsEnabled && node.enabled && onLoadMore != null,
                         )
@@ -206,6 +205,7 @@ private fun MenuNodes(
                             surface = surface,
                             onLoadMore = onLoadMore,
                             shortcutLabel = shortcutLabel,
+                            loadMoreLabel = loadMoreLabel,
                             targetFocusRequester = if (focusTarget?.submenuNodeId == node.id.value) {
                                 childFocusRequester
                             } else {
@@ -225,70 +225,6 @@ private fun MenuNodes(
     }
 }
 
-/**
- * Removes invisible actions, empty groups and redundant separators before measuring/rendering.
- * Node identity and source order are preserved for every remaining entry.
- */
-private fun normalizeMenuNodes(
-    nodes: List<ResolvedActionTreeNode>,
-    surface: ActionSurface,
-    requiredSurfaces: Set<ActionSurface>,
-): List<ResolvedActionTreeNode> {
-    val visible = ArrayList<ResolvedActionTreeNode>(nodes.size)
-    nodes.forEach { node ->
-        when (node) {
-            is ResolvedActionTreeNode.Action ->
-                if (node.state.visible &&
-                    surface in node.definition.surfaces &&
-                    requiredSurfaces.all(node.definition.surfaces::contains)
-                ) visible += node
-            is ResolvedActionTreeNode.Group -> {
-                val children = normalizeMenuNodes(node.children, surface, requiredSurfaces)
-                if (children.isNotEmpty() || node.continuation != null) {
-                    visible += ResolvedActionTreeNode.Group(
-                        id = node.id,
-                        title = node.title,
-                        enabled = node.enabled,
-                        children = children,
-                        order = node.order,
-                        continuation = node.continuation,
-                    )
-                }
-            }
-            is ResolvedActionTreeNode.Submenu -> {
-                val children = normalizeMenuNodes(node.children, surface, requiredSurfaces)
-                if (children.isNotEmpty()) {
-                    visible += ResolvedActionTreeNode.Submenu(
-                        id = node.id,
-                        title = node.title,
-                        enabled = node.enabled,
-                        children = children,
-                        order = node.order,
-                    )
-                }
-            }
-            is ResolvedActionTreeNode.Separator,
-            is ResolvedActionTreeNode.Header -> visible += node
-        }
-    }
-
-    val normalized = ArrayList<ResolvedActionTreeNode>(visible.size)
-    visible.forEach { node ->
-        if (node !is ResolvedActionTreeNode.Separator ||
-            (normalized.isNotEmpty() && normalized.last() !is ResolvedActionTreeNode.Separator)
-        ) {
-            normalized += node
-        }
-    }
-    while (normalized.lastOrNull() is ResolvedActionTreeNode.Separator) {
-        normalized.removeAt(normalized.lastIndex)
-    }
-    while (normalized.firstOrNull() is ResolvedActionTreeNode.Separator) {
-        normalized.removeAt(0)
-    }
-    return normalized
-}
-
 
 private data class MenuFocusTarget(
     val actionNodeId: ActionNodeId? = null,
@@ -305,6 +241,7 @@ private fun ActionSubmenuBranch(
     surface: ActionSurface,
     onLoadMore: ((ActionNodeId, DynamicGroupContinuation) -> Unit)?,
     shortcutLabel: ((ActionDefinition) -> String?)?,
+    loadMoreLabel: String,
     targetFocusRequester: FocusRequester? = null,
 ) {
     val submenuKey = node.id.value
@@ -353,6 +290,7 @@ private fun ActionSubmenuBranch(
             surface = surface,
             onLoadMore = onLoadMore,
             shortcutLabel = shortcutLabel,
+            loadMoreLabel = loadMoreLabel,
             focusTarget = firstChildFocusTarget,
             childFocusRequester = childFocusRequester,
         )

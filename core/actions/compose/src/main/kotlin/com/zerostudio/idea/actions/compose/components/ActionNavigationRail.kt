@@ -12,16 +12,12 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.zerostudio.idea.actions.compose.ActionIconContent
-import com.zerostudio.idea.actions.compose.haptics.ActionHapticType
-import com.zerostudio.idea.actions.compose.haptics.LocalActionHapticFeedback
+import com.zerostudio.idea.actions.compose.tree.ActionTreeProjectionEntry
+import com.zerostudio.idea.actions.compose.tree.rememberFlattenedActionTree
+import com.zerostudio.idea.actions.compose.interaction.rememberActionSelectionHaptics
 import com.zerostudio.idea.actions.core.model.ActionSurface
 import com.zerostudio.idea.actions.core.tree.ActionTreeSnapshot
 import com.zerostudio.idea.actions.core.tree.ResolvedActionTreeNode
-
-private data class RailAction(
-    val node: ResolvedActionTreeNode.Action,
-    val state: com.zerostudio.idea.actions.core.state.ActionState,
-)
 
 /**
  * Material3 navigation rail backed by the resolved ActionTreeSnapshot.
@@ -35,26 +31,36 @@ fun ActionNavigationRail(
     modifier: Modifier = Modifier,
     iconContent: ActionIconContent? = null,
     alwaysShowLabel: Boolean = false,
+    contentDescription: String? = null,
     header: (@Composable ColumnScope.() -> Unit)? = null,
     footer: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
-    val actions = collectRailActions(snapshot.nodes)
-    val haptics = LocalActionHapticFeedback.current
+    val actions = rememberFlattenedActionTree(snapshot, ActionSurface.NAVIGATION)
+        .filterIsInstance<ActionTreeProjectionEntry.Action>()
     NavigationRail(
-        modifier = modifier.focusGroup().semantics { contentDescription = "Primary navigation" },
+        modifier = modifier.focusGroup().then(
+            if (contentDescription == null) Modifier else Modifier.semantics {
+                this.contentDescription = contentDescription
+            },
+        ),
         header = header,
     ) {
         actions.forEach { entry ->
-            val definition = entry.node.definition
+            val node = entry.node
+            val definition = node.definition
+            rememberActionSelectionHaptics(identity = definition.id, selected = node.state.checked, toggle = false)
+            val state = if (entry.ancestorsEnabled) node.state else node.state.copy(
+                enabled = false,
+                disabledReason = node.state.disabledReason,
+            )
             NavigationRailItem(
-                selected = entry.state.checked,
+                selected = state.checked,
                 onClick = {
-                    if (entry.state.isInteractable && !entry.state.checked) {
-                        haptics?.perform(ActionHapticType.SEGMENT_TICK)
-                        onAction(entry.node)
+                    if (state.isInteractable && !state.checked) {
+                        onAction(node)
                     }
                 },
-                enabled = entry.state.isInteractable,
+                enabled = state.isInteractable,
                 icon = {
                     val icon = definition.icon
                     if (icon != null && iconContent != null) {
@@ -72,30 +78,5 @@ fun ActionNavigationRail(
             )
         }
         footer?.invoke(this)
-    }
-}
-
-private fun collectRailActions(
-    nodes: List<ResolvedActionTreeNode>,
-    ancestorsEnabled: Boolean = true,
-): List<RailAction> = buildList {
-    nodes.forEach { node ->
-        when (node) {
-            is ResolvedActionTreeNode.Action -> {
-                if (node.state.visible && ActionSurface.NAVIGATION in node.definition.surfaces) {
-                    val state = if (ancestorsEnabled) node.state else node.state.copy(
-                        enabled = false,
-                        disabledReason = node.state.disabledReason ?: "Parent navigation group is disabled",
-                    )
-                    add(RailAction(node, state))
-                }
-            }
-            is ResolvedActionTreeNode.Group ->
-                addAll(collectRailActions(node.children, ancestorsEnabled && node.enabled))
-            is ResolvedActionTreeNode.Submenu ->
-                addAll(collectRailActions(node.children, ancestorsEnabled && node.enabled))
-            is ResolvedActionTreeNode.Separator,
-            is ResolvedActionTreeNode.Header -> Unit
-        }
     }
 }
