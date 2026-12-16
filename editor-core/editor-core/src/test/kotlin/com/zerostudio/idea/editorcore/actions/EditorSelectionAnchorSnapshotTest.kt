@@ -20,7 +20,7 @@ class EditorSelectionAnchorSnapshotTest {
     assertFalse(anchor.matches(context(revision = 8L, anchor = 18L, active = 42L)))
     assertFalse(anchor.matches(context(revision = 7L, anchor = 18L, active = 43L)))
     assertFalse(anchor.matches(context(revision = 7L, anchor = 42L, active = 18L)))
-    assertFalse(anchor.matches(context(revision = 7L, anchor = 18L, active = 42L, version = 5L)))
+    assertFalse(anchor.matches(context(revision = 7L, anchor = 18L, active = 42L, version = 6L)))
   }
 
   @Test
