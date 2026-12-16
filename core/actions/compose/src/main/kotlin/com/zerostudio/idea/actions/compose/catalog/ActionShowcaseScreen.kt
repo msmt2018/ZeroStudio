@@ -56,6 +56,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 
@@ -86,12 +87,13 @@ fun ActionShowcaseScreen(
     templateCatalog: ActionTemplateCatalog = ActionTemplateCatalog.standard(),
     modifier: Modifier = Modifier,
     title: String = "Component Showcase",
-    onOpenDocumentation: (String) -> Unit = {},
+    onOpenDocumentation: ((String) -> Unit)? = null,
 ) {
     var section by remember { mutableStateOf(ActionShowcaseSection.ACTIONS) }
     var query by remember { mutableStateOf("") }
     var selectedComponentId by remember { mutableStateOf<MaterialComponentId?>(null) }
     var darkPreview by remember { mutableStateOf(false) }
+    val uriHandler = LocalUriHandler.current
 
     val materialEntries = remember(materialCatalog, section, query) {
         materialCatalog.entries.filter { descriptor ->
@@ -182,7 +184,10 @@ fun ActionShowcaseScreen(
                                 ShowcasePreview(
                                     section = section,
                                     descriptor = descriptor,
-                                    onOpenDocumentation = onOpenDocumentation,
+                                    onOpenDocumentation = { url ->
+                                        if (onOpenDocumentation != null) onOpenDocumentation(url)
+                                        else uriHandler.openUri(url)
+                                    },
                                 )
                             }
                         }
