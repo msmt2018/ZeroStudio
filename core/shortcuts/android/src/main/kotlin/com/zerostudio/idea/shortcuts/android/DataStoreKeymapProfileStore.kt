@@ -23,7 +23,7 @@ class DataStoreKeymapProfileStore(
         val encoded = preferences[PROFILES_KEY] ?: return@map KeymapProfiles.builtIns
         json.decodeFromString<List<String>>(encoded).map { encodedProfile -> KeymapProfileJsonCodec.import(encodedProfile) }
     }
-    override val activeProfileId: Flow<String?> = dataStore.data.map { it[ACTIVE_PROFILE_KEY] }
+    override val activeProfileId: Flow<String?> = dataStore.data.map { it[ACTIVE_PROFILE_KEY] ?: KeymapProfiles.DEFAULT.id }
 
     override suspend fun upsert(profile: KeymapProfile) {
         dataStore.edit { preferences ->
