@@ -48,8 +48,6 @@ class ActionShowcaseScreenTest {
         }
 
         composeRule.onNodeWithText("Templates").performClick()
-        composeRule.runOnIdle {
-            assertTrue(composeRule.onAllNodesWithText("Preview template").fetchSemanticsNodes().isNotEmpty())
-        }
+        assertTrue(composeRule.onAllNodesWithText("Preview template").fetchSemanticsNodes().isNotEmpty())
     }
 }
