@@ -1,7 +1,7 @@
 package com.zerostudio.idea.actions.core.model
 
 import com.zerostudio.idea.actions.core.presentation.ActionPresentationOverride
-import com.zerostudio.idea.actions.core.shortcut.Shortcut
+import com.zerostudio.idea.shortcuts.core.Shortcut
 import java.util.Collections
 
 sealed interface ActionIcon {
