@@ -269,6 +269,22 @@ private fun TasksContent(tasks: List<ActionTaskSnapshot>) {
         item { Section("Execution waterfall · last 40 tasks") }
         if (chartTasks.isNotEmpty()) {
             item {
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(8.dp).background(queuedColor))
+                        Text("Queue wait", Modifier.padding(start = 4.dp), style = MaterialTheme.typography.labelSmall)
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(8.dp).background(runningColor))
+                        Text("Execution", Modifier.padding(start = 4.dp), style = MaterialTheme.typography.labelSmall)
+                    }
+                }
+            }
+            item {
                 Canvas(Modifier.fillMaxWidth().height((chartTasks.size * 18).dp)) {
                     val rowHeight = size.height / chartTasks.size
                     val scale = size.width / totalMillis.toFloat()
