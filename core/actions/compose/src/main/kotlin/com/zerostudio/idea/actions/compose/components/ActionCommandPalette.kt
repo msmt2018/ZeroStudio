@@ -125,6 +125,7 @@ fun ActionCommandPalette(
     val engine = remember(searchEngine, pinyinInitialsProvider) {
         searchEngine ?: ActionSearchEngine(pinyinInitialsProvider = pinyinInitialsProvider)
     }
+    val searchIndex = remember(documents, engine) { engine.index(documents) }
     val historySnapshot = remember(history, historyRevision) { history.snapshot() }
     val categories = remember(actions) { actions.map(PaletteAction::category).distinct().sorted() }
     val scopes = remember(documents) {
@@ -145,8 +146,8 @@ fun ActionCommandPalette(
         categoryPath = selectedCategory,
         shortcutScope = selectedScope,
     )
-    val matches = remember(query, documents, historySnapshot, filters, engine) {
-        engine.search(query, documents, historySnapshot, filters)
+    val matches = remember(query, searchIndex, historySnapshot, filters, engine) {
+        engine.search(query, searchIndex, historySnapshot, filters)
     }
     val results = remember(matches, actionById) {
         matches.mapNotNull { match ->
