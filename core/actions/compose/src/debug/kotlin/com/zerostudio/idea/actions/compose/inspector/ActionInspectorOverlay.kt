@@ -32,6 +32,7 @@ fun ActionInspectorOverlay(
     treeSnapshot: ActionTreeSnapshot,
     dispatcher: ActionDispatcher,
     taskSnapshots: StateFlow<List<ActionTask>>,
+    maxActiveTasks: Int? = null,
     modifier: Modifier = Modifier,
     initiallyExpanded: Boolean = false,
 ) {
@@ -93,7 +94,7 @@ fun ActionInspectorOverlay(
                         Column(Modifier.weight(1f)) {
                             Text("Action Inspector", style = MaterialTheme.typography.titleMedium)
                             Text(
-                                "Active " + activeCount + " · Running " + running + " · Queued " + queued,
+                                "Active " + activeCount + (maxActiveTasks?.let { "/" + it } ?: "") + " · Running " + running + " · Queued " + queued,
                                 style = MaterialTheme.typography.bodySmall,
                             )
                         }
