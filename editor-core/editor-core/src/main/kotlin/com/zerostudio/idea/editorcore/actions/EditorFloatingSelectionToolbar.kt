@@ -166,7 +166,7 @@ fun EditorFloatingSelectionToolbar(
   selectionAnchor: EditorSelectionAnchorState,
   modifier: Modifier = Modifier,
   viewportBounds: Rect? = null,
-  iconContent: ActionIconContent? = null,
+  iconContent: ActionIconContent,
   onActionDispatchResult: (ActionDispatchResult) -> Unit = {},
   onResolutionFailure: (Throwable) -> Unit = {},
   onInvocationFailure: (com.zerostudio.idea.actions.core.model.ActionId, Throwable) -> Unit = { _, _ -> },
