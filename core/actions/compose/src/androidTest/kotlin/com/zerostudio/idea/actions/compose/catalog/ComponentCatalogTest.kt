@@ -64,7 +64,7 @@ class ComponentCatalogTest {
             composeBom = "2026.11.01",
             material3 = "1.5.0",
             material3Adaptive = "1.3.0",
-            material3AdaptiveNavigationSuite = "1.5.0",
+            material3AdaptiveNavigationSuite = "1.4.0",
         )
         val catalog = MaterialComponentCatalog.standard(version)
 
@@ -80,6 +80,14 @@ class ComponentCatalogTest {
         assertEquals(
             CatalogEntryStatus.IMPLEMENTED,
             catalog.find(MaterialComponentId("material3.adaptive-navigation"))?.status,
+        )
+        assertEquals(
+            CatalogValidationStatus.TEST_SOURCE_PRESENT,
+            catalog.find(MaterialComponentId("material3.adaptive-navigation"))?.validation,
+        )
+        assertEquals(
+            "androidx.compose.material3:material3-adaptive-navigation-suite",
+            catalog.find(MaterialComponentId("material3.adaptive-navigation"))?.artifact?.coordinate,
         )
         assertTrue(catalog.entries.all { it.version == version })
     }
