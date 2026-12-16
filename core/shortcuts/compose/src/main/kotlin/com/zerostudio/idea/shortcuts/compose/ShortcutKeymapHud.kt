@@ -49,6 +49,7 @@ fun ShortcutKeymapHudHost(
     activeScope: ShortcutScope,
     commandLabel: (ShortcutCommandId) -> String,
     commandCategory: (ShortcutCommandId) -> String = { "General" },
+    bindingFilter: (ShortcutBinding) -> Boolean = { true },
     shortcutLabel: (Shortcut) -> String = { it.toString() },
     modifier: Modifier = Modifier,
     holdMillis: Long = 420L,
@@ -93,8 +94,8 @@ fun ShortcutKeymapHudHost(
             exit = fadeOut(),
             modifier = Modifier.align(Alignment.BottomCenter).padding(12.dp),
         ) {
-            val bindings = remember(snapshot.revision, activeScope, commandLabel, commandCategory) {
-                snapshot.bindings.filter { it.shortcut.scope.contains(activeScope) }
+            val bindings = remember(snapshot.revision, activeScope, commandLabel, commandCategory, bindingFilter) {
+                snapshot.bindings.filter { it.shortcut.scope.contains(activeScope) && bindingFilter(it) }
                     .sortedWith(compareBy<ShortcutBinding> { commandCategory(it.commandId).lowercase() }
                         .thenBy { commandLabel(it.commandId).lowercase() }.thenBy { it.shortcut.toString() })
             }
