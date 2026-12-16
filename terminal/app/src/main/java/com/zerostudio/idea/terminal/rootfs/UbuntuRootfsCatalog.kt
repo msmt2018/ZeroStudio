@@ -19,7 +19,7 @@ enum class RootfsArchitecture(
             entries.firstOrNull { it.androidAbi == abi }
 
         fun fromSupportedAbis(supportedAbis: Array<String>): RootfsArchitecture? =
-            supportedAbis.firstNotNullOfOrNull(::fromAndroidAbi)
+            supportedAbis.firstNotNullOfOrNull { abi -> fromAndroidAbi(abi) }
     }
 }
 
