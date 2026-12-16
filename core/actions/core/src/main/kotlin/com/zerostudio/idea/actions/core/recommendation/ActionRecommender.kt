@@ -212,6 +212,10 @@ class SemanticActionRecommender(
           Triple(0.73, "selection.format", "A code selection is active")
         selection != null && tokens.contains("copy") ->
           Triple(0.68, "selection.copy", "A text selection is active")
+        selection != null && tokens.contains("cut") ->
+          Triple(0.67, "selection.cut", "An editable text selection is active")
+        selection != null && tokens.contains("paste") ->
+          Triple(0.66, "selection.paste", "The editor selection context is active")
         else -> null
       }
       if (match != null) {
