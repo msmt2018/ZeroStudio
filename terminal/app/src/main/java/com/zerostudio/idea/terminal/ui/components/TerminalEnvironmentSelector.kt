@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.zerostudio.idea.terminal.resources.strings
 import com.zerostudio.idea.terminal.model.WorkingMode
+import com.zerostudio.idea.terminal.rootfs.UbuntuRootfsCatalog
 
 enum class TerminalEnvironmentCategory(val title: String) {
     DEVELOPMENT("开发"),
@@ -42,7 +43,7 @@ enum class TerminalEnvironmentOption(
         labelRes = strings.terminal_env_ubuntu,
         supportsRoot = true,
         category = TerminalEnvironmentCategory.DEVELOPMENT,
-        versions = listOf("18.04", "20.04", "22.04", "24.04", "25.10", "26.04", "26.10 snapshot-1", "26.10 snapshot-2"),
+        versions = UbuntuRootfsCatalog.supportedVersions,
     ),
     ALPINE(
         labelRes = strings.terminal_env_alpine,
