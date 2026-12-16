@@ -1,6 +1,7 @@
 package com.zerostudio.idea.actions.compose.inspector
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -8,6 +9,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.zerostudio.idea.actions.core.context.ActionContext
@@ -251,12 +254,55 @@ private fun TreeContent(snapshot: ActionTreeSnapshot) {
 @Composable
 private fun TasksContent(tasks: List<ActionTaskSnapshot>) {
     val ordered = tasks.sortedByDescending { it.createdAt }
+    val chartTasks = ordered.take(40)
+    val now = java.time.Instant.now()
+    val earliest = chartTasks.minOfOrNull { it.createdAt } ?: now
+    val latest = chartTasks.maxOfOrNull { it.completedAt ?: now } ?: now
+    val totalMillis = maxOf(1L, Duration.between(earliest, latest).toMillis())
+    val queuedColor = MaterialTheme.colorScheme.tertiary
+    val runningColor = MaterialTheme.colorScheme.primary
     LazyColumn(Modifier.heightIn(max = 560.dp).padding(12.dp)) {
         item { Section("Task queue") }
         item { ValueRow("Queued", ordered.count { it.status == ActionTaskStatus.QUEUED }.toString()) }
         item { ValueRow("Running", ordered.count { it.status == ActionTaskStatus.RUNNING }.toString()) }
         item { ValueRow("Retained", ordered.size.toString()) }
-        item { Section("Execution waterfall") }
+        item { Section("Execution waterfall · last 40 tasks") }
+        if (chartTasks.isNotEmpty()) {
+            item {
+                Canvas(Modifier.fillMaxWidth().height((chartTasks.size * 18).dp)) {
+                    val rowHeight = size.height / chartTasks.size
+                    val scale = size.width / totalMillis.toFloat()
+                    chartTasks.forEachIndexed { index, task ->
+                        val top = index * rowHeight + rowHeight * 0.2f
+                        val barHeight = rowHeight * 0.62f
+                        val startMillis = Duration.between(earliest, task.createdAt).toMillis().coerceAtLeast(0L)
+                        val queueEnd = task.startedAt ?: if (task.status == ActionTaskStatus.QUEUED) now else task.createdAt
+                        val queueEndMillis = Duration.between(earliest, queueEnd).toMillis().coerceAtLeast(startMillis)
+                        val queueWidth = (queueEndMillis - startMillis) * scale
+                        if (queueWidth > 0f) {
+                            drawRect(
+                                color = queuedColor,
+                                topLeft = Offset(startMillis * scale, top),
+                                size = Size(queueWidth, barHeight),
+                            )
+                        }
+                        task.startedAt?.let { started ->
+                            val runEnd = task.completedAt ?: now
+                            val runStartMillis = Duration.between(earliest, started).toMillis().coerceAtLeast(0L)
+                            val runEndMillis = Duration.between(earliest, runEnd).toMillis().coerceAtLeast(runStartMillis)
+                            val runWidth = (runEndMillis - runStartMillis) * scale
+                            if (runWidth > 0f) {
+                                drawRect(
+                                    color = runningColor,
+                                    topLeft = Offset(runStartMillis * scale, top),
+                                    size = Size(runWidth, barHeight),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
         if (ordered.isEmpty()) item { ValueRow("Tasks", "No retained tasks") }
         items(ordered, key = { it.taskId.value }) { task ->
             Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
