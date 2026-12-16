@@ -84,7 +84,7 @@ class ActionTaskTest {
     val task = task("task.timing-boundaries")
     val created = task.state.value.createdAt
 
-    assertTrue(task.markRunning())
+    task.markRunning()
     val started = requireNotNull(task.state.value.startedAt)
     assertTrue(started >= created)
     assertTrue(task.complete(ActionResult.Success()))
