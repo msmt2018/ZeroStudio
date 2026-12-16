@@ -2,7 +2,7 @@ package com.zerostudio.idea.shortcuts.core
 
 /** Default text/soft-keyboard mapping for printable ASCII shortcut keys. */
 object StandardVirtualKeyboardMapper : VirtualKeyboardMapper {
-    override fun mapTextShortcut(character: Char): ShortcutStroke? {
+    override fun mapTextShortcut(character: Char, modifiers: Set<ShortcutModifier>): ShortcutStroke? {
         val key = when (character.lowercaseChar()) {
             in 'a'..'z' -> ShortcutKey.valueOf(character.lowercaseChar().uppercaseChar().toString())
             in '0'..'9' -> ShortcutKey.valueOf("DIGIT_$character")
@@ -24,6 +24,6 @@ object StandardVirtualKeyboardMapper : VirtualKeyboardMapper {
             '`' -> ShortcutKey.GRAVE
             else -> return null
         }
-        return ShortcutStroke(key)
+        return ShortcutStroke(key, modifiers)
     }
 }
