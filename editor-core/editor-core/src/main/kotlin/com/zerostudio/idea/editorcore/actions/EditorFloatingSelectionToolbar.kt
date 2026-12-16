@@ -168,6 +168,7 @@ fun EditorFloatingSelectionToolbar(
   recommenders: Collection<ActionRecommender> = DEFAULT_EDITOR_ACTION_RECOMMENDERS,
   maxVisibleActions: Int = 4,
   captureDiagnostics: Boolean = false,
+  debugOverlay: (@Composable (EditorActionSurfaceState.Ready) -> Unit)? = null,
   content: @Composable BoxScope.() -> Unit,
 ) {
   val anchor by selectionAnchor.snapshots.collectAsState()
@@ -178,7 +179,7 @@ fun EditorFloatingSelectionToolbar(
     tree = EditorActionTrees.selectionToolbar,
     onResolutionFailure = onResolutionFailure,
     onInvocationFailure = onInvocationFailure,
-    captureDiagnostics = captureDiagnostics,
+    captureDiagnostics = captureDiagnostics || debugOverlay != null,
   ) { surface ->
     val ready = surface as? EditorActionSurfaceState.Ready
     val hostState = ready?.host?.state as? ComposeActionHostState.Ready
@@ -210,7 +211,10 @@ fun EditorFloatingSelectionToolbar(
             ready.host.invoke(node.definition.id, ActionSource.SELECTION_TOOLBAR),
           )
         },
-        content = content,
+        content = {
+          content()
+          debugOverlay?.invoke(ready)
+        },
       )
     }
   }
