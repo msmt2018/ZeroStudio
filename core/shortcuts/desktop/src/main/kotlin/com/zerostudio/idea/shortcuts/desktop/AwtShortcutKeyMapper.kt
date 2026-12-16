@@ -30,7 +30,6 @@ object AwtShortcutKeyMapper {
         KeyEvent.VK_PRINTSCREEN -> ShortcutKey.PRINT_SCREEN
         KeyEvent.VK_PAUSE -> ShortcutKey.PAUSE
         KeyEvent.VK_CONTEXT_MENU -> ShortcutKey.CONTEXT_MENU
-        KeyEvent.VK_MENU -> ShortcutKey.MENU
         KeyEvent.VK_HELP -> ShortcutKey.HELP
         KeyEvent.VK_CLEAR -> ShortcutKey.CLEAR
         KeyEvent.VK_HOME -> ShortcutKey.HOME
