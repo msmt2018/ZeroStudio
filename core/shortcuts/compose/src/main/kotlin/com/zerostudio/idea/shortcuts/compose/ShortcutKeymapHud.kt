@@ -59,6 +59,7 @@ fun ShortcutKeymapHudHost(
 ) {
     require(holdMillis >= 0L)
     var visible by remember { mutableStateOf(false) }
+    var heldPrimaryModifiers by remember { mutableStateOf<Set<Int>>(emptySet()) }
     val scope = rememberCoroutineScope()
     var showJob by remember { mutableStateOf<Job?>(null) }
 
@@ -68,19 +69,26 @@ fun ShortcutKeymapHudHost(
             if (!AndroidShortcutKeyMapper.isPrimaryModifierKey(native.keyCode)) return@onPreviewKeyEvent false
             when (native.action) {
                 android.view.KeyEvent.ACTION_DOWN -> {
-                    if (native.repeatCount == 0 && !visible) {
-                        showJob?.cancel()
-                        showJob = scope.launch {
-                            delay(holdMillis)
-                            visible = true
+                    if (native.repeatCount == 0) {
+                        val wasEmpty = heldPrimaryModifiers.isEmpty()
+                        heldPrimaryModifiers = heldPrimaryModifiers + native.keyCode
+                        if (wasEmpty && !visible) {
+                            showJob?.cancel()
+                            showJob = scope.launch {
+                                delay(holdMillis)
+                                visible = true
+                            }
                         }
                     }
                     false
                 }
                 android.view.KeyEvent.ACTION_UP -> {
-                    showJob?.cancel()
-                    showJob = null
-                    visible = false
+                    heldPrimaryModifiers = heldPrimaryModifiers - native.keyCode
+                    if (heldPrimaryModifiers.isEmpty()) {
+                        showJob?.cancel()
+                        showJob = null
+                        visible = false
+                    }
                     false
                 }
                 else -> false
