@@ -1,6 +1,7 @@
 package com.zerostudio.idea.terminal.ui.screens.terminal
 
 import android.os.Environment
+import android.os.Build
 import com.zerostudio.idea.terminal.libcommons.alpineDir
 import com.zerostudio.idea.terminal.libcommons.alpineHomeDir
 import com.zerostudio.idea.terminal.libcommons.archHomeDir
@@ -42,9 +43,20 @@ object MkSession {
                 "EXTERNAL_STORAGE" to System.getenv("EXTERNAL_STORAGE")
             )
 
+            val ubuntuAbi = Build.SUPPORTED_ABIS.firstNotNullOfOrNull { abi ->
+                when (abi) {
+                    "arm64-v8a" -> "arm64"
+                    "armeabi-v7a" -> "armhf"
+                    "x86" -> "i386"
+                    else -> null
+                }
+            } ?: "unsupported"
+            val ubuntuRootfsId = "ubuntu-${Settings.linux_distribution_version.trim().lowercase().replace(Regex("\\s+"), "-")}-${ubuntuAbi}"
             val defaultWorkingDir = when (workingMode) {
                 WorkingMode.ARCH,
                 WorkingMode.ARCH_ROOT -> archHomeDir().path
+                WorkingMode.UBUNTU,
+                WorkingMode.UBUNTU_ROOT -> filesDir.path
                 else -> alpineHomeDir().path
             }
             val workingDir = pendingCommand?.workingDir ?: defaultWorkingDir
@@ -91,6 +103,12 @@ object MkSession {
                 setExecutable(true)
             }
 
+            localBinDir().child("init-ubuntu-host").apply {
+                createFileIfNot()
+                writeText(assets.open("init-ubuntu-host.sh").bufferedReader().use { it.readText() })
+                setExecutable(true)
+            }
+
 
             val sessionTmpDir = getTempDir().child(session_id).also {
                 if (it.exists()) {
@@ -109,6 +127,8 @@ object MkSession {
                 "BIN=${localBinDir()}",
                 "DEBUG=${BuildConfig.DEBUG}",
                 "PREFIX=${filesDir.parentFile!!.path}",
+                "TERMIX_ROOTFS_ID=${ubuntuRootfsId}",
+                "TERMIX_ROOTFS_ARCHIVE=${ubuntuRootfsId}.tar.gz",
                 "LD_LIBRARY_PATH=${localLibDir().absolutePath}",
                 "LINKER=${if(File("/system/bin/linker64").exists()){"/system/bin/linker64"}else{"/system/bin/linker"}}",
                 "NATIVE_LIB_DIR=${applicationInfo.nativeLibraryDir}",
@@ -157,6 +177,8 @@ object MkSession {
                     WorkingMode.ALPINE_ROOT -> localBinDir().child("init-root")
                     WorkingMode.ARCH -> localBinDir().child("init-arch-host")
                     WorkingMode.ARCH_ROOT -> localBinDir().child("init-arch-root")
+                    WorkingMode.UBUNTU,
+                    WorkingMode.UBUNTU_ROOT -> localBinDir().child("init-ubuntu-host")
                     else -> null
                 }
                 val readyFile = sessionTmpDir.resolve("pulse-ready-${System.nanoTime()}")
