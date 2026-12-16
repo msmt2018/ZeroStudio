@@ -21,7 +21,7 @@ class AwtShortcutKeyMapperTest {
         assertEquals(ShortcutKey.S, stroke?.key)
         assertEquals(setOf(ShortcutModifier.CTRL, ShortcutModifier.SHIFT), stroke?.modifiers)
         val numpad = KeyEvent(
-            java.awt.Canvas(), KeyEvent.KEY_PRESSED, 1L, 0,
+            object : java.awt.Component() {}, KeyEvent.KEY_PRESSED, 1L, 0,
             KeyEvent.VK_NUMPAD1, '1', KeyEvent.KEY_LOCATION_NUMPAD,
         )
         assertEquals(ShortcutKey.DIGIT_1, AwtShortcutKeyMapper.map(numpad)?.key)
@@ -30,7 +30,7 @@ class AwtShortcutKeyMapperTest {
 
     @Test
     fun ignoresKeyReleaseAndUnsupportedKeyCodes() {
-        val release = KeyEvent(java.awt.Canvas(), KeyEvent.KEY_RELEASED, 1L, 0, KeyEvent.VK_A, 'a')
+        val release = KeyEvent(object : java.awt.Component() {}, KeyEvent.KEY_RELEASED, 1L, 0, KeyEvent.VK_A, 'a')
         assertNull(AwtShortcutKeyMapper.map(release))
         assertNull(AwtShortcutKeyMapper.mapKeyCode(KeyEvent.VK_UNDEFINED))
     }
