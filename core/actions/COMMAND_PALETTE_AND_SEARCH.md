@@ -49,7 +49,7 @@ Command Palette 是所有可发现 Action 的统一入口。它不建立第二�
 ### 4.1 查询处理
 
 1. 限制查询长度最多 256 字符。
-2. 去除首尾空白并按空白拆分 token。
+2. 去除首尾空白，并按非字母/数字边界拆分 token；标点符号不会成为必须匹配的独立 token。
 3. 每个 token 必须至少命中当前命令的一个可搜索字段。
 4. 每个 token 在所有字段中选择最高加权匹配。
 5. 对每条命令汇总 token 分数，再加入历史和定义优先级。
@@ -97,7 +97,7 @@ Command Palette 是所有可发现 Action 的统一入口。它不建立第二�
 
 ### 4.4 中文拼音首字母
 
-Core 不依赖 Android SDK、ICU 或特定拼音库。这样 Core 可以继续在 JVM、桌面、测试和其它 Host 中复用。
+Core 不依赖 Android SDK、ICU 或特定拼音库，因此可继续在 JVM、桌面、测试和其它 Host 中复用。Android Compose 默认提供 ICU 实现，非 Android Host 可注入自己的 Provider 或使用显式元数据。
 
 提供两种接入方式：
 
@@ -252,6 +252,7 @@ Core JVM tests 覆盖：
 Compose instrumentation tests 覆盖：
 
 - acronym 搜索和命令回调；
-- 分类路径过滤。
+- 分类路径过滤；
+- Android ICU 中文拼音首字母默认接入。
 
 这些测试源码存在不代表 CI 已通过。验收必须等 exact-head Actions Core JVM test、Compose 编译与 instrumentation workflow 完成。
