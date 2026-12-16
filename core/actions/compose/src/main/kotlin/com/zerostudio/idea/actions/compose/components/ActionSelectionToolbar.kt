@@ -24,5 +24,6 @@ fun ActionSelectionToolbar(
         iconContent = iconContent,
         surface = com.zerostudio.idea.actions.core.model.ActionSurface.SELECTION_TOOLBAR,
         contentDescription = "Selection actions",
+        iconOnly = true,
     )
 }
