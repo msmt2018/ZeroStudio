@@ -19,6 +19,7 @@ ZeroStudio Terminal 的 Ubuntu 环境是 Android 宿主上的 PRoot 用户空间
 | 源码 | 职责 |
 |---|---|
 | `rootfs/UbuntuRootfsCatalog.kt` | 唯一 ABI 映射、发行版版本表、官方归档 URL、SHA256SUMS URL、本地归档名和 RootFS ID |
+| `rootfs/UbuntuRootfsDownloader.kt` | 下载 Ubuntu Base、缓存并解析官方 SHA256SUMS、校验归档并原子落盘 |
 | `rootfs/UbuntuRootfsInstaller.kt` | 将统一的安装参数传给初始化脚本，执行安装并验证最终 RootFS |
 | `ui/screens/terminal/Rootfs.kt` | 兼容门面；提供应用目录、共享开发目录和环境就绪状态 |
 | `ui/screens/downloader/Downloader.kt` | 下载 UI、进度状态、运行时依赖下载、校验和安装任务编排 |
@@ -88,7 +89,7 @@ Ubuntu RootFS 是按版本和 ABI 隔离的；共享开发工具链位于 RootFS
 
 1. 根据设备 ABI 选择 PRoot / libtalloc 运行时资产。
 2. 下载运行时资产到 `.part` 文件，使用仓库固定的 SHA-256 值校验。
-3. 从 Ubuntu Base 对应发行版目录读取 `SHA256SUMS`。
+3. `UbuntuRootfsDownloader` 从 Ubuntu Base 对应发行版目录读取 `SHA256SUMS`，并缓存到 `.checksums/`。
 4. 精确匹配归档文件名并提取 64 位 SHA-256。
 5. 下载 Ubuntu Base 到 `.part` 文件。
 6. 校验 SHA-256；校验失败时删除临时文件并最多重试 3 次。
