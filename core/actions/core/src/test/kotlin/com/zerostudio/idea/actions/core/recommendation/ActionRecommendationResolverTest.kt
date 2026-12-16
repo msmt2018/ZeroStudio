@@ -1,6 +1,8 @@
 package com.zerostudio.idea.actions.core.recommendation
 
 import com.zerostudio.idea.actions.core.context.ActionContext
+import com.zerostudio.idea.actions.core.context.ActionSemanticContext
+import com.zerostudio.idea.actions.core.context.ActionSemanticSlot
 import com.zerostudio.idea.actions.core.model.ActionContextId
 import com.zerostudio.idea.actions.core.model.ActionDefinition
 import com.zerostudio.idea.actions.core.model.ActionId
@@ -78,6 +80,42 @@ class ActionRecommendationResolverTest {
     }
     assertTrue(exception.message.orEmpty().contains("unique"))
   }
+
+  @Test
+  fun semanticBaselinePromotesQuickFixWhenDiagnosticSlotIsPresent() = runBlocking {
+    val context = ActionContext(
+      id = ActionContextId("editor-diagnostic"),
+      revision = ActionRevision(4L),
+      semantic = ActionSemanticContext.of(
+        ActionSemanticSlot.DiagnosticError(
+          code = "UNRESOLVED_REFERENCE",
+          message = "Unresolved reference",
+          severity = ActionSemanticSlot.DiagnosticError.Severity.ERROR,
+        ),
+      ),
+    )
+    val quickFix = ActionDefinition(
+      id = ActionId("editor.quick-fix"),
+      providerId = ActionProviderId("editor"),
+      title = "Quick fix",
+      keywords = listOf("quick-fix", "diagnostic"),
+    )
+    val aiFix = ActionDefinition(
+      id = ActionId("editor.ai-fix"),
+      providerId = ActionProviderId("editor"),
+      title = "AI fix",
+      keywords = listOf("ai-fix", "fix-diagnostic"),
+    )
+
+    val result = ActionRecommendationResolver().resolve(
+      ActionRecommendationRequest(context, listOf(quickFix, aiFix)),
+      listOf(SemanticActionRecommender()),
+    )
+
+    assertEquals(aiFix.id, result.recommendations.first().actionId)
+    assertEquals("diagnostic.ai-fix", result.recommendations.first().reasonCode)
+  }
+
 
   private fun context() = ActionContext(
     id = ActionContextId("editor-1"),
