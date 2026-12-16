@@ -279,6 +279,10 @@ Action Navigation 与页面 Destination 分离：Navigation 控件消费 Destina
 
 每个示例必须有预览、可交互状态、参数说明、对应 Material 3 API、Action adapter 用法、主题切换和边界情况。不要只提供静态截图。
 
+### 8.1 Executable Showcase harness
+
+`ActionShowcaseScreen` is the runnable Compose gallery entry point in `compose/catalog/ActionShowcaseScreen.kt`. It provides searchable Material metadata and interactive previews for Actions, Menus, Navigation, Selection, Inputs, Communication, Containment, Theme and Interaction. The Templates section exposes the Action Template Catalog and expandable interactive previews for the corresponding template contracts. Embed the composable in a sample Activity, Compose Preview host or instrumentation harness; it intentionally does not create an application Activity or take ownership of production navigation. UI test source: `compose/src/androidTest/.../catalog/ActionShowcaseScreenTest.kt`. This source registration is not a CI/device acceptance claim.
+
 ## 9. 版本与依赖治理
 
 - 使用项目 Version Catalog 管理 Compose BOM、Material3、Material3 Adaptive、Foundation、UI、UI Tooling 和测试依赖。
@@ -349,7 +353,7 @@ The Compose module now contains the first production metadata catalogs:
 - `ActionTemplateCatalog` indexes the complete 34-entry menu/view template set from §5 (16 menu templates and 18 view templates), with deterministic ordering, duplicate rejection, category/surface/status/validation filters and text/dependency search. All 34 standard entries are explicitly `PLANNED`; this is catalog metadata, not template UI implementation.
 - `ComponentCatalogTest` and `ActionTemplateCatalogTest` cover version parsing/ordering, BOM calendar validation, component and template catalog invariants, parameter constraints, immutability, dependency discovery, and evidence/status boundaries.
 
-The current Version Catalog declares Compose BOM `2026.11.01`, Material 3 `1.5.0`, and Material 3 Adaptive `1.3.0`. The Adaptive Navigation Suite is a separate artifact (`androidx.compose.material3:material3-adaptive-navigation-suite`); until its version is explicitly declared in the project Version Catalog, that catalog entry remains `planned`. See the [official NavigationSuiteScaffold API reference](https://developer.android.com/reference/kotlin/androidx/compose/material3/adaptive/navigationsuite/NavigationSuiteScaffold.composable) and [adaptive navigation setup](https://developer.android.com/develop/adaptive-apps/guides/build-adaptive-navigation).
+The Version Catalog declares Compose BOM `2026.11.01`, Material 3 `1.5.0`, Material 3 Adaptive `1.3.0`, and the separately versioned Adaptive Navigation Suite artifact (`androidx.compose.material3:material3-adaptive-navigation-suite:1.4.0`). The `material3.adaptive-navigation` catalog entry is now `IMPLEMENTED` when the suite version is supplied to `MaterialComponentVersion`; its validation is `TEST_SOURCE_PRESENT` while exact-head CI remains pending. `ActionAdaptiveNavigationSuite` is the Action-aware renderer over `NavigationSuiteScaffold`, with host-published selection and shared tree projection. See the [official NavigationSuiteScaffold API reference](https://developer.android.com/reference/kotlin/androidx/compose/material3/adaptive/navigationsuite/NavigationSuiteScaffold.composable) and [adaptive navigation setup](https://developer.android.com/develop/adaptive-apps/guides/build-adaptive-navigation).
 
 These files establish metadata discovery only. They do not constitute the Action Template Catalog, template implementations, Showcase/Gallery, or Phase 7 completion. The catalog test sources are present; CI execution remains a separate acceptance requirement.
 
