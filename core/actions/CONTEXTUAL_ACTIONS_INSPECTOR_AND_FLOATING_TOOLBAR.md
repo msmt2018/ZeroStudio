@@ -126,7 +126,7 @@ The editor host supplies:
 The renderer:
 
 - filters to `ActionSurface.SELECTION_TOOLBAR`;
-- promotes recommended actions only when recommendation Context ID/revision matches the tree;
+- promotes recommended actions only when recommendation Context ID/revision and optional tree/registry revisions match the displayed snapshot;
 - uses Action priority and stable node identity as deterministic tie breakers;
 - displays up to `maxVisibleActions` icon actions;
 - moves remaining actions into a controlled overflow menu;
