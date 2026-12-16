@@ -256,3 +256,6 @@ Compose instrumentation tests 覆盖：
 - Android ICU 中文拼音首字母默认接入。
 
 这些测试源码存在不代表 CI 已通过。验收必须等 exact-head Actions Core JVM test、Compose 编译与 instrumentation workflow 完成。
+
+
+快捷键注册现由独立 `:core:shortcuts:core` 提供。精确冲突会拒绝注册；Chord 前缀遮蔽作为 `Registered.warnings` 返回，并可通过 `ShortcutRegistry.auditConflicts()` 获取完整审计。Actions 仅将 `ActionId` 映射为 `ShortcutCommandId`，不再持有按键模型或平台映射器。
