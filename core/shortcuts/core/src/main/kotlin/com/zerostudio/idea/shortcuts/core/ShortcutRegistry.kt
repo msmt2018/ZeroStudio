@@ -18,7 +18,7 @@ class ShortcutRegistrySnapshot internal constructor(val revision: Long, bindings
     fun resolve(strokes: List<ShortcutStroke>, activeScope: ShortcutScope): ShortcutBinding? =
         bindings.asSequence().filter { it.shortcut.strokes == strokes && it.shortcut.scope.contains(activeScope) }
             .maxWithOrNull(compareBy<ShortcutBinding> { generateSequence(it.shortcut.scope) { s -> s.parent }.count() }
-                .thenBy { it.shortcut.priority })
+                .thenBy { it.shortcut.priority }.thenBy { it.commandId.value }.thenBy { it.registrationId })
 }
 
 sealed interface ShortcutRegistrationResult {
