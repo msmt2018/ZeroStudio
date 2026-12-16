@@ -153,4 +153,79 @@ class ActionRecommendationResolver(
       failures = failures.toList().sortedBy { it.recommenderId },
     )
   }
+
+/**
+ * Deterministic local baseline for standard semantic slots.
+ *
+ * It matches stable Action IDs/keywords rather than localized titles. Product hosts can register
+ * this alongside an AI-backed recommender; the resolver merges their scores. The class never
+ * creates actions and only recommends definitions already present in the request.
+ */
+class SemanticActionRecommender(
+  override val id: String = "core.semantic-keyword-rules",
+) : ActionRecommender {
+  init { require(id.isNotBlank()) }
+
+  override suspend fun recommend(
+    request: ActionRecommendationRequest,
+  ): List<ActionRecommendation> = buildList {
+    val slots = request.context.semantic
+    val diagnostic = slots.slot<com.zerostudio.idea.actions.core.context.ActionSemanticSlot.DiagnosticError>(
+      com.zerostudio.idea.actions.core.context.ActionSemanticSlotKey.DIAGNOSTIC_ERROR,
+    )
+    val ast = slots.slot<com.zerostudio.idea.actions.core.context.ActionSemanticSlot.AstNodeType>(
+      com.zerostudio.idea.actions.core.context.ActionSemanticSlotKey.AST_NODE_TYPE,
+    )
+    val diff = slots.slot<com.zerostudio.idea.actions.core.context.ActionSemanticSlot.GitDiffHunk>(
+      com.zerostudio.idea.actions.core.context.ActionSemanticSlotKey.GIT_DIFF_HUNK,
+    )
+    val selection = slots.slot<com.zerostudio.idea.actions.core.context.ActionSemanticSlot.SelectionRange>(
+      com.zerostudio.idea.actions.core.context.ActionSemanticSlotKey.SELECTION_RANGE,
+    )
+
+    request.candidates.forEach { definition ->
+      val tokens = (definition.id.value + " " + definition.keywords.joinToString(" "))
+        .lowercase()
+        .replace('_', '-')
+      val match = when {
+        diagnostic != null && (tokens.contains("quick-fix") || tokens.contains("quickfix")) ->
+          Triple(0.99, "diagnostic.quick-fix", "A compiler or language diagnostic is active")
+        diagnostic != null && (tokens.contains("ai-fix") || tokens.contains("fix-diagnostic")) ->
+          Triple(0.97, "diagnostic.ai-fix", "An AI diagnostic repair action is available")
+        diagnostic != null && tokens.contains("explain-error") ->
+          Triple(0.82, "diagnostic.explain", "Explain the active diagnostic")
+        ast != null && tokens.contains("rename") ->
+          Triple(0.90, "ast.rename", "A syntax node is available for symbol rename")
+        ast != null && (tokens.contains("extract-variable") || tokens.contains("extract")) ->
+          Triple(0.84, "ast.extract", "The current syntax node may support extraction")
+        ast != null && tokens.contains("refactor") ->
+          Triple(0.76, "ast.refactor", "A syntax-aware refactoring is relevant")
+        diff != null && tokens.contains("stage-hunk") ->
+          Triple(0.94, "git.stage-hunk", "A Git diff hunk is active")
+        diff != null && tokens.contains("revert-hunk") ->
+          Triple(0.91, "git.revert-hunk", "A Git diff hunk is active")
+        diff != null && tokens.contains("explain-diff") ->
+          Triple(0.78, "git.explain-diff", "Explain the current Git diff hunk")
+        selection != null && tokens.contains("comment") ->
+          Triple(0.76, "selection.comment", "A code selection is active")
+        selection != null && tokens.contains("format") ->
+          Triple(0.73, "selection.format", "A code selection is active")
+        selection != null && tokens.contains("copy") ->
+          Triple(0.68, "selection.copy", "A text selection is active")
+        else -> null
+      }
+      if (match != null) {
+        add(
+          ActionRecommendation(
+            actionId = definition.id,
+            score = match.first,
+            reasonCode = match.second,
+            explanation = match.third,
+            recommenderId = id,
+          )
+        )
+      }
+    }
+  }
+
 }
