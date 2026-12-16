@@ -14,8 +14,7 @@ import androidx.compose.ui.unit.dp
 import com.zerostudio.idea.actions.compose.ActionIconContent
 import com.zerostudio.idea.actions.compose.tree.ActionTreeProjectionEntry
 import com.zerostudio.idea.actions.compose.tree.flattenActionTree
-import com.zerostudio.idea.actions.compose.interaction.ActionHapticEvent
-import com.zerostudio.idea.actions.compose.interaction.LocalActionHapticFeedback
+import com.zerostudio.idea.actions.compose.interaction.rememberActionSelectionHaptics
 import com.zerostudio.idea.actions.core.model.ActionSurface
 import com.zerostudio.idea.actions.core.tree.ActionTreeSnapshot
 import com.zerostudio.idea.actions.core.tree.ResolvedActionTreeNode
@@ -37,7 +36,6 @@ fun ActionNavigationRail(
 ) {
     val actions = flattenActionTree(snapshot.nodes, ActionSurface.NAVIGATION)
         .filterIsInstance<ActionTreeProjectionEntry.Action>()
-    val haptics = LocalActionHapticFeedback.current
     NavigationRail(
         modifier = modifier.focusGroup().semantics { contentDescription = "Primary navigation" },
         header = header,
@@ -45,6 +43,7 @@ fun ActionNavigationRail(
         actions.forEach { entry ->
             val node = entry.node
             val definition = node.definition
+            rememberActionSelectionHaptics(identity = definition.id, selected = node.state.checked, toggle = false)
             val state = if (entry.ancestorsEnabled) node.state else node.state.copy(
                 enabled = false,
                 disabledReason = node.state.disabledReason ?: "Parent navigation group is disabled",
@@ -53,7 +52,6 @@ fun ActionNavigationRail(
                 selected = state.checked,
                 onClick = {
                     if (state.isInteractable && !state.checked) {
-                        haptics?.perform(ActionHapticEvent.SELECTION_TICK)
                         onAction(node)
                     }
                 },
