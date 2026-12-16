@@ -16,6 +16,7 @@ data class ActionState(
   val subtitle: String? = null,
   val badge: String? = null,
   val disabledReason: String? = null,
+  val visibilityReason: String? = null,
   val revision: ActionRevision = ActionRevision(0L),
 ) {
   init {
@@ -24,6 +25,7 @@ data class ActionState(
     require(subtitle == null || subtitle.isNotBlank())
     require(badge == null || badge.isNotBlank())
     require(disabledReason == null || disabledReason.isNotBlank())
+    require(visibilityReason == null || visibilityReason.isNotBlank())
     require(!checked || !indeterminate)
     require(!enabled || disabledReason == null)
   }
