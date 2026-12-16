@@ -65,6 +65,22 @@ class ActionSearchEngineTest {
   }
 
   @Test
+  fun subtitleDescriptionAndStableActionIdAreSearchable() {
+    val item = ActionSearchDocument(
+      definition = ActionDefinition(
+        id = ActionId("editor.refactor.rename"),
+        providerId = provider,
+        title = "Rename Symbol",
+        subtitle = "Selected identifier",
+        description = "Update references across the workspace",
+      ),
+    )
+    assertEquals(1, engine.search("selected", listOf(item)).size)
+    assertEquals(1, engine.search("workspace", listOf(item)).size)
+    assertEquals(1, engine.search("editor", listOf(item)).size)
+  }
+
+  @Test
   fun historyFrequencyAndRecencyInfluenceRanking() {
     val frequent = document("file.open", "Open File")
     val recent = document("file.open.recent", "Open Recent File")
