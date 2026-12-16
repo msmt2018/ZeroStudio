@@ -2,6 +2,7 @@ package com.zerostudio.idea.actions.compose.templates.menu
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.clipToBounds
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.HorizontalFloatingToolbar
@@ -12,8 +13,8 @@ import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.dp
 import com.zerostudio.idea.actions.compose.ActionIconContent
 import com.zerostudio.idea.actions.compose.components.ActionSelectionToolbar
 import com.zerostudio.idea.actions.core.tree.ActionTreeSnapshot
@@ -57,7 +58,7 @@ fun FloatingSelectionToolbarTemplate(
     val gapPx = with(density) { gap.toPx() }
     val edgeInsetPx = with(density) { edgeInset.toPx() }
 
-    SubcomposeLayout(modifier = modifier) { constraints ->
+    SubcomposeLayout(modifier = modifier.clipToBounds()) { constraints ->
         val width = constraints.maxWidth.takeUnless { it == Constraints.Infinity }
             ?: constraints.minWidth
         val height = constraints.maxHeight.takeUnless { it == Constraints.Infinity }
