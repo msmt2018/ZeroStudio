@@ -401,4 +401,81 @@ class ActionTreeResolverTest {
       override suspend fun execute(request: ActionExecutionRequest) = ActionResult.Success()
     }
   }
+
+  @Test
+  fun diagnosticCaptureRetainsHiddenDisabledAndParentSuppressedNodes() = runBlocking {
+    val registry = DefaultActionRegistry()
+    registry.register(handler("editor.hidden", state = ActionState(visible = false)))
+    registry.register(handler(
+      "editor.disabled",
+      state = ActionState(enabled = false, disabledReason = "Index is unavailable"),
+    ))
+    val tree = ActionTreeDefinition(
+      ActionTreeId("editor.diagnostics"),
+      listOf(
+        ActionNode(ActionNodeId("hidden.node"), ActionId("editor.hidden")),
+        ActionNode(ActionNodeId("disabled.node"), ActionId("editor.disabled")),
+        GroupNode(
+          id = ActionNodeId("never.group"),
+          children = listOf(
+            ActionNode(ActionNodeId("suppressed.node"), ActionId("editor.not-evaluated")),
+          ),
+          visibilityPolicy = GroupVisibilityPolicy.NEVER,
+        ),
+      ),
+    )
+
+    val snapshot = ActionTreeResolver().resolve(
+      tree,
+      context(),
+      registry.snapshots.value,
+      captureDiagnostics = true,
+    )
+
+    val byNode = snapshot.diagnostics.associateBy { it.nodeId }
+    assertTrue(byNode.getValue(ActionNodeId("hidden.node")).reasons.any {
+      it.code == ActionTreeDiagnosticCode.ACTION_HIDDEN_BY_HANDLER
+    })
+    assertTrue(byNode.getValue(ActionNodeId("disabled.node")).reasons.any {
+      it.code == ActionTreeDiagnosticCode.ACTION_DISABLED_BY_HANDLER &&
+        it.message == "Index is unavailable"
+    })
+    assertTrue(byNode.getValue(ActionNodeId("never.group")).reasons.any {
+      it.code == ActionTreeDiagnosticCode.GROUP_VISIBILITY_NEVER
+    })
+    assertTrue(byNode.getValue(ActionNodeId("suppressed.node")).reasons.any {
+      it.code == ActionTreeDiagnosticCode.PARENT_GROUP_HIDDEN
+    })
+    assertTrue(snapshot.nodes.filterIsInstance<ResolvedActionTreeNode.Action>()
+      .none { it.id == ActionNodeId("hidden.node") })
+  }
+
+  @Test
+  fun diagnosticCaptureBypassesNormalTreeCache() = runBlocking {
+    val registry = DefaultActionRegistry()
+    val calls = AtomicInteger()
+    registry.register(handler(
+      "editor.diagnostic-cache",
+      calls = calls,
+      cachePolicy = ActionEvaluationCachePolicy.CONTEXT_REVISION,
+    ))
+    val resolver = ActionTreeResolver()
+    val tree = ActionTreeDefinition(
+      ActionTreeId("editor.diagnostic-cache-tree"),
+      listOf(ActionNode(ActionNodeId("diagnostic-cache.node"), ActionId("editor.diagnostic-cache"))),
+    )
+
+    resolver.resolve(tree, context(), registry.snapshots.value, captureDiagnostics = false)
+    val diagnostic = resolver.resolve(
+      tree,
+      context(),
+      registry.snapshots.value,
+      captureDiagnostics = true,
+    )
+
+    assertEquals(2, calls.get())
+    assertTrue(diagnostic.diagnostics.isNotEmpty())
+    assertEquals(1, resolver.cachedSnapshotCount)
+  }
+
 }
