@@ -11,13 +11,19 @@ LINKER=${LINKER:-/system/bin/linker}
 export PROOT_TMP_DIR=${PROOT_TMP_DIR:-$PREFIX/tmp}
 
 mkdir -p "$ROOTFS_DIR" "$PREFIX/local/bin" "$LIB_DIR" "$PREFIX/tmp"
-[ ! -e "$PROOT_BIN" ] && cp "$PREFIX/files/proot" "$PROOT_BIN"
+if [ -f "$PREFIX/files/proot" ]; then
+  cp -f "$PREFIX/files/proot" "$PROOT_BIN"
+fi
+if [ ! -f "$PROOT_BIN" ]; then
+  echo "Missing PRoot runtime binary: $PROOT_BIN"
+  exit 1
+fi
 chmod +x "$PROOT_BIN" 2>/dev/null || true
 
 for sofile in "$PREFIX/files/"*.so.2; do
   [ -e "$sofile" ] || continue
   dest="$LIB_DIR/$(basename "$sofile")"
-  [ ! -e "$dest" ] && cp "$sofile" "$dest"
+  cp -f "$sofile" "$dest"
 done
 
 ROOTFS_READY_MARKER=$ROOTFS_DIR/.zerostudio-rootfs-ready
