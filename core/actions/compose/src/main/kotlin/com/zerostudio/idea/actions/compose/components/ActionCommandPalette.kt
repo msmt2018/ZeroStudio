@@ -3,11 +3,13 @@ package com.zerostudio.idea.actions.compose.components
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.weight
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -23,6 +25,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -50,9 +53,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.zerostudio.idea.actions.compose.ActionIconContent
 import com.zerostudio.idea.actions.core.model.ActionDefinition
 import com.zerostudio.idea.actions.core.model.ActionSurface
 import com.zerostudio.idea.actions.core.search.ActionHistory
+import com.zerostudio.idea.actions.core.search.InMemoryActionHistory
 import com.zerostudio.idea.actions.core.search.ActionPinyinInitialsProvider
 import com.zerostudio.idea.actions.core.search.ActionSearchDocument
 import com.zerostudio.idea.actions.core.search.ActionSearchEngine
@@ -94,6 +99,11 @@ fun ActionCommandPalette(
     onDismissRequest: () -> Unit,
     onAction: (ResolvedActionTreeNode.Action) -> Unit,
     modifier: Modifier = Modifier,
+    iconContent: ActionIconContent? = null,
+    maxResults: Int = 200,
+    clearLabel: String = "Clear",
+    header: (@Composable ColumnScope.() -> Unit)? = null,
+    footer: (@Composable ColumnScope.() -> Unit)? = null,
     historyRevision: Long = 0L,
     pinyinInitialsProvider: ActionPinyinInitialsProvider? = null,
     searchEngine: ActionSearchEngine? = null,
@@ -107,6 +117,8 @@ fun ActionCommandPalette(
     categoryLabel: String = "Category",
     scopeLabel: String = "Shortcut scope",
 ) {
+    require(maxResults in 1..5_000) { "Command palette maxResults must be between 1 and 5000" }
+    require(clearLabel.isNotBlank())
     if (!visible) return
 
     val actions = remember(snapshot) { collectPaletteActions(snapshot.nodes) }
@@ -150,7 +162,7 @@ fun ActionCommandPalette(
         engine.search(query, searchIndex, historySnapshot, filters)
     }
     val results = remember(matches, actionById) {
-        matches.mapNotNull { match ->
+        matches.take(maxResults).mapNotNull { match ->
             actionById[match.document.definition.id]?.let { PaletteResult(it, match) }
         }
     }
@@ -194,6 +206,7 @@ fun ActionCommandPalette(
                         onDismiss = onDismissRequest,
                     ),
             ) {
+                header?.invoke(this)
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -212,6 +225,11 @@ fun ActionCommandPalette(
                         .testTag("action-command-palette-search"),
                     singleLine = true,
                     placeholder = { Text(searchPlaceholder) },
+                    trailingIcon = {
+                        if (query.isNotEmpty()) {
+                            TextButton(onClick = { query = "" }) { Text(clearLabel) }
+                        }
+                    },
                     colors = TextFieldDefaults.colors(
                         focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
                         unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
@@ -295,6 +313,7 @@ fun ActionCommandPalette(
                             PaletteCommandRow(
                                 result = result,
                                 selected = index == selectedIndex,
+                                iconContent = iconContent,
                                 shortcutLabel = shortcutLabel?.invoke(result.action.node.definition)
                                     ?: primaryShortcutLabel(result.action.node.definition.shortcuts.firstOrNull()),
                                 onClick = {
@@ -308,6 +327,7 @@ fun ActionCommandPalette(
                     }
                 }
                 HorizontalDivider()
+                footer?.invoke(this)
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 8.dp),
                     horizontalArrangement = Arrangement.End,
@@ -324,10 +344,51 @@ fun ActionCommandPalette(
     }
 }
 
+
+/**
+ * Source-compatible overload for the original Command Palette template API.
+ * New hosts should pass a shared persistent ActionHistory through the primary overload.
+ */
+@Composable
+fun ActionCommandPalette(
+    snapshot: ActionTreeSnapshot,
+    expanded: Boolean,
+    onDismissRequest: () -> Unit,
+    onAction: (ResolvedActionTreeNode.Action) -> Unit,
+    modifier: Modifier = Modifier,
+    iconContent: ActionIconContent? = null,
+    maxResults: Int = 200,
+    searchLabel: String = "Search actions",
+    clearLabel: String = "Clear",
+    emptyMessage: String = "No matching actions",
+    header: (@Composable ColumnScope.() -> Unit)? = null,
+    footer: (@Composable ColumnScope.() -> Unit)? = null,
+    shortcutLabel: ((ActionDefinition) -> String?)? = null,
+) {
+    val transientHistory = remember { InMemoryActionHistory() }
+    ActionCommandPalette(
+        snapshot = snapshot,
+        history = transientHistory,
+        visible = expanded,
+        onDismissRequest = onDismissRequest,
+        onAction = onAction,
+        modifier = modifier,
+        iconContent = iconContent,
+        maxResults = maxResults,
+        clearLabel = clearLabel,
+        searchPlaceholder = searchLabel,
+        emptyLabel = emptyMessage,
+        header = header,
+        footer = footer,
+        shortcutLabel = shortcutLabel,
+    )
+}
+
 @Composable
 private fun PaletteCommandRow(
     result: PaletteResult,
     selected: Boolean,
+    iconContent: ActionIconContent?,
     shortcutLabel: String?,
     onClick: () -> Unit,
 ) {
@@ -348,6 +409,15 @@ private fun PaletteCommandRow(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            val icon = definition.icon
+            if (icon != null && iconContent != null) {
+                iconContent.Content(
+                    icon = icon,
+                    modifier = Modifier.size(24.dp),
+                    contentDescription = definition.accessibilityLabel ?: definition.title,
+                )
+                Spacer(Modifier.width(12.dp))
+            }
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = highlightedTitle(
