@@ -3,6 +3,7 @@ package com.zerostudio.idea.editor.presentation.rendering
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import com.zerostudio.idea.editor.api.layout.EditorLayoutSnapshot
+import com.zerostudio.idea.editor.api.model.DocumentId
 import com.zerostudio.idea.editor.api.model.DocumentVersion
 import com.zerostudio.idea.editor.api.model.TextRange
 
@@ -18,6 +19,7 @@ class EditorSelectionAnchorGeometryMapper(
 ) {
   fun mapPrimarySelectionBounds(
     layout: EditorLayoutSnapshot,
+    documentId: DocumentId,
     documentVersion: DocumentVersion,
     selection: TextRange,
     viewportOriginInRoot: Offset,
@@ -25,6 +27,9 @@ class EditorSelectionAnchorGeometryMapper(
     viewportWidthPx: Float,
     viewportHeightPx: Float,
   ): Rect? {
+    require(documentId == layout.documentId) {
+      "Selection geometry must use the exact document identity that produced the layout"
+    }
     require(documentVersion == layout.documentVersion) {
       "Selection geometry must use the exact document version that produced the layout"
     }
