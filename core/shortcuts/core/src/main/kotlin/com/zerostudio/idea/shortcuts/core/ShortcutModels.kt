@@ -23,6 +23,13 @@ enum class ShortcutKey {
 enum class ShortcutKeyLocation { STANDARD, LEFT, RIGHT, NUMPAD, UNKNOWN }
 enum class ShortcutInputSource { HARDWARE, VIRTUAL, ACCESSIBILITY, PROGRAMMATIC }
 
+data class ShortcutInputEvent(
+    val stroke: ShortcutStroke,
+    val source: ShortcutInputSource,
+    val physicalCode: PhysicalKeyCode? = null,
+    val deviceId: String? = null,
+)
+
 class ShortcutStroke(
     val key: ShortcutKey,
     modifiers: Collection<ShortcutModifier> = emptySet(),
@@ -132,4 +139,6 @@ interface VirtualKeyboardMapper {
     fun mapKey(key: ShortcutKey, modifiers: Set<ShortcutModifier> = emptySet()): ShortcutStroke =
         ShortcutStroke(key, modifiers)
     fun mapTextShortcut(character: Char, modifiers: Set<ShortcutModifier> = emptySet()): ShortcutStroke?
+    fun mapTextInput(character: Char, modifiers: Set<ShortcutModifier> = emptySet()): ShortcutInputEvent? =
+        mapTextShortcut(character, modifiers)?.let { ShortcutInputEvent(it, ShortcutInputSource.VIRTUAL) }
 }
