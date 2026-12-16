@@ -2,7 +2,7 @@ package com.zerostudio.idea.actions.core.search
 
 import com.zerostudio.idea.actions.core.model.ActionDefinition
 import com.zerostudio.idea.actions.core.model.ActionId
-import com.zerostudio.idea.actions.core.shortcut.ShortcutScope
+import com.zerostudio.idea.shortcuts.core.ShortcutScope
 import java.text.Normalizer
 import java.util.Collections
 import kotlin.math.exp
