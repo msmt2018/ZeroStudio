@@ -162,6 +162,9 @@ include(
     ":core:indexing-core",
     ":core:projects",
     ":core:resources",
+    ":core:shortcuts:android",
+    ":core:shortcuts:compose",
+    ":core:shortcuts:core",
     ":core:git",
     ":core:layout-editor",
     
