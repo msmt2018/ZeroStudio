@@ -44,10 +44,10 @@ class ActionShowcaseScreenTest {
                         material3 = "1.5.0",
                     ),
                 ),
+                initialSection = ActionShowcaseSection.TEMPLATES,
             )
         }
 
-        composeRule.onNodeWithText("Templates").performClick()
         assertTrue(composeRule.onAllNodesWithText("Preview template").fetchSemanticsNodes().isNotEmpty())
     }
 }
