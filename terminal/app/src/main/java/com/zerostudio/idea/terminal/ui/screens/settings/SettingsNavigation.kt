@@ -269,6 +269,7 @@ private fun TerminalSettings() {
     var shell by remember { mutableIntStateOf(Settings.default_shell) }
     var closeBehavior by remember { mutableIntStateOf(Settings.close_last_session_behavior) }
     var scrollback by remember { mutableIntStateOf(Settings.scrollback_lines) }
+    var linuxVersion by remember { mutableStateOf(Settings.linux_distribution_version) }
     val environment = terminalEnvironmentFromWorkingMode(mode)
     val root = workingModeIsRoot(mode)
     val environmentName = stringResource(environment.labelRes)
@@ -311,6 +312,20 @@ private fun TerminalSettings() {
                                     Settings.working_Mode = mode
                                 },
                             )
+                            if (environment.versions.isNotEmpty()) {
+                                Column(Modifier.selectableGroup()) {
+                                    for (version in environment.versions) {
+                                        SettingsChoice(
+                                            title = version,
+                                            description = if (version == linuxVersion) "当前 Ubuntu Rootfs 版本" else "",
+                                            selected = linuxVersion == version,
+                                        ) {
+                                            linuxVersion = version
+                                            Settings.linux_distribution_version = version
+                                        }
+                                    }
+                                }
+                            }
                             if (environment.supportsRoot) {
                                 val changeRoot: (Boolean) -> Unit = {
                                     mode = terminalEnvironmentToWorkingMode(environment, it)
