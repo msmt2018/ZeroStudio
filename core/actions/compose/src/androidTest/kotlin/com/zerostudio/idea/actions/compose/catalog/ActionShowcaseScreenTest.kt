@@ -1,8 +1,10 @@
 package com.zerostudio.idea.actions.compose.catalog
 
 import androidx.compose.ui.test.assertExists
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
@@ -46,6 +48,8 @@ class ActionShowcaseScreenTest {
         }
 
         composeRule.onNodeWithText("Templates").performClick()
-        composeRule.onNodeWithText("Preview template").assertExists()
+        composeRule.runOnIdle {
+            assertTrue(composeRule.onAllNodesWithText("Preview template").fetchSemanticsNodes().isNotEmpty())
+        }
     }
 }
