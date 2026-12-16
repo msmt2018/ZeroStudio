@@ -141,14 +141,37 @@ if [ ! -f "$ROOTFS_READY_MARKER" ] || ! rootfs_is_complete; then
     exit 1
   fi
 
-  rm -rf "$ROOTFS_FINAL_DIR"
+  ROOTFS_BACKUP_DIR="${ROOTFS_FINAL_DIR}.previous"
+  rm -rf "$ROOTFS_BACKUP_DIR"
+  if [ -d "$ROOTFS_FINAL_DIR" ]; then
+    if ! mv "$ROOTFS_FINAL_DIR" "$ROOTFS_BACKUP_DIR"; then
+      echo "Ubuntu rootfs installation failed: cannot preserve the previous rootfs."
+      rm -rf "$ROOTFS_STAGING_DIR"
+      exit 1
+    fi
+  fi
+
   if ! mv "$ROOTFS_STAGING_DIR" "$ROOTFS_FINAL_DIR"; then
     echo "Ubuntu rootfs installation failed: cannot activate staged rootfs."
+    if [ -d "$ROOTFS_BACKUP_DIR" ]; then
+      mv "$ROOTFS_BACKUP_DIR" "$ROOTFS_FINAL_DIR" || true
+    fi
     exit 1
   fi
+
   ROOTFS_DIR=$ROOTFS_FINAL_DIR
   ROOTFS_READY_MARKER=$ROOTFS_DIR/.zerostudio-rootfs-ready
-  : > "$ROOTFS_READY_MARKER"
+  if ! : > "$ROOTFS_READY_MARKER"; then
+    echo "Ubuntu rootfs installation failed: cannot write readiness marker."
+    rm -rf "$ROOTFS_FINAL_DIR"
+    if [ -d "$ROOTFS_BACKUP_DIR" ]; then
+      mv "$ROOTFS_BACKUP_DIR" "$ROOTFS_FINAL_DIR" || true
+    fi
+    exit 1
+  fi
+  if [ -d "$ROOTFS_BACKUP_DIR" ]; then
+    rm -rf "$ROOTFS_BACKUP_DIR" || echo "Warning: unable to remove previous Ubuntu rootfs backup."
+  fi
 else
   probe_guest_bins
 fi
