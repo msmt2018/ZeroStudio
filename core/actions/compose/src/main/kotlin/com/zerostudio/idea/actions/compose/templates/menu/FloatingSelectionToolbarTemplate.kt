@@ -75,8 +75,10 @@ fun FloatingSelectionToolbarTemplate(
                 effectiveViewport.right <= width.toFloat() &&
                 effectiveViewport.bottom <= height.toFloat()
         ) { "viewportBounds must be a finite, non-empty rectangle inside the toolbar host" }
-        val toolbarMaxWidth = effectiveViewport.width.roundToInt().coerceIn(1, width)
-        val toolbarMaxHeight = effectiveViewport.height.roundToInt().coerceIn(1, height)
+        val availableWidth = (effectiveViewport.width - edgeInsetPx * 2f).coerceAtLeast(1f)
+        val availableHeight = (effectiveViewport.height - edgeInsetPx * 2f).coerceAtLeast(1f)
+        val toolbarMaxWidth = availableWidth.roundToInt().coerceIn(1, width)
+        val toolbarMaxHeight = availableHeight.roundToInt().coerceIn(1, height)
 
         val rootConstraints = Constraints.fixed(width, height)
         val contentPlaceables = subcompose(FloatingToolbarSlot.CONTENT) {
