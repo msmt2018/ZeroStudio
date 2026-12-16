@@ -36,7 +36,7 @@ class DataStoreKeyboardLayoutProfileStore(
     override suspend fun delete(layoutId: String) {
         dataStore.edit { preferences ->
             val current = preferences[LAYOUTS_KEY]?.let { json.decodeFromString<List<String>>(it) }
-                ?.map(KeyboardLayoutProfileJsonCodec::import).orEmpty()
+                ?.map { encodedLayout -> KeyboardLayoutProfileJsonCodec.import(encodedLayout) }.orEmpty()
             preferences[LAYOUTS_KEY] = json.encodeToString(current.filterNot { it.id == layoutId }.map { profile -> KeyboardLayoutProfileJsonCodec.export(profile) })
             if (preferences[ACTIVE_LAYOUT_KEY] == layoutId) preferences.remove(ACTIVE_LAYOUT_KEY)
         }
