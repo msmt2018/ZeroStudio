@@ -22,11 +22,14 @@ private data class KeyboardLayoutDto(
     val name: String,
     val physicalMappings: List<PhysicalMappingDto> = emptyList(),
     val virtualMappings: List<VirtualMappingDto> = emptyList(),
+    val modifierMappings: List<PhysicalModifierMappingDto> = emptyList(),
 )
 @Serializable
 private data class PhysicalMappingDto(val page: Int, val usage: Int, val key: String)
 @Serializable
 private data class VirtualMappingDto(val characterCode: Int, val key: String)
+@Serializable
+private data class PhysicalModifierMappingDto(val page: Int, val usage: Int, val modifier: String)
 
 /** Versioned JSON codec for custom hardware and soft-keyboard layout overrides. */
 object KeyboardLayoutProfileJsonCodec {
@@ -37,6 +40,7 @@ object KeyboardLayoutProfileJsonCodec {
             name = profile.name,
             physicalMappings = profile.physicalMappings.map { (code, key) -> PhysicalMappingDto(code.page, code.usage, key.name) },
             virtualMappings = profile.virtualMappings.map { (character, key) -> VirtualMappingDto(character.code, key.name) },
+            modifierMappings = profile.modifierMappings.map { (code, modifier) -> PhysicalModifierMappingDto(code.page, code.usage, modifier.name) },
         ),
     )
     fun import(source: String): KeyboardLayoutProfile {
@@ -44,13 +48,14 @@ object KeyboardLayoutProfileJsonCodec {
         val dto = json.decodeFromString<KeyboardLayoutDto>(source)
         require(dto.virtualMappings.all { it.characterCode in 0..0xFFFF }) { "Invalid virtual-key character code" }
         require(dto.schemaVersion == 1) { "Unsupported keyboard layout schema version: ${dto.schemaVersion}" }
-        require(dto.physicalMappings.size <= 4096 && dto.virtualMappings.size <= 2048) { "Keyboard layout exceeds mapping limits" }
+        require(dto.physicalMappings.size <= 4096 && dto.virtualMappings.size <= 2048 && dto.modifierMappings.size <= 64) { "Keyboard layout exceeds mapping limits" }
         val physical = dto.physicalMappings.associate { PhysicalKeyCode(it.page, it.usage) to ShortcutKey.valueOf(it.key) }
         val virtual = dto.virtualMappings.associate { it.characterCode.toChar() to ShortcutKey.valueOf(it.key) }
-        require(physical.size == dto.physicalMappings.size && virtual.size == dto.virtualMappings.size) {
+        val modifiers = dto.modifierMappings.associate { PhysicalKeyCode(it.page, it.usage) to ShortcutModifier.valueOf(it.modifier) }
+        require(physical.size == dto.physicalMappings.size && virtual.size == dto.virtualMappings.size && modifiers.size == dto.modifierMappings.size) {
             "Keyboard layout contains duplicate mapping entries"
         }
-        return KeyboardLayoutProfile(dto.id, dto.name, physical, virtual)
+        return KeyboardLayoutProfile(dto.id, dto.name, physical, virtual, modifiers)
     }
 }
 
