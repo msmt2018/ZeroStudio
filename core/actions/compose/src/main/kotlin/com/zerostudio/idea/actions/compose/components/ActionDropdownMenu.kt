@@ -18,7 +18,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.unit.DpOffset
 import com.zerostudio.idea.actions.compose.ActionIconContent
-import com.zerostudio.idea.actions.compose.tree.projectActionTree
+import com.zerostudio.idea.actions.compose.tree.rememberProjectedActionTree
 import com.zerostudio.idea.actions.core.model.ActionDefinition
 import com.zerostudio.idea.actions.core.model.ActionNodeId
 import com.zerostudio.idea.actions.core.model.ActionPresentationKind
@@ -50,7 +50,9 @@ fun ActionDropdownMenu(
     header: (@Composable ColumnScope.() -> Unit)? = null,
     footer: (@Composable ColumnScope.() -> Unit)? = null,
     requiredSurfaces: Set<ActionSurface> = emptySet(),
+    loadMoreLabel: String = "Load more",
 ) {
+    require(loadMoreLabel.isNotBlank())
     val requiredSurfaceSnapshot = requiredSurfaces.toSet()
     val expandedSubmenus = remember(
         snapshot.treeId,
@@ -64,18 +66,11 @@ fun ActionDropdownMenu(
     ) {
         mutableStateSetOf<String>()
     }
-    val visibleNodes = remember(
-        snapshot.treeId,
-        snapshot.contextId,
-        snapshot.contextRevision,
-        snapshot.treeRevision,
-        snapshot.registryVersion,
-        snapshot.dynamicGroupRegistryVersion,
-        surface,
-        requiredSurfaceSnapshot,
-    ) {
-        projectActionTree(snapshot.nodes, surface, requiredSurfaceSnapshot)
-    }
+    val visibleNodes = rememberProjectedActionTree(
+        snapshot = snapshot,
+        surface = surface,
+        requiredSurfaces = requiredSurfaceSnapshot,
+    )
     DropdownMenu(
         expanded = expanded,
         onDismissRequest = onDismissRequest,
@@ -95,6 +90,7 @@ fun ActionDropdownMenu(
             surface = surface,
             onLoadMore = onLoadMore,
             shortcutLabel = shortcutLabel,
+            loadMoreLabel = loadMoreLabel,
         )
         footer?.invoke(this)
     }
@@ -110,6 +106,7 @@ private fun MenuNodes(
     surface: ActionSurface,
     onLoadMore: ((ActionNodeId, DynamicGroupContinuation) -> Unit)?,
     shortcutLabel: ((ActionDefinition) -> String?)?,
+    loadMoreLabel: String,
     focusTarget: MenuFocusTarget? = null,
     childFocusRequester: FocusRequester = FocusRequester(),
 ) {
@@ -184,11 +181,12 @@ private fun MenuNodes(
                         surface = surface,
                         onLoadMore = onLoadMore,
                         shortcutLabel = shortcutLabel,
+                        loadMoreLabel = loadMoreLabel,
                     )
                     val continuation = node.continuation
                     if (continuation != null) {
                         DropdownMenuItem(
-                            text = { Text("Load more") },
+                            text = { Text(loadMoreLabel) },
                             onClick = { onLoadMore?.invoke(node.id, continuation) },
                             enabled = ancestorsEnabled && node.enabled && onLoadMore != null,
                         )
@@ -207,6 +205,7 @@ private fun MenuNodes(
                             surface = surface,
                             onLoadMore = onLoadMore,
                             shortcutLabel = shortcutLabel,
+                            loadMoreLabel = loadMoreLabel,
                             targetFocusRequester = if (focusTarget?.submenuNodeId == node.id.value) {
                                 childFocusRequester
                             } else {
@@ -290,6 +289,7 @@ private fun ActionSubmenuBranch(
             surface = surface,
             onLoadMore = onLoadMore,
             shortcutLabel = shortcutLabel,
+            loadMoreLabel = loadMoreLabel,
             focusTarget = firstChildFocusTarget,
             childFocusRequester = childFocusRequester,
         )
