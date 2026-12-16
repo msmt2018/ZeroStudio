@@ -6,17 +6,23 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import com.zerostudio.idea.actions.compose.ActionIconContent
+import com.zerostudio.idea.actions.compose.components.ActionFloatingToolbar
+import com.zerostudio.idea.actions.compose.recommendation.rememberActionRecommendations
 import com.zerostudio.idea.actions.compose.host.ComposeActionHostState
-import com.zerostudio.idea.actions.compose.templates.menu.FloatingSelectionToolbarTemplate
 import com.zerostudio.idea.actions.core.context.ActionContext
 import com.zerostudio.idea.actions.core.execution.ActionDispatchResult
 import com.zerostudio.idea.actions.core.execution.ActionSource
 import com.zerostudio.idea.actions.core.feature.editor.EditorActionTrees
 import com.zerostudio.idea.actions.core.model.ActionContextId
 import com.zerostudio.idea.actions.core.model.ActionRevision
+import com.zerostudio.idea.actions.core.recommendation.ActionRecommender
+import com.zerostudio.idea.actions.core.recommendation.SemanticActionRecommender
 import com.zerostudio.idea.actions.core.tree.ResolvedActionTreeNode
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -147,6 +153,8 @@ class EditorSelectionAnchorState {
  * composable does not create, close, or retain any of those lifetimes.
  */
 @Composable
+private val DEFAULT_EDITOR_ACTION_RECOMMENDERS = listOf(SemanticActionRecommender())
+
 fun EditorFloatingSelectionToolbar(
   runtime: EditorActionRuntime,
   session: EditorActionSessionHandle,
@@ -157,6 +165,9 @@ fun EditorFloatingSelectionToolbar(
   onActionDispatchResult: (ActionDispatchResult) -> Unit = {},
   onResolutionFailure: (Throwable) -> Unit = {},
   onInvocationFailure: (com.zerostudio.idea.actions.core.model.ActionId, Throwable) -> Unit = { _, _ -> },
+  recommenders: Collection<ActionRecommender> = DEFAULT_EDITOR_ACTION_RECOMMENDERS,
+  maxVisibleActions: Int = 4,
+  captureDiagnostics: Boolean = false,
   content: @Composable BoxScope.() -> Unit,
 ) {
   val anchor by selectionAnchor.snapshots.collectAsState()
@@ -167,6 +178,7 @@ fun EditorFloatingSelectionToolbar(
     tree = EditorActionTrees.selectionToolbar,
     onResolutionFailure = onResolutionFailure,
     onInvocationFailure = onInvocationFailure,
+    captureDiagnostics = captureDiagnostics,
   ) { surface ->
     val ready = surface as? EditorActionSurfaceState.Ready
     val hostState = ready?.host?.state as? ComposeActionHostState.Ready
@@ -174,13 +186,25 @@ fun EditorFloatingSelectionToolbar(
       Box(modifier = modifier, content = content)
     } else {
       val currentAnchor = anchor?.takeIf { it.matches(ready.context) }
-      FloatingSelectionToolbarTemplate(
+      val recommendations = rememberActionRecommendations(
+        context = ready.context,
+        snapshot = hostState.snapshot,
+        recommenders = recommenders,
+      )
+      var overflowExpanded by remember(ready.context.id, ready.context.revision) {
+        mutableStateOf(false)
+      }
+      ActionFloatingToolbar(
         snapshot = hostState.snapshot,
         visible = currentAnchor != null,
         anchorBounds = currentAnchor?.boundsInRoot,
         viewportBounds = viewportBounds,
         modifier = modifier,
         iconContent = iconContent,
+        recommendations = recommendations,
+        maxVisibleActions = maxVisibleActions,
+        overflowExpanded = overflowExpanded,
+        onOverflowExpandedChange = { overflowExpanded = it },
         onAction = { node: ResolvedActionTreeNode.Action ->
           onActionDispatchResult(
             ready.host.invoke(node.definition.id, ActionSource.TOOLBAR),
