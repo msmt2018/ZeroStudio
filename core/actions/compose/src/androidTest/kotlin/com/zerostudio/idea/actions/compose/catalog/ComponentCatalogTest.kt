@@ -215,6 +215,11 @@ class ComponentCatalogTest {
         val navigationRail = catalog.find(ActionComponentId("action.navigation-rail"))!!
         assertEquals(ActionComponentValidation.TEST_SOURCE_PRESENT, navigationRail.validation)
         assertTrue(navigationRail.testPaths.single().endsWith("/NavigationSurfaceTemplatesTest.kt"))
+        val adaptiveNavigation = catalog.find(ActionComponentId("action.adaptive-navigation-suite"))!!
+        assertEquals(ActionComponentValidation.TEST_SOURCE_PRESENT, adaptiveNavigation.validation)
+        assertTrue(adaptiveNavigation.sourcePath.endsWith("/ActionAdaptiveNavigationSuite.kt"))
+        assertTrue(adaptiveNavigation.testPaths.single().endsWith("/ActionAdaptiveNavigationSuiteTest.kt"))
+        assertTrue(adaptiveNavigation.materialComponentIds.contains(MaterialComponentId("material3.adaptive-navigation")))
         assertEquals(
             ActionComponentValidation.TEST_SOURCE_PRESENT,
             catalog.find(ActionComponentId("action.navigation-rail"))?.validation,
