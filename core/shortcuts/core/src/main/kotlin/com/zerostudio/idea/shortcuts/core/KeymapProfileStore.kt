@@ -29,6 +29,7 @@ class InMemoryKeymapProfileStore(
 
     override suspend fun delete(profileId: String) {
         require(KeymapProfiles.builtIns.none { it.id == profileId }) { "Built-in keymap profiles cannot be deleted" }
+        require(state.value.values.none { it.parentProfileId == profileId }) { "Cannot delete a profile with dependent profiles" }
         state.value = state.value - profileId
         if (active.value == profileId) active.value = null
     }
