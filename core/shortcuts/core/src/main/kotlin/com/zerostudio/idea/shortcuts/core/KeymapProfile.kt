@@ -36,10 +36,8 @@ data class KeymapProfile(
 }
 
 object KeymapProfiles {
-    private val app = ShortcutScope.application("zerostudio")
-    private val editor = ShortcutScope.project(app, "default-project").let { ShortcutScope.editor(it, "default-editor") }
     private fun binding(id: String, vararg strokes: ShortcutStroke) =
-        KeymapBinding(ShortcutCommandId(id), listOf(Shortcut(strokes.toList(), editor)))
+        KeymapBinding(ShortcutCommandId(id), listOf(Shortcut(strokes.toList(), ShortcutScope.GLOBAL)))
 
     private fun key(key: ShortcutKey, vararg modifiers: ShortcutModifier) = ShortcutStroke(key, modifiers.toSet())
     private val ctrl = ShortcutModifier.CTRL
