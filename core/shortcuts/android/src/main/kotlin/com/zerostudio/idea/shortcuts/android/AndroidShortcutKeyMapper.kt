@@ -13,6 +13,7 @@ object AndroidShortcutKeyMapper {
     fun mapKeyCode(keyCode: Int): ShortcutKey? = when (keyCode) {
         in KeyEvent.KEYCODE_A..KeyEvent.KEYCODE_Z -> ShortcutKey.entries[keyCode - KeyEvent.KEYCODE_A]
         in KeyEvent.KEYCODE_0..KeyEvent.KEYCODE_9 -> ShortcutKey.valueOf("DIGIT_${keyCode - KeyEvent.KEYCODE_0}")
+        in KeyEvent.KEYCODE_NUMPAD_0..KeyEvent.KEYCODE_NUMPAD_9 -> ShortcutKey.valueOf("DIGIT_${keyCode - KeyEvent.KEYCODE_NUMPAD_0}")
         in KeyEvent.KEYCODE_F1..KeyEvent.KEYCODE_F12 -> ShortcutKey.valueOf("F${keyCode - KeyEvent.KEYCODE_F1 + 1}")
         KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> ShortcutKey.ENTER
         KeyEvent.KEYCODE_ESCAPE -> ShortcutKey.ESCAPE
