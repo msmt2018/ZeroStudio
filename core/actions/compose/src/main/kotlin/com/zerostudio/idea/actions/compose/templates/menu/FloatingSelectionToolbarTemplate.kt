@@ -17,6 +17,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import com.zerostudio.idea.actions.compose.ActionIconContent
 import com.zerostudio.idea.actions.compose.components.ActionSelectionToolbar
+import com.zerostudio.idea.actions.core.model.ActionSurface
 import com.zerostudio.idea.actions.core.tree.ActionTreeSnapshot
 import com.zerostudio.idea.actions.core.tree.ResolvedActionTreeNode
 
@@ -72,7 +73,7 @@ fun FloatingSelectionToolbarTemplate(
             Box(Modifier.fillMaxSize(), content = content)
         }.map { it.measure(rootConstraints) }
 
-        val toolbarPlaceable = if (visible && anchorBounds != null) {
+        val toolbarPlaceable = if (visible && anchorBounds != null && snapshot.hasVisibleSelectionAction()) {
             subcompose(FloatingToolbarSlot.TOOLBAR) {
                 HorizontalFloatingToolbar(
                     expanded = true,
@@ -115,4 +116,18 @@ fun FloatingSelectionToolbarTemplate(
             }
         }
     }
+}
+
+private fun ActionTreeSnapshot.hasVisibleSelectionAction(): Boolean {
+    fun contains(nodes: List<ResolvedActionTreeNode>): Boolean = nodes.any { node ->
+        when (node) {
+            is ResolvedActionTreeNode.Action ->
+                node.state.visible && ActionSurface.SELECTION_TOOLBAR in node.definition.surfaces
+            is ResolvedActionTreeNode.Group -> contains(node.children)
+            is ResolvedActionTreeNode.Submenu -> contains(node.children)
+            is ResolvedActionTreeNode.Separator,
+            is ResolvedActionTreeNode.Header -> false
+        }
+    }
+    return contains(nodes)
 }
