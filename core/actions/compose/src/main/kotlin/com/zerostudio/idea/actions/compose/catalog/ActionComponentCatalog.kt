@@ -395,7 +395,7 @@ class ActionComponentCatalog private constructor(descriptors: Collection<ActionC
                         "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionCommandPalette.kt",
                         surfaces = setOf(ActionSurface.COMMAND_PALETTE),
                         kinds = setOf(ActionPresentationKind.COMMAND),
-                        tests = listOf("src/androidTest/kotlin/com/zerostudio/idea/actions/compose/ActionCommandPaletteTest.kt"),
+                        tests = listOf("src/androidTest/kotlin/com/zerostudio/idea/actions/compose/components/ActionCommandPaletteTest.kt"),
                     ),
                     component(
                         "action.destructive-confirmation", "ActionDestructiveConfirmationDialog",
