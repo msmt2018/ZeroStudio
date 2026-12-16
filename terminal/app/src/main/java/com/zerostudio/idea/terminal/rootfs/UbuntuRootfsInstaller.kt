@@ -59,43 +59,47 @@ object UbuntuRootfsInstaller {
         onLog("Installing Ubuntu ${artifact.release} (${artifact.architecture.ubuntuArchiveAbi})")
         onLog("Rootfs: ${File(filesDir, artifact.rootfsRelativePath).absolutePath}")
 
-        val process = processBuilder.start()
-        val output = StringBuilder()
-        val outputReader = Thread({
-            process.inputStream.bufferedReader().useLines { lines ->
-                lines.forEach { line ->
-                    synchronized(output) { output.appendLine(line) }
-                    onLog(line)
+        try {
+            val process = processBuilder.start()
+            val output = StringBuilder()
+            val outputReader = Thread({
+                process.inputStream.bufferedReader().useLines { lines ->
+                    lines.forEach { line ->
+                        synchronized(output) { output.appendLine(line) }
+                        onLog(line)
+                    }
                 }
+            }, "UbuntuRootfsInstaller-output").apply {
+                isDaemon = true
+                start()
             }
-        }, "UbuntuRootfsInstaller-output").apply {
-            isDaemon = true
-            start()
-        }
 
-        val finished = process.waitFor(INSTALL_TIMEOUT_MINUTES, TimeUnit.MINUTES)
-        if (!finished) {
-            process.destroy()
-            if (process.isAlive) process.destroyForcibly()
-            outputReader.join(1_000)
-            throw IllegalStateException(
-                "Ubuntu rootfs installation timed out after $INSTALL_TIMEOUT_MINUTES minutes"
-            )
-        }
+            val finished = process.waitFor(INSTALL_TIMEOUT_MINUTES, TimeUnit.MINUTES)
+            if (!finished) {
+                process.destroy()
+                if (process.isAlive) process.destroyForcibly()
+                outputReader.join(1_000)
+                throw IllegalStateException(
+                    "Ubuntu rootfs installation timed out after $INSTALL_TIMEOUT_MINUTES minutes"
+                )
+            }
 
-        outputReader.join(2_000)
-        val exitCode = process.exitValue()
-        if (exitCode != 0) {
-            val detail = synchronized(output) { output.toString().trim() }
-            throw IllegalStateException(
-                "Ubuntu rootfs installation failed (exit $exitCode)${if (detail.isBlank()) "" else ":\n$detail"}"
-            )
-        }
+            outputReader.join(2_000)
+            val exitCode = process.exitValue()
+            if (exitCode != 0) {
+                val detail = synchronized(output) { output.toString().trim() }
+                throw IllegalStateException(
+                    "Ubuntu rootfs installation failed (exit $exitCode)${if (detail.isBlank()) "" else ":\\n$detail"}"
+                )
+            }
 
-        if (!isInstalled(context, artifact)) {
-            throw IllegalStateException("Ubuntu installer exited successfully but rootfs validation failed")
+            if (!isInstalled(context, artifact)) {
+                throw IllegalStateException("Ubuntu installer exited successfully but rootfs validation failed")
+            }
+            onLog("Ubuntu ${artifact.release} rootfs installed and validated")
+        } finally {
+            if (tempDir.exists()) tempDir.deleteRecursively()
         }
-        onLog("Ubuntu ${artifact.release} rootfs installed and validated")
     }
 
     fun isInstalled(context: Context, artifact: UbuntuRootfsArtifact): Boolean {
