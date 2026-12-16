@@ -1,6 +1,11 @@
 package com.zerostudio.idea.actions.core.recommendation
 
 import com.zerostudio.idea.actions.core.context.ActionContext
+import com.zerostudio.idea.actions.core.context.ActionDocumentSnapshot
+import com.zerostudio.idea.actions.core.context.ActionSelectionSnapshot
+import com.zerostudio.idea.actions.core.context.ActionSemanticContext
+import com.zerostudio.idea.actions.core.model.ActionContextId
+import com.zerostudio.idea.actions.core.model.ActionRevision
 import com.zerostudio.idea.actions.core.model.ActionId
 import com.zerostudio.idea.actions.core.model.ActionDefinition
 import java.util.Collections
@@ -13,11 +18,41 @@ import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withTimeoutOrNull
 
 /** A bounded, immutable set of actions eligible for contextual recommendation. */
+data class ActionRecommendationContext(
+  val id: ActionContextId,
+  val revision: ActionRevision,
+  val projectId: String?,
+  val editorSessionId: String?,
+  val languageId: String?,
+  val document: ActionDocumentSnapshot?,
+  val selection: ActionSelectionSnapshot?,
+  val semantic: ActionSemanticContext,
+) {
+  companion object {
+    fun from(context: ActionContext) = ActionRecommendationContext(
+      id = context.id,
+      revision = context.revision,
+      projectId = context.projectId,
+      editorSessionId = context.editorSessionId,
+      languageId = context.languageId,
+      document = context.document,
+      selection = context.selection,
+      semantic = context.semantic,
+    )
+  }
+}
+
+/**
+ * The request deliberately receives a redacted projection, not the original ActionContext.
+ * Generic attributes, file URIs and arbitrary host values are excluded so an AI recommender
+ * cannot accidentally receive source text or unrelated private host metadata.
+ */
 class ActionRecommendationRequest(
-  val context: ActionContext,
+  context: ActionContext,
   candidates: Collection<ActionDefinition>,
   val limit: Int = 5,
 ) {
+  val context: ActionRecommendationContext = ActionRecommendationContext.from(context)
   val candidates: List<ActionDefinition> =
     Collections.unmodifiableList(candidates.distinctBy { it.id }.take(MAX_CANDIDATES))
   init {
