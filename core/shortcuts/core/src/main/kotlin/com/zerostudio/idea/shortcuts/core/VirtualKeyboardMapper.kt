@@ -11,6 +11,7 @@ object StandardVirtualKeyboardMapper : VirtualKeyboardMapper {
             '\t' -> ShortcutKey.TAB
             '\b' -> ShortcutKey.BACKSPACE
             '+' -> ShortcutKey.PLUS
+            '*' -> ShortcutKey.ASTERISK
             '-' -> ShortcutKey.MINUS
             '=' -> ShortcutKey.EQUALS
             ',' -> ShortcutKey.COMMA
