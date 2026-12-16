@@ -56,7 +56,7 @@ class ShortcutScope private constructor(
             Level.GLOBAL -> require(parent == null && id == GLOBAL_ID)
             Level.APPLICATION -> require(parent == GLOBAL)
             Level.PROJECT -> require(parent?.level == Level.APPLICATION)
-            Level.EDITOR, Level.DIALOG -> require(parent?.level in setOf(Level.PROJECT, Level.APPLICATION, Level.EDITOR))
+            Level.EDITOR, Level.DIALOG -> require(parent != null && parent.level in setOf(Level.PROJECT, Level.APPLICATION, Level.EDITOR))
             Level.COMPONENT -> require(parent != null && parent.level != Level.GLOBAL)
         }
     }
