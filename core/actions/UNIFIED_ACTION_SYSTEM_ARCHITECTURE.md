@@ -72,7 +72,7 @@ Feature Providers
 
 | 模块 | 职责 | 允许依赖 |
 |---|---|---|
-| `:core:actions:core` | 纯 Kotlin 契约、Registry、Resolver、Tree、Dispatcher、Task 模型 | Kotlin、Coroutines Core |
+| `:core:actions:core` | Action 契约、Registry、Resolver、Tree、Dispatcher、Task 模型 | Kotlin、Coroutines Core、shortcuts-core |\n| `:core:shortcuts:core` | 独立快捷键模型、Scope、Registry、Chord、冲突检测、Keymap Profile 与 JSON | Kotlin、Coroutines Core、Kotlinx Serialization |\n| `:core:shortcuts:android` | Android KeyEvent / USB HID / DataStore 适配 | shortcuts-core、AndroidX DataStore |\n| `:core:shortcuts:compose` | 通用快捷键输入、HUD 与 ShortcutRecorder | shortcuts-core、shortcuts-android、Compose |
 | `:core:actions:android` | Android Context/资源/Intent/系统能力适配 | AndroidX Core 等 |
 | `:core:actions:compose` | Compose Runtime、Foundation、Material3 Renderer 与 Compose Navigation Host | actions-core、Compose |
 | `:core:actions:legacy` | 旧 Menu、View、Drawable、Fragment Navigation 适配 | actions-core、Android UI |
@@ -869,3 +869,4 @@ Action、Provider、ActionTree、Composable renderer 和模板由普通 Kotlin A
 - Compose：支持实时搜索、高亮、分类/Scope 筛选、快捷键 `ActionBadge`、上下键导航、Enter 执行、Escape 关闭。执行、成功历史记录、导航和权限校验仍属于 Host。
 
 实现细节、复杂度边界、接入示例和测试覆盖见 [COMMAND_PALETTE_AND_SEARCH.md](COMMAND_PALETTE_AND_SEARCH.md)。这代表首版源码和测试已加入，不等同于 CI 已通过。
+\n\n## Keyboard shortcut ownership\n\n快捷键基础设施由 `core/shortcuts` 独立维护。它只识别通用 `ShortcutCommandId`，不依赖 ActionId 或 Action 执行。Actions 通过边界适配器把 ActionId 映射为命令 ID；插件、编辑器和其它功能模块可以直接使用 shortcuts API，而不依赖 Actions。\n
