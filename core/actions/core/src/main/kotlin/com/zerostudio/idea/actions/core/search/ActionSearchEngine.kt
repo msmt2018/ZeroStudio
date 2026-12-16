@@ -81,20 +81,61 @@ data class ActionSearchRanking(
   }
 }
 
+internal data class ActionSearchField(
+  val name: String,
+  val value: String,
+  val weight: Double,
+)
+
+internal data class IndexedActionSearchDocument(
+  val document: ActionSearchDocument,
+  val fields: List<ActionSearchField>,
+)
+
+/** Precomputed immutable search fields; expensive pinyin conversion runs only at index creation. */
+class ActionSearchIndex internal constructor(
+  entries: Collection<IndexedActionSearchDocument>,
+) {
+  internal val entries: List<IndexedActionSearchDocument> =
+    Collections.unmodifiableList(entries.toList())
+}
+
 /**
  * Multi-field fuzzy search with acronym/camel-hump matching and history-aware ranking.
  *
- * Query matching is deterministic and synchronous. Hosts should debounce user input when indexing
- * very large registries; for typical IDE command registries the linear scan is inexpensive.
+ * Prepare an [ActionSearchIndex] once per immutable Action tree snapshot. Repeated keystrokes then
+ * reuse precomputed fields and pinyin initials instead of retransliterating every command.
  */
 class ActionSearchEngine(
   private val ranking: ActionSearchRanking = ActionSearchRanking(),
   private val pinyinInitialsProvider: ActionPinyinInitialsProvider? = null,
   private val clockMillis: () -> Long = System::currentTimeMillis,
 ) {
+  fun index(documents: Collection<ActionSearchDocument>): ActionSearchIndex {
+    val ids = documents.map { it.definition.id }
+    require(ids.distinct().size == ids.size) { "Search documents must have unique ActionIds" }
+    return ActionSearchIndex(documents.map { document ->
+      IndexedActionSearchDocument(document, fieldsFor(document))
+    })
+  }
+
   fun search(
     query: String,
     documents: Collection<ActionSearchDocument>,
+    history: ActionHistorySnapshot = ActionHistorySnapshot.Empty,
+    filters: ActionSearchFilters = ActionSearchFilters(),
+    nowMillis: Long = clockMillis(),
+  ): List<ActionSearchMatch> = search(
+    query = query,
+    index = index(documents),
+    history = history,
+    filters = filters,
+    nowMillis = nowMillis,
+  )
+
+  fun search(
+    query: String,
+    index: ActionSearchIndex,
     history: ActionHistorySnapshot = ActionHistorySnapshot.Empty,
     filters: ActionSearchFilters = ActionSearchFilters(),
     nowMillis: Long = clockMillis(),
@@ -102,11 +143,10 @@ class ActionSearchEngine(
     require(query.length <= MAX_QUERY_LENGTH) { "Search query cannot exceed $MAX_QUERY_LENGTH characters" }
     require(nowMillis >= 0L)
     val terms = tokenize(query)
-    return documents.asSequence()
-      .filter { document -> matchesFilters(document, filters) }
-      .mapNotNull { document ->
-        val matched = matchDocument(document, terms, history[document.definition.id], nowMillis)
-        matched
+    return index.entries.asSequence()
+      .filter { indexed -> matchesFilters(indexed.document, filters) }
+      .mapNotNull { indexed ->
+        matchDocument(indexed, terms, history[indexed.document.definition.id], nowMillis)
       }
       .sortedWith(
         compareByDescending<ActionSearchMatch> { it.score }
@@ -115,6 +155,36 @@ class ActionSearchEngine(
           .thenBy { it.document.definition.id.value },
       )
       .toList()
+  }
+
+  private fun fieldsFor(document: ActionSearchDocument): List<ActionSearchField> {
+    val definition = document.definition
+    return buildList {
+      add(ActionSearchField("title", definition.title, ranking.titleWeight))
+      definition.subtitle?.let { add(ActionSearchField("subtitle", it, ranking.subtitleWeight)) }
+      definition.description?.let { add(ActionSearchField("description", it, ranking.descriptionWeight)) }
+      add(ActionSearchField("id", definition.id.value, ranking.idWeight))
+      document.aliases.forEach { add(ActionSearchField("alias", it, ranking.aliasWeight)) }
+      document.tags.forEach { add(ActionSearchField("tag", it, ranking.tagWeight)) }
+      document.categoryPath.forEach { add(ActionSearchField("category", it, ranking.categoryWeight)) }
+      document.pinyinInitials.forEach { add(ActionSearchField("pinyin", it, ranking.pinyinWeight)) }
+      pinyinInitialsProvider?.let { provider ->
+        (listOf(definition.title) + document.categoryPath + document.aliases).forEach { value ->
+          runCatching { provider.initials(value) }
+            .getOrDefault(emptyList())
+            .filter(String::isNotBlank)
+            .forEach { add(ActionSearchField("pinyin", it, ranking.pinyinWeight)) }
+        }
+      }
+      acronym(definition.title)?.let {
+        add(ActionSearchField("acronym", it, ranking.titleWeight + 4.0))
+      }
+      document.categoryPath.joinToString(" ").takeIf(String::isNotBlank)?.let { path ->
+        acronym(path)?.let {
+          add(ActionSearchField("category-acronym", it, ranking.categoryWeight + 4.0))
+        }
+      }
+    }
   }
 
   private fun matchesFilters(
@@ -127,40 +197,20 @@ class ActionSearchEngine(
   }
 
   private fun matchDocument(
-    document: ActionSearchDocument,
+    indexed: IndexedActionSearchDocument,
     terms: List<String>,
     history: ActionHistoryEntry?,
     nowMillis: Long,
   ): ActionSearchMatch? {
-    val definition = document.definition
-    val title = definition.title
-    val fields = buildList {
-      add(SearchField("title", title, ranking.titleWeight))
-      definition.subtitle?.let { add(SearchField("subtitle", it, ranking.subtitleWeight)) }
-      definition.description?.let { add(SearchField("description", it, ranking.descriptionWeight)) }
-      add(SearchField("id", definition.id.value, ranking.idWeight))
-      document.aliases.forEach { add(SearchField("alias", it, ranking.aliasWeight)) }
-      document.tags.forEach { add(SearchField("tag", it, ranking.tagWeight)) }
-      document.categoryPath.forEach { add(SearchField("category", it, ranking.categoryWeight)) }
-      document.pinyinInitials.forEach { add(SearchField("pinyin", it, ranking.pinyinWeight)) }
-      pinyinInitialsProvider?.let { provider ->
-        (listOf(title) + document.categoryPath + document.aliases).forEach { value ->
-          provider.initials(value).forEach { add(SearchField("pinyin", it, ranking.pinyinWeight)) }
-        }
-      }
-      acronym(title)?.let { add(SearchField("acronym", it, ranking.titleWeight + 4.0)) }
-      document.categoryPath.joinToString(" ").takeIf(String::isNotBlank)?.let { path ->
-        acronym(path)?.let { add(SearchField("category-acronym", it, ranking.categoryWeight + 4.0)) }
-      }
-    }
-
+    val document = indexed.document
+    val title = document.definition.title
     var textScore = 0.0
     val matchedFields = LinkedHashSet<String>()
     val titleIndices = LinkedHashSet<Int>()
 
     if (terms.isNotEmpty()) {
       for (term in terms) {
-        val best = fields.mapNotNull { field ->
+        val best = indexed.fields.mapNotNull { field ->
           fuzzyMatch(term, field.value)?.let { field to it }
         }.maxByOrNull { (field, match) -> field.weight * match.score } ?: return null
         textScore += best.first.weight * best.second.score
@@ -172,7 +222,7 @@ class ActionSearchEngine(
     }
 
     val historyScore = history?.let { historyScore(it, nowMillis) } ?: 0.0
-    val priorityScore = definition.priority.coerceIn(-100, 100) * 0.05
+    val priorityScore = document.definition.priority.coerceIn(-100, 100) * 0.05
     return ActionSearchMatch(
       document = document,
       score = textScore + historyScore + priorityScore,
@@ -191,7 +241,6 @@ class ActionSearchEngine(
     return frequency + ranking.historyRecencyWeight * decay
   }
 
-  private data class SearchField(val name: String, val value: String, val weight: Double)
   private data class FuzzyMatch(val score: Double, val indices: Set<Int>)
 
   private fun fuzzyMatch(query: String, candidate: String): FuzzyMatch? {
