@@ -54,7 +54,7 @@ class ActionTreeResolverTest {
   @Test
   fun hiddenActionsAreRemovedAndEmptyGroupsFollowVisibilityPolicy() = runBlocking {
     val registry = DefaultActionRegistry()
-    registry.register(handler("editor.hidden", state = ActionState(visible = false)))
+    registry.register(handler("editor.hidden", state = ActionState(visible = false, visibilityReason = "Selection is empty")))
     val tree = ActionTreeDefinition(
       ActionTreeId("editor.context"),
       listOf(
@@ -434,7 +434,8 @@ class ActionTreeResolverTest {
 
     val byNode = snapshot.diagnostics.associateBy { it.nodeId }
     assertTrue(byNode.getValue(ActionNodeId("hidden.node")).reasons.any {
-      it.code == ActionTreeDiagnosticCode.ACTION_HIDDEN_BY_HANDLER
+      it.code == ActionTreeDiagnosticCode.ACTION_HIDDEN_BY_HANDLER &&
+        it.message == "Selection is empty"
     })
     assertTrue(byNode.getValue(ActionNodeId("disabled.node")).reasons.any {
       it.code == ActionTreeDiagnosticCode.ACTION_DISABLED_BY_HANDLER &&
