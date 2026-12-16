@@ -53,13 +53,13 @@ fun NestedMenu(
     shortcutLabel: ((ActionDefinition) -> String?)? = null,
     iconContent: ActionIconContent? = null,
     maximumDepth: Int = 5,
-    header: (@Composable ColumnScope.() -> Unit)? = null,
-    footer: (@Composable ColumnScope.() -> Unit)? = null,
     loadMoreLabel: String = "Load more",
     backLabel: String = "Back",
     backToPreviousMenuLabel: String = "Back to previous menu",
     openSubmenuLabel: (String) -> String = { "Open submenu $it" },
     maximumDepthReachedLabel: (String) -> String = { "Submenu $it, maximum depth reached" },
+    header: (@Composable ColumnScope.() -> Unit)? = null,
+    footer: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
     validateNestedMenuMaximumDepth(maximumDepth)
     require(loadMoreLabel.isNotBlank() && backLabel.isNotBlank() && backToPreviousMenuLabel.isNotBlank())
