@@ -53,16 +53,27 @@ fun NestedMenu(
     shortcutLabel: ((ActionDefinition) -> String?)? = null,
     iconContent: ActionIconContent? = null,
     maximumDepth: Int = 5,
+    loadMoreLabel: String = "Load more",
+    backLabel: String = "Back",
+    backToPreviousMenuLabel: String = "Back to previous menu",
+    openSubmenuLabel: (String) -> String = { "Open submenu $it" },
+    maximumDepthReachedLabel: (String) -> String = { "Submenu $it, maximum depth reached" },
     header: (@Composable ColumnScope.() -> Unit)? = null,
     footer: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
     validateNestedMenuMaximumDepth(maximumDepth)
+    require(loadMoreLabel.isNotBlank() && backLabel.isNotBlank() && backToPreviousMenuLabel.isNotBlank())
 
+    val projectedRoot = remember(
+        snapshot.treeId, snapshot.contextId, snapshot.contextRevision,
+        snapshot.treeRevision, snapshot.registryVersion, snapshot.dynamicGroupRegistryVersion,
+    ) { projectActionTree(snapshot.nodes, ActionSurface.DROPDOWN_MENU) }
     val path = remember(snapshot.treeId, snapshot.contextId, snapshot.contextRevision,
         snapshot.treeRevision, snapshot.registryVersion, snapshot.dynamicGroupRegistryVersion,
         maximumDepth) { mutableStateListOf<ActionNodeId>() }
-    val current = resolveLevel(snapshot.nodes, path.toList())
-    val title = resolveTitle(snapshot.nodes, path.toList())
+    val currentPath = path.toList()
+    val current = remember(projectedRoot, currentPath) { resolveLevel(projectedRoot, currentPath) }
+    val title = remember(projectedRoot, currentPath) { resolveTitle(projectedRoot, currentPath) }
     val back: () -> Unit = { if (path.isNotEmpty()) path.removeAt(path.lastIndex) }
 
     BackHandler(enabled = expanded && path.isNotEmpty(), onBack = back)
@@ -82,7 +93,7 @@ fun NestedMenu(
             DropdownMenuItem(
                 text = {
                     Column {
-                        Text("Back", style = MaterialTheme.typography.titleSmall)
+                        Text(backLabel, style = MaterialTheme.typography.titleSmall)
                         title?.let { Text(it, style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant) }
                     }
@@ -90,12 +101,12 @@ fun NestedMenu(
                 onClick = back,
                 leadingIcon = { Text("‹", style = MaterialTheme.typography.titleLarge) },
                 modifier = Modifier.semantics {
-                    contentDescription = title?.let { "Back to $it" } ?: "Back to previous menu"
+                    contentDescription = title?.let { backToPreviousMenuLabel.replace("{title}", it) } ?: backToPreviousMenuLabel
                 },
             )
             HorizontalDivider()
         }
-        renderLevel(current, ancestorsEnabled = true, depth = path.size, maximumDepth = maximumDepth, path = path, onAction = onAction, onLoadMore = onLoadMore, onDismissRequest = onDismissRequest, shortcutLabel = shortcutLabel, iconContent = iconContent)
+        renderLevel(current, ancestorsEnabled = true, depth = path.size, maximumDepth = maximumDepth, path = path, onAction = onAction, onLoadMore = onLoadMore, onDismissRequest = onDismissRequest, shortcutLabel = shortcutLabel, iconContent = iconContent, loadMoreLabel = loadMoreLabel, openSubmenuLabel = openSubmenuLabel, maximumDepthReachedLabel = maximumDepthReachedLabel)
         footer?.invoke(this)
     }
 }
@@ -112,6 +123,9 @@ private fun renderLevel(
     onDismissRequest: () -> Unit,
     shortcutLabel: ((ActionDefinition) -> String?)?,
     iconContent: ActionIconContent?,
+    loadMoreLabel: String,
+    openSubmenuLabel: (String) -> String,
+    maximumDepthReachedLabel: (String) -> String,
 ) {
     nodes.forEach { node ->
         when (node) {
@@ -130,9 +144,9 @@ private fun renderLevel(
                 if (node.children.isNotEmpty() || node.continuation != null) {
                     node.title?.let { Text(it, style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.primary) }
-                    renderLevel(node.children, ancestorsEnabled && node.enabled, depth, maximumDepth, path, onAction, onLoadMore, onDismissRequest, shortcutLabel, iconContent)
+                    renderLevel(node.children, ancestorsEnabled && node.enabled, depth, maximumDepth, path, onAction, onLoadMore, onDismissRequest, shortcutLabel, iconContent, loadMoreLabel, openSubmenuLabel, maximumDepthReachedLabel)
                     node.continuation?.let { continuation ->
-                        DropdownMenuItem(text = { Text("Load more") },
+                        DropdownMenuItem(text = { Text(loadMoreLabel) },
                             onClick = { onLoadMore?.invoke(node.id, continuation) },
                             enabled = ancestorsEnabled && node.enabled && onLoadMore != null)
                     }
@@ -170,12 +184,12 @@ private fun resolveLevel(root: List<ResolvedActionTreeNode>, path: List<ActionNo
 }
 
 private fun resolveTitle(root: List<ResolvedActionTreeNode>, path: List<ActionNodeId>): String? {
-    var nodes = normalizeNestedNodes(root)
+    var nodes = root
     var title: String? = null
     path.forEach { id ->
         val submenu = findSubmenu(nodes, id) ?: return null
         title = submenu.title
-        nodes = normalizeNestedNodes(submenu.children)
+        nodes = projectActionTree(submenu.children, ActionSurface.DROPDOWN_MENU)
     }
     return title
 }
