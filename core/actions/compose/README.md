@@ -142,7 +142,9 @@ The canonical template catalog entries are `view.empty.error`, `view.state.permi
 
 ## Floating selection toolbar template
 
-`FloatingSelectionToolbarTemplate` composes the existing `ActionSelectionToolbar` above host content in a Material 3 elevated Surface. The host controls visibility, alignment and offset using its selection geometry and window collision policy; the template does not infer pointer coordinates or mutate selection state. It filters actions through the dedicated `SELECTION_TOOLBAR` surface and returns the original resolved Action node to the host callback. The base content remains composed while the selection toolbar is hidden.
+Full design and editor integration contract: [Floating Selection Toolbar](../FLOATING_SELECTION_TOOLBAR.md).
+
+`FloatingSelectionToolbarTemplate` composes `ActionSelectionToolbar` inside Material 3 Expressive `HorizontalFloatingToolbar`. It receives a root-local pixel `anchorBounds`, measures the toolbar and uses `FloatingSelectionToolbarPositioner` to center it over the visible selection, prefer the space above, fall below near the top edge, and clamp to viewport insets when neither side fits. The selection and viewport rectangles must share one coordinate space. The template does not infer text geometry from offsets, inspect pointer coordinates, mutate selection state, own focus or dispatch handlers. It filters actions through `SELECTION_TOOLBAR`, renders compact icon buttons with accessible action labels and forwards the original resolved Action node. The host remains responsible for publishing fresh selection geometry on selection/layout/scroll changes.
 
 
 ## Reusable Action badge, progress, status and submenu rows
