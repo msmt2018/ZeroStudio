@@ -73,6 +73,9 @@ jobs:
             :core:shortcuts:core:cleanTest \
             :core:shortcuts:core:test \
             :core:shortcuts:core:check \
+            :core:shortcuts:desktop:cleanTest \
+            :core:shortcuts:desktop:test \
+            :core:shortcuts:desktop:check \
             :core:actions:core:cleanTest \
             :core:actions:core:test \
             :core:actions:core:check
