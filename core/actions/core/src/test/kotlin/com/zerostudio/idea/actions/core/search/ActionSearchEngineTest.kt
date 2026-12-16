@@ -164,11 +164,11 @@ class ActionSearchEngineTest {
       providerId = provider,
       title = title,
       keywords = tags,
+      aliases = aliases,
+      pinyinInitials = pinyinInitials,
     ),
     categoryPath = categoryPath,
-    aliases = aliases,
     tags = tags,
-    pinyinInitials = pinyinInitials,
     scopes = scopes,
   )
 
