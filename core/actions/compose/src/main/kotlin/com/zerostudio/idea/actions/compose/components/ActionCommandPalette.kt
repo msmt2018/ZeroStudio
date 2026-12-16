@@ -430,7 +430,6 @@ private fun PaletteCommandRow(
                     maxLines = 1,
                 )
                 val supporting = listOfNotNull(
-                    result.action.category.takeIf(String::isNotBlank),
                     state.subtitle ?: definition.subtitle ?: definition.description,
                     state.disabledReason.takeIf { !enabled },
                 ).joinToString(" · ")
