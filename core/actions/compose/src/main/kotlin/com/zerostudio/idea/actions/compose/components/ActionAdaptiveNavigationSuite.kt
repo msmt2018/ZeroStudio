@@ -54,7 +54,7 @@ fun ActionAdaptiveNavigationSuite(
                 val definition = node.definition
                 val state = if (entry.ancestorsEnabled) node.state else node.state.copy(
                     enabled = false,
-                    disabledReason = node.state.disabledReason ?: "Parent navigation group is disabled",
+                    disabledReason = node.state.disabledReason,
                 )
                 rememberActionSelectionHaptics(
                     identity = definition.id,
