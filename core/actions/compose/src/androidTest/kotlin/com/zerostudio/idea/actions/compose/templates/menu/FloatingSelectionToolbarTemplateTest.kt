@@ -79,6 +79,32 @@ class FloatingSelectionToolbarTemplateTest {
     }
 
 
+
+    @Test
+    fun visibleSelectionWithoutResolvableActionsDoesNotRenderAnEmptyPill() {
+        val hiddenCopy = actionNode(
+            "copy",
+            "Copy",
+            setOf(ActionSurface.SELECTION_TOOLBAR),
+        ).copy(state = ActionState(visible = false))
+
+        composeRule.setContent {
+            MaterialTheme {
+                FloatingSelectionToolbarTemplate(
+                    snapshot = snapshot(hiddenCopy),
+                    visible = true,
+                    anchorBounds = Rect(100f, 100f, 200f, 120f),
+                    onAction = {},
+                ) {
+                    Text("Editor content")
+                }
+            }
+        }
+
+        composeRule.onNodeWithText("Editor content").assertIsDisplayed()
+        composeRule.onAllNodesWithContentDescription("Copy").assertCountEquals(0)
+    }
+
     @Test
     fun positionerPrefersAboveSelectionWhenSpaceIsAvailable() {
         val placement = FloatingSelectionToolbarPositioner.calculate(
