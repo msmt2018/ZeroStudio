@@ -71,8 +71,11 @@ fun FloatingSelectionToolbarTemplate(
         require(
             effectiveViewport.left.isFinite() && effectiveViewport.top.isFinite() &&
                 effectiveViewport.right.isFinite() && effectiveViewport.bottom.isFinite() &&
-                effectiveViewport.width > 0f && effectiveViewport.height > 0f
-        ) { "viewportBounds must be a finite, non-empty rectangle" }
+                effectiveViewport.width > 0f && effectiveViewport.height > 0f &&
+                effectiveViewport.left >= 0f && effectiveViewport.top >= 0f &&
+                effectiveViewport.right <= width.toFloat() &&
+                effectiveViewport.bottom <= height.toFloat()
+        ) { "viewportBounds must be a finite, non-empty rectangle inside the toolbar host" }
         val toolbarMaxWidth = effectiveViewport.width.roundToInt().coerceIn(1, width)
         val toolbarMaxHeight = effectiveViewport.height.roundToInt().coerceIn(1, height)
 
