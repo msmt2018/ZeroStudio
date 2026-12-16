@@ -13,7 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.zerostudio.idea.actions.compose.ActionIconContent
 import com.zerostudio.idea.actions.compose.tree.ActionTreeProjectionEntry
-import com.zerostudio.idea.actions.compose.tree.flattenActionTree
+import com.zerostudio.idea.actions.compose.tree.rememberFlattenedActionTree
 import com.zerostudio.idea.actions.compose.interaction.rememberActionSelectionHaptics
 import com.zerostudio.idea.actions.core.model.ActionSurface
 import com.zerostudio.idea.actions.core.tree.ActionTreeSnapshot
@@ -43,7 +43,7 @@ fun ActionNavigationBar(
     iconContent: ActionIconContent? = null,
     alwaysShowLabel: Boolean = true,
 ) {
-    val entries = flattenActionTree(snapshot.nodes, ActionSurface.NAVIGATION)
+    val entries = rememberFlattenedActionTree(snapshot, ActionSurface.NAVIGATION)
         .filterIsInstance<ActionTreeProjectionEntry.Action>()
 
     NavigationBar(modifier = modifier.focusGroup()) {
