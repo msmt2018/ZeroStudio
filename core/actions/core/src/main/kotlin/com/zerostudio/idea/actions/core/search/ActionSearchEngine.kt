@@ -26,6 +26,7 @@ class ActionSearchDocument(
   tags: Collection<String> = definition.keywords,
   pinyinInitials: Collection<String> = definition.pinyinInitials,
   scopes: Collection<ShortcutScope> = definition.shortcuts.map { it.scope },
+  val instanceKey: String = definition.id.value,
 ) {
   val categoryPath: List<String> = immutableStrings(categoryPath)
   val aliases: List<String> = immutableStrings(aliases)
@@ -34,6 +35,8 @@ class ActionSearchDocument(
   val scopes: Set<ShortcutScope> = Collections.unmodifiableSet(scopes.toSet())
 
   val category: String get() = categoryPath.joinToString(" › ")
+
+  init { require(instanceKey.isNotBlank()) { "Search document instanceKey cannot be blank" } }
 
   private fun immutableStrings(values: Collection<String>): List<String> =
     Collections.unmodifiableList(values.map(String::trim).filter(String::isNotEmpty).distinct())
@@ -112,8 +115,6 @@ class ActionSearchEngine(
   private val clockMillis: () -> Long = System::currentTimeMillis,
 ) {
   fun index(documents: Collection<ActionSearchDocument>): ActionSearchIndex {
-    val ids = documents.map { it.definition.id }
-    require(ids.distinct().size == ids.size) { "Search documents must have unique ActionIds" }
     return ActionSearchIndex(documents.map { document ->
       IndexedActionSearchDocument(document, fieldsFor(document))
     })
