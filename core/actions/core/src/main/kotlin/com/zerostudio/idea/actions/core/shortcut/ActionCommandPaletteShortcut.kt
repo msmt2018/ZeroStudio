@@ -1,28 +1,30 @@
 package com.zerostudio.idea.actions.core.shortcut
 
 import com.zerostudio.idea.actions.core.model.ActionId
+import com.zerostudio.idea.shortcuts.core.Shortcut
+import com.zerostudio.idea.shortcuts.core.ShortcutCommandId
+import com.zerostudio.idea.shortcuts.core.ShortcutKey
+import com.zerostudio.idea.shortcuts.core.ShortcutModifier
+import com.zerostudio.idea.shortcuts.core.ShortcutRegistrationResult
+import com.zerostudio.idea.shortcuts.core.ShortcutRegistry
+import com.zerostudio.idea.shortcuts.core.ShortcutScope
+import com.zerostudio.idea.shortcuts.core.ShortcutStroke
 
-/**
- * Reserved default binding for opening the IDE command palette.
- *
- * Registration goes through ShortcutRegistry so an existing overlapping binding is reported as a
- * conflict; this helper never silently replaces a user's or feature's shortcut.
- */
+/** Action-specific bridge; shortcut ownership and registration live in the independent shortcuts module. */
 object ActionCommandPaletteShortcut {
   val ACTION_ID = ActionId("actions.command-palette.open")
+  val COMMAND_ID = ShortcutCommandId(ACTION_ID.value)
 
   fun register(
     registry: ShortcutRegistry,
     scope: ShortcutScope = ShortcutScope.GLOBAL,
   ): ShortcutRegistrationResult = registry.register(
-    actionId = ACTION_ID,
+    commandId = COMMAND_ID,
     shortcut = Shortcut(
-      strokes = listOf(
-        ShortcutStroke(
-          key = ShortcutKey.P,
-          modifiers = setOf(ShortcutModifier.CTRL, ShortcutModifier.SHIFT),
-        ),
-      ),
+      strokes = listOf(ShortcutStroke(
+        key = ShortcutKey.P,
+        modifiers = setOf(ShortcutModifier.CTRL, ShortcutModifier.SHIFT),
+      )),
       scope = scope,
       priority = 100,
     ),
