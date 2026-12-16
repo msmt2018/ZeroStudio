@@ -141,7 +141,7 @@ class ActionContextTest {
     assertEquals(4, context.semantic.slots.size)
     assertEquals(
       "call_expression",
-      context.semantic.get<ActionSemanticSlot.AstNodeType>(ActionSemanticSlotKey.AST_NODE_TYPE)?.nodeType,
+      context.semantic.slot<ActionSemanticSlot.AstNodeType>(ActionSemanticSlotKey.AST_NODE_TYPE)?.nodeType,
     )
   }
 
