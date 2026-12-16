@@ -37,8 +37,8 @@ class EditorSelectionAnchorSnapshotTest {
     val newer = context(revision = 9L, anchor = 18L, active = 42L)
     val older = context(revision = 8L, anchor = 18L, active = 42L)
 
-    state.publish(newer, Rect(20f, 30f, 120f, 54f))
-    state.publish(older, Rect(5f, 6f, 80f, 24f))
+    state.publish(newer, Rect(20f, 30f, 120f, 54f), geometryRevision = 3L)
+    state.publish(older, Rect(5f, 6f, 80f, 24f), geometryRevision = 9L)
 
     assertEquals(ActionRevision(9L), state.snapshots.value?.contextRevision)
     assertEquals(Rect(20f, 30f, 120f, 54f), state.snapshots.value?.boundsInRoot)
@@ -50,19 +50,35 @@ class EditorSelectionAnchorSnapshotTest {
     state.publish(
       context(revision = 10L, anchor = 18L, active = 42L),
       Rect(20f, 30f, 120f, 54f),
+      geometryRevision = 1L,
     )
     state.publish(
       context(revision = 11L, anchor = 42L, active = 42L),
       Rect(20f, 30f, 120f, 54f),
+      geometryRevision = 0L,
     )
 
     assertNull(state.snapshots.value)
+  }
+
+
+  @Test
+  fun anchorPublisherRejectsAnOlderGeometryRevisionWithinTheSameContext() {
+    val state = EditorSelectionAnchorState()
+    val current = context(revision = 12L, anchor = 18L, active = 42L)
+
+    state.publish(current, Rect(30f, 40f, 130f, 64f), geometryRevision = 8L)
+    state.publish(current, Rect(5f, 6f, 80f, 24f), geometryRevision = 7L)
+
+    assertEquals(8L, state.snapshots.value?.geometryRevision)
+    assertEquals(Rect(30f, 40f, 130f, 64f), state.snapshots.value?.boundsInRoot)
   }
 
   private fun anchor(context: ActionContext) = EditorSelectionAnchorSnapshot(
     editorSessionId = requireNotNull(context.editorSessionId),
     contextId = context.id,
     contextRevision = context.revision,
+    geometryRevision = 1L,
     documentId = requireNotNull(context.document).documentId,
     documentVersion = requireNotNull(context.document).version,
     anchorByteOffset = requireNotNull(context.selection).anchorByteOffset,
