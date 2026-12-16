@@ -39,6 +39,7 @@ class DataStoreKeymapProfileStore(
         dataStore.edit { preferences ->
             val current = preferences[PROFILES_KEY]?.let { json.decodeFromString<List<String>>(it) }
                 ?.map { encodedProfile -> KeymapProfileJsonCodec.import(encodedProfile) }.orEmpty().ifEmpty { KeymapProfiles.builtIns }
+            require(current.none { it.parentProfileId == profileId }) { "Cannot delete a profile with dependent profiles" }
             preferences[PROFILES_KEY] = json.encodeToString(current.filterNot { it.id == profileId }.map { profile -> KeymapProfileJsonCodec.export(profile) })
             if (preferences[ACTIVE_PROFILE_KEY] == profileId) preferences.remove(ACTIVE_PROFILE_KEY)
         }
