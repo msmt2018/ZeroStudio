@@ -155,6 +155,12 @@ from UTF-8 offsets; the editor layout engine must provide the geometry.
 - `core/actions/compose/src/main/kotlin/com/zerostudio/idea/actions/compose/templates/menu/FloatingSelectionToolbarPositioner.kt`
 - `core/actions/compose/src/main/kotlin/com/zerostudio/idea/actions/compose/recommendation/rememberActionRecommendations.kt`
 
+### Editor integration
+- `editor-core/editor-runtime/src/main/kotlin/com/zerostudio/idea/editorcore/actions/EditorActionContextFactory.kt`
+- `editor-core/editor-core/src/main/kotlin/com/zerostudio/idea/editorcore/actions/EditorFloatingSelectionToolbar.kt`
+- `editor-core/editor-core/src/main/kotlin/com/zerostudio/idea/editorcore/actions/EditorActionSurfaceHost.kt`
+- `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorSelectionAnchorGeometryMapper.kt`
+
 ### Debug only
 - `core/actions/compose/src/debug/kotlin/com/zerostudio/idea/actions/compose/inspector/ActionInspectorOverlay.kt`
 - `editor-core/editor-core/src/debug/kotlin/com/zerostudio/idea/editorcore/actions/EditorActionInspectorOverlay.kt`
