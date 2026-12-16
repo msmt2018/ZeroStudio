@@ -91,7 +91,7 @@ fun ShortcutKeymapHudHost(
             exit = fadeOut(),
             modifier = Modifier.align(Alignment.BottomCenter).padding(12.dp),
         ) {
-            val bindings = remember(snapshot.revision, activeScope) {
+            val bindings = remember(snapshot.revision, activeScope, commandLabel) {
                 snapshot.bindings.filter { it.shortcut.scope.contains(activeScope) }
                     .sortedWith(compareBy<ShortcutBinding> { commandLabel(it.commandId).lowercase() }
                         .thenBy { it.shortcut.toString() })
