@@ -366,3 +366,11 @@ The Actions Core Validation #1280 compile exposed an invalid one-parameter Found
 ### Icon dependency policy
 
 The Compose renderer does not currently reference `androidx.compose.material:material-icons-core` or `material-icons-extended`. Those dependencies are intentionally not added merely to support fallback glyphs. Generic Action renderers accept host-provided `ActionIconContent`; lightweight text/glyph fallbacks remain non-authoritative presentation. Product surfaces should provide vector/image icons through the host when glyph coverage, font fallback or platform consistency matters. Add the icon artifacts only alongside actual `Icons.*` API usage, and prefer `material-icons-core` unless an extended icon is required.
+
+## IDE Command Palette
+
+`components/ActionCommandPalette.kt` renders the resolved `ActionTreeSnapshot` as a modal, searchable IDE command surface. It filters to visible actions that opt into `supportsCommandPalette` and `ActionSurface.COMMAND_PALETTE`, derives hierarchical category paths from Group/Submenu nodes, and displays the primary shortcut using `ActionBadge`. Matching title characters are highlighted; Arrow Up/Down moves the active row, Enter dispatches the selected interactable action, and Escape dismisses the palette. Category and shortcut-scope chips are derived from the current immutable search documents.
+
+Search and ranking are implemented in Core, not in Compose. The palette accepts an `ActionHistory`, optional `ActionSearchEngine`, optional `ActionPinyinInitialsProvider`, and `historyRevision`; increment the revision when the persistent history snapshot changes. The palette emits a resolved Action node only. The Host remains responsible for invocation, recording successful execution history, and context/lifecycle ownership.
+
+For Ctrl+Shift+P, register `ActionCommandPaletteShortcut.register(shortcutRegistry)` and attach `Modifier.actionCommandPaletteShortcut(registrySnapshot, activeScope, onOpen)` to the keyboard focus host. Registration uses the existing conflict-safe shortcut registry and does not replace an existing binding. See [Command Palette and Search](../COMMAND_PALETTE_AND_SEARCH.md) for the scoring model, pinyin integration and host wiring contract.
