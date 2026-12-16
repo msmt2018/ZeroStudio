@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.DpOffset
 import com.zerostudio.idea.actions.core.model.ActionNodeId
 import com.zerostudio.idea.actions.core.model.ActionSurface
 import com.zerostudio.idea.actions.compose.ActionIconContent
+import com.zerostudio.idea.actions.compose.tree.projectActionTree
 import com.zerostudio.idea.actions.core.model.ActionDefinition
 import com.zerostudio.idea.actions.compose.components.ActionMenuItem
 import com.zerostudio.idea.actions.compose.components.ActionSubmenuItem
@@ -160,10 +161,10 @@ private fun renderLevel(
 }
 
 private fun resolveLevel(root: List<ResolvedActionTreeNode>, path: List<ActionNodeId>): List<ResolvedActionTreeNode> {
-    var nodes = normalizeNestedNodes(root)
+    var nodes = projectActionTree(root, ActionSurface.DROPDOWN_MENU)
     path.forEach { id ->
         val submenu = findSubmenu(nodes, id) ?: return emptyList()
-        nodes = normalizeNestedNodes(submenu.children)
+        nodes = projectActionTree(submenu.children, ActionSurface.DROPDOWN_MENU)
     }
     return nodes
 }
@@ -193,42 +194,4 @@ private fun findSubmenu(nodes: List<ResolvedActionTreeNode>, id: ActionNodeId): 
 /** Validates the public maximum-depth contract independently of Composition. */
 internal fun validateNestedMenuMaximumDepth(maximumDepth: Int) {
     require(maximumDepth in 1..8) { "maximumDepth must be between 1 and 8" }
-}
-
-/** Projects a level onto Dropdown Menu visibility and removes redundant separators/empty groups. */
-private fun normalizeNestedNodes(nodes: List<ResolvedActionTreeNode>): List<ResolvedActionTreeNode> {
-    val projected = ArrayList<ResolvedActionTreeNode>(nodes.size)
-    nodes.forEach { node ->
-        when (node) {
-            is ResolvedActionTreeNode.Action ->
-                if (node.state.visible && ActionSurface.DROPDOWN_MENU in node.definition.surfaces) projected += node
-            is ResolvedActionTreeNode.Group -> {
-                val children = normalizeNestedNodes(node.children)
-                if (children.isNotEmpty() || node.continuation != null) {
-                    projected += ResolvedActionTreeNode.Group(
-                        id = node.id, title = node.title, enabled = node.enabled,
-                        children = children, order = node.order, continuation = node.continuation,
-                    )
-                }
-            }
-            is ResolvedActionTreeNode.Submenu -> {
-                val children = normalizeNestedNodes(node.children)
-                if (children.isNotEmpty()) projected += ResolvedActionTreeNode.Submenu(
-                    id = node.id, title = node.title, enabled = node.enabled,
-                    children = children, order = node.order,
-                )
-            }
-            is ResolvedActionTreeNode.Separator,
-            is ResolvedActionTreeNode.Header -> projected += node
-        }
-    }
-    val normalized = ArrayList<ResolvedActionTreeNode>(projected.size)
-    projected.forEach { node ->
-        if (node !is ResolvedActionTreeNode.Separator ||
-            (normalized.isNotEmpty() && normalized.last() !is ResolvedActionTreeNode.Separator)
-        ) normalized += node
-    }
-    while (normalized.firstOrNull() is ResolvedActionTreeNode.Separator) normalized.removeAt(0)
-    while (normalized.lastOrNull() is ResolvedActionTreeNode.Separator) normalized.removeAt(normalized.lastIndex)
-    return normalized
 }
