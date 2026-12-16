@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.HorizontalFloatingToolbar
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.platform.LocalDensity
@@ -58,7 +57,7 @@ fun FloatingSelectionToolbarTemplate(
     val gapPx = with(density) { gap.toPx() }
     val edgeInsetPx = with(density) { edgeInset.toPx() }
 
-    SubcomposeLayout(modifier = modifier.clipToBounds()) { constraints ->
+    SubcomposeLayout(modifier = modifier) { constraints ->
         val width = constraints.maxWidth.takeUnless { it == Constraints.Infinity }
             ?: constraints.minWidth
         val height = constraints.maxHeight.takeUnless { it == Constraints.Infinity }
