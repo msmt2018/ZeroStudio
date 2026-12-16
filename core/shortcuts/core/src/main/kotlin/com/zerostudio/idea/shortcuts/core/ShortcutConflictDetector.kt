@@ -13,11 +13,12 @@ data class ShortcutConflictReport(
 
 class ShortcutConflictDetector {
     fun detect(bindings: Collection<Pair<ShortcutCommandId, Shortcut>>): List<ShortcutConflictReport> {
+        val entries = bindings.toList()
         val reports = ArrayList<ShortcutConflictReport>()
-        for (i in bindings.indices) {
-            val (firstId, first) = bindings[i]
-            for (j in i + 1 until bindings.size) {
-                val (secondId, second) = bindings[j]
+        for (i in entries.indices) {
+            val (firstId, first) = entries[i]
+            for (j in i + 1 until entries.size) {
+                val (secondId, second) = entries[j]
                 if (!first.scope.overlaps(second.scope)) continue
                 when {
                     first.strokes == second.strokes -> reports += ShortcutConflictReport(
