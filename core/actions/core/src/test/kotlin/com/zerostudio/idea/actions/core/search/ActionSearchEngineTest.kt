@@ -22,6 +22,7 @@ class ActionSearchEngineTest {
     val result = engine.search("gcp", listOf(document("git.commit.push", "Git Commit & Push")))
     assertEquals("git.commit.push", result.single().document.definition.id.value)
     assertTrue(result.single().matchedTitleIndices.isNotEmpty())
+    assertEquals(1, engine.search("Git Commit & Push", listOf(document("git.commit.push", "Git Commit & Push"))).size)
   }
 
   @Test
