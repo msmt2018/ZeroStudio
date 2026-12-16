@@ -42,7 +42,6 @@ object KeymapProfiles {
     private fun key(key: ShortcutKey, vararg modifiers: ShortcutModifier) = ShortcutStroke(key, modifiers.toSet())
     private val ctrl = ShortcutModifier.CTRL
     private val shift = ShortcutModifier.SHIFT
-    private val meta = ShortcutModifier.META
 
     val DEFAULT = KeymapProfile(
         id = "default", name = "Default", preset = KeymapPreset.DEFAULT,
@@ -102,6 +101,7 @@ object KeymapProfileJsonCodec {
     fun export(profile: KeymapProfile): String = json.encodeToString(profile.toDto())
 
     fun import(source: String): KeymapProfile {
+        require(source.length <= 1_048_576) { "Keymap JSON exceeds the 1 MiB import limit" }
         val dto = json.decodeFromString<ProfileDto>(source)
         require(dto.schemaVersion == 1) { "Unsupported keymap schema version: ${dto.schemaVersion}" }
         return dto.toProfile()
