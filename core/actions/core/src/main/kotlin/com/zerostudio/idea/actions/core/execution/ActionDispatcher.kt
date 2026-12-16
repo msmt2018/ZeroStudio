@@ -118,7 +118,12 @@ class ActionDispatcher(
     when (admission) {
       is ActionTaskAdmission.Join -> return ActionDispatchResult.Joined(admission.existing)
       is ActionTaskAdmission.Drop -> return ActionDispatchResult.Dropped(admission.existing)
-      is ActionTaskAdmission.Reject -> return ActionDispatchResult.Rejected(admission.reason)
+      is ActionTaskAdmission.Reject -> {
+        mutableEvents.tryEmit(
+          ActionExecutionEvent.Rejected(task.taskId, task.actionId, admission.reason)
+        )
+        return ActionDispatchResult.Rejected(admission.reason)
+      }
       is ActionTaskAdmission.Start -> {
         admission.replaced.forEach { it.cancel(ActionCancellation.SUPERSEDED) }
         mutableEvents.tryEmit(ActionExecutionEvent.Queued(task.taskId, task.actionId))
