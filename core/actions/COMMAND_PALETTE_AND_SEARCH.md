@@ -265,3 +265,5 @@ Compose instrumentation tests 覆盖：
 快捷键独立模块现在包含 `:core:shortcuts:desktop` 的 AWT/Swing 适配；Compose 层提供独立的 `ShortcutBadge`、`ShortcutKeymapHudHost` 与 `ShortcutRecorder`。自定义物理键盘布局支持按键、左右修饰键和虚拟文本映射，并可持久化当前布局选择。
 
 注册新快捷键时只对新绑定与现有绑定做线性前缀审计，避免每次注册都执行全表 O(n²) 检查；完整冲突报告仍可按需通过 auditConflicts 获取。
+
+ShortcutKeymapHudHost 的上下文面板现在可由宿主按 Action 状态过滤不可用命令，并对 Ctrl 与 Cmd 同时按住的情况保持正确的显示/释放状态。
