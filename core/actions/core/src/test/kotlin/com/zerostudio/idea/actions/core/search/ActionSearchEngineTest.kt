@@ -81,6 +81,22 @@ class ActionSearchEngineTest {
   }
 
   @Test
+  fun preparedIndexReusesPinyinConversionAcrossKeystrokes() {
+    var conversions = 0
+    val indexedEngine = ActionSearchEngine(
+      pinyinInitialsProvider = ActionPinyinInitialsProvider {
+        conversions++
+        listOf("dksz")
+      },
+      clockMillis = { NOW },
+    )
+    val index = indexedEngine.index(listOf(document("settings.open", "打开设置")))
+    indexedEngine.search("dksz", index)
+    indexedEngine.search("dks", index)
+    assertEquals(1, conversions)
+  }
+
+  @Test
   fun historyFrequencyAndRecencyInfluenceRanking() {
     val frequent = document("file.open", "Open File")
     val recent = document("file.open.recent", "Open Recent File")
