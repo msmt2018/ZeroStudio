@@ -854,3 +854,21 @@ Action、Provider、ActionTree、Composable renderer 和模板由普通 Kotlin A
 当前范围包括常用 Dropdown（标准/分组/复选/单选/嵌套）、Context Menu、Selection Toolbar、Toolbar/Overflow、NavigationBar/Rail/Drawer、BottomSheet、Dialog/Picker、Command Palette、Settings/Filter/Properties、Snackbar/Banner/Inline Notice、Badge/Progress/Task Feedback。通用 WidgetPropertySchema/WidgetLayoutSchema 编辑平台、`:core:widgets:*`、`:editor-core:widget-designer`、Radial/Pie Menu 与 Expandable FAB 均不属于当前实施计划。
 
 具体控件范围、显式注册规则和验收要求见 [ANDROID_WIDGET_EXTENSION_AND_ACTION_SURFACES.md](./ANDROID_WIDGET_EXTENSION_AND_ACTION_SURFACES.md)。
+
+
+## Contextual recommendation and developer diagnostics
+
+The unified Action model now has an optional typed `ActionSemanticContext` attached to
+`ActionContext`. Standard slots cover document-bound selection ranges, compiler/language
+diagnostics, AST node types and Git diff hunks. These slots are immutable bounded metadata and do
+not contain source text or framework objects.
+
+A host may register one or more `ActionRecommender` implementations. The Core recommendation
+resolver applies bounded concurrency/timeouts, validates candidate Action IDs and returns a
+Context-revision-bound ranking snapshot. Recommendation affects presentation order only; all
+execution continues through ActionDispatcher.
+
+For developer diagnostics, `ActionTreeResolver` can optionally capture source-node visibility and
+enabled-state reasons alongside the normal visible ActionTreeSnapshot. The Compose debug variant
+provides ActionInspectorOverlay to inspect Context, Tree diagnostics, task timing/queue state and
+best-effort dispatcher events. Diagnostic capture is opt-in; release rendering remains unchanged.
