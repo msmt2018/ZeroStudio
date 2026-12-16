@@ -31,9 +31,9 @@ fun ActionNavigationRail(
     modifier: Modifier = Modifier,
     iconContent: ActionIconContent? = null,
     alwaysShowLabel: Boolean = false,
-    contentDescription: String = "Primary navigation",
     header: (@Composable ColumnScope.() -> Unit)? = null,
     footer: (@Composable ColumnScope.() -> Unit)? = null,
+    contentDescription: String = "Primary navigation",
 ) {
     val actions = rememberFlattenedActionTree(snapshot, ActionSurface.NAVIGATION)
         .filterIsInstance<ActionTreeProjectionEntry.Action>()
