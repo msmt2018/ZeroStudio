@@ -106,6 +106,9 @@ data class EditorSelectionAnchorSnapshot(
 class EditorSelectionAnchorState {
   private val lock = Any()
   private val mutableSnapshots = MutableStateFlow<EditorSelectionAnchorSnapshot?>(null)
+  private var lastEditorSessionId: String? = null
+  private var lastContextRevision: ActionRevision? = null
+  private var lastGeometryRevision: Long = -1L
 
   val snapshots: StateFlow<EditorSelectionAnchorSnapshot?> = mutableSnapshots.asStateFlow()
 
@@ -115,20 +118,32 @@ class EditorSelectionAnchorState {
       EditorSelectionAnchorSnapshot.from(context, it, geometryRevision)
     }
     synchronized(lock) {
-      val current = mutableSnapshots.value
-      if (current != null &&
-        current.editorSessionId == context.editorSessionId &&
-        (current.contextRevision.value > context.revision.value ||
-          (current.contextRevision == context.revision &&
-            current.geometryRevision > geometryRevision))) {
-        return
+      val sessionId = context.editorSessionId
+      if (lastEditorSessionId == sessionId && sessionId != null) {
+        val lastRevision = lastContextRevision
+        if (lastRevision != null &&
+          (lastRevision.value > context.revision.value ||
+            (lastRevision == context.revision && lastGeometryRevision > geometryRevision))) {
+          return
+        }
+      } else {
+        lastEditorSessionId = sessionId
+        lastContextRevision = null
+        lastGeometryRevision = -1L
       }
+
+      lastEditorSessionId = sessionId
+      lastContextRevision = context.revision
+      lastGeometryRevision = geometryRevision
       mutableSnapshots.value = next
     }
   }
 
   fun clear() {
     synchronized(lock) {
+      lastEditorSessionId = null
+      lastContextRevision = null
+      lastGeometryRevision = -1L
       mutableSnapshots.value = null
     }
   }
