@@ -100,6 +100,17 @@ object AndroidShortcutKeyMapper {
 /** Standard USB HID Keyboard/Keypad page (0x07), US physical-position interpretation. */
 object UsbHidUsKeyboardLayout : PhysicalKeyboardLayout {
     override val id: String = "usb-hid-us"
+    override fun resolveModifier(code: PhysicalKeyCode): ShortcutModifier? {
+        if (code.page != 0x07) return null
+        return when (code.usage) {
+            0xE0, 0xE4 -> ShortcutModifier.CTRL
+            0xE1, 0xE5 -> ShortcutModifier.SHIFT
+            0xE2, 0xE6 -> ShortcutModifier.ALT
+            0xE3, 0xE7 -> ShortcutModifier.META
+            else -> null
+        }
+    }
+
     override fun resolve(code: PhysicalKeyCode): ShortcutKey? {
         if (code.page != 0x07) return null
         return when (code.usage) {
