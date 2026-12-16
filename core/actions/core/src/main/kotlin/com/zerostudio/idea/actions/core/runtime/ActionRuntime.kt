@@ -159,6 +159,7 @@ class ActionRuntime(
   suspend fun resolveTree(
     definition: ActionTreeDefinition,
     context: ActionContext,
+    captureDiagnostics: Boolean = false,
   ): ActionTreeSnapshot {
     val snapshots = synchronized(lifecycleLock) {
       ensureOpen()
@@ -172,6 +173,7 @@ class ActionRuntime(
       context = context,
       registry = snapshots.actions,
       dynamicProviders = snapshots.dynamicGroups,
+      captureDiagnostics = captureDiagnostics,
     )
   }
 
