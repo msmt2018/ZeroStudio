@@ -72,13 +72,13 @@ fun ShortcutKeymapHudHost(
                             visible = true
                         }
                     }
-                    true
+                    false
                 }
                 android.view.KeyEvent.ACTION_UP -> {
                     showJob?.cancel()
                     showJob = null
                     visible = false
-                    true
+                    false
                 }
                 else -> false
             }
