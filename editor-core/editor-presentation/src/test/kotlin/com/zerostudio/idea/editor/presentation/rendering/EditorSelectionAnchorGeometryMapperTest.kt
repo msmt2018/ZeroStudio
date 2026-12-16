@@ -6,6 +6,7 @@ import com.zerostudio.idea.editor.api.layout.EditorLayoutSnapshot
 import com.zerostudio.idea.editor.api.layout.HitTestAffinity
 import com.zerostudio.idea.editor.api.layout.TextCaretStopLayout
 import com.zerostudio.idea.editor.api.layout.VisualLineLayout
+import com.zerostudio.idea.editor.api.model.DocumentId
 import com.zerostudio.idea.editor.api.model.DocumentVersion
 import com.zerostudio.idea.editor.api.model.TextOffset
 import com.zerostudio.idea.editor.api.model.TextRange
@@ -34,6 +35,7 @@ class EditorSelectionAnchorGeometryMapperTest {
 
     val bounds = mapper.mapPrimarySelectionBounds(
       layout = layout,
+      documentId = DocumentId("document"),
       documentVersion = DocumentVersion(1L),
       selection = range(2L, 8L),
       viewportOriginInRoot = Offset(100f, 200f),
@@ -52,10 +54,10 @@ class EditorSelectionAnchorGeometryMapperTest {
     )
 
     assertNull(mapper.mapPrimarySelectionBounds(
-      layout, DocumentVersion(1L), range(2L, 2L), Offset.Zero, 10f, 100f, 40f,
+      layout, DocumentId("document"), DocumentVersion(1L), range(2L, 2L), Offset.Zero, 10f, 100f, 40f,
     ))
     assertNull(mapper.mapPrimarySelectionBounds(
-      layout, DocumentVersion(1L), range(1L, 3L), Offset.Zero, 10f, 100f, 40f,
+      layout, DocumentId("document"), DocumentVersion(1L), range(1L, 3L), Offset.Zero, 10f, 100f, 40f,
     ))
   }
 
@@ -67,7 +69,30 @@ class EditorSelectionAnchorGeometryMapperTest {
 
     val failure = runCatching {
       mapper.mapPrimarySelectionBounds(
-        layout, DocumentVersion(2L), range(0L, 4L), Offset.Zero, 10f, 100f, 40f,
+        layout, DocumentId("document"), DocumentVersion(2L), range(0L, 4L), Offset.Zero, 10f, 100f, 40f,
+      )
+    }.exceptionOrNull()
+
+    assertTrue(failure is IllegalArgumentException)
+  }
+
+
+  @Test
+  fun staleDocumentIdentityIsRejected() {
+    val layout = layout(
+      row(0L, 4L, 0, 0f, 20f, listOf(stop(0L, 10f), stop(4L, 50f))),
+    )
+
+    val failure = runCatching {
+      mapper.mapPrimarySelectionBounds(
+        layout,
+        DocumentId("another-document"),
+        DocumentVersion(1L),
+        range(0L, 4L),
+        Offset.Zero,
+        10f,
+        100f,
+        40f,
       )
     }.exceptionOrNull()
 
@@ -76,6 +101,7 @@ class EditorSelectionAnchorGeometryMapperTest {
 
   private fun layout(vararg lines: VisualLineLayout) = EditorLayoutSnapshot(
     documentVersion = DocumentVersion(1L),
+    documentId = DocumentId("document"),
     visibleRange = range(0L, 10L),
     visualLines = lines.toList(),
     contentWidthPx = 100f,
