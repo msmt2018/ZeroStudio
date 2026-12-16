@@ -161,16 +161,15 @@ The canonical template catalog entries are `view.empty.error`, `view.state.permi
 
 ## Command palette template
 
-`CommandPaletteTemplate` is the canonical `menu.command.palette` entry point. It delegates tree projection, search, focus acquisition and command dispatch to `ActionCommandPalette`; it does not own command execution, task lifecycle, shortcut registration or navigation.
+`CommandPaletteTemplate` is the canonical `menu.command.palette` entry point over `ActionCommandPalette`. Search is implemented by Core's precomputed `ActionSearchIndex`, not by Compose substring filtering.
 
-- Hosts provide localized search, clear and empty-result labels. Header and footer slots allow application-specific context without coupling the shared component to feature UI.
-- Results are bounded to 1–5,000 entries (default 200); search matches title, subtitle, description and keywords against the immutable resolved snapshot.
-- Action eligibility and checked/loading/progress/badge state remain projections of the resolved tree. The host receives the original resolved Action node and remains responsible for invoking the unified dispatcher.
-- Search is scoped to actions that explicitly target `COMMAND_PALETTE` and opt into command-palette presentation. Results retain their resolved Group/Submenu ancestry and render stable section headings.
-- Up/Down navigation skips disabled actions and wraps through interactable results; Enter dispatches only the selected interactable action and Escape dismisses. Keyboard selection scrolls the corresponding row into view.
-- Hosts can supply a shortcut-label resolver; shortcuts are rendered as trailing metadata without suppressing the built-in loading indicator.
-- The canonical catalog now contains 47 templates: 32 implemented with source/test paths and 15 planned. Navigation Drawer and Navigation Rail now have dedicated canonical template entry points and a shared navigation-surface instrumentation suite. This is source registration only; CI and device verification remain separate gates.
-
+- Hosts can provide a persistent `ActionHistory`; the optional template fallback is in-memory only. Increment `historyRevision` when the host publishes a changed history snapshot.
+- Search covers title, aliases, tags/keywords, category path, subtitle, description, ActionId, explicit pinyin initials and host-generated pinyin initials. Word/camel-hump acronyms support queries such as `gcp` for `Git Commit & Push`.
+- History ranking combines capped logarithmic invocation frequency with exponential recency decay (7-day default half-life).
+- The UI supports live title highlighting, category-path chips, hierarchical `ShortcutScope` chips, right-side `ActionBadge` shortcut labels, Arrow Up/Down, Enter and Escape.
+- Only visible actions that opt into `supportsCommandPalette` and `ActionSurface.COMMAND_PALETTE` are indexed. Parent disabled state is inherited; disabled/busy commands cannot be dispatched.
+- `ActionCommandPaletteShortcut.register(shortcutRegistry)` registers Ctrl+Shift+P using the existing conflict-safe Core shortcut registry. Attach `Modifier.actionCommandPaletteShortcut(...)` to the Host keyboard focus surface; conflicting bindings are reported and never overwritten.
+- The palette returns the original resolved Action node. Dispatch, persistence, context capture and lifecycle remain Host responsibilities. Record successful executions from every Action entry point in the same history store.
 
 ## Action panel template
 
