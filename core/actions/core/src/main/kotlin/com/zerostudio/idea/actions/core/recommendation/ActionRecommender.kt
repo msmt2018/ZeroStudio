@@ -124,7 +124,7 @@ data class ActionRecommendationFailure(
  */
 class ActionRecommendationResolver(
   private val maxConcurrentRecommenders: Int = 4,
-  private val timeoutMillis: Long = 250L,
+  private val timeoutMillis: Long = 1_500L,
 ) {
   init {
     require(maxConcurrentRecommenders > 0)
