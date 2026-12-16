@@ -10,7 +10,7 @@ object KeymapProfileResolver {
         fun visit(id: String): LinkedHashMap<ShortcutCommandId, List<Shortcut>> {
             require(visiting.add(id)) { "Keymap profile inheritance cycle: ${(visiting + id).joinToString(" -> ")}" }
             val profile = requireNotNull(byId[id]) { "Unknown keymap profile: $id" }
-            val resolved = profile.parentProfileId?.let(::visit) ?: LinkedHashMap()
+            val resolved = profile.parentProfileId?.let { parentId -> visit(parentId) } ?: LinkedHashMap()
             profile.bindings.forEach { resolved[it.commandId] = it.shortcuts }
             visiting.remove(id)
             return resolved
