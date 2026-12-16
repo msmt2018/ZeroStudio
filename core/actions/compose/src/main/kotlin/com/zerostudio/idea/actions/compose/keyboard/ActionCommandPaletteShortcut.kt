@@ -3,8 +3,8 @@ package com.zerostudio.idea.actions.compose.keyboard
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import com.zerostudio.idea.actions.core.shortcut.ActionCommandPaletteShortcut
-import com.zerostudio.idea.actions.core.shortcut.ShortcutRegistrySnapshot
-import com.zerostudio.idea.actions.core.shortcut.ShortcutScope
+import com.zerostudio.idea.shortcuts.core.ShortcutRegistrySnapshot
+import com.zerostudio.idea.shortcuts.core.ShortcutScope
 
 /**
  * Routes the registered Ctrl+Shift+P command to the host's palette visibility state.
