@@ -171,6 +171,7 @@ class ActionTemplateCatalog private constructor(definitions: Collection<ActionTe
             ),
             "menu.selection.floating" to listOf(
                 "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionSelectionToolbar.kt",
+                "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionFloatingToolbar.kt",
                 "src/main/kotlin/com/zerostudio/idea/actions/compose/templates/menu/FloatingSelectionToolbarPositioner.kt",
                 "src/main/kotlin/com/zerostudio/idea/actions/compose/templates/menu/FloatingSelectionToolbarTemplate.kt",
             ),
@@ -309,6 +310,7 @@ class ActionTemplateCatalog private constructor(definitions: Collection<ActionTe
         )
         private val SELECTION_TOOLBAR_IMPLEMENTATION_TESTS = listOf(
             "src/androidTest/kotlin/com/zerostudio/idea/actions/compose/templates/menu/FloatingSelectionToolbarTemplateTest.kt",
+            "src/androidTest/kotlin/com/zerostudio/idea/actions/compose/components/ActionFloatingToolbarTest.kt",
         )
 
         fun create(definitions: Collection<ActionTemplateDefinition>): ActionTemplateCatalog =
