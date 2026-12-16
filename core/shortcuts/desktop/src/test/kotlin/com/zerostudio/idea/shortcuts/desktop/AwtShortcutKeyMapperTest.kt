@@ -13,7 +13,7 @@ class AwtShortcutKeyMapperTest {
     @Test
     fun mapsCtrlShiftKeyAndPreservesNumpadLocation() {
         val event = KeyEvent(
-            java.awt.Canvas(), KeyEvent.KEY_PRESSED, 1L,
+            object : java.awt.Component() {}, KeyEvent.KEY_PRESSED, 1L,
             InputEvent.CTRL_DOWN_MASK or InputEvent.SHIFT_DOWN_MASK,
             KeyEvent.VK_S, 'S', KeyEvent.KEY_LOCATION_STANDARD,
         )
