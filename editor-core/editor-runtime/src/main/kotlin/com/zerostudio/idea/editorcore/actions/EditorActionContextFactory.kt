@@ -4,6 +4,8 @@ import com.zerostudio.idea.actions.core.context.ActionContext
 import com.zerostudio.idea.actions.core.context.ActionDocumentSnapshot
 import com.zerostudio.idea.actions.core.context.ActionValue
 import com.zerostudio.idea.actions.core.context.ActionSelectionSnapshot
+import com.zerostudio.idea.actions.core.context.ActionSemanticContext
+import com.zerostudio.idea.actions.core.context.ActionSemanticSlot
 import com.zerostudio.idea.actions.core.model.ActionContextId
 import com.zerostudio.idea.actions.core.model.ActionRevision
 import com.zerostudio.idea.editor.api.session.EditorSession
@@ -73,6 +75,14 @@ class EditorActionContextFactory(
             ),
             attributes = mapOf(
               STATE_FINGERPRINT_ATTRIBUTE to ActionValue.Text(stateFingerprint(state)),
+            ),
+            semantic = ActionSemanticContext.of(
+              ActionSemanticSlot.SelectionRange(
+                documentId = snapshot.documentId.value,
+                documentVersion = snapshot.version.value,
+                startByteOffset = minOf(primary.anchor.byteOffset, primary.active.byteOffset),
+                endByteOffset = maxOf(primary.anchor.byteOffset, primary.active.byteOffset),
+              ),
             ),
           )
         }
