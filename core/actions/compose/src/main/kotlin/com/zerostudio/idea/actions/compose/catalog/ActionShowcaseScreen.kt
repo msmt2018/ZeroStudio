@@ -26,6 +26,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -163,17 +164,7 @@ fun ActionShowcaseScreen(
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         items(templateEntries, key = { it.id.value }) { entry ->
-                            Card(modifier = Modifier.fillMaxWidth()) {
-                                Column(Modifier.padding(12.dp)) {
-                                    Text(entry.displayName, style = MaterialTheme.typography.titleMedium)
-                                    Text(entry.id.value, style = MaterialTheme.typography.bodySmall)
-                                    Text(
-                                        entry.status.name,
-                                        color = MaterialTheme.colorScheme.primary,
-                                        style = MaterialTheme.typography.labelSmall,
-                                    )
-                                }
-                            }
+                            TemplateGalleryCard(entry)
                         }
                     }
                 } else {
@@ -240,6 +231,7 @@ private fun ActionShowcaseSection.matches(descriptor: MaterialComponentDescripto
         ActionShowcaseSection.INTERACTION -> descriptor.category == MaterialComponentCategory.INTERACTION
     }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ShowcasePreview(
     section: ActionShowcaseSection,
@@ -406,6 +398,91 @@ private fun ShowcasePreview(
             )
             TextButton(onClick = { onOpenDocumentation(descriptor.documentationUrl) }) {
                 Text("Open official API documentation")
+            }
+        }
+    }
+}
+
+
+@Composable
+private fun TemplateGalleryCard(definition: ActionTemplateDefinition) {
+    var expanded by remember(definition.id) { mutableStateOf(false) }
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(definition.displayName, style = MaterialTheme.typography.titleMedium)
+                    Text(definition.id.value, style = MaterialTheme.typography.bodySmall)
+                }
+                Text(definition.status.name, style = MaterialTheme.typography.labelSmall)
+            }
+            Text(definition.description, style = MaterialTheme.typography.bodySmall)
+            OutlinedButton(onClick = { expanded = !expanded }) {
+                Text(if (expanded) "Hide preview" else "Preview template")
+            }
+            if (expanded) TemplateInteractivePreview(definition.id.value)
+        }
+    }
+}
+
+@Composable
+private fun TemplateInteractivePreview(templateId: String) {
+    var value by remember(templateId) { mutableStateOf("") }
+    var enabled by remember(templateId) { mutableStateOf(true) }
+    var progress by remember(templateId) { mutableFloatStateOf(0.35f) }
+    var menuExpanded by remember(templateId) { mutableStateOf(false) }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        when {
+            templateId.contains("settings") -> {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Switch(checked = enabled, onCheckedChange = { enabled = it })
+                    Text("Enable setting")
+                }
+                Slider(value = progress, onValueChange = { progress = it })
+            }
+            templateId.contains("inspector") || templateId.contains("form") ||
+                templateId.contains("picker") -> {
+                OutlinedTextField(
+                    value = value,
+                    onValueChange = { value = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Template input") },
+                )
+                Button(onClick = { enabled = !enabled }) { Text("Apply selection") }
+            }
+            templateId.contains("command") || templateId.contains("context") ||
+                templateId.contains("menu") -> {
+                Box {
+                    Button(onClick = { menuExpanded = true }) { Text("Open actions") }
+                    DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
+                        listOf("Run", "Configure", "Dismiss").forEach { action ->
+                            DropdownMenuItem(
+                                text = { Text(action) },
+                                onClick = { menuExpanded = false; value = action },
+                            )
+                        }
+                    }
+                }
+                Text(value.ifBlank { "Choose an action" })
+            }
+            templateId.contains("task") || templateId.contains("progress") -> {
+                LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
+                Button(onClick = { progress = (progress + 0.2f).coerceAtMost(1f) }) {
+                    Text("Advance task")
+                }
+            }
+            else -> {
+                OutlinedTextField(
+                    value = value,
+                    onValueChange = { value = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Preview value") },
+                )
+                Button(onClick = { value = "Updated" }) { Text("Run preview") }
             }
         }
     }
