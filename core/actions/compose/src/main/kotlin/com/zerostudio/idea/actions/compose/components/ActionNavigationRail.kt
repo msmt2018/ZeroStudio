@@ -31,14 +31,18 @@ fun ActionNavigationRail(
     modifier: Modifier = Modifier,
     iconContent: ActionIconContent? = null,
     alwaysShowLabel: Boolean = false,
-    contentDescription: String = "Primary navigation",
+    contentDescription: String? = null,
     header: (@Composable ColumnScope.() -> Unit)? = null,
     footer: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
     val actions = rememberFlattenedActionTree(snapshot, ActionSurface.NAVIGATION)
         .filterIsInstance<ActionTreeProjectionEntry.Action>()
     NavigationRail(
-        modifier = modifier.focusGroup().semantics { this.contentDescription = contentDescription },
+        modifier = modifier.focusGroup().then(
+            if (contentDescription == null) Modifier else Modifier.semantics {
+                this.contentDescription = contentDescription
+            },
+        ),
         header = header,
     ) {
         actions.forEach { entry ->
@@ -47,7 +51,7 @@ fun ActionNavigationRail(
             rememberActionSelectionHaptics(identity = definition.id, selected = node.state.checked, toggle = false)
             val state = if (entry.ancestorsEnabled) node.state else node.state.copy(
                 enabled = false,
-                disabledReason = node.state.disabledReason ?: "Parent navigation group is disabled",
+                disabledReason = node.state.disabledReason,
             )
             NavigationRailItem(
                 selected = state.checked,
