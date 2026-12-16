@@ -207,7 +207,7 @@ fun EditorFloatingSelectionToolbar(
         onOverflowExpandedChange = { overflowExpanded = it },
         onAction = { node: ResolvedActionTreeNode.Action ->
           onActionDispatchResult(
-            ready.host.invoke(node.definition.id, ActionSource.TOOLBAR),
+            ready.host.invoke(node.definition.id, ActionSource.SELECTION_TOOLBAR),
           )
         },
         content = content,
