@@ -63,6 +63,7 @@ dependencies {
     api(libs.okhttp)
     api(project(":terminal:components"))
 
+    testImplementation(libs.tests.junit)
     androidTestImplementation(libs.tests.androidx.junit)
     androidTestImplementation(libs.tests.androidx.test.runner)
 
