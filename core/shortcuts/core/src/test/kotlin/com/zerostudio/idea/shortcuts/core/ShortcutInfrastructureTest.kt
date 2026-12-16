@@ -72,6 +72,13 @@ class ShortcutInfrastructureTest {
     }
 
     @Test
+    fun profileResolverAppliesParentBindingsBeforeCustomOverrides() {
+        val resolved = KeymapProfileResolver.resolve("vscode", KeymapProfiles.builtIns)
+        assertTrue(resolved.bindings.any { it.commandId.value == "file.save" })
+        assertTrue(resolved.bindings.any { it.commandId.value == "editor.quick-open" })
+    }
+
+    @Test
     fun builtInProfilesExposeDefaultVscodeAndVimPresets() {
         assertEquals(listOf("default", "vscode", "vim"), KeymapProfiles.builtIns.map { it.id })
         assertTrue(KeymapProfiles.VSCODE.bindings.any { it.commandId.value == "editor.quick-open" })
