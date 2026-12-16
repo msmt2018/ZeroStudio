@@ -20,6 +20,7 @@ import com.zerostudio.idea.actions.compose.components.ActionSelectionToolbar
 import com.zerostudio.idea.actions.core.model.ActionSurface
 import com.zerostudio.idea.actions.core.tree.ActionTreeSnapshot
 import com.zerostudio.idea.actions.core.tree.ResolvedActionTreeNode
+import kotlin.math.roundToInt
 
 private enum class FloatingToolbarSlot {
     CONTENT,
@@ -66,6 +67,15 @@ fun FloatingSelectionToolbarTemplate(
             "FloatingSelectionToolbarTemplate requires a bounded, non-zero editor viewport"
         }
 
+        val effectiveViewport = viewportBounds ?: Rect(0f, 0f, width.toFloat(), height.toFloat())
+        require(
+            effectiveViewport.left.isFinite() && effectiveViewport.top.isFinite() &&
+                effectiveViewport.right.isFinite() && effectiveViewport.bottom.isFinite() &&
+                effectiveViewport.width > 0f && effectiveViewport.height > 0f
+        ) { "viewportBounds must be a finite, non-empty rectangle" }
+        val toolbarMaxWidth = effectiveViewport.width.roundToInt().coerceIn(1, width)
+        val toolbarMaxHeight = effectiveViewport.height.roundToInt().coerceIn(1, height)
+
         val rootConstraints = Constraints.fixed(width, height)
         val contentPlaceables = subcompose(FloatingToolbarSlot.CONTENT) {
             Box(Modifier.fillMaxSize(), content = content)
@@ -77,7 +87,7 @@ fun FloatingSelectionToolbarTemplate(
             subcompose(FloatingToolbarSlot.TOOLBAR) {
                 HorizontalFloatingToolbar(
                     expanded = true,
-                    modifier = Modifier.widthIn(max = with(density) { width.toDp() }),
+                    modifier = Modifier.widthIn(max = with(density) { toolbarMaxWidth.toDp() }),
                 ) {
                     ActionSelectionToolbar(
                         snapshot = snapshot,
@@ -88,9 +98,9 @@ fun FloatingSelectionToolbarTemplate(
             }.single().measure(
                 Constraints(
                     minWidth = 0,
-                    maxWidth = width,
+                    maxWidth = toolbarMaxWidth,
                     minHeight = 0,
-                    maxHeight = height,
+                    maxHeight = toolbarMaxHeight,
                 ),
             )
         } else {
@@ -101,7 +111,7 @@ fun FloatingSelectionToolbarTemplate(
             FloatingSelectionToolbarPositioner.calculate(
                 anchorBounds = anchorBounds,
                 toolbarSize = IntSize(toolbarPlaceable.width, toolbarPlaceable.height),
-                viewportBounds = viewportBounds ?: Rect(0f, 0f, width.toFloat(), height.toFloat()),
+                viewportBounds = effectiveViewport,
                 gapPx = gapPx,
                 edgeInsetPx = edgeInsetPx,
             )
