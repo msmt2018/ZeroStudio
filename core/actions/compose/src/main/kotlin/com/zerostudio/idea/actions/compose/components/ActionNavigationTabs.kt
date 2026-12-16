@@ -26,7 +26,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import com.zerostudio.idea.actions.compose.ActionIconContent
 import com.zerostudio.idea.actions.compose.tree.ActionTreeProjectionEntry
-import com.zerostudio.idea.actions.compose.tree.flattenActionTree
+import com.zerostudio.idea.actions.compose.tree.rememberFlattenedActionTree
 import com.zerostudio.idea.actions.core.model.ActionSurface
 import com.zerostudio.idea.actions.core.tree.ActionTreeSnapshot
 import com.zerostudio.idea.actions.core.tree.ResolvedActionTreeNode
@@ -67,10 +67,8 @@ fun ActionNavigationTabs(
         "overflowContentDescription cannot be blank"
     }
 
-    val entries = remember(snapshot.nodes) {
-        flattenActionTree(snapshot.nodes, ActionSurface.NAVIGATION)
-            .filterIsInstance<ActionTreeProjectionEntry.Action>()
-    }
+    val entries = rememberFlattenedActionTree(snapshot, ActionSurface.NAVIGATION)
+        .filterIsInstance<ActionTreeProjectionEntry.Action>()
     val selectedIndices = entries.indices.filter { entries[it].node.state.checked }
     require(entries.isEmpty() || selectedIndices.size == 1) {
         "Navigation tabs require exactly one checked destination when destinations exist"
