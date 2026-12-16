@@ -74,6 +74,20 @@ class EditorSelectionAnchorSnapshotTest {
     assertEquals(Rect(30f, 40f, 130f, 64f), state.snapshots.value?.boundsInRoot)
   }
 
+
+  @Test
+  fun clearedAnchorRetainsContextFreshnessFenceAgainstDelayedOldLayout() {
+    val state = EditorSelectionAnchorState()
+    val selected = context(revision = 13L, anchor = 18L, active = 42L)
+    val collapsed = context(revision = 14L, anchor = 42L, active = 42L)
+
+    state.publish(selected, Rect(20f, 30f, 120f, 54f), geometryRevision = 1L)
+    state.publish(collapsed, Rect(20f, 30f, 120f, 54f), geometryRevision = 0L)
+    state.publish(selected, Rect(5f, 6f, 80f, 24f), geometryRevision = 2L)
+
+    assertNull(state.snapshots.value)
+  }
+
   private fun anchor(context: ActionContext) = EditorSelectionAnchorSnapshot(
     editorSessionId = requireNotNull(context.editorSessionId),
     contextId = context.id,
