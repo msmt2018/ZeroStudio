@@ -1,5 +1,7 @@
 package com.zerostudio.idea.actions.compose.tree
 
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import com.zerostudio.idea.actions.core.model.ActionSurface
 import com.zerostudio.idea.actions.core.tree.ResolvedActionTreeNode
 
@@ -191,4 +193,62 @@ private fun normalizeProjectionEntries(
         normalized.removeAt(normalized.lastIndex)
     }
     return normalized
+}
+
+
+/**
+ * Remembers the flattened renderer projection for one immutable ActionTreeSnapshot revision.
+ * Keys mirror the resolver's revision contract; callback and visual state are deliberately absent.
+ */
+@Composable
+internal fun rememberFlattenedActionTree(
+    snapshot: com.zerostudio.idea.actions.core.tree.ActionTreeSnapshot,
+    surface: ActionSurface,
+    requiredSurfaces: Set<ActionSurface> = emptySet(),
+    insertGroupSeparators: Boolean = false,
+    includeHeaders: Boolean = false,
+): List<ActionTreeProjectionEntry> {
+    val requiredSurfaceSnapshot = remember(requiredSurfaces) { requiredSurfaces.toSet() }
+    return remember(
+        snapshot.treeId,
+        snapshot.contextId,
+        snapshot.contextRevision,
+        snapshot.treeRevision,
+        snapshot.registryVersion,
+        snapshot.dynamicGroupRegistryVersion,
+        surface,
+        requiredSurfaceSnapshot,
+        insertGroupSeparators,
+        includeHeaders,
+    ) {
+        flattenActionTree(
+            nodes = snapshot.nodes,
+            surface = surface,
+            requiredSurfaces = requiredSurfaceSnapshot,
+            insertGroupSeparators = insertGroupSeparators,
+            includeHeaders = includeHeaders,
+        )
+    }
+}
+
+/** Remembers a nested projection using the same resolver revision keys as [rememberFlattenedActionTree]. */
+@Composable
+internal fun rememberProjectedActionTree(
+    snapshot: com.zerostudio.idea.actions.core.tree.ActionTreeSnapshot,
+    surface: ActionSurface,
+    requiredSurfaces: Set<ActionSurface> = emptySet(),
+): List<ResolvedActionTreeNode> {
+    val requiredSurfaceSnapshot = remember(requiredSurfaces) { requiredSurfaces.toSet() }
+    return remember(
+        snapshot.treeId,
+        snapshot.contextId,
+        snapshot.contextRevision,
+        snapshot.treeRevision,
+        snapshot.registryVersion,
+        snapshot.dynamicGroupRegistryVersion,
+        surface,
+        requiredSurfaceSnapshot,
+    ) {
+        projectActionTree(snapshot.nodes, surface, requiredSurfaceSnapshot)
+    }
 }
