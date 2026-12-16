@@ -18,16 +18,18 @@ import com.zerostudio.idea.actions.core.feature.editor.EditorActionTrees
 import com.zerostudio.idea.actions.core.model.ActionContextId
 import com.zerostudio.idea.actions.core.model.ActionRevision
 import com.zerostudio.idea.actions.core.tree.ResolvedActionTreeNode
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 /**
  * Geometry for the primary selection, captured by the active editor layout in root-local pixels.
  *
- * The byte offsets and document/context identity bind the geometry to one exact ActionContext.
- * This prevents a delayed layout callback from displaying a toolbar over a newer selection.
- * [boundsInRoot] is the union of the visible selection rectangles in the same coordinate space
- * used by the floating toolbar host. It must be refreshed when selection, layout, scrolling,
- * viewport insets, font metrics or editor zoom changes.
+ * The byte offsets and document/context identity bind geometry to one exact ActionContext. This
+ * prevents a delayed layout callback from displaying a toolbar over a newer selection.
+ * [boundsInRoot] is the union of visible selection rectangles in the same coordinate space used by
+ * the floating toolbar host. It must be refreshed when selection, layout, scrolling, viewport
+ * insets, font metrics or editor zoom changes.
  *
  * This model deliberately contains no EditorSession, View, Activity, document text or layout
  * object. The renderer owns geometry production; the Action Runtime remains the source of command
@@ -70,6 +72,67 @@ data class EditorSelectionAnchorSnapshot(
       selection.activeByteOffset == activeByteOffset &&
       !selection.isEmpty
   }
+
+  companion object {
+    /**
+     * Creates an anchor only when the context contains a non-collapsed primary selection and
+     * complete session/document identity. Returns null when no toolbar should be displayed.
+     */
+    fun from(context: ActionContext, boundsInRoot: Rect): EditorSelectionAnchorSnapshot? {
+      val sessionId = context.editorSessionId ?: return null
+      val document = context.document ?: return null
+      val selection = context.selection ?: return null
+      if (selection.isEmpty) return null
+      if (!boundsInRoot.left.isFinite() || !boundsInRoot.top.isFinite() ||
+        !boundsInRoot.right.isFinite() || !boundsInRoot.bottom.isFinite() ||
+        boundsInRoot.width <= 0f || boundsInRoot.height <= 0f) {
+        return null
+      }
+      return EditorSelectionAnchorSnapshot(
+        editorSessionId = sessionId,
+        contextId = context.id,
+        contextRevision = context.revision,
+        documentId = document.documentId,
+        documentVersion = document.version,
+        anchorByteOffset = selection.anchorByteOffset,
+        activeByteOffset = selection.activeByteOffset,
+        boundsInRoot = boundsInRoot,
+      )
+    }
+  }
+}
+
+/**
+ * Session-owned publisher for renderer-measured selection geometry.
+ *
+ * Publishing an older context revision cannot replace a newer anchor for the same editor session.
+ * The editor host calls [publish] after each layout/selection/scroll update and [clear] when the
+ * editor detaches or no primary selection remains.
+ */
+class EditorSelectionAnchorState {
+  private val lock = Any()
+  private val mutableSnapshots = MutableStateFlow<EditorSelectionAnchorSnapshot?>(null)
+
+  val snapshots: StateFlow<EditorSelectionAnchorSnapshot?> = mutableSnapshots.asStateFlow()
+
+  fun publish(context: ActionContext, boundsInRoot: Rect?) {
+    val next = boundsInRoot?.let { EditorSelectionAnchorSnapshot.from(context, it) }
+    synchronized(lock) {
+      val current = mutableSnapshots.value
+      if (current != null &&
+        current.editorSessionId == context.editorSessionId &&
+        current.contextRevision.value > context.revision.value) {
+        return
+      }
+      mutableSnapshots.value = next
+    }
+  }
+
+  fun clear() {
+    synchronized(lock) {
+      mutableSnapshots.value = null
+    }
+  }
 }
 
 /**
@@ -80,14 +143,14 @@ data class EditorSelectionAnchorSnapshot(
  * detached, or when the anchor does not match the exact current ActionContext. Action execution is
  * always routed through ComposeActionHost/ActionDispatcher; no provider or handler is called here.
  *
- * The caller owns the EditorActionRuntime, EditorActionSessionHandle and anchor StateFlow. This
+ * The caller owns the EditorActionRuntime, EditorActionSessionHandle and anchor state. This
  * composable does not create, close, or retain any of those lifetimes.
  */
 @Composable
 fun EditorFloatingSelectionToolbar(
   runtime: EditorActionRuntime,
   session: EditorActionSessionHandle,
-  selectionAnchor: StateFlow<EditorSelectionAnchorSnapshot?>,
+  selectionAnchor: EditorSelectionAnchorState,
   modifier: Modifier = Modifier,
   viewportBounds: Rect? = null,
   iconContent: ActionIconContent? = null,
@@ -96,7 +159,7 @@ fun EditorFloatingSelectionToolbar(
   onInvocationFailure: (com.zerostudio.idea.actions.core.model.ActionId, Throwable) -> Unit = { _, _ -> },
   content: @Composable BoxScope.() -> Unit,
 ) {
-  val anchor by selectionAnchor.collectAsState()
+  val anchor by selectionAnchor.snapshots.collectAsState()
 
   EditorActionSurfaceHost(
     runtime = runtime,
