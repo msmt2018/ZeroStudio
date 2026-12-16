@@ -17,6 +17,7 @@ android {
 
 dependencies {
     api(projects.core.actions.core)
+    api(projects.core.shortcuts.compose)
 
     val composeBom = platform(libs.androidx.compose.bom)
     api(composeBom)
