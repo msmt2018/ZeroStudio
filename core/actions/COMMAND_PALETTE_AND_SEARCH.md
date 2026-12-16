@@ -263,3 +263,5 @@ Compose instrumentation tests 覆盖：
 独立快捷键层现在同时提供 Android KeyEvent/USB HID 适配与 Desktop JVM AWT/Swing 适配；Compose 层通过 ShortcutBadge、ShortcutKeymapHudHost 和 ShortcutRecorder 提供平台 UI。纯 JVM core 不依赖 Android 或 AWT。
 
 快捷键独立模块现在包含 `:core:shortcuts:desktop` 的 AWT/Swing 适配；Compose 层提供独立的 `ShortcutBadge`、`ShortcutKeymapHudHost` 与 `ShortcutRecorder`。自定义物理键盘布局支持按键、左右修饰键和虚拟文本映射，并可持久化当前布局选择。
+
+注册新快捷键时只对新绑定与现有绑定做线性前缀审计，避免每次注册都执行全表 O(n²) 检查；完整冲突报告仍可按需通过 auditConflicts 获取。
