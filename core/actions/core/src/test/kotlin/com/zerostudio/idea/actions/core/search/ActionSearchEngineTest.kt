@@ -66,6 +66,19 @@ class ActionSearchEngineTest {
   }
 
   @Test
+  fun repeatedActionIdsCanBeIndexedAtDifferentTreePlacements() {
+    val first = document("editor.open", "Open File", categoryPath = listOf("Files"))
+    val second = ActionSearchDocument(
+      definition = first.definition,
+      categoryPath = listOf("Recent"),
+      instanceKey = "recent.open.node",
+    )
+    val results = engine.search("open", listOf(first, second))
+    assertEquals(2, results.size)
+    assertTrue(results.map { it.document.category }.containsAll(listOf("Files", "Recent")))
+  }
+
+  @Test
   fun subtitleDescriptionAndStableActionIdAreSearchable() {
     val item = ActionSearchDocument(
       definition = ActionDefinition(
