@@ -7,7 +7,8 @@ This is an independent keyboard infrastructure layer. It does not depend on Acti
 | Module | Responsibility |
 |---|---|
 | :core:shortcuts:core | Platform-neutral shortcut contracts, scopes, registry, chord resolver, conflict audit, keymap profiles, JSON codec and persistence contract |
-| :core:shortcuts:android | Android KeyEvent mapping, USB HID physical-key layout and Preferences DataStore persistence |\n| :core:shortcuts:desktop | AWT/Swing KeyEvent adapter for desktop JVM hosts |
+| :core:shortcuts:android | Android KeyEvent mapping, USB HID physical-key layout and Preferences DataStore persistence |
+| :core:shortcuts:desktop | AWT/Swing KeyEvent adapter for desktop JVM hosts |
 | :core:shortcuts:compose | Generic Compose key-sequence handler, contextual Keymap HUD and ShortcutRecorder |
 
 ## Core model
