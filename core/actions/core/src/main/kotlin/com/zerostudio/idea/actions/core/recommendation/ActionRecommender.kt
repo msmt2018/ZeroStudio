@@ -218,6 +218,8 @@ class SemanticActionRecommender(
     val selection = slots.slot<com.zerostudio.idea.actions.core.context.ActionSemanticSlot.SelectionRange>(
       com.zerostudio.idea.actions.core.context.ActionSemanticSlotKey.SELECTION_RANGE,
     )
+    val hasSelection = selection?.let { it.endByteOffset > it.startByteOffset }
+      ?: (request.context.selection?.isEmpty == false)
 
     request.candidates.forEach { definition ->
       val tokens = (definition.id.value + " " + definition.keywords.joinToString(" "))
@@ -242,7 +244,7 @@ class SemanticActionRecommender(
           Triple(0.91, "git.revert-hunk", "A Git diff hunk is active")
         diff != null && tokens.contains("explain-diff") ->
           Triple(0.78, "git.explain-diff", "Explain the current Git diff hunk")
-        selection != null && tokens.contains("comment") ->
+        hasSelection && tokens.contains("comment") ->
           Triple(0.76, "selection.comment", "A code selection is active")
         selection != null && tokens.contains("format") ->
           Triple(0.73, "selection.format", "A code selection is active")
