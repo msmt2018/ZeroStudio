@@ -7,6 +7,7 @@ on:
     paths:
       - "core/actions/**"
       - "core/shortcuts/**"
+      - "core/shortcuts/**"
       - "editor-core/editor-runtime/**"
       - "editor-core/editor-core/**"
       - "settings.gradle.kts"
@@ -18,6 +19,7 @@ on:
       - main
     paths:
       - "core/actions/**"
+      - "core/shortcuts/**"
       - "editor-core/editor-runtime/**"
       - "editor-core/editor-core/**"
       - "settings.gradle.kts"
