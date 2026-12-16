@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.StateFlow
 import com.zerostudio.idea.actions.core.task.ActionTaskSnapshot
 import com.zerostudio.idea.actions.core.task.ActionTaskStatus
 import com.zerostudio.idea.actions.core.tree.ActionTreeSnapshot
+import com.zerostudio.idea.actions.core.tree.ResolvedActionTreeNode
 import java.time.Duration
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.collect
@@ -157,8 +158,38 @@ private fun ContextContent(context: ActionContext) {
     }
 }
 
+private data class VisibleTreeRow(
+    val id: String,
+    val label: String,
+    val depth: Int,
+    val enabled: Boolean?,
+)
+
+private fun visibleTreeRows(nodes: List<ResolvedActionTreeNode>): List<VisibleTreeRow> = buildList {
+    fun visit(node: ResolvedActionTreeNode, depth: Int) {
+        when (node) {
+            is ResolvedActionTreeNode.Action ->
+                add(VisibleTreeRow(node.id.value, node.definition.title, depth, node.state.isInteractable))
+            is ResolvedActionTreeNode.Group -> {
+                add(VisibleTreeRow(node.id.value, node.title ?: "Group", depth, node.enabled))
+                node.children.forEach { visit(it, depth + 1) }
+            }
+            is ResolvedActionTreeNode.Submenu -> {
+                add(VisibleTreeRow(node.id.value, node.title, depth, node.enabled))
+                node.children.forEach { visit(it, depth + 1) }
+            }
+            is ResolvedActionTreeNode.Separator ->
+                add(VisibleTreeRow(node.id.value, "Separator", depth, null))
+            is ResolvedActionTreeNode.Header ->
+                add(VisibleTreeRow(node.id.value, node.title, depth, null))
+        }
+    }
+    nodes.forEach { visit(it, 0) }
+}
+
 @Composable
 private fun TreeContent(snapshot: ActionTreeSnapshot) {
+    val renderedNodes = remember(snapshot) { visibleTreeRows(snapshot.nodes) }
     LazyColumn(Modifier.heightIn(max = 560.dp).padding(12.dp)) {
         item { Section("Resolved snapshot") }
         item { ValueRow("Tree", snapshot.treeId.value) }
@@ -166,7 +197,19 @@ private fun TreeContent(snapshot: ActionTreeSnapshot) {
         item { ValueRow("Context revision", snapshot.contextRevision.value.toString()) }
         item { ValueRow("Registry version", snapshot.registryVersion.toString()) }
         item { ValueRow("Visible roots", snapshot.nodes.size.toString()) }
-        item { Section("Visibility / Disabled diagnostics") }
+        item { Section("Rendered ActionTreeSnapshot nodes") }
+        if (renderedNodes.isEmpty()) item { ValueRow("Rendered nodes", "None") }
+        items(renderedNodes, key = { it.id }) { node ->
+            ValueRow(
+                "  ".repeat(node.depth) + node.label,
+                when (node.enabled) {
+                    true -> "Enabled"
+                    false -> "Disabled"
+                    null -> "—"
+                },
+            )
+        }
+        item { Section("Source-node visibility / Disabled diagnostics") }
         if (snapshot.diagnostics.isEmpty()) {
             item { ValueRow("Diagnostics", "Not captured; enable captureDiagnostics on ComposeActionHost") }
         }
