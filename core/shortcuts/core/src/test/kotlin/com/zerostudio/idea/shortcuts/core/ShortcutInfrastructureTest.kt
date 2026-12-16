@@ -83,10 +83,12 @@ class ShortcutInfrastructureTest {
             name = "Custom Layout",
             physicalMappings = mapOf(PhysicalKeyCode(0x07, 0x04) to ShortcutKey.Q),
             virtualMappings = mapOf('ß' to ShortcutKey.S),
+            modifierMappings = mapOf(PhysicalKeyCode(0x07, 0xE0) to ShortcutModifier.CTRL),
         )
         val restored = KeyboardLayoutProfileJsonCodec.import(KeyboardLayoutProfileJsonCodec.export(profile))
         assertEquals(ShortcutKey.Q, restored.physicalLayout().resolve(PhysicalKeyCode(0x07, 0x04)))
         assertEquals(ShortcutKey.S, restored.virtualMapper().mapTextShortcut('ß')?.key)
+        assertEquals(ShortcutModifier.CTRL, restored.physicalLayout().resolveModifier(PhysicalKeyCode(0x07, 0xE0)))
     }
 
     @Test
