@@ -8,6 +8,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import com.zerostudio.idea.actions.compose.search.AndroidPinyinInitialsProvider
 import com.zerostudio.idea.actions.core.model.ActionContextId
 import com.zerostudio.idea.actions.core.model.ActionDefinition
 import com.zerostudio.idea.actions.core.model.ActionId
@@ -26,6 +27,7 @@ import com.zerostudio.idea.actions.core.state.ActionState
 import com.zerostudio.idea.actions.core.tree.ActionTreeSnapshot
 import com.zerostudio.idea.actions.core.tree.ResolvedActionTreeNode
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
@@ -85,6 +87,12 @@ class ActionCommandPaletteTest {
         composeRule.onNodeWithText("Git").assertExists().performClick()
         composeRule.onNodeWithText("Commit Changes").assertExists()
         composeRule.onNodeWithText("Open File").assertDoesNotExist()
+    }
+
+    @Test
+    fun androidIcuProviderGeneratesChinesePinyinInitials() {
+        val initials = AndroidPinyinInitialsProvider().initials("打开设置")
+        assertTrue(initials.contains("dksz"))
     }
 
     private fun action(id: String, title: String) = ResolvedActionTreeNode.Action(
