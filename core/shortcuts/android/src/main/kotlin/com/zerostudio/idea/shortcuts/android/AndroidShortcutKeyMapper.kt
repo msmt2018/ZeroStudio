@@ -5,6 +5,8 @@ import com.zerostudio.idea.shortcuts.core.PhysicalKeyboardLayout
 import com.zerostudio.idea.shortcuts.core.PhysicalKeyCode
 import com.zerostudio.idea.shortcuts.core.ShortcutKey
 import com.zerostudio.idea.shortcuts.core.ShortcutKeyLocation
+import com.zerostudio.idea.shortcuts.core.ShortcutInputEvent
+import com.zerostudio.idea.shortcuts.core.ShortcutInputSource
 import com.zerostudio.idea.shortcuts.core.ShortcutModifier
 import com.zerostudio.idea.shortcuts.core.ShortcutStroke
 
@@ -59,6 +61,9 @@ object AndroidShortcutKeyMapper {
         if (normalized and KeyEvent.META_META_ON != 0) result += ShortcutModifier.META
         return result
     }
+
+    fun mapInput(event: KeyEvent, physicalCode: PhysicalKeyCode? = null, deviceId: String? = null): ShortcutInputEvent? =
+        map(event)?.let { stroke -> ShortcutInputEvent(stroke, ShortcutInputSource.HARDWARE, physicalCode, deviceId) }
 
     fun map(event: KeyEvent): ShortcutStroke? {
         if (event.action != KeyEvent.ACTION_DOWN || event.repeatCount > 0) return null
