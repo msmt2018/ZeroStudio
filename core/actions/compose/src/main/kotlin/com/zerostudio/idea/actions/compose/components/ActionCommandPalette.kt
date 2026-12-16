@@ -132,6 +132,7 @@ fun ActionCommandPalette(
                 tags = action.node.definition.keywords,
                 pinyinInitials = action.node.definition.pinyinInitials,
                 scopes = action.node.definition.shortcuts.map { it.scope },
+                instanceKey = action.node.id.value,
             )
         }
     }
@@ -147,7 +148,7 @@ fun ActionCommandPalette(
     val scopes = remember(documents) {
         documents.flatMap { it.scopes }.distinct().sortedBy { it.toString() }
     }
-    val actionById = remember(actions) { actions.associateBy { it.node.definition.id } }
+    val actionByInstanceKey = remember(actions) { actions.associateBy { it.node.id.value } }
 
     var query by remember(snapshot.treeId) { mutableStateOf("") }
     var selectedCategory by remember(snapshot.treeId) { mutableStateOf<String?>(null) }
@@ -165,9 +166,9 @@ fun ActionCommandPalette(
     val matches = remember(query, searchIndex, historySnapshot, filters, engine) {
         engine.search(query, searchIndex, historySnapshot, filters)
     }
-    val results = remember(matches, actionById) {
-        matches.take(maxResults).mapNotNull { match ->
-            actionById[match.document.definition.id]?.let { PaletteResult(it, match) }
+    val results = remember(matches, actionByInstanceKey) {
+        matches.distinctBy { it.document.definition.id }.take(maxResults).mapNotNull { match ->
+            actionByInstanceKey[match.document.instanceKey]?.let { PaletteResult(it, match) }
         }
     }
 
