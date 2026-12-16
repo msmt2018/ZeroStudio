@@ -138,12 +138,18 @@ class ActionContext(
     }
     semantic[ActionSemanticSlotKey.DIAGNOSTIC_ERROR]?.let { slot ->
       val diagnostic = slot as ActionSemanticSlot.DiagnosticError
-      val documentSnapshot = document
-      require(
-        diagnostic.endByteOffset == null ||
-          (documentSnapshot != null && diagnostic.endByteOffset <= documentSnapshot.byteLength)
-      ) {
-        "Diagnostic range exceeds the document byte length or has no document snapshot"
+      if (diagnostic.startByteOffset != null || diagnostic.endByteOffset != null) {
+        val documentSnapshot = requireNotNull(document) {
+          "A diagnostic range must be bound to a document snapshot"
+        }
+        require(
+          (diagnostic.startByteOffset == null ||
+            diagnostic.startByteOffset <= documentSnapshot.byteLength) &&
+            (diagnostic.endByteOffset == null ||
+              diagnostic.endByteOffset <= documentSnapshot.byteLength)
+        ) {
+          "Diagnostic range exceeds the document byte length"
+        }
       }
     }
   }
