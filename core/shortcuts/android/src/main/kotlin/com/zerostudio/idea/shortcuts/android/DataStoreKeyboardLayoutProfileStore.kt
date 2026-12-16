@@ -18,7 +18,7 @@ class DataStoreKeyboardLayoutProfileStore(
     private val dataStore: DataStore<Preferences>,
 ) : KeyboardLayoutProfileStore {
     private val json = Json { ignoreUnknownKeys = false }
-    override val layouts: Flow<List<KeyboardLayoutProfile>> = dataStore.data.map { preferences ->
+    override val activeLayoutId: Flow<String?> = dataStore.data.map { it[ACTIVE_LAYOUT_KEY] }\n    override val layouts: Flow<List<KeyboardLayoutProfile>> = dataStore.data.map { preferences ->
         preferences[LAYOUTS_KEY]?.let { encoded ->
             json.decodeFromString<List<String>>(encoded).map { encodedLayout -> KeyboardLayoutProfileJsonCodec.import(encodedLayout) }
         }.orEmpty()
@@ -38,10 +38,20 @@ class DataStoreKeyboardLayoutProfileStore(
             val current = preferences[LAYOUTS_KEY]?.let { json.decodeFromString<List<String>>(it) }
                 ?.map(KeyboardLayoutProfileJsonCodec::import).orEmpty()
             preferences[LAYOUTS_KEY] = json.encodeToString(current.filterNot { it.id == layoutId }.map { profile -> KeyboardLayoutProfileJsonCodec.export(profile) })
+            if (preferences[ACTIVE_LAYOUT_KEY] == layoutId) preferences.remove(ACTIVE_LAYOUT_KEY)
+        }
+    }
+
+    override suspend fun setActive(layoutId: String) {
+        dataStore.edit { preferences ->
+            val current = preferences[LAYOUTS_KEY]?.let { json.decodeFromString<List<String>>(it) }\n                ?.map { encodedLayout -> KeyboardLayoutProfileJsonCodec.import(encodedLayout) }.orEmpty()
+            require(current.any { it.id == layoutId }) { "Unknown keyboard layout: $layoutId" }
+            preferences[ACTIVE_LAYOUT_KEY] = layoutId
         }
     }
 
     private companion object {
         val LAYOUTS_KEY = stringPreferencesKey("shortcut_keyboard_layouts_v1")
+        val ACTIVE_LAYOUT_KEY = stringPreferencesKey("shortcut_keyboard_active_layout")
     }
 }
