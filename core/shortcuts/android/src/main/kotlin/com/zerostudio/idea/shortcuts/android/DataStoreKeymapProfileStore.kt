@@ -21,7 +21,7 @@ class DataStoreKeymapProfileStore(
     private val json = Json { ignoreUnknownKeys = false }
     override val profiles: Flow<List<KeymapProfile>> = dataStore.data.map { preferences ->
         val encoded = preferences[PROFILES_KEY] ?: return@map KeymapProfiles.builtIns
-        json.decodeFromString<List<String>>(encoded).map(KeymapProfileJsonCodec::import)
+        json.decodeFromString<List<String>>(encoded).map { encodedProfile -> KeymapProfileJsonCodec.import(encodedProfile) }
     }
     override val activeProfileId: Flow<String?> = dataStore.data.map { it[ACTIVE_PROFILE_KEY] }
 
@@ -30,7 +30,7 @@ class DataStoreKeymapProfileStore(
             val current = preferences[PROFILES_KEY]?.let { json.decodeFromString<List<String>>(it) }
                 ?.map(KeymapProfileJsonCodec::import).orEmpty().ifEmpty { KeymapProfiles.builtIns }
             val updated = current.filterNot { it.id == profile.id } + profile
-            preferences[PROFILES_KEY] = json.encodeToString(updated.map(KeymapProfileJsonCodec::export))
+            preferences[PROFILES_KEY] = json.encodeToString(updated.map { profile -> KeymapProfileJsonCodec.export(profile) })
         }
     }
 
@@ -39,7 +39,7 @@ class DataStoreKeymapProfileStore(
         dataStore.edit { preferences ->
             val current = preferences[PROFILES_KEY]?.let { json.decodeFromString<List<String>>(it) }
                 ?.map(KeymapProfileJsonCodec::import).orEmpty().ifEmpty { KeymapProfiles.builtIns }
-            preferences[PROFILES_KEY] = json.encodeToString(current.filterNot { it.id == profileId }.map(KeymapProfileJsonCodec::export))
+            preferences[PROFILES_KEY] = json.encodeToString(current.filterNot { it.id == profileId }.map { profile -> KeymapProfileJsonCodec.export(profile) })
             if (preferences[ACTIVE_PROFILE_KEY] == profileId) preferences.remove(ACTIVE_PROFILE_KEY)
         }
     }
