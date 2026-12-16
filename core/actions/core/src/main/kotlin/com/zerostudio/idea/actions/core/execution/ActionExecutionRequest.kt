@@ -8,7 +8,7 @@ import java.time.Instant
 import java.util.Collections
 
 enum class ActionSource {
-  TOOLBAR, MENU, CONTEXT_MENU, COMMAND_PALETTE, SHORTCUT, NAVIGATION, AUTOMATION, PROGRAMMATIC,
+  TOOLBAR, SELECTION_TOOLBAR, MENU, CONTEXT_MENU, COMMAND_PALETTE, SHORTCUT, NAVIGATION, AUTOMATION, PROGRAMMATIC,
 }
 class ActionParameters(
   values: Map<String, ActionValue> = emptyMap(),
