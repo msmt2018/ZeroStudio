@@ -18,6 +18,7 @@ import com.zerostudio.idea.terminal.App.Companion.getTempDir
 import com.zerostudio.idea.terminal.core.BuildConfig
 import com.zerostudio.idea.terminal.ui.activities.terminal.MainActivity
 import com.zerostudio.idea.terminal.model.WorkingMode
+import com.zerostudio.idea.terminal.rootfs.UbuntuRootfsArtifact
 import com.zerostudio.idea.terminal.service.PulseAudioServer
 import com.zerostudio.idea.terminal.ui.screens.settings.ShellType
 import com.termux.terminal.TerminalEmulator
@@ -44,15 +45,16 @@ object MkSession {
                 "EXTERNAL_STORAGE" to System.getenv("EXTERNAL_STORAGE")
             )
 
-            val ubuntuAbi = Build.SUPPORTED_ABIS.firstNotNullOfOrNull { abi ->
-                when (abi) {
-                    "arm64-v8a" -> "arm64"
-                    "armeabi-v7a" -> "armhf"
-                    "x86" -> "i386"
-                    else -> null
-                }
-            } ?: "unsupported"
-            val ubuntuRootfsId = "ubuntu-${Settings.linux_distribution_version.trim().lowercase().replace(Regex("\\s+"), "-")}-${ubuntuAbi}"
+            val ubuntuArtifact: UbuntuRootfsArtifact? = if (
+                workingMode == WorkingMode.UBUNTU || workingMode == WorkingMode.UBUNTU_ROOT
+            ) {
+                Rootfs.ubuntuArtifact(workingMode)
+                    ?: throw IllegalStateException(
+                        "Ubuntu ${Settings.linux_distribution_version} is not supported for device ABIs: ${Build.SUPPORTED_ABIS.joinToString()}"
+                    )
+            } else {
+                null
+            }
             val defaultWorkingDir = when (workingMode) {
                 WorkingMode.ARCH,
                 WorkingMode.ARCH_ROOT -> archHomeDir().path
@@ -128,8 +130,6 @@ object MkSession {
                 "BIN=${localBinDir()}",
                 "DEBUG=${BuildConfig.DEBUG}",
                 "PREFIX=${filesDir.parentFile!!.path}",
-                "TERMIX_ROOTFS_ID=${ubuntuRootfsId}",
-                "TERMIX_ROOTFS_ARCHIVE=${ubuntuRootfsId}.tar.gz",
                 "LD_LIBRARY_PATH=${localLibDir().absolutePath}",
                 "LINKER=${if(File("/system/bin/linker64").exists()){"/system/bin/linker64"}else{"/system/bin/linker"}}",
                 "NATIVE_LIB_DIR=${applicationInfo.nativeLibraryDir}",
@@ -139,6 +139,11 @@ object MkSession {
                 "PROOT_TMP_DIR=${sessionTmpDir.absolutePath}",
                 "TMPDIR=${getTempDir().absolutePath}"
             )
+
+            ubuntuArtifact?.let { artifact ->
+                env += "TERMIX_ROOTFS_ID=${artifact.rootfsId}"
+                env += "TERMIX_ROOTFS_ARCHIVE=${artifact.localArchiveFileName}"
+            }
 
             // Do NOT set PROOT_LOADER/PROOT_LOADER32 — let proot use its embedded loader.
             // External loaders from jniLibs conflict with proot's ashmem_memfd extension
